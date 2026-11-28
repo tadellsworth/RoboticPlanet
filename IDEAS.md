@@ -7,6 +7,27 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Queued: the owner's logistics plan (Nov 28 2026)
+
+In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbots as a foothold, Void Fleet Crystal):
+1. **Logistics gaps:** a High building gets its goods first; stock caps ("never hold more than X here"); supply
+   orders on Keeps, Bunkers and Fuel Tanks; a starved building's panel says why; clickable alerts for things stuck a
+   while; per-line stats (goods a minute, how busy, waiting time).
+2. **Rail signals and double track:** trains block each other; passing loops and double track by dragging;
+   automatic signals at junctions and stations; an optional Signal piece. **Level crossings are traffic lights**
+   (red with barriers while a train comes, green otherwise; bots queue at red). **Collisions:** whatever is on the
+   track when a train arrives is destroyed, and the train is damaged by what it hit (a Worker a dent, a Freight Truck
+   heavy damage, a Road Train or Crawler heavier and the train stops briefly; armoured trains take less).
+3. **Containers, phase 1** (docs/containers-design.md, approved with its recommended answers: 8 goods of one kind a
+   box, a yard as an upgrade on Depots and Rail Stations with the crane on the footprint, about 2–3× faster
+   turnaround, Haulers stay loose): trucks, Road Trains and Freight Trains. Phases 2–3 (sea, air, polish) after the
+   owner plays it.
+
+**Every step must be used well by the rival AI**, checked with AI-vs-AI games, not just built.
+
+**Next map idea (the owner will detail it after this system is built):** a Long Haul–style map of land and ocean
+where the sea is too deep to bridge, so big Ports, shipping (and containers) carry the game.
+
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
 The four findings of `docs/standard-rival-persistence-audit.md` and `docs/warlord-recovery-audit.md` (on the codex
