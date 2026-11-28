@@ -25,8 +25,14 @@ In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbot
 
 **Every step must be used well by the rival AI**, checked with AI-vs-AI games, not just built.
 
-**Next map idea (the owner will detail it after this system is built):** a Long Haul–style map of land and ocean
-where the sea is too deep to bridge, so big Ports, shipping (and containers) carry the game.
+**Next map idea (the owner will detail it after this system is built):** a 1v1 Long haul, but extra long: land at
+each end, deep sea across the middle (no bridges, Viaducts, rail or Maglev over it), with one or two large islands in
+it. A first sketch to react to: each side builds up on its own land half first; the islands hold the richest fields,
+a Trade Post and maybe an Uplink, and are the contested prize; crossing is by Ports and Container Ships (bulk),
+Ferries (robots, trucks), Cargo Planes and Airships (fast, small, Flak can down them), and Mass Drivers only by hopping
+through an island (sea wider than their 50-tile reach); mirror-symmetric. Needs containers phase 2 (Ports and ships),
+so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
+ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
 
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
