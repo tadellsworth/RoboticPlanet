@@ -53,7 +53,7 @@ room. Fixed in the rival, not the map: on The Void Fleet, `aiFindSpot` puts a Gr
 growing by minute 6, Fiber flowing and its Smelters working, and it was short of Ore and Crystal later on (so the Crystal
 reserve earns its place). Only this map; other maps' Planters are placed as before.
 
-**The sweep** (Medium, Normal, seeds 1–12, 70-minute cap). Before: 6–6, 23.8–42.9 min (median 31.6). Crystal reserve alone (seeds 1–9): P0 4, P1 5, 27.7–33.8 min. Final, with the Fiber fix: running; the numbers follow in the next commit.
+**The sweep** (Medium, Normal, seeds 1–12, 70-minute cap). Before: 6–6, 23.8–42.9 min (median 31.6). Crystal reserve alone (seeds 1–9): P0 4, P1 5, 27.7–33.8 min. Final, with the Fiber fix (seeds 1–12): P0 4 (seeds 2, 5, 8, 12), P1 8, every game won by destroying a Flagship, 27.0–38.8 min (27.0, 29.4, 29.5, 31.7, 31.8, 31.9, 31.9, 32.1, 32.1, 35.6, 36.9, 38.8; median 31.9), all inside 24–40. Seed 1 (23.8 before, its P1 never launching a Line Ship) now runs 38.8 with P1 launching 4 and winning. Still open: the 8–4 lean (6–6 before; on a mirrored map more likely noise than a side advantage, but watch it), and seed 2, where P1 never launched a Line Ship: its Crystal in store sat at 0 from minute 20 with 67–101 still on its station, so it made no Chips. The rival is not collecting the Crystal it has (Tap reach or Haulers), not short of it on the map.
 
 ## The Void Fleet follow-ups (built Nov 28 2026 from the owner's brief: calls made, open questions)
 
