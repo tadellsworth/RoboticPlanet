@@ -709,7 +709,11 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   from `pad2` or a bigger army; `aiPads`), its yard's craft (`aiOrderCraft`): a Dropship whenever a rival lies across a gap (`aiAirFoes`), a
   Shuttle from `shuttle`, and from `gun` its level's Gunships (`AI_SPACE.guns`: none on Easy). `aiAir`, the Cargo Plane band, flies the same
   band in its Dropship on these maps (`aiPlanes` reads Dropships, `orderSquad` in place of `orderAirdrop`, six a flight, `aiAirSpot` keeps the
-  landing out of Point-Defence's reach and `squadBlocked`). Its Shuttle supplies its places no road from home reaches (it switches their Supply by
+  landing out of Point-Defence's reach and `squadBlocked`). A band that ends (`aiAirEnd`: given up, beaten, its target lost) takes its flag
+  down: the warbots under it go home if they can walk there, else they are left free and go for the nearest enemy building where they stand
+  (a band given up on The Graveyard had stood in the rival's home for 40 minutes, 16 warbots to its 4). A rival's site for a building two
+  tiles square (`def.foot`: a Launch Pad) counts as road sides only the tiles west and north of its corner tile, where its road joins it
+  (`aiSearchSpot`). Its Shuttle supplies its places no road from home reaches (it switches their Supply by
   air on) and, short of Ore or Crystal, tows a passing rock home (once every `towGap` s). Its Gunships go after the richest building of yours
   (`AI_GUN_VALUE`) no Point-Defence covers (`aiGunTarget`), a new target every `gunEvery` s, else they wait on guard. Point-Defence: one from
   `pd` (14 minutes), at once and one more for every two of your Gunships (`aiPDs`, up to `pdMost`). **Derelicts**: its Outposts lean toward
@@ -785,8 +789,11 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   once every `postGap` s, at most `postMost`); from `wreckAt` the nearest wreck no one holds too. `aiCrossTarget` makes its Viaducts reach for the
   Arbiter first, `aiSearchSpot` leans its Outposts toward the relay, and `aiAir`'s bands and `aiGunTarget`'s Gunships go first for the forts that
   hold it for a rival (`aiArbFort`). A rival's hold is also **jammed** (`aiGraveJam`): a parked Dropship lands its spare warbots (at least
-  `jamMin`) beside the relay, within `GRAVE.arb.jam`, once every `jamGap` s while no band of its own is out. `aiAirFoes` counts The Graveyard as
-  a map with gaps to fly over. On The Ring and Orbital platforms the rival's Shuttle lands a Drop Outpost too (`aiSpacePost`, `AI_SPACE_POST`):
+  `jamMin`) beside the relay, within `GRAVE.arb.jam`, once every `jamGap` s while no band of its own is out; once the Arbiter is its own,
+  those squads stand down (home if they can walk there, else free for `aiAir` to send at the nearest enemy building there). For its first
+  `AI_GRAVE.home` s (22 minutes) it attacks, marches on, storms and flies bands at nothing on a rival's home hulk (`aiGraveHomeShut`: the
+  wrecks and the Arbiter are its war till then; raids, Gunships and its defence go on): the first warbots over the spans took a base still being
+  built in 13 to 20 minutes before. `aiAirFoes` counts The Graveyard as a map with gaps to fly over. On The Ring and Orbital platforms the rival's Shuttle lands a Drop Outpost too (`aiSpacePost`, `AI_SPACE_POST`):
   beside a derelict module it doesn't hold, on ground it can't walk to and no one holds, from 10 minutes in, once every 2 minutes, two at most.
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
   this map, so every other map's hash is as it was. Tests: `tools/graveyard-test.js` (the map at every size, symmetric and fair, landing on and

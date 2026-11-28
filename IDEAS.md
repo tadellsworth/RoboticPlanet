@@ -215,9 +215,23 @@ Calls made, to confirm:
 - Past home there is a small Ore and a small Crystal field (spilled cargo) on each bridge and far wreck: scarce, not absent.
 
 Open questions:
-- AI games on Medium now run about 19 to 34 minutes (Capture mostly 22 to 25, Hold the Arbiter 19 to 34), short of the 25 to
-  40 aimed for: what ends them is the warbot rush once the spans are up. More would need the rush itself slowed. One game in
-  eight runs on past 70 minutes: one colony holds the Arbiter for most of it but never takes the other's base.
+- **Tuned (Nov 28 2026; the owner asked for 24 to 40 minutes, an even split, every game decided).** Medium, Normal, Capture,
+  seeds 1 to 12, 75-minute cap. Before (main at f90924c): P0 8, P1 2, 2 undecided (seeds 2 and 7), 13.2 to 68.9 minutes
+  (median 27.6; five ended by 25, seed 9 at 13.2). After: P0 7, P1 4, 1 undecided (seed 5), 22.5 to 61.2 (median 30.9; ten of
+  twelve in 22.5 to 39.3: 22.5, 27.3, 27.5, 28.4, 28.5, 30.9, 31.4, 34.6, 36.0, 39.3, then 61.2). Three fixes in js/ai.js:
+  bands by Dropship that ended left their warbots holding the flag for good (seed 7: 16 warbots in the rival's home for 40
+  minutes, 36 against 7, undecided), and so did the squads landed to jam the Arbiter after it became their own (seed 2: ten
+  by the relay for 50 minutes, 40 against 3, undecided); both now stand down (`aiAirEnd`, `aiGraveJam`). And the rush:
+  for its first 22 minutes a rival leaves a rival's home hulk alone (`aiGraveHomeShut`, `AI_GRAVE.home`; the wrecks and the
+  Arbiter are the war till then). The split: P1's Launch Pads were built later than P0's in 10 seeds of 12, and a Pad site's
+  road was counted as joined from the tiles east and south of its corner, its own (fixed, `aiSearchSpot`); after that the
+  same 12 seeds with the two colonies' starting places swapped gave P0 7, P1 5, so over both runs the bottom-right corner won
+  12 and the top-left 11, and seat 0 (which thinks first) 14 of 23: no side of the map is favoured, and seat order is within
+  noise. Each seed's winner often flips with the swap: the games are chaotic. **Still open:** two seeds stall late (seed 1
+  ends at 61, seed 5 runs out the clock): a colony's Viaducts knocked down, it has too little Cement left on its home hulk
+  to span again (13 to 22 against the 35 a span and the Cement Works' reserve take), and neither side's army can reach the
+  other's base on foot; tried and not kept: Dropship bands that go with an even army after 35 minutes (both seeds still
+  undecided). Whether the Graveyard's home hulks should hold more Stone (or Viaducts cost less Cement here) is the owner's call.
 - Capital ships (the canvas's Tender and Line) and The Void Fleet: built in phase 3 (above).
 
 ## Space expansion, phase 1 (built Nov 27 2026: calls made, open questions for the owner)

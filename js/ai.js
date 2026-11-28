@@ -1444,7 +1444,7 @@ function aiThink(p) {
   aiBattles(P);
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity;
   for (const b of S.buildings) {
-    if (b.dead || !rival(b.owner) || calmB(b)) continue; // whichever rival's building is in reach (not on a Trade Post's ground: nothing's attacked there)
+    if (b.dead || !rival(b.owner) || calmB(b) || aiGraveHomeShut(b)) continue; // whichever rival's building is in reach (not on a Trade Post's ground: nothing's attacked there; on The Graveyard, nothing on a rival's home hulk early on: aiGraveHomeShut)
     const sp = aiSpare(p, b, false), avail = sp.n;
     if (avail < 2) continue;
     // Enough for the garrison, the defences that cover it (aiGuards: Pulse Turrets, Minigun Nests, Bunkers, Mortar
@@ -1530,9 +1530,9 @@ function aiThink(p) {
     }
     if (tgt) { /* (an Uplink fort) */ }
     else if (smart) { if (aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish)) return; }
-    else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy) tgt = enemyBase;
+    else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy && !aiGraveHomeShut(enemyBase)) tgt = enemyBase;
     else for (const b of S.buildings) {
-      if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil) continue;
+      if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || aiGraveHomeShut(b)) continue;
       const d = dist2(b.x, b.y, lander.x, lander.y);
       if (d < bd) { bd = d; tgt = b; }
     }
@@ -2171,8 +2171,22 @@ function aiAirFlag(p, i, j) {
   return r;
 }
 
-/** Rival P's air band is over (`back` s of its wait for the next left off the gap). */
+/**
+ * Rival P's air band is over (`back` s of its wait for the next left off the gap). Its flag comes down: the warbots that
+ * landed under it go home if they can walk there, or else (out on ground no walk from home reaches) are left free, and
+ * the next look (aiAir, its first step) sends them at the nearest enemy building there. (Left holding the flag, a band
+ * given up on The Graveyard stood in the rival's home for 40 minutes, 16 warbots against its 4, and never attacked.)
+ */
 function aiAirEnd(P, why, back) {
+  const r = P.air && P.air.rid ? rallyById(P.air.rid) : null;
+  if (r && !r.grp && r.owner === P.id) {
+    const hz = homeZone(P.id);
+    for (const u of rallyMembers(r.id)) {
+      if (S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === hz) callBack(u);
+      else { u.task = null; u.path = null; }
+    }
+    S.rallies = S.rallies.filter((q) => q.id !== r.id);
+  }
   P.air = null; P.airLast = S.time - back;
 }
 
@@ -2187,7 +2201,7 @@ function aiAir(p, me, kinds, lvl) {
     if (z === hz || z < 0 || (P.air && dist2(u.x, u.y, P.air.i + 0.5, P.air.j + 0.5) <= 64)) continue; // (not the ones just landed for a band: they fall in under its flag)
     let tgt = null, bd = Infinity;
     for (const b of S.buildings) {
-      if (b.dead || !foes(b.owner, p) || b.owner < 0 || BDEFS[b.type].wild || S.zone[tIdx(b.x, b.y)] !== z) continue;
+      if (b.dead || !foes(b.owner, p) || b.owner < 0 || BDEFS[b.type].wild || S.zone[tIdx(b.x, b.y)] !== z || aiGraveHomeShut(b)) continue;
       const d = dist(b.x, b.y, u.x, u.y) - (b.type === 'lander' ? 8 : 0);
       if (d < bd) { bd = d; tgt = b; }
     }
@@ -2275,7 +2289,7 @@ function aiAir(p, me, kinds, lvl) {
   if (!best) return;
   const cands = [], bases = best.q;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner !== bases || !BDEFS[b.type].mil || BDEFS[b.type].bunker || BDEFS[b.type].wild) continue;
+    if (b.dead || !b.built || b.owner !== bases || !BDEFS[b.type].mil || BDEFS[b.type].bunker || BDEFS[b.type].wild || aiGraveHomeShut(b)) continue;
     const need = aiAirNeed(p, b, lvl, st, 0, army);
     if (need > avail + 2 * AI_AIR.flight * 4 || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander), base0 = b.id === S.players[b.owner].lander;
@@ -4350,7 +4364,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // clock). A Hollow colony short of parts can make this same call if its base is safe.
   const fullGarrisons = (finish && !(P.homeCall > S.time)) ||
     (crushing && nColonies() >= 3 && S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || !foes(p, Q.id)));
-  const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) ? aiStage(p, eb) || spotBy(eb) : null;
+  const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
   if (by) {
     const sp = aiSpare(p, { x: by.i, y: by.j }, fullGarrisons ? 'storm' : 'flag');
     let n = Math.min(30, sp.n), g = aiTakeNeed(eb, lvl, aiShieldsIn(sp, n));
@@ -4370,7 +4384,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   if (!storm || tgt) P.stormT = 0;
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
-    if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || BDEFS[b.type].bunker) continue; // (a Lift: when its fall would crush enough of theirs)
+    if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || BDEFS[b.type].bunker || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
@@ -5264,7 +5278,11 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       if (nests.length && nests.some((n) => dist2(n.x, n.y, i, j) < nestClear2)) continue;
       if (!canPlace(p, type, i, j, true).ok) continue;
       let rc = Infinity;
-      for (const u of roadSides(p, i, j)) rc = Math.min(rc, reach[u]);
+      // (a building two tiles square (def.foot: a Launch Pad) is linked by road at its own corner tile, from the west or
+      // north: the tiles east and south of it are its own. Counted as road sides, they made a Pad's site look linked
+      // where it wasn't, and only on one side of a map turned half round: The Graveyard's colony 1 waited 0.2 to 0.8
+      // minutes longer for its Pad's road in 10 seeds of 12, colony 0 in none.)
+      for (const u of roadSides(p, i, j)) if (!def.foot || (u % S.W < i || ((u / S.W) | 0) < j)) rc = Math.min(rc, reach[u]);
       if (rc > budget) continue;
       const dHome = dist(i, j, lander.x, lander.y);
       const jitter = hash2(i, j, S.seed + p) * 0.8;
@@ -6378,7 +6396,15 @@ function aiSpace(p, me, kinds, lvl) {
  *   - Its Viaducts reach for the Arbiter first (aiCrossTarget), its Outposts lean toward the relay (aiSearchSpot), and its
  *     Dropship bands and Gunships go first for the forts that hold it for a rival (aiAir, aiGunTarget: aiArbFort).
  */
-const AI_GRAVE = { pad: 150, shuttles: [[150, 1], [540, 2]], towEvery: 6, postGap: 75, postMost: 4, wreckAt: 900, jamGap: 90, jamMin: 3 };
+const AI_GRAVE = { pad: 150, shuttles: [[150, 1], [540, 2]], towEvery: 6, postGap: 75, postMost: 4, wreckAt: 900, jamGap: 90, jamMin: 3, home: 1320 };
+/**
+ * The Graveyard: is building b on its owner's home hulk (its Command Base's ground) while a rival leaves that alone
+ * (the first AI_GRAVE.home s)? Till then its war is for the wrecks and the Arbiter: no attack, march, storm or band by
+ * Dropship goes for anything on a rival's home hulk (raids, Gunships and its defence go on as ever). Without it AI games
+ * here were over in 13 to 20 minutes in five seeds of twelve, the first warbots over the spans taking a base that was
+ * still being built; the owner asked for longer games.
+ */
+function aiGraveHomeShut(b) { return !!S.grave && S.time < AI_GRAVE.home && b.owner >= 0 && S.zone[tIdx(b.x, b.y)] === homeZone(b.owner); }
 /** The Ring and Orbital platforms: a rival's Shuttle lands a Drop Outpost beside a derelict module no walk reaches, once every `gap` s from `at` s, at most `most` Drop Outposts. */
 const AI_SPACE_POST = { at: 600, gap: 120, most: 2 };
 
@@ -6402,6 +6428,17 @@ function aiPostNear(p, sh, cx, cy, zone, R) {
  */
 function aiGraveJam(p, lvl) {
   const P = S.players[p], h = arbHolder();
+  // The Arbiter ours now: the squads it landed to jam it stand down (home, if they can walk there; else free, and aiAir
+  // sends them at the nearest enemy building there). Left under their flags, ten warbots of a colony that had long held
+  // the Arbiter stood by its relay for 50 minutes, out of every march, while its rival had three (seed 2).
+  if (h === p) {
+    const m = graveMid(), hz = homeZone(p), air = P.air && P.air.rid;
+    for (const r of S.rallies.slice()) {
+      if (r.owner !== p || r.grp || r.id === P.march || r.id === air || dist2(r.x, r.y, m.x, m.y) > GRAVE.arb.jam * GRAVE.arb.jam) continue;
+      for (const u of rallyMembers(r.id)) { if (S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === hz) callBack(u); else { u.task = null; u.path = null; } }
+      S.rallies = S.rallies.filter((q) => q.id !== r.id);
+    }
+  }
   if (h < 0 || !foes(h, p) || !warOn() || S.difficulty === 'easy' || S.time < lvl.grace || P.air || S.time - (P.grJamT ?? -999) < AI_GRAVE.jamGap) return;
   const m = graveMid(), J = GRAVE.arb.jam;
   if (S.bots.some((v) => !v.dead && v.owner === p && isArmy(v) && !v.inside && dist2(v.x, v.y, m.x, m.y) <= J * J)) return;
