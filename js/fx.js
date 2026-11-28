@@ -560,36 +560,46 @@ function lavaSurface(t) {
 
 /**
  * Lava gives off its own light: a warm glow over every lava tile (and a halo round it), faint by day and
- * strong at night, flickering slowly; stronger round the crater while the volcano erupts. The glow map is
- * one pixel a tile, drawn scaled up so it's soft (rebuilt when land and water change).
+ * strong at night, flickering slowly; stronger round the crater while the volcano erupts. The glow fills the lava's own
+ * shape, rounded at its shores as it's drawn (lavaLife's paths); the halo is that shape made once, blurred, GLOW_HALO_PX
+ * a tile, drawn scaled up so it spills softly onto the banks (made again when land and water change).
  */
-function drawLavaGlow(ctx, ox, oy, z) {
+const GLOW_HALO_PX = 4;
+function drawLavaGlow(ctx, ox, oy, z, v0, v1) {
   if (!S.lava && R.biome !== 'volcanic' && R.secondRegion?.biome !== 'volcanic') return;
-  const key = [S.roadVer, S.railVer, S.tide?.high, R.biome, R.secondRegion?.biome].join(':');
-  if (!R.lavaGlow || R.lavaGlow.S !== S || R.lavaGlow.key !== key) {
-    const c = document.createElement('canvas');
-    c.width = S.W; c.height = S.H;
-    const g = c.getContext('2d'), img = g.createImageData(S.W, S.H);
-    let any = false;
-    for (let t = 0; t < S.W * S.H; t++) {
-      if (!lavaSurface(t)) continue;
-      img.data[t * 4] = 255; img.data[t * 4 + 1] = 120; img.data[t * 4 + 2] = 30; img.data[t * 4 + 3] = 255; any = true;
+  const L = lavaLife();
+  if (!L.any) return;
+  if (!R.lavaGlow || R.lavaGlow.L !== L) {
+    const shape = document.createElement('canvas'), k = GLOW_HALO_PX;
+    shape.width = S.W * k; shape.height = S.H * k;
+    const sg = shape.getContext('2d');
+    sg.scale(k, k);
+    sg.fillStyle = 'rgb(255,120,30)';
+    for (const ch of L.chunks) if (ch) for (const path of ch.parts.values()) sg.fill(path);
+    let c = shape;
+    const blur = document.createElement('canvas'), bg = blur.getContext('2d');
+    if (typeof bg.filter === 'string') { // (blurred in one pass; where the canvas can't blur, the shape alone, softened a little by scaling up)
+      blur.width = shape.width; blur.height = shape.height;
+      bg.filter = `blur(${k}px)`; bg.drawImage(shape, 0, 0);
+      c = blur; shape.width = shape.height = 0;
     }
-    g.putImageData(img, 0, 0);
-    R.lavaGlow = { S, key, c: any ? c : null };
+    R.lavaGlow = { L, c };
   }
-  if (!R.lavaGlow.c) return;
   const night = Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0), V = S.volcano, erupt = V && V.erupting ? 1 : 0;
   const flick = 0.85 + 0.1 * Math.sin(S.time * 1.7) + 0.05 * Math.sin(S.time * 5.3);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = (0.1 + (lavaLive() ? 0.25 : 0.55) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife)
+  // The glow over the lava, in its shape (only the chunks on screen).
+  ctx.save();
+  ctx.translate(ox, oy); ctx.scale(z, z);
+  ctx.globalAlpha = (0.08 + (lavaLive() ? 0.05 : 0.35) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife; with the halo, as bright out on the lava as before)
+  ctx.fillStyle = 'rgb(255,120,30)';
+  lavaChunksInView(L, v0, v1, (ch) => { for (const path of ch.parts.values()) ctx.fill(path); });
+  ctx.restore();
+  // The halo: the shape blurred, fainter, spilling light onto the banks.
+  ctx.globalAlpha = (0.07 + 0.5 * night) * flick; // (brighter than the old square halo: the glow itself no longer spills)
   ctx.drawImage(R.lavaGlow.c, ox, oy, S.W * z, S.H * z);
-  // The halo: the same map drawn bigger and fainter, spilling light onto the banks.
-  ctx.globalAlpha = (0.05 + 0.3 * night) * flick;
-  const pad = z * 0.9;
-  ctx.drawImage(R.lavaGlow.c, ox - pad, oy - pad, S.W * z + pad * 2, S.H * z + pad * 2);
   if (V) {
     const x = ox + V.x * z, y = oy + V.y * z, r = z * (V.crater + 1.5 + erupt * 2.5);
     const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -667,7 +677,7 @@ function lavaInset(i, j, t) {
  * where it meets water.
  */
 function lavaLife() {
-  const key = [S.roadVer, S.railVer, S.tide?.high, R.biome, R.secondRegion?.biome].join(':');
+  const key = [S.roadVer, S.railVer, S.tide?.high, R.biome, R.secondRegion?.biome, R.lavaRndVer].join(':');
   if (R.lavaLife && R.lavaLife.S === S && R.lavaLife.key === key) return R.lavaLife;
   const W = S.W, H = S.H, N = W * H, V = S.volcano, seed = S.seed | 0;
   const lava = new Uint8Array(N);
@@ -709,29 +719,39 @@ function lavaLife() {
       L.groups.push({ dx: Math.cos(a) * sign, dy: Math.sin(a) * sign, v: 0.05 });
     } else L.groups.push({ spin: true, cx: mx, cy: my, w: sign * 0.035 / Math.max(1.5, 2 * Math.sqrt(l1)) }); // a lake: churning slowly
   }
-  // Each chunk's paths: a body's lava to fill (a row's run of tiles one rect; a tile under a cliff only below its face),
-  // and the dark rims at its banks.
-  const rimW = 3 / TP;
+  // Each chunk's paths: a body's lava to fill (a row's run of tiles one rect; a tile under a cliff only below its face; a
+  // tile with rounded corners its own shape, and a bank's corners filled with lava theirs: lavaRounds, js/render.js),
+  // and the dark rims at its banks, round the curves too. (The shapes as baked: R.lavaRnd, kept by lavaCorners.)
+  const rimW = LAVA_RIM_PX / TP, rnd = (i, j) => R.lavaRnd && R.lavaRnd.length === N ? R.lavaRnd[tIdx(i, j)] : lavaRounds(i, j);
   for (let j = 0; j < H; j++) {
     let run = -1, runG = -1;
     const flush = (end) => { if (run >= 0) { lavaPart(L, run, j, runG).rect(run, j, end - run, 1); run = -1; } };
     for (let i = 0; i < W; i++) {
       const t = tIdx(i, j);
       if (i % LAVA_CHUNK === 0) flush(i);
-      if (!lava[t] || S.road[t] || (S.rail && S.rail[t])) { flush(i); continue; }
-      const inset = lavaInset(i, j, t), g = body[t];
+      if (!lava[t]) {
+        flush(i);
+        const m = (S.terrain[t] === T_GROUND || S.terrain[t] === T_WATER) ? rnd(i, j) : 0;
+        for (let k = 0; m && k < 4; k++) {
+          if (!(m & (1 << k))) continue;
+          const [dx, dy] = LAVA_CORNERS[k], ch = lavaChunk(L, i, j), { cx, cy, r } = lavaArc(i, j, 1, dx, dy);
+          lavaCornerShape(lavaPart(L, i, j, body[tIdx(i + dx, j + dy)]), i, j, 1, dx, dy);
+          if (!ch.rim) ch.rim = new Path2D();
+          lavaBand(ch.rim, cx, cy, r, r + rimW, dx, dy);
+        }
+        continue;
+      }
+      if (S.road[t] || (S.rail && S.rail[t])) { flush(i); continue; }
+      const inset = lavaInset(i, j, t), g = body[t], m = rnd(i, j);
       if (inset >= 1) { flush(i); continue; }
-      if (inset > 0) { flush(i); lavaPart(L, i, j, g).rect(i, j + inset, 1, 1 - inset); } else {
+      if (inset > 0 || m) { flush(i); lavaTileShape(lavaPart(L, i, j, g), i, j, 1, m, inset); } else {
         if (run >= 0 && runG !== g) flush(i);
         if (run < 0) { run = i; runG = g; }
-        L.clear[t] = 1;
       }
+      if (inset === 0) L.clear[t] = 1;
       const ch = lavaChunk(L, i, j);
       if (!ch.rim) ch.rim = new Path2D();
-      if (!isLava(i, j - 1) && inset === 0) ch.rim.rect(i, j, 1, rimW);
-      if (!isLava(i - 1, j)) ch.rim.rect(i, j + inset, rimW, 1 - inset);
-      if (!isLava(i, j + 1)) ch.rim.rect(i, j + 1 - rimW, 1, rimW);
-      if (!isLava(i + 1, j)) ch.rim.rect(i + 1 - rimW, j + inset, rimW, 1 - inset);
+      lavaRimShape(ch.rim, i, j, i, j, 1, rimW, m, inset, false, rnd);
     }
     flush(W);
   }
@@ -746,9 +766,22 @@ function lavaLife() {
       continue;
     }
     if (S.terrain[t] === T_WATER) {
+      // (along the edge as it's drawn: round a rounded corner, the water's or the lava's)
+      const wm = rnd(i, j);
       for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
         if (!isLava(i + x, j + y)) continue;
-        for (const s of [-0.25, 0.25]) L.hiss.push({ x: i + 0.5 + x * 0.42 + (y ? s : 0), y: j + 0.5 + y * 0.42 + (x ? s : 0), seed: hash2(i * 4 + x + 2, j * 4 + y + 2, seed + 449) });
+        const lm = rnd(i + x, j + y);
+        for (const s of [-0.25, 0.25]) {
+          let px = i + 0.5 + x * 0.5 + (y ? s : 0), py = j + 0.5 + y * 0.5 + (x ? s : 0), nx = -x, ny = -y;
+          const vx = Math.round(px), vy = Math.round(py); // the corner this end of the edge is nearer
+          const k = LAVA_CORNERS.findIndex(([a, b]) => i + (a + 1) / 2 === vx && j + (b + 1) / 2 === vy);
+          const kl = LAVA_CORNERS.findIndex(([a, b]) => i + x + (a + 1) / 2 === vx && j + y + (b + 1) / 2 === vy);
+          let arc = null, inward = 1;
+          if (k >= 0 && wm & (1 << k)) arc = lavaArc(i, j, 1, ...LAVA_CORNERS[k]);
+          else if (kl >= 0 && lm & (1 << kl)) { arc = lavaArc(i + x, j + y, 1, ...LAVA_CORNERS[kl]); inward = -1; }
+          if (arc) { const d = Math.hypot(px - arc.cx, py - arc.cy) || 1; nx = -inward * (px - arc.cx) / d; ny = -inward * (py - arc.cy) / d; px = arc.cx + (px - arc.cx) / d * arc.r; py = arc.cy + (py - arc.cy) / d * arc.r; }
+          L.hiss.push({ x: px + nx * 0.08, y: py + ny * 0.08, seed: hash2(i * 4 + x + 2, j * 4 + y + 2, seed + 449) });
+        }
       }
       continue;
     }

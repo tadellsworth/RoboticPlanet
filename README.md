@@ -24,7 +24,7 @@ how goods move.
   art is the red team's recoloured at run time (`recolorArt`), and each AI fights its nearest rival (`rivalOf`).
   Standard also takes four (`players: 4`, `std4`): like Passenger Town, the Walking Factory and The Dam, it turns into a
   four-quarter map with four (`quadMap`; a colony in each corner, plain Standard terrain, no `crossShape4`), and stays round
-  with three. With four players (Crossroads, Pinwheel, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
+  with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
   against the two eastern ones; on **Long Haul 2v2** (made for it: picking it turns Teams on) the two southern colonies
   against the two northern ones (see Multiplayer).
 - **Colony:** no rival. Settle the planet at your own pace, with colonization milestones and an optional ladder of
@@ -311,8 +311,16 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Fault line, Canyon maze, Grand Canyon (two players; `grandCanyonShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js) or The Hollow, and for three or four players only The Wheel, Three Mesas, Pinwheel, Four Isles, Twin
-Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it) and the **map size** (Small through
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
+2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
+with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
+settings, Observer mode's setup and the Contingency keep a map type as its index: every later index stays put. They are
+offered nowhere (`shapeLive`: the map picker, Random, the Daily Planet, Survey complete); `newGame` plays a removed one's
+stand-in (`liveShape`: a remembered menu choice, Observer setup or rematch on one gets it); a saved planet on one is left
+out of Saved planets (`planetOk`). Their generators are gone, but a save made on one still loads and plays on (a save holds
+the whole map): an old Fault line game keeps its fault and its earthquake (`S.fault`, `S.quake`, `updateQuake` in
+js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size** (Small through
 Planetary). On Standard, Huge is 60×84 tiles, Immense is 84×118, and Planetary is 120×168. Planetary supports up to
 two colonies, including solo Colony play. Long and wide shapes preserve their proportions within the 20,160-tile
 Planetary budget. Matches with three or four colonies can use Immense.
@@ -321,8 +329,8 @@ Planetary budget. Matches with three or four colonies can use Immense.
 richer fields beyond lie over water, down a mesa or out of walking reach (Oases, Crossroads, Ring valley, Lakes, Passenger
 Town and others) a seed could leave a home with a tile or two. `floorField` makes each up from the free tiles nearest its middle
 (on the landing terrace's level, off the landing zone) once every other field is down, before the map is mirrored or turned, so
-the twins match tile for tile; `homeFieldFloor` (in `newGame`) does it again for whatever a later layer cut (Canyon maze's
-walls, the Walking Factory's yard, Passenger Town's streets), copied with the map's symmetry (three colonies on a turned map each
+the twins match tile for tile; `homeFieldFloor` (in `newGame`) does it again for whatever a later layer cut (the
+Walking Factory's yard, Passenger Town's streets), copied with the map's symmetry (three colonies on a turned map each
 on their own, to the same count). Before that, it lays again just outside the town or the yard the Ore and Crystal they cut within
 `HOME_CUT_R` (16) tiles of a base, as many tiles and as rich: Passenger Town's streets ran over the second fields out in front of
 each base (on Small for two, seed 7, the Ore within 16 tiles went from 10 to 2). A
@@ -332,7 +340,7 @@ their own too, and its surface colonies have no Ore or Crystal by design. `tools
 Ore or 4 Crystal tiles in walking reach within 16 tiles (more on The Ring and Orbital platforms).
 **Fuel at home** (Nov 27 2026): each colony has an oil seep it can walk to within `HOME_OIL.r` (14) tiles of its Command
 Base. On Small most map types had none: the "beyond" oil field and the middle one fell under the map's own features (the
-massif, the town, the factory's yard, the maze walls). `homeFieldFloor` checks the ground the colony walks to (`walkFrom`:
+massif, the town, the factory's yard). `homeFieldFloor` checks the ground the colony walks to (`walkFrom`:
 from the base, before any road) and, short of a seep, lays one of `HOME_OIL.tiles` (3) on open ground `near` to `far` (6 to
 11.5) tiles out, on ground this colony walks to and each twin on ground its own colony walks to, with the map's symmetry. Not
 on the Hollow, Hollowgate, The Ring or Orbital platforms (they lay their own) nor on Sky islands, whose oil lies on the
@@ -1583,6 +1591,24 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`aiRoadCrew`): every road a rival plans is to a site waiting on it, and building-beats-roads still takes its Workers
   to sites first. Held to 3 (or 5 while it had Workers to spare), a rival's planned road on Long haul stood two to five
   times as long (an average 15 tiles waiting against 6) and Hollow games that used to end ran to 75 minutes.
+- **Plans never block another colony** (the owner, Nov 28 2026; `PLAN_X`, `planBy`, `wayPlanBy`, `addWayPlan`,
+  `dropWayPlan`, `cancelPlan(t, owner)`, `layRoad(t, by)` in `js/world.js` and `js/sim.js`). A rival's planned road,
+  track or pipe used to refuse your plan on the same tile (the drag skipped it, and `ORDERS.paths` and `buildRoad`
+  dropped it silently) and your buildings ("A road is planned here."). Now only what is built blocks: road, track, pipe,
+  buildings and building sites. Two colonies may plan the same tile: `S.plan` (`S.railPlan`, `S.pipePlan`) keeps the
+  first, owner + 1, so "anything planned here?" reads as before; the others are bits (`1 << owner`) in sparse layers made
+  the first time two plans meet, `S.planX` (with `S.oweX`, which of those road plans wait for goods), `S.railPlanX` and
+  `S.pipePlanX` (in saves as `SPARSE_LAYERS`, and in `hashState`). When the first plan goes the next colony's moves up.
+  Whoever builds the tile first has it: the first Worker (or Paver) to pave it makes it its colony's road, and every
+  other plan there is called off and refunded as any called-off plan is (nothing back for one still waiting for its
+  goods); track or pipe paid for first goes down and drops the others' (nothing was paid for them); a building placed
+  on the tile calls off every road plan there, refunded. Paving reservations (`paveBusy(t, p)`) are per colony, so one
+  colony's Worker never cancels another's. Every check for a colony's own plan reads `planBy(t, p)` (routes, costs,
+  `canPlace`, terraforming, Clear ground, the Paths drag and tap, the draft's cost); road searches cost another colony's
+  plan as new road (`roadWeight(t, owner)`, `roadTileMul(t, owner)`), so a rival's route over yours is its own plan and
+  not a wait on yours, and `aiRoads` re-plans round a tile taken by a building (cut tile not pathable) or rides the
+  road you paved there. Rivals plan no track or pipe. Your plans are drawn over a rival's on a shared tile. Tests:
+  `node tools/plan-overlap-test.js`.
 - **Clear ground** (`CLEAR`, `clearWhy`, `setClr`, `clrJobs`, `assignClear`, `doClear`, `clearTile` in `js/defs.js` and
   `js/sim.js`; Nov 2026): Paths → **Clear ground** (**Shift+C**, beside Ramps; every plain letter was taken) marks resource tiles
   for free Workers to clear, so a Wall or a building can go where Fiber stalks, a boulder, Ore, Crystal, an oil seep,
@@ -2078,7 +2104,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Fuel its Generator burns); the near end's status
   and panel say "Far end full" (`mdFullGoods`). **The rival** (`aiMassDriver`, `AI_MDRIVER`; Medium and up, one line,
   the Architect from 600 s, the others from 900 s, every 20 s): on a map of islands, mesas or canyons (`aiMdMap`:
-  Islands, Sky islands, Four Isles, Canyon maze, Grand Canyon) to its nearest fort or store 16–52 tiles out on ground its
+  Islands, Sky islands, Four Isles, Grand Canyon) to its nearest fort or store 16–52 tiles out on ground its
   robots can't walk to (another `walkZones` area: over a Viaduct, a landing's), elsewhere only to one no link or road
   reaches; with Cement in hand, a usual site free, a Bot Foundry and Chip Fab of its own and Fuel to spare (12, and a
   Refinery or two Bio Farms: the Driver fires by a Generator), not the Alloy and Chips (they never sit in its storage:
@@ -2476,8 +2502,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   thirds, where neighbouring mesas come 9 tiles apart (a Viaduct's span). Every cliff is a mesa's, so all the ramps
   are cleared and one way down is laid from each base straight toward the basin, a ramp at each step, two lanes where
   the ground allows. The four-quarter maps (`quad4`, turned a quarter at a time like Crossroads, for three or four):
-  **Pinwheel** (`pinwheelShape`) draws one curved ridge (from the plaza out to a few tiles short of the edge, curling
-  round by about 70° near the plaza) and `put` lays it on all four quarters; **Four Isles** (`isles4`, `islands`, `flat`)
+  **Four Isles** (`isles4`, `islands`, `flat`)
   cuts the bottom-left quarter into a home island, a quarter of the rich middle island and the islets on the lines to
   its neighbours (where there's room for the sea round them), and in a team game (`cfg.teams`) lays a two-tile sandbar of
   fords from each island to its ally's (half-turn twins: west pair and east pair); **Twin Valleys** (`twin`, four only)
@@ -4152,7 +4177,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     **Never destroyed**: `captureOnly` takes it in with a `missileFloor` of 0, and every way a building is wrecked holds
     it at 0 instead and calls `cityDown` (`hitBuilding`, `missileImpact` and its splash, `rocketHit`, `bombHit`,
     `nukeImpact`, `lanceFire`; `destroyBuilding` by force as a backstop; `demolish` and the order refuse it; not on a
-    fault line that will open, `footPlace`). **Knocked out** (`b.cDown` while dark): seized like any megastructure (see
+    fault line that will open (an old Fault line save), `footPlace`). **Knocked out** (`b.cDown` while dark): seized like any megastructure (see
     **Seizing megastructures** below), with no Demolish it; taken, its land, boost and Domination count change sides
     (`P.stats.cities`, `logEvent` `city`). Saved whole with the building; `hashState` covers owner, down, Fuel and dark
     (the seize state with every megastructure's). Art: `renderer/b/city.js` (`tools/render_city.sh`, `tools/install_city.py`): four prefab panel blocks
@@ -5063,6 +5088,13 @@ rise off the lava's edges, and where lava meets water a bank of steam hisses alo
 what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
+Lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
+ground, or water, on both sides and beyond is filled with it, and a bank's corner with lava on both sides and beyond is
+filled with lava, in the same quarter circles as water's shores. The baked tiles, the dark crust at the banks, the moving
+lava and its light (clipped to the rounded shape), the glow and its halo, the steam where lava meets water and the night
+glow map all follow one shape. Square as before: against rock, where ground and water meet the lava at one corner, and
+under a cliff's face; never on a bridge or under anything built. Saver shows the rounded shores too, still. Render only:
+which tiles are lava, the map and the game are unchanged.
 
 ### Steamwells (geothermal basin)
 
@@ -5413,7 +5445,7 @@ How it plays opens the whole of it) and taps
 - **Leave the game** hands your colony to the computer for the rest of the game. A multiplayer game isn't saved for
   Continue.
 
-**Teams (2 vs 2).** With four colonies in all (Crossroads, Pinwheel, Four Isles, Twin Valleys or Long Haul 2v2), the host can set **Teams: 2 vs 2** in the settings: the
+**Teams (2 vs 2).** With four colonies in all (Crossroads, Four Isles, Twin Valleys or Long Haul 2v2), the host can set **Teams: 2 vs 2** in the settings: the
 two western colonies (south-west and north-west) play the two eastern ones (on Long Haul 2v2, where picking the map turns
 Teams on, the two southern colonies play the two northern ones). The lobby shows the two teams, people
 first and then computer players, and the host taps a person to move them to the other team (never more than two a

@@ -7,6 +7,64 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Plans never block another colony (the owner's rule, Nov 28 2026: built)
+
+The owner: "I can't plan/build a road when an enemy has one planned in the same spot. I should be able to no matter who
+plans what." Decided: a plan (road, bridge, tunnel, track, pipe) never blocks another colony; only what is built does
+(roads, track, pipe, buildings and building sites, which are real buildings). Two colonies may plan the same tile; the
+first to build it has it and the others' plans there are called off and refunded; a rival plans again round a tile you
+took. Calls made, **agreed by the owner (Nov 28 2026)**: a building site (a Wall or Ramp site, say) still blocks even with nothing
+delivered yet; an Express lane drawn over a tile a rival planned first is planned as plain road (the lane mark is the
+first plan's); a rival's plan under a building you put up is refunded to the rival.
+
+## Removed maps (Nov 28 2026)
+
+Removed at the owner's request (Nov 28 2026): Fault Line, Canyon Maze, Pinwheel (never played). Their slots in
+`SHAPE_PRESETS` stay (marked `removed`, with a stand-in: Rift, Chokepoint, Crossroads), because saves, saved planets,
+multiplayer and the Contingency store a map type as its index; they are gone from the map picker, Random, the Daily
+Planet and Survey complete, and their generators are gone. **Old saves on them still load and play on** (a save holds the
+whole map; Fault Line's earthquake still runs from the save). A new game, rematch or remembered setting asking for one
+gets its stand-in; a saved planet on one is left out of Saved planets. Final Descent (the last mission) moved from Canyon
+Maze to Grand Canyon; the Contingency's Rust battles use Chokepoint instead of Canyon Maze, the Cinderlands' Rift instead
+of Fault Line. (The lava note below about Fault Line is moot now.)
+
+## Queued: the owner's logistics plan (Nov 28 2026)
+
+In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbots as a foothold, Void Fleet Crystal):
+1. **Logistics gaps:** a High building gets its goods first; stock caps ("never hold more than X here"); supply
+   orders on Keeps, Bunkers and Fuel Tanks; a starved building's panel says why; clickable alerts for things stuck a
+   while; per-line stats (goods a minute, how busy, waiting time).
+2. **Rail signals and double track:** trains block each other; passing loops and double track by dragging;
+   automatic signals at junctions and stations; an optional Signal piece. **Level crossings are traffic lights**
+   (red with barriers while a train comes, green otherwise; bots queue at red). **Collisions:** whatever is on the
+   track when a train arrives is destroyed, and the train is damaged by what it hit (a Worker a dent, a Freight Truck
+   heavy damage, a Road Train or Crawler heavier and the train stops briefly; armoured trains take less).
+3. **Containers, phase 1** (docs/containers-design.md, approved with its recommended answers: 8 goods of one kind a
+   box, a yard as an upgrade on Depots and Rail Stations with the crane on the footprint, about 2–3× faster
+   turnaround, Haulers stay loose): trucks, Road Trains and Freight Trains. Phases 2–3 (sea, air, polish) after the
+   owner plays it.
+
+**Every step must be used well by the rival AI**, checked with AI-vs-AI games, not just built.
+
+**Next map idea (the owner will detail it after this system is built):** a 1v1 Long haul, but extra long: land at
+each end, deep sea across the middle (no bridges, Viaducts, rail or Maglev over it), with one or two large islands in
+it. **Owner: the islands are rich, the home lands sparse** (Nov 28 2026): the players start on thin land and must
+cross to grow. Home land must still hold enough to build the first Port and Ferry and defend it (to be measured). A first sketch to react to: each side builds up on its own land half first; the islands hold the richest fields,
+a Trade Post and maybe an Uplink, and are the contested prize; crossing is by Ports and Container Ships (bulk),
+Ferries (robots, trucks), Cargo Planes and Airships (fast, small, Flak can down them), and Mass Drivers only by hopping
+through an island (sea wider than their 50-tile reach); mirror-symmetric. **Owner's answers (Nov 28 2026): two
+islands, side by side in the middle (both contested; the map made wide enough for them); rivers let ships sail
+inland; named **Long Haul: Seas**.** Mass Drivers: left as they are for now (no special rule; the owner will decide
+later whether the sea should be wider than their 50-tile reach).
+**Owner, Nov 28 2026: later, add a warship / gunboat and coastal defence guns** (today nothing armed sails: ships
+are only sunk by land guns, Missiles and bombers). To design with Long Haul: Seas: a gunboat built at a Port that
+escorts convoys, hunts cargo ships and shells the shore; a coastal battery, long reach over water, to guard Ports
+and landing beaches; the rival AI escorts its shipping and guards its Ports with them. **Owner: the warship is a modern
+destroyer** with a main gun turret (ships and shore) and a **laser anti-aircraft gun** (shoots down aircraft and
+Missiles near it), so it can cover a convoy or a landing from the air too. Needs containers phase 2 (Ports and ships),
+so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
+ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
+
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
 The four findings of `docs/standard-rival-persistence-audit.md` and `docs/warlord-recovery-audit.md` (on the codex
@@ -1580,9 +1638,14 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   steam where lava meets water. Render-only; Saver (and reduce motion) keeps the old still lava, now with no steam either
   (the old highlights and edge steam used to run on Saver too). Left out: Fault Line has no lava (its fault opens into a
   dry chasm), so it gets nothing unless played on the Cinderlands; a molten glow in the fault's chasm would be a new look
-  (the owner's call). No new sound: the ambience already bubbles over lava on screen and the volcano rumbles. Lava tiles
-  still meet their banks square, as before (rounded lava shores like water's would be a separate change). Frame times in
-  the commit message.
+  (the owner's call). No new sound: the ambience already bubbles over lava on screen and the volcano rumbles. Frame
+  times in the commit message.
+- **Built (Nov 28 2026): rounded lava shores** (the owner's ask; js/render.js `lavaRounds`, js/fx.js; README "Living
+  lava", ART_GUIDE Batch 46): lava meets its banks in the same rounded quarter circles as water, on the Volcano, every
+  Cinderlands lake and the Cinderlands half of a two-biome map, where it meets water too; the crust, the moving lava, its
+  glow and halo, the steam and the night glow map all follow the curve, and Saver shows it still. Open: lava against
+  rock (the Volcano's dark crags beside its rivers) and corners where ground and water meet the lava together stay
+  square, as water's do against rock; rounding those would be a change for water and lava alike (the owner's call).
 - **Built (Nov 26 2026): the start and the end** (js/voice.js; README's machine voice entry): a formant synthesizer
   speaking the invented Accord machine tongue with subtitles, the Carrier as a game starts and the Command core as it
   ends, Settings → Voice lines; a 'droid' radio preset is ready for the "now and then" callouts, still open (which

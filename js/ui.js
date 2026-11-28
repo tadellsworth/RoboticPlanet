@@ -511,6 +511,7 @@ function pauseSwitch(id, on) {
 function checkMenuSettings() {
   const m = UI.menu, ok = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
   if (!ok(m.shape, SHAPE_PRESETS.length)) m.shape = 0;
+  else m.shape = liveShape(m.shape); // (a removed map type: the one standing in for it)
   if (!ok(m.biome || 0, BIOME_ORDER.length) || !biomeAllowed(BIOME_ORDER[m.biome || 0], m.shapeRnd ? -1 : m.shape || 0)) m.biome = 0;
   if (!BIOME_ORDER.includes(m.biome2)) m.biome2 = null;
   if (!ok(m.rough, TERRAIN_PRESETS.length)) m.rough = DEFAULT_ROUGH;
@@ -1505,7 +1506,7 @@ function openPicker(kind, ctx = menuPickCtx()) {
     const text = (name, badges, blurb) => `<canvas class="pc-thumb" aria-hidden="true"></canvas><span class="pc-text"><span class="pc-name">${name}</span>${badges ? `<span class="pc-badges">${badges}</span>` : ''}<span class="pc-blurb">${blurb}</span></span>`;
     h += `<div class="pgrid">${card('rnd', m.shapeRnd, text('Random', '', want > 2 ? `One of the map types with room for ${want === 4 ? 'four' : 'three'}, picked when you land.` : 'Any map type, picked when you land.'), 'rnd')}</div>`;
     const groups = MAP_GROUPS.map((g) => ({ ...g, list: [] })), other = { key: '', name: 'More', list: [] };
-    SHAPE_PRESETS.forEach((P, i) => (groups.find((g) => g.key === P.group) || other).list.push(i));
+    SHAPE_PRESETS.forEach((P, i) => { if (!P.removed) (groups.find((g) => g.key === P.group) || other).list.push(i); });
     for (const g of groups.concat(other)) {
       if (!g.list.length) continue;
       h += `<section class="pgroup" aria-label="${g.name}"><h3>${g.name}</h3><div class="pgrid">` + g.list.map((i) => {
@@ -1598,7 +1599,7 @@ function pickerKey(e) {
 
 /** A map type at random with room for `want` players (Random, in Custom Game and Observer mode). */
 function randomShape(want) {
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => playersFit(i, want));
+  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && playersFit(i, want));
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {
@@ -1832,14 +1833,6 @@ function drawShapeThumb(cv, P) {
     }
     for (let k = 0; k < 5; k++) { ctx.fillStyle = THUMB.res[k % 3 + 1]; const [u, v] = polar(k * 1.3, 0.08); ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * 0.028), 0, 7); ctx.fill(); }
     marks = [0, 1, 2].map((k) => polar(third(k), 0.33)); crags = 0;
-  } else if (P.pinwheel) {
-    for (let k = 0; k < 4; k++) {
-      const pts = [];
-      for (let r = 0.1; r <= 0.43; r += 0.03) { const f = Math.max(0, Math.min(1, (0.3 - r) / 0.2)); pts.push(polar(Math.PI + (k * Math.PI) / 2 - 1.2 * f * f * (3 - 2 * f), r)); }
-      line(pts, THUMB.rock, Math.max(2, U * 0.07));
-    }
-    ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.09, 0, 7); ctx.fillStyle = THUMB.hi; ctx.fill();
-    marks = [[0.22, 0.78], [0.22, 0.22], [0.78, 0.22], [0.78, 0.78]]; crags = 0;
   } else if (P.isles4) {
     ctx.fillStyle = THUMB.water; ctx.fillRect(x0, y0, mw, mh);
     const isle = (u, v, r) => { blob(u, v, r * 1.12, r * 1.12, THUMB.waterHi); s -= 2; blob(u, v, r, r, THUMB.ground); };
@@ -1897,11 +1890,6 @@ function drawShapeThumb(cv, P) {
     ctx.fillStyle = THUMB.floor; ctx.fill(); ctx.strokeStyle = THUMB.rockHi; ctx.lineWidth = Math.max(1, U * 0.02); ctx.stroke();
     for (const u of [0.22, 0.78]) line([[u, 0.42], [u, 0.58]], THUMB.hi, Math.max(2, U * 0.06));
     crags = 0;
-  }
-  if (P.fault) {
-    const pts = jag(0.4, 0.6, 10, 0.035);
-    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); pts.forEach(([u, v]) => ctx.lineTo(X(u), Y(v))); ctx.lineTo(X(1), Y(0)); ctx.closePath(); ctx.fillStyle = 'rgba(60,30,18,0.3)'; ctx.fill();
-    line(pts, '#2a1a14', Math.max(1.5, U * 0.04)); line(pts.map(([u, v]) => [u, v + 0.012]), THUMB.hi, Math.max(0.8, U * 0.015));
   }
   if (P.delta) {
     const lw = Math.max(1.5, U * 0.06);
@@ -1983,29 +1971,9 @@ function drawShapeThumb(cv, P) {
     }
     crags = 0;
   }
-  if (P.maze) {
-    // A labyrinth carved from a grid (the same every time for this map type).
-    const cw = 5, ch = Math.max(5, Math.round(cw / a)), seen = new Uint8Array(cw * ch), walls = [];
-    const open = new Set(), stack = [Math.floor(cw / 2) + (ch - 1) * cw];
-    seen[stack[0]] = 1;
-    while (stack.length) {
-      const c = stack[stack.length - 1], cx = c % cw, cy = (c / cw) | 0;
-      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < cw && y < ch && !seen[y * cw + x]);
-      if (!nb.length) { stack.pop(); continue; }
-      const [nx, ny] = nb[Math.floor(rnd() * nb.length)], n = ny * cw + nx;
-      seen[n] = 1; open.add(Math.min(c, n) + ':' + Math.max(c, n)); stack.push(n);
-    }
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-      const c = y * cw + x;
-      if (x < cw - 1 && !open.has(c + ':' + (c + 1))) walls.push([[(x + 1) / cw, y / ch], [(x + 1) / cw, (y + 1) / ch]]);
-      if (y < ch - 1 && !open.has(c + ':' + (c + cw))) walls.push([[x / cw, (y + 1) / ch], [(x + 1) / cw, (y + 1) / ch]]);
-    }
-    for (const wl of walls) line(wl, THUMB.rock, Math.max(1.5, (U / cw) * 0.35));
-    crags = 0;
-  }
   for (let k = 0; k < crags; k++) blob(0.15 + rnd() * 0.7, 0.55 + rnd() * 0.2, 0.06, 0.035, THUMB.rock, THUMB.rockHi, true);
   // A few resource fields, and the bases.
-  if (!P.maze && !P.sky && !P.hollow && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
+  if (!P.sky && !P.hollow && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
   const bs = Math.max(3, U * (marks ? 0.085 : 0.1));
   for (const [k, [u, v]] of (marks || [[0.5, 0.88], [0.5, 0.12]]).entries()) {
     ctx.fillStyle = marks ? PLAYER_COLORS[k] : k ? PLAYER_COLORS[1] : PLAYER_COLORS[ME]; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, bs * 0.18);
@@ -2118,7 +2086,7 @@ function menuShownShape() { const pair = mpHordePair(); return pair === null ? U
 function previewSettings() {
   const m = UI.menu, mode = m.mode !== 'versus' ? 'colony' : 'versus';
   const st = { size: clamp(menuSize(), 0, SIZE_PRESETS.length - 1), rough: clamp(m.rough ?? DEFAULT_ROUGH, 0, TERRAIN_PRESETS.length - 1), rich: clamp(m.rich ?? DEFAULT_RICH, 0, RESOURCE_PRESETS.length - 1) };
-  st.shape = clamp(m.shape || 0, 0, SHAPE_PRESETS.length - 1);
+  st.shape = liveShape(clamp(m.shape || 0, 0, SHAPE_PRESETS.length - 1));
   st.players = playerCount(mode, st.shape, m.players);
   // Horde in the multiplayer settings: the map the co-op game will be played on. Side by side (the default once a partner
   // is in, and before anyone has joined) is Long Haul 2v2 with four places; a partner tapped to share the host's colony
@@ -3909,7 +3877,7 @@ const PLANETS_KEY = 'terrafall.planets', PLANETS_MAX = 40;
 function planetOk(p) {
   const fits = (v, list) => v == null || (Number.isInteger(v) && v >= 0 && v < list.length);
   return !!p && typeof p === 'object' && Number.isFinite(p.seed) && (p.players == null || (Number.isInteger(p.players) && p.players >= 2 && p.players <= 4)) &&
-    fits(p.shape, SHAPE_PRESETS) && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
+    fits(p.shape, SHAPE_PRESETS) && !SHAPE_PRESETS[p.shape || 0].removed && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
     (p.biome2 == null || secondBiomeAllowed(p.biome2, BIOME_ORDER[p.biome || 0], p.size, p.shape || 0));
 }
 function savedPlanets() {
@@ -6862,7 +6830,7 @@ function onMapTap(i, j, wx, wy) {
       }
       if (UI.draft.pipe.has(t)) draftOp(stroke, t, 'unpipe');
       else if (UI.draft.pipeDel.has(t)) draftOp(stroke, t, 'unpipedel');
-      else if (S.pipe[t] === ME + 1 || S.pipePlan[t] === ME + 1) draftOp(stroke, t, 'pipedel');
+      else if (S.pipe[t] === ME + 1 || wayPlanBy('pipePlan', t, ME)) draftOp(stroke, t, 'pipedel');
       else { const why = pipeBlocked(ME, t); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'pipe'); }
       UI.draft.strokes.push(stroke);
       sfx('click');
@@ -6896,7 +6864,7 @@ function onMapTap(i, j, wx, wy) {
       if (UI.draft.rail.has(t)) draftOp(stroke, t, 'unrail');
       else if (UI.draft.railDel.has(t)) draftOp(stroke, t, 'unraildel');
       else if (S.rail[t] && !roadOwnedBy(ME, t)) { sfx('error'); showRoadBanner('That track isn\'t yours: you can only take up your own track, or track on land you hold.'); return; }
-      else if (S.rail[t] || S.railPlan[t] === ME + 1) draftOp(stroke, t, 'raildel');
+      else if (S.rail[t] || wayPlanBy('railPlan', t, ME)) draftOp(stroke, t, 'raildel');
       else if (S.bAt[t] && getE(S.bAt[t]).owner === ME && BDEFS[getE(S.bAt[t]).type].station) { showRoadBanner('Drag from this station to another: the track is laid beside each of them, and trains run between them.'); return; }
       else { const why = railBlocked(ME, t); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
       UI.draft.strokes.push(stroke);
@@ -6926,8 +6894,8 @@ function onMapTap(i, j, wx, wy) {
     let note = '';
     if (d.addSet.has(t)) draftOp(stroke, t, 'unadd');
     else if (d.del.has(t)) draftOp(stroke, t, 'undel');
-    else if (S.road[t] && !roadOwnedBy(ME, t) && S.plan[t] !== 1) { sfx('error'); showRoadBanner('That road isn\'t yours: you can only take up your own roads, or ones on land you hold.'); return; }
-    else if (S.road[t] || S.plan[t] === ME + 1) { draftOp(stroke, t, 'del'); note = S.plan[t] ? 'Planned tile marked to call off.' : 'Road marked to take up: its Cement comes back when you tap Build.'; }
+    else if (S.road[t] && !roadOwnedBy(ME, t) && !planBy(t, ME)) { sfx('error'); showRoadBanner('That road isn\'t yours: you can only take up your own roads, or ones on land you hold.'); return; }
+    else if (S.road[t] || planBy(t, ME)) { draftOp(stroke, t, 'del'); note = !S.road[t] ? 'Planned tile marked to call off.' : 'Road marked to take up: its Cement comes back when you tap Build.'; }
     else if (canRoad(ME, i, j) || draftBridge(t)) {
       draftOp(stroke, t, 'add');
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
@@ -7082,7 +7050,7 @@ function draftBridge(t) {
 }
 
 /** What a wall line puts on tile t: a Gate on a road or track (or a planned one), a Wall anywhere else. */
-function wallKind(t) { return S.road[t] || S.plan[t] || S.rail[t] || (S.railPlan && S.railPlan[t]) || (UI.draft && UI.draft.rail.has(t)) ? 'gate' : 'wall'; }
+function wallKind(t) { return S.road[t] || planBy(t, ME) || S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, ME)) || (UI.draft && UI.draft.rail.has(t)) ? 'gate' : 'wall'; }
 
 /** Could a Wall or Gate (`kind`) go on tile t? (What it costs is checked for the whole plan.) */
 function wallFits(t, kind) { return !S.bAt[t] && canPlace(ME, kind, t % S.W, (t / S.W) | 0, true).ok; }
@@ -7149,16 +7117,16 @@ function draftSummary() {
   const d = UI.draft, cost = {}, back = {};
   let add = 0, cross = 0, clear = 0;
   for (const t of d.add) {
-    if (S.road[t] || S.plan[t] || d.ramps.has(t)) continue; // (a planned Ramp is the road there)
+    if (S.road[t] || planBy(t, ME) || d.ramps.has(t)) continue; // (a planned Ramp is the road there; another colony's plan is still to pay for)
     add++;
     if (crossTile(t)) cross++; else if (roadClears(t)) clear++;
     const c = roadTileCost(t);
     for (const g in c) cost[g] = (cost[g] || 0) + c[g];
   }
   for (const t of d.del) {
-    if (!S.road[t] && !S.plan[t]) continue;
+    if (!S.road[t] && !planBy(t, ME)) continue;
     // Taking up a road returns its Cement (a bridge or tunnel, its Cement and Alloy); calling off a planned tile refunds what it cost.
-    const c = S.plan[t] ? (S.owe[t] ? {} : roadTileCost(t)) : crossTile(t) ? crossCost(t) : roadCost(); // a tile still waiting for its goods gives nothing back
+    const c = !S.road[t] ? (planOwed(t, ME) ? {} : roadTileCost(t)) : crossTile(t) ? crossCost(t) : roadCost(); // a tile still waiting for its goods gives nothing back
     for (const g in c) back[g] = (back[g] || 0) + c[g];
   }
   // Ramps are paid for from storage as the goods come in, like the rest of the plan.
@@ -7380,8 +7348,12 @@ function expressDrag(i, j, first) {
     if (S.road[t]) {
       if (!roadOwnedBy(ME, t)) { UI.paintSkipped = true; continue; }
       if (S.paveMark[t] === 2 && S.road[t] >= 2 && S.road[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // lanes never cross each other
-    } else if (S.plan[t]) {
-      if (S.plan[t] !== ME + 1) { UI.paintSkipped = true; continue; }
+    } else if (S.plan[t] && S.plan[t] !== ME + 1) {
+      // Another colony planned it first: plain road there (plans never block, PLAN_X), but the lane mark is the first plan's.
+      if (!planBy(t, ME) && canRoad(ME, x, y)) draftOp(UI.stroke, t, 'add');
+      UI.paintShared = true;
+      continue;
+    } else if (planBy(t, ME)) {
       if (S.xdir[t] && S.xdir[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // (nor across a lane only planned)
     } else if (S.res[t]) { UI.paintSkipped = true; continue; }
     else if (canRoad(ME, x, y) || draftBridge(t)) { draftOp(UI.stroke, t, 'add'); if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; } }
@@ -7429,9 +7401,9 @@ function expressLanes(path, single) {
 /** A planned tile of yours the current tool (Roads, Bridges or Rail) can call off with a drag: in this sketch, or waiting for workers. */
 function planErasable(t) {
   const d = UI.draft, m = UI.roadMode;
-  if (m === 'rail') return d.rail.has(t) || (S.railPlan[t] === ME + 1 && !S.rail[t]);
+  if (m === 'rail') return d.rail.has(t) || (wayPlanBy('railPlan', t, ME) && !S.rail[t]);
   if (m !== 'road' && m !== 'bridge') return false;
-  return d.addSet.has(t) || (S.plan[t] === ME + 1 && !S.road[t]);
+  return d.addSet.has(t) || (planBy(t, ME) && !S.road[t]);
 }
 
 /** Call off the planned tile t in the current stroke (a tile only sketched just drops out; one waiting for workers is marked to call off). */
@@ -7439,15 +7411,15 @@ function eraseTile(t) {
   const d = UI.draft, rail = UI.roadMode === 'rail';
   if (rail) {
     if (d.rail.has(t)) draftOp(UI.stroke, t, 'unrail');
-    else if (S.railPlan[t] === ME + 1 && !S.rail[t] && !d.railDel.has(t)) draftOp(UI.stroke, t, 'raildel');
+    else if (wayPlanBy('railPlan', t, ME) && !S.rail[t] && !d.railDel.has(t)) draftOp(UI.stroke, t, 'raildel');
     else return;
   } else if (d.addSet.has(t)) draftOp(UI.stroke, t, 'unadd');
-  else if (S.plan[t] === ME + 1 && !S.road[t] && !d.del.has(t)) draftOp(UI.stroke, t, 'del');
+  else if (planBy(t, ME) && !S.road[t] && !d.del.has(t)) draftOp(UI.stroke, t, 'del');
   else return;
   UI.paintErased++;
 }
 
-function paintFlagsReset() { UI.paintSkipped = false; UI.paintCross = false; UI.paintBridge = false; UI.paintTunnel = false; UI.paintCliff = false; UI.paintRamp = false; UI.paintSteep = false; }
+function paintFlagsReset() { UI.paintShared = false; UI.paintSkipped = false; UI.paintCross = false; UI.paintBridge = false; UI.paintTunnel = false; UI.paintCliff = false; UI.paintRamp = false; UI.paintSteep = false; }
 
 /**
  * Sketch the current tool along `line` (tiles [x, y], each next to the one before) into UI.stroke.
@@ -7511,7 +7483,7 @@ function paintTiles(line, clear) {
       } else if (c === 'nope') UI.paintCliff = true;
       else if (c === 'steep') UI.paintSteep = true;
     }
-    if (S.road[t] || S.plan[t] || roadLike(t) || UI.draft.ramps.has(t)) continue;
+    if (S.road[t] || planBy(t, ME) || roadLike(t) || UI.draft.ramps.has(t)) continue; // (over another colony's plan, yours too: plans never block, PLAN_X)
     // Dragging never bulldozes resources by accident: tap a resource tile to clear it for a road.
     if (S.res[t] && !clear) { UI.paintSkipped = true; continue; }
     // A road dragged out over water (or a canyon) carries on as a bridge, and through rock as a tunnel.
@@ -7531,7 +7503,8 @@ function paintBanner(lead) {
     const n = UI.xpath ? UI.xpath.length : 0;
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
       UI.paintCrossLane ? 'Lanes never cross each other: the drag skipped another lane.' : '',
-      UI.paintSkipped ? 'The drag skipped tiles it can\'t lay on: resources, a rival\'s roads or ground, or planned road that isn\'t yours.' : '',
+      UI.paintSkipped ? 'The drag skipped tiles it can\'t lay on: resources, or a rival\'s roads or ground.' : '',
+      UI.paintShared ? 'Where a rival planned road first, yours is planned as plain road: whoever builds it first has it.' : '',
       UI.paintBridge || UI.paintTunnel ? 'Over water or rock a lane is a bridge or tunnel first (their usual cost), surfaced once it\'s built.' : ''].filter(Boolean).join(' '), true);
     return;
   }
@@ -7629,7 +7602,7 @@ function routeSeeds(rail) {
   const d = UI.draft, out = [];
   for (let t = 0; t < S.W * S.H; t++) {
     if (rail ? (S.rail[t] && wayOwner(t) === ME) || S.railPlan[t] === ME + 1 || d.rail.has(t)
-      : (S.road[t] && wayOwner(t) === ME) || S.plan[t] === ME + 1 || d.addSet.has(t) || d.ramps.has(t)) out.push(t);
+      : (S.road[t] && wayOwner(t) === ME) || planBy(t, ME) || d.addSet.has(t) || d.ramps.has(t)) out.push(t);
   }
   for (const b of S.buildings) {
     if (b.dead || b.owner !== ME) continue;
@@ -9870,14 +9843,14 @@ function openResourceSheet(t) {
 
 /** Can the player mark this tile for asphalt? Their own roads, and roads they've planned. */
 function paveMarkable(t) {
-  return S.road[t] ? wayOwner(t) === ME : S.plan[t] === ME + 1;
+  return S.road[t] ? wayOwner(t) === ME : planBy(t, ME);
 }
 
 /** The player's roads marked for asphalt: how many, and how many are fresh, worn or still to pave. */
 function paveCounts(owner) {
   const c = { marked: 0, fresh: 0, worn: 0, todo: 0 };
   for (let t = 0; t < S.W * S.H; t++) {
-    if (!S.paveMark[t] || !(S.road[t] ? wayOwner(t) === owner : S.plan[t] === owner + 1)) continue;
+    if (!S.paveMark[t] || !(S.road[t] ? wayOwner(t) === owner : planBy(t, owner))) continue;
     c.marked++;
     if (S.pave[t] < paveWant(t)) c.todo++;
     else if (S.wear[t] >= REPAVE_AT) c.worn++;

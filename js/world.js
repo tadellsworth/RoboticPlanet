@@ -372,7 +372,7 @@ function generateMap(seed, W, H, cfg) {
     field(ccx - 8, ccy + 2.5, 1.6, R_ORE, 0.85, true);
     field(ccx - 2.5, ccy + 8, 1.4, R_CRYSTAL, 0.85, true);
   } else if (quad) {
-    // (By the plaza; Pinwheel and Four Isles lay their own fields over the middle.)
+    // (By the plaza; Four Isles lays its own fields over the middle.)
     field(ccx - 7, ccy + 3.5, 1.6, R_ORE, 0.85, true);
     field(ccx - 3.5, ccy + 7, 1.4, R_CRYSTAL, 0.85, true);
   } else if (h4) {
@@ -621,11 +621,12 @@ function generateMap(seed, W, H, cfg) {
   let links = [];
   const wall = new Uint8Array(N);
   // Tiles with something special about them (returned with the map): lava (water you can't sail),
-  // fords (shallow water bots can wade), tidal flats (sea at high tide, sand at low tide) and the
-  // fault (ground until the earthquake opens it). Each is set with its twin.
-  const lavaA = new Uint8Array(N), fordA = new Uint8Array(N), tidalA = new Uint8Array(N), faultA = new Uint8Array(N);
+  // fords (shallow water bots can wade) and tidal flats (sea at high tide, sand at low tide). Each is set with its twin.
+  // (The fault, ground until an earthquake opened it, came only with Fault line: removed, so a new map never has one;
+  // S.fault lives on in saves from before.)
+  const lavaA = new Uint8Array(N), fordA = new Uint8Array(N), tidalA = new Uint8Array(N);
   const flag = (arr, t, v = 1) => { for (const u of orbit(t)) arr[u] = v; };
-  let volcanoAt = null, faultInfo = null;
+  let volcanoAt = null;
   const nearBase = (i, j, r) => bases.some((b) => dist2(i, j, b.x, b.y) <= r * r);
   const put = (t, kind, lv, fixed) => {
     for (const u of orbit(t)) {
@@ -814,28 +815,6 @@ function generateMap(seed, W, H, cfg) {
     crossOpen();
     crossPlaza(cr);
     links = [[hw - 1, hw], [hw - 1, H - 2], [1, hw]]; // the plaza, and the outer ends of the arms either side
-  };
-  // Pinwheel (three or four): four curved ridges sweep out from a plaza in the middle, one between each pair
-  // of neighbouring quarters. Each ends a few tiles short of the edge (the way round to the next colony) and,
-  // near the plaza, curls round toward the next quarter, so the way from a colony to the plaza bends that
-  // way. Drawn once (the ridge between this quarter and the one above) and laid on the others by put.
-  const pinwheelShape = () => {
-    const cr = makeRng(seed ^ 0x9177e3), sP = seed * 47 + 13, rP = Math.sqrt(31), rb = dist(bx, by, ccx, ccy);
-    const sweep = -1.2, rFlat = Math.max(rP + 6, rb * 0.85), rEnd = hw - 0.5 - Math.max(4, Math.round(qc * 0.4));
-    for (let r = rP + 0.8; r <= rEnd; r += 0.25) {
-      const f = clamp((rFlat - r) / (rFlat - rP), 0, 1), a = Math.PI + sweep * f * f * (3 - 2 * f);
-      const x = ccx + dcos(a) * r, y = ccy + dsin(a) * r, w = 1.35 + 0.9 * fbm(r / 2.5, 3.5, sP, 2);
-      for (let j = Math.floor(y - w); j <= Math.ceil(y + w); j++) for (let i = Math.floor(x - w); i <= Math.ceil(x + w); i++) {
-        if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || dist2(i, j, x, y) > w * w || nearBase(i, j, 8.5)) continue;
-        put(id(i, j), T_ROCK, undefined, true);
-      }
-    }
-    // The plaza, with Oil, Ore and Crystal round its rim (as on Crossroads).
-    for (let j = hw; j < H; j++) for (let i = 0; i < hw; i++) if (dist2(i, j, ccx, ccy) <= 31) put(id(i, j), T_GROUND, baseLevel);
-    stampRes(cr, ccx - 3.4, ccy + 3.4, 0.95, R_OIL, 0.9);
-    stampRes(cr, ccx - 4.6, ccy + 1.1, 1.05, R_ORE, 0.85);
-    stampRes(cr, ccx - 1.1, ccy + 4.6, 1.05, R_CRYSTAL, 0.85);
-    links = [[hw - 1, hw], [2, hw], [hw - 1, H - 3]]; // the plaza, and round the outer ends of both ridges
   };
   // Four Isles: the island in the middle holds the riches (the Trade Post lands there too).
   const isles4Shape = () => {
@@ -1070,86 +1049,6 @@ function generateMap(seed, W, H, cfg) {
     volcanoAt = { x: ccx + 0.5, y: ccy + 0.5, r: rS, crater: rC };
     links = [[2, half], [W - 3, half]];
   };
-  // Fault line: a jagged crack across the middle of the planet. It's plain ground at first (a faint scar
-  // marks it); an earthquake later opens it into a chasm (see updateQuake), all but a couple of rock
-  // arches. The band along it is kept level so both sides stay joined to their arches afterwards.
-  const faultShape = () => {
-    const cr = makeRng(seed ^ 0xa1b2c3), c = (W - 1) / 2, P = W * (0.85 + cr() * 0.3), ph = cr() < 0.5 ? 1 : -1;
-    const f = (i) => ph * (3.2 * dsin((2 * Math.PI * (i - c)) / P) + 0.9 * dsin((2 * Math.PI * (i - c)) / 5.3));
-    const hw = (i) => 1.15 + 0.45 * Math.abs(dsin((i - c) * 0.37));
-    const ax = Math.round(W * (0.2 + cr() * 0.08));
-    const arch = (i) => i === ax || i === ax + 1 || i === W - 1 - ax || i === W - 2 - ax;
-    for (let j = half; j < H; j++) for (let i = 0; i < W; i++) {
-      const d = Math.abs(j + 0.5 - half - f(i)), t = id(i, j);
-      if (d <= hw(i)) { put(t, T_GROUND, baseLevel, !arch(i)); if (!arch(i)) flag(faultA, t); }
-      else if (d <= hw(i) + 3 && terrain[t] === T_GROUND) for (const u of [t, mir(t)]) elev[u] = baseLevel;
-    }
-    // ...and the same for the rows above the middle (the twin of each is set as it goes).
-    for (let j = 0; j < half; j++) for (let i = 0; i < W; i++) {
-      const d = Math.abs(j + 0.5 - half - f(i)), t = id(i, j);
-      if (d <= hw(i)) { put(t, T_GROUND, baseLevel, !arch(i)); if (!arch(i)) flag(faultA, t); }
-      else if (d <= hw(i) + 3 && terrain[t] === T_GROUND) for (const u of [t, mir(t)]) elev[u] = baseLevel;
-    }
-    const below = (i) => Math.min(H - 2, Math.round(half + f(i) + hw(i) + 1.5));
-    links = [[ax, below(ax)], [W - 1 - ax, below(W - 1 - ax)]];
-    faultInfo = { f, hw, arches: [ax, W - 2 - ax] };
-  };
-  // Canyon maze: the land between the bases is a labyrinth of narrow canyons cut through rock, with a
-  // few loops and plenty of dead ends, each holding something worth the trip. Two ways (and their
-  // twins) lead through the middle. Tunnels can cut through a wall, at a price.
-  const mazeShape = () => {
-    const cr = makeRng(seed ^ 0x7c8d55), cw = W >= 44 ? 3 : 2, cell = cw + 1;
-    const cols = Math.floor((W - 1) / cell), x0 = Math.floor((W - (cols * cell - 1)) / 2);
-    const rows = Math.floor((H - 1 - (half + 1)) / cell);
-    const cx = (c) => x0 + c * cell, cy = (r) => half + 1 + r * cell, home = 8.5;
-    for (let j = half; j < H; j++) for (let i = 0; i < W; i++) if (!nearBase(i, j, home)) put(id(i, j), T_ROCK, undefined, true);
-    const open = (i, j) => { if (i >= 0 && j >= half && i < W && j < H) put(id(i, j), T_GROUND, baseLevel); };
-    const room = (c, r) => { for (let j = 0; j < cw; j++) for (let i = 0; i < cw; i++) open(cx(c) + i, cy(r) + j); };
-    const doors = new Uint8Array(cols * rows); // bit 1: east, 2: south (the wall between it and that neighbour is open)
-    const seen = new Uint8Array(cols * rows), stack = [];
-    const startC = clamp(Math.floor((bx - x0) / cell), 0, cols - 1), startR = rows - 1;
-    stack.push(startR * cols + startC); seen[startR * cols + startC] = 1;
-    while (stack.length) {
-      const k = stack[stack.length - 1], c = k % cols, r = (k / cols) | 0;
-      const nb = [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows && !seen[b * cols + a]);
-      if (!nb.length) { stack.pop(); continue; }
-      const [a, b] = nb[Math.floor(cr() * nb.length)], n = b * cols + a;
-      if (a > c) doors[k] |= 1; else if (a < c) doors[n] |= 1; else if (b > r) doors[k] |= 2; else doors[n] |= 2;
-      seen[n] = 1; stack.push(n);
-    }
-    // A few extra openings so there's more than one way round.
-    for (let k = 0; k < cols * rows; k++) { if (cr() < 0.1 && k % cols < cols - 1) doors[k] |= 1; if (cr() < 0.08 && ((k / cols) | 0) < rows - 1) doors[k] |= 2; }
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      room(c, r);
-      const k = r * cols + c;
-      if (doors[k] & 1) for (let j = 0; j < cw; j++) open(cx(c) + cw, cy(r) + j);
-      if (doors[k] & 2) for (let i = 0; i < cw; i++) open(cx(c) + i, cy(r) + cw);
-    }
-    // The ways through the middle: two cells' columns (each with its twin) open across the middle line.
-    const cA = clamp(Math.round(cols * (0.18 + cr() * 0.1)), 0, cols - 1);
-    for (const c of [cA, cols - 1 - cA]) for (let i = 0; i < cw; i++) open(cx(c) + i, half);
-    // Dead ends (one way in), away from the base, hold the riches.
-    const kinds = [R_ORE, R_CRYSTAL, R_BOULDER, R_OIL, R_ORE, F_FERTILE, R_CRYSTAL, R_STALK];
-    let n = 0;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const k = r * cols + c;
-      let ways = 0;
-      if (doors[k] & 1) ways++;
-      if (doors[k] & 2) ways++;
-      if (c > 0 && doors[k - 1] & 1) ways++;
-      if (r > 0 && doors[k - cols] & 2) ways++;
-      if (r === 0 && (c === cA || c === cols - 1 - cA)) ways++;
-      const mx = cx(c) + (cw - 1) / 2, my = cy(r) + (cw - 1) / 2;
-      if (ways !== 1 || nearBase(mx, my, home + 3)) continue;
-      const type = cfg.nuke && n % 7 === 6 ? R_URANIUM : kinds[n % kinds.length];
-      stampRes(cr, mx, my, type === R_URANIUM ? 0.5 : cw * 0.55, type, 0.9);
-      n++;
-    }
-    // A starter set in each base's clearing, which otherwise holds next to nothing: a stalk grove (Fiber for the
-    // Smelters), Ore, Crystal and boulders, a few tiles out.
-    for (const [dx, dy, rad, type] of [[-5, -2, 1.6, R_STALK], [5, -2, 1.4, R_ORE], [-4.5, 3, 1.2, R_CRYSTAL], [4.5, 3, 1.4, R_BOULDER]]) stampRes(cr, bx + dx, by + dy, rad, type, 0.85);
-    links = [[cx(cA), half], [cx(cols - 1 - cA), half]];
-  };
   // The cheapest way by land from the base to (tx, ty) on the bottom half, round the shape's barrier,
   // opened up two tiles wide where it isn't ground (a ford, a cut through crags); a long way round on
   // open ground is preferred to cutting more than a tile or two.
@@ -1189,8 +1088,7 @@ function generateMap(seed, W, H, cfg) {
     if (h4) haul4Shape();
     else if (quad) {
       if (SH.twin || SH.city || SH.walker || SH.dam || SH.std4) return; // (Twin Valleys: its spine is laid later, after the turns: see below; Passenger Town: the town is; the Walking Factory: its yard is; The Dam: damShape)
-      if (SH.pinwheel) pinwheelShape();
-      else if (SH.isles4) isles4Shape();
+      if (SH.isles4) isles4Shape();
       else crossShape4();
     }
     else if (np !== 2) return;
@@ -1202,8 +1100,6 @@ function generateMap(seed, W, H, cfg) {
     else if (SH.lakes) lakesShape();
     else if (SH.delta) deltaShape();
     else if (SH.volcano) volcanoShape();
-    else if (SH.fault) faultShape();
-    else if (SH.maze) mazeShape();
     else return;
     for (const [x, y] of links) linkBase(x, y);
     symmetrize();
@@ -2021,41 +1917,6 @@ function generateMap(seed, W, H, cfg) {
       for (let k = 0; k < spots.length && have < target; k++) { res[spots[k]] = R_BOULDER; amt[spots[k]] = per; have += per; }
     }
   }
-  // Fault line: once the fault opens, each base must still reach both arches. A level way is laid from
-  // the base to each arch's near end (round the fault, never over it), cutting through crags and cliffs
-  // if it has to, with its twin from the other base to the arches' far ends.
-  if (faultInfo && np === 2) {
-    const ends = [];
-    for (const c of faultInfo.arches) {
-      let lo = -1, hi = H;
-      for (let j = 0; j < H; j++) if (Math.abs(j + 0.5 - half - faultInfo.f(c)) <= faultInfo.hw(c)) { lo = Math.max(lo, j); hi = Math.min(hi, j); }
-      if (lo >= 0) ends.push(id(c, Math.min(H - 1, lo + 1)));
-    }
-    for (const goal of ends) {
-      const start = id(bx, by), cost = new Float64Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), heap = new MinHeap();
-      cost[start] = 0; heap.push(start, 0);
-      while (heap.size) {
-        const t = heap.pop();
-        if (t === goal) break;
-        orth(t, (u) => {
-          if (faultA[u]) return;
-          const c = cost[t] + (terrain[u] === T_GROUND ? (elev[u] === baseLevel ? 1 : 4) : terrain[u] === T_ROCK ? 9 : 12);
-          if (c < cost[u]) { cost[u] = c; from[u] = t; heap.push(u, c); }
-        });
-      }
-      if (from[goal] < 0) continue;
-      for (let t = goal; t >= 0; t = from[t]) {
-        for (const u of [t, mir(t)]) { terrain[u] = T_GROUND; elev[u] = baseLevel; ramp[u] = 0; res[u] = R_NONE; amt[u] = 0; fert[u] = 0; }
-        if (t === start) break;
-      }
-    }
-    // The arches themselves: level ground.
-    for (const c of faultInfo.arches) for (const i of [c, c + 1]) for (let j = 0; j < H; j++) {
-      if (Math.abs(j + 0.5 - half - faultInfo.f(i)) > faultInfo.hw(i) + 1) continue;
-      const t = id(i, j);
-      if (!faultA[t]) for (const u of [t, mir(t)]) { terrain[u] = T_GROUND; elev[u] = baseLevel; ramp[u] = 0; res[u] = R_NONE; }
-    }
-  }
   // Tidal flats: sandbars join the islands, laid like the cheapest set of links that joins them all
   // (shortest first), each 2 tiles wide and laid with its twin. They're sea at high tide and sand at low
   // tide (see updateTide); nothing can be built on them.
@@ -2112,7 +1973,6 @@ function generateMap(seed, W, H, cfg) {
   for (let t = 0; t < N; t++) {
     if (terrain[t] !== T_GROUND) fert[t] = 0;
     if (terrain[t] !== T_WATER) { lavaA[t] = 0; fordA[t] = 0; tidalA[t] = 0; }
-    if (faultA[t] && terrain[t] === T_GROUND) { res[t] = R_NONE; amt[t] = 0; fert[t] = 0; }
   }
   // Lava rivers and fords sit level with their banks.
   for (let t = 0; t < N; t++) {
@@ -2129,7 +1989,7 @@ function generateMap(seed, W, H, cfg) {
   const any = (arr) => { for (let t = 0; t < N; t++) if (arr[t]) return arr; return null; };
   const out = {
     terrain, res, amt, grow, elev, ramp, fert, bases: spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
-    lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: any(faultA), volcano: volcanoAt,
+    lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
   };
   if (SH.dam) damShape(out, seed, W, H, cfg); // (The Dam: the shelf, the reservoirs and their dams, laid over the flat land)
   return out;
@@ -3980,7 +3840,7 @@ function newGame(opts) {
   };
   // (Horde co-op side by side, horde.pair: two colonies, allies at the south end of Long Haul 2v2, the Maw at the north.)
   const pair = !!(horde && horde.pair);
-  settings.shape = horde ? hordeShape(pair) : clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1);
+  settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
@@ -4151,7 +4011,7 @@ function newGame(opts) {
 
 /**
  * The starter fields' floor, once every layer of the map is down (generateMap's floorField lays it; a later layer can cut
- * a starter field again: Canyon maze's walls, the Walking Factory's yard, Passenger Town's streets). First, the Ore and
+ * a starter field again: the Walking Factory's yard, Passenger Town's streets). First, the Ore and
  * Crystal that the town or the yard cut within HOME_CUT_R tiles of a Command Base (`pre`, `preAmt`: the map before them;
  * Passenger Town's streets run over a colony's second fields, out in front of its base) are laid again just outside, as
  * many tiles as rich, round the free tiles nearest where they lay. Then each colony's home, within HOME_FIELD_R tiles of
@@ -4224,7 +4084,7 @@ function homeFieldFloor(bases, st, pre, preAmt) {
       }
     }
     // Fuel at home (HOME_OIL): an oil seep the colony walks to within HOME_OIL.r tiles. Short of one (the map's own
-    // features covered the fields beyond and in the middle: a massif, the town, the yard, maze walls), a seep of
+    // features covered the fields beyond and in the middle: a massif, the town, the yard), a seep of
     // HOME_OIL.tiles is laid HOME_OIL.near to far tiles out, on open ground this colony walks to, each twin on ground its
     // own colony walks to (the same spot on every side).
     const reach = walkFrom(b);
@@ -5313,12 +5173,12 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.seedmast && S.buildings.some((e) => !e.dead && e.owner === owner && BDEFS[e.type].seedmast && dist2(e.x, e.y, i, j) < SEED.apart * SEED.apart)) return { ok: false, reason: `Too close to your other Seed Mast: keep them ${SEED.apart} tiles apart, so each has its own beds.` };
   if (def.pump) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
-  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || S.plan[t]))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
+  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Only in Colony free play.' };
   // A Ramp can go under track (to carry it up a level), and a Gate across it (your trains run through, as on a road).
-  if (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t])) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
+  if (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner))) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
   if (def.port && !navalOk()) return { ok: false, reason: hollowOn() ? 'No ships in the Hollow: its black lakes are far too small for a Port.' : 'Ports are for naval maps (Islands and Lakes), and the lake a Reservoir has filled.' };
   if (def.port && !portDocks(i, j).length) return { ok: false, reason: 'A Port goes on the shore, right beside open water wide enough for ships.' };
   if (S.wildlife) for (const e of S.buildings) {
@@ -5343,11 +5203,12 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (!skipBlockCheck && wouldBlock(t)) return { ok: false, reason: 'That would block the only way through here.' };
     return { ok: true, reason: '' };
   }
-  // An Outpost or a Gate can stand on a road: the road runs through it.
-  if ((S.road[t] || S.plan[t]) && type !== 'outpost' && type !== 'keep' && type !== 'gate' && type !== 'ropeway' && type !== 'viaduct') {
+  // An Outpost or a Gate can stand on a road: the road runs through it. (Another colony's plan is no road: a building
+  // put up there calls it off, PLAN_X.)
+  if ((S.road[t] || planBy(t, owner)) && type !== 'outpost' && type !== 'keep' && type !== 'gate' && type !== 'ropeway' && type !== 'viaduct') {
     return { ok: false, reason: def.barrier ? 'There is a road here: a wall line across a road gets a Gate there.' : S.road[t] ? 'There is a road here.' : 'A road is planned here.' };
   }
-  if (def.barrier && (S.road[t] || S.plan[t]) && crossTile(t)) return { ok: false, reason: 'Not on a bridge or tunnel.' };
+  if (def.barrier && (S.road[t] || planBy(t, owner)) && crossTile(t)) return { ok: false, reason: 'Not on a bridge or tunnel.' };
   // Buildings may stand side by side, as long as every building keeps at least one open side
   // that bots can walk in from (and the Command Base, which is bigger, keeps a clear ring around it).
   let open = 0, roadSide = 0;
@@ -5421,7 +5282,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
     if (a === i && c === j) continue;
     const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? 'the sea covers part of it at high tide'
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
-      : S.res[t] ? 'there are resources in the way' : (S.road[t] || S.plan[t]) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t]))) ? 'there is track in the way'
+      : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
       : calmAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : '';
     if (why) return { ok: false, reason: `The ${name} is ${F} by ${F} tiles, and ${why}.` };
@@ -5597,7 +5458,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   if (S.plan[t]) cancelPlan(t);
   if (S.road[t]) removeRoad(owner, i, j, held);
   if (def.long) { const [i2, j2] = longTile(i, j, axis), t2 = tIdx(i2, j2); if (S.plan[t2]) cancelPlan(t2); if (S.road[t2]) removeRoad(owner, i2, j2, false); markDirty(i2, j2); }
-  if (def.foot) for (const [a, c] of footTiles(type, i, j)) markDirty(a, c);
+  if (def.foot) for (const [a, c] of footTiles(type, i, j)) { if (S.plan[tIdx(a, c)]) cancelPlan(tIdx(a, c)); markDirty(a, c); } // (another colony's plan under it: PLAN_X)
   const b = addBuilding(owner, type, i, j, false);
   if (def.long) setLongAxis(b, axis);
   if (def.lift) b.lfDir = liftDirOf(axis); // (the Orbital Lift: its fall line, set as it was placed)
@@ -5651,7 +5512,7 @@ function bridgeHead(owner, i, j, extra) {
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
     const u = tIdx(i + di, j + dj);
-    if (S.owner[u] === owner || S.plan[u] === owner + 1 || (S.road[u] && (bridgeable(u) || wayOwner(u) === owner)) || (extra && extra(u))) return true;
+    if (S.owner[u] === owner || planBy(u, owner) || (S.road[u] && (bridgeable(u) || wayOwner(u) === owner)) || (extra && extra(u))) return true;
   }
   return false;
 }
@@ -5660,8 +5521,8 @@ function bridgeHead(owner, i, j, extra) {
  * What a new road on tile t costs in road tiles' worth of Cement: 1, ROAD_CLEAR through resources,
  * a bridge's or tunnel's Cement over water or rock (which also take Alloy), 0 if it's already road or planned.
  */
-function roadTileMul(t) {
-  if (S.road[t] || S.plan[t]) return 0;
+function roadTileMul(t, owner) {
+  if (S.road[t] || (owner === undefined ? S.plan[t] : planBy(t, owner))) return 0;
   const c = CROSS[S.terrain[t]];
   if (c) return (c.cost.cement * bridgeMul(t)) / PAVE[1].cost.cement;
   return roadClears(t) ? ROAD_CLEAR : 1;
@@ -5848,11 +5709,88 @@ function setPlan(t, owner) {
   S.planVer = (S.planVer || 0) + 1;
 }
 
+/*
+ * Plans never block another colony (the owner's rule, Nov 28 2026): two colonies may plan road, track or pipe on the same
+ * tile, and only what is actually built (or a building site, which is a real building) stands in anyone's way. S.plan[t]
+ * (S.railPlan, S.pipePlan) holds the first colony to plan the tile, owner + 1, so "anything planned here?" is still
+ * S.plan[t]; S.owe[t] and S.xdir[t] are that first plan's. The others are bits (1 << owner) in a sparse layer of their
+ * own, made the first time two plans meet: S.planX (and S.oweX, which of those road plans still wait for their goods),
+ * S.railPlanX, S.pipePlanX. When the first plan goes, the next colony's moves up into S.plan. Whoever builds the tile
+ * first has it (a Worker paves it, track or pipe is paid for and laid, a building goes up there): every other colony's
+ * plan there is called off then, a road tile's refunded as any called-off plan is (cancelPlan).
+ */
+const PLAN_X = { plan: 'planX', railPlan: 'railPlanX', pipePlan: 'pipePlanX' };
+/** Has colony p planned road (k 'plan'), track ('railPlan') or pipe ('pipePlan') on tile t? */
+function wayPlanBy(k, t, p) { return p >= 0 && !!S[k] && (S[k][t] === p + 1 || !!(S[PLAN_X[k]] && (S[PLAN_X[k]][t] >> p) & 1)); }
+/** Has colony p planned road on tile t (first or not)? */
+function planBy(t, p) { return wayPlanBy('plan', t, p); }
+/** The colonies with a plan of kind k on tile t: the first one, then the others by number. */
+function wayPlanners(k, t) {
+  const out = [], X = S[PLAN_X[k]];
+  if (S[k] && S[k][t]) out.push(S[k][t] - 1);
+  if (X && X[t]) for (let p = 0; p < 8; p++) if ((X[t] >> p) & 1) out.push(p);
+  return out;
+}
+function _setWayPlan(k, t, v) { if (k === 'plan') setPlan(t, v - 1); else if (k === 'railPlan') setRailPlan(t, v); else S.pipePlan[t] = v; }
+/** Colony p plans k on tile t too (first, or beside another colony's plan). Road: `owe` 1 while it waits for its goods. */
+function addWayPlan(k, t, p, owe) {
+  if (wayPlanBy(k, t, p)) return;
+  if (!S[k][t]) { _setWayPlan(k, t, p + 1); if (k === 'plan') setOwe(t, owe ? 1 : 0); return; }
+  const xk = PLAN_X[k];
+  if (!S[xk]) S[xk] = new Uint8Array(S.W * S.H);
+  S[xk][t] |= 1 << p;
+  if (k === 'plan') {
+    if (owe) { if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H); S.oweX[t] |= 1 << p; }
+    S.planVer = (S.planVer || 0) + 1;
+  }
+}
+/** Drop colony p's plan of kind k on tile t (nothing refunded here: see cancelPlan). The next colony's moves up if it was first. */
+function dropWayPlan(k, t, p) {
+  const xk = PLAN_X[k], X = S[xk], bit = 1 << p;
+  if (S[k][t] === p + 1) {
+    const rest = X ? X[t] : 0;
+    if (k === 'plan' && S.xdir) S.xdir[t] = 0; // (a planned Express lane was the first plan's)
+    if (!rest) { _setWayPlan(k, t, 0); return; }
+    let q = 0;
+    while (!((rest >> q) & 1)) q++;
+    X[t] &= ~(1 << q);
+    _setWayPlan(k, t, q + 1);
+    if (k === 'plan') { const ow = S.oweX ? (S.oweX[t] >> q) & 1 : 0; if (S.oweX) S.oweX[t] &= ~(1 << q); setOwe(t, ow); }
+    return;
+  }
+  if (!X || !(X[t] & bit)) return;
+  X[t] &= ~bit;
+  if (k === 'plan') { if (S.oweX) S.oweX[t] &= ~bit; S.planVer = (S.planVer || 0) + 1; }
+}
+/** Every plan of kind k on tile t dropped at once (nothing refunded: the ground itself is gone, say). */
+function dropWayPlans(k, t) {
+  if (S[k]) { if (k === 'plan') { setPlan(t, -1); if (S.xdir) S.xdir[t] = 0; } else _setWayPlan(k, t, 0); }
+  const X = S[PLAN_X[k]];
+  if (X && X[t]) { X[t] = 0; if (k === 'plan') { if (S.oweX) S.oweX[t] = 0; S.planVer = (S.planVer || 0) + 1; } }
+}
+/** Is colony p's planned road on tile t still waiting for its goods? */
+function planOwed(t, p) { return S.plan[t] === p + 1 ? !!(S.owe && S.owe[t]) : !!(S.oweX && (S.oweX[t] >> p) & 1); }
+/** Colony p's planned road tile t is paid for (0) or waits for its goods (1). */
+function setPlanOwe(t, p, v) {
+  if (S.plan[t] === p + 1) { setOwe(t, v); return; }
+  if (!S.planX || !((S.planX[t] >> p) & 1)) return;
+  if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H);
+  const was = (S.oweX[t] >> p) & 1;
+  if (was === (v ? 1 : 0)) return;
+  if (v) S.oweX[t] |= 1 << p; else S.oweX[t] &= ~(1 << p);
+  S.planVer = (S.planVer || 0) + 1;
+}
+
 const _plans = { ver: -1, of: null, lists: [[], []], all: [[], []] };
 function _planLists() {
   if (_plans.of !== S || _plans.ver !== S.planVer) {
     _plans.lists = S.players.map(() => []); _plans.all = S.players.map(() => []);
-    for (let t = 0; t < S.W * S.H; t++) if (S.plan[t]) { _plans.all[S.plan[t] - 1].push(t); if (!(S.owe && S.owe[t])) _plans.lists[S.plan[t] - 1].push(t); }
+    const X = S.planX;
+    for (let t = 0; t < S.W * S.H; t++) {
+      if (!S.plan[t]) continue;
+      _plans.all[S.plan[t] - 1].push(t); if (!(S.owe && S.owe[t])) _plans.lists[S.plan[t] - 1].push(t);
+      if (X && X[t]) for (let p = 0; p < _plans.all.length; p++) if ((X[t] >> p) & 1) { _plans.all[p].push(t); if (!(S.oweX && (S.oweX[t] >> p) & 1)) _plans.lists[p].push(t); }
+    }
     _plans.of = S; _plans.ver = S.planVer;
   }
 }
@@ -6339,8 +6277,8 @@ function roadGoals(owner, except) {
  * bots brake for every corner, trucks most of all. The map of costs with no goal (roadReach) stays in whole tiles.
  */
 const ROAD_AVOID = 10, ROAD_TURN = 0.05;
-function roadWeight(t) {
-  if (S.road[t] || S.plan[t] || (S.bAt[t] && passTile(t))) return 0;
+function roadWeight(t, owner) {
+  if (S.road[t] || (owner === undefined ? S.plan[t] : planBy(t, owner)) || (S.bAt[t] && passTile(t))) return 0; // (another colony's plan is still to pay for: PLAN_X)
   const c = CROSS[S.terrain[t]];
   return c ? c.weight * bridgeMul(t) : S.res[t] ? ROAD_AVOID : 1;
 }
@@ -6376,7 +6314,7 @@ function roadSearch(owner, seeds, done, safe) {
   const nestAv = roadNestAvoid(owner), hot = safe ? (t) => paveHot(owner, t) : null;
   const cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-2); // (doubles, like the heap's keys: see the stale test below)
   const heap = new MinHeap();
-  for (const t of seeds) { cost[t] = roadWeight(t); prev[t] = -1; heap.push(t, cost[t]); }
+  for (const t of seeds) { cost[t] = roadWeight(t, owner); prev[t] = -1; heap.push(t, cost[t]); }
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
   const like = (t) => roadLikeFor(t, owner);
   const open = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
@@ -6396,11 +6334,11 @@ function roadSearch(owner, seeds, done, safe) {
     const i = t % W;
     for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
       if (n < 0 || n >= N || !open(n) || !step(t, n)) continue;
-      let u = n, nc0 = c + roadWeight(n) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
+      let u = n, nc0 = c + roadWeight(n, owner) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
       if (ov && S.over[n]) {
         // An overpass: the road runs straight on over (or under) it, never round the corner there.
         u = overHop(t, n);
-        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += roadWeight(x + n - t);
+        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += roadWeight(x + n - t, owner);
         if (u < 0) continue;
       }
       const nc = turn ? Math.fround(nc0 + (prev[t] >= 0 && n - t !== way(t) ? turn : 0)) : nc0; // (with turns: as cost[] holds it, a turn being no whole number)
@@ -6408,10 +6346,10 @@ function roadSearch(owner, seeds, done, safe) {
     }
     // Across a Viaduct: its deck carries the road from one end to the other.
     const v = viaLink(t);
-    if (v >= 0) { const nc = c + roadWeight(v); if (nc < cost[v]) { cost[v] = nc; prev[v] = t; heap.push(v, nc); } }
+    if (v >= 0) { const nc = c + roadWeight(v, owner); if (nc < cost[v]) { cost[v] = nc; prev[v] = t; heap.push(v, nc); } }
     // (The Hollow: across one of our Ropeways too, out to a floating Crystal mass, which only a Ropeway or a bridge reaches.)
     const r = rope ? ropeLink(t) : -1;
-    if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
+    if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r, owner); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
   }
   return { cost, prev, end: -1 };
 }
@@ -6446,9 +6384,9 @@ function roadRouteTo(owner, b, join, safe) {
   const out = [];
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
   for (let k = res.end; k >= 0; k = res.prev[k]) {
-    if (S.plan[k]) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
+    if (planBy(k, owner)) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
     else if (!roadLike(k)) {
-      out.push(k); out.cost += roadTileMul(k);
+      out.push(k); out.cost += roadTileMul(k, owner);
       const c = roadTileCost(k);
       for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];
       if (crossTile(k)) out.cross++;
@@ -6507,7 +6445,7 @@ function roadJoinRoute(owner, a, b) {
         for (const g in BDEFS.ramp.cost) cost[g] = (cost[g] || 0) + BDEFS.ramp.cost[g];
       }
     }
-    if (rampSite(t) || (S.plan[t] && !S.road[t])) { planned++; continue; }
+    if (rampSite(t) || (planBy(t, owner) && !S.road[t])) { planned++; continue; }
     if (S.road[t] || roadLike(t) || ramps.includes(t)) continue;
     add.push(t);
     const c = roadTileCost(t);
@@ -6540,8 +6478,8 @@ function routeTree(owner, kind, seeds, have) { return routeSearch(owner, kind, s
 function routeSearch(owner, kind, seeds, goal, have) {
   const W = S.W, N = W * S.H, rail = kind === 'rail';
   const mine = (t) => (have && have(t)) || (rail
-    ? (S.rail[t] && wayOwner(t) === owner) || S.railPlan[t] === owner + 1
-    : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || S.plan[t] === owner + 1);
+    ? (S.rail[t] && wayOwner(t) === owner) || wayPlanBy('railPlan', t, owner)
+    : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
   const open = (t, from) => {
     if (rail) return !railBlocked(owner, t);
@@ -7090,7 +7028,7 @@ function arcFx(x, y, x2, y2, color) { addFx('arc', x, y, { x2, y2, color: color 
 const SAVE_KEY = 'botfall.save.v1'; // the game's first name: kept so saves carry over
 const MAP_LAYERS = ['lava', 'ford', 'tidal', 'fault', 'tun', 'cave']; // optional per-tile layers some games have (null otherwise; tun: the Murmur's tunnels)
 /** Per-tile layers kept in a save as [tile, value, tile, value, ...] for the tiles that aren't 0 (most aren't): War scars' craters and ash. */
-const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank']; // (crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
+const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank', 'planX', 'oweX', 'railPlanX', 'pipePlanX']; // (planX, oweX, railPlanX, pipePlanX: a second colony's plans on a tile, see PLAN_X; crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
 function sparseOut(a) { const o = []; for (let t = 0; t < a.length; t++) if (a[t]) o.push(t, a[t]); return o; }
 function sparseIn(o, N) { const a = new Uint8Array(N); for (let k = 0; k + 1 < o.length; k += 2) a[o[k]] = o[k + 1]; return a; }
 const TYPED_FIELDS = {
@@ -7810,7 +7748,7 @@ function railBlocked(owner, t) {
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && !viaOk) {
-    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || S.railPlan[u] === owner + 1)) return 'Track can only bridge out from your land or your own track.'; }
+    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner))) return 'Track can only bridge out from your land or your own track.'; }
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates

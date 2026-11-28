@@ -193,7 +193,7 @@ function biomeRegion(key) {
 
 /** Which region draws terrain effects on this tile. */
 function renderBiomeAt(t) {
-  return R.biomeMix?.[t] >= 0.5 ? R.secondRegion.biome : R.biome;
+  return R.biomeMix?.[t] >= 0.5 ? R.secondRegion.biome : (R.primaryRegion || R).biome; // (R.biome is the tile's own while a tile is painted: drawTile)
 }
 
 function mixBiomeRGB(a, b, weight) {
@@ -791,6 +791,8 @@ function bakeMap() {
   R.vf = voidShape(); // (The Void Fleet: home stations' decks as Orbital's, rocks as The Ring's, over The Ring's backdrop: js/fleet.js)
   RSP.land = null;
   applyBiome();
+  R.lavaRnd = lavaAnywhere() ? new Uint8Array(S.W * S.H) : null; // (each tile's rounded corners at lava as baked: lavaCorners)
+  R.lavaRndBaked = false;
   // The same canvases are used again (sizing one empties it): a new one for every bake left the last whole-map
   // image, tens of megabytes of it, waiting to be collected, and a phone has only so much canvas memory.
   if (!R.map) R.map = document.createElement('canvas');
@@ -806,6 +808,7 @@ function bakeMap() {
   seepIndexBuild(); // (the oil seeps' puddles, drawn with the ground: js/seep.js)
   R.reedAt = null;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) drawTile(i, j);
+  R.lavaRndBaked = true;
   drawStalks(R.mapCtx, 0, 0, S.W - 1, S.H - 1); // (Fiber's clumps of cane, standing up over the tile above: js/reedcane.js)
   drawPlants(R.mapCtx, 0, 0, S.W - 1, S.H - 1);
   bakeGlow();
@@ -945,6 +948,17 @@ function glowTiles(i0, j0, i1, j1) {
       ctx.save(); shoreCornerPath(ctx, i * TP, j * TP, dx, dy); ctx.clip();
       ctx.clearRect(i * TP, j * TP, TP, TP);
       const art = fill === 'land' ? gArt : wArt;
+      if (art) drawTexture(ctx, art, i, j, i * TP, j * TP);
+      ctx.restore();
+    }
+    // (rounded lava shores, the same: a lava tile's corner glows as the ground or water there, a bank's as the lava)
+    const lm = R.lavaRnd ? lavaRounds(i, j) : 0;
+    for (let k = 0; lm && k < 4; k++) {
+      if (!(lm & (1 << k))) continue;
+      const [dx, dy] = LAVA_CORNERS[k], b2 = renderBiomeAt(tIdx(i + dx, j + dy));
+      ctx.save(); ctx.beginPath(); lavaCornerShape(ctx, i * TP, j * TP, TP, dx, dy); ctx.clip();
+      ctx.clearRect(i * TP, j * TP, TP, TP);
+      const art = !lavaSurface(t) ? (lavaLive() ? null : ART['water-glow-' + b2]) : lm & (16 << k) ? ART['water-glow-' + b2] : gArt;
       if (art) drawTexture(ctx, art, i, j, i * TP, j * TP);
       ctx.restore();
     }
@@ -1290,6 +1304,7 @@ function paintTile(ctx, i, j, other, blend) {
   else if (terr === T_WATER) drawCliffFace(ctx, i, j, x, y, t, true);
   if (S.hollow || R.biome === 'hollow') { if (terr === T_GROUND) hollowWall(ctx, i, j, x, y); if (S.hollow) hollowDecorTile(ctx, i, j, x, y, t, false); }
   shoreCorners(ctx, i, j, x, y);
+  if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
   if (S.tidal && S.tidal[t]) drawFlat(ctx, i, j, x, y, terr === T_WATER);
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
@@ -1461,12 +1476,12 @@ function drawLava(ctx, i, j, x, y) {
       ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
     }
   }
-  const lava = (a, b) => inMap(a, b) && lavaSurface(tIdx(a, b));
-  ctx.fillStyle = 'rgba(28,12,8,0.75)';
-  if (!lava(i, j - 1)) ctx.fillRect(x, y, TP, 3);
-  if (!lava(i - 1, j)) ctx.fillRect(x, y, 3, TP);
-  if (!lava(i, j + 1)) ctx.fillRect(x, y + TP - 3, TP, 3);
-  if (!lava(i + 1, j)) ctx.fillRect(x + TP - 3, y, 3, TP);
+  // the dark crust at its banks, rounded with its corners (lavaRounds; the corners themselves: lavaCorners)
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.beginPath(); lavaRimShape(ctx, i, j, x, y, TP, LAVA_RIM_PX, lavaRounds(i, j), 0, true);
+  ctx.fillStyle = LAVA_RIM; ctx.fill();
+  ctx.restore();
 }
 
 /** A ford: shallow water over a gravel bar, with stepping stones (bots wade it; trucks need a bridge). */
@@ -1560,14 +1575,14 @@ function groundElev(i, j) {
 /**
  * Rounded shores: ponds and lakes would otherwise be squares of water. A corner of a water tile with land
  * on both sides (and beyond) is filled with that ground in a quarter circle; a corner of plain ground with
- * water on both sides (and beyond) with water; a lit rim follows the curve. (Not lava, fords or tidal flats.)
+ * water on both sides (and beyond) with water; a lit rim follows the curve. (Not fords or tidal flats; lava has its own: lavaRounds.)
  */
 const SHORE_R = 0.42;
 /** The rounded corners of tile (i, j) (see shoreCorners): [{ fill: 'land' | 'water', dx, dy }]. */
 function shoreRounds(i, j) {
   const t = tIdx(i, j), terr = S.terrain[t], out = [];
   if ((terr !== T_WATER && terr !== T_GROUND) || !(R.tex && R.tex.water) || R.biome === 'volcanic') return out;
-  const plainWater = (a, b) => terrAt(a, b) === T_WATER && !(S.lava && S.lava[tIdx(a, b)]) && !(S.ford && S.ford[tIdx(a, b)]) && !(S.tidal && S.tidal[tIdx(a, b)]) && !S.road[tIdx(a, b)];
+  const plainWater = (a, b) => terrAt(a, b) === T_WATER && !lavaSurface(tIdx(a, b)) && !(S.ford && S.ford[tIdx(a, b)]) && !(S.tidal && S.tidal[tIdx(a, b)]) && !S.road[tIdx(a, b)];
   if (terr === T_WATER && !plainWater(i, j)) return out;
   if (terr === T_GROUND && (S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || (S.fert && S.fert[t]) || (S.burnt && S.burnt[t]) || (S.tidal && S.tidal[t]))) return out;
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -1608,6 +1623,155 @@ function shoreCorners(ctx, i, j, x, y) {
 }
 function plainShore(t) {
   return !(S.lava?.[t] || S.ford?.[t] || S.tidal?.[t]);
+}
+
+/*
+ * Rounded lava shores (the owner's ask of Nov 28 2026; ART_GUIDE Batch 46): lava meets its banks as water does
+ * (shoreRounds), the same quarter circles, so a lake of lava is no longer a stack of squares. A corner of a lava tile
+ * with ground on both sides and beyond is filled with that ground (or with water, where lava meets water all round it);
+ * a corner of plain ground or water with lava on both sides and beyond is filled with lava. The dark crust at the banks
+ * follows the curve. One shape for everything drawn of the lava: the baked tiles (drawLava, lavaCorners), the living
+ * lava's fills and rims, its glow and the steam at its edges (js/fx.js), and the night glow map (glowTiles). Not where a
+ * cliff falls into the lava (its face stays square, as baked), nor on bridges, nor ground with anything on it.
+ */
+const LAVA_CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+/** Is there lava on this map at all (any region)? */
+function lavaAnywhere() {
+  return !!(S && (S.lava || (R.primaryRegion || R).biome === 'volcanic' || R.secondRegion?.biome === 'volcanic'));
+}
+function lavaAt(i, j) { return inMap(i, j) && lavaSurface(tIdx(i, j)); }
+function plainWaterAt(i, j) {
+  if (!inMap(i, j)) return false;
+  const u = tIdx(i, j);
+  return S.terrain[u] === T_WATER && !lavaSurface(u) && !S.ford?.[u] && !S.tidal?.[u] && !S.road[u];
+}
+/**
+ * The rounded corners of tile (i, j) where it meets lava, as bits: bit k (LAVA_CORNERS[k]) a rounded corner; on a lava
+ * tile it's filled with ground, or with water when bit k + 4 is set too; on any other tile it's filled with lava.
+ */
+function lavaRounds(i, j) {
+  if (!inMap(i, j) || !lavaAnywhere()) return 0;
+  const t = tIdx(i, j);
+  let m = 0;
+  if (lavaSurface(t)) {
+    if (S.road[t] || S.rail?.[t] || S.ford?.[t]) return 0;
+    const face = lavaInset(i, j, t) > 0; // (a cliff falls into it: the top stays square, under the face)
+    for (let k = 0; k < 4; k++) {
+      const [dx, dy] = LAVA_CORNERS[k];
+      if (dy < 0 && face) continue;
+      if (terrAt(i + dx, j) === T_GROUND && terrAt(i, j + dy) === T_GROUND && terrAt(i + dx, j + dy) === T_GROUND) m |= 1 << k;
+      else if (plainWaterAt(i + dx, j) && plainWaterAt(i, j + dy) && plainWaterAt(i + dx, j + dy)) m |= 17 << k;
+    }
+    return m;
+  }
+  const terr = S.terrain[t];
+  if (terr === T_GROUND) { if (S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || S.rail?.[t] || S.fert?.[t] || S.burnt?.[t] || S.tidal?.[t]) return 0; }
+  else if (!plainWaterAt(i, j)) return 0;
+  for (let k = 0; k < 4; k++) {
+    const [dx, dy] = LAVA_CORNERS[k];
+    if (!lavaAt(i + dx, j) || !lavaAt(i, j + dy) || !lavaAt(i + dx, j + dy)) continue;
+    if (dy > 0 && lavaInset(i, j + 1, tIdx(i, j + 1)) > 0) continue; // (this tile's cliff falls into the lava below)
+    m |= 1 << k;
+  }
+  return m;
+}
+/** The arc of corner (dx, dy) of a tile: its centre (r in from the corner) and the angles to where it meets the two sides. */
+function lavaArc(x, y, s, dx, dy) {
+  const r = s * SHORE_R;
+  return { r, cx: x + (dx < 0 ? r : s - r), cy: y + (dy < 0 ? r : s - r), a1: dy < 0 ? -Math.PI / 2 : Math.PI / 2, a2: dx < 0 ? Math.PI : 0, ccw: dx * dy > 0 };
+}
+/** Add a lava tile's shape to path p (a Path2D or a context): the tile (below a cliff's face, `inset` of it), its rounded corners cut away. */
+function lavaTileShape(p, x, y, s, m, inset) {
+  const top = y + (inset || 0) * s, r = s * SHORE_R;
+  // clockwise from the top-left: each corner either a point or a quarter circle (from the side it comes along)
+  const cs = [[0, x, top, x + r, top + r, Math.PI], [1, x + s, top, x + s - r, top + r, -Math.PI / 2], [3, x + s, y + s, x + s - r, y + s - r, 0], [2, x, y + s, x + r, y + s - r, Math.PI / 2]];
+  if (m & 1) p.moveTo(x, top + r); else p.moveTo(x, top);
+  for (const [k, vx, vy, cx, cy, a] of cs) {
+    if (m & (1 << k)) p.arc(cx, cy, r, a, a + Math.PI / 2);
+    else p.lineTo(vx, vy);
+  }
+  p.closePath();
+}
+/** Add corner (dx, dy) of a tile, the part outside its quarter circle, to path p. */
+function lavaCornerShape(p, x, y, s, dx, dy) {
+  const { r, cx, cy, a1, a2, ccw } = lavaArc(x, y, s, dx, dy);
+  p.moveTo(x + (dx < 0 ? 0 : s), y + (dy < 0 ? 0 : s)); p.lineTo(cx, cy + (dy < 0 ? -r : r));
+  p.arc(cx, cy, r, a1, a2, ccw); p.closePath();
+}
+/** Add a band from radius r0 to r1 round corner (dx, dy)'s arc to path p. */
+function lavaBand(p, cx, cy, r0, r1, dx, dy) {
+  const a1 = dy < 0 ? -Math.PI / 2 : Math.PI / 2, a2 = dx < 0 ? Math.PI : 0, ccw = dx * dy > 0;
+  p.moveTo(cx + r1 * Math.cos(a1), cy + r1 * Math.sin(a1));
+  p.arc(cx, cy, r1, a1, a2, ccw); p.arc(cx, cy, r0, a2, a1, !ccw); p.closePath();
+}
+/**
+ * Add the dark crust at a lava tile's banks to path p (the tile at x, y, size s, the crust w wide): along each side
+ * with no lava beyond (short of a rounded corner at either end, this tile's or the bank's) and round its own rounded
+ * corners. With `bankBands`, also the bands round the banks' lava-filled corners that reach into this tile (the baked
+ * tile, clipped to itself; the living lava draws those with the bank). `rnd`: the corners of a tile (lavaRounds, or as baked).
+ */
+function lavaRimShape(p, i, j, x, y, s, w, m, inset, bankBands, rnd = lavaRounds) {
+  const r = s * SHORE_R, top = y + (inset || 0) * s;
+  // the sides: [neighbour dx, dy, the two corners at its ends (this tile's corner bits)]
+  for (const [nx, ny, k0, k1] of [[0, -1, 0, 1], [1, 0, 1, 3], [0, 1, 2, 3], [-1, 0, 0, 2]]) {
+    if (lavaAt(i + nx, j + ny)) continue;
+    if (ny < 0 && inset > 0) continue;
+    const nm = rnd(i + nx, j + ny);
+    // the bank's corner at the same point: its bit is this corner's mirrored across the side
+    const mirror = (k) => ny ? k ^ 2 : k ^ 1;
+    const cut0 = (m & (1 << k0)) || (nm & (1 << mirror(k0))) ? r : 0, cut1 = (m & (1 << k1)) || (nm & (1 << mirror(k1))) ? r : 0;
+    if (ny) { const yy = ny < 0 ? top : y + s - w; p.rect(x + cut0, yy, s - cut0 - cut1, w); }
+    else p.rect(nx < 0 ? x : x + s - w, top + cut0, w, y + s - cut1 - top - cut0); // (under a cliff's face no corner is rounded at the top)
+    if (bankBands) for (const k of [k0, k1]) {
+      const mk = mirror(k);
+      if (!(nm & (1 << mk))) continue;
+      const [dx, dy] = LAVA_CORNERS[mk], bx = x + nx * s, by = y + ny * s, { cx, cy } = lavaArc(bx, by, s, dx, dy);
+      lavaBand(p, cx, cy, r, r + w, dx, dy);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    if (!(m & (1 << k))) continue;
+    const [dx, dy] = LAVA_CORNERS[k], { cx, cy } = lavaArc(x, y, s, dx, dy);
+    lavaBand(p, cx, cy, r - w, r, dx, dy);
+  }
+}
+const LAVA_RIM = 'rgba(28,12,8,0.75)', LAVA_RIM_PX = 3;
+/** The region (textures, look) a tile is drawn with. */
+function regionAt(t) { return R.biomeMix?.[t] >= 0.5 ? R.secondRegion : R.primaryRegion; }
+/** Tile (i, j)'s rounded corners at lava (lavaRounds), baked: ground or water in a lava tile's corners, lava in a bank's. */
+function lavaCorners(ctx, i, j, x, y) {
+  const t = tIdx(i, j), m = lavaRounds(i, j);
+  if (R.lavaRnd && R.lavaRnd.length === S.W * S.H && R.lavaRnd[t] !== m) {
+    R.lavaRnd[t] = m; R.lavaRndVer = (R.lavaRndVer || 0) + 1; // (the living lava is shaped again: js/fx.js)
+    if (R.lavaRndBaked) { // (changed in play: the tiles beside it bake their crust to match, a few a frame: flushTiles)
+      R.scarLater = R.scarLater?.of === S ? R.scarLater : { of: S, q: new Set() };
+      for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) if (inMap(i + a, j + b)) R.scarLater.q.add(tIdx(i + a, j + b));
+    }
+  }
+  if (!m) return;
+  const lava = lavaSurface(t), w = LAVA_RIM_PX;
+  for (let k = 0; k < 4; k++) {
+    if (!(m & (1 << k))) continue;
+    const [dx, dy] = LAVA_CORNERS[k];
+    ctx.save();
+    ctx.beginPath(); lavaCornerShape(ctx, x, y, TP, dx, dy); ctx.clip();
+    if (!lava) {
+      const tex = (R.tex && R.tex.lava) || ART.lava;
+      if (tex) drawTexture(ctx, tex, i, j, x, y); else { ctx.fillStyle = '#5a1606'; ctx.fillRect(x, y, TP, TP); }
+    } else if (m & (16 << k)) {
+      const wt = (regionAt(tIdx(i + dx, j + dy)) || R).tex?.water;
+      if (wt) drawTexture(ctx, wt, i, j, x, y); else { ctx.fillStyle = THEME.water; ctx.fillRect(x, y, TP, TP); }
+    } else groundPatch(ctx, i, j, x, y, Math.max(S.elev[tIdx(i + dx, j)], S.elev[tIdx(i, j + dy)]));
+    ctx.restore();
+    if (!lava) { // the crust round the lava filling this corner (the rest of the band is baked with the lava beside it)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+      const { cx, cy, r } = lavaArc(x, y, TP, dx, dy);
+      ctx.beginPath(); lavaBand(ctx, cx, cy, r, r + w, dx, dy);
+      ctx.fillStyle = LAVA_RIM; ctx.fill();
+      ctx.restore();
+    }
+  }
 }
 
 /** Pale coral sand under the first few feet of water. */
@@ -2234,7 +2398,7 @@ function drawPaveMarks(ctx, ox, oy, z, inView) {
   const pulse = 0.75 + 0.25 * Math.sin(R.time * 3);
   ctx.lineWidth = Math.max(1.5, z * 0.05);
   for (let t = 0; t < S.W * S.H; t++) {
-    if (!(S.road[t] ? wayOwner(t) === ME : S.plan[t] === 1)) continue;
+    if (!(S.road[t] ? wayOwner(t) === ME : planBy(t, ME))) continue;
     const worn = S.road[t] && S.pave[t] >= 2 && S.wear[t] >= REPAVE_AT;
     if (!S.paveMark[t] && !worn) continue;
     const i = t % S.W, j = (t / S.W) | 0;
@@ -7236,7 +7400,7 @@ function render(dtReal) {
   if (typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.cave) ctx.restore();
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
-  drawLavaGlow(ctx, ox, oy, z);
+  drawLavaGlow(ctx, ox, oy, z, v0, v1);
   drawLavaLife(ctx, ox, oy, z, v0, v1); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   drawBiomeGlow(ctx, ox, oy, z);
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
@@ -8145,20 +8309,22 @@ function drawClearMarks(ctx, ox, oy, z, inView) {
  */
 function drawPlans(ctx, ox, oy, z, inView) {
   drawClearMarks(ctx, ox, oy, z, inView);
-  for (let p = 0; p < S.players.length; p++) {
+  // (Yours last, over a rival's plan of the same tile: both may plan one, PLAN_X.)
+  for (let n = 0; n < S.players.length; n++) {
+    const L = S.players.length, p = !(ME >= 0 && ME < L) ? n : n === L - 1 ? ME : n >= ME ? n + 1 : n;
     const list = planAll(p);
     if (!list.length) continue;
     ctx.lineWidth = Math.max(1, z * 0.04);
     for (const t of list) {
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
-      const x = ox + i * z, y = oy + j * z, m = z * 0.16, owed = S.owe && S.owe[t];
+      const x = ox + i * z, y = oy + j * z, m = z * 0.16, owed = planOwed(t, p);
       ctx.setLineDash(owed ? [z * 0.06, z * 0.12] : [z * 0.12, z * 0.09]);
       ctx.fillStyle = p === ME ? (owed ? 'rgba(255,170,90,0.16)' : 'rgba(200,206,214,0.32)') : 'rgba(200,206,214,0.16)';
       ctx.fillRect(x + m, y + m, z - 2 * m, z - 2 * m);
       ctx.strokeStyle = p === ME ? (owed ? 'rgba(255,140,60,0.95)' : 'rgba(255,209,102,0.9)') : 'rgba(255,120,120,0.5)';
       ctx.strokeRect(x + m, y + m, z - 2 * m, z - 2 * m);
-      if (S.xdir && S.xdir[t]) drawArrowGlyph(ctx, x + z / 2, y + z / 2, z * 0.5, Math.atan2(ROAD_DIRS[S.xdir[t]][1], ROAD_DIRS[S.xdir[t]][0]), p === ME ? 'rgba(150,210,255,0.9)' : 'rgba(255,120,120,0.5)'); // (a planned Express lane)
+      if (S.xdir && S.xdir[t] && S.plan[t] === p + 1) drawArrowGlyph(ctx, x + z / 2, y + z / 2, z * 0.5, Math.atan2(ROAD_DIRS[S.xdir[t]][1], ROAD_DIRS[S.xdir[t]][0]), p === ME ? 'rgba(150,210,255,0.9)' : 'rgba(255,120,120,0.5)'); // (a planned Express lane)
       const by = getE(S.paveRes[t]);
       if (by && by.task && by.task.type === 'pave' && by.task.tile === t && by.task.phase === 'work') {
         const f = Math.min(1, by.task.prog / (roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME));
@@ -8408,7 +8574,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
   ctx.lineWidth = Math.max(1.5, z * 0.05);
   for (const t of d.add) {
     const i = t % S.W, j = (t / S.W) | 0;
-    if (!inView(i, j, 1) || S.road[t] || S.plan[t]) continue;
+    if (!inView(i, j, 1) || S.road[t] || planBy(t, ME)) continue; // (over a rival's plan it shows as yours: PLAN_X)
     const x = ox + i * z, y = oy + j * z, cross = crossTile(t);
     ctx.fillStyle = cross ? `rgba(110,170,255,${0.45 * pulse})` : `rgba(120,230,255,${0.4 * pulse})`;
     ctx.fillRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);

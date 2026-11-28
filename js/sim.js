@@ -2020,7 +2020,7 @@ function dispatch(p) {
   // Planned roads the border no longer covers are called off (and refunded), except a bridge
   // still reaching out over the water from our side.
   for (const t of planAll(p).slice()) {
-    if ((S.bAt[t] && !pylonAt(t)) || (S.owner[t] >= 0 && S.owner[t] !== p && !(bridgeable(t) && bridgeHead(p, t % S.W, (t / S.W) | 0)))) cancelPlan(t);
+    if ((S.bAt[t] && !pylonAt(t)) || (S.owner[t] >= 0 && S.owner[t] !== p && !(bridgeable(t) && bridgeHead(p, t % S.W, (t / S.W) | 0)))) cancelPlan(t, p);
   }
   // Supply by air switches itself off once a road from home reaches the place (onHomeNet: a road, not a ferry line,
   // the sea or a conveyor): Haulers supply it from then on. Only places switched to it are looked at. A finished
@@ -3212,8 +3212,8 @@ function paveMap(p, zone) {
   return M;
 }
 
-/** Is planned tile t being paved now (a Worker still about is on its way to it, or at work on it)? */
-function paveBusy(t) { const by = S.paveRes[t], v = by && getE(by); return !!v && !v.dead && !!v.task && (v.task.type === 'pave' ? v.task.tile === t : v.task.type === 'staff' && v.task.lay === t); }
+/** Is planned tile t being paved now (a Worker still about is on its way to it, or at work on it)? With p, by one of colony p's (another colony's planned it too: PLAN_X). */
+function paveBusy(t, p) { const by = S.paveRes[t], v = by && getE(by); return !!v && !v.dead && !!v.task && (p === undefined || v.owner === p) && (v.task.type === 'pave' ? v.task.tile === t : v.task.type === 'staff' && v.task.lay === t); }
 
 /**
  * The planned road tile worker u should pave next (see paveMap): the nearest one nobody else is paving that joins
@@ -3227,7 +3227,7 @@ function nextPaveTile(u, p, maxD) {
   const next = new Uint8Array(n), going = new Set(), pend = new Set();
   for (const key in S.paveRes) {
     const t = +key, k = M.idx.get(t);
-    if (k === undefined || !paveBusy(t)) continue;
+    if (k === undefined || !paveBusy(t, p)) continue;
     going.add(M.comp[k]);
     if (crossTile(t)) continue; // (past a bridge or tunnel going up: that waits for it, rather than walk round to the far side)
     const i = t % W;
@@ -3267,7 +3267,7 @@ function nextPaveTile(u, p, maxD) {
     if (maxD >= 0 && d > maxD) continue;
     // Someone else's already, unless it's still walking out from far off and this one is right here (see assignPave).
     // (A Paver's, never: see doStaff.)
-    if (paveBusy(t)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
+    if (paveBusy(t, p)) { const v = getE(S.paveRes[t]); if (v === u || v.task.type !== 'pave' || v.task.phase !== 'go' || Math.abs(i + 0.5 - v.x) + Math.abs(j + 0.5 - v.y) <= d + PAVE_TAKE) continue; }
     let s;
     if (M.join[k] || M.tail[k]) s = d;
     else if (next[k]) s = d + PAVE_QUEUE; // (rather another end, if one is about as near: the crew spreads out)
@@ -3342,7 +3342,7 @@ function paveShort(u, t, stand) {
 
 function assignPave(u, t) {
   cancelTask(u);
-  const was = paveBusy(t) ? getE(S.paveRes[t]) : null; // (taking it over from one still on its way from far off)
+  const was = paveBusy(t, u.owner) ? getE(S.paveRes[t]) : null; // (taking it over from one still on its way from far off)
   if (was && was.task.type !== 'pave') return; // (never a Paver's)
   const stand = paveSpot(u, t);
   const stuck = u.failUntil > S.time - 18; // (it found no way somewhere else a moment ago too)
@@ -3369,7 +3369,7 @@ function assignPave(u, t) {
 
 function doPave(u, t, dt) {
   const tile = t.tile;
-  if (S.plan[tile] !== u.owner + 1) { cancelTask(u); return; } // called off, or already paved
+  if (!planBy(tile, u.owner)) { cancelTask(u); return; } // called off, or already paved (by anyone)
   if (t.phase === 'go') {
     if (moveAlong(u, dt)) t.phase = 'work';
     return;
@@ -3380,7 +3380,7 @@ function doPave(u, t, dt) {
   const c = CROSS[S.terrain[tile]];
   if (c) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
   if (t.prog < (c ? c.time : roadClears(tile) ? PAVE_CLEAR_TIME : PAVE_TIME)) return;
-  layRoad(tile);
+  layRoad(tile, u.owner);
   cancelTask(u);
   u.idleT = 0;
   // Carry on with the next planned tile close by, so a crew works its way along the road (or off to charge first).
@@ -3388,15 +3388,22 @@ function doPave(u, t, dt) {
   if (next >= 0) assignPave(u, next);
 }
 
-/** Finish a road tile: clear any resource on it (an oil seep stays, underground) and make it road (its Cement was paid when planned). */
-function layRoad(t) {
+/**
+ * Finish a road tile for colony `by` (by default whoever planned it first): clear any resource on it (an oil seep stays,
+ * underground) and make it road, theirs (its Cement was paid when planned). Whoever paves a tile first has it: any other
+ * colony's plan there is called off and refunded (PLAN_X).
+ */
+function layRoad(t, by) {
   if (roadClears(t)) { S.res[t] = 0; S.amt[t] = 0; if (S.grow) S.grow[t] = 1; }
-  const o = S.plan[t] - 1; // whose plan it was: the road is theirs
-  setPlan(t, -1);
+  const o = by !== undefined && planBy(t, by) ? by : S.plan[t] - 1; // whose plan it was: the road is theirs
+  const xd = S.xdir && S.plan[t] === o + 1 ? S.xdir[t] : 0; // (a planned Express lane: the first plan's)
+  if (o >= 0) dropWayPlan('plan', t, o);
+  for (const q of wayPlanners('plan', t)) cancelPlan(t, q);
   if (S.paveRes) delete S.paveRes[t];
   setRoad(t % S.W, (t / S.W) | 0, true, o >= 0 ? o : undefined);
   // Planned as an Express lane (S.xdir): one-way the way it was dragged, and marked for the Paver to surface.
-  if (S.xdir && S.xdir[t]) { setRoadDir(t % S.W, (t / S.W) | 0, S.xdir[t]); S.paveMark[t] = 2; S.xdir[t] = 0; }
+  if (S.xdir) S.xdir[t] = 0;
+  if (xd) { setRoadDir(t % S.W, (t / S.W) | 0, xd); S.paveMark[t] = 2; }
   expressJoins(t);
   narrate(o, 'road', t % S.W, (t / S.W) | 0); // (a colony's first road: once a game)
   if (crossTile(t)) computeZones(); // a bridge or tunnel joins new land
@@ -3425,7 +3432,7 @@ function clearWhy(p, t) {
   if (uplinkAt(t) || orbTile(t) || (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.dam && typeof damAt === 'function' && damAt(t)) ||
     (S.town && typeof townRuinAt === 'function' && townRuinAt(t)) || (S.walker && typeof walkerYard === 'function' && walkerYard(i, j))) return 'Neutral ground: it stays as it is.';
   if (S.bAt[t]) return 'A building stands on it.';
-  if (S.road[t] || S.plan[t] || (S.rail && (S.rail[t] || S.railPlan[t]))) return 'A road or track runs over it.';
+  if (S.road[t] || planBy(t, p) || (S.rail && (S.rail[t] || wayPlanBy('railPlan', t, p)))) return 'A road or track runs over it.'; // (another colony's plan is no road: PLAN_X)
   if (!buildZones(p).has(S.zone[t])) return 'Your Workers can\'t reach there yet.';
   return '';
 }
@@ -3508,13 +3515,15 @@ function clearTile(t, p) {
   addFx('dust', (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, { r: 0.5 });
 }
 
-/** Call off a planned road tile and refund its Cement. */
-function cancelPlan(t) {
-  const owner = S.plan[t] - 1;
-  if (owner < 0) return;
-  const cost = roadTileCost(t), owed = S.owe && S.owe[t];
-  setPlan(t, -1);
-  if (S.xdir) S.xdir[t] = 0;
+/**
+ * Call off colony `owner`'s planned road tile t and refund its Cement; with no owner, every colony's plan there (something
+ * was built on the tile, or the ground went).
+ */
+function cancelPlan(t, owner) {
+  if (owner === undefined) { for (const q of wayPlanners('plan', t)) cancelPlan(t, q); return; }
+  if (!planBy(t, owner)) return;
+  const cost = roadTileCost(t), owed = planOwed(t, owner);
+  dropWayPlan('plan', t, owner);
   if (!owed) refundRoad(owner, cost, t % S.W, (t / S.W) | 0); // a tile still waiting for its goods cost nothing yet
 }
 
@@ -4347,9 +4356,9 @@ function tfWhere(owner, t, plan, ewOk) {
   if (s && s.tf && !s.built && s.owner === owner) return 'Already planned here.';
   if (s) return 'A building stands here.';
   if (runwayAt(t)) return 'That\'s an Airfield\'s runway: keep it clear.';
-  if (S.road[t] || S.plan[t]) return 'A road runs here (a ramp too): take it up first.';
-  if ((S.rail && S.rail[t]) || (S.railPlan && S.railPlan[t])) return 'Railway track runs here.';
-  if ((S.pipe && S.pipe[t]) || (S.pipePlan && S.pipePlan[t])) return 'A pipe runs here.';
+  if (S.road[t] || planBy(t, owner)) return 'A road runs here (a ramp too): take it up first.'; // (another colony's plan is no road: PLAN_X)
+  if ((S.rail && S.rail[t]) || (S.railPlan && wayPlanBy('railPlan', t, owner))) return 'Railway track runs here.';
+  if ((S.pipe && S.pipe[t]) || (S.pipePlan && wayPlanBy('pipePlan', t, owner))) return 'A pipe runs here.';
   if (S.res[t]) return 'Resources lie here: gather them first.';
   if (S.ramp[t]) return 'A slope: it stays as it is.';
   if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t])) return 'This ground can\'t be worked.';
@@ -6013,7 +6022,7 @@ function layTime(t) { const c = CROSS[S.terrain[t]]; return c ? c.time : roadCle
 function paverGo(u, b, t, tile) {
   const stand = paveSpot(u, tile);
   if (stand >= 0 && goTo(u, stand % S.W, (stand / S.W) | 0)) {
-    const was = paveBusy(tile) ? getE(S.paveRes[tile]) : null;
+    const was = paveBusy(tile, u.owner) ? getE(S.paveRes[tile]) : null;
     if (was && was !== u && was.task.type === 'pave') cancelTask(was);
     t.trip = true; // (out working: no off-road slowdown)
     t.lay = tile; t.node = -1; t.phase = 'toNode';
@@ -6040,13 +6049,13 @@ function paverNext(u, b, t) {
 /** Paver u at work on planned road tile t.lay: PAVER_LAY times a Worker's rate (see doPave). */
 function paverLay(u, b, t, dt) {
   const tile = t.lay;
-  if (S.plan[tile] !== u.owner + 1) { paverNext(u, b, t); return; }
+  if (!planBy(tile, u.owner)) { paverNext(u, b, t); return; }
   u.busy = 1;
   b.working = true;
   if (CROSS[S.terrain[tile]]) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
   t.timer -= dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1);
   if (t.timer > 0) return;
-  layRoad(tile);
+  layRoad(tile, u.owner);
   const P = S.players[u.owner];
   P.paverLaid = (P.paverLaid || 0) + 1;
   paverNext(u, b, t);
@@ -6189,7 +6198,7 @@ function doStaff(u, t, dt) {
     }
     case 'toNode':
       b.working = true;
-      if (t.lay >= 0 && S.plan[t.lay] !== u.owner + 1) { paverNext(u, b, t); return; } // (called off, or laid by someone else)
+      if (t.lay >= 0 && !planBy(t.lay, u.owner)) { paverNext(u, b, t); return; } // (called off, or laid by someone else)
       if (moveAlong(u, dt)) {
         if (t.lay >= 0) { t.phase = 'work'; t.timer = layTime(t.lay) / PAVER_LAY; return; }
         t.phase = 'work';
@@ -9813,18 +9822,18 @@ function eliminate(old, by, how) {
     markDirty(e.x, e.y);
   }
   S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; // (its Outposts and Gates change hands: see roadNet)
-  for (const t of planAll(old).slice()) setPlan(t, -1);
+  for (const t of planAll(old).slice()) dropWayPlan('plan', t, old);
   // (Down, its roads, track, pipes, lights and overpasses stay its own for when it's back; only its plans are dropped.)
   if (down) {
-    for (let t = 0; t < S.W * S.H; t++) { if (S.railPlan[t] === old + 1) setRailPlan(t, 0); if (S.pipePlan[t] === old + 1) S.pipePlan[t] = 0; }
+    for (let t = 0; t < S.W * S.H; t++) { if (S.railPlan[t]) dropWayPlan('railPlan', t, old); if (S.pipePlan[t]) dropWayPlan('pipePlan', t, old); }
     for (const k in S.junPlan || {}) if (S.junPlan[k].owner === old) delete S.junPlan[k];
   } else {
     // Its roads, track and pipes are `by`'s too, with the lights and overpasses on them (so `by` can change
     // them, and its own raids and Missiles leave them be), not only those inside `by`'s new rings (computeTerritory);
     // what it had only planned is dropped.
     for (let t = 0; t < S.W * S.H; t++) {
-      if (S.railPlan[t] === old + 1) setRailPlan(t, 0);
-      if (S.pipePlan[t] === old + 1) S.pipePlan[t] = 0;
+      if (S.railPlan[t]) dropWayPlan('railPlan', t, old);
+      if (S.pipePlan[t]) dropWayPlan('pipePlan', t, old);
       if (S.wown[t] === old) S.wown[t] = by;
       if (S.pipe[t] === old + 1) setPipe(t, by + 1);
   }
@@ -12989,7 +12998,7 @@ function nukeImpact(m) {
       const t = tIdx(i, j);
       if (S.plan[t]) cancelPlan(t);
       if (S.road[t]) wreckRoad(t, -1, '');
-      if (S.pipe[t] || S.pipePlan[t]) { setPipe(t, 0); S.pipePlan[t] = 0; } // gone for good: the ground is scorched
+      if (S.pipe[t] || S.pipePlan[t]) { setPipe(t, 0); dropWayPlans('pipePlan', t); } // gone for good: the ground is scorched
       if (S.res[t] === R_STALK || S.res[t] === R_CROP) { S.res[t] = R_NONE; S.amt[t] = 0; markDirty(i, j); }
       S.scorch[t] = S.time + NUKE.scorch;
     }
@@ -13261,7 +13270,7 @@ function takeGood(owner, g, n) {
  */
 function queuePlan(kind, ref, owner) {
   // Planned again (say, called off and planned anew): it goes to the back of the queue, once.
-  S.planQ = (S.planQ || []).filter((it) => !(it[0] === kind && it[1] === ref));
+  S.planQ = (S.planQ || []).filter((it) => !(it[0] === kind && it[1] === ref && it[2] === owner)); // (another colony's plan of the same tile keeps its place: PLAN_X)
   S.planQ.push([kind, ref, owner]);
 }
 
@@ -13319,19 +13328,19 @@ function settlePlans() {
     }
     let cost;
     if (kind === 'p') {
-      if (S.pipePlan[t] !== o + 1) continue;
-      if (S.pipe[t] || pipeBlocked(o, t)) { S.pipePlan[t] = 0; continue; } // laid already, or can't go there any more: dropped
+      if (!wayPlanBy('pipePlan', t, o)) continue;
+      if (S.pipe[t] || pipeBlocked(o, t)) { dropWayPlan('pipePlan', t, o); continue; } // laid already, or can't go there any more: dropped
       cost = pipeCost(t);
     } else if (kind === 'r') {
-      if (S.plan[t] !== o + 1 || !S.owe[t]) continue;
+      if (!planBy(t, o) || !planOwed(t, o)) continue;
       cost = roadTileCost(t);
     } else {
-      if (S.railPlan[t] !== o + 1) continue;
-      if (S.rail[t]) { setRailPlan(t, 0); continue; }
+      if (!wayPlanBy('railPlan', t, o)) continue;
+      if (S.rail[t]) { dropWayPlan('railPlan', t, o); continue; }
       const s = S.bAt[t] && getE(S.bAt[t]);
       if (railBlocked(o, t)) {
         if (s && s.type === 'ramp' && !s.built && s.owner === o) keep.push(it); // waits for its Ramp
-        else setRailPlan(t, 0); // can't go here any more (outside the border, say): dropped, nothing was paid
+        else dropWayPlan('railPlan', t, o); // can't go here any more (outside the border, say): dropped, nothing was paid
         continue;
       }
       cost = railCost(t);
@@ -13343,9 +13352,10 @@ function settlePlans() {
       continue;
     }
     payRoad(o, cost);
-    if (kind === 'p') { S.pipePlan[t] = 0; setPipe(t, o + 1); }
-    else if (kind === 'r') setOwe(t, 0);
-    else { setRailPlan(t, 0); setRail(t, true, o); }
+    // (Track or pipe paid for goes down at once: whoever's is paid for first has the tile, the others' plans there are dropped, nothing was paid for them.)
+    if (kind === 'p') { dropWayPlans('pipePlan', t); setPipe(t, o + 1); }
+    else if (kind === 'r') setPlanOwe(t, o, 0);
+    else { dropWayPlans('railPlan', t); setRail(t, true, o); }
   }
   S.planQ = keep;
 }
@@ -13356,9 +13366,9 @@ function plansWaiting(owner) {
   for (const [kind, ref, o] of S.planQ || []) {
     if (o !== owner) continue;
     let c = null;
-    if (kind === 'r' && S.plan[ref] === o + 1 && S.owe[ref]) { out.tiles++; c = roadTileCost(ref); }
-    else if (kind === 't' && S.railPlan[ref] === o + 1) { out.track++; c = railCost(ref); }
-    else if (kind === 'p' && S.pipePlan[ref] === o + 1 && !S.pipe[ref]) { out.pipes++; c = pipeCost(ref); }
+    if (kind === 'r' && planBy(ref, o) && planOwed(ref, o)) { out.tiles++; c = roadTileCost(ref); }
+    else if (kind === 't' && wayPlanBy('railPlan', ref, o)) { out.track++; c = railCost(ref); }
+    else if (kind === 'p' && wayPlanBy('pipePlan', ref, o) && !S.pipe[ref]) { out.pipes++; c = pipeCost(ref); }
     else if (kind === 'b') { const b = getE(ref); if (b && !b.dead && !b.built && Object.keys(stillOwed(b)).length) { out.sites++; c = stillOwed(b); } }
     else if (kind === 'j') { const P = junPlanAt(ref); if (P && P.owner === o) { out.junctions++; c = junPlanCost(ref, P); } }
     if (c) for (const g in c) out.owed[g] = (out.owed[g] || 0) + c[g];
@@ -13421,16 +13431,16 @@ function refundRoad(owner, cost, i, j, mul) {
  */
 function buildRoad(owner, i, j, queue) {
   const t = tIdx(i, j);
-  if (S.road[t] || S.plan[t]) return '';
+  if (S.road[t] || planBy(t, owner)) return ''; // (another colony's plan here is no road: both may plan it, PLAN_X)
   if (!canRoad(owner, i, j)) return S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
   // Planned from Paths: it joins the queue and is paid for as the goods come in (settlePlans).
-  if (queue) { setPlan(t, owner); setOwe(t, 1); queuePlan('r', t, owner); return ''; }
+  if (queue) { addWayPlan('plan', t, owner, 1); queuePlan('r', t, owner); return ''; }
   const cost = roadTileCost(t), c = CROSS[S.terrain[t]];
   if (!canAffordRoad(owner, cost)) {
     return c ? `A ${c.name.toLowerCase()} tile costs ${costText(cost)}.` : `Out of ${Object.keys(roadCost()).map((g) => GOOD[g].name).join(' and ')} for roads. Make more at a Cement Works.`;
   }
   payRoad(owner, cost);
-  setPlan(t, owner); // free workers come and pave it
+  addWayPlan('plan', t, owner, 0); // free workers come and pave it
   return '';
 }
 
@@ -13445,7 +13455,7 @@ function costText(cost) {
  */
 function removeRoad(owner, i, j, held) {
   const t = tIdx(i, j);
-  if (S.plan[t] === owner + 1) { cancelPlan(t); return; }
+  if (planBy(t, owner)) { cancelPlan(t, owner); return; }
   if (orbTile(t)) return; // (a drawbridge's road is part of the bridge: it can't be taken up)
   if (!S.road[t] || !roadOwnedBy(owner, t)) return; // only your own roads (a rival's are wrecked by raids or Missiles)
   const cross = crossTile(t);
@@ -14394,7 +14404,7 @@ function lavaImpact(V, b) {
   if (isMe(S.owner[t])) sfx('boom', b.x1, b.y1);
 }
 
-/* Fault line: warnings, tremors, then the earthquake opens the fault (see QUAKE). */
+/* Fault line (a removed map: only saves made on it have a fault): warnings, tremors, then the earthquake opens the fault (see QUAKE). */
 function updateQuake() {
   const Q = S.quake;
   if (Q.warned < 1 && S.time >= Q.at - QUAKE.warn[0]) {
@@ -14429,6 +14439,7 @@ function openFault() {
     if (S.rail && S.rail[t]) { S.rail[t] = 0; S.railVer = (S.railVer || 0) + 1; }
     if (S.pipe[t]) setPipe(t, 0);
     S.plan[t] = 0; S.owe[t] = 0; if (S.railPlan) S.railPlan[t] = 0; if (S.pipePlan) S.pipePlan[t] = 0;
+    for (const k of ['planX', 'oweX', 'railPlanX', 'pipePlanX']) if (S[k]) S[k][t] = 0;
     delete S.lights[t]; delete S.over[t];
     S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; S.ramp[t] = 0;
     if (S.decor) S.decor[t] = 0;
@@ -14712,6 +14723,7 @@ function damFloodReach(d, reach, ch, changed) {
       if (S.rail && S.rail[t]) { S.rail[t] = 0; S.railVer = (S.railVer || 0) + 1; }
       if (S.pipe[t]) setPipe(t, 0);
       S.plan[t] = 0; S.owe[t] = 0; if (S.railPlan) S.railPlan[t] = 0; if (S.pipePlan) S.pipePlan[t] = 0;
+      for (const k of ['planX', 'oweX', 'railPlanX', 'pipePlanX']) if (S[k]) S[k][t] = 0;
     }
     if ((i + j) % 4 === 0) addFx('dust', i + 0.5, j + 0.5, { r: 0.5 });
   }
@@ -19801,17 +19813,17 @@ function updatePipes() {
 
 /** Plan pipe on tile t (paid from storage as the goods come in, laid when paid): '' if planned, otherwise why not. */
 function queuePipe(owner, t) {
-  if (S.pipe[t] === owner + 1 || S.pipePlan[t] === owner + 1) return '';
+  if (S.pipe[t] === owner + 1 || wayPlanBy('pipePlan', t, owner)) return '';
   const why = pipeBlocked(owner, t);
   if (why) return why;
-  S.pipePlan[t] = owner + 1;
+  addWayPlan('pipePlan', t, owner); // (beside another colony's plan there, if any: PLAN_X)
   queuePlan('p', t, owner);
   return '';
 }
 
 /** Take up the pipe on tile t (its Cement and Alloy come back; planned pipe not yet laid is just dropped). */
 function takeUpPipe(owner, t) {
-  if (S.pipePlan[t] === owner + 1 && !S.pipe[t]) { S.pipePlan[t] = 0; return; }
+  if (wayPlanBy('pipePlan', t, owner) && !S.pipe[t]) { dropWayPlan('pipePlan', t, owner); return; }
   if (S.pipe[t] !== owner + 1) return;
   setPipe(t, 0);
   refundRoad(owner, pipeCost(t), t % S.W, (t / S.W) | 0);
@@ -19824,7 +19836,7 @@ function breakPipe(t) {
   setPipe(t, 0);
   addFx('smoke', (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, { r: 0.4, dark: true });
   addDecal('scorch', (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, 0.3, 40);
-  if (!pipeBlocked(o, t)) { S.pipePlan[t] = o + 1; queuePlan('p', t, o); }
+  if (!pipeBlocked(o, t)) { addWayPlan('pipePlan', t, o); queuePlan('p', t, o); }
 }
 
 /** A fuel blast breaks the pipe close to it (within half its reach). */
@@ -20663,17 +20675,17 @@ function layRail(owner, t) {
  * on a Ramp still being built, once the Ramp is done). '' if planned, otherwise why not.
  */
 function queueRail(owner, t) {
-  if (S.rail[t] || S.railPlan[t] === owner + 1) return '';
+  if (S.rail[t] || wayPlanBy('railPlan', t, owner)) return '';
   const why = railBlocked(owner, t), s = S.bAt[t] && getE(S.bAt[t]);
   if (why && !(s && s.type === 'ramp' && !s.built && s.owner === owner)) return why;
-  setRailPlan(t, owner + 1);
+  addWayPlan('railPlan', t, owner); // (beside another colony's plan there, if any: PLAN_X)
   queuePlan('t', t, owner);
   return '';
 }
 
 /** Take up the track on tile t: its Cement and Alloy go back to storage (planned track not yet down is just dropped). */
 function takeUpRail(owner, t) {
-  if (!S.rail[t] && S.railPlan[t] === owner + 1) { setRailPlan(t, 0); return; }
+  if (!S.rail[t] && wayPlanBy('railPlan', t, owner)) { dropWayPlan('railPlan', t, owner); return; }
   if (!S.rail[t] || !roadOwnedBy(owner, t)) return;
   setRail(t, false);
   refundRoad(owner, railCost(t), t % S.W, (t / S.W) | 0);
@@ -23447,7 +23459,7 @@ function hashState() {
   // A computer ally's commands from its teammates (allyCommand) and the goods it has on their way.
   for (const P of S.players) if (P.allyCmd) for (const k of ['atk', 'def', 'hold']) { const c = P.allyCmd[k]; if (c) { str(k); int(c.by); int(c.rid || 0); int(c.x || 0); int(c.y || 0); num(c.until); num(c.at); } }
   for (const s of S.allyShips || []) { int(s.id); int(s.from); int(s.to); str(s.g); int(s.n); num(s.at); }
-  for (const arr of [S.road, S.rail, S.plan, S.owner, S.res, S.amt, S.fert, S.pave, S.paveMark, S.xdir]) if (arr) for (let t = 0; t < arr.length; t++) if (arr[t]) { int(t); num(arr[t]); }
+  for (const arr of [S.road, S.rail, S.plan, S.owner, S.res, S.amt, S.fert, S.pave, S.paveMark, S.xdir, S.planX, S.oweX, S.railPlanX, S.pipePlanX]) if (arr) for (let t = 0; t < arr.length; t++) if (arr[t]) { int(t); num(arr[t]); }
   for (const k in S.tfTiles || {}) { const t = +k; int(t); int(S.terrain[t]); int(S.elev[t]); int(S.ramp[t]); } // (the ground Graders changed: TERRA)
   for (const k of T2_LAYERS) if (S[k]) { str(k); const A = S[k]; for (let t = 0; t < A.length; t++) if (A[t]) { int(t); int(A[t]); } } // (soil, groves, water, the biome shift: stage 2)
   if (t2Any()) for (const k in S.burnt || {}) int(+k); // (scorched ground: groves burn to it and Reclaim clears it)

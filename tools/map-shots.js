@@ -23,10 +23,10 @@ fs.mkdirSync(out, { recursive: true });
     await page.waitForTimeout(2500);
   };
   await open();
-  const maps = await page.evaluate(() => SHAPE_PRESETS.map((p, k) => ({ k, name: p.name, four: maxPlayers(k) === 4 && playersFit(k, 4), min: minPlayers(k) })));
+  const maps = await page.evaluate(() => SHAPE_PRESETS.map((p, k) => ({ k, name: p.name, removed: !!p.removed, four: maxPlayers(k) === 4 && playersFit(k, 4), min: minPlayers(k) })));
   const report = [];
   for (const m of maps) {
-    if (only && !m.name.toLowerCase().includes(only)) continue;
+    if (m.removed || (only && !m.name.toLowerCase().includes(only))) continue;
     const counts = [m.min]; if (m.four && !counts.includes(4)) counts.push(4);
     for (const players of counts) {
       errors = [];

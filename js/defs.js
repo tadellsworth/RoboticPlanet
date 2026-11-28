@@ -965,6 +965,10 @@ const MAP_GROUPS = [
   { key: 'water', name: 'Water' },
   { key: 'heights', name: 'Heights and depths' },
 ];
+// Removed map types (`removed`, at the owner's request, Nov 28 2026: Fault line, Canyon maze, Pinwheel) keep their slot,
+// because a save, a saved planet, a multiplayer game and the Contingency store a map type as its index here: they are
+// offered nowhere (shapeLive), a new game asked for one gets the map named in `now` instead (liveShape), and a save made
+// on one still loads (the save holds the whole map; the fault's earthquake still runs from it: updateQuake in sim.js).
 const SHAPE_PRESETS = [
   { name: 'Standard', group: 'open', blurb: 'Open ground with hills, cliffs and resource fields between the bases. Holds up to four: with four, a colony in each corner.', w: 1, h: 1, ffa: true, players: 4, std4: true,
     tip: 'Standard: open ground, hills and cliffs. Your starter fields lie round the landing site; richer Ore and Crystal and an oil seep lie just past your border, and the fields midway are the ones your rival wants too. Push an Outpost out early, and keep an eye on the ramps up the cliffs.',
@@ -986,13 +990,12 @@ const SHAPE_PRESETS = [
   { name: 'Tidal flats', group: 'water', blurb: 'Low islands joined by sandbars: at low tide armies walk across, at high tide the sea covers the flats and anything caught out there is washed ashore.', w: 1.15, h: 1.45, islands: true, naval: true, tidal: true, flat: true, tip: 'Tidal flats: the islands are joined by sandbars, dry at low tide and under the sea at high tide (a warning comes first). Bots walk across at low tide; nothing can be built on the flats, so trucks still need bridges or ships.' },
   { name: 'River delta', group: 'water', blurb: 'A wide braided river splits the planet: bots wade the shallow fords, trucks need bridges. Rich islets midstream, fertile banks.', w: 1.1, h: 1.1, delta: true, naval: true, flat: true, tip: 'River delta: a braided river runs across the planet. Bots can wade the shallow fords (slowly); haulers and trucks need a bridge. The islet midstream is rich, and the banks are fertile for Bio Farms.' },
   { name: 'Volcano', group: 'heights', blurb: 'A volcano in the middle with lava rivers down its flanks and the richest deposits on its slopes, until it erupts.', w: 1.1, h: 1.1, volcano: true, minLevels: 4, tip: 'Volcano: the richest deposits lie on its slopes, but every few minutes it erupts and rains lava bombs on them (it rumbles first). Bridge the lava rivers, or go round where they end.' },
-  { name: 'Fault line', group: 'divided', blurb: 'A crack runs across the planet. About 15 minutes in an earthquake splits it open into a chasm, leaving only a couple of rock arches to cross.', w: 1, h: 1, fault: true, tip: 'Fault line: the scar across the middle opens into a chasm about 15 minutes in, swallowing whatever stands on it, with tremors first. Only two rock arches stay standing (a Sky bridge opens another way across).' },
-  { name: 'Canyon maze', group: 'divided', blurb: 'A labyrinth of narrow canyons, its dead ends full of riches: ambushes everywhere, and artillery shoots over the walls.', w: 1, h: 1, maze: true, tip: 'Canyon maze: narrow canyons wind between the bases, with riches in the dead ends. A tunnel can cut through a wall, at a price.' },
+  { name: 'Fault line', group: 'divided', removed: true, now: 'Rift', blurb: 'Removed: Rift is the nearest.', w: 1, h: 1, tip: '' },
+  { name: 'Canyon maze', group: 'divided', removed: true, now: 'Chokepoint', blurb: 'Removed: Chokepoint is the nearest.', w: 1, h: 1, tip: '' },
   // For three or four players only (minPlayers): built round the colonies, with no layout for two.
   { name: 'The Wheel', group: 'heights', blurb: 'For three: a rim road round the planet, rock spokes between the colonies, and a raised hub in the middle with the richest fields and one ramp up from each side.', w: 1, h: 1, wheel: true, minLevels: 3, ffa: true, players: 3, minPlayers: 3, tip: 'The Wheel: three rock spokes split the planet, with a raised hub in the middle (the richest fields, one ramp up from each side) and a rim road round the outside. Go the long way round the rim, or fight for the hub.' },
   { name: 'Three Mesas', group: 'heights', blurb: 'For three: each colony on a tall mesa with one way down into a rich basin; between neighbours, canyons only a Viaduct crosses.', w: 1, h: 1, mesas: true, minLevels: 4, ffa: true, players: 3, minPlayers: 3, tip: 'Three Mesas: your colony stands on a tall mesa with one ramp down, toward the rich basin in the middle. Your neighbours\' mesas are a canyon away: go down through the basin, or span the canyon with a Viaduct (Paths).' },
-  { name: 'Pinwheel', group: 'divided', blurb: 'For three or four: four curved ridges sweep out from a rich plaza in the middle, a colony between each pair; your way into the plaza bends toward the next colony round.', w: 1.2, h: 1, quad4: true, pinwheel: true, players: 4, minPlayers: 3, tip: 'Pinwheel: four curved ridges sweep out from the rich plaza in the middle, a colony between each pair. Your way into the plaza bends toward the next colony round; gaps at the outer ends of the ridges lead round to both your neighbours.',
-    spareTip: 'Pinwheel: four curved ridges sweep out from the rich plaza in the middle. The blade beside you to the north is free and rich; the red rival across the plaza borders it too, and the green one is beside you to the east. Gaps at the outer ends of the ridges lead round to your neighbours.' },
+  { name: 'Pinwheel', group: 'divided', removed: true, now: 'Crossroads', blurb: 'Removed: Crossroads is the nearest.', w: 1.2, h: 1, quad4: true, players: 4, minPlayers: 3, tip: '' },
   { name: 'Four Isles', group: 'water', noMurmur: true, blurb: 'For three or four: a corner island each, a rich island in the middle with the Trade Post, and islets between. In 2 vs 2, allies\' islands are joined by a sandbar.', w: 1.2, h: 1, quad4: true, isles4: true, islands: true, flat: true, naval: true, players: 4, minPlayers: 3, tip: 'Four Isles: every colony on its own island. Build a Port and ships, or long bridges; the island in the middle holds the riches and the Trade Post. In 2 vs 2 your ally\'s island is a sandbar away: robots can wade across.',
     spareTip: 'Four Isles: every colony on its own island; the island to your north is free and rich. Build a Port and ships, or long bridges; the island in the middle holds the riches and the Trade Post.' },
   { name: 'Twin Valleys', group: 'divided', blurb: 'For four, made for 2 vs 2: a mountain spine splits the planet into a west and an east valley, two colonies in each, crossed only by two passes.', w: 1.2, h: 1, quad4: true, twin: true, players: 4, minPlayers: 4, tip: 'Twin Valleys: a mountain spine splits the planet in two, west and east, crossed only by two passes (with rich fields in them). In 2 vs 2 your ally shares your valley; hold the passes.' },
@@ -1052,6 +1055,16 @@ const SHAPE_PRESETS = [
   { name: 'The Void Fleet', group: 'heights', noMurmur: true, blurb: 'Open void between two home stations, a few small rocks and derelicts out between. Each colony has a Flagship, its Carrier\'s tender: a mobile base that builds Gunships and Line Ships. Lose your Flagship and you lose.', w: 1.15, h: 1.6, vfleet: true, flat: true,
     tip: 'The Void Fleet: your colony stands on a home station, and your Flagship, the Carrier\'s tender, waits just off it. There is almost no ground out here: a small rock or two, the middle rock and a few derelicts. Build a Launch Pad, then Gunships and Line Ships (at the pad or on the Flagship\'s panel). Shields soak hits first and come back after a few quiet seconds; Disruptor Towers drain them fast. Destroy the enemy Flagship, or capture their Command Base, to win; lose your own Flagship and you lose.' },
 ];
+/** Is map type k one the game offers (not a removed one: see `removed` above)? */
+function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
+/** Map type k as a new game plays it: a removed one becomes the map named in its `now`; anything unknown, Standard. */
+function liveShape(k) {
+  const P = SHAPE_PRESETS[k];
+  if (!P) return 0;
+  if (!P.removed) return k;
+  const n = SHAPE_PRESETS.findIndex((q) => q.name === P.now && !q.removed);
+  return n < 0 ? 0 : n;
+}
 /** Does map type `shape` (or, with none given, the current game's) lie in open space (The Ring: asteroids with void between)? */
 function ringShape(shape) { const P = SHAPE_PRESETS[shape === undefined ? (typeof S !== 'undefined' && S && S.settings && S.settings.shape) || 0 : shape || 0]; return !!(P && (P.asteroids || P.orbital || P.graveyard || P.vfleet)); } // (Orbital platforms, The Graveyard and The Void Fleet lie in open space too: the void between the decks and hulks)
 /** Is this game (or map type `shape`) The Graveyard (graveMap: hulks, salvage and the Arbiter)? */
@@ -1190,7 +1203,7 @@ const TIDE = { firstLow: 300, low: 210, high: 140, warn: 30, closing: 20 };
 // bombs it throws, the damage each does (armor to buildings, never below 1; hit points to bots), how far
 // out they land (× the cone's radius) and how long they fly.
 const ERUPTION = { first: 420, gap: [300, 420], warn: 20, dur: 14, bombs: 34, damage: 3, botDamage: 3, reach: 1.15, flight: [1.4, 2.4] };
-// Fault line: when the earthquake comes (give or take `jitter`), and the warnings before it.
+// Fault line (a removed map: its saves still load and play on): when the earthquake comes (give or take `jitter`), and the warnings before it.
 const QUAKE = { at: 900, jitter: 90, warn: [120, 30] };
 /**
  * The Hollow (SHAPE_PRESETS hollow; laid out by hollowMap in world.js).
@@ -1286,8 +1299,8 @@ const HOME_FIELD = 4;
 /**
  * Fuel at home: every colony has an oil seep it can walk to within `r` tiles of its Command Base, on every map that lays
  * its home ground from the generic fields (homeFieldFloor in world.js; not the Hollow, Hollowgate, The Ring or
- * Orbital platforms, which lay their own). Where the map's own features cover the oil fields (a massif, a town, a yard,
- * maze walls: most Small maps), a seep of `tiles` is laid `near` to `far` tiles out, on ground the colony walks to.
+ * Orbital platforms, which lay their own). Where the map's own features cover the oil fields (a massif, a town, a yard:
+ * most Small maps), a seep of `tiles` is laid `near` to `far` tiles out, on ground the colony walks to.
  */
 const HOME_OIL = { r: 14, near: 6, far: 11.5, tiles: 3 };
 /**

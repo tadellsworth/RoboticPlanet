@@ -2378,8 +2378,8 @@ function aiBridge(p, maxSites) {
   P.bridgeSince = P.bridgeSince || {};
   let pending = false;
   for (const k in P.bridgeSince) {
-    if (S.plan[k] !== p + 1) { delete P.bridgeSince[k]; continue; }
-    if (S.time - P.bridgeSince[k] > 240) { cancelPlan(+k); delete P.bridgeSince[k]; } else pending = true;
+    if (!planBy(+k, p)) { delete P.bridgeSince[k]; continue; }
+    if (S.time - P.bridgeSince[k] > 240) { cancelPlan(+k, p); delete P.bridgeSince[k]; } else pending = true;
   }
   if (pending) return;
   // Viaducts of ours that have been knocked down: remember where, and try somewhere else for a while.
@@ -4952,7 +4952,7 @@ function aiRoadDetour(p, b, route, budget) {
   if (alt && !alt.planned.some(out) && !alt.some(out) && alt.length + alt.planned.length <= was * AI_ROAD_DETOUR.most + AI_ROAD_DETOUR.extra &&
       alt.cost <= budget && canAffordRoad(p, alt.goods)) {
     const keep = new Set(alt.planned);
-    for (const t of blocked) if (!keep.has(t) && S.plan[t] === p + 1) cancelPlan(t);
+    for (const t of blocked) if (!keep.has(t) && planBy(t, p)) cancelPlan(t, p);
     for (const t of alt) buildRoad(p, t % S.W, (t / S.W) | 0);
     delete P.roadHot[b.id];
     return Math.max(1, alt.cost);

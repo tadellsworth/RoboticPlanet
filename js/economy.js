@@ -433,7 +433,7 @@ function ecJoinCost(r) {
 /** A join's gap: the tiles of its route with no road yet (to lay, a Ramp to build, or planned already). */
 function ecGap(r) {
   const rampSite = (t) => { const b = S.bAt[t] ? getE(S.bAt[t]) : null; return !!b && b.type === 'ramp' && !b.built; };
-  return r.tiles ? r.tiles.filter((t) => r.add.includes(t) || r.ramps.includes(t) || (S.plan[t] && !S.road[t]) || rampSite(t)) : [];
+  return r.tiles ? r.tiles.filter((t) => r.add.includes(t) || r.ramps.includes(t) || (planBy(t, ME) && !S.road[t]) || rampSite(t)) : [];
 }
 
 /** Why no road joins them, and what would: a plain sentence (r: roadJoinRoute's { why }). */
