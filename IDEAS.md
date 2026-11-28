@@ -38,7 +38,9 @@ later whether the sea should be wider than their 50-tile reach).
 **Owner, Nov 28 2026: later, add a warship / gunboat and coastal defence guns** (today nothing armed sails: ships
 are only sunk by land guns, Missiles and bombers). To design with Long Haul: Seas: a gunboat built at a Port that
 escorts convoys, hunts cargo ships and shells the shore; a coastal battery, long reach over water, to guard Ports
-and landing beaches; the rival AI escorts its shipping and guards its Ports with them. Needs containers phase 2 (Ports and ships),
+and landing beaches; the rival AI escorts its shipping and guards its Ports with them. **Owner: the warship is a modern
+destroyer** with a main gun turret (ships and shore) and a **laser anti-aircraft gun** (shoots down aircraft and
+Missiles near it), so it can cover a convoy or a landing from the air too. Needs containers phase 2 (Ports and ships),
 so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
 ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
 
