@@ -8037,10 +8037,12 @@ function bannerMissionHint() {
 /** A Rail Station's or Depot's line traffic in words (lineStats, LINE): goods a minute, and how busy its vehicles are. */
 function lineText(b) {
   const L = lineStats(b), by = BDEFS[b.type].station ? 'train or truck' : 'Road Train or truck';
-  if (!L || L.secs < 30 || (!L.perMin && !L.busy)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
+  if (!L || L.secs < 30 || (!L.perMin && !L.busy && !L.wait)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
   const m = L.perMin >= 10 ? Math.round(L.perMin) : Math.round(L.perMin * 10) / 10, pc = Math.round(L.busy * 100);
   const span = L.secs >= 90 ? `last ${Math.round(L.secs / 60)} minutes` : 'last minute';
-  return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time.` +
+  const wq = Math.round(L.wait * 100);
+  return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time` +
+    (wq ? `; short of a good it keeps with none on the way ${wq}% of the time.` : '.') +
     (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '');
 }
 
@@ -9071,7 +9073,7 @@ function refreshBuildingSheet(b) {
       if (mine) parts.push(`<div class="kv"><span>Asphalt</span><span>${goodTag('asphalt', `${b.stock.asphalt || 0}/3`, !(b.stock.asphalt > 0) && !(b.charges > 0))} + ${b.charges || 0} tiles in the hopper</span></div>`);
     }
     if (def.ammoStock && mine && warOn()) {
-      parts.push(`<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoStock}`, !(b.stock.ammo > 0))}</span></div>`);
+      parts.push(`<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${Math.max(def.ammoStock, garKeep(b, 'ammo'))}`, !(b.stock.ammo > 0))}</span></div>`);
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
     if (mine && b.loot && !def.store) {

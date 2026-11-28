@@ -1796,7 +1796,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`goToAlert`: camera there, the panel of your building there open); so are Messages' Go and J.
   - *Line traffic* (`b.ln`, `LINE`, `lineNote` in `doHaul`, `lineTick` once a second, `lineStats`): each Rail Station and
     Depot counts goods unloaded or loaded there by a Freight Train, Road Train, Freight Truck or Tanker, a minute at a
-    time over 5 minutes, and the seconds one was on a trip to or from it; shown in its panel (`lineText`) and the
+    time over 5 minutes, the seconds one was on a trip to or from it, and the seconds the store waited (short of a good it
+    keeps, `needsOf`'s keep entries, with none on the way); shown in its panel (`lineText`) and the
     Economy panel's **Lines** tab (`ecLinesHTML`).
   - *The rival* (`aiLogistics`): once it has an Ammo Plant its Keeps keep 16 Ammo (6 Crystal with a Crystal Tap) and its
     Bunkers 6; its Fuel Tanks keep 20 Crude; a Depot 12+ tiles out holds at most 20 Ammo; a Keep or Bunker with warbots

@@ -337,7 +337,7 @@ function whyShort(b) {
   if (!g) return null;
   const c = goodWhy(g, b, 0, new Set([g]), 'this building');
   if (!c) return null;
-  const head = BDEFS[b.type].store ? `Its supply order of ${GOOD[g].name} is empty` : `No ${goodN(g, 2)} here`;
+  const head = !BDEFS[b.type].store ? `No ${goodN(g, 2)} here` : b.keep && b.keep[g] ? `Its supply order of ${GOOD[g].name} is empty` : `It has no ${GOOD[g].name} for the buildings round it`;
   return { ...c, text: `${head}: ${c.text}.` + whyPrio(b, c) };
 }
 
@@ -355,7 +355,9 @@ function starveGood(b) {
     const m = /^Waiting for ([A-Za-z ]+)/.exec(b.status || '');
     return m ? insGood(m[1]) : null;
   }
-  return whyConsumer(b) ? starvedGood(b) : null;
+  if (!whyConsumer(b)) return null;
+  const g = starvedGood(b);
+  return g && (!BDEFS[b.type].store || (b.keep && b.keep[g])) ? g : null; // (storage: only your own supply orders, not what it stocks by itself)
 }
 function starveAlertTick() {
   if (!UI.inGame || !S || UI.watch || S.winner >= 0 || !S.players[ME] || S.players[ME].out) return;

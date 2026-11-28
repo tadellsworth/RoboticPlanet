@@ -361,7 +361,7 @@ function ecBuild() {
     return;
   }
   if (UI.ecTab === 'lines') {
-    body.innerHTML = `<div class="section-label">Freight lines <span class="label-note">each Rail Station and Depot: goods carried by train, Road Train or truck a minute, and how busy its vehicles are · tap one to go there</span></div>
+    body.innerHTML = `<div class="section-label">Freight lines <span class="label-note">each Rail Station and Depot: goods carried by train, Road Train or truck a minute, how busy its vehicles are, and how long it waits short of a good it keeps · tap one to go there</span></div>
       <div class="wf-list ec-list ec-lines" id="ec-lines"></div>`;
     refreshEconomy(true);
     return;
@@ -680,7 +680,8 @@ function ecLinesHTML() {
     const far = L && Math.abs(b.x - L.x) + Math.abs(b.y - L.y) >= TRUCK_MIN_DIST, pc = Math.round(st.busy * 100);
     const m = st.perMin >= 10 ? Math.round(st.perMin) : Math.round(st.perMin * 10) / 10;
     const c = pc >= 85 ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
-    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${far ? ' (far)' : ''} ${m} goods a minute · busy ${pc}%${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
+    const wq = Math.round((st.wait || 0) * 100);
+    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${far ? ' (far)' : ''} ${m} goods a minute · busy ${pc}%${wq ? ` · waiting ${wq}%` : ''}${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
   }).join('');
 }
 

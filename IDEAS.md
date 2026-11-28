@@ -28,12 +28,34 @@ gets its stand-in; a saved planet on one is left out of Saved planets. Final Des
 Maze to Grand Canyon; the Contingency's Rust battles use Chokepoint instead of Canyon Maze, the Cinderlands' Rift instead
 of Fault Line. (The lava note below about Fault Line is moot now.)
 
+## Logistics gaps (built Nov 28 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "Logistics gaps"; `tools/logistics-gaps-test.js`): High priority is delivery
+order for every carrier (a far Depot or station stocking for a High building asks as High; Cargo Planes fly to High
+places first); **Hold at most** caps on storage; supply orders on Outposts, Bunkers and Keeps; **Why short?** in the
+panel of a building that uses goods up; shortage warnings after 45 s, clickable (camera there, its panel open); line
+traffic (goods a minute, how busy, how long it waited) on each Rail Station and Depot and in the Economy panel's Lines
+tab. The rival stocks its Keeps (16 Ammo, 6 Crystal) and Bunkers (6) once it makes Ammo, keeps 20 Crude in a Fuel Tank,
+caps Ammo at 20 in a forward Depot, and puts a fort under attack and low on Ammo on High until no enemy is near.
+Calls made, for the owner to confirm or change:
+- **Outposts take supply orders too** (Ammo, up to 20), not only Keeps and Bunkers: the same garrison, and Supply
+  Lines teaches it on the Outpost it starts with. Keep 40 Ammo / 15 Crystal, Bunker 12.
+- **Fuel Tanks already had supply orders** (Keep at least, since Nov 21): unchanged; the rival now uses them (Crude).
+- **The Command Base can't be capped**, nor a Fuel Tank (its size caps it): everything else that stores can. Caps step
+  150, 80, 40, 20, 10, 5, none; a cap never goes below that store's own supply order.
+- **No per-truck routes:** trucks have no fixed routes to give stats to, so a line is a Rail Station or Depot, and
+  trucks (and Tankers) count towards the line of the Depot or station they load or unload at.
+- **Warnings:** 45 s without, nothing on the way; at most one a good every 5 minutes and one every 30 s in all; storage
+  warns only for the player's own supply orders, not for what it stocks by itself. A whole warning is clickable with a
+  mouse only; under a finger only its Go chip, so taps still reach the map.
+- **Found while testing, not fixed (on main before this):** a game with a building put down by `preBuild` (missions'
+  setups) hashes differently once saved and loaded, though two loads of the same save play on alike. It could matter
+  only for a multiplayer catch-up of a mission, which isn't offered; worth a look.
+
 ## Queued: the owner's logistics plan (Nov 28 2026)
 
 In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbots as a foothold, Void Fleet Crystal):
-1. **Logistics gaps:** a High building gets its goods first; stock caps ("never hold more than X here"); supply
-   orders on Keeps, Bunkers and Fuel Tanks; a starved building's panel says why; clickable alerts for things stuck a
-   while; per-line stats (goods a minute, how busy, waiting time).
+1. **Logistics gaps:** built (above).
 2. **Rail signals and double track:** trains block each other; passing loops and double track by dragging;
    automatic signals at junctions and stations; an optional Signal piece. **Level crossings are traffic lights**
    (red with barriers while a train comes, green otherwise; bots queue at red). **Collisions:** whatever is on the

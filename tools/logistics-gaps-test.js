@@ -172,6 +172,7 @@ for (const highNear of [true, false]) {
     if (!d) return { d: false };
     const t = addBot(0, 'truck', L0.x, L0.y + 1);
     applyOrder(0, 'keep', [d.id, 'cement', 24]);
+    L0.stock.asphalt = 0; applyOrder(0, 'keep', [d.id, 'asphalt', 5]); // (none to be had: it waits)
     until(() => (d.stock.cement || 0) >= 24, 300);
     for (let k = 0; k < 30 * 30; k++) simStep(SIM_STEP);
     const st = lineStats(d), g = d.ln ? d.ln.g.reduce((a, b) => a + b, 0) : 0;
@@ -180,9 +181,9 @@ for (const highNear of [true, false]) {
     S.time += 60 * (LINE.mins + 1);
     const old = lineStats(d);
     S.time -= 60 * (LINE.mins + 1); d.ln = saved;
-    return { cement: d.stock.cement || 0, g, perMin: st && st.perMin, busy: st && st.busy, oldPerMin: old && old.perMin, lander: !!L0.ln };
+    return { cement: d.stock.cement || 0, g, perMin: st && st.perMin, busy: st && st.busy, wait: st && st.wait, oldPerMin: old && old.perMin, lander: !!L0.ln };
   `);
-  check('lines: a Freight Truck\'s loads to a Depot are counted, with how busy it was', r.g >= 24 && r.perMin > 0 && r.busy > 0 && r.busy <= 1, r);
+  check('lines: a Freight Truck\'s loads to a Depot are counted, with how busy it was and how long the Depot waited', r.g >= 24 && r.perMin > 0 && r.busy > 0 && r.busy <= 1 && r.wait > 0 && r.wait <= 1, r);
   check('lines: a record older than the window counts for nothing', r.oldPerMin === 0, r);
 }
 
