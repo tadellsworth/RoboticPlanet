@@ -13,7 +13,7 @@ The owner: "I can't plan/build a road when an enemy has one planned in the same 
 plans what." Decided: a plan (road, bridge, tunnel, track, pipe) never blocks another colony; only what is built does
 (roads, track, pipe, buildings and building sites, which are real buildings). Two colonies may plan the same tile; the
 first to build it has it and the others' plans there are called off and refunded; a rival plans again round a tile you
-took. Calls made, open for the owner: a building site (a Wall or Ramp site, say) still blocks even with nothing
+took. Calls made, **agreed by the owner (Nov 28 2026)**: a building site (a Wall or Ramp site, say) still blocks even with nothing
 delivered yet; an Express lane drawn over a tile a rival planned first is planned as plain road (the lane mark is the
 first plan's); a rival's plan under a building you put up is refunded to the rival.
 
