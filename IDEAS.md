@@ -35,12 +35,14 @@ order for every carrier (a far Depot or station stocking for a High building ask
 places first); **Hold at most** caps on storage; supply orders on Outposts, Bunkers and Keeps; **Why short?** in the
 panel of a building that uses goods up; shortage warnings after 45 s, clickable (camera there, its panel open); line
 traffic (goods a minute, how busy, how long it waited) on each Rail Station and Depot and in the Economy panel's Lines
-tab. The rival stocks its Keeps (16 Ammo) and Bunkers (6) while it has Ammo to spare (30 or more, until under 12), keeps 20 Crude in a Fuel Tank,
+tab. The rival stocks its Keeps (16 Ammo) and Bunkers (6) while it has Ammo to spare (30 or more, until under 12),
 caps Ammo at 20 in a forward Depot, and puts a fort under attack and low on Ammo on High until no enemy is near.
 Calls made, for the owner to confirm or change:
 - **Outposts take supply orders too** (Ammo, up to 20), not only Keeps and Bunkers: the same garrison, and Supply
   Lines teaches it on the Outpost it starts with. Keep 40 Ammo / 15 Crystal, Bunker 12.
-- **Fuel Tanks already had supply orders** (Keep at least, since Nov 21): unchanged; the rival now uses them (Crude).
+- **Fuel Tanks already had supply orders** (Keep at least, since Nov 21): unchanged. **The rival sets none on its
+  Fuel Tanks:** tried 20 Crude, its Tankers shuttled Crude to and fro and a won game (Standard 21, Pioneer) ended 15
+  minutes later; its pipes and Refineries fill the tank anyway. Whether a rival should keep Fuel there is open.
 - **The Command Base can't be capped**, nor a Fuel Tank (its size caps it): everything else that stores can. Caps step
   150, 80, 40, 20, 10, 5, none; a cap never goes below that store's own supply order.
 - **No per-truck routes:** trucks have no fixed routes to give stats to, so a line is a Rail Station or Depot, and

@@ -6727,7 +6727,9 @@ function aiVoid(p, me, lvl) {
  *    worth before the fight comes. Spare means AI_AMMO_RICH.on or more in storage, until it drops under
  *    AI_AMMO_RICH.off (P.ammoRich); then the orders go, so its warbots and Ammo Plant come first. (Set from the first
  *    Ammo Plant on, they lost a Settler rival on Standard 21 a won game: its Bunkers took the Ammo its army needed.)
- *  - A Fuel Tank keeps AI_TANK_CRUDE Crude, so Crude a Tanker took elsewhere comes back to the oil bloc's Refineries.
+ *  - No supply order on a Fuel Tank: its pumps' pipes and Refineries fill it anyway. (Tried: 20 Crude, so Crude a Tanker
+ *    took elsewhere came back to the oil bloc. Its Tankers shuttled Crude to and fro, and a won game on Standard 21,
+ *    Pioneer, ended 15 minutes later.)
  *  - A Depot out towards the front (12 tiles or more from its Command Base) holds at most AI_DEPOT_CAP Ammo: past that
  *    it goes to storage nearer home rather than pile up where a raid takes it.
  *  - A Keep or Bunker with warbots in it, low on Ammo (under AI_HOT.low held and on the way) with an enemy within AI_HOT.r
@@ -6737,7 +6739,7 @@ function aiVoid(p, me, lvl) {
  */
 const AI_GARRISON_KEEP = { keep: 16, bunker: 6 };
 const AI_AMMO_RICH = { on: 30, off: 12 };
-const AI_TANK_CRUDE = 20, AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
+const AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
 function aiLogistics(p, me, lander) {
   const war = warOn(), P = S.players[p];
   if (war) { const n = tickTotal(p, 'ammo'); P.ammoRich = n >= AI_AMMO_RICH.on ? 1 : n < AI_AMMO_RICH.off ? 0 : P.ammoRich || 0; }
@@ -6745,7 +6747,6 @@ function aiLogistics(p, me, lander) {
     if (!b.built) continue;
     const want = war && AI_GARRISON_KEEP[b.type];
     if (want && ((b.keep && b.keep.ammo) || 0) !== (P.ammoRich ? want : 0)) setKeep(b, 'ammo', P.ammoRich ? want : 0);
-    if (b.type === 'fueltank' && !b.keep) setKeep(b, 'crude', AI_TANK_CRUDE);
     if (war && b.type === 'depot' && lander && dist(b.x, b.y, lander.x, lander.y) >= 12 && !b.cap) b.cap = { ammo: AI_DEPOT_CAP };
     if (war && (b.type === 'keep' || b.type === 'bunker') && (b.aiHot || !b.prio)) {
       const near = foesNear(p, b.x + 0.5, b.y + 0.5, AI_HOT.r);

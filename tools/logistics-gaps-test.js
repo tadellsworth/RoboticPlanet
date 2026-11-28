@@ -7,7 +7,7 @@
 //     GARRISON_KEEP; Haulers stock an empty Keep with it.
 //  4. Why short? (js/insight.js): an empty supply order says why (nothing makes it; no road).
 //  5. A line's traffic (LINE): goods carried by a Freight Truck to and from a Depot counted, as goods a minute and busy.
-//  6. The rival's settings (aiLogistics): supply orders on its Keeps and Bunkers while Ammo is to spare, its Fuel Tanks, a cap on a forward Depot,
+//  6. The rival's settings (aiLogistics): supply orders on its Keeps and Bunkers while Ammo is to spare, a cap on a forward Depot,
 //     High priority on a fort under attack and back once calm.
 //  7. Saves and lockstep: caps, garrison orders, a line's record and a rival's own priority survive a save, an old save
 //     without them loads, and the same game played twice gives the same hash.
@@ -216,7 +216,7 @@ for (const highNear of [true, false]) {
     return { set, hot, flag, calm, left };
   `);
   check('rival: supply orders on its Keep and Bunker while it has Ammo to spare, none while short, gone again once short', r.set && !r.set.poor.keep && !r.set.poor.bunker && r.set.keep && r.set.keep.ammo === 16 && r.set.bunker && r.set.bunker.ammo === 6 && r.set.still === 16 && r.set.gone, r);
-  check('rival: its Fuel Tank keeps Crude; a forward Depot holds at most 20 Ammo, one at home no cap', r.set && r.set.tank && r.set.tank.crude === 20 && r.set.far && r.set.far.ammo === 20 && !r.set.near, r);
+  check('rival: no order on its Fuel Tank; a forward Depot holds at most 20 Ammo, one at home no cap', r.set && !r.set.tank && r.set.far && r.set.far.ammo === 20 && !r.set.near, r);
   check('rival: a fort under attack and low on Ammo goes High, and back once calm', r.hot === 'high' && r.flag === 1 && r.calm === 'normal', r);
   check('rival: it leaves a priority it didn\'t set alone', r.left === 'low', r);
 }
