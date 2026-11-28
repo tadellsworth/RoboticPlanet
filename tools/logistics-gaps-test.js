@@ -7,7 +7,7 @@
 //     GARRISON_KEEP; Haulers stock an empty Keep with it.
 //  4. Why short? (js/insight.js): an empty supply order says why (nothing makes it; no road).
 //  5. A line's traffic (LINE): goods carried by a Freight Truck to and from a Depot counted, as goods a minute and busy.
-//  6. The rival's settings (aiLogistics): supply orders on its Keeps, Bunkers and Fuel Tanks, a cap on a forward Depot,
+//  6. The rival's settings (aiLogistics): supply orders on its Keeps and Bunkers while Ammo is to spare, its Fuel Tanks, a cap on a forward Depot,
 //     High priority on a fort under attack and back once calm.
 //  7. Saves and lockstep: caps, garrison orders, a line's record and a rival's own priority survive a save, an old save
 //     without them loads, and the same game played twice gives the same hash.
@@ -193,12 +193,18 @@ for (const highNear of [true, false]) {
     ${versus(52)}
     const L1 = getE(S.players[1].lander);
     const k = preBuild(1, 'keep', L1.x + 7, L1.y + 2, { road: true }), bk = preBuild(1, 'bunker', L1.x - 5, L1.y + 3, { road: true });
-    const tank = preBuild(1, 'fueltank', L1.x + 3, L1.y - 5), arm = preBuild(1, 'armory', L1.x - 3, L1.y - 4), tap = preBuild(1, 'tap', L1.x + 4, L1.y + 6, { reach: 20 });
+    const tank = preBuild(1, 'fueltank', L1.x + 3, L1.y - 5), arm = preBuild(1, 'armory', L1.x - 3, L1.y - 4);
     const near = preBuild(1, 'depot', L1.x + 4, L1.y - 2), far = preBuild(1, 'depot', L1.x - 14, L1.y, { reach: 20 });
     if (!k || !bk || !tank || !arm || !near || !far) return { k: !!k, bk: !!bk, tank: !!tank, arm: !!arm, near: !!near, far: !!far };
     const me = () => S.buildings.filter((b) => !b.dead && b.owner === 1);
-    aiLogistics(1, me(), L1);
-    const set = { keep: k.keep, bunker: bk.keep, tank: tank.keep, near: near.cap || null, far: far.cap || null, tap: !!tap };
+    L1.stock.ammo = 5; aiLogistics(1, me(), L1);
+    const poor = { keep: k.keep || null, bunker: bk.keep || null };
+    L1.stock.ammo = 40; S.tick++; aiLogistics(1, me(), L1);
+    const set = { keep: k.keep && { ...k.keep }, bunker: bk.keep && { ...bk.keep }, tank: tank.keep, near: near.cap || null, far: far.cap || null, poor };
+    L1.stock.ammo = 20; S.tick++; aiLogistics(1, me(), L1); const still = k.keep && k.keep.ammo;
+    L1.stock.ammo = 6; S.tick++; aiLogistics(1, me(), L1); const gone = !k.keep && !bk.keep;
+    set.still = still; set.gone = gone;
+    setKeep(k, 'ammo', 16); setKeep(bk, 'ammo', 6); L1.stock.ammo = 40; S.tick++; aiLogistics(1, me(), L1);
     // a fort under attack, low on Ammo, goes High; back once no enemy is near
     const w = addBot(1, 'warbot', k.x, k.y); w.inside = k.id; k.garrison.push(w.id); k.stock.ammo = 0;
     const foe = addBot(0, 'warbot', k.x + 3, k.y);
@@ -209,7 +215,7 @@ for (const highNear of [true, false]) {
     bk.prio = 'low'; const foe2 = addBot(0, 'warbot', bk.x + 2, bk.y); aiLogistics(1, me(), L1); const left = bk.prio;
     return { set, hot, flag, calm, left };
   `);
-  check('rival: supply orders on its Keep and Bunker once it makes Ammo', r.set && r.set.keep && r.set.keep.ammo === 16 && (r.set.keep.crystal === 6 || !r.set.tap) && r.set.bunker && r.set.bunker.ammo === 6, r);
+  check('rival: supply orders on its Keep and Bunker while it has Ammo to spare, none while short, gone again once short', r.set && !r.set.poor.keep && !r.set.poor.bunker && r.set.keep && r.set.keep.ammo === 16 && r.set.bunker && r.set.bunker.ammo === 6 && r.set.still === 16 && r.set.gone, r);
   check('rival: its Fuel Tank keeps Crude; a forward Depot holds at most 20 Ammo, one at home no cap', r.set && r.set.tank && r.set.tank.crude === 20 && r.set.far && r.set.far.ammo === 20 && !r.set.near, r);
   check('rival: a fort under attack and low on Ammo goes High, and back once calm', r.hot === 'high' && r.flag === 1 && r.calm === 'normal', r);
   check('rival: it leaves a priority it didn\'t set alone', r.left === 'low', r);

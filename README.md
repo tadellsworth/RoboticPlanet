@@ -1799,8 +1799,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     time over 5 minutes, the seconds one was on a trip to or from it, and the seconds the store waited (short of a good it
     keeps, `needsOf`'s keep entries, with none on the way); shown in its panel (`lineText`) and the
     Economy panel's **Lines** tab (`ecLinesHTML`).
-  - *The rival* (`aiLogistics`): once it has an Ammo Plant its Keeps keep 16 Ammo (6 Crystal with a Crystal Tap) and its
-    Bunkers 6; its Fuel Tanks keep 20 Crude; a Depot 12+ tiles out holds at most 20 Ammo; a Keep or Bunker with warbots
+  - *The rival* (`aiLogistics`): while it has Ammo to spare (`AI_AMMO_RICH`: 30 or more held, until under 12;
+    `P.ammoRich`, hashed) its Keeps keep 16 Ammo and its Bunkers 6, and the orders go again once it is short (set from
+    its first Ammo Plant on, they lost a Settler rival on Standard 21 a won game); its Fuel Tanks keep 20 Crude; a Depot 12+ tiles out holds at most 20 Ammo; a Keep or Bunker with warbots
     in it, under 4 Ammo held and coming, with an enemy within 8 tiles, goes High (`b.aiHot`) until no enemy is near.
   - New state (`b.cap`, `b.ln`, `b.aiHot`; and `b.keep`, `b.prio`) is hashed (`hashState`) and checked on load
     (`checkSave`); saves without it load as before.

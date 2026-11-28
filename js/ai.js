@@ -6723,8 +6723,10 @@ function aiVoid(p, me, lvl) {
 
 /*
  * The rival's logistics settings, what a player sets in a building's panel (the owner's ask, Nov 28 2026):
- *  - Supply orders on its Keeps and Bunkers once it makes Ammo (an Ammo Plant standing): AI_GARRISON_KEEP, so a fort
- *    holds a fight's worth before the fight comes; a Keep's Crystal for its cannon once it has a Crystal Tap.
+ *  - Supply orders on its Keeps and Bunkers while it has Ammo to spare: AI_GARRISON_KEEP, so a fort holds a fight's
+ *    worth before the fight comes. Spare means AI_AMMO_RICH.on or more in storage, until it drops under
+ *    AI_AMMO_RICH.off (P.ammoRich); then the orders go, so its warbots and Ammo Plant come first. (Set from the first
+ *    Ammo Plant on, they lost a Settler rival on Standard 21 a won game: its Bunkers took the Ammo its army needed.)
  *  - A Fuel Tank keeps AI_TANK_CRUDE Crude, so Crude a Tanker took elsewhere comes back to the oil bloc's Refineries.
  *  - A Depot out towards the front (12 tiles or more from its Command Base) holds at most AI_DEPOT_CAP Ammo: past that
  *    it goes to storage nearer home rather than pile up where a raid takes it.
@@ -6733,14 +6735,16 @@ function aiVoid(p, me, lvl) {
  *    a priority it set itself: b.aiHot).
  * Each only where nothing is set yet, so a building it captured keeps what its owner set.
  */
-const AI_GARRISON_KEEP = { keep: { ammo: 16, crystal: 6 }, bunker: { ammo: 6 } };
+const AI_GARRISON_KEEP = { keep: 16, bunker: 6 };
+const AI_AMMO_RICH = { on: 30, off: 12 };
 const AI_TANK_CRUDE = 20, AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
 function aiLogistics(p, me, lander) {
-  const war = warOn(), ammo = war && me.some((b) => b.built && b.type === 'armory'), tap = me.some((b) => b.built && b.type === 'tap');
+  const war = warOn(), P = S.players[p];
+  if (war) { const n = tickTotal(p, 'ammo'); P.ammoRich = n >= AI_AMMO_RICH.on ? 1 : n < AI_AMMO_RICH.off ? 0 : P.ammoRich || 0; }
   for (const b of me) {
     if (!b.built) continue;
-    const want = AI_GARRISON_KEEP[b.type];
-    if (want && ammo && !b.keep) for (const g in want) if (g !== 'crystal' || tap) setKeep(b, g, want[g]);
+    const want = war && AI_GARRISON_KEEP[b.type];
+    if (want && ((b.keep && b.keep.ammo) || 0) !== (P.ammoRich ? want : 0)) setKeep(b, 'ammo', P.ammoRich ? want : 0);
     if (b.type === 'fueltank' && !b.keep) setKeep(b, 'crude', AI_TANK_CRUDE);
     if (war && b.type === 'depot' && lander && dist(b.x, b.y, lander.x, lander.y) >= 12 && !b.cap) b.cap = { ammo: AI_DEPOT_CAP };
     if (war && (b.type === 'keep' || b.type === 'bunker') && (b.aiHot || !b.prio)) {

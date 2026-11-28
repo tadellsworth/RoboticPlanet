@@ -23565,7 +23565,7 @@ function hashState() {
     num(g.hitT ?? -99);
     if (g.ord.k === 'raid') { const o = g.ord; int(o.rep ?? 1); str(o.tk || ''); int(o.tg || 0); int(o.n0 || 0); int(o.n || 0); int(o.hits || 0); str(o.why || ''); int(o.sx ?? -1); int(o.sy ?? -1); num(o.lookT || 0); }
   }
-  for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
+  for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)
   for (const P of S.players) if (P.wf) { int(P.id); str((P.wf.order || []).join(',')); for (const k of WF_KEYS) { const r = P.wf.rows && P.wf.rows[k]; if (r) { str(k); num(r.min || 0); num(r.cap ?? -1); int(r.pin ? 1 : 0); } } }

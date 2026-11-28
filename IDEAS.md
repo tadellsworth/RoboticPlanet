@@ -35,7 +35,7 @@ order for every carrier (a far Depot or station stocking for a High building ask
 places first); **Hold at most** caps on storage; supply orders on Outposts, Bunkers and Keeps; **Why short?** in the
 panel of a building that uses goods up; shortage warnings after 45 s, clickable (camera there, its panel open); line
 traffic (goods a minute, how busy, how long it waited) on each Rail Station and Depot and in the Economy panel's Lines
-tab. The rival stocks its Keeps (16 Ammo, 6 Crystal) and Bunkers (6) once it makes Ammo, keeps 20 Crude in a Fuel Tank,
+tab. The rival stocks its Keeps (16 Ammo) and Bunkers (6) while it has Ammo to spare (30 or more, until under 12), keeps 20 Crude in a Fuel Tank,
 caps Ammo at 20 in a forward Depot, and puts a fort under attack and low on Ammo on High until no enemy is near.
 Calls made, for the owner to confirm or change:
 - **Outposts take supply orders too** (Ammo, up to 20), not only Keeps and Bunkers: the same garrison, and Supply
