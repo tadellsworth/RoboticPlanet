@@ -9196,6 +9196,7 @@ function noteDanger(bot) {
   if (!P || !P.ai || bot.inside || bt.war || bt.wild || bt.air || bt.sea || isArmy(bot) || !inMap(i, j)) return;
   P.danger = (P.danger || []).filter((d) => S.time - d.last < DANGER_MAX);
   const mark = (x, y) => {
+    if (dangerHome(bot.owner, x, y)) return;
     const D = P.danger;
     let d = D.find((q) => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) <= 9);
     if (!d) { d = { x, y, n: 0 }; D.push(d); if (D.length > 24) D.shift(); }
@@ -9209,6 +9210,25 @@ function noteDanger(bot) {
   const t = bot.task, g = t && t.type === 'build' ? getE(t.site) : t && t.type === 'fix' ? getE(t.bld) : null;
   const ti = t && t.type === 'pave' ? t.tile % S.W : g ? g.x : -1, tj = t && t.type === 'pave' ? (t.tile / S.W) | 0 : g ? g.y : -1;
   if (ti >= 0 && (ti - i) * (ti - i) + (tj - j) * (tj - j) > DANGER_R * DANGER_R) mark(ti, tj);
+}
+/**
+ * Is tile (x, y) in the core of player p's home (within DANGER_HOME tiles of its Command Base) with no enemy gun that
+ * could reach it standing (loaded or not)? A robot shot down there leaves no mark (noteDanger): a colony can't stay out
+ * of its own core, and what raided it there (warbots, bombers) the danger map sees while it is about. With marks there,
+ * raids that killed a few Workers in a row kept a rival's Workers from paving, building or mending in its own core for
+ * up to DANGER_MAX at a time: its Smelter cut off from its Mines and the Ore piling up in an Airfield off the roads, it
+ * built no robot for the last 45 minutes of a game (Standard 11, Settler).
+ */
+function dangerHome(p, x, y) {
+  const L = S.players[p] && getE(S.players[p].lander);
+  if (!L || L.dead || L.owner !== p || dist2(x + 0.5, y + 0.5, L.x + 0.5, L.y + 0.5) > DANGER_HOME * DANGER_HOME) return false;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner < 0 || !foes(p, b.owner)) continue;
+    const def = BDEFS[b.type];
+    const r = def.mortar || def.minigun || def.bunker || b.type === 'turret' ? (def.range || 0) + 2 : def.keep ? KEEP.fire + 2 : 0; // (and an aura or the Sentry upgrade's reach on top)
+    if (r && dist2(b.x + 0.5, b.y + 0.5, x + 0.5, y + 0.5) <= (r + DANGER_PAD) * (r + DANGER_PAD)) return false;
+  }
+  return true;
 }
 /** Is tile (i, j) within DANGER_R tiles of a danger spot of player p's still in force (see noteDanger)? */
 function dangerAt(p, i, j) {

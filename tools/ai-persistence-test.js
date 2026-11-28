@@ -15,6 +15,9 @@
 //     its site is given up; Workers pave the padded ring round a nest's guards.
 //  7. A rival in triage keeps a few Haulers for its economy, and replaces one when goods wait with none free; and a
 //     Hauler with no safe way to storage doesn't close it to the others.
+// And one found after them (Standard 11, Settler, Nov 28 2026):
+//  8. A rival's robots shot down in its own core (by its Command Base, no enemy gun in reach) leave no danger mark, so
+//     its Workers still pave, build and mend there (dangerHome); out in the field, or under a gun, they do as before.
 // node tools/ai-persistence-test.js
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -290,6 +293,32 @@ const run = () => new Function('assert', 'sfx', code + `
     noSafeRoute(cut, tIdx(base.x, base.y));
     out.cutOff = { base: base.unreachUntil > S.time, self: cut.failGoal === tIdx(base.x, base.y) && cut.failUntil > S.time };
   }
+  // 8) Robots shot down in a rival's own core (Standard 11, Settler: raids that killed its Workers by its Command Base
+  // kept them from paving its roads there for 15 minutes at a time; its Smelter, cut off from its Mines, made no Alloy).
+  {
+    duel('easy');
+    const p = 1, P = S.players[p], base = getE(P.lander);
+    P.danger = [];
+    const civ = (x, y, task) => { const u = addBot(p, 'worker', x + 0.5, y + 0.5); u.task = task || null; u.hp = 1; damageBot(u, 5); return u; };
+    civ(base.x + 2, base.y + 1);
+    out.coreMark = P.danger.length;
+    out.corePave = paveHot(p, tIdx(base.x + 2, base.y + 1));
+    // out in the field, as before
+    let far = null;
+    for (let j = 0; j < S.H && !far; j++) for (let i = 0; i < S.W; i++) { const d = dist(i, j, base.x, base.y); if (d >= 10 && d <= 14 && walkable(tIdx(i, j))) { far = { x: i, y: j }; break; } }
+    civ(far.x, far.y);
+    out.fieldMark = P.danger.length;
+    // in the core under an enemy gun's reach: marked, as before (a Pulse Turret out of shots is out of the danger map)
+    P.danger = [];
+    const g = addBuilding(0, 'turret', base.x + 4, base.y + 4, true);
+    g.shots = 0; g.stock.crystal = 0;
+    civ(base.x + 2, base.y + 2);
+    out.gunMark = P.danger.length;
+    // a Worker shot on its way to pave a tile in the core marks neither spot there
+    destroyBuilding(g, true); P.danger = [];
+    civ(base.x + 3, base.y, { type: 'pave', tile: tIdx(base.x - 2, base.y + 2) });
+    out.paveMark = P.danger.length;
+  }
   out.hash = hashState();
   return out;
 `)(assert, () => {});
@@ -351,4 +380,10 @@ assert.equal(a.triageFull, true, 'goods waiting with every Hauler busy: one more
 assert.equal(a.triageIdle, false, 'not with one free');
 assert.equal(a.triageCap, false, 'never past what the colony wants');
 assert.deepEqual(a.cutOff, { base: false, self: true }, 'a Hauler cut off from storage waits on its own; storage stays open to the rest');
-console.log('Rival persistence: loaded Smelters finish, depleted marches go, two clocks, unsafe stalled sites give way, workers pass the guards\' ring and back off, roads go round guns, triage keeps its Haulers.');
+// 8) The home core
+assert.equal(a.coreMark, 0, 'a Worker shot down by its own Command Base leaves no danger mark');
+assert.equal(a.corePave, false, 'so its roads there are still paved');
+assert.equal(a.fieldMark, 1, 'out in the field it does, as before');
+assert.equal(a.gunMark, 1, 'and in the core under an enemy gun too, loaded or not');
+assert.equal(a.paveMark, 0, 'nor where it was going, in the core');
+console.log('Rival persistence: loaded Smelters finish, depleted marches go, two clocks, unsafe stalled sites give way, workers pass the guards\' ring and back off, roads go round guns, triage keeps its Haulers, and a raid leaves no mark on its own core.');

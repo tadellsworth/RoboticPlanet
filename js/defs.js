@@ -144,7 +144,7 @@ const REPAIR_BELOW = { warbot: 0.7, other: 0.6 };
 const REPAIR_IDLE = { foes: 9, reach: 30 }; // an idle warbot with any damage goes to a Repair Station within `reach` tiles, if no enemy robot or gun is within `foes`
 const REPAIR_RETREAT = 0.35;      // a warbot this badly hurt pulls out of a fight for repairs (if a Repair Station can fix it)
 // A rival AI's danger spots (see noteDanger): how near one counts, how long the first death keeps it, and the longest it lasts.
-const DANGER_R = 4, DANGER_TIME = 180, DANGER_MAX = 900;
+const DANGER_R = 4, DANGER_TIME = 180, DANGER_MAX = 900, DANGER_HOME = 6; // (DANGER_HOME: a rival's robots shot down this close to its Command Base leave no mark, see dangerHome)
 const FUEL_ENERGY = 200;          // battery points one Fuel gives at a Fuel Station (2 full charges)
 /*
  * Trucks burn Fuel. Freight Trucks, Road Trains and Tankers have a fuel tank instead of a battery

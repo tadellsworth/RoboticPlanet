@@ -26,7 +26,19 @@ follow-up (the owner: "fix all 3"; the review's "Follow-up" section has the numb
 - **Roads on paper through danger** (Standard seed 25, Warlord). Done: after 45 s the road is planned again round what
   its Workers won't pave, or with no way round the site is given up and its spot avoided (`aiRoadDetour`).
 - **Standard 11, Settler, regular game: undecided at 75** after the follow-up (C1 won at 22 before). Both armies wore
-  down to nothing late; colony 2 made no robot after minute 30 with Ore in store. Not looked into yet.
+  down to nothing late; colony 2 made no robot after minute 30 with Ore in store. **Found and fixed (Nov 28 2026):** raids
+  that killed Workers by its Command Base left danger marks (`noteDanger`) there, 15 minutes each, renewed by each raid;
+  its Workers would not pave the core's roads, so its Smelter was cut off from its Mines (and 67 Ore lay in an Airfield
+  off the roads). Robots shot down in a rival's own core (within 6 tiles of its Command Base, no enemy gun in reach of the
+  spot) leave no mark now (`dangerHome`; ai-persistence-test check 8). Colony 2 then builds 34 army robots, not 16, and
+  makes Alloy to the end; the 27-game set is unchanged (19 / 7 / 1, the same winner in every game, median 22.5 minutes).
+  **Still open:** the game itself is still undecided at 75 (colony 2 wins at 83 with a longer cap). Both Settler rivals'
+  planets run dry of Crystal by 60 minutes, and colony 1, with 20 warbots to colony 2's 3 at minute 60, never marches: an
+  Easy rival keeps one warbot in each of a dozen Outposts and draws its march from the spares near the flag only, too few
+  for the guns round colony 2's Command Base. Tried: letting a crushing Easy rival march on its rival's nearest fort when
+  the base is too well gunned, and draw on every garrison from 30 minutes (as a storm does): it marched at 54 minutes,
+  lost its 14 warbots to the guns, and the game ended at 79.7 instead of 83; not kept. Whether an Easy rival should get
+  the dead-planet finish that Medium and up have is the owner's call.
 - **One-sided measurements.** `tools/late-attack-audit.js` holds colony 1 only; the seed that showed the Warlord
   collapse now plays out differently (the attacker wins at 15½ minutes), so each fix is checked with its own test,
   and the holds were compared over several seeds instead.

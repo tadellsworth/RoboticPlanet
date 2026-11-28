@@ -3510,7 +3510,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   for 3 minutes, 3 more for each further death within 3 tiles, up to 15, its workers neither build, mend nor pave
   within `DANGER_R` (4) tiles of the spot (or of where the one shot was going) and it puts no site there (`dangerAt`).
   The danger map sees the guns that can fire now; this sees one that fires now and then, such as a Pulse Turret out of
-  the map while it waits for its next Crystal. Nor does it build for five minutes within 4 tiles of where a building
+  the map while it waits for its next Crystal. Not in its own core, though (`dangerHome`): a robot shot down within
+  `DANGER_HOME` (6) tiles of its Command Base, with no enemy gun that could reach the spot standing there (loaded or
+  not), leaves no mark, as no spot it was going to there does; a colony can't keep out of its own core, and what raids it
+  there the danger map sees while it is about (Standard 11, Settler: raids by its Command Base kept a rival's Workers
+  from paving its own roads for 15 minutes at a time; its Smelter, cut off from its Mines with 67 Ore in an Airfield off
+  the roads, made nothing, and it built no robot for the last 45 minutes). Nor does it build for five minutes within 4 tiles of where a building
   or site of its own was destroyed by force (`destroyBuilding` adds a `P.avoid` entry with `r2` 16).
   Once it's ready to march it orders a Bulwark for every five warbots (two, three against a dug-in rival) and a Torch
   for every four (three, four), only with Fuel for Torches. The **Salvager** (`raider`): raids three times as often from early on,

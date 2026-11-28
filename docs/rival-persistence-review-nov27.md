@@ -208,3 +208,40 @@ Both are decided before the hold matters, before and after.
 No difficulty swings; the overall median moves by 0.3 minutes. One game went undecided: Standard 11, Settler (C1 won at
 22.3 before), where both colonies' armies wore down to nothing late and colony 2 stopped producing at minute 30 with
 Ore in store. That one is in IDEAS, not fixed here.
+
+## Follow-up 2: Standard 11, Settler, undecided at 75 (Nov 28 2026)
+
+After the follow-up the regular game Standard 11, Settler ran out the clock, and colony 2 made no robot after minute 30
+with Ore in store (`late-attack-audit.js Standard 11 2 75 - easy balanced 0`, `TERRAFALL_ECONOMY_TRACE=1`).
+
+**Cause.** Raids by the Murmur and colony 1 killed Workers and Haulers beside colony 2's Command Base. Each death left a
+danger mark (`noteDanger`): for 3 minutes, 3 more for each further death within 3 tiles, up to 15, and the next raid
+renewed it. Marks at (18, 5) and (21, 8), a tile from its Command Base at (19, 6), stood from minute 36 to 70 with short
+gaps. While a mark stands the rival's Workers neither pave, build nor mend within 4 tiles of it (`paveHot`, `dangerAt`),
+so the three road tiles a raid had taken up south of its Command Base were never put back: the road network split in
+three, the Smelter on one piece, both Mines on another, and the Ore the Haulers carried in piled up in an Airfield on
+no road at all (67 Ore by minute 58). The Smelter waited for Ore, the Chip Fab for Alloy, the Foundry for parts.
+
+**Fix.** `dangerHome` (js/sim.js): a robot shot down within `DANGER_HOME` (6) tiles of its own Command Base, with no
+enemy gun (Pulse Turret, Keep, Minigun Nest, Bunker, Mortar Pit, loaded or not) standing in reach of the spot, leaves no
+mark, nor does the spot it was going to there. What raids a core (warbots, the Murmur, bombers) the danger map already
+sees while it is there; the marks are for guns the map misses. Test: `tools/ai-persistence-test.js` check 8.
+
+**Measured.** Colony 2's Smelter is road-linked to its Ore from minute 38 on; it builds 34 army robots (16 before) and
+makes Alloy to the end. The game is still undecided at 75; run on, colony 2 wins at 83.3. Both planets are dry of Crystal
+by minute 60, and colony 1 (20 warbots against 3 at minute 60) never marches: an Easy rival keeps a warbot in each of a
+dozen Outposts and draws a march only from the spares near the flag (4 to 10), short of what the guns round colony 2's
+base call for (12 to 23). A crushing Easy rival allowed to march on the nearest fort instead, and from 30 minutes to draw
+on every garrison, marched at 54 minutes, lost all 14 warbots to the guns and the game ended at 79.7: not kept (IDEAS).
+
+The 27-game set (Standard 3, 7, 11, 21, 25 at five difficulties; Long haul 11 at Colonist and Warlord), 75-minute cap:
+
+| | C1 / C2 / undecided | Median (min) | Mean (min) |
+|---|---|---:|---:|
+| Before (main at f90924c) | 19 / 7 / 1 | 21.7 | 22.4 |
+| After | 19 / 7 / 1 | 22.5 | 22.6 |
+
+The same winner in every game; times move by up to 3 minutes (Long haul 11, Colonist 35.4 → 38.2). Seed 11 at Settler
+keeps the follow-up's gains. The Settler hold on seed 11 (colony 1 on hold at 12): colony 2's Fiber 76 / 76 and army
+robots 16 by minute 30 as before; 22 by 75 against 29 (its last Crystal Tap went up later; both versions run dry of Ore
+from minute 45).
