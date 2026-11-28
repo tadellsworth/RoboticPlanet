@@ -570,25 +570,13 @@ function drawLavaGlow(ctx, ox, oy, z) {
     const c = document.createElement('canvas');
     c.width = S.W; c.height = S.H;
     const g = c.getContext('2d'), img = g.createImageData(S.W, S.H);
-    const surface = new Path2D(), vents = [];
     let any = false;
-    for (let j = 0; j < S.H; j++) {
-      let run = -1;
-      for (let i = 0; i <= S.W; i++) {
-        const t = tIdx(i, j), lava = i < S.W && lavaSurface(t), clear = lava && !S.road[t] && !S.rail[t];
-        if (lava) {
-          img.data[t * 4] = 255; img.data[t * 4 + 1] = 120; img.data[t * 4 + 2] = 30; img.data[t * 4 + 3] = 255; any = true;
-        }
-        if (clear && run < 0) run = i;
-        if (!clear && run >= 0) { surface.rect(run, j, i - run, 1); run = -1; }
-        if (clear && hash2(i, j, S.seed + 444) < 0.17 &&
-          [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([x, y]) => terrAt(i + x, j + y) === T_GROUND)) {
-          vents.push({ x: i + 0.28 + 0.44 * hash2(j, i, 445), y: j + 0.28 + 0.44 * hash2(i, j, 446), seed: hash2(i, j, 447) });
-        }
-      }
+    for (let t = 0; t < S.W * S.H; t++) {
+      if (!lavaSurface(t)) continue;
+      img.data[t * 4] = 255; img.data[t * 4 + 1] = 120; img.data[t * 4 + 2] = 30; img.data[t * 4 + 3] = 255; any = true;
     }
     g.putImageData(img, 0, 0);
-    R.lavaGlow = { S, key, c: any ? c : null, surface, vents };
+    R.lavaGlow = { S, key, c: any ? c : null };
   }
   if (!R.lavaGlow.c) return;
   const night = Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0), V = S.volcano, erupt = V && V.erupting ? 1 : 0;
@@ -596,7 +584,7 @@ function drawLavaGlow(ctx, ox, oy, z) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = (0.1 + 0.55 * night) * flick;
+  ctx.globalAlpha = (0.1 + (lavaLive() ? 0.25 : 0.55) * night) * flick; // (living lava's molten channels carry the rest of its light, so its crust stays dark: drawLavaLife)
   ctx.drawImage(R.lavaGlow.c, ox, oy, S.W * z, S.H * z);
   // The halo: the same map drawn bigger and fainter, spilling light onto the banks.
   ctx.globalAlpha = (0.05 + 0.3 * night) * flick;
@@ -637,42 +625,455 @@ function lavaCurrentTexture() {
   return c;
 }
 
-function drawLavaCurrents(ctx, ox, oy, z, v0, v1) {
-  const lava = R.lavaGlow;
-  if (!lava?.c || z < 9 || (LESS_MOTION && LESS_MOTION.matches)) return;
-  const art = lavaCurrentTexture(), now = R.time;
+/*
+ * Living lava (Nov 28 2026; ART_GUIDE Batch "Living lava"). Off on Saver and when the device asks for less motion: the
+ * lava is then the baked art as it always was, with its glow. Otherwise, on every map with lava (the Volcano, and every
+ * lake of the Cinderlands, its second region on a big map included):
+ * - drawLavaFlow, with the ground (before the time of day grades it): the lava art itself moves. Each body of lava has its
+ *   own motion (lavaLife): the Volcano's crater turns slowly, its rivers run down the flanks away from it, a long lake or
+ *   river elsewhere drifts along its length and any other lake churns slowly round its middle. It is one pattern fill a
+ *   body a chunk of the map in view, from a smaller copy of the art when zoomed out (so it never shimmers), over the same
+ *   art baked below (so the seams between bodies don't show). The dark rims at the banks are drawn again over it and the
+ *   cliffs falling into it are left as baked, so the tiles meet their banks as before. Small fumaroles stand on the banks
+ *   here and there: scenery only (hidden under anything built or laid there; the game never knows of them).
+ * - drawLavaLife, after the grading (light added): the molten channels of the same art glowing and pulsing (faint by day,
+ *   bright at night, carried along with it), cracks in the dark crust opening and closing on the glow beneath, the old
+ *   drifting currents now running with the flow and, zoomed in, bubbles that swell and pop with a spark. The fumaroles' throats glow.
+ * - drawLavaVents, in the air: steam rising off the fumaroles and carried off by the wind, wisps off the lava's edges and,
+ *   where lava meets water, a hissing bank of steam along the edge.
+ * Everything is made once a map (and again when roads, rails or the tide change it), drawn only where it's on screen,
+ * with a cap on bubbles and plumes a frame.
+ */
+const LAVA_CHUNK = 16;
+/** Is the lava alive (animated)? Not on Saver, nor for a device that asks for less motion. */
+function lavaLive() { return gfxStep() !== 'saver' && !(LESS_MOTION && LESS_MOTION.matches); }
+function lavaMap() { return !!(S && (S.lava || R.biome === 'volcanic' || R.secondRegion?.biome === 'volcanic')); }
+
+/** How much of lava tile (i, j) a cliff above it covers, as drawCliffFace bakes it (a fraction of the tile; 1: all of it). */
+function lavaInset(i, j, t) {
+  const el = S.elev[t], en = groundElev(i, j - 1), e2 = groundElev(i, j - 2);
+  if ((en === null || en <= el) && en === el && e2 !== null && e2 - el >= 3 && !S.ramp[t]) {
+    const h2 = Math.min(TP, 10 * (e2 - el) + 8 - TP);
+    return h2 > 0 ? Math.min(1, (h2 + 2) / TP) : 0;
+  }
+  if (en === null || en <= el) return 0;
+  if (en - el >= 3) return 1;
+  return Math.min(1, (Math.min(TP * 0.62, 14 * (en - el)) + 7) / TP);
+}
+
+/**
+ * The map's lava, made once (and again when roads, rails or the tide change it): its bodies and how each moves, the
+ * paths to fill each chunk of the map with, the fumaroles on the banks, the wisps off its edges and the hissing edges
+ * where it meets water.
+ */
+function lavaLife() {
+  const key = [S.roadVer, S.railVer, S.tide?.high, R.biome, R.secondRegion?.biome].join(':');
+  if (R.lavaLife && R.lavaLife.S === S && R.lavaLife.key === key) return R.lavaLife;
+  const W = S.W, H = S.H, N = W * H, V = S.volcano, seed = S.seed | 0;
+  const lava = new Uint8Array(N);
+  let any = false;
+  for (let t = 0; t < N; t++) if (lavaSurface(t)) { lava[t] = 1; any = true; }
+  const CW = Math.ceil(W / LAVA_CHUNK), CH = Math.ceil(H / LAVA_CHUNK);
+  const L = R.lavaLife = { S, key, any, CW, CH, chunks: new Array(CW * CH).fill(null), groups: [], body: new Int32Array(N).fill(-1),
+    clear: new Uint8Array(N), vents: [], wisps: [], hiss: [] };
+  if (!any) return L;
+  const body = L.body, isLava = (i, j) => inMap(i, j) && lava[tIdx(i, j)] === 1;
+  // The bodies: the crater (turning), then each joined stretch of lava.
+  if (V) {
+    L.groups.push({ spin: true, cx: V.x, cy: V.y, w: 0.04 / Math.max(1.5, V.crater) });
+    for (let t = 0; t < N; t++) if (lava[t] && Math.hypot(t % W + 0.5 - V.x, Math.floor(t / W) + 0.5 - V.y) <= V.crater + 0.75) body[t] = 0;
+  }
+  for (let t0 = 0; t0 < N; t0++) {
+    if (!lava[t0] || body[t0] >= 0) continue;
+    const g = L.groups.length, q = [t0];
+    body[t0] = g;
+    let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, mapLava = false;
+    for (let k = 0; k < q.length; k++) {
+      const u = q[k], i = u % W, j = (u - i) / W, x = i + 0.5, y = j + 0.5;
+      sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+      if (S.lava && S.lava[u]) mapLava = true;
+      for (const v of [i > 0 ? u - 1 : -1, i < W - 1 ? u + 1 : -1, j > 0 ? u - W : -1, j < H - 1 ? u + W : -1]) {
+        if (v >= 0 && lava[v] && body[v] < 0) { body[v] = g; q.push(v); }
+      }
+    }
+    const n = q.length, mx = sx / n, my = sy / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+    const half = (cxx + cyy) / 2, disc = Math.sqrt(Math.max(0, half * half - (cxx * cyy - cxy * cxy)));
+    const l1 = half + disc, l2 = Math.max(0.05, half - disc), sign = hash2(t0 % W, Math.floor(t0 / W), seed + 903) < 0.5 ? 1 : -1;
+    if (V && mapLava) {
+      // a river down the Volcano's flank: away from the crater
+      const dx = mx - V.x, dy = my - V.y, d = Math.hypot(dx, dy) || 1;
+      L.groups.push({ dx: dx / d, dy: dy / d, v: 0.085 });
+    } else if (n >= 6 && l1 / l2 > 5) {
+      // a long lake or a river: along its length
+      const a = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+      L.groups.push({ dx: Math.cos(a) * sign, dy: Math.sin(a) * sign, v: 0.05 });
+    } else L.groups.push({ spin: true, cx: mx, cy: my, w: sign * 0.035 / Math.max(1.5, 2 * Math.sqrt(l1)) }); // a lake: churning slowly
+  }
+  // Each chunk's paths: a body's lava to fill (a row's run of tiles one rect; a tile under a cliff only below its face),
+  // and the dark rims at its banks.
+  const rimW = 3 / TP;
+  for (let j = 0; j < H; j++) {
+    let run = -1, runG = -1;
+    const flush = (end) => { if (run >= 0) { lavaPart(L, run, j, runG).rect(run, j, end - run, 1); run = -1; } };
+    for (let i = 0; i < W; i++) {
+      const t = tIdx(i, j);
+      if (i % LAVA_CHUNK === 0) flush(i);
+      if (!lava[t] || S.road[t] || (S.rail && S.rail[t])) { flush(i); continue; }
+      const inset = lavaInset(i, j, t), g = body[t];
+      if (inset >= 1) { flush(i); continue; }
+      if (inset > 0) { flush(i); lavaPart(L, i, j, g).rect(i, j + inset, 1, 1 - inset); } else {
+        if (run >= 0 && runG !== g) flush(i);
+        if (run < 0) { run = i; runG = g; }
+        L.clear[t] = 1;
+      }
+      const ch = lavaChunk(L, i, j);
+      if (!ch.rim) ch.rim = new Path2D();
+      if (!isLava(i, j - 1) && inset === 0) ch.rim.rect(i, j, 1, rimW);
+      if (!isLava(i - 1, j)) ch.rim.rect(i, j + inset, rimW, 1 - inset);
+      if (!isLava(i, j + 1)) ch.rim.rect(i, j + 1 - rimW, 1, rimW);
+      if (!isLava(i + 1, j)) ch.rim.rect(i + 1 - rimW, j + inset, rimW, 1 - inset);
+    }
+    flush(W);
+  }
+  // Fumaroles on the banks (never two within two tiles of each other), wisps off the lava's edges, steam where it meets water.
+  const taken = new Uint8Array(N);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const t = tIdx(i, j);
+    if (lava[t]) {
+      if (!S.road[t] && hash2(i, j, seed + 444) < 0.12 && [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([x, y]) => terrAt(i + x, j + y) === T_GROUND)) {
+        L.wisps.push({ x: i + 0.28 + 0.44 * hash2(j, i, 445), y: j + 0.28 + 0.44 * hash2(i, j, 446), seed: hash2(i, j, 447) });
+      }
+      continue;
+    }
+    if (S.terrain[t] === T_WATER) {
+      for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        if (!isLava(i + x, j + y)) continue;
+        for (const s of [-0.25, 0.25]) L.hiss.push({ x: i + 0.5 + x * 0.42 + (y ? s : 0), y: j + 0.5 + y * 0.42 + (x ? s : 0), seed: hash2(i * 4 + x + 2, j * 4 + y + 2, seed + 449) });
+      }
+      continue;
+    }
+    if (S.terrain[t] !== T_GROUND || S.ramp[t] || S.decor?.[t] || S.res[t] || (S.fault && S.fault[t]) || taken[t]) continue;
+    let ax = 0, ay = 0;
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (isLava(i + x, j + y)) { ax += x; ay += y; }
+    if ((!ax && !ay && !isLava(i - 1, j - 1)) || hash2(i, j, seed + 905) > 0.11) continue;
+    const d = Math.hypot(ax, ay) || 1;
+    L.vents.push({ i, j, x: i + 0.5 - (ax / d) * 0.16 + (hash2(j, i, seed + 906) - 0.5) * 0.2, y: j + 0.5 - (ay / d) * 0.16 + (hash2(i, j, seed + 907) - 0.5) * 0.2,
+      seed: hash2(i, j, seed + 908), size: 0.9 + 0.3 * hash2(j, i, seed + 909) });
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (inMap(i + x, j + y)) taken[tIdx(i + x, j + y)] = 1;
+  }
+  return L;
+}
+function lavaChunk(L, i, j) {
+  const k = Math.floor(i / LAVA_CHUNK) + Math.floor(j / LAVA_CHUNK) * L.CW;
+  return L.chunks[k] || (L.chunks[k] = { parts: new Map(), rim: null });
+}
+function lavaPart(L, i, j, g) {
+  const ch = lavaChunk(L, i, j);
+  let p = ch.parts.get(g);
+  if (!p) ch.parts.set(g, (p = new Path2D()));
+  return p;
+}
+/** Each chunk of the map in view (tiles v0..v1) that has lava. */
+function lavaChunksInView(L, v0, v1, fn) {
+  const c0 = Math.max(0, Math.floor(v0.x / LAVA_CHUNK)), c1 = Math.min(L.CW - 1, Math.floor(v1.x / LAVA_CHUNK));
+  const r0 = Math.max(0, Math.floor(v0.y / LAVA_CHUNK)), r1 = Math.min(L.CH - 1, Math.floor(v1.y / LAVA_CHUNK));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const ch = L.chunks[c + r * L.CW]; if (ch) fn(ch); }
+}
+
+/**
+ * The lava's art and what is made from it once: smaller copies (for zoomed out), its molten channels alone (the glow,
+ * bright where the art is bright, black on the crust) and four frames of cracks in the crust, each crack opening and
+ * closing at its own time through them. (Made from the art's pixels; if they can't be read, the flow still runs
+ * without the glow and cracks.)
+ */
+function lavaArt() {
+  const art = (R.tex && R.tex.lava) || ART.lava;
+  if (!art || !art.img || !art.img.width) return null;
+  if (R.lavaArt && R.lavaArt.img === art.img) return R.lavaArt;
+  const img = art.img, A = R.lavaArt = { img, mips: [], hot: [], cracks: [], pats: new Map() };
+  const canvas = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+  let src = img;
+  for (let n = img.width; n >= 64 && A.mips.length < 4; n = Math.round(n / 2)) {
+    const c = canvas(n), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, n, n);
+    A.mips.push(c); src = c;
+  }
+  try {
+    const base = A.mips.find((c) => c.width <= 256) || A.mips[A.mips.length - 1], n = base.width;
+    const px = base.getContext('2d').getImageData(0, 0, n, n).data;
+    const hot = canvas(n), hg = hot.getContext('2d'), hd = hg.createImageData(n, n);
+    const lum = new Float32Array(n * n);
+    for (let p = 0; p < n * n; p++) {
+      const r = px[p * 4], g = px[p * 4 + 1], b = px[p * 4 + 2], l = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+      lum[p] = l;
+      const k = clamp((l - 0.36) / 0.42, 0, 1), s = k * k * (3 - 2 * k);
+      hd.data[p * 4] = r * s; hd.data[p * 4 + 1] = g * s * 0.9; hd.data[p * 4 + 2] = b * s * 0.55; hd.data[p * 4 + 3] = 255;
+    }
+    hg.putImageData(hd, 0, 0);
+    A.hot.push(hot);
+    const small = canvas(n / 4);
+    small.getContext('2d').drawImage(hot, 0, 0, n / 4, n / 4);
+    A.hot.push(small);
+    // Cracks: the edges of a tileable Voronoi of cells about a third of a tile across, on the crust only.
+    const G = 12, cell = n / G, pts = [];
+    for (let b = 0; b < G; b++) for (let a = 0; a < G; a++) pts.push([(a + 0.15 + 0.7 * hash2(a, b, 931)) * cell, (b + 0.15 + 0.7 * hash2(b, a, 932)) * cell]);
+    const frames = [0, 1, 2, 3].map(() => { const c = canvas(n), g = c.getContext('2d'); return { c, g, d: g.createImageData(n, n) }; });
+    const TAU = Math.PI * 2;
+    for (let y0 = 0; y0 < n; y0++) for (let x0 = 0; x0 < n; x0++) {
+      const p = y0 * n + x0;
+      if (lum[p] > 0.3) continue;
+      // (wavy, not straight: the point is pushed about by a few waves that repeat with the art)
+      const x = x0 + 2.6 * Math.sin(TAU * (3 * y0 / n + 0.2)) + 1.4 * Math.sin(TAU * (5 * (x0 + y0) / n + 0.6)) + 0.8 * Math.sin(TAU * 11 * y0 / n);
+      const y = y0 + 2.6 * Math.sin(TAU * (4 * x0 / n + 0.7)) + 1.4 * Math.sin(TAU * (6 * (x0 - y0) / n + 0.1)) + 0.8 * Math.sin(TAU * 13 * x0 / n);
+      const ca = Math.floor(x / cell), cb = Math.floor(y / cell);
+      let d1 = 1e9, d2 = 1e9, k1 = 0, k2 = 0;
+      for (let b = cb - 1; b <= cb + 1; b++) for (let a = ca - 1; a <= ca + 1; a++) {
+        const wa = ((a % G) + G) % G, wb = ((b % G) + G) % G, s = pts[wb * G + wa];
+        const dx = s[0] + (a - wa) * cell - x, dy = s[1] + (b - wb) * cell - y, d = Math.sqrt(dx * dx + dy * dy), k = wb * G + wa;
+        if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = k; } else if (d < d2) { d2 = d; k2 = k; }
+      }
+      const edge = 1 - (d2 - d1) / 1.5;
+      if (edge <= 0) continue;
+      const dark = clamp((0.3 - lum[p]) / 0.1, 0, 1), ph = hash2(Math.min(k1, k2), Math.max(k1, k2), 933);
+      for (let f = 0; f < 4; f++) {
+        const open = clamp(Math.sin(2 * Math.PI * (ph + f / 4)) * 1.5 - 0.5, 0, 1) * edge * dark;
+        if (open <= 0) continue;
+        const D = frames[f].d.data;
+        D[p * 4] = 255 * open; D[p * 4 + 1] = (150 + 80 * edge) * open; D[p * 4 + 2] = (40 + 60 * edge * edge) * open; D[p * 4 + 3] = 255;
+      }
+    }
+    for (const F of frames) {
+      for (let p = 3; p < F.d.data.length; p += 4) F.d.data[p] = 255; // (black where there's no crack: adds nothing)
+      F.g.putImageData(F.d, 0, 0);
+      // (each frame carries a quarter of the molten glow too, so by day the glow and the cracks are one fill a frame)
+      F.g.globalCompositeOperation = 'lighter'; F.g.globalAlpha = 0.25;
+      F.g.drawImage(hot, 0, 0);
+      A.cracks.push(F.c);
+    }
+  } catch (e) { A.hot = []; A.cracks = []; /* (the art's pixels can't be read: the flow alone) */ }
+  return A;
+}
+function lavaPattern(ctx, A, c) {
+  let p = A.pats.get(c);
+  if (!p) { p = ctx.createPattern(c, 'repeat'); A.pats.set(c, p); }
+  return p;
+}
+/** Where a body's art has got to at time T: s scales the texture's pixels to tiles, `period` (tiles) it repeats over. */
+function lavaMatrix(g, T, s, period, speed) {
+  const m = new DOMMatrix();
+  if (g.spin) m.translateSelf(g.cx, g.cy).rotateSelf((g.w * T * speed * 180 / Math.PI) % 360).translateSelf(-g.cx, -g.cy);
+  else { const d = g.v * T * speed; m.translateSelf((g.dx * d) % period, (g.dy * d) % period); }
+  return m.scaleSelf(s, s);
+}
+/** Fill each body's lava in view with pattern p, moved as the body moves. */
+function lavaFill(ctx, L, v0, v1, p, T, s, period, speed) {
+  if (!p || !p.setTransform) return;
+  const mats = L.groups.map((g) => lavaMatrix(g, T, s, period, speed));
+  lavaChunksInView(L, v0, v1, (ch) => {
+    for (const [g, path] of ch.parts) { p.setTransform(mats[g]); ctx.fillStyle = p; ctx.fill(path); }
+  });
+}
+
+/** A fumarole on the bank: a low cone of cinders crusted yellow and white with sulphur round a dark throat (made once). */
+function lavaVentSprite() {
+  if (R.lavaVent) return R.lavaVent;
+  const n = 128, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d'), m = n / 2;
+  let gr = g.createRadialGradient(m, m + 3, 10, m, m + 3, m - 1); // the ash it has thrown round it
+  gr.addColorStop(0, 'rgba(26,20,18,0.8)'); gr.addColorStop(0.6, 'rgba(40,32,28,0.45)'); gr.addColorStop(1, 'rgba(40,32,28,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, n, n);
+  gr = g.createRadialGradient(m - 12, m - 14, 4, m, m, 44); // the cone, lit from the top left
+  gr.addColorStop(0, '#9a8470'); gr.addColorStop(0.5, '#665346'); gr.addColorStop(0.85, '#3e3029'); gr.addColorStop(1, 'rgba(50,38,32,0)');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(m, m, 44, 39, 0, 0, Math.PI * 2); g.fill();
+  for (let k = 0; k < 26; k++) { // sulphur and pale sinter crusting the rim, in patches on its sunny side
+    const a = -2.2 + 2.8 * hash2(k, 1, 951) + (k % 4 === 0 ? Math.PI : 0), r = 17 + 14 * hash2(k, 2, 952), s = 3 + 7 * hash2(k, 3, 953);
+    g.fillStyle = k % 3 ? `rgba(226,${(188 + 40 * hash2(k, 4, 954)) | 0},58,${0.45 + 0.35 * hash2(k, 7, 957)})` : 'rgba(236,230,206,0.7)';
+    g.beginPath(); g.ellipse(m + Math.cos(a) * r, m + Math.sin(a) * r * 0.88, s, s * (0.4 + 0.4 * hash2(k, 8, 958)), a + 1.2, 0, Math.PI * 2); g.fill();
+  }
+  for (let k = 0; k < 26; k++) { // cinders
+    const a = hash2(k, 5, 955) * Math.PI * 2, r = 26 + 34 * hash2(k, 6, 956), s = 2 + 3 * hash2(k, 9, 959);
+    g.fillStyle = 'rgba(16,11,9,0.8)';
+    g.fillRect(m + Math.cos(a) * r, m + Math.sin(a) * r * 0.88, s, s * 0.8);
+  }
+  gr = g.createRadialGradient(m, m + 1, 2, m, m, 16); // the throat
+  gr.addColorStop(0, 'rgba(8,3,2,1)'); gr.addColorStop(0.55, 'rgba(56,14,6,1)'); gr.addColorStop(0.82, 'rgba(176,64,20,0.95)'); gr.addColorStop(1, 'rgba(110,60,34,0)');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(m, m, 16, 13.5, 0, 0, Math.PI * 2); g.fill();
+  return (R.lavaVent = c);
+}
+function lavaVentFree(v) { const t = tIdx(v.i, v.j); return !S.bAt[t] && !S.road[t] && !(S.rail && S.rail[t]) && !S.res[t] && !S.plan[t] && !S.ramp[t] && S.terrain[t] === T_GROUND; }
+
+/** The lava's motion, with the ground (graded after it for the time of day), and the fumaroles on its banks. */
+function drawLavaFlow(ctx, ox, oy, z, v0, v1) {
+  if (!lavaMap() || !lavaLive()) return;
+  const L = lavaLife(), A = L.any && lavaArt();
+  if (!A) return;
+  const dpp = z * R.dpr;
+  let k = 0;
+  while (k < A.mips.length - 1 && A.mips[k + 1].width / 4 >= dpp) k++;
+  const mip = A.mips[k];
   ctx.save();
-  ctx.translate(ox, oy); ctx.scale(z, z); ctx.clip(lava.surface);
+  ctx.translate(ox, oy); ctx.scale(z, z);
+  lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, mip), R.time, 4 / mip.width, 4, 1);
+  ctx.fillStyle = 'rgba(28,12,8,0.75)'; // (the banks' dark rims, as baked: drawLava)
+  lavaChunksInView(L, v0, v1, (ch) => { if (ch.rim) ctx.fill(ch.rim); });
+  ctx.restore();
+  if (z < 8) return;
+  const vent = lavaVentSprite();
+  for (const v of L.vents) {
+    if (v.x < v0.x - 1 || v.x > v1.x + 1 || v.y < v0.y - 1 || v.y > v1.y + 1 || !lavaVentFree(v)) continue;
+    const w = v.size * z;
+    ctx.drawImage(vent, ox + v.x * z - w / 2, oy + v.y * z - w / 2, w, w);
+  }
+}
+
+/** The lava's light, after the grading: the molten glow, the crust's cracks, the currents, bubbles. */
+function drawLavaLife(ctx, ox, oy, z, v0, v1) {
+  if (!lavaMap() || !lavaLive()) return;
+  const L = lavaLife(), A = L.any && lavaArt();
+  if (!A) return;
+  const T = R.time, dpp = z * R.dpr, night = Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
+  ctx.save();
+  ctx.translate(ox, oy); ctx.scale(z, z);
   ctx.globalCompositeOperation = 'lighter';
-  const p = ctx.createPattern(art, 'repeat');
-  if (p?.setTransform && typeof DOMMatrix !== 'undefined') {
-    p.setTransform(new DOMMatrix().translate(now * 0.12 % 5, now * 0.035 % 5).scale(1 / 32));
-    ctx.globalAlpha = 0.58 + 0.19 * Math.sin(now * 0.42);
-    ctx.fillStyle = p; ctx.fillRect(v0.x - 1, v0.y - 1, v1.x - v0.x + 2, v1.y - v0.y + 2);
+  // The molten glow and the cracks: zoomed in, two frames of cracks (each with a quarter of the glow) cross-faded, and
+  // the rest of the glow only once the light fades; zoomed out, the glow alone.
+  const pulse = 0.86 + 0.14 * Math.sin(T * 0.5);
+  if (A.cracks.length && dpp >= 22) {
+    // (each frame holds for two seconds, then fades into the next over one: a second fill only while it fades)
+    const f = T / 3, k = Math.floor(f) % 4, q = clamp((f - Math.floor(f) - 0.62) / 0.38, 0, 1), u = q * q * (3 - 2 * q);
+    const a = (0.45 + 0.3 * night) * pulse, c = A.cracks;
+    ctx.globalAlpha = a * (1 - u);
+    if (u < 1) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[k]), T, 4 / c[k].width, 4, 1);
+    ctx.globalAlpha = a * u;
+    if (u > 0) lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, c[(k + 1) % 4]), T, 4 / c[k].width, 4, 1);
+    if (night > 0.02) {
+      ctx.globalAlpha = 0.72 * night * pulse;
+      lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, A.hot[0]), T, 4 / A.hot[0].width, 4, 1);
+    }
+  } else if (A.hot.length) {
+    const hot = dpp < 20 ? A.hot[1] : A.hot[0];
+    ctx.globalAlpha = (0.1 + 0.72 * night) * pulse;
+    lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, hot), T, 4 / hot.width, 4, 1);
+  }
+  if (z >= 9) { // the currents: thin highlights running a little faster than the crust
+    ctx.globalAlpha = 0.42 + 0.16 * Math.sin(T * 0.42);
+    lavaFill(ctx, L, v0, v1, lavaPattern(ctx, A, lavaCurrentTexture()), T, 1 / 32, 5, 1.7);
+  }
+  ctx.restore();
+  if (z >= 16) drawLavaBubbles(ctx, ox, oy, z, v0, v1, L, night);
+  if (z >= 8) {
+    for (const v of L.vents) {
+      if (v.x < v0.x - 1 || v.x > v1.x + 1 || v.y < v0.y - 1 || v.y > v1.y + 1 || !lavaVentFree(v)) continue;
+      const pulse = 0.7 + 0.3 * Math.sin(T * 1.3 + v.seed * 30);
+      fxGlow(ctx, ox + v.x * z, oy + v.y * z, z * v.size * 0.26, '#ff8a3a', (0.4 + 0.5 * night) * pulse);
+    }
+  }
+}
+
+/** Zoomed in: here and there a bubble swells on the lava, carried with it, and pops in a ring and a spark or two. */
+function drawLavaBubbles(ctx, ox, oy, z, v0, v1, L, night) {
+  const T = R.time, seed = S.seed | 0;
+  let budget = Math.round(14 * gfx().fx);
+  ctx.save();
+  ctx.lineWidth = Math.max(1, z * 0.012);
+  for (let j = Math.max(0, Math.floor(v0.y)); j <= Math.min(S.H - 1, Math.floor(v1.y)); j++) {
+    for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(S.W - 1, Math.floor(v1.x)); i++) {
+      const t = tIdx(i, j);
+      if (!L.clear[t]) continue;
+      const h = hash2(i, j, seed + 911);
+      if (h > 0.45) continue;
+      const P = 4.5 + 7 * hash2(j, i, seed + 912), ph = (T + h * 37) % P;
+      if (ph > 1.7) continue;
+      const g = L.groups[L.body[t]], drift = g && !g.spin ? g.v * ph : 0;
+      const x = ox + (i + 0.25 + 0.5 * hash2(i, j, seed + 913) + (g && !g.spin ? g.dx * drift : 0)) * z;
+      const y = oy + (j + 0.25 + 0.5 * hash2(j, i, seed + 914) + (g && !g.spin ? g.dy * drift : 0)) * z;
+      if (ph < 1.25) {
+        const q = ph / 1.25, r = z * (0.025 + 0.07 * q);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.5 * q; ctx.fillStyle = '#2a0e06';
+        ctx.beginPath(); ctx.arc(x, y, r * 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (0.55 + 0.35 * night) * (0.4 + 0.6 * q);
+        const gr = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r);
+        gr.addColorStop(0, '#fff1b0'); gr.addColorStop(0.45, '#ffb040'); gr.addColorStop(1, 'rgba(255,90,20,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const q = (ph - 1.25) / 0.45;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - q) * 0.7; ctx.strokeStyle = '#ffb347';
+        ctx.beginPath(); ctx.arc(x, y, z * (0.08 + 0.14 * q), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffe39a';
+        for (let s = 0; s < 3; s++) {
+          const a = -Math.PI / 2 + (hash2(i * 3 + s, j, seed + 915) - 0.5) * 2.2, d = z * 0.3 * q;
+          ctx.globalAlpha = (1 - q) * 0.9;
+          ctx.fillRect(x + Math.cos(a) * d - z * 0.012, y + Math.sin(a) * d + z * 0.25 * q * q - z * 0.012, z * 0.024, z * 0.024);
+        }
+      }
+      if (--budget <= 0) { ctx.restore(); return; }
+    }
   }
   ctx.restore();
 }
 
+/** In the air: steam off the fumaroles, carried by the wind; wisps off the lava's edges; steam hissing where it meets water. */
 function drawLavaVents(ctx, ox, oy, z, v0, v1) {
-  if (!R.lavaGlow?.vents.length || z < 11 || (LESS_MOTION && LESS_MOTION.matches)) return;
-  const cloud = wxCloud(fxNight() > 0.5 ? '172,148,138' : '221,204,181');
-  const saver = gfxStep() === 'saver', n = saver ? 3 : 6, now = R.time;
+  if (!lavaMap() || !lavaLive() || z < 8) return;
+  const L = lavaLife();
+  if (!L.any) return;
+  const dark = fxNight() > 0.5, now = R.time, fx = gfx().fx;
   const wind = ambWind(Math.floor(S.time / WEATHER.slot)).x;
-  let budget = saver ? 7 : 18;
+  const inView = (v) => v.x > v0.x - 1 && v.x < v1.x + 1 && v.y > v0.y - 1 && v.y < v1.y + 3;
   ctx.save();
-  for (const v of R.lavaGlow.vents) {
-    if (v.x < v0.x - 1 || v.x > v1.x + 1 || v.y < v0.y - 1 || v.y > v1.y + 2) continue;
-    const x = ox + v.x * z, y = oy + v.y * z, burst = 0.58 + 0.42 * Math.sin(now * 0.9 + v.seed * 21) ** 2;
-    fxGlow(ctx, x, y, z * 0.21, '#ffc984', 0.22 * burst);
-    for (let k = 0; k < n; k++) {
-      const a = (now * (0.27 + v.seed * 0.07) + v.seed + k / n) % 1;
-      const px = x + z * (wind * a + 0.10 * Math.sin(a * 9 + v.seed * 7));
-      const py = y - a * z * (0.67 + burst * 0.88), w = z * (0.23 + a * 0.76);
-      ctx.globalAlpha = Math.sin(a * Math.PI) * burst * 0.68;
-      ctx.drawImage(cloud, px - w / 2, py - w * 0.35, w, w * 0.7);
+  // the fumaroles' plumes: a steady breath that now and then billows
+  if (z >= 10) {
+    const cloud = wxCloud(dark ? '160,140,134' : '226,222,216');
+    let budget = Math.round(16 * fx);
+    for (const v of L.vents) {
+      if (!inView(v) || !lavaVentFree(v)) continue;
+      const x = ox + v.x * z, y = oy + v.y * z, puff = 0.45 + 0.55 * Math.max(0, Math.sin(now * 0.33 + v.seed * 20)) ** 2;
+      for (let k = 0; k < 8; k++) {
+        const a = (now * (0.2 + v.seed * 0.06) + v.seed + k / 8) % 1;
+        const px = x + z * (wind * a * a * 2.2 + 0.07 * Math.sin(a * 8 + v.seed * 9)), py = y - z * (0.1 + a * (1.1 + puff * 1.1)), w = z * (0.16 + a * (0.6 + 0.45 * puff));
+        ctx.globalAlpha = Math.min(1, a * 6) * (1 - a) * (0.7 + 0.5 * puff);
+        ctx.drawImage(cloud, px - w / 2, py - w * 0.36, w, w * 0.72);
+      }
+      if (--budget <= 0) break;
     }
-    ctx.globalAlpha = 1;
-    if (--budget <= 0) break;
+  }
+  // wisps off the lava's edges
+  if (z >= 11) {
+    const cloud = wxCloud(dark ? '172,148,138' : '221,204,181');
+    let budget = Math.round(14 * fx);
+    for (const v of L.wisps) {
+      if (!inView(v)) continue;
+      const x = ox + v.x * z, y = oy + v.y * z, burst = 0.55 + 0.45 * Math.sin(now * 0.9 + v.seed * 21) ** 2;
+      fxGlow(ctx, x, y, z * 0.21, '#ffc984', 0.2 * burst);
+      for (let k = 0; k < 4; k++) {
+        const a = (now * (0.27 + v.seed * 0.07) + v.seed + k / 4) % 1;
+        const px = x + z * (wind * a + 0.10 * Math.sin(a * 9 + v.seed * 7)), py = y - a * z * (0.6 + burst * 0.7), w = z * (0.2 + a * 0.66);
+        ctx.globalAlpha = Math.sin(a * Math.PI) * burst * 0.5;
+        ctx.drawImage(cloud, px - w / 2, py - w * 0.35, w, w * 0.7);
+      }
+      if (--budget <= 0) break;
+    }
+  }
+  // lava meeting water: a low, thick bank of steam all along the edge
+  if (L.hiss.length) {
+    const cloud = wxCloud(dark ? '186,182,186' : '246,246,242');
+    let budget = Math.round(40 * fx);
+    for (const v of L.hiss) {
+      if (!inView(v)) continue;
+      const x = ox + v.x * z, y = oy + v.y * z;
+      for (let k = 0; k < 3; k++) {
+        const a = (now * (0.55 + v.seed * 0.2) + v.seed * 3 + k / 3) % 1;
+        const px = x + z * (wind * a * 0.9 + 0.12 * Math.sin(a * 7 + v.seed * 11)), py = y - a * z * 0.85, w = z * (0.34 + a * 0.85);
+        ctx.globalAlpha = Math.sin(a * Math.PI) * 0.72;
+        ctx.drawImage(cloud, px - w / 2, py - w * 0.35, w, w * 0.7);
+      }
+      if (--budget <= 0) break;
+    }
   }
   ctx.restore();
 }

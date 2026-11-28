@@ -679,6 +679,7 @@ function setGfxStep(v) {
   R.gfx = GFX_STEPS.includes(v) ? v : 'auto';
   try { localStorage.setItem(GFX_KEY, R.gfx); } catch (e) { /* storage unavailable */ }
   R.budget = 0; R.fw = null;
+  if (R.glowMap && S && lavaMap()) bakeGlow(); // (living lava's glow moves with it, Saver's is baked: drawLavaLife)
   const most = Math.round(SMOKE_MAX * gfx().fx);
   if (SMOKE.puffs.length > most) SMOKE.puffs.splice(0, SMOKE.puffs.length - most);
   hdReset();
@@ -933,7 +934,7 @@ function glowTiles(i0, j0, i1, j1) {
     const t = tIdx(i, j), b = renderBiomeAt(t);
     const gArt = ART['ground-glow-' + b], wArt = ART['water-glow-' + b];
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
-    else if (S.terrain[t] === T_WATER && wArt && !S.road[t]) drawTexture(ctx, wArt, i, j, i * TP, j * TP);
+    else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
     if (S.res[t] && S.res[t] !== R_STALK && !S.road[t] && !(S.rail && S.rail[t])) resourceGlow(ctx, S.res[t], S.amt[t], S.grow[t], i, j); // (the Bloom's veins; Stalks' rings below)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
@@ -7214,6 +7215,7 @@ function render(dtReal) {
 
   if (R.orbital) { orbitalFrame(); orbitalSky(ctx, ox, oy, z); } else if (R.void) ringSpace(ctx, ox, oy, z); else drawOffMap(ctx, ox, oy, z); // (The Ring: space behind the asteroids; Orbital platforms: the high atmosphere)
   drawMapLayer(ctx, ox, oy, z);
+  drawLavaFlow(ctx, ox, oy, z, v0, v1); // (living lava: the art moving, each body its own way, and the fumaroles on its banks: js/fx.js)
   if (typeof natureGround === 'function') natureGround(ctx, ox, oy, z, v0, v1); // (swaying plants, wind in the grass, wet ground, frost: js/nature.js)
   if (!R.terrOff) ctx.drawImage(R.terr, ox, oy, S.W * z, S.H * z);
   drawPipes(ctx, ox, oy, z, inView); // (graded with the ground at dusk and night)
@@ -7235,7 +7237,7 @@ function render(dtReal) {
   if (S.cave) ctx.restore();
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
   drawLavaGlow(ctx, ox, oy, z);
-  drawLavaCurrents(ctx, ox, oy, z, v0, v1);
+  drawLavaLife(ctx, ox, oy, z, v0, v1); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   drawBiomeGlow(ctx, ox, oy, z);
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
   if (typeof t5Marks === 'function') t5Marks(ctx, ox, oy, z, v0, v1); // (stage 5: a Leveller's hill and the dust at its cut: js/terraform5.js)

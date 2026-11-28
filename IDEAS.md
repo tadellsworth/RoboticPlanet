@@ -3,6 +3,10 @@
 Notes on features we've talked about but not built yet. (The nuclear race, desktop RTS controls, road maintenance
 and biomes started here and are now in the game.)
 
+**Desktop first (owner, Nov 28 2026):** the game is big enough now that playability is designed and tested for desktop
+(mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
+touch-only features.
+
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
 The four findings of `docs/standard-rival-persistence-audit.md` and `docs/warlord-recovery-audit.md` (on the codex
@@ -1540,8 +1544,16 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   animals, ambience, music-less night glow). A standard biome entry (`BIOMES`, ART_GUIDE, a lazy `biome-*` bundle).
 - **Biome: Tropical, selectable on naval maps,** with **sea life on all naval maps:** dolphins, fish that jump, the
   occasional whale spout (render-only scenery like the fauna; never blocks ships).
-- **Lava maps: steam vents and livelier lava:** steam plumes and vents on any lava map (Volcano, Cinderlands, Fault Line),
-  and animated lava tiles (slow flowing/pulsing, crust cracks, glow) so it looks alive. Render-only, Saver off.
+- **Built (Nov 28 2026): lava maps, steam vents and livelier lava** (js/fx.js; README "Living lava", ART_GUIDE Batch 46):
+  the lava art itself moves, each body its own way (the Volcano's crater turns, its rivers run down the flanks, long
+  lakes drift along their length, other lakes churn), its molten channels glow and pulse, cracks in the crust open and
+  close, zoomed in bubbles pop with a spark; fumaroles with steam plumes on the banks, wisps off the edges, a bank of
+  steam where lava meets water. Render-only; Saver (and reduce motion) keeps the old still lava, now with no steam either
+  (the old highlights and edge steam used to run on Saver too). Left out: Fault Line has no lava (its fault opens into a
+  dry chasm), so it gets nothing unless played on the Cinderlands; a molten glow in the fault's chasm would be a new look
+  (the owner's call). No new sound: the ambience already bubbles over lava on screen and the volcano rumbles. Lava tiles
+  still meet their banks square, as before (rounded lava shores like water's would be a separate change). Frame times in
+  the commit message.
 - **Built (Nov 26 2026): the start and the end** (js/voice.js; README's machine voice entry): a formant synthesizer
   speaking the invented Accord machine tongue with subtitles, the Carrier as a game starts and the Command core as it
   ends, Settings → Voice lines; a 'droid' radio preset is ready for the "now and then" callouts, still open (which

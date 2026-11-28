@@ -4535,7 +4535,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   an order). **Auto**, the default, is all of the above unchanged. **Saver** draws at 1×, runs at most 30 frames a
   second (`frame` in js/main.js), halves sparks, embers, smoke puffs and weather specks (`fxCount`, `wxCount`), and
   drops the city haze and the roads' wide glow at night (the pools under buildings and the road lines stay), and the
-  heavier touches of `js/nature.js` (swaying plants, wind in the grass, frost, the aurora, the far-zoom tilt). **High**
+  heavier touches of `js/nature.js` (swaying plants, wind in the grass, frost, the aurora, the far-zoom tilt), and living
+  lava (`lavaLive`: the lava is the still baked art, with no fumaroles or steam). **High**
   lifts the pixel budget to 21 million (a 6K screen at 2×), switches to the sharper ground chunks as soon as the coarser
   ones would be stretched (`hdLevel`), keeps twice the chunk memory, and draws 1.5× the sparks and smoke. **Ultra**
   draws at the screen's full `devicePixelRatio` (budget 36 million), with twice the effects and weather, a finer city
@@ -5032,8 +5033,16 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 Choose a naval map to enable **the Shoals** (tropical islands) in the biome picker. It uses coral sand, palms,
 reef water and pale shallows. Gulls bank on broad, black-tipped wings and tuck in to land. Red crabs sidestep along the beaches. Small waves drift across open water. On naval maps, dolphins arch out of open water and leave a splash where they dive back in. Fish leap and
 whales sometimes surface to blow. Frozen water and lava have their own scenery.
-The Volcano map type and Cinderlands have drifting highlights on exposed lava and steam vents
-along the banks. These effects are drawn in the browser without changing terrain or movement.
+**Living lava** (Nov 2026; `js/fx.js`, ART_GUIDE Batch 46): on the Volcano and in the Cinderlands the lava moves. The
+crater turns slowly, the rivers run down the flanks away from it, a long lake or river elsewhere drifts along its length
+and other lakes churn slowly (`lavaLife` gives each body of lava its motion; `drawLavaFlow` moves the lava art itself,
+with the ground). Over it (`drawLavaLife`) its molten channels glow and pulse (strong at night), cracks in the dark crust
+open and close on the glow, highlights run with the flow and, zoomed in, bubbles swell
+and pop with a spark. Small fumaroles stand on the banks here and there with steam rising off them on the wind, wisps
+rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
+what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
+fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
+**Saver** (and with reduce motion) the lava is the old still art with its glow.
 
 ### Steamwells (geothermal basin)
 
