@@ -27,7 +27,8 @@ In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbot
 
 **Next map idea (the owner will detail it after this system is built):** a 1v1 Long haul, but extra long: land at
 each end, deep sea across the middle (no bridges, Viaducts, rail or Maglev over it), with one or two large islands in
-it. A first sketch to react to: each side builds up on its own land half first; the islands hold the richest fields,
+it. **Owner: the islands are rich, the home lands sparse** (Nov 28 2026): the players start on thin land and must
+cross to grow. Home land must still hold enough to build the first Port and Ferry and defend it (to be measured). A first sketch to react to: each side builds up on its own land half first; the islands hold the richest fields,
 a Trade Post and maybe an Uplink, and are the contested prize; crossing is by Ports and Container Ships (bulk),
 Ferries (robots, trucks), Cargo Planes and Airships (fast, small, Flak can down them), and Mass Drivers only by hopping
 through an island (sea wider than their 50-tile reach); mirror-symmetric. Needs containers phase 2 (Ports and ships),
