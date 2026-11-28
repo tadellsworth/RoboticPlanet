@@ -6554,6 +6554,8 @@ function aiGravePostSpot(p, L) {
  *   - Its first Launch Pad from AI_VOID.pad s once a Smelter stands (aiPads). Line Ships: `lines` [time s, how many]
  *     (CAPITAL.line.most at most), ordered at a Launch Pad (its parts are brought to it, a yard's hopper) or, when its
  *     Command Base has their parts spare, on the Flagship's deck. Gunships for its wing: `wing` [time s, how many].
+ *   - Crystal: a Tap for its home station's Crystal no Tap reaches (the far corner's field), once its nearer fields are
+ *     tapped or it is short (aiVoidTap: `tapAt`, `tapGap`, `tapLow`, `tapMin`, `tapFar`).
  *   - Guard (by default): the Line Ships escort the Flagship (no order) and the Flagship holds at its station, `hold`
  *     tiles out toward the middle; enemy capital ships within `near` tiles of it, or of the Command Base, are hunted.
  *   - Strike, once it has the edge (its fleet `edge` times the enemy's, `strikeLines` Line Ships at least) or past `late`:
@@ -6563,7 +6565,8 @@ function aiGravePostSpot(p, L) {
  *     under `flee` (home it goes), its Line Ships are thinned out, or `strikeMax` s go by without the enemy Flagship's hull
  *     going down; the next waits `strikeGap` s.
  */
-const AI_VOID = { pad: 240, fuelAt: 600, fuelLow: 15, every: 8, follow: 0.6, duel: 0.45, mend: [0.35, 0.8], pd: [[600, 1], [1200, 2], [1680, 3]], dis: [[900, 1], [1500, 2]], defGap: 30, lines: [[420, 1], [780, 2], [1140, 3], [1500, 4]], wing: [[900, 1], [1500, 2]], hold: 3, near: 16, edge: 1.3, strikeLines: 3, late: 1800, strikeMax: 420, strikeGap: 120, behind: 12, flee: 0.45 };
+const AI_VOID = { pad: 240, fuelAt: 600, fuelLow: 15, every: 8, follow: 0.6, duel: 0.45, mend: [0.35, 0.8], pd: [[600, 1], [1200, 2], [1680, 3]], dis: [[900, 1], [1500, 2]], defGap: 30, lines: [[420, 1], [780, 2], [1140, 3], [1500, 4]], wing: [[900, 1], [1500, 2]], hold: 3, near: 16, edge: 1.3, strikeLines: 3, late: 1800, strikeMax: 420, strikeGap: 120, behind: 12, flee: 0.45,
+  tapAt: 360, tapGap: 20, tapLow: 20, tapMin: 20, tapFar: 8 };
 
 /**
  * Rival p's defences round its Flagship's guard spot `home` on its station, once every AI_VOID.defGap s: Point-Defence
@@ -6594,6 +6597,48 @@ function aiVoidDefence(p, home, lvl) {
     }
     if (best) { placeSite(p, type, best.i, best.j); return; }
   }
+}
+/**
+ * The Void Fleet: rival p's Crystal Tap for the Crystal on its home station no Tap of its reaches yet (the far corner's
+ * field, the reserve), once every AI_VOID.tapGap s from AI_VOID.tapAt s: once its nearer fields are tapped (no untapped
+ * Crystal left within AI_VOID.tapFar tiles of its Command Base) and it holds under twice AI_VOID.tapLow, or it is short
+ * of Crystal (under AI_VOID.tapLow in all its stores), and AI_VOID.tapMin or more lies out of every Tap's reach. One site
+ * past its limit is allowed for it (its sites are hardly ever under the limit). (With 40 or more in store the Tap's
+ * Cement and Worker went to it all the same, and on seed 7 both colonies, short of Ore, built no Line Ship in 70 minutes.) The spot whose
+ * reach takes in the most of that Crystal, the nearer its Command Base the better (a tie: its twin's spot, turned half
+ * round). Its usual planning (aiSearchSpot) weighs a field by its tiles near the Command Base, and left the far corner's
+ * 49 Crystal to the last half of the game, or for good (seed 2: colony 0's from minute 20, colony 1's from 26).
+ */
+function aiVoidTap(p, me, lvl, L) {
+  const P = S.players[p], st = S.vf.st[p];
+  if (!st || S.time < AI_VOID.tapAt || S.time - (P.vfTapT ?? -999) < AI_VOID.tapGap || worldBan('tap') || aiSiteCount(p) > lvl.maxSites) return; // (one site past its limit: its sites are never fewer than the limit for long)
+  P.vfTapT = S.time;
+  if (me.some((b) => b.type === 'tap' && !b.built) || !aiAffordable(p, 'tap')) return;
+  const R = BDEFS.tap.radius, R2 = R * R + 0.3, taps = me.filter((b) => b.type === 'tap');
+  const left = [];
+  for (let j = st.y0; j <= st.y1; j++) for (let i = st.x0; i <= st.x1; i++) {
+    const t = tIdx(i, j);
+    if (S.res[t] !== R_CRYSTAL || !(S.amt[t] > 0) || (S.owner[t] >= 0 && S.owner[t] !== p)) continue;
+    if (!taps.some((b) => dist2(b.x, b.y, i, j) <= R2)) left.push([i, j, S.amt[t]]);
+  }
+  if (!left.length) return;
+  const total = left.reduce((n, q) => n + q[2], 0);
+  if (total < AI_VOID.tapMin) return;
+  const cr = goodTotal(p, 'crystal');
+  if (cr >= AI_VOID.tapLow * 2 || (cr >= AI_VOID.tapLow && left.some((q) => dist(q[0], q[1], L.x, L.y) < AI_VOID.tapFar))) return; // (a nearer field untapped and not short, its usual planning sees to that; plenty in store, no Tap's cost and Worker yet)
+  let best = null, bs = -Infinity;
+  for (let j = st.y0; j <= st.y1; j++) for (let i = st.x0; i <= st.x1; i++) {
+    let got = 0;
+    for (const q of left) if (dist2(q[0], q[1], i, j) <= R2) got += q[2];
+    if (got < AI_VOID.tapMin) continue;
+    const ci = p === 0 ? i : S.W - 1 - i, cj = p === 0 ? j : S.H - 1 - j;
+    const sc = got - dist(i, j, L.x, L.y) * 0.5 - (ci * 1e-7 + cj * 1e-5); // (a tie: the spot its twin would pick, turned half round)
+    if (sc <= bs || !canPlace(p, 'tap', i, j).ok || wouldBlock(tIdx(i, j))) continue;
+    bs = sc; best = { i, j };
+  }
+  if (!best) return;
+  const r = placeSite(p, 'tap', best.i, best.j);
+  if (r && r.ok && r.building) r.building.prio = 'high';
 }
 /** Is tile (i, j) on player p's home station (S.vf.st[p])? */
 function vfOnStation(p, i, j) { const r = S.vf.st[p]; return !!r && i >= r.x0 && i <= r.x1 && j >= r.y0 && j <= r.y1; }
@@ -6631,14 +6676,18 @@ function aiVoid(p, me, lvl) {
   // round it there: aiVoidDefence), and those defences.
   const st = S.vf.st[p] || S.vf.st[0], home = P.vfHome || (P.vfHome = { x: F.x, y: p === 0 ? st.y0 + AI_VOID.hold : st.y1 + 1 - AI_VOID.hold }); // (the twins of each other: world units, a tile row y spanning y to y + 1)
   aiVoidDefence(p, home, lvl);
+  aiVoidTap(p, me, lvl, L);
   // Strike: on with the edge (or late), off when the Flagship is hurt, the Line Ships are thinned out, or it has gone on too long.
   const mine = aiFleetPower(p), theirs = foe ? aiFleetPower(foe.id) : 0;
+  // (late, with no Line Ships on either side, the Flagships go at each other: two colonies short of Alloy that never
+  // built one sat out a 70-minute game, seed 7)
+  const foeLines = caps.some((v) => v.type === 'line');
   if (P.vfStrike) {
     const S0 = P.vfStrike;
     if (EF && EF.hp < S0.hp0 - 20) { S0.hp0 = EF.hp; S0.t = S.time; } // (it is telling: the clock starts again)
-    if (!EF || (F.hp < F.maxHp * AI_VOID.flee && S.time < AI_VOID.late) || lines.length < (S.time >= AI_VOID.late ? 1 : 2) || S.time - S0.t > AI_VOID.strikeMax) { P.vfStrike = null; P.vfStrikeEnd = S.time; }
+    if (!EF || (F.hp < F.maxHp * AI_VOID.flee && S.time < AI_VOID.late) || lines.length < (S.time >= AI_VOID.late ? (foeLines ? 1 : 0) : 2) || S.time - S0.t > AI_VOID.strikeMax) { P.vfStrike = null; P.vfStrikeEnd = S.time; }
   } else if (EF && S.time >= lvl.grace && S.time - (P.vfStrikeEnd ?? -999) >= AI_VOID.strikeGap && (F.hp >= F.maxHp * 0.7 || S.time >= AI_VOID.late) &&
-    ((lines.length >= AI_VOID.strikeLines && mine >= theirs * AI_VOID.edge) || (S.time >= AI_VOID.late && lines.length >= 1))) {
+    ((lines.length >= AI_VOID.strikeLines && mine >= theirs * AI_VOID.edge) || (S.time >= AI_VOID.late && (lines.length >= 1 || !foeLines)))) {
     P.vfStrike = { t: S.time, hp0: EF.hp };
   }
   // A Line Ship badly hurt pulls back to the Flagship to be mended (and goes back in once it is).

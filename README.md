@@ -879,10 +879,15 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   `fuelAt` (under `fuelLow`), its plan puts more Oil Pumps and a second Refinery first: Line Ships burn Fuel to build. Its Grove Planters go
   only where the deck still has `AI_PLANT_ROOM` (6) tiles they could plant (`aiPlantRoom`, in `aiFindSpot`, this map only): its station's
   starter groves are cut out by minute 4, and a Planter boxed in by buildings and roads left it without Fiber, so without Alloy and Chips, and
-  it never rebuilt its Line Ships (seed 1, Nov 28 2026). On guard, its Flagship
+  it never rebuilt its Line Ships (seed 1, Nov 28 2026). Its home station's Crystal no Tap reaches (the far corner's field, the reserve) gets
+  a Tap of its own (`aiVoidTap`: from `tapAt`, every `tapGap` s, one site past its limit) once its nearer fields are tapped (none untapped
+  within `tapFar` tiles of its Command Base) and it holds under twice `tapLow`, or it is short (under `tapLow`); the spot whose reach takes in
+  the most of it (a tie: its twin's spot, turned half round). Its usual planning left the far corner's 49 Crystal to the last half of the
+  game or for good. On guard, its Flagship
   holds there and its Line Ships escort it, hunting any capital ship of yours within `near` of it or its Command Base; a Line Ship under
   `mend[0]` of its hull pulls back to be mended. It **strikes** (`P.vfStrike`) with `strikeLines` Line Ships and `edge` times your fleet
-  (`aiFleetPower`), or past `late` (30 minutes) with whatever it has: its Line Ships go for your Flagship (an enemy Line Ship much nearer first), its
+  (`aiFleetPower`), or past `late` (30 minutes) with whatever it has (its Flagship alone, when neither side has a Line Ship: two colonies
+  short of Ore that never built one sat out a 70-minute game otherwise): its Line Ships go for your Flagship (an enemy Line Ship much nearer first), its
   Flagship follows `behind` tiles back (unless under `follow` (60 %) of its hull; with you out of Line Ships it closes to its main
   battery's reach and joins in while its hull is `duel` (45 %) or more, else a lone Line Ship could never outfight your Flagship's battery and the game would stall), its wing goes for your Line Ships. Every order is given again each
   `every` s, a strike that has not dented your Flagship in `strikeMax` s is called off and the next waits `strikeGap` s, so it never waits on

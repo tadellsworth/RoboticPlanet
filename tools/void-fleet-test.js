@@ -361,5 +361,23 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('In formation on a straight run, every escort (Line Ships and the wing) stays within 10 degrees of the Flagship\'s heading', r.worst <= 10, r);
 }
 
+// ---- 14. The far fields: a rival taps its home station's far Crystal fields (the far corner's, the reserve) once its
+// nearer ones are tapped or it runs short (aiVoidTap): on seed 2 both colonies have the far corner's field in a Tap's reach
+// within 12 minutes (before: colony 0's from about 20 minutes, colony 1's from 26).
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 2, difficulty: 'normal', mode: 'versus', shape: SH_VF, size: 1, autoplay: true });
+    const L = [0, 1].map((p) => getE(S.players[p].lander));
+    const far = [0, 1].map((p) => { const st = S.vf.st[p], out = []; for (let j = st.y0; j <= st.y1; j++) for (let i = st.x0; i <= st.x1; i++) if (S.res[tIdx(i, j)] === R_CRYSTAL && dist(i, j, L[p].x, L[p].y) >= AI_VOID.tapFar && (p === 0 ? i < L[p].x : i > L[p].x)) out.push([i, j]); return out; }); // (the far corner's field: west of colony 0's Command Base, east of colony 1's)
+    const twins = far[0].every(([i, j]) => S.res[tIdx(S.W - 1 - i, S.H - 1 - j)] === R_CRYSTAL);
+    const R2 = BDEFS.tap.radius ** 2 + 0.3, reach = (p) => far[p].filter(([i, j]) => S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'tap' && dist2(b.x, b.y, i, j) <= R2)).length;
+    const at = [0, 0];
+    for (let m = 1; m <= 12 && !(at[0] && at[1]); m++) { steps(60); for (const p of [0, 1]) if (!at[p] && reach(p) === far[p].length) at[p] = m; }
+    return { n: far.map((f) => f.length), twins, at };
+  `);
+  check('Both colonies tap the far corner\'s Crystal field within 12 minutes (aiVoidTap)', r.twins && r.n[0] === r.n[1] && r.n[0] > 0 && r.at[0] > 0 && r.at[1] > 0, r);
+}
+
 console.log(fails ? `\n${fails} failed` : '\nAll passed');
 process.exit(fails ? 1 : 0);
