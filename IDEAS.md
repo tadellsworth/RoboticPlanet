@@ -34,7 +34,11 @@ Ferries (robots, trucks), Cargo Planes and Airships (fast, small, Flak can down 
 through an island (sea wider than their 50-tile reach); mirror-symmetric. **Owner's answers (Nov 28 2026): two
 islands, side by side in the middle (both contested; the map made wide enough for them); rivers let ships sail
 inland; named **Long Haul: Seas**.** Mass Drivers: left as they are for now (no special rule; the owner will decide
-later whether the sea should be wider than their 50-tile reach). Needs containers phase 2 (Ports and ships),
+later whether the sea should be wider than their 50-tile reach).
+**Owner, Nov 28 2026: later, add a warship / gunboat and coastal defence guns** (today nothing armed sails: ships
+are only sunk by land guns, Missiles and bombers). To design with Long Haul: Seas: a gunboat built at a Port that
+escorts convoys, hunts cargo ships and shells the shore; a coastal battery, long reach over water, to guard Ports
+and landing beaches; the rival AI escorts its shipping and guards its Ports with them. Needs containers phase 2 (Ports and ships),
 so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
 ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
 
