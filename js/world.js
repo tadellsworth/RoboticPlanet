@@ -3644,7 +3644,8 @@ function graveMap(seed, W, H, cfg) {
  *   - its home station (VFLEET.home): an Accord station deck across the bottom, its corners cut, two berths standing out on
  *     its far edge (drawn as Orbital platforms' decks are: js/fleet.js);
  *   - a small rock out on its side of the void (VFLEET.rock), and the middle rock (its own twin) in the middle.
- * Resources: the standard colony's starter fields on the home station (as The Graveyard's home hulk), a small Ore and Crystal
+ * Resources: the standard colony's starter fields on the home station (as The Graveyard's home hulk) and a small Crystal
+ * reserve out at its east end (VFLEET.reserve), a small Ore and Crystal
  * field on each small rock and a richer pair on the middle rock (VFLEET.spill); the drifting asteroids (spaceSetup) carry
  * the rest. The space between is T_CHASM (voidTile). Returns what generateMap does, with `vfleet`: { st: [{ x0, y0, x1, y1 }]
  * (the two stations' boxes, berths in), rocks: [{ x, y, r }] }.
@@ -3737,6 +3738,10 @@ function voidMap(seed, W, H, cfg) {
   field(bx - 1, by - 6.5, 2.0, 'fert', 0.85, 8);
   for (const [dx, dy] of [[7.5, 4.5], [-9, -4], [8, -8]].slice(0, V.oil)) oil(bx + dx, by + dy, 4);
   stamp(bx - 8, by + 6, 1.4, R_BOULDER, 0.75 * stampDens);
+  // The reserve: a small Crystal field out at the station's east end (VFLEET.reserve tiles), by the second Ore field and the
+  // twin of the second Crystal field's place: Chips to rebuild Line Ships once the starter fields run dry (the owner's call,
+  // Nov 28 2026: a colony out of Crystal could never rebuild its fleet).
+  field(bx + V.reserve.at[0], by + V.reserve.at[1], 1.1, R_CRYSTAL, 0.85 * stampDens, V.reserve.n);
   // The rocks: a small Ore and Crystal field on the small one, a richer pair on the middle one (its fields to both colonies alike).
   field(rx - 1, ry - 0.5, 1.2, R_ORE, 0.85, V.spill.n, true);
   field(rx + 1, ry + 0.5, 1.2, R_CRYSTAL, 0.85, V.spill.n, true);

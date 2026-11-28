@@ -291,7 +291,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 }
 
 // ---- 12. Gunships and the wing: a pad's Gunship joins the wing by itself while there is room; the Join order (and a
-// right-click on the Flagship); leaving it; an Army Group set to Reinforce takes new Gunships (and new warbots first)
+// right-click on the Flagship); leaving it; the wing fills first, then an Army Group set to Reinforce takes new Gunships (and new warbots first)
 {
   const c = mk();
   const r = run(c, `
@@ -314,26 +314,29 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     // a full wing takes no more
     const extra = []; for (let k = 0; k < CAPITAL.flagship.wing; k++) { const u = addBot(0, 'gunship', Math.floor(F.x), Math.floor(F.y) + 3); u.bat = 100; u.alt = 1; u.sf = { ph: 'hold', tx: u.x, ty: u.y, land: false }; extra.push(u); } // (up in the void, not on the pad: it holds two)
     const took = applyOrder(0, 'wing', [extra.map((u) => u.id), F.id]), full = wingCraft(F).length;
-    // Reinforce: a group set to it takes the next Gunship from the pad (not the wing)
-    for (const u of wingCraft(F).slice(1)) killBot(u, true); // (room in the wing again: the group still comes first)
+    // Reinforce: the wing fills first (the owner's call, Nov 28 2026). With the wing full, a group set to Reinforce takes the
+    // next Gunship from the pad; with room in the wing again, the next one joins the wing, the group still short.
     const gid = agNew(0, []), grp = agById(gid);
     const reinfOk = applyOrder(0, 'agReinf', [gid, 1]);
     grp.size = 4;
-    orderAtYard(P, 'gunship', 1);
-    const n0 = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'gunship').length;
-    until(() => S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'gunship').length > n0, 200);
-    const g2 = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'gunship').pop();
-    const inGrp = g2.grp === gid && !g2.wing;
+    const guns = () => S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'gunship');
+    const build = () => { const n0 = guns().length; orderAtYard(P, 'gunship', 1); until(() => guns().length > n0, 200); return guns().pop(); };
+    const g2 = build();
+    const inGrp = full === CAPITAL.flagship.wing && g2.grp === gid && !g2.wing;
+    for (const u of [g2, ...wingCraft(F).slice(1)]) killBot(u, true); // (room in the wing again, and on the pad: it is home to two)
+    const g3 = build();
+    const wingFirst = g3.wing === F.id && !g3.grp && agMembers(grp).length < grp.size;
     applyOrder(0, 'agReinf', [gid, 0]);
     // warbots: with two groups under strength, the Reinforce one is filled first
     const gid2 = agNew(0, []);
     agById(gid2).size = 3; applyOrder(0, 'agReinf', [gid2, 1]);
     const pick = agPickFor(0, L);
-    return { auto, by, left, out, joined, back, viaClick, took, full, wingMax: CAPITAL.flagship.wing, reinfOk, inGrp, pickReinf: pick && pick.id === gid2, defOff: !agById(gid).reinf };
+    return { auto, by, left, out, joined, back, viaClick, took, full, wingMax: CAPITAL.flagship.wing, reinfOk, inGrp, wingFirst, pickReinf: pick && pick.id === gid2, defOff: !agById(gid).reinf };
   `);
   check('A Gunship built at a Launch Pad joins the Flagship\'s wing by itself while it has room, and flies by it', r.auto && r.by, r);
   check('Gunships leave the wing and join it again by order (the panel\'s buttons, a right-click on the Flagship); a full wing takes no more', r.left === 1 && r.out && r.joined === 1 && r.back && r.viaClick && r.full === r.wingMax && r.took === r.wingMax - 1, r);
-  check('An Army Group set to Reinforce (off by default) takes new Gunships from the pads instead of the wing, and new warbots before other groups', r.reinfOk && r.inGrp && r.pickReinf && r.defOff, r);
+  check('An Army Group set to Reinforce (off by default) takes new Gunships from the pads once the wing is full, and new warbots before other groups', r.reinfOk && r.inGrp && r.pickReinf && r.defOff, r);
+  check('The wing fills first: with room in it, a new Gunship joins the Flagship\'s wing even with a group set to Reinforce and short', r.wingFirst, r);
 }
 
 // ---- 13. Formation: escorts on a straight run keep the Flagship's heading (Line Ships and its wing, within 10 degrees)

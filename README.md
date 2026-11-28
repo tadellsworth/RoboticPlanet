@@ -810,7 +810,9 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   cut, two `berth` squares standing out on its far edge), painted as Orbital platforms' decks (`orbDeckPaint`, `vfStationAt`; the hull under its
   southern edge as Orbital's, `orbVoidPaint`); a **small rock** out on each side (`VFLEET.rock`) and the **middle rock** (`VFLEET.mid`, its own
   twin), round and a little ragged, painted as The Ring's. The home station has the standard starter fields (as The Graveyard's home hulk: Ore and
-  Crystal at least `VFLEET.field` tiles each, Stalk, fertile soil, three oil fields, Stone topped up to `VFLEET.stone`); the small rocks a small
+  Crystal at least `VFLEET.field` tiles each, Stalk, fertile soil, three oil fields, Stone topped up to `VFLEET.stone`) and a **Crystal reserve** (`VFLEET.reserve`: at least 4
+  tiles, about 50 Crystal, 10 east and 3 south of the Command Base, by the second Ore field and the other end from the second Crystal field: Chips
+  to rebuild Line Ships; the owner's call, Nov 28 2026, after a rival out of Crystal never rebuilt its fleet); the small rocks a small
   Ore and Crystal field each (`spill.n`), the middle rock Ore east and west and Crystal north and south (`spill.mid`, each field its own twin).
   `spaceSetup` lays `DRIFT.kinds.vfleet` (Ore, Crystal, Ore and two plain orbits) and the derelict modules, as on The Ring.
 - **The Flagship** (`BOTS.flagship`: `craft`, `capital`, `flagship`; 800 hull, `CAPITAL.flagship.sh` 400 shield). Each colony's is placed by
@@ -830,8 +832,8 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   rival's fires by itself. Its crews mend its hull `self` a second while nothing hits it. **Wings**: Gunships from Launch Pads join it too
   (`wingJoin`, order `wing` [ids, fid]: as many as it has room for, out of any Army Group; `fid` 0 leaves the wing for a pad): the Gunship
   panel's Join the Flagship's wing / Leave the wing, a right-click on your own Flagship (`spaceCommand` `s.flag`: Line Ships escort it). A new
-  Gunship from a pad (`gunshipNew`, from `launchFromYard`) joins the first Army Group set to Reinforce (`agReinforcing`), else the wing while
-  it has room. **Formation**: its escorts (Line Ships with no order or rearming, `inForm` in `updateLine`; its wing, `wingHold` setting
+  Gunship from a pad (`gunshipNew`, from `launchFromYard`) joins the wing while it has room (the wing fills first: the owner's call, Nov 28 2026), else
+  the first Army Group set to Reinforce (`agReinforcing`). **Formation**: its escorts (Line Ships with no order or rearming, `inForm` in `updateLine`; its wing, `wingHold` setting
   `sf.face`) keep its heading: `capFly` and `craftFly` turn them to `sf.face` close to their slot and slide them onto it with small
   corrections; a Line Ship turns its broadside to a target only while firing and never while the Flagship is under way.
 - **The Line Ship** (`BOTS.line`: `craft`, `capital`, `war`; 240 hull, 140 shield; 5 rounds of 2 Alloy, 1 Chip and 1 Fuel: `updateYard` takes
@@ -864,12 +866,15 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   (`aiPads`); Line Ships by the clock (`lines`: one from 7 minutes, four by 25), at a pad (its yard's hopper brings the parts) or on the
   Flagship's deck when its Command Base has them spare; a wing later (`wing`). Point-Defence Turrets and Disruptor Towers round the spot over
   its station where its Flagship holds (`aiVoidDefence`: `pd`, `dis`, one more Point-Defence once you have Line Ships). Short of Fuel from
-  `fuelAt` (under `fuelLow`), its plan puts more Oil Pumps and a second Refinery first: Line Ships burn Fuel to build. On guard, its Flagship
+  `fuelAt` (under `fuelLow`), its plan puts more Oil Pumps and a second Refinery first: Line Ships burn Fuel to build. Its Grove Planters go
+  only where the deck still has `AI_PLANT_ROOM` (6) tiles they could plant (`aiPlantRoom`, in `aiFindSpot`, this map only): its station's
+  starter groves are cut out by minute 4, and a Planter boxed in by buildings and roads left it without Fiber, so without Alloy and Chips, and
+  it never rebuilt its Line Ships (seed 1, Nov 28 2026). On guard, its Flagship
   holds there and its Line Ships escort it, hunting any capital ship of yours within `near` of it or its Command Base; a Line Ship under
   `mend[0]` of its hull pulls back to be mended. It **strikes** (`P.vfStrike`) with `strikeLines` Line Ships and `edge` times your fleet
   (`aiFleetPower`), or past `late` (30 minutes) with whatever it has: its Line Ships go for your Flagship (an enemy Line Ship much nearer first), its
-  Flagship follows `behind` tiles back (unless under `follow` of its hull; with you out of Line Ships it closes to its main battery's
-  reach and joins in, else a lone Line Ship could never outfight your Flagship's battery and the game would stall), its wing goes for your Line Ships. Every order is given again each
+  Flagship follows `behind` tiles back (unless under `follow` (60 %) of its hull; with you out of Line Ships it closes to its main
+  battery's reach and joins in while its hull is `duel` (45 %) or more, else a lone Line Ship could never outfight your Flagship's battery and the game would stall), its wing goes for your Line Ships. Every order is given again each
   `every` s, a strike that has not dented your Flagship in `strikeMax` s is called off and the next waits `strikeGap` s, so it never waits on
   a state that never comes (the lessons of `tools/ai-persistence-test.js`).
 - **State, saves and lockstep.** Orders: `capital`, `fyard`, `wing`, `agReinf` (an Army Group's Reinforce, `g.reinf`: checked by `checkSave`,
@@ -878,7 +883,7 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   `tools/void-fleet-test.js` (the map at every size and its twins, shields, recharge, the Disruptor's drain, the Flagship victory, the deck,
   the wing and aura, a pad's Line Ship and the cap, a broadside and rearming, Gunships in an Army Group, Line Ships on The Ring, the mission's
   setup, a save mid-fight and two runs alike, rivals left to it; the Flagship's battery in and out of reach and its duels, the siege's reach,
-  the wing joined and left by order and right-click and by itself, Reinforce, escorts within 10 degrees of the Flagship's heading on a straight
+  the wing joined and left by order and right-click and by itself, the wing filled before Reinforce, escorts within 10 degrees of the Flagship's heading on a straight
   run); `map-audit` and `map-symmetry` take it in with every map.
 - **The look and panels** (js/fleet.js, display only): the ships from the top, nose east (`drawCapital`: `flagship@T`, `flagship-launch@T` while
   a Gunship goes up off its rails, `line@T`, `line-fireL@T` / `line-fireR@T` for a broadside), the Flagship's battery turrets in code
@@ -2966,7 +2971,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the Reserve (the old way: the rally point, else the Command Base) while the garrisons' keeps aren't covered by the
   Command Base's free warbots (with no rally point set); else the first group by priority under its size that the
   Foundry's zone reaches, groups set to **Reinforce** (`g.reinf`, order `agReinf`, off by default; on a space map they take new
-  Gunships from the pads too: `gunshipNew`) before the rest, as a recruit (`u.grpNew`) that waits at the Reserve until `AGROUP.batch` (3) are ready or as many
+  Gunships from the pads too, once a Flagship's wing is full: `gunshipNew`) before the rest, as a recruit (`u.grpNew`) that waits at the Reserve until `AGROUP.batch` (3) are ready or as many
   as the group lacks, or `AGROUP.batchWait` (30) s (`agBatch`), then marches out (`u.grpGo` until within 4 tiles:
   `P.stats.agJoined`). In `hashState` (only when there are groups, or a unit has `u.grp`), saves and `checkSave`.
   Keys: Alt/⌥ + 1-6 selects a group (twice: the camera to it), with Shift its panel; Ctrl/⌘/Shift + 1-9 (and Alt + 7-9)

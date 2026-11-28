@@ -5083,6 +5083,25 @@ function resourceSums(type) {
 /** Buildings the AI likes to put beside their suppliers or customers, for feed links. */
 const AI_FEED = new Set(['smelter', 'fab', 'foundry', 'armory', 'munitions', 'tarworks', 'roadworks', 'refinery', 'kiln', 'charger', 'generator', 'repair', 'fueltank']);
 
+/**
+ * The Void Fleet: open ground a Grove Planter at (ci, cj) could plant (as findPlantSpot: bare ground, no deposit, building,
+ * road, plan or soil, none of its eight neighbours built on). A station's deck fills with buildings and roads, and a Planter
+ * boxed in by them planted nothing: the colony ran out of Fiber, so of Alloy and Chips, and never rebuilt its Line Ships
+ * (seed 1, Nov 28 2026). aiFindSpot puts one only where there are AI_PLANT_ROOM such tiles at least.
+ */
+const AI_PLANT_ROOM = 6;
+function aiPlantRoom(ci, cj, r) {
+  const r2 = r * r + 0.3, zone = S.zone[tIdx(ci, cj)];
+  let n = 0;
+  for (let j = Math.max(1, cj - r); j <= Math.min(S.H - 2, cj + r); j++) for (let i = Math.max(1, ci - r); i <= Math.min(S.W - 2, ci + r); i++) {
+    const t = j * S.W + i, d = dist2(i, j, ci, cj);
+    if (d > r2 || d < 2.5 || S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.fert[t] || S.zone[t] !== zone) continue;
+    let blocked = false;
+    for (let dj = -1; dj <= 1 && !blocked; dj++) for (let di = -1; di <= 1; di++) if (S.bAt[t + dj * S.W + di]) { blocked = true; break; }
+    if (!blocked) n++;
+  }
+  return n;
+}
 function aiFindSpot(p, type, lander, singleOre) {
   // A search that found nothing isn't repeated until the territory changes or 20 s pass.
   const P = S.players[p];
@@ -5268,6 +5287,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
         let dh = 99;
         for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'harvester') dh = Math.min(dh, dist(i, j, b.x, b.y));
         s = -(dh < 99 ? dh : dHome) - countResIn(i, j, def.radius, R_STALK) * 0.2; // (by a Harvester, or else near home)
+        if (S.vf) { const o = aiPlantRoom(i, j, def.radius); if (o < AI_PLANT_ROOM) continue; s += Math.min(o, 12) * 0.6; } // (The Void Fleet: a station's deck fills up, so only where it has ground to plant)
       } else if (type === 'outpost') {
         const ore = Math.min(sums[0](i, j, 5), 8), cry = Math.min(sums[1](i, j, 5), 8);
         const rest = Math.min(sums[2](i, j, 5), 6) + Math.min(sums[3](i, j, 5), 6) + Math.min(sums[4](i, j, 5), 4) * 1.5;
@@ -6493,12 +6513,12 @@ function aiGravePostSpot(p, L) {
  *     tiles out toward the middle; enemy capital ships within `near` tiles of it, or of the Command Base, are hunted.
  *   - Strike, once it has the edge (its fleet `edge` times the enemy's, `strikeLines` Line Ships at least) or past `late`:
  *     the Line Ships go for the enemy Flagship (an enemy Line Ship much nearer first) and the Flagship follows `behind`
- *     tiles back, so they rearm close (with the enemy out of Line Ships, it closes to its main battery's reach and joins
- *     in: a lone Line Ship can't outfight a Flagship's battery); its wing goes at the enemy's Line Ships. Called off when its Flagship's hull is
+ *     tiles back, so they rearm close, while its hull is `follow` or more (with the enemy out of Line Ships, it closes to its
+ *     main battery's reach and joins in while its hull is `duel` or more: a lone Line Ship can't outfight a Flagship's battery); its wing goes at the enemy's Line Ships. Called off when its Flagship's hull is
  *     under `flee` (home it goes), its Line Ships are thinned out, or `strikeMax` s go by without the enemy Flagship's hull
  *     going down; the next waits `strikeGap` s.
  */
-const AI_VOID = { pad: 240, fuelAt: 600, fuelLow: 15, every: 8, follow: 0.6, mend: [0.35, 0.8], pd: [[600, 1], [1200, 2], [1680, 3]], dis: [[900, 1], [1500, 2]], defGap: 30, lines: [[420, 1], [780, 2], [1140, 3], [1500, 4]], wing: [[900, 1], [1500, 2]], hold: 3, near: 16, edge: 1.3, strikeLines: 3, late: 1800, strikeMax: 420, strikeGap: 120, behind: 12, flee: 0.45 };
+const AI_VOID = { pad: 240, fuelAt: 600, fuelLow: 15, every: 8, follow: 0.6, duel: 0.45, mend: [0.35, 0.8], pd: [[600, 1], [1200, 2], [1680, 3]], dis: [[900, 1], [1500, 2]], defGap: 30, lines: [[420, 1], [780, 2], [1140, 3], [1500, 4]], wing: [[900, 1], [1500, 2]], hold: 3, near: 16, edge: 1.3, strikeLines: 3, late: 1800, strikeMax: 420, strikeGap: 120, behind: 12, flee: 0.45 };
 
 /**
  * Rival p's defences round its Flagship's guard spot `home` on its station, once every AI_VOID.defGap s: Point-Defence
@@ -6585,12 +6605,12 @@ function aiVoid(p, me, lvl) {
       for (const v of caps) if (v.type === 'line') { const d = dist(u.x, u.y, v.x, v.y); if (d < td - 6) { td = d; tg = v; } }
       if (!(u.task && u.task.type === 'hunt' && u.task.target === tg.id)) orderCapital(p, [u.id], 'hunt', tg.id);
     }
-    // (the enemy out of Line Ships and its own Flagship sound: it closes to its main battery's reach and joins in, else its
+    // (the enemy out of Line Ships and its own Flagship at AI_VOID.duel of its hull or more: it closes to its main battery's reach and joins in, else its
     // Line Ships alone could never outfight that Flagship's battery, and the game would stall)
-    const el = caps.filter((v) => v.type === 'line'), duel = !el.length && F.hp >= F.maxHp * AI_VOID.follow;
+    const el = caps.filter((v) => v.type === 'line'), duel = !el.length && F.hp >= F.maxHp * AI_VOID.duel;
     const back = duel ? CAPITAL.flagship.battery.range + capR(F) + capR(EF) - 1.5 : AI_VOID.behind;
     const d = dist(F.x, F.y, EF.x, EF.y), k = d > 0.1 ? Math.max(0, d - back) / d : 0;
-    if (F.hp < F.maxHp * AI_VOID.follow) { if (dist(F.x, F.y, home.x, home.y) > 1.5) orderCapital(p, [F.id], 'move', 0, home.x, home.y); } // (hurt, it stays home: its Line Ships strike alone)
+    if (!duel && F.hp < F.maxHp * AI_VOID.follow) { if (dist(F.x, F.y, home.x, home.y) > 1.5) orderCapital(p, [F.id], 'move', 0, home.x, home.y); } // (hurt, it stays home: its Line Ships strike alone)
     else if (d > back + (duel ? 0.8 : 2)) orderCapital(p, [F.id], 'move', 0, F.x + (EF.x - F.x) * k, F.y + (EF.y - F.y) * k);
     for (const g of wingCraft(F)) if (!g.task && el.length && (g.bat ?? 100) > SPACE.low + 30 && g.hp > g.maxHp * 0.7) g.task = { type: 'hunt', target: el[g.id % el.length].id, guard: 1 };
     return;

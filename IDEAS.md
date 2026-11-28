@@ -27,6 +27,34 @@ follow-up (the owner: "fix all 3"; the review's "Follow-up" section has the numb
   collapse now plays out differently (the attacker wins at 15½ minutes), so each fix is checked with its own test,
   and the holds were compared over several seeds instead.
 
+## The Void Fleet: the owner's decisions of Nov 28 2026 (built)
+
+Decided (the owner, Nov 28 2026), on the follow-ups' open questions below:
+- **The rival's Flagship closes in at 45 % of its hull, not 60 %.** A separate `AI_VOID.duel` (0.45): with the enemy out of
+  Line Ships and its hull at 45 % or more, it closes to its battery's reach. `follow` (60 %) still says when it trails its
+  Line Ships at all; below that, and not duelling, it waits at home.
+- **Crystal: a reserve on each home station.** `VFLEET.reserve` (4 tiles at least, 10 east and 3 south of the Command Base, by
+  the second Ore field and the twin of the second Crystal field's place, turned half round for colony 1): about 49 Crystal, a
+  station's Crystal 132 → 181 at Medium. A Line Ship's round is 1 Chip (1 Crystal) and it takes 5, so that is enough for a few
+  rebuilt Line Ships next to everything else Chips go to, and it lies as far out as the second field, so the opening doesn't
+  change. map-symmetry and map-audit pass.
+- **The wing fills first.** A new Gunship from a pad joins its Flagship's wing while there is room; only with the wing full
+  does an Army Group set to Reinforce take it (`gunshipNew`; `tools/void-fleet-test.js` checks both ways).
+- **Hollowgate's surface colonies keep no Ore near them**, by design (Ore in store, fetched through the cave mouths); the
+  map stays as it is, and `tools/immense-map-test.js` compares each colony with its own kind.
+
+**Found while measuring: Fiber, not Crystal, was why seed 1's rival never built a Line Ship.** With the reserve in, colony 1
+on seed 1 still had 49 to 82 Crystal and 30 to 66 Ore in store at minutes 9 to 24, but 0 to 6 Fiber: its Smelters stood
+paused, its Fab waited for Alloy, so no Chips. Each home station has only about 15 stalk grove tiles (about 45 Fiber), cut
+out by minute 4, so a colony lives on its Grove Planters; colony 1's two were boxed in by buildings and roads (a Planter
+plants only bare ground with no building beside it, `findPlantSpot`) and planted nothing. Colony 0's, the twin spot, had
+room. Fixed in the rival, not the map: on The Void Fleet, `aiFindSpot` puts a Grove Planter only where the deck still has
+`AI_PLANT_ROOM` (6) tiles it could plant (`aiPlantRoom`), the more the better. On seed 1 colony 1 then had 22 groves
+growing by minute 6, Fiber flowing and its Smelters working, and it was short of Ore and Crystal later on (so the Crystal
+reserve earns its place). Only this map; other maps' Planters are placed as before.
+
+**The sweep** (Medium, Normal, seeds 1–12, 70-minute cap). Before: 6–6, 23.8–42.9 min (median 31.6). Crystal reserve alone (seeds 1–9): P0 4, P1 5, 27.7–33.8 min. Final, with the Fiber fix: running; the numbers follow in the next commit.
+
 ## The Void Fleet follow-ups (built Nov 28 2026 from the owner's brief: calls made, open questions)
 
 Built: the Flagship's main battery (two heavy turrets, `CAPITAL.flagship.battery`: 5.5 tiles hull to hull, 8 a shell, a
@@ -56,7 +84,7 @@ the Flagship victory, **23.8 to 42.9 minutes** (median 31.6, mean 31.1: 23.8, 24
 The two edges: seed 1 (23.8) is one rival that never got a Line Ship out (Chips short), seed 5 (42.9) the duel waiting
 while the hurt Flagship mends to 60 %.
 
-Open questions:
+Open questions (all four decided by the owner, Nov 28 2026: see the section above):
 - Seed 5 still runs a little past 40 minutes: should a Flagship duel sooner (at 45 % of its hull rather than 60 %)?
 - A rival short of Crystal can't make Chips and so can't rebuild Line Ships for the rest of the game: more Crystal on the
   home station, or a cheaper Line Ship round?
@@ -2228,6 +2256,9 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
     18.2, the far Driver still going up at the end (it had never fired before either). 10 colony games (45 min) on the
     same maps: identical, no rival line either way. *Open:* rivals rarely reach a line before a versus game is
     decided; whether a rival should open lines earlier is a separate question.
+    **Decided (the owner, Nov 28 2026): the calls above stand as they are.** The Catcher's price stays 8 Cement, 5 Alloy,
+    3 Chips; a Catcher takes no factory feed; a Driver doesn't pull goods from a Catcher it touches; a kit doesn't re-aim a
+    Driver already in a pair.
 - **Sounds for the Hollow, and for the Murmur up close** (the owner, Nov 17 2026: for later). Today the Hollow has a
   faint draught (its wind in `updateBeds`) and the low sound in the ground near nests, exits and the Deep's mound
   (`groundMurmur`: louder toward the mound, dead silent in the lull before a surge); the creatures themselves make no

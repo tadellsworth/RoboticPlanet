@@ -12161,7 +12161,7 @@ function agPickFor(owner, f) {
   return null;
 }
 
-/** The first of `owner`'s groups set to Reinforce (g.reinf), by priority, still under its target size: where a new Gunship goes (gunshipNew). */
+/** The first of `owner`'s groups set to Reinforce (g.reinf), by priority, still under its target size: where a new Gunship goes once its Flagship's wing is full (gunshipNew). */
 function agReinforcing(owner) {
   for (const g of agList(owner)) if (g.reinf && agMembers(g).length < g.size) return g;
   return null;
@@ -19028,7 +19028,7 @@ function launchFromYard(b, kind) {
   if (BOTS[kind].airship) { airChanged(); shipFindLine(u); }
   if (BOTS[kind].magpod) { u.home = b.id; u.atT = S.time; }
   if (BOTS[kind].craft) { u.bat = 100; parkCraft(u, b); } // (space: it is based on the pad it was built at)
-  const joined = BOTS[kind].gunship ? gunshipNew(u) : ''; // (a group set to Reinforce takes it, else its Flagship's wing while it has room)
+  const joined = BOTS[kind].gunship ? gunshipNew(u) : ''; // (its Flagship's wing while it has room, else a group set to Reinforce)
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner], r: 1.8 });
   if (BOTS[kind].airship) postMsg(b.owner, shipLine(u) ? 'An Airship rolled out of the hangar: it flies to its line.' : 'An Airship rolled out of the hangar. Link two Mooring Masts (a Mast\'s panel: Link) and it flies to the line.', b.x, b.y, 'good');
   else if (BOTS[kind].magpod) postMsg(b.owner, 'A Maglev Pod is on the line.', b.x, b.y, 'good');
@@ -29306,12 +29306,12 @@ function wingJoin(p, ids, fid) {
   }
   return n;
 }
-/** A Gunship just built at a Launch Pad: into the first group set to Reinforce (agReinforcing), else its Flagship's wing while it has room. What became of it, in words ('' if nothing). */
+/** A Gunship just built at a Launch Pad: its Flagship's wing while it has room (the wing fills first: the owner's call of Nov 28 2026), else the first group set to Reinforce (agReinforcing). What became of it, in words ('' if nothing). */
 function gunshipNew(u) {
-  const g = agReinforcing(u.owner);
-  if (g) { agTake(g, [u]); return `joins the ${g.name}`; }
   const f = flagshipOf(u.owner);
   if (f && wingCraft(f).length < CAPITAL.flagship.wing && wingJoin(u.owner, [u.id], f.id)) return 'joins your Flagship\'s wing';
+  const g = agReinforcing(u.owner);
+  if (g) { agTake(g, [u]); return `joins the ${g.name}`; }
   return '';
 }
 

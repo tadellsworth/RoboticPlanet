@@ -1359,11 +1359,13 @@ const GRAVE = { home: { hh: [0.22, 15, 26], hw: [0.5, 27, 50] }, arb: { ah: [0.1
  *   rock    each side's small rock: its middle at `at` (shares of the map's width and height, colony 0's side), `r` tiles
  *           across from its middle; `mid` the middle rock's radius
  *   spill   the Ore and Crystal fields on the small rocks (`n` tiles each at least) and the middle rock (`mid`)
+ *   reserve a small Crystal field on each home station (`n` tiles at least, `at` tiles east and south of the Command Base,
+ *           turned for colony 1), by its second Ore field: Chips to rebuild Line Ships late (the owner, Nov 28 2026)
  *   mul, oil, stone, field, stalk   as GRAVE's
  *   park    how far out past its station's far edge each Flagship starts, over the void (tiles)
  */
 const VFLEET = { home: { hh: [0.2, 15, 22], hw: [0.6, 22, 34], berth: 5 }, rock: { at: [0.22, 0.6], r: 3.2 }, mid: 4.6, spill: { n: 3, mid: 4 },
-  mul: 1.25, oil: 3, stone: HOME_STONE, field: 5, stalk: 10, park: 4 };
+  reserve: { n: 4, at: [10, 3] }, mul: 1.25, oil: 3, stone: HOME_STONE, field: 5, stalk: 10, park: 4 };
 /**
  * Capital ships (BOTS capital: the Flagship and the Line Ship; space expansion, phase 3). Space craft, not aircraft: they are
  * always at flying height (u.alt 1), never land, burn no Fuel, and turn slowly (`turn` radians a second) on the way. Each has a
