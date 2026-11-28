@@ -19,6 +19,9 @@ Standing rules from the owner, for every change to the game:
   and never state Earth's fate outright. Changes to the canon come from the owner.
 - Commit and push to both the working branch and `main`; never open pull requests.
 - Never put model names in commits or code.
+- **Desktop first** (owner, Nov 28 2026): playability is designed and tested for desktop (mouse, keyboard, wide
+  screens, big maps). Phones and touch keep working where it's cheap, but they are no longer a priority: no new
+  touch-only features, and performance is tuned for desktop.
 
 Layout: plain browser JS, no build step for development (`index.html` loads `js/*.js`); `node tools/build-single.js`
 writes the one-file build in `dist/`. Simulation: `js/sim.js` (deterministic, multiplayer lockstep), map:
