@@ -19,6 +19,7 @@ function simStep(dt) {
   if (S.tick % 30 === 15) for (let p = 0; p < S.players.length; p++) landerSalvage(p, 30 * dt);
   if (S.tick % 30 === 22) updateEvac();
   if (S.tick % 30 === 26) dangerSweep();
+  if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
   if (S.tick % 60 === 33 && S.decals && S.decals.length) S.decals = S.decals.filter((d) => S.time - d.t0 < d.life); // old ground marks fade away
   // Each player's bots are given work every 8 ticks, the players spread over those ticks.
@@ -180,10 +181,46 @@ function megaFeeOwed(p, g) {
   return (_megaOwe.by && _megaOwe.by[p] && _megaOwe.by[p][g]) || 0;
 }
 
-/** Does storage building b take in good g? (Players can switch goods off or set it to empty out.) */
+/**
+ * Does storage building b take in good g? (Players can switch goods off, set it to empty out, or cap a good: Hold at
+ * most, storeCap.) storeWants is the same without the room under a cap: whether it takes the good at all.
+ */
 function storeTakes(b, g) {
   if (BDEFS[b.type].tank) return b.built && !b.dead && isLiquid(g) && b.smode !== 'empty' && !(b.reject && b.reject[g]) && tankRoom(b) >= 1;
+  return storeAccepts(b) && b.smode !== 'empty' && !(b.reject && b.reject[g]) && capRoom(b, g) >= 1;
+}
+function storeWants(b, g) {
+  if (BDEFS[b.type].tank) return b.built && !b.dead && isLiquid(g) && b.smode !== 'empty' && !(b.reject && b.reject[g]);
   return storeAccepts(b) && b.smode !== 'empty' && !(b.reject && b.reject[g]);
+}
+
+/** Can storage b have a cap on its goods (Hold at most)? Any store but the Command Base, a Fuel Tank (its own size caps it) and a Trade Terminal. */
+function cappable(b) { const def = BDEFS[b.type]; return !!def && !!def.store && !def.terminal && !def.tank && b.type !== 'lander'; }
+
+/**
+ * The most of good g storage b holds (its Hold at most, b.cap, never below its own supply order), or Infinity with
+ * no cap: past it nothing more is brought (storeTakes), and what is over goes to other storage (dispatch, step 5).
+ */
+function storeCap(b, g) {
+  const c = b.cap && b.cap[g];
+  if (c === undefined || c === null || !cappable(b)) return Infinity;
+  return Math.max(c, (b.keep && b.keep[g]) || 0);
+}
+/** Room left under b's cap on g (what it holds and has on the way counted), Infinity with no cap. */
+function capRoom(b, g) {
+  const c = storeCap(b, g);
+  return c === Infinity ? Infinity : c - (b.stock[g] || 0) - ((b.inc && b.inc[g]) || 0);
+}
+/** Set storage b's cap on good g: step d along CAP_STEPS (past the last step: no cap; below the first: the first). */
+function setCap(b, g, d) {
+  if (!cappable(b) || !GOOD[g]) return;
+  const cur = b.cap && b.cap[g] !== undefined ? b.cap[g] : Infinity;
+  let i = cur === Infinity ? CAP_STEPS.length : CAP_STEPS.findIndex((v) => v >= cur);
+  if (i < 0) i = CAP_STEPS.length;
+  i = clamp(i + Math.sign(+d || 0), 0, CAP_STEPS.length);
+  b.cap = b.cap || {};
+  if (i >= CAP_STEPS.length) delete b.cap[g]; else b.cap[g] = CAP_STEPS[i];
+  if (!Object.keys(b.cap).length) delete b.cap;
 }
 
 /** Room left in Fuel Tank b for Crude and Fuel (its `tank` cap, less what it holds and has on the way); Infinity for other buildings. */
@@ -277,7 +314,8 @@ function needsOf(b) {
     if (atLimit(b)) return out; // stopped at its stock limit: no more inputs for now
     for (const g in def.inp) out.push([g, (def.hopper || INPUT_CAP) - (b.stock[g] || 0) - (b.inc[g] || 0)]);
   } else if (def.ammo) {
-    out.push([def.ammo, (def.ammoCap || AMMO_CAP) - (b.stock[def.ammo] || 0) - (b.inc[def.ammo] || 0)]);
+    // (a Keep's roof cannon: its supply order of Crystal, if more)
+    out.push([def.ammo, Math.max(def.ammoCap || AMMO_CAP, garKeep(b, def.ammo)) - (b.stock[def.ammo] || 0) - (b.inc[def.ammo] || 0)]);
   } else if (def.fuelCap) {
     out.push(['fuel', def.fuelCap - (b.stock.fuel || 0) - (b.inc.fuel || 0)]);
   } else if (def.repair) {
@@ -336,7 +374,8 @@ function needsOf(b) {
   // Garrisons keep Ammo for their warbots (Versus only): an Outpost a full reload (2) for each warbot
   // stationed there or on its way, up to its ammoStock; an empty Outpost asks for none, so it doesn't tie up Alloy.
   if (def.ammoStock && b.built && warOn()) {
-    const want = def.store ? def.ammoStock : Math.min(def.ammoStock, 2 * (b.garrison.length + (b.garInc || 0)));
+    // (A garrison's supply order, Outpost, Bunker or Keep: that much Ammo held even before its warbots come.)
+    const want = def.store ? def.ammoStock : Math.max(Math.min(def.ammoStock, 2 * (b.garrison.length + (b.garInc || 0))), garKeep(b, 'ammo'));
     out.push(['ammo', want - (b.stock.ammo || 0) - (b.inc.ammo || 0)]);
   }
   return out;
@@ -643,14 +682,61 @@ function trunkRuns(p, blds, take, canCarry, vans, trains, ships) {
   }
 }
 
+/* ------------------------------------------------------------------ a line's traffic (LINE) */
+
+/*
+ * Each Rail Station and Depot keeps a count of its bulk traffic (b.ln): the goods Freight Trains, Road Trains and
+ * Freight Trucks (Tankers too) unloaded there or loaded there for somewhere else, a minute at a time over the last
+ * LINE.mins minutes, and the seconds in each that one of them was at work on a trip to or from it. Its panel and the
+ * Economy panel's Lines tab show them as goods a minute and how busy the line is (lineStats). Whole numbers only:
+ * hashed for a network game and kept with a save.
+ */
+function lineEnd(b) { return !!b && !b.dead && b.built && (b.type === 'depot' || (!!BDEFS[b.type].station && !BDEFS[b.type].terminal)); }
+function lineCarrier(u) { const bt = BOTS[u.type]; return !!(bt.rail || bt.truck); }
+/** b's traffic record, moved on to the minute now. */
+function lineRoll(b) {
+  const m = Math.floor(S.time / 60);
+  let L = b.ln;
+  if (!L) L = b.ln = { m, t0: Math.floor(S.time), g: new Array(LINE.mins).fill(0), w: new Array(LINE.mins).fill(0) };
+  for (let d = Math.min(m - L.m, LINE.mins); d > 0; d--) { L.g.unshift(0); L.g.pop(); L.w.unshift(0); L.w.pop(); }
+  L.m = m;
+  return L;
+}
+/** n goods carried in or out of b by a bulk vehicle. */
+function lineNote(b, n) { if (lineEnd(b) && n > 0) lineRoll(b).g[0] += Math.round(n); }
+/** Once a second: each Rail Station and Depot with a bulk vehicle on a trip to or from it counts a busy second. */
+function lineTick() {
+  const busy = new Set();
+  for (const u of S.bots) {
+    if (u.dead || !u.task || u.task.type !== 'haul' || !lineCarrier(u)) continue;
+    busy.add(u.task.src); busy.add(u.task.dst);
+  }
+  for (const id of busy) { const b = getE(id); if (lineEnd(b)) lineRoll(b).w[0]++; }
+}
+/**
+ * b's traffic, for the panels: { perMin (goods a minute), busy (0–1: the share of the time a vehicle was at work on
+ * it), secs (the stretch it covers) } or null with none recorded. Reads only.
+ */
+function lineStats(b) {
+  const L = b && b.ln;
+  if (!L) return null;
+  const d = Math.max(0, Math.floor(S.time / 60) - L.m);
+  let g = 0, w = 0;
+  for (let i = 0; i + d < LINE.mins; i++) { g += L.g[i] || 0; w += L.w[i] || 0; }
+  const secs = Math.max(1, Math.min(S.time - L.t0, (LINE.mins - 1) * 60 + (S.time % 60)));
+  return { perMin: (g * 60) / secs, busy: Math.min(1, w / secs), secs };
+}
+
 /* ------------------------------------------------------------------ rail logistics */
 
 /** What storage b keeps on hand: its supply orders, and (a Rail Station) what it stocks automatically, whichever is more. */
 function keepOf(b) {
   if (!b.auto) return b.keep || null;
-  if (!b.keep) return b.auto;
+  // (What it stocks automatically never goes past its cap, Hold at most: storeCap.)
+  if (!b.keep && !b.cap) return b.auto;
   const k = Object.assign({}, b.auto);
-  for (const g in b.keep) k[g] = Math.max(k[g] || 0, b.keep[g]);
+  if (b.cap) for (const g in k) k[g] = Math.min(k[g], storeCap(b, g));
+  if (b.keep) for (const g in b.keep) k[g] = Math.max(k[g] || 0, b.keep[g]);
   return k;
 }
 
@@ -771,7 +857,7 @@ function railPlan(p) {
           want[g] = (want[g] || 0) + (c.built ? 2 * full : Math.max(0, siteCost(c)[g] - (c.stock[g] || 0)));
         }
       }
-      for (const g in want) { want[g] = Math.min(RAIL_AUTO_MAX, Math.ceil(want[g])); if (want[g] < 1 || !storeTakes(s, g)) delete want[g]; }
+      for (const g in want) { want[g] = Math.min(RAIL_AUTO_MAX, Math.ceil(want[g])); if (want[g] < 1 || !storeWants(s, g)) delete want[g]; }
       // It serves the buildings that use what it keeps, or make goods to send home (not, say, a Fuel Station).
       for (const c of mine) {
         const uses = needsOf(c).some(([g]) => want[g]), makes = c.built && BDEFS[c.type].out && Object.keys(BDEFS[c.type].out).some((g) => !isLiquid(g));
@@ -799,7 +885,7 @@ function railPlan(p) {
     const parent = getE(child.home), keep = keepOf(child);
     if (!parent || parent === child || parent.autoOff || !keep) continue;
     const want = parent.auto || (parent.auto = {});
-    for (const g in keep) if (storeTakes(parent, g)) want[g] = Math.min(RAIL_AUTO_MAX, (want[g] || 0) + keep[g]);
+    for (const g in keep) if (storeWants(parent, g)) want[g] = Math.min(RAIL_AUTO_MAX, (want[g] || 0) + keep[g]);
   }
 }
 
@@ -2524,6 +2610,10 @@ function dispatch(p) {
   //    and production inputs share turns, whichever has the fewest goods on the way first.
   const dryGarrisons = idle.length ? aiDryGarrisons(p) : null;
   const reqs = [], load = botCarry({ type: 'hauler', owner: p }); // (what a Hauler of ours carries: 2, or 3 with the cargo research)
+  // A far Rail Station or Depot stocking itself for a High-priority building it serves (c.railBy) asks as urgently as
+  // that building: so the train, Road Train or truck brings its goods before the rest (priority is delivery order too).
+  const servesHigh = new Set();
+  for (const c of blds) if (c.railBy && prioRank(c) === 0) servesHigh.add(c.railBy);
   for (const b of blds) {
     const pri = prioRank(b) * 3 + (b.built && (BDEFS[b.type].bots || (BDEFS[b.type].yard && hasYardOrders(b))) ? 0 : 1); // (a yard with orders: its parts as urgent as a Foundry's)
     // Fuel for an empty Fuel Station comes before anything else: nothing moves without charge.
@@ -2547,7 +2637,7 @@ function dispatch(p) {
       // still in hand or on the way, waits to be topped up. (Asked after every batch, a third of all Hauler trips
       // carried a single unit to a factory that wasn't short.) Liquids go as they come.
       if (inp && inp[g] && !keep && n < load && !isLiquid(g) && (b.stock[g] || 0) + (b.inc[g] || 0) >= 2 * inp[g]) continue;
-      reqs.push({ b, g, n, pri: dry ? -1 : rearm ? -0.5 : keep ? prioRank(b) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm });
+      reqs.push({ b, g, n, pri: dry ? -1 : rearm ? -0.5 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm });
     }
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
@@ -2835,15 +2925,17 @@ function dispatch(p) {
       if (u) assignHaul(u, R, store, g, canCarry(u, n, g));
     }
   }
-  // 5) Empty out storage that no longer takes a good (set to "empty out" or the good switched off).
+  // 5) Empty out storage that no longer takes a good (set to "empty out" or the good switched off), and send what a
+  //    store holds past its cap (Hold at most, storeCap) on to other storage.
   for (const b of blds) {
-    if (!storeAccepts(b) || (b.smode !== 'empty' && !b.reject)) continue;
+    if (!storeAccepts(b) || (b.smode !== 'empty' && !b.reject && !b.cap)) continue;
     for (const g of GOODS) {
       if (!idle.length) return;
-      if (storeTakes(b, g) || supplyOf(b, g) <= 0) continue;
+      const all = !storeWants(b, g), n = all ? supplyOf(b, g) : Math.floor(supplyOf(b, g) - storeCap(b, g));
+      if (all ? n <= 0 : !(n >= 1)) continue;
       const store = storeFor(p, g, b.x + 0.5, b.y + 0.5, b, P.noHaulers ? null : b);
       const u = store && ((truckLinked(b, store) && take(b.x, b.y, 'truck', b, g)) || take(b.x, b.y, 'haul', b, g));
-      if (u) assignHaul(u, b, store, g, canCarry(u, supplyOf(b, g), g));
+      if (u) assignHaul(u, b, store, g, canCarry(u, n, g));
     }
   }
   // 5b) Passenger Town: Workers to the buildings the colony ordered stripped (townRun).
@@ -3550,7 +3642,7 @@ function assignHaul(u, src, dst, g, n, extra) {
     }
   }
   cancelTask(u);
-  n = Math.min(Math.floor(n || 1), carryOf(u, g), Math.floor((src.stock[g] || 0) - (src.res[g] || 0)), Math.floor(tankRoom(dst)));
+  n = Math.min(Math.floor(n || 1), carryOf(u, g), Math.floor((src.stock[g] || 0) - (src.res[g] || 0)), Math.floor(tankRoom(dst)), Math.floor(capRoom(dst, g))); // (never past a store's cap: Hold at most)
   if (n < 1 || !haulGoPickup(u, src, dst)) return false;
   u.task = { type: 'haul', src: src.id, dst: dst.id, good: g, phase: 'toSrc', n };
   bump(src.res, g, n);
@@ -3559,7 +3651,7 @@ function assignHaul(u, src, dst, g, n, extra) {
     let room = botCarry(u) - n;
     const mix = {};
     for (const k in extra) {
-      const m = Math.min(Math.floor(extra[k]), room, Math.floor((src.stock[k] || 0) - (src.res[k] || 0)));
+      const m = Math.min(Math.floor(extra[k]), room, Math.floor((src.stock[k] || 0) - (src.res[k] || 0)), Math.floor(capRoom(dst, k)));
       if (k === g || m < 1 || isLiquid(k)) continue;
       mix[k] = m; room -= m;
       bump(src.res, k, m); bump(dst.inc, k, m);
@@ -4123,6 +4215,7 @@ function doHaul(u, t, dt) {
   if (S.mission?.id === 'arterial' && u.owner === 0 && u.type === 'truck' && dst.id === S.mission.arterialDepot &&
     t.arterialTiles >= EXPRESS.minLen - 1) S.mission.arterialRuns++;
   if (BOTS[u.type].sea) dst.shipIn = (dst.shipIn || 0) + cargoCount(u); // (goods landed here by ship, all told: Harbour's goal)
+  if (lineCarrier(u)) { const n = (t.n || 1) + (u.mix ? sumValues(u.mix) : 0); lineNote(dst, n); lineNote(getE(t.src), n); } // (a line's traffic: LINE)
   if (u.mix) { for (const k in u.mix) { bump(dst.inc, k, -u.mix[k]); bump(dst.stock, k, u.mix[k]); } delete u.mix; }
   u.carry = null;
   u.carryN = 0;
@@ -8784,7 +8877,7 @@ function captureBuilding(b, by) {
     return;
   }
   releaseBotsFrom(b, false); // whoever was inside (out of Ammo, or the crew) flees: they aren't killed
-  delete b.prio; delete b.smode; delete b.reject; delete b.drain; b.paused = false;
+  delete b.prio; delete b.smode; delete b.reject; delete b.drain; delete b.cap; delete b.aiHot; b.paused = false;
   if (!BDEFS[b.type].airdrop) delete b.airSupply; // (Supply by air was its old owner's choice; a Drop Outpost keeps it)
   b.fixLeft = 0; b.fixer = 0;
   // Only a fort changes hands. Anything else is wrecked (below) as its old owner's: the attackers keep
@@ -9812,7 +9905,7 @@ function eliminate(old, by, how) {
     if (e.dead || e.owner !== old) continue;
     if (!e.built) { destroyBuilding(e, true); continue; }
     releaseBotsFrom(e, true);
-    delete e.prio; delete e.smode; delete e.reject; delete e.drain; e.paused = false;
+    delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; e.paused = false;
     if (!BDEFS[e.type].airdrop) delete e.airSupply; // (as in captureBuilding)
     e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
     if (down && e.was === undefined) e.was = old; // (what comes back to it if its base is retaken: reinstate)
@@ -9937,7 +10030,7 @@ function reinstate(p, by) {
       if (e.owner === p) continue;
       if (!e.built) { destroyBuilding(e, true); continue; }
       releaseBotsFrom(e, false); // (whoever was inside walks out)
-      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.keepW; e.paused = false;
+      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepW; e.paused = false;
       if (!BDEFS[e.type].airdrop) delete e.airSupply;
       e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
       e.owner = p; e.tgt = 0; clearFocus(e);
@@ -13466,9 +13559,19 @@ function removeRoad(owner, i, j, held) {
   if (cross) computeZones();
 }
 
+/**
+ * The supply orders garrison b takes if it isn't storage (an Outpost, Bunker or Keep: GARRISON_KEEP), {good: most},
+ * or null (storage takes any good, up to KEEP_MAX; anything else none).
+ */
+function garrisonKeep(b) { return (b && !BDEFS[b.type].store && GARRISON_KEEP[b.type]) || null; }
+/** What garrison b's supply order asks it to hold of g (0 for storage: its orders are needsOf's store branch). */
+function garKeep(b, g) { return garrisonKeep(b) && b.keep ? b.keep[g] || 0 : 0; }
+
 /** Set a Depot's supply order for good g (0 clears it). Ordering a good also switches it back on there. */
 function setKeep(b, g, n) {
-  n = clamp(Math.round(n), 0, KEEP_MAX);
+  const gk = garrisonKeep(b);
+  if (!BDEFS[b.type].store && !(gk && gk[g])) return; // (a garrison: only the goods it can use)
+  n = clamp(Math.round(n), 0, gk ? gk[g] : KEEP_MAX);
   b.keep = b.keep || {};
   if (n > 0) { b.keep[g] = n; if (b.reject) { delete b.reject[g]; if (!Object.keys(b.reject).length) delete b.reject; } }
   else delete b.keep[g];
@@ -13920,7 +14023,7 @@ function undoSite(b) {
 /* ------------------------------------------------------------------ moving buildings */
 
 /** Settings a building keeps when it moves. */
-const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'pmode', 'airSupply', 'yard', 'yardParts',
+const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'pmode', 'airSupply', 'yard', 'yardParts',
   'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
 
 /**
@@ -21069,7 +21172,8 @@ function airSupplyRun(u, b) {
     if (!n || (n < Math.min(cap / 2, short) && !dry)) continue;
     // The places take turns: the one served longest ago (or run dry) goes first, a bigger load counting for a bit.
     const waited = Math.min(120, S.time - (c.airAt ?? c.born ?? 0));
-    const sc = n * 2 + waited * 0.5 + (dry ? 30 : 0) - Math.sqrt(dist2(c.x, c.y, b.x, b.y)) * 0.05;
+    // (Priority is delivery order: a High place is flown to first, a Low one last, unless it has waited a long time.)
+    const sc = n * 2 + waited * 0.5 + (dry ? 30 : 0) - Math.sqrt(dist2(c.x, c.y, b.x, b.y)) * 0.05 + (1 - prioRank(c)) * 60;
     if (sc > bs) { bs = sc; best = { c, load, n }; }
   }
   return best;
@@ -23426,6 +23530,8 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
+    if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const v of b.ln.g) int(v); for (const v of b.ln.w) int(v); } // (a line's traffic: LINE)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)
     if (b.noSafe !== undefined) num(b.noSafe); // (no safe way to it for goods carriers: noSafeRoute)
     if (b.shyN) { int(b.shyN); num(b.shyAt); num(b.unreachUntil || 0); } // (carriers turning back from the Murmur: SHY_ROAD)
@@ -23732,7 +23838,7 @@ function mdPlan(p) {
         const full = Math.max(0, n) + (c.built ? (c.stock[g] || 0) + (c.inc[g] || 0) : 0);
         want[g] = (want[g] || 0) + (c.built ? 2 * full : Math.max(0, (siteCost(c)[g] || 0) - (c.stock[g] || 0)));
       }
-      for (const g in want) { want[g] = Math.min(RAIL_AUTO_MAX, Math.ceil(want[g])); if (want[g] < 1 || !storeTakes(s, g)) delete want[g]; }
+      for (const g in want) { want[g] = Math.min(RAIL_AUTO_MAX, Math.ceil(want[g])); if (want[g] < 1 || !storeWants(s, g)) delete want[g]; }
       if (Object.keys(want).length) s.auto = want;
     }
   }
@@ -24802,7 +24908,7 @@ function megaSeized(b, by) {
   const def = BDEFS[b.type], old = b.owner, name = def.name;
   if (by !== old) noteLost(b, by);
   releaseBotsFrom(b, false);
-  delete b.prio; delete b.smode; delete b.reject; delete b.drain; b.paused = false;
+  delete b.prio; delete b.smode; delete b.reject; delete b.drain; delete b.cap; delete b.aiHot; b.paused = false;
   b.fixLeft = 0; b.fixer = 0; b.inc = {}; b.cut = 0; b.tgt = 0;
   b.owner = by; b.mDown = 0; b.mCap = 0; b.mBy = -1; b.mWr = 0; b.mWreck = 0;
   b.mOff = 1; b.mNeed = megaFee(b.type); b.mReady = 0;

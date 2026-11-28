@@ -7233,6 +7233,11 @@ function checkSave(o) {
     if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
+    // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
+    if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)
+    if (b.cap != null && !(obj(b.cap) && Object.keys(b.cap).every((g) => ownKey(GOOD, g) && CAP_STEPS.includes(b.cap[g])))) bad();
+    const ints = (a) => Array.isArray(a) && a.length === LINE.mins && a.every((v) => Number.isInteger(v) && v >= 0);
+    if (b.ln != null && !(obj(b.ln) && Number.isInteger(b.ln.m) && Number.isInteger(b.ln.t0) && ints(b.ln.g) && ints(b.ln.w))) bad();
     if (b.lane != null && (!Array.isArray(b.lane) || !b.lane.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H))) bad();
     // a Maglev Terminal's suspended lines (the lost end's tile, whether it held the pylons, its id and their layout)
     const missOk = (m) => obj(m) && Number.isInteger(m.x) && Number.isInteger(m.y) && m.x >= 0 && m.x < o.W && m.y >= 0 && m.y < o.H && typeof m.near === 'boolean' &&

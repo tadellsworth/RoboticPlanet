@@ -1137,7 +1137,7 @@ function aiThink(p) {
     ['refinery', 'farm', 'munitions', 'tarworks', 'disruptor'].includes(b.type))).length;
   const wantTankers = Math.min(4, 1 + Math.floor(liquidBlds / 5));
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
-  const wantTrucks = me.some((d) => d.keep && d.built && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0;
+  const wantTrucks = me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0; // (storage's supply orders: a garrison's Ammo goes by Hauler)
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
   // (An enemy gun covering our buildings: at least enough warbots to knock it out, see aiClearGuns.)
   const wantArmy = (S.mode === 'colony' && !S.horde) || botBanned(p, 'warbot') ? 0 : Math.max(aiWantArmy(lvl, p), P.gunWant || 0); // (barred from making warbots: no army to build)
@@ -1287,6 +1287,7 @@ function aiThink(p) {
     if (!d.keep) { setKeep(d, 'cement', 12); if (S.mode !== 'colony') setKeep(d, 'ammo', 4); }
     if (smart && !d.reject) d.reject = { ore: true, crystal: true, stone: true, fiber: true };
   }
+  aiLogistics(p, me, lander);
 
   // 3b) An enemy gun covering our buildings: our robots keep clear of them, so the work there has stopped.
   //     Knock it out (missile, Howitzer, bomber, warbots) so they can get back to work.
@@ -6719,3 +6720,34 @@ function aiVoid(p, me, lvl) {
     else if (u.task) orderCapital(p, [u.id], 'home');
   }
 }
+
+/*
+ * The rival's logistics settings, what a player sets in a building's panel (the owner's ask, Nov 28 2026):
+ *  - Supply orders on its Keeps and Bunkers once it makes Ammo (an Ammo Plant standing): AI_GARRISON_KEEP, so a fort
+ *    holds a fight's worth before the fight comes; a Keep's Crystal for its cannon once it has a Crystal Tap.
+ *  - A Fuel Tank keeps AI_TANK_CRUDE Crude, so Crude a Tanker took elsewhere comes back to the oil bloc's Refineries.
+ *  - A Depot out towards the front (12 tiles or more from its Command Base) holds at most AI_DEPOT_CAP Ammo: past that
+ *    it goes to storage nearer home rather than pile up where a raid takes it.
+ *  - A Keep or Bunker with warbots in it, low on Ammo (under AI_HOT.low held and on the way) with an enemy within AI_HOT.r
+ *    tiles, goes to High priority, so its Ammo comes before anything else; back to Normal once no enemy is near (only
+ *    a priority it set itself: b.aiHot).
+ * Each only where nothing is set yet, so a building it captured keeps what its owner set.
+ */
+const AI_GARRISON_KEEP = { keep: { ammo: 16, crystal: 6 }, bunker: { ammo: 6 } };
+const AI_TANK_CRUDE = 20, AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
+function aiLogistics(p, me, lander) {
+  const war = warOn(), ammo = war && me.some((b) => b.built && b.type === 'armory'), tap = me.some((b) => b.built && b.type === 'tap');
+  for (const b of me) {
+    if (!b.built) continue;
+    const want = AI_GARRISON_KEEP[b.type];
+    if (want && ammo && !b.keep) for (const g in want) if (g !== 'crystal' || tap) setKeep(b, g, want[g]);
+    if (b.type === 'fueltank' && !b.keep) setKeep(b, 'crude', AI_TANK_CRUDE);
+    if (war && b.type === 'depot' && lander && dist(b.x, b.y, lander.x, lander.y) >= 12 && !b.cap) b.cap = { ammo: AI_DEPOT_CAP };
+    if (war && (b.type === 'keep' || b.type === 'bunker') && (b.aiHot || !b.prio)) {
+      const near = foesNear(p, b.x + 0.5, b.y + 0.5, AI_HOT.r);
+      if (near && !b.aiHot && b.garrison && b.garrison.length && (b.stock.ammo || 0) + (b.inc.ammo || 0) < AI_HOT.low) { b.prio = 'high'; b.aiHot = 1; }
+      else if (!near && b.aiHot) { if (b.prio === 'high') delete b.prio; delete b.aiHot; }
+    }
+  }
+}
+

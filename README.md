@@ -1049,7 +1049,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit, up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
 | Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defences). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
 | Howitzer (Foundry; **switched off for now**: `BOTS_OFF` in `js/defs.js`) | Mobile siege launcher (`ROCKET`): parks 4–11 tiles from a building and fires 4 rockets (5 each, splash 2 to buildings, 4 to robots), reloads 4 Ammo at a garrison or storage; a Command Base or Keep stops at `missileFloor` (anything else it can knock out); hurt below 60% it goes to a Repair Station within `ROCKET.repairReach` (30) tiles; 14 hp. AI builds 1–3 and hunts the enemy's  A new one rolls off the Foundry to a post (`u.post`) it returns to after reloading; `u.stance` `hold` fires only on orders, otherwise it shells what comes in reach of its post without moving |
-| Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base |
+| Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base, and **Hold at most** caps on goods so it doesn't hoard them; its panel shows its line traffic |
 | Maglev Terminal | 8 Cement, 6 Alloy, 3 Chips, one tile: storage at the end of a **Maglev line**, or a hub of up to three (Paths → Maglev: see Maglev lines below); its Pod bay builds Maglev Pods; a Generator within 4 tiles powers it |
 | Maglev Pylon | Not built by hand: one every 3 tiles along a Maglev line (over a road or track too, its feet at the side: the way stays open), 24 armour like a Wall; shot down it cuts the line until a Worker rebuilds it |
 | Mass Driver | 12 Cement, 10 Alloy, 5 Chips, two tiles (east-west or north-south, R turns it as you place it): storage at one end of a line, aimed at another of your **Mass Drivers** or at a **Catcher** 12–50 tiles away (nothing else): two Drivers aimed at each other are a pair, canisters of 16 goods flying both ways over anything, every 8 s from each across a gap (10 s when a robot could walk between the ends); to a Catcher it is one way; a Driver is in one line at most; supplied automatically; a Driver fires only with a Generator within 4 tiles, half a Fuel a shot; it can throw a **Catcher kit** (the Catcher's cost) to open ground 12–50 tiles away, which assembles itself in 20 s and claims 3 tiles of land (see Mass Drivers below) |
@@ -1776,6 +1776,33 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the buildings, `routesOver` over them). Measured in Chromium: about 7 to 11 ms a working-out on a Huge map (ground;
     under 1 ms for air and sea), the layer about 27 ms when the terrain changes, about 50 ms on Planetary; the check that
     nothing changed, 0.2 ms. `node tools/routes-test.js` checks it headless.
+- **Logistics gaps (Nov 28 2026; `tools/logistics-gaps-test.js`):**
+  - *Priority is delivery order.* `dispatch` already sorted its requests by `prioRank`; now a far Rail Station or Depot
+    stocking itself for a High building it serves (`c.railBy`, `servesHigh`) asks as urgently as that building, and a
+    Cargo Plane's next run (`airSupplyRun`) scores a High place 60 more, a Low one 60 less.
+  - *Hold at most* (`b.cap`, `ORDERS.cap`, `setCap`): any store but the Command Base, a Fuel Tank and a Trade Terminal
+    (`cappable`) can cap each good at one of `CAP_STEPS` (5–150; none by default). `storeCap` is never under the store's
+    own supply order; `storeTakes` needs room under it (`capRoom`; `storeWants` is the old test without it), `assignHaul`
+    never loads past it, `keepOf` keeps what a far store stocks automatically under it, and `dispatch` step 5 sends what
+    is over on to other storage.
+  - *Garrison supply orders* (`GARRISON_KEEP`, `garrisonKeep`, `garKeep`): an Outpost (20 Ammo), Bunker (12) or Keep (40
+    Ammo, 15 Crystal) takes `ORDERS.keep` for those goods only (`setKeep` refuses others); `needsOf` asks for the order
+    on top of what its warbots ask for. A Fuel Tank already had *Keep at least*.
+  - *Why short?* (`whyShort`, `whyConsumer`, `starvedGood` in `js/insight.js`): a building that uses goods up (garrison,
+    gun, Fuel or Repair Station, Roadworks, Silo, a store with supply orders) says why it has none, down the supply chain
+    like *Why idle?*; with every reachable store capped, `outWhy` says so; where the carriers are busy, it suggests High.
+  - *Shortage warnings* (`starveAlertTick`, `STARVE_ALERT`): 45 s without a needed good, nothing on the way: a warning
+    with why, one a good every 5 minutes, one every 30 s. A message with a place is clickable all over with a mouse
+    (`goToAlert`: camera there, the panel of your building there open); so are Messages' Go and J.
+  - *Line traffic* (`b.ln`, `LINE`, `lineNote` in `doHaul`, `lineTick` once a second, `lineStats`): each Rail Station and
+    Depot counts goods unloaded or loaded there by a Freight Train, Road Train, Freight Truck or Tanker, a minute at a
+    time over 5 minutes, and the seconds one was on a trip to or from it; shown in its panel (`lineText`) and the
+    Economy panel's **Lines** tab (`ecLinesHTML`).
+  - *The rival* (`aiLogistics`): once it has an Ammo Plant its Keeps keep 16 Ammo (6 Crystal with a Crystal Tap) and its
+    Bunkers 6; its Fuel Tanks keep 20 Crude; a Depot 12+ tiles out holds at most 20 Ammo; a Keep or Bunker with warbots
+    in it, under 4 Ammo held and coming, with an enemy within 8 tiles, goes High (`b.aiHot`) until no enemy is near.
+  - New state (`b.cap`, `b.ln`, `b.aiHot`; and `b.keep`, `b.prio`) is hashed (`hashState`) and checked on load
+    (`checkSave`); saves without it load as before.
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`). Who carries what (see the comment above `TRUCK_MIN_DIST` in

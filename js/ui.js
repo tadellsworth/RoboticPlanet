@@ -8034,6 +8034,16 @@ function bannerMissionHint() {
 }
 
 /** A Rail Station's place on its line, what it stocks automatically, and its conveyors (panel text). */
+/** A Rail Station's or Depot's line traffic in words (lineStats, LINE): goods a minute, and how busy its vehicles are. */
+function lineText(b) {
+  const L = lineStats(b), by = BDEFS[b.type].station ? 'train or truck' : 'Road Train or truck';
+  if (!L || L.secs < 30 || (!L.perMin && !L.busy)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
+  const m = L.perMin >= 10 ? Math.round(L.perMin) : Math.round(L.perMin * 10) / 10, pc = Math.round(L.busy * 100);
+  const span = L.secs >= 90 ? `last ${Math.round(L.secs / 60)} minutes` : 'last minute';
+  return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time.` +
+    (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '');
+}
+
 function railStatusText(b) {
   const linked = S.buildings.filter((s) => s !== b && !s.dead && s.owner === b.owner && s.built && BDEFS[s.type].station && !BDEFS[s.type].terminal && railLinked(s, b));
   const trains = S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].rail && trainAt(u, b)).length;
@@ -8563,7 +8573,7 @@ function openBuildingSheet(b) {
   const roadFirst = mine && b.unlinked && needsRoad(b);
   let html = `<div class="sheet-title"><img src="${iconFor(b.type, b.owner)}" alt=""><div><h3>${def.name}</h3>
     <div class="owner"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${ownerLabel(b.owner)}</div>${b.type === 'lander' ? `<div class="flavor clock">${ARRIVAL_CLOCK}</div>` : ''}</div></div>
-    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && def.inp && !def.pump ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${mine ? '<div id="sh-fix"></div>' : ''}`;
+    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${mine ? '<div id="sh-fix"></div>' : ''}`;
   if (mine) {
     if (def.airfield && b.built && b.owner === ME) html += airfieldSection(b); // its planes and air drops first
     if (def.pad && b.built) html += padSection(b); // (a Launch Pad's craft: js/space-ui.js)
@@ -8577,7 +8587,7 @@ function openBuildingSheet(b) {
       '<div class="section-label">Market board <span class="label-note">the Post\'s ledger: what each good sells for and costs</span></div><div class="board" id="sh-board"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors.
     if (def.station && !def.terminal && b.built && mine) {
-      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>
+      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div><p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-rail-hint"></p>`;
     }
@@ -8585,7 +8595,7 @@ function openBuildingSheet(b) {
     if (def.mast && b.built && mine) html += mastSection();
     // A Depot: what it stocks automatically for a Road Train to bring.
     if (b.type === 'depot' && b.built && mine) {
-      html += `<div class="section-label">Road Train supply</div><div class="status" id="sh-dauto-status"></div>
+      html += `<div class="section-label">Road Train supply</div><div class="status" id="sh-dauto-status"></div><p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-dauto-hint"></p>`;
     }
@@ -8605,8 +8615,21 @@ function openBuildingSheet(b) {
             <button class="btn" data-d="-5" aria-label="Less ${GOOD[g].name}">−5</button><button class="btn" data-d="5" aria-label="More ${GOOD[g].name}">+5</button></div>`).join('')}</div>
           ${def.tank ? '' : `<button class="btn small ghost" id="sh-keep-all">${UI.keepAll ? 'Fewer goods' : 'More goods'}</button>`}
           <p class="hint" id="sh-keep-hint"></p>`;
+        // Hold at most (b.cap, ORDERS.cap): a cap on each good, so one store doesn't hoard it. The same goods as above.
+        if (cappable(b)) html += `<div class="section-label">Hold at most <span class="label-note">the rest goes to your other storage</span></div>
+          <div class="keep-list" id="sh-cap">${goods.map((g) => `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">∞</b>
+            <button class="btn" data-d="-1" aria-label="Hold less ${GOOD[g].name}">−</button><button class="btn" data-d="1" aria-label="Hold more ${GOOD[g].name}">+</button></div>`).join('')}</div>
+          <p class="hint" id="sh-cap-hint"></p>`;
       }
       if (BDEFS[b.type].port && b.built && b.owner === ME) html += portSection(b);
+    }
+    // A garrison that isn't storage (Outpost, Bunker, Keep): supply orders for its warbots' Ammo (and a Keep's Crystal).
+    const gk = garrisonKeep(b);
+    if (gk && b.built && warOn()) {
+      html += `<div class="section-label">Supply orders <span class="label-note">stock it before a fight</span></div>
+        <div class="keep-list" id="sh-keep">${Object.keys(gk).map((g) => { const st = g === 'crystal' ? 3 : gk[g] >= 20 ? 4 : 2; return `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">–</b>
+          <button class="btn" data-d="-${st}" aria-label="Less ${GOOD[g].name}">−${st}</button><button class="btn" data-d="${st}" aria-label="More ${GOOD[g].name}">+${st}</button></div>`; }).join('')}</div>
+        <p class="hint" id="sh-keep-hint"></p>`;
     }
     // Call a worker: one of yours with a building that needs a worker and has none (a mine no one comes to).
     if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff) {
@@ -8625,7 +8648,7 @@ function openBuildingSheet(b) {
     if (b.type !== 'lander' && !(b.built && BDEFS[b.type].barrier)) {
       html += `<div class="section-label">Priority</div><div class="seg" id="sh-prio">
         <button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
-        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first; low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
+        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and Cargo Planes bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
     }
     html += airSupplySection(b);
     if (def.mil && b.built && warOn()) {
@@ -8741,6 +8764,7 @@ function openBuildingSheet(b) {
     if ($('sh-keep-all')) $('sh-keep-all').onclick = () => { UI.keepAll = !UI.keepAll; sfx('click'); openBuildingSheet(b); };
     if ($('sh-auto')) for (const btn of $('sh-auto').children) btn.onclick = () => set('autoSupply', btn.dataset.v === '1');
     if ($('sh-keep')) for (const btn of $('sh-keep').querySelectorAll('button')) btn.onclick = () => set('keep', btn.parentElement.dataset.g, +btn.dataset.d);
+    if ($('sh-cap')) for (const btn of $('sh-cap').querySelectorAll('button')) btn.onclick = () => set('cap', btn.parentElement.dataset.g, +btn.dataset.d);
     const seg = $('sh-mode');
     if (seg) for (const btn of seg.children) btn.onclick = () => set('fmode', btn.dataset.v);
     if ($('sh-orders')) renderFoundryOrders(b);
@@ -9446,13 +9470,28 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker) trucks++; // Road Trains only run to far Depots
-    $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+      : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
+    else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
       ? 'Set how much of each good to keep here, and haulers and Freight Trucks bring it from your other storage. Buildings and roads near here then draw on it.'
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? `A Cargo Plane flies them in, ${BOTS.cargoplane.carry} goods a flight (see Supply by air).`
         : b.mdFar && mdFed(b) ? 'Its Mass Driver throws them in by canister, with what the buildings round it need.'
         : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} take the runs; haulers help when they're busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
   }
+  if ($('sh-cap')) {
+    let n = 0;
+    for (const cell of $('sh-cap').children) {
+      const g = cell.dataset.g, c = b.cap && b.cap[g], have = Math.floor(b.stock[g] || 0);
+      cell.querySelector('.n').textContent = c === undefined ? '∞' : `${have}/${storeCap(b, g)}`;
+      cell.classList.toggle('on', c !== undefined);
+      cell.classList.toggle('short', c !== undefined && have > storeCap(b, g));
+      if (c !== undefined) n++;
+    }
+    $('sh-cap-hint').textContent = n ? `${n} good${n > 1 ? 's' : ''} capped: past the cap nothing more comes here, and what is over goes on to your other storage. A cap never goes below this store's own supply order. + past ${CAP_STEPS[CAP_STEPS.length - 1]}: no cap.`
+      : 'No caps: it takes all it is given (∞). − sets a cap, so one store doesn\'t hoard a good: past it the goods go to your other storage.';
+  }
+  if ($('sh-line')) $('sh-line').textContent = lineText(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
   if ($('sh-orders')) {
@@ -10769,6 +10808,15 @@ function updateNukeCard() {
  * While a game is on it is also kept (the last MSG_KEEP) for the list behind the messages button, by the goal card.
  */
 const MSG_KEEP = 20;
+/** Go to an alert's place: the camera there and, where a building of yours stands on it, its panel open. */
+function goToAlert(x, y) {
+  if (!UI.inGame || !S) return;
+  sfx('click');
+  centerOn(x + 0.5, y + 0.5);
+  const t = inMap(x, y) ? tIdx(x, y) : -1, b = t >= 0 && S.bAt[t] ? getE(S.bAt[t]) : null;
+  if (b && !b.dead && b.owner === ME && BDEFS[b.type]) openBuildingSheet(b);
+}
+
 function toast(text, kind, x, y) {
   const box = $('toasts'), where = x !== undefined && (x || y);
   if (UI.inGame && S) {
@@ -10790,10 +10838,15 @@ function toast(text, kind, x, y) {
   line.textContent = text;
   el.appendChild(line);
   if (where) {
+    // (A message with a place: click it anywhere, or Go, and the camera goes there, with the panel of your building
+    // standing there open: a shortage's building, say.)
     const go = document.createElement('button');
     go.className = 'toast-go'; go.textContent = 'Go'; go.setAttribute('aria-label', 'Go there');
-    go.onclick = () => centerOn(x + 0.5, y + 0.5);
+    go.onclick = (e) => { e.stopPropagation(); goToAlert(x, y); };
     el.appendChild(go);
+    el.classList.add('toast-at');
+    el.title = 'Click to go there';
+    el.onclick = () => goToAlert(x, y);
   }
   el.dataset.text = text;
   // A story line (the narrator's, a rival's voice) sits beside the warnings, never in their place: it doesn't count
@@ -10822,7 +10875,7 @@ function openMsgSheet() {
     (m.x >= 0 ? `<button class="btn small" data-k="${UI.msgLog.length - 1 - k}">Go</button>` : '<span></span>') + '</div>').join('');
   openSheet('msgs', 0, `<div class="sheet-title"><div><h3>Messages</h3></div></div>
     <p class="desc">The last ${UI.msgLog.length} message${UI.msgLog.length === 1 ? '' : 's'}, newest first.</p><div class="msg-list">${rows}</div>`);
-  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = UI.msgLog[+btn.dataset.k]; sfx('click'); closeSheet(); if (m) centerOn(m.x + 0.5, m.y + 0.5); };
+  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = UI.msgLog[+btn.dataset.k]; closeSheet(); if (m) goToAlert(m.x, m.y); };
 }
 
 /**
@@ -10934,7 +10987,7 @@ function uiTick(dt) {
   }
   updateMapTip();
   UI.hudT -= dt;
-  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();
 }

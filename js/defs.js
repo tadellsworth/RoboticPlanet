@@ -481,6 +481,22 @@ const BOT_BRAKE = 8;
 const BOT_CORNER = 0.6;
 const TRUCK_CORNER = 0.42;
 const KEEP_MAX = 60;
+/*
+ * Logistics (Nov 28 2026):
+ * - GARRISON_KEEP: the supply orders a garrison that is not storage takes (an Outpost, a Bunker, a Keep: ORDERS.keep,
+ *   setKeep), the most of each good. What it holds is for its own warbots (Ammo) and roof cannon (a Keep's Crystal),
+ *   on top of what it asks for anyway (needsOf): stocked before a fight, it holds out longer.
+ * - CAP_STEPS: the steps of a store's "Hold at most" (b.cap, ORDERS.cap): goods past the cap go to other storage
+ *   (dispatch step 5) and nothing more is brought (storeTakes). No cap (the default) is today's behaviour.
+ * - LINE: a Rail Station's or Depot's bulk traffic (b.ln, lineNote/lineTick): goods carried in and out by Freight
+ *   Train, Road Train and Freight Truck in each of the last `mins` minutes, and the seconds a vehicle was at work on it.
+ * - STARVE_ALERT: a building of yours that has held none of a good it needs, with none on the way, for `after` seconds
+ *   gets a warning you can click (js/insight.js), each at most every `every` seconds, any at most every `gap`.
+ */
+const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 } };
+const CAP_STEPS = [5, 10, 20, 40, 80, 150];
+const LINE = { mins: 5 };
+const STARVE_ALERT = { after: 45, every: 300, gap: 30 };
 
 /*
  * Roads are the backbone. Haulers (the only bots that carry goods) can't leave the road; a hauler
