@@ -759,7 +759,7 @@ const MISSIONS = [
       'Lighter ground is higher. Robots can\'t climb a cliff; where it is one level high, a <b>Ramp</b> cuts a slope.',
       'Drag a road over water (or a chasm) and it is a <b>bridge</b>; into rock, a <b>tunnel</b>. Both cost more.',
       'Route to (Z) plans the cheapest way, Ramps and bridges included, but only to ground your bots can reach.',
-      'Other planets: tides on Tidal flats, fords on River delta, a quake on Fault line, lava on Volcano.',
+      'Other planets: tides on Tidal flats, fords on River delta, arches over the Rift, lava on Volcano.',
     ],
     mode: 'colony', seed: 5303, size: 1, rough: 2, rich: 3, biome: 'alien', shape: 0, limit: [0, 0, 20],
     layout(m, W) {
@@ -2822,15 +2822,15 @@ const MISSIONS = [
   },
   {
     id: 'descent', name: 'Final Descent', chapter: 'War',
-    brief: 'A maze of canyons and a seasoned rival. Use everything you have learned, and take to the air.',
+    brief: 'Deep canyons and a seasoned rival. Use everything you have learned, and take to the air.',
     intro: [
-      'The last landing: narrow canyons, long routes and a seasoned rival.',
+      'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
       'Then free play: Domination, Uplinks, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
-    mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: 16, style: 'balanced',
+    mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)
     rival: ['easy', 'normal', 'normal'], rivalBonus: [0, 0, 4], limit: [0, 0, 60],
     setup(S) { kit(S, [...KIT8, 'armory'], 4); }, // (the colony so far, with Supply Lines' Ammo Plant: warbots and bombers run on Ammo)
     goals: [

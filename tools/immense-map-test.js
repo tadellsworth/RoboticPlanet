@@ -14,6 +14,7 @@ const result = host(`
   let layouts = 0;
   for (let shape = 0; shape < SHAPE_PRESETS.length; shape++) {
     const sh = SHAPE_PRESETS[shape];
+    if (sh.removed) continue; // (a removed map type)
     for (let players = minPlayers(shape); players <= maxPlayers(shape); players++) {
       if (!playersFit(shape, players)) continue; // (Hollowgate takes two or four colonies, never three: snapPlayers)
       for (const teams of players === 4 ? [false, true] : [false]) {
@@ -84,7 +85,7 @@ const result = host(`
   assert.deepEqual(mapDims({ size: PLANETARY_SIZE, shape: 0, players: 2 }), { W: 120, H: 168 });
   let planetary = 0;
   for (let shape = 0; shape < SHAPE_PRESETS.length; shape++) {
-    if (minPlayers(shape) > 2) continue;
+    if (minPlayers(shape) > 2 || SHAPE_PRESETS[shape].removed) continue;
     for (const seed of [11, 21]) {
       newGame({ size: PLANETARY_SIZE, shape, players: 2, seed });
       const immense = mapDims({ size: IMMENSE_SIZE, shape, players: 2 });

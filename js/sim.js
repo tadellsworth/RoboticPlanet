@@ -14374,7 +14374,7 @@ function lavaImpact(V, b) {
   if (isMe(S.owner[t])) sfx('boom', b.x1, b.y1);
 }
 
-/* Fault line: warnings, tremors, then the earthquake opens the fault (see QUAKE). */
+/* Fault line (a removed map: only saves made on it have a fault): warnings, tremors, then the earthquake opens the fault (see QUAKE). */
 function updateQuake() {
   const Q = S.quake;
   if (Q.warned < 1 && S.time >= Q.at - QUAKE.warn[0]) {

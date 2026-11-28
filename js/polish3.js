@@ -31,7 +31,7 @@ function dailyHash(s) {
   return h >>> 0;
 }
 /** The map types a Daily Planet can be on: any that takes two or three colonies (not the 2 vs 2 ones). */
-function dailyShapes() { return SHAPE_PRESETS.map((s, k) => k).filter((k) => minPlayers(k) <= 3 && !SHAPE_PRESETS[k].teamDefault && !SHAPE_PRESETS[k].twin); }
+function dailyShapes() { return SHAPE_PRESETS.map((s, k) => k).filter((k) => shapeLive(k) && minPlayers(k) <= 3 && !SHAPE_PRESETS[k].teamDefault && !SHAPE_PRESETS[k].twin); }
 /**
  * The day's game: the options startNewGame takes, all from the date. Versus on Normal, one or two computer rivals,
  * the map type, biome, ground, resources and doctrines picked by the date's hash; no challenge modifiers.

@@ -273,7 +273,7 @@ const api = new Function('sfx', 'PROGRESS', source + `
 
 const results = [];
 let failures = 0;
-const pick = api.SHAPE_PRESETS.map((p, k) => [p, k]).filter(([p]) => !only || (only[0] === '=' ? p.name === only.slice(1) : p.name.toLowerCase().includes(only.toLowerCase())));
+const pick = api.SHAPE_PRESETS.map((p, k) => [p, k]).filter(([p]) => !p.removed).filter(([p]) => !only || (only[0] === '=' ? p.name === only.slice(1) : p.name.toLowerCase().includes(only.toLowerCase())));
 for (const [preset, shape] of pick) {
   const row = { map: preset.name, cases: [], ai: [] };
   for (let players = api.minPlayers(shape); players <= api.maxPlayers(shape); players++) {

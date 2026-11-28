@@ -511,6 +511,7 @@ function pauseSwitch(id, on) {
 function checkMenuSettings() {
   const m = UI.menu, ok = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
   if (!ok(m.shape, SHAPE_PRESETS.length)) m.shape = 0;
+  else m.shape = liveShape(m.shape); // (a removed map type: the one standing in for it)
   if (!ok(m.biome || 0, BIOME_ORDER.length) || !biomeAllowed(BIOME_ORDER[m.biome || 0], m.shapeRnd ? -1 : m.shape || 0)) m.biome = 0;
   if (!BIOME_ORDER.includes(m.biome2)) m.biome2 = null;
   if (!ok(m.rough, TERRAIN_PRESETS.length)) m.rough = DEFAULT_ROUGH;
@@ -1505,7 +1506,7 @@ function openPicker(kind, ctx = menuPickCtx()) {
     const text = (name, badges, blurb) => `<canvas class="pc-thumb" aria-hidden="true"></canvas><span class="pc-text"><span class="pc-name">${name}</span>${badges ? `<span class="pc-badges">${badges}</span>` : ''}<span class="pc-blurb">${blurb}</span></span>`;
     h += `<div class="pgrid">${card('rnd', m.shapeRnd, text('Random', '', want > 2 ? `One of the map types with room for ${want === 4 ? 'four' : 'three'}, picked when you land.` : 'Any map type, picked when you land.'), 'rnd')}</div>`;
     const groups = MAP_GROUPS.map((g) => ({ ...g, list: [] })), other = { key: '', name: 'More', list: [] };
-    SHAPE_PRESETS.forEach((P, i) => (groups.find((g) => g.key === P.group) || other).list.push(i));
+    SHAPE_PRESETS.forEach((P, i) => { if (!P.removed) (groups.find((g) => g.key === P.group) || other).list.push(i); });
     for (const g of groups.concat(other)) {
       if (!g.list.length) continue;
       h += `<section class="pgroup" aria-label="${g.name}"><h3>${g.name}</h3><div class="pgrid">` + g.list.map((i) => {
@@ -1598,7 +1599,7 @@ function pickerKey(e) {
 
 /** A map type at random with room for `want` players (Random, in Custom Game and Observer mode). */
 function randomShape(want) {
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => playersFit(i, want));
+  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && playersFit(i, want));
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {
@@ -1832,14 +1833,6 @@ function drawShapeThumb(cv, P) {
     }
     for (let k = 0; k < 5; k++) { ctx.fillStyle = THUMB.res[k % 3 + 1]; const [u, v] = polar(k * 1.3, 0.08); ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * 0.028), 0, 7); ctx.fill(); }
     marks = [0, 1, 2].map((k) => polar(third(k), 0.33)); crags = 0;
-  } else if (P.pinwheel) {
-    for (let k = 0; k < 4; k++) {
-      const pts = [];
-      for (let r = 0.1; r <= 0.43; r += 0.03) { const f = Math.max(0, Math.min(1, (0.3 - r) / 0.2)); pts.push(polar(Math.PI + (k * Math.PI) / 2 - 1.2 * f * f * (3 - 2 * f), r)); }
-      line(pts, THUMB.rock, Math.max(2, U * 0.07));
-    }
-    ctx.beginPath(); ctx.arc(X(0.5), Y(0.5), U * 0.09, 0, 7); ctx.fillStyle = THUMB.hi; ctx.fill();
-    marks = [[0.22, 0.78], [0.22, 0.22], [0.78, 0.22], [0.78, 0.78]]; crags = 0;
   } else if (P.isles4) {
     ctx.fillStyle = THUMB.water; ctx.fillRect(x0, y0, mw, mh);
     const isle = (u, v, r) => { blob(u, v, r * 1.12, r * 1.12, THUMB.waterHi); s -= 2; blob(u, v, r, r, THUMB.ground); };
@@ -1897,11 +1890,6 @@ function drawShapeThumb(cv, P) {
     ctx.fillStyle = THUMB.floor; ctx.fill(); ctx.strokeStyle = THUMB.rockHi; ctx.lineWidth = Math.max(1, U * 0.02); ctx.stroke();
     for (const u of [0.22, 0.78]) line([[u, 0.42], [u, 0.58]], THUMB.hi, Math.max(2, U * 0.06));
     crags = 0;
-  }
-  if (P.fault) {
-    const pts = jag(0.4, 0.6, 10, 0.035);
-    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); pts.forEach(([u, v]) => ctx.lineTo(X(u), Y(v))); ctx.lineTo(X(1), Y(0)); ctx.closePath(); ctx.fillStyle = 'rgba(60,30,18,0.3)'; ctx.fill();
-    line(pts, '#2a1a14', Math.max(1.5, U * 0.04)); line(pts.map(([u, v]) => [u, v + 0.012]), THUMB.hi, Math.max(0.8, U * 0.015));
   }
   if (P.delta) {
     const lw = Math.max(1.5, U * 0.06);
@@ -1983,29 +1971,9 @@ function drawShapeThumb(cv, P) {
     }
     crags = 0;
   }
-  if (P.maze) {
-    // A labyrinth carved from a grid (the same every time for this map type).
-    const cw = 5, ch = Math.max(5, Math.round(cw / a)), seen = new Uint8Array(cw * ch), walls = [];
-    const open = new Set(), stack = [Math.floor(cw / 2) + (ch - 1) * cw];
-    seen[stack[0]] = 1;
-    while (stack.length) {
-      const c = stack[stack.length - 1], cx = c % cw, cy = (c / cw) | 0;
-      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < cw && y < ch && !seen[y * cw + x]);
-      if (!nb.length) { stack.pop(); continue; }
-      const [nx, ny] = nb[Math.floor(rnd() * nb.length)], n = ny * cw + nx;
-      seen[n] = 1; open.add(Math.min(c, n) + ':' + Math.max(c, n)); stack.push(n);
-    }
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-      const c = y * cw + x;
-      if (x < cw - 1 && !open.has(c + ':' + (c + 1))) walls.push([[(x + 1) / cw, y / ch], [(x + 1) / cw, (y + 1) / ch]]);
-      if (y < ch - 1 && !open.has(c + ':' + (c + cw))) walls.push([[x / cw, (y + 1) / ch], [(x + 1) / cw, (y + 1) / ch]]);
-    }
-    for (const wl of walls) line(wl, THUMB.rock, Math.max(1.5, (U / cw) * 0.35));
-    crags = 0;
-  }
   for (let k = 0; k < crags; k++) blob(0.15 + rnd() * 0.7, 0.55 + rnd() * 0.2, 0.06, 0.035, THUMB.rock, THUMB.rockHi, true);
   // A few resource fields, and the bases.
-  if (!P.maze && !P.sky && !P.hollow && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
+  if (!P.sky && !P.hollow && !P.asteroids && !P.orbital && !P.graveyard && !P.vfleet && !P.caves && !marks) for (let k = 0; k < 3; k++) { const u = 0.15 + rnd() * 0.7, v = 0.6 + rnd() * 0.12; ctx.fillStyle = THUMB.res[k % 4]; for (const [uu, vv] of [[u, v], [1 - u, 1 - v]]) { ctx.beginPath(); ctx.arc(X(uu), Y(vv), Math.max(1, U * 0.03), 0, 7); ctx.fill(); } }
   const bs = Math.max(3, U * (marks ? 0.085 : 0.1));
   for (const [k, [u, v]] of (marks || [[0.5, 0.88], [0.5, 0.12]]).entries()) {
     ctx.fillStyle = marks ? PLAYER_COLORS[k] : k ? PLAYER_COLORS[1] : PLAYER_COLORS[ME]; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, bs * 0.18);
@@ -2118,7 +2086,7 @@ function menuShownShape() { const pair = mpHordePair(); return pair === null ? U
 function previewSettings() {
   const m = UI.menu, mode = m.mode !== 'versus' ? 'colony' : 'versus';
   const st = { size: clamp(menuSize(), 0, SIZE_PRESETS.length - 1), rough: clamp(m.rough ?? DEFAULT_ROUGH, 0, TERRAIN_PRESETS.length - 1), rich: clamp(m.rich ?? DEFAULT_RICH, 0, RESOURCE_PRESETS.length - 1) };
-  st.shape = clamp(m.shape || 0, 0, SHAPE_PRESETS.length - 1);
+  st.shape = liveShape(clamp(m.shape || 0, 0, SHAPE_PRESETS.length - 1));
   st.players = playerCount(mode, st.shape, m.players);
   // Horde in the multiplayer settings: the map the co-op game will be played on. Side by side (the default once a partner
   // is in, and before anyone has joined) is Long Haul 2v2 with four places; a partner tapped to share the host's colony
@@ -3909,7 +3877,7 @@ const PLANETS_KEY = 'terrafall.planets', PLANETS_MAX = 40;
 function planetOk(p) {
   const fits = (v, list) => v == null || (Number.isInteger(v) && v >= 0 && v < list.length);
   return !!p && typeof p === 'object' && Number.isFinite(p.seed) && (p.players == null || (Number.isInteger(p.players) && p.players >= 2 && p.players <= 4)) &&
-    fits(p.shape, SHAPE_PRESETS) && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
+    fits(p.shape, SHAPE_PRESETS) && !SHAPE_PRESETS[p.shape || 0].removed && fits(p.size, SIZE_PRESETS) && fits(p.rough, TERRAIN_PRESETS) && fits(p.rich, RESOURCE_PRESETS) && fits(p.biome, BIOME_ORDER) &&
     (p.biome2 == null || secondBiomeAllowed(p.biome2, BIOME_ORDER[p.biome || 0], p.size, p.shape || 0));
 }
 function savedPlanets() {

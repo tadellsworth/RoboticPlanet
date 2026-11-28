@@ -1391,8 +1391,8 @@ function contFromFile(text) {
 
 /** Each region's map types for its battles (SHAPE_PRESETS indices): CONTINGENCY.md, Battles. */
 const CONT_REGION_SHAPES = {
-  rust: [0, 4, 16], green: [0, 11, 2], ember: [0, 5, 7], grass: [0, 1, 10], black: [13, 11], polar: [0, 8, 2],
-  cinder: [14, 15], steam: [9, 5], shoals: [3], bloom: [0, 6, 7], hollow: [23], argos: [4, 0],
+  rust: [0, 4, 2], green: [0, 11, 2], ember: [0, 5, 7], grass: [0, 1, 10], black: [13, 11], polar: [0, 8, 2],
+  cinder: [14, 7], steam: [9, 5], shoals: [3], bloom: [0, 6, 7], hollow: [23], argos: [4, 0],
 };
 /** Battle b as a new game's setup: the ground, the size, the cap, the victory, who sits where and with what. */
 function contBattleSetup(run, b) {

@@ -372,7 +372,7 @@ function generateMap(seed, W, H, cfg) {
     field(ccx - 8, ccy + 2.5, 1.6, R_ORE, 0.85, true);
     field(ccx - 2.5, ccy + 8, 1.4, R_CRYSTAL, 0.85, true);
   } else if (quad) {
-    // (By the plaza; Pinwheel and Four Isles lay their own fields over the middle.)
+    // (By the plaza; Four Isles lays its own fields over the middle.)
     field(ccx - 7, ccy + 3.5, 1.6, R_ORE, 0.85, true);
     field(ccx - 3.5, ccy + 7, 1.4, R_CRYSTAL, 0.85, true);
   } else if (h4) {
@@ -621,11 +621,12 @@ function generateMap(seed, W, H, cfg) {
   let links = [];
   const wall = new Uint8Array(N);
   // Tiles with something special about them (returned with the map): lava (water you can't sail),
-  // fords (shallow water bots can wade), tidal flats (sea at high tide, sand at low tide) and the
-  // fault (ground until the earthquake opens it). Each is set with its twin.
-  const lavaA = new Uint8Array(N), fordA = new Uint8Array(N), tidalA = new Uint8Array(N), faultA = new Uint8Array(N);
+  // fords (shallow water bots can wade) and tidal flats (sea at high tide, sand at low tide). Each is set with its twin.
+  // (The fault, ground until an earthquake opened it, came only with Fault line: removed, so a new map never has one;
+  // S.fault lives on in saves from before.)
+  const lavaA = new Uint8Array(N), fordA = new Uint8Array(N), tidalA = new Uint8Array(N);
   const flag = (arr, t, v = 1) => { for (const u of orbit(t)) arr[u] = v; };
-  let volcanoAt = null, faultInfo = null;
+  let volcanoAt = null;
   const nearBase = (i, j, r) => bases.some((b) => dist2(i, j, b.x, b.y) <= r * r);
   const put = (t, kind, lv, fixed) => {
     for (const u of orbit(t)) {
@@ -814,28 +815,6 @@ function generateMap(seed, W, H, cfg) {
     crossOpen();
     crossPlaza(cr);
     links = [[hw - 1, hw], [hw - 1, H - 2], [1, hw]]; // the plaza, and the outer ends of the arms either side
-  };
-  // Pinwheel (three or four): four curved ridges sweep out from a plaza in the middle, one between each pair
-  // of neighbouring quarters. Each ends a few tiles short of the edge (the way round to the next colony) and,
-  // near the plaza, curls round toward the next quarter, so the way from a colony to the plaza bends that
-  // way. Drawn once (the ridge between this quarter and the one above) and laid on the others by put.
-  const pinwheelShape = () => {
-    const cr = makeRng(seed ^ 0x9177e3), sP = seed * 47 + 13, rP = Math.sqrt(31), rb = dist(bx, by, ccx, ccy);
-    const sweep = -1.2, rFlat = Math.max(rP + 6, rb * 0.85), rEnd = hw - 0.5 - Math.max(4, Math.round(qc * 0.4));
-    for (let r = rP + 0.8; r <= rEnd; r += 0.25) {
-      const f = clamp((rFlat - r) / (rFlat - rP), 0, 1), a = Math.PI + sweep * f * f * (3 - 2 * f);
-      const x = ccx + dcos(a) * r, y = ccy + dsin(a) * r, w = 1.35 + 0.9 * fbm(r / 2.5, 3.5, sP, 2);
-      for (let j = Math.floor(y - w); j <= Math.ceil(y + w); j++) for (let i = Math.floor(x - w); i <= Math.ceil(x + w); i++) {
-        if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || dist2(i, j, x, y) > w * w || nearBase(i, j, 8.5)) continue;
-        put(id(i, j), T_ROCK, undefined, true);
-      }
-    }
-    // The plaza, with Oil, Ore and Crystal round its rim (as on Crossroads).
-    for (let j = hw; j < H; j++) for (let i = 0; i < hw; i++) if (dist2(i, j, ccx, ccy) <= 31) put(id(i, j), T_GROUND, baseLevel);
-    stampRes(cr, ccx - 3.4, ccy + 3.4, 0.95, R_OIL, 0.9);
-    stampRes(cr, ccx - 4.6, ccy + 1.1, 1.05, R_ORE, 0.85);
-    stampRes(cr, ccx - 1.1, ccy + 4.6, 1.05, R_CRYSTAL, 0.85);
-    links = [[hw - 1, hw], [2, hw], [hw - 1, H - 3]]; // the plaza, and round the outer ends of both ridges
   };
   // Four Isles: the island in the middle holds the riches (the Trade Post lands there too).
   const isles4Shape = () => {
@@ -1070,86 +1049,6 @@ function generateMap(seed, W, H, cfg) {
     volcanoAt = { x: ccx + 0.5, y: ccy + 0.5, r: rS, crater: rC };
     links = [[2, half], [W - 3, half]];
   };
-  // Fault line: a jagged crack across the middle of the planet. It's plain ground at first (a faint scar
-  // marks it); an earthquake later opens it into a chasm (see updateQuake), all but a couple of rock
-  // arches. The band along it is kept level so both sides stay joined to their arches afterwards.
-  const faultShape = () => {
-    const cr = makeRng(seed ^ 0xa1b2c3), c = (W - 1) / 2, P = W * (0.85 + cr() * 0.3), ph = cr() < 0.5 ? 1 : -1;
-    const f = (i) => ph * (3.2 * dsin((2 * Math.PI * (i - c)) / P) + 0.9 * dsin((2 * Math.PI * (i - c)) / 5.3));
-    const hw = (i) => 1.15 + 0.45 * Math.abs(dsin((i - c) * 0.37));
-    const ax = Math.round(W * (0.2 + cr() * 0.08));
-    const arch = (i) => i === ax || i === ax + 1 || i === W - 1 - ax || i === W - 2 - ax;
-    for (let j = half; j < H; j++) for (let i = 0; i < W; i++) {
-      const d = Math.abs(j + 0.5 - half - f(i)), t = id(i, j);
-      if (d <= hw(i)) { put(t, T_GROUND, baseLevel, !arch(i)); if (!arch(i)) flag(faultA, t); }
-      else if (d <= hw(i) + 3 && terrain[t] === T_GROUND) for (const u of [t, mir(t)]) elev[u] = baseLevel;
-    }
-    // ...and the same for the rows above the middle (the twin of each is set as it goes).
-    for (let j = 0; j < half; j++) for (let i = 0; i < W; i++) {
-      const d = Math.abs(j + 0.5 - half - f(i)), t = id(i, j);
-      if (d <= hw(i)) { put(t, T_GROUND, baseLevel, !arch(i)); if (!arch(i)) flag(faultA, t); }
-      else if (d <= hw(i) + 3 && terrain[t] === T_GROUND) for (const u of [t, mir(t)]) elev[u] = baseLevel;
-    }
-    const below = (i) => Math.min(H - 2, Math.round(half + f(i) + hw(i) + 1.5));
-    links = [[ax, below(ax)], [W - 1 - ax, below(W - 1 - ax)]];
-    faultInfo = { f, hw, arches: [ax, W - 2 - ax] };
-  };
-  // Canyon maze: the land between the bases is a labyrinth of narrow canyons cut through rock, with a
-  // few loops and plenty of dead ends, each holding something worth the trip. Two ways (and their
-  // twins) lead through the middle. Tunnels can cut through a wall, at a price.
-  const mazeShape = () => {
-    const cr = makeRng(seed ^ 0x7c8d55), cw = W >= 44 ? 3 : 2, cell = cw + 1;
-    const cols = Math.floor((W - 1) / cell), x0 = Math.floor((W - (cols * cell - 1)) / 2);
-    const rows = Math.floor((H - 1 - (half + 1)) / cell);
-    const cx = (c) => x0 + c * cell, cy = (r) => half + 1 + r * cell, home = 8.5;
-    for (let j = half; j < H; j++) for (let i = 0; i < W; i++) if (!nearBase(i, j, home)) put(id(i, j), T_ROCK, undefined, true);
-    const open = (i, j) => { if (i >= 0 && j >= half && i < W && j < H) put(id(i, j), T_GROUND, baseLevel); };
-    const room = (c, r) => { for (let j = 0; j < cw; j++) for (let i = 0; i < cw; i++) open(cx(c) + i, cy(r) + j); };
-    const doors = new Uint8Array(cols * rows); // bit 1: east, 2: south (the wall between it and that neighbour is open)
-    const seen = new Uint8Array(cols * rows), stack = [];
-    const startC = clamp(Math.floor((bx - x0) / cell), 0, cols - 1), startR = rows - 1;
-    stack.push(startR * cols + startC); seen[startR * cols + startC] = 1;
-    while (stack.length) {
-      const k = stack[stack.length - 1], c = k % cols, r = (k / cols) | 0;
-      const nb = [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows && !seen[b * cols + a]);
-      if (!nb.length) { stack.pop(); continue; }
-      const [a, b] = nb[Math.floor(cr() * nb.length)], n = b * cols + a;
-      if (a > c) doors[k] |= 1; else if (a < c) doors[n] |= 1; else if (b > r) doors[k] |= 2; else doors[n] |= 2;
-      seen[n] = 1; stack.push(n);
-    }
-    // A few extra openings so there's more than one way round.
-    for (let k = 0; k < cols * rows; k++) { if (cr() < 0.1 && k % cols < cols - 1) doors[k] |= 1; if (cr() < 0.08 && ((k / cols) | 0) < rows - 1) doors[k] |= 2; }
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      room(c, r);
-      const k = r * cols + c;
-      if (doors[k] & 1) for (let j = 0; j < cw; j++) open(cx(c) + cw, cy(r) + j);
-      if (doors[k] & 2) for (let i = 0; i < cw; i++) open(cx(c) + i, cy(r) + cw);
-    }
-    // The ways through the middle: two cells' columns (each with its twin) open across the middle line.
-    const cA = clamp(Math.round(cols * (0.18 + cr() * 0.1)), 0, cols - 1);
-    for (const c of [cA, cols - 1 - cA]) for (let i = 0; i < cw; i++) open(cx(c) + i, half);
-    // Dead ends (one way in), away from the base, hold the riches.
-    const kinds = [R_ORE, R_CRYSTAL, R_BOULDER, R_OIL, R_ORE, F_FERTILE, R_CRYSTAL, R_STALK];
-    let n = 0;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const k = r * cols + c;
-      let ways = 0;
-      if (doors[k] & 1) ways++;
-      if (doors[k] & 2) ways++;
-      if (c > 0 && doors[k - 1] & 1) ways++;
-      if (r > 0 && doors[k - cols] & 2) ways++;
-      if (r === 0 && (c === cA || c === cols - 1 - cA)) ways++;
-      const mx = cx(c) + (cw - 1) / 2, my = cy(r) + (cw - 1) / 2;
-      if (ways !== 1 || nearBase(mx, my, home + 3)) continue;
-      const type = cfg.nuke && n % 7 === 6 ? R_URANIUM : kinds[n % kinds.length];
-      stampRes(cr, mx, my, type === R_URANIUM ? 0.5 : cw * 0.55, type, 0.9);
-      n++;
-    }
-    // A starter set in each base's clearing, which otherwise holds next to nothing: a stalk grove (Fiber for the
-    // Smelters), Ore, Crystal and boulders, a few tiles out.
-    for (const [dx, dy, rad, type] of [[-5, -2, 1.6, R_STALK], [5, -2, 1.4, R_ORE], [-4.5, 3, 1.2, R_CRYSTAL], [4.5, 3, 1.4, R_BOULDER]]) stampRes(cr, bx + dx, by + dy, rad, type, 0.85);
-    links = [[cx(cA), half], [cx(cols - 1 - cA), half]];
-  };
   // The cheapest way by land from the base to (tx, ty) on the bottom half, round the shape's barrier,
   // opened up two tiles wide where it isn't ground (a ford, a cut through crags); a long way round on
   // open ground is preferred to cutting more than a tile or two.
@@ -1189,8 +1088,7 @@ function generateMap(seed, W, H, cfg) {
     if (h4) haul4Shape();
     else if (quad) {
       if (SH.twin || SH.city || SH.walker || SH.dam || SH.std4) return; // (Twin Valleys: its spine is laid later, after the turns: see below; Passenger Town: the town is; the Walking Factory: its yard is; The Dam: damShape)
-      if (SH.pinwheel) pinwheelShape();
-      else if (SH.isles4) isles4Shape();
+      if (SH.isles4) isles4Shape();
       else crossShape4();
     }
     else if (np !== 2) return;
@@ -1202,8 +1100,6 @@ function generateMap(seed, W, H, cfg) {
     else if (SH.lakes) lakesShape();
     else if (SH.delta) deltaShape();
     else if (SH.volcano) volcanoShape();
-    else if (SH.fault) faultShape();
-    else if (SH.maze) mazeShape();
     else return;
     for (const [x, y] of links) linkBase(x, y);
     symmetrize();
@@ -2021,41 +1917,6 @@ function generateMap(seed, W, H, cfg) {
       for (let k = 0; k < spots.length && have < target; k++) { res[spots[k]] = R_BOULDER; amt[spots[k]] = per; have += per; }
     }
   }
-  // Fault line: once the fault opens, each base must still reach both arches. A level way is laid from
-  // the base to each arch's near end (round the fault, never over it), cutting through crags and cliffs
-  // if it has to, with its twin from the other base to the arches' far ends.
-  if (faultInfo && np === 2) {
-    const ends = [];
-    for (const c of faultInfo.arches) {
-      let lo = -1, hi = H;
-      for (let j = 0; j < H; j++) if (Math.abs(j + 0.5 - half - faultInfo.f(c)) <= faultInfo.hw(c)) { lo = Math.max(lo, j); hi = Math.min(hi, j); }
-      if (lo >= 0) ends.push(id(c, Math.min(H - 1, lo + 1)));
-    }
-    for (const goal of ends) {
-      const start = id(bx, by), cost = new Float64Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), heap = new MinHeap();
-      cost[start] = 0; heap.push(start, 0);
-      while (heap.size) {
-        const t = heap.pop();
-        if (t === goal) break;
-        orth(t, (u) => {
-          if (faultA[u]) return;
-          const c = cost[t] + (terrain[u] === T_GROUND ? (elev[u] === baseLevel ? 1 : 4) : terrain[u] === T_ROCK ? 9 : 12);
-          if (c < cost[u]) { cost[u] = c; from[u] = t; heap.push(u, c); }
-        });
-      }
-      if (from[goal] < 0) continue;
-      for (let t = goal; t >= 0; t = from[t]) {
-        for (const u of [t, mir(t)]) { terrain[u] = T_GROUND; elev[u] = baseLevel; ramp[u] = 0; res[u] = R_NONE; amt[u] = 0; fert[u] = 0; }
-        if (t === start) break;
-      }
-    }
-    // The arches themselves: level ground.
-    for (const c of faultInfo.arches) for (const i of [c, c + 1]) for (let j = 0; j < H; j++) {
-      if (Math.abs(j + 0.5 - half - faultInfo.f(i)) > faultInfo.hw(i) + 1) continue;
-      const t = id(i, j);
-      if (!faultA[t]) for (const u of [t, mir(t)]) { terrain[u] = T_GROUND; elev[u] = baseLevel; ramp[u] = 0; res[u] = R_NONE; }
-    }
-  }
   // Tidal flats: sandbars join the islands, laid like the cheapest set of links that joins them all
   // (shortest first), each 2 tiles wide and laid with its twin. They're sea at high tide and sand at low
   // tide (see updateTide); nothing can be built on them.
@@ -2112,7 +1973,6 @@ function generateMap(seed, W, H, cfg) {
   for (let t = 0; t < N; t++) {
     if (terrain[t] !== T_GROUND) fert[t] = 0;
     if (terrain[t] !== T_WATER) { lavaA[t] = 0; fordA[t] = 0; tidalA[t] = 0; }
-    if (faultA[t] && terrain[t] === T_GROUND) { res[t] = R_NONE; amt[t] = 0; fert[t] = 0; }
   }
   // Lava rivers and fords sit level with their banks.
   for (let t = 0; t < N; t++) {
@@ -2129,7 +1989,7 @@ function generateMap(seed, W, H, cfg) {
   const any = (arr) => { for (let t = 0; t < N; t++) if (arr[t]) return arr; return null; };
   const out = {
     terrain, res, amt, grow, elev, ramp, fert, bases: spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
-    lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: any(faultA), volcano: volcanoAt,
+    lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
   };
   if (SH.dam) damShape(out, seed, W, H, cfg); // (The Dam: the shelf, the reservoirs and their dams, laid over the flat land)
   return out;
@@ -3980,7 +3840,7 @@ function newGame(opts) {
   };
   // (Horde co-op side by side, horde.pair: two colonies, allies at the south end of Long Haul 2v2, the Maw at the north.)
   const pair = !!(horde && horde.pair);
-  settings.shape = horde ? hordeShape(pair) : clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1);
+  settings.shape = horde ? hordeShape(pair) : liveShape(clamp(opts.shape ?? 0, 0, SHAPE_PRESETS.length - 1)); // (a removed map type: the one standing in for it)
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
@@ -4151,7 +4011,7 @@ function newGame(opts) {
 
 /**
  * The starter fields' floor, once every layer of the map is down (generateMap's floorField lays it; a later layer can cut
- * a starter field again: Canyon maze's walls, the Walking Factory's yard, Passenger Town's streets). First, the Ore and
+ * a starter field again: the Walking Factory's yard, Passenger Town's streets). First, the Ore and
  * Crystal that the town or the yard cut within HOME_CUT_R tiles of a Command Base (`pre`, `preAmt`: the map before them;
  * Passenger Town's streets run over a colony's second fields, out in front of its base) are laid again just outside, as
  * many tiles as rich, round the free tiles nearest where they lay. Then each colony's home, within HOME_FIELD_R tiles of
@@ -4224,7 +4084,7 @@ function homeFieldFloor(bases, st, pre, preAmt) {
       }
     }
     // Fuel at home (HOME_OIL): an oil seep the colony walks to within HOME_OIL.r tiles. Short of one (the map's own
-    // features covered the fields beyond and in the middle: a massif, the town, the yard, maze walls), a seep of
+    // features covered the fields beyond and in the middle: a massif, the town, the yard), a seep of
     // HOME_OIL.tiles is laid HOME_OIL.near to far tiles out, on open ground this colony walks to, each twin on ground its
     // own colony walks to (the same spot on every side).
     const reach = walkFrom(b);

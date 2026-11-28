@@ -7,6 +7,17 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Removed maps (Nov 28 2026)
+
+Removed at the owner's request (Nov 28 2026): Fault Line, Canyon Maze, Pinwheel (never played). Their slots in
+`SHAPE_PRESETS` stay (marked `removed`, with a stand-in: Rift, Chokepoint, Crossroads), because saves, saved planets,
+multiplayer and the Contingency store a map type as its index; they are gone from the map picker, Random, the Daily
+Planet and Survey complete, and their generators are gone. **Old saves on them still load and play on** (a save holds the
+whole map; Fault Line's earthquake still runs from the save). A new game, rematch or remembered setting asking for one
+gets its stand-in; a saved planet on one is left out of Saved planets. Final Descent (the last mission) moved from Canyon
+Maze to Grand Canyon; the Contingency's Rust battles use Chokepoint instead of Canyon Maze, the Cinderlands' Rift instead
+of Fault Line. (The lava note below about Fault Line is moot now.)
+
 ## Queued: the owner's logistics plan (Nov 28 2026)
 
 In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbots as a foothold, Void Fleet Crystal):

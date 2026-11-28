@@ -122,6 +122,7 @@ const check = new Function('assert', 'sfx', source + `
   }
 
   for (const [shape, preset] of SHAPE_PRESETS.entries()) {
+    if (preset.removed) continue; // (a removed map type: a new game gets its stand-in, tested as itself)
     for (let players = minPlayers(shape); players <= maxPlayers(shape); players++) {
       if (!playersFit(shape, players)) continue; // (Hollowgate: two or four colonies, never three)
       for (let size = 0; size < SIZE_PRESETS.length; size++) {

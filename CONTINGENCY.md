@@ -92,8 +92,8 @@ A higher rank means a bigger starting kit and better auto-resolve odds.
 Each battle is a normal Terrafall match built from its territory. **(owner: shorter, about 15 to 25 minutes.)**
 
 - **The map.** The biome is the territory's region. The map shape comes from a short list for that region (the Rust:
-  Open, Crater or Canyon Maze; Blackwater: River Delta or Lakes; the Shoals: Islands; Cinderlands: Volcano or Fault
-  Line; and so on). Battles are played Small or Medium; a home territory is fought on a Large map, with a 35-minute cap (owner, Nov 21). Each battle's seed is fixed by the run, so loading a save
+  Open, Crater or Chokepoint; Blackwater: River Delta or Lakes; the Shoals: Islands; Cinderlands: Volcano or Rift;
+  and so on: Canyon Maze and Fault Line were the Rust's and the Cinderlands' until those maps were removed, Nov 28 2026). Battles are played Small or Medium; a home territory is fought on a Large map, with a 35-minute cap (owner, Nov 21). Each battle's seed is fixed by the run, so loading a save
   replays the same map.
 - **Who's in it.** Usually 1 vs 1. If two rivals both move into a territory you hold, you fight a three-way battle.
   An ally's Command Group in a neighboring territory can join as your teammate (see Truces and alliances).

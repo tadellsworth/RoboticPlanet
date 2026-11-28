@@ -394,7 +394,7 @@ const ACHIEVEMENTS = [
   { id: 'ffa', name: 'Last colony standing', text: 'Win a free-for-all against two or three rivals.' },
   { id: 'domination', name: 'Settlement priority', text: 'Win by Domination.', lore: 'ls-standards' },
   { id: 'uplinks', name: 'One voice', text: 'Win on the Uplinks.', lore: 'ls-neutral' },
-  { id: 'shapes', name: 'Survey complete', text: 'Win on every map type.', of: () => SHAPE_PRESETS.length, have: (R0) => SHAPE_PRESETS.filter((s) => R0.shapes[s.name]).length },
+  { id: 'shapes', name: 'Survey complete', text: 'Win on every map type.', of: () => SHAPE_PRESETS.filter((s) => !s.removed).length, have: (R0) => SHAPE_PRESETS.filter((s) => !s.removed && R0.shapes[s.name]).length },
   { id: 'beat-balanced', name: 'The roads are finished', text: 'Beat a Steward, Pioneer or harder.', lore: 'ls-doctrines' },
   { id: 'beat-turtle', name: 'Relief has not arrived', text: 'Beat a Warden, Pioneer or harder.', lore: 'ls-doctrines' },
   { id: 'beat-raider', name: 'It was yours anyway', text: 'Beat a Salvager, Pioneer or harder.', lore: 'ls-doctrines' },
@@ -604,7 +604,7 @@ function metaGameOver() {
         if (nColonies() > 2 && !S.teams) metaEarn('ffa');
         if (S.endHow === 'domination') metaEarn('domination');
         if (S.endHow === 'uplinks') metaEarn('uplinks');
-        if (SHAPE_PRESETS.every((s) => R0.shapes[s.name])) metaEarn('shapes');
+        if (SHAPE_PRESETS.every((s) => s.removed || R0.shapes[s.name])) metaEarn('shapes'); // (not the removed map types)
         for (const k of PERSONALITY_ORDER) if (R0.beaten[k]) metaEarn('beat-' + k);
         if (PERSONALITY_ORDER.every((k) => R0.beaten[k])) metaEarn('beat-all');
       }

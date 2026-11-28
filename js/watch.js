@@ -71,7 +71,7 @@ function watchSetup() {
   if (!w || typeof w !== 'object') w = {};
   const ok = (k) => k === 'random' || isDoctrine(k), idx = (v, n, d) => (Number.isInteger(v) && v >= 0 && v < n ? v : d);
   const docs = Array.isArray(w.docs) ? w.docs : [];
-  const shape = idx(w.shape, SHAPE_PRESETS.length, 0), biome = idx(w.biome, BIOME_ORDER.length, 0);
+  const shape = liveShape(idx(w.shape, SHAPE_PRESETS.length, 0)), biome = idx(w.biome, BIOME_ORDER.length, 0);
   return {
     shape, shapeRnd: w.shapeRnd ? 1 : 0, n: Number.isInteger(w.n) ? clamp(w.n, 2, 4) : 2, teams: w.teams ? 1 : 0,
     murmur: murmurLevelOk(w.murmur) ? w.murmur : 'active', // (Active, as in a new game, unless picked otherwise)
