@@ -2398,7 +2398,7 @@ function drawPaveMarks(ctx, ox, oy, z, inView) {
   const pulse = 0.75 + 0.25 * Math.sin(R.time * 3);
   ctx.lineWidth = Math.max(1.5, z * 0.05);
   for (let t = 0; t < S.W * S.H; t++) {
-    if (!(S.road[t] ? wayOwner(t) === ME : S.plan[t] === 1)) continue;
+    if (!(S.road[t] ? wayOwner(t) === ME : planBy(t, ME))) continue;
     const worn = S.road[t] && S.pave[t] >= 2 && S.wear[t] >= REPAVE_AT;
     if (!S.paveMark[t] && !worn) continue;
     const i = t % S.W, j = (t / S.W) | 0;
@@ -8309,20 +8309,22 @@ function drawClearMarks(ctx, ox, oy, z, inView) {
  */
 function drawPlans(ctx, ox, oy, z, inView) {
   drawClearMarks(ctx, ox, oy, z, inView);
-  for (let p = 0; p < S.players.length; p++) {
+  // (Yours last, over a rival's plan of the same tile: both may plan one, PLAN_X.)
+  for (let n = 0; n < S.players.length; n++) {
+    const L = S.players.length, p = !(ME >= 0 && ME < L) ? n : n === L - 1 ? ME : n >= ME ? n + 1 : n;
     const list = planAll(p);
     if (!list.length) continue;
     ctx.lineWidth = Math.max(1, z * 0.04);
     for (const t of list) {
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
-      const x = ox + i * z, y = oy + j * z, m = z * 0.16, owed = S.owe && S.owe[t];
+      const x = ox + i * z, y = oy + j * z, m = z * 0.16, owed = planOwed(t, p);
       ctx.setLineDash(owed ? [z * 0.06, z * 0.12] : [z * 0.12, z * 0.09]);
       ctx.fillStyle = p === ME ? (owed ? 'rgba(255,170,90,0.16)' : 'rgba(200,206,214,0.32)') : 'rgba(200,206,214,0.16)';
       ctx.fillRect(x + m, y + m, z - 2 * m, z - 2 * m);
       ctx.strokeStyle = p === ME ? (owed ? 'rgba(255,140,60,0.95)' : 'rgba(255,209,102,0.9)') : 'rgba(255,120,120,0.5)';
       ctx.strokeRect(x + m, y + m, z - 2 * m, z - 2 * m);
-      if (S.xdir && S.xdir[t]) drawArrowGlyph(ctx, x + z / 2, y + z / 2, z * 0.5, Math.atan2(ROAD_DIRS[S.xdir[t]][1], ROAD_DIRS[S.xdir[t]][0]), p === ME ? 'rgba(150,210,255,0.9)' : 'rgba(255,120,120,0.5)'); // (a planned Express lane)
+      if (S.xdir && S.xdir[t] && S.plan[t] === p + 1) drawArrowGlyph(ctx, x + z / 2, y + z / 2, z * 0.5, Math.atan2(ROAD_DIRS[S.xdir[t]][1], ROAD_DIRS[S.xdir[t]][0]), p === ME ? 'rgba(150,210,255,0.9)' : 'rgba(255,120,120,0.5)'); // (a planned Express lane)
       const by = getE(S.paveRes[t]);
       if (by && by.task && by.task.type === 'pave' && by.task.tile === t && by.task.phase === 'work') {
         const f = Math.min(1, by.task.prog / (roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME));
@@ -8572,7 +8574,7 @@ function drawDraft(ctx, ox, oy, z, inView) {
   ctx.lineWidth = Math.max(1.5, z * 0.05);
   for (const t of d.add) {
     const i = t % S.W, j = (t / S.W) | 0;
-    if (!inView(i, j, 1) || S.road[t] || S.plan[t]) continue;
+    if (!inView(i, j, 1) || S.road[t] || planBy(t, ME)) continue; // (over a rival's plan it shows as yours: PLAN_X)
     const x = ox + i * z, y = oy + j * z, cross = crossTile(t);
     ctx.fillStyle = cross ? `rgba(110,170,255,${0.45 * pulse})` : `rgba(120,230,255,${0.4 * pulse})`;
     ctx.fillRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);

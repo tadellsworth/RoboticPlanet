@@ -315,8 +315,8 @@ const ORDERS = {
   paths(p, d) {
     d = d && typeof d === 'object' ? d : {};
     const L = (a) => (Array.isArray(a) ? a : []), out = { removed: 0, laid: 0, ramps: 0, walls: 0, gates: 0, rails: 0, railsUp: 0, pipes: 0, pipesUp: 0, why: '', wallWhy: '', rampWhy: '', railWhy: '' };
-    for (const t of L(d.del)) if (S.road[t] || S.plan[t] === p + 1) { removeRoad(p, t % S.W, (t / S.W) | 0); out.removed++; }
-    for (const t of L(d.railDel)) if (S.rail[t] || S.railPlan[t] === p + 1) { takeUpRail(p, t); out.railsUp++; }
+    for (const t of L(d.del)) if (S.road[t] || planBy(t, p)) { removeRoad(p, t % S.W, (t / S.W) | 0); out.removed++; }
+    for (const t of L(d.railDel)) if (S.rail[t] || wayPlanBy('railPlan', t, p)) { takeUpRail(p, t); out.railsUp++; }
     const ramps = new Set(L(d.ramps));
     for (const t of ramps) {
       const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
@@ -329,7 +329,7 @@ const ORDERS = {
       if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
     }
     for (const t of L(d.add)) {
-      if (S.road[t] || S.plan[t] || ramps.has(t)) continue; // (a planned Ramp is the road there)
+      if (S.road[t] || planBy(t, p) || ramps.has(t)) continue; // (a planned Ramp is the road there; another colony's plan is no road: both may plan a tile, PLAN_X)
       out.why = buildRoad(p, t % S.W, (t / S.W) | 0, true);
       if (out.why) break;
       out.laid++;
@@ -351,7 +351,7 @@ const ORDERS = {
       } else if (S.plan[t] === p + 1 && !(S.xdir[t] && (S.xdir[t] % 2) !== (v % 2))) { S.xdir[t] = v | 0; out.lanes++; } // (nor across a lane only planned)
     }
     for (const t of L(d.rail)) { const w = queueRail(p, t); if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
-    for (const t of L(d.pipeDel)) if (S.pipe[t] === p + 1 || S.pipePlan[t] === p + 1) { takeUpPipe(p, t); out.pipesUp++; }
+    for (const t of L(d.pipeDel)) if (S.pipe[t] === p + 1 || wayPlanBy('pipePlan', t, p)) { takeUpPipe(p, t); out.pipesUp++; }
     for (const t of L(d.pipe)) if (!queuePipe(p, t)) out.pipes++;
     // Clear ground: resource tiles marked for free Workers to clear (clearWhy), or their marks called off.
     out.cleared = 0; out.unclear = 0; out.clearWhy = '';

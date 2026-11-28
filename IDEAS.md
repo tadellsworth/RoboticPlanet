@@ -7,6 +7,16 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Plans never block another colony (the owner's rule, Nov 28 2026: built)
+
+The owner: "I can't plan/build a road when an enemy has one planned in the same spot. I should be able to no matter who
+plans what." Decided: a plan (road, bridge, tunnel, track, pipe) never blocks another colony; only what is built does
+(roads, track, pipe, buildings and building sites, which are real buildings). Two colonies may plan the same tile; the
+first to build it has it and the others' plans there are called off and refunded; a rival plans again round a tile you
+took. Calls made, open for the owner: a building site (a Wall or Ramp site, say) still blocks even with nothing
+delivered yet; an Express lane drawn over a tile a rival planned first is planned as plain road (the lane mark is the
+first plan's); a rival's plan under a building you put up is refunded to the rival.
+
 ## Removed maps (Nov 28 2026)
 
 Removed at the owner's request (Nov 28 2026): Fault Line, Canyon Maze, Pinwheel (never played). Their slots in

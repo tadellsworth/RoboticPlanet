@@ -1576,6 +1576,24 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`aiRoadCrew`): every road a rival plans is to a site waiting on it, and building-beats-roads still takes its Workers
   to sites first. Held to 3 (or 5 while it had Workers to spare), a rival's planned road on Long haul stood two to five
   times as long (an average 15 tiles waiting against 6) and Hollow games that used to end ran to 75 minutes.
+- **Plans never block another colony** (the owner, Nov 28 2026; `PLAN_X`, `planBy`, `wayPlanBy`, `addWayPlan`,
+  `dropWayPlan`, `cancelPlan(t, owner)`, `layRoad(t, by)` in `js/world.js` and `js/sim.js`). A rival's planned road,
+  track or pipe used to refuse your plan on the same tile (the drag skipped it, and `ORDERS.paths` and `buildRoad`
+  dropped it silently) and your buildings ("A road is planned here."). Now only what is built blocks: road, track, pipe,
+  buildings and building sites. Two colonies may plan the same tile: `S.plan` (`S.railPlan`, `S.pipePlan`) keeps the
+  first, owner + 1, so "anything planned here?" reads as before; the others are bits (`1 << owner`) in sparse layers made
+  the first time two plans meet, `S.planX` (with `S.oweX`, which of those road plans wait for goods), `S.railPlanX` and
+  `S.pipePlanX` (in saves as `SPARSE_LAYERS`, and in `hashState`). When the first plan goes the next colony's moves up.
+  Whoever builds the tile first has it: the first Worker (or Paver) to pave it makes it its colony's road, and every
+  other plan there is called off and refunded as any called-off plan is (nothing back for one still waiting for its
+  goods); track or pipe paid for first goes down and drops the others' (nothing was paid for them); a building placed
+  on the tile calls off every road plan there, refunded. Paving reservations (`paveBusy(t, p)`) are per colony, so one
+  colony's Worker never cancels another's. Every check for a colony's own plan reads `planBy(t, p)` (routes, costs,
+  `canPlace`, terraforming, Clear ground, the Paths drag and tap, the draft's cost); road searches cost another colony's
+  plan as new road (`roadWeight(t, owner)`, `roadTileMul(t, owner)`), so a rival's route over yours is its own plan and
+  not a wait on yours, and `aiRoads` re-plans round a tile taken by a building (cut tile not pathable) or rides the
+  road you paved there. Rivals plan no track or pipe. Your plans are drawn over a rival's on a shared tile. Tests:
+  `node tools/plan-overlap-test.js`.
 - **Clear ground** (`CLEAR`, `clearWhy`, `setClr`, `clrJobs`, `assignClear`, `doClear`, `clearTile` in `js/defs.js` and
   `js/sim.js`; Nov 2026): Paths → **Clear ground** (**Shift+C**, beside Ramps; every plain letter was taken) marks resource tiles
   for free Workers to clear, so a Wall or a building can go where Fiber stalks, a boulder, Ore, Crystal, an oil seep,

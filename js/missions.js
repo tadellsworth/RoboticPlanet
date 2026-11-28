@@ -445,7 +445,7 @@ const MISSIONS = [
       { kind: 'roadto', text: 'Draw a road to the boulders',
         count: (P, S) => {
           for (let t = 0, N = S.W * S.H; t < N; t++) {
-            if (!(S.road[t] ? wayOwner(t) === 0 : S.plan[t] === 1)) continue;
+            if (!(S.road[t] ? wayOwner(t) === 0 : planBy(t, 0))) continue;
             const i = t % S.W, j = (t / S.W) | 0;
             for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inMap(i + di, j + dj) && S.res[tIdx(i + di, j + dj)] === R_BOULDER) return 1;
           }
@@ -795,11 +795,11 @@ const MISSIONS = [
       // (The pond is 4 rows deep, so 4 bridge tiles is the whole crossing, at every difficulty. Planned tiles count, as
       // in Groundwork: workers take a minute to build it, and meanwhile the hint mustn't ask for another.)
       { kind: 'bridges', n: 4, text: 'Bridge the pond',
-        count: (P, S) => ownTiles((t) => (S.road[t] || S.plan[t] === 1) && (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM)),
+        count: (P, S) => ownTiles((t) => (S.road[t] || planBy(t, 0)) && (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM)),
         hint: '<b>Paths</b> → <b>Bridges</b> (<kbd>G</kbd>): drag a road from your base north, right across the pond.',
         ui: "#btn-road, #banner-seg [data-v='bridge']" },
       { kind: 'tunnels', n: 2, text: 'Bore 2 tunnel tiles',
-        count: (P, S) => ownTiles((t) => (S.road[t] || S.plan[t] === 1) && S.terrain[t] === T_ROCK),
+        count: (P, S) => ownTiles((t) => (S.road[t] || planBy(t, 0)) && S.terrain[t] === T_ROCK),
         hint: '<b>Bridges</b> (<kbd>G</kbd>) tunnels too: drag a road west straight through the dark crag in your land.',
         ui: "#btn-road, #banner-seg [data-v='bridge']" },
       // (A Ramp on or beside the ledge's top: one elsewhere on the map doesn't lead up to the Quarry spot.)
@@ -2069,7 +2069,7 @@ const MISSIONS = [
           for (const t of av) {
             if (!S.road[t]) continue;
             const i = t % S.W;
-            for (const u of [i > 0 ? t - 1 : -1, i < S.W - 1 ? t + 1 : -1, t - S.W, t + S.W]) if (u >= 0 && u < S.W * S.H && !av.has(u) && (S.road[u] ? wayOwner(u) === 0 : S.plan[u] === 1)) return 1;
+            for (const u of [i > 0 ? t - 1 : -1, i < S.W - 1 ? t + 1 : -1, t - S.W, t + S.W]) if (u >= 0 && u < S.W * S.H && !av.has(u) && (S.road[u] ? wayOwner(u) === 0 : planBy(u, 0))) return 1;
           }
           return 0;
         },

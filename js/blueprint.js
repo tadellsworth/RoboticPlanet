@@ -63,7 +63,7 @@ function bpFrom(ids) {
     for (let i = x0 - 1; i <= x1 + 1; i++) {
       if (!inMap(i, j)) continue;
       const t = tIdx(i, j);
-      if (!on.has(t) && ((S.road[t] && wayOwner(t) === ME) || S.plan[t] === ME + 1)) r.push([i - cx, j - cy]);
+      if (!on.has(t) && ((S.road[t] && wayOwner(t) === ME) || planBy(t, ME))) r.push([i - cx, j - cy]);
     }
   }
   bs.sort((a, b) => a.y - b.y || a.x - b.x);
@@ -278,7 +278,7 @@ function bpEval() {
   const roads = P.bp.r.map(([dx, dy]) => {
     const [ox, oy] = bpTurn(dx, dy, P.rot), i = P.at.i + ox, j = P.at.j + oy;
     if (!inMap(i, j)) return { i, j, ok: false, have: false };
-    const t = tIdx(i, j), have = !!(S.road[t] || S.plan[t]);
+    const t = tIdx(i, j), have = !!(S.road[t] || planBy(t, ME));
     return { i, j, have, ok: have || (!at.has(t) && canRoad(ME, i, j)) };
   });
   const badList = pieces.filter((p) => !p.ok && !p.over);

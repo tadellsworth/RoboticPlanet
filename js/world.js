@@ -5170,12 +5170,12 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.seedmast && S.buildings.some((e) => !e.dead && e.owner === owner && BDEFS[e.type].seedmast && dist2(e.x, e.y, i, j) < SEED.apart * SEED.apart)) return { ok: false, reason: `Too close to your other Seed Mast: keep them ${SEED.apart} tiles apart, so each has its own beds.` };
   if (def.pump) {
     if (S.res[t] !== R_OIL) return { ok: false, reason: 'Build an Oil Pump right on top of an oil seep.' };
-  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || S.plan[t]))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
+  } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Only in Colony free play.' };
   // A Ramp can go under track (to carry it up a level), and a Gate across it (your trains run through, as on a road).
-  if (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t])) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
+  if (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner))) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
   if (def.port && !navalOk()) return { ok: false, reason: hollowOn() ? 'No ships in the Hollow: its black lakes are far too small for a Port.' : 'Ports are for naval maps (Islands and Lakes), and the lake a Reservoir has filled.' };
   if (def.port && !portDocks(i, j).length) return { ok: false, reason: 'A Port goes on the shore, right beside open water wide enough for ships.' };
   if (S.wildlife) for (const e of S.buildings) {
@@ -5200,11 +5200,12 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (!skipBlockCheck && wouldBlock(t)) return { ok: false, reason: 'That would block the only way through here.' };
     return { ok: true, reason: '' };
   }
-  // An Outpost or a Gate can stand on a road: the road runs through it.
-  if ((S.road[t] || S.plan[t]) && type !== 'outpost' && type !== 'keep' && type !== 'gate' && type !== 'ropeway' && type !== 'viaduct') {
+  // An Outpost or a Gate can stand on a road: the road runs through it. (Another colony's plan is no road: a building
+  // put up there calls it off, PLAN_X.)
+  if ((S.road[t] || planBy(t, owner)) && type !== 'outpost' && type !== 'keep' && type !== 'gate' && type !== 'ropeway' && type !== 'viaduct') {
     return { ok: false, reason: def.barrier ? 'There is a road here: a wall line across a road gets a Gate there.' : S.road[t] ? 'There is a road here.' : 'A road is planned here.' };
   }
-  if (def.barrier && (S.road[t] || S.plan[t]) && crossTile(t)) return { ok: false, reason: 'Not on a bridge or tunnel.' };
+  if (def.barrier && (S.road[t] || planBy(t, owner)) && crossTile(t)) return { ok: false, reason: 'Not on a bridge or tunnel.' };
   // Buildings may stand side by side, as long as every building keeps at least one open side
   // that bots can walk in from (and the Command Base, which is bigger, keeps a clear ring around it).
   let open = 0, roadSide = 0;
@@ -5278,7 +5279,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
     if (a === i && c === j) continue;
     const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? 'the sea covers part of it at high tide'
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
-      : S.res[t] ? 'there are resources in the way' : (S.road[t] || S.plan[t]) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t]))) ? 'there is track in the way'
+      : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
       : calmAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : '';
     if (why) return { ok: false, reason: `The ${name} is ${F} by ${F} tiles, and ${why}.` };
@@ -5454,7 +5455,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   if (S.plan[t]) cancelPlan(t);
   if (S.road[t]) removeRoad(owner, i, j, held);
   if (def.long) { const [i2, j2] = longTile(i, j, axis), t2 = tIdx(i2, j2); if (S.plan[t2]) cancelPlan(t2); if (S.road[t2]) removeRoad(owner, i2, j2, false); markDirty(i2, j2); }
-  if (def.foot) for (const [a, c] of footTiles(type, i, j)) markDirty(a, c);
+  if (def.foot) for (const [a, c] of footTiles(type, i, j)) { if (S.plan[tIdx(a, c)]) cancelPlan(tIdx(a, c)); markDirty(a, c); } // (another colony's plan under it: PLAN_X)
   const b = addBuilding(owner, type, i, j, false);
   if (def.long) setLongAxis(b, axis);
   if (def.lift) b.lfDir = liftDirOf(axis); // (the Orbital Lift: its fall line, set as it was placed)
@@ -5508,7 +5509,7 @@ function bridgeHead(owner, i, j, extra) {
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
     const u = tIdx(i + di, j + dj);
-    if (S.owner[u] === owner || S.plan[u] === owner + 1 || (S.road[u] && (bridgeable(u) || wayOwner(u) === owner)) || (extra && extra(u))) return true;
+    if (S.owner[u] === owner || planBy(u, owner) || (S.road[u] && (bridgeable(u) || wayOwner(u) === owner)) || (extra && extra(u))) return true;
   }
   return false;
 }
@@ -5517,8 +5518,8 @@ function bridgeHead(owner, i, j, extra) {
  * What a new road on tile t costs in road tiles' worth of Cement: 1, ROAD_CLEAR through resources,
  * a bridge's or tunnel's Cement over water or rock (which also take Alloy), 0 if it's already road or planned.
  */
-function roadTileMul(t) {
-  if (S.road[t] || S.plan[t]) return 0;
+function roadTileMul(t, owner) {
+  if (S.road[t] || (owner === undefined ? S.plan[t] : planBy(t, owner))) return 0;
   const c = CROSS[S.terrain[t]];
   if (c) return (c.cost.cement * bridgeMul(t)) / PAVE[1].cost.cement;
   return roadClears(t) ? ROAD_CLEAR : 1;
@@ -5705,11 +5706,88 @@ function setPlan(t, owner) {
   S.planVer = (S.planVer || 0) + 1;
 }
 
+/*
+ * Plans never block another colony (the owner's rule, Nov 28 2026): two colonies may plan road, track or pipe on the same
+ * tile, and only what is actually built (or a building site, which is a real building) stands in anyone's way. S.plan[t]
+ * (S.railPlan, S.pipePlan) holds the first colony to plan the tile, owner + 1, so "anything planned here?" is still
+ * S.plan[t]; S.owe[t] and S.xdir[t] are that first plan's. The others are bits (1 << owner) in a sparse layer of their
+ * own, made the first time two plans meet: S.planX (and S.oweX, which of those road plans still wait for their goods),
+ * S.railPlanX, S.pipePlanX. When the first plan goes, the next colony's moves up into S.plan. Whoever builds the tile
+ * first has it (a Worker paves it, track or pipe is paid for and laid, a building goes up there): every other colony's
+ * plan there is called off then, a road tile's refunded as any called-off plan is (cancelPlan).
+ */
+const PLAN_X = { plan: 'planX', railPlan: 'railPlanX', pipePlan: 'pipePlanX' };
+/** Has colony p planned road (k 'plan'), track ('railPlan') or pipe ('pipePlan') on tile t? */
+function wayPlanBy(k, t, p) { return p >= 0 && !!S[k] && (S[k][t] === p + 1 || !!(S[PLAN_X[k]] && (S[PLAN_X[k]][t] >> p) & 1)); }
+/** Has colony p planned road on tile t (first or not)? */
+function planBy(t, p) { return wayPlanBy('plan', t, p); }
+/** The colonies with a plan of kind k on tile t: the first one, then the others by number. */
+function wayPlanners(k, t) {
+  const out = [], X = S[PLAN_X[k]];
+  if (S[k] && S[k][t]) out.push(S[k][t] - 1);
+  if (X && X[t]) for (let p = 0; p < 8; p++) if ((X[t] >> p) & 1) out.push(p);
+  return out;
+}
+function _setWayPlan(k, t, v) { if (k === 'plan') setPlan(t, v - 1); else if (k === 'railPlan') setRailPlan(t, v); else S.pipePlan[t] = v; }
+/** Colony p plans k on tile t too (first, or beside another colony's plan). Road: `owe` 1 while it waits for its goods. */
+function addWayPlan(k, t, p, owe) {
+  if (wayPlanBy(k, t, p)) return;
+  if (!S[k][t]) { _setWayPlan(k, t, p + 1); if (k === 'plan') setOwe(t, owe ? 1 : 0); return; }
+  const xk = PLAN_X[k];
+  if (!S[xk]) S[xk] = new Uint8Array(S.W * S.H);
+  S[xk][t] |= 1 << p;
+  if (k === 'plan') {
+    if (owe) { if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H); S.oweX[t] |= 1 << p; }
+    S.planVer = (S.planVer || 0) + 1;
+  }
+}
+/** Drop colony p's plan of kind k on tile t (nothing refunded here: see cancelPlan). The next colony's moves up if it was first. */
+function dropWayPlan(k, t, p) {
+  const xk = PLAN_X[k], X = S[xk], bit = 1 << p;
+  if (S[k][t] === p + 1) {
+    const rest = X ? X[t] : 0;
+    if (k === 'plan' && S.xdir) S.xdir[t] = 0; // (a planned Express lane was the first plan's)
+    if (!rest) { _setWayPlan(k, t, 0); return; }
+    let q = 0;
+    while (!((rest >> q) & 1)) q++;
+    X[t] &= ~(1 << q);
+    _setWayPlan(k, t, q + 1);
+    if (k === 'plan') { const ow = S.oweX ? (S.oweX[t] >> q) & 1 : 0; if (S.oweX) S.oweX[t] &= ~(1 << q); setOwe(t, ow); }
+    return;
+  }
+  if (!X || !(X[t] & bit)) return;
+  X[t] &= ~bit;
+  if (k === 'plan') { if (S.oweX) S.oweX[t] &= ~bit; S.planVer = (S.planVer || 0) + 1; }
+}
+/** Every plan of kind k on tile t dropped at once (nothing refunded: the ground itself is gone, say). */
+function dropWayPlans(k, t) {
+  if (S[k]) { if (k === 'plan') { setPlan(t, -1); if (S.xdir) S.xdir[t] = 0; } else _setWayPlan(k, t, 0); }
+  const X = S[PLAN_X[k]];
+  if (X && X[t]) { X[t] = 0; if (k === 'plan') { if (S.oweX) S.oweX[t] = 0; S.planVer = (S.planVer || 0) + 1; } }
+}
+/** Is colony p's planned road on tile t still waiting for its goods? */
+function planOwed(t, p) { return S.plan[t] === p + 1 ? !!(S.owe && S.owe[t]) : !!(S.oweX && (S.oweX[t] >> p) & 1); }
+/** Colony p's planned road tile t is paid for (0) or waits for its goods (1). */
+function setPlanOwe(t, p, v) {
+  if (S.plan[t] === p + 1) { setOwe(t, v); return; }
+  if (!S.planX || !((S.planX[t] >> p) & 1)) return;
+  if (!S.oweX) S.oweX = new Uint8Array(S.W * S.H);
+  const was = (S.oweX[t] >> p) & 1;
+  if (was === (v ? 1 : 0)) return;
+  if (v) S.oweX[t] |= 1 << p; else S.oweX[t] &= ~(1 << p);
+  S.planVer = (S.planVer || 0) + 1;
+}
+
 const _plans = { ver: -1, of: null, lists: [[], []], all: [[], []] };
 function _planLists() {
   if (_plans.of !== S || _plans.ver !== S.planVer) {
     _plans.lists = S.players.map(() => []); _plans.all = S.players.map(() => []);
-    for (let t = 0; t < S.W * S.H; t++) if (S.plan[t]) { _plans.all[S.plan[t] - 1].push(t); if (!(S.owe && S.owe[t])) _plans.lists[S.plan[t] - 1].push(t); }
+    const X = S.planX;
+    for (let t = 0; t < S.W * S.H; t++) {
+      if (!S.plan[t]) continue;
+      _plans.all[S.plan[t] - 1].push(t); if (!(S.owe && S.owe[t])) _plans.lists[S.plan[t] - 1].push(t);
+      if (X && X[t]) for (let p = 0; p < _plans.all.length; p++) if ((X[t] >> p) & 1) { _plans.all[p].push(t); if (!(S.oweX && (S.oweX[t] >> p) & 1)) _plans.lists[p].push(t); }
+    }
     _plans.of = S; _plans.ver = S.planVer;
   }
 }
@@ -6196,8 +6274,8 @@ function roadGoals(owner, except) {
  * bots brake for every corner, trucks most of all. The map of costs with no goal (roadReach) stays in whole tiles.
  */
 const ROAD_AVOID = 10, ROAD_TURN = 0.05;
-function roadWeight(t) {
-  if (S.road[t] || S.plan[t] || (S.bAt[t] && passTile(t))) return 0;
+function roadWeight(t, owner) {
+  if (S.road[t] || (owner === undefined ? S.plan[t] : planBy(t, owner)) || (S.bAt[t] && passTile(t))) return 0; // (another colony's plan is still to pay for: PLAN_X)
   const c = CROSS[S.terrain[t]];
   return c ? c.weight * bridgeMul(t) : S.res[t] ? ROAD_AVOID : 1;
 }
@@ -6233,7 +6311,7 @@ function roadSearch(owner, seeds, done, safe) {
   const nestAv = roadNestAvoid(owner), hot = safe ? (t) => paveHot(owner, t) : null;
   const cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-2); // (doubles, like the heap's keys: see the stale test below)
   const heap = new MinHeap();
-  for (const t of seeds) { cost[t] = roadWeight(t); prev[t] = -1; heap.push(t, cost[t]); }
+  for (const t of seeds) { cost[t] = roadWeight(t, owner); prev[t] = -1; heap.push(t, cost[t]); }
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
   const like = (t) => roadLikeFor(t, owner);
   const open = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
@@ -6253,11 +6331,11 @@ function roadSearch(owner, seeds, done, safe) {
     const i = t % W;
     for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
       if (n < 0 || n >= N || !open(n) || !step(t, n)) continue;
-      let u = n, nc0 = c + roadWeight(n) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
+      let u = n, nc0 = c + roadWeight(n, owner) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
       if (ov && S.over[n]) {
         // An overpass: the road runs straight on over (or under) it, never round the corner there.
         u = overHop(t, n);
-        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += roadWeight(x + n - t);
+        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += roadWeight(x + n - t, owner);
         if (u < 0) continue;
       }
       const nc = turn ? Math.fround(nc0 + (prev[t] >= 0 && n - t !== way(t) ? turn : 0)) : nc0; // (with turns: as cost[] holds it, a turn being no whole number)
@@ -6265,10 +6343,10 @@ function roadSearch(owner, seeds, done, safe) {
     }
     // Across a Viaduct: its deck carries the road from one end to the other.
     const v = viaLink(t);
-    if (v >= 0) { const nc = c + roadWeight(v); if (nc < cost[v]) { cost[v] = nc; prev[v] = t; heap.push(v, nc); } }
+    if (v >= 0) { const nc = c + roadWeight(v, owner); if (nc < cost[v]) { cost[v] = nc; prev[v] = t; heap.push(v, nc); } }
     // (The Hollow: across one of our Ropeways too, out to a floating Crystal mass, which only a Ropeway or a bridge reaches.)
     const r = rope ? ropeLink(t) : -1;
-    if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
+    if (r >= 0 && getE(S.bAt[t]).owner === owner) { const nc = c + roadWeight(r, owner); if (nc < cost[r]) { cost[r] = nc; prev[r] = t; heap.push(r, nc); } }
   }
   return { cost, prev, end: -1 };
 }
@@ -6303,9 +6381,9 @@ function roadRouteTo(owner, b, join, safe) {
   const out = [];
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
   for (let k = res.end; k >= 0; k = res.prev[k]) {
-    if (S.plan[k]) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
+    if (planBy(k, owner)) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
     else if (!roadLike(k)) {
-      out.push(k); out.cost += roadTileMul(k);
+      out.push(k); out.cost += roadTileMul(k, owner);
       const c = roadTileCost(k);
       for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];
       if (crossTile(k)) out.cross++;
@@ -6364,7 +6442,7 @@ function roadJoinRoute(owner, a, b) {
         for (const g in BDEFS.ramp.cost) cost[g] = (cost[g] || 0) + BDEFS.ramp.cost[g];
       }
     }
-    if (rampSite(t) || (S.plan[t] && !S.road[t])) { planned++; continue; }
+    if (rampSite(t) || (planBy(t, owner) && !S.road[t])) { planned++; continue; }
     if (S.road[t] || roadLike(t) || ramps.includes(t)) continue;
     add.push(t);
     const c = roadTileCost(t);
@@ -6397,8 +6475,8 @@ function routeTree(owner, kind, seeds, have) { return routeSearch(owner, kind, s
 function routeSearch(owner, kind, seeds, goal, have) {
   const W = S.W, N = W * S.H, rail = kind === 'rail';
   const mine = (t) => (have && have(t)) || (rail
-    ? (S.rail[t] && wayOwner(t) === owner) || S.railPlan[t] === owner + 1
-    : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || S.plan[t] === owner + 1);
+    ? (S.rail[t] && wayOwner(t) === owner) || wayPlanBy('railPlan', t, owner)
+    : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
   const open = (t, from) => {
     if (rail) return !railBlocked(owner, t);
@@ -6947,7 +7025,7 @@ function arcFx(x, y, x2, y2, color) { addFx('arc', x, y, { x2, y2, color: color 
 const SAVE_KEY = 'botfall.save.v1'; // the game's first name: kept so saves carry over
 const MAP_LAYERS = ['lava', 'ford', 'tidal', 'fault', 'tun', 'cave']; // optional per-tile layers some games have (null otherwise; tun: the Murmur's tunnels)
 /** Per-tile layers kept in a save as [tile, value, tile, value, ...] for the tiles that aren't 0 (most aren't): War scars' craters and ash. */
-const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank']; // (crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
+const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank', 'planX', 'oweX', 'railPlanX', 'pipePlanX']; // (planX, oweX, railPlanX, pipePlanX: a second colony's plans on a tile, see PLAN_X; crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
 function sparseOut(a) { const o = []; for (let t = 0; t < a.length; t++) if (a[t]) o.push(t, a[t]); return o; }
 function sparseIn(o, N) { const a = new Uint8Array(N); for (let k = 0; k + 1 < o.length; k += 2) a[o[k]] = o[k + 1]; return a; }
 const TYPED_FIELDS = {
@@ -7667,7 +7745,7 @@ function railBlocked(owner, t) {
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && !viaOk) {
-    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || S.railPlan[u] === owner + 1)) return 'Track can only bridge out from your land or your own track.'; }
+    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner))) return 'Track can only bridge out from your land or your own track.'; }
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
