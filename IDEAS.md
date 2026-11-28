@@ -31,7 +31,9 @@ it. **Owner: the islands are rich, the home lands sparse** (Nov 28 2026): the pl
 cross to grow. Home land must still hold enough to build the first Port and Ferry and defend it (to be measured). A first sketch to react to: each side builds up on its own land half first; the islands hold the richest fields,
 a Trade Post and maybe an Uplink, and are the contested prize; crossing is by Ports and Container Ships (bulk),
 Ferries (robots, trucks), Cargo Planes and Airships (fast, small, Flak can down them), and Mass Drivers only by hopping
-through an island (sea wider than their 50-tile reach); mirror-symmetric. Needs containers phase 2 (Ports and ships),
+through an island (sea wider than their 50-tile reach); mirror-symmetric. **Owner's answers (Nov 28 2026): two
+islands; rivers let ships sail inland; named as a variation of Long haul** (proposed: Long Haul Seas). Still open:
+the Mass Driver rule (explained to the owner), and where the two islands sit. Needs containers phase 2 (Ports and ships),
 so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
 ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
 
