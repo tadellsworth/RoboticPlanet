@@ -5043,6 +5043,13 @@ rise off the lava's edges, and where lava meets water a bank of steam hisses alo
 what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
 **Saver** (and with reduce motion) the lava is the old still art with its glow.
+Lava's shores are rounded as water's are (Nov 28 2026; `lavaRounds` in `js/render.js`): a lava tile's corner with
+ground, or water, on both sides and beyond is filled with it, and a bank's corner with lava on both sides and beyond is
+filled with lava, in the same quarter circles as water's shores. The baked tiles, the dark crust at the banks, the moving
+lava and its light (clipped to the rounded shape), the glow and its halo, the steam where lava meets water and the night
+glow map all follow one shape. Square as before: against rock, where ground and water meet the lava at one corner, and
+under a cliff's face; never on a bridge or under anything built. Saver shows the rounded shores too, still. Render only:
+which tiles are lava, the map and the game are unchanged.
 
 ### Steamwells (geothermal basin)
 

@@ -2097,7 +2097,7 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
-### Batch 46: Living lava, fumaroles and steam (drawn in code; no new images)
+### Batch 46: Living lava, fumaroles and steam, rounded lava shores (drawn in code; no new images)
 
 Lava on every map that has it (the Volcano's crater and rivers, every lake of the Cinderlands, the Cinderlands half of a
 big two-biome map) moves, from the one lava texture it always had (`biomes/volcanic/water.webp`, the `lava` key). All of
@@ -2108,7 +2108,7 @@ it lives in `js/fx.js` (`lavaLife`, `lavaArt`, `drawLavaFlow`, `drawLavaLife`, `
   other lake churns slowly round its middle. The texture is a pattern fill per body per 16-tile chunk on screen, over the
   same art baked below (so where two bodies meet, the join doesn't show), with a smaller copy of the art zoomed out so it
   never shimmers. The banks' dark rims are drawn again on top and a cliff falling into the lava is left as baked, so the
-  tiles meet their banks exactly as before. It is drawn with the ground, so the time of day grades it.
+  lava meets its banks exactly as baked. It is drawn with the ground, so the time of day grades it.
 - **The light** (added after the grading): the molten channels of the same art on their own (`lavaArt` makes them once
   from the texture's pixels: bright where it's bright, black on the crust), faint by day and strong at night, pulsing
   gently; cracks in the crust that open and close on that glow (four frames of a wavy tileable Voronoi, drawn only on
@@ -2117,8 +2117,8 @@ it lives in `js/fx.js` (`lavaLife`, `lavaArt`, `drawLavaFlow`, `drawLavaLife`, `
   under about 22 device pixels a tile, the glow alone, from a small copy); the thin drifting highlights
   (`lavaCurrentTexture`) now running with the flow, a little faster than the crust. All of these move with their body. Zoomed in (16 px a tile and more),
   bubbles swell on the lava, carried with it, and pop in a ring and a spark or two (at most 14 a frame, more on
-  High and Ultra). The halo onto the banks is the old `drawLavaGlow` (its flat wash over the lava itself is a
-  little under half as strong at night with living lava, so the crust stays dark between the glowing channels).
+  High and Ultra). The flat wash over the lava and its halo onto the banks are `drawLavaGlow` (the wash is faint with
+  living lava, so the crust stays dark between the glowing channels).
 - **Fumaroles** on the banks (one ground tile in nine beside lava, never two within two tiles, not on plants or
   deposits): a sprite made once in code (`lavaVentSprite`: ash round a low cinder cone, sulphur-yellow and white crust
   on its sunny side, a dark throat with a red-hot lip), its throat glowing after dark, and a column of steam rising
@@ -2131,6 +2131,23 @@ On **Saver**, and for a device set to reduce motion, none of it is drawn: the la
 before (on the Cinderlands the night glow map then carries the lava's glow, `glowTiles`; with living lava it leaves
 lava out, since the glow moves with it). Everything is made once a map (again when roads, rails or the tide change
 it) and only what's on screen is drawn.
+
+**Rounded lava shores** (the owner's ask, Nov 28 2026; `js/render.js`, "Rounded lava shores"): lava used to meet its
+banks in square tile edges while water's shores are rounded (`shoreRounds`). It now rounds the same way, with the same
+quarter circles (`SHORE_R`, 0.42 of a tile): a corner of a lava tile with ground on both sides and beyond is filled
+with that ground, one with water all round with that water (where lava meets water: the Volcano's rivers at its lakes,
+the edge of the Cinderlands on a two-biome map), and a corner of plain ground or water with lava on both sides and
+beyond is filled with lava. `lavaRounds` decides it per tile; `lavaTileShape`, `lavaCornerShape`, `lavaRimShape` and
+`lavaBand` draw it, and every layer uses those same shapes: the baked tiles (`drawLava`, `lavaCorners`), the living
+lava's fills and its dark rims (`lavaLife`'s paths, so the flow, glow, cracks and currents are clipped to the rounded
+shore, never the square tile), the wash over the lava and its halo (the shape baked once, 4 px a tile, blurred about a
+tile, so the light spills evenly round every curve), the steam where lava meets water (placed along the curve) and the
+night glow map (`glowTiles`). The dark crust (3 px of `rgba(28,12,8,0.75)` at 32 px a tile) runs round each curve
+and stops where a curve takes over from a side. Left square, as for water: lava against rock or chasm, a corner where
+ground and water meet the lava together, and the top of a tile a cliff falls into (its face is baked square over the
+lava); a bridge tile and ground with anything on it (a building, road, rail, ramp, deposit, farm or burnt ground) are
+never rounded. The corners as baked are kept (`R.lavaRnd`); when one changes in play (a building beside the lava) the
+living lava is shaped again and the tiles beside it rebake their crust. Saver shows the same rounded shores, still.
 
 ### Batch 45: Space expansion, phase 3: The Void Fleet's capital ships (installed; shields, engines, broadsides, launches drawn in code)
 
