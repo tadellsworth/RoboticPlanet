@@ -344,5 +344,45 @@ const HELP = `
   check('The one-file build sorts the same keys into a bundle of their own (space-art.js, SPACE_BUNDLE)', build.includes(planet.regex.slice(1, -1).replace(/\\/g, '\\')) && /space-art\.js/.test(build) && /SPACE_BUNDLE = true/.test(build), planet.regex);
 }
 
+// ---- 11. Warbots landed by Dropship give a foothold too (the owner, Nov 28 2026), while they stand there: a squad of
+// warbots alone landed on a rock no Viaduct reaches lets an Outpost's site go up there; once they've gone it doesn't.
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 21, mode: 'versus', shape: SH_RING }); quiet();
+    const L = getE(S.players[0].lander), P = pad(0, L.x, L.y), ds = craft(0, 'dropship', P);
+    for (let k = 0; k < 4; k++) { const u = addBot(0, 'warbot', L.x, L.y); u.inside = L.id; L.garrison.push(u.id); }
+    bump(L.stock, 'cement', 40); bump(L.stock, 'alloy', 20);
+    // an Outpost of ours on the home rock's rim, a derelict's rock in reach of its land (as check 9)
+    const hz = homeZone(0);
+    let at = null, bd = 1e9;
+    for (const m of S.space.mods) {
+      if (S.zone[m.st] === hz) continue;
+      const si = m.st % S.W, sj = (m.st / S.W) | 0, s2 = spot(si, sj, 7, 9, (i, j) => S.zone[tIdx(i, j)] === hz && S.owner[tIdx(i, j)] < 1 && S.space.mods.every((q) => dist(i, j, q.st % S.W, (q.st / S.W) | 0) > BDEFS.outpost.terr + 1.5));
+      if (s2 && dist(s2[0], s2[1], si, sj) < bd) { bd = dist(s2[0], s2[1], si, sj); at = s2; }
+    }
+    addBuilding(0, 'outpost', at[0], at[1], true); computeTerritory();
+    const T = aiGrabSpot(0, L), z = S.zone[tIdx(T.i, T.j)];
+    const before = canPlace(0, 'outpost', T.i, T.j, true).ok;
+    const why = orderSquad(0, ds, T.i, T.j, null, 'warbot', 3);
+    const onRock = () => S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u) && !u.inside && !u.ferryWait && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z);
+    // aboard, on the way: no foothold yet
+    let aboardOk = null;
+    for (let k = 0; k < 30 * 240 && !onRock().length; k++) { simStep(SIM_STEP); if (aboardOk === null && ds.aboard && ds.aboard.length && ds.sf) aboardOk = canPlace(0, 'outpost', T.i, T.j, true).ok; }
+    const landed = until(() => onRock().length >= 3, 60);
+    const workers = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'worker' && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z).length;
+    const after = canPlace(0, 'outpost', T.i, T.j, true).ok, foot = footLanded(0, z);
+    // gone (shot down): no foothold any more, as with Workers
+    for (const u of onRock()) killBot(u);
+    S.tick++; // (buildZones is worked out once a tick)
+    const gone = canPlace(0, 'outpost', T.i, T.j, true).ok;
+    return { before, why, aboardOk, landed, workers, after, foot, gone };
+  `);
+  check('A Dropship lands a squad of warbots alone on a rock no Viaduct reaches', r.why === '' && r.landed && r.workers === 0, r);
+  check('Before they land (and while they ride aboard) nothing may be built there', r.before === false && r.aboardOk !== true, r);
+  check('Landed warbots give a foothold: an Outpost\'s site may go up beside them', r.after === true && r.foot === true, r);
+  check('Once they are gone, it may not', r.gone === false, r);
+}
+
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('space: all passed');

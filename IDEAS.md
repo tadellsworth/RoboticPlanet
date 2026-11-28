@@ -303,8 +303,9 @@ Measured (followups, AI-vs-AI, Medium map, Normal, seeds 1 to 12 of each map):
 Open questions:
 - **Thin loops on The Ring.** Its gaps between rocks are narrow, so many of its loops are long thin ellipses; rounder ones
   only fit out by the map's edges. A smaller `DRIFT.clear` (one tile's step) would allow rounder loops nearer the rocks.
-- **Warbots landed as a foothold?** Workers landed count for any building (decided, above); should warbots landed count
-  too?
+- **Warbots landed as a foothold: yes** (the owner, Nov 28 2026; built): warbots landed by Dropship count as Workers do, while
+  they stand there (`footLanded`; space-test check 11). A rival doesn't put a site where only its warbots stand (no Worker of
+  its would get there to build it) and still lands Workers for a derelict.
 - The Graveyard's deck plating (`ground-grave-*`, baked into the map) still loads on every map; its salvage, shards and
   relay load with the space art.
 - Phase 2: the Graveyard map (the Arbiter) is built (above); capital ships and Gunships in Army Groups came with phase 3 (The

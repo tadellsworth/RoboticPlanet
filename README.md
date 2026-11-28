@@ -657,10 +657,13 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   `ferryWait` with `ferry` the Dropship: they ride with it), it waits for them (up to `SPACE.gather` s), flies to the spot, lands, lowers its
   stern ramp (`u.ramp`, `SPACE.ramp` s) and lets them out one every `SPACE.out` s onto the tile behind it (`rampTile`, `squadOut`): warbots
   hold the spot under a flag (on the spot ordered, so a rival's band finds it: see `aiAir`), Workers go to work; then it flies home.
-  Out in space a deck or rock where your Workers stand is one you can build on (`buildZones` takes in their areas on a space map:
-  `workersLanded`), so Workers landed past a raised bridge or on a rock no Viaduct reaches can put up an Outpost (switch its site to
-  Supply by air: a Shuttle flies it the goods), as a Drop Outpost gives a foothold on a planet; `BUILD_REACH` still holds. It counts
-  for any building, not Outposts only (the owner's call, Nov 27 2026); with the land rules, in practice an Outpost goes up first. The order
+  Out in space a deck or rock where your Workers or warbots stand is one you can build on (`buildZones` takes in their areas on a space
+  map: `footLanded`, `footBot`: a Worker or an army robot, not inside a building nor aboard), so Workers or warbots landed past a raised
+  bridge or on a rock no Viaduct reaches let an Outpost go up there (switch its site to Supply by air: a Shuttle flies it the goods), as a
+  Drop Outpost gives a foothold on a planet; `BUILD_REACH` still holds, and only while they stand there. It counts for any building, not
+  Outposts only (the owner's call, Nov 27 2026), and for warbots as for Workers (the owner's call, Nov 28 2026); Workers still have to get
+  there to build it. A rival places its sites only where its Workers get to (`aiWorkersReach`: home, a store or fort of its, or its Workers
+  standing there), not where only its warbots stand (a jam squad by the Arbiter), and its derelict grab lands Workers as before. The order
   for the AI is the Cargo Plane's (`u.mission.kind` 'warbot'). With a mouse, robots selected with a Dropship and a right-click on ground do it
   (`spaceCommand`).
 - **Gunship** (`BOTS.gunship`: `war`, 6 rounds of 2 Alloy and 2 Chips, 14 hit points). Army orders, not `army` (it is no warbot: no garrison,

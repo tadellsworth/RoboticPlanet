@@ -5206,6 +5206,7 @@ function aiDrizzleTargets(p, type) {
 
 function aiSearchSpot(p, type, lander, minDeposits = 2) {
   const def = BDEFS[type], P = S.players[p], drizzle = aiDrizzleTargets(p, type);
+  const wReach = new Map(); // (out in space: can its Workers get to each area, aiWorkersReach)
   const fib = gatherRes('harvester'), sums = type === 'outpost' ? [R_ORE, R_CRYSTAL, fib, R_BOULDER, R_OIL, R_URANIUM].map(resourceSums) : null;
   // Short of Crystal: the Crystal no-one holds, for an Outpost to head toward (see below).
   const freeCr = type === 'outpost' && (P.short || []).includes(R_CRYSTAL) ? [] : null;
@@ -5277,6 +5278,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       if (radAt(i + 0.5, j + 0.5, 1.5)) continue; // (nor in or right beside a radiation zone: RAD)
       if (nests.length && nests.some((n) => dist2(n.x, n.y, i, j) < nestClear2)) continue;
       if (!canPlace(p, type, i, j, true).ok) continue;
+      if (spaceMap()) { const z = S.zone[j * S.W + i]; if (!wReach.has(z)) wReach.set(z, aiWorkersReach(p, z)); if (!wReach.get(z)) continue; } // (out in space: not where only warbots of ours stand, landed: no Worker of ours gets there to build it, see footLanded)
       let rc = Infinity;
       // (a building two tiles square (def.foot: a Launch Pad) is linked by road at its own corner tile, from the west or
       // north: the tiles east and south of it are its own. Counted as road sides, they made a Pad's site look linked
@@ -6198,8 +6200,8 @@ function aiDam(p, lander) {
  *     to the nearest on that ground), and from AI_SPACE.grab s it goes after one (aiSpaceGrab, every `grabEvery` s): an
  *     Outpost site whose land takes the module in, the Salvage Hulk with its haul first (`grabValue`). Where its Workers
  *     can walk, they build it as any site; on a rock no one can walk to (The Ring), Medium and up, a Dropship lands
- *     `grabWorkers` Workers there first (no warbots: its defence stays home; Workers landed let an Outpost go up there:
- *     workersLanded), then the site goes up and the Shuttle flies it its goods (Supply by air). Not while it is short of Workers or an army (`grabArmy` of its threshold), nor more than one at a
+ *     `grabWorkers` Workers there first (no warbots: its defence stays home; Workers landed let an Outpost go up there and
+ *     build it: footLanded), then the site goes up and the Shuttle flies it its goods (Supply by air). Not while it is short of Workers or an army (`grabArmy` of its threshold), nor more than one at a
  *     time; a site not built in `grabGive` s is called off, and the next waits `grabGap` s.
  */
 const AI_SPACE = { pad: 360, pad2: 900, shuttle: 480, gun: 720, guns: { easy: 0, medium: 1, normal: 2, hard: 3, warlord: 3 }, gunEvery: 20, pdMargin: 1.5,
@@ -6219,17 +6221,23 @@ function aiPads(p, me, kinds) {
 /**
  * The derelict module rival p goes after next, and where an Outpost of its would take it in: { m, i, j, foot } (foot: its
  * Workers can walk there from home; else the spot is on a deck or rock they can only be landed on, where it may go once
- * they stand there: workersLanded) or null. Only one out in no one's land yet (one in a rival's is a war aim, one in ours
+ * they stand there: footLanded) or null. Only one out in no one's land yet (one in a rival's is a war aim, one in ours
  * is coming) with no enemy warbots by it, the Salvage Hulk while its haul is in it first (AI_SPACE.grabValue), the nearer
  * home the better. `only`: that module alone.
  */
+/** Can rival p's Workers get to area z (home, a store or fort of its there, or Workers of its standing there)? */
+function aiWorkersReach(p, z) {
+  if (z === homeZone(p)) return true;
+  for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && (BDEFS[b.type].store || BDEFS[b.type].mil) && S.zone[tIdx(b.x, b.y)] === z) return true;
+  return S.bots.some((u) => u.owner === p && u.type === 'worker' && footBot(u) && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z);
+}
 function aiGrabSpot(p, L, only) {
   const R = BDEFS.outpost.terr - 1.5, R0 = Math.ceil(R), hz = homeZone(p);
   let best = null, bs = -Infinity;
   for (const m of S.space.mods) {
     if ((only && m !== only) || m.owner >= 0 || S.owner[m.st] >= 0 || (m.k === 'hulk' && m.done)) continue;
     if (S.bots.some((v) => !v.dead && v.owner >= 0 && v.owner !== p && foes(v.owner, p) && isArmy(v) && botArmed(v) && dist2(v.x, v.y, m.x + 1, m.y + 1) <= 64)) continue; // (not into a rival's guns)
-    const si = m.st % S.W, sj = (m.st / S.W) | 0, z = S.zone[m.st], walk = reachZone(p, m.st);
+    const si = m.st % S.W, sj = (m.st / S.W) | 0, z = S.zone[m.st], walk = reachZone(p, m.st) && aiWorkersReach(p, z); // (warbots of ours standing there alone make it a place to build, not one its Workers get to: footLanded)
     for (let j = sj - R0; j <= sj + R0; j++) for (let i = si - R0; i <= si + R0; i++) {
       if (!inMap(i, j)) continue;
       const t = tIdx(i, j);
@@ -6247,7 +6255,7 @@ function aiGrabSpot(p, L, only) {
 /**
  * Rival p's grab of a derelict module (P.spGrab: { mod, i, j, foot, site, since, sent }): see AI_SPACE. Where it walks,
  * the site goes up at once; out on a rock, the Dropship lands Workers first (they make the rock a place an Outpost can
- * go: workersLanded), then the site goes up and the Shuttle flies it its goods.
+ * go: footLanded), then the site goes up and the Shuttle flies it its goods.
  */
 function aiSpaceGrab(p, me, lvl, L) {
   const P = S.players[p], G = P.spGrab;
@@ -6259,7 +6267,7 @@ function aiSpaceGrab(p, me, lvl, L) {
     if (live && !G.site) {
       // Out on a rock: once its Workers stand there, the site; until then a Dropship lands them (again, if none got there).
       const z = S.zone[tIdx(G.i, G.j)];
-      if (workersLanded(p, z)) {
+      if (S.bots.some((u) => u.owner === p && u.type === 'worker' && footBot(u) && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z)) { // (its Workers, not only warbots: they build it)
         const T = canPlace(p, 'outpost', G.i, G.j, true).ok ? G : aiGrabSpot(p, L, m);
         if (T && placeSite(p, 'outpost', T.i, T.j).ok) { const s = getE(S.bAt[tIdx(T.i, T.j)]); if (s) { G.site = s.id; s.airSupply = true; } }
         else G.since = -1e9; // (nowhere it may go after all: given up)

@@ -4669,7 +4669,7 @@ function homeZone(p) {
 /**
  * The bodies of land player p can build on: its Command Base's, and every one where it holds a built store or
  * garrison (a Drop Outpost dropped on another island, a Port founded by sea, an Outpost taken in a landing...), and out
- * in space every one where its Workers stand (landed by Dropship: workersLanded).
+ * in space every one where its Workers or warbots stand (landed by Dropship: footLanded).
  * Cached for the tick.
  */
 let _buildZones = { S: null, key: '', zone: null, sets: [] };
@@ -4681,20 +4681,23 @@ function buildZones(p) {
   if (set) return set;
   set = new Set([homeZone(p)]);
   for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && (BDEFS[b.type].store || BDEFS[b.type].mil)) set.add(S.zone[tIdx(b.x, b.y)]);
-  if (spaceMap()) for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'worker' && !u.inside && !u.ferryWait) set.add(S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]); // (out in space: where its Workers stand, landed by Dropship, see workersLanded)
+  if (spaceMap()) for (const u of S.bots) if (u.owner === p && footBot(u)) set.add(S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]); // (out in space: where its Workers or warbots stand, landed by Dropship, see footLanded)
   _buildZones.sets[p] = set;
   return set;
 }
 
 /**
- * Out in space (spaceMap): does `owner` have Workers standing in area `zone` (landed there by Dropship)? They can build
- * there (buildZones), an Outpost first, a foothold on a deck or rock no bridge reaches, as a Drop Outpost is on a planet.
+ * Out in space (spaceMap): does `owner` have Workers or warbots standing in area `zone` (landed there by Dropship)? They
+ * can build there (buildZones), an Outpost first, a foothold on a deck or rock no bridge reaches, as a Drop Outpost is on
+ * a planet; only while they stand there (the owner's calls: Workers, Nov 27 2026; warbots too, Nov 28 2026).
  */
-function workersLanded(owner, zone) {
+function footLanded(owner, zone) {
   if (!spaceMap() || zone < 0) return false;
-  for (const u of S.bots) if (!u.dead && u.owner === owner && u.type === 'worker' && !u.inside && !u.ferryWait && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === zone) return true;
+  for (const u of S.bots) if (u.owner === owner && footBot(u) && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === zone) return true;
   return false;
 }
+/** Does robot u, standing out on the ground, make a foothold where it stands (footLanded): a Worker or a warbot, alive, not inside a building or waiting aboard a craft. */
+function footBot(u) { return !u.dead && (u.type === 'worker' || isArmy(u)) && !u.inside && !u.ferryWait; }
 
 /** The neutral Trade Post on tile t, or null. */
 function postAt(t) {
