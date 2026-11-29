@@ -95,7 +95,7 @@ const AI_CRYSTAL_MINS = 10, AI_CRYSTAL_BURN = 4, AI_CRYSTAL_TAPS = 4, AI_CRYSTAL
  */
 const AI_ORE_FIELD = 3, AI_ORE_REACH = 30, AI_ORE_AT = 900;
 /** A chain too thin for what it makes, from `at` s (see aiThink; Commander and Warlord: another Cement Works with `stone` Stone piled up and no Cement, `kilns` at most): `mines` Mines at work a Smelter (`minesMax` at most), another Smelter with `ore` Ore piled up (`smelters` at most), another Chip Fab with `crystal` Crystal piled up and every Fab busy (`fabs` at most), another Harvester with under `fiber` Fiber and fewer than `harvesters` cutting. */
-const AI_THIN = { at: 360, mines: 2, minesMax: 4, ore: 16, smelters: 3, crystal: 16, fabs: 3, fiber: 8, harvesters: 2, stone: 12, kilns: 3 };
+const AI_THIN = { at: 360, mines: 2, minesMax: 4, ore: 16, smelters: 3, crystal: 16, fabs: 3, fiber: 8, harvesters: 2, stone: 12, kilns: 3, easy: 1800 };
 const AI_CAVE_OUT_ORE = 16; // Hollowgate: Ore or Crystal tiles a colony on the surface holds before it stops counting them short (see aiThink)
 const AI_CAVE_REACH = 110; // Hollowgate: how far off (tiles) a deposit it lacks still pulls a colony's Outposts toward it (see aiSearchSpot)
 const AI_ALLOY_PILE = 40, AI_TRADE_STALL = 300, AI_TRADE_AT = 480;
@@ -775,7 +775,10 @@ function aiThink(p) {
   // economy audit of Nov 26 2026, Long haul: rivals ran one Mine and one Smelter for most of a 40-minute game, 3 to 5 Ore
   // a minute, with hundreds of Ore in their own land, while a Reactor's, a Terminal's and Outposts' sites held both
   // their places; the Foundry and the Chip Fab sat "Waiting for Alloy", and the Chips ran out for want of Alloy.)
-  if (P.opened && !few && S.time >= AI_THIN.at && me.some((b) => b.type === 'foundry' && b.built)) {
+  // (A Settler, which has no opening of the kind (P.opened), widens its chain too once a war has run past
+  // AI_THIN.easy (half an hour): on Standard seed 7 two Settlers ran one Smelter each for 75 minutes, Ore piling up by them, their
+  // Foundries "Waiting for Alloy" or "Chip", armies of 5 to 15 that never pulled apart, and the game was never decided.)
+  if ((P.opened || (!smart && S.mode !== 'colony' && S.time >= AI_THIN.easy)) && !few && S.time >= AI_THIN.at && me.some((b) => b.type === 'foundry' && b.built)) {
     const built = (t) => me.filter((b) => b.type === t && b.built), site = (t) => me.some((b) => b.type === t && !b.built);
     const smelters = built('smelter'), mining = built('mine').filter((b) => aiGathers(b, AI_ORE_FIELD)).length;
     const oreWait = smelters.some((b) => /^Waiting for Ore/.test(b.status || ''));
@@ -1553,7 +1556,11 @@ function aiThink(p) {
   if (st.push) aiPush(p, lvl, army, enemyArmy);
   const pushing = P.pushOn > S.time; // (a Warden's push: it marches then with all it can gather, see aiPush)
   // An Easy rival far ahead late in the game: its gentler finishing march (aiEasyFinish).
-  const easyFin = !smart && S.time >= AI_EASY_FINISH.at && ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * AI_EASY_FINISH.lead + AI_EASY_FINISH.plus);
+  // (Or, well ahead in buildings too, with AI_EASY_FINISH.ahead's smaller lead in warbots: two Settlers short of parts on
+  // Standard seed 7 ran armies of 5 to 18 to the 75-minute cap, the one ahead never quite two and a half times the other.)
+  const built = (q) => { let n = 0; for (const b of S.buildings) if (!b.dead && b.built && b.owner === q) n++; return n; }, EA = AI_EASY_FINISH.ahead;
+  const easyFin = !smart && S.time >= AI_EASY_FINISH.at && (ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * AI_EASY_FINISH.lead + AI_EASY_FINISH.plus) ||
+    (ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * EA.lead + EA.plus) && built(enemy) < built(p) * EA.built));
   if ((pushing || army >= lvl.threshold * 2 || finish || easyFin) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
     let tgt = null, bd = Infinity;
     const enemyBase = getE(S.players[enemy].lander);
@@ -4687,7 +4694,8 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
  * is nothing it can take, leaving crates be on the way (a band called home went back for the crates under a Keep and
  * was shot down a few at a time). Returns true when a march set off.
  */
-const AI_EASY_FINISH = { at: 3000, lead: 2.5, plus: 4, least: 10, pad: 4, route: 1, tries: 16, base: 4, spare: 2, most: 30, stay: 240, near: 3.5 };
+const AI_EASY_FINISH = { at: 3000, lead: 2.5, plus: 4, least: 10, pad: 4, route: 1, tries: 16, base: 4, spare: 2, most: 30, stay: 240, near: 3.5,
+  ahead: { lead: 2, plus: 2, built: 0.75 } };
 function aiEasyFinish(p, lvl, enemy) {
   const P = S.players[p], lander = getE(P.lander), F = AI_EASY_FINISH;
   if (!lander) return false;
