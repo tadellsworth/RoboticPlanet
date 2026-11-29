@@ -6,6 +6,10 @@
 //  2. Breakout: given the warbots for it, it marches on a fort of the player's whose ring reaches its own land (never an
 //     island in the player's land), on the way to the Ore.
 //  3. Sally: three enemy warbots standing by its Command Base are met by a band of its own; thirty are not.
+//  4. Surrender (checkSurrender, fightsOn): beaten, a Warlord with a Bot Foundry and an army fights on (a Colonist gives
+//     up); with its army gone and nothing to make more, or its Foundry gone and nothing to build one from, it gives up.
+//  5. Fuel (AI_FUEL): its stations and stores emptied, short of Fuel a minute, it puts up a Fuel maker, its Trade
+//     Terminal brings Fuel.
 // node tools/ai-relentless-test.js
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -93,4 +97,51 @@ const S3 = sally(3), S30 = sally(30);
 assert.ok(S3.sent >= 3, 'three at its gates: a sally goes out ' + JSON.stringify(S3));
 assert.equal(S30.sent, 0, 'thirty: none');
 
-console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent] }));
+// 4) Surrender. The player's side made overwhelming (60 more warbots), the rival given a Bot Foundry and 3 more warbots,
+//    its peak set high: beaten by the rule's measure. checkSurrender is called once a second in play; here 60 times.
+const give = (how) => run(setup + `
+  ${how.diff ? `S.difficulty = '${how.diff}';` : ''}
+  let spot = null;
+  for (let r = 2; r < 14 && !spot; r++) for (let dj = -r; dj <= r && !spot; dj++) for (let di = -r; di <= r && !spot; di++) if (canPlace(R, 'foundry', L.x + di, L.y + dj, true).ok) spot = [L.x + di, L.y + dj];
+  if (${!how.noFoundry}) addBuilding(R, 'foundry', spot[0], spot[1], true);
+  arm(3);
+  for (let k = 0; k < 60; k++) addBot(0, 'warbot', getE(S.players[0].lander).x, getE(S.players[0].lander).y);
+  if (${!!how.noArmy}) for (const u of S.bots) if (!u.dead && u.owner === R && isArmy(u)) { u.dead = true; u.hp = 0; }
+  if (${!!how.broke}) for (const b of S.buildings) if (b.owner === R) for (const g of ['alloy', 'chip', 'cement']) { b.stock[g] = 0; b.inc[g] = 0; }
+  P.rateLog = [{ t: S.time, made: { ...(P.made || {}) }, used: { ...(P.used || {}) } }]; // (nothing being made)
+  P.peakB = 1000;
+  for (let k = 0; k < 60 && !P.out; k++) checkSurrender();
+  return { out: !!P.out, n: colonyCounts()[R] };
+`);
+const fight = give({}), colonist = give({ diff: 'normal' }), noArmy = give({ noArmy: true, broke: true }), noFoundry = give({ noFoundry: true, broke: true });
+assert.equal(fight.out, false, 'a Warlord with a Foundry and an army fights on: ' + JSON.stringify(fight));
+assert.equal(colonist.out, true, 'a Colonist gives up as before: ' + JSON.stringify(colonist));
+assert.equal(noArmy.out, true, 'its army gone and nothing to make more: it gives up ' + JSON.stringify(noArmy));
+assert.equal(noFoundry.out, true, 'its Foundry gone and nothing to build one from: it gives up ' + JSON.stringify(noFoundry));
+
+// 5) Fuel. Every drop of its Fuel emptied out, short of it for over a minute: within a minute it starts a Fuel maker
+//    (a Bio Farm or an Oil Pump), and a Trade Terminal of its brings Fuel.
+const F = run(setup + `
+  for (const b of S.buildings) if (b.owner === R) { b.stock.fuel = 0; b.inc.fuel = 0; b.energy = 0; }
+  const makers = () => S.buildings.filter((b) => !b.dead && b.owner === R && (b.type === 'farm' || b.type === 'pump' || b.type === 'refinery')).length;
+  const before = makers();
+  S.time = Math.max(S.time, AI_FUEL.from + 1);
+  P.fuelShortAt = S.time - AI_FUEL.short - 1;
+  let short = false;
+  for (let k = 0; k < 60 && makers() === before; k++) { steps(1); short = short || !!P.fuelShort; }
+  const after = makers();
+  // (the Trade Terminal: one docked by hand, Alloy to send)
+  const L0 = getE(P.lander);
+  L0.stock.alloy = (L0.stock.alloy || 0) + 60;
+  const me = () => S.buildings.filter((b) => !b.dead && b.owner === R);
+  const t = addBuilding(R, 'terminal', 2, 2, true);
+  P.fuelShort = true; P.fuelDry = false; P.crLow = false; P.oreLow = false;
+  aiTrade(R, me());
+  const route = t.route && t.route.get;
+  return { before, after, short, route };
+`);
+assert.ok(F.short, 'short of Fuel: ' + JSON.stringify(F));
+assert.ok(F.after > F.before, 'a Fuel maker goes up: ' + JSON.stringify(F));
+assert.equal(F.route, 'fuel', 'its Terminal brings Fuel: ' + JSON.stringify(F));
+
+console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent], surrender: [fight.out, colonist.out, noArmy.out, noFoundry.out], fuel: F }));

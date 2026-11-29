@@ -1520,7 +1520,11 @@ const UPLINK_CLOSE = 7;
  * and warbots counting two each), or it has nothing left to rebuild with, for `hold` seconds all told (a moment
  * back in the fight winds the count back, twice as fast).
  */
-const SURRENDER = { after: 720, hold: 40, left: 0.4, odds: 4 };
+/*
+ * A Commander or Warlord (`fightFrom` up) beaten so fights on while it has a Bot Foundry (or the goods to put one up) and
+ * more than `army` warbots or more coming (fightsOn); a good counts as coming while it makes `rate` a minute.
+ */
+const SURRENDER = { after: 720, hold: 40, left: 0.4, odds: 4, fightFrom: 'hard', army: 2, rate: 0.5 };
 /**
  * Domination: a colony holding `share` of the land anyone holds (by how many colonies are still in: 60% with
  * two, half with three, 45% with four), and at least `min` of the planet's land, for `hold` seconds straight

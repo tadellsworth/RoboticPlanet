@@ -105,6 +105,20 @@ const AI_ALLOY_PILE = 40, AI_TRADE_STALL = 300, AI_TRADE_AT = 480;
  * AI_FUEL_TRADE s it docks its Terminal before anything else.
  */
 const AI_FUEL_DRY = 60, AI_FUEL_TRADE = 180;
+/**
+ * Fuel sized to its robots (aiThink, Pioneer and up): a robot burns about `perBot` Fuel a minute. From `from` s, with a
+ * Fuel Station dry and under `stock` Fuel a robot in store (6 at least) while it makes less than they burn (or than
+ * `perBot` each), for `short` s,
+ * it's short (P.fuelShortAt, P.fuelShort) until it has twice that in store or makes a quarter more than they need: it
+ * adds a Fuel maker (an Oil Pump for a Refinery that has none, a Bio Farm for every `farmBots` robots and one more, a
+ * Refinery for its pumps, up to `pumps` Oil Pumps), keeps its Bio Farms when Cement runs short, puts on a Tanker more
+ * (one for every 3 buildings that make or burn Fuel, not 5), and its Trade Terminal buys Fuel; short for `trade` s,
+ * it docks a Terminal first. (Long haul seed 11, Warlord, squeezed: from 40 minutes every Fuel Station stood dry, 15 to
+ * 35 of its 50 robots flat, its four Bio Farms on 5 to 10 tiles of soil making 4.5 Fuel a minute against 6 to 7, a
+ * Refinery and Fuel Tank with no Oil Pump though two seeps lay in its land, one Tanker left and its Terminal trading
+ * Fiber for Chips: it bought Fuel only with no Fuel source at all.)
+ */
+const AI_FUEL = { from: 900, perBot: 0.13, stock: 0.25, short: 60, trade: 120, farmBots: 10, pumps: 3 };
 /** Fiber deadlocked this long (no Harvester cutting, too little Fiber for a new one): an idle Harvester is taken down for its Fiber (see aiThink). */
 const AI_FIBER_DRY = 90;
 /**
@@ -605,7 +619,7 @@ function aiThink(p) {
   // Trade: a Trade Terminal docked at a post from AI_TRADE_AT (an Architect a minute sooner), so its route runs from
   // about ten minutes in, with a Road Train to serve it (see the Foundry, and aiTrade). It goes first; running short of
   // Crystal, or dry of Fuel with no way to make any, past the usual limit on sites too.
-  const fuelTrade = !!P.fuelDry && S.time - P.fuelLow > AI_FUEL_TRADE;
+  const fuelTrade = (!!P.fuelDry && S.time - P.fuelLow > AI_FUEL_TRADE) || (!!P.fuelShort && S.time - P.fuelShortAt > AI_FUEL.trade);
   const tradeAt = st.missiles ? AI_TRADE_AT - 60 : AI_TRADE_AT;
   let tradeFirst = false;
   // (Not where there are no Trade Posts: the Hollow, which the Pathfinder never mapped.)
@@ -820,6 +834,26 @@ function aiThink(p) {
   const fuelSite = me.some((b) => !b.built && (b.type === 'farm' || b.type === 'pump' || b.type === 'refinery'));
   P.fuelLow = fuelNow < 6 ? (P.fuelLow ?? S.time) : undefined;
   P.fuelDry = P.fuelLow !== undefined && S.time - P.fuelLow > AI_FUEL_DRY && !aiFuelSource(p, me);
+  // Fuel sized to its robots (AI_FUEL): short of it, another Fuel maker of whatever kind it can use.
+  const fuelBots = S.bots.reduce((n, u) => n + (!u.dead && u.owner === p && !isArmy(u) ? 1 : 0), 0);
+  const fuelRate = goodRates(p).fuel, fuelNeed = fuelBots * AI_FUEL.perBot;
+  const stationDry = me.some((b) => b.built && BDEFS[b.type].charger && BDEFS[b.type].charger.fuel && !(b.stock.fuel > 0) && (b.energy || 0) < 5);
+  if (smart && S.time > AI_FUEL.from && stationDry && fuelNow < Math.max(6, fuelBots * AI_FUEL.stock) && fuelRate.made < Math.max(fuelNeed, fuelRate.used)) P.fuelShortAt = P.fuelShortAt ?? S.time;
+  else if (fuelNow >= Math.max(12, 2 * fuelBots * AI_FUEL.stock) || fuelRate.made >= 1.25 * fuelNeed) P.fuelShortAt = undefined;
+  P.fuelShort = P.fuelShortAt !== undefined && S.time - P.fuelShortAt > AI_FUEL.short;
+  if (P.fuelShort) {
+    const siteOf = (t) => me.some((b) => !b.built && b.type === t); // (one site of each kind at a time)
+    const foundry = me.some((b) => b.built && b.type === 'foundry');
+    const pumps = me.filter((b) => b.built && b.type === 'pump' && !pumpDry(b)).length;
+    const add = [];
+    if (foundry && pumps && !counts.refinery && !siteOf('refinery')) add.push(['refinery', 1]);
+    if (foundry && counts.refinery && !pumps && !siteOf('pump') && (counts.pump || 0) < AI_FUEL.pumps) add.push(['pump', (counts.pump || 0) + 1]); // (a Refinery with no pump at work: one on a seep)
+    const farmWaiting = me.some((b) => b.built && b.type === 'farm' && !b.paused && !b.staff);
+    if (!aiNoCrops(p) && !farmWaiting && !siteOf('farm') && (counts.farm || 0) < 1 + Math.ceil(fuelBots / AI_FUEL.farmBots)) add.push(['farm', (counts.farm || 0) + 1]);
+    if (siteOf('pump')) { /* (one at a time) */ } else if (foundry && counts.refinery && pumps && (counts.pump || 0) < AI_FUEL.pumps) add.push(['pump', (counts.pump || 0) + 1]);
+    else if (foundry && !counts.pump) add.push(['pump', 1]);
+    plan = add.concat(plan);
+  }
   if (P.fuelLow !== undefined && S.time - P.fuelLow > 30 && !fuelSite && S.time > 60) {
     const pumped = me.some((b) => b.built && b.type === 'pump' && !pumpDry(b));
     const farmWaiting = me.some((b) => b.built && b.type === 'farm' && !b.paused && !b.staff);
@@ -965,12 +999,13 @@ function aiThink(p) {
       // Only Fuel Stations charge, so Fuel scales with the colony: a Bio Farm for every 18 robots.
       const nBots = S.bots.reduce((n, u) => n + (!u.dead && u.owner === p && !isArmy(u) ? 1 : 0), 0);
       const want = type === 'charger' ? Math.max(want0, nCh) : type === 'farm' && counts.charger ? Math.max(want0, Math.ceil((counts.charger || 0) / 2), Math.ceil(nBots / 18)) : want0;
+      // (Short of Fuel, AI_FUEL: Fuel makers whatever lies in store.)
       if (type === 'refinery' && !counts.pump && !oilFirst) continue;
       // A Generator only once there's Fuel to spare for it (and a refinery or farm to keep it coming).
       if (type === 'generator' && ((playerGoods(p).fuel || 0) < 15 || !(counts.refinery || (counts.farm || 0) >= 2))) continue;
       // Plenty of Fuel in stock: no need for more farms or oil yet.
       // (Not the one more that goes with an Airfield: see P.airFuel.)
-      if ((type === 'farm' || type === 'pump' || type === 'refinery') && (counts[type] || 0) >= 1 && playerGoods(p).fuel > 10 && !(airFuel && (type === airFuel.type || type === 'pump'))) continue;
+      if ((type === 'farm' || type === 'pump' || type === 'refinery') && (counts[type] || 0) >= 1 && playerGoods(p).fuel > 10 && !P.fuelShort && !(airFuel && (type === airFuel.type || type === 'pump'))) continue;
       if ((counts[type] || 0) >= want) continue;
       // (An Architect saves from early on: its first Ammo Plant and first turret don't wait for it.)
       if (saving && type !== saving && type !== 'keep' && type !== 'terminal' && type !== 'airfield' && type !== 'launchpad' && !(type === airGun && flakFirst) && !BDEFS[type].nuke &&
@@ -1154,7 +1189,7 @@ function aiThink(p) {
   // Tankers carry every drop of Crude and Fuel: one, and another for every five buildings that make or burn them.
   const liquidBlds = me.filter((b) => b.built && (BDEFS[b.type].charger || BDEFS[b.type].pump || BDEFS[b.type].burner ||
     ['refinery', 'farm', 'munitions', 'tarworks', 'disruptor'].includes(b.type))).length;
-  const wantTankers = Math.min(4, 1 + Math.floor(liquidBlds / 5));
+  const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.min(4, 1 + Math.floor(liquidBlds / 5)); // (short of Fuel: AI_FUEL)
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
   const wantTrucks = me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0; // (storage's supply orders: a garrison's Ammo goes by Hauler)
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
@@ -4353,7 +4388,7 @@ function aiTrade(p, me) {
   const terms = me.filter((b) => BDEFS[b.type].terminal && b.built);
   if (!terms.length) return;
   const P = S.players[p];
-  const want = (g) => (P.crLow ? (g === 'crystal' ? 2 : g === 'chip' ? 1 : 0) : 0) + (P.fuelDry && g === 'fuel' ? 1.5 : 0) +
+  const want = (g) => (P.crLow ? (g === 'crystal' ? 2 : g === 'chip' ? 1 : 0) : 0) + ((P.fuelDry || P.fuelShort) && g === 'fuel' ? 1.5 : 0) +
     (P.oreLow ? (g === 'ore' ? 1.2 : g === 'alloy' ? 1 : 0) : 0); // (Ore running dry: see AI_ORE_FIELD)
   let have = null, short = null;
   for (const b of terms) {
@@ -4361,7 +4396,7 @@ function aiTrade(p, me) {
     const cur = b.route;
     if (cur && (b.runs || 0) !== b.aiRuns) { b.aiRuns = b.runs || 0; b.aiAt = S.time; } // (a run made: it's moving)
     const stalled = !!cur && S.time - (b.aiAt ?? S.time) > AI_TRADE_STALL;
-    const urgent = !!cur && (((P.crLow || P.fuelDry || P.oreLow) && !want(cur.get)) || (P.crLow && cur.give === 'crystal'));
+    const urgent = !!cur && (((P.crLow || P.fuelDry || P.fuelShort || P.oreLow) && !want(cur.get)) || (P.crLow && cur.give === 'crystal'));
     if (cur && !stalled && !urgent && S.time - (b.aiPick ?? -999) < AI_TRADE_REVIEW) continue;
     if (!have) { have = spendable(p); short = tradeShortest(p); }
     const taken = new Set(terms.filter((t) => t !== b && t.route).map((t) => t.route.give + '>' + t.route.get));
@@ -4375,7 +4410,9 @@ function aiTrade(p, me) {
       const worth = ((sellPrice(p, give) / buyPrice(get)) * TRADE_VALUE[get]) / TRADE_VALUE[give];
       // When the Fabs run short, the actual batch of parts matters more than a good exchange rate on a small lot.
       const parts = P.crLow && (get === 'chip' || get === 'crystal') ? tradeRun(p, { give, get }, b).pay : 0;
-      return want(get) * 100 + parts * 10 + (k >= 0 ? (short.length - k) * 10 : 0) + Math.min(spare, 60) * 0.1 + worth * 20;
+      // (Fuel too: Cement brings back 2 Fuel a run, Alloy 8. Short of Fuel, a squeezed rival sent Cement.)
+      const fuelPay = (P.fuelShort || P.fuelDry) && get === 'fuel' ? tradeRun(p, { give, get }, b).pay : 0;
+      return want(get) * 100 + parts * 10 + fuelPay * 10 + (k >= 0 ? (short.length - k) * 10 : 0) + Math.min(spare, 60) * 0.1 + worth * 20;
     };
     let best = null, bs = -Infinity;
     for (const get of tradeGets()) for (const give of tradeSends()) {
@@ -5482,6 +5519,7 @@ function aiFreeCement(p, me) {
     if (k < 0) continue;
     if (b.type === 'kiln' && me.filter((x) => x.type === 'kiln').length < 2) continue; // never the last one: roads need Cement
     if ((b.type === 'charger' || b.type === 'farm') && me.filter((x) => x.type === b.type).length < 2) continue;
+    if (P.fuelShort && (b.type === 'farm' || b.type === 'refinery')) continue; // (short of Fuel: AI_FUEL)
     const back = Math.floor((BDEFS[b.type].cost.cement || 0) / 2);
     const s = back * 10 - k;
     if (back > 0 && s > bs) { bs = s; best = b; }

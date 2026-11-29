@@ -3117,7 +3117,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Ways to win** (`VICTORY`, `S.victory`, `S.endHow`; Versus only, not missions): **Capture** is the default.
   **Surrender** (`SURRENDER`, `checkSurrender`): in any mode, 12 minutes in, a rival down to 40% of its best (buildings,
   warbots counting double) against a colony 4× as strong, or with nothing to rebuild with, gives up after about 40 s and
-  everything it had changes hands as if captured. **Keep playing** (`keepPlaying`, `S.endless`): after a victory against
+  everything it had changes hands as if captured. A Hard or Warlord rival (`SURRENDER.fightFrom`) beaten so fights on
+  while it has a Bot Foundry or the Cement, Alloy and Chips for one (in store, at its site, or made at `SURRENDER.rate`,
+  0.5 a minute) and more than `SURRENDER.army` (2) warbots or a Foundry with Alloy and Chips to make more (`fightsOn`):
+  the owner's Long haul save (Warlord, minute 37) handed to a rival AI ended by surrender in 4.8 minutes, now by capture
+  in 21.5, its Foundry rebuilt on the way. **Keep playing** (`keepPlaying`, `S.endless`): after a victory against
   the computer (not multiplayer, not missions) the end screen can carry on with the same game: no one wins again (no
   surrender, Domination or Uplinks count, and the last rival falling ends nothing), but losing your own colony still
   ends it. **Domination** (`DOM`, `updateDomination`, `domShare`): hold 60% of the
@@ -3861,7 +3865,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
   **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
+  **No surrender with a Foundry and an army:** see Ways to win (`fightsOn`).
   Settler to Colonist keep the old rules.
+- **Fuel sized to its robots** (Pioneer and up: `AI_FUEL` in `js/ai.js`, `P.fuelShortAt` in `hashState`). From 15 minutes,
+  with a Fuel Station dry and under a quarter of a Fuel a robot in store (6 at least) while it makes less than its robots burn (and less than
+  `perBot`, 0.13 Fuel a minute each), for a minute, the rival is short (`P.fuelShort`) until it holds twice that or makes
+  a quarter more than they need. Short, it adds a Fuel maker (an Oil Pump for a Refinery with none at work, a Bio Farm
+  up to one for every `farmBots` (10) robots and one more, a Refinery for its pumps, Oil Pumps up to `pumps` (3)), skips
+  the plan's "plenty of Fuel" rule, keeps its Bio Farms and Refinery when Cement runs short (`aiFreeCement`), wants a
+  Tanker for every 3 buildings that make or burn Fuel (5 at most) instead of every 5, and its Trade Terminal's route
+  brings Fuel (`aiTrade`); short for `trade` (120) s, it docks a Terminal first. Before, it bought Fuel only with no
+  Fuel source at all (`P.fuelDry`). (Long haul seed 11 from its 35-minute save, the other side passive: robots flat 18.8 → 3.2 on
+  average, Fuel Stations dry 77% → 15% of the time; in its war it still ran dry, its Terminal's convoys and best farm lost:
+  IDEAS.md, *Surrender later, and Fuel for a squeezed rival*.)
 - **The rival's opening** (Medium, Normal and Hard, a mission's rival too: `AI_OPEN_FIRST`, `P.opened` in `js/ai.js`):
   its Bot Foundry goes up straight after its first Fuel Station (it lands with what the Foundry costs), and the rest of
   the plan's opening (two Harvesters, a Quarry, a Cement Works, a Mine, a Crystal Tap, a Smelter, a Chip Fab) comes

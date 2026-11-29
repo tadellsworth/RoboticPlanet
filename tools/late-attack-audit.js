@@ -115,6 +115,13 @@ const game = new Function('sfx', source + `
         n: rallyMembers(P.march).length, enemy: args[2] + 1 });
       return result;
     };
+    // A rival that gives up (checkSurrender): when, and what it still had (a Bot Foundry, warbots, buildings of its peak).
+    const giveUp = surrender;
+    surrender = (p, by) => {
+      const n = colonyCounts()[p];
+      events.push({ p: p + 1, at: round(S.time), kind: 'surrender', foundry: n.fd, warbots: n.wb, workers: n.wk, buildings: n.b, peak: S.players[p].peakB || 0 });
+      return giveUp(p, by);
+    };
     // (An Easy rival's finishing march, where the revision has one: see aiEasyFinish.)
     if (typeof aiEasyFinish === 'function') {
       const finish = aiEasyFinish;
@@ -248,7 +255,7 @@ const game = new Function('sfx', source + `
     if (S.winner >= 0 && snapshot().alive.length !== 1) throw new Error('Capture ended before only one colony remained');
     return {
       shape, size, seed, players, difficulty, doctrine, holdAfter, events, ...(loss ? { setback } : {}), ...(roadCut ? { cut } : {}), ...(pickups ? { stalls } : {}), ...(detail ? { contacts } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: round(S.time), built: built(), checkpoints,
-      end: snapshot().alive, eliminations: (S.log || []).filter((e) => e.k === 'out').map((e) => [e.p + 1, round(e.t)]),
+      end: snapshot().alive, eliminations: (S.log || []).filter((e) => e.k === 'out').map((e) => [e.p + 1, round(e.t), e.how]),
       barracks: [...barracks.values()],
       megastructuresSeized: colonies().map((p) => p.stats.megaSeized || 0), maglevRaids: colonies().map((p) => p.magCuts || 0),
       fetched: colonies().map((p) => (p.fetched || []).length), // (The Graveyard: Dropship trips that fetched a stranded band, aiStranded)

@@ -10224,11 +10224,28 @@ function checkSurrender() {
     P.peakB = Math.max(P.peakB || 0, me.b);
     if (!P.ai || S.time < SURRENDER.after) { P.giveUp = 0; continue; }
     const by = beatenBy(P, live, n), E = n[by], power = (c) => c.b + 2 * c.wb;
-    const beaten = me.b <= SURRENDER.left * P.peakB && power(E) >= SURRENDER.odds * Math.max(1, power(me));
+    let beaten = me.b <= SURRENDER.left * P.peakB && power(E) >= SURRENDER.odds * Math.max(1, power(me));
+    // (A Commander or Warlord fights on while it has a Bot Foundry, or the goods to put one up, and an army or one coming:
+    // it gave up the owner's Long haul game with both, 4 to 12 minutes from minute 37, whatever it did. See fightsOn.)
+    if (beaten && diffAtLeast(SURRENDER.fightFrom) && fightsOn(P.id, me)) beaten = false;
     const broke = !me.fd && me.wk === 0 && me.wb <= 2;
     P.giveUp = beaten || broke ? (P.giveUp || 0) + 1 : Math.max(0, (P.giveUp || 0) - 2);
     if (P.giveUp >= SURRENDER.hold) { surrender(P.id, by); return; }
   }
+}
+
+/**
+ * A beaten Commander or Warlord rival still fights (see checkSurrender) while it has a Bot Foundry or can put one up
+ * (the Cement, Alloy and Chips for one in store or at its site, or being made), and has an army (more than
+ * SURRENDER.army warbots) or one coming (a Bot Foundry with Alloy and Chips in store or being made). n: its colonyCounts.
+ */
+function fightsOn(p, n) {
+  const have = playerGoods(p), rates = goodRates(p), site = S.buildings.find((b) => !b.dead && b.owner === p && !b.built && BDEFS[b.type].bots);
+  const got = (g, k) => (have[g] || 0) + (site ? (site.stock[g] || 0) : 0) >= k || (rates[g] && rates[g].made >= SURRENDER.rate);
+  const cost = BDEFS.foundry.cost;
+  const foundry = n.fd || Object.keys(cost).every((g) => got(g, cost[g]));
+  const army = n.wb > SURRENDER.army || (n.fd && got('alloy', 1) && got('chip', 1));
+  return foundry && army;
 }
 
 /** Every colony's built buildings (b), warbots (wb) and Workers (wk), and whether it has a Bot Foundry (fd): for surrender. */
@@ -24120,6 +24137,7 @@ function hashState() {
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
+  for (const P of S.players) if (P.fuelShortAt !== undefined) { int(P.id); num(P.fuelShortAt); } // (a rival short of Fuel: AI_FUEL)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)

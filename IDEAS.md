@@ -247,12 +247,66 @@ as its own: 817697 lost at 37.3.
 Calls for the owner:
 - **Should a Commander or Warlord surrender at all** while it still has a Foundry and an army? The surrender rule ends
   the owner's save in 4 to 12 minutes whatever it does. Recommended: not before it has lost its Foundry or its army.
+  (Approved and built: see *Surrender later, and Fuel for a squeezed rival* below.)
 - **Fuel is the next wall**: late in these Long haul games every Fuel Station of a squeezed rival is dry and half its
   robots wait to charge (one Bio Farm for 40 robots; it buys Fuel only with no Fuel source at all). Worth a pass.
+  (Approved and built: see below.)
 - **A Trade Post past its walk** (49 tiles in the owner's save) is still out of reach; a breakout to a Trade Post's
   ground was not built (only to Ore and Crystal).
 - The breakout fires in the owner's save and the test, not in the six squeezed games (free Ore was always within its walk
   there): its numbers (4 free deposits, 33 tiles, 24 Ore in a ring) are a guess.
+
+## Surrender later, and Fuel for a squeezed rival (built Nov 29 2026: calls made, open questions)
+
+The owner approved both calls from *The relentless rival* above: ~1-hour games against a rival that fights to the end.
+**Surrender later** (README, Ways to win; `fightsOn`, `SURRENDER.fightFrom` / `army` / `rate`): a Commander or Warlord
+that the old rule calls beaten fights on while it has a Bot Foundry, or the Cement, Alloy and Chips for one (in store,
+at its site, or being made), and more than 2 warbots or a Foundry with Alloy and Chips to make more. Settler to Colonist
+keep the old rule: in the 27-game set no rival surrendered at any level, before or after, so the problem never showed
+there (every game ends by capture).
+**Fuel** (README, "Fuel sized to its robots"; `AI_FUEL`, `P.fuelShortAt` hashed): Pioneer and up, from 15 minutes, a
+rival with a Fuel Station dry, under a quarter of a Fuel a robot in store and making less than its robots burn (0.13 a
+minute each) for a minute is short: it adds a Fuel maker (an Oil Pump for a Refinery with none at work, a Bio Farm up to
+one for every 10 robots and one more, a Refinery for its pumps, up to 3 pumps), one site of each kind at a time; keeps
+its Bio Farms and Refinery when Cement runs short; wants a Tanker for every 3 Fuel buildings (5 at most); its Terminal's
+route brings Fuel, paid with what buys most of it (Alloy brings 8 a run, Cement 2); short for 2 minutes, it docks a
+Terminal first. **What the squeezed game showed** (Long haul seed 11, minutes 35 to 45, before): four Bio Farms on 5 to
+10 tiles of soil each making 4.5 Fuel a minute against 6 to 7 burned, a Refinery and Fuel Tank with no Oil Pump though
+two seeps lay in its land, one Tanker left, the far farm full and waiting for pickup, the Terminal trading Fiber for
+Chips; by 50 to 65 minutes 15 to 35 of its robots stood flat.
+**Measured** against main at 9155ae4 (the final code c88f9df, before its docs):
+- *Seed 11 from its 35-minute save, the other side passive* (fuel alone, no war): robots flat (average, every 20 s)
+  18.8 → 3.2 (43 of 52 flat at 55 minutes → 8), Fuel Stations dry 77% → 15% of the time, Fuel made in 20 minutes
+  61 → 159 (bought Fuel, then a fifth Bio Farm), Fuel in store at the end 7 → 14.
+- *The owner's save, the player idle, 15 minutes*: robots flat 4.7 → 4.2, Fuel made 21 → 26 (no Terminal there).
+- *The six squeezed seeds* (rival Warlord, its foe an AI working 1.6 times as fast, 70-minute cap): 817697, 3, 7, 21,
+  25 the same to the second (lost at 55.5, 17.8; won at 21.4; lost at 8.0, 20.1: only 817697 goes past 25 minutes, and
+  its Fuel never ran short); seed 11: undecided at 70 → lost at 59.9. After minute 25 its moves every 10 minutes 3.3 →
+  3.2, army at 30 / 40 / 50 minutes 28 / 16 / 12 → 27 / 14 / 6, robots flat 13.1 → 14.8, stations dry 64% → 62%.
+  **In that war the change did not help:** its Terminal stood at the Trade Posts in the south, 55 rows from its base,
+  and the convoys bringing Fuel were lost on the way; its best Bio Farm (10 tiles of soil, also in the south) was lost
+  as before; the farms left lay on 5 to 7 tiles of soil each, their Agribots ran flat, and from 40 minutes it made 1.6
+  Fuel a minute for 44 robots.
+- *The owner's save handed to a rival AI*: surrendered at 4.8 minutes → captured at 21.5 (its Foundry back up at 7.5
+  minutes from the Deep Core's Alloy; 3 to 8 warbots to the end against 36).
+- *The 27-game set* (Standard 3, 7, 11, 21, 25 at five levels; Long haul 11 Colonist and Warlord; 75-minute cap): 16 /
+  11 / 0, median 20.95, mean 24.76 → 15 / 12 / 0, median 20.95, mean 23.72; every Settler game the same to the second;
+  changed: Long haul 11 Colonist colony 1 at 66.7 → colony 2 at 58.9, Standard 21 Colonist 42.8 → 27.2, Standard 21
+  Pioneer 31.5 → 28.8, Standard 25 Commander 28.5 → 26.6 (same winners). A first version (every level, from 10
+  minutes, no dry station needed) changed 12 games, Settler ones too, and left Standard 21 Settler and Long haul 11
+  Colonist undecided at 75 (the second ended at 78.8 by capture).
+- *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): the same winners and times, the Herald 20.81
+  → 20.83.
+Calls made, for the owner:
+- **Surrender's "army"**: more than 2 warbots, or a Foundry with Alloy and Chips (or making them at half a unit a minute).
+  A Commander or Warlord with a Foundry and a trickle of parts now never surrenders: it is captured.
+- **Fuel's numbers** (0.13 a robot a minute, a quarter of a Fuel a robot in store, a farm for 10 robots) are from these
+  games. Settler keeps the old rules: the first version changed Settler games a lot (one went undecided).
+Open:
+- **A squeezed rival in a war can still run dry**: its Fuel help is a Bio Farm where there is soil, an Oil Pump where
+  there is oil, and a Terminal at a Trade Post, and in seed 11 all three lay where the enemy's army was. Worth a next
+  pass? Recommended, in order: when Fuel stays short with no maker it can add, recycle spare Workers and Haulers and
+  make no more (its warbots charge in their garrisons for free); then Fuel to Agribots first.
 
 ## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
 
