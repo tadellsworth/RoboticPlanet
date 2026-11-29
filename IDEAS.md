@@ -7,6 +7,23 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Accounts: progress across devices (proposal, saved for later by the owner, Nov 29 2026)
+
+Not built. The proposal, kept so it can be picked up later:
+- **Sign in with Google** (Google Identity Services button on the main menu). The game sends Google's ID token to the
+  existing Cloudflare Worker (the multiplayer and feedback relay), which verifies it and keys the player by Google's
+  account id. No passwords, no second backend.
+- **Storage** in Cloudflare R2 or D1 beside the Worker (free tiers cover it; KV's ~1,000 free writes a day is too few
+  for autosaves).
+- **What syncs:** first settings, mission progress, saved map seeds, stats and manual saves; then recent autosaves
+  (compressed). A newer save from another device asks which to keep, never overwrites silently. Signed out, the game
+  works as today, and save export/import stays.
+- **Owner's one-time setup:** a Google Cloud OAuth client id (with the game's site allowed), the consent screen (app
+  name; a privacy-policy page for public use, which we'd write), and an R2 bucket or D1 database bound to the Worker.
+- **Weighed and not chosen:** Firebase or Supabase (a second backend; Supabase free projects pause after a week idle);
+  a no-account sync code (simplest, but lost codes can't be recovered: could come later as an extra); Apple sign-in
+  (needs a paid developer account).
+
 ## A rival's road outside its land (fixed Nov 29 2026: calls made, open questions for the owner)
 
 The owner: "I can't add pavement to a road between two areas I control because the enemy controls that road even though
