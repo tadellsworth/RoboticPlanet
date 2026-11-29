@@ -4120,6 +4120,52 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       }
       break;
     }
+    // The Barracks: a placeholder until its art comes back from the 3D renderer (renderer/b/barracks.js, ART_GUIDE
+    // Batch 47): a long, low prefab hall in three-quarter view, a ribbed roof, a row of windows and a vehicle-bay door in
+    // the front, the team's colour along the eaves. At night it's shaded like the lit art and its windows and the
+    // floodlight over the door come on (the ground's light pool is drawn with every building's: buildingNightOn).
+    case 'barracks': {
+      const w = s * 0.94, top = s * 0.34, face = s * 0.26, x0 = cx - w / 2, y0 = cy - s * 0.3;
+      const night = TOD.active && !R.inMap && b && b.id && !nightDark(b) ? clamp(TOD.state.lights || 0, 0, 1) : 0;
+      ctx.fillStyle = 'rgba(20,10,5,0.32)';
+      roundRect(ctx, x0 + s * 0.05, y0 + s * 0.1, w, top + face, s * 0.06); ctx.fill();
+      ctx.fillStyle = '#5c6168'; roundRect(ctx, x0, y0 + top * 0.6, w, top * 0.4 + face, s * 0.05); ctx.fill(); // front wall
+      ctx.fillStyle = '#8f969d'; roundRect(ctx, x0, y0, w, top, s * 0.05); ctx.fill(); // roof
+      ctx.strokeStyle = 'rgba(40,44,50,0.55)'; ctx.lineWidth = Math.max(1, s * 0.02);
+      for (let k = 1; k < 9; k++) { const x = x0 + (w * k) / 9; ctx.beginPath(); ctx.moveTo(x, y0 + s * 0.02); ctx.lineTo(x, y0 + top - s * 0.02); ctx.stroke(); } // ribs
+      ctx.fillStyle = '#6f757c'; ctx.fillRect(x0 + w * 0.42, y0 + top * 0.12, w * 0.16, top * 0.3); // roof vent
+      ctx.fillStyle = color; ctx.fillRect(x0, y0 + top - Math.max(2, s * 0.045), w, Math.max(2, s * 0.045)); // team stripe at the eaves
+      const fy = y0 + top + face * 0.18, wh = face * 0.34;
+      // the vehicle-bay door (right of middle), its hazard lintel and the windows either side
+      const dx = cx + w * 0.06, dw = w * 0.26;
+      ctx.fillStyle = '#3b4047'; ctx.fillRect(dx, fy - face * 0.06, dw, face * 0.76);
+      ctx.strokeStyle = '#2a2e33'; for (let k = 1; k < 4; k++) { const y = fy - face * 0.06 + (face * 0.76 * k) / 4; ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx + dw, y); ctx.stroke(); }
+      ctx.fillStyle = '#d9a63a'; ctx.fillRect(dx - s * 0.01, fy - face * 0.14, dw + s * 0.02, face * 0.08);
+      const wins = [x0 + w * 0.05, x0 + w * 0.17, x0 + w * 0.29, x0 + w * 0.41, x0 + w * 0.79, x0 + w * 0.89];
+      for (const x of wins) { ctx.fillStyle = '#1d2127'; ctx.fillRect(x, fy, w * 0.07, wh); }
+      if (night > 0) {
+        ctx.save(); // (shaded for the night like the lit art, then its own lights)
+        ctx.globalAlpha *= 0.62 * night; ctx.fillStyle = '#0a0f1e';
+        roundRect(ctx, x0, y0, w, top + face, s * 0.05); ctx.fill();
+        ctx.restore();
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const n = b && b.garrison ? b.garrison.length : 0;
+        wins.forEach((x, k) => { ctx.globalAlpha = night * (k < 1 + Math.ceil(n / 5) ? 0.95 : 0.35); ctx.fillStyle = '#ffd890'; ctx.fillRect(x, fy, w * 0.07, wh); });
+        ctx.globalAlpha = night * 0.9; ctx.fillStyle = '#fff4d8'; // the floodlight over the bay door, and its cone
+        ctx.beginPath(); ctx.arc(dx + dw / 2, fy - face * 0.2, s * 0.035, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createRadialGradient(dx + dw / 2, fy + face * 0.6, 0, dx + dw / 2, fy + face * 0.6, s * 0.45);
+        g.addColorStop(0, 'rgba(255,236,200,0.45)'); g.addColorStop(1, 'rgba(255,236,200,0)');
+        ctx.globalAlpha = night; ctx.fillStyle = g; ctx.fillRect(dx + dw / 2 - s * 0.45, fy, s * 0.9, s * 0.6);
+        ctx.restore();
+      }
+      // how full it is: five pips, one for every five inside
+      const n = b && b.garrison ? b.garrison.length : 0;
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = k < Math.ceil(n / 5) ? color : 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.arc(x0 + w * 0.14 + k * w * 0.07, y0 + top * 0.45, s * 0.03, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
     case 'disruptor': {
       const by = cy + s * 0.18, glow = b && b.flash ? Math.max(0, 1 - (S.time - b.flash) / 0.6) : 0;
       ctx.fillStyle = 'rgba(20,10,5,0.32)';

@@ -1045,13 +1045,14 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Minigun Nest | 2 Cement, 2 Alloy (1 Alloy before the November 2026 balance pass: six of them were the cheapest wall of fire in the game). Spins up and hoses the nearest enemy robot within 3½ tiles, twelve rounds a second, pinning what it hits; Ammo, 60 rounds each |
 | Mortar Pit | Shells where enemies bunch up, 3–10 tiles out: 6 damage, 3 within 1½ tiles, up to 6 robots a shell (`most`); 3 shells per Ammo |
 | Keep | 14 Cement, 6 Alloy, 2 Chips: a fortified base with a roof cannon (Crystal, 6 tiles) that houses 25 warbots, 6 of them firing from cover (`slots`, 4 tiles); claims land; roads pass through it like an Outpost (`passTile`); captured, not wrecked. Within 7 tiles (`KEEP.aura`) Walls/Gates take damage ÷1.5 and mend after 8 s quiet, and defences get +1 range and ×0.8 reload (`auraRange`, `auraRate`); 16 tiles apart. AI: one (a Warden up to three) |
+| Barracks | 6 Cement, 2 Fiber, 10 s: room for 25 warbots (and the rest of the army), who recharge and reload inside; a little Ammo (2 a warbot, up to 8; supply orders up to 30); no guns, no aura, claims no land (anywhere inside your border); armor 20; wrecked, not captured, the robots inside walk out |
 | Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get round it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
 | Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defences, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
 | Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner, Arc Caster or Howitzer, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
 | Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit, up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
 | Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defences). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
 | Howitzer (Foundry; **switched off for now**: `BOTS_OFF` in `js/defs.js`) | Mobile siege launcher (`ROCKET`): parks 4–11 tiles from a building and fires 4 rockets (5 each, splash 2 to buildings, 4 to robots), reloads 4 Ammo at a garrison or storage; a Command Base or Keep stops at `missileFloor` (anything else it can knock out); hurt below 60% it goes to a Repair Station within `ROCKET.repairReach` (30) tiles; 14 hp. AI builds 1–3 and hunts the enemy's  A new one rolls off the Foundry to a post (`u.post`) it returns to after reloading; `u.stance` `hold` fires only on orders, otherwise it shells what comes in reach of its post without moving |
-| Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base |
+| Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base, and **Hold at most** caps on goods so it doesn't hoard them; its panel shows its line traffic |
 | Maglev Terminal | 8 Cement, 6 Alloy, 3 Chips, one tile: storage at the end of a **Maglev line**, or a hub of up to three (Paths → Maglev: see Maglev lines below); its Pod bay builds Maglev Pods; a Generator within 4 tiles powers it |
 | Maglev Pylon | Not built by hand: one every 3 tiles along a Maglev line (over a road or track too, its feet at the side: the way stays open), 24 armour like a Wall; shot down it cuts the line until a Worker rebuilds it |
 | Mass Driver | 12 Cement, 10 Alloy, 5 Chips, two tiles (east-west or north-south, R turns it as you place it): storage at one end of a line, aimed at another of your **Mass Drivers** or at a **Catcher** 12–50 tiles away (nothing else): two Drivers aimed at each other are a pair, canisters of 16 goods flying both ways over anything, every 8 s from each across a gap (10 s when a robot could walk between the ends); to a Catcher it is one way; a Driver is in one line at most; supplied automatically; a Driver fires only with a Generator within 4 tiles, half a Fuel a shot; it can throw a **Catcher kit** (the Catcher's cost) to open ground 12–50 tiles away, which assembles itself in 20 s and claims 3 tiles of land (see Mass Drivers below) |
@@ -1657,7 +1658,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   plans roads round resources; tap a boulder, grove, ore or crystal tile to clear it for a road at 3× the Cement. A Roadworks' Pavers
   upgrade roads to asphalt (2.75×) with Asphalt, driving out along the roads joined to its Roadworks, however far.
 - **Paving and road wear:** Paths → **Pave** (E): drag along roads to mark them for asphalt (drag over marked road to
-  clear it). Roadworks pave the marked roads joined to them (or, set to *Every joined road*, everything; the AI builds no Roadworks). Every bot driving onto asphalt wears it (`WEAR_BOT`, Freight Trucks `WEAR_TRUCK`, three times as much): past
+  clear it; a rival's road on your land or on no-one's can be marked too, which makes it yours: `roadClaimable`). Roadworks pave the marked roads joined to them (or, set to *Every joined road*, everything; the AI builds no Roadworks). Every bot driving onto asphalt wears it (`WEAR_BOT`, Freight Trucks `WEAR_TRUCK`, three times as much): past
   half worn it slows bots (to 2.3× when nearly through), at `REPAVE_AT` a Paver resurfaces marked road, and worn
   through it drops back to plain road. On a busy trunk road that's every 8–10 minutes. Tap any of your roads to see its
   wear and mark it. Removing a road refunds its Cement.
@@ -1778,6 +1779,53 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the buildings, `routesOver` over them). Measured in Chromium: about 7 to 11 ms a working-out on a Huge map (ground;
     under 1 ms for air and sea), the layer about 27 ms when the terrain changes, about 50 ms on Planetary; the check that
     nothing changed, 0.2 ms. `node tools/routes-test.js` checks it headless.
+- **Logistics gaps (Nov 28 2026; `tools/logistics-gaps-test.js`):**
+  - *Priority is delivery order.* `dispatch` already sorted its requests by `prioRank`; now a far Rail Station or Depot
+    stocking itself for a High building it serves (`c.railBy`, `servesHigh`) asks as urgently as that building, and a
+    Cargo Plane's next run (`airSupplyRun`) scores a High place 60 more, a Low one 60 less.
+  - *Hold at most* (`b.cap`, `ORDERS.cap`, `setCap`): any store but the Command Base, a Fuel Tank and a Trade Terminal
+    (`cappable`) can cap each good at one of `CAP_STEPS` (5–150; none by default). `storeCap` is never under the store's
+    own supply order; `storeTakes` needs room under it (`capRoom`; `storeWants` is the old test without it), `assignHaul`
+    never loads past it, `keepOf` keeps what a far store stocks automatically under it, and `dispatch` step 5 sends what
+    is over on to other storage.
+  - *Garrison supply orders* (`GARRISON_KEEP`, `garrisonKeep`, `garKeep`): an Outpost (20 Ammo), Bunker (12) or Keep (40
+    Ammo, 15 Crystal) takes `ORDERS.keep` for those goods only (`setKeep` refuses others); `needsOf` asks for the order
+    on top of what its warbots ask for. A Fuel Tank already had *Keep at least*.
+  - *Why short?* (`whyShort`, `whyConsumer`, `starvedGood` in `js/insight.js`): a building that uses goods up (garrison,
+    gun, Fuel or Repair Station, Roadworks, Silo, a store with supply orders) says why it has none, down the supply chain
+    like *Why idle?*; with every reachable store capped, `outWhy` says so; where the carriers are busy, it suggests High.
+  - *Shortage warnings* (`starveAlertTick`, `STARVE_ALERT`): 45 s without a needed good, nothing on the way: a warning
+    with why, one a good every 5 minutes, one every 30 s. A message with a place is clickable all over with a mouse
+    (`goToAlert`: camera there, the panel of your building there open); so are Messages' Go and J.
+  - *Line traffic* (`b.ln`, `LINE`, `lineNote` in `doHaul`, `lineTick` once a second, `lineStats`): each Rail Station and
+    Depot counts goods unloaded or loaded there by a Freight Train, Road Train, Freight Truck or Tanker, a minute at a
+    time over 5 minutes, the seconds one was on a trip to or from it, and the seconds the store waited (short of a good it
+    keeps, `needsOf`'s keep entries, with none on the way); shown in its panel (`lineText`) and the
+    Economy panel's **Lines** tab (`ecLinesHTML`).
+  - *The rival* (`aiLogistics`): while it has Ammo to spare (`AI_AMMO_RICH`: 30 or more held, until under 12;
+    `P.ammoRich`, hashed) its Keeps keep 16 Ammo and its Bunkers 6, and the orders go again once it is short (set from
+    its first Ammo Plant on, they lost a Settler rival on Standard 21 a won game); no order on a Fuel Tank (20 Crude was tried:
+    its Tankers shuttled Crude to and fro and a won game ended 15 minutes later); a Depot 12+ tiles out holds at most 20 Ammo; a Keep or Bunker with warbots
+    in it, under 4 Ammo held and coming, with an enemy within 8 tiles, goes High (`b.aiHot`) until no enemy is near.
+  - New state (`b.cap`, `b.ln`, `b.aiHot`; and `b.keep`, `b.prio`) is hashed (`hashState`) and checked on load
+    (`checkSave`); saves without it load as before.
+- **The Barracks (Nov 29 2026; `tools/barracks-test.js`):** `BDEFS.barracks`: 6 Cement, 2 Fiber, built in 10 s, armor 20,
+  `garrison` 25, `ammoStock` 8, `terr` 0, `mil` and `barracks`, Defend tab key C. A garrison everywhere a garrison
+  counts (Station here, Keep here, When enemies come near, the rally point `rallyPostOf`, an Army Group's home
+  `agHome`, supply orders up to 30 Ammo in `GARRISON_KEEP`, recharging and reloading, attack and rally sources, Repair
+  trips, Move building, Dismantle, the Army and Your robots views), and nowhere a land-holder or a defence:
+  `landFort(def)` (`mil` and `terr` > 0: the Command Base, Outposts, Keeps, Drop Outposts, a Crawler) is what claims a
+  ring (`computeTerritory`), keeps 4 tiles from other forts (`canPlace`), can't be moved (`movable`), isn't cut off
+  and is captured; the Bunker and Barracks are `wrecksFalling`: `captureBuilding` wrecks them and the robots inside
+  walk out. It goes only inside your border (`landRule`), and isn't a pass-through tile like an Outpost. Placeholder
+  drawn in code (`drawBuilding`, with night lights) until its art (ART_GUIDE Batch 47).
+  - *The rival* (`aiBarracks`, Medium and up, every 15 s; `AI_BARRACKS`): the army it means to gather (`P.massFor.need`
+    while it masses, or its whole army once that is twice its attack threshold) against the room of every garrison
+    within 12 tiles of its front fort (its land fort nearest the enemy Command Base on its home ground). More than 4 past
+    it, it wants a Barracks there (`P.barWant`, hashed; up to 2, one site at a time), placed 4 tiles from that fort on the
+    side away from the enemy (`aiSearchSpot`); its warbots fill the garrisons nearest the front first (`goGarrison`), so
+    the army gathers in it, and a march draws on it (`aiSpare`). It stocks one with 10 Ammo while it has Ammo to spare
+    (`AI_GARRISON_KEEP`). It doesn't march on a Barracks (no land to take).
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`). Who carries what (see the comment above `TRUCK_MIN_DIST` in
@@ -4560,7 +4608,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   your buildings, roads or track (`reachMap`, `inReach`, `landRule`), never on a rival's; defences (`DEFENCE_TYPES`)
   only on your own land. Roads, track and pipes run on any ground no rival holds that your bots can reach
   (`reachZone`); roads and track have their own owner (`S.wown`, read through `wayOwner`), so raids, missiles,
-  creatures, paving and junctions go by who laid them, not whose land they're on.
+  creatures, paving and junctions go by who laid them, not whose land they're on. A rival's road only holds you back
+  while the rival holds the ground under it (owner, Nov 29 2026: roads left in no-man's land between your patches after
+  you took the Outposts round them stayed the rival's, so you couldn't pave them): `roadClaimable(p, t)` is another
+  colony's road on p's land, or an enemy's on no-one's (not under a building, not a town's, not the Murmur's), and
+  marking it for asphalt or as an Express lane (`setPaveMark`, the `paveMark` and `paths` express orders) moves it to p
+  first (`claimRoad`: its light and overpass too, the old mark dropped). It's read off the land as it stands, so taking
+  or losing an Outpost changes it at once and there's no new state; `hashState` covers `S.wown`. Rivals build no
+  Roadworks and mark nothing, so they never claim; their raids go by `wayOwner` as before. `tools/road-owner-test.js`.
 - **Warbots march in single file** on roads (`queueRoom`, `WARBOT_GAP`): a warbot on the march falls in behind the next
   warbot of its side in its lane (never behind a truck, nor one that's fighting or breaking down a Gate) and spreads out
   for its last `WARBOT_SPREAD` tiles; off-road tiles cost `WARBOT_OFFROAD` times more when it plans a route, so squads

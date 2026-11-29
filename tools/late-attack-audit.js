@@ -1,4 +1,5 @@
 // Trace late-game attacks and production in a deterministic Versus match.
+// Every Barracks a colony puts up is listed (barracks: placed, built, the most warbots in it, when it fell).
 // TERRAFALL_ECONOMY_TRACE=1 adds one-minute factory input and staffing observations.
 // TERRAFALL_ECONOMY_LOSS=colony:building:minute optionally simulates one targeted building loss.
 // TERRAFALL_PICKUP_TRACE=1 records every time a goods carrier gives up a trip for safety (noSafeRoute, haltUnsafe), the
@@ -211,6 +212,17 @@ const game = new Function('sfx', source + `
     const checkEvery = economy || detail ? 1 : 5;
     let nextCheck = checkEvery;
     const cap = Math.round(minutes * 60 / SIM_STEP), holdTick = Math.round(holdAfter * 60 / SIM_STEP);
+    // Each Barracks a colony put up (aiBarracks): when its site was placed and finished, the most warbots in it, when it fell.
+    const barracks = new Map();
+    const noteBarracks = () => {
+      for (const b of S.buildings) {
+        if (b.type !== 'barracks') continue;
+        let r = barracks.get(b.id);
+        if (!r) barracks.set(b.id, (r = { colony: b.owner + 1, placed: round(S.time), built: null, most: 0, fell: null }));
+        if (b.built && r.built === null) r.built = round(S.time);
+        if (!b.dead) r.most = Math.max(r.most, b.garrison.length); else if (r.fell === null) r.fell = round(S.time);
+      }
+    };
     while (S.winner < 0 && S.tick < cap) {
       // A defensive proxy keeps its economy and local defence. The other colony runs its regular AI.
       if (holdTick && S.tick === holdTick && !S.players[0].out) {
@@ -225,6 +237,7 @@ const game = new Function('sfx', source + `
       }
       if (S.tick === cutTick) cut = cutRoadLink(Number(cutPlan[1]) - 1);
       simStep(SIM_STEP);
+      if (S.tick % 30 === 0) noteBarracks();
       if (cut && cut.id && S.tick % 30 === 0) {
         const base = getE(S.players[cut.colony - 1].lander), b = getE(cut.id);
         if (cut.rejoined === null && base && b && !b.dead && roadLinked(base, b)) cut.rejoined = round(S.time);
@@ -236,6 +249,7 @@ const game = new Function('sfx', source + `
     return {
       shape, size, seed, players, difficulty, doctrine, holdAfter, events, ...(loss ? { setback } : {}), ...(roadCut ? { cut } : {}), ...(pickups ? { stalls } : {}), ...(detail ? { contacts } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: round(S.time), built: built(), checkpoints,
       end: snapshot().alive, eliminations: (S.log || []).filter((e) => e.k === 'out').map((e) => [e.p + 1, round(e.t)]),
+      barracks: [...barracks.values()],
       megastructuresSeized: colonies().map((p) => p.stats.megaSeized || 0), maglevRaids: colonies().map((p) => p.magCuts || 0),
     };
   };

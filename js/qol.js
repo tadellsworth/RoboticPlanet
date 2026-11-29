@@ -128,8 +128,7 @@ function jumpAlert() {
   QOL.alertI = now - QOL.alertAt < 5000 ? (QOL.alertI + 1) % l.length : 0;
   QOL.alertAt = now;
   const a = l[l.length - 1 - QOL.alertI];
-  centerOn(a.x + 0.5, a.y + 0.5);
-  sfx('click');
+  goToAlert(a.x, a.y); // (and the panel of your building there: js/ui.js)
   const ago = Math.max(0, Math.round(S.time - a.t));
   qolFlash(`Alert ${QOL.alertI + 1} of ${l.length} (${ago < 60 ? ago + ' s' : Math.round(ago / 60) + ' min'} ago): ${a.text}` + (l.length > 1 ? ' · J again for the one before' : ''));
 }

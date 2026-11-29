@@ -257,6 +257,13 @@ function goodWhy(g, cons, depth, seen, who) {
 /** Why its output isn't collected (a full factory). */
 function outWhy(b) {
   if (b.unlinked && needsRoad(b)) return { text: 'This building has no road to storage, so haulers can\'t take what it makes.', at: b.id, road: true };
+  // Every store that would take its goods is at its cap (Hold at most): nowhere to put them.
+  for (const g in BDEFS[b.type].out || {}) {
+    if ((b.stock[g] || 0) < BDEFS[b.type].out[g] - 1) continue;
+    const stores = insMine().filter((s) => storeWants(s, g) && roadLinked(s, b));
+    const capped = stores.find((s) => !storeTakes(s, g));
+    if (stores.length && stores.every((s) => !storeTakes(s, g)) && capped) return { text: `Every storage this road reaches that takes ${GOOD[g].name} is at its cap (Hold at most): raise a cap, or build another Depot.`, at: capped.id };
+  }
   if (insGuns() && shunned(b)) { const gun = gunOver(ME, b.x, b.y); return { text: gun ? `An enemy ${BDEFS[gun.type].name} covers it, so haulers keep clear.` : 'Enemy robots are about, so haulers keep clear.', at: gun ? gun.id : b.id }; }
   if (haulShy(b)) return { text: 'Haulers turning back: Murmur near the road. Send warbots to clear the road; each turn-back in a row makes the next Hauler wait longer.', at: b.id };
   let n = 0, idle = 0;
@@ -279,7 +286,8 @@ function whyIdle(b) {
 
 function whyNow(b) {
   const def = BDEFS[b.type], st = b.status || '';
-  if (!b || b.dead || !b.built || b.owner !== ME || !def.inp || def.pump || b.paused || b.cut) return null;
+  if (!b || b.dead || !b.built || b.owner !== ME || b.paused || b.cut) return null;
+  if (!def.inp || def.pump) return whyShort(b);
   if (b.working || /^(Working|Stopped|Idle: tap|Bot limit)/.test(st)) return null;
   if (/^Needs a/.test(st)) { const w = workerWhy(def.crew); return w.ok ? null : { ...w, text: `No worker: ${w.text}.` }; }
   if (/^Worker is recharging/.test(st)) {
@@ -292,7 +300,91 @@ function whyNow(b) {
   if (!g) return null;
   const c = goodWhy(g, b, 0, new Set([g]), 'this building');
   if (!c) return null;
-  return { ...c, text: c.have ? insCap(c.text) + '.' : `No ${goodN(g, 2)}: ${c.text}.` };
+  return { ...c, text: (c.have ? insCap(c.text) + '.' : `No ${goodN(g, 2)}: ${c.text}.`) + whyPrio(b, c) };
+}
+
+/** A hint to set b to High priority, where its goods wait for busy carriers (priority is delivery order too). */
+function whyPrio(b, c) { return c && c.soft && c.have && b.prio !== 'high' ? ' Set it to High priority and its goods come before the rest.' : ''; }
+
+/**
+ * Does building b (yours, built) use up goods it is brought, so its panel says why it waits (whyShort)? Not a factory
+ * (those have Why idle? above), but a garrison's Ammo, a gun's ammo, a Fuel or Repair Station, a Roadworks, a Silo,
+ * and storage with supply orders (not the Command Base, nor the stores whose wants are worked out elsewhere: Airfields,
+ * Launch Pads, Mooring Masts, Ports, Mass Drivers, Lifts).
+ */
+function whyConsumer(b) {
+  const def = BDEFS[b.type];
+  if (!def || !b.built || def.inp || def.wild || def.mega) return false;
+  if (def.store) return b.type !== 'lander' && !def.terminal && !def.airfield && !def.pad && !def.mast && !def.port && !def.mdriver && !def.catcher && !def.lift;
+  return !!(def.ammo || def.ammoStock || def.fuelCap || def.repair || def.roadworks || def.nukeSilo);
+}
+
+/** The first good b needs (needsOf) and holds none of (beyond what's promised away), with none on the way, or null. */
+function starvedGood(b) {
+  if (!b || b.dead || !b.built || b.paused || b.cut) return null;
+  for (const [g, n, keep] of needsOf(b)) {
+    if (!(n >= 1) || ((b.inc && b.inc[g]) || 0) > 0) continue;
+    if ((b.stock[g] || 0) - (keep ? (b.res[g] || 0) : 0) >= 1) continue;
+    return g;
+  }
+  return null;
+}
+
+/** Why short? for a building that uses up goods (whyConsumer): the good it has none of, and why, or null. */
+function whyShort(b) {
+  if (!whyConsumer(b)) return null;
+  const g = starvedGood(b);
+  if (!g) return null;
+  const c = goodWhy(g, b, 0, new Set([g]), 'this building');
+  if (!c) return null;
+  const head = !BDEFS[b.type].store ? `No ${goodN(g, 2)} here` : b.keep && b.keep[g] ? `Its supply order of ${GOOD[g].name} is empty` : `It has no ${GOOD[g].name} for the buildings round it`;
+  return { ...c, text: `${head}: ${c.text}.` + whyPrio(b, c) };
+}
+
+/*
+ * Starvation alerts (UI only: STARVE_ALERT): a building of yours that has held none of a good it needs, with none on
+ * the way, for STARVE_ALERT.after seconds (a factory waiting for an input, a garrison out of Ammo, a gun out of ammo, an
+ * empty supply order), gets a warning with why (whyNow), at most one a good every STARVE_ALERT.every seconds and any
+ * one every STARVE_ALERT.gap. Click it (or J) to go there: the panel opens on it.
+ */
+const STARVE = { s: null, t: -99, since: new Map(), told: {}, last: -1e9 };
+function starveGood(b) {
+  const def = BDEFS[b.type];
+  if (def.inp && !def.pump) {
+    if (!b.staff || def.bots) return null; // (a factory with nobody in it says so already; a Foundry waits on its orders)
+    const m = /^Waiting for ([A-Za-z ]+)/.exec(b.status || '');
+    return m ? insGood(m[1]) : null;
+  }
+  if (!whyConsumer(b)) return null;
+  const g = starvedGood(b);
+  return g && (!BDEFS[b.type].store || (b.keep && b.keep[g])) ? g : null; // (storage: only your own supply orders, not what it stocks by itself)
+}
+function starveAlertTick() {
+  if (!UI.inGame || !S || UI.watch || S.winner >= 0 || !S.players[ME] || S.players[ME].out) return;
+  if (STARVE.s !== S) { STARVE.s = S; STARVE.t = -99; STARVE.since = new Map(); STARVE.told = {}; STARVE.last = -1e9; }
+  if (S.time - STARVE.t < 2 && S.time >= STARVE.t) return;
+  STARVE.t = S.time;
+  const now = new Map(), due = [];
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== ME || !b.built || b.paused || b.cut) continue;
+    const g = starveGood(b);
+    if (!g) continue;
+    const k = b.id + ':' + g, t0 = STARVE.since.get(k) ?? S.time;
+    now.set(k, t0);
+    if (S.time - t0 >= STARVE_ALERT.after) due.push({ b, g, t0 });
+  }
+  STARVE.since = now;
+  if (!due.length || S.time - STARVE.last < STARVE_ALERT.gap) return;
+  // The good waited for longest that hasn't been told of lately, and its building waiting longest.
+  due.sort((a, c) => a.t0 - c.t0 || a.b.id - c.b.id);
+  const d = due.find((e) => !(S.time - (STARVE.told[e.g] ?? -1e9) < STARVE_ALERT.every));
+  if (!d) return;
+  STARVE.told[d.g] = STARVE.last = S.time;
+  const r = whyNow(d.b), more = due.filter((e) => e.g === d.g && e.b !== d.b).length;
+  const why = r && r.text ? ' ' + r.text.replace(/^No [^:]+: /, '').replace(/^./, (c) => c.toUpperCase()) : '';
+  const text = `Your ${BDEFS[d.b.type].name}${more ? ` (and ${more} more)` : ''} has had no ${GOOD[d.g].name} for ${insDur(S.time - d.t0)}.${why}`;
+  toast(text, 'warn', d.b.x, d.b.y);
+  if (typeof qolAlert === 'function') qolAlert({ x: d.b.x, y: d.b.y, text });
 }
 
 /** The buttons for a cause: show the culprit, put up the missing building. */
@@ -328,7 +420,8 @@ function refreshWhy(b) {
   if (!r) el._since = null;
   else if (el._since === null) el._since = S.time;
   if (r && S.time - el._since < WHY_DELAY) r = null;
-  const html = r ? `<div class="why-box${r.ok ? ' calm' : r.soft ? ' soft' : ''}"><b>${r.ok ? 'Idle for now:' : 'Why idle?'}</b> ${insEsc(r.text)}${r.ok ? '' : whyButtons(r, b.id)}</div>` : '';
+  const short = !BDEFS[b.type].inp || BDEFS[b.type].pump; // (a building that uses goods up: Why short?, whyShort)
+  const html = r ? `<div class="why-box${r.ok ? ' calm' : r.soft ? ' soft' : ''}"><b>${r.ok ? (short ? 'Waiting for now:' : 'Idle for now:') : short ? 'Why short?' : 'Why idle?'}</b> ${insEsc(r.text)}${r.ok ? '' : whyButtons(r, b.id)}</div>` : '';
   if (el.dataset.html === html) return;
   el.dataset.html = html;
   el.innerHTML = html;

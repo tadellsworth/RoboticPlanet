@@ -2641,7 +2641,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm' }, // (the Launch Pad: L, out in space only)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -3164,7 +3164,7 @@ function initSelBar() {
   $('selbar').innerHTML = `<div class="sel-top"><div class="sel-text"><b id="sel-title"></b> <span id="sel-notes"></span></div>
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
-    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost to station them, or a Repair Station to get them fixed. Esc clears.</span>
+    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Esc clears.</span>
     <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
@@ -4820,7 +4820,7 @@ function renderStats(into) {
   };
   const MIL = {
     army: { label: 'Army', sub: 'Warbots and the other fighters: Bulwarks, Torches, Vulcan Bombers.', fn: (h) => h.war || [] },
-    def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
+    def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
   };
   const war = warOn();
   if (!ECON[UI.stats.econ]) UI.stats.econ = 'output';
@@ -6369,7 +6369,7 @@ function enterPlaceMode(type, moveFrom) {
   if (type === 'maglev' && !R.overlay.valid.some((v) => v)) { showBanner(`<span class="err">No Maglev Terminal to start a line from: build one first (Build → Move → <b>Maglev Terminal</b>, <kbd>G</kbd>; ${costText(BDEFS.magterm.cost)}), finished, with a line to spare (a hub joins ${MAGLEV.hub}).</span>`, null, 'Close'); return; }
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
-    const how = DEFENCE_TYPES.has(type) ? `inside your border${near}. Defences only go on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
+    const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
     showBanner(`<span class="err">There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}</span>`, null, 'Close');
   }
 }
@@ -6774,8 +6774,9 @@ function onMapTap(i, j, wx, wy) {
     }
     if (UI.roadMode === 'pave') {
       // Mark a road for asphalt, or clear its mark.
-      if (!paveMarkable(t)) { sfx('error'); showRoadBanner('Mark your own roads (or planned roads) for asphalt.'); return; }
-      act('paveMark', [i, j, !S.paveMark[t]], () => showRoadBanner());
+      if (!paveMarkable(t)) { sfx('error'); showRoadBanner(S.road[t] ? 'That road isn\'t yours to mark: a rival\'s road stays theirs on their own land. You can mark your own roads, any road on land you hold, and an enemy\'s out on no-one\'s land (marking it makes it yours).' : 'Mark your own roads (or planned roads) for asphalt.'); return; }
+      const take = paveTakes(t);
+      act('paveMark', [i, j, take || !S.paveMark[t]], () => showRoadBanner(take ? 'That road was a rival\'s outside its land: marked for asphalt, it\'s yours now.' : undefined, take || undefined));
       sfx('click');
       return;
     }
@@ -6956,7 +6957,7 @@ function onMapTap(i, j, wx, wy) {
   const cross = !b && !town ? crossingAtTap(i, j, wx, wy) : null;
   if (cross) stack.push({ kind: 'bld', e: cross, cross: true });
   const L0 = UI.lastTap, again = L0 && Math.hypot(L0.wx - wx, L0.wy - wy) < 0.7, t0 = inMap(i, j) ? tIdx(i, j) : -1;
-  const below = t0 >= 0 && (postAt(t0) || uplinkAt(t0) || S.res[t0] || (S.fert[t0] && S.terrain[t0] === T_GROUND) || (S.road[t0] && wayOwner(t0) === 0));
+  const below = t0 >= 0 && (postAt(t0) || uplinkAt(t0) || S.res[t0] || (S.fert[t0] && S.terrain[t0] === T_GROUND) || (S.road[t0] && (wayOwner(t0) === ME || roadClaimable(ME, t0))));
   const pastCross = cross && again && below && UI.sheetKind === 'bld' && UI.sheetFor === cross.id;
   if (stack.length && !pastCross) {
     const L = UI.lastTap;
@@ -6994,7 +6995,7 @@ function onMapTap(i, j, wx, wy) {
   if (inMap(i, j) && S.res[tIdx(i, j)]) { sfx('click'); openResourceSheet(tIdx(i, j)); return; }
   if (inMap(i, j) && S.fert[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) { sfx('click'); openSoilSheet(tIdx(i, j)); return; }
   if (inMap(i, j) && burntSoil(tIdx(i, j)) && S.terrain[tIdx(i, j)] === T_GROUND && !S.road[tIdx(i, j)]) { sfx('click'); openBurntSheet(tIdx(i, j)); return; }
-  if (inMap(i, j) && S.road[tIdx(i, j)] && wayOwner(tIdx(i, j)) === 0) { sfx('click'); openRoadSheet(tIdx(i, j)); return; }
+  if (inMap(i, j) && S.road[tIdx(i, j)] && (wayOwner(tIdx(i, j)) === ME || roadClaimable(ME, tIdx(i, j)))) { sfx('click'); openRoadSheet(tIdx(i, j)); return; } // (a rival's you may take too: paveTakes)
   closeSheet();
 }
 
@@ -7263,7 +7264,10 @@ function onRoadPaint(i, j, first) {
   if (UI.roadMode === 'clear') { clearDrag(i, j, first); return; }
   if (routeOn()) { routeDrag(i, j, first); return; }
   // Pave: the first road tile of a drag decides whether it marks roads or clears their marks.
-  if (UI.roadMode === 'pave' && first) UI.paveOn = !(inMap(i, j) && S.paveMark[tIdx(i, j)]);
+  if (UI.roadMode === 'pave' && first) {
+    UI.paveTook = false;
+    UI.paveOn = !(inMap(i, j) && S.paveMark[tIdx(i, j)] && wayOwner(tIdx(i, j)) === ME); // (a rival's mark is no mark of ours: a drag from it marks, and takes the road)
+  }
   paintTiles(line);
   UI.lastPaint = { i, j };
   paintBanner();
@@ -7346,7 +7350,7 @@ function expressDrag(i, j, first) {
     const x = t % S.W, y = (t / S.W) | 0;
     if (UI.draft.express.has(t) || UI.draft.ramps.has(t) || (S.bAt[t] && !pylonAt(t))) continue; // (a lane runs under a Maglev pylon, as a road does)
     if (S.road[t]) {
-      if (!roadOwnedBy(ME, t)) { UI.paintSkipped = true; continue; }
+      if (!roadOwnedBy(ME, t) && !roadClaimable(ME, t)) { UI.paintSkipped = true; continue; } // (a rival's road outside its land: the lane takes it)
       if (S.paveMark[t] === 2 && S.road[t] >= 2 && S.road[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // lanes never cross each other
     } else if (S.plan[t] && S.plan[t] !== ME + 1) {
       // Another colony planned it first: plain road there (plans never block, PLAN_X), but the lane mark is the first plan's.
@@ -7436,7 +7440,11 @@ function paintTiles(line, clear) {
     if (UI.paintErase === null && t !== UI.paintStart) { UI.paintErase = planErasable(t); if (UI.paintErase) eraseTile(UI.paintStart); }
     if (UI.paintErase) { eraseTile(t); prev = [x, y]; continue; }
     if (UI.paintErase === null) { prev = [x, y]; continue; } // (still on the planned tile it started on: nothing to draw there)
-    if (pave) { if (paveMarkable(t) && !!S.paveMark[t] !== !!UI.paveOn) act('paveMark', [x, y, !!UI.paveOn]); continue; }
+    if (pave) {
+      const take = UI.paveOn && paveTakes(t); // (a rival's road outside its land: marking it takes it)
+      if (paveMarkable(t, !!UI.paveOn) && (take || !!S.paveMark[t] !== !!UI.paveOn)) { act('paveMark', [x, y, !!UI.paveOn]); if (take) UI.paveTook = true; }
+      continue;
+    }
     if (rail) {
       // Climbing a one-level cliff with no Ramp: plan one for the track (see dragCliff).
       if (prev) {
@@ -7498,7 +7506,7 @@ function paintTiles(line, clear) {
 function paintBanner(lead) {
   const pave = UI.roadMode === 'pave', wall = UI.roadMode === 'wall', rail = UI.roadMode === 'rail', arrows = UI.roadMode === 'arrows';
   lead = lead ? lead + ' ' : '';
-  if (pave) { showRoadBanner(); return; }
+  if (pave) { showRoadBanner(UI.paveTook ? 'The drag took rival roads outside their land: marked for asphalt, they\'re yours now.' : undefined, UI.paveTook || undefined); return; }
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0;
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
@@ -7782,6 +7790,7 @@ function showRoadBanner(problem, info) {
     how = `Asphalt is the fastest surface (${PAVE[2].speed}× speed, and Freight Trucks need it to run flat out). A Roadworks' Paver lays it on the marked roads joined to it, nearest first, using 1 Asphalt for every ${ASPHALT_TILES} tiles. ` +
       'Asphalt <b>wears</b> as traffic drives over it, heavy Freight Trucks three times as fast: worn asphalt fades, cracks and slows bots a little, and worn right through it drops back to plain road. ' +
       'The Paver resurfaces marked roads once they are half worn, so a Roadworks near your busiest roads keeps them fast. Red outlines show worn asphalt. ' +
+      'A rival\'s road only stays theirs on their own land: mark one on land you hold, or an enemy\'s out on no-one\'s land, and it becomes yours to pave. ' +
       `Marking is free; you have ${works} Roadworks.`;
   } else if (mode === 'express' && draftEmpty()) {
     let works = 0;
@@ -8034,6 +8043,18 @@ function bannerMissionHint() {
 }
 
 /** A Rail Station's place on its line, what it stocks automatically, and its conveyors (panel text). */
+/** A Rail Station's or Depot's line traffic in words (lineStats, LINE): goods a minute, and how busy its vehicles are. */
+function lineText(b) {
+  const L = lineStats(b), by = BDEFS[b.type].station ? 'train or truck' : 'Road Train or truck';
+  if (!L || L.secs < 30 || (!L.perMin && !L.busy && !L.wait)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
+  const m = L.perMin >= 10 ? Math.round(L.perMin) : Math.round(L.perMin * 10) / 10, pc = Math.round(L.busy * 100);
+  const span = L.secs >= 90 ? `last ${Math.round(L.secs / 60)} minutes` : 'last minute';
+  const wq = Math.round(L.wait * 100);
+  return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time` +
+    (wq ? `; short of a good it keeps with none on the way ${wq}% of the time.` : '.') +
+    (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '');
+}
+
 function railStatusText(b) {
   const linked = S.buildings.filter((s) => s !== b && !s.dead && s.owner === b.owner && s.built && BDEFS[s.type].station && !BDEFS[s.type].terminal && railLinked(s, b));
   const trains = S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].rail && trainAt(u, b)).length;
@@ -8563,7 +8584,7 @@ function openBuildingSheet(b) {
   const roadFirst = mine && b.unlinked && needsRoad(b);
   let html = `<div class="sheet-title"><img src="${iconFor(b.type, b.owner)}" alt=""><div><h3>${def.name}</h3>
     <div class="owner"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${ownerLabel(b.owner)}</div>${b.type === 'lander' ? `<div class="flavor clock">${ARRIVAL_CLOCK}</div>` : ''}</div></div>
-    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && def.inp && !def.pump ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${mine ? '<div id="sh-fix"></div>' : ''}`;
+    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${mine ? '<div id="sh-fix"></div>' : ''}`;
   if (mine) {
     if (def.airfield && b.built && b.owner === ME) html += airfieldSection(b); // its planes and air drops first
     if (def.pad && b.built) html += padSection(b); // (a Launch Pad's craft: js/space-ui.js)
@@ -8577,7 +8598,7 @@ function openBuildingSheet(b) {
       '<div class="section-label">Market board <span class="label-note">the Post\'s ledger: what each good sells for and costs</span></div><div class="board" id="sh-board"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors.
     if (def.station && !def.terminal && b.built && mine) {
-      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>
+      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div><p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-rail-hint"></p>`;
     }
@@ -8585,7 +8606,7 @@ function openBuildingSheet(b) {
     if (def.mast && b.built && mine) html += mastSection();
     // A Depot: what it stocks automatically for a Road Train to bring.
     if (b.type === 'depot' && b.built && mine) {
-      html += `<div class="section-label">Road Train supply</div><div class="status" id="sh-dauto-status"></div>
+      html += `<div class="section-label">Road Train supply</div><div class="status" id="sh-dauto-status"></div><p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-dauto-hint"></p>`;
     }
@@ -8605,8 +8626,21 @@ function openBuildingSheet(b) {
             <button class="btn" data-d="-5" aria-label="Less ${GOOD[g].name}">−5</button><button class="btn" data-d="5" aria-label="More ${GOOD[g].name}">+5</button></div>`).join('')}</div>
           ${def.tank ? '' : `<button class="btn small ghost" id="sh-keep-all">${UI.keepAll ? 'Fewer goods' : 'More goods'}</button>`}
           <p class="hint" id="sh-keep-hint"></p>`;
+        // Hold at most (b.cap, ORDERS.cap): a cap on each good, so one store doesn't hoard it. The same goods as above.
+        if (cappable(b)) html += `<div class="section-label">Hold at most <span class="label-note">the rest goes to your other storage</span></div>
+          <div class="keep-list" id="sh-cap">${goods.map((g) => `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">∞</b>
+            <button class="btn" data-d="-1" aria-label="Hold less ${GOOD[g].name}">−</button><button class="btn" data-d="1" aria-label="Hold more ${GOOD[g].name}">+</button></div>`).join('')}</div>
+          <p class="hint" id="sh-cap-hint"></p>`;
       }
       if (BDEFS[b.type].port && b.built && b.owner === ME) html += portSection(b);
+    }
+    // A garrison that isn't storage (Outpost, Bunker, Keep, Barracks): supply orders for its warbots' Ammo (and a Keep's Crystal).
+    const gk = garrisonKeep(b);
+    if (gk && b.built && warOn()) {
+      html += `<div class="section-label">Supply orders <span class="label-note">stock it before a fight</span></div>
+        <div class="keep-list" id="sh-keep">${Object.keys(gk).map((g) => { const st = g === 'crystal' ? 3 : gk[g] >= 20 ? 4 : 2; return `<div class="keep-cell" data-g="${g}"><span class="kname"><i class="gi ${g}"></i>${GOOD[g].name}</span><b class="n">–</b>
+          <button class="btn" data-d="-${st}" aria-label="Less ${GOOD[g].name}">−${st}</button><button class="btn" data-d="${st}" aria-label="More ${GOOD[g].name}">+${st}</button></div>`; }).join('')}</div>
+        <p class="hint" id="sh-keep-hint"></p>`;
     }
     // Call a worker: one of yours with a building that needs a worker and has none (a mine no one comes to).
     if (b.owner === ME && b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff) {
@@ -8625,7 +8659,7 @@ function openBuildingSheet(b) {
     if (b.type !== 'lander' && !(b.built && BDEFS[b.type].barrier)) {
       html += `<div class="section-label">Priority</div><div class="seg" id="sh-prio">
         <button data-v="low">Low</button><button data-v="normal">Normal</button><button data-v="high">High</button></div>
-        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first; low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
+        <p class="hint">${b.built ? 'High-priority buildings get workers and goods first (Haulers, trucks, trains and Cargo Planes bring theirs before anyone else\'s); low ones last, and lose their worker first when workers run short.' : 'High-priority sites get their materials and a builder first. Once built, it goes back to Normal.'}</p>`;
     }
     html += airSupplySection(b);
     if (def.mil && b.built && warOn()) {
@@ -8637,9 +8671,9 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-st-hint"></p>` +
         (b.type === 'lander' ? '<p class="hint" id="sh-posted"></p>' : `<div class="kv"><span>Stationed here</span><span id="sh-posted"></span></div>
         <button class="btn small ghost" id="sh-unpost">Send them back to the Command Base</button>`) +
-        (b.type === 'outpost' || b.type === 'keep' ? `<div class="section-label">Rally point</div>
+        (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' ? `<div class="section-label">Rally point</div>
         <button class="btn" id="sh-rallypost"></button>
-        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost or Keep at a time.</p>` : '') +
+        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost, Keep or Barracks at a time.</p>` : '') +
         (def.bunker ? '' : `<div class="section-label">Keep here</div>
         <div class="seg" id="sh-keepw"><button data-v="auto">Auto (${b.type === 'lander' ? 1 : S.players[ME].keepW ?? 0})</button><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="5">5</button><button data-v="${def.garrison}">${def.garrison}</button></div>
         <p class="hint">${b.type === 'lander' ? 'Warbots the Command Base always keeps at home: attacks, rallies and stationing never take the last of them.'
@@ -8741,6 +8775,7 @@ function openBuildingSheet(b) {
     if ($('sh-keep-all')) $('sh-keep-all').onclick = () => { UI.keepAll = !UI.keepAll; sfx('click'); openBuildingSheet(b); };
     if ($('sh-auto')) for (const btn of $('sh-auto').children) btn.onclick = () => set('autoSupply', btn.dataset.v === '1');
     if ($('sh-keep')) for (const btn of $('sh-keep').querySelectorAll('button')) btn.onclick = () => set('keep', btn.parentElement.dataset.g, +btn.dataset.d);
+    if ($('sh-cap')) for (const btn of $('sh-cap').querySelectorAll('button')) btn.onclick = () => set('cap', btn.parentElement.dataset.g, +btn.dataset.d);
     const seg = $('sh-mode');
     if (seg) for (const btn of seg.children) btn.onclick = () => set('fmode', btn.dataset.v);
     if ($('sh-orders')) renderFoundryOrders(b);
@@ -9047,7 +9082,7 @@ function refreshBuildingSheet(b) {
       if (mine) parts.push(`<div class="kv"><span>Asphalt</span><span>${goodTag('asphalt', `${b.stock.asphalt || 0}/3`, !(b.stock.asphalt > 0) && !(b.charges > 0))} + ${b.charges || 0} tiles in the hopper</span></div>`);
     }
     if (def.ammoStock && mine && warOn()) {
-      parts.push(`<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoStock}`, !(b.stock.ammo > 0))}</span></div>`);
+      parts.push(`<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${Math.max(def.ammoStock, garKeep(b, 'ammo'))}`, !(b.stock.ammo > 0))}</span></div>`);
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
     if (mine && b.loot && !def.store) {
@@ -9146,7 +9181,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>${mine ? 'Warbots inside' : 'Defenders inside'}</span><span>${b.garrison.length} / ${def.garrison}</span></div>`);
       if (b.garrison.length) parts.push(`<div class="kv"><span>Made up of</span><span>${garrisonMix(b)}</span></div>`);
     }
-    if (def.mil && mine && !def.bunker) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
+    if (landFort(def) && mine) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
+    if (def.barracks) parts.push('<div class="kv"><span>Land and guns</span><span>none: it claims no land and has no guns</span></div>');
     if (def.bunker) parts.push(`<div class="kv"><span>Fires at</span><span>enemy robots within ${def.range} tiles</span></div>`);
     if (def.keep) {
       const r2 = KEEP.aura * KEEP.aura, near = S.buildings.filter((c) => !c.dead && c.built && c.owner === b.owner && c !== b && dist2(c.x, c.y, b.x, b.y) <= r2);
@@ -9446,13 +9482,28 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker) trucks++; // Road Trains only run to far Depots
-    $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+      : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
+    else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
       ? 'Set how much of each good to keep here, and haulers and Freight Trucks bring it from your other storage. Buildings and roads near here then draw on it.'
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? `A Cargo Plane flies them in, ${BOTS.cargoplane.carry} goods a flight (see Supply by air).`
         : b.mdFar && mdFed(b) ? 'Its Mass Driver throws them in by canister, with what the buildings round it need.'
         : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} take the runs; haulers help when they're busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
   }
+  if ($('sh-cap')) {
+    let n = 0;
+    for (const cell of $('sh-cap').children) {
+      const g = cell.dataset.g, c = b.cap && b.cap[g], have = Math.floor(b.stock[g] || 0);
+      cell.querySelector('.n').textContent = c === undefined ? '∞' : `${have}/${storeCap(b, g)}`;
+      cell.classList.toggle('on', c !== undefined);
+      cell.classList.toggle('short', c !== undefined && have > storeCap(b, g));
+      if (c !== undefined) n++;
+    }
+    $('sh-cap-hint').textContent = n ? `${n} good${n > 1 ? 's' : ''} capped: past the cap nothing more comes here, and what is over goes on to your other storage. A cap never goes below this store's own supply order. + past ${CAP_STEPS[CAP_STEPS.length - 1]}: no cap.`
+      : 'No caps: it takes all it is given (∞). − sets a cap, so one store doesn\'t hoard a good: past it the goods go to your other storage.';
+  }
+  if ($('sh-line')) $('sh-line').textContent = lineText(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
   if ($('sh-orders')) {
@@ -9841,10 +9892,16 @@ function openResourceSheet(t) {
   refreshSheet();
 }
 
-/** Can the player mark this tile for asphalt? Their own roads, and roads they've planned. */
-function paveMarkable(t) {
-  return S.road[t] ? wayOwner(t) === ME : planBy(t, ME);
+/**
+ * Can the player mark this tile for asphalt (on false: clear its mark)? Their own roads, roads they've planned, and a
+ * rival's road they may take by marking it (roadClaimable: on their land, or an enemy's on no-one's).
+ */
+function paveMarkable(t, on) {
+  return S.road[t] ? wayOwner(t) === ME || (on !== false && roadClaimable(ME, t)) : planBy(t, ME);
 }
+
+/** Would marking road tile t take it from a rival (see roadClaimable)? */
+function paveTakes(t) { return !!S.road[t] && wayOwner(t) !== ME && roadClaimable(ME, t); }
 
 /** The player's roads marked for asphalt: how many, and how many are fresh, worn or still to pave. */
 function paveCounts(owner) {
@@ -9859,20 +9916,20 @@ function paveCounts(owner) {
   return c;
 }
 
-/** Tap one of your roads: its surface, how worn it is, and whether a Roadworks looks after it. */
+/** Tap one of your roads (or a rival's you may take: paveTakes): its surface, how worn it is, and whether a Roadworks looks after it. */
 function openRoadSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3 id="rd-name"></h3></div></div><div id="sh-dyn"></div>
     <div class="actions"><button class="btn" id="rd-mark"></button><button class="btn ghost" id="rd-paths">Mark more roads</button></div>`;
   openSheet('road', t, html);
-  $('rd-mark').onclick = () => { act('paveMark', [t % S.W, (t / S.W) | 0, !S.paveMark[t]], () => refreshSheet()); sfx('click'); };
+  $('rd-mark').onclick = () => { act('paveMark', [t % S.W, (t / S.W) | 0, paveTakes(t) || !S.paveMark[t]], () => refreshSheet()); sfx('click'); };
   $('rd-paths').onclick = () => openPaths('pave');
   refreshSheet();
 }
 
 function refreshRoadSheet(t) {
-  if (!S.road[t]) { closeSheet(); return; }
-  const lane = S.pave[t] === 3, asphalt = S.pave[t] >= 2, w = Math.round(S.wear[t] / 10);
+  if (!S.road[t] || !(wayOwner(t) === ME || roadClaimable(ME, t))) { closeSheet(); return; }
+  const take = paveTakes(t), lane = S.pave[t] === 3, asphalt = S.pave[t] >= 2, w = Math.round(S.wear[t] / 10);
   const cross = crossTile(t) ? (S.terrain[t] === T_ROCK ? ' tunnel' : S.terrain[t] === T_CHASM ? ' sky bridge' : ' bridge') : '';
   $('rd-name').textContent = lane ? 'Express lane' + (cross ? ` (${cross.trim()})` : '') : (asphalt ? 'Asphalt' : 'Concrete') + (cross || ' road');
   const speed = lane ? expressSpeed(BOTS.truck, S.wear[t]) : asphalt ? asphaltSpeed(S.wear[t]) : PAVE[1].speed;
@@ -9881,10 +9938,11 @@ function refreshRoadSheet(t) {
     `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Haulers never drive along it)` : ''}</span></div>` +
     (asphalt ? `<div class="kv"><span>Wear</span><span>${w}%${S.wear[t] >= REPAVE_AT ? ' (due for resurfacing)' : ''}</span></div>
       <div class="bar"><div style="width:${w}%;background:${w >= 75 ? '#ff4d4d' : w >= 50 ? '#ffb347' : '#7ee08a'}"></div></div>` : '') +
-    `<p class="desc">${S.paveMark[t] === 2 ? 'Marked as an Express lane: a Roadworks joined to it lays the surface and resurfaces it as it wears.' : S.paveMark[t] ? 'Marked for asphalt: a Roadworks joined to it paves it and resurfaces it as it wears.'
+    (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land: mark it for asphalt and it becomes yours (their mark on it goes), for your Roadworks to pave. Roads on a rival's own land stay theirs.</p>` : '') +
+    `<p class="desc">${take ? '' : S.paveMark[t] === 2 ? 'Marked as an Express lane: a Roadworks joined to it lays the surface and resurfaces it as it wears.' : S.paveMark[t] ? 'Marked for asphalt: a Roadworks joined to it paves it and resurfaces it as it wears.'
       : asphalt ? `Not marked: once it wears through it drops back to ${lane ? 'asphalt' : 'plain road'}. Mark it to have a Roadworks maintain it.`
       : 'Mark it for asphalt and a Roadworks joined to it will pave it (2¾× speed).'} Busy roads wear fastest, and Freight Trucks wear them three times as fast as other bots.</p>` + (lane ? flavorLine('express') : '');
-  $('rd-mark').textContent = S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
+  $('rd-mark').textContent = take ? 'Mark for asphalt (take it)' : S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
 }
 
 /** A neutral Trade Post: what it is, who has docked there, and how to start trading. */
@@ -10154,7 +10212,7 @@ function armyCmd(cmd) {
 }
 
 function showArmyCmdBanner(note) {
-  const what = { attack: 'Tap a <b>rival building or robot</b> to attack it', hold: 'Tap <b>open ground</b> to hold it', station: 'Tap an <b>Outpost, Keep or Bunker</b> of yours to station them there' }[UI.armyCmd];
+  const what = { attack: 'Tap a <b>rival building or robot</b> to attack it', hold: 'Tap <b>open ground</b> to hold it', station: 'Tap an <b>Outpost, Keep, Barracks or Bunker</b> of yours to station them there' }[UI.armyCmd];
   showBanner((note ? note + ' ' : '') + `${what} with ${armyNText()}. Tap again to send another group.`, 'Army', 'Done');
 }
 
@@ -10200,7 +10258,7 @@ function armyTap(cmd, i, j, b) {
     return;
   }
   if (cmd === 'station') {
-    if (!b || b.owner !== ME || !b.built || !BDEFS[b.type].mil || b.type === 'lander') return fail('Tap one of your finished Outposts, Keeps or Bunkers.');
+    if (!b || b.owner !== ME || !b.built || !BDEFS[b.type].mil || b.type === 'lander') return fail('Tap one of your finished Outposts, Keeps, Barracks or Bunkers.');
     const name = BDEFS[b.type].name;
     act('station', [b.id, armyWant()], (n) => {
       if (!n) return fail(!b.dead && garrisonRoom(b) ? 'No spare warbots to send there.' : `The ${name} is full.`);
@@ -10298,7 +10356,7 @@ function refreshPopSheet() {
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
 }
 
-const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
+const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
   ['hold', 'Holding a rally flag'], ['defend', 'Out guarding a garrison'], ['escort', 'Escorting trade convoys'], ['fix', 'Being repaired or recharging'], ['loot', 'Carrying loot home'],
   ['idle', 'Standing in the field (no garrison with room)']];
 
@@ -10769,6 +10827,15 @@ function updateNukeCard() {
  * While a game is on it is also kept (the last MSG_KEEP) for the list behind the messages button, by the goal card.
  */
 const MSG_KEEP = 20;
+/** Go to an alert's place: the camera there and, where a building of yours stands on it, its panel open. */
+function goToAlert(x, y) {
+  if (!UI.inGame || !S) return;
+  sfx('click');
+  centerOn(x + 0.5, y + 0.5);
+  const t = inMap(x, y) ? tIdx(x, y) : -1, b = t >= 0 && S.bAt[t] ? getE(S.bAt[t]) : null;
+  if (b && !b.dead && b.owner === ME && BDEFS[b.type]) openBuildingSheet(b);
+}
+
 function toast(text, kind, x, y) {
   const box = $('toasts'), where = x !== undefined && (x || y);
   if (UI.inGame && S) {
@@ -10790,10 +10857,15 @@ function toast(text, kind, x, y) {
   line.textContent = text;
   el.appendChild(line);
   if (where) {
+    // (A message with a place: click it anywhere, or Go, and the camera goes there, with the panel of your building
+    // standing there open: a shortage's building, say.)
     const go = document.createElement('button');
     go.className = 'toast-go'; go.textContent = 'Go'; go.setAttribute('aria-label', 'Go there');
-    go.onclick = () => centerOn(x + 0.5, y + 0.5);
+    go.onclick = (e) => { e.stopPropagation(); goToAlert(x, y); };
     el.appendChild(go);
+    el.classList.add('toast-at');
+    el.title = 'Click to go there';
+    el.onclick = () => goToAlert(x, y);
   }
   el.dataset.text = text;
   // A story line (the narrator's, a rival's voice) sits beside the warnings, never in their place: it doesn't count
@@ -10822,7 +10894,7 @@ function openMsgSheet() {
     (m.x >= 0 ? `<button class="btn small" data-k="${UI.msgLog.length - 1 - k}">Go</button>` : '<span></span>') + '</div>').join('');
   openSheet('msgs', 0, `<div class="sheet-title"><div><h3>Messages</h3></div></div>
     <p class="desc">The last ${UI.msgLog.length} message${UI.msgLog.length === 1 ? '' : 's'}, newest first.</p><div class="msg-list">${rows}</div>`);
-  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = UI.msgLog[+btn.dataset.k]; sfx('click'); closeSheet(); if (m) centerOn(m.x + 0.5, m.y + 0.5); };
+  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = UI.msgLog[+btn.dataset.k]; closeSheet(); if (m) goToAlert(m.x, m.y); };
 }
 
 /**
@@ -10934,7 +11006,7 @@ function uiTick(dt) {
   }
   updateMapTip();
   UI.hudT -= dt;
-  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();
 }
@@ -11368,8 +11440,8 @@ function agPickTap(i, j, wx, wy) {
   const fail = (why) => { sfx('error'); agPickBanner(`<span class="err">${why}</span>`); };
   if (P.k === 'home') {
     const b = buildingAtTap(i, j, wx, wy);
-    if (b && b.owner === ME && b.built && (b.type === 'outpost' || b.type === 'keep' || b.type === 'lander')) { act('agHome', [g.id, b.id, 0, 0], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is the ${BDEFS[b.type].name} now.`))); return; }
-    if (b) return fail('Tap one of your Outposts or Keeps, your Command Base, or open ground.');
+    if (b && b.owner === ME && b.built && (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' || b.type === 'lander')) { act('agHome', [g.id, b.id, 0, 0], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is the ${BDEFS[b.type].name} now.`))); return; }
+    if (b) return fail('Tap one of your Outposts, Keeps or Barracks, your Command Base, or open ground.');
     act('agHome', [g.id, 0, i, j], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is that spot now.`)));
     return;
   }

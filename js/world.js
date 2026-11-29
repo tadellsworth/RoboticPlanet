@@ -4610,7 +4610,7 @@ function reachMap(owner) {
  */
 function ringOverRival(owner, i, j, r) {
   const r2 = r * r + 0.3;
-  return S.buildings.some((b) => !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !(BDEFS[b.type].mil && !BDEFS[b.type].bunker) && dist2(b.x, b.y, i, j) <= r2);
+  return S.buildings.some((b) => !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !landFort(BDEFS[b.type]) && dist2(b.x, b.y, i, j) <= r2);
 }
 
 /** Is tile t within BUILD_REACH of something of `owner`'s (see reachMap)? */
@@ -4628,6 +4628,7 @@ function landRule(owner, type, t) {
   // Walls and Gates go anywhere out on no-one's land your bots can walk to (to fence off a pass, a field, a far road).
   if (BDEFS[type] && BDEFS[type].barrier) return reachZone(owner, t) ? '' : 'Your bots can\'t walk there yet.';
   if (DEFENCE_TYPES.has(type)) return 'Defences only go inside your own border: an Outpost or Keep extends it.';
+  if (BDEFS[type] && BDEFS[type].barracks) return 'A Barracks goes inside your own border: an Outpost or Keep extends it.';
   if (type === 'terminal' && nearPost(t % S.W, (t / S.W) | 0)) return ''; // docking at a Trade Post: out wherever it stands (a road still has to reach it)
   if (!inReach(owner, t)) return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
   return '';
@@ -4832,8 +4833,8 @@ function computeTerritory() {
   };
   for (const b of S.buildings) {
     if (b.dead || !b.built) continue;
-    // A Bunker claims no wide ring; a Port founded from a Ferry (b.claim) claims a little round it.
-    if ((BDEFS[b.type].mil && !BDEFS[b.type].bunker) || b.claim > 0) stamp(d, b, b.claim || BDEFS[b.type].terr);
+    // A Bunker or Barracks claims no wide ring; a Port founded from a Ferry (b.claim) claims a little round it.
+    if (landFort(BDEFS[b.type]) || b.claim > 0) stamp(d, b, b.claim || BDEFS[b.type].terr);
     else if (BDEFS[b.type].city) for (const t of cityRing(b)) { const dd = cityRingD(b, t); if (dd < d[b.owner][t]) d[b.owner][t] = dd; } // (Arrival City: a military claim round its middle)
     else if (civClaims(b)) stamp(c, b, CIV_CLAIM);
   }
@@ -4921,7 +4922,7 @@ function computeTerritory() {
   // (it stops working and crumbles, see cutOff) until its owner takes the land back. On no-one's ground,
   // or its owner's, it's fine.
   for (const b of S.buildings.slice()) {
-    if (b.dead || (BDEFS[b.type].mil && !BDEFS[b.type].bunker) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built)) continue; // (Arrival City holds its own ground)
+    if (b.dead || landFort(BDEFS[b.type]) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built)) continue; // (Arrival City holds its own ground)
     const o = S.owner[tIdx(b.x, b.y)];
     let rival = o >= 0 && o !== b.owner;
     // A Viaduct can land in a rival's land (a bridgehead for an attack): it's only cut off once neither
@@ -5248,9 +5249,9 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.keep && S.buildings.some((b) => !b.dead && b.owner === owner && BDEFS[b.type].keep && dist2(b.x, b.y, i, j) < KEEP.spacing * KEEP.spacing)) {
     return { ok: false, reason: `Keeps stand at least ${KEEP.spacing} tiles apart: one of yours is too close.` };
   }
-  if (def.mil && !def.bunker) { // Bunkers can go right beside Outposts (and each other)
+  if (landFort(def)) { // Bunkers and Barracks can go right beside Outposts (and each other)
     for (const b of S.buildings) {
-      if (!b.dead && b.owner === owner && BDEFS[b.type].mil && !BDEFS[b.type].bunker && dist2(b.x, b.y, i, j) < 16) {
+      if (!b.dead && b.owner === owner && landFort(BDEFS[b.type]) && dist2(b.x, b.y, i, j) < 16) {
         return { ok: false, reason: 'Too close to another military building.' };
       }
     }
@@ -5809,6 +5810,31 @@ function roadOwnedBy(owner, t) {
   return S.owner[t] === owner || (S.owner[t] < 0 && crossTile(t) && bridgeHead(owner, t % S.W, (t / S.W) | 0));
 }
 
+/**
+ * Can `owner` take the road on tile t by marking it for asphalt (or an Express lane), so it becomes theirs: another
+ * colony's road on land `owner` holds, or an enemy's out on no-one's land. A rival's road only holds you back while
+ * the rival holds the ground under it (the owner, Nov 29 2026: roads left in no-man's land between your patches after
+ * you took the Outposts round them stayed the rival's, so you couldn't pave them). Not under a building, not a town's
+ * road (it has no owner) and not the Murmur's. Read off the land as it stands, so taking or losing an Outpost changes
+ * it at once; only a mark moves the road over (claimRoad).
+ */
+function roadClaimable(owner, t) {
+  if (!S.road[t] || S.bAt[t]) return false;
+  const o = wayOwner(t), l = S.owner[t];
+  if (o < 0 || o === owner || isWild(o)) return false;
+  return l === owner || (l < 0 && foes(o, owner));
+}
+
+/** The road on tile t is `owner`'s now, with the light or overpass on it; another colony's asphalt mark there goes. */
+function claimRoad(owner, t) {
+  S.wown[t] = owner;
+  S.paveMark[t] = 0;
+  if (S.lights && S.lights[t]) S.lights[t].owner = owner;
+  if (S.over && S.over[t]) S.over[t].owner = owner;
+  S.roadVer = (S.roadVer || 0) + 1;
+  markDirty(t % S.W, (t / S.W) | 0);
+}
+
 /** Mark planned road tile t as waiting for its goods (1) or paid for (0). */
 function setOwe(t, v) {
   if ((S.owe[t] || 0) === v) return;
@@ -5981,11 +6007,14 @@ function roadsMarked(owner) {
 
 /**
  * Mark (or unmark) a road for asphalt (tier 2, the default) or an Express lane (tier 3): a Roadworks paves and
- * maintains marked roads. Marking for asphalt leaves an Express mark as it is.
+ * maintains marked roads. Marking for asphalt leaves an Express mark as it is. Marking another colony's road that
+ * `owner` may take (roadClaimable) makes it `owner`'s first.
  */
 function setPaveMark(owner, i, j, on, tier) {
   const t = tIdx(i, j), v = !on ? 0 : tier === 3 ? 2 : 1;
-  if (!S.road[t] || wayOwner(t) !== owner || S.paveMark[t] === v || (v === 1 && S.paveMark[t] === 2)) return false;
+  if (!S.road[t] || (wayOwner(t) !== owner && !(on && roadClaimable(owner, t)))) return false;
+  if (wayOwner(t) !== owner) claimRoad(owner, t); // (a rival's road outside its land: marking it makes it ours)
+  if (S.paveMark[t] === v || (v === 1 && S.paveMark[t] === 2)) return false;
   S.paveMark[t] = v;
   markDirty(i, j);
   return true;
@@ -7233,6 +7262,11 @@ function checkSave(o) {
     if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
+    // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
+    if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)
+    if (b.cap != null && !(obj(b.cap) && Object.keys(b.cap).every((g) => ownKey(GOOD, g) && CAP_STEPS.includes(b.cap[g])))) bad();
+    const ints = (a) => Array.isArray(a) && a.length === LINE.mins && a.every((v) => Number.isInteger(v) && v >= 0);
+    if (b.ln != null && !(obj(b.ln) && Number.isInteger(b.ln.m) && Number.isInteger(b.ln.t0) && ints(b.ln.g) && ints(b.ln.w) && ints(b.ln.q))) bad();
     if (b.lane != null && (!Array.isArray(b.lane) || !b.lane.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H))) bad();
     // a Maglev Terminal's suspended lines (the lost end's tile, whether it held the pylons, its id and their layout)
     const missOk = (m) => obj(m) && Number.isInteger(m.x) && Number.isInteger(m.y) && m.x >= 0 && m.x < o.W && m.y >= 0 && m.y < o.H && typeof m.near === 'boolean' &&

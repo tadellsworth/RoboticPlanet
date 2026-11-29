@@ -252,6 +252,9 @@ body.mm-off .objrow { margin-right: 54px; }
 .toast.voice { border-left-color: #b98cff; }
 .msg-row.narr span:nth-child(2), .msg-row.voice span:nth-child(2) { font-style: italic; }
 .toast > span { flex: 1 1 auto; min-width: 0; }
+/* With a mouse, a message with a place (a shortage's building, say) is clickable all over: it goes there (goToAlert).
+   Under a finger only its Go chip is, so taps still reach the map. */
+@media (hover: hover) and (pointer: fine) { .toast.toast-at { pointer-events: auto; cursor: pointer; } .toast.toast-at:hover { filter: brightness(1.15); } }
 .toast-go { pointer-events: auto; flex: none; align-self: stretch; min-width: 44px; min-height: 30px; margin: -3px -6px -3px 0; padding: 0 10px;
   border: 1px solid rgba(255, 107, 74, 0.5); border-radius: 8px; background: rgba(255, 107, 74, 0.12); color: var(--accent); font-weight: 700; }
 /* The message list (the button beside the goal card). */

@@ -7,6 +7,72 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The Barracks (built Nov 29 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "The Barracks"; `tools/barracks-test.js`): a cheap hall for 25 army robots (6 Cement,
+2 Fiber, 10 s, armor 20), no guns, no aura, no land, anywhere inside your border, wrecked not captured (the robots inside
+walk out), a garrison for every army tool (rally point, Station here, Keep here, supply orders up to 30 Ammo, Army
+Groups' home, Move, Dismantle). From Medium up a rival builds one when the army it gathers (what it masses for a march,
+or its whole army once that is twice its attack threshold) is more than 4 past the room of the garrisons within 12 tiles
+of its front fort: 4 tiles behind that fort, at most 2, one site at a time (`aiBarracks`).
+**The 27-game set** (Standard 3, 7, 11, 21, 25 at five difficulties; Long haul 11 at Colonist and Warlord; 75-minute
+cap): before (main at d34b984) 19 / 7 / 1, median 23.4 minutes, mean 22.4; after 18 / 8 / 1, median 22.9, mean 22.2.
+A rival put up a Barracks site in 7 of the 27 games (none at Settler; 20 games are the same to the second):
+- Long haul 11, Colonist: colony 1 at 24.4 minutes (finished at 26.1, 5 warbots in it at most). **The winner changed:**
+  colony 1 won at 38.2 before, colony 2 wins at 42.8 now. Not looked into further; the one game the Barracks changed
+  the outcome of.
+- Long haul 11, Warlord: colony 1 at 6.5 (finished 7.5, 10 inside at most) and a second site at 22.6 (the game ended at
+  22.9 before it went up). Colony 1 wins as before, 22.9 instead of 24.0.
+- Standard 25, Pioneer: colony 2 at 14.4 (finished 15.6, 7 inside at most); colony 2 wins as before, 27.8 instead of 30.9.
+- Standard 11, Warlord: colony 2 at 18.6 (a site that never went up) and 19.3 (finished 23.1, none inside before the
+  end); colony 2 wins as before, 23.3 instead of 27.8.
+- **Wanted, never built:** Standard 11, Hard: colony 1 placed a site at 23.5 and won at 24.3 before it went up. Standard
+  25, Warlord: colony 2 placed one at 6.1 and lost at 9.9 with it unbuilt (colony 1 won at 9.9 instead of 11.5). Early
+  Warlord rivals are short of Fiber: on Standard 21, Warlord, a separate run showed colony 1 wanting one from 5½ minutes
+  on (an army of 15 to 21 against room for 10) and never affording it before the game ended at 12.6. Left as is, not
+  tuned further.
+Calls, with the owner's answers (Nov 29 2026):
+- **A Barracks' warbots go out against enemies close by**, like an Outpost's (or Hold inside). The owner: "fine as is".
+- **No Barracks for Easy rivals** (Medium and up only). The owner: "idk, maybe not". Left as is for now.
+- **It costs Fiber** (6 Cement, 2 Fiber), though early Warlord rivals are short of it. The owner: "nah fiber is good and
+  cheap". Kept.
+- **The art:** not decided yet. It will come from the 3D renderer (`renderer/b/barracks.js`, ART_GUIDE Batch 47); the
+  owner is looking at the options. Until then it is drawn in code, with night lights, and the Field Manual (the
+  how-to-play guide) has no picture of it.
+
+## Accounts: progress across devices (proposal, saved for later by the owner, Nov 29 2026)
+
+Not built. The proposal, kept so it can be picked up later:
+- **Sign in with Google** (Google Identity Services button on the main menu). The game sends Google's ID token to the
+  existing Cloudflare Worker (the multiplayer and feedback relay), which verifies it and keys the player by Google's
+  account id. No passwords, no second backend.
+- **Storage** in Cloudflare R2 or D1 beside the Worker (free tiers cover it; KV's ~1,000 free writes a day is too few
+  for autosaves).
+- **What syncs:** first settings, mission progress, saved map seeds, stats and manual saves; then recent autosaves
+  (compressed). A newer save from another device asks which to keep, never overwrites silently. Signed out, the game
+  works as today, and save export/import stays.
+- **Owner's one-time setup:** a Google Cloud OAuth client id (with the game's site allowed), the consent screen (app
+  name; a privacy-policy page for public use, which we'd write), and an R2 bucket or D1 database bound to the Worker.
+- **Weighed and not chosen:** Firebase or Supabase (a second backend; Supabase free projects pause after a week idle);
+  a no-account sync code (simplest, but lost codes can't be recovered: could come later as an extra); Apple sign-in
+  (needs a paid developer account).
+
+## A rival's road outside its land (fixed Nov 29 2026: calls made, open questions for the owner)
+
+The owner: "I can't add pavement to a road between two areas I control because the enemy controls that road even though
+I took all their outposts around." Rule built: a rival's road only holds you back while the rival holds the ground under
+it. Another colony's road on your land, or an enemy's out on no-one's land, can be marked for asphalt (Pave) or as an
+Express lane, and the mark makes it yours (`roadClaimable`, `claimRoad`); on the rival's own land it stays theirs. Calls
+made: it's read off the land as it stands (no new state, so capturing or losing an Outpost changes it at once); the
+road changes hands when you mark it, not when the Paver finishes (marking is the order to pave, and the Roadworks only
+works on its owner's roads); an ally's road on no-one's land stays the ally's. Not chosen: handing no-man's-land roads to
+whoever's land borders them once their owner's network no longer reaches them (roads stay joined to the owner's network
+more often than not, so it wouldn't fix the case, and it would need a network walk every territory change).
+Open questions: **both sides may do it**, so a road out in no-man's land can be marked back and forth (a rival AI marks
+nothing and builds no Roadworks today, so in practice only people do); should a free mark take a live enemy highway
+just outside its border, or should it need the road cut off from its owner's land first? Should the arrows tool and
+ripping up follow the same rule (they still need your own road or your land)?
+
 ## Plans never block another colony (the owner's rule, Nov 28 2026: built)
 
 The owner: "I can't plan/build a road when an enemy has one planned in the same spot. I should be able to no matter who
@@ -28,12 +94,41 @@ gets its stand-in; a saved planet on one is left out of Saved planets. Final Des
 Maze to Grand Canyon; the Contingency's Rust battles use Chokepoint instead of Canyon Maze, the Cinderlands' Rift instead
 of Fault Line. (The lava note below about Fault Line is moot now.)
 
+## Logistics gaps (built Nov 28 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "Logistics gaps"; `tools/logistics-gaps-test.js`): High priority is delivery
+order for every carrier (a far Depot or station stocking for a High building asks as High; Cargo Planes fly to High
+places first); **Hold at most** caps on storage; supply orders on Outposts, Bunkers and Keeps; **Why short?** in the
+panel of a building that uses goods up; shortage warnings after 45 s, clickable (camera there, its panel open); line
+traffic (goods a minute, how busy, how long it waited) on each Rail Station and Depot and in the Economy panel's Lines
+tab. The rival stocks its Keeps (16 Ammo) and Bunkers (6) while it has Ammo to spare (30 or more, until under 12),
+caps Ammo at 20 in a forward Depot, and puts a fort under attack and low on Ammo on High until no enemy is near.
+**The 27-game set** (Standard 3, 7, 11, 21, 25 at five difficulties; Long haul 11 at Colonist and Warlord; 75-minute
+cap): before (main at 836dc8d) 19 / 7 / 1, median 22.3 minutes, mean 22.3; after 19 / 7 / 1, the same winner in every
+game, median 23.4, mean 22.4 (only Long haul 11, Warlord moved more than half a minute: 22.3 → 24.0, which moves the
+median). Two versions on the way were measured and changed: garrison orders from the first Ammo Plant on cost a Settler
+rival a won game (Standard 21, undecided at 75), and 20 Crude in a rival's Fuel Tank made a won game 15 minutes longer.
+Calls made, for the owner to confirm or change:
+- **Outposts take supply orders too** (Ammo, up to 20), not only Keeps and Bunkers: the same garrison, and Supply
+  Lines teaches it on the Outpost it starts with. Keep 40 Ammo / 15 Crystal, Bunker 12.
+- **Fuel Tanks already had supply orders** (Keep at least, since Nov 21): unchanged. **The rival sets none on its
+  Fuel Tanks:** tried 20 Crude, its Tankers shuttled Crude to and fro and a won game (Standard 21, Pioneer) ended 15
+  minutes later; its pipes and Refineries fill the tank anyway. Whether a rival should keep Fuel there is open.
+- **The Command Base can't be capped**, nor a Fuel Tank (its size caps it): everything else that stores can. Caps step
+  150, 80, 40, 20, 10, 5, none; a cap never goes below that store's own supply order.
+- **No per-truck routes:** trucks have no fixed routes to give stats to, so a line is a Rail Station or Depot, and
+  trucks (and Tankers) count towards the line of the Depot or station they load or unload at.
+- **Warnings:** 45 s without, nothing on the way; at most one a good every 5 minutes and one every 30 s in all; storage
+  warns only for the player's own supply orders, not for what it stocks by itself. A whole warning is clickable with a
+  mouse only; under a finger only its Go chip, so taps still reach the map.
+- **Found while testing, not fixed (on main before this):** a game with a building put down by `preBuild` (missions'
+  setups) hashes differently once saved and loaded, though two loads of the same save play on alike. It could matter
+  only for a multiplayer catch-up of a mission, which isn't offered; worth a look.
+
 ## Queued: the owner's logistics plan (Nov 28 2026)
 
 In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbots as a foothold, Void Fleet Crystal):
-1. **Logistics gaps:** a High building gets its goods first; stock caps ("never hold more than X here"); supply
-   orders on Keeps, Bunkers and Fuel Tanks; a starved building's panel says why; clickable alerts for things stuck a
-   while; per-line stats (goods a minute, how busy, waiting time).
+1. **Logistics gaps:** built (above).
 2. **Rail signals and double track:** trains block each other; passing loops and double track by dragging;
    automatic signals at junctions and stations; an optional Signal piece. **Level crossings are traffic lights**
    (red with barriers while a train comes, green otherwise; bots queue at red). **Collisions:** whatever is on the

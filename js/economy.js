@@ -25,7 +25,7 @@
  * colour (on This good only its makers and users): ecDrawFlow and ecDrawStates, called from render.js.
  */
 
-const EC_TABS = [['good', 'This good'], ['flow', 'Whole economy'], ['hist', 'History']];
+const EC_TABS = [['good', 'This good'], ['flow', 'Whole economy'], ['lines', 'Lines'], ['hist', 'History']];
 /** A building's state on the panel and the map: [label, colour]. */
 const EC_ST = {
   work: ['Working', '#5dd88a'], wait: ['Waiting for input', '#ffb24a'], full: ['Output full', '#6ec8ff'],
@@ -345,7 +345,7 @@ function openEconomy(tab, g) {
 /** Lay out the tab showing (its parts are filled in by refreshEconomy). */
 function ecBuild() {
   for (const b of $('ec-tabs').children) b.classList.toggle('on', b.dataset.t === UI.ecTab);
-  $('ec-key').hidden = UI.ecTab === 'hist';
+  $('ec-key').hidden = UI.ecTab === 'hist' || UI.ecTab === 'lines';
   if (S.mission && (UI.ecTab === 'flow' || (UI.ecTab === 'good' && UI.ecGood === 'alloy'))) S.mission.ecSeen = 1; // (a mission's goal: Hot Metal, js/missions.js)
   const body = $('ec-body');
   body.className = 'ec-on-' + UI.ecTab;
@@ -358,6 +358,12 @@ function ecBuild() {
     UI.stats.mil = UI.stats.mil || 'army';
     renderStats($('ec-hist'));
     UI.ecHistN = S.hist ? S.hist.t.length : 0;
+    return;
+  }
+  if (UI.ecTab === 'lines') {
+    body.innerHTML = `<div class="section-label">Freight lines <span class="label-note">each Rail Station and Depot: goods carried by train, Road Train or truck a minute, how busy its vehicles are, and how long it waits short of a good it keeps · tap one to go there</span></div>
+      <div class="wf-list ec-list ec-lines" id="ec-lines"></div>`;
+    refreshEconomy(true);
     return;
   }
   if (UI.ecTab === 'flow') {
@@ -615,6 +621,7 @@ function refreshEconomy(now) {
     if (n !== UI.ecHistN) { UI.ecHistN = n; renderStats($('ec-hist')); }
     return;
   }
+  if (UI.ecTab === 'lines') { set('ec-lines', ecLinesHTML()); return; }
   const d = ecData();
   if (UI.ecTab === 'flow') {
     set('ec-flow', ecFlowHTML(d, null, null));
@@ -657,6 +664,25 @@ function refreshEconomy(now) {
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);
   if (EC.fit) { EC.fit = false; ecFit(); }
+}
+
+/**
+ * The Lines tab: every Rail Station and Depot of yours, busiest first, with its traffic over the last few minutes
+ * (lineStats: goods a minute by Freight Train, Road Train or truck, and the share of the time a vehicle was at work on
+ * it), red when its vehicles are busy nearly all the time (another one would carry more).
+ */
+function ecLinesHTML() {
+  const L = getE(S.players[ME].lander);
+  const rows = S.buildings.filter((b) => !b.dead && b.owner === ME && lineEnd(b)).map((b) => ({ b, st: lineStats(b) || { perMin: 0, busy: 0, secs: 0 } }));
+  if (!rows.length) return '<p class="hint">No Rail Stations or Depots yet. A Depot 12 or more tiles out stocked by a Road Train or Freight Trucks, or a railway between two stations, is a line: its traffic shows here.</p>';
+  rows.sort((a, c) => c.st.perMin - a.st.perMin || c.st.busy - a.st.busy || a.b.id - c.b.id);
+  return rows.map(({ b, st }) => {
+    const far = L && Math.abs(b.x - L.x) + Math.abs(b.y - L.y) >= TRUCK_MIN_DIST, pc = Math.round(st.busy * 100);
+    const m = st.perMin >= 10 ? Math.round(st.perMin) : Math.round(st.perMin * 10) / 10;
+    const c = pc >= 85 ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
+    const wq = Math.round((st.wait || 0) * 100);
+    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${far ? ' (far)' : ''} ${m} goods a minute · busy ${pc}%${wq ? ` · waiting ${wq}%` : ''}${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
+  }).join('');
 }
 
 /* ------------------------------------------------------------------ the map while it's open */
