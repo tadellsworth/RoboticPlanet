@@ -7,7 +7,7 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
-## Fuel for a squeezed rival, step 2 (built Nov 29 2026: calls made, open questions)
+## Fuel for a squeezed rival, step 2 (built Nov 29 2026; the owner kept all three calls the same day)
 
 Built as the owner approved from *Surrender later, and Fuel for a squeezed rival* below (README, "Fuel crews first",
 "Lean on Fuel", "A deadly road"). Pioneer and up; Settler unchanged.
@@ -46,17 +46,17 @@ Built as the owner approved from *Surrender later, and Fuel for a squeezed rival
   every Settler game the same to the second; changed, same winners: Long haul 11 Colonist 58.9 → 57.5, Standard 21
   Pioneer 28.8 → 26.6, Standard 21 Colonist 27.2 → 28.7.
 - *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): the same winners and times.
-Calls made, for the owner:
+Calls made (the owner, Nov 29 2026: keep all three as they are):
 - **Crews first is the rival's only.** For the player it would be a hidden rule changing who charges when Fuel runs thin;
-  their Fuel Stations are as before. Worth offering the player as a Fuel Station setting? Not recommended now.
+  their Fuel Stations are as before. Worth offering the player as a Fuel Station setting? Not now (owner).
 - **Lean's numbers** (2 minutes, 2 spare Workers, half the Haulers, 3 minutes of Fuel back before it makes Workers
   again) are from these games. Ending it as soon as it wasn't short (making enough for the robots it kept) had it
   rebuild 15 Workers and recycle them again minutes later.
 - **The deadly road stands the route down; it doesn't reroute.** The squeezed seed 11 Terminal still lost 2 convoys in 25
   minutes (each loss after a stand-down starts the count again).
-Open:
+Left for later:
 - **Squeezed harder, it still runs dry** (seed 11 against a foe 1.7 times as fast): its farms lost, nothing left to make
-  Fuel with. A breakout to soil or a seep, as there is to Ore? Not recommended yet: rare outside these test games.
+  Fuel with. A breakout to soil or a seep, as there is to Ore? Not now (owner): rare outside these test games.
 - **Idle robots burn nothing**, so lean doesn't stretch the Fuel when the farms themselves give out (the owner's save):
   it only helps when there is Fuel to share. Fine as it is.
 
