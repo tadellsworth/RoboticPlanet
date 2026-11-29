@@ -5066,10 +5066,10 @@ function sortieWait(u, x, y, napalm, auto) {
   const b = planeBase(u);
   if (!b) return '';
   const s = sortieShort(u, b, x, y, napalm), on = (n) => (n ? `${n} on the way` : 'none on the way yet'), parts = [];
-  if (s.ammo) parts.push(`${s.ammo} Ammo (${on(s.ammoInc)})`);
+  if (s.ammo) parts.push(`${s.ammo} Ammo (${on(s.ammoInc)}${ammoReserveNote(u.owner, b).replace(' (', '; ').replace(/\)$/, '')})`);
   if (s.fuel) parts.push(`${s.fuel} Fuel (${on(s.fuelInc)})`);
   if (!parts.length) return '';
-  return ` ${auto ? 'No bomber\'s Airfield holds all a sortie takes right now: this one\'s' : 'Its Airfield'} is short of ${parts.join(' and ')}${s.ammo ? ammoReserveNote(u.owner, b) : ''}, so it waits on the ground until it comes.`;
+  return ` ${auto ? 'No bomber\'s Airfield holds all a sortie takes right now: this one\'s' : 'Its Airfield'} is short of ${parts.join(' and ')}, so it waits on the ground until it comes.`;
 }
 
 /** Pick a target for bomber u on the map: its payload first (Bomb or Napalm, on the banner; the last one picked stays). */

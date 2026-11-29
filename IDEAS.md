@@ -7,6 +7,24 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Bomber supplies (built Nov 29 2026, as the owner approved from the bomber audit)
+
+The audit (`docs/vulcan-strike-readiness-audit.md` on the codex branch) found a strike waiting minutes with the goods
+in the colony. Three fixes: **Fuel never waits for a Freight Truck** (the long-run hold-back now applies only to what a
+truck can carry; a Tanker on the route still takes liquids first); **automatic bomber picks** (Strike: tap a target, Bomb
+it, Napalm) send a bomber whose own Airfield can launch it now (`sortieShort`, the same check it takes off by), else
+the one least short, and say what it waits for and how much is on its way (a bomber picked by hand is unchanged); and
+a bomber **waiting for Ammo while the Command Base holds only its guards' 10** says so (the rule stays).
+**Measured** (`tools/bomber-supply-test.js`, Standard seed 25, Airfield 12 tiles out, 80 Fuel at base): Fuel 1, Haulers
+only 8.9 s (8.9 before); Fuel 1 + Freight Truck 8.9 s (never before, 120 s watched); + Tanker 12.9 s, by Tanker (the
+same); Fuel 0 + Freight Truck 10.1 s (never before: one Fuel came, then none). A far Fuel Tank was stuck the same way
+(never → 8.9 s); a Generator and a Fuel Station weren't (their Fuel isn't a supply order) and aren't changed. Cement
+on a 12-tile run still waits for the truck. **The 27-game set** (main at 9155ae4): 16 / 11 / 0, median 20.9, mean 24.8
+→ the same, every game byte-identical: the rival brings its Fuel by Tanker, so the stall never touched it. The rival
+builds one bomber, so its pick (`aiBomber`) has no choice to make and is unchanged.
+Open: a Command Base at its reserve still starves an Airfield of Ammo by design; if bombers often wait on it, a
+"lend the guards' Ammo to the Airfield" switch could be offered (not built; the owner's call).
+
 ## Workers choose jobs by the walk (built Nov 29 2026, as the owner approved)
 
 Workers (yours and the rival's) took the straight-line-nearest job with charge 30 plus half a point a straight tile, so
