@@ -5974,6 +5974,9 @@ function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e
  *   for the least fight (aiTakeNeed, and the way there), massing first when it hasn't the army (P.massFor). Taken, the
  *   fort's ring and the deposits in it are its own (captureBuilding): its usual Mine and the walk rules do the rest, and
  *   a gun goes up by the fort to hold it (P.defWant).
+ * - Puts the war first (aiBreakout, P.starved): starved as above, out of Alloy or Chips for AI_RELENT.dry s, or with
+ *   under half its rival's army, it starts no megastructure, and a megastructure's site holding Alloy or Chips that it
+ *   can't finish yet is taken down (its goods come back in crates) for the Foundry.
  * - Restarts (aiRestart): no Bot Foundry and not the Alloy, Chips or Cement to put one up for AI_RELENT.restart s (and
  *   none being made), it takes down the sites (a megastructure's too), then the buildings it can best do without
  *   (AI_RELENT_SCRAP), that hold what it lacks, one a minute: their
@@ -6040,8 +6043,11 @@ function aiBreakout(p, lvl, me, lander) {
   // seed 11 a Warlord's four sites were Arrival City, an Airfield and a Keep, its Chips at 0 for twenty minutes, and the
   // Outpost toward the Crystal by its border never got a place.)
   const dryLong = ['alloy', 'chip'].some((g) => { const r = P.dry && P.dry[g]; return r && S.time - r[1] <= 4 && S.time - r[0] >= AI_RELENT.dry; });
+  // (And with its army under half its rival's: on Long haul seed 11 an Arrival City site held 30 Alloy and 10 Chips,
+  // ten warbots' worth, while a Warlord's army stood at 2 to 5 against 17 to 31.)
   const res = aiStarved(p, me, 'ore') ? R_ORE : aiStarved(p, me, 'crystal') ? R_CRYSTAL : 0;
-  P.starved = res || (dryLong ? -1 : 0);
+  const behind = aiArmyOf(p) * 2 < aiArmyOf(rivalOf(p));
+  P.starved = res || (dryLong ? -1 : behind ? -2 : 0);
   if (!P.starved) return;
   // Starved, a megastructure's site holding Alloy or Chips it can't finish gives them back (and no new one is started
   // meanwhile, see aiThink): in the owner's game a Deep Core site held 40 Alloy and 4 Chips while the army stood at 8.

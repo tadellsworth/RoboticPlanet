@@ -3791,6 +3791,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `b.takenAt`, set in `captureBuilding`, in `hashState`) scores `AI_RETAKE.score` (20) more in its attack choice and
   costs `AI_RETAKE.march` (6) less in its march choice for five minutes, while it stands at the 40% armor it changed
   hands with and its new garrison is small.
+- **The relentless rival** (Hard and Warlord, from 15 minutes: `AI_RELENT`, `aiBreakout`, `aiRestart`, `aiSally`,
+  `aiQuiet` in `js/ai.js`; the owner, Nov 29 2026: a long struggle against a rival that fights every minute, even as you
+  encroach). **Breakout:** with no Ore (or Crystal) to work, little in store (under 8, and under 12 Alloy or 6 Chips),
+  no Mine (Tap) of its own on a field, and fewer than 4 free deposits within `AI_RELENT.walk` (33) tiles' walk
+  (`aiStarved`), it marches on the enemy fort whose ring holds the most of it for the least fight (`aiTakeNeed`, never
+  one needing more than its army and 6, or 12), the forts whose ring reaches its own land first: a fort out of touch
+  would be an island it can't road to, so the touching fort nearest the goal goes first, a step on the way. Short of the
+  army, it masses (`P.massFor`) and a Bulwark leads. Taken, a Bunker or Pulse Turret goes up by it (`P.defWant`).
+  **War first** (`P.starved`): starved, dry of Alloy or Chips for `AI_RELENT.dry` (180) s, or under half its rival's
+  army, it starts no megastructure and takes down a megastructure's site holding Alloy or Chips it can't finish yet.
+  **Restart:** no Bot Foundry and not what one costs (in hand, in its crates, at the site) for a minute, none being
+  made, it takes down a site holding what it lacks, then a building from `AI_RELENT_SCRAP` (an Airfield, Reactor, gun,
+  Generator...), one a minute; `aiScrap` then recycles idle robots into parts. **Sally:** enemy warbots within 14 tiles
+  of its Command Base or 8 of its core (or shooting at it): when its armed warbots in reach (every garrison's) and its
+  guns over the spot beat theirs and their guns there by a third and one (a Bulwark counts 2, a Railgunner 1.3), it
+  sends them all at the nearest (a flag that follows them), home after 90 s, once they're gone, or when they outnumber
+  it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
+  **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
+  **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
+  Settler to Colonist keep the old rules.
 - **The rival's opening** (Medium, Normal and Hard, a mission's rival too: `AI_OPEN_FIRST`, `P.opened` in `js/ai.js`):
   its Bot Foundry goes up straight after its first Fuel Station (it lands with what the Foundry costs), and the rest of
   the plan's opening (two Harvesters, a Quarry, a Cement Works, a Mine, a Crystal Tap, a Smelter, a Chip Fab) comes
