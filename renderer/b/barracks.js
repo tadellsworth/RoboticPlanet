@@ -307,82 +307,99 @@ export default function (L) {
   }
 
   // ================================================================ C: Rack Yard
+  // Refined for 45 px: one solid mid-grey roof slab (a single clean rectangle), one bold team stripe along its front
+  // edge, the front row of racks poking out under that edge with lit charging lamps, and a tall two-storey command
+  // cabin with a high beacon mast at the left end, so the outline is asymmetric.
   function rackYard() {
-    const SX0 = -1.85, SX1 = 4.3, SZ0 = -4.15, SZ1 = 0.75, RH0 = 2.45, RH1 = 2.15;    // the shelter (roof slopes to the back)
+    const SX0 = -1.75, SX1 = 4.35, SZ0 = -4.0, SZ1 = 1.05, RH0 = 2.6, RH1 = 2.3;     // the shelter (roof slopes to the back)
     const rh = z => RH1 + (RH0 - RH1) * (z - SZ0) / (SZ1 - SZ0);
-    ao((SX0 + SX1) / 2, (SZ0 + SZ1) / 2, 6.0, 4.8, 0.3);
-    // a painted concrete floor under the shelter with hazard bay lines
-    box(SX1 - SX0, 0.035, SZ1 - SZ0, M.rough('#7d776d'), (SX0 + SX1) / 2, 0, (SZ0 + SZ1) / 2, { dirt: 0.2, cast: false });
+    const scx = (SX0 + SX1) / 2, scz = (SZ0 + SZ1) / 2;
+    ao(scx, scz, 6.2, 5.2, 0.3);
+    box(SX1 - SX0, 0.035, SZ1 - SZ0, M.rough('#7d776d'), scx, 0, scz, { dirt: 0.2, cast: false });
     // columns (gunmetal I-sections) and the roof beams
-    const cols = [SX0 + 0.1, (SX0 + SX1) / 2 - 1.0, (SX0 + SX1) / 2 + 1.0, SX1 - 0.1];
-    for (const x of cols) for (const z of [SZ0 + 0.1, (SZ0 + SZ1) / 2, SZ1 - 0.1]) {
+    const cols = [SX0 + 0.1, scx - 1.0, scx + 1.0, SX1 - 0.1];
+    for (const x of cols) for (const z of [SZ0 + 0.1, -0.35, SZ1 - 0.1]) {
       box(0.16, rh(z), 0.16, gun, x, 0, z, { dirt: 0.5 }); box(0.3, 0.06, 0.3, gun, x, 0.03, z, { dirt: 0.4 });
     }
-    for (const x of cols) beam([x, rh(SZ0) + 0.02, SZ0 + 0.02], [x, rh(SZ1) + 0.02, SZ1 - 0.02], 0.14, 0.2, gun);
-    for (const z of [SZ0 + 0.1, SZ1 - 0.1]) box(SX1 - SX0, 0.2, 0.14, gun, (SX0 + SX1) / 2, rh(z) - 0.08, z, { dirt: 0 });
-    // the light roof: team-painted sheets alternating with clear sheeting, so the racks show through
-    const tilt = Math.atan2(RH0 - RH1, SZ1 - SZ0), len = Math.hypot(SX1 - SX0, 0) && Math.hypot(SZ1 - SZ0, RH0 - RH1) + 0.3;
-    const nP = 6, pw = (SX1 - SX0 + 0.3) / nP;
-    const clear = new THREE.MeshStandardMaterial({ color: '#9fb6c2', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false });
-    for (let k = 0; k < nP; k++) {
-      const team = k % 2 === 0, x = SX0 - 0.15 + pw * (k + 0.5) + (team ? -pw * 0.22 : 0);
-      const m = box(team ? pw * 0.56 : pw - 0.04, 0.04, len, team ? teamRoof : clear, x, 0, (SZ0 + SZ1) / 2, { dirt: 0, cast: team });
-      m.geometry.translate(0, -0.02, 0); m.position.y = (RH0 + RH1) / 2 + 0.13; m.rotation.x = tilt;
-    }
-    // purlins over the clear sheets
-    for (let k = 0; k < 6; k++) { const z = SZ0 + 0.15 + k * (SZ1 - SZ0 - 0.3) / 5; box(SX1 - SX0 + 0.3, 0.05, 0.06, gun, (SX0 + SX1) / 2, rh(z) + 0.13, z, { dirt: 0 }); }
-    // hazard band on the roof's front edge, team strip under it
-    { const m = box(SX1 - SX0 + 0.34, 0.1, 0.12, M.hazard, (SX0 + SX1) / 2, rh(SZ1) + 0.06, SZ1 + 0.2, { dirt: 0, cast: false }); m.rotation.x = tilt; }
-    runStrip([SX0, SZ1 + 0.05], [SX1, SZ1 + 0.05], rh(SZ1) - 0.14);
-    // two rows of rack bays (three a row), warbots docked facing out
-    const bx = [-0.75, 1.25, 3.25];
-    for (const [r, z] of [[0, -2.7], [1, -0.4]]) for (const x of bx) {
+    for (const x of cols) beam([x, rh(SZ0) - 0.1, SZ0 + 0.02], [x, rh(SZ1) - 0.1, SZ1 - 0.02], 0.14, 0.2, gun);
+    // the roof: one solid mid-grey slab with a gunmetal edge, tilted to the back
+    const tilt = Math.atan2(RH0 - RH1, SZ1 - SZ0), len = Math.hypot(SZ1 - SZ0, RH0 - RH1) + 0.5, rw = SX1 - SX0 + 0.3;
+    const slab = M.paint('#6e747a', { rivets: false, panelW: 512, panelH: 256 });
+    const roofAt = (w, h, d, mat, dy, dz = 0, o = {}) => { const m = box(w, h, d, mat, scx, 0, scz + dz, { dirt: 0, ...o }); m.geometry.translate(0, -h / 2, 0); m.position.y = (RH0 + RH1) / 2 + dy; m.rotation.x = -tilt; return m; };
+    roofAt(rw, 0.12, len, slab, 0.06);
+    for (const s of [-1, 1]) { const m = box(0.08, 0.2, len, gun, scx + s * rw / 2, 0, scz, { dirt: 0 }); m.geometry.translate(0, -0.1, 0); m.position.y = (RH0 + RH1) / 2 + 0.04; m.rotation.x = -tilt; }
+    // a few roof details kept low and grey so the slab stays one rectangle: two flat vents and the cable entry
+    for (const x of [scx - 1.6, scx + 1.6]) { const z = -2.9; box(0.6, 0.08, 0.45, slab, x, rh(z) + 0.1, z, { dirt: 0 }); }
+    // the team band: a team-painted roof panel along the whole front edge of the slab
+    { const dz = (len / 2 - 0.55) * Math.cos(tilt); roofAt(rw - 0.2, 0.03, 0.8, teamRoof, rh(scz + dz) - (RH0 + RH1) / 2 + 0.135, dz, { cast: false }); }
+    // the bold team stripe: a team fascia along the whole front edge, a light strip under it, hazard ends
+    const fz = SZ1 + 0.25, fy = rh(SZ1) + 0.06;
+    box(rw + 0.04, 0.32, 0.1, teamRoof, scx, fy - 0.26, fz, { dirt: 0 });
+    box(rw + 0.08, 0.06, 0.14, gun, scx, fy + 0.04, fz - 0.02, { dirt: 0 });
+    box(rw - 0.1, 0.07, 0.07, P.glowHi, scx, fy - 0.36, fz + 0.03, nc);
+    for (const s of [-1, 1]) box(0.3, 0.34, 0.12, M.hazard, scx + s * (rw / 2 - 0.1), fy - 0.27, fz + 0.01, { dirt: 0 });
+    // two rows of rack bays (three a row), warbots docked facing out; the front row pokes out under the roof edge
+    const bx = [-0.6, 1.3, 3.2];
+    for (const [r, z] of [[0, -1.75], [1, 1.0]]) for (const x of bx) {
       rack(x, z, 1.3, 0); warbot(x, z + 0.05, 0, 0.9);
       box(1.5, 0.04, 0.05, M.hazard, x, 0.035, z + 0.75, { dirt: 0, cast: false });
       for (const s of [-1, 1]) box(0.05, 0.04, 1.6, M.hazard, x + s * 0.75, 0.035, z, { dirt: 0, cast: false });
+      // the charging lamps: a lit pad strip on the floor at the bay mouth and a lamp post either side
+      box(1.1, 0.025, 0.12, P.glow, x, 0.04, z + 0.86, nc);
+      for (const s of [-1, 1]) { box(0.1, 0.55, 0.1, gun, x + s * 0.68, 0, z + 0.62, { dirt: 0.3 }); box(0.12, 0.16, 0.12, P.glowHi, x + s * 0.68, 0.55, z + 0.62, nc); }
+      if (r) pointLight(P.glow.color, 1.6 * NB, x, 0.7, z + 1.1, 2.2);
     }
     // lamps under the roof between the rows
-    for (const x of bx) { box(0.5, 0.06, 0.14, P.steelD, x, rh(-1.55) - 0.12, -1.55, { dirt: 0 }); box(0.42, 0.03, 0.1, P.white, x, rh(-1.55) - 0.15, -1.55, nc);
-      pointLight('#fff1d6', 2.2 * NB, x, 1.4, -1.4, 3.2); }
+    for (const x of bx) { box(0.5, 0.06, 0.14, P.steelD, x, rh(-0.35) - 0.3, -0.35, { dirt: 0 }); box(0.42, 0.03, 0.1, P.white, x, rh(-0.35) - 0.33, -0.35, nc);
+      pointLight('#fff1d6', 2.0 * NB, x, 1.4, -0.2, 3.2); }
     // cable trays overhead along each rack row, fed from the cabin
-    for (const z of [-3.3, -1.0]) { box(SX1 - SX0 - 0.3, 0.05, 0.25, M.grating, (SX0 + SX1) / 2 + 0.1, rh(z) - 0.32, z, { dirt: 0 });
-      pipe([[SX0 + 0.1, rh(z) - 0.25, z], [SX1 - 0.2, rh(z) - 0.25, z]], 0.04, P.dark); }
+    for (const z of [-2.35, 0.4]) { box(SX1 - SX0 - 0.3, 0.05, 0.25, M.grating, scx + 0.1, rh(z) - 0.5, z, { dirt: 0 });
+      pipe([[SX0 + 0.1, rh(z) - 0.43, z], [SX1 - 0.2, rh(z) - 0.43, z]], 0.04, P.dark); }
 
-    // the command cabin at the left end: a prefab box with lit windows, a door and steps, roof unit, mast and beacon
-    const CX0 = -4.3, CX1 = -2.05, CZ0 = -4.15, CZ1 = -1.0, CH = 1.75;
+    // the command cabin at the left end: two storeys, a glazed control room on top, a tall mast with the beacon
+    const CX0 = -4.3, CX1 = -1.95, CZ0 = -4.0, CZ1 = -0.45, CH = 1.9;
     const ccx = (CX0 + CX1) / 2, ccz = (CZ0 + CZ1) / 2;
-    ao(ccx, ccz, 2.3, 3.2, 0.5); dust(ccx, ccz, CX1 - CX0, CZ1 - CZ0, 0.6, 0.7);
+    ao(ccx, ccz, 2.4, 3.6, 0.55); dust(ccx, ccz, CX1 - CX0, CZ1 - CZ0, 0.6, 0.7);
     box(CX1 - CX0, CH, CZ1 - CZ0, corr, ccx, 0.12, ccz, { dirt: 0.8, dirtH: 0.6 });
     box(CX1 - CX0 + 0.1, 0.12, CZ1 - CZ0 + 0.1, gun, ccx, 0, ccz, { dirt: 0.5 });
-    box(CX1 - CX0 + 0.14, 0.1, CZ1 - CZ0 + 0.14, gun, ccx, CH + 0.12, ccz, { dirt: 0 });
-    for (const sx of [CX0 + 0.04, CX1 - 0.04]) for (const sz of [CZ0 + 0.04, CZ1 - 0.04]) box(0.12, CH + 0.22, 0.12, gun, sx, 0, sz, { dirt: 0.3 });
-    box(CX1 - CX0 - 0.5, 0.03, CZ1 - CZ0 - 0.5, teamRoof, ccx, CH + 0.22, ccz, { dirt: 0, cast: false });
-    box(CX1 - CX0 + 0.14, 0.035, 0.1, M.hazard, ccx, CH + 0.22, CZ1 + 0.02, { dirt: 0, cast: false });
-    P.windows(1.7, 0.3, ccx, 1.15, CZ1 + 0.01, 0, 4);                           // the wide front window of the control room
-    P.windows(1.5, 0.26, CX1 + 0.01, 1.15, ccz - 0.3, Math.PI / 2, 3);           // windows facing the racks
-    runStrip([CX0, CZ1 + 0.04], [CX1, CZ1 + 0.04], CH + 0.05);
-    { const dx = CX1 - 0.02, dz = CZ1 - 0.5;
+    box(CX1 - CX0 + 0.14, 0.12, CZ1 - CZ0 + 0.14, gun, ccx, CH + 0.12, ccz, { dirt: 0 });
+    for (const sx of [CX0 + 0.04, CX1 - 0.04]) for (const sz of [CZ0 + 0.04, CZ1 - 0.04]) box(0.12, CH + 0.24, 0.12, gun, sx, 0, sz, { dirt: 0.3 });
+    box(CX1 - CX0 + 0.14, 0.035, 0.1, M.hazard, ccx, CH + 0.24, CZ1 + 0.02, { dirt: 0, cast: false });
+    P.windows(1.7, 0.3, ccx, 1.2, CZ1 + 0.01, 0, 4);
+    P.windows(1.5, 0.26, CX1 + 0.01, 1.2, ccz - 0.5, Math.PI / 2, 3);
+    { const dx = CX1 - 0.02, dz = CZ1 - 0.45;
       box(0.05, 1.1, 0.5, M.dark, dx + 0.03, 0.14, dz, { dirt: 0 }); box(0.04, 0.05, 0.6, P.glow, dx + 0.06, 1.32, dz, nc);
       box(0.5, 0.05, 0.6, M.grating, dx + 0.3, 0.12, dz, { dirt: 0 }); box(0.5, 0.12, 0.6, gun, dx + 0.3, 0, dz, { dirt: 0.4 }); }
-    // roof air unit, a dish, the mast with the beacon
-    box(0.7, 0.36, 0.55, plate, ccx + 0.35, CH + 0.22, CZ0 + 0.6, { dirt: 0.2 }); cyl(0.18, 0.02, M.dark, ccx + 0.35, CH + 0.58, CZ0 + 0.6, { dirt: 0 });
-    { const mx = ccx - 0.55, mz = CZ0 + 0.55;
-      cyl(0.07, 2.6, P.steelD, mx, CH + 0.22, mz, { seg: 10, dirt: 0 });
-      for (const y of [CH + 1.3, CH + 2.0]) box(0.5, 0.04, 0.04, P.steelD, mx, y, mz, { dirt: 0 });
-      cyl(0.015, 0.9, M.steel, mx + 0.22, CH + 2.0, mz, { seg: 6, dirt: 0 });
-      P.beacon(mx, CH + 2.9, mz); mark('beacon', mx, CH + 2.9, mz);
-      const dish = new THREE.SphereGeometry(0.34, 20, 8, 0, Math.PI * 2, 0, 0.9); dish.translate(0, -0.34, 0);
-      const dm = mesh(dish, M.paint('#c7c2b6', { rivets: false }), ccx - 0.1, CH + 0.75, CZ1 - 0.75, { rx: -0.9, dirt: 0 }); dm.material = dm.material.clone(); dm.material.side = THREE.DoubleSide;
-      cyl(0.04, 0.5, P.steelD, ccx - 0.1, CH + 0.22, CZ1 - 0.95, { seg: 8, dirt: 0 }); }
-    flood(CX1 - 0.15, CZ1 - 0.15, 0.4, 0.35, 2.4, CH + 0.22);
-    // the conduit from the cabin under the roof to the rack trays; a transformer behind the cabin
-    P.conduit([[CX1 + 0.05, CH - 0.1, CZ0 + 0.45], [SX0 + 0.1, rh(-3.3) - 0.25, -3.3]], 0.05);
-    P.conduit([[CX1 + 0.05, CH - 0.3, CZ1 - 0.15], [SX0 + 0.1, rh(-1.0) - 0.25, -1.0]], 0.05);
-    transformerYard(-3.2, 0.15, 0);
-    P.conduit([[-3.2, 0.4, -0.3], [-3.2, 0.4, CZ1 + 0.02]], 0.05);
+    // the control room: set back on the roof, windows all round, a team roof panel, a walkway rail at the front
+    const UX0 = CX0 + 0.2, UX1 = CX1 - 0.25, UZ0 = CZ0 + 0.35, UZ1 = CZ1 - 0.6, UY = CH + 0.24, UH = 1.15;
+    const ucx = (UX0 + UX1) / 2, ucz = (UZ0 + UZ1) / 2;
+    box(UX1 - UX0, UH, UZ1 - UZ0, armor, ucx, UY, ucz, { dirt: 0.3 });
+    P.windows(UX1 - UX0 - 0.3, 0.42, ucx, UY + 0.5, UZ1 + 0.01, 0, 4);
+    P.windows(UZ1 - UZ0 - 0.4, 0.42, UX1 + 0.01, UY + 0.5, ucz, Math.PI / 2, 3);
+    P.windows(UZ1 - UZ0 - 0.4, 0.42, UX0 - 0.01, UY + 0.5, ucz, -Math.PI / 2, 3);
+    box(UX1 - UX0 + 0.3, 0.1, UZ1 - UZ0 + 0.3, gun, ucx, UY + UH, ucz, { dirt: 0 });                  // the room's eave
+    box(UX1 - UX0 - 0.3, 0.03, UZ1 - UZ0 - 0.3, teamRoof, ucx, UY + UH + 0.1, ucz, { dirt: 0, cast: false });
+    runStrip([UX0 - 0.15, UZ1 + 0.17], [UX1 + 0.15, UZ1 + 0.17], UY + UH - 0.02);
+    L.railing([[CX0 + 0.1, CZ1 - 0.08], [CX1 - 0.1, CZ1 - 0.08]], UY, { h: 0.5, mat: gun, spacing: 0.6 });
+    { const mx = UX0 + 0.35, mz = UZ0 + 0.35, my = UY + UH + 0.1;
+      cyl(0.08, 3.0, P.steelD, mx, my, mz, { seg: 10, dirt: 0 });
+      for (const y of [my + 1.2, my + 2.1]) box(0.55, 0.04, 0.04, P.steelD, mx, y, mz, { dirt: 0 });
+      cyl(0.015, 1.0, M.steel, mx + 0.24, my + 2.1, mz, { seg: 6, dirt: 0 });
+      lampBeacon(mx, my + 3.08, mz); mark('beacon', mx, my + 3.08, mz);
+      const dish = new THREE.SphereGeometry(0.3, 20, 8, 0, Math.PI * 2, 0, 0.9); dish.translate(0, -0.3, 0);
+      const dm = mesh(dish, M.paint('#c7c2b6', { rivets: false }), UX1 - 0.3, my + 0.55, UZ0 + 0.4, { rx: -0.9, dirt: 0 }); dm.material = dm.material.clone(); dm.material.side = THREE.DoubleSide;
+      cyl(0.04, 0.4, P.steelD, UX1 - 0.3, my, UZ0 + 0.25, { seg: 8, dirt: 0 }); }
+    flood(CX1 - 0.15, CZ1 - 0.15, 0.4, 0.35, 2.4, CH + 0.24);
+    // the conduits from the cabin under the roof to the rack trays; a transformer in front of the cabin
+    P.conduit([[CX1 + 0.05, CH - 0.1, -2.35], [SX0 + 0.1, rh(-2.35) - 0.43, -2.35]], 0.05);
+    P.conduit([[CX1 + 0.05, CH - 0.3, CZ1 - 0.15], [SX0 + 0.1, CH - 0.3, CZ1 - 0.15], [SX0 + 0.1, rh(0.4) - 0.43, 0.4]], 0.05);
+    transformerYard(-3.2, 0.55, 0);
+    P.conduit([[-3.2, 0.4, 0.1], [-3.2, 0.4, CZ1 + 0.02]], 0.05);
+    // a bigger beacon than the kit's, so the mast tip reads at 45 px and lights up at night
+    function lampBeacon(x, y, z) { L.lamp(x, y, z, '#' + P.glow.color.getHexString(), { shape: 'sphere', size: 0.13, intensity: 3, dist: 3, k: 4 }); }
 
     // the fenced yard in front: chain-link on gunmetal posts, a gate open in the middle, parking bays, two warbots
-    const FZ = 4.4, FX = 4.4, FZ0 = 0.9;
+    const FZ = 4.4, FX = 4.4, FZ0 = 1.9;
     const meshTex = L.canvasTex(128, (g, n) => { g.fillStyle = 'rgba(120,128,136,0.32)'; g.fillRect(0, 0, n, n); g.strokeStyle = 'rgba(165,172,180,1)'; g.lineWidth = 5;
       for (let k = -n; k < 2 * n; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + n, n); g.stroke(); g.beginPath(); g.moveTo(k, n); g.lineTo(k + n, 0); g.stroke(); } });
     const fenceM = new THREE.MeshStandardMaterial({ map: meshTex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5, depthWrite: true });
@@ -410,19 +427,19 @@ export default function (L) {
     }
     box(2.3, 0.045, 0.22, M.hazard, 0, 0, FZ - 0.05, { dirt: 0, cast: false });
     // parking bays in the yard and two warbots in them
-    for (const x of [-2.9, -1.2, 1.2, 2.9]) box(0.05, 0.04, 1.5, M.paint('#d8d2bf', { rivets: false }), x, 0, 2.55, { dirt: 0, cast: false });
-    warbot(-2.05, 2.5, 0.0, 1.0); warbot(2.05, 2.45, -0.15, 1.0);
-    dust(0, 2.5, 7.5, 3.0, 0.3, 0.6);
+    for (const x of [-3.5, -1.8]) box(0.05, 0.04, 1.4, M.paint('#d8d2bf', { rivets: false }), x, 0, 3.3, { dirt: 0, cast: false });
+    warbot(-2.65, 3.25, 0.0, 1.0); warbot(2.4, 3.0, -0.5, 1.0);
+    dust(0, 3.0, 7.5, 2.4, 0.3, 0.6);
     // floodlights on the yard's front corners and one over the gate
     flood(-4.15, 4.15, 2.3, 2.45, 2.4); flood(4.15, 4.15, 2.3, -2.45, 2.4);
     // a junction box at the shelter's front right
-    P.junction(4.05, 1.25, -Math.PI / 2);
+    P.junction(4.05, 2.2, -Math.PI / 2);
   }
 
   // ---------------------------------------------------------------- hero: a 3/4 presentation view
   if (HERO) {
     const cam = new THREE.PerspectiveCamera(24, 1, 0.5, 200), az = 0.6, el = 0.52, d = 37;
     cam.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
-    cam.lookAt(0, 0.6, 0); cam.updateProjectionMatrix(); L.useCamera(cam);
+    cam.lookAt(0, 1.3, 0); cam.updateProjectionMatrix(); L.useCamera(cam);
   }
 }
