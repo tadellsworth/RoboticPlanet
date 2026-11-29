@@ -7,6 +7,39 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The Barracks (built Nov 29 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "The Barracks"; `tools/barracks-test.js`): a cheap hall for 25 army robots (6 Cement,
+2 Fiber, 10 s, armor 20), no guns, no aura, no land, anywhere inside your border, wrecked not captured (the robots inside
+walk out), a garrison for every army tool (rally point, Station here, Keep here, supply orders up to 30 Ammo, Army
+Groups' home, Move, Dismantle). From Medium up a rival builds one when the army it gathers (what it masses for a march,
+or its whole army once that is twice its attack threshold) is more than 4 past the room of the garrisons within 12 tiles
+of its front fort: 4 tiles behind that fort, at most 2, one site at a time (`aiBarracks`).
+**The 27-game set** (Standard 3, 7, 11, 21, 25 at five difficulties; Long haul 11 at Colonist and Warlord; 75-minute
+cap): before (main at d34b984) 19 / 7 / 1, median 23.4 minutes, mean 22.4; after 18 / 8 / 1, median 22.9, mean 22.2.
+A rival put up a Barracks site in 7 of the 27 games (none at Settler; 20 games are the same to the second):
+- Long haul 11, Colonist: colony 1 at 24.4 minutes (finished at 26.1, 5 warbots in it at most). **The winner changed:**
+  colony 1 won at 38.2 before, colony 2 wins at 42.8 now. Not looked into further; the one game the Barracks changed
+  the outcome of.
+- Long haul 11, Warlord: colony 1 at 6.5 (finished 7.5, 10 inside at most) and a second site at 22.6 (the game ended at
+  22.9 before it went up). Colony 1 wins as before, 22.9 instead of 24.0.
+- Standard 25, Pioneer: colony 2 at 14.4 (finished 15.6, 7 inside at most); colony 2 wins as before, 27.8 instead of 30.9.
+- Standard 11, Warlord: colony 2 at 18.6 (a site that never went up) and 19.3 (finished 23.1, none inside before the
+  end); colony 2 wins as before, 23.3 instead of 27.8.
+- **Wanted, never built:** Standard 11, Hard: colony 1 placed a site at 23.5 and won at 24.3 before it went up. Standard
+  25, Warlord: colony 2 placed one at 6.1 and lost at 9.9 with it unbuilt (colony 1 won at 9.9 instead of 11.5). Early
+  Warlord rivals are short of Fiber: on Standard 21, Warlord, a separate run showed colony 1 wanting one from 5½ minutes
+  on (an army of 15 to 21 against room for 10) and never affording it before the game ended at 12.6. Left as is, not
+  tuned further.
+Calls, with the owner's answers (Nov 29 2026):
+- **A Barracks' warbots go out against enemies close by**, like an Outpost's (or Hold inside). The owner: "fine as is".
+- **No Barracks for Easy rivals** (Medium and up only). The owner: "idk, maybe not". Left as is for now.
+- **It costs Fiber** (6 Cement, 2 Fiber), though early Warlord rivals are short of it. The owner: "nah fiber is good and
+  cheap". Kept.
+- **The art:** not decided yet. It will come from the 3D renderer (`renderer/b/barracks.js`, ART_GUIDE Batch 47); the
+  owner is looking at the options. Until then it is drawn in code, with night lights, and the Field Manual (the
+  how-to-play guide) has no picture of it.
+
 ## Plans never block another colony (the owner's rule, Nov 28 2026: built)
 
 The owner: "I can't plan/build a road when an enemy has one planned in the same spot. I should be able to no matter who
