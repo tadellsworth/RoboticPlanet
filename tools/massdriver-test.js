@@ -214,7 +214,8 @@ const fort = JSON.parse(run(mk(), `
   const out = { outpost: applyOrder(0, 'mdAim', [D.id, O.id]), keep: applyOrder(0, 'mdAim', [D.id, K.id]), to: D.mdTo || 0, forts: MASSDRIVER.forts === undefined };
   // a save from before, with a Driver aimed at the Outpost: it loads stood down
   D.mdTo = O.id;
-  const j = serializeGame();
+  const old = JSON.parse(serializeGame()); delete old.exact; // (a save from before: no SAVE_EXACT mark)
+  const j = JSON.stringify(old);
   let err = '';
   try { deserializeGame(j); } catch (e) { err = String(e && e.message || e); }
   out.err = err;
@@ -265,6 +266,7 @@ const old = JSON.parse(run(mk(), `
   const j = serializeGame(), o = JSON.parse(j);
   for (const b of o.buildings) for (const k of ['mdAuto', 'mdFar', 'mdAt', 'mdNext', 'auto']) delete b[k];
   for (const P of o.players) delete P.mdT;
+  delete o.exact; // (a save from before: no SAVE_EXACT mark)
   let err = '';
   try { deserializeGame(JSON.stringify(o)); } catch (e) { err = String(e && e.message || e); }
   if (err) return JSON.stringify({ err });
