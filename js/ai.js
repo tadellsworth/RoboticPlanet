@@ -630,7 +630,7 @@ function aiThink(p) {
   }
   // Under attack at the front: a Bunker, a Mortar Pit or a Disruptor Tower beside the fort that is being hit
   // (whichever we have fewest of), one every two minutes or so, up to one more every eight minutes of play.
-  const hitFort = me.filter((b) => b.built && BDEFS[b.type].mil && !BDEFS[b.type].bunker && S.time - (b.lastHit || -99) < 45)
+  const hitFort = me.filter((b) => b.built && landFort(BDEFS[b.type]) && S.time - (b.lastHit || -99) < 45)
     .sort((a, c) => (c.lastHit || 0) - (a.lastHit || 0))[0];
   if (hitFort && S.mode !== 'colony' && S.time > AI_DEFENCE_AT && !(P.defWant && S.time < P.defWant.until)) {
     const nDef = (counts.bunker || 0) + (counts.mortar || 0) + (counts.disruptor || 0) + (counts.minigun || 0);
@@ -658,7 +658,7 @@ function aiThink(p) {
     if (n >= 4) {
       sx /= n; sy /= n;
       let f = null, fd = Infinity;
-      for (const b of me) { if (!b.built || !BDEFS[b.type].mil || BDEFS[b.type].bunker) continue; const d = dist2(b.x, b.y, sx, sy); if (d < fd) { fd = d; f = b; } }
+      for (const b of me) { if (!b.built || !landFort(BDEFS[b.type])) continue; const d = dist2(b.x, b.y, sx, sy); if (d < fd) { fd = d; f = b; } }
       if (f) { P.defWant = { type: 'mortar', n: (counts.mortar || 0) + 1, until: S.time + 120, x: f.x, y: f.y, ax: Math.round(sx), ay: Math.round(sy) }; P.defAt = P.parkAt = S.time; }
     }
   }
@@ -668,7 +668,7 @@ function aiThink(p) {
   if (S.mode !== 'colony' && warOn() && S.time > AI_DEFENCE_AT && !few && !(P.defWant && S.time < P.defWant.until) &&
       S.time - (P.blobMortAt ?? -999) > 180 && (counts.mortar || 0) < Math.max(3, AI_BLOB.mortars) && (P.blobMortN || 0) < AI_BLOB.mortars && aiBlob(rivalOf(p))) {
     const R0 = S.players[rivalOf(p)], foeL = R0 && getE(R0.lander);
-    const front = foeL && me.filter((b) => b.built && BDEFS[b.type].mil && !BDEFS[b.type].bunker).sort((a, c) => dist2(a.x, a.y, foeL.x, foeL.y) - dist2(c.x, c.y, foeL.x, foeL.y) || a.id - c.id)[0];
+    const front = foeL && me.filter((b) => b.built && landFort(BDEFS[b.type])).sort((a, c) => dist2(a.x, a.y, foeL.x, foeL.y) - dist2(c.x, c.y, foeL.x, foeL.y) || a.id - c.id)[0];
     if (front) {
       const d = dist(front.x, front.y, foeL.x, foeL.y) || 1, k = Math.min(8, d / 2);
       P.defWant = { type: 'mortar', n: (counts.mortar || 0) + 1, until: S.time + AI_BLOB.wait, x: front.x, y: front.y,
@@ -682,7 +682,7 @@ function aiThink(p) {
   if (S.mode !== 'colony' && warOn() && S.time > AI_DEFENCE_AT + 300 && !(P.defWant && S.time < P.defWant.until) && S.time - (P.frontAt ?? -999) > 360) {
     const nFront = (counts.bunker || 0) + (counts.minigun || 0), R0 = S.players[rivalOf(p)], foeL = R0 && getE(R0.lander);
     if (foeL && nFront < Math.min(FT.front, 1 + Math.floor((S.time - AI_DEFENCE_AT - 300) / 360))) {
-      const front = me.filter((b) => b.built && BDEFS[b.type].mil && !BDEFS[b.type].bunker).sort((a, c) => dist2(a.x, a.y, foeL.x, foeL.y) - dist2(c.x, c.y, foeL.x, foeL.y))[0];
+      const front = me.filter((b) => b.built && landFort(BDEFS[b.type])).sort((a, c) => dist2(a.x, a.y, foeL.x, foeL.y) - dist2(c.x, c.y, foeL.x, foeL.y))[0];
       if (front) {
         const type = (counts.minigun || 0) <= (counts.bunker || 0) ? 'minigun' : 'bunker';
         P.defWant = { type, n: (counts[type] || 0) + 1, until: S.time + 150, x: front.x, y: front.y };
@@ -693,6 +693,10 @@ function aiThink(p) {
   // Uplinks: guards, first call on warbots and a Bunker for the Uplinks it holds (see aiUplinks).
   if (S.victory === 'uplinks') aiUplinks(p, lvl, counts);
   if (P.defWant && S.time < P.defWant.until && (counts[P.defWant.type] || 0) < P.defWant.n) plan = [[P.defWant.type, P.defWant.n]].concat(plan);
+  // A Barracks behind the front when the army it gathers has outgrown the garrisons there (aiBarracks).
+  if (smart) aiBarracks(p, lvl, me, counts);
+  const barWant = !!(P.barWant && S.time < P.barWant.until && (counts.barracks || 0) < P.barWant.n);
+  if (barWant) plan = [['barracks', P.barWant.n]].concat(plan);
   // No Cement Works: Cement builds nearly everything (and every road), so one comes first, even
   // past the usual limit on sites.
   const cementStarved = !me.some((b) => b.type === 'kiln');
@@ -1533,7 +1537,7 @@ function aiThink(p) {
     else if (smart) { if (aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish)) return; }
     else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy && !aiGraveHomeShut(enemyBase)) tgt = enemyBase;
     else for (const b of S.buildings) {
-      if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || aiGraveHomeShut(b)) continue;
+      if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || BDEFS[b.type].barracks || aiGraveHomeShut(b)) continue; // (not a Barracks: no land to take)
       const d = dist2(b.x, b.y, lander.x, lander.y);
       if (d < bd) { bd = d; tgt = b; }
     }
@@ -2018,7 +2022,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
   if (avail < Math.min(4, lvl.threshold)) return false;
   const cands = [];
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !BDEFS[b.type].mil || BDEFS[b.type].bunker || BDEFS[b.type].wild) continue;
+    if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild) continue;
     if (S.players[b.owner].out || S.zone[tIdx(b.x, b.y)] === hz) continue;
     const need = Math.max(lvl.threshold, aiTakeNeed(b, lvl, 0) + AI_BEACH.more);
     if (need > avail + FERRY_SEATS || aiBeaten(P, b, need)) continue;
@@ -2290,7 +2294,7 @@ function aiAir(p, me, kinds, lvl) {
   if (!best) return;
   const cands = [], bases = best.q;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner !== bases || !BDEFS[b.type].mil || BDEFS[b.type].bunker || BDEFS[b.type].wild || aiGraveHomeShut(b)) continue;
+    if (b.dead || !b.built || b.owner !== bases || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild || aiGraveHomeShut(b)) continue;
     const need = aiAirNeed(p, b, lvl, st, 0, army);
     if (need > avail + 2 * AI_AIR.flight * 4 || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander), base0 = b.id === S.players[b.owner].lander;
@@ -4385,7 +4389,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   if (!storm || tgt) P.stormT = 0;
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
-    if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || BDEFS[b.type].bunker || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
+    if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
@@ -4417,6 +4421,43 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     P.shieldWant = S.time;
   }
   return false;
+}
+
+/**
+ * A Barracks when it needs one (Medium and up; the owner's ask, Nov 29 2026: "if they have the need"). Every
+ * AI_BARRACKS.every seconds: the army it means to gather (what it masses for a march, P.massFor, or its whole army
+ * once that is big enough to march: twice its attack threshold) against the room in the garrisons near its front (its
+ * fort nearest the enemy Command Base, on its home ground, and every garrison of its within AI_BARRACKS.near tiles of
+ * it, Barracks and their sites included). More than AI_BARRACKS.over past that room, it wants one more Barracks there
+ * (P.barWant: the front fort, for AI_BARRACKS.hold seconds), up to AI_BARRACKS.most, one site at a time. Its warbots
+ * fill the garrisons nearest the front first (goGarrison), so the army gathers there, and a march draws on the
+ * garrisons near its flag (aiSpare). With its front a Keep or the Command Base (room enough) it builds none.
+ */
+const AI_BARRACKS = { every: 15, near: 12, over: 4, most: 2, hold: 120, back: 4 };
+function aiBarracks(p, lvl, me, counts) {
+  const P = S.players[p];
+  if (S.time < (P.barT || 0)) return;
+  P.barT = S.time + AI_BARRACKS.every;
+  if (P.barWant && S.time >= P.barWant.until) P.barWant = null;
+  if (!warOn() || S.mode === 'colony' || (counts.barracks || 0) >= AI_BARRACKS.most || me.some((b) => b.type === 'barracks' && !b.built)) return;
+  const foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
+  if (!foeL || foeL.dead) return;
+  const army = aiArmyOf(p), massing = P.massFor && S.time <= P.massFor.until ? P.massFor.need : 0;
+  const want = Math.max(massing, army >= lvl.threshold * 2 ? army : 0);
+  if (!want) return;
+  const hz = homeZone(p);
+  let front = null, fd = Infinity;
+  for (const b of me) {
+    if (!b.built || !landFort(BDEFS[b.type]) || S.zone[tIdx(b.x, b.y)] !== hz) continue;
+    const d = dist2(b.x, b.y, foeL.x, foeL.y);
+    if (d < fd || (d === fd && b.id < front.id)) { fd = d; front = b; }
+  }
+  if (!front) return;
+  let room = 0;
+  const R2 = AI_BARRACKS.near * AI_BARRACKS.near;
+  for (const b of me) if (BDEFS[b.type].mil && !BDEFS[b.type].bunker && S.zone[tIdx(b.x, b.y)] === hz && dist2(b.x, b.y, front.x, front.y) <= R2) room += BDEFS[b.type].garrison;
+  if (want <= room + AI_BARRACKS.over) return;
+  P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: (counts.barracks || 0) + 1, want, room };
 }
 
 /** Allow time for the slow units and detours on long marches on Immense or Planetary. */
@@ -5408,7 +5449,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
         for (const b of S.buildings) {
           if (b.dead || b.owner !== p) continue;
           const d = dist(i, j, b.x, b.y);
-          if (BDEFS[b.type].mil && !BDEFS[b.type].bunker && (!at || (b.x === at.x && b.y === at.y))) df = Math.min(df, d + (at ? 0 : dist(b.x, b.y, ex, ey) * 0.25));
+          if (landFort(BDEFS[b.type]) && (!at || (b.x === at.x && b.y === at.y))) df = Math.min(df, d + (at ? 0 : dist(b.x, b.y, ex, ey) * 0.25));
           if (b.type === type) dk = Math.min(dk, d);
         }
         if (at && at.up) { df = dist(i, j, at.x, at.y); dk = 8; } // (beside an Uplink: its guns reach all round it)
@@ -5416,6 +5457,14 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
         s = -Math.abs(df - want - 0) * 1.5 - dist(i, j, ex, ey) * 0.25 + Math.min(dk, 8) * 0.5;
         // (Against a parked army, at.ax: 7 to 10 tiles from it, so that it is in reach and the builder isn't.)
         if (at && at.ax !== undefined) { const da = dist(i, j, at.ax, at.ay); if (da < 7) continue; s = -Math.abs(da - 8.5) * 2 - Math.abs(df - want) * 0.5 + Math.min(dk, 8) * 0.3; }
+      } else if (type === 'barracks') {
+        // Close behind the fort it gathers its army at (P.barWant, see aiBarracks): AI_BARRACKS.back tiles from it, on
+        // the side away from the enemy rather than out in front, and clear of its other Barracks. (Never in an enemy
+        // gun's reach: see above. Inside its own border only: landRule.)
+        const at = P.barWant && S.time < P.barWant.until ? P.barWant : null;
+        let db = 8;
+        for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'barracks') db = Math.min(db, dist(i, j, b.x, b.y));
+        s = at ? -Math.abs(dist(i, j, at.x, at.y) - AI_BARRACKS.back) * 2 + clamp(dist(i, j, ex, ey) - dist(at.x, at.y, ex, ey), -4, 3) * 0.6 + Math.min(db, 8) * 0.4 : -dHome;
       } else if (type === 'port') {
         let dp = 99;
         for (const b of S.buildings) if (!b.dead && b.owner === p && BDEFS[b.type].port) dp = Math.min(dp, dist(i, j, b.x, b.y));
@@ -6723,7 +6772,7 @@ function aiVoid(p, me, lvl) {
 
 /*
  * The rival's logistics settings, what a player sets in a building's panel (the owner's ask, Nov 28 2026):
- *  - Supply orders on its Keeps and Bunkers while it has Ammo to spare: AI_GARRISON_KEEP, so a fort holds a fight's
+ *  - Supply orders on its Keeps, Bunkers and Barracks while it has Ammo to spare: AI_GARRISON_KEEP, so a fort holds a fight's
  *    worth before the fight comes. Spare means AI_AMMO_RICH.on or more in storage, until it drops under
  *    AI_AMMO_RICH.off (P.ammoRich); then the orders go, so its warbots and Ammo Plant come first. (Set from the first
  *    Ammo Plant on, they lost a Settler rival on Standard 21 a won game: its Bunkers took the Ammo its army needed.)
@@ -6737,7 +6786,7 @@ function aiVoid(p, me, lvl) {
  *    a priority it set itself: b.aiHot).
  * Each only where nothing is set yet, so a building it captured keeps what its owner set.
  */
-const AI_GARRISON_KEEP = { keep: 16, bunker: 6 };
+const AI_GARRISON_KEEP = { keep: 16, bunker: 6, barracks: 10 };
 const AI_AMMO_RICH = { on: 30, off: 12 };
 const AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
 function aiLogistics(p, me, lander) {

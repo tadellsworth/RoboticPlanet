@@ -12,7 +12,8 @@ weapon effects, explosions and building collapses (muzzle flashes, tracers, smok
 and Oil are in [Batch 16](#batch-16-the-hollow-the-murmurs-tunnels-and-new-fiber-and-oil-installed); the Airship and
 the Mooring Mast in [Batch 18](#batch-18-the-airship-and-the-mooring-mast-installed); the Maglev line in
 [Batch 21](#batch-21-the-maglev-line-installed); Fiber's Stalks as Lantern Cane, drawn in code, in
-[Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code).
+[Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code). The Barracks, still drawn in code, waits for
+its art in [Batch 47](#batch-47-the-barracks-waiting-a-placeholder-drawn-in-code-until-then).
 
 This guide has three parts:
 
@@ -2096,6 +2097,32 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 47: the Barracks (waiting; a placeholder drawn in code until then)
+
+The Barracks (Build, Defend, `C`; Nov 29 2026) is drawn in code for now (`drawBuilding`, `case 'barracks'` in
+`js/render.js`): a long, low prefab hall in three-quarter view, a ribbed roof with the team colour along the eaves, a row
+of windows and a vehicle-bay door with a hazard lintel, five pips for how full it is. At night it is shaded like the lit
+art and its windows (more of them lit the fuller it is) and the floodlight over the bay door come on; its ground light
+pool is drawn with every building's.
+
+**The art will come from the repo's 3D renderer:** `renderer/b/barracks.js` (branch `barracks-art`), rendered as
+concept options for the owner to pick on a design canvas, then rendered for real like the other 3D buildings. What it
+should show: a long, low, cheap prefab military barracks, clearly unarmed and clearly not a fortress (no guns, no
+cannon, no thick walls), with room for 25 robots, a wide vehicle-bay door on the front (south) face, a row of windows,
+and floodlights; at night the windows and floodlights lit. It is one tile, like the Bunker, so keep it inside the
+standard 3D footprint (it may run wide across the tile, but not past it).
+
+To install it, the same way as the Bunker (Batch 14) and every other 3D building:
+
+| Key | File | Registered as |
+|---|---|---|
+| `barracks@0`, `barracks@1` | `art/buildings/barracks@0.webp`, `barracks@1.webp` (cyan and red lights; the game recolours a third team) | `B3D('buildings/barracks@0.webp')` (anchor `[0.5, 0.615]`, scale 1.4 unless the render says otherwise, as the Bunker's 1.2) |
+| the same names under `art/tod/morning/`, `art/tod/evening/`, `art/tod/night/` | the re-lit versions (night: windows and floodlights lit) | add `barracks@0` and `barracks@1` to `TOD_KEYS` in `art/tod/tod-keys.js` |
+
+Once `barracks@0` is in `art/art-manifest.js`, `drawBuilding` uses it (the art is looked up before the code drawing), so
+the placeholder case can then be deleted. No damaged state is needed: like the Bunker it is wrecked outright when it
+falls (rubble and collapse effects are the shared ones from Batch 15).
 
 ### Batch 46: Living lava, fumaroles and steam, rounded lava shores (drawn in code; no new images)
 

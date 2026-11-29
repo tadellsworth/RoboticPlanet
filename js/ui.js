@@ -2641,7 +2641,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm' }, // (the Launch Pad: L, out in space only)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -3164,7 +3164,7 @@ function initSelBar() {
   $('selbar').innerHTML = `<div class="sel-top"><div class="sel-text"><b id="sel-title"></b> <span id="sel-notes"></span></div>
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
-    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost to station them, or a Repair Station to get them fixed. Esc clears.</span>
+    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Esc clears.</span>
     <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
@@ -4820,7 +4820,7 @@ function renderStats(into) {
   };
   const MIL = {
     army: { label: 'Army', sub: 'Warbots and the other fighters: Bulwarks, Torches, Vulcan Bombers.', fn: (h) => h.war || [] },
-    def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
+    def: { label: 'Defences', sub: 'Forts and guns: Outposts, Bunkers, Keeps, Barracks, turrets, Mortar Pits, Silos and the rest.', fn: (h) => h.def || [] },
   };
   const war = warOn();
   if (!ECON[UI.stats.econ]) UI.stats.econ = 'output';
@@ -6369,7 +6369,7 @@ function enterPlaceMode(type, moveFrom) {
   if (type === 'maglev' && !R.overlay.valid.some((v) => v)) { showBanner(`<span class="err">No Maglev Terminal to start a line from: build one first (Build → Move → <b>Maglev Terminal</b>, <kbd>G</kbd>; ${costText(BDEFS.magterm.cost)}), finished, with a line to spare (a hub joins ${MAGLEV.hub}).</span>`, null, 'Close'); return; }
   if (!R.overlay.valid.some((v) => v)) {
     const near = BDEFS[type].gather ? ' near the right resource' : BDEFS[type].farm ? ' near fertile soil' : BDEFS[type].pump ? ' on an oil seep' : '';
-    const how = DEFENCE_TYPES.has(type) ? `inside your border${near}. Defences only go on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
+    const how = DEFENCE_TYPES.has(type) || BDEFS[type].barracks ? `inside your border${near}. ${BDEFS[type].barracks ? 'A Barracks goes' : 'Defences only go'} on your own land: an Outpost or Keep extends it.` : `within ${BUILD_REACH} tiles of your buildings, roads or track${near}. Lay a road out toward where you want it.`;
     showBanner(`<span class="err">There is no valid spot for ${aOrAn(BDEFS[type].name)} ${how}</span>`, null, 'Close');
   }
 }
@@ -8625,7 +8625,7 @@ function openBuildingSheet(b) {
       }
       if (BDEFS[b.type].port && b.built && b.owner === ME) html += portSection(b);
     }
-    // A garrison that isn't storage (Outpost, Bunker, Keep): supply orders for its warbots' Ammo (and a Keep's Crystal).
+    // A garrison that isn't storage (Outpost, Bunker, Keep, Barracks): supply orders for its warbots' Ammo (and a Keep's Crystal).
     const gk = garrisonKeep(b);
     if (gk && b.built && warOn()) {
       html += `<div class="section-label">Supply orders <span class="label-note">stock it before a fight</span></div>
@@ -8662,9 +8662,9 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-st-hint"></p>` +
         (b.type === 'lander' ? '<p class="hint" id="sh-posted"></p>' : `<div class="kv"><span>Stationed here</span><span id="sh-posted"></span></div>
         <button class="btn small ghost" id="sh-unpost">Send them back to the Command Base</button>`) +
-        (b.type === 'outpost' || b.type === 'keep' ? `<div class="section-label">Rally point</div>
+        (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' ? `<div class="section-label">Rally point</div>
         <button class="btn" id="sh-rallypost"></button>
-        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost or Keep at a time.</p>` : '') +
+        <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost, Keep or Barracks at a time.</p>` : '') +
         (def.bunker ? '' : `<div class="section-label">Keep here</div>
         <div class="seg" id="sh-keepw"><button data-v="auto">Auto (${b.type === 'lander' ? 1 : S.players[ME].keepW ?? 0})</button><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="5">5</button><button data-v="${def.garrison}">${def.garrison}</button></div>
         <p class="hint">${b.type === 'lander' ? 'Warbots the Command Base always keeps at home: attacks, rallies and stationing never take the last of them.'
@@ -9172,7 +9172,8 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>${mine ? 'Warbots inside' : 'Defenders inside'}</span><span>${b.garrison.length} / ${def.garrison}</span></div>`);
       if (b.garrison.length) parts.push(`<div class="kv"><span>Made up of</span><span>${garrisonMix(b)}</span></div>`);
     }
-    if (def.mil && mine && !def.bunker) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
+    if (landFort(def) && mine) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
+    if (def.barracks) parts.push('<div class="kv"><span>Land and guns</span><span>none: it claims no land and has no guns</span></div>');
     if (def.bunker) parts.push(`<div class="kv"><span>Fires at</span><span>enemy robots within ${def.range} tiles</span></div>`);
     if (def.keep) {
       const r2 = KEEP.aura * KEEP.aura, near = S.buildings.filter((c) => !c.dead && c.built && c.owner === b.owner && c !== b && dist2(c.x, c.y, b.x, b.y) <= r2);
@@ -10195,7 +10196,7 @@ function armyCmd(cmd) {
 }
 
 function showArmyCmdBanner(note) {
-  const what = { attack: 'Tap a <b>rival building or robot</b> to attack it', hold: 'Tap <b>open ground</b> to hold it', station: 'Tap an <b>Outpost, Keep or Bunker</b> of yours to station them there' }[UI.armyCmd];
+  const what = { attack: 'Tap a <b>rival building or robot</b> to attack it', hold: 'Tap <b>open ground</b> to hold it', station: 'Tap an <b>Outpost, Keep, Barracks or Bunker</b> of yours to station them there' }[UI.armyCmd];
   showBanner((note ? note + ' ' : '') + `${what} with ${armyNText()}. Tap again to send another group.`, 'Army', 'Done');
 }
 
@@ -10241,7 +10242,7 @@ function armyTap(cmd, i, j, b) {
     return;
   }
   if (cmd === 'station') {
-    if (!b || b.owner !== ME || !b.built || !BDEFS[b.type].mil || b.type === 'lander') return fail('Tap one of your finished Outposts, Keeps or Bunkers.');
+    if (!b || b.owner !== ME || !b.built || !BDEFS[b.type].mil || b.type === 'lander') return fail('Tap one of your finished Outposts, Keeps, Barracks or Bunkers.');
     const name = BDEFS[b.type].name;
     act('station', [b.id, armyWant()], (n) => {
       if (!n) return fail(!b.dead && garrisonRoom(b) ? 'No spare warbots to send there.' : `The ${name} is full.`);
@@ -10339,7 +10340,7 @@ function refreshPopSheet() {
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
 }
 
-const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
+const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
   ['hold', 'Holding a rally flag'], ['defend', 'Out guarding a garrison'], ['escort', 'Escorting trade convoys'], ['fix', 'Being repaired or recharging'], ['loot', 'Carrying loot home'],
   ['idle', 'Standing in the field (no garrison with room)']];
 
@@ -11423,8 +11424,8 @@ function agPickTap(i, j, wx, wy) {
   const fail = (why) => { sfx('error'); agPickBanner(`<span class="err">${why}</span>`); };
   if (P.k === 'home') {
     const b = buildingAtTap(i, j, wx, wy);
-    if (b && b.owner === ME && b.built && (b.type === 'outpost' || b.type === 'keep' || b.type === 'lander')) { act('agHome', [g.id, b.id, 0, 0], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is the ${BDEFS[b.type].name} now.`))); return; }
-    if (b) return fail('Tap one of your Outposts or Keeps, your Command Base, or open ground.');
+    if (b && b.owner === ME && b.built && (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' || b.type === 'lander')) { act('agHome', [g.id, b.id, 0, 0], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is the ${BDEFS[b.type].name} now.`))); return; }
+    if (b) return fail('Tap one of your Outposts, Keeps or Barracks, your Command Base, or open ground.');
     act('agHome', [g.id, 0, i, j], (why) => (why ? fail(why) : agPickEnd(`The ${g.name}'s home is that spot now.`)));
     return;
   }

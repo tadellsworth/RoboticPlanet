@@ -4610,7 +4610,7 @@ function reachMap(owner) {
  */
 function ringOverRival(owner, i, j, r) {
   const r2 = r * r + 0.3;
-  return S.buildings.some((b) => !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !(BDEFS[b.type].mil && !BDEFS[b.type].bunker) && dist2(b.x, b.y, i, j) <= r2);
+  return S.buildings.some((b) => !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !landFort(BDEFS[b.type]) && dist2(b.x, b.y, i, j) <= r2);
 }
 
 /** Is tile t within BUILD_REACH of something of `owner`'s (see reachMap)? */
@@ -4628,6 +4628,7 @@ function landRule(owner, type, t) {
   // Walls and Gates go anywhere out on no-one's land your bots can walk to (to fence off a pass, a field, a far road).
   if (BDEFS[type] && BDEFS[type].barrier) return reachZone(owner, t) ? '' : 'Your bots can\'t walk there yet.';
   if (DEFENCE_TYPES.has(type)) return 'Defences only go inside your own border: an Outpost or Keep extends it.';
+  if (BDEFS[type] && BDEFS[type].barracks) return 'A Barracks goes inside your own border: an Outpost or Keep extends it.';
   if (type === 'terminal' && nearPost(t % S.W, (t / S.W) | 0)) return ''; // docking at a Trade Post: out wherever it stands (a road still has to reach it)
   if (!inReach(owner, t)) return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
   return '';
@@ -4832,8 +4833,8 @@ function computeTerritory() {
   };
   for (const b of S.buildings) {
     if (b.dead || !b.built) continue;
-    // A Bunker claims no wide ring; a Port founded from a Ferry (b.claim) claims a little round it.
-    if ((BDEFS[b.type].mil && !BDEFS[b.type].bunker) || b.claim > 0) stamp(d, b, b.claim || BDEFS[b.type].terr);
+    // A Bunker or Barracks claims no wide ring; a Port founded from a Ferry (b.claim) claims a little round it.
+    if (landFort(BDEFS[b.type]) || b.claim > 0) stamp(d, b, b.claim || BDEFS[b.type].terr);
     else if (BDEFS[b.type].city) for (const t of cityRing(b)) { const dd = cityRingD(b, t); if (dd < d[b.owner][t]) d[b.owner][t] = dd; } // (Arrival City: a military claim round its middle)
     else if (civClaims(b)) stamp(c, b, CIV_CLAIM);
   }
@@ -4921,7 +4922,7 @@ function computeTerritory() {
   // (it stops working and crumbles, see cutOff) until its owner takes the land back. On no-one's ground,
   // or its owner's, it's fine.
   for (const b of S.buildings.slice()) {
-    if (b.dead || (BDEFS[b.type].mil && !BDEFS[b.type].bunker) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built)) continue; // (Arrival City holds its own ground)
+    if (b.dead || landFort(BDEFS[b.type]) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built)) continue; // (Arrival City holds its own ground)
     const o = S.owner[tIdx(b.x, b.y)];
     let rival = o >= 0 && o !== b.owner;
     // A Viaduct can land in a rival's land (a bridgehead for an attack): it's only cut off once neither
@@ -5248,9 +5249,9 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (def.keep && S.buildings.some((b) => !b.dead && b.owner === owner && BDEFS[b.type].keep && dist2(b.x, b.y, i, j) < KEEP.spacing * KEEP.spacing)) {
     return { ok: false, reason: `Keeps stand at least ${KEEP.spacing} tiles apart: one of yours is too close.` };
   }
-  if (def.mil && !def.bunker) { // Bunkers can go right beside Outposts (and each other)
+  if (landFort(def)) { // Bunkers and Barracks can go right beside Outposts (and each other)
     for (const b of S.buildings) {
-      if (!b.dead && b.owner === owner && BDEFS[b.type].mil && !BDEFS[b.type].bunker && dist2(b.x, b.y, i, j) < 16) {
+      if (!b.dead && b.owner === owner && landFort(BDEFS[b.type]) && dist2(b.x, b.y, i, j) < 16) {
         return { ok: false, reason: 'Too close to another military building.' };
       }
     }

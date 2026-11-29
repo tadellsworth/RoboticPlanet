@@ -483,7 +483,7 @@ const TRUCK_CORNER = 0.42;
 const KEEP_MAX = 60;
 /*
  * Logistics (Nov 28 2026):
- * - GARRISON_KEEP: the supply orders a garrison that is not storage takes (an Outpost, a Bunker, a Keep: ORDERS.keep,
+ * - GARRISON_KEEP: the supply orders a garrison that is not storage takes (an Outpost, a Bunker, a Keep, a Barracks: ORDERS.keep,
  *   setKeep), the most of each good. What it holds is for its own warbots (Ammo) and roof cannon (a Keep's Crystal),
  *   on top of what it asks for anyway (needsOf): stocked before a fight, it holds out longer.
  * - CAP_STEPS: the steps of a store's "Hold at most" (b.cap, ORDERS.cap): goods past the cap go to other storage
@@ -493,7 +493,7 @@ const KEEP_MAX = 60;
  * - STARVE_ALERT: a building of yours that has held none of a good it needs, with none on the way, for `after` seconds
  *   gets a warning you can click (js/insight.js), each at most every `every` seconds, any at most every `gap`.
  */
-const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 } };
+const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 }, barracks: { ammo: 30 } };
 const CAP_STEPS = [5, 10, 20, 40, 80, 150];
 const LINE = { mins: 5 };
 const STARVE_ALERT = { after: 45, every: 300, gap: 30 };
@@ -2024,6 +2024,15 @@ const BDEFS = {
     cost: { cement: 14, alloy: 6, chip: 2 }, mil: true, keep: true, terr: 6, garrison: 25, slots: 6, ammoStock: 12, armor: 60, buildTime: 24, war: true,
     ammo: 'crystal', ammoCap: 3, range: 6, gun: { damage: 5, reload: 1.55 }, // (was 1.3 s: toned down a touch)
   },
+  // The Barracks (Nov 29 2026, the owner's): room for a big army, and nothing else. Long, low and cheap: no guns, no
+  // cannon, no aura, no land (terr 0: it goes anywhere inside your border, like a Bunker, and enemies walk round it, not
+  // through it). Light armour; when it falls it's wrecked, not captured, and the robots inside walk out (captureBuilding).
+  // Everything else a garrison does it does: rally point, Station here, keep N, supply orders (GARRISON_KEEP), recharge
+  // and reload inside. See landFort for what holds land.
+  barracks: {
+    name: 'Barracks', desc: 'A long, low prefab hall where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) recharge and reload inside, out of the open. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out.',
+    cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true,
+  },
   kiln: {
     name: 'Cement Works', desc: 'Bakes Stone into Cement, the material nearly every building and road is made of: 2 Cement from each Stone. Costs raw Stone itself, so you can always build one.',
     cost: { stone: 4, fiber: 2 }, staff: true, inp: { stone: 1 }, make: { cement: 2 }, out: { cement: 6 },
@@ -2312,17 +2321,25 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'saphead']; // (the last eight on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller'] },
 ];
+/**
+ * Does a building of this kind hold land as a fort: a wide ring (terr), captured rather than wrecked, spaced out from the
+ * others (the Command Base, Outposts, Keeps, Drop Outposts)? Not a Bunker or a Barracks: they garrison, but claim no land,
+ * go anywhere inside your border and are wrecked when they fall.
+ */
+function landFort(def) { return !!(def && def.mil && def.terr > 0); }
+/** Is it wrecked, not captured, when it falls, and do the robots inside walk out (a Bunker, a Barracks)? */
+function wrecksFalling(def) { return !!(def && (def.bunker || def.barracks)); }
 const BUNKER_FIRE = 0.9; // seconds between shots for each warbot in a Bunker (or a Keep)
 /**
  * A warbot against a building: what a shot knocks off it (`wall` off a Wall or Gate: they're built to hold; half on a
@@ -3114,6 +3131,7 @@ const FLAVOR = {
   flak: 'Watches the sky for the arks. Shoots at everything else.',
   minigun: 'Fast, loud and fed on Ammo. Subtlety was never in the spec.',
   keep: 'Built to hold until relieved. Nobody has been relieved.',
+  barracks: 'Prefab crew quarters from the Arrival manifest. Bunks for twenty-five. Nobody sleeps in them.',
   kiln: 'Cement for houses, schools and roads. So far: roads.',
   tarworks: 'Asphalt rated for a hundred thousand passenger journeys. Count so far: zero.',
   roadworks: 'Resurfacing schedule set by a bus timetable that was never issued.',

@@ -706,12 +706,12 @@ const ORDERS = {
   agSize(p, gid, v) { const g = agById(gid); if (g && g.owner === p) g.size = clamp(v | 0, 1, AGROUP.maxSize); },
   /** Group gid a place up (-1) or down (1) in the order reinforcements fill them. */
   agPrio(p, gid, d) { const g = agById(gid); return !!g && g.owner === p && agMove(g, +d); },
-  /** Group gid's home: building bid (an Outpost, Keep or Command Base of p's) or, with none, the tile (i, j). '' or why not. */
+  /** Group gid's home: building bid (an Outpost, Keep, Barracks or Command Base of p's) or, with none, the tile (i, j). '' or why not. */
   agHome(p, gid, bid, i, j) {
     const g = agById(gid); if (!g || g.owner !== p) return 'That group is gone.';
     if (bid) {
       const b = ownB(p, bid);
-      if (!b || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'lander')) return 'Pick one of your finished Outposts or Keeps, your Command Base, or open ground.';
+      if (!b || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' || b.type === 'lander')) return 'Pick one of your finished Outposts, Keeps or Barracks, your Command Base, or open ground.';
       g.home = { b: b.id };
     } else {
       if (!inMap(i | 0, j | 0) || !walkable(tIdx(i | 0, j | 0)) || S.bAt[tIdx(i | 0, j | 0)]) return 'Pick open ground your units can walk to.';
