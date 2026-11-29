@@ -7074,14 +7074,22 @@ const TYPED_FIELDS = {
   cave: Uint8Array, // (Hollowgate: 0 surface, 1 inside the caves, 2 the wall; see cavesMap)
 };
 
+/*
+ * A save is the game exactly as it stands (a multiplayer game reloads one to catch up or rejoin, and the loaded game
+ * must hash, hashState, and play on just as the one it was made from: tools/save-hash-test.js). So the buildings and
+ * robots that died this step and are not yet swept out of the lists (every 15 ticks: simStep) are kept too, in their
+ * places, and SAVE_EXACT marks a save from this version on: deserializeGame then takes it as it is, not working
+ * anything out afresh that the save already holds (the land, a Foundry's mode, the Trade Posts' ground: older saves
+ * only). What each step rebuilds (a Bulwark's cover, covIds: a Set, written as {}) is dropped as it loads.
+ */
+const SAVE_EXACT = 2;
 function serializeGame() {
   const o = {};
   for (const k in S) {
     if (k === 'byId' || k === 'fx' || k === 'decals' || k === 'msgs' || k === 'dirtyTiles' || k === 'bAt' || k === 'zone') continue;
     o[k] = TYPED_FIELDS[k] && S[k] ? Array.from(S[k]) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
   }
-  o.buildings = S.buildings.filter((b) => !b.dead);
-  o.bots = S.bots.filter((u) => !u.dead);
+  o.exact = SAVE_EXACT;
   return JSON.stringify(o);
 }
 
@@ -7100,6 +7108,7 @@ function checkSave(o) {
   const bad = () => { throw new Error('Unsupported save'); };
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(o) || o.v !== 1) bad();
+  if (o.exact != null && !(Number.isInteger(o.exact) && o.exact > 0)) bad(); // (SAVE_EXACT)
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
@@ -7549,6 +7558,7 @@ function checkSave(o) {
 function deserializeGame(json) {
   const o = JSON.parse(json);
   checkSave(o);
+  const exact = o.exact >= SAVE_EXACT; // (a save made as the game stood: nothing it holds is worked out again, see SAVE_EXACT)
   o.difficulty = o.difficulty || 'normal';
   // A mission saved when missions had three levels (Easy, Normal, Hard): now Settler, Colonist, Commander.
   if (o.mission && !o.mission.lv5) { o.mission.diff = [0, 2, 3][o.mission.diff]; o.mission.lv5 = 1; }
@@ -7619,6 +7629,8 @@ function deserializeGame(json) {
   const tileList = (a) => Array.isArray(a) && a.length <= o.W * o.H && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H);
   for (const P of o.players) if (P.rail != null && !(P.rail && typeof P.rail === 'object' && Number.isSafeInteger(P.rail.a) && Number.isSafeInteger(P.rail.b) && tileList(P.rail.line) && (P.rail.sigs == null || tileList(P.rail.sigs)) && (P.rail.at == null || (Array.isArray(P.rail.at) && P.rail.at.every(Number.isFinite))))) P.rail = null;
   for (const P of o.players) if (P.railWait != null && !Number.isFinite(P.railWait)) P.railWait = 0;
+  // (and what it saves up for one on Long haul, aiRail: a damaged one is dropped)
+  for (const P of o.players) if (P.railSave != null && !(P.railSave && typeof P.railSave === 'object' && Number.isFinite(P.railSave.t0) && Number.isFinite(P.railSave.at) && P.railSave.need && typeof P.railSave.need === 'object' && Object.values(P.railSave.need).every(Number.isFinite))) P.railSave = null;
   for (const P of o.players) if (P.roadCrew !== undefined && !ROAD_CREWS.includes(P.roadCrew)) delete P.roadCrew; // (older saves: ROAD_CREW)
   // A save from before the narrator (no S.lore): what it would already have said, so a game loaded an hour in doesn't
   // announce its "first" road or Uplink, or the first nightfall, all over again. (Text only: see loreDue.)
@@ -7645,19 +7657,23 @@ function deserializeGame(json) {
   S = o;
   try {
     for (const b of S.buildings) {
+      if (b.dead) continue; // (died this step, not yet swept out: kept in its place, but not on the map)
       S.byId.set(b.id, b);
       S.bAt[tIdx(b.x, b.y)] = b.id;
       if (BDEFS[b.type].foot) footClaim(b); // (a megastructure: every tile of its square)
       if (BDEFS[b.type].long) { b.mdAxis = b.mdAxis === 'ns' ? 'ns' : 'ew'; const [i2, j2] = longTile(b.x, b.y, b.mdAxis); if (inMap(i2, j2)) S.bAt[tIdx(i2, j2)] = b.id; } // (a save from before the Mass Driver's two tiles: laid east)
-      if (b.type === 'foundry' && !S.players[b.owner].ai) b.mode = 'off'; // older saves: build on order only
+      if (!exact && b.type === 'foundry' && !S.players[b.owner].ai) b.mode = 'off'; // older saves: build on order only
     }
     // A save from before the Mass Driver rules of Nov 28 2026: a Driver aimed at an Outpost or Keep stands down, and a
     // Catcher only catches (no shot back, no goods list).
-    for (const b of S.buildings) {
+    if (!exact) for (const b of S.buildings) {
+      if (b.dead) continue;
       if (BDEFS[b.type].mdriver && b.mdTo) { const c = S.byId.get(b.mdTo); if (c && !(BDEFS[c.type].mdriver || BDEFS[c.type].catcher)) { b.mdTo = 0; b.mdFire = 0; } }
       if (BDEFS[b.type].catcher) { b.mdFire = 0; b.mdAt = 0; delete b.mdSend; delete b.mdAuto; }
     }
     for (const u of S.bots) {
+      delete u.covIds; // (rebuilt each step: see shieldCovers)
+      if (u.dead) continue;
       S.byId.set(u.id, u);
       if (u.type === 'warbot') u.ammo = u.ammo === undefined ? WARBOT_AMMO : Math.min(u.ammo, WARBOT_AMMO); // older saves carried more
       if (BOTS[u.type] && (BOTS[u.type].flank || BOTS[u.type].railgun) && u.ammo === undefined) u.ammo = botMag(u.type);
@@ -7667,10 +7683,13 @@ function deserializeGame(json) {
     if (oldWays) wayOwnersFromLand();
     tradeFromContracts(); // (a save from before trade routes)
     if (!S.posts) { placePosts(S.seed); for (const p of S.posts) if (S.decor) S.decor[tIdx(p.x, p.y)] = 0; } // saves from before Trade Posts
-    clearCalmGround(); // (a save from before the Trade Posts' ground was kept clear of deposits: moved just off it)
+    if (!exact) clearCalmGround(); // (a save from before the Trade Posts' ground was kept clear of deposits: moved just off it)
     if (spaceMap() && S.mode === 'versus' && !S.mission && !S.space) spaceSetup(S.seed); // (a space map saved before its asteroids and derelicts)
     const terrWas = S.territoryVer;
-    computeTerritory(); // land as it's worked out now (every building holds a little round it)
+    // An older save's land as it's worked out now (every building holds a little round it); a save made as the game
+    // stood keeps the land it holds (worked out afresh it can differ: a tie keeps whoever held the tile, and land not
+    // yet worked out again after a change would be early), only counted as new for what's drawn.
+    if (exact) S.territoryVer++; else computeTerritory();
     // (The load's own count of the land is not a change of land: the AI's "no spot found" notes, which hold only while the land is as it was, keep holding, as in a game that wasn't saved.)
     for (const P of S.players) if (P.noSpot) for (const k in P.noSpot) if (P.noSpot[k] && P.noSpot[k].ver === terrWas) P.noSpot[k].ver = S.territoryVer;
     scarSetup(); // (a save from before War scars: Full from here on, its land unscarred)

@@ -53,7 +53,7 @@ function craftRows(u) {
 function craftButtons(u) {
   if (BOTS[u.type].capital) return capButtons(u);
   if (u.type === 'shuttle') return `<div class="actions"><button class="btn primary" id="sh-sp-tow">${S.grave ? 'Tow salvage' : 'Tow an asteroid'}</button><button class="btn" id="sh-sp-post">Land a Drop Outpost</button></div><button class="btn" id="sh-sp-home">Call off</button><p class="hint">${S.grave ? '<b>Tow salvage</b>: tap a wreck drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken down for ' + costText(DRIFT.salvage) + '.' : '<b>Tow an asteroid</b>: tap an Ore or Crystal rock drifting through the void; it flies out, hooks it and tows it home to its pad, where it is broken up into a field beside the pad to mine.'} <b>Land a Drop Outpost</b> (${costText(BDEFS.dropost.cost)}): tap open ground on a deck or hulk nobody holds; it lands the kit there and it unfolds, claiming the land round it. Supplies: switch on <b>Supply by air</b> in a Depot\'s or Outpost\'s panel, and it keeps that place stocked by itself.</p>`;
-  if (u.type === 'dropship') return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${BOTS.dropship.seats} Warbots</button><button class="btn" id="sh-sp-sq-k">Land ${BOTS.dropship.seats} Workers</button></div><button class="btn" id="sh-sp-home">Call off</button><p class="hint">Then tap where: any flat, free ground, a deck behind a raised drawbridge or a rock no bridge reaches. They board at its pad (Warbots from your garrisons, idle Workers), it flies straight over the void, lands and they walk out down its ramp. With a mouse, select robots and the Dropship together and right-click where to land them.</p>`;
+  if (u.type === 'dropship') { const sel = fetchSel(); return `<div class="actions"><button class="btn primary" id="sh-sp-sq-w">Land ${BOTS.dropship.seats} Warbots</button><button class="btn" id="sh-sp-sq-k">Land ${BOTS.dropship.seats} Workers</button></div><button class="btn" id="sh-sp-fetch"${sel.length ? '' : ' disabled'}>Fetch the selected${sel.length ? ` (${Math.min(sel.length, BOTS.dropship.seats)})` : ''}</button><button class="btn" id="sh-sp-home">Call off</button><p class="hint">Then tap where: any flat, free ground, a deck behind a raised drawbridge or a rock no bridge reaches. They board at its pad (Warbots from your garrisons, idle Workers), it flies straight over the void, lands and they walk out down its ramp. With a mouse, select robots and the Dropship together and right-click where to land them. <b>Fetch the selected</b>: warbots you have selected out on ground no walk from its pad reaches (a band stranded on a far wreck); it flies out, lands beside them, they climb aboard, and it lands them where you tap, or tap its Launch Pad to bring them home.</p>`; }
   if (BOTS[u.type].gunship) {
     const F = flagshipOf(u.owner), inWing = !!(u.wing && wingOf(u)), room = F ? CAPITAL.flagship.wing - wingCraft(F).length : 0;
     const wing = !F ? '' : inWing ? '<button class="btn" id="sh-sp-unwing">Leave the wing</button>'
@@ -63,6 +63,9 @@ function craftButtons(u) {
   return '';
 }
 
+/** Your selected army robots a Dropship could fetch (out in the field, not aboard anything): Fetch the selected. */
+function fetchSel() { return fetchable(ME, UI.sel || []).map((v) => v.id); }
+
 /** Wire a craft's buttons. */
 function bindCraftButtons(u) {
   if (BOTS[u.type].capital) { bindCapButtons(u); return; }
@@ -70,6 +73,7 @@ function bindCraftButtons(u) {
   if ($('sh-sp-post')) $('sh-sp-post').onclick = () => { sfx('click'); startSpaceMode('post', u.id); };
   if ($('sh-sp-sq-w')) $('sh-sp-sq-w').onclick = () => { sfx('click'); startSpaceMode('squad', u.id, { sub: 'warbot' }); };
   if ($('sh-sp-sq-k')) $('sh-sp-sq-k').onclick = () => { sfx('click'); startSpaceMode('squad', u.id, { sub: 'worker' }); };
+  if ($('sh-sp-fetch')) $('sh-sp-fetch').onclick = () => { const ids = fetchSel(); if (!ids.length) { sfx('error'); return; } sfx('click'); startSpaceMode('squad', u.id, { ids }); };
   if ($('sh-sp-gun')) $('sh-sp-gun').onclick = () => { sfx('click'); startSpaceMode('gun', u.id); };
   if ($('sh-sp-wing')) $('sh-sp-wing').onclick = () => { const F = flagshipOf(ME); if (F) act('wing', [[u.id], F.id], (n) => { sfx(n ? 'order' : 'error'); toast(n ? 'The Gunship flies to join your Flagship\'s wing.' : `The wing is full: ${CAPITAL.flagship.wing} Gunships at most.`, n ? 'info' : 'warn'); refreshSheet(); }); };
   if ($('sh-sp-unwing')) $('sh-sp-unwing').onclick = () => act('wing', [[u.id], 0], (n) => { sfx(n ? 'order' : 'error'); toast(n ? 'The Gunship leaves the wing for a Launch Pad.' : 'It is not in the wing.', n ? 'info' : 'warn'); refreshSheet(); });
@@ -180,7 +184,8 @@ function spaceConfirm() {
   act('squad', [u.id, at.i, at.j, A.ids || null, A.sub || null, BOTS.dropship.seats], (why) => {
     if (why) { sfx('error'); R.spaceAt = null; showSpaceBanner(why); return; }
     sfx('order'); addFx('ring', at.i + 0.5, at.j + 0.5, { color: '#d9c8ff' }); setMode('normal');
-    toast('The squad is boarding the Dropship at its pad: it lifts off once they are aboard.', 'info');
+    const pad = craftPad(u), fetch = pad && A.ids && fetchable(ME, A.ids).length && fetchable(ME, A.ids).every((v) => botZone(v) !== S.zone[tIdx(pad.x, pad.y)]); // (out on ground no walk from its pad reaches: orderFetch)
+    toast(fetch ? 'The Dropship flies out to fetch them: once they are aboard it brings them here.' : 'The squad is boarding the Dropship at its pad: it lifts off once they are aboard.', 'info');
   });
 }
 

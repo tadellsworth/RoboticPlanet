@@ -1,0 +1,167 @@
+// A save is the game exactly as it stands: hashState(load(save(game))) === hashState(game) at any tick, and the loaded
+// game plays on in lockstep with the one it was saved from (a multiplayer catch-up or rejoin loads the host's save on
+// another device: js/lockstep.js). Each scenario plays a seeded AI-vs-AI game in Node with the real game code and, at
+// a few ticks that fall between the 15-tick sweeps of dead robots and buildings (simStep), checks:
+//  1. saving changes nothing in the game (its hash is the same after serializeGame);
+//  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
+//  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
+//  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
+// Scenarios: Standard; Standard with the Murmur on; Long haul with the rival's railway and trains; a naval map (Tidal
+// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
+// put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
+// older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
+// (loadSaveText), the save slots, the autosave and Continue, and the multiplayer snapshot all go through serializeGame
+// and deserializeGame.
+// Run: node tools/save-hash-test.js [scenario-name-substring]   (10 to 15 minutes)
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { gunzipSync } = require('node:zlib');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const modules = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
+const script = new vm.Script(source, { filename: 'terrafall.js' });
+const mk = () => {
+  const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, Uint16Array, sfx: () => {} };
+  vm.createContext(c);
+  script.runInContext(c);
+  return c;
+};
+const run = (c, code) => vm.runInContext(`(() => { ${code} })()`, c);
+const hash = (c) => run(c, 'return hashState() >>> 0;');
+// (A scenario's `hook` runs every 10 s of play, the same in every copy of the game: the orders a player would give.)
+const toTick = (c, min) => run(c, `const T = Math.round(${min} * 60 / SIM_STEP); while (S.tick < T && S.winner < 0) { simStep(SIM_STEP); if (globalThis.HOOK && S.tick % 300 === 0) HOOK(); } return S.tick;`);
+let hook = '';
+const load = (json, c = mk()) => { c.SAVE = json; run(c, `deserializeGame(SAVE); S.watch = true; delete globalThis.SAVE; ${hook ? `globalThis.HOOK = () => { ${hook} };` : ''}`); return c; };
+
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+
+// A save as the version before SAVE_EXACT wrote it: no mark, the robots and buildings that died this step left out.
+const olderSave = (json) => { const o = JSON.parse(json); delete o.exact; o.buildings = o.buildings.filter((b) => !b.dead); o.bots = o.bots.filter((u) => !u.dead); return JSON.stringify(o); };
+
+const RIVALS = "humans: [], mode: 'versus', difficulty: 'normal'";
+const SCENARIOS = [
+  { name: 'Standard', start: `newGame({ shape: 0, seed: 7, players: 2, ${RIVALS}, murmur: 'off' });`, at: [2.71, 6.13], fork: 2.71, on: 3 },
+  { name: 'Standard, the Murmur on', start: `newGame({ shape: 0, seed: 25, players: 2, ${RIVALS}, murmur: 'active', nuke: true, mega: true });`, at: [4.29, 9.07], fork: 4.29, on: 3 },
+  // (The rival builds a railway only with a far busy cluster and the goods for it, rarely before a war-paced game is
+  // decided: colony 1 is given one, as rail-signals-test.js does, the ground flattened and a working Depot 22 tiles
+  // out, and its line planned by aiRail and put down at once, a Freight Train in each station. They are sent from station to station whenever they stand in one.)
+  { name: 'Long haul, rail and trains', start: `newGame({ shape: 1, seed: 11, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+      const P = S.players[0], L = getE(P.lander), dir = L.y > S.H / 2 ? -1 : 1, fy = L.y + dir * 22, fx = L.x;
+      for (let j = Math.min(fy, L.y) - 3; j <= Math.max(fy, L.y) + 3; j++) for (let i = L.x - 6; i <= L.x + 6; i++) {
+        if (!inMap(i, j)) continue; const t = tIdx(i, j); if (S.bAt[t]) continue;
+        S.terrain[t] = T_GROUND; S.elev[t] = S.elev[tIdx(L.x, L.y)]; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; S.decor[t] = 0;
+      }
+      for (let i = L.x - 6; i <= L.x - 1; i++) setRoad(i, L.y + dir, true, 0);
+      const D = addBuilding(0, 'depot', fx, fy, true);
+      for (const [a, b] of [[2, 1], [-2, 1], [2, -1]]) addBuilding(0, 'kiln', fx + a, fy + b, true);
+      computeZones(); computeTerritory();
+      const had = { ...L.stock }; for (const g of ['cement', 'alloy', 'chip']) L.stock[g] = 400;
+      const t = S.time; S.time = AI_RAIL.from + 40; P.lastRail = -999; aiRail(0, playerBuildings(0), L); S.time = t; P.lastRail = 0; // (its clock as it was)
+      for (const t of P.rail.line) { if (wayPlanBy('railPlan', t, 0)) dropWayPlan('railPlan', t, 0); setRail(t, true, 0); } // (the track down at once,
+      for (const g of ['cement', 'alloy', 'chip']) L.stock[g] = had[g] || 0; // and the goods as they were: a war-chest of 400 would decide the game)
+      for (const st of [getE(P.rail.a), getE(P.rail.b)]) { st.progress = 1; completeBuilding(st); st.stock.alloy = 20; st.stock.chip = 20; }
+      for (const st of [getE(P.rail.a), getE(P.rail.b)]) { const u = addBot(0, 'freight', st.x, st.y); enterBuilding(u, st); } /* (a train in each station) */`,
+    hook: `const R = S.players[0].rail, a = R && getE(R.a), b = R && getE(R.b);
+      if (a && b) for (const u of S.bots) if (!u.dead && u.owner === 0 && BOTS[u.type].rail && u.inside && !(u.task && u.task.type === 'home')) { const to = u.inside === a.id ? b : a; u.task = { type: 'home', bld: to.id }; goTo(u, to.x, to.y); }`,
+    at: [3.13, 6.29], fork: 3.13, on: 2.5,
+    has: 'return S.bots.filter((u) => !u.dead && BOTS[u.type].rail).length >= 2 && S.rail.some((v) => v) ? "" : "no railway";' },
+  { name: 'Tidal flats (naval)', start: `newGame({ shape: 12, seed: 11, players: 2, ${RIVALS} });`, at: [3.37, 7.21], fork: 3.37, on: 3,
+    has: 'return S.tidal ? "" : "no tide";' },
+  { name: 'The Graveyard (space)', start: `newGame({ shape: 31, seed: 5, players: 2, ${RIVALS} });`, at: [2.53, 5.41], fork: 2.53, on: 2.5,
+    has: 'return S.space && S.grave ? "" : "no space";' },
+  { name: 'Long Haul 2v2 (teams, 4 colonies)', start: `newGame({ shape: 22, seed: 3, players: 4, ${RIVALS}, teams: true, murmur: 'active' });`, at: [3.19, 6.07], fork: 3.19, on: 2,
+    has: 'return S.settings.players === 4 && S.teams && S.teams.length === 4 ? "" : "not a 4-colony teams game";' },
+  { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
+      const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
+      preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,
+    at: [0.003, 1.07], fork: 0.003, on: 1.5 },
+  { name: 'the owner\'s Long haul save (an older version\'s)', start: () => JSON.parse(gunzipSync(fs.readFileSync(path.join(__dirname, 'fixtures', 'long-haul-warlord-min37.json.gz'))).toString('utf8')).game,
+    at: [37.36, 38.12], fork: 37.36, on: 1.5 },
+];
+
+const only = process.argv[2];
+for (const sc of SCENARIOS) {
+  if (only && !sc.name.toLowerCase().includes(only.toLowerCase())) continue;
+  const t0 = Date.now();
+  hook = sc.hook || '';
+  let A;
+  if (typeof sc.start === 'function') {
+    const json = sc.start();
+    A = mk();
+    let err = null;
+    try { load(json, A); } catch (e) { err = String(e); }
+    check(`${sc.name}: loads`, !err, err);
+    if (err) continue;
+  } else {
+    A = mk();
+    run(A, sc.start + '\n S.watch = true;');
+  }
+  if (hook) run(A, `globalThis.HOOK = () => { ${hook} };`);
+  // The checkpoints, and from the fork on the times the loaded game and the un-saved twin are compared (every 0.43 min).
+  const cmp = [];
+  for (let m = sc.fork + 0.43; m < sc.fork + sc.on; m += 0.43) cmp.push(+m.toFixed(3));
+  cmp.push(sc.fork + sc.on);
+  const times = [...new Set([...sc.at, ...cmp])].sort((x, y) => x - y);
+  let B = null, bad = null, over = false;
+  for (const m of times) {
+    toTick(A, m);
+    if (run(A, 'return S.winner;') >= 0) { over = true; break; }
+    if (B) {
+      toTick(B, m);
+      const ha = hash(A), hb = hash(B);
+      if (ha !== hb && !bad) bad = { min: m, twin: ha, loaded: hb };
+    }
+    if (!sc.at.includes(m)) continue;
+    const tick = run(A, 'return S.tick;'), what = `${sc.name} at ${m} min (tick ${tick}, ${run(A, 'return S.bots.filter((u) => u.dead).length + S.buildings.filter((b) => b.dead).length;')} dead not yet swept)`;
+    if (sc.has) { const no = run(A, sc.has); check(`${what}: the game has what it's here for`, !no, no); }
+    const h0 = hash(A), json = run(A, 'return serializeGame();'), h1 = hash(A);
+    check(`${what}: saving changes nothing`, h0 === h1, { h0, h1 });
+    const C = load(json), hc = hash(C);
+    const again = load(run(C, 'return serializeGame();')), ha = hash(again);
+    check(`${what}: the loaded save hashes the same, saved and loaded again too`, hc === h0 && ha === h0, { game: h0, loaded: hc, again: ha });
+    if (m === sc.fork) {
+      B = C;
+      // The same save as the version before this one wrote it: it loads and plays on.
+      let err = null;
+      try { const D = load(olderSave(json)); run(D, 'for (let k = 0; k < 300; k++) simStep(SIM_STEP);'); } catch (e) { err = String(e); }
+      check(`${sc.name}: the save as an older version wrote it loads and plays`, !err, err);
+    }
+  }
+  check(`${sc.name}: the game was still on to the end`, !over);
+  // And a tick with a robot or building dead this step and not yet swept out (found by playing on, up to 60 s).
+  if (!over) {
+    const found = run(A, 'for (let k = 0; k < 1800 && S.winner < 0; k++) { if (S.bots.some((u) => u.dead) || S.buildings.some((b) => b.dead)) return S.tick; simStep(SIM_STEP); if (globalThis.HOOK && S.tick % 300 === 0) HOOK(); } return -1;');
+    if (found < 0) console.log(`  (${sc.name}: nothing died in the next minute)`);
+    else {
+      const h0 = hash(A), C = load(run(A, 'return serializeGame();')), hc = hash(C);
+      check(`${sc.name} at tick ${found}, with the dead not yet swept: the loaded save hashes the same`, hc === h0, { game: h0, loaded: hc });
+    }
+  }
+  if (B) check(`${sc.name}: loaded at ${sc.fork} min, it plays on ${sc.on} min in lockstep with the un-saved twin`, !bad, bad);
+  console.log(`  (${sc.name}: ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+}
+
+// ---- The in-browser paths use the same serializer.
+{
+  const ui = read('js/ui.js'), qol = read('js/qol.js'), lock = read('js/lockstep.js'), world = read('js/world.js'), cloud = read('js/cloud.js');
+  const body = (src, name) => { const k = src.indexOf(`function ${name}(`); if (k < 0) return ''; const e = src.indexOf('\n}\n', k); return src.slice(k, e + 2); };
+  // Save → File: the file's game is serializeGame's text, run for real on a game.
+  const c = mk();
+  run(c, `newGame({ seed: 9, ${RIVALS}, players: 2 }); for (let k = 0; k < 1000; k++) simStep(SIM_STEP);`);
+  vm.runInContext(body(ui, 'saveFileText'), c);
+  const same = run(c, 'return JSON.parse(saveFileText()).game === serializeGame();');
+  check('Save → File writes serializeGame\'s save', same);
+  check('Load a save file (loadSaveText) loads with deserializeGame', /deserializeGame\(json\)/.test(body(ui, 'loadSaveText')));
+  check('Continue: saveGame writes serializeGame, loadGame reads with deserializeGame', /serializeGame\(\)/.test(body(world, 'saveGame')) && /deserializeGame\(json\)/.test(body(world, 'loadGame')));
+  check('the save slots write serializeGame (saveSlot)', /serializeGame\(\)/.test(body(qol, 'saveSlot')));
+  check('the autosave\'s restore points write serializeGame (checkpointTick)', /serializeGame\(\)/.test(body(ui, 'checkpointTick')));
+  check('the multiplayer snapshot sends serializeGame and loads with deserializeGame', /data: serializeGame\(\)/.test(lock) && /deserializeGame\(msg\.data\)/.test(lock));
+  check('a cloud save loads through loadSaveText or saveGame, nothing of its own', !/JSON\.stringify\(S\)|serializeGame|deserializeGame/.test(cloud.replace(/\/\/.*$/gm, '')));
+}
+
+console.log(fails ? `${fails} check(s) failed` : 'save-hash: all checks passed');
+process.exit(fails ? 1 : 0);

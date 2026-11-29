@@ -37,6 +37,83 @@ Calls left for the owner:
   anyway and running flat. Recommended as is: a road or a Fuel Station nearer brings one, and Call a builder still sends
   one by hand. If you'd rather a full Worker always went in the end, that's a one-line change in `walkPick`.
 - **Paving, crates and a Ramp site keep their old picks** (paving already checks its walk back, `paveShort`).
+## Saves are the game exactly (fixed Nov 29 2026: what was found, calls made)
+
+A multiplayer catch-up or rejoin loads the host's save on another device, so a loaded game must hash (`hashState`) as
+the one it came from and play on in lockstep with it. On main it didn't always:
+- **The dead not yet swept.** Buildings and robots that die stay in `S.buildings` / `S.bots` (marked `dead`) until the
+  sweep every 15 ticks (`simStep`); `hashState` counts them, a save left them out. A save at any other tick with a death
+  in it hashed differently once loaded (a Long haul game at 6.29 minutes, one dead robot). The multiplayer snapshot is
+  taken at whole seconds (on a sweep tick), so lockstep itself was spared, but saves from the menu, slots and restore
+  points were not. Now a save keeps them, in their places; the load leaves them off the map (`byId`, `bAt`).
+- **The land worked out again on load.** `deserializeGame` ran `computeTerritory`: where the saved land wasn't what a
+  fresh count gives (a tie keeps whoever held the tile; land not yet counted again after a change, as with a mission's
+  `preBuild`), the loaded game differed at once (the note under Logistics gaps). Also run every load, and changing a
+  current game: a person's Bot Foundry set back to `off`, the Mass Driver rules of Nov 28 and the Trade Posts' ground.
+  Now a save carries `exact: 2` (`SAVE_EXACT`) and such a save is taken as it is; older saves still get all of those.
+- **A Bulwark's cover** (`covIds`, a Set rebuilt each step) was written as `{}`: dropped as it loads.
+
+`node tools/save-hash-test.js` (about 15 minutes on a busy machine): Standard, the Murmur on, Long haul with a railway
+and Freight Trains running, Tidal flats, The Graveyard, Long Haul 2v2, a `preBuild` setup and the owner's own older
+Long haul save; at off-sweep ticks and at a tick with the dead not yet swept, the loaded save hashes the same (saved and
+loaded twice too), and loaded at the fork it plays on 1.5 to 3 minutes in lockstep with the un-saved twin; the same save
+as the older version wrote it loads and plays. On main before the fix it fails the Long haul and `preBuild` checks.
+Nothing in a game that isn't saved and loaded changed (AI-vs-AI games play as before).
+Calls made, for the owner to confirm or change:
+- **Older saves keep the old load** (land counted afresh, the Foundry and Mass Driver fix-ups), so they load as they
+  always have; only saves made from now on load exactly.
+- **Version counters** (`roadVer`, `planVer`, `pipeVer`, `territoryVer`) still step up on load: they only tell
+  caches to start again, nothing in the rules or the hash reads their value.
+
+## Rail on Long haul, and a Dropship that fetches stranded bands (built Nov 29 2026: calls made, open questions)
+
+Two rival jobs the owner approved (README: "The rival" under rail, "Dropship", "The Graveyard"; How to play: Freight
+rail, Space, The Graveyard; the guide; `tools/graveyard-test.js` 9, `tools/space-test.js` 12).
+**Rail on Long haul** (`AI_RAIL_HAUL`, `aiRailSaving`, `P.railSave`). A first version saved goods in storage for the
+stations, the track and the trains (aiAffordable leaving them alone, the Foundry resting): in war games storage never
+filled (Long haul 3, Colonist: Alloy 0 to 6 for five minutes on end with the Foundry off; every bit went to sites, a
+megastructure site, the Chip Fab and the Ammo Plant), so no line went down. Built instead: on a Long haul shape a far
+cluster counts from 13 tiles (three working buildings, 14 tiles of track or more); the rival puts both stations up at once
+as High-priority sites (not while its Command Base is under attack), lays the plan, orders its two trains as soon as the
+home station stands, and for 10 minutes keeps back what the unlaid track and those trains' parts cost (no new
+non-military site may take it, no second of anything costing Alloy goes up). Its Bot Foundry rests for it only with a
+clear lead (8 or more, a quarter and 3 more than its rival's army), and the Ammo Plant and Chip Fab with it. The bot-limit
+check is as before. **Measured** (`tools/rail-audit.js` war games, Long haul seeds 3, 7, 11, 21, 25 at Colonist and
+Warlord, 75-minute cap; main at 6af9e55 before): before, no line in any of the 10 games. After: a line laid in 7 games
+(10 colonies of 20), at 11 to 25 minutes (median 17.6); the short Warlord games mostly end first (11, 21 and 25
+Warlord: none). **Used little:** trains carried loads for 2 colonies, 5 trips and 50 goods in all (Long haul 3
+Warlord: 4 trips, 40 goods); the rest never carried a load before the game was decided. Probing showed why: the track takes 5 to 8
+minutes to pay off in a war, and the far clusters a rival holds then are small (an Outpost with a Harvester and two
+Farms; a Mine, two Fuel Stations and a Depot): their output mostly goes into the Depot beside the station, the far
+station holds 10 to 20 goods, and its trains (three, on Long haul 11) stood idle at the home station for 14 minutes,
+the far end never filling a load. No passing loop or double track was needed (no train waited at red), and the line's
+collisions are as before (one robot hit in two games). **Winners:** the same in 9 of 10 (Long haul 25 Colonist: colony
+2 at 39.2 before, colony 1 at 45.1 now); Long haul 11 Colonist, the 27-game set's, colony 1 at 72.8 → 36.8; 11 Warlord
+the same to the second. The 27-game set's 25 Standard games can't change (the change is for Long haul shapes only;
+Standard 21 Commander and 7 Warlord were run before and after and are identical).
+**The Dropship fetches** (`orderFetch`, `fetchGround`; player and rival). For the player: pick warbots out on ground
+no walk from the Dropship's pad reaches, then its panel's **Fetch the selected** (or select them with it and
+right-click): it flies out, lands beside them, they climb aboard (6 a trip, 40 s at most), and it lands them where you
+tap, or tap its Launch Pad to bring them home (they go back to their posts). It is the old `squad` and `command` orders,
+no new order: cheap, so built. The Graveyard mission's last goal teaches it (three warbots stranded on a wreck).
+For the rival (`aiStranded`, `AI_STRAND`, The Graveyard only): every 10 s its army robots on other ground, idle or
+under a flag that leads nowhere now, go for the nearest enemy building there; with nothing there to fight and no armed
+foe, two or more standing 45 s are fetched by a parked Dropship (to a band it is gathering, else home); ones still idle
+twice that long beside something they can't get at are fetched too. **The Graveyard sweep** (Medium, Normal, Capture,
+seeds 1 to 12, 75-minute cap; main at 6af9e55): before P0 6, P1 5, 1 undecided (seed 8: 11 to 37 warbots each side
+from 40 minutes on), decided games 25.8 to 66.0 (median 34.7; seed 1 stood still from 50 to 66 minutes, 35 warbots
+against 14); after P0 6, P1 6, **none undecided**, 23.9 to 46.6 (median 32.2), and a Dropship fetched a band 6 times
+in 5 games (seeds 2, 3, 6, 7, 10). Seed 5 (the stall in the brief) and seed 2 were already decided on today's main
+before this (P0 at 35.6, P1 at 30.9); now P0 at 37.0 and P1 at 25.0. Seed 1: P0 at 66.0 → P1 at 45.8; seed 8: undecided
+→ P1 at 38.7. Each seed's winner flips easily here (see the Graveyard section): the change is fewer stalls, not a side.
+Calls made, for the owner:
+- **Rail on Long haul as built lays lines that carry little in a war.** Keep it (the rival uses what the player has;
+  it costs it a few Cement and Alloy and hasn't changed who wins), or narrow it to a rival well ahead, or go further:
+  a far hub built round its station (its Mines and factories touching the station, joined by conveyor) so the trains
+  have loads. Recommendation: keep it, and try the hub next if you want rail to matter in war games.
+- **The rival's fetching is on The Graveyard only** (where the stalls were measured). The Ring and Orbital platforms
+  have Dropship bands too; turning it on there is one line (`aiStranded` in `aiSpace`), unmeasured.
+- **A fetched band goes home**, unless a band of its own is gathering; it is never flown straight at a target.
 
 ## A squeezed rival's overreach, and a rival that keeps fighting (fixed Nov 29 2026: calls made, open questions)
 
@@ -128,7 +205,7 @@ Calls made, for the owner to confirm or change:
   they cross it rather than follow it; Route to (and the rival) pay 6 a road tile to lay track along a road.
 - **Signal piece:** 1 Alloy, refunded; not on a junction or platform tile (they have their own).
 - **The rival** builds rail only with goods to spare (the stations, the track's Alloy, 30% of its Cement, 10 Cement,
-  12 Alloy and 4 Chips more), never saving up for it. Should it save up on Long haul maps?
+  12 Alloy and 4 Chips more), never saving up for it. Should it save up on Long haul maps? (The owner: yes. Built Nov 29 2026: see "Rail on Long haul" above.)
 - Signals and crossing lamps are drawn in code (ART_GUIDE has a brief should they become art).
 
 ## The Barracks (built Nov 29 2026: calls made, open questions for the owner)
@@ -245,9 +322,9 @@ Calls made, for the owner to confirm or change:
 - **Warnings:** 45 s without, nothing on the way; at most one a good every 5 minutes and one every 30 s in all; storage
   warns only for the player's own supply orders, not for what it stocks by itself. A whole warning is clickable with a
   mouse only; under a finger only its Go chip, so taps still reach the map.
-- **Found while testing, not fixed (on main before this):** a game with a building put down by `preBuild` (missions'
-  setups) hashes differently once saved and loaded, though two loads of the same save play on alike. It could matter
-  only for a multiplayer catch-up of a mission, which isn't offered; worth a look.
+- **Found while testing (on main before this), fixed Nov 29 2026:** a game with a building put down by `preBuild`
+  (missions' setups) hashed differently once saved and loaded: the load worked the land out afresh. See "Saves are
+  the game exactly" below.
 
 ## Queued: the owner's logistics plan (Nov 28 2026)
 
@@ -545,7 +622,7 @@ Open questions:
   **Seen on seed 5 before the change, still open:** each side had a Dropship band stranded on the other's far wreck (11 of
   colony 1's warbots, 6 of colony 2's), with nothing there to attack and no way home on foot (`aiAirEnd` frees them to
   attack what is there, and there is nothing), for the last 35 minutes. A Dropship that fetches a stranded band home would
-  free a third of an army; not built here.
+  free a third of an army; not built here. (Built Nov 29 2026, player and rival: see "a Dropship that fetches stranded bands" above.)
 - **The 22-minute grace on a home hulk applies to a human player too** (`AI_GRAVE.home`, `aiGraveHomeShut`; the owner kept
   it as it is, Nov 28 2026): for its first 22 minutes no rival attacks, marches on, storms or flies a band at anything on
   a rival's home hulk, a human player's included. It binds the rivals only: a player may go for a rival's home hulk at any
