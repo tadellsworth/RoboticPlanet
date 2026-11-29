@@ -241,7 +241,8 @@ for (const [layout, n, nst] of [['loops', 4, 3], ['loops', 6, 2], ['ai', 6, 2], 
     return { json: serializeGame(), rail: pick(), rev: S.bots.some((u) => u.rev), resv: S.bots.some((u) => u.resv) };
   `);
   // (Two loads of the save, each in a fresh game, play on alike; the trains' sections, wagons and standing aside come
-  // back as they were. A game hashes differently once saved and loaded even without trains, on main too: IDEAS.md.)
+  // back as they were. That a loaded game hashes and plays on as the one it was saved from, trains and all, is
+  // tools/save-hash-test.js: this strip's ground is set by hand, its walkable areas not worked out again.)
   const load = () => run(mk(), `deserializeGame(${JSON.stringify(r.json)});
     const rail = S.bots.filter((u) => BOTS[u.type].rail).map((u) => [u.id, u.resv || null, u.rtail || null, u.rev || null, u.rwait || 0]);
     const hs = []; for (let q = 0; q < 30 * 60; q++) { simStep(SIM_STEP); if (q % 150 === 0) hs.push(hashState()); }

@@ -721,6 +721,7 @@ function aiThink(p) {
   // (A site of that kind already going up is the one being saved for, not a reason for one more: asking for
   // "one more" every time left some rivals with several Missile Factories, or many Silos.)
   const saving = few ? null : aiMissilePlan(p, me, counts, kinds, workers, staffed);
+  const railSaving = aiRailSaving(P); // (saving for a railway on Long haul: aiRail)
   if (saving) plan = [[saving, (counts[saving] || 0) + (me.some((b) => b.type === saving && !b.built) ? 0 : 1)]].concat(plan);
   // (An Architect's doesn't wait for a free site either: with both sites always taken it stood in the queue for minutes.)
   if (saving && st.missiles && !me.some((b) => b.type === saving && !b.built)) siteCap = Math.max(siteCap, maxSites + 1);
@@ -977,6 +978,8 @@ function aiThink(p) {
       // while Crystal runs low, and a Mine or Tap the colony is starved of).
       if (BDEFS[type].staff && !BDEFS[type].crew && !canStaffMore && counts[type] && !(type === 'tap' && tapsFirst) && !starved.includes(type)) continue;
       if (Object.keys(BDEFS[type].cost).some((g) => held.has(g))) continue;
+      // (Saving for a railway, aiRail: no second of anything that costs Alloy but its defences and what it is starved of.)
+      if (railSaving && counts[type] && BDEFS[type].cost.alloy && !BDEFS[type].mil && !BDEFS[type].war && !starved.includes(type)) continue;
       if (reserveCement && type !== 'outpost' && type !== 'quarry' && type !== 'kiln' && BDEFS[type].cost.cement) continue;
       if (type === 'kiln' && stoneLow && counts.kiln) continue;
       // A turret or Repair Station is started as soon as the Cement is there: new Alloy goes straight
@@ -1041,6 +1044,9 @@ function aiThink(p) {
     const cap = AI_CAPS[b.type];
     if (!cap || !b.built || b.feeRest) continue; // (resting for a seized megastructure's fee: below)
     if (forBridge && (b.type === 'armory' || b.type === 'fab')) { if (!b.paused) setPaused(b, true); continue; }
+    // (Saving for a railway, aiRail, with the army it wants (P.railRest, the Foundry resting for it): the Ammo Plant and
+    // Chip Fab rest too while there is a little of what they make.)
+    if (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time) && ((b.type === 'armory' && (stockNow.ammo || 0) >= AI_RAIL_HAUL.ammo) || (b.type === 'fab' && (stockNow.chip || 0) >= AI_RAIL_HAUL.chip))) { if (!b.paused) setPaused(b, true); continue; }
     if (forFoundry && (b.type === 'armory' || (b.type === 'fab' && (stockNow.chip || 0) >= fCost.chip))) { if (!b.paused) setPaused(b, true); continue; }
     if (b.type === 'armory' && aiMissileShort(p, me) && (stockNow.ammo || 0) >= 4) { if (!b.paused) setPaused(b, true); continue; } // (an Architect's missile site first: aiMissileShort)
     const hi = cap[1] * (missiles && b.type === 'fab' ? 2 : 1), lo = cap[2];
@@ -1238,7 +1244,11 @@ function aiThink(p) {
     const forMissiles = (saving || P.feedMissiles) && (st.missiles ? misRest
       : !armyBehind && (!smart || (workers >= wantWorkers && (kinds.hauler || 0) >= wantHaulers)));
     // (Saving for a crossing with a fair army already: the Foundry rests even if workers are short.)
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && P.bridgeNeed && army >= Math.min(wantArmy, 8))) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    // (Saving for a railway on Long haul, aiRail: only with a clear lead over its rival's army (AI_RAIL_HAUL.lead), and
+    // the Command Base not under attack.)
+    const foeArmy = aiArmyOf(rivalOf(p)), railRest = aiRailSaving(P) && army >= Math.max(AI_RAIL_HAUL.lead.min, foeArmy + AI_RAIL_HAUL.lead.more, Math.ceil(foeArmy * AI_RAIL_HAUL.lead.times)) && !(P.homeCall > S.time) && workers >= staffed + 3;
+    P.railRest = railRest ? 1 : 0;
+    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && P.bridgeNeed && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < (armyBehind ? Math.min(wantHaulers, 6) : wantHaulers) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
@@ -2655,24 +2665,52 @@ function aiMaglev(p, me, lander) {
  */
 const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { cement: 10, alloy: 12, chip: 4 }, cementShare: 0.3, trains: 2, most: 5,
   loopLen: 7, loops: 2, waitLoop: 8, sigGap: 10, retry: 300 };
+/**
+ * Long haul (the owner, Nov 29 2026: the map is built for rail, and a rival that only lays a line with goods to spare
+ * never did in a war). On a Long haul shape (`haulRich`) a rival's far cluster counts from AI_RAIL_HAUL.far tiles in a
+ * straight line, with AI_RAIL_HAUL.works working buildings round it and AI_RAIL_HAUL.track tiles of track or more
+ * between the stations (the haul is long), and the rival budgets for the line rather than waiting for goods to spare
+ * (in a war they never pile up in storage: sites and factories draw on every bit): it places the two stations at once as
+ * high-priority sites (not while its Command Base is under attack) and lays the track's plan, and then, for
+ * AI_RAIL_HAUL.build s at most, what the track still to be laid costs and the first trains' parts are spoken for
+ * (P.railSave: aiAffordable leaves them be for anything but defences; the track is paid as the goods come in,
+ * settlePlans, and the yard takes the parts). While it saves, no second of anything that costs Alloy goes up but its defences and what it is starved of, and its Bot
+ * Foundry rests only with a clear lead over its rival's army (AI_RAIL_HAUL.lead: at least `min`, `more` over the rival's
+ * and `times` it), never while the Command Base is under attack; while the Foundry rests, so do the Ammo Plant and Chip
+ * Fab with AI_RAIL_HAUL.ammo Ammo and AI_RAIL_HAUL.chip Chips in store. The bot-limit check stands as for any line.
+ */
+const AI_RAIL_HAUL = { far: 13, works: 3, track: 14, build: 600, ammo: 6, chip: 6, lead: { min: 8, more: 3, times: 1.25 } };
+function aiRailHaul() { const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0]; return !!(sh && sh.haulRich); }
+/** Is rival P saving up for a line now (P.railSave fresh)? */
+function aiRailSaving(P) { return !!(P.railSave && S.time - P.railSave.at < AI_RAIL.every * 2 + 5); }
 function aiRail(p, me, lander) {
-  const P = S.players[p], A = AI_RAIL;
+  const P = S.players[p], A = AI_RAIL, haul = aiRailHaul();
   if (S.difficulty === 'easy' || S.time < A.from || aiBan(p, 'station') || botBanned(p, 'freight') || S.time - (P.lastRail || -999) < A.every) return;
   P.lastRail = S.time;
   const L = P.rail;
-  if (L) { aiRailRun(p, L, me); return; }
+  if (L) {
+    // (Long haul: the rest of it is budgeted for, the track still to be paid and its first trains' parts, for
+    // AI_RAIL_HAUL.build s at most.)
+    const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, left = L.line.filter((t) => !S.rail[t]).length, cars = Math.max(0, A.trains - trains);
+    P.railSave = haul && (left || cars) && S.time - L.t0 < AI_RAIL_HAUL.build ? { t0: L.t0, at: S.time,
+      need: { cement: Math.ceil(left * RAIL_COST.cement), alloy: Math.ceil(left * RAIL_COST.alloy) + cars * BOTS.freight.parts, chip: cars * BOTS.freight.parts } } : null;
+    aiRailRun(p, L, me);
+    return;
+  }
+  P.railSave = null;
   if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
   if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return; // (no room under the bot limit for its trains)
   const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
+  const far = haul ? AI_RAIL_HAUL.far : A.far, works0 = haul ? AI_RAIL_HAUL.works : A.works;
   // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
   let best = null, bs = -Infinity;
   for (const d of me) {
     if (!d.built || (d.type !== 'depot' && d.type !== 'outpost') || S.zone[tIdx(d.x, d.y)] !== hz) continue;
     const dl = dist(d.x, d.y, lander.x, lander.y);
-    if (dl < A.far || dl > A.maxLen * 0.8) continue;
+    if (dl < far || dl > A.maxLen * 0.8) continue;
     if (me.some((s) => (BDEFS[s.type].station || BDEFS[s.type].magterm) && dist(s.x, s.y, d.x, d.y) <= 8)) continue;
     const works = me.filter((c) => c.built && BDEFS[c.type].out && !BDEFS[c.type].store && dist(c.x, c.y, d.x, d.y) <= 8).length;
-    if (works < A.works) continue;
+    if (works < works0) continue;
     const sc = works * 4 + dl;
     if (sc > bs) { bs = sc; best = d; }
   }
@@ -2709,14 +2747,19 @@ function aiRail(p, me, lander) {
     }
     if (plan) break;
   }
-  if (!plan) return;
+  if (!plan || (haul && plan.tiles.length < AI_RAIL_HAUL.track)) return;
   const n = plan.tiles.filter((t) => !S.rail[t]).length, c = BDEFS.station.cost;
   // (The stations now and the track's Alloy, a share of its Cement: the rest of the track goes down as Cement comes in,
   // settlePlans, and the trains' parts reach the yard as they come.)
   const need = { cement: 2 * c.cement + n * RAIL_COST.cement * A.cementShare + A.spare.cement, alloy: 2 * c.alloy + n * RAIL_COST.alloy + A.spare.alloy, chip: A.spare.chip };
-  for (const g in need) if ((have[g] || 0) < need[g]) return;
+  // (Long haul: not waiting for goods to pile up in storage, which never happens while sites and factories draw on it:
+  // the stations go up at once as high-priority sites, not while its Command Base is under attack, and the rest is
+  // budgeted for: see the top of aiRail.)
+  if (haul) { if (P.homeCall > S.time) return; }
+  else for (const g in need) if ((have[g] || 0) < need[g]) return;
   const a = placeSite(p, 'station', plan.hi, plan.hj), b = placeSite(p, 'station', plan.fi, plan.fj);
   if (!a || a.ok === false || !b || b.ok === false) return;
+  if (haul) for (const r of [a, b]) if (r.building) r.building.prio = 'high';
   aiLayTrack(p, plan.tiles);
   P.rail = { a: S.bAt[tIdx(plan.hi, plan.hj)], b: S.bAt[tIdx(plan.fi, plan.fj)], line: plan.tiles, t0: S.time, loops: 0, dbl: 0, w0: P.railWait || 0, wt: S.time };
 }
@@ -2739,6 +2782,9 @@ function aiLayTrack(p, tiles) {
 function aiRailRun(p, L, me) {
   const P = S.players[p], A = AI_RAIL, a = getE(L.a), b = getE(L.b);
   if (!a || a.dead || a.owner !== p || !b || b.dead || b.owner !== p) { P.rail = null; P.railRetry = S.time + A.retry; return; }
+  // (Long haul: its trains are ordered as soon as the home station stands, so the yard gathers their parts while the
+  // track goes down: AI_RAIL_HAUL.)
+  if (a.built && aiRailHaul()) { const n = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length + ((a.yard && a.yard.freight) || 0); if (n < A.trains) orderAtYard(a, 'freight', A.trains - n); }
   // Track that didn't go down (something built in the way since): planned again where it can be.
   if (!a.built || !b.built) return;
   const gaps = L.line.filter((t) => !S.rail[t] && !wayPlanBy('railPlan', t, p));
@@ -5447,6 +5493,8 @@ function aiAffordable(p, type, except) {
   // Saving up for a crossing (a Viaduct it can't pay for yet): that much is spoken for.
   const P = S.players[p];
   if (P.bridgeNeed && S.time - (P.bridgeWant || -999) < 30) for (const g in P.bridgeNeed) have[g] = (have[g] || 0) - P.bridgeNeed[g];
+  // Saving up for a railway (Long haul: aiRail): that much is spoken for too, but for what keeps it safe.
+  if (aiRailSaving(P) && !BDEFS[type].mil && !BDEFS[type].war && type !== 'station') for (const g in P.railSave.need) have[g] = (have[g] || 0) - P.railSave.need[g];
   const cost = BDEFS[type].cost;
   for (const g in cost) if (have[g] < cost[g] && !(except && except.includes(g))) return false;
   return true;
@@ -7067,7 +7115,7 @@ function aiSpace(p, me, kinds, lvl) {
   // The craft: a Dropship for a gap (aiAir flies it) or a derelict on a rock no one walks to (aiSpaceGrab), a Shuttle, Gunships.
   if ((aiAirFoes(p).length || P.spWantDrop) && aiCraftCount(p, me, 'dropship') < 1) aiOrderCraft(p, me, 'dropship');
   if (S.time >= AI_SPACE.shuttle && aiCraftCount(p, me, 'shuttle') < 1) aiOrderCraft(p, me, 'shuttle');
-  if (S.grave) { aiGrave(p, me, L); aiGraveJam(p, lvl); } // (The Graveyard: salvage, Drop Outposts onto the hulks, the Arbiter, and a rival's hold of it jammed)
+  if (S.grave) { aiGrave(p, me, L); aiGraveJam(p, lvl); aiStranded(p, lvl); } // (The Graveyard: salvage, Drop Outposts onto the hulks, the Arbiter, and a rival's hold of it jammed)
   else aiSpacePost(p, me, L); // (The Ring, Orbital platforms: a Drop Outpost by Shuttle beside a derelict no walk reaches)
   const gunWant = warOn() && S.time >= AI_SPACE.gun ? AI_SPACE.guns[S.difficulty] ?? 1 : 0;
   if (aiCraftCount(p, me, 'gunship') < gunWant) aiOrderCraft(p, me, 'gunship');
@@ -7126,6 +7174,76 @@ const AI_GRAVE = { pad: 150, shuttles: [[150, 1], [540, 2]], towEvery: 6, postGa
  * so, Nov 28 2026); it holds back the rivals only, never a player.
  */
 function aiGraveHomeShut(b) { return !!S.grave && S.time < AI_GRAVE.home && b.owner >= 0 && S.zone[tIdx(b.x, b.y)] === homeZone(b.owner); }
+/**
+ * The Graveyard: rival p's army robots out on ground no walk from home reaches (a band by Dropship that ended, a squad
+ * that jammed the Arbiter, the leftovers of a storm), once every AI_STRAND.every s (the owner, Nov 29 2026). Idle ones,
+ * or standing under a flag that no longer leads anywhere (not its march's, its band's, its beach's, an Army Group's, nor
+ * a jam of a rival's Arbiter), go for the nearest enemy building on that ground (the Command Base first among near ties,
+ * as aiAir's). With nothing there to fight (no such building, nor armed robots of a foe's) for AI_STRAND.wait s (a home hulk still spared counts as
+ * nothing: aiGraveHomeShut), AI_STRAND.min or more are stranded: a Dropship parked and ready fetches them (orderFetch),
+ * to the flag of a band it is gathering (P.air, not yet gone in) if there is one, else home to its pad. Ones still loose
+ * twice that long with something there to fight (they can't get at it) are fetched too.
+ */
+const AI_STRAND = { every: 10, wait: 45, min: 2 };
+function aiStranded(p, lvl) {
+  const P = S.players[p];
+  if (S.difficulty === 'easy' || !warOn() || S.time - (P.stT ?? -999) < AI_STRAND.every) return;
+  P.stT = S.time;
+  const hz = homeZone(p);
+  if (hz < 0) return;
+  const keep = new Set([P.march, P.air && P.air.rid, P.beach && P.beach.rid].filter(Boolean));
+  const h = arbHolder(), m = graveMid(), J = GRAVE.arb.jam;
+  const loose = (u) => { // (free to be sent: no orders, or under a flag that leads nowhere now)
+    if (!u.task) return true;
+    if (u.task.type !== 'hold') return false;
+    const r = rallyById(u.task.rally);
+    if (!r) return true;
+    if (r.grp || keep.has(r.id) || r.landing && S.time - r.landing < 60) return false;
+    return !(h >= 0 && foes(h, p) && dist2(r.x, r.y, m.x, m.y) <= J * J); // (jamming a rival's Arbiter: aiGraveJam)
+  };
+  const by = new Map();
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== p || !isArmy(u) || u.inside || u.dropping || u.ferryWait || BOTS[u.type].craft) continue;
+    const z = botZone(u);
+    if (z < 0 || z === hz) continue;
+    (by.get(z) || by.set(z, []).get(z)).push(u);
+  }
+  const seen = P.strand || {};
+  P.strand = {};
+  for (const [z, us] of by) {
+    // What there is to fight on that ground.
+    let tgts = [];
+    for (const b of S.buildings) if (!b.dead && b.owner >= 0 && foes(b.owner, p) && !BDEFS[b.type].wild && S.zone[tIdx(b.x, b.y)] === z && !aiGraveHomeShut(b)) tgts.push(b);
+    const foeBots = S.bots.filter((v) => !v.dead && v.owner >= 0 && foes(v.owner, p) && !isWild(v.owner) && !v.inside && !v.dropping && !BOTS[v.type].craft && armedThreat(v) && botZone(v) === z);
+    // (Robots there still loose after being sent for 2 × AI_STRAND.wait s can't get at what is there: fetched as well.)
+    const free0 = us.filter(loose);
+    if (free0.length >= AI_STRAND.min) P.strand[z] = seen[z] ?? S.time;
+    const stuck = free0.length >= AI_STRAND.min && S.time - P.strand[z] >= 2 * AI_STRAND.wait;
+    if ((tgts.length || foeBots.length) && !stuck) {
+      for (const u of us) {
+        if (!loose(u)) continue;
+        let tgt = null, bd = Infinity;
+        for (const b of tgts) { const d = dist(b.x, b.y, u.x, u.y) - (b.type === 'lander' ? 8 : 0); if (d < bd) { bd = d; tgt = b; } }
+        if (!tgt) continue; // (armed robots of a foe's only: they fight where they meet)
+        const r = u.task && u.task.type === 'hold' ? rallyById(u.task.rally) : null;
+        u.task = { type: 'attack', target: tgt.id }; u.path = null;
+        if (r && !rallyMembers(r.id).length) S.rallies = S.rallies.filter((q) => q.id !== r.id); // (its flag, with no one left under it, comes down)
+      }
+      continue;
+    }
+    // Nothing to fight there: stranded. A Dropship fetches them once they have stood so long.
+    const free = free0;
+    if (free.length < AI_STRAND.min || S.time - P.strand[z] < AI_STRAND.wait) continue;
+    const ds = S.bots.find((u) => !u.dead && u.owner === p && u.type === 'dropship' && !u.mission && !u.sf && craftPad(u) && u.inside === craftPad(u).id && u.bat > 60);
+    if (!ds) continue;
+    const pad = craftPad(ds), B = P.air, ids = free.map((u) => u.id);
+    const why = B && !B.go && B.rid ? orderFetch(p, ds, ids, B.i, B.j, false) : 'home';
+    if (why && orderFetch(p, ds, ids, pad.x, pad.y, true)) continue;
+    (P.fetched = P.fetched || []).push({ t: S.time, n: ds.mission ? ds.mission.ids.length : 0, to: why ? 'home' : 'band' });
+    P.strand[z] = S.time; // (the next trip, if more stand there, after the same wait)
+  }
+}
+
 /** The Ring and Orbital platforms: a rival's Shuttle lands a Drop Outpost beside a derelict module no walk reaches, once every `gap` s from `at` s, at most `most` Drop Outposts. */
 const AI_SPACE_POST = { at: 600, gap: 120, most: 2 };
 

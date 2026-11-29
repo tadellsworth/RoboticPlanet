@@ -384,5 +384,38 @@ const HELP = `
   check('Once they are gone, it may not', r.gone === false, r);
 }
 
+// ---- 12. A Dropship fetches a group no walk reaches (the owner, Nov 29 2026): pick it with the robots out on another
+// rock and tap its own Launch Pad, and it flies out, lands beside them, they climb aboard and it brings them home; tap
+// open ground instead and it lands them there under a flag.
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 21, mode: 'versus', shape: SH_RING }); quiet();
+    const L = getE(S.players[0].lander), P = pad(0, L.x, L.y), ds = craft(0, 'dropship', P), hz = homeZone(0);
+    // a rock of its own no Viaduct reaches, and four warbots of ours standing on it
+    let at = null;
+    for (const m of S.space.mods) { if (S.zone[m.st] === hz || S.zone[m.st] < 0) continue; const si = m.st % S.W, sj = (m.st / S.W) | 0, s2 = spot(si, sj, 2, 6, (i, j) => S.zone[tIdx(i, j)] === S.zone[m.st]); if (s2) { at = s2; break; } }
+    const z = S.zone[tIdx(at[0], at[1])], ws = [];
+    for (let k = 0; k < 4; k++) { const u = addBot(0, 'warbot', at[0], at[1]); u.x += (k % 2) * 0.3; ws.push(u); }
+    const ids = [ds.id].concat(ws.map((u) => u.id));
+    const res = applyOrder(0, 'command', [ids, { b: P.id }]);
+    const flying = ds.mission && ds.mission.kind === 'fetch';
+    const zoneOf = (u) => u.inside && !u.ferryWait ? S.zone[tIdx(getE(u.inside).x, getE(u.inside).y)] : S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
+    const aboard = until(() => (ds.aboard || []).length >= 3, 240);
+    const home = until(() => ws.filter((u) => !u.dead && !u.ferryWait && zoneOf(u) === hz).length >= 3 && ds.inside === P.id, 240);
+    // again, landed on open ground of the home rock this time
+    const ws2 = [];
+    for (let k = 0; k < 3; k++) { const u = addBot(0, 'warbot', at[0], at[1]); u.y += k * 0.2; ws2.push(u); }
+    const g = spot(L.x, L.y, 5, 10, (i, j) => S.zone[tIdx(i, j)] === hz);
+    const res2 = applyOrder(0, 'command', [[ds.id].concat(ws2.map((u) => u.id)), { i: g[0], j: g[1] }]);
+    const landed = until(() => ws2.filter((u) => !u.dead && !u.ferryWait && !u.inside && zoneOf(u) === hz && u.task && u.task.type === 'hold' && dist(u.x, u.y, g[0], g[1]) < 4).length >= 3, 300);
+    const back = until(() => ds.inside === P.id && !ds.mission, 120);
+    return { cut: z >= 0 && z !== hz, res: res && (res.why || res.squad || res.ok || 0), flying, aboard, home, res2: res2 && (res2.why || 0), landed, back, flags: S.rallies.filter((q) => q.owner === 0).length };
+  `);
+  check('Robots picked with a Dropship on a rock no walk from its pad reaches: it flies out to fetch them', r.cut && r.flying, r);
+  check('They climb aboard where it lands beside them, and tapping its Launch Pad brings them home', r.aboard && r.home, r);
+  check('Tap open ground instead: it lands them there under a flag, and flies home', r.landed && r.back, r);
+}
+
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('space: all passed');

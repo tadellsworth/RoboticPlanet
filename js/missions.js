@@ -1722,6 +1722,7 @@ const MISSIONS = [
       'A Shuttle can also land a <b>Drop Outpost</b> on a hulk no bridge reaches: it unfolds and claims the land round it.',
       'The <b>Arbiter</b>, the relay ship in the middle, is yours while your land covers its relay. Held, it sends you salvage.',
       'Debris lanes drift through the void too: craft that fly through them are clipped. Fly round, or take the hits.',
+      'Three of your warbots were set down on a wreck nearby with no way back on foot. Your <b>Dropship</b> can fetch them.',
     ],
     mode: 'colony', seed: 7711, size: 1, rough: 1, rich: 3, biome: 'lunar', shape: SHAPE_PRESETS.findIndex((s) => s.graveyard), limit: [0, 0, 30],
     setup(S) {
@@ -1731,6 +1732,16 @@ const MISSIONS = [
       if (out.launchpad) out.launchpad.stock.fuel = 8;
       enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the pad's Fuel)
       spaceSetup(S.seed); // (the salvage, the debris lanes and the derelicts: a Versus game's, laid out here)
+      // A Dropship on the pad, and three warbots stranded on the nearest wreck no walk reaches (the last goal: fetch them home).
+      if (out.launchpad) { const d = addBot(0, 'dropship', out.launchpad.x, out.launchpad.y); d.bat = 100; parkCraft(d, out.launchpad); }
+      const hz = S.zone[tIdx(L.x, L.y)], wr = S.grave.hulks.filter((h) => h.kind === 'bridge' || h.kind === 'far')
+        .map((h) => ({ h, i: Math.floor((h.x0 + h.x1) / 2), j: Math.floor((h.y0 + h.y1) / 2) }))
+        .filter((w) => S.zone[tIdx(w.i, w.j)] >= 0 && S.zone[tIdx(w.i, w.j)] !== hz)
+        .sort((a, b) => dist2(a.i, a.j, L.x, L.y) - dist2(b.i, b.j, L.x, L.y))[0];
+      if (wr) for (let k = 0, n = 0; k < 25 && n < 3; k++) {
+        const i = wr.i + (k % 5) - 2, j = wr.j + Math.floor(k / 5) - 2, t = tIdx(i, j);
+        if (inMap(i, j) && S.zone[t] === S.zone[tIdx(wr.i, wr.j)] && walkable(t) && !S.bAt[t]) { addBot(0, 'warbot', i, j); n++; }
+      }
     },
     goals: [
       { kind: 'salvage', n: [2, 3, 4], text: ['Tow a salvage wreck home', 'Tow {n} salvage wrecks home'], at: 'launchpad',
@@ -1751,6 +1762,11 @@ const MISSIONS = [
         count: (P) => P.stats.arbHauls || 0,
         hint: 'Hold it: every 30 s it sends Alloy and Chips home. The Arbiter is the diamond on the minimap.',
         ui: '#minimap' },
+      { kind: 'fetched', n: 3, text: 'Fetch the stranded warbots home', at: 'launchpad',
+        count: (P) => P.stats.fetched || 0,
+        focus: (S) => { const d = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'dropship'); return d ? { e: d, ui: '#sh-sp-fetch' } : null; },
+        hint: 'Select the 3 warbots on the wreck, open the <b>Dropship</b> → <b>Fetch the selected</b>, tap your <b>Launch Pad</b>.',
+        ui: '#sh-sp-fetch, #banner-ok' },
     ],
   },
 

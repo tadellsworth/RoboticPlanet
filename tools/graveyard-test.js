@@ -241,5 +241,34 @@ const HELP = `
   check('The Ring: a rival\'s Shuttle lands a Drop Outpost beside a derelict it can\'t walk to', r2.ordered && r2.down, r2);
 }
 
+// ---- 9. A rival's stranded band (the owner, Nov 29 2026): warbots on a far wreck with nothing there to fight and no
+// walk home are fetched home by its Dropship; with a building of the enemy's on their ground they go for it instead.
+{
+  const c = mk();
+  const r = run(c, `
+    newGame({ seed: 21, mode: 'versus', shape: SH_GRAVE }); quiet();
+    const L1 = getE(S.players[1].lander), P1 = pad(1, L1.x, L1.y), ds = craft(1, 'dropship', P1), hz = homeZone(1);
+    const far = S.grave.hulks.filter((h) => h.kind === 'far').map((h) => mid(h)).find(([i, j]) => S.zone[tIdx(i, j)] >= 0 && S.zone[tIdx(i, j)] !== hz);
+    const at = spot(far[0], far[1], 0, 5, (i, j) => S.zone[tIdx(i, j)] === S.zone[tIdx(far[0], far[1])]), z = S.zone[tIdx(at[0], at[1])];
+    const ws = [];
+    for (let k = 0; k < 4; k++) ws.push(addBot(1, 'warbot', at[0], at[1]));
+    S.time = Math.max(S.time, 1500);
+    const lvl = aiLevel(1), look = () => { S.players[1].stT = -999; aiStranded(1, lvl); };
+    look();
+    const early = !!ds.mission;
+    S.time += AI_STRAND.wait + 1; look();
+    const sent = !!(ds.mission && ds.mission.kind === 'fetch');
+    const home = until(() => ws.filter((u) => !u.dead && !u.ferryWait && botZone(u) === hz).length >= 4 && ds.inside === P1.id, 300);
+    // an enemy Depot on that wreck: the next band goes for it, no Dropship sent
+    const ws2 = [];
+    for (let k = 0; k < 3; k++) ws2.push(addBot(1, 'warbot', at[0], at[1]));
+    const d = spot(at[0], at[1], 3, 8, (i, j) => S.zone[tIdx(i, j)] === z), D = addBuilding(0, 'depot', d[0], d[1], true);
+    look(); S.time += AI_STRAND.wait + 1; look();
+    return { cut: z !== hz, early, sent, home, attack: ws2.every((u) => u.task && u.task.type === 'attack' && u.task.target === D.id), fetch: !!ds.mission };
+  `);
+  check('A rival\'s warbots stranded on a far wreck (nothing to fight, no walk home): its Dropship fetches them home after a wait', r.cut && !r.early && r.sent && r.home, r);
+  check('With an enemy building on their ground they go for it instead, and no Dropship is sent', r.attack && !r.fetch, r);
+}
+
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
 console.log('graveyard: all passed');

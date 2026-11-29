@@ -251,6 +251,7 @@ const game = new Function('sfx', source + `
       end: snapshot().alive, eliminations: (S.log || []).filter((e) => e.k === 'out').map((e) => [e.p + 1, round(e.t)]),
       barracks: [...barracks.values()],
       megastructuresSeized: colonies().map((p) => p.stats.megaSeized || 0), maglevRaids: colonies().map((p) => p.magCuts || 0),
+      fetched: colonies().map((p) => (p.fetched || []).length), // (The Graveyard: Dropship trips that fetched a stranded band, aiStranded)
     };
   };
 `)(() => {});

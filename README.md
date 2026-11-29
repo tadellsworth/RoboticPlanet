@@ -673,7 +673,15 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   there to build it. A rival places its sites only where its Workers get to (`aiWorkersReach`: home, a store or fort of its, or its Workers
   standing there), not where only its warbots stand (a jam squad by the Arbiter), and its derelict grab lands Workers as before. The order
   for the AI is the Cargo Plane's (`u.mission.kind` 'warbot'). With a mouse, robots selected with a Dropship and a right-click on ground do it
-  (`spaceCommand`).
+  (`spaceCommand`). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
+  can walk to its pad (army robots out in the field on other ground: a band stranded on a far wreck), the same order sends it out
+  for them: `u.mission.kind` 'fetch' (`ids`, `px`/`py` the landing tile beside the most of them on one piece of ground, `x`/`y`
+  the spot to land them, `home` when its own pad was tapped). It flies straight there, lowers its ramp and plants a flag at its
+  foot; the robots walk to it and climb aboard within 2.5 tiles (`ferryWait` with `ferry`, as a squad's), six at most, until
+  all are aboard or `SPACE.gather` s pass; then the mission becomes a 'warbot' squad to the spot (landed under a flag as ever),
+  or flies home, where they get out at the pad and go back to their posts (`callBack`). `P.stats.fetched` counts them (The
+  Graveyard mission's last goal). On its panel, **Fetch the selected** (`#sh-sp-fetch`, `fetchSel`) starts the squad pick with
+  the selected robots. No new order: it is the `squad` and `command` orders as before.
 - **Gunship** (`BOTS.gunship`: `war`, 6 rounds of 2 Alloy and 2 Chips, 14 hit points). Army orders, not `army` (it is no warbot: no garrison,
   no march): the `command` order (js/orders.js) hands any craft in the selection to `spaceCommand` first: a rival building tapped → `attack`, a
   rival robot or craft → `hunt`, its own Launch Pad → home, any tile (the void too) → `hold` there (`orderGunships`; the panel's buttons and the
@@ -802,7 +810,14 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   Arbiter first, `aiSearchSpot` leans its Outposts toward the relay, and `aiAir`'s bands and `aiGunTarget`'s Gunships go first for the forts that
   hold it for a rival (`aiArbFort`). A rival's hold is also **jammed** (`aiGraveJam`): a parked Dropship lands its spare warbots (at least
   `jamMin`) beside the relay, within `GRAVE.arb.jam`, once every `jamGap` s while no band of its own is out; once the Arbiter is its own,
-  those squads stand down (home if they can walk there, else free for `aiAir` to send at the nearest enemy building there). For its first
+  those squads stand down (home if they can walk there, else free for `aiAir` to send at the nearest enemy building there).
+  **Stranded bands** (`aiStranded`, `AI_STRAND`; the owner, Nov 29 2026): every `every` (10) s, its army robots out on ground
+  no walk from home reaches that are idle or under a flag that leads nowhere now (not its march's, band's, beach's, an Army
+  Group's, a fresh landing's, nor a jam of a rival's Arbiter) go for the nearest enemy building there (the Command Base first
+  among near ties); with none there (a home hulk still spared counts as none) and no armed foe either, `min` (2) or more
+  that have stood so `wait` (45) s are fetched by a parked Dropship (`orderFetch`): to its band's flag if one is gathering
+  (`P.air`, not yet gone in), else home; ones still loose twice that long with something there to fight (they can't get at
+  it) are fetched too. `P.fetched` logs each trip (for audits; `late-attack-audit.js` reports them as `fetched`). For its first
   `AI_GRAVE.home` s (22 minutes) it attacks, marches on, storms and flies bands at nothing on a rival's home hulk, a human player's
   as much as another rival's (`aiGraveHomeShut` looks only at whose home hulk it is, and a player is
   never held back from theirs; the wrecks and the Arbiter are its war till then; raids, Gunships and its defence go on): the first warbots over the spans took a base still being
@@ -2409,6 +2424,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     them (`ROUTE_ROAD_RAIL`, Route to's weight for a road tile under track, for the player's Route to too). Its robots and convoys keep off the track but at crossings like everyone's
     (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
     cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
+    On a **Long haul** shape (`haulRich`: Long haul, Long Haul 2v2; the owner, Nov 29 2026) it plans for one instead
+    (`AI_RAIL_HAUL`, `aiRailHaul`, `aiRailSaving`): a far cluster counts from `far` (13) tiles (in a straight line) with `works` (3) working
+    buildings, and the route must be `track` (14) tiles or more. It doesn't wait for goods to pile up in storage (in a war
+    they never do: sites and factories draw on every bit, and a first version that saved for the stations in storage never
+    got there): it places both stations at once as High-priority sites (not while `P.homeCall`), lays the track's plan,
+    and for `build` (600) s after keeps back what the track still to be laid costs and its first `AI_RAIL.trains` trains'
+    parts (`P.railSave.need`: `aiAffordable` deducts it for anything but military buildings, and no second of a building
+    that costs Alloy goes up but defences and what it is starved of). Meanwhile its Bot Foundry rests (`P.railRest`) only
+    with a clear lead over its rival's army (`lead`: at least `min` 8, `more` 3 over it and `times` 1.25 it), never
+    under attack, and while it rests the Ammo Plant and Chip Fab rest too with `ammo` (6) Ammo and `chip` (6) Chips in
+    store. The bot-limit check stands. `P.railSave` is checked on load. `tools/rail-audit.js` reports when each colony
+    first saved and first laid a line.
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):
 
   | Distance | Trucks ×6, road | Road Trains ×3, road | Trucks ×6, asphalt | Road Trains ×3, asphalt | Freight Trains ×2, rail |
@@ -5744,6 +5771,15 @@ them.
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
+- **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
+  hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
+  this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
+  (`SAVE_EXACT`): such a save is taken as it is, its land (`S.owner`, worked out afresh it can differ: a tie keeps
+  whoever held a tile), a person's Bot Foundry mode and the Trade Posts' ground not worked out again; an older save
+  still gets those. Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
+  multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
+  Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
+  older Long haul save.
 
 ### Testing
 

@@ -28456,6 +28456,7 @@ function craftLost(u) {
   const M = u.mission;
   if (M && M.kind === 'supply') { const c = getE(M.to), load = u.cargo || M.load; if (c && load && M.phase !== 'back') for (const g in load) bump(c.inc, g, -load[g]); }
   if (M && M.kind === 'tow') { const r = rockById(M.rock); if (r && r.tow === u.id) rockFree(r); }
+  if (M && M.kind === 'fetch' && M.flag) { S.rallies = S.rallies.filter((q) => q.id !== M.flag); for (const v of S.bots) if (!v.dead && v.task && v.task.rally === M.flag) v.task = null; } // (robots coming to it stand down)
   if (M && M.kind === 'outpost' && M.phase === 'load') refundRoad(u.owner, BDEFS.dropost.cost, Math.floor(u.x), Math.floor(u.y)); // (in the air, the kit is lost with it)
   for (const v of S.bots) if (!v.dead && v.task && v.task.type === 'board' && v.task.ferry === u.id) v.task = null;
   u.cargo = null; u.mission = null;
@@ -28501,6 +28502,13 @@ function updateCraft(u, dt) {
     return;
   }
   if (M.phase !== 'load') return;
+  if (M.kind === 'fetch') { // (off at once to the robots it fetches: orderFetch)
+    const t = craftLandSpot(u, M.px, M.py, 2);
+    if (t < 0) { craftAbort(u, 'There is nowhere flat and free to land beside those robots any more: the flight is called off.'); return; }
+    M.phase = 'out'; M.pad = base.id;
+    craftLaunch(u, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, true);
+    return;
+  }
   if (M.kind === 'warbot' || M.kind === 'worker' || M.kind === 'squad') {
     for (const v of S.bots) {
       const w = v.ferryWait;
@@ -28567,7 +28575,7 @@ function craftDown(u) {
     parkCraft(u, b);
     // Anything it still carries goes into the pad (goods it could not deliver).
     if (u.cargo) { for (const g in u.cargo) bump(b.stock, g, u.cargo[g]); u.cargo = null; }
-    if (M) { for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; v.x = b.x + 0.5; v.y = b.y + 0.5; } u.aboard = []; u.mission = null; }
+    if (M) { for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; v.x = b.x + 0.5; v.y = b.y + 0.5; if (M.kind === 'fetch' && isArmy(v)) callBack(v); } u.aboard = []; u.mission = null; } // (fetched home: back to their posts)
     return;
   }
   if (!F.pad && !(M && M.phase === 'out')) { // nowhere to go: it waits on the ground for a pad
@@ -28589,6 +28597,7 @@ function craftGround(u, dt) {
     craftHome(u);
     return;
   }
+  if (M.kind === 'fetch') { fetchGround(u, dt); return; } // (robots to fetch: orderFetch)
   if (M.kind === 'outpost') { // (a Drop Outpost kit: it unfolds beside the Shuttle, which then lifts off for home)
     if (S.time - F.t0 < SPACE.load) return;
     if (!M.done) shuttleOutpostDown(u);
@@ -28698,6 +28707,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
   u.aboard = [];
   if (Array.isArray(ids) && ids.length) {
     const vs = ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].magpod && !BOTS[v.type].crawler && !BOTS[v.type].truck && !BOTS[v.type].siege && !v.ferryWait && !v.dropping && (v.inside ? S.zone[tIdx(getE(v.inside).x, getE(v.inside).y)] : botZone(v)) === zone);
+    if (!vs.length) return orderFetch(owner, u, ids, i, j, inMap(i, j) && S.bAt[tIdx(i, j)] === base.id); // (none can walk to its pad: it flies out to fetch them, home if its pad was tapped)
     vs.sort((a, c) => dist2(a.x, a.y, base.x, base.y) - dist2(c.x, c.y, base.x, base.y));
     for (const v of vs.slice(0, seats)) { board(v); sent++; }
     if (!sent) return 'None of those robots can walk to the Dropship\'s pad.';
@@ -28726,6 +28736,84 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
   }
   u.mission = { kind: mk, x: i, y: j, phase: 'load', since: S.time, n: sent };
   return '';
+}
+
+/** Army robots of `ids` a Dropship can fetch (ones that walk, out in the field: not aboard or inside anything). */
+function fetchable(owner, ids) {
+  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !BOTS[v.type].siege && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
+}
+
+/**
+ * Order Dropship u (parked on its pad) to fetch robots `ids` from ground its pad's robots can't walk to (a band left on
+ * a far wreck: the owner's ask, Nov 29 2026): it flies to them (the most of them on one piece of ground, as many as it
+ * seats), lands beside them, and they walk up its ramp (SPACE.gather s at most); then it lands them at (i, j) under a flag
+ * as for any squad, or with `home` brings them back to its pad. Returns '' or why not.
+ */
+function orderFetch(owner, u, ids, i, j, home) {
+  if (!u || u.dead || u.owner !== owner || u.type !== 'dropship') return 'Pick one of your Dropships.';
+  const b = craftPad(u);
+  if (!b || u.inside !== b.id) return 'The Dropship must be parked on its Launch Pad.';
+  if (u.mission) return 'That Dropship is already on a flight.';
+  const pz = S.zone[tIdx(b.x, b.y)], vs = fetchable(owner, ids || []).filter((v) => botZone(v) !== pz);
+  if (!vs.length) return 'None of those robots can walk to the Dropship\'s pad, or be fetched (it fetches army robots).';
+  // (the ground with the most of them, and on it the ones nearest their middle)
+  const by = new Map();
+  for (const v of vs) (by.get(botZone(v)) || by.set(botZone(v), []).get(botZone(v))).push(v);
+  const group = [...by.values()].sort((a, c) => c.length - a.length || a[0].id - c[0].id)[0];
+  const cx = group.reduce((n, v) => n + v.x, 0) / group.length, cy = group.reduce((n, v) => n + v.y, 0) / group.length;
+  group.sort((a, c) => dist2(a.x, a.y, cx, cy) - dist2(c.x, c.y, cx, cy) || a.id - c.id);
+  const take = group.slice(0, BOTS[u.type].seats), lead = take[0];
+  let t = craftLandSpot(u, Math.floor(cx), Math.floor(cy), 4);
+  if (t < 0) t = craftLandSpot(u, Math.floor(lead.x), Math.floor(lead.y), 6);
+  if (t < 0) return 'Nowhere flat and free to land beside those robots.';
+  if (!home && (!inMap(i, j) || craftLandSpot(u, i, j, 3) < 0)) return 'Nowhere flat and free to land there: pick open ground (no building, slope, bridge or deposit).';
+  u.aboard = [];
+  u.mission = { kind: 'fetch', ids: take.map((v) => v.id), px: t % S.W, py: (t / S.W) | 0, x: home ? b.x : i, y: home ? b.y : j, home: home ? 1 : 0, phase: 'load', since: S.time, n: 0 };
+  return '';
+}
+
+/**
+ * Dropship u on the ground beside the robots it was sent to fetch (craftGround): its ramp comes down, they come to it
+ * under a flag at its foot and climb aboard as they reach it; once all are aboard (or SPACE.gather s have passed) it
+ * lifts off with them, for its pad or the spot it lands them on.
+ */
+function fetchGround(u, dt) {
+  const M = u.mission, F = u.sf;
+  if ((u.ramp || 0) < 1) { u.ramp = Math.min(1, (u.ramp || 0) + dt / SPACE.ramp); return; }
+  const t0 = tIdx(Math.floor(u.x), Math.floor(u.y)), rt = rampTile(t0), at = rt >= 0 ? rt : t0, z = S.zone[at];
+  if (M.phase === 'out') {
+    M.phase = 'pick'; M.t0 = S.time;
+    const r = { id: S.nextId++, owner: u.owner, x: (at % S.W) + 0.5, y: ((at / S.W) | 0) + 0.5 };
+    S.rallies.push(r); M.flag = r.id;
+    let slot = 0;
+    for (const v of fetchable(u.owner, M.ids)) if (botZone(v) === z) { cancelTask(v); v.path = null; v.task = { type: 'hold', rally: r.id, slot: slot++ }; }
+  }
+  if (S.tick % 5 !== u.id % 5) return;
+  const seats = BOTS[u.type].seats, ax = (at % S.W) + 0.5, ay = ((at / S.W) | 0) + 0.5;
+  const left = fetchable(u.owner, M.ids).filter((v) => botZone(v) === z && !(u.aboard || []).includes(v.id));
+  for (const v of left) {
+    if (ferryAboard(u).length >= seats || dist2(v.x, v.y, ax, ay) > 2.5 * 2.5) continue;
+    cancelTask(v); v.path = null; v.task = null; v.vel = 0; v.fight = 0;
+    v.ferryWait = { at: 0, to: 0, landing: 0, ferry: u.id, since: S.time, manual: 1 };
+    v.inside = M.pad || 0; // (aboard: kept out of sight)
+    u.aboard.push(v.id);
+  }
+  const n = ferryAboard(u).length, waiting = fetchable(u.owner, M.ids).some((v) => botZone(v) === z && !u.aboard.includes(v.id));
+  if (waiting && n < seats && S.time - M.t0 < SPACE.gather) return;
+  // Off: the ones that didn't make it stand down where they are.
+  S.rallies = S.rallies.filter((q) => q.id !== M.flag);
+  for (const v of fetchable(u.owner, M.ids)) if (!u.aboard.includes(v.id) && v.task && v.task.rally === M.flag) v.task = null;
+  M.flag = 0;
+  if (!n) { u.mission = null; postMsg(u.owner, 'Nobody came aboard the Dropship: it flies home.', Math.floor(u.x), Math.floor(u.y), 'warn'); return; }
+  M.n = n; M.since = S.time;
+  const st = S.players[u.owner] && S.players[u.owner].stats;
+  if (st) st.fetched = (st.fetched || 0) + n; // (robots fetched: The Graveyard mission's last goal)
+  if (M.home) { M.phase = 'back'; craftHome(u); return; }
+  // (a squad now, flown to the spot it lands them on: craftGround lets them out there)
+  const t = craftLandSpot(u, M.x, M.y, 3);
+  if (t < 0) { M.phase = 'back'; craftHome(u); return; }
+  u.mission = { kind: 'warbot', x: M.x, y: M.y, phase: 'out', since: S.time, n };
+  F.ph = 'up'; F.tx = (t % S.W) + 0.5; F.ty = ((t / S.W) | 0) + 0.5; F.land = true; F.pad = 0; u.ramp = 0;
 }
 
 /** Call craft u back to its pad (a Gunship off its orders, a Shuttle or Dropship before it takes off). */
@@ -28916,7 +29004,7 @@ function spaceCommand(p, ids, s) {
   if (drops.length && rest.length) {
     const i = b ? b.x : s.i, j = b ? b.y : s.j, d = drops.find((u) => !squadBlocked(p, u, i, j));
     const why = d ? orderSquad(p, d, i, j, rest.map((u) => u.id)) : squadBlocked(p, drops[0], i, j);
-    if (why) out.why = why; else out.squad = d.mission.n;
+    if (why) out.why = why; else { out.squad = d.mission.kind === 'fetch' ? d.mission.ids.length : d.mission.n; out.fetch = d.mission.kind === 'fetch' ? 1 : 0; } // (a fetch: the ones it flies out for)
   }
   out.n = out.guns + out.squad + out.caps;
   if (!out.n && !out.why) out.why = drops.length && !rest.length ? 'Pick robots with the Dropship (Shift-click or a box), then tap where to land them.' : 'Tap an enemy, open ground or space for the Gunships, or their Launch Pad to send them home.';

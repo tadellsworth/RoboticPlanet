@@ -1,6 +1,6 @@
 // The rival's railways in an AI-vs-AI Versus game (rail signals, the owner's ask of Nov 29 2026): what each colony built
 // (Rail Stations, track, loops, double track, Signals, Freight Trains), what its trains carried (goods delivered, trips),
-// how long they waited at red signals, how often one gave way to another, collisions, and any train stuck waiting.
+// when it first saved up for a line and first laid one (firstSaved, firstLaid: Long haul), how long they waited at red signals, how often one gave way to another, collisions, and any train stuck waiting.
 // node tools/rail-audit.js MAP SEED MINUTES [difficulty] [git-ref|-] [players] [peace]
 // peace: every rival passive (it builds, grows and defends, never strikes first: P.passive), for an economy left to grow.
 // e.g. node tools/rail-audit.js "Long haul" 11 60 normal
@@ -36,6 +36,12 @@ const run = new Function('sfx', source + `
     while (S.winner < 0 && S.tick < cap) {
       simStep(SIM_STEP);
       if (S.tick % 30 === 0) for (const u of S.bots) if (!u.dead && BOTS[u.type].rail && C[u.owner]) C[u.owner].waitMax = Math.max(C[u.owner].waitMax, u.rwaitT || 0);
+      if (S.tick % 30 === 0) for (const P of S.players) if (C[P.id]) { // (when it first saved up for a line, and first laid one: Long haul, aiRail)
+        if (P.railSave && C[P.id].saved == null) C[P.id].saved = S.time;
+        if (P.rail && C[P.id].laid == null) C[P.id].laid = P.rail.t0;
+        if (P.rail && P.rail.loops > (C[P.id].loops || 0)) C[P.id].loops = P.rail.loops;
+        if (P.rail && P.rail.dbl) C[P.id].dbl = 1;
+      }
     }
     const round = (v) => Math.round(v * 10) / 10;
     return { shape, seed, difficulty, minutes: round(S.time / 60), winner: S.winner < 0 ? null : S.winner + 1, railHits: S.railHits || 0,
@@ -47,6 +53,7 @@ const run = new Function('sfx', source + `
         const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail);
         return { colony: p + 1, stations: S.buildings.filter((b) => !b.dead && b.owner === p && BDEFS[b.type].station && !BDEFS[b.type].terminal).length, track, signals: sigs,
           line: P.rail ? { tiles: P.rail.line.length, loops: P.rail.loops, double: P.rail.dbl, built: round(P.rail.t0 / 60), lastWait: P.rail.lastWait ?? null, yard: (getE(P.rail.a) || {}).yardStatus || '', ordered: ((getE(P.rail.a) || {}).yard || {}).freight || 0 } : null,
+          firstSaved: C[p].saved == null ? null : round(C[p].saved / 60), firstLaid: C[p].laid == null ? null : round(C[p].laid / 60), loopsMax: C[p].loops || 0, doubled: !!C[p].dbl,
           trains: trains.length, goodsByTrain: C[p].goods, trips: C[p].trips, goodsPerMin: P.rail ? round(C[p].goods / Math.max(1, (S.time - P.rail.t0) / 60)) : 0,
           waitedPerTrainMin: trains.length && P.rail ? round((P.railWait || 0) / trains.length / Math.max(1, (S.time - P.rail.t0) / 60)) : 0, gaveWay: C[p].gave,
           maxWait: round(C[p].waitMax), stuckNow: trains.filter((u) => (u.rwaitT || 0) > 30).length };
