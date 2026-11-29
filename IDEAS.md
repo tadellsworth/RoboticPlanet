@@ -37,6 +37,7 @@ Calls left for the owner:
   anyway and running flat. Recommended as is: a road or a Fuel Station nearer brings one, and Call a builder still sends
   one by hand. If you'd rather a full Worker always went in the end, that's a one-line change in `walkPick`.
 - **Paving, crates and a Ramp site keep their old picks** (paving already checks its walk back, `paveShort`).
+
 ## Saves are the game exactly (fixed Nov 29 2026: what was found, calls made)
 
 A multiplayer catch-up or rejoin loads the host's save on another device, so a loaded game must hash (`hashState`) as

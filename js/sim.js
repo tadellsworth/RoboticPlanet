@@ -2121,7 +2121,7 @@ function moveDirect(u, x, y, dt, cap) {
  * (The owner approved it, Nov 29 2026: Workers ran flat walking the long way round mountains to the nearest job.)
  */
 const WALK_JOB = { spare: 4, full: 90, cap: 400, tiles: 40000, passTiles: 160000 };
-let _walkBack = { tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { tick: -1, goal: -1 };
+let _walkBack = { S: null, tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { S: null, tick: -1, goal: -1 }; // (this tick's only: S and the tick)
 function walkPick(p, idle, ks, goal, budget) {
   const lineBest = (ok) => {
     let best = -1, bd = Infinity;
@@ -2175,7 +2175,7 @@ function walkPick(p, idle, ks, goal, budget) {
   if (back < 0) back = Infinity;
   if (!won) won = decide();
   if (won) {
-    _walkBack = { tick: S.tick, id: won.u.id, goal, bat: won.top && back < Infinity ? Math.round(won.rate * back * 10) / 10 : 0 };
+    _walkBack = { S, tick: S.tick, id: won.u.id, goal, bat: won.top && back < Infinity ? Math.round(won.rate * back * 10) / 10 : 0 };
     return won.k;
   }
   // The nearest that could do it on a full charge goes to charge first (idle, it tops up only beside a charger), and
@@ -2190,13 +2190,13 @@ function walkPick(p, idle, ks, goal, budget) {
   // (and back) for all of them (the site says so: walkFar).
   if (seen >= WALK_JOB.tiles || budget.tiles <= 0) return lineBest((u, d) => !((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)));
   if (info.some((c) => !c.top)) return lineBest((u) => !canTopUp(u));
-  _walkFar = { tick: S.tick, goal };
+  _walkFar = { S, tick: S.tick, goal };
   return -1;
 }
 /** Did walkPick just find job tile `goal` past a charge's walk and back for every Worker it could send? */
-function walkTooFar(goal) { return _walkFar.tick === S.tick && _walkFar.goal === goal; }
+function walkTooFar(goal) { return _walkFar.S === S && _walkFar.tick === S.tick && _walkFar.goal === goal; }
 /** The charge worker u needs to walk back from the job at tile `goal` it was just given (walkPick), or 0. */
-function walkBack(u, goal) { const B = _walkBack; return B.tick === S.tick && B.id === u.id && B.goal === goal ? B.bat : 0; }
+function walkBack(u, goal) { const B = _walkBack; return B.S === S && B.tick === S.tick && B.id === u.id && B.goal === goal ? B.bat : 0; }
 
 function dispatch(p) {
   railPlan(p);
