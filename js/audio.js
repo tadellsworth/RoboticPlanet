@@ -246,7 +246,7 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
   touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, brakes: 1, clack: 0.05, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
   launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, rocket: 0.12, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
-  bombhit: 0.12, howitzerhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, bombfall: 0.15, incoming: 0.3, nukefall: 3,
+  bombhit: 0.12, howitzerhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
   planefall: 0.3, blimpfall: 0.3, aircrash: 0.3, aircrashnear: 0.3,
   flame: 0.45, shieldhit: 0.08, shieldbreak: 0.3, arc: 0.12, rail: 0.18, railcharge: 0.3,
   lancecharge: 2, lancefire: 1, domehit: 0.12, domefall: 1, citychime: 2.5, cityclock: 3,
@@ -265,7 +265,7 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
  * screen, a missile's roar further.)
  */
 const BLAST_SIZE = {
-  flak: 0.4, shellhit: 0.55, botboom: 0.6, collapse: 0.9, boom: 1, howitzerhit: 1.1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
+  flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, howitzerhit: 1.1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
   bombfall: 0.9, incoming: 1.2, nukefall: 3.2, nukelaunch: 2.8, // (a nuclear missile lifting off: heard far off)
   planefall: 0.9, blimpfall: 0.9, aircrash: 1.5, aircrashnear: 0.9, // (an aircraft shot down: its fall heard only on screen, its crash further off by those it concerns)
   flame: 0.5, shieldhit: 0.45, shieldbreak: 0.6, arc: 0.5, rail: 0.6, railcharge: 0.4, // (heard only on screen)
@@ -673,6 +673,14 @@ function sfx(name, dest, y, dur) {
     case 'missilehit': blast(D, { size: 1.8, far, gain: 0.8, deep: true }); duckMusic(0.4, 1.6); break;
     case 'fireball': blast(D, { size: 1.3, far, gain: 0.6, fire: true }); duckMusic(0.5, 1.2); break;
     case 'botboom': blast(D, { size: 0.6, far, gain: 0.4 }); break; // (a robot blowing up)
+    case 'trainhit': { // (a Freight Train running into something on the track: a crunch of metal, a clang, the brakes)
+      blast(D, { size: 0.5, far, gain: 0.3 });
+      _noise(0.25, 0.08, { type: 'bandpass', freq: 1600, to: 700, q: 1.2, dest: D });
+      const f = 140 + Math.random() * 40;
+      _tone(f, 0.5, 'triangle', 0.05, f * 0.8, 0.02, D); _tone(f * 2.6, 0.3, 'sine', 0.02, null, 0.02, D);
+      _noise(0.9, 0.02, { type: 'bandpass', freq: 3600, to: 3000, q: 8, attack: 0.05, delay: 0.1, dest: D });
+      break;
+    }
     case 'collapse': rubble(D, far); break;
     case 'deepsurge': {
       const tier = clamp(dur || 1, 1, 3), f = [0, 63, 51, 42][tier], tail = 1.1 + 0.35 * tier;

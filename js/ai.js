@@ -476,6 +476,7 @@ function aiThink(p) {
     aiRopeway(p, maxSites);
     aiMaglev(p, me, lander);
     aiMassDriver(p, me, lander);
+    aiRail(p, me, lander);
   }
   // Warbots can't fight without Ammo: in a war, once the opening is done, an Ammo Plant comes
   // first, its site is never given up, and the Foundry rests so the Alloy reaches it.
@@ -2602,6 +2603,177 @@ function aiMaglev(p, me, lander) {
       return;
     }
   }
+}
+
+/**
+ * Rail (the owner's standing ask: the rival uses what the player has, and uses it well). From AI_RAIL.from s (Normal and
+ * up), a rival with a far working cluster (a Depot or Outpost AI_RAIL.far tiles or more from its Command Base, on the
+ * same ground, AI_RAIL.works working buildings round it, no station or Maglev Terminal there) and the goods for it to
+ * spare builds a line: a Rail Station 2 to 5 tiles from its Command Base beside one of its roads (its Haulers serve
+ * it), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route to's search (pathRoute, with a Ramp at each one-level cliff) and
+ * AI_RAIL.trains Freight Trains at the home station's yard (railPlan stocks the far station). Then it watches the line
+ * (P.railWait: seconds its trains spent held at red signals): when they wait more than AI_RAIL.waitLoop seconds a minute
+ * a train, it lays a passing loop beside the line (the straight stretch furthest from its stations and loops, AI_RAIL.loopLen
+ * tiles), up to AI_RAIL.loops; still waiting with those, it doubles the line (track beside every straight stretch, and
+ * a Signal every AI_RAIL.sigGap tiles of each) and runs up to AI_RAIL.most trains; waiting little, it adds a train while
+ * the far station has goods for one. One line; lost, it tries again after AI_RAIL.retry s. Checked every AI_RAIL.every s.
+ */
+const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { cement: 30, alloy: 10, chip: 6 }, trains: 2, most: 5,
+  loopLen: 7, loops: 2, waitLoop: 8, sigGap: 10, retry: 300 };
+function aiRail(p, me, lander) {
+  const P = S.players[p], A = AI_RAIL;
+  if (S.difficulty === 'easy' || S.time < A.from || aiBan(p, 'station') || botBanned(p, 'freight') || S.time - (P.lastRail || -999) < A.every) return;
+  P.lastRail = S.time;
+  const L = P.rail;
+  if (L) { aiRailRun(p, L, me); return; }
+  if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
+  const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
+  // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
+  let best = null, bs = -Infinity;
+  for (const d of me) {
+    if (!d.built || (d.type !== 'depot' && d.type !== 'outpost') || S.zone[tIdx(d.x, d.y)] !== hz) continue;
+    const dl = dist(d.x, d.y, lander.x, lander.y);
+    if (dl < A.far || dl > A.maxLen * 0.8) continue;
+    if (me.some((s) => (BDEFS[s.type].station || BDEFS[s.type].magterm) && dist(s.x, s.y, d.x, d.y) <= 8)) continue;
+    const works = me.filter((c) => c.built && BDEFS[c.type].out && !BDEFS[c.type].store && dist(c.x, c.y, d.x, d.y) <= 8).length;
+    if (works < A.works) continue;
+    const sc = works * 4 + dl;
+    if (sc > bs) { bs = sc; best = d; }
+  }
+  if (!best) return;
+  // A station spot touching each end (as near the other end as can be), and the track between them.
+  const spots = (b, to) => {
+    const out = [];
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = b.x + di, j = b.y + dj;
+      if (!inMap(i, j) || !canPlace(p, 'station', i, j, true).ok || wouldBlock(tIdx(i, j))) continue;
+      out.push([i, j, dist(i, j, to.x, to.y)]);
+    }
+    return out.sort((a, c) => a[2] - c[2] || a[1] - c[1] || a[0] - c[0]);
+  };
+  // (Nothing may touch the Command Base: the home station goes 2 to 5 tiles from it, beside one of its roads so its
+  // Haulers serve it, on the side toward the far end.)
+  const hs = [];
+  for (let j = lander.y - 5; j <= lander.y + 5; j++) for (let i = lander.x - 5; i <= lander.x + 5; i++) {
+    const dl = dist(i, j, lander.x, lander.y);
+    if (dl < 2 || dl > 5 || !inMap(i, j) || !canPlace(p, 'station', i, j, true).ok || wouldBlock(tIdx(i, j))) continue;
+    const road = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)] && wayOwner(tIdx(i + di, j + dj)) === p);
+    if (road) hs.push([i, j, dist(i, j, best.x, best.y) + dl]);
+  }
+  hs.sort((a, c) => a[2] - c[2] || a[1] - c[1] || a[0] - c[0]);
+  const fs = spots(best, lander);
+  if (!hs.length || !fs.length) return;
+  let plan = null;
+  for (const [hi, hj] of hs.slice(0, 2)) {
+    for (const [fi, fj] of fs.slice(0, 2)) {
+      const r = pathRoute(p, 'rail', [tIdx(hi, hj)], tIdx(fi, fj));
+      if (!r.tiles || r.tiles.length > A.maxLen) continue;
+      plan = { hi, hj, fi, fj, tiles: r.tiles.filter((t) => t !== tIdx(hi, hj) && t !== tIdx(fi, fj)) };
+      break;
+    }
+    if (plan) break;
+  }
+  if (!plan) return;
+  const n = plan.tiles.filter((t) => !S.rail[t]).length, c = BDEFS.station.cost;
+  const need = { cement: 2 * c.cement + n * RAIL_COST.cement * 1.6 + A.spare.cement, alloy: 2 * c.alloy + n * RAIL_COST.alloy * 1.6 + A.trains * 5 + A.spare.alloy, chip: A.trains * 5 + A.spare.chip };
+  for (const g in need) if ((have[g] || 0) < need[g]) return;
+  const a = placeSite(p, 'station', plan.hi, plan.hj), b = placeSite(p, 'station', plan.fi, plan.fj);
+  if (!a || a.ok === false || !b || b.ok === false) return;
+  aiLayTrack(p, plan.tiles);
+  P.rail = { a: S.bAt[tIdx(plan.hi, plan.hj)], b: S.bAt[tIdx(plan.fi, plan.fj)], line: plan.tiles, t0: S.time, loops: 0, dbl: 0, w0: P.railWait || 0, wt: S.time };
+}
+
+/** Rival p lays track on `tiles` (in order: a route's), with a Ramp at each one-level cliff the way climbs. */
+function aiLayTrack(p, tiles) {
+  const W = S.W;
+  for (let k = 1; k < tiles.length; k++) {
+    const q = tiles[k - 1], t = tiles[k];
+    if (Math.abs((q % W) - (t % W)) + Math.abs(((q / W) | 0) - ((t / W) | 0)) !== 1 || canStep(q, t) || stepPlan(q, t)) continue;
+    if (S.terrain[q] !== T_GROUND || S.terrain[t] !== T_GROUND || Math.abs(S.elev[q] - S.elev[t]) !== 1) continue;
+    const r = [t, q].find((u) => !S.rail[u] && canPlace(p, 'ramp', u % W, (u / W) | 0).ok);
+    if (r !== undefined) placeSite(p, 'ramp', r % W, (r / W) | 0, null, true);
+  }
+  for (const t of tiles) if (!S.bAt[t] || getE(S.bAt[t]).type === 'ramp') queueRail(p, t);
+  settlePlans();
+}
+
+/** Rival p's line L, once a minute or so: its trains, and a loop, double track and Signals where its trains wait. */
+function aiRailRun(p, L, me) {
+  const P = S.players[p], A = AI_RAIL, a = getE(L.a), b = getE(L.b);
+  if (!a || a.dead || a.owner !== p || !b || b.dead || b.owner !== p) { P.rail = null; P.railRetry = S.time + A.retry; return; }
+  // Track that didn't go down (something built in the way since): planned again where it can be.
+  if (!a.built || !b.built) return;
+  const gaps = L.line.filter((t) => !S.rail[t] && !wayPlanBy('railPlan', t, p));
+  if (gaps.length) { for (const t of gaps) if (!railBlocked(p, t)) queueRail(p, t); return; }
+  if (L.line.some((t) => !S.rail[t])) return; // (still being paid for)
+  const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, ordered = (a.yard && a.yard.freight) || 0;
+  // How long its trains waited at red signals, a train and a minute, since the last look.
+  const span = S.time - L.wt;
+  if (span < 55 && trains) { if (trains + ordered < A.trains) orderAtYard(a, 'freight', A.trains - trains - ordered); return; }
+  const waited = trains ? ((P.railWait || 0) - L.w0) / trains / (span / 60) : 0;
+  L.w0 = P.railWait || 0; L.wt = S.time;
+  L.lastWait = Math.round(waited * 10) / 10;
+  const want = L.dbl ? A.most : L.loops ? A.trains + L.loops : A.trains;
+  if (L.sigs && L.sigs.length) { // (double track's Signals, where its track is down)
+    L.sigs = L.sigs.filter((t) => !(S.sig && S.sig[t] !== undefined) && (S.rail[t] ? toggleSignal(p, t) !== '' && !railBlocks().junc[t] && !railBlocks().plat[t] : !!S.railPlan[t]));
+    if (!L.sigs.length) delete L.sigs;
+  }
+  if (waited > A.waitLoop) {
+    if (L.loops < A.loops) { if (aiRailLoop(p, L, false)) L.loops++; return; }
+    if (!L.dbl) { if (aiRailLoop(p, L, true)) L.dbl = 1; return; }
+  } else if (trains + ordered < want && (b.stock && sumValues(b.stock) >= RAIL_MIN_LOAD * 2 || trains < A.trains)) orderAtYard(a, 'freight', 1);
+}
+
+/**
+ * Rival p's track beside its line L (railBeside: a line beside a line joins it only at its ends): one passing loop
+ * (AI_RAIL.loopLen tiles beside the straight stretch furthest from its stations and loops), or with `double` beside
+ * every straight stretch it can, and a Signal every AI_RAIL.sigGap tiles along both lines. True if any was laid.
+ */
+function aiRailLoop(p, L, double) {
+  const W = S.W, A = AI_RAIL, line = L.line, at = (i, j) => (inMap(i, j) ? tIdx(i, j) : -1);
+  // The straight stretches of the line: [from, to] indices into it, at least two tiles beyond the loop's ends.
+  const runs = [];
+  let s = 0;
+  const dirOf = (k) => line[k + 1] - line[k];
+  for (let k = 1; k < line.length - 1; k++) if (dirOf(k) !== dirOf(k - 1)) { if (k - s >= 4) runs.push([s, k]); s = k; }
+  if (line.length - 1 - s >= 4) runs.push([s, line.length - 1]);
+  const free = (t) => t >= 0 && !S.rail[t] && !S.bAt[t] && !S.road[t] && !S.railPlan[t] && S.terrain[t] === T_GROUND && !railBlocked(p, t);
+  const options = [];
+  for (const [r0, r1] of runs) {
+    const d = dirOf(r0), horiz = Math.abs(d) === 1;
+    for (const side of [1, -1]) {
+      const off = horiz ? side * W : side; // (across the line)
+      const len = double ? r1 - r0 - 1 : A.loopLen;
+      for (let k0 = r0 + 1; k0 + len <= r1; k0 += double ? len : 1) {
+        const tiles = [];
+        let ok = true;
+        for (let k = k0; k < k0 + len && ok; k++) {
+          const m = line[k], i = m % W, j = (m / W) | 0, c = horiz ? at(i, j + side) : at(i + side, j);
+          const far = horiz ? at(i, j + 2 * side) : at(i + 2 * side, j);
+          if (!free(c) || (far >= 0 && S.rail[far]) || Math.abs(S.elev[c] - S.elev[m]) > 0 || !canStep(c, m)) ok = false;
+          else tiles.push(c);
+        }
+        if (!ok || tiles.length < 4) continue;
+        // (Its ends must be ends: no track carrying on beyond them on that side.)
+        const e0 = line[k0 - 1] + off, e1 = line[k0 + len] + off;
+        if ((e0 >= 0 && e0 < W * S.H && S.rail[e0]) || (e1 >= 0 && e1 < W * S.H && S.rail[e1])) continue;
+        const mid = k0 + len / 2, gap = Math.min(mid, line.length - 1 - mid, ...(L.at || []).map((x) => Math.abs(x - mid)));
+        options.push({ tiles, mid, sc: gap, off });
+      }
+    }
+  }
+  if (!options.length) return false;
+  options.sort((x, y) => y.sc - x.sc || x.mid - y.mid);
+  const take = double ? options.filter((o, k) => !options.slice(0, k).some((q) => q.tiles.some((t) => o.tiles.includes(t) || Math.abs(t - o.tiles[0]) <= W + 1))) : [options[0]];
+  let n = 0;
+  for (const o of take) {
+    for (const t of o.tiles) if (!queueRail(p, t)) n++;
+    (L.at || (L.at = [])).push(o.mid);
+    // (Signals along both lines, put up once the track is down: aiRailRun.)
+    if (double) for (let k = A.sigGap; k < o.tiles.length - 2; k += A.sigGap) (L.sigs || (L.sigs = [])).push(o.tiles[k], o.tiles[k] - o.off);
+  }
+  settlePlans();
+  return n > 0;
 }
 
 /**

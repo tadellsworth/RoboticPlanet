@@ -2992,9 +2992,70 @@ function drawPipeRings(ctx, ox, oy, z, inView) {
   }
 }
 
+/** A signal lamp: a lit disc (green or red) with a glow at dusk and night; `on` false draws it dark. */
+function signalLamp(ctx, x, y, r, color, on) {
+  ctx.fillStyle = on ? color : 'rgba(60,62,70,0.9)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  const night = TOD.active ? TOD.state.lights : 0;
+  if (!on || night < 0.02) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+  g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.55 * night;
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Rail signals (code-drawn, like traffic lights): a post with a red and a green lamp where a section of track begins
+ * (sim.js, railBlocks): on the track tile before each junction, facing it; on each Rail Station's platform; and on
+ * every Signal the player put up (a white band on its post). The lamp is red while a train holds the section
+ * beyond (railState: on it, or claimed by one coming), green otherwise; lit at dusk and night.
+ */
+function drawRailSignals(ctx, ox, oy, z, inView) {
+  if (!S.rail || typeof railBlocks !== 'function') return;
+  const B = railBlocks(), W = S.W;
+  if (!R.sigs || R.sigs.key !== B.key || R.sigs.of !== S) {
+    const list = [];
+    for (const t of B.tiles) {
+      if (B.junc[t]) continue;
+      const own = S.sig && S.sig[t] !== undefined;
+      for (const n of railNbrs(t)) {
+        if (!B.junc[n] || (Math.abs(n - t) !== 1 && Math.abs(n - t) !== W)) continue;
+        list.push({ t, n, k: 0 }); // (facing the junction it guards)
+      }
+      if (B.plat[t] || own) {
+        const nb = railNbrs(t).filter((n) => Math.abs(n - t) === 1 || Math.abs(n - t) === W);
+        list.push({ t, n: nb.length ? nb[0] : t + 1, k: own ? 2 : 1 });
+      }
+    }
+    R.sigs = { key: B.key, of: S, list };
+  }
+  const st = typeof RS !== 'undefined' && RS.of === S ? RS : null;
+  for (const g of R.sigs.list) {
+    const i = g.t % W, j = (g.t / W) | 0;
+    if (!inView(i, j, 1)) continue;
+    const di = (g.n % W) - i, dj = ((g.n / W) | 0) - j, beyond = g.k ? B.blk[g.t] : B.blk[g.n];
+    const red = !!(st && st.occ.has(beyond));
+    // On the right-hand side of the track, at the edge it faces (the side a driver keeps to: keepRight).
+    const cx = ox + (i + 0.5 + di * 0.32 - dj * 0.36) * z, cy = oy + (j + 0.5 + dj * 0.32 + di * 0.36) * z;
+    const r = Math.max(1.4, z * 0.055);
+    ctx.fillStyle = 'rgba(30,32,38,0.85)';
+    ctx.fillRect(cx - r * 0.35, cy - r * 0.2, r * 0.7, r * 3.2); // (the post)
+    if (g.k === 2) { ctx.fillStyle = '#f2f2ea'; ctx.fillRect(cx - r * 0.45, cy + r * 1.6, r * 0.9, r * 0.6); }
+    ctx.fillStyle = 'rgba(20,22,28,0.95)';
+    roundRect(ctx, cx - r * 1.3, cy - r * 3.4, r * 2.6, r * 4.4, r * 0.9); ctx.fill(); // (the head)
+    signalLamp(ctx, cx, cy - r * 2.3, r * 0.85, '#ff4b4b', red);
+    signalLamp(ctx, cx, cy - r * 0.1, r * 0.85, '#3dff8a', !red);
+  }
+}
+
 /**
  * Level crossings (the art's): barriers down and red lamps flashing while a train is near, up
- * otherwise. Drawn every frame over the map.
+ * otherwise; a green lamp lit while the road may cross (a traffic light for the road: railRed).
+ * Drawn every frame over the map.
  */
 function drawCrossingGates(ctx, ox, oy, z, inView) {
   if (!ART['rail-barrier-up']) return;
@@ -3013,6 +3074,14 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
     withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
     if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
     ctx.restore();
+    // The road's light, on two corners: green to cross, red (flashing with the art's lamps) while a train comes.
+    const r = Math.max(1.4, z * 0.05);
+    for (const [a, b] of q ? [[0.1, 0.1], [0.9, 0.9]] : [[0.9, 0.1], [0.1, 0.9]]) {
+      const lx = x + a * z, ly = y + b * z;
+      ctx.fillStyle = 'rgba(20,22,28,0.9)';
+      ctx.beginPath(); ctx.arc(lx, ly, r * 1.5, 0, Math.PI * 2); ctx.fill();
+      signalLamp(ctx, lx, ly, r, near ? '#ff4b4b' : '#3dff8a', !near || Math.sin(R.time * 9) > -0.6);
+    }
   }
 }
 
@@ -7446,6 +7515,7 @@ function render(dtReal) {
   drawViaducts(ctx, ox, oy, z);
   drawMaglevShadows(ctx, ox, oy, z); // (the Maglev guideways' shadows, on the ground)
   drawCrossingGates(ctx, ox, oy, z, inView);
+  drawRailSignals(ctx, ox, oy, z, inView);
   drawPipeRings(ctx, ox, oy, z, inView);
 
   // Placement overlay
@@ -7463,6 +7533,17 @@ function render(dtReal) {
     const lightsMode = typeof UI !== 'undefined' && UI.roadMode === 'lights';
     const rampMode = typeof UI !== 'undefined' && UI.roadMode === 'ramp';
     const paveMode = typeof UI !== 'undefined' && UI.roadMode === 'pave';
+    // Paths → Signals: each section of track tinted a colour of its own (one train to a section: railBlocks).
+    if (typeof UI !== 'undefined' && UI.roadMode === 'signal' && S.rail && typeof railBlocks === 'function') {
+      const B = railBlocks();
+      for (const t of B.tiles) {
+        const i = t % S.W, j = (t / S.W) | 0;
+        if (!inView(i, j, 1)) continue;
+        const b = B.blk[t], hue = (b * 137.5) % 360;
+        ctx.fillStyle = B.junc[t] ? 'rgba(255,255,255,0.28)' : `hsla(${hue.toFixed(0)},85%,60%,0.32)`;
+        ctx.fillRect(ox + i * z + z * 0.08, oy + j * z + z * 0.08, z * 0.84, z * 0.84);
+      }
+    }
     if (rampMode) {
       // Where a Ramp can go: the foot or top of a one-level cliff (refreshed every couple of seconds).
       if (!R.overlay || R.overlay.type !== 'ramp' || R.time - R.overlay.at > 2) refreshOverlay('ramp');

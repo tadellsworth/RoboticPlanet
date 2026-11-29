@@ -428,6 +428,23 @@ const MASSDRIVER = { min: 12, max: 50, kitClaim: 3, kitBuild: 20, full: 64, good
 const RAIL_COST = { cement: 1.5, alloy: 0.25 }; // mostly Cement (sleepers and ballast): Alloy is too scarce for a long line to cost a bar a tile
 const RAIL_MIN_LOAD = 10;
 /*
+ * Rail signals (sim.js: railTick, trainAhead, railJams): one train to a section of track (railBlocks, world.js).
+ * tail: tiles behind its locomotive a train's wagons stand on; look: tiles past its braking distance it claims the
+ * sections ahead; zone: tiles ahead (in sections it holds) a level crossing shows red; yield: seconds two trains wait
+ * on each other before one gives way (backs into a loop or a station); room: tiles off the other's way it backs to;
+ * giveUp: seconds a train waits with no way through before it drops its job; release: seconds at most it waits aside;
+ * keepRight: what running on the left-hand track of a double line adds to a route (a tile = 1); busy: what a tile
+ * under a train standing still adds; walk: what a tile of track (off a road) adds to a robot's route on foot (it crosses
+ * track, but keeps off it lengthways).
+ * Collisions (railHit): what a train takes for each robot or vehicle it hits on the track (a share of its 30 health;
+ * armour takes 60% of it, TRAIN_ARMOR), by size: hit.light a Worker, Hauler or the like, hit.bot a warbot, hit.heavy a
+ * Bulwark, Torch or siege gun, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
+ * stop seconds).
+ */
+const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2,
+  hit: { light: 1.5, bot: 4, heavy: 7, truck: 9, big: 16 }, stop: 2.5 };
+const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), back to storage when taken down
+/*
  * Rail logistics. A Rail Station stocks itself (its Auto supply, on unless it's switched off on its panel),
  * once a Freight Train runs on its track. A far station (one further from the Command Base than another
  * station on its track) keeps what the buildings round it need: those within STATION_REACH tiles of it,
