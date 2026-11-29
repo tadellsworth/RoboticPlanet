@@ -1,6 +1,7 @@
 // One computer-only Versus game with a chosen doctrine on each side, for the doctrine and snowball audit and the
 // investment payback measurements in docs/economy-balance-audit.md.
-// node tools/doctrine-audit.js MAP SEED DOCTRINE1 DOCTRINE2 MINUTES [git-ref]
+// node tools/doctrine-audit.js MAP SEED DOCTRINE1 DOCTRINE2 MINUTES [git-ref|-] [difficulty]
+//   (difficulty: easy, medium, normal (the default), hard, warlord: both colonies play at it)
 //   (doctrines: balanced, turtle, raider, rusher, tycoon; colony 1 gets DOCTRINE1, colony 2 DOCTRINE2)
 // Prints one JSON line: the winner and time, and every 5 minutes each colony's buildings, army and goods made (in
 // raw-material units, see VALUE), so an early lead can be checked against the result. `payback` gives each production
@@ -10,10 +11,11 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const [shape, seedArg, d1, d2, minutesArg, ref] = process.argv.slice(2);
+const [shape, seedArg, d1, d2, minutesArg, refArg, difficulty = 'normal'] = process.argv.slice(2);
+const ref = refArg === '-' ? null : refArg;
 const seed = Number(seedArg), minutes = Number(minutesArg);
 if (!shape || !Number.isInteger(seed) || !d1 || !d2 || !Number.isFinite(minutes) || minutes <= 0) {
-  throw new Error('Use: node tools/doctrine-audit.js MAP SEED DOCTRINE1 DOCTRINE2 MINUTES [git-ref]');
+  throw new Error('Use: node tools/doctrine-audit.js MAP SEED DOCTRINE1 DOCTRINE2 MINUTES [git-ref|-] [difficulty]');
 }
 const root = path.join(__dirname, '..');
 const read = (file) => ref ? execFileSync('git', ['show', ref + ':' + file], { cwd: root, encoding: 'utf8', maxBuffer: 4e6 }) :
@@ -21,11 +23,12 @@ const read = (file) => ref ? execFileSync('git', ['show', ref + ':' + file], { c
 const modules = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((name) => read('js/' + name + '.js')).join('\n');
 const game = new Function('sfx', source + `
-  return ({ shape, seed, d1, d2, minutes }) => {
+  return ({ shape, seed, d1, d2, minutes, difficulty }) => {
     const shapeId = SHAPE_PRESETS.findIndex((p) => p.name.toLowerCase() === shape.toLowerCase());
     if (shapeId < 0) throw new Error('Unknown map ' + shape);
     if (!isDoctrine(d1) || !isDoctrine(d2)) throw new Error('Unknown doctrine');
-    newGame({ shape: shapeId, seed, players: 2, humans: [], mode: 'versus', difficulty: 'normal', style: 'balanced',
+    if (!DIFFICULTY[difficulty]) throw new Error('Unknown difficulty ' + difficulty);
+    newGame({ shape: shapeId, seed, players: 2, humans: [], mode: 'versus', difficulty, style: 'balanced',
       nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture' });
     S.watch = true;
     // Colony 1 is always a Steward in a computer-only game (newGame): set both doctrines here, with the Architect's
@@ -72,4 +75,4 @@ const game = new Function('sfx', source + `
     return { shape, seed, doctrines: [d1, d2], winner: S.winner < 0 ? null : S.winner + 1, time: round(S.time), points, end: look(), payback };
   };
 `)(() => {});
-console.log(JSON.stringify({ ref: ref || 'working tree', ...game({ shape, seed, d1, d2, minutes }) }));
+console.log(JSON.stringify({ ref: ref || 'working tree', ...game({ shape, seed, d1, d2, minutes, difficulty }) }));
