@@ -188,7 +188,49 @@ encroach", not one you dodge a few armies of and then creep up on. Commander and
 - **Pressure** (`aiQuiet`): from 25 minutes, 4 quiet minutes and its raid keeps one warbot home, not two.
 - **Cement**: no Cement, 12 Stone in store, every Cement Works working: another (3 at most). Late in these games the
   Armory and every site stood "Waiting for Cement" with 20 to 30 Stone in store.
-RELENT_NUMBERS
+- **A Settler late in a long war** (the coordinator's extra item, after Workers chose jobs by the walk): Standard 7 at
+  Settler went undecided at 75. Both Settlers ran one Smelter each the whole game (an Easy rival never had the "chain
+  too thin" rule, `AI_THIN`, which needs the opening only Pioneer and up make), Ore piling up by it, Foundries "Waiting
+  for Alloy" or "Chip", armies of 5 to 18 armed that never pulled apart. Now from `AI_THIN.easy` (30 minutes) a Settler
+  widens its chain too, and its finishing march also goes with twice the enemy's army and two more when the enemy has
+  under three quarters of its buildings (`AI_EASY_FINISH.ahead`). Standard 7 Settler: undecided at 75 → colony 1 at 54.2
+  (its finishing march with 10). The other Settler games of the set (main at f77239f → after): 3 colony 1 at 25.65 →
+  the same; 11 colony 2 at 26.07 → the same; 21 colony 1 at 29.47 → the same; 25 colony 1 at 43.68 → 40.99.
+**Measured** against main at f77239f (Workers by the walk; the rival's rail and Dropship fetch in), the final code 8ba0f53.
+*Squeezed rival* (Long haul as the owner's game, colony 1 an AI working 1.6 times as fast, rival Warlord, 70-minute cap):
+seed 11: lost at 48.5 → undecided at 70, the rival's attacks, marches, raids and sallies every 10 minutes from minute 25
+1 / 2 / 0 → 6 / 5 / 3 / 1 / 0, its Ore mined 89 / 18 / 4 → 72 / 64 / 28 / 37 / 12, its army at 30 / 40 minutes 19 / 4
+(the player's 15 / 26) → 28 / 16 (12 / 32), and 12 / 4 / 0 at 50 / 60 / 70 (16 / 35 / 30): it wore down in the end; seed 817697: the rival won at 54.8 → lost at
+55.5, as long a game, 5.4 → 5.2 moves every 10 minutes after 25; seed 3: lost at 17.8 → the same (over before the
+changes start); 7: won at 27.0 → won at 21.4; 21: lost at 8.0 → the same; 25: lost at 23.1 → 20.1. Before the merge
+(main at 6af9e55 and 7389171) the same changes took seed 3 from a loss at 65.9 (28.2 on 7389171) to undecided at 70, the
+rival ahead at the end, and seed 11 from the 40-minute standoff (army 3 to 7, one raid) to a fight lost at 51.2.
+*The 27-game set*: of the games the changes can touch (the eleven Commander and Warlord games and the five Settler
+games; Pioneer and Colonist play as before, checked on Standard 7 Colonist and 21 Pioneer, the same to the second) every
+winner is the same but Standard 7 Settler (undecided → colony 1 at 54.2): undecided 1 → 0. Times that moved: Long haul 11
+Warlord 23.06 → 20.95, Standard 25 Commander 30.4 → 28.5, Standard 21 Warlord 18.3 → 20.2, Standard 25 Settler 43.7 → 41.0.
+*Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): against the Warden colony 1 at 15.99 → the same; the Salvager 5.69 → the same; the Architect 5.39 → the same;
+the Herald colony 2 at 20.54 → 20.81 (Warlord wars there end before the 15 minutes these changes start at; `tools/doctrine-audit.js`
+takes a difficulty now).
+*The owner's save* (`tools/ai-relentless-test.js`): the Deep Core site comes down at once, its 40 Alloy and 4 Chips back
+in store; with the warbots for it the rival marches on the Outpost at its one gateway (the Ore lies 30 rows past it),
+never the Ore Outposts beyond, which would be islands in the player's land; a sally meets 3 at its gates, not 30. With
+the player idle, 15 minutes: its Bot Foundry stands again 8 minutes in and its land grows 330 → 677 tiles, but it mines no
+Ore (all of it lies past the player's Outposts) and its Fuel runs dry: its army stays at 8. Handed to a rival AI the
+player's side won in 12.2 minutes before and 3.9 after: both by the surrender rule (20 buildings left of its peak,
+against four times its strength), not a capture, and both sides play by the new rules there.
+*Tried and dropped*: calling home a march outnumbered at its flag (`aiLosing`): the band was shot down on the way home
+(seed 817697 lost at 33.5 with it, 55.5 without). Holding marches back while the enemy's whole army is half as big again
+as its own: 817697 lost at 37.3.
+Calls for the owner:
+- **Should a Commander or Warlord surrender at all** while it still has a Foundry and an army? The surrender rule ends
+  the owner's save in 4 to 12 minutes whatever it does. Recommended: not before it has lost its Foundry or its army.
+- **Fuel is the next wall**: late in these Long haul games every Fuel Station of a squeezed rival is dry and half its
+  robots wait to charge (one Bio Farm for 40 robots; it buys Fuel only with no Fuel source at all). Worth a pass.
+- **A Trade Post past its walk** (49 tiles in the owner's save) is still out of reach; a breakout to a Trade Post's
+  ground was not built (only to Ore and Crystal).
+- The breakout fires in the owner's save and the test, not in the six squeezed games (free Ore was always within its walk
+  there): its numbers (4 free deposits, 33 tiles, 24 Ore in a ring) are a guess.
 
 ## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
 
