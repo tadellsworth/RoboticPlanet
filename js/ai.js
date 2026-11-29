@@ -1467,6 +1467,7 @@ function aiThink(p) {
     const def = BDEFS[b.type];
     let score = (def.mil ? 12 : 0) + (b.type === 'lander' ? (S.victory === 'uplinks' ? 5 : 25) : 0) - dist(b.x, b.y, lander.x, lander.y) * 0.4 - b.garrison.length * 2;
     if (b.owner === domFoe && b.built && def.mil && def.terr && b.type !== 'lander') score += 30;
+    if (aiRetake(p, b)) score += AI_RETAKE.score; // (a fort of ours just captured: back before its new owner digs in)
     // A fallen teammate's Command Base, held by the enemy: taken back, they're back in the game (FALLEN). First of all.
     if (b.type === 'lander' && b.was !== undefined && b.was !== p && isDown(b.was) && allies(p, b.was)) score += 40;
     // Short of Crystal: a fort whose land holds Crystal is worth more (taken, its land and the clusters on it are ours).
@@ -4401,7 +4402,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
     // enough to finish it.)
     const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), avail = sp.n, g = needAt(b, at, sp);
-    const sc = g + dist(b.x, b.y, lander.x, lander.y) * 0.15 - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
+    const sc = g + dist(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
     if (sc >= bs && sc >= hs) continue;
     const n = pushing ? Math.min(30, avail) : Math.min(crushing ? 30 : 22, crushing ? avail : avail - 2, Math.max(14, g + 2)); // (a Warden's push: all it can gather)
     if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; } }
@@ -5670,6 +5671,15 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
  * (three times the cost and a margin; once its trains have been shot at, just the margin). Checked every half
  * minute or so.
  */
+/**
+ * A fort rival p held that the enemy captured in the last AI_RETAKE.secs seconds (b.takenFrom, b.takenAt:
+ * captureBuilding): Hard and Warlord rivals go for it first, while it stands at the 40% armor it changed hands with and
+ * its new garrison is small (a bonus of AI_RETAKE.score to an attack's choice, AI_RETAKE.march off a march's cost). The
+ * owner (Nov 29 2026): a hard rival should make every push cost something, not sit and wait to be overrun.
+ */
+const AI_RETAKE = { secs: 300, score: 20, march: 6 };
+function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e9) < AI_RETAKE.secs && diffAtLeast('hard'); }
+
 /** Uplinks: whether fort b's ring takes in an Uplink its owner holds. */
 function holdsUplink(b) {
   const r = BDEFS[b.type].terr;

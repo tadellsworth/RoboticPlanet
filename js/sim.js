@@ -8891,6 +8891,7 @@ function captureBuilding(b, by) {
   // their orders (releaseBotsFrom calls off only the owner's), and a Gate's road stays the defender's.
   if (def.mil) {
     noteLost(b, by); // (the game's story: see S.log)
+    b.takenFrom = old; b.takenAt = S.time; // (a Hard or Warlord rival goes to take it back while it's weak: aiRetake)
     b.owner = by; b.tgt = 0; clearFocus(b); // (a Keep's cannon was tracking its new owner's warbots; nor does it keep its old owner's aim)
     if (b.type === 'outpost' || b.type === 'keep') S.roadVer = (S.roadVer || 0) + 1; // (the road through it changes hands: see roadNet)
   }
@@ -23545,6 +23546,7 @@ function hashState() {
     if (b.gatherWait) { int(b.gshyN || 0); num(b.shyAt); num(b.gatherWait); } // (its gatherers too: GATHER_SHY)
     if (b.alT) { num(b.alT); int(b.alId || 0); } // (a Murmur nest's alarm: nestAlarm)
     if (b.was !== undefined || b.hRet) { int(b.was ?? -1); num(b.hRet || 0); int(b.hBy ?? -1); } // (a fallen colony's: FALLEN)
+    if (b.takenFrom !== undefined) { int(b.takenFrom); num(b.takenAt); } // (a fort captured: whose it was, and when, aiRetake)
     if (b.tf) { str(b.tf.k); int(b.tf.to); } // (an Earthworks site's job: TERRA)
     if (b.cpT) num(b.cpT); // (a Composter's batch: SOIL)
     if (b.wpN) int(b.wpN); // (a Water Pump's reach: IRR)
