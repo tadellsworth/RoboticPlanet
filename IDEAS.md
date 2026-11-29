@@ -7,6 +7,37 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Workers choose jobs by the walk (built Nov 29 2026, as the owner approved)
+
+Workers (yours and the rival's) took the straight-line-nearest job with charge 30 plus half a point a straight tile, so
+one just over a ridge walked the long way round and ran flat. Now a site, a building to run or a repair goes to the
+idle Worker with the shortest real walk (`walkTimes`, js/path.js: round cliffs and water, roads five times quicker) that
+has the charge to walk there and on to the nearest charger it could use; the walk-nearest that could on a full charge
+goes to charge first; a site out of everyone's reach says *too far to walk to and back on a charge*; a builder or
+repairer heads back with the walk's charge left (`task.back`, saved and hashed). Searched afresh each dispatch pass from
+the job's tile, bounded (a full charge's walk, 40000 tiles a search, 160000 a pass), nothing cached: the same on every
+machine. Haulers already rank by their planned route's time (`cargoPickupTime`) and were not running flat (0 to 1 in
+the measurements below), so they are left as they were. README "Batteries", How to play, the guide, the Recharge
+mission's intro; `tools/walk-dispatch-test.js`.
+**Measured.** The test's ridge (a site 4 tiles over it, ~147 s' walk round): before, the Worker over the ridge went, ran
+to 0 and built it at 212 s; after, the one 10 tiles down its own side went and built it at 29 s, nobody below 50%. One
+Worker at 60% with the far site first in the queue: before it went there (down to 15%); after it built the near one,
+charged, then the far one, never below 28%. Huge, 4 rivals, rough 4, 10 minutes: 37.5 → 36.8 ms a tick, dispatch 5.0 →
+4.9 ms a tick (the same). The owner's Long haul save, 15 minutes, player idle: the rival's Workers 18 → 18 before and
+after (none lost); the batteries that hit 0 are Workers staffing buildings with no Fuel to be had and ones turned away
+from dry Fuel Stations, the same kind in both (6 events before, 8 after), none out on a walk to a far job.
+**The 27-game set** (main at 6af9e55 → 85e8078): colony 1 / colony 2 / undecided 19 / 8 / 0 → 15 / 11 / 1, median 20.7
+→ 23.1 minutes, mean 22.6 → 24.8 (decided games); every game changed (any change to dispatch reshuffles these computer
+games), Standard 7 Settler went undecided at 75. The colonies' economies are the same on average: buildings 26.6 → 26.8
+at 10 minutes and 36.5 → 36.4 at 20, army 8.2 → 7.9 and 11.2 → 10.9. **Doctrine games** (Standard 25, the Architect
+against each, both ways, 40 minutes): 6 undecided → 3; the Raider still wins both against the Architect, the Tycoon and
+Turtle split, the Rusher won both before and splits now.
+Calls left for the owner:
+- **A site past everyone's walk and back on a charge is left waiting** (it says why) rather than a full Worker going
+  anyway and running flat. Recommended as is: a road or a Fuel Station nearer brings one, and Call a builder still sends
+  one by hand. If you'd rather a full Worker always went in the end, that's a one-line change in `walkPick`.
+- **Paving, crates and a Ramp site keep their old picks** (paving already checks its walk back, `paveShort`).
+
 ## Saves are the game exactly (fixed Nov 29 2026: what was found, calls made)
 
 A multiplayer catch-up or rejoin loads the host's save on another device, so a loaded game must hash (`hashState`) as
@@ -128,9 +159,8 @@ same winners. (A first version held Settlers to the walk too: Standard 21 and 11
 push spot stood on a shelf only the enemy's side reaches.) Long haul Warlord with colony 1 holding from minute 25 (seeds 3,
 7, 21): undecided at 75 → colony 2 at 23.2; 24.7 → 20.1; 9.1 → 12.4 (most end before the hold).
 Calls made, for the owner:
-- **The limits** (26 / 34 / 38 tiles' walk) are a guess from this save and the set; Workers still pick jobs by straight
-  line (`dispatch`: charge 30 plus half the straight distance), for you as for the rival, so a long winding walk can still
-  run one flat. Should Workers' job choice use the real walk too (it would change your Workers' habits)?
+- **The limits** (26 / 34 / 38 tiles' walk) are a guess from this save and the set. Workers' job choice now uses the real
+  walk too, for you as for the rival (the owner approved it: "Workers choose jobs by the walk", above).
 - **Settlers keep the plain rules** (no walk limit); Commander and Warlord alone hold their push to it and retake forts.
 Open (not done, for the relentless brief): a squeezed rival with no Ore and no Trade Post in reach still has nothing to
 build an army from; it doesn't yet fight its way out to Ore (a march aimed at the nearest Ore-bearing fort of yours), nor

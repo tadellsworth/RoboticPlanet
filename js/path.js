@@ -281,3 +281,71 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   path.reverse();
   return path;
 }
+
+/*
+ * Walking time, for choosing who takes a job (dispatch: a site to build, a building to run). A Worker used to be
+ * picked by the straight line, so the nearest one across a mountain walked the long way round and ran flat. Now
+ * dispatch asks walkTimes how long each candidate's walk really is, and the walk on from the job to the nearest place
+ * it can charge, and sends the nearest by walk that has the charge for both (see walkPick in sim.js).
+ *
+ * walkTimes searches outward from tile `goal` (Dijkstra, the cheapest first): `visit(t, s)` is called once for each
+ * tile reached, in order, with s the seconds a Worker (at WORKER_SPEED, no research) takes to walk from t to the
+ * goal: road at its surface's speed, off road at OFFROAD_SLOW, slower over resources, ramps and fords; round cliffs
+ * and water as robots walk (canStep), never along an Express lane, and through no building but the goal and those a
+ * road runs through (an Outpost, a Gate, a Viaduct, a Ropeway: their links too). Another building is the end of a
+ * walk: visited (a Worker inside it, a Fuel Station), never walked through. The search stops when visit says true,
+ * past `cap` seconds or after `maxTiles` tiles; it returns how many tiles it looked at. Nothing is kept between calls,
+ * so it is the same on every machine in a multiplayer game.
+ */
+const _wj = { n: 0, g: null, stamp: null, closed: null, gen: 0, heap: new MinHeap() };
+function walkPace(t) {
+  const r = S.road[t];
+  if (r) return PAVE[S.pave[t] === 3 ? 2 : S.pave[t] || 1].speed;
+  if (S.bAt[t]) return passTile(t) ? PAVE[throughPave(t)].speed : 1;
+  if (S.ramp[t]) return OFFROAD_SLOW * SLOPE_SPEED;
+  if (S.ford && S.ford[t] && S.terrain[t] === T_WATER) return OFFROAD_SLOW * FORD_SLOW;
+  return OFFROAD_SLOW * (S.res[t] ? 0.75 : 1);
+}
+function walkTimes(goal, who, cap, maxTiles, visit) {
+  const W = S.W, H = S.H, N = W * H;
+  if (_wj.n !== N) { _wj.n = N; _wj.g = new Float32Array(N); _wj.stamp = new Uint32Array(N); _wj.closed = new Uint32Array(N); _wj.gen = 0; }
+  const gen = ++_wj.gen, g = _wj.g, stamp = _wj.stamp, closed = _wj.closed, heap = _wj.heap, fld = S.fld || null;
+  heap.clear();
+  g[goal] = 0; stamp[goal] = gen; heap.push(goal, 0);
+  const inv = 1 / WORKER_SPEED;
+  const reach = (cur, nt, s) => {
+    if (closed[nt] === gen || s > cap) return;
+    if (stamp[nt] !== gen || s < g[nt]) { stamp[nt] = gen; g[nt] = s; heap.push(nt, s); }
+  };
+  let seen = 0;
+  while (heap.size) {
+    const cur = heap.pop();
+    if (closed[cur] === gen) continue;
+    closed[cur] = gen;
+    if (visit(cur, g[cur]) || ++seen >= maxTiles) break;
+    if (cur !== goal && S.bAt[cur] && !passTile(cur, who)) continue; // (the end of a walk: not walked through)
+    const ci = cur % W, cj = (cur / W) | 0, pc = 1 / walkPace(cur), gc = g[cur];
+    for (let d = 0; d < 8; d++) {
+      const dir = _DIRS[d], ni = ci + dir[0], nj = cj + dir[1];
+      if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+      const nt = nj * W + ni;
+      if (closed[nt] === gen || !walkable(nt) || (fld && fld[nt] === 3)) continue;
+      if (S.road[nt] >= 2 && S.pave[nt] === 3 && dir[0] * ROAD_DIRS[S.road[nt]][0] + dir[1] * ROAD_DIRS[S.road[nt]][1] !== 0) continue;
+      if (dir[2] > 1) {
+        if (S.road[cur] || S.road[nt]) continue;
+        const a = cj * W + ni, b = nj * W + ci, e = S.elev[cur];
+        if (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || S.terrain[nt] !== T_GROUND || S.terrain[cur] !== T_GROUND) continue;
+        if (S.bAt[a] || S.bAt[b] || S.elev[nt] !== e || S.elev[a] !== e || S.elev[b] !== e) continue;
+      } else if (!canStep(cur, nt)) continue;
+      reach(cur, nt, gc + dir[2] * 0.5 * (pc + 1 / walkPace(nt)) * inv);
+    }
+    if (S.bAt[cur]) {
+      const v = viaLink(cur), r = ropeLink(cur);
+      for (const nt of [v, r]) if (nt >= 0 && passTile(nt, who)) {
+        const ni = nt % W, nj = (nt / W) | 0, L = nt === v ? Math.abs(ni - ci) + Math.abs(nj - cj) : Math.sqrt((ni - ci) ** 2 + (nj - cj) ** 2);
+        reach(cur, nt, gc + (L * inv) / PAVE[1].speed);
+      }
+    }
+  }
+  return seen;
+}
