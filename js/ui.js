@@ -3530,7 +3530,7 @@ function onMapCommand(i, j, wx, wy, done) {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || where, 'warn'); return; }
     if (r.kind === 'craft') { // (spacecraft: spaceCommand)
       sfx('order'); addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#d9c8ff' });
-      toast([r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there` : ''].filter(Boolean).join('; ') + '.', 'info');
+      toast([r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to fetch ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' home' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
       if (done) done();
       refreshSelection();
       return;
