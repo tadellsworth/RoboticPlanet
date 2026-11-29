@@ -7,6 +7,49 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "Rail signals, double track and level crossings"; `tools/rail-signals-test.js`,
+`tools/rail-audit.js`): one train to a section of track (sections end at junctions, platforms and Signals; a single
+line between junctions carries trains one way at a time); track dragged beside track is a second line joined at its
+ends (passing loops, double track), trains keep right; trains that meet nose to nose sort it out (one backs into a
+loop, siding or station and lets the other by); Paths → Signals (Shift+N, 1 Alloy); level crossings are traffic
+lights with barriers; robots and vehicles left on the track are wrecked and the train damaged by their size. A Missions
+goal in Iron Road teaches loops and crossings. Old saves load: their track gets its automatic signals.
+**Throughput** (54-tile line, trains shuttling between its two ends, trips a minute for 2 / 4 / 6 trains): before, when
+trains ran through each other, 7.2 / 14.4 / 21.6 on any track; now single track 3.6 / 3.6 / 3.6, two passing loops
+5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
+**The 27-game set** (75-minute cap): before (main at f6694e6) 18 / 8 / 1, median 22.9 minutes, mean 22.2; after the
+same, every game the same winner at the same second (no rival builds a line in them, and no track means no change).
+**The rival's railway** (`aiRail`): in the war-paced AI-vs-AI games it never builds one (it never has a far busy
+cluster and the Alloy for it before the war is decided), so the set is untouched by it. With both rivals passive
+(`tools/rail-audit.js ... peace`, Long haul, Colonist, 70 minutes): seed 11, colony 2 builds a 40-tile line at 24
+minutes and runs 3 trains on it (250 goods by train, 5.5 a minute; 1.4 s a minute waited at red a train; it gave way 3
+times, longest wait 51 s, none stuck, no collisions); seeds 3 and 7, no line (no far busy cluster, or a colony at its
+bot limit, which now keeps it from starting one: it had built lines it couldn't put a train on). Before the rival's
+track was kept off roads lengthways, its trains ran over 44 of its own robots in one game
+(track laid along its road: traffic drove on the line); now none. Its loops and double track were checked only in a
+set-up game (`rail-signals-test.js` section 10): its trains never waited enough in these games to need a loop.
+Calls made, for the owner to confirm or change:
+- **Section granularity:** junction tiles, each platform tile and each Signal start a section; a long line with no
+  Signal is one section (one train on it at a time). Trains claim sections within braking distance and 4 tiles.
+- **A branch running into a double track joins both lines** there (a crossover); a one-tile gap in one line makes a
+  crossover. Three tracks side by side join like a ladder: only double track is supported.
+- **Head-on:** after 2 s of two trains waiting on each other, the one with the shorter way off the other's route
+  backs off (4 tiles clear, or into a station of its own), waits until the other has passed (60 s at most) and goes on.
+  A train held 45 s on the track drops its job; in a station it waits as long as it takes, the trains there leaving
+  one way in the order they began to wait.
+- **Collision damage** (of a Freight Train's 30 health): Worker or Hauler 1.5, warbot 4, Bulwark, Torch or siege gun
+  7, Freight Truck or Tanker 9, Road Train or Crawler 16 and a 2.5 s stop; armour takes 60%. Wild creatures and
+  aircraft aren't hit. Trains don't brake for what's on the track.
+- **Crossings** show red about 2.4 s before a train at full speed (10 tiles, in sections it holds); a robot already on
+  the track carries on off it and never queues to a stop on it. Robots on foot pay 2 a tile to walk along track, so
+  they cross it rather than follow it; Route to (and the rival) pay 6 a road tile to lay track along a road.
+- **Signal piece:** 1 Alloy, refunded; not on a junction or platform tile (they have their own).
+- **The rival** builds rail only with goods to spare (the stations, the track's Alloy, 30% of its Cement, 10 Cement,
+  12 Alloy and 4 Chips more), never saving up for it. Should it save up on Long haul maps?
+- Signals and crossing lamps are drawn in code (ART_GUIDE has a brief should they become art).
+
 ## The Barracks (built Nov 29 2026: calls made, open questions for the owner)
 
 Built as the owner approved (README, "The Barracks"; `tools/barracks-test.js`): a cheap hall for 25 army robots (6 Cement,
@@ -190,8 +233,25 @@ follow-up (the owner: "fix all 3"; the review's "Follow-up" section has the numb
   Easy rival keeps one warbot in each of a dozen Outposts and draws its march from the spares near the flag only, too few
   for the guns round colony 2's Command Base. Tried: letting a crushing Easy rival march on its rival's nearest fort when
   the base is too well gunned, and draw on every garrison from 30 minutes (as a storm does): it marched at 54 minutes,
-  lost its 14 warbots to the guns, and the game ended at 79.7 instead of 83; not kept. Whether an Easy rival should get
-  the dead-planet finish that Medium and up have is the owner's call.
+  lost its 14 warbots to the guns, and the game ended at 79.7 instead of 83; not kept.
+  **Done (the owner approved a gentler finish, Nov 28 2026): an Easy rival's finishing march** (`aiEasyFinish`,
+  `AI_EASY_FINISH`). From 50 minutes, with 2.5 times the rival's army and four more armed (ten at least), it gathers its
+  spares and its forts' last warbots and marches on the rival's least-defended building: what it takes, plus twice the
+  fire of any gun reaching the band's real way there (`findPath`) or the flag, so it keeps out of gun reach unless it far
+  outnumbers the guns; once that is down, the flag moves on to the next one the band can take from there (`aiEasyRoll`),
+  and the band comes home after 4 minutes with nothing new, leaving crates be. Two things seen while building it: a band
+  sent at a far Crystal Tap walked round the far side of the map past the Keep (a straight line said the way was clear,
+  so the real path is checked now), and a band called home went back for crates under the Keep and was shot down a few at
+  a time (`RECALL_NO_LOOT` on the way home now). Tried and dropped: going out by day only (the Murmur's night) kept the
+  band home on the one evening it could have won. Standard 11, Settler (on today's main colony 1 has 11 to 18 warbots to
+  colony 2's 2 to 5 from minute 50): it takes the Minigun Nest and an Outpost at 53, the Keep at 55.6 and the Command
+  Base at 58.4, **colony 1 wins at 58.4** (undecided at 75 before). The 27-game set (75-minute cap), on main at 836dc8d:
+  before 19 / 7 / 1, median 22.3, mean 22.3; after 20 / 7 / 0, median 22.3, mean 21.7. Only Standard 11, Settler moved
+  (every other game is the same to the tick: no other Settler game reaches 50 minutes, and nothing changes for Pioneer
+  and up). Merged with the Barracks (main at 2b52e94: 18 / 8 / 1, median 22.9, mean 22.2) the five Settler games were run
+  again before and after and are as above (Standard 11 undecided before, colony 1 at 58.4 after; the other four the same
+  to the second), so the set there is 19 / 8 / 0, median 22.9, mean 21.6. How to play (How rivals fight), the guide and
+  README describe it.
 - **One-sided measurements.** `tools/late-attack-audit.js` holds colony 1 only; the seed that showed the Warlord
   collapse now plays out differently (the attacker wins at 15½ minutes), so each fix is checked with its own test,
   and the holds were compared over several seeds instead.
@@ -387,6 +447,28 @@ Open questions:
   to span again (13 to 22 against the 35 a span and the Cement Works' reserve take), and neither side's army can reach the
   other's base on foot; tried and not kept: Dropship bands that go with an even army after 35 minutes (both seeds still
   undecided). Whether the Graveyard's home hulks should hold more Stone (or Viaducts cost less Cement here) is the owner's call.
+  **Done (the owner: more Stone on the home hulks, Nov 28 2026):** `GRAVE.stone` is 600, twice `HOME_STONE` (graveMap tops
+  each home hulk up to it: 240 Stone on the deck became 480 at every size). Same sweep (Medium, Normal, Capture, seeds 1 to
+  12, 75-minute cap), on today's main: before P0 6, P1 4, 2 undecided (seeds 1 and 5), decided games 22.5 to 39.3 (median
+  31.0); with 450 Stone P0 7, P1 4, seed 5 still undecided, median 26.7 (the extra Stone went into a faster build-up and
+  was gone by 55 minutes); with 600, kept: P0 3, P1 8, 1 undecided, 24.7 to 68.4 (median 32.6), **seeds 1 and 5 decided**
+  (P1 at 53.3 and 55.6), the home hulks still hold Stone at 55 minutes, and Cement stays near 40. Seed 2 runs out the clock
+  instead, two even armies (39 against 37 from 40 minutes on, both with Cement): not a Stone stall. The split leans to P1
+  in this one run; the starting-places swap above showed each seed's winner often flips, so that is likely noise, to
+  watch. Run again once merged with the Barracks (main at 2b52e94, which changes these games): before P0 7, P1 1, 4
+  undecided (seeds 1, 2, 7 and 8), decided games 23.4 to 60.2 (median 30.2); after P0 6, P1 4, 2 undecided (seeds 5 and 6),
+  25.1 to 56.7 (median 35.8). Seed 1 is decided (P0 at 37.9) but seed 5 now runs out the clock (P1 with 25 to 33 warbots
+  against 3 from 40 to 55 minutes, twelve of them on P0's home hulk standing by a Launch Pad they took, never going for
+  its bare Command Base: a Dropship band's leftovers again, not Stone). Fewer stalls and a fairer split there, and no
+  faster. map-symmetry and map-audit pass.
+  **Seen on seed 5 before the change, still open:** each side had a Dropship band stranded on the other's far wreck (11 of
+  colony 1's warbots, 6 of colony 2's), with nothing there to attack and no way home on foot (`aiAirEnd` frees them to
+  attack what is there, and there is nothing), for the last 35 minutes. A Dropship that fetches a stranded band home would
+  free a third of an army; not built here.
+- **The 22-minute grace on a home hulk applies to a human player too** (`AI_GRAVE.home`, `aiGraveHomeShut`; the owner kept
+  it as it is, Nov 28 2026): for its first 22 minutes no rival attacks, marches on, storms or flies a band at anything on
+  a rival's home hulk, a human player's included. It binds the rivals only: a player may go for a rival's home hulk at any
+  time. How to play (The Graveyard), the guide and README say so.
 - Capital ships (the canvas's Tender and Line) and The Void Fleet: built in phase 3 (above).
 
 ## Space expansion, phase 1 (built Nov 27 2026: calls made, open questions for the owner)

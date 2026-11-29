@@ -388,6 +388,12 @@ const ORDERS = {
    * called off, and a plain junction gets a (planned) light. A light where an overpass can't go (a T-junction: only
    * three roads) comes down instead, and why comes back. What happened comes back for the banner.
    */
+  /** A rail Signal on track tile (i, j) put up or taken down (Paths → Signals): { why, on } (why: '' if done). */
+  railSignal(p, i, j) {
+    if (!inMap(i | 0, j | 0)) return { why: 'Outside the map.' };
+    const t = tIdx(i | 0, j | 0), why = toggleSignal(p, t);
+    return { why, on: !!(S.sig && S.sig[t] !== undefined) };
+  },
   junction(p, i, j) {
     if (!inMap(i, j)) return { what: 'none' };
     const t = tIdx(i, j), P = junPlanAt(t);

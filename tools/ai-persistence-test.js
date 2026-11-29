@@ -18,6 +18,9 @@
 // And one found after them (Standard 11, Settler, Nov 28 2026):
 //  8. A rival's robots shot down in its own core (by its Command Base, no enemy gun in reach) leave no danger mark, so
 //     its Workers still pave, build and mend there (dangerHome); out in the field, or under a gun, they do as before.
+//  9. An Easy rival's finishing march (aiEasyFinish, the owner's call of Nov 28 2026): late, far ahead, it gathers every
+//     garrison's spares and goes for the rival's least-defended building, not one guns cover; once that is down the flag
+//     moves on (aiEasyRoll), and with nothing it can take the band comes home leaving crates be.
 // node tools/ai-persistence-test.js
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -319,6 +322,42 @@ const run = () => new Function('assert', 'sfx', code + `
     civ(base.x + 3, base.y, { type: 'pave', tile: tIdx(base.x - 2, base.y + 2) });
     out.paveMark = P.danger.length;
   }
+  // 9) An Easy rival's finishing march.
+  {
+    duel('easy');
+    const p = 1, enemy = 0, P = S.players[p], lvl = aiLevel(p);
+    for (const u of S.bots) if (!u.dead && isArmy(u)) killBot(u);
+    const home = getE(P.lander), eb = getE(S.players[enemy].lander), from = { x: home.x + 0.5, y: home.y + 0.5 };
+    out.easyBare = (aiEasyPick(p, lvl, enemy, from, 12, 0) || { b: {} }).b.type;
+    // Pulse Turrets round the enemy Command Base, and a bare Outpost of its out toward us.
+    let placed = 0;
+    for (let r = 2; r <= 6 && placed < 4; r++) for (let y = eb.y - r; y <= eb.y + r && placed < 4; y++) for (let x = eb.x - r; x <= eb.x + r && placed < 4; x++) {
+      if (!inMap(x, y) || Math.max(Math.abs(x - eb.x), Math.abs(y - eb.y)) !== r || !canPlace(enemy, 'turret', x, y, true).ok) continue;
+      addBuilding(enemy, 'turret', x, y, true).stock.ammo = 20; placed++;
+    }
+    let post = null, pd = Infinity;
+    for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
+      const d = dist(x, y, eb.x, eb.y);
+      if (d < 12 || d > 18 || calmAt(x + 0.5, y + 0.5) || !canPlace(enemy, 'outpost', x, y, true).ok || dist(x, y, home.x, home.y) >= pd) continue;
+      pd = dist(x, y, home.x, home.y); post = { x, y };
+    }
+    post = addBuilding(enemy, 'outpost', post.x, post.y, true);
+    const guns = aiGuards(enemy, 0, 0, 1e4, null).filter((e) => aiDefReach(e.b));
+    out.easyPostCovered = guns.some((e) => dist(e.b.x, e.b.y, post.x, post.y) <= aiDefReach(e.b) + 4);
+    out.easyGuns = placed;
+    out.easyPick = (aiEasyPick(p, lvl, enemy, from, 12, 0) || { b: {} }).b.type;
+    out.easyFew = aiEasyPick(p, lvl, enemy, from, 3, 0);
+    // The march itself: twelve warbots in its Command Base go (the base keeps one), at the Outpost.
+    for (let k = 0; k < 12; k++) enterBuilding(addBot(p, 'warbot', home.x, home.y), home);
+    S.time = 3100;
+    out.easySent = aiEasyFinish(p, lvl, enemy);
+    const r = rallyById(P.march);
+    out.easyMarch = { n: rallyMembers(r.id).length, first: getE(r.first).type, kept: home.garrison.length, fin: P.easyFin === r.id };
+    // Taken: with nothing else it can take from there (the base under the guns), the band comes home and leaves crates be.
+    destroyBuilding(post, true);
+    aiEasyRoll(p, lvl, enemy, r);
+    out.easyHome = { flag: !!rallyById(r.id), march: P.march, noLoot: rallyMembers(r.id).length === 0 && S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && u.noLoot > S.time).length };
+  }
   out.hash = hashState();
   return out;
 `)(assert, () => {});
@@ -386,4 +425,13 @@ assert.equal(a.corePave, false, 'so its roads there are still paved');
 assert.equal(a.fieldMark, 1, 'out in the field it does, as before');
 assert.equal(a.gunMark, 1, 'and in the core under an enemy gun too, loaded or not');
 assert.equal(a.paveMark, 0, 'nor where it was going, in the core');
-console.log('Rival persistence: loaded Smelters finish, depleted marches go, two clocks, unsafe stalled sites give way, workers pass the guards\' ring and back off, roads go round guns, triage keeps its Haulers, and a raid leaves no mark on its own core.');
+// 9) An Easy rival's finishing march
+assert.equal(a.easyBare, 'lander', 'with no guns about, the bare Command Base is the one to take');
+assert.equal(a.easyGuns, 4);
+assert.equal(a.easyPostCovered, false, 'the Outpost stands out of the guns\' reach');
+assert.equal(a.easyPick, 'outpost', 'with the base under four guns, the bare Outpost first');
+assert.equal(a.easyFew, null, 'three warbots are too few for anything');
+assert.equal(a.easySent, true, 'twelve in the garrisons march');
+assert.deepEqual(a.easyMarch, { n: 11, first: 'outpost', kept: 1, fin: true }, 'all but the base\'s one, at the Outpost');
+assert.deepEqual(a.easyHome, { flag: false, march: 0, noLoot: 11 }, 'nothing more it can take: home, leaving crates be');
+console.log('Rival persistence: loaded Smelters finish, depleted marches go, two clocks, unsafe stalled sites give way, workers pass the guards\' ring and back off, roads go round guns, triage keeps its Haulers, a raid leaves no mark on its own core, and an Easy rival finishes a beaten rival.');

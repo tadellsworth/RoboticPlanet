@@ -476,6 +476,7 @@ function aiThink(p) {
     aiRopeway(p, maxSites);
     aiMaglev(p, me, lander);
     aiMassDriver(p, me, lander);
+    aiRail(p, me, lander);
   }
   // Warbots can't fight without Ammo: in a war, once the opening is done, an Ammo Plant comes
   // first, its site is never given up, and the Foundry rests so the Alloy reaches it.
@@ -1525,7 +1526,9 @@ function aiThink(p) {
   if (P.massFor && S.time > P.massFor.until) P.massFor = null;
   if (st.push) aiPush(p, lvl, army, enemyArmy);
   const pushing = P.pushOn > S.time; // (a Warden's push: it marches then with all it can gather, see aiPush)
-  if ((pushing || army >= lvl.threshold * 2 || finish) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
+  // An Easy rival far ahead late in the game: its gentler finishing march (aiEasyFinish).
+  const easyFin = !smart && S.time >= AI_EASY_FINISH.at && ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * AI_EASY_FINISH.lead + AI_EASY_FINISH.plus);
+  if ((pushing || army >= lvl.threshold * 2 || finish || easyFin) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
     let tgt = null, bd = Infinity;
     const enemyBase = getE(S.players[enemy].lander);
     // Uplinks: the nearest fort holding one of the enemy's Uplinks comes first, even ahead of a crushed rival's Command Base.
@@ -1536,6 +1539,7 @@ function aiThink(p) {
     }
     if (tgt) { /* (an Uplink fort) */ }
     else if (smart) { if (aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish)) return; }
+    else if (easyFin) { if (aiEasyFinish(p, lvl, enemy)) return; }
     else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy && !aiGraveHomeShut(enemyBase)) tgt = enemyBase;
     else for (const b of S.buildings) {
       if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || BDEFS[b.type].barracks || aiGraveHomeShut(b)) continue; // (not a Barracks: no land to take)
@@ -1560,9 +1564,13 @@ function aiThink(p) {
       } else if (spot && avail >= need - guns) P.shieldWant = S.time; // (held back by the guns there)
     }
   }
-  // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm.)
+  // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm; an Easy rival's finishing
+  // band moves on from what it took, aiEasyRoll.)
   const march = P.march && rallyById(P.march);
-  if (march && !(P.stormOn && P.stormOn.id === P.march) && S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0)) {
+  if (march && P.easyFin === march.id) {
+    if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
+    else aiEasyRoll(p, lvl, enemy, march);
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0)) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -2613,6 +2621,181 @@ function aiMaglev(p, me, lander) {
       return;
     }
   }
+}
+
+/**
+ * Rail (the owner's standing ask: the rival uses what the player has, and uses it well). From AI_RAIL.from s (Normal and
+ * up), a rival with a far working cluster (a Depot or Outpost AI_RAIL.far tiles or more from its Command Base, on the
+ * same ground, AI_RAIL.works working buildings round it, no station or Maglev Terminal there) and the goods for it
+ * (the stations, the track's Alloy and AI_RAIL.cementShare of its Cement, and AI_RAIL.spare: the rest of the track goes
+ * down as Cement comes in) builds a line: a Rail Station 2 to 5 tiles from its Command Base beside one of its roads
+ * (its Haulers serve it; with room under the bot limit for its trains), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route
+ * to's search (pathRoute, with a Ramp at each one-level cliff) and AI_RAIL.trains Freight Trains at the home station's yard (railPlan stocks the far station). Then it watches the line
+ * (P.railWait: seconds its trains spent held at red signals): when they wait more than AI_RAIL.waitLoop seconds a minute
+ * a train, it lays a passing loop beside the line (the straight stretch furthest from its stations and loops, AI_RAIL.loopLen
+ * tiles), up to AI_RAIL.loops; still waiting with those, it doubles the line (track beside every straight stretch, and
+ * a Signal every AI_RAIL.sigGap tiles of each) and runs up to AI_RAIL.most trains; waiting little, it adds a train while
+ * the far station holds two loads (one more than it starts with, and one more for each loop). One line; lost, it tries again after AI_RAIL.retry s. Checked every AI_RAIL.every s.
+ */
+const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { cement: 10, alloy: 12, chip: 4 }, cementShare: 0.3, trains: 2, most: 5,
+  loopLen: 7, loops: 2, waitLoop: 8, sigGap: 10, retry: 300 };
+function aiRail(p, me, lander) {
+  const P = S.players[p], A = AI_RAIL;
+  if (S.difficulty === 'easy' || S.time < A.from || aiBan(p, 'station') || botBanned(p, 'freight') || S.time - (P.lastRail || -999) < A.every) return;
+  P.lastRail = S.time;
+  const L = P.rail;
+  if (L) { aiRailRun(p, L, me); return; }
+  if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
+  if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return; // (no room under the bot limit for its trains)
+  const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
+  // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
+  let best = null, bs = -Infinity;
+  for (const d of me) {
+    if (!d.built || (d.type !== 'depot' && d.type !== 'outpost') || S.zone[tIdx(d.x, d.y)] !== hz) continue;
+    const dl = dist(d.x, d.y, lander.x, lander.y);
+    if (dl < A.far || dl > A.maxLen * 0.8) continue;
+    if (me.some((s) => (BDEFS[s.type].station || BDEFS[s.type].magterm) && dist(s.x, s.y, d.x, d.y) <= 8)) continue;
+    const works = me.filter((c) => c.built && BDEFS[c.type].out && !BDEFS[c.type].store && dist(c.x, c.y, d.x, d.y) <= 8).length;
+    if (works < A.works) continue;
+    const sc = works * 4 + dl;
+    if (sc > bs) { bs = sc; best = d; }
+  }
+  if (!best) return;
+  // A station spot touching each end (as near the other end as can be), and the track between them.
+  const spots = (b, to) => {
+    const out = [];
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = b.x + di, j = b.y + dj;
+      if (!inMap(i, j) || !canPlace(p, 'station', i, j, true).ok || wouldBlock(tIdx(i, j))) continue;
+      out.push([i, j, dist(i, j, to.x, to.y)]);
+    }
+    return out.sort((a, c) => a[2] - c[2] || a[1] - c[1] || a[0] - c[0]);
+  };
+  // (Nothing may touch the Command Base: the home station goes 2 to 5 tiles from it, beside one of its roads so its
+  // Haulers serve it, on the side toward the far end.)
+  const hs = [];
+  for (let j = lander.y - 5; j <= lander.y + 5; j++) for (let i = lander.x - 5; i <= lander.x + 5; i++) {
+    const dl = dist(i, j, lander.x, lander.y);
+    if (dl < 2 || dl > 5 || !inMap(i, j) || !canPlace(p, 'station', i, j, true).ok || wouldBlock(tIdx(i, j))) continue;
+    const road = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)] && wayOwner(tIdx(i + di, j + dj)) === p);
+    if (road) hs.push([i, j, dist(i, j, best.x, best.y) + dl]);
+  }
+  hs.sort((a, c) => a[2] - c[2] || a[1] - c[1] || a[0] - c[0]);
+  const fs = spots(best, lander);
+  if (!hs.length || !fs.length) return;
+  let plan = null;
+  for (const [hi, hj] of hs.slice(0, 2)) {
+    for (const [fi, fj] of fs.slice(0, 2)) {
+      const r = pathRoute(p, 'rail', [tIdx(hi, hj)], tIdx(fi, fj));
+      if (!r.tiles || r.tiles.length > A.maxLen) continue;
+      plan = { hi, hj, fi, fj, tiles: r.tiles.filter((t) => t !== tIdx(hi, hj) && t !== tIdx(fi, fj)) };
+      break;
+    }
+    if (plan) break;
+  }
+  if (!plan) return;
+  const n = plan.tiles.filter((t) => !S.rail[t]).length, c = BDEFS.station.cost;
+  // (The stations now and the track's Alloy, a share of its Cement: the rest of the track goes down as Cement comes in,
+  // settlePlans, and the trains' parts reach the yard as they come.)
+  const need = { cement: 2 * c.cement + n * RAIL_COST.cement * A.cementShare + A.spare.cement, alloy: 2 * c.alloy + n * RAIL_COST.alloy + A.spare.alloy, chip: A.spare.chip };
+  for (const g in need) if ((have[g] || 0) < need[g]) return;
+  const a = placeSite(p, 'station', plan.hi, plan.hj), b = placeSite(p, 'station', plan.fi, plan.fj);
+  if (!a || a.ok === false || !b || b.ok === false) return;
+  aiLayTrack(p, plan.tiles);
+  P.rail = { a: S.bAt[tIdx(plan.hi, plan.hj)], b: S.bAt[tIdx(plan.fi, plan.fj)], line: plan.tiles, t0: S.time, loops: 0, dbl: 0, w0: P.railWait || 0, wt: S.time };
+}
+
+/** Rival p lays track on `tiles` (in order: a route's), with a Ramp at each one-level cliff the way climbs. */
+function aiLayTrack(p, tiles) {
+  const W = S.W;
+  for (let k = 1; k < tiles.length; k++) {
+    const q = tiles[k - 1], t = tiles[k];
+    if (Math.abs((q % W) - (t % W)) + Math.abs(((q / W) | 0) - ((t / W) | 0)) !== 1 || canStep(q, t) || stepPlan(q, t)) continue;
+    if (S.terrain[q] !== T_GROUND || S.terrain[t] !== T_GROUND || Math.abs(S.elev[q] - S.elev[t]) !== 1) continue;
+    const r = [t, q].find((u) => !S.rail[u] && canPlace(p, 'ramp', u % W, (u / W) | 0).ok);
+    if (r !== undefined) placeSite(p, 'ramp', r % W, (r / W) | 0, null, true);
+  }
+  for (const t of tiles) if (!S.bAt[t] || getE(S.bAt[t]).type === 'ramp') queueRail(p, t);
+  settlePlans();
+}
+
+/** Rival p's line L, once a minute or so: its trains, and a loop, double track and Signals where its trains wait. */
+function aiRailRun(p, L, me) {
+  const P = S.players[p], A = AI_RAIL, a = getE(L.a), b = getE(L.b);
+  if (!a || a.dead || a.owner !== p || !b || b.dead || b.owner !== p) { P.rail = null; P.railRetry = S.time + A.retry; return; }
+  // Track that didn't go down (something built in the way since): planned again where it can be.
+  if (!a.built || !b.built) return;
+  const gaps = L.line.filter((t) => !S.rail[t] && !wayPlanBy('railPlan', t, p));
+  if (gaps.length) { for (const t of gaps) if (!railBlocked(p, t)) queueRail(p, t); return; }
+  if (L.line.some((t) => !S.rail[t])) return; // (still being paid for)
+  const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, ordered = (a.yard && a.yard.freight) || 0;
+  // How long its trains waited at red signals, a train and a minute, since the last look.
+  const span = S.time - L.wt;
+  if (span < 55 && trains) { if (trains + ordered < A.trains) orderAtYard(a, 'freight', A.trains - trains - ordered); return; }
+  const waited = trains ? ((P.railWait || 0) - L.w0) / trains / (span / 60) : 0;
+  L.w0 = P.railWait || 0; L.wt = S.time;
+  L.lastWait = Math.round(waited * 10) / 10;
+  const want = L.dbl ? A.most : A.trains + 1 + L.loops; // (a train more than it starts with while the far end has loads waiting; one more a loop)
+  if (L.sigs && L.sigs.length) { // (double track's Signals, where its track is down)
+    L.sigs = L.sigs.filter((t) => !(S.sig && S.sig[t] !== undefined) && (S.rail[t] ? toggleSignal(p, t) !== '' && !railBlocks().junc[t] && !railBlocks().plat[t] : !!S.railPlan[t]));
+    if (!L.sigs.length) delete L.sigs;
+  }
+  if (waited > A.waitLoop) {
+    if (L.loops < A.loops) { if (aiRailLoop(p, L, false)) L.loops++; return; }
+    if (!L.dbl) { if (aiRailLoop(p, L, true)) L.dbl = 1; return; }
+  } else if (trains + ordered < want && (b.stock && sumValues(b.stock) >= RAIL_MIN_LOAD * 2 || trains < A.trains)) orderAtYard(a, 'freight', 1);
+}
+
+/**
+ * Rival p's track beside its line L (railBeside: a line beside a line joins it only at its ends): one passing loop
+ * (AI_RAIL.loopLen tiles beside the straight stretch furthest from its stations and loops), or with `double` beside
+ * every straight stretch it can, and a Signal every AI_RAIL.sigGap tiles along both lines. True if any was laid.
+ */
+function aiRailLoop(p, L, double) {
+  const W = S.W, A = AI_RAIL, line = L.line, at = (i, j) => (inMap(i, j) ? tIdx(i, j) : -1);
+  // The straight stretches of the line: [from, to] indices into it, at least two tiles beyond the loop's ends.
+  const runs = [];
+  let s = 0;
+  const dirOf = (k) => line[k + 1] - line[k];
+  for (let k = 1; k < line.length - 1; k++) if (dirOf(k) !== dirOf(k - 1)) { if (k - s >= 4) runs.push([s, k]); s = k; }
+  if (line.length - 1 - s >= 4) runs.push([s, line.length - 1]);
+  const free = (t) => t >= 0 && !S.rail[t] && !S.bAt[t] && !S.road[t] && !S.railPlan[t] && S.terrain[t] === T_GROUND && !railBlocked(p, t);
+  const options = [];
+  for (const [r0, r1] of runs) {
+    const d = dirOf(r0), horiz = Math.abs(d) === 1;
+    for (const side of [1, -1]) {
+      const off = horiz ? side * W : side; // (across the line)
+      const len = double ? r1 - r0 - 1 : A.loopLen;
+      for (let k0 = r0 + 1; k0 + len <= r1; k0 += double ? len : 1) {
+        const tiles = [];
+        let ok = true;
+        for (let k = k0; k < k0 + len && ok; k++) {
+          const m = line[k], i = m % W, j = (m / W) | 0, c = horiz ? at(i, j + side) : at(i + side, j);
+          const far = horiz ? at(i, j + 2 * side) : at(i + 2 * side, j);
+          if (!free(c) || (far >= 0 && S.rail[far]) || Math.abs(S.elev[c] - S.elev[m]) > 0 || !canStep(c, m)) ok = false;
+          else tiles.push(c);
+        }
+        if (!ok || tiles.length < 4) continue;
+        // (Its ends must be ends: no track carrying on beyond them on that side.)
+        const e0 = line[k0 - 1] + off, e1 = line[k0 + len] + off;
+        if ((e0 >= 0 && e0 < W * S.H && S.rail[e0]) || (e1 >= 0 && e1 < W * S.H && S.rail[e1])) continue;
+        const mid = k0 + len / 2, gap = Math.min(mid, line.length - 1 - mid, ...(L.at || []).map((x) => Math.abs(x - mid)));
+        options.push({ tiles, mid, sc: gap, off });
+      }
+    }
+  }
+  if (!options.length) return false;
+  options.sort((x, y) => y.sc - x.sc || x.mid - y.mid);
+  const take = double ? options.filter((o, k) => !options.slice(0, k).some((q) => q.tiles.some((t) => o.tiles.includes(t) || Math.abs(t - o.tiles[0]) <= W + 1))) : [options[0]];
+  let n = 0;
+  for (const o of take) {
+    for (const t of o.tiles) if (!queueRail(p, t)) n++;
+    (L.at || (L.at = [])).push(o.mid);
+    // (Signals along both lines, put up once the track is down: aiRailRun.)
+    if (double) for (let k = A.sigGap; k < o.tiles.length - 2; k += A.sigGap) (L.sigs || (L.sigs = [])).push(o.tiles[k], o.tiles[k] - o.off);
+  }
+  settlePlans();
+  return n > 0;
 }
 
 /**
@@ -4428,6 +4611,95 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     P.shieldWant = S.time;
   }
   return false;
+}
+
+/**
+ * An Easy rival's finishing march (the owner, Nov 28 2026). Medium and up finish a beaten rival through aiMarch; an Easy
+ * rival keeps a warbot in each Outpost and drew its marches from the spares near the flag only, so with 20 warbots to 3
+ * it never marched (Standard 11, Settler, ran out the clock). From AI_EASY_FINISH.at in, with `lead` times the rival's
+ * army and `plus` more armed (`least` at least: see aiThink), it gathers every spare warbot, its forts' last ones too
+ * (rear 'all', as a storm does; its Command Base keeps its own), up to `most`, and marches on the rival's least-defended
+ * building (aiEasyPick). Once that is down and nothing is left by the flag, the flag moves on to the next least-defended
+ * the band can take from there (aiEasyRoll), and so on; it comes home after `stay` s with nothing taken, or when there
+ * is nothing it can take, leaving crates be on the way (a band called home went back for the crates under a Keep and
+ * was shot down a few at a time). Returns true when a march set off.
+ */
+const AI_EASY_FINISH = { at: 3000, lead: 2.5, plus: 4, least: 10, pad: 4, route: 1, tries: 16, base: 4, spare: 2, most: 30, stay: 240, near: 3.5 };
+function aiEasyFinish(p, lvl, enemy) {
+  const P = S.players[p], lander = getE(P.lander), F = AI_EASY_FINISH;
+  if (!lander) return false;
+  const sp = aiSpare(p, { x: lander.x, y: lander.y }, 'storm');
+  if (sp.n < F.least) return false;
+  const pick = aiEasyPick(p, lvl, enemy, { x: lander.x + 0.5, y: lander.y + 0.5 }, Math.min(F.most, sp.n), sp.shields);
+  if (!pick) return false;
+  const { sent, rally } = sendToRally(p, pick.spot.i, pick.spot.j, Math.min(F.most, sp.n), 'all', false, true);
+  if (!sent) return false;
+  rally.first = pick.b.id;
+  P.march = rally.id; P.lastMarch = S.time; P.easyFin = rally.id;
+  (P.fights = P.fights || []).push({ x: pick.b.x, y: pick.b.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
+  return true;
+}
+/**
+ * The rival's least-defended building for an Easy rival's finishing band of n (`shields` of them Bulwarks) setting out
+ * from `from`: { b, spot }, its flag beside it on the side the band comes from, or null. What it takes is aiTakeNeed's
+ * count, and twice the fire of every other gun that reaches within `route` tiles of the band's way there (findPath, as
+ * a march goes, for the `tries` cheapest) or `pad` of the flag: it keeps out of gun reach unless it far outnumbers the
+ * guns (the first try at an Easy finish marched 14 at the nearest fort, guns and all, and lost them all; a later one
+ * walked round the far side of the map, past a Keep). Its Command Base counts `base` less, the nearer a little less;
+ * never where it was beaten (aiBeaten), nor on a home hulk in The Graveyard's first minutes.
+ */
+function aiEasyPick(p, lvl, enemy, from, n, shields) {
+  const P = S.players[p], hz = homeZone(p), F = AI_EASY_FINISH, guns = aiGuards(enemy, 0, 0, 1e4, null).filter((e) => aiDefReach(e.b));
+  const fi = clamp(Math.floor(from.x), 0, S.W - 1), fj = clamp(Math.floor(from.y), 0, S.H - 1);
+  const list = [];
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== enemy || !b.built || BDEFS[b.type].barrier || calmShield(b) || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
+    let at = null, ad = Infinity;
+    for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const i = b.x + di, j = b.y + dj, d = dist2(i + 0.5, j + 0.5, from.x, from.y);
+      if (d < ad && inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === hz) { ad = d; at = { i, j }; }
+    }
+    if (!at) continue;
+    const need = aiTakeNeed(b, lvl, shields);
+    if (n < need + F.spare) continue;
+    list.push({ b, spot: at, need, sc: need + dist(b.x, b.y, from.x, from.y) * 0.05 - (b.type === 'lander' ? F.base : 0) });
+  }
+  list.sort((a, c) => a.sc - c.sc || a.b.id - c.b.id);
+  for (const c of list.slice(0, F.tries)) {
+    const way = findPath(fi, fj, c.spot.i, c.spot.j, undefined, { who: p, breach: true, offMul: WARBOT_OFFROAD, cover: p });
+    if (!way) continue;
+    const ax = c.spot.i + 0.5, ay = c.spot.j + 0.5;
+    const fire = aiFire(guns.filter((e) => {
+      if (e.b === c.b) return false;
+      const r = aiDefReach(e.b), gx = e.b.x + 0.5, gy = e.b.y + 0.5, rr = (r + F.route) * (r + F.route);
+      return dist2(gx, gy, ax, ay) <= (r + F.pad) * (r + F.pad) || way.some((t) => dist2(gx, gy, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) <= rr);
+    }), shields);
+    if (n >= c.need + 2 * Math.ceil(fire - 1e-9) + F.spare) return c;
+  }
+  return null;
+}
+/**
+ * An Easy rival's finishing band (aiEasyFinish) with its building down and nothing left by its flag: the flag moves on
+ * to the next least-defended building the band can take from there (aiEasyPick), or the band comes home.
+ */
+function aiEasyRoll(p, lvl, enemy, r) {
+  const P = S.players[p], F = AI_EASY_FINISH, g = getE(r.first);
+  if (g && !g.dead && g.owner === enemy) return;
+  for (const b of S.buildings) if (!b.dead && b.owner === enemy && !BDEFS[b.type].barrier && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) <= F.near * F.near) return;
+  const band = rallyMembers(r.id).filter((u) => botArmed(u));
+  const sh = band.filter((u) => BOTS[u.type].shield).length;
+  const pick = band.length && aiEasyPick(p, lvl, enemy, { x: r.x, y: r.y }, band.length, sh);
+  if (!pick) { aiEasyHome(P, r); return; }
+  r.x = pick.spot.i + 0.5; r.y = pick.spot.j + 0.5; r.first = pick.b.id;
+  P.lastMarch = S.time;
+  (P.fights = P.fights || []).push({ x: pick.b.x, y: pick.b.y, n: band.length, t: S.time, ids: band.map((u) => u.id) });
+}
+/** An Easy rival's finishing band comes home, leaving crates be on the way (RECALL_NO_LOOT). */
+function aiEasyHome(P, r) {
+  for (const u of rallyMembers(r.id)) u.noLoot = S.time + RECALL_NO_LOOT;
+  recallRally(r.id);
+  if (P.march === r.id) P.march = 0;
+  P.easyFin = 0;
 }
 
 /**
@@ -6583,7 +6855,8 @@ const AI_GRAVE = { pad: 150, shuttles: [[150, 1], [540, 2]], towEvery: 6, postGa
  * (the first AI_GRAVE.home s)? Till then its war is for the wrecks and the Arbiter: no attack, march, storm or band by
  * Dropship goes for anything on a rival's home hulk (raids, Gunships and its defence go on as ever). Without it AI games
  * here were over in 13 to 20 minutes in five seeds of twelve, the first warbots over the spans taking a base that was
- * still being built; the owner asked for longer games.
+ * still being built; the owner asked for longer games. A human player's home hulk is spared the same (the owner kept it
+ * so, Nov 28 2026); it holds back the rivals only, never a player.
  */
 function aiGraveHomeShut(b) { return !!S.grave && S.time < AI_GRAVE.home && b.owner >= 0 && S.zone[tIdx(b.x, b.y)] === homeZone(b.owner); }
 /** The Ring and Orbital platforms: a rival's Shuttle lands a Drop Outpost beside a derelict module no walk reaches, once every `gap` s from `at` s, at most `most` Drop Outposts. */

@@ -420,13 +420,30 @@ const MASSDRIVER = { min: 12, max: 50, kitClaim: 3, kitBuild: 20, full: 64, good
  * Freight rail: track (S.rail) is laid in Paths (Rail), RAIL_COST a tile, paid when you build it and
  * laid at once, on open ground you hold or no-one does; it climbs a level at a time over a Ramp (RAIL_GRADE
  * speed there), like a road. It can cross a
- * road: a level crossing, where road traffic waits while a train is within RAIL_CROSS_HOLD tiles.
+ * road: a level crossing, red (road traffic waits) while a train is on it or coming (RAIL_SIG.zone, railRed).
  * Rail Stations stand beside the track; Freight Trains (56 goods) run between stations on the same
  * track: supply orders at a station (from another station first) and a far station's trunk runs to
  * the station nearest the Command Base, with loads of RAIL_MIN_LOAD or more.
  */
 const RAIL_COST = { cement: 1.5, alloy: 0.25 }; // mostly Cement (sleepers and ballast): Alloy is too scarce for a long line to cost a bar a tile
 const RAIL_MIN_LOAD = 10;
+/*
+ * Rail signals (sim.js: railTick, trainAhead, railJams): one train to a section of track (railBlocks, world.js).
+ * tail: tiles behind its locomotive a train's wagons stand on; look: tiles past its braking distance it claims the
+ * sections ahead; zone: tiles ahead (in sections it holds) a level crossing shows red; yield: seconds two trains wait
+ * on each other before one gives way (backs into a loop or a station); room: tiles off the other's way it backs to;
+ * giveUp: seconds a train waits with no way through before it drops its job; release: seconds at most it waits aside;
+ * keepRight: what running on the left-hand track of a double line adds to a route (a tile = 1); busy: what a tile
+ * under a train standing still adds; walk: what a tile of track (off a road) adds to a robot's route on foot (it crosses
+ * track, but keeps off it lengthways).
+ * Collisions (railHit): what a train takes for each robot or vehicle it hits on the track (a share of its 30 health;
+ * armour takes 60% of it, TRAIN_ARMOR), by size: hit.light a Worker, Hauler or the like, hit.bot a warbot, hit.heavy a
+ * Bulwark, Torch or siege gun, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
+ * stop seconds).
+ */
+const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2,
+  hit: { light: 1.5, bot: 4, heavy: 7, truck: 9, big: 16 }, stop: 2.5 };
+const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), back to storage when taken down
 /*
  * Rail logistics. A Rail Station stocks itself (its Auto supply, on unless it's switched off on its panel),
  * once a Freight Train runs on its track. A far station (one further from the Command Base than another
@@ -470,7 +487,6 @@ const PIPE_RATE = 4;
 const PIPE_RATE_TANK = 8; // a pipeline with a Fuel Tank on it moves twice as much (its pumping station)
 const PIPE_DRY = 20; // something on a Fuel line that has sat empty this long gets Fuel by Tanker again
 const PIPE_FILL = 6;
-const RAIL_CROSS_HOLD = 2.4;
 /**
  * Driving: bots speed up at BOT_ACCEL tiles/s² and brake at up to BOT_BRAKE, slowing to BOT_CORNER of
  * their speed for a corner. Trucks are heavier: they set their own accel and brake and slow to
@@ -1372,13 +1388,15 @@ const RING = { gap: [3.5, 6], mul: 1.25, oil: { home: 3, rock: 1, mid: 2 }, ston
  *           for it, and has time to matter)
  *   far     a wreck out beyond the bridge wreck, `farGap` tiles of space from the home hulk (a long Viaduct, or fly)
  *   mul, oil, stone  as RING's: Ore and Crystal hold a little more, oil seeps on the home hulk (Fuel), Stone topped up to `stone`
+ *           (twice HOME_STONE, the owner's call of Nov 28 2026: Cement for Viaducts comes from Stone alone, and a colony whose
+ *           spans were knocked down late had 13 to 22 Cement left against the 35 a span and the Cement Works' reserve take)
  *   field   the fewest tiles each of the home hulk's two Ore and two Crystal fields holds (the starter fields: as Orbital's);
  *           `stalk` the fewest its first stalk grove holds (Fiber to start on)
  *   spill   Ore and Crystal fields (`n` of each, `r` tiles across) on the bridge and far wrecks: spilled cargo, the only Ore
  *           and Crystal past home; Stone `stone` fields on each
  */
 const GRAVE = { home: { hh: [0.22, 15, 26], hw: [0.5, 27, 50] }, arb: { ah: [0.14, 8, 13], aw: [0.4, 16, 34], core: { w: 4, h: 4 }, jam: 4, haul: { alloy: 3, chip: 2 }, every: 30 },
-  gap: 5, farGap: 8, via: { cement: 4, alloy: 1.5 }, mul: 1.25, oil: { home: 3, far: 1 }, stone: HOME_STONE, field: 5, stalk: 10, spill: { n: 1, r: 1.3, stone: 1 } };
+  gap: 5, farGap: 8, via: { cement: 4, alloy: 1.5 }, mul: 1.25, oil: { home: 3, far: 1 }, stone: 600, field: 5, stalk: 10, spill: { n: 1, r: 1.3, stone: 1 } };
 /*
  * The Void Fleet (SHAPE_PRESETS vfleet: voidMap in world.js; space expansion, phase 3). Two colonies, each on a home station at
  * its end of the map (player 0 at the bottom), open void between with a small rock each side and a rock in the middle (its own

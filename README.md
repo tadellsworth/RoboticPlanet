@@ -773,7 +773,8 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   3 to `GRAVE.gap` (5) tiles of space from both (as the map's height allows: a Viaduct each way) where the map is tall enough (Medium up), and a **far wreck** beside each
   home `GRAVE.farGap` (8) tiles away where it is wide enough. On Small the home hulk lies `gap` from the Arbiter itself. Every rim is kept clear.
 - **Economy.** The home hulk has the standard colony's starter fields (as Orbital's: Ore and Crystal each at least `GRAVE.field` (5) tiles),
-  Stalk, fertile soil, three oil fields and Stone topped up to `GRAVE.stone`; `GRAVE.mul` richer. Past home only the wrecks' spilled cargo:
+  Stalk, fertile soil, three oil fields and Stone topped up to `GRAVE.stone` (600, twice `HOME_STONE`: Cement comes from Stone alone, and
+  a colony whose spans were knocked down late could not afford to span again); `GRAVE.mul` richer. Past home only the wrecks' spilled cargo:
   a small Ore and a small Crystal field each (`GRAVE.spill`, at least 3 tiles), Stone, oil on the far one. The rest is **salvage**: `spaceSetup`
   lays `DRIFT.kinds.graveyard` (four salvage lane pairs and three debris lane pairs, searched longer, an arc may be 2 tiles shorter and orbits 3
   apart). A Shuttle tows a `salvage` wreck (`orderTow`) to its pad, where `salvageIn` breaks it down at once for `DRIFT.salvage` (8 Alloy, 5
@@ -802,8 +803,9 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   hold it for a rival (`aiArbFort`). A rival's hold is also **jammed** (`aiGraveJam`): a parked Dropship lands its spare warbots (at least
   `jamMin`) beside the relay, within `GRAVE.arb.jam`, once every `jamGap` s while no band of its own is out; once the Arbiter is its own,
   those squads stand down (home if they can walk there, else free for `aiAir` to send at the nearest enemy building there). For its first
-  `AI_GRAVE.home` s (22 minutes) it attacks, marches on, storms and flies bands at nothing on a rival's home hulk (`aiGraveHomeShut`: the
-  wrecks and the Arbiter are its war till then; raids, Gunships and its defence go on): the first warbots over the spans took a base still being
+  `AI_GRAVE.home` s (22 minutes) it attacks, marches on, storms and flies bands at nothing on a rival's home hulk, a human player's
+  as much as another rival's (`aiGraveHomeShut` looks only at whose home hulk it is, and a player is
+  never held back from theirs; the wrecks and the Arbiter are its war till then; raids, Gunships and its defence go on): the first warbots over the spans took a base still being
   built in 13 to 20 minutes before. `aiAirFoes` counts The Graveyard as a map with gaps to fly over. On The Ring and Orbital platforms the rival's Shuttle lands a Drop Outpost too (`aiSpacePost`, `AI_SPACE_POST`):
   beside a derelict module it doesn't hold, on ground it can't walk to and no one holds, from 10 minutes in, once every 2 minutes, two at most.
 - **State, saves and lockstep.** `S.grave` is saved, checked (`graveCheckSave`) and hashed (`hashState`: holder, jam, held, acc, paid) only on
@@ -2349,8 +2351,64 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
-  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Road bots wait at a
-  level crossing while a train is near (`trainNear`, `RAIL_CROSS_HOLD`). Trains never need charging.
+  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Trains never need charging.
+- **Rail signals, double track and level crossings** (`RAIL_SIG`, `SIGNAL_COST` in `js/defs.js`; `railBeside`,
+  `railBlocks`, `railRoute` in `js/world.js`; `railTick`, `railScan`, `trainAhead`, `railJams`, `railRefuge`,
+  `trainGiveWay`, `trainAside`, `railHits`, `railHit`, `toggleSignal` in `js/sim.js`; `ORDERS.railSignal`):
+  - *Double track by dragging.* Two track tiles side by side don't join when each has track on both its other sides
+    across the way between them and neither line carries straight on beyond them (`railBeside`, inside `railStep`): a
+    line dragged beside a line runs on its own and joins it only at its two ends (a passing loop; long, double track).
+    A line running into a double track still crosses both; a one-tile gap in one line makes a crossover at each end of
+    the gap. A pure rule of the layout (nothing saved): older saves follow it. `setRail` repaints two tiles round.
+  - *Sections.* `railBlocks` (cached on `S.railVer` and `S.sigVer`, which goes up when a Signal or a Rail Station comes
+    or goes) cuts the track into segments at junctions (a tile with 3+ ways: a section of its own) and each segment into
+    sections at station platforms (each a section) and Signals (`S.sig`, tile → owner; a section starts there). One train
+    to a section. Each step `railTick` (before anything moves; it changes only the trains' claims) lets claims go that
+    are behind a train, and `railScan` rebuilds `RS` (not saved: all from the trains) from where each train's
+    locomotive and wagons stand (`u.rtail`, the last `RAIL_SIG.tail` tiles it left) and the sections it claimed
+    (`u.resv`, a tile of each, on its route), plus which way the trains on each single-line segment run. `trainAhead`
+    claims the sections ahead within braking distance and `RAIL_SIG.look` tiles, a junction with the section past it
+    (a short section between two junctions with the junction and section after it), and stops the train short of one
+    held by another train or on a segment with a train coming the other way. A train in a station stays in until it
+    can claim past the next junction (all or nothing), the trains in one station leaving one way in the order they
+    began to wait (`u.qT`). Trains that wait on each other in a ring for `RAIL_SIG.yield` s (`railJams`): the one
+    with the shortest way off the other's route (`railRefuge`: `RAIL_SIG.room` tiles clear of it, or a station of its
+    own) backs there (`u.rev`), waits until the other has passed (`trainAside`, `RAIL_SIG.release` s at most) and
+    goes on. A train waiting `RAIL_SIG.giveUp` s on the track drops its job. `railRoute` is a Dijkstra: running on the
+    left-hand line of a double track costs `RAIL_SIG.keepRight` a tile, a tile under a train standing still
+    `RAIL_SIG.busy`. Measured on a 54-tile line, trains shuttling between stations at its two ends for 10 minutes,
+    trips a minute for 2 / 4 / 6 trains (`tools/rail-signals-test.js`'s layouts): before signals, when trains ran
+    through each other, 7.2 / 14.4 / 21.6 on any track; now single track 3.6 / 3.6 / 3.6, two 8-tile passing loops
+    5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
+  - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
+    holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
+    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
+    traffic light with the art's barriers (`drawCrossingGates`). Robots on foot pay `RAIL_SIG.walk` a tile of track
+    (`tileCost`): they cross it but keep off it lengthways.
+  - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
+    locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
+    Torch or siege gun 7, a Freight Truck or Tanker 9, a Road Train or Crawler 16 and `RAIL_SIG.stop` s stopped, `u.rstop`;
+    armour takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
+  - *Signals* (Paths → Signals, Shift+N): a tap on your own plain track (not a junction or platform) puts one up for
+    `SIGNAL_COST` or takes it down (refunded; taking up the track refunds it too). Drawn with the automatic ones
+    (`drawRailSignals`: before each junction, on each platform, on each Signal; red while a train holds the section).
+  - *The rival* (`aiRail`, `aiRailRun`, `aiRailLoop`, `aiLayTrack`, `AI_RAIL` in `js/ai.js`): from `AI_RAIL.from`
+    (11 minutes), Normal and up, one line: with a far working cluster (a Depot or Outpost `AI_RAIL.far` (18) tiles or
+    more from its Command Base on the same ground, `AI_RAIL.works` (3) working buildings within 8 tiles, no station or
+    Maglev Terminal there) and the goods in hand (the stations, the track's Alloy, `AI_RAIL.cementShare` of its Cement, plus `AI_RAIL.spare`: the
+    rest of the track is laid as Cement comes in), it places (with room under the bot limit for
+    its trains) a Rail Station 2 to 5 tiles from its Command Base beside its own road (nothing may touch a Command Base) and one touching the far Depot
+    or Outpost (joined by conveyor), lays the track by Route to's search (`pathRoute`, a Ramp site at each one-level
+    cliff) and orders `AI_RAIL.trains` (2) Freight Trains at the home station; `railPlan` stocks the far station. Once a
+    minute it reads how long its trains waited at red (`P.railWait`, counted by `trainAhead`, a train and a minute):
+    over `AI_RAIL.waitLoop` (8 s) it lays a passing loop beside the straight stretch furthest from its stations and
+    loops (`AI_RAIL.loopLen` tiles, both ends on plain track, the far side clear), up to `AI_RAIL.loops` (2), then
+    doubles the line beside every straight stretch it can with a Signal every `AI_RAIL.sigGap` tiles of both lines,
+    running up to `AI_RAIL.most` (5) on double track; waiting little, it adds a train while the far station holds two
+    loads (up to one more than it starts with, and one more for each loop). Lines are laid across its roads, not along
+    them (`ROUTE_ROAD_RAIL`, Route to's weight for a road tile under track, for the player's Route to too). Its robots and convoys keep off the track but at crossings like everyone's
+    (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
+    cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):
 
   | Distance | Trucks ×6, road | Road Trains ×3, road | Trucks ×6, asphalt | Road Trains ×3, asphalt | Freight Trains ×2, rail |
@@ -3585,7 +3643,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `sendToRally` with rear 'all'; its own Command Base keeps its home guard): the colony that won the earlier fights
   holds two or three colonies' forts, nearly all in reach of the last rival and each keeping warbots back, and on a
   small Crossroads the last two sat out the clock. An Easy rival marches as the plain rule says, and in an Uplinks game the forts holding the
-  enemy's Uplinks still come first. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
+  enemy's Uplinks still come first. **An Easy rival's finishing march** (`aiEasyFinish`, `AI_EASY_FINISH`; the owner, Nov 28 2026): from
+  `at` (50 minutes) on, with `lead` (2.5) times the enemy's army and `plus` (4) more armed, `least` (10) at least, it gathers every spare
+  warbot and its forts' last ones (`aiSpare` 'storm', `sendToRally` rear 'all'; its Command Base keeps its own), up to `most` (30), and
+  marches on the enemy's least-defended building (`aiEasyPick`): what it takes (`aiTakeNeed`) plus twice the fire of every other gun
+  reaching within `route` (1) tiles of the band's real way there (`findPath`, as a march walks, for the `tries` (16) cheapest) or `pad` (4)
+  of the flag, the Command Base `base` (4) less; the band goes when it has that and `spare` (2) more. Once that building is down and none
+  is left within `near` (3.5) tiles of the flag, the flag moves on to the next one the band can take from there (`aiEasyRoll`); it comes
+  home (crates left be on the way, `RECALL_NO_LOOT`) after `stay` (240) s with nothing new taken, or with nothing it can take
+  (`aiEasyHome`). Without it an Easy rival kept one warbot in each of a dozen Outposts and drew its march from the spares near the flag
+  only: Standard 11, Settler, ran out the clock at 20 warbots to 3 (an earlier try that marched every garrison on the nearest fort,
+  guns and all, lost all 14). Measured in IDEAS; `tools/ai-persistence-test.js` check 9. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
   more enemy warbots stand within 12 tiles of its base, or the base was hit in the last half minute (`P.homeCall`),
   about a third of its army (2 to 8) stays in its Command Base and up to 3 in each Keep, out of every attack, raid and
   march, the rear's too, and new and idle warbots go there first (`goGarrison`); otherwise 2, and the usual one when no

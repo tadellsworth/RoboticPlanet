@@ -1066,6 +1066,7 @@ const MISSIONS = [
       'Put a <b>Rail Station</b> at each end and lay track between them.',
       'Buildings touching a station load and unload by conveyor; a far station stocks itself.',
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
+      '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1101,6 +1102,16 @@ const MISSIONS = [
         // (No #btn-build: always on screen, it would always be what lit up and no station would get its ring. The coach
         // lights Build by itself, and rings the first station, the home one, whose Rail yard builds the train.)
         ui: "#build-tabs [data-g='move'], .bcard[data-t='station'], #sh-layroad, #sh-yard .order-row[data-k='freight'] [data-d='1']" },
+      { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
+        // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
+        // is where trains going opposite ways pass.)
+        count: (P, S) => ownTiles((t) => S.rail[t] && [1, -1, S.W, -S.W].some((d) => { const u = t + d; return u >= 0 && u < S.W * S.H && Math.abs((u % S.W) - (t % S.W)) <= 1 && S.rail[u] && railBeside(t, u); })) / 2,
+        hint: '<b>Paths</b> → <b>Rail</b> (<kbd>N</kbd>): drag track beside your line, <b>Build</b>. Trains pass there. <b>Signals</b> (<kbd>⇧N</kbd>) shows sections.',
+        ui: "#btn-road, #banner-seg [data-v='rail'], #banner-seg [data-v='signal'], #banner-ok" },
+      { kind: 'rail', n: 1, text: 'Make a level crossing', at: 'station',
+        count: (P, S) => ownTiles((t) => S.rail[t] && S.road[t]),
+        hint: '<b>Paths</b> → <b>Roads</b> (<kbd>R</kbd>): drag a road across your track, <b>Build</b>. Red while a train comes: robots wait.',
+        ui: "#btn-road, #banner-seg [data-v='road'], #banner-ok" },
       { kind: 'made', good: 'crystal', n: [30, 40, 60],
         hint: 'A <b>Crystal Tap</b> (<kbd>C</kbd>) touching the far station loads the train by conveyor. More Taps, faster.',
         ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='tap']" },

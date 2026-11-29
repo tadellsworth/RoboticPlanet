@@ -3872,7 +3872,7 @@ function newGame(opts) {
     v: 1, mode, seed, W, H, settings, difficulty: diff, time: 0, nextId: 1, winner: -1, milestone: 0,
     terrain: m.terrain, res: m.res, amt: m.amt, grow: m.grow, elev: m.elev, ramp: m.ramp, fert: m.fert, choke: m.choke,
     lava: m.lava || null, ford: m.ford || null, tidal: m.tidal || null, fault: m.fault || null,
-    road: new Uint8Array(W * H), rail: new Uint8Array(W * H), pave: new Uint8Array(W * H), wear: new Uint16Array(W * H), paveMark: new Uint8Array(W * H), xdir: new Uint8Array(W * H), oneRoad: true, roadVer: 0, lights: {}, over: {}, scorch: {}, burnt: {}, green: {}, aeFade: [], drought: {}, fires: [],
+    road: new Uint8Array(W * H), rail: new Uint8Array(W * H), pave: new Uint8Array(W * H), wear: new Uint16Array(W * H), paveMark: new Uint8Array(W * H), xdir: new Uint8Array(W * H), oneRoad: true, roadVer: 0, lights: {}, over: {}, sig: {}, scorch: {}, burnt: {}, green: {}, aeFade: [], drought: {}, fires: [],
     plan: new Uint8Array(W * H), planVer: 0, paveRes: {}, owe: new Uint8Array(W * H), railPlan: new Uint8Array(W * H), planQ: [], junPlan: {},
     pipe: new Uint8Array(W * H), pipePlan: new Uint8Array(W * H), pipeVer: 0,
     owner: new Int8Array(W * H).fill(-1), wown: new Int8Array(W * H).fill(-1),
@@ -4697,6 +4697,7 @@ function addBuilding(owner, type, x, y, built) {
   S.byId.set(b.id, b);
   S.bAt[tIdx(x, y)] = b.id;
   clearDecor(tIdx(x, y));
+  if (def.station) S.sigVer = (S.sigVer || 0) + 1; // (the track beside it: platforms, sections of their own: railBlocks)
   if (def.long) { b.mdAxis = 'ew'; longClaim(b); } // (a Mass Driver: two tiles, see longTile)
   if (def.foot) footClaim(b); // (a megastructure: a square of tiles, see footTiles)
   if (type === 'outpost' || type === 'keep' || type === 'gate' || type === 'ropeway' || type === 'viaduct') outpostRoads(x, y); // roads run through it
@@ -6490,11 +6491,12 @@ function roadJoinRoute(owner, a, b) {
  * over ground the owner could pave or lay track on, along its own roads or track (almost free), round
  * resource fields unless the detour is long, up or down a one-level cliff where a Ramp could go (a Ramp
  * costs as much as several tiles), over water as a bridge and through rock as a tunnel where those are
- * allowed (dear, so only when it saves a long way round), and with few bends. `have(t)` marks tiles
+ * allowed (dear, so only when it saves a long way round), track across roads rather than along them (ROUTE_ROAD_RAIL a
+ * road tile), and with few bends. `have(t)` marks tiles
  * already in the plan (they count as laid). Returns { tiles } (seed first, goal last; consecutive tiles
  * are neighbours, except across a Viaduct) or { why } when there's no way.
  */
-const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 };
+const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 }, ROUTE_ROAD_RAIL = 6;
 function pathRoute(owner, kind, seeds, goal, have) {
   if (goal < 0 || goal >= S.W * S.H) return { why: 'Outside the map.' };
   const T = routeSearch(owner, kind, seeds, goal, have);
@@ -6520,6 +6522,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
     if (mine(t)) return ROUTE_OWN;
     const c = CROSS[S.terrain[t]];
     if (c) return c.weight * bridgeMul(t);
+    if (rail && S.road[t]) return ROUTE_ROAD_RAIL; // (track crosses a road, but doesn't run along one: road traffic would drive on the line)
     return S.res[t] ? ROUTE_RES : 1;
   };
   const rampMemo = new Map();
@@ -6842,6 +6845,7 @@ function destroyBuilding(b, burn, quiet) {
   // A rival AI doesn't build again for five minutes within four tiles of where a building or site of its own was
   // destroyed by force (P.avoid, see aiSearchSpot): it used to put the next one up in the same crater.
   if (burn && b.owner >= 0 && S.players[b.owner] && S.players[b.owner].ai) (S.players[b.owner].avoid = S.players[b.owner].avoid || []).push({ x: b.x, y: b.y, until: S.time + 300, r2: 16 });
+  if (BDEFS[b.type].station) S.sigVer = (S.sigVer || 0) + 1; // (its platforms are plain track again: railBlocks)
   b.dead = true;
   S.byId.delete(b.id);
   S.bAt[tIdx(b.x, b.y)] = 0;
@@ -7123,6 +7127,9 @@ function checkSave(o) {
     if (!O.bx.every((b) => obj(b) && inM(b.x, b.y) && int(b.br) && b.br >= 0 && b.br < O.br.length && (b.end === 0 || b.end === 1) && int(b.owner) && b.owner >= -1 && b.owner < o.players.length)) bad();
   }
   if (o.difficulty != null && !ownKey(DIFFICULTY, o.difficulty)) bad();
+  // Signals on the track (Paths → Signals: tile, its owner) and how often they or the stations changed (railBlocks).
+  if (o.sig != null && !(obj(o.sig) && Object.keys(o.sig).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && Number.isInteger(o.sig[k]) && o.sig[k] >= 0 && o.sig[k] < o.players.length))) bad();
+  for (const k of ['sigVer', 'railHits']) if (o[k] != null && !(Number.isInteger(o[k]) && o[k] >= 0)) bad();
   if (o.diffLow != null && !ownKey(DIFFICULTY, o.diffLow)) bad(); // (the easiest level the rivals were at: ORDERS.rivalDifficulty)
   for (const k in TYPED_FIELDS) if (o[k] != null && (!Array.isArray(o[k]) || o[k].length !== o.W * o.H)) bad();
   // (as many colonies as there are colours, and the Murmur's own slot after them: see murmurStart)
@@ -7388,6 +7395,15 @@ function checkSave(o) {
       if (t.path != null && !(Array.isArray(t.path) && t.path.length <= o.W * o.H && t.path.every((q) => Number.isInteger(q) && q >= 0 && q < o.W * o.H))) bad();
     } else if (u.type === 'harrow' && u.task != null) bad();
     if (u.recycleTo != null && !(Number.isSafeInteger(u.recycleTo) && u.recycleTo >= 0)) bad();
+    // A train's rail signals (sim.js: trainAhead, trainGiveWay): sections claimed ahead and the tiles its wagons stand
+    // on (tiles), the train it waits for and how long, a collision's stop, and standing aside for another train.
+    const tiles = (a, n) => Array.isArray(a) && a.length <= n && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H);
+    if (u.resv != null && !tiles(u.resv, 400)) bad();
+    if (u.rtail != null && !tiles(u.rtail, 8)) bad();
+    if (u.rwait != null && !(Number.isSafeInteger(u.rwait) && u.rwait >= 0)) bad();
+    for (const k of ['rwaitT', 'rstop', 'qT']) if (u[k] != null && !Number.isFinite(u[k])) bad();
+    if (u.rev != null && !(obj(u.rev) && BOTS[u.type].rail && Number.isSafeInteger(u.rev.from) && Number.isInteger(u.rev.goal) && Number.isFinite(u.rev.t0) &&
+      Number.isSafeInteger(u.rev.st) && tiles(u.rev.back, 80))) bad();
     if (u.task?.type === 'strip' && (!Number.isSafeInteger(u.task.r) || !(Number.isInteger(u.task.tile) && u.task.tile >= 0 && u.task.tile < o.W * o.H) || !Number.isFinite(u.task.w) || !Number.isInteger(u.task.n) ||
       !obj(u.task.load) || Object.keys(u.task.load).some((g) => !['cement', 'alloy', 'chip'].includes(g) || !Number.isInteger(u.task.load[g])))) bad(); // (Passenger Town: stripping a building)
     // A creature out after what shot at its nest (murmurAvenge): the shooter, the nest, a guard's flag, the Wall in the
@@ -7576,6 +7592,7 @@ function deserializeGame(json) {
   if (!o.paveMark) { o.paveMark = new Array(o.W * o.H).fill(0); for (const b of o.buildings) if (b.type === 'roadworks' && !b.pmode) b.pmode = 'all'; }
   if (!o.xdir) o.xdir = new Array(o.W * o.H).fill(0); // saves from before Express lanes: no lane planned
   o.lights = o.lights || {};
+  o.sig = o.sig || {}; // (saves from before rail Signals: none; the track gets its automatic signals, railBlocks)
   o.over = o.over || {};
   o.scorch = o.scorch || {};
   o.burnt = o.burnt && typeof o.burnt === 'object' && !Array.isArray(o.burnt) ? o.burnt : {}; // farmland burned for good (saves from before napalm: none)
@@ -7597,6 +7614,10 @@ function deserializeGame(json) {
   for (const P of o.players) { P.made = P.made || {}; P.madeBots = P.madeBots || {}; P.stats.outposts = P.stats.outposts || 0; P.stats.startBots = P.stats.startBots ?? 18; }
   // Each computer player keeps its own doctrine (saved as `style`); one the game doesn't know (a damaged file) plays as a Steward.
   for (const P of o.players) if (P.style !== undefined && !isDoctrine(P.style)) P.style = 'balanced';
+  // A rival's railway (aiRail): its stations, its line's tiles (and where its loops are, Signals still to put up); a damaged one is forgotten.
+  const tileList = (a) => Array.isArray(a) && a.length <= o.W * o.H && a.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H);
+  for (const P of o.players) if (P.rail != null && !(P.rail && typeof P.rail === 'object' && Number.isSafeInteger(P.rail.a) && Number.isSafeInteger(P.rail.b) && tileList(P.rail.line) && (P.rail.sigs == null || tileList(P.rail.sigs)) && (P.rail.at == null || (Array.isArray(P.rail.at) && P.rail.at.every(Number.isFinite))))) P.rail = null;
+  for (const P of o.players) if (P.railWait != null && !Number.isFinite(P.railWait)) P.railWait = 0;
   for (const P of o.players) if (P.roadCrew !== undefined && !ROAD_CREWS.includes(P.roadCrew)) delete P.roadCrew; // (older saves: ROAD_CREW)
   // A save from before the narrator (no S.lore): what it would already have said, so a game loaded an hour in doesn't
   // announce its "first" road or Uplink, or the first nightfall, all over again. (Text only: see loreDue.)
@@ -7728,7 +7749,28 @@ function railPlatforms(i, j) {
  * Can two neighbouring track tiles join? On one level, or one level up or down over a Ramp (a
  * natural slope or one built in Paths), like a road; rail bridges join any level.
  */
-function railStep(a, b) { return S.rail[a] && S.rail[b] && (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || canStep(a, b)); }
+function railStep(a, b) { return S.rail[a] && S.rail[b] && (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || canStep(a, b)) && !railBeside(a, b); }
+
+/** Is there track on tile (i, j)? (Off the map: no.) */
+function railAt(i, j) { return i >= 0 && j >= 0 && i < S.W && j < S.H && !!S.rail[j * S.W + i]; }
+/**
+ * Double track and passing loops (laid by dragging track beside track): two track tiles side by side don't join when
+ * each runs straight on across the way between them (track on both its other sides) and neither line carries straight
+ * on across it beyond them. So a line dragged beside a line runs on its own, and joins it only at its two ends: a
+ * passing loop, or double track. A line crossing a double track still crosses both (it carries on beyond them), and a
+ * branch leaving a line still joins it. (A pure rule of the track's layout: nothing to save, and old saves follow it.)
+ */
+function railBeside(a, b) {
+  const W = S.W, ai = a % W, aj = (a / W) | 0, bi = b % W, bj = (b / W) | 0, di = bi - ai, dj = bj - aj;
+  if (Math.abs(di) + Math.abs(dj) !== 1) return false;
+  const pi = dj, pj = di; // across the way between them: the two sides of each tile
+  const thru = (i, j) => railAt(i + pi, j + pj) && railAt(i - pi, j - pj);
+  if (!thru(ai, aj) || !thru(bi, bj)) return false;
+  // (Straight on beyond either, on a tile that isn't itself one of a pair of parallel lines: a crossing line.)
+  if (railAt(ai - di, aj - dj) && !thru(ai - di, aj - dj)) return false;
+  if (railAt(bi + di, bj + dj) && !thru(bi + di, bj + dj)) return false;
+  return true;
+}
 
 /** Track tiles a train can go to from track tile a: its neighbours, and the far end of a Viaduct with track on both ends. */
 function railNbrs(a) {
@@ -7774,6 +7816,55 @@ function railLinked(a, b) {
   return false;
 }
 
+/*
+ * Rail sections (blocks): one train to a section. The track is cut into sections at its junctions (a tile where three or
+ * more ways meet is a section of its own, as is each such tile's neighbour along a junction cluster), at Rail Stations'
+ * platforms (each platform tile its own section) and at Signals the player puts on the track (S.sig: a section starts at
+ * the Signal's tile). Between junctions, a stretch of track (a segment, seg) is a single line: trains on it all go the
+ * same way (railTick, trainClaim), so two never meet head-on there. Kept until track, Signals or stations change.
+ *   blk[t]: the section of track tile t (-1: no track); seg[t]: its segment; pos[t]: its place along the segment
+ *   (0 at one end); junc[t]: 1 on a junction tile; plat[t]: 1 on a platform; segLen[s]: tiles in segment s.
+ */
+const _rblk = { of: null, key: '', blk: null, seg: null, pos: null, junc: null, plat: null, segLen: [], tiles: [] };
+function railBlocks() {
+  const W = S.W, N = W * S.H, key = (S.railVer || 0) + ':' + (S.sigVer || 0);
+  if (_rblk.of === S && _rblk.key === key && _rblk.blk && _rblk.blk.length === N) return _rblk;
+  const blk = new Int32Array(N).fill(-1), seg = new Int32Array(N).fill(-1), pos = new Int32Array(N), junc = new Uint8Array(N), plat = new Uint8Array(N);
+  const tiles = [], segLen = [], nb = new Map();
+  for (let t = 0; t < N; t++) if (S.rail[t]) tiles.push(t);
+  for (const t of tiles) { const n = railNbrs(t); nb.set(t, n); if (n.length >= 3) junc[t] = 1; }
+  for (const b of S.buildings) if (!b.dead && BDEFS[b.type].station) for (const t of railPlatforms(b.x, b.y)) plat[t] = 1;
+  let nBlk = 0, nSeg = 0;
+  for (const t of tiles) {
+    if (seg[t] >= 0) continue;
+    if (junc[t]) { seg[t] = nSeg; segLen[nSeg++] = 1; blk[t] = nBlk++; continue; }
+    // The segment: the run of non-junction tiles through t, walked from one end (a ring: from its lowest tile).
+    const own = (a) => nb.get(a).filter((c) => !junc[c]);
+    const run = [t], seen = new Set([t]);
+    for (let k = 0; k < run.length; k++) for (const c of own(run[k])) if (!seen.has(c)) { seen.add(c); run.push(c); }
+    let start = run.find((a) => own(a).filter((c) => seen.has(c)).length < 2);
+    if (start === undefined) start = Math.min(...run);
+    const order = [start], done = new Set([start]);
+    for (;;) {
+      const a = order[order.length - 1], nx = own(a).filter((c) => seen.has(c) && !done.has(c)).sort((x, y) => x - y)[0];
+      if (nx === undefined) break;
+      order.push(nx); done.add(nx);
+    }
+    for (const a of run) if (!done.has(a)) order.push(a); // (a branch off the walk: a stray tile of a broken layout)
+    let prevPlat = false;
+    order.forEach((a, k) => {
+      seg[a] = nSeg; pos[a] = k;
+      const cut = k > 0 && (plat[a] || prevPlat || (S.sig && S.sig[a] !== undefined));
+      if (k === 0 || cut) nBlk++;
+      blk[a] = nBlk - 1;
+      prevPlat = !!plat[a];
+    });
+    segLen[nSeg++] = order.length;
+  }
+  Object.assign(_rblk, { of: S, key, blk, seg, pos, junc, plat, segLen, tiles, nBlk, nSeg });
+  return _rblk;
+}
+
 /** Could `owner` lay track on tile t? '' if so, otherwise why not. */
 function railBlocked(owner, t) {
   const i = t % S.W, j = (t / S.W) | 0;
@@ -7803,8 +7894,9 @@ function setRail(t, on, owner) {
   if (on) clearDecor(t);
   S.railVer = (S.railVer || 0) + 1;
   const i = t % S.W, j = (t / S.W) | 0;
-  markDirty(i, j);
-  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj)) markDirty(i + di, j + dj);
+  // (Two tiles round it: whether track lies beside track changes how its neighbours join, railBeside.)
+  for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (inMap(i + di, j + dj)) markDirty(i + di, j + dj);
+  if (!on && S.sig && S.sig[t] !== undefined) { delete S.sig[t]; S.sigVer = (S.sigVer || 0) + 1; } // (a Signal on it goes with it)
   dirtySpan(t);
 }
 
@@ -7872,21 +7964,33 @@ function railRoute(u, x, y, arrivalComps, danger = dangerMap(u.owner)) {
   const g = tIdx(x, y), goals = (S.bAt[g] ? railPlatforms(x, y) : S.rail[g] ? [g] : [])
     .filter((t) => (!arrivalComps || arrivalComps.includes(net[t])) && !(danger?.[t] & 1));
   if (!goals.length) return null;
-  const isGoal = new Set(goals), from = new Int32Array(N).fill(-2), q = [];
+  const isGoal = new Set(goals), from = new Int32Array(N).fill(-2), cost = new Float64Array(N).fill(Infinity), done = new Uint8Array(N), heap = new MinHeap();
   // Only a locomotive already in the danger area may cross a few covered tiles to get out.
   const escape = danger && (danger[starts[0]] & 1) ? new Uint8Array(N) : null;
-  for (const s of starts) { from[s] = -1; q.push(s); }
+  // Trains keep to the right-hand track of a double line (RAIL_SIG.keepRight), and go round a train standing still
+  // (RAIL_SIG.busy a tile under it) by a loop when that isn't much further.
+  const busy = new Set();
+  for (const v of S.bots) { // (from the trains themselves, not this step's sections: the same on a game just loaded)
+    if (v === u || v.dead || v.inside || !BOTS[v.type].rail || (v.vel || 0) > 0.05) continue;
+    busy.add(tIdx(Math.floor(v.x), Math.floor(v.y)));
+    for (const t of v.rtail || []) busy.add(t);
+  }
+  for (const s of starts) { from[s] = -1; cost[s] = 0; heap.push(s, 0); }
   let hit = -1;
-  for (let k = 0; k < q.length && hit < 0; k++) {
-    const a = q[k];
+  while (heap.size) {
+    const a = heap.pop();
+    if (done[a]) continue;
+    done[a] = 1;
     if (isGoal.has(a)) { hit = a; break; }
+    const ai = a % W, aj = (a / W) | 0;
     for (const b of railNbrs(a)) {
-      if (from[b] !== -2 || net[b] !== net[a]) continue;
-      if (danger?.[b] & 1) {
-        if (!escape || !(danger[a] & 1) || escape[a] >= SAFE_POCKET) continue;
-        escape[b] = escape[a] + 1;
-      }
-      from[b] = a; q.push(b);
+      if (done[b] || net[b] !== net[a]) continue;
+      const out = danger?.[b] & 1;
+      if (out && (!escape || !(danger[a] & 1) || escape[a] >= SAFE_POCKET)) continue;
+      const di = (b % W) - ai, dj = ((b / W) | 0) - aj;
+      let c = cost[a] + 1 + (busy.has(b) ? RAIL_SIG.busy : 0);
+      if (Math.abs(di) + Math.abs(dj) === 1 && railAt((b % W) - dj, ((b / W) | 0) + di) && railBeside(b, b - dj + di * W)) c += RAIL_SIG.keepRight; // (the other line is on its right: it's on the left-hand track)
+      if (c < cost[b]) { cost[b] = c; from[b] = a; if (out) escape[b] = escape[a] + 1; heap.push(b, c); }
     }
   }
   if (hit < 0) return null;

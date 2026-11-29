@@ -1182,6 +1182,17 @@ worn top, dark timber sleepers. The ballast bed is 70% of the tile wide and cent
   passes).
 ```
 
+**Rail signals and crossing lights** (drawn in code, like traffic lights: `drawRailSignals`, `drawCrossingGates`,
+`signalLamp` in `js/render.js`; no art needed). A signal is a dark post and a rounded black head with a red lamp over a
+green one, on the right-hand side of the track at the edge of the tile it guards: before each junction, on each Rail
+Station platform, and on each Signal the player puts up (a white band on its post). The lit lamp is red while a train
+holds the section beyond, green otherwise; the other is dark. A level crossing also shows a small lamp on two corners,
+green while the road may cross and flashing red with the art's barriers down while a train comes. At dusk and night
+every lit lamp gets a soft glow (additive, scaled by the night lights). In Paths → Signals each section of track is
+tinted a colour of its own (junction tiles white) so the player sees where one ends.
+- If drawn as art later: rail-signal (post and head, lamps dark, track running left to right below it),
+  rail-signal-red and rail-signal-green (only the lit lamp and its glow), the Signal piece's post with a white band.
+
 **Bridges** (tiles: the bridge kit)
 ```
 BRIDGES, 256x256 tiles, transparent wherever there is no bridge, seen straight down, lit from the top-left. A

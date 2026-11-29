@@ -35,6 +35,7 @@ function simStep(dt) {
   countCharging();
   updateLights(dt);
   countTraffic();
+  railTick(); // (rail signals: who holds which section, level crossings, collisions)
   SHIELDS.length = 0;
   for (const u of S.bots) if (!u.dead && !u.inside && BOTS[u.type].shield) SHIELDS.push(u);
   for (const w of SHIELDS) shieldCovers(w);
@@ -1423,7 +1424,8 @@ function goTo(u, x, y, arrivalComps) {
       else routeFailed(u, goal);
       return false;
     }
-    exitBuilding(u);
+    // (A train in a station stays in until the line ahead is clear: see moveAlong.)
+    delete u.rev;
     u.path = p; u.pi = 0; u.idleT = 0; u.goal = goal; u.trackVer = S.railVer || 0;
     return true;
   }
@@ -1823,21 +1825,40 @@ function moveAlong(u, dt) {
   // A Freight Train: down the track at its own speed, braking for curves and the end of its trip; it
   // never waits for road traffic (road traffic waits for it at level crossings). A ship sails the same way.
   if (bt.rail || bt.sea) {
+    if (bt.rail) {
+      if (u.rstop > S.time) { u.vel = 0; u.drive = -1; u.moved = 0; return false; } // (pulled up by a collision: railHit)
+      if (u.rev && u.pi >= u.path.length) return trainAside(u); // (stood aside for another train)
+    }
     // Waypoints it is already standing on (a ship put out right at its dock) count as reached.
     while (u.pi < u.path.length) {
       const t = u.path[u.pi];
       if (Math.abs((t % S.W) + 0.5 - u.x) < 1e-3 && Math.abs(((t / S.W) | 0) + 0.5 - u.y) < 1e-3) u.pi++; else break;
     }
-    if (u.pi >= u.path.length) { u.path = null; u.vel = 0; u.drive = 0; return true; }
-    let step = driveSpeed(u, bt, bt.speed * (bt.sea ? evSpeed(u.x, u.y, u.owner) * batFactor(u) : speedMul(u)) * (bt.rail && S.ramp[here] ? RAIL_GRADE : 1), Infinity, dt) * dt;
+    if (u.pi >= u.path.length) { if (bt.rail && u.rev) return trainAside(u); u.path = null; u.vel = 0; u.drive = 0; return true; }
+    // A train: no further than the sections it can claim ahead (rail signals). In a station, it stays in until it can
+    // pull out onto the line.
+    let lim = Infinity;
+    if (bt.rail) {
+      lim = trainAhead(u, dt);
+      if (u.inside) {
+        if (u.rwait) { u.vel = 0; u.drive = 0; u.moved = 0; return false; }
+        exitBuilding(u);
+        delete u.qT;
+      }
+    }
+    let step = driveSpeed(u, bt, bt.speed * (bt.sea ? evSpeed(u.x, u.y, u.owner) * batFactor(u) : speedMul(u)) * (bt.rail && S.ramp[here] ? RAIL_GRADE : 1), lim, dt) * dt;
+    if (step > lim) step = lim;
     u.odo = ((u.odo || 0) + step) % 1000;
     u.moved = step > 0 ? 1 : 0;
+    const was = botTile(u);
     while (step > 0 && u.pi < u.path.length) {
       const t = u.path[u.pi], tx = (t % S.W) + 0.5, ty = ((t / S.W) | 0) + 0.5, dx = tx - u.x, dy = ty - u.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d > 1e-4) u.face = datan2(dy, dx);
       if (d <= step) { u.x = tx; u.y = ty; step -= d; u.pi++; } else { u.x += (dx / d) * step; u.y += (dy / d) * step; step = 0; }
     }
-    if (u.pi >= u.path.length) { u.path = null; u.vel = 0; u.drive = 0; return true; }
+    // (The tiles its wagons stand on: the last few it left.)
+    if (bt.rail && botTile(u) !== was && S.rail[was]) u.rtail = [was].concat(u.rtail || []).slice(0, RAIL_SIG.tail);
+    if (u.pi >= u.path.length) { if (bt.rail && u.rev) return trainAside(u); u.path = null; u.vel = 0; u.drive = 0; return true; }
     return false;
   }
   // At a Port whose ferry line is the next leg: wait there for the Ferry (see ferryPassenger).
@@ -1920,17 +1941,23 @@ function moveAlong(u, dt) {
     if (!stop) u.crossT = 0;
     if (stop) lim = Math.min(lim, toEdge);
   }
-  // A level crossing: wait short of the track while a train is coming through.
-  if (nx !== undefined && nx !== here && S.rail[nx] && trainNear(nx)) {
-    const cdx = (nx % S.W) + 0.5 - u.x, cdy = ((nx / S.W) | 0) + 0.5 - u.y;
-    lim = Math.min(lim, Math.max(0, Math.sqrt(cdx * cdx + cdy * cdy) - 0.6));
+  // A level crossing (or any track): wait short of the track while it shows red (a train on it or coming: railRed),
+  // across every line of a double track at once. Already on the track, it carries on off it.
+  if (nx !== undefined && nx !== here && S.rail[nx] && !S.rail[here] && RS.used.length) {
+    let red = false;
+    for (let k = u.pi; k < u.path.length && k < u.pi + 4 && S.rail[u.path[k]]; k++) if (railRed(u.path[k])) { red = true; break; }
+    if (red) {
+      const cdx = (nx % S.W) + 0.5 - u.x, cdy = ((nx / S.W) | 0) + 0.5 - u.y;
+      lim = Math.min(lim, Math.max(0, Math.sqrt(cdx * cdx + cdy * cdy) - 0.6));
+    }
   }
   // On roads, wait behind the bot ahead instead of driving through it. Warbots on the march fall in
   // single file behind their own side's warbots (see queueRoom); for their last few tiles, in a fight
   // or breaking down a Gate they don't queue, so a squad spreads out where it's going instead of
   // standing in a line with only the front one doing anything.
   const marching = soldier && !u.fight && !u.breach && u.path.length - u.pi > WARBOT_SPREAD;
-  if ((!soldier || marching) && (r || S.road[u.path[u.pi]])) {
+  // (Never queued to a stop on track: a level crossing is cleared at once, whatever is ahead.)
+  if ((!soldier || marching) && (r || S.road[u.path[u.pi]]) && !(S.rail && S.rail[here])) {
     const room = queueRoom(u);
     if (room < want) {
       if (room < want * 0.25) {
@@ -20751,11 +20778,421 @@ function doLanding(u, dt) {
   ferryChanged();
 }
 
-/** Is a train on or coming up to track tile t (a level crossing)? */
-function trainNear(t) {
-  const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, r2 = RAIL_CROSS_HOLD * RAIL_CROSS_HOLD;
-  for (const v of S.bots) if (!v.dead && !v.inside && BOTS[v.type].rail && dist2(v.x, v.y, x, y) <= r2) return true;
+/** Is a train on or coming up to track tile t (a level crossing shows red, its barriers down: see railTick)? */
+function trainNear(t) { return railRed(t); }
+
+/* ------------------------------------------------------------------ rail signals */
+
+/*
+ * One train to a section of track (railBlocks, world.js: sections end at junctions, station platforms and Signals).
+ * Each step (railTick, before the robots move) every train's sections are worked out afresh: the tiles its locomotive
+ * and wagons stand on (u.rtail: the last RAIL_SIG.tail tiles it left), and the sections ahead it has claimed (u.resv:
+ * a tile of each, on its route). A train claims the sections ahead within its braking distance (trainAhead) and stops
+ * short of one it can't have: another train's, or a single line (a segment between junctions) with a train on it
+ * coming the other way. A junction and the section past it are claimed together, so no train waits on a junction.
+ * Two trains that wait on each other (head-on on a single line) are sorted out after RAIL_SIG.yield seconds
+ * (railJams): one backs off the other's way into a loop or siding, or into a Rail Station of its own (trainGiveWay),
+ * waits there until the other has gone by (trainAside), then carries on. RS (this step's sections, kept off the save:
+ * everything in it comes from the trains) also marks the track a train is about to run over (zone): a level crossing
+ * there shows red and drops its barriers, and road traffic waits for it (railRed). Robots and vehicles on the track
+ * when a train comes are hit (railHits).
+ */
+const RS = { of: null, tick: -1, trains: [], occ: new Map(), at: new Map(), segs: new Map(), zone: null, used: [] };
+
+/** The tile under bot u. */
+function botTile(u) { return tIdx(Math.floor(u.x), Math.floor(u.y)); }
+
+/** Is track tile t marked red this step (a train on it or about to run over it)? */
+function railRed(t) { return !!(RS.of === S && RS.zone && RS.zone.length === S.W * S.H && RS.zone[t]); }
+
+/**
+ * Which way train u runs along the segment it is on, or will run on at path index k (`prev` the tile before path[0]):
+ * +1 or -1 along railBlocks' pos, 0 if it can't be told (a one-tile stretch, standing still).
+ */
+function segDirAt(path, k, B, prev) {
+  const f = path[k], s = B.seg[f];
+  if (s < 0 || B.junc[f]) return 0;
+  const sg = (d) => (Math.abs(d) > 1 ? -Math.sign(d) : Math.sign(d)); // (a ring of track: across its seam)
+  const n = path[k + 1];
+  if (n !== undefined && B.seg[n] === s && !B.junc[n]) return sg(B.pos[n] - B.pos[f]);
+  const p = k > 0 ? path[k - 1] : prev;
+  if (p !== undefined && p >= 0 && B.seg[p] === s && !B.junc[p]) return sg(B.pos[f] - B.pos[p]);
+  const L = B.segLen[s];
+  if (L <= 1) return 0;
+  // Entering at one end (and stopping or leaving there): from that end. Leaving at an end: toward it.
+  if (n === undefined || B.seg[n] !== s) {
+    if (p !== undefined && p >= 0 && B.seg[p] !== s) return B.pos[f] === 0 ? 1 : B.pos[f] === L - 1 ? -1 : 0;
+    return B.pos[f] === 0 ? -1 : B.pos[f] === L - 1 ? 1 : 0;
+  }
+  return 0;
+}
+
+/** Which way train u is running along the segment under its locomotive (0: standing, or can't be told). */
+function headDir(u, B) {
+  const h = botTile(u);
+  if (!u.path || u.pi >= u.path.length || B.seg[h] < 0) return 0;
+  const k = u.path[u.pi] === h ? u.pi + 1 : u.pi;
+  if (k >= u.path.length) return 0;
+  return segDirAt([h].concat(u.path.slice(k, k + 2)), 0, B, u.rtail ? u.rtail[0] : -1);
+}
+
+/** Note that train id runs `dir` along segment s this step. */
+function segNote(s, id, dir) {
+  let a = RS.segs.get(s);
+  if (!a) RS.segs.set(s, (a = []));
+  const e = a.find((x) => x.id === id);
+  if (e) { if (dir) e.dir = dir; } else a.push({ id, dir });
+}
+
+/** This step's sections (built by railTick; read only). */
+function railState() {
+  if (RS.of !== S || RS.tick !== S.tick) railScan();
+  return RS;
+}
+
+/**
+ * Who holds which section this step: every train's locomotive and wagons, then the sections it has claimed; and which
+ * way the trains on each single line run. Changes nothing in S.
+ */
+function railScan() {
+  RS.of = S; RS.tick = S.tick; RS.occ.clear(); RS.at.clear(); RS.segs.clear(); RS.trains.length = 0;
+  const N = S.W * S.H;
+  if (!RS.zone || RS.zone.length !== N) { RS.zone = new Uint8Array(N); RS.used.length = 0; }
+  for (const t of RS.used) RS.zone[t] = 0;
+  RS.used.length = 0;
+  for (const u of S.bots) if (!u.dead && BOTS[u.type].rail) RS.trains.push(u);
+  if (!RS.trains.length || !S.rail) return;
+  const B = railBlocks();
+  for (const u of RS.trains) {
+    if (u.inside) continue;
+    for (const t of [botTile(u)].concat(u.rtail || [])) {
+      const b = B.blk[t];
+      if (b >= 0 && !RS.occ.has(b)) RS.occ.set(b, u.id);
+      if (!RS.at.has(t)) RS.at.set(t, u.id);
+    }
+    const h = botTile(u);
+    if (B.seg[h] >= 0 && !B.junc[h]) segNote(B.seg[h], u.id, headDir(u, B));
+  }
+  for (const u of RS.trains) {
+    if (!u.resv || !u.path) continue;
+    for (const t of u.resv) {
+      const b = B.blk[t];
+      if (b >= 0 && !RS.occ.has(b)) RS.occ.set(b, u.id);
+      const k = u.path.indexOf(t, u.pi);
+      if (k >= 0 && B.seg[t] >= 0 && !B.junc[t]) segNote(B.seg[t], u.id, segDirAt(u.path, k, B, botTile(u)));
+    }
+  }
+  // The track each train is about to run over (in sections it holds): red at a level crossing.
+  const mark = (t) => { if (t >= 0 && !RS.zone[t]) { RS.zone[t] = 1; RS.used.push(t); } };
+  for (const u of RS.trains) {
+    if (u.inside) continue;
+    mark(botTile(u));
+    for (const t of u.rtail || []) mark(t);
+    if (!u.path) continue;
+    let d = 0, px = u.x, py = u.y;
+    for (let k = u.pi; k < u.path.length; k++) {
+      const t = u.path[k], tx = (t % S.W) + 0.5, ty = ((t / S.W) | 0) + 0.5;
+      d += Math.sqrt(dist2(px, py, tx, ty)); px = tx; py = ty;
+      if (d > RAIL_SIG.zone || RS.occ.get(B.blk[t]) !== u.id) break;
+      mark(t);
+    }
+  }
+}
+
+/**
+ * Each step, before anything moves: the trains' claims that are behind them (or off their route) are let go, the
+ * sections worked out (railScan), robots on the track hit (railHits) and, once a second, trains stuck waiting on each
+ * other sorted out (railJams).
+ */
+function railTick() {
+  let any = false;
+  for (const u of S.bots) {
+    if (u.dead || !BOTS[u.type].rail) continue;
+    any = true;
+    if (u.inside && u.rtail) u.rtail = null;
+    if (u.qT !== undefined && (!u.inside || !u.path)) delete u.qT; // (no longer waiting to leave a station)
+    if (!u.resv) continue;
+    if (!u.path || u.pi >= u.path.length) { u.resv = null; continue; }
+    const ahead = new Set(u.path.slice(u.pi, u.pi + 60)), h = botTile(u);
+    u.resv = u.resv.filter((t) => ahead.has(t) && (u.inside || t !== h) && S.rail[t]);
+    if (!u.resv.length) u.resv = null;
+  }
+  if (!any) { if (RS.used.length) railScan(); return; }
+  railScan();
+  railHits();
+  if (S.tick % 30 === 13) railJams();
+}
+
+/**
+ * How far train u may run before it must have stopped: short of the first section ahead (within its braking distance
+ * and RAIL_SIG.look tiles) it can't claim. Claims what it can on the way (u.resv). Infinity if the way is clear.
+ * Sets u.rwait (the train it waits for) and u.rwaitT (how long it has waited).
+ */
+function trainAhead(u, dt) {
+  const R = railState(), B = railBlocks(), P = u.path, bt = BOTS[u.type], W = S.W;
+  let reach = ((u.vel || 0) * (u.vel || 0)) / (2 * (bt.brake || BOT_BRAKE)) + RAIL_SIG.look;
+  const h = u.inside ? -1 : botTile(u), cx = (t) => (t % W) + 0.5, cy = (t) => ((t / W) | 0) + 0.5;
+  // Pulling out of a station it claims all the way past the first junction (or to the end of its trip), or stays in:
+  // a train waiting out on a short stretch by the station would hold up the trains coming in.
+  if (u.inside) {
+    let dd = 0, qx = u.x, qy = u.y, jn = false;
+    for (let k = u.pi; k < P.length && dd < 60; k++) {
+      dd += Math.sqrt(dist2(qx, qy, cx(P[k]), cy(P[k]))); qx = cx(P[k]); qy = cy(P[k]);
+      if (B.junc[P[k]]) jn = true; else if (jn) break;
+    }
+    reach = Math.max(reach, dd + 0.7);
+  }
+  const made = [], noted = [];
+  const fail = (who, lim) => {
+    u.rwait = who; u.rwaitT = (u.rwaitT || 0) + dt;
+    const P = S.players[u.owner];
+    if (P) P.railWait = (P.railWait || 0) + dt; // (held at a red signal: the rival's measure of its line, aiRailRun)
+    if (u.inside) { // (nothing claimed: it stays in)
+      for (const [t, b] of made) { R.occ.delete(b); const q = u.resv ? u.resv.indexOf(t) : -1; if (q >= 0) u.resv.splice(q, 1); }
+      for (const sg of noted) { const a = R.segs.get(sg); if (a) { const q = a.findIndex((e) => e.id === u.id); if (q >= 0) a.splice(q, 1); } }
+      if (u.resv && !u.resv.length) u.resv = null;
+    }
+    return lim;
+  };
+  // (Trains in a station leave it the same way in turn, in the order they began to wait: u.qT.)
+  if (u.inside) {
+    if (u.qT === undefined) u.qT = S.time;
+    for (const v of R.trains) {
+      if (v === u || v.inside !== u.inside || !v.path || v.rev || v.qT === undefined || v.path[v.pi] !== P[u.pi] || v.path[v.pi + 1] !== P[u.pi + 1]) continue;
+      if (v.qT < u.qT || (v.qT === u.qT && v.id < u.id)) return fail(v.id, 0);
+    }
+  }
+  let prevBlk = h >= 0 ? B.blk[h] : -1, d = 0, px = u.x, py = u.y;
+  for (let k = u.pi; k < P.length; k++) {
+    const t = P[k];
+    d += Math.sqrt(dist2(px, py, cx(t), cy(t))); px = cx(t); py = cy(t);
+    const b = B.blk[t];
+    // (Another train standing on the way in a section it shares with this one: two trains an older save left on one
+    // stretch of track, or one put there. It stops short of it all the same.)
+    const by = R.at.get(t);
+    if (by !== undefined && by !== u.id && d - 0.6 <= reach) return fail(by, Math.max(0, d - 2));
+    if (b < 0 || b === prevBlk || R.occ.get(b) === u.id) { if (b >= 0) prevBlk = b; continue; }
+    if (d - 0.6 > reach) break;
+    // A junction is claimed with the section past it, and a short section between two junctions with the next junction
+    // and the section past that: no train stops on a junction, nor waits where it would hold up a junction.
+    let m = k;
+    while (B.junc[P[m]] && m + 1 < P.length) m++;
+    for (let n = 0; n < 3 && m > k; n++) {
+      let e = m;
+      while (e + 1 < P.length && B.blk[P[e + 1]] === B.blk[P[m]]) e++;
+      if (e - m + 1 > RAIL_SIG.tail || e + 1 >= P.length || !B.junc[P[e + 1]]) break;
+      m = e + 1;
+      while (B.junc[P[m]] && m + 1 < P.length) m++;
+    }
+    let who = 0, dir = 0;
+    for (let g = k; g <= m && !who; g++) { const o = R.occ.get(B.blk[P[g]]); if (o !== undefined && o !== u.id) who = o; }
+    for (let g = k; g <= m && !who; g++) {
+      const f = P[g];
+      if (B.junc[f] || (g > k && B.seg[P[g - 1]] === B.seg[f])) continue;
+      const dr = segDirAt(P, g, B, g > 0 ? P[g - 1] : h);
+      if (g === m) dir = dr;
+      if (dr) for (const e of R.segs.get(B.seg[f]) || []) if (e.id !== u.id && e.dir === -dr && !(u.rev && u.rev.from === e.id)) { who = e.id; break; } // (backing off a train's way: not held up by that train)
+    }
+    if (who) return fail(who, Math.max(0, d - 0.6));
+    for (let g = k; g <= m; g++) {
+      const tb = B.blk[P[g]];
+      if (R.occ.get(tb) === u.id) continue;
+      R.occ.set(tb, u.id);
+      (u.resv || (u.resv = [])).push(P[g]);
+      made.push([P[g], tb]);
+      const sg = B.seg[P[g]];
+      if (!B.junc[P[g]] && sg >= 0) {
+        if (!(R.segs.get(sg) || []).some((e) => e.id === u.id)) noted.push(sg);
+        segNote(sg, u.id, segDirAt(P, g, B, g > 0 ? P[g - 1] : h));
+      }
+    }
+    prevBlk = B.blk[P[m]];
+    // (Distances to the tiles skipped over: the loop goes on from the tile after the group.)
+    for (let g = k + 1; g <= m; g++) { d += Math.sqrt(dist2(px, py, cx(P[g]), cy(P[g]))); px = cx(P[g]); py = cy(P[g]); }
+    k = m;
+  }
+  u.rwait = 0; u.rwaitT = 0;
+  return Infinity;
+}
+
+/** Trains that have waited on each other a while: one gives way. A train standing in the way with nothing to do goes off to a station. */
+function railJams() {
+  for (const u of RS.trains) {
+    if (u.dead) continue;
+    // Stood aside too long (the train it waits for is held up itself): it goes on its way again.
+    if (u.rev && S.time - u.rev.t0 > RAIL_SIG.release) { const g = u.rev.goal; delete u.rev; u.resv = null; if (!(g >= 0) || !goTo(u, g % S.W, (g / S.W) | 0)) u.path = null; continue; }
+    if (!u.rwait || !(u.rwaitT > RAIL_SIG.yield)) continue;
+    if (u.rwaitT > RAIL_SIG.giveUp && !u.inside) { u.rwait = 0; u.rwaitT = 0; u.resv = null; delete u.rev; cancelTask(u, true); u.task = null; u.path = null; u.vel = 0; continue; }
+    const ring = [u];
+    let v = getE(u.rwait);
+    while (v && !v.dead && BOTS[v.type].rail && ring.length < 8 && !ring.includes(v)) {
+      ring.push(v);
+      if (!v.rwait) break;
+      v = getE(v.rwait);
+    }
+    if (v === u) {
+      // A ring: ring[k] waits on ring[k + 1]. The one with the shortest way aside gives way (the newer of two alike).
+      let best = null;
+      for (let k = 0; k < ring.length; k++) {
+        const x = ring[k], y = ring[(k + 1) % ring.length];
+        if (y.inside || (y.rev && y.rev.from === x.id)) continue;
+        const r = railRefuge(y, x);
+        if (r && (!best || r.path.length < best.r.path.length || (r.path.length === best.r.path.length && y.id > best.y.id))) best = { x, y, r };
+      }
+      if (best) trainGiveWay(best.y, best.x, best.r);
+      continue;
+    }
+    const last = ring[ring.length - 1];
+    if (last !== u && BOTS[last.type].rail && !last.inside && !last.path && !last.task && !last.rev) goHome(last);
+  }
+}
+
+/** Train y's own built Rail Station beside track tile t (not a Trade Terminal), or null. */
+function ownStationBy(t, owner) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!inMap(i + di, j + dj)) continue;
+    const b = getE(S.bAt[tIdx(i + di, j + dj)]);
+    if (b && !b.dead && b.built && b.owner === owner && BDEFS[b.type].station && !BDEFS[b.type].terminal) return b;
+  }
+  return null;
+}
+
+/**
+ * Where train y can get off train x's way: the nearest place along the track (not through x, nor into another train's
+ * section) RAIL_SIG.room tiles clear of x's route, or a Rail Station of y's own to wait in. { path, st } or null.
+ */
+function railRefuge(y, x) {
+  const h = botTile(y);
+  if (!S.rail[h]) return null;
+  const B = railBlocks(), R = railState(), avoid = new Set(), wall = new Set();
+  if (x.path) for (let k = x.pi; k < x.path.length && k < x.pi + 160; k++) avoid.add(x.path[k]);
+  if (!x.inside) for (const t of [botTile(x)].concat(x.rtail || [])) { avoid.add(t); wall.add(t); }
+  const from = new Map([[h, -1]]), off = new Map([[h, avoid.has(h) ? 0 : 1]]), q = [h];
+  let end = -1, st = null;
+  for (let k = 0; k < q.length && k < 4000; k++) {
+    const a = q[k];
+    st = ownStationBy(a, y.owner);
+    if (st || (a !== h && off.get(a) >= RAIL_SIG.room)) { end = a; break; }
+    for (const b of railNbrs(a)) {
+      if (from.has(b) || wall.has(b)) continue;
+      const o = R.occ.get(B.blk[b]);
+      if (o !== undefined && o !== y.id && o !== x.id) continue;
+      from.set(b, a); off.set(b, avoid.has(b) ? 0 : off.get(a) + 1); q.push(b);
+    }
+  }
+  if (end < 0) return null;
+  const path = [];
+  for (let t = end; t !== h && t >= 0; t = from.get(t)) path.push(t);
+  path.reverse();
+  return { path, st: st ? st.id : 0 };
+}
+
+/** Train y backs off train x's way (railRefuge's way r), and waits there until x has gone by (trainAside). */
+function trainGiveWay(y, x, r) {
+  y.rev = { from: x.id, goal: y.rev ? y.rev.goal : y.goal ?? -1, t0: S.time, st: r.st || 0, back: [botTile(y)].concat(r.path).slice(0, 80) };
+  y.path = r.path; y.pi = 0; y.resv = null; y.rwait = 0; y.rwaitT = 0; y.vel = 0;
+}
+
+/** Train u, stood aside for another (u.rev): waits (in its station, if it went into one) until that one has gone by, then goes on. */
+function trainAside(u) {
+  const V = u.rev;
+  u.vel = 0; u.drive = 0; u.moved = 0;
+  if (V.st && !u.inside) {
+    const s = getE(V.st);
+    if (s && !s.dead && s.built && s.owner === u.owner) { enterBuilding(u, s); u.path = []; u.pi = 0; u.rtail = null; }
+  }
+  const x = getE(V.from);
+  let wait = S.time - V.t0 < RAIL_SIG.release && x && !x.dead && !x.inside && !!x.path;
+  if (wait) {
+    const back = new Set(V.back);
+    wait = back.has(botTile(x)) || (x.rtail || []).some((t) => back.has(t));
+    for (let k = x.pi; !wait && k < x.path.length && k < x.pi + 160; k++) if (back.has(x.path[k])) wait = true;
+  }
+  if (wait) return false;
+  const g = V.goal;
+  delete u.rev;
+  if (!(g >= 0) || !goTo(u, g % S.W, (g / S.W) | 0)) u.path = null;
   return false;
+}
+
+/* Collisions: a train runs into whatever robot or vehicle is on the track in front of it. */
+
+/** Robots and vehicles a train can hit, on each track tile (only while a train is moving). */
+function railHits() {
+  if (!RS.trains.some((u) => !u.inside && (u.vel || 0) > 0.3)) return;
+  const on = new Map();
+  for (const v of S.bots) {
+    if (v.dead || v.inside || v.dropping || v.under || v.ferryWait || v.deck || v.ride >= 0 || v.sapT) continue;
+    const bt = BOTS[v.type];
+    if (bt.rail || bt.air || bt.sea || bt.wild || bt.magpod || bt.craft || bt.airship || aloft(v)) continue;
+    const t = botTile(v);
+    if (!S.rail[t]) continue;
+    let a = on.get(t);
+    if (!a) on.set(t, (a = []));
+    a.push(v);
+  }
+  if (!on.size) return;
+  for (const u of RS.trains) {
+    if (u.dead || u.inside || !((u.vel || 0) > 0.3)) continue;
+    const h = botTile(u), n = u.path && u.path[u.pi];
+    for (const t of n !== undefined && n !== h ? [h, n] : [h]) {
+      for (const v of on.get(t) || []) {
+        if (v.dead || u.dead) continue;
+        const dx = v.x - u.x, dy = v.y - u.y;
+        if (dx * dx + dy * dy > 0.36 || dx * dcos(u.face || 0) + dy * dsin(u.face || 0) < -0.15) continue; // (in front of the locomotive)
+        railHit(u, v);
+      }
+    }
+  }
+}
+
+/** Train u hits robot or vehicle v: v is wrecked, the train takes RAIL_SIG.hit by v's size (and a big one stops it). */
+function railHit(u, v) {
+  const bt = BOTS[v.type];
+  const k = bt.crawler || bt.train ? 'big' : bt.truck ? 'truck' : isArmy(v) || bt.siege ? (bt.shield || bt.flame || bt.siege || bt.hp >= 30 ? 'heavy' : 'bot') : 'light';
+  const x = v.x, y = v.y, name = bt.name;
+  addFx('boom', x, y, { r: k === 'big' || k === 'truck' ? 0.8 : 0.45 });
+  for (let i = 0; i < 5; i++) addFx('spark', x - 0.3 + 0.6 * hash2(u.id, S.tick, 50 + i), y - 0.3 + 0.6 * hash2(v.id, S.tick, 60 + i), { color: '#ffd98a' });
+  if (isMe(u.owner) || isMe(v.owner)) sfx('trainhit', x, y);
+  const vo = v.owner;
+  killBot(v);
+  if (k === 'big') { u.rstop = S.time + RAIL_SIG.stop; u.vel = 0; }
+  damageBot(u, RAIL_SIG.hit[k], undefined, undefined, true);
+  S.railHits = (S.railHits || 0) + 1;
+  for (const p of vo === u.owner || vo < 0 || !S.players[vo] ? [u.owner] : [u.owner, vo]) {
+    const P = S.players[p];
+    if (!P || S.time - (P.railHitMsg || -999) < 20) continue;
+    P.railHitMsg = S.time;
+    postMsg(p, p === u.owner ? `A Freight Train hit ${aOrAn(name)} on the track: it was wrecked${u.dead ? ', and so was the train' : ' and the train is damaged'}. Keep robots off the track: cross at level crossings.`
+      : `A Freight Train ran over your ${name} on its track.`, Math.floor(x), Math.floor(y), 'bad');
+  }
+}
+
+/* ------------------------------------------------------------------ Signals (Paths → Signals) */
+
+/** Put a Signal on track tile t, or take it down: '' or why not. Paid from storage (SIGNAL_COST), refunded when taken down. */
+function toggleSignal(owner, t) {
+  if (!(t >= 0 && t < S.W * S.H) || !S.rail[t]) return 'Signals go on track.';
+  if (!roadOwnedBy(owner, t)) return 'That track isn\'t yours: Signals go on your own track.';
+  S.sig = S.sig || {};
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (S.sig[t] !== undefined) {
+    delete S.sig[t];
+    S.sigVer = (S.sigVer || 0) + 1;
+    const store = nearestStoreTo(owner, i + 0.5, j + 0.5);
+    if (store) for (const g in SIGNAL_COST) bump(store.stock, g, SIGNAL_COST[g]);
+    return '';
+  }
+  const B = railBlocks();
+  if (B.junc[t]) return 'A junction has its own signals: put a Signal on plain track between junctions.';
+  if (B.plat[t]) return 'A station has its own signals: put a Signal on plain track between stations.';
+  const have = playerGoods(owner), short = Object.keys(SIGNAL_COST).filter((g) => (have[g] || 0) < SIGNAL_COST[g]);
+  if (short.length) return `A Signal costs ${costText(SIGNAL_COST)}.`;
+  for (const g in SIGNAL_COST) takeGood(owner, g, SIGNAL_COST[g]);
+  S.sig[t] = owner;
+  S.sigVer = (S.sigVer || 0) + 1;
+  return '';
 }
 
 /** Lay track on tile t, paying RAIL_COST from storage: '' if done, otherwise why not. */
@@ -20798,6 +21235,7 @@ function queueRail(owner, t) {
 function takeUpRail(owner, t) {
   if (!S.rail[t] && wayPlanBy('railPlan', t, owner)) { dropWayPlan('railPlan', t, owner); return; }
   if (!S.rail[t] || !roadOwnedBy(owner, t)) return;
+  if (S.sig && S.sig[t] !== undefined) toggleSignal(owner, t); // (its Signal comes down first: its Alloy back)
   setRail(t, false);
   refundRoad(owner, railCost(t), t % S.W, (t / S.W) | 0);
 }
@@ -23533,6 +23971,12 @@ function hashState() {
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)
+    if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)
+      for (const t of u.resv || []) int(t);
+      int(-81); for (const t of u.rtail || []) int(t);
+      int(u.rwait || 0); num(u.rwaitT || 0); num(u.rstop || 0); num(u.qT ?? -1); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1);
+      if (u.rev) { int(u.rev.from); int(u.rev.goal); num(u.rev.t0); int(u.rev.st); int(u.rev.back.length); }
+    }
   }
   for (const b of S.buildings) {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
@@ -23576,6 +24020,8 @@ function hashState() {
   // A computer ally's commands from its teammates (allyCommand) and the goods it has on their way.
   for (const P of S.players) if (P.allyCmd) for (const k of ['atk', 'def', 'hold']) { const c = P.allyCmd[k]; if (c) { str(k); int(c.by); int(c.rid || 0); int(c.x || 0); int(c.y || 0); num(c.until); num(c.at); } }
   for (const s of S.allyShips || []) { int(s.id); int(s.from); int(s.to); str(s.g); int(s.n); num(s.at); }
+  for (const k in S.sig || {}) { int(+k); int(S.sig[k]); } // (Signals on the track)
+  int(S.sigVer || 0); int(S.railHits || 0);
   for (const arr of [S.road, S.rail, S.plan, S.owner, S.res, S.amt, S.fert, S.pave, S.paveMark, S.xdir, S.planX, S.oweX, S.railPlanX, S.pipePlanX]) if (arr) for (let t = 0; t < arr.length; t++) if (arr[t]) { int(t); num(arr[t]); }
   if (S.wown) for (let t = 0; t < S.wown.length; t++) if (S.wown[t] >= 0) { int(t); int(S.wown[t]); } // (whose each road and track is: a mark can take a rival's, roadClaimable)
   for (const k in S.tfTiles || {}) { const t = +k; int(t); int(S.terrain[t]); int(S.elev[t]); int(S.ramp[t]); } // (the ground Graders changed: TERRA)
