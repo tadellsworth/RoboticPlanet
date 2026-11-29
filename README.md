@@ -2425,7 +2425,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
     cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
     On a **Long haul** shape (`haulRich`: Long haul, Long Haul 2v2; the owner, Nov 29 2026) it plans for one instead
-    (`AI_RAIL_HAUL`, `aiRailHaul`, `aiRailSaving`): a far cluster counts from `far` (13) tiles with `works` (2) working
+    (`AI_RAIL_HAUL`, `aiRailHaul`, `aiRailSaving`): a far cluster counts from `far` (13) tiles (in a straight line) with `works` (3) working
     buildings, and the route must be `track` (14) tiles or more. It doesn't wait for goods to pile up in storage (in a war
     they never do: sites and factories draw on every bit, and a first version that saved for the stations in storage never
     got there): it places both stations at once as High-priority sites (not while `P.homeCall`), lays the track's plan,

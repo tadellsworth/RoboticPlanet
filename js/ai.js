@@ -2663,7 +2663,7 @@ const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { 
  * and `times` it), never while the Command Base is under attack; while the Foundry rests, so do the Ammo Plant and Chip
  * Fab with AI_RAIL_HAUL.ammo Ammo and AI_RAIL_HAUL.chip Chips in store. The bot-limit check stands as for any line.
  */
-const AI_RAIL_HAUL = { far: 13, works: 2, track: 14, build: 600, ammo: 6, chip: 6, lead: { min: 8, more: 3, times: 1.25 } };
+const AI_RAIL_HAUL = { far: 13, works: 3, track: 14, build: 600, ammo: 6, chip: 6, lead: { min: 8, more: 3, times: 1.25 } };
 function aiRailHaul() { const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0]; return !!(sh && sh.haulRich); }
 /** Is rival P saving up for a line now (P.railSave fresh)? */
 function aiRailSaving(P) { return !!(P.railSave && S.time - P.railSave.at < AI_RAIL.every * 2 + 5); }
