@@ -3689,7 +3689,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   holds two or three colonies' forts, nearly all in reach of the last rival and each keeping warbots back, and on a
   small Crossroads the last two sat out the clock. An Easy rival marches as the plain rule says, and in an Uplinks game the forts holding the
   enemy's Uplinks still come first. **An Easy rival's finishing march** (`aiEasyFinish`, `AI_EASY_FINISH`; the owner, Nov 28 2026): from
-  `at` (50 minutes) on, with `lead` (2.5) times the enemy's army and `plus` (4) more armed, `least` (10) at least, it gathers every spare
+  `at` (50 minutes) on, with `lead` (2.5) times the enemy's army and `plus` (4) more armed, `least` (10) at least (or, with fewer
+  than `ahead.built` (0.75) of its buildings standing for the enemy, `ahead.lead` (2) times and `ahead.plus` (2) more), it gathers every spare
   warbot and its forts' last ones (`aiSpare` 'storm', `sendToRally` rear 'all'; its Command Base keeps its own), up to `most` (30), and
   marches on the enemy's least-defended building (`aiEasyPick`): what it takes (`aiTakeNeed`) plus twice the fire of every other gun
   reaching within `route` (1) tiles of the band's real way there (`findPath`, as a march walks, for the `tries` (16) cheapest) or `pad` (4)
@@ -3698,7 +3699,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   home (crates left be on the way, `RECALL_NO_LOOT`) after `stay` (240) s with nothing new taken, or with nothing it can take
   (`aiEasyHome`). Without it an Easy rival kept one warbot in each of a dozen Outposts and drew its march from the spares near the flag
   only: Standard 11, Settler, ran out the clock at 20 warbots to 3 (an earlier try that marched every garrison on the nearest fort,
-  guns and all, lost all 14). Measured in IDEAS; `tools/ai-persistence-test.js` check 9. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
+  guns and all, lost all 14). From `AI_THIN.easy` (30 minutes) an Easy rival widens its chain as the others do from the
+  start (`AI_THIN`: a Mine, Smelter, Chip Fab, Tap or Harvester where it runs thin): on Standard 7, two Settlers ran one
+  Smelter each for 75 minutes, Ore piling up, armies of 5 to 18 that never pulled apart. Measured in IDEAS; `tools/ai-persistence-test.js` check 9. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
   more enemy warbots stand within 12 tiles of its base, or the base was hit in the last half minute (`P.homeCall`),
   about a third of its army (2 to 8) stays in its Command Base and up to 3 in each Keep, out of every attack, raid and
   march, the rear's too, and new and idle warbots go there first (`goGarrison`); otherwise 2, and the usual one when no
