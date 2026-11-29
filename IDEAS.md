@@ -7,6 +7,57 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## A squeezed rival's overreach, and a rival that keeps fighting (fixed Nov 29 2026: calls made, open questions)
+
+The owner (Long haul, Warlord, Steward): late on, the rival sent its Workers round mountains and through little passes
+to build roads and Ore Mines deep in the player's land, they ran flat, and it became easy to surround. Then: games should
+be a long, hard struggle against a rival that fights every minute, not one that peters out once squeezed.
+**What the save showed** (minute 37, `tools/fixtures/long-haul-warlord-min37.json.gz`): the rival held the top 18 rows,
+the player nearly all the rest. 11 of its 18 Workers stood flat out in the field (rows 52 to 72, half of them in the
+player's land), a Mine site 67 tiles' walk away (24 in a straight line) had waited minutes with nothing delivered, and 77
+tiles of road plan ran 50 to 80 rows deep. Played on 15 minutes with the player idle, it put an Outpost site at (13, 89),
+74 tiles straight and 147 to 153 tiles' walk away in the player's half, eight times (the forward-Outpost push in
+`aiThink`: "the reachable tile nearest the enemy base", reachable meaning within 10 tiles of its own roads, which crept
+down the east edge; it ignored `P.avoid` and gun cover), and a Trade Terminal and the Mine again 70 tiles round; three
+Outpost sites down that long road sat ten minutes with 2 Fiber "on the way" that never came (a Hauler turned back each
+time, and goods on the way reset `aiHotSites`' clock); 5 Workers died flat at rows 37 to 46; it made one robot in 15
+minutes (no Ore, and no Foundry or Fab standing at minute 37). Handed to a rival AI at the same level, the player's side
+took the base in 15.4 minutes; raids had taken up the rival's core roads and its Kiln, Quarries, Smelters and Taps stood
+cut off while its few tiles of Cement went to far sites (`aiRoads` linked sites before built buildings), so no Stone
+reached the Kiln and no Cement came: goods piled up, Haulers idle.
+**Changed** (README, "Where the rival's Workers can walk" and "Taking back what was taken"):
+- `aiWalkMap`: a real walk from its Command Base, Fuel Stations, forts and stores (roads count half, round cliffs, never
+  through a foe's land, buildings or gun cover), from the game as it stands (no state). Sites no further than 26
+  (`AI_WALK.site`); far sites given up past 34 and road plans called off past 38 (`aiFarSweep`). Pioneer and up.
+- The forward-Outpost push held to the same walk (gun cover open: the army goes with it), Commander and Warlord only.
+- A site nothing reaches for five minutes while its goods lie in store is given up, goods on the way or not (Pioneer up).
+- Cut-off working buildings get their roads before new sites (Pioneer up).
+- `aiRetake`: a fort captured from a Commander or Warlord rival (`b.takenFrom`, `b.takenAt`, hashed) scores first in its
+  attack and march choice for five minutes, while it stands at 40% armor. How to play says so (Rivals).
+**Measured.** The owner's save, 15 minutes on, player idle: Workers 18 → 13 before (5 died flat), 18 → 18 after; sites
+placed 33 (max walk 153, 13 outside its land, 17 given up) → 25 (max 88 by a path through the player's land, 8 outside,
+10 given up); new flat Workers 6 → 4; its economy is dead either way at that point (no Ore). Handed to a rival AI: taken in
+15.4 minutes before; 30+ (not taken in 30) with the walk fix alone, 12.2 with everything (that one is chaotic: whether the
+attacker storms decides it). **Squeezed rival** (Long haul as the owner's game, size 2, rough 4, rich 2, savanna; colony 1
+an AI working 1.6 times as fast, colony 2 a Warlord; 70-minute cap; seeds 11, 817697, 3, 7, 21, 25): the rival's end,
+before → after: lost at 35.5 → undecided at 70; won at 25.3 → lost at 16.1; lost at 32.0 → lost at 65.9 (4.6 attacks, raids
+and marches every 10 minutes after minute 25, none before; army 25 / 13 / 20 at 30 / 40 / 50 minutes); won 21.9 → won 20.2;
+lost 11.2 → 11.3; lost 22.5 → 19.2. Two games became the long struggle the owner wants, one flipped the other way, three
+are the same. **The 27-game set** (main at ab7dd2a): 19 / 8 / 0, median 22.9, mean 21.6 → 19 / 8 / 0, median 20.7, mean
+22.6; every Settler game the same to the second; Long haul 11 Colonist: colony 2 at 42.8 → colony 1 at 72.8 (the
+pre-Barracks winner, now after a far longer game); Standard 21 Warlord: colony 1 at 12.6 → colony 2 at 14.1; the rest the
+same winners. (A first version held Settlers to the walk too: Standard 21 and 11, Settler, went undecided; their forward
+push spot stood on a shelf only the enemy's side reaches.) Long haul Warlord with colony 1 holding from minute 25 (seeds 3,
+7, 21): undecided at 75 → colony 2 at 23.2; 24.7 → 20.1; 9.1 → 12.4 (most end before the hold).
+Calls made, for the owner:
+- **The limits** (26 / 34 / 38 tiles' walk) are a guess from this save and the set; Workers still pick jobs by straight
+  line (`dispatch`: charge 30 plus half the straight distance), for you as for the rival, so a long winding walk can still
+  run one flat. Should Workers' job choice use the real walk too (it would change your Workers' habits)?
+- **Settlers keep the plain rules** (no walk limit); Commander and Warlord alone hold their push to it and retake forts.
+Open (not done, for the relentless brief): a squeezed rival with no Ore and no Trade Post in reach still has nothing to
+build an army from; it doesn't yet fight its way out to Ore (a march aimed at the nearest Ore-bearing fort of yours), nor
+answer a parked enemy army sniping its core (Railgunners, bombers) with more than its Flak; one seed (817697) went worse.
+
 ## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
 
 Built as the owner approved (README, "Rail signals, double track and level crossings"; `tools/rail-signals-test.js`,
