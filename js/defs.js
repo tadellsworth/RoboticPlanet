@@ -2030,7 +2030,7 @@ const BDEFS = {
   // Everything else a garrison does it does: rally point, Station here, keep N, supply orders (GARRISON_KEEP), recharge
   // and reload inside. See landFort for what holds land.
   barracks: {
-    name: 'Barracks', desc: 'A long, low prefab hall where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) recharge and reload inside, out of the open. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out.',
+    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out.',
     cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true,
   },
   kiln: {

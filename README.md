@@ -1815,8 +1815,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `landFort(def)` (`mil` and `terr` > 0: the Command Base, Outposts, Keeps, Drop Outposts, a Crawler) is what claims a
   ring (`computeTerritory`), keeps 4 tiles from other forts (`canPlace`), can't be moved (`movable`), isn't cut off
   and is captured; the Bunker and Barracks are `wrecksFalling`: `captureBuilding` wrecks them and the robots inside
-  walk out. It goes only inside your border (`landRule`), and isn't a pass-through tile like an Outpost. Placeholder
-  drawn in code (`drawBuilding`, with night lights) until its art (ART_GUIDE Batch 47).
+  walk out. It goes only inside your border (`landRule`), and isn't a pass-through tile like an Outpost. Its art is the
+  Rack Yard (`barracks@T`, B3D, with morning, evening and night sets; ART_GUIDE Batch 47, `renderer/b/barracks.js` v=c).
   - *The rival* (`aiBarracks`, Medium and up, every 15 s; `AI_BARRACKS`): the army it means to gather (`P.massFor.need`
     while it masses, or its whole army once that is twice its attack threshold) against the room of every garrison
     within 12 tiles of its front fort (its land fort nearest the enemy Command Base on its home ground). More than 4 past

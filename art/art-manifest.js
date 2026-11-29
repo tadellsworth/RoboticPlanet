@@ -493,6 +493,8 @@ const ART_MANIFEST = {
   // share their building's canvas and anchor.
   'bunker@0': B3D('buildings/bunker@0.webp', 1.2), 'bunker@1': B3D('buildings/bunker@1.webp', 1.2),
   'bunker-fire@0': B3D('buildings/bunker-fire@0.webp', 1.2), 'bunker-fire@1': B3D('buildings/bunker-fire@1.webp', 1.2),
+  // The Barracks (ART_GUIDE Batch 47): the Rack Yard, renderer/b/barracks.js v=c (tools/install_barracks.py)
+  'barracks@0': B3D('buildings/barracks@0.webp'), 'barracks@1': B3D('buildings/barracks@1.webp'),
   'disruptor@0': B3D('buildings/disruptor@0.webp', 1.3), 'disruptor@1': B3D('buildings/disruptor@1.webp', 1.3),
   'disruptor-pulse': B3D('buildings/disruptor-pulse.webp', 1.3),
   'mortar@0': B3D('buildings/mortar@0.webp', 1.3), 'mortar@1': B3D('buildings/mortar@1.webp', 1.3),

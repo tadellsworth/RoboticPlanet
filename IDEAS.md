@@ -36,9 +36,9 @@ Calls, with the owner's answers (Nov 29 2026):
 - **No Barracks for Easy rivals** (Medium and up only). The owner: "idk, maybe not". Left as is for now.
 - **It costs Fiber** (6 Cement, 2 Fiber), though early Warlord rivals are short of it. The owner: "nah fiber is good and
   cheap". Kept.
-- **The art:** not decided yet. It will come from the 3D renderer (`renderer/b/barracks.js`, ART_GUIDE Batch 47); the
-  owner is looking at the options. Until then it is drawn in code, with night lights, and the Field Manual (the
-  how-to-play guide) has no picture of it.
+- **The art:** decided. The owner picked the Rack Yard (concept C, refined for 45 px) over a Prefab Hall and a
+  quonset Hangar, which reads too much like the Foundry. It is installed (`renderer/b/barracks.js` v=c, ART_GUIDE
+  Batch 47), and the Field Manual has its picture.
 
 ## Accounts: progress across devices (proposal, saved for later by the owner, Nov 29 2026)
 
