@@ -3776,7 +3776,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Where the rival's Workers can walk** (`aiWalkMap`, `aiOverreach`, `aiFarSweep`, `AI_WALK` in `js/ai.js`): a map of
   how far its Workers walk, on foot, from its Command Base, Fuel Stations, forts and stores (a road tile counts half;
   round cliffs and water; never through a foe's land, a foe's building or a gun's reach), worked out afresh from the
-  game as it stands. Its sites go no further than `AI_WALK.site` (26) tiles of it on its home ground; a gatherer's,
+  game as it stands (Pioneer and up: a Settler keeps the plain rules, as do its cut-off buildings' roads and the idle
+  sites below). Its sites go no further than `AI_WALK.site` (26) tiles of it on its home ground; a gatherer's,
   store's, Outpost's, Terminal's or Fuel Station's site with no work done that ends up past `AI_WALK.giveUp` (34) is
   given up and its spot avoided, and its road plans past `AI_WALK.plan` (38) are called off (not those only a gun
   keeps it from: `aiRoadDetour` goes round those). Hard and Warlord hold the forward Outpost of a push (a big army with

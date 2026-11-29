@@ -5155,7 +5155,7 @@ function aiHotSites(p, me) {
     // there (a Hauler turning back from a road the enemy covers, again and again), so it is given up too. (The owner's
     // Long haul game: three Outposts down a long road by the player's land sat for ten minutes, two Fiber "on the way".)
     let idle = false;
-    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle) {
+    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle && diffAtLeast('medium')) {
       have = have || playerGoods(p);
       const cost = siteCost(b);
       idle = Object.keys(cost).every((g) => (b.stock[g] || 0) >= cost[g] || (have[g] || 0) >= cost[g] - (b.stock[g] || 0));
@@ -5188,8 +5188,8 @@ function aiRoads(p, me) {
   // (A working building cut off from storage comes before new sites: raids that take up the roads of its core left a
   // rival's Kiln, Quarries, Smelters and Taps cut off while its few tiles of Cement went to far sites first, and with no
   // Stone reaching the Kiln no more Cement came; its economy stood still with goods piled up. The owner's Long haul
-  // save, the player's side played on by a rival: Nov 29 2026.)
-  const working = (b) => b.built && (BDEFS[b.type].out || BDEFS[b.type].inp || BDEFS[b.type].bots || BDEFS[b.type].charger);
+  // save, the player's side played on by a rival: Nov 29 2026. Medium and up: an Easy rival keeps the old order.)
+  const working = (b) => diffAtLeast('medium') && b.built && (BDEFS[b.type].out || BDEFS[b.type].inp || BDEFS[b.type].bots || BDEFS[b.type].charger);
   const roadRank = (b) => b.mNeed ? 0 : working(b) ? 1 : b.built ? 3 : 2;
   const todo = me.filter((b) => needsRoad(b) && !onHomeNet(b))
     .sort((a, b) => roadRank(a) - roadRank(b) || a.born - b.born);
@@ -5245,6 +5245,7 @@ function aiRoads(p, me) {
 const AI_FAR_TYPES = new Set(['mine', 'tap', 'harvester', 'quarry', 'depot', 'outpost', 'terminal', 'farm', 'pump', 'charger']);
 function aiFarSweep(p, me) {
   const P = S.players[p];
+  if (!diffAtLeast('medium')) return; // (an Easy rival keeps to the plain rules)
   for (const b of me) {
     if (b.built || b.dead || !AI_FAR_TYPES.has(b.type) || b.progress > 0) continue;
     if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp)) continue;
@@ -5564,7 +5565,7 @@ function aiWalkMap(p, guns = true) {
  */
 function aiOverreach(p, i, j, most = AI_WALK.site, guns = true) {
   const t = tIdx(i, j);
-  if (spaceMap() || S.zone[t] !== homeZone(p)) return false;
+  if (!diffAtLeast('medium') || spaceMap() || S.zone[t] !== homeZone(p)) return false; // (an Easy rival keeps to the plain rules)
   return aiWalkMap(p, guns)[t] > most;
 }
 
