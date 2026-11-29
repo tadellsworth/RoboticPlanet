@@ -5809,6 +5809,31 @@ function roadOwnedBy(owner, t) {
   return S.owner[t] === owner || (S.owner[t] < 0 && crossTile(t) && bridgeHead(owner, t % S.W, (t / S.W) | 0));
 }
 
+/**
+ * Can `owner` take the road on tile t by marking it for asphalt (or an Express lane), so it becomes theirs: another
+ * colony's road on land `owner` holds, or an enemy's out on no-one's land. A rival's road only holds you back while
+ * the rival holds the ground under it (the owner, Nov 29 2026: roads left in no-man's land between your patches after
+ * you took the Outposts round them stayed the rival's, so you couldn't pave them). Not under a building, not a town's
+ * road (it has no owner) and not the Murmur's. Read off the land as it stands, so taking or losing an Outpost changes
+ * it at once; only a mark moves the road over (claimRoad).
+ */
+function roadClaimable(owner, t) {
+  if (!S.road[t] || S.bAt[t]) return false;
+  const o = wayOwner(t), l = S.owner[t];
+  if (o < 0 || o === owner || isWild(o)) return false;
+  return l === owner || (l < 0 && foes(o, owner));
+}
+
+/** The road on tile t is `owner`'s now, with the light or overpass on it; another colony's asphalt mark there goes. */
+function claimRoad(owner, t) {
+  S.wown[t] = owner;
+  S.paveMark[t] = 0;
+  if (S.lights && S.lights[t]) S.lights[t].owner = owner;
+  if (S.over && S.over[t]) S.over[t].owner = owner;
+  S.roadVer = (S.roadVer || 0) + 1;
+  markDirty(t % S.W, (t / S.W) | 0);
+}
+
 /** Mark planned road tile t as waiting for its goods (1) or paid for (0). */
 function setOwe(t, v) {
   if ((S.owe[t] || 0) === v) return;
@@ -5981,11 +6006,14 @@ function roadsMarked(owner) {
 
 /**
  * Mark (or unmark) a road for asphalt (tier 2, the default) or an Express lane (tier 3): a Roadworks paves and
- * maintains marked roads. Marking for asphalt leaves an Express mark as it is.
+ * maintains marked roads. Marking for asphalt leaves an Express mark as it is. Marking another colony's road that
+ * `owner` may take (roadClaimable) makes it `owner`'s first.
  */
 function setPaveMark(owner, i, j, on, tier) {
   const t = tIdx(i, j), v = !on ? 0 : tier === 3 ? 2 : 1;
-  if (!S.road[t] || wayOwner(t) !== owner || S.paveMark[t] === v || (v === 1 && S.paveMark[t] === 2)) return false;
+  if (!S.road[t] || (wayOwner(t) !== owner && !(on && roadClaimable(owner, t)))) return false;
+  if (wayOwner(t) !== owner) claimRoad(owner, t); // (a rival's road outside its land: marking it makes it ours)
+  if (S.paveMark[t] === v || (v === 1 && S.paveMark[t] === 2)) return false;
   S.paveMark[t] = v;
   markDirty(i, j);
   return true;

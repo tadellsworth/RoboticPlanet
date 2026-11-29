@@ -6774,8 +6774,9 @@ function onMapTap(i, j, wx, wy) {
     }
     if (UI.roadMode === 'pave') {
       // Mark a road for asphalt, or clear its mark.
-      if (!paveMarkable(t)) { sfx('error'); showRoadBanner('Mark your own roads (or planned roads) for asphalt.'); return; }
-      act('paveMark', [i, j, !S.paveMark[t]], () => showRoadBanner());
+      if (!paveMarkable(t)) { sfx('error'); showRoadBanner(S.road[t] ? 'That road isn\'t yours to mark: a rival\'s road stays theirs on their own land. You can mark your own roads, any road on land you hold, and an enemy\'s out on no-one\'s land (marking it makes it yours).' : 'Mark your own roads (or planned roads) for asphalt.'); return; }
+      const take = paveTakes(t);
+      act('paveMark', [i, j, take || !S.paveMark[t]], () => showRoadBanner(take ? 'That road was a rival\'s outside its land: marked for asphalt, it\'s yours now.' : undefined, take || undefined));
       sfx('click');
       return;
     }
@@ -6956,7 +6957,7 @@ function onMapTap(i, j, wx, wy) {
   const cross = !b && !town ? crossingAtTap(i, j, wx, wy) : null;
   if (cross) stack.push({ kind: 'bld', e: cross, cross: true });
   const L0 = UI.lastTap, again = L0 && Math.hypot(L0.wx - wx, L0.wy - wy) < 0.7, t0 = inMap(i, j) ? tIdx(i, j) : -1;
-  const below = t0 >= 0 && (postAt(t0) || uplinkAt(t0) || S.res[t0] || (S.fert[t0] && S.terrain[t0] === T_GROUND) || (S.road[t0] && wayOwner(t0) === 0));
+  const below = t0 >= 0 && (postAt(t0) || uplinkAt(t0) || S.res[t0] || (S.fert[t0] && S.terrain[t0] === T_GROUND) || (S.road[t0] && (wayOwner(t0) === ME || roadClaimable(ME, t0))));
   const pastCross = cross && again && below && UI.sheetKind === 'bld' && UI.sheetFor === cross.id;
   if (stack.length && !pastCross) {
     const L = UI.lastTap;
@@ -6994,7 +6995,7 @@ function onMapTap(i, j, wx, wy) {
   if (inMap(i, j) && S.res[tIdx(i, j)]) { sfx('click'); openResourceSheet(tIdx(i, j)); return; }
   if (inMap(i, j) && S.fert[tIdx(i, j)] && S.terrain[tIdx(i, j)] === T_GROUND) { sfx('click'); openSoilSheet(tIdx(i, j)); return; }
   if (inMap(i, j) && burntSoil(tIdx(i, j)) && S.terrain[tIdx(i, j)] === T_GROUND && !S.road[tIdx(i, j)]) { sfx('click'); openBurntSheet(tIdx(i, j)); return; }
-  if (inMap(i, j) && S.road[tIdx(i, j)] && wayOwner(tIdx(i, j)) === 0) { sfx('click'); openRoadSheet(tIdx(i, j)); return; }
+  if (inMap(i, j) && S.road[tIdx(i, j)] && (wayOwner(tIdx(i, j)) === ME || roadClaimable(ME, tIdx(i, j)))) { sfx('click'); openRoadSheet(tIdx(i, j)); return; } // (a rival's you may take too: paveTakes)
   closeSheet();
 }
 
@@ -7263,7 +7264,10 @@ function onRoadPaint(i, j, first) {
   if (UI.roadMode === 'clear') { clearDrag(i, j, first); return; }
   if (routeOn()) { routeDrag(i, j, first); return; }
   // Pave: the first road tile of a drag decides whether it marks roads or clears their marks.
-  if (UI.roadMode === 'pave' && first) UI.paveOn = !(inMap(i, j) && S.paveMark[tIdx(i, j)]);
+  if (UI.roadMode === 'pave' && first) {
+    UI.paveTook = false;
+    UI.paveOn = !(inMap(i, j) && S.paveMark[tIdx(i, j)] && wayOwner(tIdx(i, j)) === ME); // (a rival's mark is no mark of ours: a drag from it marks, and takes the road)
+  }
   paintTiles(line);
   UI.lastPaint = { i, j };
   paintBanner();
@@ -7346,7 +7350,7 @@ function expressDrag(i, j, first) {
     const x = t % S.W, y = (t / S.W) | 0;
     if (UI.draft.express.has(t) || UI.draft.ramps.has(t) || (S.bAt[t] && !pylonAt(t))) continue; // (a lane runs under a Maglev pylon, as a road does)
     if (S.road[t]) {
-      if (!roadOwnedBy(ME, t)) { UI.paintSkipped = true; continue; }
+      if (!roadOwnedBy(ME, t) && !roadClaimable(ME, t)) { UI.paintSkipped = true; continue; } // (a rival's road outside its land: the lane takes it)
       if (S.paveMark[t] === 2 && S.road[t] >= 2 && S.road[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // lanes never cross each other
     } else if (S.plan[t] && S.plan[t] !== ME + 1) {
       // Another colony planned it first: plain road there (plans never block, PLAN_X), but the lane mark is the first plan's.
@@ -7436,7 +7440,11 @@ function paintTiles(line, clear) {
     if (UI.paintErase === null && t !== UI.paintStart) { UI.paintErase = planErasable(t); if (UI.paintErase) eraseTile(UI.paintStart); }
     if (UI.paintErase) { eraseTile(t); prev = [x, y]; continue; }
     if (UI.paintErase === null) { prev = [x, y]; continue; } // (still on the planned tile it started on: nothing to draw there)
-    if (pave) { if (paveMarkable(t) && !!S.paveMark[t] !== !!UI.paveOn) act('paveMark', [x, y, !!UI.paveOn]); continue; }
+    if (pave) {
+      const take = UI.paveOn && paveTakes(t); // (a rival's road outside its land: marking it takes it)
+      if (paveMarkable(t, !!UI.paveOn) && (take || !!S.paveMark[t] !== !!UI.paveOn)) { act('paveMark', [x, y, !!UI.paveOn]); if (take) UI.paveTook = true; }
+      continue;
+    }
     if (rail) {
       // Climbing a one-level cliff with no Ramp: plan one for the track (see dragCliff).
       if (prev) {
@@ -7498,7 +7506,7 @@ function paintTiles(line, clear) {
 function paintBanner(lead) {
   const pave = UI.roadMode === 'pave', wall = UI.roadMode === 'wall', rail = UI.roadMode === 'rail', arrows = UI.roadMode === 'arrows';
   lead = lead ? lead + ' ' : '';
-  if (pave) { showRoadBanner(); return; }
+  if (pave) { showRoadBanner(UI.paveTook ? 'The drag took rival roads outside their land: marked for asphalt, they\'re yours now.' : undefined, UI.paveTook || undefined); return; }
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0;
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
@@ -7782,6 +7790,7 @@ function showRoadBanner(problem, info) {
     how = `Asphalt is the fastest surface (${PAVE[2].speed}× speed, and Freight Trucks need it to run flat out). A Roadworks' Paver lays it on the marked roads joined to it, nearest first, using 1 Asphalt for every ${ASPHALT_TILES} tiles. ` +
       'Asphalt <b>wears</b> as traffic drives over it, heavy Freight Trucks three times as fast: worn asphalt fades, cracks and slows bots a little, and worn right through it drops back to plain road. ' +
       'The Paver resurfaces marked roads once they are half worn, so a Roadworks near your busiest roads keeps them fast. Red outlines show worn asphalt. ' +
+      'A rival\'s road only stays theirs on their own land: mark one on land you hold, or an enemy\'s out on no-one\'s land, and it becomes yours to pave. ' +
       `Marking is free; you have ${works} Roadworks.`;
   } else if (mode === 'express' && draftEmpty()) {
     let works = 0;
@@ -9882,10 +9891,16 @@ function openResourceSheet(t) {
   refreshSheet();
 }
 
-/** Can the player mark this tile for asphalt? Their own roads, and roads they've planned. */
-function paveMarkable(t) {
-  return S.road[t] ? wayOwner(t) === ME : planBy(t, ME);
+/**
+ * Can the player mark this tile for asphalt (on false: clear its mark)? Their own roads, roads they've planned, and a
+ * rival's road they may take by marking it (roadClaimable: on their land, or an enemy's on no-one's).
+ */
+function paveMarkable(t, on) {
+  return S.road[t] ? wayOwner(t) === ME || (on !== false && roadClaimable(ME, t)) : planBy(t, ME);
 }
+
+/** Would marking road tile t take it from a rival (see roadClaimable)? */
+function paveTakes(t) { return !!S.road[t] && wayOwner(t) !== ME && roadClaimable(ME, t); }
 
 /** The player's roads marked for asphalt: how many, and how many are fresh, worn or still to pave. */
 function paveCounts(owner) {
@@ -9900,20 +9915,20 @@ function paveCounts(owner) {
   return c;
 }
 
-/** Tap one of your roads: its surface, how worn it is, and whether a Roadworks looks after it. */
+/** Tap one of your roads (or a rival's you may take: paveTakes): its surface, how worn it is, and whether a Roadworks looks after it. */
 function openRoadSheet(t) {
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3 id="rd-name"></h3></div></div><div id="sh-dyn"></div>
     <div class="actions"><button class="btn" id="rd-mark"></button><button class="btn ghost" id="rd-paths">Mark more roads</button></div>`;
   openSheet('road', t, html);
-  $('rd-mark').onclick = () => { act('paveMark', [t % S.W, (t / S.W) | 0, !S.paveMark[t]], () => refreshSheet()); sfx('click'); };
+  $('rd-mark').onclick = () => { act('paveMark', [t % S.W, (t / S.W) | 0, paveTakes(t) || !S.paveMark[t]], () => refreshSheet()); sfx('click'); };
   $('rd-paths').onclick = () => openPaths('pave');
   refreshSheet();
 }
 
 function refreshRoadSheet(t) {
-  if (!S.road[t]) { closeSheet(); return; }
-  const lane = S.pave[t] === 3, asphalt = S.pave[t] >= 2, w = Math.round(S.wear[t] / 10);
+  if (!S.road[t] || !(wayOwner(t) === ME || roadClaimable(ME, t))) { closeSheet(); return; }
+  const take = paveTakes(t), lane = S.pave[t] === 3, asphalt = S.pave[t] >= 2, w = Math.round(S.wear[t] / 10);
   const cross = crossTile(t) ? (S.terrain[t] === T_ROCK ? ' tunnel' : S.terrain[t] === T_CHASM ? ' sky bridge' : ' bridge') : '';
   $('rd-name').textContent = lane ? 'Express lane' + (cross ? ` (${cross.trim()})` : '') : (asphalt ? 'Asphalt' : 'Concrete') + (cross || ' road');
   const speed = lane ? expressSpeed(BOTS.truck, S.wear[t]) : asphalt ? asphaltSpeed(S.wear[t]) : PAVE[1].speed;
@@ -9922,10 +9937,11 @@ function refreshRoadSheet(t) {
     `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Haulers never drive along it)` : ''}</span></div>` +
     (asphalt ? `<div class="kv"><span>Wear</span><span>${w}%${S.wear[t] >= REPAVE_AT ? ' (due for resurfacing)' : ''}</span></div>
       <div class="bar"><div style="width:${w}%;background:${w >= 75 ? '#ff4d4d' : w >= 50 ? '#ffb347' : '#7ee08a'}"></div></div>` : '') +
-    `<p class="desc">${S.paveMark[t] === 2 ? 'Marked as an Express lane: a Roadworks joined to it lays the surface and resurfaces it as it wears.' : S.paveMark[t] ? 'Marked for asphalt: a Roadworks joined to it paves it and resurfaces it as it wears.'
+    (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land: mark it for asphalt and it becomes yours (their mark on it goes), for your Roadworks to pave. Roads on a rival's own land stay theirs.</p>` : '') +
+    `<p class="desc">${take ? '' : S.paveMark[t] === 2 ? 'Marked as an Express lane: a Roadworks joined to it lays the surface and resurfaces it as it wears.' : S.paveMark[t] ? 'Marked for asphalt: a Roadworks joined to it paves it and resurfaces it as it wears.'
       : asphalt ? `Not marked: once it wears through it drops back to ${lane ? 'asphalt' : 'plain road'}. Mark it to have a Roadworks maintain it.`
       : 'Mark it for asphalt and a Roadworks joined to it will pave it (2¾× speed).'} Busy roads wear fastest, and Freight Trucks wear them three times as fast as other bots.</p>` + (lane ? flavorLine('express') : '');
-  $('rd-mark').textContent = S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
+  $('rd-mark').textContent = take ? 'Mark for asphalt (take it)' : S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
 }
 
 /** A neutral Trade Post: what it is, who has docked there, and how to start trading. */

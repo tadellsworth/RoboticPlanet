@@ -7,6 +7,22 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## A rival's road outside its land (fixed Nov 29 2026: calls made, open questions for the owner)
+
+The owner: "I can't add pavement to a road between two areas I control because the enemy controls that road even though
+I took all their outposts around." Rule built: a rival's road only holds you back while the rival holds the ground under
+it. Another colony's road on your land, or an enemy's out on no-one's land, can be marked for asphalt (Pave) or as an
+Express lane, and the mark makes it yours (`roadClaimable`, `claimRoad`); on the rival's own land it stays theirs. Calls
+made: it's read off the land as it stands (no new state, so capturing or losing an Outpost changes it at once); the
+road changes hands when you mark it, not when the Paver finishes (marking is the order to pave, and the Roadworks only
+works on its owner's roads); an ally's road on no-one's land stays the ally's. Not chosen: handing no-man's-land roads to
+whoever's land borders them once their owner's network no longer reaches them (roads stay joined to the owner's network
+more often than not, so it wouldn't fix the case, and it would need a network walk every territory change).
+Open questions: **both sides may do it**, so a road out in no-man's land can be marked back and forth (a rival AI marks
+nothing and builds no Roadworks today, so in practice only people do); should a free mark take a live enemy highway
+just outside its border, or should it need the road cut off from its owner's land first? Should the arrows tool and
+ripping up follow the same rule (they still need your own road or your land)?
+
 ## Plans never block another colony (the owner's rule, Nov 28 2026: built)
 
 The owner: "I can't plan/build a road when an enemy has one planned in the same spot. I should be able to no matter who

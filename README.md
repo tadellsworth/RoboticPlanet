@@ -1655,7 +1655,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   plans roads round resources; tap a boulder, grove, ore or crystal tile to clear it for a road at 3× the Cement. A Roadworks' Pavers
   upgrade roads to asphalt (2.75×) with Asphalt, driving out along the roads joined to its Roadworks, however far.
 - **Paving and road wear:** Paths → **Pave** (E): drag along roads to mark them for asphalt (drag over marked road to
-  clear it). Roadworks pave the marked roads joined to them (or, set to *Every joined road*, everything; the AI builds no Roadworks). Every bot driving onto asphalt wears it (`WEAR_BOT`, Freight Trucks `WEAR_TRUCK`, three times as much): past
+  clear it; a rival's road on your land or on no-one's can be marked too, which makes it yours: `roadClaimable`). Roadworks pave the marked roads joined to them (or, set to *Every joined road*, everything; the AI builds no Roadworks). Every bot driving onto asphalt wears it (`WEAR_BOT`, Freight Trucks `WEAR_TRUCK`, three times as much): past
   half worn it slows bots (to 2.3× when nearly through), at `REPAVE_AT` a Paver resurfaces marked road, and worn
   through it drops back to plain road. On a busy trunk road that's every 8–10 minutes. Tap any of your roads to see its
   wear and mark it. Removing a road refunds its Cement.
@@ -4578,7 +4578,14 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   your buildings, roads or track (`reachMap`, `inReach`, `landRule`), never on a rival's; defences (`DEFENCE_TYPES`)
   only on your own land. Roads, track and pipes run on any ground no rival holds that your bots can reach
   (`reachZone`); roads and track have their own owner (`S.wown`, read through `wayOwner`), so raids, missiles,
-  creatures, paving and junctions go by who laid them, not whose land they're on.
+  creatures, paving and junctions go by who laid them, not whose land they're on. A rival's road only holds you back
+  while the rival holds the ground under it (owner, Nov 29 2026: roads left in no-man's land between your patches after
+  you took the Outposts round them stayed the rival's, so you couldn't pave them): `roadClaimable(p, t)` is another
+  colony's road on p's land, or an enemy's on no-one's (not under a building, not a town's, not the Murmur's), and
+  marking it for asphalt or as an Express lane (`setPaveMark`, the `paveMark` and `paths` express orders) moves it to p
+  first (`claimRoad`: its light and overpass too, the old mark dropped). It's read off the land as it stands, so taking
+  or losing an Outpost changes it at once and there's no new state; `hashState` covers `S.wown`. Rivals build no
+  Roadworks and mark nothing, so they never claim; their raids go by `wayOwner` as before. `tools/road-owner-test.js`.
 - **Warbots march in single file** on roads (`queueRoom`, `WARBOT_GAP`): a warbot on the march falls in behind the next
   warbot of its side in its lane (never behind a truck, nor one that's fighting or breaking down a Gate) and spreads out
   for its last `WARBOT_SPREAD` tiles; off-road tiles cost `WARBOT_OFFROAD` times more when it plans a route, so squads
