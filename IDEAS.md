@@ -202,10 +202,13 @@ follow-up (the owner: "fix all 3"; the review's "Follow-up" section has the numb
   a time (`RECALL_NO_LOOT` on the way home now). Tried and dropped: going out by day only (the Murmur's night) kept the
   band home on the one evening it could have won. Standard 11, Settler (on today's main colony 1 has 11 to 18 warbots to
   colony 2's 2 to 5 from minute 50): it takes the Minigun Nest and an Outpost at 53, the Keep at 55.6 and the Command
-  Base at 58.4, **colony 1 wins at 58.4** (undecided at 75 before). The 27-game set (75-minute cap), on today's main:
+  Base at 58.4, **colony 1 wins at 58.4** (undecided at 75 before). The 27-game set (75-minute cap), on main at 836dc8d:
   before 19 / 7 / 1, median 22.3, mean 22.3; after 20 / 7 / 0, median 22.3, mean 21.7. Only Standard 11, Settler moved
-  (every other game is the same to the tick: no other Easy game reaches 50 minutes, and nothing changes for Pioneer and
-  up). How to play (How rivals fight), the guide and README describe it.
+  (every other game is the same to the tick: no other Settler game reaches 50 minutes, and nothing changes for Pioneer
+  and up). Merged with the Barracks (main at 2b52e94: 18 / 8 / 1, median 22.9, mean 22.2) the five Settler games were run
+  again before and after and are as above (Standard 11 undecided before, colony 1 at 58.4 after; the other four the same
+  to the second), so the set there is 19 / 8 / 0, median 22.9, mean 21.6. How to play (How rivals fight), the guide and
+  README describe it.
 - **One-sided measurements.** `tools/late-attack-audit.js` holds colony 1 only; the seed that showed the Warlord
   collapse now plays out differently (the attacker wins at 15½ minutes), so each fix is checked with its own test,
   and the holds were compared over several seeds instead.
@@ -409,7 +412,12 @@ Open questions:
   (P1 at 53.3 and 55.6), the home hulks still hold Stone at 55 minutes, and Cement stays near 40. Seed 2 runs out the clock
   instead, two even armies (39 against 37 from 40 minutes on, both with Cement): not a Stone stall. The split leans to P1
   in this one run; the starting-places swap above showed each seed's winner often flips, so that is likely noise, to
-  watch. map-symmetry and map-audit pass.
+  watch. Run again once merged with the Barracks (main at 2b52e94, which changes these games): before P0 7, P1 1, 4
+  undecided (seeds 1, 2, 7 and 8), decided games 23.4 to 60.2 (median 30.2); after P0 6, P1 4, 2 undecided (seeds 5 and 6),
+  25.1 to 56.7 (median 35.8). Seed 1 is decided (P0 at 37.9) but seed 5 now runs out the clock (P1 with 25 to 33 warbots
+  against 3 from 40 to 55 minutes, twelve of them on P0's home hulk standing by a Launch Pad they took, never going for
+  its bare Command Base: a Dropship band's leftovers again, not Stone). Fewer stalls and a fairer split there, and no
+  faster. map-symmetry and map-audit pass.
   **Seen on seed 5 before the change, still open:** each side had a Dropship band stranded on the other's far wreck (11 of
   colony 1's warbots, 6 of colony 2's), with nothing there to attack and no way home on foot (`aiAirEnd` frees them to
   attack what is there, and there is nothing), for the last 35 minutes. A Dropship that fetches a stranded band home would
