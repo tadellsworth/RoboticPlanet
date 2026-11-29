@@ -7393,6 +7393,7 @@ function checkSave(o) {
     // A creature fighting an armed robot (its id, until when) or falling back from one (how often tonight): murmurThreat.
     if (u.task?.thr != null && !(Number.isSafeInteger(u.task.thr) && u.task.thr >= 0)) bad();
     if (u.task?.av != null && !(Number.isInteger(u.task.av) && u.task.av >= 0 && u.task.av <= 99)) bad();
+    if (u.task?.back != null && !(Number.isFinite(u.task.back) && u.task.back >= 0 && u.task.back <= 100)) bad(); // (walkPick)
     for (const k of ['thrT', 'scat', 'sx', 'sy']) if (u.task?.[k] != null && !Number.isFinite(u.task[k])) bad(); // (stunned by a Sundering Ray's Quake)
     if (u.task?.waitT != null && !(Number.isFinite(u.task.waitT) && (u.task.via == null || Number.isSafeInteger(u.task.via)))) bad(); // (a Worker waiting at a site for goods)
     // The Harrow: its task (its colony, what it's after, its phase, its route as tiles) and the Scuttlers on its back.

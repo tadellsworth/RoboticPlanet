@@ -471,6 +471,7 @@ const MISSIONS = [
     intro: [
       'Robots run on batteries, and the Command Base can\'t charge them.',
       'Low robots look for a Fuel Station; drained ones work at half speed.',
+      'A job goes to the Worker with the shortest walk that can get there and back to a Fuel Station on its charge: put one near the work.',
       'Fuel is a liquid: your Tanker carries it to the Fuel Station, not the Haulers.',
       'Then find Ore (dark veins) and Crystal (violet clusters) for the machines to come.',
       'The robot counter (U) shows what every robot is doing; Show workers marks them on the map.',
