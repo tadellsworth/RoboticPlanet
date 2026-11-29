@@ -132,9 +132,34 @@ Calls made, for the owner:
   line (`dispatch`: charge 30 plus half the straight distance), for you as for the rival, so a long winding walk can still
   run one flat. Should Workers' job choice use the real walk too (it would change your Workers' habits)?
 - **Settlers keep the plain rules** (no walk limit); Commander and Warlord alone hold their push to it and retake forts.
-Open (not done, for the relentless brief): a squeezed rival with no Ore and no Trade Post in reach still has nothing to
-build an army from; it doesn't yet fight its way out to Ore (a march aimed at the nearest Ore-bearing fort of yours), nor
-answer a parked enemy army sniping its core (Railgunners, bombers) with more than its Flak; one seed (817697) went worse.
+Open then, built since (see *The relentless rival* below): a squeezed rival with no Ore in reach had nothing to build an
+army from, didn't fight its way out to Ore, nor answered a parked army sniping its core with more than its Flak.
+
+## The relentless rival (built Nov 29 2026: calls made, open questions)
+
+The owner: "a huge, long struggle... a relentless AI that struggles every minute to fight against you, even as you
+encroach", not one you dodge a few armies of and then creep up on. Commander and Warlord, from 15 minutes
+(README, "The relentless rival"; `AI_RELENT` in `js/ai.js`):
+- **Breakout** (`aiBreakout`, `aiStarved`): no Ore (or Crystal) to work, little in store and fewer than 4 free deposits
+  within 33 tiles' walk: it marches on the fort of yours whose ring holds most of it for the least fight, the forts
+  touching its land first (a step at a time: in the owner's save the first Outpost it took that way was an island in the
+  player's land, its 5 Ore deposits beyond any road), never one needing more than its army and 6; short of the army it
+  masses. Taken, a Bunker or Pulse Turret goes up by it.
+- **War first** (`P.starved`): starved, dry of Alloy or Chips for 3 minutes, or under half its rival's army, it starts
+  no megastructure and takes down a megastructure's site holding Alloy or Chips it can't finish. (The owner's save: a
+  Deep Core site held 40 Alloy and 4 Chips, and no Foundry stood; Long haul seed 11: an Arrival City site held 30 Alloy
+  and 10 Chips with its army at 2 to 5 against 17 to 31.)
+- **Restart** (`aiRestart`): no Foundry and nothing to build one from for a minute: a site, then an Airfield, gun,
+  Reactor... that holds what it lacks comes down, one a minute (the owner's save: Foundry back in 8 minutes).
+- **Sally** (`aiSally`): an army parked within 14 tiles of its base or 8 of its core, or shooting at it, is met by every
+  armed warbot it can gather when that and its guns beat theirs (the whole band, and all within 10 tiles) by a third and
+  one; the flag follows them on its own land only; home after 90 s, or when outnumbered. Too strong: a Bulwark, and an
+  early raid on their roads.
+- **Pulling back** (`aiLosing`): a march outnumbered at its flag by a third and one is called home.
+- **Pressure** (`aiQuiet`): from 25 minutes, 4 quiet minutes and its raid keeps one warbot home, not two.
+- **Cement**: no Cement, 12 Stone in store, every Cement Works working: another (3 at most). Late in these games the
+  Armory and every site stood "Waiting for Cement" with 20 to 30 Stone in store.
+RELENT_NUMBERS
 
 ## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
 
