@@ -2945,8 +2945,10 @@ function dispatch(p) {
         if (!u && byRoad && s2s && long && !vansOnRoute && bulk >= TRUCK_MIN_LOAD) u = take(src.x, src.y, 'train', src, r.g, r.b); // no trucks: a smaller load
         // A long supply run waits for a Freight Truck when one can get there by road (unless the store
         // has run dry); otherwise Haulers take it (a Road Train only takes big loads, and no truck rides
-        // a Ropeway).
-        if (!u && !trainWait && !(r.keep && long && vansOnRoute && !starving)) {
+        // a Ropeway). Only for what a truck can carry: Fuel and Crude never wait for one (a Tanker on the
+        // route still takes them first, Haulers being kept off liquids there by take). Holding them back
+        // stranded an Airfield 12 tiles out with 1 Fuel for good while the base had 80 (Nov 29 2026).
+        if (!u && !trainWait && !(r.keep && long && vansOnRoute && !starving && !isLiquid(r.g))) {
           if (!long || !vansOnRoute || starving || !byRoad || isLiquid(r.g)) u = takeHaul(src, r.b, r.g);
         }
         // Every Hauler busy: an idle Freight Truck takes a short run too, if it's a truckload.
@@ -21887,6 +21889,37 @@ function strikeBlocked(owner, u, t, deck) {
   return '';
 }
 
+/**
+ * What bomber u's sortie from Airfield `base` at (x, y) still lacks there to take off now, counting only stock no one
+ * else has a claim on (stock less res), as bomberOnGround reckons it: { ammo, fuel } (0 each when it can go), and what
+ * is on its way there ({ ammoInc, fuelInc }). Ammo: BOMBER.ammo for a bomb not yet loaded (none for napalm). Fuel: the
+ * tank topped up for the round trip, BOMBER.fuel, and NAPALM.fuel more with napalm. For picking a bomber that can go
+ * at once (the interface) and for saying what one waits for.
+ */
+function sortieShort(u, base, x, y, napalm) {
+  const ammo = napalm || u.bombLoad ? 0 : BOMBER.ammo;
+  const fuel = tankFuel(u, sortieFuel(u, base, x, y)) + BOMBER.fuel + (napalm ? NAPALM.fuel : 0);
+  const free = (g) => (base.stock[g] || 0) - (base.res[g] || 0);
+  return { ammo: free('ammo') < ammo ? ammo - free('ammo') : 0, fuel: free('fuel') < fuel ? fuel - free('fuel') : 0, ammoInc: base.inc.ammo || 0, fuelInc: base.inc.fuel || 0 };
+}
+
+/**
+ * When owner's Airfield `base` waits for Ammo while their storing garrisons (the Command Base first) hold only the Ammo
+ * they keep for their own warbots (ammoHeld: the Command Base's 10 in Versus), which no supply order draws on: a
+ * note saying so, e.g. ' (the Command Base keeps 10 for its guards)', else ''. Ammo to spare anywhere: ''.
+ */
+function ammoReserveNote(owner, base) {
+  let spare = 0, kept = null;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== owner || b === base || !b.built) continue;
+    spare += keepSupply(b, 'ammo');
+    const h = ammoHeld(b, 'ammo');
+    if (h && (b.stock.ammo || 0) > 0 && (!kept || b.type === 'lander')) kept = b;
+  }
+  if (!kept || spare + (base.inc.ammo || 0) >= BOMBER.ammo) return '';
+  return ` (the ${BDEFS[kept.type].name} keeps ${ammoHeld(kept, 'ammo')} for its guards, and no other storage has Ammo to spare)`;
+}
+
 /** Where a bomber aims at `t`: a building's middle, a bot, or the middle of a Viaduct's deck tile `deck` ([i, j]). [x, y] */
 function strikeAim(t, deck) {
   if (deck) return [deck[0] + 0.5, deck[1] + 0.5];
@@ -21968,11 +22001,12 @@ function bomberOnGround(u, base, dt) {
   const tg = M.napalm ? null : getE(M.target);
   if (!M.napalm && !strikeTarget(u, tg)) { u.mission = null; return; }
   if (u.rearmUntil > S.time) return;
+  const [tx, ty] = M.napalm ? [M.x + 0.5, M.y + 0.5] : strikeAim(tg, M.deck);
   if (!M.napalm && !u.bombLoad) {
-    if ((base.stock.ammo || 0) - (base.res.ammo || 0) < BOMBER.ammo) {
+    if (sortieShort(u, base, tx, ty, false).ammo > 0) {
       M.noAmmo = 1;
       const P = S.players[u.owner];
-      if (isMe(u.owner) && S.time - (P.bombAmmoMsg || -999) > 90) { P.bombAmmoMsg = S.time; postMsg(u.owner, `A Vulcan Bomber is waiting for Ammo: it needs ${BOMBER.ammo} at its Airfield (haulers bring it).`, base.x, base.y, 'warn'); }
+      if (isMe(u.owner) && S.time - (P.bombAmmoMsg || -999) > 90) { P.bombAmmoMsg = S.time; postMsg(u.owner, `A Vulcan Bomber is waiting for Ammo: it needs ${BOMBER.ammo} at its Airfield (haulers bring it)${ammoReserveNote(u.owner, base)}.`, base.x, base.y, 'warn'); }
       return;
     }
     M.noAmmo = 0;
@@ -21980,13 +22014,12 @@ function bomberOnGround(u, base, dt) {
     usedGood(u.owner, 'ammo', BOMBER.ammo);
     u.bombLoad = BOMBER.ammo;
   }
-  const [tx, ty] = M.napalm ? [M.x + 0.5, M.y + 0.5] : strikeAim(tg, M.deck);
   // Fuel: its tank filled for the trip out and back, and the sortie's own BOMBER.fuel on top (napalm: NAPALM.fuel more,
   // its payload). It takes off only with all of it at the Airfield (none is taken until then), and waits, saying so,
   // until Tankers bring it.
   const extra = BOMBER.fuel + (M.napalm ? NAPALM.fuel : 0);
   const want = sortieFuel(u, base, tx, ty), need = tankFuel(u, want) + extra;
-  if ((base.stock.fuel || 0) - (base.res.fuel || 0) < need) {
+  if (sortieShort(u, base, tx, ty, M.napalm).fuel > 0) { // (the same check the interface picks a bomber by)
     M.noFuel = need;
     const P = S.players[u.owner];
     if (S.time - (P.bombFuelMsg || -999) > 90) {

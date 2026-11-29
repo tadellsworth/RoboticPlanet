@@ -1851,7 +1851,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Trucks** (8; 2 Alloy and 2 Chips at the Foundry) do the long runs from any building, with a full load (a far
   factory gets up to `LONG_BUFFER` of each input), and storage to storage. With trucks around, Haulers take a long run
   only when the far building is about to run dry, and a far producer waits for a truck until its output is nearly
-  full. A truck takes a supply order only for `TRUCK_KEEP_LOAD` (4) goods or more (or half the order, if smaller),
+  full. Only what a truck can carry waits for one: a long supply run of Fuel or Crude (an Airfield's, a Fuel Tank's)
+  goes by Hauler, one at a time, when no Tanker can make it (with one there Haulers stay off liquids: `take`); holding
+  them back stranded an Airfield 12 tiles out at 1 Fuel for good while the Command Base had 80 (Nov 29 2026,
+  `tools/bomber-supply-test.js`). A truck takes a supply order only for `TRUCK_KEEP_LOAD` (4) goods or more (or half the order, if smaller),
   unless the store has run dry. "Long" means 12+ tiles across plus down (`farApart`), as roads follow the grid. **Trunk runs** (`trunkRuns`): a store 12+ tiles from the Command Base sends home, in bulk, the goods nothing
   nearer to it uses (beyond its supply orders and `EXPORT_RESERVE`), by truck or Road Train only. **Road Trains**
   (30; 4 Alloy and 4 Chips) only do storage-to-storage runs 12+ tiles long, with `TRAIN_MIN_LOAD` (18) or more (any load
@@ -2209,7 +2212,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`bombDrop`; a vehicle on the move is led, and a target that's gone sends it home): `damage` 14 to the building aimed at
   (a Command Base or Keep held at `missileFloor`, see `captureOnly`), `splashBld` 4 to others and `botDamage` 8 to robots within `splash` 1.3, double on a
   vehicle hit squarely (a Tanker explodes). Home again it rearms for `rearm` 25 s (`bomberOnGround`); a bomb it didn't
-  drop goes back into Ammo (the sortie's Fuel is spent). Flak Guns shoot it down. The AI (not a Warden) builds an Airfield from 22 minutes with its Ammo
+  drop goes back into Ammo (the sortie's Fuel is spent). What it still lacks to take off from its Airfield's unclaimed stock
+  (stock less `res`), and what's on its way there, is `sortieShort` (the check `bomberOnGround` takes off by). The
+  interface's automatic pick (`readyBomber`, `readyNapalm`, and **Strike: tap a target**, which re-picks for the target
+  tapped: `autoRepick`) goes through `bestBomber`: the first free bomber whose Airfield can launch it now, else the one
+  least short once what's on its way arrives, and the order's message says what it waits for (`sortieWait`); a bomber
+  picked by hand is never swapped. Waiting for Ammo while the colony's storing garrisons hold only their own
+  (`ammoHeld`: the Command Base's 10 in Versus, which no supply order draws on), the message and its panel say so
+  (`ammoReserveNote`). Flak Guns shoot it down. The AI (not a Warden) builds an Airfield from 22 minutes with its Ammo
   Plant running, one bomber, and a sortie at most every `AI_BOMB_GAP` (240) s at the most valuable building or loaded
   Tanker no Flak covers (`aiBomber`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
   (`P.airFuel`): a Refinery while its Oil Pumps outnumber its Refineries, else a Bio Farm where there's soil its farms
