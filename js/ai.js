@@ -1455,8 +1455,13 @@ function aiThink(p) {
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
-  // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout.)
-  if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
+  // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout; and pulls back a march that is
+  // losing the fight at its flag, aiLosing, so the army lives to fight again.)
+  if (aiRelentOn(p) && S.time >= lvl.grace) {
+    const m = P.march && rallyById(P.march);
+    if (m && !(P.stormOn && P.stormOn.id === m.id) && P.easyFin !== m.id && aiLosing(p, m)) { recallRally(m.id); P.march = 0; P.breakout = null; }
+    aiBreakout(p, lvl, me, lander);
+  }
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
   aiBattles(P);
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity;
@@ -5986,13 +5991,15 @@ function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e
  *   against theirs and the guns over it, with AI_RELENT.edge to spare): a flag on them, called home after
  *   AI_RELENT.sallyHold s, once they're gone, or when the trade turns (more of them by the flag than of its own). Too
  *   strong to meet: a Bulwark to lead (P.shieldWant), and its raids go for the besieger's supply lines meanwhile.
+ * - Lives to fight again (aiLosing): a march (not a storm, which has its own rule) whose band, once there, is outnumbered
+ *   by a third and one at its flag (enemy warbots within AI_RELENT.lose tiles, and the guns over it) is called home.
  * - Keeps the pressure on (aiQuiet): from AI_RELENT.press, with no attack, march or raid for AI_RELENT.quiet s, its next
  *   raid keeps one warbot back where it would keep two, so a small army still raids every few minutes.
  * - A second Cement Works (and a third) when the Cement runs dry while Stone piles up and every Kiln is busy (AI_THIN).
  * Settler to Colonist rivals keep the old rules.
  */
 const AI_RELENT = { from: 900, free: 4, walk: AI_WALK.site + 7, rich: 24, hold: 300, every: 30, ore: 8, alloy: 12, crystal: 8, chip: 6,
-  restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 7, edge: 1.3, sallyHold: 90, sallyGap: 30, press: 1500, quiet: 240 };
+  restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 10, edge: 1.3, sallyHold: 90, sallyGap: 30, lose: 7, press: 1500, quiet: 240 };
 const AI_RELENT_SCRAP = ['airfield', 'lab', 'reactor', 'munitions', 'silo', 'flak', 'disruptor', 'mortar', 'minigun', 'turret', 'generator', 'fueltank', 'grower'];
 function aiRelentOn(p) { return S.mode !== 'colony' && warOn() && diffAtLeast('hard') && !!S.players[p].ai && S.time >= AI_RELENT.from; }
 
@@ -6149,7 +6156,12 @@ function aiSally(p, lvl, me, lander) {
     if (!r || !mine.length || S.time > P.sally.until || (!close && S.time - P.sally.at > 20) || near > mine.length * 1.2) {
       if (r) recallRally(P.sally.id);
       P.sally = null; P.sallyT = S.time + AI_RELENT.sallyGap;
-    } else if (close && cd > 4) { r.x = Math.floor(close.x) + 0.5; r.y = Math.floor(close.y) + 0.5; } // (after them as they back off)
+    } else if (close && cd > 4) {
+      // (After them as they back off, but not off its own land and out past its gates: a sally that chased a beaten band
+      // home ran into the guns there.)
+      const ci = Math.floor(close.x), cj = Math.floor(close.y);
+      if (S.owner[tIdx(ci, cj)] === p || dist2(ci, cj, lander.x, lander.y) <= AI_RELENT.sallyR * AI_RELENT.sallyR) { r.x = ci + 0.5; r.y = cj + 0.5; }
+    }
     return;
   }
   if (S.time < (P.sallyT || 0)) return;
@@ -6167,9 +6179,11 @@ function aiSally(p, lvl, me, lander) {
   for (const u of by) { const d = dist2(u.x, u.y, lander.x, lander.y); if (d < fd) { fd = d; first = u; } }
   const i = Math.floor(first.x), j = Math.floor(first.y);
   if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.zone[tIdx(i, j)] !== homeZone(p)) return;
-  const K2 = AI_RELENT.cluster * AI_RELENT.cluster, foe = first.owner;
+  // (Counted: the whole band at its gates, and whatever else stands within AI_RELENT.cluster tiles of the nearest: the
+  // rest of their army close by joins the fight.)
+  const K2 = AI_RELENT.cluster * AI_RELENT.cluster, foe = first.owner, at = new Set(by);
   let them = 0;
-  for (const u of S.bots) if (foeArmy(u) && dist2(u.x, u.y, first.x, first.y) <= K2) them += BOTS[u.type].shield ? 2 : BOTS[u.type].railgun ? 1.3 : 1;
+  for (const u of S.bots) if (foeArmy(u) && (at.has(u) || dist2(u.x, u.y, first.x, first.y) <= K2)) them += BOTS[u.type].shield ? 2 : BOTS[u.type].railgun ? 1.3 : 1;
   const theirGuns = aiFire(aiGuards(foe, i, j, 1, null).filter((e) => aiDefReach(e.b)), 0);
   const ourGuns = aiFire(aiGuards(p, i, j, 0, null).filter((e) => aiDefReach(e.b)), 0);
   const ours = rallyAvailable(p, i, j, 'all');
@@ -6183,6 +6197,20 @@ function aiSally(p, lvl, me, lander) {
     P.shieldWant = S.time;
     if (!P.raid && (P.nextRaid || 0) > S.time + 15) P.nextRaid = S.time + 15;
   }
+}
+
+/**
+ * Is rival p's march r losing the fight at its flag: once half its band is there, more enemy warbots within
+ * AI_RELENT.lose tiles (a Bulwark counting 2), and the guns over the flag, than AI_RELENT.edge times its band there and one?
+ */
+function aiLosing(p, r) {
+  const band = rallyMembers(r.id).filter((u) => botArmed(u)), L2 = AI_RELENT.lose * AI_RELENT.lose;
+  const there = band.filter((u) => dist2(u.x, u.y, r.x, r.y) <= L2).length;
+  if (!there || there * 2 < band.length) return false;
+  let them = 0, foe = -1;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air && dist2(u.x, u.y, r.x, r.y) <= L2) { them += BOTS[u.type].shield ? 2 : 1; foe = u.owner; }
+  if (foe >= 0) them += aiFire(aiGuards(foe, Math.floor(r.x), Math.floor(r.y), 0, null).filter((e) => aiDefReach(e.b)), 0);
+  return them > there * AI_RELENT.edge + 1;
 }
 
 /** From AI_RELENT.press, a Hard or Warlord rival that has made no attack, march or raid for AI_RELENT.quiet s (see aiRaid). */

@@ -3808,6 +3808,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   guns over the spot beat theirs and their guns there by a third and one (a Bulwark counts 2, a Railgunner 1.3), it
   sends them all at the nearest (a flag that follows them), home after 90 s, once they're gone, or when they outnumber
   it by the flag; too strong, a Bulwark and a raid on their roads (the Mortar Pit for a parked army stands as before).
+  **Pulling back** (`aiLosing`): a march whose band, half of it there, is outnumbered at its flag by a third and one
+  (enemy warbots within 7 tiles, a Bulwark 2, and the guns over it) is called home (a storm keeps its own rule).
   **Pressure:** from 25 minutes, with no attack, march or raid for 4 minutes, a raid keeps one warbot home instead of two.
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
   Settler to Colonist keep the old rules.
