@@ -345,7 +345,7 @@ const ORDERS = {
       if (!(t >= 0 && t < S.W * S.H) || !(v >= 2 && v <= 5)) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (S.road[t]) {
-        if (!roadOwnedBy(p, t) || (S.paveMark[t] === 2 && S.road[t] >= 2 && (S.road[t] % 2) !== (v % 2))) continue;
+        if ((!roadOwnedBy(p, t) && !roadClaimable(p, t)) || (S.paveMark[t] === 2 && S.road[t] >= 2 && (S.road[t] % 2) !== (v % 2))) continue;
         setRoadDir(i, j, v | 0);
         setPaveMark(p, i, j, true, 3);
         expressJoins(t);
@@ -379,6 +379,7 @@ const ORDERS = {
   sap(p, id, list) { const b = getE(id | 0); return { why: sapPlan(p, b, Array.isArray(list) ? list.slice(0, SAP.most + 1).map((t) => t | 0) : []) }; },
   /** The road crew limit: at most v Workers lay planned road at once (one of ROAD_CREWS; 0: no limit). */
   roadCrew(p, v) { if (ROAD_CREWS.includes(v)) S.players[p].roadCrew = v; },
+  /** Mark a road for asphalt (or clear the mark); marking a rival's road outside its land takes it (roadClaimable). */
   paveMark(p, i, j, on) { if (inMap(i, j)) setPaveMark(p, i, j, !!on); },
   /** Turn a road's arrow: v 1 two-way, 2-5 one-way (east, south, west, north). */
   roadDir(p, i, j, v) { if (inMap(i, j) && S.road[tIdx(i, j)] && roadOwnedBy(p, tIdx(i, j)) && v >= 1 && v <= 5) setRoadDir(i, j, v | 0); }, // (an Express lane stays one-way: setRoadDir)
@@ -712,12 +713,12 @@ const ORDERS = {
   agSize(p, gid, v) { const g = agById(gid); if (g && g.owner === p) g.size = clamp(v | 0, 1, AGROUP.maxSize); },
   /** Group gid a place up (-1) or down (1) in the order reinforcements fill them. */
   agPrio(p, gid, d) { const g = agById(gid); return !!g && g.owner === p && agMove(g, +d); },
-  /** Group gid's home: building bid (an Outpost, Keep or Command Base of p's) or, with none, the tile (i, j). '' or why not. */
+  /** Group gid's home: building bid (an Outpost, Keep, Barracks or Command Base of p's) or, with none, the tile (i, j). '' or why not. */
   agHome(p, gid, bid, i, j) {
     const g = agById(gid); if (!g || g.owner !== p) return 'That group is gone.';
     if (bid) {
       const b = ownB(p, bid);
-      if (!b || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'lander')) return 'Pick one of your finished Outposts or Keeps, your Command Base, or open ground.';
+      if (!b || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' || b.type === 'lander')) return 'Pick one of your finished Outposts, Keeps or Barracks, your Command Base, or open ground.';
       g.home = { b: b.id };
     } else {
       if (!inMap(i | 0, j | 0) || !walkable(tIdx(i | 0, j | 0)) || S.bAt[tIdx(i | 0, j | 0)]) return 'Pick open ground your units can walk to.';

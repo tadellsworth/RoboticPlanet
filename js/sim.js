@@ -7387,7 +7387,7 @@ function spawnFromFoundry(b) {
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
   if (BOTS[kind].army) {
-    // Your rally point (an Outpost or Keep you've picked): every new warbot is stationed there.
+    // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
     const rp = usesPosts(b.owner) && rallyPostOf(b.owner);
     // (Army Groups: garrisons first, then the first group by priority under its target size, then the Reserve: agPickFor.
     // A recruit waits at the Reserve for its batch.)
@@ -8894,11 +8894,11 @@ function captureBuilding(b, by) {
   if (def.burrow) { collapseExit(b, by); return; }
   if (def.wild) { clearNest(b, by); return; }
   fortTaken(b, by); // (a defence shot, burned down or captured by robots, counted as it falls)
-  if (def.bunker && b.built) {
-    // There's no land to take: a fallen Bunker is wrecked, and the warbots inside walk out.
+  if (wrecksFalling(def) && b.built) {
+    // There's no land to take: a fallen Bunker or Barracks is wrecked, and the robots inside walk out.
     dropLoot(b);
-    postMsg(by, 'Your warbots wrecked an enemy Bunker.', b.x, b.y, 'good');
-    postMsg(old, 'Enemy warbots wrecked your Bunker!', b.x, b.y, 'lost');
+    postMsg(by, `Your warbots wrecked an enemy ${def.name}.`, b.x, b.y, 'good');
+    postMsg(old, `Enemy warbots wrecked your ${def.name}!` + (def.barracks && b.garrison.length ? ' The robots inside walked out.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, false);
     return;
   }
@@ -10817,13 +10817,13 @@ function postedAt(b) {
 }
 
 /**
- * The rally point player p has picked for new warbots (P.rallyPost): an Outpost or Keep of theirs, finished.
+ * The rally point player p has picked for new warbots (P.rallyPost): an Outpost, Keep or Barracks of theirs, finished.
  * New warbots from the Bot Foundry are stationed there; ones that don't fit wait beside it. Null if none
  * (or it was lost).
  */
 function rallyPostOf(p) {
   const P = S.players[p], b = P && P.rallyPost ? getE(P.rallyPost) : null;
-  if (!b || b.dead || b.owner !== p || !b.built || !(b.type === 'outpost' || b.type === 'keep')) return null;
+  if (!b || b.dead || b.owner !== p || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks')) return null;
   return b;
 }
 
@@ -12346,7 +12346,7 @@ function agNew(owner, ids) {
     x /= us.length; y /= us.length;
     let bd = 36;
     for (const b of S.buildings) {
-      if (b.dead || b.owner !== owner || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'lander')) continue;
+      if (b.dead || b.owner !== owner || !b.built || !(b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' || b.type === 'lander')) continue;
       const d = dist2(b.x + 0.5, b.y + 0.5, x, y);
       if (d < bd) { bd = d; home = { b: b.id }; }
     }
@@ -14067,7 +14067,7 @@ const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject',
  */
 function movable(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !(def.mil && !def.bunker) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !def.mega); // (nor a megastructure: it's built where it stands)
+  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !landFort(def) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !def.mega); // (nor a megastructure: it's built where it stands)
 }
 
 /**
@@ -24010,6 +24010,8 @@ function hashState() {
     if (g.ord.k === 'raid') { const o = g.ord; int(o.rep ?? 1); str(o.tk || ''); int(o.tg || 0); int(o.n0 || 0); int(o.n || 0); int(o.hits || 0); str(o.why || ''); int(o.sx ?? -1); int(o.sy ?? -1); num(o.lookT || 0); }
   }
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
+  // A rival's want of a Barracks (aiBarracks) and when it looks again.
+  for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)
   for (const P of S.players) if (P.wf) { int(P.id); str((P.wf.order || []).join(',')); for (const k of WF_KEYS) { const r = P.wf.rows && P.wf.rows[k]; if (r) { str(k); num(r.min || 0); num(r.cap ?? -1); int(r.pin ? 1 : 0); } } }
@@ -24019,6 +24021,7 @@ function hashState() {
   for (const k in S.sig || {}) { int(+k); int(S.sig[k]); } // (Signals on the track)
   int(S.sigVer || 0); int(S.railHits || 0);
   for (const arr of [S.road, S.rail, S.plan, S.owner, S.res, S.amt, S.fert, S.pave, S.paveMark, S.xdir, S.planX, S.oweX, S.railPlanX, S.pipePlanX]) if (arr) for (let t = 0; t < arr.length; t++) if (arr[t]) { int(t); num(arr[t]); }
+  if (S.wown) for (let t = 0; t < S.wown.length; t++) if (S.wown[t] >= 0) { int(t); int(S.wown[t]); } // (whose each road and track is: a mark can take a rival's, roadClaimable)
   for (const k in S.tfTiles || {}) { const t = +k; int(t); int(S.terrain[t]); int(S.elev[t]); int(S.ramp[t]); } // (the ground Graders changed: TERRA)
   for (const k of T2_LAYERS) if (S[k]) { str(k); const A = S[k]; for (let t = 0; t < A.length; t++) if (A[t]) { int(t); int(A[t]); } } // (soil, groves, water, the biome shift: stage 2)
   if (t2Any()) for (const k in S.burnt || {}) int(+k); // (scorched ground: groves burn to it and Reclaim clears it)
