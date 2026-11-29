@@ -312,7 +312,34 @@ function rematch() {
   else startNewGame(L.opts);
 }
 
+// The local time at the top (beside the game clock): the player's own wall clock, so a long game doesn't run on
+// unnoticed. Display only, never in the simulation; on by default, kept on this device.
+function wallClockOn() { try { return localStorage.getItem('tf-wallclock') !== '0'; } catch (e) { return true; } }
+function updateWallClock() {
+  const el = $('wallclock');
+  if (!el) return;
+  const on = wallClockOn();
+  if (el.hidden === on) el.hidden = !on;
+  if (!on) return;
+  const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const v = el.querySelector('.ck-v');
+  if (v.textContent !== t) v.textContent = t;
+}
+function initWallClock() {
+  const sw = () => pauseSwitch('p-wallclock', wallClockOn());
+  sw();
+  $('p-wallclock').onclick = () => {
+    try { localStorage.setItem('tf-wallclock', wallClockOn() ? '0' : '1'); } catch (e) { /* kept for this visit only */ }
+    sw(); updateWallClock(); sfx('click');
+  };
+  const prev = UI.syncSwitches;
+  UI.syncSwitches = () => { if (prev) prev(); sw(); };
+  updateWallClock();
+  setInterval(updateWallClock, 5000);
+}
+
 function initPolish() {
+  initWallClock();
   const sw = () => pauseSwitch('p-hpbars', R.hpBars);
   sw();
   $('p-hpbars').onclick = () => { setHpBars(!R.hpBars); sw(); sfx('click'); };

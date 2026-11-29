@@ -3269,6 +3269,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Health bars** (`hpBar` in `js/render.js`, used by every robot, ship, plane, critter and building bar): shown while
     damaged, green over 60%, amber over 30%, red below; what's picked always shows one (faint when whole). The Settings
     switch **Health bars** (`R.hpBars`, `terrafall.hpbars`, on by default) hides the rest.
+  - **Local time** (`initWallClock`, `updateWallClock` in `js/polish.js`): the chip `#wallclock` beside the game clock
+    shows the player's own wall-clock time (hours and minutes, the browser's locale), refreshed every 5 s, so a long game
+    doesn't run on unnoticed. Display only, never in the simulation. The Settings switch **Local time**
+    (`tf-wallclock`, on by default) hides it; hidden on screens under 720 px wide.
   - **+N popups** (`samplePops`, `drawGoodsPops`): twice a second your built storage and producers in view are diffed
     (storage: every good; a producer: its `make`/`out` goods); gains add up per building, and each building shows at
     most one popup every 2.5 s (its top two goods, "+3 ▪"), 7 at once, 1.8 s each. Not on Graphics Saver, zoomed out

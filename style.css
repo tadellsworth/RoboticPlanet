@@ -2782,7 +2782,7 @@ body.deck .res-chip.starved { border-color: rgba(255, 77, 138, 0.6); background:
 body.deck .res-chip.full { border-color: rgba(255, 196, 87, 0.55); box-shadow: none; }
 body.deck .res-chip.flash { animation: dkflash 0.6s; }
 @keyframes dkflash { from { background: rgba(126, 224, 138, 0.25); } }
-body.deck .chip-btn:not(#pop):not(#clock) { border-color: rgba(180, 185, 201, 0.3); min-width: 44px; justify-content: center; font: 600 13px/1 var(--dk-mono); color: var(--dk-ink); }
+body.deck .chip-btn:not(#pop):not(#clock):not(#wallclock) { border-color: rgba(180, 185, 201, 0.3); min-width: 44px; justify-content: center; font: 600 13px/1 var(--dk-mono); color: var(--dk-ink); }
 body.deck .chip-btn:hover, body.deck .res-chip:hover { border-color: var(--dk-cd); background: rgba(255, 107, 74, 0.06); }
 body.deck #pop { gap: 12px; padding: 2px 10px; font: 700 15px/1 var(--dk-mono); }
 body.deck #pop .dot { display: none; }
@@ -2790,8 +2790,11 @@ body.deck #pop .pn { flex-direction: column; align-items: flex-start; gap: 4px; 
 body.deck #pop .pn b { font-weight: 700; color: #fff; white-space: nowrap; }
 body.deck #pop .pn-free { font-size: 11px; font-weight: 500; color: var(--dk-mut); }
 body.deck #pop .pn-l, body.deck .ck-l { display: block; font: 600 9.5px/1 var(--dk-disp); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dk-mut); }
-body.deck #clock { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
+body.deck #wallclock, body.deck #clock { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
 body.deck #clock .ck-l { color: var(--warn); }
+#wallclock { font-variant-numeric: tabular-nums; opacity: 0.85; white-space: nowrap; }
+#wallclock[hidden] { display: none; }
+@media (max-width: 720px) { #wallclock { display: none; } }
 body.deck #btn-speed.slow { color: var(--good); } body.deck #btn-speed.fast { color: var(--warn); }
 body.deck .callsign { flex-direction: column; justify-content: center; gap: 5px; padding: 0 14px 0 6px; min-height: 40px; border-right: 1px solid var(--dk-cl); white-space: nowrap; }
 body.deck .callsign small { font: 600 10.5px/1 var(--dk-disp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dk-mut); }
