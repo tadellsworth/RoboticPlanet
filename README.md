@@ -5749,6 +5749,15 @@ them.
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
+- **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game
+  hashes as the one it came from and plays on in lockstep with it. So a save keeps the buildings and robots that died
+  this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
+  (`SAVE_EXACT`): such a save is taken as it is, its land (`S.owner`, worked out afresh it can differ: a tie keeps
+  whoever held a tile), a person's Bot Foundry mode and the Trade Posts' ground not worked out again; an older save
+  still gets those. Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
+  multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
+  Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
+  older Long haul save.
 
 ### Testing
 

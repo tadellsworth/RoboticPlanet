@@ -7,6 +7,34 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Saves are the game exactly (fixed Nov 29 2026: what was found, calls made)
+
+A multiplayer catch-up or rejoin loads the host's save on another device, so a loaded game must hash (`hashState`) as
+the one it came from and play on in lockstep with it. On main it didn't always:
+- **The dead not yet swept.** Buildings and robots that die stay in `S.buildings` / `S.bots` (marked `dead`) until the
+  sweep every 15 ticks (`simStep`); `hashState` counts them, a save left them out. A save at any other tick with a death
+  in it hashed differently once loaded (a Long haul game at 6.29 minutes, one dead robot). The multiplayer snapshot is
+  taken at whole seconds (on a sweep tick), so lockstep itself was spared, but saves from the menu, slots and restore
+  points were not. Now a save keeps them, in their places; the load leaves them off the map (`byId`, `bAt`).
+- **The land worked out again on load.** `deserializeGame` ran `computeTerritory`: where the saved land wasn't what a
+  fresh count gives (a tie keeps whoever held the tile; land not yet counted again after a change, as with a mission's
+  `preBuild`), the loaded game differed at once (the note under Logistics gaps). Also run every load, and changing a
+  current game: a person's Bot Foundry set back to `off`, the Mass Driver rules of Nov 28 and the Trade Posts' ground.
+  Now a save carries `exact: 2` (`SAVE_EXACT`) and such a save is taken as it is; older saves still get all of those.
+- **A Bulwark's cover** (`covIds`, a Set rebuilt each step) was written as `{}`: dropped as it loads.
+
+`node tools/save-hash-test.js` (about 15 minutes on a busy machine): Standard, the Murmur on, Long haul with a railway
+and Freight Trains running, Tidal flats, The Graveyard, Long Haul 2v2, a `preBuild` setup and the owner's own older
+Long haul save; at off-sweep ticks and at a tick with the dead not yet swept, the loaded save hashes the same (saved and
+loaded twice too), and loaded at the fork it plays on 1.5 to 3 minutes in lockstep with the un-saved twin; the same save
+as the older version wrote it loads and plays. On main before the fix it fails the Long haul and `preBuild` checks.
+Nothing in a game that isn't saved and loaded changed (AI-vs-AI games play as before).
+Calls made, for the owner to confirm or change:
+- **Older saves keep the old load** (land counted afresh, the Foundry and Mass Driver fix-ups), so they load as they
+  always have; only saves made from now on load exactly.
+- **Version counters** (`roadVer`, `planVer`, `pipeVer`, `territoryVer`) still step up on load: they only tell
+  caches to start again, nothing in the rules or the hash reads their value.
+
 ## A squeezed rival's overreach, and a rival that keeps fighting (fixed Nov 29 2026: calls made, open questions)
 
 The owner (Long haul, Warlord, Steward): late on, the rival sent its Workers round mountains and through little passes
@@ -215,9 +243,9 @@ Calls made, for the owner to confirm or change:
 - **Warnings:** 45 s without, nothing on the way; at most one a good every 5 minutes and one every 30 s in all; storage
   warns only for the player's own supply orders, not for what it stocks by itself. A whole warning is clickable with a
   mouse only; under a finger only its Go chip, so taps still reach the map.
-- **Found while testing, not fixed (on main before this):** a game with a building put down by `preBuild` (missions'
-  setups) hashes differently once saved and loaded, though two loads of the same save play on alike. It could matter
-  only for a multiplayer catch-up of a mission, which isn't offered; worth a look.
+- **Found while testing (on main before this), fixed Nov 29 2026:** a game with a building put down by `preBuild`
+  (missions' setups) hashed differently once saved and loaded: the load worked the land out afresh. See "Saves are
+  the game exactly" below.
 
 ## Queued: the owner's logistics plan (Nov 28 2026)
 
