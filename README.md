@@ -673,7 +673,10 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   there to build it. A rival places its sites only where its Workers get to (`aiWorkersReach`: home, a store or fort of its, or its Workers
   standing there), not where only its warbots stand (a jam squad by the Arbiter), and its derelict grab lands Workers as before. The order
   for the AI is the Cargo Plane's (`u.mission.kind` 'warbot'). With a mouse, robots selected with a Dropship and a right-click on ground do it
-  (`spaceCommand`). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
+  (`spaceCommand`). A Dropship parked on its pad is the one robot inside a building a click or a box picks (`parkedPick`, js/ui.js;
+  Nov 29 2026): a click on the pad opens the pad and the same spot again the Dropship; Shift-click on the pad adds it to the
+  selection (its panel would cover the map for a second click); a box takes it with Shift, or round the pad with nothing
+  else of yours in it (a box round army and base leaves it out, or a right-click would load six aboard and leave the rest). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
   can walk to its pad (army robots out in the field on other ground: a band stranded on a far wreck), the same order sends it out
   for them: `u.mission.kind` 'fetch' (`ids`, `px`/`py` the landing tile beside the most of them on one piece of ground, `x`/`y`
   the spot to land them, `home` when its own pad was tapped). It flies straight there, lowers its ramp and plants a flag at its
