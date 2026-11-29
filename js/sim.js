@@ -24013,6 +24013,7 @@ function hashState() {
   }
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
+  for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)

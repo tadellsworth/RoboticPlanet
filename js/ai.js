@@ -94,8 +94,8 @@ const AI_CRYSTAL_MINS = 10, AI_CRYSTAL_BURN = 4, AI_CRYSTAL_TAPS = 4, AI_CRYSTAL
  * fresh fields in their own land and more out on open ground, and the game ran past an hour.)
  */
 const AI_ORE_FIELD = 3, AI_ORE_REACH = 30, AI_ORE_AT = 900;
-/** A chain too thin for what it makes, from `at` s (see aiThink): `mines` Mines at work a Smelter (`minesMax` at most), another Smelter with `ore` Ore piled up (`smelters` at most), another Chip Fab with `crystal` Crystal piled up and every Fab busy (`fabs` at most), another Harvester with under `fiber` Fiber and fewer than `harvesters` cutting. */
-const AI_THIN = { at: 360, mines: 2, minesMax: 4, ore: 16, smelters: 3, crystal: 16, fabs: 3, fiber: 8, harvesters: 2 };
+/** A chain too thin for what it makes, from `at` s (see aiThink; Commander and Warlord: another Cement Works with `stone` Stone piled up and no Cement, `kilns` at most): `mines` Mines at work a Smelter (`minesMax` at most), another Smelter with `ore` Ore piled up (`smelters` at most), another Chip Fab with `crystal` Crystal piled up and every Fab busy (`fabs` at most), another Harvester with under `fiber` Fiber and fewer than `harvesters` cutting. */
+const AI_THIN = { at: 360, mines: 2, minesMax: 4, ore: 16, smelters: 3, crystal: 16, fabs: 3, fiber: 8, harvesters: 2, stone: 12, kilns: 3 };
 const AI_CAVE_OUT_ORE = 16; // Hollowgate: Ore or Crystal tiles a colony on the surface holds before it stops counting them short (see aiThink)
 const AI_CAVE_REACH = 110; // Hollowgate: how far off (tiles) a deposit it lacks still pulls a colony's Outposts toward it (see aiSearchSpot)
 const AI_ALLOY_PILE = 40, AI_TRADE_STALL = 300, AI_TRADE_AT = 480;
@@ -789,6 +789,11 @@ function aiThink(p) {
         fabs.every((b) => /^Working|^Output full/.test(b.status || '')) && !starved.includes('fab')) starved.push('fab');
     const tapping = built('tap').filter((b) => aiGathers(b)).length;
     if (crLow && tapping < Math.min(AI_CRYSTAL_TAPS, built('fab').length + 1) && !site('tap') && (inLand[R_CRYSTAL] || 0) >= 2 && !starved.includes('tap')) starved.push('tap');
+    // (Commander and Warlord: the Cement run dry, Stone piling up, every Cement Works busy: another, AI_THIN.kilns at most.
+    // Late in the Long haul games the Armory and every site stood "Waiting for Cement" with 20 to 30 Stone in store.)
+    const kilns = built('kiln');
+    if (diffAtLeast('hard') && S.mode !== 'colony' && (haveG.cement || 0) < 4 && (haveG.stone || 0) >= AI_THIN.stone && kilns.length && kilns.length < AI_THIN.kilns &&
+        !site('kiln') && kilns.every((b) => /^Working|^Output full/.test(b.status || '')) && !starved.includes('kiln')) starved.push('kiln');
   }
   // Recover charging as a critical link even when other construction occupies the normal slots.
   const replaceCharger = needsCharge && !counts.charger;
@@ -1337,6 +1342,10 @@ function aiThink(p) {
     }
   }
 
+  // 3c2) The relentless rival (Commander and Warlord, from AI_RELENT.from): a Bot Foundry put back from what it can take
+  //      down (aiRestart), and everything it can gather out against an army parked at its gates (aiSally).
+  if (aiRelentOn(p)) { aiRestart(p, me); aiSally(p, lvl, me, lander); }
+
   // 3d) The Murmur: exits near its land collapsed, nests struck by day, a guard at home by night (aiMurmur).
   if (S.wildlife && S.mode !== 'colony') aiMurmur(p, lvl, lander, smart);
 
@@ -1400,7 +1409,7 @@ function aiThink(p) {
   if (S.missiles.some((m) => m.nuke) && nukesThreatening(p).some((m) => !evacuating(p, m))) startEvac(p);
   // 4b) Megastructures: the Lance of Corvane (or the nukes), and a Shield Dome when threatened (late in the game).
   aiUranium(p, me, lander, !few && sites + megaSites < maxSites + 1);
-  aiMega(p, me, lander, !few && sites + megaSites < maxSites + 1);
+  aiMega(p, me, lander, !few && sites + megaSites < maxSites + 1 && !(aiRelentOn(p) && P.starved)); // (starved of Ore or Crystal, a Commander or Warlord starts none: aiBreakout)
   // Held back: it only answers raids on its land and its allies' (aiCounterRaid).
   if (heldBack) { if (S.mode !== 'colony') aiCounterRaid(p); return; }
 
@@ -1446,6 +1455,8 @@ function aiThink(p) {
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
+  // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout.)
+  if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
   aiBattles(P);
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity;
@@ -4034,7 +4045,8 @@ function aiRaid(p, lvl) {
   for (const { t, lane } of pick.slice(0, 4)) {
     const i = t % S.W, j = (t / S.W) | 0;
     // (A Salvager's band may take the last warbot of a fort behind the lines: rear, see rallySources.)
-    if (rallyAvailable(p, i, j, H) < size + (st.raidKeep ?? 2)) return; // keep enough warbots at home (a Raider sends all it can spare)
+    // (A Commander or Warlord quiet for minutes late in a war keeps one back, not two: aiQuiet.)
+    if (rallyAvailable(p, i, j, H) < size + (aiQuiet(p) ? Math.min(1, st.raidKeep ?? 2) : st.raidKeep ?? 2)) return; // keep enough warbots at home (a Raider sends all it can spare)
     if (aiRouteHot(p, i, j)) continue;
     // (Until they get there the raid has a walking allowance: two seconds a tile from home, and half a minute.) A
     // Salvager plants its flag first on the way there, out of the enemy's land (4 tiles clear of it), so the enemy's
@@ -4042,14 +4054,14 @@ function aiRaid(p, lvl) {
     const L = getE(P.lander), stage = H && L ? aiRaidStage(p, t, L) : -1;
     const at = stage >= 0 ? stage : t, ai = at % S.W, aj = (at / S.W) | 0;
     // (As an Army Group with the Raid order, but a Torch's farm raid: aiGroupRaid.)
-    if (!farmRaid && aiGroupRaid(p, t, stage, size, H, lane, L)) { P.raidN = (P.raidN || 0) + 1; return; }
+    if (!farmRaid && aiGroupRaid(p, t, stage, size, H, lane, L)) { P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time; return; }
     const { sent, rally } = sendToRally(p, ai, aj, size, H);
     if (sent) {
       rally.raid = stage < 0;
       P.raid = { id: rally.id, at: 0, until: S.time + RAID_TIME + 30 + 2 * (L ? dist(ai, aj, L.x, L.y) : 30) };
       if (stage >= 0) P.raid.to = t;
       if (lane) P.raid.convoy = true;
-      P.raidN = (P.raidN || 0) + 1;
+      P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time;
       if (farmRaid) aiRaidTorch(p, rally, ai, aj);
     }
     return;
@@ -5952,6 +5964,226 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
  */
 const AI_RETAKE = { secs: 300, score: 20, march: 6 };
 function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e9) < AI_RETAKE.secs && diffAtLeast('hard'); }
+
+/*
+ * The relentless rival (Commander and Warlord; the owner, Nov 29 2026: "a huge, long struggle... a relentless AI that
+ * struggles every minute to fight against you, even as you encroach", not one the player dodges a few armies of and then
+ * creeps up on while it can do nothing meaningful). From AI_RELENT.from on, a squeezed Hard or Warlord rival:
+ * - Breaks out (aiBreakout): with no Ore (or Crystal) left to work, little in store and none free within its Workers'
+ *   walk (AI_RELENT.walk: an Outpost there would reach it), it marches on the enemy fort whose land holds the most of it
+ *   for the least fight (aiTakeNeed, and the way there), massing first when it hasn't the army (P.massFor). Taken, the
+ *   fort's ring and the deposits in it are its own (captureBuilding): its usual Mine and the walk rules do the rest, and
+ *   a gun goes up by the fort to hold it (P.defWant).
+ * - Restarts (aiRestart): no Bot Foundry and not the Alloy, Chips or Cement to put one up for AI_RELENT.restart s (and
+ *   none being made), it takes down the sites (a megastructure's too), then the buildings it can best do without
+ *   (AI_RELENT_SCRAP), that hold what it lacks, one a minute: their
+ *   materials come back in crates (demolish), the Foundry goes up, and aiScrap recycles its idle robots into parts.
+ * - Sallies (aiSally): an enemy army parked by its core, shooting in (Railgunners out of its guns' reach, a siege band),
+ *   is met by everything it can gather when that wins the local fight (its armed warbots and the guns over the spot
+ *   against theirs and the guns over it, with AI_RELENT.edge to spare): a flag on them, called home after
+ *   AI_RELENT.sallyHold s, once they're gone, or when the trade turns (more of them by the flag than of its own). Too
+ *   strong to meet: a Bulwark to lead (P.shieldWant), and its raids go for the besieger's supply lines meanwhile.
+ * - Keeps the pressure on (aiQuiet): from AI_RELENT.press, with no attack, march or raid for AI_RELENT.quiet s, its next
+ *   raid keeps one warbot back where it would keep two, so a small army still raids every few minutes.
+ * - A second Cement Works (and a third) when the Cement runs dry while Stone piles up and every Kiln is busy (AI_THIN).
+ * Settler to Colonist rivals keep the old rules.
+ */
+const AI_RELENT = { from: 900, free: 4, walk: AI_WALK.site + 7, rich: 24, hold: 300, every: 30, ore: 8, alloy: 12, crystal: 8, chip: 6,
+  restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 7, edge: 1.3, sallyHold: 90, sallyGap: 30, press: 1500, quiet: 240 };
+const AI_RELENT_SCRAP = ['airfield', 'lab', 'reactor', 'munitions', 'silo', 'flak', 'disruptor', 'mortar', 'minigun', 'turret', 'generator', 'fueltank', 'grower'];
+function aiRelentOn(p) { return S.mode !== 'colony' && warOn() && diffAtLeast('hard') && !!S.players[p].ai && S.time >= AI_RELENT.from; }
+
+/**
+ * Is rival p starved of good g ('ore' or 'crystal'): little in store (nor much of what it makes), no gatherer of its
+ * own still working a field, and fewer than AI_RELENT.free deposits no foe holds or covers within AI_RELENT.walk tiles'
+ * walk on its ground?
+ */
+function aiStarved(p, me, g) {
+  const res = g === 'ore' ? R_ORE : R_CRYSTAL, type = g === 'ore' ? 'mine' : 'tap', made = g === 'ore' ? 'alloy' : 'chip', have = playerGoods(p);
+  if ((have[g] || 0) >= AI_RELENT[g] || (have[made] || 0) >= AI_RELENT[made]) return false;
+  if (me.some((b) => b.type === type && b.built && aiGathers(b, AI_ORE_FIELD))) return false;
+  const W = aiWalkMap(p), hz = homeZone(p);
+  let n = 0;
+  for (let t = 0; t < S.W * S.H; t++) {
+    if (S.res[t] !== res || !S.amt[t] || S.zone[t] !== hz || (S.owner[t] >= 0 && S.owner[t] !== p) || W[t] > AI_RELENT.walk || hotFor(p, t)) continue;
+    if (++n >= AI_RELENT.free) return false;
+  }
+  return true;
+}
+
+/** The spot beside building b a march on it plants its flag at (on p's ground), or null. */
+function aiFlagBy(p, b) {
+  const hz = homeZone(p);
+  for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+    const i = b.x + di, j = b.y + dj;
+    if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === hz) return { i, j };
+  }
+  return null;
+}
+
+function aiBreakout(p, lvl, me, lander) {
+  const P = S.players[p];
+  if (P.breakout) {
+    const e = getE(P.breakout.id);
+    if (e && !e.dead && e.owner === p && e.built) {
+      // Taken: a gun by it to hold it (a Bunker for warbots to shoot from, or a Pulse Turret), its Mine does the rest.
+      const type = (playerGoods(p).crystal || 0) >= 4 ? 'turret' : 'bunker';
+      P.defWant = { type, n: me.filter((b) => b.type === type).length + 1, until: S.time + 150, x: e.x, y: e.y };
+      P.breakout = null; P.breakT = S.time + AI_RELENT.every;
+      return;
+    }
+    if (!e || e.dead || e.owner === p || S.time > P.breakout.until) P.breakout = null;
+  }
+  if (S.time < (P.breakT || 0) || (P.march && rallyById(P.march)) || P.stormOn) return;
+  P.breakT = S.time + AI_RELENT.every;
+  // (Starved too, for what it starts: no Alloy or no Chips for AI_RELENT.dry s, with sites waiting for them. On Long haul
+  // seed 11 a Warlord's four sites were Arrival City, an Airfield and a Keep, its Chips at 0 for twenty minutes, and the
+  // Outpost toward the Crystal by its border never got a place.)
+  const dryLong = ['alloy', 'chip'].some((g) => { const r = P.dry && P.dry[g]; return r && S.time - r[1] <= 4 && S.time - r[0] >= AI_RELENT.dry; });
+  const res = aiStarved(p, me, 'ore') ? R_ORE : aiStarved(p, me, 'crystal') ? R_CRYSTAL : 0;
+  P.starved = res || (dryLong ? -1 : 0);
+  if (!P.starved) return;
+  // Starved, a megastructure's site holding Alloy or Chips it can't finish gives them back (and no new one is started
+  // meanwhile, see aiThink): in the owner's game a Deep Core site held 40 Alloy and 4 Chips while the army stood at 8.
+  for (const b of me) if (!b.built && BDEFS[b.type].mega && ((b.stock.alloy || 0) + (b.stock.chip || 0)) > 0 && Object.keys(siteCost(b)).some((g) => (b.stock[g] || 0) + (b.inc[g] || 0) < siteCost(b)[g])) { demolish(b); break; }
+  if (!res || P.homeCall > S.time) return;
+  const hz = homeZone(p), most = Math.max(AI_RELENT.most, aiArmyOf(p) + 6);
+  // How far each enemy fort stands from its land: one whose ring doesn't reach it would be an island in the enemy's land,
+  // no road to it (the owner's save: the first Outpost it took that way held 5 Ore its Haulers could never fetch). The
+  // fort holding most for the least fight is the goal; when that one is out of touch, the fort that touches its land
+  // nearest the goal is taken first, a step on the way.
+  const mine = [];
+  for (let t = 0; t < S.W * S.H; t++) if (S.owner[t] === p && S.zone[t] === hz) mine.push(t);
+  const gap = (b) => { let d = Infinity; for (const t of mine) { const e = dist2(t % S.W, (t / S.W) | 0, b.x, b.y); if (e < d) d = e; } return Math.sqrt(d); };
+  const steps = [];
+  let tgt = null, spot = null, need = 0, avail = 0, bs = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner < 0 || isWild(b.owner) || !foes(b.owner, p) || b.type === 'lander') continue;
+    const def = BDEFS[b.type];
+    if (!landFort(def) || S.zone[tIdx(b.x, b.y)] !== hz || aiGraveHomeShut(b)) continue;
+    const near = gap(b) <= def.terr + 3;
+    let rich = 0;
+    const r = def.terr;
+    for (let j = b.y - r; j <= b.y + r; j++) for (let i = b.x - r; i <= b.x + r; i++) {
+      if (!inMap(i, j)) continue;
+      const t = tIdx(i, j);
+      if (S.res[t] === res && S.amt[t] && S.owner[t] === b.owner && dist2(i, j, b.x, b.y) <= r * r) rich += S.amt[t];
+    }
+    const at = (near || rich >= AI_RELENT.rich) && aiFlagBy(p, b);
+    if (!at) continue;
+    const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag');
+    const g = Math.max(aiTakeNeed(b, lvl, sp.shields), lvl.threshold + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9)); // (as aiMarch sizes a march)
+    if (aiBeaten(P, b, sp.n) || g > most) continue; // (not one that would take a far bigger army than it has: it raids meanwhile)
+    if (near) steps.push({ b, at, g, n: sp.n });
+    if (rich < AI_RELENT.rich) continue;
+    const sc = g * 2 + gap(b) * 0.5 - Math.min(rich, 200) * 0.05 - (aiRetake(p, b) ? AI_RETAKE.march : 0);
+    if (sc < bs) { bs = sc; tgt = b; spot = at; need = g; avail = sp.n; }
+  }
+  if (tgt && !steps.some((s) => s.b === tgt)) {
+    let st = null, sd = Infinity;
+    for (const s of steps) { const d = dist(s.b.x, s.b.y, tgt.x, tgt.y) + s.g; if (d < sd && dist(s.b.x, s.b.y, tgt.x, tgt.y) < gap(tgt)) { sd = d; st = s; } }
+    if (st) { tgt = st.b; spot = st.at; need = st.g; avail = st.n; } else tgt = null;
+  }
+  if (!tgt) return;
+  P.breakout = { id: tgt.id, until: S.time + AI_RELENT.hold, res };
+  P.siegeAt = { x: tgt.x, y: tgt.y, until: S.time + 120 };
+  if (avail >= need) {
+    const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, Math.min(avail, need + 4), true, false, true);
+    if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); P.breakout = null; return; }
+    if (sent) {
+      rally.first = aiFirstGun(tgt.owner, spot.i, spot.j);
+      P.march = rally.id; P.lastMarch = P.lastAttack = S.time; P.massFor = null;
+      (P.fights = P.fights || []).push({ x: tgt.x, y: tgt.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
+      P.breakout.sent = sent;
+    }
+    return;
+  }
+  // Not the army for it yet: it masses (its Outposts give up their keepers, its Foundry makes more), and a Bulwark leads.
+  P.massFor = { need: need + 2, until: S.time + 240, march: true };
+  P.soften = { x: tgt.x, y: tgt.y, until: S.time + 60 };
+  P.shieldWant = S.time;
+}
+
+function aiRestart(p, me) {
+  const P = S.players[p];
+  if (me.some((b) => b.type === 'foundry' && b.built)) { P.restartT = undefined; return; }
+  const cost = BDEFS.foundry.cost, have = playerGoods(p), site = me.find((b) => b.type === 'foundry' && !b.built);
+  // (what lies in its crates on the ground counts too: its Haulers are bringing it in)
+  const crates = {};
+  for (const l of S.loot || []) if (l.dismantled === p) for (const g in l.goods) crates[g] = (crates[g] || 0) + l.goods[g];
+  const got = (g) => (have[g] || 0) + (crates[g] || 0) + (site ? (site.stock[g] || 0) + (site.inc[g] || 0) : 0);
+  const rates = goodRates(p), lacks = Object.keys(cost).filter((g) => got(g) < cost[g] && !(rates[g] && rates[g].made >= 1)); // (not one it's making)
+  if (!lacks.length) { P.restartT = undefined; return; }
+  if (P.restartT === undefined) { P.restartT = S.time; return; }
+  if (S.time - P.restartT < AI_RELENT.restart) return;
+  P.restartT = S.time;
+  const holds = (b, c) => lacks.reduce((n, g) => n + Math.min(c[g] || 0, cost[g]), 0);
+  const chain = new Set(AI_CHAIN.concat(['foundry', 'charger', 'kiln']));
+  let pick = null, ps = 0;
+  // (A megastructure's site too: in the owner's game a Deep Core site held 40 Alloy and 4 Chips, and no Foundry stood.)
+  for (const b of me) if (!b.built && !chain.has(b.type)) { const n = holds(b, b.stock); if (n > ps) { ps = n; pick = b; } }
+  if (!pick) {
+    const L = getE(S.players[rivalOf(p)].lander);
+    for (const b of me) {
+      if (!b.built || !AI_RELENT_SCRAP.includes(b.type)) continue;
+      const n = holds(b, siteCost(b)) * 100 + (L ? dist(b.x, b.y, L.x, L.y) * 0.1 : 0) + AI_RELENT_SCRAP.length - AI_RELENT_SCRAP.indexOf(b.type);
+      if (n >= 100 && n > ps) { ps = n; pick = b; }
+    }
+  }
+  if (pick) demolish(pick);
+}
+
+function aiSally(p, lvl, me, lander) {
+  const P = S.players[p];
+  const foeArmy = (u) => !u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air;
+  if (P.sally) {
+    const r = rallyById(P.sally.id), mine = r ? rallyMembers(P.sally.id) : [];
+    let near = 0, close = null, cd = 64;
+    if (r) for (const u of S.bots) if (foeArmy(u)) { const d = dist2(u.x, u.y, r.x, r.y); if (d <= 36) near++; if (d < cd) { cd = d; close = u; } }
+    if (!r || !mine.length || S.time > P.sally.until || (!close && S.time - P.sally.at > 20) || near > mine.length * 1.2) {
+      if (r) recallRally(P.sally.id);
+      P.sally = null; P.sallyT = S.time + AI_RELENT.sallyGap;
+    } else if (close && cd > 4) { r.x = Math.floor(close.x) + 0.5; r.y = Math.floor(close.y) + 0.5; } // (after them as they back off)
+    return;
+  }
+  if (S.time < (P.sallyT || 0)) return;
+  P.sallyT = S.time + 5;
+  const core = me.filter((b) => b.built && (b.type === 'lander' || AI_CORE.includes(b.type) || b.type === 'armory' || BDEFS[b.type].charger || BDEFS[b.type].store));
+  const R2 = AI_RELENT.sallyR * AI_RELENT.sallyR, C2 = AI_RELENT.core * AI_RELENT.core;
+  const by = [];
+  for (const u of S.bots) {
+    if (!foeArmy(u)) continue;
+    const tg = u.task && u.task.type === 'attack' ? getE(u.task.target) : null;
+    if ((tg && tg.owner === p && core.includes(tg)) || dist2(u.x, u.y, lander.x + 0.5, lander.y + 0.5) <= R2 || core.some((b) => dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= C2)) by.push(u);
+  }
+  if (by.length < 2) return;
+  let first = null, fd = Infinity;
+  for (const u of by) { const d = dist2(u.x, u.y, lander.x, lander.y); if (d < fd) { fd = d; first = u; } }
+  const i = Math.floor(first.x), j = Math.floor(first.y);
+  if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.zone[tIdx(i, j)] !== homeZone(p)) return;
+  const K2 = AI_RELENT.cluster * AI_RELENT.cluster, foe = first.owner;
+  let them = 0;
+  for (const u of S.bots) if (foeArmy(u) && dist2(u.x, u.y, first.x, first.y) <= K2) them += BOTS[u.type].shield ? 2 : BOTS[u.type].railgun ? 1.3 : 1;
+  const theirGuns = aiFire(aiGuards(foe, i, j, 1, null).filter((e) => aiDefReach(e.b)), 0);
+  const ourGuns = aiFire(aiGuards(p, i, j, 0, null).filter((e) => aiDefReach(e.b)), 0);
+  const ours = rallyAvailable(p, i, j, 'all');
+  if (ours >= 3 && ours + ourGuns >= (them + theirGuns) * AI_RELENT.edge + 1) {
+    const { sent, rally } = sendToRally(p, i, j, ours, 'all', true, true);
+    if (sent) { P.sally = { id: rally.id, at: S.time, until: S.time + AI_RELENT.sallyHold, n: sent }; P.lastAttack = S.time; }
+    return;
+  }
+  // Too strong to meet: a Bulwark to lead the next one, and a raid on the besieger's supply lines while its army is here.
+  if (them >= 3) {
+    P.shieldWant = S.time;
+    if (!P.raid && (P.nextRaid || 0) > S.time + 15) P.nextRaid = S.time + 15;
+  }
+}
+
+/** From AI_RELENT.press, a Hard or Warlord rival that has made no attack, march or raid for AI_RELENT.quiet s (see aiRaid). */
+function aiQuiet(p) {
+  const P = S.players[p];
+  return aiRelentOn(p) && S.time >= AI_RELENT.press && S.time - Math.max(P.lastAttack || 0, P.lastMarch || 0, P.lastRaidGo || 0) > AI_RELENT.quiet;
+}
 
 /** Uplinks: whether fort b's ring takes in an Uplink its owner holds. */
 function holdsUplink(b) {
