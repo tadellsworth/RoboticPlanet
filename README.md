@@ -3702,7 +3702,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   cuts none for a Ramp, and none onto its own plateau or mesa home (`fortressHome`). It used to run a road forty
   tiles round a low cliff to a site eight tiles away, and gave up sites no slope led to. A site waiting four minutes
   with no construction or incoming deliveries can be abandoned even when the missing road is already on the books.
-  That frees a build slot for work the colony can reach.
+  That frees a build slot for work the colony can reach. A working building cut off from storage (a Kiln, Quarry,
+  Smelter, Tap, Foundry or Fuel Station whose road was taken up) gets its road before new sites do: raids that took up
+  a squeezed rival's core roads left its Kiln without Stone, so no Cement came for the roads, and its economy stood.
+- **Where the rival's Workers can walk** (`aiWalkMap`, `aiOverreach`, `aiFarSweep`, `AI_WALK` in `js/ai.js`): a map of
+  how far its Workers walk, on foot, from its Command Base, Fuel Stations, forts and stores (a road tile counts half;
+  round cliffs and water; never through a foe's land, a foe's building or a gun's reach), worked out afresh from the
+  game as it stands. Its sites go no further than `AI_WALK.site` (26) tiles of it on its home ground; a gatherer's,
+  store's, Outpost's, Terminal's or Fuel Station's site with no work done that ends up past `AI_WALK.giveUp` (34) is
+  given up and its spot avoided, and its road plans past `AI_WALK.plan` (38) are called off (not those only a gun
+  keeps it from: `aiRoadDetour` goes round those). Hard and Warlord hold the forward Outpost of a push (a big army with
+  nothing in reach) to it too, gun cover counting as open (the army goes with it). A site nothing has reached for five
+  minutes (`AI_HOT_SITE.idle`) while the goods it lacks lie in store is given up as well, goods "on the way" or not
+  (`aiHotSites`). (The owner's Long haul game, Warlord, Nov 28 2026: squeezed into the top of the map, the rival put an
+  Outpost 150 tiles' walk away in the player's half every minute, Mines and a Terminal 70 tiles round mountains, and
+  kept road plans 50 rows deep; its Workers ran flat on the way and were shot, and for 15 minutes it made one robot.
+  `tools/ai-overreach-test.js` plays on from that save, `tools/fixtures/long-haul-warlord-min37.json.gz`.)
+- **Taking back what was taken** (`aiRetake`, `AI_RETAKE`): a fort captured from a Hard or Warlord rival (`b.takenFrom`,
+  `b.takenAt`, set in `captureBuilding`, in `hashState`) scores `AI_RETAKE.score` (20) more in its attack choice and
+  costs `AI_RETAKE.march` (6) less in its march choice for five minutes, while it stands at the 40% armor it changed
+  hands with and its new garrison is small.
 - **The rival's opening** (Medium, Normal and Hard, a mission's rival too: `AI_OPEN_FIRST`, `P.opened` in `js/ai.js`):
   its Bot Foundry goes up straight after its first Fuel Station (it lands with what the Foundry costs), and the rest of
   the plan's opening (two Harvesters, a Quarry, a Cement Works, a Mine, a Crystal Tap, a Smelter, a Chip Fab) comes
