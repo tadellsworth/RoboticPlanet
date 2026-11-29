@@ -1082,6 +1082,8 @@ function isIdleWorker(u) {
 /** Emergency mode: a flat battery halves speed and work rate. */
 /** A flat bot drops its job to recharge, but only if a Fuel Station somewhere can charge it. */
 function mustRecharge(u) { return (u.bat ?? 100) < BATTERY.critical && canTopUp(u); }
+/** Out at job t (a site, a repair) far from a charger: is worker u down to the charge it needs to walk back (t.back, walkPick)? */
+function headBack(u, t) { return !!t.back && (u.bat ?? 100) < BATTERY.critical + t.back && canTopUp(u); }
 
 /** Is there anywhere bot u could top up: a Fuel Station with Fuel, or (a truck) Fuel in storage? */
 function canTopUp(u) {
@@ -2105,6 +2107,97 @@ function moveDirect(u, x, y, dt, cap) {
 
 /* ------------------------------------------------------------------ logistics */
 
+/*
+ * Who walks to a job (dispatch's take: a site to build, a building to run, a repair): of the idle Workers (and crew)
+ * in `ks` (indices into `idle`), the one with the shortest walk to the job's tile `goal` (walkTimes: round mountains and
+ * water as they walk, roads quicker) that has the charge to walk there and then on to the nearest charger it could
+ * use (a Fuel Station with Fuel, or Fuel on its way, or the Command Base) with BATTERY.critical and WALK_JOB.spare
+ * left over. One with nowhere at all to charge goes whatever its charge (it works on slowly: someone must fetch the
+ * Fuel). If none has the charge, a full one (WALK_JOB.full) goes all the same, the nearest in a straight line: a
+ * job past a charge's walk would otherwise never be done (its Fuel Station, say). Searches stop at the walk the
+ * best-charged candidate could make, and a dispatch pass searches at most WALK_JOB.passTiles tiles (`budget`):
+ * past that, the nearest in a straight line again, with the old rule of thumb for charge. The walk back's charge is
+ * noted for the job it is given (walkBack: a builder heads back with enough for it, see doBuild and doStaff).
+ * (The owner approved it, Nov 29 2026: Workers ran flat walking the long way round mountains to the nearest job.)
+ */
+const WALK_JOB = { spare: 4, full: 90, cap: 400, tiles: 40000, passTiles: 160000 };
+let _walkBack = { tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { tick: -1, goal: -1 };
+function walkPick(p, idle, ks, goal, budget) {
+  const lineBest = (ok) => {
+    let best = -1, bd = Infinity;
+    const gx = (goal % S.W) + 0.5, gy = ((goal / S.W) | 0) + 0.5;
+    for (const k of ks) { const u = idle[k], d = dist2(u.x, u.y, gx, gy); if (ok(u, d) && d < bd) { bd = d; best = k; } }
+    return best;
+  };
+  if (budget.tiles <= 0) return lineBest((u, d) => !((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)));
+  const reserve = BATTERY.critical + WALK_JOB.spare, zone = S.zone[goal];
+  const at = new Map(), info = [];
+  let cap = 0, left = 0;
+  for (const k of ks) {
+    const u = idle[k], bat = u.bat ?? 100, top = canTopUp(u);
+    const pace = ((BOTS[u.type].speed || WORKER_SPEED) / WORKER_SPEED) * speedMul(u) * batFactor(u);
+    const rate = (BATTERY.workerMove * drainMul(u)) / Math.max(0.05, pace); // (charge a second of walk at WORKER_SPEED costs it)
+    const c = { k, u, bat, top, rate, go: -1 };
+    info.push(c);
+    cap = Math.max(cap, top ? (100 - reserve) / rate : WALK_JOB.cap); // (as far as one could walk there and back on a full charge: see `able`)
+    const t = tIdx(Math.floor(u.x), Math.floor(u.y));
+    if (!at.has(t)) { at.set(t, []); left++; }
+    at.get(t).push(c);
+  }
+  cap = Math.min(cap, WALK_JOB.cap);
+  // Where it could charge: p's chargers on this ground that can charge now or have Fuel coming.
+  const chargers = new Set();
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].charger || evacuated(b) || murmurCutOn(b)) continue;
+    if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
+    const t = tIdx(b.x, b.y);
+    if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
+  }
+  let back = chargers.size ? -1 : Infinity, won = null;
+  const order = []; // (candidates reached so far, nearest first)
+  const decide = () => { // (the nearest reached that can go; null while the walk on to a charger isn't known yet)
+    for (const c of order) {
+      if (!c.top) return c;
+      if (back < 0) return null;
+      if (c.bat - c.rate * (c.go + back) >= reserve) return c;
+    }
+    return null;
+  };
+  const seen = walkTimes(goal, p, cap, Math.min(WALK_JOB.tiles, budget.tiles), (t, s) => {
+    let news = false;
+    if (back < 0 && chargers.has(t)) { back = s; news = true; }
+    const here = at.get(t);
+    if (here) { for (const c of here) { c.go = s; order.push(c); } left--; news = true; }
+    if (news && (won = decide())) return true;
+    return left === 0 && back >= 0;
+  });
+  budget.tiles -= seen;
+  if (back < 0) back = Infinity;
+  if (!won) won = decide();
+  if (won) {
+    _walkBack = { tick: S.tick, id: won.u.id, goal, bat: won.top && back < Infinity ? Math.round(won.rate * back * 10) / 10 : 0 };
+    return won.k;
+  }
+  // The nearest that could do it on a full charge goes to charge first (idle, it tops up only beside a charger), and
+  // takes the job, or another, when it comes back.
+  const able = back < Infinity && order.find((c) => c.top && 100 - c.rate * (c.go + back) >= reserve);
+  if (able) {
+    if (!insideCharger(able.u)) { cancelTask(able.u); goCharge(able.u); }
+    return -1;
+  }
+  // The search cut short (a huge map's open ground): the straight line and the old rule of thumb, as before. One with
+  // nowhere to charge it didn't reach: the nearest in a straight line. Otherwise nobody: it is past a charge's walk
+  // (and back) for all of them (the site says so: walkFar).
+  if (seen >= WALK_JOB.tiles || budget.tiles <= 0) return lineBest((u, d) => !((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)));
+  if (info.some((c) => !c.top)) return lineBest((u) => !canTopUp(u));
+  _walkFar = { tick: S.tick, goal };
+  return -1;
+}
+/** Did walkPick just find job tile `goal` past a charge's walk and back for every Worker it could send? */
+function walkTooFar(goal) { return _walkFar.tick === S.tick && _walkFar.goal === goal; }
+/** The charge worker u needs to walk back from the job at tile `goal` it was just given (walkPick), or 0. */
+function walkBack(u, goal) { const B = _walkBack; return B.tick === S.tick && B.id === u.id && B.goal === goal ? B.bat : 0; }
+
 function dispatch(p) {
   railPlan(p);
   mdPlan(p);
@@ -2274,6 +2367,7 @@ function dispatch(p) {
   // With good `g`: Crude and Fuel (liquids) go by Tanker, whatever the role asked for (never by train),
   // or by Hauler, one at a time, when no Tanker can get to `src`. Tankers carry nothing else.
   const pickupTimes = new Map(); // (one estimate per carrier, origin and pickup platforms in this dispatch pass)
+  const walkBudget = { tiles: WALK_JOB.passTiles }; // (walkPick's searches this pass: past it, the straight line)
   const take = (x, y, role, src, g, dst, preview = false) => {
     let best = -1, bd = Infinity;
     const liq = isLiquid(g), tank = liq && src && tankerReach(src, dst);
@@ -2284,7 +2378,7 @@ function dispatch(p) {
     const zs = hauling ? null : jobZones(x, y);
     const site = role === 'build' ? getE(S.bAt[goal]) : null;
     const ramp = site && BDEFS[site.type].ramp ? site : null;
-    const carriers = hauling && src ? [] : null;
+    const carriers = hauling && src ? [] : null, walkers = hauling || ramp ? null : [];
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k], bt = BOTS[u.type];
       if (u.failUntil > S.time && (u.failGoal === goal || (hauling && dst && u.failGoal === tIdx(dst.x, dst.y)))) continue;
@@ -2305,6 +2399,8 @@ function dispatch(p) {
       // nearest it would otherwise be picked for the same site again and again, and no one else would come.)
       if (role === 'build' && u.failUntil > S.time) continue;
       const d = dist2(u.x, u.y, x + 0.5, y + 0.5);
+      // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
+      if (walkers) { walkers.push(k); continue; }
       // Only send a bot with enough charge (a truck, Fuel) for the trip there and back (unless there's nowhere to top up).
       if ((u.bat ?? 100) < BATTERY.low + 0.5 * Math.sqrt(d) && canTopUp(u)) continue;
       if (carriers) { carriers.push(k); continue; }
@@ -2317,6 +2413,7 @@ function dispatch(p) {
       }
       if (score < bd) { bd = score; best = k; }
     }
+    if (walkers?.length) best = walkPick(p, idle, walkers, goal, walkBudget);
     if (carriers?.length === 1) best = carriers[0];
     else if (carriers) for (const k of carriers) {
       const u = idle[k], bt = BOTS[u.type], comps = dst && (bt.rail || bt.sea) ? haulPickupComps(u, src, dst) : undefined;
@@ -2542,6 +2639,7 @@ function dispatch(p) {
         if (b.type === 'wall' && !P.ai && (stands = stands || wallStands(p)).wait.has(b.id)) continue;
         const at = siteWorkAt(b); // (a Maglev line's site is built from the near Terminal)
         const u = take(at.x, at.y, 'build');
+        if (u) delete b.walkFar; else if (walkTooFar(tIdx(at.x, at.y))) b.walkFar = 1; // (its status says why nobody comes)
         if (u && !BDEFS[b.type].ramp && nearSoon(u, at)) { idle.push(u); continue; }
         assignBuild(u, b, stands);
         if (W && u && u.task && u.task.type === 'build') W.add('sites');
@@ -3153,6 +3251,8 @@ function requestRepair(owner, b) {
 function assignFix(u, b) {
   cancelTask(u);
   u.task = { type: 'fix', bld: b.id, phase: 'go' };
+  const back = walkBack(u, tIdx(b.x, b.y));
+  if (back) u.task.back = back; // (the charge it needs to walk back to a charger: walkPick)
   b.fixer = u.id;
   if (!goTo(u, b.x, b.y)) cancelTask(u);
 }
@@ -3165,7 +3265,7 @@ function doFix(u, t, dt) {
     if (moveAlong(u, dt)) t.phase = 'work';
     return;
   }
-  if (mustRecharge(u)) { cancelTask(u); return; }
+  if (mustRecharge(u) || headBack(u, t)) { cancelTask(u); if (!mustRecharge(u)) goCharge(u); return; }
   const def = BDEFS[b.type];
   const gain = Math.min(b.fixLeft, def.armor - b.armor, FIX_RATE * dt * S.players[u.owner].mult * batFactor(u));
   b.armor += gain;
@@ -3822,6 +3922,9 @@ function assignBuild(u, site, stands) {
   if (!u) return;
   cancelTask(u);
   u.task = { type: 'build', site: site.id, phase: 'go' };
+  const W0 = siteWorkAt(site), back = walkBack(u, tIdx(W0.x, W0.y));
+  if (back) u.task.back = back; // (the charge it needs to walk back to a charger: walkPick)
+  delete site.walkFar;
   site.builder = u.id;
   const at = BDEFS[site.type].earthwork ? tfApproach(u, site) : BDEFS[site.type].ramp ? rampApproach(u, site)?.tile ?? -1 : stands && stands.at.has(site.id) ? stands.at.get(site.id) : site.magFrom ? tIdx(siteWorkAt(site).x, siteWorkAt(site).y) : tIdx(site.x, site.y);
   if (at < 0 || !goTo(u, at % S.W, (at / S.W) | 0)) cancelTask(u);
@@ -3962,6 +4065,8 @@ function assignStaff(u, b) {
   if (!u) return false;
   cancelTask(u);
   u.task = { type: 'staff', bld: b.id, phase: 'go', node: -1, wait: 0, timer: 0 };
+  const back = walkBack(u, tIdx(b.x, b.y));
+  if (back) u.task.back = back; // (the charge it needs to walk back to a charger: walkPick)
   b.staffInc = u.id;
   b.benched = 0; // (one called to it, say by its Call a worker, runs it whatever it's waiting for)
   if (goTo(u, b.x, b.y)) return true;
@@ -4289,7 +4394,7 @@ function doBuild(u, t, dt) {
     if (moveAlong(u, dt)) t.phase = 'work';
     return;
   }
-  if (mustRecharge(u)) { cancelTask(u); return; } // go recharge; another builder takes over
+  if (mustRecharge(u) || headBack(u, t)) { cancelTask(u); if (!mustRecharge(u)) goCharge(u); return; } // go recharge; another builder takes over
   const def = BDEFS[s.type];
   const cap = siteFrac(s);
   if (s.progress < cap) {
@@ -6206,7 +6311,7 @@ function doStaff(u, t, dt) {
     case 'in': {
       t.wait -= dt;
       if (t.wait > 0) return;
-      if ((u.bat ?? 100) < BATTERY.low || ((u.bat ?? 100) < IDLE_TOP && standingBy(b))) {
+      if ((u.bat ?? 100) < Math.max(BATTERY.low, BATTERY.critical + (t.back || 0)) || ((u.bat ?? 100) < IDLE_TOP && standingBy(b))) {
         // Step out to recharge, then come back to this job (early, while there is nothing to do here: see standingBy).
         const essential = def.pump || b.type === 'refinery' || b.type === 'smelter' || b.type === 'fab';
         const c = findCharger(u, undefined, essential && hollowOn() && S.players[u.owner].ai);
@@ -7058,7 +7163,7 @@ function updateBuilding(b, dt) {
     if (owed && Object.keys(owed).length && !(b.builder && siteReady(b))) b.status = `Waiting for ${costText(owed)} from storage`;
     else if (b.unlinked && sumValues(b.stock) < sumValues(siteCost(b))) b.status = 'No road to storage yet';
     else if (sumValues(b.stock) + sumValues(b.inc) === 0) b.status = 'Waiting for materials';
-    else if (!b.builder) b.status = siteReady(b) ? 'Waiting for a builder' : 'Waiting for materials'; // (built as far as what's in it goes)
+    else if (!b.builder) b.status = !siteReady(b) ? 'Waiting for materials' : b.walkFar ? 'Waiting for a builder: too far to walk to and back on a charge (a road or a Fuel Station nearer it brings one)' : 'Waiting for a builder'; // (built as far as what's in it goes; walkFar: walkPick)
     else {
       // Its Worker waiting there for goods on their way (see doBuild): what's bringing them.
       const w = getE(b.builder), t = w && w.task, v = t && t.type === 'build' && t.phase === 'wait' && getE(t.via);
@@ -23968,6 +24073,7 @@ function hashState() {
     if (u.viaFoe) { int(u.viaFoe); num(u.viaT); }
     if (u.task?.arterialTiles) int(u.task.arterialTiles);
     if (u.task?.waitT !== undefined) { num(u.task.waitT); int(u.task.via || 0); } // (a Worker waiting at a site for goods: doBuild)
+    if (u.task?.back) num(u.task.back); // (the charge a Worker out at a job needs to walk back: walkPick)
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)

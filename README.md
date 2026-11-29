@@ -2971,7 +2971,25 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   build the first one straight away (it runs on the 10 Fuel you land with). A flat battery means half speed and half power.
   A factory's worker goes to recharge at `BATTERY.low`, or below `IDLE_TOP` (60) while its factory has nothing for
   it to do (`standingBy`: short of an input with none on the way, or full with no pickup coming), so the walk costs
-  no working time. Fuel Stations burn Fuel (one Fuel is
+  no working time. **Who takes a job on foot** (a site, a building to run, a crew's building, a repair: dispatch's `take`
+  → `walkPick`): the idle Worker (or crew bot) with the shortest *walk* to it, not the nearest in a straight line.
+  `walkTimes` (js/path.js) searches out from the job's tile (Dijkstra, cheapest first) in seconds at `WORKER_SPEED`:
+  road at its surface's speed, off road at `OFFROAD_SLOW` (slower over resources, ramps and fords), round cliffs and
+  water as robots step (`canStep`, no corner cutting, never along an Express lane), through no building but the
+  goal and those a road runs through (and Viaduct and Ropeway links). The first candidate reached that has the charge
+  to walk there and on to the nearest charger it could use (a Fuel Station with Fuel or Fuel coming, in reach of the
+  job) with `BATTERY.critical` + `WALK_JOB.spare` (4) left over takes it, its research (`speedMul`, `drainMul`)
+  counted; one with nowhere to charge goes whatever its charge. If none has it, the nearest that would on a full
+  charge goes to charge first (`goCharge`); if none would even then, nobody goes and the site says *too far to walk
+  to and back on a charge* (`b.walkFar`). The walk back's charge is kept on the job (`task.back`, saved and hashed):
+  a builder or repairer heads back once down to `BATTERY.critical` + that (`headBack`), a staffed Worker steps out
+  to charge then (not at `BATTERY.low`) when it is more. Each search stops at the walk a full charge allows (at most
+  `WALK_JOB.cap`, 400 s) or `WALK_JOB.tiles` (40000) tiles, and a dispatch pass searches at most `WALK_JOB.passTiles`
+  (160000): past those, the straight line and the old rule of thumb (`BATTERY.low` + half a charge a tile). Nothing
+  is cached between passes, so every machine in a multiplayer game picks the same. A Ramp site keeps its own rule
+  (`rampApproach`); Haulers and other carriers already rank by their planned route's time (`cargoPickupTime`).
+  (Owner, Nov 29 2026: Workers ran flat walking the long way round mountains to the straight-line-nearest job.)
+  Fuel Stations burn Fuel (one Fuel is
   two full charges, `FUEL_ENERGY`). A Bio Farm makes about
   2–3 Fuel a minute (its Agribot keeps up with about 4 or 5 fertile tiles: more soil than that doesn't make more); an Oil Pump and Refinery up to 10 a minute until the seep runs dry (both stop at 30 by default).
   A dry Oil Pump shows a crossed-out oil drop over it, frees its worker and says so once: demolish it (any Crude
