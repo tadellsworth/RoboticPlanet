@@ -6462,11 +6462,12 @@ function roadJoinRoute(owner, a, b) {
  * over ground the owner could pave or lay track on, along its own roads or track (almost free), round
  * resource fields unless the detour is long, up or down a one-level cliff where a Ramp could go (a Ramp
  * costs as much as several tiles), over water as a bridge and through rock as a tunnel where those are
- * allowed (dear, so only when it saves a long way round), and with few bends. `have(t)` marks tiles
+ * allowed (dear, so only when it saves a long way round), track across roads rather than along them (ROUTE_ROAD_RAIL a
+ * road tile), and with few bends. `have(t)` marks tiles
  * already in the plan (they count as laid). Returns { tiles } (seed first, goal last; consecutive tiles
  * are neighbours, except across a Viaduct) or { why } when there's no way.
  */
-const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 };
+const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 }, ROUTE_ROAD_RAIL = 6;
 function pathRoute(owner, kind, seeds, goal, have) {
   if (goal < 0 || goal >= S.W * S.H) return { why: 'Outside the map.' };
   const T = routeSearch(owner, kind, seeds, goal, have);
@@ -6492,6 +6493,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
     if (mine(t)) return ROUTE_OWN;
     const c = CROSS[S.terrain[t]];
     if (c) return c.weight * bridgeMul(t);
+    if (rail && S.road[t]) return ROUTE_ROAD_RAIL; // (track crosses a road, but doesn't run along one: road traffic would drive on the line)
     return S.res[t] ? ROUTE_RES : 1;
   };
   const rampMemo = new Map();

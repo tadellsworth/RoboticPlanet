@@ -2362,7 +2362,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     double with a Signal every 10 tiles 14.4 → 13.8 (6 trains 16.9).
   - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
     holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
-    there waits (all the lines of a double track at once); one already on the track carries on off it. Drawn as a
+    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
     traffic light with the art's barriers (`drawCrossingGates`). Robots on foot pay `RAIL_SIG.walk` a tile of track
     (`tileCost`): they cross it but keep off it lengthways.
   - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
@@ -2375,7 +2375,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *The rival* (`aiRail`, `aiRailRun`, `aiRailLoop`, `aiLayTrack`, `AI_RAIL` in `js/ai.js`): from `AI_RAIL.from`
     (11 minutes), Normal and up, one line: with a far working cluster (a Depot or Outpost `AI_RAIL.far` (18) tiles or
     more from its Command Base on the same ground, `AI_RAIL.works` (3) working buildings within 8 tiles, no station or
-    Maglev Terminal there) and the goods for the whole line plus `AI_RAIL.spare` in hand, it places a Rail Station 2 to
+    Maglev Terminal there) and the goods in hand (the stations, the track's Alloy, `AI_RAIL.cementShare` of its Cement, plus `AI_RAIL.spare`: the
+    rest of the track is laid as Cement comes in), it places a Rail Station 2 to
     5 tiles from its Command Base beside its own road (nothing may touch a Command Base) and one touching the far Depot
     or Outpost (joined by conveyor), lays the track by Route to's search (`pathRoute`, a Ramp site at each one-level
     cliff) and orders `AI_RAIL.trains` (2) Freight Trains at the home station; `railPlan` stocks the far station. Once a
@@ -2383,8 +2384,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     over `AI_RAIL.waitLoop` (8 s) it lays a passing loop beside the straight stretch furthest from its stations and
     loops (`AI_RAIL.loopLen` tiles, both ends on plain track, the far side clear), up to `AI_RAIL.loops` (2), then
     doubles the line beside every straight stretch it can with a Signal every `AI_RAIL.sigGap` tiles of both lines,
-    running a train more per loop and up to `AI_RAIL.most` (5) on double track; waiting little, it adds a train while
-    the far station holds two loads. Its robots and convoys keep off the track but at crossings like everyone's
+    running up to `AI_RAIL.most` (5) on double track; waiting little, it adds a train while the far station holds two
+    loads (up to one more than it starts with, and one more for each loop). Lines are laid across its roads, not along
+    them (`ROUTE_ROAD_RAIL`, Route to's weight for a road tile under track, for the player's Route to too). Its robots and convoys keep off the track but at crossings like everyone's
     (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
     cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):

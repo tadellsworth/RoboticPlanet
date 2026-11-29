@@ -2608,17 +2608,18 @@ function aiMaglev(p, me, lander) {
 /**
  * Rail (the owner's standing ask: the rival uses what the player has, and uses it well). From AI_RAIL.from s (Normal and
  * up), a rival with a far working cluster (a Depot or Outpost AI_RAIL.far tiles or more from its Command Base, on the
- * same ground, AI_RAIL.works working buildings round it, no station or Maglev Terminal there) and the goods for it to
- * spare builds a line: a Rail Station 2 to 5 tiles from its Command Base beside one of its roads (its Haulers serve
- * it), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route to's search (pathRoute, with a Ramp at each one-level cliff) and
- * AI_RAIL.trains Freight Trains at the home station's yard (railPlan stocks the far station). Then it watches the line
+ * same ground, AI_RAIL.works working buildings round it, no station or Maglev Terminal there) and the goods for it
+ * (the stations, the track's Alloy and AI_RAIL.cementShare of its Cement, and AI_RAIL.spare: the rest of the track goes
+ * down as Cement comes in) builds a line: a Rail Station 2 to 5 tiles from its Command Base beside one of its roads
+ * (its Haulers serve it), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route
+ * to's search (pathRoute, with a Ramp at each one-level cliff) and AI_RAIL.trains Freight Trains at the home station's yard (railPlan stocks the far station). Then it watches the line
  * (P.railWait: seconds its trains spent held at red signals): when they wait more than AI_RAIL.waitLoop seconds a minute
  * a train, it lays a passing loop beside the line (the straight stretch furthest from its stations and loops, AI_RAIL.loopLen
  * tiles), up to AI_RAIL.loops; still waiting with those, it doubles the line (track beside every straight stretch, and
  * a Signal every AI_RAIL.sigGap tiles of each) and runs up to AI_RAIL.most trains; waiting little, it adds a train while
- * the far station has goods for one. One line; lost, it tries again after AI_RAIL.retry s. Checked every AI_RAIL.every s.
+ * the far station holds two loads (one more than it starts with, and one more for each loop). One line; lost, it tries again after AI_RAIL.retry s. Checked every AI_RAIL.every s.
  */
-const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { cement: 30, alloy: 10, chip: 6 }, trains: 2, most: 5,
+const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { cement: 10, alloy: 12, chip: 4 }, cementShare: 0.3, trains: 2, most: 5,
   loopLen: 7, loops: 2, waitLoop: 8, sigGap: 10, retry: 300 };
 function aiRail(p, me, lander) {
   const P = S.players[p], A = AI_RAIL;
@@ -2675,7 +2676,9 @@ function aiRail(p, me, lander) {
   }
   if (!plan) return;
   const n = plan.tiles.filter((t) => !S.rail[t]).length, c = BDEFS.station.cost;
-  const need = { cement: 2 * c.cement + n * RAIL_COST.cement * 1.6 + A.spare.cement, alloy: 2 * c.alloy + n * RAIL_COST.alloy * 1.6 + A.trains * 5 + A.spare.alloy, chip: A.trains * 5 + A.spare.chip };
+  // (The stations now and the track's Alloy, a share of its Cement: the rest of the track goes down as Cement comes in,
+  // settlePlans, and the trains' parts reach the yard as they come.)
+  const need = { cement: 2 * c.cement + n * RAIL_COST.cement * A.cementShare + A.spare.cement, alloy: 2 * c.alloy + n * RAIL_COST.alloy + A.spare.alloy, chip: A.spare.chip };
   for (const g in need) if ((have[g] || 0) < need[g]) return;
   const a = placeSite(p, 'station', plan.hi, plan.hj), b = placeSite(p, 'station', plan.fi, plan.fj);
   if (!a || a.ok === false || !b || b.ok === false) return;
@@ -2713,7 +2716,7 @@ function aiRailRun(p, L, me) {
   const waited = trains ? ((P.railWait || 0) - L.w0) / trains / (span / 60) : 0;
   L.w0 = P.railWait || 0; L.wt = S.time;
   L.lastWait = Math.round(waited * 10) / 10;
-  const want = L.dbl ? A.most : L.loops ? A.trains + L.loops : A.trains;
+  const want = L.dbl ? A.most : A.trains + 1 + L.loops; // (a train more than it starts with while the far end has loads waiting; one more a loop)
   if (L.sigs && L.sigs.length) { // (double track's Signals, where its track is down)
     L.sigs = L.sigs.filter((t) => !(S.sig && S.sig[t] !== undefined) && (S.rail[t] ? toggleSignal(p, t) !== '' && !railBlocks().junc[t] && !railBlocks().plat[t] : !!S.railPlan[t]));
     if (!L.sigs.length) delete L.sigs;

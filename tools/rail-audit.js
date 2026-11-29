@@ -1,13 +1,15 @@
 // The rival's railways in an AI-vs-AI Versus game (rail signals, the owner's ask of Nov 29 2026): what each colony built
 // (Rail Stations, track, loops, double track, Signals, Freight Trains), what its trains carried (goods delivered, trips),
 // how long they waited at red signals, how often one gave way to another, collisions, and any train stuck waiting.
-// node tools/rail-audit.js MAP SEED MINUTES [difficulty] [git-ref|-] [players]
+// node tools/rail-audit.js MAP SEED MINUTES [difficulty] [git-ref|-] [players] [peace]
+// peace: every rival passive (it builds, grows and defends, never strikes first: P.passive), for an economy left to grow.
 // e.g. node tools/rail-audit.js "Long haul" 11 60 normal
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
-const [shape, seedArg, minutesArg, difficulty = 'normal', revision = '-', playersArg = '2'] = process.argv.slice(2);
+const [shape, seedArg, minutesArg, difficulty = 'normal', revision = '-', playersArg = '2', peaceArg = ''] = process.argv.slice(2);
+const peace = peaceArg === 'peace';
 const players = Number(playersArg);
 const seed = Number(seedArg), minutes = Number(minutesArg);
 if (!shape || !Number.isInteger(seed) || !(minutes > 0)) throw new Error('Use: node tools/rail-audit.js MAP SEED MINUTES [difficulty] [git-ref|-]');
@@ -15,11 +17,12 @@ const root = path.join(__dirname, '..'), ref = revision === '-' ? null : revisio
 const read = (file) => ref ? execFileSync('git', ['show', ref + ':' + file], { cwd: root, encoding: 'utf8', maxBuffer: 4e6 }) : readFileSync(path.join(root, file), 'utf8');
 const source = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map((m) => read('js/' + m + '.js')).join('\n');
 const run = new Function('sfx', source + `
-  return ({ shape, seed, minutes, difficulty, players }) => {
+  return ({ shape, seed, minutes, difficulty, players, peace }) => {
     const shapeId = SHAPE_PRESETS.findIndex((p) => p.name.toLowerCase() === shape.toLowerCase());
     if (shapeId < 0) throw new Error('Unknown map ' + shape);
     newGame({ shape: shapeId, seed, players, humans: [], mode: 'versus', difficulty, style: 'balanced', nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture' });
     S.watch = true;
+    if (peace) for (const P of S.players) P.passive = true;
     const C = S.players.map(() => ({ goods: 0, trips: 0, gave: 0, waitMax: 0 }));
     const haul = doHaul;
     doHaul = function (u, t, dt) {
@@ -43,11 +46,11 @@ const run = new Function('sfx', source + `
         for (const k in S.sig || {}) if (S.sig[k] === p) sigs++;
         const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail);
         return { colony: p + 1, stations: S.buildings.filter((b) => !b.dead && b.owner === p && BDEFS[b.type].station && !BDEFS[b.type].terminal).length, track, signals: sigs,
-          line: P.rail ? { tiles: P.rail.line.length, loops: P.rail.loops, double: P.rail.dbl, built: round(P.rail.t0 / 60), lastWait: P.rail.lastWait ?? null } : null,
+          line: P.rail ? { tiles: P.rail.line.length, loops: P.rail.loops, double: P.rail.dbl, built: round(P.rail.t0 / 60), lastWait: P.rail.lastWait ?? null, yard: (getE(P.rail.a) || {}).yardStatus || '', ordered: ((getE(P.rail.a) || {}).yard || {}).freight || 0 } : null,
           trains: trains.length, goodsByTrain: C[p].goods, trips: C[p].trips, goodsPerMin: P.rail ? round(C[p].goods / Math.max(1, (S.time - P.rail.t0) / 60)) : 0,
           waitedPerTrainMin: trains.length && P.rail ? round((P.railWait || 0) / trains.length / Math.max(1, (S.time - P.rail.t0) / 60)) : 0, gaveWay: C[p].gave,
           maxWait: round(C[p].waitMax), stuckNow: trains.filter((u) => (u.rwaitT || 0) > 30).length };
       }) };
   };
 `)(() => {});
-console.log(JSON.stringify({ ref: ref || 'working tree', ...run({ shape, seed, minutes, difficulty, players }) }));
+console.log(JSON.stringify({ ref: ref || 'working tree', ...run({ shape, seed, minutes, difficulty, players, peace }), peace }));

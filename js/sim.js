@@ -1956,7 +1956,8 @@ function moveAlong(u, dt) {
   // or breaking down a Gate they don't queue, so a squad spreads out where it's going instead of
   // standing in a line with only the front one doing anything.
   const marching = soldier && !u.fight && !u.breach && u.path.length - u.pi > WARBOT_SPREAD;
-  if ((!soldier || marching) && (r || S.road[u.path[u.pi]])) {
+  // (Never queued to a stop on track: a level crossing is cleared at once, whatever is ahead.)
+  if ((!soldier || marching) && (r || S.road[u.path[u.pi]]) && !(S.rail && S.rail[here])) {
     const room = queueRoom(u);
     if (room < want) {
       if (room < want * 0.25) {
