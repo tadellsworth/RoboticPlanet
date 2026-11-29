@@ -37,6 +37,11 @@ panel of a building that uses goods up; shortage warnings after 45 s, clickable 
 traffic (goods a minute, how busy, how long it waited) on each Rail Station and Depot and in the Economy panel's Lines
 tab. The rival stocks its Keeps (16 Ammo) and Bunkers (6) while it has Ammo to spare (30 or more, until under 12),
 caps Ammo at 20 in a forward Depot, and puts a fort under attack and low on Ammo on High until no enemy is near.
+**The 27-game set** (Standard 3, 7, 11, 21, 25 at five difficulties; Long haul 11 at Colonist and Warlord; 75-minute
+cap): before (main at 836dc8d) 19 / 7 / 1, median 22.3 minutes, mean 22.3; after 19 / 7 / 1, the same winner in every
+game, median 23.4, mean 22.4 (only Long haul 11, Warlord moved more than half a minute: 22.3 → 24.0, which moves the
+median). Two versions on the way were measured and changed: garrison orders from the first Ammo Plant on cost a Settler
+rival a won game (Standard 21, undecided at 75), and 20 Crude in a rival's Fuel Tank made a won game 15 minutes longer.
 Calls made, for the owner to confirm or change:
 - **Outposts take supply orders too** (Ammo, up to 20), not only Keeps and Bunkers: the same garrison, and Supply
   Lines teaches it on the Outpost it starts with. Keep 40 Ammo / 15 Crystal, Bunker 12.
