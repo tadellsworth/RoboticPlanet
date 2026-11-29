@@ -1356,13 +1356,15 @@ const RING = { gap: [3.5, 6], mul: 1.25, oil: { home: 3, rock: 1, mid: 2 }, ston
  *           for it, and has time to matter)
  *   far     a wreck out beyond the bridge wreck, `farGap` tiles of space from the home hulk (a long Viaduct, or fly)
  *   mul, oil, stone  as RING's: Ore and Crystal hold a little more, oil seeps on the home hulk (Fuel), Stone topped up to `stone`
+ *           (twice HOME_STONE, the owner's call of Nov 28 2026: Cement for Viaducts comes from Stone alone, and a colony whose
+ *           spans were knocked down late had 13 to 22 Cement left against the 35 a span and the Cement Works' reserve take)
  *   field   the fewest tiles each of the home hulk's two Ore and two Crystal fields holds (the starter fields: as Orbital's);
  *           `stalk` the fewest its first stalk grove holds (Fiber to start on)
  *   spill   Ore and Crystal fields (`n` of each, `r` tiles across) on the bridge and far wrecks: spilled cargo, the only Ore
  *           and Crystal past home; Stone `stone` fields on each
  */
 const GRAVE = { home: { hh: [0.22, 15, 26], hw: [0.5, 27, 50] }, arb: { ah: [0.14, 8, 13], aw: [0.4, 16, 34], core: { w: 4, h: 4 }, jam: 4, haul: { alloy: 3, chip: 2 }, every: 30 },
-  gap: 5, farGap: 8, via: { cement: 4, alloy: 1.5 }, mul: 1.25, oil: { home: 3, far: 1 }, stone: HOME_STONE, field: 5, stalk: 10, spill: { n: 1, r: 1.3, stone: 1 } };
+  gap: 5, farGap: 8, via: { cement: 4, alloy: 1.5 }, mul: 1.25, oil: { home: 3, far: 1 }, stone: 600, field: 5, stalk: 10, spill: { n: 1, r: 1.3, stone: 1 } };
 /*
  * The Void Fleet (SHAPE_PRESETS vfleet: voidMap in world.js; space expansion, phase 3). Two colonies, each on a home station at
  * its end of the map (player 0 at the bottom), open void between with a small rock each side and a rock in the middle (its own

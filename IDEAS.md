@@ -95,8 +95,22 @@ follow-up (the owner: "fix all 3"; the review's "Follow-up" section has the numb
   Easy rival keeps one warbot in each of a dozen Outposts and draws its march from the spares near the flag only, too few
   for the guns round colony 2's Command Base. Tried: letting a crushing Easy rival march on its rival's nearest fort when
   the base is too well gunned, and draw on every garrison from 30 minutes (as a storm does): it marched at 54 minutes,
-  lost its 14 warbots to the guns, and the game ended at 79.7 instead of 83; not kept. Whether an Easy rival should get
-  the dead-planet finish that Medium and up have is the owner's call.
+  lost its 14 warbots to the guns, and the game ended at 79.7 instead of 83; not kept.
+  **Done (the owner approved a gentler finish, Nov 28 2026): an Easy rival's finishing march** (`aiEasyFinish`,
+  `AI_EASY_FINISH`). From 50 minutes, with 2.5 times the rival's army and four more armed (ten at least), it gathers its
+  spares and its forts' last warbots and marches on the rival's least-defended building: what it takes, plus twice the
+  fire of any gun reaching the band's real way there (`findPath`) or the flag, so it keeps out of gun reach unless it far
+  outnumbers the guns; once that is down, the flag moves on to the next one the band can take from there (`aiEasyRoll`),
+  and the band comes home after 4 minutes with nothing new, leaving crates be. Two things seen while building it: a band
+  sent at a far Crystal Tap walked round the far side of the map past the Keep (a straight line said the way was clear,
+  so the real path is checked now), and a band called home went back for crates under the Keep and was shot down a few at
+  a time (`RECALL_NO_LOOT` on the way home now). Tried and dropped: going out by day only (the Murmur's night) kept the
+  band home on the one evening it could have won. Standard 11, Settler (on today's main colony 1 has 11 to 18 warbots to
+  colony 2's 2 to 5 from minute 50): it takes the Minigun Nest and an Outpost at 53, the Keep at 55.6 and the Command
+  Base at 58.4, **colony 1 wins at 58.4** (undecided at 75 before). The 27-game set (75-minute cap), on today's main:
+  before 19 / 7 / 1, median 22.3, mean 22.3; after 20 / 7 / 0, median 22.3, mean 21.7. Only Standard 11, Settler moved
+  (every other game is the same to the tick: no other Easy game reaches 50 minutes, and nothing changes for Pioneer and
+  up). How to play (How rivals fight), the guide and README describe it.
 - **One-sided measurements.** `tools/late-attack-audit.js` holds colony 1 only; the seed that showed the Warlord
   collapse now plays out differently (the attacker wins at 15½ minutes), so each fix is checked with its own test,
   and the holds were compared over several seeds instead.
@@ -292,6 +306,23 @@ Open questions:
   to span again (13 to 22 against the 35 a span and the Cement Works' reserve take), and neither side's army can reach the
   other's base on foot; tried and not kept: Dropship bands that go with an even army after 35 minutes (both seeds still
   undecided). Whether the Graveyard's home hulks should hold more Stone (or Viaducts cost less Cement here) is the owner's call.
+  **Done (the owner: more Stone on the home hulks, Nov 28 2026):** `GRAVE.stone` is 600, twice `HOME_STONE` (graveMap tops
+  each home hulk up to it: 240 Stone on the deck became 480 at every size). Same sweep (Medium, Normal, Capture, seeds 1 to
+  12, 75-minute cap), on today's main: before P0 6, P1 4, 2 undecided (seeds 1 and 5), decided games 22.5 to 39.3 (median
+  31.0); with 450 Stone P0 7, P1 4, seed 5 still undecided, median 26.7 (the extra Stone went into a faster build-up and
+  was gone by 55 minutes); with 600, kept: P0 3, P1 8, 1 undecided, 24.7 to 68.4 (median 32.6), **seeds 1 and 5 decided**
+  (P1 at 53.3 and 55.6), the home hulks still hold Stone at 55 minutes, and Cement stays near 40. Seed 2 runs out the clock
+  instead, two even armies (39 against 37 from 40 minutes on, both with Cement): not a Stone stall. The split leans to P1
+  in this one run; the starting-places swap above showed each seed's winner often flips, so that is likely noise, to
+  watch. map-symmetry and map-audit pass.
+  **Seen on seed 5 before the change, still open:** each side had a Dropship band stranded on the other's far wreck (11 of
+  colony 1's warbots, 6 of colony 2's), with nothing there to attack and no way home on foot (`aiAirEnd` frees them to
+  attack what is there, and there is nothing), for the last 35 minutes. A Dropship that fetches a stranded band home would
+  free a third of an army; not built here.
+- **The 22-minute grace on a home hulk applies to a human player too** (`AI_GRAVE.home`, `aiGraveHomeShut`; the owner kept
+  it as it is, Nov 28 2026): for its first 22 minutes no rival attacks, marches on, storms or flies a band at anything on
+  a rival's home hulk, a human player's included. It binds the rivals only: a player may go for a rival's home hulk at any
+  time. How to play (The Graveyard), the guide and README say so.
 - Capital ships (the canvas's Tender and Line) and The Void Fleet: built in phase 3 (above).
 
 ## Space expansion, phase 1 (built Nov 27 2026: calls made, open questions for the owner)

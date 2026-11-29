@@ -1519,7 +1519,9 @@ function aiThink(p) {
   if (P.massFor && S.time > P.massFor.until) P.massFor = null;
   if (st.push) aiPush(p, lvl, army, enemyArmy);
   const pushing = P.pushOn > S.time; // (a Warden's push: it marches then with all it can gather, see aiPush)
-  if ((pushing || army >= lvl.threshold * 2 || finish) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
+  // An Easy rival far ahead late in the game: its gentler finishing march (aiEasyFinish).
+  const easyFin = !smart && S.time >= AI_EASY_FINISH.at && ready >= Math.max(AI_EASY_FINISH.least, enemyArmy * AI_EASY_FINISH.lead + AI_EASY_FINISH.plus);
+  if ((pushing || army >= lvl.threshold * 2 || finish || easyFin) && S.time - (P.lastMarch || -999) > 120 && !(P.march && rallyById(P.march)) && !P.stormOn) {
     let tgt = null, bd = Infinity;
     const enemyBase = getE(S.players[enemy].lander);
     // Uplinks: the nearest fort holding one of the enemy's Uplinks comes first, even ahead of a crushed rival's Command Base.
@@ -1530,6 +1532,7 @@ function aiThink(p) {
     }
     if (tgt) { /* (an Uplink fort) */ }
     else if (smart) { if (aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish)) return; }
+    else if (easyFin) { if (aiEasyFinish(p, lvl, enemy)) return; }
     else if (crushing && enemyBase && !enemyBase.dead && enemyBase.owner === enemy && !aiGraveHomeShut(enemyBase)) tgt = enemyBase;
     else for (const b of S.buildings) {
       if (b.dead || b.owner !== enemy || !b.built || !BDEFS[b.type].mil || aiGraveHomeShut(b)) continue;
@@ -1554,9 +1557,13 @@ function aiThink(p) {
       } else if (spot && avail >= need - guns) P.shieldWant = S.time; // (held back by the guns there)
     }
   }
-  // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm.)
+  // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm; an Easy rival's finishing
+  // band moves on from what it took, aiEasyRoll.)
   const march = P.march && rallyById(P.march);
-  if (march && !(P.stormOn && P.stormOn.id === P.march) && S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0)) {
+  if (march && P.easyFin === march.id) {
+    if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
+    else aiEasyRoll(p, lvl, enemy, march);
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0)) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -4418,6 +4425,95 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   return false;
 }
 
+/**
+ * An Easy rival's finishing march (the owner, Nov 28 2026). Medium and up finish a beaten rival through aiMarch; an Easy
+ * rival keeps a warbot in each Outpost and drew its marches from the spares near the flag only, so with 20 warbots to 3
+ * it never marched (Standard 11, Settler, ran out the clock). From AI_EASY_FINISH.at in, with `lead` times the rival's
+ * army and `plus` more armed (`least` at least: see aiThink), it gathers every spare warbot, its forts' last ones too
+ * (rear 'all', as a storm does; its Command Base keeps its own), up to `most`, and marches on the rival's least-defended
+ * building (aiEasyPick). Once that is down and nothing is left by the flag, the flag moves on to the next least-defended
+ * the band can take from there (aiEasyRoll), and so on; it comes home after `stay` s with nothing taken, or when there
+ * is nothing it can take, leaving crates be on the way (a band called home went back for the crates under a Keep and
+ * was shot down a few at a time). Returns true when a march set off.
+ */
+const AI_EASY_FINISH = { at: 3000, lead: 2.5, plus: 4, least: 10, pad: 4, route: 1, tries: 16, base: 4, spare: 2, most: 30, stay: 240, near: 3.5 };
+function aiEasyFinish(p, lvl, enemy) {
+  const P = S.players[p], lander = getE(P.lander), F = AI_EASY_FINISH;
+  if (!lander) return false;
+  const sp = aiSpare(p, { x: lander.x, y: lander.y }, 'storm');
+  if (sp.n < F.least) return false;
+  const pick = aiEasyPick(p, lvl, enemy, { x: lander.x + 0.5, y: lander.y + 0.5 }, Math.min(F.most, sp.n), sp.shields);
+  if (!pick) return false;
+  const { sent, rally } = sendToRally(p, pick.spot.i, pick.spot.j, Math.min(F.most, sp.n), 'all', false, true);
+  if (!sent) return false;
+  rally.first = pick.b.id;
+  P.march = rally.id; P.lastMarch = S.time; P.easyFin = rally.id;
+  (P.fights = P.fights || []).push({ x: pick.b.x, y: pick.b.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
+  return true;
+}
+/**
+ * The rival's least-defended building for an Easy rival's finishing band of n (`shields` of them Bulwarks) setting out
+ * from `from`: { b, spot }, its flag beside it on the side the band comes from, or null. What it takes is aiTakeNeed's
+ * count, and twice the fire of every other gun that reaches within `route` tiles of the band's way there (findPath, as
+ * a march goes, for the `tries` cheapest) or `pad` of the flag: it keeps out of gun reach unless it far outnumbers the
+ * guns (the first try at an Easy finish marched 14 at the nearest fort, guns and all, and lost them all; a later one
+ * walked round the far side of the map, past a Keep). Its Command Base counts `base` less, the nearer a little less;
+ * never where it was beaten (aiBeaten), nor on a home hulk in The Graveyard's first minutes.
+ */
+function aiEasyPick(p, lvl, enemy, from, n, shields) {
+  const P = S.players[p], hz = homeZone(p), F = AI_EASY_FINISH, guns = aiGuards(enemy, 0, 0, 1e4, null).filter((e) => aiDefReach(e.b));
+  const fi = clamp(Math.floor(from.x), 0, S.W - 1), fj = clamp(Math.floor(from.y), 0, S.H - 1);
+  const list = [];
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== enemy || !b.built || BDEFS[b.type].barrier || calmShield(b) || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
+    let at = null, ad = Infinity;
+    for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const i = b.x + di, j = b.y + dj, d = dist2(i + 0.5, j + 0.5, from.x, from.y);
+      if (d < ad && inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === hz) { ad = d; at = { i, j }; }
+    }
+    if (!at) continue;
+    const need = aiTakeNeed(b, lvl, shields);
+    if (n < need + F.spare) continue;
+    list.push({ b, spot: at, need, sc: need + dist(b.x, b.y, from.x, from.y) * 0.05 - (b.type === 'lander' ? F.base : 0) });
+  }
+  list.sort((a, c) => a.sc - c.sc || a.b.id - c.b.id);
+  for (const c of list.slice(0, F.tries)) {
+    const way = findPath(fi, fj, c.spot.i, c.spot.j, undefined, { who: p, breach: true, offMul: WARBOT_OFFROAD, cover: p });
+    if (!way) continue;
+    const ax = c.spot.i + 0.5, ay = c.spot.j + 0.5;
+    const fire = aiFire(guns.filter((e) => {
+      if (e.b === c.b) return false;
+      const r = aiDefReach(e.b), gx = e.b.x + 0.5, gy = e.b.y + 0.5, rr = (r + F.route) * (r + F.route);
+      return dist2(gx, gy, ax, ay) <= (r + F.pad) * (r + F.pad) || way.some((t) => dist2(gx, gy, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) <= rr);
+    }), shields);
+    if (n >= c.need + 2 * Math.ceil(fire - 1e-9) + F.spare) return c;
+  }
+  return null;
+}
+/**
+ * An Easy rival's finishing band (aiEasyFinish) with its building down and nothing left by its flag: the flag moves on
+ * to the next least-defended building the band can take from there (aiEasyPick), or the band comes home.
+ */
+function aiEasyRoll(p, lvl, enemy, r) {
+  const P = S.players[p], F = AI_EASY_FINISH, g = getE(r.first);
+  if (g && !g.dead && g.owner === enemy) return;
+  for (const b of S.buildings) if (!b.dead && b.owner === enemy && !BDEFS[b.type].barrier && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) <= F.near * F.near) return;
+  const band = rallyMembers(r.id).filter((u) => botArmed(u));
+  const sh = band.filter((u) => BOTS[u.type].shield).length;
+  const pick = band.length && aiEasyPick(p, lvl, enemy, { x: r.x, y: r.y }, band.length, sh);
+  if (!pick) { aiEasyHome(P, r); return; }
+  r.x = pick.spot.i + 0.5; r.y = pick.spot.j + 0.5; r.first = pick.b.id;
+  P.lastMarch = S.time;
+  (P.fights = P.fights || []).push({ x: pick.b.x, y: pick.b.y, n: band.length, t: S.time, ids: band.map((u) => u.id) });
+}
+/** An Easy rival's finishing band comes home, leaving crates be on the way (RECALL_NO_LOOT). */
+function aiEasyHome(P, r) {
+  for (const u of rallyMembers(r.id)) u.noLoot = S.time + RECALL_NO_LOOT;
+  recallRally(r.id);
+  if (P.march === r.id) P.march = 0;
+  P.easyFin = 0;
+}
+
 /** Allow time for the slow units and detours on long marches on Immense or Planetary. */
 function aiMarchTime(lander, flag, baseTime) {
   if (S.settings.size < IMMENSE_SIZE || !lander) return baseTime;
@@ -6410,7 +6506,8 @@ const AI_GRAVE = { pad: 150, shuttles: [[150, 1], [540, 2]], towEvery: 6, postGa
  * (the first AI_GRAVE.home s)? Till then its war is for the wrecks and the Arbiter: no attack, march, storm or band by
  * Dropship goes for anything on a rival's home hulk (raids, Gunships and its defence go on as ever). Without it AI games
  * here were over in 13 to 20 minutes in five seeds of twelve, the first warbots over the spans taking a base that was
- * still being built; the owner asked for longer games.
+ * still being built; the owner asked for longer games. A human player's home hulk is spared the same (the owner kept it
+ * so, Nov 28 2026); it holds back the rivals only, never a player.
  */
 function aiGraveHomeShut(b) { return !!S.grave && S.time < AI_GRAVE.home && b.owner >= 0 && S.zone[tIdx(b.x, b.y)] === homeZone(b.owner); }
 /** The Ring and Orbital platforms: a rival's Shuttle lands a Drop Outpost beside a derelict module no walk reaches, once every `gap` s from `at` s, at most `most` Drop Outposts. */

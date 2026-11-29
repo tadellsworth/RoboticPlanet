@@ -114,6 +114,16 @@ const game = new Function('sfx', source + `
         n: rallyMembers(P.march).length, enemy: args[2] + 1 });
       return result;
     };
+    // (An Easy rival's finishing march, where the revision has one: see aiEasyFinish.)
+    if (typeof aiEasyFinish === 'function') {
+      const finish = aiEasyFinish;
+      aiEasyFinish = (...args) => {
+        const p = args[0], P = S.players[p], result = finish(...args), r = result && rallyById(P.march);
+        if (result) events.push({ p: p + 1, at: round(S.time), kind: 'finish', n: rallyMembers(P.march).length,
+          target: (r && r.first && getE(r.first) || {}).type });
+        return result;
+      };
+    }
     hitBuilding = (b, dmg, by, src) => {
       if (by >= 0 && by < players && b.owner >= 0 && b.owner < players && foes(by, b.owner) && dmg > 0) {
         strikes[by]++;
