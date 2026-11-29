@@ -2426,14 +2426,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
     On a **Long haul** shape (`haulRich`: Long haul, Long Haul 2v2; the owner, Nov 29 2026) it plans for one instead
     (`AI_RAIL_HAUL`, `aiRailHaul`, `aiRailSaving`): a far cluster counts from `far` (13) tiles with `works` (2) working
-    buildings, the route must be `track` (14) tiles or more, and short of the goods it saves (`P.railSave`: `aiAffordable`
-    leaves the stations, the track's Alloy, its share of the Cement and `AI_RAIL_HAUL.spare` alone for anything but
-    military buildings; then, once the line is placed, for its first trains' parts). While saving, its Ammo Plant rests
-    with `AI_RAIL_HAUL.ammo` (6) Ammo in store and its Bot Foundry rests only while its army is no smaller than its want
-    (`aiWantArmy`) and its rival's and the Command Base isn't under attack (`P.homeCall`); the bot-limit check stands.
-    Saving that hasn't paid in `AI_RAIL_HAUL.save` (300 s) is given up for `AI_RAIL.retry` s, and so is the trains' saving
-    that long after the line. `P.railSave` is checked on load. `tools/rail-audit.js` reports when each colony first saved
-    and first laid a line.
+    buildings, and the route must be `track` (14) tiles or more. It doesn't wait for goods to pile up in storage (in a war
+    they never do: sites and factories draw on every bit, and a first version that saved for the stations in storage never
+    got there): it places both stations at once as High-priority sites (not while `P.homeCall`), lays the track's plan,
+    and for `build` (600) s after keeps back what the track still to be laid costs and its first `AI_RAIL.trains` trains'
+    parts (`P.railSave.need`: `aiAffordable` deducts it for anything but military buildings, and no second of a building
+    that costs Alloy goes up but defences and what it is starved of). Meanwhile its Bot Foundry rests (`P.railRest`) only
+    with a clear lead over its rival's army (`lead`: at least `min` 8, `more` 3 over it and `times` 1.25 it), never
+    under attack, and while it rests the Ammo Plant and Chip Fab rest too with `ammo` (6) Ammo and `chip` (6) Chips in
+    store. The bot-limit check stands. `P.railSave` is checked on load. `tools/rail-audit.js` reports when each colony
+    first saved and first laid a line.
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):
 
   | Distance | Trucks ×6, road | Road Trains ×3, road | Trucks ×6, asphalt | Road Trains ×3, asphalt | Freight Trains ×2, rail |

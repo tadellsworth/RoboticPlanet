@@ -2766,6 +2766,9 @@ function aiLayTrack(p, tiles) {
 function aiRailRun(p, L, me) {
   const P = S.players[p], A = AI_RAIL, a = getE(L.a), b = getE(L.b);
   if (!a || a.dead || a.owner !== p || !b || b.dead || b.owner !== p) { P.rail = null; P.railRetry = S.time + A.retry; return; }
+  // (Long haul: its trains are ordered as soon as the home station stands, so the yard gathers their parts while the
+  // track goes down: AI_RAIL_HAUL.)
+  if (a.built && aiRailHaul()) { const n = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length + ((a.yard && a.yard.freight) || 0); if (n < A.trains) orderAtYard(a, 'freight', A.trains - n); }
   // Track that didn't go down (something built in the way since): planned again where it can be.
   if (!a.built || !b.built) return;
   const gaps = L.line.filter((t) => !S.rail[t] && !wayPlanBy('railPlan', t, p));
