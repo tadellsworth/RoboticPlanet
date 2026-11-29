@@ -3172,7 +3172,7 @@ function initSelBar() {
   $('sel-undo').onclick = () => undoOrder();
   $('sel-view').onclick = () => { sfx('click'); selectBots(unitsInView(), false); if (!UI.sel.length) toast('None of your warbots are in view.', 'info'); };
   $('sel-army').onclick = () => { sfx('click'); selectBots(armyIds(ME).concat(S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].siege).map((u) => u.id)), false); };
-  $('sel-info').onclick = () => { sfx('click'); const us = selectable(ME, UI.sel).filter((u) => !u.inside); if (us.length === 1) openBotSheet(us[0]); else openPopSheet(); };
+  $('sel-info').onclick = () => { sfx('click'); const us = selectable(ME, UI.sel).filter((u) => !u.inside || parkedPick(u)); if (us.length === 1) openBotSheet(us[0]); else openPopSheet(); };
   $('sel-scorch').onclick = () => { const us = orderable(ME, UI.sel).filter((u) => BOTS[u.type].flame); if (!us.length) return; sfx('click'); startScorch(us.map((u) => u.id)); };
   $('sel-recycle').onclick = () => recycleSelection();
   // Breach: the next tap on the map attacks the earthwork there, your own or an ally's (Ctrl + right-click with a mouse: js/terraform4.js)
@@ -3457,11 +3457,11 @@ function refreshSelection() {
 function onSelectBox(box, add, armed) {
   if (R.mode === 'bppick') { bpPickBox(box); return; } // (picking buildings for a blueprint: js/blueprint.js)
   const x0 = Math.min(box.x0, box.x1), x1 = Math.max(box.x0, box.x1), y0 = Math.min(box.y0, box.y1), y1 = Math.max(box.y0, box.y1);
-  const ids = [];
+  const ids = [], parked = [], inBox = (x, y) => { const p = worldToScreen(x, y); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; };
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].siege && !BOTS[u.type].craft) || u.inside) continue; // (spacecraft too: spaceCommand)
-    const p = worldToScreen(u.x, u.y);
-    if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) ids.push(u.id);
+    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].siege && !BOTS[u.type].craft)) continue; // (spacecraft too: spaceCommand)
+    if (u.inside) { if (parkedPick(u) && inBox(u.x, u.y)) parked.push(u.id); continue; }
+    if (inBox(u.x, u.y)) ids.push(u.id);
   }
   // A box round your own garrisons picks up their spare warbots too (each keeps its Keep at home).
   for (const b of S.buildings) {
@@ -3469,6 +3469,10 @@ function onSelectBox(box, add, armed) {
     const p = worldToScreen(b.x + 0.5, b.y + 0.5);
     if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) ids.push(...b.garrison.slice(1));
   }
+  // Your Dropship parked on its pad: with Shift (added to robots picked before), or a box round it with nothing else
+  // of yours (no robots, no building but its pad). A box round your army and base leaves it be: with it, a right-click
+  // would load six of them aboard instead of sending them all (spaceCommand).
+  if (parked.length && (add || (!ids.length && !S.buildings.some((b) => !b.dead && b.owner === ME && !BDEFS[b.type].pad && inBox(b.x + 0.5, b.y + 0.5))))) ids.push(...parked);
   INPUT.boxArmed = false; // (Box on the selection bar is for one drag)
   // No warbots, but buildings of yours: the chip at the foot of the map offers to keep them as a blueprint.
   if (!ids.length && (armed || !onTouch()) && bpBoxOffer(box)) { if (!add) selectBots([], false); return; }
@@ -6977,6 +6981,9 @@ function onMapTap(i, j, wx, wy) {
       const cur = stack.findIndex((s) => UI.sheetKind === s.kind && UI.sheetFor === s.e.id);
       if (cur >= 0) k = (cur + 1) % stack.length;
     }
+    // Shift-click adds to the selection: past the building to a robot of yours it can take (your Dropship parked on its
+    // pad: its panel covers the map, so a second click can't reach it there).
+    if (INPUT.mouse && INPUT.shift && stack[k].kind !== 'bot') { const m = stack.findIndex((s) => s.kind === 'bot' && selectable(ME, [s.e.id]).length); if (m >= 0) k = m; }
     UI.lastTap = { wx, wy };
     const s = stack[k];
     sfx('click');
@@ -7022,6 +7029,12 @@ function onMapHover(i, j) {
 }
 
 /**
+ * Your Dropship parked on its Launch Pad: the one robot inside a building a click or a box picks (with the pad first
+ * under a click), so robots and it can be selected together and right-clicked (spaceCommand). Others inside stay unpicked.
+ */
+function parkedPick(u) { return u.owner === ME && u.type === 'dropship' && !!u.inside && !!craftPad(u) && u.inside === craftPad(u).id; }
+
+/**
  * What a tap at (wx, wy) could open, top of the pile first: the rally flag there, the building, then robots
  * out in the open within reach (bigger ones from further), nearest first. Each is { kind: sheet kind, e }.
  */
@@ -7031,7 +7044,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || u.inside || (u.under && !murmurInSight(u))) continue; // (nor a Sapper underground out of the colony's sight)
+    if (u.dead || (u.inside && !parkedPick(u)) || (u.under && !murmurInSight(u))) continue; // (nor a Sapper underground out of the colony's sight)
     if (BOTS[u.type].capital) { const e = capAtTap(u, wx, wy); if (e >= 0) bots.push([e, u]); continue; } // (a capital ship: anywhere on its hull, js/fleet.js)
     const bt = BOTS[u.type], r2 = bt.airship ? 1.1 : bt.crawler || bt.siege || bt.truck || bt.rail || bt.magpod || bt.craft ? 0.6 : 0.3; // (an Airship is big)
     const d = dist2(u.x, u.y - (bt.magpod ? MAGLEV.head : 0) - (u.alt || 0) * 0.35, wx, wy); // (a Maglev pod rides at deck height)

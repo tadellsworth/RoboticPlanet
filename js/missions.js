@@ -1766,7 +1766,7 @@ const MISSIONS = [
       { kind: 'fetched', n: 3, text: 'Fetch the stranded warbots home', at: 'launchpad',
         count: (P) => P.stats.fetched || 0,
         focus: (S) => { const d = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'dropship'); return d ? { e: d, ui: '#sh-sp-fetch' } : null; },
-        hint: 'Select the 3 warbots on the wreck, open the <b>Dropship</b> → <b>Fetch the selected</b>, tap your <b>Launch Pad</b>.',
+        hint: 'Box the 3 warbots on the wreck, <b>Shift-click</b> your <b>Launch Pad</b> (adds its Dropship), then right-click the pad.',
         ui: '#sh-sp-fetch, #banner-ok' },
     ],
   },

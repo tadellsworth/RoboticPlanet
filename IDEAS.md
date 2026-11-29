@@ -93,8 +93,8 @@ collisions are as before (one robot hit in two games). **Winners:** the same in 
 the same to the second. The 27-game set's 25 Standard games can't change (the change is for Long haul shapes only;
 Standard 21 Commander and 7 Warlord were run before and after and are identical).
 **The Dropship fetches** (`orderFetch`, `fetchGround`; player and rival). For the player: pick warbots out on ground
-no walk from the Dropship's pad reaches, then its panel's **Fetch the selected** (or select them with it and
-right-click): it flies out, lands beside them, they climb aboard (6 a trip, 40 s at most), and it lands them where you
+no walk from the Dropship's pad reaches, then its panel's **Fetch the selected** (or Shift-click its Launch Pad to add
+the Dropship and right-click; see the follow-up below): it flies out, lands beside them, they climb aboard (6 a trip, 40 s at most), and it lands them where you
 tap, or tap its Launch Pad to bring them home (they go back to their posts). It is the old `squad` and `command` orders,
 no new order: cheap, so built. The Graveyard mission's last goal teaches it (three warbots stranded on a wreck).
 For the rival (`aiStranded`, `AI_STRAND`, The Graveyard only): every 10 s its army robots on other ground, idle or
@@ -112,9 +112,31 @@ Calls made, for the owner:
   it costs it a few Cement and Alloy and hasn't changed who wins), or narrow it to a rival well ahead, or go further:
   a far hub built round its station (its Mines and factories touching the station, joined by conveyor) so the trains
   have loads. Recommendation: keep it, and try the hub next if you want rail to matter in war games.
-- **The rival's fetching is on The Graveyard only** (where the stalls were measured). The Ring and Orbital platforms
-  have Dropship bands too; turning it on there is one line (`aiStranded` in `aiSpace`), unmeasured.
+- **The rival's fetching is on The Graveyard only** (where the stalls were measured). Tried on The Ring and Orbital
+  platforms and left off (follow-up below).
 - **A fetched band goes home**, unless a band of its own is gathering; it is never flown straight at a target.
+
+**Follow-up (Nov 29 2026, the owner approved both).** *Selecting a parked Dropship*, checked in Chromium (The Graveyard
+mission's setup): a Dropship parked on its Launch Pad could not be clicked, click-cycled or box-selected (a robot inside
+a building is skipped by `tapStack` and `onSelectBox`), so the tip "select robots and a Dropship together and
+right-click" could not be followed; only its panel's Fetch the selected worked. Now (`parkedPick`, js/ui.js): a click on
+the pad opens the pad, the same spot again the Dropship (on a wide screen the pad's panel usually covers that spot, so
+**Shift-click on the pad adds the Dropship** to the selection, past the pad); a box takes it with Shift, or round the pad
+with nothing else of yours in it. A plain box round army and base leaves it out: with it, a right-click on ground would
+load six of them aboard and leave the rest standing. Box the stranded warbots, Shift-click the pad, right-click the pad:
+fetched home (all 3 in the mission, 32 s). Other robots inside buildings stay unpickable. Gunships parked on a pad are
+still unpickable the same way (their panel's buttons work); not changed here.
+*`aiStranded` on The Ring and Orbital platforms* (Colonist, Capture, 75-minute cap, seeds 1 to 12, main at efb7605
+before and after; `late-attack-audit.js`): **Orbital platforms: no change at all** (12 identical games, 9.2 to 34.8
+minutes, none undecided, no fetch: its games end before a band is ever stranded). **The Ring: worse, and never a
+fetch.** Before: P0 6, P1 5, 1 undecided (seed 10), decided 15.3 to 72.0 (median 35.7). After: P0 6, P1 5, 1 undecided
+(seed 6, a new one: 1 warbot against 27 from 40 minutes on), decided 12.3 to 63.4 (median 25.7), **0 fetches** in 12
+games. All the change is the other half of `aiStranded`: a band landed by Dropship in the rival's base and left holding
+its flag (its `P.air` over) is sent at the nearest building, the Command Base, and takes it (seed 3: at 12.3 minutes
+instead of 35.7; seed 5: 15.4 instead of 34.8). Seven of twelve games changed, two winners flipped, one stall cleared
+(seed 10) and one made (seed 6). **Left off on both**: the Ring's games got much shorter with no fetching to show for
+it, and on Orbital it does nothing. If the owner wants a rival's idle landed bands to press on, that is its own call
+(with a home grace like The Graveyard's `aiGraveHomeShut`, or games on The Ring will often end by 15 minutes).
 
 ## A squeezed rival's overreach, and a rival that keeps fighting (fixed Nov 29 2026: calls made, open questions)
 
