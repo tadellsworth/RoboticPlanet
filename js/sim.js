@@ -1105,15 +1105,27 @@ function chargerDry(b) {
   return !!(ch && ch.fuel && b.built && (b.energy || 0) < 0.5 && !(b.stock.fuel > 0));
 }
 
-/** How many bots are charging in each charger this tick (they share its slots). */
+/** How many bots are charging in each charger this tick (they share its slots), and how many of them are Fuel crews (crewFirst). */
 function countCharging() {
-  for (const b of S.buildings) if (BDEFS[b.type].charger) b.charging = 0;
+  for (const b of S.buildings) if (BDEFS[b.type].charger) { b.charging = 0; b.chCrew = 0; }
   for (const u of S.bots) {
     if (u.dead || !u.inside || isArmy(u) || BOTS[u.type].truck || (u.bat ?? 100) >= 100) continue;
     const b = getE(u.inside);
-    if (b && BDEFS[b.type].charger) b.charging++;
+    if (b && BDEFS[b.type].charger) { b.charging++; if (crewFirst(b.owner) && fuelCrew(u)) b.chCrew++; }
   }
 }
+
+/** Is bot u the crew of a Fuel maker (a Bio Farm's Agribot, an Oil Pump's or a Refinery's worker), out to charge or at work? */
+function fuelCrew(u) {
+  const t = u.task, b = t && t.type === 'staff' ? getE(t.bld) : null;
+  return !!b && (b.type === 'farm' || b.type === 'pump' || b.type === 'refinery');
+}
+
+/**
+ * Do player p's Fuel Stations charge its Fuel makers' crews first (fuelCrew: the others wait while one charges)? Only a
+ * rival short of Fuel (AI_FUEL, P.fuelShort): with the last Fuel shared out, its Agribots ran flat and the farms stopped.
+ */
+function crewFirst(p) { const P = S.players[p]; return !!(P && P.ai && P.fuelShort); }
 
 /**
  * Has factory b nothing for its worker to do just now: short of an input with none on the way, or its output full
@@ -1274,7 +1286,9 @@ function workerBattery(u, dt) {
     const ch = b && b.built && BDEFS[b.type].charger;
     if (ch) {
       if (u.bat < 100 && !murmurCutOn(b)) { // (one the Murmur cut charges nothing till dawn)
-        let gain = Math.min(100 - u.bat, ch.rate * (tech(b.owner, 'cells') || tech(b.owner, 'charge') ? 1.5 : 1) * Math.min(1, ch.slots / Math.max(1, b.charging)) * dt);
+        // (A rival short of Fuel charges its Fuel makers' crews first: the others wait their turn, see crewFirst.)
+        const crew = b.chCrew > 0 && crewFirst(b.owner), mine = crew && fuelCrew(u);
+        let gain = crew && !mine ? 0 : Math.min(100 - u.bat, ch.rate * (tech(b.owner, 'cells') || tech(b.owner, 'charge') ? 1.5 : 1) * Math.min(1, ch.slots / Math.max(1, mine ? b.chCrew : b.charging)) * dt);
         if (ch.fuel) {
           // Fuel Stations burn a Fuel whenever their energy runs low.
           if ((b.energy || 0) < gain && (b.stock.fuel || 0) > 0) { bump(b.stock, 'fuel', -1); usedGood(b.owner, 'fuel', 1); b.energy = (b.energy || 0) + FUEL_ENERGY; }
@@ -19591,7 +19605,7 @@ function convoyHit(u) {
 function convoyLost(u) {
   const n = cargoCount(u), b = convoyOf(u), st = S.players[u.owner].stats;
   st.convoysLost = (st.convoysLost || 0) + 1;
-  if (b) b.convoyHit = S.time;
+  if (b) { b.convoyHit = S.time; b.lostN = (b.lostN || 0) + 1; } // (how many of its convoys were lost: a rival stands a deadly route down, see aiTrade)
   postMsg(u.owner, `Your trade convoy was destroyed${n ? `: its ${n} goods lie in crates on the road for whoever gets there first` : ''}.`, Math.floor(u.x), Math.floor(u.y), 'lost');
 }
 
@@ -24153,7 +24167,7 @@ function hashState() {
     if (b.svR) { int(b.svR); num(b.svT); int(b.seam || 0); num(b.sdAcc || 0); } // (a Seam Drill's survey and seam: SEAM)
     if (b.sbP !== undefined || b.sbG !== undefined) { num(b.sbP || 0); num(b.sbG || 0); } // (a Seed Mast's: SEED)
     if (b.t3want) int(-79);
-    if (BDEFS[b.type].terminal) { str(b.route && b.route.give); str(b.route && b.route.get); int(b.escort ? 1 : 0); num(b.tnext); num(b.tfrac); int(b.runs || 0); } // (a Trade Terminal's route)
+    if (BDEFS[b.type].terminal) { str(b.route && b.route.give); str(b.route && b.route.get); int(b.escort ? 1 : 0); num(b.tnext); num(b.tfrac); int(b.runs || 0); if (b.lostN) { int(b.lostN); num(b.aiDown || 0); } } // (a Trade Terminal's route; its lost convoys, a rival's stand-down: aiTrade)
   }
   // Army Groups: each, its order and its flag.
   for (const g of S.agroups || []) {
@@ -24170,7 +24184,7 @@ function hashState() {
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
-  for (const P of S.players) if (P.fuelShortAt !== undefined) { int(P.id); num(P.fuelShortAt); } // (a rival short of Fuel: AI_FUEL)
+  for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)

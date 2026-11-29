@@ -10,6 +10,11 @@
 //     up); with its army gone and nothing to make more, or its Foundry gone and nothing to build one from, it gives up.
 //  5. Fuel (AI_FUEL): its stations and stores emptied, short of Fuel a minute, it puts up a Fuel maker, its Trade
 //     Terminal brings Fuel.
+//  6. Fuel crews first (crewFirst): short of Fuel, its Fuel Station charges a farm's Agribot before a Worker; not short,
+//     or the player's, they share.
+//  7. Lean on Fuel (AI_FUEL.lean): short for minutes with no Fuel maker going up, it recycles spare Workers and Haulers
+//     at a Bot Foundry (only those) and makes no more.
+//  8. A deadly road (AI_TRADE_LOSS): two convoys lost within ten minutes, its Terminal stands its route down for ten.
 // node tools/ai-relentless-test.js
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -144,4 +149,82 @@ assert.ok(F.short, 'short of Fuel: ' + JSON.stringify(F));
 assert.ok(F.after > F.before, 'a Fuel maker goes up: ' + JSON.stringify(F));
 assert.equal(F.route, 'fuel', 'its Terminal brings Fuel: ' + JSON.stringify(F));
 
-console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent], surrender: [fight.out, colonist.out, noArmy.out, noFoundry.out], fuel: F }));
+// 6) Fuel crews first: short of Fuel, its Fuel Station charges a Bio Farm's Agribot before a Worker (both inside, the
+//    last of its charge left); not short, or the player's, the Worker first in line charges as before.
+const C = run(setup + `
+  const st = S.buildings.find((b) => !b.dead && b.owner === R && b.built && b.type === 'charger');
+  const farm = S.buildings.find((b) => !b.dead && b.owner === R && b.built && b.type === 'farm') || addBuilding(R, 'farm', st.x + 2, st.y, true);
+  const share = (owner, short) => {
+    const P2 = S.players[owner];
+    P2.fuelShort = short;
+    const ch = addBuilding(owner, 'charger', st.x, st.y + 30, true);
+    ch.stock.fuel = 0; ch.energy = 20;
+    const f = owner === R ? farm : addBuilding(owner, 'farm', st.x + 2, st.y + 30, true);
+    const w = addBot(owner, 'worker', ch.x, ch.y), a = addBot(owner, 'agribot', ch.x, ch.y); // (the Worker first in line)
+    enterBuilding(a, ch); enterBuilding(w, ch);
+    a.task = { type: 'staff', bld: f.id, phase: 'charging', charger: ch.id }; w.task = { type: 'charge', bld: ch.id };
+    a.bat = 10; w.bat = 10;
+    countCharging(); workerBattery(w, 0.5); workerBattery(a, 0.5);
+    const r = [+(a.bat - 10).toFixed(2), +(w.bat - 10).toFixed(2)];
+    for (const u of [a, w]) killBot(u, true);
+    destroyBuilding(ch, false, true);
+    return r;
+  };
+  return { short: share(R, true), not: share(R, false), player: share(0, true) };
+`);
+assert.ok(C.short[0] > 0 && C.short[1] === 0, 'short of Fuel: the Agribot charges first: ' + JSON.stringify(C));
+assert.ok(C.not[1] > 0, 'not short: the Worker charges too: ' + JSON.stringify(C));
+assert.ok(C.player[1] > 0, 'the player\'s as before: ' + JSON.stringify(C));
+
+// 7) Lean on Fuel (AI_FUEL.lean): short of it for minutes with no Fuel maker going up, it recycles its spare Workers and
+//    Haulers at its Bot Foundry (no other kind) and makes no more.
+const N = run(setup + `
+  let foundry = null;
+  for (let r = 3; r < 14 && !foundry; r++) for (let dy = -r; dy <= r && !foundry; dy++) for (let dx = -r; dx <= r && !foundry; dx++)
+    if (canPlace(R, 'foundry', L.x + dx, L.y + dy).ok) foundry = addBuilding(R, 'foundry', L.x + dx, L.y + dy, true);
+  for (let k = 0; k < 10; k++) addBot(R, 'worker', L.x + 1, L.y + 1);
+  const count = (t) => S.bots.filter((u) => !u.dead && u.owner === R && u.type === t && !recycling(u)).length;
+  const w0 = count('worker'), h0 = count('hauler');
+  const empty = () => { for (const b of S.buildings) if (b.owner === R && b.type !== 'foundry') { b.stock.fuel = 0; b.inc.fuel = 0; b.energy = 0; } };
+  // (no Fuel maker site may go up: soil and seeps out of the question)
+  for (const b of S.buildings) if (b.owner === R && !b.built && ['farm', 'pump', 'refinery'].includes(b.type)) destroyBuilding(b, false, true);
+  const noMaker = () => { for (const b of S.buildings) if (!b.dead && b.owner === R && !b.built && ['farm', 'pump', 'refinery'].includes(b.type)) destroyBuilding(b, false, true); };
+  S.time = Math.max(S.time, AI_FUEL.from + 1);
+  P.fuelShortAt = S.time - AI_FUEL.short - AI_FUEL.lean - 1;
+  let lean = false, sent = 0;
+  const kinds = new Set();
+  for (let k = 0; k < 90; k++) {
+    empty(); noMaker(); steps(1);
+    lean = lean || P.fuelLeanAt !== undefined;
+    const away = S.bots.filter((u) => !u.dead && u.owner === R && recycling(u));
+    for (const u of away) kinds.add(u.type);
+    sent = Math.max(sent, away.length);
+  }
+  const orders = foundry && foundry.orders ? { ...foundry.orders } : null;
+  return { foundry: !!foundry, lean, w0, h0, w1: count('worker'), h1: count('hauler'), sent, kinds: [...kinds].sort(), mode: foundry && foundry.mode, orders };
+`);
+assert.ok(N.foundry && N.lean, 'lean on Fuel: ' + JSON.stringify(N));
+assert.ok(N.sent > 0 && N.w1 + N.h1 < N.w0 + N.h0, 'spare Workers and Haulers recycled: ' + JSON.stringify(N));
+assert.ok(N.mode !== 'worker' && !(N.orders && N.orders.hauler > 0), 'no more made: ' + JSON.stringify(N));
+assert.ok(N.kinds.every((k) => k === 'worker' || k === 'hauler'), 'Workers and Haulers only, never its warbots: ' + JSON.stringify(N));
+
+// 8) A deadly road (AI_TRADE_LOSS): two convoys lost within ten minutes, its Terminal's route stands down for ten
+//    minutes; then it trades again.
+const D = run(setup + `
+  const L0 = getE(P.lander);
+  L0.stock.alloy = (L0.stock.alloy || 0) + 60;
+  const me = () => S.buildings.filter((b) => !b.dead && b.owner === R);
+  const t = addBuilding(R, 'terminal', 2, 2, true);
+  P.fuelShort = true; P.fuelDry = false; P.crLow = false; P.oreLow = false;
+  aiTrade(R, me());
+  const before = !!t.route;
+  t.lostN = 1; aiTrade(R, me());
+  const one = !!t.route;
+  S.time += 200; t.lostN = 2; aiTrade(R, me());
+  const two = !!t.route;
+  S.time += AI_TRADE_LOSS.down + 1; t.aiPick = -999; aiTrade(R, me());
+  return { before, one, two, after: !!t.route };
+`);
+assert.deepEqual(D, { before: true, one: true, two: false, after: true }, 'a deadly road stands down, then trades again: ' + JSON.stringify(D));
+
+console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent], surrender: [fight.out, colonist.out, noArmy.out, noFoundry.out], fuel: F, crews: C, lean: N, road: D }));

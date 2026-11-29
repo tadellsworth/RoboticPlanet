@@ -117,8 +117,15 @@ const AI_FUEL_DRY = 60, AI_FUEL_TRADE = 180;
  * 35 of its 50 robots flat, its four Bio Farms on 5 to 10 tiles of soil making 4.5 Fuel a minute against 6 to 7, a
  * Refinery and Fuel Tank with no Oil Pump though two seeps lay in its land, one Tanker left and its Terminal trading
  * Fiber for Chips: it bought Fuel only with no Fuel source at all.)
+ * Short, its Fuel Stations charge its Fuel makers' crews first (crewFirst in js/sim.js). Short for `lean` s more with no
+ * Fuel maker going up, it's lean on Fuel (P.fuelLeanAt) until Fuel has been back in store (twice the mark above, its
+ * Fuel Stations' counted) for `leanOff` s: Workers for the buildings that have one or want one now and `leanFree` more
+ * (and one a site, up to `leanSites`), Haulers `leanHaul` of the ones it wants (4 at least); no more made, and the rest,
+ * idle `leanIdle` s, recycled at its Bot Foundry (aiScrap). Its warbots charge in their garrisons and lose nothing. (In
+ * that war, from 35 minutes: every Fuel maker's crew flat, a robot in two flat; lean, it recycled 10 to 15 Workers and
+ * 6 Haulers and they charged again.)
  */
-const AI_FUEL = { from: 900, perBot: 0.13, stock: 0.25, short: 60, trade: 120, farmBots: 10, pumps: 3 };
+const AI_FUEL = { from: 900, perBot: 0.13, stock: 0.25, short: 60, trade: 120, farmBots: 10, pumps: 3, lean: 120, leanOff: 180, leanFree: 2, leanSites: 2, leanHaul: 0.5, leanIdle: 20 };
 /** Fiber deadlocked this long (no Harvester cutting, too little Fiber for a new one): an idle Harvester is taken down for its Fiber (see aiThink). */
 const AI_FIBER_DRY = 90;
 /**
@@ -371,6 +378,7 @@ function aiScrap(p, c) {
     worker: Math.max(U.worker + AI_SCRAP.workers, workersWanted(p)), hauler: Math.max(AI_SCRAP.minHaulers, U.hauler + AI_SCRAP.haulers), tanker: U.tanker + 1,
     truck: U.truck, roadtrain: U.roadtrain, agribot: (U.agribot || 0) + 1, paver: (U.paver || 0) + 1,
   };
+  if (c.lean) { keep.worker = c.lean.worker; keep.hauler = c.lean.hauler; } // (lean on Fuel: AI_FUEL.lean)
   if (!AI_SCRAP_KINDS.some((k) => have[k] > keep[k])) return; // (nothing spare)
   const foundries = c.me.filter((b) => b.built && BDEFS[b.type].bots);
   if (!foundries.length) return;
@@ -412,6 +420,8 @@ function aiScrap(p, c) {
     lackChip = lackChip && lacks('chip'); lackAlloy = lackAlloy && lacks('alloy');
   }
   if (lackChip || lackAlloy) send(AI_SCRAP.batch - away, AI_SCRAP.crisisIdle, true, lackChip ? 'chip' : null, c.few ? AI_SCRAP_KINDS.filter((k) => k !== 'worker') : null);
+  // Lean on Fuel (AI_FUEL.lean): the Workers and Haulers past what it keeps, idle AI_FUEL.leanIdle s.
+  if (c.lean && !c.few) send(AI_SCRAP.batch - away - sent, AI_FUEL.leanIdle, false, null, ['worker', 'hauler']);
   // Too many: no room under the bot limit for the army it wants.
   if (!c.few && c.room > 0) send(Math.min(AI_SCRAP.batch - away, c.room - away) - sent, AI_SCRAP.idle, true, null, null);
   // Economic sense (not Easy): the Foundry waits for parts that a robot idle for minutes would give back. One at a time.
@@ -854,6 +864,15 @@ function aiThink(p) {
     else if (foundry && !counts.pump) add.push(['pump', 1]);
     plan = add.concat(plan);
   }
+  // Lean on Fuel (AI_FUEL.lean): short of it for minutes with no Fuel maker going up, it makes do with fewer robots
+  // until Fuel recovers (see the Foundry and aiScrap below).
+  // (Over once Fuel has been back in store, its Fuel Stations' too, for AI_FUEL.leanOff s: once it makes enough for the
+  // robots it kept, it isn't short any more, but making Workers again then had it recycle them again a few minutes later.)
+  const fuelBack = fuelNow + me.reduce((n, b) => n + (b.built && BDEFS[b.type].charger ? b.stock.fuel || 0 : 0), 0) >= Math.max(12, 2 * fuelBots * AI_FUEL.stock);
+  P.fuelBackAt = P.fuelLeanAt !== undefined && fuelBack ? P.fuelBackAt ?? S.time : undefined;
+  if (!smart || (P.fuelBackAt !== undefined && S.time - P.fuelBackAt > AI_FUEL.leanOff)) { P.fuelLeanAt = undefined; P.fuelBackAt = undefined; }
+  else if (P.fuelShort && !fuelSite && S.time - P.fuelShortAt > AI_FUEL.short + AI_FUEL.lean) P.fuelLeanAt = P.fuelLeanAt ?? S.time;
+  const fuelLean = P.fuelLeanAt !== undefined && !few;
   if (P.fuelLow !== undefined && S.time - P.fuelLow > 30 && !fuelSite && S.time > 60) {
     const pumped = me.some((b) => b.built && b.type === 'pump' && !pumpDry(b));
     const farmWaiting = me.some((b) => b.built && b.type === 'farm' && !b.paused && !b.staff);
@@ -1189,6 +1208,14 @@ function aiThink(p) {
   // Tankers carry every drop of Crude and Fuel: one, and another for every five buildings that make or burn them.
   const liquidBlds = me.filter((b) => b.built && (BDEFS[b.type].charger || BDEFS[b.type].pump || BDEFS[b.type].burner ||
     ['refinery', 'farm', 'munitions', 'tarworks', 'disruptor'].includes(b.type))).length;
+  // Lean on Fuel (AI_FUEL.lean): Workers for the buildings that have one or want one now (wantsStaff: not one run dry,
+  // full or paused) and AI_FUEL.leanFree more (and one a site, up to AI_FUEL.leanSites), Haulers AI_FUEL.leanHaul of the
+  // ones it wants (AI_SCRAP.minHaulers at least); no more made, the rest recycled (aiScrap).
+  const lean = fuelLean ? {
+    worker: me.reduce((n, b) => n + (b.built && BDEFS[b.type].staff && !BDEFS[b.type].crew && (b.staff || b.staffInc || wantsStaff(b)) ? 1 : 0), 0) + AI_FUEL.leanFree + Math.min(AI_FUEL.leanSites, sites),
+    hauler: Math.max(AI_SCRAP.minHaulers, Math.ceil(wantHaulers * AI_FUEL.leanHaul)),
+  } : null;
+  if (lean) wantWorkers = Math.min(wantWorkers, lean.worker);
   const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.min(4, 1 + Math.floor(liquidBlds / 5)); // (short of Fuel: AI_FUEL)
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
   const wantTrucks = me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0; // (storage's supply orders: a garrison's Ammo goes by Hauler)
@@ -1288,7 +1315,7 @@ function aiThink(p) {
     P.railRest = railRest ? 1 : 0;
     if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && P.bridgeNeed && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
-    else if ((kinds.hauler || 0) < (armyBehind ? Math.min(wantHaulers, 6) : wantHaulers) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
+    else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
     // A forward Depot with supply orders gets a Freight Truck to keep it stocked.
     else if ((kinds.truck || 0) < wantTrucks && !(b.orders.truck > 0)) b.orders.truck = 1;
@@ -1335,7 +1362,7 @@ function aiThink(p) {
     const use = { worker: needWorkers, hauler: wantHaulers, tanker: wantTankers, truck: wantTrucks, agribot: 0, paver: 0,
       roadtrain: tradeFirst || wantTrucks || me.some((t) => BDEFS[t.type].terminal) ? 1 : 0 }; // (a Terminal to serve, or a far Depot)
     for (const b of me) { const crew = BDEFS[b.type].crew; if (crew) use[crew] = (use[crew] || 0) + 1; } // (sites too: they will take one)
-    aiScrap(p, { me, few, smart, room: armyRoom - spare, use });
+    aiScrap(p, { me, few, smart, room: armyRoom - spare, use, lean });
   }
   // Depots out towards the front keep Cement for building there (and Ammo), and take in nothing that is dug or cut:
   // a Depot among the far Mines was the nearest storage for their Ore, which then lay there, a long run from the
@@ -4384,6 +4411,13 @@ function aiRouteHot(p, i, j) {
  * different routes. (Before, it took Alloy for Stone while its Foundry stood idle for want of Chips.)
  */
 const AI_TRADE_REVIEW = 300;
+/**
+ * A deadly road (Pioneer and up): a Terminal that has lost `n` convoys within `within` s (b.lostN, b.aiLost: when the
+ * last ones were lost) stands its route down for `down` s (b.aiDown), so the Road Trains and goods aren't fed to the
+ * foe's raiders run after run. (Long haul seed 11, Warlord, squeezed: its Terminal at the Trade Posts 55 rows south lost
+ * 4 to 5 convoys in 20 minutes, the Fuel it was buying with them, and a Road Train each time.)
+ */
+const AI_TRADE_LOSS = { n: 2, within: 600, down: 600 };
 function aiTrade(p, me) {
   const terms = me.filter((b) => BDEFS[b.type].terminal && b.built);
   if (!terms.length) return;
@@ -4393,6 +4427,13 @@ function aiTrade(p, me) {
   let have = null, short = null;
   for (const b of terms) {
     if (S.mode !== 'colony' && !b.escort) b.escort = true;
+    // (A deadly road: AI_TRADE_LOSS.)
+    if (S.difficulty !== 'easy' && (b.lostN || 0) !== (b.aiLostN || 0)) {
+      b.aiLostN = b.lostN || 0;
+      b.aiLost = (b.aiLost || []).concat(S.time).slice(-AI_TRADE_LOSS.n);
+      if (b.aiLost.length >= AI_TRADE_LOSS.n && S.time - b.aiLost[0] <= AI_TRADE_LOSS.within) { b.aiDown = S.time + AI_TRADE_LOSS.down; b.aiLost = []; }
+    }
+    if (b.aiDown > S.time) { if (b.route) setTradeRoute(b, null); continue; }
     const cur = b.route;
     if (cur && (b.runs || 0) !== b.aiRuns) { b.aiRuns = b.runs || 0; b.aiAt = S.time; } // (a run made: it's moving)
     const stalled = !!cur && S.time - (b.aiAt ?? S.time) > AI_TRADE_STALL;

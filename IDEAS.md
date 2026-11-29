@@ -7,6 +7,59 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Fuel for a squeezed rival, step 2 (built Nov 29 2026: calls made, open questions)
+
+Built as the owner approved from *Surrender later, and Fuel for a squeezed rival* below (README, "Fuel crews first",
+"Lean on Fuel", "A deadly road"). Pioneer and up; Settler unchanged.
+- **Fuel crews first** (`crewFirst`, `fuelCrew` in `js/sim.js`): while the rival is short of Fuel (`P.fuelShort`), its
+  Fuel Stations charge its Fuel makers' crews (a Bio Farm's Agribot, an Oil Pump's or Refinery's worker) first: the
+  other robots inside wait while one charges. Only a rival's (`P.ai`): the player's stations still charge first come,
+  first served (see Calls).
+- **Lean on Fuel** (`AI_FUEL.lean`, `P.fuelLeanAt`, `P.fuelBackAt`): short for two minutes more with no Fuel maker's site
+  going up, it keeps Workers for the buildings that have one or want one now and 2 more (one a site, 2 at most) and half
+  the Haulers it wants (4 at least); its Foundry makes no more, and the rest are recycled once idle 20 s, until its Fuel
+  (its stations' too) has stood at twice the short mark for 3 minutes. Its warbots charge free in their garrisons: the
+  army lost nothing (the recycled parts went into warbots).
+- **A deadly road** (`AI_TRADE_LOSS`, `b.lostN`, `b.aiDown`): a Terminal that loses 2 convoys within 10 minutes stands
+  its route down for 10. Escort was already on for every rival's Terminal.
+**Measured** against main at 12b30a4 (the final code 08cfc7a, before its docs):
+- *Long haul seed 11, Warlord, squeezed* (its foe an AI working 1.6 times as fast): captured at 59.9 → **it captured its
+  foe at 47.3**. After minute 25: robots flat (average, every 20 s) 14.8 of 44 → 1.6 of 39, Fuel Stations dry 62% →
+  4% of the time, Fuel made from 25 to 45 minutes 97 → 119, moves every 10 minutes 3.2 → 5.8 (marches 1.7 → 4.0); its
+  army at 30 / 40 / 50 minutes 27 / 14 / 6 → 24 / 27 / (won).
+- *Seed 11 from its 35-minute save, the war on* (25 minutes): captured at 59.9 → still fighting at 60; robots flat 20.5
+  → 1.0, stations dry 83% → 2%, moves every 10 minutes 2.4 → 6.8, its army at 45 / 55 minutes 5 / 2 → 15 / 20, convoys
+  lost 4 → 2. *From its 40-minute save*: captured at 59.9 → still fighting at 65; flat 25.1 → 4.4, dry 95% → 26%.
+  *From 35, the other side passive* (20 minutes): flat 25.9 → 1.7, dry 80% → 1%, Fuel made 45 → 142.
+  Each alone, from 35 with the war on: crews first only, flat 18.4 and dry 83% (no help: with the stations empty there
+  is nothing to give first); lean only, flat 1.3, dry 6%, and it captured its foe at 51. Lean does the work: fewer
+  robots draw on the stations, so the Agribots find charge; crews first keeps them first in line while it's thin.
+- *Seed 11 against other foes*: 1.4 times as fast, undecided at 70 (flat 23.7, dry 96%, 2 warbots from 50 minutes) → it
+  won at 47.2 (flat 1.7, dry 3%, 34 warbots at 40, 10.4 moves every 10 minutes); 1.5, the same (it wins at 21.6, before
+  Fuel matters); 1.7, captured at 37.2 → 40.8 (flat 23.8 → 15.6, dry 90% → 87%: squeezed that hard, it still runs dry).
+- *The other squeezed seeds* (817697, 3, 7, 21, 25): the same to the second (no lean: their Fuel never ran short).
+- *The owner's save, the player idle* (30 minutes): lean from about 11 minutes in, Workers 20 → 16, Haulers 12 → 6;
+  Fuel made the same (37 → 36: its two farms give out, so nothing helps), robots flat 4.6 of 37 → 8.9 of 27 on average
+  (the same Fuel shared by fewer, busier robots), its army 8 → 12 (the parts back). Handed to a rival AI (15 minutes):
+  the same to the second.
+- *The 27-game set* (75-minute cap): 15 / 12 / 0, median 20.95, mean 23.72 → 15 / 12 / 0, median 20.95, mean 23.64;
+  every Settler game the same to the second; changed, same winners: Long haul 11 Colonist 58.9 → 57.5, Standard 21
+  Pioneer 28.8 → 26.6, Standard 21 Colonist 27.2 → 28.7.
+- *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): the same winners and times.
+Calls made, for the owner:
+- **Crews first is the rival's only.** For the player it would be a hidden rule changing who charges when Fuel runs thin;
+  their Fuel Stations are as before. Worth offering the player as a Fuel Station setting? Not recommended now.
+- **Lean's numbers** (2 minutes, 2 spare Workers, half the Haulers, 3 minutes of Fuel back before it makes Workers
+  again) are from these games. Ending it as soon as it wasn't short (making enough for the robots it kept) had it
+  rebuild 15 Workers and recycle them again minutes later.
+- **The deadly road stands the route down; it doesn't reroute.** The squeezed seed 11 Terminal still lost 2 convoys in 25
+  minutes (each loss after a stand-down starts the count again).
+Open:
+- **Squeezed harder, it still runs dry** (seed 11 against a foe 1.7 times as fast): its farms lost, nothing left to make
+  Fuel with. A breakout to soil or a seep, as there is to Ore? Not recommended yet: rare outside these test games.
+- **Idle robots burn nothing**, so lean doesn't stretch the Fuel when the farms themselves give out (the owner's save):
+  it only helps when there is Fuel to share. Fine as it is.
+
 ## Bomber supplies (built Nov 29 2026, as the owner approved from the bomber audit)
 
 The audit (`docs/vulcan-strike-readiness-audit.md` on the codex branch) found a strike waiting minutes with the goods
@@ -325,6 +378,7 @@ Open:
   there is oil, and a Terminal at a Trade Post, and in seed 11 all three lay where the enemy's army was. Worth a next
   pass? Recommended, in order: when Fuel stays short with no maker it can add, recycle spare Workers and Haulers and
   make no more (its warbots charge in their garrisons for free); then Fuel to Agribots first.
+  (Approved and built: see *Fuel for a squeezed rival, step 2* above.)
 
 ## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
 
