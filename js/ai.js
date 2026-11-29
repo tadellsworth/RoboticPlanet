@@ -1570,15 +1570,16 @@ function aiThink(p) {
     let spot = null, bd = Infinity;
     // (Uplinks: toward the nearest one that isn't ours)
     const goal = S.victory === 'uplinks' ? (S.uplinks || []).filter((u) => u.owner !== p).sort((a, c) => dist2(a.x, a.y, lander.x, lander.y) - dist2(c.x, c.y, lander.x, lander.y))[0] || enemyL : enemyL;
-    // (Where its Workers can walk to on a charge, clear of enemy guns and of spots it gave up: aiOverreach. It used to
+    // (Where its Workers can walk to on a charge, its army going with them under the guns: aiOverreach. It used to
     // pick the reachable tile nearest the enemy base whatever the way there, and in the owner's Long haul game put one
-    // 150 tiles' walk away in the player's half every minute for a quarter of an hour.)
-    const avoid = (P.avoid || []).filter((a) => a.until > S.time);
+    // 150 tiles' walk away in the player's half every minute for a quarter of an hour. Hard and Warlord only: an Easy
+    // rival held to it on Standard 21 never won, its push spot being on a shelf only the enemy's side reaches.)
+    const walkTo = diffAtLeast('hard');
     for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
       const o = S.owner[j * S.W + i];
       if (o !== p && !(o < 0 && inReach(p, j * S.W + i))) continue; // our land, or no-one's within reach
       const d = dist(i, j, goal.x, goal.y);
-      if (d >= bd || hotFor(p, j * S.W + i) || avoid.some((a) => dist2(a.x, a.y, i, j) < (a.r2 || 12)) || aiOverreach(p, i, j)) continue;
+      if (d >= bd || (walkTo && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
       if (canPlace(p, 'outpost', i, j, true).ok && !wouldBlock(j * S.W + i)) { bd = d; spot = { x: i, y: j }; }
     }
     if (spot) { placeSite(p, 'outpost', spot.x, spot.y); P.lastAttack = S.time - 30; }
@@ -4911,7 +4912,12 @@ function aiRoads(p, me) {
   aiRoadCrew(p);
   aiFarSweep(p, me);
   let budget = roadTilesAffordable(p), done = 0;
-  const roadRank = (b) => b.mNeed ? 0 : b.built ? 2 : 1;
+  // (A working building cut off from storage comes before new sites: raids that take up the roads of its core left a
+  // rival's Kiln, Quarries, Smelters and Taps cut off while its few tiles of Cement went to far sites first, and with no
+  // Stone reaching the Kiln no more Cement came; its economy stood still with goods piled up. The owner's Long haul
+  // save, the player's side played on by a rival: Nov 29 2026.)
+  const working = (b) => b.built && (BDEFS[b.type].out || BDEFS[b.type].inp || BDEFS[b.type].bots || BDEFS[b.type].charger);
+  const roadRank = (b) => b.mNeed ? 0 : working(b) ? 1 : b.built ? 3 : 2;
   const todo = me.filter((b) => needsRoad(b) && !onHomeNet(b))
     .sort((a, b) => roadRank(a) - roadRank(b) || a.born - b.born);
   for (const b of todo) {
@@ -5226,16 +5232,18 @@ function rivalLandNear(p, i, j, r) {
  * Fuel Stations, its Outposts, Keeps and other land forts, its stores): counted in off-road tiles (a road tile counts
  * half: they go twice as fast there, on the same charge), round cliffs and water as they walk, and never through a
  * foe's land, a foe's building or ground an enemy gun reaches. Infinity past AI_WALK.cap or where no such way goes.
- * Worked out afresh each tick it's asked for (from the game as it stands: nothing kept).
+ * Worked out afresh each tick it's asked for (from the game as it stands: nothing kept). With `guns` false, ground
+ * enemy guns reach counts as open (an army marches with the Workers that go there: the forward Outpost of a push).
  * (The owner's Long haul game, Warlord, Nov 28 2026: squeezed into the top of the map, the rival put Ore Mines,
  * Outposts, a Trade Terminal and their roads 70 to 150 tiles' walk away, round mountains and through the player's
  * land; its Workers ran flat on the way and were shot, and for 15 minutes it made one robot.)
  */
 const AI_WALK = { site: 26, giveUp: 34, plan: 38, cap: 80 };
 let _aiWalk = { S: null, tick: -1, maps: [] };
-function aiWalkMap(p) {
+function aiWalkMap(p, guns = true) {
   if (_aiWalk.S !== S || _aiWalk.tick !== S.tick) _aiWalk = { S, tick: S.tick, maps: [] };
-  if (_aiWalk.maps[p]) return _aiWalk.maps[p];
+  const key = p * 2 + (guns ? 0 : 1);
+  if (_aiWalk.maps[key]) return _aiWalk.maps[key];
   const W = S.W, H = S.H, N = W * H, CAP = AI_WALK.cap * 2;
   const d = new Uint16Array(N).fill(65535), dm = dangerMap(p);
   const buckets = [];
@@ -5248,7 +5256,7 @@ function aiWalkMap(p) {
   const shut = (u) => {
     const o = S.owner[u];
     if (o >= 0 && o !== p && !isWild(o) && foes(o, p)) return true;
-    if (dm[u] & 1) return true;
+    if (guns && (dm[u] & 1)) return true;
     const id = S.bAt[u];
     if (id) { const e = getE(id); if (e && e.owner >= 0 && e.owner !== p && foes(e.owner, p)) return true; }
     return false;
@@ -5274,17 +5282,17 @@ function aiWalkMap(p) {
   }
   const out = new Float32Array(N);
   for (let t = 0; t < N; t++) out[t] = d[t] === 65535 ? Infinity : d[t] / 2;
-  return (_aiWalk.maps[p] = out);
+  return (_aiWalk.maps[key] = out);
 }
 /**
  * Too far for rival p's Workers to build at (i, j): on its home ground, more than `most` tiles' walk (aiWalkMap) from
  * where they charge, or reached only through a foe's land or guns. Not on other ground (an island, a rock in space:
  * Ferries, Dropships and planes get them there).
  */
-function aiOverreach(p, i, j, most = AI_WALK.site) {
+function aiOverreach(p, i, j, most = AI_WALK.site, guns = true) {
   const t = tIdx(i, j);
   if (spaceMap() || S.zone[t] !== homeZone(p)) return false;
-  return aiWalkMap(p)[t] > most;
+  return aiWalkMap(p, guns)[t] > most;
 }
 
 /** Can a Bio Farm of p's standing at (cx, cy) farm tile t (i, j): fertile, free to plant, in reach, on its ground? */
