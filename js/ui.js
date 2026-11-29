@@ -5036,13 +5036,45 @@ function confirmLanding() {
 /** Your Cargo Planes based at Airfield b. */
 function basePlanes(b) { return S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].air && u.home === b.id); }
 
-/** Your Vulcan Bombers, and the first that's parked, rearmed and free to fly a sortie (optionally: at `t`). */
+/** Your Vulcan Bombers; those parked, rearmed and free to fly a sortie (optionally: at `t`, `deck` [i, j] a Viaduct's deck tile). */
 function myBombers() { return S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].bomber); }
-function readyBomber(t) { return myBombers().find((u) => !u.mission && !u.flight && !(u.rearmUntil > S.time) && planeBase(u) && u.inside === planeBase(u).id && (!t || !strikeBlocked(ME, u, t))) || null; }
+function freeBombers(t, deck) { return myBombers().filter((u) => !u.mission && !u.flight && !(u.rearmUntil > S.time) && planeBase(u) && u.inside === planeBase(u).id && (!t || !strikeBlocked(ME, u, t, deck))); }
+/**
+ * Of free bombers `list`, the one to send at (x, y) (napalm or a bomb) when you didn't pick one: the first whose own
+ * Airfield holds, unclaimed, all its sortie takes (sortieShort, the check it takes off by), else the one with least
+ * still to come once what is on its way there arrives. Null if none.
+ */
+function bestBomber(list, x, y, napalm) {
+  let best = null, bs = Infinity;
+  for (const u of list) {
+    const s = sortieShort(u, planeBase(u), x, y, napalm);
+    if (!s.ammo && !s.fuel) return u;
+    const sc = Math.max(0, s.ammo - s.ammoInc) + Math.max(0, s.fuel - s.fuelInc) + (s.ammo + s.fuel) / 1000;
+    if (sc < bs) { bs = sc; best = u; }
+  }
+  return best;
+}
+/** The bomber an automatic pick sends at t (or, without t, any free one: the target comes later, see autoRepick). */
+function readyBomber(t) { const l = freeBombers(t); return t ? bestBomber(l, ...strikeAim(t), false) : l[0] || null; }
+/** Picking a target for a bomber chosen for you (Strike: tap a target): the one that suits this target best takes it. */
+function autoRepick(list, x, y, napalm) { if (!UI.bomberAuto) return; const v = bestBomber(list, x, y, napalm); if (v) UI.bomber = v.id; }
+/**
+ * What bomber u (just sent at (x, y)) waits for at its Airfield before it can take off: '' if nothing, else a sentence
+ * naming what's missing and how much of it is on its way (`auto`: it was picked for you, and no bomber could go at once).
+ */
+function sortieWait(u, x, y, napalm, auto) {
+  const b = planeBase(u);
+  if (!b) return '';
+  const s = sortieShort(u, b, x, y, napalm), on = (n) => (n ? `${n} on the way` : 'none on the way yet'), parts = [];
+  if (s.ammo) parts.push(`${s.ammo} Ammo (${on(s.ammoInc)})`);
+  if (s.fuel) parts.push(`${s.fuel} Fuel (${on(s.fuelInc)})`);
+  if (!parts.length) return '';
+  return ` ${auto ? 'No bomber\'s Airfield holds all a sortie takes right now: this one\'s' : 'Its Airfield'} is short of ${parts.join(' and ')}${s.ammo ? ammoReserveNote(u.owner, b) : ''}, so it waits on the ground until it comes.`;
+}
 
 /** Pick a target for bomber u on the map: its payload first (Bomb or Napalm, on the banner; the last one picked stays). */
-function startStrike(u) {
-  closeSheet(); setMode('strike'); UI.bomber = u.id;
+function startStrike(u, auto) {
+  closeSheet(); setMode('strike'); UI.bomber = u.id; UI.bomberAuto = !!auto;
   UI.strikeKind = UI.strikeKind === 'napalm' ? 'napalm' : 'bomb';
   R.napalmAt = null;
   showStrikeBanner();
@@ -5087,6 +5119,7 @@ function showStrikeBanner(problem) {
 
 /** A tap or click on the map with Napalm picked: a click (or the banner's Napalm, under a finger) sends the bomber. */
 function napalmTap(i, j) {
+  autoRepick(freeBombers().filter((v) => !napalmBlocked(ME, v, i, j)), i + 0.5, j + 0.5, true);
   const u = getE(UI.bomber);
   if (!u || u.dead) { setMode('normal'); return; }
   const why = napalmBlocked(ME, u, i, j);
@@ -5103,14 +5136,15 @@ function sendNapalm(i, j) {
   const n = napalmSoil(i, j);
   act('napalm', [u.id, i, j], (why) => {
     if (why) { sfx('error'); R.napalmAt = null; showStrikeBanner(why); return; }
+    const wait = sortieWait(u, i + 0.5, j + 0.5, true, UI.bomberAuto);
     sfx('order'); setMode('normal');
     addFx('ring', i + 0.5, j + 0.5, { color: '#ff8a2a', r: NAPALM.radius + 0.3 });
-    toast(`Napalm ordered: the bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}`, 'good');
+    toast(`Napalm ordered: the bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}${wait}`, wait ? 'warn' : 'good');
   });
 }
 
 /** A Vulcan Bomber ready on the ground that can drop napalm on tile (i, j), or null. */
-function readyNapalm(i, j) { return myBombers().find((u) => !u.mission && !u.flight && !(u.rearmUntil > S.time) && !napalmBlocked(ME, u, i, j)) || null; }
+function readyNapalm(i, j) { return bestBomber(freeBombers().filter((u) => !napalmBlocked(ME, u, i, j)), i + 0.5, j + 0.5, true); }
 
 /**
  * The Air strike section of a fertile soil or crop panel: shown whenever you have a Vulcan Bomber, whoever farms the
@@ -5145,7 +5179,8 @@ function napalmFromPanel(i, j, what) {
   const n = napalmSoil(i, j);
   act('napalm', [u.id, i, j], (why) => {
     if (why) { sfx('error'); toast(why, 'warn'); return; }
-    sfx('order'); toast(`Napalm ordered on ${what}: a bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}`, 'good');
+    const wait = sortieWait(u, i + 0.5, j + 0.5, true, true);
+    sfx('order'); toast(`Napalm ordered on ${what}: a bomber loads ${BOMBER.fuel + NAPALM.fuel} Fuel and takes off.${n ? ` ${n} patch${n === 1 ? '' : 'es'} of fertile soil will burn for good.` : ''}${wait}`, wait ? 'warn' : 'good');
     refreshSheet();
   });
 }
@@ -5233,13 +5268,16 @@ function callOffStrike(id) {
   });
 }
 
+/** ', N on the way' (Ammo or Fuel coming to bomber u's Airfield), or ''. */
+function onWay(u, g) { const b = planeBase(u), n = b ? b.inc[g] || 0 : 0; return n ? `, ${n} on the way` : ''; }
+
 /** What a plane is doing, in a few words. */
 function planeStatus(u) {
   if (BOTS[u.type].bomber) {
     const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
     if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'flying home';
-    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield` : M.noFuel ? `waiting for ${M.noFuel} Fuel at its Airfield (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
+    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? `waiting for ${M.noFuel} Fuel at its Airfield (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)${onWay(u, 'fuel')}` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
     return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s)` : 'ready on the ground';
   }
   const M = u.mission, load = (m) => (m.kind === 'outpost' ? 'a Drop Outpost' : m.kind === 'supply' ? 'supplies' : `${m.n} ${m.n === 1 ? BOTS[m.kind].name : BOTS[m.kind].plural}`);
@@ -6292,14 +6330,17 @@ function pickTarget(t, html, okLabel, deck) {
 
 /** Send the bomber being given a target (UI.bomber) at t (`deck`: { i, j }, a tile of the deck of the Viaduct t is an end of). */
 function strikePicked(t, deck) {
+  const dk = deck ? [deck.i, deck.j] : null;
+  if (t && !t.dead) autoRepick(freeBombers(t, dk), ...strikeAim(t, dk), false);
   const u = getE(UI.bomber);
   if (!u || u.dead) { sfx('error'); showBanner('<span class="err">That bomber is gone.</span>', null, 'Cancel'); return; }
   if (!t || t.dead) { sfx('error'); UI.pick = 0; UI.pickDeck = null; strikeBanner('<span class="err">That target is gone: tap another.</span>'); return; }
   const tName = deck ? `the ${BDEFS[t.type].name}'s deck` : BDEFS[t.type] ? `the ${BDEFS[t.type].name}` : `a ${BOTS[t.type].name}`;
   act('strike', deck ? [u.id, t.id, deck.i, deck.j] : [u.id, t.id], (why) => {
     if (why) { sfx('error'); strikeBanner(`<span class="err">${why}</span>`); return; }
+    const wait = sortieWait(u, ...strikeAim(t, dk), false, UI.bomberAuto);
     sfx('order'); setMode('normal');
-    toast(`Strike ordered on ${tName}: the bomber loads up and takes off.`, 'good');
+    toast(`Strike ordered on ${tName}: the bomber loads up and takes off.${wait}`, wait ? 'warn' : 'good');
   });
 }
 
@@ -8966,7 +9007,8 @@ function openBuildingSheet(b) {
       if (!u) { sfx('error'); toast('No Vulcan Bomber is ready that can reach it.', 'warn'); return; }
       act('strike', [u.id, b.id], (why) => {
         if (why) { sfx('error'); toast(why, 'warn'); return; }
-        sfx('order'); toast(`Strike ordered on the ${def.name}: a bomber loads up and takes off.`, 'good'); refreshSheet();
+        const wait = sortieWait(u, ...strikeAim(b), false, true);
+        sfx('order'); toast(`Strike ordered on the ${def.name}: a bomber loads up and takes off.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
       });
     };
   }
@@ -9721,6 +9763,7 @@ function refreshBombButton(t) {
       : `A Vulcan Bomber is ready: it drops one bomb (${BOMBER.damage} off the target; ${BOMBER.ammo} Ammo and ${BOMBER.fuel} Fuel a sortie). Flak Guns can shoot it down.`)
     : bot && (t.inside || t.dropping) ? 'It\'s under cover: bombers only hit vehicles and robots out in the open.'
       : any.some((v) => v.mission || v.flight) ? 'Your bombers are out on sorties.' : any.some((v) => v.rearmUntil > S.time) ? 'Your bombers are rearming.' : 'Out of your bombers\' reach.';
+  if (u) $('sh-bomb-hint').textContent += sortieWait(u, ...strikeAim(t), false, true).replace('so it waits', 'so it would wait');
   if ($('sh-napalm') && BDEFS[t.type]) {
     const n = napalmSoil(t.x, t.y);
     $('sh-napalm').disabled = !readyNapalm(t.x, t.y);
@@ -9809,7 +9852,8 @@ function openBotSheet(u) {
     if (!v) { sfx('error'); toast('No Vulcan Bomber is ready that can reach it.', 'warn'); return; }
     act('strike', [v.id, u.id], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
-      sfx('order'); toast(`Strike ordered on the ${BOTS[u.type].name}: a bomber loads up, takes off and hunts it down.`, 'good'); refreshSheet();
+      const wait = sortieWait(v, ...strikeAim(u), false, true);
+      sfx('order'); toast(`Strike ordered on the ${BOTS[u.type].name}: a bomber loads up, takes off and hunts it down.${wait}`, wait ? 'warn' : 'good'); refreshSheet();
     });
   };
   if ($('sh-strike')) $('sh-strike').onclick = () => { if (strikeWaiting(u)) { callOffStrike(u.id); return; } const why = u.mission || u.flight ? 'It\'s already out on a sortie.' : ''; if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('click'); startStrike(u); };
@@ -10204,7 +10248,7 @@ function armyButton(btn) {
     case 'callback': act('callBack', [id], (n) => { toast(`${n} warbot${n !== 1 ? 's' : ''} called back to their garrisons.`, 'info'); UI.armySig = ''; }); return;
     case 'bombard': if (e) { closeSheet(); setMode('bombard'); UI.rocket = id; showBanner(`Tap an enemy building: the <b>Howitzer</b> drives to within ${ROCKET.range} tiles of it, digs in and shells it, one heavy shell after another, until it's rubble.`, null, 'Cancel'); } return;
     case 'rgo': if (e) { closeSheet(); setMode('rgo'); UI.rocket = id; showBanner('Tap where the <b>Howitzer</b> should wait: it stays there, and (unless it holds fire) shells any enemy building in reach of it.', null, 'Cancel'); } return;
-    case 'strikeany': { const u = readyBomber(); if (u) startStrike(u); else { sfx('error'); toast('No Vulcan Bomber is ready on the ground.', 'warn'); } return; }
+    case 'strikeany': { const u = readyBomber(); if (u) startStrike(u, true); else { sfx('error'); toast('No Vulcan Bomber is ready on the ground.', 'warn'); } return; }
     case 'strike': if (e) startStrike(e); return;
     case 'unstrike': callOffStrike(id); UI.armySig = ''; return;
     case 'drop': if (e) { closeSheet(); startAirdrop(e, btn.dataset.k); } return;
