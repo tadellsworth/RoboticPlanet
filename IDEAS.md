@@ -4078,3 +4078,29 @@ Done (Nov 27 2026), the rest of the list. Measured with `tools/map-audit.js` on 
 - **Start tips for Standard and Long haul** (`tip` in `SHAPE_PRESETS`).
 - `tools/map-audit.js` fails each of these now (oil within 14, sites in pockets, too few posts or Uplinks; `--skip` leaves
   them out) and counts the maps short of the full post count.
+
+## Idea: The Arrival (owner, Nov 29 2026; far future, after the main campaign; not canon yet)
+
+The owner's thought: after the main campaign, the player's vanguard has won Ithaca I. Then a stray passenger ship
+finally arrives, and Colony mode grows into a city builder as well: colonists' needs met, homes and services built,
+and big transport and production networks run to keep cities happy. The aim is to make Terrafall more of a planning,
+infrastructure and city-building game alongside the war.
+
+- **Fits the canon's open door.** LORE.md, "The question of Earth": "Not every ark is accounted for. Human survivors
+  stay possible for later expansions." One late ark, off course and decades overdue, is that door. It must still never
+  say what happened to Earth: the passengers left before the end, or don't know, or won't say. Changing the canon
+  (humans on screen) is the owner's call when this is planned; LORE.md is unchanged for now.
+- **What already points here:** the Arrival clock, Passenger Town and the empty shelters, Arrival City
+  (megastructure), the Wren's cargo lists (seed stock, school tablets, children's shoes), the Pathfinder's survey
+  districts ("future bathing and greenhouse district", "coastal settlement, phase two"), terraforming and the greening
+  meter, the animals filed as "colony stock". The robots have spent 31 years building for people who never came;
+  the payoff is that the roads, the lit signs and the shelters finally get used.
+- **What it reuses:** roads, rail, Maglev, express highways, trucks, ports and air freight, Depots and supply
+  orders, feed links, the goods chains, terraforming, day and night, the City-building ideas (layout matters).
+- **What's new to design:** colonists as a population (housing, food, water, power, health, schooling, work,
+  happiness), service buildings with catchments, passenger transport (buses, trams, passenger trains), zoning or
+  districts, growth and decline, and how war threats (the Murmur, other vanguards' remnants) still press on a city.
+  Whether robots stay the workforce and colonists set demand, or colonists work too.
+- **Questions for later:** a separate mode or a phase of Colony mode? Does the campaign end on the ship's arrival?
+  How human do colonists look at game scale (the lore avoids humans on screen so far)? How many come, and do more
+  ships follow?
