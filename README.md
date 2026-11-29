@@ -1817,8 +1817,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `landFort(def)` (`mil` and `terr` > 0: the Command Base, Outposts, Keeps, Drop Outposts, a Crawler) is what claims a
   ring (`computeTerritory`), keeps 4 tiles from other forts (`canPlace`), can't be moved (`movable`), isn't cut off
   and is captured; the Bunker and Barracks are `wrecksFalling`: `captureBuilding` wrecks them and the robots inside
-  walk out. It goes only inside your border (`landRule`), and isn't a pass-through tile like an Outpost. Placeholder
-  drawn in code (`drawBuilding`, with night lights) until its art (ART_GUIDE Batch 47).
+  walk out. It goes only inside your border (`landRule`), and isn't a pass-through tile like an Outpost. Its art is the
+  Rack Yard (`barracks@T`, B3D, with morning, evening and night sets; ART_GUIDE Batch 47, `renderer/b/barracks.js` v=c).
   - *The rival* (`aiBarracks`, Medium and up, every 15 s; `AI_BARRACKS`): the army it means to gather (`P.massFor.need`
     while it masses, or its whole army once that is twice its attack threshold) against the room of every garrison
     within 12 tiles of its front fort (its land fort nearest the enemy Command Base on its home ground). More than 4 past
@@ -2351,8 +2351,64 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
-  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Road bots wait at a
-  level crossing while a train is near (`trainNear`, `RAIL_CROSS_HOLD`). Trains never need charging.
+  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Trains never need charging.
+- **Rail signals, double track and level crossings** (`RAIL_SIG`, `SIGNAL_COST` in `js/defs.js`; `railBeside`,
+  `railBlocks`, `railRoute` in `js/world.js`; `railTick`, `railScan`, `trainAhead`, `railJams`, `railRefuge`,
+  `trainGiveWay`, `trainAside`, `railHits`, `railHit`, `toggleSignal` in `js/sim.js`; `ORDERS.railSignal`):
+  - *Double track by dragging.* Two track tiles side by side don't join when each has track on both its other sides
+    across the way between them and neither line carries straight on beyond them (`railBeside`, inside `railStep`): a
+    line dragged beside a line runs on its own and joins it only at its two ends (a passing loop; long, double track).
+    A line running into a double track still crosses both; a one-tile gap in one line makes a crossover at each end of
+    the gap. A pure rule of the layout (nothing saved): older saves follow it. `setRail` repaints two tiles round.
+  - *Sections.* `railBlocks` (cached on `S.railVer` and `S.sigVer`, which goes up when a Signal or a Rail Station comes
+    or goes) cuts the track into segments at junctions (a tile with 3+ ways: a section of its own) and each segment into
+    sections at station platforms (each a section) and Signals (`S.sig`, tile → owner; a section starts there). One train
+    to a section. Each step `railTick` (before anything moves; it changes only the trains' claims) lets claims go that
+    are behind a train, and `railScan` rebuilds `RS` (not saved: all from the trains) from where each train's
+    locomotive and wagons stand (`u.rtail`, the last `RAIL_SIG.tail` tiles it left) and the sections it claimed
+    (`u.resv`, a tile of each, on its route), plus which way the trains on each single-line segment run. `trainAhead`
+    claims the sections ahead within braking distance and `RAIL_SIG.look` tiles, a junction with the section past it
+    (a short section between two junctions with the junction and section after it), and stops the train short of one
+    held by another train or on a segment with a train coming the other way. A train in a station stays in until it
+    can claim past the next junction (all or nothing), the trains in one station leaving one way in the order they
+    began to wait (`u.qT`). Trains that wait on each other in a ring for `RAIL_SIG.yield` s (`railJams`): the one
+    with the shortest way off the other's route (`railRefuge`: `RAIL_SIG.room` tiles clear of it, or a station of its
+    own) backs there (`u.rev`), waits until the other has passed (`trainAside`, `RAIL_SIG.release` s at most) and
+    goes on. A train waiting `RAIL_SIG.giveUp` s on the track drops its job. `railRoute` is a Dijkstra: running on the
+    left-hand line of a double track costs `RAIL_SIG.keepRight` a tile, a tile under a train standing still
+    `RAIL_SIG.busy`. Measured on a 54-tile line, trains shuttling between stations at its two ends for 10 minutes,
+    trips a minute for 2 / 4 / 6 trains (`tools/rail-signals-test.js`'s layouts): before signals, when trains ran
+    through each other, 7.2 / 14.4 / 21.6 on any track; now single track 3.6 / 3.6 / 3.6, two 8-tile passing loops
+    5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
+  - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
+    holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
+    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
+    traffic light with the art's barriers (`drawCrossingGates`). Robots on foot pay `RAIL_SIG.walk` a tile of track
+    (`tileCost`): they cross it but keep off it lengthways.
+  - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
+    locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
+    Torch or siege gun 7, a Freight Truck or Tanker 9, a Road Train or Crawler 16 and `RAIL_SIG.stop` s stopped, `u.rstop`;
+    armour takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
+  - *Signals* (Paths → Signals, Shift+N): a tap on your own plain track (not a junction or platform) puts one up for
+    `SIGNAL_COST` or takes it down (refunded; taking up the track refunds it too). Drawn with the automatic ones
+    (`drawRailSignals`: before each junction, on each platform, on each Signal; red while a train holds the section).
+  - *The rival* (`aiRail`, `aiRailRun`, `aiRailLoop`, `aiLayTrack`, `AI_RAIL` in `js/ai.js`): from `AI_RAIL.from`
+    (11 minutes), Normal and up, one line: with a far working cluster (a Depot or Outpost `AI_RAIL.far` (18) tiles or
+    more from its Command Base on the same ground, `AI_RAIL.works` (3) working buildings within 8 tiles, no station or
+    Maglev Terminal there) and the goods in hand (the stations, the track's Alloy, `AI_RAIL.cementShare` of its Cement, plus `AI_RAIL.spare`: the
+    rest of the track is laid as Cement comes in), it places (with room under the bot limit for
+    its trains) a Rail Station 2 to 5 tiles from its Command Base beside its own road (nothing may touch a Command Base) and one touching the far Depot
+    or Outpost (joined by conveyor), lays the track by Route to's search (`pathRoute`, a Ramp site at each one-level
+    cliff) and orders `AI_RAIL.trains` (2) Freight Trains at the home station; `railPlan` stocks the far station. Once a
+    minute it reads how long its trains waited at red (`P.railWait`, counted by `trainAhead`, a train and a minute):
+    over `AI_RAIL.waitLoop` (8 s) it lays a passing loop beside the straight stretch furthest from its stations and
+    loops (`AI_RAIL.loopLen` tiles, both ends on plain track, the far side clear), up to `AI_RAIL.loops` (2), then
+    doubles the line beside every straight stretch it can with a Signal every `AI_RAIL.sigGap` tiles of both lines,
+    running up to `AI_RAIL.most` (5) on double track; waiting little, it adds a train while the far station holds two
+    loads (up to one more than it starts with, and one more for each loop). Lines are laid across its roads, not along
+    them (`ROUTE_ROAD_RAIL`, Route to's weight for a road tile under track, for the player's Route to too). Its robots and convoys keep off the track but at crossings like everyone's
+    (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
+    cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):
 
   | Distance | Trucks ×6, road | Road Trains ×3, road | Trucks ×6, asphalt | Road Trains ×3, asphalt | Freight Trains ×2, rail |

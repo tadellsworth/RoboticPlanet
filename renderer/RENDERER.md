@@ -29,6 +29,7 @@ This folder is the complete setup behind the Terrafall art. It covers every 3D s
 | Military and nuclear | silo, missilefactory, ammoplant (the shared `missile.js`), nreactor, nsilo (the shared `nuke.js`), nukeblast |
 | Command Base and outposts | hq (the Command Base, shipped as `lander@T`), outpost. `commandbase.js` is the older compound version, kept for reference and not shipped. |
 | Defences | pulseturret (base, heads, charge mask), bunker, disruptor, mortar (`milkit.js` holds sandbags and frames) |
+| The Barracks (installed) | barracks: `v=a` Prefab Hall, `v=b` Hangar, `v=c` Rack Yard (the game's), `hero=1` a 3/4 view at 1600 px (compose with `compose_any.py`). `tools/render_barracks.sh`, then `tools/install_barracks.py` (ART_GUIDE Batch 47). |
 | Rail and roads | station, rail (track tiles), bridge (water, sky and rail bridges), streetlamp, pipe (pipeline tiles) |
 | Ropeway | ropeway (the station), gondola |
 | Vehicles | truck, tanker, roadtrain, freight (loco and wagons), crawler, trader |

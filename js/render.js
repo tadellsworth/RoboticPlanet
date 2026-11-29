@@ -2992,9 +2992,70 @@ function drawPipeRings(ctx, ox, oy, z, inView) {
   }
 }
 
+/** A signal lamp: a lit disc (green or red) with a glow at dusk and night; `on` false draws it dark. */
+function signalLamp(ctx, x, y, r, color, on) {
+  ctx.fillStyle = on ? color : 'rgba(60,62,70,0.9)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  const night = TOD.active ? TOD.state.lights : 0;
+  if (!on || night < 0.02) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+  g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.55 * night;
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Rail signals (code-drawn, like traffic lights): a post with a red and a green lamp where a section of track begins
+ * (sim.js, railBlocks): on the track tile before each junction, facing it; on each Rail Station's platform; and on
+ * every Signal the player put up (a white band on its post). The lamp is red while a train holds the section
+ * beyond (railState: on it, or claimed by one coming), green otherwise; lit at dusk and night.
+ */
+function drawRailSignals(ctx, ox, oy, z, inView) {
+  if (!S.rail || typeof railBlocks !== 'function') return;
+  const B = railBlocks(), W = S.W;
+  if (!R.sigs || R.sigs.key !== B.key || R.sigs.of !== S) {
+    const list = [];
+    for (const t of B.tiles) {
+      if (B.junc[t]) continue;
+      const own = S.sig && S.sig[t] !== undefined;
+      for (const n of railNbrs(t)) {
+        if (!B.junc[n] || (Math.abs(n - t) !== 1 && Math.abs(n - t) !== W)) continue;
+        list.push({ t, n, k: 0 }); // (facing the junction it guards)
+      }
+      if (B.plat[t] || own) {
+        const nb = railNbrs(t).filter((n) => Math.abs(n - t) === 1 || Math.abs(n - t) === W);
+        list.push({ t, n: nb.length ? nb[0] : t + 1, k: own ? 2 : 1 });
+      }
+    }
+    R.sigs = { key: B.key, of: S, list };
+  }
+  const st = typeof RS !== 'undefined' && RS.of === S ? RS : null;
+  for (const g of R.sigs.list) {
+    const i = g.t % W, j = (g.t / W) | 0;
+    if (!inView(i, j, 1)) continue;
+    const di = (g.n % W) - i, dj = ((g.n / W) | 0) - j, beyond = g.k ? B.blk[g.t] : B.blk[g.n];
+    const red = !!(st && st.occ.has(beyond));
+    // On the right-hand side of the track, at the edge it faces (the side a driver keeps to: keepRight).
+    const cx = ox + (i + 0.5 + di * 0.32 - dj * 0.36) * z, cy = oy + (j + 0.5 + dj * 0.32 + di * 0.36) * z;
+    const r = Math.max(1.4, z * 0.055);
+    ctx.fillStyle = 'rgba(30,32,38,0.85)';
+    ctx.fillRect(cx - r * 0.35, cy - r * 0.2, r * 0.7, r * 3.2); // (the post)
+    if (g.k === 2) { ctx.fillStyle = '#f2f2ea'; ctx.fillRect(cx - r * 0.45, cy + r * 1.6, r * 0.9, r * 0.6); }
+    ctx.fillStyle = 'rgba(20,22,28,0.95)';
+    roundRect(ctx, cx - r * 1.3, cy - r * 3.4, r * 2.6, r * 4.4, r * 0.9); ctx.fill(); // (the head)
+    signalLamp(ctx, cx, cy - r * 2.3, r * 0.85, '#ff4b4b', red);
+    signalLamp(ctx, cx, cy - r * 0.1, r * 0.85, '#3dff8a', !red);
+  }
+}
+
 /**
  * Level crossings (the art's): barriers down and red lamps flashing while a train is near, up
- * otherwise. Drawn every frame over the map.
+ * otherwise; a green lamp lit while the road may cross (a traffic light for the road: railRed).
+ * Drawn every frame over the map.
  */
 function drawCrossingGates(ctx, ox, oy, z, inView) {
   if (!ART['rail-barrier-up']) return;
@@ -3013,6 +3074,14 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
     withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
     if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
     ctx.restore();
+    // The road's light, on two corners: green to cross, red (flashing with the art's lamps) while a train comes.
+    const r = Math.max(1.4, z * 0.05);
+    for (const [a, b] of q ? [[0.1, 0.1], [0.9, 0.9]] : [[0.9, 0.1], [0.1, 0.9]]) {
+      const lx = x + a * z, ly = y + b * z;
+      ctx.fillStyle = 'rgba(20,22,28,0.9)';
+      ctx.beginPath(); ctx.arc(lx, ly, r * 1.5, 0, Math.PI * 2); ctx.fill();
+      signalLamp(ctx, lx, ly, r, near ? '#ff4b4b' : '#3dff8a', !near || Math.sin(R.time * 9) > -0.6);
+    }
   }
 }
 
@@ -4117,52 +4186,6 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       for (let k = 0; k < 2; k++) {
         ctx.fillStyle = k < n ? color : 'rgba(0,0,0,0.45)';
         ctx.beginPath(); ctx.arc(cx + (k ? 0.12 : -0.12) * s, y0 + top * 0.42, s * 0.05, 0, Math.PI * 2); ctx.fill();
-      }
-      break;
-    }
-    // The Barracks: a placeholder until its art comes back from the 3D renderer (renderer/b/barracks.js, ART_GUIDE
-    // Batch 47): a long, low prefab hall in three-quarter view, a ribbed roof, a row of windows and a vehicle-bay door in
-    // the front, the team's colour along the eaves. At night it's shaded like the lit art and its windows and the
-    // floodlight over the door come on (the ground's light pool is drawn with every building's: buildingNightOn).
-    case 'barracks': {
-      const w = s * 0.94, top = s * 0.34, face = s * 0.26, x0 = cx - w / 2, y0 = cy - s * 0.3;
-      const night = TOD.active && !R.inMap && b && b.id && !nightDark(b) ? clamp(TOD.state.lights || 0, 0, 1) : 0;
-      ctx.fillStyle = 'rgba(20,10,5,0.32)';
-      roundRect(ctx, x0 + s * 0.05, y0 + s * 0.1, w, top + face, s * 0.06); ctx.fill();
-      ctx.fillStyle = '#5c6168'; roundRect(ctx, x0, y0 + top * 0.6, w, top * 0.4 + face, s * 0.05); ctx.fill(); // front wall
-      ctx.fillStyle = '#8f969d'; roundRect(ctx, x0, y0, w, top, s * 0.05); ctx.fill(); // roof
-      ctx.strokeStyle = 'rgba(40,44,50,0.55)'; ctx.lineWidth = Math.max(1, s * 0.02);
-      for (let k = 1; k < 9; k++) { const x = x0 + (w * k) / 9; ctx.beginPath(); ctx.moveTo(x, y0 + s * 0.02); ctx.lineTo(x, y0 + top - s * 0.02); ctx.stroke(); } // ribs
-      ctx.fillStyle = '#6f757c'; ctx.fillRect(x0 + w * 0.42, y0 + top * 0.12, w * 0.16, top * 0.3); // roof vent
-      ctx.fillStyle = color; ctx.fillRect(x0, y0 + top - Math.max(2, s * 0.045), w, Math.max(2, s * 0.045)); // team stripe at the eaves
-      const fy = y0 + top + face * 0.18, wh = face * 0.34;
-      // the vehicle-bay door (right of middle), its hazard lintel and the windows either side
-      const dx = cx + w * 0.06, dw = w * 0.26;
-      ctx.fillStyle = '#3b4047'; ctx.fillRect(dx, fy - face * 0.06, dw, face * 0.76);
-      ctx.strokeStyle = '#2a2e33'; for (let k = 1; k < 4; k++) { const y = fy - face * 0.06 + (face * 0.76 * k) / 4; ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx + dw, y); ctx.stroke(); }
-      ctx.fillStyle = '#d9a63a'; ctx.fillRect(dx - s * 0.01, fy - face * 0.14, dw + s * 0.02, face * 0.08);
-      const wins = [x0 + w * 0.05, x0 + w * 0.17, x0 + w * 0.29, x0 + w * 0.41, x0 + w * 0.79, x0 + w * 0.89];
-      for (const x of wins) { ctx.fillStyle = '#1d2127'; ctx.fillRect(x, fy, w * 0.07, wh); }
-      if (night > 0) {
-        ctx.save(); // (shaded for the night like the lit art, then its own lights)
-        ctx.globalAlpha *= 0.62 * night; ctx.fillStyle = '#0a0f1e';
-        roundRect(ctx, x0, y0, w, top + face, s * 0.05); ctx.fill();
-        ctx.restore();
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        const n = b && b.garrison ? b.garrison.length : 0;
-        wins.forEach((x, k) => { ctx.globalAlpha = night * (k < 1 + Math.ceil(n / 5) ? 0.95 : 0.35); ctx.fillStyle = '#ffd890'; ctx.fillRect(x, fy, w * 0.07, wh); });
-        ctx.globalAlpha = night * 0.9; ctx.fillStyle = '#fff4d8'; // the floodlight over the bay door, and its cone
-        ctx.beginPath(); ctx.arc(dx + dw / 2, fy - face * 0.2, s * 0.035, 0, Math.PI * 2); ctx.fill();
-        const g = ctx.createRadialGradient(dx + dw / 2, fy + face * 0.6, 0, dx + dw / 2, fy + face * 0.6, s * 0.45);
-        g.addColorStop(0, 'rgba(255,236,200,0.45)'); g.addColorStop(1, 'rgba(255,236,200,0)');
-        ctx.globalAlpha = night; ctx.fillStyle = g; ctx.fillRect(dx + dw / 2 - s * 0.45, fy, s * 0.9, s * 0.6);
-        ctx.restore();
-      }
-      // how full it is: five pips, one for every five inside
-      const n = b && b.garrison ? b.garrison.length : 0;
-      for (let k = 0; k < 5; k++) {
-        ctx.fillStyle = k < Math.ceil(n / 5) ? color : 'rgba(0,0,0,0.45)';
-        ctx.beginPath(); ctx.arc(x0 + w * 0.14 + k * w * 0.07, y0 + top * 0.45, s * 0.03, 0, Math.PI * 2); ctx.fill();
       }
       break;
     }
@@ -7492,6 +7515,7 @@ function render(dtReal) {
   drawViaducts(ctx, ox, oy, z);
   drawMaglevShadows(ctx, ox, oy, z); // (the Maglev guideways' shadows, on the ground)
   drawCrossingGates(ctx, ox, oy, z, inView);
+  drawRailSignals(ctx, ox, oy, z, inView);
   drawPipeRings(ctx, ox, oy, z, inView);
 
   // Placement overlay
@@ -7509,6 +7533,17 @@ function render(dtReal) {
     const lightsMode = typeof UI !== 'undefined' && UI.roadMode === 'lights';
     const rampMode = typeof UI !== 'undefined' && UI.roadMode === 'ramp';
     const paveMode = typeof UI !== 'undefined' && UI.roadMode === 'pave';
+    // Paths → Signals: each section of track tinted a colour of its own (one train to a section: railBlocks).
+    if (typeof UI !== 'undefined' && UI.roadMode === 'signal' && S.rail && typeof railBlocks === 'function') {
+      const B = railBlocks();
+      for (const t of B.tiles) {
+        const i = t % S.W, j = (t / S.W) | 0;
+        if (!inView(i, j, 1)) continue;
+        const b = B.blk[t], hue = (b * 137.5) % 360;
+        ctx.fillStyle = B.junc[t] ? 'rgba(255,255,255,0.28)' : `hsla(${hue.toFixed(0)},85%,60%,0.32)`;
+        ctx.fillRect(ox + i * z + z * 0.08, oy + j * z + z * 0.08, z * 0.84, z * 0.84);
+      }
+    }
     if (rampMode) {
       // Where a Ramp can go: the foot or top of a one-level cliff (refreshed every couple of seconds).
       if (!R.overlay || R.overlay.type !== 'ramp' || R.time - R.overlay.at > 2) refreshOverlay('ramp');

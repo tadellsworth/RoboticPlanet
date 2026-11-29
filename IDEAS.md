@@ -7,6 +7,49 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Rail signals, double track and level crossings (built Nov 29 2026: calls made, open questions for the owner)
+
+Built as the owner approved (README, "Rail signals, double track and level crossings"; `tools/rail-signals-test.js`,
+`tools/rail-audit.js`): one train to a section of track (sections end at junctions, platforms and Signals; a single
+line between junctions carries trains one way at a time); track dragged beside track is a second line joined at its
+ends (passing loops, double track), trains keep right; trains that meet nose to nose sort it out (one backs into a
+loop, siding or station and lets the other by); Paths → Signals (Shift+N, 1 Alloy); level crossings are traffic
+lights with barriers; robots and vehicles left on the track are wrecked and the train damaged by their size. A Missions
+goal in Iron Road teaches loops and crossings. Old saves load: their track gets its automatic signals.
+**Throughput** (54-tile line, trains shuttling between its two ends, trips a minute for 2 / 4 / 6 trains): before, when
+trains ran through each other, 7.2 / 14.4 / 21.6 on any track; now single track 3.6 / 3.6 / 3.6, two passing loops
+5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
+**The 27-game set** (75-minute cap): before (main at f6694e6) 18 / 8 / 1, median 22.9 minutes, mean 22.2; after the
+same, every game the same winner at the same second (no rival builds a line in them, and no track means no change).
+**The rival's railway** (`aiRail`): in the war-paced AI-vs-AI games it never builds one (it never has a far busy
+cluster and the Alloy for it before the war is decided), so the set is untouched by it. With both rivals passive
+(`tools/rail-audit.js ... peace`, Long haul, Colonist, 70 minutes): seed 11, colony 2 builds a 40-tile line at 24
+minutes and runs 3 trains on it (250 goods by train, 5.5 a minute; 1.4 s a minute waited at red a train; it gave way 3
+times, longest wait 51 s, none stuck, no collisions); seeds 3 and 7, no line (no far busy cluster, or a colony at its
+bot limit, which now keeps it from starting one: it had built lines it couldn't put a train on). Before the rival's
+track was kept off roads lengthways, its trains ran over 44 of its own robots in one game
+(track laid along its road: traffic drove on the line); now none. Its loops and double track were checked only in a
+set-up game (`rail-signals-test.js` section 10): its trains never waited enough in these games to need a loop.
+Calls made, for the owner to confirm or change:
+- **Section granularity:** junction tiles, each platform tile and each Signal start a section; a long line with no
+  Signal is one section (one train on it at a time). Trains claim sections within braking distance and 4 tiles.
+- **A branch running into a double track joins both lines** there (a crossover); a one-tile gap in one line makes a
+  crossover. Three tracks side by side join like a ladder: only double track is supported.
+- **Head-on:** after 2 s of two trains waiting on each other, the one with the shorter way off the other's route
+  backs off (4 tiles clear, or into a station of its own), waits until the other has passed (60 s at most) and goes on.
+  A train held 45 s on the track drops its job; in a station it waits as long as it takes, the trains there leaving
+  one way in the order they began to wait.
+- **Collision damage** (of a Freight Train's 30 health): Worker or Hauler 1.5, warbot 4, Bulwark, Torch or siege gun
+  7, Freight Truck or Tanker 9, Road Train or Crawler 16 and a 2.5 s stop; armour takes 60%. Wild creatures and
+  aircraft aren't hit. Trains don't brake for what's on the track.
+- **Crossings** show red about 2.4 s before a train at full speed (10 tiles, in sections it holds); a robot already on
+  the track carries on off it and never queues to a stop on it. Robots on foot pay 2 a tile to walk along track, so
+  they cross it rather than follow it; Route to (and the rival) pay 6 a road tile to lay track along a road.
+- **Signal piece:** 1 Alloy, refunded; not on a junction or platform tile (they have their own).
+- **The rival** builds rail only with goods to spare (the stations, the track's Alloy, 30% of its Cement, 10 Cement,
+  12 Alloy and 4 Chips more), never saving up for it. Should it save up on Long haul maps?
+- Signals and crossing lamps are drawn in code (ART_GUIDE has a brief should they become art).
+
 ## The Barracks (built Nov 29 2026: calls made, open questions for the owner)
 
 Built as the owner approved (README, "The Barracks"; `tools/barracks-test.js`): a cheap hall for 25 army robots (6 Cement,
@@ -36,9 +79,9 @@ Calls, with the owner's answers (Nov 29 2026):
 - **No Barracks for Easy rivals** (Medium and up only). The owner: "idk, maybe not". Left as is for now.
 - **It costs Fiber** (6 Cement, 2 Fiber), though early Warlord rivals are short of it. The owner: "nah fiber is good and
   cheap". Kept.
-- **The art:** not decided yet. It will come from the 3D renderer (`renderer/b/barracks.js`, ART_GUIDE Batch 47); the
-  owner is looking at the options. Until then it is drawn in code, with night lights, and the Field Manual (the
-  how-to-play guide) has no picture of it.
+- **The art:** decided. The owner picked the Rack Yard (concept C, refined for 45 px) over a Prefab Hall and a
+  quonset Hangar, which reads too much like the Foundry. It is installed (`renderer/b/barracks.js` v=c, ART_GUIDE
+  Batch 47), and the Field Manual has its picture.
 
 ## Accounts: progress across devices (proposal, saved for later by the owner, Nov 29 2026)
 

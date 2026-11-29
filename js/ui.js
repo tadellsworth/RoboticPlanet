@@ -2656,7 +2656,7 @@ const BUILD_TAB_KEYS = { gather: '1', make: '2', move: '3', defend: '4', mega: '
  * build menu (Move, V and Y), V beside Ramps, M for the Maglev, E beside Pave and C for Clear ground. (Shift+F is the Bot
  * Foundry's Order bots.)
  */
-const PATHS_SHIFT_KEYS = { v: 'viaduct', y: 'ropeway', m: 'maglev', e: 'express', c: 'clear' };
+const PATHS_SHIFT_KEYS = { v: 'viaduct', y: 'ropeway', m: 'maglev', e: 'express', c: 'clear', n: 'signal' };
 /** The Paths tools placed with two taps like a building (R.mode 'place'): Viaducts, Ropeways and Maglev lines. */
 const CROSSING_TOOLS = ['viaduct', 'ropeway', 'maglev'];
 /** Is a Viaduct, Ropeway or Maglev line being placed (a Paths tool, though it's placed like a building: R.mode 'place')? */
@@ -2888,7 +2888,7 @@ const SHIFT_KEYS = {
   a: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 }, // (else Shift+A pans, as A does)
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
-    group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)' }[tool],
+    group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)', signal: 'Rail signals (tap track to put a Signal up or take it down)' }[tool],
     run: () => openPaths(tool),
   }])),
 };
@@ -6753,6 +6753,17 @@ function onMapTap(i, j, wx, wy) {
   if (R.mode === 'road') {
     if (!inMap(i, j)) return;
     const t = tIdx(i, j);
+    if (UI.roadMode === 'signal') {
+      // Signals: a tap on your track puts one up (or takes it down): the track is split into two sections there, so
+      // trains can follow closer. Junctions and stations have their own (automatic) signals.
+      act('railSignal', [i, j], (r) => {
+        if (r.why) { sfx('error'); showRoadBanner(r.why); return; }
+        sfx(r.on ? 'place' : 'click');
+        if (r.on) addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
+        showRoadBanner(r.on ? 'Signal up: the track is two sections here, so a train can follow another this far behind.' : 'Signal taken down: its Alloy is back.', true);
+      });
+      return;
+    }
     if (UI.roadMode === 'lights') {
       // Each tap steps a junction along: traffic light, then overpass, then plain junction again.
       // Ones you can't pay for yet are planned and go up once they're paid for (oldest plans first).
@@ -7250,7 +7261,7 @@ function dragCliff(stroke, p, t) {
  */
 function onRoadPaint(i, j, first) {
   if (R.mode === 'terra') { tfPaint(i, j, first); return; } // (a Terraform plan's drag: js/terraform.js)
-  if (R.mode !== 'road' || UI.roadMode === 'lights' || UI.roadMode === 'ramp') return;
+  if (R.mode !== 'road' || UI.roadMode === 'lights' || UI.roadMode === 'signal' || UI.roadMode === 'ramp') return;
   if (!UI.draft) draftReset();
   if (first) {
     paintFlagsReset(); UI.stroke = []; UI.dirShown = 0; UI.draft.strokes.push(UI.stroke); UI.routeGhost = null;
@@ -7755,7 +7766,7 @@ function pipeAllPumps() {
  * Bridges show the plan and what it costs, with Undo, Clear and Build.
  */
 function showRoadBanner(problem, info) {
-  const mode = ['arrows', 'lights', 'bridge', 'ramp', 'pave', 'wall', 'rail', 'pipe', 'express', 'clear'].includes(UI.roadMode) ? UI.roadMode : 'road';
+  const mode = ['arrows', 'lights', 'bridge', 'ramp', 'pave', 'wall', 'rail', 'signal', 'pipe', 'express', 'clear'].includes(UI.roadMode) ? UI.roadMode : 'road';
   if (!UI.draft) draftReset();
   const have = playerGoods(ME);
   let line, how;
@@ -7772,7 +7783,7 @@ function showRoadBanner(problem, info) {
     how = 'Route to finds the cheapest way for track on ground you hold or no-one does, using track you already have where it helps; a Ramp is planned at each one-level cliff it climbs (it costs as much as several tiles of track, so it goes round small rises). It won\'t climb a cliff two levels high: a Viaduct crosses those. Put a Rail Station at each end and order a Freight Train at its rail yard.';
   } else if (mode === 'rail' && !UI.draft.rail.size && !UI.draft.railDel.size) {
     line = `<b>Lay railway track</b> by dragging (${costText(RAIL_COST)} a tile, laid when you tap Build if you have the goods, otherwise as they come in). Tap a tile to add or drop it, or tap track to take it up. Put a <b>Rail Station</b> (Build menu) at each end, before or after (drag from one station to the other and the track ends beside each), and order a <b>Freight Train</b> at a station's rail yard (tap the station).`;
-    how = 'Freight Trains carry 56 goods between Rail Stations on the same track, fast and with no traffic to wait for, and never need charging. They keep a station\'s supply orders filled from the other stations on the line, and a far station sends its spare goods home to the station nearest your Command Base. Track goes on open ground you hold or no-one does. It climbs a level at a time over a Ramp (a natural slope, or one you build in Paths), like a road, with trains slowing on the grade; over water it\'s a rail bridge, through rock a rail tunnel (a drag carries straight on into both), and across a valley it runs over a Viaduct. It can cross a road: road traffic waits at the crossing while a train goes by.';
+    how = 'Freight Trains carry 56 goods between Rail Stations on the same track, fast and with no traffic to wait for, and never need charging. They keep a station\'s supply orders filled from the other stations on the line, and a far station sends its spare goods home to the station nearest your Command Base. Track goes on open ground you hold or no-one does. It climbs a level at a time over a Ramp (a natural slope, or one you build in Paths), like a road, with trains slowing on the grade; over water it\'s a rail bridge, through rock a rail tunnel (a drag carries straight on into both), and across a valley it runs over a Viaduct. It can cross a road: the crossing is a traffic light with barriers, and road traffic waits at red while a train goes by. One train to a section of track (sections end at junctions, platforms and Signals): drag track beside track for a passing loop or double track, where trains keep right and pass. Paths → Signals (Shift+N) splits long sections.';
   } else if (mode === 'wall' && !UI.draft.walls.size) {
     line = `<b>Sketch a wall</b> by dragging (${costText(BDEFS.wall.cost)} a tile); where it crosses a road or track a <b>Gate</b> goes (${costText(BDEFS.gate.cost)}). Tap a planned Wall to make it a Gate, again to drop it. Nothing is spent until you tap <b>Build</b>.`;
     how = `Walls stop every bot. Enemy warbots go round if there is a short way, or stand and shoot their way through: a Wall takes ${BDEFS.wall.armor} hits (a Gate ${BDEFS.gate.armor}, a Missile does ${BDEFS.silo.missile.damage}), and every shot costs them Ammo, so turrets behind a wall pick them off while they work. ` +
@@ -7810,6 +7821,12 @@ function showRoadBanner(problem, info) {
     how = `Clear ground takes resources off tiles on your land or no-one's (never a rival's, a Trade Post's or a neutral site's): Stalk groves, boulders, Ore, Crystal, oil seeps, Uranium and Bloom veins. Free Workers walk out and clear each tile in ${CLEAR.time} seconds, after planned road, within your <b>Road crew</b>; on the Workforce panel it's the <b>Paving and clearing</b> row. ` +
       `<b>Whatever was there is destroyed</b>: no Stone, Fiber or Ore comes back (mining it is always the better deal), and tiles over Ore, Crystal, oil or Uranium are outlined in red. Tap a marked tile here to call it off. A Bio Farm's crops and a Seed Mast's beds aren't cleared. ` +
       `Ground no Worker can get to waits ${CLEAR.retry} seconds before they try again.${marked ? ` <b>${marked}</b> tile${marked === 1 ? '' : 's'} marked now.` : ''}`;
+  } else if (mode === 'signal') {
+    const mine = Object.keys(S.sig || {}).filter((k) => S.sig[k] === ME).length;
+    line = `Tap your <b>track</b> to put up a <b>Signal</b> (${costText(SIGNAL_COST)}), tap it again to take it down. A Signal splits a long section of track in two, so trains running the same way can follow each other closer.`;
+    how = `<b>One train to a section.</b> The track is cut into sections at every junction and at each Rail Station's platform, with signals of their own (red while a train is on the section ahead or coming onto it, green otherwise), and at your Signals. A train waits at a red signal; on a single line it also waits for any train coming the other way, so two never meet head-on, and if two do end up nose to nose one backs into a loop or a station of yours and lets the other by. ` +
+      `<b>Double track and passing loops:</b> drag track beside track (in Rail) and it runs alongside as a second line, joined to the first only at its two ends: a short one is a <b>passing loop</b>, a long one <b>double track</b>. Trains keep to the right-hand line and pass in loops. To let trains change lines part way, leave a one-tile gap in one line: each end at the gap joins the other line (a crossover). ` +
+      `<b>Level crossings</b> where track crosses a road are traffic lights with barriers: red and down while a train comes through, green otherwise; robots and vehicles wait at red. Anything left standing on the track when a train comes is wrecked, and the train is damaged (a little by a Worker, badly by a Freight Truck, worse by a Road Train or Crawler, which stops it; armour takes less). You have ${mine} Signal${mine === 1 ? '' : 's'}.`;
   } else if (mode === 'arrows') {
     line = 'Drag along a road to make it <b>one-way</b> the way you drag (a drag that starts off your roads moves the map). Tap a road to turn its arrow. <b>Undo</b> puts arrows back.';
     how = 'One-way traffic never meets head-on, so a loop of one-way roads (one lane out, one back) keeps busy routes flowing.';
