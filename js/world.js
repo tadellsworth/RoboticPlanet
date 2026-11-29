@@ -7939,8 +7939,8 @@ function railRoute(u, x, y, arrivalComps, danger = dangerMap(u.owner)) {
   // Trains keep to the right-hand track of a double line (RAIL_SIG.keepRight), and go round a train standing still
   // (RAIL_SIG.busy a tile under it) by a loop when that isn't much further.
   const busy = new Set();
-  if (typeof RS !== 'undefined' && RS.of === S) for (const v of RS.trains) {
-    if (v === u || v.dead || v.inside || (v.vel || 0) > 0.05) continue;
+  for (const v of S.bots) { // (from the trains themselves, not this step's sections: the same on a game just loaded)
+    if (v === u || v.dead || v.inside || !BOTS[v.type].rail || (v.vel || 0) > 0.05) continue;
     busy.add(tIdx(Math.floor(v.x), Math.floor(v.y)));
     for (const t of v.rtail || []) busy.add(t);
   }
