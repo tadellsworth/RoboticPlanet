@@ -345,7 +345,7 @@ const ORDERS = {
       if (!(t >= 0 && t < S.W * S.H) || !(v >= 2 && v <= 5)) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (S.road[t]) {
-        if (!roadOwnedBy(p, t) || (S.paveMark[t] === 2 && S.road[t] >= 2 && (S.road[t] % 2) !== (v % 2))) continue;
+        if ((!roadOwnedBy(p, t) && !roadClaimable(p, t)) || (S.paveMark[t] === 2 && S.road[t] >= 2 && (S.road[t] % 2) !== (v % 2))) continue;
         setRoadDir(i, j, v | 0);
         setPaveMark(p, i, j, true, 3);
         expressJoins(t);
@@ -379,6 +379,7 @@ const ORDERS = {
   sap(p, id, list) { const b = getE(id | 0); return { why: sapPlan(p, b, Array.isArray(list) ? list.slice(0, SAP.most + 1).map((t) => t | 0) : []) }; },
   /** The road crew limit: at most v Workers lay planned road at once (one of ROAD_CREWS; 0: no limit). */
   roadCrew(p, v) { if (ROAD_CREWS.includes(v)) S.players[p].roadCrew = v; },
+  /** Mark a road for asphalt (or clear the mark); marking a rival's road outside its land takes it (roadClaimable). */
   paveMark(p, i, j, on) { if (inMap(i, j)) setPaveMark(p, i, j, !!on); },
   /** Turn a road's arrow: v 1 two-way, 2-5 one-way (east, south, west, north). */
   roadDir(p, i, j, v) { if (inMap(i, j) && S.road[tIdx(i, j)] && roadOwnedBy(p, tIdx(i, j)) && v >= 1 && v <= 5) setRoadDir(i, j, v | 0); }, // (an Express lane stays one-way: setRoadDir)
