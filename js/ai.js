@@ -1468,13 +1468,8 @@ function aiThink(p) {
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
-  // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout; and pulls back a march that is
-  // losing the fight at its flag, aiLosing, so the army lives to fight again.)
-  if (aiRelentOn(p) && S.time >= lvl.grace) {
-    const m = P.march && rallyById(P.march);
-    if (m && !(P.stormOn && P.stormOn.id === m.id) && P.easyFin !== m.id && aiLosing(p, m)) { recallRally(m.id); P.march = 0; P.breakout = null; }
-    aiBreakout(p, lvl, me, lander);
-  }
+  // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout.)
+  if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
   aiBattles(P);
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity;
@@ -6047,15 +6042,13 @@ function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e
  *   against theirs and the guns over it, with AI_RELENT.edge to spare): a flag on them, called home after
  *   AI_RELENT.sallyHold s, once they're gone, or when the trade turns (more of them by the flag than of its own). Too
  *   strong to meet: a Bulwark to lead (P.shieldWant), and its raids go for the besieger's supply lines meanwhile.
- * - Lives to fight again (aiLosing): a march (not a storm, which has its own rule) whose band, once there, is outnumbered
- *   by a third and one at its flag (enemy warbots within AI_RELENT.lose tiles, and the guns over it) is called home.
  * - Keeps the pressure on (aiQuiet): from AI_RELENT.press, with no attack, march or raid for AI_RELENT.quiet s, its next
  *   raid keeps one warbot back where it would keep two, so a small army still raids every few minutes.
  * - A second Cement Works (and a third) when the Cement runs dry while Stone piles up and every Kiln is busy (AI_THIN).
  * Settler to Colonist rivals keep the old rules.
  */
 const AI_RELENT = { from: 900, free: 4, walk: AI_WALK.site + 7, rich: 24, hold: 300, every: 30, ore: 8, alloy: 12, crystal: 8, chip: 6,
-  restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 10, edge: 1.3, sallyHold: 90, sallyGap: 30, lose: 7, press: 1500, quiet: 240 };
+  restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 10, edge: 1.3, sallyHold: 90, sallyGap: 30, press: 1500, quiet: 240 };
 const AI_RELENT_SCRAP = ['airfield', 'lab', 'reactor', 'munitions', 'silo', 'flak', 'disruptor', 'mortar', 'minigun', 'turret', 'generator', 'fueltank', 'grower'];
 function aiRelentOn(p) { return S.mode !== 'colony' && warOn() && diffAtLeast('hard') && !!S.players[p].ai && S.time >= AI_RELENT.from; }
 
@@ -6253,20 +6246,6 @@ function aiSally(p, lvl, me, lander) {
     P.shieldWant = S.time;
     if (!P.raid && (P.nextRaid || 0) > S.time + 15) P.nextRaid = S.time + 15;
   }
-}
-
-/**
- * Is rival p's march r losing the fight at its flag: once half its band is there, more enemy warbots within
- * AI_RELENT.lose tiles (a Bulwark counting 2), and the guns over the flag, than AI_RELENT.edge times its band there and one?
- */
-function aiLosing(p, r) {
-  const band = rallyMembers(r.id).filter((u) => botArmed(u)), L2 = AI_RELENT.lose * AI_RELENT.lose;
-  const there = band.filter((u) => dist2(u.x, u.y, r.x, r.y) <= L2).length;
-  if (!there || there * 2 < band.length) return false;
-  let them = 0, foe = -1;
-  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && !BOTS[u.type].air && dist2(u.x, u.y, r.x, r.y) <= L2) { them += BOTS[u.type].shield ? 2 : 1; foe = u.owner; }
-  if (foe >= 0) them += aiFire(aiGuards(foe, Math.floor(r.x), Math.floor(r.y), 0, null).filter((e) => aiDefReach(e.b)), 0);
-  return them > there * AI_RELENT.edge + 1;
 }
 
 /** From AI_RELENT.press, a Hard or Warlord rival that has made no attack, march or raid for AI_RELENT.quiet s (see aiRaid). */

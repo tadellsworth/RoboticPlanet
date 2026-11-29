@@ -185,7 +185,6 @@ encroach", not one you dodge a few armies of and then creep up on. Commander and
   armed warbot it can gather when that and its guns beat theirs (the whole band, and all within 10 tiles) by a third and
   one; the flag follows them on its own land only; home after 90 s, or when outnumbered. Too strong: a Bulwark, and an
   early raid on their roads.
-- **Pulling back** (`aiLosing`): a march outnumbered at its flag by a third and one is called home.
 - **Pressure** (`aiQuiet`): from 25 minutes, 4 quiet minutes and its raid keeps one warbot home, not two.
 - **Cement**: no Cement, 12 Stone in store, every Cement Works working: another (3 at most). Late in these games the
   Armory and every site stood "Waiting for Cement" with 20 to 30 Stone in store.

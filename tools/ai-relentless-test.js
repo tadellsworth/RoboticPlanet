@@ -6,7 +6,6 @@
 //  2. Breakout: given the warbots for it, it marches on a fort of the player's whose ring reaches its own land (never an
 //     island in the player's land), on the way to the Ore.
 //  3. Sally: three enemy warbots standing by its Command Base are met by a band of its own; thirty are not.
-//  4. Pulling back: a march outnumbered at its flag is called home.
 // node tools/ai-relentless-test.js
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -94,22 +93,4 @@ const S3 = sally(3), S30 = sally(30);
 assert.ok(S3.sent >= 3, 'three at its gates: a sally goes out ' + JSON.stringify(S3));
 assert.equal(S30.sent, 0, 'thirty: none');
 
-// 4) A march outnumbered at its flag comes home.
-const D = run(setup + `
-  arm(10);
-  S.time = Math.max(S.time, AI_RELENT.from);
-  const t = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.built && landFort(BDEFS[b.type])).sort((a, c) => dist2(a.x, a.y, L.x, L.y) - dist2(c.x, c.y, L.x, L.y))[0];
-  const at = aiFlagBy(R, t);
-  const { rally } = sendToRally(R, at.i, at.j, 4, true, true);
-  P.march = rally.id; P.lastMarch = S.time;
-  for (const u of rallyMembers(rally.id)) { u.x = at.i + 0.5; u.y = at.j + 0.5; u.path = null; }
-  const losing0 = aiLosing(R, rally);
-  for (let k = 0; k < 12; k++) { const u = addBot(0, 'warbot', at.i, at.j); u.task = { type: 'hold', rally: 0 }; }
-  const losing1 = aiLosing(R, rally);
-  steps(3);
-  return { losing0, losing1, home: !rallyById(rally.id) && P.march === 0 };
-`);
-assert.equal(D.losing1, true, 'twelve against four at the flag: losing');
-assert.ok(D.home, 'and called home');
-
-console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent], pullBack: D }));
+console.log('ai-relentless-test: ok', JSON.stringify({ restart: A.best, breakout: B.go, sally: [S3.sent, S30.sent] }));
