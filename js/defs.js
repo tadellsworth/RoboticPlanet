@@ -420,7 +420,7 @@ const MASSDRIVER = { min: 12, max: 50, kitClaim: 3, kitBuild: 20, full: 64, good
  * Freight rail: track (S.rail) is laid in Paths (Rail), RAIL_COST a tile, paid when you build it and
  * laid at once, on open ground you hold or no-one does; it climbs a level at a time over a Ramp (RAIL_GRADE
  * speed there), like a road. It can cross a
- * road: a level crossing, where road traffic waits while a train is within RAIL_CROSS_HOLD tiles.
+ * road: a level crossing, red (road traffic waits) while a train is on it or coming (RAIL_SIG.zone, railRed).
  * Rail Stations stand beside the track; Freight Trains (56 goods) run between stations on the same
  * track: supply orders at a station (from another station first) and a far station's trunk runs to
  * the station nearest the Command Base, with loads of RAIL_MIN_LOAD or more.
@@ -487,7 +487,6 @@ const PIPE_RATE = 4;
 const PIPE_RATE_TANK = 8; // a pipeline with a Fuel Tank on it moves twice as much (its pumping station)
 const PIPE_DRY = 20; // something on a Fuel line that has sat empty this long gets Fuel by Tanker again
 const PIPE_FILL = 6;
-const RAIL_CROSS_HOLD = 2.4;
 /**
  * Driving: bots speed up at BOT_ACCEL tiles/s² and brake at up to BOT_BRAKE, slowing to BOT_CORNER of
  * their speed for a corner. Trucks are heavier: they set their own accel and brake and slow to

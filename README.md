@@ -2374,10 +2374,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     own) backs there (`u.rev`), waits until the other has passed (`trainAside`, `RAIL_SIG.release` s at most) and
     goes on. A train waiting `RAIL_SIG.giveUp` s on the track drops its job. `railRoute` is a Dijkstra: running on the
     left-hand line of a double track costs `RAIL_SIG.keepRight` a tile, a tile under a train standing still
-    `RAIL_SIG.busy`. Measured on a 54-tile line, trains shuttling between two stations, trips a minute
-    (`tools/rail-signals-test.js`'s layouts; before: trains ran through each other): 2 trains single track 7.2 → 3.6,
-    two loops 7.2 → 5.8, double track 7.2 → 7.0; 4 trains single 14.4 → 3.6, loops 14.4 → 6.2, double 14.4 → 6.8,
-    double with a Signal every 10 tiles 14.4 → 13.8 (6 trains 16.9).
+    `RAIL_SIG.busy`. Measured on a 54-tile line, trains shuttling between stations at its two ends for 10 minutes,
+    trips a minute for 2 / 4 / 6 trains (`tools/rail-signals-test.js`'s layouts): before signals, when trains ran
+    through each other, 7.2 / 14.4 / 21.6 on any track; now single track 3.6 / 3.6 / 3.6, two 8-tile passing loops
+    5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
   - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
     holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
     there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
@@ -2394,8 +2394,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (11 minutes), Normal and up, one line: with a far working cluster (a Depot or Outpost `AI_RAIL.far` (18) tiles or
     more from its Command Base on the same ground, `AI_RAIL.works` (3) working buildings within 8 tiles, no station or
     Maglev Terminal there) and the goods in hand (the stations, the track's Alloy, `AI_RAIL.cementShare` of its Cement, plus `AI_RAIL.spare`: the
-    rest of the track is laid as Cement comes in), it places a Rail Station 2 to
-    5 tiles from its Command Base beside its own road (nothing may touch a Command Base) and one touching the far Depot
+    rest of the track is laid as Cement comes in), it places (with room under the bot limit for
+    its trains) a Rail Station 2 to 5 tiles from its Command Base beside its own road (nothing may touch a Command Base) and one touching the far Depot
     or Outpost (joined by conveyor), lays the track by Route to's search (`pathRoute`, a Ramp site at each one-level
     cliff) and orders `AI_RAIL.trains` (2) Freight Trains at the home station; `railPlan` stocks the far station. Once a
     minute it reads how long its trains waited at red (`P.railWait`, counted by `trainAhead`, a train and a minute):

@@ -2615,7 +2615,7 @@ function aiMaglev(p, me, lander) {
  * same ground, AI_RAIL.works working buildings round it, no station or Maglev Terminal there) and the goods for it
  * (the stations, the track's Alloy and AI_RAIL.cementShare of its Cement, and AI_RAIL.spare: the rest of the track goes
  * down as Cement comes in) builds a line: a Rail Station 2 to 5 tiles from its Command Base beside one of its roads
- * (its Haulers serve it), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route
+ * (its Haulers serve it; with room under the bot limit for its trains), one touching the far Depot or Outpost (joined by conveyor), the track between them by Route
  * to's search (pathRoute, with a Ramp at each one-level cliff) and AI_RAIL.trains Freight Trains at the home station's yard (railPlan stocks the far station). Then it watches the line
  * (P.railWait: seconds its trains spent held at red signals): when they wait more than AI_RAIL.waitLoop seconds a minute
  * a train, it lays a passing loop beside the line (the straight stretch furthest from its stations and loops, AI_RAIL.loopLen
@@ -2632,6 +2632,7 @@ function aiRail(p, me, lander) {
   const L = P.rail;
   if (L) { aiRailRun(p, L, me); return; }
   if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
+  if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return; // (no room under the bot limit for its trains)
   const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
   // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
   let best = null, bs = -Infinity;
