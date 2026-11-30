@@ -29,9 +29,12 @@
  * grade, the long shade), no heat shimmer, and one soft-light pass over everything standing in place of the tint and
  * the glare; the glints, haze, silhouettes, the Ring and the motes stay. Back to the full grade once frames come easily
  * (under DUSK_LITE.fast), a change at most every DUSK_LITE.dwell s (longer after a change undone straight away), faded
- * across in DUSK_LITE.fade s. High and Ultra always draw the full grade; Saver its own flat one. Looks only.
+ * across in DUSK_LITE.fade s. It also comes in when the sunset makes frames much slower than the day's (DUSK_LITE.rise),
+ * and a device whose day already takes DUSK_LITE.pre ms a frame starts every sunset on it (Nov 30 2026: the owner's
+ * game lagged at every dusk, the full grade costing three times the rest of the frame before Auto changed over). High
+ * and Ultra always draw the full grade; Saver its own flat one. Looks only.
  */
-const DUSK_LITE = { slow: 33, fast: 20, win: 2, dwell: 6, fade: 1.5 };
+const DUSK_LITE = { slow: 33, fast: 20, win: 1, dwell: 6, fade: 1.5, rise: 1.4, floor: 22, pre: 20 };
 
 /** Where the light changes in the 12-minute day (seconds into it), from the cycle in defs.js: worked out once. */
 const DUSK_TIMES = (() => {
@@ -164,18 +167,28 @@ const DUSK_BIOMES = {
 };
 
 const DUSK = { st: null, mix: 0, mixAt: 0, shafts: {}, sil: null, water: null,
-  lite: 0, liteOn: false, liteT: -1e9, liteBack: 1, lw: { n: 0, sum: 0, t0: 0 } }; // (the light grade: shown 0..1, wanted, when it last changed, its wait's factor, the frames counted)
+  lite: 0, liteOn: false, liteT: -1e9, liteBack: 1, lw: { n: 0, sum: 0, t0: 0, day: 0 } }; // (the light grade: shown 0..1, wanted, when it last changed, its wait's factor, the frames counted)
 
 /**
  * Every frame drawn in a game (main.js, with the milliseconds since the last): on Auto, while a dusk or dawn shows,
- * the frames are averaged over DUSK_LITE.win s; slower than DUSK_LITE.slow ms, the light grade is wanted, faster than
- * DUSK_LITE.fast, the full grade again. A change waits DUSK_LITE.dwell s after the last (twice as long, up to 8 times,
- * when the last was undone within 20 s). Off Auto there's none of it. Only the look changes.
+ * the frames are averaged over DUSK_LITE.win s; slower than DUSK_LITE.slow ms, or than DUSK_LITE.rise times the frames
+ * of the day before it (and DUSK_LITE.floor ms at least: a spike on a device that keeps up), the light grade is wanted;
+ * faster than DUSK_LITE.fast, the full grade again. A change waits DUSK_LITE.dwell s after the last (twice as long, up
+ * to 8 times, when the last was undone within 20 s). The day's frames (outside a dusk or dawn) are kept as a running
+ * average, and where they already take DUSK_LITE.pre ms or more the next dusk or dawn starts on the light grade (it
+ * comes in with the sunset, so nothing changes in view). Off Auto there's none of it. Only the look changes.
  */
 function duskWatch(ms) {
   const W = DUSK.lw;
-  if (typeof gfxStep !== 'function' || gfxStep() !== 'auto') { DUSK.liteOn = false; DUSK.lite = 0; W.n = W.sum = W.t0 = 0; return; }
-  if (!DUSK.st || !(ms > 0) || ms > 250 || document.hidden) { W.n = W.sum = W.t0 = 0; return; } // (no dusk showing, or a hitch: start counting again)
+  if (typeof gfxStep !== 'function' || gfxStep() !== 'auto') { DUSK.liteOn = false; DUSK.lite = 0; W.n = W.sum = W.t0 = 0; W.day = 0; return; }
+  if (!(ms > 0) || ms > 250 || document.hidden) { W.n = W.sum = W.t0 = 0; return; } // (a hitch: start counting again)
+  if (!DUSK.st) {
+    // (no dusk showing: the day's frames, and whether the next sunset starts on the light grade)
+    W.n = W.sum = W.t0 = 0;
+    W.day = W.day ? W.day + (ms - W.day) * 0.02 : ms;
+    if (W.day >= DUSK_LITE.pre && !DUSK.liteOn) { DUSK.liteOn = true; DUSK.lite = 1; DUSK.liteT = performance.now() / 1000; }
+    return;
+  }
   const now = performance.now() / 1000;
   if (!W.t0) W.t0 = now;
   W.n++; W.sum += ms;
@@ -183,7 +196,7 @@ function duskWatch(ms) {
   const avg = W.sum / W.n;
   W.n = W.sum = W.t0 = 0;
   if (now - DUSK.liteT < DUSK_LITE.dwell * DUSK.liteBack) return;
-  const want = DUSK.liteOn ? avg >= DUSK_LITE.fast : avg > DUSK_LITE.slow;
+  const want = DUSK.liteOn ? avg >= DUSK_LITE.fast : avg > DUSK_LITE.slow || (avg > DUSK_LITE.floor && W.day > 0 && avg > DUSK_LITE.rise * W.day);
   if (want === DUSK.liteOn) { if (now - DUSK.liteT > 60) DUSK.liteBack = 1; return; }
   DUSK.liteBack = now - DUSK.liteT < 20 ? Math.min(8, DUSK.liteBack * 2) : 1;
   DUSK.liteOn = want; DUSK.liteT = now;
@@ -268,19 +281,50 @@ function duskSunLine(ctx, dir) {
 }
 
 /**
- * Fill the part of the screen where a duskSunLine gradient is between stops t0 and t1 (0 the sun's side, 1 the far
- * side), and no more: on a phone drawing without the graphics chip every full-screen pass counts.
+ * The part of the screen where a duskSunLine gradient is between stops t0 and t1 (0 the sun's side, 1 the far side), as
+ * [x0, x1] (px): a pass is drawn there and no more, as on a phone drawing without the graphics chip every full-screen
+ * pass counts.
  */
-function duskFillSpan(ctx, dir, t0, t1) {
+function duskSpan(dir, t0, t1) {
   const L = 0.62 * Math.max(R.w, R.h), m = R.h * 0.16, at = (t) => R.w / 2 + dir * 0.97 * L * (2 * t - 1);
-  const x0 = clamp(Math.min(at(t0), at(t1)) - m, 0, R.w), x1 = clamp(Math.max(at(t0), at(t1)) + m, 0, R.w);
-  if (x1 > x0) ctx.fillRect(x0, 0, x1 - x0, R.h);
+  return [clamp(Math.min(at(t0), at(t1)) - m, 0, R.w), clamp(Math.max(at(t0), at(t1)) + m, 0, R.w)];
 }
 
-/** Draw a map-sized image (a few pixels a tile) over the map, only the part of it in view. */
-function duskMapImage(ctx, img, ox, oy, z) {
+/**
+ * Lay gradient g over the screen between x0 and x1 (px, the whole height), in ctx's blend and alpha as they are set.
+ * The gradient is painted into a small canvas a quarter of the canvas's size each way (DUSK_Q; one per `name`, kept)
+ * and that is laid over unsmoothed: without the graphics chip a gradient filling the screen costs twice a flat colour,
+ * and the grade's gradients are so gentle that four pixels apart they differ by under a shade (Nov 30 2026). The same
+ * picture to the eye at about half the cost a pass.
+ */
+const DUSK_Q = 4;
+function duskPaint(ctx, name, g, x0, x1) {
+  if (x1 <= x0 || ctx.globalAlpha < 0.004) return; // (as the sunset comes in and fades out: too faint to show)
+  const T = ctx.getTransform ? ctx.getTransform() : null, c = ctx.canvas;
+  if (!T || T.b || T.c || !c) { ctx.fillStyle = g; ctx.fillRect(x0, 0, x1 - x0, R.h); return; }
+  const q = DUSK_Q, w = Math.ceil(c.width / q), h = Math.ceil(c.height / q), P = DUSK.gc || (DUSK.gc = {});
+  const cv = P[name] || (P[name] = document.createElement('canvas'));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  // the span in the small canvas's pixels, whole ones (so each lands on whole pixels of the canvas)
+  const sx0 = clamp(Math.floor((T.a * x0 + T.e) / q), 0, w), sx1 = clamp(Math.ceil((T.a * x1 + T.e) / q), 0, w);
+  if (sx1 <= sx0) return;
+  const x = cv.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(sx0, 0, sx1 - sx0, h);
+  x.setTransform(T.a / q, 0, 0, T.d / q, T.e / q, T.f / q);
+  x.fillStyle = g;
+  x.fillRect(x0, -1, x1 - x0, R.h + 2);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, sx0, 0, sx1 - sx0, h, sx0 * q, 0, (sx1 - sx0) * q, h * q);
+  ctx.restore();
+}
+
+/** Draw a map-sized image (a few pixels a tile) over the map, only the part of it in view (a view vw × vh px). */
+function duskMapImage(ctx, img, ox, oy, z, vw = R.w, vh = R.h) {
   const k = img.width / S.W, i0 = clamp(Math.floor(-ox / z) - 1, 0, S.W), j0 = clamp(Math.floor(-oy / z) - 1, 0, S.H);
-  const i1 = clamp(Math.ceil((R.w - ox) / z) + 1, 0, S.W), j1 = clamp(Math.ceil((R.h - oy) / z) + 1, 0, S.H);
+  const i1 = clamp(Math.ceil((vw - ox) / z) + 1, 0, S.W), j1 = clamp(Math.ceil((vh - oy) / z) + 1, 0, S.H);
   if (i1 <= i0 || j1 <= j0) return;
   ctx.drawImage(img, i0 * k, j0 * k, (i1 - i0) * k, (j1 - j0) * k, ox + i0 * z, oy + j0 * z, (i1 - i0) * z, (j1 - j0) * z);
 }
@@ -337,8 +381,7 @@ function duskLiteGround(ctx, D, a) {
   g.addColorStop(1, duskRgb(duskMixRgb(P.shade, [0, 0, 0], 0.3 + 0.15 * D.h)));
   ctx.globalCompositeOperation = 'soft-light';
   ctx.globalAlpha = Math.min(1, a * (0.95 - 0.2 * duskSmooth(0.3, 0.6, D.h)));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, R.w, R.h);
+  duskPaint(ctx, 'lite', g, 0, R.w);
 }
 
 /** The full grade over the ground, at strength a: the long light in soft light, the sun's burn, the long shade. */
@@ -352,8 +395,7 @@ function duskFullGround(ctx, D, a) {
   g.addColorStop(1, duskRgb(P.shade));
   ctx.globalCompositeOperation = 'soft-light';
   ctx.globalAlpha = Math.min(1, a * (0.75 - 0.3 * duskSmooth(0.3, 0.6, D.h))); // (the evening's own light is warm already)
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, R.w, R.h);
+  duskPaint(ctx, 'light', g, 0, R.w);
   // The low sun's glow on its side: the lit faces of the land burn warm (colour dodge brightens the lights, not the darks).
   g = duskSunLine(ctx, D.dir);
   g.addColorStop(0, duskRgb(duskMixRgb([0, 0, 0], duskDeep(P.sun), 0.42)));
@@ -361,8 +403,7 @@ function duskFullGround(ctx, D, a) {
   g.addColorStop(0.75, 'rgb(0,0,0)');
   ctx.globalCompositeOperation = 'color-dodge';
   ctx.globalAlpha = a * 0.7 * (1 - 0.6 * duskSmooth(0.65, 1, D.h));
-  ctx.fillStyle = g;
-  duskFillSpan(ctx, D.dir, 0, 0.75);
+  duskPaint(ctx, 'burn', g, ...duskSpan(D.dir, 0, 0.75));
   // The long shade: the far side falls into it, deepening toward violet as the sun goes.
   g = duskSunLine(ctx, D.dir);
   g.addColorStop(0, 'rgba(255,255,255,0)');
@@ -370,8 +411,7 @@ function duskFullGround(ctx, D, a) {
   g.addColorStop(1, duskRgb(P.shade));
   ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = a * (0.35 + 0.2 * D.h);
-  ctx.fillStyle = g;
-  duskFillSpan(ctx, D.dir, 0.35, 1);
+  duskPaint(ctx, 'shade', g, ...duskSpan(D.dir, 0.35, 1));
 }
 
 /**
@@ -548,8 +588,7 @@ function duskSky(ctx, ox, oy, z) {
     g.addColorStop(0.6, 'rgb(128,128,128)');
     ctx.globalCompositeOperation = 'soft-light';
     ctx.globalAlpha = Math.min(1, a * 0.42 * D.k * L);
-    ctx.fillStyle = g;
-    duskFillSpan(ctx, D.dir, 0, 0.6);
+    duskPaint(ctx, 'skylite', g, ...duskSpan(D.dir, 0, 0.6));
   }
   if (D.B.terminator && D.line != null) {
     // Argos: what stands on the night side of the terminator goes into its shadow too (a little: it has its own lights).
@@ -577,8 +616,7 @@ function duskGlare(ctx, D, a) {
   g.addColorStop(0, duskRgb(P.sun, 0.7)); g.addColorStop(0.45, duskRgb(P.sun, 0.18)); g.addColorStop(1, duskRgb(P.sun, 0));
   ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = a * 0.19 * (1 - 0.5 * duskSmooth(0.7, 1, D.h)); // (0.26 till Nov 21: a bit much)
-  ctx.fillStyle = g;
-  if (D.dir > 0) ctx.fillRect(0, 0, Math.min(R.w, sx + rr * 0.8), R.h); else ctx.fillRect(Math.max(0, sx - rr * 0.8), 0, R.w, R.h); // (beyond, it has faded)
+  if (D.dir > 0) duskPaint(ctx, 'glare', g, 0, Math.min(R.w, sx + rr * 0.8)); else duskPaint(ctx, 'glare', g, Math.max(0, sx - rr * 0.8), R.w); // (beyond, it has faded)
 }
 
 /**
@@ -704,7 +742,7 @@ function duskWake() {
  * all round its edge, so the picture comes out the same to the pixel. Each building's silhouette is drawn cut to the box
  * round its shadow (its canvas is mostly empty), and one whose shadow is off the screen isn't drawn.
  */
-const DUSK_SIL = { z: 40, n: 8, blk: 16, all: 0.6, most: 48 }; // the silhouettes' scale (px a tile) and canvas (tiles); the layer's blocks (px), past what share of them in shadow it's all laid over at once, and at most how many rectangles
+const DUSK_SIL = { z: 40, n: 8, blk: 16, all: 0.6, most: 48, pad: 0.12, lenStep: 0.02 }; // the silhouettes' scale (px a tile) and canvas (tiles); the layer's blocks (px), past what share of them in shadow it's all laid over at once, and at most how many rectangles; how much more than the screen the layer covers (a share of its longer side) and the steps its shadows lengthen in (a building's height)
 
 /** A building's silhouette (its art in one flat colour), made once per type and team: { c, bx, by, ink } or null. */
 function duskSilhouette(e) {
@@ -744,7 +782,13 @@ function duskInk(g, w, h) {
   return x1 < 0 ? [0, 0, 0, 0] : [x0, y0, x1 + 1, y1 + 1];
 }
 
-/** Draw the long shadows of the buildings among the frame's items (before they are drawn). */
+/**
+ * Draw the long shadows of the buildings among the frame's items (before they are drawn). The layer is kept from frame
+ * to frame (DUSK.castC) and made again only when what it shows changes: the buildings in view, the plants, the zoom,
+ * the screen, the shadows' length (in steps of DUSK_SIL.lenStep, under a pixel at any zoom) or their colour. It covers
+ * the screen and DUSK_SIL.pad of it more on every side, so while the camera pans less than that it is only laid over
+ * where it now falls. (Made every frame, it was a third of the sunset's cost without the graphics chip, Nov 30 2026.)
+ */
 function duskCastShadows(ctx, ox, oy, z, items) {
   const D = DUSK.st;
   if (!D || D.saver || D.B.terminator) return;
@@ -752,23 +796,47 @@ function duskCastShadows(ctx, ox, oy, z, items) {
   if (k < 0.03) return;
   // how long: from half again a building's height in the golden hour to four times it as the sun sets (then fading
   // out as the light goes: env)
-  const len = (0.7 + 3.3 * duskSmooth(0.05, 0.85, D.h)) * D.dir, sq = 0.34, sc = z / DUSK_SIL.z;
-  const col = duskMixRgb([16, 10, 24], duskDeep(D.pal.shade), 0.25);
+  const lenStep = DUSK_SIL.lenStep, len = Math.round((0.7 + 3.3 * duskSmooth(0.05, 0.85, D.h)) / lenStep) * lenStep * D.dir;
+  const col = duskMixRgb([16, 10, 24], duskDeep(D.pal.shade), 0.25).map((v) => Math.round(v));
+  const Sl = DUSK.sil, plants = Sl && Sl.ready && Sl.of === S ? Sl : null;
+  // what the layer shows, but for where the camera is
+  let sig = 0;
+  for (const e of items) if (e.ent === 'b' && !e.dead && e.built) sig = (Math.imul(sig, 31) + e.id * 7 + e.x * 131 + e.y * 977 + e.owner + e.type.charCodeAt(0) * 13 + e.type.length) | 0;
+  const C = DUSK.cast || {}, key = [z, R.w, R.h, len, col.join(), sig, plants ? plants.ver || 0 : -1, C.ver, S.W].join('|');
+  let K = DUSK.castC;
+  const pad = Math.round(DUSK_SIL.pad * Math.max(R.w, R.h) / 3) * 3; // (whole layer pixels: the layer is a third of the screen's size)
+  if (!K || K.key !== key || K.of !== S || Math.abs(ox - K.ox) > pad || Math.abs(oy - K.oy) > pad) K = duskCastLayer(ox, oy, z, items, len, col, plants, pad, key);
+  if (!K || !K.any) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(0.42, 0.46 * k) * (1 - 0.35 * duskSmooth(0.7, 1, D.h));
+  ctx.imageSmoothingEnabled = true;
+  duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad);
+  ctx.restore();
+}
+
+/**
+ * Make the long shadows' layer (duskCastShadows) for the camera at (ox, oy): the screen and `pad` px more on each side,
+ * at a third of its size (the shadows are soft, and it's quick), with the blocks the shadows reach marked. Kept in
+ * DUSK.castC and returned.
+ */
+function duskCastLayer(ox, oy, z, items, len, col, Sl, pad, key) {
+  const sq = 0.34, sc = z / DUSK_SIL.z, VW = R.w + 2 * pad, VH = R.h + 2 * pad;
+  const vx = ox + pad, vy = oy + pad; // (the camera in the layer's own screen: the real one, `pad` px in from its corner)
   // drawn into one layer first, so where shadows cross they don't double up
-  const L = DUSK.castLayer || (DUSK.castLayer = document.createElement('canvas'));
-  const q = 1 / 3, W = Math.ceil(R.w * q), H = Math.ceil(R.h * q); // (a third of the screen's size: the shadows are soft, and it's quick)
+  const prev = DUSK.castC, L = (prev && prev.c) || document.createElement('canvas');
+  const q = 1 / 3, W = Math.ceil(VW * q), H = Math.ceil(VH * q);
   if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
   const g = L.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-  // The blocks of the layer the shadows reach, marked from what's drawn (screen px), with 3 px of the layer more all
-  // round for its smoothing.
-  const B = DUSK_SIL.blk, bw = Math.ceil(W / B), bh = Math.ceil(H / B), kx = W / R.w / B, ky = H / R.h / B, soft = 3 * R.w / W;
-  let M = DUSK.castBlocks;
-  if (!M || M.length !== bw * bh) M = DUSK.castBlocks = new Uint8Array(bw * bh);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+  // The blocks of the layer the shadows reach, marked from what's drawn (the layer's screen px), with 3 px of the layer
+  // more all round for its smoothing.
+  const B = DUSK_SIL.blk, bw = Math.ceil(W / B), bh = Math.ceil(H / B), kx = q / B, ky = q / B, soft = 3 / q;
+  let M = prev && prev.M;
+  if (!M || M.length !== bw * bh) M = new Uint8Array(bw * bh);
   else M.fill(0);
-  const mark = (x0, y0, x1, y1, pad) => {
-    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    if (x1 < 0 || y1 < 0 || x0 > R.w || y0 > R.h) return;
+  const mark = (x0, y0, x1, y1, pd) => {
+    x0 -= pd; y0 -= pd; x1 += pd; y1 += pd;
+    if (x1 < 0 || y1 < 0 || x0 > VW || y0 > VH) return;
     const i0 = Math.max(0, Math.floor(x0 * kx)), i1 = Math.min(bw - 1, Math.floor(x1 * kx));
     const j0 = Math.max(0, Math.floor(y0 * ky)), j1 = Math.min(bh - 1, Math.floor(y1 * ky));
     for (let j = j0; j <= j1; j++) M.fill(1, j * bw + i0, j * bw + i1 + 1);
@@ -776,25 +844,24 @@ function duskCastShadows(ctx, ox, oy, z, items) {
   let any = false;
   // The plants' shadows: their silhouettes (duskSilBake: the whole map's plants, made once) smeared along the light, a
   // tree's shadow about a tile long at sunset.
-  const Sl = DUSK.sil;
-  if (Sl && Sl.ready && Sl.of === S) {
+  if (Sl) {
     const n = 3, pl = 0.5 * len / 2.2; // (a tree is lower than most buildings, and its crown starts off the ground: 1.2 tiles at most)
     g.setTransform(q, 0, 0, q, 0, 0);
-    for (let k = 1; k <= n; k++) duskMapImage(g, Sl.c, ox + pl * z * k / n, oy + Math.abs(pl) * 0.22 * z * k / n, z);
+    for (let k = 1; k <= n; k++) duskMapImage(g, Sl.c, vx + pl * z * k / n, vy + Math.abs(pl) * 0.22 * z * k / n, z, VW, VH);
     any = true;
     // where: the tiles with a plant in the map, their shadows falling up to pl tiles along the light (and two of the
     // map's pixels more round them, for its smoothing)
-    const O = Sl.occ, dx = pl * z, dy = Math.abs(pl) * 0.22 * z, pad = soft + 2 * z * S.W / Sl.c.width;
+    const O = Sl.occ, dx = pl * z, dy = Math.abs(pl) * 0.22 * z, pd = soft + 2 * z * S.W / Sl.c.width;
     if (O) {
-      const i0 = clamp(Math.floor((-ox - Math.max(0, dx) - pad) / z) - 1, 0, S.W - 1), i1 = clamp(Math.ceil((R.w - ox - Math.min(0, dx) + pad) / z), 0, S.W - 1);
-      const j0 = clamp(Math.floor((-oy - dy - pad) / z) - 1, 0, S.H - 1), j1 = clamp(Math.ceil((R.h - oy + pad) / z), 0, S.H - 1);
+      const i0 = clamp(Math.floor((-vx - Math.max(0, dx) - pd) / z) - 1, 0, S.W - 1), i1 = clamp(Math.ceil((VW - vx - Math.min(0, dx) + pd) / z), 0, S.W - 1);
+      const j0 = clamp(Math.floor((-vy - dy - pd) / z) - 1, 0, S.H - 1), j1 = clamp(Math.ceil((VH - vy + pd) / z), 0, S.H - 1);
       for (let j = j0; j <= j1; j++) {
         let run = -1;
         for (let i = i0; i <= i1 + 1; i++) {
           const on = i <= i1 && O[j * S.W + i];
           if (on && run < 0) run = i;
           else if (!on && run >= 0) {
-            mark(ox + run * z + Math.min(0, dx), oy + j * z, ox + i * z + Math.max(0, dx), oy + (j + 1) * z + dy, pad);
+            mark(vx + run * z + Math.min(0, dx), vy + j * z, vx + i * z + Math.max(0, dx), vy + (j + 1) * z + dy, pd);
             run = -1;
           }
         }
@@ -806,12 +873,12 @@ function duskCastShadows(ctx, ox, oy, z, items) {
     const S0 = duskSilhouette(e);
     if (!S0) continue;
     const c0 = BDEFS[e.type].long || BDEFS[e.type].foot ? bCentre(e) : null;
-    const cx = ox + (c0 ? c0.x : e.x + 0.5) * z, cy = oy + (c0 ? c0.y : e.y + 0.5) * z;
+    const cx = vx + (c0 ? c0.x : e.x + 0.5) * z, cy = vy + (c0 ? c0.y : e.y + 0.5) * z;
     // where its shadow falls on the screen: the part of the silhouette drawn in, sheared (x = cx + u - len v, y = cy + sq v)
     const I = S0.ink, u0 = (I[0] - S0.bx) * sc, u1 = (I[2] - S0.bx) * sc, v0 = (I[1] - S0.by) * sc, v1 = (I[3] - S0.by) * sc;
     if (u1 <= u0) continue; // (nothing in it)
     const x0 = cx + Math.min(u0 - len * v0, u0 - len * v1), x1 = cx + Math.max(u1 - len * v0, u1 - len * v1), y0 = cy + sq * v0, y1 = cy + sq * v1;
-    if (x1 + soft < 0 || x0 - soft > R.w || y1 + soft < 0 || y0 - soft > R.h) continue; // (off the screen)
+    if (x1 + soft < 0 || x0 - soft > VW || y1 + soft < 0 || y0 - soft > VH) continue; // (off the layer)
     mark(x0, y0, x1, y1, soft);
     // the art's ground line stays put, its height laid along the light; cut to the box round its shadow (2 px of the
     // layer more round it: the shadow itself reaches a quarter of one past), as the silhouette's canvas is mostly
@@ -825,16 +892,13 @@ function duskCastShadows(ctx, ox, oy, z, items) {
     g.restore();
     any = true;
   }
-  if (!any) return;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = duskRgb(col); g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'source-over';
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.42, 0.46 * k) * (1 - 0.35 * duskSmooth(0.7, 1, D.h));
-  ctx.imageSmoothingEnabled = true;
-  duskBlitBlocks(ctx, L, M, bw, bh, B);
-  ctx.restore();
+  if (any) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = duskRgb(col); g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+  }
+  return (DUSK.castC = { c: L, M, bw, bh, ox, oy, key, of: S, any });
 }
 
 /**
@@ -843,11 +907,11 @@ function duskCastShadows(ctx, ox, oy, z, items) {
  * the smoothing does, so a rectangle's edge runs through clear layer and what's outside them all is clear. Most of it
  * marked, or too many patches: all of it at once.
  */
-function duskBlitBlocks(ctx, L, M, bw, bh, B) {
+function duskBlitBlocks(ctx, L, M, bw, bh, B, sx, sy) {
   let n = 0;
   for (let i = 0; i < M.length; i++) n += M[i];
   if (!n) return;
-  const all = () => ctx.drawImage(L, 0, 0, R.w, R.h);
+  const all = () => ctx.drawImage(L, sx, sy, L.width * 3, L.height * 3);
   if (n > DUSK_SIL.all * M.length) { all(); return; }
   // the patches (blocks touching, corners too), each as [i0, j0, i1, j1] (blocks, i1 and j1 past it)
   const seen = new Uint8Array(M.length), stack = [];
@@ -886,10 +950,10 @@ function duskBlitBlocks(ctx, L, M, bw, bh, B) {
   // each the whole layer drawn as ever, clipped to the rectangle (in whole pixels of the screen: a plain cut, cheap, and
   // the picture inside comes out exactly as before; drawn as a part of the layer, the screens whose size isn't a
   // multiple of three came out a row out here and there)
-  const kx = R.w / L.width * B, ky = R.h / L.height * B, T = ctx.getTransform ? ctx.getTransform() : null;
+  const kx = 3 * B, ky = 3 * B, T = ctx.getTransform ? ctx.getTransform() : null;
   if (!T || T.b || T.c) { all(); return; }
   for (const b of boxes) {
-    const x0 = Math.floor(T.a * b[0] * kx + T.e), x1 = Math.ceil(T.a * b[2] * kx + T.e), y0 = Math.floor(T.d * b[1] * ky + T.f), y1 = Math.ceil(T.d * b[3] * ky + T.f);
+    const x0 = Math.floor(T.a * (sx + b[0] * kx) + T.e), x1 = Math.ceil(T.a * (sx + b[2] * kx) + T.e), y0 = Math.floor(T.d * (sy + b[1] * ky) + T.f), y1 = Math.ceil(T.d * (sy + b[3] * ky) + T.f);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
@@ -962,7 +1026,7 @@ function duskSilBake(D) {
   // A few rows a frame, more while the sun is going down.
   const t0 = performance.now(), budget = D ? 6 : 2.5;
   while (L.row < S.H && performance.now() - t0 < budget) { drawPlants(L.ctx, 0, L.row, S.W - 1, Math.min(S.H - 1, L.row + 3)); L.row += 4; }
-  if (L.row >= S.H) { duskSilInk(L, 0, 0, S.W, S.H); duskSilOcc(L); L.ready = true; }
+  if (L.row >= S.H) { duskSilInk(L, 0, 0, S.W, S.H); duskSilOcc(L); L.ready = true; L.ver = (L.ver || 0) + 1; }
 }
 /**
  * Which tiles have a plant drawn in them in the silhouette map, read back once it's made, into L.occ (1 where one is):
@@ -1005,6 +1069,7 @@ function duskSilTiles(i0, j0, i1, j1) {
   x.restore();
   if (!L.ready) return;
   duskSilInk(L, i0, j0, w, h);
+  L.ver = (L.ver || 0) + 1; // (the long shadows' layer is made again: duskCastShadows)
   // (where a plant may be now: each with one, and its crown into the tiles round it and above; not read back)
   const O = L.occ;
   if (O) {

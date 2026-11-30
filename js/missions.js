@@ -870,7 +870,7 @@ const MISSIONS = [
     intro: [
       'Zoom out to see both concrete strips and the survey depot. Drag north along the <b>eastern strip</b> with Express to mark both lanes.',
       'Join both ends to the service road on the east. Close the gap beside each short road stub with <b>Roads</b> to make the ramps.',
-      'A stocked <b>Roadworks</b> and its Paver are ready at the south end. Keep the ordinary service road for Haulers.',
+      'A stocked <b>Roadworks</b> and its Paver are ready at the south end. Keep the ordinary service road for Haulers and Workers: they only cross Express lanes, never travel along them.',
       'Freight Trucks reach 4½ times off-road speed on Express. Sign gantries rise along the straight pair.',
       'Survey depot reception board lit. Destinations pending.',
     ],

@@ -85,14 +85,17 @@ nothing is washed pale), a colour-dodge glow brightens the lit side's light tone
 over everything standing goes a lighter soft-light grade and the low sun's glare.
 
 **The light dusk grade (Auto only).** On a slow device those full-screen blends cost about 25 ms a frame. On Graphics
-Auto, when frames at dusk or dawn average over 33 ms across 2 s, `duskWatch` brings in a lighter grade, faded across in
+Auto, when frames at dusk or dawn average over 33 ms across a second (or 1.4 times the day's, from 22 ms), or from the
+start of the sunset where the day's frames already take 20 ms, `duskWatch` brings in a lighter grade, faded across in
 1.5 s: one soft-light pass over the ground with the same three colours along the sun line (the `sun` made deeper and a
 touch brighter on the sun's side for the colour dodge's burn, the `tint` across the middle, the `shade` darkened beyond
 for the multiply), no heat shimmer, and over everything standing one soft-light gradient from the `sun` into the `tint`
 on the sun's half of the screen in place of the tint and the glare. Glints, haze, silhouettes, the Ring and motes stay.
 It goes back to the full grade under 20 ms, a change at most every 6 s (longer after one undone at once). High and
 Ultra always draw the full grade; Saver keeps its one flat pass. A new palette must read in both: check a biome's dusk
-with `DUSK.liteOn = true; DUSK.lite = 1` too (`DUSK_LITE` holds the numbers).
+with `DUSK.liteOn = true; DUSK.lite = 1` too (`DUSK_LITE` holds the numbers). The grade's gradients are drawn from a
+canvas a quarter of the screen's size, unsmoothed (`duskPaint`): keep them gentle (a step of a shade or more across
+four pixels would show as blocks).
 
 The rules a new biome's palette
 should keep (`DUSK_BIOMES`: three stops, `sun`, `tint`, `shade`, for golden hour, fire and violet):

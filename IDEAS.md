@@ -1034,6 +1034,12 @@ heat shimmer, one soft-light gradient on the sun's half for the sky's tint and g
   height of the dusk on the Rust). Fine by eye; the owner may want it closer.
 - What's left at dusk is mostly not the grade: the long shadows and the evening's re-lit art. A lighter set of those
   for slow devices would be the next step if dusk still drags.
+- Nov 30 2026 (the owner's Colony save lagged at every dusk): Auto now also changes over when dusk frames run 1.4 times
+  the day's, after 1 s, and starts every sunset light where the day already takes 20 ms; the gradients are drawn from a
+  quarter-size canvas and the long shadows' layer is kept between frames. Measured headless (software drawing) on that
+  save: see the commit. Still open: High and Ultra keep the full grade by design, at about 2.5 to 3 times a day frame
+  without the graphics chip; and the evening's lights (night pools, the re-lit sets) cost as much again as the sunset
+  itself from 6:30 to 8:30 of the day, light grade or not.
 
 ## Economy balance audit to-do
 

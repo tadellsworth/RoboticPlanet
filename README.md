@@ -1693,6 +1693,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Road Trains 5.5× (2× asphalt), Freight Trucks and Tankers 4.5×, warbots and the Paver at asphalt speed; Haulers,
   Workers, Agribots and Crawlers never drive along one: `findPath` (`opts.lane`, from `routeOpts`) lets a barred bot
   step onto a lane only across its direction (an overpass, a ramp), never along it, so keep an ordinary road for them.
+  The Express tool says so (its banner, and after a drag over your own roads how many it takes from them), as does a
+  lane's panel, and once a game, when the colony's first lane is surfaced, a message (`expressFootLine` in js/ui.js;
+  `S.lore`, so not in `hashState`): the owner, Nov 30 2026, laid a pair over the only road north and took the Workers
+  walking the open ground beside it for a highway slower than walking.
   Wear as asphalt (same counters, slows past half, resurfaced at `REPAVE_AT`, 1 Asphalt); worn through it drops to
   asphalt, lights out (`wearRoad`). The step across between a pair's two carriageways (two one-way tiles side by side, same axis) is no junction
   (`sideLane` in `js/world.js`, Nov 21 2026: before, every tile of a two-way lane slowed traffic as a junction). An
@@ -5261,8 +5265,10 @@ pause menu's line under the button says so, as does the new-game Rules' Always n
   it. Two passes: `duskGround` after `todGradeGround` (under the buildings, so team colours keep their light) and
   `duskSky` after the sky's beacons (lighter, and fainter zoomed far in). Graphics Saver keeps just the colour grade;
   with reduce motion nothing drifts or twinkles. **The light grade, Auto only** (`duskWatch`, called with each frame's
-  ms from main.js; `DUSK_LITE`): while a dusk or dawn shows, frames are averaged over `win` (2) s; over `slow` (33 ms)
-  the light grade is wanted, under `fast` (20 ms) the full one again, a change at most every `dwell` (6) s (doubled, up
+  ms from main.js; `DUSK_LITE`): while a dusk or dawn shows, frames are averaged over `win` (1) s; over `slow` (33 ms),
+  or over `rise` (1.4) times the day's frames and `floor` (22 ms), the light grade is wanted, under `fast` (20 ms) the
+  full one again; the day's frames are kept as a running average (`DUSK.lw.day`), and from `pre` (20 ms) the next dusk
+  or dawn starts on the light grade (Nov 30 2026: the owner's game lagged at every dusk while Auto waited to change), a change at most every `dwell` (6) s (doubled, up
   to 8 times, when the last change was undone within 20 s), faded over `fade` (1.5) s (`DUSK.lite`, `D.lite`). Light:
   one soft-light pass over the ground (`duskLiteGround`) in place of the soft light, colour dodge and multiply
   (`duskFullGround`), no heat shimmer, and over everything standing one soft-light gradient on the sun's half in place
@@ -5270,6 +5276,14 @@ pause menu's line under the button says so, as does the new-game Rules' Always n
   (headless Chrome, software drawing, a 22-minute 2-colony save, the median frame drawn through to its pixels): desktop
   1600x900 at z47, day 23 ms, dusk 65-70 ms full, 45-55 ms light; phone 390x844 with touch at z35, day 18 ms, dusk
   60-68 ms full, 41-52 ms light.
+  **Cheaper passes** (Nov 30 2026, the owner's 15-minute Colony save at 1920x1080, z20): the grade's gradients (the
+  ground's three, the light grade's two, the glare) are painted into a canvas a quarter of the screen's size each way
+  and laid over unsmoothed (`duskPaint`, `DUSK_Q`): without the graphics chip a gradient filling the screen cost twice
+  a flat colour, and four pixels apart these differ by under a shade (screenshots before and after differ by half a
+  shade on average). The long shadows' layer (`duskCastLayer`) is kept from frame to frame (`DUSK.castC`), made again
+  only when the buildings in view, the plants, the zoom, the screen, the shadows' length (steps of `lenStep`, 0.02 of a
+  building's height) or colour change, and covers `pad` (12%) more than the screen each side, so a pan within that only
+  lays it over where it now falls. A pass too faint to show (alpha under 0.004) isn't drawn.
 Ground light follows each structure’s footprint. Mass Drivers and Catchers have local status lights, and the checked megastructures and newer ground units have lights attached to their own art. Express gantries light their two lanes independently.
 
 - Every building and robot has a re-lit set (lit windows, beacons and team-colour glows; headlights on everything that

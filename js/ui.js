@@ -4120,7 +4120,7 @@ function importSaveFile(file) {
  * device's save, with the one it replaces kept as the backup. False (nothing changed) if it can't be read or started.
  * (Also how a cloud save loads: js/cloud.js.)
  */
-function loadSaveText(text, welcome) {
+function loadSaveText(text, welcome = 'Save loaded. Welcome back.') {
   let json = String(text || '');
   const prev = S;
   try {
@@ -7574,7 +7574,10 @@ function paintBanner(lead) {
   if (pave) { showRoadBanner(UI.paveTook ? 'The drag took rival roads outside their land: marked for asphalt, they\'re yours now.' : undefined, UI.paveTook || undefined); return; }
   if (UI.roadMode === 'express') {
     const n = UI.xpath ? UI.xpath.length : 0;
+    let upg = 0; // (ordinary roads of yours the drag turns into lanes: the light bots lose them)
+    for (const [t] of UI.draft.express) if (S.road[t] && S.pave[t] < 3 && S.paveMark[t] !== 2) upg++;
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
+      upg ? `${upg} tile${upg === 1 ? ' is' : 's are'} road now: as lanes, Workers, Haulers and Agribots can only cross ${upg === 1 ? 'it' : 'them'}. Keep an ordinary road beside the lanes for them, or they walk the open ground.` : '',
       UI.paintCrossLane ? 'Lanes never cross each other: the drag skipped another lane.' : '',
       UI.paintSkipped ? 'The drag skipped tiles it can\'t lay on: resources, or a rival\'s roads or ground.' : '',
       UI.paintShared ? 'Where a rival planned road first, yours is planned as plain road: whoever builds it first has it.' : '',
@@ -7860,7 +7863,7 @@ function showRoadBanner(problem, info) {
   } else if (mode === 'express' && draftEmpty()) {
     let works = 0;
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.type === 'roadworks') works++;
-    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
+    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). It's for <b>trucks</b>: Workers, Haulers and Agribots only cross it, so keep an ordinary road beside it for them. <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
       (works ? '' : ' <span class="err">Build a Roadworks: its Paver lays the surface.</span>');
     how = expressHow();
   } else if (mode === 'clear') {
@@ -10009,7 +10012,7 @@ function refreshRoadSheet(t) {
   const speed = lane ? expressSpeed(BOTS.truck, S.wear[t]) : asphalt ? asphaltSpeed(S.wear[t]) : PAVE[1].speed;
   $('sh-dyn').innerHTML = (S.over[t] ? '<div class="kv"><span>Overpass</span><span>Straight through only, no turning</span></div>'
       : S.lights[t] ? '<div class="kv"><span>Traffic light</span><span>One way across at a time</span></div>' : '') +
-    `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Haulers never drive along it)` : ''}</span></div>` +
+    `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Workers, Haulers and Agribots never travel along it, only across)` : ''}</span></div>` +
     (asphalt ? `<div class="kv"><span>Wear</span><span>${w}%${S.wear[t] >= REPAVE_AT ? ' (due for resurfacing)' : ''}</span></div>
       <div class="bar"><div style="width:${w}%;background:${w >= 75 ? '#ff4d4d' : w >= 50 ? '#ffb347' : '#7ee08a'}"></div></div>` : '') +
     (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land: mark it for asphalt and it becomes yours (their mark on it goes), for your Roadworks to pave. Roads on a rival's own land stay theirs.</p>` : '') +
@@ -10911,6 +10914,8 @@ function goToAlert(x, y) {
 }
 
 function toast(text, kind, x, y) {
+  if (text == null || text === '') return; // (nothing to say: a message posted without its words)
+  text = String(text);
   const box = $('toasts'), where = x !== undefined && (x || y);
   if (UI.inGame && S) {
     const last = UI.msgLog[UI.msgLog.length - 1];
@@ -11024,6 +11029,19 @@ function briefingTick() {
  * The narrator at the first nightfall (the street lights come on), once a game, in the first day of it (so a game
  * loaded later, or caught up after a resync, never says it again); not with the day/night cycle off.
  */
+/**
+ * Once a game (not in a mission: Arterial says it), when the first Express lane is surfaced: who uses it. The owner,
+ * Nov 30 2026, saw Workers walking the open ground beside a new highway and took the lanes for slower than walking.
+ */
+function expressFootLine() {
+  if (S.mission || UI.watch || topPave() < 3 || (S.lore && S.lore['xfoot.' + ME] !== undefined)) return;
+  for (let t = 0; t < S.W * S.H; t++) {
+    if (S.pave[t] !== 3 || !S.road[t] || wayOwner(t) !== ME) continue;
+    if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains speed along it. Workers, Haulers and Agribots only cross it, so they keep to your ordinary roads or walk the open ground beside it.', t % S.W, (t / S.W) | 0, 'info');
+    return;
+  }
+}
+
 function nightfallLine() {
   if (TOD.over != null) return; // (photo mode's time of day is only for the picture)
   if (S.mission || S.time < 30 || S.time > 720 || !todEnabled() || (S.lore && S.lore['n.night.' + ME] !== undefined)) return;
@@ -11080,7 +11098,7 @@ function uiTick(dt) {
   }
   updateMapTip();
   UI.hudT -= dt;
-  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
+  if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();
 }
