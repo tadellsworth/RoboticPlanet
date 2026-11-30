@@ -456,9 +456,14 @@ Calls, with the owner's answers (Nov 29 2026):
   quonset Hangar, which reads too much like the Foundry. It is installed (`renderer/b/barracks.js` v=c, ART_GUIDE
   Batch 47), and the Field Manual has its picture.
 
-## Accounts: progress across devices (proposal, saved for later by the owner, Nov 29 2026)
+## Accounts: progress across devices (proposal; owner, Nov 30 2026: build it after Containers phase 1)
 
-Not built. The proposal, kept so it can be picked up later:
+Not built yet. **The owner's Google setup is done** (Nov 29 2026): project Terrafall, consent screen in Testing (the
+owner as test user), a Web application OAuth client with origins https://terrafall.app, https://www.terrafall.app and
+http://localhost:8765. Client ID (public, safe in code):
+`108641087540-22v6g1t3jd0dd30dkpdtj3a5sem12if4.apps.googleusercontent.com`. No client secret is used (sign-in in the
+browser with Google Identity Services; the relay verifies the ID token). Storage: reuse the relay's existing Saves
+Durable Object rather than a new R2 bucket or D1 database, so the owner only redeploys the relay. The proposal:
 - **Sign in with Google** (Google Identity Services button on the main menu). The game sends Google's ID token to the
   existing Cloudflare Worker (the multiplayer and feedback relay), which verifies it and keys the player by Google's
   account id. No passwords, no second backend.
