@@ -372,6 +372,8 @@ function tfFreshGround(ctx, t, F, x, y, z, f, ox, oy) {
 
 /** The ground of one Earthworks site at (x, y), z px a tile: the job's look at its progress. */
 function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
+  // (Stage 4's earthworks draw their own ground, js/terraform4.js: first, as they keep no work direction in tfInfo.)
+  if (typeof t4SiteGround === 'function' && (EW.kinds[b.tf.k] || b.tf.k === 'ewfix' || b.tf.k === 'cave')) { t4SiteGround(ctx, b, x, y, z); return; }
   const J = b.tf, k = clamp(b.progress || 0, 0, 1), t = tIdx(b.x, b.y), I = tfInfo(b), bio = renderBiomeAt(t);
   const soil = tfSoil(bio), [di, dj] = I.dir, sd = I.seed;
   const soilFill = () => tfPattern(ctx, soil, soil.img, ox, oy, z, 1);
@@ -383,7 +385,6 @@ function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
   };
   const along = (a, c = 0.5) => (di ? [di > 0 ? x + a * z : x + z - a * z, y + c * z] : [x + c * z, dj > 0 ? y + a * z : y + z - a * z]);
   const heap = (kind, a, c, r, v) => { const [hx, hy] = along(a, c), img = tfHeap(kind, bio, v); ctx.drawImage(img, hx - r * z * 1.39, hy - r * z * 1.39, r * z * 2.78, r * z * 2.78); };
-  if (typeof t4SiteGround === 'function' && (EW.kinds[J.k] || J.k === 'ewfix' || J.k === 'cave')) { t4SiteGround(ctx, b, x, y, z); return; } // (stage 4: js/terraform4.js)
   if (J.k === 'down') {
     if (k <= 0) return; // (planned, not started: the ground as it is)
     // Lower (and Flatten down): the cut opens from the Grader's side, its face moving across; a spoil heap grows
