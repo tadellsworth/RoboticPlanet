@@ -1197,6 +1197,30 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Workers (stalled first, `benched`; then plenty; Manual: rows below the top waiting row) until there's one free per
   waiting job past the kept-free few, the dry run telling the panel how many it would move. Tests:
   `tools/workforce-test.js` and `tools/workforce-lockstep-test.js`.
+- **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
+  far job and back). A Depot's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
+  `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
+  `dispatch`: a Worker's base is `u.base` (the Depot's id; cleared when the Depot is lost, taken, unbuilt or set to 0,
+  `baseOf`); a Depot short of N gets the nearest idle unbased Worker on its ground (it walks out: `goHome`, and
+  `parkingFor` is its Depot), one over N lets the extras go (idle first, then the farthest out). A based Worker takes
+  only jobs within `DEPOT_CREW.reach` = 16 tiles of its Depot (`baseLets`: dispatch's `take` for sites, repairs and
+  staffing, carrying by hand, crates, `stepRoads` and `stepClear`); the one exception, in `take`: an **urgent** job (a
+  repair, or a High-priority site or building) with every Worker on its ground based somewhere (`basedOnly`) goes to
+  the nearest based one. Free based Workers wait in their Depot (the idle loop sends one waiting elsewhere back) and
+  `findCharger` looks first at chargers within reach of the Depot (while the Worker is within twice the reach of it),
+  then anywhere. Based Workers don't count in dispatch's `free` (the ones kept free for building at home). The panel
+  (`refreshDepotCrew`) shows N, how many are based and what they're doing (working, free here, charging, walking out),
+  and **No Fuel Station near: build one** (`depotCharger`); the Workforce panel's total counts the based ones and each
+  one's line says so (`wfWhatBased`). Moving the Depot keeps its number and its Workers (`MOVE_KEEPS`, `finishMove`).
+  Saved and hashed (`u.base`, `b.keepWk`, the rival's `b.aiCrew`); older saves load with none. The rival
+  (`aiDepotCrew`, Commander and Warlord): each of its Depots `AI_DEPOT_CREW.far` = 22 tiles or more from its Command
+  Base on the same ground with work within reach (a site or a staffed building) keeps 2, 3 while 3 or more sites wait
+  there, at most a third of its Workers in all and none with fewer than 7; only Depots it set itself (`b.aiCrew`).
+  `aiCrewDepotSite`: every 30 s, a Depot site by its busiest far Outpost (22+ tiles out, 2+ sites or staffed buildings
+  within reach, no Depot there), beside a road if it can, at most 3 such far Depots, one site at a time, within its
+  site limit and goods. Its based Workers are never scrapped (`aiScrap`), nor counted spare (`spareBots`), and the
+  Depots' numbers count in `workersWanted`.
+  Tests: `tools/depot-workers-test.js`; AI-vs-AI far-site waits: `tools/depot-workers-audit.js`.
 - **Construction sites** are built only as far as the goods delivered so far (`siteFrac`); a free Worker comes once
   some are in (`dispatch` step 1, `roadToSites`). A builder that runs out **waits at the site** if a carrier is bringing
   goods it still needs and is due within `SITE_WAIT.eta` (35 s: `siteInbound`, the rest of a Hauler's, truck's, train's,
@@ -5963,6 +5987,19 @@ Manual order, caps, minimums, pins and Keep staffed, Rebalance, a save and load,
 nobody free, a pinned factory at its stock limit, the player's own presets), then two devices over the lockstep
 (a Versus game on a Large map the computer plays for 10 minutes first, so neither colony has captured the other)
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
+
+```bash
+node tools/depot-workers-test.js
+node tools/depot-workers-audit.js "Long haul" 11 3 2 45 hard [git-ref|-] [far]
+```
+
+Workers based at a Depot (a few minutes): on a flat field 40 tiles long, a Depot set to keep 3 gets three Workers who
+walk out and wait in it; a site by the Depot is built by a based one and one at home by an unbased one; with only based
+Workers left a Normal site at home is left alone, and set to High one goes, builds it and walks back; a lost one is
+replaced; lowering the number releases them; one low on charge charges at the Fuel Station by the Depot; a save made
+mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't. The audit plays
+an AI-vs-AI game and reports each colony's sites `far` tiles out (20 by default): how many, and the wait from goods-in
+to finished.
 
 ```bash
 node tools/troop-carrier-test.js

@@ -392,7 +392,7 @@ function aiScrap(p, c) {
     for (const k of AI_SCRAP_KINDS) ok[k] = have[k] > keep[k] && (!kinds || kinds.includes(k)) && (!gives || recycleYield(k)[gives] > 0);
     for (const u of S.bots) {
       if (u.dead || u.owner !== p || !ok[u.type] || recycling(u)) continue;
-      if (u.idleSince === undefined || aiBusy(u) || u.shyUntil > S.time || !recyclable(u)) continue;
+      if (u.idleSince === undefined || aiBusy(u) || u.shyUntil > S.time || !recyclable(u) || (u.base && baseOf(u))) continue; // (nor one based at a far Depot: aiDepotCrew)
       if (S.time - u.idleSince < idleFor && !(plain && u.type !== 'worker' && (u.type === 'hauler' || have[u.type] - keep[u.type] >= AI_SCRAP.far))) continue;
       list.push(u);
     }
@@ -7669,6 +7669,8 @@ function aiVoid(p, me, lvl) {
  *  - A Keep or Bunker with warbots in it, low on Ammo (under AI_HOT.low held and on the way) with an enemy within AI_HOT.r
  *    tiles, goes to High priority, so its Ammo comes before anything else; back to Normal once no enemy is near (only
  *    a priority it set itself: b.aiHot).
+ *  - Commander and Warlord: Workers based at a Depot far out (AI_DEPOT_CREW, aiDepotCrew), so the sites and buildings out
+ *    there get a builder at once instead of one walking from home and back.
  * Each only where nothing is set yet, so a building it captured keeps what its owner set.
  */
 const AI_GARRISON_KEEP = { keep: 16, bunker: 6, barracks: 10 };
@@ -7688,5 +7690,75 @@ function aiLogistics(p, me, lander) {
       else if (!near && b.aiHot) { if (b.prio === 'high') delete b.prio; delete b.aiHot; }
     }
   }
+  aiDepotCrew(p, me, lander);
+}
+
+/*
+ * Workers based at its far Depots ("Keep N Workers here", crewDepots in sim.js), Commander and Warlord only: a Depot of
+ * its own at least AI_DEPOT_CREW.far tiles from its Command Base, on the same ground, with work round it (a site, or a
+ * building that takes a Worker, within DEPOT_CREW.reach) keeps `base` Workers, `busy` while AI_DEPOT_CREW.sites sites
+ * or more wait there; and never more than a share (`share`) of its Workers in all, nor any while it has fewer than
+ * `min`. With no work round it the Depot keeps none (its Workers go back to the pool). Only Depots it set itself
+ * (b.aiCrew): one it captured keeps its owner's number.
+ */
+const AI_DEPOT_CREW = { far: 22, base: 2, busy: 3, sites: 3, share: 0.34, min: 7, every: 30, works: 2, most: 3 };
+function aiDepotCrew(p, me, lander) {
+  if (!diffAtLeast('hard') || !lander) return;
+  const A = AI_DEPOT_CREW, R2 = DEPOT_CREW.reach * DEPOT_CREW.reach, hz = S.zone[tIdx(lander.x, lander.y)];
+  let workers = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'worker' && !recycling(u)) workers++;
+  aiCrewDepotSite(p, me, lander, workers);
+  let room = workers >= A.min ? Math.floor(workers * A.share) : 0;
+  const deps = me.filter((d) => d.type === 'depot' && d.built && (d.aiCrew || !d.keepWk));
+  deps.sort((a, c) => dist2(c.x, c.y, lander.x, lander.y) - dist2(a.x, a.y, lander.x, lander.y) || a.id - c.id); // (the farthest first)
+  for (const d of deps) {
+    let want = 0;
+    if (room > 0 && S.zone[tIdx(d.x, d.y)] === hz && dist(d.x, d.y, lander.x, lander.y) >= A.far) {
+      let sites = 0, works = 0;
+      for (const b of me) {
+        if (b === d || dist2(b.x, b.y, d.x, d.y) > R2) continue;
+        if (!b.built) sites++;
+        else if (BDEFS[b.type].staff && !BDEFS[b.type].crew) works++;
+      }
+      if (sites || works) want = Math.min(room, sites >= A.sites ? A.busy : A.base);
+    }
+    room -= want;
+    if ((d.keepWk || 0) === want) continue;
+    if (want) { d.keepWk = want; d.aiCrew = 1; } else { delete d.keepWk; delete d.aiCrew; }
+  }
+}
+/*
+ * A Depot for its far Workers to live at: by an Outpost of its own AI_DEPOT_CREW.far tiles or more out (on the same
+ * ground) with AI_DEPOT_CREW.works sites or staffed buildings within DEPOT_CREW.reach and no Depot (or Depot site) of its
+ * own there, a Depot site beside it, on a tile next to a road if it can; one at a time, every `every` s, at most `most`
+ * such far Depots, while it has the Workers (`min`), a site to spare and the goods.
+ */
+function aiCrewDepotSite(p, me, lander, workers) {
+  const A = AI_DEPOT_CREW, P = S.players[p], R2 = DEPOT_CREW.reach * DEPOT_CREW.reach, hz = S.zone[tIdx(lander.x, lander.y)];
+  if (workers < A.min || S.time - (P.crewDepT ?? -999) < A.every) return;
+  P.crewDepT = S.time;
+  const deps = me.filter((d) => d.type === 'depot');
+  if (deps.some((d) => !d.built) || deps.filter((d) => dist(d.x, d.y, lander.x, lander.y) >= A.far).length >= A.most) return;
+  if (siteCount(p) >= DIFFICULTY[S.difficulty].maxSites || !aiAffordable(p, 'depot') || aiBan(p, 'depot')) return;
+  let best = null, bw = 0;
+  for (const o of me) {
+    if (o.type !== 'outpost' || !o.built || S.zone[tIdx(o.x, o.y)] !== hz || dist(o.x, o.y, lander.x, lander.y) < A.far) continue;
+    if (deps.some((d) => dist2(d.x, d.y, o.x, o.y) <= R2)) continue;
+    let works = 0;
+    for (const b of me) if (b !== o && dist2(b.x, b.y, o.x, o.y) <= R2 && (!b.built || (BDEFS[b.type].staff && !BDEFS[b.type].crew))) works++;
+    if (works >= A.works && works > bw) { bw = works; best = o; }
+  }
+  if (!best) return;
+  let spot = null, sd = Infinity;
+  for (let j = best.y - 4; j <= best.y + 4; j++) for (let i = best.x - 4; i <= best.x + 4; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.zone[t] !== hz || !canPlace(p, 'depot', i, j, true).ok || wouldBlock(t)) continue;
+    let road = false;
+    for (const v of [t - 1, t + 1, t - S.W, t + S.W]) if (v >= 0 && v < S.W * S.H && S.road[v]) road = true;
+    const d = dist(i, j, best.x, best.y) + (road ? 0 : 3);
+    if (d < sd) { sd = d; spot = [i, j]; }
+  }
+  if (spot) placeSite(p, 'depot', spot[0], spot[1]);
 }
 

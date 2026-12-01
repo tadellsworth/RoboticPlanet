@@ -7282,6 +7282,8 @@ function checkSave(o) {
     if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
+    if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= DEPOT_CREW.most)) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
+    if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
     if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)
     if (b.cap != null && !(obj(b.cap) && Object.keys(b.cap).every((g) => ownKey(GOOD, g) && CAP_STEPS.includes(b.cap[g])))) bad();
@@ -7391,6 +7393,7 @@ function checkSave(o) {
   for (const u of o.bots) {
     if (u.task?.arterialTiles != null && (!Number.isSafeInteger(u.task.arterialTiles) || u.task.arterialTiles < 0)) bad();
     if (u.idleSince != null && (!Number.isFinite(u.idleSince) || u.idleSince < 0)) bad();
+    if (u.base != null && !(Number.isSafeInteger(u.base) && u.base >= 0)) bad(); // (based at a Depot: crewDepots)
     if (u.stunT != null && !Number.isFinite(u.stunT)) bad();
     if (u.ammoCr != null && !(Number.isInteger(u.ammoCr) && u.ammoCr >= 0 && u.ammoCr < botAmmoShots(u.type))) bad(); // (the spare shots of a part-used Ammo: reloadAmmo)
     if (u.deepGuard != null && u.deepGuard !== true) bad(); // (one of the Deep's own defenders: DEEP_SURGES)

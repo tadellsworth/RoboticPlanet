@@ -7,6 +7,47 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Workers based at a Depot (built Dec 1 2026 as the owner approved: calls made, open questions)
+
+The owner's problem: on huge maps with far Outposts and bases, Workers trekked from the main base to every far job and
+back, and big jobs at home pulled them back. Built (README, "Workers based at a Depot"; `tools/depot-workers-test.js`,
+`tools/depot-workers-audit.js`): a Depot's **Keep N Workers here** (− / +, 0 to 12, 0 the default); based Workers wait
+in it, take jobs within 16 tiles of it, charge at a Fuel Station near it, are replaced when lost and released when N is
+lowered or the Depot is lost; new goal in **Long Haul** (Industry and Trade).
+**Measured:**
+- *Scripted* (a flat field, the Depot 40 tiles out with a Fuel Station by it; 6 Workers; every 30 s for 6 minutes two
+  sites at home and one by the Depot): the far sites' wait, goods in to finished, mean 45 s (the first three 88 to 121 s)
+  → 22 s with 2 based (max 24 s); the home sites 27 → 27-28 s. With 10 Workers and one home site a step: 43 → 22 s.
+- *Rivals, forked* (Long haul seeds 3, 7, 11, 21, Huge, rough 2, Commander and Warlord: each game played until a rival
+  first had Workers based at a far Depot, saved, then 12 minutes twice, with and without): the sites within reach of
+  that Depot finished 26 (in) vs 20 (out), wait mean 58 s vs 77 s; all sites 20+ tiles from home 84 s vs 98 s (46 vs 45
+  finished). Per game, near / far: seed 7 104 vs 164 / 143 vs 150; 11: 27 vs 55 / 58 vs 72; 3: 47 vs 64 / 73 vs 93; 21:
+  58 vs 31 / 70 vs 89 (there fewer near sites were finished without: 3 against 5).
+- *Whole games* (`depot-workers-audit.js`, Long haul Huge, 40 minutes): a game changes as soon as one Depot site goes
+  up, so single games are noisy (seed 11 Commander: colony 2's far sites 77 → 60 s, colony 1's 69 → 73 s).
+- *The 27-game set* (75-minute cap; main at 29da926): 14 / 13 / 0, median 25.65, mean 24.0 → 14 / 13 / 0, median 25.65,
+  mean 23.75; the same winners. Changed: Standard 11 Warlord colony 2 at 11.99 → 8.88, Long haul 11 Warlord colony 2 at
+  30.53 → 26.86, Standard 3 Warlord 5.24 → 5.26; every Commander game and the Settler, Pioneer and Colonist games rerun
+  (Standard 3 and 21 Settler, 11 Colonist, Long haul 11 Colonist) the same to the second (below Commander nothing new
+  runs).
+- *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): Warden, Salvager, Architect the same to the
+  second, Steward 9.09 → 9.07; against the Herald the winner changed: the Herald at 17.76 → the Steward at 16.63.
+Calls made, for the owner:
+- **Reach 16 tiles** round the Depot (`DEPOT_CREW.reach`): about two Outposts' land. Bigger and based Workers walk far
+  again; smaller and the jobs round a base fall outside it.
+- **Urgent rule**: a based Worker leaves its reach only for a repair or a High-priority site or building, and only when
+  every Worker on that ground is based somewhere. A Normal site at home with only based Workers waits (the Depot panel
+  and Workforce panel show where they are); raise it to High, or lower a Depot's number.
+- **Where they come from**: the nearest free Workers; with none free, the game frees one off the least useful building
+  as it does to keep builders free (based ones don't count as free for building at home). Based Workers are never
+  "spare" (Recycle spare Workers and the rival's scrapping leave them be).
+- **The rival** (Commander and Warlord only; Settler to Colonist unchanged): it had no Depots out far, so it now puts one
+  by its busiest far Outpost (22+ tiles out, 2+ sites or staffed buildings round it; at most 3, one at a time) and bases 2
+  there (3 while 3+ sites wait), at most a third of its Workers, none below 7 Workers.
+Open:
+- A **Keep N for Outposts** too (no Depot needed)? Recommended against for now: the Depot is where they park and wait.
+- Should the reach be a per-Depot setting? Only if players ask: one number keeps the panel simple.
+
 ## Troop Carriers (built Dec 1 2026 as the owner approved: calls made, open questions)
 
 The owner's problem: on a huge rugged map, 30 to 40 warbots in Army Groups crossing long distances in single file on

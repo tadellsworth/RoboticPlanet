@@ -119,7 +119,16 @@ function wfWhat(u) {
   if (u.failUntil > S.time) return { k: 'stuck', s: 'Found no way to its job: it tries again soon', at: null };
   if (tt === 'flee' || tt === 'cover') return { k: 'free', s: 'Keeping away from enemies', at: null };
   if (u.carry) return { k: 'carrying', s: `Taking ${GOOD[u.carry] ? GOOD[u.carry].name : 'goods'} to storage`, at: null };
+  const base = u.base ? baseOf(u) : null; // (based at a Depot: crewDepots)
+  if (base) return u.inside === base.id ? { k: 'free', s: 'Free, waiting at its Depot', at: base }
+    : { k: 'free', s: tt === 'home' && dist2(u.x, u.y, base.x + 0.5, base.y + 0.5) > DEPOT_CREW.reach ** 2 ? 'Walking out to the Depot it is based at' : 'Free, heading back to its Depot', at: base };
   return { k: 'free', s: tt === 'home' ? 'Free, heading in to wait' : 'Free', at: null };
+}
+/** wfWhat's words, with "(based at a Depot)" for one based at a Depot that is out at a job. */
+function wfWhatBased(u) {
+  const w = wfWhat(u);
+  if (u.base && w.k !== 'free' && baseOf(u)) w.s += ' (based at a Depot)';
+  return w;
 }
 
 /** Your Workers, each with what it's doing (wfWhat), and how many there are of each activity. */
@@ -128,7 +137,7 @@ function wfWorkers() {
   for (const [k] of WF_ACTS) n[k] = 0;
   for (const u of S.bots) {
     if (u.dead || u.owner !== ME || u.type !== 'worker') continue;
-    const w = wfWhat(u);
+    const w = wfWhatBased(u);
     list.push({ u, ...w });
     n[w.k]++;
   }
@@ -138,7 +147,7 @@ function wfWorkers() {
 /** How many of your Workers are free and how many the colony keeps free for building (as dispatch does). */
 function wfFree() {
   let idle = 0;
-  for (const u of S.bots) if (!u.dead && u.owner === ME && u.type === 'worker' && isIdleWorker(u)) idle++;
+  for (const u of S.bots) if (!u.dead && u.owner === ME && u.type === 'worker' && isIdleWorker(u) && !(u.base && baseOf(u))) idle++; // (one based at a Depot isn't free to build back home)
   return { idle, keep: wfKeepFree(ME, siteCount(ME) > 0 ? MIN_FREE_WORKERS : 1) };
 }
 
@@ -380,7 +389,8 @@ function refreshWorkforce(now) {
   const set = (id, html) => { const el = $(id); if (el && el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
   // What they're doing.
   const W = wfWorkers();
-  $('wf-total').textContent = `${W.list.length} Worker${W.list.length === 1 ? '' : 's'}`;
+  const based = W.list.filter((w) => w.u.base && baseOf(w.u)).length; // (based at Depots: Keep N Workers here)
+  $('wf-total').textContent = `${W.list.length} Worker${W.list.length === 1 ? '' : 's'}${based ? `, ${based} based at Depots` : ''}`;
   for (const b of $('wf-acts').children) {
     const k = b.dataset.act, n = W.n[k];
     b.firstChild.textContent = n;

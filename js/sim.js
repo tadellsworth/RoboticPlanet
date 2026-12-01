@@ -1156,6 +1156,16 @@ function standingBy(b) {
  * With workTrip, a staffed Worker stays at work if a charger has too little Fuel for a useful round trip.
  */
 function findCharger(u, maxWalk, workTrip) {
+  // A Worker based at a Depot (crewDepots), out near it, charges at a Fuel Station near the Depot if there is one it can
+  // use; walking home only when there is none.
+  const home = u.base ? baseOf(u) : null, R = DEPOT_CREW.reach;
+  if (home && dist2(u.x, u.y, home.x + 0.5, home.y + 0.5) <= 4 * R * R) {
+    const c = chargerFor(u, maxWalk, workTrip, home);
+    if (c) return c;
+  }
+  return chargerFor(u, maxWalk, workTrip, null);
+}
+function chargerFor(u, maxWalk, workTrip, near) {
   let best = null, bs = Infinity, queue = null;
   const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
   const spd = (BOTS[u.type].speed || WORKER_SPEED) * batFactor(u), need = Math.max(10, 100 - (u.bat ?? 100));
@@ -1163,6 +1173,7 @@ function findCharger(u, maxWalk, workTrip) {
     if (b.dead || b.owner !== u.owner || !b.built) continue;
     const ch = BDEFS[b.type].charger;
     if (!ch || S.zone[tIdx(b.x, b.y)] !== zone || evacuated(b)) continue;
+    if (near && dist2(b.x, b.y, near.x, near.y) > DEPOT_CREW.reach * DEPOT_CREW.reach) continue;
     if (u.failGoal === tIdx(b.x, b.y) && u.failUntil > S.time) continue;
     if (roadBound(u) && !botLinked(u, b)) continue;
     const walk = (1.25 * dist(b.x + 0.5, b.y + 0.5, u.x, u.y)) / spd;
@@ -2223,6 +2234,7 @@ function dispatch(p) {
   railPlan(p);
   mdPlan(p);
   graderDispatch(p); // (Graders: Earthworks sites, and nothing else)
+  crewDepots(p); // (Depots' based Workers: "Keep N Workers here")
   const blds = [];
   const press = convoysPress(p);
   for (const b of S.buildings) if (b.owner === p && !b.dead && !evacuated(b) && (!shunned(b) || (press && BDEFS[b.type].terminal))) blds.push(b); // nothing inside a blast ring being evacuated, in an enemy gun's reach or with enemy warbots about (but a Terminal whose convoys press on)
@@ -2245,7 +2257,7 @@ function dispatch(p) {
     }
     if (u.type !== 'worker') continue;
     workers++;
-    if (!(u.task && u.task.type === 'staff')) free++;
+    if (!(u.task && u.task.type === 'staff') && !u.base) free++; // (one based at a Depot isn't free to build back home: crewDepots)
   }
   // Only haulers carry goods, on roads. If every hauler is lost, workers carry (slowly) until the
   // Foundry can make more.
@@ -2400,6 +2412,7 @@ function dispatch(p) {
     const site = role === 'build' ? getE(S.bAt[goal]) : null;
     const ramp = site && BDEFS[site.type].ramp ? site : null;
     const carriers = hauling && src ? [] : null, walkers = hauling || ramp ? null : [];
+    let farBased = null;
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k], bt = BOTS[u.type];
       if (u.failUntil > S.time && (u.failGoal === goal || (hauling && dst && u.failGoal === tIdx(dst.x, dst.y)))) continue;
@@ -2414,11 +2427,14 @@ function dispatch(p) {
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
         if (!bt.haul && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to)
+        if (u.base && !(baseLets(u, src ? src.x + 0.5 : x + 0.5, src ? src.y + 0.5 : y + 0.5) && (!dst || baseLets(u, dst.x + 0.5, dst.y + 0.5)))) continue; // (based at a Depot: only near it, crewDepots)
       } else if (role === 'build' ? !bt.build : role === 'staff' ? !bt.staff : bt.crew !== role) continue;
       else if (zs && zoneAt(u.x, u.y) >= 0 && zs.indexOf(zoneAt(u.x, u.y)) < 0) continue;
       // (A builder that just found no way somewhere, say one walled in by the Wall it built, sits this round out: as the
       // nearest it would otherwise be picked for the same site again and again, and no one else would come.)
       if (role === 'build' && u.failUntil > S.time) continue;
+      // (Based at a Depot: only a job near it; one farther off only if urgent and no other Worker could ever do it, below.)
+      if (!hauling && u.base && !baseLets(u, x + 0.5, y + 0.5)) { (farBased = farBased || []).push(k); continue; }
       const d = dist2(u.x, u.y, x + 0.5, y + 0.5);
       // A job on foot goes to the nearest by walk with the charge to get there and on to a charger (walkPick, below).
       if (walkers) { walkers.push(k); continue; }
@@ -2434,6 +2450,7 @@ function dispatch(p) {
       }
       if (score < bd) { bd = score; best = k; }
     }
+    if (walkers && !walkers.length && farBased && basedOnly(zs, goal)) walkers.push(...farBased);
     if (walkers?.length) best = walkPick(p, idle, walkers, goal, walkBudget);
     if (carriers?.length === 1) best = carriers[0];
     else if (carriers) for (const k of carriers) {
@@ -2445,6 +2462,15 @@ function dispatch(p) {
     }
     if (best < 0) return null;
     return preview ? idle[best] : idle.splice(best, 1)[0];
+  };
+  // Is the job at tile `goal` urgent (a repair, a High-priority site or building) with every Worker on its ground (zones
+  // `zs`) based at a Depot, so that only a based one could ever do it (see crewDepots)?
+  let unbasedZ = null;
+  const basedOnly = (zs, goal) => {
+    const b = getE(S.bAt[goal]);
+    if (!b || b.owner !== p || !((b.built && b.fixLeft > 0) || b.prio === 'high')) return false;
+    if (!unbasedZ) { unbasedZ = new Set(); for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'worker' && !u.base && !recycling(u)) unbasedZ.add(botZone(u)); }
+    return zs ? !zs.some((z) => unbasedZ.has(z)) : !unbasedZ.size;
   };
   const canCarry = (u, n, g) => (u ? Math.max(1, Math.min(n, carryOf(u, g))) : 1);
   // The areas a job at (x, y) can be done from: its own, and for a Ramp site the ground across the cliff too
@@ -2496,7 +2522,7 @@ function dispatch(p) {
     let best = -1, eta = Infinity;
     for (let k = 0; k < idle.length; k++) {
       const u = idle[k];
-      if (u.type !== 'worker' || botZone(u) !== z || dist2(u.x, u.y, src.x + 0.5, src.y + 0.5) > FOOT_CARRY ** 2 ||
+      if (u.type !== 'worker' || botZone(u) !== z || dist2(u.x, u.y, src.x + 0.5, src.y + 0.5) > FOOT_CARRY ** 2 || !baseLets(u, src.x + 0.5, src.y + 0.5) || !baseLets(u, dst.x + 0.5, dst.y + 0.5) ||
           (u.failUntil > S.time && (u.failGoal === tIdx(src.x, src.y) || u.failGoal === tIdx(dst.x, dst.y)))) continue;
       const fromPickup = { ...u, x: src.x + 0.5, y: src.y + 0.5, inside: src.id };
       const time = cargoPickupTime(u, src) + cargoPickupTime(fromPickup, dst);
@@ -2536,9 +2562,9 @@ function dispatch(p) {
               const u = idle[k], bt = BOTS[u.type];
               if (u.failGoal === tIdx(l.x, l.y) && u.failUntil > S.time) continue;
               if (want === 'worker') {
-                if (u.type !== 'worker' || zoneAt(u.x, u.y) !== zoneAt(l.x, l.y) || !crateStore(u, g, l, 1)) continue;
+                if (u.type !== 'worker' || zoneAt(u.x, u.y) !== zoneAt(l.x, l.y) || !baseLets(u, l.x + 0.5, l.y + 0.5) || !crateStore(u, g, l, 1)) continue;
               } else {
-                if (bt.rail || bt.sea || bt.train || !(bt.haul || (!priority && P.noHaulers && bt.build))) continue;
+                if (bt.rail || bt.sea || bt.train || !(bt.haul || (!priority && P.noHaulers && bt.build && baseLets(u, l.x + 0.5, l.y + 0.5)))) continue;
                 if (want === 'tanker' ? !bt.tanker : bt.tanker || (want === 'truck') !== !!bt.truck) continue;
               }
               if (roadBound(u) && !botNets(u).some((n) => (bt.truck ? netsT : nets).includes(n))) continue;
@@ -3119,7 +3145,7 @@ function dispatch(p) {
       for (const u of crew) {
         const z = botZone(u);
         for (const t of tiles) {
-          if (S.zone[t] !== z) continue;
+          if (S.zone[t] !== z || (u.base && !baseLets(u, (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5))) continue; // (based at a Depot: only near it)
           const d = Math.abs((t % S.W) + 0.5 - u.x) + Math.abs(((t / S.W) | 0) + 0.5 - u.y);
           if (d < bd) { bd = d; bt = t; bu = u; }
         }
@@ -3141,10 +3167,11 @@ function dispatch(p) {
       const t = nextPaveTile(u, p, -1);
       if (t < 0) { none.push(z); k--; continue; }
       const ti = (t % S.W) + 0.5, tj = ((t / S.W) | 0) + 0.5;
+      if (u.base && !baseLets(u, ti, tj)) { k--; continue; } // (based at a Depot, and the next tile is far from it)
       let w = k, wd = Math.abs(u.x - ti) + Math.abs(u.y - tj);
       for (let m = 0; m < crew.length; m++) {
         const v = crew[m], d = Math.abs(v.x - ti) + Math.abs(v.y - tj);
-        if (d < wd && botZone(v) === z) { wd = d; w = m; }
+        if (d < wd && botZone(v) === z && (!v.base || baseLets(v, ti, tj))) { wd = d; w = m; }
       }
       const v = crew.splice(w, 1)[0];
       idle.splice(idle.indexOf(v), 1);
@@ -4174,7 +4201,8 @@ function updateWorker(u, dt) {
       if (u.idleT > 1.5) {
         u.idleT = 0;
         // (A truck tops up only when it's low: a Fuel fills the tank whatever is left in it.)
-        if (!((u.bat ?? 100) < (BOTS[u.type].truck ? 45 : 70) && goCharge(u, BOTS[u.type].truck ? undefined : TOPUP_NEAR)) && !u.inside) goHome(u);
+        // (A Worker based at a Depot that waits anywhere else goes back to it: crewDepots.)
+        if (!((u.bat ?? 100) < (BOTS[u.type].truck ? 45 : 70) && goCharge(u, BOTS[u.type].truck ? undefined : TOPUP_NEAR)) && (!u.inside || (u.base && baseOf(u) && u.inside !== u.base))) goHome(u);
       }
       if (u.inside && BOTS[u.type].truck && S.tick % 450 === u.id % 450) spreadTrucks(u);
     }
@@ -4254,9 +4282,77 @@ function nearestReachableStore(u) {
   return best;
 }
 
+/*
+ * Based Workers: a Depot's "Keep N Workers here" (b.keepWk, ORDERS.keepWk; the owner's ask, Dec 1 2026: on huge maps
+ * Workers trekked from the main base to every far job and back). A Depot set to keep N has N Workers based at it
+ * (u.base, its id). A based Worker waits in its Depot when it's free (parkingFor), tops up and charges at the Fuel Station
+ * nearest it (findCharger), and takes only jobs within DEPOT_CREW.reach tiles of it (baseLets: sites, repairs, running
+ * buildings, paving, clearing, carrying by hand), so a big job back home never pulls it away. The one exception (take,
+ * in dispatch): an urgent job (a repair, or a High-priority site or building) that no other Worker could ever do,
+ * because every Worker on that ground is based somewhere, goes to the nearest based one, which comes back after.
+ * Each dispatch (crewDepots): a Depot short of N (one lost or recycled, N raised) gets the nearest free unbased Worker on
+ * its ground, which walks out and is based there from then on; one with more than N (N lowered) lets the extras go back
+ * to the general pool, free ones first; a Depot lost, taken or set to 0 lets all its own go. Based Workers don't count
+ * as free for building back home (dispatch's `free`).
+ */
+function baseOf(u) {
+  if (!u.base) return null;
+  const b = getE(u.base);
+  return b && !b.dead && b.owner === u.owner && b.built && b.keepWk > 0 && u.type === 'worker' && S.buildings.includes(b) ? b : null;
+}
+/** May Worker u take a job at (x, y)? Any, unless it is based at a Depot: then only within DEPOT_CREW.reach of it. */
+function baseLets(u, x, y) {
+  const b = u.base ? baseOf(u) : null;
+  return !b || dist2(b.x + 0.5, b.y + 0.5, x, y) <= DEPOT_CREW.reach * DEPOT_CREW.reach;
+}
+/** Player p's Workers based at Depot b (on its way out too). */
+function basedAt(b) {
+  const out = [];
+  for (const u of S.bots) if (u.base === b.id && !u.dead && u.owner === b.owner && baseOf(u)) out.push(u);
+  return out;
+}
+/** Has Depot b a Fuel Station of its owner's (built) within DEPOT_CREW.reach, for its based Workers? */
+function depotCharger(b) {
+  const R = DEPOT_CREW.reach * DEPOT_CREW.reach, z = S.zone[tIdx(b.x, b.y)];
+  return S.buildings.find((c) => !c.dead && c.owner === b.owner && c.built && BDEFS[c.type].charger && S.zone[tIdx(c.x, c.y)] === z && dist2(c.x, c.y, b.x, b.y) <= R) || null;
+}
+/** Keep each of player p's Depots at its number of based Workers (see above). Run at the start of each dispatch. */
+function crewDepots(p) {
+  const by = new Map();
+  for (const u of S.bots) {
+    if (!u.base || u.owner !== p) continue;
+    const b = u.dead ? null : baseOf(u);
+    if (!b) { delete u.base; continue; }
+    (by.get(b.id) || by.set(b.id, []).get(b.id)).push(u);
+  }
+  let free = null;
+  for (const b of S.buildings) {
+    if (!(b.keepWk > 0) || b.dead || b.owner !== p || !b.built) continue;
+    const us = by.get(b.id) || [], n = b.keepWk;
+    if (us.length > n) {
+      // Over: the extras go back to the pool, free ones first, then the farthest out.
+      const idle = new Map(us.map((u) => [u, isIdleWorker(u) ? 1 : 0]));
+      us.sort((a, c) => idle.get(c) - idle.get(a) || dist2(c.x, c.y, b.x, b.y) - dist2(a.x, a.y, b.x, b.y) || a.id - c.id);
+      for (const u of us.slice(0, us.length - n)) { delete u.base; if (u.task && u.task.type === 'home') { u.task = null; u.path = null; } }
+    } else if (us.length < n) {
+      // Short: the nearest free unbased Workers on its ground walk out.
+      if (!free) { free = []; for (const u of S.bots) if (u.owner === p && u.type === 'worker' && !u.base && !recycling(u) && isIdleWorker(u)) free.push(u); }
+      const z = S.zone[tIdx(b.x, b.y)];
+      const cands = free.filter((u) => botZone(u) === z);
+      cands.sort((a, c) => dist2(a.x, a.y, b.x, b.y) - dist2(c.x, c.y, b.x, b.y) || a.id - c.id);
+      for (const u of cands.slice(0, n - us.length)) {
+        u.base = b.id;
+        free.splice(free.indexOf(u), 1);
+        if (u.inside !== b.id && !insideCharger(u)) goHome(u);
+      }
+    }
+  }
+}
+
 function goHome(u) {
   const store = parkingFor(u);
   u.idleT = 0;
+  if (store && u.inside === store.id) return; // (already there: a based Worker whose Depot can't take it in now, parkingFor)
   if (store && goTo(u, store.x, store.y)) u.task = { type: 'home', bld: store.id };
 }
 
@@ -4269,7 +4365,11 @@ function goHome(u) {
 function parkingFor(u) {
   if (BOTS[u.type].rail) return nearestStation(u);
   if (BOTS[u.type].sea) return nearestPort(u);
-  if (!BOTS[u.type].truck) return nearestReachableStore(u);
+  if (!BOTS[u.type].truck) {
+    const home = u.base ? baseOf(u) : null; // (a Worker based at a Depot waits there: crewDepots)
+    if (home && storeAccepts(home) && !evacuated(home) && !(gunShy(u) && shunned(home))) return home;
+    return nearestReachableStore(u);
+  }
   const parked = trucksParked(u.owner, u.id, !!BOTS[u.type].tanker);
   let near = null, nd = Infinity, empty = null, ed = Infinity;
   for (const b of S.buildings) {
@@ -7709,6 +7809,7 @@ function recycleBot(u, f) {
 function workersWanted(p) {
   let n = MIN_FREE_WORKERS + RECYCLE_KEEP;
   for (const b of S.buildings) if (!b.dead && b.owner === p && BDEFS[b.type].staff && !BDEFS[b.type].crew) n++;
+  for (const b of S.buildings) if (b.keepWk > 0 && !b.dead && b.owner === p && b.built) n += b.keepWk; // (Workers kept at Depots: crewDepots)
   return n;
 }
 
@@ -7726,7 +7827,7 @@ function spareBots(p, type, keep, max) {
   for (const u of S.bots) {
     if (u.dead || u.owner !== p || u.type !== type || recycling(u) || !recyclable(u)) continue;
     const tt = u.task && u.task.type;
-    if (tt === 'staff' || tt === 'flee') continue;
+    if (tt === 'staff' || tt === 'flee' || (u.base && baseOf(u))) continue; // (nor one based at a Depot: crewDepots)
     const f = recycleFoundry(u);
     if (!f) continue;
     const rank = !tt || tt === 'home' || tt === 'cover' ? 0 : tt === 'charge' || tt === 'refuel' || tt === 'repair' ? 1 : 2;
@@ -10068,7 +10169,7 @@ function eliminate(old, by, how) {
     if (e.dead || e.owner !== old) continue;
     if (!e.built) { destroyBuilding(e, true); continue; }
     releaseBotsFrom(e, true);
-    delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; e.paused = false;
+    delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepWk; delete e.aiCrew; e.paused = false;
     if (!BDEFS[e.type].airdrop) delete e.airSupply; // (as in captureBuilding)
     e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
     if (down && e.was === undefined) e.was = old; // (what comes back to it if its base is retaken: reinstate)
@@ -10193,7 +10294,7 @@ function reinstate(p, by) {
       if (e.owner === p) continue;
       if (!e.built) { destroyBuilding(e, true); continue; }
       releaseBotsFrom(e, false); // (whoever was inside walks out)
-      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepW; e.paused = false;
+      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepW; delete e.keepWk; delete e.aiCrew; e.paused = false;
       if (!BDEFS[e.type].airdrop) delete e.airSupply;
       e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
       e.owner = p; e.tgt = 0; clearFocus(e);
@@ -14679,7 +14780,7 @@ function undoSite(b) {
 /* ------------------------------------------------------------------ moving buildings */
 
 /** Settings a building keeps when it moves. */
-const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'pmode', 'airSupply', 'yard', 'yardParts',
+const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'keepWk', 'aiCrew', 'pmode', 'airSupply', 'yard', 'yardParts',
   'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
 
 /**
@@ -14728,6 +14829,7 @@ function finishMove(nb) {
   for (const g in old.stock) if (old.stock[g] > 0) bump(nb.stock, g, old.stock[g]);
   old.stock = {}; old.res = {}; old.loot = undefined;
   for (const u of S.bots) if (!u.dead && u.owner === nb.owner && (u.post === old.id || (u.inside === old.id && isArmy(u)))) u.post = nb.id;
+  for (const u of S.bots) if (u.base === old.id && u.owner === nb.owner) u.base = nb.id; // (a Depot's based Workers: crewDepots)
   for (const P of S.players) if (P.rallyPost === old.id) P.rallyPost = nb.id;
   // An Airfield's planes move with it: one parked there taxis over, one rolling out on the old runway
   // finishes its landing at the new one, and one coming in to land lines up on the new runway instead.
@@ -24632,6 +24734,7 @@ function hashState() {
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
     if (u.rode !== undefined) num(u.rode);
+    if (u.base) int(u.base); // (based at a Depot: crewDepots)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)
@@ -24645,6 +24748,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
     if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); } // (a line's traffic: LINE)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)

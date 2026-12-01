@@ -1018,6 +1018,7 @@ const MISSIONS = [
       'Trucks burn Fuel and fill up at any store. A far store sends its spare goods home.',
       '<b>Supply orders</b> keep a Depot stocked from home, for building far out.',
       '<b>High</b> priority gets a building its goods first; <b>Hold at most</b> caps a good in one store.',
+      '<b>Keep N Workers here</b> bases Workers at a far Depot: they build and work round it, not from home.',
     ],
     mode: 'colony', seed: 9401, size: 1, rough: 1, rich: 3, biome: 'autumn', shape: 1, limit: [0, 0, 30],
     layout(m, W) {
@@ -1049,6 +1050,11 @@ const MISSIONS = [
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.cap && Object.keys(b.cap).length).length,
         hint: 'Tap the Depot → <b>Hold at most</b>: <b>−</b> on Stone. Past the cap, goods go on to other storage.',
         ui: "#sh-cap .keep-cell[data-g='stone'] [data-d='-1']" },
+      // (Dec 1 2026: Workers based at a far Depot, crewDepots. Counted once they're based, on their way out too.)
+      { kind: 'depotCrew', n: 2, text: 'Base {n} Workers at the far Depot', at: 'depot',
+        count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.base && baseOf(u)).length,
+        hint: 'Tap the Depot → <b>Workers based here</b>: <b>+</b> twice. They live there and build up the valley.',
+        ui: '#sh-wk-plus' },
       { kind: 'bots', type: 'truck', n: [2, 2, 3], at: 'foundry',
         hint: 'Tap the Bot Foundry → <b>Order bots</b>: Freight Trucks <b>+1</b>. They take the runs of 12+ tiles.',
         ui: "#sh-orders .order-row[data-k='truck'] [data-d='1']" },
