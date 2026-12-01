@@ -1186,10 +1186,12 @@ function aiThink(p) {
       break;
     }
     // ...and a Fuel Station or Generator near storage or a Refinery gets Fuel by a short pipe: no more Tanker runs to it.
+    // So does an Airfield with planes, up to twice as far: its bombers wait for their Fuel on the ground.
     if (!laid) for (const b of me) {
-      if (!b.built || !(BDEFS[b.type].charger || BDEFS[b.type].burner) || BDEFS[b.type].store) continue;
+      const air = BDEFS[b.type].airfield && S.bots.some((u) => !u.dead && u.home === b.id && BOTS[u.type].air);
+      if (!b.built || !(BDEFS[b.type].charger || BDEFS[b.type].burner || air) || (BDEFS[b.type].store && !air)) continue;
       const r = pipeToFuel(p, b);
-      if (r.why || r.tiles.length > 10) continue;
+      if (r.why || r.tiles.length > (air ? 20 : 10)) continue;
       if ((have.cement || 0) < 10 + (r.cost.cement || 0)) continue;
       pipeUp(p, r.tiles);
       break;

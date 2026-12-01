@@ -7,6 +7,11 @@
 //  3. The same for the other buildings that keep Fuel: a Fuel Tank and a Generator far out get Fuel by Hauler.
 //  4. The launch check the interface picks a bomber by (sortieShort) is what the sim takes off by, and the Ammo the
 //     Command Base keeps for its guards is named when a bomber waits for Ammo (ammoReserveNote).
+//  5. (Dec 1 2026) A pipeline joined to an Airfield fills it from the Command Base, with no Tanker or Hauler.
+//  6. What an Airfield keeps for its planes (planeHeld) stays there: no Tanker carries it off to a dry Fuel Station.
+//  7. A Tanker brings a waiting bomber's Fuel before a Depot's supply order; a stock limit doesn't count the Ammo the
+//     Command Base keeps for its guards or an Airfield for its bombers (limitTotal).
+//  8. The bomber's waiting text says what its Fuel waits on: pipe, a Tanker on its way, every Tanker busy, none, none in storage.
 // Run: node tools/bomber-supply-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -141,6 +146,116 @@ for (const type of ['fueltank', 'generator', 'charger']) {
   check('sortieShort: an empty Airfield is short a bomb\'s 6 Ammo, napalm needs none', r.short0.ammo === 6 && r.short0.fuel === 0 && r.nap0.ammo === 0 && r.nap0.fuel === 0, r);
   check('sortieShort: 6 Ammo and 3 Fuel launch a full-tanked bomber; 2 Fuel is 1 short', !r.ok.ammo && !r.ok.fuel && r.fuelShort.fuel === 1, r);
   check(`the waiting text names the Command Base's ${r.reserve} Ammo for its guards, and not once it has Ammo to spare`, /Command Base keeps 10 for its guards/.test(r.note0) && r.note1 === '', r);
+}
+
+// ---- 5. (Dec 1 2026, the owner's Versus save: bombers waited minutes with a pipeline joined to their Airfield.)
+// A pipeline joined to an Airfield fills it from storage: no Tanker, no Hauler needed.
+{
+  const r = run(mk(), `
+    ${SETUP([])}
+    for (const u of S.bots) if (u.owner === 0 && BOTS[u.type].haul) u.dead = true;
+    S.bots = S.bots.filter((u) => !u.dead);
+    const af = far('airfield');
+    for (const g in L0.stock) if (g !== 'ammo') L0.stock[g] = 0;
+    L0.stock.fuel = 80; L0.stock.cement = 200; L0.stock.alloy = 50;
+    af.stock = { ammo: 6, fuel: 0 };
+    const u = addBot(0, 'bomber', af.x, af.y); u.home = af.id; u.inside = af.id; u.bat = 100;
+    const pr = pipeToFuel(0, af);
+    if (pr.why) return { why: pr.why };
+    pipeUp(0, pr.tiles);
+    const laid = pr.tiles.every((t) => S.pipe[t] === 1);
+    const why = orderNapalm(0, u, af.x + 6, af.y);
+    if (why) return { why };
+    let off = -1, pipe = false;
+    for (let k = 0; k < 30 * 60 && off < 0; k++) {
+      if (k % 30 === 0) charged();
+      simStep(SIM_STEP);
+      if (af.fuelByPipe) pipe = true;
+      if (u.flight) off = S.time;
+    }
+    return { laid, off, pipe, user: fuelUser(BDEFS.airfield), fuel: af.stock.fuel || 0, base: L0.stock.fuel };
+  `);
+  check(`an Airfield is a Fuel user on a pipeline (Pipe Fuel to it), and its pipe is laid`, r.user && r.laid, r);
+  check(`  piped from the Command Base, no Haulers or Tankers, its napalm bomber takes off within 20 s (${r.off >= 0 ? r.off.toFixed(1) + ' s' : 'never'})`, r.pipe && r.off >= 0 && r.off < 20, r);
+}
+
+// ---- 6. What an Airfield keeps for its planes stays there: a Tanker doesn't carry it off to a dry Fuel Station.
+{
+  const r = run(mk(), `
+    ${SETUP(['tanker'])}
+    const af = far('airfield', 8), fs = far('charger', 10);
+    for (const g in L0.stock) if (g !== 'ammo') L0.stock[g] = 0;
+    af.stock = { ammo: 6, fuel: 12 }; fs.stock = {};
+    const u = addBot(0, 'bomber', af.x, af.y); u.home = af.id; u.inside = af.id; u.bat = 100;
+    let took = false;
+    for (let k = 0; k < 30 * 60; k++) {
+      if (k % 30 === 0) charged();
+      simStep(SIM_STEP);
+      for (const v of S.bots) if (v.owner === 0 && v.task && v.task.type === 'haul' && v.task.src === af.id) took = true;
+    }
+    return { took, fuel: af.stock.fuel || 0, ammo: af.stock.ammo || 0, held: planeHeld(af, 'fuel'), heldA: planeHeld(af, 'ammo') };
+  `);
+  check('an Airfield\'s 12 Fuel and a bomber\'s Ammo are held for its planes: nothing is hauled out of it to a dry Fuel Station', !r.took && r.fuel === 12 && r.ammo === 6 && r.held === 12 && r.heldA === 6, r);
+}
+
+// ---- 7. A Tanker brings an Airfield a waiting bomber's Fuel ahead of the colony's supply orders; and the stock limit.
+{
+  const r = run(mk(), `
+    ${SETUP(['tanker'])}
+    for (const u of S.bots) if (u.owner === 0 && BOTS[u.type].haul && !BOTS[u.type].tanker) u.dead = true;
+    S.bots = S.bots.filter((u) => !u.dead);
+    const af = far('airfield'), dep = far('depot', 9);
+    for (const g in L0.stock) if (g !== 'ammo') L0.stock[g] = 0;
+    L0.stock.fuel = 40;
+    af.stock = { ammo: 6, fuel: 0 };
+    applyOrder(0, 'keep', [dep.id, 'fuel', 30]);
+    const u = addBot(0, 'bomber', af.x, af.y); u.home = af.id; u.inside = af.id; u.bat = 100;
+    orderNapalm(0, u, af.x + 6, af.y);
+    let off = -1, first = null;
+    for (let k = 0; k < 30 * 120 && off < 0; k++) {
+      if (k % 30 === 0) charged();
+      simStep(SIM_STEP);
+      for (const v of S.bots) if (!first && v.owner === 0 && v.type === 'tanker' && v.task && v.task.good === 'fuel') first = v.task.dst === af.id ? 'airfield' : 'depot';
+      if (u.flight) off = S.time;
+    }
+    // The stock limit leaves out the Command Base's Ammo for its guards and the Airfield's for its bombers.
+    L0.stock.ammo = 10; af.stock.ammo = 6;
+    S.tick++;
+    const tot = tickTotal(0, 'ammo'), lim = limitTotal(0, 'ammo');
+    return { off, first, tot, lim };
+  `);
+  check(`a Tanker goes to the Airfield with a bomber waiting first, before a Depot's supply order (${r.first}), and it takes off within 60 s (${r.off >= 0 ? r.off.toFixed(1) + ' s' : 'never'})`, r.first === 'airfield' && r.off >= 0 && r.off < 60, r);
+  check('a stock limit doesn\'t count the Command Base\'s Ammo for its guards nor an Airfield\'s for its bombers', r.tot - r.lim === 16, r);
+}
+
+// ---- 8. The bomber's waiting text says what the Fuel waits on (the panel's airFuelWhy, from js/ui.js).
+{
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
+  const fn = ui.match(/\nfunction airFuelWhy\([\s\S]*?\n}\n/)[0];
+  const c = mk();
+  vm.runInContext(fn, c);
+  const r = run(c, `
+    ${SETUP([])}
+    const af = far('airfield');
+    for (const g in L0.stock) L0.stock[g] = 0;
+    af.stock = { fuel: 2 };
+    const out = {};
+    out.none = airFuelWhy(af, 6);
+    L0.stock.fuel = 20;
+    out.noTanker = airFuelWhy(af, 6);
+    const t = addBot(0, 'tanker', L0.x, L0.y + 1); t.task = { type: 'haul', src: L0.id, dst: 0, good: 'fuel', phase: 'toSrc' };
+    out.busy = airFuelWhy(af, 6);
+    af.inc.fuel = 4;
+    out.coming = airFuelWhy(af, 6);
+    af.inc.fuel = 0; af.fuelByPipe = true;
+    out.pipe = airFuelWhy(af, 6);
+    return out;
+  `);
+  check('waiting text: "2 of 6" and no Fuel in storage', /Fuel at its Airfield: 2 of 6: no Fuel in storage/.test(r.none), r.none);
+  check('waiting text: no Tanker to bring it', /no Tanker to bring it/.test(r.noTanker), r.noTanker);
+  check('waiting text: every Tanker busy', /every Tanker is busy/.test(r.busy), r.busy);
+  check('waiting text: a Tanker is bringing 4', /a Tanker is bringing 4/.test(r.coming), r.coming);
+  check('waiting text: coming by pipe', /coming by pipe/.test(r.pipe), r.pipe);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');

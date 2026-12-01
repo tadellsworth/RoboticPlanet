@@ -5272,19 +5272,37 @@ function callOffStrike(id) {
 /** ', N on the way' (Ammo or Fuel coming to bomber u's Airfield), or ''. */
 function onWay(u, g) { const b = planeBase(u), n = b ? b.inc[g] || 0 : 0; return n ? `, ${n} on the way` : ''; }
 
+/**
+ * Why the Fuel a plane at Airfield `base` waits for isn't there yet, in a few words: coming by pipe, a Tanker on its
+ * way, every Tanker busy, no Tanker at all, or no Fuel in storage to bring. (`need`: what the flight takes in all.)
+ */
+function airFuelWhy(base, need) {
+  const have = Math.max(0, Math.floor((base.stock.fuel || 0) - (base.res.fuel || 0))), inc = base.inc.fuel || 0;
+  const head = `waiting for Fuel at its Airfield: ${Math.min(have, need)} of ${need}`;
+  if (base.fuelByPipe) return `${head}, coming by pipe`;
+  if (inc) return `${head}, a Tanker is bringing ${inc}`;
+  let spare = 0;
+  for (const c of S.buildings) if (!c.dead && c.owner === base.owner && c !== base && c.built) spare += Math.max(0, freeSupply(c, 'fuel'));
+  if (spare < 1) return `${head}: no Fuel in storage to bring (a Refinery or Bio Farm makes it)`;
+  const tankers = S.bots.filter((v) => !v.dead && v.owner === base.owner && BOTS[v.type].tanker);
+  if (!tankers.length) return `${head}: you have no Tanker to bring it (order one at the Bot Foundry, or pipe Fuel to the Airfield)`;
+  if (tankers.every((v) => v.task)) return `${head}: every Tanker is busy (${tankers.length}); one comes when free`;
+  return `${head}: a Tanker is being sent for it`;
+}
+
 /** What a plane is doing, in a few words. */
 function planeStatus(u) {
   if (BOTS[u.type].bomber) {
     const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
     if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'flying home';
-    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? `waiting for ${M.noFuel} Fuel at its Airfield (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)${onWay(u, 'fuel')}` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
+    if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? (planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} Fuel at its Airfield`) + ` (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
     return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s)` : 'ready on the ground';
   }
   const M = u.mission, load = (m) => (m.kind === 'outpost' ? 'a Drop Outpost' : m.kind === 'supply' ? 'supplies' : `${m.n} ${m.n === 1 ? BOTS[m.kind].name : BOTS[m.kind].plural}`);
   if (u.flight) return M && M.phase === 'out' ? `flying out with ${load(M)}` : 'flying home';
   if (M && M.phase === 'load') {
-    if (M.noFuel) return `waiting for ${M.noFuel} more Fuel at its Airfield to fly`;
+    if (M.noFuel) return planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} more Fuel at its Airfield to fly`;
     if (M.kind === 'warbot' || M.kind === 'worker') return `boarding ${BOTS[M.kind].plural}: ${ferryAboard(u).length} of ${M.n} aboard`;
     return `loading ${load(M)}`;
   }
@@ -5303,11 +5321,12 @@ function fuelGauge(u) {
  */
 function airFuelText(b) {
   const have = Math.floor((b.stock.fuel || 0) - (b.res.fuel || 0)), planes = basePlanes(b);
-  if (!planes.length) return `${have} Fuel here. Once a plane is based here it keeps ${AIRFIELD_FUEL} for it, and Tankers bring it.`;
+  if (!planes.length) return `${have} Fuel here. Once a plane is based here it keeps ${AIRFIELD_FUEL} for it, and Tankers or a pipeline bring it.`;
+  const keep = airKeep(b).fuel || AIRFIELD_FUEL, how = b.fuelByPipe ? 'it comes by pipe' : 'Tankers bring it, or pipe Fuel to it';
   const per = (bomber) => { const ps = planes.filter((u) => !!BOTS[u.type].bomber === bomber); return ps.length ? ps.reduce((a, u) => a + typicalFlight(u), 0) / ps.length : 0; };
   const cargo = per(false), bomb = per(true), n = (f) => Math.floor(have / f + 1e-9);
   const covers = [cargo && `${n(cargo)} Cargo Plane flight${n(cargo) === 1 ? '' : 's'}`, bomb && `${n(bomb)} bomber sortie${n(bomb) === 1 ? '' : 's'}`].filter(Boolean).join(' or ');
-  return `${have} of the ${AIRFIELD_FUEL} Fuel it keeps for its planes (Tankers bring it): about ${covers}, ${AIR_TYPICAL} tiles out and back.` +
+  return `${have} of the ${keep} Fuel it keeps for its planes (${how}): about ${covers}, ${AIR_TYPICAL} tiles out and back.` +
     (cargo ? ` A Cargo Plane takes about ${Math.round(cargo)} Fuel a flight like that (one Fuel fills ${planeFill({ type: 'cargoplane' })}% of its tank).` : '') +
     (bomb ? ` A bomber sortie takes ${BOMBER.fuel} Fuel on top of its tank (${BOMBER.fuel + NAPALM.fuel} with napalm), and it can't take off without it.` : '');
 }
@@ -9538,7 +9557,7 @@ function refreshBuildingSheet(b) {
     if (el.dataset.sig !== sig) {
       el.dataset.sig = sig;
       el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Call the strike off: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
-        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Bomb it</b> or <b>Napalm</b>.</p>`
+        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Bomb it</b> or <b>Napalm</b>.</p>`
         : '<p class="hint">None based here: order Vulcan Bombers in the hangar below (two fit).</p>';
       for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u) { sfx('click'); startStrike(u); } };
       for (const btn of el.querySelectorAll('button[data-cancel]')) btn.onclick = () => callOffStrike(+btn.dataset.cancel);

@@ -283,6 +283,9 @@ function limitGood(b) {
   return def.make && !def.bots ? Object.keys(def.make)[0] : null;
 }
 
+/** ' to spare, besides N kept for guards and planes' after a stock limit's count, when limitTotal leaves reserves out, or ''. */
+function heldNote(p, g) { const h = tickTotal(p, g) - limitTotal(p, g); return h > 0 ? ` to spare, besides ${h} kept for guards and planes` : ''; }
+
 /** When a production building stops: its own setting, else its type's default (Infinity = never). */
 function stockLimit(b) {
   if (!limitGood(b)) return Infinity;
@@ -293,7 +296,28 @@ function stockLimit(b) {
 /** Has the player as much of this building's product as its stock limit asks for? */
 function atLimit(b) {
   const lim = stockLimit(b);
-  return lim < Infinity && tickTotal(b.owner, limitGood(b)) >= lim;
+  return lim < Infinity && limitTotal(b.owner, limitGood(b)) >= lim;
+}
+
+/**
+ * What a stock limit counts of good g: player p's total (tickTotal) but the reserves no one may draw on, the Ammo a
+ * Command Base keeps for its guards (ammoHeld) and what an Airfield keeps for its planes (planeHeld). (Until Dec 1
+ * 2026 they counted: a colony holding three Command Bases had 30 Ammo locked in them, its Ammo Factory stopped at
+ * its limit of 24 for good, and its bombers waited for Ammo that never came.) Counted once a tick, as tickTotal.
+ */
+function limitTotal(p, g) {
+  const n = tickTotal(p, g);
+  if (g !== 'ammo' && g !== 'fuel') return n;
+  const m = _totals.by[p], k = 'held:' + g;
+  if (m[k] === undefined) {
+    let h = 0;
+    for (const b of S.buildings) {
+      if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].store || !(b.stock[g] > 0)) continue;
+      h += Math.min(b.stock[g], ammoHeld(b, g) + planeHeld(b, g));
+    }
+    m[k] = h;
+  }
+  return n - m[k];
 }
 
 function needsOf(b) {
@@ -406,8 +430,22 @@ function yardHeld(b, g) {
 /** What b can spare of g to fill another Depot's supply order: never dipping into its own order (or its warbots' Ammo, or a yard's parts: supplyOf). */
 function keepSupply(b, g) {
   const k = keepOf(b);
-  return Math.max(0, supplyOf(b, g) - Math.max((k && k[g]) || 0, BDEFS[b.type].airfield ? airKeep(b)[g] || 0 : BDEFS[b.type].pad ? padKeep(b)[g] || 0 : 0, g === 'fuel' && BDEFS[b.type].mast ? mastFuelKeep(b) : 0, ammoHeld(b, g)));
+  return Math.max(0, supplyOf(b, g) - Math.max((k && k[g]) || 0, planeHeld(b, g), ammoHeld(b, g)));
 }
+
+/**
+ * What an Airfield (or a Launch Pad, or a Mooring Mast: its Fuel) holds on to for its own craft: airKeep, padKeep,
+ * mastFuelKeep. No one else's delivery takes it, a supply order's or a Fuel Station's alike. (Before Dec 1 2026 only
+ * a supply order kept off it: Tankers brought an Airfield its bombers' Fuel and others carried it straight back out
+ * to the Fuel Stations, and a bomber waited minutes for a sortie's 6 Fuel.)
+ */
+function planeHeld(b, g) {
+  const d = BDEFS[b.type];
+  if (!(d.airfield || d.pad || d.mast) || !b.built) return 0;
+  return d.airfield ? airKeep(b)[g] || 0 : d.pad ? padKeep(b)[g] || 0 : g === 'fuel' ? mastFuelKeep(b) : 0;
+}
+/** What b can spare of g for a building's own needs (not a supply order: keepSupply): all but what it holds for its craft. */
+function freeSupply(b, g) { return supplyOf(b, g) - planeHeld(b, g); }
 
 /**
  * The Ammo a garrison that is storage too (the Command Base, a Drop Outpost, a Crawler) holds back for its
@@ -419,15 +457,41 @@ function ammoHeld(b, g) {
   return g === 'ammo' && def.store && def.ammoStock && b.built && warOn() ? def.ammoStock : 0;
 }
 /** What b can spare of g for another storing garrison's own Ammo: all but its own. */
-function ammoSpare(b, g) { return supplyOf(b, g) - ammoHeld(b, g); }
+function ammoSpare(b, g) { return supplyOf(b, g) - ammoHeld(b, g) - planeHeld(b, g); }
 
-/** What Airfield b holds on to: Fuel for its planes, and what the places it supplies by air are short of. */
+/**
+ * What Airfield b holds on to: Fuel for its planes (AIRFIELD_FUEL, or what the planes waiting there to fly need, if
+ * more: two bombers loading napalm), a sortie's Ammo for each of its bombers, and what the places it supplies by air
+ * are short of.
+ */
 function airKeep(b) {
   const w = Object.assign({}, airWant(b) || {});
-  if (S.bots.some((u) => !u.dead && u.home === b.id && BOTS[u.type].air)) w.fuel = (w.fuel || 0) + AIRFIELD_FUEL;
-  const bombers = S.bots.filter((u) => !u.dead && u.home === b.id && BOTS[u.type].bomber).length;
+  let planes = 0, bombers = 0, wait = 0;
+  for (const u of S.bots) {
+    if (u.dead || u.home !== b.id || !BOTS[u.type].air) continue;
+    planes++;
+    if (BOTS[u.type].bomber) bombers++;
+    wait += planeFuelWait(u);
+  }
+  if (planes) w.fuel = (w.fuel || 0) + Math.max(AIRFIELD_FUEL, wait);
   if (bombers) w.ammo = (w.ammo || 0) + BOMBER.ammo * bombers; // a sortie's worth for each of its bombers
   return w;
+}
+
+/** The Fuel plane u waits for at its base before it can take off (all it needs for the flight), or 0. */
+function planeFuelWait(u) {
+  const M = u.mission;
+  return M && M.phase === 'load' && !u.flight ? M.noFuel || 0 : u.noFuel && !u.flight ? Math.ceil(u.noFuel) : 0;
+}
+
+/** Is a plane based at Airfield b waiting on the ground for good g (Fuel, or a bomb's Ammo) to take off? */
+function planeWaitsFor(b, g) {
+  for (const u of S.bots) {
+    if (u.dead || u.home !== b.id || !BOTS[u.type].air || u.flight) continue;
+    const M = u.mission;
+    if (g === 'fuel' ? planeFuelWait(u) > 0 : g === 'ammo' && M && M.phase === 'load' && M.noAmmo) return true;
+  }
+  return false;
 }
 
 /** Does building b use good g (as an input, ammo, fuel, repairs or construction)? */
@@ -2783,7 +2847,10 @@ function dispatch(p) {
       // still in hand or on the way, waits to be topped up. (Asked after every batch, a third of all Hauler trips
       // carried a single unit to a factory that wasn't short.) Liquids go as they come.
       if (inp && inp[g] && !keep && n < load && !isLiquid(g) && (b.stock[g] || 0) + (b.inc[g] || 0) >= 2 * inp[g]) continue;
-      reqs.push({ b, g, n, pri: dry ? -1 : rearm ? -0.5 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm });
+      // (An Airfield with a plane waiting on the ground for this good: as urgent as a Bot Foundry's parts, not a
+      // supply order's last turn. Its bombers sat for minutes behind every factory's inputs.)
+      const grounded = keep && BDEFS[b.type].airfield && b.built && planeWaitsFor(b, g);
+      reqs.push({ b, g, n, pri: dry ? -1 : rearm ? -0.5 : grounded ? prioRank(b) * 3 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm, grounded });
     }
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
@@ -2793,7 +2860,7 @@ function dispatch(p) {
       if (!idle.length) break;
       if (r.n <= 0) continue;
       if (!reachable(r.b)) { r.n = 0; continue; }
-      const sup = r.keep ? keepSupply : r.g === 'ammo' && ammoHeld(r.b, 'ammo') ? ammoSpare : supplyOf;
+      const sup = r.keep ? keepSupply : r.g === 'ammo' && ammoHeld(r.b, 'ammo') ? ammoSpare : freeSupply; // (never what an Airfield holds for its planes: planeHeld)
       // Storage touching a Rail Station: its conveyor swaps the goods across (see stationStep).
       if (r.keep && (BDEFS[r.b.type].station || BDEFS[r.b.type].magterm) && stationLinks(r.b).some((l) => l.store && keepSupply(l.c, r.g) >= 1)) { r.n = 0; continue; }
       // A factory touching a Rail Station with the good: the station's conveyor hands it over.
@@ -2908,7 +2975,7 @@ function dispatch(p) {
         const bulk = Math.min(have, r.b.built && !r.rearm && !BDEFS[r.b.type].store ? Math.max(r.n, LONG_BUFFER) : r.n);
         let u = null;
         const byRoad = truckLinked(src, r.b), vansOnRoute = byRoad && fleetReaches(vanNets, src, r.b);
-        const held = (r.b.built ? (r.b.stock[r.g] || 0) : 0) + (r.b.inc[r.g] || 0), starving = held <= 0;
+        const held = (r.b.built ? (r.b.stock[r.g] || 0) : 0) + (r.b.inc[r.g] || 0), starving = held <= 0 || r.grounded; // (a plane waiting for it: as good as dry)
         const keepAmt = ((keepOf(r.b) || {})[r.g]) || 0;
         // With a Road Train that can make the run, a big supply order (twice a train load or more) waits
         // for a load worth its trip (TRAIN_MIN_LOAD) instead of going by truck a few at a time, until the
@@ -7362,7 +7429,7 @@ function produce(b, def, dt) {
   const op = getE(b.staff);
   if (!op && !b.staffInc && atLimit(b)) {
     const g = limitGood(b);
-    b.status = `Stopped: you have ${tickTotal(b.owner, g)} ${GOOD[g].name} (limit ${stockLimit(b)}); its worker is free for other jobs${b.wfBack ? ' (one comes back first once there\'s room: you keep it staffed)' : ''}`;
+    b.status = `Stopped: you have ${limitTotal(b.owner, g)} ${GOOD[g].name}${heldNote(b.owner, g)} (limit ${stockLimit(b)}); its worker is free for other jobs${b.wfBack ? ' (one comes back first once there\'s room: you keep it staffed)' : ''}`;
     return;
   }
   if (!op || op.inside !== b.id) {
@@ -7377,7 +7444,7 @@ function produce(b, def, dt) {
   if (!b.timer && atLimit(b)) {
     noteStall(b, false); // (its own way off: see below)
     const g = limitGood(b);
-    b.status = `Stopped: you have ${tickTotal(b.owner, g)} ${GOOD[g].name} (limit ${stockLimit(b)})`;
+    b.status = `Stopped: you have ${limitTotal(b.owner, g)} ${GOOD[g].name}${heldNote(b.owner, g)} (limit ${stockLimit(b)})`;
     // After a little while its worker goes off to other jobs; one comes back when it's needed.
     b.limitT = (b.limitT || 0) + dt;
     // (One the player keeps staffed, Keep staffed or a pinned row, lets it go too, as it can't work anyway, but gets a
@@ -19991,10 +20058,12 @@ function buildingPipes(b, net) {
 function fuelMaker(def) { return !!(def.out && def.out.fuel); }
 /**
  * Does a building of this kind burn Fuel (a Fuel Station, a Generator, a Flame Tower, the Missile Factory)? Storage
- * doesn't count, but a Mooring Mast does: it is storage for its line's goods, and on a pipeline it only takes Fuel for
- * its Airships (up to what it keeps for them, never giving its own out), passing the rest on like any Fuel user.
+ * doesn't count, but a Mooring Mast and an Airfield do: storage for their goods, on a pipeline they only take Fuel for
+ * their craft (up to what they keep for them, never giving their own out), passing the rest on like any Fuel user.
+ * (An Airfield counted as plain storage until Dec 1 2026: pipe joined to it brought it no Fuel, as storage never pipes
+ * Fuel to storage, and a Refinery's went to the Command Base first.)
  */
-function fuelUser(def) { return (!def.store && typeUses(def, 'fuel')) || !!def.mast; }
+function fuelUser(def) { return (!def.store && typeUses(def, 'fuel')) || !!def.mast || !!def.airfield; }
 
 /** Can pipe carry Crude or Fuel to or from b? Oil Pumps, what uses Crude, what makes or burns Fuel, and storage. */
 function pipeEnd(b) { const d = BDEFS[b.type]; return !!(d.pump || (d.inp && d.inp.crude) || d.store || fuelMaker(d) || fuelUser(d) || d.wpump); } // (a Water Pump: its water goes along the pipe, IRR)
@@ -20021,7 +20090,7 @@ function updatePipes() {
       let N = nets.get(c);
       if (!N) nets.set(c, (N = { pumps: [], users: [], stores: [], makers: [], burners: [] }));
       if (def.terminal) { N.makers.push(b); continue; } // (the Fuel a contract paid: it gives, like a Bio Farm, and takes nothing)
-      if (def.mast) { N.burners.push(b); continue; } // (a Mooring Mast takes Fuel for its Airships and gives none: see fuelUser)
+      if (def.mast || def.airfield) { N.burners.push(b); continue; } // (a Mooring Mast or an Airfield takes Fuel for its craft and gives none: see fuelUser)
       if (def.store) { N.stores.push(b); continue; }
       if (def.pump) N.pumps.push(b);
       if (def.inp && def.inp.crude) N.users.push(b);
@@ -20190,7 +20259,7 @@ function pipeToRefinery(owner, b) {
 
 /** Where `owner` has Fuel to give by pipe: Refineries, Bio Farms and storage (not a Trade Terminal or a Crawler, which moves). */
 function fuelSources(owner) {
-  return S.buildings.filter((r) => { const d = BDEFS[r.type]; return !r.dead && r.owner === owner && (fuelMaker(d) || (d.store && !d.terminal && !d.mobile && !d.mast)); }); // (a Mooring Mast keeps its Fuel for its Airships)
+  return S.buildings.filter((r) => { const d = BDEFS[r.type]; return !r.dead && r.owner === owner && (fuelMaker(d) || (d.store && !d.terminal && !d.mobile && !d.mast && !d.airfield)); }); // (a Mooring Mast or an Airfield keeps its Fuel for its craft)
 }
 /** The pipe networks (of `owner`) joined to a place with Fuel to give (and on through anything that burns Fuel: it passes Fuel on). */
 function fuelPipes(owner) {
@@ -21836,7 +21905,7 @@ function updatePlane(u, dt) {
   if (!fuelPlane(u, base, want)) {
     const P = S.players[u.owner];
     M.noFuel = tankFuel(u, want);
-    if (S.time - (P.planeFuelMsg || -999) > 90) { P.planeFuelMsg = S.time; postMsg(u.owner, `A Cargo Plane is waiting for Fuel at its Airfield: it needs ${M.noFuel} more for the flight (Tankers bring it).`, base.x, base.y, 'warn'); }
+    if (S.time - (P.planeFuelMsg || -999) > 90) { P.planeFuelMsg = S.time; postMsg(u.owner, `A Cargo Plane is waiting for Fuel at its Airfield: it needs ${M.noFuel} more for the flight (Tankers or a pipeline to the Airfield bring it).`, base.x, base.y, 'warn'); }
     return;
   }
   M.noFuel = 0;
@@ -22042,8 +22111,8 @@ function bomberOnGround(u, base, dt) {
     const P = S.players[u.owner];
     if (S.time - (P.bombFuelMsg || -999) > 90) {
       P.bombFuelMsg = S.time;
-      postMsg(u.owner, M.napalm ? `A Vulcan Bomber is waiting for Fuel: a napalm sortie takes ${extra} Fuel at its Airfield on top of its tank (${BOMBER.fuel} for the sortie, ${NAPALM.fuel} for the napalm), ${need} in all this time (Tankers bring it).`
-        : `A Vulcan Bomber is waiting for Fuel: a sortie takes ${BOMBER.fuel} Fuel at its Airfield on top of its tank, ${need} in all this time (Tankers bring it).`, base.x, base.y, 'warn');
+      postMsg(u.owner, M.napalm ? `A Vulcan Bomber is waiting for Fuel: a napalm sortie takes ${extra} Fuel at its Airfield on top of its tank (${BOMBER.fuel} for the sortie, ${NAPALM.fuel} for the napalm), ${need} in all this time (Tankers or a pipeline to the Airfield bring it).`
+        : `A Vulcan Bomber is waiting for Fuel: a sortie takes ${BOMBER.fuel} Fuel at its Airfield on top of its tank, ${need} in all this time (Tankers or a pipeline to the Airfield bring it).`, base.x, base.y, 'warn');
     }
     return;
   }

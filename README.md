@@ -1927,16 +1927,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the building with a puff of dust, its parachute collapsing out flat beside it, before it's taken in (`crateland`;
   art from `renderer/b/airdrop.js`: chute-fall, chute, crate-drop, chute-flat). Each place is served from its nearest
   Airfield with a plane (`airBaseNear`); that Airfield keeps what they're
-  short of (`airWant`, up to `AIR_KEEP` of each) plus `AIRFIELD_FUEL` (12) Fuel for its planes (`airKeep`), and haulers
-  (Tankers, for the Fuel) bring it.
+  short of (`airWant`, up to `AIR_KEEP` of each) plus `AIRFIELD_FUEL` (12) Fuel for its planes, or what the planes waiting there need for their
+  flights if more (`airKeep`, `planeFuelWait`), and haulers (Tankers, for the Fuel) bring it, or a pipeline: an Airfield is
+  a Fuel user to the pipes like a Mooring Mast (`fuelUser`, a burner in `updatePipes`, not a source in `fuelSources`;
+  **Pipe Fuel to it** on its panel). What it keeps (`planeHeld`: also a Launch Pad's `padKeep` and a Mast's
+  `mastFuelKeep`) is no one else's supply: not a supply order's (`keepSupply`), nor a Fuel Station's or a garrison's
+  (`freeSupply`, `ammoSpare` in dispatch); before Dec 1 2026 Tankers carried an Airfield's Fuel back out to the Fuel
+  Stations as fast as it came. With a plane waiting on the ground for Fuel or Ammo (`planeWaitsFor`) its request is as
+  urgent as a Bot Foundry's parts, and a long run of its Ammo doesn't wait for a Freight Truck. A factory's stock limit
+  (`atLimit`) counts `limitTotal`: the player's total but the Ammo storage keeps for its guards (`ammoHeld`) and what
+  Airfields keep for their planes (on the owner's save three Command Bases held 30 Ammo, past the Ammo Factory's limit
+  of 24, and it never ran again).
   A flight (`flyStep`): it rolls down the runway from its head gathering speed (`ROLL_ACCEL`), lifts off at the far end,
   climbs (`PLANE_CLIMB` s) and turns at up to `PLANE_TURN` (never circling a spot it can't turn onto: `steerPlane`), drops
   over the spot, flies a circuit round to line up with the runway (`headHome`), comes down on final, touches down at the
   far end and brakes (`ROLL_BRAKE`) back to the head. It burns `PLANE_BURN` of its tank a second (a full tank is about
   45 s of flight; `sortieFuel`, `planeReach`: it checks its range before it takes off); one Fuel at the Airfield puts
   back `PLANE_FILL[type]` of it (`planeFill`, `fuelPlane`): 20 for a Cargo Plane, whose long round trip so takes 4 to 6
-  Fuel, 40 for a bomber. Short of the Fuel for a flight it waits at the Airfield and says so (`M.noFuel`: how much
-  more). Each of your planes shows a fuel gauge over it (`drawPlane`) and in its panel; the Airfield's panel shows its
+  Fuel, 40 for a bomber. Short of the Fuel for a flight it waits at the Airfield and says so (`M.noFuel`: what the flight
+  takes; the panel's `airFuelWhy` says what it waits on: how much is there of it, and whether it is coming by pipe, a
+  Tanker is bringing some, every Tanker is busy, there is none, or there is no Fuel in storage). Each of your planes shows a fuel gauge over it (`drawPlane`) and in its panel; the Airfield's panel shows its
   Fuel against `AIRFIELD_FUEL` and about how many flights that covers (`airFuelText`, `typicalFlight`: a round trip of
   `AIR_TYPICAL` (30) tiles each way, a bomber's charge on top). With no Airfield left it comes down in the field and
   flies to the next one built. Only Flak Guns hurt aircraft in the air (`damageBot` passes them by). Off the road network, within `FOOT_CARRY` (12) tiles,
@@ -3093,14 +3103,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`updatePipes`) from its pumps to its Refineries (which keep up to 6) and Asphalt Plants, then into storage on it, and
   from storage on it to its Refineries. A piped pump never waits for a Tanker. **Fuel** moves the same way, up to 4 a
   second: from the Refineries and Bio Farms on a line (`fuelMaker`) to what burns it there (`fuelUser`: Fuel Stations,
-  Generators, Flame Towers, the Missile Factory, and Mooring Masts, which take only the Fuel they keep for their
-  Airships and give none out) up to what each asks for, then into storage; and from storage to what
+  Generators, Flame Towers, the Missile Factory, and Mooring Masts and Airfields, which take only the Fuel they keep
+  for their craft and give none out) up to what each asks for, then into storage; and from storage to what
   burns it. Lines joined through something that burns Fuel count as one (its tank passes Fuel on). What's made on a line
   with storage never waits for a Tanker (`pipedFuel`); on a line with only burners a Tanker takes just a full output's
   surplus (`fuelLine`); and nothing on a line with somewhere Fuel is made, or storage holding some, is sent Fuel by
   Tanker (`fuelByPipe`), unless it has sat empty for `PIPE_DRY` (20 s). Tap a Fuel Station or Generator in Pipes, or
   **Pipe Fuel to it** on its panel, to pipe it to the nearest storage, Refinery or Bio Farm (`pipeToFuel`); the rival
-  pipes its own Fuel Stations and Generators that are within 10 tiles. Raiders cut pipe (it counts like a road
+  pipes its own Fuel Stations and Generators that are within 10 tiles, and an Airfield with planes within 20. Raiders cut pipe (it counts like a road
   for them), missiles and fuel blasts break it; broken pipe is planned again at once and relaid when it's paid for.
   **Fuel Tank** (`fueltank`: `tank: 120`, `store`, `explodes`; Gather tab, T; 5 Cement, 2 Alloy): the hub of an **oil
   bloc**. Storage for Crude and Fuel only (`storeTakes`: liquids, never past its cap, counting what's on the way:
