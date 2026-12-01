@@ -6689,6 +6689,9 @@ function cancelTask(bot, keepLoad = false) {
       if (b) b.garInc = Math.max(0, b.garInc - 1);
       break;
     }
+    case 'carry': // (on its way to a Troop Carrier, or aboard one: what it was doing before is called off too)
+      if (t.keep) { bot.task = t.keep; cancelTask(bot, keepLoad); }
+      break;
     case 'loot': {
       // Called off: release its claim on the pile, and put down any crate it was carrying.
       const l = t.phase === 'pick' && S.loot && S.loot.find((x) => x.id === t.pile);
@@ -6720,6 +6723,7 @@ function killBot(bot, quiet) {
   // A Ferry sunk with bots aboard takes them down with it; anyone waiting for a ferry stops.
   if (BOTS[bot.type].air && typeof planeLost === 'function') planeLost(bot);
   if (BOTS[bot.type].craft && typeof craftLost === 'function') craftLost(bot); // (space: a Shuttle's promised load, a towed rock)
+  if (BOTS[bot.type].troop && !quiet && typeof carrierLost === 'function') carrierLost(bot); // (a Troop Carrier: its riders go down with it, below)
   if (bot.aboard) for (const id of bot.aboard) { const v = getE(id); if (v && !v.dead) { v.ferryWait = null; killBot(v, true); } }
   if (bot.ferryWait) bot.ferryWait = null;
   const wasFerry = BOTS[bot.type].ferry;
@@ -7532,8 +7536,20 @@ function checkSave(o) {
       if (B != null && (!obj(B) || !AGROUP.rets.includes(B.ret) || ![0, 1].includes(B.rel) || !AGROUP.stances.includes(B.st))) bad();
       if (g.hitT != null && !Number.isFinite(g.hitT)) bad();
       if (g.reinf != null && g.reinf !== 1) bad();
+      if ((g.walk != null && g.walk !== 1) || (g.rideT != null && !Number.isFinite(g.rideT))) bad(); // (Troop Carriers: its "Ride carriers" off, when it next looks)
     }
   }
+  // Troop Carriers' rides (sim.js "Troop Carriers"): each its carriers, robots, tiles and phase.
+  if (o.rides != null) {
+    const id = (v) => Number.isSafeInteger(v) && v >= 0, til = (x, y) => Number.isInteger(x) && Number.isInteger(y) && ((x >= 0 && y >= 0 && x < o.W && y < o.H) || (x === -1 && y === -1));
+    if (!Array.isArray(o.rides) || o.rides.length > 64 * o.players.length) bad();
+    for (const R of o.rides) {
+      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.b) || !Array.isArray(R.cs) || R.cs.length > 16 || !R.cs.every(id) || !Array.isArray(R.us) || R.us.length > 160 || !R.us.every(id)) bad();
+      if (!til(R.px, R.py) || !til(R.dx, R.dy) || !til(R.tx, R.ty) || !['meet', 'go', 'man'].includes(R.ph) || !['t', 't0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
+      if ((R.man != null && R.man !== 1) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
+    }
+  }
+  for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
   if (o.rallies != null && !(Array.isArray(o.rallies) && o.rallies.every((r) => obj(r) && (r.grp == null || Number.isSafeInteger(r.grp)) && (r.rad == null || AGROUP.radii.includes(r.rad)) && (r.safe == null || typeof r.safe === 'boolean')))) bad();
   // No markup anywhere (the map layers are numbers, whatever they hold). A name with markup in it is refused (the game's

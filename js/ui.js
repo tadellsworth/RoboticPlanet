@@ -3489,6 +3489,15 @@ function onMapCommand(i, j, wx, wy, done) {
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
   const fpick = !UI.sel.length && UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null;
+  // Your Troop Carrier, its panel open: right-click ground to drive it there (anyone aboard gets out there).
+  if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].troop) {
+    act('tcDrive', [fpick.id, i, j], (why) => {
+      if (why) { sfx('error'); toast(why, 'warn'); return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
+      refreshSheet();
+    });
+    return;
+  }
   if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].ferry) {
     act('sail', [fpick.id, i, j], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
@@ -3506,6 +3515,18 @@ function onMapCommand(i, j, wx, wy, done) {
   // (Passenger Town: a building tapped by its upper floors or roof, in front of what's on the tile, is the one meant)
   const tw = !b && S.town && typeof townAtTap === 'function' ? townAtTap(wx, wy) : null;
   if (tw) { i = tw.r.x; j = tw.r.y; }
+  // Your Troop Carrier, out on the map: the selected army robots climb aboard, and it waits for where to take them.
+  const car = S.bots.find((v) => !v.dead && v.owner === ME && BOTS[v.type].troop && !v.inside && dist2(v.x, v.y, wx, wy) < 0.8);
+  if (car && UI.sel.some((id) => { const v = getE(id); return v && isArmy(v); })) {
+    const cx = car.x, cy = car.y;
+    act('command', [UI.sel.slice(), { carrier: car.id }], (r) => {
+      if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Troop Carrier is gone.', 'warn'); return; }
+      sfx('order'); addFx('ring', cx, cy, { color: '#7dffa0' });
+      toast(`${r.n} climbing aboard the Troop Carrier: open its panel and right-click where to take them.`, 'info');
+      if (done) done();
+    });
+    return;
+  }
   // Your Ferry, off a shore: the selected warbots walk to the shore beside it and board.
   const ferry = S.bots.find((v) => !v.dead && v.owner === ME && BOTS[v.type].ferry && !v.inside && dist2(v.x, v.y, wx, wy) < 0.9);
   if (ferry) {
@@ -6748,6 +6769,15 @@ function onMapTap(i, j, wx, wy) {
     });
     return;
   }
+  if (R.mode === 'tcgo') {
+    const u = getE(UI.carrier);
+    if (!u || u.dead) { setMode('normal'); return; }
+    act('tcDrive', [u.id, i, j], (why) => {
+      if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Tap somewhere else.`, null, 'Cancel'); return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] }); setMode('normal');
+    });
+    return;
+  }
   if (R.mode === 'crawl') {
     const u = getE(UI.crawler);
     if (!u || u.dead) { setMode('normal'); return; }
@@ -8553,12 +8583,25 @@ function renderYard(b) {
       const h = hangarCount(b, k);
       $('sh-y-' + k).textContent = `${h.have} of ${h.cap} in the hangar` + (h.making ? ` · ${h.making} ordered${partsIn}` : '') + (h.spare ? ` · ${h.spare} spare${h.spare === 1 ? '' : 's'}, built if one is lost` : '');
     } else if (BDEFS[b.type].pad) { const here = padCraft(b).filter((u) => u.type === k).length; $('sh-y-' + k).textContent = `${here} based here` + (n ? ` · ${n} ordered${partsIn}` : ''); }
+    else if (BDEFS[b.type].barracks) $('sh-y-' + k).textContent = `${bayOf(b).length} of ${TROOP.bay} in the bay` + (n ? ` · ${n} ordered${partsIn}` : '');
     else $('sh-y-' + k).textContent = n ? `${n} ordered${partsIn}` : 'none ordered';
     el.querySelector(`.order-row[data-k="${k}"]`).classList.toggle('next', k === now);
   }
+  if ($('sh-bay')) renderBay(b);
   $('sh-yard-status').textContent = b.yardStatus || (now ? '' : 'Nothing ordered');
   $('sh-yard-bar').hidden = !now;
   $('sh-yard-bar').firstElementChild.style.width = `${Math.round((b.yardFrac || 0) * 100)}%`;
+}
+
+/** A Barracks' vehicle bay: each Troop Carrier based there, what it is doing, and Open (its panel). */
+function renderBay(b) {
+  const el = $('sh-bay'), cs = bayOf(b);
+  const sig = JSON.stringify(cs.map((c) => [c.id, carrierDoing(c), Math.round(c.bat ?? 100), Math.ceil(c.hp)]));
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  el.innerHTML = cs.length ? cs.map((c, k) => `<div class="kv army-row"><span>Carrier ${k + 1}: ${esc(carrierDoing(c))} · Fuel ${Math.round(c.bat ?? 100)}%${c.hp < c.maxHp ? ` · health ${Math.ceil(c.hp)} / ${c.maxHp}` : ''}</span><span><button class="btn small ghost" data-c="${c.id}">Open</button></span></div>`).join('')
+    : `<p class="hint">No Troop Carriers yet: order one above (room for ${TROOP.bay}).</p>`;
+  for (const btn of el.querySelectorAll('button[data-c]')) btn.onclick = () => { const c = getE(+btn.dataset.c); if (c && !c.dead) { sfx('click'); openBotSheet(c); } };
 }
 
 /** "4 Walls, 1 Gate" for the build menu's Walls card. */
@@ -8666,7 +8709,9 @@ function openBuildingSheet(b) {
     if ((def.mdriver || def.catcher) && b.built && mine) html += mdSection(b);
     if (def.lift && b.built && mine) html += '<div class="section-label">Orbital Lift</div><div id="sh-lift"></div>';
     if (def.gup && b.built) html += '<div class="section-label">Transmission</div><div id="sh-gup"></div>';
-    if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div>' : ''}
+    if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
+      <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an Army Group (or robots called home) has a long march ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
+    else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div>' : ''}
       ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
       '<div class="section-label">Market board <span class="label-note">the Post\'s ledger: what each good sells for and costs</span></div><div class="board" id="sh-board"></div><p class="hint" id="sh-trade-hint"></p>';
@@ -8766,7 +8811,7 @@ function openBuildingSheet(b) {
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
         <div id="sh-orders"></div>
-        <p class="hint">The Foundry only builds the bots you order, from the top of this list down. <b>Take turns</b>: one of each type you've ordered in turn. <b>Top of the list first</b>: every bot of the top type you've ordered, then the next. Move a type up or down with the arrows. Each bot uses 1 Alloy and 1 Chip a round, ${def.work} s each (a Freight Truck or Tanker takes ${BOTS.truck.parts} rounds, a Road Train ${BOTS.roadtrain.parts}, a Crawler ${BOTS.crawler.parts}). Freight Trains are built at a Rail Station's rail yard, planes in an Airfield's hangar${navalOk() ? ', ships at a Port\'s shipyard' : ''}.
+        <p class="hint">The Foundry only builds the bots you order, from the top of this list down. <b>Take turns</b>: one of each type you've ordered in turn. <b>Top of the list first</b>: every bot of the top type you've ordered, then the next. Move a type up or down with the arrows. Each bot uses 1 Alloy and 1 Chip a round, ${def.work} s each (a Freight Truck or Tanker takes ${BOTS.truck.parts} rounds, a Road Train ${BOTS.roadtrain.parts}, a Crawler ${BOTS.crawler.parts}). Freight Trains are built at a Rail Station's rail yard, planes in an Airfield's hangar${warOn() ? ', Troop Carriers in a Barracks\' vehicle bay' : ''}${navalOk() ? ', ships at a Port\'s shipyard' : ''}.
         <b>Haulers</b> carry two goods on the short runs. <b>Freight Trucks</b> carry eight on the long runs (12 tiles or more), from far mines and factories as well as storage. <b>Tankers</b> are the only vehicles that carry Crude and Fuel, ten at a time (they explode if they're destroyed full). <b>Road Trains</b> carry thirty between your Command Base and far Depots, best on asphalt. <b>Agribots</b> run Bio Farms and Grove Planters, and <b>Pavers</b> run the Roadworks (two each): they lay planned roads and asphalt.</p>`;
     }
     if (def.roadworks && b.built) {
@@ -9556,7 +9601,7 @@ function refreshBuildingSheet(b) {
       if (k) { want++; if (have < k) short++; }
     }
     let trucks = 0;
-    for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker) trucks++; // Road Trains only run to far Depots
+    for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
     if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
@@ -9659,7 +9704,7 @@ function refreshResearch() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS_OFF.has(k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (and switched-off types from nowhere)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS_OFF.has(k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (and switched-off types from nowhere)
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -9682,6 +9727,7 @@ function botActivity(u) {
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
+  if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
   if (BOTS[u.type].air) { const b = getE(u.home); return `${planeStatus(u)[0].toUpperCase()}${planeStatus(u).slice(1)}` + (b && !b.dead ? ` (based at the Airfield ${dirText(getE(S.players[u.owner].lander) || b, b)} from the Command Base)` : ' (no Airfield yet)'); }
   const nm = (id) => { const b = getE(id); return b ? BDEFS[b.type].name : 'a building'; };
   if (recyclingNow(u)) return `Being taken apart at the Bot Foundry (${Math.max(1, Math.ceil(recycleTime(u.type) - t.t))} s)`;
@@ -9841,6 +9887,8 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
+      <p class="hint">It works on its own: your Army Groups take it for long marches when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier (they climb aboard, ${BOTS.carrier.seats} at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}
     ${u.owner === ME && BOTS[u.type].siege ? `<div class="actions"><button class="btn primary" id="sh-bombard">Bombard a building</button><button class="btn" id="sh-rgo">Drive somewhere</button></div>
       <div class="section-label">While it waits</div><div class="seg" id="sh-stance"><button data-v="fire">Fire at will</button><button data-v="hold">Hold fire</button></div>
@@ -9876,6 +9924,8 @@ function openBotSheet(u) {
   }
   if ($('sh-crawl')) $('sh-crawl').onclick = () => { sfx('click'); UI.crawler = u.id; setMode('crawl'); UI.crawler = u.id; showBanner('Tap where the <b>Crawler</b> should go: it rolls there (no road needed, but it can\'t climb cliffs or cross water) and deploys when it arrives.', null, 'Cancel'); };
   if ($('sh-deploy')) $('sh-deploy').onclick = () => act('deploy', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else closeSheet(); });
+  if ($('sh-tcgo')) $('sh-tcgo').onclick = () => { sfx('click'); UI.carrier = u.id; setMode('tcgo'); UI.carrier = u.id; showBanner('Tap where the <b>Troop Carrier</b> should drive: anyone aboard gets out there (short of any danger), and it waits.', null, 'Cancel'); };
+  if ($('sh-tchome')) $('sh-tchome').onclick = () => act('tcHome', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast('The Troop Carrier drives home to its Barracks.', 'info'); } refreshSheet(); });
   if ($('sh-recycle')) $('sh-recycle').onclick = () => {
     const name = BOTS[u.type].name;
     if (recycling(u)) {
@@ -10494,7 +10544,7 @@ function refreshSheet() {
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
     const u = getE(UI.sheetFor);
-    if (!u || (u.inside && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
+    if (!u || (u.inside && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
     refreshBombButton(u);
     const bat = Math.round(u.bat ?? 100);
@@ -10515,6 +10565,7 @@ function refreshSheet() {
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && u.task.type === 'hold');
+    if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
@@ -11382,6 +11433,8 @@ function openAgSheet(g) {
     <div class="ag-row"><span id="ag-prio" class="ag-prio"></span><span class="ag-sep"></span><button class="btn" id="ag-up" aria-label="Higher priority">▲ Up</button><button class="btn" id="ag-down" aria-label="Lower priority">▼ Down</button></div>
     <div class="ag-row" id="ag-reinfs"><span class="label-note">Reinforce:</span><button class="btn small" id="ag-reinf-1" data-v="1">On</button><button class="btn small" id="ag-reinf-0" data-v="0">Off</button></div>
     <p class="hint" id="ag-reinf-how"></p>
+    <div class="ag-row" id="ag-rides"><span class="label-note">Ride carriers:</span><button class="btn small" id="ag-ride-1" data-v="1">On</button><button class="btn small" id="ag-ride-0" data-v="0">Off</button></div>
+    <p class="hint" id="ag-ride-how"></p>
     <div class="section-label">Standing order</div>
     <div class="ag-orders" id="ag-orders">${orders}</div>
     <div class="ag-row" id="ag-rads"><span class="label-note">Area (Defend area, Raid):</span>${AGROUP.radii.map((r) => `<button class="btn small" id="ag-rad-${r}" data-r="${r}">${r} tiles</button>`).join('')}</div>
@@ -11402,6 +11455,7 @@ function openAgSheet(g) {
   $('ag-size-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agSize', [q.id, q.size + 1], () => refreshAgSheet()); } };
   $('ag-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, -1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-down').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, 1], () => { refreshAgSheet(); refreshAgCards(); }); } };
+  for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new Gunships${S.space ? '' : ' (on a space map)'} and new warbots before your other groups.` : `The ${q.name} no longer asks for reinforcements first.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-orders').children) b.onclick = () => agOrderButton(G(), b.dataset.k);
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.onclick = () => {
@@ -11461,6 +11515,9 @@ function refreshAgSheet() {
   $('ag-reps').hidden = g.ord.k !== 'raid';
   for (const b of $('ag-rets').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.ret);
   for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.reinf ? 1 : 0));
+  for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === (g.walk ? 0 : 1));
+  { const riding = agMembers(g).filter((u) => u.ferryWait && u.ferryWait.car).length, nc = S.bots.filter((u) => !u.dead && u.owner === g.owner && BOTS[u.type].troop).length;
+    set('ag-ride-how', g.walk ? 'Off: it always walks, however far.' : riding ? `On: ${riding} of it riding Troop Carriers now.` : nc ? `On: on a long march (${TROOP.min} tiles or more) free Troop Carriers from your nearest Barracks drive it there when that is clearly quicker, and let it out short of any danger.` : 'On, but you have no Troop Carriers: order them in a Barracks\' vehicle bay.'); }
   set('ag-reinf-how', g.reinf ? `On: new Gunships from your Launch Pads join this group while it is under its size (not your Flagship's wing), and new warbots fill it before your other groups.` : 'Off: new warbots fill your groups in priority order; new Gunships stay on their pad (or join your Flagship\'s wing).');
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.rel);
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === B.st);

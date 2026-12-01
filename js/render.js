@@ -6202,7 +6202,8 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].rail) { drawFreightTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
-  if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (its rendered art, the earth at its blade: js/terraform.js)
+  if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
+  if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier, drawn in code: drawCarrier) // (its rendered art, the earth at its blade: js/terraform.js)
   const color = PLAYER_COLORS[u.owner];
   // A Rocket Truck with its rack raised (deploying or firing) shows its launcher up and legs out.
   const own = (BOTS[u.type].siege && (u.deployT > ROCKET.deploy * 0.4 || u.salvo) && artFor('rocket-up', u.owner)) || driveFrame(u) || artFor(u.type, u.owner); // (dug in: spades down, barrel up)
@@ -7070,6 +7071,68 @@ function drawTruck(ctx, u, sx, sy, s, color, art) {
   drawTruckCargo(ctx, u, sx, sy, -L / 2 + s * 0.025, L * 0.62, Wd - s * 0.06, s);
 }
 
+/**
+ * A Troop Carrier (BOTS.carrier), drawn in code until it has art (ART_GUIDE, Troop Carrier): seen from above, facing
+ * east before it turns, in the Lancer vehicle line: a six-wheeled gunmetal hull, an armoured cab with a slanted
+ * windscreen and the team's colour across its roof, and the troop bay behind it. Empty, the bay is open (its eight
+ * seats show); with riders aboard its armoured roof is shut, a lamp lit for each rider. Brake lights as it slows, dust
+ * as it pulls away, headlights at dusk and night (the trucks' beams). `u.parked`: one of its Barracks' bay, drawn smaller.
+ */
+function drawCarrier(ctx, u, sx, sy, s) {
+  const L = s * 0.7, Wd = s * 0.33, color = PLAYER_COLORS[u.owner], n = u.aboard ? u.aboard.length : 0;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.fillStyle = 'rgba(20,10,5,0.32)';
+  ctx.beginPath(); ctx.ellipse(s * 0.04, s * 0.06, L * 0.56, Wd * 0.66, u.face || 0, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(u.face || 0);
+  // Six big wheels, three a side.
+  ctx.fillStyle = '#101216';
+  for (const x of [-L * 0.34, -L * 0.08, L * 0.3]) for (const k of [-1, 1]) { roundRect(ctx, x - s * 0.06, k > 0 ? Wd * 0.36 : -Wd * 0.6, s * 0.12, Wd * 0.24, s * 0.02); ctx.fill(); }
+  // The hull: gunmetal, a lighter top, a dark skirt line.
+  ctx.fillStyle = '#2e333a';
+  roundRect(ctx, -L / 2, -Wd / 2, L, Wd, s * 0.05); ctx.fill();
+  ctx.fillStyle = '#4a515b';
+  roundRect(ctx, -L / 2 + s * 0.015, -Wd / 2 + s * 0.015, L - s * 0.03, Wd - s * 0.03, s * 0.04); ctx.fill();
+  // The troop bay: shut and lit with riders aboard, open with its seats showing when empty.
+  const bx = -L / 2 + s * 0.03, bw = L * 0.62, bh = Wd - s * 0.07, by = -bh / 2;
+  if (n) {
+    ctx.fillStyle = '#58606b';
+    roundRect(ctx, bx, by, bw, bh, s * 0.03); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(0.6, s * 0.008);
+    for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(bx + (bw * k) / 4, by + s * 0.01); ctx.lineTo(bx + (bw * k) / 4, by + bh - s * 0.01); ctx.stroke(); }
+    ctx.fillStyle = color; ctx.fillRect(bx + bw * 0.08, -s * 0.012, bw * 0.84, s * 0.024); // (its colour along the roof)
+    ctx.fillStyle = '#ffd36a';
+    for (let k = 0; k < Math.min(8, n); k++) { const c = k % 4, r = (k / 4) | 0; ctx.fillRect(bx + bw * (0.12 + c * 0.22), r ? bh * 0.18 : -bh * 0.3, s * 0.022, s * 0.022); }
+  } else {
+    ctx.fillStyle = '#1a1d22';
+    roundRect(ctx, bx, by, bw, bh, s * 0.03); ctx.fill();
+    ctx.fillStyle = '#3c434c';
+    for (let k = 0; k < 4; k++) for (const r of [-1, 1]) ctx.fillRect(bx + bw * (0.08 + k * 0.23), r < 0 ? by + s * 0.012 : by + bh - s * 0.012 - bh * 0.22, bw * 0.16, bh * 0.22);
+    ctx.fillStyle = color; ctx.globalAlpha *= 0.8; ctx.fillRect(bx - s * 0.005, by, s * 0.018, bh); ctx.globalAlpha /= 0.8; // (the tailgate's stripe)
+  }
+  // The cab: armoured, a slanted windscreen, the team's colour across its roof.
+  const cx0 = L * 0.15, cw = L * 0.33;
+  ctx.fillStyle = '#3d444d';
+  roundRect(ctx, cx0, -Wd / 2 + s * 0.02, cw, Wd - s * 0.04, s * 0.04); ctx.fill();
+  ctx.fillStyle = color;
+  ctx.fillRect(cx0 + cw * 0.1, -Wd * 0.3, cw * 0.4, Wd * 0.6);
+  ctx.fillStyle = '#15202a';
+  ctx.beginPath(); ctx.moveTo(cx0 + cw * 0.62, -Wd * 0.36); ctx.lineTo(cx0 + cw * 0.9, -Wd * 0.3); ctx.lineTo(cx0 + cw * 0.9, Wd * 0.3); ctx.lineTo(cx0 + cw * 0.62, Wd * 0.36); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(160,200,230,0.35)'; ctx.fillRect(cx0 + cw * 0.66, -Wd * 0.28, cw * 0.06, Wd * 0.25); // (a glint)
+  // Bumper and lamps.
+  ctx.fillStyle = '#20242a'; ctx.fillRect(L / 2 - s * 0.02, -Wd * 0.4, s * 0.03, Wd * 0.8);
+  ctx.fillStyle = '#e8edf2'; for (const k of [-1, 1]) ctx.fillRect(L / 2 - s * 0.012, k * Wd * 0.3 - s * 0.015, s * 0.02, s * 0.03);
+  if (u.drive < 0 && !u.parked) {
+    ctx.fillStyle = '#ff3b3b';
+    for (const k of [-1, 1]) ctx.fillRect(-L / 2 - s * 0.012, k * Wd * 0.4 - s * 0.02, s * 0.025, s * 0.04);
+  } else if (u.drive > 0 && (u.vel || 0) < (u.vtop || 1) * 0.8) {
+    ctx.fillStyle = 'rgba(214,170,120,0.45)';
+    for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(-L * 0.6, k * Wd * 0.4, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+  if (!u.parked) drawHeadlights(ctx, 'truck', sx, sy, s * 0.9, u.face || 0);
+}
+
 /*
  * Smoke (cosmetic, kept in world tiles and game time, so it freezes while paused). Trucks, Tankers and
  * Road Trains puff diesel exhaust from their stacks (EXHAUST_POINTS): smaller, spaced-out puffs with a separate on-screen cap. When pulling away, they puff more often. Working buildings smoke and steam from
@@ -7668,6 +7731,12 @@ function render(dtReal) {
     const E = runwayEnds(b), f = Math.atan2(E.dy, E.dx);
     items.push({ ...lead, ent: 'u', parked: true, x: E.x0, y: E.y0, face: f, rface: f, path: null, vel: 0 });
     if (n > 1) hangarTags.push({ b, n: n - 1 });
+  }
+  // Troop Carriers parked in a Barracks' bay: side by side across its front, nose out, drawn small.
+  for (const b of S.buildings) {
+    if (b.dead || !BDEFS[b.type].barracks || !b.built || !inView(b.x, b.y, 2)) continue;
+    let k = 0;
+    for (const c of S.bots) if (!c.dead && c.inside === b.id && BOTS[c.type].troop && k < TROOP.bay) { items.push({ ...c, ent: 'u', parked: true, x: b.x + 0.25 + 0.25 * k++, y: b.y + 0.78, face: Math.PI / 2, rface: Math.PI / 2, path: null, vel: 0, drive: 0 }); }
   }
   // A ship tied up at a Port is drawn at its dock, along the shore (one a Port).
   for (const b of S.buildings) {

@@ -225,6 +225,11 @@ const BOTS = {
     desc: 'A slow, heavy gun ship (space maps only), built at a Launch Pad or your Flagship: two twin turrets and a spinal gun fire broadsides out to 7 tiles, at enemy capital ships first, then buildings and robots. Its light point-defence barely scratches Gunships, which are its bane. A hull under a blue shield that soaks every hit first and recharges once nothing has hit it for a few seconds. Its magazine holds 30 shells: it rearms beside your Flagship or over a Launch Pad. Four to a colony.' },
   crawler: { name: 'Crawler', plural: 'Crawlers', speed: WORKER_SPEED * 0.45, hp: 80, crawler: true, parts: 6,
     desc: 'A colossal tracked base on the move. Drive it anywhere it can roll (no road needed) and it deploys where it stops: a Depot, a Fuel Station and an Outpost in one, claiming the land around it. Pack it up to move on: it takes everything stored in it along.' },
+  // The Troop Carrier (see TROOP; sim.js "Troop Carriers"): built in a Barracks' vehicle bay and based there, it carries
+  // army robots, never goods. It drives like a truck (Fuel, Express lanes), but light: as fast on plain road as on asphalt
+  // (no TRUCK_ROAD), about twice a warbot's pace on any road; it crosses open ground at `offSlow` of its speed.
+  carrier: { name: 'Troop Carrier', plural: 'Troop Carriers', speed: WORKER_SPEED * 1.75, hp: 22, truck: true, troop: true, offroad: true, offSlow: 0.55, seats: 8, parts: 3, accel: 1.3, brake: 3.2,
+    desc: 'An armoured six-wheeled troop truck from a Barracks\' vehicle bay (three to a bay): eight army robots ride in its covered bay. Your Army Groups take it on their own when a long march is quicker by road: it drives out to them, they climb aboard, it drives them as near as it safely can and lets them out to walk the rest, then goes home to its Barracks. It never drives into enemy guns or warbots: it lets them out short instead. Unarmed: lost with robots aboard, they are lost with it. It burns Fuel like a truck, runs about twice a warbot\'s pace on any road (faster still on Express lanes), and crosses open ground a little faster than a warbot walks.' },
   truck:   { name: 'Freight Truck', plural: 'Freight Trucks', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, carry: 8, roadOnly: true, parts: 2, accel: 1.5, brake: 3.5,
     desc: 'A heavy road truck that carries eight goods at once on the long runs: between your Command Base and Depots, and to anything far away. Slower than a Hauler on concrete, fastest of all on asphalt.' },
   tanker:  { name: 'Tanker', plural: 'Tankers', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, tanker: true, carry: 10, roadOnly: true, parts: 2, accel: 1.4, brake: 3.2,
@@ -262,7 +267,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Howitzers, Mortars, Rockets, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'agribot', 'paver', 'grader', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket'];
 /**
  * Unit types switched off for now, for everyone: no Bot Foundry (yours or a rival's) makes them, the menus leave them
  * out, and any in a saved game are taken out when it loads (see botBanned, dropOffBots). Take a type out of this set
@@ -509,6 +514,21 @@ const KEEP_MAX = 60;
  * - STARVE_ALERT: a building of yours that has held none of a good it needs, with none on the way, for `after` seconds
  *   gets a warning you can click (js/insight.js), each at most every `every` seconds, any at most every `gap`.
  */
+/*
+ * Troop Carriers (the owner's design, Dec 1 2026; sim.js "Troop Carriers"). A Barracks' vehicle bay holds `bay` of them
+ * (BOTS.carrier: 8 seats, army robots only). A group of army robots whose walk to where they are going is `min` tiles or
+ * more by their route is looked at for a ride (every `check` s a group, at most): it rides only if the ride, counting
+ * the carriers' drive out to them, `board` s to climb aboard and `unload` s to get off, takes at most `ratio` of the
+ * walk's time and saves `gain` s or more. The carriers wait `wait` s at the pick-up for stragglers. They drop the riders
+ * `short` tiles before the end, and never within `pad` tiles of an enemy gun's reach, enemy warbots or the Murmur (the
+ * danger map), nor within `foe` tiles of an armed enemy robot: looking `look` tiles ahead along the way, they let the
+ * riders out short of danger instead. A robot let out sits out rides for `again` s. A Barracks with carriers keeps
+ * `fuel` Fuel for them; parked there they mend `mend` hp a second. A carrier leaves only with `go` or more in its tank.
+ * The rival (aiCarriers, Commander and Warlord): with its Command Base `aiFar` tiles or more from its foe's, `aiPer`
+ * carriers at each Barracks.
+ */
+const TROOP = { bay: 3, min: 28, check: 4, board: 4, unload: 2, ratio: 0.8, gain: 12, wait: 20, short: 4, pad: 2, foe: 8, look: 12, again: 45,
+  fuel: 4, mend: 0.4, go: 35, aiFar: 50, aiPer: 2 };
 const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 }, barracks: { ammo: 30 } };
 const CAP_STEPS = [5, 10, 20, 40, 80, 150];
 const LINE = { mins: 5 };
@@ -727,7 +747,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'rocket', 'bulwark', 'grader', 'brute'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'rocket', 'bulwark', 'grader', 'brute'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -2052,8 +2072,8 @@ const BDEFS = {
   // Everything else a garrison does it does: rally point, Station here, keep N, supply orders (GARRISON_KEEP), recharge
   // and reload inside. See landFort for what holds land.
   barracks: {
-    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out.',
-    cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true,
+    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out. Its vehicle bay builds Troop Carriers (up to three) that drive your Army Groups on long marches.',
+    cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true, yard: ['carrier'],
   },
   kiln: {
     name: 'Cement Works', desc: 'Bakes Stone into Cement, the material nearly every building and road is made of: 2 Cement from each Stone. Costs raw Stone itself, so you can always build one.',
@@ -3227,6 +3247,7 @@ const FLAVOR = {
   cargoplane: 'Rigged for relief drops. It still drops them by parachute.',
   airship: 'Cabin certified for forty colonists. Seats removed; the certificate is still on the bulkhead.',
   crawler: 'A depot on tracks, for roads that don’t exist yet.',
+  carrier: 'Specified as the colony school bus. The route board still reads Arrival Day.',
   truck: 'Twelve tonnes, one destination, no opinions.',
   tanker: 'Explosive when full. Labelled accordingly, in four languages.',
   rocket: 'Road-cutting artillery. It still thinks in road cuts.',

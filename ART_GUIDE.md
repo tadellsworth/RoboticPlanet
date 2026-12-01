@@ -2870,6 +2870,34 @@ in code over it (`walkerMarks`). To regenerate: change `b/walker.js`, run `tools
 four cores), then `python3 tools/install_walker.py`; the concept renders were `view=hero` (the buildings' 57° camera,
 with a crew and a Warbot on the line).
 
+### The Troop Carrier (drawn in code; no images yet)
+
+The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay) is drawn in code by `drawCarrier` in
+`js/render.js` until it has art. Seen straight down, facing east before it turns, about 0.7 of a tile long: six big
+dark wheels, a gunmetal hull with a lighter top, an armoured cab at the front with a slanted dark windscreen (a small
+glint) and the team colour as a panel across its roof, a dark bumper with two white lamps. Behind the cab the troop bay:
+**empty**, it is open, a dark tub with its eight seats showing and a team-coloured stripe on the tailgate; **with riders
+aboard**, its armoured roof is shut (four roof panels, the team colour along its spine) and a small amber lamp is lit
+for each rider, up to eight. Brake lights as it slows, a puff of dust as it pulls away, and at dusk and night the
+trucks' headlight beams (`truck-headlights`). Parked in its Barracks' bay the carriers stand side by side across the
+Barracks' front, nose out, at 0.62 of their size (drawn among the bots, `parked`), up to three.
+
+What proper art would need (in the Lancer vehicle line of `renderer/b/robkit.js` and the powered realism of
+`b/powerkit.js`, as the Grader and the trucks; 256 px, facing east, 10 world units across):
+
+| Key | What |
+|---|---|
+| `carrier@0-f0`…`@1-f3` (+ morning, evening, night) | Driving, bay **shut** (riders aboard): wheels turning a quarter turn a frame (`driveFrame`) |
+| `carrier-open@0-f0`…`@1-f3` (+ the same times) | Driving, bay **open** (empty): the eight seats and the tailgate showing |
+| `carrier-brake`, `carrier-boost` | Brake lamps, and dust off the rear wheels pulling away (as the other vehicles) |
+| `carrier-headlights` (in `TOD.shared`) | Its own beams (it borrows `truck-headlights` for now) |
+| `carrier-parked@0`, `@1` (+ times) | Optional: three carriers nosed into a Barracks' bay, for the bay drawn on the Barracks itself |
+
+The rider lamps (one a rider, amber, on the shut roof) and the team colour on the cab roof and the bay's spine are
+what the player reads at a glance: keep them. A cue that it carries robots, not goods: rows of seats or a troop door at
+the back, never a flatbed or a tank. Installed, `drawCarrier` should draw the art (shut or open by `u.aboard`) and keep
+drawing the rider lamps over it.
+
 ### The Dam (drawn in code; no images)
 
 The Dam map's walls, floods and lakebeds are drawn in code in `js/dam.js` (no art files yet): each dam a concrete wall a

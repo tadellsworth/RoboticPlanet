@@ -720,6 +720,7 @@ function aiThink(p) {
   if (P.defWant && S.time < P.defWant.until && (counts[P.defWant.type] || 0) < P.defWant.n) plan = [[P.defWant.type, P.defWant.n]].concat(plan);
   // A Barracks behind the front when the army it gathers has outgrown the garrisons there (aiBarracks).
   if (smart) aiBarracks(p, lvl, me, counts);
+  aiCarriers(p, lvl, me, counts); // (Troop Carriers: Commander and Warlord)
   const barWant = !!(P.barWant && S.time < P.barWant.until && (counts.barracks || 0) < P.barWant.n);
   if (barWant) plan = [['barracks', P.barWant.n]].concat(plan);
   // No Cement Works: Cement builds nearly everything (and every road), so one comes first, even
@@ -4881,6 +4882,37 @@ function aiBarracks(p, lvl, me, counts) {
   for (const b of me) if (BDEFS[b.type].mil && !BDEFS[b.type].bunker && S.zone[tIdx(b.x, b.y)] === hz && dist2(b.x, b.y, front.x, front.y) <= R2) room += BDEFS[b.type].garrison;
   if (want <= room + AI_BARRACKS.over) return;
   P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: (counts.barracks || 0) + 1, want, room };
+}
+
+/**
+ * Troop Carriers for the rival (the owner's rule: the rival uses what the player has, and well; sim.js "Troop
+ * Carriers"). Commander and Warlord only (aiRides), with its foe's Command Base TROOP.aiFar tiles or more from its own:
+ * every 10 s, with an army of its attack threshold or more and no Barracks, it wants one by its front fort (aiBarracks'
+ * want, P.barWant), orders TROOP.aiPer carriers at each Barracks it has, and its robots on their way to a far garrison
+ * (new ones from the Foundry for the front, a march called home) ride if that is quicker (rideHome). Its marches ride
+ * too (sendToRally). P.tcT (when it looks again) is hashed.
+ */
+function aiRides(p) { const P = S.players[p]; return !!(P && P.ai && warOn() && S.mode !== 'colony' && diffAtLeast('hard')); }
+function aiCarriers(p, lvl, me, counts) {
+  const P = S.players[p];
+  if (!aiRides(p) || S.time < (P.tcT || 0)) return;
+  P.tcT = S.time + 10;
+  const L = getE(P.lander), foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
+  if (!L || !foeL || foeL.dead || dist(L.x, L.y, foeL.x, foeL.y) < TROOP.aiFar || S.time < AI_DEFENCE_AT) return;
+  if (!(counts.barracks || 0) && !(P.barWant && S.time < P.barWant.until) && aiArmyOf(p) >= lvl.threshold) {
+    const hz = homeZone(p);
+    let front = null, fd = Infinity;
+    for (const b of me) {
+      if (!b.built || !landFort(BDEFS[b.type]) || S.zone[tIdx(b.x, b.y)] !== hz) continue;
+      const d = dist2(b.x, b.y, foeL.x, foeL.y);
+      if (d < fd || (d === fd && b.id < front.id)) { fd = d; front = b; }
+    }
+    if (front) P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: 1, want: 0, room: 0 };
+  }
+  for (const b of me) if (b.built && BDEFS[b.type].barracks) { const have = bayOf(b).length + ((b.yard && b.yard.carrier) || 0); if (have < TROOP.aiPer) orderAtYard(b, 'carrier', TROOP.aiPer - have); }
+  const going = [];
+  for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && canRide(u)) going.push(u);
+  if (going.length >= 3) rideHome(p, going, 3);
 }
 
 /** Allow time for the slow units and detours on long marches on Immense or Planetary. */
