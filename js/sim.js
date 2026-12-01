@@ -494,11 +494,14 @@ function guardsLow(b) {
 }
 /** The Ammo Command Base b asks for: its Keep Ammo here order, or two for each guard running low (up to its ammoStock). */
 function landerAmmoWant(b) { return Math.max(landerAmmoKeep(b), Math.min(BDEFS[b.type].ammoStock, 2 * guardsLow(b))); }
-/** Are b's guards (a Command Base's) low on Ammo with too little there or on the way? Then it comes first (dispatch). */
+/**
+ * Are b's guards (a Command Base's) low on Ammo with too little there or on the way? Then it comes first (dispatch).
+ * Not while its Keep Ammo here covers them (2 a guard running low): that is asked for as before (the rival's 10).
+ */
 function guardsShort(b) {
   if (b.type !== 'lander' || !b.built || !warOn()) return false;
   const low = guardsLow(b);
-  return low > 0 && (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) < 2 * low;
+  return low > 0 && landerAmmoKeep(b) < 2 * low && (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) < 2 * low;
 }
 /** What b can spare of g for another storing garrison's own Ammo: all but its own. */
 function ammoSpare(b, g) { return supplyOf(b, g) - ammoHeld(b, g) - planeHeld(b, g); }

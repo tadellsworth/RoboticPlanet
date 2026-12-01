@@ -1946,7 +1946,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   default since Dec 1 2026, the owner: "command bases don't need to stockpile ammo unless I choose to"; the rival sets
   `AI_LANDER_AMMO`, 10, from the start, as every Command Base kept before). Its guards reload from whatever is there; with
   guards inside under half a load (`guardsLow`) it asks for 2 a guard, up to 10 (`landerAmmoWant`), and while what it
-  holds and has coming is less (`guardsShort`) that comes first in dispatch, like an empty Fuel Station's
+  holds and has coming is less, and its Keep Ammo here doesn't cover them (`guardsShort`; so never for the rival's 10),
+  that comes first in dispatch, like an empty Fuel Station's
   (`tools/guard-ammo-test.js`). Who carries what (see the comment above `TRUCK_MIN_DIST` in
   `js/defs.js` and `dispatch` in `js/sim.js`): **Haulers** (2) do runs under `TRUCK_MIN_DIST` (12) tiles. **Freight
   Trucks** (8; 2 Alloy and 2 Chips at the Foundry) do the long runs from any building, with a full load (a far
