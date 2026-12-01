@@ -7617,6 +7617,7 @@ function render(dtReal) {
   drawLights(ctx, ox, oy, z, inView);
   drawOverpassShadows(ctx, ox, oy, z, inView);
   if (R.traffic && R.mode === 'road') drawTraffic(ctx, ox, oy, z, inView);
+  if (R.railMap && R.mode === 'road') drawRailNet(ctx, ox, oy, z, inView);
   if (typeof UI !== 'undefined' && UI.inGame) sampleGoodsFlow(); // (always, so the map has the last minute when it's turned on)
   if (R.goodsMap && R.mode === 'road') drawGoodsFlow(ctx, ox, oy, z, v0, v1);
   if (typeof ecMapOn === 'function' && ecMapOn()) ecDrawFlow(ctx, ox, oy, z, v0, v1); // (the Economy panel open: the goods on the move, js/economy.js)
@@ -8694,6 +8695,65 @@ function drawTraffic(ctx, ox, oy, z, inView) {
       ctx.lineWidth = Math.max(2, z * 0.07);
       ctx.beginPath(); ctx.arc(ox + i * z + z / 2, oy + j * z + z / 2, z * (0.42 + 0.08 * pulse), 0, Math.PI * 2); ctx.stroke();
     }
+  }
+}
+
+/*
+ * The Rail network map (Paths: Rail network, Shift+L): your track coloured by network (stretches joined end to end,
+ * railNet: the same pieces trains run on), each of your Rail Stations ringed in the colour of the track at its
+ * platforms, so two stations in one colour are joined and a break shows where the colour changes. A station with no
+ * track at its platform is ringed red and dashed. Others' track is greyed. Looks only.
+ */
+const RAILNET_COLORS = ['#ffd23d', '#38d4ff', '#ff7ad9', '#7dff6b', '#ff9a3d', '#b48cff', '#3dffd9', '#ff6b6b', '#e8e8e8'];
+let _railNetKey = null;
+function railNetInfo() {
+  const net = railNet(), comp = net.comp, key = (S.railVer || 0) + ':' + S.buildings.length + ':' + ME;
+  if (_railNetKey && _railNetKey.of === S && _railNetKey.key === key && _railNetKey.at > (R.time || 0) - 1) return _railNetKey;
+  const stations = [], byComp = new Map(), mine = new Set();
+  for (let t = 0; t < comp.length; t++) if (comp[t] >= 0 && wayOwner(t) === ME) mine.add(comp[t]);
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== ME || !b.built || !BDEFS[b.type].station || BDEFS[b.type].terminal) continue;
+    const cs = railComps(b).filter((c) => c >= 0);
+    stations.push({ b, comps: cs });
+    for (const c of cs) { mine.add(c); if (!byComp.has(c)) byComp.set(c, []); byComp.get(c).push(b); }
+  }
+  // colours: networks with stations first, the most stations first, then by their first station (steady from frame to frame)
+  const nets = [...mine].map((c) => ({ comp: c, stations: byComp.get(c) || [] }));
+  nets.sort((a, c) => c.stations.length - a.stations.length || ((a.stations[0] && a.stations[0].id) || 1e9) - ((c.stations[0] && c.stations[0].id) || 1e9) || a.comp - c.comp);
+  const color = new Map();
+  nets.forEach((n, k) => { n.color = RAILNET_COLORS[k % RAILNET_COLORS.length]; color.set(n.comp, n.color); });
+  _railNetKey = { of: S, key, at: R.time || 0, stations, nets, color };
+  return _railNetKey;
+}
+function drawRailNet(ctx, ox, oy, z, inView) {
+  if (!S.rail) return;
+  const I = railNetInfo(), comp = railNet().comp, pulse = 0.5 + 0.5 * Math.sin((R.time || 0) * 4);
+  for (let t = 0; t < comp.length; t++) {
+    if (comp[t] < 0) continue;
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (!inView(i, j, 1)) continue;
+    const c = I.color.get(comp[t]);
+    ctx.globalAlpha = c ? 0.62 : 0.25;
+    ctx.fillStyle = c || '#777';
+    ctx.fillRect(ox + i * z + z * 0.18, oy + j * z + z * 0.18, z * 0.64, z * 0.64);
+  }
+  ctx.globalAlpha = 1;
+  for (const s of I.stations) {
+    const b = s.b;
+    if (!inView(b.x, b.y, 2)) continue;
+    const cx = ox + (b.x + 0.5) * z, cy = oy + (b.y + 0.5) * z;
+    ctx.lineWidth = Math.max(2.5, z * 0.1);
+    if (!s.comps.length) {
+      ctx.setLineDash([z * 0.18, z * 0.12]);
+      ctx.strokeStyle = `rgba(255,75,75,${0.6 + 0.4 * pulse})`;
+      ctx.beginPath(); ctx.arc(cx, cy, z * 0.78, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      continue;
+    }
+    s.comps.forEach((c, k) => {
+      ctx.strokeStyle = I.color.get(c) || '#fff';
+      ctx.beginPath(); ctx.arc(cx, cy, z * (0.72 + 0.16 * k), 0, Math.PI * 2); ctx.stroke();
+    });
   }
 }
 
