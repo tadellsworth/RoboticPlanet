@@ -3674,7 +3674,7 @@ function clearWhy(p, t) {
   if (uplinkAt(t) || orbTile(t) || (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.dam && typeof damAt === 'function' && damAt(t)) ||
     (S.town && typeof townRuinAt === 'function' && townRuinAt(t)) || (S.walker && typeof walkerYard === 'function' && walkerYard(i, j))) return 'Neutral ground: it stays as it is.';
   if (S.bAt[t]) return 'A building stands on it.';
-  if (S.road[t] || planBy(t, p) || (S.rail && (S.rail[t] || wayPlanBy('railPlan', t, p)))) return 'A road or track runs over it.'; // (another colony's plan is no road: PLAN_X)
+  if (S.road[t] || planBy(t, p) || (S.rail && S.rail[t])) return 'A road or track runs over it.'; // (planned track of its own waits for the clearing: queueRail) // (another colony's plan is no road: PLAN_X)
   if (!buildZones(p).has(S.zone[t])) return 'Your Workers can\'t reach there yet.';
   return '';
 }
@@ -13606,6 +13606,7 @@ function settlePlans() {
       const s = S.bAt[t] && getE(S.bAt[t]);
       if (railBlocked(o, t)) {
         if (s && s.type === 'ramp' && !s.built && s.owner === o) keep.push(it); // waits for its Ramp
+        else if (S.clr && S.clr[t] === o + 1 && !railBlocked(o, t, true)) keep.push(it); // waits for Workers to clear the resource off it
         else dropWayPlan('railPlan', t, o); // can't go here any more (outside the border, say): dropped, nothing was paid
         continue;
       }
@@ -21360,10 +21361,13 @@ function layRail(owner, t) {
  * Plan track on tile t from Paths: it joins the queue and goes down as soon as it's paid for (and,
  * on a Ramp still being built, once the Ramp is done). '' if planned, otherwise why not.
  */
-function queueRail(owner, t) {
+function queueRail(owner, t, clear) {
   if (S.rail[t] || wayPlanBy('railPlan', t, owner)) return '';
-  const why = railBlocked(owner, t), s = S.bAt[t] && getE(S.bAt[t]);
+  const why = railBlocked(owner, t, clear), s = S.bAt[t] && getE(S.bAt[t]);
   if (why && !(s && s.type === 'ramp' && !s.built && s.owner === owner)) return why;
+  // (A player's drag over resources: the tile is marked for Workers to clear, as Paths → Clear does, and the track goes
+  // down once it's gone, waiting in the queue till then.)
+  if (clear && railClearable(owner, t) && !clearWhy(owner, t) && !(S.clr && S.clr[t] === owner + 1)) setClr(t, owner);
   addWayPlan('railPlan', t, owner); // (beside another colony's plan there, if any: PLAN_X)
   queuePlan('t', t, owner);
   return '';
@@ -21371,7 +21375,7 @@ function queueRail(owner, t) {
 
 /** Take up the track on tile t: its Cement and Alloy go back to storage (planned track not yet down is just dropped). */
 function takeUpRail(owner, t) {
-  if (!S.rail[t] && wayPlanBy('railPlan', t, owner)) { dropWayPlan('railPlan', t, owner); return; }
+  if (!S.rail[t] && wayPlanBy('railPlan', t, owner)) { dropWayPlan('railPlan', t, owner); if (S.clr && S.clr[t] === owner + 1 && S.res[t]) setClr(t, -1); return; } // (its clearing mark goes with the plan)
   if (!S.rail[t] || !roadOwnedBy(owner, t)) return;
   if (S.sig && S.sig[t] !== undefined) toggleSignal(owner, t); // (its Signal comes down first: its Alloy back)
   setRail(t, false);

@@ -131,6 +131,30 @@ check('the loaded game plays on exactly as the one it came from (same hash), eve
 const bad = run(mk(), `${versus(31)} const o = JSON.parse(${JSON.stringify(cB.SAVE)}); o.bots.find((u) => u.task && u.task.type === 'clear').task.tile = -4; try { checkSave(o); return false; } catch (e) { return true; }`);
 check('checkSave turns down a clearing job off the map', bad, bad);
 
+// ---- track dragged over resources (a player's drag, the paths order's `rail`): the resource tiles are marked to clear,
+// Workers clear them, and the track goes down on them once they're gone; taking the plan up drops its mark. The
+// rival's own track still goes round resources (queueRail without `clear`).
+const RL = run(mk(), `
+  ${versus(31)}
+  L.stock.alloy = 100;
+  const a = spot(R_STALK), b = spot(R_BOULDER, [a]), c = spot(R_ORE, [a, b]);
+  const before = applyOrder(0, 'paths', [{ rail: [a, b] }]);
+  const marked = [S.clr && S.clr[a], S.clr && S.clr[b]];
+  const railNow = !!S.rail[a] || !!S.rail[b];
+  until(() => S.rail[a] && S.rail[b], 300);
+  const done = { a: !!S.rail[a] && !S.res[a], b: !!S.rail[b] && !S.res[b], clrN: S.clrN };
+  applyOrder(0, 'paths', [{ rail: [c] }]);
+  const cMarked = !!(S.clr && S.clr[c]);
+  takeUpRail(0, c);
+  const cAfter = { mark: !!(S.clr && S.clr[c]), plan: !!wayPlanBy('railPlan', c, 0), res: S.res[c] };
+  const aiWhy = railBlocked(0, c);
+  return { before, marked, railNow, done, cMarked, cAfter, aiWhy };
+`);
+check('track dragged over a stalk grove and a boulder: both marked to clear, not laid yet', RL.before.rails === 2 && RL.marked[0] === 1 && RL.marked[1] === 1 && !RL.railNow, RL);
+check('Workers clear them and the track goes down on both', RL.done.a && RL.done.b && RL.done.clrN === 0, RL.done);
+check('taking up planned track over resources drops its clearing mark, the resource stays', RL.cMarked && !RL.cAfter.mark && !RL.cAfter.plan && RL.cAfter.res, RL);
+check("without a player's drag (queueRail without clear, as the rival plans) resources still block track", /Clear the resources/.test(RL.aiWhy || ''), RL.aiWhy);
+
 // ---- determinism: the same plan in two fresh games comes out the same
 const twin = () => run(mk(), `${midSrc} until(() => false, 120); return hashState() >>> 0;`);
 const h1 = twin(), h2 = twin();

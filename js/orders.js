@@ -352,7 +352,7 @@ const ORDERS = {
         out.lanes++;
       } else if (S.plan[t] === p + 1 && !(S.xdir[t] && (S.xdir[t] % 2) !== (v % 2))) { S.xdir[t] = v | 0; out.lanes++; } // (nor across a lane only planned)
     }
-    for (const t of L(d.rail)) { const w = queueRail(p, t); if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
+    for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
     for (const t of L(d.pipeDel)) if (S.pipe[t] === p + 1 || wayPlanBy('pipePlan', t, p)) { takeUpPipe(p, t); out.pipesUp++; }
     for (const t of L(d.pipe)) if (!queuePipe(p, t)) out.pipes++;
     // Clear ground: resource tiles marked for free Workers to clear (clearWhy), or their marks called off.

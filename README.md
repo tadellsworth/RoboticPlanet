@@ -2379,7 +2379,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   joins where a road would (`railStep` uses `canStep`): on one level, or a level up or down over a Ramp (natural or
   built in Paths), where trains drop to `RAIL_GRADE` (0.55) of their speed and brake for it in advance (`driveSpeed`);
   rail bridges join any level, and a Viaduct with track on both abutments joins its ends (`railNbrs`). Dragging track
-  across a one-level cliff with no Ramp says to build one there. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
+  across a one-level cliff with no Ramp says to build one there. A player's drag (the `paths` order's `rail`:
+  `queueRail(p, t, true)`, `railBlocked(p, t, true)`, `railClearable`) can run over resources (not a Bio Farm's crop,
+  a Seed Mast's bed or an oil seep, which stays under the track as ever): each such tile is marked for Workers to clear
+  (`setClr`, as Paths → Clear; `clearWhy` doesn't count the colony's own planned track as in the way), the plan waits in
+  the queue (`planQ`) until the resource is gone and then pays and goes down; taking the plan up drops its mark. The
+  rival's track still routes round resources (`queueRail` without `clear`), so its games are unchanged. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders

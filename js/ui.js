@@ -6923,7 +6923,7 @@ function onMapTap(i, j, wx, wy) {
       else if (S.rail[t] && !roadOwnedBy(ME, t)) { sfx('error'); showRoadBanner('That track isn\'t yours: you can only take up your own track, or track on land you hold.'); return; }
       else if (S.rail[t] || wayPlanBy('railPlan', t, ME)) draftOp(stroke, t, 'raildel');
       else if (S.bAt[t] && getE(S.bAt[t]).owner === ME && BDEFS[getE(S.bAt[t]).type].station) { showRoadBanner('Drag from this station to another: the track is laid beside each of them, and trains run between them.'); return; }
-      else { const why = railBlocked(ME, t); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
+      else { const why = railBlocked(ME, t, true); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
       UI.draft.strokes.push(stroke);
       sfx('click');
       showRoadBanner();
@@ -7520,7 +7520,7 @@ function paintTiles(line, clear) {
       if (S.rail[t] || UI.draft.rail.has(t)) continue;
       const st = S.bAt[t] && getE(S.bAt[t]);
       if (st && st.owner === ME && BDEFS[st.type].station) continue; // a drag from (or to) a station: the track starts (or ends) beside it
-      if (!railBlocked(ME, t)) {
+      if (!railBlocked(ME, t, true)) {
         draftOp(UI.stroke, t, 'rail');
         // Over water the track is a rail bridge, through rock a rail tunnel: dearer, so the banner says so.
         if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }
