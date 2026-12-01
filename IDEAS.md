@@ -39,8 +39,50 @@ and a new Refinery's Fuel reaches the line's Fuel Stations and Generators first.
 *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): every game byte-identical (they end by 21
 minutes, before a rival's Airfield).
 Open for the owner: the first napalm on a Fuel-starved colony still waits behind the Fuel Stations on the same line (a
-bomber waiting could take the pipe's Fuel first; not built). The guards' Ammo reserve still isn't lent to an Airfield
-(the Nov 29 question stands).
+bomber waiting could take the pipe's Fuel first; built Dec 1 2026, below). The guards' Ammo reserve still isn't lent to
+an Airfield (settled Dec 1 2026, below: a Command Base keeps none unless you ask).
+
+## Pipes and the Command Base's Ammo (built Dec 1 2026, as the owner approved)
+
+Three changes, the owner's asks after the bomber fix:
+1. **A plane waiting for Fuel takes the pipe's Fuel first** (`pipeUrgent`). While a plane at an Airfield (or an Airship
+   at a Mast) waits on the ground for Fuel to take off, its pipeline feeds it before the Fuel Stations and Generators on
+   it; every line does that before the rest, since lines share storage (a Command Base piped three ways is on three
+   lines). Otherwise the order is as before.
+2. **Storage shares Fuel along a pipe** (the owner: "pipelines move fuel between buildings as long as those buildings
+   can accept fuel"; `pipeStores`). After what burns Fuel: a store short of its Fuel supply order is filled from the
+   others' Fuel beyond their own orders (and then sent no Tanker while they can cover it); then plain storage (Command
+   Base, Depot, Drop Outpost, Crawler, Port, Rail Station) evens out toward the emptiest while two differ by more than 4
+   (`PIPE_EVEN`), at most half the gap a step, so it can't swing back. Never past a Hold at most, never an Airfield's,
+   Mast's or Launch Pad's reserve. Calls made: a **Fuel Tank** fills first as before and is left out of evening out (it
+   is the line's reservoir: otherwise a Refinery's Fuel would go into the Tank and straight out to the Command Base);
+   **Crude** is unchanged (it only matters at Refineries, which already draw it from any store on the line).
+3. **The Command Base keeps no Ammo unless you ask** (the owner: "seems like a waste most of the time"). It used to ask
+   for and lock 10 for its guards; now **Keep Ammo here** on its panel (`b.ammoKeep`, `ORDERS.ammoKeep`, −5 / +5 up to
+   40, 0 by default) holds what you set, locked as before (no supply order, Airfield or other storage takes it, a stock
+   limit doesn't count it). Its guards reload from whatever Ammo is there; guards inside under half a load with too
+   little there (and not covered by Keep Ammo here) get 2 each, up to 10, brought first, like an empty Fuel Station's
+   Fuel (`guardsShort`; `tools/guard-ammo-test.js`: 4 dry guards, the first Hauler trip goes to them, all reloaded in
+   17 s). Calls made: **Drop Outposts and Crawlers keep their 4** (forward bases far from storage, where the reserve is
+   what their guards live on; the owner spoke of Command Bases only); **Outposts, Keeps, Bunkers, Barracks** were
+   never locked this way (they ask 2 a warbot inside) and are unchanged. **The rival keeps its 10** (`AI_LANDER_AMMO`,
+   set from the start and whenever it has none: a colony handed to it), so its defence doesn't weaken. New goal in
+   **Supply Lines**: Hold Ammo at your Command Base.
+**Measured on the owner's save:** its three Command Bases held 30 Ammo locked, no guard in any of them; now none
+locked (what a stock limit counts: 0 → 30). The waiting napalm strike took off at 40.5 s → 16.5 s (today's main; the
+71 s above was before the later fixes). Ordering a strike whenever a bomber was home, 15 minutes: 14 sorties → 15,
+median wait about 63 s → 53 s (Ammo, not Fuel, is now what most of them wait for).
+**The 27-game set** (main at 7848a0b, 75-minute cap): 18 / 13 / 0, median 18.22, mean 22.16 → the same; 26 games
+byte-identical, one changed late (Long haul 11 Colonist, 55.08 → 55.13). *Doctrines* (Long haul 21, Warlord, a
+Steward against each of four, 60 minutes): all four identical. (A first try kept the rival's 10 as a supply order on
+its Command Base; that made it order a Freight Truck at once and changed every game, so it is a setting of its own. A
+second applied the guards' urgent Ammo to the rival too: Standard 11 Settler went from a win at 26 minutes to no
+winner in 75, so a Command Base whose Keep Ammo here covers its guards asks as before.)
+`tools/pipe-fuel-test.js` (storage to storage, no swinging over three and four minutes, Hold at most, reserves, a waiting
+bomber first on a line with four dry Fuel Stations and Generators: 1.4 s, never before), `tools/guard-ammo-test.js`,
+`tools/bomber-supply-test.js`.
+Open for the owner: the rival rarely has two stores on one pipe, so storage sharing almost never runs for it (the set
+shows it); and the Airfield's own Ammo now waits on the Ammo Plant rather than on the guards' reserve.
 
 ## Workers based at a Depot (built Dec 1 2026 as the owner approved; the owner's calls made)
 
