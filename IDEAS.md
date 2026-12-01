@@ -7,6 +7,41 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Bombers that wait to load: Airfield Fuel and Ammo (fixed Dec 1 2026, from the owner's Versus save)
+
+The owner: bombers "take forever to load up and go strike; even when a fuel line is connected they don't load any
+fuel". Traced on their save (Warlord, 4 colonies, minute 116; Airfield 50 tiles from the Command Base, two bombers, a
+napalm strike waiting 629 s for 6 Fuel). Four causes, all fixed:
+1. **An Airfield was plain storage to a pipeline**, and storage never pipes Fuel to storage: their pipe joined the
+   Airfield to the Command Base and a new Refinery, and brought it nothing (the Refinery's Fuel went to the Command
+   Base). It is now a Fuel user like a Mooring Mast: piped Fuel fills it up to what it keeps, it gives none out, and it
+   has **Pipe Fuel to it**. The rival pipes an Airfield with planes within 20 tiles (Fuel Stations: 10).
+2. **What an Airfield kept for its planes was anyone's**: Tankers brought it Fuel and other Tankers carried it straight
+   back out to Fuel Stations (seen four times in ten minutes on the save). Now held (`planeHeld`; a Mast's and a
+   Launch Pad's too).
+3. **Its Fuel and Ammo were a supply order's last turn.** With a plane waiting on the ground for them they now come as
+   urgently as a Bot Foundry's parts, and a long run of its Ammo doesn't wait for a Freight Truck. What it keeps grows
+   to what the waiting planes need (two napalm sorties at once).
+4. **The Ammo Factory's stock limit counted locked Ammo**: three Command Bases' guard reserve (30) was past its limit of
+   24, so it never ran again, and the Airfield sat at 4 Ammo for good. A stock limit now leaves out what Command Bases
+   keep for guards and Airfields for planes, and its status says so.
+The bomber's (and Cargo Plane's) status says what it waits on: "waiting for Fuel at its Airfield: 2 of 6, coming by
+pipe / a Tanker is bringing 4 / every Tanker is busy / no Tanker / no Fuel in storage".
+**Measured on the owner's save** (headless, from the save's moment): the waiting napalm strike took off at 168 s → 71 s;
+a bomb strike ordered at once 209 s → 23 s. Ordering a strike whenever a bomber was home, for 15 minutes: 1 sortie →
+14 (waits 23 to 158 s, median about 57 s). Left alone after the first sorties, the Airfield's Fuel refilled to 12 and
+stayed (before: 0 to 7, Tankers carrying it off), and its Ammo went 4 → 12 in three minutes (before: 4 for good). (The first napalm still waits about a minute: the colony had no Fuel in storage at all,
+and a new Refinery's Fuel reaches the line's Fuel Stations and Generators first.)
+**The 27-game set** (main at 96d6845): 15 / 12 / 0, median 20.95, mean 23.64 → the same winners, median 20.95, mean
+23.82; 23 games byte-identical, four changed late (each after the rival's Airfield was up): Standard 3 Pioneer 41.9 →
+46.2, Standard 11 Pioneer 33.7 → 35.5, Long haul 11 Colonist 57.5 → 55.1, and one Settler game, Standard 7 Settler
+54.2 → 55.2 (traced: at 38 minutes the rival's Airfield got its Fuel by pipe, 12 instead of 11).
+*Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): every game byte-identical (they end by 21
+minutes, before a rival's Airfield).
+Open for the owner: the first napalm on a Fuel-starved colony still waits behind the Fuel Stations on the same line (a
+bomber waiting could take the pipe's Fuel first; not built). The guards' Ammo reserve still isn't lent to an Airfield
+(the Nov 29 question stands).
+
 ## Fuel for a squeezed rival, step 2 (built Nov 29 2026; the owner kept all three calls the same day)
 
 Built as the owner approved from *Surrender later, and Fuel for a squeezed rival* below (README, "Fuel crews first",

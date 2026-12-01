@@ -9511,12 +9511,12 @@ function refreshBuildingSheet(b) {
     }
   }
   if ($('sh-lim')) {
-    const lim = stockLimit(b), g = limitGood(b), have = goodTotal(ME, g);
+    const lim = stockLimit(b), g = limitGood(b), have = limitTotal(ME, g), held = heldNote(ME, g);
     $('sh-lim').textContent = lim === Infinity ? '∞' : lim;
     $('sh-lim-off').textContent = lim === Infinity ? 'Set a limit' : 'No limit';
     $('sh-lim-hint').textContent = lim === Infinity
-      ? `No limit: it keeps going while it has inputs. You have ${have}.`
-      : `You have ${have}. ${have >= lim ? 'Stopped: it starts again when you drop below the limit.' : 'It stops (and takes no more inputs) when you reach the limit.'}`;
+      ? `No limit: it keeps going while it has inputs. You have ${have}${held}.`
+      : `You have ${have}${held}. ${have >= lim ? 'Stopped: it starts again when you drop below the limit.' : 'It stops (and takes no more inputs) when you reach the limit.'}`;
   }
   if ($('sh-pause')) $('sh-pause').textContent = def.staff ? (b.paused ? 'Resume' : 'Pause') : (b.paused ? 'Turn on' : 'Turn off');
   if ($('sh-prio')) for (const btn of $('sh-prio').children) btn.classList.toggle('on', btn.dataset.v === (b.prio || 'normal'));
