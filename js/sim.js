@@ -361,10 +361,7 @@ function needsOf(b) {
     // already promised to someone don't count). What a far station stocks automatically comes by train
     // only, and what a far Depot does by Road Train only (the bulk carrier it's planned for, see railPlan).
     const k = keepOf(b), bulk = ((def.station || def.mast || def.magterm) && farStation(b)) || b.type === 'depot';
-    for (const g in k) {
-      if (g === 'ammo' && b.type === 'lander') continue; // (the Command Base's Keep Ammo here: its guards' Ammo, below)
-      out.push([g, k[g] - ((b.stock[g] || 0) - (b.res[g] || 0)) - (b.inc[g] || 0), true, bulk && ((b.auto && b.auto[g]) || 0) > ((b.keep && b.keep[g]) || 0)]);
-    }
+    for (const g in k) out.push([g, k[g] - ((b.stock[g] || 0) - (b.res[g] || 0)) - (b.inc[g] || 0), true, bulk && ((b.auto && b.auto[g]) || 0) > ((b.keep && b.keep[g]) || 0)]);
   }
   // A Mass Driver end's goods to send (its list, or what it ships automatically): what the colony holds beyond each
   // reserve, up to its hopper (see mdWant). Not at a far end: it ships what it holds.
@@ -473,12 +470,18 @@ function ammoHeld(b, g) {
 /*
  * The Command Base's Ammo (the owner, Dec 1 2026: "command bases don't need to stockpile ammo at all unless I choose to
  * hold ammo there"). Until then each one asked for and locked 10 Ammo for its guards: three of them held 30 that no
- * Airfield, Depot or stock limit could touch. Now it keeps only what its "Keep Ammo here" order asks (ORDERS.keep on
- * the Command Base, b.keep.ammo, 0 by default; the rival sets its 10, AI_LANDER_AMMO), held like a garrison's own. Its
+ * Airfield, Depot or stock limit could touch. Now it keeps only what its "Keep Ammo here" asks (b.ammoKeep, ORDERS.ammoKeep,
+ * 0 by default; the rival sets its 10, AI_LANDER_AMMO), held like a garrison's own (not a supply order: b.keep). Its
  * guards still reload from whatever Ammo is there, and when guards inside run low (under half a load) with too little
  * there, it asks for two a guard (up to its ammoStock) as urgently as an empty Fuel Station (dispatch: guardsShort).
  */
-function landerAmmoKeep(b) { return (b.keep && b.keep.ammo) || 0; }
+function landerAmmoKeep(b) { return b.ammoKeep || 0; }
+/** Set Command Base b's Keep Ammo here to n (0 to LANDER_AMMO_MAX). */
+function setLanderAmmo(b, n) {
+  if (!b || b.type !== 'lander' || !Number.isFinite(+n)) return;
+  const v = clamp(Math.round(+n), 0, LANDER_AMMO_MAX);
+  if (v) b.ammoKeep = v; else delete b.ammoKeep;
+}
 /** Guards inside Command Base b with under half a load of Ammo (a warbot, Skirmisher or Railgunner, not a Torch or Bulwark). */
 function guardsLow(b) {
   let n = 0;
@@ -24929,6 +24932,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
     if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); } // (a line's traffic: LINE)

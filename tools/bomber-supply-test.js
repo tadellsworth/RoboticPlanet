@@ -136,7 +136,7 @@ for (const type of ['fueltank', 'generator', 'charger']) {
     const u = addBot(0, 'bomber', af.x, af.y); u.home = af.id; u.inside = af.id; u.bat = 100;
     const x = af.x + 6.5, y = af.y + 0.5;
     const none = ammoReserveNote(0, af), held0 = ammoHeld(L0, 'ammo'); // (none kept by default since Dec 1 2026)
-    applyOrder(0, 'keep', [L0.id, 'ammo', 10]); // (Keep Ammo here: 10)
+    applyOrder(0, 'ammoKeep', [L0.id, 10]); // (Keep Ammo here: 10)
     const short0 = sortieShort(u, af, x, y, false), nap0 = sortieShort(u, af, x, y, true), note0 = ammoReserveNote(0, af);
     L0.stock.ammo = 16;
     const note1 = ammoReserveNote(0, af);
@@ -226,7 +226,7 @@ for (const type of ['fueltank', 'generator', 'charger']) {
     L0.stock.ammo = 10; af.stock.ammo = 6;
     S.tick++;
     const tot0 = tickTotal(0, 'ammo'), lim0 = limitTotal(0, 'ammo');
-    applyOrder(0, 'keep', [L0.id, 'ammo', 10]);
+    applyOrder(0, 'ammoKeep', [L0.id, 10]);
     S.tick++;
     const tot = tickTotal(0, 'ammo'), lim = limitTotal(0, 'ammo');
     return { off, first, tot, lim, tot0, lim0 };

@@ -2423,7 +2423,7 @@ const MISSIONS = [
       { kind: 'landerAmmo', n: 1, text: 'Hold Ammo at your Command Base for its guards', at: 'lander',
         count: (P, S) => { const L = getE(P.lander); return L && landerAmmoKeep(L) > 0 ? 1 : 0; },
         hint: 'Tap your Command Base → <b>Keep Ammo here</b>: <b>+5</b>. Haulers bring it, and nothing else takes it.',
-        ui: "#sh-keep .keep-cell[data-g='ammo'] [data-d='5']" },
+        ui: "#sh-ammokeep [data-d='5']" },
       { kind: 'capture',
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by their roads to raid. To take their base: <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> right beside it.',
         ui: '#btn-attack, #ar-nall, #ar-hold' },

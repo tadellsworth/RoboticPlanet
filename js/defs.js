@@ -492,6 +492,7 @@ const PIPE_RATE = 4;
 const PIPE_RATE_TANK = 8; // a pipeline with a Fuel Tank on it moves twice as much (its pumping station)
 const PIPE_DRY = 20; // something on a Fuel line that has sat empty this long gets Fuel by Tanker again
 const PIPE_FILL = 6;
+const LANDER_AMMO_MAX = 40; // the most a Command Base's Keep Ammo here holds for its guards (landerAmmoKeep)
 const PIPE_EVEN = 4; // storage on a Fuel pipeline evens out its Fuel while two stores differ by more than this (pipeStores)
 /**
  * Driving: bots speed up at BOT_ACCEL tiles/s² and brake at up to BOT_BRAKE, slowing to BOT_CORNER of

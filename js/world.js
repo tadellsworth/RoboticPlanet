@@ -3964,7 +3964,7 @@ function newGame(opts) {
     const base = m.bases[p];
     const L = addBuilding(p, 'lander', base.x, base.y, true);
     S.players[p].lander = L.id;
-    if (S.players[p].ai && mode !== 'colony') L.keep = { ammo: AI_LANDER_AMMO }; // (the rival's Keep Ammo here for its guards: see aiLogistics)
+    if (S.players[p].ai && mode !== 'colony') L.ammoKeep = AI_LANDER_AMMO; // (the rival's Keep Ammo here for its guards: see aiLogistics)
     for (const g in START_STOCK) L.stock[g] = START_STOCK[g] + (rival(p) ? DIFFICULTY[diff].bonus : 0);
     // (Hollowgate: a colony that starts inside has no way to make Fiber, one outside little Ore or Crystal: its opening stock is bigger by what it lacks, CAVES.stock.)
     const inCave = !!(m.caves && m.caves.seats[p] && m.caves.seats[p].inside);

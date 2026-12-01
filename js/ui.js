@@ -8831,12 +8831,12 @@ function openBuildingSheet(b) {
       }
       if (BDEFS[b.type].port && b.built && b.owner === ME) html += portSection(b);
     }
-    // The Command Base's Keep Ammo here (ORDERS.keep, b.keep.ammo; landerAmmoKeep in sim.js): none unless you ask.
+    // The Command Base's Keep Ammo here (ORDERS.ammoKeep, b.ammoKeep; landerAmmoKeep in sim.js): none unless you ask.
     if (b.type === 'lander' && b.built && warOn() && b.owner === ME) {
       html += `<div class="section-label">Keep Ammo here <span class="label-note">held for its guards</span></div>
-        <div class="keep-list" id="sh-keep"><div class="keep-cell" data-g="ammo"><span class="kname"><i class="gi ammo"></i>${GOOD.ammo.name}</span><b class="n">–</b>
+        <div class="keep-list" id="sh-ammokeep"><div class="keep-cell" data-g="ammo"><span class="kname"><i class="gi ammo"></i>${GOOD.ammo.name}</span><b class="n">–</b>
           <button class="btn" data-d="-5" aria-label="Keep less Ammo here">−5</button><button class="btn" data-d="5" aria-label="Keep more Ammo here">+5</button></div></div>
-        <p class="hint" id="sh-keep-hint"></p>`;
+        <p class="hint" id="sh-ammokeep-hint"></p>`;
     }
     // A garrison that isn't storage (Outpost, Bunker, Keep, Barracks): supply orders for its warbots' Ammo (and a Keep's Crystal).
     const gk = garrisonKeep(b);
@@ -8981,6 +8981,7 @@ function openBuildingSheet(b) {
     if ($('sh-keep-all')) $('sh-keep-all').onclick = () => { UI.keepAll = !UI.keepAll; sfx('click'); openBuildingSheet(b); };
     if ($('sh-auto')) for (const btn of $('sh-auto').children) btn.onclick = () => set('autoSupply', btn.dataset.v === '1');
     if ($('sh-keep')) for (const btn of $('sh-keep').querySelectorAll('button')) btn.onclick = () => set('keep', btn.parentElement.dataset.g, +btn.dataset.d);
+    if ($('sh-ammokeep')) for (const btn of $('sh-ammokeep').querySelectorAll('button')) btn.onclick = () => set('ammoKeep', clamp(landerAmmoKeep(b) + +btn.dataset.d, 0, LANDER_AMMO_MAX));
     if ($('sh-cap')) for (const btn of $('sh-cap').querySelectorAll('button')) btn.onclick = () => set('cap', btn.parentElement.dataset.g, +btn.dataset.d);
     const seg = $('sh-mode');
     if (seg) for (const btn of seg.children) btn.onclick = () => set('fmode', btn.dataset.v);
@@ -9690,9 +9691,7 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
-    if (b.type === 'lander') $('sh-keep-hint').textContent = !want ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with none here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, Airfield or other storage takes it.`
-      : `${short ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, Airfield or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
-    else if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
@@ -9700,6 +9699,14 @@ function refreshBuildingSheet(b) {
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Fully stocked'}. ` + (b.airSupply && !onHomeNet(b) ? `A Cargo Plane flies them in, ${BOTS.cargoplane.carry} goods a flight (see Supply by air).`
         : b.mdFar && mdFed(b) ? 'Its Mass Driver throws them in by canister, with what the buildings round it need.'
         : trucks ? `${trucks} Freight Truck${trucks > 1 ? 's' : ''} take the runs; haulers help when they're busy.` : 'Haulers bring it two at a time: order Freight Trucks at the Bot Foundry to carry eight.');
+  }
+  if ($('sh-ammokeep')) {
+    const k = landerAmmoKeep(b), have = b.stock.ammo || 0, cell = $('sh-ammokeep').firstElementChild;
+    cell.querySelector('.n').textContent = k ? `${Math.min(have, k)}/${k}` : '–';
+    cell.classList.toggle('on', k > 0);
+    cell.classList.toggle('short', k > 0 && have < k);
+    $('sh-ammokeep-hint').textContent = !k ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with too little here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, Airfield or other storage takes it.`
+      : `${have < k ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, Airfield or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
   }
   if ($('sh-cap')) {
     let n = 0;

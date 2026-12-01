@@ -3,7 +3,7 @@
 //  1. A new Versus game: your Command Base holds no Ammo back and asks for none while its guards are loaded; the
 //     rival's keeps 10 for its guards (its Keep Ammo here, set from the start).
 //  2. With none kept, a Depot's Ammo supply order may take the Command Base's Ammo.
-//  3. Keep Ammo here (the keep order on the Command Base): Haulers bring it, and a Depot's supply order no longer takes it.
+//  3. Keep Ammo here (ORDERS.ammoKeep on the Command Base): Haulers bring it, and a Depot's supply order no longer takes it.
 //  4. Guards inside run dry with no Ammo at the Command Base: it is brought before anything else (ahead of a factory's
 //     inputs and a supply order), and they reload.
 //  5. An old save (a Command Base with no order) loads, and holds none; a rival's gets its 10 back when it next thinks.
@@ -50,7 +50,7 @@ const SETUP = `
     ${SETUP}
     L0.stock.ammo = 3;
     const need = needsOf(L0).find((x) => x[0] === 'ammo');
-    return { held: ammoHeld(L0, 'ammo'), need: need ? need[1] : 0, guards: guards().length, rival: ammoHeld(L1, 'ammo'), rivalKeep: L1.keep && L1.keep.ammo };
+    return { held: ammoHeld(L0, 'ammo'), need: need ? need[1] : 0, guards: guards().length, rival: ammoHeld(L1, 'ammo'), rivalKeep: L1.ammoKeep };
   `);
   check(`your Command Base holds no Ammo for its ${r.guards} guards and asks for none while they are loaded`, r.held === 0 && r.need <= 0 && r.guards > 0, r);
   check('the rival\'s Command Base keeps 10 for its guards (its Keep Ammo here)', r.rival === 10 && r.rivalKeep === 10, r);
@@ -63,7 +63,7 @@ for (const keep of [0, 10]) {
     const d = far('depot', 9);
     for (const g in L0.stock) if (g !== 'cement') L0.stock[g] = 0;
     L0.stock.ammo = 10;
-    if (${keep}) applyOrder(0, 'keep', [L0.id, 'ammo', ${keep}]);
+    if (${keep}) applyOrder(0, 'ammoKeep', [L0.id, ${keep}]);
     applyOrder(0, 'keep', [d.id, 'ammo', 10]);
     for (let k = 0; k < 30 * 60; k++) { if (k % 30 === 0) charged(); simStep(SIM_STEP); }
     return { base: L0.stock.ammo || 0, depot: d.stock.ammo || 0, held: ammoHeld(L0, 'ammo') };
@@ -78,7 +78,7 @@ for (const keep of [0, 10]) {
     ${SETUP}
     const d = far('depot', 9);
     L0.stock.ammo = 0; d.stock.ammo = 20;
-    applyOrder(0, 'keep', [L0.id, 'ammo', 15]);
+    applyOrder(0, 'ammoKeep', [L0.id, 15]);
     let at = -1;
     for (let k = 0; k < 30 * 120 && at < 0; k++) { if (k % 30 === 0) charged(); simStep(SIM_STEP); if ((L0.stock.ammo || 0) >= 15) at = S.time; }
     return { at, base: L0.stock.ammo || 0, depot: d.stock.ammo || 0 };
@@ -115,7 +115,7 @@ for (const keep of [0, 10]) {
   const r = run(mk(), `
     ${SETUP}
     const save = JSON.parse(serializeGame());
-    for (const b of save.buildings || []) if (b.type === 'lander') delete b.keep;
+    for (const b of save.buildings || []) if (b.type === 'lander') delete b.ammoKeep;
     deserializeGame(JSON.stringify(save));
     const A = getE(S.players[0].lander), B = getE(S.players[1].lander);
     const before = [ammoHeld(A, 'ammo'), ammoHeld(B, 'ammo')];

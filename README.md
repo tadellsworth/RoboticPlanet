@@ -1942,7 +1942,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`);
-  the Command Base only what its **Keep Ammo here** asks (`landerAmmoKeep`: the `keep` order on it, `b.keep.ammo`, 0 by
+  the Command Base only what its **Keep Ammo here** asks (`landerAmmoKeep`: `b.ammoKeep`, `ORDERS.ammoKeep`, hashed; 0 by
   default since Dec 1 2026, the owner: "command bases don't need to stockpile ammo unless I choose to"; the rival sets
   `AI_LANDER_AMMO`, 10, from the start, as every Command Base kept before). Its guards reload from whatever is there; with
   guards inside under half a load (`guardsLow`) it asks for 2 a guard, up to 10 (`landerAmmoWant`), and while what it

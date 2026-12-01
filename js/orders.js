@@ -121,6 +121,8 @@ const ORDERS = {
   },
   /** Its supply order for good g, d more (or fewer). */
   keep(p, id, g, d) { const b = ownB(p, id); if (b && GOOD[g]) setKeep(b, g, ((b.keep && b.keep[g]) || 0) + (+d || 0)); },
+  /** A Command Base's Keep Ammo here: n Ammo held for its guards (setLanderAmmo; 0, the default, holds none). */
+  ammoKeep(p, id, n) { const b = ownB(p, id); if (b && b.type === 'lander') setLanderAmmo(b, n); },
   /** Its cap on good g (Hold at most): d steps up (+1) or down (−1) along CAP_STEPS; up past the last, no cap. */
   cap(p, id, g, d) { const b = ownB(p, id); if (b && ownKey(GOOD, g)) setCap(b, g, +d || 0); },
   fmode(p, id, v) { const b = ownB(p, id); if (b) b.mode = v; },
