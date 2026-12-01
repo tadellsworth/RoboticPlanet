@@ -12435,7 +12435,7 @@ function drawLanceCharge(ctx, b, cx, cy, s) {
   ctx.restore();
 }
 
-/** The cuts the Lance has made (S.cuts), on the ground: a scorched trench for good, glowing and cooling; steam over water. */
+/** The cuts the Lance has made (S.cuts), on the ground: a scorched trench, glowing and cooling, then fading away over LANCE.fade s; steam over water. */
 function lanceRuns(c) {
   R.cutRuns = R.cutRuns && R.cutRunsOf === S ? R.cutRuns : new Map();
   R.cutRunsOf = S;
@@ -12461,6 +12461,11 @@ function drawCuts(ctx, ox, oy, z) {
   for (const c of S.cuts) {
     const L = lanceRuns(c), age = S.time - c.t;
     if (age < 0) continue;
+    // the scorched trench fades away over LANCE.fade s once it has cooled (the owner's call: a cut for good hid the
+    // ground it crossed), eased so it lingers at first; looks only
+    const fadeK = age <= LANCE.glow ? 1 : Math.max(0, 1 - (age - LANCE.glow) / LANCE.fade), keep = fadeK * fadeK * (3 - 2 * fadeK);
+    if (keep <= 0 && (!L.wet.length || age > 40)) continue;
+    ctx.globalAlpha = keep;
     const grow = Math.min(1, age / 0.25); // (the cut runs out along the beam as it fires)
     const reach = L.len * grow;
     const seg = (fn) => { for (const r of L.runs) { const d0 = (r[0] - c.x0) * L.ux + (r[1] - c.y0) * L.uy; if (d0 > reach) continue; const d1 = Math.min(reach, (r[2] - c.x0) * L.ux + (r[3] - c.y0) * L.uy); fn(ox + r[0] * z, oy + r[1] * z, ox + (c.x0 + L.ux * d1) * z, oy + (c.y0 + L.uy * d1) * z); } };
@@ -12488,6 +12493,7 @@ function drawCuts(ctx, ox, oy, z) {
         ctx.fillRect(ox + x * z - z * 0.05, oy + y * z - z * 0.04, z * (0.08 + 0.08 * h), z * 0.07);
       }
     }
+    ctx.globalAlpha = 1;
     // the glow: white-hot, then orange, then a dull red, cooling over LANCE.glow seconds
     const heat = 1 - age / LANCE.glow;
     if (heat > 0) {

@@ -4412,9 +4412,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     (not aircraft aloft), groves and crops burned. Its **scorched edge**, `edge` (1) tile more either side: buildings
     touching it (and not the core) lose `edgeDmg` (half) of their full armor, robots there half their full health, but
     the edge alone destroys nothing (it leaves at least 1; a Command Base or Keep its Missile floor). Nothing on a Trade
-    Post's ground is touched. The cut is kept for good (`S.cuts`, up to `cutsMax`, each with its core's width `w`, an
+    Post's ground is touched. The cut is kept (`S.cuts`, up to `cutsMax`, each with its core's width `w`, an
     older save's cuts none: drawn 0.8 wide; drawn as a trench that glows and cools, its edge a fainter scorch, steam over
-    water: `drawCuts`, `drawLanceBeams`) and on War scars burns the core's ground to ash with the animals there and
+    water, then fades away over `LANCE.fade` (360) s once cool, looks only: `drawCuts`, `drawLanceBeams`) and on War scars burns the core's ground to ash with the animals there and
     scorches the edge lighter (`scarTrench`). The aim line (`drawLanceLine`) shows the core as a red band and the edge
     as a fainter orange one, buildings in the core ringed red (yours amber) and those only in the edge ringed dashed. Then `reload` (240) s. Not in the Hollow (`worldBan`).
   - The Lance's gun turns toward its aim at 0.35 rad/s (`updateLance`, `b.aim`); its art has 16 ways, and the render
