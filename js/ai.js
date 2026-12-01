@@ -4888,7 +4888,8 @@ function aiBarracks(p, lvl, me, counts) {
  * Troop Carriers for the rival (the owner's rule: the rival uses what the player has, and well; sim.js "Troop
  * Carriers"). Commander and Warlord only (aiRides), with its foe's Command Base TROOP.aiFar tiles or more from its own:
  * every 10 s, with an army of its attack threshold or more and no Barracks, it wants one by its front fort (aiBarracks'
- * want, P.barWant), orders TROOP.aiPer carriers at each Barracks it has, and its robots on their way to a far garrison
+ * want, P.barWant), orders carriers one at a time (with an army of twice its threshold and a carrier's Alloy and Chips
+ * to spare) up to TROOP.aiPer at each Barracks it has, and its robots on their way to a far garrison
  * (new ones from the Foundry for the front, a march called home) ride if that is quicker (rideHome). Its marches ride
  * too (sendToRally). P.tcT (when it looks again) is hashed.
  */
@@ -4909,7 +4910,12 @@ function aiCarriers(p, lvl, me, counts) {
     }
     if (front) P.barWant = { x: front.x, y: front.y, until: S.time + AI_BARRACKS.hold, n: 1, want: 0, room: 0 };
   }
-  for (const b of me) if (b.built && BDEFS[b.type].barracks) { const have = bayOf(b).length + ((b.yard && b.yard.carrier) || 0); if (have < TROOP.aiPer) orderAtYard(b, 'carrier', TROOP.aiPer - have); }
+  // One at a time, and only with the parts to spare and an army worth carrying: the yard's parts are hauled as urgently
+  // as the Foundry's, and a rival short of Chips that ordered two at once starved its Foundry for minutes (Long haul 11).
+  const sp = spendable(p), rd = BOTS.carrier.parts;
+  if (aiArmyOf(p) >= lvl.threshold * 2 && (sp.alloy || 0) >= rd && (sp.chip || 0) >= rd) {
+    for (const b of me) if (b.built && BDEFS[b.type].barracks && !(b.yard && b.yard.carrier) && bayOf(b).length < TROOP.aiPer) { orderAtYard(b, 'carrier', 1); break; }
+  }
   const going = [];
   for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && canRide(u)) going.push(u);
   if (going.length >= 3) rideHome(p, going, 3);

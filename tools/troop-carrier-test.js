@@ -162,7 +162,7 @@ const march = (o) => `
     return { sent: res.sent, rode, ordered: (bar.yard && bar.yard.carrier) || 0 };
   `;
   const hard = run(mk(), ai('hard')), easy = run(mk(), ai('easy'));
-  check(`rival, Commander: its far march rides (${hard.rode} ride) and it orders ${hard.ordered} carriers at its Barracks`, hard.sent >= 10 && hard.rode >= 1 && hard.ordered === 2, hard);
+  check(`rival, Commander: its far march rides (${hard.rode} ride) and, with the parts to spare, it orders a carrier at its Barracks`, hard.sent >= 10 && hard.rode >= 1 && hard.ordered === 1, hard);
   check('rival, Settler: it walks and orders none', easy.rode === 0 && easy.ordered === 0, easy);
 }
 

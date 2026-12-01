@@ -12876,13 +12876,17 @@ function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && 
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
 function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 
-/** Is tile t (or any within `pad` of it) somewhere player p's carriers keep away from: an enemy gun's reach, enemy warbots, the Murmur (the danger map), or a rival's own danger spot? */
-function rideHot(p, t, pad) {
+/**
+ * Is tile t (or any within `pad` of it) somewhere player p's carriers keep away from: an enemy gun's reach, enemy
+ * warbots, the Murmur (the danger map's bits in `mask`: all of them, or 5 for where guns reach and robots bite, not a
+ * nest's padded ring), or a rival's own danger spot?
+ */
+function rideHot(p, t, pad, mask = 7) {
   const m = dangerMap(p), i = t % S.W, j = (t / S.W) | 0, r2 = pad * pad + 0.5;
   for (let dj = -pad; dj <= pad; dj++) for (let di = -pad; di <= pad; di++) {
     if (di * di + dj * dj > r2) continue;
     const x = i + di, y = j + dj;
-    if (inMap(x, y) && m[tIdx(x, y)]) return true;
+    if (inMap(x, y) && (m[tIdx(x, y)] & mask)) return true;
   }
   return !!(S.players[p] && S.players[p].ai && dangerAt(p, i, j));
 }
@@ -12919,13 +12923,15 @@ function carrierMove(c, x, y, dt) {
   if (!carrierGo(c, x, y)) return null;
   return moveAlong(c, dt);
 }
-/** Danger for carrier c on its way: 2 where it is (an armed enemy robot within TROOP.foe, or it stands in danger), 1 ahead along its route (TROOP.look tiles), 0 none. */
+/** Danger for carrier c on its way: 2 where it is (an armed enemy robot within TROOP.foe, carrierThreat, or it stands in danger), 1 ahead along its route (TROOP.look tiles in danger), 0 none. */
 function carrierDanger(c) {
   const here = tIdx(Math.floor(c.x), Math.floor(c.y));
-  if (rideHot(c.owner, here, 0) || nearestEnemyBot(c.owner, c.x, c.y, TROOP.foe, false, false, true, armedThreat)) return 2;
-  if (c.path) for (let k = c.pi, e = Math.min(c.path.length, c.pi + TROOP.look); k < e; k++) if (rideHot(c.owner, c.path[k], TROOP.pad)) return 1;
+  if (rideHot(c.owner, here, 0, 5) || nearestEnemyBot(c.owner, c.x, c.y, TROOP.foe, false, false, true, carrierThreat)) return 2;
+  if (c.path) for (let k = c.pi, e = Math.min(c.path.length, c.pi + TROOP.look); k < e; k++) if (rideHot(c.owner, c.path[k], 0, 5)) return 1;
   return 0;
 }
+/** An enemy robot a carrier keeps TROOP.foe tiles from: armed army robots, Howitzers, and the Murmur out roaming (not a nest's guards at home: the danger map has their ring). */
+function carrierThreat(v) { return isArmy(v) ? botArmed(v) : !!(BOTS[v.type].siege || (BOTS[v.type].wild && !(v.task && v.task.type === 'guard'))); }
 
 /** The walkable open tiles round carrier c on its ground (up to n), for its riders to get out onto: its own tile first. */
 function carrierSpots(c, n) {
@@ -13170,43 +13176,45 @@ function rideOffer(owner, us, tx, ty, gid, least) {
   if (!W || W.length < TROOP.min) return 0;
   const walker = { type: slow.type, x: A[0], y: A[1], owner, task: null };
   const tw = walkTime(walker, W) + (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed); // (the last of a column in single file arrives later)
-  // The drop: the last tile of their route clear of danger, TROOP.short before its end; no enemy building in the way.
-  let k = 0;
-  const end = W.length - 1 - TROOP.short;
-  for (; k <= end; k++) { const t = W[k]; if (rideHot(owner, t, TROOP.pad) || (S.bAt[t] && !passTile(t, owner))) break; }
-  k = Math.max(0, Math.min(end, k - 2));
-  if (k < TROOP.min * 0.6) return 0;
   // The pick-up: a road tile along the first few of their route (the carriers are quickest there), else the second tile.
   let pi = Math.min(1, W.length - 1);
-  for (let q = 0; q < Math.min(8, k); q++) if (S.road[W[q]] && !S.bAt[W[q]]) { pi = q; break; }
+  for (let q = 0; q < Math.min(8, W.length); q++) if (S.road[W[q]] && !S.bAt[W[q]]) { pi = q; break; }
   const pt = W[pi];
   if (rideHot(owner, pt, 1)) return 0;
   const px = pt % S.W, py = (pt / S.W) | 0;
-  // The nearest Barracks with free carriers that can drive out there, and on to the drop, out of danger.
+  // The nearest Barracks with free carriers that can drive out there, out of danger.
   bays.sort((a, c) => dist2(a.b.x, a.b.y, px, py) - dist2(c.b.x, c.b.y, px, py) || a.b.id - c.b.id);
   const bt = BOTS.carrier, seats = bt.seats;
-  let pick = null, dt = tIdx(W[k] % S.W, (W[k] / S.W) | 0), leg2 = null;
-  for (const e of bays.slice(0, 3)) {
-    const c = e.free[0], leg1 = carrierRoute(c, e.b.x, e.b.y, px, py);
-    if (!leg1) continue;
-    leg2 = leg2 || carrierRoute(c, px, py, dt % S.W, (dt / S.W) | 0);
-    if (!leg2) return 0;
-    pick = { e, leg1 };
-    break;
-  }
-  if (!pick || !leg2) return 0;
+  let pick = null;
+  for (const e of bays.slice(0, 3)) { const leg1 = carrierRoute(e.free[0], e.b.x, e.b.y, px, py); if (leg1) { pick = { e, leg1 }; break; } }
+  if (!pick) return 0;
+  // The carriers' own way on towards where they are going (round every gun's reach where there is a way round, and round
+  // enemy warbots and the Murmur where that's short; else the plain way, cut short below), and the drop: 2 tiles before
+  // the first that is in danger (rideHot) or has an enemy building on it, TROOP.short before its end at most, and back
+  // from there till nothing is within TROOP.pad tiles of it. Then the robots' walk from there.
+  const c0 = pick.e.free[0], C = carrierRoute(c0, px, py, tx, ty) || findPath(px, py, tx, ty, owner, routeOpts(c0));
+  if (!C || !C.length) return 0;
+  let k = 0;
+  const end = C.length - 1 - TROOP.short;
+  for (; k <= end; k++) { const t = C[k]; if (rideHot(owner, t, 0, 5) || (S.bAt[t] && !passTile(t, owner))) break; }
+  k = Math.min(end, k - 2);
+  while (k > 0 && rideHot(owner, C[k], TROOP.pad)) k--; // (out where nothing is within TROOP.pad tiles)
+  if (k < TROOP.min * 0.6) return 0;
+  const leg2 = C.slice(0, k + 1), dt = C[k], dx = dt % S.W, dy = (dt / S.W) | 0;
+  const W2 = squadRoute({ ...anchor, x: dx + 0.5, y: dy + 0.5, task: null, fight: 0 }, dt, tx, ty);
+  if (!W2) return 0;
   // The ride's time: the carriers there (or the robots, if later), aboard, the drive, out, and the walk from the drop.
   let far = 0;
   for (const v of band) { const b = at(v); far = Math.max(far, Math.sqrt(dist2(b[0], b[1], px + 0.5, py + 0.5))); }
   const meet = Math.max(carrierTime(bt, pick.leg1, tIdx(pick.e.b.x, pick.e.b.y)), (far * 1.3) / BOTS[slow.type].speed);
-  const rest = walkTime({ ...walker, x: (W[k] % S.W) + 0.5, y: ((W[k] / S.W) | 0) + 0.5 }, W.slice(k + 1));
+  const rest = walkTime({ ...walker, x: dx + 0.5, y: dy + 0.5 }, W2);
   const tr = meet + TROOP.board + carrierTime(bt, leg2, pt) + TROOP.unload + rest;
   if (!(tr <= tw * TROOP.ratio && tw - tr >= TROOP.gain)) return 0;
   // Taken on: the nearest to the pick-up, as many as the free carriers seat.
   band.sort((a, c) => { const x = at(a), y = at(c); return dist2(x[0], x[1], px, py) - dist2(y[0], y[1], px, py) || a.id - c.id; });
   const cars = pick.e.free.slice(0, Math.ceil(band.length / seats));
   band = band.slice(0, cars.length * seats);
-  const R = { id: S.nextId++, owner, g: gid || 0, b: pick.e.b.id, cs: cars.map((c) => c.id), us: band.map((u) => u.id), px, py, dx: dt % S.W, dy: (dt / S.W) | 0, tx, ty, ph: 'meet', t: S.time, t0: S.time, est: Math.round(meet), tw: Math.round(tw), tr: Math.round(tr) };
+  const R = { id: S.nextId++, owner, g: gid || 0, b: pick.e.b.id, cs: cars.map((c) => c.id), us: band.map((u) => u.id), px, py, dx, dy, tx, ty, ph: 'meet', t: S.time, t0: S.time, est: Math.round(meet), tw: Math.round(tw), tr: Math.round(tr) };
   (S.rides = S.rides || []).push(R);
   for (const c of cars) { c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = 0; c.tripGo = 0; c.path = null; }
   for (const u of band) {
