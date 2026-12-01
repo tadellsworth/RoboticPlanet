@@ -83,6 +83,8 @@ bomber first on a line with four dry Fuel Stations and Generators: 1.4 s, never 
 `tools/bomber-supply-test.js`.
 Open for the owner: the rival rarely has two stores on one pipe, so storage sharing almost never runs for it (the set
 shows it); and the Airfield's own Ammo now waits on the Ammo Plant rather than on the guards' reserve.
+The owner's calls (Dec 1 2026, as recommended): the rival keeps its 10 Ammo at its Command Base; Drop Outposts and
+Crawlers keep their 4.
 
 ## Workers based at a Depot (built Dec 1 2026 as the owner approved; the owner's calls made)
 
