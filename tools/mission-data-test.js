@@ -74,7 +74,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready spacefall graveyard bughunt groundwar hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing convoy siege voidfleet chain lance landingzone overcast hill descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready spacefall graveyard bughunt groundwar hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy siege voidfleet chain lance landingzone overcast hill descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 
@@ -95,6 +95,9 @@ const controls = [
   ['hill', 2, ['Outpost (B 4 O)', 'Bunker (U)'], [".bcard[data-t='outpost']", ".bcard[data-t='bunker']"]],
   ['hill', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold', '#win-card']],
   ['standing', 3, ['Raid (R)'], []],
+  ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
+  ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
+  ['motorpool', 4, ['Drive somewhere'], ['#sh-tcgo']],
   ['earthworks', 1, ['Order bots', 'Graders +1'], ["#sh-orders .order-row[data-k='grader'] [data-d='1']"]],
   ['earthworks', 2, ['Terraform (6)', 'Flatten (F)', 'Terraform'], ["#build-tabs [data-g='terra']", ".bcard[data-tf='flatten']", '#banner-ok']],
   ['earthworks', 3, ['Fill shallows (H)', 'Terraform'], [".bcard[data-tf='fill']", '#banner-ok']],

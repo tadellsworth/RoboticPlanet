@@ -208,6 +208,15 @@ const ORDERS = {
     return { uid: r.u ? r.u.id : 0, already: !!r.already, why: r.why };
   },
   /** Keep staffed (a building's panel): its Worker is never moved off by the automatic shortage and stall moves. */
+  /** A Depot's "Keep N Workers here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
+  keepWk(p, id, n) {
+    const b = ownB(p, id);
+    if (!b || b.type !== 'depot' || !b.built || !Number.isFinite(n)) return false;
+    const v = clamp(n | 0, 0, DEPOT_CREW.most);
+    if (v) b.keepWk = v; else delete b.keepWk;
+    delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
+    return true;
+  },
   keepStaff(p, id, on) {
     const b = ownB(p, id); if (!b || !BDEFS[b.type].staff || BDEFS[b.type].crew) return false;
     if (on) b.keepStaff = 1; else delete b.keepStaff;
@@ -458,6 +467,11 @@ const ORDERS = {
     if (ruin) {
       const u0 = getE(ids[0]), st = townStands(ruin);
       if (u0 && st.length) { const t = st.reduce((a, c) => (dist2((c % S.W) + 0.5, ((c / S.W) | 0) + 0.5, u0.x, u0.y) < dist2((a % S.W) + 0.5, ((a / S.W) | 0) + 0.5, u0.x, u0.y) ? c : a)); s = { ...s, i: t % S.W, j: (t / S.W) | 0 }; }
+    }
+    if (s.carrier) { // (a right-click on your Troop Carrier: they climb aboard, and it waits for where to take them)
+      const c = ownU(p, s.carrier, 'troop'); if (!c) return { why: 'That Troop Carrier is gone.' };
+      const r = orderBoardCarrier(p, ids, c);
+      return typeof r === 'string' ? { why: r } : assigned({ kind: 'carrier', n: r });
     }
     if (s.ferry) {
       const f = ownU(p, s.ferry, 'ferry'); if (!f) return { why: 'That Ferry is gone.' };
@@ -731,6 +745,12 @@ const ORDERS = {
   /** Group gid's behaviours: ret (Retreat when weak: 0, 25 or 50 % health), rel (Reload rotation: 0 or 1), st (Stance: 'agg', 'def' or 'hold'); null leaves one as it is. The behaviours. */
   agBeh(p, gid, ret, rel, st) { const g = agById(gid); if (!g || g.owner !== p) return null; return agSetBeh(g, ret == null ? null : ret | 0, rel == null ? null : rel | 0, st == null ? null : String(st)); },
   /** Group gid's Reinforce: on (1), new Gunships from your Launch Pads join it (and new warbots fill it before your other groups); off (0). */
+  /** Army Group gid's "Ride carriers": on (the default), its long marches ride Troop Carriers when that's quicker; off, it always walks. */
+  agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); } return true; },
+  /** Troop Carrier cid drives to (i, j): loaded by hand, it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
+  tcDrive(p, cid, i, j) { const c = ownU(p, cid, 'troop'); return c ? orderDrive(p, c, i | 0, j | 0) : 'That Troop Carrier is gone.'; },
+  /** Troop Carrier cid goes home to its Barracks (anyone it carries by hand gets out first). '' or why not. */
+  tcHome(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierHome(p, c) : 'That Troop Carrier is gone.'; },
   agReinf(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) g.reinf = 1; else delete g.reinf; return true; },
   /** A Raid's Repeat (1) or Once (0), the raid going on as it is. */
   agRaidRep(p, gid, rep) { const g = agById(gid); if (!g || g.owner !== p || g.ord.k !== 'raid') return false; g.ord.rep = rep ? 1 : 0; if (rep) delete g.ord.done; return true; },

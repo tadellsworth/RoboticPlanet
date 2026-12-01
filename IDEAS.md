@@ -42,6 +42,134 @@ Open for the owner: the first napalm on a Fuel-starved colony still waits behind
 bomber waiting could take the pipe's Fuel first; not built). The guards' Ammo reserve still isn't lent to an Airfield
 (the Nov 29 question stands).
 
+## Workers based at a Depot (built Dec 1 2026 as the owner approved; the owner's calls made)
+
+The owner's problem: on huge maps with far Outposts and bases, Workers trekked from the main base to every far job and
+back, and big jobs at home pulled them back. Built (README, "Workers based at a Depot"; `tools/depot-workers-test.js`,
+`tools/depot-workers-audit.js`): a Depot's **Keep N Workers here** (− / +, 0 to 12, 0 the default); based Workers wait
+in it, take jobs within 16 tiles of it, charge at a Fuel Station near it, are replaced when lost and released when N is
+lowered or the Depot is lost; new goal in **Long Haul** (Industry and Trade).
+**Measured:**
+- *Scripted* (a flat field, the Depot 40 tiles out with a Fuel Station by it; 6 Workers; every 30 s for 6 minutes two
+  sites at home and one by the Depot): the far sites' wait, goods in to finished, mean 45 s (the first three 88 to 121 s)
+  → 22 s with 2 based (max 24 s); the home sites 27 → 27-28 s. With 10 Workers and one home site a step: 43 → 22 s.
+- *Rivals, forked* (Long haul seeds 3, 7, 11, 21, Huge, rough 2, Commander and Warlord: each game played until a rival
+  first had Workers based at a far Depot, saved, then 12 minutes twice, with and without): the sites within reach of
+  that Depot finished 26 (in) vs 20 (out), wait mean 58 s vs 77 s; all sites 20+ tiles from home 84 s vs 98 s (46 vs 45
+  finished). Per game, near / far: seed 7 104 vs 164 / 143 vs 150; 11: 27 vs 55 / 58 vs 72; 3: 47 vs 64 / 73 vs 93; 21:
+  58 vs 31 / 70 vs 89 (there fewer near sites were finished without: 3 against 5).
+- *Whole games* (`depot-workers-audit.js`, Long haul Huge, 40 minutes): a game changes as soon as one Depot site goes
+  up, so single games are noisy (seed 11 Commander: colony 2's far sites 77 → 60 s, colony 1's 69 → 73 s).
+- *The 27-game set* (75-minute cap; main at 29da926): 14 / 13 / 0, median 25.65, mean 24.0 → 14 / 13 / 0, median 25.65,
+  mean 23.75; the same winners. Changed: Standard 11 Warlord colony 2 at 11.99 → 8.88, Long haul 11 Warlord colony 2 at
+  30.53 → 26.86, Standard 3 Warlord 5.24 → 5.26; every Commander game and the Settler, Pioneer and Colonist games rerun
+  (Standard 3 and 21 Settler, 11 Colonist, Long haul 11 Colonist) the same to the second (below Commander nothing new
+  runs).
+- *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): Warden, Salvager, Architect the same to the
+  second, Steward 9.09 → 9.07; against the Herald the winner changed: the Herald at 17.76 → the Steward at 16.63.
+Calls made, for the owner:
+- **Reach 16 tiles** round the Depot (`DEPOT_CREW.reach`): about two Outposts' land. Bigger and based Workers walk far
+  again; smaller and the jobs round a base fall outside it.
+- **Urgent rule**: a based Worker leaves its reach only for a repair or a High-priority site or building, and only when
+  every Worker on that ground is based somewhere. A Normal site at home with only based Workers waits (the Depot panel
+  and Workforce panel show where they are); raise it to High, or lower a Depot's number.
+- **Where they come from**: the nearest free Workers; with none free, the game frees one off the least useful building
+  as it does to keep builders free (based ones don't count as free for building at home). Based Workers are never
+  "spare" (Recycle spare Workers and the rival's scrapping leave them be).
+- **The rival** (Commander and Warlord only; Settler to Colonist unchanged): it had no Depots out far, so it now puts one
+  by its busiest far Outpost (22+ tiles out, 2+ sites or staffed buildings round it; at most 3, one at a time) and bases 2
+  there (3 while 3+ sites wait), at most a third of its Workers, none below 7 Workers.
+The owner's calls (Dec 1 2026, all as recommended): keep the urgent rule, the fixed 16-tile reach (no per-Depot
+setting), and freeing a Worker off the least useful building; the doctrine audit's flip (the Steward now beats the
+Herald, 16.6 min, where the Herald won at 17.8) is accepted; no Keep N on Outposts for now.
+
+## Troop Carriers (built Dec 1 2026 as the owner approved; the owner's calls made)
+
+The owner's problem: on a huge rugged map, 30 to 40 warbots in Army Groups crossing long distances in single file on
+winding mountain roads was "extremely slow and cumbersome", and "I don't want to have to do everything manually". Built
+as approved (README, "Troop Carriers"; `tools/troop-carrier-test.js`, `tools/troop-carrier-audit.js`): a Barracks'
+vehicle bay holds 3 Troop Carriers (8 army robots each, army only); Army Groups ride them on their own when the game's
+timing of walk against ride says it is clearly quicker (recruits marching out and recalls home too); carriers never drive
+into enemy guns, warbots or the Murmur, let the group out short of them, and let everyone out where they are if danger
+turns up on the way; a per-group **Ride carriers** switch; manual control optional (right-click a carrier, Drive
+somewhere); the Commander and Warlord rivals use them; new mission **Motor Pool** (War).
+**Measured** (against main at 0598d57; the code at 2473bd6):
+- *Scripted* (`tools/troop-carrier-test.js`; Long haul Huge, a plain road 78 tiles): 24 warbots 49 s walking → 37 s riding;
+  18 warbots and 6 Bulwarks 65 → 43 s. 15 tiles: they walk. No carrier lost in any check but the one destroyed on purpose.
+- *A real game state* (an AI-vs-AI game played to the given minute, then a Barracks with 3 carriers and a group of 24, every
+  4th a Bulwark, given Defend area along the way to the rival; time until 75% of it stands within 8 tiles of the flag):
+  Long haul 11 Huge Rugged, 80 path tiles (61 of them road): walking 95 s → riding 57 s (24 warbots: 94 → 58).
+  Long haul 21 Huge Rugged, 110 tiles (9 of them road; enemies about): 50% there 178 → 136 s, but 75% 179 → 208 s: the
+  convoy saw enemies ahead and let them out short, and the rest walked and fought. Standard 25 Immense Rugged, 100 tiles:
+  132 → 140 s: an enemy warbot came within 8 tiles of the convoy as it set off, so it let them out at once (safety first,
+  costing 11 s). No carrier and no rider lost in any of them.
+- *Rivals* (`tools/troop-carrier-audit.js`, 60 minutes, both colonies at the level; Long haul 11 and 21 Warlord, 11 and 7
+  Commander, Huge Rugged; Standard 11 Warlord and 25 Commander, Immense Rugged): 9 carriers built, 4 rides (15 riders),
+  2 of them let out short, **0 carriers and 0 riders lost** in about 4.7 hours of game. They use them little: a rival
+  needs a Barracks (colony 1 of Long haul 11 never got one), its marches are small squads drawn from several garrisons,
+  and most march routes run past Murmur nests or into the foe's guns, so the drop comes early and riding is rarely a fifth
+  quicker. Results moved where carriers were built (any change to a rival's build order changes the game): Long haul 11
+  Warlord colony 1 at 40.6 → colony 2 at 48.6; Standard 11 Warlord colony 2 at 22.0 → colony 1 at 11.3; Standard 25
+  Commander colony 1 at 22.2 → undecided at 60; the other three the same winners.
+- *The 27-game set* (75-minute cap): 15 / 12 / 0, median 20.9, mean 23.6 → 14 / 13 / 0, median 25.6, mean 24.0. One
+  game changed: Long haul 11 Warlord, colony 1 at 20.9 → colony 2 at 30.5. **Every other game the same to the second**,
+  every Settler game included (the Standard bases are under 50 tiles apart: no carriers).
+- *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): the same winners; against the Steward 9.09,
+  the Salvager 5.69 and the Architect 5.39 the same; the Herald colony 2 at 20.83 → 17.76, the Warden colony 1 at 15.99
+  → 13.19.
+Calls made (the owner can change any):
+- **Numbers**: 3 Alloy and 3 Chips (3 rounds, like a Bulwark), hp 22 (a Road Train 14, a Bulwark 30), about twice a
+  warbot's pace on any road (it is light: no `TRUCK_ROAD` penalty on concrete, which made it barely faster than marching
+  warbots there), Express lanes at the trucks' 4.5×, open ground a little faster than a warbot (0.55 of its speed). It
+  rides when the ride takes 80% of the walk or less and saves 12 s or more; 28 tiles at least.
+- **Safety over speed**: the drop is cut 2 tiles before the first tile on the carriers' own route that an enemy gun
+  reaches or enemy robots bite, then backed off till nothing is within 2 tiles; on the way the convoy watches 12 tiles
+  ahead, and an armed enemy robot (or roaming Murmur) within 8 lets everyone out at once. A Murmur nest on the only road
+  through a valley cuts rides short there (the group walks past it), and a march into a rival's base is let out at the
+  edge of its guns, by design.
+- **Barracks only**: carriers live in a Barracks' bay and come home to it; a rival with no Barracks has none (a Warlord
+  on Long haul 11 wanted one from 6 minutes and, its sites full, never put it up: an old limit, not new).
+- **The rival** (Commander, Warlord) orders one at a time, only with an army of twice its threshold and a carrier's parts
+  to spare: ordering two at once took a Warlord's Chips from its Foundry for minutes (Long haul 11). Settler to Colonist
+  never build them.
+The owner's calls (Dec 1 2026, all as recommended): the rival's use stays as it is for now (revisit once its marches
+are bigger); speed and cost kept (at a plain truck's pace the walk-or-ride check almost always said walk); Workers ride
+the train passenger car, not road carriers; no escorts (none lost).
+- **Art**: done (Dec 1 2026). Three directions; the owner picked B, "Drover" (a troop carrier, not an armoured
+  vehicle), reworked to read apart from the Freight Truck (dark olive canvas, a team band down the roof, the rider lamps
+  on it, six evenly spaced wheels, a brush guard) and installed (ART_GUIDE, "The Troop Carrier"). Open: its own
+  headlight image (it borrows the truck's beams, the same cab) and a Barracks drawing with the bay built in.
+
+## Train cars: passenger/troop car and Tank Car (owner, Dec 1 2026; to build together, after Troop Carriers)
+
+Not built yet. Two new cars for the Freight Train, approved by the owner to be built together.
+
+**The passenger / troop car.**
+
+"I definitely want to add a train car version later so an entire 24 unit army can be transported quickly by rail too."
+And (same day): "trains should also be able to carry worker bots when we add the car for war bots so they can more
+easily move around the network and it will make trains more useful." So: a **passenger / Troop Car** for the Freight
+Train seating up to **24**, **army robots and Workers alike**, boarding and getting off at Rail Stations by the same
+automatic rule as the Troop Carrier: whoever's walk would be clearly slower than walking to a station on the line,
+riding to the station nearest where they are going and walking on from there, rides. For the army: an Army Group (or a
+march, recruits, a recall). For Workers: those heading to far jobs (a far site, a far building to staff or mend), Workers
+based at a far Depot going out, moving round the network. The same safety (the train never runs into an enemy gun's reach
+or warbots on the line: it stops short, at the last safe station or on the line, and lets them out), a per-group switch
+for the army, riders lost if the train is destroyed. (The road Troop Carriers stay army-only for now, as agreed.)
+Questions for then: fitted at a station's rail yard like armor (a car in place of a goods wagon) or a train of its own;
+whether a train with a Troop Car still carries goods; how it shares the line with freight (rail signals already keep
+trains apart); how Workers' job choice (by the walk) weighs a ride; and the rival's use of it on Long haul, where it
+already builds railways.
+
+**The Tank Car** (approved the same day). Today Crude and Fuel are liquids that only Tankers, pipelines, Tanker Ships and
+Airships move (`LIQUID` in js/defs.js); trains carry none. A Tank Car lets a Freight Train carry Crude or Fuel between
+Rail Stations, and stations holding Fuel then refill trucks and Fuel Stations round them like any store: rail becomes the
+long-distance way to move liquids on huge maps. A loaded Tank Car explodes when destroyed, like a loaded Tanker or a Fuel
+Tank (chain reactions included), so fuel trains are worth raiding and worth guarding. The rival should use it (its
+Long haul railways first). Questions for then: a car fitted at the rail yard (like armor) or a tank train of its own;
+how much it holds against a goods wagon's share; whether a train mixes a Tank Car with goods wagons and a troop car; how
+station stocking (`farStation`, the line's automatic stocking) treats Crude and Fuel; and its look (ART_GUIDE).
+
 ## Fuel for a squeezed rival, step 2 (built Nov 29 2026; the owner kept all three calls the same day)
 
 Built as the owner approved from *Surrender later, and Fuel for a squeezed rival* below (README, "Fuel crews first",

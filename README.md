@@ -1063,7 +1063,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Minigun Nest | 2 Cement, 2 Alloy (1 Alloy before the November 2026 balance pass: six of them were the cheapest wall of fire in the game). Spins up and hoses the nearest enemy robot within 3½ tiles, twelve rounds a second, pinning what it hits; Ammo, 60 rounds each |
 | Mortar Pit | Shells where enemies bunch up, 3–10 tiles out: 6 damage, 3 within 1½ tiles, up to 6 robots a shell (`most`); 3 shells per Ammo |
 | Keep | 14 Cement, 6 Alloy, 2 Chips: a fortified base with a roof cannon (Crystal, 6 tiles) that houses 25 warbots, 6 of them firing from cover (`slots`, 4 tiles); claims land; roads pass through it like an Outpost (`passTile`); captured, not wrecked. Within 7 tiles (`KEEP.aura`) Walls/Gates take damage ÷1.5 and mend after 8 s quiet, and defences get +1 range and ×0.8 reload (`auraRange`, `auraRate`); 16 tiles apart. AI: one (a Warden up to three) |
-| Barracks | 6 Cement, 2 Fiber, 10 s: room for 25 warbots (and the rest of the army), who recharge and reload inside; a little Ammo (2 a warbot, up to 8; supply orders up to 30); no guns, no aura, claims no land (anywhere inside your border); armor 20; wrecked, not captured, the robots inside walk out |
+| Barracks | 6 Cement, 2 Fiber, 10 s: room for 25 warbots (and the rest of the army), who recharge and reload inside; a vehicle bay for 3 Troop Carriers (3 rounds of parts each); a little Ammo (2 a warbot, up to 8; supply orders up to 30); no guns, no aura, claims no land (anywhere inside your border); armor 20; wrecked, not captured, the robots inside walk out |
 | Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get round it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
 | Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defences, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
 | Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner, Arc Caster or Howitzer, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
@@ -1197,6 +1197,30 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Workers (stalled first, `benched`; then plenty; Manual: rows below the top waiting row) until there's one free per
   waiting job past the kept-free few, the dry run telling the panel how many it would move. Tests:
   `tools/workforce-test.js` and `tools/workforce-lockstep-test.js`.
+- **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
+  far job and back). A Depot's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
+  `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
+  `dispatch`: a Worker's base is `u.base` (the Depot's id; cleared when the Depot is lost, taken, unbuilt or set to 0,
+  `baseOf`); a Depot short of N gets the nearest idle unbased Worker on its ground (it walks out: `goHome`, and
+  `parkingFor` is its Depot), one over N lets the extras go (idle first, then the farthest out). A based Worker takes
+  only jobs within `DEPOT_CREW.reach` = 16 tiles of its Depot (`baseLets`: dispatch's `take` for sites, repairs and
+  staffing, carrying by hand, crates, `stepRoads` and `stepClear`); the one exception, in `take`: an **urgent** job (a
+  repair, or a High-priority site or building) with every Worker on its ground based somewhere (`basedOnly`) goes to
+  the nearest based one. Free based Workers wait in their Depot (the idle loop sends one waiting elsewhere back) and
+  `findCharger` looks first at chargers within reach of the Depot (while the Worker is within twice the reach of it),
+  then anywhere. Based Workers don't count in dispatch's `free` (the ones kept free for building at home). The panel
+  (`refreshDepotCrew`) shows N, how many are based and what they're doing (working, free here, charging, walking out),
+  and **No Fuel Station near: build one** (`depotCharger`); the Workforce panel's total counts the based ones and each
+  one's line says so (`wfWhatBased`). Moving the Depot keeps its number and its Workers (`MOVE_KEEPS`, `finishMove`).
+  Saved and hashed (`u.base`, `b.keepWk`, the rival's `b.aiCrew`); older saves load with none. The rival
+  (`aiDepotCrew`, Commander and Warlord): each of its Depots `AI_DEPOT_CREW.far` = 22 tiles or more from its Command
+  Base on the same ground with work within reach (a site or a staffed building) keeps 2, 3 while 3 or more sites wait
+  there, at most a third of its Workers in all and none with fewer than 7; only Depots it set itself (`b.aiCrew`).
+  `aiCrewDepotSite`: every 30 s, a Depot site by its busiest far Outpost (22+ tiles out, 2+ sites or staffed buildings
+  within reach, no Depot there), beside a road if it can, at most 3 such far Depots, one site at a time, within its
+  site limit and goods. Its based Workers are never scrapped (`aiScrap`), nor counted spare (`spareBots`), and the
+  Depots' numbers count in `workersWanted`.
+  Tests: `tools/depot-workers-test.js`; AI-vs-AI far-site waits: `tools/depot-workers-audit.js`.
 - **Construction sites** are built only as far as the goods delivered so far (`siteFrac`); a free Worker comes once
   some are in (`dispatch` step 1, `roadToSites`). A builder that runs out **waits at the site** if a carrier is bringing
   goods it still needs and is due within `SITE_WAIT.eta` (35 s: `siteInbound`, the rest of a Hauler's, truck's, train's,
@@ -1441,7 +1465,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     each an Earthworks site, `b.tf.k` the kind, Workers never take them). Costs and times `EW.kinds` (bank 3 Stone 18 s,
     trench 1 Stone 16 s, teeth 1 Cement 1 Alloy 14 s); strength 60, 40, 90. Done (`t4Earthwork`), the tile keeps it in
     the layers and stands for everyone (an earthwork is terrain): `EW.heavy` (trucks, Tankers, Road Trains, Crawlers,
-    Howitzers, Bulwarks, Graders, Brutes) can't cross a bank or teeth (`findPath` with `opts.ew` from `routeOpts`: 1
+    Troop Carriers, Howitzers, Bulwarks, Graders, Brutes) can't cross a bank or teeth (`findPath` with `opts.ew` from `routeOpts`: 1
     light, 2 heavy, 3 a heavy army robot that may plan through a foe's at `BREACH_COST` plus its strength; no diagonal
     slip between two; `blockedStep` / `t4Blocks` for routes planned before it stood), everyone else is slowed
     (`EW.slow` bank 0.4, trench 0.6, teeth 0.85, `t4Slow` in `speedMul`) and routes count `EW.path` more a step. Cover
@@ -1690,7 +1714,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Pavers then surface it exactly as it paves asphalt, nearest first (`findPaveSpot`, `needsPaving`), paid from the
   Roadworks' stock as it reaches each tile: 1 Asphalt, and a quarter Alloy when it first goes up (`expressShort`,
   `expressPay`; Haulers bring the Roadworks Alloy once any lane is marked, `expressMarked`). Speeds (`expressSpeed`):
-  Road Trains 5.5× (2× asphalt), Freight Trucks and Tankers 4.5×, warbots and the Paver at asphalt speed; Haulers,
+  Road Trains 5.5× (2× asphalt), Freight Trucks, Tankers and Troop Carriers 4.5×, warbots and the Paver at asphalt speed; Haulers,
   Workers, Agribots and Crawlers never drive along one: `findPath` (`opts.lane`, from `routeOpts`) lets a barred bot
   step onto a lane only across its direction (an overpass, a ramp), never along it, so keep an ordinary road for them.
   The Express tool says so (its banner, and after a drag over your own roads how many it takes from them), as does a
@@ -1855,6 +1879,66 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     side away from the enemy (`aiSearchSpot`); its warbots fill the garrisons nearest the front first (`goGarrison`), so
     the army gathers in it, and a march draws on it (`aiSpare`). It stocks one with 10 Ammo while it has Ammo to spare
     (`AI_GARRISON_KEEP`). It doesn't march on a Barracks (no land to take).
+- **Troop Carriers (Dec 1 2026; the owner's design; sim.js "Troop Carriers"; `tools/troop-carrier-test.js`,
+  `tools/troop-carrier-audit.js`):** `BOTS.carrier` (`troop`, `truck`, `offroad`, `offSlow` 0.55; speed
+  `WORKER_SPEED` × 1.75, hp 22, 3 rounds of parts, 8 `seats`, army robots only: `canRide`), built in a Barracks'
+  **vehicle bay** (`BDEFS.barracks.yard` ['carrier'], `yardOpen`: `bayOf(b)` under `TROOP.bay` 3; the shared yard,
+  `updateYard`, Haulers bring the parts; never at a Bot Foundry, `FOUNDRY_ORDER`). Its home is the Barracks (`u.home`;
+  lost, the nearest with room). Parked inside it mends `TROOP.mend` hp/s and fills up from the `TROOP.fuel` (4) Fuel
+  the Barracks keeps for it (`needsOf`; none there and the tank low: off to the nearest Fuel, `findFuel`). It burns
+  Fuel like a truck (`TRUCK_BURN`) but is light: no `TRUCK_ROAD` on plain road, so about twice a warbot's pace on any
+  road, `EXPRESS.truck` on Express lanes (`laneSpeed`), `offSlow` across open ground (1.16 t/s against a warbot's 1);
+  heavy for earthworks (`EW.heavy`); no Ferry, no Ropeway. Its own update (`updateCarrier`), out of `foeSweep` and
+  `safeHaul` (it keeps out of danger its own way).
+  - *Rides* (`S.rides`, saved, hashed, checked by `checkSave`): `{ id, owner, g, b, cs, us, px, py, dx, dy, tx, ty, ph
+    ('meet', 'go', 'man'), t, t0, tl, est, tw, tr, man, why }`. A carrier on one has `u.trip`, `u.tripAt` (at the
+    pick-up), `u.tripGo` (its place in the convoy); its riders are aboard like a Ferry's (`u.aboard`; their `ferryWait`
+    `{ ferry, car: 1, manual: 1 }`, `inside` its Barracks, out of sight and reach; `ferryPassenger` moves them with it and
+    kills them with it) and keep their task as `{ type: 'carry', ride, keep }` (`keep`: the task they had: a group's
+    flag, a garrison, an attack), back to it once out (`unCarry`; one no longer valid: home, `callBack`); `u.rode` keeps
+    a robot out of rides for `TROOP.again` s. `cancelTask` cancels a carry's `keep` too; `rallyMembers` and
+    `cleanRallies` count riders on their flag.
+  - *The decision* (`rideOffer(owner, us, tx, ty, gid, least)`): the robots round the one with most others within 10
+    tiles; their walk `W` (their own route, `squadRoute`) and its time at the slowest one's pace (`walkTime`, plus the
+    column's length in single file); the drop: the last tile of `W` with nothing within `TROOP.pad` (2) on the danger map
+    (`rideHot`: an enemy gun's reach with `DANGER_PAD`, enemy warbots, the Murmur; a rival's own danger spots) and no
+    enemy building in the way, 2 tiles back, `TROOP.short` (4) before the end; the pick-up: the first road tile of the
+    first 8 of `W`; the nearest Barracks with a free carrier (`carrierFree`: parked, `TROOP.go` Fuel, half health) whose
+    carrier can drive there and on to the drop by `carrierRoute` (`opts.safe`: closed to every gun's reach; `avoidFor`:
+    dear near enemy warbots). Ride time: the carriers there (or the robots, if later), `TROOP.board`, the drive
+    (`carrierTime`, by surface), `TROOP.unload`, the walk from the drop. It rides only if that is at most
+    `TROOP.ratio` (0.8) of the walk and saves `TROOP.gain` (12) s; the nearest to the pick-up, as many as the free
+    carriers seat. `TROOP.min` (28) tiles at least.
+  - *The ride* (`rideTick` every 10 ticks, `rideStep`; `updateCarrier`, `carryWalk`): carriers drive to the pick-up,
+    robots walk to the nearest carrier with a seat and board within 3.5 tiles (`boardCarrier`); off once all are aboard,
+    or `TROOP.wait` (20) s after the first carrier got there (stragglers walk), staggered 0.8 s apart. A robot hurt, or
+    with an armed enemy within 5, gives up the ride. The convoy's watch (`carrierDanger`): an armed enemy within
+    `TROOP.foe` (8) or danger where it stands, or danger within `TROOP.look` (12) tiles of its route ahead (padded),
+    and every carrier lets its riders out where it is (`rideShort`, `P.stats.tcShort`) and drives home; at the
+    pick-up, danger calls the ride off. A group's flag moved nearer the convoy than the drop: out there. At the drop
+    each carrier lets its riders out round it (`carrierUnload`, `carrierSpots`) and goes home (`carrierOff`). Lost
+    (`carrierLost` from `killBot`): its riders go down with it (`P.stats.tcLost`, `tcRiders`; a message, once in 20 s).
+  - *Who asks*: an Army Group (`agRide` in `agTick`, every `TROOP.check` s, 3 times that after a no; any order but a
+    Raid, not with `g.walk`: its panel's **Ride carriers**, order `agRide`): its units holding its flag, free, not
+    fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
+    marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
+    `rideHome`); a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
+  - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`): robots picked and a right-click on a carrier out
+    on the map board it (`orderBoardCarrier`; a ride with `man`, waiting loaded at `ph` 'man'); its panel open, a
+    right-click (or **Drive somewhere**, mode `tcgo`) drives it there (`orderDrive`, the same watch): they get out and
+    hold there (a flag), and it goes home; empty, it waits there (`task` 'wait'). **Home to its Barracks** (`orderCarrierHome`).
+  - *Interface*: the Barracks panel's **Vehicle bay** (the yard rows, `renderBay`: each carrier, what it's doing, its
+    Fuel, Open); a carrier's panel (`carrierDoing`: parked, driving out, taking on riders, carrying N, driving home;
+    Aboard N of 8); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn from its art (`drawCarrier`; ART_GUIDE,
+    The Troop Carrier, the owner's B "Drover"): `carrier@<team>-f0..3` driving with the canvas cover shut,
+    `carrier-open@…` empty with it rolled up (`carrierFrame`, by `u.aboard`), brake/boost overlays, `carrier-headlights`;
+    one amber lamp lit on the cover a rider (`drawCarrierLamps`, `CARRIER_LAMPS` = the scene's `lamp0..7` marks); parked
+    ones across their Barracks' front at 0.62 size; `drawCarrierCode` stands in while the art loads.
+  - *The rival* (`aiRides`, `aiCarriers` in ai.js; Commander and Warlord; Settler to Colonist never): with its foe's
+    Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
+    and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each
+    Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`). Who carries what (see the comment above `TRUCK_MIN_DIST` in
@@ -5916,6 +6000,33 @@ Manual order, caps, minimums, pins and Keep staffed, Rebalance, a save and load,
 nobody free, a pinned factory at its stock limit, the player's own presets), then two devices over the lockstep
 (a Versus game on a Large map the computer plays for 10 minutes first, so neither colony has captured the other)
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
+
+```bash
+node tools/depot-workers-test.js
+node tools/depot-workers-audit.js "Long haul" 11 3 2 45 hard [git-ref|-] [far]
+```
+
+Workers based at a Depot (a few minutes): on a flat field 40 tiles long, a Depot set to keep 3 gets three Workers who
+walk out and wait in it; a site by the Depot is built by a based one and one at home by an unbased one; with only based
+Workers left a Normal site at home is left alone, and set to High one goes, builds it and walks back; a lost one is
+replaced; lowering the number releases them; one low on charge charges at the Fuel Station by the Depot; a save made
+mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't. The audit plays
+an AI-vs-AI game and reports each colony's sites `far` tiles out (20 by default): how many, and the wait from goods-in
+to finished.
+
+```bash
+node tools/troop-carrier-test.js
+node tools/troop-carrier-audit.js "Long haul" 11 3 3 60 warlord [git-ref]
+```
+
+Troop Carriers (about 30 s): an Army Group of 24 sent 75 tiles along a road boards a Barracks' carriers by itself and
+gets there sooner than walking (a mixed one with Bulwarks too), "Ride carriers" off walks, a 15-tile order walks, the
+carriers come home and park; an enemy Pulse Turret by the road short of the flag: the drop is outside its reach and pad
+and no carrier comes within it; enemy warbots turning up on the road mid-ride: let out short, none lost; a carrier
+destroyed with riders aboard takes them with it; a save mid-ride loads and plays on exactly as the original, an old
+save loads; a Commander rival's far march rides and it orders a carrier, a Settler's neither; boarding and driving by
+hand. The audit plays a computer-only game and lists every far march (when it set off, how far, when it got there,
+whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
 
 ```bash
 node tools/massdriver-test.js
