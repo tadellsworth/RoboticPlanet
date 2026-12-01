@@ -2898,6 +2898,14 @@ what the player reads at a glance: keep them. A cue that it carries robots, not 
 the back, never a flatbed or a tank. Installed, `drawCarrier` should draw the art (shut or open by `u.aboard`) and keep
 drawing the rider lamps over it.
 
+**Concepts (Dec 1 2026, waiting for the owner's pick):** `renderer/b/carrier_concepts.js` models three directions in
+that line: **A, Bastion**, a one-piece sloped APC hull with eight round roof hatches (shut, an amber lamp per rider;
+empty, open over dark seat wells); **B, Drover**, the Freight Truck's Lancer cab on a covered troop bay (a drab canopy on
+hoops with eight lamps along it; empty, bare hoops over two benches of four); **C, Rhino**, a heavier six-wheel MRAP
+(bonnet, bull bar, a tall V-hulled capsule, a spotlight bar; loaded, the riders' heads up through eight roof ports). Each
+has `load=0|1`, the four driving frames, the brake pass and a 3/4 `view=hero`, and marks each seat (`seat0`..`seat7`) so
+the game can keep drawing a lamp per rider over the art. The recommendation on the sheet is A.
+
 ### The Dam (drawn in code; no images)
 
 The Dam map's walls, floods and lakebeds are drawn in code in `js/dam.js` (no art files yet): each dam a concrete wall a
