@@ -144,6 +144,11 @@ const ART_MANIFEST = {
   'fx-grader-clods': { src: 'effects/fx-grader-clods.webp', frames: 8, cols: 4, slice: true },
   'fx-grader-splash': { src: 'effects/fx-grader-splash.webp', frames: 8, cols: 4, slice: true },
   'fx-mud-plume': { src: 'effects/fx-mud-plume.webp', frames: 3, cols: 3 },
+  // The Troop Carrier (ART_GUIDE, The Troop Carrier: the owner's pick B "Drover"): driving with riders aboard, the cover
+  // shut (its driveSet, with the brake and boost overlays), and empty with the cover rolled up (carrier-open, also its
+  // Barracks' bay). The rider lamps are lit in code, one a rider (drawCarrierLamps in js/render.js).
+  ...driveSet('carrier'),
+  ...(() => { const o = {}; for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`carrier-open@${t}-f${f}`] = { src: `bots/carrier-open@${t}-f${f}.webp`, shadow: true }; return o; })(),
   ground: 'tiles/ground.webp',
   // (Fiber's Stalks have no art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; and Oil
   // none either: a seep is a puddle of crude made in code from its tiles, js/seep.js.)

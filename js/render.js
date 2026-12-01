@@ -6203,7 +6203,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
   if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
-  if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier, drawn in code: drawCarrier) // (its rendered art, the earth at its blade: js/terraform.js)
+  if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier: its art, drawCarrier)
   const color = PLAYER_COLORS[u.owner];
   // A Rocket Truck with its rack raised (deploying or firing) shows its launcher up and legs out.
   const own = (BOTS[u.type].siege && (u.deployT > ROCKET.deploy * 0.4 || u.salvo) && artFor('rocket-up', u.owner)) || driveFrame(u) || artFor(u.type, u.owner); // (dug in: spades down, barrel up)
@@ -7072,13 +7072,63 @@ function drawTruck(ctx, u, sx, sy, s, color, art) {
 }
 
 /**
- * A Troop Carrier (BOTS.carrier), drawn in code until it has art (ART_GUIDE, Troop Carrier): seen from above, facing
- * east before it turns, in the Lancer vehicle line: a six-wheeled gunmetal hull, an armoured cab with a slanted
- * windscreen and the team's colour across its roof, and the troop bay behind it. Empty, the bay is open (its eight
- * seats show); with riders aboard its armoured roof is shut, a lamp lit for each rider. Brake lights as it slows, dust
- * as it pulls away, headlights at dusk and night (the trucks' beams). `u.parked`: one of its Barracks' bay, drawn smaller.
+ * A Troop Carrier's rider lamps on its art: where each lamp sits on the shut cover (fractions of the sprite from its
+ * middle, facing east: the marks lamp0..lamp7 of renderer/b/carrier.js), two rows of four either side of the team band,
+ * filled from the tailgate forward, a pair at a time.
+ */
+const CARRIER_LAMPS = [[-0.3086, -0.0527], [-0.3086, 0.0527], [-0.1914, -0.0527], [-0.1914, 0.0527], [-0.0742, -0.0527], [-0.0742, 0.0527], [0.043, -0.0527], [0.043, 0.0527]];
+
+/** The Troop Carrier's driving frame now: the cover shut with riders aboard ('carrier@<team>-f0..3'), rolled up empty ('carrier-open@…'). */
+function carrierFrame(u, n) {
+  const base = (n ? 'carrier' : 'carrier-open') + '@' + artTeam(u.owner) + '-f';
+  const a0 = ART[base + '0'];
+  if (!a0) return null;
+  return ART[base + (Math.floor((u.odo || 0) / FRAME_STEP) % 4)] || a0;
+}
+
+/** One lit amber lamp on the cover per rider (the art's lamps are unlit), with a soft halo that grows towards night. */
+function drawCarrierLamps(ctx, u, sx, sy, size, n) {
+  const lights = TOD.active ? TOD.state.lights || 0 : 0, r = Math.max(0.8, size * 0.012), halo = size * (0.022 + 0.026 * lights);
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(u.face || 0);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < Math.min(8, n); k++) {
+    const x = CARRIER_LAMPS[k][0] * size, y = CARRIER_LAMPS[k][1] * size;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, halo);
+    g.addColorStop(0, `rgba(255,170,70,${0.4 + 0.35 * lights})`); g.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - halo, y - halo, halo * 2, halo * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffd88a';
+  for (let k = 0; k < Math.min(8, n); k++) { ctx.beginPath(); ctx.arc(CARRIER_LAMPS[k][0] * size, CARRIER_LAMPS[k][1] * size, r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
+/**
+ * A Troop Carrier (BOTS.carrier): its rendered art (ART_GUIDE, The Troop Carrier: the owner's pick B "Drover", the
+ * Freight Truck's Lancer cab on a troop body, a dark olive canvas cover on hoops with a team band down its roof), facing
+ * east before it turns. With riders aboard the cover is shut and a lamp is lit on it for each rider (drawCarrierLamps);
+ * empty, the cover is rolled up and the two benches of four show. Brake lights as it slows, dust as it pulls away,
+ * headlights at dusk and night. `u.parked`: one of its Barracks' bay, drawn smaller (the caller scales s). Until the
+ * art has loaded (or if it fails) it is drawn in code, below: the same parts in flat shapes.
  */
 function drawCarrier(ctx, u, sx, sy, s) {
+  const nAboard = u.aboard ? u.aboard.length : 0, art = carrierFrame(u, nAboard);
+  if (art) {
+    const size = s * 0.9;
+    if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.44, size * 0.18);
+    drawArt(ctx, art, sx, sy, size, u.face || 0);
+    if (!u.parked) drawDriveOverlays(ctx, u, sx, sy, size);
+    if (nAboard) drawCarrierLamps(ctx, u, sx, sy, size, nAboard);
+    if (!u.parked) drawHeadlights(ctx, 'carrier', sx, sy, size * (art.scale || 1), u.face || 0);
+    return;
+  }
+  drawCarrierCode(ctx, u, sx, sy, s);
+}
+
+/** The Troop Carrier drawn in code (while its art loads): six wheels, a gunmetal hull, the cab, the bay shut or open. */
+function drawCarrierCode(ctx, u, sx, sy, s) {
   const L = s * 0.7, Wd = s * 0.33, color = PLAYER_COLORS[u.owner], n = u.aboard ? u.aboard.length : 0;
   ctx.save();
   ctx.translate(sx, sy);

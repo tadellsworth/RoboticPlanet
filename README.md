@@ -1906,8 +1906,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     hold there (a flag), and it goes home; empty, it waits there (`task` 'wait'). **Home to its Barracks** (`orderCarrierHome`).
   - *Interface*: the Barracks panel's **Vehicle bay** (the yard rows, `renderBay`: each carrier, what it's doing, its
     Fuel, Open); a carrier's panel (`carrierDoing`: parked, driving out, taking on riders, carrying N, driving home;
-    Aboard N of 8); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn in code (`drawCarrier`; ART_GUIDE,
-    The Troop Carrier): bay open and empty, or shut with a lamp a rider; parked ones across their Barracks' front.
+    Aboard N of 8); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn from its art (`drawCarrier`; ART_GUIDE,
+    The Troop Carrier, the owner's B "Drover"): `carrier@<team>-f0..3` driving with the canvas cover shut,
+    `carrier-open@…` empty with it rolled up (`carrierFrame`, by `u.aboard`), brake/boost overlays, `carrier-headlights`;
+    one amber lamp lit on the cover a rider (`drawCarrierLamps`, `CARRIER_LAMPS` = the scene's `lamp0..7` marks); parked
+    ones across their Barracks' front at 0.62 size; `drawCarrierCode` stands in while the art loads.
   - *The rival* (`aiRides`, `aiCarriers` in ai.js; Commander and Warlord; Settler to Colonist never): with its foe's
     Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
     and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each

@@ -59,8 +59,10 @@ Calls made (the owner can change any):
 The owner's calls (Dec 1 2026, all as recommended): the rival's use stays as it is for now (revisit once its marches
 are bigger); speed and cost kept (at a plain truck's pace the walk-or-ride check almost always said walk); Workers ride
 the train passenger car, not road carriers; no escorts (none lost).
-- **Art**: drawn in code for now; ART_GUIDE, "The Troop Carrier", says what proper art needs. **Owner, Dec 1 2026:
-  design it next** (design directions to pick from, then install).
+- **Art**: done (Dec 1 2026). Three directions; the owner picked B, "Drover" (a troop carrier, not an armoured
+  vehicle), reworked to read apart from the Freight Truck (dark olive canvas, a team band down the roof, the rider lamps
+  on it, six evenly spaced wheels, a brush guard) and installed (ART_GUIDE, "The Troop Carrier"). Open: its own
+  headlight image (it borrows the truck's beams, the same cab) and a Barracks drawing with the bay built in.
 
 ## Train cars: passenger/troop car and Tank Car (owner, Dec 1 2026; to build together, after Troop Carriers)
 
