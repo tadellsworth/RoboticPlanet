@@ -830,6 +830,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .keep-cell.on.short .n { color: var(--warn); }
 .traffic-key { display: block; margin-top: 4px; color: var(--muted); }
 .traffic-key b { color: var(--text); }
+.rn-dot { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; margin: 0 0.3em 0 0.1em; vertical-align: -0.05em; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
 .tk { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 3px 0 6px; vertical-align: -1px; }
 .tk.q { background: #3ddc84; } .tk.b { background: #ffd23d; } .tk.p { background: #ff4b4b; }
 /* The Goods flow map's key: the goods on the move, a factory waiting for one (a dashed ring), a jam (a red edge). */

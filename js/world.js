@@ -6513,7 +6513,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
     : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
   const open = (t, from) => {
-    if (rail) return !railBlocked(owner, t);
+    if (rail) return !railBlocked(owner, t, true);
     const i = t % W, j = (t / W) | 0;
     if (canRoad(owner, i, j)) return true;
     return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0;
@@ -6536,7 +6536,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
     return rampOk(a) || rampOk(b) ? ROUTE_RAMP : -1;
   };
   // A building in the way: a route can end beside it (a station, a factory), not go through it.
-  const blocks = (t) => S.bAt[t] && !mine(t) && (rail ? !!railBlocked(owner, t) : !passTile(t));
+  const blocks = (t) => S.bAt[t] && !mine(t) && (rail ? !!railBlocked(owner, t, true) : !passTile(t));
   const goalsOf = (g) => {
     const out = new Set();
     if (!blocks(g)) { out.add(g); return out; }
@@ -6603,7 +6603,7 @@ function routeFromTree(T, goal, nSeeds) {
     const g = goal;
     if (S.owner[g] >= 0 && S.owner[g] !== owner) return { why: `A rival holds that ground: ${rail ? 'track' : 'roads'} only run on yours or no-one's.` };
     if (!rail && S.owner[g] < 0 && !crossTile(g) && !reachZone(owner, g)) return { why: 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.' };
-    if (rail && !T.blocks(g) && railBlocked(owner, g)) return { why: railBlocked(owner, g) };
+    if (rail && !T.blocks(g) && railBlocked(owner, g, true)) return { why: railBlocked(owner, g, true) };
     return { why: `No way to ${rail ? 'lay track' : 'build a road'} there from ${nSeeds > 1 ? 'your network' : 'here'}: a cliff two levels high, a rival's land or deep water in the way?` };
   }
   const tiles = [];
@@ -7902,7 +7902,7 @@ function railBlocks() {
 }
 
 /** Could `owner` lay track on tile t? '' if so, otherwise why not. */
-function railBlocked(owner, t) {
+function railBlocked(owner, t, resOk) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
@@ -7913,12 +7913,21 @@ function railBlocked(owner, t) {
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
-  if (S.res[t] && S.res[t] !== R_OIL) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track)
+  if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)
   if (S.tidal && S.tidal[t]) return 'Tidal flats: the sea covers this at high tide.';
   if (scorched(t)) return 'This ground is still scorched.';
   if (runwayAt(t)) return 'That\'s an Airfield\'s runway.';
   if (postAt(t)) return 'A Trade Post stands here.';
   return '';
+}
+
+/**
+ * Can `owner`'s planned track go over the resource on tile t, Workers clearing it first (as Paths → Clear does), the
+ * track going down once it's gone? Not a Bio Farm's crop nor a Seed Mast's bed (clearWhy). Players' drags only: the
+ * rival plans its track round resources.
+ */
+function railClearable(owner, t) {
+  return !!S.res[t] && S.res[t] !== R_OIL && S.res[t] !== R_CROP && !(S.sbed && S.sbed[t]);
 }
 
 /** Lay (on) or take up (off) the track on tile t. */

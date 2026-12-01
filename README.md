@@ -1760,6 +1760,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Traffic map:** **Traffic map** in the Paths banner (or **T**) tints each road green to red by how busy it has been
   over the last minute and rings the spots where bots stand waiting. How busy each road has been (`HEAT.flow`, `countTraffic`)
   is kept in the save (`S.heat`): the AI picks its raids by it (`aiRaid`), and a loaded game must raid the same.
+- **Rail network map:** **Rail network** in the Paths banner (`#banner-railnet`, **Shift+L**; shown on the Rail and
+  Signals tools, or once you have a Rail Station; one of the three maps at a time, `setRoadMap('rail')`, `R.railMap`):
+  `drawRailNet` (js/render.js) colours your track by network (`railNet().comp`, the stretches trains run on, from
+  `railNetInfo`, kept a second at most and rebuilt when the track or the buildings change), others' track grey, and rings
+  each of your Rail Stations in the colour of each stretch at its platforms (`railComps`; two rings when it touches two),
+  red and dashed when no track reaches its platform. The banner's key (`railNetKey`, js/ui.js) counts the stations each
+  network joins and the ones alone or with no track. Looks only.
 - **Goods flow map:** **Goods flow** beside it in the Paths banner (or **Shift+T**; one of the two maps at a time,
   `setRoadMap`) draws what each road and track tile has carried over about the last minute: a line along the road,
   wider the more goods went over it (five widths, `GFLOW_STEPS`: past 2, 5, 12 and 25 goods a minute), coloured by the
@@ -2436,7 +2443,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   joins where a road would (`railStep` uses `canStep`): on one level, or a level up or down over a Ramp (natural or
   built in Paths), where trains drop to `RAIL_GRADE` (0.55) of their speed and brake for it in advance (`driveSpeed`);
   rail bridges join any level, and a Viaduct with track on both abutments joins its ends (`railNbrs`). Dragging track
-  across a one-level cliff with no Ramp says to build one there. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
+  across a one-level cliff with no Ramp says to build one there. A player's drag (the `paths` order's `rail`:
+  `queueRail(p, t, true)`, `railBlocked(p, t, true)`, `railClearable`) can run over resources (not a Bio Farm's crop,
+  a Seed Mast's bed or an oil seep, which stays under the track as ever): each such tile is marked for Workers to clear
+  (`setClr`, as Paths → Clear; `clearWhy` doesn't count the colony's own planned track as in the way), the plan waits in
+  the queue (`planQ`) until the resource is gone and then pays and goes down; taking the plan up drops its mark. The
+  rival's track still routes round resources (`queueRail` without `clear`), so its games are unchanged. Rail Stations stand beside the track and build Freight Trains in their rail yard (the same `updateYard`; the Foundry
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
@@ -4457,9 +4469,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     (not aircraft aloft), groves and crops burned. Its **scorched edge**, `edge` (1) tile more either side: buildings
     touching it (and not the core) lose `edgeDmg` (half) of their full armor, robots there half their full health, but
     the edge alone destroys nothing (it leaves at least 1; a Command Base or Keep its Missile floor). Nothing on a Trade
-    Post's ground is touched. The cut is kept for good (`S.cuts`, up to `cutsMax`, each with its core's width `w`, an
+    Post's ground is touched. The cut is kept (`S.cuts`, up to `cutsMax`, each with its core's width `w`, an
     older save's cuts none: drawn 0.8 wide; drawn as a trench that glows and cools, its edge a fainter scorch, steam over
-    water: `drawCuts`, `drawLanceBeams`) and on War scars burns the core's ground to ash with the animals there and
+    water, then fades away over `LANCE.fade` (360) s once cool, looks only: `drawCuts`, `drawLanceBeams`) and on War scars burns the core's ground to ash with the animals there and
     scorches the edge lighter (`scarTrench`). The aim line (`drawLanceLine`) shows the core as a red band and the edge
     as a fainter orange one, buildings in the core ringed red (yours amber) and those only in the edge ringed dashed. Then `reload` (240) s. Not in the Hollow (`worldBan`).
   - The Lance's gun turns toward its aim at 0.35 rad/s (`updateLance`, `b.aim`); its art has 16 ways, and the render
@@ -5182,7 +5194,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**

@@ -2886,6 +2886,7 @@ const SHIFT_KEYS = {
   f: { group: 'panels', label: 'Order bots (again for the next Foundry)', run: openFoundryOrders },
   w: { group: 'panels', label: 'Workforce: what your Workers are doing, and who gets them first', run: () => { if (UI.sheetKind === 'wf') closeSheet(); else openWorkforce(); } },
   t: { group: 'paths', label: 'Toggle Goods flow', run: () => togglePathsMap('goods', R.goodsMap) },
+  l: { group: 'paths', label: 'Toggle Rail network map: which stations your track joins', run: () => togglePathsMap('rail', R.railMap) },
   r: { group: 'army', label: 'Terrain routes: the ways through the terrain into your base, and its back doors', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
   a: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 }, // (else Shift+A pans, as A does)
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
@@ -6372,7 +6373,7 @@ function showBanner(html, okLabel, cancelLabel) {
   $('banner-seg').hidden = true;
   $('banner-tool').hidden = true;
   $('banner').classList.remove('picking');
-  $('banner-traffic').hidden = true;
+  $('banner-traffic').hidden = true; if ($('banner-railnet')) $('banner-railnet').hidden = true;
   $('banner-goods').hidden = true;
   $('banner-route').hidden = true;
   $('banner-undo').hidden = true;
@@ -6955,7 +6956,7 @@ function onMapTap(i, j, wx, wy) {
       else if (S.rail[t] && !roadOwnedBy(ME, t)) { sfx('error'); showRoadBanner('That track isn\'t yours: you can only take up your own track, or track on land you hold.'); return; }
       else if (S.rail[t] || wayPlanBy('railPlan', t, ME)) draftOp(stroke, t, 'raildel');
       else if (S.bAt[t] && getE(S.bAt[t]).owner === ME && BDEFS[getE(S.bAt[t]).type].station) { showRoadBanner('Drag from this station to another: the track is laid beside each of them, and trains run between them.'); return; }
-      else { const why = railBlocked(ME, t); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
+      else { const why = railBlocked(ME, t, true); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
       UI.draft.strokes.push(stroke);
       sfx('click');
       showRoadBanner();
@@ -7552,7 +7553,7 @@ function paintTiles(line, clear) {
       if (S.rail[t] || UI.draft.rail.has(t)) continue;
       const st = S.bAt[t] && getE(S.bAt[t]);
       if (st && st.owner === ME && BDEFS[st.type].station) continue; // a drag from (or to) a station: the track starts (or ends) beside it
-      if (!railBlocked(ME, t)) {
+      if (!railBlocked(ME, t, true)) {
         draftOp(UI.stroke, t, 'rail');
         // Over water the track is a rail bridge, through rock a rail tunnel: dearer, so the banner says so.
         if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }
@@ -8008,6 +8009,10 @@ function showRoadBanner(problem, info) {
   gb.hidden = false;
   gb.classList.toggle('on', !!R.goodsMap);
   gb.onclick = () => { setRoadMap(R.goodsMap ? '' : 'goods'); sfx('click'); showRoadBanner(); };
+  const nb = $('banner-railnet');
+  nb.hidden = !(mode === 'rail' || mode === 'signal' || R.railMap || S.buildings.some((b) => !b.dead && b.owner === ME && BDEFS[b.type].station && !BDEFS[b.type].terminal));
+  nb.classList.toggle('on', !!R.railMap);
+  nb.onclick = () => { setRoadMap(R.railMap ? '' : 'rail'); sfx('click'); showRoadBanner(); };
   // Route to: on Roads, Bridges and Rail.
   const rb = $('banner-route');
   rb.hidden = !['road', 'bridge', 'rail'].includes(mode);
@@ -8015,6 +8020,7 @@ function showRoadBanner(problem, info) {
   // (UI.roadMode = mode: in a new game no tool has been picked yet, and Route to stayed off however often it was tapped)
   rb.onclick = () => { UI.roadMode = mode; UI.route = !UI.route; UI.routeGhost = null; UI.routePrev = null; sfx('click'); showRoadBanner(); };
   if (R.traffic) $('banner-text').insertAdjacentHTML('beforeend', ` <span class="traffic-key">${trafficSummary()}</span>`);
+  if (R.railMap) $('banner-text').insertAdjacentHTML('beforeend', ` <span class="traffic-key rn-key">${railNetKey()}</span>`);
   if (R.goodsMap) { UI.flowKey = goodsFlowKey(); $('banner-text').insertAdjacentHTML('beforeend', ` <span class="traffic-key flow-key">${UI.flowKey}</span>`); }
   bannerMissionHint();
   toolFit();
@@ -8045,10 +8051,29 @@ function expressHow() {
     `Where an ordinary road touches a lane's side it's a <b>ramp</b> (a junction: bots give way); where a lane ends on a road, an end. An ordinary road <b>crosses</b> a lane only on an <b>overpass</b> (${costText(OVERPASS_COST)}, planned for you), and lanes never cross each other. Bends are 90°. Under ${EXPRESS.minLen} tiles a lane barely pays: trucks keep their acceleration.`;
 }
 
-/** Paths' maps over the roads, one at a time: 'traffic' (the Traffic map), 'goods' (the Goods flow map) or '' (neither). */
+/** Paths' maps over the roads, one at a time: 'traffic' (the Traffic map), 'goods' (the Goods flow map), 'rail' (the Rail network map) or '' (none). */
 function setRoadMap(m) {
   R.traffic = m === 'traffic';
   R.goodsMap = m === 'goods';
+  R.railMap = m === 'rail';
+}
+
+/**
+ * The Rail network map's key (in the Paths banner while it's on; railNetInfo in js/render.js): each network of your
+ * track in its colour with how many stations it joins, and the stations no track reaches or that stand alone.
+ */
+function railNetKey() {
+  const I = railNetInfo();
+  if (!I.stations.length && !I.nets.length) return 'No track or Rail Stations of yours yet.';
+  const dot = (c) => `<i class="rn-dot" style="background:${c}"></i>`;
+  const parts = I.nets.filter((n) => n.stations.length).map((n) => `${dot(n.color)}${n.stations.length} station${n.stations.length === 1 ? '' : 's'}${n.stations.length === 1 ? ' (joined to no other)' : ' joined'}`);
+  const bare = I.nets.filter((n) => !n.stations.length).length;
+  if (bare) parts.push(`${bare} stretch${bare === 1 ? '' : 'es'} of track with no station`);
+  const none = I.stations.filter((s) => !s.comps.length).length;
+  if (none) parts.push(`<span class="err">${none} station${none === 1 ? '' : 's'} with no track at ${none === 1 ? 'its' : 'their'} platform (ringed red)</span>`);
+  const split = I.stations.filter((s) => s.comps.length > 1).length;
+  if (split) parts.push(`${split} station${split === 1 ? '' : 's'} touching two separate stretches`);
+  return `Same colour = joined. ${parts.join(' · ')}`;
 }
 
 /**
