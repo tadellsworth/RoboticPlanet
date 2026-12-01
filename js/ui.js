@@ -2673,6 +2673,8 @@ const SHEET_KEYS = {
   'sh-aim': ['f', 'Aim missiles or the Lance'],
   'sh-rgo': ['g', 'Drive somewhere'],
   'sh-crawl': ['g', 'Drive somewhere'],
+  'sh-tcgo': ['g', 'Drive somewhere'],
+  'sh-tchome': ['h', 'Home to its Barracks'],
   'sh-deploy': ['e', 'Deploy here'],
   'sh-gate': ['g', 'Make a Gate'],
   'sh-move': ['m', 'Move or cancel move'],

@@ -5953,6 +5953,20 @@ nobody free, a pinned factory at its stock limit, the player's own presets), the
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
 
 ```bash
+node tools/troop-carrier-test.js
+node tools/troop-carrier-audit.js "Long haul" 11 3 3 60 warlord [git-ref]
+```
+
+Troop Carriers (about 30 s): an Army Group of 24 sent 75 tiles along a road boards a Barracks' carriers by itself and
+gets there sooner than walking (a mixed one with Bulwarks too), "Ride carriers" off walks, a 15-tile order walks, the
+carriers come home and park; an enemy Pulse Turret by the road short of the flag: the drop is outside its reach and pad
+and no carrier comes within it; enemy warbots turning up on the road mid-ride: let out short, none lost; a carrier
+destroyed with riders aboard takes them with it; a save mid-ride loads and plays on exactly as the original, an old
+save loads; a Commander rival's far march rides and it orders a carrier, a Settler's neither; boarding and driving by
+hand. The audit plays a computer-only game and lists every far march (when it set off, how far, when it got there,
+whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
+
+```bash
 node tools/massdriver-test.js
 ```
 

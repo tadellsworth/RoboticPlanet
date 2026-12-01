@@ -6,8 +6,8 @@
 //     of its reach (and its pad) and never drive into it; none is lost.
 //  4. Safety, warbots: enemy warbots turning up on the road ahead mid-ride: the convoy lets them out short and drives home.
 //  5. The risk: a carrier destroyed with riders aboard takes them with it (counted).
-//  6. Saves and lockstep: a game saved mid-ride and loaded plays on exactly as the original (the same hash); an old save
-//     with no rides loads.
+//  6. Saves and lockstep: the same ride played twice hashes the same; a game saved mid-ride and loaded plays on exactly as
+//     the original (the same hash); an old save with no rides loads.
 //  7. The rival: at Commander a far march rides, and it orders carriers at its Barracks; at Settler neither.
 //  8. By hand: robots picked and a right-click on a carrier board it; driven somewhere, they get out and hold there.
 // Run: node tools/troop-carrier-test.js
@@ -133,6 +133,8 @@ const march = (o) => `
     for (let k = 0; k < 30 * 60 && !((S.rides || []).some((R) => R.ph === 'go') && S.bots.some((u) => u.ferryWait && u.ferryWait.car)); k++) step(1);
   `;
   const a = run(mk(), `${mid} const save = serializeGame(), riding = S.bots.filter((u) => u.ferryWait && u.ferryWait.car).length; step(30 * 40); return { h: hashState(), save, riding };`);
+  const twin = run(mk(), `${mid} step(30 * 40); return { h: hashState() };`);
+  check('lockstep: the same ride played twice gives the same hash', twin.h === a.h, { a: a.h, twin: twin.h });
   const b = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); deserializeGame(${JSON.stringify(a.save)});
     const riding = S.bots.filter((u) => u.ferryWait && u.ferryWait.car).length;
     for (let k = 0; k < 30 * 40; k++) { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; simStep(SIM_STEP); } return { h: hashState(), riding };`);
