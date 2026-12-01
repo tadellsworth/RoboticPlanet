@@ -6,11 +6,12 @@
 //     Freight Truck can make the trip.
 //  3. The same for the other buildings that keep Fuel: a Fuel Tank and a Generator far out get Fuel by Hauler.
 //  4. The launch check the interface picks a bomber by (sortieShort) is what the sim takes off by, and the Ammo the
-//     Command Base keeps for its guards is named when a bomber waits for Ammo (ammoReserveNote).
+//     Command Base keeps for its guards (none unless you set Keep Ammo here, Dec 1 2026) is named when a bomber waits
+//     for Ammo (ammoReserveNote).
 //  5. (Dec 1 2026) A pipeline joined to an Airfield fills it from the Command Base, with no Tanker or Hauler.
 //  6. What an Airfield keeps for its planes (planeHeld) stays there: no Tanker carries it off to a dry Fuel Station.
 //  7. A Tanker brings a waiting bomber's Fuel before a Depot's supply order; a stock limit doesn't count the Ammo the
-//     Command Base keeps for its guards or an Airfield for its bombers (limitTotal).
+//     Command Base keeps for its guards (Keep Ammo here) or an Airfield for its bombers (limitTotal).
 //  8. The bomber's waiting text says what its Fuel waits on: pipe, a Tanker on its way, every Tanker busy, none, none in storage.
 // Run: node tools/bomber-supply-test.js
 const fs = require('node:fs');
@@ -134,6 +135,8 @@ for (const type of ['fueltank', 'generator', 'charger']) {
     af.stock = { ammo: 0, fuel: 20 };
     const u = addBot(0, 'bomber', af.x, af.y); u.home = af.id; u.inside = af.id; u.bat = 100;
     const x = af.x + 6.5, y = af.y + 0.5;
+    const none = ammoReserveNote(0, af), held0 = ammoHeld(L0, 'ammo'); // (none kept by default since Dec 1 2026)
+    applyOrder(0, 'keep', [L0.id, 'ammo', 10]); // (Keep Ammo here: 10)
     const short0 = sortieShort(u, af, x, y, false), nap0 = sortieShort(u, af, x, y, true), note0 = ammoReserveNote(0, af);
     L0.stock.ammo = 16;
     const note1 = ammoReserveNote(0, af);
@@ -141,11 +144,12 @@ for (const type of ['fueltank', 'generator', 'charger']) {
     const ok = sortieShort(u, af, x, y, false);
     af.stock = { ammo: 6, fuel: 2 };
     const fuelShort = sortieShort(u, af, x, y, false);
-    return { short0, nap0, note0, note1, ok, fuelShort, reserve: ammoHeld(L0, 'ammo') };
+    return { short0, nap0, note0, note1, ok, fuelShort, reserve: ammoHeld(L0, 'ammo'), none, held0 };
   `);
   check('sortieShort: an empty Airfield is short a bomb\'s 6 Ammo, napalm needs none', r.short0.ammo === 6 && r.short0.fuel === 0 && r.nap0.ammo === 0 && r.nap0.fuel === 0, r);
   check('sortieShort: 6 Ammo and 3 Fuel launch a full-tanked bomber; 2 Fuel is 1 short', !r.ok.ammo && !r.ok.fuel && r.fuelShort.fuel === 1, r);
-  check(`the waiting text names the Command Base's ${r.reserve} Ammo for its guards, and not once it has Ammo to spare`, /Command Base keeps 10 for its guards/.test(r.note0) && r.note1 === '', r);
+  check('a Command Base holds no Ammo for its guards by default, and the waiting text names none', r.held0 === 0 && r.none === '', r);
+  check(`with Keep Ammo here at 10 the waiting text names the Command Base's ${r.reserve} Ammo for its guards, and not once it has Ammo to spare`, /Command Base keeps 10 for its guards, its Keep Ammo here order/.test(r.note0) && r.note1 === '', r);
 }
 
 // ---- 5. (Dec 1 2026, the owner's Versus save: bombers waited minutes with a pipeline joined to their Airfield.)
@@ -221,11 +225,15 @@ for (const type of ['fueltank', 'generator', 'charger']) {
     // The stock limit leaves out the Command Base's Ammo for its guards and the Airfield's for its bombers.
     L0.stock.ammo = 10; af.stock.ammo = 6;
     S.tick++;
+    const tot0 = tickTotal(0, 'ammo'), lim0 = limitTotal(0, 'ammo');
+    applyOrder(0, 'keep', [L0.id, 'ammo', 10]);
+    S.tick++;
     const tot = tickTotal(0, 'ammo'), lim = limitTotal(0, 'ammo');
-    return { off, first, tot, lim };
+    return { off, first, tot, lim, tot0, lim0 };
   `);
   check(`a Tanker goes to the Airfield with a bomber waiting first, before a Depot's supply order (${r.first}), and it takes off within 60 s (${r.off >= 0 ? r.off.toFixed(1) + ' s' : 'never'})`, r.first === 'airfield' && r.off >= 0 && r.off < 60, r);
-  check('a stock limit doesn\'t count the Command Base\'s Ammo for its guards nor an Airfield\'s for its bombers', r.tot - r.lim === 16, r);
+  check('a stock limit doesn\'t count an Airfield\'s Ammo for its bombers, and counts the Command Base\'s (none kept)', r.tot0 - r.lim0 === 6, r);
+  check('  nor the Command Base\'s once it keeps 10 for its guards (Keep Ammo here)', r.tot - r.lim === 16, r);
 }
 
 // ---- 8. The bomber's waiting text says what the Fuel waits on (the panel's airFuelWhy, from js/ui.js).

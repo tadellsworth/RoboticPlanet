@@ -7673,14 +7673,19 @@ function aiVoid(p, me, lvl) {
  *    a priority it set itself: b.aiHot).
  *  - Commander and Warlord: Workers based at a Depot far out (AI_DEPOT_CREW, aiDepotCrew), so the sites and buildings out
  *    there get a builder at once instead of one walking from home and back.
+ *  - Its Command Base keeps AI_LANDER_AMMO Ammo for its guards (Keep Ammo here, set from the start: newGame). A player's
+ *    keeps none unless they ask (the owner, Dec 1 2026); the rival's guards are its last line, so it keeps what every
+ *    Command Base kept before.
  * Each only where nothing is set yet, so a building it captured keeps what its owner set.
  */
+const AI_LANDER_AMMO = 10;
 const AI_GARRISON_KEEP = { keep: 16, bunker: 6, barracks: 10 };
 const AI_AMMO_RICH = { on: 30, off: 12 };
 const AI_DEPOT_CAP = 20, AI_HOT = { r: 8, low: 4 };
 function aiLogistics(p, me, lander) {
   const war = warOn(), P = S.players[p];
   if (war) { const n = tickTotal(p, 'ammo'); P.ammoRich = n >= AI_AMMO_RICH.on ? 1 : n < AI_AMMO_RICH.off ? 0 : P.ammoRich || 0; }
+  if (war && lander && lander.built && !(lander.keep && lander.keep.ammo)) setKeep(lander, 'ammo', AI_LANDER_AMMO); // (a colony handed to it)
   for (const b of me) {
     if (!b.built) continue;
     const want = war && AI_GARRISON_KEEP[b.type];

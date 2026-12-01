@@ -302,7 +302,8 @@ function atLimit(b) {
 
 /**
  * What a stock limit counts of good g: player p's total (tickTotal) but the reserves no one may draw on, the Ammo a
- * Command Base keeps for its guards (ammoHeld) and what an Airfield keeps for its planes (planeHeld). (Until Dec 1
+ * Command Base keeps for its guards by your order (ammoHeld: Keep Ammo here) or a Drop Outpost or Crawler keeps for
+ * its warbots, and what an Airfield keeps for its planes (planeHeld). (Until Dec 1
  * 2026 they counted: a colony holding three Command Bases had 30 Ammo locked in them, its Ammo Factory stopped at
  * its limit of 24 for good, and its bombers waited for Ammo that never came.) Counted once a tick, as tickTotal.
  */
@@ -360,7 +361,10 @@ function needsOf(b) {
     // already promised to someone don't count). What a far station stocks automatically comes by train
     // only, and what a far Depot does by Road Train only (the bulk carrier it's planned for, see railPlan).
     const k = keepOf(b), bulk = ((def.station || def.mast || def.magterm) && farStation(b)) || b.type === 'depot';
-    for (const g in k) out.push([g, k[g] - ((b.stock[g] || 0) - (b.res[g] || 0)) - (b.inc[g] || 0), true, bulk && ((b.auto && b.auto[g]) || 0) > ((b.keep && b.keep[g]) || 0)]);
+    for (const g in k) {
+      if (g === 'ammo' && b.type === 'lander') continue; // (the Command Base's Keep Ammo here: its guards' Ammo, below)
+      out.push([g, k[g] - ((b.stock[g] || 0) - (b.res[g] || 0)) - (b.inc[g] || 0), true, bulk && ((b.auto && b.auto[g]) || 0) > ((b.keep && b.keep[g]) || 0)]);
+    }
   }
   // A Mass Driver end's goods to send (its list, or what it ships automatically): what the colony holds beyond each
   // reserve, up to its hopper (see mdWant). Not at a far end: it ships what it holds.
@@ -406,7 +410,8 @@ function needsOf(b) {
   // stationed there or on its way, up to its ammoStock; an empty Outpost asks for none, so it doesn't tie up Alloy.
   if (def.ammoStock && b.built && warOn()) {
     // (A garrison's supply order, Outpost, Bunker or Keep: that much Ammo held even before its warbots come.)
-    const want = def.store ? def.ammoStock : Math.max(Math.min(def.ammoStock, 2 * (b.garrison.length + (b.garInc || 0))), garKeep(b, 'ammo'));
+    // (The Command Base: only its Keep Ammo here order, and Ammo for its guards once they run low: landerAmmoWant.)
+    const want = b.type === 'lander' ? landerAmmoWant(b) : def.store ? def.ammoStock : Math.max(Math.min(def.ammoStock, 2 * (b.garrison.length + (b.garInc || 0))), garKeep(b, 'ammo'));
     out.push(['ammo', want - (b.stock.ammo || 0) - (b.inc.ammo || 0)]);
   }
   return out;
@@ -456,11 +461,41 @@ function freeSupply(b, g) { return supplyOf(b, g) - planeHeld(b, g); }
 /**
  * The Ammo a garrison that is storage too (the Command Base, a Drop Outpost, a Crawler) holds back for its
  * own warbots (its ammoStock, see needsOf): no supply order, and no other such garrison, draws on it. Each
- * used to take the other's, and Haulers carried the same Ammo to and fro for ever.
+ * used to take the other's, and Haulers carried the same Ammo to and fro for ever. The Command Base holds back only
+ * what its Keep Ammo here order asks (landerAmmoKeep, none unless you set it).
  */
 function ammoHeld(b, g) {
   const def = BDEFS[b.type];
-  return g === 'ammo' && def.store && def.ammoStock && b.built && warOn() ? def.ammoStock : 0;
+  if (g !== 'ammo' || !def.store || !def.ammoStock || !b.built || !warOn()) return 0;
+  return b.type === 'lander' ? landerAmmoKeep(b) : def.ammoStock;
+}
+
+/*
+ * The Command Base's Ammo (the owner, Dec 1 2026: "command bases don't need to stockpile ammo at all unless I choose to
+ * hold ammo there"). Until then each one asked for and locked 10 Ammo for its guards: three of them held 30 that no
+ * Airfield, Depot or stock limit could touch. Now it keeps only what its "Keep Ammo here" order asks (ORDERS.keep on
+ * the Command Base, b.keep.ammo, 0 by default; the rival sets its 10, AI_LANDER_AMMO), held like a garrison's own. Its
+ * guards still reload from whatever Ammo is there, and when guards inside run low (under half a load) with too little
+ * there, it asks for two a guard (up to its ammoStock) as urgently as an empty Fuel Station (dispatch: guardsShort).
+ */
+function landerAmmoKeep(b) { return (b.keep && b.keep.ammo) || 0; }
+/** Guards inside Command Base b with under half a load of Ammo (a warbot, Skirmisher or Railgunner, not a Torch or Bulwark). */
+function guardsLow(b) {
+  let n = 0;
+  for (const id of b.garrison || []) {
+    const u = getE(id);
+    if (!u || u.dead || u.inside !== b.id || BOTS[u.type].shield || botTank(u.type)) continue;
+    if ((u.ammo ?? botMag(u.type)) + (u.ammoCr || 0) < botMag(u.type) / 2) n++;
+  }
+  return n;
+}
+/** The Ammo Command Base b asks for: its Keep Ammo here order, or two for each guard running low (up to its ammoStock). */
+function landerAmmoWant(b) { return Math.max(landerAmmoKeep(b), Math.min(BDEFS[b.type].ammoStock, 2 * guardsLow(b))); }
+/** Are b's guards (a Command Base's) low on Ammo with too little there or on the way? Then it comes first (dispatch). */
+function guardsShort(b) {
+  if (b.type !== 'lander' || !b.built || !warOn()) return false;
+  const low = guardsLow(b);
+  return low > 0 && (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) < 2 * low;
 }
 /** What b can spare of g for another storing garrison's own Ammo: all but its own. */
 function ammoSpare(b, g) { return supplyOf(b, g) - ammoHeld(b, g) - planeHeld(b, g); }
@@ -2883,7 +2918,7 @@ function dispatch(p) {
       // (An Airfield with a plane waiting on the ground for this good: as urgent as a Bot Foundry's parts, not a
       // supply order's last turn. Its bombers sat for minutes behind every factory's inputs.)
       const grounded = keep && BDEFS[b.type].airfield && b.built && planeWaitsFor(b, g);
-      reqs.push({ b, g, n, pri: dry ? -1 : rearm ? -0.5 : grounded ? prioRank(b) * 3 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm, grounded });
+      reqs.push({ b, g, n, pri: dry || (g === 'ammo' && guardsShort(b)) ? -1 : rearm ? -0.5 : grounded ? prioRank(b) * 3 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm, grounded });
     }
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
@@ -20688,6 +20723,7 @@ function updatePipes() {
   // (A Fuel Tank on a line: it moves PIPE_RATE_TANK a second, and the Fuel Tank fills before other storage, up to its cap.)
   const tankOn = (N) => N.stores.some((s) => BDEFS[s.type].tank);
   const tanksFirst = (a, b) => (BDEFS[b.type].tank ? 1 : 0) - (BDEFS[a.type].tank ? 1 : 0);
+  // (Room in a store: a Fuel Tank's size; for Fuel, its Hold at most too: pipeStoreRoom. Crude as before.)
   const roomIn = (s) => (BDEFS[s.type].tank ? Math.floor(tankRoom(s)) : Infinity);
   for (const [c, N] of nets) {
     let left = tankOn(N) ? PIPE_RATE_TANK : PIPE_RATE, moved = 0;
@@ -20717,22 +20753,39 @@ function updatePipes() {
     F.comps.push(c);
     for (const k of ['makers', 'burners', 'stores']) for (const b of N[k]) if (F[k].indexOf(b) < 0) F[k].push(b);
   }
-  for (const [, N] of lines) {
-    // From where it's made to what burns it, then into storage; and from storage to what burns it.
-    if (!N.burners.length && !N.makers.length) continue;
-    let fleft = tankOn(N) ? PIPE_RATE_TANK : PIPE_RATE, fmoved = 0;
+  // A plane waiting on the ground for Fuel at an Airfield or Mooring Mast takes its line's Fuel first (pipeUrgent; the
+  // owner's call, Dec 1 2026: a napalm bomber waited behind the Fuel Stations and Generators on its pipe). Every line
+  // does that first (pass 0), as lines can share storage, then the rest (pass 1) with what each line has left.
+  for (let pass = 0; pass < 2; pass++) for (const [, N] of lines) {
+    // From where it's made to what burns it, then into storage; and from storage to what burns it. Then from storage to
+    // storage: what a supply order is short of, then a gentle evening out (pipeStores).
+    if (!N.burners.length && !N.makers.length && N.stores.length < 2) continue;
+    const urgent = pass ? null : N.burners.filter(pipeUrgent);
+    if (!pass && !urgent.length) continue;
+    let fleft = N.fleft ?? (tankOn(N) ? PIPE_RATE_TANK : PIPE_RATE), fmoved = N.fmoved || 0;
     const room = new Map(N.burners.map((u) => [u, Math.floor(pipeRoom(u, 'fuel'))]));
     const fgive = (from, to, n) => { bump(from.stock, 'fuel', -n); bump(to.stock, 'fuel', n); fleft -= n; fmoved += n; if (room.has(to)) room.set(to, room.get(to) - n); };
     const fstores = N.stores.filter((s) => storeTakes(s, 'fuel')).sort(tanksFirst);
     // (A Trade Terminal gives what its Fuel contract paid: terminalSpare, as its goods are never anyone's supply.)
     const msup = (m) => Math.floor(BDEFS[m.type].terminal ? terminalSpare(m, 'fuel') : supplyOf(m, 'fuel'));
+    // (Storage gives what burns Fuel all it holds but what a Launch Pad keeps for its craft: freeSupply.)
+    const ssup = (s) => Math.floor(freeSupply(s, 'fuel'));
+    if (!pass) {
+      for (const u of urgent) {
+        for (const m of N.makers) { if (m === u) continue; const n = Math.min(msup(m), room.get(u), fleft); if (n > 0) fgive(m, u, n); }
+        for (const s of N.stores) { const n = Math.min(ssup(s), room.get(u), fleft); if (n > 0) fgive(s, u, n); }
+      }
+      N.fleft = fleft; N.fmoved = fmoved;
+      continue;
+    }
     for (const m of N.makers) {
       if (fstores.length) m.pipedFuel = true; // its Fuel goes by pipe: no Tanker needed
       else if (N.burners.some((u) => u !== m)) m.fuelLine = true; // (what burns it on the line comes first: a Tanker takes only the surplus)
       for (const u of N.burners) { if (u === m) continue; const n = Math.min(msup(m), room.get(u), fleft); if (n > 0) fgive(m, u, n); }
-      for (const s of fstores) { const n = Math.min(msup(m), fleft, roomIn(s)); if (n > 0) fgive(m, s, n); }
+      for (const s of fstores) { const n = Math.min(msup(m), fleft, Math.floor(pipeStoreRoom(s))); if (n > 0) fgive(m, s, n); }
     }
-    for (const u of N.burners) for (const s of N.stores) { const n = Math.min(Math.floor(supplyOf(s, 'fuel')), room.get(u), fleft); if (n > 0) fgive(s, u, n); }
+    for (const u of N.burners) for (const s of N.stores) { const n = Math.min(ssup(s), room.get(u), fleft); if (n > 0) fgive(s, u, n); }
+    if (N.stores.length > 1) pipeStores(N, fleft, fgive);
     // What burns Fuel on a line with somewhere it's made, or storage with some, gets it by pipe: no Tanker brings
     // it. (Unless it has sat empty for PIPE_DRY s: then the line isn't keeping up, and Tankers bring it again.)
     const onLine = N.makers.some((m) => (BDEFS[m.type].terminal ? msup(m) >= 1 : !m.paused)) || N.stores.some((s) => supplyOf(s, 'fuel') >= 1);
@@ -20743,6 +20796,64 @@ function updatePipes() {
     if (fmoved) for (const c of N.comps) net.fflow[c] = S.time; // (drawn: Fuel pulsing along the pipe)
   }
 }
+
+/** Is a plane waiting on the ground at Airfield or Mooring Mast b for Fuel to take off (planeFuelWait)? Then a pipeline feeds b first. */
+function pipeUrgent(b) {
+  const d = BDEFS[b.type];
+  if (!(d.airfield || d.mast) || !b.built) return false;
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== b.owner || !BOTS[u.type].air || u.flight || !(u.inside === b.id || (d.airfield && u.home === b.id))) continue;
+    if (planeFuelWait(u) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Storage on a Fuel pipeline passes Fuel to storage on it (the owner's ask, Dec 1 2026: "pipelines move fuel between
+ * buildings as long as those buildings can accept fuel"), with what the line has left this second (`left`; give moves
+ * it). First a store short of its Fuel supply order (or a Fuel Tank's Keep at least) is filled from the others' Fuel
+ * beyond their own orders (keepSupply: never what an Airfield, Mast or Launch Pad holds for its craft). Then plain
+ * storage (a Command Base, Depot, Drop Outpost, Crawler, Port or Rail Station: pipeEven) evens out: Fuel goes from the
+ * fullest to the emptiest, counting what each has on the way and less its own order, while they differ by more than
+ * PIPE_EVEN, and never more than half the difference, so it can't swing back. A Fuel Tank fills from the line first as
+ * before and is left out of evening out (it holds the line's Fuel); nothing goes past a Hold at most or a tank's size
+ * (storeTakes, pipeStoreRoom). A supply order the line's other storage can fill is filled by pipe only (fuelByPipe:
+ * no Tanker sent). Crude stays as it was: from storage only to Refineries and Asphalt Plants.
+ */
+function pipeStores(N, left, give) {
+  const fuel = (s) => (s.stock.fuel || 0) - (s.res.fuel || 0) + (s.inc.fuel || 0) - (((keepOf(s) || {}).fuel) || 0);
+  for (const s of N.stores) {
+    if (left < 1) return;
+    const want = ((keepOf(s) || {}).fuel) || 0;
+    if (!want || !storeTakes(s, 'fuel') || BDEFS[s.type].terminal) continue;
+    let short = Math.floor(want - ((s.stock.fuel || 0) - (s.res.fuel || 0)) - (s.inc.fuel || 0));
+    // (The line's other storage holds enough beyond its own orders: the order is filled by pipe, no Tanker sent.)
+    if (short >= 1 && N.stores.reduce((a, d) => a + (d === s ? 0 : Math.floor(keepSupply(d, 'fuel'))), 0) >= short) s.fuelByPipe = true;
+    for (const d of N.stores) {
+      if (d === s || short < 1 || left < 1) continue;
+      const n = Math.min(Math.floor(keepSupply(d, 'fuel')), short, Math.floor(pipeStoreRoom(s)), left);
+      if (n > 0) { give(d, s, n); left -= n; short -= n; }
+    }
+  }
+  const even = N.stores.filter(pipeEven);
+  for (let k = 0; k < 3 && left >= 1 && even.length > 1; k++) {
+    let hi = null, lo = null;
+    for (const s of even) {
+      if (keepSupply(s, 'fuel') >= 1 && (!hi || fuel(s) > fuel(hi))) hi = s;
+      if (storeTakes(s, 'fuel') && (!lo || fuel(s) < fuel(lo))) lo = s;
+    }
+    if (!hi || !lo || hi === lo) return;
+    const gap = fuel(hi) - fuel(lo);
+    if (gap <= PIPE_EVEN) return;
+    const n = Math.min(Math.floor(gap / 2), Math.floor(keepSupply(hi, 'fuel')), Math.floor(pipeStoreRoom(lo)), left);
+    if (n < 1) return;
+    give(hi, lo, n); left -= n;
+  }
+}
+/** Plain storage that evens out its Fuel with the rest on a pipeline (pipeStores): not a Fuel Tank, Terminal, Mass Driver end, Launch Pad or Lift. */
+function pipeEven(s) { const d = BDEFS[s.type]; return !d.tank && !d.terminal && !d.mdriver && !d.catcher && !d.pad && !d.lift && s.smode !== 'empty'; }
+/** Room for Fuel in store s: under its Hold at most and, a Fuel Tank, its size. */
+function pipeStoreRoom(s) { return Math.min(tankRoom(s), capRoom(s, 'fuel')); }
 
 /** Plan pipe on tile t (paid from storage as the goods come in, laid when paid): '' if planned, otherwise why not. */
 function queuePipe(owner, t) {
@@ -22579,8 +22690,9 @@ function sortieShort(u, base, x, y, napalm) {
 
 /**
  * When owner's Airfield `base` waits for Ammo while their storing garrisons (the Command Base first) hold only the Ammo
- * they keep for their own warbots (ammoHeld: the Command Base's 10 in Versus), which no supply order draws on: a
- * note saying so, e.g. ' (the Command Base keeps 10 for its guards)', else ''. Ammo to spare anywhere: ''.
+ * they keep for their own warbots (ammoHeld: a Command Base's Keep Ammo here order, a Drop Outpost's 4), which no
+ * supply order draws on: a note saying so, e.g. ' (the Command Base keeps 10 for its guards: its Keep Ammo here)',
+ * else ''. Ammo to spare anywhere: ''.
  */
 function ammoReserveNote(owner, base) {
   let spare = 0, kept = null;
@@ -22591,7 +22703,7 @@ function ammoReserveNote(owner, base) {
     if (h && (b.stock.ammo || 0) > 0 && (!kept || b.type === 'lander')) kept = b;
   }
   if (!kept || spare + (base.inc.ammo || 0) >= BOMBER.ammo) return '';
-  return ` (the ${BDEFS[kept.type].name} keeps ${ammoHeld(kept, 'ammo')} for its guards, and no other storage has Ammo to spare)`;
+  return ` (the ${BDEFS[kept.type].name} keeps ${ammoHeld(kept, 'ammo')} for its guards${kept.type === 'lander' ? ', its Keep Ammo here order' : ''}, and no other storage has Ammo to spare)`;
 }
 
 /** Where a bomber aims at `t`: a building's middle, a bot, or the middle of a Viaduct's deck tile `deck` ([i, j]). [x, y] */

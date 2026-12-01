@@ -1941,7 +1941,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
-  a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`). Who carries what (see the comment above `TRUCK_MIN_DIST` in
+  a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`);
+  the Command Base only what its **Keep Ammo here** asks (`landerAmmoKeep`: the `keep` order on it, `b.keep.ammo`, 0 by
+  default since Dec 1 2026, the owner: "command bases don't need to stockpile ammo unless I choose to"; the rival sets
+  `AI_LANDER_AMMO`, 10, from the start, as every Command Base kept before). Its guards reload from whatever is there; with
+  guards inside under half a load (`guardsLow`) it asks for 2 a guard, up to 10 (`landerAmmoWant`), and while what it
+  holds and has coming is less (`guardsShort`) that comes first in dispatch, like an empty Fuel Station's
+  (`tools/guard-ammo-test.js`). Who carries what (see the comment above `TRUCK_MIN_DIST` in
   `js/defs.js` and `dispatch` in `js/sim.js`): **Haulers** (2) do runs under `TRUCK_MIN_DIST` (12) tiles. **Freight
   Trucks** (8; 2 Alloy and 2 Chips at the Foundry) do the long runs from any building, with a full load (a far
   factory gets up to `LONG_BUFFER` of each input), and storage to storage. With trucks around, Haulers take a long run
@@ -2019,7 +2025,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`freeSupply`, `ammoSpare` in dispatch); before Dec 1 2026 Tankers carried an Airfield's Fuel back out to the Fuel
   Stations as fast as it came. With a plane waiting on the ground for Fuel or Ammo (`planeWaitsFor`) its request is as
   urgent as a Bot Foundry's parts, and a long run of its Ammo doesn't wait for a Freight Truck. A factory's stock limit
-  (`atLimit`) counts `limitTotal`: the player's total but the Ammo storage keeps for its guards (`ammoHeld`) and what
+  (`atLimit`) counts `limitTotal`: the player's total but the Ammo storage keeps for its guards (`ammoHeld`: a Command
+  Base's Keep Ammo here, a Drop Outpost's or Crawler's 4) and what
   Airfields keep for their planes (on the owner's save three Command Bases held 30 Ammo, past the Ammo Factory's limit
   of 24, and it never ran again).
   A flight (`flyStep`): it rolls down the runway from its head gathering speed (`ROLL_ACCEL`), lifts off at the far end,
@@ -2323,7 +2330,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   tapped: `autoRepick`) goes through `bestBomber`: the first free bomber whose Airfield can launch it now, else the one
   least short once what's on its way arrives, and the order's message says what it waits for (`sortieWait`); a bomber
   picked by hand is never swapped. Waiting for Ammo while the colony's storing garrisons hold only their own
-  (`ammoHeld`: the Command Base's 10 in Versus, which no supply order draws on), the message and its panel say so
+  (`ammoHeld`: a Command Base's Keep Ammo here, which no supply order draws on), the message and its panel say so
   (`ammoReserveNote`). Flak Guns shoot it down. The AI (not a Warden) builds an Airfield from 22 minutes with its Ammo
   Plant running, one bomber, and a sortie at most every `AI_BOMB_GAP` (240) s at the most valuable building or loaded
   Tanker no Flak covers (`aiBomber`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
@@ -3192,7 +3199,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   burns it. Lines joined through something that burns Fuel count as one (its tank passes Fuel on). What's made on a line
   with storage never waits for a Tanker (`pipedFuel`); on a line with only burners a Tanker takes just a full output's
   surplus (`fuelLine`); and nothing on a line with somewhere Fuel is made, or storage holding some, is sent Fuel by
-  Tanker (`fuelByPipe`), unless it has sat empty for `PIPE_DRY` (20 s). Tap a Fuel Station or Generator in Pipes, or
+  Tanker (`fuelByPipe`), unless it has sat empty for `PIPE_DRY` (20 s). **A plane waiting for Fuel first** (Dec 1 2026,
+  the owner's call): an Airfield or Mast where a plane waits on the ground for Fuel to take off (`pipeUrgent`,
+  `planeFuelWait`) gets its line's Fuel before anything else on it, every line doing that before the rest (lines can
+  share storage), then the order above (on the owner's save the waiting napalm bomber took off at 40.5 s → 16.5 s).
+  **Storage to storage** (Dec 1 2026, the owner: "pipelines move fuel between buildings as long as those buildings can
+  accept fuel"; `pipeStores`, with what the line has left that second): a store short of its Fuel supply order (or a
+  Fuel Tank's Keep at least) is filled from the others' Fuel beyond their own orders (`keepSupply`), and is then sent no
+  Tanker (`fuelByPipe`) while the others hold enough; then plain storage (`pipeEven`: a Command Base, Depot, Drop Outpost,
+  Crawler, Port or Rail Station; not a Fuel Tank, which fills first and keeps the line's Fuel, a Terminal, Mass Driver
+  end, Launch Pad or Lift) evens out: from the fullest to the emptiest (Fuel held, less claims, plus what's on the way,
+  less its own order) while they differ by more than `PIPE_EVEN` (4), at most half the gap, so it never swings back.
+  Never past a Hold at most or a tank's size (`pipeStoreRoom`), never what an Airfield, Mast or Launch Pad keeps for its
+  craft. Crude between stores is unchanged (`tools/pipe-fuel-test.js`). Tap a Fuel Station or Generator in Pipes, or
   **Pipe Fuel to it** on its panel, to pipe it to the nearest storage, Refinery or Bio Farm (`pipeToFuel`); the rival
   pipes its own Fuel Stations and Generators that are within 10 tiles, and an Airfield with planes within 20. Raiders cut pipe (it counts like a road
   for them), missiles and fuel blasts break it; broken pipe is planned again at once and relaid when it's paid for.

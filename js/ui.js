@@ -8831,6 +8831,13 @@ function openBuildingSheet(b) {
       }
       if (BDEFS[b.type].port && b.built && b.owner === ME) html += portSection(b);
     }
+    // The Command Base's Keep Ammo here (ORDERS.keep, b.keep.ammo; landerAmmoKeep in sim.js): none unless you ask.
+    if (b.type === 'lander' && b.built && warOn() && b.owner === ME) {
+      html += `<div class="section-label">Keep Ammo here <span class="label-note">held for its guards</span></div>
+        <div class="keep-list" id="sh-keep"><div class="keep-cell" data-g="ammo"><span class="kname"><i class="gi ammo"></i>${GOOD.ammo.name}</span><b class="n">–</b>
+          <button class="btn" data-d="-5" aria-label="Keep less Ammo here">−5</button><button class="btn" data-d="5" aria-label="Keep more Ammo here">+5</button></div></div>
+        <p class="hint" id="sh-keep-hint"></p>`;
+    }
     // A garrison that isn't storage (Outpost, Bunker, Keep, Barracks): supply orders for its warbots' Ammo (and a Keep's Crystal).
     const gk = garrisonKeep(b);
     if (gk && b.built && warOn()) {
@@ -9282,7 +9289,8 @@ function refreshBuildingSheet(b) {
       if (mine) parts.push(`<div class="kv"><span>Asphalt</span><span>${goodTag('asphalt', `${b.stock.asphalt || 0}/3`, !(b.stock.asphalt > 0) && !(b.charges > 0))} + ${b.charges || 0} tiles in the hopper</span></div>`);
     }
     if (def.ammoStock && mine && warOn()) {
-      parts.push(`<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${Math.max(def.ammoStock, garKeep(b, 'ammo'))}`, !(b.stock.ammo > 0))}</span></div>`);
+      parts.push(b.type === 'lander' ? `<div class="kv"><span>Ammo for its guards</span><span>${goodTag('ammo', `${b.stock.ammo || 0}${landerAmmoKeep(b) ? '/' + landerAmmoKeep(b) + ' kept' : ''}`, !(b.stock.ammo > 0) && b.garrison.length > 0)}${guardsShort(b) ? ' · guards low: Ammo coming first' : ''}</span></div>`
+        : `<div class="kv"><span>Ammo for warbots</span><span>${goodTag('ammo', `${b.stock.ammo || 0}/${Math.max(def.ammoStock, garKeep(b, 'ammo'))}`, !(b.stock.ammo > 0))}</span></div>`);
     }
     // Salvage warbots carried here (doLoot: b.loot), waiting for haulers to take it on to storage.
     if (mine && b.loot && !def.store) {
@@ -9682,7 +9690,9 @@ function refreshBuildingSheet(b) {
     }
     let trucks = 0;
     for (const u of S.bots) if (!u.dead && u.owner === ME && BOTS[u.type].truck && !BOTS[u.type].train && !BOTS[u.type].tanker && !BOTS[u.type].troop) trucks++; // Road Trains only run to far Depots
-    if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
+    if (b.type === 'lander') $('sh-keep-hint').textContent = !want ? `None kept: its guards reload from whatever Ammo is here, and other buildings may take it. If its guards run low with none here, Ammo is brought for them before anything else (two a guard, up to ${BDEFS.lander.ammoStock}). Set an amount to hold that much here for them: Haulers bring it, and no supply order, Airfield or other storage takes it.`
+      : `${short ? 'Filling it' : 'Stocked'}: held for its guards, and no supply order, Airfield or other storage takes it (a stock limit doesn't count it). Set it back to 0 to let it go.`;
+    else if (garrisonKeep(b)) $('sh-keep-hint').textContent = !want ? `Set how much Ammo${BDEFS[b.type].keep ? ' (and Crystal for its cannon)' : ''} to keep here even before its warbots come: Haulers bring it from storage, and its warbots reload from it in a fight.`
       : `${short ? `Filling ${short} order${short > 1 ? 's' : ''}` : 'Stocked'}. Haulers bring it from storage; set it to High priority to have it filled first.`;
     else $('sh-keep-hint').textContent = BDEFS[b.type].tank ? (!want ? 'Set the least Fuel or Crude to keep in this tank: Tankers and Haulers bring more from your other storage whenever it drops below, and it isn\'t drawn on below that for other storage.'
       : `${short ? 'Topping it up' : 'Stocked to your minimum'}. Tankers and Haulers bring more whenever it drops below.`) : !want
