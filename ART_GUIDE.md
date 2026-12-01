@@ -2870,33 +2870,46 @@ in code over it (`walkerMarks`). To regenerate: change `b/walker.js`, run `tools
 four cores), then `python3 tools/install_walker.py`; the concept renders were `view=hero` (the buildings' 57° camera,
 with a crew and a Warbot on the line).
 
-### The Troop Carrier (drawn in code; no images yet)
+### The Troop Carrier (installed: the owner's pick B, "Drover")
 
-The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay) is drawn in code by `drawCarrier` in
-`js/render.js` until it has art. Seen straight down, facing east before it turns, about 0.7 of a tile long: six big
-dark wheels, a gunmetal hull with a lighter top, an armoured cab at the front with a slanted dark windscreen (a small
-glint) and the team colour as a panel across its roof, a dark bumper with two white lamps. Behind the cab the troop bay:
-**empty**, it is open, a dark tub with its eight seats showing and a team-coloured stripe on the tailgate; **with riders
-aboard**, its armoured roof is shut (four roof panels, the team colour along its spine) and a small amber lamp is lit
-for each rider, up to eight. Brake lights as it slows, a puff of dust as it pulls away, and at dusk and night the
-trucks' headlight beams (`truck-headlights`). Parked in its Barracks' bay the carriers stand side by side across the
-Barracks' front, nose out, at 0.62 of their size (drawn among the bots, `parked`), up to three.
+The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay). **The owner picked direction B,
+"Drover"** from the concept sheet (below): a troop carrier, not an armoured vehicle. It is the Freight Truck's Lancer
+cab on a troop body: a covered bay on five hoops over two benches of four, eight rider lamps on the cover, and when
+it's empty the cover rolled up against the cab so the benches show. Scene `renderer/b/carrier.js` (the concept's B,
+reworked); rendered by `renderer/tools/render_carrier.sh` (about fifteen minutes on four cores), installed by
+`python3 tools/install_carrier.py <out> [<game>/art]`. Top-down like the robots: 256 px, facing east, 10 world units
+across (the vehicle about 8.6 long), composed with `compose_any.py --b1 3.5 --b2 10 --glow 1.4`.
 
-What proper art would need (in the Lancer vehicle line of `renderer/b/robkit.js` and the powered realism of
-`b/powerkit.js`, as the Grader and the trucks; 256 px, facing east, 10 world units across):
+**What changed from the concept** (the two weaknesses in the concept review):
+- *Reading apart from the Freight Truck at game zoom.* One broad **team band down the middle of the cover's roof**
+  (the truck shows two glowing lines along its edges) with the **eight rider lamps on the roof**, two rows of four
+  either side of it; no light strips along the bay walls; the **six wheels evenly spaced** under their own arched
+  fenders (the truck has a steer axle and a close rear pair half under long skirts); a **steel brush guard** across the
+  nose and a **spare wheel** on the cab's back. At 40 px a tile it is a dark block with a coloured stripe and amber
+  dots; the truck is a pale ribbed flatbed with crates.
+- *The tan cover was the desert's colour.* The canvas is now **dark olive-grey** (`#4a4e43`, matte, the hoops showing
+  as ribs, light grime): dark against the Rust and the snow, greyer and darker than the forest's greens.
 
 | Key | What |
 |---|---|
-| `carrier@0-f0`…`@1-f3` (+ morning, evening, night) | Driving, bay **shut** (riders aboard): wheels turning a quarter turn a frame (`driveFrame`) |
-| `carrier-open@0-f0`…`@1-f3` (+ the same times) | Driving, bay **open** (empty): the eight seats and the tailgate showing |
-| `carrier-brake`, `carrier-boost` | Brake lamps, and dust off the rear wheels pulling away (as the other vehicles) |
-| `carrier-headlights` (in `TOD.shared`) | Its own beams (it borrows `truck-headlights` for now) |
-| `carrier-parked@0`, `@1` (+ times) | Optional: three carriers nosed into a Barracks' bay, for the bay drawn on the Barracks itself |
+| `carrier@<team>-f0`…`f3` (+ morning, evening, night) | Driving with riders aboard: the cover shut, its lamps **unlit**; the tyres roll a quarter tread block a frame (`carrierFrame`, by distance as `driveFrame`) |
+| `carrier-open@<team>-f0`…`f3` (+ the same times) | Driving empty: the cover rolled up, the two benches of four and the tailgate's team stripe showing; also the three parked in a Barracks' bay (`u.parked`, 0.62 of the size) |
+| `carrier-brake`, `carrier-boost` | Brake lamps, and dust off the rear wheels pulling away (`post/robot_overlays.py`) |
+| `tod/shared/carrier-headlights` | A copy of `truck-headlights` (the same cab and lamps, drawn at the same size, `s × 0.9`) |
 
-The rider lamps (one a rider, amber, on the shut roof) and the team colour on the cab roof and the bay's spine are
-what the player reads at a glance: keep them. A cue that it carries robots, not goods: rows of seats or a troop door at
-the back, never a flatbed or a tank. Installed, `drawCarrier` should draw the art (shut or open by `u.aboard`) and keep
-drawing the rider lamps over it.
+The rider count stays readable: the art's lamps are rendered dark (an amber lens in a socket) and the game lights one
+for each rider aboard (`drawCarrierLamps`, js/render.js), from the tailgate forward a pair at a time, with a soft amber
+halo that grows towards night. Their places, `CARRIER_LAMPS`, are the scene's `lamp0`..`lamp7` marks. The team colour
+on the roof band, the fenders' small strips and the tailgate stripe is recoloured for the green and purple teams as the
+other vehicles (`recolorArt`). Until the art has loaded (or if it fails) `drawCarrierCode` draws the old flat version.
+The art goes in the `bots` bundle of the one-file build (`dist/art-bots.js`)
+and its re-lit frames in `dist/tod-<time>.js`.
+
+**Concepts (Dec 1 2026):** `renderer/b/carrier_concepts.js` models the three directions the owner chose from, in the
+Lancer line: **A, Bastion**, a one-piece sloped APC hull with eight round roof hatches; **B, Drover**, the Freight
+Truck's cab on a covered troop bay (chosen, and reworked as above); **C, Rhino**, a heavier six-wheel MRAP with the
+riders' heads up through eight roof ports. Each has `load=0|1`, the four driving frames, the brake pass and a 3/4
+`view=hero`. The sheet recommended A; the owner chose B (it's a troop carrier, not an armoured vehicle).
 
 ### The Dam (drawn in code; no images)
 
