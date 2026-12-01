@@ -7,7 +7,7 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
-## Troop Carriers (built Dec 1 2026 as the owner approved: calls made, open questions)
+## Troop Carriers (built Dec 1 2026 as the owner approved; the owner's calls made)
 
 The owner's problem: on a huge rugged map, 30 to 40 warbots in Army Groups crossing long distances in single file on
 winding mountain roads was "extremely slow and cumbersome", and "I don't want to have to do everything manually". Built
@@ -56,11 +56,11 @@ Calls made (the owner can change any):
 - **The rival** (Commander, Warlord) orders one at a time, only with an army of twice its threshold and a carrier's parts
   to spare: ordering two at once took a Warlord's Chips from its Foundry for minutes (Long haul 11). Settler to Colonist
   never build them.
-Open questions for the owner:
-- **Workers ride too?** Army only for now, as agreed. Carrying Workers to far sites would be the next step.
-- **Escorts**: the group's own units don't guard the convoy (safety doesn't depend on it, as agreed). Worth having the
-  convoy wait for a few of them on a long ride?
-- **Art**: drawn in code for now; ART_GUIDE, "The Troop Carrier", says what proper art needs.
+The owner's calls (Dec 1 2026, all as recommended): the rival's use stays as it is for now (revisit once its marches
+are bigger); speed and cost kept (at a plain truck's pace the walk-or-ride check almost always said walk); Workers ride
+the train passenger car, not road carriers; no escorts (none lost).
+- **Art**: drawn in code for now; ART_GUIDE, "The Troop Carrier", says what proper art needs. **Owner, Dec 1 2026:
+  design it next** (design directions to pick from, then install).
 
 ## Train cars: passenger/troop car and Tank Car (owner, Dec 1 2026; to build together, after Troop Carriers)
 
