@@ -7,7 +7,7 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
-## Workers based at a Depot (built Dec 1 2026 as the owner approved: calls made, open questions)
+## Workers based at a Depot (built Dec 1 2026 as the owner approved; the owner's calls made)
 
 The owner's problem: on huge maps with far Outposts and bases, Workers trekked from the main base to every far job and
 back, and big jobs at home pulled them back. Built (README, "Workers based at a Depot"; `tools/depot-workers-test.js`,
@@ -44,9 +44,9 @@ Calls made, for the owner:
 - **The rival** (Commander and Warlord only; Settler to Colonist unchanged): it had no Depots out far, so it now puts one
   by its busiest far Outpost (22+ tiles out, 2+ sites or staffed buildings round it; at most 3, one at a time) and bases 2
   there (3 while 3+ sites wait), at most a third of its Workers, none below 7 Workers.
-Open:
-- A **Keep N for Outposts** too (no Depot needed)? Recommended against for now: the Depot is where they park and wait.
-- Should the reach be a per-Depot setting? Only if players ask: one number keeps the panel simple.
+The owner's calls (Dec 1 2026, all as recommended): keep the urgent rule, the fixed 16-tile reach (no per-Depot
+setting), and freeing a Worker off the least useful building; the doctrine audit's flip (the Steward now beats the
+Herald, 16.6 min, where the Herald won at 17.8) is accepted; no Keep N on Outposts for now.
 
 ## Troop Carriers (built Dec 1 2026 as the owner approved; the owner's calls made)
 
