@@ -6447,7 +6447,7 @@ function roadJoinRoute(owner, a, b) {
     if (ga.indexOf(g) >= 0) seeds.push(t);
     else if (gb.indexOf(g) >= 0) goal[t] = 1;
   }
-  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj) && !S.bAt[tIdx(b.x + di, b.y + dj)]) goal[tIdx(b.x + di, b.y + dj)] = 1;
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj) && !S.bAt[tIdx(b.x + di, b.y + dj)] && stepPlan(tIdx(b.x + di, b.y + dj), tIdx(b.x, b.y))) goal[tIdx(b.x + di, b.y + dj)] = 1; // (not at the foot of its cliff)
   // (A Ramp of ours still being built counts as the road it will be: a join already planned isn't planned twice.)
   const rampSite = (t) => { const s = S.bAt[t] ? getE(S.bAt[t]) : null; return s && !s.dead && !s.built && s.owner === owner && s.type === 'ramp' ? 2 : 0; };
   const T = routeTree(owner, 'road', seeds, rampSite);
@@ -6465,16 +6465,12 @@ function roadJoinRoute(owner, a, b) {
   let planned = 0;
   for (let k = 0; k < r.tiles.length; k++) {
     const t = r.tiles[k], p = k ? r.tiles[k - 1] : -1;
-    if (p >= 0 && Math.abs((p % W) - (t % W)) + Math.abs(((p / W) | 0) - ((t / W) | 0)) === 1 && !canStep(p, t) && !stepPlan(p, t) && !rampSite(p) && !rampSite(t) &&
-      S.terrain[p] === T_GROUND && S.terrain[t] === T_GROUND && Math.abs(S.elev[p] - S.elev[t]) === 1 && !ramps.includes(p) && !ramps.includes(t)) {
-      const busy = (u) => (S.road[u] || S.plan[u] || (S.rail && S.rail[u]) ? 1 : 0);
-      const ok = [t, p].filter((u) => canPlace(owner, 'ramp', u % W, (u / W) | 0).ok).sort((x, y) => busy(x) - busy(y));
-      if (ok.length) {
-        ramps.push(ok[0]);
-        const ai = add.indexOf(ok[0]);
-        if (ai >= 0) { add.splice(ai, 1); const c = roadTileCost(ok[0]); for (const g in c) cost[g] -= c[g]; } // (the Ramp is the road there)
-        for (const g in BDEFS.ramp.cost) cost[g] = (cost[g] || 0) + BDEFS.ramp.cost[g];
-      }
+    const at = p >= 0 && Math.abs((p % W) - (t % W)) + Math.abs(((p / W) | 0) - ((t / W) | 0)) === 1 ? cliffRamp(owner, p, t, (u) => rampSite(u) || ramps.includes(u)) : '';
+    if (typeof at === 'number') {
+      ramps.push(at);
+      const ai = add.indexOf(at);
+      if (ai >= 0) { add.splice(ai, 1); const c = roadTileCost(at); for (const g in c) cost[g] -= c[g]; } // (the Ramp is the road there)
+      for (const g in BDEFS.ramp.cost) cost[g] = (cost[g] || 0) + BDEFS.ramp.cost[g];
     }
     if (rampSite(t) || (planBy(t, owner) && !S.road[t])) { planned++; continue; }
     if (S.road[t] || roadLike(t) || ramps.includes(t)) continue;
@@ -6484,6 +6480,44 @@ function roadJoinRoute(owner, a, b) {
   }
   for (const g in cost) cost[g] = Math.round(cost[g] * 100) / 100;
   return { tiles: r.tiles, add, ramps, cost, planned };
+}
+
+/**
+ * A road or track stepping from tile p to its neighbour t: does it need a Ramp, and where? '' (no: the same level, a
+ * slope, a bridge or tunnel), 'have' (a Ramp is already planned on one side: `has(u)`), 'steep' (two levels or more: no
+ * Ramp climbs that), 'nope' (no room for one on either side), or the tile to build it on: whichever side can take one,
+ * a tile with no road or track on it yet first, so nothing is cut while it's built. A drag in Paths (dragCliff, ui.js),
+ * Route to (its plan and its preview: routeWorks) and Join the roads (roadJoinRoute) all choose so.
+ */
+function cliffRamp(owner, p, t, has) {
+  if (S.terrain[t] !== T_GROUND || S.terrain[p] !== T_GROUND) return '';
+  const d = Math.abs(S.elev[t] - S.elev[p]);
+  if (!d || canStep(p, t)) return '';
+  if (d > 1) return 'steep';
+  if (has && (has(t) || has(p))) return 'have';
+  const busy = (u) => (S.road[u] || S.plan[u] || (S.rail && S.rail[u]) ? 1 : 0);
+  const ok = [t, p].filter((u) => canPlace(owner, 'ramp', u % S.W, (u / S.W) | 0).ok).sort((a, b) => busy(a) - busy(b));
+  return ok.length ? ok[0] : 'nope';
+}
+
+/**
+ * What building a route's `tiles` (routeFromTree) adds besides plain road or track: { ramps (a Ramp at each one-level
+ * cliff it climbs, as cliffRamp places them), cross (new bridge, tunnel or sky-bridge tiles), steep (cliff steps no Ramp
+ * can take: none on a route Route to found) }. `has(u)`: a Ramp already planned on tile u. The preview of Route to
+ * draws these, so a way up a cliff never looks like a way off one.
+ */
+function routeWorks(owner, kind, tiles, has) {
+  const W = S.W, ramps = [], cross = [], steep = [], rail = kind === 'rail';
+  const planned = (u) => (has && has(u)) || ramps.includes(u);
+  for (let k = 0; k < tiles.length; k++) {
+    const t = tiles[k], p = k ? tiles[k - 1] : -1;
+    if (crossTile(t) && !(rail ? S.rail[t] : S.road[t])) cross.push(t);
+    if (p < 0 || Math.abs((p % W) - (t % W)) + Math.abs(((p / W) | 0) - ((t / W) | 0)) !== 1) continue;
+    const at = cliffRamp(owner, p, t, planned);
+    if (typeof at === 'number') ramps.push(at);
+    else if (at === 'steep' || at === 'nope') steep.push(t);
+  }
+  return { ramps, cross, steep };
 }
 
 /*
@@ -6538,11 +6572,12 @@ function routeSearch(owner, kind, seeds, goal, have) {
   };
   // A building in the way: a route can end beside it (a station, a factory), not go through it.
   const blocks = (t) => S.bAt[t] && !mine(t) && (rail ? !!railBlocked(owner, t, true) : !passTile(t));
+  // (Only from a side bots can step onto it from: not from the foot of the cliff a building stands on top of.)
   const goalsOf = (g) => {
     const out = new Set();
     if (!blocks(g)) { out.add(g); return out; }
     const gi = g % W, gj = (g / W) | 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(gi + di, gj + dj)) out.add(tIdx(gi + di, gj + dj));
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(gi + di, gj + dj) && stepPlan(tIdx(gi + di, gj + dj), g)) out.add(tIdx(gi + di, gj + dj));
     return out;
   };
   const goals = goal >= 0 ? goalsOf(goal) : null;
@@ -6550,7 +6585,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
   for (const t of seeds) {
     if (!blocks(t)) { starts.push(t); continue; }
     const i = t % W, j = (t / W) | 0;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj)) starts.push(tIdx(i + di, j + dj));
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj) && stepPlan(t, tIdx(i + di, j + dj))) starts.push(tIdx(i + di, j + dj));
   }
   const best = new Float64Array(N * 4).fill(Infinity), prev = new Int32Array(N * 4).fill(-1), heap = new MinHeap();
   for (const t of starts) {
@@ -6602,6 +6637,7 @@ function routeFromTree(T, goal, nSeeds) {
   }
   if (end < 0) {
     const g = goal;
+    if (T.blocks(g) && !T.goalsOf(g).size) return { why: `No ${rail ? 'track' : 'road'} can reach that building: it stands on a level of its own, a cliff on every side.` };
     if (S.owner[g] >= 0 && S.owner[g] !== owner) return { why: `A rival holds that ground: ${rail ? 'track' : 'roads'} only run on yours or no-one's.` };
     if (!rail && S.owner[g] < 0 && !crossTile(g) && !reachZone(owner, g)) return { why: 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.' };
     if (rail && !T.blocks(g) && railBlocked(owner, g, true)) return { why: railBlocked(owner, g, true) };

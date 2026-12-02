@@ -8632,7 +8632,9 @@ function drawLights(ctx, ox, oy, z, inView) {
 
 /**
  * Route to, with a mouse: the way a route would take to the pointer, as a dashed line through the
- * tiles (cyan for road, amber for track) ending in a ring; a red cross where there's no way.
+ * tiles (cyan for road, amber for track) ending in a ring; a red cross where there's no way. Each
+ * Ramp it would plan shows as the plan's Ramp does (a yellow tile with chevrons), each bridge or tunnel
+ * tile as a blue one, and the ring says how many Ramps: a way up a cliff never looks like a way off one.
  */
 function drawRouteGhost(ctx, ox, oy, z) {
   const g = typeof UI !== 'undefined' && UI.routeGhost;
@@ -8647,6 +8649,20 @@ function drawRouteGhost(ctx, ox, oy, z) {
     return;
   }
   const col = g.rail ? '#ffd68c' : '#7ae8ff';
+  ctx.lineWidth = Math.max(1.5, z * 0.05);
+  for (const t of g.cross || []) {
+    const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z;
+    ctx.fillStyle = 'rgba(110,170,255,0.3)'; ctx.fillRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);
+    ctx.strokeStyle = '#7fb2ff'; ctx.strokeRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);
+  }
+  for (const t of g.ramps || []) {
+    const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z;
+    ctx.fillStyle = 'rgba(255,209,102,0.4)'; ctx.fillRect(x + z * 0.08, y + z * 0.08, z * 0.84, z * 0.84);
+    ctx.strokeStyle = '#ffd166'; ctx.strokeRect(x + z * 0.08, y + z * 0.08, z * 0.84, z * 0.84);
+    ctx.beginPath();
+    for (const k of [0.38, 0.6]) { ctx.moveTo(x + z * 0.28, y + z * (k + 0.12)); ctx.lineTo(x + z * 0.5, y + z * k); ctx.lineTo(x + z * 0.72, y + z * (k + 0.12)); }
+    ctx.stroke();
+  }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const path = () => {
     ctx.beginPath();
@@ -8661,6 +8677,14 @@ function drawRouteGhost(ctx, ox, oy, z) {
   ctx.setLineDash([]);
   const e = g.tiles[g.tiles.length - 1];
   ctx.beginPath(); ctx.arc(cx(e), cy(e), z * 0.32, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, z * 0.07); ctx.stroke();
+  const nr = (g.ramps || []).length;
+  if (nr) {
+    const txt = `+${nr} Ramp${nr === 1 ? '' : 's'}`;
+    ctx.font = `700 ${Math.round(Math.max(10, z * 0.22))}px Inter, system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const tx = cx(e) + z * 0.42, ty = cy(e) - z * 0.36, tw = ctx.measureText(txt).width, th = Math.max(10, z * 0.22);
+    ctx.fillStyle = 'rgba(10,14,20,0.75)'; ctx.fillRect(tx - 4, ty - th * 0.7, tw + 8, th * 1.4);
+    ctx.fillStyle = '#ffd166'; ctx.fillText(txt, tx, ty);
+  }
   ctx.restore();
 }
 
