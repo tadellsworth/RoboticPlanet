@@ -412,10 +412,10 @@ const ACHIEVEMENTS = [
   // Horde (any Horde game played without help, alone or in co-op: metaHordeTick, metaHordeOver)
   { id: 'horde-10', name: 'Holding pattern', text: 'Clear 10 waves in a Horde game.' },
   { id: 'horde-fixed', name: 'Perimeter held', text: `Win a Fixed Horde game: clear all ${HORDE.waves} waves, on any level.` },
-  { id: 'horde-hard', name: 'Threat level revised', text: 'Win a Horde game on Commander waves (or wreck the Maw on Warlord).' },
+  { id: 'horde-hard', name: 'Threat level revised', text: 'Win a Horde game on Commander waves (or destroy the Maw on Warlord).' },
   { id: 'horde-15', name: 'Sustained contact', text: 'Clear wave 15 in an Endless Horde game.' },
   { id: 'horde-25', name: 'Directive unchanged', text: 'Clear wave 25 in an Endless Horde game.' },
-  { id: 'horde-maw', name: 'Source silenced', text: 'Wreck the Maw in a Horde game.', lore: 'ls-murmur' },
+  { id: 'horde-maw', name: 'Source silenced', text: 'Destroy the Maw in a Horde game.', lore: 'ls-murmur' },
   { id: 'horde-boss', name: 'No structural losses', text: 'Clear a Horde boss wave without losing a building.' },
   { id: 'horde-guns', name: 'Fixed emplacements', text: 'Clear a Harrow-led wave with no army robots of yours up, start to finish: guns only.' },
   { id: 'horde-coop', name: 'Shared directive', text: 'Win a Horde game in co-op, with a friend.' },

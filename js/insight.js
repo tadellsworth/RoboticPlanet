@@ -488,7 +488,7 @@ function reportMoments() {
     else if (e.k === 'lost' && e.p === ME) {
       const span = e.t1 - e.t > 40 ? ` (to ${fmtTime(e.t1)})` : '';
       out.push({ t: e.t, kind: 'bad', w: 2 + e.n * 2, n: e.n, p: e.p, t1: e.t1, text: `You lost ${e.n === 1 ? 'a building' : e.n + ' buildings'}${e.q >= 0 ? ` to ${insWho(e.q, true)}` : e.q === -2 ? ' to several rivals' : ''}${span}: ${insTypes(e.ty)}.` });
-    } else if (e.k === 'lost' && e.q === ME) out.push({ t: e.t, kind: 'good', w: 1 + e.n * 2, n: e.n, p: e.p, t1: e.t1, text: `Your robots wrecked or took ${e.n === 1 ? 'one' : e.n} of ${insWho(e.p, true)}'s buildings: ${insTypes(e.ty)}.` });
+    } else if (e.k === 'lost' && e.q === ME) out.push({ t: e.t, kind: 'good', w: 1 + e.n * 2, n: e.n, p: e.p, t1: e.t1, text: `Your robots destroyed or took ${e.n === 1 ? 'one' : e.n} of ${insWho(e.p, true)}'s buildings: ${insTypes(e.ty)}.` });
     else if (e.k === 'lost' && e.n >= 4) out.push({ t: e.t, kind: 'info', w: e.n, n: e.n, p: e.p, t1: e.t1, text: `${insWho(e.p)} lost ${e.n} buildings${e.q >= 0 ? ` to ${insWho(e.q, true)}` : ''}.` });
     else if (e.k === 'city' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'good' : e.q === ME ? 'bad' : 'info', w: 20, text: e.p === ME ? `You took Arrival City${e.q >= 0 ? ` from ${insWho(e.q)}` : ''}.` : `${insWho(e.p)} took Arrival City${e.q === ME ? ' from you' : e.q >= 0 ? ` from ${insWho(e.q)}` : ''}.` });
     else if (e.k === 'cityDown' && e.p >= 0) out.push({ t: e.t, kind: e.p === ME ? 'bad' : 'good', w: 12, text: e.p === ME ? 'Your Arrival City was knocked out: dark, and open to seizing.' : `${insWho(e.p)}'s Arrival City was knocked out.` });

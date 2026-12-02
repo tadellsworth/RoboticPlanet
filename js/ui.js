@@ -430,8 +430,8 @@ const HORDE_DIFF_INFO = {
 };
 /** What each Horde goal means (the Goal row). */
 const HORDE_GOAL_INFO = {
-  fixed: `Fixed: survive ${HORDE.waves} waves (clear the last one) to win, or wreck the Maw.`,
-  endless: 'Endless: the waves never stop. How far you get is your score: the best wave on each level is kept on this device. Wreck the Maw to end it with a win.',
+  fixed: `Fixed: survive ${HORDE.waves} waves (clear the last one) to win, or destroy the Maw.`,
+  endless: 'Endless: the waves never stop. How far you get is your score: the best wave on each level is kept on this device. Destroy the Maw to end it with a win.',
 };
 /** What each Graphics step does (the line under it in the pause menu, and the new-game Rules line). */
 const GFX_INFO = {
@@ -654,7 +654,7 @@ function modeInfo(mode, n, teams) {
   const town = !m.shapeRnd && !!SH.city; // (Passenger Town: four on the edges of a square town, three round a round one)
   const dam = !m.shapeRnd && !!SH.dam; // (The Dam: a colony on each side of the high ground, a reservoir over each valley)
   const win = 'Take a rival\'s Command Base and all it built is yours; the last colony standing wins.';
-  if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul; at the far end the Maw sends ever bigger waves down the map at you, a countdown between them. Hold the line: ${UI.menu.diff === 'warlord' ? 'on Warlord the waves never end' : UI.menu.hgoal === 'endless' ? 'Endless, how far can you get' : `survive ${HORDE.waves} waves`}, or wreck the Maw. Lose your Command Base and it's over.${UI.mpSetup ? ` In multiplayer it's co-op: you and your partner land side by side on ${HORDE.pair.shape}, a colony each, against waves ${HORDE.pair.mul} times as big (or share one colony: tap them in the lobby).` : ''}`;
+  if (mode === 'horde') return `Horde: no rival, only the Murmur. You land at one end of Long haul; at the far end the Maw sends ever bigger waves down the map at you, a countdown between them. Hold the line: ${UI.menu.diff === 'warlord' ? 'on Warlord the waves never end' : UI.menu.hgoal === 'endless' ? 'Endless, how far can you get' : `survive ${HORDE.waves} waves`}, or destroy the Maw. Lose your Command Base and it's over.${UI.mpSetup ? ` In multiplayer it's co-op: you and your partner land side by side on ${HORDE.pair.shape}, a colony each, against waves ${HORDE.pair.mul} times as big (or share one colony: tap them in the lobby).` : ''}`;
   return mode === 'colony'
     ? (menuMurmurLevel() !== 'off' ? 'Colony: no rival, but the Murmur burrow in the wilds and raid what you build near them, and come up through their tunnels by night. Build, research and spread across the planet.'
       : 'Colony: no rival. Settle the planet at your own pace: build, research and spread across the planet.')
@@ -4039,7 +4039,7 @@ function startNewGame(again) {
     const every = alwaysNightMap() ? 'every surge' : 'every night';
     postMsg(ME, S.mode === 'colony'
       ? `The Murmur live here (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. By day they keep to their nests; ${every} their tunnels spread toward your power and packs come up through the exits. Pulse Turrets (with Crystal) and warbots keep them off; collapse an exit with warbots; clear a nest to win the goods it hoards.`
-      : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. They are nobody's side: ${every} their tunnels spread toward the colonies' power, and packs come up through the exits to raid all of you. Collapse an exit with warbots; wreck a nest by day and its tunnels die back.`, near ? near.x : 0, near ? near.y : 0, 'warn');
+      : `The Murmur (${MURMUR_NAMES[murmurLevel()]}): ${nests.length} nests sit out in the wilds ${where}. They are nobody's side: ${every} their tunnels spread toward the colonies' power, and packs come up through the exits to raid all of you. Collapse an exit with warbots; destroy a nest by day and its tunnels die back.`, near ? near.x : 0, near ? near.y : 0, 'warn');
   } else if (opts.murmur !== 'off' && !murmurGround(S.settings.biome)) postMsg(ME, 'Argos is silent ground: no Murmur live on the moon.', 0, 0, 'info');
   else if (opts.murmur !== 'off' && !S.mission && !murmurShape(S.settings.shape)) postMsg(ME, `No Murmur on ${SHAPE_PRESETS[S.settings.shape].name}: its land has no room for their nests.`, 0, 0, 'info');
   if (S.posts && S.posts.length) {
@@ -4049,7 +4049,7 @@ function startNewGame(again) {
   }
   if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
   if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship, the Carrier's tender, holds station off your home station. Destroy the rival Flagship, or capture their Command Base, to win; lose your own Flagship and you lose. Its panel's Deck builds Gunships and Line Ships from your stores.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
-  if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the wreck field is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
+  if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
   else if (S.victory === 'uplinks' && S.uplinks) {
     const L = getE(S.players[ME].lander), near = L ? S.uplinks.reduce((a, u) => (dist2(u.x, u.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? u : a)) : null;
     postMsg(ME, `Uplinks: ${S.uplinks.length} neutral Uplink towers stand across the planet (ringed dots on the minimap${near ? ', nearest ' + dirText(L, near) : ''}). One is yours while it stands in your land: build an Outpost or a Keep near it. They come online ${UPLINK.online / 60} minutes in: from then on, hold ${uplinkGoal()} and your clock runs, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots right beside an Uplink jam it.`, near ? near.x : 0, near ? near.y : 0, 'info');
@@ -6283,7 +6283,7 @@ function showAimBanner(problem) {
   }
   if (R.aim) {
     const t = missileTargetAt(ME, R.aim.i, R.aim.j), dm = t ? null : missileDamAt(R.aim.i, R.aim.j), u = t || dm ? null : missileBotAt(ME, R.aim.i, R.aim.j);
-    html += t ? `Fire at the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>? ${BDEFS[t.type].mil ? 'Its armor drops to almost nothing, ready for warbots to capture.' : 'A hit wrecks it.'}`
+    html += t ? `Fire at the ${playerName(t.owner)} <b>${BDEFS[t.type].name}</b>? ${BDEFS[t.type].mil ? 'Its armor drops to almost nothing, ready for warbots to capture.' : 'A hit destroys it.'}`
       : dm ? (foes(dm.k, ME) ? `Fire at <b>the dam</b> over ${damWhose(dm, ME)} valley? A Missile takes ${DAM.missile} of its ${DAM.hp} strength (it has ${Math.ceil(dm.hp)}); at 0 it bursts and the lake floods that valley.` : `That dam holds the lake over ${damWhose(dm, ME)} valley: your own Missiles never hurt it. The blast still hurts rival robots within ${md.splash} tiles.`)
       : u ? `Fire at the ${playerName(u.owner)} <b>${BOTS[u.type].name}</b>? The Missile flies to where it is now: if it moves off, it misses. The blast hurts rival buildings and bots within ${md.splash} tiles.`
       : 'Fire at this spot? The blast hurts rival buildings and bots within ' + md.splash + ' tiles.';
@@ -6291,7 +6291,7 @@ function showAimBanner(problem) {
     ok = 'Fire';
   } else {
     const w = silo.stock.warhead || 0;
-    html += `Tap where to fire, inside the red ring (${md.range} tiles): a building, a rival robot or vehicle (aimed where it stands: it can move out of the way)${S.dam ? ', a rival\'s dam' : ''} or any patch of ground. A hit wrecks most buildings; the blast hurts everything rival within ${md.splash} tiles. <b>${w}</b> Missile${w === 1 ? '' : 's'} loaded.`;
+    html += `Tap where to fire, inside the red ring (${md.range} tiles): a building, a rival robot or vehicle (aimed where it stands: it can move out of the way)${S.dam ? ', a rival\'s dam' : ''} or any patch of ground. A hit destroys most buildings; the blast hurts everything rival within ${md.splash} tiles. <b>${w}</b> Missile${w === 1 ? '' : 's'} loaded.`;
   }
   showBanner(html, ok, 'Cancel');
 }
@@ -7935,7 +7935,7 @@ function showRoadBanner(problem, info) {
     line = `Tap your <b>track</b> to put up a <b>Signal</b> (${costText(SIGNAL_COST)}), tap it again to take it down. A Signal splits a long section of track in two, so trains running the same way can follow each other closer.`;
     how = `<b>One train to a section.</b> The track is cut into sections at every junction and at each Rail Station's platform, with signals of their own (red while a train is on the section ahead or coming onto it, green otherwise), and at your Signals. A train waits at a red signal; on a single line it also waits for any train coming the other way, so two never meet head-on, and if two do end up nose to nose one backs into a loop or a station of yours and lets the other by. ` +
       `<b>Double track and passing loops:</b> drag track beside track (in Rail) and it runs alongside as a second line, joined to the first only at its two ends: a short one is a <b>passing loop</b>, a long one <b>double track</b>. Trains keep to the right-hand line and pass in loops. To let trains change lines part way, leave a one-tile gap in one line: each end at the gap joins the other line (a crossover). ` +
-      `<b>Level crossings</b> where track crosses a road are traffic lights with barriers: red and down while a train comes through, green otherwise; robots and vehicles wait at red. Anything left standing on the track when a train comes is wrecked, and the train is damaged (a little by a Worker, badly by a Freight Truck, worse by a Road Train or Crawler, which stops it; armour takes less). You have ${mine} Signal${mine === 1 ? '' : 's'}.`;
+      `<b>Level crossings</b> where track crosses a road are traffic lights with barriers: red and down while a train comes through, green otherwise; robots and vehicles wait at red. Anything left standing on the track when a train comes is destroyed, and the train is damaged (a little by a Worker, badly by a Freight Truck, worse by a Road Train or Crawler, which stops it; armour takes less). You have ${mine} Signal${mine === 1 ? '' : 's'}.`;
   } else if (mode === 'arrows') {
     line = 'Drag along a road to make it <b>one-way</b> the way you drag (a drag that starts off your roads moves the map). Tap a road to turn its arrow. <b>Undo</b> puts arrows back.';
     how = 'One-way traffic never meets head-on, so a loop of one-way roads (one lane out, one back) keeps busy routes flowing.';
@@ -8960,7 +8960,7 @@ function openBuildingSheet(b) {
     html += `<div class="section-label">Attack with warbots</div><div id="sh-attack"></div>
       <div class="stepper" id="sh-stepper"><button class="btn" id="sh-minus">−</button><span class="n" id="sh-n">0</span>
       <button class="btn" id="sh-plus">+</button><button class="btn primary" id="sh-send" style="flex:1">Send warbots</button></div>
-      ${def.mega && !def.city && b.built ? '<div class="section-label">Seize or wreck</div><button class="btn" id="sh-mwreck"></button><p class="hint" id="sh-mwreck-hint"></p>' : ''}
+      ${def.mega && !def.city && b.built ? '<div class="section-label">Seize or destroy</div><button class="btn" id="sh-mwreck"></button><p class="hint" id="sh-mwreck-hint"></p>' : ''}
       <div class="section-label">Missile strike</div><div id="sh-missile"></div>
       <button class="btn primary big" id="sh-fire">Fire missile</button>${myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><div class="actions"><button class="btn big" id="sh-bomb">Bomb it</button><button class="btn big" id="sh-napalm">Napalm</button></div>' : ''}`;
   }
@@ -9742,7 +9742,7 @@ function refreshBuildingSheet(b) {
     $('sh-missile').innerHTML = `<p class="desc">${!silos.length
       ? `No Missile Silo within ${BDEFS.silo.missile.range} tiles. Build a Silo near the front and a Missile Factory to make Missiles.`
       : ready.length
-        ? `${ready.length} silo${ready.length > 1 ? 's' : ''} ready. A missile wrecks smaller buildings and knocks Outposts and Command Bases down to a third of their armor, ready for warbots to finish off.`
+        ? `${ready.length} silo${ready.length > 1 ? 's' : ''} ready. A missile destroys smaller buildings and knocks Outposts and Command Bases down to a third of their armor, ready for warbots to finish off.`
         : minReload < Infinity ? `Silos in range are reloading (${Math.ceil(minReload)}s).` : 'Silos in range have no Missiles. Build them at a Missile Factory (Alloy, Chips and Fuel).'}</p>`;
   }
   if ($('sh-send')) {
@@ -9759,7 +9759,7 @@ function refreshBuildingSheet(b) {
     $('sh-mwreck').textContent = w ? 'Seize it instead' : 'Demolish it';
     $('sh-mwreck').classList.toggle('danger', !w);
     $('sh-mwreck-hint').textContent = w ? `Ordered demolished: your warbots shoot it on past 0 until it's destroyed, and part of its goods spill out in crates.`
-      : `Beaten to 0 by your warbots it is knocked out, not wrecked: hold it ${MEGA.cap} s and it's yours, then bring it online for a quarter of its cost. Demolish it to destroy it instead.`;
+      : `Beaten to 0 by your warbots it is knocked out, not destroyed: hold it ${MEGA.cap} s and it's yours, then bring it online for a quarter of its cost. Demolish it to destroy it instead.`;
   }
 }
 
@@ -11752,8 +11752,8 @@ function hordeBriefing() {
   const H = S.horde, L = getE(S.players[ME].lander), maw = getE(H.maw);
   const goal = hordeEndless() ? `Endless${H.lv === 'warlord' ? ' (Warlord)' : ''}: the waves never stop; how far you get is your score (best here: ${hordeBests()[H.lv] ? 'wave ' + hordeBests()[H.lv] : 'none yet'}).` : `Survive ${H.of} waves to win.`;
   const mate = H.pair ? hordeCols().find((p) => p !== ME) : undefined;
-  if (mate !== undefined) return `Your bots have landed at the south end of ${HORDE.pair.shape}, beside ${playerName(mate)}'s colony: allies, holding one line. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of it and down the map at you both, half its lanes at each colony, ${HORDE.pair.mul} times as big as a lone colony faces; a boss wave sends a Harrow at each. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns, Walls and warbots in front of your Command Bases, and help each other: if either Command Base falls, the line is lost. ${goal} Wreck the Maw and you win.`;
-  return `Your bots have landed at one end of Long haul. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of its tunnel mouths and marches down the map at you, bigger each time. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns (Pulse Turrets, Minigun Nests, Mortar Pits), Walls and warbots across the map in front of your Command Base. ${goal} Wreck the Maw and you win; lose your Command Base and it's over.`;
+  if (mate !== undefined) return `Your bots have landed at the south end of ${HORDE.pair.shape}, beside ${playerName(mate)}'s colony: allies, holding one line. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of it and down the map at you both, half its lanes at each colony, ${HORDE.pair.mul} times as big as a lone colony faces; a boss wave sends a Harrow at each. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns, Walls and warbots in front of your Command Bases, and help each other: if either Command Base falls, the line is lost. ${goal} Destroy the Maw and you win.`;
+  return `Your bots have landed at one end of Long haul. At the far end${L && maw ? ' (' + dirText(L, maw).replace(/^\d+ tiles? /, '') + ')' : ''} lies the Maw, the Murmur's great mound, and every few minutes a wave pours out of its tunnel mouths and marches down the map at you, bigger each time. Wave 1 in ${fmtClock(H.at - S.time)}: ${hordeWaveText(1)}. Build guns (Pulse Turrets, Minigun Nests, Mortar Pits), Walls and warbots across the map in front of your Command Base. ${goal} Destroy the Maw and you win; lose your Command Base and it's over.`;
 }
 
 /**
@@ -11803,7 +11803,7 @@ function showHordeOver() {
   $('o-log').hidden = false;
   sfx(won ? 'win' : 'lose');
   $('o-text').textContent = won
-    ? (H.won === 'maw' ? `You wrecked the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}: its mouths cave in and the waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}. The Murmur fall back into the dark.`)
+    ? (H.won === 'maw' ? `You destroyed the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}: its mouths cave in and the waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}. The Murmur fall back into the dark.`)
     : `The Murmur broke ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level!' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
   const st = S.players[ME].stats;
   $('o-stats').innerHTML = [

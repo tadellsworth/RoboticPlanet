@@ -545,7 +545,7 @@ function watchEvents(w) {
       for (const u of S.bots) if (!u.dead && u.owner >= 0 && isArmy(u) && dist2(u.x, u.y, n.x, n.y) < 49) near[u.owner] = (near[u.owner] || 0) + 1;
       const by = Object.keys(near).sort((a, c) => near[c] - near[a])[0];
       const what = n.mound ? 'the Deep\'s mound' : 'a Murmur nest';
-      watchEvent(w, by !== undefined ? `${watchThe(+by, true)} has wrecked ${what}.` : `${what.charAt(0).toUpperCase() + what.slice(1)} has been wrecked.`, n.x, n.y);
+      watchEvent(w, by !== undefined ? `${watchThe(+by, true)} has destroyed ${what}.` : `${what.charAt(0).toUpperCase() + what.slice(1)} has been destroyed.`, n.x, n.y);
     }
     w.nests = live;
   }

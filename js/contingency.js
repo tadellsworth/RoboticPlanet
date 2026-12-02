@@ -762,7 +762,7 @@ function contTake(run, t, s, how, keepMega) {
   if (was >= 0 && T.home === was) contHomeLost(run, was);
   T.owner = s; T.reseed = 0;
   if (T.mega && was >= 0 && keepMega) contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} seized intact. It answers to the Sponsor now.`, s, true, [was]);
-  else if (T.mega && was >= 0) { contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} wrecked in the fighting.`, s, true, [was]); T.mega = null; }
+  else if (T.mega && was >= 0) { contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} destroyed in the fighting.`, s, true, [was]); T.mega = null; }
   if (was >= 0) contLog(run, `${contNameCap(t)} taken from ${contSideName(run, was)}. Command authority transferred.`, s, true, [was]);
   else contLog(run, `${contNameCap(t)} claimed for the Sponsor${how === 'walk' ? '. Uncontested' : ''}.${T.uplink ? ' Uplink secured. Listening on all channels. No response.' : ''}`, s, how !== 'walk');
 }

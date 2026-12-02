@@ -3447,7 +3447,7 @@ function repairHint(b) {
   const P = S.players[ME];
   if (S.time - (P.lastRepairHint || -999) < 150) return;
   P.lastRepairHint = S.time;
-  postMsg(ME, `Your ${def.name} is damaged. Tap it and press Repair: a worker fixes it for a little Cement.`, b.x, b.y, 'warn');
+  postMsg(ME, `Your ${def.name} is damaged. Tap it and press Repair: a worker fixes it for Cement.`, b.x, b.y, 'warn');
 }
 
 /* ------------------------------------------------------------------ salvage */
@@ -6109,7 +6109,7 @@ function sluiceReach(b, ts) {
     damageBot(u, SLUICE.botHit, undefined, undefined, true);
     if (!u.dead) { u.path = null; u.vel = 0; }
   }
-  for (const [p, n] of lost) postMsg(p, `The flood wrecked ${n} of your building${n === 1 ? '' : 's'}.`, b.x, b.y, 'lost');
+  for (const [p, n] of lost) postMsg(p, `The flood destroyed ${n} of your building${n === 1 ? '' : 's'}.`, b.x, b.y, 'lost');
   for (const [p, n] of swept) postMsg(p, `The flood knocked ${n} of your robot${n === 1 ? '' : 's'} off their feet.`, ts[0] % S.W, (ts[0] / S.W) | 0, 'bad');
 }
 /** Sluice b's status line (from updateBuilding). */
@@ -9234,16 +9234,16 @@ function captureBuilding(b, by) {
   if (wrecksFalling(def) && b.built) {
     // There's no land to take: a fallen Bunker or Barracks is wrecked, and the robots inside walk out.
     dropLoot(b);
-    postMsg(by, `Your warbots wrecked an enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots wrecked your ${def.name}!` + (def.barracks && b.garrison.length ? ' The robots inside walked out.' : ''), b.x, b.y, 'lost');
+    postMsg(by, `Your warbots destroyed an enemy ${def.name}.`, b.x, b.y, 'good');
+    postMsg(old, `Enemy warbots destroyed your ${def.name}!` + (def.barracks && b.garrison.length ? ' The robots inside walked out.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, false);
     return;
   }
   const name = def.name;
   if (!b.built) {
     (S.players[old].avoid = S.players[old].avoid || []).push({ x: b.x, y: b.y, until: S.time + 150 });
-    postMsg(by, `Your warbots wrecked an enemy construction site.`, b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots wrecked your ${name} construction site.`, b.x, b.y, 'lost');
+    postMsg(by, `Your warbots destroyed an enemy construction site.`, b.x, b.y, 'good');
+    postMsg(old, `Enemy warbots destroyed your ${name} construction site.`, b.x, b.y, 'lost');
     destroyBuilding(b, true);
     return;
   }
@@ -9285,8 +9285,8 @@ function captureBuilding(b, by) {
     if (def.explodes) burnLiquids(b); // a Refinery's Crude and Fuel go up with it
     if (def.mega) for (const g in def.cost || {}) bump(b.stock, g, Math.floor(def.cost[g] * MEGA.salvage)); // (a wrecked megastructure: part of what it was built of, in crates)
     const n = dropLoot(b);
-    postMsg(by, `Your warbots wrecked the enemy ${name}.` + (n ? ` ${n} good${n === 1 ? '' : 's'} spilled out in crates: your warbots carry them home, one each.` : ''), b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots wrecked your ${name}!` + (n ? ' What was inside spilled out in crates: your haulers collect them once the enemy has gone, unless the raiders carry them off first.' : ''), b.x, b.y, 'lost');
+    postMsg(by, `Your warbots destroyed the enemy ${name}.` + (n ? ` ${n} good${n === 1 ? '' : 's'} spilled out in crates: your warbots carry them home, one each.` : ''), b.x, b.y, 'good');
+    postMsg(old, `Enemy warbots destroyed your ${name}!` + (n ? ' What was inside spilled out in crates: your haulers collect them once the enemy has gone, unless the raiders carry them off first.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
 }
@@ -9330,7 +9330,7 @@ function fuelBlast(x, y, kind, full, owner) {
     b.lastHit = S.time;
     if (b.armor > 0) continue;
     if (b.built && BDEFS[b.type].mil) { b.armor = 1; continue; }
-    postMsg(b.owner, `An explosion wrecked your ${BDEFS[b.type].name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `An explosion destroyed your ${BDEFS[b.type].name}!`, b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
   if (typeof blastPipes === 'function') blastPipes(x, y, r);
@@ -11637,8 +11637,8 @@ function rocketHit(b, dmg, by) {
   if (by >= 0) (S.players[b.owner].hitBy = S.players[b.owner].hitBy || {})[by] = S.time;
   if (captureOnly(b)) { const f = missileFloor(b); if (b.armor < f) b.armor = Math.min(f, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } } // (held at its floor; its owner still hears of the shelling)
   else if (b.armor <= 0) {
-    postMsg(by, `Your artillery wrecked the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy artillery wrecked your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(by, `Your artillery destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
+    postMsg(b.owner, `Enemy artillery destroyed your ${def.name}!`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;
@@ -13686,8 +13686,8 @@ function missileImpact(m) {
     b.lastHit = S.time;
     hitByNow(b.owner, m.owner);
     if (b.armor <= 0 && !captureOnly(b)) {
-      postMsg(m.owner, `Your missile wrecked the enemy ${name}.`, b.x, b.y, 'good');
-      postMsg(b.owner, `A missile wrecked your ${name}!`, b.x, b.y, 'lost');
+      postMsg(m.owner, `Your missile destroyed the enemy ${name}.`, b.x, b.y, 'good');
+      postMsg(b.owner, `A missile destroyed your ${name}!`, b.x, b.y, 'lost');
       fortTaken(b, m.owner);
       destroyBuilding(b, true);
     } else {
@@ -13704,7 +13704,7 @@ function missileImpact(m) {
     e.lastHit = S.time;
     hitByNow(e.owner, m.owner);
     if (e.armor <= 0 && !captureOnly(e)) {
-      postMsg(e.owner, `The blast wrecked your ${BDEFS[e.type].name}!`, e.x, e.y, 'lost');
+      postMsg(e.owner, `The blast destroyed your ${BDEFS[e.type].name}!`, e.x, e.y, 'lost');
       fortTaken(e, m.owner);
       destroyBuilding(e, true);
     } else if (captureOnly(e) && e.armor <= missileFloor(e)) {
@@ -15722,7 +15722,7 @@ function damFloodReach(d, reach, ch, changed) {
     if (ch.has(t)) { const to = nearestTile(t, (v) => walkable(v) && !ch.has(v) && !S.bAt[v] && S.terrain[v] === T_GROUND && !(fl.has(v) && fl.get(v) >= d.fi)); if (to >= 0) moveOff(u, to, DAM.botHit); else damageBot(u, DAM.botHit, undefined, undefined, true); }
     else { damageBot(u, DAM.botHit, undefined, undefined, true); if (!u.dead && !isArmy(u)) dropPath(u); }
   }
-  for (const [p, n] of lost) postMsg(p, `The flood wrecked ${n} of your building${n === 1 ? '' : 's'}.`, d.x0, d.y0, 'lost');
+  for (const [p, n] of lost) postMsg(p, `The flood destroyed ${n} of your building${n === 1 ? '' : 's'}.`, d.x0, d.y0, 'lost');
   for (const [p, n] of swept) postMsg(p, `The flood swept ${n} of your robot${n === 1 ? '' : 's'} off their feet.`, d.x0, d.y0, 'bad');
 }
 /** Tiles `changed` (a Set) by a flood or a draining lake: the map's areas again, routes over them dropped, redrawn. */
@@ -17359,7 +17359,7 @@ function critterBite(u, foe) {
     if (foe.owner >= 0 && S.players[foe.owner]) { const R = S.players[foe.owner].raided || (S.players[foe.owner].raided = {}); R.x = foe.x + 0.5; R.y = foe.y + 0.5; R.t = S.time; }
     if (!foe.built) {
       foe.armor -= bt.bite;
-      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur wrecked your ${BDEFS[foe.type].name} construction site!`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); }
+      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur destroyed your ${BDEFS[foe.type].name} construction site!`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); }
     } else if (BDEFS[foe.type].barrier) {
       // A Wall or Gate holds them up a while, but a Brute breaks through in the end.
       foe.armor -= bt.bite * WILD.wallBite;
@@ -17598,8 +17598,8 @@ function clearNest(b, by) {
   if (b.type === 'mound') {
     // The Deep's mound: every other nest in the Hollow falls back to its first level (and starts growing again).
     for (const e of S.buildings) if (!e.dead && e !== b && BDEFS[e.type].wild && !BDEFS[e.type].burrow) { e.level = 1; e.born = S.time; }
-    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === by ? `The Deep's mound is wrecked!${n ? ` Its hoard of ${n} goods spilled out for your warbots.` : ''} Every nest in the Hollow falls back to its first level.${back}`
-      : 'The Deep\'s mound has been wrecked: every nest in the Hollow falls back to its first level.', b.x, b.y, P.id === by ? 'good' : 'info');
+    for (const P of S.players) if (!P.absent) postMsg(P.id, P.id === by ? `The Deep's mound is destroyed!${n ? ` Its hoard of ${n} goods spilled out for your warbots.` : ''} Every nest in the Hollow falls back to its first level.${back}`
+      : 'The Deep\'s mound has been destroyed: every nest in the Hollow falls back to its first level.', b.x, b.y, P.id === by ? 'good' : 'info');
   } else postMsg(by, `Nest cleared!${n ? ` ${n} goods spilled out: your warbots carry them home, one each.` : ''} The land around it is free to build on.${back}`, b.x, b.y, 'good');
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: '#c77dff', r: 2.4 });
   if (isMe(by)) sfx('capture');
@@ -19727,7 +19727,7 @@ function collapseExit(b, by) {
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: WILD_COLOR, r: 1.4 });
   if (by >= 0 && S.players[by]) {
     S.players[by].stats.collapsed = (S.players[by].stats.collapsed || 0) + 1;
-    postMsg(by, `Tunnel exit collapsed! It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Wreck its nest and the whole network dies back.`, b.x, b.y, 'good');
+    postMsg(by, `Tunnel exit collapsed! It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Destroy its nest and the whole network dies back.`, b.x, b.y, 'good');
   }
   if (isMe(by)) sfx('capture');
   destroyBuilding(b, false);
@@ -22076,7 +22076,7 @@ function railHit(u, v) {
     const P = S.players[p];
     if (!P || S.time - (P.railHitMsg || -999) < 20) continue;
     P.railHitMsg = S.time;
-    postMsg(p, p === u.owner ? `A Freight Train hit ${aOrAn(name)} on the track: it was wrecked${u.dead ? ', and so was the train' : ' and the train is damaged'}. Keep robots off the track: cross at level crossings.`
+    postMsg(p, p === u.owner ? `A Freight Train hit ${aOrAn(name)} on the track: it was destroyed${u.dead ? ', and so was the train' : ' and the train is damaged'}. Keep robots off the track: cross at level crossings.`
       : `A Freight Train ran over your ${name} on its track.`, Math.floor(x), Math.floor(y), 'bad');
   }
 }
@@ -25903,7 +25903,7 @@ function updateLance(b, dt) {
     return;
   }
   if (!lanceStillPowered(b)) {
-    lanceStop(b, b.lSrc === 'reactor' ? 'The Lance lost its Reactor: the charge is gone.' : 'The Lance lost its power (its Generators are wrecked or out of Fuel): the charge is gone.');
+    lanceStop(b, b.lSrc === 'reactor' ? 'The Lance lost its Reactor: the charge is gone.' : 'The Lance lost its power (its Generators are destroyed or out of Fuel): the charge is gone.');
     b.status = 'Charge lost: no power';
     return;
   }
@@ -27247,7 +27247,7 @@ function updateGup(b, dt) {
     postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Great Uplink: drive them off! Its clock is running back.`, c.x, c.y, 'bad');
     postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Great Uplink: its clock is running back.`, c.x, c.y, 'good');
   }
-  if (!pow && b.gPow && !jam) postMsg(b.owner, 'Your Great Uplink lost its power (its Generators are wrecked or out of Fuel): its clock is running back.', c.x, c.y, 'bad');
+  if (!pow && b.gPow && !jam) postMsg(b.owner, 'Your Great Uplink lost its power (its Generators are destroyed or out of Fuel): its clock is running back.', c.x, c.y, 'bad');
   b.gJam = jam; b.gPow = pow;
   if (jam || !pow) {
     b.gT = Math.max(0, (b.gT || 0) - dt * GUP.back);
@@ -27412,7 +27412,7 @@ function updateSunder(b, dt) {
     return;
   }
   if (!sunderStillPowered(b)) {
-    sunderStop(b, b.sSrc === 'reactor' ? 'The Sundering Ray lost its Reactor: the blow is lost.' : 'The Sundering Ray lost its power (its Generators are wrecked or out of Fuel): the blow is lost.');
+    sunderStop(b, b.sSrc === 'reactor' ? 'The Sundering Ray lost its Reactor: the blow is lost.' : 'The Sundering Ray lost its power (its Generators are destroyed or out of Fuel): the blow is lost.');
     b.status = 'Blow lost: no power';
     return;
   }
@@ -29206,7 +29206,7 @@ function hordeMawDown(b, by) {
   for (const e of S.buildings) if (!e.dead && e.type === 'burrow' && e.nest === b.id) { addFx('dust', e.x + 0.5, e.y + 0.5, { r: 1.2 }); destroyBuilding(e, false); }
   destroyBuilding(b, true);
   if (H && S.winner < 0) { H.won = 'maw'; H.q.length = 0; delete H.over; S.winner = by >= 0 && hordeCols().includes(by) ? by : H.p; S.endHow = 'horde'; }
-  if (H) hordeSay('The Maw is wrecked! Its mouths cave in, and the waves are over.', b.x, b.y, 'good'); else postMsg(by, 'The Maw is wrecked! Its mouths cave in, and the waves are over.', b.x, b.y, 'good');
+  if (H) hordeSay('The Maw is destroyed! Its mouths cave in, and the waves are over.', b.x, b.y, 'good'); else postMsg(by, 'The Maw is destroyed! Its mouths cave in, and the waves are over.', b.x, b.y, 'good');
   if (isMe(by)) sfx('capture');
 }
 
@@ -29636,7 +29636,7 @@ function orderTow(owner, u, rid) {
   const r = rockById(rid);
   if (!r || r.gone) return 'That asteroid is gone.';
   if (r.k === 'plain') return 'A plain rock holds nothing worth towing: pick an Ore or Crystal one.';
-  if (r.k === 'junk') return 'Loose debris: too many shards, too small to tow. Pick a salvage wreck.';
+  if (r.k === 'junk') return 'Loose debris: too many shards, too small to tow. Pick a piece of salvage.';
   if (r.tow || S.bots.some((v) => !v.dead && v.mission && v.mission.kind === 'tow' && v.mission.rock === r.id)) return 'Another Shuttle is already after that asteroid.';
   u.mission = { kind: 'tow', rock: r.id, phase: 'load', since: S.time - SPACE.load + 0.5 };
   return '';
@@ -29900,8 +29900,8 @@ function laserHit(b, dmg, by) {
   hitByNow(b.owner, by);
   if (captureOnly(b)) { const f = missileFloor(b); if (b.armor < f) b.armor = Math.min(f, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } return; }
   if (b.armor <= 0) {
-    postMsg(by, `Your Gunships wrecked the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy Gunships wrecked your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(by, `Your Gunships destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
+    postMsg(b.owner, `Enemy Gunships destroyed your ${def.name}!`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;
@@ -30157,7 +30157,7 @@ function salvageIn(r, b, u) {
   const c = bCentre(b);
   blastFx(c.x, c.y, 0.4, { small: true });
   addFx('ring', c.x, c.y, { color: '#ffcf7a', r: 1.2 });
-  postMsg(u.owner, `A Shuttle towed in a salvage wreck: the Launch Pad broke it down for ${costText(G)}.`, b.x, b.y, 'good');
+  postMsg(u.owner, `A Shuttle towed in salvage: the Launch Pad broke it down for ${costText(G)}.`, b.x, b.y, 'good');
   r.tow = 0; r.gone = S.time; r.amt = 0;
 }
 
@@ -31099,8 +31099,8 @@ function lineBld(b, dmg, by) {
   hitByNow(b.owner, by);
   if (captureOnly(b)) { const fl = missileFloor(b); if (b.armor < fl) b.armor = Math.min(fl, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } return; }
   if (b.armor <= 0) {
-    postMsg(by, `Your Line Ships wrecked the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy Line Ships wrecked your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(by, `Your Line Ships destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
+    postMsg(b.owner, `Enemy Line Ships destroyed your ${def.name}!`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;

@@ -48,11 +48,11 @@ const LANDMARKS = {
     does: 'A neutral Trade Post: dock a Trade Terminal beside it.' },
   market: { name: 'Spring Market', post: true, line: 'The Steamwells\' Trade Post, between the warm pools. Steam drifts across the pad.',
     does: 'A neutral Trade Post: dock a Trade Terminal beside it.' },
-  kestrel: { name: 'The wreck of the Kestrel', ship: 'Kestrel', wreck: 'kestrel', line: 'A cargo lander that came down in the Blackwater mud and never lifted again. Half of it is under the reeds.',
+  kestrel: { name: 'The downed Kestrel', ship: 'Kestrel', wreck: 'kestrel', line: 'A cargo lander that came down in the Blackwater mud and never lifted again. Half of it is under the reeds.',
     does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
-  survey: { name: 'The wreck of the Ninth Survey', ship: 'Ninth Survey', wreck: 'survey', line: 'An Accord survey craft, down in the ash. Its antennas still point at the sky.',
+  survey: { name: 'The downed Ninth Survey', ship: 'Ninth Survey', wreck: 'survey', line: 'An Accord survey craft, down in the ash. Its antennas still point at the sky.',
     does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
-  halvard: { name: 'The wreck of the Halvard', ship: 'Halvard', wreck: 'halvard', line: 'A relay tender, nose-down among the red-gold trees. The leaves have filled its cargo bay.',
+  halvard: { name: 'The downed Halvard', ship: 'Halvard', wreck: 'halvard', line: 'A relay tender, nose-down among the red-gold trees. The leaves have filled its cargo bay.',
     does: 'Hold a robot of yours at its hatch for 20 seconds to recover its log (once a run).' },
   crater: { name: 'Silent Crater', line: 'A wide old crater on Argos. Nothing moves in it and nothing sounds; the robots log it as quiet ground.',
     does: 'Its floor is open ground robots cross; nothing is built on it, and its central peak blocks the way.' },
@@ -306,7 +306,7 @@ function lmTick(dt) {
       L.hold = here ? L.hold + dt : 0;
       if (L.hold >= LM_WRECK_HOLD) {
         L.got = 1; L.hold = 0;
-        postMsg(0, `${LANDMARKS[L.id].ship}: log recovered. Tap the wreck to read it.`, L.x, L.y, 'narr');
+        postMsg(0, `${LANDMARKS[L.id].ship}: log recovered. Tap the ship to read it.`, L.x, L.y, 'narr');
       }
     }
   }

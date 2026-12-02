@@ -54,7 +54,7 @@ const BIOMES = {
   savanna: { name: 'The Long Grass', kind: 'Savanna', region: 'the Long Grass', plants: 0.12, desc: 'Golden grassland with umbrella acacias, baobabs and termite mounds; now and then dust devils.' },
   swamp: { name: 'Blackwater', kind: 'Swamp', region: 'Blackwater', plants: 0.38, groves: true, desc: 'Dark mud, stands of cypress and mangrove, reeds and duckweed; now and then a thick fog, with fireflies at night.' },
   volcanic: { name: 'Cinderlands', kind: 'Volcanic ashlands', region: 'Cinderlands', plants: 0.1, desc: 'Black basalt and ash, charred trees and fumaroles, lakes of lava that glow at night; now and then ash and embers fall.' },
-  lunar: { name: 'Argos', kind: 'Lunar: the moon', region: 'Argos, the moon', plants: 0.12, weights: [1, 1, 1, 1, 1, 0.12], silent: true, desc: 'Grey regolith pocked with craters, frozen cryo-ice pools and the odd wreck of an old probe; now and then ring dust streaks overhead. No Murmur live here.' },
+  lunar: { name: 'Argos', kind: 'Lunar: the moon', region: 'Argos, the moon', plants: 0.12, weights: [1, 1, 1, 1, 1, 0.12], silent: true, desc: 'Grey regolith pocked with craters, frozen cryo-ice pools and the odd crashed probe; now and then ring dust streaks overhead. No Murmur live here.' },
   alien: { name: 'The Bloom', kind: 'Alien bloom', region: 'the Bloom', plants: 0.3, desc: 'Violet moss and strange growths that glow after dark, beside pink lakes; now and then an aurora.' },
   springs: { name: 'Steamwells', kind: 'Geothermal basin', region: 'Steamwells', plants: 0.13, weights: [1, 0.85, 0.63, 0.34, 1.15, 0.46],
     desc: 'Turquoise and amber hot springs on sulfur-stained limestone terraces. Steam drifts off the vents, and geysers break the surface.' },
@@ -1079,7 +1079,7 @@ const SHAPE_PRESETS = [
   // reservoir behind a dam over that colony's valley (damShape in world.js, the rules in sim.js, the look in js/dam.js).
   // Two colonies face each other across the high ground; three or four sit round it, each with its own lake and dam.
   { name: 'The Dam', group: 'heights', blurb: 'A high shelf in the middle holds a reservoir over each colony\'s valley, behind an old dam. Demolish a rival\'s dam and its lake floods their valley; guard yours.', w: 1, h: 1.25, dam: true, flat: true, players: 4,
-    tip: 'The Dam: the high shelf in front of you holds a reservoir behind an old dam, and your valley lies below it. Tap a dam to see its strength: Demolish it (D) and your armed robots within reach of it shoot it; Shore it up (U) and your free Workers mend it. Breached, the lake floods the valley below: robots are swept and hurt, buildings in the flood take damage (those in the river\'s path are wrecked), roads there wash out, and a shallow river stays. Guard your dam from the shelf and the gorge below it; two ramps by each dam lead up.',
+    tip: 'The Dam: the high shelf in front of you holds a reservoir behind an old dam, and your valley lies below it. Tap a dam to see its strength: Demolish it (D) and your armed robots within reach of it shoot it; Shore it up (U) and your free Workers mend it. Breached, the lake floods the valley below: robots are swept and hurt, buildings in the flood take damage (those in the river\'s path are destroyed), roads there wash out, and a shallow river stays. Guard your dam from the shelf and the gorge below it; two ramps by each dam lead up.',
     quadTip: 'The Dam: a colony on each side of the high ground, each valley below its own reservoir and dam. The shelf in front of you holds yours; your rivals\' dams are across the high ground, each over their valley. Tap a dam: Demolish it (D) and your armed robots within reach shoot it; Shore it up (U) and your free Workers mend it. Breached, its lake floods the valley below it.' },
   // The Ring (the owner's idea, Nov 2026): out in space among the Ring's big asteroids (ringMap in world.js, the backdrop in
   // js/ring.js). Two colonies only. Argos's look and rules whatever the Biome setting (the biome is forced to Lunar), no
@@ -1101,8 +1101,8 @@ const SHAPE_PRESETS = [
   // The Graveyard (space expansion, phase 2: the owner's design, Nov 2026): a wreck field of dead Accord ships adrift in space
   // (graveMap in world.js, GRAVE in defs.js, the rules in sim.js, the look in js/grave.js; the backdrop is The Ring's). Two
   // colonies, each on a home hulk; salvage towed in by Shuttle is the economy, and the Arbiter in the middle is the prize.
-  { name: 'The Graveyard', group: 'heights', noMurmur: true, blurb: 'A wreck field of dead Accord ships adrift in space: a home hulk each, more hulks to land on, and the Arbiter, an old arbitration relay ship, in the middle. Shuttles tow salvage in for Alloy and Chips.', w: 1.45, h: 1.45, graveyard: true, flat: true,
-    tip: 'The Graveyard: your colony stands on the hulk of a dead Accord ship. Past your starter fields there is little Ore or Crystal: build a Launch Pad and a Shuttle, and tow the drifting salvage in (tap a wreck, Tow it home), where the pad breaks it down for Alloy and Chips. The Arbiter, the relay ship in the middle, is the prize: hold it (your land over its relay) and it sends you salvage. Land a Drop Outpost by Shuttle, or span the gaps with Viaducts. Debris lanes clip craft that fly through them.' },
+  { name: 'The Graveyard', group: 'heights', noMurmur: true, blurb: 'A graveyard of dead Accord ships adrift in space: a home hulk each, more hulks to land on, and the Arbiter, an old arbitration relay ship, in the middle. Shuttles tow salvage in for Alloy and Chips.', w: 1.45, h: 1.45, graveyard: true, flat: true,
+    tip: 'The Graveyard: your colony stands on the hulk of a dead Accord ship. Past your starter fields there is little Ore or Crystal: build a Launch Pad and a Shuttle, and tow the drifting salvage in (tap a piece of salvage, Tow it home), where the pad breaks it down for Alloy and Chips. The Arbiter, the relay ship in the middle, is the prize: hold it (your land over its relay) and it sends you salvage. Land a Drop Outpost by Shuttle, or span the gaps with Viaducts. Debris lanes clip craft that fly through them.' },
   // The Void Fleet (space expansion, phase 3: the owner's design, Nov 2026): open void between two home stations, a few small
   // rocks and derelicts (voidMap in world.js, VFLEET in defs.js; the capital ships: CAPITAL, the rules in sim.js, the look in
   // js/fleet.js). Two colonies, each with a Flagship (a Carrier's tender): lose it and you lose the game.
@@ -1394,7 +1394,7 @@ const RING = { gap: [3.5, 6], mul: 1.25, oil: { home: 3, rock: 1, mid: 2 }, ston
  */
 /**
  * The Graveyard (SHAPE_PRESETS graveyard: graveMap in world.js, the rules in sim.js (graveTick), the look in js/grave.js).
- * A wreck field of dead Accord ships adrift in space, the space between them `T_CHASM` (voidTile), drawn over The Ring's
+ * A graveyard of dead Accord ships adrift in space, the space between them `T_CHASM` (voidTile), drawn over The Ring's
  * backdrop. Two colonies, each on a home hulk (a wrecked ship's flat deck: player 0's at the bottom right, its twin at the top
  * left); the rest is laid out on player 0's half and turned onto the other, every tile to its twin:
  *   home    the home hulk: `hh` of the map's height tall and `hw` of its width wide (with least and most, in tiles)
@@ -1525,7 +1525,7 @@ const VICTORY = {
 };
 const VICTORY_ORDER = ['capture', 'domination', 'uplinks'];
 /** On The Graveyard the Uplinks choice is Hold the Arbiter: the Arbiter is the one Uplink (placeUplinks; the same clock). */
-const GRAVE_VICTORY = { name: 'The Arbiter', info: 'The Arbiter: the old relay ship in the middle of the wreck field is the one Uplink. It is yours while your land covers its relay. Once it comes online, 8 minutes in, hold it for a total of 5 minutes to win.',
+const GRAVE_VICTORY = { name: 'The Arbiter', info: 'The Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink. It is yours while your land covers its relay. Once it comes online, 8 minutes in, hold it for a total of 5 minutes to win.',
   note: 'Win by holding the Arbiter, the relay ship in the middle (yours while your land covers its relay), for 5 minutes in all, once it comes online 8 minutes in.' };
 /**
  * Uplinks: neutral relay towers (see placeUplinks). Each is held by the colony whose land it stands in, and is
@@ -2037,7 +2037,7 @@ const BDEFS = {
   },
   // Defences that work alongside the Pulse Turret (see BUNKER, and `disrupt` and `mortar` below).
   bunker: {
-    name: 'Bunker', desc: 'A concrete pillbox for 2 warbots. From behind its walls they shoot enemy robots within 3½ tiles with their own Ammo (it keeps a little to reload them) and recharge, and nothing can shoot them back until the Bunker falls. It claims no land, so it can go anywhere in your territory: on a wall line, beside a Gate, at a bridgehead. Shot down, it\'s wrecked and its warbots walk out.',
+    name: 'Bunker', desc: 'A concrete pillbox for 2 warbots. From behind its walls they shoot enemy robots within 3½ tiles with their own Ammo (it keeps a little to reload them) and recharge, and nothing can shoot them back until the Bunker falls. It claims no land, so it can go anywhere in your territory: on a wall line, beside a Gate, at a bridgehead. Shot down, it\'s destroyed and its warbots walk out.',
     cost: { cement: 6, alloy: 2 }, mil: true, bunker: true, terr: 0, garrison: 2, armor: 40, buildTime: 14, ammoStock: 4, range: 3.5, war: true,
   },
   disruptor: {
@@ -2074,7 +2074,7 @@ const BDEFS = {
   // Everything else a garrison does it does: rally point, Station here, keep N, supply orders (GARRISON_KEEP), recharge
   // and reload inside. See landFort for what holds land.
   barracks: {
-    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s wrecked, not captured, and everyone inside walks out. Its vehicle bay builds Troop Carriers (up to three) that drive your Army Groups on long marches.',
+    name: 'Barracks', desc: 'An open-sided rack yard where your army waits: up to 25 warbots (and Bulwarks, Torches, Arc Casters, Railgunners and the rest of your army) dock in its racks to recharge and reload. It has no guns and claims no land, so it can go anywhere inside your border: close behind the front, where an attack gathers. Its warbots come out to meet enemies that come near, like an Outpost\'s. It keeps a little Ammo for them, and takes Supply orders. Lightly built: if it falls it\'s destroyed, not captured, and everyone inside walks out. Its vehicle bay builds Troop Carriers (up to three) that drive your Army Groups on long marches.',
     cost: { cement: 6, fiber: 2 }, mil: true, barracks: true, terr: 0, garrison: 25, armor: 20, buildTime: 10, ammoStock: 8, war: true, yard: ['carrier'],
   },
   kiln: {
@@ -2103,7 +2103,7 @@ const BDEFS = {
   },
   silo: {
     name: 'Missile Silo',
-    desc: 'Fires Missiles from a Missile Factory at rival buildings far away. A hit wrecks most buildings outright, Outposts and Bunkers included, and damages the buildings and bots around it; a Command Base or Keep it only knocks down, so warbots can capture it. Holds two Missiles.',
+    desc: 'Fires Missiles from a Missile Factory at rival buildings far away. A hit destroys most buildings outright, Outposts and Bunkers included, and damages the buildings and bots around it; a Command Base or Keep it only knocks down, so warbots can capture it. Holds two Missiles.',
     cost: { cement: 5, alloy: 4, chip: 2 }, ammo: 'warhead', ammoCap: 2,
     missile: { range: 22, reload: 60, damage: 24, splash: 2.2, splashDamage: 5, botDamage: 9 }, armor: 14, buildTime: 16, war: true,
   },
@@ -2270,7 +2270,7 @@ const BDEFS = {
   // square of foot x foot tiles from its own tile, east and south: footTiles).
   lance: {
     name: 'Lance of Corvane', short: 'Lance',
-    desc: 'A planet-scale laser cannon: a long barrel on a turntable in a 3 by 3 gun pit. Tap Aim on its panel, then any spot on the map: it charges for 90 seconds (your colony\'s lights dim and its factories slow by a third, a glow climbs the barrel and everyone hears it), then fires a beam in a straight line from the gun through that spot right across the map. Everything its 2-tile core touches is destroyed, whoever it belongs to: buildings (a Command Base or Keep only drops to its floor, as with Missiles), robots, Walls; a tile either side is scorched (half armor or health, nothing destroyed); water boils to steam and the ground is scarred by a trench that fades over a few minutes. It fires only with power: 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it charges) or a Nuclear Reactor with 2 Uranium (or 1 Enriched Uranium) in it. Wreck its power and the charge is lost. A dust storm holds the shot; a Shield Dome on the line takes it. 4 minutes to reload. One per colony. Not in the Hollow.',
+    desc: 'A planet-scale laser cannon: a long barrel on a turntable in a 3 by 3 gun pit. Tap Aim on its panel, then any spot on the map: it charges for 90 seconds (your colony\'s lights dim and its factories slow by a third, a glow climbs the barrel and everyone hears it), then fires a beam in a straight line from the gun through that spot right across the map. Everything its 2-tile core touches is destroyed, whoever it belongs to: buildings (a Command Base or Keep only drops to its floor, as with Missiles), robots, Walls; a tile either side is scorched (half armor or health, nothing destroyed); water boils to steam and the ground is scarred by a trench that fades over a few minutes. It fires only with power: 2 Generators with Fuel within 4 tiles (they burn Fuel fast while it charges) or a Nuclear Reactor with 2 Uranium (or 1 Enriched Uranium) in it. Destroy its power and the charge is lost. A dust storm holds the shot; a Shield Dome on the line takes it. 4 minutes to reload. One per colony. Not in the Hollow.',
     cost: { cement: 40, alloy: 30, chip: 15, crystal: 10 }, lance: true, mega: true, foot: 3, armor: 70, buildTime: 160, war: true,
   },
   dome: {
@@ -2290,7 +2290,7 @@ const BDEFS = {
   },
   lift: {
     name: 'Orbital Lift', short: 'Lift',
-    desc: 'A space elevator: a 3 by 3 anchor pad and a lit cable up to your Carrier in orbit. As you place it, press R to turn its fall line (half the map\'s width, shown on the map), which must not cross another colony\'s land. On its panel, Call down a climber with one of four loads: a Security detail (6 Warbots, 2 Bulwarks), a Work crew (6 Workers, 2 Freight Trucks), 30 Alloy or 18 Chips. It takes 45 seconds and every colony hears it coming; then 6 minutes before the next. The Carrier holds 6 drops. Restock the Carrier: tick goods to send up (Haulers bring what you hold beyond the reserve you set); every 30 that go up put a drop back and make the next drop half again bigger (up to double). Each climb burns 2 Fuel from a Generator within 4 tiles. If an enemy destroys it, the cable comes down along its fall line, crushing what lies there and leaving wreckage Haulers cut up for Alloy. One per colony. Not in the Hollow; on Argos it falls slowly.',
+    desc: 'A space elevator: a 3 by 3 anchor pad and a lit cable up to your Carrier in orbit. As you place it, press R to turn its fall line (half the map\'s width, shown on the map), which must not cross another colony\'s land. On its panel, Call down a climber with one of four loads: a Security detail (6 Warbots, 2 Bulwarks), a Work crew (6 Workers, 2 Freight Trucks), 30 Alloy or 18 Chips. It takes 45 seconds and every colony hears it coming; then 6 minutes before the next. The Carrier holds 6 drops. Restock the Carrier: tick goods to send up (Haulers bring what you hold beyond the reserve you set); every 30 that go up put a drop back and make the next drop half again bigger (up to double). Each climb burns 2 Fuel from a Generator within 4 tiles. If an enemy destroys it, the cable comes down along its fall line, crushing what lies there and leaving debris Haulers cut up for Alloy. One per colony. Not in the Hollow; on Argos it falls slowly.',
     cost: { cement: 60, alloy: 44, chip: 26, crystal: 20 }, lift: true, mega: true, foot: 3, armor: 90, buildTime: 220,
   },
   gup: {
@@ -2334,17 +2334,17 @@ const BDEFS = {
   },
   // A Murmur tunnel exit (see MURMUR): opens along a nest's tunnels at night; warbots collapse it.
   burrow: {
-    name: 'Tunnel Exit', desc: 'A Murmur tunnel exit: heaved earth over a hole into the network the nest has dug. At night packs come up through it to raid every colony near it (bots, buildings full of charge, roads), and at dawn they go back down. Send warbots to collapse it: it stays shut for a while (15 minutes). Wreck the nest it belongs to and its whole network dies back.',
+    name: 'Tunnel Exit', desc: 'A Murmur tunnel exit: heaved earth over a hole into the network the nest has dug. At night packs come up through it to raid every colony near it (bots, buildings full of charge, roads), and at dawn they go back down. Send warbots to collapse it: it stays shut for a while (15 minutes). Destroy the nest it belongs to and its whole network dies back.',
     cost: {}, wild: true, burrow: true, armor: 30, buildTime: 1,
   },
   // The Hollow: the Deep's mound at the middle of the cathedral (HOLLOW.deep), the biggest nest of all.
   mound: {
-    name: 'The Deep\'s Mound', desc: 'The largest Murmur nest of all, in the middle of the Hollow: somewhere inside it is the Deep, the heart of every nest down here. Heavily armored and full grown from the start, with the most on guard; its tunnels spread like any nest\'s. As it cracks, it sends out more defenders in faster waves. A brighter pulse and deeper rumble warn of the stronger waves. Wreck it with warbots and its hoard spills out, and every other nest in the Hollow falls back to its first level.',
+    name: 'The Deep\'s Mound', desc: 'The largest Murmur nest of all, in the middle of the Hollow: somewhere inside it is the Deep, the heart of every nest down here. Heavily armored and full grown from the start, with the most on guard; its tunnels spread like any nest\'s. As it cracks, it sends out more defenders in faster waves. A brighter pulse and deeper rumble warn of the stronger waves. Destroy it with warbots and its hoard spills out, and every other nest in the Hollow falls back to its first level.',
     cost: {}, wild: true, armor: 160, buildTime: 1,
   },
   // Horde mode (HORDE): the Maw at the far end of Long haul, the waves' nest, with its tunnel mouths round it.
   maw: {
-    name: 'The Maw', desc: 'A great Murmur mound at the far end of the planet, ringed by huge tunnel mouths: every wave in Horde comes up out of it and marches down the map at you. Heavily armored and well guarded, and as it cracks it spits out more defenders. Wreck it with an army (or a megastructure) and the waves end: you win.',
+    name: 'The Maw', desc: 'A great Murmur mound at the far end of the planet, ringed by huge tunnel mouths: every wave in Horde comes up out of it and marches down the map at you. Heavily armored and well guarded, and as it cracks it spits out more defenders. Destroy it with an army (or a megastructure) and the waves end: you win.',
     cost: {}, wild: true, armor: 600, buildTime: 1,
   },
   depot: {
@@ -2566,7 +2566,7 @@ const PERSONALITIES = {
     name: 'Salvager', plain: 'raider', noun: 'a Salvager', desc: 'sends small bands of warbots to cut your supply lines, again and again',
     tag: 'raids your roads, again and again',
     quote: 'Nothing\'s coming from home. Everything on the road is supply.',
-    play: 'Hits convoys, not cities. Its army grows early and fast, and from about 5 minutes in (at Colonist level) it sends three warbots at your busiest unguarded road every minute or two, keeping none back: they shoot up Haulers and trucks, tear up the road and wreck what stands beside it. It attacks in force too, once it outnumbers what guards a target, with only two turrets and seldom a Wall at home. Its army runs on fast Skirmishers.',
+    play: 'Hits convoys, not cities. Its army grows early and fast, and from about 5 minutes in (at Colonist level) it sends three warbots at your busiest unguarded road every minute or two, keeping none back: they shoot up Haulers and trucks, tear up the road and destroy what stands beside it. It attacks in force too, once it outnumbers what guards a target, with only two turrets and seldom a Wall at home. Its army runs on fast Skirmishers.',
     weak: 'A thin home guard. Guard your roads with Outposts, turrets and warbots on rally flags (massed warbots beat Skirmishers); while its bands are out, its base is open.',
     voice: {
       attack: ['Nice convoy. Shame about the escort.', 'Nothing\'s coming from home. Everything on the road is supply.',

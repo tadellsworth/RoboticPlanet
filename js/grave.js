@@ -205,7 +205,7 @@ function openArbSheet() {
   const A = S.grave, held = arbHolder(), who = held >= 0 ? (held === ME ? 'yours' : playerName(held)) : A.jam ? 'jammed: no one holds it' : 'derelict: no one holds it';
   const up = S.victory === 'uplinks' && S.uplinks && S.uplinks[0] && S.uplinks[0].arb;
   openSheet('space', 2000, `<div class="sheet-title"><div><h3>The Arbiter</h3><div class="owner">${held >= 0 ? `<span class="dot" style="background:${PLAYER_COLORS[held]}"></span> ` : ''}${who}</div></div></div>
-    <p class="desc">An old Accord arbitration relay ship, dead in the middle of the wreck field. Its relay carried the Accord's rulings between the Uplinks and home; its beacon still answers. Held, it sends its holder salvage: ${costText(GRAVE.arb.haul)} into the Command Base every ${GRAVE.arb.every} s.</p>
+    <p class="desc">An old Accord arbitration relay ship, dead in the middle of the Graveyard. Its relay carried the Accord's rulings between the Uplinks and home; its beacon still answers. Held, it sends its holder salvage: ${costText(GRAVE.arb.haul)} into the Command Base every ${GRAVE.arb.every} s.</p>
     <p class="hint">The colony with the most land over its relay holds it: build an Outpost on its deck beside the relay, or land a Drop Outpost there by Shuttle. Another colony's armed robots within ${GRAVE.arb.jam} tiles of the relay jam it: then no one holds it.${up ? ` <b>Hold the Arbiter</b>: once it comes online, ${UPLINK.online / 60} minutes in, holding it for ${UPLINK.hold / 60} minutes in all wins.` : ''}</p>
     <div class="kv"><span>Sent so far</span><span>${A.paid || 0} hauls</span></div>`);
 }

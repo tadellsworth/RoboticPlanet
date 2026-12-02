@@ -677,7 +677,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   Nov 29 2026): a click on the pad opens the pad and the same spot again the Dropship; Shift-click on the pad adds it to the
   selection (its panel would cover the map for a second click); a box takes it with Shift, or round the pad with nothing
   else of yours in it (a box round army and base leaves it out, or a right-click would load six aboard and leave the rest). **Fetching** (the owner, Nov 29 2026; `orderFetch`, `fetchGround`, `fetchable`): when none of the robots picked
-  can walk to its pad (army robots out in the field on other ground: a band stranded on a far wreck), the same order sends it out
+  can walk to its pad (army robots out in the field on other ground: a band stranded on a far hulk), the same order sends it out
   for them: `u.mission.kind` 'fetch' (`ids`, `px`/`py` the landing tile beside the most of them on one piece of ground, `x`/`y`
   the spot to land them, `home` when its own pad was tapped). It flies straight there, lowers its ramp and plants a flag at its
   foot; the robots walk to it and climb aboard within 2.5 tiles (`ferryWait` with `ferry`, as a squad's), six at most, until
@@ -772,7 +772,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   `SPACE_BUNDLE`), out of `art-*.js` and `tod-*.js`: about 2.8 MB a planet map no longer fetches.
 
 **The Graveyard** (`SHAPE_PRESETS` `graveyard`, under Heights and depths, two players; flat, `noMurmur`; space expansion phase 2, the owner's
-design, Nov 2026) is a wreck field of dead Accord ships adrift in space, from the first fights after the Accord fell. `graveMap` (js/world.js,
+design, Nov 2026) is a field of dead Accord ships adrift in space, from the first fights after the Accord fell. `graveMap` (js/world.js,
 called first by `generateMap`, as `orbitalMap` is) lays it out point-symmetric to the tile, on colony 0's half (the bottom right) turned onto
 the other; 1.45 × 1.45 the size's tiles. `ringShape`, `spaceMap` and `voidTile` are true for it as on The Ring and Orbital platforms (the void is
 `T_CHASM` no one holds; nothing on wings flies; spacecraft and Point-Defence instead), the biome is forced to Lunar (`biomeForced` 'grave'), and
@@ -780,8 +780,8 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
 - **The hulks** (`GRAVE` in js/defs.js): rectangles with their corners cut, each long hull's two ends broken off ragged (a tile or two in, from
   the canonical twin's noise), bites torn from the long edges away from the Command Base and the spans' heads, specks under 14 tiles back to void,
   a few piles of wreckage (`T_ROCK`) away from the rim and the home fields. A **home hulk** each (`GRAVE.home`: `hh` of the height, `hw` of the
-  width), the **Arbiter's hulk** in the middle (`GRAVE.arb`: its own twin, whole, bare), a **bridge wreck** between each home hulk and the Arbiter
-  3 to `GRAVE.gap` (5) tiles of space from both (as the map's height allows: a Viaduct each way) where the map is tall enough (Medium up), and a **far wreck** beside each
+  width), the **Arbiter's hulk** in the middle (`GRAVE.arb`: its own twin, whole, bare), a **bridge hulk** between each home hulk and the Arbiter
+  3 to `GRAVE.gap` (5) tiles of space from both (as the map's height allows: a Viaduct each way) where the map is tall enough (Medium up), and a **far hulk** beside each
   home `GRAVE.farGap` (8) tiles away where it is wide enough. On Small the home hulk lies `gap` from the Arbiter itself. Every rim is kept clear.
 - **Economy.** The home hulk has the standard colony's starter fields (as Orbital's: Ore and Crystal each at least `GRAVE.field` (5) tiles),
   Stalk, fertile soil, three oil fields and Stone topped up to `GRAVE.stone` (600, twice `HOME_STONE`: Cement comes from Stone alone, and

@@ -5247,7 +5247,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (!post) return { ok: false, reason: `A Trade Terminal docks at a neutral Trade Post (gold on the minimap): within ${TRADE_POST.dock} tiles of one. Lay a road out to it.` };
     if (S.buildings.some((b) => !b.dead && b.owner === owner && BDEFS[b.type].terminal && nearPost(b.x, b.y) === post)) return { ok: false, reason: 'You have a Trade Terminal at this Trade Post already: one per post.' };
   }
-  if (def.mil && def.terr > 0 && ringOverRival(owner, i, j, def.terr)) return { ok: false, reason: `Too close to a rival's buildings: its ring (${def.terr} tiles) would cut them off. Capture or wreck the fort that holds them first.` };
+  if (def.mil && def.terr > 0 && ringOverRival(owner, i, j, def.terr)) return { ok: false, reason: `Too close to a rival's buildings: its ring (${def.terr} tiles) would cut them off. Capture or destroy the fort that holds them first.` };
   if (def.keep && S.buildings.some((b) => !b.dead && b.owner === owner && BDEFS[b.type].keep && dist2(b.x, b.y, i, j) < KEEP.spacing * KEEP.spacing)) {
     return { ok: false, reason: `Keeps stand at least ${KEEP.spacing} tiles apart: one of yours is too close.` };
   }
