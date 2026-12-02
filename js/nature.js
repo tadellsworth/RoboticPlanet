@@ -551,7 +551,7 @@ function natureLight(ctx, ox, oy, z, v0, v1) {
   if (!S || !S.settings) return;
   natState();
   const night = fxNight();
-  if (night > 0.02 && natSky() && !R.void) {
+  if (night > 0.02 && natSky() && !R.void && NAT.skyFolded !== R.time) { // (or folded into the ground's grade already: natSkyFlat)
     natNightSky(ctx, ox, oy, z, night);
   }
   natWater(ctx, ox, oy, z, v0, v1, night);
@@ -593,8 +593,8 @@ function natNightSky(ctx, ox, oy, z, night) {
   const gr = g.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
   gr.addColorStop(0, `rgba(${Rg.rgb},${a})`); gr.addColorStop(1, `rgba(${Rg.rgb},${a * 0.35})`);
   g.fillStyle = gr; g.fillRect(0, 0, bw, bh);
-  const cols = NATFX.aurora[biome()];
-  if (cols && !natSaver() && clear > 0.05) {
+  const cols = NATFX.aurora[biome()], aurora = cols && !natSaver() && clear > 0.05;
+  if (aurora) {
     g.lineCap = 'round';
     for (let n = 0; n < 3; n++) {
       const h = hash2(seed, n, 4081), base = (0.15 + 0.32 * n + 0.1 * h) * S.H, ph = h * 9 + T * (0.05 + 0.02 * n);
@@ -614,9 +614,35 @@ function natNightSky(ctx, ox, oy, z, night) {
   }
   ctx.save();
   ctx.globalAlpha = 0.09 * night; // (plain blending, faint: the cheapest way over the whole screen)
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(NAT.buf, 0, 0, R.w, R.h);
+  // (The Ring's light alone is a gradient so gentle that eight pixels apart it differs by a hundredth of a shade: laid
+  // over unsmoothed, the same picture at half the cost without the graphics chip. The aurora's curtains want it smooth.)
+  ctx.imageSmoothingEnabled = !!aurora;
+  ctx.drawImage(NAT.buf, 0, 0, bw / k, bh / k);
   ctx.restore();
+}
+
+/**
+ * The night sky's light on the land as one colour and strength over the whole view ({ rgb: [r, g, b] 0..1, a }), for
+ * todGradeGround to fold into its grade of the ground, or null. Where it's the Ring's light alone (no aurora to draw), its
+ * gradient spans the whole map and changes by a shade or two across a screen, so it's taken as it is at the screen's
+ * middle: laid on in plain blending (natNightSky) straight after the grade, it is the grade's own multiply and add
+ * changed (out = (in × mul + add)(1 - a) + rgb a), and a pass over the whole screen is saved (Dec 2 2026: without the
+ * graphics chip every such pass costs a few ms at 1920 × 1080). natureLight then leaves it out (NAT.skyFolded).
+ */
+function natSkyFlat(ox, oy, z) {
+  NAT.skyFolded = -1;
+  if (!S || !S.settings || R.void || S.cave || !natSky()) return null;
+  const night = fxNight();
+  if (night <= 0.02) return null;
+  natState();
+  const clear = natClear();
+  if (NATFX.aurora[biome()] && !natSaver() && clear > 0.05) return null; // (the aurora's curtains: natNightSky draws the lot)
+  const Rg = natRing(), a = 0.6 * Rg.k * (0.55 + 0.45 * clear), len = Math.max(S.W, S.H) * z * 0.6;
+  // where the screen's middle falls along the gradient (0 at its start, 1 at its end), as natNightSky lays it
+  const gx = Math.cos(Rg.ang) * len, gy = Math.sin(Rg.ang) * len, cx = ox + (S.W / 2) * z, cy = oy + (S.H / 2) * z;
+  const t = clamp(((R.w / 2 - (cx - gx)) * gx + (R.h / 2 - (cy - gy)) * gy) / (2 * (gx * gx + gy * gy) || 1), 0, 1);
+  NAT.skyFolded = R.time;
+  return { rgb: Rg.rgb.split(',').map((v) => +v / 255), a: 0.09 * night * clamp(a * (1 - 0.65 * t), 0, 1) };
 }
 
 /** Is tile t open water that mirrors the sky (not lava, not on the ash or the moon)? */
@@ -769,24 +795,108 @@ function natHaze() { return NATFX.haze[biome()] || NATFX.haze.desert; }
 /**
  * Beyond the map's edges (called by drawOffMap): the land carries on, unplayable and faded: the map's own ground mirrored
  * at each edge, sinking into the biome's haze, thicker the further out. Returns true once drawn.
+ *
+ * Kept between frames (Dec 2 2026): it is drawn into a canvas a little bigger than the screen (NAT_OFF.pad of its longer
+ * side more each way, in device pixels) and copied from there, unscaled, onto the parts of the screen off the map, while
+ * the zoom, the screen and the haze stay and the camera keeps within the margin; it's made again past that, or once the
+ * map's edges change where it shows them (natOffTouch, from drawTile), or the map is baked again. While the zoom keeps
+ * changing it's drawn straight onto the screen as before. Without the graphics chip the mirrored copies and the haze cost
+ * about a quarter of a day's frame on a map narrower than the screen; the copy, a tenth of that. The copy lands on whole
+ * device pixels, at most half of one from where it would be drawn.
  */
+const NAT_OFF = { pad: 0.12 };
 function natureOffMap(ctx, ox, oy, z) {
   if (!S || !R.map) return false;
-  const mw = S.W * z, mh = S.H * z;
-  const haze = natHaze();
+  const d = R.dpr, haze = natHaze(), last = NAT.offZ;
+  NAT.offZ = z;
+  let C = NAT.off;
+  const pad = Math.round(NAT_OFF.pad * Math.max(R.w, R.h)), key = [z, R.w, R.h, d, haze, S.W, S.H].join('|');
+  const fits = C && C.key === key && C.of === S && C.map === R.map && !C.stale && Math.abs(ox - C.ox) <= pad && Math.abs(oy - C.oy) <= pad;
+  if (!fits) {
+    if (last !== z) { natOffDraw(ctx, ox, oy, z, R.w, R.h, d, haze); return true; } // (zooming: straight onto the screen)
+    C = natOffBake(ox, oy, z, pad, key, haze);
+  } else if (C.dirty.size) natOffMend(C, z, haze);
+  // The parts of the screen off the map (a device pixel into it each way: the map is drawn over them), copied 1:1.
+  const W = R.canvas.width, H = R.canvas.height, sx = Math.round((ox - C.ox - C.pad) * d), sy = Math.round((oy - C.oy - C.pad) * d); // (the cache's pixel x is the screen's x - sx)
+  const L = clamp(Math.ceil(ox * d) + 1, 0, W), T = clamp(Math.ceil(oy * d) + 1, 0, H);
+  const Rr = clamp(Math.floor((ox + S.W * z) * d) - 1, 0, W), B = clamp(Math.floor((oy + S.H * z) * d) - 1, 0, H);
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const part = (x0, y0, x1, y1) => { if (x1 > x0 && y1 > y0) ctx.drawImage(C.c, x0 - sx, y0 - sy, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); };
+  if (Rr <= L || B <= T) part(0, 0, W, H);
+  else { part(0, 0, W, T); part(0, B, W, H); part(0, T, L, B); part(Rr, T, W, B); }
+  ctx.restore();
+  return true;
+}
+
+/** Make the kept copy of the land beyond the map (natureOffMap) for the camera at (ox, oy): the screen, `pad` px more each way. */
+function natOffBake(ox, oy, z, pad, key, haze) {
+  const d = R.dpr, vw = R.w + 2 * pad, vh = R.h + 2 * pad, old = NAT.off;
+  const c = (old && old.c) || document.createElement('canvas');
+  const cw = Math.ceil(vw * d), ch = Math.ceil(vh * d);
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } else c.getContext('2d').clearRect(0, 0, cw, ch);
+  natOffDraw(c.getContext('2d'), ox + pad, oy + pad, z, vw, vh, d, haze);
+  // which of the map's tiles it shows, mirrored (and two more): a change to any of them makes it again (natOffTouch)
+  const e = (n) => Math.max(0, Math.ceil(n / z) + 2);
+  return (NAT.off = { c, key, of: S, map: R.map, ox, oy, pad, stale: false, dirty: new Set(), l: e(ox + pad), r: e(R.w + pad - ox - S.W * z), t: e(oy + pad), b: e(R.h + pad - oy - S.H * z) });
+}
+
+/**
+ * Tile (i, j) of the whole-map bake was drawn again: where the kept land beyond the map shows it (mirrored), that part is
+ * drawn again before the next copy (natOffMend); with many at once, all of it.
+ */
+function natOffTouch(i, j) {
+  const C = NAT.off;
+  if (!C || C.stale || C.of !== S || !(i < C.l || j < C.t || i >= S.W - C.r || j >= S.H - C.b)) return;
+  if (C.dirty.size >= 64) C.stale = true; else C.dirty.add(j * S.W + i);
+}
+
+/**
+ * Draw again the parts of the kept land beyond the map (C) showing the tiles painted again since (C.dirty): each one's
+ * mirror images, a tile more round them, cleared and drawn as ever but clipped to them, so they come out as a whole
+ * new copy would.
+ */
+function natOffMend(C, z, haze) {
+  const g = C.c.getContext('2d'), d = R.dpr, mw = S.W * z, mh = S.H * z, x0 = C.ox + C.pad, y0 = C.oy + C.pad;
+  const P = new Path2D(), m = z + Math.max(2, z * 0.14); // (a tile and the edge's shadow more)
+  // where the map's own [u0, u1] (px from its corner) lands in mirror copy a (-1, 0, 1), along one side
+  const span = (a, u0, u1, o, len) => (a < 0 ? [o - u1, o - u0] : a > 0 ? [o + 2 * len - u1, o + 2 * len - u0] : [o + u0, o + u1]);
+  for (const t of C.dirty) {
+    const i = t % S.W, j = (t - i) / S.W;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      if (!a && !b) continue;
+      const [xa, xb] = span(a, i * z, (i + 1) * z, x0, mw), [ya, yb] = span(b, j * z, (j + 1) * z, y0, mh);
+      const X0 = Math.floor((xa - m) * d) / d, Y0 = Math.floor((ya - m) * d) / d; // (on whole device pixels: a clean cut)
+      P.rect(X0, Y0, Math.ceil((xb + m) * d) / d - X0, Math.ceil((yb + m) * d) / d - Y0);
+    }
+  }
+  C.dirty.clear();
+  g.save();
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clip(P);
+  g.clearRect(0, 0, C.c.width / d, C.c.height / d);
+  natOffDraw(g, x0, y0, z, R.w + 2 * C.pad, R.h + 2 * C.pad, d, haze);
+  g.restore();
+}
+
+/** Draw the land beyond the map into ctx (a view vw × vh px, the map's corner at (ox, oy), device pixels d a px). */
+function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
+  const mw = S.W * z, mh = S.H * z;
+  ctx.save();
+  ctx.setTransform(d, 0, 0, d, 0, 0);
   // (the haze itself where even the mirrored copies don't reach: a screen more than three maps wide)
-  if (ox - mw > 0 || oy - mh > 0 || ox + 2 * mw < R.w || oy + 2 * mh < R.h) { ctx.fillStyle = `rgb(${haze})`; ctx.fillRect(0, 0, R.w, R.h); }
+  if (ox - mw > 0 || oy - mh > 0 || ox + 2 * mw < vw || oy + 2 * mh < vh) { ctx.fillStyle = `rgb(${haze})`; ctx.fillRect(0, 0, vw, vh); }
   ctx.imageSmoothingEnabled = true;
   // The eight mirrored copies round the map (those that show).
   for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
     if (!a && !b) continue;
     const x = ox + a * mw, y = oy + b * mh;
-    if (x > R.w || y > R.h || x + mw < 0 || y + mh < 0) continue;
-    ctx.setTransform(R.dpr * (a ? -1 : 1), 0, 0, R.dpr * (b ? -1 : 1), R.dpr * (a ? x + mw : x), R.dpr * (b ? y + mh : y));
+    if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
+    ctx.setTransform(d * (a ? -1 : 1), 0, 0, d * (b ? -1 : 1), d * (a ? x + mw : x), d * (b ? y + mh : y));
     ctx.drawImage(R.map, 0, 0, mw, mh);
   }
-  ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
+  ctx.setTransform(d, 0, 0, d, 0, 0);
   // Faded into the haze, thickening outward from the edge (the side bands run the screen's height, the top and bottom
   // its width: where they cross, in the corners, furthest out, it's thickest).
   const D = Math.max(6 * z, Math.min(mw, mh) * 0.42);
@@ -795,15 +905,14 @@ function natureOffMap(ctx, ox, oy, z) {
     g.addColorStop(0, `rgba(${haze},0.3)`); g.addColorStop(0.55, `rgba(${haze},0.66)`); g.addColorStop(1, `rgba(${haze},0.95)`);
     ctx.fillStyle = g; ctx.fillRect(rx, ry, rw, rh);
   };
-  if (ox > 0) band(ox, 0, ox - D, 0, 0, 0, ox, R.h);
-  if (ox + mw < R.w) band(ox + mw, 0, ox + mw + D, 0, ox + mw, 0, R.w - ox - mw, R.h);
-  if (oy > 0) band(0, oy, 0, oy - D, 0, 0, R.w, oy);
-  if (oy + mh < R.h) band(0, oy + mh, 0, oy + mh + D, 0, oy + mh, R.w, R.h - oy - mh);
+  if (ox > 0) band(ox, 0, ox - D, 0, 0, 0, ox, vh);
+  if (ox + mw < vw) band(ox + mw, 0, ox + mw + D, 0, ox + mw, 0, vw - ox - mw, vh);
+  if (oy > 0) band(0, oy, 0, oy - D, 0, 0, vw, oy);
+  if (oy + mh < vh) band(0, oy + mh, 0, oy + mh + D, 0, oy + mh, vw, vh - oy - mh);
   // A soft shadow along the edge marks where the land you can use ends.
   ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.max(2, z * 0.14);
   ctx.strokeRect(ox - ctx.lineWidth / 2, oy - ctx.lineWidth / 2, mw + ctx.lineWidth, mh + ctx.lineWidth);
   ctx.restore();
-  return true;
 }
 
 /**

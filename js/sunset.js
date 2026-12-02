@@ -738,11 +738,12 @@ function duskWake() {
  * was most of it, though the shadows cover a few percent of it. So the layer is cut into blocks, the blocks the shadows
  * reach are worked out from where they're drawn (each building's sheared silhouette, from the part of its canvas it
  * fills; the plants', from the tiles with a plant in the silhouette map, duskSilOcc, and how far their shadows fall),
- * and only those are laid over, a rectangle round each patch of them (duskBlitBlocks). Each rectangle has clear layer
- * all round its edge, so the picture comes out the same to the pixel. Each building's silhouette is drawn cut to the box
+ * and only those are laid over (duskBlitBlocks: since Dec 2 2026 blitMarked in js/render.js, a rectangle for each row's
+ * run of them, as the city's haze, the cloud shadows and the night glow map are). Outside them the layer is clear, so
+ * the picture comes out the same to the pixel. Each building's silhouette is drawn cut to the box
  * round its shadow (its canvas is mostly empty), and one whose shadow is off the screen isn't drawn.
  */
-const DUSK_SIL = { z: 40, n: 8, blk: 16, all: 0.6, most: 48, pad: 0.12, lenStep: 0.02 }; // the silhouettes' scale (px a tile) and canvas (tiles); the layer's blocks (px), past what share of them in shadow it's all laid over at once, and at most how many rectangles; how much more than the screen the layer covers (a share of its longer side) and the steps its shadows lengthen in (a building's height)
+const DUSK_SIL = { z: 40, n: 8, blk: 16, all: 0.6, most: 160, pad: 0.12, lenStep: 0.02 }; // the silhouettes' scale (px a tile) and canvas (tiles); the layer's blocks (px), past what share of them in shadow it's all laid over at once, and at most how many rectangles; how much more than the screen the layer covers (a share of its longer side) and the steps its shadows lengthen in (a building's height)
 
 /** A building's silhouette (its art in one flat colour), made once per type and team: { c, bx, by, ink } or null. */
 function duskSilhouette(e) {
@@ -902,65 +903,14 @@ function duskCastLayer(ox, oy, z, items, len, col, Sl, pad, key) {
 }
 
 /**
- * Lay layer L over the screen where blocks are marked in M (bw × bh blocks of B px of it): a rectangle round each patch
- * of marked blocks touching (patches whose rectangles overlap made one). The marks reach past every shadow by more than
- * the smoothing does, so a rectangle's edge runs through clear layer and what's outside them all is clear. Most of it
- * marked, or too many patches: all of it at once.
+ * Lay layer L (a third of the screen's size, its corner at (sx, sy)) over the screen where blocks are marked in M (bw ×
+ * bh blocks of B px of it): blitMarked (js/render.js), a rectangle for each row's run of marked blocks. The marks reach
+ * past every shadow by more than the smoothing does, so a rectangle's edge runs through clear layer and what's outside
+ * them all is clear.
  */
 function duskBlitBlocks(ctx, L, M, bw, bh, B, sx, sy) {
-  let n = 0;
-  for (let i = 0; i < M.length; i++) n += M[i];
-  if (!n) return;
-  const all = () => ctx.drawImage(L, sx, sy, L.width * 3, L.height * 3);
-  if (n > DUSK_SIL.all * M.length) { all(); return; }
-  // the patches (blocks touching, corners too), each as [i0, j0, i1, j1] (blocks, i1 and j1 past it)
-  const seen = new Uint8Array(M.length), stack = [];
-  let boxes = [];
-  for (let s0 = 0; s0 < M.length; s0++) {
-    if (!M[s0] || seen[s0]) continue;
-    const b = [bw, bh, 0, 0];
-    seen[s0] = 1; stack.push(s0);
-    while (stack.length) {
-      const c = stack.pop(), i = c % bw, j = (c - i) / bw;
-      if (i < b[0]) b[0] = i;
-      if (j < b[1]) b[1] = j;
-      if (i + 1 > b[2]) b[2] = i + 1;
-      if (j + 1 > b[3]) b[3] = j + 1;
-      for (let y = Math.max(0, j - 1); y <= Math.min(bh - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(bw - 1, i + 1); x++) {
-        const t = y * bw + x;
-        if (M[t] && !seen[t]) { seen[t] = 1; stack.push(t); }
-      }
-    }
-    boxes.push(b);
-    if (boxes.length > DUSK_SIL.most * 4) { all(); return; }
-  }
-  // rectangles that overlap, made one (till none do)
-  for (let merged = true; merged;) {
-    merged = false;
-    for (let p = 0; p < boxes.length && !merged; p++) for (let q = p + 1; q < boxes.length; q++) {
-      const A = boxes[p], C = boxes[q];
-      if (A[0] >= C[2] || C[0] >= A[2] || A[1] >= C[3] || C[1] >= A[3]) continue;
-      boxes[p] = [Math.min(A[0], C[0]), Math.min(A[1], C[1]), Math.max(A[2], C[2]), Math.max(A[3], C[3])];
-      boxes.splice(q, 1);
-      merged = true;
-      break;
-    }
-  }
-  if (boxes.length > DUSK_SIL.most) { all(); return; }
-  // each the whole layer drawn as ever, clipped to the rectangle (in whole pixels of the screen: a plain cut, cheap, and
-  // the picture inside comes out exactly as before; drawn as a part of the layer, the screens whose size isn't a
-  // multiple of three came out a row out here and there)
-  const kx = 3 * B, ky = 3 * B, T = ctx.getTransform ? ctx.getTransform() : null;
-  if (!T || T.b || T.c) { all(); return; }
-  for (const b of boxes) {
-    const x0 = Math.floor(T.a * (sx + b[0] * kx) + T.e), x1 = Math.ceil(T.a * (sx + b[2] * kx) + T.e), y0 = Math.floor(T.d * (sy + b[1] * ky) + T.f), y1 = Math.ceil(T.d * (sy + b[3] * ky) + T.f);
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
-    ctx.setTransform(T);
-    all();
-    ctx.restore();
-  }
+  const k = 3 * B;
+  blitMarked(ctx, () => ctx.drawImage(L, sx, sy, L.width * 3, L.height * 3), M, bw, bh, (i0, j0, i1, j1) => [sx + i0 * k, sy + j0 * k, sx + i1 * k, sy + j1 * k], DUSK_SIL.all, DUSK_SIL.most);
 }
 
 /** The colour of a robot's drop shadow now ('r,g,b'): its usual near-black, turning violet in the sunset's long light. */

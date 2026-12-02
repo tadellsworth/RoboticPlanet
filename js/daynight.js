@@ -331,10 +331,18 @@ function todGrade(ctx, x, y, w, h, mul, add, mask) {
   ctx.restore();
 }
 
-/** Grade the ground drawn so far (the whole screen) for the light now. */
-function todGradeGround(ctx) {
+/**
+ * Grade the ground drawn so far (the whole screen) for the light now. With `sky` ({ rgb, a }: natSkyFlat, js/nature.js),
+ * the night sky's light laid over it in plain blending is folded into the same two passes.
+ */
+function todGradeGround(ctx, sky) {
   if (!TOD.active) return;
   const st = TOD.state;
+  if (sky && sky.a > 0) {
+    const k = 1 - sky.a;
+    todGrade(ctx, 0, 0, R.w, R.h, st.mul.map((v) => v * k), st.add.map((v, i) => v * k + sky.rgb[i] * sky.a), null);
+    return;
+  }
   todGrade(ctx, 0, 0, R.w, R.h, st.mul, st.add, null);
 }
 

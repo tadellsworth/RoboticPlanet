@@ -1299,6 +1299,30 @@ heat shimmer, one soft-light gradient on the sun's half for the sky's tint and g
   save: see the commit. Still open: High and Ultra keep the full grade by design, at about 2.5 to 3 times a day frame
   without the graphics chip; and the evening's lights (night pools, the re-lit sets) cost as much again as the sunset
   itself from 6:30 to 8:30 of the day, light grade or not.
+- Dec 2 2026 (the evening still lagged): profiled function by function across the whole day, the evening's extra cost
+  was not the re-lit art (drawn once a sprite, cheap) but the soft layers stretched over the screen, every one at full
+  cost whether anything was in it: the city's haze (10 ms a frame on the owner's save), the night sky's light (7), the
+  night glow map (4), the cloud shadows (8, by day too), and the land beyond the map (9 to 12, at every hour, on a map
+  narrower than the screen), with the sunset's own passes on top. Now each soft layer is laid over only where there is
+  something in it (`blitMarked`, the same picture to the pixel), the Ring's light is folded into the ground's grade,
+  and the land beyond the map is kept between frames (README: "The evening drawn for less", "The planet view").
+  Screenshots before and after differ by a shade or two at most (the Ring's light, now the same across the screen).
+  Median frame, headless Chrome without the graphics chip, 1920x1080, z20, the lower of two runs, Auto:
+
+  | | morning | day | dusk | evening (6:30-8:30) | night | dawn |
+  |---|---|---|---|---|---|---|
+  | owner's Colony save | 51 → 40 | 29 → 19 | 51 → 42 | 77 → 54 | 52 → 29 | 73 → 50 |
+  | the same on High | 63 → 53 | 30 → 20 | 67 → 57 | 91 → 68 | 54 → 30 | 92 → 69 |
+  | a new Colony game | 61 → 48 | 40 → 28 | 58 → 44 | 85 → 55 | 60 → 35 | 75 → 49 |
+  | 37-minute Long Haul (fixture) | 71 → 51 | 36 → 25 | 63 → 53 | 97 → 69 | 61 → 36 | 78 → 53 |
+  | owner's save zoomed out (z8) | 61 → 49 | 41 → 30 | 59 → 47 | 86 → 58 | 61 → 34 | 81 → 52 |
+
+  Open (the owner's call): the evening is still about twice the night and the day's frame and a half again: what's left
+  is the sunset itself (its two soft-light passes, about 13 ms, the long shadows 3, the Ring's arc 2) and the cloud
+  shadows (still there at a third of their strength till night). On a desktop with a graphics chip those passes are
+  close to free; without one, the next step would be a lighter evening for Auto only (say, the cloud shadows gone once
+  the light grade is in), which changes the look. Recommendation: leave it, and check a real frame rate on the owner's
+  machine in the evening (Chrome's DevTools: Rendering, Frame Rendering Stats) before changing the look.
 
 ## Economy balance audit to-do
 

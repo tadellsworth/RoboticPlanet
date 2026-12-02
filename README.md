@@ -5468,6 +5468,18 @@ pause menu's line under the button says so, as does the new-game Rules' Always n
   only when the buildings in view, the plants, the zoom, the screen, the shadows' length (steps of `lenStep`, 0.02 of a
   building's height) or colour change, and covers `pad` (12%) more than the screen each side, so a pan within that only
   lays it over where it now falls. A pass too faint to show (alpha under 0.004) isn't drawn.
+  **The evening drawn for less** (Dec 2 2026; the same save, 1920x1080, z20): the evening (6:30 to 8:30 of the day) cost
+  more than the night because it drew every one of the night's soft layers at full cost, with the sunset and the day's
+  cloud shadows on top; without the graphics chip a small canvas stretched over the screen costs for every pixel it
+  covers, whether there is anything in it or not. Now the city's haze (`drawCityGlow`), the cloud shadows
+  (`drawCloudShadows`), the night glow map (`drawBiomeGlow`: only the tiles with any glow, `R.glowMap.occ`, read back as
+  tiles are painted, `glowOcc`) and the long shadows are laid over only where there is something in them (`blitMarked`
+  and `markBlocks` in js/render.js: the marked blocks' runs, each clipped to whole pixels, so the picture is the same to
+  the pixel); where the night sky's light is the Ring's alone it is folded into the ground's grade (`natSkyFlat`, read
+  by `todGradeGround`: its colour at the screen's middle, a shade or two off at the screen's corners); and the land
+  beyond the map is kept between frames (`NAT_OFF`, see **The planet view**). Median frame on Auto (headless, software
+  drawing): day 29 → 19 ms, evening 77 → 54, night 52 → 29; the whole day and four more cases in IDEAS.md ("A lighter
+  dusk on slow devices").
 Ground light follows each structure’s footprint. Mass Drivers and Catchers have local status lights, and the checked megastructures and newer ground units have lights attached to their own art. Express gantries light their two lanes independently.
 
 - Every building and robot has a re-lit set (lit windows, beacons and team-colour glows; headlights on everything that
@@ -5586,6 +5598,9 @@ clouds' drift (`natureCloudTime`).
   than the last; not on open water, not on Saver.
 - **The night sky** (`natNightSky`): the Ring's faint silver light on the land, its strength, angle and tint by planet
   (`natRing`), and on the Polar Caps, Argos and the Bloom a slow aurora's light drifting over the ground (not on Saver).
+  Without an aurora (and outside Hollowgate's caves and The Ring) the Ring's light is folded into the ground's grade
+  instead of a pass of its own (`natSkyFlat`, `todGradeGround`: the gradient's colour at the screen's middle, as it
+  spans the whole map and changes by a shade or two across a screen); elsewhere without one it's laid over unsmoothed.
 - **Water** (`natWater`): the sun's sparkle by day (thickest up the view, toward the sun), the Ring's band and Argos
   mirrored by night with stars on clear nights (fixed on the view, as reflections are), and small waves lapping along
   the shores (`natShores`). Not on lava or Argos; none of the sky in the Hollow.
@@ -5595,7 +5610,12 @@ clouds' drift (`natureCloudTime`).
   finished frame is redrawn in strips, each row as wide as its distance makes it (a true perspective: straight lines stay
   straight), under a depth haze thicker toward the far side, with a few stars through it at night. `screenToWorld` and
   `worldToScreen` map through the same tilt (`natureUnwarp`, `natureWarpPt`), so taps, clicks, the box select and the
-  minimap are as before; the drawing code culls by the flat frame (`viewToWorld`). No tilt on Saver.
+  minimap are as before; the drawing code culls by the flat frame (`viewToWorld`). No tilt on Saver. The land beyond the
+  map is drawn into a canvas `NAT_OFF.pad` (12%) of the screen's longer side bigger each way (`natOffBake`,
+  `natOffDraw`) and copied from it unscaled onto the parts of the screen off the map, to a whole device pixel (as the
+  sharp map's chunks are); made again when the zoom, the screen, the haze or the map changes, when a tile it mirrors is
+  painted again (`natOffTouch`, from `drawTile`), or the camera passes the margin; while the zoom keeps changing it's
+  drawn straight onto the screen (Dec 2 2026: about a quarter of a day's frame on a map narrower than the screen).
 - **The main menu's layout** (`#screen-menu` in index.html; `showMenuView`, `renderCampaignHub`, `menuArrowKey` in
   js/ui.js; the "cinematic Command Deck (M2)" block at the end of style.css). One card (`#menu-card`) with four views, in
   the Command Deck look in the app icon's coral (ART_GUIDE.md). **Home** fills the screen over the planet: the
@@ -5680,7 +5700,8 @@ load); they read the game's clock, seed, buildings and effects. Hooks: `drawRema
   blowing the way a spell in it would (`weatherAt`'s `dir`), faster in a stretch with a spell, veering smoothly between
   stretches. So, like the weather, it comes from the seed and the game clock alone and every device sees the same sky.
   A spell of weather (or a dust storm event) thickens and darkens it (`AMB.thick` by kind); the light fades it out toward
-  night (`AMB.sun`). Made in a buffer at an eighth of the screen (a quarter on Ultra) and laid over the view in one draw.
+  night (`AMB.sun`). Made in a buffer at an eighth of the screen (a quarter on Ultra) and laid over the view in one draw,
+  only over the blocks of it the puffs reach (`blitMarked`; all of it once they reach over 60% of them).
   None on Argos or in the Hollow, none with Weather off, none on Graphics Saver.
 - **Remains** (`drawRemains`). The game's own marks of a fight fade in a minute or two (`S.decals`: rubble, scorch; a
   wreck's fire in `S.fx`) and aren't saved. `ambScan` looks through the effects added since the last frame: a building's

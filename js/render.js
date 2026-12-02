@@ -918,10 +918,12 @@ function bakeGlow() {
   if (!any) { if (old) old.width = old.height = 0; return; }
   const c = old || document.createElement('canvas'); // (used again, as bakeMap's are)
   c.width = S.W * GLOW_PX; c.height = S.H * GLOW_PX;
-  const ctx = c.getContext('2d'), k = GLOW_PX / TP;
+  // (read back where each tile is drawn again, for which tiles have any glow: kept off the graphics chip, as it is
+  // drawn only when the ground changes, and drawn from as a whole)
+  const ctx = c.getContext('2d', { willReadFrequently: true }), k = GLOW_PX / TP;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.hdScale = k;
-  R.glowMap = { c, ctx };
+  R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H) };
   glowTiles(0, 0, S.W - 1, S.H - 1);
 }
 
@@ -969,6 +971,27 @@ function glowTiles(i0, j0, i1, j1) {
   drawStalks(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1, true); // (their rings' halo, reaching over the tiles round them: js/reedcane.js)
   drawPlants(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1, true);
   ctx.restore();
+  glowOcc(G, i0, j0, i1, j1);
+}
+
+/**
+ * Which of tiles i0..i1 × j0..j1 have any glow in the night glow map (G.occ, 1 for those), read back from it: the glow
+ * is laid over the screen only where there is some (drawBiomeGlow). Where it can't be read (a page opened from a
+ * file), every tile counts.
+ */
+function glowOcc(G, i0, j0, i1, j1) {
+  if (!G.occ) return;
+  const P = GLOW_PX, w = (i1 - i0 + 1) * P;
+  for (let b0 = j0; b0 <= j1; b0 += 8) { // (eight rows of tiles at a time: a whole big map at once is tens of megabytes)
+    const b1 = Math.min(j1, b0 + 7);
+    let d;
+    try { d = G.ctx.getImageData(i0 * P, b0 * P, w, (b1 - b0 + 1) * P).data; } catch (e) { G.occ = null; return; }
+    for (let j = b0; j <= b1; j++) for (let i = i0; i <= i1; i++) {
+      let on = 0;
+      for (let y = (j - b0) * P, y1 = y + P; y < y1 && !on; y++) for (let x = (i - i0) * P, o = (y * w + x) * 4 + 3, x1 = x + P; x < x1; x++, o += 4) if (d[o]) { on = 1; break; }
+      G.occ[j * S.W + i] = on;
+    }
+  }
 }
 
 /**
@@ -992,6 +1015,62 @@ function veinGlow(ctx, i, j, grow) {
   ctx.fillRect(i * TP - TP * 0.1, j * TP - TP * 0.1, TP * 1.2, TP * 1.2);
 }
 
+/**
+ * Lay a soft layer over ctx only where there is something in it. draw() lays all of it over ctx, as ever; M marks (1)
+ * its blocks with anything in them (bw × bh, row by row); rect(i0, j0, i1, j1) is where blocks i0..i1-1 × j0..j1-1 fall
+ * on screen, as [x0, y0, x1, y1] in ctx's units. Each row's runs of marked blocks (a run carried on down while the rows
+ * below have the same one) get a rectangle, and the layer is drawn once in each, clipped to it in whole pixels (a plain
+ * cut: inside, the picture is exactly the one drawn whole). The marks must reach past everything in the layer by more
+ * than its smoothing does, so that outside them it is clear. Without the graphics chip a layer stretched over the
+ * screen costs for every pixel it covers, and most of these (the city's haze, the cloud shadows, the night glow, the
+ * long shadows) are mostly empty. Over `all` of the blocks marked, or more than `most` rectangles: all of it at once.
+ * Looks only.
+ */
+function blitMarked(ctx, draw, M, bw, bh, rect, all = 0.6, most = 160) {
+  let n = 0;
+  for (let i = 0; i < M.length; i++) n += M[i];
+  if (!n) return;
+  if (n > all * M.length) { draw(); return; }
+  // the runs of marked blocks along each row, as [i0, j0, i1, j1] (blocks, i1 and j1 past it), a run lengthened down
+  // where the row below has the same one
+  const boxes = [];
+  let prev = new Map(), cur = new Map();
+  for (let j = 0; j < bh; j++) {
+    cur.clear();
+    for (let i = 0; i < bw; i++) {
+      if (!M[j * bw + i]) continue;
+      let e = i + 1;
+      while (e < bw && M[j * bw + e]) e++;
+      const up = prev.get(i);
+      if (up && up[2] === e) { up[3] = j + 1; cur.set(i, up); } else { const b = [i, j, e, j + 1]; boxes.push(b); cur.set(i, b); }
+      i = e;
+    }
+    [prev, cur] = [cur, prev];
+  }
+  const T = ctx.getTransform ? ctx.getTransform() : null;
+  if (boxes.length > most || !T || T.b || T.c) { draw(); return; }
+  for (const b of boxes) {
+    const r = rect(b[0], b[1], b[2], b[3]);
+    const x0 = Math.round(T.a * r[0] + T.e), x1 = Math.round(T.a * r[2] + T.e), y0 = Math.round(T.d * r[1] + T.f), y1 = Math.round(T.d * r[3] + T.f); // (rounded alike, so rectangles side by side meet without a gap or an overlap)
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    ctx.setTransform(T);
+    draw();
+    ctx.restore();
+  }
+}
+
+/**
+ * Mark in M (bw × bh blocks of B px each) the blocks that the rectangle (x0, y0)-(x1, y1) reaches, `pad` px more round
+ * it (all in the layer's px). For blitMarked.
+ */
+function markBlocks(M, bw, bh, B, x0, y0, x1, y1, pad) {
+  const i0 = Math.max(0, Math.floor((x0 - pad) / B)), i1 = Math.min(bw - 1, Math.floor((x1 + pad) / B));
+  const j0 = Math.max(0, Math.floor((y0 - pad) / B)), j1 = Math.min(bh - 1, Math.floor((y1 + pad) / B));
+  for (let j = j0; j <= j1; j++) if (i1 >= i0) M.fill(1, j * bw + i0, j * bw + i1 + 1);
+}
+
 /** Add the biome's night glow over the ground (after it's graded for the time of day), stronger the darker it is. */
 function drawBiomeGlow(ctx, ox, oy, z) {
   if (!R.glowMap) return;
@@ -1001,7 +1080,19 @@ function drawBiomeGlow(ctx, ox, oy, z) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = n * (0.8 + 0.2 * Math.sin(S.time * 0.9));
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(R.glowMap.c, ox, oy, S.W * z, S.H * z);
+  const G = R.glowMap, draw = () => ctx.drawImage(G.c, ox, oy, S.W * z, S.H * z);
+  // Only the parts of the map in view with any glow in them (G.occ, the tiles with any; most of the map has none but
+  // on the Bloom and the ash): blocks of tiles about 48 px across on screen.
+  const occ = G.occ, bt = Math.max(2, Math.ceil(48 / z));
+  const ti0 = clamp(Math.floor(-ox / z) - 1, 0, S.W), tj0 = clamp(Math.floor(-oy / z) - 1, 0, S.H);
+  const ti1 = clamp(Math.ceil((R.w - ox) / z) + 1, 0, S.W), tj1 = clamp(Math.ceil((R.h - oy) / z) + 1, 0, S.H);
+  if (!occ || ti1 <= ti0 || tj1 <= tj0) { if (!occ) draw(); ctx.restore(); return; }
+  const bw = Math.ceil((ti1 - ti0) / bt), bh = Math.ceil((tj1 - tj0) / bt);
+  const M = G.M && G.M.length === bw * bh ? G.M.fill(0) : (G.M = new Uint8Array(bw * bh));
+  // (a tile with glow marks its block, and the next one where it is at the block's edge: the smoothing reaches a pixel
+  // of the glow map past it, an eighth of a tile at most)
+  for (let j = tj0; j < tj1; j++) for (let i = ti0; i < ti1; i++) if (occ[j * S.W + i]) markBlocks(M, bw, bh, bt, i - ti0, j - tj0, i - ti0 + 1, j - tj0 + 1, 2 / GLOW_PX);
+  blitMarked(ctx, draw, M, bw, bh, (i0, j0, i1, j1) => [ox + (ti0 + i0 * bt) * z, oy + (tj0 + j0 * bt) * z, ox + (ti0 + i1 * bt) * z, oy + (tj0 + j1 * bt) * z], 0.3); // (scattered over more than that, the pieces cost as much as the whole)
   ctx.restore();
 }
 
@@ -1178,6 +1269,7 @@ function levelColor(e, n) {
 
 /** Draw tile (i, j) of the baked map into ctx (the whole-map canvas, or a sharp chunk). */
 function drawTile(i, j, ctx = R.mapCtx) {
+  if (ctx === R.mapCtx && typeof natOffTouch === 'function') natOffTouch(i, j); // (the land beyond the map mirrors it: js/nature.js)
   const prev = R.drawScale;
   R.drawScale = ctx.hdScale || 1;
   R.inMap = true; // the baked map is day art: it's graded as a whole when drawn (see todGradeGround)
@@ -7511,25 +7603,33 @@ function drawCityGlow(ctx, ox, oy, z, items) {
   c.clearRect(0, 0, w, h);
   c.globalCompositeOperation = 'lighter';
   c.globalAlpha = 0.085 * TOD.state.pools;
+  // (and the blocks of it the glows reach, 4 px of it each: it's laid over the screen only there, blitMarked)
+  const B = 4, bw = Math.ceil(w / B), bh = Math.ceil(h / B);
+  const M = TOD.cityM && TOD.cityM.length === bw * bh ? TOD.cityM.fill(0) : (TOD.cityM = new Uint8Array(bw * bh));
   let any = false;
+  const disc = (img, x, y, r) => {
+    if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) return;
+    c.drawImage(img, x - r, y - r, r * 2, r * 2);
+    markBlocks(M, bw, bh, B, x - r, y - r, x + r, y + r, 2);
+    any = true;
+  };
   for (const e of items) {
     if (!buildingNightOn(e) || BDEFS[e.type].wild || BDEFS[e.type].barrier) continue;
     const col = PLAYER_COLORS[e.owner];
     if (!col) continue;
     if (e.type === 'city') { // (Arrival City: the warmest light on the map, a soft glow round it seen from far off; dark while it's down)
       const on = !e.cDown && !e.cDry ? cityLightLevel(1) : 0;
-      if (on > 0.01) { const m = bCentre(e), r = z * 8 * k, ga = c.globalAlpha; c.globalAlpha = ga * 2.2 * on; c.drawImage(glowDisc('#ffcf8a'), (ox + m.x * z) * k - r, (oy + m.y * z) * k - r, r * 2, r * 2); c.globalAlpha = ga; any = true; }
+      if (on > 0.01) { const m = bCentre(e), ga = c.globalAlpha; c.globalAlpha = ga * 2.2 * on; disc(glowDisc('#ffcf8a'), (ox + m.x * z) * k, (oy + m.y * z) * k, z * 8 * k); c.globalAlpha = ga; }
       continue;
     }
-    const center = bCentre(e), r = z * (e.type === 'lander' ? 4.2 : 3.0) * k;
-    c.drawImage(glowDisc(col), (ox + center.x * z) * k - r, (oy + center.y * z) * k - r, r * 2, r * 2);
-    any = true;
+    const center = bCentre(e);
+    disc(glowDisc(col), (ox + center.x * z) * k, (oy + center.y * z) * k, z * (e.type === 'lander' ? 4.2 : 3.0) * k);
   }
   if (!any) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(buf, 0, 0, w / k, h / k);
+  blitMarked(ctx, () => ctx.drawImage(buf, 0, 0, w / k, h / k), M, bw, bh, (i0, j0, i1, j1) => [i0 * B / k, j0 * B / k, i1 * B / k, j1 * B / k]);
   ctx.restore();
 }
 
@@ -7577,7 +7677,7 @@ function render(dtReal) {
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
   if ((S.grove || S.wet) && typeof t2Ground === 'function') t2Ground(ctx, ox, oy, z, v0, v1); // (groves, sprinklers and their spray, graded with the ground: js/terraform2.js)
   if (S.caves && typeof mouthsFloor === 'function') mouthsFloor(ctx, ox, oy, z); // (Hollowgate: the cave mouths' scree and shadows, graded with the ground: js/mouths.js)
-  if (S.cave) caveGrade(ctx, ox, oy, z); else todGradeGround(ctx); // morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
+  if (S.cave) caveGrade(ctx, ox, oy, z); else todGradeGround(ctx, typeof natSkyFlat === 'function' && TOD.active ? natSkyFlat(ox, oy, z) : null); // (with the night sky's light folded in, js/nature.js) morning, evening and night light on the ground and its territory tint (buildings and bots have their own re-lit art)
   if (S.cave) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (Hollowgate: the sky's light, sunset and weather stay out of the caves)
   if (typeof duskGround === 'function') duskGround(ctx, ox, oy, z, v0, v1); // (sunset and sunrise over the ground: js/sunset.js)
   if (S.cave) ctx.restore();

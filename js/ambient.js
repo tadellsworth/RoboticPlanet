@@ -152,7 +152,10 @@ function drawCloudShadows(ctx, ox, oy, z) {
   const off = ambDrift(typeof natureCloudTime === 'function' ? natureCloudTime() : S.time), cell = C.cell, puff = ambPuff(), more = gfxStep() === 'ultra' ? 2 : 1;
   // The cells in view, in the sky's own frame (the ground's, less how far the wind has carried it).
   const x0 = -ox / z - off.x, x1 = (R.w - ox) / z - off.x, y0 = -oy / z - off.y, y1 = (R.h - oy) / z - off.y;
-  let bx0 = bw, by0 = bh, bx1 = 0, by1 = 0; // (what the puffs cover: only that part is laid over the view)
+  let bx0 = bw, by0 = bh, bx1 = 0, by1 = 0; // (what the puffs cover)
+  // (and the blocks of the buffer they reach, 4 px of it each: it's laid over the view only there, blitMarked)
+  const B = 4, mw = Math.ceil(bw / B), mh = Math.ceil(bh / B);
+  const M = A.cloudM && A.cloudM.length === mw * mh ? A.cloudM.fill(0) : (A.cloudM = new Uint8Array(mw * mh));
   for (let cj = Math.floor(y0 / cell) - 1; cj <= Math.floor(y1 / cell) + 1; cj++) {
     for (let ci = Math.floor(x0 / cell) - 1; ci <= Math.floor(x1 / cell) + 1; ci++) {
       // Each cell's rank against the cover: more weather, more of them in, each fading in rather than popping.
@@ -168,6 +171,7 @@ function drawCloudShadows(ctx, ox, oy, z) {
         const sx = (ox + px * z) * k, sy = (oy + py * z) * k, rw = r * z * k * 1.35, rh = r * z * k;
         if (sx + rw < 0 || sx - rw > bw || sy + rh < 0 || sy - rh > bh) continue;
         g.drawImage(puff, sx - rw, sy - rh, rw * 2, rh * 2);
+        markBlocks(M, mw, mh, B, sx - rw, sy - rh, sx + rw, sy + rh, 2);
         bx0 = Math.min(bx0, sx - rw); by0 = Math.min(by0, sy - rh); bx1 = Math.max(bx1, sx + rw); by1 = Math.max(by1, sy + rh);
       }
     }
@@ -181,7 +185,7 @@ function drawCloudShadows(ctx, ox, oy, z) {
   ctx.save();
   ctx.globalAlpha = (C.alpha + C.alphaWx * wx) * sun;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(buf, bx0, by0, bx1 - bx0, by1 - by0, bx0 / k, by0 / k, (bx1 - bx0) / k, (by1 - by0) / k);
+  blitMarked(ctx, () => ctx.drawImage(buf, 0, 0, bw / k, bh / k), M, mw, mh, (i0, j0, i1, j1) => [i0 * B / k, j0 * B / k, i1 * B / k, j1 * B / k]);
   ctx.restore();
 }
 
