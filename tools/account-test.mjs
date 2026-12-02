@@ -75,6 +75,23 @@ function device(name) {
     if (slot) m.slots[slot] = meta; else m.auto = meta;
     ls.setItem('terrafall.saveMeta.v1', JSON.stringify(m));
   };
+  // A Contingency campaign in slot id (as js/contingency.js contStore keeps it: the run, and its line in the index).
+  dev.camp = (id, seed, turn, extra = '') => {
+    ls.setItem('terrafall.contingency.slot.' + id, JSON.stringify({ k: 'terrafall-contingency', v: 1, run: `{"seed":${seed},"turn":${turn}${extra}}` }));
+    const ix = JSON.parse(ls.getItem('terrafall.contingency.slots') || '{"active":0,"list":[]}');
+    ix.list = ix.list.filter((x) => x.id !== id).concat([{ id, seed, cs: 1, diff: 'normal', turn, held: 3, iron: false, playing: false, at: now }]).sort((a, b) => a.id - b.id);
+    ix.active = id;
+    ls.setItem('terrafall.contingency.slots', JSON.stringify(ix));
+  };
+  dev.campDel = (id) => {
+    ls.removeItem('terrafall.contingency.slot.' + id);
+    const ix = JSON.parse(ls.getItem('terrafall.contingency.slots'));
+    ix.list = ix.list.filter((x) => x.id !== id);
+    if (ix.active === id) ix.active = 0;
+    ls.setItem('terrafall.contingency.slots', JSON.stringify(ix));
+  };
+  dev.campRun = (id) => { const s = ls.getItem('terrafall.contingency.slot.' + id); return s && JSON.parse(JSON.parse(s).run); };
+  dev.campIx = () => JSON.parse(ls.getItem('terrafall.contingency.slots') || 'null');
   return dev;
 }
 
@@ -252,6 +269,77 @@ test('offline: changes wait and go when the relay is back; signing out keeps eve
   assert.equal(a.ls.getItem('terrafall.account'), null);
   await b.sync();
   assert.equal(b.ls.getItem('terrafall.account'), null, 'B\'s session ended with the account');
+});
+
+test('Contingency campaigns: go across gzipped; changed on both: asked (or both kept); deleted never beats changed', async () => {
+  objs.clear();
+  const a = device('A5'), b = device('B5');
+  a.camp(1, 111, 4, ',"pad":"' + 'y'.repeat(30000) + '"');
+  await a.signIn('5505', 'Eve');
+  await b.signIn('5505', 'Eve');
+  assert.equal(b.campRun(1).seed, 111);
+  assert.equal(b.campIx().list[0].turn, 4);
+  const stored = [...objs.values()][0].sql.exec("SELECT size FROM items WHERE k = 'camp.slot.1'").toArray()[0].size;
+  assert.ok(stored < 5000, 'campaign 1 is gzipped: ' + stored);
+  // Played on A only: B takes it. Not while B has the Contingency screen open.
+  now += 60e3;
+  a.camp(1, 111, 5);
+  await a.sync();
+  b.run('var CG = { on: true }');
+  await b.sync();
+  assert.equal(b.campRun(1).turn, 4, 'not put in while Contingency is open');
+  b.run('CG.on = false');
+  await b.sync();
+  assert.equal(b.campRun(1).turn, 5);
+  // Played on both: never overwritten, B is asked; the line says which campaign and when.
+  now += 60e3;
+  a.camp(1, 111, 6);
+  b.camp(1, 111, 7);
+  await a.sync();
+  await b.sync();
+  assert.equal(b.campRun(1).turn, 7);
+  assert.equal(b.run('ACCT.asks.length'), 1);
+  assert.equal(b.run('ACCT.asks[0].item.id'), 'camp.slot.1');
+  assert.match(b.run('acctCampLine(acctContLine(1))'), /T\+7/);
+  assert.equal(b.run('acctCanKeepBoth(ACCT.asks[0])'), false, 'the same campaign: one or the other');
+  await b.run('acctKeep(0, "here")');
+  await a.sync();
+  assert.equal(a.campRun(1).turn, 7);
+  // Deleted on A (the run ended), played on B: B's comes back to A.
+  now += 60e3;
+  a.campDel(1);
+  b.camp(1, 111, 8);
+  await a.sync();
+  await b.sync();
+  await a.sync();
+  assert.equal(a.campRun(1).turn, 8, 'deleted never beats changed');
+  // Deleted on A, untouched on B: B deletes it too.
+  now += 60e3;
+  a.campDel(1);
+  await a.sync();
+  await b.sync();
+  assert.equal(b.campRun(1), null);
+  assert.equal(b.campIx().list.length, 0);
+  // Two different campaigns in slot 2: keep both; B's moves to a free slot (and its battle in the Autosave follows it).
+  now += 60e3;
+  a.camp(2, 222, 3);
+  b.camp(2, 333, 9);
+  b.save(0, '{"v":1,"contingency":{"run":333,"battle":4,"slot":2}}', now);
+  await a.sync();
+  await b.sync();
+  assert.equal(b.run('ACCT.asks.length'), 1);
+  assert.equal(b.run('acctCanKeepBoth(ACCT.asks[0])'), true);
+  await b.run('acctKeep(0, "both")');
+  assert.equal(b.campRun(2).seed, 222);
+  assert.equal(b.campRun(1).seed, 333);
+  assert.deepEqual(b.campIx().list.map((x) => [x.id, x.seed]), [[1, 333], [2, 222]]);
+  assert.equal(b.campIx().active, 1, 'the campaign B was playing stays the active one');
+  assert.equal(b.ls.getItem('botfall.save.v1'), '{"v":1,"contingency":{"run":333,"battle":4,"slot":1}}');
+  await b.sync();
+  await a.sync();
+  assert.equal(a.campRun(1).seed, 333);
+  assert.equal(a.campRun(2).seed, 222);
+  assert.equal(a.run('ACCT.asks.length'), 0);
 });
 
 let failed = 0;

@@ -709,11 +709,15 @@ made, for the owner to confirm or change:
   sides always asks; a deleted save never beats a changed one.
 - **When changes come in:** only on the main menu, and the page reloads itself once to take them (the game reads its
   settings at start); never during a game.
-- **Not synced (yet):** restore points (IndexedDB, big), Contingency campaigns (several keys with a battle in progress:
-  could be next, by the same ask-on-conflict rule), cloud-save codes, the relay address, the Missions' last-used tab
-  and other one-device conveniences.
-Open questions: should the Graphics level sync (a phone and a desktop may want different ones)? Should Contingency
-campaigns sync? Should the Autosave sync at all, or only the slots (it changes every minute while playing; today it
+- **Contingency campaigns** (owner approved, Dec 2 2026): synced slot by slot (`camp.slot.1`..`5`, gzipped, a few KB
+  each), by the saves' rule: changed on both, the player chooses; two different campaigns in one slot can both stay
+  (**Keep both**: this device's moves to a free slot). A battle kept beside a campaign (one left mid-way to play another
+  campaign) stays on its device; the battle under way is in the Autosave, which syncs. No relay change was needed.
+  Open: an **Ironman** campaign played on two devices can be "chosen" back to the older copy, a way round Ironman's one
+  save; should Ironman instead always keep the copy played further (no choice)?
+- **Not synced (yet):** restore points (IndexedDB, big), cloud-save codes, the relay address, the Missions' last-used
+  tab and other one-device conveniences.
+Open questions: should the Graphics level sync (a phone and a desktop may want different ones)? Should the Autosave sync at all, or only the slots (it changes every minute while playing; today it
 goes up at most every 2 minutes and when the page closes)? Before leaving Testing mode in Google's console, the owner adds
 the privacy page (https://terrafall.app/privacy.html) and publishes the app (README has the steps).
 

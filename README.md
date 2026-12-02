@@ -3475,7 +3475,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
   (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
   list, saved planets, blueprints) and saves (the five slots and the Autosave, each with its line from
-  `terrafall.saveMeta.v1`, gzipped and base64'd). Not synced: restore points, Contingency campaigns, cloud-save codes,
+  `terrafall.saveMeta.v1`, gzipped and base64'd) and the Contingency campaigns (`camp.slot.1`..`5`: each slot's run
+  `terrafall.contingency.slot.<id>` with its line from `terrafall.contingency.slots`, gzipped; by the saves' rules, and
+  when the two copies are different runs and a slot is free, **Keep both** moves this device's there (`acctContMove`, the
+  Autosave's battle following it); a battle kept beside a campaign stays on its device; nothing comes in while the
+  Contingency screen is open). Not synced: restore points, cloud-save codes,
   the relay address. **How:** `terrafall.sync` keeps each item's last-synced signature and the account's revision of it,
   so a sync is a three-way merge (`acctPlan`): only one side changed → that side's copy wins; both changed → a setting
   goes by the newer change (on a device's first sync, the account's), progress is merged (`acctDeep`/`acctUnion`: either
