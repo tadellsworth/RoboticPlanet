@@ -1759,8 +1759,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   store-paid sites (`prepaid` Walls, Gates and Viaducts, and every Ramp planned in Paths, `b.fromStore`) take their goods a
   unit at a time (`payInto`) and are built as far as their goods go. Calling off an unpaid tile gives nothing back; a
   half-paid site gives back what it holds. The computer still pays up front (`canPlace` keeps its check for AI players).
-  Dragging a road or track across a one-level cliff plans a Ramp there (`dragCliff`: on whichever side can take one,
-  preferring a tile with no road or track yet; two levels or more, or no room, says so in the banner). The Ramp is the
+  Dragging a road or track across a one-level cliff plans a Ramp there (`dragCliff`, by `cliffRamp` in world.js: on whichever side can take one,
+  preferring a tile with no road or track yet; two levels or more, or no room, says so in the banner).
+  **Route to** (`Z`; `routeSearch` / `pathRoute` / `routeTree` / `routeFromTree` in world.js) only steps a level where a Ramp
+  could go (`ROUTE_RAMP`, a Ramp's worth of tiles) and plans each one with `cliffRamp` as a drag does; its mouse preview
+  (`routeHover` → `UI.routeGhost`, `drawRouteGhost`) draws what `routeWorks` says the tap will add: each Ramp as the
+  plan's yellow chevron tile, counted by the end ring ("+2 Ramps"), and each bridge or tunnel tile in blue. A route to a
+  building (or from one, a Command Base or Rail Station) ends (starts) only on a side robots can step into it from
+  (`stepPlan`), never at the foot or top of its cliff; one walled off by cliffs on every side says so.
+  `tools/route-to-test.js` builds hundreds of random routes on cliffy maps and walks each one as robots and trains step. The Ramp is the
   road on its tile, and the track over one waits in the queue until it's finished. Ramps don't count against
   `MAX_SITES` (they're part of a path), so a plan never quietly loses its Ramp when six buildings are going up.
 - **Junctions, traffic lights and overpasses:** where three or four roads meet, bots slow down and give way to traffic

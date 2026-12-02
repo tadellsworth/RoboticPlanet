@@ -7346,15 +7346,9 @@ function dropDraft() {
  * levels or more: no Ramp can climb it) or '' (no cliff between them).
  */
 function dragCliff(stroke, p, t) {
-  if (S.terrain[t] !== T_GROUND || S.terrain[p] !== T_GROUND) return '';
-  const d = Math.abs(S.elev[t] - S.elev[p]);
-  if (!d || canStep(p, t)) return '';
-  if (d > 1) return 'steep';
-  if (UI.draft.ramps.has(t) || UI.draft.ramps.has(p)) return 'ramp';
-  const busy = (u) => (S.road[u] || S.plan[u] || (S.rail && S.rail[u]) ? 1 : 0);
-  const ok = [t, p].filter((u) => canPlace(ME, 'ramp', u % S.W, (u / S.W) | 0).ok).sort((a, b) => busy(a) - busy(b));
-  if (!ok.length) return 'nope';
-  draftOp(stroke, ok[0], 'ramp');
+  const at = cliffRamp(ME, p, t, (u) => UI.draft.ramps.has(u)); // (where: js/world.js, as Route to's preview shows it)
+  if (typeof at !== 'number') return at === 'have' ? 'ramp' : at;
+  draftOp(stroke, at, 'ramp');
   return 'ramp';
 }
 
@@ -7790,6 +7784,7 @@ function routeTap(i, j) {
   const r = routeToTile(tIdx(i, j), rail);
   if (!r.tiles) { sfx('error'); showRoadBanner(r.why); return; }
   paintFlagsReset();
+  UI.paintErase = false; // (a route never calls a plan off: an earlier drag's erase must not carry over)
   UI.stroke = []; d.strokes.push(UI.stroke);
   paintRoute(r.tiles);
   UI.routePrev = UI.stroke;
@@ -7822,7 +7817,10 @@ function routeHover(i, j) {
   const t = tIdx(i, j), rail = UI.roadMode === 'rail';
   if (UI.routeGhost && UI.routeGhost.to === t && UI.routeGhost.rail === rail) return;
   const r = routeToTile(t, rail);
-  UI.routeGhost = { to: t, rail, tiles: r.tiles || null };
+  // The Ramps it would plan and the bridge or tunnel tiles it would cross, as a tap plans them (cliffRamp), so the
+  // preview never looks like a way off a cliff.
+  const w = r.tiles ? routeWorks(ME, rail ? 'rail' : 'road', r.tiles, (u) => !!(UI.draft && UI.draft.ramps.has(u))) : null;
+  UI.routeGhost = { to: t, rail, tiles: r.tiles || null, ramps: w ? w.ramps : [], cross: w ? w.cross : [] };
 }
 
 /**
@@ -7888,7 +7886,7 @@ function showRoadBanner(problem, info) {
       (unpiped ? ` <button class="btn" id="pipe-all">Pipe every Oil Pump (${unpiped})</button>` : '');
     how = pipeHow;
   } else if (mode === 'rail' && routeOn() && !UI.draft.rail.size && !UI.draft.railDel.size) {
-    line = `<b>Route to:</b> tap where the track should go and the best way there from your track (or a Rail Station) is planned: round buildings and fields, up one-level cliffs over a Ramp, with few bends.${INPUT.mouse ? ' The dashed line shows the way to the pointer.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
+    line = `<b>Route to:</b> tap where the track should go and the best way there from your track (or a Rail Station) is planned: round buildings and fields, up one-level cliffs over a Ramp, with few bends.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
     how = 'Route to finds the cheapest way for track on ground you hold or no-one does, using track you already have where it helps; a Ramp is planned at each one-level cliff it climbs (it costs as much as several tiles of track, so it goes round small rises). It won\'t climb a cliff two levels high: a Viaduct crosses those. Put a Rail Station at each end and order a Freight Train at its rail yard.';
   } else if (mode === 'rail' && !UI.draft.rail.size && !UI.draft.railDel.size) {
     line = `<b>Lay railway track</b> by dragging (${costText(RAIL_COST)} a tile, laid when you tap Build if you have the goods, otherwise as they come in). Tap a tile to add or drop it, or tap track to take it up. Put a <b>Rail Station</b> (Build menu) at each end, before or after (drag from one station to the other and the track ends beside each), and order a <b>Freight Train</b> at a station's rail yard (tap the station).`;
@@ -7951,7 +7949,7 @@ function showRoadBanner(problem, info) {
   } else {
     const sm = draftSummary();
     if (draftEmpty() && routeOn()) {
-      line = `<b>Route to:</b> tap a spot and the cheapest road there from your road network is planned: round fields where it can, up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long way round.${INPUT.mouse ? ' The dashed line shows the way to the pointer.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
+      line = `<b>Route to:</b> tap a spot and the cheapest road there from your road network is planned: round fields where it can, up one-level cliffs with a Ramp, over water as a bridge (or through rock as a tunnel) only when that saves a long way round.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
     } else if (draftEmpty()) {
       // (On a touch screen a one-finger drag sketches here, so say how to move the map.)
       const fingers = !INPUT.mouse && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? ' Two fingers move the map.' : '';
