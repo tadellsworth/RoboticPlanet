@@ -50,7 +50,7 @@ export function saveCode(s) {
   return c.length === CODE_LEN && [...c].every((ch) => ALPHABET.includes(ch)) ? c : '';
 }
 
-function corsFor(origin) {
+export function corsFor(origin) {
   if (!origin || !(SAVE_ORIGINS.includes(origin) || LOCAL.test(origin))) return null;
   return { 'access-control-allow-origin': origin, vary: 'Origin' };
 }

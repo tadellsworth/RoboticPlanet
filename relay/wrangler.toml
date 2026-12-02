@@ -29,3 +29,12 @@ class_name = "Saves"
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Saves"]
+
+# Accounts (src/accounts.js): Sign in with Google; one Durable Object per account keeps its settings, progress and saves.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Accounts"]

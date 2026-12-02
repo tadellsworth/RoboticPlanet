@@ -132,6 +132,7 @@ function initUI() {
   initAlly(); // (commands for a computer ally: js/ally.js)
   initPolish3(); // (the Daily Planet, chat, team pings, Ready and colours in the lobby: js/polish3.js)
   initCloud(); // (cloud saves: Save to the cloud in the pause menu, Load from a code on the main menu, js/cloud.js)
+  initAccount(); // (Sign in with Google: settings, progress and saves on every device, js/account.js)
   initMeta(); // (Colony goals, Records and achievements: js/goals.js)
   $('screen-help').addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-jump]');
@@ -963,6 +964,7 @@ function initMenu() {
     if (UI.inGame || e.key !== 'Escape' || $('screen-menu').hidden) return;
     if (UI.menuSettings) { e.preventDefault(); closeMenuSettings(); return; }
     if (!$('screen-feedback').hidden) { e.preventDefault(); closeFeedback(); return; }
+    if (!$('screen-account').hidden) { e.preventDefault(); closeAccount(); return; } // (your account, js/account.js)
     if (!$('screen-lore').hidden) { e.preventDefault(); closeLore(); return; }
     if (UI.picker) { e.preventDefault(); closePicker(); return; }
     if (UI.setPop) { e.preventDefault(); closeSetPop(); return; }
@@ -3791,6 +3793,7 @@ function escapeKey() {
   if (maglevDragCancel()) return; // (a bend being dragged goes back; the edit stays open)
   if (UI.photo) { photoExit(); return; } // (photo mode: back where it was opened from, js/photo.js)
   if (!$('screen-feedback').hidden) { closeFeedback(); return; } // (over the pause menu: back to it)
+  if (!$('screen-account').hidden) { closeAccount(); return; } // (your account: Sign in with Google, js/account.js)
   if (!$('screen-cloud').hidden) { closeCloud(); return; } // (cloud saves: over the pause menu, or a link's question)
   if (!$('screen-saves').hidden) { closeSaves(); return; } // (Saved games: over the pause menu, js/qol.js)
   if (!$('speed-menu').hidden) { $('speed-menu').hidden = true; return; }

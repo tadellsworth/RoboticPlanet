@@ -1984,6 +1984,29 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
   .cl-exp { font-size: 12px; line-height: 1.35; }
 }
 
+/* ---- Your account (#screen-account, js/account.js): Sign in with Google, the sync, saves to choose between. As cloud saves. ---- */
+#screen-account { z-index: 35; background: radial-gradient(ellipse at 50% 28%, rgba(20, 33, 61, 0.55), rgba(8, 12, 24, 0.9)); }
+#screen-account .ac-card { width: min(100%, 460px); min-width: 0; display: flex; flex-direction: column; gap: 12px; background: #111b33; border-color: rgba(241, 228, 211, 0.14);
+  max-height: calc(100dvh - 24px); overflow-y: auto; }
+.ac-out, .ac-in, .ac-asks { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ac-out[hidden], .ac-in[hidden], .ac-asks[hidden] { display: none; }
+.ac-gbtn { display: flex; justify-content: center; min-height: 44px; }
+.ac-gbtn:empty { display: none; }
+.ac-who { display: flex; align-items: center; gap: 12px; margin: 0; }
+.ac-who .ma-av { width: 44px; height: 44px; font-size: 20px; }
+.ac-who > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.ac-who b { font-size: 18px; }
+.ac-who small { font-size: 13px; color: var(--muted); }
+.ac-ask-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ac-ask { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid rgba(255, 196, 87, 0.45); border-radius: 10px; background: rgba(255, 196, 87, 0.05); font-size: 13.5px; line-height: 1.4; }
+.ac-ask .cl-btns { margin-top: 6px; }
+.ac-del summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.ac-del[open] { display: flex; flex-direction: column; gap: 10px; }
+.ac-yes { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.ac-privacy { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.ac-privacy a { color: var(--accent); }
+#screen-account button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ---- Colony goals, Records and achievements (js/goals.js) ---- */
 /* The goals button beside the Goal card (Colony free play): a ladder and how many are done; it flashes when one is. */
 .goals-btn { gap: 4px; color: #ffe3da; }
@@ -3293,6 +3316,19 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-rail .m-pill svg { color: var(--mc); flex: none; }
 #screen-menu .m-rail .m-pill:hover, #screen-menu .m-rail .m-pill:focus-visible { color: var(--mi); background: rgba(255, 107, 74, 0.06); border-color: rgba(255, 107, 74, 0.4); }
 #screen-menu .m-rail-foot { margin-top: auto; padding: 0 4px; }
+/* Sign in with Google (js/account.js): the account's initial (or a G) and how the sync stands, at the top of the rail */
+#screen-menu .m-acct { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; margin: 0 0 6px; border: 1px solid rgba(241, 228, 211, 0.16); border-radius: 0;
+  background: rgba(241, 228, 211, 0.03); color: var(--mi); text-align: left; cursor: pointer; font: inherit; }
+#screen-menu .m-acct[hidden] { display: none; }
+#screen-menu .m-acct:hover, #screen-menu .m-acct:focus-visible { background: rgba(255, 107, 74, 0.06); border-color: rgba(255, 107, 74, 0.4); }
+#screen-menu .m-acct.is-ask { border-color: rgba(255, 196, 87, 0.7); }
+.ma-av { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #ff6b4a; color: #14213d;
+  font: 800 15px/1 var(--mdisp, inherit); }
+.ma-av.is-g { background: #f1e4d3; color: #14213d; }
+#screen-menu .ma-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#screen-menu .ma-t b { font: 600 12px/1.2 var(--mdisp); letter-spacing: 0.12em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#screen-menu .ma-t small { font: 400 11px/1.3 var(--mmono); color: var(--mq); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#screen-menu .m-acct.is-ask .ma-t small { color: var(--mamb); }
 
 /* the planet's marks (Planet background, Home only) */
 .m-marks { position: fixed; z-index: 1; pointer-events: none; }
@@ -3323,6 +3359,8 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #screen-menu .m-rail .m-pill span, #screen-menu .m-daily .md-k > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #screen-menu .m-daily .md-k svg { width: 20px; height: 20px; }
   #screen-menu .m-rail .m-pill svg { width: 20px; height: 20px; }
+  #screen-menu .m-acct { width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0 0 2px; justify-content: center; }
+  #screen-menu .m-acct .ma-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .m-callout, .m-orbit .m-lead, .m-pin { display: none; }
 }
 /* an upright screen (a phone): the planet across the top, the title under it, Play docked with the three choices under it */

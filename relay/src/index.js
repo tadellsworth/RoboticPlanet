@@ -23,7 +23,8 @@
  * unnumbered and routed by `to`), 'prefs' (each seat's ready and colour, in the lobby's seats). A game that finds no
  * caps is on an older relay: it hides lobby chat and Ready, and its chat in a game goes as a numbered message instead.
  *
- * It also takes players' feedback: POST /feedback (see feedback.js), and keeps cloud saves: /save (see saves.js).
+ * It also takes players' feedback: POST /feedback (see feedback.js), keeps cloud saves: /save (see saves.js), and keeps
+ * signed-in players' settings, progress and saves with their Google account: /account (see accounts.js, google.js).
  */
 
 const MAX_SEATS = 4;
@@ -37,7 +38,8 @@ const CHAT_RATE = [6, 5000]; // chat lines a seat may send in that many ms
 
 import { handleFeedback, Gate } from './feedback.js';
 import { handleSaves, Saves } from './saves.js';
-export { Gate, Saves };
+import { handleAccount, Accounts } from './accounts.js';
+export { Gate, Saves, Accounts };
 
 export default {
   async fetch(request, env) {
@@ -46,6 +48,8 @@ export default {
     if (url.pathname === '/feedback') return handleFeedback(request, env);
     // Cloud saves: a game moved between devices by a code (see saves.js).
     if (url.pathname === '/save' || url.pathname.startsWith('/save/')) return handleSaves(request, env);
+    // Sign in with Google: a player's settings, progress and saves on every device (see accounts.js).
+    if (url.pathname === '/account' || url.pathname.startsWith('/account/')) return handleAccount(request, env);
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response('Terrafall relay: ok', { headers: { 'content-type': 'text/plain', 'access-control-allow-origin': '*' } });
     }

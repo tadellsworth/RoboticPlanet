@@ -3466,6 +3466,31 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `#save=` link (`cloudFromLink`: at start, on `hashchange` and from `launchQueue`, so an open installed app takes it
   too; it asks first, then clears the address) fetch `GET /save/<code>` and load it as Load a save file does
   (`loadSaveText`, shared with `importSaveFile`).
+- **Sign in with Google** (`js/account.js`, `#screen-account`, the account tile `#m-acct` at the top of the main menu's
+  rail): optional; signed out nothing runs and everything stays on the device. The dialog loads Google Identity Services
+  (`accounts.google.com/gsi/client`) only when it opens and shows Google's own button (Client ID in `ACCT_CLIENT_ID`;
+  popup mode, no auto sign-in); the ID token goes to the relay's `POST /account/signin`, which answers with a session
+  token of its own (`terrafall.account`: `{ token, name, expires }`). **What syncs** (`acctItems`): settings
+  (`ACCT_SETTINGS`: volumes, Graphics, the switches including Local time, Time of day, War scars, menu background, photo
+  mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
+  (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
+  list, saved planets, blueprints) and saves (the five slots and the Autosave, each with its line from
+  `terrafall.saveMeta.v1`, gzipped and base64'd). Not synced: restore points, Contingency campaigns, cloud-save codes,
+  the relay address. **How:** `terrafall.sync` keeps each item's last-synced signature and the account's revision of it,
+  so a sync is a three-way merge (`acctPlan`): only one side changed → that side's copy wins; both changed → a setting
+  goes by the newer change (on a device's first sync, the account's), progress is merged (`acctDeep`/`acctUnion`: either
+  level ticked, the faster record, the higher count, the earliest achievement, lists joined), and a save asks the
+  player (**Choose which to keep** in the dialog; never overwritten silently; a deleted save never beats a changed one).
+  A write based on an older revision than the account's is refused by the relay and comes back to merge. Syncs on
+  sign-in, on load, when the page comes back into view (and goes away), every 3 minutes on the menu, and 4 s after a
+  change is seen (checked every 10 s; a save at most every 2 minutes); offline it backs off and retries (and on
+  `online`). Changes from the account are only put in on the main menu, never in a game; settings and progress make the
+  page reload itself the moment the menu is idle (at most once a minute), with a toast. It never touches the simulation
+  or `hashState`, and multiplayer is unaffected. **Sync now**, **Sign out** (this device keeps everything) and **Delete
+  my account's data** (the relay deletes everything; the other devices' sessions end with it). Privacy note in the
+  dialog, and `privacy.html` (https://terrafall.app/privacy.html). Hidden when the game is opened from a file (Google
+  needs a web address). Tests: `node tools/account-test.mjs` (merge rules; two devices syncing through the relay code),
+  `node tools/account-e2e.js` (wrangler dev and two browsers).
 - **Send feedback** (`js/feedback.js`, `#screen-feedback`): the small **Feedback** pill beside **Lore** at the foot of the
   main menu, and **Send feedback** in the pause menu, open a short form: the kind (**Bug**, **Idea**, **Balance** or
   **Other**), the message (3 to 5,000 characters, with a counter), an optional email or name (up to 200), a hidden
@@ -5988,6 +6013,34 @@ day from one address (by a hash of it), and CORS for terrafall.app and www.terra
 testing): another site gets 403. Nothing to set up beyond a run of **Deploy multiplayer relay**. Tests:
 `node relay/test/saves.test.mjs` (Node 22.13 or later: the Durable Object's storage is played by `node:sqlite`).
 
+**Accounts (Sign in with Google).** The relay keeps signed-in players' settings, progress and saves
+(`relay/src/accounts.js` and `relay/src/google.js`, whose headers have the exact contract). `POST /account/signin` with
+`{ credential }` (Google's ID token) checks it against Google's public keys (RS256, fetched from
+`https://www.googleapis.com/oauth2/v3/certs` and cached as Google says; `iss` accounts.google.com, `aud` the game's
+Client ID, `exp`; no client secret) and answers `{ token, name, expires }`: a session token `<sub>.<32 hex>` (only a hash
+kept; 180 days from last use; at most 12 devices). `GET /account/sync?since=<rev>` and `POST /account/sync` with
+`{ items: { key: { v, t, b } } }` read and write the items, each with the revision the device based it on (`b`): an older
+one comes back in `clash` instead of being written. `POST /account/signout`, `DELETE /account`. One SQLite-backed Durable
+Object per account (`Accounts`, binding `ACCOUNTS`, migration `v4` in `relay/wrangler.toml`), named `google:<sub>`. Kept:
+the Google sub, the first name, when made and last used, the sessions' hashes and the items; never the email or picture.
+Limits: an item 768 KB, 6 MB and 80 items an account, a body 4 MB; a day per account 40 sign-ins, 800 writes, 3000 reads.
+An account unused for 400 days deletes itself. CORS as cloud saves. Tests: `node relay/test/accounts.test.mjs` (with a
+key pair made in the test standing in for Google's).
+
+*Owner's steps.* (1) Deploy: pushing this change to `relay/` runs **Deploy multiplayer relay** by itself (or run it from
+Actions, or `cd relay && npx wrangler deploy` with a Cloudflare login); the new `v4` migration (the `Accounts` class) goes
+with it, nothing else to set. Check: `https://<relay address>/` still says *Terrafall relay: ok*. (2) Try it on
+https://terrafall.app once the site has published: main menu, **Sign in** at the top of the right-hand rail, Google's
+button, pick the test-user account; the tile shows your first name and *Synced just now*. Change a setting (Local time,
+say), then sign in on a second browser or the phone: it restarts the menu once and has the setting; play a mission to
+the end on one and the other shows it finished. (3) While the consent screen is in **Testing**, only its test users can
+sign in. Before letting everyone in: Google Cloud console → **Google Auth Platform → Branding**: app name Terrafall, the
+home page `https://terrafall.app`, the privacy policy `https://terrafall.app/privacy.html`, authorized domain
+`terrafall.app`; then **Audience → Publish app**. The game asks only for the basic sign-in (openid, profile, email are
+"non-sensitive"), so no Google verification review should be needed. (4) To test on this computer: the console's
+authorized origins already include `http://localhost:8765` (`python3 -m http.server 8765`, then
+`http://localhost:8765/?relay=ws://127.0.0.1:8787` with `cd relay && npx wrangler dev` running).
+
 **How it works.** Multiplayer is lockstep: every device runs the whole game, and only the players' orders go between
 them.
 
@@ -6184,11 +6237,14 @@ node tools/smoke-test.js http://localhost:8000/ .
 ```bash
 node relay/test/saves.test.mjs
 node relay/test/room.test.mjs
+node relay/test/accounts.test.mjs
+node tools/account-test.mjs
+node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google end to end (Google played locally)
 ```
 
 The first two play complete AI-vs-AI games (or an AI colony) in a few seconds and print the economy
-each minute. The smoke test needs Playwright and a running local server. The last two test the relay's cloud saves and its rooms'
-chat, Ready and colours (see Multiplayer, Cloud saves).
+each minute. The smoke test needs Playwright and a running local server. The relay ones test its cloud saves, its rooms' chat, Ready
+and colours, and accounts; the account ones the game's side of Sign in with Google (see Multiplayer, Cloud saves, Accounts).
 
 ## Ideas for next steps
 

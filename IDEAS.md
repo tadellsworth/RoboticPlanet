@@ -692,9 +692,32 @@ Calls, with the owner's answers (Nov 29 2026):
   quonset Hangar, which reads too much like the Foundry. It is installed (`renderer/b/barracks.js` v=c, ART_GUIDE
   Batch 47), and the Field Manual has its picture.
 
-## Accounts: progress across devices (proposal; owner, Nov 30 2026: build it after Containers phase 1)
+## Accounts: progress across devices (built Dec 2 2026: calls made, open questions for the owner)
 
-Not built yet. **The owner's Google setup is done** (Nov 29 2026): project Terrafall, consent screen in Testing (the
+**Built** (README: Sign in with Google, and the relay's Accounts; `js/account.js`, `relay/src/accounts.js`,
+`relay/src/google.js`; tests `relay/test/accounts.test.mjs`, `tools/account-test.mjs`, `tools/account-e2e.js`). Calls
+made, for the owner to confirm or change:
+- **Storage:** one Durable Object per account (`Accounts`, migration `v4`) rather than more tables in the Saves object:
+  each account's data is in its own place, so no request can reach another account's, and one busy account can't slow
+  the others. Still only a relay redeploy (the push does it).
+- **Session:** the relay checks Google's token once at sign-in and gives the device its own token (180 days from last
+  use), so the player isn't sent back to Google every hour. No secret to set on the Worker.
+- **Kept:** Google's account number (sub), the first name, the game data. Not the email or picture. An account unused
+  for 400 days deletes itself; **Delete my account's data** in the game deletes it at once.
+- **Settings both changed:** the newer change wins; on a device's very first sign-in the account's settings win (a new
+  device takes your setup rather than pushing its defaults over it). Progress always merges. A save changed on both
+  sides always asks; a deleted save never beats a changed one.
+- **When changes come in:** only on the main menu, and the page reloads itself once to take them (the game reads its
+  settings at start); never during a game.
+- **Not synced (yet):** restore points (IndexedDB, big), Contingency campaigns (several keys with a battle in progress:
+  could be next, by the same ask-on-conflict rule), cloud-save codes, the relay address, the Missions' last-used tab
+  and other one-device conveniences.
+Open questions: should the Graphics level sync (a phone and a desktop may want different ones)? Should Contingency
+campaigns sync? Should the Autosave sync at all, or only the slots (it changes every minute while playing; today it
+goes up at most every 2 minutes and when the page closes)? Before leaving Testing mode in Google's console, the owner adds
+the privacy page (https://terrafall.app/privacy.html) and publishes the app (README has the steps).
+
+The plan as approved: **the owner's Google setup is done** (Nov 29 2026): project Terrafall, consent screen in Testing (the
 owner as test user), a Web application OAuth client with origins https://terrafall.app, https://www.terrafall.app and
 http://localhost:8765. Client ID (public, safe in code):
 `108641087540-22v6g1t3jd0dd30dkpdtj3a5sem12if4.apps.googleusercontent.com`. No client secret is used (sign-in in the

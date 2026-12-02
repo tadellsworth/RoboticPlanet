@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrafall: privacy</title>
+<meta name="description" content="What Terrafall keeps about you, and why: Sign in with Google, cloud saves, feedback and multiplayer.">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { color-scheme: dark; --bg: #0b1122; --panel: #111b33; --ink: #f1e4d3; --muted: #b8b0a6; --accent: #ff6b4a; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 30px; letter-spacing: 0.04em; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; color: var(--accent); }
+  p, li { color: var(--ink); }
+  .muted { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+  ul { padding-left: 22px; }
+  section { background: var(--panel); border: 1px solid rgba(241, 228, 211, 0.12); border-radius: 12px; padding: 4px 20px 12px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Terrafall: privacy</h1>
+  <p class="muted">Last changed 2 December 2026. <a href="./">Back to the game</a></p>
+
+  <p>Terrafall is a game that runs in your browser. Everything you do in it is kept on your own device (the browser's
+    storage) unless you choose one of the things below. There are no ads, no analytics and no tracking, and nothing
+    is ever sold or shared.</p>
+
+  <section>
+    <h2>Sign in with Google (optional)</h2>
+    <p>Signing in keeps your settings, mission progress, records and achievements, saved planets, blueprints and saved
+      games with your account, so you find them on every device you sign in on. Signed out, the game works fully and
+      keeps everything on the device.</p>
+    <ul>
+      <li><b>What we keep:</b> the number Google gives your account (its "sub", the same on every device), your first
+        name (to show "Signed in as …"), when the account was made and last used, and the game data listed above.</li>
+      <li><b>What we don't keep:</b> your email address, your picture, your full name or anything else from Google.
+        Google sends the game a sign-in token with some of these in it; the game's server checks it and throws the rest
+        away.</li>
+      <li><b>Where:</b> on the game's server, a Cloudflare Worker with Durable Objects (Cloudflare, Inc. hosts it).</li>
+      <li><b>How long:</b> until you delete it, or 400 days after the account was last used, when it deletes itself.</li>
+      <li><b>Deleting it:</b> main menu, your account (top of the right-hand rail), <i>Delete my account's data</i>. That
+        removes everything the server keeps for you at once; what's on your device stays.</li>
+      <li><b>Google:</b> the sign-in button and window are Google's own (Google Identity Services), loaded only when you
+        open the account dialog. Google's own privacy policy covers what Google does:
+        <a href="https://policies.google.com/privacy" rel="noopener">policies.google.com/privacy</a>. You can remove
+        Terrafall's access at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Cloud saves (Save to the cloud)</h2>
+    <p>A game you put in the cloud is kept on the game's server for 30 days after you last save it, under a code. The
+      code is the only way to it; no account or name goes with it. To count requests (and stop floods) the server
+      uses a one-way hash of your internet address, never the address itself.</p>
+  </section>
+
+  <section>
+    <h2>Multiplayer</h2>
+    <p>The game's server passes moves between the players of a game, with the name you choose. Nothing is kept once
+      the game is over.</p>
+  </section>
+
+  <section>
+    <h2>Send feedback</h2>
+    <p>A report you send is kept privately for the game's maker, to read and fix things: what you write, a few facts
+      about the game and the device (its version, screen size and browser), and, only if you tick them, your current
+      game and a picture of the map. A way to reach you goes with it only if you write one in.</p>
+  </section>
+
+  <section>
+    <h2>Children</h2>
+    <p>Signing in is for people with a Google account (Google sets the age for that in each country). The rest of the
+      game needs no account and sends nothing.</p>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <p>Use <i>Feedback</i> on the game's main menu. Changes to this page are dated at the top.</p>
+  </section>
+</main>
+</body>
+</html>
