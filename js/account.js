@@ -17,7 +17,12 @@
  *   saved), gzipped. Never overwritten silently: if both devices changed the same one, the player picks which to keep
  *   (the account dialog's "Choose which to keep"). A save brought in replaces this device's only when this device
  *   hadn't changed it since the last sync; the Autosave it replaces is kept as the backup (as Load a save file does).
- * Not synced: restore points, the Contingency campaigns, multiplayer and relay settings, cloud-save codes.
+ * - Contingency campaigns ('save' too, 'camp.slot.1'..5): each campaign slot (js/contingency.js: its run and its line
+ *   in the Campaigns index), gzipped, by the same rules as saves. When both devices changed a slot and they are two
+ *   different campaigns, the player can also keep both (this device's moves to a free slot). A battle kept beside a
+ *   campaign stays on its device (the battle under way is in the Autosave, which syncs). Not put in while the
+ *   Contingency screen is open (it holds the campaign it shows).
+ * Not synced: restore points, multiplayer and relay settings, cloud-save codes.
  *
  * How: each item's last-synced state is kept (ACCT_BASE_KEY: its signature and the account's revision of it), so a
  * sync knows which side changed (a three-way merge). It runs on sign-in, when the page opens, when it comes back into
@@ -35,6 +40,8 @@ const ACCT_KEY = 'terrafall.account';      // this device's session: { token, na
 const ACCT_BASE_KEY = 'terrafall.sync';    // what was last synced: { sub, rev, at, items: { id: { h, rev, dt } } }
 const ACCT_RELOADED = 'terrafall.syncReload'; // (sessionStorage: a reload to take in synced changes, and when)
 const ACCT_ITEM_MAX = 768 << 10;           // characters (the relay's limit)
+const ACCT_CONT_KEY = 'terrafall.contingency'; // (js/contingency.js CONT.saveKey: '.slots' the index, '.slot.<id>' each run)
+const ACCT_CONT_SLOTS = 5;                 // (CONT.slots)
 const ACCT_TICK = 10e3, ACCT_SETTLE = 4e3, ACCT_SAVE_GAP = 120e3, ACCT_PULL_GAP = 180e3;
 
 /** The settings that sync: the newer change wins. */
@@ -152,6 +159,41 @@ function acctSaveMeta(slot) {
 }
 function acctSaveKey(slot) { return slot ? SLOT_PREFIX + slot : SAVE_KEY; }
 
+/** The Contingency campaigns' index ({ active, list: [{ id, seed, cs, diff, turn, held, iron, playing, at }] }). */
+function acctContIndex() {
+  let ix = null;
+  try { ix = JSON.parse(acctLS(ACCT_CONT_KEY + '.slots') || 'null'); } catch (e) { ix = null; }
+  if (!ix || typeof ix !== 'object' || !Array.isArray(ix.list)) ix = { active: 0, list: [] };
+  ix.list = ix.list.filter((x) => x && Number.isInteger(x.id) && x.id > 0);
+  return ix;
+}
+/** Campaign slot id's line in the index (null: no campaign there). */
+function acctContLine(id) { return acctContIndex().list.find((x) => x.id === id) || null; }
+function acctContKey(id) { return ACCT_CONT_KEY + '.slot.' + id; }
+/** A free campaign slot on this device (0: all taken). */
+function acctContFree() {
+  const ix = acctContIndex();
+  for (let id = 1; id <= ACCT_CONT_SLOTS; id++) if (!ix.list.some((x) => x.id === id) && !acctHas(acctContKey(id))) return id;
+  return 0;
+}
+/** Campaign slot `from` moved to slot `to` on this device (Keep both: the account's then comes into `from`). */
+function acctContMove(from, to) {
+  const ix = acctContIndex(), line = ix.list.find((x) => x.id === from), run = acctLS(acctContKey(from));
+  if (!line || run == null || !acctSet(acctContKey(to), run)) return false;
+  const kept = acctLS(acctContKey(from) + '.battle');
+  if (kept != null) { acctSet(acctContKey(to) + '.battle', kept); acctSet(acctContKey(from) + '.battle', null); }
+  ix.list = ix.list.filter((x) => x.id !== from).concat([{ ...line, id: to }]).sort((a, b) => a.id - b.id);
+  if (ix.active === from) ix.active = to;
+  if (!acctSet(ACCT_CONT_KEY + '.slots', JSON.stringify(ix))) return false;
+  acctSet(acctContKey(from), null);
+  // (the Autosave holding its battle names the slot: it follows the campaign)
+  const auto = acctLS(SAVE_KEY);
+  if (auto && Number.isInteger(line.seed) && new RegExp('"contingency":\\{"run":' + line.seed + ',').test(auto)) {
+    acctSet(SAVE_KEY, auto.replace(/("contingency":\{[^{}]*?"slot":)(\d+)/, (m, a, n) => (+n === from ? a + to : m)));
+  }
+  return true;
+}
+
 /**
  * Everything that syncs: { id, kind, sig() (cheap: a save's is its line, which changes with every save), read()
  * (the text to send, async: saves are gzipped), write(text) (false if it didn't fit), label }.
@@ -182,10 +224,33 @@ function acctItems() {
       return acctSet(SAVE_META_KEY, JSON.stringify(m));
     },
   });
+  const camp = (id) => ({
+    id: 'camp.slot.' + id, kind: 'save', camp: id,
+    sig: () => { const l = acctHas(acctContKey(id)) ? acctContLine(id) : null; return l ? acctHash(JSON.stringify(l)) : ''; },
+    read: async () => {
+      const s = acctLS(acctContKey(id)), l = acctContLine(id);
+      return s == null || !l ? null : JSON.stringify({ meta: l, z: await acctPack(s) });
+    },
+    write: async (v) => {
+      let o = null;
+      try { o = v == null ? null : JSON.parse(v); } catch (e) { return false; }
+      const s = o ? await acctUnpack(o.z) : null;
+      if (o && (s == null || !o.meta || typeof o.meta !== 'object' || o.meta.id !== id)) return false;
+      const ix = acctContIndex();
+      if (o) { if (!acctSet(acctContKey(id), s)) return false; } else { acctSet(acctContKey(id), null); acctSet(acctContKey(id) + '.battle', null); }
+      ix.list = ix.list.filter((x) => x.id !== id);
+      if (o) ix.list = ix.list.concat([o.meta]).sort((a, b) => a.id - b.id);
+      else if (ix.active === id) ix.active = 0;
+      return acctSet(ACCT_CONT_KEY + '.slots', JSON.stringify(ix));
+    },
+    // (not while the Contingency screen is open: it holds the campaign it shows, and would save it over the new one)
+    hold: () => typeof CG !== 'undefined' && !!CG && !!CG.on,
+  });
   ACCT.items = [
     ...ACCT_SETTINGS.map((k) => plain(k, 'set')),
     ...Object.keys(ACCT_MERGE).map((k) => plain(k, 'merge')),
     save(1), save(2), save(3), save(4), save(5), save(0),
+    ...Array.from({ length: ACCT_CONT_SLOTS }, (_, i) => camp(i + 1)),
   ];
   return ACCT.items;
 }
@@ -273,7 +338,7 @@ async function acctSync(pull, why) {
   ACCT.busy = true;
   ACCT.state = 'busy';
   acctPaint();
-  let live = 0, saves = 0, settled = false;
+  let live = 0, saves = 0, camps = 0, settled = false;
   try {
     for (let round = 0; round < 3 && !settled; round++) {
       const base = acctBase(), apply = acctCanApply(), now = Date.now();
@@ -302,9 +367,9 @@ async function acctSync(pull, why) {
           send[item.id] = { item, sig, b: R ? R.rev : b.rev, t: b.dt || now };
           continue;
         }
-        if (!apply) { skipped = true; continue; } // (in a game: wait for the menu)
+        if (!apply || (item.hold && item.hold())) { skipped = true; continue; } // (in a game, or Contingency open: wait for the menu)
         if (plan === 'take') {
-          if (await item.write(R.v) && item.sig() === R.sig) { base.items[item.id] = { h: R.sig, rev: R.rev }; if (item.kind === 'save') saves++; else live++; }
+          if (await item.write(R.v) && item.sig() === R.sig) { base.items[item.id] = { h: R.sig, rev: R.rev }; if (item.camp) camps++; else if (item.kind === 'save') saves++; else live++; }
           else { ACCT.held[item.id] = item.sig(); skipped = true; } // (it didn't fit here: storage full)
           continue;
         }
@@ -338,6 +403,7 @@ async function acctSync(pull, why) {
     }
   } finally {
     ACCT.busy = false;
+    if (camps && typeof renderCampaignHub === 'function' && $('m-contingency-prog')) { try { renderCampaignHub(); } catch (e) { /* the hub isn't up */ } }
     if (live) acctReloadWhenIdle();
     else if (saves) { if (typeof syncContinue === 'function') syncContinue(); if (typeof renderSaves === 'function' && $('screen-saves') && !$('screen-saves').hidden) renderSaves(); }
     acctPaint();
@@ -535,6 +601,12 @@ function acctPaint() {
     $('ac-ask-list').innerHTML = ACCT.asks.map((a, i) => {
       let rm = null;
       try { rm = JSON.parse(a.remote.v).meta; } catch (e) { rm = null; }
+      if (a.item.camp) {
+        const lm = acctContLine(a.item.camp), both = acctCanKeepBoth(a);
+        return `<li class="ac-ask"><b>Contingency campaign ${a.item.camp}</b><span>This device: ${acctCampLine(lm)}</span><span>Your account: ${acctCampLine(rm)}</span>` +
+          `<span class="cl-btns"><button type="button" class="btn" data-keep="here" data-i="${i}">Keep this device's</button><button type="button" class="btn" data-keep="account" data-i="${i}">Keep the account's</button>` +
+          (both ? `<button type="button" class="btn" data-keep="both" data-i="${i}" title="This device's moves to free campaign slot ${acctContFree()}">Keep both</button>` : '') + '</span></li>';
+      }
       const lm = acctSaveMeta(a.item.slot);
       const name = a.item.slot ? `Slot ${a.item.slot}` : 'Autosave (Continue)';
       const say = (m) => (m && typeof metaLine === 'function' ? esc((a.item.slot && m.name ? `“${m.name}” · ` : '') + metaLine(m)) : 'a saved game');
@@ -544,13 +616,34 @@ function acctPaint() {
   }
 }
 
-/** A choice made: the other copy is replaced (this device's goes up, or the account's comes down). */
+/** A Contingency campaign's line for the choice: callsign, year, territories, difficulty, when last played. */
+function acctCampLine(m) {
+  if (!m || typeof m !== 'object') return 'a campaign';
+  const cs = typeof CONT_CS_NAMES !== 'undefined' && CONT_CS_NAMES[m.cs] ? CONT_CS_NAMES[m.cs] : 'Campaign';
+  const line = typeof cgSlotLine === 'function' ? cgSlotLine(m) : esc(`T+${m.turn}`);
+  const when = m.at ? (typeof cgWhen === 'function' ? cgWhen(m.at) : new Date(m.at).toLocaleString()) : '';
+  return `${esc(cs)} · ${line}${when ? ' · last played ' + esc(when) : ''}`;
+}
+/** Can both campaigns stay (two different runs, and a free slot here for this device's)? */
+function acctCanKeepBoth(a) {
+  if (!a.item.camp) return false;
+  let rm = null;
+  try { rm = JSON.parse(a.remote.v).meta; } catch (e) { rm = null; }
+  const lm = acctContLine(a.item.camp);
+  return !!(rm && lm && rm.seed !== lm.seed && acctContFree());
+}
+
+/**
+ * A choice made: the other copy is replaced (this device's goes up, or the account's comes down); for two different
+ * Contingency campaigns, 'both': this device's moves to a free slot (and goes up from there), the account's comes in.
+ */
 async function acctKeep(i, which) {
   const a = ACCT.asks[i];
   if (!a || ACCT.busy) return;
+  if (which === 'both' && !(acctCanKeepBoth(a) && acctContMove(a.item.camp, acctContFree()))) return;
   ACCT.asks.splice(i, 1);
   const base = acctBase();
-  if (which === 'account') {
+  if (which === 'account' || which === 'both') {
     if (await a.item.write(a.remote.v)) base.items[a.item.id] = { h: a.item.sig(), rev: a.remote.rev };
     acctKeepBase(base);
     if (typeof syncContinue === 'function') syncContinue();

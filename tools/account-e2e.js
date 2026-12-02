@@ -2,7 +2,7 @@
 // Objects), the game in a browser (two "devices": two browser profiles), and Google played here. Google's sign-in
 // script isn't loaded: a stand-in for google.accounts.id draws a button that hands the game an ID token signed by a key
 // made here, and the relay is pointed at this key's public half (GOOGLE_CERTS_URL) instead of Google's.
-// Usage: node tools/account-e2e.js [outDir]   (needs npx wrangler, playwright; ports 8791-8793 free)
+// Usage: node tools/account-e2e.js [outDir]   (needs npx wrangler, playwright; ports 8791-8793 free, or E2E_PORT=<base>)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.argv[2] || '.';
-const WEB = 8791, RELAY = 8792, CERTS = 8793;
+const P0 = +process.env.E2E_PORT || 8791, WEB = P0, RELAY = P0 + 1, CERTS = P0 + 2; // (E2E_PORT: another base port when 8791-8793 are taken)
 const CLIENT_ID = '108641087540-22v6g1t3jd0dd30dkpdtj3a5sem12if4.apps.googleusercontent.com';
 let fails = 0;
 const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : '  ' + JSON.stringify(x ?? ''))); if (!ok) fails++; };
@@ -126,6 +126,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await B.p.waitForTimeout(800);
   const kept = await B.p.evaluate(() => ({ name: JSON.parse(localStorage.getItem('terrafall.saveMeta.v1')).slots[1].name, asks: ACCT.asks.length, shown: document.querySelectorAll('#ac-ask-list .ac-ask').length, hid: $('ac-asks').hidden }));
   check('B: kept the account\'s: A\'s line is here now, nothing left to ask', kept.name === 'A later' && kept.asks === 0 && kept.hid, kept);
+  // Two different Contingency campaigns in slot 1: B is asked, with each campaign's line, and keeps both.
+  await B.p.keyboard.press('Escape');
+  await A.p.evaluate(() => { contStore(contNewRun({ seed: 1111 })); return acctSync(true, 'now'); });
+  await B.p.evaluate(() => { contStore(contNewRun({ seed: 2222 })); return acctSync(true, 'now'); });
+  await B.p.waitForTimeout(3500);
+  const cask = await B.p.evaluate(() => ({ open: !$('screen-account').hidden, text: $('ac-ask-list').textContent, both: !!document.querySelector('#ac-ask-list [data-keep="both"]') }));
+  check('B: two campaigns in one slot: asked, each with its year and when, and Keep both offered', cask.open && /Contingency campaign 1/.test(cask.text) && (cask.text.match(/T\+\d+/g) || []).length === 2 && cask.both, cask);
+  await B.p.screenshot({ path: path.join(OUT, 'account-ask-campaign.png') });
+  await B.p.click('#ac-ask-list [data-keep="both"]');
+  await B.p.waitForTimeout(1500);
+  await A.p.evaluate(() => acctSync(true, 'now'));
+  const seeds = (p) => p.evaluate(() => contSlots().list.map((x) => x.seed).sort());
+  check('B kept both campaigns, and A has both too', JSON.stringify(await seeds(B.p)) === '[1111,2222]' && JSON.stringify(await seeds(A.p)) === '[1111,2222]', [await seeds(A.p), await seeds(B.p)]);
+  await B.p.evaluate(() => openAccount()); await B.p.waitForTimeout(300);
   await B.p.click('#ac-signout'); await B.p.waitForTimeout(800);
   check('B: signed out, the save stays', await B.p.evaluate(() => $('m-acct-name').textContent === 'Sign in' && !!localStorage.getItem('terrafall.slot.1') && !localStorage.getItem('terrafall.account')));
   for (const d of [A, B]) check(d.tag + ': no page errors', d.errs.length === 0, d.errs);

@@ -1105,10 +1105,10 @@ const MISSIONS = [
           const far = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= TRUCK_MIN_DIST;
           return (P.madeBots && P.madeBots.freight) && sts.some((a) => sts.some((b) => far(a, b) && railLinked(a, b))) ? 1 : 0;
         },
-        hint: 'A <b>Rail Station</b> at the far end too (its site: <b>Lay road</b>), then a station\'s Rail yard: Freight Trains <b>+1</b>.',
+        hint: 'A far <b>Rail Station</b> too (its site: <b>Lay road</b>); join them: <b>Lay track to…</b> (<kbd>T</kbd>). Rail yard: Freight Trains <b>+1</b>.',
         // (No #btn-build: always on screen, it would always be what lit up and no station would get its ring. The coach
         // lights Build by itself, and rings the first station, the home one, whose Rail yard builds the train.)
-        ui: "#build-tabs [data-g='move'], .bcard[data-t='station'], #sh-layroad, #sh-yard .order-row[data-k='freight'] [data-d='1']" },
+        ui: "#build-tabs [data-g='move'], .bcard[data-t='station'], #sh-layroad, #sh-trackto, #sh-yard .order-row[data-k='freight'] [data-d='1']" },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)

@@ -1793,7 +1793,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   plan's yellow chevron tile, counted by the end ring ("+2 Ramps"), and each bridge or tunnel tile in blue. A route to a
   building (or from one, a Command Base or Rail Station) ends (starts) only on a side robots can step into it from
   (`stepPlan`), never at the foot or top of its cliff; one walled off by cliffs on every side says so.
-  `tools/route-to-test.js` builds hundreds of random routes on cliffy maps and walks each one as robots and trains step. The Ramp is the
+  `tools/route-to-test.js` builds hundreds of random routes on cliffy maps and walks each one as robots and trains step.
+  **Lay track to…** on a Rail Station's panel (`#sh-trackto`, **T**; `startTrackTo` in js/ui.js) opens Paths on Rail with
+  Route to on from that station (`UI.trackFrom`, ended by leaving Paths or picking a tool); clicking another of your Rail
+  Stations plans `trackBetween` (`pathRoute` from the station to the station, so it starts and ends beside each on a
+  side trains can use), previewed on hover (only over a station) and planned on click exactly as a Route to tap
+  (`paintRoute`, Ramps by `cliffRamp`, resources marked to clear), then **Build** sends it as one `ORDERS.paths` like any
+  plan. No way: the banner says why (a station walled in on every side gets its own line). route-to-test builds one on
+  Plateaus by Workers through that order and checks a Freight Train's `railRoute` runs between the two stations. The Ramp is the
   road on its tile, and the track over one waits in the queue until it's finished. Ramps don't count against
   `MAX_SITES` (they're part of a path), so a plan never quietly loses its Ramp when six buildings are going up.
 - **Junctions, traffic lights and overpasses:** where three or four roads meet, bots slow down and give way to traffic
@@ -1823,7 +1830,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `railNetInfo`, kept a second at most and rebuilt when the track or the buildings change), others' track grey, and rings
   each of your Rail Stations in the colour of each stretch at its platforms (`railComps`; two rings when it touches two),
   red and dashed when no track reaches its platform. The banner's key (`railNetKey`, js/ui.js) counts the stations each
-  network joins and the ones alone or with no track. Looks only.
+  network joins and the ones alone or with no track. Looks only. To join two networks' stations: **Lay track to…** (T)
+  on one's panel, then click the other (see Route to).
 - **Goods flow map:** **Goods flow** beside it in the Paths banner (or **Shift+T**; one of the two maps at a time,
   `setRoadMap`) draws what each road and track tile has carried over about the last minute: a line along the road,
   wider the more goods went over it (five widths, `GFLOW_STEPS`: past 2, 5, 12 and 25 goods a minute), coloured by the
@@ -3475,7 +3483,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
   (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
   list, saved planets, blueprints) and saves (the five slots and the Autosave, each with its line from
-  `terrafall.saveMeta.v1`, gzipped and base64'd). Not synced: restore points, Contingency campaigns, cloud-save codes,
+  `terrafall.saveMeta.v1`, gzipped and base64'd) and the Contingency campaigns (`camp.slot.1`..`5`: each slot's run
+  `terrafall.contingency.slot.<id>` with its line from `terrafall.contingency.slots`, gzipped; by the saves' rules, and
+  when the two copies are different runs and a slot is free, **Keep both** moves this device's there (`acctContMove`, the
+  Autosave's battle following it); a battle kept beside a campaign stays on its device; nothing comes in while the
+  Contingency screen is open). Not synced: restore points, cloud-save codes,
   the relay address. **How:** `terrafall.sync` keeps each item's last-synced signature and the account's revision of it,
   so a sync is a three-way merge (`acctPlan`): only one side changed → that side's copy wins; both changed → a setting
   goes by the newer change (on a device's first sync, the account's), progress is merged (`acctDeep`/`acctUnion`: either
@@ -5000,7 +5012,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   for its last `WARBOT_SPREAD` tiles; off-road tiles cost `WARBOT_OFFROAD` times more when it plans a route, so squads
   keep to the roads. Other traffic still never queues behind a warbot.
 - **Rail Stations** can go up before any track: a rail drag over your own station skips its tile, so dragging from one
-  station to another lays track that ends beside each.
+  station to another lays track that ends beside each. Or **Lay track to…** (T) on a station's panel, then click the other
+  station: the best route between them is planned (see Route to).
 - **Cut off** (`cutOff`, `crumble`): a finished building whose ground a rival's ring takes stops working (nothing is
   hauled to it, its worker leaves) and loses `armor / CUT_CRUMBLE` (90 s) a second until it's lost (`dropLoot`); it
   recovers if its owner takes the land back. A construction site on a rival's ground is lost at once. A land-claiming
