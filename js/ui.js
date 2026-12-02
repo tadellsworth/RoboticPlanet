@@ -2723,6 +2723,7 @@ const SHEET_KEYS = {
   'sh-found': ['p', 'Found a Port'],
   'sh-fout': ['o', 'Sail out of the Port'],
   'sh-tarmor': ['r', 'Armor this train'],
+  'sh-trackto': ['t', 'Lay track to another Rail Station'],
   'ar-attack': ['q', 'Attack'],
   'al-attack': ['q', 'Ally: Attack here'],
   'al-defend': ['g', 'Ally: Defend this area'],
@@ -2822,14 +2823,14 @@ function toggleRoute() {
   if (!was) setMode('road');
   if (!['road', 'bridge', 'rail'].includes(UI.roadMode)) { UI.roadMode = 'road'; UI.route = true; }
   else UI.route = was ? !UI.route : true;
-  UI.routeGhost = null; UI.routePrev = null;
+  UI.routeGhost = null; UI.routePrev = null; UI.trackFrom = 0;
   sfx('click');
   showRoadBanner();
 }
 
 /** Paths on the Roads tool, ready to drag roads (Route to off), whatever tool was used last. */
 function openRoadDraw() {
-  UI.route = false; UI.routeGhost = null; UI.routePrev = null;
+  UI.route = false; UI.routeGhost = null; UI.routePrev = null; UI.trackFrom = 0;
   openPaths('road');
 }
 
@@ -2841,6 +2842,7 @@ function openPaths(v) {
   if (CROSSING_TOOLS.includes(v)) { enterPlaceMode(v); sfx('click'); return; }
   if (R.mode !== 'road') setMode('road');
   UI.roadMode = v;
+  UI.trackFrom = 0;
   showRoadBanner();
   sfx('click');
 }
@@ -4909,6 +4911,7 @@ function setMode(mode, keepPlan) {
   // (keepPlan; UI.planKept while it's placed) for when you're back in Paths; leaving that for anywhere else drops it.
   if ((R.mode === 'road' || UI.planKept) && mode !== 'road' && !keepPlan) dropDraft();
   if (R.mode === 'road' && mode !== 'road') UI.routeGhost = null;
+  if (mode !== 'road') UI.trackFrom = 0; // (Lay track to: only while Paths is open)
   UI.planKept = !!keepPlan && !draftEmpty();
   UI.toolPick = false; // (the Paths tools picker of an upright phone: see toolPicker)
   R.mode = mode;
@@ -7779,13 +7782,49 @@ function routeNote(r, rail) {
     (along > 1 ? `, joining ${along} tiles of your ${rail ? 'track' : 'roads'}` : '') + '. Tap Build to keep it, or tap somewhere else to try another spot.';
 }
 
+/*
+ * Lay track to… (a Rail Station's panel, T): Paths opens on Rail with Route to on, from that station (UI.trackFrom);
+ * clicking another of your Rail Stations plans the best track route between the two (pathRoute, as Route to: round
+ * buildings and fields or across them with clearing, a Ramp at each one-level cliff, bridges and tunnels where they
+ * save a long way), starting and ending beside each station on a side trains can reach. The plan, its cost and its
+ * Ramps show as any Route to's do; Build sends it (ORDERS.paths, as a drag's). Leaving Paths or picking another tool ends it.
+ */
+function railStationOf(b) { return !!b && !b.dead && b.owner === ME && !!BDEFS[b.type].station && !BDEFS[b.type].terminal; }
+/** The station "Lay track to" starts from, while it's on (else null). */
+function trackFromStation() {
+  if (!UI.trackFrom || R.mode !== 'road' || UI.roadMode !== 'rail' || !UI.route) return null;
+  const b = getE(UI.trackFrom);
+  return railStationOf(b) ? b : null;
+}
+/** The panel's Lay track to…: pick the other station next. */
+function startTrackTo(b) {
+  if (!railStationOf(b)) return;
+  closeSheet();
+  if (R.mode !== 'road') setMode('road');
+  if (!UI.draft) draftReset();
+  UI.roadMode = 'rail'; UI.route = true; UI.routeGhost = null; UI.routePrev = null;
+  UI.trackFrom = b.id;
+  sfx('click');
+  showRoadBanner();
+}
+/** The track route from station a to station b: { tiles } or { why }. */
+function trackBetween(a, b) {
+  if (a === b) return { why: '<b>Lay track to:</b> that\'s the station the track starts from. Click another of your Rail Stations.' };
+  const r = pathRoute(ME, 'rail', [tIdx(a.x, a.y)], tIdx(b.x, b.y), routeHave(true));
+  if (r.why && /^Start from/.test(r.why)) return { why: 'No track can leave this Rail Station: every side of it is a building, a cliff, water or a rival\'s land.' };
+  return r;
+}
+/** The station under tile t, if it's one of your Rail Stations other than the one the track starts from. */
+function trackTarget(t) { const b = S.bAt[t] ? getE(S.bAt[t]) : null; return railStationOf(b) ? b : null; }
+
 /** Route to, by tap: the cheapest way there from your network replaces the last route you tried. */
 function routeTap(i, j) {
-  const d = UI.draft, rail = UI.roadMode === 'rail';
+  const d = UI.draft, rail = UI.roadMode === 'rail', from = rail ? trackFromStation() : null;
+  if (from && !trackTarget(tIdx(i, j))) { sfx('error'); showRoadBanner('That isn\'t one of your Rail Stations.', true); return; }
   if (UI.routePrev && d.strokes[d.strokes.length - 1] === UI.routePrev) { strokeBack(UI.routePrev); d.strokes.pop(); }
   UI.routePrev = null;
   UI.routeGhost = null;
-  const r = routeToTile(tIdx(i, j), rail);
+  const r = from ? trackBetween(from, trackTarget(tIdx(i, j))) : routeToTile(tIdx(i, j), rail);
   if (!r.tiles) { sfx('error'); showRoadBanner(r.why); return; }
   paintFlagsReset();
   UI.paintErase = false; // (a route never calls a plan off: an earlier drag's erase must not carry over)
@@ -7818,13 +7857,16 @@ function routeDrag(i, j, first) {
 /** With a mouse, Route to previews the way to the pointer (a dashed line); a click plans it. */
 function routeHover(i, j) {
   if (!inMap(i, j)) { UI.routeGhost = null; return; }
-  const t = tIdx(i, j), rail = UI.roadMode === 'rail';
-  if (UI.routeGhost && UI.routeGhost.to === t && UI.routeGhost.rail === rail) return;
-  const r = routeToTile(t, rail);
+  const t = tIdx(i, j), rail = UI.roadMode === 'rail', from = rail ? trackFromStation() : null;
+  if (UI.routeGhost && UI.routeGhost.to === t && UI.routeGhost.rail === rail && UI.routeGhost.from === (from ? from.id : 0)) return;
+  // (Lay track to: a preview only over another of your Rail Stations, from the one it starts from)
+  const tb = from ? trackTarget(t) : null;
+  if (from && (!tb || tb === from)) { UI.routeGhost = null; return; }
+  const r = from ? trackBetween(from, tb) : routeToTile(t, rail);
   // The Ramps it would plan and the bridge or tunnel tiles it would cross, as a tap plans them (cliffRamp), so the
   // preview never looks like a way off a cliff.
   const w = r.tiles ? routeWorks(ME, rail ? 'rail' : 'road', r.tiles, (u) => !!(UI.draft && UI.draft.ramps.has(u))) : null;
-  UI.routeGhost = { to: t, rail, tiles: r.tiles || null, ramps: w ? w.ramps : [], cross: w ? w.cross : [] };
+  UI.routeGhost = { to: t, rail, from: from ? from.id : 0, tiles: r.tiles || null, ramps: w ? w.ramps : [], cross: w ? w.cross : [] };
 }
 
 /**
@@ -7889,6 +7931,10 @@ function showRoadBanner(problem, info) {
     line = `<b>Drag from an Oil Pump to a Refinery</b> (or from storage or a Refinery to a Fuel Station or Generator) and the pipe finds its own way there, over roads and track, across water and through rock (${costText(PIPE_COST)} a tile, ${costText(PIPE_CROSS_COST)} across water or rock; laid when you tap Build). Or tap a pump to pipe it to the nearest Refinery, or a Fuel Station or Generator to pipe Fuel to it. Tap pipe to take it up.` +
       (unpiped ? ` <button class="btn" id="pipe-all">Pipe every Oil Pump (${unpiped})</button>` : '');
     how = pipeHow;
+  } else if (mode === 'rail' && routeOn() && trackFromStation() && !UI.draft.rail.size && !UI.draft.railDel.size) {
+    const fb = trackFromStation();
+    line = `<b>Lay track to…</b> ${INPUT.mouse ? 'click' : 'tap'} another of your <b>Rail Stations</b> and the best track route from this one (at ${fb.x}, ${fb.y}) is planned, starting and ending beside each station: round buildings and fields, up one-level cliffs over a Ramp, over water or through rock only where that saves a long way.${INPUT.mouse ? ' Point at a station to see the way (dashed, a yellow tile each Ramp it adds).' : ''} Nothing is spent until you tap <b>Build</b>; <b>Esc</b> or another tool ends it.`;
+    how = 'Lay track to uses Route to: the cheapest way for track on ground you hold or no-one does, using track you already have where it helps, with a Ramp at each one-level cliff (it costs as much as several tiles of track). It won\'t climb a cliff two levels high: a Viaduct crosses those. Once built, order a Freight Train at either station\'s rail yard. The Rail network map (Shift+L) shows which stations your track joins.';
   } else if (mode === 'rail' && routeOn() && !UI.draft.rail.size && !UI.draft.railDel.size) {
     line = `<b>Route to:</b> tap where the track should go and the best way there from your track (or a Rail Station) is planned: round buildings and fields, up one-level cliffs over a Ramp, with few bends.${INPUT.mouse ? ' The dashed line shows the way to the pointer, a yellow tile each Ramp it adds.' : ''} Or drag from a start to the end. Tap another spot to try again; nothing is spent until you tap <b>Build</b>.`;
     how = 'Route to finds the cheapest way for track on ground you hold or no-one does, using track you already have where it helps; a Ramp is planned at each one-level cliff it climbs (it costs as much as several tiles of track, so it goes round small rises). It won\'t climb a cliff two levels high: a Viaduct crosses those. Put a Rail Station at each end and order a Freight Train at its rail yard.';
@@ -8789,12 +8835,15 @@ function openBuildingSheet(b) {
       ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
       '<div class="section-label">Market board <span class="label-note">the Post\'s ledger: what each good sells for and costs</span></div><div class="board" id="sh-board"></div><p class="hint" id="sh-trade-hint"></p>';
-    // A Rail Station: its line, what it stocks automatically, and its conveyors.
+    // A Rail Station: its line, what it stocks automatically, and its conveyors; Lay track to… (startTrackTo): from this
+    // station to another of yours, by the best route.
+    const trackToBtn = '<div class="actions"><button class="btn" id="sh-trackto" title="Then click another of your Rail Stations: the best track route between the two is planned (T)">Lay track to…</button></div>';
     if (def.station && !def.terminal && b.built && mine) {
-      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div><p class="hint line-stats" id="sh-line"></p>
+      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>${trackToBtn}<p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-rail-hint"></p>`;
     }
+    if (def.station && !def.terminal && !b.built && mine) html += trackToBtn; // (a station's site: track can be planned to it already)
     // A Mooring Mast: its Airship line, its Airships, its Fuel, and what it stocks automatically.
     if (def.mast && b.built && mine) html += mastSection();
     // A Depot: what it stocks automatically for a Road Train to bring.
@@ -9010,6 +9059,7 @@ function openBuildingSheet(b) {
       sfx('place'); toast('The Wall is now a Gate: your bots can pass through it.', 'good'); if (!b.dead) openBuildingSheet(b);
     });
     if ($('sh-aim')) $('sh-aim').onclick = () => { sfx('click'); startAim(b); };
+    if ($('sh-trackto')) $('sh-trackto').onclick = () => startTrackTo(b);
     if ($('sh-sdeep')) $('sh-sdeep').onclick = () => { sfx('click'); startAim(b, 'deep'); };
     if ($('sh-squake')) $('sh-squake').onclick = () => { sfx('click'); startAim(b, 'quake'); };
     if ($('sh-storm')) $('sh-storm').onclick = () => { sfx('click'); startAim(b); };

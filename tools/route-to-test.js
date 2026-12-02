@@ -148,5 +148,51 @@ const e2e = run(`newGame({ seed: 2, difficulty: 'normal', mode: 'versus', size: 
   return { built: done(), ramps: best.ramps.length, res: { laid: res.laid, ramps: res.ramps, why: res.why, rampWhy: res.rampWhy }, path: !!(p && p.length) };`);
 check('end to end: a route with a Ramp is built by Workers and a Hauler drives it', !e2e.none && e2e.built && e2e.path, e2e);
 
+// 4. Lay track to… (a Rail Station's panel): the panel's own trackBetween (js/ui.js) plans track from one station to
+// another, starting and ending beside each on a side a train can use; built through the Build button's order
+// (ORDERS.paths) by Workers, a Freight Train's route (railRoute) runs from one station's platform to the other's.
+const tb = uiSrc.match(/function railStationOf\([^]*?\n}\n/), tb2 = uiSrc.match(/function trackBetween\([^]*?\n}\n/);
+if (!tb || !tb2) throw new Error('no trackBetween in js/ui.js');
+vm.runInContext('function routeHave() { return null; }\n' + tb[0] + tb2[0], ctx);
+const track = run(`newGame({ seed: 2, difficulty: 'normal', mode: 'versus', size: 2, rough: 3, shape: ${shape('Plateaus')} });
+  S.players[0].ai = false; S.players[1].aiT = 1e9;
+  const L = getE(S.players[0].lander);
+  L.stock.cement = 600; L.stock.alloy = 300; L.stock.stone = 200;
+  const spot = (lo, hi, ok) => { for (let d = lo; d <= hi; d++) for (let a = -d; a <= d; a++) for (const [i, j] of [[L.x + a, L.y - d], [L.x + a, L.y + d], [L.x - d, L.y + a], [L.x + d, L.y + a]]) if (inMap(i, j) && canPlace(0, 'station', i, j).ok && ok(i, j)) return [i, j]; return null; };
+  const sa = spot(3, 6, () => true);
+  if (!sa) return { none: 'A' };
+  const A = addBuilding(0, 'station', sa[0], sa[1], true);
+  computeZones();
+  // The far station: the nearest spot 10 or more tiles out whose route from A climbs a cliff (a Ramp), else any route.
+  let B = null, r = null, w = null, plain = null;
+  spot(10, 20, (i, j) => {
+    const b = addBuilding(0, 'station', i, j, true);
+    if (!b) return false;
+    const q = trackBetween(A, b), qw = q.tiles ? routeWorks(0, 'rail', q.tiles, null) : null;
+    if (q.tiles && qw.ramps.length && !qw.cross.length) { B = b; r = q; w = qw; return true; }
+    if (q.tiles && !plain && !qw.cross.length) plain = [i, j];
+    destroyBuilding(b, false, true);
+    return false;
+  });
+  if (!B && plain) { B = addBuilding(0, 'station', plain[0], plain[1], true); r = trackBetween(A, B); w = routeWorks(0, 'rail', r.tiles, null); }
+  if (!B) return { none: 'B' };
+  const tiles = r.tiles, first = tiles[0], last = tiles[tiles.length - 1];
+  const besideA = stepPlan(first, tIdx(A.x, A.y)) || stepPlan(tIdx(A.x, A.y), first), besideB = stepPlan(last, tIdx(B.x, B.y)) || stepPlan(tIdx(B.x, B.y), last);
+  const self = trackBetween(A, A).why || '';
+  const rail = tiles.slice(); // (as a tap plans it: track on every tile, a Ramp under it at each cliff)
+  const res = applyOrder(0, 'paths', [{ ramps: w.ramps, rail }]);
+  const done = () => tiles.every((t) => S.rail[t]) && w.ramps.every((t) => S.ramp[t]);
+  for (let k = 0; k < 30 * 900 && !done(); k++) { if (k % 30 === 0) { for (const u of S.bots) u.bat = 100; L.stock.cement = 600; L.stock.alloy = 300; } simStep(SIM_STEP); }
+  const path = railRoute({ owner: 0, inside: A.id, x: A.x + 0.5, y: A.y + 0.5 }, B.x, B.y, null, null);
+  // A station up a two-level cliff on every side: no route, and it says why.
+  const sc = spot(6, 14, (i, j) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => inMap(i + a, j + b) && S.terrain[tIdx(i + a, j + b)] === T_GROUND && !S.ramp[tIdx(i + a, j + b)] && !S.bAt[tIdx(i + a, j + b)]));
+  let lone = { why: '' };
+  if (sc) { S.elev[tIdx(sc[0], sc[1])] += 2; const C = addBuilding(0, 'station', sc[0], sc[1], true); computeZones(); lone = C ? trackBetween(A, C) : { why: 'no C' }; }
+  const left = tiles.filter((t) => !S.rail[t]).map((t) => [t % S.W, (t / S.W) | 0, !!S.ramp[t], w.ramps.includes(t), S.res[t], S.railPlan[t], S.bAt[t]]);
+  return { left, n: tiles.length, ramps: w.ramps.length, besideA, besideB, self, res: { rails: res.rails, ramps: res.ramps, railWhy: res.railWhy, rampWhy: res.rampWhy }, built: done(), linked: railLinked(A, B), path: path ? path.length : 0, lone: lone.why || '', loneTiles: !!lone.tiles };`);
+check('Lay track to: a route from one Rail Station to another, starting and ending beside each', !track.none && track.n > 5 && track.besideA && track.besideB, track);
+check('Lay track to: built through the Build order by Workers (Ramps too), the stations are joined and a train can run it', track.built && track.linked && track.path > 0, track);
+check('Lay track to: the same station, or one no track can reach, says why', /starts from/.test(track.self) && !track.loneTiles && /cliff|reach/.test(track.lone), { self: track.self, lone: track.lone });
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed.');
 process.exit(fails ? 1 : 0);

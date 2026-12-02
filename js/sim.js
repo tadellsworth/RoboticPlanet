@@ -7446,7 +7446,7 @@ function updateBuilding(b, dt) {
   if (def.mdriver || def.catcher) updateMassDriver(b, dt);
   if (def.mil) b.status = `Garrison: ${b.garrison.length} of ${def.garrison} warbots` + (b.hold ? ', holding inside' : '');
   else if (def.pad) { if (!b.status || S.tick % 15 === b.id % 15) b.status = padStatus(b); } // (space: a Launch Pad)
-  else if (def.store && !def.magterm && !def.mdriver && !def.catcher) b.status = def.station && !def.terminal && !railPlatforms(b.x, b.y).length ? 'No track beside it yet: drag rail out to it in Paths (Rail), to another station' : 'Storing goods';
+  else if (def.store && !def.magterm && !def.mdriver && !def.catcher) b.status = def.station && !def.terminal && !railPlatforms(b.x, b.y).length ? 'No track beside it yet: Lay track to… (T) on this panel, then click another station' : 'Storing goods';
   else if (def.gate) b.status = 'Open to your bots; enemies have to break it down';
   else if (def.barrier) b.status = 'Holding the line: enemies have to go round or break through';
   else if (def.ropeway) b.status = b.link ? 'Carrying bots across' : 'Waiting for its far station';
