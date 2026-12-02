@@ -31,13 +31,10 @@ supplies even under fire as the murmur drop lots of nice goods". Built (see READ
   at Commander (Standard 3, 11, 21; turtle v raider, rusher v tycoon, 60 minutes): 4 of 6 the same; on seed 11 both
   flipped (turtle now beats raider at 18.7, raider won at 21.5 before; rusher beats tycoon at 26.9, tycoon won at 28.2).
   At Settler a doctrine game is identical.
-- **Open questions for the owner:**
-  - Should Horde start with Work under fire: everywhere **on** (or offer it in the setup)? Left off: it costs robots,
-    and the per-site switch is one key. Recommendation: keep it off, the takeCover message now names the switch.
-  - An **area** version (drag a box: crates and sites in it worked under fire) would be finer than one colony-wide
-    crates switch. Not built: the flag already marks an area for warbots.
-  - The rival's flags don't use Collect crates under fire (their loot rules were tuned on their own); its Haulers don't
-    either.
+- **The owner's calls (Dec 2 2026, as recommended):** Horde starts with Work under fire off (one key per site); no
+  drag-a-box area version for now (the colony-wide crates switch and the flags' areas cover it); the U key toggles it
+  only while a building's panel is open, else it opens Your robots. The rival's flags and Haulers still don't use
+  Collect crates under fire (their loot rules were tuned on their own).
 
 ## Bombers that wait to load: Airfield Fuel and Ammo (fixed Dec 1 2026, from the owner's Versus save)
 
