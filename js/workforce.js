@@ -163,8 +163,8 @@ function wfProblems(auto) {
   const noneFree = fr.idle === 0 ? 'no Worker is free' : fr.idle <= fr.keep ? `only the ${fr.idle === 1 ? 'one' : fr.idle} kept free for building ${fr.idle === 1 ? 'is' : 'are'} free` : 'one is on the way';
   const sites = mine.filter((b) => !b.built && !b.builder && siteReady(b));
   for (const b of sites) {
-    const danger = P.danger && dangerAt(ME, b.x, b.y);
-    out.push({ s: `<b>${wfName(b)} site</b>: goods in, waiting for a builder${danger ? ' (enemies about: workers keep away)' : capped('sites') ? ' (Building sites are at their cap)' : ''}`, at: b, kind: 'site' });
+    const danger = (P.danger && dangerAt(ME, b.x, b.y) && !braveB(b)) || shunned(b);
+    out.push({ s: `<b>${wfName(b)} site</b>: goods in, waiting for a builder${danger ? ' (enemies about: workers keep away; Work under fire, U, sends them)' : capped('sites') ? ' (Building sites are at their cap)' : ''}`, at: b, kind: 'site' });
   }
   // Terraform jobs (Earthworks sites) are a Grader's, never a Worker's: one line when they wait with no Grader on them.
   const earth = mine.filter((b) => !b.built && b.tf && tfReady(b) && !tfGrader(b));
@@ -265,6 +265,10 @@ function openWorkforce() {
           `<div class="wf-sbtns"><button type="button" class="btn small" data-mine="load" aria-label="Load preset ${i + 1}">Load</button><button type="button" class="btn small ghost" data-mine="save" aria-label="Save as preset ${i + 1}" title="Save as preset ${i + 1}">Save</button></div></div>`).join('')}</div>
         <button type="button" class="btn primary" id="wf-rebal">Rebalance now</button>
         <p class="hint" id="wf-rebal-hint"></p>
+        <div class="section-label">Under attack</div>
+        <button type="button" class="btn" id="wf-uf">Work under fire: everywhere</button>
+        <button type="button" class="btn" id="wf-ufc">Collect crates under fire</button>
+        <p class="hint" id="wf-uf-hint"></p>
       </section>
       <section class="wf-col wf-lcol">
         <div class="section-label">Priority ladder <span class="label-note">top first · drag or ▲▼</span></div>
@@ -309,6 +313,8 @@ function wfWire() {
   };
   mine.addEventListener('change', (e) => { const s = e.target.closest('[data-slot]'); if (s && e.target.classList.contains('wf-sname')) wfMineName(+s.dataset.slot, e.target.value); });
   mine.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('wf-sname')) { e.preventDefault(); e.target.blur(); } });
+  $('wf-uf').onclick = () => act('ufAll', [!S.players[ME].uf], () => { sfx('click'); refreshWorkforce(true); });
+  $('wf-ufc').onclick = () => act('ufCrates', [!S.players[ME].ufc], () => { sfx('click'); refreshWorkforce(true); });
   $('wf-rebal').onclick = () => act('wfRebalance', [], (n) => {
     if (!n) { sfx('error'); toast('Nothing to move: no job is waiting that a Worker could be taken off a stuck or plenty building for.', 'info'); return; }
     sfx('order');
@@ -428,6 +434,14 @@ function refreshWorkforce(now) {
   const would = wfRebalance(ME, true);
   $('wf-rebal').disabled = !would;
   $('wf-rebal-hint').textContent = would ? `Takes ${would} Worker${would === 1 ? '' : 's'} off buildings that can't work or make what you have plenty of, for the jobs waiting at the top.` : 'Nothing to move now: no job waits that a stuck or plenty building\'s Worker could take.';
+  // Work under fire (ORDERS.ufAll, ufCrates: braveB, braveCrates in sim.js).
+  const P = S.players[ME], ufB = $('wf-uf'), ufcB = $('wf-ufc');
+  ufB.classList.toggle('primary', !!P.uf); ufB.setAttribute('aria-pressed', String(!!P.uf)); ufB.textContent = P.uf ? 'Work under fire: everywhere, on' : 'Work under fire: everywhere';
+  ufcB.classList.toggle('primary', !!P.ufc); ufcB.setAttribute('aria-pressed', String(!!P.ufc)); ufcB.textContent = P.ufc ? 'Collect crates under fire: on' : 'Collect crates under fire';
+  const nUf = S.buildings.filter((b) => !b.dead && b.owner === ME && b.uf).length;
+  $('wf-uf-hint').textContent = (P.uf ? 'Everywhere: Workers and Haulers build, repair, run, supply and fetch crates though enemies are about (robots with no job still take cover). They can be destroyed doing it'
+    : `Workers and Haulers keep clear of enemies${nUf ? `, but at the ${nUf} building${nUf === 1 ? '' : 's'} you set to Work under fire (U on its panel)` : ''}. Everywhere has them work on under attack, all over the colony. They can be destroyed doing it`) +
+    (P.ufLost ? ` (${P.ufLost} lost so far)` : '') + '. Collect crates: Haulers fetch crates with enemies about, and warbots on a flag grab them mid-fight.';
   // The ladder.
   const counts = wfCounts(ME), order = wfLadder(auto).filter((k) => wfShown(k, mine));
   if (!UI.wfSel || !order.includes(UI.wfSel)) UI.wfSel = order.find((k) => WF_ROW[k].types) || order[0];

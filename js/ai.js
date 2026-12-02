@@ -7698,6 +7698,47 @@ function aiLogistics(p, me, lander) {
     }
   }
   aiDepotCrew(p, me, lander);
+  aiUnderFire(p, me, lander);
+}
+
+/*
+ * Work under fire, the rival's own (b.uf with b.aiUf; braveB in sim.js), Commander and Warlord only. Its Workers keep
+ * clear of enemies like anyone's, so under siege its Command Base and forts were never mended and its defence sites at
+ * home never finished until the attack had gone. Now, while enemies (warbots or the Murmur) are within AI_UF.r tiles
+ * and it has at least AI_UF.min Workers: its Command Base, or a fort or gun of its own within AI_UF.home tiles of it,
+ * below AI_UF.hurt of its armor is put up for repair at once (not only once the fighting stops: 1a in aiThink), and
+ * that repair, and the defence sites there with their goods in, are worked under fire, AI_UF.most at a time, the Command
+ * Base first. Never where an enemy gun covers the place (but the Command Base): its Workers would only be shot on the
+ * way. Losing AI_UF.lose Workers under fire within a minute (ufDown), it stops for AI_UF.rest s. Cleared once the
+ * enemies have gone or the work is done (only what it set itself).
+ */
+const AI_UF = { r: 8, min: 5, home: 12, hurt: 0.6, most: 2, lose: 3, rest: 90 };
+function aiUnderFire(p, me, lander) {
+  const P = S.players[p];
+  let workers = 0;
+  if (diffAtLeast('hard') && lander) for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'worker' && !recycling(u)) workers++;
+  const on = workers >= AI_UF.min && !(P.aiUfHold > S.time), want = new Set();
+  if (on) {
+    const def = (b) => { const d = BDEFS[b.type]; return b.type === 'lander' || d.mil || d.range || d.mortar || d.minigun || d.barrier; };
+    const cands = [];
+    for (const b of me) {
+      if (b.dead || !def(b) || dist2(b.x, b.y, lander.x, lander.y) > AI_UF.home * AI_UF.home) continue;
+      if (b.type !== 'lander' && gunCovers(p, tIdx(b.x, b.y))) continue;
+      if (!foesNear(p, b.x + 0.5, b.y + 0.5, AI_UF.r)) continue;
+      if (b.built) {
+        if (b.armor >= BDEFS[b.type].armor * AI_UF.hurt) continue;
+        if (!(b.fixLeft > 0) && S.mode !== 'colony' && playerGoods(p).cement >= repairCost(b) + (BDEFS[b.type].mil || b.type === 'lander' ? 0 : 6)) requestRepair(p, b);
+        if (!(b.fixLeft > 0)) continue;
+      } else if (!siteReady(b) && !b.builder) continue;
+      cands.push(b);
+    }
+    cands.sort((a, c) => (a.type === 'lander' ? 0 : 1) - (c.type === 'lander' ? 0 : 1) || (a.built ? 0 : 1) - (c.built ? 0 : 1) || a.id - c.id);
+    for (const b of cands.slice(0, AI_UF.most)) want.add(b.id);
+  }
+  for (const b of me) {
+    if (want.has(b.id)) { if (!b.uf) { b.uf = 1; b.aiUf = 1; P.stats.aiUf = (P.stats.aiUf || 0) + 1; } }
+    else if (b.aiUf) { delete b.uf; delete b.aiUf; }
+  }
 }
 
 /*

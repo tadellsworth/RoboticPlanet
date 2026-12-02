@@ -207,7 +207,7 @@ command deck seen in the dark: glass readouts over the planet.
   outer line to lift them off it) and the accent is coral whatever your colour (cyan before Nov 24 2026); your callsign,
   first in the top bar, wears your colour. Brackets 14 × 2 px on a computer, 9 × 1 px on a phone. Labels over panel names have a status light
   (coral, amber for standby, magenta-red over a rival's building). The Missions' light is cyan (`#38d4ff`), an outline
-  and a soft glow, so it never reads as a selected (coral) button. Army Group badges are diamonds, health a segmented bar.
+  and a soft glow, so it never reads as a selected (coral) button. Army Group badges are diamonds, health a segmented bar. A building's setting badges sit on its top corners on a dark disc: priority and storage arrows top left, and Work under fire top right (an amber hard hat in an orange ring, `drawUfMark`).
 - **The top bar holds still.** On a computer it is one row 40 px high that never wraps and never changes size as the
   numbers move: each goods counter is three digits wide whatever it holds, in tabular figures; the rate a minute sits
   small under the number, out of the flow; a shortage is a small magenta-red dot inside the counter's top right corner

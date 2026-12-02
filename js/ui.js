@@ -2681,6 +2681,7 @@ const SHEET_KEYS = {
   'sh-pack': ['m', 'Pack up to move'],
   'sh-pause': ['p', 'Pause or resume production'],
   'sh-fixbtn': ['e', 'Repair'],
+  'sh-uf': ['u', 'Work under fire (on or off)'],
   'ag-resume': ['b', 'Back to order (Army Group)'],
   'ag-order-hold': ['h', 'Hold (Army Group)'],
   'ag-order-defend': ['g', 'Defend area (Army Group)'],
@@ -8858,6 +8859,10 @@ function openBuildingSheet(b) {
     if (b.owner === ME && !b.built && !b.builder && siteReady(b)) {
       html += `<button class="btn" id="sh-callw">Call a builder</button><p class="hint" id="sh-callw-hint">Send the nearest worker here now to build, even one busy elsewhere.</p>`;
     }
+    // Work under fire (ORDERS.uf, b.uf: braveB in sim.js): its jobs are done despite enemies about.
+    if (b.owner === ME && !(b.built && BDEFS[b.type].barrier && !(b.fixLeft > 0))) {
+      html += `<button class="btn${b.uf ? ' primary' : ''}" id="sh-uf" aria-pressed="${!!b.uf}">${b.uf ? 'Work under fire: on' : 'Work under fire'}</button><p class="hint" id="sh-uf-hint"></p>`;
+    }
     // Priority for everything but the Command Base and finished Walls/Gates (storage too: an Airfield's or a
     // Depot's deliveries come first or last by it).
     if (b.type !== 'lander' && !(b.built && BDEFS[b.type].barrier)) {
@@ -8971,6 +8976,7 @@ function openBuildingSheet(b) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
     if ($('sh-prio')) for (const btn of $('sh-prio').children) btn.onclick = () => set('prio', btn.dataset.v);
+    if ($('sh-uf')) $('sh-uf').onclick = () => act('uf', [b.id, !b.uf], () => { sfx('click'); if (!b.dead) openBuildingSheet(b); });
     if ($('sh-keepstaff')) $('sh-keepstaff').onclick = () => act('keepStaff', [b.id, !b.keepStaff], () => { sfx('click'); if (!b.dead) openBuildingSheet(b); });
     if ($('sh-wk-minus')) $('sh-wk-minus').onclick = () => set('keepWk', Math.max(0, (b.keepWk || 0) - 1));
     if ($('sh-wk-plus')) $('sh-wk-plus').onclick = () => set('keepWk', Math.min(DEPOT_CREW.most, (b.keepWk || 0) + 1));
@@ -9251,8 +9257,12 @@ function refreshBuildingSheet(b) {
   if (mine && def.lab && $('sh-research')) refreshResearch();
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
   const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && foesAt(b); // (a staffed building says so itself)
-  $('sh-status').textContent = gun ? `Under enemy fire: an enemy ${BDEFS[gun.type].name} covers it, so your robots keep clear until the gun is destroyed or runs dry.`
-    : foes ? `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : S.wildlife ? 'Enemies (warbots or the Murmur) are' : 'Enemy warbots'} about: your workers and haulers keep clear of it until they've gone${S.wildlife && S.mode === 'colony' ? '' : ' (send warbots to drive them off)'}.`
+  const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
+  if ($('sh-uf-hint')) $('sh-uf-hint').textContent = b.uf ? (ufNow ? 'Working under fire: Workers and Haulers come and keep at it though enemies are about. They can be destroyed doing it.' : 'On: when enemies come, Workers and Haulers keep building, repairing, running and supplying this instead of keeping clear (they can be destroyed doing it).')
+    : S.players[ME].uf ? 'Work under fire: everywhere is on in the Workforce panel, so this is worked under fire already.' : 'Workers and Haulers keep clear of enemies. Turn this on to have them build, repair, run and supply this anyway, under attack (they can be destroyed doing it).';
+  $('sh-status').textContent = ufNow ? (gun ? `Working under fire: an enemy ${BDEFS[gun.type].name} covers it, but you set Work under fire, so your robots keep at it.` : 'Working under fire: enemies are about, but you set Work under fire, so your workers and haulers keep at it.')
+    : gun ? `Under enemy fire: an enemy ${BDEFS[gun.type].name} covers it, so your robots keep clear until the gun is destroyed or runs dry (or turn on Work under fire, U).`
+    : foes ? `${S.wildlife && S.mode === 'colony' ? 'The Murmur are' : S.wildlife ? 'Enemies (warbots or the Murmur) are' : 'Enemy warbots'} about: your workers and haulers keep clear of it until they've gone${S.wildlife && S.mode === 'colony' ? '' : ' (send warbots to drive them off)'}, or turn on Work under fire (U).`
     : mine && S.time - (b.noSafe ?? -99) < NOSAFE_WAIT * 2 ? 'No safe route: enemy defences in the way. Your carriers wait until the way is clear (destroy the guns, or build a road round them).'
     : mine && murmurShy(b) && (b.gshyN || 0) > (b.shyN || 0) ? `Workers turning back: the Murmur are where they go out to gather. Each turn-back in a row doubles the wait before the next trip (now ${Math.round(shyRoadWait(b.gshyN))}s, up to ${SHY_ROAD.max}s); send warbots to clear them.`
     : mine && murmurShy(b) ? `Haulers turning back: Murmur near the road. Each turn-back in a row doubles the wait before the next is sent (now ${Math.round(shyRoadWait(b.shyN))}s, up to ${SHY_ROAD.max}s); send warbots to clear the road.`
@@ -10077,12 +10087,15 @@ function openRallySheet(r) {
     <p class="desc">Warbots here hold the area until you call them back. Ones with a flat battery walk to the nearest garrison to recharge, then return.</p>
     <div id="rl-info"></div>
     <button class="btn big" id="rl-recall">Call them back</button>
+    <button class="btn${S.players[ME].ufc ? ' primary' : ''}" id="rl-ufc" aria-pressed="${!!S.players[ME].ufc}">${S.players[ME].ufc ? 'Collect crates under fire: on' : 'Collect crates under fire'}</button>
+    <p class="hint">${S.players[ME].ufc ? 'On: up to half the warbots on a flag carry crates near it home in the middle of a fight, one each, and Haulers fetch crates with enemies about. For every flag.' : 'Warbots on a flag carry crates near it home only once no enemy is near. Turn this on to have up to half of them grab crates mid-fight (one each; the rest fight on), and Haulers fetch crates with enemies about. For every flag.'}</p>
     <div class="section-label">Send more</div>
     <div class="stepper"><button class="btn" id="mv-minus">−</button><span class="n" id="mv-n">0</span>
       <button class="btn" id="mv-plus">+</button><button class="btn primary" id="mv-send" style="flex:1">Send warbots</button></div>`;
   openSheet('rally', r.id, html);
   const i = Math.floor(r.x), j = Math.floor(r.y);
   UI.moveN = Math.min(3, rallyAvailable(ME, i, j));
+  $('rl-ufc').onclick = () => act('ufCrates', [!S.players[ME].ufc], () => { sfx('click'); openRallySheet(r); });
   $('rl-recall').onclick = () => { act('recallRally', [r.id], (n) => toast(`${n} warbot${n !== 1 ? 's' : ''} called back.`, 'info')); sfx('click'); closeSheet(); };
   $('mv-minus').onclick = () => { UI.moveN = Math.max(1, UI.moveN - 1); refreshSheet(); };
   $('mv-plus').onclick = () => { UI.moveN = Math.min(rallyAvailable(ME, i, j), UI.moveN + 1); refreshSheet(); };

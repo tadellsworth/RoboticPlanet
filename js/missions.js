@@ -1820,6 +1820,10 @@ const MISSIONS = [
       { kind: 'nests', n: [1, 1, 2], text: ['Clear a Murmur nest', 'Clear {n} Murmur nests'], count: (P) => P.stats.captured || 0,
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Attack</b>, then tap a nest: its hoard spills out, and its tunnels die back.',
         ui: '#btn-attack, #ar-attack' },
+      // Collect crates under fire (ORDERS.ufCrates: braveCrates in sim.js): the Murmur's drops fetched mid-fight.
+      { kind: 'ufcrates', n: 1, text: 'Turn on Collect crates under fire', count: (P) => P.stats.ufc || 0,
+        hint: '<b>Workforce</b> (<kbd>Shift</kbd>+<kbd>W</kbd>) → <b>Collect crates under fire</b>: drops are fetched mid-fight.',
+        ui: '#pop .pn-w, #wf-ufc, #rl-ufc' },
     ],
   },
   // Terraforming, stage 4: military earthworks (EW, SLUICE, CAVE, SAP), on the Rust by its lake, the Murmur quiet.
@@ -2242,6 +2246,7 @@ const MISSIONS = [
       'Walls stop everyone, your robots too: where a wall line crosses a road, a Gate goes in.',
       'Stalks or boulders where a wall should go? <b>Paths → Clear ground</b> (<kbd>Shift</kbd>+<kbd>C</kbd>): drag over them and free Workers clear the ground. The resource is lost.',
       'An Outpost can Hold inside or Go out and fight. Tap a turret → <b>Aim</b> to pick its target. Mortar Pits, Disruptors and the Keep are in Defend too.',
+      'Workers keep clear of enemies. Under attack, tap a site → <b>Work under fire</b> (<kbd>U</kbd>) and they build it anyway (and may be lost); <b>Workforce</b> (<kbd>Shift</kbd>+<kbd>W</kbd>) sets it for everything.',
       'Its warbots come behind a <b>Bulwark</b>, a shield robot that covers six: gunfire from in front can\'t reach them, so cover the channels from the side.',
     ],
     mode: 'versus', seed: 2121, size: 1, rough: 2, rich: 3, biome: 'polar', shape: 2, players: 2, style: 'rusher',
@@ -2283,6 +2288,10 @@ const MISSIONS = [
       { kind: 'aimed', n: 1, text: 'Aim a defence at an enemy', at: 'turret', count: (P) => P.stats.aimed || 0,
         hint: 'When they come, tap a Pulse Turret → <b>Aim</b> (<kbd>T</kbd>), then tap an enemy in range. Or right-click it.',
         ui: '#sh-focus' },
+      // Work under fire (ORDERS.uf / ufAll: braveB in sim.js): Workers build and mend at the front though enemies are about.
+      { kind: 'underfire', n: 1, text: 'Set a site or building to Work under fire', count: (P) => P.stats.uf || 0,
+        hint: 'Tap a site or dented building → <b>Work under fire</b> (<kbd>U</kbd>): Workers build and mend it under attack.',
+        ui: '#sh-uf, #pop .pn-w, #wf-uf' },
       { kind: 'survive', n: [10, 12, 15], text: 'Hold out for {n} minutes', count: (P, S) => (S.winner === 0 ? 99 : Math.floor(S.time / 60)),
         hint: 'Order more Warbots, add <b>Minigun Nests</b> (<kbd>G</kbd>), and tap a dented building → <b>Repair</b> (<kbd>E</kbd>).',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='minigun']" },

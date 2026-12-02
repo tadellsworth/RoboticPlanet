@@ -1197,6 +1197,32 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Workers (stalled first, `benched`; then plenty; Manual: rows below the top waiting row) until there's one free per
   waiting job past the kept-free few, the dry run telling the panel how many it would move. Tests:
   `tools/workforce-test.js` and `tools/workforce-lockstep-test.js`.
+- **Work under fire** (the owner, Dec 2 2026, in Horde: "there needs to be a way to force a worker to collect goods or
+  build or repair stuff even when enemies are around"). Civilians keep clear of enemy guns and warbots (`shunned`,
+  `dangerSweep`, `foeSweep`, `safeRoute`, a rival's `P.danger`). Two orders override it: `uf` (building or site, `b.uf`,
+  its panel's **Work under fire**, key U while the panel is open) and `ufAll` (`P.uf`, the Workforce panel's **Work under
+  fire: everywhere**). `braveB(b)` (either) makes `shunned(b)` false, so dispatch hands out its jobs and Haulers deliver
+  to or fetch from it; `dangerSweep` leaves its worker and its jobs alone; `braveTask(u)` (a job at such a building, a
+  crate job with crates under fire, or any job with everywhere on: not charging, cover or going home) skips `foeSweep`'s
+  turn-back and `safeRoute`'s refusal (routes still pay `DANGER_COST` to go round); a site's builder waits for goods
+  under fire (`siteWaitFoes`); gatherers pick nodes in danger; the AI's `dangerAt` memory doesn't hold it back.
+  Workers sheltering in storage with foes outside (or just turned back) aren't idle (`isIdleWorker`); for a `b.uf` site or
+  repair they are (`isIdleWorker(u, true)`: dispatch's `braveIdle` pass sends the nearest to it), and with `P.uf` they
+  always are. Robots with no job still take cover. A civilian killed on such a job counts in `P.ufLost` and its owner
+  hears once a minute at most (`ufDown`). **Collect crates under fire** (`ufCrates`, `P.ufc`, `braveCrates`; the Workforce
+  panel or a rally flag's panel; the owner's addition the same day: "the murmur drop lots of nice goods but I can't ever
+  get them in the fire zone"): Haulers (and Workers) take crate jobs with foes within `CRATE_SAFE` and don't turn back;
+  a player's warbots holding a flag run `flagLoot` mid-fight too (every 30 ticks, up to half the squad, one crate each),
+  and one carrying a crate doesn't stop to fight on the way home. Rendering: a hard-hat badge (`drawUfMark`) on a `b.uf`
+  building (and, with everywhere on, on one under a gun). The rival, Commander and Warlord (`aiUnderFire` in ai.js,
+  `AI_UF`): with 5 Workers or more, its Command Base or a fort/gun within 12 tiles of it below 60% armor with enemies
+  within 8 tiles is put up for repair at once (Cement allowing) and, with its defence sites there whose goods are in,
+  set to `b.uf` with `b.aiUf`, two at a time, Command Base first, never under an enemy gun (but the Command Base);
+  cleared when the enemy has gone. Its flags don't use crates under fire (its own loot rules stand). `b.uf`, `b.aiUf`,
+  `P.uf`, `P.ufc`, `P.ufLost` are saved, checked by `checkSave` and in `hashState` only when set (older saves load and
+  play on the same). Test: `tools/under-fire-test.js`. Measured in Horde (Hard, from minute 14, three defence sites 7 to
+  13 tiles toward the Maw, two seeds): without it 27 s to 2¼ min and one site destroyed or left half-built; with it 19 to
+  43 s, no robot lost.
 - **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
   far job and back). A Depot's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
   `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
@@ -6020,6 +6046,16 @@ Manual order, caps, minimums, pins and Keep staffed, Rebalance, a save and load,
 nobody free, a pinned factory at its stock limit, the player's own presets), then two devices over the lockstep
 (a Versus game on a Large map the computer plays for 10 minutes first, so neither colony has captured the other)
 changing the settings all game (and ordering Graders and Terraform jobs), one reloading halfway, their fingerprints compared every second.
+
+```bash
+node tools/under-fire-test.js
+```
+
+Work under fire and Collect crates under fire: a site, a repair and a site's deliveries by a held enemy warbot, without
+and with the override; Workers sheltering in a Depot coming out for it; everywhere on and off; crates fetched by
+Haulers and grabbed by warbots on a flag mid-fight; one message a minute for robots lost; a save mid-way plays on with
+the same hash and an older save loads; a Commander rival working its Command Base's repair under fire (a Settler's
+never).
 
 ```bash
 node tools/depot-workers-test.js

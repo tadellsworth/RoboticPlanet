@@ -112,6 +112,9 @@ function run(kind) {
         const dir = (Sd.horde ? Math.sign(Sd.horde.my - L.y) : Math.sign(Sd.H / 2 - L.y)) || -1, n = (step / 150) | 0;
         d.MP.order('place', [n % 3 === 0 ? 'wall' : n % 3 === 1 ? 'turret' : 'minigun', L.x - 6 + ((n * 5 + k * 3) % 13), L.y + dir * (5 + (n % 4))]);
         orders++;
+        // (Work under fire on the newest site, and everywhere or crates under fire on and off: ORDERS.uf, ufAll, ufCrates)
+        if (n % 4 === 2) { const site = Sd.buildings.filter((b) => !b.dead && b.owner === col && !b.built).pop(); if (site) { d.MP.order('uf', [site.id, true]); orders++; } }
+        if (n % 8 === 5) { d.MP.order(k ? 'ufCrates' : 'ufAll', [(n >> 3) % 2 === 0]); orders++; }
       }
     }
     let up = 0;

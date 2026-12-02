@@ -1176,13 +1176,14 @@ function botCount(owner) {
 function botZone(u) { return S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]; }
 
 /** A civilian bot (any type but warbot) with nothing to do and enough charge for a job. */
-function isIdleWorker(u) {
+function isIdleWorker(u, brave) {
   if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute)
   if (BOTS[u.type].magpod) return false; // (a Maglev pod runs its guideway and nothing else: podAtTerminal)
   if (u.recycleTo) return false; // on its way to be recycled, sheltering for now (see takeCover)
-  if (u.shyUntil > S.time) return false; // just gave way to enemy warbots: it waits a moment (see foeSweep)
+  brave = brave || braveP(u.owner); // (for a job done under fire, or with Work under fire everywhere: it comes out all the same)
+  if (u.shyUntil > S.time && !brave) return false; // just gave way to enemy warbots: it waits a moment (see foeSweep)
   if (u.armorOrder) return false; // a train with armor on order parks at a station to have it fitted (see fitTrainArmor)
-  if (u.inside && gunShy(u)) { const b = getE(u.inside); if (b && b.owner === u.owner && foesAt(b)) return false; } // enemy warbots right outside: it stays in
+  if (u.inside && gunShy(u) && !brave) { const b = getE(u.inside); if (b && b.owner === u.owner && foesAt(b)) return false; } // enemy warbots right outside: it stays in
   // A worker that is charging finishes first; one that is running low goes to charge before new jobs,
   // unless there's nowhere to charge: then it keeps working (slowly), or no one would bring the Fuel.
   return (u.bat ?? 100) >= (insideCharger(u) ? 90 : BATTERY.low) || !canTopUp(u);
@@ -2452,7 +2453,7 @@ function dispatch(p) {
   {
     let builds = 0, runs = 0, urgent = 0, idleW = 0, urgentRow = Infinity;
     for (const b of blds) {
-      if (!b.built ? !b.builder && siteReady(b) : b.fixLeft > 0 && !b.fixer) { if (!(P.danger && dangerAt(p, b.x, b.y))) builds++; }
+      if (!b.built ? !b.builder && siteReady(b) : b.fixLeft > 0 && !b.fixer) { if (!(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) builds++; }
       else if (staffable(b) && !stallWhy(b)) { runs++; if (rankOf(b) < 0) { urgent++; if (W && W.order) urgentRow = Math.min(urgentRow, W.idx(wfRowOf(b.type))); } }
     }
     if (builds || runs) {
@@ -2495,7 +2496,27 @@ function dispatch(p) {
 
   roadToSites(p, blds); // (building beats roads: a Worker laying road near a site waiting for a builder goes to it)
   const idle = [];
-  for (const u of S.bots) if (u.owner === p && isIdleWorker(u)) idle.push(u);
+  // (Work under fire at a building of ours, b.uf: Workers and Haulers held back by enemies, sheltering in storage or
+  // just turned back, are free for jobs there and nowhere else: braveIdle, see take below.)
+  const braveIdle = [], anyUf = !P.uf && blds.some((b) => b.uf);
+  for (const u of S.bots) if (u.owner === p) { if (isIdleWorker(u)) idle.push(u); else if (anyUf && isIdleWorker(u, true)) braveIdle.push(u); }
+  // ...each to the nearest building or repair of ours set to Work under fire that waits for a builder.
+  if (braveIdle.length) for (const b of blds) {
+    if (!b.uf || !braveIdle.length) continue;
+    const job = !b.built ? (!b.builder && siteReady(b) && b.type !== 'wall' ? 'build' : null) : b.fixLeft > 0 && !b.fixer ? 'fix' : null;
+    if (!job) continue;
+    const at = job === 'build' ? siteWorkAt(b) : b, z = S.zone[tIdx(at.x, at.y)];
+    let best = -1, bd = Infinity;
+    for (let k = 0; k < braveIdle.length; k++) {
+      const u = braveIdle[k];
+      if (!BOTS[u.type].build || u.base || u.failUntil > S.time || botZone(u) !== z) continue;
+      const d = dist2(u.x, u.y, at.x + 0.5, at.y + 0.5);
+      if (d < bd) { bd = d; best = k; }
+    }
+    if (best < 0) continue;
+    const u = braveIdle.splice(best, 1)[0];
+    if (job === 'build') assignBuild(u, b); else assignFix(u, b);
+  }
   // (A Workforce row short of its minimum goes on even with nobody free: it takes Workers off other buildings, below.)
   const wfShort = !!W && WF_KEYS.some((k) => W.rows[k].min > W.counts[k]);
   if (!idle.length && !wfShort) return;
@@ -2649,7 +2670,7 @@ function dispatch(p) {
       if ((l.dismantled === p) !== priority) continue; // (&& !P.ai, rivals' own crates not first, was reverted Nov 21 2026: a save then didn't play on the same, murmur-forms-sim-test)
       const lo = S.owner[tIdx(l.x, l.y)];
       if ((lo >= 0 && lo !== p) || (l.noReach && l.noReach[p] > S.time)) continue; // (not on a rival's ground)
-      if (lootLeft(l) - (l.claimed || 0) <= 0 || foesNear(p, l.x + 0.5, l.y + 0.5, CRATE_SAFE)) continue;
+      if (lootLeft(l) - (l.claimed || 0) <= 0 || (!braveCrates(p) && foesNear(p, l.x + 0.5, l.y + 0.5, CRATE_SAFE))) continue; // (Collect crates under fire, or Work under fire everywhere: they go anyway)
       const nets = pileNets(l, false, p), netsT = pileNets(l, true, p);
       for (let guard = 0; guard < 12 && idle.length; guard++) {
         if (lootLeft(l) - (l.claimed || 0) <= 0) break;
@@ -2752,8 +2773,8 @@ function dispatch(p) {
       const min = W.rows[k].min;
       if (W.counts[k] >= min) continue;
       if (k === 'pave') { stepPave(min - W.counts[k]); continue; }
-      const jobs = k === 'sites' ? blds.filter((b) => !b.built && !b.builder && siteReady(b) && b.type !== 'wall' && !(P.danger && dangerAt(p, b.x, b.y)))
-        : k === 'repair' ? blds.filter((b) => b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y)))
+      const jobs = k === 'sites' ? blds.filter((b) => !b.built && !b.builder && siteReady(b) && b.type !== 'wall' && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)))
+        : k === 'repair' ? blds.filter((b) => b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)))
           : blds.filter((b) => wfRowOf(b.type) === k && staffable(b) && !stallWhy(b)).sort((a, c) => prioRank(a) - prioRank(c) || rankOf(a) - rankOf(c) || a.born - c.born);
       // (stole: Workers taken off other buildings this pass; later: those of them still on their way out, free next pass)
       let stole = 0, later = 0, none = false;
@@ -2786,7 +2807,7 @@ function dispatch(p) {
     for (const b of blds) {
       if (!idle.length) return true;
       if (W && W.full('sites')) return false; // (the row's cap: the Workforce panel's "at most")
-      if (!b.built && !b.builder && siteReady(b) && !(P.danger && dangerAt(p, b.x, b.y))) { // (a rival AI's: see noteDanger)
+      if (!b.built && !b.builder && siteReady(b) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) { // (a rival AI's: see noteDanger)
         // (Not the rival's: its wall lines always keep a Gate, aiWallGate and aiTurtleWalls, so its builders have a way home.)
         if (b.type === 'wall' && !P.ai && (stands = stands || wallStands(p)).wait.has(b.id)) continue;
         const at = siteWorkAt(b); // (a Maglev line's site is built from the near Terminal)
@@ -2818,7 +2839,7 @@ function dispatch(p) {
     for (const b of blds) {
       if (!idle.length) return true;
       if (W && W.full('repair')) break;
-      if (b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y))) {
+      if (b.built && b.fixLeft > 0 && !b.fixer && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) {
         const u = take(b.x, b.y, 'build');
         if (u && nearSoon(u, b)) { idle.push(u); continue; }
         if (u) { assignFix(u, b); if (W && u.task && u.task.type === 'fix') W.add('repair'); }
@@ -4165,7 +4186,7 @@ function roadToSites(p, blds) {
   const P = S.players[p];
   let crew = null, stands = null;
   for (const b of blds) {
-    if (b.built || b.builder || !(siteReady(b)) || (P.danger && dangerAt(p, b.x, b.y))) continue;
+    if (b.built || b.builder || !(siteReady(b)) || (P.danger && dangerAt(p, b.x, b.y) && !braveB(b))) continue;
     if (b.type === 'wall' && !P.ai && (stands = stands || wallStands(p)).wait.has(b.id)) continue;
     if (!crew) {
       crew = S.bots.filter((u) => !u.dead && u.owner === p && u.task && (u.task.type === 'pave' || u.task.type === 'clear') && BOTS[u.type].build && !u.carry);
@@ -4195,7 +4216,7 @@ function roadToSites(p, blds) {
 function callBuilder(owner, b) {
   if (b.builder) { const v = getE(b.builder); if (v && !v.dead && v.task && v.task.type === 'build' && v.task.site === b.id) return { u: v, already: true }; b.builder = 0; }
   if (!siteReady(b)) return { why: 'Its goods aren\'t in yet: a builder can only build with what has been delivered.' };
-  if (S.players[owner].danger && dangerAt(owner, b.x, b.y)) return { why: 'Enemies are about: workers keep away until they\'ve gone.' };
+  if (S.players[owner].danger && dangerAt(owner, b.x, b.y) && !braveB(b)) return { why: 'Enemies are about: workers keep away until they\'ve gone.' };
   const at = siteWorkAt(b), zone = S.zone[tIdx(at.x, at.y)], ramp = !!BDEFS[b.type].ramp;
   const cands = [];
   for (const u of S.bots) {
@@ -4658,6 +4679,7 @@ function doBuild(u, t, dt) {
 
 /** Enemies about a site whose Worker is waiting for goods (see doBuild): it doesn't wait there. */
 function siteWaitFoes(u, s) {
+  if (braveB(s)) return false; // (Work under fire: it waits for them all the same)
   const P = S.players[u.owner];
   return !!(P.danger && dangerAt(u.owner, s.x, s.y)) || foesNear(u.owner, s.x + 0.5, s.y + 0.5, SITE_WAIT.foes);
 }
@@ -4952,7 +4974,7 @@ function graderDispatch(p) {
   for (const u of S.bots) {
     if (u.dead || u.owner !== p || !BOTS[u.type].grader || !isIdleWorker(u) || recycling(u)) continue;
     if (!sites) {
-      sites = S.buildings.filter((b) => !b.dead && b.owner === p && !b.built && b.tf && !tfGrader(b) && tfReady(b) && !(b.tfNo > S.time) && !(P.danger && dangerAt(p, b.x, b.y)));
+      sites = S.buildings.filter((b) => !b.dead && b.owner === p && !b.built && b.tf && !tfGrader(b) && tfReady(b) && !(b.tfNo > S.time) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)));
       if (!sites.length) return;
     }
     let best = null, bd = Infinity;
@@ -5204,7 +5226,7 @@ function groveNode(b, act) {
   let best = -1, bd = Infinity;
   for (let j = Math.max(0, b.y - R0); j <= Math.min(S.H - 1, b.y + R0); j++) for (let i = Math.max(0, b.x - R0); i <= Math.min(S.W - 1, b.x + R0); i++) {
     const t = j * S.W + i, d = dist2(i, j, b.x, b.y);
-    if (d > r2 || d >= bd || S.zone[t] !== zone || hotFor(b.owner, t) || radTile(t)) continue;
+    if (d > r2 || d >= bd || S.zone[t] !== zone || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue;
     if (act === 'gather' ? !(groveStage(t) === 3 && groveOwner(t) === b.owner && S.grvF[t] >= GROVE.fiberEvery && !S.resRes[t]) : !groveSpotOk(b, t)) continue;
     bd = d; best = t;
   }
@@ -6269,7 +6291,7 @@ function findFace(b, radius) {
   for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i, d = dist2(i, j, b.x, b.y);
-      if (d > r2 || d >= bd || S.zone[t] !== zone || S.resRes[t] || (S.owner[t] >= 0 && S.owner[t] !== b.owner) || !rockFace(t) || hotFor(b.owner, t) || radTile(t)) continue;
+      if (d > r2 || d >= bd || S.zone[t] !== zone || S.resRes[t] || (S.owner[t] >= 0 && S.owner[t] !== b.owner) || !rockFace(t) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue;
       bd = d; best = t;
     }
   }
@@ -6302,7 +6324,7 @@ function findNode(b, type, radius) {
       const t = j * S.W + i;
       if (S.res[t] !== type || !S.amt[t] || S.resRes[t] || S.zone[t] !== zone) continue;
       if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue; // don't harvest on enemy land
-      if (hotFor(b.owner, t) || radTile(t) || shyNode(b, t)) continue; // nor where an enemy gun reaches (or enemy warbots are about), nor one it just turned back from
+      if ((hotFor(b.owner, t) && !braveB(b)) || radTile(t) || shyNode(b, t)) continue; // nor where an enemy gun reaches (or enemy warbots are about), nor one it just turned back from
       if ((type === R_STALK || type === R_CROP || type === R_VEIN) && S.grow[t] < 1) continue;
       const d = dist2(i, j, b.x, b.y);
       if (d > r2 || (near.length === 4 && d >= near[3][0])) continue;
@@ -6334,7 +6356,7 @@ function findPlantSpot(b, radius) {
       if (d > r2 || d < 2.5) continue;
       if (S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.fert[t] || S.zone[t] !== zone || (S.sbed && S.sbed[t])) continue;
       if (calmAt(i + 0.5, j + 0.5)) continue; // (nothing grows for mining on a Trade Post's ground: see clearCalmGround)
-      if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || hotFor(b.owner, t) || radTile(t) || shyNode(b, t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
+      if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t) || shyNode(b, t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
       let near = 0, blocked = false;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!inMap(i + di, j + dj)) continue;
@@ -6359,7 +6381,7 @@ function findCropSpot(b, radius) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
       if (!cropSoil(t) || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.zone[t] !== zone || calmAt(i + 0.5, j + 0.5)) continue; // (wet ground too: IRR)
-      if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || hotFor(b.owner, t) || radTile(t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
+      if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
       const d = dist2(i, j, b.x, b.y);
       if (d <= r2 && d < bd) { bd = d; best = t; }
     }
@@ -9170,7 +9192,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   u.hurtT = S.time;
   if (sx !== undefined && BOTS[u.type].wild) { u.hitX = sx; u.hitY = sy; u.hitT = S.time; if (u.task && u.task.type === 'guard' && !nat) nestAlarm(getE(u.nest), nestShooterAt(sx, sy)); } // (the Murmur remember what killed them: murmurBody; a nest's guard shot at: nestAlarm)
   if (u.trade && dmg > 0 && !nat) convoyHit(u); // a trade convoy: its owner hears of it
-  if (u.hp <= 0) { if (u.trade) convoyLost(u); noteDanger(u); killBot(u); }
+  if (u.hp <= 0) { if (u.trade) convoyLost(u); noteDanger(u); ufDown(u); killBot(u); }
 }
 
 function hitBuilding(b, dmg, by, src) {
@@ -9514,7 +9536,7 @@ const SAFE_FREE = new Set(['flee', 'cover', 'drive', 'park', 'board', 'dock', 'r
 /** Does bot u keep its routes out of enemy guns' reach (a goods carrier at work: gunShy, not running for cover or sent by hand)? */
 function safeHaul(u) {
   const bt = BOTS[u.type];
-  return u.owner >= 0 && !isWild(u.owner) && gunShy(u) && !bt.crawler && !bt.troop && !bt.rail && !bt.sea && !(u.task && SAFE_FREE.has(u.task.type)) && u.coverT !== S.time; // (a Troop Carrier keeps out of danger its own way: carrierDanger)
+  return u.owner >= 0 && !isWild(u.owner) && gunShy(u) && !bt.crawler && !bt.troop && !bt.rail && !bt.sea && !(u.task && SAFE_FREE.has(u.task.type)) && u.coverT !== S.time && !braveTask(u); // (on a job done under fire: it goes through) // (a Troop Carrier keeps out of danger its own way: carrierDanger)
 }
 /**
  * Where route `path` (from index `from`, setting off from tile `start`) first runs into an enemy gun's reach on danger
@@ -9741,8 +9763,63 @@ function foeCovers(p, t) { return p >= 0 && p < S.players.length && (dangerMap(p
 function hotFor(p, t) { return p >= 0 && p < S.players.length && dangerMap(p)[t] !== 0; }
 /** Are enemy warbots (or creatures) about building b, for its owner's robots? */
 function foesAt(b) { return foeCovers(b.owner, tIdx(b.x, b.y)); }
-/** Do its owner's robots that don't fight keep away from building b (an enemy gun covers it, or enemy warbots are near)? */
-function shunned(b) { return b.owner >= 0 && hotFor(b.owner, tIdx(b.x, b.y)); }
+/** Do its owner's robots that don't fight keep away from building b (an enemy gun covers it, or enemy warbots are near)? Not one set to Work under fire (braveB). */
+function shunned(b) { return b.owner >= 0 && hotFor(b.owner, tIdx(b.x, b.y)) && !braveB(b); }
+
+/*
+ * Work under fire (the owner, Dec 2 2026, in Horde: "there needs to be a way to force a worker to collect goods or build
+ * or repair stuff even when enemies are around as i am under constant attack"). Robots that don't fight keep clear of
+ * enemy guns and warbots (shunned, dangerSweep, foeSweep, safeRoute; a rival's own P.danger): under constant attack
+ * nothing near the front was built or mended. Two orders say "go anyway":
+ *  - b.uf (ORDERS.uf; its panel's Work under fire, U): jobs at building or site b are taken and kept despite enemies:
+ *    building it, mending it, running it, Haulers bringing its goods or fetching from it (storage too).
+ *  - P.uf (ORDERS.ufAll; the Workforce panel's Work under fire: everywhere): the same for every building of the
+ *    colony, and its crates (collectCrates). Robots with no job still take cover.
+ * A robot on such a job doesn't turn back from enemy warbots or the Murmur (foeSweep), isn't pulled off when a gun comes
+ * to cover the place (dangerSweep), and takes a route through a gun's reach when there's no way round (safeRoute); its
+ * routes still go round danger where they can (DANGER_COST), and charging works as ever. Workers sheltering in storage
+ * from enemies outside come out for these jobs (dispatch: braveIdle). Robots can die doing it: the owner hears once a
+ * minute at most (ufDown). The rival sets b.uf itself (b.aiUf) on what it repairs or builds for its defence under
+ * attack: aiUnderFire in ai.js.
+ */
+/** Do player b.owner's robots work at building b despite enemies (its own Work under fire, or the colony's)? */
+function braveB(b) { if (!b || b.owner < 0) return false; if (b.uf) return true; const P = S.players[b.owner]; return !!(P && P.uf); }
+/** Is player p's Work under fire: everywhere on? */
+function braveP(p) { return p >= 0 && !!(S.players[p] && S.players[p].uf); }
+/** Is bot u on a job done under fire (at a building set to Work under fire, or with its colony's everywhere on)? */
+function braveTask(u) {
+  const t = u.task;
+  if (!t || u.owner < 0 || SAFE_FREE.has(t.type) || t.type === 'home' || t.type === 'charge' || t.type === 'refuel' || t.type === 'repair') return false;
+  if (braveP(u.owner) || (t.type === 'crate' && braveCrates(u.owner))) return true;
+  const ids = t.type === 'haul' ? [t.src, t.dst] : t.type === 'crate' ? [t.dst] : t.type === 'build' ? [t.site] : t.type === 'staff' || t.type === 'fix' ? [t.bld] : null;
+  if (ids) for (const id of ids) { const b = id ? getE(id) : null; if (b && !b.dead && b.owner === u.owner && b.uf) return true; }
+  return false;
+}
+/**
+ * Collect crates under fire (P.ufc, ORDERS.ufCrates; the owner, Dec 2 2026: "the murmur drop lots of nice goods but I
+ * can't ever get them in the fire zone"): Haulers (and Workers, with no Hauler) fetch crates with enemies about, and
+ * warbots holding a rally flag carry the crates near it home in the middle of a fight, one each, up to half the squad
+ * at a time (flagLoot): the rest fight on. Work under fire: everywhere (P.uf) covers the Haulers' crates too.
+ */
+function braveCrates(p) { return p >= 0 && !!(S.players[p] && (S.players[p].uf || S.players[p].ufc)); }
+/** Set (on) or clear Work under fire at building b. */
+function setUf(b, on) { if (on) b.uf = 1; else delete b.uf; delete b.aiUf; }
+/**
+ * Bot u was destroyed on a job done under fire: its owner hears of it, once a minute at most ("3 robots lost working under
+ * fire this minute"), not for every one. (Counted in P.ufLost, saved.)
+ */
+function ufDown(u) {
+  if (!u || u.owner < 0 || isWild(u.owner) || !gunShy(u) || !braveTask(u)) return;
+  const P = S.players[u.owner];
+  if (!P) return;
+  P.ufLost = (P.ufLost || 0) + 1;
+  P.ufN = (P.ufN || 0) + 1;
+  // (A rival losing them fast, AI_UF.lose in a minute, stops for AI_UF.rest s: aiUnderFire.)
+  if (P.ai) { P.aiUfW = (S.time - (P.aiUfT ?? -999) < 60 ? P.aiUfW || 0 : 0) + 1; P.aiUfT = S.time; if (P.aiUfW >= AI_UF.lose) P.aiUfHold = S.time + AI_UF.rest; }
+  if (S.time - (P.ufMsgAt ?? -999) < 60) return;
+  postMsg(u.owner, `${P.ufN === 1 ? `A ${BOTS[u.type].name} was` : `${P.ufN} robots were`} lost working under fire. Turn Work under fire off on a building's panel (or in the Workforce panel) to have them keep clear again.`, Math.floor(u.x), Math.floor(u.y), 'bad');
+  P.ufMsgAt = S.time; P.ufN = 0;
+}
 /** The enemy gun covering building b (or tile x, y) for its owner, the nearest one, or null. */
 function gunOver(p, x, y) {
   dangerMap(p);
@@ -9773,9 +9850,10 @@ function dangerSweep() {
     const hot = underGuns(b);
     if (hot && !b.underFire) {
       b.underFire = S.time;
-      if (b.staff || b.staffInc || BDEFS[b.type].crews > 1) unstaff(b);
+      const brave = braveB(b); // (Work under fire: its worker stays)
+      if (!brave && (b.staff || b.staffInc || BDEFS[b.type].crews > 1)) unstaff(b);
       const gun = gunOver(b.owner, b.x, b.y), P = S.players[b.owner];
-      if (isMe(b.owner) && gun && !BDEFS[b.type].war && S.time - (P.gunMsgAt || -999) > 45) {
+      if (isMe(b.owner) && gun && !brave && !BDEFS[b.type].war && S.time - (P.gunMsgAt || -999) > 45) {
         P.gunMsgAt = S.time;
         postMsg(ME, `An enemy ${BDEFS[gun.type].name} covers your ${BDEFS[b.type].name}: your robots keep clear of it until the gun is destroyed or runs dry.`, b.x, b.y, 'warn');
         sfx('alert');
@@ -9787,7 +9865,7 @@ function dangerSweep() {
     // Where it's heading next: a run's pick-up, then its drop-off; a site, a building it runs or mends.
     const t = u.task, id = t.type === 'haul' ? (t.phase === 'toSrc' ? t.src : t.dst) : t.type === 'crate' ? (t.phase === 'toDst' ? t.dst : 0) : t.type === 'build' ? t.site : t.type === 'staff' || t.type === 'fix' ? t.bld : 0;
     const b = id ? getE(id) : null;
-    if (!b || b.owner !== u.owner || !b.underFire) continue;
+    if (!b || b.owner !== u.owner || !b.underFire || braveTask(u)) continue;
     if (u.inside === b.id) exitBuilding(u);
     cancelTask(u); u.task = null; u.path = null;
   }
@@ -9820,6 +9898,7 @@ function foeSweep() {
     if (u.owner < 0 || isWild(u.owner)) continue;
     const t = u.task;
     if (t && t.type === 'flee') continue; // (running from a blast: nothing else matters)
+    if (braveTask(u)) continue; // (Work under fire: it goes on)
     // (where they bite, bit 4: a way that only grazes the padded ring round a nest's guards goes on: see GUARD_BITE)
     const m = dangerMap(u.owner), here = tIdx(Math.floor(u.x), Math.floor(u.y)), caught = (m[here] & 4) !== 0;
     let ahead = false;
@@ -9846,8 +9925,9 @@ function takeCover(u, caught) {
   if (isMe(u.owner) && P && S.time - (P.foeMsgAt || -999) > 60) {
     P.foeMsgAt = S.time;
     const fx = foe ? Math.floor(foe.x) : Math.floor(u.x), fy = foe ? Math.floor(foe.y) : Math.floor(u.y);
-    postMsg(ME, u.shyOf === 'wild' ? 'The Murmur are about: your workers and haulers keep clear of them, and go back to work once they\'ve gone.'
-      : 'Enemy warbots about: your workers and haulers keep clear of them, and go back to work once they\'ve gone (or your warbots drive them off).', fx, fy, 'warn');
+    const uf = ' To work on anyway, turn on Work under fire (U) on a building\'s panel, or for everything in the Workforce panel.';
+    postMsg(ME, (u.shyOf === 'wild' ? 'The Murmur are about: your workers and haulers keep clear of them, and go back to work once they\'ve gone.'
+      : 'Enemy warbots about: your workers and haulers keep clear of them, and go back to work once they\'ve gone (or your warbots drive them off).') + uf, fx, fy, 'warn');
   }
   if (t && t.type === 'staff' && t.phase !== 'go') {
     const b = getE(t.bld);
@@ -10039,7 +10119,7 @@ function doCrate(u, t, dt) {
   if (t.phase === 'toPile') {
     const l = S.loot && S.loot.find((x) => x.id === t.pile);
     if (!l) { u.task = null; return; }
-    if (S.tick % 15 === u.id % 15 && foesNear(u.owner, l.x + 0.5, l.y + 0.5, CRATE_SAFE)) { cancelTask(u); return; }
+    if (S.tick % 15 === u.id % 15 && !braveCrates(u.owner) && foesNear(u.owner, l.x + 0.5, l.y + 0.5, CRATE_SAFE)) { cancelTask(u); return; }
     const r = travel(u, l.x, l.y, dt);
     if (r === null) { cancelTask(u); return; }
     if (!r) return;
@@ -10161,7 +10241,7 @@ function flagPile(u, r) {
  * warbots on a flag used to stand beside crates and leave them to rot.)
  */
 function flagLoot(u, r) {
-  if (S.players[u.owner].ai || u.noLoot > S.time || u.loot || foesNear(u.owner, r.x, r.y, FLAG_LOOT)) return false; // (a player's flags: the rival's marches and raids loot as they always have)
+  if (S.players[u.owner].ai || u.noLoot > S.time || u.loot || (!S.players[u.owner].ufc && foesNear(u.owner, r.x, r.y, FLAG_LOOT))) return false; // (a player's flags: the rival's marches and raids loot as they always have)
   const l = flagPile(u, r);
   if (!l) return false;
   let out = 0;
@@ -10236,7 +10316,7 @@ function doLoot(u, t, dt) {
     const back = u.resume, r = rallyById(back.rally);
     u.resume = null;
     if (r && !wantsRepair(u)) {
-      const next = botArmed(u) && !foesNear(u.owner, r.x, r.y, FLAG_LOOT) && flagPile(u, r);
+      const next = botArmed(u) && (S.players[u.owner].ufc || !foesNear(u.owner, r.x, r.y, FLAG_LOOT)) && flagPile(u, r);
       if (next) { goLoot(u, next); u.resume = back; return; }
       u.task = back; u.path = null; return;
     }
@@ -10826,6 +10906,10 @@ function warbotAct(u, dt) {
       if (foe) u.fight = foe.id;
     }
   }
+  // Collect crates under fire (P.ufc: braveCrates): a warbot on a flag takes a crate home in the middle of a fight (up to
+  // half its squad at a time, flagLoot), and one carrying a crate doesn't stop to fight on the way.
+  if (t && t.type === 'loot' && S.players[u.owner]?.ufc) { foe = null; u.fight = 0; }
+  else if (foe && t && t.type === 'hold' && rally && S.players[u.owner]?.ufc && botArmed(u) && S.tick % 30 === u.id % 30 && flagLoot(u, rally)) { u.fight = 0; return; }
   if (foe) {
     const bt = BOTS[u.type], range = bt.range || WARBOT_RANGE;
     if (bt.flank && skirmFlank(u, foe, dt, power)) return; // (round the shield first)
@@ -14748,7 +14832,7 @@ function wfRebalance(p, dry) {
   const open = {};
   const add = (k) => { if (counts[k] + (open[k] || 0) >= wfRow(p, k).cap) return; open[k] = (open[k] || 0) + 1; jobs++; top = Math.min(top, idx(k)); };
   for (const b of blds) {
-    if (P.danger && dangerAt(p, b.x, b.y)) continue;
+    if (P.danger && dangerAt(p, b.x, b.y) && !braveB(b)) continue;
     if (!b.built) { if (!b.builder && siteReady(b)) add('sites'); }
     else if (b.fixLeft > 0 && !b.fixer) add('repair');
     else if (wantsStaff(b) && !stallWhy(b)) add(wfRowOf(b.type));
@@ -24935,6 +25019,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
@@ -24977,6 +25062,7 @@ function hashState() {
   for (const P of S.players) if (P.barT || P.barWant) { int(P.id); num(P.barT || 0); const w = P.barWant; if (w) { int(w.x); int(w.y); num(w.until); int(w.n); } }
   // The Workforce settings (wfOrder): only a player's who set any.
   // (The rows in WF_ROWS order, whatever order they were set in: a player's own preset sets them in its own order.)
+  for (const P of S.players) if (P.uf || P.ufc || P.ufLost) { int(P.id); int(-84); int(P.uf || 0); int(P.ufc || 0); int(P.ufLost || 0); num(P.aiUfHold); } // (Work under fire everywhere, Collect crates under fire: ORDERS.ufAll, ufCrates)
   for (const P of S.players) if (P.wf) { int(P.id); str((P.wf.order || []).join(',')); for (const k of WF_KEYS) { const r = P.wf.rows && P.wf.rows[k]; if (r) { str(k); num(r.min || 0); num(r.cap ?? -1); int(r.pin ? 1 : 0); } } }
   // A computer ally's commands from its teammates (allyCommand) and the goods it has on their way.
   for (const P of S.players) if (P.allyCmd) for (const k of ['atk', 'def', 'hold']) { const c = P.allyCmd[k]; if (c) { str(k); int(c.by); int(c.rid || 0); int(c.x || 0); int(c.y || 0); num(c.until); num(c.at); } }

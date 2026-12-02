@@ -219,6 +219,25 @@ const ORDERS = {
     delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
     return true;
   },
+  /** Work under fire at a building or site of p's (b.uf: braveB in sim.js): its jobs are done despite enemies about. */
+  uf(p, id, on) {
+    const b = ownB(p, id); if (!b) return false;
+    setUf(b, !!on);
+    if (on) S.players[p].stats.uf = (S.players[p].stats.uf || 0) + 1; // (a mission's goal: Hold the Line)
+    return !!on;
+  },
+  /** Work under fire: everywhere (P.uf), for every building of p's and its crates. */
+  ufAll(p, on) {
+    const P = S.players[p]; if (!P) return false;
+    if (on) { P.uf = 1; P.stats.uf = (P.stats.uf || 0) + 1; } else delete P.uf;
+    return !!on;
+  },
+  /** Collect crates under fire (P.ufc: braveCrates): Haulers fetch crates with enemies about, and warbots on a flag carry them home mid-fight. */
+  ufCrates(p, on) {
+    const P = S.players[p]; if (!P) return false;
+    if (on) { P.ufc = 1; P.stats.ufc = (P.stats.ufc || 0) + 1; } else delete P.ufc;
+    return !!on;
+  },
   keepStaff(p, id, on) {
     const b = ownB(p, id); if (!b || !BDEFS[b.type].staff || BDEFS[b.type].crew) return false;
     if (on) b.keepStaff = 1; else delete b.keepStaff;

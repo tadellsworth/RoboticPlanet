@@ -7,6 +7,38 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Work under fire and Collect crates under fire (built Dec 2 2026, the owner's Horde ask)
+
+The owner, in Horde: "there needs to be a way to force a worker to collect goods or build or repair stuff even when
+enemies are around as i am under constant attack", and "a way to make either war bots or haulers collect dropped
+supplies even under fire as the murmur drop lots of nice goods". Built (see README, Work under fire):
+- **Work under fire** on a site's or building's panel (U), and **Work under fire: everywhere** in the Workforce panel.
+  Workers build, repair and run it, Haulers bring and fetch its goods, Workers sheltering in storage come out for it;
+  routes still go round danger where they can; robots can die (one message a minute).
+- **Collect crates under fire** (Workforce panel, or any rally flag's panel; one setting for the colony): Haulers fetch
+  crates with enemies about, and warbots on a flag carry crates home mid-fight, one each, up to half the squad, not
+  stopping to shoot on the way.
+- **Measured** (Horde, Hard, three defence sites 7 to 13 tiles toward the Maw placed at minute 14, goods in; seeds 4242
+  and 77): without, done at 135 / 135 s and the third destroyed at 146 s; 27 / 29 s and the third still at 48% after 8
+  minutes (the colony fell). With it on the sites: 24 / 19 / 43 s and 19 / 24 / 30 s, no robot lost either game.
+- **The rival** (Commander, Warlord: `aiUnderFire`): its Command Base, or a fort or gun within 12 tiles, below 60% armor
+  with enemies within 8 tiles is put up for repair at once and worked under fire, with its defence sites there, two at
+  a time, never under an enemy gun but the Command Base's, with 5 Workers or more, and it stops for 90 s after losing 3
+  Workers under fire in a minute. In AI games it sets it 1 to 8 times a game. *The 27-game set*: Settler to Colonist
+  (16 games) can't change (gated; Standard 7 Settler checked identical); the 11 Commander and Warlord games (main at
+  5602d33 → after): the same winner in all 11, median 13.85 → 13.54 minutes, mean 14.50 → 14.27 (Standard 7 Commander
+  16.7 → 23.4, Standard 21 Warlord 20.2 → 10.7: the defender holds longer, or the attacker's base does). *Doctrine audit*
+  at Commander (Standard 3, 11, 21; turtle v raider, rusher v tycoon, 60 minutes): 4 of 6 the same; on seed 11 both
+  flipped (turtle now beats raider at 18.7, raider won at 21.5 before; rusher beats tycoon at 26.9, tycoon won at 28.2).
+  At Settler a doctrine game is identical.
+- **Open questions for the owner:**
+  - Should Horde start with Work under fire: everywhere **on** (or offer it in the setup)? Left off: it costs robots,
+    and the per-site switch is one key. Recommendation: keep it off, the takeCover message now names the switch.
+  - An **area** version (drag a box: crates and sites in it worked under fire) would be finer than one colony-wide
+    crates switch. Not built: the flag already marks an area for warbots.
+  - The rival's flags don't use Collect crates under fire (their loot rules were tuned on their own); its Haulers don't
+    either.
+
 ## Bombers that wait to load: Airfield Fuel and Ammo (fixed Dec 1 2026, from the owner's Versus save)
 
 The owner: bombers "take forever to load up and go strike; even when a fuel line is connected they don't load any

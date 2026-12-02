@@ -7904,6 +7904,7 @@ function render(dtReal) {
       if (e.built) { const w = z * 0.8 * (def.foot || 1); hpBar(ctx, e.id, e.armor < def.armor - 0.05 ? e.armor / def.armor : 1, cx - w / 2, cy - z * 0.62 * (def.foot || 1), w, Math.max(3, z * 0.08)); }
       const mine = e.owner === ME && !R.clean;
       if (mine) drawBadge(ctx, e, cx - z * 0.32, cy - z * 0.32, z);
+      if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32, z); // (Work under fire: braveB)
       if (mine && S.players[ME].rallyPost === e.id) drawRallyMark(ctx, cx + z * 0.34, cy - z * 0.5, z);
       if (mine && e.unlinked) drawNoRoad(ctx, cx + z * 0.32, cy + z * 0.3, z);
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
@@ -9364,6 +9365,18 @@ function drawRallyMark(ctx, x, y, z) {
   ctx.fillStyle = PLAYER_COLORS[ME]; ctx.strokeStyle = 'rgba(10,12,16,0.85)'; ctx.lineWidth = Math.max(1, z * 0.03);
   ctx.beginPath(); ctx.moveTo(x, y - h); ctx.quadraticCurveTo(x + w * 0.5, y - h + wave - h * 0.05, x + w, y - h * 0.8 + wave);
   ctx.quadraticCurveTo(x + w * 0.5, y - h * 0.62 - wave, x, y - h * 0.58); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/** Work under fire (b.uf): a small hard hat on an orange-ringed disc, at the building's top right. */
+function drawUfMark(ctx, x, y, z) {
+  const r = Math.max(5, z * 0.15);
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,15,20,0.85)'; ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = Math.max(1.2, r * 0.22);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffc457';
+  ctx.beginPath(); ctx.arc(x, y + r * 0.2, r * 0.5, Math.PI, 0); ctx.closePath(); ctx.fill(); // (the dome)
+  ctx.fillRect(x - r * 0.68, y + r * 0.2, r * 1.36, r * 0.18); // (the brim)
   ctx.restore();
 }
 

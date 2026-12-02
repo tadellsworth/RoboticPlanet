@@ -7253,6 +7253,7 @@ function checkSave(o) {
   for (const P of o.players) if (!obj(P) || !obj(P.stats) || (P.research && !(obj(P.research) && ownKey(TECHS, P.research.key)))) bad();
   // The Workforce settings (wfOrder): an order of row names, and rows' minimum and cap (whole numbers) and pin. A row this
   // version doesn't know is let through (wfNormOrder leaves it out) as long as it's a plain name.
+  for (const P of o.players) if ((P.uf != null && P.uf !== 1) || (P.ufc != null && P.ufc !== 1) || (P.ufLost != null && !(Number.isInteger(P.ufLost) && P.ufLost >= 0)) || (P.ufN != null && !Number.isInteger(P.ufN)) || (P.ufMsgAt != null && !Number.isFinite(P.ufMsgAt))) bad(); // (Work under fire: ORDERS.ufAll, ufCrates, ufDown)
   for (const P of o.players) if (P.wf != null) {
     const W = P.wf, name = (k) => typeof k === 'string' && /^[a-z]{1,16}$/.test(k), n = (v) => v == null || (Number.isInteger(v) && v >= 0 && v <= WF_MAX);
     if (!obj(W) || (W.order != null && !(Array.isArray(W.order) && W.order.length <= 64 && W.order.every(name)))) bad();
@@ -7283,6 +7284,7 @@ function checkSave(o) {
     if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
+    if ((b.uf != null && b.uf !== 1) || (b.aiUf != null && b.aiUf !== 1)) bad(); // (Work under fire: ORDERS.uf, aiUnderFire)
     if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= DEPOT_CREW.most)) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
