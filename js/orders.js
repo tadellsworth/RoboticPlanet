@@ -585,6 +585,7 @@ const ORDERS = {
   },
   crawl(p, uid, i, j) { const u = ownU(p, uid, 'crawler'); return u ? driveCrawler(u, i, j) : 'That Crawler is gone.'; },
   deploy(p, uid) { const u = ownU(p, uid, 'crawler'); return u ? deployCrawler(u) : 'That Crawler is gone.'; },
+  yardAdd(p, id) { const b = ownB(p, id); return b ? orderYard(p, b) : 'That building is gone.'; },
   trainArmor(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainArmor(p, u) : 'That train is gone.'; },
   /**
    * A command for player p's computer ally `to` (-1: every one on its team): `kind` one of ALLY_KINDS, with a spot

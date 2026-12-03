@@ -713,7 +713,7 @@ function backhaul(u, R) {
   if (!hub || hub.dead || hub === R || hub.owner !== u.owner || !farApart(R, hub) || !truckLinked(R, hub)) return false;
   // A Road Train takes a mixed load of everything waiting to go home.
   if (BOTS[u.type].mixed && !BDEFS[R.type].terminal) {
-    const load = spareForHome(R, hub, botCarry(u), false, false), goods = Object.keys(load);
+    const load = spareForHome(R, hub, vehCap(u, R), false, false), goods = Object.keys(load);
     if (!goods.length || Object.values(load).reduce((a, b) => a + b, 0) < TRUCK_MIN_LOAD) return false;
     const extra = Object.assign({}, load); delete extra[goods[0]];
     assignHaul(u, R, hub, goods[0], load[goods[0]], extra);
@@ -2598,7 +2598,7 @@ function dispatch(p) {
     if (!unbasedZ) { unbasedZ = new Set(); for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'worker' && !u.base && !recycling(u)) unbasedZ.add(botZone(u)); }
     return zs ? !zs.some((z) => unbasedZ.has(z)) : !unbasedZ.size;
   };
-  const canCarry = (u, n, g) => (u ? Math.max(1, Math.min(n, carryOf(u, g))) : 1);
+  const canCarry = (u, n, g, src) => (u ? Math.max(1, Math.min(n, src && !isLiquid(g) ? vehCap(u, src) : carryOf(u, g))) : 1); // (from a yard: its boxes' worth, vehCap)
   // The areas a job at (x, y) can be done from: its own, and for a Ramp site the ground across the cliff too
   // (see rampApproach). Null if its area isn't known (then anyone may try).
   function jobZones(x, y) {
@@ -3080,7 +3080,7 @@ function dispatch(p) {
           // A Trade Terminal: only a Road Train brings its run, the whole of it in one convoy.
           if (byRoad && bulk >= r.n) u = take(src.x, src.y, 'train', src, r.g, r.b);
           if (!u) continue;
-          const n = canCarry(u, bulk, r.g);
+          const n = canCarry(u, bulk, r.g, src);
           if (!assignHaul(u, src, r.b, r.g, n)) { idle.push(u); continue; }
           r.n -= u.task.n;
           sent = any = true;
@@ -3104,7 +3104,7 @@ function dispatch(p) {
           }
           const tu = load[r.g] && (total >= TRAIN_MIN_LOAD || (low && total >= TRUCK_MIN_LOAD)) ? take(src.x, src.y, 'train', src, r.g, r.b) : null;
           if (!tu) continue;
-          const n = Math.min(load[r.g], botCarry(tu)), extra = Object.assign({}, load);
+          const n = Math.min(load[r.g], vehCap(tu, src)), extra = Object.assign({}, load);
           delete extra[r.g];
           if (!assignHaul(tu, src, r.b, r.g, n, extra)) { idle.push(tu); continue; }
           for (const r2 of reqs) if (r2.b === r.b) r2.n -= r2.g === r.g ? tu.task.n : tu.task.mix?.[r2.g] || 0;
@@ -3134,7 +3134,7 @@ function dispatch(p) {
         if (!u) continue;
         // (Trucks bring a full load on the long runs. A Tanker brings a factory a full buffer too, near or
         // far, and anything else what it asks for.)
-        const tank = BOTS[u.type].tanker, n = canCarry(u, BOTS[u.type].truck && (long || s2s || !tank || (r.b.built && BDEFS[r.b.type].inp)) ? bulk : avail, r.g);
+        const tank = BOTS[u.type].tanker, n = canCarry(u, BOTS[u.type].truck && (long || s2s || !tank || (r.b.built && BDEFS[r.b.type].inp)) ? bulk : avail, r.g, src);
         // A Road Train fills up with the other goods this store is short of that the source can spare (a mixed load).
         let extra = null;
         if (BOTS[u.type].mixed && s2s) {
@@ -3939,6 +3939,44 @@ function staffPriority(b) {
   return b.type === 'foundry' ? 0 : b.type === 'grower' ? 2 : 1;
 }
 
+/* ------------------------------------------------------------------ containers (CONTAINER) */
+
+/** Does vehicle u take time to load and unload, and carry boxes from a yard (a Freight Truck, Road Train or Freight Train)? */
+function boxVeh(u) { return !!u && CONTAINER.veh.includes(u.type); }
+/** Can building b have a yard (a Depot, a Rail Station, a Command Base)? */
+function yardFits(b) { return !!b && CONTAINER.on.includes(b.type) && !BDEFS[b.type].terminal; }
+/** Is building b's yard working (bought, put up: b.cy, b.cyAt; on a finished building)? */
+function yardOn(b) { return !!b && b.cy === 1 && b.built && !b.dead && S.time >= (b.cyAt || 0); }
+/** How many boxes vehicle u takes (its load in boxes of CONTAINER.box, rounded: 1, 4, 7; with the Cargo tech 1, 5, 8). */
+function boxSlots(u) { return Math.max(1, Math.round(botCarry(u) / CONTAINER.box)); }
+/** What vehicle u takes in one load from building src: its boxes' worth from a yard (a Road Train's four hold 32), else what it carries. */
+function vehCap(u, src) { return boxVeh(u) && yardOn(src) ? Math.max(botCarry(u), boxSlots(u) * CONTAINER.box) : botCarry(u); }
+/** The boxes n of one good fill (the last a part box). */
+function boxesFor(n) { return n > 0 ? Math.ceil(n / CONTAINER.box) : 0; }
+/** The boxes vehicle u has aboard (0: its load is loose). */
+function boxesAboard(u) { return u.bx > 0 && cargoCount(u) > 0 ? u.bx : 0; }
+/**
+ * Seconds vehicle u takes to load (at its pickup src) or unload (at b) its goods: a yard's crane lifts each box in
+ * CONTAINER.lift s; loose goods (and boxes at an end with no yard, unpacked by hand) take CONTAINER.loose s a good.
+ * Haulers, Tankers and the rest: none.
+ */
+function handleTime(u, b) {
+  if (!boxVeh(u)) return 0;
+  const k = boxesAboard(u);
+  return k && yardOn(b) ? k * CONTAINER.lift : cargoCount(u) * CONTAINER.loose;
+}
+/** Order: put a yard on building b (paid from storage now, working CONTAINER.build s later). Returns '' or why not. */
+function orderYard(owner, b) {
+  if (!b || b.dead || b.owner !== owner || !yardFits(b)) return 'Only a Depot, a Rail Station or a Command Base takes a yard.';
+  if (!b.built) return 'Finish the building first.';
+  if (b.cy) return 'It has a yard already.';
+  const C = CONTAINER.cost, have = playerGoods(owner), short = Object.keys(C).filter((g) => (have[g] || 0) < C[g]);
+  if (short.length) return `Not enough in storage: a yard costs ${costText(C)} (short of ${short.map((g) => GOOD[g].name).join(' and ')}).`;
+  for (const g in C) takeGood(owner, g, C[g]);
+  b.cy = 1; b.cyAt = S.time + CONTAINER.build;
+  return '';
+}
+
 /**
  * Send bot u to carry n of good g from src to dst (n > 1 only for bots that carry more). A Freight Train or
  * Road Train (BOTS[].mixed) can take other goods in the same trip, `extra` ({good: n}), as room allows:
@@ -3955,18 +3993,23 @@ function assignHaul(u, src, dst, g, n, extra) {
     }
   }
   cancelTask(u);
-  n = Math.min(Math.floor(n || 1), carryOf(u, g), Math.floor((src.stock[g] || 0) - (src.res[g] || 0)), Math.floor(tankRoom(dst)), Math.floor(capRoom(dst, g))); // (never past a store's cap: Hold at most)
+  // From a yard, the load goes in boxes (CONTAINER): whole boxes of one good, the last of each good a part box, as many
+  // as the vehicle takes (boxSlots: a Road Train's four hold 32).
+  const boxed = boxVeh(u) && !isLiquid(g) && yardOn(src), slots = boxed ? boxSlots(u) : 0, cap = boxed ? slots * CONTAINER.box : botCarry(u);
+  n = Math.min(Math.floor(n || 1), boxed ? cap : carryOf(u, g), Math.floor((src.stock[g] || 0) - (src.res[g] || 0)), Math.floor(tankRoom(dst)), Math.floor(capRoom(dst, g))); // (never past a store's cap: Hold at most)
   if (n < 1 || !haulGoPickup(u, src, dst)) return false;
   u.task = { type: 'haul', src: src.id, dst: dst.id, good: g, phase: 'toSrc', n };
+  if (boxed) u.task.box = 1;
   bump(src.res, g, n);
   bump(dst.inc, g, n);
   if (extra && BOTS[u.type].mixed) {
-    let room = botCarry(u) - n;
+    let room = cap - n, boxes = boxesFor(n);
     const mix = {};
     for (const k in extra) {
-      const m = Math.min(Math.floor(extra[k]), room, Math.floor((src.stock[k] || 0) - (src.res[k] || 0)), Math.floor(capRoom(dst, k)));
+      let m = Math.min(Math.floor(extra[k]), room, Math.floor((src.stock[k] || 0) - (src.res[k] || 0)), Math.floor(capRoom(dst, k)));
+      if (boxed) m = Math.min(m, (slots - boxes) * CONTAINER.box); // (one good to a box: a kind needs a box of its own)
       if (k === g || m < 1 || isLiquid(k)) continue;
-      mix[k] = m; room -= m;
+      mix[k] = m; room -= m; boxes += boxesFor(m);
       bump(src.res, k, m); bump(dst.inc, k, m);
     }
     if (Object.keys(mix).length) u.task.mix = mix;
@@ -4554,6 +4597,13 @@ function stashCarry(u) {
   for (const [g, n] of goods) bump(store.inc, g, n);
 }
 
+/** Vehicle u stops at building b to load (at = 'src') or unload ('dst') for h seconds: in it, if it's storage (off the road and the track). */
+function holdToHandle(u, t, b, h, at) {
+  t.hT = h; t.hAt = at;
+  u.vel = 0;
+  if (BDEFS[b.type].store) enterBuilding(u, b); else u.path = null;
+}
+
 function doHaul(u, t, dt) {
   const dst = getE(t.dst);
   if (!dst || dst.dead || dst.owner !== u.owner) { cancelTask(u, true); return; }
@@ -4594,12 +4644,32 @@ function doHaul(u, t, dt) {
     t.phase = 'toDst';
     // (The way a convoy drives out to its Terminal: drawn on the minimap, and where raiders lie in wait.)
     if (u.trade === dst.id && u.path) dst.lane = u.path.slice(0, 400);
+    // Loading takes time (CONTAINER): boxes packed at a yard, craned on; else loose, by hand.
+    if (boxVeh(u)) {
+      if (t.box) u.bx = boxesFor(u.carryN || 0) + (u.mix ? Object.keys(u.mix).reduce((a, k) => a + boxesFor(u.mix[k]), 0) : 0); else delete u.bx;
+      const h = handleTime(u, src);
+      if (h > 0) holdToHandle(u, t, src, h, 'src');
+    }
     return;
   }
-  // A convoy waits for its escort to get on (a while at most), and holds back while the escort fights.
-  if (u.trade && convoyHolds(u, t)) { u.vel = 0; return; }
-  if ((!u.path || u.goal !== tIdx(dst.x, dst.y)) && !goTo(u, dst.x, dst.y)) { cancelTask(u, true); return; }
-  if (!moveAlong(u, dt)) return;
+  // Loading or unloading (CONTAINER): it stands (in the store, off the road and track) until done.
+  let landed = false;
+  if (t.hT !== undefined) {
+    u.vel = 0;
+    t.hT -= dt;
+    if (t.hT > 0) return;
+    landed = t.hAt === 'dst';
+    delete t.hT; delete t.hAt;
+  }
+  if (!landed) {
+    // A convoy waits for its escort to get on (a while at most), and holds back while the escort fights.
+    if (u.trade && convoyHolds(u, t)) { u.vel = 0; return; }
+    if ((!u.path || u.goal !== tIdx(dst.x, dst.y)) && !goTo(u, dst.x, dst.y)) { cancelTask(u, true); return; }
+    if (!moveAlong(u, dt)) return;
+    const h = handleTime(u, dst);
+    if (h > 0) { holdToHandle(u, t, dst, h, 'dst'); return; }
+  }
+  delete u.bx;
   bump(dst.inc, t.good, -(t.n || 1));
   bump(dst.stock, t.good, t.n || 1);
   if (dst.shyN) dst.shyN = 0; // (a trip got there: see SHY_ROAD)
@@ -25006,6 +25076,7 @@ function hashState() {
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
+    if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)
@@ -25019,6 +25090,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.cy) { int(-86); num(b.cyAt || 0); } // (a yard: CONTAINER)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
