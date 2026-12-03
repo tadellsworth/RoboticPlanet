@@ -938,6 +938,8 @@ stations, then 14/21/28 boxes craned). No simulation numbers changed. Open:
   (more room for the crane and stack, but a placement step)? The crane's boom covers part of the building's art.
 - **Owner:** the panel key is **Y**, which elsewhere opens the Economy panel (only while a Depot's, station's or Command
   Base's panel without a yard is open does Y buy one). Keep it, or another letter?
+- **The owner's calls (Dec 3 2026, as recommended):** the yard stays on its building's own tile for now (judge it in
+  play; proper art can fix the crowding later); Y stays the key; yards stay allowed on the Command Base.
 
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
