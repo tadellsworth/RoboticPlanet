@@ -2724,6 +2724,7 @@ const SHEET_KEYS = {
   'sh-fout': ['o', 'Sail out of the Port'],
   'sh-tarmor': ['r', 'Armor this train'],
   'sh-trackto': ['t', 'Lay track to another Rail Station'],
+  'sh-cyard': ['y', 'Add a container yard'],
   'ar-attack': ['q', 'Attack'],
   'al-attack': ['q', 'Ally: Attack here'],
   'al-defend': ['g', 'Ally: Defend this area'],
@@ -8250,7 +8251,8 @@ function lineText(b) {
   const wq = Math.round(L.wait * 100);
   return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time` +
     (wq ? `; short of a good it keeps with none on the way ${wq}% of the time.` : '.') +
-    (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '');
+    (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '') +
+    (L.boxed > 0 ? ` ${Math.round(L.boxed * 100)}% of it came through in boxes.` : pc >= 50 && !b.cy ? ' A busy line: a container yard here (and at its other end) turns its vehicles round faster.' : '');
 }
 
 function railStatusText(b) {
@@ -8795,6 +8797,39 @@ function refreshDepotCrew(b) {
         : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this Depot.`);
 }
 
+/* ------------------------------------------------------------------ a container yard (CONTAINER) */
+
+/** How much faster a yard turns a vehicle round than loose handling, in words ("about 2½ times"). */
+function yardFaster() {
+  const k = (CONTAINER.box / CONTAINER.lift) * CONTAINER.loose, h = Math.round(k * 2) / 2;
+  return `about ${Math.floor(h)}${h % 1 ? '½' : ''} times`;
+}
+/**
+ * The Container yard section of a Depot's, Rail Station's or Command Base's panel: Add container yard (its cost, what
+ * it does, its build time) until it has one; then its state, the boxes it has handled and what it does
+ * (refreshYardSection keeps it current).
+ */
+function yardSection(b) {
+  const C = CONTAINER;
+  return `<div class="section-label">Container yard <span class="label-note">boxes of ${C.box}, by crane</span></div>` +
+    (b.cy ? '<div class="status" id="sh-cy-status"></div><p class="hint" id="sh-cy-hint"></p>'
+      : `<button class="btn" id="sh-cyard" title="A gantry crane on this building: loads go in boxes of ${C.box} and are craned on and off (Y)">Add container yard: ${costText(C.cost)}</button><div class="status" id="sh-cy-status" hidden></div><p class="hint" id="sh-cy-hint"></p>`);
+}
+function refreshYardSection(b) {
+  const C = CONTAINER, st = $('sh-cy-status'), hint = $('sh-cy-hint'), btn = $('sh-cyard');
+  const bx = (k) => Math.max(1, Math.round(BOTS[k].carry / C.box)), who = `Freight Trucks (${bx('truck')} box), Road Trains (${bx('roadtrain')}) and Freight Trains (${bx('freight')})`;
+  if (!b.cy) {
+    const have = playerGoods(ME), short = Object.keys(C.cost).filter((g) => (have[g] || 0) < C.cost[g]);
+    if (btn) btn.disabled = short.length > 0;
+    hint.innerHTML = (short.length ? `<b>Short of ${short.map((g) => GOOD[g].name).join(' and ')}.</b> ` : '') +
+      `A gantry crane on this ${BDEFS[b.type].name}'s own ground. ${who} loading here take their goods in boxes of ${C.box} of one kind, and the crane lifts each box on or off in a moment: ${yardFaster()} faster than loose goods by hand. Paid from storage now, working ${C.build} s later. Best at both ends of a short, busy line or a hub.`;
+    return;
+  }
+  const left = (b.cyAt || 0) - S.time, n = b.cyN || 0;
+  st.innerHTML = left > 0 ? `Going up: its crane works in <b>${Math.ceil(left)} s</b>.` : `<b>Working</b>: ${n} box${n === 1 ? '' : 'es'} handled so far.`;
+  hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${bx('freight')}. Its crane lifts each box on or off in ${C.lift} s, against ${C.loose} s a good by hand: turnaround ${yardFaster()} faster. Boxes reaching an end with no yard are unpacked by hand. Haulers and Tankers don't use it.`;
+}
+
 function openBuildingSheet(b) {
   const def = BDEFS[b.type];
   const mine = b.owner === ME && !megaDark(b); // (a megastructure knocked out or offline: nothing to command, see megaParts)
@@ -8858,6 +8893,7 @@ function openBuildingSheet(b) {
         <div class="kv"><span>Based here</span><span id="sh-wk-have"></span></div>
         <p class="hint" id="sh-wk-hint"></p>`;
     }
+    if (yardFits(b) && b.built) html += yardSection(b); // (a container yard: CONTAINER)
     if (def.store && b.built && !def.terminal) {
       html += `<div class="section-label">Storage</div><div class="seg" id="sh-smode">
         <button data-v="normal">Normal</button><button data-v="fill">Fill first</button><button data-v="empty">Empty out</button></div>
@@ -9060,6 +9096,10 @@ function openBuildingSheet(b) {
     });
     if ($('sh-aim')) $('sh-aim').onclick = () => { sfx('click'); startAim(b); };
     if ($('sh-trackto')) $('sh-trackto').onclick = () => startTrackTo(b);
+    if ($('sh-cyard')) $('sh-cyard').onclick = () => act('yardAdd', [b.id], (why) => {
+      if (why) { sfx('error'); toast(why, 'warn'); return; }
+      sfx('place'); toast(`Container yard going up on the ${def.name}: its crane works in ${CONTAINER.build} s.`, 'good'); if (!b.dead) openBuildingSheet(b);
+    });
     if ($('sh-sdeep')) $('sh-sdeep').onclick = () => { sfx('click'); startAim(b, 'deep'); };
     if ($('sh-squake')) $('sh-squake').onclick = () => { sfx('click'); startAim(b, 'quake'); };
     if ($('sh-storm')) $('sh-storm').onclick = () => { sfx('click'); startAim(b); };
@@ -9720,6 +9760,7 @@ function refreshBuildingSheet(b) {
     for (const btn of $('sh-airsup').children) { btn.classList.toggle('on', (btn.dataset.v === '1') === !!b.airSupply); btn.disabled = road && btn.dataset.v === '1'; }
     $('sh-airsup-hint').textContent = airSupplyHint(b);
   }
+  if ($('sh-cy-status')) refreshYardSection(b);
   if ($('sh-dauto-status')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     $('sh-dauto-status').innerHTML = depotAutoText(b);
@@ -9944,6 +9985,7 @@ function botActivity(u) {
   if (t.type === 'salvage') return t.phase === 'cut' ? 'Salvaging scrap: cutting it up for Alloy' : 'Driving out to salvage scrap';
   if (t.type === 'dammend') return t.phase === 'go' ? 'Walking to shore up the dam' : 'Shoring up the dam';
   if (t.type === 'strip') { const r = townById(t.r), nm = r ? TOWN_KINDS[r.k].name.replace(/^The /, 'the ').toLowerCase() : 'a building'; return t.phase === 'go' ? `Walking to strip ${/^the /.test(nm) ? nm : aOrAn(nm)}` : `Stripping ${/^the /.test(nm) ? nm : aOrAn(nm)} for salvage`; }
+  if (t.type === 'haul' && t.hT !== undefined) return handlingText(u, t);
   if (t.type === 'haul') return t.phase === 'toSrc' ? `Fetching ${GOOD[t.good].name} from the ${nm(t.src)}` : `Delivering ${GOOD[t.good].name} to the ${nm(t.dst)}`;
   if (t.type === 'build') { const a = getE(t.site) ? aOrAn(nm(t.site)) : 'a building'; return t.phase === 'go' ? `Walking to build ${a}` : t.phase === 'wait' ? `Waiting at ${a} for goods on their way` : `Constructing ${a}`; }
   if (t.type === 'staff') {
@@ -9960,6 +10002,17 @@ function botActivity(u) {
     return `Working at the ${nm(t.bld)}`;
   }
   return 'Busy';
+}
+
+/**
+ * A Freight Truck, Road Train or Freight Train stopped to load or unload (CONTAINER: task.hT seconds left, task.hAt):
+ * its boxes craned at a yard, unpacked by hand at an end with none, or loose goods by hand; with the time left.
+ */
+function handlingText(u, t) {
+  const at = getE(t.hAt === 'src' ? t.src : t.dst), name = at ? BDEFS[at.type].name : 'store', k = boxesAboard(u);
+  const left = ` (${t.hT >= 9.95 ? Math.ceil(t.hT) : (Math.max(0.1, t.hT)).toFixed(1)} s left)`, bx = `${k} box${k === 1 ? '' : 'es'}`;
+  if (t.hAt === 'src') return (k && yardOn(at) ? `Loading ${bx} by crane at the ${name}` : `Loading by hand at the ${name}`) + left;
+  return (k && yardOn(at) ? `Unloading ${bx} by crane at the ${name}` : k ? `Unpacking ${bx} by hand at the ${name}: no yard here` : `Unloading by hand at the ${name}`) + left;
 }
 
 /** The Bomb it button on an enemy building's or unit's panel: enabled when a Vulcan Bomber is ready that can reach t. */
@@ -10706,7 +10759,7 @@ function refreshSheet() {
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
     const u = getE(UI.sheetFor);
-    if (!u || (u.inside && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
+    if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
     refreshBombButton(u);
     const bat = Math.round(u.bat ?? 100);
@@ -10725,6 +10778,7 @@ function refreshSheet() {
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
       (BOTS[u.type].siege ? `<div class="kv"><span>Shells</span><span>${u.rockets ?? ROCKET.mag} / ${ROCKET.mag}${!(u.rockets ?? ROCKET.mag) ? ` (haulers bring Ammo while it's dug in on your ground near a road; or it reloads ${ROCKET.ammo} Ammo at a garrison or storage)` : ''}</span></div><div class="kv"><span>Each shell</span><span>${ROCKET.damage} damage, ${ROCKET.damage * ROCKET.fortMul} to defences; one every ${ROCKET.cycle}s</span></div><div class="kv"><span>Reach</span><span>${ROCKET.min} to ${ROCKET.range} tiles</span></div>` : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
+      (boxVeh(u) ? `<div class="kv"><span>Boxes aboard</span><span>${boxesAboard(u) ? `${boxesAboard(u)} of ${boxSlots(u)}` : u.carry ? 'none: loose goods' : `none (takes ${boxSlots(u)} from a yard)`}</span></div>` : '') +
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && u.task.type === 'hold');
     if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;

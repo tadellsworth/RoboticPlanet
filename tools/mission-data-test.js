@@ -81,6 +81,7 @@ assert.equal(missions.at(-1).name, 'Final Descent');
 const shipOrder = "#sh-yard .order-row[data-k='cargoship'] [data-d='1']";
 const alloyOrder = "#sh-keep .keep-cell[data-g='alloy'] [data-d='5']";
 const controls = [
+  ['railway', 4, ['Add container yard', 'Y'], ['#sh-cyard']],
   ['arterial', 1, ['Express (Shift+E)', 'Build'], ["#banner-seg [data-v='express']", '#banner-ok']],
   ['arterial', 2, ['Roads (R)', 'Build'], ["#banner-seg [data-v='road']", '#banner-ok']],
   ['arterial', 3, ['Marked roads'], ["#sh-pmode [data-v='marked']"]],

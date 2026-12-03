@@ -4779,7 +4779,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
   // tiles apart along the track, each turned to its own bit of the curve. Flat cars and hoppers alternate.
   const loco = ART['freight-loco@' + u.owner + '-f0'];
   if (loco && artFor('freight-wagon-hopper', u.owner) && artFor('freight-wagon-flat', u.owner)) { // (all three, or it's drawn in code below)
-    const size = s * 0.775, n = cargoCount(u);
+    const size = s * 0.775, n = cargoCount(u), bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 4) : 0;
     const cars = [];
     for (let k = 0; k <= 4; k++) {
       const d = k * 0.62, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25);
@@ -4789,6 +4789,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     for (let k = 4; k >= 1; k--) {
       const c = cars[k], hopper = k % 2 === 0, art = artFor(hopper ? 'freight-wagon-hopper' : 'freight-wagon-flat', u.owner);
       drawArt(ctx, art, c.x, c.y, size, c.ang);
+      if (bxs) { drawBoxes(ctx, bxs.slice((k - 1) * per, k * per), c.x, c.y, c.ang, (40 - 128) / 256 * size, 176 / 256 * size, 94 / 256 * size, s, per); continue; } // (boxes, CONTAINER: two to a wagon)
       const load = Math.max(0, Math.min(14, n - (k - 1) * 14));
       // Load: the flat car's deck (x 40–216, y 81–175) or the hopper's opening (x 45–211, y 82–174).
       if (load > 0) drawTruckCargo(ctx, { carry: cargoAt(u, (k - 1) * 14, 14) || u.carry, carryN: Math.ceil((load / 14) * 8), face: c.ang }, c.x, c.y, ((hopper ? 45 : 40) - 128) / 256 * size, (hopper ? 166 : 176) / 256 * size, (hopper ? 92 : 94) / 256 * size, s);
@@ -4824,9 +4825,14 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     }
     ctx.restore();
     if (load > 0) drawTruckCargo(ctx, { carry: u.carry, carryN: load, face: ang }, x, y, -Lc / 2 + s * 0.05, Lc - s * 0.1, Wc - s * 0.08, s);
+    return { x, y, ang };
   };
-  // Wagons back to front, then the locomotive on top.
-  for (let k = 4; k >= 1; k--) car(k * 0.68, false, Math.max(0, Math.min(8, Math.ceil((n - (k - 1) * 10) * 0.8))));
+  // Wagons back to front, then the locomotive on top. (Boxes, CONTAINER: two to a wagon, drawn over each.)
+  const bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 4) : 0;
+  for (let k = 4; k >= 1; k--) {
+    const c = car(k * 0.68, false, bxs ? 0 : Math.max(0, Math.min(8, Math.ceil((n - (k - 1) * 10) * 0.8))));
+    if (bxs) drawBoxes(ctx, bxs.slice((k - 1) * per, k * per), c.x, c.y, c.ang, -s * 0.26, s * 0.52, s * 0.26, s, per);
+  }
   car(0, true, 0);
   if (u.armored) {
     const cs = [];
@@ -7129,7 +7135,9 @@ function drawTruck(ctx, u, sx, sy, s, color, art) {
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.44, size * 0.17);
     drawArt(ctx, art, sx, sy, size, u.face);
     drawDriveOverlays(ctx, u, sx, sy, size);
-    if (u.type !== 'tanker') drawTruckCargo(ctx, u, sx, sy, -size * 0.392, size * 0.54, size * 0.24, s); // (a Tanker's load is in its tank)
+    const bxs = u.type === 'truck' ? boxGoodsOf(u) : null; // (a box from a yard: CONTAINER)
+    if (bxs) drawBoxes(ctx, bxs, sx, sy, u.face, -size * 0.392, size * 0.54, size * 0.24, s, 1);
+    else if (u.type !== 'tanker') drawTruckCargo(ctx, u, sx, sy, -size * 0.392, size * 0.54, size * 0.24, s); // (a Tanker's load is in its tank)
     drawHeadlights(ctx, u.type === 'tanker' ? 'tanker' : 'truck', sx, sy, size * (art.scale || 1), u.face);
     return;
   }
@@ -7160,7 +7168,9 @@ function drawTruck(ctx, u, sx, sy, s, color, art) {
     for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(-L * 0.62, k * Wd * 0.4, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
   }
   ctx.restore();
-  drawTruckCargo(ctx, u, sx, sy, -L / 2 + s * 0.025, L * 0.62, Wd - s * 0.06, s);
+  const bxs = u.type === 'truck' ? boxGoodsOf(u) : null;
+  if (bxs) drawBoxes(ctx, bxs, sx, sy, u.face, -L / 2 + s * 0.025, L * 0.62, Wd - s * 0.06, s, 1);
+  else drawTruckCargo(ctx, u, sx, sy, -L / 2 + s * 0.025, L * 0.62, Wd - s * 0.06, s);
 }
 
 /**
@@ -7443,10 +7453,12 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.4, size * 0.16);
     drawArt(ctx, tractor, sx, sy, size, u.face);
     drawHeadlights(ctx, 'roadtrain', sx, sy, size * (tractor.scale || 1), u.face);
+    const bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 2) : 0; // (boxes: half on each trailer, CONTAINER)
     [l1, l2].forEach((load, k) => {
       const c = cars[k + 1];
       drawArt(ctx, trailerArt, c.x, c.y, size, c.ang);
       // The bed inside the rails: x 53–184, y 92–164 of the 256 frame.
+      if (bxs) { drawBoxes(ctx, bxs.slice(k * per, k * per + per), c.x, c.y, c.ang, (-75 / 256) * size, (131 / 256) * size, (72 / 256) * size, s, per); return; }
       if (load > 0) drawTruckCargo(ctx, { carry: cargoAt(u, k * 15, 15) || u.carry, carryN: Math.ceil((load / 15) * 8), face: c.ang }, c.x, c.y, (-75 / 256) * size, (131 / 256) * size, (72 / 256) * size, s);
     });
     // Brake lights on the last trailer (the tractor's own are hidden under the first).
@@ -7454,7 +7466,8 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
     if (u.drive < 0 && ART['roadtrain-brake']) drawTruckBrakes(ctx, ART['roadtrain-brake'], last.x + Math.cos(last.ang) * (35.8 / 256) * size, last.y + Math.sin(last.ang) * (35.8 / 256) * size, size, last.ang);
     return;
   }
-  for (const [d, load] of [[1.22, t2], [0.66, t1]]) {
+  const bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 2) : 0;
+  for (const [d, load, k] of [[1.22, t2, 1], [0.66, t1, 0]]) {
     const p = at(d), f = at(d - 0.22), b = at(d + 0.22);
     const ang = Math.atan2(f.y - b.y, f.x - b.x);
     const x = sx + (p.x - u.x) * s, y = sy + (p.y - u.y) * s, Lt = s * 0.5, Wt = s * 0.27;
@@ -7477,10 +7490,11 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
     ctx.fillRect(Lt / 2, -s * 0.012, s * 0.07, s * 0.024);
     if (u.drive < 0) { ctx.fillStyle = '#ff3b3b'; ctx.fillRect(-Lt / 2 - s * 0.01, -Wt * 0.45, s * 0.02, s * 0.035); ctx.fillRect(-Lt / 2 - s * 0.01, Wt * 0.45 - s * 0.035, s * 0.02, s * 0.035); }
     ctx.restore();
-    if (load > 0) drawTruckCargo(ctx, { carry: u.carry, carryN: Math.ceil((load / 11) * 8), face: ang }, x, y, -Lt / 2 + s * 0.03, Lt - s * 0.06, Wt - s * 0.07, s);
+    if (bxs) drawBoxes(ctx, bxs.slice(k * per, k * per + per), x, y, ang, -Lt / 2 + s * 0.03, Lt - s * 0.06, Wt - s * 0.07, s, per);
+    else if (load > 0) drawTruckCargo(ctx, { carry: u.carry, carryN: Math.ceil((load / 11) * 8), face: ang }, x, y, -Lt / 2 + s * 0.03, Lt - s * 0.06, Wt - s * 0.07, s);
   }
-  // The cab: the Freight Truck's art (or its drawing), carrying the first crates.
-  const proxy = { ...u, type: 'truck', carryN: cab, carry: cab ? u.carry : null };
+  // The cab: the Freight Truck's art (or its drawing), carrying the first crates (boxed, all on the trailers).
+  const proxy = { ...u, type: 'truck', carryN: bxs ? 0 : cab, carry: cab && !bxs ? u.carry : null, bx: 0, mix: null };
   drawTruck(ctx, proxy, sx, sy, s, color, driveFrame(proxy) || artFor('truck', u.owner));
 }
 
@@ -7499,6 +7513,172 @@ function drawTruckCargo(ctx, u, sx, sy, x0, len, wid, s, cols, rows) {
     ctx.fillStyle = GOOD[u.carry].color; ctx.fillRect(x + 2 * m, y + 2 * m, cw - 4 * m, ch - 4 * m);
   }
   ctx.restore();
+}
+
+/* ------------------------------------------------------------------ containers (CONTAINER): boxes and yards */
+
+/** A colour drawn in code in the light now (todColor, js/daynight.js). */
+function yTod(hex) { return typeof todColor === 'function' ? todColor(hex) : hex; }
+/**
+ * The same, graded only part way (`k` of it): boxes on vehicles, whose art is re-lit for the time of day rather than
+ * darkened, so their load stays readable at night (the crates beside them aren't graded at all).
+ */
+function yTodSoft(hex, k) {
+  const c = yTod(hex);
+  if (c === hex || !/^rgb\(/.test(c)) return c;
+  const v = c.slice(4, -1).split(',').map(Number), h = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgb(${v.map((x, i) => Math.round(x * k + h[i] * (1 - k))).join(',')})`;
+}
+
+/** A good's box colours, cached: the good's colour toned down a little (painted steel), its shaded side and its ribs. */
+function boxCols(g) {
+  R.boxCols = R.boxCols || {};
+  let c = R.boxCols[g];
+  if (!c) {
+    const base = mixColor(GOOD[g] ? GOOD[g].color : '#9aa0a8', '#6d6a64', 0.28);
+    c = R.boxCols[g] = { body: base, side: mixColor(base, '#101216', 0.42), rib: mixColor(base, '#101216', 0.22), top: mixColor(base, '#ffffff', 0.16) };
+  }
+  return c;
+}
+
+/** The good in each box vehicle u has aboard (CONTAINER: whole boxes of one good, the last of each a part box), or null when its load is loose. */
+function boxGoodsOf(u) {
+  const k = typeof boxesAboard === 'function' ? boxesAboard(u) : 0;
+  if (!k) return null;
+  const out = [];
+  for (const [g, n] of cargoList(u)) for (let i = boxesFor(n); i > 0; i--) out.push(g);
+  out.length = Math.min(out.length, k);
+  return out.length ? out : null;
+}
+
+/**
+ * Boxes on a deck seen from above: `goods` (one a box) in a row of `slots` along the deck from `x0` (behind the centre,
+ * along `ang`), `len` long and `wid` across. Each a steel box in its good's colour, ribbed across, doors at its back
+ * end; plain blocks when small on screen.
+ */
+function drawBoxes(ctx, goods, sx, sy, ang, x0, len, wid, s, slots) {
+  if (!goods || !goods.length) return;
+  slots = Math.max(slots || goods.length, goods.length);
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(ang);
+  const gap = Math.max(0.6, len * 0.03), bl = (len - gap * (slots - 1)) / slots, w = wid * 0.92, y = -w / 2, fine = s >= 22;
+  for (let k = 0; k < goods.length; k++) {
+    const c = boxCols(goods[k]), x = x0 + (slots - 1 - k) * (bl + gap); // (the first box at the front)
+    ctx.fillStyle = yTodSoft('#15171c', 0.5); ctx.fillRect(x - 0.5, y - 0.5, bl + 1, w + 1);
+    ctx.fillStyle = yTodSoft(c.body, 0.5); ctx.fillRect(x, y, bl, w);
+    if (!fine) continue;
+    ctx.fillStyle = yTodSoft(c.top, 0.5); ctx.fillRect(x, y, bl, w * 0.22); // (the roof's lit edge)
+    ctx.fillStyle = yTodSoft(c.side, 0.5); ctx.fillRect(x, y + w * 0.82, bl, w * 0.18);
+    ctx.fillStyle = yTodSoft(c.rib, 0.5);
+    const n = Math.max(3, Math.round(bl / Math.max(2, s * 0.045)));
+    for (let r = 1; r < n; r++) ctx.fillRect(x + (bl * r) / n - 0.4, y + w * 0.1, 0.8, w * 0.8);
+    ctx.fillStyle = yTodSoft(c.side, 0.5); ctx.fillRect(x, y, Math.max(1, bl * 0.06), w); // (its doors, at the back)
+  }
+  ctx.restore();
+}
+
+/** Per frame: the yards a vehicle is handling boxes at now (building id → { load: loading or not, g: a good aboard }). */
+function yardWork() {
+  if (R.yw && R.ywAt === R.time && R.ywOf === S) return R.yw;
+  const m = new Map();
+  for (const u of S.bots) {
+    const t = u.task;
+    if (u.dead || !t || t.hT === undefined || !u.bx) continue;
+    const id = t.hAt === 'src' ? t.src : t.dst, b = getE(id);
+    if (b && yardOn(b)) m.set(id, { load: t.hAt === 'src', g: u.carry, n: u.bx, t: t.hT });
+  }
+  R.yw = m; R.ywAt = R.time; R.ywOf = S;
+  return m;
+}
+
+/** What a yard's stack shows (cached a second): up to 8 boxes, as many as the store is full, in its goods' colours. */
+function yardStack(b) {
+  R.ystk = R.ystk && R.ystkOf === S ? R.ystk : new Map(); R.ystkOf = S;
+  let v = R.ystk.get(b.id);
+  if (v && R.time - v.at < 1) return v.g;
+  const list = [];
+  let tot = 0;
+  for (const g in b.stock) if (b.stock[g] >= 1 && GOOD[g] && !isLiquid(g)) { list.push([g, b.stock[g]]); tot += b.stock[g]; }
+  list.sort((a, c) => c[1] - a[1] || (a[0] < c[0] ? -1 : 1));
+  const n = Math.min(8, Math.ceil(tot / (b.type === 'lander' ? 60 : 30))), g = [];
+  for (let k = 0; k < n; k++) {
+    // (each good its share of the boxes, the commonest first)
+    let acc = 0;
+    const want = ((k + 0.5) / n) * tot;
+    for (const [gg, m] of list) { acc += m; if (acc >= want) { g.push(gg); break; } }
+  }
+  R.ystk.set(b.id, { at: R.time, g });
+  return g;
+}
+
+/**
+ * A container yard on a Depot, Rail Station or Command Base (CONTAINER; drawn in code until it has art: ART_GUIDE.md,
+ * "Container yards"): a concrete pad at the front left of the building with a stack of boxes in its goods' colours
+ * (more the fuller the store), and a yellow gantry crane over it whose boom reaches over the building, where vehicles
+ * load. While one is handling boxes there the trolley runs out along the boom and back with a box under it, quick lifts
+ * (out to the vehicle when loading, back to the stack when unloading); otherwise it waits over the stack. At night the
+ * crane's lamps are lit. Still going up (its build time): the crane stands faded, without its boom's load.
+ */
+function drawYard(ctx, b, cx, cy, s) {
+  const k = b.type === 'lander' ? 1.45 : 1, u = s * k, up = S.time >= (b.cyAt || 0);
+  const X = (f) => cx + f * u, Y = (f) => cy + f * u, lw = Math.max(1, u * 0.025);
+  const g0 = ctx.globalAlpha;
+  // The pad and its stack: two rows of two, two high at most (back row first).
+  ctx.globalAlpha = g0 * 0.82; ctx.fillStyle = yTod('#46484a');
+  ctx.fillRect(X(-0.5), Y(0.2), 0.47 * u, 0.29 * u);
+  ctx.globalAlpha = g0 * 0.7; ctx.fillStyle = yTod('#e8ce46'); // (the pad's painted edge)
+  ctx.fillRect(X(-0.5), Y(0.47), 0.47 * u, Math.max(1, u * 0.02));
+  ctx.globalAlpha = g0;
+  const stack = yardStack(b), BL = 0.19, BD = 0.085, BH = 0.075;
+  const box = (g, x, yb, tier) => { // (x: left edge, yb: its foot on the ground, in tiles of u)
+    const c = boxCols(g), top = yb - BD - BH * (tier + 1);
+    ctx.fillStyle = yTod('#15171c'); ctx.fillRect(X(x) - 0.5, Y(top) - 0.5, BL * u + 1, (BD + BH) * u + 1);
+    ctx.fillStyle = yTod(c.top); ctx.fillRect(X(x), Y(top), BL * u, BD * u); // (its roof)
+    ctx.fillStyle = yTod(c.body); ctx.fillRect(X(x), Y(top + BD), BL * u, BH * u); // (its side, facing us)
+    if (u >= 26) { ctx.fillStyle = yTod(c.rib); for (let r = 1; r < 5; r++) ctx.fillRect(X(x + (BL * r) / 5) - 0.4, Y(top + BD) + 1, 0.8, BH * u - 2); }
+  };
+  const spots = [[-0.47, 0.34, 0], [-0.26, 0.34, 0], [-0.47, 0.465, 0], [-0.26, 0.465, 0], [-0.47, 0.34, 1], [-0.26, 0.34, 1], [-0.47, 0.465, 1], [-0.26, 0.465, 1]];
+  const order = [0, 1, 4, 5, 2, 3, 6, 7]; // (back row first, so the front row hides its feet; tiers on top)
+  for (const i of order) if (i < stack.length) box(stack[i], ...spots[i]);
+  if (!up) ctx.globalAlpha = g0 * 0.45;
+  // The gantry: legs either side of the stack, a beam across, and its boom on out over the building.
+  const ground = 0.49, beam = 0.02, legs = [-0.5, -0.04], boomTo = 0.34, yel = '#e8b52a', yelD = '#8c6410';
+  ctx.fillStyle = yTod(yelD);
+  for (const x of legs) ctx.fillRect(X(x), Y(beam - 0.12), lw * 1.6, (ground - beam + 0.12) * u * 0.62); // (the back legs, short: further off)
+  ctx.fillStyle = yTod(yel);
+  for (const x of legs) ctx.fillRect(X(x) - lw * 0.4, Y(beam), lw * 2.2, (ground - beam) * u);
+  ctx.fillStyle = yTod('#2a2c31'); for (const x of legs) ctx.fillRect(X(x) - lw, Y(ground) - lw, lw * 4, lw * 1.6); // (its wheel trucks)
+  ctx.fillStyle = yTod(yelD); ctx.fillRect(X(-0.52), Y(beam - 0.12), (boomTo + 0.52) * u, lw * 1.8); // (the back girder)
+  ctx.fillStyle = yTod(yel); ctx.fillRect(X(-0.52), Y(beam) - lw * 1.2, (boomTo + 0.52) * u, lw * 2.6); // (the front girder)
+  if (u >= 26) { ctx.strokeStyle = yTod(yelD); ctx.lineWidth = Math.max(0.6, lw * 0.5); ctx.beginPath(); for (let x = -0.5; x < boomTo - 0.05; x += 0.08) { ctx.moveTo(X(x), Y(beam) + lw * 1.3); ctx.lineTo(X(x + 0.04), Y(beam - 0.12) + lw); ctx.lineTo(X(x + 0.08), Y(beam) + lw * 1.3); } ctx.stroke(); }
+  ctx.fillStyle = yTod('#3a3d44'); ctx.fillRect(X(-0.5), Y(beam - 0.16), 0.1 * u, 0.06 * u); // (the cab and winch house)
+  // The trolley: over the stack, or running out to the vehicle and back with a box.
+  const w = up ? yardWork().get(b.id) : null, home = -0.26, out = boomTo - 0.08;
+  let tx = home, drop = 0.06, carry = null;
+  if (w) {
+    const p = ((R.time + b.id * 0.37) * 1.25) % 1, ease = (f) => f * f * (3 - 2 * f);
+    // (0–0.15 hoist at the start, 0.15–0.5 travel, 0.5–0.65 lower and let go, 0.65–1 back empty)
+    const from = w.load ? home : out, to = w.load ? out : home;
+    if (p < 0.15) { tx = from; drop = 0.06 + 0.12 * (1 - p / 0.15); carry = w.g; }
+    else if (p < 0.5) { tx = from + (to - from) * ease((p - 0.15) / 0.35); drop = 0.06; carry = w.g; }
+    else if (p < 0.65) { tx = to; drop = 0.06 + 0.12 * ((p - 0.5) / 0.15); carry = p < 0.6 ? w.g : null; }
+    else { tx = to + (from - to) * ease((p - 0.65) / 0.35); drop = 0.06; }
+  }
+  ctx.fillStyle = yTod('#20232a'); ctx.fillRect(X(tx - 0.045), Y(beam - 0.035), 0.09 * u, 0.06 * u);
+  ctx.strokeStyle = yTod('#1a1c20'); ctx.lineWidth = Math.max(0.6, lw * 0.4);
+  ctx.beginPath(); ctx.moveTo(X(tx - 0.03), Y(beam + 0.02)); ctx.lineTo(X(tx - 0.03), Y(beam + drop)); ctx.moveTo(X(tx + 0.03), Y(beam + 0.02)); ctx.lineTo(X(tx + 0.03), Y(beam + drop)); ctx.stroke();
+  if (carry) { const c = boxCols(carry); ctx.fillStyle = yTod('#15171c'); ctx.fillRect(X(tx - BL / 2) - 0.5, Y(beam + drop) - 0.5, BL * u + 1, (BD + BH) * u + 1); ctx.fillStyle = yTod(c.top); ctx.fillRect(X(tx - BL / 2), Y(beam + drop), BL * u, BD * u); ctx.fillStyle = yTod(c.body); ctx.fillRect(X(tx - BL / 2), Y(beam + drop + BD), BL * u, BH * u); }
+  ctx.fillStyle = yTod('#3a3d44'); ctx.fillRect(X(tx - 0.06), Y(beam + drop) - lw * 0.6, 0.12 * u, lw * 1.2); // (the spreader)
+  ctx.globalAlpha = g0;
+  // Night: the lamps on the girder's ends and under the trolley.
+  const night = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+  if (night > 0.02 && up && typeof fxGlow === 'function') {
+    fxGlow(ctx, X(-0.5), Y(beam - 0.02), u * 0.1, '#ffc46b', night * 0.9);
+    fxGlow(ctx, X(boomTo), Y(beam - 0.02), u * 0.1, '#ffc46b', night * 0.9);
+    fxGlow(ctx, X(tx), Y(beam + 0.04), u * 0.09, '#fff1cf', night * 0.8);
+    if (typeof fxGround === 'function') fxGround(ctx, X(-0.2), Y(0.36), u * 0.42, '#ffe2b0', night * 0.55);
+  }
 }
 
 /** A small marker telling specialist bots apart when they share the worker's art. */
@@ -7995,6 +8175,7 @@ function render(dtReal) {
       const c0 = BDEFS[e.type].long || BDEFS[e.type].foot ? bCentre(e) : null; // (a Mass Driver: drawn over the middle of its two tiles; a megastructure, of its square)
       const cx = ox + (c0 ? c0.x : e.x + 0.5) * z, cy = oy + (c0 ? c0.y : e.y + 0.5) * z;
       drawBuilding(ctx, e.type, cx, cy, z, e.owner, e);
+      if (e.cy && e.built) drawYard(ctx, e, cx, cy, z); // (a container yard: CONTAINER)
       if (e.built && BDEFS[e.type].mdriver) drawMassDriverLamps(ctx, e, cx, cy, z); // (a Catcher never fires: its arms swinging in are its art, catcher-closed)
       if (buildingNightOn(e)) drawStructureMarkers(ctx, e, cx, cy, z);
       if (e.built && (e.mDown || e.mOff) && BDEFS[e.type].mega && R.clean < 2) drawMegaDark(ctx, e, cx, cy, z); // (knocked out: its seize ring; offline: a dark veil)

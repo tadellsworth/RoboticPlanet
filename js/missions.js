@@ -1067,13 +1067,14 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field and run a Freight Train between two stations.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations and give both a container yard.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
       'Buildings touching a station load and unload by conveyor; a far station stocks itself.',
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
+      'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1086,8 +1087,8 @@ const MISSIONS = [
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
       P.stats.startBots = P.stats.bots;
-      L.stock.cement += 20;
-      L.stock.alloy += 10;
+      L.stock.cement += 28; // (8 Cement and 6 Alloy of it for two container yards)
+      L.stock.alloy += 16;
     },
     goals: [
       { kind: 'built', type: 'station', n: 1,
@@ -1109,6 +1110,15 @@ const MISSIONS = [
         // (No #btn-build: always on screen, it would always be what lit up and no station would get its ring. The coach
         // lights Build by itself, and rings the first station, the home one, whose Rail yard builds the train.)
         ui: "#build-tabs [data-g='move'], .bcard[data-t='station'], #sh-layroad, #sh-trackto, #sh-yard .order-row[data-k='freight'] [data-d='1']" },
+      // (Containers, phase 1, Dec 3 2026: a yard at each end of the line, then boxes craned there. CONTAINER.)
+      { kind: 'yards', n: 2, text: 'Add a container yard to {n} Rail Stations', at: 'station',
+        count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'station' && b.cy).length,
+        hint: 'Tap a Rail Station → <b>Add container yard</b> (<kbd>Y</kbd>): 4 Cement, 3 Alloy. Do both ends of the line.',
+        ui: '#sh-cyard' },
+      { kind: 'boxes', n: [14, 21, 28], text: 'Crane {n} boxes at your yards', at: 'station',
+        count: (P, S) => S.buildings.reduce((n, b) => n + (!b.dead && b.owner === 0 && b.cy ? b.cyN || 0 : 0), 0),
+        hint: 'Trains run the line: each load leaves a yard in boxes of 8. Tap a train for its <b>Boxes aboard</b>.',
+        ui: '#sh-cy-status' },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)

@@ -927,6 +927,18 @@ rival building yards and the balance pass). README "Containers, phase 1" has the
   982 now (−6%). **For job 3:** the rival pays the loose handling time and can't build yards yet; give the Architect
   (and any rival with a rail line or a far Depot) yards first, and recheck this game.
 
+**Job 2, what the player sees and uses (Dec 3 2026).** The yard's panel section (Add container yard, Y; working or
+going up, boxes handled), the vehicles' handling text and Boxes aboard, the boxed share of line traffic (station and
+Depot panels, Economy → Lines), the yard and boxes drawn in code (README "Containers, phase 1"; ART_GUIDE Batch 48 is the
+brief for proper art), How to play "Containers and yards", the guide, and two goals in Iron Road (a yard on both
+stations, then 14/21/28 boxes craned). No simulation numbers changed. Open:
+- **For job 3:** the rival builds no yards yet (see above). The stack shown in a yard is only the store's stock drawn as
+  boxes: phase 3's real stack (boxes waiting, raids on them) would replace `yardStack`.
+- **Owner:** is a yard on its building's own tile enough to read at normal zoom, or should a yard take a tile beside it
+  (more room for the crane and stack, but a placement step)? The crane's boom covers part of the building's art.
+- **Owner:** the panel key is **Y**, which elsewhere opens the Economy panel (only while a Depot's, station's or Command
+  Base's panel without a yard is open does Y buy one). Keep it, or another letter?
+
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 
 The four findings of `docs/standard-rival-persistence-audit.md` and `docs/warlord-recovery-audit.md` (on the codex

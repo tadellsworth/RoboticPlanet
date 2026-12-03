@@ -2035,6 +2035,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   pickup alone gives part of that. Without yards, rail carries about 14% less flat out on a 50-tile line (26% on 25
   tiles), Road Trains 10%, trucks 6%. Not yet (phases 2 and 3): Ports, Airfields and ships, aircraft; more cranes, a
   yard's stack and queues, raids on boxes; the rival building yards.
+  **What the player sees and uses** (job 2): the building's panel has a **Container yard** section (`yardSection`,
+  `refreshYardSection` in `js/ui.js`): **Add container yard** (`#sh-cyard`, key **Y**; its cost, what it does, greyed
+  with what's short) until it has one, then *Going up: its crane works in N s* or *Working: N boxes handled so far*
+  (`b.cyN`, counted in `holdToHandle` as boxes are craned on or off there; a count only, hashed and saved) and a line on
+  what it does. A vehicle stopped to handle says so on its panel (`handlingText`: *Loading 7 boxes by crane at the Rail
+  Station (0.9 s left)*, *Unloading by hand*, *Unpacking 4 boxes by hand at the Depot: no yard here*; a truck's panel
+  stays open while it handles inside the store), with a **Boxes aboard** row. Line traffic counts goods that came
+  through boxed again in `b.ln.x` (made the first time any do; `lineStats().boxed`): a station's or Depot's panel says
+  the share boxed (or, on a busy line without a yard, suggests one), and the Economy panel's **Lines** tab marks each
+  line's yard and share boxed, with the share for all lines on top. **Drawn in code** (`drawYard`, `drawBoxes`,
+  `boxGoodsOf`, `yardWork`, `yardStack` in `js/render.js`; art wanted: ART_GUIDE.md, Batch 48): on the building's own
+  tile a pad with up to 8 boxes in the store's goods' colours (one per 30 goods held, 60 at the Command Base), a yellow
+  gantry crane over it whose boom reaches over the building, its trolley running out and back with a box while a vehicle
+  handles boxes there (out when loading, back when unloading), lamps at night; boxes on Freight Trucks (1), Road Train
+  trailers (half each) and Freight Train wagons (two each) in their goods' colours, crates when loose. Taught in the
+  Iron Road mission (add a yard to both stations, crane 14–28 boxes).
 - **Ropeways** (`ROPE_*` in `js/defs.js`; `ropeLink`, `placeRopeway`, `ropewayAcross`): two stations 3–14 tiles apart
   joined straight across anything. Placed from Paths, not the Build menu: the **Ropeways** tool (**Shift+Y**), two taps
   (`ropewayTap`, the `link` order), like the Viaducts tool below. The near station is the construction site (it takes the whole cost); when it's built

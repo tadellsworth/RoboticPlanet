@@ -669,19 +669,25 @@ function refreshEconomy(now) {
 /**
  * The Lines tab: every Rail Station and Depot of yours, busiest first, with its traffic over the last few minutes
  * (lineStats: goods a minute by Freight Train, Road Train or truck, and the share of the time a vehicle was at work on
- * it), red when its vehicles are busy nearly all the time (another one would carry more).
+ * it), red when its vehicles are busy nearly all the time (another one would carry more). A yard on it says so, and
+ * the share of its goods that came through in boxes (CONTAINER), with the share for all lines on top.
  */
 function ecLinesHTML() {
   const L = getE(S.players[ME].lander);
   const rows = S.buildings.filter((b) => !b.dead && b.owner === ME && lineEnd(b)).map((b) => ({ b, st: lineStats(b) || { perMin: 0, busy: 0, secs: 0 } }));
   if (!rows.length) return '<p class="hint">No Rail Stations or Depots yet. A Depot 12 or more tiles out stocked by a Road Train or Freight Trucks, or a railway between two stations, is a line: its traffic shows here.</p>';
   rows.sort((a, c) => c.st.perMin - a.st.perMin || c.st.busy - a.st.busy || a.b.id - c.b.id);
-  return rows.map(({ b, st }) => {
+  // (Containers: how much of it all came through in boxes, once any has; a busy line with none is worth a yard at each end.)
+  let all = 0, boxed = 0;
+  for (const { st } of rows) { all += st.perMin; boxed += st.perMin * (st.boxed || 0); }
+  const head = boxed > 0 ? `<p class="hint">${Math.round((boxed / all) * 100)}% of it boxed: craned on and off at container yards (a Depot's, Rail Station's or Command Base's panel: <b>Add container yard</b>).</p>` : '';
+  return head + rows.map(({ b, st }) => {
     const far = L && Math.abs(b.x - L.x) + Math.abs(b.y - L.y) >= TRUCK_MIN_DIST, pc = Math.round(st.busy * 100);
     const m = st.perMin >= 10 ? Math.round(st.perMin) : Math.round(st.perMin * 10) / 10;
     const c = pc >= 85 ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
     const wq = Math.round((st.wait || 0) * 100);
-    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${far ? ' (far)' : ''} ${m} goods a minute · busy ${pc}%${wq ? ` · waiting ${wq}%` : ''}${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
+    const bx = Math.round((st.boxed || 0) * 100), tags = [far && 'far', b.cy && (S.time >= (b.cyAt || 0) ? 'container yard' : 'yard going up')].filter(Boolean); // (containers: CONTAINER)
+    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${tags.length ? ` (${tags.join(', ')})` : ''} ${m} goods a minute${bx ? ` (${bx}% boxed)` : ''} · busy ${pc}%${wq ? ` · waiting ${wq}%` : ''}${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
   }).join('');
 }
 

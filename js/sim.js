@@ -802,7 +802,8 @@ function trunkRuns(p, blds, take, canCarry, vans, trains, ships) {
  * LINE.mins minutes, the seconds in each that one of them was at work on a trip to or from it, and the seconds it was
  * waiting: short of a good it keeps (its supply orders, what it stocks by itself) with none of it on the way. Its panel
  * and the Economy panel's Lines tab show them as goods a minute, how busy the line is and how long it waits
- * (lineStats). Whole numbers only: hashed for a network game and kept with a save.
+ * (lineStats). Whole numbers only: hashed for a network game and kept with a save. Goods that came through in boxes
+ * (CONTAINER) are counted again in b.ln.x, once any have: the share boxed on the Lines tab.
  */
 function lineEnd(b) { return !!b && !b.dead && b.built && (b.type === 'depot' || (!!BDEFS[b.type].station && !BDEFS[b.type].terminal)); }
 function lineCarrier(u) { const bt = BOTS[u.type]; return !!(bt.rail || bt.truck); }
@@ -811,12 +812,20 @@ function lineRoll(b) {
   const m = Math.floor(S.time / 60);
   let L = b.ln;
   if (!L) L = b.ln = { m, t0: Math.floor(S.time), g: new Array(LINE.mins).fill(0), w: new Array(LINE.mins).fill(0), q: new Array(LINE.mins).fill(0) };
-  for (let d = Math.min(m - L.m, LINE.mins); d > 0; d--) for (const a of [L.g, L.w, L.q]) { a.unshift(0); a.pop(); }
+  for (let d = Math.min(m - L.m, LINE.mins); d > 0; d--) for (const a of L.x ? [L.g, L.w, L.q, L.x] : [L.g, L.w, L.q]) { a.unshift(0); a.pop(); }
   L.m = m;
   return L;
 }
-/** n goods carried in or out of b by a bulk vehicle. */
-function lineNote(b, n) { if (lineEnd(b) && n > 0) lineRoll(b).g[0] += Math.round(n); }
+/**
+ * n goods carried in or out of b by a bulk vehicle; `boxed`: in boxes (CONTAINER), counted again in L.x (made the
+ * first time a box comes through, so a line with none keeps its old record).
+ */
+function lineNote(b, n, boxed) {
+  if (!lineEnd(b) || n <= 0) return;
+  const L = lineRoll(b);
+  L.g[0] += Math.round(n);
+  if (boxed) { if (!L.x) L.x = new Array(LINE.mins).fill(0); L.x[0] += Math.round(n); }
+}
 /** Once a second: each Rail Station and Depot with a bulk vehicle on a trip to or from it counts a busy second. */
 function lineTick() {
   const busy = new Set();
@@ -840,10 +849,10 @@ function lineStats(b) {
   const L = b && b.ln;
   if (!L) return null;
   const d = Math.max(0, Math.floor(S.time / 60) - L.m);
-  let g = 0, w = 0, q = 0;
-  for (let i = 0; i + d < LINE.mins; i++) { g += L.g[i] || 0; w += L.w[i] || 0; q += L.q[i] || 0; }
+  let g = 0, w = 0, q = 0, x = 0;
+  for (let i = 0; i + d < LINE.mins; i++) { g += L.g[i] || 0; w += L.w[i] || 0; q += L.q[i] || 0; x += (L.x && L.x[i]) || 0; }
   const secs = Math.max(1, Math.min(S.time - L.t0, (LINE.mins - 1) * 60 + (S.time % 60)));
-  return { perMin: (g * 60) / secs, busy: Math.min(1, w / secs), wait: Math.min(1, q / secs), secs };
+  return { perMin: (g * 60) / secs, busy: Math.min(1, w / secs), wait: Math.min(1, q / secs), boxed: g ? Math.min(1, x / g) : 0, secs };
 }
 
 /* ------------------------------------------------------------------ rail logistics */
@@ -4597,9 +4606,14 @@ function stashCarry(u) {
   for (const [g, n] of goods) bump(store.inc, g, n);
 }
 
-/** Vehicle u stops at building b to load (at = 'src') or unload ('dst') for h seconds: in it, if it's storage (off the road and the track). */
+/**
+ * Vehicle u stops at building b to load (at = 'src') or unload ('dst') for h seconds: in it, if it's storage (off the
+ * road and the track). Boxes craned at a yard count in its tally (b.cyN: its panel's "boxes handled"; a count only).
+ */
 function holdToHandle(u, t, b, h, at) {
   t.hT = h; t.hAt = at;
+  const k = boxesAboard(u);
+  if (k && yardOn(b)) b.cyN = (b.cyN || 0) + k;
   u.vel = 0;
   if (BDEFS[b.type].store) enterBuilding(u, b); else u.path = null;
 }
@@ -4669,6 +4683,7 @@ function doHaul(u, t, dt) {
     const h = handleTime(u, dst);
     if (h > 0) { holdToHandle(u, t, dst, h, 'dst'); return; }
   }
+  const boxed = boxesAboard(u) > 0;
   delete u.bx;
   bump(dst.inc, t.good, -(t.n || 1));
   bump(dst.stock, t.good, t.n || 1);
@@ -4676,7 +4691,7 @@ function doHaul(u, t, dt) {
   if (S.mission?.id === 'arterial' && u.owner === 0 && u.type === 'truck' && dst.id === S.mission.arterialDepot &&
     t.arterialTiles >= EXPRESS.minLen - 1) S.mission.arterialRuns++;
   if (BOTS[u.type].sea) dst.shipIn = (dst.shipIn || 0) + cargoCount(u); // (goods landed here by ship, all told: Harbour's goal)
-  if (lineCarrier(u)) { const n = (t.n || 1) + (u.mix ? sumValues(u.mix) : 0); lineNote(dst, n); lineNote(getE(t.src), n); } // (a line's traffic: LINE)
+  if (lineCarrier(u)) { const n = (t.n || 1) + (u.mix ? sumValues(u.mix) : 0); lineNote(dst, n, boxed); lineNote(getE(t.src), n, boxed); } // (a line's traffic: LINE)
   if (u.mix) { for (const k in u.mix) { bump(dst.inc, k, -u.mix[k]); bump(dst.stock, k, u.mix[k]); } delete u.mix; }
   u.carry = null;
   u.carryN = 0;
@@ -25090,12 +25105,12 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
-    if (b.cy) { int(-86); num(b.cyAt || 0); } // (a yard: CONTAINER)
+    if (b.cy) { int(-86); num(b.cyAt || 0); int(b.cyN || 0); } // (a yard: CONTAINER; its boxes handled)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
-    if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); } // (a line's traffic: LINE)
+    if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); if (b.ln.x) { int(-87); for (const v of b.ln.x) int(v); } } // (a line's traffic: LINE; boxed goods)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)
     if (b.noSafe !== undefined) num(b.noSafe); // (no safe way to it for goods carriers: noSafeRoute)
     if (b.shyN) { int(b.shyN); num(b.shyAt); num(b.unreachUntil || 0); } // (carriers turning back from the Murmur: SHY_ROAD)

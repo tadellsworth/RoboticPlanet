@@ -2112,6 +2112,50 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 48: Container yards, the gantry crane and the boxes (drawn in code for now; art wanted)
+
+Containers, phase 1 (Dec 3 2026; README "Containers, phase 1", `docs/containers-design.md`): a **container yard** is an
+upgrade bought on a Depot's, a Rail Station's or the Command Base's panel, not a building of its own, so it has to sit
+**on that building's own tile** (the Command Base's 1.45 tiles). Freight Trucks, Road Trains and Freight Trains loading
+there take their goods in **boxes of 8 goods of one kind**, and a crane lifts each on or off in a fifth of a second.
+Today it is all drawn in code (`drawYard`, `drawBoxes`, `boxCols`, `yardWork`, `yardStack` in `js/render.js`), in flat
+graded colours (`todColor`), so it reads at 45 px and costs next to nothing to draw. Proper art should keep the same
+layout, so the code can swap image for drawing piece by piece.
+
+**What the code draws now, and what the art should be:**
+- **The pad and stack** (front left of the building, about 0.47 × 0.29 of the tile): a grey concrete pad with a yellow
+  painted edge, and up to **8 boxes** (two rows of two, two high), as many as the store is full (one box for each 30
+  goods it holds; 60 on the Command Base), each in its good's colour, the commonest good first. Art: the pad as an
+  overlay with oil stains and tie-down rails, and one box sprite per good (below) the code stacks.
+- **The gantry crane**: a yellow (safety yellow `#e8b52a`, shade `#8c6410`) rail-mounted portal: two legs either side of
+  the stack on wheel trucks, a box-girder beam across with a lattice under it, a small grey cab and winch house at the
+  left end, and the beam running on as a **boom over the building** to about a third of a tile past its middle, where
+  the vehicles load inside. Art: `yard-crane` (the portal and boom, no trolley), anchored so its feet sit on the pad's
+  front edge, ~0.75 tiles tall in the 3/4 view; it must leave the building's door and roof readable under it (keep the
+  girder thin, the legs at the tile's edges). Team colour: none, or a thin stripe on the cab only: the building already
+  carries the team.
+- **The trolley and spreader**: `yard-trolley`, a dark carriage with two cables down to a spreader frame. The code moves
+  it along the beam: parked over the stack when idle; while a vehicle is handling boxes there it runs out to the boom's
+  end and back in a 0.8 s loop (hoist, travel, lower, let go, back), a box hanging under it out to the vehicle when
+  loading, back to the stack when unloading. No frames needed: the code places it.
+- **The boxes**: `box-<good>` for each good but Crude and Fuel (Fiber, Stone, Ore, Crystal, Alloy, Cement, Chips,
+  Ammo, Asphalt, Missiles, Uranium...): a 20-foot ISO box seen in 3/4 from above, ribbed sides, doors at one end, a small
+  white stencil of the good's icon on the side, painted in the good's colour toned down a quarter to grey (what
+  `boxCols` does: painted steel, not candy). The same box **top-down** (`box-<good>-top`, roof ribbed across, doors at
+  the back) for the vehicles: the code puts 1 on a Freight Truck's bed, 2 on each Road Train trailer and 2 on each
+  Freight Train wagon (with the Cargo tech 1, 3 and 2), front first, each in the good it holds; a part box looks the
+  same as a full one. Loose loads keep today's crates.
+- **Going up** (the 20 s after it's bought): the crane at half strength today. Art could add `yard-crane-site`, the
+  portal in scaffolding without its boom.
+
+**Night:** amber lamps at both ends of the girder and a white work light under the trolley (`fxGlow`), and a warm
+pool on the pad (`fxGround`), all scaled by `TOD.state.lights`. Art for morning, evening and night as usual
+(`art/tod/...`); the lamps stay in code.
+
+**Cost:** one pass over your robots a frame to find the yards at work (only while a yard is on screen), the stack's
+goods worked out once a second, a dozen rectangles per yard. Keep the art to a few draws a yard so a big rail hub stays
+cheap (the evening performance work, Nov 2026).
+
 ### Batch 47: the Barracks, the Rack Yard (installed)
 
 The Barracks (Build, Defend, `C`; Nov 29 2026) comes from the repo's 3D renderer: `renderer/b/barracks.js`, branch
