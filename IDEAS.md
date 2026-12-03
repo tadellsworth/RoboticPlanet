@@ -713,8 +713,8 @@ made, for the owner to confirm or change:
   each), by the saves' rule: changed on both, the player chooses; two different campaigns in one slot can both stay
   (**Keep both**: this device's moves to a free slot). A battle kept beside a campaign (one left mid-way to play another
   campaign) stays on its device; the battle under way is in the Autosave, which syncs. No relay change was needed.
-  Open: an **Ironman** campaign played on two devices can be "chosen" back to the older copy, a way round Ironman's one
-  save; should Ironman instead always keep the copy played further (no choice)?
+  **Ironman** (the owner's call, Dec 3 2026): never offered as a choice; the copy played further stays (more turns, then
+  more territories held, then the later), so two devices can't undo a turn (`acctIronPick`; tools/account-test.mjs).
 - **Not synced (yet):** restore points (IndexedDB, big), cloud-save codes, the relay address, the Missions' last-used
   tab and other one-device conveniences.
 Open questions: should the Graphics level sync (a phone and a desktop may want different ones)? Should the Autosave sync at all, or only the slots (it changes every minute while playing; today it

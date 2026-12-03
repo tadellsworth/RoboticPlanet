@@ -381,6 +381,17 @@ async function acctSync(pull, why) {
           else send[item.id] = { item, sig: item.sig(), b: R.rev, t: now };
           continue;
         }
+        if (plan === 'ask' && item.camp) {
+          // (an Ironman campaign: no choice, the copy played further stays, so two devices can't undo a turn: the owner's
+          // call, Dec 3 2026)
+          const pick = acctIronPick(item.camp, R);
+          if (pick === 'account') {
+            if (await item.write(R.v) && item.sig() === R.sig) { base.items[item.id] = { h: R.sig, rev: R.rev }; camps++; }
+            else { ACCT.held[item.id] = item.sig(); skipped = true; }
+            continue;
+          }
+          if (pick === 'here') { base.items[item.id] = { h: '\u0000', rev: R.rev }; send[item.id] = { item, sig, b: R.rev, t: now }; continue; }
+        }
         if (plan === 'ask') { ACCT.asks.push({ item, remote: R }); skipped = true; }
       }
       // (the next pull asks only for what's newer than this: unless something here still waits, the menu or a choice)
@@ -623,6 +634,21 @@ function acctCampLine(m) {
   const line = typeof cgSlotLine === 'function' ? cgSlotLine(m) : esc(`T+${m.turn}`);
   const when = m.at ? (typeof cgWhen === 'function' ? cgWhen(m.at) : new Date(m.at).toLocaleString()) : '';
   return `${esc(cs)} · ${line}${when ? ' · last played ' + esc(when) : ''}`;
+}
+/**
+ * An Ironman campaign changed on two devices: which copy stays, with no choice offered ('here', 'account'; '' when
+ * either isn't Ironman or they're different campaigns). The one played further (more turns, then more territories
+ * held), then the one played last.
+ */
+function acctIronPick(id, R) {
+  let rm = null;
+  try { rm = JSON.parse(R.v).meta; } catch (e) { rm = null; }
+  const lm = acctContLine(id);
+  if (!rm || !lm || !rm.iron || !lm.iron || rm.seed !== lm.seed) return '';
+  const k = (m) => [m.turn || 0, m.held || 0, m.at || 0];
+  const a = k(lm), b = k(rm);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 'here' : 'account';
+  return 'here';
 }
 /** Can both campaigns stay (two different runs, and a free slot here for this device's)? */
 function acctCanKeepBoth(a) {
