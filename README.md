@@ -2012,6 +2012,29 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   with none. Trucks are slower than Haulers on concrete (80%) and slow to accelerate, but fastest of all on asphalt.
   An audit of 35-minute autopilot games: trucks were busy 18–60% before these rules and 76–92% after, Haulers made
   about half as many long trips, and about a quarter more goods moved.
+- **Containers, phase 1** (`CONTAINER` in `js/defs.js`; `boxVeh`, `yardOn`, `boxSlots`, `handleTime`, `holdToHandle`,
+  `orderYard` in `js/sim.js`; order `yardAdd`; `tools/containers-test.js`; design in `docs/containers-design.md`).
+  **Handling time**: Freight Trucks, Road Trains and Freight Trains (`CONTAINER.veh`) stop to load and to unload,
+  `loose` (0.06) s a good loose: a full Freight Train 3.4 s at each end, a Road Train 1.8 s, a truck half a second.
+  Haulers, Tankers and the rest stay instant. While it handles, a vehicle stands in the store (off the road and the
+  track: `enterBuilding`), or at a factory's door; the stop is `task.hT` (seconds left) and `task.hAt` (`src` or `dst`),
+  the task's phase already `toDst` (goods are aboard from the moment it starts loading, and land when unloading ends).
+  **Yards**: an upgrade on a Depot, a Rail Station or a Command Base (`CONTAINER.on`), one each, bought for `cost`
+  (4 Cement, 3 Alloy, from storage at once) and working `build` (20) s later (`b.cy`, `b.cyAt`); the crane stands on
+  the building's own footprint. A load picked up at a working yard is packed in boxes (`task.box`, then `u.bx` boxes
+  aboard): 8 of one good to a box, the last of a good a part box that takes a slot and a lift like a full one; a
+  vehicle takes `boxSlots` boxes, its carry / 8 rounded (Freight Truck 1, Road Train 4 = 32 goods, a small bump over
+  30 loose, Freight Train 7; with the Cargo tech 1, 5, 8); a mixed load leaves out a kind no box is left for
+  (`assignHaul`). Its crane lifts a box in `lift` (0.18) s, on or off; boxes reaching an end with no yard are unpacked
+  by hand at the loose rate, and loose goods reaching a yard are handled loose. All automatic supply (supply orders,
+  Rail Station and Depot auto supply, mixed loads, backhauls, trunk runs, Trade Terminal convoys) goes through
+  `assignHaul`, so a run boxes whenever its pickup has a yard (`vehCap`: a yard's box capacity for the load). Measured
+  on a 50-tile line, shuttling flat out (`tools/containers-test.js` §4): a Freight Train turns round 2.66× faster at
+  two yards than at two plain ends (handling 2.5 s a round trip against 6.7), 95 goods a minute against 90 (before
+  handling time: 105); a Road Train 2.45× (1.5 s against 3.6), 61 a minute against 54 (before: 60); a yard at the
+  pickup alone gives part of that. Without yards, rail carries about 14% less flat out on a 50-tile line (26% on 25
+  tiles), Road Trains 10%, trucks 6%. Not yet (phases 2 and 3): Ports, Airfields and ships, aircraft; more cranes, a
+  yard's stack and queues, raids on boxes; the rival building yards.
 - **Ropeways** (`ROPE_*` in `js/defs.js`; `ropeLink`, `placeRopeway`, `ropewayAcross`): two stations 3–14 tiles apart
   joined straight across anything. Placed from Paths, not the Build menu: the **Ropeways** tool (**Shift+Y**), two taps
   (`ropewayTap`, the `link` order), like the Viaducts tool below. The near station is the construction site (it takes the whole cost); when it's built
@@ -6151,6 +6174,16 @@ and with the override; Workers sheltering in a Depot coming out for it; everywhe
 Haulers and grabbed by warbots on a flag mid-fight; one message a minute for robots lost; a save mid-way plays on with
 the same hash and an older save loads; a Commander rival working its Command Base's repair under fire (a Settler's
 never).
+
+```bash
+node tools/containers-test.js
+```
+
+Containers (a few minutes): a yard refused where it can't go, paid, working after its build time, one to a building;
+box capacity (1, 4, 7; Cargo tech 1, 5, 8), part boxes and one good to a box; handling times loose, craned and
+unpacked by hand, Haulers instant; Freight Train and Road Train shuttles with no yard, a yard at either end and both
+(turnaround 2–3× faster with two, more goods a minute); a save made mid-crane plays on to the same hash, two runs hash
+the same, and an older save with a Road Train mid-trip loads and delivers.
 
 ```bash
 node tools/depot-workers-test.js

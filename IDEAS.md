@@ -866,7 +866,7 @@ In order, after the leftovers batch (Settler 11, Graveyard tuning, landed warbot
 3. **Containers, phase 1** (docs/containers-design.md, approved with its recommended answers: 8 goods of one kind a
    box, a yard as an upgrade on Depots and Rail Stations with the crane on the footprint, about 2–3× faster
    turnaround, Haulers stay loose): trucks, Road Trains and Freight Trains. Phases 2–3 (sea, air, polish) after the
-   owner plays it.
+   owner plays it. **Core built (Dec 3 2026, job 1 of 3; see "Containers, phase 1: the core" below).**
 
 **Every step must be used well by the rival AI**, checked with AI-vs-AI games, not just built.
 
@@ -888,6 +888,44 @@ destroyer** with a main gun turret (ships and shore) and a **laser anti-aircraft
 Missiles near it), so it can cover a convoy or a landing from the air too. Needs containers phase 2 (Ports and ships),
 so build them together. Open: one island or two (and where); Drivers by island hop or not at all; rivers that let
 ships inland or coast only; its name (Deepwater? The Wide Water? Long Crossing?).
+
+## Containers, phase 1: the core (Dec 3 2026)
+
+Job 1 of 3 (the simulation; job 2 is the yard's look, its panel button, How to play, the guide and a mission; job 3 the
+rival building yards and the balance pass). README "Containers, phase 1" has the rules and constants (`CONTAINER`).
+- **Found first:** loading was instant. Trucks, Road Trains and Freight Trains took and dropped their goods the moment
+  they arrived, so a crane at "4 s a box" could only have been slower. **The owner chose a middle way:** a small loose
+  handling time everywhere, so yards matter without being needed. Tuned so rail without yards loses about 10–15% flat
+  out: `loose` 0.06 s a good (a full Freight Train 3.4 s at each end, a Road Train 1.8 s, a Freight Truck 0.5 s), and
+  the crane `lift` 0.18 s a box (2.5–2.7× faster turnaround at a yarded end). The design's "about 4 s a box" became
+  0.18 s: with handling this small, a slower crane would be no gain. Haulers and Tankers stay instant.
+- **A yard** is an upgrade (order `yardAdd`: 4 Cement, 3 Alloy from storage, working 20 s later) on a Depot, a Rail
+  Station **or the Command Base**. (The owner's answer named Depots and Rail Stations; the Command Base is added because
+  Road Trains and trucks load at it for every Depot run, so without it a road line could never have a yard at both
+  ends. Owner: keep it, or leave the Command Base out?)
+- **Boxes:** 8 of one good; the last of a good a part box (a slot and a lift like a full one); Freight Truck 1 box,
+  Road Train 4 (32 goods, the design's small bump), Freight Train 7; with the Cargo tech 1, 5, 8 (a truck with Cargo
+  carries 8 boxed against 10 loose). A mixed load from a yard leaves out a kind with no box left. Boxes going to an end
+  with no yard are unpacked by hand at the loose rate.
+- **Measured** (50 tiles, shuttling flat out, `tools/containers-test.js`): Freight Train 105 goods a minute before →
+  90 loose now → 95 between two yards (handling 6.7 → 2.5 s a round trip, 2.66×); Road Train 60 → 54 → 61 (3.6 → 1.5
+  s, 2.45×); Freight Truck 17.6 → 16.5 → 17.1. On a 25-tile line the loose cost is bigger (rail 172 → 127, −26%; Road
+  Train 98 → 82, −16%) and a yard pair gets back about half (149, 90).
+- **Not in phase 1:** one crane per yard and no queue (vehicles never wait for the crane), no stack of boxes to raid,
+  no crane upgrades (phase 3); Ports, Airfields, ships and aircraft (phase 2).
+- **What the handling time costs games without yards** (main at 3996a40 → this, the rival builds no yards yet):
+  *the 27-game set* (75-minute cap): colony 1 / colony 2 / undecided 11 / 15 / 1, median 23.43, mean 25.30 →
+  13 / 13 / 1, median 24.49, mean 26.76; 6 games the same to the second (Standard 3 Settler, Commander, Warlord;
+  21 Commander; 25 Warlord; 7 Pioneer), 4 winners changed (Standard 11 Pioneer and Colonist, 21 Settler, 3 Colonist:
+  both sides play by the same rules, so this is the usual knock-on of any change), the biggest shifts Standard 21
+  Settler 30.6 → 63.2, Standard 11 Settler 26.1 → 42.3 and Standard 7 Settler 55.2 → 26.8. The colonies' economies
+  barely move: over all 54 colonies, buildings standing at 10 / 15 / 20 minutes 27.1 / 32.7 / 36.5 → 27.0 / 32.2 /
+  36.3, warbots made 9.1 / 13.7 / 20.8 → 9.2 / 14.1 / 20.2 (early hauling is mostly Haulers, which stay instant).
+  *Doctrines* (Long haul 21, Warlord, a Steward against each, 60 minutes): Steward and Salvager the same to the second;
+  Warden 15.65 → 10.97 and Herald 16.68 → 19.11 (the Steward wins both, as before); **the Architect lost**: it won at
+  32.76, now the Steward wins at 16.36. The Architect (economy first, long lines) made 1045 goods by 15 minutes before,
+  982 now (−6%). **For job 3:** the rival pays the loose handling time and can't build yards yet; give the Architect
+  (and any rival with a rail line or a far Depot) yards first, and recheck this game.
 
 ## Rivals that peter out late (review of the two codex audits, Nov 27 2026)
 

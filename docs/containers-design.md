@@ -1,6 +1,9 @@
 # Containers: a design note (draft for the owner, Nov 28 2026)
 
-Status: **proposal, not approved.** Nothing here is built. It is written to be decided on, piece by piece.
+Status: **approved (Nov 28 2026); phase 1's core built (Dec 3 2026).** What was built, and where it differs from this
+note (loading was instant before, so the owner chose a small loose handling time everywhere and a much faster crane
+than the 4 s below; the Command Base takes a yard too), is in IDEAS.md, "Containers, phase 1: the core", and README.md,
+"Containers, phase 1".
 
 ## The aim
 
