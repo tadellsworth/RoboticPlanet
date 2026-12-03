@@ -3518,7 +3518,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`accounts.google.com/gsi/client`) only when it opens and shows Google's own button (Client ID in `ACCT_CLIENT_ID`;
   popup mode, no auto sign-in); the ID token goes to the relay's `POST /account/signin`, which answers with a session
   token of its own (`terrafall.account`: `{ token, name, expires }`). **What syncs** (`acctItems`): settings
-  (`ACCT_SETTINGS`: volumes, Graphics, the switches including Local time, Time of day, War scars, menu background, photo
+  (`ACCT_SETTINGS`: volumes (not the Graphics level: each device keeps its own), the switches including Local time, Time of day, War scars, menu background, photo
   mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
   (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
   list, saved planets, blueprints) and saves (the five slots and the Autosave, each with its line from

@@ -765,6 +765,9 @@ made, for the owner to confirm or change:
 Open questions: should the Graphics level sync (a phone and a desktop may want different ones)? Should the Autosave sync at all, or only the slots (it changes every minute while playing; today it
 goes up at most every 2 minutes and when the page closes)? Before leaving Testing mode in Google's console, the owner adds
 the privacy page (https://terrafall.app/privacy.html) and publishes the app (README has the steps).
+**The owner's calls (Dec 3 2026):** the Graphics level does not sync (each device keeps its own); the Autosave keeps
+syncing as built. The Lore guide's two lines that quoted LORE.md with "wreck" now say "Ships destroyed in failed
+landings" and "what was destroyed" (LORE.md itself unchanged).
 
 The plan as approved: **the owner's Google setup is done** (Nov 29 2026): project Terrafall, consent screen in Testing (the
 owner as test user), a Web application OAuth client with origins https://terrafall.app, https://www.terrafall.app and

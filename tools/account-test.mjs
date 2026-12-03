@@ -219,17 +219,19 @@ test('settings: the newer change wins when both devices changed one; in a game n
   const a = device('A3'), b = device('B3');
   await a.signIn('3303', 'Cy');
   await b.signIn('3303', 'Cy');
-  a.ls.setItem('terrafall.graphics', 'saver');
+  a.ls.setItem('terrafall.menubg', 'saver');
+  a.ls.setItem('terrafall.graphics', 'saver'); // (the Graphics level stays on its device: the owner's call)
   a.run('acctTick()');
   now += 30e3;
-  b.ls.setItem('terrafall.graphics', 'high');
+  b.ls.setItem('terrafall.menubg', 'high');
   b.run('acctTick()');
   now += 30e3;
   await a.sync();
   await b.sync();
-  assert.equal(b.ls.getItem('terrafall.graphics'), 'high', 'B\'s change is newer: it stays');
+  assert.equal(b.ls.getItem('terrafall.menubg'), 'high', 'B\'s change is newer: it stays');
   await a.sync();
-  assert.equal(a.ls.getItem('terrafall.graphics'), 'high');
+  assert.equal(a.ls.getItem('terrafall.menubg'), 'high');
+  assert.equal(b.ls.getItem('terrafall.graphics'), null, 'the Graphics level does not sync');
   // In a game: B's change goes up, but A takes nothing in until it's back on the menu.
   a.inGame = true;
   b.ls.setItem('botfall.voice', '0');
