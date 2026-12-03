@@ -76,10 +76,10 @@ function device(name) {
     ls.setItem('terrafall.saveMeta.v1', JSON.stringify(m));
   };
   // A Contingency campaign in slot id (as js/contingency.js contStore keeps it: the run, and its line in the index).
-  dev.camp = (id, seed, turn, extra = '') => {
+  dev.camp = (id, seed, turn, extra = '', iron = false) => {
     ls.setItem('terrafall.contingency.slot.' + id, JSON.stringify({ k: 'terrafall-contingency', v: 1, run: `{"seed":${seed},"turn":${turn}${extra}}` }));
     const ix = JSON.parse(ls.getItem('terrafall.contingency.slots') || '{"active":0,"list":[]}');
-    ix.list = ix.list.filter((x) => x.id !== id).concat([{ id, seed, cs: 1, diff: 'normal', turn, held: 3, iron: false, playing: false, at: now }]).sort((a, b) => a.id - b.id);
+    ix.list = ix.list.filter((x) => x.id !== id).concat([{ id, seed, cs: 1, diff: 'normal', turn, held: 3, iron, playing: false, at: now }]).sort((a, b) => a.id - b.id);
     ix.active = id;
     ls.setItem('terrafall.contingency.slots', JSON.stringify(ix));
   };
@@ -269,6 +269,32 @@ test('offline: changes wait and go when the relay is back; signing out keeps eve
   assert.equal(a.ls.getItem('terrafall.account'), null);
   await b.sync();
   assert.equal(b.ls.getItem('terrafall.account'), null, 'B\'s session ended with the account');
+});
+
+test('Ironman campaigns changed on two devices: no choice, the copy played further stays', async () => {
+  objs.clear();
+  const a = device('A9'), b = device('B9');
+  a.camp(1, 444, 4, '', true);
+  await a.signIn('9909', 'Iris');
+  await b.signIn('9909', 'Iris');
+  assert.equal(b.campRun(1).turn, 4);
+  // Played further on A (turn 9) than on B (turn 6): B takes A's without asking.
+  now += 60e3;
+  a.camp(1, 444, 9, '', true);
+  b.camp(1, 444, 6, '', true);
+  await a.sync();
+  await b.sync();
+  assert.equal(b.run('ACCT.asks.length'), 0, 'an Ironman campaign is never offered as a choice');
+  assert.equal(b.campRun(1).turn, 9);
+  // Played further on B this time: B's goes up and A takes it.
+  now += 60e3;
+  a.camp(1, 444, 10, '', true);
+  b.camp(1, 444, 12, '', true);
+  await a.sync();
+  await b.sync();
+  assert.equal(b.run('ACCT.asks.length'), 0);
+  await a.sync();
+  assert.equal(a.campRun(1).turn, 12);
 });
 
 test('Contingency campaigns: go across gzipped; changed on both: asked (or both kept); deleted never beats changed', async () => {
