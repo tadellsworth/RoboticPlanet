@@ -7,6 +7,51 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Long late games: what stalls them, and what didn't fix it (investigated Dec 2-3 2026; no change to the rival)
+
+The owner's goal: about one-hour games against a relentless rival that keeps fighting and finishes, never stalemates. The
+Troop Carrier audit had Standard 25 Commander (Immense) go from a win at 22.2 minutes to no winner at 60.
+**On main now** (953da8a, `tools/troop-carrier-audit.js`, both colonies the computer, 75-minute cap): that game ends at
+**57.3** (colony 1). The six Troop Carrier games: Standard 11 Warlord 33.2, Standard 25 Commander 57.3, Long haul 11
+Commander 57.5, 7 Commander 48.7, 21 Warlord 51.2, 11 Warlord 61.3 (no winner at the audit's 60). A wider sample
+(Standard on Immense and Long haul on Huge, Rugged; seeds 3, 7, 11, 21, 25; Commander and Warlord: 20 games) **all
+end**, mean 38.6 minutes; five run past 55: Standard 25 Commander 57.3, Long haul 11 Commander 57.5, 11 Warlord 61.3,
+**7 Warlord 68.4, 3 Warlord 70.3**. It was worse before: at 0598d57 (before Troop Carriers) Long haul 3 and 7 Warlord
+had no winner at 75 and 11 Warlord ended at 73; at 29da926, 7 Warlord had none.
+**Why they run long** (watched minute by minute; `tools/storm-audit.js` shows the storms):
+- *Both economies run dry.* On Huge and Immense maps the Ore and Crystal near home are gone by about 20 minutes. Far
+  Mine sites (40 to 80 tiles out) are given up after 4 minutes with no road yet (`aiRoads`) and placed again: on Standard
+  25 one colony had a single Mine all game, five Mine sites torn down in 25 minutes. On Long haul 7 and 11, Chips stood
+  at 0 for half an hour (Taps worked out) with Alloy piling up. Armies of 25 to 30 shrink to 3 to 15.
+- *What Alloy there is goes to megastructures first.* Arrival City's and the Deep Core's sites are at High priority (on
+  purpose: the rival's Alloy never piles up), ahead of the Bot Foundry, and "war first" tears the Deep Core down and it
+  goes up again; the Ammo Plant is at Low (it gives up its worker first) and gets nothing: on Long haul 3 colony 1's had
+  no Alloy and no worker from minute 14 to 45. The armies march with 0 to 3 shots each.
+- *Storms bleed out before they go in.* A storm is only the spare warbots (the forts keep theirs): 8 to 12 of an army of
+  28 to 31. They walk to where they form up one by one, and warbots on the move only shoot back at robots: on Long haul
+  7 five storms in a row (33 to 48 minutes) never went in; of their warbots destroyed, 13 were shells from one Mortar Pit
+  25 tiles short of the enemy base, 6 by its warbots. A game ends when a lead grows big enough for a storm of 11 to 19.
+**What was tried** (each measured; the six games above with Long haul 3 and 25 Commander, or the 20-game sample; none
+kept, because each turned at least one game that ends today into a draw):
+- Ammo Plant at Normal while Ammo is short (Commander and Warlord): 20 games, **3 draws** (Long haul 7 and 21 Warlord,
+  25 Commander), mean 39.8. With Ammo flowing the bases hold: it helps the defender more than the attacker.
+- That and megastructure sites at Normal while the army is under half what it wants: Long haul 3 and 7 Warlord draws.
+- Late storms (from 25 minutes) drawing on every fort: Long haul 3 Warlord 70.3 to 60.8, but 7 Warlord a draw.
+- That, sized for the enemy warbots in the open round their base too: 3 Warlord 61, 11 Warlord 52.9, 11 Commander 53.3,
+  25 Commander 45.5, but 7 Warlord a draw.
+- That, with the first gun on the band's way (the Mortar Pit) as its first target: 7 Warlord 61.5, but 3 and 11 Warlord
+  draws. With the Ammo Plant change too, 20 games: mean 35.3, three past 55 instead of five, but **2 draws**.
+- From 55 minutes, storming with a lead of 4 (not half as many again and 4) from every fort: 3 Warlord a draw.
+Late games between two computer rivals are chaotic: any change to who goes where turns some games one way, some the
+other. Single games mean little; the 20-game sample is the measure.
+**Calls for the owner:**
+- *Ship nothing yet* (done): main has no draw in the sample; the long ones end at 57 to 70 minutes.
+- *Next, the economy* (recommended): far Mine and Tap sites kept while Workers pave their road, instead of given up after
+  4 minutes, so a rival on a big map keeps mining late; then measure again. The war-side changes all fought over the
+  trickle of warbots two starved economies make.
+- *Or a hard finish* (a rule the player would see): e.g. from an hour in, a rival ahead in warbots gathers everything for
+  one storm. Tried as above (from 55 minutes) it made a draw of a game that ends at 70; it would need its own design.
+
 ## Work under fire and Collect crates under fire (built Dec 2 2026, the owner's Horde ask)
 
 The owner, in Horde: "there needs to be a way to force a worker to collect goods or build or repair stuff even when

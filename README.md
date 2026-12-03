@@ -6179,6 +6179,15 @@ hand. The audit plays a computer-only game and lists every far march (when it se
 whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
 
 ```bash
+node tools/storm-audit.js "Long haul" 7 3 2 75 warlord [git-ref]
+```
+
+Storms (a computer-only game, about 10 minutes for 75 on a Huge map): every march and storm on an enemy Command Base
+(its size, both armies, what the base takes, its garrison, armor and guns), when each storm went in or was called off
+and how many of its band were left, and what destroyed its warbots (an enemy robot or building, a Mortar Pit's shell,
+the Murmur); every 5 minutes each colony's army, armed warbots, Alloy, Chips and Ammo. See IDEAS, "Long late games".
+
+```bash
 node tools/massdriver-test.js
 ```
 
