@@ -7,7 +7,7 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
-## Long late games: what stalls them, and what didn't fix it (investigated Dec 2-3 2026; no change to the rival)
+## Long late games: what stalls them, and what didn't fix it (investigated Dec 2-3 2026; no change to the rival yet)
 
 The owner's goal: about one-hour games against a relentless rival that keeps fighting and finishes, never stalemates. The
 Troop Carrier audit had Standard 25 Commander (Immense) go from a win at 22.2 minutes to no winner at 60.
@@ -51,6 +51,35 @@ other. Single games mean little; the 20-game sample is the measure.
   trickle of warbots two starved economies make.
 - *Or a hard finish* (a rule the player would see): e.g. from an hour in, a rival ahead in warbots gathers everything for
   one storm. Tried as above (from 55 minutes) it made a draw of a game that ends at 70; it would need its own design.
+
+**The far-site fix: tried and dropped (Dec 3 2026).** The diagnosis above (far Mine sites given up after 4 minutes with
+no road) did not hold on main at 9ba6e52. Every Mine and Crystal Tap taken down was logged (who called `demolish`, the
+site's road, goods and deposits) in Long haul 7 Warlord, Long haul 11 and 25 Commander and Standard 25 Commander:
+- *Far sites torn down for want of a road are rare:* 0 to 2 a colony in a 60-minute game. Nearly every Mine or Tap taken
+  down is a worked-out one being retired.
+- *Mines go up where the Ore is gone.* On Long haul 25 Commander colony 2 made no Ore from minute 40 to 55. All four far
+  Mines it finished were useless: two read "No ore veins left in reach" as soon as they stood (the few nodes counted when
+  placed were dug out in the 3 to 6 minutes the goods took to come), two were the Nuclear race's Uranium Mines. Its
+  spot search counts deposit tiles, not what is left in them. A 5-node rich field (61 Ore each) lay untouched 4 to 10
+  tiles' walk from its Outposts.
+- *Far Taps sit full.* Its Taps 50 to 70 tiles out read "Storage full, waiting for pickup" for minutes on end, with
+  Murmur scuttlers camped 4 to 6 tiles away ("Enemies are about: its worker waits inside").
+- *Far roads are paved slowly.* The one far site the 4-minute rule did take down (72 tiles out, by that rich field)
+  waited 5 minutes for a single road tile even when held; paving goes to the nearest free Worker, and the rival has no
+  way to make a road go first. Built at minute 54, it stood on ground the enemy then took, and crumbled.
+- *What was tried* (`aiGatherHold`: a Mine's or Tap's site kept while its good is short, it has deposits in reach and
+  is safe; the 4-minute and can't-pay road rules, the idle rule and "waiting for goods we have none of" skipped for it
+  while something moves, 15 minutes at most; its road planned with the working buildings'). 20-game sample, main: 3
+  draws, 6 past 55, mean 39.7. v1 (held from the first look): Long haul 7 Warlord (67.3 on main) a draw after 11 games,
+  stopped; holding one far Tap 4 minutes longer, a Tap that never got its road, was the only difference in that game.
+  v2 (clock from when the site was placed) and v3 (only less left to do counts, not planning the road): both **4 draws**
+  (Long haul 7 Warlord added, none of the three resolved), 6 past 55, mean 39.7. Not shipped.
+- *Next* (the owner's call, Dec 3): better Mine spots (not where the Ore will be gone by the time it stands; deposits
+  scored by what's left in them, Taps the same), and far full Taps and Mines emptied.
+
+**The owner's calls (Dec 3 2026):** the rival's container yards (branch containers-ai, 5dec15a) stay held until re-tested
+on the new main; container loading times stay as they are (`CONTAINER.loose` 0.06 s, `lift` 0.18 s); the far-site fix
+was tried and dropped (above).
 
 ## Work under fire and Collect crates under fire (built Dec 2 2026, the owner's Horde ask)
 
