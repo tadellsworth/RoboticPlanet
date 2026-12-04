@@ -426,9 +426,31 @@ goal). The owner's words and questions are kept below. Calls made (the owner can
   Tankers leave those runs to the train; on such a line Fuel Stations and Generators touching a station get Fuel by
   conveyor. A loaded one explodes when destroyed (BLAST.tankcar: 0.9 + 1.1 tiles × how full, 6 to robots, 4 to
   buildings), with chain reactions.
-- **The rival** (Pioneer and up, on its own line): a Troop Car where its stations are 20 tiles apart or more, a Tank Car
+- **The rival** (Pioneer and up, on its own line): a Troop Car once three rides would have paid had it had one (checked now and then as if a train with one were coming), a Tank Car
   where two or more of the buildings the far station serves burn or refine Crude or Fuel (or a load waits there), each only with its cost
   and a little more to spare. See "Measured" for how often it does.
+
+**Measured** (main at a344ce3 → this):
+- *Scripted* (`tools/train-cars-test.js`, a 77-tile line): a Worker sent to a site 70 tiles off 141 s walking → 36 s by
+  train; an Army Group of 24, 62 → 38 s (all 24 aboard); with an enemy gun over the far station no ride is offered; enemy
+  warbots on the line mid-ride: the train stops and lets them out, none lost; a train destroyed with 12 aboard takes all
+  12; a far station with a Fuel Station beside it gets its Fuel by Tank Car, no Tanker.
+- *Big maps* (`tools/troop-carrier-audit.js`, Standard Immense and Long haul Huge, Rugged, seeds 3/7/11/21/25, Commander
+  and Warlord, 75-minute cap): 3 draws, 3 games of 55 minutes or more, mean 36.2 → **the same, every game to the second**.
+- *The 27-game set*: 1 draw, mean 25.91 → the same, every game to the second; doctrines the same; `tools/rail-audit.js`
+  (Long haul 11, Colonist, 45 minutes) the same as main.
+- **How often the rival used them: never, in these 47 games.** Its Long haul lines run 10 to 19 tiles between the
+  stations, too short for a ride to beat walking (a first version that fitted a Troop Car on any line of 12 tiles or more
+  took 473 ride checks in one game and accepted none), and its far clusters have no Fuel Station or Generator to stock.
+  Two earlier versions that fitted cars anyway did harm: the cars cost Alloy the rival never has spare and a wagon of
+  goods each, and moved little (a Tank Car carried 9 Fuel in 50 minutes; a Troop Car 1 Worker, let out short), and Long
+  haul 25 Commander went from colony 2 at 50.4 to a draw. So the rival now fits a **Troop Car only once three rides would
+  have paid** (it checks as if a train with one were 30 s off) and a **Tank Car only where two or more buildings round the
+  far station burn or refine Crude or Fuel** (or a load of it waits there): it will use them where they pay, and leaves
+  its trains whole where they don't.
+- **Owner:** for the rival to use the Troop Car for real, its railways would have to change: a longer line toward the
+  front (its marches) or to far Outposts and sites, not just to its nearest busy cluster. **Recommend** that as its own
+  job (rival railways to the front, then Troop Cars on them), measured on the same sets.
 
 Two new cars for the Freight Train, approved by the owner to be built together (the original note):
 

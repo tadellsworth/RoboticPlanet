@@ -2025,7 +2025,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
     **Riding the train**.
   - *The rival* (`aiTrainCars`, `AI_CARS` in `js/ai.js`; Pioneer and up, once its line `P.rail` runs): every 20 s, a Troop
-    Car on one train where the stations are `far` (20) tiles apart or more (across and down), and a Tank Car on another (the same if it has
+    Car on one train once `would` (3) rides would have paid (`railRideOffer` checks, at most every 20 s, as if a train
+    with one were 30 s off: `P.trWould`, hashed), and a Tank Car on another (the same if it has
     one) while `users` (2) or more of the buildings the far station serves burn or refine Crude or Fuel, or a load of either waits there, each with its cost
     and `spare` to spare; its robots going to a far garrison ride (`rideHome`), and its Workers and marches by the rules above.
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);

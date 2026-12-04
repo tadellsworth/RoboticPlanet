@@ -6735,14 +6735,15 @@ function newLandAt(p, i, j, r) {
 
 /**
  * Train cars for the rival (the owner's rule: the rival uses what the player has, and well; TRAIN_CARS). Once its line
- * runs (P.rail, both stations up, a train on it), every AI_CARS.every s: a Troop Car on one of its trains (Normal and up,
- * on a map where its line is long: AI_CARS.far tiles or more between the stations), so its Workers ride out to far sites
+ * runs (P.rail, both stations up, a train on it), every AI_CARS.every s: a Troop Car on one of its trains (Pioneer and up)
+ * once AI_CARS.would rides would have paid had it had one (railRideOffer checks now and then as if one were coming,
+ * P.trWould: on its usual short lines they seldom do, and a car carrying no one costs the line a wagon), so its Workers ride out to far sites
  * and jobs and its marches and robots going to a far garrison ride when that's quicker (railRideOffer from workerRide,
  * sendToRally, rideHome); and a Tank Car on another (the same one if it has only one) while AI_CARS.users or more of the
  * buildings the far station serves burn or refine Crude or Fuel, or a load of Crude or Fuel waits there to go home. Each only with its cost and AI_CARS.spare to
  * spare, one at a time.
  */
-const AI_CARS = { every: 20, far: 20, users: 2, spare: { alloy: 3, chip: 2, cement: 6 } };
+const AI_CARS = { every: 20, would: 3, users: 2, spare: { alloy: 3, chip: 2, cement: 6 } };
 function aiTrainCars(p, lander) {
   const P = S.players[p], L = P.rail;
   if (!L || S.difficulty === 'easy' || S.time < (P.carT || 0)) return;
@@ -6756,8 +6757,8 @@ function aiTrainCars(p, lander) {
     return;
   }
   const can = (k) => { const C = TRAIN_CARS[k].cost, sp = spendable(p); return Object.keys(C).every((g) => (sp[g] || 0) >= C[g] + (AI_CARS.spare[g] || 0)); };
-  const far = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= AI_CARS.far;
-  if (far && !trains.some((u) => u.cars && u.cars.troop)) {
+  // (A Troop Car once AI_CARS.would rides would have paid had it had one: railRideOffer's check, P.trWould.)
+  if ((P.trWould || 0) >= AI_CARS.would && !trains.some((u) => u.cars && u.cars.troop)) {
     const t = trains.find((u) => !(u.cars && u.cars.tank)) || trains[0];
     if (can('troop')) { orderTrainCar(p, t, 'troop'); return; }
   }

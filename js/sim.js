@@ -21485,7 +21485,11 @@ function riderRoute(u, st, x, y) {
  * Army Group (0 none); `least`: the fewest worth a ride. How many were taken on (0: they walk).
  */
 function railRideOffer(owner, us, tx, ty, gid, least) {
-  if (!inMap(tx, ty) || !troopTrains(owner).length) return 0;
+  if (!inMap(tx, ty)) return 0;
+  // A rival with a line but no Troop Car yet: now and then the same check as if one were on its way (a train 30 s off),
+  // counting the rides that would have paid (P.trWould): aiTrainCars fits one once there are a few.
+  const P0 = S.players[owner], hypo = !troopTrains(owner).length;
+  if (hypo) { if (!(P0.ai && P0.rail && S.time >= (P0.trWouldT || 0))) return 0; P0.trWouldT = S.time + 20; }
   us = us.filter((u) => trainRider(u) && u.owner === owner && !(S.time - (u.rode ?? -999) < TROOP.again));
   if (!us.length) return 0;
   const at = (u) => { const h = u.inside ? getE(u.inside) : null; return h ? [h.x + 0.5, h.y + 0.5] : [u.x, u.y]; };
@@ -21530,7 +21534,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     const pA = riderRoute(anchor, start, da[0], da[1]), pB = riderRoute({ ...anchor, x: db[0] + 0.5, y: db[1] + 0.5 }, tIdx(db[0], db[1]), tx, ty);
     if (!pA || !pB) continue;
     const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tl = railTime(L);
-    const cands = [];
+    const cands = hypo ? [{ hypo: 1, eta: 30 }] : [];
     // A ride already setting off from there to there, with seats left: join it.
     for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && R.us.length < seats) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)) });
     // A free train with a Troop Car that can get to the station: the nearest three.
@@ -21546,6 +21550,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     }
   }
   if (!best || !(best.tr <= tw * TROOP.ratio && tw - best.tr >= TROOP.gain)) return 0;
+  if (best.hypo) { P0.trWould = (P0.trWould || 0) + 1; return 0; }
   const a = best.a;
   band.sort((x, y) => { const p = at(x), q = at(y); return dist2(p[0], p[1], a.x, a.y) - dist2(q[0], q[1], a.x, a.y) || x.id - y.id; });
   band = band.slice(0, seats - (best.R ? best.R.us.length : 0));
@@ -25565,6 +25570,7 @@ function hashState() {
   for (const g of S.agroups || []) if (g.walk || g.rideT) { int(g.id); int(g.walk || 0); num(g.rideT || 0); }
   for (const R of S.trides || []) { int(-89); int(R.id); int(R.owner); int(R.g); int(R.tr); int(R.a); int(R.b); str(R.ph); int(R.tx); int(R.ty); num(R.t0); num(R.tl || 0); num(R.est); for (const id of R.us) int(id); } // (Troop Car rides: TRAIN_CARS)
   for (const P of S.players) if (P.tcT) { int(P.id); num(P.tcT); }
+  for (const P of S.players) if (P.trWould || P.trWouldT || P.carT) { int(-90); int(P.id); int(P.trWould || 0); num(P.trWouldT || 0); num(P.carT || 0); } // (a rival's Troop Car: rides that would have paid, aiTrainCars)
   // Army Groups: each, its order and its flag.
   for (const g of S.agroups || []) {
     int(g.id); int(g.owner); int(g.n); str(g.name); int(g.size); int(g.paused); str(g.ord.k); int(g.ord.at || 0); int(g.ord.done || 0); num(g.ord.t || 0); int(g.ord.r || 0); int(g.ord.g || 0); num(g.pendT || 0);

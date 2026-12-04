@@ -198,13 +198,16 @@ const STRIP = (o = {}) => `
     P.rail = { a: A.id, b: B.id, line, t0: 0, loops: 0, dbl: 0 };
     L.stock.alloy += 60; L.stock.chip += 30; L.stock.cement += 40;
     railPlan(0);
+    aiTrainCars(0, L); const none = T.carOrder ? T.carOrder.k : ''; P.carT = 0;
+    // (a Worker's far job, as if a Troop Car were coming: the ride would pay, counted)
+    for (let k = 0; k < 3; k++) { const w = addBot(0, 'worker', 8.5, 7.5 + k); const s = addBuilding(0, 'depot', 10, 77 - k * 2, false); P.trWouldT = 0; railRideOffer(0, [w], s.x, s.y, 0, 1); }
     const far = B.home === B.id ? A : B; addBuilding(0, 'charger', far.x + 1, far.y, true); addBuilding(0, 'charger', far.x - 1, far.y, true);
     aiTrainCars(0, L); const first = T.carOrder && T.carOrder.k;
     step(14); P.carT = 0; aiTrainCars(0, L);
     const second = T.carOrder && T.carOrder.k; step(14);
-    return { first, second, cars: T.cars || null };
+    return { none, would: P.trWould || 0, first, second, cars: T.cars || null };
   `);
-  check('the rival: once its line runs it fits a Troop Car, then a Tank Car where the far station\'s buildings burn Fuel', r.first === 'troop' && r.second === 'tank' && r.cars && r.cars.troop && r.cars.tank, r);
+  check('the rival: no Troop Car until rides would have paid; then it fits one, then a Tank Car where the far station\'s buildings burn Fuel', r.none === '' && r.would >= 3 && r.first === 'troop' && r.second === 'tank' && r.cars && r.cars.troop && r.cars.tank, r);
 }
 
 console.log(fails ? `${fails} check(s) failed` : 'All train car checks passed');
