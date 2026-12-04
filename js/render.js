@@ -4779,7 +4779,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
   // tiles apart along the track, each turned to its own bit of the curve. Flat cars and hoppers alternate.
   const loco = ART['freight-loco@' + u.owner + '-f0'];
   if (loco && artFor('freight-wagon-hopper', u.owner) && artFor('freight-wagon-flat', u.owner)) { // (all three, or it's drawn in code below)
-    const size = s * 0.775, n = cargoCount(u), bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 4) : 0;
+    const size = s * 0.775, dv = dryCargo(u), n = cargoCount(dv), bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0;
     const cars = [];
     for (let k = 0; k <= 4; k++) {
       const d = k * 0.62, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25);
@@ -4787,12 +4787,14 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     }
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
     for (let k = 4; k >= 1; k--) {
-      const c = cars[k], hopper = k % 2 === 0, art = artFor(hopper ? 'freight-wagon-hopper' : 'freight-wagon-flat', u.owner);
+      const c = cars[k], kind = trainCarAt(u, k);
+      if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; } // (a Troop Car or Tank Car: TRAIN_CARS, drawn in code)
+      const hopper = k % 2 === 0, art = artFor(hopper ? 'freight-wagon-hopper' : 'freight-wagon-flat', u.owner), gi = gw.indexOf(k);
       drawArt(ctx, art, c.x, c.y, size, c.ang);
-      if (bxs) { drawBoxes(ctx, bxs.slice((k - 1) * per, k * per), c.x, c.y, c.ang, (40 - 128) / 256 * size, 176 / 256 * size, 94 / 256 * size, s, per); continue; } // (boxes, CONTAINER: two to a wagon)
-      const load = Math.max(0, Math.min(14, n - (k - 1) * 14));
+      if (bxs) { drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, (40 - 128) / 256 * size, 176 / 256 * size, 94 / 256 * size, s, per); continue; } // (boxes, CONTAINER: two to a wagon)
+      const load = Math.max(0, Math.min(14, n - gi * 14));
       // Load: the flat car's deck (x 40–216, y 81–175) or the hopper's opening (x 45–211, y 82–174).
-      if (load > 0) drawTruckCargo(ctx, { carry: cargoAt(u, (k - 1) * 14, 14) || u.carry, carryN: Math.ceil((load / 14) * 8), face: c.ang }, c.x, c.y, ((hopper ? 45 : 40) - 128) / 256 * size, (hopper ? 166 : 176) / 256 * size, (hopper ? 92 : 94) / 256 * size, s);
+      if (load > 0) drawTruckCargo(ctx, { carry: cargoAt(dv, gi * 14, 14) || dv.carry, carryN: Math.ceil((load / 14) * 8), face: c.ang }, c.x, c.y, ((hopper ? 45 : 40) - 128) / 256 * size, (hopper ? 166 : 176) / 256 * size, (hopper ? 92 : 94) / 256 * size, s);
     }
     const fr = ART['freight-loco@' + u.owner + '-f' + (Math.floor((u.odo || 0) / FRAME_STEP) % 4)] || loco;
     drawArt(ctx, fr, sx, sy, size, u.face || 0);
@@ -4828,10 +4830,12 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     return { x, y, ang };
   };
   // Wagons back to front, then the locomotive on top. (Boxes, CONTAINER: two to a wagon, drawn over each.)
-  const bxs = boxGoodsOf(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / 4) : 0;
+  const bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = u.cars ? cargoCount(dryCargo(u)) : n;
   for (let k = 4; k >= 1; k--) {
-    const c = car(k * 0.68, false, bxs ? 0 : Math.max(0, Math.min(8, Math.ceil((n - (k - 1) * 10) * 0.8))));
-    if (bxs) drawBoxes(ctx, bxs.slice((k - 1) * per, k * per), c.x, c.y, c.ang, -s * 0.26, s * 0.52, s * 0.26, s, per);
+    const kind = trainCarAt(u, k);
+    if (kind) { const d = k * 0.68, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); drawTrainCar(ctx, u, kind, { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }, s); continue; }
+    const gi = gw.indexOf(k), c = car(k * 0.68, false, bxs ? 0 : Math.max(0, Math.min(8, Math.ceil((nd - gi * 14) * 0.6))));
+    if (bxs) drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, -s * 0.26, s * 0.52, s * 0.26, s, per);
   }
   car(0, true, 0);
   if (u.armored) {
@@ -4839,6 +4843,57 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     for (let k = 0; k <= 4; k++) { const d = k * 0.68, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); cs.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
     drawTrainArmor(ctx, u, cs, s);
   }
+}
+
+/** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Tank Car last; '' for a goods wagon. */
+function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === 4 && u.cars.tank ? 'tank' : '') : ''; }
+/** The goods wagons of train u (1..4, its cars left out). */
+function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= 4; k++) if (!trainCarAt(u, k)) out.push(k); return out; }
+/** Train u's load without its Tank Car's Crude or Fuel (what its goods wagons carry). */
+function dryCargo(u) {
+  if (!u.cars || !u.cars.tank || !trainLiquid(u)) return u;
+  const v = { type: u.type, owner: u.owner, carry: null, carryN: 0, mix: null };
+  for (const [g, m] of cargoList(u)) { if (isLiquid(g)) continue; if (!v.carry) { v.carry = g; v.carryN = m; } else (v.mix = v.mix || {})[g] = m; }
+  return v;
+}
+/**
+ * A Troop Car or Tank Car (TRAIN_CARS), drawn in code at car c ({ x, y, ang }) of train u (art wanted: ART_GUIDE, "Train
+ * cars"). The Troop Car: a coach in dark olive with a team band down its roof and a row of windows down each side, one
+ * lit amber for every few riders aboard. The Tank Car: a silver tank on a flat frame, two hoops, a dome with its hatch on
+ * top, an orange hazard band, and a gauge stripe along it in its load's colour, as long as it is full.
+ */
+function drawTrainCar(ctx, u, kind, c, s) {
+  const color = PLAYER_COLORS[u.owner], L = s * 0.6, W = s * 0.3;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.fillStyle = 'rgba(20,10,5,0.3)';
+  ctx.beginPath(); ctx.ellipse(s * 0.03, s * 0.05, L * 0.55, W * 0.6, c.ang, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(c.ang);
+  ctx.fillStyle = '#22262c'; roundRect(ctx, -L / 2, -W / 2, L, W, s * 0.03); ctx.fill(); // (the frame)
+  if (kind === 'troop') {
+    const n = ferryAboard(u).length, lit = Math.ceil((n / TRAIN_CARS.troop.seats) * 12);
+    ctx.fillStyle = '#4a5240'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.05); ctx.fill();
+    ctx.fillStyle = '#5d6750'; roundRect(ctx, -L / 2 + s * 0.04, -W * 0.3, L - s * 0.08, W * 0.6, s * 0.04); ctx.fill(); // (the roof)
+    ctx.fillStyle = color; ctx.fillRect(-L / 2 + s * 0.05, -W * 0.07, L - s * 0.1, W * 0.14); // (its team band)
+    for (const sg of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const on = i * 2 + (sg > 0 ? 1 : 0) < lit;
+      ctx.fillStyle = on ? '#ffc861' : '#1a2128';
+      ctx.fillRect(-L / 2 + s * 0.06 + i * (L - s * 0.12) / 6, sg * W * 0.36 - s * 0.012, (L - s * 0.12) / 6 - s * 0.018, s * 0.024);
+    }
+    ctx.fillStyle = '#2d3229'; for (const e of [-1, 1]) ctx.fillRect(e * (L / 2 - s * 0.03) - s * 0.012, -W * 0.3, s * 0.024, W * 0.6); // (the end doors)
+  } else {
+    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / TRAIN_CARS.tank.hold) : 0;
+    const g = ctx.createLinearGradient(0, -W / 2, 0, W / 2);
+    g.addColorStop(0, '#6f777f'); g.addColorStop(0.35, '#d8dde2'); g.addColorStop(0.6, '#a9b0b7'); g.addColorStop(1, '#4b5259');
+    ctx.fillStyle = g; roundRect(ctx, -L / 2 + s * 0.01, -W * 0.44, L - s * 0.02, W * 0.88, W * 0.42); ctx.fill(); // (the tank, rounded ends)
+    ctx.fillStyle = 'rgba(30,34,40,0.55)'; for (const e of [-0.25, 0.25]) ctx.fillRect(e * L - s * 0.008, -W * 0.44, s * 0.016, W * 0.88); // (its hoops)
+    ctx.fillStyle = '#e2792b'; ctx.fillRect(-L * 0.42, W * 0.2, L * 0.84, W * 0.08); // (the hazard band)
+    if (full > 0) { ctx.fillStyle = GOOD[liq[0]].color || '#c9a040'; ctx.fillRect(-L * 0.42, -W * 0.28, L * 0.84 * full, W * 0.08); } // (the gauge: its load's colour, as full as it is)
+    ctx.fillStyle = '#8d959c'; ctx.beginPath(); ctx.arc(0, 0, W * 0.2, 0, Math.PI * 2); ctx.fill(); // (the dome)
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, s * 0.016); ctx.stroke();
+    ctx.fillStyle = '#3a4047'; ctx.beginPath(); ctx.arc(0, 0, W * 0.09, 0, Math.PI * 2); ctx.fill(); // (its hatch)
+  }
+  ctx.restore();
 }
 
 /**
@@ -7546,7 +7601,7 @@ function boxGoodsOf(u) {
   const k = typeof boxesAboard === 'function' ? boxesAboard(u) : 0;
   if (!k) return null;
   const out = [];
-  for (const [g, n] of cargoList(u)) for (let i = boxesFor(n); i > 0; i--) out.push(g);
+  for (const [g, n] of cargoList(u)) if (!isLiquid(g)) for (let i = boxesFor(n); i > 0; i--) out.push(g); // (a Tank Car's liquid is never boxed)
   out.length = Math.min(out.length, k);
   return out.length ? out : null;
 }

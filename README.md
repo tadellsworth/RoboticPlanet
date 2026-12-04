@@ -1981,6 +1981,55 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Command Base `TROOP.aiFar` (50) tiles or more off, from `AI_DEFENCE_AT`, every 10 s (`P.tcT`, hashed): no Barracks
     and an army of its threshold, it wants one by its front fort (`P.barWant`); `TROOP.aiPer` (2) carriers at each
     Barracks; its robots on their way to a far garrison ride (`rideHome`, 3 at least); its marches ride (`sendToRally`).
+- **Train cars (Dec 4 2026; the owner's design of Dec 1; sim.js "Train cars"; `TRAIN_CARS` in `js/defs.js`;
+  `tools/train-cars-test.js`):** a Freight Train takes a **Troop Car** and a **Tank Car**, one of each, fitted like armor:
+  ordered on its panel (order `trainCar`, `orderTrainCar`: **Fit a Troop Car** `#sh-ttroop`, **P**, 6 Alloy 4 Chips; **Fit
+  a Tank Car** `#sh-ttank`, **K**, 5 Alloy 4 Cement; one on order at a time, `u.carOrder`), paid from storage at once and
+  coupled on at the next Rail Station it stops in with nothing aboard (`fitTrainCar`, `fit` 12 s; a train with an order
+  and no job runs to the nearest station, `trainToFit`). `u.cars` `{ troop, tank }`. Each takes a goods wagon's place:
+  `botCarry` less `share` (14) a car, 56 → 42 → 28 (boxes 7 → 5 → 4). Drawn in code (`drawTrainCar`, `trainCarAt`: the
+  Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders; the Tank
+  Car last, a silver tank with a dome, hoops, a hazard band and a gauge in its load's colour; art wanted: ART_GUIDE,
+  "Train cars"). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
+  - *The Tank Car* (`hold` 24, one liquid at a time): a liquid fits only in the tank (`carryOf`, `assignHaul`: the main
+    good or one of a mixed load's, `trainTank`, `trainLiquid`), pumped (no handling time, never boxed: `handleTime`,
+    `u.bx`). A line with a tank train (`tankLine`, per tick `carsNow`) stocks Crude and Fuel like any good: `railPlan`
+    keeps them at the far station for the buildings it serves and at the home station for it; `dispatch` sends a tank
+    train (`take(…, 'tank')`) with the liquid and the station's other wants, or adds the liquid to a dry run; spare Crude
+    and Fuel go home (`trunkRuns`, `trainBackhaul`), and Tankers leave those runs to the train. On such a line Fuel
+    Stations and Generators touching a station are joined by conveyor (`stationLinks`) and the conveyors pass liquids
+    (`stationStep`). A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
+    (`killBot`): `fuelBlast` `BLAST.tankcar` (0.9 + 1.1 × how full; 6 to robots, 4 to buildings), its goods still spill;
+    a loaded Tank Car in another blast goes up after (`blowAt`). `P.stats.tankMoved`.
+  - *The Troop Car* (`seats` 24, army robots that walk and Workers: `trainRider`). `railRideOffer(owner, us, tx, ty, gid,
+    least)`: the robots round the one with most others near (as `rideOffer`); their walk (`riderRoute`, `riderTime`: a
+    Worker at `OFFROAD_SLOW` off the road; an army column's length on top); stations: the two nearest them and the two
+    nearest where they're going, joined by track, the walks to and from them under 0.6 of the straight way; each pair
+    with its waiting tiles (`stationDoor`), no danger at either (`rideHot`, mask 5, the drop padded) nor on the line
+    (`railRoute`, every tile); a train: a ride from there to there still boarding with seats (joined), or a free train
+    with a Troop Car (`trainFree`: nothing aboard, no job or a pick-up not yet made, which is called off), the nearest
+    three, its time to the station by `railTime`. Ride time: the later of the train and the walk there, `TROOP.board`,
+    the rail time, `TROOP.unload`, the walk on; it rides only by `TROOP.ratio` and `TROOP.gain`, `TROOP.min` tiles at least.
+    Rides are `S.trides` (saved, hashed, `checkSave`): `{ id, owner, g, tr, a, b, us, tx, ty, ph ('meet', 'go'), t0, tl,
+    est, tw, tt, why }`; a rider has `u.trr` and keeps its task: it walks to the station (`railRider`, from the main loop),
+    boards when the train is in (`boardTrain`, aboard as on a Ferry: `ferryWait.car`, out of sight, dies with the train),
+    and once let out (`trainUnload`, round the station on the target's ground) carries on (`riderResume`: a Worker sets
+    off for its job again). The train runs task `pass` (`doPass`, `trideStep` three times a second): to the station,
+    waits for riders (`TROOP.wait` s after it got there; stragglers walk), runs to the drop. Its watch (`trainDanger`):
+    an armed enemy within `TROOP.foe` or danger where it stands, or danger `TROOP.look` tiles ahead, and it stops and lets
+    them out (`trideShort`). Lost with riders (`trainLost`): they go down with it, its owner told. Who asks: an Army Group
+    (`agRide`, now `anyRide`: the train first, then Troop Carriers; its **Ride carriers** Off keeps it walking by train too),
+    recalls (`rideHome`), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
+    job still goes to the nearest Worker by walk). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
+    `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
+    **Riding the train**.
+  - *The rival* (`aiTrainCars`, `AI_CARS` in `js/ai.js`; Pioneer and up, once its line `P.rail` runs): every 20 s, a Troop
+    Car on one train where the stations are `far` (20) tiles apart or more (across and down), and a Tank Car on another (the same if it has
+    one) while `users` (2) or more of the buildings the far station serves burn or refine Crude or Fuel, or a load of either waits there, each with its cost
+    and `spare` to spare; its robots going to a far garrison ride (`rideHome`), and its Workers and marches by the rules above.
+  - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
+    the goods wagons left box and handle as before.
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`);
@@ -3289,7 +3338,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   third less Ore per Alloy), keeps 6 of each on hand, and a Mine worker digs two Ore a trip: about 50 to 80% more Alloy
   by the 20-minute mark. Two or three Ore Mines keep a Smelter busy; a Smelter waiting for Ore says so.
 - **Fuel, Tankers and pipelines:** Crude and Fuel are liquids (`LIQUID` in `js/defs.js`): only **Tankers** carry them
-  (10 at a time, near or far; `take(…, g)` in `dispatch` hands every liquid job to a Tanker that can reach it). Haulers
+  by road, and a Freight Train's **Tank Car** by rail (see Train cars) (10 at a time, near or far; `take(…, g)` in `dispatch` hands every liquid job to a Tanker that can reach it). Haulers
   carry a liquid only when no Tanker can get there (none left, or none on that road network), one at a time, so nothing
   locks up. Every colony lands with a Tanker; order more at the Bot Foundry (2 rounds of parts, like a Freight Truck).
   A Tanker on a factory run brings it a full buffer (`LONG_BUFFER`), so a Refinery isn't kept waiting.

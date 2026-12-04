@@ -401,9 +401,36 @@ the train passenger car, not road carriers; no escorts (none lost).
   on it, six evenly spaced wheels, a brush guard) and installed (ART_GUIDE, "The Troop Carrier"). Open: its own
   headlight image (it borrows the truck's beams, the same cab) and a Barracks drawing with the bay built in.
 
-## Train cars: passenger/troop car and Tank Car (owner, Dec 1 2026; to build together, after Troop Carriers)
+## Train cars: passenger/troop car and Tank Car (built Dec 4 2026 as the owner approved; calls made, open questions)
 
-Not built yet. Two new cars for the Freight Train, approved by the owner to be built together.
+**Built** (README "Train cars", How to play "Train cars", `tools/train-cars-test.js`, Iron Road's new last-but-three
+goal). The owner's words and questions are kept below. Calls made (the owner can change any):
+- **Fitted like armor**, on the train's panel (**Fit a Troop Car**, P, 6 Alloy 4 Chips; **Fit a Tank Car**, K, 5 Alloy 4
+  Cement), coupled on at the next station it stops in (12 s). One of each to a train, one on order at a time, **each in
+  place of a goods wagon** (56 → 42 → 28 goods; boxes 7 → 5 → 4). A train keeps carrying goods with either or both.
+  **Recommend** keeping it; open: no way to take a car off yet (worth adding if players want to switch a train back).
+- **Who rides:** Army Groups (any order but a Raid), recruits, recalls, a rival's marches; **Workers** setting off for a
+  far site, a far building to staff or repair, and a based Worker going back to its far Depot. The same rule and
+  numbers as the Troop Carrier (28 tiles, a fifth quicker and 12 s saved), riders walking to the station nearest them,
+  getting off at the one nearest where they're going. **Job choice stays by the walk**: the nearest Worker by walk gets
+  the job, and only then is the ride checked (simplest; weighing rides into the choice would mean timing a ride for every
+  candidate). The group's **Ride carriers** switch covers trains too.
+- **The train comes for them:** only a train with nothing aboard (idle, or on its way to a pick-up, which is called off);
+  a ride still boarding takes more riders with seats left. Rail signals keep it apart from freight as ever.
+- **Safety:** no ride from or to a station in danger or along a line through danger; on the way, danger 12 tiles ahead or
+  an armed enemy within 8 and it stops on the line and lets them out (stopping at the last safe station would need a
+  second route plan; the walk on is short either way). Riders die with the train.
+- **Tank Car:** 24 (a Tanker 10), one liquid at a time, beside the goods; pumped (no handling time, never boxed: the
+  containers rules leave it out, and riders aren't cargo). A line with a Tank Car stocks Crude and Fuel like any good
+  (the far station keeps twice what its buildings hold, the home station keeps that), spare Crude and Fuel go home, and
+  Tankers leave those runs to the train; on such a line Fuel Stations and Generators touching a station get Fuel by
+  conveyor. A loaded one explodes when destroyed (BLAST.tankcar: 0.9 + 1.1 tiles × how full, 6 to robots, 4 to
+  buildings), with chain reactions.
+- **The rival** (Pioneer and up, on its own line): a Troop Car where its stations are 20 tiles apart or more, a Tank Car
+  where two or more of the buildings the far station serves burn or refine Crude or Fuel (or a load waits there), each only with its cost
+  and a little more to spare. See "Measured" for how often it does.
+
+Two new cars for the Freight Train, approved by the owner to be built together (the original note):
 
 **The passenger / troop car.**
 

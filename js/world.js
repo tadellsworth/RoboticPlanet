@@ -6808,6 +6808,10 @@ function killBot(bot, quiet) {
   const boom = !quiet && (BOTS[bot.type].tanker || BOTS[bot.type].tankShip) && bot.carry && bot.carryN > 0 && typeof fuelBlast === 'function' ? Math.min(1, bot.carryN / BOTS[bot.type].carry) : -1;
   const load = boom >= 0 ? GOOD[bot.carry].name : '';
   if (boom >= 0 || BOTS[bot.type].sea) { bot.carry = null; bot.carryN = 0; } // a ship's load goes down with it
+  // A Freight Train's Tank Car with Crude or Fuel aboard blows up the same way (TRAIN_CARS); its goods still spill.
+  const wet = !quiet && BOTS[bot.type].rail && typeof trainLiquid === 'function' ? trainLiquid(bot) : null;
+  if (wet) { if (bot.carry === wet[0]) { const m = bot.mix ? Object.keys(bot.mix)[0] : null; bot.carry = m; bot.carryN = m ? bot.mix[m] : 0; if (m) delete bot.mix[m]; } else delete bot.mix[wet[0]]; }
+  if (BOTS[bot.type].rail && !quiet && typeof trainLost === 'function') trainLost(bot); // (its riders go down with it, below)
   // A Ferry sunk with bots aboard takes them down with it; anyone waiting for a ferry stops.
   if (BOTS[bot.type].air && typeof planeLost === 'function') planeLost(bot);
   if (BOTS[bot.type].craft && typeof craftLost === 'function') craftLost(bot); // (space: a Shuttle's promised load, a towed rock)
@@ -6837,6 +6841,11 @@ function killBot(bot, quiet) {
   if (boom >= 0) {
     postMsg(bot.owner, `A ${BOTS[bot.type].name} carrying ${load} exploded!`, Math.floor(bot.x), Math.floor(bot.y), 'bad');
     fuelBlast(bot.x, bot.y, 'tanker', boom, bot.owner);
+    return;
+  }
+  if (wet) {
+    postMsg(bot.owner, `A Freight Train's Tank Car carrying ${GOOD[wet[0]].name} exploded!`, Math.floor(bot.x), Math.floor(bot.y), 'bad');
+    fuelBlast(bot.x, bot.y, 'tankcar', Math.min(1, wet[1] / TRAIN_CARS.tank.hold), bot.owner);
     return;
   }
   // A Torch destroyed with fuel aboard goes up in a fireball that hurts anyone close, friend or foe.
@@ -7642,6 +7651,21 @@ function checkSave(o) {
       if (!til(R.px, R.py) || !til(R.dx, R.dy) || !til(R.tx, R.ty) || !['meet', 'go', 'man'].includes(R.ph) || !['t', 't0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
       if ((R.man != null && R.man !== 1) || (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why))) bad();
     }
+  }
+  // Train cars (sim.js "Train cars"): a train's cars and the one on order, a rider's ride, the rides.
+  if (o.trides != null) {
+    const id = (v) => Number.isSafeInteger(v) && v >= 0;
+    if (!Array.isArray(o.trides) || o.trides.length > 64 * o.players.length) bad();
+    for (const R of o.trides) {
+      if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.tr) || !id(R.a) || !id(R.b) || !Array.isArray(R.us) || R.us.length > 64 || !R.us.every(id)) bad();
+      if (!Number.isInteger(R.tx) || !Number.isInteger(R.ty) || R.tx < 0 || R.ty < 0 || R.tx >= o.W || R.ty >= o.H || !['meet', 'go'].includes(R.ph) || !['t0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
+      if (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why)) bad();
+    }
+  }
+  for (const u of o.bots) {
+    if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => (k === 'troop' || k === 'tank') && u.cars[k] === 1))) bad();
+    if (u.carOrder != null && !(obj(u.carOrder) && (u.carOrder.k === 'troop' || u.carOrder.k === 'tank') && Number.isFinite(u.carOrder.t))) bad();
+    if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();

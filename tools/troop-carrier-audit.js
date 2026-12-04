@@ -3,7 +3,7 @@
 // For each march (sendToRally from the garrisons, `rear`: the rivals' attacks, storms and pushes) it records when it set
 // off, how far it had to go, and when 60% of the squad still alive stood within 6 tiles of its flag; for each ride, what
 // rideOffer predicted (the walk, the ride), how long it took, how many rode, and whether it was let out short. Carriers
-// built and lost, riders lost, and the game's end.
+// built and lost, riders lost, and the game's end. And the Freight Trains' cars (TRAIN_CARS): fitted, rides, riders, liquid moved.
 // node tools/troop-carrier-audit.js MAP SEED SIZE ROUGH MINUTES [difficulty] [git-ref|-]
 //   e.g. node tools/troop-carrier-audit.js "Long haul" 11 3 2 60 warlord
 const { execFileSync } = require('node:child_process');
@@ -58,6 +58,10 @@ const game = new Function('sfx', source + `
     const cols = S.players.filter((P) => !isWild(P.id));
     return { shape, seed, size, rough, difficulty, winner: S.winner < 0 ? null : S.winner + 1, time: r1(S.time / 60),
       troop: cols.map((P) => ({ p: P.id + 1, built: (P.madeBots && P.madeBots.carrier) || 0, rides: P.stats.rides || 0, rode: P.stats.rode || 0, short: P.stats.tcShort || 0, lost: P.stats.tcLost || 0, ridersLost: P.stats.tcRiders || 0 })),
+      // (Train cars, TRAIN_CARS: cars fitted, Troop Car rides and who rode, Crude and Fuel moved by Tank Car.)
+      cars: cols.map((P) => { const ts = S.bots.filter((u) => !u.dead && u.owner === P.id && BOTS[u.type].rail); const st = P.stats;
+        return { p: P.id + 1, trains: ts.length, troop: ts.filter((u) => u.cars && u.cars.troop).length, tank: ts.filter((u) => u.cars && u.cars.tank).length,
+          rides: st.trRides || 0, army: st.trArmy || 0, workers: st.trWk || 0, carried: st.trRiders || 0, short: st.trShort || 0, lost: st.trLost || 0, ridersLost: st.trLostRiders || 0, liquid: st.tankMoved || 0 }; }),
       marches: marches.map(({ ids, ...m }) => m), rides };
   };
 `)(() => {});

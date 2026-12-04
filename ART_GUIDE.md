@@ -2112,6 +2112,25 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 49: Train cars, the Troop Car and the Tank Car (drawn in code for now; art wanted)
+
+The Freight Train's two cars (Dec 4 2026; README "Train cars", `TRAIN_CARS`): each takes a goods wagon's place in the
+train, so they must sit in the same 256×256 frame as `freight-wagon-flat` and `freight-wagon-hopper` (facing right, no
+shadow, coupler to coupler 8 of the frame's 10 units, 0.62 tiles apart along the track). The **Troop Car** always runs
+right behind the locomotive (wagon 1), the **Tank Car** last (wagon 4; an armored train's flak gun sits on top of it then).
+Today both are drawn in code (`drawTrainCar`, `trainCarAt` in `js/render.js`), flat shapes in a handful of colours.
+
+| Key | What | How it's drawn now |
+|---|---|---|
+| `freight-car-troop@0/@1` | A troop coach seen from above: a long dark olive (`#4a5240`) body with rounded ends on the wagon frame, a lighter curved roof with a team-colour band down its middle and two roof vents, a row of **six windows down each side** (dark glass), sliding doors in the middle of each side, end doors with a gangway bellows at each end. A troop car, not a passenger coach: rivets, stencilled unit numbers, a grab rail along the roof. | The body, roof and team band as rectangles; 12 windows, one lit amber (`#ffc861`) for every two riders aboard. |
+| `freight-car-troop-lit` | The window glass alone, lit amber, for the code to show 0 to 12 of them as riders board (or a mask, one window a step) | (in code) |
+| `freight-car-tank@0/@1` | A tank car seen from above: a silver-grey cylinder (`#a9b0b7`, lit along its top, shaded underneath) with rounded heads on a short frame, two dark hoops round it, a **dome with its hatch** in the middle ringed in team colour, a walkway and ladder at one end, an orange **hazard band** along the side, small "FLAMMABLE" diamonds. | The tank as a rounded rectangle with a gradient, hoops, the band, the dome and hatch as circles. |
+| `freight-car-tank-gauge` | Optional: a strip along the tank the code fills in the load's colour (Crude `#b08a6e`, Fuel `#ff5c8a`) as full as it is | A coloured bar as long as the tank is full. |
+
+**Night (to add with the art):** the Troop Car's lit windows should glow (`fxGlow`, scaled by `TOD.state.lights`), the Tank Car a red marker
+lamp at its tail. Art for morning, evening and night as usual. **Explosion:** a loaded Tank Car uses the fuel blast
+(`fx-fuel-blast`, bigger than a Tanker's, `BLAST.tankcar`); no new art needed.
+
 ### Batch 48: Container yards, the gantry crane and the boxes (drawn in code for now; art wanted)
 
 Containers, phase 1 (Dec 3 2026; README "Containers, phase 1", `docs/containers-design.md`): a **container yard** is an

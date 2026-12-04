@@ -2724,6 +2724,8 @@ const SHEET_KEYS = {
   'sh-found': ['p', 'Found a Port'],
   'sh-fout': ['o', 'Sail out of the Port'],
   'sh-tarmor': ['r', 'Armor this train'],
+  'sh-ttroop': ['p', 'Fit a Troop Car'],
+  'sh-ttank': ['k', 'Fit a Tank Car'],
   'sh-trackto': ['t', 'Lay track to another Rail Station'],
   'sh-cyard': ['y', 'Add a container yard'],
   'ar-attack': ['q', 'Attack'],
@@ -9931,6 +9933,9 @@ function botActivity(u) {
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
+  if (BOTS[u.type].rail && t && t.type === 'pass') return trainRideText(u) || 'On a ride'; // (a Troop Car's ride: TRAIN_CARS)
+  if (u.trr && !u.ferryWait) { const R = trideById(u.trr), a = R && getE(R.a); return `Walking to the ${a ? BDEFS[a.type].name : 'Rail Station'} to take the train`; }
+  if (u.ferryWait && u.ferryWait.car && BOTS[(getE(u.ferryWait.ferry) || {}).type]?.rail) return 'Riding the train';
   if (BOTS[u.type].air) { const b = getE(u.home); return `${planeStatus(u)[0].toUpperCase()}${planeStatus(u).slice(1)}` + (b && !b.dead ? ` (based at the Airfield ${dirText(getE(S.players[u.owner].lander) || b, b)} from the Command Base)` : ' (no Airfield yet)'); }
   const nm = (id) => { const b = getE(id); return b ? BDEFS[b.type].name : 'a building'; };
   if (recyclingNow(u)) return `Being taken apart at the Bot Foundry (${Math.max(1, Math.ceil(recycleTime(u.type) - t.t))} s)`;
@@ -10057,6 +10062,35 @@ function refreshTrainArmor(u) {
   hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + (ok ? '' : ' Not enough in storage yet.');
 }
 
+/** A Freight Train's cars in its panel (TRAIN_CARS): riders aboard the Troop Car, what the Tank Car holds. */
+function trainCarRows(u) {
+  let h = '';
+  if (u.cars.troop) h += `<div class="kv"><span>Troop Car</span><span>${ferryAboard(u).length} of ${TRAIN_CARS.troop.seats} seats taken</span></div>`;
+  if (u.cars.tank) { const L = trainLiquid(u); h += `<div class="kv"><span>Tank Car</span><span>${L ? goodTag(L[0], `${L[1]} of ${TRAIN_CARS.tank.hold} ${GOOD[L[0]].name}`) : `empty (holds ${TRAIN_CARS.tank.hold} Crude or Fuel)`}</span></div>`; }
+  return h;
+}
+
+/** The Cars section of one of your Freight Trains' panels: Fit a Troop Car (P), Fit a Tank Car (K), what each does, or that it has one. */
+function refreshTrainCars(u) {
+  const have = playerGoods(ME), C = TRAIN_CARS, o = u.carOrder, st = u.inside ? getE(u.inside) : null;
+  for (const [id, k, name] of [['sh-ttroop', 'troop', 'Troop Car'], ['sh-ttank', 'tank', 'Tank Car']]) {
+    const btn = $(id), on = !!(u.cars && u.cars[k]), ok = Object.keys(C[k].cost).every((g) => (have[g] || 0) >= C[k].cost[g]);
+    btn.hidden = on || (o && o.k === k);
+    btn.disabled = !ok || !!o;
+    const label = `Fit a ${name} (${costText(C[k].cost)})`;
+    if (btn.textContent !== label) btn.textContent = label;
+  }
+  const bits = [];
+  if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(C[o.k].fit - (o.t || 0)))}s to go.` : `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
+  if (u.cars && u.cars.troop) bits.push(`<b>Troop Car:</b> ${C.troop.seats} seats. Warbots and Workers going far take the train when it's clearly quicker: they walk to a station, it comes for them and takes them to the station nearest where they're going. It stops short of enemy guns and warbots and lets them out. A train lost with riders takes them with it.`);
+  else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(C.troop.cost)}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
+  if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${C.tank.hold} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings round it, and sends spare Crude and Fuel home. Destroyed with a load, it explodes.`);
+  else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(C.tank.cost)}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
+  bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.`);
+  const html = bits.join(' ');
+  if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
+}
+
 /** Does bot u run on a fuel tank, filled with Fuel (trucks, ships and planes), rather than a battery? */
 function tankOf(u) { const bt = BOTS[u.type]; return !!(bt.truck || bt.sea || bt.air); }
 
@@ -10101,6 +10135,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <p class="hint">It works on its own: your Army Groups take it for long marches when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier (they climb aboard, ${BOTS.carrier.seats} at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
@@ -10109,6 +10144,10 @@ function openBotSheet(u) {
       <div class="section-label">While it waits</div><div class="seg" id="sh-stance"><button data-v="fire">Fire at will</button><button data-v="hold">Hold fire</button></div>
       <p class="hint">It stays where you put it (beside the Foundry when it's new). <b>Fire at will</b>: it shells any enemy building that comes in reach of that spot, without moving. <b>Hold fire</b>: it fires only when you tell it to. After reloading it goes back to its target, or to its spot. With a mouse, select it and right-click a rival building to bombard it, or open ground to move it there.</p>` : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
+  for (const [id, k] of [['sh-ttroop', 'troop'], ['sh-ttank', 'tank']]) if ($(id)) $(id).onclick = () => act('trainCar', [u.id, k], (r) => {
+    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${k === 'troop' ? 'Troop' : 'Tank'} Car paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
+    refreshSheet();
+  });
   if ($('sh-tarmor')) $('sh-tarmor').onclick = () => act('trainArmor', [u.id], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('Armor paid for: the train finishes its run, stops at a Rail Station and the yard fits the plating and guns.', 'info'); }
     refreshSheet();
@@ -10781,6 +10820,7 @@ function refreshSheet() {
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
       (BOTS[u.type].siege ? `<div class="kv"><span>Shells</span><span>${u.rockets ?? ROCKET.mag} / ${ROCKET.mag}${!(u.rockets ?? ROCKET.mag) ? ` (haulers bring Ammo while it's dug in on your ground near a road; or it reloads ${ROCKET.ammo} Ammo at a garrison or storage)` : ''}</span></div><div class="kv"><span>Each shell</span><span>${ROCKET.damage} damage, ${ROCKET.damage * ROCKET.fortMul} to defences; one every ${ROCKET.cycle}s</span></div><div class="kv"><span>Reach</span><span>${ROCKET.min} to ${ROCKET.range} tiles</span></div>` : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
+      (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +
       (boxVeh(u) ? `<div class="kv"><span>Boxes aboard</span><span>${boxesAboard(u) ? `${boxesAboard(u)} of ${boxSlots(u)}` : u.carry ? 'none: loose goods' : `none (takes ${boxSlots(u)} from a yard)`}</span></div>` : '') +
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && u.task.type === 'hold');
@@ -10788,6 +10828,7 @@ function refreshSheet() {
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
+    if ($('sh-ttroop')) refreshTrainCars(u);
     if ($('sh-scorch')) refreshScorchButton(u);
     if ($('sh-recycle')) refreshRecycle(u);
   } else if (UI.sheetKind === 'move') {
@@ -11674,7 +11715,7 @@ function openAgSheet(g) {
   $('ag-size-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agSize', [q.id, q.size + 1], () => refreshAgSheet()); } };
   $('ag-up').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, -1], () => { refreshAgSheet(); refreshAgCards(); }); } };
   $('ag-down').onclick = () => { const q = G(); if (q) { sfx('click'); act('agPrio', [q.id, 1], () => { refreshAgSheet(); refreshAgCards(); }); } };
-  for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
+  for (const b of $('ag-rides').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agRide', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} rides Troop Carriers and trains with a Troop Car on long marches when that's quicker.` : `The ${q.name} always walks.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-reinfs').querySelectorAll('[data-v]')) b.onclick = () => { const q = G(); if (!q) return; sfx('click'); act('agReinf', [q.id, +b.dataset.v], () => { toast(+b.dataset.v ? `The ${q.name} takes new Gunships${S.space ? '' : ' (on a space map)'} and new warbots before your other groups.` : `The ${q.name} no longer asks for reinforcements first.`, 'info'); refreshAgSheet(); }); };
   for (const b of $('ag-orders').children) b.onclick = () => agOrderButton(G(), b.dataset.k);
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.onclick = () => {

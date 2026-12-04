@@ -1067,7 +1067,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations and give both a container yard.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard and couple on a Troop Car and a Tank Car.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1075,6 +1075,7 @@ const MISSIONS = [
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
       'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
+      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1087,8 +1088,9 @@ const MISSIONS = [
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
       P.stats.startBots = P.stats.bots;
-      L.stock.cement += 28; // (8 Cement and 6 Alloy of it for two container yards)
-      L.stock.alloy += 16;
+      L.stock.cement += 32; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars)
+      L.stock.alloy += 27;
+      L.stock.chip = (L.stock.chip || 0) + 4;
     },
     goals: [
       { kind: 'built', type: 'station', n: 1,
@@ -1119,6 +1121,11 @@ const MISSIONS = [
         count: (P, S) => S.buildings.reduce((n, b) => n + (!b.dead && b.owner === 0 && b.cy ? b.cyN || 0 : 0), 0),
         hint: 'Trains run the line: each load leaves a yard in boxes of 8. Tap a train for its <b>Boxes aboard</b>.',
         ui: '#sh-cy-status' },
+      // (Train cars, Dec 4 2026: a Troop Car and a Tank Car, coupled on at a station. TRAIN_CARS.)
+      { kind: 'cars', n: 2, text: 'Couple a Troop Car and a Tank Car to your trains', at: 'station',
+        count: (P, S) => ['troop', 'tank'].filter((k) => S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.cars && u.cars[k])).length,
+        hint: 'Tap a train → <b>Fit a Troop Car</b> (<kbd>P</kbd>), <b>Fit a Tank Car</b> (<kbd>K</kbd>). A station couples each on.',
+        ui: '#sh-ttroop, #sh-ttank' },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)

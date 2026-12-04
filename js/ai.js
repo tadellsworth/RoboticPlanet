@@ -460,6 +460,7 @@ function aiThink(p) {
   if (!lander || lander.owner !== p) return;
   aiAllyCmds(p); // (a teammate's commands: see allyCommand)
   aiArmorTrains(p);
+  aiTrainCars(p, lander); // (a Troop Car and a Tank Car on its line: TRAIN_CARS)
   if (S.town) aiTown(p, lander); // (Passenger Town: buildings to strip)
   if (S.walker) aiWalker(p, lvl); // (the Walking Factory: board it, hold it)
   if (S.dam) aiDam(p, lander); // (The Dam: guard its own, break a foe's)
@@ -6730,6 +6731,48 @@ function newLandAt(p, i, j, r) {
     n += S.owner[t] < 0 ? 4 : 2; // (every other tile each way: four tiles' worth)
   }
   return n;
+}
+
+/**
+ * Train cars for the rival (the owner's rule: the rival uses what the player has, and well; TRAIN_CARS). Once its line
+ * runs (P.rail, both stations up, a train on it), every AI_CARS.every s: a Troop Car on one of its trains (Normal and up,
+ * on a map where its line is long: AI_CARS.far tiles or more between the stations), so its Workers ride out to far sites
+ * and jobs and its marches and robots going to a far garrison ride when that's quicker (railRideOffer from workerRide,
+ * sendToRally, rideHome); and a Tank Car on another (the same one if it has only one) while AI_CARS.users or more of the
+ * buildings the far station serves burn or refine Crude or Fuel, or a load of Crude or Fuel waits there to go home. Each only with its cost and AI_CARS.spare to
+ * spare, one at a time.
+ */
+const AI_CARS = { every: 20, far: 20, users: 2, spare: { alloy: 3, chip: 2, cement: 6 } };
+function aiTrainCars(p, lander) {
+  const P = S.players[p], L = P.rail;
+  if (!L || S.difficulty === 'easy' || S.time < (P.carT || 0)) return;
+  P.carT = S.time + AI_CARS.every;
+  const a = getE(L.a), b = getE(L.b);
+  if (!a || !b || a.dead || b.dead || !a.built || !b.built || L.line.some((t) => !S.rail[t])) return;
+  const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail && trainAt(u, a)).sort((u, v) => u.id - v.id);
+  if (!trains.length || trains.some((u) => u.carOrder)) {
+    // (its robots on their way to a far garrison ride the train when that's quicker)
+    if (troopTrains(p).length) { const going = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && trainRider(u)); if (going.length >= 3) rideHome(p, going, 3); }
+    return;
+  }
+  const can = (k) => { const C = TRAIN_CARS[k].cost, sp = spendable(p); return Object.keys(C).every((g) => (sp[g] || 0) >= C[g] + (AI_CARS.spare[g] || 0)); };
+  const far = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= AI_CARS.far;
+  if (far && !trains.some((u) => u.cars && u.cars.troop)) {
+    const t = trains.find((u) => !(u.cars && u.cars.tank)) || trains[0];
+    if (can('troop')) { orderTrainCar(p, t, 'troop'); return; }
+  }
+  if (!trains.some((u) => u.cars && u.cars.tank)) {
+    const fs = b.home === b.id ? a : b; // (the far station: railPlan's)
+    // (Only where it will carry something: two or more of the buildings the far station serves burn or refine Crude or Fuel,
+    // or a load of either waits there. A Tank Car that carries nothing costs the line a wagon.)
+    const near = (c) => { const d = dist(c.x, c.y, fs.x, fs.y); return d <= STATION_REACH && d <= dist(c.x, c.y, lander.x, lander.y) - STATION_NEARER && (touching(c).includes(fs) || roadLinked(c, fs)); }; // (as railPlan picks the buildings a far station serves)
+    const users = S.buildings.filter((c) => !c.dead && c.owner === p && c.built && (BDEFS[c.type].charger || BDEFS[c.type].burner || (BDEFS[c.type].inp && BDEFS[c.type].inp.crude)) && near(c)).length;
+    if (users >= AI_CARS.users || keepSupply(fs, 'crude') + keepSupply(fs, 'fuel') >= RAIL_MIN_LOAD) {
+      const t = trains.find((u) => !(u.cars && u.cars.troop)) || trains[0];
+      if (can('tank')) { orderTrainCar(p, t, 'tank'); return; }
+    }
+  }
+  if (troopTrains(p).length) { const going = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && trainRider(u)); if (going.length >= 3) rideHome(p, going, 3); }
 }
 
 function aiArmorTrains(p) {

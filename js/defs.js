@@ -190,7 +190,7 @@ const BOTS = {
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
     desc: 'A truck pulling two trailers: 30 goods at once, several kinds in one trip, for bulk runs between your Command Base and far Depots (keeping a far Depot stocked with what the buildings round it need, filling supply orders, and bringing a far Depot\'s spare goods home). One does the work of about three Freight Trucks on a long asphalt run, on less Fuel. It only pays off on asphalt: on plain road it crawls. Slow to start and stop, it wears roads hard and holds up the traffic behind it.' },
   freight: { name: 'Freight Train', plural: 'Freight Trains', speed: WORKER_SPEED * 3.4, hp: 30, haul: true, rail: true, mixed: true, carry: 56, parts: 5, accel: 0.85, brake: 1.6,
-    desc: 'A locomotive and four wagons: 56 goods at once, several kinds in one trip, between Rail Stations on the same track, fast and with no traffic to wait for. It runs the line on its own: out with what the far station needs once that fills a good share of its wagons (sooner if the station runs low), home with the far station\'s spare goods. It never needs charging or Fuel. Order it at a Rail Station: its rail yard builds it from Alloy and Chips and it rolls out onto that station\'s track. Tap a train to have it armored: plating and two guns, a pulse cannon and a flak gun.' },
+    desc: 'A locomotive and four wagons: 56 goods at once, several kinds in one trip, between Rail Stations on the same track, fast and with no traffic to wait for. It runs the line on its own: out with what the far station needs once that fills a good share of its wagons (sooner if the station runs low), home with the far station\'s spare goods. It never needs charging or Fuel. Order it at a Rail Station: its rail yard builds it from Alloy and Chips and it rolls out onto that station\'s track. Tap a train to have it armored (plating and two guns, a pulse cannon and a flak gun), or to fit a Troop Car (24 seats for warbots and Workers) or a Tank Car (24 Crude or Fuel), each in place of a goods wagon.' },
   // Ships (naval maps only): they sail open water between Ports (passing under bridges), burning Fuel (SHIP_BURN).
   cargoship: { name: 'Container Ship', plural: 'Container Ships', speed: WORKER_SPEED * 2.4, hp: 30, haul: true, sea: true, carry: 40, parts: 5, accel: 0.5, brake: 1.0, naval: true,
     desc: 'Carries 40 goods at once between your Ports on the same water: supply orders at a Port are filled from the other Ports, and a far Port sends its spare goods home to the Port nearest your Command Base. It burns Fuel under way and fills up at a Port (each Port keeps a little Fuel for its ships). It puts to sea at the nearest Port when the Foundry finishes it.' },
@@ -295,8 +295,8 @@ const BOTS_OFF = new Set(['rocket']); // the Howitzer (BOTS.rocket)
  * KEEP_MAX of each.
  */
 /*
- * Liquids: Crude and Fuel only travel by Tanker (and Crude by pipeline, see PIPE_COST). Haulers, Freight
- * Trucks, Road Trains and Freight Trains can't carry them. When no Tanker can get to the goods (none
+ * Liquids: Crude and Fuel only travel by Tanker (and Crude by pipeline, see PIPE_COST), or in a Freight Train's Tank Car
+ * (TRAIN_CARS). Haulers, Freight Trucks, Road Trains and Freight Trains without one can't carry them. When no Tanker can get to the goods (none
  * left, or none on that road network), Haulers carry them one at a time, so nothing ever locks up.
  * Tankers do every liquid run, near or far; a production building's Crude or Fuel waits for a load of
  * TRUCK_MIN_LOAD (or until its output is nearly full).
@@ -315,6 +315,7 @@ const BLAST = {
   torch: { r0: 0.55, r1: 0.55, bot: 4, bld: 2 }, // a Torch going up with fuel aboard
   refinery: { r0: 1.5, r1: 0.9, bot: 6, bld: 5 },
   fueltank: { r0: 1, r1: 2.8, bot: 8, bld: 7 }, // a Fuel Tank: far bigger, full (empty, little more than its shell)
+  tankcar: { r0: 0.9, r1: 1.1, bot: 6, bld: 4 }, // a Freight Train's Tank Car (TRAIN_CARS.tank: 24 to a Tanker's 10)
   chain: [0.25, 0.7],
 };
 /*
@@ -821,6 +822,22 @@ const TRAIN_ARMOR = {
   takes: 0.6,   // the share of any damage it takes
   pulse: { range: 4.5, damage: 4, reload: 1.6 }, // (a Pulse Turret: 5 tiles, 5 a shot, every 1.3 s)
   flak: { range: 6, reload: 1.5 },               // one shell a time (a Flak Gun: 7 tiles, two every second)
+};
+/*
+ * Freight Train cars (the owner's design, Dec 1 2026; sim.js "Train cars"). Fitted like armor: ordered on a train's
+ * panel, paid from storage there and then, fitted at the next Rail Station it stops at (`fit` s). Each takes the place of
+ * one goods wagon (`share` goods off what the train carries: 56, 42 with one car, 28 with both); one of each to a train.
+ * troop: the Troop Car, `seats` army robots or Workers. They board and get off at Rail Stations, by the Troop Carrier's
+ *   rule (TROOP: `min` tiles of walk at least, the ride at most `ratio` of the walk and `gain` s quicker), the train
+ *   called off its freight runs for the ride (only one with nothing aboard); its own watch for danger (TROOP.look,
+ *   TROOP.foe): it stops short and lets them out. Riders go down with the train.
+ * tank: the Tank Car, `hold` Crude or Fuel (one at a time) between Rail Stations; pumped in and out (no handling time,
+ *   never boxed). Destroyed with a load, it blows up (BLAST.tankcar, chain reactions like a Tanker's).
+ */
+const TRAIN_CARS = {
+  share: 14,
+  troop: { cost: { alloy: 6, chip: 4 }, seats: 24, fit: 12 },
+  tank: { cost: { alloy: 5, cement: 4 }, hold: 24, fit: 12 },
 };
 const PLANE_BURN = 2.2, PLANE_FILL = { cargoplane: 20, bomber: 40, airship: 20 }, AIRFIELD_FUEL = 12, AIR_TYPICAL = 30;
 const PLANE_LOAD = 3, PLANE_GATHER = 45, AIR_DROP_FALL = 2.2;
@@ -1625,8 +1642,8 @@ const GOOD = {
   crystal: { name: 'Crystal', color: '#b98cff', desc: 'Tapped from crystal clusters. Makes Chips and turret ammo.' },
   alloy:   { name: 'Alloy',   color: '#8ec3e6', desc: 'Smelted metal for advanced buildings, chips and bots.' },
   chip:    { name: 'Chip',    color: '#c8f05a', desc: 'Bot brains. Needed for every new bot.' },
-  crude:   { name: 'Crude',   color: '#b08a6e', desc: 'Crude oil from an Oil Pump. A Refinery turns it into Fuel. A liquid: only Tankers and pipelines move it.' },
-  fuel:    { name: 'Fuel',    color: '#ff5c8a', desc: 'Energy for Fuel Stations, Generators and every truck. Grown at a Bio Farm or refined from Crude. A liquid: only Tankers move it.' },
+  crude:   { name: 'Crude',   color: '#b08a6e', desc: 'Crude oil from an Oil Pump. A Refinery turns it into Fuel. A liquid: Tankers, pipelines and a Freight Train\'s Tank Car move it.' },
+  fuel:    { name: 'Fuel',    color: '#ff5c8a', desc: 'Energy for Fuel Stations, Generators and every truck. Grown at a Bio Farm or refined from Crude. A liquid: Tankers, pipelines and a Freight Train\'s Tank Car move it.' },
   cement:  { name: 'Cement',  color: '#a9b4c2', desc: 'The main building material, made from Stone at a Cement Works (2 per Stone). Builds nearly everything and paves roads: 1 Cement for 5 tiles.' },
   asphalt: { name: 'Asphalt', color: '#6b7280', desc: 'Made from Crude and Cement. A Roadworks upgrades roads with it to asphalt, the fastest surface.' },
   ammo:    { name: 'Ammo',    color: '#e8c39e', desc: 'Made at an Ammo Plant. Warbots reload it in your Command Base and Outposts.' },

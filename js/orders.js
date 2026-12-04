@@ -587,6 +587,7 @@ const ORDERS = {
   deploy(p, uid) { const u = ownU(p, uid, 'crawler'); return u ? deployCrawler(u) : 'That Crawler is gone.'; },
   yardAdd(p, id) { const b = ownB(p, id); return b ? orderYard(p, b) : 'That building is gone.'; },
   trainArmor(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainArmor(p, u) : 'That train is gone.'; },
+  trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * A command for player p's computer ally `to` (-1: every one on its team): `kind` one of ALLY_KINDS, with a spot
    * (i, j) for Attack here and Defend this area (and for Attack, `tid`, an enemy building or robot tapped there), or
@@ -768,7 +769,7 @@ const ORDERS = {
   agBeh(p, gid, ret, rel, st) { const g = agById(gid); if (!g || g.owner !== p) return null; return agSetBeh(g, ret == null ? null : ret | 0, rel == null ? null : rel | 0, st == null ? null : String(st)); },
   /** Group gid's Reinforce: on (1), new Gunships from your Launch Pads join it (and new warbots fill it before your other groups); off (0). */
   /** Army Group gid's "Ride carriers": on (the default), its long marches ride Troop Carriers when that's quicker; off, it always walks. */
-  agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); } return true; },
+  agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); for (const R of (S.trides || []).slice()) if (R.g === g.id && R.ph === 'meet') trideEnd(R); } return true; },
   /** Troop Carrier cid drives to (i, j): loaded by hand, it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
   tcDrive(p, cid, i, j) { const c = ownU(p, cid, 'troop'); return c ? orderDrive(p, c, i | 0, j | 0) : 'That Troop Carrier is gone.'; },
   /** Troop Carrier cid goes home to its Barracks (anyone it carries by hand gets out first). '' or why not. */
