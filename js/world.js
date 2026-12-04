@@ -110,13 +110,24 @@ function generateMap(seed, W, H, cfg) {
   // islands between and a few islets, so the ways across are ships or long bridges. Land is kept at least
   // ISLE_GAP tiles from any other island's shore. Applied to the bottom half after the fields are
   // laid (anything left in the sea is cleared), then mirrored with the rest.
-  let isleCut = null;
+  let isleCut = null, seaRivers = null, seaHomeY = Infinity; // (Long Haul: Seas: the rivers, and the top of the home land's coast)
   if (SH.islands) {
     const bx0 = Math.floor(W / 2), by0 = H - 7, halfH = H - half;
     let isles;
-    const edgeD = (o, x, y) => (Math.sqrt(sq((x - o.x) / o.rx) + sq((y - o.y) / o.ry)) - 1) * Math.min(o.rx, o.ry);
+    const edgeD = (o, x, y) => o.home ? o.coast - y : (Math.sqrt(sq((x - o.x) / o.rx) + sq((y - o.y) / o.ry)) - 1) * Math.min(o.rx, o.ry);
     const irng = makeRng((seed ^ 0x1514) >>> 0);
-    if (quad) {
+    if (SH.seas) {
+      // Long Haul: Seas: the home land fills the end of the planet below a wobbling coast (`home`: land below it), a
+      // deep sea runs across the middle, and two rich islands stand side by side in it on the middle line (the left
+      // one's bottom half and the right one's are laid here, and the half turn lays each one's other half from its
+      // twin's). Two rivers run inland from the coast toward the base (seaRivers, cut in isleCut), so ships reach in.
+      const coast = H - Math.round(clamp(H * 0.215, 18, 44));
+      const rx = clamp(W * 0.17, 5, 18), ry = clamp(H * 0.12, 7, 30), ix = W * 0.25;
+      seaHomeY = coast - 2;
+      isles = [{ home: true, coast }, { x: ix, y: ccy, rx, ry }, { x: W - 1 - ix, y: ccy, rx, ry }];
+      const bx0s = Math.floor(W / 2), by0s = H - 7;
+      seaRivers = [-1, 1].map((k) => ({ x0: bx0s + k * W * 0.36, y0: coast - 3, x1: bx0s + k * Math.max(14, W * 0.27), y1: by0s - 5, ph: irng() * 6.283 }));
+    } else if (quad) {
       // Four Isles: a home island in each corner quarter, a rich island in the middle, and (where there's room for
       // the sea round it) an islet on the line between each pair of neighbours. Only the bottom-left quarter is
       // cut (it holds the islet below the middle and its twin to the left); the turn lays it on the others.
@@ -198,7 +209,7 @@ function generateMap(seed, W, H, cfg) {
     }
     // Sky islands keep their canyons narrow (short Viaducts); Islands keep a wider sea.
     const gapMin = (SH.sky ? SKY_GAP : ISLE_GAP) + 1.5;
-    const out = (o, i, j) => (Math.sqrt(sq((i - o.x) / o.rx) + sq((j - o.y) / o.ry)) - 1) * Math.min(o.rx, o.ry);
+    const out = (o, i, j) => o.home ? o.coast + (fbm(i / 9, o.coast / 9, sO + 3, 2) - 0.5) * 7 - j : (Math.sqrt(sq((i - o.x) / o.rx) + sq((j - o.y) / o.ry)) - 1) * Math.min(o.rx, o.ry);
     isleCut = () => {
       for (let j = half; j < H; j++) for (let i = 0; i < W; i++) {
         if (!canon(i, j)) continue;
@@ -208,6 +219,17 @@ function generateMap(seed, W, H, cfg) {
         const land = best <= 0 && isles.every((o, n) => n === k || out(o, i, j) >= gapMin); // + the most a shore wobbles out
         if (!land) { terrain[t] = T_WATER; res[t] = R_NONE; fert[t] = 0; }
         else if (terrain[t] === T_WATER) terrain[t] = T_GROUND;
+      }
+      // Long Haul: Seas: the rivers, about three tiles wide, from the sea up to a few tiles short of the base, winding a little.
+      if (seaRivers) for (const r of seaRivers) {
+        for (let j = Math.floor(r.y0); j <= Math.ceil(r.y1); j++) {
+          const f = clamp((j - r.y0) / (r.y1 - r.y0), 0, 1), xc = r.x0 + (r.x1 - r.x0) * (1 - sq(1 - f)) + dsin(f * 4.4 + r.ph) * 1.6;
+          for (let i = Math.floor(xc - 2); i <= Math.ceil(xc + 2); i++) {
+            if (i < 1 || i > W - 2 || j < half || j > H - 2 || Math.abs(i - xc) > 1.25) continue;
+            const t = id(i, j);
+            terrain[t] = T_WATER; res[t] = R_NONE; fert[t] = 0;
+          }
+        }
       }
       // Specks of land the wobble cut off from their island go under.
       const lab = new Int32Array(N).fill(-1);
@@ -361,9 +383,12 @@ function generateMap(seed, W, H, cfg) {
     const f = m.rc + 4.5;
     field(m.ox + m.dx * f - m.dy * 3.2, m.oy + m.dy * f + m.dx * 3.2, 1.1, R_OIL, 0.9, true);
   } else {
-    field(...beyond(8 + jit(), -11 + jit()), 1.6, R_ORE, 0.8 * stampDens, true);
-    field(...beyond(-9 + jit(), -10 + jit()), 1.5, R_CRYSTAL, 0.8 * stampDens, true);
+    // (Long Haul: Seas: these are a thin home land's only fields past the starter ones: a little bigger, for the crossing.)
+    field(...beyond(8 + jit(), -11 + jit()), SH.seas ? 2.1 : 1.6, R_ORE, 0.8 * stampDens, true);
+    field(...beyond(-9 + jit(), -10 + jit()), SH.seas ? 2.4 : 1.5, R_CRYSTAL, 0.8 * stampDens, true);
     field(...beyond(1 + jit(), -13), 1.1, R_OIL, 0.9, true);
+    // (Long Haul: Seas: Fiber for its Smelters while the crossing gets going: the thin home land's Ore is little use without.)
+    if (SH.seas) { field(bx - 5 + jit(), by - 15, 2.6, R_STALK, 0.8 * stampDens, true); field(bx + 5 + jit(), by - 16, 2.6, R_STALK, 0.8 * stampDens, true); }
   }
   // Contested fields near the middle (mirrored, so there is one on each side) and an oil field
   // right in the centre that both sides want.
@@ -387,6 +412,16 @@ function generateMap(seed, W, H, cfg) {
     out(0.45, hw * 0.3, 1.6, R_BOULDER, 0.8);
     out(0.5, hw * 0.8, 1.1, R_OIL, 0.9);
     out(0.6, hw * 0.45, 1.6, R_ORE, 0.85);
+  } else if (SH.seas && np === 2) {
+    // Long Haul: Seas: the richest fields on the two islands (laid on each one's bottom half; the half turn lays its
+    // twin's on the other half), an oil seep on each, and none in the sea between.
+    const lx = W * 0.25, rx2 = W - 1 - lx, d = clamp(H * 0.12, 7, 30);
+    field(lx - 2.5, half + d * 0.3, 1.8, R_ORE, 0.85, true);
+    field(lx + 2.5, half + d * 0.62, 1.6, R_CRYSTAL, 0.85, true);
+    field(lx - 1, half + 1.5, 1.1, R_OIL, 0.9, true);
+    field(rx2 + 2.5, half + d * 0.3, 1.6, R_CRYSTAL, 0.85, true);
+    field(rx2 - 2, half + d * 0.62, 1.8, R_ORE, 0.85, true);
+    field(rx2 + 1, half + 1.5, 1.6, R_BOULDER, 0.8, true);
   } else if (np === 2) {
     field(Math.floor(W / 2) - 6, half + 3, 1.7, R_ORE, 0.85, true);
     field(Math.floor(W / 2) + 5, half + 2, 1.4, R_CRYSTAL, 0.85, true);
@@ -417,6 +452,8 @@ function generateMap(seed, W, H, cfg) {
       const [x, y] = np === 2 ? [2 + rng() * (W - 5), half + 1 + rng() * (H - half - 3)] : canonPoint(rng, 3);
       if (terrain[id(Math.floor(x), Math.floor(y))] !== T_GROUND) continue;
       if (nearHome(x, y, 8)) continue;
+      // (Long Haul: Seas: the home land is thin: Ore, Crystal and oil only out on the islands.)
+      if (SH.seas && y >= seaHomeY && (f.type === R_ORE || f.type === R_CRYSTAL || f.type === R_OIL)) continue;
       if (fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + f.r + gap))) continue;
       field(x, y, f.r, f.type, f.fill, false);
       break;
@@ -1766,7 +1803,8 @@ function generateMap(seed, W, H, cfg) {
     const rich = RICH_TYPES.includes(res[t]) ? 1 + FRONTIER_RICH * clamp((d - RICH_FROM) / reach, 0, 1) : 1;
     const canyonRich = SH.grandCanyon && elev[t] === 0 && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
     // (Long haul's Ore and Crystal hold SH.haulRich times as much: the economy audit of Nov 26 2026)
-    const haulRich = SH.haulRich && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? SH.haulRich : 1;
+    // (Long Haul: Seas: only out on the islands; the home land is thin.)
+    const haulRich = SH.haulRich && (res[t] === R_ORE || res[t] === R_CRYSTAL) && !(j >= seaHomeY || j <= H - 1 - seaHomeY) ? SH.haulRich : 1;
     amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich), 1, 255);
   }
   const grow = new Float32Array(N).fill(1);
@@ -3668,6 +3706,18 @@ function playerCount(mode, shape, want) { return mode === 'versus' ? snapPlayers
 function mapSizeForPlayers(size, players) {
   return size === PLANETARY_SIZE && players > 2 ? IMMENSE_SIZE : size;
 }
+/** A map type's smallest size (SHAPE_PRESETS minSize: Long Haul: Seas is Large or bigger): a smaller size asked for plays as that. */
+function shapeSize(shape, size) { const sh = SHAPE_PRESETS[shape || 0] || {}; return Math.max(size, sh.minSize || 0); }
+
+/**
+ * The deep sea (SHAPE_PRESETS seas: Long Haul: Seas): open water DEEP_SEA tiles or more from any land. No bridge, track
+ * or Maglev pylon goes there (canRoad, railBlocked, magSpotWhy), so the sea is crossed by ship and by air; rivers and the
+ * shallows by the shore bridge as anywhere.
+ */
+function deepSea(t) {
+  if (!S || !S.settings || S.terrain[t] !== T_WATER || !(SHAPE_PRESETS[S.settings.shape || 0] || {}).seas) return false;
+  return shoreDist()[t] >= DEEP_SEA;
+}
 
 /**
  * Is this a four-quarter map: Crossroads for three or four players (one corner quarter each; three
@@ -3691,7 +3741,7 @@ function mapDims(st) {
   return d;
 }
 function mapDims0(st) {
-  const size = mapSizeForPlayers(st.size, st.players);
+  const size = shapeSize(st.shape, mapSizeForPlayers(st.size, st.players));
   const sz = SIZE_PRESETS[size], sh = SHAPE_PRESETS[st.shape || 0];
   // Crossroads for three or four: a square map in four quarters, 80% more ground than for two.
   if (quadMap(st)) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.8) / 2); return { W: side, H: side }; }
@@ -3844,7 +3894,7 @@ function newGame(opts) {
   // Free-for-all: three players (you and two rivals) on the map shapes that have room for three, or
   // four (you and three rivals) on Crossroads.
   settings.players = playerCount(mode, settings.shape, opts.players);
-  settings.size = mapSizeForPlayers(settings.size, settings.players);
+  settings.size = shapeSize(settings.shape, mapSizeForPlayers(settings.size, settings.players)); // (Long Haul: Seas: Large or bigger)
   settings.nuke = !!opts.nuke;
   settings.mega = opts.mega !== false; // Megastructures (on unless the setup turned them off: megaOn)
   if (opts.greenWin && opts.mode === 'colony' && !opts.mission) settings.greenWin = true; // (Terraforming stage 5: the Colony goal Made ready, GREEN.goal; set only when on, so older games and saves read as before)
@@ -4036,7 +4086,7 @@ function homeFieldFloor(bases, st, pre, preAmt) {
     if (bases.some((b) => b && dist2(i, j, b.x, b.y) <= 3.9 * 3.9)) return false; // (the landing zone)
     return !(S.town && townIn(i, j)) && !(S.walker && walkerYard(i, j));
   };
-  const amtOf = (r) => clamp(Math.round(RES[r].amount * (RESOURCE_PRESETS[st.rich ?? DEFAULT_RICH] || RESOURCE_PRESETS[DEFAULT_RICH]).amount * (sh.haulRich || 1)), 1, 255);
+  const amtOf = (r) => clamp(Math.round(RES[r].amount * (RESOURCE_PRESETS[st.rich ?? DEFAULT_RICH] || RESOURCE_PRESETS[DEFAULT_RICH]).amount * (sh.seas ? 1 : sh.haulRich || 1)), 1, 255); // (Long Haul: Seas: the home land's are plain)
   const homes = np === 3 ? bases.slice(0, 3) : [bases[0]];
   for (const b of homes) {
     if (!b) continue;
@@ -5496,6 +5546,7 @@ function canRoad(owner, i, j) {
   const t = tIdx(i, j);
   if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t]) || liftWreckAt(t)) return false;
   if (voidTile(t)) return false; // (the void of The Ring: no road, bridge or tunnel)
+  if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
   if (S.grave && graveCoreAt(t)) return false; // (the Arbiter's relay: The Graveyard)
   if (orbTile(t)) return false; // (a drawbridge's strip carries its own road while it is down: orbFlip)
@@ -6551,7 +6602,7 @@ function routeSearch(owner, kind, seeds, goal, have) {
     if (rail) return !railBlocked(owner, t, true);
     const i = t % W, j = (t / W) | 0;
     if (canRoad(owner, i, j)) return true;
-    return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0;
+    return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t);
   };
   const weight = (t) => {
     if (mine(t)) return ROUTE_OWN;
@@ -7949,6 +8000,7 @@ function railBlocks() {
 function railBlocked(owner, t, resOk) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
+  if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
   const via = S.bAt[t] ? getE(S.bAt[t]) : null;
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';

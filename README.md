@@ -2681,6 +2681,34 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   enemy building there, and once a rival's army is nearly gone (the weakest one, in a free-for-all) it lands by that
   rival's Command Base; warbots stranded across the water out of Ammo don't stop its Foundry, as unarmed ones at home
   do). Specks of land under 8 tiles go under.
+  **Long Haul: Seas** (`seas`, two players, `minSize` Large: a smaller size asked for plays as Large, `shapeSize`; 1.05 ×
+  1.75 the size's tiles, 53×122 at Large) is Long haul with a deep sea across its middle (the owner's design, Nov 28 2026).
+  Each colony's home land fills its end of the planet below a wobbling coast (about a fifth of the planet's length);
+  two rivers about three tiles wide run inland from the coast to a few tiles short of the base (`seaRivers`), so ships
+  reach a Port on a river bank near home. Two islands stand side by side on the middle line (about a third of the width
+  each, a narrow strait between), each with a rich Ore field, a rich Crystal field and an oil seep or a boulder field
+  laid on it, and the scattered Ore, Crystal and oil fields all go to the islands; the home land keeps its starter fields,
+  one further Ore and Crystal field each (bigger than elsewhere: radius 2.1 and 2.4), two stalk groves, Stone and Fiber. `haulRich` (1.5) applies to
+  Ore and Crystal off the home land only. Measured over seeds 3, 7, 11, 21 and 25 at Large, Normal resources: within 40
+  tiles of a base 179 to 266 Ore and 125 to 164 Crystal at home (Islands at Medium: 233 to 377 and 117 to 230), against
+  some 1,500 to 1,900 Ore and 600 to 700 Crystal on each island: enough at home for the first Port (8 Cement, 3 Alloy),
+  the founding kit (12 Cement, 4 Alloy), a Ferry (4 parts) and the first twenty or so warbots, not for a war. The Trade
+  Posts stand on the islands. **The deep sea** (`deepSea`: water `DEEP_SEA` (3) tiles or more from land) takes no road,
+  bridge, track (`railBlocked`) or Maglev pylon (`magSpotWhy` skips it, so a line spans at most two pylons' worth);
+  rivers and the shallows by the shore bridge as anywhere. Ferries, Container and Tanker Ships, Cargo Planes, Airships and
+  Mass Drivers cross as on any naval map. **The rival** (`aiSeas`): its first Port counts as its first crossing
+  (`firstFerry`), it orders a Ferry there as soon as the Port stands, and the Ferry founds a Port on an island
+  (`orderFoundPort`) on the free shore spot with the most Ore and Crystal (Crystal ×1.5) and oil within 7 tiles, nearer its
+  home Port the better, clear of enemy guns, land and warbots, once it has the kit and a little over; meanwhile that Port
+  goes High and the Bot Foundry rests (`P.seaKit`); a kit still short after 150 s is called off. The island Port gets a
+  ferry line to a home Port with none (a second Port goes up at home for a second line), supply orders (`AI_SEAS.keep`:
+  16 Cement, 8 Fiber, 6 Alloy, 6 Ammo) and four Workers based there (`keepWk`, as at a far Depot); island buildings get
+  their roads to that Port (`aiSeaRoute`), and its gatherers count as near home in `aiSearchSpot`. A second island Port,
+  on the other island, from 15 minutes. One Ferry keeps the line; landings use the others, and only once an island Port
+  stands, and until 15 minutes (`AI_SEAS.land`) only onto the islands (an early landing on a rival's thin home ended
+  games at 11 minutes, before either had crossed). Ore or Crystal counts as short only while some lies free on ground it can
+  reach (an Outpost every 40 seconds on spent home land only burnt its Cement), and it lays no railway (`aiRailHaul`) and
+  no bridge (`aiBridge`) there. A home Port lost is put up again first.
   On Islands and Sky islands each home island (or mesa) is topped up to `HOME_STONE` (300) Stone with a boulder field
   near the base, since Cement comes from Stone alone and every crossing costs Cement; on Sky islands boulders also
   get `SKY_RES_MUL` like the other mesa deposits.

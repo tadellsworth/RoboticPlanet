@@ -558,7 +558,7 @@ function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on 
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
 const menuSizePlayers = () => UI.menu.mode !== 'versus' && !UI.menu.shapeRnd ? minPlayers(UI.menu.shape || 0) : menuPlayers();
-const menuSize = () => mapSizeForPlayers(UI.menu.size[UI.menu.mode] ?? DEFAULT_SIZE[UI.menu.mode], menuSizePlayers());
+const menuSize = () => shapeSize(UI.menu.shapeRnd ? 0 : UI.menu.shape || 0, mapSizeForPlayers(UI.menu.size[UI.menu.mode] ?? DEFAULT_SIZE[UI.menu.mode], menuSizePlayers())); // (a map type's smallest size: Long Haul: Seas is Large or bigger)
 
 const menuStyle = () => Math.min(PERSONALITY_ORDER.length, UI.menu.style || 0);
 /**
@@ -1062,9 +1062,10 @@ function sizeInfoLines() {
 function syncSizeChoices(el, shape, players, random) {
   for (const button of el.children) {
     const size = +button.dataset.v, preset = SIZE_PRESETS[size];
-    button.disabled = mapSizeForPlayers(size, players) !== size;
+    const small = !random && shapeSize(shape, size) !== size; // (Long Haul: Seas: Large or bigger)
+    button.disabled = mapSizeForPlayers(size, players) !== size || small;
     if (button.disabled) {
-      button.dataset.info = button.title = 'Planetary supports up to two colonies.';
+      button.dataset.info = button.title = small ? `${SHAPE_PRESETS[shape].name} is ${SIZE_PRESETS[SHAPE_PRESETS[shape].minSize].name} or bigger.` : 'Planetary supports up to two colonies.';
       continue;
     }
     button.title = '';
@@ -7172,7 +7173,7 @@ function draftEmpty() { return !UI.draft || (!UI.draft.add.length && !UI.draft.d
 /** A bridge sketched out past the border: water touching a tile already in the sketch. */
 function draftBridge(t) {
   const d = UI.draft;
-  return bridgeable(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && bridgeable(u));
+  return bridgeable(t) && !deepSea(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && bridgeable(u));
 }
 
 /** What a wall line puts on tile t: a Gate on a road or track (or a planned one), a Wall anywhere else. */

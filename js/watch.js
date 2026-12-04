@@ -93,7 +93,7 @@ function watchCount(w, shape) {
   return playerCount('versus', shape === undefined ? w.shape : shape, w.n);
 }
 /** Two against two (Teams, with four colonies)? */
-const watchSize = (w, n = watchCount(w)) => mapSizeForPlayers(w.size ?? DEFAULT_SIZE.versus, n);
+const watchSize = (w, n = watchCount(w)) => shapeSize(w.shapeRnd ? 0 : w.shape || 0, mapSizeForPlayers(w.size ?? DEFAULT_SIZE.versus, n)); // (a map type's smallest size: shapeSize)
 const watchTeams = (w, n = watchCount(w)) => !!w.teams && n === 4;
 /** The map type is the Hollow (no Uplinks there; it has its own look and Murmur). */
 const watchHollow = (w) => !w.shapeRnd && noSkyShape(w.shape); // (the Hollow, or Hollowgate's caves)

@@ -521,18 +521,20 @@ function aiThink(p) {
   const canStaffMore = staffed + Math.max(3, Math.round(workers * 0.2)) <= workers;
   // Resources are in separate fields: when one kind runs short inside our land, expanding toward
   // more of it comes before anything else.
-  const inLand = {};
+  const inLand = {}, seas = seasOn(), seaFree = {};
   let crGround = 0, homeOre = 0;
   for (let t = 0; t < S.W * S.H; t++) {
     const r = S.res[t];
     if (!r) continue;
     if (seaCrossing && r === R_ORE && S.amt[t] && S.zone[t] === hz && (S.owner[t] < 0 || S.owner[t] === p)) homeOre++;
+    if (seas && (r === R_ORE || r === R_CRYSTAL) && S.amt[t] && S.owner[t] < 0 && S.zone[t] === hz) seaFree[r] = (seaFree[r] || 0) + 1;
     if (S.owner[t] !== p) continue;
     inLand[r] = (inLand[r] || 0) + 1;
     if (r === R_CRYSTAL && !hotFor(p, t)) crGround += S.amt[t];
   }
   // At most the six deposits the usual three Mines need, even with all the home island Ore in reach.
-  const firstFerry = seaCrossing && homeOre <= 3 * 2;
+  // (Long Haul: Seas: the home land is thin by design and the islands are the economy: the crossing comes first from the start.)
+  const firstFerry = seaCrossing && (homeOre <= 3 * 2 || seasOn());
   // Crystal is judged by how long what's left would last at the rate the Chip Fabs burn it (see AI_CRYSTAL_MINS), not
   // only by the clusters left: counted by tiles, it ran short only once the last three were all that was left, too late
   // to expand or trade for more, and the army stopped for good while Alloy piled up. It runs low (crLow) when it's short,
@@ -560,6 +562,9 @@ function aiThink(p) {
   // (Hollowgate: a colony starting on the surface counts its Ore and Crystal short unless it holds a good deal of them, a starter field is not enough: the caves hold the rest, and it goes in early.)
   const caveOut = !!S.caves && !aiNoCrops(p);
   P.short = [gatherRes('harvester'), R_BOULDER, R_ORE, R_CRYSTAL].filter((r) => (inLand[r] || 0) < (r === R_BOULDER ? 6 : caveOut && (r === R_ORE || r === R_CRYSTAL) ? AI_CAVE_OUT_ORE : 4) || (r === R_CRYSTAL && crShort && crNear) || (r === R_ORE && oreLow && noMine));
+  // (Long Haul: Seas: Ore or Crystal counts as short only while there is some no-one holds on ground it can reach: its thin
+  // home land soon has none, and an Outpost every 40 seconds there only spent the Cement and Fiber its crossing needs.)
+  if (seas) P.short = P.short.filter((r) => (r !== R_ORE && r !== R_CRYSTAL) || seaFree[r] > 0);
   const stoneLow = (inLand[R_BOULDER] || 0) < 10;
   const quarrying = me.some((b) => b.type === 'quarry'); // a Quarry always has Stone to cut or dig (see BDEFS.quarry.bedrock)
   // While boulders run low, keep enough Cement for the Outpost that reaches new ones.
@@ -1102,6 +1107,7 @@ function aiThink(p) {
     const cap = AI_CAPS[b.type];
     if (!cap || !b.built || b.feeRest) continue; // (resting for a seized megastructure's fee: below)
     if (forBridge && (b.type === 'armory' || b.type === 'fab')) { if (!b.paused) setPaused(b, true); continue; }
+    if (b.type === 'armory' && S.time - (P.seaKit ?? -999) < 5 && (stockNow.ammo || 0) >= 4) { if (!b.paused) setPaused(b, true); continue; } // (Long Haul: Seas: the founding kit's Alloy first, aiSeas)
     // (Saving for a railway, aiRail, with the army it wants (P.railRest, the Foundry resting for it): the Ammo Plant and
     // Chip Fab rest too while there is a little of what they make.)
     if (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time) && ((b.type === 'armory' && (stockNow.ammo || 0) >= AI_RAIL_HAUL.ammo) || (b.type === 'fab' && (stockNow.chip || 0) >= AI_RAIL_HAUL.chip))) { if (!b.paused) setPaused(b, true); continue; }
@@ -1295,7 +1301,8 @@ function aiThink(p) {
     // pile up, unless workers are badly short.
     // (Not while the army is well behind: warbots come first.)
     // Saving for a bridge to the enemy's island too: until it's built the army can't reach anyone.
-    const bridging = P.bridgeWant > 0 && S.time - P.bridgeWant < 30;
+    // (Long Haul: Seas: a Ferry at home waiting to load the kit to found a Port on an island, P.seaKit: aiSeas.)
+    const bridging = (P.bridgeWant > 0 && S.time - P.bridgeWant < 30) || S.time - (P.seaKit ?? -999) < 5;
     // A Tycoon rests it for missiles even with a small army (as long as a few warbots stand guard). The others only
     // while the army isn't well behind and the colony has the workers and the Haulers its buildings call for: with the
     // army alone to go by it stood off for missiles up to two fifths of a war while buildings stood empty. (An Easy
@@ -1496,6 +1503,7 @@ function aiThink(p) {
   if (S.mode !== 'colony' && navalMap()) {
     const portRoom = firstFerry && !counts.port && aiSiteCount(p) <= maxSites;
     aiNaval(p, me, kinds, lvl, lander, !few && (sites < maxSites || portRoom), firstFerry);
+    if (seasOn()) aiSeas(p, me, lvl, lander); // (Long Haul: Seas: Ports founded on the islands, ferry lines and shipping to them)
   }
 
   // 4d) A gap with no crossing on foot (The Ring, Sky islands): Cargo Planes fly warbots over it.
@@ -1974,7 +1982,8 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
   // Ships are built at the Port nearest home (its shipyard).
   const yard = ports.filter((b) => b.built).sort((a, b) => dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y))[0];
-  const ferries = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry), ferry = ferries[0];
+  // (Long Haul: Seas: the first Ferry keeps to its ferry line to the islands and its founding (aiSeas); landings take the others.)
+  const ferries = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry).slice(seasOn() ? 1 : 0), ferry = ferries[0];
   if (!ferry && yard && army >= lvl.threshold && !(yard.yard && yard.yard.ferry > 0) && !botBanned(p, 'ferry')) {
     orderAtYard(yard, 'ferry', 1);
     if (firstFerry) yard.prio = 'high';
@@ -1993,8 +2002,13 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
     // for half an hour.)
     if (!S.bots.some((u) => !u.dead && u.owner === p && u.type === 'cargoship') && !(yard.yard && (yard.yard.cargoship > 0 || yard.yard.ferry > 0))) orderAtYard(yard, 'cargoship', 1);
   }
+  // (Long Haul: Seas: the Ferry founds a Port on an island first (aiSeas); landings only once one stands, and until
+  // AI_SEAS.land s only on the islands, to contest them: an early landing at a rival's home on its thin land ended
+  // games at 11 minutes, before either colony had crossed.)
+  const isleOnly = seasOn() && S.time < AI_SEAS.land;
+  if (isleOnly && !aiSeaPorts(p).length) return;
   // Medium and up, against a rival across the water: a band that gathers on a beach first (aiBeach).
-  if (S.difficulty !== 'easy' && aiBeach(p, lvl, army, ferries, yard)) return;
+  if (S.difficulty !== 'easy' && !isleOnly && aiBeach(p, lvl, army, ferries, yard)) return;
   if (!ferry || ferry.landing || !ferry.inside || S.time < lvl.grace || S.time - (P.lastLanding || -999) < 150) return;
   const port = getE(ferry.inside);
   if (!port || !BDEFS[port.type].port) return;
@@ -2013,6 +2027,8 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
     if (n < wa) { wa = n; weak = o; }
   }
   if (weak >= 0) targets = [getE(S.players[weak].lander)];
+  if (isleOnly) targets = targets.filter((b) => seaIsleTile(tIdx(b.x, b.y)));
+  if (!targets.length) return;
   const guard = (i, j) => targets.reduce((n, b) => n + (dist2(b.x, b.y, i, j) <= 36 ? (aiDefReach(b) ? 3 : 0) + (b.garrison ? b.garrison.length : 0) : 0), 0);
   let best = null, bs = Infinity;
   for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) {
@@ -2164,6 +2180,136 @@ function aiBeach(p, lvl, army, ferries, yard) {
     return true;
   }
   return false;
+}
+
+/**
+ * Long Haul: Seas (seasOn): its home land is thin and the riches are on the two islands across the deep sea, so a rival
+ * crosses for them by Port. Once its first Port stands (aiNaval) it orders a Ferry there at once (not waiting for an
+ * army, as a landing's does), and the Ferry founds a Port on an island shore (orderFoundPort: the kit and up to four
+ * Workers): the free shore spot with the most Ore and Crystal round it (Crystal counting more, AI_SEAS.cr), nearer its
+ * home Port the better, not under enemy guns, by no rival's land and clear of its warbots. A ferry line joins the island
+ * Port to a home Port of its own that has none (a Port has one line: for a second island Port a second Port goes up at
+ * home), so Workers and warbots go across as part of their routes, and the island Port keeps supply orders (`keep`) that
+ * the Container Ship (aiNaval) fills; what its Mines dig goes home by ship. A second island Port, on the other island,
+ * from AI_SEAS.second s (both are contested). It keeps a Ferry for each line and one more for landings, up to
+ * AI_SEAS.ferries. A Port it founded that is lost is founded again after AI_SEAS.gap s.
+ */
+const AI_SEAS = { crew: 4, far: 6, land: 900, kitWait: 300, second: 900, gap: 60, reach: 7, cr: 1.5, foe: 7, ferries: 3, keep: { cement: 16, fiber: 8, alloy: 6, ammo: 6 } };
+/** The island Port of `ports` (aiSeaPorts) on the same ground as building b, the nearest, or null. */
+function aiSeaPortFor(b, ports) {
+  const wz = walkZones(), z = wz[tIdx(b.x, b.y)];
+  let best = null, bd = Infinity;
+  for (const q of ports) { const d = dist2(q.x, q.y, b.x, b.y); if (wz[tIdx(q.x, q.y)] === z && d < bd) { bd = d; best = q; } }
+  return best;
+}
+/** Is building b joined by road to island Port `port`? */
+function aiSeaLinked(b, port) { const pn = buildingNets(port); return buildingNets(b).some((c) => pn.indexOf(c) >= 0); }
+/** The road (as roadRouteTo gives it) from building b to island Port `port`: Long Haul: Seas, where no road from home reaches. */
+function aiSeaRoute(p, b, port) {
+  if (aiSeaLinked(b, port)) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
+  const net = roadNet(p), pn = buildingNets(port), next = new Uint8Array(S.W * S.H), st = tIdx(port.x, port.y);
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(port.x + di, port.y + dj)) { const u = tIdx(port.x + di, port.y + dj); if (canStep(st, u)) next[u] = 1; }
+  const res = roadSearch(p, roadSides(p, b.x, b.y), (t) => (net.comp[t] >= 0 && pn.indexOf(net.comp[t]) >= 0) || next[t]);
+  if (res.end < 0) return null;
+  const out = [];
+  out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
+  for (let k = res.end; k >= 0; k = res.prev[k]) {
+    if (planBy(k, p)) { out.pending++; out.planned.push(k); }
+    else if (!roadLike(k)) {
+      out.push(k); out.cost += roadTileMul(k, p);
+      const c = roadTileCost(k);
+      for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];
+      if (crossTile(k)) out.cross++;
+    }
+  }
+  return out;
+}
+/** Rival p's built Ports out on the islands (on ground its Command Base can't walk to), Long Haul: Seas. */
+function aiSeaPorts(p) { return S.buildings.filter((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].port && seaIsleTile(tIdx(b.x, b.y))); }
+/** Is tile t out on the islands of Long Haul: Seas (the middle of the planet, between the two coasts), not on a home land? */
+function seaIsleTile(t) { const j = (t / S.W) | 0; return j > S.H * 0.3 && j < S.H * 0.7; }
+function seasOn() { return !!(S && S.mode !== 'colony' && navalMap() && (SHAPE_PRESETS[S.settings.shape || 0] || {}).seas); }
+function aiSeas(p, me, lvl, lander) {
+  const P = S.players[p];
+  if (!me.some((b) => b.type === 'foundry' && b.built)) return;
+  const wz = walkZones(), hw = wz[tIdx(lander.x, lander.y)];
+  const ports = me.filter((b) => b.built && BDEFS[b.type].port);
+  const homeP = ports.filter((b) => !seaIsleTile(tIdx(b.x, b.y)) && dist2(b.x, b.y, lander.x, lander.y) < S.H * S.H * 0.09), farP = ports.filter((b) => seaIsleTile(tIdx(b.x, b.y)));
+  // A founding Ferry waiting at home for its kit (Haulers bring it to the Port, which goes High meanwhile, and the Bot
+  // Foundry rests till it is in: P.seaKit): still short after AI_SEAS.kitWait s, or with its Port gone, it's called off. (Holding the kit back as a crossing's price is, the Chip Fabs rested with it, and
+  // with a founding called for every minute a colony made no Chips for half an hour.)
+  for (const u of S.bots) {
+    const Lf = u.owner === p && !u.dead && BOTS[u.type].ferry ? u.landing : null;
+    if (!Lf || !Lf.found || Lf.loaded) continue;
+    const at = u.inside ? getE(u.inside) : null;
+    if (S.time - Lf.since < AI_SEAS.kitWait && at && !at.dead) { P.seaKit = S.time; at.prio = 'high'; continue; } // (the Bot Foundry rests meanwhile, so the Alloy reaches the Port)
+    for (const v of S.bots) if (!v.dead && v.task && v.task.type === 'board' && v.task.ferry === u.id) v.task = null;
+    for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; }
+    u.aboard = []; u.landing = null; ferryChanged();
+  }
+  // No Port at home (lost to a landing): a new one first, on our own shore nearest the Command Base (the island ones
+  // can't ship home without it), as soon as it can be paid for.
+  if (!homeP.length) {
+    if (!me.some((b) => BDEFS[b.type].port && !b.built && !seaIsleTile(tIdx(b.x, b.y))) && aiAffordable(p, 'port')) {
+      let best = null, bd = Infinity;
+      for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) {
+        const t = tIdx(i, j), d = dist2(i, j, lander.x, lander.y);
+        if (d >= bd || S.owner[t] !== p || seaIsleTile(t) || wz[t] !== hw || gunCovers(p, t) || !canPlace(p, 'port', i, j, true).ok) continue;
+        bd = d; best = { i, j };
+      }
+      if (best) placeSite(p, 'port', best.i, best.j);
+    }
+    return;
+  }
+  const yard = homeP.slice().sort((a, b) => dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y))[0];
+  const ferries = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+  // Ferries: one for each line and one more (founding, landings).
+  const lines = farP.filter((b) => b.ferryTo).length, onOrder = (yard.yard && yard.yard.ferry) || 0;
+  if (!botBanned(p, 'ferry') && ferries.length + onOrder < Math.min(AI_SEAS.ferries, lines + 1)) { orderAtYard(yard, 'ferry', 1); yard.prio = 'high'; }
+  // Each island Port: a ferry line home (to a home Port with none of its own), and its supply orders.
+  for (const f of farP) {
+    if (!f.seaKeep) { f.seaKeep = 1; for (const g in AI_SEAS.keep) setKeep(f, g, AI_SEAS.keep[g]); }
+    // Workers of its own live there (based, as at a far Depot: crewDepots), so the island's sites are built and their goods
+    // carried from the Port; no Worker from home crosses the sea for one job at a time.
+    if (!f.keepWk) { f.keepWk = AI_SEAS.crew; f.aiCrew = 1; }
+    if (f.ferryTo && getE(f.ferryTo) && !getE(f.ferryTo).dead) continue;
+    const to = homeP.filter((b) => !b.ferryTo && seaLinked(b, f)).sort((a, b) => dist2(a.x, a.y, f.x, f.y) - dist2(b.x, b.y, f.x, f.y))[0];
+    if (to) setFerryLine(to, f);
+    else if (!me.some((b) => BDEFS[b.type].port && !b.built) && aiAffordable(p, 'port')) { const spot = aiFindSpot(p, 'port', lander); if (spot) placeSite(p, 'port', spot.x, spot.y); }
+  }
+  // Founding: one island Port, then a second on the other island; not while a Ferry is out founding one.
+  const want = S.time >= AI_SEAS.second ? 2 : 1;
+  if (farP.length >= want || ferries.some((u) => u.landing && u.landing.found) || S.time - (P.seaFoundT ?? -999) < AI_SEAS.gap) return;
+  const f = ferries.find((u) => u.inside === yard.id && !u.landing && !u.path && !u.manual);
+  if (!f) return;
+  // (Not waiting for the kit's Alloy to pile up in storage first: in a war it never does, the Bot Foundry takes every bar.
+  // The Ferry is told at once and the Port gathers the kit, the Foundry and the Ammo Plant resting meanwhile: P.seaKit.)
+  if ((playerGoods(p).cement || 0) < PORT_FOUND.cost.cement) return;
+  P.seaFoundT = S.time;
+  const T = aiSeaSpot(p, f, yard, wz, hw, farP);
+  if (T) orderFoundPort(p, f, T.i, T.j);
+}
+
+/** Where rival p's Ferry f founds its next island Port (aiSeas): { i, j } or null. */
+function aiSeaSpot(p, f, yard, wz, hw, farP) {
+  const W = S.W, H = S.H, R = AI_SEAS.reach, held = new Set(farP.map((b) => wz[tIdx(b.x, b.y)]));
+  const armed = S.bots.filter((u) => !u.dead && u.owner >= 0 && u.owner !== p && foes(u.owner, p) && isArmy(u) && !u.inside);
+  let best = null, bs = -Infinity;
+  for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+    const t = j * W + i, z = wz[t];
+    if (z < 0 || !seaIsleTile(t) || S.terrain[t] !== T_GROUND || S.owner[t] >= 0) continue;
+    if (!portDocks(i, j).length || gunCovers(p, t) || rivalLandNear(p, i, j, AI_SEAS.foe)) continue;
+    if (armed.some((u) => dist2(u.x, u.y, i, j) < 64)) continue;
+    let v = 0;
+    for (let y = Math.max(0, j - R); y <= Math.min(H - 1, j + R); y++) for (let x = Math.max(0, i - R); x <= Math.min(W - 1, i + R); x++) {
+      const u = y * W + x, r = S.res[u];
+      if ((r !== R_ORE && r !== R_CRYSTAL && r !== R_OIL) || wz[u] !== z || dist2(x, y, i, j) > R * R) continue;
+      v += r === R_OIL ? 12 : S.amt[u] * (r === R_CRYSTAL ? AI_SEAS.cr : 1) / 10;
+    }
+    const s = v - dist(i, j, yard.x, yard.y) * 0.3 + (held.has(z) ? -1000 : 0) + hash2(i, j, S.seed + p) * 0.5;
+    if (s > bs && !foundPortBlocked(p, f, i, j)) { bs = s; best = { i, j }; }
+  }
+  return best;
 }
 
 /**
@@ -2476,7 +2622,7 @@ function aiBridges(p) {
  * One bridge at a time.
  */
 function aiBridge(p, maxSites) {
-  if (!warOn()) return;
+  if (!warOn() || seasOn()) return; // (Long Haul: Seas: no bridge or Viaduct crosses its deep sea: it crosses by Port, aiSeas)
   const P = S.players[p], L = getE(P.lander), E = getE(S.players[rivalOf(p)].lander);
   if (!L || !E || L.owner !== p) return;
   const home = homeZone(p);
@@ -2747,7 +2893,7 @@ const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { 
  * Fab with AI_RAIL_HAUL.ammo Ammo and AI_RAIL_HAUL.chip Chips in store. The bot-limit check stands as for any line.
  */
 const AI_RAIL_HAUL = { far: 13, works: 3, track: 14, build: 600, ammo: 6, chip: 6, lead: { min: 8, more: 3, times: 1.25 } };
-function aiRailHaul() { const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0]; return !!(sh && sh.haulRich); }
+function aiRailHaul() { const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0]; return !!(sh && sh.haulRich && !sh.seas); } // (not Long Haul: Seas: its long way is by sea, and its thin home land has no far cluster to lay a line to)
 /** Is rival P saving up for a line now (P.railSave fresh)? */
 function aiRailSaving(P) { return !!(P.railSave && S.time - P.railSave.at < AI_RAIL.every * 2 + 5); }
 function aiRail(p, me, lander) {
@@ -5375,7 +5521,9 @@ function aiRoads(p, me) {
   // save, the player's side played on by a rival: Nov 29 2026. Medium and up: an Easy rival keeps the old order.)
   const working = (b) => diffAtLeast('medium') && b.built && (BDEFS[b.type].out || BDEFS[b.type].inp || BDEFS[b.type].bots || BDEFS[b.type].charger);
   const roadRank = (b) => b.mNeed ? 0 : working(b) ? 1 : b.built ? 3 : 2;
-  const todo = me.filter((b) => needsRoad(b) && !onHomeNet(b))
+  // (Long Haul: Seas: out on an island a building's road goes to the island Port there, which a ferry line joins to home.)
+  const isle = seasOn() ? aiSeaPorts(p) : null, seaOf = (b) => (isle && isle.length && seaIsleTile(tIdx(b.x, b.y)) ? aiSeaPortFor(b, isle) : null);
+  const todo = me.filter((b) => { if (!needsRoad(b)) return false; const sp = seaOf(b); return sp ? sp !== b && !aiSeaLinked(b, sp) : !onHomeNet(b); })
     .sort((a, b) => roadRank(a) - roadRank(b) || a.born - b.born);
   for (const b of todo) {
     if (done >= 3) break;
@@ -5385,7 +5533,7 @@ function aiRoads(p, me) {
       if (rw.until > S.time && rw.ids.some((id) => { const r = getE(id); return r && !r.dead && !r.built; })) continue;
       delete P.rampWait[b.id];
     }
-    const route = roadRouteTo(p, b);
+    const sp = seaOf(b), route = sp ? aiSeaRoute(p, b, sp) : roadRouteTo(p, b);
     if (BDEFS[b.type].ramp) {
       // A Ramp cut for another site waits for the Ramp before it on the way (its road follows once that stands).
       if (!route && P.rampWait && Object.keys(P.rampWait).some((k) => P.rampWait[k].until > S.time && P.rampWait[k].ids.includes(b.id))) continue;
@@ -5873,6 +6021,9 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
   const enemyL = getE(S.players[rivalOf(p)].lander);
   const ex = enemyL ? enemyL.x : S.W / 2, ey = enemyL ? enemyL.y : S.H / 2;
   const cands = [];
+  // (Long Haul: Seas: its Ports out on the islands, for gatherers: see dHome below.)
+  const seaIsle = seasOn() ? aiSeaPorts(p) : null;
+  const seaPorts = def.gather && seaIsle && seaIsle.length ? seaIsle : null;
   // Every building needs a road to storage: skip spots no road can reach, and (except for
   // Outposts and Silos, which want to be far out) prefer spots close to the roads we have.
   const reach = roadReach(p), budget = roadTilesAffordable(p) + 10;
@@ -5941,8 +6092,11 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       // where it wasn't, and only on one side of a map turned half round: The Graveyard's colony 1 waited 0.2 to 0.8
       // minutes longer for its Pad's road in 10 seeds of 12, colony 0 in none.)
       for (const u of roadSides(p, i, j)) if (!def.foot || (u % S.W < i || ((u / S.W) | 0) < j)) rc = Math.min(rc, reach[u]);
+      // (Long Haul: Seas: out on an island no road from home reaches; there an island Port of ours is its storage, by its tiles off it.)
+      if (rc > budget && seaIsle) { const wz = walkZones(); for (const b of seaIsle) if (wz[tIdx(b.x, b.y)] === wz[tIdx(i, j)]) rc = Math.min(rc, Math.round(dist(i, j, b.x, b.y))); }
       if (rc > budget) continue;
-      const dHome = dist(i, j, lander.x, lander.y);
+      let dHome = dist(i, j, lander.x, lander.y);
+      if (seaPorts) for (const b of seaPorts) dHome = Math.min(dHome, dist(i, j, b.x, b.y) + AI_SEAS.far); // (Long Haul: Seas: a gatherer by an island Port of ours is near home: its goods go home by ship)
       const jitter = hash2(i, j, S.seed + p) * 0.8;
       let s, gn = -1, dropScore = 0;
       if (def.gather) {

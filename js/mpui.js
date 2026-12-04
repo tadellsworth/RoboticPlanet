@@ -196,7 +196,7 @@ function mpMenuSettings(final, people) {
   m.players = keep;
   const up = (people || 0) >= 3, tot = snapPlayers(pick.shape, total, up); // (Hollowgate: two or four; three people in the lobby make it four)
   const cols = !final && m.shapeRnd ? (colony ? 2 : total) : playerCount(mode, pick.shape, tot);
-  const size = mapSizeForPlayers(m.size[mode] ?? DEFAULT_SIZE[mode], cols);
+  const size = shapeSize(pick.shape, mapSizeForPlayers(m.size[mode] ?? DEFAULT_SIZE[mode], cols)); // (Long Haul: Seas: Large or bigger)
   return {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,

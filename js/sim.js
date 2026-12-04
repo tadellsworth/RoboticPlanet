@@ -23776,6 +23776,7 @@ function magLinePts(from, to) { const K = magKey(from, to), pts = magPathOf(K, K
 function magSpotWhy(owner, t, own) {
   const tr = S.terrain[t];
   if (tr === T_CHASM || tr === T_ROCK) return 'skip';
+  if (deepSea(t)) return 'skip'; // (Long Haul: Seas: no pylon in the deep sea, so a line spans at most two pylons' worth of it)
   const b = S.bAt[t] ? getE(S.bAt[t]) : null;
   if (b && !(BDEFS[b.type].pylon && b.owner === owner && own && b.line === own)) return BDEFS[b.type].pylon ? 'another line\'s pylon stands where a pylon must go' : `a ${BDEFS[b.type].name} stands where a pylon must go`;
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'a rival holds the ground where a pylon must go';

@@ -1123,6 +1123,12 @@ const SHAPE_PRESETS = [
   // js/fleet.js). Two colonies, each with a Flagship (a Carrier's tender): lose it and you lose the game.
   { name: 'The Void Fleet', group: 'heights', noMurmur: true, blurb: 'Open void between two home stations, a few small rocks and derelicts out between. Each colony has a Flagship, its Carrier\'s tender: a mobile base that builds Gunships and Line Ships. Lose your Flagship and you lose.', w: 1.15, h: 1.6, vfleet: true, flat: true,
     tip: 'The Void Fleet: your colony stands on a home station, and your Flagship, the Carrier\'s tender, waits just off it. There is almost no ground out here: a small rock or two, the middle rock and a few derelicts. Build a Launch Pad, then Gunships and Line Ships (at the pad or on the Flagship\'s panel). Shields soak hits first and come back after a few quiet seconds; Disruptor Towers drain them fast. Destroy the enemy Flagship, or capture their Command Base, to win; lose your own Flagship and you lose.' },
+  // Long Haul: Seas (the owner's design, Nov 28 2026): a Long haul planet with a deep sea across its middle. Each colony
+  // lands on thin home land at one end, with two rivers that let ships sail inland toward it; two rich islands lie side
+  // by side in the middle of the sea, both contested, with the Trade Post (seasMap's layout in generateMap). The deep sea
+  // takes no bridge, track or pylon (deepSea): it is crossed by ship and by air. Two colonies; Large or bigger (minSize).
+  { name: 'Long Haul: Seas', group: 'water', blurb: 'Long haul across a deep sea: thin home land at each end, two rich islands side by side in the middle, both contested. No bridge spans the deep water: cross by Port and ship, Ferry, Cargo Plane or Airship.', w: 1.05, h: 1.75, islands: true, naval: true, seas: true, haulRich: 1.5, minSize: 2,
+    tip: 'Long Haul: Seas: your colony lands on thin home land at one end of a long planet, your rival at the other, with a deep sea between that no bridge spans. Two rich islands lie side by side in the middle, with the Trade Post: they are what both of you want. Rivers run inland from the sea toward your base, so a Port on a river bank is a short haul from home. Build a Port, order a Ferry at its shipyard, and Found a Port on an island shore (the Port\'s panel); then a ferry line carries your robots across and Container Ships bring the goods home. Cargo Planes and Airships fly over. Your home fields will not last: cross early.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
@@ -1355,6 +1361,7 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
 const CHOKE_BAND = 3;   // Chokepoint maps: rows of crags each side of the middle line
 const CHOKE_APPROACH = 3; // ...and rows of open ground kept clear each side of the pass
+const DEEP_SEA = 3;       // Long Haul: Seas: water this many tiles or more from land is the deep sea (deepSea): no bridge, track or pylon
 const ISLE_GAP = 4;       // Islands maps: at least this much sea between islands (a wide sea: ships, or long, dear bridges)
 const SKY_GAP = 1;        // Sky islands: canyons between mesas are narrower (short Viaducts)
 const SKY_RES_MUL = 1.8;  // Sky islands: Ore, Crystal, Stalk and Stone hold this much more (half the fields fall in the canyons)

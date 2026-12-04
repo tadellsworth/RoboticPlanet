@@ -7,6 +7,61 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Long Haul: Seas (built Dec 4 2026, from the owner's answers of Nov 28: calls made, open questions)
+
+The new map (README, "Long Haul: Seas"; How to play, Maps): Long haul with a deep sea across the middle, thin home land
+at each end with two rivers running inland, two rich islands side by side in the middle with the Trade Posts. Built as
+the owner's notes asked; no Destroyer, coastal guns or Port container yards (the next job, containers phase 2).
+**Calls made, for the owner to confirm or change:**
+- **The deep sea takes no bridge, track or Maglev pylon** (water 3 tiles or more from land, `DEEP_SEA`): the owner's
+  first sketch said "no bridges, Viaducts, rail or Maglev over it". Rivers and the shallows by a shore bridge as anywhere.
+  Ropeways (14 tiles) can't reach across either; Mass Drivers are left as they are (50 tiles: they reach an island).
+- **Large or bigger** (`minSize`: Small and Medium are greyed out on the size row, and a smaller size asked for, by the
+  Daily Planet, Random or an old setting, plays as Large): at Medium the islands, the sea and the home land don't fit.
+  53×122 at Large, 63×148 Huge, 88×206 Immense; Planetary fits the 20,160-tile budget like Long haul's. The proportions:
+  1.05 wide, 1.75 long (Long haul is 0.75 × 1.7, Islands 1.15 × 1.45).
+- **Under Water**, two players only, naval (the Shoals biome is allowed), the Murmur allowed (its default is the menu's,
+  as on Long haul and Islands; nests land on the home lands).
+- **How sparse the home land is:** measured within 40 tiles of a base at Large, Normal resources, seeds 3/7/11/21/25:
+  179–266 Ore and 125–164 Crystal (Islands at Medium: 233–377 and 117–230; each island here 1,500–1,900 Ore and
+  600–700 Crystal). That pays for the first Port (8 Cement, 3 Alloy), the founding kit (12 Cement, 4 Alloy), a Ferry and
+  some twenty warbots, not a war. `haulRich` (half as much again) only off the home land. First version had home Ore
+  and Crystal half of this, and the rivals starved before they crossed: the home's second Ore and Crystal fields are now
+  a little bigger than on other maps, and two stalk groves were added (Fiber ran out first: Smelters need it).
+- **Trade Posts all stand on the islands** (placePosts puts them there unchanged); **Uplinks** (Uplinks victory) come as
+  a pair on the islands and a pair on the home lands, from the general rule (one is fair to both only out there).
+- **No mission goal:** Found a Port is taught already (Missions, the naval chapter); the deep sea is a map rule.
+
+**The rival** (`aiSeas`): Port at home first, a Ferry at once, the Ferry founds a Port on the richest free island shore,
+a ferry line home, supply orders and four Workers based at the island Port, roads on the island to that Port, a second
+island Port on the other island from 15 minutes. It lands only on the islands until 15 minutes, then anywhere. No railway, bridge or Viaduct on this map.
+**The 10-game set** (seeds 3, 7, 11, 21, 25 at Commander and Warlord, 75-minute cap, `tools/late-attack-audit.js`, Large):
+- before the rival work (the map alone): seed 3 Commander ended at 13.8 (a landing on a home that had never crossed);
+  seed 7 Warlord undecided at 75. Rivals sat at home, spent their Cement on an Outpost every 40 seconds there and ran out.
+- v1 (founding, lines, island roads): 8 of 10 decided, mean 42.6, median 33.5; seed 7 ended at 11–13 minutes by early
+  landings on a rival's home.
+- v2 (landings on the islands only until 25 minutes): 6 of 10, mean 58.0: too long, armies starved meanwhile.
+- **v3, as built** (until 15 minutes; more home Crystal): 8 of 10, mean 46.7, median 44.6 (3 Commander 43.8, 3 Warlord 25.1,
+  7 Commander 68.7, 7 Warlord none, 11 Commander 44.6, 11 Warlord 42.9, 21 Commander 17.1, 21 Warlord 51.2,
+  25 Commander none, 25 Warlord 23.6).
+- tried and dropped: past 15 minutes, finishing a rival with no army by any three warbots that could land: the same
+  ten results to the second (in seed 7 Warlord the leader, down to 5 or 6 warbots, never had a Ferry load free to land).
+Watched (seed 11 Commander): both found an island Port by 9 to 12 minutes, both lose it to the other's landings by
+about 18 to 30 minutes, and the war ends by a landing at the loser's home at 44.6. Other maps: the rival changes are all
+behind `seasOn()`; Standard 3 Commander (18.06), Long haul 11 Warlord (29.67) and Islands 7 Commander play the same to the
+second as on main.
+**Open, with my recommendation:**
+- **Island footholds don't hold**: a founded Port has no guard but what lands with it. Recommended next: the rival
+  stations warbots at its island Port (a Bunker or Outpost by it, garrisoned) before it builds there.
+- **Both economies still run dry in the long games** (Chips at 0 from about 35 minutes in both draws, armies under 20):
+  the islands' Ore and Crystal come home slowly (one Container Ship, Haulers only at the island Port's roads). Next step,
+  recommended: the rival builds its Smelter and Chip Fab on the island by its Port (the goods are there), and a second
+  Container Ship once an island Port holds 40 of anything.
+- **Should players get "Keep N Workers here" on a Port** (it is a Depot's today; the rival sets it on its island Ports
+  directly)? Recommended yes, it's what an island foothold needs.
+- **Cargo Planes and Airships:** the rival doesn't fly across on this map (only on The Ring and Sky islands); its crossing
+  is by sea. Recommended to leave until containers phase 2 brings the Destroyer and coastal guns, which change landings.
+
 ## Long late games: what stalls them, and what didn't fix it (investigated Dec 2-3 2026; no change to the rival yet)
 
 The owner's goal: about one-hour games against a relentless rival that keeps fighting and finishes, never stalemates. The
