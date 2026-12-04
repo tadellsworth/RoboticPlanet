@@ -4066,6 +4066,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   past the usual limit on sites too, as for Crystal or Fuel (`tradeFirst`), and buys Ore (`aiTrade`). Sites stuck where its robots won't go (their road through ground where they were
   shot, see `noteDanger`) used to hold every place while the last field ran dry, and two rivals could sit at 0 Chips
   with a few warbots each for 20 minutes.
+- **The rival's Mine and Tap spots, and Haulers for full gatherers** (`aiSearchSpot`, `AI_DIG_SPOT`, `aiHaulMore`,
+  `AI_HAUL_FULL` in `js/ai.js`; Commander and Warlord: below them, the 27-game set ran 3.6 minutes longer on average): an Ore Mine's or Crystal Tap's spot counts its deposits by what is
+  left in them (a full one as one, a rich one 2.5 at most, a vein dug down to a few Ore as next to nothing), none one of
+  its own Mines or Taps already works (a Tap's only on no rival's land and out of enemy guns, as before). Counted by
+  tiles, Mines went up on the last scraps of a field and read *No ore veins left in reach* the moment they stood. And
+  with 2 or more of its gatherers *Storage full, waiting for pickup* and no Hauler free, it wants one more Hauler for
+  each (6 at most) on top of the usual (about one for every three buildings), for 180 s after (`P.haulMore`): on Huge
+  and Immense maps the runs to far Mines and Taps are long, every Hauler was out, and they sat full for minutes (not
+  for the Murmur: 97% of that time nothing threatened them). 20 big-map AI games (Standard on Immense, Long haul on
+  Huge; seeds 3, 7, 11, 21, 25; Commander and Warlord; 75-minute cap), before → after: 3 draws → 3 (all three ended,
+  three others drawn), 6 games of 55 minutes or more → 3, mean 39.7 → 36.2 minutes; accepted on the whole (the owner,
+  Dec 4 2026). See IDEAS, Long late games.
 - **The rival's roads and Ramps** (`aiRoads`, `aiRampCut` in `js/ai.js`): where its road to a site would run the long
   way round a one-level cliff (8 tiles or more), or no slope leads there at all, it cuts up to two Ramps instead, as
   Route to does in Paths, when that way (each Ramp counted as 6 tiles) is at most 60% of the long road and 6 tiles

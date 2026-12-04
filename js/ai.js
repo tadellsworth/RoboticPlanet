@@ -1207,7 +1207,7 @@ function aiThink(p) {
   let wantWorkers = staffSoon + 3 + Math.min(3, sites);
   const needWorkers = wantWorkers; // (what its buildings call for, before the bot limit has its say)
   // A Freight Truck takes the long runs off the Haulers, but sits idle much of the time: it counts as one and a half.
-  const wantHaulers = clamp(Math.ceil(me.length * 0.35), 4, 16) - Math.floor(1.5 * (kinds.truck || 0));
+  const wantHaulers = clamp(Math.ceil(me.length * 0.35), 4, 16) - Math.floor(1.5 * (kinds.truck || 0)) + aiHaulMore(p, me);
   // Tankers carry every drop of Crude and Fuel: one, and another for every five buildings that make or burn them.
   const liquidBlds = me.filter((b) => b.built && (BDEFS[b.type].charger || BDEFS[b.type].pump || BDEFS[b.type].burner ||
     ['refinery', 'farm', 'munitions', 'tarworks', 'disruptor'].includes(b.type))).length;
@@ -5451,6 +5451,31 @@ function aiFarSweep(p, me) {
  * Warlord hold: the rival-persistence review of Nov 27 2026).
  */
 const AI_TRIAGE_HAUL = { per: 4, min: 2, max: 4, full: 2 };
+/**
+ * More Haulers while gatherers stand full (Commander and Warlord): with AI_HAUL_FULL.full or more of its Mines, Crystal Taps,
+ * Harvesters and Quarries holding all they can ("Storage full, waiting for pickup") and no Hauler free, it wants one
+ * more for each (AI_HAUL_FULL.most at most) on top of the usual, for AI_HAUL_FULL.keep s after (P.haulMore), so it
+ * doesn't scrap them the moment they catch up. On Huge and Immense maps the runs to far gatherers are long: the usual
+ * Haulers (about one for every three buildings) were all out, and Mines and Taps 20 to 70 tiles out sat full for
+ * minutes, their Workers sent off to help elsewhere (Long haul 11 and 25, Commander, Dec 3 2026: none of it the Murmur).
+ */
+const AI_HAUL_FULL = { full: 2, most: 6, keep: 180 };
+function aiHaulMore(p, me) {
+  const P = S.players[p];
+  if (!diffAtLeast('hard') || S.mode === 'colony') return 0;
+  let full = 0;
+  for (const b of me) {
+    const def = BDEFS[b.type];
+    if (!b.built || !def.gather || !def.out || b.paused) continue;
+    for (const g in def.out) if ((b.stock[g] || 0) - (b.res[g] || 0) >= def.out[g]) { full++; break; }
+  }
+  if (full >= AI_HAUL_FULL.full && !S.bots.some((u) => !u.dead && u.owner === p && u.type === 'hauler' && !u.carry && (!u.task || u.task.type === 'home'))) {
+    const n = Math.min(AI_HAUL_FULL.most, full);
+    if (!P.haulMore || P.haulMore.until <= S.time || P.haulMore.n < n) P.haulMore = { n, until: S.time + AI_HAUL_FULL.keep };
+    else P.haulMore.until = S.time + AI_HAUL_FULL.keep;
+  }
+  return P.haulMore && P.haulMore.until > S.time ? P.haulMore.n : 0;
+}
 function aiTriageHaulers(p, me, kinds, want) {
   const have = kinds.hauler || 0;
   if (!have) return true;
@@ -5819,6 +5844,15 @@ function aiDrizzleTargets(p, type) {
   return targets;
 }
 
+/**
+ * Where the rival puts an Ore Mine or a Crystal Tap (aiSearchSpot; Commander and Warlord): its deposits are counted by what is
+ * left in them, a full one as one (a rich one AI_DIG_SPOT.rich at most), a vein dug down to a few Ore as next to
+ * nothing, and none one of its own Mines or Taps already works. Counted by tiles, Mines went up on the
+ * last scraps of a field, or by another Mine's, and read "No ore veins left in reach" the moment they stood, to be taken
+ * down again: on Long haul seed 25, Commander, all four far Mines a colony finished after 35 minutes, and it made no
+ * Ore for a quarter of an hour with a rich field untouched (Dec 3 2026).
+ */
+const AI_DIG_SPOT = { rich: 2.5 };
 function aiSearchSpot(p, type, lander, minDeposits = 2) {
   const def = BDEFS[type], P = S.players[p], drizzle = aiDrizzleTargets(p, type);
   const wReach = new Map(); // (out in space: can its Workers get to each area, aiWorkersReach)
@@ -5851,12 +5885,13 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
   const foeB = type === 'silo' && aiStyle(p).missiles ? S.buildings.filter((b) => !b.dead && b.built && b.owner === rivalOf(p)) : null;
   // An Ore Mine counts only the Ore none of our Mines already works (two side by side on a small patch both ran dry
   // inside a minute). Not the others: Stone and Fiber lie thick, and spreading Quarries out slowed whole colonies.
+  // So does a Crystal Tap (Commander and Warlord: see AI_DIG_SPOT).
   let covered = null;
-  if (type === 'mine') {
+  if (type === 'mine' || (type === 'tap' && diffAtLeast('hard'))) {
     covered = new Uint8Array(S.W * S.H);
     const r = def.radius, r2 = r * r + 0.3;
     for (const b of S.buildings) {
-      if (b.dead || b.owner !== p || b.type !== type) continue;
+      if (b.dead || b.type !== type || b.owner !== p) continue;
       for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
         if (dist2(i, j, b.x, b.y) <= r2) covered[j * S.W + i] = 1;
       }
@@ -5864,12 +5899,17 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
   }
   // Bio Farms go by the patch: only the fertile tiles none of our farms works yet count (see AI_FARM_TILES).
   const claimed = def.farm ? aiFarmClaims(p) : null;
+  const dig = diffAtLeast('hard'), full = RES[gatherRes(type)] ? RES[gatherRes(type)].amount : 1;
   const freeRes = (cx, cy) => {
     const r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(cx, cy)];
     let n = 0;
     for (let j = Math.max(0, cy - r); j <= Math.min(S.H - 1, cy + r); j++) for (let i = Math.max(0, cx - r); i <= Math.min(S.W - 1, cx + r); i++) {
       const t = j * S.W + i;
-      if (S.res[t] === gatherRes(type) && !covered[t] && S.zone[t] === zone && dist2(i, j, cx, cy) <= r2) n++;
+      if (S.res[t] !== gatherRes(type) || covered[t] || S.zone[t] !== zone || dist2(i, j, cx, cy) > r2) continue;
+      if (!dig) { n++; continue; }
+      // (Commander and Warlord: by what is left in it, AI_DIG_SPOT; a Tap's, as aiUsableRes counts them, on no rival's land and out of enemy guns.)
+      if (type === 'tap' && ((S.owner[t] >= 0 && S.owner[t] !== p) || hotFor(p, t))) continue;
+      n += Math.min(AI_DIG_SPOT.rich, (S.amt[t] || 0) / full);
     }
     return n;
   };
@@ -5906,7 +5946,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       const jitter = hash2(i, j, S.seed + p) * 0.8;
       let s, gn = -1, dropScore = 0;
       if (def.gather) {
-        const n = type === 'mine' ? freeRes(i, j) : aiUsableRes(p, i, j, def.radius, gatherRes(type)); // (only what it could work: see aiUsableRes)
+        const n = type === 'mine' || (type === 'tap' && dig) ? freeRes(i, j) : aiUsableRes(p, i, j, def.radius, gatherRes(type)); // (only what it could work: see aiUsableRes)
         gn = n;
         const u = type === 'mine' && nukeOn() ? reachableRes(i, j, def.radius, R_URANIUM) : 0;
         for (const d of drizzle) {

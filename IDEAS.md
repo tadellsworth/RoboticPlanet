@@ -77,6 +77,38 @@ site's road, goods and deposits) in Long haul 7 Warlord, Long haul 11 and 25 Com
 - *Next* (the owner's call, Dec 3): better Mine spots (not where the Ore will be gone by the time it stands; deposits
   scored by what's left in them, Taps the same), and far full Taps and Mines emptied.
 
+**Shipped (Dec 4 2026): Mine and Tap spots by what's left, more Haulers for full gatherers** (Commander and Warlord;
+README, the rival's Mine and Tap spots). Why the far ones sat full: in Long haul 11 and 25 Commander, 97 to 98% of the
+time a Mine or Tap stood "Storage full, waiting for pickup" nothing threatened it (Murmur or enemy): every Hauler was
+out. So `aiHaulMore` wants up to 6 more while 2 or more stand full with none free, and `aiSearchSpot` counts deposits by
+what is left in them (`AI_DIG_SPOT`), and Taps skip crystal its own Taps work.
+- *20-game sample* (Standard on Immense, Long haul on Huge, Rugged; seeds 3, 7, 11, 21, 25; 75-minute cap; minutes,
+  "–" no winner):
+
+  | Game | main | after | | Game | main | after |
+  |---|---|---|---|---|---|---|
+  | Standard 3 Commander | 17.5 | 14.9 | | Long haul 3 Commander | 30.6 | 39.2 |
+  | Standard 3 Warlord | 17.4 | 24.2 | | Long haul 3 Warlord | 22.6 | 27.8 |
+  | Standard 7 Commander | 23.9 | 17.6 | | Long haul 7 Commander | 44.4 | 54.2 |
+  | Standard 7 Warlord | 7.9 | 7.9 | | Long haul 7 Warlord | 67.3 | **–** |
+  | Standard 11 Commander | 35.4 | 35.7 | | Long haul 11 Commander | **–** | 45.6 |
+  | Standard 11 Warlord | **–** | 28.0 | | Long haul 11 Warlord | 68.6 | 25.7 |
+  | Standard 21 Commander | 25.0 | 15.1 | | Long haul 21 Commander | 34.2 | **–** |
+  | Standard 21 Warlord | 34.8 | 9.2 | | Long haul 21 Warlord | 62.9 | **–** |
+  | Standard 25 Commander | 25.9 | 21.9 | | Long haul 25 Commander | **–** | 50.4 |
+  | Standard 25 Warlord | 25.8 | 31.4 | | Long haul 25 Warlord | 25.2 | 50.9 |
+
+  Draws 3 → 3 (the three ended, three others drawn), games of 55 minutes or more 6 → 3, mean 39.7 → 36.2. Either half
+  alone also moved the draws to other games (spots only: Long haul 21 both draws, 11 Commander still one; Haulers only:
+  all three ended, Long haul 21 Commander drawn). **The owner's call (Dec 4): accepted on the whole**; draws moving to
+  other games is all right.
+- *27-game set* (main → after): 1 draw → 1, mean 26.8 → 25.9, median 24.5 → 21.1. Applied from Colonist up it was 2
+  draws and mean 30.4 (Colonist and Pioneer games ran much longer: Standard 3 Colonist 38 → 68, 25 Pioneer 26 → 64), so
+  it is Commander and Warlord only. *Doctrine audit* (Long haul 21, Warlord, balanced v each, 60 minutes): balanced 9.1
+  → 11.2, raider 10.6 → 9.3, turtle 11.0 → 5.7, tycoon 16.4 → 5.4, all colony 1 as before; rusher 19.1 (colony 1) →
+  28.5 (colony 2).
+- *Still open:* Long haul 7 and 21 now draw. Far roads still wait for a free Worker (no "pave this first" for the rival).
+
 **The owner's calls (Dec 3 2026):** the rival's container yards (branch containers-ai, 5dec15a) stay held until re-tested
 on the new main; container loading times stay as they are (`CONTAINER.loose` 0.06 s, `lift` 0.18 s); the far-site fix
 was tried and dropped (above).
