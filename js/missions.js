@@ -1344,6 +1344,7 @@ const MISSIONS = [
       'A <b>Port</b> on the shore is storage, and its shipyard builds ships. Ships burn Fuel.',
       'A <b>Ferry</b> carries robots and trucks between your Ports, and can found a Port on an empty shore.',
       '<b>Container Ships</b> keep far Ports stocked; Tanker Ships carry Crude and Fuel.',
+      '<b>Keep N Workers here</b> on a far Port bases Workers there, to build on that island.',
       'In Versus, a Ferry also lands warbots on an enemy beach. A rival well ahead lands load after load out of your guns\' reach: drive them off before the band grows.',
     ],
     mode: 'colony', seed: 9101, size: 0, rough: 1, rich: 3, biome: 'jungle', shape: 3, limit: [0, 0, 25],
@@ -1380,6 +1381,12 @@ const MISSIONS = [
         },
         hint: 'First Port → <b>Shipyard</b>: Container Ships <b>+1</b>. <b>Supply orders</b>: Alloy <b>+5</b> twice, then at the new Port after 8 Alloy.',
         ui: "#sh-yard .order-row[data-k='cargoship'] [data-d='1'], #sh-keep .keep-cell[data-g='alloy'] [data-d='5']" },
+      // (Dec 4 2026: Workers based at the new Port, as at a far Depot (crewDepots): they build out on the island.)
+      { kind: 'depotCrew', n: 2, text: 'Base {n} Workers at the new Port',
+        count: (P, S) => { const far = overseasPorts(P, S).map((b) => b.id); return S.bots.filter((u) => !u.dead && u.owner === 0 && u.base && baseOf(u) && far.includes(u.base)).length; },
+        at: 'port', focus: (S) => { const far = overseasPorts(S.players[0], S)[0]; return far ? { e: far, ui: '#sh-wk-plus' } : null; },
+        hint: 'Tap the new Port → <b>Workers based here</b>: <b>+</b> twice. They ride the Ferry over and build on the island.',
+        ui: '#sh-wk-plus' },
     ],
   },
   {

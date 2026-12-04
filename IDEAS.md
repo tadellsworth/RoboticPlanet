@@ -12,7 +12,11 @@ touch-only features.
 The new map (README, "Long Haul: Seas"; How to play, Maps): Long haul with a deep sea across the middle, thin home land
 at each end with two rivers running inland, two rich islands side by side in the middle with the Trade Posts. Built as
 the owner's notes asked; no Destroyer, coastal guns or Port container yards (the next job, containers phase 2).
-**Calls made, for the owner to confirm or change:**
+**The owner's calls of Dec 4 2026:** all confirmed as below (no bridge, track or pylon over the deep sea; Large the
+smallest size; 1.05 by 1.75; Mass Drivers unchanged; no rival Cargo Planes or Airships yet), and the three
+recommendations approved and built (see "Seas follow-up" below): the rival guards its island Port, builds its industry
+there and adds a second Container Ship; players get Keep N Workers here on a Port.
+**Calls made (confirmed by the owner, Dec 4 2026):**
 - **The deep sea takes no bridge, track or Maglev pylon** (water 3 tiles or more from land, `DEEP_SEA`): the owner's
   first sketch said "no bridges, Viaducts, rail or Maglev over it". Rivers and the shallows by a shore bridge as anywhere.
   Ropeways (14 tiles) can't reach across either; Mass Drivers are left as they are (50 tiles: they reach an island).
@@ -61,6 +65,29 @@ second as on main.
   directly)? Recommended yes, it's what an island foothold needs.
 - **Cargo Planes and Airships:** the rival doesn't fly across on this map (only on The Ring and Sky islands); its crossing
   is by sea. Recommended to leave until containers phase 2 brings the Destroyer and coastal guns, which change landings.
+
+## Seas follow-up: the island foothold, island industry, Port crews (built Dec 4 2026, as the owner approved)
+
+- **The rival guards its island Port first** (`aiSeaIsle`): an Outpost beside it at High priority, kept at 3 warbots
+  whatever its marches want (`b.seaGuard`); nothing else of its goes up on that island till the guard stands.
+- **Island industry:** then a Smelter and a Chip Fab beside the island Port (one site at a time), so Alloy and Chips
+  are made where the Ore and Crystal come in; a second Container Ship once an island Port holds 40 of anything.
+- **Keep N Workers here on a Port** for players (`ORDERS.keepWk` takes a Port now, `crewHome`; the panel's **Workers
+  based here** on a Port; already hashed and saved as a Depot's was, so old saves load). The rival uses the same setting
+  on its island Ports. Harbour (the naval mission) gains a last goal, **Base 2 Workers at the new Port**, and an intro line.
+- **Measured** (the 10 Seas games, against the first build's 8 of 10 decided, mean 46.7, median 44.6): **9 of 10
+  decided, mean 37.7, median 33.3** (3 Commander 24.5, 3 Warlord 18.4, 7 Commander 35.2, 7 Warlord 68.6 (was a draw),
+  11 Commander 29.4, 11 Warlord 33.3, 21 Commander none (was 17.1), 21 Warlord 51.2, 25 Commander 22.6 (was a draw),
+  25 Warlord 18.5). Watched (seed 7 Commander): the colony that crossed had its guard, a Mine, a Smelter, a Chip Fab, a
+  Tap and a Terminal up on the island by minute 33. Chips: in the long games they stay above 0 most of the time now but
+  low (2 to 9): the island industry helps but production is still slow late on.
+- **Still open:** Seed 21 Commander runs to the cap with colony 2 at 12 to 18 warbots against colony 1's 3 for 50
+  minutes: it doesn't land to finish (its landings look at the guns over the beach). Recommended next: let a rival with
+  three times its rival's army land on the base whatever covers it.
+- **Other maps:** the rival changes stay behind `seasOn()`; the Keep N Workers order is shared code, so the whole 27-game
+  set was rerun: 26 decided, 1 undecided, mean 25.91, median 21.1, the baseline's numbers (m27's stated 1 draw, mean 25.9);
+  the games that differ from the older m27 files play the same to the second on main (Standard 21 Pioneer
+  14.27, Standard 25 Colonist 26.4, Long haul 11 Colonist 44.09); the five doctrine games the same to the second.
 
 ## Long late games: what stalls them, and what didn't fix it (investigated Dec 2-3 2026; no change to the rival yet)
 

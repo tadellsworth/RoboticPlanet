@@ -1224,7 +1224,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   13 tiles toward the Maw, two seeds): without it 27 s to 2¼ min and one site destroyed or left half-built; with it 19 to
   43 s, no robot lost.
 - **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
-  far job and back). A Depot's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
+  far job and back; on a Port too since Dec 4 2026, the owner's call: an island foothold's crew, `crewHome`). A Depot's
+  or Port's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
   `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
   `dispatch`: a Worker's base is `u.base` (the Depot's id; cleared when the Depot is lost, taken, unbuilt or set to 0,
   `baseOf`); a Depot short of N gets the nearest idle unbased Worker on its ground (it walks out: `goHome`, and
@@ -2704,7 +2705,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   ferry line to a home Port with none (a second Port goes up at home for a second line), supply orders (`AI_SEAS.keep`:
   16 Cement, 8 Fiber, 6 Alloy, 6 Ammo) and four Workers based there (`keepWk`, as at a far Depot); island buildings get
   their roads to that Port (`aiSeaRoute`), and its gatherers count as near home in `aiSearchSpot`. A second island Port,
-  on the other island, from 15 minutes. One Ferry keeps the line; landings use the others, and only once an island Port
+  on the other island, from 15 minutes. Each island Port is guarded first (the owner's call, Dec 4 2026, `aiSeaIsle`): an
+  Outpost beside it at High priority that keeps `AI_SEAS.guard` (3) warbots whatever its marches want (`b.seaGuard`), and
+  nothing else of its goes up on that island till the guard stands; then a Smelter and a Chip Fab beside the Port (one
+  site at a time, every 30 s), so Alloy and Chips are made where the island's Ore and Crystal come in, and a second
+  Container Ship once an island Port holds 40 of anything. One Ferry keeps the line; landings use the others, and only once an island Port
   stands, and until 15 minutes (`AI_SEAS.land`) only onto the islands (an early landing on a rival's thin home ended
   games at 11 minutes, before either had crossed). Ore or Crystal counts as short only while some lies free on ground it can
   reach (an Outpost every 40 seconds on spent home land only burnt its Cement), and it lays no railway (`aiRailHaul`) and

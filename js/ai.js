@@ -1422,6 +1422,7 @@ function aiThink(p) {
     const allIn = (smart && army >= lvl.threshold * 2 && army >= them * 2 + 2) || pushing, massing = P.massFor && S.time <= P.massFor.until;
     for (const b of me) {
       if (b.type !== 'outpost' || b.dead || !b.built) continue;
+      if (b.seaGuard) { b.keepW = AI_SEAS.guard; continue; } // (an island Port's guard stays manned: aiSeaIsle)
       if (allIn || (massing && S.time - (b.lastHit || -99) > 30 && !nearestEnemyBot(p, b.x + 0.5, b.y + 0.5, 10, true, false, true))) b.keepW = 0;
       else if (b.keepW !== undefined) delete b.keepW;
     }
@@ -2194,7 +2195,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
  * from AI_SEAS.second s (both are contested). It keeps a Ferry for each line and one more for landings, up to
  * AI_SEAS.ferries. A Port it founded that is lost is founded again after AI_SEAS.gap s.
  */
-const AI_SEAS = { crew: 4, far: 6, land: 900, kitWait: 300, second: 900, gap: 60, reach: 7, cr: 1.5, foe: 7, ferries: 3, keep: { cement: 16, fiber: 8, alloy: 6, ammo: 6 } };
+const AI_SEAS = { guard: 3, guardR: 6, workR: 6, isleGap: 30, ship: 40, crew: 4, far: 6, land: 900, kitWait: 300, second: 900, gap: 60, reach: 7, cr: 1.5, foe: 7, ferries: 3, keep: { cement: 16, fiber: 8, alloy: 6, ammo: 6 } };
 /** The island Port of `ports` (aiSeaPorts) on the same ground as building b, the nearest, or null. */
 function aiSeaPortFor(b, ports) {
   const wz = walkZones(), z = wz[tIdx(b.x, b.y)];
@@ -2223,6 +2224,54 @@ function aiSeaRoute(p, b, port) {
     }
   }
   return out;
+}
+/** The Outpost or Bunker (built or a site) guarding island Port f (within AI_SEAS.guardR, on its ground), or null. */
+function aiSeaGuard(p, f, wz) {
+  const z = wz[tIdx(f.x, f.y)], R2 = AI_SEAS.guardR * AI_SEAS.guardR;
+  return S.buildings.find((b) => !b.dead && b.owner === p && (b.type === 'outpost' || b.type === 'bunker') && dist2(b.x, b.y, f.x, f.y) <= R2 && wz[tIdx(b.x, b.y)] === z) || null;
+}
+/** Is island Port f guarded by a finished Outpost or Bunker of p's (aiSeaIsle)? Nothing else goes up round it till then. */
+function aiSeaGuarded(p, f) { const g = aiSeaGuard(p, f, walkZones()); return !!(g && g.built); }
+/** The free spot nearest island Port f, on its ground within `R` tiles, where p can put a `type` (out of enemy guns), or null. */
+function aiSeaSpotNear(p, f, type, wz, R) {
+  const z = wz[tIdx(f.x, f.y)];
+  let best = null, bd = Infinity;
+  for (let j = f.y - R; j <= f.y + R; j++) for (let i = f.x - R; i <= f.x + R; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j), d = dist2(i, j, f.x, f.y) + hash2(i, j, S.seed + p) * 0.5;
+    if (d >= bd || d < 2 || wz[t] !== z || S.owner[t] !== p || gunCovers(p, t) || wouldBlock(t) || !canPlace(p, type, i, j, true).ok) continue;
+    bd = d; best = { i, j };
+  }
+  return best;
+}
+/**
+ * Rival p's island Port f (Long Haul: Seas; the owner's calls of Dec 4 2026): first a guard, an Outpost by the Port
+ * (High priority) that keeps AI_SEAS.guard warbots, whatever the march wants (b.seaGuard); nothing else goes up on that
+ * island till it stands (aiSearchSpot). Then its industry beside the Port, where the island's Ore and Crystal come in:
+ * a Smelter, then a Chip Fab (one site at a time, every AI_SEAS.isleGap s), so Alloy and Chips are made out there and
+ * the spare ones go home by ship instead of raw Ore and Crystal waiting for a single Container Ship.
+ */
+function aiSeaIsle(p, me, f, wz) {
+  if (S.time - (f.seaT ?? -999) < AI_SEAS.isleGap) return;
+  const g = aiSeaGuard(p, f, wz);
+  if (g) { if (g.type === 'outpost') { g.seaGuard = 1; if (g.built) g.keepW = AI_SEAS.guard; } }
+  if (!g) {
+    if (!aiAffordable(p, 'outpost')) return;
+    const T = aiSeaSpotNear(p, f, 'outpost', wz, AI_SEAS.guardR - 1);
+    if (T && placeSite(p, 'outpost', T.i, T.j).ok) { const b = getE(S.bAt[tIdx(T.i, T.j)]); if (b) { b.prio = 'high'; b.seaGuard = 1; } f.seaT = S.time; }
+    return;
+  }
+  if (!g.built) return;
+  const z = wz[tIdx(f.x, f.y)], R2 = AI_SEAS.workR * AI_SEAS.workR;
+  const here = (type) => me.some((b) => b.type === type && !b.dead && dist2(b.x, b.y, f.x, f.y) <= R2 && wz[tIdx(b.x, b.y)] === z);
+  if (me.some((b) => !b.built && !b.dead && (b.type === 'smelter' || b.type === 'fab') && dist2(b.x, b.y, f.x, f.y) <= R2)) return;
+  for (const type of ['smelter', 'fab']) {
+    if (here(type)) continue;
+    if (!aiAffordable(p, type)) return;
+    const T = aiSeaSpotNear(p, f, type, wz, AI_SEAS.workR);
+    if (T && placeSite(p, type, T.i, T.j).ok) f.seaT = S.time;
+    return;
+  }
 }
 /** Rival p's built Ports out on the islands (on ground its Command Base can't walk to), Long Haul: Seas. */
 function aiSeaPorts(p) { return S.buildings.filter((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].port && seaIsleTile(tIdx(b.x, b.y))); }
@@ -2272,11 +2321,15 @@ function aiSeas(p, me, lvl, lander) {
     // Workers of its own live there (based, as at a far Depot: crewDepots), so the island's sites are built and their goods
     // carried from the Port; no Worker from home crosses the sea for one job at a time.
     if (!f.keepWk) { f.keepWk = AI_SEAS.crew; f.aiCrew = 1; }
+    aiSeaIsle(p, me, f, wz);
     if (f.ferryTo && getE(f.ferryTo) && !getE(f.ferryTo).dead) continue;
     const to = homeP.filter((b) => !b.ferryTo && seaLinked(b, f)).sort((a, b) => dist2(a.x, a.y, f.x, f.y) - dist2(b.x, b.y, f.x, f.y))[0];
     if (to) setFerryLine(to, f);
     else if (!me.some((b) => BDEFS[b.type].port && !b.built) && aiAffordable(p, 'port')) { const spot = aiFindSpot(p, 'port', lander); if (spot) placeSite(p, 'port', spot.x, spot.y); }
   }
+  // A second Container Ship once an island Port holds AI_SEAS.ship of anything (its goods wait for the one ship).
+  const ships = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'cargoship').length;
+  if (ships === 1 && !(yard.yard && yard.yard.cargoship > 0) && farP.some((f) => Object.keys(f.stock).some((g) => (f.stock[g] || 0) >= AI_SEAS.ship))) orderAtYard(yard, 'cargoship', 1);
   // Founding: one island Port, then a second on the other island; not while a Ferry is out founding one.
   const want = S.time >= AI_SEAS.second ? 2 : 1;
   if (farP.length >= want || ferries.some((u) => u.landing && u.landing.found) || S.time - (P.seaFoundT ?? -999) < AI_SEAS.gap) return;
@@ -6093,7 +6146,8 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       // minutes longer for its Pad's road in 10 seeds of 12, colony 0 in none.)
       for (const u of roadSides(p, i, j)) if (!def.foot || (u % S.W < i || ((u / S.W) | 0) < j)) rc = Math.min(rc, reach[u]);
       // (Long Haul: Seas: out on an island no road from home reaches; there an island Port of ours is its storage, by its tiles off it.)
-      if (rc > budget && seaIsle) { const wz = walkZones(); for (const b of seaIsle) if (wz[tIdx(b.x, b.y)] === wz[tIdx(i, j)]) rc = Math.min(rc, Math.round(dist(i, j, b.x, b.y))); }
+      // (Not till the Port has its guard standing, aiSeaIsle: the guard's own site is placed there by aiSeaIsle.)
+      if (rc > budget && seaIsle) { const wz = walkZones(); for (const b of seaIsle) if (wz[tIdx(b.x, b.y)] === wz[tIdx(i, j)] && aiSeaGuarded(p, b)) rc = Math.min(rc, Math.round(dist(i, j, b.x, b.y))); }
       if (rc > budget) continue;
       let dHome = dist(i, j, lander.x, lander.y);
       if (seaPorts) for (const b of seaPorts) dHome = Math.min(dHome, dist(i, j, b.x, b.y) + AI_SEAS.far); // (Long Haul: Seas: a gatherer by an island Port of ours is near home: its goods go home by ship)

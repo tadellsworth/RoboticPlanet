@@ -8773,7 +8773,7 @@ function ownedText(type) {
 function flavorLine(k) { return FLAVOR[k] && k !== 'lander' ? `<p class="flavor">${FLAVOR[k]}</p>` : ''; }
 
 /**
- * A Depot's "Workers based here" (crewDepots, sim.js): the number kept, how many are based now and what they're doing
+ * A Depot's or Port's "Workers based here" (crewDepots, sim.js): the number kept, how many are based now and what they're doing
  * (working, free here, walking out), and a word when they have no Fuel Station near or no free Worker to send.
  */
 function refreshDepotCrew(b) {
@@ -8792,10 +8792,10 @@ function refreshDepotCrew(b) {
   const bits = [work && `${work} working`, here && `${here} free here`, charge && `${charge} charging`, out && `${out} walking out`].filter(Boolean);
   $('sh-wk-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b);
-  $('sh-wk-hint').innerHTML = !n ? `Set a number to base Workers here: they wait in this Depot, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and come back after, so they don't trek from your Command Base. The nearest free Workers walk out; a lost one is replaced. 0 sends them back to the pool.`
+  $('sh-wk-hint').innerHTML = !n ? `Set a number to base Workers here: they wait in this ${BDEFS[b.type].name}, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and come back after, so they don't trek from your Command Base. The nearest free Workers walk out; a lost one is replaced. 0 sends them back to the pool.`
     : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Worker on this ground walks out (make more at a Bot Foundry if none is free). ` : '') +
-      (ch ? `They charge at the Fuel Station nearby, and take jobs within ${DEPOT_CREW.reach} tiles of this Depot; only an urgent job (a repair, or a High-priority site) that no other Worker could do takes one farther.`
-        : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this Depot.`);
+      (ch ? `They charge at the Fuel Station nearby, and take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}; only an urgent job (a repair, or a High-priority site) that no other Worker could do takes one farther.`
+        : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}.`);
 }
 
 /* ------------------------------------------------------------------ a container yard (CONTAINER) */
@@ -8887,7 +8887,9 @@ function openBuildingSheet(b) {
       html += `<div class="section-label">Road Train supply</div><div class="status" id="sh-dauto-status"></div><p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-dauto-hint"></p>`;
-      // Keep N Workers here (ORDERS.keepWk, crewDepots in sim.js): Workers based at this Depot for the jobs round it.
+    }
+    // Keep N Workers here (ORDERS.keepWk, crewDepots in sim.js): Workers based at this Depot or Port for the jobs round it.
+    if (crewHome(b) && b.built && mine) {
       html += `<div class="section-label">Workers based here <span class="label-note">for the jobs round it</span></div>
         <div class="stepper"><button class="btn" id="sh-wk-minus" aria-label="Fewer Workers based here">−</button><span class="n" id="sh-wk-n">0</span>
         <button class="btn" id="sh-wk-plus" aria-label="More Workers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">Keep N Workers here</span></div>
