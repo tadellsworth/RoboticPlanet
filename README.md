@@ -2771,7 +2771,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`firstFerry`), it orders a Ferry there as soon as the Port stands, and the Ferry founds a Port on an island
   (`orderFoundPort`) on the free shore spot with the most Ore and Crystal (Crystal ×1.5) and oil within 7 tiles, nearer its
   home Port the better, clear of enemy guns, land and warbots, once it has the kit and a little over; meanwhile that Port
-  goes High and the Bot Foundry rests (`P.seaKit`); a kit still short after 150 s is called off. The island Port gets a
+  goes High and the Bot Foundry rests (`P.seaKit`); a kit still short after 300 s is called off. The island Port gets a
   ferry line to a home Port with none (a second Port goes up at home for a second line), supply orders (`AI_SEAS.keep`:
   16 Cement, 8 Fiber, 6 Alloy, 6 Ammo) and four Workers based there (`keepWk`, as at a far Depot); island buildings get
   their roads to that Port (`aiSeaRoute`), and its gatherers count as near home in `aiSearchSpot`. A second island Port,
@@ -2784,6 +2784,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   games at 11 minutes, before either had crossed). Ore or Crystal counts as short only while some lies free on ground it can
   reach (an Outpost every 40 seconds on spent home land only burnt its Cement), and it lays no railway (`aiRailHaul`) and
   no bridge (`aiBridge`) there. A home Port lost is put up again first.
+  **Finishing across the sea** (Dec 5 2026; `aiSeaStrand`, `aiSeaFetch`, `aiSeaLead`): a landing band left with nothing to
+  fight on an island it cleared goes home by its ferry line into the garrisons by its shipyard Port, or into a fort of
+  its own out there if no line runs home. Warbots stranded like that (3 or more, armed, on island ground with no Port of
+  its own and nothing of the enemy's left on it, `AI_SEA_FETCH`) are fetched by a spare Ferry with the players' own
+  Ferry orders: Sail to the shore by them, Board, Sail home, where they get off for a garrison. Its next island Port goes
+  up beside them first, on its own land there if need be (`aiSeaSpot`). A rival with three times its rival's warbots
+  (and 9 or more) lands from every fort at home, its home guard too (`orderLanding`'s `all`), goes ashore whatever guns
+  cover the beach (at the least covered spot), and rests its Bot Foundry for a founding kit's Alloy whatever Workers it
+  has. (Seed 21 Commander ran to the cap with colony 2 at 12 to 18 warbots against 3: eight of them stood on an empty
+  island with no Port to take them home, its landings had two to spare, and its kit's Alloy went to the Foundry.)
   On Islands and Sky islands each home island (or mesa) is topped up to `HOME_STONE` (300) Stone with a boulder field
   near the base, since Cement comes from Stone alone and every crossing costs Cement; on Sky islands boulders also
   get `SKY_RES_MUL` like the other mesa deposits.

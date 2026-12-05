@@ -22317,13 +22317,15 @@ function foundPortAt(u, L) {
   return b;
 }
 
-function orderLanding(owner, f, i, j, count) {
+function orderLanding(owner, f, i, j, count, all) {
   const why = landingBlocked(owner, f, i, j);
   if (why) return why;
   const port = getE(f.inside);
   count = Math.min(count || FERRY_SEATS, FERRY_SEATS);
   let sent = 0;
-  const rear = !usesPosts(owner); // the rival may send the last warbot from a garrison far behind the lines, as for a march
+  // The rival may send the last warbot from a garrison far behind the lines, as for a march (`all`, a rival far ahead:
+  // from every fort, its home guard too: aiSeaLead).
+  const rear = usesPosts(owner) ? false : all ? 'all' : true;
   for (const posted of usesPosts(owner) ? [false, true] : [false]) {
     for (const b of rallySources(owner, port.x, port.y, rear, posted)) {
       while (spareFrom(b, rear, posted) > 0 && sent < count) {

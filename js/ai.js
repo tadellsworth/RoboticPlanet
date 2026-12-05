@@ -1324,7 +1324,7 @@ function aiThink(p) {
     // the Command Base not under attack.)
     const foeArmy = aiArmyOf(rivalOf(p)), railRest = aiRailSaving(P) && army >= Math.max(AI_RAIL_HAUL.lead.min, foeArmy + AI_RAIL_HAUL.lead.more, Math.ceil(foeArmy * AI_RAIL_HAUL.lead.times)) && !(P.homeCall > S.time) && workers >= staffed + 3;
     P.railRest = railRest ? 1 : 0;
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && P.bridgeNeed && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
@@ -1957,7 +1957,8 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
       const d = dist(b.x, b.y, r.x, r.y) - (b.type === 'lander' ? 8 : 0);
       if (d < bd) { bd = d; tgt = b; }
     }
-    if (tgt) for (const u of rallyMembers(r.id)) if (!(u.task && u.task.type === 'attack' && u.task.target === tgt.id)) { u.task = { type: 'attack', target: tgt.id }; u.path = null; }
+    if (tgt) { for (const u of rallyMembers(r.id)) if (!(u.task && u.task.type === 'attack' && u.task.target === tgt.id)) { u.task = { type: 'attack', target: tgt.id }; u.path = null; } }
+    else if (seasOn() && z !== homeZone(p) && S.time - r.landing >= AI_SEAS.strand) aiSeaStrand(p, r);
   }
   // Armed warbots of ours left idle across the water (landed, with no garrison of ours there to go to)
   // go after the nearest enemy building on their island.
@@ -2014,7 +2015,7 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   if (!ferry || ferry.landing || !ferry.inside || S.time < lvl.grace || S.time - (P.lastLanding || -999) < 150) return;
   const port = getE(ferry.inside);
   if (!port || !BDEFS[port.type].port) return;
-  const avail = rallyAvailable(p, port.x, port.y, true);
+  const lead = aiSeaLead(p, army), avail = rallyAvailable(p, port.x, port.y, lead ? 'all' : true);
   if (avail < Math.min(4, lvl.threshold) || army < lvl.threshold + 2) return;
   // The beach: a shore tile the Ferry can reach beside an enemy building, scored by how close it is and
   // how little guards it (turrets and garrisons within 6 tiles count against it).
@@ -2045,8 +2046,8 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   if (!best) { P.lastLanding = S.time - 100; return; }
   // Not onto a beach under guns the boatload can't beat (two more than what covers it: aiGuards): look again later.
   const near = targets.reduce((a, b) => (!a || dist2(b.x, b.y, best.i, best.j) < dist2(a.x, a.y, best.i, best.j) ? b : a), null);
-  if (near && Math.min(FERRY_SEATS, avail) < 2 + Math.ceil(aiFire(aiGuards(near.owner, best.i, best.j, 2, null), 0) - 1e-9)) { P.lastLanding = S.time - 100; P.landHeld = S.time; return; } // (see aiBeach)
-  if (!orderLanding(p, ferry, best.i, best.j, Math.min(FERRY_SEATS, avail))) P.lastLanding = S.time;
+  if (!lead && near && Math.min(FERRY_SEATS, avail) < 2 + Math.ceil(aiFire(aiGuards(near.owner, best.i, best.j, 2, null), 0) - 1e-9)) { P.lastLanding = S.time - 100; P.landHeld = S.time; return; } // (see aiBeach)
+  if (!orderLanding(p, ferry, best.i, best.j, Math.min(FERRY_SEATS, avail), lead)) P.lastLanding = S.time;
   else P.lastLanding = S.time - 100;
 }
 
@@ -2123,10 +2124,10 @@ function aiBeach(p, lvl, army, ferries, yard) {
       const want = B.need + AI_BEACH.more - have - coming;
       if (want <= 0) break;
       if (!docked(f)) continue;
-      const port = getE(f.inside), avail = rallyAvailable(p, port.x, port.y, true);
+      const port = getE(f.inside), avail = rallyAvailable(p, port.x, port.y, B.all ? 'all' : true);
       if (avail < Math.min(3, want)) continue;
       const n = Math.min(FERRY_SEATS, avail, want);
-      if (orderLanding(p, f, B.i, B.j, n)) { if (!coming && !have) { P.beach = null; P.lastLanding = S.time - 60; } return true; } // (the beach can't be had now)
+      if (orderLanding(p, f, B.i, B.j, n, B.all)) { if (!coming && !have) { P.beach = null; P.lastLanding = S.time - 60; } return true; } // (the beach can't be had now)
       coming += f.landing ? f.landing.n : 0;
       B.sent = (B.sent || 0) + (f.landing ? f.landing.n : 0);
     }
@@ -2144,7 +2145,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
     if (army >= n * 1.5 + 4 && n < sa) { sa = n; storm = o; }
   }
   if (storm < 0 && !held) return false;
-  const port = getE(f0.inside), avail = rallyAvailable(p, port.x, port.y, true);
+  const lead = aiSeaLead(p, army), port = getE(f0.inside), avail = rallyAvailable(p, port.x, port.y, lead ? 'all' : true);
   if (avail < Math.min(4, lvl.threshold)) return false;
   const cands = [];
   for (const b of S.buildings) {
@@ -2169,15 +2170,16 @@ function aiBeach(p, lvl, army, ferries, yard) {
       if (d > R || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
       let cover = 0;
       for (const g of guns) if (dist2(g.b.x + 0.5, g.b.y + 0.5, i + 0.5, j + 0.5) <= (g.r + 2) * (g.r + 2)) cover++;
-      if (cover) continue; // (never under the guns: a band gathering there was shot down load by load)
+      if (cover && !lead) continue; // (never under the guns: a band gathering there was shot down load by load)
+      cover *= 3; // (far ahead (aiSeaLead): the beach least under the guns, if none is clear)
       for (const e of forts) if (dist2(e.x, e.y, i, j) <= (SORTIE_REACH + 2) * (SORTIE_REACH + 2)) cover++;
       const sc = cover * 10 + (S.owner[t] >= 0 && S.owner[t] !== p ? 3 : 0) + d * 0.4;
       if (sc >= bs || landingBlocked(p, f0, i, j)) continue;
       bs = sc; best = { i, j };
     }
     if (!best) continue;
-    P.beach = { i: best.i, j: best.j, tgt: T.id, need: c.need, since: S.time, go: 0, rid: 0, sent: 0 };
-    if (orderLanding(p, f0, best.i, best.j, Math.min(FERRY_SEATS, avail, c.need + AI_BEACH.more))) { P.beach = null; P.lastLanding = S.time - 60; return false; }
+    P.beach = { i: best.i, j: best.j, tgt: T.id, need: c.need, since: S.time, go: 0, rid: 0, sent: 0, all: lead };
+    if (orderLanding(p, f0, best.i, best.j, Math.min(FERRY_SEATS, avail, c.need + AI_BEACH.more), lead)) { P.beach = null; P.lastLanding = S.time - 60; return false; }
     P.beach.sent = f0.landing ? f0.landing.n : 0;
     return true;
   }
@@ -2196,7 +2198,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
  * from AI_SEAS.second s (both are contested). It keeps a Ferry for each line and one more for landings, up to
  * AI_SEAS.ferries. A Port it founded that is lost is founded again after AI_SEAS.gap s.
  */
-const AI_SEAS = { guard: 3, guardR: 6, workR: 6, isleGap: 30, ship: 40, crew: 4, far: 6, land: 900, kitWait: 300, second: 900, gap: 60, reach: 7, cr: 1.5, foe: 7, ferries: 3, keep: { cement: 16, fiber: 8, alloy: 6, ammo: 6 } };
+const AI_SEAS = { strand: 60, lead: 3, leadMin: 9, guard: 3, guardR: 6, workR: 6, isleGap: 30, ship: 40, crew: 4, far: 6, land: 900, kitWait: 300, second: 900, gap: 60, reach: 7, cr: 1.5, foe: 7, ferries: 3, keep: { cement: 16, fiber: 8, alloy: 6, ammo: 6 } };
 /** The island Port of `ports` (aiSeaPorts) on the same ground as building b, the nearest, or null. */
 function aiSeaPortFor(b, ports) {
   const wz = walkZones(), z = wz[tIdx(b.x, b.y)];
@@ -2274,6 +2276,113 @@ function aiSeaIsle(p, me, f, wz) {
     return;
   }
 }
+/**
+ * Is rival p far ahead in Long Haul: Seas (its `army` AI_SEAS.lead times its rival's warbots or more, and at least
+ * AI_SEAS.leadMin)? Then its landings draw on every fort at home, its home guard too (orderLanding `all`), and go
+ * ashore whatever guns cover the beach, at the least covered spot (aiNaval, aiBeach). (Seed 21 Commander: twelve to
+ * eighteen warbots against three for fifty minutes, its landings waiting on two spare at the Port.)
+ */
+function aiSeaLead(p, army) {
+  if (!seasOn() || army < AI_SEAS.leadMin) return false;
+  let foe = 0;
+  for (let o = 0; o < S.players.length; o++) if (o !== p && foes(o, p) && !S.players[o].out) foe = Math.max(foe, aiArmyOf(o));
+  return army >= AI_SEAS.lead * foe;
+}
+/**
+ * A landing band of rival p's (flag r) that has nothing left to fight where it stands, out on an island it has cleared
+ * (Long Haul: Seas; aiNaval): it goes home by its ferry line, into the home garrisons nearest its shipyard Port, so its
+ * next landings can take it. (Seed 21 Commander: eight of colony 2's twelve warbots stood under a landing flag on an
+ * empty island from minute 31 to the cap, the landings at home had two to spare, and colony 1 held on with three.)
+ * Without a way home (no ferry line from that island) they go into a fort of ours there, if one has room.
+ */
+function aiSeaStrand(p, r) {
+  const hz = homeZone(p), L = getE(S.players[p].lander);
+  const yard = S.buildings.filter((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].port && S.zone[tIdx(b.x, b.y)] === hz)
+    .sort((a, c) => (L ? dist2(a.x, a.y, L.x, L.y) - dist2(c.x, c.y, L.x, L.y) : 0) || a.id - c.id)[0] || L;
+  if (!yard) return;
+  const forts = S.buildings.filter((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].mil && !BDEFS[b.type].bunker && !evacuated(b))
+    .sort((a, c) => dist2(a.x, a.y, yard.x, yard.y) - dist2(c.x, c.y, yard.x, yard.y) || a.id - c.id);
+  const room = (b) => BDEFS[b.type].garrison - b.garrison.length - b.garInc;
+  const us = rallyMembers(r.id);
+  S.rallies = S.rallies.filter((q) => q.id !== r.id);
+  const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
+  for (const u of us) {
+    u.task = null; u.path = null; u.fight = 0;
+    for (const home of [true, false]) {
+      const b = forts.find((e) => room(e) > 0 && (home ? S.zone[tIdx(e.x, e.y)] === hz : S.zone[tIdx(e.x, e.y)] === z));
+      if (!b) continue;
+      u.task = { type: 'garrison', bld: b.id }; b.garInc++;
+      if (goTo(u, b.x, b.y)) break;
+      b.garInc--; u.task = null;
+    }
+  }
+}
+/**
+ * Warbots of rival p's stranded out on an island (Long Haul: Seas): AI_SEA_FETCH.min or more, armed, on island ground
+ * with no Port of p's on it and nothing of the enemy's left there (a landing's that took all there was, garrisoned in
+ * a fort it took or standing about). A spare Ferry docked at home goes for them as a player's would (Ferry orders:
+ * orderSail to the shore nearest them, orderBoardFerry, then orderSail home, where they get off for a garrison), so the
+ * next landing can take them (P.seaFetch: the Ferry, the warbots, when it set out; given up after AI_SEA_FETCH.give s).
+ * (Seed 21 Commander: eight of colony 2's twelve warbots sat in an Outpost on an empty island from minute 34 to the
+ * cap while its landings had two to spare, and its founding kit never came for a Port out there.)
+ */
+const AI_SEA_FETCH = { min: 3, wait: 90, give: 420, gap: 60 };
+function aiSeaFetch(p, yard, ferries) {
+  const P = S.players[p], F = P.seaFetch;
+  if (F) {
+    const f = getE(F.f);
+    const over = () => { if (f && !f.dead && f.owner === p && f.manual) { if (ferryAboard(f).length) orderSail(p, f, yard.x, yard.y); else ferryBack(f); } P.seaFetch = null; P.seaFetchT = S.time; };
+    if (!f || f.dead || f.owner !== p || S.time - F.t > AI_SEA_FETCH.give) { over(); return; }
+    if (F.home) { if (!f.manual || f.inside) P.seaFetch = null; return; } // (on its way home: the Port takes it back on its line)
+    if (!f.manual || f.path) return; // (still sailing out)
+    const aboard = ferryAboard(f).length, left = F.ids.map(getE).filter((u) => u && !u.dead && u.owner === p && !u.ferryWait && botArmed(u));
+    if (!F.board) {
+      const n = left.length ? orderBoardFerry(p, left.map((u) => u.id), f) : 0;
+      if (typeof n !== 'number' || !n) { over(); return; }
+      F.board = S.time;
+      return;
+    }
+    if (aboard && (!left.length || ferrySeats(f) < 1 || S.time - F.board > AI_SEA_FETCH.wait)) {
+      if (orderSail(p, f, yard.x, yard.y)) { over(); return; }
+      F.home = 1;
+    } else if (!aboard && S.time - F.board > AI_SEA_FETCH.wait * 2) over();
+    return;
+  }
+  if (S.time - (P.seaFetchT ?? -999) < AI_SEA_FETCH.gap) return;
+  // The stranded: by island ground (S.zone), loose or in a fort of ours there.
+  const keep = new Set([P.march, P.beach && P.beach.rid].filter(Boolean)), by = new Map(), clear = new Map();
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== p || !isArmy(u) || !botArmed(u) || u.ferryWait || u.grp) continue;
+    if (u.task && !(u.task.type === 'hold' || u.task.type === 'garrison') && !u.inside) continue;
+    if (u.task && u.task.type === 'hold' && keep.has(u.task.rally)) continue;
+    const b = u.inside ? getE(u.inside) : null, x = b ? b.x : Math.floor(u.x), y = b ? b.y : Math.floor(u.y), t = tIdx(x, y), z = S.zone[t];
+    if (b && !BDEFS[b.type].mil) continue;
+    if (!seaIsleTile(t)) continue;
+    if (!clear.has(z)) clear.set(z, !S.buildings.some((e) => !e.dead && S.zone[tIdx(e.x, e.y)] === z && ((e.owner === p && BDEFS[e.type].port) || (e.owner >= 0 && foes(e.owner, p) && !BDEFS[e.type].wild))));
+    if (!clear.get(z)) continue;
+    if (!by.has(z)) by.set(z, []);
+    by.get(z).push(u);
+  }
+  let us = null;
+  for (const [, list] of by) if (list.length >= AI_SEA_FETCH.min && (!us || list.length > us.length)) us = list;
+  if (!us) return;
+  const f = ferries.filter((u) => u.inside && !u.landing && !u.path && !u.manual && !ferryAboard(u).length).sort((a, c) => c.id - a.id)[0];
+  if (!f) return;
+  // The shore nearest them that the Ferry can sail to.
+  const comps = shipComps(f), comp = seaNet().comp, z = S.zone[tIdx(Math.floor(us[0].x), Math.floor(us[0].y))];
+  let cx = 0, cy = 0;
+  for (const u of us) { cx += u.x; cy += u.y; }
+  cx /= us.length; cy /= us.length;
+  let best = null, bd = Infinity;
+  for (let j = 1; j < S.H - 1; j++) for (let i = 1; i < S.W - 1; i++) {
+    const t = tIdx(i, j), d = dist2(i + 0.5, j + 0.5, cx, cy);
+    if (d >= bd || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t) || !portDocks(i, j).some((k) => comps.includes(comp[k]))) continue;
+    bd = d; best = { i, j };
+  }
+  P.seaFetchT = S.time;
+  if (!best || orderSail(p, f, best.i, best.j)) return;
+  P.seaFetch = { f: f.id, ids: us.map((u) => u.id), t: S.time, board: 0, home: 0 };
+}
 /** Rival p's built Ports out on the islands (on ground its Command Base can't walk to), Long Haul: Seas. */
 function aiSeaPorts(p) { return S.buildings.filter((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].port && seaIsleTile(tIdx(b.x, b.y))); }
 /** Is tile t out on the islands of Long Haul: Seas (the middle of the planet, between the two coasts), not on a home land? */
@@ -2313,6 +2422,7 @@ function aiSeas(p, me, lvl, lander) {
   }
   const yard = homeP.slice().sort((a, b) => dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y))[0];
   const ferries = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+  aiSeaFetch(p, yard, ferries);
   // Ferries: one for each line and one more (founding, landings).
   const lines = farP.filter((b) => b.ferryTo).length, onOrder = (yard.yard && yard.yard.ferry) || 0;
   if (!botBanned(p, 'ferry') && ferries.length + onOrder < Math.min(AI_SEAS.ferries, lines + 1)) { orderAtYard(yard, 'ferry', 1); yard.prio = 'high'; }
@@ -2348,10 +2458,14 @@ function aiSeas(p, me, lvl, lander) {
 function aiSeaSpot(p, f, yard, wz, hw, farP) {
   const W = S.W, H = S.H, R = AI_SEAS.reach, held = new Set(farP.map((b) => wz[tIdx(b.x, b.y)]));
   const armed = S.bots.filter((u) => !u.dead && u.owner >= 0 && u.owner !== p && foes(u.owner, p) && isArmy(u) && !u.inside);
+  // (An island where warbots of ours stand with no Port of ours to take them home, a landing's that took all there was
+  // to take: there first, on our own land beside them, so a ferry line brings them back for the next landing.)
+  const ours = new Set();
+  for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u) && botArmed(u)) { const b = u.inside ? getE(u.inside) : null, x = b ? b.x : Math.floor(u.x), y = b ? b.y : Math.floor(u.y); const z = wz[tIdx(x, y)]; if (z >= 0 && z !== hw && !held.has(z) && seaIsleTile(tIdx(x, y))) ours.add(z); }
   let best = null, bs = -Infinity;
   for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
     const t = j * W + i, z = wz[t];
-    if (z < 0 || !seaIsleTile(t) || S.terrain[t] !== T_GROUND || S.owner[t] >= 0) continue;
+    if (z < 0 || !seaIsleTile(t) || S.terrain[t] !== T_GROUND || (S.owner[t] >= 0 && !(S.owner[t] === p && ours.has(z)))) continue;
     if (!portDocks(i, j).length || gunCovers(p, t) || rivalLandNear(p, i, j, AI_SEAS.foe)) continue;
     if (armed.some((u) => dist2(u.x, u.y, i, j) < 64)) continue;
     let v = 0;
@@ -2360,7 +2474,7 @@ function aiSeaSpot(p, f, yard, wz, hw, farP) {
       if ((r !== R_ORE && r !== R_CRYSTAL && r !== R_OIL) || wz[u] !== z || dist2(x, y, i, j) > R * R) continue;
       v += r === R_OIL ? 12 : S.amt[u] * (r === R_CRYSTAL ? AI_SEAS.cr : 1) / 10;
     }
-    const s = v - dist(i, j, yard.x, yard.y) * 0.3 + (held.has(z) ? -1000 : 0) + hash2(i, j, S.seed + p) * 0.5;
+    const s = v - dist(i, j, yard.x, yard.y) * 0.3 + (held.has(z) ? -1000 : 0) + (ours.has(z) ? 500 : 0) + hash2(i, j, S.seed + p) * 0.5;
     if (s > bs && !foundPortBlocked(p, f, i, j)) { bs = s; best = { i, j }; }
   }
   return best;

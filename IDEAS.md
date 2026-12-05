@@ -7,6 +7,77 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Late draws, Dec 5 2026: Seas landings fixed; "pave this first" tried and not shipped
+
+The owner's goal stays about one-hour games against a relentless rival, no stalemates. Two fixes were tried in order.
+
+**1. Long Haul: Seas, seed 21 Commander (shipped; README, Long Haul: Seas, "Finishing across the sea").** The brief's
+reading (its landings reject beaches covered by guns) was only part of it. Watched minute by minute on main: colony 2
+held 12 to 18 warbots against colony 1's 3 from minute 38 to the cap, but **eight of them stood under a landing flag on
+an empty island** (a beach band that had taken everything there, with no Port of its own on that island and so no way
+home), its home Port had **two warbots to spare** for a landing (it needs four), and its founding kit for a Port out
+there never loaded: the kit's 3 Alloy went to the Bot Foundry (High) and other sites every time, 5 minutes, called off,
+again, for 40 minutes. What the rival does now (all behind `seasOn()`):
+- a landing band with nothing left to fight on an island goes home by its ferry line, or into its own fort there
+  (`aiSeaStrand`);
+- warbots stranded on a Port-less island (3 or more) are **fetched by a spare Ferry with the players' own Ferry orders**
+  (Sail to the shore, Board, Sail home: `aiSeaFetch`); and its next island Port is founded beside them first, on its own
+  land if need be (`aiSeaSpot`);
+- **far ahead** (three times its rival's warbots and 9 or more, `aiSeaLead`): landings draw on every fort at home, its
+  home guard too, go ashore whatever guns cover the beach (the least covered spot), and the Bot Foundry rests for a
+  founding kit's Alloy whatever Workers it has.
+Checked it uses them: in seed 21 Commander colony 2 is far ahead from 27.3 minutes, makes 13 landings from every fort,
+its Ferry fetches six stranded warbots at 38.7 and it wins at 43.8; in seed 25 Warlord a Ferry fetches six at 16.1.
+*The 10 Seas games* (seeds 3/7/11/21/25, Commander and Warlord, 75-minute cap, `tools/late-attack-audit.js`; minutes,
+"–" no winner): main at 24b641c → v4 (all but the fetch) → **as shipped**:
+
+| Game | main | v4 | shipped | | Game | main | v4 | shipped |
+|---|---|---|---|---|---|---|---|---|
+| 3 Commander | 24.5 | 37.2 | 37.2 | | 3 Warlord | 18.4 | 18.4 | 18.4 |
+| 7 Commander | 35.2 | 35.2 | 35.2 | | 7 Warlord | 68.6 | 68.6 | 68.6 |
+| 11 Commander | 29.4 | 26.9 | 30.6 | | 11 Warlord | 33.3 | 37.5 | 18.4 |
+| 21 Commander | **–** | **–** | 43.8 | | 21 Warlord | 57.5 | 35.8 | 35.8 |
+| 25 Commander | 22.6 | 27.6 | 29.5 | | 25 Warlord | 18.5 | **–** | 18.1 |
+
+Draws 1 → 0, games of 55 minutes or more 3 → 1, mean 38.3 → 33.6. Tried and dropped on the way: resting the Foundry for
+any founding kit (seed 21 Commander won at 61.6, but 3 Warlord, 18.4 on main, drew: it slowed every early army); v4
+without the fetch turned 25 Warlord into a draw (the band sent home from the island by `aiSeaStrand` defended, and the
+war then stalled like seed 21's). *Other maps*: every change is behind `seasOn()` (`aiSeaLead` is false elsewhere, so
+`orderLanding` is called as before); the 27-game set: 1 draw, mean 25.91 → the same, every game to the second.
+*Still open*: 7 Warlord still runs to 68.6 (unchanged); 3 Commander and 25 Commander run 5 to 13 minutes longer.
+
+**2. "Pave this first" for far Mines and Taps (tried; not shipped: no fewer draws).** On main (Long haul 7 Warlord,
+probed every minute from 27) the diagnosis held in part: colony 1's far roads stood planned 11 to 42 tiles for minutes
+with 0 to 2 Workers on them, its free Workers mostly ones based at a far Depot that may not leave it, and Taps 40 to 70
+tiles out mostly never went up (eleven Tap sites from minute 28 on, seven never built), Chips at 0 to 4. Built: `P.paveFirst`
+(tile → site, hashed and saved), the rival marking the road it plans to a Mine's or Tap's site 30 tiles or more from its
+Command Base (`aiPaveFirst`, Commander and Warlord), and the next free Worker's pick (`nextPaveTile`) putting that
+stretch before any other (200 tiles' worth). It works as meant (marks of 2 to 17 tiles cleared within 2 to 3 minutes)
+but the games don't follow. *20-game big-map sample* (`tools/troop-carrier-audit.js`, Standard Immense and Long haul
+Huge, Rugged; minutes, "–" no winner; v2 and v3 only the Long haul draws and the games v1 changed):
+
+| Game | main | v1 | v2 | v3 | | Game | main | v1 |
+|---|---|---|---|---|---|---|---|---|
+| Long haul 7 Warlord | **–** | **–** | **–** | **–** | | Standard 3 Commander | 14.9 | 14.9 |
+| Long haul 21 Commander | **–** | 56.1 | **–** | **–** | | Standard 3 Warlord | 24.2 | 23.4 |
+| Long haul 21 Warlord | **–** | **–** | **–** | | | Standard 7 Commander | 17.6 | 14.9 |
+| Long haul 11 Commander | 46.0 | **–** | | 46.6 | | Standard 7 Warlord | 7.9 | 7.9 |
+| Long haul 11 Warlord | 25.7 | 24.7 | | | | Standard 11 Commander | 35.7 | 45.1 |
+| Long haul 3 Commander | 39.2 | 39.2 | | | | Standard 11 Warlord | 28.0 | 22.4 |
+| Long haul 3 Warlord | 27.8 | 27.8 | | | | Standard 21 Commander | 15.1 | 15.1 |
+| Long haul 7 Commander | 54.2 | 56.2 | | 54.2 | | Standard 21 Warlord | 9.2 | 26.3 |
+| Long haul 25 Commander | 50.4 | 50.4 | | | | Standard 25 Commander | 21.9 | 21.9 |
+| Long haul 25 Warlord | 50.9 | 33.1 | | | | Standard 25 Warlord | 31.4 | 24.3 |
+
+v1 (as above): draws 3 → 3 (21 Commander ended, 11 Commander drawn), games of 55 minutes or more 3 → 5, mean 36.26 →
+36.43. v2 (a Worker based at a Depot also goes for a marked road, whatever its distance from the Depot): all three
+draws stay. v3 (v1 only from 25 minutes; stopped after four games): 11 Commander ends again, 21 Commander and 7 Warlord draw. Not shipped (the
+acceptance was fewer draws). **What the probes say instead:** in Long haul 7 Warlord the marked roads were down within
+minutes and the far Taps still came to little: between 30 and 50 minutes 11 to 19 of colony 1's Workers ran buildings
+and only 1 to 4 were free (most of those based at a far Depot), and a road that goes first only moves which game runs
+long, as the war-side changes did. *Open, for the owner:* a late rival that takes a Worker off a building for its far road (rather
+than waiting for a free one), or fewer, richer far sites, would be the next economic thing to try; or a hard finish.
+
 ## The Streamliner and rail raids (built Dec 5 2026 as the owner approved: calls made, open questions)
 
 **The Streamliner** (README "The Streamliner", How to play "Freight rail", Iron Road's new goal, `tools/train-cars-test.js`
@@ -138,9 +209,8 @@ second as on main.
   25 Warlord 18.5). Watched (seed 7 Commander): the colony that crossed had its guard, a Mine, a Smelter, a Chip Fab, a
   Tap and a Terminal up on the island by minute 33. Chips: in the long games they stay above 0 most of the time now but
   low (2 to 9): the island industry helps but production is still slow late on.
-- **Still open:** Seed 21 Commander runs to the cap with colony 2 at 12 to 18 warbots against colony 1's 3 for 50
-  minutes: it doesn't land to finish (its landings look at the guns over the beach). Recommended next: let a rival with
-  three times its rival's army land on the base whatever covers it.
+- **Still open, then:** Seed 21 Commander ran to the cap with colony 2 at 12 to 18 warbots against colony 1's 3 for 50
+  minutes. Fixed Dec 5 2026 (above, "Late draws": warbots stranded on an empty island, not the guns, held it up).
 - **Other maps:** the rival changes stay behind `seasOn()`; the Keep N Workers order is shared code, so the whole 27-game
   set was rerun: 26 decided, 1 undecided, mean 25.91, median 21.1, the baseline's numbers (m27's stated 1 draw, mean 25.9);
   the games that differ from the older m27 files play the same to the second on main (Standard 21 Pioneer
