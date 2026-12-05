@@ -7,6 +7,118 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The Warlord bench, Dec 5 2026: the rival against a player who turtles, then pushes
+
+The owner plays the rival on **Warlord** on Long haul and Standard and wins nearly every time by defending, then pushing:
+its attacks looked weak (small, badly timed) and its defence poor. They want it as tough and efficient as it can be, on
+the same rules (no bonuses). War-side changes measured in AI-vs-AI games have tended to move draws around (above and
+below), so this one is measured against a player-like opponent first.
+
+**The bench** (`tools/warlord-bench.js`, README Testing). Colony 2 is the rival (Warlord, Steward: the lobby's default
+doctrine); colony 1, "the turtler", runs the computer's own economy and local defence as a Warden but never strikes
+first, adds Mortar Pits, Bunkers and Minigun Nests at the way the rival comes, masses from 12 minutes and from 16 storms
+the rival's base with everything (Bulwarks, Torches, Howitzers with it) once it is 28 strong and well ahead, or 40, and
+masses again after a push that fails. The set: Standard (Immense) and Long haul (Huge), Rugged, seeds 3/7/11/21/25,
+75-minute cap. Calls made building it:
+- *The turtler's economy runs at the rival's level rate* (`TURTLER_RATE=level`; `human` is kept as an option). At a
+  person's plain rate and opening stock the computer's economy code loses to a Warlord early (trial games: Standard 3
+  taken at 8.5 minutes by a 2.4-minute rush, Standard 7 at 22.6, its army 1 to 3 from 10 minutes), which is not the
+  owner's experience: a person's economy wastes less than the computer's, and the level rate stands in for that.
+- *Massing from 12 and pushing from 16 minutes*: massing from the start it had 32 warbots at 5 minutes and pushed at 5,
+  a rusher, not a turtler.
+- *A push takes its field army too* (what a person drag-selects), *and its form-up clock is held* while most of it is
+  still walking: the computer's storm gives up forming after five minutes, too short across Long haul (a push of 36
+  against the rival's 4 called off on the way). With neither, 4 of 10 games ran to the cap with the turtler sitting on
+  30 to 40 warbots.
+- *Its pushes fizzle on Long haul* (still): they arrive short of Ammo after the long walk and the storm is called off at
+  two in five armed. A person would bring Ammo. Most of the "held" pushes below are that.
+
+**What the baseline showed** (main): the turtler won 5, the rival 3, 2 ran to the cap (the rival won only Standard 3,
+by an early rush, and two Long haul games). Its marches went at forts and Command Bases sized by the garrison, the guns
+and the guards within 7 tiles, and met a turtler's whole home army (the garrisons within `AREA_DEFENCE` of a building
+that is hit all send theirs). On Long haul its marches on far forts were called home (150 s) before they got there,
+again and again. Megastructures: Arrival City placed 11 times in 10 games and finished once, a Deep Core 15 times and
+finished never: each site at High took the Alloy and Chips first, then was taken down when the army fell to half its
+rival's (`aiBreakout`) and put up again; 274 Alloy and 172 Chips were in buildings it took down. Its Bot Foundry worked a
+quarter of the time, waiting for Alloy a third and Chips a fifth. Its Command Base had 0 to 3 guns when the pushes came.
+
+**Shipped** (README "Sizing attacks by what answers them", "Megastructures only with parts to spare"):
+- *Attacks sized by what answers them* (Commander and Warlord, `aiAnswerNeed`): every armed warbot within 16 tiles of
+  the target, in its garrisons or out, a quarter more, the guns that reach it and two; short of that it masses.
+- *A losing march comes home* (Commander and Warlord, `aiMarchLost`): under half of it armed and as many enemy round it.
+- *Megastructures only with parts to spare* (every level, `aiMegaSpare`): Arrival City outside Domination, the Orbital
+  Lift and the Deep Core only with their whole Alloy and Chips in hand, the army 20 and 4 more than the rival's, and the
+  base not under attack. (Domination keeps the old rule for Arrival City: its land counts twice there.)
+
+**The bench, main → shipped** (winner: T turtler, R rival, – none; minutes; pushes held of pushes; times the rival
+broke in: took a gun, fort or a building by the turtler's base):
+
+| Game | main | pushes held | broke in | shipped | pushes held | broke in |
+|---|---|---|---|---|---|---|
+| Long haul 3 | T 43.4 | 2 of 3 | 0 | – 75 | 1 of 1 | 9 |
+| Long haul 7 | R 34.2 | 1 of 1 | 1 | R 45.1 | 1 of 1 | 2 |
+| Long haul 11 | – 75 | 5 of 6 | 1 | R 71.8 | 13 of 13 | 3 |
+| Long haul 21 | – 75 | 3 of 3 | 0 | R 66.2 | 2 of 2 | 3 |
+| Long haul 25 | R 57.2 | 3 of 3 | 2 | – 75 | 3 of 3 | 6 |
+| Standard 3 | R 20.4 | 0 of 0 | 2 | R 38.0 | 0 of 0 | 4 |
+| Standard 7 | T 19.5 | 0 of 1 | 1 | R 39.0 | 0 of 0 | 6 |
+| Standard 11 | T 47.5 | 1 of 2 | 0 | R 22.8 | 0 of 1 | 1 |
+| Standard 21 | T 18.7 | 0 of 1 | 0 | R 25.1 | 0 of 1 | 3 |
+| Standard 25 | T 39.3 | 1 of 2 | 1 | T 35.7 | 1 of 2 | 2 |
+
+Turtler 5 → 1, rival 3 → 7, to the cap 2 → 2; the turtler's pushes held 16 of 22 → 21 of 24 (5 → 1 took the base);
+the rival broke in 8 → 39 times; the turtler's army lost 509 → 640. Megastructure sites 26 → 0 (none was worth it in
+these games); Alloy and Chips in buildings taken down 274 and 172 → 80 and 24. The Bot Foundry still works a quarter of
+the time (waiting for Alloy 34% → 30%, Chips 23% → 21%).
+
+**The other sets** (main → shipped):
+- *20-game big-map sample* (`tools/troop-carrier-audit.js`, Standard Immense and Long haul Huge, Rugged, seeds
+  3/7/11/21/25, Commander and Warlord, 75 minutes): **draws 3 → 0**, games of 55 minutes or more 3 → 3, mean 36.26 →
+  30.63. Long haul 7 Warlord – → 41.8, 21 Commander – → 32.2 (colony 1), 21 Warlord – → 21.7; the longest: Long haul 11
+  Commander 46.0 → 63.0, 3 Commander 39.2 → 55.1, Standard 21 Commander 15.1 → 55.5.
+- *27-game set*: **draws 1 → 0** (Standard 3 Settler – → 21.2), mean 25.91 → 23.58, median 21.1 → 22.1.
+- *Doctrine audit* (Long haul 21, Warlord, Steward against each, 60 minutes): Steward 11.2 → 10.7, Salvager 9.4 → 7.2,
+  Architect 5.4 → 7.4 (all colony 1, as before); Herald colony 2 at 28.5 → colony 1 at 47.1; **Warden 5.7 → no winner
+  at 60** (colony 1 at 72.0 with a 75 cap). On main the Warden's first march (6 of its 6, at 4 minutes) left its base
+  empty to a storm; now that march waits for the army it takes, and the war runs long.
+- *Rail audit* (Long haul 11, Colonist, 45 minutes): colony 2 at 44.1 → no winner at 45 (colony 2 at 46.7); its lines
+  as before (16 to 21 tiles, laid at 14 and 24 minutes).
+
+**Arrival City outside Domination (the owner's question, Dec 5)**: three rules for Arrival City alone, each on main
+with nothing else changed (the bench, then the 27-game set):
+- *As it was* (from 12 minutes, its site at High): bench turtler 5, rival 3, 2 to the cap; 11 City sites in 10 games,
+  one finished. 27-game set: 1 draw, mean 25.91.
+- *Never outside Domination*: bench turtler 5, rival 2, 3 to the cap (Long haul 7, the rival's at 34.2, ran to the cap;
+  the rest within a minute or the same); no City. 27-game set: **0 draws**, mean 25.20, median 19.1.
+- *Only with its Alloy and Chips spare and the army at strength* (as shipped, with the Lift and the Deep Core): **the same
+  to the second as "never"** in all 37 games: no rival ever had 30 Alloy and 15 Chips in hand and an army 4 ahead of its
+  rival's. Alone, the City changes little (the gains above come from sizing attacks); with the Deep Core and the Lift
+  under the same rule it stops the place-and-tear-down churn (274 Alloy and 172 Chips → 80 and 24 on the bench).
+  **The call made**: the spare rule, not "never", so a rival far ahead and rich still builds one, and Domination keeps
+  the old rule. The Atmosphere Engine (only with Planetary events on, not in these sets) is unchanged: not measured.
+
+**Tried and set aside:**
+- *Bracing for a push* (`aiBrace`): enemy army within 34 tiles of the Command Base with its flag or target within 18 of
+  it, 8 at least and two fifths of their army: the base under siege at once, its march and a storm still forming called
+  home, a Mortar Pit on the way they come. On the bench with the rest: turtler 3, rival 5, 2 to the cap (without it 1, 7,
+  2); in the 20-game sample a new draw (Standard 11 Commander), with the rest. It holds AI bases that should fall.
+- *A march's clock from when it reaches its flag*, and storms forming for up to 8 minutes (Long haul's long walks): the
+  bench no better (turtler 2, rival 5, 2 to the cap), and Long haul 11 Warlord (25.7 on main) a draw.
+- *Answers alone* (without the megastructure rule): bench turtler 2, rival 4, 4 to the cap.
+
+**Still weak / open:**
+- The economy: its Bot Foundry waits for Alloy or Chips three quarters of the time in these games, on both sides; that
+  caps every army. (The far-Tap finding above: late on, 1 to 4 free Workers, far Taps never built.)
+- Its wins on Long haul come late (45 to 72 minutes): it breaks in often but takes the base slowly; a storm that knocks
+  the guns out from range first (Howitzers, Mortar Pits) would be next.
+- On Long haul its marches on far forts are still called home (150 s) before they get there; the arrival clock tried
+  above turned a game into a draw. Worth another try with the storm part left out.
+- Its own base: 0 to 3 guns at the Command Base when a push comes (the Steward's turrets go by its plan); the pushes are
+  held by its army now, not its guns.
+- The Warden doctrine game above runs long.
+- Calls for the owner: whether the turtler should stay at the level rate (the human rate makes the bench a rout); and
+  whether the Warden game's length is acceptable.
+
 ## Late draws, Dec 5 2026: Seas landings fixed; "pave this first" tried and not shipped
 
 The owner's goal stays about one-hour games against a relentless rival, no stalemates. Two fixes were tried in order.

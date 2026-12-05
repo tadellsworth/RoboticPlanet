@@ -1563,7 +1563,8 @@ function aiThink(p) {
     if (avail < base || (gar && avail < gar + 2)) continue;
     if (aiBeaten(P, b, avail)) continue; // (not where an attack was just beaten, without half as many again: aiBattles)
     const guard = guardsNear(b, sp.shields), gun = aiDefReach(b) > 0;
-    const need = aiBare(Math.max(base, !b.built || weak ? guard + 1 : gar + 2 + guard, gun ? aiGunNeed(b, sp.shields) : 0), gun ? aiGunNeed(b) - 1 : guardsNear(b), sp.shields);
+    let need = aiBare(Math.max(base, !b.built || weak ? guard + 1 : gar + 2 + guard, gun ? aiGunNeed(b, sp.shields) : 0), gun ? aiGunNeed(b) - 1 : guardsNear(b), sp.shields);
+    if (diffAtLeast('hard')) need = Math.max(need, aiAnswerNeed(b, sp.shields)); // (all that will answer it: aiAnswerNeed)
     const def = BDEFS[b.type];
     let score = (def.mil ? 12 : 0) + (b.type === 'lander' ? (S.victory === 'uplinks' ? 5 : 25) : 0) - dist(b.x, b.y, lander.x, lander.y) * 0.4 - b.garrison.length * 2;
     if (b.owner === domFoe && b.built && def.mil && def.terr && b.type !== 'lander') score += 30;
@@ -1673,7 +1674,7 @@ function aiThink(p) {
   if (march && P.easyFin === march.id) {
     if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
     else aiEasyRoll(p, lvl, enemy, march);
-  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0)) {
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -3834,7 +3835,7 @@ function aiDeep(p, me, lander, canBuild) {
   // (half its Cement and Crystal in hand: its Alloy and Chips never pile up, going into warbots as made, so the site
   // waits for those and gets them first, as Arrival City's does)
   const have = playerGoods(p), c = BDEFS.deepcore.cost;
-  if (have.cement < c.cement / 2 || have.crystal < c.crystal / 2 || S.time - (P.deepLook ?? -999) < AI_MEGA.look) return;
+  if (have.cement < c.cement / 2 || have.crystal < c.crystal / 2 || S.time - (P.deepLook ?? -999) < AI_MEGA.look || !aiMegaSpare(p, 'deepcore')) return;
   P.deepLook = S.time;
   const pow = me.filter((b) => b.built && (b.type === 'generator' || b.type === 'reactor') && dist2(b.x, b.y, lander.x, lander.y) <= 14 * 14);
   // (clear of the map's edge, with open ground at its door, the corner its Workers and Haulers come to)
@@ -4002,6 +4003,7 @@ function aiCity(p, me, lander, canBuild) {
   }
   if (aiMegaMain(p) !== 'city' || !canBuild || !lander || S.time < AI_MEGA.cityAt || me.some((b) => BDEFS[b.type].city) || aiMissileFirst(p, me, true)) return;
   if (worldBan('city') || megaBlocked(p, 'city') || !aiMegaRoom(p, 'main') || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiCityFunds(p)) return;
+  if (S.victory !== 'domination' && !aiMegaSpare(p, 'city')) return;
   if (S.time - (P.cityLook ?? -999) < AI_MEGA.look) return;
   P.cityLook = S.time;
   const spot = aiCitySpot(p, lander);
@@ -4014,6 +4016,22 @@ function aiCity(p, me, lander, canBuild) {
  * (they go into warbots as fast as they're made), so the site waits for those, and gets them first.
  */
 function aiCityFunds(p) { const have = playerGoods(p), c = BDEFS.city.cost; return have.cement >= c.cement / 2 && have.fiber >= c.fiber / 2 && have.alloy >= 2; }
+
+/**
+ * A megastructure's Alloy and Chips are Bot Foundry runs (Arrival City's 30 and 15 are about ten warbots), and its site
+ * at High takes them first: a rival starts Arrival City outside Domination (where its land counts for nothing more and
+ * all it pays is a fifth more work within 8 tiles), its Orbital Lift or a Deep Core only with that Alloy and those Chips
+ * in hand over and above, its army at strength (AI_MEGA_SPARE: as big as its rival's and a few more, and a fair size)
+ * and its base not under attack. (On the Warlord bench of Dec 5 2026, 10 games, Arrival City was placed 11 times and
+ * finished once, a Deep Core placed 15 times and finished never: each site took the Alloy and Chips first, then was torn
+ * down when the army fell to half its rival's (aiBreakout), and placed again.)
+ */
+const AI_MEGA_SPARE = { ahead: 4, army: 20 };
+function aiMegaSpare(p, type) {
+  const have = playerGoods(p), c = BDEFS[type].cost, P = S.players[p];
+  return (have.alloy || 0) >= (c.alloy || 0) && (have.chip || 0) >= (c.chip || 0) && !(P.homeCall > S.time) &&
+    aiArmyOf(p) >= Math.max(AI_MEGA_SPARE.army, aiArmyOf(rivalOf(p)) + AI_MEGA_SPARE.ahead);
+}
 
 /** Where rival p's Arrival City goes: its corner on p's land, where its bonus reaches the most work, near its Command Base. */
 function aiCitySpot(p, lander) {
@@ -4046,7 +4064,7 @@ function aiLift(p, me, lander, canBuild) {
   const P = S.players[p], lift = me.find((b) => BDEFS[b.type].lift);
   if (lift) { if (!lift.built && !lift.prio) { lift.prio = 'high'; lift.sitePrio = 1; } if (lift.built) aiLiftUse(p, lift); return; }
   if (aiMegaMain(p) !== 'lift' || !canBuild || !lander || S.time < (P.style === 'rusher' ? AI_MEGA.heraldLift : AI_MEGA.liftAt)) return;
-  if (aiBan(p, 'lift') || megaBlocked(p, 'lift') || !aiMegaRoom(p, 'main') || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiLiftFunds(p)) return;
+  if (aiBan(p, 'lift') || megaBlocked(p, 'lift') || !aiMegaRoom(p, 'main') || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiLiftFunds(p) || !aiMegaSpare(p, 'lift')) return;
   if (S.time - (P.liftLook ?? -999) < AI_MEGA.look) return;
   P.liftLook = S.time;
   const spot = aiLiftSpot(p, lander);
@@ -4995,7 +5013,27 @@ function aiTakeNeed(b, lvl, shields) {
   const weak = b.built && BDEFS[b.type].mil && b.armor <= BDEFS[b.type].armor * SORTIE_ARMOR;
   const gar = b.built && !weak ? Math.ceil(b.garrison.length * 1.3) : 0, base = !b.built ? 2 : weak ? lvl.threshold : Math.max(lvl.threshold, gar + 2);
   const guard = guardsNear(b, shields), gun = aiDefReach(b) > 0;
-  return aiBare(Math.max(base, !b.built || weak ? guard + 1 : gar + 2 + guard, gun ? aiGunNeed(b, shields) : 0), gun ? aiGunNeed(b) - 1 : guardsNear(b), shields);
+  const need = aiBare(Math.max(base, !b.built || weak ? guard + 1 : gar + 2 + guard, gun ? aiGunNeed(b, shields) : 0), gun ? aiGunNeed(b) - 1 : guardsNear(b), shields);
+  return diffAtLeast('hard') ? Math.max(need, aiAnswerNeed(b, shields)) : need;
+}
+
+/**
+ * What answers an attack on enemy building b (Commander and Warlord, AI_ANSWER): every armed warbot of its owner within
+ * AI_ANSWER.r tiles, in its garrisons or out (the garrisons round a building that is hit send theirs, AREA_DEFENCE, and a
+ * rival's whole home army comes out at a band at its gates), a quarter more, and the guns that reach it (aiFire). (A
+ * Warlord sized its marches by the garrison, the guns and the guards within 7 tiles, and its bands of 6 to 21 walked into
+ * a turtling player's army kept at home: the Warlord bench, tools/warlord-bench.js, Dec 5 2026.)
+ */
+const AI_ANSWER = { r: AREA_DEFENCE + 2, more: 1.25 };
+function aiAnswerNeed(b, shields) {
+  const R2 = AI_ANSWER.r * AI_ANSWER.r, cx = b.x + 0.5, cy = b.y + 0.5;
+  let n = 0;
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u)) continue;
+    const h = u.inside ? getE(u.inside) : null, x = h ? h.x + 0.5 : u.x, y = h ? h.y + 0.5 : u.y;
+    if (dist2(x, y, cx, cy) <= R2) n++;
+  }
+  return Math.ceil(n * AI_ANSWER.more + aiFire(aiGuards(b.owner, b.x, b.y, 2, null).filter((e) => aiDefReach(e.b)), shields) - 1e-9) + 2;
 }
 
 /**
@@ -5112,7 +5150,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
     else if (sent) {
-      P.march = rally.id; P.lastMarch = S.time; P.massFor = null;
+      P.march = rally.id; P.lastMarch = S.time; P.massFor = null; P.marchN = sent;
       if (storm) P.stormOn = { id: rally.id, base: tgt.id, foe: tgt.owner, n: sent, go: 0 };
       else rally.first = aiFirstGun(tgt.owner, spot.i, spot.j) || (BDEFS[tgt.type].city || BDEFS[tgt.type].lift || BDEFS[tgt.type].gup || BDEFS[tgt.type].deepcore ? tgt.id : 0); // (at the gun covering the flag first: see holdRally; at Arrival City, then the City)
       if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (a Lift it marches on for its fall: wrecked, not seized; any other megastructure it seizes)
@@ -5299,6 +5337,23 @@ function aiMarchTime(lander, flag, baseTime) {
   if (S.settings.size < IMMENSE_SIZE || !lander) return baseTime;
   const extraTiles = Math.max(0, dist(lander.x + 0.5, lander.y + 0.5, flag.x, flag.y) - 60);
   return baseTime + extraTiles * WARBOT_OFFROAD / BOTS.bulwark.speed;
+}
+
+/**
+ * A march that is losing (Commander and Warlord): under half of it left armed and as many enemy army round it as it has
+ * left. It comes home to join what the Foundry has made since, rather than be shot down to the last (P.marchN: what set
+ * off). (Marches used to stand at their flag for their full time whatever was left of them.)
+ */
+function aiMarchLost(p, r) {
+  const P = S.players[p];
+  if (!diffAtLeast('hard') || !P.marchN) return false;
+  const band = rallyMembers(r.id).filter(botArmed);
+  if (band.length * 2 >= P.marchN) return false;
+  if (!band.length) return true;
+  let cx = 0, cy = 0, them = 0;
+  for (const u of band) { cx += u.x / band.length; cy += u.y / band.length; }
+  for (const u of S.bots) if (!u.dead && u.owner >= 0 && !isWild(u.owner) && foes(u.owner, p) && isArmy(u) && dist2(u.x, u.y, cx, cy) <= 81) them++;
+  return them >= band.length;
 }
 
 /**

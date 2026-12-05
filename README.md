@@ -4256,6 +4256,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Cement:** with no Cement, 12 Stone piled up and every Cement Works working, another (3 at most, `AI_THIN.kilns`).
   **No surrender with a Foundry and an army:** see Ways to win (`fightsOn`).
   Settler to Colonist keep the old rules.
+- **Sizing attacks by what answers them, and coming home from a lost one** (Commander and Warlord: `aiAnswerNeed`,
+  `AI_ANSWER`, `aiMarchLost` in `js/ai.js`; the owner's ask of Dec 5 2026, measured on `tools/warlord-bench.js`). Every
+  attack, march and storm of the Command Base asks for at least every armed warbot its target's owner has within
+  `AI_ANSWER.r` (16) tiles, in its garrisons or out (the garrisons round a building that is hit send theirs, and a
+  turtling player's whole home army comes out), a quarter more, and the guns that reach the target (`aiFire`), and two
+  more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
+  (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
+  time). Settler to Colonist keep the old rules.
+- **Megastructures only with parts to spare** (every level: `aiMegaSpare`, `AI_MEGA_SPARE`): a rival starts Arrival
+  City outside Domination (in Domination its land counts twice, and the old rule stands), its Orbital Lift or a Deep Core
+  only with the building's whole Alloy and Chips in hand, its army at least 20 and 4 more than its rival's, and its base
+  not under attack (`P.homeCall`). Each site at High took the Alloy and Chips first, then was taken down when the army fell
+  to half its rival's (`aiBreakout`), and put up again: on the bench, 26 sites in 10 games, one finished.
 - **Fuel sized to its robots** (Pioneer and up: `AI_FUEL` in `js/ai.js`, `P.fuelShortAt` in `hashState`). From 15 minutes,
   with a Fuel Station dry and under a quarter of a Fuel a robot in store (6 at least) while it makes less than its robots burn (and less than
   `perBot`, 0.13 Fuel a minute each), for a minute, the rival is short (`P.fuelShort`) until it holds twice that or makes
@@ -6362,6 +6375,25 @@ destroyed with riders aboard takes them with it; a save mid-ride loads and plays
 save loads; a Commander rival's far march rides and it orders a carrier, a Settler's neither; boarding and driving by
 hand. The audit plays a computer-only game and lists every far march (when it set off, how far, when it got there,
 whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
+
+```bash
+node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced [git-ref|-]
+```
+
+The Warlord bench (the owner's ask of Dec 5 2026: the rival against a player who turtles, then pushes). Colony 2 is the
+rival at the level and doctrine given; colony 1, "the turtler", runs the computer's own economy and local defence as a
+Warden at the rival's level rate (`TURTLER_RATE=human`: a person's plain rate and opening stock) and never strikes first
+(no raids, marches or forward Outposts; it does answer raids, guns over its buildings, Howitzers and an army at its
+gates); on top of the Warden's turrets, walls and Keeps it puts Mortar Pits, Bunkers and Minigun Nests at the way the
+rival comes (`TURTLER.guns`, by minute), masses from 12 minutes and from 16 storms the rival's Command Base with all it can
+gather (28 and a quarter more than the rival's army and 4, or 40, or late on as many), Bulwarks, Torches and Howitzers
+with it, and masses again after a push that fails. One JSON line a game: the winner and minutes; the rival's attacks
+(size, who sent them, what they hit, lost and killed in 3 minutes, whether they broke in: a gun, fort or a building by
+the turtler's base taken); the turtler's pushes (size, the rival's army and guns at its base, how each ended); and the
+rival's waste (megastructure sites and whether they were finished, buildings taken down and their Alloy and Chips, its
+Bot Foundry's state every 10 s, Alloy and Chips piled, minutes dry of Ammo). `TERRAFALL_BENCH_DEATHS=1` adds where each
+of the rival's army fell and what stood round it. The set: Standard (Immense, `4 2`) and Long haul (Huge, `3 2`), seeds
+3, 7, 11, 21, 25, Warlord, Steward, 75 minutes.
 
 ```bash
 node tools/storm-audit.js "Long haul" 7 3 2 75 warlord [git-ref]
