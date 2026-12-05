@@ -2949,6 +2949,15 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
 
 ## Held for later
 
+- **Upgrades review, then the full upgrade system in Custom games** (the owner, Dec 5 2026; to do). Today upgrades are
+  scattered: the Research Lab's colony-wide upgrades (`TECHS`: Cargo Racks, Long-life Cells, Rapid Paving, Sentry Optics,
+  Turbo Motors, Power Tools, Nanite Repair) exist only in Colony mode and the Sandbox; train upgrades (armor, Streamliner,
+  Troop Car, Tank Car), container yards, asphalt roads and gate upgrades sit on their own buildings. The plan:
+  - *Review every upgrade:* what each does, what it costs, whether it pays, whether the rival uses it, and what's missing.
+  - *Build out the upgrade building and a full unit upgrade system* (warbots, vehicles, aircraft, ships, defences as
+    well as the economy), designed with the owner and in the game's style.
+  - *Roll it out to Custom games* (and Versus) once all of it has been gone through, with the rival researching
+    sensibly, measured on the usual test sets.
 - **Terrain routes view: what next** (v1 built Nov 27 2026: `js/routes.js`, Shift+R or ROUTES on the minimap; see
   README "Terrain routes"). Open questions and the next steps:
   - **What-if preview (next):** while placing a Wall line, a Ramp, a Viaduct, a turret or an earthwork, show how the
