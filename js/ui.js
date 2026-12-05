@@ -2726,6 +2726,9 @@ const SHEET_KEYS = {
   'sh-tarmor': ['r', 'Armor this train'],
   'sh-ttroop': ['p', 'Fit a Troop Car'],
   'sh-ttank': ['k', 'Fit a Tank Car'],
+  'sh-tstream': ['l', 'Make it a Streamliner'],
+  'sh-toff-stream': ['u', 'Take the Streamliner refit off'],
+  'sh-toff-armor': ['u', 'Take the armor off'],
   'sh-trackto': ['t', 'Lay track to another Rail Station'],
   'sh-cyard': ['y', 'Add a container yard'],
   'ar-attack': ['q', 'Attack'],
@@ -4990,7 +4993,7 @@ function hereButtons(el, b, pick) {
   const key = here.map((u) => u.id).join(',');
   if (el.dataset.here === key) return;
   el.dataset.here = key;
-  el.innerHTML = here.map((u) => `<button class="btn small" data-bot="${u.id}">${BOTS[u.type].name}${u.armored ? ' (armored)' : ''} ›</button>`).join('');
+  el.innerHTML = here.map((u) => `<button class="btn small" data-bot="${u.id}">${BOTS[u.type].name}${u.armored ? ' (armored)' : u.stream ? ' (Streamliner)' : ''} ›</button>`).join('');
   for (const btn of el.querySelectorAll('button')) btn.onclick = () => { const u = getE(+btn.dataset.bot); if (u && !u.dead) { sfx('click'); openBotSheet(u); } };
 }
 
@@ -9974,10 +9977,10 @@ function botActivity(u) {
     })();
     return what + where;
   }
-  if (BOTS[u.type].rail && u.armorOrder) {
-    const st = u.inside ? getE(u.inside) : null;
-    if (st && BDEFS[st.type].station) return `Having its armor fitted at the ${BDEFS[st.type].name}`;
-    if (!t) return 'Heading to a Rail Station to have its armor fitted';
+  if (BOTS[u.type].rail && (u.armorOrder || u.streamOrder || u.strip)) {
+    const st = u.inside ? getE(u.inside) : null, what = u.armorOrder ? 'its armor fitted' : u.streamOrder ? 'its Streamliner refit done' : `its ${trainUpName(u.strip.k)} taken off`;
+    if (st && BDEFS[st.type].station) return `Having ${what} at the ${BDEFS[st.type].name}`;
+    if (!t) return `Heading to a Rail Station to have ${what}`;
   }
   if (u.shyUntil > S.time && gunShy(u) && !(t && t.type === 'staff')) {
     const who = u.shyOf === 'wild' ? 'the Murmur' : 'enemy warbots';
@@ -10043,6 +10046,7 @@ function refreshBombButton(t) {
 /** The Armor section of one of your Freight Trains' panels (see TRAIN_ARMOR). */
 function refreshTrainArmor(u) {
   const A = TRAIN_ARMOR, btn = $('sh-tarmor'), hint = $('sh-tarmor-hint'), less = Math.round((1 - A.takes) * 100);
+  if (u.stream || u.streamOrder) { btn.hidden = true; hint.textContent = 'A Streamliner is built light for speed and takes no armor (take the Streamliner refit off first).'; return; }
   if (u.armored) {
     btn.hidden = true;
     hint.innerHTML = `<b>Armored.</b> Its plating gives it ${A.hp} more hit points and it takes ${less}% less damage. A pulse cannon on the locomotive shoots enemy robots and vehicles within ${A.pulse.range} tiles, and a flak gun on the last wagon enemy aircraft within ${A.flak.range}. Both run off the engine: no ammo to bring.`;
@@ -10062,6 +10066,41 @@ function refreshTrainArmor(u) {
   hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + (ok ? '' : ' Not enough in storage yet.');
 }
 
+/** The Streamliner section of one of your Freight Trains' panels (TRAIN_STREAM): Make it a Streamliner (L), what it does, or that it is one. */
+function refreshTrainStream(u) {
+  const C = TRAIN_STREAM, btn = $('sh-tstream'), hint = $('sh-tstream-hint'), st = u.inside ? getE(u.inside) : null;
+  const fast = Math.round(trainSpeed({ stream: 1 }) * 10) / 10, slow = Math.round(trainSpeed(null) * 10) / 10, hp = BOTS.freight.hp;
+  let h;
+  if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers take it on much shorter trips than a plain train.`; }
+  else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(C.fit - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
+  else {
+    const have = playerGoods(ME), ok = Object.keys(C.cost).every((g) => (have[g] || 0) >= C.cost[g]), no = u.armored || u.armorOrder ? 'An armored train can\'t be one: take its armor off first.' : trainCarsN(u) > C.cars ? 'It keeps only two wagons: take a car off first.' : '';
+    btn.hidden = false; btn.disabled = !ok || !!no || !!u.carOrder || !!u.strip;
+    const label = `Make it a Streamliner (${costText(C.cost)})`;
+    if (btn.textContent !== label) btn.textContent = label;
+    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + (no ? ' ' + no : ok ? '' : ' Not enough in storage yet.');
+  }
+  if (hint.innerHTML !== h) hint.innerHTML = h;
+}
+
+/** The Take off section of one of your Freight Trains' panels (TRAIN_STRIP): a button for each upgrade it has. */
+function refreshTrainStrip(u) {
+  let any = false;
+  for (const k of ['stream', 'armor', 'troop', 'tank']) {
+    const btn = $('sh-toff-' + k); if (!btn) continue;
+    const on = trainHas(u, k); any = any || on;
+    btn.hidden = !on || !!u.strip; btn.disabled = !!(u.armorOrder || u.carOrder || u.streamOrder);
+    const back = {}; for (const g in trainUpCost(k)) { const n = Math.floor(trainUpCost(k)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
+    const label = `Take the ${trainUpName(k)} off (${costText(back)} back)`;
+    if (btn.textContent !== label) btn.textContent = label;
+  }
+  $('sh-toff-label').hidden = $('sh-toff-hint').hidden = !any && !u.strip;
+  const st = u.inside ? getE(u.inside) : null;
+  const h = u.strip ? (st && BDEFS[st.type].station && !cargoCount(u) ? `The yard at the ${BDEFS[st.type].name} is taking the ${trainUpName(u.strip.k)} off: ${Math.max(1, Math.ceil(TRAIN_STRIP.t - (u.strip.t || 0)))}s to go.` : `The ${trainUpName(u.strip.k)} comes off at the next Rail Station it stops in, once its load and riders are off.`)
+    : `Switch the train back: at the next Rail Station it stops in, the yard takes the upgrade off in ${TRAIN_STRIP.t}s and half its cost goes back to the storage nearest.`;
+  if ($('sh-toff-hint').innerHTML !== h) $('sh-toff-hint').innerHTML = h;
+}
+
 /** A Freight Train's cars in its panel (TRAIN_CARS): riders aboard the Troop Car, what the Tank Car holds. */
 function trainCarRows(u) {
   let h = '';
@@ -10076,7 +10115,7 @@ function refreshTrainCars(u) {
   for (const [id, k, name] of [['sh-ttroop', 'troop', 'Troop Car'], ['sh-ttank', 'tank', 'Tank Car']]) {
     const btn = $(id), on = !!(u.cars && u.cars[k]), ok = Object.keys(C[k].cost).every((g) => (have[g] || 0) >= C[k].cost[g]);
     btn.hidden = on || (o && o.k === k);
-    btn.disabled = !ok || !!o;
+    btn.disabled = !ok || !!o || !!u.strip || ((u.stream || u.streamOrder) && trainCarsN(u) >= TRAIN_STREAM.cars);
     const label = `Fit a ${name} (${costText(C[k].cost)})`;
     if (btn.textContent !== label) btn.textContent = label;
   }
@@ -10086,7 +10125,7 @@ function refreshTrainCars(u) {
   else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(C.troop.cost)}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
   if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${C.tank.hold} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings round it, and sends spare Crude and Fuel home. Destroyed with a load, it explodes.`);
   else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(C.tank.cost)}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
-  bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.`);
+  bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.` + (u.stream || u.streamOrder ? ` A Streamliner takes ${TRAIN_STREAM.cars} car at most.` : ''));
   const html = bits.join(' ');
   if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
 }
@@ -10136,6 +10175,8 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Make it a Streamliner</button>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Take off</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <p class="hint">It works on its own: your Army Groups take it for long marches when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier (they climb aboard, ${BOTS.carrier.seats} at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
@@ -10146,6 +10187,14 @@ function openBotSheet(u) {
   openSheet('bot', u.id, html + flavorLine(u.type));
   for (const [id, k] of [['sh-ttroop', 'troop'], ['sh-ttank', 'tank']]) if ($(id)) $(id).onclick = () => act('trainCar', [u.id, k], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${k === 'troop' ? 'Troop' : 'Tank'} Car paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
+    refreshSheet();
+  });
+  if ($('sh-tstream')) $('sh-tstream').onclick = () => act('trainStream', [u.id], (r) => {
+    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('Streamliner refit paid for: the train finishes its run, stops at a Rail Station and the yard refits it.', 'info'); }
+    refreshSheet();
+  });
+  for (const k of ['stream', 'armor', 'troop', 'tank']) if ($('sh-toff-' + k)) $('sh-toff-' + k).onclick = () => act('trainStrip', [u.id, k], (r) => {
+    if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`The ${trainUpName(k)} comes off at the next Rail Station: half its cost goes back to storage.`, 'info'); }
     refreshSheet();
   });
   if ($('sh-tarmor')) $('sh-tarmor').onclick = () => act('trainArmor', [u.id], (r) => {
@@ -10829,6 +10878,8 @@ function refreshSheet() {
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
     if ($('sh-ttroop')) refreshTrainCars(u);
+    if ($('sh-tstream')) refreshTrainStream(u);
+    if ($('sh-toff-label')) refreshTrainStrip(u);
     if ($('sh-scorch')) refreshScorchButton(u);
     if ($('sh-recycle')) refreshRecycle(u);
   } else if (UI.sheetKind === 'move') {

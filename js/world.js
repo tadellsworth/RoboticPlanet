@@ -7666,6 +7666,9 @@ function checkSave(o) {
     if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => (k === 'troop' || k === 'tank') && u.cars[k] === 1))) bad();
     if (u.carOrder != null && !(obj(u.carOrder) && (u.carOrder.k === 'troop' || u.carOrder.k === 'tank') && Number.isFinite(u.carOrder.t))) bad();
     if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
+    // (the Streamliner, and an upgrade being taken off: TRAIN_STREAM, TRAIN_STRIP)
+    if ((u.stream != null && u.stream !== 1) || (u.streamOrder != null && !(obj(u.streamOrder) && Number.isFinite(u.streamOrder.t)))) bad();
+    if (u.strip != null && !(obj(u.strip) && ['armor', 'stream', 'troop', 'tank'].includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();

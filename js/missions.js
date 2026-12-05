@@ -1067,7 +1067,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard and couple on a Troop Car and a Tank Car.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, and refit a train as a Streamliner.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1076,6 +1076,7 @@ const MISSIONS = [
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
       'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
       'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon.',
+      'A <b>Streamliner</b> runs twice as fast on half the wagons: with a Troop Car, the quick way to move warbots. Any upgrade comes off again, half its cost back.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1088,9 +1089,9 @@ const MISSIONS = [
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
       P.stats.startBots = P.stats.bots;
-      L.stock.cement += 32; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars)
-      L.stock.alloy += 27;
-      L.stock.chip = (L.stock.chip || 0) + 4;
+      L.stock.cement += 32; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars; 6 Alloy and 6 Chips for a Streamliner)
+      L.stock.alloy += 33;
+      L.stock.chip = (L.stock.chip || 0) + 10;
     },
     goals: [
       { kind: 'built', type: 'station', n: 1,
@@ -1126,6 +1127,11 @@ const MISSIONS = [
         count: (P, S) => ['troop', 'tank'].filter((k) => S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.cars && u.cars[k])).length,
         hint: 'Tap a train → <b>Fit a Troop Car</b> (<kbd>P</kbd>), <b>Fit a Tank Car</b> (<kbd>K</kbd>). A station couples each on.',
         ui: '#sh-ttroop, #sh-ttank' },
+      // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit comes off again. TRAIN_STREAM.)
+      { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
+        count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),
+        hint: 'Tap a train → <b>Make it a Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Take the Tank Car off</b> first.',
+        ui: '#sh-tstream, #sh-toff-tank' },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)
@@ -2471,7 +2477,7 @@ const MISSIONS = [
       'Select warbots, then <b>Army group</b> on the selection bar → <b>New group from these</b>. Up to 6.',
       'Its card (right side) selects it; tap again to go to it. Right-click or hold the card for its panel.',
       'Orders: <b>Hold</b>, <b>Defend area</b>, <b>Patrol</b>, <b>Attack</b>, <b>Follow</b>, <b>Raid</b>. Your own order pauses it: <b>Back to order</b>.',
-      '<b>Raid</b> hits the enemy\'s economy in an area, round their guns, and comes home when it turns costly.',
+      '<b>Raid</b> hits the enemy\'s economy in an area (roads and track too), round their guns, and comes home when it turns costly.',
       '<b>Behaviours</b> in the panel: when they pull out for repairs, how they reload, how far they chase.',
       'New warbots fill groups under their target size, in batches; the rest stay in the <b>Reserve</b>. <kbd>Tab</kbd>: the command view.',
     ],
@@ -2494,7 +2500,7 @@ const MISSIONS = [
         ui: '#agcards .agcard, #ag-order-patrol, #banner-ok' },
       { kind: 'agraid', n: 1, text: 'Send a group on a Raid',
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && g.ord.k === 'raid') ? 1 : 0),
-        hint: 'In its panel <b>Raid</b> (<kbd>R</kbd>), then tap the rival\'s ground: its Haulers, mines, Depots and roads.',
+        hint: 'In its panel <b>Raid</b> (<kbd>R</kbd>), then tap the rival\'s ground: its Haulers, mines, Depots, roads and track.',
         ui: '#agcards .agcard, #ag-order-raid' },
       { kind: 'agbeh', n: 1, text: 'Set a group\'s behaviour',
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && g.beh && ['ret', 'rel', 'st'].some((k) => g.beh[k] !== AGROUP.beh[k])) ? 1 : 0),

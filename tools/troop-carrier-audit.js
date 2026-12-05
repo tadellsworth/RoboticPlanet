@@ -60,8 +60,8 @@ const game = new Function('sfx', source + `
       troop: cols.map((P) => ({ p: P.id + 1, built: (P.madeBots && P.madeBots.carrier) || 0, rides: P.stats.rides || 0, rode: P.stats.rode || 0, short: P.stats.tcShort || 0, lost: P.stats.tcLost || 0, ridersLost: P.stats.tcRiders || 0 })),
       // (Train cars, TRAIN_CARS: cars fitted, Troop Car rides and who rode, Crude and Fuel moved by Tank Car.)
       cars: cols.map((P) => { const ts = S.bots.filter((u) => !u.dead && u.owner === P.id && BOTS[u.type].rail); const st = P.stats;
-        return { p: P.id + 1, trains: ts.length, troop: ts.filter((u) => u.cars && u.cars.troop).length, tank: ts.filter((u) => u.cars && u.cars.tank).length,
-          rides: st.trRides || 0, army: st.trArmy || 0, workers: st.trWk || 0, carried: st.trRiders || 0, short: st.trShort || 0, lost: st.trLost || 0, ridersLost: st.trLostRiders || 0, liquid: st.tankMoved || 0 }; }),
+        return { p: P.id + 1, trains: ts.length, troop: ts.filter((u) => u.cars && u.cars.troop).length, tank: ts.filter((u) => u.cars && u.cars.tank).length, stream: ts.filter((u) => u.stream).length, wouldS: P.trWouldS || 0, would: P.trWould || 0,
+          rides: st.trRides || 0, army: st.trArmy || 0, workers: st.trWk || 0, carried: st.trRiders || 0, short: st.trShort || 0, lost: st.trLost || 0, ridersLost: st.trLostRiders || 0, liquid: st.tankMoved || 0, railCut: st.railCut || 0, railMend: st.railMend || 0 }; }),
       marches: marches.map(({ ids, ...m }) => m), rides };
   };
 `)(() => {});

@@ -4774,6 +4774,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     const e = tr[tr.length - 1];
     return { x: e.x, y: e.y };
   };
+  if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return; } // (TRAIN_STREAM: drawn in code until its art is in, ART_GUIDE "Streamliner")
   const n = u.carry ? u.carryN || 1 : 0;
   // The art: each car is 8 of its frame's 10 units coupler to coupler (0.62 tiles), so cars sit 0.62
   // tiles apart along the track, each turned to its own bit of the curve. Flat cars and hoppers alternate.
@@ -4846,9 +4847,47 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
 }
 
 /** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Tank Car last; '' for a goods wagon. */
-function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === 4 && u.cars.tank ? 'tank' : '') : ''; }
-/** The goods wagons of train u (1..4, its cars left out). */
-function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= 4; k++) if (!trainCarAt(u, k)) out.push(k); return out; }
+function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === (u.stream ? 2 : 4) && u.cars.tank ? 'tank' : '') : ''; }
+/** The goods wagons of train u (1..4, or 1..2 on a Streamliner; its cars left out). */
+function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= (u.stream ? 2 : 4); k++) if (!trainCarAt(u, k)) out.push(k); return out; }
+/**
+ * A Streamliner (TRAIN_STREAM), drawn in code: a low locomotive with a long tapered nose and a light bar across it, and
+ * its two wagons, smooth-sided with a window band, in the player's colour (art wanted: ART_GUIDE, "Streamliner").
+ * `at(d)`: the point d tiles back along the track it took.
+ */
+function drawStreamliner(ctx, u, sx, sy, s, at) {
+  const color = PLAYER_COLORS[u.owner], gap = 0.64, bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs && gw.length ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = cargoCount(dryCargo(u));
+  const place = (d) => { const p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); return { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }; };
+  const shell = (c, loco) => {
+    const L = s * (loco ? 0.7 : 0.6), W = s * 0.28;
+    ctx.save(); ctx.translate(c.x, c.y);
+    ctx.fillStyle = 'rgba(20,10,5,0.3)'; ctx.beginPath(); ctx.ellipse(s * 0.03, s * 0.05, L * 0.55, W * 0.6, c.ang, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(c.ang);
+    ctx.beginPath();
+    if (loco) { // (the nose tapers to a point at the front)
+      ctx.moveTo(-L / 2, -W / 2); ctx.lineTo(L * 0.12, -W / 2); ctx.quadraticCurveTo(L * 0.42, -W * 0.42, L / 2, 0); ctx.quadraticCurveTo(L * 0.42, W * 0.42, L * 0.12, W / 2); ctx.lineTo(-L / 2, W / 2); ctx.closePath();
+    } else roundRect(ctx, -L / 2, -W / 2, L, W, W * 0.45);
+    ctx.fillStyle = '#d9dee5'; ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.018); ctx.strokeStyle = '#3a4049'; ctx.stroke();
+    ctx.fillStyle = color; ctx.fillRect(-L / 2 + s * 0.02, -s * 0.025, (loco ? L * 0.62 : L - s * 0.04), s * 0.05); // (the colour stripe down its side)
+    if (loco) {
+      ctx.fillStyle = '#1b2733'; ctx.beginPath(); ctx.moveTo(L * 0.14, -W * 0.36); ctx.quadraticCurveTo(L * 0.36, -W * 0.22, L * 0.38, 0); ctx.quadraticCurveTo(L * 0.36, W * 0.22, L * 0.14, W * 0.36); ctx.closePath(); ctx.fill(); // (the cab glass)
+      ctx.strokeStyle = u.drive < 0 ? '#ff6a5a' : '#eaffff'; ctx.lineWidth = Math.max(1.2, s * 0.03); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(L * 0.44, -W * 0.2); ctx.quadraticCurveTo(L * 0.5, 0, L * 0.44, W * 0.2); ctx.stroke(); // (the light bar across the nose)
+      ctx.lineCap = 'butt';
+    } else { ctx.fillStyle = '#26303b'; ctx.fillRect(-L / 2 + W * 0.4, -W * 0.36, L - W * 0.8, W * 0.16); ctx.fillRect(-L / 2 + W * 0.4, W * 0.2, L - W * 0.8, W * 0.16); } // (window bands)
+    ctx.restore();
+  };
+  for (let k = 2; k >= 1; k--) {
+    const c = place(k * gap), kind = trainCarAt(u, k);
+    if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; }
+    shell(c, false);
+    const gi = gw.indexOf(k);
+    if (bxs) drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, -s * 0.24, s * 0.48, s * 0.22, s, per);
+    else { const load = Math.max(0, Math.min(8, Math.ceil((nd - gi * 14) * 0.6))); if (load > 0) drawTruckCargo(ctx, { carry: dryCargo(u).carry || u.carry, carryN: load, face: c.ang }, c.x, c.y, -s * 0.22, s * 0.44, s * 0.16, s); }
+  }
+  shell(place(0), true);
+}
 /** Train u's load without its Tank Car's Crude or Fuel (what its goods wagons carry). */
 function dryCargo(u) {
   if (!u.cars || !u.cars.tank || !trainLiquid(u)) return u;

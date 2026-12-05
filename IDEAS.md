@@ -7,6 +7,63 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The Streamliner and rail raids (built Dec 5 2026 as the owner approved: calls made, open questions)
+
+**The Streamliner** (README "The Streamliner", How to play "Freight rail", Iron Road's new goal, `tools/train-cars-test.js`
+10–14). Calls made (the owner can change any):
+- **Fitted like armor**: **Make it a Streamliner** (L) on the train's panel, 6 Alloy 6 Chips, refitted at the next station
+  with its load off (12 s). Armor and the Streamliner exclude each other.
+- **Speed**: 1.95× a Freight Train's top speed (7.96 tiles/s against 4.08; a Maglev Pod 12.2), 2.2× the acceleration and
+  2× the braking; a Ramp still slows it to RAIL_GRADE of that (scripted: 72 tiles in 11.1 s against 19.9 s; 13.7 s with
+  20 tiles of Ramp).
+- **Trade-off**: two goods wagons off (28 goods), 20 health instead of 30, no armor, and **one car at most** (my call:
+  with both cars and the Streamliner's two wagons gone it would carry nothing, so it keeps one wagon: Streamliner + Troop
+  Car = 14 goods and 24 seats). Kept as specced at 6 Alloy 6 Chips; nothing in testing argued for another price.
+- **Taking upgrades off** (new for all four: armor, Streamliner, Troop Car, Tank Car): an order (`trainStrip`), done at the
+  next station with the load and riders off, 8 s, **half the cost back** (rounded down, to the storage nearest). Buttons
+  under **Take off**; U for the Streamliner refit or armor (only one of them can be on), the cars without a key.
+- **The ride rule**: rides are now timed at each train's own speed, and a train ride needs a fifth saved and 12 s, or just
+  the fifth on a trip under a minute (the 12 s alone made short rides impossible however fast the train). The owner
+  expected rides to pay from ~30 road tiles; measured on the scripted strip it is **less than that**: the walk to the
+  station, boarding and getting off cost about 10 s on their own, so on a road (2.4 tiles/s on foot) a group of 12 rides
+  a Streamliner from 60–70 tiles (at 70 it gets there in 19 s against 35 s), a plain train not within 76. **Off the
+  road** (warbots at 1.2 tiles/s) a Streamliner's Troop Car carries them from about **36 tiles** (40 tiles: 16 s against
+  33 s walking), a plain one from about 56. Workers ride from 32 tiles either way (TROOP.min). **Open:** the ride
+  estimate is about 5–10 s pessimistic for train rides (boarding is counted as if riders came one after another); tuning
+  it would make rides pay a little earlier for both kinds of train. Recommend leaving it until players ask.
+- **Art**: drawn in code (a pointed silver locomotive with a light bar, two capsule wagons); ART_GUIDE Batch 50 is the brief.
+- **The rival**: its check now also counts rides that would pay only at a Streamliner's speed (`P.trWouldS`); after three
+  it would refit a train (not an armored one nor its Tank Car train) and give it the Troop Car. **Measured: it never
+  does.** Not one hypothetical Streamliner ride paid in 47 games (its lines run 10–19 tiles inside its home ground), so
+  its trains stay freight, as with the Troop Car. The 20-game big-map sample (3 draws, 3 of 55 min or more, mean 36.2),
+  the 27-game set (1 draw, mean 25.91), the five doctrines and the rail audit: **the same as main, every game to the
+  second.**
+
+**Rail raids** (README "Raids", How to play "Fighting and the army" and "Freight rail", Army Groups' Raid hint,
+`tools/rail-raid-test.js`). Calls made:
+- Raiders tear up enemy **track** as they do roads, junctions first, at the same pace (one tile per 12 warbot-seconds);
+  rail bridges, tunnels and track under a building (a Ramp) are too solid; on a level crossing the road goes first. The
+  owner hears "Raiders from … are tearing up your railway", at most every 25 s, with the alert sound.
+- **Trains**: one whose way is cut takes another way if there is one, otherwise stops at once on the track short of the
+  gap (as when the player takes track up: no derailing, no damage), lets any Troop Car riders out, and runs on once the
+  track is re-laid. It stops dead rather than braking over a distance (my call: simplest and safe; a braking stop would
+  need trains to keep a half-route with no job).
+- **Re-laying**: the player from Paths → Rail as now; a rival keeps its torn-up tiles (`P.railCut`) and re-plans them at
+  its next rail look once no gun or armed enemy is within 7 tiles (not under the raiders' noses: track goes down as soon
+  as it's paid for, so re-laid at once it would be torn up again at once).
+- **The rival's raids** weigh enemy track alongside roads: a stretch with the foe's trains on it, its junctions and the
+  track within 6 tiles of a station first, kept clear of guns and garrisons as road spots are; an Army Group's Raid
+  (players' too) weighs track as a target like a road junction.
+- **Measured** (with the Streamliner): the 20-game sample 3 draws, 3 games of 55 min or more, mean 36.2 → 36.3 (one
+  game, Long haul 11 Commander, the same winner 24 s later); the 27-game set, the doctrines and the rail audit the same
+  to the second. **Track was torn up in none of the 47 games**: the rivals' own lines are short and sit inside their
+  guarded home ground, so no raid spot on them is clear of guns and garrisons. Against a player's long exposed lines it
+  will raid them (scripted: the junction by a station ranks first). Open: if the owner wants rivals to raid each other's
+  railways in AI games, their raids would have to accept a guarded spot, which costs bands.
+- **Open, the owner wants to revisit later (Dec 5 2026):** Workers lay track tile by tile like roads (instead of track
+  appearing once paid), so raided track needs a Worker to walk out and re-lay it; it would slow the rival's railways too,
+  so measure. Owner: revisit after rail raids are in.
+
 ## Long Haul: Seas (built Dec 4 2026, from the owner's answers of Nov 28: calls made, open questions)
 
 The new map (README, "Long Haul: Seas"; How to play, Maps): Long haul with a deep sea across the middle, thin home land
@@ -408,7 +465,7 @@ goal). The owner's words and questions are kept below. Calls made (the owner can
 - **Fitted like armor**, on the train's panel (**Fit a Troop Car**, P, 6 Alloy 4 Chips; **Fit a Tank Car**, K, 5 Alloy 4
   Cement), coupled on at the next station it stops in (12 s). One of each to a train, one on order at a time, **each in
   place of a goods wagon** (56 → 42 → 28 goods; boxes 7 → 5 → 4). A train keeps carrying goods with either or both.
-  **Recommend** keeping it; open: no way to take a car off yet (worth adding if players want to switch a train back).
+  **Recommend** keeping it; open: no way to take a car off yet (worth adding if players want to switch a train back). Added Dec 5 2026: **Take off**, half the cost back (see "The Streamliner and rail raids").
 - **Who rides:** Army Groups (any order but a Raid), recruits, recalls, a rival's marches; **Workers** setting off for a
   far site, a far building to staff or repair, and a based Worker going back to its far Depot. The same rule and
   numbers as the Troop Carrier (28 tiles, a fifth quicker and 12 s saved), riders walking to the station nearest them,

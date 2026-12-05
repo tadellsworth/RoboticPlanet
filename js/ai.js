@@ -2954,6 +2954,7 @@ function aiRail(p, me, lander) {
   const P = S.players[p], A = AI_RAIL, haul = aiRailHaul();
   if (S.difficulty === 'easy' || S.time < A.from || aiBan(p, 'station') || botBanned(p, 'freight') || S.time - (P.lastRail || -999) < A.every) return;
   P.lastRail = S.time;
+  aiRailMend(p);
   const L = P.rail;
   if (L) {
     // (Long haul: the rest of it is budgeted for, the track still to be paid and its first trains' parts, for
@@ -3042,6 +3043,26 @@ function aiLayTrack(p, tiles) {
     if (r !== undefined) placeSite(p, 'ramp', r % W, (r / W) | 0, null, true);
   }
   for (const t of tiles) if (!S.bAt[t] || getE(S.bAt[t]).type === 'ramp') queueRail(p, t);
+  settlePlans();
+}
+
+/**
+ * Rival p's track torn up by raiders (P.railCut, wreckRail): planned again, a tile at a time as it's paid for, once no
+ * enemy gun or warbot is near it (re-laid under the raiders' noses it would only be torn up again).
+ */
+function aiRailMend(p) {
+  const P = S.players[p];
+  if (!P.railCut || !P.railCut.length) return;
+  P.railCut = P.railCut.filter((t) => {
+    if (S.rail[t] || wayPlanBy('railPlan', t, p)) return false;
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (gunCovers(p, t) || nearestEnemyBot(p, i + 0.5, j + 0.5, 7, false, false, true, armedThreat)) return true; // (later)
+    if (railBlocked(p, t)) return false; // (something stands there now)
+    queueRail(p, t);
+    P.stats.railMend = (P.stats.railMend || 0) + 1;
+    return false;
+  });
+  if (!P.railCut.length) delete P.railCut;
   settlePlans();
 }
 
@@ -4346,6 +4367,9 @@ function aiRaid(p, lvl) {
     if (lane) sc = (Math.max(sc, 1) + 4) * 3;
     spots.push({ t, s: sc, lane });
   }
+  // Rail raids (the owner's call, Dec 5 2026): the enemy's track where it hurts, a line its trains run on (the more trains
+  // the better), its junctions and the track by its stations first (aiRailSpots).
+  for (const sp of aiRailSpots(p, enemy, guards)) spots.push(sp);
   const size = st.raidSize || 3;
   // Now and then (Medium and up), a foe's Maglev line instead: a pylon or a Terminal no gun covers (aiMagCut).
   if (aiMagCut(p, guards, size, st)) return;
@@ -4384,6 +4408,39 @@ function aiRaid(p, lvl) {
     }
     return;
   }
+}
+
+/**
+ * Rail raid spots on `enemy`'s track for rival p's raids (aiRaid): track a raid can tear up (railRaidable) on a stretch its
+ * trains run (AI_RAIL_RAID.train a train on it), a junction AI_RAIL_RAID.junc more and within AI_RAIL_RAID.near tiles of
+ * one of its Rail Stations AI_RAIL_RAID.station more, kept clear of `guards` as road spots are. Scored on the road spots'
+ * scale (HEAT.flow: about TRAFFIC_BUSY on a busy road). Only the best few of each stretch.
+ */
+const AI_RAIL_RAID = { train: 6, most: 3, junc: 6, station: 4, near: 6 };
+function aiRailSpots(p, enemy, guards) {
+  if (!S.rail || enemy < 0) return [];
+  const comp = railNet().comp, B = railBlocks(), per = new Map();
+  for (const u of S.bots) if (!u.dead && u.owner === enemy && BOTS[u.type].rail) {
+    const t = u.inside ? (railPlatforms(getE(u.inside).x, getE(u.inside).y)[0] ?? -1) : botTile(u), c = t >= 0 ? comp[t] : -1;
+    if (c >= 0) per.set(c, (per.get(c) || 0) + 1);
+  }
+  if (!per.size) return [];
+  const sts = S.buildings.filter((b) => !b.dead && b.owner === enemy && BDEFS[b.type].station);
+  const best = new Map();
+  for (let t = 0; t < S.W * S.H; t++) {
+    if (!S.rail[t] || !per.has(comp[t]) || !railRaidable(t, p) || wayOwner(t) !== enemy) continue;
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (guards.some((g) => dist2(g.x, g.y, i, j) < g.r2) || calmAt(i + 0.5, j + 0.5)) continue;
+    let sc = AI_RAIL_RAID.train * Math.min(per.get(comp[t]), AI_RAIL_RAID.most) - dist(i, j, S.W / 2, S.H / 2) * 0.05;
+    if (B.junc[t]) sc += AI_RAIL_RAID.junc;
+    if (sts.some((b) => dist2(b.x, b.y, i, j) <= AI_RAIL_RAID.near * AI_RAIL_RAID.near)) sc += AI_RAIL_RAID.station;
+    const c = comp[t], list = best.get(c) || [];
+    list.push({ t, s: sc, lane: false, rail: true });
+    best.set(c, list);
+  }
+  const out = [];
+  for (const list of best.values()) { list.sort((a, b) => b.s - a.s || a.t - b.t); out.push(...list.slice(0, 3)); }
+  return out;
 }
 
 /**
@@ -6741,7 +6798,8 @@ function newLandAt(p, i, j, r) {
  * and jobs and its marches and robots going to a far garrison ride when that's quicker (railRideOffer from workerRide,
  * sendToRally, rideHome); and a Tank Car on another (the same one if it has only one) while AI_CARS.users or more of the
  * buildings the far station serves burn or refine Crude or Fuel, or a load of Crude or Fuel waits there to go home. Each only with its cost and AI_CARS.spare to
- * spare, one at a time.
+ * spare, one at a time. Where rides would pay only at a Streamliner's speed (P.trWouldS, counted by the same check), it refits
+ * one train (not an armored one, nor its Tank Car train) as a Streamliner first, then gives it the Troop Car (TRAIN_STREAM).
  */
 const AI_CARS = { every: 20, would: 3, users: 2, spare: { alloy: 3, chip: 2, cement: 6 } };
 function aiTrainCars(p, lander) {
@@ -6751,7 +6809,7 @@ function aiTrainCars(p, lander) {
   const a = getE(L.a), b = getE(L.b);
   if (!a || !b || a.dead || b.dead || !a.built || !b.built || L.line.some((t) => !S.rail[t])) return;
   const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail && trainAt(u, a)).sort((u, v) => u.id - v.id);
-  if (!trains.length || trains.some((u) => u.carOrder)) {
+  if (!trains.length || trains.some((u) => u.carOrder || u.streamOrder)) {
     // (its robots on their way to a far garrison ride the train when that's quicker)
     if (troopTrains(p).length) { const going = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && trainRider(u)); if (going.length >= 3) rideHome(p, going, 3); }
     return;
@@ -6761,15 +6819,23 @@ function aiTrainCars(p, lander) {
   if ((P.trWould || 0) >= AI_CARS.would && !trains.some((u) => u.cars && u.cars.troop)) {
     const t = trains.find((u) => !(u.cars && u.cars.tank)) || trains[0];
     if (can('troop')) { orderTrainCar(p, t, 'troop'); return; }
+  } else if ((P.trWouldS || 0) >= AI_CARS.would && !trains.some((u) => u.cars && u.cars.troop)) {
+    // (Rides that pay only with a Streamliner's speed, P.trWouldS: one train refitted, then its Troop Car. TRAIN_STREAM)
+    const sl = trains.find((u) => u.stream);
+    if (sl) { if (can('troop') && !(sl.cars && sl.cars.tank)) { orderTrainCar(p, sl, 'troop'); return; } }
+    else if (trains.length >= 2 || !(trains[0].cars && trains[0].cars.tank)) {
+      const t = trains.find((u) => !u.armored && !u.armorOrder && !(u.cars && u.cars.tank)) || null, sp = spendable(p);
+      if (t && Object.keys(TRAIN_STREAM.cost).every((g) => (sp[g] || 0) >= TRAIN_STREAM.cost[g] + (AI_CARS.spare[g] || 0))) { orderTrainStream(p, t); return; }
+    }
   }
-  if (!trains.some((u) => u.cars && u.cars.tank)) {
+  if (!trains.some((u) => u.cars && u.cars.tank) && trains.some((u) => !u.stream)) {
     const fs = b.home === b.id ? a : b; // (the far station: railPlan's)
     // (Only where it will carry something: two or more of the buildings the far station serves burn or refine Crude or Fuel,
     // or a load of either waits there. A Tank Car that carries nothing costs the line a wagon.)
     const near = (c) => { const d = dist(c.x, c.y, fs.x, fs.y); return d <= STATION_REACH && d <= dist(c.x, c.y, lander.x, lander.y) - STATION_NEARER && (touching(c).includes(fs) || roadLinked(c, fs)); }; // (as railPlan picks the buildings a far station serves)
     const users = S.buildings.filter((c) => !c.dead && c.owner === p && c.built && (BDEFS[c.type].charger || BDEFS[c.type].burner || (BDEFS[c.type].inp && BDEFS[c.type].inp.crude)) && near(c)).length;
     if (users >= AI_CARS.users || keepSupply(fs, 'crude') + keepSupply(fs, 'fuel') >= RAIL_MIN_LOAD) {
-      const t = trains.find((u) => !(u.cars && u.cars.troop)) || trains[0];
+      const t = trains.find((u) => !(u.cars && u.cars.troop) && !u.stream) || trains.find((u) => !u.stream);
       if (can('tank')) { orderTrainCar(p, t, 'tank'); return; }
     }
   }
@@ -6782,7 +6848,7 @@ function aiArmorTrains(p) {
   P.armorCheckAt = S.time + 25;
   const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail);
   if (!trains.length || trains.some((u) => u.armorOrder)) return;
-  const t = trains.find((u) => !u.armored);
+  const t = trains.find((u) => !u.armored && !u.stream && !u.streamOrder); // (a Streamliner takes no armor: TRAIN_STREAM)
   if (!t) return;
   const have = playerGoods(p), spare = trains.some((u) => u.hp < u.maxHp) ? 1 : 3;
   for (const g in TRAIN_ARMOR.cost) if ((have[g] || 0) < TRAIN_ARMOR.cost[g] * spare + (g === 'alloy' ? 10 : 4)) return;

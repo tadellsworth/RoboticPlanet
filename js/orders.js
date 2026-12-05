@@ -587,6 +587,9 @@ const ORDERS = {
   deploy(p, uid) { const u = ownU(p, uid, 'crawler'); return u ? deployCrawler(u) : 'That Crawler is gone.'; },
   yardAdd(p, id) { const b = ownB(p, id); return b ? orderYard(p, b) : 'That building is gone.'; },
   trainArmor(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainArmor(p, u) : 'That train is gone.'; },
+  trainStream(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStream(p, u) : 'That train is gone.'; }, // (the Streamliner: TRAIN_STREAM)
+  /** Take upgrade k ('armor', 'stream', 'troop', 'tank') off Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
+  trainStrip(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStrip(p, u, String(k)) : 'That train is gone.'; },
   trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * A command for player p's computer ally `to` (-1: every one on its team): `kind` one of ALLY_KINDS, with a spot

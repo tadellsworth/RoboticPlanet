@@ -2031,6 +2031,25 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     and `spare` to spare; its robots going to a far garrison ride (`rideHome`), and its Workers and marches by the rules above.
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
     the goods wagons left box and handle as before.
+- **The Streamliner (Dec 5 2026; the owner's design; sim.js "Streamliner"; `TRAIN_STREAM`, `TRAIN_STRIP` in `js/defs.js`;
+  `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Make it a Streamliner**
+  `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid at once, done at the next Rail Station
+  it stops in with its load off (`fitTrainStream`, `fit` 12 s; `u.streamOrder` `{ t }`, then `u.stream` 1). Top speed
+  `speed` (1.95) times a Freight Train's (about 8 tiles/s; a Maglev Pod 12.2), acceleration `accel` (2.2×) and braking
+  `brake` (2×) (`trainBt`: moveAlong and `trainAhead` drive with it; a Ramp still `RAIL_GRADE`); `wagons` (2) goods
+  wagons off (`trainWagonsOff`, `botCarry`: 28, 14 with a car), `hp` (10) off its health (`trainMaxHp` keeps the share),
+  no armor (`orderTrainArmor` refuses, and the reverse), `cars` (1) car at most. Drawn in code (`drawStreamliner`: a
+  pointed silver locomotive with a team stripe and a light bar, two smooth wagons with window bands, a car in place of
+  one; art wanted: ART_GUIDE, "Streamliner"). Rides are timed at each train's own speed (`railTime(p, v)`, `trainSpeed`),
+  and a train ride needs `TROOP.ratio` and `TROOP.gain` s saved, or a fifth of the walk on a trip under a minute
+  (scripted, 12 warbots off the road: a Streamliner's Troop Car from about 36 tiles, a plain one's from about 56;
+  Workers from `TROOP.min` either way). **Taking upgrades off** (`#sh-toff-stream`, `#sh-toff-armor` **U**,
+  `#sh-toff-troop`, `#sh-toff-tank`; order `trainStrip`, `orderTrainStrip`): `u.strip` `{ k, t }`, done at a Rail Station
+  with nothing aboard and no ride (`stripTrain`, `TRAIN_STRIP.t` 8 s), `TRAIN_STRIP.back` (half) of its cost, whole goods,
+  to the storage nearest; a Troop Car's pick-ups not yet made are called off. All saved, hashed and checked (`checkSave`).
+  *The rival* (`aiTrainCars`): `railRideOffer`'s check also counts rides that would pay only with a Streamliner's Troop
+  Car (`P.trWouldS`, hashed); once `AI_CARS.would` (3), it refits one train (not an armored one nor its Tank Car train) as
+  a Streamliner, then fits it the Troop Car; `aiArmorTrains` leaves Streamliners be.
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`);
@@ -2970,7 +2989,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `BATTERY.warbotWait` a second; once flat it gives up its attack, or leaves its rally flag, to recharge at home.
 - **Raids:** armed warbots holding a rally flag in enemy land with nothing to fight tear up enemy roads (not bridges or
   tunnels, which only a Missile can crater, nor a rival's trade convoy lane, where they lie in wait instead) near the flag,
-  one tile per 12 warbot-seconds. The rival raids your busiest road clear of your defences every few minutes (Easy
+  one tile per 12 warbot-seconds. **Rail raids** (Dec 5 2026, the owner's call; `tools/rail-raid-test.js`): enemy
+  railway track too (`railRaidable`: on open ground, not a rail bridge or tunnel, not under a building such as a Ramp;
+  rail junctions first, `railBlocks().junc`), torn up by `wreckRail` (`setRail` off, `railVer` bumped; no refund; the
+  victim told at most every 25 s, `P.lastRailRaidMsg`, with the alert sound; `P.stats.railCut`). Trains find their way cut
+  (`trainRouteCheck`): one with another way takes it, one with none stops on the track short of the gap (a Troop Car's
+  riders are let out, `trideEnd`) and runs on once the track is re-laid. A player re-lays from Paths → Rail; a rival
+  keeps its torn-up tiles (`P.railCut`, hashed) and re-plans them in `aiRailMend` (each `aiRail` look) once no gun or
+  armed enemy is within 7 tiles. An Army Group's Raid weighs track as a target too (`agRaidPick`: 3, a junction 4). The
+  rival's raids (`aiRaid`) score enemy track alongside roads (`aiRailSpots`, `AI_RAIL_RAID`: 6 a train on the stretch, up
+  to 3; a junction 6 more and within 6 tiles of a station 4 more; the best three a stretch; kept clear of guns and
+  garrisons as road spots are). The rival raids your busiest road clear of your defences every few minutes (Easy
   rarely, Hard often; a Salvager far more) once it has warbots to spare: out of reach of every gun (Pulse Turrets, Minigun
   Nests, Bunkers, Mortar Pits, Disruptor Towers, Keeps: `aiDefReach`, plus 3½ tiles for the raiders' spread) and of
   garrisons with two armed warbots in them, by a way in that crosses no gun's reach (`aiRouteHot`: the best four

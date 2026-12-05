@@ -33,14 +33,14 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
 // A flat strip (columns 1..18, rows 1..83 of a Huge map) held by colony 0, a line down column 6 from row 4 to 80 with a
 // Rail Station at each end, and one Freight Train (with `cars`) parked in the west one.
-const STRIP = (o = {}) => `
+const STRIP = (o = {}) => `const LEN = ${o.len || 77};
   newGame({ seed: 5, mode: '${o.mode || 'versus'}', size: 3, rough: 0, rich: 3, events: false, murmur: 'off' });
   for (const P of S.players) P.aiT = 1e9;
   for (const u of S.bots) if (BOTS[u.type].rail || BOTS[u.type].tanker) u.dead = true;
   for (let j = 1; j <= 83; j++) for (let i = 1; i <= 18; i++) { const t = tIdx(i, j); if (S.bAt[t]) continue; S.terrain[t] = T_GROUND; S.elev[t] = 0; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; S.owner[t] = 0; S.road[t] = 0; }
   computeZones && computeZones();
-  for (let j = 4; j <= 80; j++) setRail(tIdx(6, j), true, 0);
-  const A = addBuilding(0, 'station', 6, 3, true), B = addBuilding(0, 'station', 6, 81, true);
+  for (let j = 4; j <= 3 + LEN; j++) setRail(tIdx(6, j), true, 0);
+  const A = addBuilding(0, 'station', 6, 3, true), B = addBuilding(0, 'station', 6, 4 + LEN, true);
   const T = addBot(0, 'freight', A.x, A.y + 1); T.bat = 100; enterBuilding(T, A);
   ${o.cars ? `T.cars = ${JSON.stringify(o.cars)};` : ''}
   const step = (secs, fn) => { for (let k = 0; k < Math.round(secs * 30); k++) { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; simStep(SIM_STEP); if (fn && fn()) return true; } return false; };
@@ -208,6 +208,112 @@ const STRIP = (o = {}) => `
     return { none, would: P.trWould || 0, first, second, cars: T.cars || null };
   `);
   check('the rival: no Troop Car until rides would have paid; then it fits one, then a Tank Car where the far station\'s buildings burn Fuel', r.none === '' && r.would >= 3 && r.first === 'troop' && r.second === 'tank' && r.cars && r.cars.troop && r.cars.tank, r);
+}
+
+// ---- 10. The Streamliner: fitting
+{
+  const r = run(mk(), `${STRIP()}
+    const L = getE(S.players[0].lander); L.stock.alloy += 60; L.stock.chip += 40; L.stock.crystal += 10; L.stock.cement += 20;
+    const a0 = playerGoods(0).alloy, c0 = playerGoods(0).chip;
+    const why = applyOrder(0, 'trainStream', [T.id]);
+    const paid = [a0 - playerGoods(0).alloy, c0 - playerGoods(0).chip], again = applyOrder(0, 'trainStream', [T.id]);
+    step(13);
+    const goods = botCarry(T), hp = [T.hp, T.maxHp], stream = !!T.stream;
+    const armor = applyOrder(0, 'trainArmor', [T.id]);
+    const troop = applyOrder(0, 'trainCar', [T.id, 'troop']); step(13);
+    const tank = applyOrder(0, 'trainCar', [T.id, 'tank']);
+    return { why, paid, again, goods, hp, stream, armor, troop, tank, withCar: botCarry(T) };
+  `);
+  check('streamliner: paid at once (6 Alloy, 6 Chips), refitted at the station: 28 goods, 20 of 20 hit points', r.why === '' && r.paid[0] === 6 && r.paid[1] === 6 && r.again !== '' && r.stream && r.goods === 28 && r.hp[0] === 20 && r.hp[1] === 20, r);
+  check('streamliner: no armor; a Troop Car (14 goods), then no second car', r.armor !== '' && r.troop === '' && r.withCar === 14 && r.tank !== '', r);
+}
+
+// ---- 11. The Streamliner: speed
+{
+  const go = (stream, ramp) => run(mk(), `${STRIP()}
+    if (${ramp}) for (let j = 30; j <= 50; j++) S.ramp[tIdx(6, j)] = 1;
+    ${stream ? 'T.stream = 1; T.maxHp = T.hp = 20;' : ''}
+    goTo(T, B.x, B.y); T.task = { type: 'home', bld: B.id };
+    let top = 0, t = -1; const t0 = S.time;
+    step(60, () => { top = Math.max(top, T.vel || 0); if (T.y > 75) { t = S.time - t0; return true; } });
+    return { top: Math.round(top * 100) / 100, t: Math.round(t * 10) / 10 };
+  `);
+  const plain = go(false, false), fast = go(true, false), fastRamp = go(true, true);
+  check(`streamliner: top speed ${fast.top} tiles/s against ${plain.top} (about twice), under a Maglev Pod's; 72 tiles in ${fast.t} s against ${plain.t} s`, fast.top > plain.top * 1.85 && fast.top < 12.24 && fast.t < plain.t * 0.6, { plain, fast });
+  check(`streamliner: a Ramp still slows it (${fastRamp.t} s with 20 tiles of Ramp)`, fastRamp.t > fast.t + 1, { fast, fastRamp });
+}
+
+// ---- 12. Shorter rides with a Streamliner
+{
+  const go = (cars, stream) => run(mk(), `${STRIP({ cars, len: 40 })}
+    ${stream ? 'T.stream = 1; T.maxHp = T.hp = 20;' : ''}
+    const us = []; for (let k = 0; k < 12; k++) us.push(addBot(0, 'warbot', 8.5 + (k % 3), 5.5 + Math.floor(k / 3)));
+    const gid = agNew(0, us.map((u) => u.id)), g = agById(gid); step(3);
+    applyOrder(0, 'agOrder', [gid, 'defend', [[9, 44]], 4]);
+    const t0 = S.time; let rode = 0, t = -1;
+    step(150, () => { const r = rallyById(g.flag), m = agMembers(g); if (m.some((u) => u.ferryWait && u.ferryWait.car)) rode = 1; if (!r || Math.abs(r.y - 44.5) > 0.6) return false;
+      if (m.filter((u) => !u.ferryWait && dist2(u.x, u.y, r.x, r.y) <= 25).length >= 0.9 * m.length) { t = S.time - t0; return true; } });
+    return { rode, t: Math.round(t), alive: us.filter((u) => !u.dead).length };
+  `);
+  const fast = go({ troop: 1 }, true), plain = go({ troop: 1 }, false), walk = go(null, false);
+  check(`shorter rides: a group of 12 sent 40 tiles rides a Streamliner (${fast.t} s against ${walk.t} s walking)`, fast.rode && fast.t > 0 && walk.t > 0 && fast.t < walk.t * 0.7 && fast.alive === 12, { fast, walk });
+  check(`shorter rides: a plain train's Troop Car isn't worth it there: they walk (${plain.t} s)`, !plain.rode && plain.t > 0, plain);
+}
+
+// ---- 13. Taking upgrades off
+{
+  const r = run(mk(), `${STRIP()}
+    const L = getE(S.players[0].lander); L.stock.alloy += 60; L.stock.chip += 40; L.stock.crystal += 10;
+    T.stream = 1; T.maxHp = T.hp = 20; T.cars = { troop: 1 };
+    const a0 = playerGoods(0).alloy, c0 = playerGoods(0).chip;
+    const why = applyOrder(0, 'trainStrip', [T.id, 'stream']), busy = applyOrder(0, 'trainStrip', [T.id, 'troop']), none = applyOrder(0, 'trainStrip', [T.id, 'tank']);
+    step(9);
+    const back = [playerGoods(0).alloy - a0, playerGoods(0).chip - c0], goods = botCarry(T), hp = [T.hp, T.maxHp], stream = !!T.stream;
+    applyOrder(0, 'trainStrip', [T.id, 'troop']); step(9);
+    const plain = botCarry(T), cars = T.cars || null;
+    applyOrder(0, 'trainArmor', [T.id]); step(13); const armored = !!T.armored, ahp = T.maxHp;
+    const a1 = playerGoods(0).alloy; applyOrder(0, 'trainStrip', [T.id, 'armor']); step(9);
+    return { why, busy, none, back, goods, hp, stream, plain, cars, armored, ahp, armorOff: !T.armored, hpOff: T.maxHp, armorBack: playerGoods(0).alloy - a1 };
+  `);
+  check('take off: the Streamliner comes off at the station, 3 Alloy and 3 Chips back: 42 goods (its Troop Car stays), 30 hit points', r.why === '' && r.busy !== '' && r.none !== '' && !r.stream && r.back[0] === 3 && r.back[1] === 3 && r.goods === 42 && r.hp[1] === 30 && r.hp[0] === 30, r);
+  check('take off: then its Troop Car (56 goods), then armor fitted and taken off again (3 Alloy back)', r.plain === 56 && r.cars === null && r.armored && r.ahp === 70 && r.armorOff && r.hpOff === 30 && r.armorBack === 3, r);
+}
+
+// ---- 14. Saves, lockstep and the rival
+{
+  const mid = `${STRIP({ cars: { troop: 1 } })}
+    T.stream = 1; T.maxHp = T.hp = 20;
+    const us = []; for (let k = 0; k < 16; k++) us.push(addBot(0, 'warbot', 9.5 + (k % 6), 8.5 + Math.floor(k / 6)));
+    const gid = agNew(0, us.map((u) => u.id)); step(3);
+    applyOrder(0, 'agOrder', [gid, 'defend', [[11, 76]], 6]);
+    step(90, () => ferryAboard(T).length >= 8 && !T.inside && T.vel > 5);
+    applyOrder(0, 'trainStrip', [T.id, 'stream']);
+  `;
+  const a = run(mk(), `${mid} const save = serializeGame(), v = T.vel; step(30); return { h: hashState(), save, v, stream: !!T.stream };`);
+  const twin = run(mk(), `${mid} step(30); return { h: hashState() };`);
+  check(`lockstep: a Streamliner ride (at ${Math.round(a.v * 10) / 10} tiles/s) with its refit coming off, played twice, gives the same hash`, twin.h === a.h && a.v > 5, { a: a.h, twin: twin.h });
+  const b = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); deserializeGame(${JSON.stringify(a.save)});
+    for (let k = 0; k < 30 * 30; k++) { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; simStep(SIM_STEP); } const T = S.bots.find((u) => BOTS[u.type].rail); return { h: hashState(), stream: !!T.stream };`);
+  check(`saves: saved on the move and loaded, it plays on exactly as the original (refit off at the far station: ${!a.stream})`, a.h === b.h && !a.stream && !b.stream, { a: a.h, b: b.h });
+  const o = JSON.parse(a.save);
+  for (const u of o.bots) { delete u.stream; delete u.streamOrder; delete u.strip; }
+  for (const P of o.players) delete P.trWouldS;
+  const e = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); let ok = true;
+    try { deserializeGame(${JSON.stringify(JSON.stringify(o))}); for (let i = 0; i < 300; i++) simStep(SIM_STEP); } catch (err) { ok = String(err); } return { ok };`);
+  check('saves: an old save with no Streamliner loads and plays', e.ok === true, e);
+  const ai = run(mk(), `${STRIP({ mode: 'versus' })}
+    const P = S.players[0], L = getE(P.lander);
+    P.ai = true; S.difficulty = 'hard';
+    const line = []; for (let j = 4; j <= 80; j++) line.push(tIdx(6, j));
+    P.rail = { a: A.id, b: B.id, line, t0: 0, loops: 0, dbl: 0 };
+    L.stock.alloy += 60; L.stock.chip += 40;
+    railPlan(0);
+    P.trWould = 0; P.trWouldS = 3;
+    aiTrainCars(0, L); const first = T.streamOrder ? 'stream' : T.carOrder ? T.carOrder.k : '';
+    step(14); P.carT = 0; aiTrainCars(0, L); const second = T.carOrder ? T.carOrder.k : ''; step(14);
+    return { first, second, stream: !!T.stream, cars: T.cars || null, goods: botCarry(T) };
+  `);
+  check('the rival: where rides would pay only at a Streamliner\'s speed, it refits a train, then gives it the Troop Car', ai.first === 'stream' && ai.second === 'troop' && ai.stream && ai.cars && ai.cars.troop && ai.goods === 14, ai);
 }
 
 console.log(fails ? `${fails} check(s) failed` : 'All train car checks passed');

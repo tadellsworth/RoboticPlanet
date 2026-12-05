@@ -190,7 +190,7 @@ const BOTS = {
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
     desc: 'A truck pulling two trailers: 30 goods at once, several kinds in one trip, for bulk runs between your Command Base and far Depots (keeping a far Depot stocked with what the buildings round it need, filling supply orders, and bringing a far Depot\'s spare goods home). One does the work of about three Freight Trucks on a long asphalt run, on less Fuel. It only pays off on asphalt: on plain road it crawls. Slow to start and stop, it wears roads hard and holds up the traffic behind it.' },
   freight: { name: 'Freight Train', plural: 'Freight Trains', speed: WORKER_SPEED * 3.4, hp: 30, haul: true, rail: true, mixed: true, carry: 56, parts: 5, accel: 0.85, brake: 1.6,
-    desc: 'A locomotive and four wagons: 56 goods at once, several kinds in one trip, between Rail Stations on the same track, fast and with no traffic to wait for. It runs the line on its own: out with what the far station needs once that fills a good share of its wagons (sooner if the station runs low), home with the far station\'s spare goods. It never needs charging or Fuel. Order it at a Rail Station: its rail yard builds it from Alloy and Chips and it rolls out onto that station\'s track. Tap a train to have it armored (plating and two guns, a pulse cannon and a flak gun), or to fit a Troop Car (24 seats for warbots and Workers) or a Tank Car (24 Crude or Fuel), each in place of a goods wagon.' },
+    desc: 'A locomotive and four wagons: 56 goods at once, several kinds in one trip, between Rail Stations on the same track, fast and with no traffic to wait for. It runs the line on its own: out with what the far station needs once that fills a good share of its wagons (sooner if the station runs low), home with the far station\'s spare goods. It never needs charging or Fuel. Order it at a Rail Station: its rail yard builds it from Alloy and Chips and it rolls out onto that station\'s track. Tap a train to have it armored (plating and two guns, a pulse cannon and a flak gun), to fit a Troop Car (24 seats for warbots and Workers) or a Tank Car (24 Crude or Fuel), each in place of a goods wagon, or to refit it as a Streamliner (twice as fast, two wagons). Any of these can be taken off again at a station, half the cost back.' },
   // Ships (naval maps only): they sail open water between Ports (passing under bridges), burning Fuel (SHIP_BURN).
   cargoship: { name: 'Container Ship', plural: 'Container Ships', speed: WORKER_SPEED * 2.4, hp: 30, haul: true, sea: true, carry: 40, parts: 5, accel: 0.5, brake: 1.0, naval: true,
     desc: 'Carries 40 goods at once between your Ports on the same water: supply orders at a Port are filled from the other Ports, and a far Port sends its spare goods home to the Port nearest your Command Base. It burns Fuel under way and fills up at a Port (each Port keeps a little Fuel for its ships). It puts to sea at the nearest Port when the Foundry finishes it.' },
@@ -839,6 +839,18 @@ const TRAIN_CARS = {
   troop: { cost: { alloy: 6, chip: 4 }, seats: 24, fit: 12 },
   tank: { cost: { alloy: 5, cement: 4 }, hold: 24, fit: 12 },
 };
+/*
+ * The Streamliner (the owner's design, Dec 5 2026; sim.js "Streamliner"): a Freight Train refitted for speed, like armor:
+ * ordered on its panel, paid from storage there and then, fitted at the next Rail Station it stops at (`fit` s, goods
+ * unloaded first). Top speed `speed` times a Freight Train's (about 8 tiles a second, still well under a Maglev Pod's 12),
+ * quicker to speed up and stop (`accel`, `brake` times); a Ramp still slows it to RAIL_GRADE of that. It gives up `wagons`
+ * of its four goods wagons (TRAIN_CARS.share goods each: 56 → 28) and `hp` hit points (30 → 20), and takes no armor; it
+ * takes at most `cars` car (a Troop Car or Tank Car, each in place of one of the two wagons left: 14 goods).
+ * TRAIN_STRIP: any fitted upgrade (armor, the Streamliner, a car) can be taken off again at a Rail Station, `t` s, `back`
+ * of its cost returned to the storage nearest (whole goods), so a train can be switched between freight and fast troop work.
+ */
+const TRAIN_STREAM = { cost: { alloy: 6, chip: 6 }, fit: 12, speed: 1.95, accel: 2.2, brake: 2, wagons: 2, hp: 10, cars: 1 };
+const TRAIN_STRIP = { t: 8, back: 0.5 };
 const PLANE_BURN = 2.2, PLANE_FILL = { cargoplane: 20, bomber: 40, airship: 20 }, AIRFIELD_FUEL = 12, AIR_TYPICAL = 30;
 const PLANE_LOAD = 3, PLANE_GATHER = 45, AIR_DROP_FALL = 2.2;
 /** How much of plane u's tank (0–100) one Fuel fills. */
