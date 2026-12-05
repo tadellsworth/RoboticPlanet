@@ -4774,7 +4774,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     const e = tr[tr.length - 1];
     return { x: e.x, y: e.y };
   };
-  if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return; } // (TRAIN_STREAM: drawn in code until its art is in, ART_GUIDE "Streamliner")
+  if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return; } // (TRAIN_STREAM: its art, ART_GUIDE Batch 50)
   const n = u.carry ? u.carryN || 1 : 0;
   // The art: each car is 8 of its frame's 10 units coupler to coupler (0.62 tiles), so cars sit 0.62
   // tiles apart along the track, each turned to its own bit of the curve. Flat cars and hoppers alternate.
@@ -4789,7 +4789,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
     for (let k = 4; k >= 1; k--) {
       const c = cars[k], kind = trainCarAt(u, k);
-      if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; } // (a Troop Car or Tank Car: TRAIN_CARS, drawn in code)
+      if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; } // (a Troop Car or Tank Car: TRAIN_CARS, its art: drawTrainCarArt)
       const hopper = k % 2 === 0, art = artFor(hopper ? 'freight-wagon-hopper' : 'freight-wagon-flat', u.owner), gi = gw.indexOf(k);
       drawArt(ctx, art, c.x, c.y, size, c.ang);
       if (bxs) { drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, (40 - 128) / 256 * size, 176 / 256 * size, 94 / 256 * size, s, per); continue; } // (boxes, CONTAINER: two to a wagon)
@@ -4851,11 +4851,13 @@ function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' :
 /** The goods wagons of train u (1..4, or 1..2 on a Streamliner; its cars left out). */
 function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= (u.stream ? 2 : 4); k++) if (!trainCarAt(u, k)) out.push(k); return out; }
 /**
- * A Streamliner (TRAIN_STREAM), drawn in code: a low locomotive with a long tapered nose and a light bar across it, and
- * its two wagons, smooth-sided with a window band, in the player's colour (art wanted: ART_GUIDE, "Streamliner").
+ * A Streamliner (TRAIN_STREAM): its art (drawStreamlinerArt), or while that isn't in, drawn in code: a low locomotive
+ * with a long tapered nose and a light bar across it, and its two wagons, smooth-sided with a window band, in the
+ * player's colour.
  * `at(d)`: the point d tiles back along the track it took.
  */
 function drawStreamliner(ctx, u, sx, sy, s, at) {
+  if (drawStreamlinerArt(ctx, u, sx, sy, s, at)) return; // (its art: ART_GUIDE Batch 50, the owner's pick "Needle")
   const color = PLAYER_COLORS[u.owner], gap = 0.64, bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs && gw.length ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = cargoCount(dryCargo(u));
   const place = (d) => { const p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); return { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }; };
   const shell = (c, loco) => {
@@ -4888,6 +4890,36 @@ function drawStreamliner(ctx, u, sx, sy, s, at) {
   }
   shell(place(0), true);
 }
+/**
+ * A Streamliner from its art (ART_GUIDE Batch 50, the owner's pick "Needle"): the locomotive and its two cars 0.62 tiles
+ * apart along the track (in the Freight Train's frames: coupler to coupler 8 of 10 units; the nose reaches on past the
+ * front coupler), each turned to its own bit of the curve; a goods car's load in its well (x 50–206, y 93–163 of 256),
+ * boxes two to a car; a Troop Car or Tank Car in its own art (drawTrainCarArt). Its headlights at dusk and night, its
+ * brake lights. False while the art isn't in (drawn in code then).
+ */
+function drawStreamlinerArt(ctx, u, sx, sy, s, at) {
+  const loco = artFor('stream-loco', u.owner), wagon = artFor('stream-wagon', u.owner);
+  if (!loco || !wagon) return false;
+  const size = s * 0.775, dv = dryCargo(u), n = cargoCount(dv), bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs && gw.length ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0;
+  const cars = [];
+  for (let k = 0; k <= 2; k++) { const d = k * 0.62, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); cars.push({ k, x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
+  for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
+  const x0 = (50 - 128) / 256 * size, len = 156 / 256 * size, wd = 70 / 256 * size;
+  for (let k = 2; k >= 1; k--) {
+    const c = cars[k], kind = trainCarAt(u, k);
+    if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; }
+    const gi = gw.indexOf(k);
+    drawArt(ctx, wagon, c.x, c.y, size, c.ang);
+    if (bxs) { drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, x0, len, wd, s, per); continue; }
+    const load = Math.max(0, Math.min(14, n - gi * 14));
+    if (load > 0) drawTruckCargo(ctx, { carry: cargoAt(dv, gi * 14, 14) || dv.carry, carryN: Math.ceil((load / 14) * 8), face: c.ang }, c.x, c.y, x0, len, wd, s);
+  }
+  const ang = u.face || 0;
+  drawArt(ctx, loco, sx, sy, size, ang);
+  drawHeadlights(ctx, 'stream-loco', sx, sy, size * (loco.scale || 1), ang);
+  if (u.drive < 0 && ART['stream-loco-brake']) drawArt(ctx, ART['stream-loco-brake'], sx, sy, size, ang);
+  return true;
+}
 /** Train u's load without its Tank Car's Crude or Fuel (what its goods wagons carry). */
 function dryCargo(u) {
   if (!u.cars || !u.cars.tank || !trainLiquid(u)) return u;
@@ -4896,12 +4928,54 @@ function dryCargo(u) {
   return v;
 }
 /**
- * A Troop Car or Tank Car (TRAIN_CARS), drawn in code at car c ({ x, y, ang }) of train u (art wanted: ART_GUIDE, "Train
- * cars"). The Troop Car: a coach in dark olive with a team band down its roof and a row of windows down each side, one
+ * The troop windows in a Troop Car's art, in its frame's units (10 across, facing +x): window i (0..5, back to front)
+ * runs from x0 + i (+ 0.3 past the middle door) for 0.72, its middle at |z| (+z the right of the way it faces, down the
+ * screen facing east); the freight coach's sit on its chamfered shoulders, the Streamliner's on its curved roof. Window
+ * i on side +z is lit as rider 2i + 1 boards, on -z as rider 2i (renderer/b/freight.js and streamliner.js, part=troop).
+ */
+const TROOP_WINDOWS = { freight: { x0: -3.0, z: 1.48 }, stream: { x0: -3.0, z: 1.225 } };
+/**
+ * A Troop Car or Tank Car from its art (ART_GUIDE Batch 49: the Freight Train's in its gunmetal style, a Streamliner's
+ * in its own): the car, then for a Troop Car its windows lit one per two riders (the lit glass from `<set>-car-troop-
+ * lights`, clipped window by window), for a Tank Car a gauge along its top in its load's colour, as long as it is full.
+ * False when the art isn't in (drawn in code then).
+ */
+function drawTrainCarArt(ctx, u, kind, c, s) {
+  const set = u.stream ? 'stream' : 'freight', art = artFor(set + '-car-' + kind, u.owner);
+  if (!art) return false;
+  const size = s * 0.775, k = size / 10; // (the frame: 10 units across, drawn 0.775 tiles wide)
+  drawArt(ctx, art, c.x, c.y, size, c.ang);
+  ctx.save();
+  ctx.translate(c.x, c.y); ctx.rotate(c.ang);
+  if (kind === 'troop') {
+    const lit = Math.min(12, Math.ceil((ferryAboard(u).length / TRAIN_CARS.troop.seats) * 12)), glass = ART[set + '-car-troop-lights'], w = TROOP_WINDOWS[set];
+    if (lit > 0 && glass) {
+      ctx.beginPath();
+      for (let n = 0; n < lit; n++) {
+        const i = n >> 1, side = n % 2 ? 1 : -1, x = w.x0 + i + (i >= 3 ? 0.3 : 0);
+        ctx.rect((x - 0.14) * k, (side * w.z - 0.32) * k, 1.0 * k, 0.64 * k);
+      }
+      ctx.clip();
+      drawArt(ctx, glass, 0, 0, size, 0);
+    }
+  } else {
+    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / TRAIN_CARS.tank.hold) : 0;
+    if (full > 0) {
+      ctx.fillStyle = 'rgba(18,20,24,0.75)'; ctx.fillRect(-2.4 * k, -0.68 * k, 4.8 * k, 0.16 * k);
+      ctx.fillStyle = GOOD[liq[0]].color || '#c9a040'; ctx.fillRect(-2.36 * k, -0.65 * k, 4.72 * full * k, 0.1 * k);
+    }
+  }
+  ctx.restore();
+  return true;
+}
+/**
+ * A Troop Car or Tank Car (TRAIN_CARS) at car c ({ x, y, ang }) of train u: its art (drawTrainCarArt), or while that
+ * isn't in, drawn in code. The Troop Car: a coach in dark olive with a team band down its roof and a row of windows down each side, one
  * lit amber for every few riders aboard. The Tank Car: a silver tank on a flat frame, two hoops, a dome with its hatch on
  * top, an orange hazard band, and a gauge stripe along it in its load's colour, as long as it is full.
  */
 function drawTrainCar(ctx, u, kind, c, s) {
+  if (drawTrainCarArt(ctx, u, kind, c, s)) return;
   const color = PLAYER_COLORS[u.owner], L = s * 0.6, W = s * 0.3;
   ctx.save();
   ctx.translate(c.x, c.y);

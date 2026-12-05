@@ -19,9 +19,12 @@ V = {
     'roadtrain':      (256, (4.27 / 10 + 0.5), 1.25 / 10, 0.95, 0.30),
     'freight-loco':   (256, (3.77 / 10 + 0.5), 0.85 / 10, 1.10, 0.22),
     'crawler':        (512, (8.87 / 20 + 0.5), 2.1 / 20, 0.60, 0.34),
+    # the Streamliner (b/streamliner.js, Needle): its lamps low on the knife-point nose, close together, a long reach
+    'stream-loco':    (256, (4.3 / 10 + 0.5), 0.22 / 10, 1.25, 0.22),
 }
 for r in ('worker', 'hauler', 'agribot', 'paver', 'warbot'):
     p = f'{U}/{r}@0-f0.png'
+    if not os.path.exists(p): continue   # (run on another vehicle's renders: only the fixed ones above)
     fx, h = front_from_alpha(p)
     V[r] = (256, fx - 0.015, min(0.13, h * 0.32), 0.62, 0.34)
 # the Lancer warbot's railgun sticks out far past its nose, so its lamps sit at the ends of the nose sensor strip instead

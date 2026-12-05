@@ -1987,10 +1987,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a Tank Car** `#sh-ttank`, **K**, 5 Alloy 4 Cement; one on order at a time, `u.carOrder`), paid from storage at once and
   coupled on at the next Rail Station it stops in with nothing aboard (`fitTrainCar`, `fit` 12 s; a train with an order
   and no job runs to the nearest station, `trainToFit`). `u.cars` `{ troop, tank }`. Each takes a goods wagon's place:
-  `botCarry` less `share` (14) a car, 56 → 42 → 28 (boxes 7 → 5 → 4). Drawn in code (`drawTrainCar`, `trainCarAt`: the
-  Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders; the Tank
-  Car last, a silver tank with a dome, hoops, a hazard band and a gauge in its load's colour; art wanted: ART_GUIDE,
-  "Train cars"). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
+  `botCarry` less `share` (14) a car, 56 → 42 → 28 (boxes 7 → 5 → 4). Drawn from 3D art (`drawTrainCarArt`, `trainCarAt`:
+  the Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders,
+  `TROOP_WINDOWS`; the Tank Car last, a silver tank with a dome ringed in team light, hoops, a hazard band and a gauge in
+  its load's colour drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
   - *The Tank Car* (`hold` 24, one liquid at a time): a liquid fits only in the tank (`carryOf`, `assignHaul`: the main
     good or one of a mixed load's, `trainTank`, `trainLiquid`), pumped (no handling time, never boxed: `handleTime`,
     `u.bx`). A line with a tank train (`tankLine`, per tick `carsNow`) stocks Crude and Fuel like any good: `railPlan`
@@ -2038,9 +2038,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `speed` (1.95) times a Freight Train's (about 8 tiles/s; a Maglev Pod 12.2), acceleration `accel` (2.2×) and braking
   `brake` (2×) (`trainBt`: moveAlong and `trainAhead` drive with it; a Ramp still `RAIL_GRADE`); `wagons` (2) goods
   wagons off (`trainWagonsOff`, `botCarry`: 28, 14 with a car), `hp` (10) off its health (`trainMaxHp` keeps the share),
-  no armor (`orderTrainArmor` refuses, and the reverse), `cars` (1) car at most. Drawn in code (`drawStreamliner`: a
-  pointed silver locomotive with a team stripe and a light bar, two smooth wagons with window bands, a car in place of
-  one; art wanted: ART_GUIDE, "Streamliner"). Rides are timed at each train's own speed (`railTime(p, v)`, `trainSpeed`),
+  no armor (`orderTrainArmor` refuses, and the reverse), `cars` (1) car at most. Drawn from 3D art, the owner's pick "Needle"
+  (`drawStreamlinerArt`: a graphite armoured dart with a knife-point nose tipped in hazard yellow and a team light spine,
+  its goods cars and its own Troop Car and Tank Car 0.62 tiles apart, its headlights and brake lights; ART_GUIDE Batch
+  50; `drawStreamliner` draws it in code while the art isn't in). Rides are timed at each train's own speed (`railTime(p, v)`, `trainSpeed`),
   and a train ride needs `TROOP.ratio` and `TROOP.gain` s saved, or a fifth of the walk on a trip under a minute
   (scripted, 12 warbots off the road: a Streamliner's Troop Car from about 36 tiles, a plain one's from about 56;
   Workers from `TROOP.min` either way). **Taking upgrades off** (`#sh-toff-stream`, `#sh-toff-armor` **U**,

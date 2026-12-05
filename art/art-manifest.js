@@ -463,6 +463,17 @@ const ART_MANIFEST = {
   'freight-loco-lights': 'bots/freight-loco-lights.webp', 'freight-loco-brake': 'bots/freight-loco-brake.webp', 'freight-loco-exhaust': 'bots/freight-loco-exhaust.webp',
   'freight-wagon-flat@0': 'bots/freight-wagon-flat@0.webp', 'freight-wagon-flat@1': 'bots/freight-wagon-flat@1.webp',
   'freight-wagon-hopper@0': 'bots/freight-wagon-hopper@0.webp', 'freight-wagon-hopper@1': 'bots/freight-wagon-hopper@1.webp',
+  // The Freight Train's Troop Car and Tank Car (ART_GUIDE Batch 49, renderer/tools/install_streamliner.py): each in a goods
+  // wagon's frame; the troop windows' lit glass alone (shown one per two riders: drawTrainCarArt in js/render.js).
+  'freight-car-troop@0': 'bots/freight-car-troop@0.webp', 'freight-car-troop@1': 'bots/freight-car-troop@1.webp',
+  'freight-car-tank@0': 'bots/freight-car-tank@0.webp', 'freight-car-tank@1': 'bots/freight-car-tank@1.webp',
+  'freight-car-troop-lights': 'bots/freight-car-troop-lights.webp',
+  // The Streamliner (ART_GUIDE Batch 50: the owner's pick C, "Needle"): its locomotive (one frame), brake lights, goods car
+  // (empty: the load is drawn in its well) and its own Troop Car and Tank Car. Drawn by drawStreamliner in js/render.js.
+  'stream-loco@0': 'bots/stream-loco@0.webp', 'stream-loco@1': 'bots/stream-loco@1.webp', 'stream-loco-brake': 'bots/stream-loco-brake.webp',
+  'stream-wagon@0': 'bots/stream-wagon@0.webp', 'stream-wagon@1': 'bots/stream-wagon@1.webp',
+  'stream-car-troop@0': 'bots/stream-car-troop@0.webp', 'stream-car-troop@1': 'bots/stream-car-troop@1.webp', 'stream-car-troop-lights': 'bots/stream-car-troop-lights.webp',
+  'stream-car-tank@0': 'bots/stream-car-tank@0.webp', 'stream-car-tank@1': 'bots/stream-car-tank@1.webp',
   // Crawler: 8 tread frames, the 10-frame deploy sequence, the deployed base, and its overlays (dish pivot (180, 256) of 512).
   ...frames('crawler', 8),
   ...(() => { const o = {}; for (const t of [0, 1]) { for (let d = 0; d < 10; d++) o[`crawler-deploy@${t}-d${d}`] = `bots/crawler-deploy@${t}-d${d}.webp`; o[`crawlerbase@${t}`] = `bots/crawlerbase@${t}.webp`; } return o; })(),

@@ -38,6 +38,9 @@ for (const r of ['grader', 'grader-work']) for (const t of [0, 1]) for (let f = 
 for (let n = 1; n <= 3; n++) TOD_KEYS.push(`grader-load-${n}`);
 // The Troop Carrier (renderer/tools/install_carrier.py): its driving frames, the cover shut and rolled up.
 for (const r of ['carrier', 'carrier-open']) for (const t of [0, 1]) for (let f = 0; f < 4; f++) TOD_KEYS.push(`${r}@${t}-f${f}`);
+// The Freight Train's Troop Car and Tank Car and the Streamliner's cars (renderer/tools/install_streamliner.py).
+for (const t of [0, 1]) TOD_KEYS.push(`freight-car-troop@${t}`, `freight-car-tank@${t}`);
+for (const t of [0, 1]) TOD_KEYS.push(...['stream-loco', 'stream-wagon', 'stream-car-troop', 'stream-car-tank'].map((k) => `${k}@${t}`));
 // Space (renderer/tools/install_space.py): the spacecraft, the Launch Pad, Point-Defence at its 8 headings, the drifting asteroids and the derelict modules
 // (loaded with the rest of the space art, only on a space map: see ensureSpaceArt and todSpaceAdd).
 const SPACE_TOD_KEYS = [];

@@ -13,7 +13,9 @@ and Oil are in [Batch 16](#batch-16-the-hollow-the-murmurs-tunnels-and-new-fiber
 the Mooring Mast in [Batch 18](#batch-18-the-airship-and-the-mooring-mast-installed); the Maglev line in
 [Batch 21](#batch-21-the-maglev-line-installed); Fiber's Stalks as Lantern Cane, drawn in code, in
 [Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code). The Barracks, the Rack Yard, is in
-[Batch 47](#batch-47-the-barracks-the-rack-yard-installed).
+[Batch 47](#batch-47-the-barracks-the-rack-yard-installed); the train cars in
+[Batch 49](#batch-49-train-cars-the-troop-car-and-the-tank-car-installed) and the Streamliner in
+[Batch 50](#batch-50-the-streamliner-installed).
 
 This guide has three parts:
 
@@ -2112,44 +2114,50 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
-### Batch 50: the Streamliner (drawn in code for now; art wanted, being designed with the owner)
+### Batch 50: the Streamliner (installed)
 
 A Freight Train refitted for speed (Dec 5 2026; README "The Streamliner", `TRAIN_STREAM`): about twice as fast, a
-locomotive and **two wagons** (or one wagon and a Troop Car or Tank Car: `trainCarAt` puts a Troop Car at wagon 1, a Tank
-Car at wagon 2). It must read at a glance as the fast one beside the plain freight trains. Same 256×256 frame and scale as
-`freight-loco` and the wagons (facing right, no shadow); its cars sit 0.64 tiles apart. Today drawn in code
-(`drawStreamliner` in `js/render.js`): a pale silver body (`#d9dee5`, outlined `#3a4049`) with a team-colour stripe, the
-locomotive's nose a long taper to a point, dark cab glass, and a **light bar** across the nose (white, red while braking);
-the wagons are rounded capsules with dark window bands.
+locomotive and **two wagons**, or one wagon and at most one car (a Troop Car at wagon 1 or a Tank Car at wagon 2:
+`trainCarAt`). It must read at a glance as the fast one beside the plain freight trains. Rendered in 3D: the owner's pick
+C **"Needle"** from the three directions on the design canvas (A "Lancer Dart", B "Phase 2 Express", C "Needle"), scene
+`renderer/b/streamliner.js` (`v=c`, the default; `a` and `b` stay as the other directions), rendered for both teams at
+every time of day by `renderer/tools/render_streamliner.sh` with the train cars (Batch 49) and written as WebP by
+`renderer/tools/install_streamliner.py`. Drawn by `drawStreamlinerArt` in `js/render.js` (the code drawing in
+`drawStreamliner` stays for when the art isn't in).
 
-| Key | What | How it's drawn now |
+The same 256×256 frame and scale as `freight-loco` and the wagons (facing right, no shadow, coupler to coupler 8 of the
+frame's 10 units); the cars sit 0.62 tiles apart along the track, as the Freight Train's.
+
+| Key | What | How it's drawn |
 |---|---|---|
-| `stream-loco@0/@1` (`-f0`..`-f3` like `freight-loco`) | A streamlined locomotive seen from above: long, low, a **tapered nose** (bullet or wedge), wrap-round cab glass, a smooth roof with a team-colour stripe down each side and a vent strip, fairings down over the bogies. Sleek and new, still a working train of the colony (not a passenger express): panel lines, a coupler at the back. | A tapered silver shape, a stripe, the glass as a dark arc. |
-| `stream-loco-lights` | The **light bar** across the nose (and headlamps), lit, for day and night (`drawHeadlights` as `freight-loco-lights`) | A white arc on the nose. |
-| `stream-loco-brake` | The light bar and tail lamps red, while braking (`u.drive < 0`) | The arc turns red. |
-| `stream-wagon` | A matching wagon: a smooth capsule with rounded ends, flush sides, a dark window or vent band down each side, a top hatch the code can draw a load or boxes over (deck x 64–192, as the flat car's) | A rounded capsule with two dark bands. |
+| `stream-loco@0/@1` | A graphite armoured dart, low (roof 1.8 units), a long knife-point nose tipped in hazard yellow reaching past its front coupler (to x 4.85 of the frame's 5), a bright team light spine down the roof, tail fins, a sensor-slit eye, flush skirts with team light bars. One frame: its skirts hide the wheels | Its headlights at dusk and night: `tod/shared/stream-loco-headlights` (lamps at x 4.3, z ±0.22) |
+| `stream-loco-brake` | Its red tail lenses (x −3.74, z ±1.15) and their glow | While it brakes (`u.drive < 0`) |
+| `stream-wagon@0/@1` | Its goods car: a faired open well with closed gangway shrouds | The load (or its boxes) drawn in code in the well: x 50–206, y 93–163 of 256, smaller than the flat car's deck |
+| `stream-car-troop@0/@1`, `stream-car-troop-lights` | Its Troop Car: a closed graphite coach, the team spine, six windows down each side on its curved roof | As the freight coach's (Batch 49) |
+| `stream-car-tank@0/@1` | Its Tank Car: a faired silver tank, the dome ringed in team colour, hazard bands, a split team spine | As the freight tank's (Batch 49) |
 
-**Night:** the light bar should glow (`fxGlow`, scaled by `TOD.state.lights`), with a faint streak behind it at speed.
-The Troop Car and Tank Car keep their own art (Batch 49), drawn in the Streamliner's spacing.
+**At night** the Needle's dark hull would fade into a dark map, so its evening and night renders (only) brighten its team
+spine and widen it a little, light its nose's amber marker lamps and tip lamp, and add a cool low rim light that catches
+its edges; the day look is unchanged.
 
-### Batch 49: Train cars, the Troop Car and the Tank Car (drawn in code for now; art wanted)
+### Batch 49: Train cars, the Troop Car and the Tank Car (installed)
 
-The Freight Train's two cars (Dec 4 2026; README "Train cars", `TRAIN_CARS`): each takes a goods wagon's place in the
-train, so they must sit in the same 256×256 frame as `freight-wagon-flat` and `freight-wagon-hopper` (facing right, no
-shadow, coupler to coupler 8 of the frame's 10 units, 0.62 tiles apart along the track). The **Troop Car** always runs
-right behind the locomotive (wagon 1), the **Tank Car** last (wagon 4; an armored train's flak gun sits on top of it then).
-Today both are drawn in code (`drawTrainCar`, `trainCarAt` in `js/render.js`), flat shapes in a handful of colours.
+The Freight Train's two cars (Dec 4 2026; README "Train cars", `TRAIN_CARS`), rendered in 3D in its gunmetal Lancer style
+(`renderer/b/freight.js` `part=troop|tank|troop-lit`; `renderer/tools/render_streamliner.sh`, then
+`tools/install_streamliner.py`). Each takes a goods wagon's place in the train, in the same 256×256 frame as
+`freight-wagon-flat` and `freight-wagon-hopper` (facing right, no shadow, coupler to coupler 8 of the frame's 10 units,
+0.62 tiles apart along the track). The **Troop Car** runs right behind the locomotive (wagon 1), the **Tank Car** last
+(wagon 4; an armored train's flak gun sits on top of it then). Drawn by `drawTrainCarArt` in `js/render.js` (the code
+drawing in `drawTrainCar` stays for when the art isn't in); a Streamliner's own cars are in Batch 50.
 
-| Key | What | How it's drawn now |
+| Key | What | How it's drawn |
 |---|---|---|
-| `freight-car-troop@0/@1` | A troop coach seen from above: a long dark olive (`#4a5240`) body with rounded ends on the wagon frame, a lighter curved roof with a team-colour band down its middle and two roof vents, a row of **six windows down each side** (dark glass), sliding doors in the middle of each side, end doors with a gangway bellows at each end. A troop car, not a passenger coach: rivets, stencilled unit numbers, a grab rail along the roof. | The body, roof and team band as rectangles; 12 windows, one lit amber (`#ffc861`) for every two riders aboard. |
-| `freight-car-troop-lit` | The window glass alone, lit amber, for the code to show 0 to 12 of them as riders board (or a mask, one window a step) | (in code) |
-| `freight-car-tank@0/@1` | A tank car seen from above: a silver-grey cylinder (`#a9b0b7`, lit along its top, shaded underneath) with rounded heads on a short frame, two dark hoops round it, a **dome with its hatch** in the middle ringed in team colour, a walkway and ladder at one end, an orange **hazard band** along the side, small "FLAMMABLE" diamonds. | The tank as a rounded rectangle with a gradient, hoops, the band, the dome and hatch as circles. |
-| `freight-car-tank-gauge` | Optional: a strip along the tank the code fills in the load's colour (Crude `#b08a6e`, Fuel `#ff5c8a`) as full as it is | A coloured bar as long as the tank is full. |
+| `freight-car-troop@0/@1` | A troop coach on the flat car's frame (bogies, skirts with team light strips, hazard headstocks): dark olive (`#4a5240`) armoured sides, chamfered shoulders with **six windows down each side**, a lighter roof with the team band down its middle, two vents and a grab rail, sliding-door seams, end doors with gangway bellows | The windows dark; one lit per two riders aboard from the `-lights` image, clipped window by window (`TROOP_WINDOWS`) |
+| `freight-car-troop-lights` | The 12 windows' glass alone, lit amber with their glow | (never re-lit or graded: `-lights`) |
+| `freight-car-tank@0/@1` | A silver-grey tank (`#a9b0b7`) with rounded heads on saddles, two dark hoops, a dome with its hatch ringed in team light, an orange hazard band and FLAMMABLE diamonds, a walkway and ladder at its rear, a red marker lamp at its tail (lit at night) | A gauge along its top in its load's colour (Crude, Fuel), as long as it is full, drawn in code |
 
-**Night (to add with the art):** the Troop Car's lit windows should glow (`fxGlow`, scaled by `TOD.state.lights`), the Tank Car a red marker
-lamp at its tail. Art for morning, evening and night as usual. **Explosion:** a loaded Tank Car uses the fuel blast
-(`fx-fuel-blast`, bigger than a Tanker's, `BLAST.tankcar`); no new art needed.
+Everything is re-lit for morning, evening and night (`TOD_KEYS`). **Explosion:** a loaded Tank Car uses the fuel blast
+(`fx-fuel-blast`, `BLAST.tankcar`); no new art needed.
 
 ### Batch 48: Container yards, the gantry crane and the boxes (drawn in code for now; art wanted)
 

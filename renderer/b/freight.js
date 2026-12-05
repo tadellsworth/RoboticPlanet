@@ -12,6 +12,7 @@
 //   hopper: an armoured open hopper with ribbed walls and a team strip on the top chord; the opening is kept clear
 //           (x +-3.24, z +-1.8) for the load the game draws.
 //   ?part=loco (default) | flat | hopper | brake (loco rear lenses only, lit) | heads (loco headlight lenses only, lit)
+//        | troop (the Troop Car; ?riders=0..12 lights that many windows) | troop-lit (its windows alone, lit) | tank (the Tank Car)
 //   ?f=k   loco frame k (0..3): roof fans turn 1/4 of a blade gap, wheels a quarter turn
 import { kit } from './robkit.js';
 export const config = { pad: false, size: 512 };
@@ -139,6 +140,73 @@ export default function (L) {
     box(0.22, H1 - H0 - 0.25, IZ * 2, inner, 0, H0, 0, { dirt: 0 });                                   // centre ridge
     box(0.3, 0.06, IZ * 2, armor, 0, H1 - 0.28, 0, { dirt: 0 });
     for (const x of [-1.75, 1.75]) beam([x, H1 - 0.12, -IZ], [x, H1 - 0.12, IZ], 0.08, 0.08, armor);  // cross ties
+    finish(); return;
+  }
+
+  // ================= the Troop Car and the Tank Car (TRAIN_CARS; ART_GUIDE Batch 49), on the flat car's frame =================
+  const carFrame = () => {
+    for (const bx of [-2.5, 2.5]) bogie(bx, 0);
+    box(7.3, 0.4, 3.0, dark, 0, 0.85, 0, { dirt: 0 });
+    skirts(-3.55, 3.55, 0.72, 0.66, [-1.2, 1.2]);
+    for (const s of [-1, 1]) { headstock(s * 3.72, s); coupler(s * 3.95, s); }
+  };
+  // a cross-section (pts [z, y]) extruded along x from x0 to x1
+  const along = (pts, x0, x1, mat, o = {}) => {
+    const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+    g.translate(0, 0, -x1); g.rotateY(-Math.PI / 2);
+    return mesh(g, mat, 0, 0, 0, Object.assign({ dirt: 0.4, dirtH: 1.2 }, o));
+  };
+  if (part === 'troop' || part === 'troop-lit') {
+    // a troop coach: olive armoured sides, chamfered shoulders with six windows down each, a lighter roof with the team
+    // band, two vents and a grab rail, sliding-door seams in the middle, end doors with gangway bellows
+    const riders = part === 'troop-lit' ? 12 : +(p.get('riders') || 0), lit = [];
+    carFrame();
+    const olive = M.paint('#4a5240'), oliveTop = M.paint('#5d6750', { rivets: false }), DY = 1.2, BY = 2.2, RY = 2.72, ZB = 1.78, ZR = 1.18;
+    along([[-ZB, DY], [ZB, DY], [ZB, BY], [ZR, RY], [-ZR, RY], [-ZB, BY]], -3.4, 3.4, olive);
+    slab([[-3.3, -ZR + 0.06], [3.3, -ZR + 0.06], [3.3, ZR - 0.06], [-3.3, ZR - 0.06]], RY + 0.04, 0.06, oliveTop, { bevel: 0.03 });
+    grime(-3.3 * PX, -ZR * PX, 6.6 * PX, 2 * ZR * PX, RY + 0.105, 0.6, 41);
+    line(-3.05, 0, 3.05, 0, 0.24, RY + 0.1, 0.02, glow);                                                     // the team band
+    for (const x of [-1.9, 1.9]) { slab([[x - 0.3, -0.75], [x + 0.3, -0.75], [x + 0.3, -0.3], [x - 0.3, -0.3]], RY + 0.1, 0.08, dark, { bevel: 0.02 }); for (const dz of [-0.65, -0.53, -0.41]) line(x - 0.24, dz, x + 0.24, dz, 0.05, RY + 0.18, 0.01, black); }
+    beam([-2.9, RY + 0.2, 0.75], [2.9, RY + 0.2, 0.75], 0.04, 0.04, steel);                                  // grab rail
+    for (const x of [-2.9, 0, 2.9]) box(0.05, 0.1, 0.05, steel, x, RY + 0.1, 0.75, { dirt: 0 });
+    const th = Math.atan2(RY - BY, ZB - ZR), zc = (ZB + ZR) / 2, yc = (BY + RY) / 2, nz = Math.sin(th), ny = Math.cos(th);
+    const winOff = M.plain('#141b22', 0.12, 0.7), winOn = M.emit('#ffc861', 0.9);
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
+      const x = -2.64 + i * 1.0 + (i >= 3 ? 0.3 : 0), on = i * 2 + (s > 0 ? 1 : 0) < riders;
+      const g = new THREE.BoxGeometry(0.72, 0.04, 0.34);
+      const w = mesh(g, on ? winOn : winOff, x, yc + ny * 0.035, s * (zc + nz * 0.035), { rx: s * th, dirt: 0, cast: false });
+      if (on) lit.push(w);
+    }
+    for (const s of [-1, 1]) line(0.15, s * (ZR + 0.05), 0.15, s * (ZB - 0.02), 0.05, BY + 0.3, 0.02, seam);   // the sliding doors' seam
+    for (const s of [-1, 1]) {                                                                                 // end doors, bellows
+      box(0.24, 0.9, 1.3, M.ribbed('#1c1f22'), s * 3.55, DY + 0.15, 0, { dirt: 0 });
+      box(0.06, 0.05, 0.5, glow, s * 3.42, RY - 0.05, 0, { dirt: 0, cast: false });
+    }
+    finish();
+    if (part === 'troop-lit') { L.getRoot().traverse(o => { if (o.isMesh) o.visible = false; }); for (const m of lit) m.visible = true; }
+    return;
+  }
+  if (part === 'tank') {
+    // a tank car: a silver tank with rounded heads, two dark hoops, a dome and hatch ringed in team colour, an orange
+    // hazard band and FLAMMABLE diamonds, a walkway and ladder at its rear end, a red marker lamp at its tail
+    carFrame();
+    const silver = M.paint('#a9b0b7', { rivets: false, panelW: 512, panelH: 512, rough: 0.45, metal: 0.55 }), TR = 1.5, TY = 2.6;
+    hcyl(TR, 5.6, silver, 0, TY, 0, { axis: 'x', seg: 48, dirt: 0.4 });
+    for (const s of [-1, 1]) { const g = new THREE.SphereGeometry(TR, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateZ(-s * Math.PI / 2); g.scale(0.42, 1, 1); mesh(g, silver, s * 2.8, TY, 0, { dirt: 0.3 }); }
+    for (const x of [-1.9, 1.9]) hcyl(TR + 0.03, 0.12, M.plain('#2a2f34', 0.6, 0.5), x, TY, 0, { axis: 'x', seg: 48, dirt: 0 });
+    for (const x of [-1.1, 1.1]) for (const s of [-1, 1]) box(0.25, TY - 1.25, 0.3, dark, x * 2.2, 1.25, s * 1.1, { dirt: 0 });   // saddles
+    const bz = 1.0, by = TY + Math.sqrt(TR * TR - bz * bz), bth = Math.asin(bz / TR);
+    mesh(new THREE.BoxGeometry(5.2, 0.03, 0.28), M.plain('#e2792b', 0.6, 0.1), 0, by + 0.01, bz + 0.005, { rx: bth, dirt: 0, cast: false });    // hazard band
+    for (const x of [-1.0, 1.0]) mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), M.plain('#f2f0e8', 0.6), x, by + 0.02, -bz, { rx: -bth, ry: Math.PI / 4, order: 'XYZ', dirt: 0, cast: false });
+    cyl(0.58, 0.22, M.plain('#8d959c', 0.4, 0.6), 0, TY + TR - 0.08, 0, { seg: 40, dirt: 0 });
+    L.hoop(0.58, 0.045, glow, 0, TY + TR + 0.14, 0);
+    cyl(0.28, 0.08, M.plain('#3a4047', 0.5, 0.5), 0, TY + TR + 0.12, 0, { seg: 28, dirt: 0 });
+    box(0.06, 0.04, 0.5, steel, 0.3, TY + TR + 0.2, 0, { dirt: 0 });                                                   // the hatch's dog
+    box(0.7, 0.06, 2.4, M.grating, -3.3, 1.35, 0, { dirt: 0 });                                                        // walkway
+    for (const s of [-1, 1]) beam([-3.45, 1.4, s * 0.45], [-2.95, TY + 1.1, s * 0.45], 0.05, 0.05, steel);              // ladder
+    for (let k = 1; k < 5; k++) { const t = k / 5; box(0.04, 0.04, 0.9, steel, -3.45 + 0.5 * t, 1.4 + (TY - 0.3) * t, 0, { dirt: 0 }); }
+    box(0.12, 0.14, 0.26, M.plain('#5a1414', 0.35), -3.82, 1.2, 0, { dirt: 0, cast: false });                          // marker lamp (lit at night)
     finish(); return;
   }
 
