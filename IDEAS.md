@@ -451,6 +451,15 @@ goal). The owner's words and questions are kept below. Calls made (the owner can
 - **Owner:** for the rival to use the Troop Car for real, its railways would have to change: a longer line toward the
   front (its marches) or to far Outposts and sites, not just to its nearest busy cluster. **Recommend** that as its own
   job (rival railways to the front, then Troop Cars on them), measured on the same sets.
+- **Tried, Dec 5 2026, and dropped by the owner's call ("do C").** Four versions had Commander and Warlord lay a second,
+  longer line (24–34 tiles) to a far fort on Huge and up and Long haul, one also fitting a Troop Car at once. Not one ride
+  paid in any game (Long haul 7 and 21 Warlord, 75 min): a train does about 4.1 tiles/s against 2.0–2.4 on a road, so with
+  the walk to the station, the wait and boarding a ride only wins past about 60–70 road tiles, and the rival's home
+  ground (base plus forts 30–45 tiles out, all on roads) is smaller than that; its long trips are marches through enemy
+  country, where no line would last. The fitted Troop Car went unused and the game stayed a draw. **Decided:** the rival's
+  trains stay freight; it keeps the rule above and fits a Troop Car only if rides would ever pay. Still open if wanted
+  later: (a) quicker rides (shared with players' Troop Carriers), or (b) a rival that gathers at home and sends its army
+  by rail to a forward station. The work is kept unpushed on a local branch (`rival-rails`).
 
 Two new cars for the Freight Train, approved by the owner to be built together (the original note):
 
