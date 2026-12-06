@@ -2689,7 +2689,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   builds neither ships nor trains, and orders for them in an older save move to a yard);
   their platforms are the track tiles next to them (`railPlatforms`), and `railNet` groups stations by line. Freight
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
-  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Trains never need charging.
+  between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Trains never need charging:
+  they run off the track's power (`workerBattery` keeps a rail unit's `bat` at 100).
+- **Electrified track** (drawing only, `js/render.js`; ART_GUIDE.md, "Electrified track"): a power rail down the middle of
+  every track tile, baked with the ground (`drawPowerRail`, its centre line from `railPowerSegs`: straight, curves, tees,
+  crosses, a buffer's end, gapped across a level crossing's road; on a staircase of curves, `railStair`, straight from
+  edge to edge as `railGlide` runs the trains; on a Viaduct's deck too). At dusk and night its halo in the owner's colour,
+  its core and a Rail Station platform's feed are baked into the night glow map (`railGlowTile`, in `glowTiles`, laid on
+  by `drawBiomeGlow`). Every frame, for the 16×16 chunks in view only (`drawRailPower`, paths kept per chunk by
+  `railPowerChunk` until the track, roads, stations or Signals change, checked every few seconds against `railPowerSig`
+  for owners, the Murmur's dark and platforms, which repaints the chunk's glow): zoomed in, current pulses (one cached
+  path per phase, `RP_PHASES`), and at dusk and night the crisp core and the running rails' glint; a glow under each
+  train and sparks off its shoes while it runs; arcing at the ends of track torn up by raiders (`railCutWatch`: a
+  player's `railCut` count going up as the track goes). Signals are fed from the power rail (a cable and a small blue
+  light at the post's foot); planned track shows its power rail dashed. Nothing of it is saved or read by the game.
 - **Rail signals, double track and level crossings** (`RAIL_SIG`, `SIGNAL_COST` in `js/defs.js`; `railBeside`,
   `railBlocks`, `railRoute` in `js/world.js`; `railTick`, `railScan`, `trainAhead`, `railJams`, `railRefuge`,
   `trainGiveWay`, `trainAside`, `railHits`, `railHit`, `toggleSignal` in `js/sim.js`; `ORDERS.railSignal`):

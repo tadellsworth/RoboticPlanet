@@ -1006,6 +1006,7 @@ function glowTiles(i0, j0, i1, j1) {
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
     if (S.res[t] && S.res[t] !== R_STALK && !S.road[t] && !(S.rail && S.rail[t])) resourceGlow(ctx, S.res[t], S.amt[t], S.grow[t], i, j); // (the Bloom's veins; Stalks' rings below)
+    if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks and a Crystal Seedbed's pins and tips: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
@@ -2972,8 +2973,19 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
     if (rail && ART['rail-straight']) {
       ctx.save(); ctx.translate(X(k) + z / 2, Y(k) + z / 2); if (!ew) ctx.rotate(Math.PI / 2);
       withTod(ctx, ART['rail-straight'], (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
+      drawPowerRail(ctx, -z / 2, -z / 2, z, railPowerSegs(null, false), false); // (the power rail: electrified track)
       ctx.restore();
     }
+  }
+  // The deck's power rail lit like the track's (drawRailPower): its core, the owner's halo at dusk and night, current.
+  if (rail && built > 0) {
+    const on = TOD.active ? TOD.state.lights || 0 : 0, col = railPowerColor(wayOwner(ta));
+    const sx = X(1) + z / 2, sy = Y(1) + z / 2, ex = X(built) + z / 2 + (ew ? di * z / 2 : 0), ey = Y(built) + z / 2 + (ew ? 0 : dj * z / 2);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx - (ew ? di * z / 2 : 0), sy - (ew ? 0 : dj * z / 2)); ctx.lineTo(ex, ey);
+    if (on > 0.02 && gfx().night) { ctx.strokeStyle = col; ctx.globalAlpha = on * 0.14; ctx.lineWidth = z * 0.42; ctx.stroke(); ctx.globalAlpha = on * 0.3; ctx.lineWidth = z * 0.16; ctx.stroke(); }
+    ctx.strokeStyle = '#c8f6ff'; ctx.globalAlpha = 0.1 + 0.8 * on; ctx.lineWidth = Math.max(1.2, z * 0.045); ctx.stroke();
+    ctx.restore();
   }
   // Suspension towers by each end, cables between them, on spans of four deck tiles or more.
   if (built === n - 1 && n - 1 >= 4 && !rail && ART['skybridge-tower']) {
@@ -3164,6 +3176,196 @@ function signalLamp(ctx, x, y, r, color, on) {
   ctx.restore();
 }
 
+const RP_CHUNK = 16, RP_PHASES = 24;
+/**
+ * The power overlay's paths for one 16×16 chunk of the map, in tile units: the power rail (by owner, -1 for none, and
+ * all of it), the running rails, and the pieces the current's pulses run along. Kept until the track, roads or stations
+ * change, and looked at again every few seconds besides (railPowerSig: who owns what, the Murmur's dark).
+ */
+function railPowerChunk(ci, cj) {
+  const W = S.W, H = S.H;
+  const power = new Map(), all = new Path2D(), rails = new Path2D(), pulse = [];
+  let n = 0;
+  for (let j = cj * RP_CHUNK; j < Math.min(H, (cj + 1) * RP_CHUNK); j++) for (let i = ci * RP_CHUNK; i < Math.min(W, (ci + 1) * RP_CHUNK); i++) {
+    const t = j * W + i;
+    if (!S.rail[t] || (S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) continue; // (in a tunnel, under the rock; or where the Murmur put the lights out)
+    const pc = railPiece(t), o = wayOwner(t);
+    if (!power.has(o)) power.set(o, new Path2D());
+    const segs = railPowerSegs(pc, false, railStair(t, pc));
+    railSegsPath(power.get(o), segs, i, j, 1);
+    railSegsPath(all, segs, i, j, 1);
+    for (const sg of segs) pulse.push(sg, i, j);
+    railSegsPath(rails, railPowerSegs(pc, true), i, j, 1);
+    n++;
+  }
+  return { power, all, rails, pulse, pulses: [], n, at: R.time };
+}
+
+/**
+ * A track tile's night glow, baked into the night glow map (bakeGlow, glowTiles; laid on at dusk and night by
+ * drawBiomeGlow, so it costs nothing a frame): a soft halo in the owner's colour along the power rail, its core, and
+ * under a Rail Station's platform the feed, a pool of light. None in a tunnel (under the rock) or where the Murmur put
+ * the lights out. Kept within the tile, as each tile's glow is drawn again by itself.
+ */
+function railGlowTile(ctx, i, j, t) {
+  if ((S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) return;
+  const pc = railPiece(t), o = wayOwner(t), x = i * TP, y = j * TP;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
+  ctx.beginPath(); railSegsPath(ctx, railPowerSegs(pc, false, railStair(t, pc)), x, y, TP);
+  ctx.strokeStyle = railPowerColor(o);
+  ctx.globalAlpha = 0.16; ctx.lineWidth = TP * 0.42; ctx.stroke();
+  ctx.globalAlpha = 0.34; ctx.lineWidth = TP * 0.16; ctx.stroke();
+  ctx.strokeStyle = '#c8f6ff'; ctx.globalAlpha = 0.7; ctx.lineWidth = TP * 0.08; ctx.stroke();
+  if (typeof railBlocks === 'function' && railBlocks().plat[t]) { ctx.globalAlpha = 0.55; ctx.drawImage(lightPool(railPowerColor(o)), x, y, TP, TP); }
+  ctx.restore();
+}
+
+/**
+ * What, besides the track itself, a chunk's power and its night glow depend on (who owns each track tile, the Murmur's
+ * dark, the stations' platforms), as a number.
+ */
+function railPowerSig(ci, cj) {
+  const B = typeof railBlocks === 'function' ? railBlocks() : null;
+  let h = 0;
+  for (let j = cj * RP_CHUNK; j < Math.min(S.H, (cj + 1) * RP_CHUNK); j++) for (let i = ci * RP_CHUNK; i < Math.min(S.W, (ci + 1) * RP_CHUNK); i++) {
+    const t = j * S.W + i;
+    if (S.rail[t]) h = (h * 31 + (wayOwner(t) + 2) * 4 + (murmurDarkAt(i, j) ? 1 : 0) + (B && B.plat[t] ? 2 : 0)) | 0;
+  }
+  return h;
+}
+
+/** The colour of the halo round track owned by o (the owner's; a cold electric blue for none). */
+function railPowerColor(o) { return (o >= 0 && PLAYER_COLORS[o]) || '#7fe3ff'; }
+
+/**
+ * Track torn up by raiders (wreckRail: a player's railCut count goes up as track goes): those tiles, kept a while, so
+ * the power rail's live ends beside them arc (drawRailPower). Looks only: worked out from the state, nothing saved.
+ */
+function railCutWatch() {
+  const ver = S.railVer || 0, cuts = S.players.reduce((n, P) => n + ((P.stats && P.stats.railCut) || 0), 0);
+  let C = R.rcut;
+  if (!C || C.of !== S || C.snap.length !== S.rail.length) { C = R.rcut = { of: S, ver, cuts, snap: S.rail.slice(), list: [] }; return C; }
+  if (C.ver !== ver) {
+    if (cuts > C.cuts) for (let t = 0; t < S.rail.length; t++) if (C.snap[t] && !S.rail[t]) C.list.push({ t, at: R.time });
+    C.snap.set(S.rail); C.ver = ver; C.cuts = cuts;
+    if (C.list.length > 40) C.list.splice(0, C.list.length - 40);
+  }
+  C.cuts = cuts;
+  if (C.list.length && R.time - C.list[0].at > 40) C.list = C.list.filter((c) => R.time - c.at <= 40);
+  return C;
+}
+
+/** A small jagged spark of electricity from (x, y), `len` long, drawn with the current stroke (seeded by k). */
+function railArc(ctx, x, y, len, k) {
+  ctx.beginPath(); ctx.moveTo(x, y);
+  let px = x, py = y, a = hash2(k, 3, 71) * Math.PI * 2;
+  for (let s = 0; s < 3; s++) { a += (hash2(k, s, 73) - 0.5) * 2.2; px += Math.cos(a) * len / 3; py += Math.sin(a) * len / 3; ctx.lineTo(px, py); }
+  ctx.stroke();
+}
+
+/**
+ * The track's power, every frame, over the graded ground (the track in view only, chunk by chunk; the halo itself is
+ * baked in the night glow map, railGlowTile). Zoomed in: pulses of current running along the power rail, and at dusk
+ * and night (TOD.state.lights) its core crisp and bright and the running rails glinting. Trains light the track under
+ * them and throw sparks off their shoes as they run, more the faster; the live ends of track torn up by raiders arc
+ * for a while.
+ */
+function drawRailPower(ctx, ox, oy, z, v0, v1) {
+  if (!S.rail) return;
+  const on = TOD.active ? TOD.state.lights || 0 : 0, W = S.W, H = S.H;
+  const ver = (S.railVer || 0) + '/' + (S.roadVer || 0) + '/' + S.buildings.length + '/' + (S.sigVer || 0);
+  let C = R.rpow;
+  if (!C || C.of !== S || C.ver !== ver) C = R.rpow = { of: S, ver, ch: new Map(), sig: C && C.of === S ? C.sig : new Map() };
+  const ci0 = Math.max(0, Math.floor((v0.x - 1) / RP_CHUNK)), ci1 = Math.min(Math.ceil(W / RP_CHUNK) - 1, Math.floor((v1.x + 1) / RP_CHUNK));
+  const cj0 = Math.max(0, Math.floor((v0.y - 1) / RP_CHUNK)), cj1 = Math.min(Math.ceil(H / RP_CHUNK) - 1, Math.floor((v1.y + 1) / RP_CHUNK));
+  const list = [];
+  let made = 0;
+  for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
+    const k = cj * 4096 + ci;
+    let ch = C.ch.get(k);
+    if (ch && R.time - ch.at > 4 && made < 4) { made++; if (railPowerSig(ci, cj) !== C.sig.get(k)) ch = null; else ch.at = R.time; } // (owners and the Murmur's dark looked at again now and then)
+    if (!ch) {
+      ch = railPowerChunk(ci, cj); C.ch.set(k, ch);
+      // (and the halo in the night glow map painted again where any of it changed: the track itself repaints its own tiles)
+      const sg = railPowerSig(ci, cj), was = C.sig.get(k);
+      if (was !== undefined && was !== sg) glowTiles(ci * RP_CHUNK, cj * RP_CHUNK, (ci + 1) * RP_CHUNK - 1, (cj + 1) * RP_CHUNK - 1);
+      C.sig.set(k, sg);
+    }
+    if (ch.n) list.push(ch);
+  }
+  const cut = railCutWatch();
+  ctx.save();
+  ctx.translate(ox, oy); ctx.scale(z, z);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  const px = 1 / z, close = z >= 14; // (one screen pixel, in tiles; close enough for the fine lines and the current)
+  if (list.length && close) {
+    // At dusk and night the running rails catch the light, and the power rail's live core shows crisp (by day the baked
+    // rail's sheen does; the halo is in the night glow map).
+    if (on > 0.02) {
+      ctx.strokeStyle = '#8fd8ff'; ctx.globalAlpha = on * 0.32; ctx.lineWidth = Math.max(px, 0.025);
+      for (const ch of list) ctx.stroke(ch.rails);
+      ctx.strokeStyle = '#c8f6ff'; ctx.globalAlpha = 0.9 * on; ctx.lineWidth = Math.max(px * 1.2, 0.045);
+      for (const ch of list) ctx.stroke(ch.all);
+    }
+    // Current: a pulse on every piece of power rail, running along it (RP_PHASES steps of a cycle, each step's dots
+    // one path, made once per chunk: far cheaper than a dashed line).
+    const ph = Math.floor(((R.time * 0.8) % 1) * RP_PHASES);
+    ctx.fillStyle = '#f2feff'; ctx.globalAlpha = 0.28 + 0.6 * on;
+    const d = Math.max(px * 2, 0.085);
+    for (const ch of list) {
+      let P = ch.pulses[ph];
+      if (!P) {
+        P = ch.pulses[ph] = new Path2D();
+        for (let k = 0; k < ch.pulse.length; k += 3) { const [x, y] = railSegAt(ch.pulse[k], ph / RP_PHASES); P.rect(ch.pulse[k + 1] + x - 0.0425, ch.pulse[k + 2] + y - 0.0425, 0.085, 0.085); }
+      }
+      if (d > 0.09) { ctx.save(); ctx.lineWidth = d - 0.085; ctx.strokeStyle = '#f2feff'; ctx.lineJoin = 'round'; ctx.stroke(P); ctx.restore(); }
+      ctx.fill(P);
+    }
+  }
+  // Trains: the track lit under them, sparks off the shoes.
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !BOTS[u.type] || !BOTS[u.type].rail) continue;
+    if (u.x < v0.x - 3 || u.x > v1.x + 3 || u.y < v0.y - 3 || u.y > v1.y + 3) continue;
+    const g = railGlide(u, 0), sp = clamp(Math.abs(u.vel || 0) / (BOTS[u.type].speed || 1), 0, 1), run = u.moved ? 0.35 + 0.65 * sp : 0;
+    const pool = lightPool(railPowerColor(u.owner));
+    if (pool) {
+      ctx.globalAlpha = (0.18 + 0.5 * on) * (0.5 + 0.5 * run);
+      const b = railGlide(u, -1.2), s2 = 1.9;
+      ctx.drawImage(pool, g.x - s2 / 2, g.y - s2 / 2, s2, s2);
+      ctx.drawImage(pool, b.x - s2 / 2, b.y - s2 / 2, s2, s2);
+    }
+    if (run > 0) {
+      const fr = Math.floor(R.time * 16);
+      for (const [d, k] of [[0.5, 1], [-0.45, 2], [-2.1, 3]]) {
+        if (hash2(u.id * 7 + k, fr, 31) > 0.25 + 0.5 * run) continue;
+        const p = railGlide(u, d);
+        ctx.strokeStyle = hash2(u.id, fr + k, 37) > 0.5 ? '#ffffff' : '#9ff0ff';
+        ctx.globalAlpha = 0.55 + 0.4 * on; ctx.lineWidth = Math.max(px, 0.025);
+        railArc(ctx, p.x, p.y, 0.16 + 0.14 * hash2(k, fr, 39), u.id * 131 + fr * 7 + k);
+      }
+    }
+  }
+  // Torn-up track: the live ends beside the gap arc, less as time goes on.
+  for (const c of cut.list) {
+    const ci = c.t % W, cj = (c.t / W) | 0, age = R.time - c.at, f = 1 - age / 40;
+    if (f <= 0 || ci < v0.x - 2 || ci > v1.x + 2 || cj < v0.y - 2 || cj > v1.y + 2) continue;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!railAt(ci + di, cj + dj)) continue;
+      const x = ci + 0.5 + di * 0.5, y = cj + 0.5 + dj * 0.5, fr = Math.floor(R.time * 12);
+      if (hash2(c.t * 4 + di + 2 * dj, fr, 53) > 0.35 + 0.5 * f) continue;
+      const pool = lightPool('#7fe3ff');
+      if (pool) { ctx.globalAlpha = f * (0.25 + 0.45 * on); ctx.drawImage(pool, x - 0.5, y - 0.5, 1, 1); }
+      ctx.strokeStyle = '#e8fbff'; ctx.globalAlpha = f * 0.9; ctx.lineWidth = Math.max(px, 0.03);
+      railArc(ctx, x, y, 0.22, c.t * 17 + fr + di * 3 + dj);
+      railArc(ctx, x, y, 0.15, c.t * 19 + fr * 3 + di - dj);
+    }
+  }
+  ctx.restore();
+}
+
 /**
  * Rail signals (code-drawn, like traffic lights): a post with a red and a green lamp where a section of track begins
  * (sim.js, railBlocks): on the track tile before each junction, facing it; on each Rail Station's platform; and on
@@ -3205,6 +3407,11 @@ function drawRailSignals(ctx, ox, oy, z, inView) {
     roundRect(ctx, cx - r * 1.3, cy - r * 3.4, r * 2.6, r * 4.4, r * 0.9); ctx.fill(); // (the head)
     signalLamp(ctx, cx, cy - r * 2.3, r * 0.85, '#ff4b4b', red);
     signalLamp(ctx, cx, cy - r * 0.1, r * 0.85, '#3dff8a', !red);
+    // Fed from the track: a cable from the post's foot to the power rail, and a small blue power light at the foot.
+    const tx = ox + (i + 0.5) * z, ty = oy + (j + 0.5) * z, fx = cx, fy = cy + r * 2.9;
+    ctx.strokeStyle = 'rgba(20,22,28,0.8)'; ctx.lineWidth = Math.max(1, r * 0.35);
+    ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(dj ? tx : fx, dj ? fy : ty); ctx.stroke();
+    signalLamp(ctx, fx, fy, r * 0.4, '#7fe3ff', true);
   }
 }
 
@@ -4787,7 +4994,7 @@ function railPiece(t) {
 
 function drawRail(ctx, i, j, x, y, t) {
   const pc = ART['rail-straight'] ? railPiece(t) : null;
-  if (pc && ART[pc.key]) { drawTileArt(ctx, ART[pc.key], x, y, pc.q); return; }
+  if (pc && ART[pc.key]) { drawTileArt(ctx, ART[pc.key], x, y, pc.q); drawPowerRail(ctx, x, y, TP, railPowerSegs(pc, false, railStair(t, pc)), pc.key === 'rail-end' || pc.key === 'rail-level-crossing'); return; }
   const dirs = [];
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
@@ -4815,6 +5022,92 @@ function drawRail(ctx, i, j, x, y, t) {
       if (di) { ctx.moveTo(x + c, y + c + off); ctx.lineTo(x + c + di * c, y + c + off); } else { ctx.moveTo(x + c + off, y + c); ctx.lineTo(x + c + off, y + c + dj * c); }
       ctx.stroke();
     }
+  }
+  const pc0 = railPiece(t);
+  drawPowerRail(ctx, x, y, TP, railPowerSegs(pc0, false, railStair(t, pc0)), false);
+}
+
+/*
+ * Electrified track (the owner, Dec 2026: trains run off the track's power, so the track should look it). A power rail
+ * runs down the middle of every track tile between the running rails, on dark insulator chairs: baked with the ground
+ * (drawPowerRail), a steel bar with a cold cyan sheen, gapped across a level crossing's road and stopping short of a
+ * buffer with a hazard-yellow end ramp. At dusk and night a soft halo in the owner's colour, the core and the feed under
+ * each Rail Station's platform are baked into the night glow map (railGlowTile). Every frame, for the track in view only
+ * (drawRailPower): current pulses running along it, the crisp core and the running rails catching the light at night,
+ * a glow under each train with sparks off its shoes, and arcing at the ends of track torn up by raiders.
+ */
+
+/**
+ * The power rail's centre line on a track piece ({ key, q } from railPiece), as segments in tile units (0..1 across the
+ * tile, turned with the piece): ['l', x0, y0, x1, y1] and ['a', cx, cy, r, a0, a1]. `rails`: the two running rails
+ * instead (0.18 either side of the middle, as the art has them). `stair`: a curve in a staircase (railStair) has its power
+ * rail straight across from edge to edge, so track laid on a diagonal carries one straight diagonal power line.
+ */
+function railPowerSegs(pc, rails, stair) {
+  const key = pc ? pc.key : 'rail-straight', q = pc ? pc.q : 0, out = [];
+  if (stair && key === 'rail-curve' && !rails) out.push(['l', 0, 0.5, 0.5, 1]); // (a staircase's curve: straight across, edge to edge, as the trains run it: railGlide)
+  const offs = out.length ? [] : rails ? [-0.18, 0.18] : [0];
+  const line = (x0, y0, x1, y1, o, horiz) => out.push(horiz ? ['l', x0, y0 + o, x1, y1 + o] : ['l', x0 + o, y0, x1 + o, y1]);
+  for (const o of offs) {
+    if (key === 'rail-curve' || key === 'rail-tee') out.push(['a', 0, 1, 0.5 - o, -Math.PI / 2, 0]);
+    if (key === 'rail-curve') continue;
+    if (key === 'rail-end') { line(0, 0.5, rails ? 0.86 : 0.64, 0.5, o, true); continue; }
+    if (key === 'rail-level-crossing' && !rails) { line(0, 0.5, 0.17, 0.5, o, true); line(0.83, 0.5, 1, 0.5, o, true); continue; }
+    line(0, 0.5, 1, 0.5, o, true);
+    if (key === 'rail-cross') line(0.5, 0, 0.5, 1, o, false);
+  }
+  if (!q) return out;
+  // Turned q quarter turns clockwise about the tile's middle: (x, y) → (1 − y, x).
+  const turn = (x, y) => { for (let k = 0; k < q; k++) [x, y] = [1 - y, x]; return [x, y]; };
+  return out.map((s) => {
+    if (s[0] === 'l') { const [a, b] = turn(s[1], s[2]), [c, d] = turn(s[3], s[4]); return ['l', a, b, c, d]; }
+    const [cx, cy] = turn(s[1], s[2]);
+    return ['a', cx, cy, s[3], s[4] + (q * Math.PI) / 2, s[5] + (q * Math.PI) / 2];
+  });
+}
+
+/** Is track tile t (piece pc) a curve in a staircase of curves (track laid on a diagonal): a curve beside a curve it joins? */
+function railStair(t, pc) {
+  if (!pc || pc.key !== 'rail-curve') return false;
+  for (const u of railNbrs(t)) if (Math.abs(u - t) === 1 || Math.abs(u - t) === S.W) { const p = railPiece(u); if (p && p.key === 'rail-curve') return true; }
+  return false;
+}
+
+/** Add segments (railPowerSegs) to a path or context, the tile's corner at (x, y), `u` pixels to a tile. */
+function railSegsPath(P, segs, x, y, u) {
+  for (const s of segs) {
+    if (s[0] === 'l') { P.moveTo(x + s[1] * u, y + s[2] * u); P.lineTo(x + s[3] * u, y + s[4] * u); }
+    else { P.moveTo(x + (s[1] + Math.cos(s[4]) * s[3]) * u, y + (s[2] + Math.sin(s[4]) * s[3]) * u); P.arc(x + s[1] * u, y + s[2] * u, s[3] * u, s[4], s[5]); }
+  }
+}
+
+/** A point `f` (0..1) along a segment, in tile units. */
+function railSegAt(s, f) {
+  if (s[0] === 'l') return [s[1] + (s[3] - s[1]) * f, s[2] + (s[4] - s[2]) * f];
+  const a = s[4] + (s[5] - s[4]) * f;
+  return [s[1] + Math.cos(a) * s[3], s[2] + Math.sin(a) * s[3]];
+}
+
+/**
+ * The power rail as baked with the ground (and on a Viaduct's deck): insulator chairs every quarter tile, then the bar
+ * (a shadow, steel, a fine cyan sheen along its top). `ends`: the piece stops short somewhere (a buffer, a level
+ * crossing's road), so its free ends get hazard-yellow ramps.
+ */
+function drawPowerRail(ctx, x, y, u, segs, ends) {
+  const k = u / TP;
+  ctx.fillStyle = '#26272b';
+  for (const s of segs) for (const f of [0.125, 0.375, 0.625, 0.875]) { const [px, py] = railSegAt(s, f); ctx.fillRect(x + px * u - 1.6 * k, y + py * u - 1.6 * k, 3.2 * k, 3.2 * k); }
+  ctx.lineCap = 'butt';
+  ctx.beginPath(); railSegsPath(ctx, segs, x + 0.5 * k, y + 0.7 * k, u);
+  ctx.strokeStyle = 'rgba(14,16,20,0.75)'; ctx.lineWidth = 2.6 * k; ctx.stroke();
+  ctx.beginPath(); railSegsPath(ctx, segs, x, y, u);
+  ctx.strokeStyle = '#7c8d9b'; ctx.lineWidth = 1.7 * k; ctx.stroke();
+  ctx.strokeStyle = 'rgba(178,240,255,0.85)'; ctx.lineWidth = 0.6 * k; ctx.stroke();
+  if (!ends) return;
+  ctx.fillStyle = '#e8b52a';
+  for (const s of segs) for (const f of [0, 1]) {
+    const [px, py] = railSegAt(s, f);
+    if (px > 0.01 && px < 0.99 && py > 0.01 && py < 0.99) { ctx.beginPath(); ctx.arc(x + px * u, y + py * u, 1.5 * k, 0, Math.PI * 2); ctx.fill(); }
   }
 }
 
@@ -8125,6 +8418,7 @@ function render(dtReal) {
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
   drawRoadGlow(ctx, ox, oy, z, v0, v1);
+  drawRailPower(ctx, ox, oy, z, v0, v1); // (the track's power: its live rail, current, halo at night, trains' sparks)
   drawStreetLights(ctx, ox, oy, z, v0, v1);
   if (R.void) ctx.restore();
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
@@ -9100,6 +9394,10 @@ function drawPlans(ctx, ox, oy, z, inView) {
       ctx.lineWidth = Math.max(1, z * 0.035);
       ctx.beginPath();
       for (const k of [0.38, 0.62]) { if (horiz) { ctx.moveTo(x + z * 0.16, y + z * k); ctx.lineTo(x + z * 0.84, y + z * k); } else { ctx.moveTo(x + z * k, y + z * 0.16); ctx.lineTo(x + z * k, y + z * 0.84); } }
+      ctx.stroke();
+      // Its power rail, dead until laid: a dashed cold line down the middle.
+      ctx.setLineDash([z * 0.08, z * 0.07]); ctx.strokeStyle = o === ME ? 'rgba(150,225,255,0.8)' : 'rgba(150,225,255,0.35)';
+      ctx.beginPath(); if (horiz) { ctx.moveTo(x + z * 0.16, y + z * 0.5); ctx.lineTo(x + z * 0.84, y + z * 0.5); } else { ctx.moveTo(x + z * 0.5, y + z * 0.16); ctx.lineTo(x + z * 0.5, y + z * 0.84); }
       ctx.stroke();
       ctx.restore();
     }
