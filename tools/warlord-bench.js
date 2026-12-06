@@ -19,7 +19,9 @@
 // lost and what they killed in 3 minutes, and whether they broke in: a gun, fort or a building by the turtler's
 // Command Base taken); the turtler's pushes (size, what the rival had there to meet it, guns it lost, how it ended);
 // and the rival's waste (megastructure sites never finished, buildings it took down, minutes with no Bot Foundry at
-// work, Alloy and Chips piled up, minutes dry of Ammo with warbots unarmed).
+// work, Alloy and Chips piled up, minutes dry of Ammo with warbots unarmed). Its `snaps` (20, 30, 45 minutes) and `end`
+// also give each side's civilians by kind (`civ`), army robots made and lost so far, the other side's killed, and what
+// its lost ones were doing (`lostBy`: march, group, attack, home, or f:TASK out in the field).
 // node tools/warlord-bench.js MAP SEED SIZE ROUGH MINUTES [difficulty] [rival-doctrine] [git-ref|-]
 //   e.g. node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced
 //   (the set: Standard on Immense, 4 2, and Long haul on Huge, 3 2; seeds 3, 7, 11, 21, 25; Warlord; 75 minutes. The
@@ -78,7 +80,7 @@ const game = new Function('sfx', source + `
     const wreck = destroyBuilding;
     destroyBuilding = (b, burn, quiet) => { if (!b.dead && !b.gone && b.built && b.owner >= 0 && b.owner <= 1 && S.time - (b.lastHit || -99) < 3) lose(b, 1 - b.owner); return wreck(b, burn, quiet); };
     // Army losses, by colony, with time.
-    const fell = [[], []];
+    const fell = [[], []], lostBy = [{}, {}];
     const kill = killBot;
     // (TERRAFALL_BENCH_DEATHS=1: where each of the rival's army fell, and what stood round it: the turtler's guns within
     // 10 tiles, its army within 8, the Murmur within 8, and whether it was on the turtler's land.)
@@ -86,6 +88,11 @@ const game = new Function('sfx', source + `
     killBot = (u, quiet) => {
       if (!u.dead && (u.owner === 0 || u.owner === 1) && isArmy(u)) {
         fell[u.owner].push(S.time);
+        // (what it was doing: on a march or storm, a raid or other Army Group, an attack, at home, out in the field)
+        const P = S.players[u.owner], L = getE(P.lander), rid = u.task && u.task.type === 'hold' ? u.task.rally : 0;
+        const cause = rid && (rid === P.march || (P.stormOn && P.stormOn.id === rid)) ? 'march' : u.grp ? 'group' : u.task && u.task.type === 'attack' ? 'attack'
+          : u.inside || (L && dist2(u.x, u.y, L.x, L.y) <= 400) ? 'home' : 'f:' + (u.task ? u.task.type : 'none'); // (out in the field: by its task)
+        lostBy[u.owner][cause] = (lostBy[u.owner][cause] || 0) + 1;
         if (why && u.owner === RV) {
           const near = (f, r) => S.bots.filter((v) => !v.dead && f(v) && dist2(v.x, v.y, u.x, u.y) <= r * r).length;
           const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner === ME && GUNS.has(b.type) && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) <= 100).map((b) => b.type);
@@ -94,6 +101,10 @@ const game = new Function('sfx', source + `
       }
       return kill(u, quiet);
     };
+    // Army robots made, by colony (the bench's warbots built against lost).
+    const madeArmy = [0, 0];
+    const born = addBot;
+    addBot = function (owner, type, ...rest) { const u = born.call(this, owner, type, ...rest); if ((owner === 0 || owner === 1) && BOTS[type] && BOTS[type].army) madeArmy[owner]++; return u; };
     // The rival's waste: buildings it took down, megastructure sites.
     const downs = [], megas = new Map();
     const dem = demolish;
@@ -107,7 +118,7 @@ const game = new Function('sfx', source + `
     // (The turtler stands in for a person, whose play doesn't change with the rival's code: a new rival rule goes behind
     // a function of the player that is wrapped off for colony 1 here, checked for with typeof so an older git-ref runs
     // too, e.g. if (typeof aiNewRule === 'function') { const f = aiNewRule; aiNewRule = (p) => p !== ME && f(p); }.
-    // The variants of Dec 6 2026 did so: rival-experiments/econ-* on origin.)
+    // The variants of Dec 6 2026 did so: rival-experiments/econ-* and lean-* on origin.)
     // (BENCH_JITTER=k, the noise check: the rival's first think k steps late, nothing else. Its rules are the same, but
     // the game takes another course from there, as two near-identical versions of the rival's code do.)
     if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
@@ -233,13 +244,22 @@ const game = new Function('sfx', source + `
       return st.some((x) => /^Waiting for Alloy/.test(x)) ? 'alloy' : st.some((x) => /^Waiting for Chip/.test(x)) ? 'chips' : st.some((x) => /^Bot limit/.test(x)) ? 'limit'
         : st.some((x) => x === 'staff' || /^(Worker|Needs a worker)/.test(x) || /went to help/.test(x)) ? 'staff' : st.includes('off') ? 'off' : 'other';
     };
+    const civOf = (q) => {
+      const o = { worker: 0, hauler: 0, truck: 0, other: 0 };
+      for (const u of S.bots) if (!u.dead && u.owner === q && !isArmy(u) && !BOTS[u.type].war) {
+        if (u.type === 'worker' || u.type === 'hauler') o[u.type]++; else if (u.type === 'truck' || u.type === 'tanker' || u.type === 'roadtrain') o.truck++; else o.other++;
+      }
+      return o;
+    };
     const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 45];
     const snap = () => {
       const o = {};
       for (const q of [ME, RV]) {
         const P = S.players[q], n = Object.values(fdc[q]).reduce((a, b) => a + b, 0) || 1, pc = (k) => Math.round(100 * (fdc[q][k] || 0) / n);
         o[q ? 'rival' : 'turtler'] = { army: armyOf(q).length, fd: { work: pc('work'), alloy: pc('alloy'), chips: pc('chips'), limit: pc('limit'), staff: pc('staff'), off: pc('off'), none: pc('none'), other: pc('other') },
-          alloy: Math.round((P.made && P.made.alloy) || 0), chips: Math.round((P.made && P.made.chip) || 0), bots: botCount(q) };
+          alloy: Math.round((P.made && P.made.alloy) || 0), chips: Math.round((P.made && P.made.chip) || 0), bots: botCount(q),
+          // (the civilians by kind, and the army made and lost so far, and the other side's army killed so far)
+          civ: civOf(q), armyMade: madeArmy[q], armyLost: fell[q].length, killed: fell[1 - q].length, lostBy: { ...lostBy[q] } };
       }
       return o;
     };

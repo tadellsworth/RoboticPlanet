@@ -7,6 +7,82 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## A lean, careful rival, Dec 6 2026 (tried on the big bench; not shipped, the bench's new measures shipped)
+
+The owner's "do your recs" on the rival they beat on Warlord by defending then pushing: lean civilians, Trucks where they
+pay, a share of the bot limit kept for the army, and no more warbots fed into their guns; fair, no bonuses, `MAX_BOTS`
+left at 90.
+
+**The evidence, their game** (Long haul, Warlord, desert, seed 302492, minute 19): the rival had 31 Workers, 17 Haulers,
+6 trucks and 4 more civilians to their 21 and 8, 18 in its army to their 26, had made 35 warbots and had lost 40 robots
+to their 3. Run on headlessly from that save (`probe.js`, their side played by the computer, so a probe only), main to
+minute 36: Workers 31 → 31, Haulers 17 → 17, 38 warbots made, 40 lost, 17 of theirs killed, its army 16. Of its 24
+staffed buildings 5 to 8 stood waiting for goods (Chip Fabs and the Ammo Plant for Alloy, Cement Works for Stone, a Mine
+and a Quarry full). Every robot is a round of parts (an Alloy and a Chip, a Chip an Alloy and a Crystal): the extra 20
+civilians cost what 20 warbots cost.
+
+**The bench's new measures** (shipped, `tools/warlord-bench.js` and `-set.js`, README Testing): each side's civilians by
+kind at 20, 30 and 45 minutes; the army's ledger (made, lost, the other side's killed); and what each lost one was doing
+(on a march or storm, an Army Group such as a raid, an attack, at home, or out in the field by its task). Main on the 24
+games: 53 civilians at 20 minutes (29.5 Workers, 13.7 Haulers) to the turtler's 42; 2197 army robots made, 1778 lost,
+1398 of the turtler's killed (1.27 lost a kill); of the losses 503 on marches and storms, 205 in raids, 105 at home and 965
+out in the field, most of them on their way to be mended or back to a garrison (the march's wounded and leftovers).
+Origin/main moved during the job (Break Ramp); its first six bench games came out the same to the second as before
+(the rival orders no Grader), so the 24-game main run stands as the baseline.
+
+**Tried** (each against main, the same 24 games; the rival's wins / the turtler's / to the cap; the rules behind
+`aiLean` and `aiCareful`, kept off for the turtler):
+
+| | main | v1 | v3 | Lm (12 games) | v4 (11) | v5 (9) |
+|---|---|---|---|---|---|---|
+| Result | 15 / 6 / 3 | 12 / 6 / 6 | 13 / 5 / 6 | 6 / 6 / 0 (main 7 / 3 / 2) | 7 / 4 / 0 (main 7 / 2 / 2) | 4 / 1 / 4 (main 5 / 2 / 2) |
+| Rival's civilians at 20 min | 52.8 | 45.9 | 46.2 | 47.2 | 46.5 | 47.4 |
+| Rival's army at 20 min | 26.9 | 33.9 | 33.8 | 29.7 | 28.5 | 31.4 |
+| Army lost per turtler army killed | 1.27 | 1.21 | 1.15 | 1.49 (main 1.23) | 1.47 (main 1.17) | 1.22 (main 1.21) |
+
+- *Lean civilians and the reserve* (`aiLean`, Commander and Warlord): Workers for the buildings that have work (one that
+  can't work now, `stallWhy`, counting half) and 2 spare, not every staffed building and 3; Haulers for those out on a job
+  and 2 more (4 at least, the usual count at most); spares idle 2 minutes recycled whatever the room under the limit;
+  40 of the 90 kept for the army (the usual rule kept what its army target asked, 36 at most). It works as meant: 6 to 9
+  fewer civilians at 20, 30 and 45 minutes (paired −6.4 ± 1.1 at 20), 7 more in the army at 20 and 10 more at 30 and 45,
+  the rival's lead at 20 +10.8 ± 1.9; the Foundry no busier (−1 point), the Alloy and Chips made the same. In the owner's
+  save: Workers 31 → 24, Haulers 17 → 12 by minute 36, 40 warbots made, 30 lost, its army 28 (16 on main).
+- *The careful army* (`aiCareful`): a march sized by the enemy's armed army out to 30 tiles too (three quarters each),
+  not 16; a march or storm bleeding (3 and a quarter of it dead, twice what the enemy lost and one more) comes home and
+  no other goes for 90 s; v1 also held a storm of a crushed base to 85% of what it takes.
+- *v1, all of it* (on the old main): **3 more draws and 3 fewer wins.** The bigger army stopped the turtler's pushes (it
+  pushes only when well ahead), so the turtler stopped losing its army in them, and a gunned turtle base can't be taken
+  by numbers alone: Standard 9 sat 42 to 13 for 30 minutes, Long haul 17 47 to 52 with no march at all (the wider count
+  made every target too dear, and its army was at the limit).
+- *v2* (no bleeding recall with a crushing lead) played as v1 in its first five games; stopped for *v3*: storms of the
+  base sized as before. 13 / 5 / 6: the turtler's wins one fewer, the draws still 3 more (Long haul 7, 17, 21, won on
+  main at 45 to 68 minutes), losses a kill 1.27 → 1.15.
+- *Lm, the economy alone* and *v4, without the wider count*: worse on Long haul at once (Long haul 5, 7, 9 and 13 lost
+  to the turtler at 21 to 43 minutes): the bigger army marched as on main into the answering army and lost, 1.47 to 1.49
+  lost a kill; stopped at half.
+- *v5, the wider count only under 40 warbots*: 4 draws in 9 games (main 2); stopped.
+- *Trucks for far fields* (the recs' second point) were not tried again: F1 and F3 ("The rival's economy on the big bench", below) put them in, they did the
+  work and the army was no bigger; the rival places factories for feed links already (`AI_FEED`, `feedPreview`).
+
+**The call made: nothing of it shipped to the rival.** None was clearly better: the lean economy gives the bigger army it
+was for, but on this bench a bigger army either feeds the turtler (marching as on main) or holds it off and ends at the
+cap. The rival plays as on main; the 20-game, 27-game, doctrine and rail sets were not run again (nothing shipped to the
+rival: main's numbers stand). The variants are on origin as `rival-experiments/lean-v1` (on the old main), `lean-v2`,
+`lean-v3`, `lean-v4`, `lean-v5` and `lean-Lm`.
+
+**Still open, and what I'd try next:**
+- *Breaking a turtle is the real wall.* With the turtler's army gone or held, the rival's 30 to 40 warbots still can't
+  take a base behind Mortar Pits, Minigun Nests and Bunkers; on main it wins those games when the turtler throws its
+  army away in a push. Lean plus careful is worth having once it can break guns (Torches and Bulwarks leading at the
+  outer guns, the guns first, a Silo's Missiles), and the bench would then show it.
+- *Lean alone with marches sized to answers that can reach in time* (the march's walk, not a radius), so it neither
+  feeds nor freezes.
+- *Field losses*: 965 of 1778 die out in the field, most on their way to be mended or back to a garrison after a march;
+  a band that comes home together (a rally at home, not one by one) may save many.
+- *Calls for the owner*: whether a draw counts as better than a loss here (the careful army turns two turtler wins and a
+  rival win into draws); and whether the bench's turtler should push less readily (a person who sees a 40-strong army
+  rarely pushes into it, and then the stalemate above is the owner's game too).
+
 ## Game recordings to make the rival smarter (owner's idea, Dec 6 2026: saved for later, not started)
 
 Record human games, anonymously and opt-in, to compile data and tune the computer rivals.

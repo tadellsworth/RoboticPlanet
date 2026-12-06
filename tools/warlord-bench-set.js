@@ -3,7 +3,10 @@
 // side. Ten games could not tell a small change from noise (one game in three flipped between near-identical versions of
 // the rival), so besides the winner it reports steadier measures from each game (warlord-bench.js `snaps`): at 30 and 45
 // minutes each side's army, its Bot Foundry's share of 10-second looks at work, waiting for Alloy, for Chips, at the bot
-// limit and without its Worker, and the Alloy and Chips made so far.
+// limit and without its Worker, and the Alloy and Chips made so far; and (Dec 6 2026, the lean-rival job) each side's
+// civilians by kind at 20, 30 and 45 minutes, and the army's ledger to the end: army robots made and lost, the other
+// side's killed, and what each of the rival's lost was doing (on a march or storm, an Army Group, an attack, at home, or
+// out in the field by its task).
 //   node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [seeds=all|a|b]
 //     (one JSON file a game in OUTDIR; games already there are skipped, so a run can be picked up again.
 //      BENCH_JITTER=k is passed on: the noise check, see warlord-bench.js)
@@ -56,7 +59,7 @@ const at = (j, m) => j.snaps && j.snaps[m] ? j.snaps[m] : j.end;
 function stats(run) {
   const js = Object.values(run), o = { n: js.length, R: 0, T: 0, cap: 0, minutes: mean(js.map((j) => j.time)) };
   for (const j of js) o[j.winner === 2 ? 'R' : j.winner === 1 ? 'T' : 'cap']++;
-  for (const m of [30, 45]) {
+  for (const m of [20, 30, 45]) {
     const live = js.filter((j) => j.snaps && j.snaps[m]);
     o['live' + m] = live.length;
     for (const side of ['rival', 'turtler']) {
@@ -67,7 +70,19 @@ function stats(run) {
       o[side + 'Chips' + m] = mean(live.map((j) => j.snaps[m][side].chips));
     }
     o['lead' + m] = mean(live.map((j) => j.snaps[m].rival.army - j.snaps[m].turtler.army));
+    // (the civilians and the army's ledger, Dec 6 2026: games still on at m; older runs have none)
+    const civ = live.filter((j) => j.snaps[m].rival.civ);
+    o['civ' + m] = mean(civ.map((j) => { const c = j.snaps[m].rival.civ; return c.worker + c.hauler + c.truck + c.other; }));
+    o['workers' + m] = mean(civ.map((j) => j.snaps[m].rival.civ.worker));
+    o['haulers' + m] = mean(civ.map((j) => j.snaps[m].rival.civ.hauler));
+    o['tciv' + m] = mean(civ.map((j) => { const c = j.snaps[m].turtler.civ; return c.worker + c.hauler + c.truck + c.other; }));
   }
+  // The army's ledger to each game's end: warbots made and lost, the turtler's army killed (sums over the games that have it).
+  const led = js.filter((j) => j.end && j.end.rival.armyMade !== undefined);
+  o.ledger = led.length;
+  o.made = led.reduce((n, j) => n + j.end.rival.armyMade, 0); o.lost = led.reduce((n, j) => n + j.end.rival.armyLost, 0); o.killed = led.reduce((n, j) => n + j.end.rival.killed, 0);
+  o.lostBy = {};
+  for (const j of led) for (const k in j.end.rival.lostBy || {}) { o.lostBy[k] = (o.lostBy[k] || 0) + j.end.rival.lostBy[k]; if (/^f:/.test(k)) o.lostBy.field = (o.lostBy.field || 0) + j.end.rival.lostBy[k]; }
   return o;
 }
 function show(dirs) {
@@ -100,6 +115,16 @@ function show(dirs) {
       line(`  ${side} Chips made by ${m}`, (s) => f1(s[side + 'Chips' + m]));
     }
   }
+  for (const m of [20, 30, 45]) {
+    line(`rival civilians at ${m} (games on)`, (s) => f1(s['civ' + m]));
+    line(`  Workers / Haulers`, (s) => f1(s['workers' + m]) + '/' + f1(s['haulers' + m]), 0);
+    line(`  turtler civilians at ${m}`, (s) => f1(s['tciv' + m]));
+  }
+  line('ledger games', (s) => String(s.ledger), 0);
+  line('rival army made / lost / killed', (s) => `${s.made}/${s.lost}/${s.killed}`, 0);
+  line('rival army lost per turtler army killed', (s) => (Math.round(100 * s.lost / Math.max(1, s.killed)) / 100).toString());
+  line('rival lost on marches/groups/attacks/home/field', (s) => ['march', 'group', 'attack', 'home', 'field'].map((k) => s.lostBy[k] || 0).join('/'), 0);
+  line('  in the field, by task', (s) => Object.entries(s.lostBy).filter(([k]) => /^f:/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k.slice(2) + ' ' + v).join(', '), 0);
   if (runs.length !== 2) return;
   console.log(`\ngames whose winner differs: ${flips} of ${keys.filter((k) => runs[0][k] && runs[1][k]).length}`);
   // Paired, game by game (the steadier read): the mean change and its standard error (sd / √n), on the games both runs
@@ -125,6 +150,12 @@ function show(dirs) {
       paired(`${side} Chips made by ${m}`, (j) => j.snaps[m][side].chips, m);
     }
     paired(`rival's lead in army at ${m}`, (j) => j.snaps[m].rival.army - j.snaps[m].turtler.army, m);
+    if (both.every((k) => runs.every((r) => !r[k].snaps[m] || r[k].snaps[m].rival.civ))) paired(`rival civilians at ${m}`, (j) => { const c = j.snaps[m].rival.civ; return c.worker + c.hauler + c.truck + c.other; }, m);
+  }
+  if (both.every((k) => runs.every((r) => r[k].end.rival.armyMade !== undefined))) {
+    paired('rival army lost to the end', (j) => j.end.rival.armyLost);
+    paired('turtler army killed to the end', (j) => j.end.rival.killed);
+    paired('rival army made to the end', (j) => j.end.rival.armyMade);
   }
 }
 

@@ -6501,7 +6501,9 @@ taken down and their Alloy and Chips, its Bot Foundry's state every 10 s, Alloy 
 `4 2`) and Long haul (Huge, `3 2`), seeds 3, 7, 11, 21, 25, Warlord, Steward, 75 minutes. Each game also reports
 steadier measures (`snaps` at 20, 30 and 45 minutes, `end` at its end), for both sides: the army, the Bot Foundry's
 10-second looks so far (at work, waiting for Alloy, for Chips, at the bot limit, without its Worker, turned off) and the
-Alloy and Chips made so far. A rule tried for the rival goes behind a function of the player that the bench wraps off
+Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers, trucks, the rest), army robots made and
+lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
+such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
 into the game and changes nothing else: the noise check.
 
@@ -6522,7 +6524,10 @@ is noise (main against main with `BENCH_JITTER=1`, IDEAS.md "The rival's economy
 change winner (rival wins 15 and 15, the turtler's 6 and 7), the mean minutes move by 1, the rival's Foundry at work
 to 30 minutes by 0.2 points (± 1.6), the armies at 20 and 30 minutes by up to 5 and 9 and the rival's lead at 30 by 11
 (± 5). So a change is real only if the Foundry's share moves by 4 points or more, or the wins by more than 3, the
-same way; one game in three flipping proves nothing.
+same way; one game in three flipping proves nothing. `show` also gives the rival's civilians at 20, 30 and 45 minutes
+(Workers and Haulers), the army's ledger summed over the games (made, lost, the turtler's killed, lost per kill) and
+where its losses fell, paired too. (Main, Dec 6 2026: 53 civilians at 20 minutes, 29.5 of them Workers and 13.7
+Haulers, to the turtler's 42; 2197 army robots made, 1778 lost, 1398 of the turtler's killed: 1.27 lost per kill.)
 
 ```bash
 node tools/storm-audit.js "Long haul" 7 3 2 75 warlord [git-ref]
