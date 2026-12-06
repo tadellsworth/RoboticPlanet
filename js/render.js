@@ -4821,14 +4821,22 @@ function drawRail(ctx, i, j, x, y, t) {
 /**
  * A Freight Train: a locomotive and four wagons, each wagon following the track the locomotive took
  * (the same trail as a Road Train's trailers). The load is spread over the wagons.
+ * The locomotive is drawn at `g` (railGlide: smoothly through curves and along diagonal track, not from tile centre
+ * to tile centre as it runs), its wagons along where that point has been, and every car (the locomotive too) turned
+ * along the line between points a quarter tile before and behind it, so none swings from side to side.
+ * Returns the locomotive's heading.
  */
-function drawFreightTrain(ctx, u, sx, sy, s) {
+function drawFreightTrain(ctx, u, sx, sy, s, g) {
   const color = PLAYER_COLORS[u.owner];
+  g = g || { x: u.x, y: u.y };
+  sx += (g.x - u.x) * s; sy += (g.y - u.y) * s;
+  u = Object.assign(Object.create(u), { x: g.x, y: g.y }); // (drawn from that point: u.x, u.y below are g)
   const tr = trailOf(u, 12);
   if (dist2(tr[0].x, tr[0].y, u.x, u.y) > 0.0025) tr.unshift({ x: u.x, y: u.y });
   let len = 0;
   for (let k = 1; k < tr.length; k++) { len += Math.sqrt(dist2(tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y)); if (len > 3.6) { tr.length = k + 1; break; } }
   const at = (d) => {
+    if (d < 0) return railGlide(Object.getPrototypeOf(u), -d); // (ahead of the locomotive: along its way)
     let acc = 0;
     for (let k = 1; k < tr.length; k++) {
       const a = tr[k - 1], b = tr[k], l = Math.sqrt(dist2(a.x, a.y, b.x, b.y));
@@ -4838,7 +4846,9 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     const e = tr[tr.length - 1];
     return { x: e.x, y: e.y };
   };
-  if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return; } // (TRAIN_STREAM: its art, ART_GUIDE Batch 50)
+  const heading = Math.atan2(at(-0.25).y - at(0.25).y, at(-0.25).x - at(0.25).x);
+  u.face = heading; // (the locomotive's art, lights and brakes turned with it)
+  if (u.stream) { drawStreamliner(ctx, u, sx, sy, s, at); return heading; } // (TRAIN_STREAM: its art, ART_GUIDE Batch 50)
   const n = u.carry ? u.carryN || 1 : 0;
   // The art: each car is 8 of its frame's 10 units coupler to coupler (0.62 tiles), so cars sit 0.62
   // tiles apart along the track, each turned to its own bit of the curve. Flat cars and hoppers alternate.
@@ -4847,7 +4857,7 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     const size = s * 0.775, dv = dryCargo(u), n = cargoCount(dv), bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0;
     const cars = [];
     for (let k = 0; k <= 4; k++) {
-      const d = k * 0.62, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25);
+      const d = k * 0.62, p = at(d), f = at(d - 0.25), b = at(d + 0.25);
       cars.push({ k, x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) });
     }
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
@@ -4868,10 +4878,10 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
     if (u.drive < 0 && ART['freight-loco-brake']) drawArt(ctx, ART['freight-loco-brake'], sx, sy, size, u.face || 0);
     if (u.drive > 0 && ART['freight-loco-exhaust']) { ctx.globalAlpha = clamp(1 - (u.vel || 0) / (u.vtop || 1), 0.3, 1); drawArt(ctx, ART['freight-loco-exhaust'], sx, sy, size, u.face || 0); ctx.globalAlpha = 1; }
     if (u.armored) drawTrainArmor(ctx, u, cars, s);
-    return;
+    return heading;
   }
   const car = (d, loco, load) => {
-    const p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25);
+    const p = at(d), f = at(d - 0.25), b = at(d + 0.25);
     const ang = Math.atan2(f.y - b.y, f.x - b.x);
     const x = sx + (p.x - u.x) * s, y = sy + (p.y - u.y) * s, Lc = s * 0.62, Wc = s * 0.32;
     ctx.save();
@@ -4898,16 +4908,17 @@ function drawFreightTrain(ctx, u, sx, sy, s) {
   const bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = u.cars ? cargoCount(dryCargo(u)) : n;
   for (let k = 4; k >= 1; k--) {
     const kind = trainCarAt(u, k);
-    if (kind) { const d = k * 0.68, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); drawTrainCar(ctx, u, kind, { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }, s); continue; }
+    if (kind) { const d = k * 0.68, p = at(d), f = at(d - 0.25), b = at(d + 0.25); drawTrainCar(ctx, u, kind, { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }, s); continue; }
     const gi = gw.indexOf(k), c = car(k * 0.68, false, bxs ? 0 : Math.max(0, Math.min(8, Math.ceil((nd - gi * 14) * 0.6))));
     if (bxs) drawBoxes(ctx, bxs.slice(gi * per, (gi + 1) * per), c.x, c.y, c.ang, -s * 0.26, s * 0.52, s * 0.26, s, per);
   }
   car(0, true, 0);
   if (u.armored) {
     const cs = [];
-    for (let k = 0; k <= 4; k++) { const d = k * 0.68, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); cs.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
+    for (let k = 0; k <= 4; k++) { const d = k * 0.68, p = at(d), f = at(d - 0.25), b = at(d + 0.25); cs.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
     drawTrainArmor(ctx, u, cs, s);
   }
+  return heading;
 }
 
 /** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Tank Car last; '' for a goods wagon. */
@@ -4923,7 +4934,7 @@ function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= (u.stream ? 
 function drawStreamliner(ctx, u, sx, sy, s, at) {
   if (drawStreamlinerArt(ctx, u, sx, sy, s, at)) return; // (its art: ART_GUIDE Batch 50, the owner's pick "Needle")
   const color = PLAYER_COLORS[u.owner], gap = 0.64, bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs && gw.length ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = cargoCount(dryCargo(u));
-  const place = (d) => { const p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); return { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }; };
+  const place = (d) => { const p = at(d), f = at(d - 0.25), b = at(d + 0.25); return { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }; };
   const shell = (c, loco) => {
     const L = s * (loco ? 0.7 : 0.6), W = s * 0.28;
     ctx.save(); ctx.translate(c.x, c.y);
@@ -4966,7 +4977,7 @@ function drawStreamlinerArt(ctx, u, sx, sy, s, at) {
   if (!loco || !wagon) return false;
   const size = s * 0.775, dv = dryCargo(u), n = cargoCount(dv), bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs && gw.length ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0;
   const cars = [];
-  for (let k = 0; k <= 2; k++) { const d = k * 0.62, p = at(d), f = at(Math.max(0, d - 0.25)), b = at(d + 0.25); cars.push({ k, x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
+  for (let k = 0; k <= 2; k++) { const d = k * 0.62, p = at(d), f = at(d - 0.25), b = at(d + 0.25); cars.push({ k, x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
   for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
   const x0 = (50 - 128) / 256 * size, len = 156 / 256 * size, wd = 70 / 256 * size;
   for (let k = 2; k >= 1; k--) {
@@ -6529,7 +6540,11 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].wild) { drawCritter(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].sea) { drawShip(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].air) { drawPlane(ctx, u, sx, sy, s, 0); return; }
-  if (BOTS[u.type].rail) { drawFreightTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
+  if (BOTS[u.type].rail) {
+    const g = railGlide(u, 0), ang = drawFreightTrain(ctx, u, sx, sy, s, g);
+    if (u.trade) { const f = u.face; u.face = ang; drawTradeFlag(ctx, u, sx + (g.x - u.x) * s, sy + (g.y - u.y) * s, s); u.face = f; }
+    return;
+  }
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
   if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
@@ -8432,11 +8447,13 @@ function render(dtReal) {
     } else {
       // Bots swing round to a new heading instead of snapping to it (long trucks turn slower).
       const turn = (BOTS[e.type].sea ? 2.5 : BOTS[e.type].air ? 3 : BOTS[e.type].truck ? 5 : BOTS[e.type].behemoth ? MURMUR_LOOK.harrow.turn : 11) * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
-      const want = e.face || 0;
-      e.rface = e.rface === undefined ? want : e.rface + clamp(wrapAngle(want - e.rface), -turn, turn);
-      // Off-road bots spread out a little; on roads they drive in lanes (keep right on two-way roads).
-      let jx = (hash2(e.id, 1, 9) - 0.5) * 0.25, jy = (hash2(e.id, 2, 9) - 0.5) * 0.25;
-      const rt = S.road[tIdx(Math.floor(e.x), Math.floor(e.y))];
+      const want = e.face || 0, onRail = !!BOTS[e.type].rail;
+      // (A train turns with its track instead: drawFreightTrain, railGlide.)
+      e.rface = e.rface === undefined || onRail ? want : e.rface + clamp(wrapAngle(want - e.rface), -turn, turn);
+      // Off-road bots spread out a little; on roads they drive in lanes (keep right on two-way roads). A train keeps to
+      // the middle of its track, level crossings too.
+      let jx = onRail ? 0 : (hash2(e.id, 1, 9) - 0.5) * 0.25, jy = onRail ? 0 : (hash2(e.id, 2, 9) - 0.5) * 0.25;
+      const rt = onRail ? 0 : S.road[tIdx(Math.floor(e.x), Math.floor(e.y))];
       if (rt && e.path) {
         const lane = rt === 1 ? LANE_OFFSET : 0;
         jx = -Math.sin(e.rface) * lane; jy = Math.cos(e.rface) * lane;

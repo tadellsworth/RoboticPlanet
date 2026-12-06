@@ -7938,6 +7938,48 @@ function railNbrs(a) {
   return out;
 }
 
+/**
+ * Where a train is drawn (drawing only: the simulation runs it from tile centre to tile centre, see moveAlong): its
+ * point `ahead` tiles further along its way (behind, if negative) on the line through the middles of the edges it
+ * crosses. Through a curve tile it cuts across from edge to edge instead of turning sharp corners at the tile's centre,
+ * so a curve is one smooth swing and a staircase of curves (track laid on a diagonal) is a straight diagonal run, not a
+ * zig-zag that swings it from side to side. On straight track it is the track's centre line. { x, y }.
+ */
+function railGlide(u, ahead) {
+  const W = S.W, P = u.path, cs = [];
+  const c = (t) => ({ x: (t % W) + 0.5, y: ((t / W) | 0) + 0.5 });
+  const unit = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1.001 && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 0.999;
+  // The tile centres around it: two behind (the way it came), then the way ahead.
+  let back = [];
+  if (P && u.pi > 0) back = P.slice(Math.max(0, u.pi - 2), u.pi);
+  else if (P && u.rtail && u.rtail.length && P[0] === tIdx(Math.floor(u.x), Math.floor(u.y))) back = u.rtail.slice(0, 2).reverse(); // (a new route from the tile it is pulling into)
+  for (const t of back) cs.push(c(t));
+  const fw = P ? P.slice(u.pi, u.pi + 3) : [];
+  for (const t of fw) cs.push(c(t));
+  // Where along that line (from cs[0]) it is now: on the segment into the first tile ahead.
+  const k0 = cs.length - fw.length - 1;
+  if (k0 < 0 || !fw.length) return { x: u.x, y: u.y }; // (nothing to go by: where it stands)
+  const len = [];
+  for (let k = 0; k + 1 < cs.length; k++) len.push(Math.sqrt(dist2(cs[k].x, cs[k].y, cs[k + 1].x, cs[k + 1].y)));
+  let d = Math.sqrt(dist2(cs[k0].x, cs[k0].y, u.x, u.y)) + ahead;
+  for (let k = 0; k < k0; k++) d += len[k];
+  let k = 0;
+  while (k < len.length - 1 && d > len[k]) { d -= len[k]; k++; }
+  while (k > 0 && d < 0) { k--; d += len[k]; }
+  const a = cs[k], b = cs[k + 1], L = len[k] || 1, f = d / L;
+  const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  // Near a tile centre with a tile either side of it one step away: along the line from edge middle to edge middle.
+  if (f < 0.5 && k > 0 && f >= 0 && unit(cs[k - 1], a) && unit(a, b)) {
+    const m0 = mid(cs[k - 1], a), m1 = mid(a, b), g = 0.5 + f;
+    return { x: m0.x + (m1.x - m0.x) * g, y: m0.y + (m1.y - m0.y) * g };
+  }
+  if (f >= 0.5 && f <= 1 && k + 2 < cs.length && unit(a, b) && unit(b, cs[k + 2])) {
+    const m0 = mid(a, b), m1 = mid(b, cs[k + 2]), g = f - 0.5;
+    return { x: m0.x + (m1.x - m0.x) * g, y: m0.y + (m1.y - m0.y) * g };
+  }
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; // (straight on, a Viaduct's span, or past the ends)
+}
+
 const _rail = { of: null, ver: -1, comp: null };
 /** Connected stretches of track (cached until track changes): comp[t] for every track tile, -1 elsewhere. */
 function railNet() {
