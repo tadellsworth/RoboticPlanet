@@ -1263,6 +1263,10 @@ canvas.chart.small { height: 110px; }
 .tr-btns .btn.dim { opacity: 0.45; }
 #tr-acts small, #tr-offs small { color: var(--muted); font-weight: 600; margin-left: 4px; }
 .tr-last { border-left: 2px solid var(--accent); padding-left: 8px; }
+#sheet .tr-why, .tr-why { display: flex; flex-direction: column; gap: 2px; margin: 5px 0 2px; font-size: 12.5px; line-height: 1.35; color: var(--warn); }
+.tr-why b { font-weight: 700; }
+#sheet p.tr-why { display: block; color: var(--warn); }
+p.tr-why[hidden], .tr-why[hidden] { display: none; }
 
 /* ---------- main menu: Home, Customise (the new-game setup) and the map type / biome pickers ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

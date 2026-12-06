@@ -84,6 +84,21 @@ const BULK = `${SETUP}
   check('checking says what the order says: the armored train\'s refit, a removal of armor it hasn\'t got', r.dry[1][0] === r.real && r.dry[0][5] === r.strip && r.dry[0][0] === '' && r.dry[1][5] === '', r);
 }
 
+// ---- 3b. A greyed-out button's reason: a train with both cars can't be a Streamliner, and says why (the line shown
+// under the button on its panel and in the Trains panel is trainActWhy: the order's own refusal, nothing paid).
+{
+  const r = run(mk(), `${SETUP}
+    Ts[0].cars = { troop: 1, tank: 1 };
+    const g0 = playerGoods(0), dry = { stream: trainActWhy(0, Ts[0], 'stream'), armor: trainActWhy(0, Ts[1], 'armor'), car: trainActWhy(0, Ts[0], 'car', 'troop'), tank: trainActWhy(0, Ts[2], 'car', 'tank') };
+    const g1 = playerGoods(0);
+    const real = { stream: applyOrder(0, 'trainStream', [ids[0]]), armor: applyOrder(0, 'trainArmor', [ids[1]]), car: applyOrder(0, 'trainCar', [ids[0], 'troop']) };
+    return { dry, real, same: g0.alloy === g1.alloy && g0.cement === g1.cement, paid: 20 - playerGoods(0).cement };
+  `);
+  check(`a greyed-out reason: with both cars, no Streamliner ("${r.dry.stream}")`, r.dry.stream === r.real.stream && /^Remove one of its cars first: a Streamliner takes one car at most\.$/.test(r.dry.stream), r);
+  check('a greyed-out reason: armor and car refusals are the orders\' own words; checking pays nothing, an allowed car checks blank', r.dry.armor === r.real.armor && r.dry.car === r.real.car && r.dry.armor !== '' && r.dry.car !== '' && r.dry.tank === '' && r.same && r.paid === 0, r);
+  check('a greyed-out reason: no refusal says "take ... off"', Object.values(r.dry).concat(Object.values(r.real)).every((w) => !/take .*off|taking .*off/i.test(w)), r);
+}
+
 // ---- 4. Fitted at the station, then removed for all five
 {
   const r = run(mk(), `${BULK}

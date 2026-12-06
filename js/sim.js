@@ -21617,7 +21617,7 @@ function orderTrainStream(owner, u, dry) {
   if (u.armored || u.armorOrder) return 'An armored train can\'t be a Streamliner: remove its armor first.';
   if (u.carOrder) return 'Wait until its car has been coupled on.';
   if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
-  if (trainCarsN(u) > TRAIN_STREAM.cars) return 'A Streamliner keeps only two wagons: remove one of its cars first.';
+  if (trainCarsN(u) > TRAIN_STREAM.cars) return `Remove one of its cars first: a Streamliner takes ${TRAIN_STREAM.cars === 1 ? 'one car' : TRAIN_STREAM.cars + ' cars'} at most.`;
   const C = TRAIN_STREAM.cost, have = playerGoods(owner), short = Object.keys(C).filter((g) => (have[g] || 0) < C[g]);
   if (short.length) return `Not enough in storage: it needs ${costText(C)} (short of ${short.map((g) => GOOD[g].name).join(' and ')}).`;
   if (dry) return '';

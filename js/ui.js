@@ -10064,8 +10064,20 @@ function refreshBombButton(t) {
   }
 }
 
+/**
+ * Under a train upgrade button that's greyed out on a train's panel: why, in the order's own words (trainActWhy, the
+ * sim's refusal without paying, so the two can't drift apart). `whys` the reasons (blank ones skipped, repeats once).
+ */
+function trainWhyLine(id, whys) {
+  const el = $(id); if (!el) return;
+  const t = [...new Set((Array.isArray(whys) ? whys : [whys]).filter(Boolean))].join(' ');
+  el.hidden = !t;
+  if (el.textContent !== t) el.textContent = t;
+}
+
 /** The Armor section of one of your Freight Trains' panels (see TRAIN_ARMOR). */
 function refreshTrainArmor(u) {
+  trainWhyLine('sh-tarmor-why', '');
   const A = TRAIN_ARMOR, btn = $('sh-tarmor'), hint = $('sh-tarmor-hint'), less = Math.round((1 - A.takes) * 100);
   if (u.stream || u.streamOrder) { btn.hidden = true; hint.textContent = 'A Streamliner is built light for speed and takes no armor (remove the Streamliner refit first).'; return; }
   if (u.armored) {
@@ -10080,37 +10092,42 @@ function refreshTrainArmor(u) {
       : 'Paid for: it finishes its run and stops at a Rail Station, where the yard fits the armor and guns.';
     return;
   }
-  const have = playerGoods(ME), ok = Object.keys(A.cost).every((g) => (have[g] || 0) >= A.cost[g]);
+  const why = trainActWhy(ME, u, 'armor');
   btn.hidden = false;
-  btn.disabled = !ok;
+  btn.disabled = !!why;
   btn.textContent = `Armor this train (${costText(A.cost)})`;
-  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + (ok ? '' : ' Not enough in storage yet.');
+  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.`;
+  trainWhyLine('sh-tarmor-why', why);
 }
 
 /** The Streamliner section of one of your Freight Trains' panels (TRAIN_STREAM): Make it a Streamliner (L), what it does, or that it is one. */
 function refreshTrainStream(u) {
   const C = TRAIN_STREAM, btn = $('sh-tstream'), hint = $('sh-tstream-hint'), st = u.inside ? getE(u.inside) : null;
   const fast = Math.round(trainSpeed({ stream: 1 }) * 10) / 10, slow = Math.round(trainSpeed(null) * 10) / 10, hp = BOTS.freight.hp;
-  let h;
+  let h, why = '';
   if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers take it on much shorter trips than a plain train.`; }
   else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(C.fit - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
   else {
-    const have = playerGoods(ME), ok = Object.keys(C.cost).every((g) => (have[g] || 0) >= C.cost[g]), no = u.armored || u.armorOrder ? 'An armored train can\'t be one: remove its armor first.' : trainCarsN(u) > C.cars ? 'It keeps only two wagons: remove a car first.' : '';
-    btn.hidden = false; btn.disabled = !ok || !!no || !!u.carOrder || !!u.strip;
+    why = trainActWhy(ME, u, 'stream');
+    btn.hidden = false; btn.disabled = !!why;
     const label = `Make it a Streamliner (${costText(C.cost)})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + (no ? ' ' + no : ok ? '' : ' Not enough in storage yet.');
+    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.`;
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
+  trainWhyLine('sh-tstream-why', why);
 }
 
 /** The Remove section of one of your Freight Trains' panels (TRAIN_STRIP): a button for each upgrade it has. */
 function refreshTrainStrip(u) {
   let any = false;
+  const whys = [];
   for (const k of ['stream', 'armor', 'troop', 'tank']) {
     const btn = $('sh-toff-' + k); if (!btn) continue;
     const on = trainHas(u, k); any = any || on;
-    btn.hidden = !on || !!u.strip; btn.disabled = !!(u.armorOrder || u.carOrder || u.streamOrder);
+    const why = on && !u.strip ? trainActWhy(ME, u, 'strip', k) : '';
+    btn.hidden = !on || !!u.strip; btn.disabled = !!why;
+    whys.push(why);
     const back = {}; for (const g in trainUpCost(k)) { const n = Math.floor(trainUpCost(k)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
     const label = `Remove the ${trainUpName(k)} (${costText(back)} back)`;
     if (btn.textContent !== label) btn.textContent = label;
@@ -10120,6 +10137,7 @@ function refreshTrainStrip(u) {
   const h = u.strip ? (st && BDEFS[st.type].station && !cargoCount(u) ? `The yard at the ${BDEFS[st.type].name} is removing the ${trainUpName(u.strip.k)}: ${Math.max(1, Math.ceil(TRAIN_STRIP.t - (u.strip.t || 0)))}s to go.` : `The ${trainUpName(u.strip.k)} is removed at the next Rail Station it stops in, once its load and riders are off.`)
     : `Switch the train back: at the next Rail Station it stops in, the yard removes the upgrade in ${TRAIN_STRIP.t}s and half its cost goes back to the storage nearest.`;
   if ($('sh-toff-hint').innerHTML !== h) $('sh-toff-hint').innerHTML = h;
+  trainWhyLine('sh-toff-why', whys);
 }
 
 /** A Freight Train's cars in its panel (TRAIN_CARS): riders aboard the Troop Car, what the Tank Car holds. */
@@ -10132,11 +10150,13 @@ function trainCarRows(u) {
 
 /** The Cars section of one of your Freight Trains' panels: Fit a Troop Car (P), Fit a Tank Car (K), what each does, or that it has one. */
 function refreshTrainCars(u) {
-  const have = playerGoods(ME), C = TRAIN_CARS, o = u.carOrder, st = u.inside ? getE(u.inside) : null;
+  const C = TRAIN_CARS, o = u.carOrder, st = u.inside ? getE(u.inside) : null, whys = [];
   for (const [id, k, name] of [['sh-ttroop', 'troop', 'Troop Car'], ['sh-ttank', 'tank', 'Tank Car']]) {
-    const btn = $(id), on = !!(u.cars && u.cars[k]), ok = Object.keys(C[k].cost).every((g) => (have[g] || 0) >= C[k].cost[g]);
+    const btn = $(id), on = !!(u.cars && u.cars[k]);
     btn.hidden = on || (o && o.k === k);
-    btn.disabled = !ok || !!o || !!u.strip || ((u.stream || u.streamOrder) && trainCarsN(u) >= TRAIN_STREAM.cars);
+    const why = btn.hidden ? '' : trainActWhy(ME, u, 'car', k);
+    btn.disabled = !!why;
+    whys.push(why);
     const label = `Fit a ${name} (${costText(C[k].cost)})`;
     if (btn.textContent !== label) btn.textContent = label;
   }
@@ -10149,6 +10169,7 @@ function refreshTrainCars(u) {
   bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.` + (u.stream || u.streamOrder ? ` A Streamliner takes ${TRAIN_STREAM.cars} car at most.` : ''));
   const html = bits.join(' ');
   if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
+  trainWhyLine('sh-tcars-why', whys);
 }
 
 /** Does bot u run on a fuel tank, filled with Fuel (trucks, ships and planes), rather than a battery? */
@@ -10195,10 +10216,10 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Make it a Streamliner</button>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div><p class="hint err tr-why" id="sh-tcars-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Make it a Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <p class="hint">It works on its own: your Army Groups take it for long marches when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier (they climb aboard, ${BOTS.carrier.seats} at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
@@ -10859,8 +10880,10 @@ function refreshTrainsSheet() {
       h += `<div class="ar-orders"><div class="section-label">Selected trains <span class="label-note">${picked.length} of ${us.length}</span></div>
         <div class="army-cmds"><button class="btn ghost" id="tr-all" data-act="all"${picked.length === us.length ? ' disabled' : ''}>Select all</button><button class="btn ghost" id="tr-none" data-act="none"${picked.length ? '' : ' disabled'}>Clear</button></div>
         <div class="army-cmds" id="tr-acts">${bulk.slice(0, 4).map((b) => `<button class="btn" id="tr-b-${b.what === 'car' ? b.k : b.what}" data-act="bulk" data-w="${b.what}" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.length ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
+        ${trBulkWhy(bulk.slice(0, 4), picked.length)}
         <div class="section-label">Remove <span class="label-note">half the cost back</span></div>
         <div class="army-cmds" id="tr-offs">${bulk.slice(4).map((b) => `<button class="btn ghost" id="tr-b-strip-${b.k}" data-act="bulk" data-w="strip" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.some((u) => trainHas(u, b.k)) ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
+        ${trBulkWhy(bulk.slice(4).filter((b) => picked.some((u) => trainHas(u, b.k))), picked.length)}
         <p class="hint">Each train pays as on its own panel, in turn, while storage lasts: Streamliner ${cost('stream')}, armor ${cost('armor')}, a Troop Car ${cost('car', 'troop')}, a Tank Car ${cost('car', 'tank')}. A number on a button is how many of the ticked trains would take it now; the rest say why not. The yard does the work at the next Rail Station each one stops in.</p>
         ${UI.trLast ? `<p class="hint tr-last" id="tr-last">${UI.trLast}</p>` : ''}</div>`;
       h += `<div class="section-label">Your trains <span class="label-note">places from your Command Base · lines as on the Rail network map (⇧L)</span></div>`;
@@ -10875,6 +10898,7 @@ function refreshTrainsSheet() {
           <div class="goodlist tr-load" data-f="load"></div>
           <div class="goodlist tr-ups">${r.tags}</div>
           <div class="tr-btns"><button class="btn small primary" data-act="show" data-id="${u.id}" title="Take the view to it">Show</button><button class="btn small ghost" data-act="open" data-id="${u.id}" title="Its own panel">Panel ›</button>${r.acts.map(([what, k, label, why]) => `<button class="btn small${what === 'strip' ? ' ghost' : ''}${why ? ' dim' : ''}" data-act="one" data-id="${u.id}" data-w="${what}" data-k="${k}" title="${trEsc(why || (what === 'strip' ? `Removed at the next Rail Station, half its cost back` : cost(what, k)))}">${label}</button>`).join('')}</div>
+          ${r.acts.some((a) => a[3]) ? `<div class="tr-why">${r.acts.filter((a) => a[3]).map(([, , label, why]) => `<span><b>${label.replace(/^\+ /, '')}:</b> ${trEsc(why)}</span>`).join('')}</div>` : ''}
         </div>`;
       }
     }
@@ -10890,6 +10914,12 @@ function refreshTrainsSheet() {
     set('doing', trEsc(botActivity(u)));
     set('load', trainLoad(u));
   }
+}
+
+/** Under the Trains panel's buttons for the ticked trains: for each the ticked can't all take, the first refusal (in the order's own words). */
+function trBulkWhy(bs, n) {
+  const rows = n ? bs.filter((b) => b.w.why && b.w.n < n) : [];
+  return rows.length ? `<div class="tr-why">${rows.map((b) => `<span><b>${b.label}</b> (${n - b.w.n} of ${n} would refuse): ${trEsc(b.w.why)}</span>`).join('')}</div>` : '';
 }
 
 /** A button (or tick) on the Trains panel. */

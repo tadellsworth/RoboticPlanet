@@ -2081,7 +2081,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
   fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
   each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Remove …), faded with the reason as its
-  tooltip where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing). Tick
+  reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each greyed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
   rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L,
   **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each
   showing how many of the ticked would take it now (`trainsWould`: the dry checks, counting what the ones before would
