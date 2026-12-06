@@ -6383,17 +6383,17 @@ node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced [git-ref|-]
 The Warlord bench (the owner's ask of Dec 5 2026: the rival against a player who turtles, then pushes). Colony 2 is the
 rival at the level and doctrine given; colony 1, "the turtler", runs the computer's own economy and local defence as a
 Warden at the rival's level rate (`TURTLER_RATE=human`: a person's plain rate and opening stock) and never strikes first
-(no raids, marches or forward Outposts; it does answer raids, guns over its buildings, Howitzers and an army at its
-gates); on top of the Warden's turrets, walls and Keeps it puts Mortar Pits, Bunkers and Minigun Nests at the way the
-rival comes (`TURTLER.guns`, by minute), masses from 12 minutes and from 16 storms the rival's Command Base with all it can
-gather (28 and a quarter more than the rival's army and 4, or 40, or late on as many), Bulwarks, Torches and Howitzers
-with it, and masses again after a push that fails. One JSON line a game: the winner and minutes; the rival's attacks
-(size, who sent them, what they hit, lost and killed in 3 minutes, whether they broke in: a gun, fort or a building by
-the turtler's base taken); the turtler's pushes (size, the rival's army and guns at its base, how each ended); and the
-rival's waste (megastructure sites and whether they were finished, buildings taken down and their Alloy and Chips, its
-Bot Foundry's state every 10 s, Alloy and Chips piled, minutes dry of Ammo). `TERRAFALL_BENCH_DEATHS=1` adds where each
-of the rival's army fell and what stood round it. The set: Standard (Immense, `4 2`) and Long haul (Huge, `3 2`), seeds
-3, 7, 11, 21, 25, Warlord, Steward, 75 minutes.
+(no raids, marches or forward Outposts; it does answer raids, guns over its buildings and an army at its gates); on top
+of the Warden's turrets, walls and Keeps it puts Mortar Pits, Bunkers and Minigun Nests at the way the rival comes
+(`TURTLER.guns`, by minute), masses from 12 minutes and from 16 storms the rival's Command Base with all it can gather
+(28 and a quarter more than the rival's army and 4, or 40, or late on as many), Bulwarks and Torches with it (Howitzers
+are switched off for everyone: neither side has any), and masses again after a push that fails. One JSON line a game:
+the winner and minutes; the rival's attacks (size, who sent them, what they hit, lost and killed in 3 minutes, whether
+they broke in: a gun, fort or a building by the turtler's base taken); the turtler's pushes (size, the rival's army and
+guns at its base, how each ended); and the rival's waste (megastructure sites and whether they were finished, buildings
+taken down and their Alloy and Chips, its Bot Foundry's state every 10 s, Alloy and Chips piled, minutes dry of Ammo).
+`TERRAFALL_BENCH_DEATHS=1` adds where each of the rival's army fell and what stood round it. The set: Standard (Immense,
+`4 2`) and Long haul (Huge, `3 2`), seeds 3, 7, 11, 21, 25, Warlord, Steward, 75 minutes.
 
 ```bash
 node tools/storm-audit.js "Long haul" 7 3 2 75 warlord [git-ref]

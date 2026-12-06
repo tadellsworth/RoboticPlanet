@@ -7,6 +7,113 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## A sharper rival, Dec 6 2026: feeding the Foundry, breaking guns, guns at home (tried, not shipped)
+
+The owner's follow-up to the Warlord bench (below): fix the rival's Alloy and Chips starvation, have it break the guns
+covering its way in before it storms, and put guns at its own Command Base sized to the army it sees massing, on the
+same rules. Two corrections from the owner first: **Howitzers are not in the game** (switched off for everyone,
+`BOTS_OFF`), and **Mortar Pits don't target towers** (they shell robots; only a Mortar Pit aimed by hand hits a
+building). What does hurt a gun in the game as it is: warbots, Torches (fastest) and Bulwarks leading them, a Vulcan
+Bomber's bomb (14 off a building; it skips anything a Flak Gun covers), and a Missile (24, from a Silo within 22 tiles).
+
+**The bench, re-taken.** `tools/warlord-bench.js` never built a Howitzer (none in any game's pushes; `BOTS_OFF` held for
+it as for everyone): only its comments and the README said so. Fixed in words, and the baseline re-taken on main
+(d0348b8) came out to the second as the shipped table below: turtler 1, rival 7, 2 to the cap. Its comments now also
+note that the turtler runs the rival's own AI code: a change to the rival that should not be the turtler's too (it
+stands in for a person, whose play doesn't change with the rival's code) has to be kept off for colony 1 there. The
+variants below were (all their rules behind one switch, `aiSharp`, wrapped off for colony 1 by the bench).
+
+**Why the Bot Foundry waits** (probes on Standard 7 and Long haul 7 and 11, every 10 s):
+- Its Smelters waited for Ore about half the time and its Chip Fabs for Crystal about half, while its Mines stood
+  "Storage full, waiting for pickup" a third of the time and its Taps half. The raw goods were made; they waited at far
+  gatherers (15 to 50 tiles from the Smelters and Fabs, and from storage) for a Hauler's two-at-a-time run. Freight
+  Trucks (8 a run) only went to forward Depots, and the rival had none for its mines.
+- `AI_THIN`'s rules for another Mine or Tap went by the goods in hand, and `playerGoods` counts what stands in full
+  Mines and Taps, so with Ore waiting at the mines it never added one (two or three Mines, five Ore a minute each at best,
+  against three Smelters that take 24 a minute).
+- Fiber: Smelters rest for Fiber while sites want it (`AI_THIN`), and Harvesters ran out of groves (a third of the time
+  on Standard 7 with more Smelters busy).
+- On Long haul, from 20 minutes: the bot limit (90) with 30 to 36 in the army and 55 Workers, Haulers and the rest; and
+  Fuel: with more Haulers (e1 below), late on 6 to 9 of its 15 stood charging at dry Fuel Stations (its Fuel at 0 to
+  13 all game), so the carrying stopped with them.
+- Spending is not the cause: of its Alloy, 70% went into production (Chip Fabs, the Ammo Plant, the Foundry), 13% into
+  buildings, the rest into roads and repairs.
+
+**What was tried** (the bench, 10 games each; T turtler, R rival, – to the cap; Foundry: share of 10-second looks at
+work, waiting for Alloy, waiting for Chips, at the bot limit):
+
+| Game | main | e1 | e2 | e3 | e6 |
+|---|---|---|---|---|---|
+| Long haul 3 | – 75 | – 75 | T 25.4 | R 44.4 | R 41.9 |
+| Long haul 7 | R 45.1 | – 75 | R 38.1 | R 54.4 | R 55.9 |
+| Long haul 11 | R 71.8 | R 73.8 | R 69.6 | R 64.5 | T 72.3 |
+| Long haul 21 | R 66.2 | R 52.3 | R 34 | T 24.9 | – 75 |
+| Long haul 25 | – 75 | – 75 | – 75 | R 44.4 | – 75 |
+| Standard 3 | R 38 | R 28.7 | R 32.3 | T 37.1 | R 32.4 |
+| Standard 7 | R 39 | R 12.1 | R 12.1 | T 26.6 | R 12.1 |
+| Standard 11 | R 22.8 | R 24.2 | R 47.6 | R 22.4 | R 53.9 |
+| Standard 21 | R 25.1 | R 22.1 | T 22 | T 21.4 | T 22 |
+| Standard 25 | T 35.7 | T 23.1 | R 41.5 | T 41.7 | R 41.5 |
+| Result | T 1, R 7, – 2 | T 1, R 6, – 3 | T 2, R 7, – 1 | T 5, R 5, – 0 | T 2, R 6, – 2 |
+| Mean minutes | 49.4 | 46.1 | 39.8 | 38.2 | 48.2 |
+| Foundry: at work / Alloy / Chips / limit | 25% / 30% / 21% / 8% | 24% / 22% / 17% / 16% | 27% / 29% / 20% / 5% | 26% / 23% / 29% / 10% | 26% / 31% / 22% / 4% |
+
+- *e1, the chain fed*: `AI_THIN` counting only stored goods, Mines to 6 (2 a Smelter), Taps to 2 a Fab, Harvesters to
+  one a Smelter and one, each while none of its kind stands full; a Freight Truck for every two far Mines or Taps; a
+  Hauler for every two buildings (22 at most, not one for every three, 16 at most). Waiting for Alloy 30% → 22%, but at
+  the bot limit 8% → 16% and unstaffed 9% → 14%: on Long haul the room went to Haulers and the Foundry's Worker was off
+  charging. Standard 7 won at 12 minutes (39 on main); Long haul 7 lost its win (– 75).
+- *e2, e1 and the rest*: guns at home (`aiHomeGuns`: from 10 armed robots in its rival's army, the guns within 7 tiles of
+  its Command Base kept at three tenths of that army in warbots' worth, a Mortar Pit, a Minigun Nest or a Pulse Turret at
+  a time on the side its rival lies), a bigger army under the limit (42, half the limit kept for it), bombers on the guns
+  covering a march or a storm (`AI_SOFTEN`: two bombers, a sortie a minute, guns within 9 tiles no Flak covers, the one a
+  bomb finishes first), peeling a gunned base (`aiPeel`: with the lead for a storm but too many guns round the base, a
+  march on the gun round it that takes fewest to knock out, counting what covers it and what would answer), and a
+  march's time at its flag counting the walk past 40 tiles on any map (Long haul's far forts). Long haul 21 won at 34
+  (66 on main), 7 at 38; but Long haul 3 lost at 25 (the rival had 9 warbots at 10 minutes to the turtler's 15) and
+  Standard 21 at 22.
+- *e3, without the extra Haulers, guns at home only out of spare Alloy*: Standard 3, 7 and 21 lost (turtler 5). The
+  guns hardly went up (none in a 60-minute probe).
+- *e4, guns at home while its rival's army is four fifths of its own or more (else out of spare Alloy)*: stopped after
+  four games (its Long haul 21 the same to the second as e3's).
+- *e5, Haulers only with 24 robots' room under the limit*: its first two games Long haul 3 T 41.0 and 7 – 75 (the Foundry
+  unstaffed a quarter of the time); stopped. *e6, the same without the far-march clock*: turtler 2, rival 6, 2 to the
+  cap; and in the 20-game sample two new draws in its first nine games (Long haul 7, Commander and Warlord: colony 2 at
+  13.2 and 41.8 on main): both sides on these rules in an AI game, both with bigger armies behind guns at home.
+- *e7, e6 without the guns at home and the bigger army* (the chain fed, the carrying, bombers and peeling): the bench's
+  first two games went the rival's way (Long haul 3 R 51.5 where main runs to the cap, 7 R 65.0), but the 20-game
+  sample's Long haul 7 Warlord ran to the cap (41.8 on main): a new draw with the economy rules alone. Stopped there.
+- *Peeling* never found a gun it could take in a 60-minute probe of Long haul 25 (26 looks): the answer count
+  (`aiAnswerNeed`) at a turtler's base is its whole home army. Bombers were built (two by 27 minutes) but the turtler puts
+  two Flak Guns by its base once its rival has an Airfield, so only guns out at its forts can be bombed.
+- Looked at and not tried: a Smelter beside a far Mine (Ore by conveyor) moves the carrying, not less of it (2 Fiber out
+  and 3 Alloy back for 2 Ore); a Depot by the far fields (Haulers to it, trunk runs home) needs Road Trains or Trucks
+  for the trunk, which the rival has few of.
+
+**The noise.** On this bench one game in three flips between variants that differ in a rule that game hardly uses (e3
+and e4 differ only in when guns at home go up; their Long haul 21 is the same to the second, T 24.9, where e2 won at
+34). Ten games can't tell a 10% change; a variant has to be far ahead to show. The variants that kept the extra
+Haulers made the rival's army a little bigger through the first half hour (its mean lead in army robots at 10, 15, 20,
+25 and 30 minutes, a game won counting 20: main 2.4, e1 3.0, e2 3.8, e6 3.9; e3, without them, 0.3) without turning that
+into more wins.
+
+**The call made: nothing of it shipped.** No variant was clearly better on the bench than main (the best, e2, won 7 of
+10 as main does, with one more loss and one fewer draw, faster), and each one checked in the AI-against-AI sample made
+new draws there, which the acceptance rules out. The rival plays as on main; the bench's words are fixed. The code of
+each variant is kept locally as the git tags `t-e1` to `t-e7` in the owner's clone (not pushed).
+
+**Still open, and what I'd try next:**
+- *A bigger bench before a war-side call*: ten games can't separate the variants; 20 to 30 seeds (both maps), or each
+  game run to 45 minutes with the armies' sizes and the Foundry as the measure, would.
+- *The carrying on far fields*, the root of the starvation: a Depot by the far Mines and Taps with a Truck or Road Train
+  for the trunk run home (the game's own answer to long runs), or Mines and Taps where the rival already has storage.
+- *Fuel on Long haul*: Haulers standing at dry Fuel Stations late on stop everything else; Fuel sized to the carrying
+  (`AI_FUEL.perBot` is 0.13 a robot, and a Hauler on a 40-tile run burns more).
+- *Breaking a turtle's guns*: Flak by its base stops the bombers; what's left is the army (Torches and Bulwarks leading,
+  the outer guns first) and Missiles from a forward Silo within 22 tiles, which needs land that close.
+- *Guns at home* in an AI game make both sides turtle; if they come back, only while the rival's army masses within reach
+  of the base (as `aiBrace` looked at), not by its size anywhere.
+
 ## The Warlord bench, Dec 5 2026: the rival against a player who turtles, then pushes
 
 The owner plays the rival on **Warlord** on Long haul and Standard and wins nearly every time by defending, then pushing:
@@ -17,7 +124,8 @@ below), so this one is measured against a player-like opponent first.
 **The bench** (`tools/warlord-bench.js`, README Testing). Colony 2 is the rival (Warlord, Steward: the lobby's default
 doctrine); colony 1, "the turtler", runs the computer's own economy and local defence as a Warden but never strikes
 first, adds Mortar Pits, Bunkers and Minigun Nests at the way the rival comes, masses from 12 minutes and from 16 storms
-the rival's base with everything (Bulwarks, Torches, Howitzers with it) once it is 28 strong and well ahead, or 40, and
+the rival's base with everything (Bulwarks and Torches with it: Howitzers are switched off for everyone, and the bench
+never built one) once it is 28 strong and well ahead, or 40, and
 masses again after a push that fails. The set: Standard (Immense) and Long haul (Huge), Rugged, seeds 3/7/11/21/25,
 75-minute cap. Calls made building it:
 - *The turtler's economy runs at the rival's level rate* (`TURTLER_RATE=level`; `human` is kept as an option). At a
@@ -109,8 +217,8 @@ with nothing else changed (the bench, then the 27-game set):
 **Still weak / open:**
 - The economy: its Bot Foundry waits for Alloy or Chips three quarters of the time in these games, on both sides; that
   caps every army. (The far-Tap finding above: late on, 1 to 4 free Workers, far Taps never built.)
-- Its wins on Long haul come late (45 to 72 minutes): it breaks in often but takes the base slowly; a storm that knocks
-  the guns out from range first (Howitzers, Mortar Pits) would be next.
+- Its wins on Long haul come late (45 to 72 minutes): it breaks in often but takes the base slowly. (Knocking the guns
+  out from range is not to be had with Howitzers, switched off, or Mortar Pits, which shell robots: see Dec 6 above.)
 - On Long haul its marches on far forts are still called home (150 s) before they get there; the arrival clock tried
   above turned a game into a draw. Worth another try with the storm part left out.
 - Its own base: 0 to 3 guns at the Command Base when a push comes (the Steward's turrets go by its plan); the pushes are
