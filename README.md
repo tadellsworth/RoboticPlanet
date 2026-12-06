@@ -5588,6 +5588,13 @@ A destroyed building shakes, leans and sinks into the ground in a dust cloud, wi
 Big blasts and quakes near the middle of the screen shake the view (`fxShake`), unless the device is set to reduce
 motion (`LESS_MOTION`). Each frame starts from a clean canvas state (no dash offset, line ends or text baseline left
 over from the last one), and a train's wagons start again behind it after it drove unseen (`trailOf`).
+Trains glide (drawing only: the simulation still runs them from tile centre to tile centre): a Freight Train or
+Streamliner is drawn on the line through the middles of the tile edges it crosses (`railGlide`, js/world.js), so a
+curve is one smooth swing and track laid on a diagonal (a staircase of curves) is one straight diagonal run; its
+wagons follow where it was drawn, and every car, the locomotive too, is turned along the line between points a quarter
+tile ahead of and behind it. A train gets no off-road scatter or road lane offset (it keeps to its rails over level
+crossings) and no lagging turn. (Before, it zig-zagged tile to tile on diagonal track, its cars swinging up to 45°
+either way, and shifted sideways at level crossings: `tools/train-smooth-test.js` measures both, old and new.)
 A Pulse Turret charges for 0.45 s before each shot (`PULSE_CHARGE`; the charge builds while it reloads, so its rate of
 fire is unchanged), energy gathering at its muzzle, then fires a thick electric beam wrapped in arcs. At night,
 streetlights light every third road tile (`drawStreetLights`): sodium orange over concrete, white over asphalt.
