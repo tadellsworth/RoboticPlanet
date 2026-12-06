@@ -22,7 +22,8 @@
 // work, Alloy and Chips piled up, minutes dry of Ammo with warbots unarmed).
 // node tools/warlord-bench.js MAP SEED SIZE ROUGH MINUTES [difficulty] [rival-doctrine] [git-ref|-]
 //   e.g. node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced
-//   (the set: Standard on Immense, 4 2, and Long haul on Huge, 3 2; seeds 3, 7, 11, 21, 25; Warlord; 75 minutes)
+//   (the set: Standard on Immense, 4 2, and Long haul on Huge, 3 2; seeds 3, 7, 11, 21, 25; Warlord; 75 minutes. The
+//   big bench, 24 games two at a time with the steadier measures summed up: tools/warlord-bench-set.js)
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -37,6 +38,7 @@ const read = (file) => ref ? execFileSync('git', ['show', ref + ':' + file], { c
 const source = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map((n) => read('js/' + n + '.js')).join('\n');
 const game = new Function('sfx', source + `
   return ({ shape, seed, size, rough, minutes, difficulty, doctrine, rate }) => {
+    const jitter = Number(process.env.BENCH_JITTER || 0) | 0;
     const shapeId = SHAPE_PRESETS.findIndex((p) => p.name.toLowerCase() === shape.toLowerCase());
     if (shapeId < 0) throw new Error('Unknown map ' + shape);
     if (!DIFFICULTY[difficulty] || !isDoctrine(doctrine)) throw new Error('Invalid scenario');
@@ -102,6 +104,13 @@ const game = new Function('sfx', source + `
     // The turtler holds: no raids, attacks, marches or forward Outposts, but in a push.
     const P0 = S.players[ME];
     const raid = aiRaid, scorch = aiRaidScorch, march = aiMarch, push = aiPush, place = placeSite;
+    // (The turtler stands in for a person, whose play doesn't change with the rival's code: a new rival rule goes behind
+    // a function of the player that is wrapped off for colony 1 here, checked for with typeof so an older git-ref runs
+    // too, e.g. if (typeof aiNewRule === 'function') { const f = aiNewRule; aiNewRule = (p) => p !== ME && f(p); }.
+    // The variants of Dec 6 2026 did so: rival-experiments/econ-* on origin.)
+    // (BENCH_JITTER=k, the noise check: the rival's first think k steps late, nothing else. Its rules are the same, but
+    // the game takes another course from there, as two near-identical versions of the rival's code do.)
+    if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
     aiRaidScorch = (p) => (p === ME ? undefined : scorch(p));
     aiMarch = (...a) => (a[0] === ME ? false : march(...a));
@@ -213,6 +222,27 @@ const game = new Function('sfx', source + `
     const cap = Math.round(minutes * 60 / SIM_STEP), perMin = Math.round(60 / SIM_STEP);
     const track = [];
     const fdState = {}, every10 = Math.round(10 / SIM_STEP);
+    // The steadier measures (the big bench, tools/warlord-bench-set.js): each colony's Bot Foundry every 10 s, sorted
+    // as at work, waiting for Alloy, for Chips, at the bot limit, without its Worker (none, away or charging), turned
+    // off (the computer's own call: its army big enough, Fuel short), none built, or else; and at SNAP minutes each side's army, those looks so far, and the Alloy and Chips made so far.
+    const fdLook = (q) => {
+      const fd = playerBuildings(q).filter((b) => b.built && b.type === 'foundry');
+      if (!fd.length) return 'none';
+      if (fd.some((b) => !(b.mode === 'off' || b.paused || !b.staff) && /^Working/.test(b.status || ''))) return 'work';
+      const st = fd.map((b) => b.mode === 'off' || b.paused ? 'off' : !b.staff ? 'staff' : b.status || '');
+      return st.some((x) => /^Waiting for Alloy/.test(x)) ? 'alloy' : st.some((x) => /^Waiting for Chip/.test(x)) ? 'chips' : st.some((x) => /^Bot limit/.test(x)) ? 'limit'
+        : st.some((x) => x === 'staff' || /^(Worker|Needs a worker)/.test(x) || /went to help/.test(x)) ? 'staff' : st.includes('off') ? 'off' : 'other';
+    };
+    const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 45];
+    const snap = () => {
+      const o = {};
+      for (const q of [ME, RV]) {
+        const P = S.players[q], n = Object.values(fdc[q]).reduce((a, b) => a + b, 0) || 1, pc = (k) => Math.round(100 * (fdc[q][k] || 0) / n);
+        o[q ? 'rival' : 'turtler'] = { army: armyOf(q).length, fd: { work: pc('work'), alloy: pc('alloy'), chips: pc('chips'), limit: pc('limit'), staff: pc('staff'), off: pc('off'), none: pc('none'), other: pc('other') },
+          alloy: Math.round((P.made && P.made.alloy) || 0), chips: Math.round((P.made && P.made.chip) || 0), bots: botCount(q) };
+      }
+      return o;
+    };
     while (S.winner < 0 && S.tick < cap) {
       simStep(SIM_STEP);
       if (S.tick % every10 === 0) {
@@ -220,7 +250,9 @@ const game = new Function('sfx', source + `
         const k = !fd.length ? 'none' : fd.some((b) => !(b.mode === 'off' || b.paused || !b.staff || /^(Waiting|No |Idle|Bot limit)/.test(b.status || ''))) ? 'working'
           : fd[0].mode === 'off' ? 'off' : !fd[0].staff ? 'unstaffed' : (fd[0].status || '?').replace(/:.*/, '');
         fdState[k] = (fdState[k] || 0) + 1;
+        for (const q of [ME, RV]) { const c = fdLook(q); fdc[q][c] = (fdc[q][c] || 0) + 1; }
       }
+      if (S.tick % perMin === 0 && SNAP.includes(Math.round(S.time / 60))) snaps[Math.round(S.time / 60)] = snap();
       if (S.tick % perMin) continue;
       for (const a of attacks) if (a.alive === undefined && S.time >= a.t + 180) a.alive = a.ids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === RV; }).length;
       const R = S.players[RV], goods = playerGoods(RV), fd = playerBuildings(RV).filter((b) => b.built && b.type === 'foundry'), ra = armyOf(RV);
@@ -252,7 +284,7 @@ const game = new Function('sfx', source + `
       waste: { ...waste, foundry: fdState, unarmed: r1(waste.unarmed / Math.max(1, waste.minutes)), alloyPile: Math.round(waste.alloyPile / Math.max(1, waste.minutes)), chipPile: Math.round(waste.chipPile / Math.max(1, waste.minutes)),
         megas: [...megas.values()], downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
         downTypes: downs.reduce((o, d) => (o[d.type] = (o[d.type] || 0) + 1, o), {}) },
-      track, attacks: atk, ...(why ? { deaths } : {}) };
+      track, snaps, end: snap(), attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});
 console.log(JSON.stringify({ ref: ref || 'working tree', ...game({ shape, seed, size, rough, minutes, difficulty, doctrine, rate: process.env.TURTLER_RATE || 'level' }) }));

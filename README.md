@@ -6393,7 +6393,31 @@ they broke in: a gun, fort or a building by the turtler's base taken); the turtl
 guns at its base, how each ended); and the rival's waste (megastructure sites and whether they were finished, buildings
 taken down and their Alloy and Chips, its Bot Foundry's state every 10 s, Alloy and Chips piled, minutes dry of Ammo).
 `TERRAFALL_BENCH_DEATHS=1` adds where each of the rival's army fell and what stood round it. The set: Standard (Immense,
-`4 2`) and Long haul (Huge, `3 2`), seeds 3, 7, 11, 21, 25, Warlord, Steward, 75 minutes.
+`4 2`) and Long haul (Huge, `3 2`), seeds 3, 7, 11, 21, 25, Warlord, Steward, 75 minutes. Each game also reports
+steadier measures (`snaps` at 20, 30 and 45 minutes, `end` at its end), for both sides: the army, the Bot Foundry's
+10-second looks so far (at work, waiting for Alloy, for Chips, at the bot limit, without its Worker, turned off) and the
+Alloy and Chips made so far. A rule tried for the rival goes behind a function of the player that the bench wraps off
+for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
+into the game and changes nothing else: the noise check.
+
+```bash
+node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [all|a|b]
+node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
+```
+
+The big bench (Dec 6 2026): the Warlord bench over 24 games, Standard and Long haul, seeds 3, 5, 7, 9, 11, 13, 17, 21,
+25, 29, 33 and 37 (`a` and `b`: every other seed, half the set), `parallel` games at a time (about an hour and a half
+for the set at two at a time), one JSON file a game in OUTDIR (games already there are skipped: a stopped run picks up
+where it was). `show` prints a row a game (winner and minutes, the rival's Foundry to 45 minutes: at work / waiting for
+Alloy / Chips / at the limit, its army at 45) and the means: wins, minutes, each side's army and the rival's lead at 30
+and 45 minutes (games still on), each side's Foundry to 30 and 45 (every game, to its end if sooner) and Alloy and
+Chips made; with two runs, side by side with the change and how many games changed winner. Run a change against
+main as two OUTDIRs, and a paired read, game by game, of the change in each measure with its standard error. How much
+is noise (main against main with `BENCH_JITTER=1`, IDEAS.md "The rival's economy on the big bench"): 9 of 24 games
+change winner (rival wins 15 and 15, the turtler's 6 and 7), the mean minutes move by 1, the rival's Foundry at work
+to 30 minutes by 0.2 points (± 1.6), the armies at 20 and 30 minutes by up to 5 and 9 and the rival's lead at 30 by 11
+(± 5). So a change is real only if the Foundry's share moves by 4 points or more, or the wins by more than 3, the
+same way; one game in three flipping proves nothing.
 
 ```bash
 node tools/storm-audit.js "Long haul" 7 3 2 75 warlord [git-ref]

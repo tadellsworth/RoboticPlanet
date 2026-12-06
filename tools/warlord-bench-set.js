@@ -1,0 +1,134 @@
+// The big Warlord bench (Dec 6 2026): tools/warlord-bench.js over 24 games, Standard (Immense) and Long haul (Huge),
+// Rugged, 12 seeds each, Warlord, Steward, 75 minutes, several games at a time; and a summary of a run, or of two side by
+// side. Ten games could not tell a small change from noise (one game in three flipped between near-identical versions of
+// the rival), so besides the winner it reports steadier measures from each game (warlord-bench.js `snaps`): at 30 and 45
+// minutes each side's army, its Bot Foundry's share of 10-second looks at work, waiting for Alloy, for Chips, at the bot
+// limit and without its Worker, and the Alloy and Chips made so far.
+//   node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [seeds=all|a|b]
+//     (one JSON file a game in OUTDIR; games already there are skipped, so a run can be picked up again.
+//      BENCH_JITTER=k is passed on: the noise check, see warlord-bench.js)
+//   node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
+//     (a table a game and the means; with two runs, both side by side and the change)
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const MAPS = [['Standard', 4, 2], ['Long haul', 3, 2]];
+const SEEDS = [3, 5, 7, 9, 11, 13, 17, 21, 25, 29, 33, 37];
+const games = (half) => {
+  const seeds = half === 'a' ? SEEDS.filter((_, k) => k % 2 === 0) : half === 'b' ? SEEDS.filter((_, k) => k % 2) : SEEDS;
+  const out = [];
+  for (const s of seeds) for (const [m, size, rough] of MAPS) out.push({ m, s, size, rough, file: m.replace(/ /g, '_') + '-' + s + '.json' });
+  return out;
+};
+
+function run(dir, ref = '-', par = 2, half = 'all') {
+  fs.mkdirSync(dir, { recursive: true });
+  const todo = games(half).filter((g) => { try { return !fs.statSync(path.join(dir, g.file)).size; } catch { return true; } });
+  let running = 0, done = 0;
+  const next = () => {
+    while (running < par && todo.length) {
+      const g = todo.shift(), out = path.join(dir, g.file), tmp = out + '.tmp', fd = fs.openSync(tmp, 'w');
+      running++;
+      const t0 = Date.now();
+      const c = spawn(process.execPath, [path.join(__dirname, 'warlord-bench.js'), g.m, String(g.s), String(g.size), String(g.rough), '75', 'warlord', 'balanced', ref], { stdio: ['ignore', fd, 'inherit'] });
+      c.on('exit', (code) => {
+        fs.closeSync(fd); running--; done++;
+        if (code === 0) fs.renameSync(tmp, out); else console.error('failed: ' + g.file);
+        console.error(`${done} done, ${todo.length} to go: ${g.m} ${g.s} (${Math.round((Date.now() - t0) / 60000)} min)`);
+        next();
+      });
+    }
+  };
+  next();
+}
+
+const load = (dir) => {
+  const o = {};
+  for (const g of games('all')) { try { o[g.m + ' ' + g.s] = JSON.parse(fs.readFileSync(path.join(dir, g.file), 'utf8')); } catch { /* not run */ } }
+  return o;
+};
+const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+const f1 = (x) => Number.isFinite(x) ? (Math.round(x * 10) / 10).toString() : '–';
+const res = (j) => j ? (j.winner === 2 ? 'R' : j.winner === 1 ? 'T' : '–') + ' ' + j.time : '';
+// A game's measure at minute m (or its end, for one over by then: the Foundry looks and goods so far, the army as it stood).
+const at = (j, m) => j.snaps && j.snaps[m] ? j.snaps[m] : j.end;
+function stats(run) {
+  const js = Object.values(run), o = { n: js.length, R: 0, T: 0, cap: 0, minutes: mean(js.map((j) => j.time)) };
+  for (const j of js) o[j.winner === 2 ? 'R' : j.winner === 1 ? 'T' : 'cap']++;
+  for (const m of [30, 45]) {
+    const live = js.filter((j) => j.snaps && j.snaps[m]);
+    o['live' + m] = live.length;
+    for (const side of ['rival', 'turtler']) {
+      // (army: games still on at m; the Foundry and goods: every game, up to m or its end)
+      o[side + 'Army' + m] = mean(live.map((j) => j.snaps[m][side].army));
+      for (const k of ['work', 'alloy', 'chips', 'limit', 'staff', 'off']) o[side + k + m] = mean(js.filter((j) => j.end).map((j) => at(j, m)[side].fd[k]));
+      o[side + 'Alloy' + m] = mean(live.map((j) => j.snaps[m][side].alloy));
+      o[side + 'Chips' + m] = mean(live.map((j) => j.snaps[m][side].chips));
+    }
+    o['lead' + m] = mean(live.map((j) => j.snaps[m].rival.army - j.snaps[m].turtler.army));
+  }
+  return o;
+}
+function show(dirs) {
+  const runs = dirs.map(load), keys = games('all').map((g) => g.m + ' ' + g.s);
+  const fd = (j, m) => { if (!j || !j.end) return ''; const x = at(j, m).rival; return `${x.fd.work}/${x.fd.alloy}/${x.fd.chips}/${x.fd.limit} a${j.snaps && j.snaps[m] ? x.army : '-'}`; };
+  console.log(['Game', ...dirs.flatMap((d) => [path.basename(d), 'Foundry to 45: work/Alloy/Chips/limit, army at 45'])].join(' | '));
+  let flips = 0;
+  for (const k of keys) {
+    const row = runs.map((r) => r[k]);
+    if (row.every((j) => !j)) continue;
+    if (runs.length === 2 && row[0] && row[1] && row[0].winner !== row[1].winner) flips++;
+    console.log([k, ...row.flatMap((j) => [res(j), fd(j, 45)])].join(' | '));
+  }
+  const st = runs.map(stats);
+  const line = (name, f, d = 1) => console.log(name.padEnd(44) + st.map((s) => f(s).padStart(10)).join('') + (st.length === 2 && d ? ('  change ' + f1(numOf(f(st[1])) - numOf(f(st[0])))).padStart(16) : ''));
+  const numOf = (x) => Number(String(x).replace(/%$/, ''));
+  console.log('');
+  line('games', (s) => String(s.n), 0);
+  line('rival wins / turtler wins / to the cap', (s) => `${s.R}/${s.T}/${s.cap}`, 0);
+  line('mean minutes', (s) => f1(s.minutes));
+  for (const m of [30, 45]) {
+    line(`games still on at ${m}`, (s) => String(s['live' + m]), 0);
+    line(`  army at ${m}: rival`, (s) => f1(s['rivalArmy' + m]));
+    line(`  army at ${m}: turtler`, (s) => f1(s['turtlerArmy' + m]));
+    line(`  rival's lead in army at ${m}`, (s) => f1(s['lead' + m]));
+    for (const side of ['rival', 'turtler']) {
+      line(`  ${side} Foundry to ${m}: at work %`, (s) => f1(s[side + 'work' + m]));
+      line(`    waiting Alloy/Chips/limit/Worker/off %`, (s) => [side + 'alloy', side + 'chips', side + 'limit', side + 'staff', side + 'off'].map((k) => Math.round(s[k + m])).join('/'), 0);
+      line(`  ${side} Alloy made by ${m}`, (s) => f1(s[side + 'Alloy' + m]));
+      line(`  ${side} Chips made by ${m}`, (s) => f1(s[side + 'Chips' + m]));
+    }
+  }
+  if (runs.length !== 2) return;
+  console.log(`\ngames whose winner differs: ${flips} of ${keys.filter((k) => runs[0][k] && runs[1][k]).length}`);
+  // Paired, game by game (the steadier read): the mean change and its standard error (sd / √n), on the games both runs
+  // have (the Foundry: to m or the end; armies and goods: games on at m in both).
+  console.log('\npaired change, game by game (mean ± standard error, games)');
+  const both = keys.filter((k) => runs[0][k] && runs[1][k] && runs[0][k].end && runs[1][k].end);
+  const paired = (name, f, live) => {
+    const d = [];
+    for (const k of both) {
+      const [a, b] = runs.map((r) => r[k]);
+      if (live && !(a.snaps && a.snaps[live] && b.snaps && b.snaps[live])) continue;
+      d.push(f(b) - f(a));
+    }
+    const m = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - m) ** 2)) * d.length / Math.max(1, d.length - 1));
+    console.log(name.padEnd(44) + `${f1(m)} ± ${f1(sd / Math.sqrt(d.length || 1))}`.padStart(16) + `  (${d.length})`);
+  };
+  paired('minutes', (j) => j.time);
+  for (const m of [20, 30, 45]) {
+    for (const side of ['rival', 'turtler']) {
+      paired(`${side} Foundry at work % to ${m}`, (j) => at(j, m)[side].fd.work);
+      paired(`${side} army at ${m}`, (j) => j.snaps[m][side].army, m);
+      paired(`${side} Alloy made by ${m}`, (j) => j.snaps[m][side].alloy, m);
+      paired(`${side} Chips made by ${m}`, (j) => j.snaps[m][side].chips, m);
+    }
+    paired(`rival's lead in army at ${m}`, (j) => j.snaps[m].rival.army - j.snaps[m].turtler.army, m);
+  }
+}
+
+const [cmd, ...a] = process.argv.slice(2);
+if (cmd === 'run' && a[0]) run(a[0], a[1] || '-', Number(a[2] || 2), a[3] || 'all');
+else if (cmd === 'show' && a[0]) show(a);
+else throw new Error('Use: node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel] [all|a|b] | show OUTDIR [OUTDIR2]');

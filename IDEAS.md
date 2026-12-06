@@ -7,6 +7,89 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The rival's economy on the big bench, Dec 6 2026 (bench shipped; the economy changes tried, not shipped)
+
+The owner's "do your recs" on the section below: a bigger, steadier bench first, then the `AI_THIN` counting bug alone,
+then hauling for the far fields, each shipped only if it measures better.
+
+**The big bench** (`tools/warlord-bench-set.js`, README Testing): the Warlord bench over 24 games (Standard Immense and
+Long haul Huge, Rugged, seeds 3, 5, 7, 9, 11, 13, 17, 21, 25, 29, 33, 37, Warlord, Steward, 75 minutes), two at a time,
+about 75 minutes a run. Besides the winner each game now gives, for both sides, at 20, 30 and 45 minutes: the army, the
+Bot Foundry's 10-second looks so far (at work, waiting for Alloy, for Chips, at the bot limit, without its Worker,
+turned off) and the Alloy and Chips made so far; `show` sets two runs side by side with a paired, game-by-game change
+and its standard error. `BENCH_JITTER=k` (the rival's first think k steps in, nothing else) is the noise check. (A
+first try at it shifted the first think by one step, which the one-AI-a-step rule swallows: that run came out the same
+to the second, a check that the bench itself is deterministic.)
+
+**Main, and main against itself:**
+
+| | main | main, jittered |
+|---|---|---|
+| Rival / turtler / to the cap | 15 / 6 / 3 | 15 / 7 / 2 |
+| Mean minutes | 42.4 | 41.3 |
+| Games that changed winner | | 9 of 24 |
+| Rival's Foundry to 30 min: at work / Alloy / Chips / limit / Worker / off | 32 / 22 / 24 / 4 / 6 / 11% | 32 / 23 / 24 / 2 / 7 / 11% |
+| Turtler's Foundry to 30 min, the same | 28 / 34 / 11 / 2 / 6 / 19% | 29 / 35 / 14 / 2 / 5 / 16% |
+| Armies at 30 min, rival / turtler (games still on: 15, 17) | 24.4 / 25.7 | 25.1 / 19.1 |
+| Rival's Alloy / Chips made by 30 min | 384 / 145 | 390 / 153 |
+
+Paired, game by game, main → jittered: the rival's Foundry at work to 30 minutes −0.2 ± 1.6 points; the rival's army at
+20 minutes −0.9 ± 2.1; the turtler's −4.7 ± 2.1; the rival's lead at 30 +10.8 ± 5.3 (12 games). **So the noise:** one
+game in three changes winner and the win count moves by one or two; the Foundry's share is the steady measure (within
+2 points); the armies at a given minute swing by 5 to 10 (one battle more or less). A change is real when the Foundry
+moves 4 points or more, or the wins by more than 3, the same way.
+
+**What main shows** (the per-game rows are in the run): Standard games end at 13 to 56 minutes, Long haul at 21 to the
+cap. The rival's Foundry works a third of the time to 30 minutes and waits for Alloy and Chips about equally (22% and
+24%); the turtler's (the same economy code, turtling) waits for Alloy a third. On Long haul both hit the bot limit from
+about 14 minutes: a probe of Long haul 7 had 25 to 31 Workers, 10 Haulers, 2 Trucks, Tankers, Agribots and Carriers, 31
+to 40 in the army; its Mines and Taps 5 to 41 tiles from storage stood full 2 to 5 of 5 at a time, its Ore in storage 0
+to 6, while Fiber piled up to 189.
+
+**Tried** (each against main, the same 24 games):
+
+| | main | fix: counting | F1: fix + trucks + full gate | F3: trucks + full gate |
+|---|---|---|---|---|
+| Rival / turtler / to the cap | 15 / 6 / 3 | 12 / 9 / 3 | 15 / 9 / 0 | 11 / 9 / 4 |
+| Mean minutes | 42.4 | 43.2 | 38.3 | 41.7 |
+| Games that changed winner | (9 by noise) | 8 | 13 | 13 |
+| Rival's Foundry at work to 20 / 30 / 45 min, paired change | | −3.4 ± 1.1 / −2.7 ± 1.1 / −2.6 ± 1.3 | −0.3 / +1.4 ± 1.3 / +1.1 | −1.0 / −0.3 ± 1.4 / −0.1 |
+| Rival's Foundry to 30: Alloy / Chips / limit waits | 22 / 24 / 4% | 18 / 29 / 3% | 21 / 25 / 4% | 23 / 22 / 7% |
+| Rival's Alloy / Chips made by 20 min, paired | | −6 / −5 | +12 ± 8 / +4 ± 3 | +22 ± 7 / +9 ± 3 |
+| Rival's army at 20 min, paired | | +0.4 ± 2.4 | −0.4 ± 2.9 | −1.8 ± 2.9 |
+
+- *fix, the counting bug alone* (`aiThinStored`, every level): `AI_THIN`'s rules and Crystal running low (`crLow`) went
+  by the goods in storage, not `playerGoods` (which counts what waits in full Mines, Taps, Harvesters and Quarries).
+  Worse, a little beyond the noise: its Foundry worked 3 points less from the start, waiting for Chips 5 points more, 3
+  fewer wins. With the carrying short, counting right only adds Mines and Taps that stand full far out, each taking a
+  Worker under the bot limit (a probe of Long haul 7 with the fix and four Trucks: 9 to 11 Mines and Taps up to 59
+  tiles out, nearly all "Storage full", 32 Workers, Ore in storage 0). Not shipped: it fails "not worse".
+- *F1, the fix and Freight Trucks for far fields* (`aiFarFields`, Commander and Warlord): a Truck for each Mine or Tap at
+  work 12 or more tiles (across plus down) from every store that takes its goods, 6 at most (each counts as one and a
+  half Haulers, so no more robots in all), and no Mine or Tap added by `AI_THIN` while one stands full. The Trucks did
+  the work (all four out on runs at every look), more Alloy made, but the Foundry no busier and the wins the same, with
+  3 more for the turtler and none to the cap. The probe: mines 5 tiles from storage stood full too, the Trucks having
+  taken the place of Haulers that did the short runs; Chips then the shortage (Taps full far out).
+- *F3, the Trucks and the gate without the counting fix*: the most Alloy and Chips made by 20 minutes (+22 and +9,
+  three standard errors), the Foundry no busier (at the bot limit 4% → 7%, 9% to 45), 4 fewer rival wins. More goods,
+  no more army: on Long haul the bot limit, not the goods, caps the army once past 15 minutes.
+
+**The calls made:** the big bench is shipped (tools only, nothing a player sees changes). None of the three rival
+changes is: the bug fix measures worse, the hauling no better beyond the noise, and the acceptance asks for clearly
+better. So the 20-game, 27-game, doctrine and rail sets were not re-run (nothing shipped to the rival; main's numbers
+there stand, the shipped column of the Dec 5 section). The variants are pushed as `rival-experiments/econ-fix`,
+`econ-f1` and `econ-f3`.
+
+**Still open, and what I'd try next:**
+- *The bot limit on Long haul is the real cap*: 90 robots, 25 to 32 of them Workers (one a staffed building, and three
+  spare), 10 Haulers. More carrying costs robots the army needs. Ways out on the same rules: fewer staffed buildings
+  standing idle (a Mine or Tap standing full keeps its Worker inside; Harvesters piling up 100+ Fiber), recycling the
+  Workers of buildings that wait, and Trucks only where they replace more than one and a half Haulers' work.
+- *Chips more than Alloy* once Ore moves: Taps are fewer and further; Crystal by trade (the Trade Terminal) when Taps
+  are far.
+- *War side next*, now that the bench can tell: attack and defence again on the big bench, starting from e2/e6's bombers
+  on the guns and guns at home (`rival-experiments/e2`, `e6`), measured paired and against the noise above.
+
 ## A sharper rival, Dec 6 2026: feeding the Foundry, breaking guns, guns at home (tried, not shipped)
 
 The owner's follow-up to the Warlord bench (below): fix the rival's Alloy and Chips starvation, have it break the guns
