@@ -1067,7 +1067,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, refit a train as a Streamliner and run them all from the Trains panel.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, refit a train as a Streamliner and run them all from the Trains panel.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1075,7 +1075,8 @@ const MISSIONS = [
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
       'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
-      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon.',
+      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon. With one, a station hoses in the Crude of an Oil Pump up to 2 tiles off.',
+      'Put the home station close by your Command Base and each far station touching what it serves: trucks and Tankers leave a far station\'s goods for the train.',
       'A <b>Streamliner</b> runs twice as fast on half the wagons: with a Troop Car, the quick way to move warbots. Any upgrade can be removed again, half its cost back.',
       'The <b>Trains</b> panel (<kbd>Shift</kbd>+<kbd>U</kbd>) lists every train, where it is and its upgrades, and refits several at once.',
     ],
@@ -1084,14 +1085,15 @@ const MISSIONS = [
       const b = m.bases[0];
       mapTiles(m, W, b.x, b.y, 23, (t) => { if (m.res[t] === R_CRYSTAL) { m.res[t] = 0; m.amt[t] = 0; } });
       placeField(m, W, b.x - 3, b.y - 24, 2.4, R_CRYSTAL, 0.8, 51);
+      placeField(m, W, b.x + 2, b.y - 25, 0.9, R_OIL, 0.95, 52); // (a seep by the Crystal: its pump's Crude goes home by hose and Tank Car)
     },
     setup(S) {
       // (No Crystal near home: it comes by train. A Grove Planter keeps the Fiber coming: the groves here are few.)
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
       P.stats.startBots = P.stats.bots;
-      L.stock.cement += 32; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars; 6 Alloy and 6 Chips for a Streamliner)
-      L.stock.alloy += 33;
+      L.stock.cement += 34; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars; 2 Cement and 2 Alloy for an Oil Pump; 6 Alloy and 6 Chips for a Streamliner)
+      L.stock.alloy += 35;
       L.stock.chip = (L.stock.chip || 0) + 10;
     },
     goals: [
@@ -1128,6 +1130,11 @@ const MISSIONS = [
         count: (P, S) => ['troop', 'tank'].filter((k) => S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.cars && u.cars[k])).length,
         hint: 'Tap a train → <b>Fit a Troop Car</b> (<kbd>P</kbd>), <b>Fit a Tank Car</b> (<kbd>K</kbd>). A station couples each on.',
         ui: '#sh-ttroop, #sh-ttank' },
+      // (The hose, Dec 6 2026: on a line a Tank Car serves, a station takes the Crude of a pump up to 2 tiles off. STATION_PIPE.)
+      { kind: 'hose', n: 1, text: 'Hose an Oil Pump\'s Crude into a Rail Station', at: 'station',
+        count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.built && b.type === 'pump' && pipeStation(b)) ? 1 : 0),
+        hint: '<b>Build</b> → <b>Gather</b> (<kbd>1</kbd>) → <b>Oil Pump</b> (<kbd>P</kbd>) on the seep by the Crystal, 2 tiles or less from the far station.',
+        ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='pump']" },
       // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit can be removed again. TRAIN_STREAM.)
       { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),

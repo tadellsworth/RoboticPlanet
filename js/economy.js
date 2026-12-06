@@ -669,7 +669,8 @@ function refreshEconomy(now) {
 /**
  * The Lines tab: every Rail Station and Depot of yours, busiest first, with its traffic over the last few minutes
  * (lineStats: goods a minute by Freight Train, Road Train or truck, and the share of the time a vehicle was at work on
- * it), red when its vehicles are busy nearly all the time (another one would carry more). A yard on it says so, and
+ * it: at a Rail Station a Freight Train, with trucks and Tankers apart), red when its vehicles are busy nearly all the
+ * time (another one would carry more). A yard on it says so, and
  * the share of its goods that came through in boxes (CONTAINER), with the share for all lines on top.
  */
 function ecLinesHTML() {
@@ -684,10 +685,10 @@ function ecLinesHTML() {
   return head + rows.map(({ b, st }) => {
     const far = L && Math.abs(b.x - L.x) + Math.abs(b.y - L.y) >= TRUCK_MIN_DIST, pc = Math.round(st.busy * 100);
     const m = st.perMin >= 10 ? Math.round(st.perMin) : Math.round(st.perMin * 10) / 10;
-    const c = pc >= 85 ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
-    const wq = Math.round((st.wait || 0) * 100);
+    const wq = Math.round((st.wait || 0) * 100), stn = !!BDEFS[b.type].station, rq = Math.round((st.road || 0) * 100), sq = Math.round((st.sig || 0) * 100); // (a Rail Station: busy is its line's trains', red signals and trucks apart)
+    const c = pc >= 85 || (stn && sq >= 25) ? '#ff5a5a' : st.perMin > 0 ? '#5dd88a' : '#8a8f9e';
     const bx = Math.round((st.boxed || 0) * 100), tags = [far && 'far', b.cy && (S.time >= (b.cyAt || 0) ? 'container yard' : 'yard going up')].filter(Boolean); // (containers: CONTAINER)
-    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${tags.length ? ` (${tags.join(', ')})` : ''} ${m} goods a minute${bx ? ` (${bx}% boxed)` : ''} · busy ${pc}%${wq ? ` · waiting ${wq}%` : ''}${pc >= 85 ? ': another vehicle would carry more' : ''}</span></button>`;
+    return `<button type="button" class="wf-li" data-at="${b.id}" style="--c:${c}"><i></i><span><b>${BDEFS[b.type].name}</b>${tags.length ? ` (${tags.join(', ')})` : ''} ${m} goods a minute${bx ? ` (${bx}% boxed)` : ''} · ${stn ? 'trains busy' : 'busy'} ${pc}%${stn && sq ? ` · at red ${sq}%` : ''}${stn && rq ? ` · trucks ${rq}%` : ''}${wq ? ` · waiting ${wq}%` : ''}${stn && sq >= 25 ? ': a passing loop or double track would carry more' : pc >= 85 ? `: another ${stn ? 'train' : 'vehicle'} would carry more` : ''}</span></button>`;
   }).join('');
 }
 

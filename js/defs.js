@@ -467,6 +467,8 @@ const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), 
  * station) what trains bring in beyond that goes into the store.
  */
 const STATION_REACH = 9, STATION_NEARER = 4, RAIL_AUTO_MAX = 60, RAIL_FILL = 0.45, STATION_FEED = 1, STATION_SWAP = 6;
+// On a line a Tank Car serves, a Rail Station's hose takes the Crude or Fuel of a maker up to this many tiles off (pipeStation).
+const STATION_PIPE = 2;
 /*
  * Containers, phase 1 (docs/containers-design.md; the owner, Nov 28 and Dec 3 2026). Loading and unloading take time:
  * a Freight Truck, Road Train or Freight Train (CONTAINER.veh) handles loose goods at `loose` seconds a good at each

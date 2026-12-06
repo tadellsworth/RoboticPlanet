@@ -711,6 +711,8 @@ function roadTrainFor(p, b) {
  */
 function backhaul(u, R) {
   if (!R) return false;
+  // (Not from a far station whose line takes its goods home: it waits for the train's load, see lineTakesHome.)
+  if (lineTakesHome(R, !!BOTS[u.type].tanker)) return false;
   const hub = getE(S.players[u.owner].lander);
   if (!hub || hub.dead || hub === R || hub.owner !== u.owner || !farApart(R, hub) || !truckLinked(R, hub)) return false;
   // A Road Train takes a mixed load of everything waiting to go home.
@@ -734,6 +736,22 @@ function backhaul(u, R) {
   if (!best) return false;
   assignHaul(u, R, hub, best, Math.max(1, Math.min(bs, carryOf(u, best))));
   return !!u.task;
+}
+
+/**
+ * Does far storage R's line take its trunk-run goods home (liquids if `liq`): a far Rail Station a Freight Train
+ * serves (Crude and Fuel only on a line a Tank Car serves: TRAIN_CARS), a far Mooring Mast an Airship serves, a far
+ * Maglev Terminal with pods? Then neither trunk runs nor a truck's or Tanker's backhaul takes them by road: they wait
+ * there for a train load (RAIL_MIN_LOAD). (Before Dec 6 2026 a backhaul didn't ask, so every truck or Tanker that
+ * dropped off at a far station drove its few goods home along the track.)
+ */
+function lineTakesHome(R, liq) {
+  if (!R || !farStation(R)) return false;
+  const def = BDEFS[R.type];
+  if (def.station && !def.terminal) return (!liq || tankLine(R)) && S.time - ((S.players[R.owner].railSeen || {})[R.home] ?? -999) < 30;
+  if (liq) return false;
+  if (def.mast) return airLines().has(R.id);
+  return !!def.magterm && magRunning(R);
 }
 
 /**
@@ -783,10 +801,8 @@ function trunkRuns(p, blds, take, canCarry, vans, trains, ships) {
         if (tu) { assignHaul(tu, R, home, g, Math.min(spare, trainTank(tu)), spareForHome(R, home, botCarry(tu), false, false)); continue; }
       }
       // A far station a train serves: the train takes it home on its next trip (see trainBackhaul), not a truck. So does
-      // a far Mooring Mast an Airship serves (see shipLoad).
-      if (home && (!liq || tl) && farStation(R) && S.time - ((S.players[p].railSeen || {})[R.home] ?? -999) < 30) continue;
-      if (!liq && BDEFS[R.type].mast && farStation(R) && airLines().has(R.id)) continue;
-      if (!liq && BDEFS[R.type].magterm && farStation(R) && magRunning(R)) continue; // (and a far Maglev Terminal with pods: see podAtTerminal)
+      // a far Mooring Mast an Airship serves (see shipLoad), and a far Maglev Terminal with pods (see podAtTerminal).
+      if ((home || !BDEFS[R.type].station) && lineTakesHome(R, liq)) continue;
       if (!byRoad) continue;
       let u = !liq && spare >= TRAIN_MIN_LOAD ? take(R.x, R.y, 'train', R) : null;
       // A Road Train that can get here takes the trunk runs: Freight Trucks leave the load to build up
@@ -820,7 +836,7 @@ function lineRoll(b) {
   const m = Math.floor(S.time / 60);
   let L = b.ln;
   if (!L) L = b.ln = { m, t0: Math.floor(S.time), g: new Array(LINE.mins).fill(0), w: new Array(LINE.mins).fill(0), q: new Array(LINE.mins).fill(0) };
-  for (let d = Math.min(m - L.m, LINE.mins); d > 0; d--) for (const a of L.x ? [L.g, L.w, L.q, L.x] : [L.g, L.w, L.q]) { a.unshift(0); a.pop(); }
+  for (let d = Math.min(m - L.m, LINE.mins); d > 0; d--) for (const a of [L.g, L.w, L.q, L.x, L.v, L.t, L.c, L.s]) if (a) { a.unshift(0); a.pop(); }
   L.m = m;
   return L;
 }
@@ -834,14 +850,36 @@ function lineNote(b, n, boxed) {
   L.g[0] += Math.round(n);
   if (boxed) { if (!L.x) L.x = new Array(LINE.mins).fill(0); L.x[0] += Math.round(n); }
 }
-/** Once a second: each Rail Station and Depot with a bulk vehicle on a trip to or from it counts a busy second. */
+/**
+ * Once a second: each Depot with a bulk vehicle on a trip to or from it counts a busy second (L.w). A Rail Station counts
+ * its line's trains instead: each second, how many Freight Trains can reach it (L.c), how many of those were at work (a
+ * run, a pick-up: L.t) and how many of those stood at a red signal (L.s); a truck's or Tanker's trip to or from it counts
+ * apart, a second at a time (L.v). (Made the first time, so an older record keeps its L.w.) Before Dec 6 2026 any
+ * vehicle's trip counted, so a station with Tankers coming and going read 100% busy, "another vehicle would carry
+ * more", while its trains stood parked half the time.
+ */
 function lineTick() {
-  const busy = new Set();
+  const busy = new Set(), road = new Set(), trains = [];
   for (const u of S.bots) {
-    if (u.dead || !u.task || u.task.type !== 'haul' || !lineCarrier(u)) continue;
-    busy.add(u.task.src); busy.add(u.task.dst);
+    if (u.dead || !lineCarrier(u)) continue;
+    if (BOTS[u.type].rail) { trains.push(u); continue; }
+    if (!u.task || u.task.type !== 'haul') continue;
+    for (const id of [u.task.src, u.task.dst]) {
+      const b = getE(id);
+      if (lineEnd(b)) (BDEFS[b.type].station ? road : busy).add(id);
+    }
   }
-  for (const id of busy) { const b = getE(id); if (lineEnd(b)) lineRoll(b).w[0]++; }
+  for (const id of busy) lineRoll(getE(id)).w[0]++;
+  for (const id of road) { const L = lineRoll(getE(id)); if (!L.v) L.v = new Array(LINE.mins).fill(0); L.v[0]++; }
+  if (trains.length) for (const b of S.buildings) {
+    if (!lineEnd(b) || !BDEFS[b.type].station) continue;
+    let c = 0, t = 0, sg = 0;
+    for (const u of trains) if (u.owner === b.owner && trainAt(u, b)) { c++; if (u.task) { t++; if (u.rwaitT > 0) sg++; } }
+    if (!c) continue;
+    const L = lineRoll(b);
+    if (!L.c) { L.c = new Array(LINE.mins).fill(0); L.t = new Array(LINE.mins).fill(0); L.s = new Array(LINE.mins).fill(0); }
+    L.c[0] += c; L.t[0] += t; L.s[0] += sg;
+  }
   // Waiting: a store short of a good it keeps, with none of it on the way (once it has a record, or anything to keep).
   for (const b of S.buildings) {
     if (!lineEnd(b) || (!b.ln && !keepOf(b))) continue;
@@ -850,17 +888,23 @@ function lineTick() {
 }
 /**
  * b's traffic, for the panels: { perMin (goods a minute), busy (0–1: the share of the time a vehicle was at work on
- * it), wait (0–1: the share of the time it was short of a good it keeps with none on the way), secs (the stretch it
- * covers) } or null with none recorded. Reads only.
+ * it; at a Rail Station, the share of its line's Freight Trains' time they were at work, red signals left out), sig
+ * (0–1, a Rail Station: the share they stood at a red signal on a run), road (0–1, a Rail Station: the share of the time
+ * a truck or Tanker was at work on it), wait (0–1: the share of the time it was short of a good it keeps with none on the
+ * way), secs (the stretch it covers) } or null with none recorded. Reads only.
  */
 function lineStats(b) {
   const L = b && b.ln;
   if (!L) return null;
   const d = Math.max(0, Math.floor(S.time / 60) - L.m);
-  let g = 0, w = 0, q = 0, x = 0;
-  for (let i = 0; i + d < LINE.mins; i++) { g += L.g[i] || 0; w += L.w[i] || 0; q += L.q[i] || 0; x += (L.x && L.x[i]) || 0; }
+  let g = 0, w = 0, q = 0, x = 0, v = 0, c = 0, t = 0, sg = 0;
+  for (let i = 0; i + d < LINE.mins; i++) {
+    g += L.g[i] || 0; w += L.w[i] || 0; q += L.q[i] || 0; x += (L.x && L.x[i]) || 0; v += (L.v && L.v[i]) || 0;
+    if (L.c) { c += L.c[i] || 0; t += L.t[i] || 0; sg += L.s[i] || 0; }
+  }
   const secs = Math.max(1, Math.min(S.time - L.t0, (LINE.mins - 1) * 60 + (S.time % 60)));
-  return { perMin: (g * 60) / secs, busy: Math.min(1, w / secs), wait: Math.min(1, q / secs), boxed: g ? Math.min(1, x / g) : 0, secs };
+  const busy = L.c ? (c ? (t - sg) / c : 0) : w / secs; // (a station's trains, or an older record's any vehicle)
+  return { perMin: (g * 60) / secs, busy: Math.min(1, busy), sig: c ? Math.min(1, sg / c) : 0, road: Math.min(1, v / secs), wait: Math.min(1, q / secs), boxed: g ? Math.min(1, x / g) : 0, secs };
 }
 
 /* ------------------------------------------------------------------ rail logistics */
@@ -916,6 +960,26 @@ function stationLinks(b) {
 function convLinked(c) {
   const s = stationBeside(c);
   return !!(s && (onHomeNet(s) || s.home) && stationLinks(s).some((l) => l.c === c));
+}
+
+/**
+ * The Rail Station whose hose takes building c's Crude or Fuel (STATION_PIPE), or null: on a line a Tank Car serves
+ * (TRAIN_CARS), a station takes the liquid output of a maker of its owner up to STATION_PIPE tiles off, as its conveyor
+ * takes a touching one's. An Oil Pump stands on its seep, often a tile short of where a station fits, and the nearest
+ * idle Tanker could be 58 tiles away for a two-tile hop (Dec 6 2026). The nearest such station (lowest id on a tie).
+ */
+function pipeStation(c) {
+  const def = BDEFS[c.type];
+  if (!c.built || def.store || !def.out || c.piped || c.pipedFuel || !Object.keys(def.out).some(isLiquid)) return null; // (a pipeline takes it: updatePipes)
+  let best = null, bd = Infinity;
+  for (let j = c.y - STATION_PIPE; j <= c.y + STATION_PIPE; j++) for (let i = c.x - STATION_PIPE; i <= c.x + STATION_PIPE; i++) {
+    if (!inMap(i, j) || !S.bAt[tIdx(i, j)]) continue;
+    const s = getE(S.bAt[tIdx(i, j)]);
+    if (!s || s.dead || s.owner !== c.owner || !s.built || !BDEFS[s.type].station || BDEFS[s.type].terminal || !tankLine(s)) continue;
+    const d = dist2(s.x, s.y, c.x, c.y);
+    if (d < bd || (d === bd && s.id < best.id)) { bd = d; best = s; }
+  }
+  return best;
 }
 
 /** The Rail Station touching building c (its conveyor can hand it goods), or null. */
@@ -1097,6 +1161,17 @@ function stationStep(b, dt) {
   if (b.feedT > 0) return;
   b.feedT = STATION_FEED;
   const links = stationLinks(b);
+  // (Its hose: the Crude or Fuel of a maker near it but not touching it, on a line a Tank Car serves: pipeStation.)
+  const hosed = [];
+  if (BDEFS[b.type].station && tankLine(b)) for (let j = b.y - STATION_PIPE; j <= b.y + STATION_PIPE; j++) for (let i = b.x - STATION_PIPE; i <= b.x + STATION_PIPE; i++) {
+    const c = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
+    if (c && !hosed.includes(c) && !links.some((l) => l.c === c) && pipeStation(c) === b) hosed.push(c);
+  }
+  for (const c of hosed) for (const g in BDEFS[c.type].out) {
+    if (!isLiquid(g) || supplyOf(c, g) < 1 || !storeTakes(b, g)) continue;
+    bump(c.stock, g, -1); bump(b.stock, g, 1); (b.sfed = b.sfed || {})[c.id] = { t: S.time, g, out: true };
+    break;
+  }
   if (!links.length && !b.magRelay) return;
   const keep = keepOf(b) || {};
   const mark = (c, g, out) => { (b.sfed = b.sfed || {})[c.id] = { t: S.time, g, out }; };
@@ -2991,7 +3066,11 @@ function dispatch(p) {
       // Terminal on the line gets its contract's lot the same way, a worthwhile load at a time.)
       if (trains && BDEFS[r.b.type].station && (!isLiquid(r.g) || tankLine(r.b))) {
         const L = getE(P.lander), dh = (s) => (L ? dist2(s.x, s.y, L.x, L.y) : 0);
-        const railHas = (s, g) => Math.floor(dh(s) < dh(r.b) ? supplyOf(s, g) : keepSupply(s, g));
+        // (What a station stocks automatically comes only from one nearer the Command Base: goods go out along the line, never
+        // back in from a farther one. A station just built or moved has no stock list for a moment, so all it held counted
+        // as spare and trains carried its Ammo and Warheads back up the line.)
+        const auto = (g) => ((r.b.auto && r.b.auto[g]) || 0) > ((r.b.keep && r.b.keep[g]) || 0);
+        const railHas = (s, g) => Math.floor(dh(s) < dh(r.b) ? supplyOf(s, g) : auto(g) ? 0 : keepSupply(s, g));
         const k = keepOf(r.b) || {}, term = BDEFS[r.b.type].terminal, cap = BOTS.freight.carry + (tech(p, 'cargo') ? 8 : 0);
         // What one trip from station s would bring, and whether it's worth sending.
         const loadFrom = (s) => {
@@ -3209,6 +3288,7 @@ function dispatch(p) {
     for (const g in def.out) {
       if (!idle.length) return;
       if (conv && !isLiquid(g) && storeTakes(conv, g)) continue;
+      if (isLiquid(g)) { const ps = conv && tankLine(conv) ? conv : pipeStation(b); if (ps && storeTakes(ps, g)) continue; } // (a station's conveyor or hose takes Crude and Fuel on a line a Tank Car serves)
       // (What the factories it feeds by conveyor still need stays for the conveyor: see feedHold.)
       const has = supplyOf(b, g), avail = has >= 1 ? has - feedHold(b, g) : has;
       if (avail >= 2 || (avail >= 1 && !b.staff)) {
@@ -4886,6 +4966,7 @@ function completeBuilding(b) {
   if (isMe(b.owner)) sfx('complete');
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
   if (b.moveFrom) finishMove(b);
+  if (((def.station && !def.terminal) || def.mast || def.magterm) && S.players[b.owner]) S.players[b.owner].railT = undefined; // (a station built or moved: its line's stock is planned at once, so its goods don't look spare: railPlan)
   if (def.port && b.ferryTo) ferryChanged(); // a ferry line set while it was going up starts now: the two shores join
   if (def.mil || civClaims(b)) computeTerritory(); // its land: a wide ring, or a little round it
 }

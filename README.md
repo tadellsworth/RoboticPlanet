@@ -1914,9 +1914,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`goToAlert`: camera there, the panel of your building there open); so are Messages' Go and J.
   - *Line traffic* (`b.ln`, `LINE`, `lineNote` in `doHaul`, `lineTick` once a second, `lineStats`): each Rail Station and
     Depot counts goods unloaded or loaded there by a Freight Train, Road Train, Freight Truck or Tanker, a minute at a
-    time over 5 minutes, the seconds one was on a trip to or from it, and the seconds the store waited (short of a good it
-    keeps, `needsOf`'s keep entries, with none on the way); shown in its panel (`lineText`) and the
-    Economy panel's **Lines** tab (`ecLinesHTML`).
+    time over 5 minutes, and the seconds the store waited (short of a good it keeps, `needsOf`'s keep entries, with none
+    on the way). A Depot counts the seconds a vehicle was on a trip to or from it (`L.w`, `busy`). A Rail Station counts
+    its line's Freight Trains (Dec 6 2026; before, any vehicle's trip counted, and the owner's front station read 100%
+    busy from Tankers while its trains stood parked half the time): each second the trains that can reach it (`L.c`),
+    those with a task (`L.t`) and those of them at a red signal (`u.rwaitT`, `L.s`), so `busy` is the share of the
+    trains' time at work less red signals and `sig` the share at red; a truck's or Tanker's trip there counts apart
+    (`L.v`, `road`). The arrays are made the first time (an older record keeps `L.w`, read as before until it rolls out).
+    Shown in its panel (`lineText`: "another Freight Train would carry more" at 85% busy, "a passing loop or double track"
+    at 25% at red) and the Economy panel's **Lines** tab (`ecLinesHTML`: trains busy, at red, trucks).
   - *The rival* (`aiLogistics`): while it has Ammo to spare (`AI_AMMO_RICH`: 30 or more held, until under 12;
     `P.ammoRich`, hashed) its Keeps keep 16 Ammo and its Bunkers 6, and the orders go again once it is short (set from
     its first Ammo Plant on, they lost a Settler rival on Standard 21 a won game); no order on a Fuel Tank (20 Crude was tried:
@@ -2016,9 +2022,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `u.bx`). A line with a tank train (`tankLine`, per tick `carsNow`) stocks Crude and Fuel like any good: `railPlan`
     keeps them at the far station for the buildings it serves and at the home station for it; `dispatch` sends a tank
     train (`take(…, 'tank')`) with the liquid and the station's other wants, or adds the liquid to a dry run; spare Crude
-    and Fuel go home (`trunkRuns`, `trainBackhaul`), and Tankers leave those runs to the train. On such a line Fuel
-    Stations and Generators touching a station are joined by conveyor (`stationLinks`) and the conveyors pass liquids
-    (`stationStep`). A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
+    and Fuel go home (`trunkRuns`, `trainBackhaul`), and Tankers leave those runs to the train (`lineTakesHome`: a
+    Tanker's `backhaul` too). On such a line Fuel Stations and Generators touching a station are joined by conveyor
+    (`stationLinks`) and the conveyors pass liquids (`stationStep`), and a station's **hose** takes the Crude or Fuel of
+    a maker (an Oil Pump, a Bio Farm) up to `STATION_PIPE` (2) tiles off (`pipeStation`: the nearest such station, the
+    lowest id on a tie; `stationStep` a unit a second, as the conveyor; the output step sends no Tanker for it, nor for
+    a touching maker's). On the owner's Long haul save (minute 70, 8 minutes on) its 3 Tankers spent 97% of their time
+    on the road, half of it empty, hopping 2 tiles from a pump to the far station from up to 58 tiles away; with the
+    hose 36%. A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
     (`killBot`): `fuelBlast` `BLAST.tankcar` (0.9 + 1.1 × how full; 6 to robots, 4 to buildings), its goods still spill;
     a loaded Tank Car in another blast goes up after (`blowAt`). `P.stats.tankMoved`.
   - *The Troop Car* (`seats` 24, army robots that walk and Workers: `trainRider`). `railRideOffer(owner, us, tx, ty, gid,
@@ -2116,7 +2127,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   without trucks). Trucks leave those loads to a Road Train that can get there (`roadTrainFor`): trunk loads build up
   to `TRAIN_MIN_LOAD`, and a supply order of twice that or more waits for a train load until the Depot is down to a
   third. **Backhauls** (`backhaul`): a truck or Road Train that delivers to far storage takes home what's waiting there
-  (the trunk-run goods) instead of driving back empty. Measured on a 30-tile asphalt run with 2 trucks and a Road Train:
+  (the trunk-run goods) instead of driving back empty, except from far storage whose line takes them home
+  (`lineTakesHome`, the same rule `trunkRuns` follows: a far Rail Station a Freight Train has served in the last 30 s,
+  for Crude and Fuel only with a Tank Car on the line; a far Mooring Mast an Airship serves; a far Maglev Terminal with
+  pods). Before Dec 6 2026 a backhaul didn't ask: every truck or Tanker that dropped off at a far station drove its spare
+  home by road before a train load built up; on the owner's Long haul save, 8 minutes on, 19 loads went home along the
+  track by road (3030 vehicle-tiles of long trips) and rail carried 19.4 goods a minute, against none, 1354 and 28–30. Measured on a 30-tile asphalt run with 2 trucks and a Road Train:
   missed supply at the far Depot fell from 63 to 11 uses in 10 minutes; trucks alone brought home 178 goods instead of 24. On plain road a Road Train runs at `TRAIN_ROAD` (35%); it takes corners slowly, holds `TRAIN_LEN` of
   queue behind it and wears the road by `WEAR_TRAIN`.
   On a straight asphalt trunk road one Road Train moves 1.5–1.75× what two trucks do; on plain road about the same or less.
@@ -2691,22 +2707,29 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Trains (56 goods) take the dispatch role `'rail'`: trunk runs from a far station to the home station and supply orders
   between stations on one line, `RAIL_MIN_LOAD` (10) or more; `railRoute` plans along the track. Trains never need charging:
   they run off the track's power (`workerBattery` keeps a rail unit's `bat` at 100).
+  A station's request takes from a station nearer the Command Base what it holds (`supplyOf`), and from a farther one
+  only what that keeps beyond its own list (`keepSupply`), and nothing at all for what it stocks automatically (`auto`
+  above its supply order, in `dispatch`'s `railHas`): goods go out along the line, never back in to stock another.
+  A station (or Mast or Terminal) finishing, built or moved, clears `P.railT` (`completeBuilding`) so `railPlan` runs at
+  once. Before Dec 6 2026 a station just moved had no list for up to 2 s, all it held counted as spare, and on the
+  owner's save six trains carried the Ammo and Warheads of the moved front station back up the line.
 - **Electrified track** (drawing only, `js/render.js`; ART_GUIDE.md, "Electrified track"): overhead catenary over a lit
   guideway. Baked with the ground over the rail art (`drawTrackPower`, the centre line from `railCentre`/`railPowerSegs`:
   straight, curves, tees, crosses, a buffer's end, stopping at a level crossing's road; on a staircase of curves,
-  `railStair`, straight from edge to edge as `railGlide` runs the trains; on a Viaduct's deck too): a dark guideway with
-  polished running rails and a strip in the owner's colour, and the catenary's shadows and mast footings (`railMasts`: a
-  portal gantry every third tile of a straight, a single mast on curves, diagonals and buffers). At dusk and night the
-  strip, the guideway's edges, the masts' lamps and a Rail Station platform's feed are baked into the night glow map
-  (`railGlowTile`, in `glowTiles`, laid on by `drawBiomeGlow`). Every frame, for the 16×16 chunks in view only (paths
-  kept per chunk by `railPowerChunk` until the track, roads, stations or Signals change, checked every few seconds
-  against `railPowerSig` for owners, the Murmur's dark and platforms, which repaints the chunk: `redrawRegion`):
-  `drawRailPower` on the ground (light flowing in the strip, one cached path per phase, `RP_PHASES`; at night the strip
-  and edges crisp; each train's glow, the strip brightening ahead of it with chevrons, its pantograph's light; arcing at
-  the ends of track torn up by raiders, `railCutWatch`: a player's `railCut` count going up as the track goes), and
-  `drawCatenary` over the trains (gantries, masts, the contact wire and droppers, glowing at night; the wire lit over a
-  train and arcs at its pantograph). Signals are fed from the wire (a feeder and a light in the owner's colour at the
-  post's foot); planned track shows the guideway's edges and the wire dashed. Nothing of it is saved or read by the game.
+  `railStair`, straight from edge to edge on a gravel bed of its own as `railGlide` runs the trains, `railBand`; on a
+  Viaduct's deck too): a dark guideway with polished running rails and a strip in the owner's colour, and the catenary's
+  shadows and mast footings (`railMasts`: a portal gantry every third tile of a straight, a single mast on curves,
+  diagonals and buffers). At dusk and night the strip, the guideway's edges, the masts' lamps and a Rail Station
+  platform's feed are baked into the night glow map (`railGlowTile`, in `glowTiles`, laid on by `drawBiomeGlow`). Every
+  frame, for the 16×16 chunks in view only (paths kept per chunk by `railPowerChunk` until the track, roads, stations or
+  Signals change, checked every few seconds against `railPowerSig` for owners, the Murmur's dark and platforms, which
+  repaints the chunk: `redrawRegion`): `drawRailPower` on the ground (light flowing in the strip, one cached path per
+  phase, `RP_PHASES`; at night the strip and edges crisp; each train's glow, the strip brightening ahead of it with
+  chevrons, its pantograph's light; arcing at the ends of track torn up by raiders, `railCutWatch`: a player's `railCut`
+  count going up as the track goes), and `drawCatenary` over the trains (gantries, masts, the contact wire and droppers,
+  glowing at night; the wire lit over a train and arcs at its pantograph). Signals are fed from the wire (a feeder and a
+  light in the owner's colour at the post's foot); planned track shows the guideway's edges and the wire dashed. Nothing
+  of it is saved or read by the game.
 - **Rail signals, double track and level crossings** (`RAIL_SIG`, `SIGNAL_COST` in `js/defs.js`; `railBeside`,
   `railBlocks`, `railRoute` in `js/world.js`; `railTick`, `railScan`, `trainAhead`, `railJams`, `railRefuge`,
   `trainGiveWay`, `trainAside`, `railHits`, `railHit`, `toggleSignal` in `js/sim.js`; `ORDERS.railSignal`):
@@ -6429,6 +6452,20 @@ replaced; lowering the number releases them; one low on charge charges at the Fu
 mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't. The audit plays
 an AI-vs-AI game and reports each colony's sites `far` tiles out (20 by default): how many, and the wait from goods-in
 to finished.
+
+```bash
+node tools/rail-backhaul-test.js
+```
+
+Rail beside the road (about 10 s; the owner's Long haul save of Dec 6 2026): on a 65-tile line from a station by the
+Command Base to a far one, with a road beside it, a truck at the far station a train serves leaves its ore for the train
+and takes it home with no train on the line; played out, a truck brings the far station Cement and drives home empty
+while the ore, coming in a unit at a time, goes home by train; a Tanker there leaves its Crude for a Tank Car line only;
+on such a line an Oil Pump 2 tiles from the station hoses its Crude in with no Tanker sent (without one, a Tanker
+comes); a station just moved with Alloy for the Ammo Plant beside it and no stock list yet gives none to the stations
+stocking Alloy nearer home, and a station that finishes plans its line at once; trucks to a station with its train
+parked read as trucks at work, not as its trains busy; a game saved mid-way plays on to its twin's hash, and a save
+with older line records loads.
 
 ```bash
 node tools/troop-carrier-test.js
