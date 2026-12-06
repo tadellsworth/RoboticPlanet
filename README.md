@@ -3490,7 +3490,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   sent home at once (`callBack`: repair first if it badly needs it, else `goGarrison`), marching (`u.march`), and
   leaves crates be for `RECALL_NO_LOOT` (60) s (`u.noLoot`, see `lootNear`); one already carrying a crate brings it
   in, marching. (A rival's recalled warbots just drop what they were doing, as before.) Under a finger
-  Recall all asks for a second tap within 3 seconds (`recallAllTap`: the button says how many come home).
+  Recall all asks for a second tap within 3 seconds (`recallAllTap`: the button says how many come home). With warbots
+  selected, **C** calls back only those (`recallKey` → the `recallBots` order → `recallBots` in sim.js, the same
+  per-unit recall as Recall all; Army Group members pause their group, `agManual`); a single warbot's panel has **Call
+  back this warbot** (C) while it's in the field. With nothing selected, C is Recall all.
 - **Army Groups** (`S.agroups`, the Army Groups section of `js/sim.js`; orders `agNew`, `agAdd`, `agLeave`, `agName`,
   `agSize`, `agPrio`, `agHome`, `agOrder`, `agResume`, `agDisband`; cards and panel at the end of `js/ui.js`): up to
   `AGROUP.max` (6) standing armies a person, each `{ id, owner, n (badge 1-6, colour AGROUP.colors), name, home ({ b } an

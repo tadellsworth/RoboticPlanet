@@ -684,6 +684,12 @@ const ORDERS = {
   },
   recallRally(p, rid) { const r = rallyById(rid); return r && r.owner === p ? recallRally(rid) : 0; },
   recallAll(p) { return recallAll(p); },
+  /** Call back just these warbots of player p (C with them selected): home to their posts, marching; how many went. */
+  recallBots(p, ids) {
+    const us = (Array.isArray(ids) ? ids : []).slice(0, 400).map((id) => ownU(p, id)).filter((u) => u && isArmy(u));
+    agManual(p, us);
+    return recallBots(p, us);
+  },
   /** Robots (a list of ids, or one) sent to the nearest Bot Foundry to be recycled: how many went, or why none could. */
   recycle(p, ids) { const us = ownIds(p, Array.isArray(ids) ? ids : [ids]); for (const id of us) { const u = getE(id); delete u.grp; delete u.grpNew; delete u.grpGo; } return orderRecycle(p, us); },
   /** Robot `id` kept after all: its trip to be recycled is called off. True if it was on one. */
