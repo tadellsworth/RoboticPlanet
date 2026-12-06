@@ -5,14 +5,16 @@
 // - Its economy runs at the rival's level rate (TURTLER_RATE=level, the default: the computer's economy code standing in
 //   for a person's, which wastes less), or a human's plain rate and opening stock (TURTLER_RATE=human). No other help.
 // - It never strikes first: no raids, no marches, no attacks on forts, no Outposts pushed toward the rival. It does
-//   answer: raids on its land, guns over its buildings, Howitzers shelling it, an army parked at its gates (the
-//   computer's own aiCounterRaid, aiClearGuns, aiSiege, aiSally, home guard).
+//   answer: raids on its land, guns over its buildings, an army parked at its gates (the computer's own aiCounterRaid,
+//   aiClearGuns, aiSally, home guard).
 // - Layered guns at the way the rival comes: on top of the Warden's turrets, walls and Keeps, Mortar Pits, Bunkers and
 //   Minigun Nests by its fort nearest the rival and by its Command Base, aimed along that way (TURTLER.guns, by minute).
 // - From 12 minutes it masses (its army target lifted to TURTLER.mass); from 16 it pushes with everything: once its army is TURTLER.push
 //   strong and well ahead of the rival's (or very big, or late), it storms the rival's Command Base with all it can
-//   gather, Bulwarks, Torches and Howitzers with it (the computer's own storm: aiStage, aiStorm, the guns first). A push
-//   that is beaten comes home and it masses again.
+//   gather, Bulwarks and Torches with it (the computer's own storm: aiStage, aiStorm, the guns first). A push that is
+//   beaten comes home and it masses again. (Howitzers are switched off for everyone, BOTS_OFF: neither side has any.)
+// - The turtler runs the same AI code as the rival: a change to the rival's economy or defence that should not be the
+//   turtler's too (it stands in for a person) is kept off for colony 1 here, as aiRaid and aiMarch are below.
 // Per game it prints one JSON line: the winner and minutes; the rival's attacks (size, kind, what they hit, what they
 // lost and what they killed in 3 minutes, and whether they broke in: a gun, fort or a building by the turtler's
 // Command Base taken); the turtler's pushes (size, what the rival had there to meet it, guns it lost, how it ended);
