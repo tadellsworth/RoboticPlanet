@@ -1379,7 +1379,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     or down the step, when no enemy gun covers it and no armed enemy is within `RAMP_MEND.foe`, for `RAMP_MEND.give` s;
     Commander and Warlord (`AI_UNRAMP`) break the Ramp `cross`+ of `army`+ enemy warbots near its base are routed over
     (their `u.path`), within `home` tiles of its base, not in a foe's land, no enemy within `clear`, with its Grader
-    (ordered at its Foundry when it has none and the parts: `aiOrderGrader`), the site under fire and an escort of up to
+    (only one it already has: it orders none for this, the owner's call of Dec 6 2026), the site under fire and an escort of up to
     `escort` (`sendToRally`); one at a time (`P.unramp`, hashed), called off after `give` s unbegun. Tests:
     `node tools/break-ramp-test.js`.
 - **Terraforming, stage 2: soil, plants and water** (Nov 2026; `SOIL`, `GROVE`, `IRR`, `SHIFT` in `js/defs.js`; the rules

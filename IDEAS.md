@@ -55,6 +55,9 @@ exactly as on main, since nothing else in them changes):
   goes). Looser conditions (Ramps further from home, or behind an army already past them) would make it bite more often
   but send a 12-hp Grader into the fight; left modest, as asked. A rival that orders a Grader and finds no sortie keeps
   it idle (3 rounds of parts).
+- *The owner's calls (Dec 6 2026)*: keep the sortie as modest as it is; and the rival **orders no Grader** for it, only
+  uses one it already has (`aiOrderGrader` removed), so the two games above that changed only by an idle Grader play as
+  on main again.
 
 ## The rival's economy on the big bench, Dec 6 2026 (bench shipped; the economy changes tried, not shipped)
 

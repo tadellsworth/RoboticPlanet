@@ -8382,16 +8382,6 @@ function aiRampMend(p) {
   });
   if (!P.rampLost.length) delete P.rampLost;
 }
-/** Rival p's Bot Foundry makes a Grader, if it has none on order and the Alloy and Chips for one. */
-function aiOrderGrader(p) {
-  if (botBanned(p, 'grader')) return;
-  const f = S.buildings.find((b) => !b.dead && b.owner === p && b.built && b.type === 'foundry');
-  if (!f || (f.orders && f.orders.grader > 0)) return;
-  const have = playerGoods(p), parts = BOTS.grader.parts;
-  for (const g in BDEFS.foundry.inp) if ((have[g] || 0) < BDEFS.foundry.inp[g] * parts) return;
-  f.orders = f.orders || {};
-  f.orders.grader = 1;
-}
 function aiRampBreak(p, lander) {
   const P = S.players[p], A = AI_UNRAMP;
   if (S.time < A.from || S.time < (P.unrampT || 0)) return;
@@ -8425,7 +8415,7 @@ function aiRampBreak(p, lander) {
     best = t; bs = c;
   }
   if (best < 0) return;
-  if (!S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].grader)) { aiOrderGrader(p); return; }
+  if (!S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].grader)) return; // (only a Grader it already has: none is ordered for this, owner Dec 6 2026)
   // Its escort waits on the near side of the Ramp, the side its base is on.
   const z = S.zone[tIdx(lander.x, lander.y)];
   const side = tfSides(best).filter((u) => walkable(u) && S.terrain[u] === T_GROUND && S.zone[u] === z && !S.bAt[u])
