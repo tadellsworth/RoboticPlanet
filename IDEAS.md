@@ -7,6 +7,24 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Game recordings to make the rival smarter (owner's idea, Dec 6 2026: saved for later, not started)
+
+Record human games, anonymously and opt-in, to compile data and tune the computer rivals.
+- **Recording:** the sim is deterministic lockstep, so a game is its seed, settings, game version and the order log
+  with timestamps (about 20-100 KB an hour, far smaller than a save), plus a summary (winner, length, difficulty).
+  Replaying the orders on the same version rebuilds the game exactly. Step 1 is recording plus a **Watch replay**
+  button: useful at once, and the owner can send a replay instead of a save.
+- **Upload (step 2):** a one-time opt-in prompt ("Share anonymous game data to help improve the computer players?") and
+  a setting to turn it off; no name, account or email, only a random install id made on the player's machine; the
+  server keeps no IP addresses; sent through the existing Cloudflare relay (as the feedback button) into cheap storage.
+  A short privacy note next to the setting.
+- **Versions:** each recording carries its game version, and the analysis replays it on that version's code.
+- **Use:** the rival is hand-written rules, so "training" means tuning them: replay the rival's losses and pull out
+  where its warbots die, what it loses first, human openings and push timings (the owner's-save analyses, automated);
+  turn common winning human plays into scripted bench opponents (e.g. the owner's sealed mid-map line); tune attack
+  size, retreat and worker counts against recorded openings; later perhaps learn build orders from the best games.
+- **Open:** worth it only with dozens of games; until then the owner's own games are the data.
+
 ## Rail beside the road: fixes from the owner's Long haul save, Dec 6 2026 (built; calls made, open questions)
 
 **What was built** (measured on the owner's save, minute 70, 8 minutes on with the owner idle): a truck's or Tanker's
