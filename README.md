@@ -1359,9 +1359,29 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `terrainChanged` redoes the zones, territory, the sea (`seaNet`, `shoreDist`), road and plan versions and the minimap;
   robots on the tile step off (ships to water: `moveOff`), routes over it are dropped. The tiles changed are kept in
   `S.tfTiles` (1 or 2, see above) and hashed (`hashState`: their terrain, level and ramp; with each site's job), so a game with none hashes
-  as before. Rivals don't terraform yet. Later stages (IDEAS.md): blasting cliffs, landslides, flooding. The mission
-  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows and Dig channel. Stage 2 adds the Grader's Spread
+  as before. Rivals don't terraform yet (but they break and mend Ramps: below). Later stages (IDEAS.md): blasting cliffs, landslides, flooding. The mission
+  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel and Break Ramp. Stage 2 adds the Grader's Spread
   soil (O) and Reclaim (E): see the next entry.
+  - **Break Ramp** (Dec 2026; tool `unramp`, key **Y**: `rampBreakJob`, `rampBreak`, `rampBreakAt` in `js/sim.js`;
+    `aiRamps`, `aiRampMend`, `aiRampBreak` in `js/ai.js`). A Grader digs a Ramp out (a map's or one built in Paths;
+    the player's own anywhere, a foe's in its land too) in `TERRA.time` (24) s for `TERRA.dug` (2) Stone, nothing paid:
+    `S.ramp[t] = 0`, the tile into `S.tfTiles` (so the hash and the save cover it), the road on it (a built Ramp is road,
+    `wreckRoad`) and a foe's track on it (`wreckRail`) torn up, then `terrainChanged` (zones, territory, seas, `roadVer`,
+    `planVer`) and `railVer`; robots on it step off, routes over it are dropped. The job is an Earthworks site with
+    `b.tf.k 'unramp'` kept **off the building layer** (`S.bAt` stays 0, and `deserializeGame` leaves it so; found by
+    `rampBreakAt`, and by a tap: `buildingAtTap`): a plan must not close the Ramp before it's dug out (no remote
+    removal), nor be lost to the foe's land it stands in (`computeTerritory` skips it). On a foe's Ramp the site is set to
+    Work under fire (`b.uf`). Refused: no Ramp, one planned already, an ally's, your own track or planned track over it
+    (take it up first), a building on it, a Trade Post's ground, neutral sites, and where no robot of yours can get
+    beside it. Drawn as a slope snapped in two (`tfPlanTile`, `TF_COL.unramp`), the work as Lower's cut. Rivals:
+    `P.rampLost` ({ t, after, until }, hashed) lists Ramps dug out that a rival builds again (its own, one in its land or
+    within `RAMP_MEND.near` of its buildings, one it broke itself after `RAMP_MEND.after` s), on the tile or the one up
+    or down the step, when no enemy gun covers it and no armed enemy is within `RAMP_MEND.foe`, for `RAMP_MEND.give` s;
+    Commander and Warlord (`AI_UNRAMP`) break the Ramp `cross`+ of `army`+ enemy warbots near its base are routed over
+    (their `u.path`), within `home` tiles of its base, not in a foe's land, no enemy within `clear`, with its Grader
+    (ordered at its Foundry when it has none and the parts: `aiOrderGrader`), the site under fire and an escort of up to
+    `escort` (`sendToRally`); one at a time (`P.unramp`, hashed), called off after `give` s unbegun. Tests:
+    `node tools/break-ramp-test.js`.
 - **Terraforming, stage 2: soil, plants and water** (Nov 2026; `SOIL`, `GROVE`, `IRR`, `SHIFT` in `js/defs.js`; the rules
   in the stage 2 block of `js/sim.js`: `updateComposter`, `soilAdd`, the Nursery's Agribot in `doStaff` (`groveNode`,
   `grovePlant`), `t2Groves`, `groveSlow`, `groveBurn`, `t2Water`, `t2Shift`, `t2Earthwork`; the cards, panels, rings and

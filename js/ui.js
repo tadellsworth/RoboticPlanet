@@ -2650,7 +2650,7 @@ const BUILD_KEYS = {
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
   // and stage 3's: the Seam drIll (I), the Seed Mast (G, for Grow: S pans), the Thermal Plant (T); stage 4's: the Earth banK (K),
   // the Fire Trench (X, as Walls), Dragon's Teeth (Z), caVe in (V), the slUice (U) and the Sap Head (Q).
-  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u', saphead: 'q' },
+  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u', saphead: 'q' },
 };
 const BUILD_TAB_KEYS = { gather: '1', make: '2', move: '3', defend: '4', mega: '5', terra: '6' };
 /**
@@ -6683,6 +6683,7 @@ function viaductTap(i, j) {
 
 function buildingAtTap(i, j, wx, wy) {
   let at = inMap(i, j) && S.bAt[tIdx(i, j)] ? getE(S.bAt[tIdx(i, j)]) : null;
+  if (!at && inMap(i, j)) at = rampBreakAt(tIdx(i, j)); // (a Break Ramp plan: off the building layer)
   if (!at) for (const b of S.buildings) {
     if (!b.dead && b.type === 'lander' && dist2(b.x + 0.5, b.y + 0.5, wx, wy) < 1.1) { at = b; break; }
   }

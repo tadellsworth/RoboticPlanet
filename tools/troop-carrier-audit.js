@@ -56,7 +56,7 @@ const game = new Function('sfx', source + `
       }
     }
     const cols = S.players.filter((P) => !isWild(P.id));
-    return { shape, seed, size, rough, difficulty, winner: S.winner < 0 ? null : S.winner + 1, time: r1(S.time / 60),
+    return { shape, seed, size, rough, difficulty, winner: S.winner < 0 ? null : S.winner + 1, time: r1(S.time / 60), ramps: S.players.map((P) => ({ sorties: P.stats.unramp || 0, broke: P.stats.tfunramp || 0, lost: P.stats.rampLost || 0, mend: P.stats.rampMend || 0, graders: (P.madeBots && P.madeBots.grader) || 0 })),
       troop: cols.map((P) => ({ p: P.id + 1, built: (P.madeBots && P.madeBots.carrier) || 0, rides: P.stats.rides || 0, rode: P.stats.rode || 0, short: P.stats.tcShort || 0, lost: P.stats.tcLost || 0, ridersLost: P.stats.tcRiders || 0 })),
       // (Train cars, TRAIN_CARS: cars fitted, Troop Car rides and who rode, Crude and Fuel moved by Tank Car.)
       cars: cols.map((P) => { const ts = S.bots.filter((u) => !u.dead && u.owner === P.id && BOTS[u.type].rail); const st = P.stats;

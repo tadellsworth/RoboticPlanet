@@ -20,6 +20,7 @@ const TF_TOOLS_UI = {
   flatten: { card: 'An area to one level.', key: 'f', name: 'Flatten', glyph: '▬', how: 'Drag a rectangle: every tile in it goes to the level of the tile you started on.' },
   fill: { card: 'Water beside land to land.', key: 'h', name: 'Fill shallows', glyph: '◢', how: `Water beside land becomes land, up to ${TERRA.reach} tiles from the original shore. Drag out from the shore for a land bridge.` },
   dig: { card: 'Land beside water to water.', key: 'c', name: 'Dig channel', glyph: '≈', how: 'Land beside water becomes water: moats, canals for ships, and irrigation ditches a Water Pump fills. Drag in from the shore.' },
+  unramp: { card: 'A Ramp, yours or a foe\'s, dug out.', key: 'y', name: 'Break Ramp', glyph: '⟋', how: `Mark a Ramp, yours or an enemy's (in their land too): a Grader drives there and digs it out in about ${TERRA.time} s (${TERRA.dug} Stone out), and the cliff is a wall again. The road on it goes with it, and an enemy's track; take up your own track first. On an enemy's Ramp the Grader works under fire: escort it.` },
   // Stage 2 (SOIL): the Grader's soil jobs.
   soil: { card: 'Barren ground richer.', key: 'o', name: 'Spread soil', glyph: '▦', how: `Spread humus over a tile: it grows a step richer (barren, improving, rich). ${SOIL.spread.fiber} Fiber and ${SOIL.spread.stone} Stone a tile. Drag over tiles.` },
   reclaim: { card: 'Craters and scorch to ground.', key: 'e', name: 'Reclaim', glyph: '✚', how: 'Clear a crater, scorched or burned ground, or a grove back to usable ground. Drag over tiles.' },
@@ -31,9 +32,9 @@ function tfCards() {
   const n = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].grader).length;
   return TF_TOOLS.map((k) => {
     const T = TF_TOOLS_UI[k];
-    return `<button class="bcard tf-card" data-tf="${k}" data-g="terra" title="${T.name}"><kbd data-tab="${BUILD_TAB_KEYS.terra}" data-key="${T.key.toUpperCase()}">${T.key.toUpperCase()}</kbd>` +
+    return `<button class="bcard tf-card" data-tf="${k}" data-g="terra" title="${T.name}: ${T.how.replace(/"/g, '&quot;')}"><kbd data-tab="${BUILD_TAB_KEYS.terra}" data-key="${T.key.toUpperCase()}">${T.key.toUpperCase()}</kbd>` +
       `<div class="tf-glyph tf-${k}" aria-hidden="true">${T.glyph}</div><div class="bname">${T.name}</div><div class="bhave">${T.card}</div></button>`;
-  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, nor under buildings, roads, track, pipes or resources.</p>`;
+  }).join('') + (typeof t2Cards === 'function' ? t2Cards() : '') + (typeof t3Cards === 'function' ? t3Cards() : '') + (typeof t4Cards === 'function' ? t4Cards() : '') + `<p class="tf-note" data-g="terra">${n ? `${n} Grader${n === 1 ? '' : 's'} to do the work.` : 'A <b>Grader</b> does the work: order one at the Bot Foundry.'} Not on a rival's land, nor under buildings, roads, track, pipes or resources (Break Ramp aside: any foe's Ramp).</p>`;
 }
 function tfBind(body) { for (const el of body.querySelectorAll('.bcard[data-tf]')) el.onclick = () => tfStart(el.dataset.tf); }
 
@@ -176,7 +177,7 @@ function tfKey(k) {
  */
 
 /** The jobs' tints and glyph colours (the canvas legend): raise warm, lower cool, flatten pale, fill and dig blue. */
-const TF_COL = { up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff' };
+const TF_COL = { unramp: '#ff8f6a', up: '#ffc46e', down: '#8fd8ff', flatten: '#ecf0f4', fill: '#78c8ff', dig: '#5fc8ff', soil: '#c8925a', clear: '#a6e08c', bank: '#d49a6a', trench: '#b9b2a6', teeth: '#e6e2da', ewfix: '#ffd166', cave: '#c8a8ff' };
 const TF_FRESH = 180; // (seconds of game time new ground takes to weather into the biome's)
 /** Fresh, turned soil for each biome (RGB): the Rust's red-brown earth, darker and browner in the forests and swamps. */
 const TF_SOIL = {
@@ -295,7 +296,7 @@ function tfInfo(b) {
     const side = b.tf.k === 'fill' ? tfSide(t, (u) => S.terrain[u] === T_GROUND) : b.tf.k === 'dig' ? tfSide(t, (u) => S.terrain[u] === T_WATER) : null;
     if (side) I.dir = [-side[0], -side[1]]; else if (b.tf.k === 'fill' || b.tf.k === 'dig') I.dir = [1, 0];
   }
-  if (b.tf.k === 'down' || b.tf.k === 'up' || b.tf.k === 'soil' || b.tf.k === 'clear') {
+  if (b.tf.k === 'down' || b.tf.k === 'up' || b.tf.k === 'soil' || b.tf.k === 'clear' || b.tf.k === 'unramp') {
     // A cut starts on the side its Grader works from and moves away from it (west to east until one is there).
     const g = tfGrader(b);
     if (g && g.task.phase !== 'go' && !I.locked) { const di = Math.sign(Math.round(b.x + 0.5 - g.x)), dj = Math.sign(Math.round(b.y + 0.5 - g.y)); if (di || dj) { I.dir = di ? [di, 0] : [0, dj]; I.locked = true; } }
@@ -385,7 +386,7 @@ function tfSiteGround(ctx, b, x, y, z, ox, oy, saver) {
   };
   const along = (a, c = 0.5) => (di ? [di > 0 ? x + a * z : x + z - a * z, y + c * z] : [x + c * z, dj > 0 ? y + a * z : y + z - a * z]);
   const heap = (kind, a, c, r, v) => { const [hx, hy] = along(a, c), img = tfHeap(kind, bio, v); ctx.drawImage(img, hx - r * z * 1.39, hy - r * z * 1.39, r * z * 2.78, r * z * 2.78); };
-  if (J.k === 'down') {
+  if (J.k === 'down' || J.k === 'unramp') { // (Break Ramp: the slope cut back the same way)
     if (k <= 0) return; // (planned, not started: the ground as it is)
     // Lower (and Flatten down): the cut opens from the Grader's side, its face moving across; a spoil heap grows
     // beside it. The pit's far walls lit, the near ones in shade (light from the upper left).
@@ -522,6 +523,11 @@ function tfPlanTile(ctx, x, y, z, k, prog, owed, mine, dir, work) {
     if (typeof t4Glyph === 'function' && t4Glyph(ctx, k, cx, cy, s, both)) { /* (stage 4: js/terraform4.js) */ } else if (k === 'up' || k === 'down') {
       const q = k === 'up' ? -1 : 1;
       for (const o of [-0.6, 0.6]) both([[cx - s, cy + o * s - q * s * 0.5], [cx, cy + o * s + q * s * 0.5], [cx + s, cy + o * s - q * s * 0.5]]);
+    } else if (k === 'unramp') { // (Break Ramp: a slope snapped in two, its upper part dropped back to a cliff edge)
+      both([[cx - s * 1.25, cy + s * 0.95], [cx - s * 0.25, cy + s * 0.2]]);
+      both([[cx + s * 0.05, cy - s * 0.25], [cx + s * 0.45, cy - s * 0.05], [cx + s * 0.45, cy - s * 0.95], [cx + s * 1.25, cy - s * 0.95]]);
+      both([[cx - s * 0.35, cy - s * 0.55], [cx - s * 0.05, cy - s * 0.85]]);
+      both([[cx - s * 0.05, cy + s * 0.55], [cx + s * 0.3, cy + s * 0.85]]);
     } else if (k === 'flatten') {
       for (const o of [-0.5, 0, 0.5]) both([[cx - s * 1.2, cy + o * s * 1.1], [cx + s * 1.2, cy + o * s * 1.1]]);
     } else if (k === 'fill') {
@@ -612,7 +618,7 @@ function tfDrawPlan(ctx, ox, oy, z, inView) {
     }
     const k = F.tool === 'flatten' ? 'flatten' : J.k, dir = J.k === 'dig' ? tfSide(t, (u) => tfWet(u, F.prev.plan) && u !== t) : null;
     tfPlanTile(ctx, x, y, z, k, 0, false, true, dir, false);
-    if (z >= 22 && J.k !== 'dig' && J.k !== 'soil' && J.k !== 'clear') { // (its new level, small in the corner)
+    if (z >= 22 && J.k !== 'dig' && J.k !== 'soil' && J.k !== 'clear' && J.k !== 'unramp') { // (its new level, small in the corner)
       ctx.font = `700 ${Math.max(9, z * 0.2)}px system-ui, sans-serif`;
       ctx.fillStyle = 'rgba(10,12,16,0.75)'; ctx.fillText(String(J.to), x + z * 0.8 + 1, y + z * 0.22 + 1);
       ctx.fillStyle = '#fff'; ctx.fillText(String(J.to), x + z * 0.8, y + z * 0.22);
@@ -681,7 +687,7 @@ function graderPose(u) {
   if (t && t.type === 'build' && t.phase !== 'go') {
     const s = getE(t.site), k = s && s.tf ? s.tf.k : 'up';
     if (s && s.progress > 0.86) return 'finishing';
-    return k === 'dig' || k === 'clear' ? 'cutting' : k === 'down' ? (s.tf.n > 1 ? 'pushing' : 'cutting') : k === 'soil' ? 'pushing' : 'filling';
+    return k === 'dig' || k === 'clear' || k === 'unramp' ? 'cutting' : k === 'down' ? (s.tf.n > 1 ? 'pushing' : 'cutting') : k === 'soil' ? 'pushing' : 'filling';
   }
   return u.path && u.pi < u.path.length ? 'driving' : 'idle';
 }

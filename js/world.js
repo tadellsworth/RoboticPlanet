@@ -4974,7 +4974,7 @@ function computeTerritory() {
   // (it stops working and crumbles, see cutOff) until its owner takes the land back. On no-one's ground,
   // or its owner's, it's fine.
   for (const b of S.buildings.slice()) {
-    if (b.dead || landFort(BDEFS[b.type]) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built)) continue; // (Arrival City holds its own ground)
+    if (b.dead || landFort(BDEFS[b.type]) || BDEFS[b.type].wild || (BDEFS[b.type].city && b.built) || rampBreakSite(b)) continue; // (Arrival City holds its own ground; a Break Ramp plan goes into a foe's land: rampBreakJob)
     const o = S.owner[tIdx(b.x, b.y)];
     let rival = o >= 0 && o !== b.owner;
     // A Viaduct can land in a rival's land (a bridgehead for an attack): it's only cut off once neither
@@ -7377,7 +7377,7 @@ function checkSave(o) {
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.top && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
@@ -7797,7 +7797,7 @@ function deserializeGame(json) {
     for (const b of S.buildings) {
       if (b.dead) continue; // (died this step, not yet swept out: kept in its place, but not on the map)
       S.byId.set(b.id, b);
-      S.bAt[tIdx(b.x, b.y)] = b.id;
+      if (!rampBreakSite(b)) S.bAt[tIdx(b.x, b.y)] = b.id; // (a Break Ramp site stands off the building layer: rampBreakJob)
       if (BDEFS[b.type].foot) footClaim(b); // (a megastructure: every tile of its square)
       if (BDEFS[b.type].long) { b.mdAxis = b.mdAxis === 'ns' ? 'ns' : 'ew'; const [i2, j2] = longTile(b.x, b.y, b.mdAxis); if (inMap(i2, j2)) S.bAt[tIdx(i2, j2)] = b.id; } // (a save from before the Mass Driver's two tiles: laid east)
       if (!exact && b.type === 'foundry' && !S.players[b.owner].ai) b.mode = 'off'; // older saves: build on order only

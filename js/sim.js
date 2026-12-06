@@ -4922,7 +4922,7 @@ function completeRamp(b) {
  * (fromStore); dug earth comes out as crates of Stone on the spot. Done, the site goes and the ground stays changed
  * (completeEarthwork): the areas, territory, the sea, the bake and the minimap follow (terrainChanged).
  */
-const TF_TOOLS = ['raise', 'lower', 'flatten', 'fill', 'dig', 'soil', 'reclaim', 'bank', 'trench', 'teeth', 'cave']; // (soil and reclaim: stage 2, SOIL; the last four: stage 4, EW and CAVE)
+const TF_TOOLS = ['raise', 'lower', 'flatten', 'fill', 'dig', 'unramp', 'soil', 'reclaim', 'bank', 'trench', 'teeth', 'cave']; // (unramp: Break Ramp, rampBreakJob; soil and reclaim: stage 2, SOIL; the last four: stage 4, EW and CAVE)
 /** Stage 4's jobs (t4Job, t4Earthwork): the three earthworks, their repair, and Cave in. */
 const T4_JOBS = new Set(['bank', 'trench', 'teeth', 'ewfix', 'cave']);
 
@@ -5004,6 +5004,7 @@ function tfWhere(owner, t, plan, ewOk) {
  * their new level, so a land bridge or a canal can be dragged out tile by tile).
  */
 function tfJob(owner, tool, t, target, plan) {
+  if (tool === 'unramp') return rampBreakJob(owner, t); // (Break Ramp: its own rules, any colony's Ramp)
   if (tool === 'bank' || tool === 'trench' || tool === 'teeth' || tool === 'cave') return t4Job(owner, tool, t, tfWhere(owner, t, plan, true)); // (stage 4: EW, CAVE)
   const where = tfWhere(owner, t, plan);
   if (where) return { why: where };
@@ -5076,6 +5077,8 @@ function tfPlace(owner, tool, list, target) {
   for (const [t, J] of plan) {
     const b = addBuilding(owner, 'earthwork', t % S.W, (t / S.W) | 0, false);
     b.tf = { k: J.k, to: J.to, n: J.n };
+    // (Break Ramp: off the building layer, so the Ramp stays open till it's dug out; on a foe's, a sortie: rampBreakJob)
+    if (J.k === 'unramp') { S.bAt[t] = 0; const o = rampOwner(t); if (o >= 0 && foes(owner, o)) b.uf = 1; }
     b.cost = J.cost; b.buildTime = J.time;
     // (Out on the water no Hauler can come: the Stone for filling is paid from storage as it comes in.)
     if (J.k === 'fill') { b.fromStore = true; queuePlan('b', b.id, owner); }
@@ -5085,6 +5088,102 @@ function tfPlace(owner, tool, list, target) {
   if (out.placed) settlePlans();
   out.graders = S.bots.filter((u) => !u.dead && u.owner === owner && BOTS[u.type].grader).length;
   return out;
+}
+
+/*
+ * Break Ramp (Terraform tool 'unramp'): a Grader digs a Ramp out, own or a foe's, in TERRA.time s (a level's work),
+ * the earth out as TERRA.dug Stone; the cliff edge is back (rampBreak). Its site is an Earthworks site (b.tf.k 'unramp')
+ * that stands off the map's building layer (S.bAt stays 0: a plan on a foe's Ramp mustn't close it before a Grader has
+ * dug it out, and it mustn't be lost to the land it stands in: computeTerritory), found by rampBreakAt. On a foe's
+ * Ramp the job is a sortie: its site is set to Work under fire (b.uf), so the Grader goes on despite enemies. Not on an
+ * ally's Ramp, nor under your own track (take it up first); a foe's track and the road on a Ramp come up with it.
+ */
+/** The Break Ramp site (any colony's) on tile t, or null. */
+function rampBreakAt(t) {
+  if (!S.ramp[t]) return null;
+  const i = t % S.W, j = (t / S.W) | 0;
+  for (const b of S.buildings) if (!b.dead && !b.built && b.tf && b.tf.k === 'unramp' && b.x === i && b.y === j) return b;
+  return null;
+}
+/** Is site b a Break Ramp site (off the building layer: rampBreakJob)? */
+function rampBreakSite(b) { return !!(b && b.tf && b.tf.k === 'unramp'); }
+/** Whose Ramp tile t is: the road on it's owner (a built Ramp is road), else the land's; -1 for no-one's. */
+function rampOwner(t) { const o = wayOwner(t); return o >= 0 ? o : S.owner[t]; }
+/** The Break Ramp job `owner` would plan on tile t ({ k: 'unramp', ... } like tfJob's), or { why }. */
+function rampBreakJob(owner, t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (!inMap(i, j)) return { why: 'Outside the map.' };
+  if (!S.ramp[t]) return { why: 'Break Ramp: only a Ramp (a slope up a cliff).' };
+  if (rampBreakAt(t)) return { why: rampBreakAt(t).owner === owner ? 'Already planned here.' : 'Another colony\'s Grader is set to break this Ramp already.' };
+  if (postAt(t) || calmAt(i + 0.5, j + 0.5)) return { why: 'A Trade Post\'s ground: it stays as it is.' };
+  if (orbTile(t) || uplinkAt(t)) return { why: 'This slope stays as it is.' };
+  if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return { why: lw }; }
+  if (S.dam && damAt(t)) return { why: 'The dam stands here.' };
+  if (S.bAt[t]) return { why: 'A building stands here.' };
+  const o = rampOwner(t);
+  if (o >= 0 && o !== owner && !foes(owner, o)) return { why: 'An ally\'s Ramp: leave it be.' };
+  if ((S.rail && S.rail[t] && wayOwner(t) === owner) || (S.railPlan && wayPlanBy('railPlan', t, owner))) return { why: 'Your track runs over this Ramp: take it up first (Paths → Rail).' };
+  // A Grader breaks it from beside it, on ground its owner's robots can walk to.
+  const zones = buildZones(owner);
+  if (!tfSides(t).some((u) => walkable(u) && S.terrain[u] === T_GROUND && zones.has(S.zone[u]))) return { why: 'Your robots can\'t get beside this Ramp yet.' };
+  return { k: 'unramp', to: Math.min(S.elev[t], TERRA.top), n: 1, cost: {}, yieldN: TERRA.dug, time: TERRA.time };
+}
+
+/**
+ * Ramp tile t is dug out (a Break Ramp job done by `by`'s Grader): a cliff edge again. The road on it (a built Ramp is
+ * road) and a foe's track on it come up with it, no refund; the areas, territory, road and rail networks and every route
+ * over it are worked out again (terrainChanged); robots on it step off it and routes over it are dropped. A rival whose
+ * Ramp it was builds another there once it's calm (P.rampLost, aiRampMend), as does the rival that broke it, and any
+ * rival with buildings near.
+ */
+function rampBreak(t, by) {
+  const i = t % S.W, j = (t / S.W) | 0, victim = rampOwner(t);
+  if (!S.ramp[t]) return false;
+  S.ramp[t] = 0;
+  S.tfTiles = S.tfTiles || {};
+  if (!S.tfTiles[t]) S.tfTiles[t] = 1; // (the save hash covers it: dry ground, changed)
+  if (S.rail && S.rail[t]) {
+    const ro = wayOwner(t);
+    if (ro === by) takeUpRail(by, t); else wreckRail(t, ro, ''); // (yours planned after the job: taken up, its goods back)
+  }
+  if (S.road[t]) wreckRoad(t, victim, '');
+  if (S.decor) S.decor[t] = 0;
+  for (let y = j - 2; y <= j + 2; y++) for (let x = i - 2; x <= i + 2; x++) if (inMap(x, y)) markDirty(x, y);
+  terrainChanged();
+  S.roadVer = (S.roadVer || 0) + 1; S.railVer = (S.railVer || 0) + 1; S.planVer = (S.planVer || 0) + 1;
+  // Robots on it step off (onto a tile beside it they can stand on), and routes over it are worked out again.
+  for (const u of S.bots) {
+    if (u.dead || u.inside || u.dropping || BOTS[u.type].air || BOTS[u.type].sea) continue;
+    const at = tIdx(Math.floor(u.x), Math.floor(u.y));
+    if (at === t) {
+      const to = tfSides(t).find((v) => walkable(v) && !S.bAt[v] && S.terrain[v] === T_GROUND && S.elev[v] === S.elev[t]) ?? nearestTile(t, (v) => v !== t && walkable(v) && !S.bAt[v] && S.terrain[v] !== T_WATER);
+      if (to >= 0) moveOff(u, to, 0); else dropPath(u);
+    } else if (u.path && u.path.slice(u.pi).includes(t)) dropPath(u);
+  }
+  addFx('dustcloud', i + 0.5, j + 0.5, { r: 1.1 });
+  // Who builds it again: the rivals it was a way for (its owner's, the land's, any with buildings near) and the rival
+  // that broke it (once the fight there is over: rampLostNote).
+  for (const P of S.players) {
+    if (!P.ai || P.out) continue;
+    const near = P.id === victim || P.id === by || S.owner[t] === P.id || S.buildings.some((b) => !b.dead && b.owner === P.id && b.built && (b.x - i) * (b.x - i) + (b.y - j) * (b.y - j) <= RAMP_MEND.near * RAMP_MEND.near);
+    if (near) rampLostNote(P, t, P.id === by ? RAMP_MEND.after : 0);
+  }
+  if (victim >= 0 && victim !== by && S.players[victim]) {
+    const Q = S.players[victim];
+    Q.stats.rampLost = (Q.stats.rampLost || 0) + 1;
+    postMsg(victim, 'Enemy Graders have dug out one of your Ramps: the cliff there is a wall again. Plan a new Ramp in Paths (Ramps) to climb it.', i, j, 'bad');
+    if (isMe(victim)) sfx('alert');
+  }
+  return true;
+}
+/** Rival P will build a Ramp at tile t again (aiRampMend), not before `wait` s from now. */
+const RAMP_MEND = { every: 10, near: 16, after: 90, give: 600, foe: 8, most: 12 };
+function rampLostNote(P, t, wait) {
+  P.rampLost = P.rampLost || [];
+  const e = P.rampLost.find((r) => r.t === t);
+  if (e) { e.after = Math.max(e.after, S.time + wait); return; }
+  if (P.rampLost.length >= RAMP_MEND.most) P.rampLost.shift();
+  P.rampLost.push({ t, after: S.time + wait, until: S.time + RAMP_MEND.give });
 }
 
 /** Can a Grader start (or go on with) Earthworks site b now: its Stone in as far as the work has got? (siteReady for Workers.) */
@@ -5153,8 +5252,9 @@ function tfHasGrader(p) {
 
 /** What an Earthworks site shows on its panel. */
 function tfStatus(b) {
+  if (rampBreakSite(b) && !S.ramp[tIdx(b.x, b.y)]) return 'The Ramp is gone already';
   const g = tfGrader(b), owed = storeFunded(b) ? stillOwed(b) : null;
-  const verb = { up: 'Raising', down: 'Lowering', fill: 'Filling', dig: 'Digging', soil: 'Spreading soil', clear: 'Reclaiming', bank: 'Heaping an Earth Bank', trench: 'Cutting a Fire Trench', teeth: 'Setting Dragon\'s Teeth', ewfix: 'Repairing the earthwork', cave: 'Caving in' }[b.tf.k];
+  const verb = { up: 'Raising', down: 'Lowering', fill: 'Filling', dig: 'Digging', soil: 'Spreading soil', clear: 'Reclaiming', bank: 'Heaping an Earth Bank', trench: 'Cutting a Fire Trench', teeth: 'Setting Dragon\'s Teeth', ewfix: 'Repairing the earthwork', cave: 'Caving in', unramp: 'Breaking the Ramp' }[b.tf.k];
   if (g && g.task.phase !== 'go') return `${verb}: ${Math.floor(b.progress * 100)}%`;
   if (owed && Object.keys(owed).length && !tfReady(b)) return `Waiting for ${costText(owed)} from storage`;
   if (b.unlinked && !tfReady(b)) return 'No road to storage yet';
@@ -5177,6 +5277,15 @@ function completeEarthwork(b) {
   S.bAt[t] = 0;
   if (J.k === 'soil' || J.k === 'clear') { t2Earthwork(b, t, J, P); return; } // (stage 2: the ground stays where it is)
   if (T4_JOBS.has(J.k)) { t4Earthwork(b, t, J, P); return; } // (stage 4: an earthwork stands on it, or a tunnel caves in)
+  if (J.k === 'unramp') { // (Break Ramp: the Ramp dug out, its earth out as Stone where the Grader stands)
+    if (!rampBreak(t, b.owner)) return; // (gone already: another's earthworks left it leading nowhere)
+    const at = gt >= 0 && gt !== t && S.terrain[gt] === T_GROUND ? gt : tfSides(t).find((u) => S.terrain[u] === T_GROUND && !S.bAt[u]) ?? -1;
+    if (at >= 0) addLoot(at % S.W, (at / S.W) | 0, { stone: TERRA.dug }, false, b.owner);
+    if (P) P.stats.tfunramp = (P.stats.tfunramp || 0) + 1;
+    postMsg(b.owner, 'Ramp broken: the cliff there is a wall again.', b.x, b.y, 'good');
+    if (!S.buildings.some((e) => !e.dead && e.owner === b.owner && e.tf && !e.built)) postMsg(b.owner, 'Terraforming done: the Graders have finished every job.', b.x, b.y, 'good');
+    return;
+  }
   groveClear(t); // (a grove where the ground is raised, lowered, filled or dug goes)
   if (S.soil && J.k === 'dig') S.soil[t] = 0;
   S.tfTiles = S.tfTiles || {};
@@ -25710,6 +25819,8 @@ function hashState() {
   for (const R of S.trides || []) { int(-89); int(R.id); int(R.owner); int(R.g); int(R.tr); int(R.a); int(R.b); str(R.ph); int(R.tx); int(R.ty); num(R.t0); num(R.tl || 0); num(R.est); for (const id of R.us) int(id); } // (Troop Car rides: TRAIN_CARS)
   for (const P of S.players) if (P.tcT) { int(P.id); num(P.tcT); }
   for (const P of S.players) if (P.trWould || P.trWouldT || P.carT) { int(-90); int(P.id); int(P.trWould || 0); num(P.trWouldT || 0); num(P.carT || 0); }
+  for (const P of S.players) if (P.rampLost && P.rampLost.length) { int(-93); int(P.id); for (const r of P.rampLost) { int(r.t); num(r.after); num(r.until); } } // (a rival's Ramps to build again: aiRampMend)
+  for (const P of S.players) if (P.unramp) { int(-94); int(P.id); int(P.unramp.id); int(P.unramp.t); int(P.unramp.rid || 0); num(P.unramp.at); } // (a rival's Break Ramp sortie: aiRampBreak)
   for (const P of S.players) if (P.railCut && P.railCut.length) { int(-92); int(P.id); for (const t of P.railCut) int(t); } // (a rival's track torn up by raiders, to re-lay: aiRailMend)
   for (const P of S.players) if (P.trWouldS) { int(-91); int(P.id); int(P.trWouldS); } // (a rival's Streamliner: rides that would have paid with one, TRAIN_STREAM) // (a rival's Troop Car: rides that would have paid, aiTrainCars)
   // Army Groups: each, its order and its flag.

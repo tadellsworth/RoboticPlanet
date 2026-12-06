@@ -464,6 +464,7 @@ function aiThink(p) {
   if (S.town) aiTown(p, lander); // (Passenger Town: buildings to strip)
   if (S.walker) aiWalker(p, lvl); // (the Walking Factory: board it, hold it)
   if (S.dam) aiDam(p, lander); // (The Dam: guard its own, break a foe's)
+  aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
@@ -8337,3 +8338,106 @@ function aiCrewDepotSite(p, me, lander, workers) {
   if (spot) placeSite(p, 'depot', spot[0], spot[1]);
 }
 
+/*
+ * Ramps and Break Ramp (rampBreak, js/sim.js), every think:
+ *   - Mend (aiRampMend, any difficulty): a Ramp it needs that was dug out (P.rampLost: its own, one in its land or by
+ *     its buildings, or one it broke itself) is planned again where the cliff is, on that tile or the one up or down the
+ *     step, once no enemy gun covers it and no armed enemy is within RAMP_MEND.foe tiles (one it broke itself not before
+ *     RAMP_MEND.after s), while it has the Cement and Fiber; given up after RAMP_MEND.give s.
+ *   - Break (aiRampBreak, Commander and Warlord, not before AI_UNRAMP.from s): with AI_UNRAMP.army or more enemy
+ *     warbots within AI_UNRAMP.near tiles of its Command Base, the Ramp that AI_UNRAMP.cross or more of them are routed
+ *     over, within AI_UNRAMP.home tiles of its base, not in a foe's land and no enemy within AI_UNRAMP.clear tiles of
+ *     it, is dug out behind them: its Grader goes (ordered at the Foundry first if it has none and can pay for one), the
+ *     site set to work under fire, with an escort of up to AI_UNRAMP.escort warbots (two at least spare, or it waits).
+ *     One at a time; a sortie not begun in AI_UNRAMP.give s is called off, and the next waits AI_UNRAMP.gap s. No
+ *     bonuses: the same Grader, Foundry and rules a player has.
+ */
+const AI_UNRAMP = { from: 480, every: 15, near: 30, army: 6, cross: 3, home: 22, clear: 7, escort: 4, give: 150, gap: 180, look: 80 };
+function aiRamps(p, lander) {
+  aiRampMend(p);
+  if (diffAtLeast('hard') && S.mode !== 'colony' && !S.horde) aiRampBreak(p, lander);
+}
+function aiRampMend(p) {
+  const P = S.players[p];
+  if (!P.rampLost || !P.rampLost.length || S.time < (P.rampMendT || 0)) return;
+  P.rampMendT = S.time + RAMP_MEND.every;
+  const have = playerGoods(p), cost = BDEFS.ramp.cost;
+  P.rampLost = P.rampLost.filter((r) => {
+    const t = r.t, i = t % S.W, j = (t / S.W) | 0;
+    if (S.time > r.until) return false;
+    const step = [t, ...tfSides(t).filter((u) => S.terrain[u] === T_GROUND && Math.abs(S.elev[u] - S.elev[t]) === 1)];
+    if (step.some((u) => u !== t && S.ramp[u] && canStep(t, u)) || S.ramp[t]) return false; // (a way up there again)
+    if (step.some((u) => { const b = S.bAt[u] ? getE(S.bAt[u]) : null; return b && !b.dead && !b.built && b.type === 'ramp' && b.owner === p; })) return true; // (its site: wait for it)
+    if (S.time < r.after || gunCovers(p, t) || nearestEnemyBot(p, i + 0.5, j + 0.5, RAMP_MEND.foe, false, false, true, armedThreat)) return true; // (later)
+    for (const k in cost) if ((have[k] || 0) < cost[k]) return true;
+    for (const u of step) {
+      if (!canPlace(p, 'ramp', u % S.W, (u / S.W) | 0).ok) continue;
+      const res = placeSite(p, 'ramp', u % S.W, (u / S.W) | 0);
+      if (!res || !res.ok) continue;
+      for (const k in cost) have[k] = (have[k] || 0) - cost[k];
+      P.stats.rampMend = (P.stats.rampMend || 0) + 1;
+      return true;
+    }
+    return true;
+  });
+  if (!P.rampLost.length) delete P.rampLost;
+}
+/** Rival p's Bot Foundry makes a Grader, if it has none on order and the Alloy and Chips for one. */
+function aiOrderGrader(p) {
+  if (botBanned(p, 'grader')) return;
+  const f = S.buildings.find((b) => !b.dead && b.owner === p && b.built && b.type === 'foundry');
+  if (!f || (f.orders && f.orders.grader > 0)) return;
+  const have = playerGoods(p), parts = BOTS.grader.parts;
+  for (const g in BDEFS.foundry.inp) if ((have[g] || 0) < BDEFS.foundry.inp[g] * parts) return;
+  f.orders = f.orders || {};
+  f.orders.grader = 1;
+}
+function aiRampBreak(p, lander) {
+  const P = S.players[p], A = AI_UNRAMP;
+  if (S.time < A.from || S.time < (P.unrampT || 0)) return;
+  P.unrampT = S.time + A.every;
+  const J = P.unramp;
+  if (J) {
+    const b = getE(J.id);
+    if (b && !b.dead && b.owner === p && !b.built && (S.time - J.at < A.give || b.progress > 0)) return; // (under way)
+    if (b && !b.dead && b.owner === p && !b.built) demolish(b);
+    if (J.rid && rallyById(J.rid)) recallRally(J.rid);
+    delete P.unramp;
+    P.unrampT = S.time + A.gap;
+    return;
+  }
+  const E = [];
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && !isWild(u.owner) && isArmy(u) && dist2(u.x, u.y, lander.x, lander.y) <= A.near * A.near) E.push(u);
+  if (E.length < A.army) return;
+  // The Ramps on their routes, and how many of them are routed over each.
+  const n = new Map();
+  for (const u of E) {
+    if (!u.path) continue;
+    const seen = new Set(), k0 = u.pi || 0;
+    for (let k = k0; k < Math.min(u.path.length, k0 + A.look); k++) { const t = u.path[k]; if (S.ramp[t] && !seen.has(t)) { seen.add(t); n.set(t, (n.get(t) || 0) + 1); } }
+  }
+  let best = -1, bs = 0;
+  for (const [t, c] of n) {
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (c < A.cross || c < bs || (c === bs && t > best)) continue;
+    if (dist2(i, j, lander.x, lander.y) > A.home * A.home || (S.owner[t] >= 0 && foes(p, S.owner[t]))) continue;
+    if (E.some((u) => dist2(u.x, u.y, i + 0.5, j + 0.5) < A.clear * A.clear) || rampBreakJob(p, t).why) continue;
+    best = t; bs = c;
+  }
+  if (best < 0) return;
+  if (!S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].grader)) { aiOrderGrader(p); return; }
+  // Its escort waits on the near side of the Ramp, the side its base is on.
+  const z = S.zone[tIdx(lander.x, lander.y)];
+  const side = tfSides(best).filter((u) => walkable(u) && S.terrain[u] === T_GROUND && S.zone[u] === z && !S.bAt[u])
+    .sort((a, b) => dist2(a % S.W, (a / S.W) | 0, lander.x, lander.y) - dist2(b % S.W, (b / S.W) | 0, lander.x, lander.y) || a - b)[0];
+  if (side === undefined) return;
+  const sx = side % S.W, sy = (side / S.W) | 0, avail = aiSpare(p, { x: sx, y: sy }, 'flag').n;
+  if (avail < 2) return;
+  const r = tfPlace(p, 'unramp', [best]);
+  const site = r.placed ? rampBreakAt(best) : null;
+  if (!site) return;
+  site.uf = 1; // (a sortie: it goes on despite the enemy)
+  const esc = sendToRally(p, sx, sy, Math.min(avail, A.escort), true, false, true);
+  P.unramp = { id: site.id, t: best, rid: esc && esc.sent && esc.rally ? esc.rally.id : 0, at: S.time };
+  P.stats.unramp = (P.stats.unramp || 0) + 1;
+}

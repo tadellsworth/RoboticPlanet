@@ -186,7 +186,7 @@ const BOTS = {
     desc: 'A road crew bot. A Roadworks takes two: they lay your planned roads, twice as fast as a Worker, and surface roads with asphalt.' },
   // The earthmover (see TERRA): it works the Terraform plans (Build → Terraform) and nothing else.
   grader:  { name: 'Grader', plural: 'Graders', speed: WORKER_SPEED * 0.6, hp: 12, grader: true, offroad: true, parts: 3,
-    desc: 'A slow tracked earthmover with a blade. It does your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel) and nothing else: dug earth comes out as Stone, and raised or filled ground takes Stone.' },
+    desc: 'A slow tracked earthmover with a blade. It does your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and nothing else: dug earth comes out as Stone, and raised or filled ground takes Stone. Sent to break an enemy\'s Ramp it works under fire: escort it.' },
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
     desc: 'A truck pulling two trailers: 30 goods at once, several kinds in one trip, for bulk runs between your Command Base and far Depots (keeping a far Depot stocked with what the buildings round it need, filling supply orders, and bringing a far Depot\'s spare goods home). One does the work of about three Freight Trucks on a long asphalt run, on less Fuel. It only pays off on asphalt: on plain road it crawls. Slow to start and stop, it wears roads hard and holds up the traffic behind it.' },
   freight: { name: 'Freight Train', plural: 'Freight Trains', speed: WORKER_SPEED * 3.4, hp: 30, haul: true, rail: true, mixed: true, carry: 56, parts: 5, accel: 0.85, brake: 1.6,
@@ -658,7 +658,8 @@ const NAVAL_ON = true; // ships and Ports on naval maps (false switches them off
  * shore as the map was made (tfInReach: no causeways across open sea). Dig a channel (land at the waterline beside water
  * becomes water): yields `dig` Stone, `digTime` s. Levels go from 0 to `top`. A plan takes `most` tiles at once. Yields
  * come out as crates on the spot (Haulers take them to storage). Raising's Stone comes by Hauler where a road reaches
- * the work, else straight from storage as the work goes (a Wall's way); filling's always comes from storage.
+ * the work, else straight from storage as the work goes (a Wall's way); filling's always comes from storage. Break Ramp
+ * (rampBreakJob): a Ramp, anyone's but an ally's, dug out in `time` s for `dug` Stone, and the cliff is back.
  */
 const TERRA = { time: 24, stone: 4, dug: 2, fill: 8, fillTime: 40, reach: 6, dig: 3, digTime: 36, top: 4, most: 48 };
 /*
@@ -2202,7 +2203,7 @@ const BDEFS = {
   // A Terraform job on one tile (see TERRA): planned from Build → Terraform, worked by a Grader, gone when it's done.
   // Not in the build menu; its cost and time are its own (b.cost, b.buildTime), its job b.tf.
   earthwork: {
-    name: 'Earthworks', desc: 'Ground being raised, lowered, filled or dug by a Grader (Build → Terraform). When the Grader is done the site goes and the new ground stays.',
+    name: 'Earthworks', desc: 'Ground being raised, lowered, filled or dug, or a Ramp being broken, by a Grader (Build → Terraform). When the Grader is done the site goes and the new ground stays.',
     cost: { stone: 1 }, earthwork: true, armor: 4, buildTime: 20,
   },
   // Terraforming, stage 2 (SOIL, GROVE, IRR, SHIFT): on the Terraform tab. `t2`: the player's alone (rivals never build them).
