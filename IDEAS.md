@@ -7,6 +7,55 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Break Ramp: Graders dig Ramps out, Dec 6 2026 (built, as the owner approved)
+
+**What was built.** A sixth Grader tool, **Break Ramp** (Build → Terraform, **Y**; `rampBreakJob`, `rampBreak` in
+`js/sim.js`): mark a Ramp (the map's or one built in Paths), yours anywhere or a foe's (in its land too); a Grader drives
+there and digs it out in a level's work (`TERRA.time`, 24 s) for `TERRA.dug` (2) Stone, nothing paid. The cliff edge is
+back (`S.ramp[t] = 0`, the tile in `S.tfTiles`, so the hash and the save cover it), and zones, territory, the road and
+rail networks, route caches (`roadVer`, `railVer`, `planVer`, `terrainChanged`) and robots' routes follow; a robot on it
+steps off. The mission *Cut and Fill* gains a goal (Break a Ramp), How to play, README and the guide describe it, and
+`tools/break-ramp-test.js` checks it (own and foe's Ramps, the refusals, the rival's mend and sortie, save mid-job,
+determinism); the Workforce lockstep test now sends Break Ramp orders too (own and the rival's Ramp).
+
+**Calls made (the owner may want them otherwise):**
+- *The plan stands off the building layer* (`S.bAt` stays 0; `rampBreakAt` finds it, a tap selects it): a site on the
+  tile would have closed the Ramp the moment it was planned, a remote removal. So the Ramp stays open to both sides
+  until it is dug out, and the plan is not lost to the foe's land it stands in (`computeTerritory` skips it).
+- *Outside your land, yes*: a foe's Ramp in its own land can be marked (that's the point), not an ally's. On a foe's
+  Ramp the site is set to **Work under fire**, or the Grader (which keeps clear of enemies like any Worker) would never
+  go; it is slow and has 12 hp, so it needs an escort. The plan shows to both sides like other plans (faint red for a
+  rival's) and its stakes can be shot down.
+- *What stands on it*: no building can stand on a Ramp anyway. The **road on it comes up with it** (a built Ramp is a
+  road tile: the road is the slope's paving); **a foe's track is torn up with it** (no refund; the rival re-lays as after
+  a rail raid); **your own track must be taken up first** (refused with a message), as Terraform refuses your own track.
+- *The key*: **Y** (the Terraform tab's free letters were B, J, Y and WASD; B toggles Build and J jumps to alerts,
+  which matter mid-fight; Y, the Economy panel, matters least while terraforming).
+- *The rival* (`js/ai.js`, one hook in `aiThink`, the rest new functions at the end): **mends** a Ramp it needs that was
+  dug out (`P.rampLost`: its own, one in its land or within 16 tiles of its buildings, one it broke itself after 90 s),
+  on the tile or up or down the step, once no enemy gun covers it and no armed enemy is within 8 tiles; given up after
+  10 minutes. **Commander and Warlord break** (`AI_UNRAMP`, from 8 minutes): with 6+ enemy warbots within 30 tiles of its
+  base, the Ramp 3+ of them are routed over (`u.path`), within 22 tiles of its base, not in a foe's land and no enemy
+  within 7 tiles of it, with its own Grader (ordered at the Foundry when it has none and the parts) and an escort of up
+  to 4 (2 spare at least), one at a time, called off if not begun in 150 s. No bonuses.
+
+**Measured** (75-minute cap; main at 8ef52b9; the games where no Ramp was broken, mended or a Grader ordered play
+exactly as on main, since nothing else in them changes):
+- *20-game big-map sample* (`tools/troop-carrier-audit.js`, Standard Immense and Long haul Huge, Rugged, seeds
+  3/7/11/21/25, Commander and Warlord): **draws 3 → 3** (Long haul 7 and 25 Commander, Standard 25 Warlord: undecided
+  at 75 on today's main as well, run again to check; IDEAS' "0 draws, 30.63" was an older main), mean 37.89 → 38.47.
+  One game changed: Long haul 7 Warlord, colony 2 at 31.4 → 43.1 (a rival ordered a Grader and never found a sortie
+  that fit). No rival broke or mended a Ramp in these 20 games: the sortie's conditions (an army routed over a Ramp near
+  home, the Ramp clear of it, warbots to spare) are rare, as asked ("modest").
+- *27-game set* (`tools/late-attack-audit.js`): its 16 Settler to Colonist games can't change (no Ramp is broken below
+  Commander, and none was broken in them to mend); the 11 Commander and Warlord games (Standard 3/7/11/21/25, Long haul
+  11 Warlord): **draws 0 → 0**, mean 18.32 → 18.36; one game changed, Standard 11 Commander, colony 2 at 22.1 → 22.5 (a
+  Grader ordered, no sortie). Again no Ramp broken or mended.
+- *Open question for the owner*: the rival's sortie almost never fits in AI-vs-AI games (its test sets one up and it
+  goes). Looser conditions (Ramps further from home, or behind an army already past them) would make it bite more often
+  but send a 12-hp Grader into the fight; left modest, as asked. A rival that orders a Grader and finds no sortie keeps
+  it idle (3 rounds of parts).
+
 ## The rival's economy on the big bench, Dec 6 2026 (bench shipped; the economy changes tried, not shipped)
 
 The owner's "do your recs" on the section below: a bigger, steadier bench first, then the `AI_THIN` counting bug alone,
