@@ -1075,7 +1075,7 @@ lit-versus-shaded contrast, the team accent visible at that size. No text, logos
 | `freight-loco-lights`, `-brake`, `-exhaust` | 256×256 | Locomotive overlays |
 | `freight-wagon-flat@0/@1`, `freight-wagon-hopper@0/@1` | 256×256 | Wagons, facing right, no shadow, empty |
 | `station@0`, `station@1` | 512×512 | Rail Station (building camera) |
-| `rail-straight`, `rail-curve`, `rail-tee`, `rail-cross`, `rail-end` | 256×256 | Track tiles, transparent outside the ballast (the game draws the power rail down the middle in code: "Electrified track") |
+| `rail-straight`, `rail-curve`, `rail-tee`, `rail-cross`, `rail-end` | 256×256 | Track tiles, transparent outside the ballast (the game draws the guideway and catenary over them in code: "Electrified track") |
 | `rail-level-crossing`, `rail-barrier-up`, `rail-barrier-down`, `rail-lights-on` | 256×256 | Level crossing and its barrier overlays |
 | `bridge-…`, `railbridge-…` (`-ew`, `-ns`, `-end-w/e/n/s`, `-ramp-w/e/n/s`) | 256×256 | The bridge kit in two styles |
 | `bridge-pier`, `railbridge-pier` | 256×512 | Piers below a deck tile |
@@ -3027,41 +3027,38 @@ of the sky most. Saver draws one layer of each and no far rain. Colours stay tho
 ### Electrified track (drawn in code over the rail art; no new images)
 
 The owner, Dec 2026: trains are electric (they run off the track's power), so the track should look powered, and read at
-night. Over the `rail-*` art, in code (`js/render.js`), in the powered-realism style: a **centre power rail** between the
-running rails, on dark insulator chairs every quarter tile, a steel bar (`#7c8d9b`) with a shadow and a fine cold-cyan
-sheen along its top (`#b2f0ff`), baked with the ground (`drawPowerRail`). It follows each piece (straight, curve, tee,
-cross); on a **staircase of curves** (track laid on a diagonal) it runs straight from edge to edge, one diagonal line,
-as the trains glide (`railGlide`); it stops short of a buffer and is gapped across a level crossing's road, each free end
-a small hazard-yellow ramp (`#e8b52a`); a Viaduct's deck carries it too. By day that is all: the bar reads clearly but
-quietly, with faint current pulses (small pale dots, one a tile, about 0.8 tiles a second) running along it zoomed in.
-At **dusk and night** (as `TOD.state.lights` rises): a soft halo in the **owner's colour** (a cold electric blue,
-`#7fe3ff`, for track with no owner; a rival's line glows in its colour) and a pale core (`#c8f6ff`), baked into the night
-glow map (`railGlowTile`), brightest under a Rail Station's platform (a light pool there: the feed); zoomed in, the core
-crisp, the pulses bright and the running rails glinting pale blue (`#8fd8ff`). Under each **train** the track lights in its
-owner's colour, more as it runs, and short jagged sparks (white and pale cyan) flick off the shoes at its nose, between
-the cars and at its tail, more the faster. Track **torn up by raiders** arcs at the cut ends (bolts and a small blue glow),
-dying away over 40 seconds. **Signals** are fed from the power rail: a cable from the post's foot and a small blue power
-light there. **Planned** track shows its power rail as a dashed pale-blue line (dead until laid). None in a rail tunnel
-(under the rock) or where the Murmur put the lights out. If the rail art is ever redrawn, leave the middle of each tile
-clear for the power rail (about a tenth of a tile wide), or draw it in and drop `drawPowerRail`.
+night. Of three looks tried in code (a centre power rail, overhead catenary, a lit guideway, a third rail), the owner
+chose **overhead catenary over a lit guideway**: drawn over the `rail-*` art, in code (`js/render.js`), in the
+powered-realism style.
+- **The guideway** (baked with the ground, `drawTrackPower`): a sleek dark bed in place of the sleepers (`#191d22`, its top
+  `#272e36`, a soft shadow down-right, pale bevelled edges, a dark panel joint every half tile), the two running rails
+  redrawn polished (`#b9c4cc` on a dark seat, 0.18 of a tile either side of the middle, the gauge the trains run), and
+  down the middle a recessed strip in the **owner's colour** (a cold electric blue, `#7fe3ff`, for track with no owner),
+  quiet by day. It follows each piece (straight, curve, tee, cross); on a **staircase of curves** (track laid on a
+  diagonal) it runs straight from edge to edge as the trains glide (`railGlide`); it stops at a buffer and at a level
+  crossing's road with a chrome end block and a small light. A Viaduct's deck carries it too.
+- **The catenary** (drawn every frame over the trains and buildings, `drawCatenary`): a portal **gantry** right across a
+  straight every third tile (two masts, `#353b41` with a pale cap, and a steel beam), a single mast and arm on the outside
+  of a lone curve, on every third tile of a diagonal and at a buffer, none on junctions; a copper **contact wire**
+  (`#2a2520` with a `#d0a468` glint) down the middle with fine droppers, hung from a white insulator at each gantry. It
+  runs on over level crossings. The wire's, masts' and beams' **soft shadows** fall down-right on the ground (baked, with
+  each mast's concrete footing). Far out the wire alone as a fine line, and none at the farthest zoom.
+- **Moving light** (every frame, the track in view only): by day faint dashes of light flow along the strip (zoomed in).
+  Each **train** rides on a glow in its owner's colour; the strip brightens for two and a half tiles **ahead** of it with
+  white **chevrons** running the way it goes, faster as it runs; the wire over it is lit, and its **pantograph** flickers
+  with a flash and blue-white arcs while it runs.
+- **Dusk and night** (as `TOD.state.lights` rises): the strip and the guideway's **two edges** glow in the owner's colour,
+  a lit channel, with a pale core (baked into the night glow map, `railGlowTile`, and crisp zoomed in); the contact wire
+  glows thin and bright (`#e6f6ff`); a warm lamp on each mast (`#ffd8a0`); the feed under each Rail Station's platform, a
+  pool of light; the pantograph's arcing lights the ground under it.
+- **Signals** are fed from the catenary: a feeder from the head to the wire, an insulator where it meets it, and a small
+  light in the owner's colour at the post's foot. **Planned** track shows the guideway's edges as dashed pale-blue lines
+  and the wire as a dashed copper line (dead until laid). Track **torn up by raiders** arcs at the cut ends (bolts and a
+  small blue glow), dying away over 40 seconds. None of the light in a rail tunnel (under the rock) or where the Murmur
+  put the lights out.
 
-**Three other looks, to choose from** (the owner, Dec 2026; `js/railstyles.js`, picked by `RAIL_STYLE`: a hidden
-setting, `setRailStyle(n)` in the console, kept in `localStorage['botfall.railStyle']`; the shipped default is 0, the
-power rail above; the ones not chosen get dropped):
-1. **Overhead catenary:** a portal gantry over a straight every third tile (a single mast and arm on curves and
-   diagonals), concrete footings, a copper contact wire with droppers running over the trains (drawn after them,
-   `rsOverhead`); the wire's and the gantries' soft shadows fall down-right on the ground (baked). At night the wire glows
-   thin and bright, a warm lamp on each mast, and a running train's pantograph throws blue-white arcs and a flash on
-   the ground. The wire runs on over level crossings. Far out: the wire as a fine line, then nothing.
-2. **Energy channel:** a sleek dark guideway in place of the sleepers (panel joints, polished running rails, bevelled
-   edges), an inset light strip in the owner's colour (a clean owner's line far out); light dashes flow along it. At
-   night its edges light up too (a lit channel); ahead of a train the strip brightens and chevrons of light run the way
-   it goes, and it rides on a glow. Stops at a level crossing's road with a chrome end block.
-3. **Third rail:** a heavy shrouded conductor rail beside the running rails (south or east side) on brackets, a
-   black-and-yellow hazard stripe along it, sloping striped ramps where it ends (at curves, junctions, crossings and
-   buffers, as real third rail does); a concrete cable duct with junction boxes on the other side. At night cyan
-   lamps breathe and amber ones blink along it, the conductor glows, and hot orange-white sparks fly from the shoes
-   where they cross the joints.
+If the rail art is ever redrawn, it can drop the sleepers between the running rails: the guideway covers the middle
+two-thirds of each tile.
 
 ### Light pools (drawn in code; no image)
 
