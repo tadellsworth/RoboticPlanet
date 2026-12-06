@@ -413,17 +413,22 @@ function loadArtKey(key, entry) {
       if (key.includes('@1')) {
         for (const team of [2, 3]) {
           const k2 = key.replace('@1', '@' + team);
-          if (Object.prototype.hasOwnProperty.call(ART, k2)) continue;
-          Object.defineProperty(ART, k2, {
-            configurable: true, enumerable: false,
-            get() { const v = recolorArt(ART[key], ART[key.replace('@1', '@0')], team); if (v && v !== ART[key]) v.key = k2; Object.defineProperty(ART, k2, { value: v, writable: true, configurable: true, enumerable: false }); return v; },
-          });
+          if (!Object.prototype.hasOwnProperty.call(ART, k2)) artTeamLater(key, team);
         }
       }
       if (key.startsWith('icon-')) applyGoodIcons();
       if (onChange) onChange(key);
     }, () => { artFailed++; if (baked) artBakedLeft--; console.warn('Terrafall: could not load art for', key, entry.src); });
   }
+}
+
+/** The green or purple team's version of red art `key` (ART[key with @team]): recoloured the first time it's asked for. */
+function artTeamLater(key, team) {
+  const k2 = key.replace('@1', '@' + team);
+  Object.defineProperty(ART, k2, {
+    configurable: true, enumerable: false,
+    get() { const v = recolorArt(ART[key], ART[key.replace('@1', '@0')], team); if (v && v !== ART[key]) v.key = k2; Object.defineProperty(ART, k2, { value: v, writable: true, configurable: true, enumerable: false }); return v; },
+  });
 }
 
 /** Goods icons in the HUD and menus are CSS shapes; custom 'icon-<good>' art replaces them. */
@@ -643,6 +648,65 @@ function initRender(canvas) {
   window.addEventListener('orientationchange', () => setTimeout(resizeRender, 250));
   window.addEventListener('pageshow', resizeRender);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRender);
+  // (the graphics chip reset: every picture kept on it is made again, see gpuReset)
+  canvas.addEventListener('contextlost', () => { R.gpuLost = true; });
+  canvas.addEventListener('contextrestored', () => { clearTimeout(R.gpuTimer); R.gpuTimer = setTimeout(gpuReset, GPU_RESET_WAIT); });
+}
+
+/*
+ * The graphics chip reset (Dec 6 2026: the owner's game went dark in the middle of a game, the ground and nearly every
+ * building and robot gone, only the marks, lights and interface left). When the browser's graphics process starts again
+ * (a driver hiccup, the computer waking, another app wanting the chip's memory), every canvas kept on the chip is wiped.
+ * The screen is drawn afresh each frame and comes straight back, but what was drawn once and kept (the baked ground and
+ * its sharp chunks, the art's smaller and team-coloured copies, its time-of-day versions, the land beyond the map, the
+ * cane clumps, the glows and the rest) stayed empty for the rest of the game. The browser says when it happens
+ * (contextlost, then contextrestored, on each canvas): a moment after the screen's own is back, every kept picture is
+ * let go, so each is made again as it's next drawn, and the map is baked again. Looks only: the game itself never
+ * reads any of it. (A browser that never wipes its canvases never says so, and nothing here runs.)
+ */
+const GPU_RESET_WAIT = 250; // ms after the screen's canvas is back (the others come back with it)
+function gpuReset() {
+  R.gpuLost = false;
+  R.gpuResets = (R.gpuResets || 0) + 1;
+  const zap = (o, ...keys) => { if (o) for (const k of keys) o[k] = null; };
+  const empty = (o) => { if (o) for (const k of Object.keys(o)) delete o[k]; };
+  // The art: each picture's smaller copies, slices, darkened and graded versions; the green and purple teams' are
+  // recoloured again when next asked for (artTeamLater). The pictures themselves are images, which keep.
+  if (typeof ART === 'object') {
+    for (const k of Object.getOwnPropertyNames(ART)) {
+      const d = Object.getOwnPropertyDescriptor(ART, k), a = d && d.value;
+      if (!a) continue;
+      const tm = /@([23])(?![0-9])/.exec(k);
+      if (tm && a.img && a.img.getContext && ART[k.replace(tm[0], '@1')]) { delete ART[k]; artTeamLater(k.replace(tm[0], '@1'), +tm[1]); continue; }
+      a.mips = null; a.slices = null; delete a.todv; delete a.graded; delete a.dark; delete a.caveLit;
+    }
+  }
+  // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
+  zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
+    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxFlame', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies');
+  if (R.radfx) R.radfx.ruin = {};
+  if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
+  empty(WORK_TOOLS); empty(GOODS_CRATES); CITY_LED.clear(); _megaNightLayers = new WeakMap();
+  if (typeof MM === 'object') { zap(MM, 'tiles', 'base', 'baseCtx'); MM.dirty = true; }
+  // The time of day's (js/daynight.js), the sunset's (js/sunset.js) and the land beyond the map's (js/nature.js).
+  if (typeof TOD === 'object') { zap(TOD, 'street', 'glowDisc', 'cityBuf'); TOD.poolTint = {}; }
+  if (typeof DUSK === 'object') { zap(DUSK, 'dots', 'cast', 'castC', 'water'); DUSK.gc = {}; DUSK.shafts = {}; if (typeof duskSilReset === 'function') duskSilReset(); }
+  if (typeof duskHazeCv !== 'undefined') duskHazeCv = null;
+  if (typeof NAT === 'object') zap(NAT, 'off', 'veg', 'water', 'frost', 'puffs', 'warp', 'buf', 'buf2');
+  // The rest, file by file.
+  if (typeof REED === 'object') REED.cache.clear();
+  if (typeof SEEP === 'object') SEEP.sprite = null;
+  if (typeof RT === 'object') { RT.layer = null; RT.layerKey = ''; }
+  if (typeof _tv !== 'undefined') { _tv.clear(); _tg.c = null; _tg.ver = -1; for (const e of _ta.img.values()) if (e) e.mips = null; }
+  if (typeof _wa !== 'undefined') { _wa.tint.clear(); for (const e of _wa.img.values()) if (e) e.mips = null; }
+  if (typeof _tfSoil !== 'undefined') { empty(_tfSoil); empty(_tfHeap); empty(_tfStake); empty(_graderArt); }
+  if (typeof RSP === 'object') { RSP.spr = {}; RSP.fit.clear(); zap(RSP, 'rocks', 'far', 'tiles'); }
+  if (typeof ORBV === 'object') { zap(ORBV, 'tex', 'stars', 'dk'); ORBV.tint = {}; ORBV.dkVer = -2; }
+  if (typeof UI === 'object' && UI.icons) UI.icons = {}; // (the build menu's pictures, drawn from the art)
+  // The map, baked again on new canvases (the old ones may not be back yet).
+  zap(R, 'map', 'mapCtx', 'glowMap', 'terr', 'terrCtx');
+  if (S) { try { bakeMap(); } catch (e) { console.error('Terrafall: the map could not be baked again.', e); } }
+  R.dirty = true;
 }
 
 // Drawing resolution. Retina screens draw at up to 2x, but never more than R.budget pixels (about a
@@ -13419,7 +13483,7 @@ const MEGA_LAMPS = {
 };
 // (the Leveller with its boom slewed round, leveller-h1..3: its beacon turns with the house; tools/install_t5_slew.py prints it)
 for (const [h, bx, by] of [[1, 0.606, 0.431], [2, 0.549, 0.386], [3, 0.586, 0.354]]) MEGA_LAMPS[`leveller-h${h}`] = { pad: MEGA_LAMPS.leveller.pad, lamps: [[bx, by, 'r'], ...MEGA_LAMPS.leveller.lamps.slice(1)] };
-const _megaNightLayers = new WeakMap();
+let _megaNightLayers = new WeakMap(); // (let: gpuReset lets it all go)
 /**
  * Megastructure sprite `night` (its re-lit image) lit at night for colony colour `col` (see MEGA_LAMPS): one canvas the
  * size of the sprite, made once and kept with the image (a new night image, a new layer). `day` is its day art (the
