@@ -2696,7 +2696,7 @@ const SHEET_KEYS = {
   'ag-goto': ['c', 'Go to the group'],
   'sh-layroad': ['r', 'Lay road'],
   'sh-pipe': ['k', 'Pipe it in'],
-  'sh-recall': ['c', 'Call back this squad'],
+  'sh-recall': ['c', 'Call back this warbot'],
   'sh-unpost': ['c', 'Send back stationed warbots'],
   'sh-lstop': ['c', 'Stand down the Lance'],
   'sh-sdeep': ['f', 'Sundering Ray: Strike the Deep'],
@@ -2872,7 +2872,7 @@ const MAP_KEYS = [
   { keys: ['k'], group: 'paths', label: 'Pipes', run: () => openPaths('pipe') },
   { keys: ['z'], group: 'paths', label: 'Toggle Route to', run: toggleRoute },
   { keys: ['q'], group: 'army', label: 'Toggle Army panel', run: () => { if (!$('btn-attack').hidden) $('btn-attack').click(); } },
-  { keys: ['c'], group: 'army', label: 'Recall all warbots', run: () => { if (warOn()) recallAllWarbots(); } },
+  { keys: ['c'], group: 'army', label: 'Recall the selected warbots (none selected: all of them)', run: () => { if (warOn()) recallKey(); } },
   { keys: ['h', 'home'], group: 'camera', label: 'Go to your Command Base', run: () => { $('btn-home').click(); } },
   { keys: ['m'], group: 'camera', label: 'Toggle minimap', run: () => setMinimap(!MM.on) },
   { keys: ['f'], group: 'selection', label: 'Select all warbots', run: () => {
@@ -6551,6 +6551,16 @@ function recallAllTap() {
 }
 
 /** Bring every warbot in the field home to its garrison. */
+/** C: with warbots selected, call back only those; with none, Recall all. */
+function recallKey() {
+  const ids = (UI.sel || []).filter((id) => { const u = getE(id); return u && !u.dead && u.owner === ME && isArmy(u); });
+  if (!ids.length) { recallAllWarbots(); return; }
+  act('recallBots', [ids], (n) => {
+    if (n) { sfx('order'); toast(n > 1 ? `Called back ${n} selected warbots: they're heading back to their garrisons.` : 'Called back the warbot: it\'s heading back to its garrison.', 'info'); }
+    else { sfx('error'); toast(ids.length > 1 ? 'None of the selected warbots is out in the field.' : 'That warbot isn\'t out in the field.', 'info'); }
+  });
+}
+
 function recallAllWarbots() {
   act('recallAll', [], (n) => {
     if (n) { sfx('order'); toast(`Recalled ${n} warbot${n > 1 ? 's' : ''}: they're heading back to their garrisons.`, 'info'); }
@@ -10163,7 +10173,7 @@ function openBotSheet(u) {
     <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div></div>
     <p class="desc">${BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div>
-    ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this squad</button>' : ''}
+    ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
     ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Bomb it</button>' : ''}
@@ -10251,7 +10261,7 @@ function openBotSheet(u) {
   if ($('sh-rgo')) $('sh-rgo').onclick = () => { sfx('click'); closeSheet(); setMode('rgo'); UI.rocket = u.id; showBanner('Tap where the <b>Howitzer</b> should wait: it stays there, and (unless it holds fire) shells any enemy building in reach of it.', null, 'Cancel'); };
   if (BOTS[u.type].craft && u.owner === ME) bindCraftButtons(u); // (js/space-ui.js)
   if ($('sh-recall')) $('sh-recall').onclick = () => {
-    if (u.task && u.task.type === 'hold') act('recallRally', [u.task.rally], (n) => toast(`${n} warbot${n > 1 ? 's' : ''} called back.`, 'info'));
+    act('recallBots', [[u.id]], (n) => { if (n) { sfx('order'); toast('Called back the warbot: it\'s heading back to its garrison.', 'info'); } });
     closeSheet();
   };
   refreshSheet();
@@ -10873,7 +10883,7 @@ function refreshSheet() {
       (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +
       (boxVeh(u) ? `<div class="kv"><span>Boxes aboard</span><span>${boxesAboard(u) ? `${boxesAboard(u)} of ${boxSlots(u)}` : u.carry ? 'none: loose goods' : `none (takes ${boxSlots(u)} from a yard)`}</span></div>` : '') +
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
-    if ($('sh-recall')) $('sh-recall').hidden = !(u.task && u.task.type === 'hold');
+    if ($('sh-recall')) $('sh-recall').hidden = !(u.task && !u.inside && ['attack', 'defend', 'hold', 'loot'].includes(u.task.type));
     if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;

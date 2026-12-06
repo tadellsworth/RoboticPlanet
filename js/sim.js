@@ -12758,6 +12758,29 @@ function recallAll(owner) {
   return n;
 }
 
+/**
+ * Recall just warbots `us` of owner's (C with them selected): each in the field goes home as Recall all sends it, a
+ * crate on its way in still brought in. One on a rally flag leaves it; the flag stays for the rest.
+ */
+function recallBots(owner, us) {
+  let n = 0;
+  for (const u of us) {
+    if (u.dead || u.owner !== owner || !isArmy(u)) continue;
+    u.resume = null;
+    if (u.inside || !u.task || !FIELD_TASKS.includes(u.task.type)) continue;
+    n++;
+    if (u.task.type === 'loot' && u.task.phase === 'home' && u.loot) {
+      u.fight = 0; u.path = null;
+      if (usesPosts(owner)) { u.noLoot = S.time + RECALL_NO_LOOT; u.march = S.time + MARCH_MAX; }
+      continue;
+    }
+    cancelTask(u);
+    callBack(u);
+  }
+  if (n && S.players[owner] && S.players[owner].stats) S.players[owner].stats.recalledSel = (S.players[owner].stats.recalledSel || 0) + n;
+  return n;
+}
+
 function recallRally(id) {
   const r0 = rallyById(id), g0 = r0 && r0.grp ? agById(r0.grp) : null;
   if (g0) return agRecall(g0); // (an Army Group's flag stays: the group waits for Back to order)
