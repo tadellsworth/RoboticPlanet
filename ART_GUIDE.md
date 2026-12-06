@@ -1075,7 +1075,7 @@ lit-versus-shaded contrast, the team accent visible at that size. No text, logos
 | `freight-loco-lights`, `-brake`, `-exhaust` | 256×256 | Locomotive overlays |
 | `freight-wagon-flat@0/@1`, `freight-wagon-hopper@0/@1` | 256×256 | Wagons, facing right, no shadow, empty |
 | `station@0`, `station@1` | 512×512 | Rail Station (building camera) |
-| `rail-straight`, `rail-curve`, `rail-tee`, `rail-cross`, `rail-end` | 256×256 | Track tiles, transparent outside the ballast |
+| `rail-straight`, `rail-curve`, `rail-tee`, `rail-cross`, `rail-end` | 256×256 | Track tiles, transparent outside the ballast (the game draws the power rail down the middle in code: "Electrified track") |
 | `rail-level-crossing`, `rail-barrier-up`, `rail-barrier-down`, `rail-lights-on` | 256×256 | Level crossing and its barrier overlays |
 | `bridge-…`, `railbridge-…` (`-ew`, `-ns`, `-end-w/e/n/s`, `-ramp-w/e/n/s`) | 256×256 | The bridge kit in two styles |
 | `bridge-pier`, `railbridge-pier` | 256×512 | Piers below a deck tile |
@@ -3023,6 +3023,27 @@ body, lighter billows and fine bright streaks whipping past; the rain's mist ban
 slow banks and quicker wisps; the ashfall's smoke. Rain falls in three depths (a fine far haze of drops, the main fall,
 a few big near streaks), heavier where a gust sheet passes; splashes throw a crown of droplets; lightning lights one part
 of the sky most. Saver draws one layer of each and no far rain. Colours stay those of the old drawing.
+
+### Electrified track (drawn in code over the rail art; no new images)
+
+The owner, Dec 2026: trains are electric (they run off the track's power), so the track should look powered, and read at
+night. Over the `rail-*` art, in code (`js/render.js`), in the powered-realism style: a **centre power rail** between the
+running rails, on dark insulator chairs every quarter tile, a steel bar (`#7c8d9b`) with a shadow and a fine cold-cyan
+sheen along its top (`#b2f0ff`), baked with the ground (`drawPowerRail`). It follows each piece (straight, curve, tee,
+cross); on a **staircase of curves** (track laid on a diagonal) it runs straight from edge to edge, one diagonal line,
+as the trains glide (`railGlide`); it stops short of a buffer and is gapped across a level crossing's road, each free end
+a small hazard-yellow ramp (`#e8b52a`); a Viaduct's deck carries it too. By day that is all: the bar reads clearly but
+quietly, with faint current pulses (small pale dots, one a tile, about 0.8 tiles a second) running along it zoomed in.
+At **dusk and night** (as `TOD.state.lights` rises): a soft halo in the **owner's colour** (a cold electric blue,
+`#7fe3ff`, for track with no owner; a rival's line glows in its colour) and a pale core (`#c8f6ff`), baked into the night
+glow map (`railGlowTile`), brightest under a Rail Station's platform (a light pool there: the feed); zoomed in, the core
+crisp, the pulses bright and the running rails glinting pale blue (`#8fd8ff`). Under each **train** the track lights in its
+owner's colour, more as it runs, and short jagged sparks (white and pale cyan) flick off the shoes at its nose, between
+the cars and at its tail, more the faster. Track **torn up by raiders** arcs at the cut ends (bolts and a small blue glow),
+dying away over 40 seconds. **Signals** are fed from the power rail: a cable from the post's foot and a small blue power
+light there. **Planned** track shows its power rail as a dashed pale-blue line (dead until laid). None in a rail tunnel
+(under the rock) or where the Murmur put the lights out. If the rail art is ever redrawn, leave the middle of each tile
+clear for the power rail (about a tenth of a tile wide), or draw it in and drop `drawPowerRail`.
 
 ### Light pools (drawn in code; no image)
 
