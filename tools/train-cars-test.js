@@ -260,7 +260,7 @@ const STRIP = (o = {}) => `const LEN = ${o.len || 77};
   check(`shorter rides: a plain train's Troop Car isn't worth it there: they walk (${plain.t} s)`, !plain.rode && plain.t > 0, plain);
 }
 
-// ---- 13. Taking upgrades off
+// ---- 13. Removing upgrades
 {
   const r = run(mk(), `${STRIP()}
     const L = getE(S.players[0].lander); L.stock.alloy += 60; L.stock.chip += 40; L.stock.crystal += 10;
@@ -275,8 +275,8 @@ const STRIP = (o = {}) => `const LEN = ${o.len || 77};
     const a1 = playerGoods(0).alloy; applyOrder(0, 'trainStrip', [T.id, 'armor']); step(9);
     return { why, busy, none, back, goods, hp, stream, plain, cars, armored, ahp, armorOff: !T.armored, hpOff: T.maxHp, armorBack: playerGoods(0).alloy - a1 };
   `);
-  check('take off: the Streamliner comes off at the station, 3 Alloy and 3 Chips back: 42 goods (its Troop Car stays), 30 hit points', r.why === '' && r.busy !== '' && r.none !== '' && !r.stream && r.back[0] === 3 && r.back[1] === 3 && r.goods === 42 && r.hp[1] === 30 && r.hp[0] === 30, r);
-  check('take off: then its Troop Car (56 goods), then armor fitted and taken off again (3 Alloy back)', r.plain === 56 && r.cars === null && r.armored && r.ahp === 70 && r.armorOff && r.hpOff === 30 && r.armorBack === 3, r);
+  check('remove: the Streamliner refit is removed at the station, 3 Alloy and 3 Chips back: 42 goods (its Troop Car stays), 30 hit points', r.why === '' && r.busy !== '' && r.none !== '' && !r.stream && r.back[0] === 3 && r.back[1] === 3 && r.goods === 42 && r.hp[1] === 30 && r.hp[0] === 30, r);
+  check('remove: then its Troop Car (56 goods), then armor fitted and removed again (3 Alloy back)', r.plain === 56 && r.cars === null && r.armored && r.ahp === 70 && r.armorOff && r.hpOff === 30 && r.armorBack === 3, r);
 }
 
 // ---- 14. Saves, lockstep and the rival
@@ -291,7 +291,7 @@ const STRIP = (o = {}) => `const LEN = ${o.len || 77};
   `;
   const a = run(mk(), `${mid} const save = serializeGame(), v = T.vel; step(30); return { h: hashState(), save, v, stream: !!T.stream };`);
   const twin = run(mk(), `${mid} step(30); return { h: hashState() };`);
-  check(`lockstep: a Streamliner ride (at ${Math.round(a.v * 10) / 10} tiles/s) with its refit coming off, played twice, gives the same hash`, twin.h === a.h && a.v > 5, { a: a.h, twin: twin.h });
+  check(`lockstep: a Streamliner ride (at ${Math.round(a.v * 10) / 10} tiles/s) with its refit being removed, played twice, gives the same hash`, twin.h === a.h && a.v > 5, { a: a.h, twin: twin.h });
   const b = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); deserializeGame(${JSON.stringify(a.save)});
     for (let k = 0; k < 30 * 30; k++) { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; simStep(SIM_STEP); } const T = S.bots.find((u) => BOTS[u.type].rail); return { h: hashState(), stream: !!T.stream };`);
   check(`saves: saved on the move and loaded, it plays on exactly as the original (refit off at the far station: ${!a.stream})`, a.h === b.h && !a.stream && !b.stream, { a: a.h, b: b.h });

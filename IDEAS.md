@@ -447,7 +447,7 @@ than waiting for a free one), or fewer, richer far sites, would be the next econ
   Car = 14 goods and 24 seats). Kept as specced at 6 Alloy 6 Chips; nothing in testing argued for another price.
 - **Taking upgrades off** (new for all four: armor, Streamliner, Troop Car, Tank Car): an order (`trainStrip`), done at the
   next station with the load and riders off, 8 s, **half the cost back** (rounded down, to the storage nearest). Buttons
-  under **Take off**; U for the Streamliner refit or armor (only one of them can be on), the cars without a key.
+  under **Remove** (called **Take off** until Dec 6 2026, the owner: "remove" everywhere); U for the Streamliner refit or armor (only one of them can be on), the cars without a key.
 - **The ride rule**: rides are now timed at each train's own speed, and a train ride needs a fifth saved and 12 s, or just
   the fifth on a trip under a minute (the 12 s alone made short rides impossible however fast the train). The owner
   expected rides to pay from ~30 road tiles; measured on the scripted strip it is **less than that**: the walk to the
@@ -890,7 +890,7 @@ goal). The owner's words and questions are kept below. Calls made (the owner can
 - **Fitted like armor**, on the train's panel (**Fit a Troop Car**, P, 6 Alloy 4 Chips; **Fit a Tank Car**, K, 5 Alloy 4
   Cement), coupled on at the next station it stops in (12 s). One of each to a train, one on order at a time, **each in
   place of a goods wagon** (56 → 42 → 28 goods; boxes 7 → 5 → 4). A train keeps carrying goods with either or both.
-  **Recommend** keeping it; open: no way to take a car off yet (worth adding if players want to switch a train back). Added Dec 5 2026: **Take off**, half the cost back (see "The Streamliner and rail raids").
+  **Recommend** keeping it; open: no way to take a car off yet (worth adding if players want to switch a train back). Added Dec 5 2026: **Take off** (now **Remove**), half the cost back (see "The Streamliner and rail raids").
 - **Who rides:** Army Groups (any order but a Raid), recruits, recalls, a rival's marches; **Workers** setting off for a
   far site, a far building to staff or repair, and a based Worker going back to its far Depot. The same rule and
   numbers as the Troop Carrier (28 tiles, a fifth quicker and 12 s saved), riders walking to the station nearest them,

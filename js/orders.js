@@ -588,9 +588,28 @@ const ORDERS = {
   yardAdd(p, id) { const b = ownB(p, id); return b ? orderYard(p, b) : 'That building is gone.'; },
   trainArmor(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainArmor(p, u) : 'That train is gone.'; },
   trainStream(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStream(p, u) : 'That train is gone.'; }, // (the Streamliner: TRAIN_STREAM)
-  /** Take upgrade k ('armor', 'stream', 'troop', 'tank') off Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
+  /** Remove upgrade k ('armor', 'stream', 'troop', 'tank') from Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
   trainStrip(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStrip(p, u, String(k)) : 'That train is gone.'; },
   trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
+  /**
+   * One action on several of player p's Freight Trains at once (the Trains panel, Shift+U): `what` 'stream', 'armor',
+   * 'car' (k 'troop' or 'tank') or 'strip' (k the upgrade to remove), each train by the same order its own panel gives
+   * (trainStream, trainArmor, trainCar, trainStrip), so the same costs, paid train by train in the order given, and the
+   * same refusals. { n: how many took it, why: [[train id, why not], ...] }.
+   */
+  trains(p, ids, what, k) {
+    const out = { n: 0, why: [] }, f = { stream: 'trainStream', armor: 'trainArmor', car: 'trainCar', strip: 'trainStrip' }[what];
+    if (!f || !Array.isArray(ids)) return out;
+    const seen = new Set();
+    for (const id of ids.slice(0, 256)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const r = ORDERS[f](p, id, k);
+      if (r) out.why.push([id, r]); else out.n++;
+    }
+    if (out.n) { const P = S.players[p]; P.stats.trainsAll = (P.stats.trainsAll || 0) + 1; } // (Iron Road's goal: an order from the Trains panel)
+    return out;
+  },
   /**
    * A command for player p's computer ally `to` (-1: every one on its team): `kind` one of ALLY_KINDS, with a spot
    * (i, j) for Attack here and Defend this area (and for Attack, `tid`, an enemy building or robot tapped there), or

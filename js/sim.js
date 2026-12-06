@@ -21452,14 +21452,15 @@ function nearestStation(u) {
  * Armor Freight Train u (see TRAIN_ARMOR): paid for from its owner's storage now; it takes no new runs, and the
  * next Rail Station it stops at fits the plating and guns. Returns '' or why not.
  */
-function orderTrainArmor(owner, u) {
+function orderTrainArmor(owner, u, dry) {
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
   if (u.armored) return 'This train is already armored.';
   if (u.armorOrder) return 'Its armor is already on order.';
   if (u.stream || u.streamOrder) return 'A Streamliner takes no armor: it is built light for speed.';
-  if (u.strip) return 'Wait until the yard has finished taking its upgrade off.';
+  if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
   const have = playerGoods(owner), short = Object.keys(TRAIN_ARMOR.cost).filter((g) => (have[g] || 0) < TRAIN_ARMOR.cost[g]);
   if (short.length) return `Not enough in storage: it needs ${costText(TRAIN_ARMOR.cost)} (short of ${short.map((g) => GOOD[g].name).join(' and ')}).`;
+  if (dry) return '';
   for (const g in TRAIN_ARMOR.cost) takeGood(owner, g, TRAIN_ARMOR.cost[g]);
   u.armorOrder = { t: 0 };
   return '';
@@ -21550,16 +21551,17 @@ function trainTank(u) { return u && u.cars && u.cars.tank ? TRAIN_CARS.tank.hold
 /** The Crude or Fuel train u has aboard: [good, n] or null. */
 function trainLiquid(u) { for (const [g, n] of cargoList(u)) if (isLiquid(g) && n > 0) return [g, n]; return null; }
 /** Order: fit car `k` ('troop' or 'tank') to train u (paid now, fitted at the next Rail Station it stops at). '' or why not. */
-function orderTrainCar(owner, u, k) {
+function orderTrainCar(owner, u, k, dry) {
   const C = TRAIN_CARS[k];
   if (!C || k === 'share') return 'No such car.';
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
   if (u.cars && u.cars[k]) return `This train has a ${k === 'troop' ? 'Troop' : 'Tank'} Car already.`;
   if (u.carOrder) return 'A car is already on order for it.';
-  if (u.strip) return 'Wait until the yard has finished taking its upgrade off.';
+  if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
   if ((u.stream || u.streamOrder) && trainCarsN(u) >= TRAIN_STREAM.cars) return `A Streamliner takes ${TRAIN_STREAM.cars === 1 ? 'one car' : TRAIN_STREAM.cars + ' cars'} at most: it has only two wagons.`;
   const have = playerGoods(owner), short = Object.keys(C.cost).filter((g) => (have[g] || 0) < C.cost[g]);
   if (short.length) return `Not enough in storage: it needs ${costText(C.cost)} (short of ${short.map((g) => GOOD[g].name).join(' and ')}).`;
+  if (dry) return '';
   for (const g in C.cost) takeGood(owner, g, C.cost[g]);
   u.carOrder = { k, t: 0 };
   return '';
@@ -21592,7 +21594,7 @@ function trainToFit(u) {
  * speeds up and brakes quicker (trainBt, used by moveAlong and trainAhead), and gives up TRAIN_STREAM.wagons goods wagons
  * (trainWagonsOff) and TRAIN_STREAM.hp hit points; no armor, one car at most. Rides by Troop Car are timed at the train's
  * own speed (railTime, trainSpeed), so with a Streamliner they pay on much shorter trips.
- * Taking an upgrade off (orderTrainStrip, stripTrain): u.strip = { k, t }, done at a Rail Station with nothing aboard
+ * Removing an upgrade (orderTrainStrip, stripTrain): u.strip = { k, t }, done at a Rail Station with nothing aboard
  * (TRAIN_STRIP.t s), TRAIN_STRIP.back of its cost to the storage nearest.
  */
 /** The goods wagons train u gave up (its cars, and the Streamliner's two). */
@@ -21608,16 +21610,17 @@ function trainBt(u) {
 /** Train u's top speed on the flat (tiles a second). */
 function trainSpeed(u) { return BOTS.freight.speed * (u && u.stream ? TRAIN_STREAM.speed : 1); }
 /** Order: make train u a Streamliner (paid now, fitted at the next Rail Station it stops in). '' or why not. */
-function orderTrainStream(owner, u) {
+function orderTrainStream(owner, u, dry) {
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
   if (u.stream) return 'This train is a Streamliner already.';
   if (u.streamOrder) return 'Its Streamliner refit is already on order.';
-  if (u.armored || u.armorOrder) return 'An armored train can\'t be a Streamliner: take its armor off first.';
+  if (u.armored || u.armorOrder) return 'An armored train can\'t be a Streamliner: remove its armor first.';
   if (u.carOrder) return 'Wait until its car has been coupled on.';
-  if (u.strip) return 'Wait until the yard has finished taking its upgrade off.';
-  if (trainCarsN(u) > TRAIN_STREAM.cars) return 'A Streamliner keeps only two wagons: take one of its cars off first.';
+  if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
+  if (trainCarsN(u) > TRAIN_STREAM.cars) return 'A Streamliner keeps only two wagons: remove one of its cars first.';
   const C = TRAIN_STREAM.cost, have = playerGoods(owner), short = Object.keys(C).filter((g) => (have[g] || 0) < C[g]);
   if (short.length) return `Not enough in storage: it needs ${costText(C)} (short of ${short.map((g) => GOOD[g].name).join(' and ')}).`;
+  if (dry) return '';
   for (const g in C) takeGood(owner, g, C[g]);
   u.streamOrder = { t: 0 };
   return '';
@@ -21643,18 +21646,30 @@ function trainUpCost(k) { return k === 'armor' ? TRAIN_ARMOR.cost : k === 'strea
 function trainUpName(k) { return k === 'armor' ? 'armor' : k === 'stream' ? 'Streamliner refit' : k === 'troop' ? 'Troop Car' : 'Tank Car'; }
 /** Does train u have upgrade k fitted? */
 function trainHas(u, k) { return k === 'armor' ? !!u.armored : k === 'stream' ? !!u.stream : !!(u.cars && u.cars[k]); }
-/** Order: take upgrade k (armor, stream, troop, tank) off train u at the next Rail Station, part of its cost back. '' or why not. */
-function orderTrainStrip(owner, u, k) {
+/**
+ * What a train order (the Trains panel's actions, ORDERS.trains) would say for train u, changing nothing: `what` 'stream',
+ * 'armor', 'car' (k 'troop' or 'tank') or 'strip' (k the upgrade). '' if it would take it, else why not: the order's own words.
+ */
+function trainActWhy(owner, u, what, k) {
+  if (what === 'stream') return orderTrainStream(owner, u, true);
+  if (what === 'armor') return orderTrainArmor(owner, u, true);
+  if (what === 'car') return k === 'troop' || k === 'tank' ? orderTrainCar(owner, u, k, true) : 'No such car.';
+  if (what === 'strip') return orderTrainStrip(owner, u, String(k), true);
+  return 'No such order.';
+}
+/** Order: remove upgrade k (armor, stream, troop, tank) from train u at the next Rail Station, part of its cost back. '' or why not (dry: only check). */
+function orderTrainStrip(owner, u, k, dry) {
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
   if (!['armor', 'stream', 'troop', 'tank'].includes(k) || !trainHas(u, k)) return 'It has no such upgrade.';
-  if (u.strip) return 'The yard is already taking an upgrade off it.';
+  if (u.strip) return 'The yard is already removing an upgrade from it.';
   if (u.armorOrder || u.carOrder || u.streamOrder) return 'Wait until what it has on order is fitted.';
+  if (dry) return '';
   u.strip = { k, t: 0 };
   // (a Troop Car's pick-ups not yet made are called off: riders walk)
   for (const R of (S.trides || []).slice()) if (R.tr === u.id && R.ph === 'meet' && !ferryAboard(u).length) trideEnd(R);
   return '';
 }
-/** Train u, an upgrade being taken off: in a Rail Station, nothing aboard and no ride, the yard does it (TRAIN_STRIP.t s). */
+/** Train u, an upgrade being removed: in a Rail Station, nothing aboard and no ride, the yard does it (TRAIN_STRIP.t s). */
 function stripTrain(u, dt) {
   const st = u.inside ? getE(u.inside) : null, k = u.strip.k;
   if (!trainHas(u, k)) { delete u.strip; return; }
@@ -21670,7 +21685,7 @@ function stripTrain(u, dt) {
   const store = nearestStoreTo(u.owner, st.x + 0.5, st.y + 0.5);
   if (store) for (const g in back) bump(store.stock, g, back[g]);
   addFx('ring', st.x + 0.5, st.y + 0.5, { color: PLAYER_COLORS[u.owner], r: 1.2 });
-  postMsg(u.owner, `The ${trainUpName(k)} is off a Freight Train${store && Object.keys(back).length ? `: ${costText(back)} back in storage` : ''}. It carries ${botCarry(u)} goods now.`, st.x, st.y, 'info');
+  postMsg(u.owner, `The ${trainUpName(k)} has been removed from a Freight Train${store && Object.keys(back).length ? `: ${costText(back)} back in storage` : ''}. It carries ${botCarry(u)} goods now.`, st.x, st.y, 'info');
 }
 
 // Per tick: each player's trains with a Troop Car, and the stations a Tank Car serves (by line). Rebuilt each tick.

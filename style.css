@@ -1241,6 +1241,28 @@ canvas.chart.small { height: 110px; }
 #ar-tabs { margin-bottom: 8px; }
 .army-cmds.ally-goods { grid-template-columns: repeat(3, 1fr); } /* (the Ally panel's goods: js/ally.js) */
 .army-cmds.ally-goods .btn { padding: 8px 4px; }
+/* The Trains panel (Shift+U, js/ui.js openTrainsSheet): a card per train, a tick to pick it, its buttons under it. */
+.tr-row { border-top: 1px solid var(--line); padding: 8px 0 6px; font-size: 13.5px; }
+.tr-row.on { background: rgba(127, 227, 255, 0.06); box-shadow: inset 3px 0 0 var(--accent); padding-left: 8px; }
+.tr-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.tr-tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14.5px; }
+.tr-tick input { width: 17px; height: 17px; accent-color: var(--accent); margin: 0; cursor: pointer; }
+.tr-line { color: var(--muted); font-size: 12.5px; }
+.tr-state { margin-left: auto; }
+.tr-s { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.tr-s.run { color: var(--good); } .tr-s.load { color: #6ec8ff; } .tr-s.idle { color: var(--muted); }
+.tr-s.refit, .tr-s.order { color: var(--warn); border-color: rgba(255, 196, 87, 0.4); }
+.tr-where { margin-top: 3px; }
+.tr-doing { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.tr-row .goodlist { margin: 5px 0 0; gap: 4px; }
+.tr-up { border: 1px solid rgba(255, 255, 255, 0.14); }
+.tr-up.dim { opacity: 0.6; border-style: dashed; } .tr-up.off { text-decoration: line-through; opacity: 0.7; }
+.tr-none { color: var(--muted); font-size: 12.5px; }
+.tr-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.tr-btns .btn.small { padding: 5px 9px; font-size: 12.5px; }
+.tr-btns .btn.dim { opacity: 0.45; }
+#tr-acts small, #tr-offs small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.tr-last { border-left: 2px solid var(--accent); padding-left: 8px; }
 
 /* ---------- main menu: Home, Customise (the new-game setup) and the map type / biome pickers ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -2064,13 +2064,34 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   50; `drawStreamliner` draws it in code while the art isn't in). Rides are timed at each train's own speed (`railTime(p, v)`, `trainSpeed`),
   and a train ride needs `TROOP.ratio` and `TROOP.gain` s saved, or a fifth of the walk on a trip under a minute
   (scripted, 12 warbots off the road: a Streamliner's Troop Car from about 36 tiles, a plain one's from about 56;
-  Workers from `TROOP.min` either way). **Taking upgrades off** (`#sh-toff-stream`, `#sh-toff-armor` **U**,
+  Workers from `TROOP.min` either way). **Removing upgrades** (**Remove** on its panel: `#sh-toff-stream`, `#sh-toff-armor` **U**,
   `#sh-toff-troop`, `#sh-toff-tank`; order `trainStrip`, `orderTrainStrip`): `u.strip` `{ k, t }`, done at a Rail Station
   with nothing aboard and no ride (`stripTrain`, `TRAIN_STRIP.t` 8 s), `TRAIN_STRIP.back` (half) of its cost, whole goods,
   to the storage nearest; a Troop Car's pick-ups not yet made are called off. All saved, hashed and checked (`checkSave`).
   *The rival* (`aiTrainCars`): `railRideOffer`'s check also counts rides that would pay only with a Streamliner's Troop
   Car (`P.trWouldS`, hashed); once `AI_CARS.would` (3), it refits one train (not an armored one nor its Tank Car train) as
   a Streamliner, then fits it the Troop Car; `aiArmorTrains` leaves Streamliners be.
+- **The Trains panel** (Shift+U, `toggleTrainsSheet`; **Trains** in Your robots, `#pop-trains`; **All your trains** on a
+  train's and a Rail Station's panel, `#sh-alltrains`; sheet kind `trains`, `openTrainsSheet`, `refreshTrainsSheet`;
+  help topic `hs-trains`): every Freight Train of yours (Streamliners too; Road Trains and Maglev Pods take no upgrades,
+  so they aren't listed), oldest first as **Train 1, 2…** (`myTrains`, `trainNo`). Each row: its line (the network of
+  track it runs on, numbered and coloured as on the Rail network map: `trainLine` over `railNetInfo`), where it is (in
+  the station so many tiles from the Command Base, between two stations, on the line to one: `trainWhere`), a state tag
+  (`trainState`: Running, Loading/Unloading, Carrying riders, Idle, Refit on order, Being refitted, Removal on order,
+  Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
+  fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
+  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Remove …), faded with the reason as its
+  tooltip where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing). Tick
+  rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L,
+  **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each
+  showing how many of the ticked would take it now (`trainsWould`: the dry checks, counting what the ones before would
+  spend). Every action is one lockstep order, `ORDERS.trains(p, ids, what, k)`, which runs `trainStream` / `trainArmor` /
+  `trainCar` / `trainStrip` for each train in the order given (duplicates once, at most 256): the same costs, paid train
+  by train, and the same refusals; it gives `{ n, why: [[id, reason]] }`, and the panel says how many took it and why the
+  others didn't, grouped by reason with the trains' numbers (toast, and kept under the buttons as **Last order**). An
+  order that some train took counts `P.stats.trainsAll` (Iron Road's goal). Live: the rows' shape is rebuilt when a
+  train, a button or a tick changes (a signature), the words (where, state, doing, load) in place every refresh.
+  `tools/trains-panel-test.js`.
 - **Long hauls:** tap a Depot and set **supply orders** (how much of each good to keep there). Goods come from your other
   storage, and anything nearby then draws on the Depot. A garrison that is storage too (the Command Base, a Drop Outpost,
   a Crawler) holds its own `ammoStock` back from supply orders and from other such garrisons (`ammoHeld`, `keepSupply`);
@@ -5533,7 +5554,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
