@@ -3045,6 +3045,24 @@ light there. **Planned** track shows its power rail as a dashed pale-blue line (
 (under the rock) or where the Murmur put the lights out. If the rail art is ever redrawn, leave the middle of each tile
 clear for the power rail (about a tenth of a tile wide), or draw it in and drop `drawPowerRail`.
 
+**Three other looks, to choose from** (the owner, Dec 2026; `js/railstyles.js`, picked by `RAIL_STYLE`: a hidden
+setting, `setRailStyle(n)` in the console, kept in `localStorage['botfall.railStyle']`; the shipped default is 0, the
+power rail above; the ones not chosen get dropped):
+1. **Overhead catenary:** a portal gantry over a straight every third tile (a single mast and arm on curves and
+   diagonals), concrete footings, a copper contact wire with droppers running over the trains (drawn after them,
+   `rsOverhead`); the wire's and the gantries' soft shadows fall down-right on the ground (baked). At night the wire glows
+   thin and bright, a warm lamp on each mast, and a running train's pantograph throws blue-white arcs and a flash on
+   the ground. The wire runs on over level crossings. Far out: the wire as a fine line, then nothing.
+2. **Energy channel:** a sleek dark guideway in place of the sleepers (panel joints, polished running rails, bevelled
+   edges), an inset light strip in the owner's colour (a clean owner's line far out); light dashes flow along it. At
+   night its edges light up too (a lit channel); ahead of a train the strip brightens and chevrons of light run the way
+   it goes, and it rides on a glow. Stops at a level crossing's road with a chrome end block.
+3. **Third rail:** a heavy shrouded conductor rail beside the running rails (south or east side) on brackets, a
+   black-and-yellow hazard stripe along it, sloping striped ramps where it ends (at curves, junctions, crossings and
+   buffers, as real third rail does); a concrete cable duct with junction boxes on the other side. At night cyan
+   lamps breathe and amber ones blink along it, the conductor glows, and hot orange-white sparks fly from the shoes
+   where they cross the joints.
+
 ### Light pools (drawn in code; no image)
 
 The glow buildings, blasts and robots throw on the ground at dusk and night (`lightPool` in `js/daynight.js`, one per

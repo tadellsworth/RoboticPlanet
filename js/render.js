@@ -2973,12 +2973,12 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
     if (rail && ART['rail-straight']) {
       ctx.save(); ctx.translate(X(k) + z / 2, Y(k) + z / 2); if (!ew) ctx.rotate(Math.PI / 2);
       withTod(ctx, ART['rail-straight'], (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
-      drawPowerRail(ctx, -z / 2, -z / 2, z, railPowerSegs(null, false), false); // (the power rail: electrified track)
+      drawTrackPower(ctx, -z / 2, -z / 2, z, null, -1, false); // (the power rail: electrified track)
       ctx.restore();
     }
   }
   // The deck's power rail lit like the track's (drawRailPower): its core, the owner's halo at dusk and night, current.
-  if (rail && built > 0) {
+  if (rail && built > 0 && !RAIL_STYLE) {
     const on = TOD.active ? TOD.state.lights || 0 : 0, col = railPowerColor(wayOwner(ta));
     const sx = X(1) + z / 2, sy = Y(1) + z / 2, ex = X(built) + z / 2 + (ew ? di * z / 2 : 0), ey = Y(built) + z / 2 + (ew ? 0 : dj * z / 2);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -3184,7 +3184,7 @@ const RP_CHUNK = 16, RP_PHASES = 24;
  */
 function railPowerChunk(ci, cj) {
   const W = S.W, H = S.H;
-  const power = new Map(), all = new Path2D(), rails = new Path2D(), pulse = [];
+  const power = new Map(), all = new Path2D(), rails = new Path2D(), pulse = [], x = {};
   let n = 0;
   for (let j = cj * RP_CHUNK; j < Math.min(H, (cj + 1) * RP_CHUNK); j++) for (let i = ci * RP_CHUNK; i < Math.min(W, (ci + 1) * RP_CHUNK); i++) {
     const t = j * W + i;
@@ -3196,9 +3196,10 @@ function railPowerChunk(ci, cj) {
     railSegsPath(all, segs, i, j, 1);
     for (const sg of segs) pulse.push(sg, i, j);
     railSegsPath(rails, railPowerSegs(pc, true), i, j, 1);
+    if (RAIL_STYLE) rsChunkTile(x, i, j, t, pc, o); // (another look's paths: js/railstyles.js)
     n++;
   }
-  return { power, all, rails, pulse, pulses: [], n, at: R.time };
+  return { power, all, rails, pulse, pulses: [], n, at: R.time, x };
 }
 
 /**
@@ -3209,6 +3210,7 @@ function railPowerChunk(ci, cj) {
  */
 function railGlowTile(ctx, i, j, t) {
   if ((S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) return;
+  if (RAIL_STYLE) { rsGlowTile(ctx, i, j, t); return; } // (another look for the track: js/railstyles.js)
   const pc = railPiece(t), o = wayOwner(t), x = i * TP, y = j * TP;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
@@ -3290,12 +3292,14 @@ function drawRailPower(ctx, ox, oy, z, v0, v1) {
       ch = railPowerChunk(ci, cj); C.ch.set(k, ch);
       // (and the halo in the night glow map painted again where any of it changed: the track itself repaints its own tiles)
       const sg = railPowerSig(ci, cj), was = C.sig.get(k);
-      if (was !== undefined && was !== sg) glowTiles(ci * RP_CHUNK, cj * RP_CHUNK, (ci + 1) * RP_CHUNK - 1, (cj + 1) * RP_CHUNK - 1);
+      if (was !== undefined && was !== sg) (RAIL_STYLE === 2 ? redrawRegion : glowTiles)(ci * RP_CHUNK, cj * RP_CHUNK, (ci + 1) * RP_CHUNK - 1, (cj + 1) * RP_CHUNK - 1); // (the energy channel's strip is baked in the owner's colour)
       C.sig.set(k, sg);
     }
     if (ch.n) list.push(ch);
   }
   const cut = railCutWatch();
+  R.rpowList = list; // (for the catenary's wires, drawn over the trains: rsOverhead)
+  if (RAIL_STYLE) { rsGround(ctx, ox, oy, z, v0, v1, list, cut, on); return; } // (another look for the track: js/railstyles.js)
   ctx.save();
   ctx.translate(ox, oy); ctx.scale(z, z);
   ctx.globalCompositeOperation = 'lighter';
@@ -3409,6 +3413,7 @@ function drawRailSignals(ctx, ox, oy, z, inView) {
     signalLamp(ctx, cx, cy - r * 0.1, r * 0.85, '#3dff8a', !red);
     // Fed from the track: a cable from the post's foot to the power rail, and a small blue power light at the foot.
     const tx = ox + (i + 0.5) * z, ty = oy + (j + 0.5) * z, fx = cx, fy = cy + r * 2.9;
+    if (RAIL_STYLE) { rsSignalFeed(ctx, cx, cy, r, tx, ty, fx, fy, dj, g.t); continue; } // (another look: js/railstyles.js)
     ctx.strokeStyle = 'rgba(20,22,28,0.8)'; ctx.lineWidth = Math.max(1, r * 0.35);
     ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(dj ? tx : fx, dj ? fy : ty); ctx.stroke();
     signalLamp(ctx, fx, fy, r * 0.4, '#7fe3ff', true);
@@ -4994,7 +4999,7 @@ function railPiece(t) {
 
 function drawRail(ctx, i, j, x, y, t) {
   const pc = ART['rail-straight'] ? railPiece(t) : null;
-  if (pc && ART[pc.key]) { drawTileArt(ctx, ART[pc.key], x, y, pc.q); drawPowerRail(ctx, x, y, TP, railPowerSegs(pc, false, railStair(t, pc)), pc.key === 'rail-end' || pc.key === 'rail-level-crossing'); return; }
+  if (pc && ART[pc.key]) { drawTileArt(ctx, ART[pc.key], x, y, pc.q); drawTrackPower(ctx, x, y, TP, pc, t, pc.key === 'rail-end' || pc.key === 'rail-level-crossing'); return; }
   const dirs = [];
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
@@ -5023,8 +5028,31 @@ function drawRail(ctx, i, j, x, y, t) {
       ctx.stroke();
     }
   }
-  const pc0 = railPiece(t);
-  drawPowerRail(ctx, x, y, TP, railPowerSegs(pc0, false, railStair(t, pc0)), false);
+  drawTrackPower(ctx, x, y, TP, railPiece(t), t, false);
+}
+
+/*
+ * The look of the electrified track: 0 the power rail (below), 1 overhead catenary, 2 energy channel, 3 third rail
+ * (js/railstyles.js). Three looks for the owner to choose from; a hidden setting, kept in localStorage
+ * 'botfall.railStyle', or setRailStyle(n) from the console.
+ */
+let RAIL_STYLE = 0;
+try { const v = parseInt(localStorage.getItem('botfall.railStyle'), 10); if (v >= 0 && v <= 3) RAIL_STYLE = v; } catch (e) { /* storage unavailable */ }
+const RAIL_STYLE_NAMES = ['Power rail', 'Overhead catenary', 'Energy channel', 'Third rail'];
+
+/** Pick the track's look (0-3), keep it, and bake the map again with it. */
+function setRailStyle(n) {
+  RAIL_STYLE = clamp(n | 0, 0, 3);
+  try { localStorage.setItem('botfall.railStyle', String(RAIL_STYLE)); } catch (e) { /* storage unavailable */ }
+  R.rpow = null; R.rpowList = null;
+  if (typeof S !== 'undefined' && S && R.map) bakeMap();
+  return RAIL_STYLE_NAMES[RAIL_STYLE];
+}
+
+/** A track tile's power as baked with the ground, in the chosen look (pc: its piece; t: -1 on a Viaduct's deck). */
+function drawTrackPower(ctx, x, y, u, pc, t, ends) {
+  if (RAIL_STYLE) { rsBake(ctx, x, y, u, pc, t, ends); return; }
+  drawPowerRail(ctx, x, y, u, railPowerSegs(pc, false, t >= 0 && railStair(t, pc)), ends);
 }
 
 /*
@@ -8785,6 +8813,7 @@ function render(dtReal) {
     }
   }
 
+  if (RAIL_STYLE === 1) rsOverhead(ctx, ox, oy, z, v0, v1); // (the catenary's masts and wires, over the trains: js/railstyles.js)
   drawMaglevs(ctx, ox, oy, z, inView); // Maglev lines: pylons, guideways and pods, over the buildings and robots below them
   drawBreachShafts(ctx, ox, oy, z); // (the Hollow: the shafts of daylight, over everything standing in them)
   if (S.caves && typeof mouthsOver === 'function') mouthsOver(ctx, ox, oy, z); // (the cave mouths' roof edges, over the robots passing under them)
@@ -9396,9 +9425,11 @@ function drawPlans(ctx, ox, oy, z, inView) {
       for (const k of [0.38, 0.62]) { if (horiz) { ctx.moveTo(x + z * 0.16, y + z * k); ctx.lineTo(x + z * 0.84, y + z * k); } else { ctx.moveTo(x + z * k, y + z * 0.16); ctx.lineTo(x + z * k, y + z * 0.84); } }
       ctx.stroke();
       // Its power rail, dead until laid: a dashed cold line down the middle.
+      if (RAIL_STYLE) rsPlanLine(ctx, x, y, z, horiz, o === ME); else { // (another look: js/railstyles.js)
       ctx.setLineDash([z * 0.08, z * 0.07]); ctx.strokeStyle = o === ME ? 'rgba(150,225,255,0.8)' : 'rgba(150,225,255,0.35)';
       ctx.beginPath(); if (horiz) { ctx.moveTo(x + z * 0.16, y + z * 0.5); ctx.lineTo(x + z * 0.84, y + z * 0.5); } else { ctx.moveTo(x + z * 0.5, y + z * 0.16); ctx.lineTo(x + z * 0.5, y + z * 0.84); }
       ctx.stroke();
+      }
       ctx.restore();
     }
     ctx.setLineDash([]);
