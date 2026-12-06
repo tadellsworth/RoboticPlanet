@@ -8274,10 +8274,14 @@ function lineText(b) {
   if (!L || L.secs < 30 || (!L.perMin && !L.busy && !L.wait)) return `Line traffic: nothing carried here by ${by} in the last ${LINE.mins} minutes.`;
   const m = L.perMin >= 10 ? Math.round(L.perMin) : Math.round(L.perMin * 10) / 10, pc = Math.round(L.busy * 100);
   const span = L.secs >= 90 ? `last ${Math.round(L.secs / 60)} minutes` : 'last minute';
-  const wq = Math.round(L.wait * 100);
-  return `Line traffic (${span}): ${m} goods a minute by ${by}, a vehicle at work on it ${pc}% of the time` +
+  const wq = Math.round(L.wait * 100), st = !!BDEFS[b.type].station, rq = Math.round((L.road || 0) * 100), sq = Math.round((L.sig || 0) * 100);
+  // (At a Rail Station "busy" is its line's trains' share of their time at work, red signals apart; trucks and Tankers
+  // coming and going are counted apart too.)
+  return `Line traffic (${span}): ${m} goods a minute by ${by}, ` + (st ? `its line's Freight Trains at work ${pc}% of their time` + (sq ? `, waiting at red signals ${sq}%` : '') : `a vehicle at work on it ${pc}% of the time`) +
+    (st && rq ? ` (trucks or Tankers at work on it ${rq}% of the time)` : '') +
     (wq ? `; short of a good it keeps with none on the way ${wq}% of the time.` : '.') +
-    (pc >= 85 ? ' Busy nearly all the time: another vehicle would carry more.' : pc <= 15 && L.secs >= 120 ? ' Mostly idle.' : '') +
+    (st && sq >= 25 ? ' Its trains wait for each other: a passing loop or double track, and Signals, would carry more than another train.'
+      : pc >= 85 ? ` Busy nearly all the time: another ${st ? 'Freight Train' : 'vehicle'} would carry more.` : pc <= 15 && L.secs >= 120 ? (st ? ' Its trains are mostly idle.' : ' Mostly idle.') : '') +
     (L.boxed > 0 ? ` ${Math.round(L.boxed * 100)}% of it came through in boxes.` : pc >= 50 && !b.cy ? ' A busy line: a container yard here (and at its other end) turns its vehicles round faster.' : '');
 }
 
@@ -9497,7 +9501,9 @@ function refreshBuildingSheet(b) {
       if (feeds.length) parts.push(`<div class="kv"><span>Feeds by conveyor</span><span>${feeds.map((l) => linkText(l, l.c)).join('; ')}</span></div>`);
       if (by.length) parts.push(`<div class="kv"><span>Fed by conveyor</span><span>${by.map(({ from, link }) => linkText(link, from)).join('; ')}${def.tank ? '' : ', a tenth faster while fed'}</span></div>`); // (always said, so the line doesn't wrap and unwrap: the status says when it's fed)
       const sb = !def.store && stationBeside(b);
+      const ps = !def.store && pipeStation(b); // (a station's hose: STATION_PIPE)
       if (sb && stationLinks(sb).some((l) => l.c === b)) parts.push(`<div class="kv"><span>Rail Station</span><span>joined by conveyor: it hands this its goods${def.out ? ' and takes its output' : ''}</span></div>`);
+      else if (ps) parts.push(`<div class="kv"><span>Rail Station</span><span>joined by hose ${dirText(b, ps)}: it takes this one's ${Object.keys(def.out).filter(isLiquid).map((g) => GOOD[g].name).join(' and ')} for the Tank Car</span></div>`);
       else if (b.railBy) {
         const sv = getE(b.railBy);
         if (sv && sv.type === 'depot') parts.push(`<div class="kv"><span>Supplied by Road Train</span><span>through the Depot ${dirText(b, sv)}</span></div>`);

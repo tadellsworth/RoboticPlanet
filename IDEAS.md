@@ -7,6 +7,30 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Rail beside the road: fixes from the owner's Long haul save, Dec 6 2026 (built; calls made, open questions)
+
+**What was built** (measured on the owner's save, minute 70, 8 minutes on with the owner idle): a truck's or Tanker's
+backhaul now skips a far station a train serves, as trunk runs did (`lineTakesHome`; Crude and Fuel only on a Tank Car
+line; Mooring Masts and Maglev Terminals too); automatic stock never comes back up the line from a farther station, and
+a station that finishes plans its line at once; on a Tank Car line a station hoses in the Crude or Fuel of a maker up
+to 2 tiles off (`STATION_PIPE`); a Rail Station's line traffic counts its trains on their own (busy, at red) with trucks
+and Tankers apart. Rail 19.4 → 28.1 goods a minute, 9.7 → 14.1 a train trip, road loads home along the track 19 → 0,
+long road vehicle-tiles 3030 → 1370, Tankers on the road 97% → 36% of their time, Ammo and Warhead trips up and down the
+line 6 → 0. `tools/rail-backhaul-test.js`.
+
+**Calls made:**
+- *The hose reaches 2 tiles* and only on a Tank Car line, only for output (a maker's Crude or Fuel into the station),
+  not inputs to a Refinery or Generator 2 tiles off: those still need to touch it. Not drawn (render.js untouched): the
+  maker's panel says *joined by hose*.
+- *"Busy" at a station is the line's trains*, the share of their time out on runs, red signals apart; it is the same
+  figure on every station of one line. On the owner's line it now reads 28% busy and 38% at red: the four trains wait
+  for each other on the single track, and the panel says a passing loop or double track would carry more.
+- *Catchment (farApart):* not changed. With backhauls fixed no truck drove a far station's goods home along the track,
+  so the mismatch between the 12-tile `farApart` and `STATION_REACH` no longer costs anything measurable.
+
+**Open questions for the owner:** should the hose be drawn (a short pipe between pump and station)? Should a station's
+busy figure be its own share of the trains' time rather than the line's?
+
 ## Break Ramp: Graders dig Ramps out, Dec 6 2026 (built, as the owner approved)
 
 **What was built.** A sixth Grader tool, **Break Ramp** (Build → Terraform, **Y**; `rampBreakJob`, `rampBreak` in
