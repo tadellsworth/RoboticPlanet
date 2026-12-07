@@ -1908,6 +1908,39 @@ function trafficJam(u, here, next) {
 }
 
 /**
+ * May bot u (off the track, its next tile track) start over the track? Not while any track tile of its way until it is
+ * off the track again shows red (railRed), nor while a train could be within reach of one before u is past it
+ * (railEta): u speeding up from its speed to vmax, held to corner speed if its way turns on the track, plus
+ * RAIL_SIG.clear seconds. So it waits across a double track, and along a road laid over track on a diagonal. `on`: u is
+ * on the track already, and only a train that could catch it counts (red ahead it can clear in time, it goes on).
+ */
+function railCrossClear(u, bt, vmax, on) {
+  const P = u.path, W = S.W, cx = (t) => (t % W) + 0.5, cy = (t) => ((t / W) | 0) + 0.5;
+  let end = u.pi, turn = false, slow = 1;
+  while (end < P.length && end < u.pi + 12 && S.rail[P[end]]) {
+    if (!on && railRed(P[end])) return false;
+    if (S.road[P[end]] && isJunction(P[end]) && !S.lights[P[end]] && !S.over[P[end]]) slow = JUNCTION_SLOW;
+    if (end > u.pi && end + 1 < P.length) {
+      const ax = cx(P[end]) - cx(P[end - 1]), ay = cy(P[end]) - cy(P[end - 1]), bx = cx(P[end + 1]) - cx(P[end]), by = cy(P[end + 1]) - cy(P[end]);
+      if (ax * bx + ay * by < 0.5) turn = true;
+    }
+    end++;
+  }
+  if (end === u.pi + 1 && end < P.length) { const ax = cx(P[u.pi]) - u.x, ay = cy(P[u.pi]) - u.y, bx = cx(P[end]) - cx(P[u.pi]), by = cy(P[end]) - cy(P[u.pi]); if (ax * bx + ay * by < 0) turn = true; }
+  const v0 = u.vel || 0, a = bt.accel || BOT_ACCEL, vc = Math.max(0.2, vmax * slow * (turn ? (bt.train ? TRAIN_CORNER : bt.truck ? TRUCK_CORNER : BOT_CORNER) : 1));
+  // (time to go s tiles: speeding up from v0 to vc, or held to vc)
+  const time = (s) => { const v = turn || slow < 1 ? vc : Math.max(v0, vc), ta = Math.max(0, (v - v0) / a), sa = v0 * ta + 0.5 * a * ta * ta; return s <= sa ? (Math.sqrt(v0 * v0 + 2 * a * s) - v0) / a : ta + (s - sa) / v; };
+  let d = 0, px = u.x, py = u.y;
+  for (let k = u.pi; k < end; k++) {
+    const t = P[k];
+    d += Math.sqrt(dist2(px, py, cx(t), cy(t))); px = cx(t); py = cy(t);
+    const e = railEta(t);
+    if (e < Infinity && e < time(d + 0.5 + RAIL_SIG.reach) + RAIL_SIG.clear) return false;
+  }
+  return true;
+}
+
+/**
  * How far bot u may move before it closes in on the bot ahead of it in its lane: the nearest bot on
  * the road ahead (within a tile and a bit, roughly in line) that is travelling the same way.
  * Infinity when the road ahead is clear.
@@ -2084,6 +2117,7 @@ function moveAlong(u, dt) {
     let lim = Infinity;
     if (bt.rail) {
       lim = trainAhead(u, dt);
+      if (!u.inside) lim = Math.min(lim, trainRoadAhead(u, dt));
       if (u.inside) {
         if (u.rwait) { u.vel = 0; u.drive = 0; u.moved = 0; return false; }
         exitBuilding(u);
@@ -2168,7 +2202,8 @@ function moveAlong(u, dt) {
   // Road junctions: stop before a red light, or give way to traffic already crossing the other way.
   // Warbots don't: soldiers on foot go straight through (they still wait for trains).
   const nx = u.path[u.pi], soldier = isArmy(u);
-  if (!soldier && nx !== undefined && nx !== here && S.road[nx] && isJunction(nx) && !S.over[nx]) {
+  // (On the track it clears the track first: it never waits on it for a light.)
+  if (!soldier && nx !== undefined && nx !== here && S.road[nx] && isJunction(nx) && !S.over[nx] && !(S.rail && S.rail[here])) {
     const jdx = (nx % S.W) + 0.5 - u.x, jdy = ((nx / S.W) | 0) + 0.5 - u.y;
     const axis = Math.abs(jdx) >= Math.abs(jdy) ? 0 : 1;
     const toEdge = Math.max(0, Math.sqrt(jdx * jdx + jdy * jdy) - 0.55);
@@ -2187,13 +2222,17 @@ function moveAlong(u, dt) {
   }
   // A level crossing (or any track): wait short of the track while it shows red (a train on it or coming: railRed),
   // across every line of a double track at once. Already on the track, it carries on off it.
-  if (nx !== undefined && nx !== here && S.rail[nx] && !S.rail[here] && RS.used.length) {
-    let red = false;
-    for (let k = u.pi; k < u.path.length && k < u.pi + 4 && S.rail[u.path[k]]; k++) if (railRed(u.path[k])) { red = true; break; }
-    if (red) {
+  // A stretch of track it would be on for a while (a road laid along the track on a diagonal) is only started while
+  // no train could get there before it is across (railCrossClear).
+  if (nx !== undefined && nx !== here && S.rail[nx] && !S.rail[here] && (RS.used.length || RS.eta.size)) {
+    if (!railCrossClear(u, bt, vmax)) {
       const cdx = (nx % S.W) + 0.5 - u.x, cdy = ((nx / S.W) | 0) + 0.5 - u.y;
       lim = Math.min(lim, Math.max(0, Math.sqrt(cdx * cdx + cdy * cdy) - 0.6));
     }
+  } else if (nx !== undefined && nx !== here && S.rail[nx] && S.rail[here] && RS.eta.size && !railRed(here) && !railCrossClear(u, bt, vmax, true)) {
+    // On the track, and a train turned up that would catch it on the track ahead but not here: wait here, out of its reach.
+    const cdx = (nx % S.W) + 0.5 - u.x, cdy = ((nx / S.W) | 0) + 0.5 - u.y, cd = Math.sqrt(cdx * cdx + cdy * cdy);
+    if (cd > RAIL_SIG.reach - 0.4) lim = Math.min(lim, cd - (RAIL_SIG.reach - 0.4));
   }
   // On roads, wait behind the bot ahead instead of driving through it. Warbots on the march fall in
   // single file behind their own side's warbots (see queueRoom); for their last few tiles, in a fight
@@ -22987,8 +23026,11 @@ function doLanding(u, dt) {
   ferryChanged();
 }
 
-/** Is a train on or coming up to track tile t (a level crossing shows red, its barriers down: see railTick)? */
-function trainNear(t) { return railRed(t); }
+/**
+ * Is a train on or coming up to track tile t (a level crossing shows red, its barriers down: see railTick)? Red too while
+ * one is a few seconds off (railEta), when road traffic about to go over a long stretch of track waits for it.
+ */
+function trainNear(t) { return railRed(t) || railEta(t) < RAIL_SIG.lamp; }
 
 /* ------------------------------------------------------------------ rail signals */
 
@@ -23006,7 +23048,7 @@ function trainNear(t) { return railRed(t); }
  * there shows red and drops its barriers, and road traffic waits for it (railRed). Robots and vehicles on the track
  * when a train comes are hit (railHits).
  */
-const RS = { of: null, tick: -1, trains: [], occ: new Map(), at: new Map(), segs: new Map(), zone: null, used: [] };
+const RS = { of: null, tick: -1, trains: [], occ: new Map(), at: new Map(), segs: new Map(), zone: null, used: [], eta: new Map() };
 
 /** The tile under bot u. */
 function botTile(u) { return tIdx(Math.floor(u.x), Math.floor(u.y)); }
@@ -23064,7 +23106,7 @@ function railState() {
  * way the trains on each single line run. Changes nothing in S.
  */
 function railScan() {
-  RS.of = S; RS.tick = S.tick; RS.occ.clear(); RS.at.clear(); RS.segs.clear(); RS.trains.length = 0;
+  RS.of = S; RS.tick = S.tick; RS.occ.clear(); RS.at.clear(); RS.segs.clear(); RS.trains.length = 0; RS.eta.clear();
   const N = S.W * S.H;
   if (!RS.zone || RS.zone.length !== N) { RS.zone = new Uint8Array(N); RS.used.length = 0; }
   for (const t of RS.used) RS.zone[t] = 0;
@@ -23106,7 +23148,28 @@ function railScan() {
       mark(t);
     }
   }
+  // How soon each train could be over the track ahead of it (RS.eta, seconds; railEta): road traffic only starts over a
+  // stretch of track it has time to clear. From the train's speed, speeding up to full speed; a train standing still
+  // only over the sections it holds (it waits for the rest).
+  for (const u of RS.trains) {
+    if (u.inside) continue;
+    for (const t of [botTile(u)].concat(u.rtail || [])) RS.eta.set(t, 0);
+    if (!u.path) continue;
+    const bt = trainBt(u), v0 = u.vel || 0, a = bt.accel || BOT_ACCEL, vm = Math.max(v0, bt.speed * speedMul(u)) * 1.1, run = v0 > 0.3;
+    let d = 0, px = u.x, py = u.y;
+    for (let k = u.pi; k < u.path.length; k++) {
+      const t = u.path[k], tx = (t % S.W) + 0.5, ty = ((t / S.W) | 0) + 0.5;
+      d += Math.sqrt(dist2(px, py, tx, ty)); px = tx; py = ty;
+      if (d > RAIL_SIG.warn || (!run && RS.occ.get(B.blk[t]) !== u.id)) break;
+      const s = Math.max(0, d - RAIL_SIG.reach); // (it hits what's within reach of its nose)
+      const eta = Math.max(s / vm, (Math.sqrt(v0 * v0 + 2 * a * s) - v0) / a);
+      if (!(RS.eta.get(t) <= eta)) RS.eta.set(t, eta);
+    }
+  }
 }
+
+/** How soon a train could be over track tile t (seconds; Infinity: none coming within RAIL_SIG.warn tiles). */
+function railEta(t) { if (RS.of !== S) return Infinity; const e = RS.eta.get(t); return e === undefined ? Infinity : e; }
 
 /**
  * Each step, before anything moves: the trains' claims that are behind them (or off their route) are let go, the
@@ -23326,6 +23389,35 @@ function trainAside(u) {
 }
 
 /* Collisions: a train runs into whatever robot or vehicle is on the track in front of it. */
+
+/**
+ * The last resort before a collision: how far train u may run before a road vehicle or robot still on a level crossing
+ * ahead of it (within its braking distance and RAIL_SIG.reach) would be within its reach. It brakes for one; one that
+ * stays put on the track (broken down, or stuck there) for RAIL_SIG.stuck seconds is run over all the same. Infinity
+ * when the crossings ahead are clear.
+ */
+function trainRoadAhead(u, dt) {
+  const head = TRAFFIC.head, W = S.W;
+  if (!head || head.length !== W * S.H || !u.path) return Infinity;
+  const bt = trainBt(u), v = u.vel || 0, reach = (v * v) / (2 * (bt.brake || BOT_BRAKE)) + RAIL_SIG.reach + 1;
+  const fx = dcos(u.face || 0), fy = dsin(u.face || 0);
+  let lim = Infinity, d = 0, px = u.x, py = u.y;
+  for (let k = u.pi - 1; k < u.path.length && d <= reach; k++) {
+    const t = k < u.pi ? botTile(u) : u.path[k];
+    if (k >= u.pi) { const tx = (t % W) + 0.5, ty = ((t / W) | 0) + 0.5; d += Math.sqrt(dist2(px, py, tx, ty)); px = tx; py = ty; }
+    if (!S.road[t] || !S.rail[t]) continue;
+    for (let q = head[t]; q >= 0; q = TRAFFIC.next[q]) {
+      const w = TRAFFIC.bots[q];
+      if (w === u || w.dead || w.inside || w.deck || w.ride >= 0 || BOTS[w.type].rail || BOTS[w.type].air || aloft(w)) continue;
+      const rx = w.x - u.x, ry = w.y - u.y;
+      if (k < u.pi && rx * fx + ry * fy < 0) continue; // (beside it or behind it on its own tile)
+      lim = Math.min(lim, Math.max(0, Math.sqrt(rx * rx + ry * ry) - RAIL_SIG.reach));
+    }
+  }
+  if (lim > 0.05 || (u.vel || 0) > 0.05) { delete u.xwait; return lim; } // (held right at it, standing: how long)
+  u.xwait = (u.xwait || 0) + dt;
+  return u.xwait > RAIL_SIG.stuck ? Infinity : lim;
+}
 
 /** Robots and vehicles a train can hit, on each track tile (only while a train is moving). */
 function railHits() {

@@ -442,12 +442,18 @@ const RAIL_MIN_LOAD = 10;
  * keepRight: what running on the left-hand track of a double line adds to a route (a tile = 1); busy: what a tile
  * under a train standing still adds; walk: what a tile of track (off a road) adds to a robot's route on foot (it crosses
  * track, but keeps off it lengthways).
+ * Crossing the track (moveAlong, railEta): a road vehicle or robot only starts over a stretch of track (every track tile
+ * of its way until it is off the track again: across a double track, or along a road laid over track on a diagonal) if
+ * no train could be within reach of it before it is across, give or take clear seconds; it reckons a train up to warn
+ * tiles off, and a train's nose reaches reach tiles round it. A crossing's lamps show red while a train could be there in
+ * lamp seconds (trainNear). The last resort (trainRoadAhead): a train brakes for a vehicle still on a crossing ahead of it,
+ * unless one stands there stuck for stuck seconds.
  * Collisions (railHit): what a train takes for each robot or vehicle it hits on the track (a share of its 30 health;
  * armour takes 60% of it, TRAIN_ARMOR), by size: hit.light a Worker, Hauler or the like, hit.bot a warbot, hit.heavy a
  * Bulwark, Torch or siege gun, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
  * stop seconds).
  */
-const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2,
+const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2, warn: 18, reach: 1.2, clear: 0.6, lamp: 2.5, stuck: 4,
   hit: { light: 1.5, bot: 4, heavy: 7, truck: 9, big: 16 }, stop: 2.5 };
 const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), back to storage when taken down
 /*

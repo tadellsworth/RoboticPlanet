@@ -2799,8 +2799,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
   - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
     holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
-    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
-    traffic light with the art's barriers (`drawCrossingGates`). Robots on foot pay `RAIL_SIG.walk` a tile of track
+    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track) nor held by a junction's light. Drawn as a
+    traffic light with the art's barriers (`drawCrossingGates`; on a curve tile of track laid on a diagonal, the lamps only).
+    A road laid over track on a diagonal (a staircase of curves) runs along the track for a tile or more at each crossing,
+    so a vehicle can be on the track for several tiles: `RS.eta` (`railEta`) holds how soon each train could be over each
+    tile up to `RAIL_SIG.warn` tiles ahead (from its speed, speeding up; past its claimed sections only while it runs), and
+    `railCrossClear` starts a vehicle over a stretch of track (every track tile of its way until it is off again) only if
+    it can be past each tile, with `RAIL_SIG.reach` for the train's nose and `RAIL_SIG.clear` seconds to spare, before a
+    train could get there; on the track, a train turning up that it can't outrun holds it on a tile no train is coming
+    over. The lamps turn red too while a train is `RAIL_SIG.lamp` seconds off. (Before, it looked at 4 tiles' `railRed`
+    only: on a diagonal, red came too late for a Hauler a few tiles along the road, and trains hit them:
+    `tools/diag-crossing-test.js`.) Robots on foot pay `RAIL_SIG.walk` a tile of track
     (`tileCost`): they cross it but keep off it lengthways.
   - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
     locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,

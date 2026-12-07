@@ -3513,18 +3513,20 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
   const ver = (S.roadVer || 0) + '/' + (S.railVer || 0);
   if (!R.xings || R.xings.ver !== ver || R.xings.of !== S) {
     const list = [];
-    for (let t = 0; t < S.W * S.H; t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); }
+    for (let t = 0; t < S.W * S.H; t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); else if (pc.key === 'rail-curve') list.push([t, (pc.q & 1) ^ 1, 1]); } // (a curve: a road over track on a diagonal)
     R.xings = { ver, of: S, list };
   }
-  for (const [t, q] of R.xings.list) {
+  for (const [t, q, curve] of R.xings.list) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 2)) continue;
     const near = trainNear(t), x = ox + i * z, y = oy + j * z;
-    const art = (near && ART['rail-barrier-down']) || ART['rail-barrier-up'];
-    ctx.save(); ctx.translate(x + z / 2, y + z / 2); ctx.rotate((q * Math.PI) / 2);
-    withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
-    if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
-    ctx.restore();
+    if (!curve) { // (on a curve tile of track laid on a diagonal, the lamps only: on the corners clear of the track)
+      const art = (near && ART['rail-barrier-down']) || ART['rail-barrier-up'];
+      ctx.save(); ctx.translate(x + z / 2, y + z / 2); ctx.rotate((q * Math.PI) / 2);
+      withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
+      if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
+      ctx.restore();
+    }
     // The road's light, on two corners: green to cross, red (flashing with the art's lamps) while a train comes.
     const r = Math.max(1.4, z * 0.05);
     for (const [a, b] of q ? [[0.1, 0.1], [0.9, 0.9]] : [[0.9, 0.1], [0.1, 0.9]]) {
