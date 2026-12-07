@@ -1073,7 +1073,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker at the far one, refit a train as a Streamliner and run them all from the Trains panel.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker at the far one, refit a train as a Streamliner, run them all from the Trains panel and send an armored train on an assault run.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1085,6 +1085,7 @@ const MISSIONS = [
       'Put the home station close by your Command Base and each far station touching what it serves: trucks and Tankers leave a far station\'s goods for the train.',
       'A <b>Streamliner</b> runs twice as fast on half the wagons: with a Troop Car, the quick way to move warbots. Any upgrade can be removed again, half its cost back.',
       'The <b>Trains</b> panel (<kbd>Shift</kbd>+<kbd>U</kbd>) lists every train, where it is and its upgrades, and refits several at once.',
+      'An <b>armored</b> train with a Troop Car makes <b>assault runs</b>: the warbots you select board, it drives straight to a drop on the track, past guns, and lets them out there.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1097,6 +1098,9 @@ const MISSIONS = [
       // (No Crystal near home: it comes by train. A Grove Planter keeps the Fiber coming: the groves here are few.)
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
+      // (Four warbots, and the goods for armor, for the assault run: ASSAULT.)
+      for (let k = 0; k < 4; k++) { const u = addBot(0, 'warbot', L.x + 0.5 + (k % 2 ? 2 : -2), L.y + 2.5 + (k >> 1)); if (u) u.bat = 100; }
+      L.stock.alloy += 12; L.stock.chip = (L.stock.chip || 0) + 7; L.stock.crystal = (L.stock.crystal || 0) + 3; // (and a Troop Car again, if it came off)
       P.stats.startBots = P.stats.bots;
       L.stock.cement += 34; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars; 2 Cement and 2 Alloy for an Oil Pump; 6 Alloy and 6 Chips for a Streamliner)
       L.stock.alloy += 35;
@@ -1156,6 +1160,11 @@ const MISSIONS = [
         count: (P) => (P.stats.trainsAll ? 1 : 0),
         hint: '<kbd>⇧U</kbd> opens <b>Trains</b>: <b>Select all</b> (<kbd>V</kbd>), then an order, say <b>Remove</b> → <b>Troop Car</b>.',
         ui: '#tr-all, #tr-b-strip-troop' },
+      // (The assault run, Dec 7 2026: an armored train with a Troop Car takes the selected warbots to a drop on the track. ASSAULT.)
+      { kind: 'cars', n: 1, text: 'Send an armored train on an assault run', at: 'station',
+        count: (P) => (P.stats.assaults ? 1 : 0),
+        hint: 'A train needs armor (<kbd>R</kbd>) and a Troop Car (<kbd>P</kbd>). Select warbots, tap it → <b>Assault run</b> (<kbd>Q</kbd>), click track.',
+        ui: '#sh-tarmor, #sh-tassault' },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)

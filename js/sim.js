@@ -45,6 +45,7 @@ function simStep(dt) {
     if (u.idleSince !== undefined && aiBusy(u)) u.idleSince = undefined;
     if (u.ferryWait) { ferryPassenger(u); continue; }
     if (u.trr) { railRider(u, dt); continue; } // (on its way to a Troop Car's station: TRAIN_CARS)
+    if (u.asr) { assaultRider(u, dt); continue; } // (on its way to board a train for an assault run: ASSAULT)
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].siege) updateRocket(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
   }
@@ -2019,6 +2020,12 @@ function trainRouteCheck(u) {
     const t = u.path[k];
     if (!S.rail[t] || (prev !== t && (k > u.pi || S.rail[prev]) && !railNbrs(prev).includes(t))) { valid = false; break; }
     prev = t;
+  }
+  // (An assault run drives on past the guns: it only looks for another way when the track ahead is cut, assaultCut.)
+  if (u.task && u.task.type === 'assault') {
+    if (valid) return true;
+    if (!S.rail[here] && S.rail[from] && dist2(here % S.W, (here / S.W) | 0, from % S.W, (from / S.W) | 0) <= 1) { u.x = (from % S.W) + 0.5; u.y = ((from / S.W) | 0) + 0.5; }
+    return assaultCut(u);
   }
   const hot = hotStep(dangerMap(u.owner), here, u.path, u.pi) >= 0;
   if (valid && !hot) return true;
@@ -4545,6 +4552,7 @@ function updateWorker(u, dt) {
   } else if (t.type === 'haul') doHaul(u, t, dt);
   else if (t.type === 'dock') doDock(u, t);
   else if (t.type === 'pass') doPass(u, t, dt); // (a train with a Troop Car on a ride: TRAIN_CARS)
+  else if (t.type === 'assault') doAssault(u, t, dt); // (an armored train's assault run: ASSAULT)
   else if (t.type === 'arty') doArtySupply(u, t, dt);
   else if (t.type === 'board') doBoard(u, t, dt);
   else if (t.type === 'crate') doCrate(u, t, dt);
@@ -12594,6 +12602,7 @@ function readyForOrder(u) {
   u.march = 0;
   u.embarkOn = 0; // a new order: no longer heading to board a Ferry
   if (u.trr && !u.ferryWait) trideLeave(u, trideById(u.trr)); // (nor a train: TRAIN_CARS)
+  if (u.asr) assaultLeave(u); // (nor an assault run's: ASSAULT)
   if (u.ferryWait && !u.ferryWait.ferry) u.ferryWait = null;
   u.failGoal = -1; u.failUntil = 0;
   // Finish an active Ropeway ride before taking the new route.
@@ -13561,7 +13570,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 
 /**
  * Is tile t (or any within `pad` of it) somewhere player p's carriers keep away from: an enemy gun's reach, enemy
@@ -21736,6 +21745,7 @@ function trainActWhy(owner, u, what, k) {
   if (what === 'armor') return orderTrainArmor(owner, u, true);
   if (what === 'car') return k === 'troop' || k === 'tank' ? orderTrainCar(owner, u, k, true) : 'No such car.';
   if (what === 'strip') return orderTrainStrip(owner, u, String(k), true);
+  if (what === 'assault') return assaultWhy(owner, u); // (the assault run: the drop and riders are checked when it's given, orderAssault)
   return 'No such order.';
 }
 /** Order: remove upgrade k (armor, stream, troop, tank) from train u at the next Rail Station, part of its cost back. '' or why not (dry: only check). */
@@ -21794,7 +21804,7 @@ function tankLine(s) {
 function trideById(id) { for (const R of S.trides || []) if (R.id === id) return R; return null; }
 /** Can bot u ride a Troop Car: an army robot that walks, or a Worker, not in or on anything already? */
 function trainRider(u) {
-  if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
+  if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
   return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker';
 }
@@ -22088,6 +22098,280 @@ function trainRideText(T) {
   const a = getE(R.a), b = getE(R.b), n = ferryAboard(T).length, g = R.g ? agById(R.g) : null, who = g ? ` for the ${g.name}` : '';
   if (R.ph === 'meet') return T.inside === R.a ? `Taking on riders${who}: ${n} of ${TRAIN_CARS.troop.seats} aboard, ${R.us.length - n} on their way` : `Running to a ${a ? BDEFS[a.type].name : 'station'} to pick up ${R.us.length} rider${R.us.length === 1 ? '' : 's'}${who}`;
   return `Carrying ${n} rider${n === 1 ? '' : 's'}${who} to a ${b ? BDEFS[b.type].name : 'station'}`;
+}
+
+/* ------------------------------------------------------------------ the assault run (ASSAULT) */
+
+/*
+ * The assault run (the owner's design, Dec 7 2026). An armored Freight Train with a Troop Car (not a Streamliner: it
+ * takes no armor) is ordered (orderAssault, ORDERS.trainAssault) to a drop point on the track: its owner's track, track
+ * on land its owner holds, or a foe's track joined to its line. It runs task { type: 'assault', ph, x, y (the drop
+ * tile), home (its home station), us (riders still to come aboard), at (when it got home), dt (time letting them out),
+ * n0 (how many it had to let out), quiet (when an enemy was last near), cut (1: the track ahead was cut) } (doAssault):
+ *   'gather': to its home station, where the army robots picked for it (u.asr: the train's id; assaultRider walks them
+ *     to the station) climb aboard; it waits ASSAULT.gather s at most, then goes with whoever is aboard.
+ *   'run': straight to the drop along the track (railRoute with no danger map: it ignores the guns a train keeps clear
+ *     of, and so can run on a foe's track into its base); up to ASSAULT.guns riders fire from the windows (assaultGuns).
+ *     Track cut ahead (trainRouteCheck, assaultCut): another way if there is one, else on to the end of the track.
+ *   'drop': stopped on the track, it lets them out over ASSAULT.drop s, each sent at the enemy nearest the drop.
+ *   'hold': it waits there, its guns covering them, until its health is under ASSAULT.back of its most or no enemy has
+ *     come within ASSAULT.near tiles for ASSAULT.quiet s;
+ *   'back': back to its home station (or the nearest it can reach), where the run ends and it goes back to freight.
+ * Riders still aboard when it is destroyed go down with it (ferryPassenger), as on any ride.
+ */
+/** Is train u on an assault run? */
+function onAssault(u) { return !!(u && u.task && u.task.type === 'assault'); }
+/** Why train u can't make an assault run ('' if it can; the drop and riders are checked by the order itself). */
+function assaultWhy(owner, u) {
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
+  if (u.stream || u.streamOrder) return 'A Streamliner can\'t make an assault run: it takes no armor.';
+  const tr = !!(u.cars && u.cars.troop);
+  if (!u.armored && !tr) return 'Needs armor and a Troop Car first.';
+  if (!u.armored) return 'Needs armor first.';
+  if (!tr) return 'Needs a Troop Car first.';
+  if (u.armorOrder || u.carOrder || u.strip) return 'Wait until the yard has finished its refit.';
+  if (onAssault(u)) return 'It is on an assault run already.';
+  if (!onTrack(u)) return 'It has to be on the track.';
+  return '';
+}
+/** Train u's home for a run: the station it is in, else the nearest of its owner's it can reach. */
+function assaultHome(u) {
+  const h = u.inside ? getE(u.inside) : null;
+  return h && !h.dead && h.owner === u.owner && BDEFS[h.type].station && !BDEFS[h.type].terminal ? h : nearestStation(u);
+}
+/** Can train u's owner drop riders on track tile t: its own, on land it holds, or a foe's? '' or why not. */
+function assaultDropWhy(u, t) {
+  if (!(Number.isInteger(t) && t >= 0 && t < S.W * S.H) || !S.rail[t]) return 'Click a track tile for the drop.';
+  const o = wayOwner(t);
+  if (!(o === u.owner || S.owner[t] === u.owner || (o >= 0 && foes(o, u.owner)))) return 'That track is neither yours nor an enemy\'s.';
+  if (!railRoute(u, t % S.W, (t / S.W) | 0, undefined, null)) return 'That track isn\'t joined to this train\'s line.';
+  return '';
+}
+/**
+ * Order: train u makes an assault run to track tile (i, j), taking army robots `ids` aboard first at its home station
+ * (and whoever is aboard already). '' or why not; `dry` only checks.
+ */
+function orderAssault(owner, u, i, j, ids, dry) {
+  const why = assaultWhy(owner, u);
+  if (why) return why;
+  const home = assaultHome(u);
+  if (!home) return 'It needs a Rail Station of yours on its line to set out from.';
+  if (!inMap(i, j)) return 'Click a track tile for the drop.';
+  const dw = assaultDropWhy(u, tIdx(i, j));
+  if (dw) return dw;
+  const seats = TRAIN_CARS.troop.seats, aboard = ferryAboard(u).length;
+  const us = (Array.isArray(ids) ? ids : []).map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && trainRider(v) && botArmed(v)).slice(0, seats - aboard);
+  if (!us.length && !aboard) return 'Select the warbots to ride it first, or have some aboard.';
+  if (dry) return '';
+  // (a Troop Car ride under way is called off: whoever is aboard stays aboard for the run)
+  if (u.task && u.task.type === 'pass') { const R = trideById(u.task.ride); if (R) { for (const id of R.us) { const v = getE(id); if (v && !v.dead && v.trr === R.id && !v.ferryWait) trideLeave(v, null); } S.trides = S.trides.filter((q) => q !== R); } u.task = null; }
+  else if (u.task) cancelTask(u, true);
+  u.task = { type: 'assault', ph: us.length ? 'gather' : 'run', x: i, y: j, home: home.id, us: us.map((v) => v.id) };
+  u.path = null; u.vel = 0;
+  agManual(owner, us);
+  for (const v of us) { readyForOrder(v); v.asr = u.id; }
+  const P = S.players[owner];
+  P.stats.assaults = (P.stats.assaults || 0) + 1;
+  return '';
+}
+/** Order: call train u's assault run off: it lets out whoever has not been dropped where it is and backs out home. */
+function assaultOff(owner, u) {
+  if (!onAssault(u) || u.owner !== owner) return 'It isn\'t on an assault run.';
+  const t = u.task;
+  if (t.ph === 'gather') { assaultEnd(u, ''); return ''; }
+  if (t.ph === 'back') return 'It is on its way back already.';
+  t.ph = 'back'; u.path = null;
+  return '';
+}
+/** A rider on its way to an assault train's station (u.asr): it walks there and waits to be taken aboard. */
+function assaultRider(u, dt) {
+  const T = getE(u.asr), t = T && T.task, a = t && t.type === 'assault' && t.ph === 'gather' ? getE(t.home) : null;
+  if (!a || a.dead || T.dead || !t.us.includes(u.id)) { assaultLeave(u); return; }
+  if (dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 4.5) { u.path = null; u.vel = 0; return; }
+  const d = stationDoor(a, botZone(u));
+  if (!d || travel(u, d[0], d[1], dt) === null) assaultLeave(u);
+}
+/** Rider u isn't going on the run after all (left behind, or the run is off): free again where it stands. */
+function assaultLeave(u) {
+  if (!u) return;
+  const T = getE(u.asr);
+  if (T && onAssault(T)) T.task.us = T.task.us.filter((id) => id !== u.id);
+  u.asr = 0; u.path = null; u.vel = 0;
+}
+/** Train T's assault run over (why: 'home', 'empty', 'stranded' or '' for called off): anyone aboard out, riders still coming freed, back to freight. */
+function assaultEnd(T, why) {
+  const t = T.task;
+  if (!onAssault(T)) return;
+  for (const id of t.us || []) { const v = getE(id); if (v && !v.dead && v.asr === T.id) { v.asr = 0; v.path = null; } }
+  const st = T.inside ? getE(T.inside) : null;
+  if (ferryAboard(T).length) trainUnload(T, null, st && BDEFS[st.type].station ? st : null);
+  T.task = null; T.path = null; T.vel = 0;
+  const x = Math.floor(T.x), y = Math.floor(T.y);
+  if (why === 'home') postMsg(T.owner, 'An armored train is back from its assault run: it goes back to its freight runs.', x, y, 'info');
+  else if (why === 'empty') postMsg(T.owner, 'The assault run is off: no one came aboard the train.', x, y, 'warn');
+  else if (why === 'stranded') postMsg(T.owner, 'An armored train on an assault run found no way back to a Rail Station: it waits on the track.', x, y, 'warn');
+}
+/** Set train T off along the track to (x, y), danger or not. False if no track leads there. */
+function assaultGo(T, x, y) {
+  const p = railRoute(T, x, y, undefined, null);
+  if (!p) return false;
+  delete T.rev;
+  T.path = p; T.pi = 0; T.idleT = 0; T.goal = tIdx(x, y); T.trackVer = S.railVer || 0;
+  return true;
+}
+/**
+ * Train T on a run found the track ahead changed (trainRouteCheck): another way there if there is one; on a run, else
+ * on to the end of the track it still has (the riders get out there); on the way back, else it stops. False if it has
+ * no way on this tick.
+ */
+function assaultCut(T) {
+  const t = T.task, goal = T.goal, here = tIdx(Math.floor(T.x), Math.floor(T.y));
+  T.vel = 0;
+  if (goal >= 0 && assaultGo(T, goal % S.W, (goal / S.W) | 0)) return true;
+  if (t.ph !== 'run') { assaultEnd(T, 'stranded'); return false; }
+  const p = T.path || [];
+  let prev = S.rail[here] ? here : -1, k = T.pi || 0;
+  for (; k < p.length; k++) { if (!S.rail[p[k]] || (prev >= 0 && prev !== p[k] && !railNbrs(prev).includes(p[k]))) break; prev = p[k]; }
+  t.cut = 1;
+  if (k > (T.pi || 0) && T.path) { T.path = p.slice(0, k); T.trackVer = S.railVer || 0; T.goal = p[k - 1]; return true; }
+  T.path = null; t.ph = 'drop';
+  postMsg(T.owner, 'The track ahead of an assault train is cut: it lets its riders out where it stands.', Math.floor(T.x), Math.floor(T.y), 'warn');
+  return false;
+}
+/** Is an enemy within ASSAULT.near tiles of train T (a robot, or a building)? */
+function assaultFoeNear(T) {
+  const r = ASSAULT.near;
+  if (nearestEnemyBot(T.owner, T.x, T.y, r, false)) return true;
+  for (const b of S.buildings) if (!b.dead && b.owner >= 0 && foes(b.owner, T.owner) && dist2(b.x + 0.5, b.y + 0.5, T.x, T.y) <= r * r) return true;
+  return false;
+}
+/** Where train T's Troop Car is (its windows): the wagon behind the locomotive, [x, y]. */
+function assaultCoach(T) { const g = T.inside ? null : railGlide(T, -0.65); return g ? [g.x, g.y] : [T.x, T.y]; } // (the Troop Car is the first wagon: trainCarAt)
+/**
+ * Riders aboard an assault train fire from the Troop Car's windows (like a Keep's gun slots: ASSAULT.guns of them at
+ * most), each at the nearest enemy robot in its own reach, with its own Ammo and a warbot's shot.
+ */
+function assaultGuns(T, dt) {
+  const vs = ferryAboard(T);
+  if (!vs.length) return;
+  const [cx, cy] = assaultCoach(T), color = PLAYER_COLORS[T.owner];
+  let n = 0;
+  for (const v of vs) {
+    if (n >= ASSAULT.guns) break;
+    if (!isArmy(v) || botTank(v.type) || !botArmed(v)) continue;
+    n++;
+    v.cd = (v.cd || 0) - dt;
+    if (v.cd > 0) continue;
+    const foe = nearestEnemyBot(T.owner, cx, cy, BOTS[v.type].range || WARBOT_RANGE, true);
+    if (!foe) { v.cd = 0.3; continue; }
+    if (!useAmmo(v)) { v.cd = 1; continue; }
+    v.cd = 0.9; v.fought = 1;
+    const power = (v.bat ?? 100) < BATTERY.critical ? 0.5 : 1, side = (n % 2 ? -1 : 1) * (0.12 + 0.06 * (n >> 1)), a = datan2(foe.y - cy, foe.x - cx);
+    const wx = cx + dcos(a + 1.57) * side * 0.6, wy = cy + dsin(a + 1.57) * side * 0.6 - 0.18;
+    damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true);
+    shotFx(wx, wy, foe.x, foe.y, { color });
+    addFx('muzzle', wx + dcos(a) * 0.12, wy + dsin(a) * 0.12, { a, color: '#ffe6a0', life: 0.1 });
+    if (isMe(T.owner) || isMe(foe.owner)) sfx('hit');
+  }
+}
+/** Rider v out of assault train T at the drop: onto open ground beside the track, then at the enemy nearest the drop. */
+function assaultLetOut(T, v, t) {
+  T.aboard = (T.aboard || []).filter((id) => id !== v.id);
+  const ci = Math.floor(T.x), cj = Math.floor(T.y), k = (t.n0 || 1) - ferryAboard(T).length - 1;
+  let spot = null, m = 0;
+  for (let rr = 1; rr <= 3 && !spot; rr++) for (let dj = -rr; dj <= rr && !spot; dj++) for (let di = -rr; di <= rr; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue;
+    const i = ci + di, j = cj + dj, q = tIdx(i, j);
+    if (!inMap(i, j) || !walkable(q) || S.rail[q] || (S.bAt[q] && !passTile(q, T.owner))) continue;
+    if (m++ >= k % 8) { spot = [i + 0.5, j + 0.5]; break; }
+  }
+  if (!spot) spot = [ci + 0.5, cj + 0.5];
+  v.ferryWait = null; v.inside = 0; v.x = spot[0]; v.y = spot[1]; v.path = null; v.vel = 0; v.rode = S.time; v.task = null;
+  // At the enemy nearest the drop: a building (an Army attack order), or a robot; else they hold where they land.
+  let tg = getE(t.tg);
+  if (!tg || tg.dead || !foes(tg.owner, T.owner)) {
+    tg = null; let bd = ASSAULT.aim * ASSAULT.aim;
+    for (const b of S.buildings) {
+      if (b.dead || b.owner < 0 || !foes(b.owner, T.owner) || calmShield(b)) continue;
+      const d = dist2(b.x + 0.5, b.y + 0.5, T.x, T.y);
+      if (d < bd || (d === bd && tg && b.id < tg.id)) { bd = d; tg = b; }
+    }
+    t.tg = tg ? tg.id : 0;
+  }
+  if (tg && orderAttack(T.owner, [v.id], tg)) return;
+  const e = nearestEnemyBot(T.owner, T.x, T.y, ASSAULT.aim, true);
+  if (e && orderHunt(T.owner, [v.id], e)) return;
+  orderMove(T.owner, [v.id], Math.floor(v.x), Math.floor(v.y));
+}
+/** Train T on an assault run (task t): see the note above. */
+function doAssault(T, t, dt) {
+  if (!T.armored || !T.cars || !T.cars.troop) { assaultEnd(T, ''); return; }
+  if (t.ph === 'gather') {
+    const a = getE(t.home);
+    if (!a || a.dead || a.owner !== T.owner) { for (const id of t.us) { const v = getE(id); if (v && v.asr === T.id) { v.asr = 0; v.path = null; } } t.us = []; t.ph = 'run'; T.path = null; return; }
+    if (T.inside !== a.id) {
+      if ((!T.path || T.goal !== tIdx(a.x, a.y)) && !goTo(T, a.x, a.y) && !assaultGo(T, a.x, a.y)) { assaultEnd(T, 'stranded'); return; }
+      if (moveAlong(T, dt)) { enterBuilding(T, a); T.vel = 0; t.at = S.time; }
+      return;
+    }
+    T.vel = 0; T.path = null;
+    if (t.at === undefined) t.at = S.time;
+    const seats = TRAIN_CARS.troop.seats;
+    for (const id of t.us) {
+      const v = getE(id);
+      if (v && !v.dead && v.asr === T.id && dist2(v.x, v.y, a.x + 0.5, a.y + 0.5) <= 10.5 && ferryAboard(T).length < seats) { v.asr = 0; boardTrain(v, T, a); }
+    }
+    t.us = t.us.filter((id) => { const v = getE(id); return v && !v.dead && v.asr === T.id; });
+    if (t.us.length && S.time - t.at < ASSAULT.gather && ferryAboard(T).length < seats) return;
+    for (const id of t.us) { const v = getE(id); if (v) { v.asr = 0; v.path = null; } } // (stragglers stay behind)
+    t.us = [];
+    if (!ferryAboard(T).length) { assaultEnd(T, 'empty'); return; }
+    t.ph = 'run'; T.path = null;
+    return;
+  }
+  assaultGuns(T, dt);
+  if (t.ph === 'run') {
+    if (!T.path && !assaultGo(T, t.x, t.y)) { t.cut = 1; t.ph = 'drop'; return; }
+    if (moveAlong(T, dt) && t.ph === 'run') {
+      T.path = null; T.vel = 0; t.ph = 'drop';
+      if (!t.cut) postMsg(T.owner, `An armored train is at its drop point: it lets ${ferryAboard(T).length} riders out.`, Math.floor(T.x), Math.floor(T.y), 'info');
+    }
+    return;
+  }
+  if (t.ph === 'drop') {
+    T.vel = 0; T.path = null;
+    if (t.n0 === undefined) t.n0 = Math.max(1, ferryAboard(T).length);
+    t.dt = (t.dt || 0) + dt;
+    const low = T.hp < ASSAULT.back * T.maxHp, want = low ? t.n0 : Math.min(t.n0, Math.floor((t.dt / ASSAULT.drop) * t.n0) + 1);
+    let vs = ferryAboard(T);
+    while (t.n0 - vs.length < want && vs.length) { assaultLetOut(T, vs[0], t); vs = ferryAboard(T); }
+    if (!vs.length) { t.ph = low ? 'back' : 'hold'; t.quiet = S.time; }
+    return;
+  }
+  if (t.ph === 'hold') {
+    T.vel = 0; T.path = null;
+    if (t.quiet === undefined || (S.tick % 10 === T.id % 10 && assaultFoeNear(T))) t.quiet = S.time;
+    if (T.hp < ASSAULT.back * T.maxHp || S.time - t.quiet >= ASSAULT.quiet) { t.ph = 'back'; T.path = null; }
+    return;
+  }
+  // 'back': to its home station, or the nearest it can reach.
+  let st = getE(t.home);
+  if (!st || st.dead || st.owner !== T.owner || !trainAt(T, st)) { st = nearestStation(T); t.home = st ? st.id : 0; T.path = null; }
+  if (!st) { assaultEnd(T, 'stranded'); return; }
+  if (T.inside === st.id) { assaultEnd(T, 'home'); return; }
+  if ((!T.path || T.goal !== tIdx(st.x, st.y)) && !assaultGo(T, st.x, st.y)) { assaultEnd(T, 'stranded'); return; }
+  if (moveAlong(T, dt) && onAssault(T)) { enterBuilding(T, st); T.vel = 0; assaultEnd(T, 'home'); }
+}
+/** What train T is doing on an assault run, in a few words (its panel), or ''. */
+function assaultText(T) {
+  const t = onAssault(T) ? T.task : null;
+  if (!t) return '';
+  const n = ferryAboard(T).length, a = getE(t.home);
+  if (t.ph === 'gather') return T.inside === t.home ? `Assault run: taking on riders, ${n} aboard, ${t.us.length} on their way` : `Assault run: to the ${a ? BDEFS[a.type].name : 'station'} for its riders`;
+  if (t.ph === 'run') return `Assault run: ${n} rider${n === 1 ? '' : 's'} aboard, heading for the drop${t.cut ? ' (the track ahead is cut: as far as it goes)' : ''}`;
+  if (t.ph === 'drop') return `Assault run: letting riders out, ${n} still aboard`;
+  if (t.ph === 'hold') return 'Assault run: holding at the drop to cover the riders';
+  return 'Assault run: backing out to its station';
 }
 
 /** Put a train that isn't on the track (just built) into the nearest Rail Station. */
@@ -25898,6 +26182,7 @@ function hashState() {
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (u.cars || u.carOrder || u.trr || u.task?.type === 'pass') { int(-88); int(u.cars?.troop ? 1 : 0); int(u.cars?.tank ? 1 : 0); str(u.carOrder?.k); num(u.carOrder?.t); int(u.trr || 0); int(u.task?.type === 'pass' ? u.task.ride : 0); for (const id of u.aboard || []) int(id); } // (train cars, a Troop Car's riders: TRAIN_CARS)
+    if (u.asr || u.task?.type === 'assault') { const t = u.task; int(-89); int(u.asr || 0); str(t?.ph); int(t?.x ?? -1); int(t?.y ?? -1); int(t?.home || 0); num(t?.at); num(t?.dt); num(t?.quiet); int(t?.n0 || 0); int(t?.cut || 0); int(t?.tg || 0); for (const id of t?.us || []) int(id); } // (an assault run and its riders: ASSAULT)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)

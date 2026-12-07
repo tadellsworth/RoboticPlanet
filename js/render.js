@@ -5619,6 +5619,21 @@ function drawTrainArmor(ctx, u, cars, s) {
   };
   gun(cars[0], s * 0.15, u.paim, u.pshot, false);
   gun(cars[cars.length - 1], 0, u.faim, u.fshot, true);
+  // On an assault run (ASSAULT): a red pennant over the cab and a red lamp at the front, blinking.
+  if (u.task && u.task.type === 'assault') {
+    const c = cars[0], ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+    const px = c.x - ca * s * 0.02, py = c.y - sa * s * 0.02 - s * 0.12;
+    ctx.strokeStyle = '#20252b'; ctx.lineWidth = Math.max(1, s * 0.018);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - s * 0.26); ctx.stroke();
+    const wave = Math.sin(S.time * 7 + u.id) * s * 0.025, back = ca >= 0 ? -1 : 1;
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath(); ctx.moveTo(px, py - s * 0.26); ctx.lineTo(px + back * s * 0.2, py - s * 0.21 + wave); ctx.lineTo(px, py - s * 0.15); ctx.closePath(); ctx.fill();
+    const lx = c.x + ca * s * 0.27, ly = c.y + sa * s * 0.27 - s * 0.05, on = Math.floor(S.time * 2.5 + u.id) % 2 === 0;
+    const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, s * (on ? 0.22 : 0.1));
+    g.addColorStop(0, on ? 'rgba(255,70,60,0.95)' : 'rgba(150,30,30,0.9)'); g.addColorStop(1, 'rgba(255,40,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, s * (on ? 0.22 : 0.1), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = on ? '#ffd0c8' : '#a03030'; ctx.beginPath(); ctx.arc(lx, ly, Math.max(1, s * 0.03), 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 /**

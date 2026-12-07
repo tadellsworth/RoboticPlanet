@@ -5420,3 +5420,7 @@ infrastructure and city-building game alongside the war.
 - **Questions for later:** a separate mode or a phase of Colony mode? Does the campaign end on the ship's arrival?
   How human do colonists look at game scale (the lore avoids humans on screen so far)? How many come, and do more
   ships follow?
+
+## Rail gun train (later)
+
+- **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, like a howitzer on rails. For later: nothing is designed yet.

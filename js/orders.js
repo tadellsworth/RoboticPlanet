@@ -605,6 +605,13 @@ const ORDERS = {
   trainStream(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStream(p, u) : 'That train is gone.'; }, // (the Streamliner: TRAIN_STREAM)
   /** Remove upgrade k ('armor', 'stream', 'troop', 'tank') from Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
   trainStrip(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStrip(p, u, String(k)) : 'That train is gone.'; },
+  /**
+   * An armored Freight Train with a Troop Car (uid) on an assault run to track tile (i, j), taking army robots `ids` (the
+   * ones selected) aboard first at its home station (sim.js "Assault run"). '' or why not.
+   */
+  trainAssault(p, uid, i, j, ids) { const u = ownU(p, uid, 'rail'); return u ? orderAssault(p, u, i | 0, j | 0, ownIds(p, ids).slice(0, 64)) : 'That train is gone.'; },
+  /** Call train uid's assault run off: it backs out to its station. '' or why not. */
+  trainAssaultOff(p, uid) { const u = ownU(p, uid, 'rail'); return u ? assaultOff(p, u) : 'That train is gone.'; },
   trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * One action on several of player p's Freight Trains at once (the Trains panel, Shift+U): `what` 'stream', 'armor',

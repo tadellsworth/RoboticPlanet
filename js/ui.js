@@ -2729,6 +2729,7 @@ const SHEET_KEYS = {
   'sh-ttroop': ['p', 'Fit a Troop Car'],
   'sh-ttank': ['k', 'Fit a Tank Car'],
   'sh-tstream': ['l', 'Make it a Streamliner'],
+  'sh-tassault': ['q', 'Assault run (or call it off)'],
   'sh-toff-stream': ['u', 'Remove the Streamliner refit'],
   'sh-toff-armor': ['u', 'Remove the armor'],
   'sh-trackto': ['t', 'Lay track to another Rail Station'],
@@ -3512,6 +3513,7 @@ function onSelectBox(box, add, armed) {
  * under the pointer. done() runs once an order has gone to them.
  */
 function onMapCommand(i, j, wx, wy, done) {
+  if (UI.inGame && R.mode === 'assault') { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop: right-click cancels)
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
   const fpick = !UI.sel.length && UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null;
@@ -3822,6 +3824,7 @@ function escapeKey() {
   if (!$('screen-boost').hidden) { closeBoost(); return; }
   if (!$('screen-pause').hidden) { if (UI.pauseView === 'settings') pauseView('main', true); else $('p-resume').click(); return; }
   if (!$('screen-over').hidden) return;
+  if (R.mode === 'assault') { setMode('normal'); return; } // (picking an assault run's drop: Esc cancels, its train's panel stays)
   if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
   if (UI.sheetKind) { closeSheet(); return; }
   if (UI.cmdView) { toggleCmdView(false); return; }
@@ -5034,6 +5037,7 @@ function setMode(mode, keepPlan) {
   if (mode !== 'space') { R.spaceAt = null; UI.spaceAct = null; }
   if (mode !== 'attack') UI.armyCmd = null;
   if (mode !== 'agpick') UI.agPick = null; // (picking an Army Group's points or home)
+  if (mode !== 'assault') { UI.assaultTrain = 0; UI.assaultIds = null; }
   R.ghost = null;
   R.overlay = null;
   R.ropeEnd = null;
@@ -6913,6 +6917,7 @@ function onMapTap(i, j, wx, wy) {
     });
     return;
   }
+  if (R.mode === 'assault') { assaultPickAt(i, j); return; } // (an assault run's drop: ASSAULT)
   if (R.mode === 'tcgo') {
     const u = getE(UI.carrier);
     if (!u || u.dead) { setMode('normal'); return; }
@@ -10054,6 +10059,8 @@ function botActivity(u) {
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
   if (BOTS[u.type].rail && t && t.type === 'pass') return trainRideText(u) || 'On a ride'; // (a Troop Car's ride: TRAIN_CARS)
+  if (BOTS[u.type].rail && t && t.type === 'assault') return assaultText(u); // (an assault run: ASSAULT)
+  if (u.asr) return 'Walking to the Rail Station to board an assault train';
   if (u.trr && !u.ferryWait) { const R = trideById(u.trr), a = R && getE(R.a); return `Walking to the ${a ? BDEFS[a.type].name : 'Rail Station'} to take the train`; }
   if (u.ferryWait && u.ferryWait.car && BOTS[(getE(u.ferryWait.ferry) || {}).type]?.rail) return 'Riding the train';
   if (BOTS[u.type].air) { const b = getE(u.home); return `${planeStatus(u)[0].toUpperCase()}${planeStatus(u).slice(1)}` + (b && !b.dead ? ` (based at the Airfield ${dirText(getE(S.players[u.owner].lander) || b, b)} from the Command Base)` : ' (no Airfield yet)'); }
@@ -10196,6 +10203,45 @@ function refreshTrainArmor(u) {
   trainWhyLine('sh-tarmor-why', why);
 }
 
+/** The Assault run section of one of your Freight Trains' panels (ASSAULT): the button (Q), what it does, or the run under way. */
+function refreshTrainAssault(u) {
+  const btn = $('sh-tassault'), hint = $('sh-tassault-hint'), A = ASSAULT, on = onAssault(u);
+  const why = on ? (u.task.ph === 'back' ? 'It is on its way back already.' : '') : trainActWhy(ME, u, 'assault');
+  const label = on ? 'Call off the run' : 'Assault run';
+  if (btn.textContent !== label) btn.textContent = label;
+  btn.disabled = !!why;
+  const h = on ? `<b>${assaultText(u)}.</b> Call it off and it lets out whoever is still aboard where it stands and backs out to its station.`
+    : `Select the warbots to ride, then pick <b>Assault run</b> and click a track tile for the drop: your track, track on land you hold, or an enemy's joined to this line. They board at its station (up to ${A.gather} s for them to get there; or it goes with whoever is aboard), then it drives straight there, past enemy guns, while up to ${A.guns} of them fire from the windows. It stops on the track, lets them out over about ${A.drop} s at the nearest enemy, and holds there with its guns until it's below ${Math.round(A.back * 100)}% health or no enemy has come within ${A.near} tiles for ${A.quiet} s; then it backs out home. Raiders tearing up the track ahead stop it short.`;
+  if (hint.innerHTML !== h) hint.innerHTML = h;
+  trainWhyLine('sh-tassault-why', why);
+}
+/** Your army robots selected now: the riders an assault run takes aboard. */
+function assaultRiders() { return UI.sel.filter((id) => { const v = getE(id); return v && !v.dead && v.owner === ME && isArmy(v); }); }
+/** Pick the drop for train u's assault run: the next click on a track tile (right-click or Esc cancels). */
+function startAssaultPick(u) {
+  const why = trainActWhy(ME, u, 'assault');
+  if (why) { sfx('error'); toast(why, 'warn'); return; }
+  const n = assaultRiders().length, aboard = ferryAboard(u).length;
+  if (!n && !aboard) { sfx('error'); toast('Select the warbots to ride it first (drag a box round them, then open the train\'s panel), or have some aboard.', 'warn'); return; }
+  sfx('click');
+  setMode('assault');
+  UI.assaultTrain = u.id; UI.assaultIds = assaultRiders();
+  showBanner(`<b>Assault run</b>: click a track tile for the drop (yours, on your land, or an enemy's joined to this line). ${n ? `${n} selected warbot${n === 1 ? '' : 's'} board${n === 1 ? 's' : ''} at its station first` : `It goes with the ${aboard} aboard`}. Right-click or <kbd>Esc</kbd> cancels.`, null, 'Cancel');
+}
+/** The drop clicked at (i, j) for the assault run being picked. */
+function assaultPickAt(i, j) {
+  const u = getE(UI.assaultTrain);
+  if (!u || u.dead) { setMode('normal'); return; }
+  const ids = UI.assaultIds || [];
+  act('trainAssault', [u.id, i, j, ids], (why) => {
+    if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Click another track tile, or right-click to cancel.`, null, 'Cancel'); return; }
+    sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#ff5a6e' });
+    setMode('normal');
+    toast(ids.length ? `Assault run ordered: ${ids.length} warbot${ids.length === 1 ? '' : 's'} board at its station, then it runs for the drop.` : 'Assault run ordered: it runs for the drop with those aboard.', 'info');
+    refreshSheet();
+  });
+}
+
 /** The Streamliner section of one of your Freight Trains' panels (TRAIN_STREAM): Make it a Streamliner (L), what it does, or that it is one. */
 function refreshTrainStream(u) {
   const C = TRAIN_STREAM, btn = $('sh-tstream'), hint = $('sh-tstream-hint'), st = u.inside ? getE(u.inside) : null;
@@ -10314,6 +10360,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Assault run</div><p class="hint" id="sh-tassault-hint"></p><button class="btn big" id="sh-tassault">Assault run</button><p class="hint err tr-why" id="sh-tassault-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div><p class="hint err tr-why" id="sh-tcars-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Make it a Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
@@ -10339,6 +10386,10 @@ function openBotSheet(u) {
     refreshSheet();
   });
   if ($('sh-alltrains')) $('sh-alltrains').onclick = () => { sfx('click'); openTrainsSheet(); };
+  if ($('sh-tassault')) $('sh-tassault').onclick = () => {
+    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('The assault run is called off: the train backs out to its station.', 'info'); } refreshSheet(); }); return; }
+    startAssaultPick(u);
+  };
   if ($('sh-tarmor')) $('sh-tarmor').onclick = () => act('trainArmor', [u.id], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast('Armor paid for: the train finishes its run, stops at a Rail Station and the yard fits the plating and guns.', 'info'); }
     refreshSheet();
@@ -10892,6 +10943,7 @@ function trainState(u) {
   if (u.armorOrder || u.streamOrder || u.carOrder) return inSt && (u.armorOrder || !cargoCount(u)) ? ['refit', 'Being refitted'] : ['order', 'Refit on order'];
   if (t && t.hT !== undefined) return ['load', t.hAt === 'src' ? 'Loading' : 'Unloading'];
   if (t && t.type === 'pass') return ['run', 'Carrying riders'];
+  if (t && t.type === 'assault') return ['run', 'Assault run'];
   if (t) return ['run', 'Running'];
   return ['idle', 'Idle'];
 }
@@ -10960,6 +11012,7 @@ function refreshTrainsSheet() {
       const has = what === 'stream' ? u.stream || u.streamOrder : what === 'armor' ? u.armored || u.armorOrder : (u.cars && u.cars[k]) || (u.carOrder && u.carOrder.k === k);
       if (!has) b.push([what, k, short, trainActWhy(ME, u, what, k)]);
     }
+    if ((u.armored || (u.cars && u.cars.troop)) && !u.stream) b.push(['assault', '', onAssault(u) ? 'Call off the run' : 'Assault run', onAssault(u) ? '' : trainActWhy(ME, u, 'assault')]); // (ASSAULT: picks the drop on the map)
     for (const k of TRAIN_UPS) if (trainHas(u, k)) b.push(['strip', k, `Remove ${k === 'stream' ? 'Streamliner' : k === 'armor' ? 'armor' : trainUpName(k)}`, trainActWhy(ME, u, 'strip', k)]);
     return b;
   };
@@ -10995,7 +11048,7 @@ function refreshTrainsSheet() {
           <div class="tr-doing" data-f="doing"></div>
           <div class="goodlist tr-load" data-f="load"></div>
           <div class="goodlist tr-ups">${r.tags}</div>
-          <div class="tr-btns"><button class="btn small primary" data-act="show" data-id="${u.id}" title="Take the view to it">Show</button><button class="btn small ghost" data-act="open" data-id="${u.id}" title="Its own panel">Panel ›</button>${r.acts.map(([what, k, label, why]) => `<button class="btn small${what === 'strip' ? ' ghost' : ''}${why ? ' dim' : ''}" data-act="one" data-id="${u.id}" data-w="${what}" data-k="${k}" title="${trEsc(why || (what === 'strip' ? `Removed at the next Rail Station, half its cost back` : cost(what, k)))}">${label}</button>`).join('')}</div>
+          <div class="tr-btns"><button class="btn small primary" data-act="show" data-id="${u.id}" title="Take the view to it">Show</button><button class="btn small ghost" data-act="open" data-id="${u.id}" title="Its own panel">Panel ›</button>${r.acts.map(([what, k, label, why]) => `<button class="btn small${what === 'strip' ? ' ghost' : ''}${why ? ' dim' : ''}" data-act="one" data-id="${u.id}" data-w="${what}" data-k="${k}" title="${trEsc(why || (what === 'strip' ? `Removed at the next Rail Station, half its cost back` : what === 'assault' ? 'Pick the drop on the map: the warbots selected now ride' : cost(what, k)))}">${label}</button>`).join('')}</div>
           ${r.acts.some((a) => a[3]) ? `<div class="tr-why">${r.acts.filter((a) => a[3]).map(([, , label, why]) => `<span><b>${label.replace(/^\+ /, '')}:</b> ${trEsc(why)}</span>`).join('')}</div>` : ''}
         </div>`;
       }
@@ -11030,6 +11083,11 @@ function trainsButton(el, e) {
   if (what === 'show') { if (u && !u.dead) { const inB = u.inside ? getE(u.inside) : null, x = inB ? inB.x + 0.5 : u.x, y = inB ? inB.y + 0.5 : u.y; if (R.cam.z < 30) R.cam.z = 30; centerOn(x, y); for (const t of [0, -0.35, -0.7]) addFx('ring', x, y, { color: '#7dffa0', r: 1.6, life: 0.9, t }); } return; }
   if (what === 'open') { if (u && !u.dead) { const inB = u.inside ? getE(u.inside) : null; centerOn(inB ? inB.x + 0.5 : u.x, inB ? inB.y + 0.5 : u.y); openBotSheet(u); } return; }
   const w = el.dataset.w, k = el.dataset.k || '';
+  if (w === 'assault') { // (an assault run: the drop is picked on the map, with the warbots selected now as its riders)
+    if (!u || u.dead) return;
+    if (onAssault(u)) { act('trainAssaultOff', [u.id], (r) => { if (r) { sfx('error'); toast(r, 'warn'); } else toast('The assault run is called off: the train backs out to its station.', 'info'); UI.trSig = ''; refreshTrainsSheet(); }); return; }
+    closeSheet(); startAssaultPick(u); return;
+  }
   const ids = what === 'one' ? [id] : trainsPicked().map((t) => t.id);
   if (!ids.length) { sfx('error'); toast('Tick some trains first (or Select all).', 'warn'); return; }
   trainsOrder(ids, w, k);
@@ -11241,6 +11299,7 @@ function refreshSheet() {
     if ($('sh-sline')) renderShipLine(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
+    if ($('sh-tassault')) refreshTrainAssault(u);
     if ($('sh-ttroop')) refreshTrainCars(u);
     if ($('sh-tstream')) refreshTrainStream(u);
     if ($('sh-toff-label')) refreshTrainStrip(u);

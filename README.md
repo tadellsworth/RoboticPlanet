@@ -2089,16 +2089,44 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   *The rival* (`aiTrainCars`): `railRideOffer`'s check also counts rides that would pay only with a Streamliner's Troop
   Car (`P.trWouldS`, hashed); once `AI_CARS.would` (3), it refits one train (not an armored one nor its Tank Car train) as
   a Streamliner, then fits it the Troop Car; `aiArmorTrains` leaves Streamliners be.
+- **The assault run (Dec 7 2026; the owner's design; sim.js "Assault run"; `ASSAULT` in `js/defs.js`; tests
+  `node tools/assault-run-test.js`):** an armored Freight Train with a Troop Car (not a Streamliner) takes warbots to a
+  drop on the track. Its panel's **Assault run** (Q, `#sh-tassault`; `refreshTrainAssault`) or its row's button in the
+  Trains panel starts `startAssaultPick` (mode `assault`): the army robots selected then (`assaultRiders`) ride, the next
+  click on a track tile is the drop (`assaultPickAt`), right-click or Esc cancels. One lockstep order,
+  `ORDERS.trainAssault(p, uid, i, j, ids)` → `orderAssault` (refusals: `assaultWhy`, also `trainActWhy(.., 'assault')`
+  for the greyed button: "Needs armor and a Troop Car first." and the like; `assaultDropWhy`: the drop is track that is
+  its owner's, on land it holds, or a foe's, joined to the train's line by `railRoute` with no danger map); the same
+  button calls it off (`ORDERS.trainAssaultOff`, `assaultOff`: it backs out). The train runs task `{ type: 'assault', ph,
+  x, y, home, us, at, dt, n0, quiet, cut, tg }` (`doAssault`): **gather** at its home station (`assaultHome`), the riders
+  (`u.asr`, walked there by `assaultRider` in the main loop) boarding as on a Troop Car ride (`boardTrain`), `ASSAULT.gather`
+  s at most, or straight on with whoever is aboard; **run** along `railRoute(.., null)` (`assaultGo`: no danger map, so
+  past guns and onto a foe's track; `trainRouteCheck` skips its danger check for a run and calls `assaultCut` when the
+  track ahead changes: another way, else on to the end of the track it still has, `cut`), up to `ASSAULT.guns` riders
+  firing from the Troop Car's windows (`assaultGuns`: each its own Ammo, range and a warbot's shot, from
+  `assaultCoach`, muzzle flashes); **drop**: stopped on the track, riders out over `ASSAULT.drop` s (`assaultLetOut`),
+  each given an Army attack order (`orderAttack`) on the enemy building nearest the drop within `ASSAULT.aim`, else
+  `orderHunt` on the nearest enemy robot, else `orderMove` where it lands; **hold** till its health is under
+  `ASSAULT.back` of its most or no enemy within `ASSAULT.near` for `ASSAULT.quiet` s; **back** to its home station (or the
+  nearest it reaches), where `assaultEnd` lets anyone left out and it returns to freight. Cancelling the task
+  (`cancelTask` case 'assault') ends it the same way. Riders aboard die with the train (`ferryPassenger`). A red pennant
+  and a blinking red lamp mark it (`drawTrainArmor`). Track ownership: trains already ran on any track (`railNet` ignores
+  owners; only the danger map kept them out of a foe's base), and track inside a captured military ring already becomes
+  the captor's with its roads (`computeTerritory`'s `wown` pass), so neither needed changing. *Rivals*: a Commander or
+  Warlord on the march (`P.march`, `P.siegeAt`) with an armored Troop Car train of its own, idle or between runs, whose
+  track joins a foe's within 8 tiles of the march's target, sends 3 to 8 of its warbots near the train's station on a run
+  (`aiAssault`, every 15 s at most; it buys nothing for it). A rival meets a run with its guns and warbots; it never
+  tears up track for it (its rail raids and `aiRailMend` are as before). Saved whole, hashed (`hashState`) and checked (`checkSave`).
 - **The Trains panel** (Shift+U, `toggleTrainsSheet`; **Trains** in Your robots, `#pop-trains`; **All your trains** on a
   train's and a Rail Station's panel, `#sh-alltrains`; sheet kind `trains`, `openTrainsSheet`, `refreshTrainsSheet`;
   help topic `hs-trains`): every Freight Train of yours (Streamliners too; Road Trains and Maglev Pods take no upgrades,
   so they aren't listed), oldest first as **Train 1, 2…** (`myTrains`, `trainNo`). Each row: its line (the network of
   track it runs on, numbered and coloured as on the Rail network map: `trainLine` over `railNetInfo`), where it is (in
   the station so many tiles from the Command Base, between two stations, on the line to one: `trainWhere`), a state tag
-  (`trainState`: Running, Loading/Unloading, Carrying riders, Idle, Refit on order, Being refitted, Removal on order,
+  (`trainState`: Running, Loading/Unloading, Carrying riders, Assault run, Idle, Refit on order, Being refitted, Removal on order,
   Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
   fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
-  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Remove …), faded with the reason as its
+  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Assault run: `startAssaultPick`, Remove …), faded with the reason as its
   reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each greyed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
   rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L,
   **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each

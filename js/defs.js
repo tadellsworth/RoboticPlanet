@@ -852,6 +852,18 @@ const TRAIN_CARS = {
  * TRAIN_STRIP: any fitted upgrade (armor, the Streamliner, a car) can be removed again at a Rail Station, `t` s, `back`
  * of its cost returned to the storage nearest (whole goods), so a train can be switched between freight and fast troop work.
  */
+/*
+ * The assault run (the owner's design, Dec 7 2026; sim.js "Assault run"): an armored Freight Train with a Troop Car,
+ * ordered on its panel (Q) or the Trains panel, drives straight to a drop point on the track (its own, on land its owner
+ * holds, or a foe's joined to its line), past the guns a train usually keeps clear of. First it takes on the army robots
+ * that were selected at its home station (`gather` s at most for them to get there; it can also go with whoever is
+ * aboard). On the way up to `guns` riders fire from the coach windows (their own Ammo, a warbot's shot). At the drop it
+ * stops on the track and lets them out over `drop` s, each sent at the enemy nearest the drop within `aim` tiles. Then it
+ * holds there, its guns covering them, until its health is under `back` of its most or no enemy has come within `near`
+ * tiles for `quiet` s; then it backs out to its home station and goes back to freight. Track cut ahead (a rail raid):
+ * it lets them out at the end of the track.
+ */
+const ASSAULT = { gather: 40, guns: 6, drop: 4, aim: 10, back: 0.4, near: 6, quiet: 15 };
 const TRAIN_STREAM = { cost: { alloy: 6, chip: 6 }, fit: 12, speed: 1.95, accel: 2.2, brake: 2, wagons: 2, hp: 10, cars: 1 };
 const TRAIN_STRIP = { t: 8, back: 0.5 };
 const PLANE_BURN = 2.2, PLANE_FILL = { cargoplane: 20, bomber: 40, airship: 20 }, AIRFIELD_FUEL = 12, AIR_TYPICAL = 30;

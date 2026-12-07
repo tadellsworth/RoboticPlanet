@@ -6806,6 +6806,9 @@ function cancelTask(bot, keepLoad = false) {
       if (bot.loot && typeof addLoot === 'function') { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
       break;
     }
+    case 'assault': // (an armored train's assault run called off: anyone aboard out, its riders on their way freed: sim.js assaultEnd)
+      if (typeof assaultEnd === 'function') assaultEnd(bot, '');
+      break;
   }
   bot.task = null;
   bot.path = null;
@@ -7685,6 +7688,9 @@ function checkSave(o) {
     if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => (k === 'troop' || k === 'tank') && u.cars[k] === 1))) bad();
     if (u.carOrder != null && !(obj(u.carOrder) && (u.carOrder.k === 'troop' || u.carOrder.k === 'tank') && Number.isFinite(u.carOrder.t))) bad();
     if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
+    // (an assault run and its riders: sim.js "Assault run")
+    if (u.asr != null && !Number.isSafeInteger(u.asr)) bad();
+    if (u.task && u.task.type === 'assault') { const t = u.task; if (!['gather', 'run', 'drop', 'hold', 'back'].includes(t.ph) || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= o.W || t.y >= o.H || !Number.isSafeInteger(t.home) || !Array.isArray(t.us) || t.us.length > 64 || !t.us.every(Number.isSafeInteger) || ['at', 'dt', 'quiet', 'n0', 'cut', 'tg'].some((k) => t[k] != null && !Number.isFinite(t[k]))) bad(); }
     // (the Streamliner, and an upgrade being taken off: TRAIN_STREAM, TRAIN_STRIP)
     if ((u.stream != null && u.stream !== 1) || (u.streamOrder != null && !(obj(u.streamOrder) && Number.isFinite(u.streamOrder.t)))) bad();
     if (u.strip != null && !(obj(u.strip) && ['armor', 'stream', 'troop', 'tank'].includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
