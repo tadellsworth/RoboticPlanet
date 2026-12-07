@@ -2103,7 +2103,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   s at most, or straight on with whoever is aboard; **run** along `railRoute(.., null)` (`assaultGo`: no danger map, so
   past guns and onto a foe's track; `trainRouteCheck` skips its danger check for a run and calls `assaultCut` when the
   track ahead changes: another way, else on to the end of the track it still has, `cut`), up to `ASSAULT.guns` riders
-  firing from the Troop Car's windows (`assaultGuns`: each its own Ammo, range and a warbot's shot, from
+  firing from the Troop Car's windows (`assaultGuns`: at enemy robots within `KEEP.fire` (4) tiles, like a Keep's slots, each its own Ammo and a warbot's shot, from
   `assaultCoach`, muzzle flashes); **drop**: stopped on the track, riders out over `ASSAULT.drop` s (`assaultLetOut`),
   each given an Army attack order (`orderAttack`) on the enemy building nearest the drop within `ASSAULT.aim`, else
   `orderHunt` on the nearest enemy robot, else `orderMove` where it lands; **hold** till its health is under

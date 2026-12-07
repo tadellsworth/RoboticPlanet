@@ -22268,7 +22268,7 @@ function assaultFoeNear(T) {
 function assaultCoach(T) { const g = T.inside ? null : railGlide(T, -0.65); return g ? [g.x, g.y] : [T.x, T.y]; } // (the Troop Car is the first wagon: trainCarAt)
 /**
  * Riders aboard an assault train fire from the Troop Car's windows (like a Keep's gun slots: ASSAULT.guns of them at
- * most), each at the nearest enemy robot in its own reach, with its own Ammo and a warbot's shot.
+ * most), each at the nearest enemy robot within KEEP.fire tiles (a Keep's slot reach), with its own Ammo and a warbot's shot.
  */
 function assaultGuns(T, dt) {
   const vs = ferryAboard(T);
@@ -22281,7 +22281,7 @@ function assaultGuns(T, dt) {
     n++;
     v.cd = (v.cd || 0) - dt;
     if (v.cd > 0) continue;
-    const foe = nearestEnemyBot(T.owner, cx, cy, BOTS[v.type].range || WARBOT_RANGE, true);
+    const foe = nearestEnemyBot(T.owner, cx, cy, KEEP.fire, true);
     if (!foe) { v.cd = 0.3; continue; }
     if (!useAmmo(v)) { v.cd = 1; continue; }
     v.cd = 0.9; v.fought = 1;

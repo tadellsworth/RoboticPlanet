@@ -857,7 +857,8 @@ const TRAIN_CARS = {
  * ordered on its panel (Q) or the Trains panel, drives straight to a drop point on the track (its own, on land its owner
  * holds, or a foe's joined to its line), past the guns a train usually keeps clear of. First it takes on the army robots
  * that were selected at its home station (`gather` s at most for them to get there; it can also go with whoever is
- * aboard). On the way up to `guns` riders fire from the coach windows (their own Ammo, a warbot's shot). At the drop it
+ * aboard). On the way up to `guns` riders fire from the coach windows at enemy robots within KEEP.fire tiles, like a Keep's
+ * gun slots (their own Ammo, a warbot's shot). At the drop it
  * stops on the track and lets them out over `drop` s, each sent at the enemy nearest the drop within `aim` tiles. Then it
  * holds there, its guns covering them, until its health is under `back` of its most or no enemy has come within `near`
  * tiles for `quiet` s; then it backs out to its home station and goes back to freight. Track cut ahead (a rail raid):

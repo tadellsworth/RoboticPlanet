@@ -5,7 +5,8 @@
 // it at row 60 and an enemy Depot by it at row 70.
 //  1. Refusals: a plain train, armor or a Troop Car missing, a Streamliner, no riders, not track, track not joined.
 //  2. The run: the selected warbots walk to the station and board; the train drives past the turret's reach (a normal
-//     route refuses it) onto the enemy's track and stops at the drop; riders fire from the windows on the way.
+//     route refuses it) onto the enemy's track and stops at the drop; riders fire from the windows on the way, out to
+//     4 tiles like a Keep's gun slots.
 //  3. The drop: everyone out within about 4 s, sent at the enemy Depot (an Army attack order).
 //  4. Backing out: quiet for 15 s it goes home to its station and the run ends; hurt below 40% it backs out at once.
 //  5. A cut track: torn up ahead mid-run, it lets them out at the end of the track and backs out.
@@ -108,6 +109,21 @@ const RUN = `${STRIP()}
     return { aboard, used: a0 - us.reduce((n, u) => n + (u.ammo || 0), 0), hurt: h0 - ((e1.dead ? 0 : e1.hp) + (e2.dead ? 0 : e2.hp)) };
   `);
   check(`run: riders fire from the windows on the way (${r.used} Ammo, ${r.hurt} damage)`, r.aboard === 6 && r.used > 0 && r.hurt > 0, r);
+}
+// Window fire reaches 4 tiles, like a Keep's gun slots: an enemy warbot 3.5 tiles off the coach is hit, one 5 tiles off is not.
+{
+  const r = run(mk(), `${STRIP({ turret: false })}
+    // (kept off at the far end until the run is under way, then held level with the Troop Car as it passes)
+    const e1 = addBot(1, 'warbot', 16, 82), e2 = addBot(1, 'warbot', 17, 82);
+    for (const e of [e1, e2]) { e.bat = 100; e.task = { type: 'hold', x: e.x, y: e.y }; }
+    const pin = () => { const run = T.task && T.task.ph === 'run', [cx, cy] = assaultCoach(T); e1.x = run ? cx + 3.5 : 16; e1.y = run ? cy : 82; e2.x = run ? cx - 5 : 17; e2.y = run ? cy : 82; e1.path = e2.path = null; };
+    applyOrder(0, 'trainAssault', [T.id, 6, 70, us.map((u) => u.id)]);
+    step(40, () => { pin(); return T.task && T.task.ph === 'run'; });
+    const h1 = e1.hp, h2 = e2.hp, aboard = ferryAboard(T).length, a0 = us.reduce((n, u) => n + (u.ammo || 0), 0);
+    step(3, () => { pin(); return T.task && T.task.ph !== 'run'; });
+    return { aboard, range: KEEP.fire, used: a0 - us.reduce((n, u) => n + (u.ammo || 0), 0), hurt1: e1.dead ? h1 : h1 - e1.hp, hurt2: e2.dead ? h2 : h2 - e2.hp };
+  `);
+  check(`run: window fire reaches ${r.range} tiles like a Keep's slots: hit at 3.5 tiles (${r.used} Ammo, ${r.hurt1} damage), not at 5 (${r.hurt2})`, r.aboard === 6 && r.range === 4 && r.used > 0 && r.hurt1 > 0 && r.hurt2 === 0, r);
 }
 // Hurt below 40% at the drop: it backs out at once.
 {

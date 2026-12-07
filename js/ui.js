@@ -10236,7 +10236,7 @@ function refreshTrainAssault(u) {
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
   const h = on ? `<b>${assaultText(u)}.</b> Call it off and it lets out whoever is still aboard where it stands and backs out to its station.`
-    : `Select the warbots to ride, then pick <b>Assault run</b> and click a track tile for the drop: your track, track on land you hold, or an enemy's joined to this line. They board at its station (up to ${A.gather} s for them to get there; or it goes with whoever is aboard), then it drives straight there, past enemy guns, while up to ${A.guns} of them fire from the windows. It stops on the track, lets them out over about ${A.drop} s at the nearest enemy, and holds there with its guns until it's below ${Math.round(A.back * 100)}% health or no enemy has come within ${A.near} tiles for ${A.quiet} s; then it backs out home. Raiders tearing up the track ahead stop it short.`;
+    : `Select the warbots to ride, then pick <b>Assault run</b> and click a track tile for the drop: your track, track on land you hold, or an enemy's joined to this line. They board at its station (up to ${A.gather} s for them to get there; or it goes with whoever is aboard), then it drives straight there, past enemy guns, while up to ${A.guns} of them fire from the windows at enemy robots within ${KEEP.fire} tiles. It stops on the track, lets them out over about ${A.drop} s at the nearest enemy, and holds there with its guns until it's below ${Math.round(A.back * 100)}% health or no enemy has come within ${A.near} tiles for ${A.quiet} s; then it backs out home. Raiders tearing up the track ahead stop it short.`;
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tassault-why', why);
 }
