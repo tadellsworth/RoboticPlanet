@@ -5204,7 +5204,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.space && spaceModAt(t)) return { ok: false, reason: 'A derelict module stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
   if (S.grave && graveCoreAt(t)) return { ok: false, reason: 'The Arbiter\'s relay stands here: build an Outpost near it, and the Arbiter is yours while its relay stands in your land.' };
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return { ok: false, reason: lw }; } // (a landmark's ground: js/landmarks.js)
-  if (S.dam && typeof damAt === 'function' && damAt(t)) return { ok: false, reason: 'The dam stands here: tap it to Demolish it or Shore it up.' };
+  if (S.dam && typeof damAt === 'function' && damAt(t)) return { ok: false, reason: 'The dam stands here: tap it to Demolish or Reinforce it.' };
   if (S.town && townRuinAt(t)) return { ok: false, reason: `${TOWN_KINDS[townRuinAt(t).k].name.replace(/^the /i, 'The ')} of Passenger Town stands here: tap it and Strip for salvage to open its lot.` };
   if (S.walker && walkerYard(i, j)) return { ok: false, reason: 'The Walking Factory\'s yard: it walks here, so nothing can be built on it.' };
   if (S.ewK && S.ewK[t]) return { ok: false, reason: 'An earthwork stands here (an Earth Bank, a Fire Trench or Dragon\'s Teeth).' };
@@ -5541,7 +5541,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
  */
 function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon'); }
 
-function canRoad(owner, i, j) {
+function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
   if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t]) || liftWreckAt(t)) return false;
@@ -5558,7 +5558,24 @@ function canRoad(owner, i, j) {
   if (S.owner[t] === owner) return true;
   // No-one's ground your bots can reach: roads can run anywhere out there (a rival's ground is theirs).
   if (S.owner[t] < 0 && !crossTile(t) && reachZone(owner, t)) return true;
+  // A tunnel into rock on no-one's land, from your land, your road or plan, or open ground your bots reach (the owner,
+  // Dec 7 2026: road and rail tunnels follow the same rule as other road and track out there; never on a rival's land).
+  if (S.owner[t] < 0 && S.terrain[t] === T_ROCK) return tunnelHead(owner, i, j, extra);
   return bridgeable(t) && bridgeHead(owner, i, j);
+}
+
+/**
+ * Could a tunnel go into rock tile (i, j) on no-one's land for `owner`: does it touch `owner`'s land, open no-one's
+ * ground its bots reach, a road of its own or a tunnel, a tile it has planned, or `extra(t)` (a sketch, a route's last tile)?
+ */
+function tunnelHead(owner, i, j, extra) {
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!inMap(i + di, j + dj)) continue;
+    const u = tIdx(i + di, j + dj);
+    if (S.owner[u] === owner || planBy(u, owner) || (S.road[u] && (S.terrain[u] === T_ROCK || wayOwner(u) === owner)) || (extra && extra(u))) return true;
+    if (S.owner[u] < 0 && !crossTile(u) && !S.bAt[u] && reachZone(owner, u)) return true;
+  }
+  return false;
 }
 
 /** Does water tile (i, j) touch `owner`'s land, a bridge, or a bridge tile `owner` has planned (or `extra(t)`)? */
@@ -6599,9 +6616,11 @@ function routeSearch(owner, kind, seeds, goal, have) {
     : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
   const open = (t, from) => {
-    if (rail) return !railBlocked(owner, t, true);
+    // (a tunnel carries on through the rock from the tile before it, as a bridge does over water)
+    const back = from >= 0 && S.terrain[t] === T_ROCK ? (u) => u === from : undefined;
+    if (rail) return !railBlocked(owner, t, true, back);
     const i = t % W, j = (t / W) | 0;
-    if (canRoad(owner, i, j)) return true;
+    if (canRoad(owner, i, j, back)) return true;
     return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t);
   };
   const weight = (t) => {
@@ -6787,6 +6806,9 @@ function cancelTask(bot, keepLoad = false) {
       if (bot.loot && typeof addLoot === 'function') { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
       break;
     }
+    case 'assault': // (an armored train's assault run called off: anyone aboard out, its riders on their way freed: sim.js assaultEnd)
+      if (typeof assaultEnd === 'function') assaultEnd(bot, '');
+      break;
   }
   bot.task = null;
   bot.path = null;
@@ -7382,7 +7404,7 @@ function checkSave(o) {
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
     if ((b.uf != null && b.uf !== 1) || (b.aiUf != null && b.aiUf !== 1)) bad(); // (Work under fire: ORDERS.uf, aiUnderFire)
-    if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= DEPOT_CREW.most)) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
+    if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= crewMost(b))) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
     if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)
@@ -7666,6 +7688,9 @@ function checkSave(o) {
     if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => (k === 'troop' || k === 'tank') && u.cars[k] === 1))) bad();
     if (u.carOrder != null && !(obj(u.carOrder) && (u.carOrder.k === 'troop' || u.carOrder.k === 'tank') && Number.isFinite(u.carOrder.t))) bad();
     if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
+    // (an assault run and its riders: sim.js "Assault run")
+    if (u.asr != null && !Number.isSafeInteger(u.asr)) bad();
+    if (u.task && u.task.type === 'assault') { const t = u.task; if (!['gather', 'run', 'drop', 'hold', 'back'].includes(t.ph) || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= o.W || t.y >= o.H || !Number.isSafeInteger(t.home) || !Array.isArray(t.us) || t.us.length > 64 || !t.us.every(Number.isSafeInteger) || ['at', 'dt', 'quiet', 'n0', 'cut', 'tg'].some((k) => t[k] != null && !Number.isFinite(t[k]))) bad(); }
     // (the Streamliner, and an upgrade being taken off: TRAIN_STREAM, TRAIN_STRIP)
     if ((u.stream != null && u.stream !== 1) || (u.streamOrder != null && !(obj(u.streamOrder) && Number.isFinite(u.streamOrder.t)))) bad();
     if (u.strip != null && !(obj(u.strip) && ['armor', 'stream', 'troop', 'tank'].includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
@@ -8066,7 +8091,7 @@ function railBlocks() {
 }
 
 /** Could `owner` lay track on tile t? '' if so, otherwise why not. */
-function railBlocked(owner, t, resOk) {
+function railBlocked(owner, t, resOk, extra) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
@@ -8074,7 +8099,9 @@ function railBlocked(owner, t, resOk) {
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && !viaOk) {
-    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner))) return 'Track can only bridge out from your land or your own track.'; }
+    const ours = (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner);
+    if (S.terrain[t] === T_ROCK) { if (!tunnelHead(owner, i, j, (u) => ours(u) || (extra && extra(u)))) return 'A tunnel has to start from your land, your track or open ground your bots reach.'; } // (rail tunnels on no-one's land, as a road's: see canRoad)
+    else if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, ours)) return 'Track can only bridge out from your land or your own track.'; }
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates

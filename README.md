@@ -99,7 +99,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to shore up and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **King of the Hill**, just before **Final Descent**,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
@@ -488,7 +488,7 @@ middle two tiles to `DAM.chan` of the way, ending in a pool). `S.dam` = `{ v, ve
 (bit p: colony p's orders), hitT, hitBy, broke (-1 or when), brokeBy, fi, ri, li (flood, recede and drain progress), x0
 y0 x1 y1, tiles, gap, lake (far shore first), stream, flood, fd, chan, wet }] }`: saved, checked by checkSave, hashed.
 The `ford` layer is always made on this map. **Rules** (sim.js, three times a second, `damTick`): the `damOrder` order
-(panel: Demolish the dam D, Shore it up U; one clears the other) sets the bits. Every armed army robot of a colony with
+(panel: Demolish the dam D, Reinforce the dam U; one clears the other) sets the bits. Every armed army robot of a colony with
 the wreck bit within `DAM.reach` (3) of the dam's face takes `DAM.hit` (1) a second off its `DAM.hp` (400); a Howitzer
 within `DAM.siegeReach` (6), `DAM.siege` (3) (rivals' times their difficulty's mult). Its colony is told when it is
 first hit, everyone at half and a quarter (`damHurt`). **Blasts** (`damBlast`, the owner's call of Nov 23 2026): a
@@ -497,7 +497,7 @@ fifths), `DAM.blast.edge` (half) of that out to the Missile's splash (2.2); a nu
 it outright; a bomb within `BOMBER.splash`, `DAM.bomb` (12); Mortar and Howitzer shells don't (a Howitzer wrecks one
 only ordered, above). A colony's own blasts and its allies' never hurt the dam over its valley. A Missile aimed at a
 dam tile goes for the dam, never a robot by it (`missileDamAt` in `fireMissileAt`; the aim banner says so), and its
-colony is warned. **Shoring up**: dispatch's step 5b (`damRun`) sends up to `DAM.crew` (3)
+colony is warned. **Reinforcing the dam**: dispatch's step 5b (`damRun`) sends up to `DAM.crew` (3)
 free Workers of a colony with the mend bit to stand within 2 tiles of it; each mends `DAM.mend` (2.5) a second, only
 once nothing has hit it for `DAM.calm` (6) s and no foe is within `CRATE_SAFE`; full, the order ends. Tiles of a dam:
 no road, tunnel or building (`damAt` in canRoad and canPlace). Selected robots tapped on a dam stand within reach of it
@@ -1224,9 +1224,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   13 tiles toward the Maw, two seeds): without it 27 s to 2¼ min and one site destroyed or left half-built; with it 19 to
   43 s, no robot lost.
 - **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
-  far job and back; on a Port too since Dec 4 2026, the owner's call: an island foothold's crew, `crewHome`). A Depot's
-  or Port's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
-  `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
+  far job and back; on a Port too since Dec 4 2026, the owner's call: an island foothold's crew, `crewHome`; on a Rail
+  Station since Dec 7 2026, the owner's ask: stations used as depots along a line, one Worker each). A Depot's, Port's
+  or Rail Station's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
+  `b.keepWk`, 0 to `crewMost(b)`: `DEPOT_CREW.most` = 12, a Rail Station `DEPOT_CREW.station` = 1, the stepper reading
+  **Keep a Worker here (0 or 1)** there; the order clamps to it and `checkSave` rejects more; not the Maglev Terminal;
+  the rival doesn't use it on stations; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
   `dispatch`: a Worker's base is `u.base` (the Depot's id; cleared when the Depot is lost, taken, unbuilt or set to 0,
   `baseOf`); a Depot short of N gets the nearest idle unbased Worker on its ground (it walks out: `goHome`, and
   `parkingFor` is its Depot), one over N lets the extras go (idle first, then the farthest out). A based Worker takes
@@ -1793,6 +1796,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`deckLevel` in `js/render.js`), ramping down at a lower end; its piers, end towers and suspension cables reach past
   the tile, so `drawBridgeRigging` draws them each frame over the map. Lay road routes use them only when going round is much longer.
   A bridge can be pushed out over water past your border, a tile at a time from your land or a bridge (`bridgeHead`).
+  A road or rail **tunnel** can go through rock on no-one's land too (never a rival's), a tile at a time from your land,
+  your road, track or plan, a tunnel, or open ground your bots reach (`tunnelHead` in `canRoad` and `railBlocked`; Route to's search
+  carries a tunnel on from the tile before it, and `ORDERS.paths` retries tunnel tiles sketched from the far end in).
+  Paid as the goods come in, like any planned road or track. Pipe across rock still needs your own land.
   Like a Viaduct's far end, where a bridge comes ashore on no-one's land the ground within `VIA_CLAIM` (3) tiles of the
   landing is claimed for whoever's land the bridge runs out from (`computeTerritory` traces each bridge from its owner's
   border or shore; land only, never water or anyone's land), so an Outpost can go on the new island, even right at the
@@ -1990,7 +1997,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Raid, not with `g.walk`: its panel's **Ride carriers**, order `agRide`): its units holding its flag, free, not
     fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
     marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
-    `rideHome`); a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
+    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
   - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`): robots picked and a right-click on a carrier out
     on the map board it (`orderBoardCarrier`; a ride with `man`, waiting loaded at `ph` 'man'); its panel open, a
@@ -2050,7 +2058,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     an armed enemy within `TROOP.foe` or danger where it stands, or danger `TROOP.look` tiles ahead, and it stops and lets
     them out (`trideShort`). Lost with riders (`trainLost`): they go down with it, its owner told. Who asks: an Army Group
     (`agRide`, now `anyRide`: the train first, then Troop Carriers; its **Ride carriers** Off keeps it walking by train too),
-    recalls (`rideHome`), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    army robots sent to a garrison (`rideHome`: a group recalled, **Recall all**, **C** on selected warbots
+    (`recallBots`), a rally flag called back, a right-click on a garrison or the Command Base (`orderStation`)), army
+    robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
+    it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
     job still goes to the nearest Worker by walk). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
     `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
@@ -2063,7 +2074,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
     the goods wagons left box and handle as before.
 - **The Streamliner (Dec 5 2026; the owner's design; sim.js "Streamliner"; `TRAIN_STREAM`, `TRAIN_STRIP` in `js/defs.js`;
-  `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Make it a Streamliner**
+  `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Refit as Streamliner**
   `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid at once, done at the next Rail Station
   it stops in with its load off (`fitTrainStream`, `fit` 12 s; `u.streamOrder` `{ t }`, then `u.stream` 1). Top speed
   `speed` (1.95) times a Freight Train's (about 8 tiles/s; a Maglev Pod 12.2), acceleration `accel` (2.2×) and braking
@@ -2082,16 +2093,44 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   *The rival* (`aiTrainCars`): `railRideOffer`'s check also counts rides that would pay only with a Streamliner's Troop
   Car (`P.trWouldS`, hashed); once `AI_CARS.would` (3), it refits one train (not an armored one nor its Tank Car train) as
   a Streamliner, then fits it the Troop Car; `aiArmorTrains` leaves Streamliners be.
+- **The assault run (Dec 7 2026; the owner's design; sim.js "Assault run"; `ASSAULT` in `js/defs.js`; tests
+  `node tools/assault-run-test.js`):** an armored Freight Train with a Troop Car (not a Streamliner) takes warbots to a
+  drop on the track. Its panel's **Assault run** (Q, `#sh-tassault`; `refreshTrainAssault`) or its row's button in the
+  Trains panel starts `startAssaultPick` (mode `assault`): the army robots selected then (`assaultRiders`) ride, the next
+  click on a track tile is the drop (`assaultPickAt`), right-click or Esc cancels. One lockstep order,
+  `ORDERS.trainAssault(p, uid, i, j, ids)` → `orderAssault` (refusals: `assaultWhy`, also `trainActWhy(.., 'assault')`
+  for the greyed button: "Needs armor and a Troop Car first." and the like; `assaultDropWhy`: the drop is track that is
+  its owner's, on land it holds, or a foe's, joined to the train's line by `railRoute` with no danger map); the same
+  button calls it off (`ORDERS.trainAssaultOff`, `assaultOff`: it backs out). The train runs task `{ type: 'assault', ph,
+  x, y, home, us, at, dt, n0, quiet, cut, tg }` (`doAssault`): **gather** at its home station (`assaultHome`), the riders
+  (`u.asr`, walked there by `assaultRider` in the main loop) boarding as on a Troop Car ride (`boardTrain`), `ASSAULT.gather`
+  s at most, or straight on with whoever is aboard; **run** along `railRoute(.., null)` (`assaultGo`: no danger map, so
+  past guns and onto a foe's track; `trainRouteCheck` skips its danger check for a run and calls `assaultCut` when the
+  track ahead changes: another way, else on to the end of the track it still has, `cut`), up to `ASSAULT.guns` riders
+  firing from the Troop Car's windows (`assaultGuns`: at enemy robots within `KEEP.fire` (4) tiles, like a Keep's slots, each its own Ammo and a warbot's shot, from
+  `assaultCoach`, muzzle flashes); **drop**: stopped on the track, riders out over `ASSAULT.drop` s (`assaultLetOut`),
+  each given an Army attack order (`orderAttack`) on the enemy building nearest the drop within `ASSAULT.aim`, else
+  `orderHunt` on the nearest enemy robot, else `orderMove` where it lands; **hold** till its health is under
+  `ASSAULT.back` of its most or no enemy within `ASSAULT.near` for `ASSAULT.quiet` s; **back** to its home station (or the
+  nearest it reaches), where `assaultEnd` lets anyone left out and it returns to freight. Cancelling the task
+  (`cancelTask` case 'assault') ends it the same way. Riders aboard die with the train (`ferryPassenger`). A red pennant
+  and a blinking red lamp mark it (`drawTrainArmor`). Track ownership: trains already ran on any track (`railNet` ignores
+  owners; only the danger map kept them out of a foe's base), and track inside a captured military ring already becomes
+  the captor's with its roads (`computeTerritory`'s `wown` pass), so neither needed changing. *Rivals*: a Commander or
+  Warlord on the march (`P.march`, `P.siegeAt`) with an armored Troop Car train of its own, idle or between runs, whose
+  track joins a foe's within 8 tiles of the march's target, sends 3 to 8 of its warbots near the train's station on a run
+  (`aiAssault`, every 15 s at most; it buys nothing for it). A rival meets a run with its guns and warbots; it never
+  tears up track for it (its rail raids and `aiRailMend` are as before). Saved whole, hashed (`hashState`) and checked (`checkSave`).
 - **The Trains panel** (Shift+U, `toggleTrainsSheet`; **Trains** in Your robots, `#pop-trains`; **All your trains** on a
   train's and a Rail Station's panel, `#sh-alltrains`; sheet kind `trains`, `openTrainsSheet`, `refreshTrainsSheet`;
   help topic `hs-trains`): every Freight Train of yours (Streamliners too; Road Trains and Maglev Pods take no upgrades,
   so they aren't listed), oldest first as **Train 1, 2…** (`myTrains`, `trainNo`). Each row: its line (the network of
   track it runs on, numbered and coloured as on the Rail network map: `trainLine` over `railNetInfo`), where it is (in
   the station so many tiles from the Command Base, between two stations, on the line to one: `trainWhere`), a state tag
-  (`trainState`: Running, Loading/Unloading, Carrying riders, Idle, Refit on order, Being refitted, Removal on order,
+  (`trainState`: Running, Loading/Unloading, Carrying riders, Assault run, Idle, Refit on order, Being refitted, Removal on order,
   Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
   fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
-  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Remove …), faded with the reason as its
+  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Assault run: `startAssaultPick`, Remove …), faded with the reason as its
   reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each greyed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
   rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L,
   **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each
@@ -2552,9 +2591,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a deck bring it down (an end's `armor` is 24, and one end falling takes the other). The check that holds a bomb when
   those already falling will finish the target reckons a Viaduct as a span (`spanDoomed`).
 - **Napalm** (`NAPALM`, the bomber's other payload): picking a bomber's target the strike banner's **Payload** switch
-  (`strikeSeg`, keys B and N, `UI.strikeKind`) chooses Bomb or Napalm; a building's panel has **Napalm** beside **Bomb
-  it**, and any fertile soil or crop tile **Napalm it** (`napalmSection`, `refreshNapalmSection`: whenever you have a
-  Vulcan Bomber, whoever farms it; on your own (`soilHolder`) it reads **Napalm your own farmland**, and greyed out
+  (`strikeSeg`, keys B and N, `UI.strikeKind`) chooses Bomb or Napalm; a building's panel has **Drop napalm** beside **Drop
+  bomb**, and any fertile soil or crop tile **Drop napalm** (`napalmSection`, `refreshNapalmSection`: whenever you have a
+  Vulcan Bomber, whoever farms it; on your own (`soilHolder`) it reads **Drop napalm on your own farmland**, and greyed out
   the hint says why: rearming, out on sorties, out of reach) (`napalmFromPanel`). The `napalm` order (`orderNapalm`,
   `napalmBlocked`: parked, any `T_GROUND` tile in reach) makes a `strike` mission with `napalm: 1` and the tile (`x`,
   `y`, no target). On the ground it takes no Ammo but `NAPALM.fuel` (3) Fuel on top of `BOMBER.fuel` and its tank
@@ -2760,8 +2799,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     5.8 / 7.1 / 5.2, double track 6.8 / 6.8 / 6.8, double track with a Signal every 10 tiles 7.0 / 13.8 / 16.9.
   - *Level crossings* (and any track): `RS.zone` marks the track a train stands on and runs over next, in sections it
     holds, up to `RAIL_SIG.zone` tiles ahead (`railRed`, `trainNear`); a robot or vehicle about to step onto track
-    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track). Drawn as a
-    traffic light with the art's barriers (`drawCrossingGates`). Robots on foot pay `RAIL_SIG.walk` a tile of track
+    there waits (all the lines of a double track at once); one already on the track carries on off it, never queued to a stop on it (`queueRoom` is skipped on track) nor held by a junction's light. Drawn as a
+    traffic light with the art's barriers (`drawCrossingGates`; on a curve tile of track laid on a diagonal, the lamps only).
+    A road laid over track on a diagonal (a staircase of curves) runs along the track for a tile or more at each crossing,
+    so a vehicle can be on the track for several tiles: `RS.eta` (`railEta`) holds how soon each train could be over each
+    tile up to `RAIL_SIG.warn` tiles ahead (from its speed, speeding up; past its claimed sections only while it runs), and
+    `railCrossClear` starts a vehicle over a stretch of track (every track tile of its way until it is off again) only if
+    it can be past each tile, with `RAIL_SIG.reach` for the train's nose and `RAIL_SIG.clear` seconds to spare, before a
+    train could get there; on the track, a train turning up that it can't outrun holds it on a tile no train is coming
+    over. The lamps turn red too while a train is `RAIL_SIG.lamp` seconds off. (Before, it looked at 4 tiles' `railRed`
+    only: on a diagonal, red came too late for a Hauler a few tiles along the road, and trains hit them:
+    `tools/diag-crossing-test.js`.) Robots on foot pay `RAIL_SIG.walk` a tile of track
     (`tileCost`): they cross it but keep off it lengthways.
   - *Collisions* (`railHits`, `railHit`): a moving train wrecks a robot or vehicle on the track within 0.6 of its
     locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
@@ -3474,7 +3522,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   and bored through rock at `PIPE_CROSS_COST` (1.2 Cement) a tile, weighed by price so it goes round only when that's
   cheaper, with few bends); tap a
   pump to pipe it to the nearest Refinery, or **Pipe every Oil Pump** in the banner; an Oil Pump's panel has a one-tap
-  **Pipe it in** too (to the nearest Refinery or Fuel Tank). Pipe costs 0.3 Cement a tile (`PIPE_COST`), laid at once when you tap Build (or as
+  **Lay a pipeline** too (to the nearest Refinery or Fuel Tank). Pipe costs 0.3 Cement a tile (`PIPE_COST`), laid at once when you tap Build (or as
   the Cement comes in). A pipe joins every building it runs under or beside; each second each line moves up to 4 Crude
   (`updatePipes`) from its pumps to its Refineries (which keep up to 6) and Asphalt Plants, then into storage on it, and
   from storage on it to its Refineries. A piped pump never waits for a Tanker. **Fuel** moves the same way, up to 4 a
@@ -3503,7 +3551,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Fuel Tank** (`fueltank`: `tank: 120`, `store`, `explodes`; Gather tab, T; 5 Cement, 2 Alloy): the hub of an **oil
   bloc**. Storage for Crude and Fuel only (`storeTakes`: liquids, never past its cap, counting what's on the way:
   `tankRoom`; `storeAccepts` leaves it out, so no other good is ever sent there, and it takes no supply orders). A pump's
-  **Pipe it in** (`pipeToRefinery`) runs to the nearest Refinery or Fuel Tank. It appears when there are new pipe tiles to plan and no adjacent Refinery or Fuel Tank to take Crude directly. A line with a Fuel Tank
+  **Lay a pipeline** (`pipeToRefinery`) runs to the nearest Refinery or Fuel Tank. It appears when there are new pipe tiles to plan and no adjacent Refinery or Fuel Tank to take Crude directly. A line with a Fuel Tank
   on it moves `PIPE_RATE_TANK` (8) Crude and 8 Fuel a second instead of 4, and fills its Fuel Tanks before other storage
   (`updatePipes`). It takes part in feed links (below): it feeds Crude, and Fuel, to up to `FEED_MAX_TANK` (4) neighbours
   that use them, and takes in by conveyor only what a neighbour makes (an Oil Pump's Crude, a Refinery's Fuel; a
@@ -3670,6 +3718,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   finger the 1–4 pips at the minimap's foot (tap an empty one to keep the view, a lit one to go there, hold to keep the
   view there instead). Kept in `S.camSpots`, an interface-only field saved with the game like `S.checkpointRun` (no rule
   reads it, `hashState` leaves it out; a save's values are checked before use); in multiplayer in `QOL.spots`, this tab only.
+- **Follow** (`FOLLOW`, `followCam` in `js/ui.js`): **Follow** on any single robot's panel (`#sh-follow`: yours, an
+  ally's, a rival's or a creature's; trains, trucks, ships, planes, warbots, Workers), or **F** while that panel is open
+  (`SHEET_KEYS`; F is no robot panel's other button), keeps the camera centred on it, eased every frame (`1 − e^(−8·dt)`)
+  so a fast Streamliner or Maglev Pod doesn't jitter; zoom stays the player's. A train is followed where it's drawn
+  (`railGlide`), a robot aboard a train, ship or Troop Carrier (`ferryWait.ferry` with it in the carrier's `aboard`) by
+  the carrier, one inside a building (a Keep, a Barracks) by the building (`followSpot`). Selecting other things and
+  opening their panels doesn't stop it (`sheetMoved` makes no glide meanwhile). It stops on any pan (`keyPan` keys and
+  edge scroll, a drag or sideways wheel in `js/input.js`, painting at the edge, a glide, and every jump: `centerOn`, so the
+  minimap, H, J, camera spots, Go), **Esc** (first, before panels), **F** again (with no robot panel open, F stops it
+  instead of selecting every warbot), the `#follow-chip` at the top (*Following: Freight Train 3 · Esc to stop*), or
+  the unit lost (*Stopped following: the Freight Train 3 was destroyed.*). Camera only: no order, nothing in `S`, so
+  lockstep and `hashState` never see it. Touchdown's last goal teaches it. Checks: `tools/follow-test.js` (headless),
+  `tools/follow-e2e.js` (in a browser, from file://).
 - **Recent alerts** (`qolAlert`, `jumpAlert`): the last 8 warnings with a place; **J** goes to the newest, and again within
   5 s to the one before, round the list, with a line in the middle of the screen (`qolFlash`) naming it.
 - **Goods a minute and warnings** (`qolHudTick`, with the HUD every quarter second): `playerGoods` sampled once a game
@@ -3891,7 +3952,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Gates on track:** a Gate can stand across railway track (`canPlace`; a wall line crossing track puts one there,
   `wallKind`), and track can be laid through your own Gate (`railBlocked`). Your trains run straight through it (rail
   routes ignore it; it's `passTile` for its owner); enemy robots can't walk through.
-- **Wall to Gate:** a built Wall's panel has **Make it a Gate** (`wallToGate`): it becomes a Gate where it stands, for
+- **Wall to Gate:** a built Wall's panel has **Convert to Gate** (`wallToGate`): it becomes a Gate where it stands, for
   the difference in cost (1 Cement and 2 Alloy, `gateUpgradeCost`, paid from storage), keeping its share of armor.
 - **Through traffic:** an Outpost or Gate a road runs through counts as the best road leading into it, never worn
   (`throughPave`), for speed and route planning, so it never slows the traffic going through: asphalt on either side
@@ -3958,6 +4019,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   attacking, on a rally flag, guarding, being repaired, carrying loot, or standing with nowhere to go), and **Show**
   takes you to each in turn. Garrison priority (High/Low) still orders the AI's and any warbot with nowhere else to go. A garrison's panel shows how
   many are inside and what kinds (`garrisonMix`: "3 Warbots, 1 Bulwark, 1 Torch").
+- **Select garrison** (`#sh-selgar`, key **S** on the panel; `selectGarrison` in ui.js): on the panel of every garrison
+  of yours (Outpost, Keep, Barracks, Bunker, Drop Outpost, deployed Crawler, and the Command Base), it selects the army
+  units stationed there (`garrisonUnits(owner, b)` in sim.js): those inside it and those posted there (`u.post`) that
+  are out or on the way; for the Command Base, those posted nowhere. **Shift**+click or **Shift+S** selects only those
+  inside (`garrisonUnits(owner, b, true)`). The button shows the count ("Select garrison (23: 15 inside)") and is
+  disabled at 0. The panel closes for the selection bar, as after a box. Selecting is interface only (`garrisonUnits`
+  only reads, unlike `postOf`); the orders that follow are the usual lockstep ones, and each takes those inside out
+  first (`readyForOrder` → `exitBuilding`). A `command` order that brings army units out of a garrison counts them in
+  `stats.garSent` (the Supply Lines mission's *Select a garrison and send it out*). A double-click on a building is
+  left alone: a second click on the same spot already steps to the next thing there. Tested by
+  `tools/select-garrison-test.js`.
 - **Guards** (`garrisonDefense`): enemy warbots near a garrison bring out one more guard than there are of them, and
   the guards fight foes within `SORTIE_REACH` (6.5) of it. A guard lets a foe go (and leaves it alone 12 s) once it's
   more than `SORTIE_LEASH` (9) tiles from the fort and out of the guard's reach, so a passer-by can't lead the guards
@@ -5057,7 +5129,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     `checkSave`; a storm only on a Rain Engine, on the map) and hashed. Drawn by `drawAtmosStorms` (a dark cloud turning
     over the spot from `wxCloud` billows, its shadow and dashed rim, rain under it; lit blue-grey at night; it rolls in
     and breaks up over a few seconds) and, aiming, `drawStormAim`; the panel's **Storm Front** button (`sh-storm`, F)
-    aims it through `startAim` (anywhere: the Engine's kept-clear circle shown), **Call the storm off** (`sh-stormoff`,
+    aims it through `startAim` (anywhere: the Engine's kept-clear circle shown), **Cancel Storm Front** (`sh-stormoff`,
     C); a building of yours under a rival's storm says so on its panel. The Murmur: `chargeWorth` 6 and `murmurPower` +3
     whether it works or not; `atmosLure` puts it first for a pack (`murmurPrey`, from `lure` (20) tiles further out, +40)
     and for an Active strike (`murmurPlan`, +60, from further out); each stage from Rain, with the Murmur on and a nest
@@ -5614,7 +5686,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots (on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
@@ -6469,7 +6541,9 @@ Workers based at a Depot (a few minutes): on a flat field 40 tiles long, a Depot
 walk out and wait in it; a site by the Depot is built by a based one and one at home by an unbased one; with only based
 Workers left a Normal site at home is left alone, and set to High one goes, builds it and walks back; a lost one is
 replaced; lowering the number releases them; one low on charge charges at the Fuel Station by the Depot; a save made
-mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't. The audit plays
+mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't; a Rail
+Station keeps one (a forged order for 5 keeps 1, a Maglev Terminal none), its Worker walks out, charges by it, survives a
+save round-trip (a save saying 2 is rejected) and is freed when the station is lost. The audit plays
 an AI-vs-AI game and reports each colony's sites `far` tiles out (20 by default): how many, and the wait from goods-in
 to finished.
 

@@ -9,6 +9,9 @@
 //  6. A based Worker low on charge charges at the Fuel Station by the Depot, not the one at home.
 //  7. Lockstep: a save made mid-way loads and plays on with the same hash.
 //  8. The rival (Commander and up) sets it on a far Depot; a Settler rival never does.
+//  9. A Rail Station keeps one (the owner's ask, Dec 7 2026): the order caps at 1, a Maglev Terminal takes none, one
+//     Worker walks out and waits there, it charges by the station, a save round-trip keeps it (and one saying 2 is
+//     rejected), and losing the station frees it.
 // Run: node tools/depot-workers-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -169,6 +172,42 @@ const FIELD = (n) => `
   `);
   check('8. the rival: Commander and Warlord base 2 at a far Depot with work round it (3 with three sites), none with no work; Settler and Colonist never; a player\'s number left alone',
     r.easy === 0 && r.normal === 0 && r.hard === 2 && r.warlord === 2 && r.hardIdle === 0 && r.busy === 3 && r.none === 0 && r.players === 5, r);
+}
+
+// ---- 9. A Rail Station keeps one Worker.
+{
+  const r = run(mk(), `
+    ${FIELD(5)}
+    const st = addBuilding(0, 'station', L0.x - 4, L0.y - 38, true);
+    const mt = addBuilding(0, 'magterm', L0.x - 4, L0.y - 20, true);
+    const atS = () => S.bots.filter((u) => !u.dead && u.owner === 0 && u.base === st.id && baseOf(u));
+    const out = {};
+    out.forged = applyOrder(0, 'keepWk', [st.id, 5]); out.cap = st.keepWk;
+    out.term = applyOrder(0, 'keepWk', [mt.id, 1]); out.termKeep = mt.keepWk || 0;
+    out.walkAt = steps(180, () => atS().length === 1 && atS()[0].inside === st.id);
+    out.based = atS().length; out.charger = !!depotCharger(st);
+    // low on charge: the Fuel Station by the station, not the one at home
+    const u = atS()[0]; u.bat = 25; let at = 0;
+    steps(60, () => { if (u.task && u.task.type === 'charge') at = u.task.bld; return u.inside === FD.id || u.inside === FH.id; });
+    out.charged = u.inside === FD.id || at === FD.id;
+    // a save round-trip: same hash; one saying 2 at a station is rejected
+    const saved = serializeGame();
+    steps(20); const a = hashState();
+    deserializeGame(saved); steps(20); const b = hashState();
+    const st2 = S.buildings.find((x) => x.type === 'station' && x.owner === 0);
+    out.same = a === b; out.keepLoaded = st2.keepWk; out.basedLoaded = S.bots.filter((w) => !w.dead && w.base === st2.id && baseOf(w)).length;
+    const o = JSON.parse(saved); o.buildings.find((x) => x.type === 'station' && x.owner === 0).keepWk = 2;
+    try { checkSave(o); out.rejected = false; } catch (e) { out.rejected = true; }
+    // the station lost: its Worker is freed
+    const w = S.bots.find((x) => !x.dead && x.base === st2.id);
+    destroyBuilding(st2, false, true); steps(2);
+    out.freed = !!w && !w.dead && !w.base;
+    return out;
+  `);
+  check('9a. a Rail Station: the order caps at 1 (a forged 5 keeps 1); a Maglev Terminal takes none', r.forged && r.cap === 1 && !r.term && r.termKeep === 0, r);
+  check('9b. one Worker walks out and waits in the station, and charges at the Fuel Station by it', r.walkAt > 0 && r.based === 1 && r.charger && r.charged, r);
+  check('9c. a save round-trip keeps it, to the same hash; a save with 2 at a station is rejected', r.same && r.keepLoaded === 1 && r.basedLoaded === 1 && r.rejected, r);
+  check('9d. the station lost: its Worker is freed', r.freed, r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'All passed');

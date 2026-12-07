@@ -728,6 +728,7 @@ function aiThink(p) {
   // A Barracks behind the front when the army it gathers has outgrown the garrisons there (aiBarracks).
   if (smart) aiBarracks(p, lvl, me, counts);
   aiCarriers(p, lvl, me, counts); // (Troop Carriers: Commander and Warlord)
+  aiAssault(p); // (an armored train's assault run beside a march: Commander and Warlord)
   const barWant = !!(P.barWant && S.time < P.barWant.until && (counts.barracks || 0) < P.barWant.n);
   if (barWant) plan = [['barracks', P.barWant.n]].concat(plan);
   // No Cement Works: Cement builds nearly everything (and every road), so one comes first, even
@@ -5399,6 +5400,40 @@ function aiBarracks(p, lvl, me, counts) {
  * (new ones from the Foundry for the front, a march called home) ride if that is quicker (rideHome). Its marches ride
  * too (sendToRally). P.tcT (when it looks again) is hashed.
  */
+/**
+ * A Commander or Warlord on the march (P.march, P.siegeAt; aiRides): an armored train of its own with a Troop Car, idle
+ * or between runs with nothing aboard, whose track joins track of its foe's within 8 tiles of what the march is after
+ * (assaultDropWhy), makes an assault run beside it, as the player's order does (orderAssault): up to 8 of its armed
+ * warbots within 14 tiles of the train's station ride (3 at least). It buys no train or upgrade for it, and gets nothing
+ * a player wouldn't. Every 15 s at most.
+ */
+function aiAssault(p) {
+  const P = S.players[p], at = P && P.siegeAt;
+  if (!aiRides(p) || S.time < (P.asT || 0)) return;
+  P.asT = S.time + 15;
+  if (!P.march || !at || S.time > at.until) return;
+  const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail && u.armored && u.cars && u.cars.troop && !assaultWhy(p, u) && !cargoCount(u) && !(u.task && u.task.type !== 'haul')).sort((a, b) => a.id - b.id);
+  if (!trains.length) return;
+  const W = S.W, R0 = 8, drops = [];
+  for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
+    const i = Math.floor(at.x) + di, j = Math.floor(at.y) + dj;
+    if (!inMap(i, j) || di * di + dj * dj > R0 * R0) continue;
+    const t = j * W + i, o = wayOwner(t);
+    if (S.rail[t] && ((o >= 0 && foes(o, p)) || (S.owner[t] >= 0 && foes(S.owner[t], p)))) drops.push([di * di + dj * dj, t]);
+  }
+  if (!drops.length) return;
+  drops.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const T of trains) {
+    const home = assaultHome(T);
+    if (!home) continue;
+    const drop = drops.slice(0, 3).find(([, t]) => !assaultDropWhy(T, t));
+    if (!drop) continue;
+    const us = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && botArmed(u) && trainRider(u) && !(u.task && u.task.type === 'hold' && u.task.rally === P.march) && dist2(u.x, u.y, home.x + 0.5, home.y + 0.5) <= 14 * 14)
+      .sort((a, b) => dist2(a.x, a.y, home.x, home.y) - dist2(b.x, b.y, home.x, home.y) || a.id - b.id).slice(0, 8);
+    if (us.length < 3) continue;
+    if (!orderAssault(p, T, drop[1] % W, (drop[1] / W) | 0, us.map((u) => u.id))) { P.stats.aiAssault = (P.stats.aiAssault || 0) + 1; return; }
+  }
+}
 function aiRides(p) { const P = S.players[p]; return !!(P && P.ai && warOn() && S.mode !== 'colony' && diffAtLeast('hard')); }
 function aiCarriers(p, lvl, me, counts) {
   const P = S.players[p];

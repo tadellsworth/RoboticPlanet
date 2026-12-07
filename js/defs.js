@@ -200,7 +200,7 @@ const BOTS = {
     desc: 'Carries robots and trucks across the water. Give a Port a ferry line to another Port and your bots take the ferry whenever it is the shorter way (six seats: a truck takes two, a Road Train three). From a Port it can also land up to six warbots on any shore, enemy shores too: a beach landing.' },
   // Aircraft: they fly straight over anything (water, cliffs, rock, the enemy), burning Fuel (PLANE_BURN), from an Airfield.
   bomber: { name: 'Vulcan Bomber', plural: 'Vulcan Bombers', speed: WORKER_SPEED * 5.2, hp: 16, air: true, war: true, bomber: true, parts: 5, accel: 1.3, brake: 1.6, turn: 1.5, // a jet: it turns tighter, about the Cargo Plane's circle at its speed
-    desc: 'A fast twin-engined strike jet, based at an Airfield (two to a hangar; built there). Pick a target, an enemy building, or a truck, Tanker, ship or robot out in the open, and it flies out, drops one heavy bomb and flies home: it knocks 14 off a building (forts no lower than a third of their armor) and hurts what\'s round it, and a Tanker it hits explodes. Each sortie takes 6 Ammo and 3 Fuel from its Airfield, on top of the Fuel in its tank (it can\'t take off without them), and it needs a while on the ground to rearm. Flak Guns are the answer to it.' },
+    desc: 'A fast twin-engined strike jet, based at an Airfield (two to a hangar; built there). Pick a target, an enemy building, or a truck, Tanker, ship or robot out in the open, and it flies out, drops one heavy bomb and flies home: it knocks 14 off a building (forts no lower than a third of their armor) and hurts what\'s round it, and a Tanker it hits explodes. Each sortie takes 6 Ammo and 3 Fuel from its Airfield, on top of the Fuel in its tank (it can\'t take off without them), and it needs a while on the ground to rearm. Flak Guns counter it.' },
   cargoplane: { name: 'Cargo Plane', plural: 'Cargo Planes', speed: WORKER_SPEED * 3.75, hp: 24, air: true, carry: 8, seats: 2, parts: 6, accel: 0.9, brake: 1.3,
     desc: 'A big four-engined transport, based at an Airfield. It flies straight over anything and drops what it carries by parachute, one load a flight: a Drop Outpost anywhere on open ground nobody else holds, two robots (Warbots or Workers) wherever you like, the enemy\'s land too, or up to 8 goods for a place you supply by air. It burns Fuel in the air and fills up at its Airfield: a full tank takes 5 Fuel, a long round trip 4 to 6. It flies to the nearest Airfield when the Foundry finishes it.' },
   // The Maglev pod (see MAGLEV): built at a Maglev Terminal's pod bay, it runs the guideway between the Terminal's line's two ends.
@@ -208,7 +208,7 @@ const BOTS = {
     desc: 'A sleek freight pod on a Maglev line: 16 goods a trip, several kinds at once, at three times a Freight Train\'s top speed. It runs the line by itself, both ways, loading what the far Terminal needs and bringing its spare goods home, and dwells at each end to load. Goods only: no riders. It needs power: with a Generator within 4 tiles of each Terminal it flies; without (or in a solar flare) it crawls at a Worker\'s pace. Order it at a Maglev Terminal (4 Alloy, 2 Chips; four to a line). A pod on a span whose pylon is shot down is lost with its load.' },
   // The Airship (see AIRSHIP): built in an Airfield's hangar, it lives on a line between two Mooring Masts, not at the Airfield.
   airship: { name: 'Airship', plural: 'Airships', speed: WORKER_SPEED * 1.875, hp: 40, air: true, airship: true, carry: 24, seats: 6, parts: 9, accel: 0.35, brake: 0.45,
-    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), and six Workers or Warbots who ride it like a ferry. Built in an Airfield\'s hangar, it flies to its line and lives at its Masts. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
+    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), and six Workers or Warbots who ride it like a ferry. Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
   // Spacecraft (space maps only: The Ring and Orbital platforms, spaceMap; see SPACE): built at a Launch Pad and based there,
   // they lift off straight up, fly straight over the void and come straight down on any flat, free ground. No runway.
   shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
@@ -216,13 +216,13 @@ const BOTS = {
   dropship: { name: 'Dropship', plural: 'Dropships', speed: WORKER_SPEED * 2.6, hp: 28, craft: true, seats: 6, parts: 5, accel: 1.2, brake: 1.8,
     desc: 'A clamshell troop lander, based at a Launch Pad. Pick up to 6 robots, then where to land: they board at its pad, it flies straight over the void, lands on any flat, free ground (a deck behind a raised drawbridge, a rock no bridge reaches, the enemy\'s land) and they walk out down its stern ramp. Then it flies home. Unarmed: Point-Defence brings it down.' },
   gunship: { name: 'Gunship', plural: 'Gunships', speed: WORKER_SPEED * 3.6, hp: 14, craft: true, war: true, gunship: true, parts: 6, round: { alloy: 2, chip: 2 }, accel: 2.2, brake: 2.8,
-    desc: 'A Lancet dart with twin nose cannons, based at a Launch Pad. It hovers and shoots purple lasers at enemy robots, buildings and other spacecraft. Select it and give it orders like a warbot: tap an enemy to attack it, open space or ground to hold there, its pad to come home. Fragile and dear: a Point-Defence Turret shreds it. It flies home to refuel and mend when its tank or its hull runs low.' },
+    desc: 'A Lancet dart with twin nose cannons, based at a Launch Pad. It hovers and shoots purple lasers at enemy robots, buildings and other spacecraft. Select it and give it orders like a warbot: tap an enemy to attack it, open space or ground to hold there, its pad to come home. Fragile and costly: a Point-Defence Turret shreds it. It flies home to refuel and mend when its tank or its hull runs low.' },
   // Capital ships (space expansion, phase 3: The Void Fleet; see CAPITAL): space craft, not aircraft, always at flying height,
   // with a shield on top of their hull. The Flagship is no one's to build: each colony on The Void Fleet starts with one.
   flagship: { name: 'Flagship', plural: 'Flagships', speed: WORKER_SPEED * 0.3, hp: 800, craft: true, capital: true, flagship: true, war: true, accel: 0.12, brake: 0.2,
     desc: 'Your vanguard Carrier\'s tender, sent down from orbit to fight: a long, slow ship and a mobile base (The Void Fleet only: each colony starts with one, and none can be built). Its deck builds Gunships and Line Ships from your stores, it mends, refuels and rearms your craft near it, and its point-defence guns fire at enemy craft close by. A heavy hull under a big blue shield: the shield takes every hit first and comes back once nothing has hit it for a few seconds. Lose it and you lose the game.' },
   line: { name: 'Line Ship', plural: 'Line Ships', speed: WORKER_SPEED * 0.5, hp: 240, craft: true, capital: true, war: true, parts: 5, round: { alloy: 2, chip: 1, fuel: 1 }, accel: 0.18, brake: 0.3,
-    desc: 'A slow, heavy gun ship (space maps only), built at a Launch Pad or your Flagship: two twin turrets and a spinal gun fire broadsides out to 7 tiles, at enemy capital ships first, then buildings and robots. Its light point-defence barely scratches Gunships, which are its bane. A hull under a blue shield that soaks every hit first and recharges once nothing has hit it for a few seconds. Its magazine holds 30 shells: it rearms beside your Flagship or over a Launch Pad. Four to a colony.' },
+    desc: 'A slow, heavy gun ship (space maps only), built at a Launch Pad or your Flagship: two twin turrets and a spinal gun fire broadsides out to 7 tiles, at enemy capital ships first, then buildings and robots. Its light point-defence barely scratches Gunships, which counter it. A hull under a blue shield that soaks every hit first and recharges once nothing has hit it for a few seconds. Its magazine holds 30 shells: it rearms beside your Flagship or over a Launch Pad. Four to a colony.' },
   crawler: { name: 'Crawler', plural: 'Crawlers', speed: WORKER_SPEED * 0.45, hp: 80, crawler: true, parts: 6,
     desc: 'A colossal tracked base on the move. Drive it anywhere it can roll (no road needed) and it deploys where it stops: a Depot, a Fuel Station and an Outpost in one, claiming the land around it. Pack it up to move on: it takes everything stored in it along.' },
   // The Troop Carrier (see TROOP; sim.js "Troop Carriers"): built in a Barracks' vehicle bay and based there, it carries
@@ -237,7 +237,7 @@ const BOTS = {
   rocket:  { name: 'Howitzer', plural: 'Howitzers', speed: WARBOT_SPEED * 0.9, hp: 16, war: true, siege: true, parts: 3, accel: 0.9, brake: 2.2,
     desc: 'Mobile artillery for breaking defences. Send it at an enemy building (or let it pick one in reach while it waits): it drives to within 13 tiles, digs in (about 7 seconds), then fires one heavy shell every 5 seconds, over and over until the target is rubble or its 12 shells are spent. Each shell does 4 damage, double (8) to defences (turrets, bunkers, mortars, flak, Minigun Nests, walls, gates, outposts) but little to robots. Dug in it can\'t move: it takes 4 seconds to pack up. On your own ground near a road, haulers bring it Ammo where it stands; otherwise it packs up, reloads 3 Ammo at a garrison or storage and comes back. Nothing closer than 4 tiles.' },
   warbot:  { name: 'Warbot', plural: 'Warbots', speed: WARBOT_SPEED, hp: 12, war: true, army: true,
-    desc: 'Fights enemy bots and captures enemy buildings. Shoots Ammo; with none it can only scuffle.' },
+    desc: 'Fights enemy bots and captures enemy buildings. Shoots Ammo; with none it does no damage.' },
   // The army's two specialists (see BULWARK and TORCH): they garrison, rally, attack, reload and get repaired like warbots.
   bulwark: { name: 'Bulwark', plural: 'Bulwarks', speed: WARBOT_SPEED * 0.72, hp: 30, war: true, army: true, shield: true, parts: 3, range: 1.6,
     desc: 'A heavy shield robot. A purple energy shield stands across its front and stops fire coming from ahead, for it and for the robots sheltering behind it, until the shield is worn down (it comes back after a rest). Shells, bombs and missiles come down over it, and fire from the side or behind gets round it. Its own twin blasters are weak: it leads warbots in, it doesn\'t fight alone.' },
@@ -442,12 +442,18 @@ const RAIL_MIN_LOAD = 10;
  * keepRight: what running on the left-hand track of a double line adds to a route (a tile = 1); busy: what a tile
  * under a train standing still adds; walk: what a tile of track (off a road) adds to a robot's route on foot (it crosses
  * track, but keeps off it lengthways).
+ * Crossing the track (moveAlong, railEta): a road vehicle or robot only starts over a stretch of track (every track tile
+ * of its way until it is off the track again: across a double track, or along a road laid over track on a diagonal) if
+ * no train could be within reach of it before it is across, give or take clear seconds; it reckons a train up to warn
+ * tiles off, and a train's nose reaches reach tiles round it. A crossing's lamps show red while a train could be there in
+ * lamp seconds (trainNear). The last resort (trainRoadAhead): a train brakes for a vehicle still on a crossing ahead of it,
+ * unless one stands there stuck for stuck seconds.
  * Collisions (railHit): what a train takes for each robot or vehicle it hits on the track (a share of its 30 health;
  * armour takes 60% of it, TRAIN_ARMOR), by size: hit.light a Worker, Hauler or the like, hit.bot a warbot, hit.heavy a
  * Bulwark, Torch or siege gun, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
  * stop seconds).
  */
-const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2,
+const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2, warn: 18, reach: 1.2, clear: 0.6, lamp: 2.5, stuck: 4,
   hit: { light: 1.5, bot: 4, heavy: 7, truck: 9, big: 16 }, stop: 2.5 };
 const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), back to storage when taken down
 /*
@@ -852,6 +858,19 @@ const TRAIN_CARS = {
  * TRAIN_STRIP: any fitted upgrade (armor, the Streamliner, a car) can be removed again at a Rail Station, `t` s, `back`
  * of its cost returned to the storage nearest (whole goods), so a train can be switched between freight and fast troop work.
  */
+/*
+ * The assault run (the owner's design, Dec 7 2026; sim.js "Assault run"): an armored Freight Train with a Troop Car,
+ * ordered on its panel (Q) or the Trains panel, drives straight to a drop point on the track (its own, on land its owner
+ * holds, or a foe's joined to its line), past the guns a train usually keeps clear of. First it takes on the army robots
+ * that were selected at its home station (`gather` s at most for them to get there; it can also go with whoever is
+ * aboard). On the way up to `guns` riders fire from the coach windows at enemy robots within KEEP.fire tiles, like a Keep's
+ * gun slots (their own Ammo, a warbot's shot). At the drop it
+ * stops on the track and lets them out over `drop` s, each sent at the enemy nearest the drop within `aim` tiles. Then it
+ * holds there, its guns covering them, until its health is under `back` of its most or no enemy has come within `near`
+ * tiles for `quiet` s; then it backs out to its home station and goes back to freight. Track cut ahead (a rail raid):
+ * it lets them out at the end of the track.
+ */
+const ASSAULT = { gather: 40, guns: 6, drop: 4, aim: 10, back: 0.4, near: 6, quiet: 15 };
 const TRAIN_STREAM = { cost: { alloy: 6, chip: 6 }, fit: 12, speed: 1.95, accel: 2.2, brake: 2, wagons: 2, hp: 10, cars: 1 };
 const TRAIN_STRIP = { t: 8, back: 0.5 };
 const PLANE_BURN = 2.2, PLANE_FILL = { cargoplane: 20, bomber: 40, airship: 20 }, AIRFIELD_FUEL = 12, AIR_TYPICAL = 30;
@@ -1077,7 +1096,7 @@ const SHAPE_PRESETS = [
   { name: 'Long haul', group: 'open', blurb: 'A narrow planet with the bases far apart: built for long supply lines (trucks, Road Trains and rail). Its Ore and Crystal fields hold half as much again.', w: 0.75, h: 1.7, haulRich: 1.5,
     tip: 'Long haul: a long, narrow planet, your rival at the far end. The fields hold half as much again, so they last, but the good ones lie far up the map: pave the way (Paths (Pave)) and bring them home by Freight Truck, Road Train or rail (Paths (Rail)). A long line is a long way to guard: turrets where it narrows, warbots on call.' },
   { name: 'Chokepoint', group: 'divided', blurb: 'A belt of crags across the middle with one to three narrow channels winding through it, different every game: whoever holds them holds the map.', w: 1, h: 1, choke: true, tip: 'Chokepoint: a belt of crags splits the planet, with one to three narrow channels winding through it (different every game). Find where yours come out, and hold them: an Outpost nearby, then walls and turrets (Paths, Walls).' },
-  { name: 'Islands', group: 'water', blurb: 'Each base on its own island, with two or three medium islands between, a wide sea apart: cross by ship, or by long, dear bridges.', w: 1.15, h: 1.45, islands: true, naval: true, ffa: true, tip: 'Islands: a wide sea between the islands. Build a Port on your shore and order ships and a Ferry at its shipyard (a Ferry can land warbots on any shore), or push an Outpost out to your shore and build a bridge in Paths (Bridges): long ones cost a lot.' },
+  { name: 'Islands', group: 'water', blurb: 'Each base on its own island, with two or three medium islands between, a wide sea apart: cross by ship, or by long, costly bridges.', w: 1.15, h: 1.45, islands: true, naval: true, ffa: true, tip: 'Islands: a wide sea between the islands. Build a Port on your shore and order ships and a Ferry at its shipyard (a Ferry can land warbots on any shore), or push an Outpost out to your shore and build a bridge in Paths (Bridges): long ones cost a lot.' },
   { name: 'Crater', group: 'heights', blurb: 'The richest fields lie in a sunken crater in the middle, with one ramp down on each side.', w: 1, h: 1, crater: true, minLevels: 3, ffa: true, tip: 'Crater: the richest fields lie on the crater floor in the middle. One ramp leads down on your side; cut more in Paths (Ramps).' },
   { name: 'Plateaus', group: 'heights', blurb: 'Each base on a high plateau ringed by cliffs, with only two slopes down: easy to hold, slow to break out of.', w: 1, h: 1, plateau: true, minLevels: 3, ffa: true, tip: 'Plateaus: your base stands on high ground with only two slopes down. Easy to hold: wall the slopes and push out.' },
   { name: 'Sky islands', group: 'heights', noMurmur: true, blurb: 'Mesas standing over a canyon floor far below: cross between the clifftops on Viaducts.', w: 1.15, h: 1.45, islands: true, sky: true, ffa: true, tip: 'Sky islands: a home mesa each and around a dozen smaller mesas between, a chain of them always linking the sides, over a canyon floor far below, with sheer drops and no slopes down; deposits on the mesas hold more. Cross between clifftops with Viaducts (Paths); a Ropeway (Paths too) can reach the floor, but there is little down there.' },
@@ -1126,8 +1145,8 @@ const SHAPE_PRESETS = [
   // reservoir behind a dam over that colony's valley (damShape in world.js, the rules in sim.js, the look in js/dam.js).
   // Two colonies face each other across the high ground; three or four sit round it, each with its own lake and dam.
   { name: 'The Dam', group: 'heights', blurb: 'A high shelf in the middle holds a reservoir over each colony\'s valley, behind an old dam. Demolish a rival\'s dam and its lake floods their valley; guard yours.', w: 1, h: 1.25, dam: true, flat: true, players: 4,
-    tip: 'The Dam: the high shelf in front of you holds a reservoir behind an old dam, and your valley lies below it. Tap a dam to see its strength: Demolish it (D) and your armed robots within reach of it shoot it; Shore it up (U) and your free Workers mend it. Breached, the lake floods the valley below: robots are swept and hurt, buildings in the flood take damage (those in the river\'s path are destroyed), roads there wash out, and a shallow river stays. Guard your dam from the shelf and the gorge below it; two ramps by each dam lead up.',
-    quadTip: 'The Dam: a colony on each side of the high ground, each valley below its own reservoir and dam. The shelf in front of you holds yours; your rivals\' dams are across the high ground, each over their valley. Tap a dam: Demolish it (D) and your armed robots within reach shoot it; Shore it up (U) and your free Workers mend it. Breached, its lake floods the valley below it.' },
+    tip: 'The Dam: the high shelf in front of you holds a reservoir behind an old dam, and your valley lies below it. Tap a dam to see its strength: Demolish it (D) and your armed robots within reach of it shoot it; Reinforce the dam (U) and your free Workers mend it. Breached, the lake floods the valley below: robots are swept and hurt, buildings in the flood take damage (those in the river\'s path are destroyed), roads there wash out, and a shallow river stays. Guard your dam from the shelf and the gorge below it; two ramps by each dam lead up.',
+    quadTip: 'The Dam: a colony on each side of the high ground, each valley below its own reservoir and dam. The shelf in front of you holds yours; your rivals\' dams are across the high ground, each over their valley. Tap a dam: Demolish it (D) and your armed robots within reach shoot it; Reinforce the dam (U) and your free Workers mend it. Breached, its lake floods the valley below it.' },
   // The Ring (the owner's idea, Nov 2026): out in space among the Ring's big asteroids (ringMap in world.js, the backdrop in
   // js/ring.js). Two colonies only. Argos's look and rules whatever the Biome setting (the biome is forced to Lunar), no
   // Murmur, no weather, no dust storm.
@@ -2111,7 +2130,7 @@ const BDEFS = {
   },
   // The Minigun Nest (see MINIGUN): a cheap rotary gun that spins up and hoses enemy robots with tracer rounds.
   minigun: {
-    name: 'Minigun Nest', desc: 'A cheap, short-range deterrent: a six-barrel rotary gun on an armoured mount. It spins up, then hoses the nearest enemy robot in the open within 3½ tiles with a stream of tracer rounds: each does little, but it fires twelve a second, and every robot it hits is pinned down (it moves at half speed and shoots slower for a moment). Great against swarms of workers, haulers and creatures; slower to bring down a warbot than a Pulse Turret. Fires Ammo (60 rounds each).',
+    name: 'Minigun Nest', desc: 'A cheap, short-range deterrent: a six-barrel rotary gun on an armoured mount. It spins up, then hoses the nearest enemy robot in the open within 3½ tiles with a stream of tracer rounds: each does little, but it fires twelve a second, and every robot it hits is pinned down (it moves at half speed and shoots slower for a moment). Strong against swarms of workers, haulers and creatures; slower to bring down a warbot than a Pulse Turret. Fires Ammo (60 rounds each).',
     cost: { cement: 2, alloy: 2 }, ammo: 'ammo', ammoCap: 4, range: 3.5, armor: 12, buildTime: 6, war: true,
     minigun: { rate: 12, damage: 0.2, rounds: 60, spin: 0.5, turn: 4.5 },
   },
@@ -2195,7 +2214,7 @@ const BDEFS = {
     work: 6, armor: 10, buildTime: 12, limit: 30,
   },
   fueltank: {
-    name: 'Fuel Tank', desc: 'Big storage for Crude and Fuel only: up to 120 of them together. The hub of an oil bloc: your Oil Pumps\' Pipe it in buttons send their Crude here (or to the nearest Refinery, if closer), a pipeline with a Fuel Tank on it moves twice as much, and it feeds the Refineries, Asphalt Plants and Fuel users right beside it by conveyor and takes in the Fuel a Refinery beside it makes. Tankers fill up here. Keep it well away from harm: destroyed, it goes up in a huge blast, the fuller the bigger, setting off Refineries, Fuel Tanks and loaded Tankers nearby.',
+    name: 'Fuel Tank', desc: 'Big storage for Crude and Fuel only: up to 120 of them together. The hub of an oil bloc: your Oil Pumps\' Lay a pipeline buttons send their Crude here (or to the nearest Refinery, if closer), a pipeline with a Fuel Tank on it moves twice as much, and it feeds the Refineries, Asphalt Plants and Fuel users right beside it by conveyor and takes in the Fuel a Refinery beside it makes. Tankers fill up here. Keep it well away from harm: destroyed, it goes up in a huge blast, the fuller the bigger, setting off Refineries, Fuel Tanks and loaded Tankers nearby.',
     cost: { cement: 5, alloy: 2 }, store: true, tank: 120, explodes: true, armor: 12, buildTime: 12,
   },
   ramp: {
@@ -2370,7 +2389,7 @@ const BDEFS = {
   },
   atmos: {
     name: 'Atmosphere Engine', short: 'Engine',
-    desc: 'A terraforming tower: a great concrete cooling-tower shell with fans round its foot, venting a tall white plume. It slowly changes the weather and the land round it. It needs power: 2 Generators with Fuel within 4 tiles (it takes a Fuel a minute from each) or a Nuclear Reactor there (a Uranium every 6 minutes). Stage 1, Calm, at once: 8 tiles round it, no dust storm for you and your allies. Stage 2, Rain, after 6 minutes of power: 12 tiles, rain at night, barren ground turns fertile (Bio Farms work anywhere in it), the Bloom stops spreading there, enemy robots and vehicles in it wade through mud at half speed, and while it has power enemy Torches can\'t burn anything there. Stage 3, Green, 10 minutes later: 16 tiles of grass, your crops grow a quarter faster, the Bloom withers back a tile a minute. Stage 4, Garden, 12 minutes later: 20 tiles, groves seed themselves, no Bloom and no Murmur exit. From Rain its panel sends a Storm Front anywhere on the map (5 tiles round, not near its own circle nor inside another Engine\'s): under it enemy robots move at 60% speed, their sites go up at 60% and their guns reach three-quarters as far; from Green their crops stop growing and wither after 3 minutes; at the Garden lightning strikes one of their buildings about once a minute. A minute before it can be moved again; no power, no storm. Without power it stops growing; the land it changed stays. The Murmur hate it: they go for it first every night, and after each new stage Sappers dig in under it. Destroyed, its storm ends at once; what is green stays green, but the storms and the Bloom come back in over 10 minutes. Opens 20 minutes into a game. One per colony. Not on Argos or in the Hollow.',
+    desc: 'A terraforming tower: a great concrete cooling-tower shell with fans round its foot, venting a tall white plume. It slowly changes the weather and the land round it. It needs power: 2 Generators with Fuel within 4 tiles (it takes a Fuel a minute from each) or a Nuclear Reactor there (a Uranium every 6 minutes). Stage 1, Calm, at once: 8 tiles round it, no dust storm for you and your allies. Stage 2, Rain, after 6 minutes of power: 12 tiles, rain at night, barren ground turns fertile (Bio Farms work anywhere in it), the Bloom stops spreading there, enemy robots and vehicles in it wade through mud at half speed, and while it has power enemy Torches can\'t burn anything there. Stage 3, Green, 10 minutes later: 16 tiles of grass, your crops grow a quarter faster, the Bloom withers back a tile a minute. Stage 4, Garden, 12 minutes later: 20 tiles, groves seed themselves, no Bloom and no Murmur exit. From Rain its panel sends a Storm Front anywhere on the map (5 tiles round, not near its own circle nor inside another Engine\'s): under it enemy robots move at 60% speed, their sites go up at 60% and their guns reach three-quarters as far; from Green their crops stop growing and wither after 3 minutes; at the Garden lightning strikes one of their buildings about once a minute. A minute before it can be moved again; no power, no storm. Without power it stops growing; the land it changed stays. The Murmur attack it first every night, and after each new stage Sappers dig in under it. Destroyed, its storm ends at once; what is green stays green, but the storms and the Bloom come back in over 10 minutes. Opens 20 minutes into a game. One per colony. Not on Argos or in the Hollow.',
     cost: { cement: 50, alloy: 40, chip: 24, crystal: 30, fiber: 20 }, atmos: true, mega: true, foot: 4, armor: 100, buildTime: 360,
   },
   terminal: {
@@ -2412,7 +2431,7 @@ const BDEFS = {
     cost: { cement: 8, alloy: 4, chip: 2 }, store: true, pad: true, foot: 2, armor: 16, buildTime: 14, yard: ['shuttle', 'dropship', 'gunship', 'line'], space: true,
   },
   pdturret: {
-    name: 'Point-Defence Turret', short: 'Point-Defence', desc: 'A twin rotary gun for space maps, in the Flak Gun\'s place. It hoses enemy spacecraft out to 7 tiles with tracer fire, Gunships first, and anything on the ground within 3 tiles. The main answer to Gunships: one shreds a Gunship in a few seconds. Fires Ammo (30 bursts each).',
+    name: 'Point-Defence Turret', short: 'Point-Defence', desc: 'A twin rotary gun for space maps, in the Flak Gun\'s place. It hoses enemy spacecraft out to 7 tiles with tracer fire, Gunships first, and anything on the ground within 3 tiles. The main counter to Gunships: one shreds a Gunship in a few seconds. Fires Ammo (30 bursts each).',
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 18, buildTime: 10, war: true, pd: true, space: true,
   },
 };
@@ -3104,7 +3123,7 @@ const MODS = {
   head: { name: 'Rival head start', versus: true, stock: 1, bots: { worker: 4, hauler: 2, warbot: 2 }, brief: 'the computer landed with twice the goods and 8 more robots',
     desc: 'Rival head start: every computer colony lands with twice the goods, 4 more Workers, 2 more Haulers and 2 more warbots.' },
   crystal: { name: 'Scarce Crystal', keep: 0.5, brief: 'half as much in every cluster and at every Command Base',
-    desc: 'Scarce Crystal: Crystal clusters hold half as much, and every colony lands with half its Crystal. Chips and turret ammo come dear.' },
+    desc: 'Scarce Crystal: Crystal clusters hold half as much, and every colony lands with half its Crystal. Chips and turret ammo cost more.' },
   fragile: { name: 'Fragile robots', takes: 1.5, pace: true, brief: 'every robot takes half again the damage',
     desc: 'Fragile robots: every robot and vehicle takes half again as much damage. Fights end sooner, so a win with it is not a fastest win.' },
   noturret: { name: 'No turrets', types: ['turret', 'minigun', 'mortar', 'disruptor'], brief: 'no Pulse Turrets, Minigun Nests, Mortar Pits or Disruptor Towers for you',
@@ -3119,11 +3138,14 @@ function gameMods() { return S && S.settings ? modList(S.settings.mods) : []; }
 function modOn(k) { const m = S && S.settings && S.settings.mods; return Array.isArray(m) && m.includes(k); }
 
 const MIN_FREE_WORKERS = 2;   // workers always kept free for building
-/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew). */
-function crewHome(b) { return !!b && (b.type === 'depot' || !!BDEFS[b.type].port); }
+/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew), or a Rail Station (one: the owner's ask, Dec 7 2026, stations as depots along a line). */
+function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || !!BDEFS[b.type].port); }
+/** How many Workers building b can keep based at it: DEPOT_CREW.most, a Rail Station DEPOT_CREW.station. */
+function crewMost(b) { return b && b.type === 'station' ? DEPOT_CREW.station : DEPOT_CREW.most; }
 // A Depot's "Keep N Workers here" (b.keepWk, ORDERS.keepWk; see crewDepots in sim.js): based Workers take jobs on foot
-// within `reach` tiles of it, wait in it and charge at the Fuel Station nearest it. At most `most` per Depot.
-const DEPOT_CREW = { reach: 16, most: 12 };
+// within `reach` tiles of it, wait in it and charge at the Fuel Station nearest it. At most `most` per Depot or Port,
+// `station` per Rail Station (crewMost).
+const DEPOT_CREW = { reach: 16, most: 12, station: 1 };
 // A building's worker that can't work (out of what it works with, its store full) with nothing on the way to change
 // that, for STALL_FREE seconds, is sent off to a job that is waiting for a worker (see benchStalled).
 const STALL_FREE = 25;

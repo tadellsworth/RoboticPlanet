@@ -210,11 +210,11 @@ const ORDERS = {
     return { uid: r.u ? r.u.id : 0, already: !!r.already, why: r.why };
   },
   /** Keep staffed (a building's panel): its Worker is never moved off by the automatic shortage and stall moves. */
-  /** A Depot's or Port's "Keep N Workers here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
+  /** A Depot's, Port's or Rail Station's "Keep N Workers here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
   keepWk(p, id, n) {
     const b = ownB(p, id);
     if (!b || !crewHome(b) || !b.built || !Number.isFinite(n)) return false;
-    const v = clamp(n | 0, 0, DEPOT_CREW.most);
+    const v = clamp(n | 0, 0, crewMost(b)); // (a Rail Station keeps one)
     if (v) b.keepWk = v; else delete b.keepWk;
     delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
     return true;
@@ -360,12 +360,21 @@ const ORDERS = {
       const r = placeSite(p, kind, t % S.W, (t / S.W) | 0);
       if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
     }
+    // (A tunnel tile out on no-one's land needs a planned or owned tile beside it (tunnelHead): one sketched from the
+    // far end in is tried again once the rest of the sketch is planned.)
+    const later = [], rock = (t) => S.terrain[t] === T_ROCK && S.owner[t] < 0;
     for (const t of L(d.add)) {
       if (S.road[t] || planBy(t, p) || ramps.has(t)) continue; // (a planned Ramp is the road there; another colony's plan is no road: both may plan a tile, PLAN_X)
       out.why = buildRoad(p, t % S.W, (t / S.W) | 0, true);
+      if (out.why && rock(t)) { later.push(t); out.why = ''; continue; }
       if (out.why) break;
       out.laid++;
     }
+    for (let go = true; go && later.length;) {
+      go = false;
+      for (let k = 0; k < later.length; k++) if (!buildRoad(p, later[k] % S.W, (later[k] / S.W) | 0, true)) { out.laid++; later.splice(k--, 1); go = true; }
+    }
+    if (later.length && !out.why) out.why = buildRoad(p, later[0] % S.W, (later[0] / S.W) | 0, true);
     // Express lanes ([tile, direction 2-5]): a road of yours is turned one-way that way and marked for the Paver to
     // surface as a lane (a crossing with an ordinary road gets its overpass planned); a tile planned above (or planned
     // already) is noted (S.xdir) so it becomes a lane when Workers lay its base. Lanes never cross each other.
@@ -382,7 +391,13 @@ const ORDERS = {
         out.lanes++;
       } else if (S.plan[t] === p + 1 && !(S.xdir[t] && (S.xdir[t] % 2) !== (v % 2))) { S.xdir[t] = v | 0; out.lanes++; } // (nor across a lane only planned)
     }
-    for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
+    const railLater = [];
+    for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w && rock(t)) railLater.push(t); else if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
+    for (let go = true; go && railLater.length;) { // (tunnel tiles sketched from the far end in: as roads' above)
+      go = false;
+      for (let k = 0; k < railLater.length; k++) if (!queueRail(p, railLater[k], true)) { out.rails++; railLater.splice(k--, 1); go = true; }
+    }
+    if (railLater.length) out.railWhy = out.railWhy || queueRail(p, railLater[0], true);
     for (const t of L(d.pipeDel)) if (S.pipe[t] === p + 1 || wayPlanBy('pipePlan', t, p)) { takeUpPipe(p, t); out.pipesUp++; }
     for (const t of L(d.pipe)) if (!queuePipe(p, t)) out.pipes++;
     // Clear ground: resource tiles marked for free Workers to clear (clearWhy), or their marks called off.
@@ -454,9 +469,13 @@ const ORDERS = {
   command(p, ids, spec) {
     ids = ownIds(p, ids);
     const units = ids.map(getE), tasks = units.map((u) => u.task);
+    const wasIn = units.map((u) => { const g = u.inside ? getE(u.inside) : null; return g && !g.dead && BDEFS[g.type] && BDEFS[g.type].mil ? g.id : 0; });
     const assigned = (result) => {
       // Only groups whose units received a new task wait for Back to order.
       agManual(p, units.filter((u, k) => u.task !== tasks[k]));
+      // (Army units that were inside a garrison and came out for it: the Supply Lines mission's "send a garrison out")
+      const out = units.filter((u, k) => wasIn[k] && isArmy(u) && u.task !== tasks[k] && u.inside !== wasIn[k]).length;
+      if (out && S.players[p] && S.players[p].stats) S.players[p].stats.garSent = (S.players[p].stats.garSent || 0) + out;
       return result;
     };
     let s = spec || {};
@@ -515,6 +534,7 @@ const ORDERS = {
       if (!walkable(tIdx(s.i, s.j))) return { why: 'No route to that tile. Choose ground the selected units can reach.' };
       out.kind = 'move';
       out.n = orderMove(p, ids, s.i, s.j, out);
+      if (out.n) farRide(p, units.filter((u, k) => u.task !== tasks[k] && u.task && u.task.type === 'hold' && isArmy(u)), s.i, s.j); // (far off: by train or Troop Carrier if that's quicker)
     }
     else out.kind = 'none';
     return assigned(out);
@@ -590,6 +610,13 @@ const ORDERS = {
   trainStream(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStream(p, u) : 'That train is gone.'; }, // (the Streamliner: TRAIN_STREAM)
   /** Remove upgrade k ('armor', 'stream', 'troop', 'tank') from Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
   trainStrip(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStrip(p, u, String(k)) : 'That train is gone.'; },
+  /**
+   * An armored Freight Train with a Troop Car (uid) on an assault run to track tile (i, j), taking army robots `ids` (the
+   * ones selected) aboard first at its home station (sim.js "Assault run"). '' or why not.
+   */
+  trainAssault(p, uid, i, j, ids) { const u = ownU(p, uid, 'rail'); return u ? orderAssault(p, u, i | 0, j | 0, ownIds(p, ids).slice(0, 64)) : 'That train is gone.'; },
+  /** Call train uid's assault run off: it backs out to its station. '' or why not. */
+  trainAssaultOff(p, uid) { const u = ownU(p, uid, 'rail'); return u ? assaultOff(p, u) : 'That train is gone.'; },
   trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * One action on several of player p's Freight Trains at once (the Trains panel, Shift+U): `what` 'stream', 'armor',

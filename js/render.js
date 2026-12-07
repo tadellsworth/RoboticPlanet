@@ -834,7 +834,8 @@ function clampCam() {
 /** Desktop / widescreen layout (matches the CSS media query). */
 function isWide() { return R.w >= 1000 && R.h >= 520; }
 
-function centerOn(x, y) { R.cam.x = x; R.cam.y = y; clampCam(); }
+/** Jump the camera to (x, y). A jump is the player's (a key, the minimap, a message's Go): it ends a Follow (js/ui.js). */
+function centerOn(x, y) { if (typeof followStop === 'function') followStop(); R.cam.x = x; R.cam.y = y; clampCam(); }
 /** A point of the flat frame being drawn (css px) on the map: what the drawing code culls by. */
 function viewToWorld(sx, sy) { return { x: (sx - R.w / 2) / R.cam.z + R.cam.x, y: (sy - R.h / 2) / R.cam.z + R.cam.y }; }
 // (Screen points go through the planet view's tilt, zoomed far out: js/nature.js. Clicks, picking and sounds use these.)
@@ -3218,11 +3219,12 @@ function railPowerChunk(ci, cj) {
  * A track tile's night glow, baked into the night glow map (bakeGlow, glowTiles; laid on at dusk and night by
  * drawBiomeGlow, so it costs nothing a frame): the guideway's strip and its two edges lit in the owner's colour, a
  * pale core, a warm lamp on each of the catenary's masts, and under a Rail Station's platform the feed, a pool of light.
- * None in a tunnel (under the rock) or where the Murmur put the lights out. Kept within the tile, as each tile's glow
- * is drawn again by itself.
+ * In a tunnel (under the rock) only a dim dashed strip, its vent lamps and portal headers (railTunnelGlow); none where
+ * the Murmur put the lights out. Kept within the tile, as each tile's glow is drawn again by itself.
  */
 function railGlowTile(ctx, i, j, t) {
-  if ((S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) return;
+  if (murmurDarkAt(i, j)) return;
+  if (S.terrain[t] === T_ROCK && !S.road[t]) { railTunnelGlow(ctx, i, j, t); return; } // (a tunnel's dim strip, vent lamps and portals)
   const pc = railPiece(t), col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, segs = railBand(t, pc);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
@@ -3511,18 +3513,20 @@ function drawCrossingGates(ctx, ox, oy, z, inView) {
   const ver = (S.roadVer || 0) + '/' + (S.railVer || 0);
   if (!R.xings || R.xings.ver !== ver || R.xings.of !== S) {
     const list = [];
-    for (let t = 0; t < S.W * S.H; t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); }
+    for (let t = 0; t < S.W * S.H; t++) if (S.rail[t] && S.road[t] && (!S.bAt[t] || pylonAt(t))) { const pc = railPiece(t); if (pc.key === 'rail-level-crossing') list.push([t, pc.q]); else if (pc.key === 'rail-curve') list.push([t, (pc.q & 1) ^ 1, 1]); } // (a curve: a road over track on a diagonal)
     R.xings = { ver, of: S, list };
   }
-  for (const [t, q] of R.xings.list) {
+  for (const [t, q, curve] of R.xings.list) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 2)) continue;
     const near = trainNear(t), x = ox + i * z, y = oy + j * z;
-    const art = (near && ART['rail-barrier-down']) || ART['rail-barrier-up'];
-    ctx.save(); ctx.translate(x + z / 2, y + z / 2); ctx.rotate((q * Math.PI) / 2);
-    withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
-    if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
-    ctx.restore();
+    if (!curve) { // (on a curve tile of track laid on a diagonal, the lamps only: on the corners clear of the track)
+      const art = (near && ART['rail-barrier-down']) || ART['rail-barrier-up'];
+      ctx.save(); ctx.translate(x + z / 2, y + z / 2); ctx.rotate((q * Math.PI) / 2);
+      withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
+      if (near && Math.sin(R.time * 9) > 0 && ART['rail-lights-on']) ctx.drawImage(artMip(ART['rail-lights-on'], z * (R.drawScale || 1)), -z / 2, -z / 2, z, z);
+      ctx.restore();
+    }
     // The road's light, on two corners: green to cross, red (flashing with the art's lamps) while a train comes.
     const r = Math.max(1.4, z * 0.05);
     for (const [a, b] of q ? [[0.1, 0.1], [0.9, 0.9]] : [[0.9, 0.1], [0.1, 0.9]]) {
@@ -3732,6 +3736,25 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   const rock = R.tex && R.tex.rock;
   if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
   else { ctx.fillStyle = 'rgba(10,7,5,0.55)'; shape(TP); }
+  // The route read through the rock, a touch: a faint darker band over the bore, a pale cut line along each side, and
+  // every fifth tile a concrete vent-shaft cap (their lamps and the dim strip along the route at night: railTunnelGlow).
+  const segs = railBand(t, railPiece(t));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.lineCap = 'butt';
+  ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = 'rgba(12,8,5,0.16)'; ctx.lineWidth = TP * 0.5; ctx.stroke();
+  ctx.beginPath(); railSegsPath(ctx, segs.map((s) => railShift(s, -0.25)).concat(segs.map((s) => railShift(s, 0.25))), x, y, TP);
+  ctx.strokeStyle = 'rgba(236,222,198,0.16)'; ctx.lineWidth = 1; ctx.stroke();
+  const vent = railVent(i, j, t, nb);
+  if (vent) {
+    const vx = x + vent[0] * TP, vy = y + vent[1] * TP;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(vx - 3.5, vy - 3, 9, 9);   // its shadow
+    ctx.fillStyle = '#b5ad9f'; ctx.fillRect(vx - 4.5, vy - 4.5, 9, 9);          // the concrete cap
+    ctx.fillStyle = '#d8d1c4'; ctx.fillRect(vx - 4.5, vy - 4.5, 9, 1.5);        // its lit top edge
+    ctx.fillStyle = '#3e3933'; ctx.fillRect(vx - 2.5, vy - 2.5, 5, 5);          // the grille
+    ctx.fillStyle = 'rgba(200,192,178,0.7)'; ctx.fillRect(vx - 2.5, vy - 1, 5, 0.8); ctx.fillRect(vx - 2.5, vy + 1, 5, 0.8);
+  }
+  ctx.restore();
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
     // A concrete portal across the mouth, with a dark arch line under it.
@@ -3742,6 +3765,52 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
     if (dj) ctx.fillRect(x + 3, y + (dj < 0 ? 5 : TP - 7), TP - 6, 2);
     else ctx.fillRect(x + (di < 0 ? 5 : TP - 7), y + 3, 2, TP - 6);
   });
+}
+
+/**
+ * Where a rail tunnel tile's vent-shaft cap stands (in tiles within it), or null: every fifth tile along the bore (a
+ * straight run or a staircase steps one tile in i or j at a time, so (i + j) % 5 picks one in five), never at a portal.
+ * `nb`: which of its four sides the track runs on to (railStep), as drawRailTunnel works it out.
+ */
+function railVent(i, j, t, nb) {
+  if ((i + j) % 5) return null;
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (let k = 0; k < 4; k++) if (nb[k] && terrAt(i + sides[k][0], j + sides[k][1]) !== T_ROCK) return null;
+  const segs = railBand(t, railPiece(t));
+  return segs.length ? railSegAt(segs[0], segs.length > 1 ? 1 : 0.5) : [0.5, 0.5];
+}
+
+/**
+ * A rail tunnel tile's night glow (in the night glow map, railGlowTile): a dim dashed strip in the owner's colour along
+ * the route with a soft halo, about a third of the open track's light; a small warm lamp on each vent-shaft cap; and over
+ * each portal's mouth a lit header strip.
+ */
+function railTunnelGlow(ctx, i, j, t) {
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const nb = sides.map(([di, dj]) => inMap(i + di, j + dj) && railStep(t, tIdx(i + di, j + dj)));
+  if (!nb.some(Boolean)) { nb[1] = nb[3] = true; }
+  const col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, segs = railBand(t, railPiece(t));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
+  const stroke = (c, a, w) => { ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = TP * w; ctx.stroke(); };
+  stroke(col, 0.05, 0.4);
+  ctx.setLineDash([TP * 0.22, TP * 0.28]); ctx.lineDashOffset = TP * 0.36; // (two dashes a tile, each a quarter in from an edge)
+  stroke(col, 0.22, 0.09); stroke('#eaffff', 0.12, 0.03);
+  ctx.setLineDash([]);
+  const vent = railVent(i, j, t, nb);
+  if (vent) {
+    ctx.globalAlpha = 0.5; ctx.drawImage(lightPool('#ffc878'), x + (vent[0] - 0.3) * TP, y + (vent[1] - 0.3) * TP, TP * 0.6, TP * 0.6);
+    ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd08a'; ctx.fillRect(x + vent[0] * TP - 1.5, y + vent[1] * TP - 1.5, 3, 3);
+  }
+  sides.forEach(([di, dj], k) => {
+    if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffd08a';
+    if (dj) ctx.fillRect(x + 4, y + (dj < 0 ? 1 : TP - 3), TP - 8, 2);
+    else ctx.fillRect(x + (di < 0 ? 1 : TP - 3), y + 4, 2, TP - 8);
+    ctx.globalAlpha = 0.45; ctx.drawImage(lightPool('#ffc878'), x + (di * 0.5 + 0.2) * TP, y + (dj * 0.5 + 0.2) * TP, TP * 0.6, TP * 0.6);
+  });
+  ctx.restore();
 }
 
 /* ------------------------------------------------------------------ resources */
@@ -5618,6 +5687,21 @@ function drawTrainArmor(ctx, u, cars, s) {
   };
   gun(cars[0], s * 0.15, u.paim, u.pshot, false);
   gun(cars[cars.length - 1], 0, u.faim, u.fshot, true);
+  // On an assault run (ASSAULT): a red pennant over the cab and a red lamp at the front, blinking.
+  if (u.task && u.task.type === 'assault') {
+    const c = cars[0], ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+    const px = c.x - ca * s * 0.02, py = c.y - sa * s * 0.02 - s * 0.12;
+    ctx.strokeStyle = '#20252b'; ctx.lineWidth = Math.max(1, s * 0.018);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - s * 0.26); ctx.stroke();
+    const wave = Math.sin(S.time * 7 + u.id) * s * 0.025, back = ca >= 0 ? -1 : 1;
+    ctx.fillStyle = '#ff3b3b';
+    ctx.beginPath(); ctx.moveTo(px, py - s * 0.26); ctx.lineTo(px + back * s * 0.2, py - s * 0.21 + wave); ctx.lineTo(px, py - s * 0.15); ctx.closePath(); ctx.fill();
+    const lx = c.x + ca * s * 0.27, ly = c.y + sa * s * 0.27 - s * 0.05, on = Math.floor(S.time * 2.5 + u.id) % 2 === 0;
+    const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, s * (on ? 0.22 : 0.1));
+    g.addColorStop(0, on ? 'rgba(255,70,60,0.95)' : 'rgba(150,30,30,0.9)'); g.addColorStop(1, 'rgba(255,40,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, s * (on ? 0.22 : 0.1), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = on ? '#ffd0c8' : '#a03030'; ctx.beginPath(); ctx.arc(lx, ly, Math.max(1, s * 0.03), 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 /**

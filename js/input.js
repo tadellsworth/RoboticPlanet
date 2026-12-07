@@ -151,6 +151,7 @@ function onPointerMove(e) {
       const t = _tileAt(e.clientX, e.clientY);
       if (INPUT.onPaint) INPUT.onPaint(t.i, t.j, false);
     } else {
+      if (typeof followStop === 'function') followStop(); // (a drag takes the camera back from a Follow: js/ui.js)
       R.cam.x -= dx / R.cam.z;
       R.cam.y -= dy / R.cam.z;
       clampCam();
@@ -215,7 +216,7 @@ function onWheel(e) {
   let dx = e.deltaX * unit, dy = e.deltaY * unit;
   if (e.shiftKey && !dx) { dx = dy; dy = 0; }
   if (e.ctrlKey) { zoomAt(e.clientX, e.clientY, R.cam.z * Math.exp(-clamp(dy, -50, 50) * 0.01)); return; }
-  if (Math.abs(dx) > Math.abs(dy)) { R.cam.x += clamp(dx, -120, 120) / R.cam.z; clampCam(); return; }
+  if (Math.abs(dx) > Math.abs(dy)) { if (typeof followStop === 'function') followStop(); R.cam.x += clamp(dx, -120, 120) / R.cam.z; clampCam(); return; }
   zoomAt(e.clientX, e.clientY, R.cam.z * Math.exp(-clamp(dy, -120, 120) * 0.0015));
 }
 

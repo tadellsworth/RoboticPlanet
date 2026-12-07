@@ -395,7 +395,7 @@ const MISSIONS = [
       'Drag to look around (with a mouse: right-drag or W A S D); pinch or scroll to zoom.',
       'A new building starts as a site: Haulers bring its materials from the Command Base, then a Worker builds it.',
       'Haulers only drive on roads, so every building needs a road to storage. Tap anything for its panel; its <b>?</b> explains it.',
-      'Your goals sit at the top; the glowing button is the one to press next. Space pauses, H finds your base.',
+      'Your goals sit at the top; the glowing button is the one to press next. Space pauses, H finds your base, and Follow on a robot\'s panel (F) keeps the camera on it.',
       'The Fuel Station by your base keeps the robots charged. More on that soon.',
     ],
     mode: 'colony', seed: 1101, size: 0, rough: 0, rich: 3, biome: 'jungle', shape: 0, limit: [0, 0, 8],
@@ -417,6 +417,12 @@ const MISSIONS = [
       { kind: 'made', good: 'fiber', n: [6, 8, 10],
         hint: 'A Hauler brings the materials, a Worker builds it, then Fiber comes in: tap the <b>Fiber</b> counter at the top.',
         ui: "#goods .res-chip[data-g='fiber']" },
+      // (Camera only, so it counts from the interface, not the game: FOLLOW in js/ui.js, met for this game once followed.)
+      { kind: 'follow', n: 1, text: 'Follow a Hauler with the camera',
+        count: (P, S) => (typeof FOLLOW !== 'undefined' && FOLLOW.done === S ? 1 : 0),
+        hint: 'Tap a Hauler on the road → <b>Follow</b> (<kbd>F</kbd>) on its panel: the camera rides along. Pan or <kbd>Esc</kbd> stops it.',
+        focus: (S) => { const h = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'hauler' && !u.inside); return h ? { e: h, ui: '#sh-follow' } : null; },
+        ui: '#sh-follow' },
     ],
   },
   {
@@ -958,7 +964,7 @@ const MISSIONS = [
           for (const r of S.buildings) if (!r.dead && r.owner === 0 && r.built && r.type === 'refinery') for (const c of buildingPipes(r, net)) refs.add(c);
           return S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'pump' && buildingPipes(b, net).some((c) => refs.has(c))).length;
         },
-        hint: 'Tap the Oil Pump → <b>Pipe it in</b>, or lay your own: <b>Paths</b> → <b>Pipes</b> (<kbd>K</kbd>).',
+        hint: 'Tap the Oil Pump → <b>Lay a pipeline</b>, or lay your own: <b>Paths</b> → <b>Pipes</b> (<kbd>K</kbd>).',
         ui: '#sh-pipe' },
       { kind: 'fuelPipe', n: 1, text: 'Pipe Fuel to a Generator', at: 'generator',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'generator' && b.fuelByPipe).length,
@@ -1067,7 +1073,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, refit a train as a Streamliner and run them all from the Trains panel.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker at the far one, refit a train as a Streamliner, run them all from the Trains panel and send an armored train on an assault run.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1075,10 +1081,11 @@ const MISSIONS = [
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
       'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
-      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon. With one, a station hoses in the Crude of an Oil Pump up to 2 tiles off.',
+      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it, warbots you call home or right-click far off too) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon. With one, a station hoses in the Crude of an Oil Pump up to 2 tiles off.',
       'Put the home station close by your Command Base and each far station touching what it serves: trucks and Tankers leave a far station\'s goods for the train.',
       'A <b>Streamliner</b> runs twice as fast on half the wagons: with a Troop Car, the quick way to move warbots. Any upgrade can be removed again, half its cost back.',
       'The <b>Trains</b> panel (<kbd>Shift</kbd>+<kbd>U</kbd>) lists every train, where it is and its upgrades, and refits several at once.',
+      'An <b>armored</b> train with a Troop Car makes <b>assault runs</b>: the warbots you select board, it drives straight to a drop on the track, past guns, and lets them out there.',
     ],
     mode: 'colony', seed: 9601, size: 2, rough: 1, rich: 3, biome: 'lunar', shape: 0, limit: [0, 0, 30],
     layout(m, W) {
@@ -1091,6 +1098,9 @@ const MISSIONS = [
       // (No Crystal near home: it comes by train. A Grove Planter keeps the Fiber coming: the groves here are few.)
       kit(S, KIT7.filter((t) => t !== 'tap').concat('grower'), 4);
       const L = getE(S.players[0].lander), P = S.players[0];
+      // (Four warbots, and the goods for armor, for the assault run: ASSAULT.)
+      for (let k = 0; k < 4; k++) { const u = addBot(0, 'warbot', L.x + 0.5 + (k % 2 ? 2 : -2), L.y + 2.5 + (k >> 1)); if (u) u.bat = 100; }
+      L.stock.alloy += 12; L.stock.chip = (L.stock.chip || 0) + 7; L.stock.crystal = (L.stock.crystal || 0) + 3; // (and a Troop Car again, if it came off)
       P.stats.startBots = P.stats.bots;
       L.stock.cement += 34; // (8 Cement and 6 Alloy of it for two container yards; 11 Alloy, 4 Chips and 4 Cement for the two train cars; 2 Cement and 2 Alloy for an Oil Pump; 6 Alloy and 6 Chips for a Streamliner)
       L.stock.alloy += 35;
@@ -1135,16 +1145,26 @@ const MISSIONS = [
         count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.built && b.type === 'pump' && pipeStation(b)) ? 1 : 0),
         hint: '<b>Build</b> → <b>Gather</b> (<kbd>1</kbd>) → <b>Oil Pump</b> (<kbd>P</kbd>) on the seep by the Crystal, 2 tiles or less from the far station.',
         ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='pump']" },
+      // (Dec 7 2026, the owner's ask: a Rail Station keeps one Worker based there, as a Depot does: crewDepots, crewMost.)
+      { kind: 'depotCrew', n: 1, text: 'Base a Worker at the far Rail Station', at: 'station',
+        count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.base && baseOf(u) && baseOf(u).type === 'station') ? 1 : 0),
+        hint: 'Tap the far Rail Station → <b>Workers based here</b>: <b>+</b>. It lives there and builds round it; no trek from home.',
+        ui: '#sh-wk-plus' },
       // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit can be removed again. TRAIN_STREAM.)
       { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),
-        hint: 'Tap a train → <b>Make it a Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Remove the Tank Car</b> first.',
+        hint: 'Tap a train → <b>Refit as Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Remove the Tank Car</b> first.',
         ui: '#sh-tstream, #sh-toff-tank' },
       // (The Trains panel, Dec 6 2026: every train in one list, one order for several at once. ORDERS.trains, P.stats.trainsAll.)
       { kind: 'cars', n: 1, text: 'Give your trains an order from the Trains panel', at: 'station',
         count: (P) => (P.stats.trainsAll ? 1 : 0),
         hint: '<kbd>⇧U</kbd> opens <b>Trains</b>: <b>Select all</b> (<kbd>V</kbd>), then an order, say <b>Remove</b> → <b>Troop Car</b>.',
         ui: '#tr-all, #tr-b-strip-troop' },
+      // (The assault run, Dec 7 2026: an armored train with a Troop Car takes the selected warbots to a drop on the track. ASSAULT.)
+      { kind: 'cars', n: 1, text: 'Send an armored train on an assault run', at: 'station',
+        count: (P) => (P.stats.assaults ? 1 : 0),
+        hint: 'A train needs armor (<kbd>R</kbd>) and a Troop Car (<kbd>P</kbd>). Select warbots, tap it → <b>Assault run</b> (<kbd>Q</kbd>), click track.',
+        ui: '#sh-tarmor, #sh-tassault' },
       { kind: 'rail', n: [5, 6, 7], text: 'Lay a passing loop of {n} tiles', at: 'station',
         // (Track beside track runs as a second line, joined at its ends: railBeside. One train to a section, so a loop
         // is where trains going opposite ways pass.)
@@ -1908,8 +1928,8 @@ const MISSIONS = [
       }
     },
     goals: [
-      { kind: 'ewbank', n: [5, 6, 8], text: 'Heap an Earth Bank {n} tiles long', count: (P) => P.stats.ewbank || 0,
-        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Earth Bank</b> (<kbd>K</kbd>): drag a line, then <b>Terraform</b> in the banner. A Grader heaps it.',
+      { kind: 'ewbank', n: [5, 6, 8], text: 'Build an Earth Bank {n} tiles long', count: (P) => P.stats.ewbank || 0,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Earth Bank</b> (<kbd>K</kbd>): drag a line, then <b>Terraform</b> in the banner. A Grader builds it.',
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='bank'], #banner-ok" },
       { kind: 'ewBreached', n: 1, text: 'Breach an earthwork with your warbots', count: (P) => P.stats.ewBreached || 0,
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), then right-click (or tap) the old Earth Bank east of your base.',
@@ -2217,7 +2237,7 @@ const MISSIONS = [
     brief: 'The Pathfinder\'s reservoirs stand on the high ground between you and a rival, one over each valley. Shore yours up, and break theirs.',
     intro: [
       'A high shelf runs down the middle of this planet. On it, in front of each colony, a lake held back by an old dam.',
-      'Your dam holds the lake over your valley. Something has hit it already: tap it and <b>Shore it up</b> (<kbd>U</kbd>).',
+      'Your dam holds the lake over your valley. Something has hit it already: tap it and <b>Reinforce the dam</b> (<kbd>U</kbd>).',
       'Your free Workers mend it, but only while nothing is shooting at it.',
       'The rival\'s dam stands over their valley, across the high ground. Tap it and <b>Demolish the dam</b> (<kbd>D</kbd>).',
       'Then send warbots to it: every armed one within 3 tiles of its face chips at it. The ramps beside each dam lead up.',
@@ -2234,7 +2254,7 @@ const MISSIONS = [
     },
     goals: [
       { kind: 'dammend', text: 'Shore your dam up to full strength', count: (P, S) => (S.dam && S.dam.d[0].broke < 0 && S.dam.d[0].hp >= DAM.hp ? 1 : 0),
-        hint: 'Tap your dam (the concrete wall above your valley) → <b>Shore it up</b> (<kbd>U</kbd>). Free Workers mend it.',
+        hint: 'Tap your dam (the concrete wall above your valley) → <b>Reinforce the dam</b> (<kbd>U</kbd>). Free Workers mend it.',
         ui: '#sh-dammend' },
       { kind: 'dams', text: 'Burst the rival\'s dam', count: (P) => P.stats.dams || 0,
         hint: 'Tap their dam → <b>Demolish the dam</b> (<kbd>D</kbd>). Then select warbots and tap the dam to send them.',
@@ -2445,6 +2465,7 @@ const MISSIONS = [
       'A <b>Repair Station</b> mends hurt robots with Alloy, three at a time.',
       'A <b>Barracks</b> (Defend tab) holds 25 warbots: no guns, no land, cheap. Near the front it can be the <b>rally point</b>, where new warbots gather.',
       'An Outpost\'s <b>Supply orders</b> stock it with Ammo before the fight.',
+      '<b>Select garrison</b> (<kbd>S</kbd>) on a garrison\'s panel selects every warbot stationed there, inside and out: then give them orders.',
       '<b>Army</b> → <b>Hold ground</b> plants a flag: by their roads warbots tear them up, beside a building they storm it.',
       'Their base can only be captured once your other goals are met.',
     ],
@@ -2473,6 +2494,11 @@ const MISSIONS = [
         count: (P) => (P.rallyPost && rallyPostOf(0) ? 1 : 0),
         hint: 'Tap your Barracks (or Outpost) → <b>Make this the rally point for new warbots</b>: the army gathers there.',
         ui: '#sh-rallypost' },
+      // (Select garrison, Dec 7 2026: every warbot stationed at a garrison picked from its panel, then ordered out.)
+      { kind: 'garSent', n: 1, text: 'Select a garrison and send it out', at: 'barracks',
+        count: (P) => (P.stats.garSent ? 1 : 0),
+        hint: 'Tap your Barracks or Outpost → <b>Select garrison</b> (<kbd>S</kbd>), then right-click open ground: out they go.',
+        ui: '#sh-selgar' },
       { kind: 'garrisonOrder', n: 1, text: 'Stock an Outpost with Ammo', at: 'outpost',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && garrisonKeep(b) && b.keep && b.keep.ammo > 0).length,
         hint: 'Tap your Outpost → <b>Supply orders</b>: <b>+4</b> on Ammo. Haulers stock it before the fight.',
@@ -3011,7 +3037,7 @@ const MISSIONS = [
         hint: '<b>Move</b> (<kbd>3</kbd>) → <b>Airfield</b> (<kbd>I</kbd>). Tap it → <b>Hangar</b>: Vulcan Bombers <b>+1</b>, then <b>Pipe Fuel to it</b>.',
         ui: ".bcard[data-t='airfield'], #sh-yard .order-row[data-k='bomber'] [data-d='1'], #sh-pipefuel" },
       { kind: 'capture',
-        hint: 'Tap their base → <b>Bomb it</b> (<kbd>Z</kbd>) to soften it. <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right beside it.',
+        hint: 'Tap their base → <b>Drop bomb</b> (<kbd>Z</kbd>) to soften it. <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right beside it.',
         ui: '#sh-bomb, #btn-attack, #ar-nall, #ar-hold' },
     ],
   },

@@ -121,7 +121,7 @@ function step(now) {
       }
       TOD.dayHold = !UI.inGame && _demoWarm > 0;
     });
-    stage('camera', now, () => { if (!UI.inGame) demoCamera(dt); else keyPan(dt); });
+    stage('camera', now, () => { if (!UI.inGame) demoCamera(dt); else { keyPan(dt); followCam(dt); } }); // (followCam: a unit followed with the camera, js/ui.js)
   }
   stage('draw', now, () => {
     _drawDt += dt;

@@ -3054,8 +3054,14 @@ powered-realism style.
 - **Signals** are fed from the catenary: a feeder from the head to the wire, an insulator where it meets it, and a small
   light in the owner's colour at the post's foot. **Planned** track shows the guideway's edges as dashed pale-blue lines
   and the wire as a dashed copper line (dead until laid). Track **torn up by raiders** arcs at the cut ends (bolts and a
-  small blue glow), dying away over 40 seconds. None of the light in a rail tunnel (under the rock) or where the Murmur
+  small blue glow), dying away over 40 seconds. None of that light in a rail tunnel (under the rock) or where the Murmur
   put the lights out.
+- **Rail tunnels** read through the rock, a touch and no more (`drawRailTunnel`, `railTunnelGlow`, both baked): by day a
+  faint darker band over the bore with a pale cut line each side, and every fifth tile a small concrete vent-shaft cap
+  with a dark grille (never at a portal); at dusk and night a dim dashed strip in the owner's colour along the route
+  with a soft halo (about a third of the open track's light), a warm lamp (`#ffc878`) on each vent cap, and a lit header
+  strip over each portal's mouth. Trains are drawn over the rock as on open track. Road tunnels already show their
+  bore, roadway and lamps, so they keep their look.
 
 If the rail art is ever redrawn, it can drop the sleepers between the running rails: the guideway covers the middle
 two-thirds of each tile.
