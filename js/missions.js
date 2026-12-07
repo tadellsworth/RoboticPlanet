@@ -1081,7 +1081,7 @@ const MISSIONS = [
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
       'Loading takes a moment. A <b>container yard</b> on a station packs loads in boxes of 8 and cranes them on and off: trains turn round faster.',
-      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon. With one, a station hoses in the Crude of an Oil Pump up to 2 tiles off.',
+      'A train can take a <b>Troop Car</b> (24 seats: Workers and warbots going far ride it, warbots you call home or right-click far off too) and a <b>Tank Car</b> (Crude or Fuel), each in place of a goods wagon. With one, a station hoses in the Crude of an Oil Pump up to 2 tiles off.',
       'Put the home station close by your Command Base and each far station touching what it serves: trucks and Tankers leave a far station\'s goods for the train.',
       'A <b>Streamliner</b> runs twice as fast on half the wagons: with a Troop Car, the quick way to move warbots. Any upgrade can be removed again, half its cost back.',
       'The <b>Trains</b> panel (<kbd>Shift</kbd>+<kbd>U</kbd>) lists every train, where it is and its upgrades, and refits several at once.',

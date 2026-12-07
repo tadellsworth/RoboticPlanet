@@ -12714,6 +12714,7 @@ function orderAttack(owner, ids, target, result) {
 function orderStation(owner, ids, to, result) {
   if (!to || !to.built || to.dead || to.owner !== owner || !BDEFS[to.type].mil) return 0;
   let room = garrisonRoom(to), sent = 0, blocked = 0;
+  const going = [];
   for (const u of orderable(owner, ids)) {
     if (room <= 0) break;
     if (u.inside === to.id || (u.task && u.task.type === 'garrison' && u.task.bld === to.id)) continue;
@@ -12723,8 +12724,10 @@ function orderStation(owner, ids, to, result) {
     if (usesPosts(owner)) { u.post = to.type === 'lander' ? 0 : to.id; u.march = S.time + MARCH_MAX; } // stationed there from now on (marching there)
     to.garInc = (to.garInc || 0) + 1;
     room--; sent++;
+    going.push(u);
   }
   if (result) result.blocked = blocked;
+  rideHome(owner, going); // (a far garrison: by train or Troop Carrier if that's quicker)
   return sent;
 }
 
@@ -12848,6 +12851,7 @@ function callBack(u) {
  */
 function recallAll(owner) {
   let n = 0;
+  const back = [];
   for (const g of agList(owner)) n += agRecall(g); // (Army Groups come home too, their orders paused: Back to order)
   for (const r of S.rallies.slice()) if (r.owner === owner && !r.grp) n += recallRally(r.id);
   for (const u of S.bots) {
@@ -12863,7 +12867,9 @@ function recallAll(owner) {
     }
     cancelTask(u);
     callBack(u);
+    back.push(u);
   }
+  rideHome(owner, back); // (a long way home: by train or Troop Carrier if that's quicker)
   return n;
 }
 
@@ -12873,6 +12879,7 @@ function recallAll(owner) {
  */
 function recallBots(owner, us) {
   let n = 0;
+  const back = [];
   for (const u of us) {
     if (u.dead || u.owner !== owner || !isArmy(u)) continue;
     u.resume = null;
@@ -12885,7 +12892,9 @@ function recallBots(owner, us) {
     }
     cancelTask(u);
     callBack(u);
+    back.push(u);
   }
+  rideHome(owner, back); // (as Recall all)
   if (n && S.players[owner] && S.players[owner].stats) S.players[owner].stats.recalledSel = (S.players[owner].stats.recalledSel || 0) + n;
   return n;
 }
@@ -12894,7 +12903,9 @@ function recallRally(id) {
   const r0 = rallyById(id), g0 = r0 && r0.grp ? agById(r0.grp) : null;
   if (g0) return agRecall(g0); // (an Army Group's flag stays: the group waits for Back to order)
   let n = 0;
-  for (const u of rallyMembers(id)) { callBack(u); n++; } // called back: home without stopping to fight
+  const back = rallyMembers(id);
+  for (const u of back) { callBack(u); n++; } // called back: home without stopping to fight
+  rideHome(r0 ? r0.owner : -1, back);
   for (const u of S.bots) if (u.resume && u.resume.type === 'hold' && u.resume.rally === id) u.resume = null; // away for repairs: not going back
   S.rallies = S.rallies.filter((r) => r.id !== id);
   return n;
@@ -13578,7 +13589,9 @@ function agSetBeh(g, ret, rel, st) {
  * of every gun's reach (opts.safe) and pay to go round the rest. On the way (rideStep, three times a second) a carrier
  * that sees danger TROOP.look tiles ahead, or an armed enemy robot within TROOP.foe tiles, lets everyone out where the
  * convoy is and they walk on; at the pick-up, danger calls the ride off. Who asks: an Army Group's units far from its
- * flag (agRide, any order but a Raid, unless its "Ride carriers" is off: g.walk), units recalled home (rideHome), a
+ * flag (agRide, any order but a Raid, unless its "Ride carriers" is off: g.walk), units sent home or to a garrison
+ * (rideHome: a group recalled, Recall all, C on selected warbots, a flag called back, orderStation), units right-clicked
+ * onto far ground (farRide, from ORDERS.command), a
  * rival's marches (sendToRally) and robots on their way to a far garrison (aiCarriers). By hand: robots picked and a
  * right-click on a carrier board it (orderBoardCarrier); its panel open, a right-click drives it there (orderDrive).
  */
@@ -13954,11 +13967,20 @@ function agRide(g, r, us) {
   if (!anyRide(g.owner, far, Math.floor(r.x), Math.floor(r.y), g.id)) g.rideT = S.time + TROOP.check * 3; // (by train first, else by Troop Carrier)
 }
 
-/** Army robots `us` sent home (Recall all, a flag called back): those bound for one far garrison ride there together if that is quicker. */
+/**
+ * Army robots `us` sent to a garrison (Recall all, C on selected warbots, a flag called back, a right-click on a
+ * garrison or the Command Base): those bound for one far garrison ride there together if that is quicker (anyRide).
+ */
 function rideHome(owner, us, least) {
+  if (!us.length || !S.players[owner]) return;
   const by = new Map();
   for (const u of us) if (u.task && u.task.type === 'garrison' && !u.dead) (by.get(u.task.bld) || by.set(u.task.bld, []).get(u.task.bld)).push(u);
   for (const [id, vs] of by) { const b = getE(id); if (b && !b.dead && vs.some((u) => dist2(u.x, u.y, b.x, b.y) >= TROOP.min * TROOP.min)) anyRide(owner, vs, b.x, b.y, 0, least); }
+}
+/** Army robots `us` moved by hand to ground (i, j) (a right-click: orderMove, ORDERS.command): far off, they ride there if that is quicker (anyRide), as an Army Group does. */
+function farRide(owner, us, i, j) {
+  const far = us.filter((u) => dist2(u.x, u.y, i + 0.5, j + 0.5) >= TROOP.min * TROOP.min);
+  if (far.length) anyRide(owner, far, i, j, 0);
 }
 
 /** Board robots `ids` (army, yours) on carrier c by hand: it drives to them and waits there loaded until it's told where to go (orderDrive). How many, or why not. */
@@ -21963,7 +21985,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   }
   const P = S.players[owner];
   P.stats.trRides = (P.stats.trRides || 0) + (best.R ? 0 : 1);
-  if (isMe(owner) && gid && S.time - (P.trRideMsg ?? -99) > 60) { P.trRideMsg = S.time; const g = agById(gid); postMsg(owner, `The ${g ? g.name : 'group'} takes the train from the ${BDEFS[a.type].name}: it saves about ${Math.round((tw - best.tr) / 6) * 6 || Math.round(tw - best.tr)} seconds.`, a.x, a.y, 'info'); }
+  if (isMe(owner) && (gid || band.some(isArmy)) && S.time - (P.trRideMsg ?? -99) > 60) { P.trRideMsg = S.time; const g = gid ? agById(gid) : null; postMsg(owner, `${g ? 'The ' + g.name : gid ? 'The group' : 'Your warbots'} take${g || gid ? 's' : ''} the train from the ${BDEFS[a.type].name}: it saves about ${Math.round((tw - best.tr) / 6) * 6 || Math.round(tw - best.tr)} seconds.`, a.x, a.y, 'info'); }
   return band.length;
 }
 

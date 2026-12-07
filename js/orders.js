@@ -534,6 +534,7 @@ const ORDERS = {
       if (!walkable(tIdx(s.i, s.j))) return { why: 'No route to that tile. Choose ground the selected units can reach.' };
       out.kind = 'move';
       out.n = orderMove(p, ids, s.i, s.j, out);
+      if (out.n) farRide(p, units.filter((u, k) => u.task !== tasks[k] && u.task && u.task.type === 'hold' && isArmy(u)), s.i, s.j); // (far off: by train or Troop Carrier if that's quicker)
     }
     else out.kind = 'none';
     return assigned(out);

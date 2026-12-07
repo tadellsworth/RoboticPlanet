@@ -1997,7 +1997,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Raid, not with `g.walk`: its panel's **Ride carriers**, order `agRide`): its units holding its flag, free, not
     fighting, `TROOP.min` or more from it (so a far order, a Follow of a group that rode, and recruits from the Reserve
     marching out alike); a group recalled (`agRecall`: its rides end, its units ride home to their garrisons if quicker,
-    `rideHome`); a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
+    `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
+    (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
   - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`): robots picked and a right-click on a carrier out
     on the map board it (`orderBoardCarrier`; a ride with `man`, waiting loaded at `ph` 'man'); its panel open, a
@@ -2057,7 +2058,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     an armed enemy within `TROOP.foe` or danger where it stands, or danger `TROOP.look` tiles ahead, and it stops and lets
     them out (`trideShort`). Lost with riders (`trainLost`): they go down with it, its owner told. Who asks: an Army Group
     (`agRide`, now `anyRide`: the train first, then Troop Carriers; its **Ride carriers** Off keeps it walking by train too),
-    recalls (`rideHome`), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
+    army robots sent to a garrison (`rideHome`: a group recalled, **Recall all**, **C** on selected warbots
+    (`recallBots`), a rally flag called back, a right-click on a garrison or the Command Base (`orderStation`)), army
+    robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
+    it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
     job still goes to the nearest Worker by walk). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
     `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
