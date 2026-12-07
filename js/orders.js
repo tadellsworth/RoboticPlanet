@@ -210,11 +210,11 @@ const ORDERS = {
     return { uid: r.u ? r.u.id : 0, already: !!r.already, why: r.why };
   },
   /** Keep staffed (a building's panel): its Worker is never moved off by the automatic shortage and stall moves. */
-  /** A Depot's or Port's "Keep N Workers here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
+  /** A Depot's, Port's or Rail Station's "Keep N Workers here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
   keepWk(p, id, n) {
     const b = ownB(p, id);
     if (!b || !crewHome(b) || !b.built || !Number.isFinite(n)) return false;
-    const v = clamp(n | 0, 0, DEPOT_CREW.most);
+    const v = clamp(n | 0, 0, crewMost(b)); // (a Rail Station keeps one)
     if (v) b.keepWk = v; else delete b.keepWk;
     delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
     return true;

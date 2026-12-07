@@ -3119,11 +3119,14 @@ function gameMods() { return S && S.settings ? modList(S.settings.mods) : []; }
 function modOn(k) { const m = S && S.settings && S.settings.mods; return Array.isArray(m) && m.includes(k); }
 
 const MIN_FREE_WORKERS = 2;   // workers always kept free for building
-/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew). */
-function crewHome(b) { return !!b && (b.type === 'depot' || !!BDEFS[b.type].port); }
+/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew), or a Rail Station (one: the owner's ask, Dec 7 2026, stations as depots along a line). */
+function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || !!BDEFS[b.type].port); }
+/** How many Workers building b can keep based at it: DEPOT_CREW.most, a Rail Station DEPOT_CREW.station. */
+function crewMost(b) { return b && b.type === 'station' ? DEPOT_CREW.station : DEPOT_CREW.most; }
 // A Depot's "Keep N Workers here" (b.keepWk, ORDERS.keepWk; see crewDepots in sim.js): based Workers take jobs on foot
-// within `reach` tiles of it, wait in it and charge at the Fuel Station nearest it. At most `most` per Depot.
-const DEPOT_CREW = { reach: 16, most: 12 };
+// within `reach` tiles of it, wait in it and charge at the Fuel Station nearest it. At most `most` per Depot or Port,
+// `station` per Rail Station (crewMost).
+const DEPOT_CREW = { reach: 16, most: 12, station: 1 };
 // A building's worker that can't work (out of what it works with, its store full) with nothing on the way to change
 // that, for STALL_FREE seconds, is sent off to a job that is waiting for a worker (see benchStalled).
 const STALL_FREE = 25;

@@ -1073,7 +1073,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, refit a train as a Streamliner and run them all from the Trains panel.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker at the far one, refit a train as a Streamliner and run them all from the Trains panel.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them.',
@@ -1141,6 +1141,11 @@ const MISSIONS = [
         count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.built && b.type === 'pump' && pipeStation(b)) ? 1 : 0),
         hint: '<b>Build</b> → <b>Gather</b> (<kbd>1</kbd>) → <b>Oil Pump</b> (<kbd>P</kbd>) on the seep by the Crystal, 2 tiles or less from the far station.',
         ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='pump']" },
+      // (Dec 7 2026, the owner's ask: a Rail Station keeps one Worker based there, as a Depot does: crewDepots, crewMost.)
+      { kind: 'depotCrew', n: 1, text: 'Base a Worker at the far Rail Station', at: 'station',
+        count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.base && baseOf(u) && baseOf(u).type === 'station') ? 1 : 0),
+        hint: 'Tap the far Rail Station → <b>Workers based here</b>: <b>+</b>. It lives there and builds round it; no trek from home.',
+        ui: '#sh-wk-plus' },
       // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit can be removed again. TRAIN_STREAM.)
       { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),

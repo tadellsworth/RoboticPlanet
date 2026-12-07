@@ -1224,9 +1224,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   13 tiles toward the Maw, two seeds): without it 27 s to 2¼ min and one site destroyed or left half-built; with it 19 to
   43 s, no robot lost.
 - **Workers based at a Depot** (the owner's ask, Dec 1 2026: on huge maps Workers trekked from the main base to every
-  far job and back; on a Port too since Dec 4 2026, the owner's call: an island foothold's crew, `crewHome`). A Depot's
-  or Port's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
-  `b.keepWk`, 0 to `DEPOT_CREW.most` = 12; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
+  far job and back; on a Port too since Dec 4 2026, the owner's call: an island foothold's crew, `crewHome`; on a Rail
+  Station since Dec 7 2026, the owner's ask: stations used as depots along a line, one Worker each). A Depot's, Port's
+  or Rail Station's panel, **Workers based here**: **Keep N Workers here** with − / + (`ORDERS.keepWk`,
+  `b.keepWk`, 0 to `crewMost(b)`: `DEPOT_CREW.most` = 12, a Rail Station `DEPOT_CREW.station` = 1, the stepper reading
+  **Keep a Worker here (0 or 1)** there; the order clamps to it and `checkSave` rejects more; not the Maglev Terminal;
+  the rival doesn't use it on stations; 0, the default, changes nothing). `crewDepots(p)` runs at the start of each
   `dispatch`: a Worker's base is `u.base` (the Depot's id; cleared when the Depot is lost, taken, unbuilt or set to 0,
   `baseOf`); a Depot short of N gets the nearest idle unbased Worker on its ground (it walks out: `goHome`, and
   `parkingFor` is its Depot), one over N lets the extras go (idle first, then the farthest out). A based Worker takes
@@ -6466,7 +6469,9 @@ Workers based at a Depot (a few minutes): on a flat field 40 tiles long, a Depot
 walk out and wait in it; a site by the Depot is built by a based one and one at home by an unbased one; with only based
 Workers left a Normal site at home is left alone, and set to High one goes, builds it and walks back; a lost one is
 replaced; lowering the number releases them; one low on charge charges at the Fuel Station by the Depot; a save made
-mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't. The audit plays
+mid-way plays on to the same hash; a Commander rival sets it on its far Depot and a Settler one doesn't; a Rail
+Station keeps one (a forged order for 5 keeps 1, a Maglev Terminal none), its Worker walks out, charges by it, survives a
+save round-trip (a save saying 2 is rejected) and is freed when the station is lost. The audit plays
 an AI-vs-AI game and reports each colony's sites `far` tiles out (20 by default): how many, and the wait from goods-in
 to finished.
 
