@@ -36,6 +36,7 @@ draw more Long haul games. Owner-like (12 Long haul games): 6 / 2 / 4.
 | 1-4 (AB) | 13 / 9 / 2 | 14 | 1.14 | 31.0 / 29.0 | 8 / 3 / 1 | 8.5 | 1.04 | no |
 | 1-4, Foundry rest only with a lead (AB2) | 13 / 9 / 2 | 14 | 1.18 | 30.9 / 29.1 | | | | no |
 | 1+2 and 5, 7, 8, band home (AC) | 15 / 5 / 4 | 17 | 1.19 | 30.9 / 28.6 | 5 / 1 / 2 (8 games) | 6 of 8 (A 7) | 1.18 | no |
+| 1+2 and the lean economy (AL, stopped at 18 + 6 games) | 9 / 5 / 4 (A: 12.5 of these 18) | 11 of 18 | 1.33 | 33.3 / | 6 / 0 / 0 (6 games) | 6 of 6 (A 5.5) | 0.41 | no |
 
 **Shipped, counters 1 and 2** (`aiSharp`, `aiRoutePrice`, `aiTermExposed`; README, "The sharper Warlord"): the way to a
 target is priced (every gun whose reach the route crosses and the foe's army out along it), and too dear it masses, or
@@ -63,9 +64,16 @@ their 0, the shipped rival 1 to 0 (41 army robots made, its army 10 to 48, nothi
   fewer wins; dropped. (6, the aimed Mortar siege, rode on counter 3's mark and went with it; 9, stopping dead spending,
   was not built.)
 
+- *The lean economy from lean-v3 on top of 1 and 2* (`aiLean`: Workers for the buildings that have work, Haulers out on
+  a job and 2, idle spares recycled, 40 of the 90 kept for the army): 4.9 ± 1.2 fewer civilians at 20 minutes and its
+  Foundry 1.9 points busier, and it crushed the owner-like opponent (6 of 6, 0.41 lost a kill), but on the big bench 4
+  draws in 18 games (1 for 1 and 2 alone in all 24) and fewer wins (Long haul 7, 9, 11, 17, 21 worse): the bigger army
+  that no longer marches into guns sits at the cap. Stopped there; as lean-v3 found, it wants a rival that can break a
+  turtle first.
+
 **Still open:** breaking a sealed line once the rival stops feeding it (it now masses, and on Long haul 5, 17 and 25 the
 owner-like games still reach the cap); counters 3 and 4 apart, with the Foundry rest tied to a Silo that is actually in
-range and loaded; the lean economy on top (see below).
+range and loaded; then the lean economy again.
 
 ## A lean, careful rival, Dec 6 2026 (tried on the big bench; not shipped, the bench's new measures shipped)
 
