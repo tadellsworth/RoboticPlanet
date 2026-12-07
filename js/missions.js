@@ -1138,7 +1138,7 @@ const MISSIONS = [
       // (Train cars, Dec 4 2026: a Troop Car and a Tank Car, coupled on at a station. TRAIN_CARS.)
       { kind: 'cars', n: 2, text: 'Couple a Troop Car and a Tank Car to your trains', at: 'station',
         count: (P, S) => ['troop', 'tank'].filter((k) => S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.cars && u.cars[k])).length,
-        hint: 'Tap a train → <b>Fit a Troop Car</b> (<kbd>P</kbd>), <b>Fit a Tank Car</b> (<kbd>K</kbd>). Short of goods, it\'s paid as they come in; a station couples each on.',
+        hint: 'Tap a train → <b>Fit a Troop Car</b> (<kbd>P</kbd>), <b>Fit a Tank Car</b> (<kbd>K</kbd>). Short of goods? Paid as they come in.',
         ui: '#sh-ttroop, #sh-ttank' },
       // (The hose, Dec 6 2026: on a line a Tank Car serves, a station takes the Crude of a pump up to 2 tiles off. STATION_PIPE.)
       { kind: 'hose', n: 1, text: 'Hose an Oil Pump\'s Crude into a Rail Station', at: 'station',
