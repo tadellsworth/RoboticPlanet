@@ -469,9 +469,13 @@ const ORDERS = {
   command(p, ids, spec) {
     ids = ownIds(p, ids);
     const units = ids.map(getE), tasks = units.map((u) => u.task);
+    const wasIn = units.map((u) => { const g = u.inside ? getE(u.inside) : null; return g && !g.dead && BDEFS[g.type] && BDEFS[g.type].mil ? g.id : 0; });
     const assigned = (result) => {
       // Only groups whose units received a new task wait for Back to order.
       agManual(p, units.filter((u, k) => u.task !== tasks[k]));
+      // (Army units that were inside a garrison and came out for it: the Supply Lines mission's "send a garrison out")
+      const out = units.filter((u, k) => wasIn[k] && isArmy(u) && u.task !== tasks[k] && u.inside !== wasIn[k]).length;
+      if (out && S.players[p] && S.players[p].stats) S.players[p].stats.garSent = (S.players[p].stats.garSent || 0) + out;
       return result;
     };
     let s = spec || {};

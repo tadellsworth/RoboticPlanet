@@ -2700,6 +2700,7 @@ const SHEET_KEYS = {
   'sh-recall': ['c', 'Call back this warbot'],
   'sh-follow': ['f', 'Follow with the camera (again: stop)'],
   'sh-unpost': ['c', 'Send back stationed warbots'],
+  'sh-selgar': ['s', 'Select garrison (Shift: only those inside)'], // (S pans the map elsewhere; on a garrison's panel it selects)
   'sh-lstop': ['c', 'Stand down the Lance'],
   'sh-sdeep': ['f', 'Sundering Ray: Strike the Deep'],
   'sh-squake': ['q', 'Sundering Ray: Quake'],
@@ -3132,7 +3133,7 @@ function initKeyboard() {
     if (tfKey(k)) { e.preventDefault(); return; }
     // A key on the open panel's buttons (SHEET_KEYS) presses that button.
     const sk = sheetKeyButton(k);
-    if (sk) { e.preventDefault(); sk.click(); return; }
+    if (sk) { e.preventDefault(); UI.keyShift = e.shiftKey; try { sk.click(); } finally { UI.keyShift = false; } return; }
     // In the build menu, a building's letter on the tab that's showing picks it, R goes straight to
     // laying roads and X to Walls. W, A, S and D still pan the map (no building uses them).
     if (UI.sheetKind === 'build' && k === 'r' && !(BUILD_KEYS[UI.buildTab] && Object.values(BUILD_KEYS[UI.buildTab]).includes('r'))) { e.preventDefault(); openRoadDraw(); return; }
@@ -3170,6 +3171,21 @@ function initKeyboard() {
 
 const EDGE_SCROLL = 6; // pixels from the window edge where the map scrolls
 const ORDER_UNDO = 4000; // ms an order given by a tap can be taken back for
+
+/**
+ * Select garrison on a garrison's panel (S): every army unit of yours stationed at building b, inside and out or on the
+ * way (garrisonUnits in sim.js), or with Shift only those inside. The panel gives way to the selection bar, as after a
+ * box. Only the interface changes: the orders given to them next are the usual ones (those inside come out to obey).
+ */
+function selectGarrison(b, insideOnly) {
+  const us = garrisonUnits(ME, b, insideOnly);
+  if (!us.length) { sfx('error'); toast(insideOnly ? 'None of its warbots are inside.' : 'No warbots are stationed here.', 'warn'); return; }
+  sfx('click');
+  selectBots(us.map((u) => u.id), false);
+  closeSheet();
+  const inside = us.filter((u) => u.inside === b.id).length;
+  toast(`${us.length} ${us.length > 1 ? 'warbots' : 'warbot'} of the ${BDEFS[b.type].name} selected${insideOnly ? ' (those inside)' : inside < us.length ? ` (${inside} inside)` : ''}: ${onTouch() ? 'tap the map' : 'right-click'} to give orders.`, 'info');
+}
 
 /** Select these warbots (or add them to the selection). */
 function selectBots(ids, add) {
@@ -9093,6 +9109,8 @@ function openBuildingSheet(b) {
         <p class="hint" id="sh-st-hint"></p>` +
         (b.type === 'lander' ? '<p class="hint" id="sh-posted"></p>' : `<div class="kv"><span>Stationed here</span><span id="sh-posted"></span></div>
         <button class="btn small ghost" id="sh-unpost">Send them back to the Command Base</button>`) +
+        `<button class="btn" id="sh-selgar">Select garrison</button>
+        <p class="hint">${onTouch() ? 'Selects every warbot stationed here, inside and out, ready for orders.' : 'Selects every warbot stationed here, inside and out (Shift+click or Shift+S: only those inside), ready for orders: right-click where they go and those inside come out.'}</p>` +
         (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' ? `<div class="section-label">Rally point</div>
         <button class="btn" id="sh-rallypost"></button>
         <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost, Keep or Barracks at a time.</p>` : '') +
@@ -9300,6 +9318,7 @@ function openBuildingSheet(b) {
       });
       sfx('click');
     };
+    if ($('sh-selgar')) $('sh-selgar').onclick = (e) => selectGarrison(b, !!(e && e.shiftKey) || !!UI.keyShift);
     if ($('sh-unpost')) $('sh-unpost').onclick = () => act('unstation', [b.id], (n) => {
       if (n) { sfx('order'); toast(`${n} warbot${n > 1 ? 's' : ''} heading back to the Command Base. This ${def.name} now keeps none.`, 'info'); } else sfx('error');
       refreshSheet();
@@ -9830,6 +9849,11 @@ function refreshBuildingSheet(b) {
       $('sh-posted').textContent = inside + out ? `${inside + out} (${inside} inside${out ? `, ${out} out or on the way` : ''})` : 'None';
       if ($('sh-unpost')) $('sh-unpost').disabled = !(inside + out);
     }
+  }
+  if ($('sh-selgar')) {
+    const all = garrisonUnits(ME, b).length, inside = garrisonUnits(ME, b, true).length;
+    $('sh-selgar').textContent = `Select garrison (${all}${inside !== all ? `: ${inside} inside` : ''})`;
+    $('sh-selgar').disabled = !all;
   }
   if ($('sh-lim')) {
     const lim = stockLimit(b), g = limitGood(b), have = limitTotal(ME, g), held = heldNote(ME, g);

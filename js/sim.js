@@ -11574,6 +11574,25 @@ function postOf(u) {
 }
 
 /**
+ * Player owner's army units that garrison b holds or has stationed (Select garrison on its panel, js/ui.js): the ones
+ * inside it and, unless insideOnly, the ones posted there that are out or on the way; for the Command Base, the ones
+ * that belong to it (posted nowhere). It only reads (unlike postOf): selecting is the interface's business.
+ */
+function garrisonUnits(owner, b, insideOnly) {
+  if (!b || b.dead || b.owner !== owner || !BDEFS[b.type].mil) return [];
+  const base = b.type === 'lander', out = [];
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== owner || !isArmy(u)) continue;
+    if (u.inside === b.id) { out.push(u); continue; }
+    if (insideOnly) continue;
+    const g = typeof u.post === 'number' && u.post ? getE(u.post) : null;
+    const posted = !!g && !g.dead && g.owner === owner && !!BDEFS[g.type].mil;
+    if (base ? !posted : posted && g === b) out.push(u);
+  }
+  return out;
+}
+
+/**
  * Is garrison b cut off from home: a Drop Outpost (or anything supplied by air), or out where its warbots
  * can't walk to the Command Base? Warbots posted there stay with it: they recharge and reload there, get
  * repaired only at a Repair Station close by, and only orders close by (SECLUDED_REACH) take them out.

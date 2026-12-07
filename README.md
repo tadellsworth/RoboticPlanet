@@ -4006,6 +4006,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   attacking, on a rally flag, guarding, being repaired, carrying loot, or standing with nowhere to go), and **Show**
   takes you to each in turn. Garrison priority (High/Low) still orders the AI's and any warbot with nowhere else to go. A garrison's panel shows how
   many are inside and what kinds (`garrisonMix`: "3 Warbots, 1 Bulwark, 1 Torch").
+- **Select garrison** (`#sh-selgar`, key **S** on the panel; `selectGarrison` in ui.js): on the panel of every garrison
+  of yours (Outpost, Keep, Barracks, Bunker, Drop Outpost, deployed Crawler, and the Command Base), it selects the army
+  units stationed there (`garrisonUnits(owner, b)` in sim.js): those inside it and those posted there (`u.post`) that
+  are out or on the way; for the Command Base, those posted nowhere. **Shift**+click or **Shift+S** selects only those
+  inside (`garrisonUnits(owner, b, true)`). The button shows the count ("Select garrison (23: 15 inside)") and is
+  disabled at 0. The panel closes for the selection bar, as after a box. Selecting is interface only (`garrisonUnits`
+  only reads, unlike `postOf`); the orders that follow are the usual lockstep ones, and each takes those inside out
+  first (`readyForOrder` → `exitBuilding`). A `command` order that brings army units out of a garrison counts them in
+  `stats.garSent` (the Supply Lines mission's *Select a garrison and send it out*). A double-click on a building is
+  left alone: a second click on the same spot already steps to the next thing there. Tested by
+  `tools/select-garrison-test.js`.
 - **Guards** (`garrisonDefense`): enemy warbots near a garrison bring out one more guard than there are of them, and
   the guards fight foes within `SORTIE_REACH` (6.5) of it. A guard lets a foe go (and leaves it alone 12 s) once it's
   more than `SORTIE_LEASH` (9) tiles from the fort and out of the guard's reach, so a passer-by can't lead the guards
