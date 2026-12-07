@@ -14623,7 +14623,7 @@ let LAND_HOLD = 0;
 
 function nukeImpact(m) {
   const cx = m.x1, cy = m.y1, R2 = NUKE.radius * NUKE.radius;
-  if (domeCatch(cx, cy, m.owner, 'nuke')) { if (S.evac) for (const p in S.evac) S.evac[p] = (S.evac[p] || []).filter((e) => e.x !== cx || e.y !== cy); return; } // (a Shield Dome takes it, and drops)
+  if (domeCatch(cx, cy, m.owner, 'nuke')) { if (S.evac) for (const p in S.evac) S.evac[p] = (S.evac[p] || []).filter((e) => e.x !== cx || e.y !== cy); return; } // (a Shield Dome takes it, and blows apart: domeHit)
   addFx('nuke', cx, cy, { life: 2, r: NUKE.radius });
   addFx('nukeglow', cx, cy, { life: 55, r: NUKE.radius }); // the eerie green afterglow and haze (js/fx.js)
   radAdd(cx, cy, 'nuke', m.owner); // (its fallout: a radiation zone a tile past the blast, shrinking over minutes; RAD)
@@ -27772,9 +27772,22 @@ function domeHit(d, kind, x, y, by) {
   if (d.dStr > 0) { sfx('domehit', x, y); return; }
   d.dUp = 0; d.dDown = S.time + DOME.down; d.working = false;
   const c = bCentre(d);
+  // A nuclear missile (the owner's rule, Dec 7 2026): the Dome takes the whole blast and it's too much for the emitter.
+  // It blows apart (destroyed, nothing round it hurt), and everything under it is saved.
+  if (kind === 'nuke') {
+    addFx('domefall', c.x, c.y, { life: 1.6, dome: d.id });
+    addFx('boom', c.x, c.y - 0.3, { r: 2.4 });
+    addFx('flash', c.x, c.y, { r: DOME.radius, life: 0.5 });
+    addFx('smoke', c.x, c.y, { r: 1.6, life: 4 });
+    sfx('domefall', c.x, c.y); sfx('boom', c.x, c.y); sfx('rumble');
+    destroyBuilding(d, true);
+    postMsg(d.owner, 'Your Shield Dome took a nuclear missile and blew apart. Everything under it was saved.', d.x, d.y, 'lost');
+    if (by >= 0 && foes(by, d.owner)) postMsg(by, 'Your nuclear missile hit an enemy Shield Dome: the Dome blew apart, but the base under it was saved.', d.x, d.y, 'good');
+    return;
+  }
   addFx('domefall', c.x, c.y, { life: 1.6, dome: d.id });
   sfx('domefall', c.x, c.y);
-  postMsg(d.owner, `Your Shield Dome dropped${kind === 'nuke' ? ': it took a nuclear missile' : kind === 'lance' ? ': it took a Lance shot' : ''}. It comes back in ${DOME.down} seconds.`, d.x, d.y, 'lost');
+  postMsg(d.owner, `Your Shield Dome dropped${kind === 'lance' ? ': it took a Lance shot' : ''}. It comes back in ${DOME.down} seconds.`, d.x, d.y, 'lost');
   if (by >= 0 && foes(by, d.owner)) postMsg(by, 'An enemy Shield Dome dropped: its base is open for a minute.', d.x, d.y, 'good');
 }
 

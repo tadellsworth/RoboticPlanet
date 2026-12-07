@@ -2834,7 +2834,7 @@ const MISSIONS = [
     id: 'lance', name: 'Aimed the Other Way', chapter: 'War',
     brief: 'The archive\'s last pages hold an orbital defence, a city, a lift to the Carrier and a dish aimed home. Build them, and fire along their depots.',
     intro: [
-      'A <b>Shield Dome</b> stops what falls on your base from outside: Missiles, bombs, shells, a nuke, one Lance shot. Turn it off to save Crystal, but it takes 30 seconds to come back up.',
+      'A <b>Shield Dome</b> stops what falls on your base from outside: Missiles, bombs, shells, one Lance shot, and a nuke (it blows apart). Turn it off to save Crystal, but it takes 30 seconds to come back up.',
       'It burns a Crystal every 20 seconds and needs a <b>Generator</b> with Fuel within 4 tiles.',
       'The <b>Lance of Corvane</b> fires a beam across the whole map. It needs 2 Generators with Fuel by its pit.',
       'It charges for 90 seconds, and everyone hears it. Everything on the line goes, yours too.',
