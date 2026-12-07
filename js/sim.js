@@ -123,7 +123,7 @@ function checkMilestones() {
   if (share >= next) {
     S.milestone++;
     const L = getE(S.players[0].lander);
-    postMsg(0, `Milestone: ${Math.round(next * 100)}% of the planet colonized!`, L ? L.x : 0, L ? L.y : 0, 'good');
+    postMsg(0, `Milestone: ${Math.round(next * 100)}% of the planet colonized.`, L ? L.x : 0, L ? L.y : 0, 'good');
     sfx('win');
   }
 }
@@ -4396,7 +4396,7 @@ function roadToSites(p, blds) {
 function callBuilder(owner, b) {
   if (b.builder) { const v = getE(b.builder); if (v && !v.dead && v.task && v.task.type === 'build' && v.task.site === b.id) return { u: v, already: true }; b.builder = 0; }
   if (!siteReady(b)) return { why: 'Its goods aren\'t in yet: a builder can only build with what has been delivered.' };
-  if (S.players[owner].danger && dangerAt(owner, b.x, b.y) && !braveB(b)) return { why: 'Enemies are about: workers keep away until they\'ve gone.' };
+  if (S.players[owner].danger && dangerAt(owner, b.x, b.y) && !braveB(b)) return { why: 'Enemies nearby: workers keep away until they\'ve gone.' };
   const at = siteWorkAt(b), zone = S.zone[tIdx(at.x, at.y)], ramp = !!BDEFS[b.type].ramp;
   const cands = [];
   for (const u of S.bots) {

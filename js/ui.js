@@ -4134,8 +4134,8 @@ function startNewGame(again) {
   postMsg(ME, S.horde ? hordeBriefing() : opts.mode === 'colony'
     ? (BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build, expand and make this moon home.`
       : `Your bots have landed in ${regionName(S.settings.biome)}. Build, expand and make this planet home.`)
-    : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast!`
-      : `Your bots have landed. A rival colony, ${callsign(1, true)}, landed to the north. Build up fast!`, 0, 0, 'info');
+    : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast.`
+      : `Your bots have landed. A rival colony, ${callsign(1, true)}, landed to the north. Build up fast.`, 0, 0, 'info');
   if (!again && (UI.menu.shapeRnd || UI.menu.biomeRnd)) postMsg(ME, `Random pick: ${[UI.menu.shapeRnd ? SHAPE_PRESETS[pick.shape].name : '', UI.menu.biomeRnd ? biomeName(pick.biome) : ''].filter(Boolean).join(', ')}.`, 0, 0, 'info');
   doctrineLines();
   modsBriefing();
@@ -4897,7 +4897,7 @@ function showMissionOver() {
       UI.overNew = () => startMission(k + 1, M.diff);
     } else {
       $('o-code').hidden = false;
-      $('o-code').textContent = 'That was the last mission: the campaign is complete!';
+      $('o-code').textContent = 'That was the last mission: the campaign is complete.';
       $('o-new').textContent = 'Play it again';
       UI.overNew = () => startMission(k, M.diff);
     }
@@ -9708,7 +9708,7 @@ function refreshBuildingSheet(b) {
       if (b.aeStorm && st >= 2) parts.push(`<div class="kv"><span>Storm Front</span><span>${atmosStormOn(b) ? `Over the ground at ${b.aeStorm[0]}, ${b.aeStorm[1]}, ${STORM.r} tiles round${st >= 4 ? ', lightning about once a minute' : ''}` : 'Gone while it has no power: it comes back where it was'}</span></div>`);
       if (mine) parts.push(`<div class="kv"><span>Power</span><span>${b.aeSrc === 'reactor' ? `A Nuclear Reactor in reach: a Uranium every ${Math.round(ATMOS.uEvery / 60)} minutes` : b.aeSrc === 'gen' ? `${ATMOS.gens} Generators in reach: a Fuel a minute from each` : `<b>None</b>: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor. Its land stays as it is`}</span></div>`);
       if (b.aeCall && murmurCfg()) parts.push(`<div class="kv"><span>The Bloom</span><span><b class="err">Fights back the next night: ${ATMOS.sappers[b.aeCall - 1]} Sapper${ATMOS.sappers[b.aeCall - 1] === 1 ? '' : 's'} will dig in under it</b></span></div>`);
-      else if (murmurCfg()) parts.push(`<div class="kv"><span>The Murmur</span><span>They hate it: every night they go for it first</span></div>`);
+      else if (murmurCfg()) parts.push(`<div class="kv"><span>The Murmur</span><span>Their first target every night</span></div>`);
     }
     if (def.city && b.built) {
       const m = bCentre(b), mineNear = S.buildings.filter((e) => !e.dead && e.built && e.owner === b.owner && e !== b && (BDEFS[e.type].staff || BDEFS[e.type].inp) && dist2(e.x + 0.5, e.y + 0.5, m.x, m.y) <= CITY.reach * CITY.reach).length;
@@ -11385,7 +11385,7 @@ function objectiveText() {
     const next = COLONY_MILESTONES[S.milestone];
     return next !== undefined
       ? `Colonize the planet: <b>${pct}%</b> claimed. Next milestone at ${Math.round(next * 100)}%.`
-      : `<b>${pct}%</b> of the planet colonized. Every milestone reached!`;
+      : `<b>${pct}%</b> of the planet colonized. Every milestone reached.`;
   }
   if (fallenGoalLine()) return fallenGoalLine() + 'Take the enemy team\'s Command Bases to win.';
   return nColonies() > 2 ? 'Gather warbots in Outposts near a rival, then tap its <b>Command Base</b> and send them in. Take every rival Command Base to win.'
