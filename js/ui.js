@@ -322,6 +322,7 @@ function initUI() {
     toolPicker(false);
     if (shown && e.target === $('game')) e.stopPropagation();
   }, true);
+  $('follow-chip').onclick = () => { sfx('click'); followStop(); };
   $('objective').onclick = () => { UI.objCollapsed = !UI.objCollapsed; UI.objManual = true; UI.hudT = 0; };
   $('btn-msgs').onclick = () => { sfx('click'); if (UI.sheetKind === 'msgs') closeSheet(); else { setMode('normal'); openMsgSheet(); } };
   $('sheet-close').onclick = () => closeSheet();
@@ -2697,6 +2698,7 @@ const SHEET_KEYS = {
   'sh-layroad': ['r', 'Lay road'],
   'sh-pipe': ['k', 'Pipe it in'],
   'sh-recall': ['c', 'Call back this warbot'],
+  'sh-follow': ['f', 'Follow with the camera (again: stop)'],
   'sh-unpost': ['c', 'Send back stationed warbots'],
   'sh-lstop': ['c', 'Stand down the Lance'],
   'sh-sdeep': ['f', 'Sundering Ray: Strike the Deep'],
@@ -2881,7 +2883,8 @@ const MAP_KEYS = [
   { keys: ['c'], group: 'army', label: 'Recall the selected warbots (none selected: all of them)', run: () => { if (warOn()) recallKey(); } },
   { keys: ['h', 'home'], group: 'camera', label: 'Go to your Command Base', run: () => { $('btn-home').click(); } },
   { keys: ['m'], group: 'camera', label: 'Toggle minimap', run: () => setMinimap(!MM.on) },
-  { keys: ['f'], group: 'selection', label: 'Select all warbots', run: () => {
+  { keys: ['f'], group: 'selection', label: 'Select all warbots (while following a unit: stop following)', run: () => {
+    if (FOLLOW.id) { followStop(); return; }
     selectBots(armyIds(ME), false);
     if (UI.sel.length) toast(`${UI.sel.length} warbots selected: right-click to give orders.`, 'info');
   } },
@@ -3819,6 +3822,7 @@ function escapeKey() {
   if (!$('screen-boost').hidden) { closeBoost(); return; }
   if (!$('screen-pause').hidden) { if (UI.pauseView === 'settings') pauseView('main', true); else $('p-resume').click(); return; }
   if (!$('screen-over').hidden) return;
+  if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
   if (UI.sheetKind) { closeSheet(); return; }
   if (UI.cmdView) { toggleCmdView(false); return; }
   if (UI.toolPick && !$('banner').hidden) { toolPicker(false); return; } // (the Paths tools picker of an upright phone)
@@ -3840,6 +3844,7 @@ function keyPan(dt) {
   // A panel bringing its subject into view (sheetMoved): the map glides there, unless a hand takes it over.
   const g = UI.glide;
   if (g) {
+    followStop(); // (the map taken somewhere: Join the roads, a plan's tile brought into view)
     const k = Math.min(1, dt * 12);
     R.cam.x += (g.x - R.cam.x) * k; R.cam.y += (g.y - R.cam.y) * k;
     clampCam();
@@ -3856,9 +3861,91 @@ function keyPan(dt) {
     if (m.y <= E) dy -= 1; else if (m.y >= window.innerHeight - 1 - E) dy += 1;
   }
   if (!dx && !dy) return;
+  followStop(); // (a hand on the map: the camera is the player's again)
   const sp = (Math.max(R.w, R.h) * 0.9 * dt) / R.cam.z;
   R.cam.x += dx * sp; R.cam.y += dy * sp;
   clampCam();
+}
+
+/* ------------------------------------------------------------------ camera Follow */
+/*
+ * Follow (the button on any one robot's panel, or F while it's open): the camera keeps that unit in the middle of the
+ * screen, easing after it, while the player clicks about and zooms as they like. A train is followed where it's drawn
+ * (railGlide), a robot aboard a train, ship or carrier by what carries it, one in a building (a Keep, a Barracks) by the
+ * building. Panning by any means (keys, the window's edge, a drag, the minimap, a jump: centerOn), Esc, F again or the
+ * chip at the top stops it, and so does losing the unit. Camera only: nothing here is an order or reaches the simulation.
+ */
+const FOLLOW = { id: 0, name: '', wild: false, game: null };
+/** The unit's name for the chip and messages: a train of yours by its number in the Trains panel. */
+function followName(u) { return BOTS[u.type].name + (BOTS[u.type].rail && u.owner === ME ? ` ${trainNo(u)}` : ''); }
+/** Where the camera should be to follow u: it, what carries it, or the building it's in; null when it can't be placed. */
+function followSpot(u) {
+  for (let hop = 0; hop < 4 && u && !u.dead; hop++) {
+    const fw = u.ferryWait, c = fw && fw.ferry ? getE(fw.ferry) : null;
+    if (c && !c.dead && c.aboard && c.aboard.includes(u.id)) { u = c; continue; } // (aboard a train, ship or carrier)
+    if (u.ent === 'b') return bCentre(u);
+    const T = BOTS[u.type] || {};
+    if (u.inside && !(T.rail || T.sea || T.airship || T.magpod || T.craft || T.troop || T.train)) { u = getE(u.inside); continue; } // (in a building; a vehicle at its station stays itself)
+    return T.rail ? railGlide(u, 0) : { x: u.x, y: u.y };
+  }
+  return null;
+}
+function followOn(u) { return !!u && FOLLOW.id === u.id; }
+/** Follow unit u with the camera (or stop, if it's the one followed). */
+function followToggle(u) {
+  if (!u || u.dead) return;
+  if (followOn(u)) { followStop(); return; }
+  if (UI.watch && UI.watch.follow) watchFollow(false); // (Observer mode's Follow the action gives way)
+  UI.glide = null;
+  Object.assign(FOLLOW, { id: u.id, name: followName(u), wild: !!BOTS[u.type].wild, game: S, done: S });
+  followChip();
+  if (UI.sheetKind === 'bot') followButton(getE(UI.sheetFor));
+}
+/** Stop following; `why`, if given, says why in a message. Cheap when nothing is followed (called on every pan). */
+function followStop(why) {
+  if (!FOLLOW.id) return;
+  FOLLOW.id = 0;
+  followChip();
+  if (UI.sheetKind === 'bot') followButton(getE(UI.sheetFor));
+  if (why) toast(why, 'info');
+}
+/** The Follow button on a robot's panel: Follow, or Stop following while it's the one followed. */
+function followButton(u) {
+  const b = $('sh-follow');
+  if (!b || !u) return;
+  const on = followOn(u), txt = on ? 'Stop following' : 'Follow';
+  if (b.firstChild && b.firstChild.nodeValue !== txt) b.firstChild.nodeValue = txt;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+/**
+ * The chip at the top while following: what, and how to stop (a click stops too). It heads the messages' column (placeToasts),
+ * which moves down to make room for it (body.following).
+ */
+function followChip() {
+  const c = $('follow-chip');
+  if (!c) return;
+  c.hidden = !FOLLOW.id;
+  document.body.classList.toggle('following', !!FOLLOW.id);
+  if (!FOLLOW.id) return;
+  const t = `Following: ${FOLLOW.name} · Esc to stop`;
+  if (c.textContent !== t) c.textContent = t;
+  const r = $('toasts').getBoundingClientRect(), x = Math.round(r.left + r.width / 2) + 'px', y = Math.round(r.top - 34) + 'px';
+  if (c.style.left !== x) c.style.left = x;
+  if (c.style.top !== y) c.style.top = y;
+}
+/** Every frame of a game (after keyPan): the camera eases after the unit followed, so a fast one doesn't jitter. */
+function followCam(dt) {
+  if (!FOLLOW.id) return;
+  if (!UI.inGame || FOLLOW.game !== S || (UI.watch && UI.watch.follow)) { followStop(); return; }
+  const u = getE(FOLLOW.id);
+  if (!u || u.dead) { followStop(`Stopped following: the ${FOLLOW.name} ${FOLLOW.wild ? 'died' : 'was destroyed'}.`); return; }
+  const p = followSpot(u);
+  if (!p) { followStop(`Stopped following: the ${FOLLOW.name} went out of sight.`); return; }
+  const k = 1 - Math.exp(-Math.min(dt, 0.25) * 8);
+  R.cam.x += (p.x - R.cam.x) * k; R.cam.y += (p.y - R.cam.y) * k;
+  clampCam();
+  followChip(); // (the messages' column moves as panels open and close: the chip goes with it)
 }
 
 /* ------------------------------------------------------------------ minimap */
@@ -4244,6 +4331,7 @@ function toMenu() {
   if (MP.on || MPJ.on) mpQuit();
   ME = 0;
   hideGoodTip();
+  followStop();
   UI.inGame = false;
   UI.paused = false; UI.plan = false;
   disarmBack();
@@ -7732,6 +7820,7 @@ function paintScroll(dt) {
   R.cam.x += clamp(dx, -1, 1) * sp; R.cam.y += clamp(dy, -1, 1) * sp;
   clampCam();
   if (R.cam.x === x0 && R.cam.y === y0) return;
+  followStop();
   const w = screenToWorld(g.lx, g.ly);
   onRoadPaint(Math.floor(w.x), Math.floor(w.y), false);
 }
@@ -8480,7 +8569,7 @@ function sheetMoved() {
   const sTop = open ? s.getBoundingClientRect().top : R.h; // (above the tools on a phone in the Command Deck look, not over them)
   R.lift = bottom ? (R.h - sTop) / R.h : 0;
   UI.glide = null;
-  if (!(bottom || side) || (bottom && UI.sheetSize === 'full') || !S) return;
+  if (!(bottom || side) || (bottom && UI.sheetSize === 'full') || !S || FOLLOW.id) return; // (following a unit: the camera is its)
   const at = sheetSpot();
   if (!at) return;
   // The band it should sit in. Across the bottom: under the top bar, above the panel and its handle (under the
@@ -10211,6 +10300,7 @@ function openBotSheet(u) {
     <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div></div>
     <p class="desc">${BOTS[u.type].desc}</p>
     <div class="status" id="sh-status"></div><div id="sh-dyn"></div>
+    <button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button>
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
@@ -10235,6 +10325,7 @@ function openBotSheet(u) {
       <div class="section-label">While it waits</div><div class="seg" id="sh-stance"><button data-v="fire">Fire at will</button><button data-v="hold">Hold fire</button></div>
       <p class="hint">It stays where you put it (beside the Foundry when it's new). <b>Fire at will</b>: it shells any enemy building that comes in reach of that spot, without moving. <b>Hold fire</b>: it fires only when you tell it to. After reloading it goes back to its target, or to its spot. With a mouse, select it and right-click a rival building to bombard it, or open ground to move it there.</p>` : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
+  $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
   for (const [id, k] of [['sh-ttroop', 'troop'], ['sh-ttank', 'tank']]) if ($(id)) $(id).onclick = () => act('trainCar', [u.id, k], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${k === 'troop' ? 'Troop' : 'Tank'} Car paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
     refreshSheet();
@@ -11123,6 +11214,7 @@ function refreshSheet() {
     const u = getE(UI.sheetFor);
     if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
+    followButton(u);
     refreshBombButton(u);
     const bat = Math.round(u.bat ?? 100);
     if (BOTS[u.type].capital) { $('sh-dyn').innerHTML = capRows(u); if (u.owner === ME && u.type === 'flagship') renderFlagYard(u); } else // (a capital ship: its shield and hull, js/fleet.js)

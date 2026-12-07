@@ -4256,3 +4256,12 @@ body.deck .mm-routes { left: 9px; top: 23px; }
 @media (pointer: coarse) { .rt-seg button { padding: 7px 10px; } .rt-x { width: 36px; height: 36px; } }
 @media (max-width: 600px) { .rt-head { flex-wrap: wrap; } .rt-x { order: 2; margin-left: auto; } .rt-seg { order: 3; width: 100%; margin-left: 0; } .rt-seg button { flex: 1; } }
 body.photo .rt-card, body.photo .mm-routes { display: none; }
+
+/* Following a unit with the camera (followCam in js/ui.js): a chip at the top, clicked to stop; the panel's button lit. */
+.follow-chip { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(var(--safe-t) + 112px); /* (left and top: followChip, over the messages) */
+  max-width: calc(100vw - 32px); padding: 5px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(18, 48, 58, 0.92); color: #dff7ff; border: 1px solid rgba(125, 255, 160, 0.55); border-radius: 16px;
+  font: inherit; font-size: 13px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); cursor: pointer; animation: usIn 0.25s; }
+.follow-chip:hover { border-color: rgba(125, 255, 160, 0.9); }
+#sh-follow.on { border-color: rgba(125, 255, 160, 0.7); color: #b9ffcc; }
+body.following #toasts { margin-top: 34px; }

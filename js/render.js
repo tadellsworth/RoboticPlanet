@@ -834,7 +834,8 @@ function clampCam() {
 /** Desktop / widescreen layout (matches the CSS media query). */
 function isWide() { return R.w >= 1000 && R.h >= 520; }
 
-function centerOn(x, y) { R.cam.x = x; R.cam.y = y; clampCam(); }
+/** Jump the camera to (x, y). A jump is the player's (a key, the minimap, a message's Go): it ends a Follow (js/ui.js). */
+function centerOn(x, y) { if (typeof followStop === 'function') followStop(); R.cam.x = x; R.cam.y = y; clampCam(); }
 /** A point of the flat frame being drawn (css px) on the map: what the drawing code culls by. */
 function viewToWorld(sx, sy) { return { x: (sx - R.w / 2) / R.cam.z + R.cam.x, y: (sy - R.h / 2) / R.cam.z + R.cam.y }; }
 // (Screen points go through the planet view's tilt, zoomed far out: js/nature.js. Clicks, picking and sounds use these.)

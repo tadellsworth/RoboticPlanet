@@ -395,7 +395,7 @@ const MISSIONS = [
       'Drag to look around (with a mouse: right-drag or W A S D); pinch or scroll to zoom.',
       'A new building starts as a site: Haulers bring its materials from the Command Base, then a Worker builds it.',
       'Haulers only drive on roads, so every building needs a road to storage. Tap anything for its panel; its <b>?</b> explains it.',
-      'Your goals sit at the top; the glowing button is the one to press next. Space pauses, H finds your base.',
+      'Your goals sit at the top; the glowing button is the one to press next. Space pauses, H finds your base, and Follow on a robot\'s panel (F) keeps the camera on it.',
       'The Fuel Station by your base keeps the robots charged. More on that soon.',
     ],
     mode: 'colony', seed: 1101, size: 0, rough: 0, rich: 3, biome: 'jungle', shape: 0, limit: [0, 0, 8],
@@ -417,6 +417,12 @@ const MISSIONS = [
       { kind: 'made', good: 'fiber', n: [6, 8, 10],
         hint: 'A Hauler brings the materials, a Worker builds it, then Fiber comes in: tap the <b>Fiber</b> counter at the top.',
         ui: "#goods .res-chip[data-g='fiber']" },
+      // (Camera only, so it counts from the interface, not the game: FOLLOW in js/ui.js, met for this game once followed.)
+      { kind: 'follow', n: 1, text: 'Follow a Hauler with the camera',
+        count: (P, S) => (typeof FOLLOW !== 'undefined' && FOLLOW.done === S ? 1 : 0),
+        hint: 'Tap a Hauler on the road → <b>Follow</b> (<kbd>F</kbd>) on its panel: the camera rides along. Pan or <kbd>Esc</kbd> stops it.',
+        focus: (S) => { const h = S.bots.find((u) => !u.dead && u.owner === 0 && u.type === 'hauler' && !u.inside); return h ? { e: h, ui: '#sh-follow' } : null; },
+        ui: '#sh-follow' },
     ],
   },
   {

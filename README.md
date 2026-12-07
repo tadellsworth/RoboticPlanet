@@ -3674,6 +3674,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   finger the 1–4 pips at the minimap's foot (tap an empty one to keep the view, a lit one to go there, hold to keep the
   view there instead). Kept in `S.camSpots`, an interface-only field saved with the game like `S.checkpointRun` (no rule
   reads it, `hashState` leaves it out; a save's values are checked before use); in multiplayer in `QOL.spots`, this tab only.
+- **Follow** (`FOLLOW`, `followCam` in `js/ui.js`): **Follow** on any single robot's panel (`#sh-follow`: yours, an
+  ally's, a rival's or a creature's; trains, trucks, ships, planes, warbots, Workers), or **F** while that panel is open
+  (`SHEET_KEYS`; F is no robot panel's other button), keeps the camera centred on it, eased every frame (`1 − e^(−8·dt)`)
+  so a fast Streamliner or Maglev Pod doesn't jitter; zoom stays the player's. A train is followed where it's drawn
+  (`railGlide`), a robot aboard a train, ship or Troop Carrier (`ferryWait.ferry` with it in the carrier's `aboard`) by
+  the carrier, one inside a building (a Keep, a Barracks) by the building (`followSpot`). Selecting other things and
+  opening their panels doesn't stop it (`sheetMoved` makes no glide meanwhile). It stops on any pan (`keyPan` keys and
+  edge scroll, a drag or sideways wheel in `js/input.js`, painting at the edge, a glide, and every jump: `centerOn`, so the
+  minimap, H, J, camera spots, Go), **Esc** (first, before panels), **F** again (with no robot panel open, F stops it
+  instead of selecting every warbot), the `#follow-chip` at the top (*Following: Freight Train 3 · Esc to stop*), or
+  the unit lost (*Stopped following: the Freight Train 3 was destroyed.*). Camera only: no order, nothing in `S`, so
+  lockstep and `hashState` never see it. Touchdown's last goal teaches it. Checks: `tools/follow-test.js` (headless),
+  `tools/follow-e2e.js` (in a browser, from file://).
 - **Recent alerts** (`qolAlert`, `jumpAlert`): the last 8 warnings with a place; **J** goes to the newest, and again within
   5 s to the one before, round the list, with a line in the middle of the screen (`qolFlash`) naming it.
 - **Goods a minute and warnings** (`qolHudTick`, with the HUD every quarter second): `playerGoods` sampled once a game
@@ -5598,7 +5611,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots, **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots (on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
