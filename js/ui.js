@@ -2715,8 +2715,8 @@ const SHEET_KEYS = {
   'sh-land': ['l', 'Choose the beach'],
   'sh-st-send': ['v', 'Station here'],
   'nk-evac': ['v', 'Evacuate a strike zone'],
-  'sh-bomb': ['z', 'Bomb it'],
-  'sh-napalm': ['n', 'Napalm'],
+  'sh-bomb': ['z', 'Drop bomb'],
+  'sh-napalm': ['n', 'Drop napalm'],
   'sh-scorch': ['x', 'Scorch the earth'],
   'sh-strike': ['q', 'Pick a target'],
   'sh-fsail': ['g', 'Sail somewhere'],
@@ -5289,7 +5289,7 @@ function napalmSection(t) {
   if (!myBombers().length) return '';
   const own = soilHolder(t) === ME;
   return `<div class="section-label">Air strike</div><p class="hint" id="sh-nap-hint"></p>` +
-    `<button class="btn big${own ? ' danger' : ''}" id="sh-napalm">${own ? 'Napalm your own farmland' : 'Napalm it'}</button>`;
+    `<button class="btn big${own ? ' danger' : ''}" id="sh-napalm">${own ? 'Drop napalm on your own farmland' : 'Drop napalm'}</button>`;
 }
 
 function refreshNapalmSection(t) {
@@ -9175,7 +9175,7 @@ function openBuildingSheet(b) {
       <button class="btn" id="sh-plus">+</button><button class="btn primary" id="sh-send" style="flex:1">Send warbots</button></div>
       ${def.mega && !def.city && b.built ? '<div class="section-label">Seize or destroy</div><button class="btn" id="sh-mwreck"></button><p class="hint" id="sh-mwreck-hint"></p>' : ''}
       <div class="section-label">Missile strike</div><div id="sh-missile"></div>
-      <button class="btn primary big" id="sh-fire">Fire missile</button>${myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><div class="actions"><button class="btn big" id="sh-bomb">Bomb it</button><button class="btn big" id="sh-napalm">Napalm</button></div>' : ''}`;
+      <button class="btn primary big" id="sh-fire">Fire missile</button>${myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><div class="actions"><button class="btn big" id="sh-bomb">Drop bomb</button><button class="btn big" id="sh-napalm">Drop napalm</button></div>' : ''}`;
   }
   html += flavorLine(b.type);
   openSheet('bld', b.id, html);
@@ -9873,7 +9873,7 @@ function refreshBuildingSheet(b) {
     if (el.dataset.sig !== sig) {
       el.dataset.sig = sig;
       el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Call the strike off: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
-        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Bomb it</b> or <b>Napalm</b>.</p>`
+        `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
         : '<p class="hint">None based here: order Vulcan Bombers in the hangar below (two fit).</p>';
       for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u) { sfx('click'); startStrike(u); } };
       for (const btn of el.querySelectorAll('button[data-cancel]')) btn.onclick = () => callOffStrike(+btn.dataset.cancel);
@@ -10143,7 +10143,7 @@ function handlingText(u, t) {
   return (k && yardOn(at) ? `Unloading ${bx} by crane at the ${name}` : k ? `Unpacking ${bx} by hand at the ${name}: no yard here` : `Unloading by hand at the ${name}`) + left;
 }
 
-/** The Bomb it button on an enemy building's or unit's panel: enabled when a Vulcan Bomber is ready that can reach t. */
+/** The Drop bomb button on an enemy building's or unit's panel: enabled when a Vulcan Bomber is ready that can reach t. */
 function refreshBombButton(t) {
   if (!$('sh-bomb')) return;
   const u = readyBomber(t), any = myBombers(), bot = !BDEFS[t.type];
@@ -10304,7 +10304,7 @@ function openBotSheet(u) {
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
-    ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Bomb it</button>' : ''}
+    ${foes(u.owner, ME) && u.owner >= 0 && !BOTS[u.type].wild && !BOTS[u.type].air && myBombers().length ? '<div class="section-label">Air strike</div><p class="hint" id="sh-bomb-hint"></p><button class="btn big" id="sh-bomb">Drop bomb</button>' : ''}
     ${u.owner === ME && BOTS[u.type].ferry ? `<button class="btn big" id="sh-fout"${u.inside && !u.landing ? '' : ' hidden'}>Sail out of the Port</button>
       <div class="actions"><button class="btn primary" id="sh-fsail">Sail somewhere</button><button class="btn" id="sh-fhome">Back to its line</button></div>
       <div class="actions"><button class="btn" id="sh-fembark">Take warbots aboard</button><button class="btn" id="sh-fland">Put them ashore</button></div>

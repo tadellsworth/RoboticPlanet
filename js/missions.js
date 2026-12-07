@@ -3017,7 +3017,7 @@ const MISSIONS = [
         hint: '<b>Move</b> (<kbd>3</kbd>) → <b>Airfield</b> (<kbd>I</kbd>). Tap it → <b>Hangar</b>: Vulcan Bombers <b>+1</b>, then <b>Pipe Fuel to it</b>.',
         ui: ".bcard[data-t='airfield'], #sh-yard .order-row[data-k='bomber'] [data-d='1'], #sh-pipefuel" },
       { kind: 'capture',
-        hint: 'Tap their base → <b>Bomb it</b> (<kbd>Z</kbd>) to soften it. <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right beside it.',
+        hint: 'Tap their base → <b>Drop bomb</b> (<kbd>Z</kbd>) to soften it. <b>Army</b> (<kbd>Q</kbd>) → <b>All</b> (<kbd>4</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right beside it.',
         ui: '#sh-bomb, #btn-attack, #ar-nall, #ar-hold' },
     ],
   },
