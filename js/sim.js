@@ -2053,19 +2053,19 @@ function trainRouteCheck(u) {
   let valid = true;
   for (let k = u.pi; k < u.path.length; k++) {
     const t = u.path[k];
-    if (!S.rail[t] || (prev !== t && (k > u.pi || S.rail[prev]) && !railNbrs(prev).includes(t))) { valid = false; break; }
+    if (!railOn(t) || (prev !== t && (k > u.pi || railOn(prev)) && !railNbrs(prev).includes(t))) { valid = false; break; }
     prev = t;
   }
   // (An assault run drives on past the guns: it only looks for another way when the track ahead is cut, assaultCut.)
   if (u.task && u.task.type === 'assault') {
     if (valid) return true;
-    if (!S.rail[here] && S.rail[from] && dist2(here % S.W, (here / S.W) | 0, from % S.W, (from / S.W) | 0) <= 1) { u.x = (from % S.W) + 0.5; u.y = ((from / S.W) | 0) + 0.5; }
+    if (!railOn(here) && railOn(from) && dist2(here % S.W, (here / S.W) | 0, from % S.W, (from / S.W) | 0) <= 1) { u.x = (from % S.W) + 0.5; u.y = ((from / S.W) | 0) + 0.5; }
     return assaultCut(u);
   }
   const hot = hotStep(dangerMap(u.owner), here, u.path, u.pi) >= 0;
   if (valid && !hot) return true;
   // If the track was taken up under the locomotive, roll back to the rail tile it just left.
-  if (!S.rail[here] && S.rail[from] && dist2(here % S.W, (here / S.W) | 0, from % S.W, (from / S.W) | 0) <= 1) {
+  if (!railOn(here) && railOn(from) && dist2(here % S.W, (here / S.W) | 0, from % S.W, (from / S.W) | 0) <= 1) {
     u.x = (from % S.W) + 0.5; u.y = ((from / S.W) | 0) + 0.5;
   }
   const goal = u.goal, task = u.task;
@@ -2137,7 +2137,7 @@ function moveAlong(u, dt) {
       if (d <= step) { u.x = tx; u.y = ty; step -= d; u.pi++; } else { u.x += (dx / d) * step; u.y += (dy / d) * step; step = 0; }
     }
     // (The tiles its wagons stand on: the last few it left.)
-    if (bt.rail && botTile(u) !== was && S.rail[was]) u.rtail = [was].concat(u.rtail || []).slice(0, RAIL_SIG.tail);
+    if (bt.rail && botTile(u) !== was && railOn(was)) u.rtail = [was].concat(u.rtail || []).slice(0, RAIL_SIG.tail);
     if (u.pi >= u.path.length) { if (bt.rail && u.rev) return trainAside(u); u.path = null; u.vel = 0; u.drive = 0; return true; }
     return false;
   }
@@ -4991,6 +4991,7 @@ function completeBuilding(b) {
   if (def.ramp) { completeRamp(b); return; }
   if (def.earthwork) { completeEarthwork(b); return; }
   b.built = true;
+  if (def.station) stationRail(b); // (track on two sides of it now runs through it: railThru)
   delete b.kitT; // (a Catcher kit: assembled)
   if (def.ropeway && !b.link) ropewayAcross(b);
   if (def.viaduct && !b.link) viaductAcross(b);
@@ -21725,7 +21726,7 @@ function pipeUp(owner, tiles) {
 /** Is train u on the track (or parked in a station beside it)? */
 function onTrack(u) {
   if (u.inside) { const b = getE(u.inside); return !!(b && BDEFS[b.type].station && railPlatforms(b.x, b.y).length); }
-  return !!S.rail[tIdx(Math.floor(u.x), Math.floor(u.y))];
+  return railOn(tIdx(Math.floor(u.x), Math.floor(u.y)));
 }
 
 /** The stretches of track a Freight Train can depart on. */
@@ -21735,7 +21736,7 @@ function trainComps(u) {
     return h && BDEFS[h.type].station ? railComps(h) : [];
   }
   const t = tIdx(Math.floor(u.x), Math.floor(u.y));
-  return S.rail[t] ? [railNet().comp[t]] : [];
+  return railOn(t) ? [railNet().comp[t]] : [];
 }
 
 /** Can train u get to building b along the track? */
@@ -22513,8 +22514,8 @@ function assaultCut(T) {
   if (goal >= 0 && assaultGo(T, goal % S.W, (goal / S.W) | 0)) return true;
   if (t.ph !== 'run') { assaultEnd(T, 'stranded'); return false; }
   const p = T.path || [];
-  let prev = S.rail[here] ? here : -1, k = T.pi || 0;
-  for (; k < p.length; k++) { if (!S.rail[p[k]] || (prev >= 0 && prev !== p[k] && !railNbrs(prev).includes(p[k]))) break; prev = p[k]; }
+  let prev = railOn(here) ? here : -1, k = T.pi || 0;
+  for (; k < p.length; k++) { if (!railOn(p[k]) || (prev >= 0 && prev !== p[k] && !railNbrs(prev).includes(p[k]))) break; prev = p[k]; }
   t.cut = 1;
   if (k > (T.pi || 0) && T.path) { T.path = p.slice(0, k); T.trackVer = S.railVer || 0; T.goal = p[k - 1]; return true; }
   T.path = null; t.ph = 'drop';
@@ -23389,7 +23390,7 @@ function railTick() {
     if (!u.resv) continue;
     if (!u.path || u.pi >= u.path.length) { u.resv = null; continue; }
     const ahead = new Set(u.path.slice(u.pi, u.pi + 60)), h = botTile(u);
-    u.resv = u.resv.filter((t) => ahead.has(t) && (u.inside || t !== h) && S.rail[t]);
+    u.resv = u.resv.filter((t) => ahead.has(t) && (u.inside || t !== h) && railOn(t));
     if (!u.resv.length) u.resv = null;
   }
   if (!any) { if (RS.used.length) railScan(); return; }
@@ -23522,10 +23523,10 @@ function railJams() {
   }
 }
 
-/** Train y's own built Rail Station beside track tile t (not a Trade Terminal), or null. */
+/** Train y's own built Rail Station beside track tile t, or the one the track runs through there (not a Trade Terminal), or null. */
 function ownStationBy(t, owner) {
   const i = t % S.W, j = (t / S.W) | 0;
-  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+  for (const [di, dj] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
     const b = getE(S.bAt[tIdx(i + di, j + dj)]);
     if (b && !b.dead && b.built && b.owner === owner && BDEFS[b.type].station && !BDEFS[b.type].terminal) return b;
@@ -23539,7 +23540,7 @@ function ownStationBy(t, owner) {
  */
 function railRefuge(y, x) {
   const h = botTile(y);
-  if (!S.rail[h]) return null;
+  if (!railOn(h)) return null;
   const B = railBlocks(), R = railState(), avoid = new Set(), wall = new Set();
   if (x.path) for (let k = x.pi; k < x.path.length && k < x.pi + 160; k++) avoid.add(x.path[k]);
   if (!x.inside) for (const t of [botTile(x)].concat(x.rtail || [])) { avoid.add(t); wall.add(t); }

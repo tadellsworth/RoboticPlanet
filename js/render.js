@@ -1485,7 +1485,7 @@ function paintTile(ctx, i, j, other, blend) {
     else if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t);
     drawRail(ctx, i, j, x, y, t);
     if (!S.road[t] && terr === T_ROCK) drawRailTunnel(ctx, i, j, x, y, t, true);
-  }
+  } else if (S.bAt[t] && typeof railThru === 'function' && railThru(t)) drawRail(ctx, i, j, x, y, t); // (the track through a Rail Station, under it: stationThru draws where it goes in)
   // The oil seeps' puddles (js/seep.js): a seep is one puddle of crude across its tiles, reaching a little onto the open
   // ground beside them; the puddle is the whole of an oil tile's look (no resource art on it).
   drawSeepTile(ctx, i, j, x, y, t, false);
@@ -4172,6 +4172,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (icbm && icbm.up > 0) drawSiloIcbm(ctx, b, cx, cy, s, icbm.up, icbm.m);
     if (icbm && icbm.m && !R.inMap) drawNukeSiloAlarm(ctx, b, cx, cy, s, icbm.m);
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
+    if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');
@@ -4372,6 +4373,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       ctx.beginPath(); ctx.moveTo(cx - 11 * u, cy - 4 * u); ctx.lineTo(cx - 11 * u, cy + 9 * u); ctx.moveTo(cx + 11 * u, cy - 4 * u); ctx.lineTo(cx + 11 * u, cy + 9 * u); ctx.stroke();
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(cx + 3 * u, cy + 2 * u, 7 * u, 2 * u);
+      if (b) stationThru(ctx, b, cx, cy, s);
       break;
     }
     case 'crawlerbase': { drawCrawler(ctx, b && b.face !== undefined ? b.face : -Math.PI / 2, cx, cy, s, owner, true, 0, working, b); break; }
@@ -4835,6 +4837,43 @@ function viaductJoins(ctx, b, cx, cy, s) {
     const ww = best.w * k + (layer === 'edge' ? 4 * k : 0);
     ctx.fillStyle = best[layer];
     ctx.fillRect(cx - ww / 2, cy - ww / 2, ww, ww);
+  }
+}
+
+/**
+ * Track through a Rail Station (railThru, world.js): drawn over the station's image, the track coming in from each side
+ * it joins, a short way into the building, to a dark doorway in its wall where the line runs on under the shed (the
+ * whole track is drawn on the ground beneath it too). Graded for the time of day like the ground; at night the
+ * doorways glow with the shed's lamps. So a glance shows which stations the line runs through.
+ */
+const THRU_IN = 0.24; // (how far the track shows into the station's tile, in tiles, before its doorway)
+function stationThru(ctx, b, cx, cy, s) {
+  if (!b.built || typeof railThru !== 'function') return;
+  const t = tIdx(b.x, b.y);
+  if (!railThru(t)) return;
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([di, dj]) => inMap(b.x + di, b.y + dj) && railStep(t, tIdx(b.x + di, b.y + dj)));
+  if (!sides.length) return;
+  const night = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null, lit = night ? night.lights || 0 : 0;
+  // A colour as the time of day lights it (the ground's grade, todGrade's out = in × mul + add).
+  const tone = (r, g, bl, a = 1) => {
+    const m = night ? night.mul : [1, 1, 1], ad = night ? night.add : [0, 0, 0], c = (v, k) => Math.round(Math.max(0, Math.min(255, v * m[k] + ad[k] * 255)));
+    return `rgba(${c(r, 0)},${c(g, 1)},${c(bl, 2)},${a})`;
+  };
+  for (const [di, dj] of sides) {
+    // In the station's frame: along = into the station from its edge on this side, across = sideways.
+    const ex = cx + di * s / 2, ey = cy + dj * s / 2, ax = -di, ay = -dj, px = -dj, py = di;
+    const at = (f, o) => [ex + ax * f * s + px * o * s, ey + ay * f * s + py * o * s];
+    const band = (o, wide, f0, f1, col) => {
+      const [x0, y0] = at(f0, o - wide / 2), [x1, y1] = at(f1, o + wide / 2);
+      ctx.fillStyle = col; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    };
+    band(0, 0.44, 0, THRU_IN, tone(38, 44, 52, 0.72)); // (the bed)
+    for (let k = 0; k < 3; k++) band(0, 0.5, 0.03 + k * 0.075, 0.06 + k * 0.075, tone(24, 28, 33, 0.9)); // (sleepers)
+    for (const o of [-0.18, 0.18]) { band(o, 0.07, 0, THRU_IN, tone(11, 13, 16, 0.95)); band(o, 0.035, 0, THRU_IN, tone(185, 196, 204)); } // (the rails)
+    // The doorway: a dark mouth across the track where it goes in, under a lintel; lit from inside at night.
+    band(0, 0.5, THRU_IN, THRU_IN + 0.05, 'rgba(8,10,14,0.85)');
+    if (lit > 0.05) band(0, 0.36, THRU_IN + 0.01, THRU_IN + 0.04, `rgba(255,207,122,${(0.8 * lit).toFixed(3)})`);
+    band(0, 0.56, THRU_IN - 0.02, THRU_IN, tone(90, 96, 106));
   }
 }
 

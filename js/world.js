@@ -4748,7 +4748,7 @@ function addBuilding(owner, type, x, y, built) {
   S.byId.set(b.id, b);
   S.bAt[tIdx(x, y)] = b.id;
   clearDecor(tIdx(x, y));
-  if (def.station) S.sigVer = (S.sigVer || 0) + 1; // (the track beside it: platforms, sections of their own: railBlocks)
+  if (def.station) { S.sigVer = (S.sigVer || 0) + 1; if (built) stationRail(b); } // (the track beside it: platforms, sections of their own: railBlocks; through it: railThru)
   if (def.long) { b.mdAxis = 'ew'; longClaim(b); } // (a Mass Driver: two tiles, see longTile)
   if (def.foot) footClaim(b); // (a megastructure: a square of tiles, see footTiles)
   if (type === 'outpost' || type === 'keep' || type === 'gate' || type === 'ropeway' || type === 'viaduct') outpostRoads(x, y); // roads run through it
@@ -6968,7 +6968,7 @@ function destroyBuilding(b, burn, quiet) {
   // A rival AI doesn't build again for five minutes within four tiles of where a building or site of its own was
   // destroyed by force (P.avoid, see aiSearchSpot): it used to put the next one up in the same crater.
   if (burn && b.owner >= 0 && S.players[b.owner] && S.players[b.owner].ai) (S.players[b.owner].avoid = S.players[b.owner].avoid || []).push({ x: b.x, y: b.y, until: S.time + 300, r2: 16 });
-  if (BDEFS[b.type].station) S.sigVer = (S.sigVer || 0) + 1; // (its platforms are plain track again: railBlocks)
+  if (BDEFS[b.type].station) { S.sigVer = (S.sigVer || 0) + 1; if (b.built) stationRail(b); } // (its platforms are plain track again: railBlocks; none runs through it: railThru)
   b.dead = true;
   S.byId.delete(b.id);
   S.bAt[tIdx(b.x, b.y)] = 0;
@@ -7939,7 +7939,49 @@ function railPlatforms(i, j) {
  * Can two neighbouring track tiles join? On one level, or one level up or down over a Ramp (a
  * natural slope or one built in Paths), like a road; rail bridges join any level.
  */
-function railStep(a, b) { return S.rail[a] && S.rail[b] && (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || canStep(a, b)) && !railBeside(a, b); }
+function railStep(a, b) {
+  const ra = S.rail[a], rb = S.rail[b];
+  if (ra && rb) return railLevel(a, b) && !railBeside(a, b);
+  return !!(ra ? railThru(b) : rb && railThru(a)) && railLevel(a, b); // (into a Rail Station the track runs through: railThru)
+}
+/** Could track on neighbouring tiles a and b join by their levels? One level, a Ramp's step, or a bridge or tunnel. */
+function railLevel(a, b) { return S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || canStep(a, b); }
+
+/*
+ * Track through a Rail Station (as a road runs through an Outpost): a built Rail Station (not a Trade Terminal) with
+ * track joining it on two or more of its four sides has the track run on across its own tile, joining them. Trains
+ * route across it like any tile of track (a section of its own between its platforms, railBlocks), and one bound for
+ * the station stops on a platform beside it as ever. No track is laid on the station's tile itself (S.rail stays 0
+ * there: nothing to pay for, take up or save): it follows from the track and the station, so older saves join too.
+ * Kept until the track changes (railVer: a station built or gone bumps it, stationRail).
+ */
+const _thru = { of: null, ver: -1, set: null };
+function railThruSet() {
+  if (_thru.of === S && _thru.ver === (S.railVer || 0) && _thru.set) return _thru.set;
+  const set = new Set(), W = S.W;
+  if (S.rail) for (const b of S.buildings) {
+    if (b.dead || !b.built || !BDEFS[b.type].station || BDEFS[b.type].terminal) continue;
+    const t = b.y * W + b.x;
+    let n = 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!inMap(b.x + di, b.y + dj)) continue;
+      const u = tIdx(b.x + di, b.y + dj);
+      if (S.rail[u] && railLevel(t, u)) n++;
+    }
+    if (n >= 2) set.add(t);
+  }
+  Object.assign(_thru, { of: S, ver: S.railVer || 0, set });
+  return set;
+}
+/** Is tile t a Rail Station the track runs through (see railThruSet)? */
+function railThru(t) { return S.bAt[t] > 0 && !!S.rail && railThruSet().has(t); }
+/** Is tile t track for a train: laid track, or a Rail Station the track runs through? */
+function railOn(t) { return !!(S.rail && (S.rail[t] || railThru(t))); }
+/** A Rail Station was built or is gone: the track beside it may now run through it (or no longer): routes and sections change. */
+function stationRail(b) {
+  S.railVer = (S.railVer || 0) + 1;
+  for (const [di, dj] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj)) markDirty(b.x + di, b.y + dj);
+}
 
 /** Is there track on tile (i, j)? (Off the map: no.) */
 function railAt(i, j) { return i >= 0 && j >= 0 && i < S.W && j < S.H && !!S.rail[j * S.W + i]; }
@@ -8021,7 +8063,7 @@ function railNet() {
   let next = 0;
   const q = [];
   for (let t = 0; t < N; t++) {
-    if (!S.rail[t] || comp[t] >= 0) continue;
+    if (!railOn(t) || comp[t] >= 0) continue;
     comp[t] = next; q.length = 0; q.push(t);
     while (q.length) {
       const a = q.pop();
@@ -8063,7 +8105,7 @@ function railBlocks() {
   if (_rblk.of === S && _rblk.key === key && _rblk.blk && _rblk.blk.length === N) return _rblk;
   const blk = new Int32Array(N).fill(-1), seg = new Int32Array(N).fill(-1), pos = new Int32Array(N), junc = new Uint8Array(N), plat = new Uint8Array(N);
   const tiles = [], segLen = [], nb = new Map();
-  for (let t = 0; t < N; t++) if (S.rail[t]) tiles.push(t);
+  for (let t = 0; t < N; t++) if (railOn(t)) tiles.push(t);
   for (const t of tiles) { const n = railNbrs(t); nb.set(t, n); if (n.length >= 3) junc[t] = 1; }
   for (const b of S.buildings) if (!b.dead && BDEFS[b.type].station) for (const t of railPlatforms(b.x, b.y)) plat[t] = 1;
   let nBlk = 0, nSeg = 0;
@@ -8202,7 +8244,7 @@ function railRoute(u, x, y, arrivalComps, danger = dangerMap(u.owner)) {
   const W = S.W, N = W * S.H, net = railNet().comp;
   let starts = [];
   if (u.inside) { const b = getE(u.inside); if (b) starts = railPlatforms(b.x, b.y); }
-  else { const t = tIdx(Math.floor(u.x), Math.floor(u.y)); if (S.rail[t]) starts = [t]; }
+  else { const t = tIdx(Math.floor(u.x), Math.floor(u.y)); if (railOn(t)) starts = [t]; }
   if (u.inside && danger) starts = starts.filter((t) => !(danger[t] & 1));
   if (!starts.length) return null;
   const g = tIdx(x, y), goals = (S.bAt[g] ? railPlatforms(x, y) : S.rail[g] ? [g] : [])

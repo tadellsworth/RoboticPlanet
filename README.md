@@ -2800,6 +2800,21 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     line dragged beside a line runs on its own and joins it only at its two ends (a passing loop; long, double track).
     A line running into a double track still crosses both; a one-tile gap in one line makes a crossover at each end of
     the gap. A pure rule of the layout (nothing saved): older saves follow it. `setRail` repaints two tiles round.
+  - *Track through a station* (Dec 7 2026, the owner's ask; `railThru`, `railThruSet`, `railOn`, `stationRail` in
+    `js/world.js`), as a road runs through an Outpost: a built Rail Station (not a Trade Terminal) with track joining
+    it (by level: `railLevel`) on two or more of its four sides has the track run across its own tile. `railStep` joins
+    a track tile to such a station's tile (never station to station, and `railBeside` never applies there), so
+    `railNbrs`, `railNet`, `railBlocks` (the tile is a section of its own between its platforms), `railRoute` and the
+    train code (`onTrack`, `trainComps`, `trainRouteCheck`, `railRefuge`, `ownStationBy`: a train giving way can wait
+    in it, `assaultCut`) treat it as track (`railOn`). Platforms are still the track beside a station
+    (`railPlatforms`): trains bound for it stop there, and leave from there. Nothing is stored: `S.rail` stays 0 on the
+    station's tile (no cost, no take-up, no Signal there; robots on foot never stand on it), the set is worked out from
+    the track and the stations (cached on `railVer`, which a station finished or lost now bumps, `stationRail`), so it
+    needs no save field or hash entry and older saves join on load (the owner's Long haul save: three idle trains back
+    at work, its home station 7 → 20 goods a minute). Drawing: the ground under the station gets its track piece, and
+    `stationThru` (js/render.js) draws the track coming in from each joined side over the station's image to a dark
+    doorway, graded for the time of day, the doorway lit at night. The rival's line planning (`pathRoute`) still ends
+    its track beside stations. Test: `node tools/rail-through-test.js` (`RAIL_SAVE=<save.json>` adds the owner's save).
   - *Sections.* `railBlocks` (cached on `S.railVer` and `S.sigVer`, which goes up when a Signal or a Rail Station comes
     or goes) cuts the track into segments at junctions (a tile with 3+ ways: a section of its own) and each segment into
     sections at station platforms (each a section) and Signals (`S.sig`, tile → owner; a section starts there). One train
@@ -5421,7 +5436,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   for its last `WARBOT_SPREAD` tiles; off-road tiles cost `WARBOT_OFFROAD` times more when it plans a route, so squads
   keep to the roads. Other traffic still never queues behind a warbot.
 - **Rail Stations** can go up before any track: a rail drag over your own station skips its tile, so dragging from one
-  station to another lays track that ends beside each. Or **Lay track to…** (T) on a station's panel, then click the other
+  station to another lays track that ends beside each. Dragged on across a station, the track on its two sides runs
+  through it (see *Track through a station*). Or **Lay track to…** (T) on a station's panel, then click the other
   station: the best route between them is planned (see Route to).
 - **Cut off** (`cutOff`, `crumble`): a finished building whose ground a rival's ring takes stops working (nothing is
   hauled to it, its worker leaves) and loses `armor / CUT_CRUMBLE` (90 s) a second until it's lost (`dropLoot`); it

@@ -1198,6 +1198,17 @@ tinted a colour of its own (junction tiles white) so the player sees where one e
 - If drawn as art later: rail-signal (post and head, lamps dark, track running left to right below it),
   rail-signal-red and rail-signal-green (only the lit lamp and its glow), the Signal piece's post with a white band.
 
+**Track through a Rail Station** (drawn in code: `stationThru` in `js/render.js`; no art needed). A built station with
+track on two or more sides has the line run through it (`railThru`). Its tile gets the track piece on the ground under
+the station's image (straight, curve or tee, as the track joins it), and over the image, from each side the track comes
+in, a short track bed (sleepers and two steel rails) runs a quarter of a tile into the building to a dark doorway
+with a grey lintel on its outer edge: the line goes on under the shed. Its colours are graded for the time of day as
+the ground is (the same multiply and add), and at dusk and night each doorway glows warm amber (`#ffcf7a`, by the
+night lights). Neighbouring
+track pieces turn toward the station by themselves (their pieces join it), so a line through a station reads as one.
+- If drawn as art later: `station-thru-<n|e|s|w>` overlays (a doorway in the station's wall on that side with the track
+  running in, transparent elsewhere, 512×512 on the station's camera) and `-night` versions with the doorway lit.
+
 **Bridges** (tiles: the bridge kit)
 ```
 BRIDGES, 256x256 tiles, transparent wherever there is no bridge, seen straight down, lit from the top-left. A

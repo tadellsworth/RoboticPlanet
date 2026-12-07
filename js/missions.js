@@ -1076,7 +1076,7 @@ const MISSIONS = [
     brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker at the far one, refit a train as a Streamliner, run them all from the Trains panel and send an armored train on an assault run.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
-      'Put a <b>Rail Station</b> at each end and lay track between them.',
+      'Put a <b>Rail Station</b> at each end and lay track between them. Track on two sides of a station runs on through it.',
       'Buildings touching a station load and unload by conveyor; a far station stocks itself.',
       'Track bridges water, tunnels rock and Ramps low cliffs. In war, a train can be armored.',
       '<b>One train to a section:</b> lay a <b>passing loop</b> beside the line so trains can pass. Where a road crosses, a <b>level crossing</b> stops traffic for trains.',
@@ -1171,6 +1171,11 @@ const MISSIONS = [
         count: (P, S) => ownTiles((t) => S.rail[t] && [1, -1, S.W, -S.W].some((d) => { const u = t + d; return u >= 0 && u < S.W * S.H && Math.abs((u % S.W) - (t % S.W)) <= 1 && S.rail[u] && railBeside(t, u); })) / 2,
         hint: '<b>Paths</b> → <b>Rail</b> (<kbd>N</kbd>): drag track beside your line, <b>Build</b>. Trains pass there. <b>Signals</b> (<kbd>⇧N</kbd>) shows sections.',
         ui: "#btn-road, #banner-seg [data-v='rail'], #banner-seg [data-v='signal'], #banner-ok" },
+      // (Dec 7 2026, the owner's ask: track runs through a Rail Station with track on two sides of it, railThru.)
+      { kind: 'rail', n: 1, text: 'Run your track through a Rail Station', at: 'station',
+        count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.built && b.type === 'station' && railThru(tIdx(b.x, b.y))) ? 1 : 0),
+        hint: '<b>Paths</b> → <b>Rail</b> (<kbd>N</kbd>): drag track on across a station, <b>Build</b>. Trains run through it.',
+        ui: "#btn-road, #banner-seg [data-v='rail'], #banner-ok" },
       { kind: 'rail', n: 1, text: 'Make a level crossing', at: 'station',
         count: (P, S) => ownTiles((t) => S.rail[t] && S.road[t]),
         hint: '<b>Paths</b> → <b>Roads</b> (<kbd>R</kbd>): drag a road across your track, <b>Build</b>. Red while a train comes: robots wait.',
