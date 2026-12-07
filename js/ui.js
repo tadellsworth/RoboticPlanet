@@ -2989,6 +2989,7 @@ function renderKeys() {
     section('Selection and control groups', [
       ...map('selection'),
       [['Shift + drag'], 'Add warbots to selection'],
+      [['Shift + right-click'], 'Queue an order for the selected warbots: attack this, then that, then go there'],
       [['Ctrl/Cmd/Shift+1–9'], 'Save selected warbots or the open building'],
       [['1–9'], 'Recall a group or building; twice to center'],
       [['Alt/⌥+1–6'], 'Select Army Group 1–6; twice to go to it'],
@@ -3208,7 +3209,7 @@ function initSelBar() {
   $('selbar').innerHTML = `<div class="sel-top"><div class="sel-text"><b id="sel-title"></b> <span id="sel-notes"></span></div>
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
-    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Esc clears.</span>
+    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Shift+right-click queues orders one after another. Esc clears.</span>
     <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
@@ -3268,7 +3269,9 @@ function selStatus(units) {
   const n = {};
   for (const u of units) { const a = botActivity(u).replace(/ \((stationed at|belongs to)[^)]*\)$/, ''); n[a] = (n[a] || 0) + 1; }
   const top = Object.keys(n).sort((a, b) => n[b] - n[a]);
-  return units.length === 1 ? top[0] : top.slice(0, 2).map((a) => `${n[a]} × ${a}`).join(' · ') + (top.length > 2 ? ' · …' : '');
+  const q = units.filter((u) => u.oq && u.oq.length > 1), steps = q.length ? Math.max(...q.map((u) => u.oq.length - 1)) : 0; // (Shift-queued orders still to come)
+  const more = q.length ? ` · ${units.length === 1 ? '' : `${q.length} with `}${steps} more order${steps > 1 ? 's' : ''} queued` : '';
+  return (units.length === 1 ? top[0] : top.slice(0, 2).map((a) => `${n[a]} × ${a}`).join(' · ') + (top.length > 2 ? ' · …' : '')) + more;
 }
 
 /** Your warbot or Howitzer out in the open nearest a tap, within a fingertip of it however far the map is zoomed out; or null. */
@@ -3593,6 +3596,7 @@ function onMapCommand(i, j, wx, wy, done) {
   // (The Void Fleet: your own Flagship's hull: Gunships join its wing, Line Ships escort it: spaceCommand)
   const myF = !foe && !b && S.vf && flagshipOf(ME), onF = myF && capAtTap(myF, wx, wy) >= 0 ? myF : null;
   const spec = foe ? { foe: foe.id } : b ? { b: b.id } : onF ? { flag: onF.id, i, j } : ew ? { i, j, ew: 1 } : { i, j };
+  if (INPUT.shift && !onTouch()) spec.queue = 1; // (Shift+right-click: added to the warbots' order queues: orderQueue)
   const theirs = !!b && foes(b.owner, ME), mine = !!b && b.owner === ME, bName = b ? BDEFS[b.type].name : '', foeName = foe ? BOTS[foe.type].name : '';
   const rx = (b ? b.x : i) + 0.5, ry = (b ? b.y : j) + 0.5;
   act('command', [UI.sel.slice(), spec], (r) => {
@@ -3613,6 +3617,16 @@ function onMapCommand(i, j, wx, wy, done) {
       return;
     }
     if (r.kind === 'none') { sfx('error'); toast(where, 'warn'); return; }
+    if (r.kind === 'queue') { // (Shift+right-click: a step added to their order queues)
+      if (!r.n && !r.nr) { sfx('error'); toast(r.full ? `Their order queues are full (${ORDER_QUEUE.max} steps), or end in a garrison or Repair Station.` : 'None of them can take that: they need Ammo and a way there.', 'warn'); return; }
+      sfx('order');
+      addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#7dffa0' });
+      const word = r.step === 'a' ? `attack the ${bName}` : r.step === 'h' ? `go after the rival's ${foeName}` : r.step === 'g' ? `go into the ${bName}` : r.step === 'r' ? 'go to the Repair Station' : 'move there';
+      toast(!r.n ? `${r.nr} Howitzer${r.nr > 1 ? 's' : ''} on the move (Howitzers take each order at once).` : r.nq ? `Queued: ${r.nq} warbot${r.nq > 1 ? 's' : ''} will ${word} next.${r.n > r.nq ? ` ${r.n - r.nq} more on it now.` : ''}${r.full ? ` ${r.full} with a full queue left out.` : ''}` : `${r.n} warbot${r.n > 1 ? 's' : ''} on it now: Shift+right-click again to add the next step.`, 'info');
+      if (done) done();
+      refreshSelection();
+      return;
+    }
     if (r.kind === 'ewshoot') {
       if (!r.n) { sfx('error'); toast(r.blocked ? 'None of them can get within reach of it.' : 'None of the selected warbots have Ammo: they reload in a garrison first.', 'warn'); return; }
       sfx('order'); addFx('ring', rx, ry, { color: '#ff5a6e' });

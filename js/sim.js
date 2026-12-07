@@ -62,6 +62,7 @@ function simStep(dt) {
   if (S.blowing > 0) updateBlasts();
   if (S.tick % 30 === 15) cleanRallies();
   if (S.tick % 10 === 4 && S.rallies.length) followRallies();
+  if (S.tick % 10 === 2) queueTick(); // (Shift-queued orders: the next step when one is done)
   if (S.tick % 10 === 7 && S.agroups && S.agroups.length) agTick(); // (Army Groups: their standing orders)
   if (S.tick % 10 === 3 && S.rides && S.rides.length) rideTick(); // (Troop Carriers on a ride: boarding, danger, letting out)
   if (S.tick % 10 === 5 && S.trides && S.trides.length) trideTick(); // (Troop Cars on a ride: TRAIN_CARS)
@@ -12664,6 +12665,7 @@ function readyForOrder(u) {
   if (u.asr) assaultLeave(u); // (nor an assault run's: ASSAULT)
   if (u.ferryWait && !u.ferryWait.ferry) u.ferryWait = null;
   u.failGoal = -1; u.failUntil = 0;
+  delete u.oq; // (a new order: any Shift-queued steps are dropped; queueTick keeps them when it's the queue's own next step)
   // Finish an active Ropeway ride before taking the new route.
   u.path = ropeEnd === null ? null : [ropeEnd];
   u.pi = 0; u.goal = -1;
@@ -12769,6 +12771,107 @@ function orderStation(owner, ids, to, result) {
   if (result) result.blocked = blocked;
   rideHome(owner, going); // (a far garrison: by train or Troop Carrier if that's quicker)
   return sent;
+}
+
+/* ------------------------------------------------------------------ Shift-queued orders (a waypoint queue) */
+/*
+ * Shift+right-click with warbots selected adds a step to each one's queue, u.oq, instead of replacing its order (the
+ * owner's ask, Dec 7 2026: "attack this then this then go here"). A step is ['m', i, j] (move to ground), ['a', id]
+ * (attack a building), ['h', id] (go after a robot), ['g', id] (station in a garrison) or ['r', id] (to a Repair
+ * Station); the first is the one under way, given by the same order a plain right-click gives (orderMove with farRide,
+ * orderAttack, orderHunt, orderStation, orderRepair), so marching, rides and the rest work for each step. An attack or
+ * hunt is done when its target is gone (or taken), a move when the robot is within ORDER_QUEUE.near tiles of the spot;
+ * any step is done if the robot stops doing it (no task, out in the open). A garrison or Repair Station ends a queue.
+ * Any other order (a plain right-click, C, an Army Group's Back to order...) drops the queue (readyForOrder).
+ */
+/** The queue step a right-click's spec (ORDERS.command) makes for player p, or null if it makes none. */
+function oqStep(p, s) {
+  if (s.foe) { const e = getE(s.foe); return e && !e.dead && BOTS[e.type] && foes(e.owner, p) ? ['h', e.id] : null; }
+  if (s.b) {
+    const b = getE(s.b);
+    if (!b || b.dead || !BDEFS[b.type]) return null;
+    if (foes(b.owner, p)) return calmShield(b) ? null : ['a', b.id];
+    if (b.owner === p && b.built && BDEFS[b.type].repair) return ['r', b.id];
+    if (b.owner === p && b.built && BDEFS[b.type].mil) return ['g', b.id];
+    return null;
+  }
+  return Number.isInteger(s.i) && Number.isInteger(s.j) && inMap(s.i, s.j) && walkable(tIdx(s.i, s.j)) ? ['m', s.i, s.j] : null;
+}
+/** A garrison or Repair Station step ends a queue. */
+function oqLast(st) { return st[0] === 'g' || st[0] === 'r'; }
+/** What warbot u is doing now, as a queue step, so Shift adds after it (or null: the new step starts at once). */
+function oqNow(u) {
+  const t = u.task;
+  if (!t || u.inside) return null;
+  if (t.type === 'attack') { const b = getE(t.target); return b && !b.dead && foes(b.owner, u.owner) ? ['a', b.id] : null; }
+  const h = t.type === 'hold' ? t : t.type === 'carry' && t.keep && t.keep.type === 'hold' ? t.keep : null, r = h ? rallyById(h.rally) : null;
+  if (!r || r.grp || r.raid || r.safe) return null; // (an Army Group's flag: the queue starts now)
+  if (r.follow) { const e = getE(r.follow); return e && !e.dead && foes(e.owner, u.owner) ? ['h', e.id] : null; }
+  if (r.target) { const b = getE(r.target); return b && !b.dead && foes(b.owner, u.owner) ? ['a', b.id] : null; }
+  return dist2(u.x, u.y, r.x, r.y) > sq(ORDER_QUEUE.near) ? ['m', Math.floor(r.x), Math.floor(r.y)] : null;
+}
+/** Give warbots `us` step st now (the order a right-click gives). Those that took it. (Their queues are the caller's to put back.) */
+function oqGive(p, us, st) {
+  const ids = us.map((u) => u.id), was = us.map((u) => u.task), e = st[0] === 'm' ? null : getE(st[1]);
+  if (st[0] === 'm') orderMove(p, ids, st[1], st[2]);
+  else if (!e || e.dead) return [];
+  else if (st[0] === 'a') orderAttack(p, ids, e);
+  else if (st[0] === 'h') orderHunt(p, ids, e);
+  else if (st[0] === 'g') orderStation(p, ids, e);
+  else if (st[0] === 'r') orderRepair(p, ids, e);
+  const took = us.filter((u, k) => u.task !== was[k]);
+  if (st[0] === 'm' && took.length) farRide(p, took, st[1], st[2]); // (far off: by train or Troop Carrier if that's quicker)
+  return took;
+}
+/** Is warbot u's step st done? */
+function oqDone(u, st) {
+  if (!u.task && !u.inside) return true; // (it stopped: gave up, or its order ran out some other way)
+  if (st[0] === 'a' || st[0] === 'h') { const e = getE(st[1]); return !e || e.dead || !foes(e.owner, u.owner); }
+  if (st[0] === 'm') return !u.inside && !(u.task && u.task.type === 'carry') && dist2(u.x, u.y, st[1] + 0.5, st[2] + 0.5) <= sq(ORDER_QUEUE.near);
+  return true;
+}
+/** Start warbot u on the first step of queue q it can take (skipping any it can't: no route, no Ammo, target gone). */
+function oqNext(u, q) {
+  while (q.length) {
+    if (oqGive(u.owner, [u], q[0]).length) { if (!oqLast(q[0])) u.oq = q; return true; }
+    q.shift();
+  }
+  return false;
+}
+/** Every third of a second: each warbot with a queue whose step is done goes on to the next. */
+function queueTick() {
+  for (const u of S.bots) {
+    if (!u.oq) continue;
+    const t = u.task && u.task.type;
+    if (u.dead || !isArmy(u) || !u.oq.length || recycling(u) || t === 'scorch' || t === 'ewshoot' || t === 'board') { delete u.oq; continue; } // (taken off for another job)
+    if (u.dropping || u.ferryWait || u.trr || u.asr || u.retreat) continue; // (on a ride, or pulling back: later)
+    const h = u.inside ? getE(u.inside) : null;
+    if (h && BDEFS[h.type] && BDEFS[h.type].repair) continue; // (being mended: it goes on after)
+    if (!oqDone(u, u.oq[0])) { if (h && !u.task) delete u.oq; continue; } // (gone home and stayed: the queue is given up)
+    const q = u.oq.slice(1);
+    delete u.oq;
+    if (q.length) oqNext(u, q);
+  }
+}
+/**
+ * Shift+right-click (ORDERS.command with spec.queue): army robots `us` of player p add step st after what they're
+ * doing (oqNow) or their queue; one doing nothing takes it at once. { n: how many took it, nq: of those, how many
+ * queued it, full: how many couldn't (a queue full, or ending in a garrison) }.
+ */
+function orderQueue(p, us, st) {
+  const out = { n: 0, nq: 0, full: 0 }, now = [];
+  for (const u of us) {
+    let q = u.oq && u.oq.length ? u.oq : null;
+    if (!q) { const c = oqNow(u); if (c) q = [c]; }
+    if (!q) { now.push(u); continue; }
+    if (q.length >= ORDER_QUEUE.max || oqLast(q[q.length - 1])) { out.full++; continue; }
+    q.push(st.slice());
+    u.oq = q;
+    out.n++; out.nq++;
+  }
+  // Those doing nothing to finish first go at once, together (marching as one, as a right-click sends them).
+  for (const u of oqGive(p, now, st)) { if (!oqLast(st)) u.oq = [st.slice()]; out.n++; }
+  return out;
 }
 
 /** Every warbot `owner` could send out: those in the field, and all but one in each garrison. */
@@ -26408,6 +26511,7 @@ function hashState() {
     if (u.task?.back) num(u.task.back); // (the charge a Worker out at a job needs to walk back: walkPick)
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
+    if (u.oq) { int(-90); for (const st of u.oq) { str(st[0]); int(st[1]); int(st[2] ?? -1); } } // (Shift-queued orders: queueTick)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
     if (u.tcr) { int(-84); int(u.tcr); } // (a Worker on a Troop Carrier's ride)

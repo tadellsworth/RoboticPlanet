@@ -3632,6 +3632,28 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   online, two more per jammer, and a Bunker right beside each that skips the queue), and sends attacks, marches,
   bombers and missiles at the forts holding a rival's Uplinks (`holdsUplink`), even ahead of a crushed rival's
   Command Base, jamming them while that rival's clock runs (`aiJamUplink`).
+- **Queued orders (Shift+right-click; the owner's ask, Dec 7 2026: "attack this then this then go here"):** order
+  `command` with `spec.queue` (`orderQueue` in `js/sim.js`) adds a step to each selected army robot's queue `u.oq`
+  instead of replacing its order: `['m', i, j]` move, `['a', id]` attack a building, `['h', id]` hunt a robot, `['g', id]`
+  station in a garrison, `['r', id]` go to a Repair Station (`oqStep` turns the right-click's spec into one; an
+  earthwork, Ferry, Troop Carrier or Flagship click is a plain order). The first step is the one under way: robots doing
+  nothing take a new step at once (together, as a right-click sends them), robots on a plain attack, hunt or move have
+  that turned into the first step (`oqNow`) and the new one comes after. `queueTick` (every 10 ticks) moves each robot on
+  when its step is done (`oqDone`: the target destroyed or no longer a foe's, i.e. captured; within `ORDER_QUEUE.near`
+  (2.5) tiles of a move's spot; or the robot has stopped, no task and out in the open), giving the next step by the same
+  order function a right-click uses (`oqGive`: `orderMove` plus `farRide`, `orderAttack`, `orderHunt`, `orderStation`,
+  `orderRepair`), skipping steps it can't take. It waits while the robot rides (train, Troop Carrier, Ferry), drops or
+  is being mended; it is dropped when the robot is taken for another job (recycling, scorching, an earthwork, boarding),
+  sits in a garrison with no task, or gets any other order (`readyForOrder` deletes `u.oq`; `oqNext` puts it back for
+  the queue's own next step), and a plain `command` drops the queues of every robot it is given. A garrison or Repair
+  Station step ends a queue; at most `ORDER_QUEUE.max` (16) steps, the one under way counted. **Army Groups:** a queue is
+  a direct order like any right-click (`agManual` pauses the group); Back to order (`agJoin`, `readyForOrder`) drops it.
+  Howitzers in the selection take the order at once. The Army panel's Attack and Hold ground draw on garrisons, not the
+  selection, so they don't queue. Lockstep: `u.oq` is in the save (`checkSave` checks every step) and in `hashState`;
+  the rival AI never queues. The selection bar's status counts the orders still queued, and `drawOrderQueues`
+  (`js/render.js`, local only) draws the selected robots' queues: a dashed line from each robot to its step under way and
+  on from step to step, a ring at each (red with a cross: attack or hunt; green: move; white: garrison or Repair
+  Station). Supply Lines has a goal for it (`stats.queued`). Test: `node tools/order-queue-test.js`.
 - **Army orders:** tap **Army**, then a rival building to attack it with warbots or a missile, or open
   ground to send warbots there to hold the area under a rally flag. An Attack on a building no garrison is in reach of
   plants a flag beside it that targets it (`assault` sets `rally.target`): the warbots there shoot it first
@@ -5698,7 +5720,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
 - **Desktop (RTS controls):** on a wide screen the top bar is one row, the tools sit in a small dock and panels open
   on the right (the Build list three cards across in a wider panel from 1600 px wide). Drag a box to select warbots (Shift adds; a box round a garrison takes its spare warbots), right-click
   ground to hold it, a rival building to attack, or your garrison to station them (with a defence's panel open instead,
-  right-click an enemy to aim it there; Shift+right-click, every defence that reaches it). Ctrl/Shift+1–9 saves a control
+  right-click an enemy to aim it there; Shift+right-click, every defence that reaches it). With warbots selected,
+  Shift+right-click queues the order instead (see Queued orders below). Ctrl/Shift+1–9 saves a control
   group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys, the window edge, or right/middle drag; hover for
   tooltips. Clicking the same spot again steps through what's piled there (a Crawler on a Foundry, workers at a site). A
   tall building is picked by its picture too (`buildingUpperAt`: the solid pixels of its art and turning head above its

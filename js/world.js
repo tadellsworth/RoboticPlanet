@@ -7513,6 +7513,10 @@ function checkSave(o) {
   for (const u of o.bots) if (!obj(u) || !ownKey(BOTS, u.type) || !owner(u.owner) || !Number.isFinite(u.x) || !Number.isFinite(u.y) || (u.carry != null && !ownKey(GOOD, u.carry)) || (u.drag && !ownKey(BOTS, u.drag)) ||
     (u.pose != null && !['walk', 'feed', 'spit', 'dig', 'under', 'up', 'slam', 'hurt'].includes(u.pose)) || (u.charge != null && !Number.isFinite(u.charge))) bad();
   for (const u of o.bots) {
+    // (a warbot's Shift-queued orders: up to ORDER_QUEUE.max steps, each a move to a tile or a building or robot by id: queueTick)
+    if (u.oq != null && !(Array.isArray(u.oq) && u.oq.length >= 1 && u.oq.length <= ORDER_QUEUE.max && u.oq.every((st) => Array.isArray(st) &&
+      (st[0] === 'm' ? st.length === 3 && Number.isInteger(st[1]) && Number.isInteger(st[2]) && st[1] >= 0 && st[2] >= 0 && st[1] < o.W && st[2] < o.H
+        : ['a', 'h', 'g', 'r'].includes(st[0]) && st.length === 2 && Number.isSafeInteger(st[1]) && st[1] > 0)))) bad();
     if (u.task?.arterialTiles != null && (!Number.isSafeInteger(u.task.arterialTiles) || u.task.arterialTiles < 0)) bad();
     if (u.idleSince != null && (!Number.isFinite(u.idleSince) || u.idleSince < 0)) bad();
     if (u.base != null && !(Number.isSafeInteger(u.base) && u.base >= 0)) bad(); // (based at a Depot: crewDepots)

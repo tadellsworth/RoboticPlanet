@@ -464,10 +464,11 @@ const ORDERS = {
   /**
    * A right-click with robots selected (ids), on: a Ferry (ferry), a Repair Station (repair), an enemy robot (foe),
    * a building (b), an earthwork to shoot (i, j with ew) or open ground (i, j). Howitzers in the selection shell or drive; the rest hunt, attack, station or
-   * hold the ground. { kind, n, nr } comes back (or { why }).
+   * hold the ground. { kind, n, nr } comes back (or { why }). With spec.queue (Shift+right-click) the warbots add it
+   * to their order queues instead (orderQueue): { kind: 'queue', step, n, nq, full, nr }.
    */
   command(p, ids, spec) {
-    ids = ownIds(p, ids);
+    ids = [...new Set(ownIds(p, ids))];
     const units = ids.map(getE), tasks = units.map((u) => u.task);
     const wasIn = units.map((u) => { const g = u.inside ? getE(u.inside) : null; return g && !g.dead && BDEFS[g.type] && BDEFS[g.type].mil ? g.id : 0; });
     const assigned = (result) => {
@@ -481,6 +482,16 @@ const ORDERS = {
     let s = spec || {};
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
     if (S.space || spaceMap()) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
+    // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
+    // right-click. Anything a queue can't hold (an earthwork, a Ferry, a Troop Carrier...) is a plain right-click.
+    const step = s.queue && !s.ew && !s.ferry && !s.carrier && !s.flag ? oqStep(p, s) : null;
+    if (step) {
+      const army = ids.map(getE).filter((u) => isArmy(u)), rest = ids.filter((id) => !isArmy(getE(id)));
+      const q = orderQueue(p, army, step), r = rest.length ? ORDERS.command(p, rest, { ...s, queue: 0 }) : null;
+      if (q.nq && S.players[p] && S.players[p].stats) S.players[p].stats.queued = (S.players[p].stats.queued || 0) + 1; // (Supply Lines' goal: a step queued after another)
+      return assigned({ kind: 'queue', step: step[0], n: q.n, nq: q.nq, full: q.full, nr: (r && r.nr) || 0 });
+    }
+    for (const u of units) if (u) delete u.oq; // (a plain order: their queues are dropped)
     const out = { kind: '', n: 0, nr: 0 };
     // (Terraforming stage 4: `ew`, an Attack order on the earthwork on tile (i, j): they shoot it till it breaks: orderEwShoot)
     if (s.ew && !s.b && !s.foe && !s.ferry && Number.isInteger(s.i) && Number.isInteger(s.j) && inMap(s.i, s.j) && S.ewK && ewAt(tIdx(s.i, s.j))) {
@@ -551,6 +562,7 @@ const ORDERS = {
     for (const e of Array.isArray(list) ? list : []) {
       const [id, k, a, b, post, auto] = Array.isArray(e) ? e : [], u = ownU(p, id), ids = [id];
       if (!u || !(isArmy(u) || BOTS[u.type].siege)) continue;
+      delete u.oq;
       if (k === 'in') { const g = ownB(p, a); if (g) orderStation(p, ids, g); }
       else if (k === 'attack') { const t = liveB(a); if (t) orderAttack(p, ids, t); }
       else if (k === 'hold') orderMove(p, ids, a | 0, b | 0);

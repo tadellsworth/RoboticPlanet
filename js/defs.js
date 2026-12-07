@@ -1391,6 +1391,9 @@ const TREMOR = { first: 210, gap: [100, 150], dust: 10, rockEvery: 2, warn: 8, r
 const FORD_SLOW = 0.45, FORD_COST = 2.5;
 // Warbots you order somewhere (move, station, call back) march there without stopping to fight, for at most this long (s).
 const MARCH_MAX = 90;
+// Shift+right-click queues orders for warbots (a waypoint queue: ORDERS.command, queueTick): at most this many steps
+// a robot, the one under way counted; a move step is done within `near` tiles of its spot.
+const ORDER_QUEUE = { max: 16, near: 2.5 };
 const HUNT_CHAIN = 7; // (tiles round a hunted robot's death in which a person's hunters take the next enemy robot: huntNext)
 /*
  * Army Groups (sim.js, Army Groups): up to `max` standing armies a player, each with a badge (its number and colour).

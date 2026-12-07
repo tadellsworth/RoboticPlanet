@@ -9154,6 +9154,7 @@ function render(dtReal) {
   drawLoot(ctx, ox, oy, z, inView);
   drawRallies(ctx, ox, oy, z);
   drawAgPlans(ctx, ox, oy, z); // (Army Groups' routes and areas)
+  drawOrderQueues(ctx, ox, oy, z); // (the selected warbots' Shift-queued orders)
   drawMissiles(ctx, ox, oy, z);
   drawLavaBombs(ctx, ox, oy, z);
   if (R.workerView || (typeof wfMapOn === 'function' && wfMapOn())) drawWorkerView(ctx, ox, oy, z); // (and while the Workforce panel is open: js/workforce.js)
@@ -10869,6 +10870,62 @@ function drawRallies(ctx, ox, oy, z) {
     ctx.strokeText(String(n), x + z * 0.12, y - z * 0.05);
     ctx.fillText(String(n), x + z * 0.12, y - z * 0.05);
   }
+}
+
+/**
+ * The selected warbots' Shift-queued orders (u.oq: queueTick in sim.js), as other strategy games show a waypoint
+ * queue: a line from each robot to the step under way, then on from step to step (drawn once for robots sharing a
+ * queue), and a marker at each: red for an attack or hunt, green for a move, white for a garrison or Repair Station.
+ */
+const OQ_COLORS = { a: '#ff5a6e', h: '#ff5a6e', m: '#7dffa0', g: '#eef2f6', r: '#eef2f6' };
+function oqPoint(st) {
+  if (st[0] === 'm') return [st[1] + 0.5, st[2] + 0.5];
+  const e = getE(st[1]);
+  if (!e || e.dead) return null;
+  if (BOTS[e.type]) return [e.x, e.y];
+  const F = (BDEFS[e.type] && BDEFS[e.type].foot) || 1;
+  return [e.x + F / 2, e.y + F / 2];
+}
+function drawOrderQueues(ctx, ox, oy, z) {
+  if (typeof UI === 'undefined' || R.clean || !UI.sel || !UI.sel.length) return;
+  const chains = new Map();
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.setLineDash([z * 0.22, z * 0.16]);
+  ctx.lineWidth = Math.max(1.2, z * 0.05);
+  let n = 0;
+  for (const id of UI.sel) {
+    const u = getE(id);
+    if (!u || u.dead || u.owner !== ME || !u.oq || !u.oq.length) continue;
+    const p0 = oqPoint(u.oq[0]);
+    if (!p0) continue;
+    if (!u.inside && n++ < 80) { // (a line from the robot to the step under way)
+      ctx.strokeStyle = OQ_COLORS[u.oq[0][0]] + '99';
+      ctx.beginPath(); ctx.moveTo(ox + u.x * z, oy + u.y * z); ctx.lineTo(ox + p0[0] * z, oy + p0[1] * z); ctx.stroke();
+    }
+    const key = u.oq.map((st) => st.join(',')).join(';');
+    if (!chains.has(key)) chains.set(key, u.oq);
+  }
+  for (const q of chains.values()) {
+    let prev = null;
+    for (let k = 0; k < q.length; k++) {
+      const p = oqPoint(q[k]);
+      if (!p) continue;
+      const x = ox + p[0] * z, y = oy + p[1] * z, c = OQ_COLORS[q[k][0]];
+      if (prev) { ctx.strokeStyle = c + 'cc'; ctx.setLineDash([z * 0.22, z * 0.16]); ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(x, y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      const rr = Math.max(4, z * 0.22);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.arc(x, y, rr + 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.5, z * 0.06);
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
+      if (q[k][0] === 'a' || q[k][0] === 'h') { // (a cross: something to destroy)
+        ctx.beginPath(); ctx.moveTo(x - rr * 0.6, y - rr * 0.6); ctx.lineTo(x + rr * 0.6, y + rr * 0.6); ctx.moveTo(x + rr * 0.6, y - rr * 0.6); ctx.lineTo(x - rr * 0.6, y + rr * 0.6); ctx.stroke();
+      } else { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, rr * 0.35, 0, Math.PI * 2); ctx.fill(); }
+      ctx.lineWidth = Math.max(1.2, z * 0.05);
+      prev = [x, y];
+    }
+  }
+  ctx.restore();
 }
 
 /** An Army Group's flag: a pennant in its colour with its badge number, and how many hold it. */
