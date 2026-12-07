@@ -45,6 +45,7 @@ function simStep(dt) {
     if (u.idleSince !== undefined && aiBusy(u)) u.idleSince = undefined;
     if (u.ferryWait) { ferryPassenger(u); continue; }
     if (u.trr) { railRider(u, dt); continue; } // (on its way to a Troop Car's station: TRAIN_CARS)
+    if (u.tcr) { carryWalk(u, u.tcr, dt); continue; } // (a Worker on its way to a Troop Carrier's pick-up)
     if (u.asr) { assaultRider(u, dt); continue; } // (on its way to board a train for an assault run: ASSAULT)
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].siege) updateRocket(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
@@ -1275,7 +1276,7 @@ function botZone(u) { return S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]; }
 
 /** A civilian bot (any type but warbot) with nothing to do and enough charge for a job. */
 function isIdleWorker(u, brave) {
-  if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute)
+  if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.tcr || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute; tcr: walking to a Troop Carrier)
   if (BOTS[u.type].magpod) return false; // (a Maglev pod runs its guideway and nothing else: podAtTerminal)
   if (u.recycleTo) return false; // on its way to be recycled, sheltering for now (see takeCover)
   brave = brave || braveP(u.owner); // (for a job done under fire, or with Work under fire everywhere: it comes out all the same)
@@ -4543,8 +4544,8 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].ferry) { updateFerry(u, dt); workerBattery(u, dt); return; }
   if (u.trade && !u.carry && !(u.task && (u.task.type === 'haul' || u.task.type === 'dock'))) { delete u.trade; delete u.tradeT0; } // (a convoy no more)
   const t = u.task;
-  // A Worker setting off for a far job: by train, if one with a Troop Car makes that clearly quicker (workerRide).
-  if (t && u.type === 'worker' && RIDE_JOBS[t.type] && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { workerRide(u, t); if (u.trr) return; }
+  // A Worker setting off for a far job: by train, if one with a Troop Car makes that clearly quicker, else by Troop Carrier (workerRide).
+  if (t && u.type === 'worker' && RIDE_JOBS[t.type] && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { workerRide(u, t); if (u.trr || u.tcr) return; }
   // On its way to be recycled when it took cover (see takeCover): once they've gone, it sets off again.
   if (!t && u.recycleTo && !(u.shyUntil > S.time)) {
     const f = getE(u.recycleTo);
@@ -11171,7 +11172,7 @@ function warbotAct(u, dt) {
   if (t && t.pace && (u.fight || S.time - (u.hurtT ?? -99) < 2 || (S.tick % 4 === u.id % 4 && paceContact(u, t)))) delete t.pace;
   // On its way to be recycled: it marches to the Foundry, fighting nothing on the way.
   if (t && t.type === 'recycle') { u.fight = 0; doRecycle(u, t, dt); return; }
-  if (t && t.type === 'carry') { carryWalk(u, t, dt); return; } // (to a Troop Carrier's pick-up: rideTick boards it)
+  if (t && t.type === 'carry') { carryWalk(u, t.ride, dt); return; } // (to a Troop Carrier's pick-up: rideTick boards it)
   const defending = t && t.type === 'defend';
   const rally = t && t.type === 'hold' ? rallyById(t.rally) : null;
   // (On an Army Group's flag: the group's behaviours, see agBeh. Retreat when weak, Stance, Hold fire.)
@@ -13609,7 +13610,8 @@ function agSetBeh(g, ret, rel, st) {
 /*
  * Troop Carriers (the owner's design, Dec 1 2026: "I don't want to have to do everything manually"; numbers in TROOP).
  * A Barracks' vehicle bay builds them (BDEFS.barracks.yard, TROOP.bay to a bay) and they park there (u.home, inside
- * it), filling up from the Fuel it keeps for them and mending. They carry army robots only, BOTS.carrier.seats each.
+ * it), filling up from the Fuel it keeps for them and mending. They carry army robots and Workers, BOTS.carrier.seats
+ * each (Workers since Dec 7 2026, the owner's ask: "make troop carriers able to carry workers too").
  *
  * A ride (S.rides, saved and hashed): { id, owner, g (the Army Group it's for, or 0), b (the Barracks the carriers came
  * from), cs (carrier ids), us (the robots it is for), px, py (the pick-up tile), dx, dy (where it lets them out), tx, ty
@@ -13618,7 +13620,12 @@ function agSetBeh(g, ret, rel, st) {
  * tl (when the first carrier reached the pick-up), est (how long the meet should take), why (why it let them out short) }.
  * A carrier on one has u.trip (the ride's id); its riders are aboard as a Ferry's (u.aboard; their ferryWait.ferry is
  * the carrier, and they go down with it: ferryPassenger), keeping their task: { type: 'carry', ride, keep } with the
- * task they had (a group's flag, a garrison to go to, an attack), which they go back to once let out (unCarry).
+ * task they had (a group's flag, a garrison to go to, an attack), which they go back to once let out (unCarry). A
+ * Worker keeps its own task instead (as on a train: its job stays claimed) and has u.tcr (the ride's id): it walks to
+ * the pick-up (carryWalk, from the tick loop), rides aboard the same way and, let out, sets off for its job again
+ * (riderResume). Workers ride by the same rule (workerRide: a far site, a building to staff or mend, back out to a far
+ * Depot; the train is tried first), and by hand (orderBoardCarrier; the carrier panel's Take Workers aboard,
+ * orderCarrierWorkers): let out by hand, they are free there for work.
  *
  * rideOffer decides: from where the robots stand, their walk (their own route, at the pace of the slowest) against the
  * ride (a Barracks' free carriers driving out, boarding, the drive, getting off, the walk from the drop), both from real
@@ -13641,7 +13648,9 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+/** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
+function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
 /**
  * Is tile t (or any within `pad` of it) somewhere player p's carriers keep away from: an enemy gun's reach, enemy
@@ -13712,7 +13721,7 @@ function carrierSpots(c, n) {
   return out;
 }
 
-/** Army robot u climbs aboard carrier c (its task kept: the ride's). */
+/** Robot u (an army robot or a Worker) climbs aboard carrier c (its task kept: the ride's, or a Worker's job). */
 function boardCarrier(u, c) {
   exitBuilding(u);
   u.path = null; u.vel = 0; u.fight = 0; u.march = 0;
@@ -13721,11 +13730,12 @@ function boardCarrier(u, c) {
   u.inside = h && !h.dead ? h.id : (aboardHold({ id: -1, owner: c.owner }) || { id: 0 }).id; // (aboard: kept out of sight and out of reach)
   (c.aboard = c.aboard || []).push(u.id);
   const P = S.players[u.owner];
-  if (P && P.stats) P.stats.rode = (P.stats.rode || 0) + 1;
+  if (P && P.stats) { P.stats.rode = (P.stats.rode || 0) + 1; if (!isArmy(u)) P.stats.tcWk = (P.stats.tcWk || 0) + 1; } // (tcWk: Workers, the Motor Pool mission)
 }
 
 /** Robot u off a ride (let out, left behind, or it gave up): back to what it was doing (its task kept in the ride's), if that still stands; else home. */
 function unCarry(u) {
+  if (u.tcr) { u.tcr = 0; u.path = null; u.rode = S.time; riderResume(u); return; } // (a Worker: on to its job from here)
   const t = u.task;
   if (!t || t.type !== 'carry') return;
   const k = t.keep;
@@ -13746,7 +13756,7 @@ function carrierUnload(c) {
   const sp = carrierSpots(c, vs.length);
   vs.forEach((v, k) => {
     v.ferryWait = null; v.inside = 0; v.x = sp[k % sp.length][0]; v.y = sp[k % sp.length][1]; v.path = null; v.vel = 0;
-    if (v.task && v.task.type === 'carry') unCarry(v); else v.rode = S.time; // (given a new order while aboard: it keeps that)
+    if (v.tcr || (v.task && v.task.type === 'carry')) unCarry(v); else v.rode = S.time; // (given a new order while aboard: it keeps that)
   });
   addFx('ring', c.x, c.y, { color: PLAYER_COLORS[c.owner], r: 1.2 });
   return vs;
@@ -13758,7 +13768,7 @@ function carrierOff(c) {
   if (R && R.man && vs.length) { // (driven by hand: they hold where they got out, as after a move order)
     const r = { id: S.nextId++, owner: c.owner, x: Math.floor(c.x) + 0.5, y: Math.floor(c.y) + 0.5 };
     S.rallies.push(r);
-    vs.forEach((v, k) => { cancelTask(v); v.task = { type: 'hold', rally: r.id, slot: k }; });
+    vs.filter(isArmy).forEach((v, k) => { cancelTask(v); v.task = { type: 'hold', rally: r.id, slot: k }; }); // (Workers are free there for work)
   }
   c.trip = 0; c.task = null; c.path = null; c.tripAt = 0; c.tripGo = 0;
 }
@@ -13840,10 +13850,10 @@ function updateCarrier(u, dt) {
   if (u.moved && !u.inside) u.bat = Math.max(0, u.bat - TRUCK_BURN * dt * drainMul(u));
 }
 
-/** A robot on its way to a Troop Carrier's pick-up (task carry): it walks there and waits to be taken aboard (rideStep). Hurt, or an armed enemy close, it gives up the ride. */
-function carryWalk(u, t, dt) {
-  const R = rideById(t.ride);
-  if (!R || R.ph !== 'meet' || S.time - (u.hurtT ?? -99) < 1 || (S.tick % 6 === u.id % 6 && nearestEnemyBot(u.owner, u.x, u.y, 5, false, false, true, armedThreat))) { unCarry(u); return; }
+/** A robot on its way to Troop Carrier ride `rid`'s pick-up (task carry; a Worker, u.tcr): it walks there and waits to be taken aboard (rideStep). Hurt, or an armed enemy close (a Worker's job gone), it gives up the ride. */
+function carryWalk(u, rid, dt) {
+  const R = rideById(rid);
+  if (!R || R.ph !== 'meet' || (u.tcr && !R.man && !u.task) || S.time - (u.hurtT ?? -99) < 1 || (S.tick % 6 === u.id % 6 && nearestEnemyBot(u.owner, u.x, u.y, 5, false, false, true, armedThreat))) { unCarry(u); return; }
   // (to the nearest carrier there with a seat free, once one is; till then the pick-up)
   let x = R.px, y = R.py, bd = Infinity;
   for (const id of R.cs) { const c = getE(id); if (c && !c.dead && c.tripAt && ferryAboard(c).length < BOTS[c.type].seats) { const d = dist2(u.x, u.y, c.x, c.y); if (d < bd) { bd = d; x = Math.floor(c.x); y = Math.floor(c.y); } } }
@@ -13854,10 +13864,13 @@ function carryWalk(u, t, dt) {
 /** Three times a second: every ride on (rideStep). */
 function rideTick() { for (const R of S.rides.slice()) rideStep(R); }
 
+/** Is robot u on ride R (on its way to it, or aboard): task carry, or a Worker's u.tcr? */
+function onRide(u, R) { return !!(u && !u.dead && (u.tcr ? u.tcr === R.id : u.task && u.task.type === 'carry' && u.task.ride === R.id)); }
+
 /** Ride R is over: its carriers that still have it go home (riders let out), its robots still waiting go back to what they were doing. */
 function rideEnd(R) {
   for (const id of R.cs) { const c = getE(id); if (c && !c.dead && c.trip === R.id) carrierOff(c); }
-  for (const id of R.us) { const u = getE(id); if (u && !u.dead && u.task && u.task.type === 'carry' && u.task.ride === R.id && !u.ferryWait) unCarry(u); }
+  for (const id of R.us) { const u = getE(id); if (u && !u.dead && onRide(u, R) && !u.ferryWait) unCarry(u); }
   S.rides = S.rides.filter((q) => q !== R);
 }
 
@@ -13879,8 +13892,7 @@ function rideStep(R) {
   const cs = R.cs.map(getE).filter((c) => c && !c.dead && c.trip === R.id);
   R.cs = cs.map((c) => c.id);
   if (!cs.length) { rideEnd(R); return; }
-  const mine = (u) => u && !u.dead && u.task && u.task.type === 'carry' && u.task.ride === R.id;
-  const us = R.us.map(getE).filter(mine);
+  const us = R.us.map(getE).filter((u) => onRide(u, R));
   R.us = us.map((u) => u.id);
   if (R.ph === 'meet') {
     // Danger on the way out or at the pick-up: called off (the robots walk, or fight).
@@ -13914,12 +13926,13 @@ function rideStep(R) {
 }
 
 /**
- * Army robots `us` of `owner`'s on their way to (tx, ty): do they ride Troop Carriers there? See the note above. `gid`:
- * the Army Group they are of (0: none); `least`: the fewest worth a ride (1). How many were taken on (0: they walk, as before).
+ * Robots `us` of `owner`'s (army robots, or Workers: workerRide) on their way to (tx, ty): do they ride Troop Carriers
+ * there? See the note above. `gid`: the Army Group they are of (0: none); `least`: the fewest worth a ride (1). How many
+ * were taken on (0: they walk, as before).
  */
 function rideOffer(owner, us, tx, ty, gid, least) {
   if (!warOn() || S.mode === 'colony') return 0;
-  us = us.filter((u) => canRide(u) && u.owner === owner && !(S.time - (u.rode ?? -999) < TROOP.again) && !(u.task && u.task.type === 'carry'));
+  us = us.filter((u) => carrierRider(u) && u.owner === owner && !(S.time - (u.rode ?? -999) < TROOP.again) && !(u.task && u.task.type === 'carry'));
   if (!us.length || !inMap(tx, ty)) return 0;
   // Free carriers at all? (cheap, first)
   const bays = [];
@@ -13939,10 +13952,10 @@ function rideOffer(owner, us, tx, ty, gid, least) {
   // Their walk: their own route, at the pace of the slowest of them.
   let slow = band[0];
   for (const v of band) if (BOTS[v.type].speed < BOTS[slow.type].speed) slow = v;
-  const W = squadRoute({ ...anchor, task: null, fight: 0 }, start, tx, ty);
+  const W = riderRoute(anchor, start, tx, ty);
   if (!W || W.length < TROOP.min) return 0;
   const walker = { type: slow.type, x: A[0], y: A[1], owner, task: null };
-  const tw = walkTime(walker, W) + (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed); // (the last of a column in single file arrives later)
+  const tw = riderTime(walker, W) + (isArmy(slow) ? (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed) : 0); // (the last of a column in single file arrives later)
   // The pick-up: a road tile along the first few of their route (the carriers are quickest there), else the second tile.
   let pi = Math.min(1, W.length - 1);
   for (let q = 0; q < Math.min(8, W.length); q++) if (S.road[W[q]] && !S.bAt[W[q]]) { pi = q; break; }
@@ -13968,13 +13981,13 @@ function rideOffer(owner, us, tx, ty, gid, least) {
   while (k > 0 && rideHot(owner, C[k], TROOP.pad)) k--; // (out where nothing is within TROOP.pad tiles)
   if (k < TROOP.min * 0.6) return 0;
   const leg2 = C.slice(0, k + 1), dt = C[k], dx = dt % S.W, dy = (dt / S.W) | 0;
-  const W2 = squadRoute({ ...anchor, x: dx + 0.5, y: dy + 0.5, task: null, fight: 0 }, dt, tx, ty);
+  const W2 = riderRoute({ ...anchor, x: dx + 0.5, y: dy + 0.5 }, dt, tx, ty);
   if (!W2) return 0;
   // The ride's time: the carriers there (or the robots, if later), aboard, the drive, out, and the walk from the drop.
   let far = 0;
   for (const v of band) { const b = at(v); far = Math.max(far, Math.sqrt(dist2(b[0], b[1], px + 0.5, py + 0.5))); }
   const meet = Math.max(carrierTime(bt, pick.leg1, tIdx(pick.e.b.x, pick.e.b.y)), (far * 1.3) / BOTS[slow.type].speed);
-  const rest = walkTime({ ...walker, x: dx + 0.5, y: dy + 0.5 }, W2);
+  const rest = riderTime({ ...walker, x: dx + 0.5, y: dy + 0.5 }, W2);
   const tr = meet + TROOP.board + carrierTime(bt, leg2, pt) + TROOP.unload + rest;
   if (!(tr <= tw * TROOP.ratio && tw - tr >= TROOP.gain)) return 0;
   // Taken on: the nearest to the pick-up, as many as the free carriers seat.
@@ -13985,10 +13998,12 @@ function rideOffer(owner, us, tx, ty, gid, least) {
   (S.rides = S.rides || []).push(R);
   for (const c of cars) { c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = 0; c.tripGo = 0; c.path = null; }
   for (const u of band) {
+    if (u.inside && !(u.ferryWait)) exitBuilding(u);
+    u.path = null; u.fight = 0;
+    if (!isArmy(u)) { u.tcr = R.id; continue; } // (a Worker keeps its job: riderResume once let out)
     const keep = u.task || null;
     if (keep) delete keep.wait;
-    if (u.inside && !(u.ferryWait)) exitBuilding(u);
-    u.task = { type: 'carry', ride: R.id, keep }; u.path = null; u.fight = 0;
+    u.task = { type: 'carry', ride: R.id, keep };
   }
   const P = S.players[owner];
   P.stats.rides = (P.stats.rides || 0) + 1;
@@ -14022,12 +14037,12 @@ function farRide(owner, us, i, j) {
   if (far.length) anyRide(owner, far, i, j, 0);
 }
 
-/** Board robots `ids` (army, yours) on carrier c by hand: it drives to them and waits there loaded until it's told where to go (orderDrive). How many, or why not. */
+/** Board robots `ids` (army robots and Workers, yours) on carrier c by hand: it drives to them and waits there loaded until it's told where to go (orderDrive). How many, or why not. */
 function orderBoardCarrier(owner, ids, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
   if (c.trip) { const R0 = rideById(c.trip); if (R0 && !R0.man) return 'That Troop Carrier is out on a ride already.'; }
-  const vs = ids.map(getE).filter((u) => { if (!u || !canRide(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
-  if (!vs.length) return 'Only army robots can ride it (and only ones that can get to it).';
+  const vs = ids.map(getE).filter((u) => { if (!u || !carrierRider(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
+  if (!vs.length) return 'Only army robots and Workers can ride it (and only ones that can get to it).';
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';
   let R = c.trip ? rideById(c.trip) : null;
@@ -14043,8 +14058,27 @@ function orderBoardCarrier(owner, ids, c) {
     (S.rides = S.rides || []).push(R);
     c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = 0; c.path = null;
   } else { R.ph = 'meet'; R.px = pt % S.W; R.py = (pt / S.W) | 0; R.tl = 0; R.t0 = S.time; c.tripAt = 0; c.path = null; }
-  for (const u of take) { readyForOrder(u); u.task = { type: 'carry', ride: R.id, keep: null }; R.us.push(u.id); }
+  for (const u of take) {
+    R.us.push(u.id);
+    if (isArmy(u)) { readyForOrder(u); u.task = { type: 'carry', ride: R.id, keep: null }; continue; }
+    cancelTask(u); exitBuilding(u); u.recycleTo = 0; u.failGoal = -1; u.failUntil = 0; // (a Worker: off its job, free once let out)
+    u.tcr = R.id;
+  }
   return take.length;
+}
+
+/**
+ * Carrier c's panel, Take Workers aboard: your Workers within TROOP.reach tiles of it (free ones first, then the nearest)
+ * climb aboard as by hand (orderBoardCarrier). How many, or why not.
+ */
+function orderCarrierWorkers(owner, c) {
+  if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
+  const h = c.inside ? getE(c.inside) : null, cx = h ? h.x + 0.5 : c.x, cy = h ? h.y + 0.5 : c.y, at = (u) => { const g = u.inside ? getE(u.inside) : null; return g ? [g.x + 0.5, g.y + 0.5] : [u.x, u.y]; };
+  const ws = S.bots.filter((u) => u.owner === owner && u.type === 'worker' && carrierRider(u) && !u.carry && (() => { const a = at(u); return dist2(a[0], a[1], cx, cy) <= TROOP.reach * TROOP.reach; })());
+  if (!ws.length) return `No Worker of yours can get aboard: they need to be within ${TROOP.reach} tiles of it, not carrying goods.`;
+  const d = (u) => { const a = at(u); return dist2(a[0], a[1], cx, cy); };
+  ws.sort((a, b) => (isIdleWorker(b) ? 1 : 0) - (isIdleWorker(a) ? 1 : 0) || d(a) - d(b) || a.id - b.id);
+  return orderBoardCarrier(owner, ws.slice(0, Math.max(1, BOTS[c.type].seats - ferryAboard(c).length)).map((u) => u.id), c);
 }
 
 /** Drive carrier c to (i, j) by hand: loaded, it lets its riders out there (or short of danger, as always); empty, it waits there. '' or why not. */
@@ -21935,7 +21969,7 @@ function tankLine(s) {
 function trideById(id) { for (const R of S.trides || []) if (R.id === id) return R; return null; }
 /** Can bot u ride a Troop Car: an army robot that walks, or a Worker, not in or on anything already? */
 function trainRider(u) {
-  if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
+  if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
   return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker';
 }
@@ -22084,14 +22118,29 @@ function anyRide(owner, us, tx, ty, gid, least) {
   return railRideOffer(owner, us, tx, ty, gid, least) || rideOffer(owner, us, tx, ty, gid, least);
 }
 
-/** Worker u, just set off on job t (a site, a building to staff or mend, its Depot): far enough, it takes the train if that's quicker. */
+/**
+ * Worker u, just set off on job t (a site, a building to staff or mend, its Depot): far enough, it takes the train if
+ * that's quicker (railRideOffer), else a Troop Carrier (rideOffer; after a no, looked at again in 30 s: t.rcT).
+ */
 function workerRide(u, t) {
   t.rrT = S.time + 10;
-  if (!troopTrains(u.owner).length || u.ferryWait || u.trr) return;
+  const trains = troopTrains(u.owner).length > 0, cars = !(t.rcT > S.time) && carriersFree(u.owner);
+  if ((!trains && !cars) || u.ferryWait || u.trr || u.tcr) return;
   if (t.type === 'home' ? !(u.base && t.bld === u.base) : t.phase !== 'go') return;
   const b = getE(t.site || t.bld);
   if (!b || b.dead || dist2(u.x, u.y, b.x, b.y) < TROOP.min * TROOP.min) return;
-  railRideOffer(u.owner, [u], b.x, b.y, 0, 1);
+  if (trains && railRideOffer(u.owner, [u], b.x, b.y, 0, 1)) return;
+  if (cars && !rideOffer(u.owner, [u], b.x, b.y, 0, 1)) t.rcT = S.time + 30;
+}
+// Per tick: the players with a Troop Carrier free for a ride (carrierFree), for workerRide's cheap first look.
+let _tcFree = { tick: -1, S: null, set: null };
+/** Has player p a Troop Carrier parked and free for a ride? */
+function carriersFree(p) {
+  if (_tcFree.tick !== S.tick || _tcFree.S !== S) {
+    _tcFree = { tick: S.tick, S, set: new Set() };
+    for (const c of S.bots) if (BOTS[c.type].troop && carrierFree(c)) _tcFree.set.add(c.owner);
+  }
+  return _tcFree.set.has(p);
 }
 const RIDE_JOBS = { build: 1, staff: 1, fix: 1, home: 1 };
 
@@ -26361,6 +26410,7 @@ function hashState() {
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
+    if (u.tcr) { int(-84); int(u.tcr); } // (a Worker on a Troop Carrier's ride)
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)

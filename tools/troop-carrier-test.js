@@ -10,6 +10,9 @@
 //     the original (the same hash); an old save with no rides loads.
 //  7. The rival: at Commander a far march rides, and it orders carriers at its Barracks; at Settler neither.
 //  8. By hand: robots picked and a right-click on a carrier board it; driven somewhere, they get out and hold there.
+//  9. Workers: a Worker sent to a far site rides a carrier when that's quicker (and gets there sooner than walking); a
+//     short trip walks; Take Workers aboard (and Workers in a right-click's selection) board by hand, and driven
+//     somewhere they get out free for work; the same ride twice hashes the same, and a game saved mid-ride loads to it.
 // Run: node tools/troop-carrier-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -37,7 +40,7 @@ const setup = (o) => `
   const d = dist(L.x, L.y, E.x, E.y), far = ${o.far || 75};
   const sp = agSpot(Math.round(L.x + (E.x - L.x) * far / d), Math.round(L.y + (E.y - L.y) * far / d));
   const route = findPath(L.x + 2, L.y + 2, sp[0], sp[1], undefined, {});
-  for (const t of route) if (!S.bAt[t] && walkable(t)) { S.road[t] = 1; S.pave[t] = ${o.pave || 1}; }
+  ${o.bare ? '' : `for (const t of route) if (!S.bAt[t] && walkable(t)) { S.road[t] = 1; S.pave[t] = ${o.pave || 1}; }`}
   S.roadVer = (S.roadVer || 0) + 1;
   const bar = preBuild(p, 'barracks', L.x + 3, L.y + 3, { road: true });
   const cars = []; for (let k = 0; k < ${o.cars ?? 3}; k++) { const c = addBot(p, 'carrier', bar.x, bar.y); c.home = bar.id; enterBuilding(c, bar); cars.push(c); }
@@ -184,6 +187,65 @@ const march = (o) => `
     return { n: res && res.n, aboard, why, out, home: c.inside === bar.id || !!(c.path && c.goal === tIdx(bar.x, bar.y)) };
   `);
   check(`by hand: picked robots board a carrier (${r.aboard}), and driven there they get out and hold there; it goes home`, r.n === 6 && r.aboard === 6 && r.why === '' && r.out === 6 && r.home, r);
+}
+
+// ---- 9. Workers
+{
+  // A Worker sent to build a Depot `far` tiles off across open ground, no road (cars: the carriers in the bay).
+  const wk = (o) => setup({ n: 1, far: o.far, cars: o.cars, bare: true }) + `
+    for (const u of S.bots) if (u.type === 'worker' && u.owner === p && u !== globalThis.w) u.bat = 100;
+    const s = addBuilding(p, 'depot', sp[0], sp[1], false), w = addBot(p, 'worker', L.x + 0.5, L.y + 2.5); w.bat = 100;
+    step(30);
+    goTo(w, s.x, s.y); w.task = { type: 'build', site: s.id, phase: 'go' };
+    const t0 = S.time;
+    let tcr = 0, rode = 0, t = -1, save = null, riding = 0, kept = 0;
+    for (let k = 0; k < 30 * ${o.most || 300}; k++) {
+      w.bat = 100; step(1);
+      if (w.tcr) tcr = 1;
+      if (w.ferryWait && w.ferryWait.car && BOTS[getE(w.ferryWait.ferry).type].troop) { rode = 1; if (w.task && w.task.type === 'build' && w.task.site === s.id) kept = 1; if (${o.save ? 1 : 0} && !save && (S.rides || []).some((R) => R.ph === 'go')) { save = serializeGame(); riding = 1; } }
+      if (dist2(w.x, w.y, s.x + 0.5, s.y + 0.5) <= 4 && !w.ferryWait) { t = S.time - t0; break; }
+    }
+    step(30 * 5);
+    return { tcr, rode, kept, t: Math.round(t), wk: S.players[p].stats.tcWk || 0, now: w.tcr || 0, lost: S.players[p].stats.tcLost || 0, rides: (S.rides || []).length, h: hashState(), save, riding };
+  `;
+  const ride = run(mk(), wk({ far: 75 })), walk = run(mk(), wk({ far: 75, cars: 0 }));
+  check(`workers: a Worker sent to a site 75 tiles off across open ground rides a carrier (${ride.t} s against ${walk.t} s walking)`, ride.tcr && ride.rode && ride.wk === 1 && ride.t > 0 && walk.t > 0 && ride.t < walk.t * 0.85, { ride, walk });
+  check('workers: it keeps its job aboard and, let out, walks on to the site; the ride is over, nothing lost', ride.kept && ride.t > 0 && !ride.now && ride.rides === 0 && ride.lost === 0, ride);
+  const near = run(mk(), wk({ far: 15, most: 120 }));
+  check('workers: a short trip (15 tiles) walks', !near.tcr && !near.rode && near.t > 0, near);
+  const twin = run(mk(), wk({ far: 75 }));
+  check('workers: the same ride played twice gives the same hash', twin.h === ride.h, { a: ride.h, b: twin.h });
+  // Saved mid-ride and loaded: plays on exactly as the original.
+  const steps = `for (let k = 0; k < 30 * 30; k++) { for (const u of S.bots) if (BOTS[u.type].army || u.type === 'worker') u.bat = 100; simStep(SIM_STEP); } return { h: hashState(), on: S.bots.filter((u) => u.type === 'worker' && u.tcr).length };`;
+  const a = run(mk(), wk({ far: 75 }).replace(/for \(let k = 0; k < 30 \* 300[\s\S]*$/, `
+    for (let k = 0; k < 30 * 120 && !(w.ferryWait && w.ferryWait.car && (S.rides || []).some((R) => R.ph === 'go')); k++) { w.bat = 100; step(1); }
+    const sv = serializeGame(), aboard = w.ferryWait && w.ferryWait.car ? 1 : 0; const r = (() => { ${steps} })(); return { ...r, save: sv, aboard };`));
+  const b = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); deserializeGame(${JSON.stringify(a.save)}); const aboard = S.bots.filter((u) => u.type === 'worker' && u.tcr && u.ferryWait).length; const r = (() => { ${steps} })(); return { ...r, aboard };`);
+  check(`workers: a game saved with a Worker aboard a carrier (${b.aboard}) loads and plays on exactly as the original`, a.aboard === 1 && b.aboard === 1 && a.h === b.h, { a: { h: a.h, aboard: a.aboard }, b });
+  // By hand: Take Workers aboard, then driven up the road; and a Worker in a right-click's selection.
+  const hand = run(mk(), setup({ n: 1 }) + `
+    const ws = []; for (let k = 0; k < 3; k++) { const w = addBot(p, 'worker', L.x + 0.5 + k, L.y + 3.5); w.bat = 100; ws.push(w); }
+    const wb = () => { for (const u of S.bots) if (u.type === 'worker') u.bat = 100; };
+    step(30);
+    const c = cars[0], c2 = cars[2], fc = cars[1];
+    applyOrder(p, 'tcDrive', [c.id, L.x + 1, L.y + 6]); const s2 = agSpot(L.x + 3, L.y + 4); const d2 = applyOrder(p, 'tcDrive', [c2.id, s2[0], s2[1]]);
+    for (let k = 0; k < 30 * 8; k++) { wb(); step(1); }
+    // a Worker given in a right-click's selection (ORDERS.command on a carrier)
+    const r2 = applyOrder(p, 'command', [[ws[2].id], { carrier: c2.id }]);
+    // Take Workers aboard: those near it; none for a carrier far from any
+    exitBuilding(fc); fc.x = sp[0] + 0.5; fc.y = sp[1] + 0.5; fc.task = { type: 'wait' };
+    const none = applyOrder(p, 'tcWorkers', [fc.id]);
+    const n = applyOrder(p, 'tcWorkers', [c.id]);
+    for (let k = 0; k < 30 * 20; k++) { wb(); step(1); }
+    const w2 = !!(ws[2].ferryWait && ws[2].ferryWait.ferry === c2.id);
+    const mine = S.bots.filter((u) => u.type === 'worker' && u.ferryWait && u.ferryWait.ferry === c.id);
+    const aboard = mine.length, why = applyOrder(p, 'tcDrive', [c.id, sp[0], sp[1]]);
+    let out = -1;
+    for (let k = 0; k < 30 * 90 && out < 0; k++) { wb(); step(1); if (mine.every((u) => !u.ferryWait)) out = mine.filter((u) => !u.dead && !u.tcr && !u.task && dist2(u.x, u.y, sp[0] + 0.5, sp[1] + 0.5) < 25).length; }
+    return { none, n, aboard, why, out, r2: r2 && r2.n, w2, d2, hand: S.players[p].stats.tcWk || 0 };
+  `);
+  check(`by hand, Workers: Take Workers aboard boards those near the carrier (${hand.aboard}), not a far carrier's; driven there they get out free`, hand.n >= 3 && hand.aboard === hand.n && typeof hand.none === 'string' && hand.why === '' && hand.out === hand.aboard, hand);
+  check('by hand, Workers: a Worker in a right-click\'s selection climbs aboard too', hand.r2 === 1 && hand.w2, hand);
 }
 
 console.log(fails ? `${fails} check(s) failed` : 'troop carrier: all checks passed');

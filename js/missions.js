@@ -2571,6 +2571,7 @@ const MISSIONS = [
       'You don\'t drive them: give an <b>Army Group</b> a far order and, when riding is clearly quicker, free carriers drive out for it.',
       'They drive it as near as is safe, let it out short of enemy guns and warbots, and go home. It walks the rest.',
       'By hand too: select warbots, right-click a carrier out on the map, then right-click (its panel open) where to take them.',
+      'Workers ride too: off to a far job they take one if it\'s quicker (after the train), or load them by hand.',
       'A group\'s panel has <b>Ride carriers</b>: Off, and it always walks.',
     ],
     mode: 'versus', seed: 7714, size: 1, rough: 1, rich: 3, biome: 'savanna', shape: 1, style: 'balanced',
@@ -2607,6 +2608,10 @@ const MISSIONS = [
         count: (P) => P.stats.tcHand || 0,
         hint: 'Select warbots, right-click a carrier out on the map; then in its panel <b>Drive somewhere</b>.',
         ui: '#sh-tcgo' },
+      { kind: 'tcWk', n: 1, text: 'Give a Worker a ride',
+        count: (P) => P.stats.tcWk || 0,
+        hint: `Tap a carrier → <b>Take Workers aboard</b> (Workers within ${TROOP.reach} tiles of it), then <b>Drive somewhere</b>.`,
+        ui: '#sh-tcwk' },
     ],
   },
   {

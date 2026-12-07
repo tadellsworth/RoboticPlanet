@@ -1956,7 +1956,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`AI_GARRISON_KEEP`). It doesn't march on a Barracks (no land to take).
 - **Troop Carriers (Dec 1 2026; the owner's design; sim.js "Troop Carriers"; `tools/troop-carrier-test.js`,
   `tools/troop-carrier-audit.js`):** `BOTS.carrier` (`troop`, `truck`, `offroad`, `offSlow` 0.55; speed
-  `WORKER_SPEED` × 1.75, hp 22, 3 rounds of parts, 8 `seats`, army robots only: `canRide`), built in a Barracks'
+  `WORKER_SPEED` × 1.75, hp 22, 3 rounds of parts, 8 `seats`, army robots and Workers: `carrierRider`), built in a Barracks'
   **vehicle bay** (`BDEFS.barracks.yard` ['carrier'], `yardOpen`: `bayOf(b)` under `TROOP.bay` 3; the shared yard,
   `updateYard`, Haulers bring the parts; never at a Bot Foundry, `FOUNDRY_ORDER`). Its home is the Barracks (`u.home`;
   lost, the nearest with room). Parked inside it mends `TROOP.mend` hp/s and fills up from the `TROOP.fuel` (4) Fuel
@@ -2000,13 +2000,25 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `rideHome`), and by hand Recall all, C on selected warbots, a flag called back and a right-click on a garrison
     (`rideHome`) or on far ground (`farRide`), as for the Troop Car below; a rival's marches (`sendToRally` with `rear`, 3 at least) and its robots heading for a far garrison
     (`aiCarriers`). `agDoing` says **Boarding** / **Riding Troop Carriers**.
-  - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`): robots picked and a right-click on a carrier out
-    on the map board it (`orderBoardCarrier`; a ride with `man`, waiting loaded at `ph` 'man'); its panel open, a
-    right-click (or **Drive somewhere**, mode `tcgo`) drives it there (`orderDrive`, the same watch): they get out and
-    hold there (a flag), and it goes home; empty, it waits there (`task` 'wait'). **Home to its Barracks** (`orderCarrierHome`).
+  - *Workers* (Dec 7 2026, the owner's ask): `workerRide`, for a Worker setting off on a `RIDE_JOBS` job (a site, a
+    building to staff or mend, back out to its far Depot) `TROOP.min` or more off, tries the train first
+    (`railRideOffer`, with a Troop Car about) and then the carriers (`rideOffer`, only with a free carrier about:
+    `carriersFree`, cached a tick; after a no, again in 30 s: `t.rcT`). `rideOffer` times a Worker's walk by its own
+    way and pace (`riderRoute`, `riderTime`: slow off the road; no column). A Worker keeps its task (its job stays
+    claimed) and has `u.tcr` (the ride's id; saved, hashed, checked by `checkSave`; not `isIdleWorker`): the tick loop
+    walks it to the pick-up (`carryWalk`; it gives up with its job gone, hurt or an armed enemy near), it boards and
+    rides as the army does (`P.stats.tcWk`), and once let out (`unCarry`) `riderResume` sets it off for the job. Rivals'
+    Workers ride by the same rule.
+  - *By hand* (orders `command` with `carrier`, `tcDrive`, `tcHome`, `tcWorkers`): robots picked and a right-click on a
+    carrier out on the map board it (`orderBoardCarrier`, Workers among the ids too; a ride with `man`, waiting loaded
+    at `ph` 'man'); its panel's **Take Workers aboard** (`#sh-tcwk`, **E**; `orderCarrierWorkers`): your Workers within
+    `TROOP.reach` (10) tiles of it, free ones first, then the nearest, off their jobs. Its panel open, a right-click (or
+    **Drive somewhere**, mode `tcgo`) drives it there (`orderDrive`, the same watch): army robots get out and hold there
+    (a flag), Workers are free there for work, and it goes home; empty, it waits there (`task` 'wait'). **Home to its
+    Barracks** (`orderCarrierHome`).
   - *Interface*: the Barracks panel's **Vehicle bay** (the yard rows, `renderBay`: each carrier, what it's doing, its
     Fuel, Open); a carrier's panel (`carrierDoing`: parked, driving out, taking on riders, carrying N, driving home;
-    Aboard N of 8); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn from its art (`drawCarrier`; ART_GUIDE,
+    Aboard N of 8); a Worker's line says **Walking to / Riding a Troop Carrier** (`botActivity`, `wfWhat`); the group panel's **Ride carriers** On/Off (`#ag-rides`). Drawn from its art (`drawCarrier`; ART_GUIDE,
     The Troop Carrier, the owner's B "Drover"): `carrier@<team>-f0..3` driving with the canvas cover shut,
     `carrier-open@…` empty with it rolled up (`carrierFrame`, by `u.aboard`), brake/boost overlays, `carrier-headlights`;
     one amber lamp lit on the cover a rider (`drawCarrierLamps`, `CARRIER_LAMPS` = the scene's `lamp0..7` marks); parked

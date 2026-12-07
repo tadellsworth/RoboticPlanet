@@ -226,10 +226,10 @@ const BOTS = {
   crawler: { name: 'Crawler', plural: 'Crawlers', speed: WORKER_SPEED * 0.45, hp: 80, crawler: true, parts: 6,
     desc: 'A colossal tracked base on the move. Drive it anywhere it can roll (no road needed) and it deploys where it stops: a Depot, a Fuel Station and an Outpost in one, claiming the land around it. Pack it up to move on: it takes everything stored in it along.' },
   // The Troop Carrier (see TROOP; sim.js "Troop Carriers"): built in a Barracks' vehicle bay and based there, it carries
-  // army robots, never goods. It drives like a truck (Fuel, Express lanes), but light: as fast on plain road as on asphalt
+  // army robots and Workers, never goods. It drives like a truck (Fuel, Express lanes), but light: as fast on plain road as on asphalt
   // (no TRUCK_ROAD), about twice a warbot's pace on any road; it crosses open ground at `offSlow` of its speed.
   carrier: { name: 'Troop Carrier', plural: 'Troop Carriers', speed: WORKER_SPEED * 1.75, hp: 22, truck: true, troop: true, offroad: true, offSlow: 0.55, seats: 8, parts: 3, accel: 1.3, brake: 3.2,
-    desc: 'A six-wheeled troop truck from a Barracks\' vehicle bay (three to a bay): eight army robots ride in its covered bay. Your Army Groups take it on their own when a long march is quicker by road: it drives out to them, they climb aboard, it drives them as near as it safely can and lets them out to walk the rest, then goes home to its Barracks. It never drives into enemy guns or warbots: it lets them out short instead. Unarmed: lost with robots aboard, they are lost with it. It burns Fuel like a truck, runs about twice a warbot\'s pace on any road (faster still on Express lanes), and crosses open ground a little faster than a warbot walks.' },
+    desc: 'A six-wheeled troop truck from a Barracks\' vehicle bay (three to a bay): eight army robots or Workers ride in its covered bay. Your Army Groups take it on their own when a long march is quicker by road, and so do Workers off to a far job (after the train): it drives out to them, they climb aboard, it drives them as near as it safely can and lets them out to walk the rest, then goes home to its Barracks. It never drives into enemy guns or warbots: it lets them out short instead. Unarmed: lost with robots aboard, they are lost with it. It burns Fuel like a truck, runs about twice a warbot\'s pace on any road (faster still on Express lanes), and crosses open ground a little faster than a warbot walks.' },
   truck:   { name: 'Freight Truck', plural: 'Freight Trucks', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, carry: 8, roadOnly: true, parts: 2, accel: 1.5, brake: 3.5,
     desc: 'A heavy road truck that carries eight goods at once on the long runs: between your Command Base and Depots, and to anything far away. Slower than a Hauler on concrete, fastest of all on asphalt.' },
   tanker:  { name: 'Tanker', plural: 'Tankers', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, tanker: true, carry: 10, roadOnly: true, parts: 2, accel: 1.4, brake: 3.2,
@@ -542,19 +542,21 @@ const KEEP_MAX = 60;
  */
 /*
  * Troop Carriers (the owner's design, Dec 1 2026; sim.js "Troop Carriers"). A Barracks' vehicle bay holds `bay` of them
- * (BOTS.carrier: 8 seats, army robots only). A group of army robots whose walk to where they are going is `min` tiles or
- * more by their route is looked at for a ride (every `check` s a group, at most): it rides only if the ride, counting
+ * (BOTS.carrier: 8 seats, army robots and Workers). A group of army robots (or a Worker off to a far job) whose walk to
+ * where they are going is `min` tiles or more by their route is looked at for a ride (every `check` s a group, at most;
+ * a Worker after the train, workerRide): it rides only if the ride, counting
  * the carriers' drive out to them, `board` s to climb aboard and `unload` s to get off, takes at most `ratio` of the
  * walk's time and saves `gain` s or more. The carriers wait `wait` s at the pick-up for stragglers. They drop the riders
  * `short` tiles before the end, and never within `pad` tiles of an enemy gun's reach, enemy warbots or the Murmur (the
  * danger map), nor within `foe` tiles of an armed enemy robot: looking `look` tiles ahead along the way, they let the
  * riders out short of danger instead. A robot let out sits out rides for `again` s. A Barracks with carriers keeps
  * `fuel` Fuel for them; parked there they mend `mend` hp a second. A carrier leaves only with `go` or more in its tank.
+ * Its panel's Take Workers aboard boards your Workers within `reach` tiles of it.
  * The rival (aiCarriers, Commander and Warlord): with its Command Base `aiFar` tiles or more from its foe's, `aiPer`
  * carriers at each Barracks.
  */
 const TROOP = { bay: 3, min: 28, check: 4, board: 4, unload: 2, ratio: 0.8, gain: 12, wait: 20, short: 4, pad: 2, foe: 8, look: 12, again: 45,
-  fuel: 4, mend: 0.4, go: 35, aiFar: 50, aiPer: 2 };
+  fuel: 4, mend: 0.4, go: 35, aiFar: 50, aiPer: 2, reach: 10 };
 const GARRISON_KEEP = { outpost: { ammo: 20 }, bunker: { ammo: 12 }, keep: { ammo: 40, crystal: 15 }, barracks: { ammo: 30 } };
 const CAP_STEPS = [5, 10, 20, 40, 80, 150];
 const LINE = { mins: 5 };

@@ -827,6 +827,8 @@ const ORDERS = {
   agRide(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) delete g.walk; else { g.walk = 1; for (const R of (S.rides || []).slice()) if (R.g === g.id && R.ph === 'meet') rideEnd(R); for (const R of (S.trides || []).slice()) if (R.g === g.id && R.ph === 'meet') trideEnd(R); } return true; },
   /** Troop Carrier cid drives to (i, j): loaded by hand, it lets its riders out there (short of danger); empty, it waits there. '' or why not. */
   tcDrive(p, cid, i, j) { const c = ownU(p, cid, 'troop'); return c ? orderDrive(p, c, i | 0, j | 0) : 'That Troop Carrier is gone.'; },
+  /** Troop Carrier cid takes your Workers near it aboard (TROOP.reach), to drive them somewhere by hand. How many, or why not. */
+  tcWorkers(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierWorkers(p, c) : 'That Troop Carrier is gone.'; },
   /** Troop Carrier cid goes home to its Barracks (anyone it carries by hand gets out first). '' or why not. */
   tcHome(p, cid) { const c = ownU(p, cid, 'troop'); return c ? orderCarrierHome(p, c) : 'That Troop Carrier is gone.'; },
   agReinf(p, gid, on) { const g = agById(gid); if (!g || g.owner !== p) return false; if (on) g.reinf = 1; else delete g.reinf; return true; },

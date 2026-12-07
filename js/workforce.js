@@ -87,6 +87,7 @@ function wfWhat(u) {
   const t = u.task, tt = t && t.type, here = u.inside ? getE(u.inside) : null;
   const b = t && (getE(t.bld) || getE(t.site)) || null;
   if (tt === 'recycle' || u.recycleTo) return { k: 'free', s: 'Going to the Bot Foundry to be recycled', at: b };
+  if (u.tcr && !tt) return { k: 'free', s: u.ferryWait ? 'Riding a Troop Carrier you loaded' : 'Walking to a Troop Carrier you loaded', at: null }; // (by hand: sim.js orderCarrierWorkers)
   if (tt === 'charge' || tt === 'refuel' || (here && insideCharger(u) && !tt && (u.bat ?? 100) < 99)) {
     const c = b || here;
     return { k: 'charging', s: `${here ? 'Recharging' : 'Going to recharge'} at the ${wfName(c) || 'Fuel Station'} (${Math.round(u.bat ?? 100)}%)`, at: c };
