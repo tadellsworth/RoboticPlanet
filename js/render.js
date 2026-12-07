@@ -3219,11 +3219,12 @@ function railPowerChunk(ci, cj) {
  * A track tile's night glow, baked into the night glow map (bakeGlow, glowTiles; laid on at dusk and night by
  * drawBiomeGlow, so it costs nothing a frame): the guideway's strip and its two edges lit in the owner's colour, a
  * pale core, a warm lamp on each of the catenary's masts, and under a Rail Station's platform the feed, a pool of light.
- * None in a tunnel (under the rock) or where the Murmur put the lights out. Kept within the tile, as each tile's glow
- * is drawn again by itself.
+ * In a tunnel (under the rock) only a dim dashed strip, its vent lamps and portal headers (railTunnelGlow); none where
+ * the Murmur put the lights out. Kept within the tile, as each tile's glow is drawn again by itself.
  */
 function railGlowTile(ctx, i, j, t) {
-  if ((S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) return;
+  if (murmurDarkAt(i, j)) return;
+  if (S.terrain[t] === T_ROCK && !S.road[t]) { railTunnelGlow(ctx, i, j, t); return; } // (a tunnel's dim strip, vent lamps and portals)
   const pc = railPiece(t), col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, segs = railBand(t, pc);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
@@ -3733,6 +3734,25 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   const rock = R.tex && R.tex.rock;
   if (rock) { ctx.globalAlpha = 0.82; drawTexture(ctx, rock, i, j, x, y); ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(10,7,5,0.25)'; shape(TP); }
   else { ctx.fillStyle = 'rgba(10,7,5,0.55)'; shape(TP); }
+  // The route read through the rock, a touch: a faint darker band over the bore, a pale cut line along each side, and
+  // every fifth tile a concrete vent-shaft cap (their lamps and the dim strip along the route at night: railTunnelGlow).
+  const segs = railBand(t, railPiece(t));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.lineCap = 'butt';
+  ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = 'rgba(12,8,5,0.16)'; ctx.lineWidth = TP * 0.5; ctx.stroke();
+  ctx.beginPath(); railSegsPath(ctx, segs.map((s) => railShift(s, -0.25)).concat(segs.map((s) => railShift(s, 0.25))), x, y, TP);
+  ctx.strokeStyle = 'rgba(236,222,198,0.16)'; ctx.lineWidth = 1; ctx.stroke();
+  const vent = railVent(i, j, t, nb);
+  if (vent) {
+    const vx = x + vent[0] * TP, vy = y + vent[1] * TP;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(vx - 3.5, vy - 3, 9, 9);   // its shadow
+    ctx.fillStyle = '#b5ad9f'; ctx.fillRect(vx - 4.5, vy - 4.5, 9, 9);          // the concrete cap
+    ctx.fillStyle = '#d8d1c4'; ctx.fillRect(vx - 4.5, vy - 4.5, 9, 1.5);        // its lit top edge
+    ctx.fillStyle = '#3e3933'; ctx.fillRect(vx - 2.5, vy - 2.5, 5, 5);          // the grille
+    ctx.fillStyle = 'rgba(200,192,178,0.7)'; ctx.fillRect(vx - 2.5, vy - 1, 5, 0.8); ctx.fillRect(vx - 2.5, vy + 1, 5, 0.8);
+  }
+  ctx.restore();
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
     // A concrete portal across the mouth, with a dark arch line under it.
@@ -3743,6 +3763,52 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
     if (dj) ctx.fillRect(x + 3, y + (dj < 0 ? 5 : TP - 7), TP - 6, 2);
     else ctx.fillRect(x + (di < 0 ? 5 : TP - 7), y + 3, 2, TP - 6);
   });
+}
+
+/**
+ * Where a rail tunnel tile's vent-shaft cap stands (in tiles within it), or null: every fifth tile along the bore (a
+ * straight run or a staircase steps one tile in i or j at a time, so (i + j) % 5 picks one in five), never at a portal.
+ * `nb`: which of its four sides the track runs on to (railStep), as drawRailTunnel works it out.
+ */
+function railVent(i, j, t, nb) {
+  if ((i + j) % 5) return null;
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  for (let k = 0; k < 4; k++) if (nb[k] && terrAt(i + sides[k][0], j + sides[k][1]) !== T_ROCK) return null;
+  const segs = railBand(t, railPiece(t));
+  return segs.length ? railSegAt(segs[0], segs.length > 1 ? 1 : 0.5) : [0.5, 0.5];
+}
+
+/**
+ * A rail tunnel tile's night glow (in the night glow map, railGlowTile): a dim dashed strip in the owner's colour along
+ * the route with a soft halo, about a third of the open track's light; a small warm lamp on each vent-shaft cap; and over
+ * each portal's mouth a lit header strip.
+ */
+function railTunnelGlow(ctx, i, j, t) {
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const nb = sides.map(([di, dj]) => inMap(i + di, j + dj) && railStep(t, tIdx(i + di, j + dj)));
+  if (!nb.some(Boolean)) { nb[1] = nb[3] = true; }
+  const col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, segs = railBand(t, railPiece(t));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
+  const stroke = (c, a, w) => { ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = TP * w; ctx.stroke(); };
+  stroke(col, 0.05, 0.4);
+  ctx.setLineDash([TP * 0.22, TP * 0.28]); ctx.lineDashOffset = TP * 0.36; // (two dashes a tile, each a quarter in from an edge)
+  stroke(col, 0.22, 0.09); stroke('#eaffff', 0.12, 0.03);
+  ctx.setLineDash([]);
+  const vent = railVent(i, j, t, nb);
+  if (vent) {
+    ctx.globalAlpha = 0.5; ctx.drawImage(lightPool('#ffc878'), x + (vent[0] - 0.3) * TP, y + (vent[1] - 0.3) * TP, TP * 0.6, TP * 0.6);
+    ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd08a'; ctx.fillRect(x + vent[0] * TP - 1.5, y + vent[1] * TP - 1.5, 3, 3);
+  }
+  sides.forEach(([di, dj], k) => {
+    if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffd08a';
+    if (dj) ctx.fillRect(x + 4, y + (dj < 0 ? 1 : TP - 3), TP - 8, 2);
+    else ctx.fillRect(x + (di < 0 ? 1 : TP - 3), y + 4, 2, TP - 8);
+    ctx.globalAlpha = 0.45; ctx.drawImage(lightPool('#ffc878'), x + (di * 0.5 + 0.2) * TP, y + (dj * 0.5 + 0.2) * TP, TP * 0.6, TP * 0.6);
+  });
+  ctx.restore();
 }
 
 /* ------------------------------------------------------------------ resources */
