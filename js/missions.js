@@ -1914,8 +1914,8 @@ const MISSIONS = [
       }
     },
     goals: [
-      { kind: 'ewbank', n: [5, 6, 8], text: 'Heap an Earth Bank {n} tiles long', count: (P) => P.stats.ewbank || 0,
-        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Earth Bank</b> (<kbd>K</kbd>): drag a line, then <b>Terraform</b> in the banner. A Grader heaps it.',
+      { kind: 'ewbank', n: [5, 6, 8], text: 'Build an Earth Bank {n} tiles long', count: (P) => P.stats.ewbank || 0,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Terraform</b> (<kbd>6</kbd>) → <b>Earth Bank</b> (<kbd>K</kbd>): drag a line, then <b>Terraform</b> in the banner. A Grader builds it.',
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='bank'], #banner-ok" },
       { kind: 'ewBreached', n: 1, text: 'Breach an earthwork with your warbots', count: (P) => P.stats.ewBreached || 0,
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), then right-click (or tap) the old Earth Bank east of your base.',

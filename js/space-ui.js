@@ -248,7 +248,7 @@ function refreshSpaceTab() {
   if (warOn()) {
     h += '<div class="section-label">Gunships <span class="label-note">purple lasers</span></div>';
     h += guns.length ? guns.map((u) => row(u, `<button class="btn small" data-act="spgun" data-id="${u.id}">Attack</button><button class="btn small" data-act="sphome" data-id="${u.id}">Home</button>`)).join('') + `<div class="army-cmds"><button class="btn ghost" data-act="spselgun">Select all Gunships</button></div>`
-      : '<p class="hint">None yet: order one at a Launch Pad (+ Gunship above). It hovers and shoots purple lasers at enemy robots, buildings and craft; a Point-Defence Turret is its bane.</p>';
+      : '<p class="hint">None yet: order one at a Launch Pad (+ Gunship above). It hovers and shoots purple lasers at enemy robots, buildings and craft; a Point-Defence Turret counters it.</p>';
   }
   const drops = craft.filter((u) => u.type === 'dropship');
   h += '<div class="section-label">Dropships <span class="label-note">squads over the void</span></div>';
