@@ -2195,7 +2195,7 @@ const BDEFS = {
     work: 6, armor: 10, buildTime: 12, limit: 30,
   },
   fueltank: {
-    name: 'Fuel Tank', desc: 'Big storage for Crude and Fuel only: up to 120 of them together. The hub of an oil bloc: your Oil Pumps\' Pipe it in buttons send their Crude here (or to the nearest Refinery, if closer), a pipeline with a Fuel Tank on it moves twice as much, and it feeds the Refineries, Asphalt Plants and Fuel users right beside it by conveyor and takes in the Fuel a Refinery beside it makes. Tankers fill up here. Keep it well away from harm: destroyed, it goes up in a huge blast, the fuller the bigger, setting off Refineries, Fuel Tanks and loaded Tankers nearby.',
+    name: 'Fuel Tank', desc: 'Big storage for Crude and Fuel only: up to 120 of them together. The hub of an oil bloc: your Oil Pumps\' Lay a pipeline buttons send their Crude here (or to the nearest Refinery, if closer), a pipeline with a Fuel Tank on it moves twice as much, and it feeds the Refineries, Asphalt Plants and Fuel users right beside it by conveyor and takes in the Fuel a Refinery beside it makes. Tankers fill up here. Keep it well away from harm: destroyed, it goes up in a huge blast, the fuller the bigger, setting off Refineries, Fuel Tanks and loaded Tankers nearby.',
     cost: { cement: 5, alloy: 2 }, store: true, tank: 120, explodes: true, armor: 12, buildTime: 12,
   },
   ramp: {

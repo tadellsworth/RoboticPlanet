@@ -964,7 +964,7 @@ const MISSIONS = [
           for (const r of S.buildings) if (!r.dead && r.owner === 0 && r.built && r.type === 'refinery') for (const c of buildingPipes(r, net)) refs.add(c);
           return S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'pump' && buildingPipes(b, net).some((c) => refs.has(c))).length;
         },
-        hint: 'Tap the Oil Pump → <b>Pipe it in</b>, or lay your own: <b>Paths</b> → <b>Pipes</b> (<kbd>K</kbd>).',
+        hint: 'Tap the Oil Pump → <b>Lay a pipeline</b>, or lay your own: <b>Paths</b> → <b>Pipes</b> (<kbd>K</kbd>).',
         ui: '#sh-pipe' },
       { kind: 'fuelPipe', n: 1, text: 'Pipe Fuel to a Generator', at: 'generator',
         count: (P, S) => S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'generator' && b.fuelByPipe).length,

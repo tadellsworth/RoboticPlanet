@@ -2696,7 +2696,7 @@ const SHEET_KEYS = {
   'ag-select': ['v', 'Select the group'],
   'ag-goto': ['c', 'Go to the group'],
   'sh-layroad': ['r', 'Lay road'],
-  'sh-pipe': ['k', 'Pipe it in'],
+  'sh-pipe': ['k', 'Lay a pipeline'],
   'sh-recall': ['c', 'Call back this warbot'],
   'sh-follow': ['f', 'Follow with the camera (again: stop)'],
   'sh-unpost': ['c', 'Send back stationed warbots'],
@@ -9119,7 +9119,7 @@ function openBuildingSheet(b) {
         <p class="hint">Its two Pavers lay your planned roads first, twice as fast as a Worker (they don't count toward the road crew in Paths). Then they surface: mark roads in Paths (Pave) and they keep just those surfaced, resurfacing them as traffic wears them down: put the Roadworks near the roads that matter. <i>Every joined road</i> paves everything it can reach.</p>`;
     }
     if (def.pump && b.built && b.owner === ME) {
-      html += '<div id="sh-pipe-offer" hidden><button class="btn" id="sh-pipe">Pipe it in</button>' +
+      html += '<div id="sh-pipe-offer" hidden><button class="btn" id="sh-pipe">Lay a pipeline</button>' +
         '<p class="hint">A pipeline sends Crude to a Refinery or Fuel Tank without Tanker trips.</p></div>';
     }
     if (fuelUser(def) && b.built && b.owner === ME) {
@@ -9459,7 +9459,7 @@ function refreshBuildingSheet(b) {
     pipeOffer.dataset.tick = String(Math.floor(S.tick / 30));
     const route = pipeToRefinery(ME, b);
     pipeOffer.hidden = $('sh-pipe').hidden = !!route.why;
-    if (!route.why) $('sh-pipe').textContent = `Pipe it in: ${route.tiles.length} tile${route.tiles.length === 1 ? '' : 's'}, ${costText(route.cost)}`;
+    if (!route.why) $('sh-pipe').textContent = `Lay a pipeline: ${route.tiles.length} tile${route.tiles.length === 1 ? '' : 's'}, ${costText(route.cost)}`;
   }
 
   const def = BDEFS[b.type];
@@ -10062,7 +10062,7 @@ function botActivity(u) {
   if (t && t.type === 'recycle') return u.packing ? 'Going to be recycled: packing up first' : 'Going to be recycled at the Bot Foundry';
   if (u.recycleTo) return 'Going to be recycled: taking cover from enemy warbots first, then on to the Bot Foundry';
   if (BOTS[u.type].siege) {
-    if (u.salvo) return `Firing at the ${nm(u.salvo.target)}!`;
+    if (u.salvo) return `Firing at the ${nm(u.salvo.target)}`;
     if (u.packing) return 'Packing up to move';
     if (rocketSupplyComing(u)) return u.rockets ? `Shelling, a hauler on its way with Ammo (${u.rockets} shells left)` : 'Out of shells: a hauler is on its way with Ammo';
     if (t && t.type === 'bombard') return rocketDug(u) ? `Dug in, shelling the ${nm(t.target)} (reloading between shots)` : u.deployT > 0 ? `Digging in to shell the ${nm(t.target)} (${Math.ceil(ROCKET.deploy - u.deployT)}s)` : `Driving into reach of the ${nm(t.target)}`;
@@ -10074,7 +10074,7 @@ function botActivity(u) {
     const p = u.owner === ME && usesPosts(ME) ? postOf(u) : null;
     const where = u.owner !== ME ? '' : p ? ` (stationed at the ${BDEFS[p.type].name})` : ' (belongs to the Command Base)';
     const what = (() => {
-      if (u.fight) return 'Fighting!';
+      if (u.fight) return 'In combat';
       if (!t) return u.inside ? 'Standing guard inside' : 'Waiting for orders: no garrison with room';
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
       if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Off to scorch a patch of farmland';
@@ -10084,9 +10084,9 @@ function botActivity(u) {
       if (t.type === 'ewshoot') return `Shooting ${ewOwner(t.tile) === u.owner ? 'our own' : ewOwner(t.tile) >= 0 && !foes(ewOwner(t.tile), u.owner) ? 'an ally\'s' : 'the rival\'s'} ${EW_NAMES[S.ewK && S.ewK[t.tile]] || 'earthwork'} (${S.ewH ? S.ewH[t.tile] : 0} strength left)`;
       if (t.type === 'defend' && t.ax !== undefined) return `Defending a building near the ${nm(t.home)}`; // (area defence: garrisonDefense)
       if (t.type === 'defend') return `Defending the ${nm(t.home)}`;
-      if (t.type === 'hold') return t.phase === 'recharge' ? 'Battery flat: going to recharge' : t.target ? `Attacking the rival ${nm(t.target)}` : u.grp && agById(u.grp) && agById(u.grp).flag === t.rally ? `The ${agById(u.grp).name}: ${agDoing(agById(u.grp)).replace(/^Paused: under your orders$/, 'holding (paused)')}` : 'Holding the rally point';
+      if (t.type === 'hold') return t.phase === 'recharge' ? 'Battery empty: going to recharge' : t.target ? `Attacking the rival ${nm(t.target)}` : u.grp && agById(u.grp) && agById(u.grp).flag === t.rally ? `The ${agById(u.grp).name}: ${agDoing(agById(u.grp)).replace(/^Paused: under your orders$/, 'holding (paused)')}` : 'Holding the rally point';
       if (t.type === 'repair') return u.retreat ? 'Badly hurt: pulling out of the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
-      if (t.type === 'topup') return 'Topping up its battery';
+      if (t.type === 'topup') return 'Recharging its battery';
       if (t.type === 'refill') return `Tank empty: going to refill it with Fuel at the ${nm(t.bld)}` + (u.resume ? ', then back to it' : '');
       if (t.type === 'loot') return t.phase === 'home' ? 'Carrying a crate of loot home' : 'Going to pick up loot';
       if (t.type === 'escort') { const c = getE(t.bot); return c && !c.dead && c.inside ? 'Escorting a trade convoy: waiting with it at the Trade Post' : c && !c.dead && dist2(c.x, c.y, u.x, u.y) <= 2.6 ? 'Escorting a trade convoy: riding along' : 'Escorting a trade convoy: catching up with it'; }
