@@ -7,6 +7,66 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped; the rest tried, not shipped)
+
+The owner's ask: a tough, efficient Warlord, fair, smarter, no bonuses (`MAX_BOTS` stays 90; Howitzers off for everyone;
+Mortar Pits hit buildings only when aimed). Their own way of beating it (Long haul and Standard, seed 302492; their saves at
+19 and 57 minutes): one gun belt across the narrow map (Mortar Pits do the killing, under a Keep, Miniguns, Railgunners, a
+Repair Station and a Barracks), the army waiting behind it, then the whole fortress moved up to the middle with Missile
+Silos and a Nuclear Silo, the rival's forward forts rolled one at a time, the home nearly empty; the rival lost 168 robots
+to 9, and played on from minute 57 it lost 42 in 12 minutes to their 0.
+
+**The bench now has an owner-like opponent** (`BENCH_OPP=sealed`, README Testing; run on the 12 Long haul games,
+`warlord-bench-set.js run OUT REF 2 lh`: a line seals a narrow map, not Standard's wide one, where the scripted line lost
+by minute 15 to 21 before it mattered). As the owner settled it on Dec 7: the line sealed first, then crept forward 0.04
+of the way at a time (its Mortar Pits, Keep and Repair Station taken down and put up again together), and a real attack
+only with 1.5 times the rival's army near the front (and its whole army), or once the rival's last army was wiped. Draws
+are scored as the owner settled: a rival loss turned draw is better, a rival win turned draw worse, totals as wins and
+half the draws (`show` prints it), and a counter that adds draws without adding wins doesn't ship.
+
+**Baseline (origin/main 46786de, with the rail logistics fix):** the 24 games came out 11 / 6 / 7 (the rival's wins / the
+turtler's / to the cap), against 15 / 6 / 3 on the main before the rail fix. All 7 to the cap are Long haul (3, 5, 7, 9,
+17, 25, 33): the half run's 3 was not noise (4 more draws is past the bench's noise of 3), so the rail fix's main does
+draw more Long haul games. Owner-like (12 Long haul games): 6 / 2 / 4.
+
+| Rival (Warlord) | 24 games: R / T / cap | score | lost per kill | Foundry busy to 30 / 45 | sealed (12 LH): R / T / cap | score | lost per kill | shipped |
+|---|---|---|---|---|---|---|---|---|
+| main | 11 / 6 / 7 | 14.5 | 1.31 | 31.6 / 29.5 | 6 / 2 / 4 | 8 | 1.49 | |
+| 1+2 (A) | **18 / 5 / 1** | **18.5** | **1.16** | 31.4 / 29.3 | **9 / 0 / 3** | **10.5** | **1.07** | **yes** |
+| 1-4 (AB) | 13 / 9 / 2 | 14 | 1.14 | 31.0 / 29.0 | 8 / 3 / 1 | 8.5 | 1.04 | no |
+| 1-4, Foundry rest only with a lead (AB2) | 13 / 9 / 2 | 14 | 1.18 | 30.9 / 29.1 | | | | no |
+| 1+2 and 5, 7, 8, band home (AC) | 15 / 5 / 4 | 17 | 1.19 | 30.9 / 28.6 | 5 / 1 / 2 (8 games) | 6 of 8 (A 7) | 1.18 | no |
+
+**Shipped, counters 1 and 2** (`aiSharp`, `aiRoutePrice`, `aiTermExposed`; README, "The sharper Warlord"): the way to a
+target is priced (every gun whose reach the route crosses and the foe's army out along it), and too dear it masses, or
+marches on the first gun on the way when that alone can be taken; a gun covering nothing worth an army (only its forts,
+walls or guns, or a Trade Post's ground) is no threat, the army a gun asks for is capped at what the bot limit leaves,
+and no Trade Terminal stands past the middle or beyond the foe's guns. Against main on the 24 games: 9 games better, 3
+worse (Long haul 3 draw to a loss, Standard 13 and 21 wins to losses), draws 7 to 1; on the owner-like set 3 better, none
+worse. The 20-game sample's 10 Warlord games (Commander can't change: it is Warlord's alone): draws 2 to 2 (Standard 25 to a
+win, Long haul 21 from colony 1's win to the cap; Long haul 25 at the cap on both); the 27-game set's 6 Warlord games:
+no draws on either. **The owner's save** played on 12 minutes from minute 57 (their side idle): main loses 42 robots to
+their 0, the shipped rival 1 to 0 (41 army robots made, its army 10 to 48, nothing sent into the line; it doesn't yet break it either).
+
+**Tried, not shipped** (on origin as `rival-experiments/counter-*`):
+- *3, Missiles as the tower-breaker* (`P.breakAt`: a gun or held target dearer than its army and 4 marked; a Silo in a
+  Missile's reach of it on its own land, the Missile Factory fed with the Foundry resting half of every two minutes, the
+  Missiles into the Turrets, Miniguns and Mortar Pits there first) and *4, specialists while behind* (one in three when the
+  foe fields a blob or holds a gun over it): in the owner's save it put a Silo up and fired, but on the bench the rested
+  Foundry and the dearer specialists left a thinner army (its Foundry 'off' 7% to 24% of the looks to 30 minutes in Long haul
+  17, its army 29 to 4 by 35 and the turtler's push won); 4 more games lost than with 1 and 2 alone. With the rest only
+  while 2 ahead of the rival's army (AB2) the same 14. Counters 3 and 4 were not tried apart.
+- *5, a forward Nuclear Silo* (placed where its reach takes in the most of the foe, army robots counted, and counted in
+  `aiFireNuke`), *7, bombers clear of Flak on the way* (`aiAirFlak` there and back), *8, forward defence* (a Bunker and two
+  Mortar Pits by its fort within 25 tiles of a foe's Keep or Barracks) and *a band coming home together* (a march or storm
+  called back walks to its fort nearest the flag on the home side and holds it 90 s): 3 more draws than 1 and 2 alone and
+  fewer wins; dropped. (6, the aimed Mortar siege, rode on counter 3's mark and went with it; 9, stopping dead spending,
+  was not built.)
+
+**Still open:** breaking a sealed line once the rival stops feeding it (it now masses, and on Long haul 5, 17 and 25 the
+owner-like games still reach the cap); counters 3 and 4 apart, with the Foundry rest tied to a Silo that is actually in
+range and loaded; the lean economy on top (see below).
+
 ## A lean, careful rival, Dec 6 2026 (tried on the big bench; not shipped, the bench's new measures shipped)
 
 The owner's "do your recs" on the rival they beat on Warlord by defending then pushing: lean civilians, Trucks where they

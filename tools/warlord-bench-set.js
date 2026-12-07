@@ -7,7 +7,7 @@
 // civilians by kind at 20, 30 and 45 minutes, and the army's ledger to the end: army robots made and lost, the other
 // side's killed, and what each of the rival's lost was doing (on a march or storm, an Army Group, an attack, at home, or
 // out in the field by its task).
-//   node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [seeds=all|a|b]
+//   node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [seeds=all|a|b|lh]
 //     (one JSON file a game in OUTDIR; games already there are skipped, so a run can be picked up again.
 //      BENCH_JITTER=k is passed on: the noise check, see warlord-bench.js)
 //   node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
@@ -21,7 +21,8 @@ const SEEDS = [3, 5, 7, 9, 11, 13, 17, 21, 25, 29, 33, 37];
 const games = (half) => {
   const seeds = half === 'a' ? SEEDS.filter((_, k) => k % 2 === 0) : half === 'b' ? SEEDS.filter((_, k) => k % 2) : SEEDS;
   const out = [];
-  for (const s of seeds) for (const [m, size, rough] of MAPS) out.push({ m, s, size, rough, file: m.replace(/ /g, '_') + '-' + s + '.json' });
+  // ('lh': the 12 Long haul games only, the sealed opponent's set: a line seals the narrow map, not the wide one)
+  for (const s of seeds) for (const [m, size, rough] of MAPS) if (half !== 'lh' || m === 'Long haul') out.push({ m, s, size, rough, file: m.replace(/ /g, '_') + '-' + s + '.json' });
   return out;
 };
 
@@ -31,7 +32,11 @@ function run(dir, ref = '-', par = 2, half = 'all') {
   let running = 0, done = 0;
   const next = () => {
     while (running < par && todo.length) {
-      const g = todo.shift(), out = path.join(dir, g.file), tmp = out + '.tmp', fd = fs.openSync(tmp, 'w');
+      const g = todo.shift(), out = path.join(dir, g.file), tmp = out + '.tmp';
+      // (another runner on the same OUTDIR has it, or has done it: skipped, so two runs can share one; a stale .tmp left
+      // by a run that was stopped is deleted by hand)
+      if (fs.existsSync(out) || fs.existsSync(tmp)) continue;
+      const fd = fs.openSync(tmp, 'w');
       running++;
       const t0 = Date.now();
       const c = spawn(process.execPath, [path.join(__dirname, 'warlord-bench.js'), g.m, String(g.s), String(g.size), String(g.rough), '75', 'warlord', 'balanced', ref], { stdio: ['ignore', fd, 'inherit'] });
@@ -127,6 +132,12 @@ function show(dirs) {
   line('  in the field, by task', (s) => Object.entries(s.lostBy).filter(([k]) => /^f:/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k.slice(2) + ' ' + v).join(', '), 0);
   if (runs.length !== 2) return;
   console.log(`\ngames whose winner differs: ${flips} of ${keys.filter((k) => runs[0][k] && runs[1][k]).length}`);
+  // (The owner's rule for draws, Dec 7 2026, game by game against the same seed: a rival loss turned draw is better, a
+  // rival win turned draw worse; the totals scored as wins and half the draws.)
+  const pts = (j) => (j.winner === 2 ? 1 : j.winner === 1 ? 0 : 0.5), done2 = keys.filter((k) => runs[0][k] && runs[1][k]);
+  const better = done2.filter((k) => pts(runs[1][k]) > pts(runs[0][k])), worse = done2.filter((k) => pts(runs[1][k]) < pts(runs[0][k]));
+  console.log(`rival's score (wins + half the draws): ${done2.reduce((n, k) => n + pts(runs[0][k]), 0)} -> ${done2.reduce((n, k) => n + pts(runs[1][k]), 0)} of ${done2.length};` +
+    ` better in ${better.length} (${better.join(', ')}), worse in ${worse.length} (${worse.join(', ')})`);
   // Paired, game by game (the steadier read): the mean change and its standard error (sd / √n), on the games both runs
   // have (the Foundry: to m or the end; armies and goods: games on at m in both).
   console.log('\npaired change, game by game (mean ± standard error, games)');
@@ -162,4 +173,4 @@ function show(dirs) {
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === 'run' && a[0]) run(a[0], a[1] || '-', Number(a[2] || 2), a[3] || 'all');
 else if (cmd === 'show' && a[0]) show(a);
-else throw new Error('Use: node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel] [all|a|b] | show OUTDIR [OUTDIR2]');
+else throw new Error('Use: node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel] [all|a|b|lh] | show OUTDIR [OUTDIR2]');

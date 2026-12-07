@@ -4348,6 +4348,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   more; short of that it masses as before (`P.massFor`). A march with under half of what set off still armed
   (`P.marchN`) and as many enemy army within 9 tiles as it has left comes home (it used to stand at its flag its full
   time). Settler to Colonist keep the old rules.
+- **The sharper Warlord: pricing the way in** (Warlord only: `aiSharp`, `aiRoutePrice`, `AI_ROUTE`, `aiTermExposed` in
+  `js/ai.js`; the owner's ask of Dec 6 2026 after their Long haul and Standard games: tough, efficient, fair, no bonuses;
+  `MAX_BOTS` stays 90). An attack (aiThink step 5), a march (`aiMarch`'s `needAt`) and a storm of the Command Base also
+  price the way there: the route a march takes (`squadRoute`, from the nearest garrison that could send warbots, else the
+  Command Base) and every enemy defence whose reach it crosses, valued as `aiGuards` values them, plus the enemy's armed
+  army out within `AI_ROUTE.army` (6) tiles of it, a quarter more, and 2. Kept on the player as plain data for
+  `AI_ROUTE.ttl` (20) s by its start and the target's 4-tile block (`P.routeCache`, so a save plays on exactly). Too dear,
+  it masses as before, or marches on the first gun on the way (nearest the start) when that alone is a fight it can win
+  (`routeHeld`), and that gun is what it softens (`P.soften`). In the owner's game its march on their Command Base was
+  priced at 4 while the Keep, Mortar Pits and Miniguns sealing the only way there were never counted: 168 of its robots
+  died there to their 9; played on 12 minutes from their minute-57 save (their side idle), it loses 1 robot where main
+  lost 42.
+  **Worthless threats:** a gun of the foe's covering nothing that works, stores or charges (only its forts, walls or guns,
+  `aiGunThreats` score under 3) or covering only buildings on a Trade Post's ground (`calmB`, nothing is shot there) is
+  no threat to send the army at; the army a gun asks for (`P.gunWant`) is never more than the bot limit leaves it room
+  for with its civilians as they are (less `AI_WORKER_ROOM`), and a gun that takes more than that gets no squad, only
+  Missiles, bombs and shells (`P.soften`). (The Keep over its mid-map Trade Terminal had held its army target at 64 to 83,
+  so its army was "behind" all game.) No Trade Terminal goes up, and one standing is taken down (every 60 s), nearer the
+  foe's Command Base than its own or with the way there from its Command Base crossing an enemy gun's reach
+  (`aiTermExposed`). The Warlord bench keeps all of it off for its turtler (it wraps `aiSharp`).
 - **Megastructures only with parts to spare** (every level: `aiMegaSpare`, `AI_MEGA_SPARE`): a rival starts Arrival
   City outside Domination (in Domination its land counts twice, and the old rule stands), its Orbital Lift or a Deep Core
   only with the building's whole Alloy and Chips in hand, its army at least 20 and 4 more than its rival's, and its base
@@ -6505,10 +6525,16 @@ Alloy and Chips made so far; and the civilians by kind (`civ`: Workers, Haulers,
 lost so far, the other side's killed, and what each lost one was doing (`lostBy`: on a march or storm, in an Army Group
 such as a raid, on an attack, at home, or `f:TASK` out in the field). A rule tried for the rival goes behind a function of the player that the bench wraps off
 for the turtler, which stands in for a person (see its comments). `BENCH_JITTER=k` has the rival think first k steps
-into the game and changes nothing else: the noise check.
+into the game and changes nothing else: the noise check. `BENCH_OPP=sealed` (Dec 7 2026, from the owner's own games
+against Warlord) swaps the turtler's play for the owner's: no bench guns at home and no Warden walls, Outposts out to a
+line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a Repair Station, then a Keep, more Mortar
+Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),
+its army waiting there (every armed robot sent to a flag behind the line), the whole line moved up to the middle from
+30 minutes (the old guns taken down and put up again there), and its push from 35 minutes; each game's JSON says
+`opp: 'sealed'` and lists what stands of the line at its end.
 
 ```bash
-node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [all|a|b]
+node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [all|a|b|lh]
 node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
 ```
 
@@ -6518,7 +6544,11 @@ for the set at two at a time), one JSON file a game in OUTDIR (games already the
 where it was). `show` prints a row a game (winner and minutes, the rival's Foundry to 45 minutes: at work / waiting for
 Alloy / Chips / at the limit, its army at 45) and the means: wins, minutes, each side's army and the rival's lead at 30
 and 45 minutes (games still on), each side's Foundry to 30 and 45 (every game, to its end if sooner) and Alloy and
-Chips made; with two runs, side by side with the change and how many games changed winner. Run a change against
+Chips made; with two runs, side by side with the change and how many games changed winner, and the rival's score as
+the owner settled it (Dec 7 2026: wins and half the draws; game by game, a rival loss turned draw is better, a win turned
+draw worse), with the games better and worse. `lh` runs the 12 Long haul games only (the sealed opponent's set:
+`BENCH_OPP=sealed` is passed on). Two runners can share an OUTDIR (a game with its `.tmp` there is taken; delete a stale
+one left by a run that was stopped). Run a change against
 main as two OUTDIRs, and a paired read, game by game, of the change in each measure with its standard error. How much
 is noise (main against main with `BENCH_JITTER=1`, IDEAS.md "The rival's economy on the big bench"): 9 of 24 games
 change winner (rival wins 15 and 15, the turtler's 6 and 7), the mean minutes move by 1, the rival's Foundry at work

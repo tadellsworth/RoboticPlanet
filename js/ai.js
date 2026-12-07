@@ -1548,7 +1548,8 @@ function aiThink(p) {
   if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
   aiBattles(P);
-  let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity;
+  let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity, heldGun = 0;
+  const sharp = aiSharp(p);
   for (const b of S.buildings) {
     if (b.dead || !rival(b.owner) || calmB(b) || aiGraveHomeShut(b)) continue; // whichever rival's building is in reach (not on a Trade Post's ground: nothing's attacked there; on The Graveyard, nothing on a rival's home hulk early on: aiGraveHomeShut)
     const sp = aiSpare(p, b, false), avail = sp.n;
@@ -1581,7 +1582,13 @@ function aiThink(p) {
     if (!b.built) score -= 8;
     // Held back by the guns over it (it had the warbots for the rest): noted, for what it does instead (below). A
     // mission's scripted rival (P.bold: Hold the Line's Herald) makes its assault whatever the guns.
-    if (avail < need && !P.bold) { if (score > heldScore) { heldScore = score; heldB = b; } continue; }
+    if (avail < need && !P.bold) { if (score > heldScore) { heldScore = score; heldB = b; heldGun = 0; } continue; }
+    // (aiSharp: the way there too, aiRoutePrice: held back the same by the guns and the army on the way. Priced only for
+    // a target that would be the best yet.)
+    if (score - guard > bestScore && sharp) {
+      const rp = aiRoutePrice(p, b.x, b.y);
+      if (rp && avail < rp.need(sp.shields)) { if (score > heldScore) { heldScore = score; heldB = b; heldGun = rp.first; } continue; }
+    }
     score -= guard; // (an unguarded target, if there's one as good)
     if (score > bestScore) { bestScore = score; best = b; bestAvail = avail; bestNeed = need; }
   }
@@ -1605,9 +1612,11 @@ function aiThink(p) {
   // shell the defences round it, its Missiles go for them, see aiSiege and step 4), and the Foundry makes a Bulwark
   // to lead the next attack (P.shieldWant).
   if (heldB) {
+    // (held back by a gun on the way there, aiSharp: that gun is what is softened)
+    const hg = heldGun && getE(heldGun), hb = hg && !hg.dead ? hg : heldB;
     P.shieldWant = S.time;
-    if (!(P.siegeAt && S.time < P.siegeAt.until)) P.siegeAt = { x: heldB.x, y: heldB.y, until: S.time + 60 };
-    P.soften = { x: heldB.x, y: heldB.y, until: S.time + 60 };
+    if (!(P.siegeAt && S.time < P.siegeAt.until)) P.siegeAt = { x: hb.x, y: hb.y, until: S.time + 60 };
+    P.soften = { x: hb.x, y: hb.y, until: S.time + 60 };
   }
   // A big army with nothing in reach marches on an enemy garrison (a rally flag beside it: the warbots fight what
   // they meet and attack what stands there): Medium and up, the one that takes the fewest to beat, with enough, or it
@@ -4789,6 +4798,68 @@ function aiRouteHot(p, i, j) {
 }
 
 /**
+ * The sharper Warlord (Dec 6 2026, the owner's ask after their Long haul and Standard games: tough and efficient, fair,
+ * no bonuses). The rules it plays by besides the rest, each a counter to how the owner beat it: it prices the way to
+ * a target, not only the target (aiRoutePrice); it leaves alone guns that cover nothing worth the army (aiGunThreats) and
+ * keeps no Trade Terminal out past the middle under the foe's guns. A function of the player so that the Warlord bench
+ * can keep it off for its turtler (tools/warlord-bench.js).
+ */
+function aiSharp(p) { return S.mode !== 'colony' && diffAtLeast('warlord') && !!S.players[p] && !!S.players[p].ai; }
+
+/**
+ * What the way there costs (aiSharp): p's army walking from its nearest garrison (rallySources, else its Command Base)
+ * to tile (i, j) by the route a march takes (squadRoute: round guns where it can), and every enemy defence whose reach
+ * that route crosses, valued as aiGuards values them (a garrison by how many armed warbots could sortie), plus the
+ * enemy's armed army out within AI_ROUTE.army tiles of it. { guns, army, need(shields), first }: `need` the army units
+ * it takes to come through (all that fire on it, a quarter more for the army, and 2); `first` the gun on the way nearest
+ * its start, the one to break first. Kept AI_ROUTE.ttl s by start and the target's 4-tile block. (In the owner's game the
+ * rival's march on their Command Base was priced at 4: the Keep, Mortar Pits and Miniguns sealing the only way there
+ * were never counted, and 168 of its robots died there to their 9.)
+ */
+const AI_ROUTE = { army: 6, ttl: 20, more: 1.25 }; // (more: as AI_ANSWER's)
+function aiRoutePrice(p, i, j) {
+  const P = S.players[p], src = rallySources(p, i, j, false, false)[0] || getE(P.lander);
+  if (!src || !inMap(i, j)) return null;
+  const key = src.id + ':' + (i >> 2) + ',' + (j >> 2);
+  // (kept with the player, plain data, so that a save made meanwhile plays on exactly as the game it came from)
+  if (!P.routeCache || P.routeCache.t + AI_ROUTE.ttl < S.time) P.routeCache = { t: S.time, m: {} };
+  let c = P.routeCache.m[key];
+  if (c === undefined) {
+    c = null;
+    const u = { owner: p, type: 'warbot', x: src.x + 0.5, y: src.y + 0.5, ammo: WARBOT_AMMO, fight: 0 };
+    const path = squadRoute(u, tIdx(src.x, src.y), i, j);
+    if (path && path.length) {
+      const W = S.W, pts = path.map((t) => [t % W + 0.5, ((t / W) | 0) + 0.5]);
+      const near = (x, y, r) => { const r2 = r * r; for (let k = 0; k < pts.length; k++) if (dist2(pts[k][0], pts[k][1], x, y) <= r2) return k; return -1; };
+      const guns = [];
+      let first = null, fk = Infinity;
+      for (const e of S.buildings) {
+        if (e.dead || !e.built || e.owner < 0 || isWild(e.owner) || !foes(e.owner, p)) continue;
+        const def = BDEFS[e.type], r = aiDefReach(e);
+        if (r) {
+          const k = near(e.x + 0.5, e.y + 0.5, r + 0.5);
+          if (k < 0) continue;
+          const n = def.keep || def.bunker ? armedIn(e) : 0;
+          const v = e.type === 'turret' || def.mortar ? 3 : def.keep ? 3 + 1.3 * Math.min(n, def.slots) + Math.max(0, n - def.slots) : def.bunker ? 2 * n : 2;
+          guns.push([e.id, v * (!def.keep && keepOver(e) ? 1 / KEEP.rate : 1), !def.mortar && !def.disrupt ? 1 : 0]);
+          if (k < fk && !(def.mil && !def.bunker)) { fk = k; first = e; }
+        } else if (def.mil && !def.bunker && e.garrison && e.garrison.length && near(e.x + 0.5, e.y + 0.5, SORTIE_REACH) >= 0) {
+          const n = armedIn(e);
+          if (n) guns.push([e.id, n, 0]);
+        }
+      }
+      let army = 0;
+      for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0) army++;
+      c = { guns, army, first: first ? first.id : 0 };
+    }
+    P.routeCache.m[key] = c;
+  }
+  if (!c) return null;
+  const guns = c.guns.map(([id, v, sh]) => ({ b: getE(id) || { id }, v, shield: !!sh }));
+  return { guns, army: c.army, first: c.first, need: (sh) => Math.ceil(aiFire(guns, sh) + c.army * AI_ROUTE.more - 1e-9) + 2 };
+}
+
+/**
  * Howitzers (Versus). Loaded ones not already busy go after the enemy defences round the building we last
  * attacked (or, with no attack on, the nearest enemy defence or fort within 24 tiles): turrets, Bunkers, the
  * Keep, Mortars and Disruptors first. And an enemy Howitzer shelling our buildings gets warbots sent after
@@ -4965,7 +5036,7 @@ function aiNapalmSpot(p, u, covered) {
  */
 function aiGunThreats(p) {
   dangerMap(p);
-  const out = [];
+  const out = [], sharp = aiSharp(p);
   for (const g of DANGER.guns[p] || []) {
     const b = g.b;
     if (b.dead || b.owner < 0 || isWild(b.owner)) continue;
@@ -4973,11 +5044,14 @@ function aiGunThreats(p) {
     let score = 0, n = 0;
     for (const e of S.buildings) {
       if (e.dead || e.owner !== p || dist2(e.x + 0.5, e.y + 0.5, b.x + 0.5, b.y + 0.5) > r2) continue;
+      if (sharp && calmB(e)) continue; // (aiSharp: nothing is shot on a Trade Post's ground: no threat to it)
       const def = BDEFS[e.type];
       n++;
       score += e.type === 'lander' ? 8 : def.store || def.staff || def.out || def.charger ? 3 : def.war ? 1 : 2;
     }
-    if (n) out.push({ b, score, n });
+    // (aiSharp: a gun over nothing that works, stores or charges, only a fort, a wall or a gun of ours, is no threat to
+    // send an army at. In the owner's game the Keep over its mid-map Trade Terminal kept its army target at 64 to 83.)
+    if (n && !(sharp && score < 3)) out.push({ b, score, n });
   }
   out.sort((a, c) => c.score - a.score);
   return out;
@@ -5105,7 +5179,15 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // walls are still counted below, aiTakeNeed, the guns over the flag, and the breach check once it has gone.)
   const pushing = P.pushOn > S.time, floor = finish ? finish : crushing ? Math.max(4, enemyArmy * 2 + 2) : pushing ? lvl.threshold : lvl.threshold * 2;
   // What a march on b from flag spot `at` takes, with the spare army there (aiSpare) and its Bulwarks leading.
-  const needAt = (b, at, sp) => Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9));
+  // (aiSharp: and what the way to the flag costs, aiRoutePrice; `routeHeld` the best target the way there held back.)
+  const sharp = aiSharp(p);
+  let routeHeld = null;
+  const needAt = (b, at, sp) => {
+    const g = Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9));
+    const rp = sharp && aiRoutePrice(p, at.i, at.j), r = rp ? rp.need(sp.shields) : 0;
+    if (r > g && rp.first && (!routeHeld || r < routeHeld.need)) routeHeld = { b, need: r, gun: rp.first };
+    return Math.max(g, r);
+  };
   let tgt = null, spot = null, size = 0, bs = Infinity, hard = null, hs = Infinity, storm = false;
   const strong = S.victory !== 'uplinks' && army >= enemyArmy * 1.5 + 4;
   // The last fight of a free-for-all (three or four colonies, one rival left): a storm of a crushed rival draws on every
@@ -5118,11 +5200,13 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
   if (by) {
     const sp = aiSpare(p, { x: by.i, y: by.j }, fullGarrisons ? 'storm' : 'flag');
-    let n = Math.min(30, sp.n), g = aiTakeNeed(eb, lvl, aiShieldsIn(sp, n));
+    const rpS = sharp && aiRoutePrice(p, by.i, by.j), takeS = (k) => Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0); // (aiSharp: the way there too)
+    let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
     // on its cheapest Outpost with 18 instead, and lost them, to the end of the game.)
-    if (g > n && sp.n > n) { n = Math.min(sp.n, g + 2); g = aiTakeNeed(eb, lvl, aiShieldsIn(sp, n)); }
+    if (g > n && sp.n > n) { n = Math.min(sp.n, g + 2); g = takeS(aiShieldsIn(sp, n)); }
+    if (rpS && rpS.first && rpS.need(aiShieldsIn(sp, n)) > Math.max(n, aiTakeNeed(eb, lvl, aiShieldsIn(sp, n)))) routeHeld = { b: eb, need: g, gun: rpS.first };
     let whole = 0; // (its armed army outside Bunkers)
     if (crushing) for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u) && botArmed(u) && !(u.inside && BDEFS[getE(u.inside).type].bunker)) whole++;
     // A weak field army says little about fixed defences. Use the smaller assault only when the base lacks heavy gun cover.
@@ -5146,6 +5230,16 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const n = pushing ? Math.min(30, avail) : Math.min(crushing ? 30 : 22, crushing ? avail : avail - 2, Math.max(14, g + 2)); // (a Warden's push: all it can gather)
     if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; } }
     else if (sc < hs && g <= 28) { hs = sc; hard = { b, need: g }; }
+  }
+  // (aiSharp: held back by the way there, the first gun on it is the march's target when it can be taken: the guns
+  // first, then the march. Not a gun under a Keep's own fire it can't take: then it masses, or its Missiles go first.)
+  if (!tgt && routeHeld && !(P.stormOn)) {
+    const gun = getE(routeHeld.gun), at = gun && !gun.dead && gun.owner === enemy && !aiBeaten(P, gun, 22) && spotBy(gun);
+    if (at) {
+      const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), g = needAt(gun, at, sp), n = Math.min(crushing ? 30 : 22, sp.n - (crushing ? 0 : 2), Math.max(14, g + 2));
+      if (n >= g && !aiBeaten(P, gun, n)) { tgt = gun; spot = at; size = n; storm = false; }
+      else if (g <= 28 && !hard) hard = { b: gun, need: g };
+    }
   }
   if (tgt) {
     const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
@@ -5412,12 +5506,30 @@ function aiStage(p, b) {
 }
 
 /**
+ * A Trade Terminal of p's at (i, j) out where the foe holds the way (aiSharp): nearer the enemy's Command Base than its
+ * own, or the way from its Command Base crossing an enemy gun's reach (dangerMap, as aiRouteHot). None is placed there, and one that
+ * stands there is taken down (aiClearGuns): the guns over it drew the army into them, and the convoys too.
+ */
+function aiTermExposed(p, i, j) {
+  const L = getE(S.players[p].lander), q = rivalOf(p), F = q >= 0 ? getE(S.players[q].lander) : null;
+  if (!L) return false;
+  if (F && dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y)) return true;
+  const u = { owner: p, type: 'warbot', x: L.x + 0.5, y: L.y + 0.5, ammo: WARBOT_AMMO, fight: 0 };
+  const path = squadRoute(u, tIdx(L.x, L.y), i, j), m = dangerMap(p);
+  return !!path && path.some((t) => (m[t] & 1) === 1);
+}
+
+/**
  * Clear the worst enemy gun covering our buildings: a missile if a Silo can reach it, Howitzers (they
  * outrange a Pulse Turret), a Vulcan Bomber, and a band of warbots big enough to win. Until the army can
  * win, the Foundry makes warbots (P.gunNeed). P.gunTarget names the gun for aiSiege and aiBomber.
  */
 function aiClearGuns(p, lvl) {
   const P = S.players[p];
+  if (aiSharp(p) && S.time - (P.termLook ?? -999) > 60) {
+    P.termLook = S.time;
+    for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && BDEFS[b.type].terminal && aiTermExposed(p, b.x, b.y)) demolish(b);
+  }
   // A construction site an enemy gun covers would never be built (no robot goes there) and holds up the
   // rest: call it off (its materials go back), and build somewhere else.
   for (const b of S.buildings) if (!b.dead && b.owner === p && !b.built && b.underFire && S.time - b.underFire > 10) demolish(b);
@@ -5449,6 +5561,15 @@ function aiClearGuns(p, lvl) {
   let sp = aiSpare(p, t, false), sq = aiSquad(sp, needOf, help), all = false;
   P.gunWant = Math.max(aiGunNeed(t) + 2, army + Math.max(0, sq.need - help - sp.n));
   P.gunNeed = Math.max(0, sq.need - going);
+  // (aiSharp: never more than the bot limit leaves it room for, its civilians as they are. A gun that takes more than
+  // that is softened instead, by Missiles, bombs and shells, and no squad is fed to it.)
+  if (aiSharp(p)) {
+    let civ = 0;
+    for (const u of S.bots) if (!u.dead && u.owner === p && !isArmy(u)) civ++;
+    const room = Math.max(army, MAX_BOTS - civ - AI_WORKER_ROOM);
+    if (needOf(0) > room) { P.gunWant = 0; P.gunNeed = 0; P.soften = { x: t.x, y: t.y, until: S.time + 60 }; return; }
+    P.gunWant = Math.min(P.gunWant, room);
+  }
   if (going >= sq.need || S.time < (P.gunAttackAt || 0)) return;
   // Just short: the forts in reach send their last warbots too (never the Command Base's), the gun is that bad.
   if (!sq.count) { const s = aiSpare(p, t, true), q = aiSquad(s, needOf, help); if (q.count) { sp = s; sq = q; all = true; } }
@@ -6365,6 +6486,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       if (radAt(i + 0.5, j + 0.5, 1.5)) continue; // (nor in or right beside a radiation zone: RAD)
       if (nests.length && nests.some((n) => dist2(n.x, n.y, i, j) < nestClear2)) continue;
       if (!canPlace(p, type, i, j, true).ok) continue;
+      if (type === 'terminal' && aiSharp(p) && aiTermExposed(p, i, j)) continue; // (aiSharp: not out past the middle, nor beyond the foe's guns)
       if (aiOverreach(p, i, j)) continue; // (not further than its Workers can walk on a charge, nor through a foe's land or guns)
       if (spaceMap()) { const z = S.zone[j * S.W + i]; if (!wReach.has(z)) wReach.set(z, aiWorkersReach(p, z)); if (!wReach.get(z)) continue; } // (out in space: not where only warbots of ours stand, landed: no Worker of ours gets there to build it, see footLanded)
       let rc = Infinity;

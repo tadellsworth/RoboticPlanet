@@ -54,9 +54,31 @@ const game = new Function('sfx', source + `
       // Its extra guns by minute: [minute, type] (each wanted from then on, by the fort nearest the rival or the base).
       guns: [[6, 'mortar'], [9, 'bunker'], [12, 'mortar'], [15, 'minigun'], [18, 'bunker'], [21, 'mortar'], [25, 'bunker'], [29, 'minigun'], [33, 'mortar']],
     };
+    // BENCH_OPP=sealed (Dec 6 2026, from the owner's own Long haul and Standard games against Warlord): the turtler seals
+    // the map with one gun belt across it at mid-map instead of guns at home. Outposts out to the line (none past
+    // SEALED.frac and a bit), then by minute a Keep, Mortar Pits (the killing), Minigun Nests, a Repair Station, a
+    // Barracks, turrets out to the sides, a Missile Silo; its army waits at the line (every armed robot sent there), its
+    // home nearly empty (no bench guns there, not a Warden: no walls), and its push comes after SEALED.from.
+    const SEALED = process.env.BENCH_OPP === 'sealed' ? {
+      // (as in their minute-19 save: the line 0.27 to 0.3 of the way, two Mortar Pits, a Minigun Nest, a Barracks, the
+      // army holding there; by minute 57 it stood at the middle, 0.53 to 0.56, with a Keep, Silos and a Nuclear Silo)
+      // (the owner's settled rule, Dec 7 2026: seal the line first, then creep the fortress forward creep of the way at a
+      // time, every creepEvery s from fwdAt minutes up to fwd, its Mortar Pits, Keep and Repair Station moving
+      // together (moves), only with the line built and no rival army within clear tiles of it; and attack only with
+      // ahead times the rival's army near the front (within near tiles of the line) and its whole army, or once the
+      // rival's last army was wiped (wiped or fewer left): no early or late all-in pushes)
+      frac: 0.3, fwd: 0.55, fwdAt: 25, creep: 0.04, creepEvery: 150, clear: 12, moves: ['mortar', 'keep', 'repair'],
+      ahead: 1.5, near: 30, wiped: 3, sites: 3, from: 1500, every: 20, outFrom: 240, late: 10,
+      // [minute, type, across (tiles, + to one side), along (tiles, + toward the rival)]; a null across: by the Command Base
+      line: [[6, 'mortar', -3, -2], [7, 'minigun', -2, 1], [9, 'mortar', 3, -2], [10, 'minigun', 2, 1], [11, 'barracks', 4, -5], [12, 'repair', 0, -4],
+        [14, 'keep', 0, 0], [16, 'mortar', -8, -2], [17, 'minigun', -7, 1], [18, 'mortar', 8, -2], [19, 'minigun', 7, 1], [21, 'bunker', 0, 2],
+        [23, 'turret', -12, 0], [24, 'turret', 12, 0], [26, 'mortar', 0, -1], [28, 'flak', -2, -3], [30, 'silo', 2, -7], [31, 'munitions', null, null],
+        [33, 'mortar', -5, -3], [35, 'mortar', 5, -3]],
+    } : null;
+    if (SEALED) { TURTLER.from = SEALED.from; TURTLER.guns = []; }
     {
       const P = S.players[ME], L = getE(P.lander);
-      P.style = 'turtle';
+      P.style = SEALED ? 'balanced' : 'turtle';
       if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
       else P.mult = DIFFICULTY[difficulty].mult;
     }
@@ -122,6 +144,8 @@ const game = new Function('sfx', source + `
     // (BENCH_JITTER=k, the noise check: the rival's first think k steps late, nothing else. Its rules are the same, but
     // the game takes another course from there, as two near-identical versions of the rival's code do.)
     if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
+    // (The sharper Warlord's counters, aiSharp in js/ai.js, Dec 6 2026: the rival's alone.)
+    if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
     aiRaidScorch = (p) => (p === ME ? undefined : scorch(p));
     aiMarch = (...a) => (a[0] === ME ? false : march(...a));
@@ -129,7 +153,7 @@ const game = new Function('sfx', source + `
     placeSite = (owner, type, i, j, ...rest) => {
       const L = getE(S.players[owner].lander), F = getE(S.players[1 - owner].lander);
       // (its forward Outposts: the computer's march toward the rival, none past halfway)
-      if (owner === ME && type === 'outpost' && L && F && dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y)) return { ok: false, reason: 'bench: no forward Outposts' };
+      if (owner === ME && type === 'outpost' && L && F && (SEALED ? sealedAlong(i, j) > SEALED.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
       const r = place(owner, type, i, j, ...rest), b = r && r.ok && r.building;
       if (b && owner === RV && BDEFS[type].mega) megas.set(b.id, { t: mins(), type, done: null, fell: null });
       return r;
@@ -162,6 +186,92 @@ const game = new Function('sfx', source + `
       }
       return res;
     };
+    // (sealed: how far (i, j) lies along the way from the turtler's Command Base to the rival's, 0 to 1)
+    function sealedAlong(i, j) {
+      const L = getE(P0.lander), F = getE(S.players[RV].lander);
+      if (!L || !F) return 0;
+      const dx = F.x - L.x, dy = F.y - L.y;
+      return ((i - L.x) * dx + (j - L.y) * dy) / Math.max(1, dx * dx + dy * dy);
+    }
+    // (sealed: the open tile nearest (x, y) within r where a site of this type can go, or null)
+    function sealedSpot(type, x, y, r) {
+      let best = null, bd = Infinity;
+      for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(S.H - 1, Math.ceil(y + r)); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(S.W - 1, Math.ceil(x + r)); i++) {
+        const d = dist2(i, j, x, y);
+        if (d > r * r || d >= bd || !canPlace(ME, type, i, j).ok) continue;
+        bd = d; best = { i, j };
+      }
+      return best;
+    }
+    const sealedBuilt = [];
+    function sealedLine() {
+      const P = P0, L = getE(P.lander), F = getE(S.players[RV].lander);
+      if (S.time - (P.sealT || -999) < SEALED.every) return;
+      P.sealT = S.time;
+      // (the line's place: SEALED.frac, then crept forward, P.sealFrac, see below)
+      const frac = P.sealFrac || SEALED.frac;
+      const dx = F.x - L.x, dy = F.y - L.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const fx = L.x + dx * frac, fy = L.y + dy * frac;
+      const mine = (x, y) => S.owner[tIdx(clamp(Math.round(x), 0, S.W - 1), clamp(Math.round(y), 0, S.H - 1))] === ME;
+      // Outposts out to the line: one site at a time, each the furthest step toward it (on its land or no-one's in reach).
+      if (S.time >= SEALED.outFrom && !mine(fx, fy) && !playerBuildings(ME).some((b) => b.type === 'outpost' && !b.built)) {
+        let best = null, bd = Infinity;
+        for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
+          const t = tIdx(i, j), o = S.owner[t];
+          if (o !== ME && !(o < 0 && inReach(ME, t))) continue;
+          const d = dist2(i, j, fx, fy);
+          if (d < bd && sealedAlong(i, j) <= frac + 0.06 && canPlace(ME, 'outpost', i, j).ok && !aiOverreach(ME, i, j, AI_WALK.site, false)) { bd = d; best = { i, j }; }
+        }
+        const r = best && placeSite(ME, 'outpost', best.i, best.j);
+        if (r && r.ok) r.building.prio = 'high';
+      }
+      // The line stands at the fort furthest out (up to the line's place): once that is within 0.08 of it, or from SEALED.late.
+      let anchor = null, ba = -1;
+      for (const b of playerBuildings(ME)) if (b.built && landFort(BDEFS[b.type]) && b.type !== 'lander') { const a = sealedAlong(b.x, b.y); if (a <= frac + 0.06 && a > ba) { ba = a; anchor = b; } }
+      if (!anchor || (ba < frac - 0.08 && S.time < SEALED.late * 60 && !P.sealAt)) return;
+      // Crept up: once the fort furthest out stands a step further, the Mortar Pits, Keep and Repair Station are taken
+      // down and put up again by it (the rest of the line stays where it is).
+      if (!P.sealAt || ba > P.sealAt.a + SEALED.creep * 0.5) {
+        if (P.sealAt) for (let k = 0; k < sealedBuilt.length; k++) { const b = sealedBuilt[k] && getE(sealedBuilt[k]); if (b && !b.dead && b.owner === ME && SEALED.line[k][2] !== null && SEALED.moves.includes(SEALED.line[k][1])) { demolish(b); sealedBuilt[k] = 0; } }
+        P.sealAt = { a: ba, x: anchor.x, y: anchor.y };
+      }
+      // The next step forward: from SEALED.fwdAt, every SEALED.creepEvery s, with every piece due standing and no rival army near the line.
+      const due = SEALED.line.filter(([m]) => S.time >= m * 60).length;
+      const whole = due && sealedBuilt.slice(0, due).every((id) => { const b = id && getE(id); return b && !b.dead && b.built; });
+      if (S.time >= SEALED.fwdAt * 60 && whole && frac < SEALED.fwd && S.time - (P.sealCreepT || 0) >= SEALED.creepEvery && ba >= frac - 0.06 &&
+          !armyOf(RV).some((u) => dist2(u.x, u.y, P.sealAt.x, P.sealAt.y) <= SEALED.clear * SEALED.clear)) {
+        P.sealFrac = Math.min(SEALED.fwd, frac + SEALED.creep); P.sealCreepT = S.time;
+      }
+      const cx = P.sealAt.x, cy = P.sealAt.y;
+      // The belt: the pieces due (SEALED.sites going up at a time), and any that fell put up again.
+      let pending = 0;
+      for (let k = 0; k < SEALED.line.length; k++) {
+        const [m, type, a, b] = SEALED.line[k];
+        if (S.time < m * 60) break;
+        const had = sealedBuilt[k] && getE(sealedBuilt[k]);
+        if (had && !had.dead && had.owner === ME) { if (!had.built && ++pending >= SEALED.sites) return; continue; }
+        const x = a === null ? L.x : cx - uy * a + ux * b, y = a === null ? L.y : cy + ux * a + uy * b;
+        const at = sealedSpot(type, x, y, a === null ? 8 : 4);
+        if (!at) continue;
+        const r = placeSite(ME, type, at.i, at.j);
+        if (r && r.ok) { sealedBuilt[k] = r.building.id; r.building.prio = 'high'; if (++pending >= SEALED.sites) return; } // (a person puts their line first)
+      }
+    }
+    // (sealed: the army waits at the line, a flag two tiles behind it, every armed robot sent there)
+    function sealedHold() {
+      const P = P0, L = getE(P.lander);
+      if (P.stormOn || !P.sealAt || S.time - (P.sealHoldT || -999) < SEALED.every) return;
+      P.sealHoldT = S.time;
+      const c = P.sealAt, d = dist(c.x, c.y, L.x, L.y) || 1;
+      let i = Math.round(c.x - (c.x - L.x) / d * 2), j = Math.round(c.y - (c.y - L.y) / d * 2);
+      if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.bAt[tIdx(i, j)]) { const at = sealedSpot('minigun', i, j, 3); if (!at) return; i = at.i; j = at.j; }
+      if (P.sealRally) { const r = rallyById(P.sealRally); if (r && (Math.abs(r.x - i - 0.5) > 1.5 || Math.abs(r.y - j - 0.5) > 1.5)) recallRally(r.id); }
+      const res = sendToRally(ME, i, j, 80, 'all', false, false);
+      if (!res || !res.rally) return;
+      P.sealRally = res.rally.id;
+      let slot = rallyMembers(res.rally.id).length;
+      for (const u of armyOf(ME)) if (!u.inside && !u.grp && botArmed(u) && !BOTS[u.type].air && !u.task && dist2(u.x, u.y, i, j) > 64) { u.task = { type: 'hold', rally: res.rally.id, slot: slot++ }; u.path = null; }
+    }
     // The turtler's guns and pushes.
     const pushes = [];
     let pushAt = TURTLER.push;
@@ -178,8 +288,9 @@ const game = new Function('sfx', source + `
       P.nextAttack = Infinity; // (no attacks on its own: aiThink's step 5)
       const me = playerBuildings(ME), counts = {};
       for (const b of me) counts[b.type] = (counts[b.type] || 0) + 1;
+      if (SEALED) { sealedLine(); sealedHold(); }
       // Layered guns: the next one due, by the fort nearest the rival (every other one by the Command Base), aimed along the way it comes.
-      if (!(P.defWant && S.time < P.defWant.until) && S.time - (P.benchGunT || -999) > 45) {
+      if (!SEALED && !(P.defWant && S.time < P.defWant.until) && S.time - (P.benchGunT || -999) > 45) {
         const due = {};
         for (const [m, type] of TURTLER.guns) if (S.time >= m * 60) due[type] = (due[type] || 0) + 1;
         const type = Object.keys(due).find((k) => (counts[k] || 0) < due[k]);
@@ -210,7 +321,12 @@ const game = new Function('sfx', source + `
       if (S.time < TURTLER.massFrom) return;
       P.massFor = { need: TURTLER.mass, until: S.time + 60, march: true };
       if (armed >= pushAt * 0.6) P.shieldWant = S.time;
-      const go = (armed >= pushAt && armed >= foe * TURTLER.ahead + TURTLER.plus) || armed >= TURTLER.big || (S.time >= TURTLER.late && armed >= TURTLER.lateN && armed >= foe);
+      let go = (armed >= pushAt && armed >= foe * TURTLER.ahead + TURTLER.plus) || armed >= TURTLER.big || (S.time >= TURTLER.late && armed >= TURTLER.lateN && armed >= foe);
+      if (SEALED) {
+        // (sealed: a real attack only with SEALED.ahead times the rival's army near the front and its whole army, or once its last army was wiped)
+        const c = P.sealAt, nearN = c ? armyOf(RV).filter((u) => dist2(u.x, u.y, c.x, c.y) <= SEALED.near * SEALED.near).length : foe;
+        go = (armed >= pushAt && armed >= nearN * SEALED.ahead && armed >= foe) || (foe <= SEALED.wiped && armed >= 12);
+      }
       if (!go || P.homeCall > S.time || S.time < TURTLER.from) return;
       const by = aiStage(ME, F);
       if (!by) return;
@@ -296,7 +412,8 @@ const game = new Function('sfx', source + `
     const cur = pushes[pushes.length - 1];
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
+    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : 'turtle', ...(SEALED ? { line: lineUp } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null },
