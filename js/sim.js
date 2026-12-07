@@ -8476,7 +8476,7 @@ function updateTurret(b, def, dt) {
   if (loaded && b.chg < PULSE_CHARGE - 1e-6) { b.status = 'Charging'; return; }
   if (b.shots <= 0) {
     if ((b.stock.crystal || 0) > 0) { bump(b.stock, 'crystal', -1); usedGood(b.owner, 'crystal', 1); b.shots = shotsPer(b); }
-    else { b.status = 'Out of ammo!'; b.cd = 0.5; return; }
+    else { b.status = 'Out of ammo'; b.cd = 0.5; return; }
   }
   b.shots--;
   b.status = 'Firing';
@@ -9596,7 +9596,7 @@ function captureBuilding(b, by) {
     // There's no land to take: a fallen Bunker or Barracks is wrecked, and the robots inside walk out.
     dropLoot(b);
     postMsg(by, `Your warbots destroyed an enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots destroyed your ${def.name}!` + (def.barracks && b.garrison.length ? ' The robots inside walked out.' : ''), b.x, b.y, 'lost');
+    postMsg(old, `Enemy warbots destroyed your ${def.name}.` + (def.barracks && b.garrison.length ? ' The robots inside walked out.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, false);
     return;
   }
@@ -9639,15 +9639,15 @@ function captureBuilding(b, by) {
   }
   if (def.mil) {
     S.players[by].stats.outposts = (S.players[by].stats.outposts || 0) + 1;
-    postMsg(by, `Your warbots captured ${playerName(old, true)}'s ${name}!`, b.x, b.y, 'good');
-    postMsg(old, `${playerName(by)} captured your ${name}!`, b.x, b.y, 'lost');
+    postMsg(by, `Your warbots captured ${playerName(old, true)}'s ${name}.`, b.x, b.y, 'good');
+    postMsg(old, `${playerName(by)} captured your ${name}.`, b.x, b.y, 'lost');
     computeTerritory();
   } else {
     if (def.explodes) burnLiquids(b); // a Refinery's Crude and Fuel go up with it
     if (def.mega) for (const g in def.cost || {}) bump(b.stock, g, Math.floor(def.cost[g] * MEGA.salvage)); // (a wrecked megastructure: part of what it was built of, in crates)
     const n = dropLoot(b);
     postMsg(by, `Your warbots destroyed the enemy ${name}.` + (n ? ` ${n} good${n === 1 ? '' : 's'} spilled out in crates: your warbots carry them home, one each.` : ''), b.x, b.y, 'good');
-    postMsg(old, `Enemy warbots destroyed your ${name}!` + (n ? ' What was inside spilled out in crates: your haulers collect them once the enemy has gone, unless the raiders carry them off first.' : ''), b.x, b.y, 'lost');
+    postMsg(old, `Enemy warbots destroyed your ${name}.` + (n ? ' What was inside spilled out in crates: your haulers collect them once the enemy has gone, unless the raiders carry them off first.' : ''), b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
 }
@@ -9691,7 +9691,7 @@ function fuelBlast(x, y, kind, full, owner) {
     b.lastHit = S.time;
     if (b.armor > 0) continue;
     if (b.built && BDEFS[b.type].mil) { b.armor = 1; continue; }
-    postMsg(b.owner, `An explosion destroyed your ${BDEFS[b.type].name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `An explosion destroyed your ${BDEFS[b.type].name}.`, b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
   if (typeof blastPipes === 'function') blastPipes(x, y, r);
@@ -9726,7 +9726,7 @@ function updateBlasts() {
     if (b.dead) { b.blowAt = 0; continue; }
     if (S.time < b.blowAt) continue;
     b.blowAt = 0;
-    postMsg(b.owner, `Your ${BDEFS[b.type].name} caught fire in the blast and exploded!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `Your ${BDEFS[b.type].name} caught fire in the blast and exploded.`, b.x, b.y, 'lost');
     destroyBuilding(b, true);
   }
   // Who is still waiting is counted only now: a blast set off above can catch Tankers and Refineries
@@ -10729,12 +10729,12 @@ function eliminate(old, by, how) {
   const L = getE(P.lander);
   const x = L ? L.x : 0, y = L ? L.y : 0;
   if (how === 'nuke') {
-    postMsg(by, `Your nuclear missile destroyed ${playerName(old, true)}'s Command Base! What's left of the colony is yours.`, x, y, 'good');
-    if (isMe(old)) postMsg(ME, `A nuclear missile from ${playerName(by)} destroyed your Command Base!`, x, y, 'lost');
+    postMsg(by, `Your nuclear missile destroyed ${playerName(old, true)}'s Command Base. What's left of the colony is yours.`, x, y, 'good');
+    if (isMe(old)) postMsg(ME, `A nuclear missile from ${playerName(by)} destroyed your Command Base.`, x, y, 'lost');
     else if (!isMe(by)) postMsg(ME, `A nuclear missile from ${playerName(by)} destroyed ${playerName(old, true)}'s Command Base.`, x, y, 'warn');
   } else if (down) {
-    postMsg(by, `Your warbots captured ${playerName(old, true)}'s Command Base! Everything ${playerName(old, true)} built is yours, unless their team takes that base back.`, x, y, 'good');
-    postMsg(old, `${playerName(by)} captured your Command Base! You're down, not out: you watch until a teammate captures it back, and then you're back in the game.`, x, y, 'lost');
+    postMsg(by, `Your warbots captured ${playerName(old, true)}'s Command Base. Everything ${playerName(old, true)} built is yours, unless their team takes that base back.`, x, y, 'good');
+    postMsg(old, `${playerName(by)} captured your Command Base. You're down, not out: you watch until a teammate captures it back, and then you're back in the game.`, x, y, 'lost');
     for (const Q of S.players) if (Q.id !== old && Q.id !== by && !Q.absent && !Q.out && !isWild(Q.id)) {
       postMsg(Q.id, allies(Q.id, old) ? `${playerName(by)} captured ${playerName(old, true)}'s Command Base: ${playerName(old, true)} is down and watches until it's retaken. Capture that base back to bring them back in.`
         : `${playerName(by)} captured ${playerName(old, true)}'s Command Base. ${playerName(old, true)} is down, but back in the game if their team retakes it.`, x, y, allies(Q.id, old) ? 'lost' : 'warn');
@@ -10742,8 +10742,8 @@ function eliminate(old, by, how) {
   } else if (how === 'flagship') {
     // (The Void Fleet: its Flagship destroyed, the colony gives up: flagshipLost said so)
   } else if (how !== 'surrender') {
-    postMsg(by, `Your warbots captured ${playerName(old, true)}'s Command Base! Everything ${playerName(old, true)} built is yours.`, x, y, 'good');
-    if (isMe(old)) postMsg(ME, `${playerName(by)} captured your Command Base!`, x, y, 'lost');
+    postMsg(by, `Your warbots captured ${playerName(old, true)}'s Command Base. Everything ${playerName(old, true)} built is yours.`, x, y, 'good');
+    if (isMe(old)) postMsg(ME, `${playerName(by)} captured your Command Base.`, x, y, 'lost');
     else if (!isMe(by)) postMsg(ME, `${playerName(by)} captured ${playerName(old, true)}'s Command Base and took over everything it had.`, x, y, 'warn');
   }
   // The narrator: a rival's command core is ours (its buildings answer to us now; its robots shut down above), or changed hands between two others.
@@ -10935,7 +10935,7 @@ function beatenBy(P, live, n) {
 function surrender(p, by) {
   const L = getE(S.players[p].lander), x = L ? L.x : 0, y = L ? L.y : 0;
   if (isMe(p)) postMsg(ME, `You surrendered to ${playerName(by)}: everything you built is theirs.`, x, y, 'lost');
-  else if (isMe(by)) postMsg(ME, `${playerName(p)} has surrendered to you! Everything it built is yours.`, x, y, 'good');
+  else if (isMe(by)) postMsg(ME, `${playerName(p)} has surrendered to you. Everything it built is yours.`, x, y, 'good');
   else if (!isMe(p)) postMsg(ME, `${playerName(p)} has surrendered to ${playerName(by, true)}: everything it built is theirs.`, x, y, 'warn');
   doctrineVoice(p, by, 'surrender', x, y); // (its last words, in its doctrine's voice)
   eliminate(p, by, 'surrender');
@@ -10968,7 +10968,7 @@ function updateDomination() {
     const was = D.lead;
     D.lead = lead; D.t = 0; D.warned = 999;
     if (was >= 0) postMsg(ME, was === ME ? 'You no longer hold most of the land: your Domination count starts again.' : `${playerName(was)} no longer holds most of the land: its Domination count starts again.`, undefined, undefined, was === ME ? 'warn' : 'good');
-    if (lead === ME) postMsg(ME, `You hold ${Math.round((land[ME] / held) * 100)}% of the land! Keep at least ${Math.round(share * 100)}% for ${DOM.hold / 60} minutes to win by Domination.`, undefined, undefined, 'good');
+    if (lead === ME) postMsg(ME, `You hold ${Math.round((land[ME] / held) * 100)}% of the land. Keep at least ${Math.round(share * 100)}% for ${DOM.hold / 60} minutes to win by Domination.`, undefined, undefined, 'good');
     else if (lead >= 0 && lead !== ME) { const L = getE(S.players[lead].lander); postMsg(ME, `${playerName(lead)} holds most of the land: take some back within ${DOM.hold / 60} minutes, or it wins by Domination!`, L ? L.x : undefined, L ? L.y : undefined, 'bad'); }
     return;
   }
@@ -10979,7 +10979,7 @@ function updateDomination() {
   for (const w of [60, 20]) {
     if (left > w || D.warned <= w) continue;
     D.warned = w;
-    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} to Domination: hold on to your land!` : `${playerName(lead)} wins by Domination in ${w === 60 ? 'one minute' : '20 seconds'}: break its hold on the land!`, undefined, undefined, lead === ME ? 'good' : 'bad');
+    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} to Domination: hold on to your land.` : `${playerName(lead)} wins by Domination in ${w === 60 ? 'one minute' : '20 seconds'}: break its hold on the land!`, undefined, undefined, lead === ME ? 'good' : 'bad');
   }
 }
 
@@ -12080,7 +12080,7 @@ function rocketHit(b, dmg, by) {
   if (captureOnly(b)) { const f = missileFloor(b); if (b.armor < f) b.armor = Math.min(f, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } } // (held at its floor; its owner still hears of the shelling)
   else if (b.armor <= 0) {
     postMsg(by, `Your artillery destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy artillery destroyed your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `Enemy artillery destroyed your ${def.name}.`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;
@@ -14193,14 +14193,14 @@ function missileImpact(m) {
     hitByNow(b.owner, m.owner);
     if (b.armor <= 0 && !captureOnly(b)) {
       postMsg(m.owner, `Your missile destroyed the enemy ${name}.`, b.x, b.y, 'good');
-      postMsg(b.owner, `A missile destroyed your ${name}!`, b.x, b.y, 'lost');
+      postMsg(b.owner, `A missile destroyed your ${name}.`, b.x, b.y, 'lost');
       fortTaken(b, m.owner);
       destroyBuilding(b, true);
     } else {
       const held = captureOnly(b), floor = held ? missileFloor(b) : 0;
       if (held && b.armor <= floor) b.armor = Math.max(floor, Math.min(floor, b.armor + md.damage));
       if (held && b.armor <= 0) cityDown(b, m.owner); // (Arrival City knocked down)
-      postMsg(m.owner, `Missile hit the enemy ${name}${held && b.armor <= floor ? ': its armor is down, send warbots to capture it!' : '.'}`, b.x, b.y, 'good');
+      postMsg(m.owner, `Missile hit the enemy ${name}${held && b.armor <= floor ? ': its armor is down, send warbots to capture it.' : '.'}`, b.x, b.y, 'good');
       postMsg(b.owner, `A missile hit your ${name}!`, b.x, b.y, 'bad');
     }
   }
@@ -14210,7 +14210,7 @@ function missileImpact(m) {
     e.lastHit = S.time;
     hitByNow(e.owner, m.owner);
     if (e.armor <= 0 && !captureOnly(e)) {
-      postMsg(e.owner, `The blast destroyed your ${BDEFS[e.type].name}!`, e.x, e.y, 'lost');
+      postMsg(e.owner, `The blast destroyed your ${BDEFS[e.type].name}.`, e.x, e.y, 'lost');
       fortTaken(e, m.owner);
       destroyBuilding(e, true);
     } else if (captureOnly(e) && e.armor <= missileFloor(e)) {
@@ -14479,8 +14479,8 @@ function nukeImpact(m) {
     if (P.absent || P.out) continue;
     const mine = p === m.owner;
     if (!mine && direct.some((b) => b.owner === p)) continue; // (their Command Base: see below)
-    postMsg(p, mine ? `Nuclear strike! ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed.` + (lost[p] ? ` You lost ${lost[p]} of your own.` : '')
-      : `A nuclear strike destroyed ${lost[p]} of your buildings!`, ci, cj, mine ? 'good' : 'lost');
+    postMsg(p, mine ? `Nuclear strike: ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed.` + (lost[p] ? ` You lost ${lost[p]} of your own.` : '')
+      : `A nuclear strike destroyed ${lost[p]} of your buildings.`, ci, cj, mine ? 'good' : 'lost');
   }
   postMsg(ME, `Fallout: radiation lingers ${RAD.nuke.r} tiles round the blast for about ${Math.round(RAD.nuke.life / 60)} minutes. Robots in it sicken, work there slows and nothing can be built.`, ci, cj, 'warn');
   // A Command Base hit squarely is gone, and its colony with it: what's left of it goes to the colony that fired
@@ -15722,7 +15722,7 @@ function rockfall(r) {
     if (b.owner >= 0) hit.add(b.owner);
   }
   for (const u of S.bots) if (!u.dead && !u.inside && !BOTS[u.type].air && dist2(u.x, u.y, cx, cy) <= R2) { damageBot(u, TREMOR.botDamage, undefined, undefined, true); if (u.owner >= 0) hit.add(u.owner); }
-  for (const p of hit) postMsg(p, 'Rock fell from the roof onto your colony!', r.x, r.y, 'bad');
+  for (const p of hit) postMsg(p, 'Rock fell from the roof onto your colony.', r.x, r.y, 'bad');
   if (hit.has(ME) || S.owner[tIdx(r.x, r.y)] === ME) sfx('boom', cx, cy);
   // What came down lies there: a boulder (Stone for a Quarry), where the ground is clear.
   const t = tIdx(r.x, r.y);
@@ -16022,7 +16022,7 @@ function damTick(dt) {
         if (hash2(u.id, S.tick, 81) < 0.15) addFx('spark', clamp(u.x, d.x0, d.x1 + 1), clamp(u.y, d.y0, d.y1 + 1) - 0.2, { color: '#ffd27a', life: 0.35, hit: true });
         if (d.hp >= DAM.hp) break;
       }
-      if (d.hp >= DAM.hp) { d.hp = DAM.hp; for (let p = 0; p < S.players.length; p++) if ((d.mend >> p) & 1) { postMsg(p, 'The dam is shored up: back to full strength.', d.x0, d.y0, 'good'); damOrder(p, k, 'mend', false); } }
+      if (d.hp >= DAM.hp) { d.hp = DAM.hp; for (let p = 0; p < S.players.length; p++) if ((d.mend >> p) & 1) { postMsg(p, 'The dam is reinforced: back to full strength.', d.x0, d.y0, 'good'); damOrder(p, k, 'mend', false); } }
     }
   });
 }
@@ -16038,11 +16038,11 @@ function damHurt(d, k, dmg, by, kind) {
   for (const [q, h] of by) { const P = S.players[q]; P.stats.damHit = (P.stats.damHit || 0) + h; }
   if (kind === 'missile' || kind === 'nuke') {
     // (a Missile: told every time, it's a big blow; a bomb is told like robots at it, below)
-    if (d.hp > 0) postMsg(d.k, `A Missile hit your dam: ${Math.round((d.hp / DAM.hp) * 100)}% left. If it breaks, its lake floods your valley. Shore it up (U).`, Math.floor(c.x), Math.floor(c.y), 'bad');
+    if (d.hp > 0) postMsg(d.k, `A Missile hit your dam: ${Math.round((d.hp / DAM.hp) * 100)}% left. If it breaks, its lake floods your valley. Reinforce the dam (U).`, Math.floor(c.x), Math.floor(c.y), 'bad');
     if (top !== d.k && d.hp > 0) postMsg(top, `Your ${kind === 'nuke' ? 'nuclear missile' : 'Missile'} hit the dam over ${damWhose(d, top)} valley: ${Math.round((d.hp / DAM.hp) * 100)}% left.`, Math.floor(c.x), Math.floor(c.y), 'good');
     if (isMe(d.k)) sfx('alert');
   } else if (S.time - d.hitT > 15) {
-    postMsg(d.k, `Your dam is under attack! If it breaks, its lake floods your valley. Send warbots to it, and Shore it up (U) once they're gone.`, Math.floor(c.x), Math.floor(c.y), 'bad');
+    postMsg(d.k, `Your dam is under attack! If it breaks, its lake floods your valley. Send warbots to it, and Reinforce the dam (U) once they're gone.`, Math.floor(c.x), Math.floor(c.y), 'bad');
     if (isMe(d.k)) sfx('alert');
   }
   d.hitT = S.time; d.hitBy = top;
@@ -16141,7 +16141,7 @@ function damBreak(d, k, by) {
   for (const Q of S.players) {
     if (Q.absent) continue;
     postMsg(Q.id, Q.id === d.k ? 'Your dam has burst! The lake is flooding your valley: get your robots to high ground.'
-      : by === Q.id ? `The dam has burst! The lake is flooding ${damWhose(d, Q.id)} valley.`
+      : by === Q.id ? `The dam has burst: the lake is flooding ${damWhose(d, Q.id)} valley.`
         : `A dam has burst: the lake is flooding ${damWhose(d, Q.id)} valley.`, Math.floor(c.x), Math.floor(c.y), Q.id === d.k ? 'bad' : 'warn');
   }
   if (isMe(d.k)) sfx('alert');
@@ -16310,7 +16310,7 @@ function startEvent(E) {
       : 'The Wren is in orbit, but it wants nothing you have spare.', undefined, undefined, 'info');
     sfx('order');
   } else if (E.type === 'dust') postMsg(ME, E.endless ? 'The dust storm is here, for good: bots crawl and Missiles are grounded.' : 'The dust storm is here: bots crawl and Missiles are grounded until it blows over.', undefined, undefined, 'warn');
-  else if (E.type === 'flare') postMsg(ME, 'Solar flare! Bot batteries are draining twice as fast.', undefined, undefined, 'warn');
+  else if (E.type === 'flare') postMsg(ME, 'Solar flare: bot batteries are draining twice as fast.', undefined, undefined, 'warn');
 }
 
 function endEvent(E) {
@@ -16481,7 +16481,7 @@ function meteorImpact(E, h) {
   addFx('crater', cx, cy, { life: 6 });
   if (isMe(owner)) {
     sfx('boom', cx, cy);
-    if (S.time - (E.msgT || -99) > 12) { E.msgT = S.time; postMsg(ME, 'A piece of the Ring struck your land!', h.x, h.y, 'bad'); }
+    if (S.time - (E.msgT || -99) > 12) { E.msgT = S.time; postMsg(ME, 'A piece of the Ring struck your land.', h.x, h.y, 'bad'); }
   }
   // Roads on the spot and next to it are cratered (bridges and tunnels are too solid).
   const wrecked = [];
@@ -17402,7 +17402,7 @@ function updateUplinks() {
     u.jam = jam;
     if (u.owner !== was) {
       if (isMe(u.owner)) postMsg(ME, 'An Uplink is yours: it stands in your land.', u.x, u.y, 'good');
-      else if (was === ME) postMsg(ME, `${u.owner >= 0 ? who(u.owner) + ' took' : 'You lost'} an Uplink!`, u.x, u.y, 'bad');
+      else if (was === ME) postMsg(ME, `${u.owner >= 0 ? who(u.owner) + ' took' : 'You lost'} an Uplink.`, u.x, u.y, 'bad');
       narrate(u.owner, 'uplink', u.x, u.y); // (the first one a colony takes)
     }
     if (u.owner >= 0 && !u.jam) held[u.owner]++;
@@ -17432,7 +17432,7 @@ function updateUplinks() {
   for (const w of [60, 20]) {
     if (left > w || (S.upWarned ?? 999) <= w) continue;
     S.upWarned = w;
-    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and the planet is yours!` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: take or jam one!`, undefined, undefined, lead === ME ? 'good' : 'bad');
+    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and the planet is yours.` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: take or jam one!`, undefined, undefined, lead === ME ? 'good' : 'bad');
   }
 }
 
@@ -17865,11 +17865,11 @@ function critterBite(u, foe) {
     if (foe.owner >= 0 && S.players[foe.owner]) { const R = S.players[foe.owner].raided || (S.players[foe.owner].raided = {}); R.x = foe.x + 0.5; R.y = foe.y + 0.5; R.t = S.time; }
     if (!foe.built) {
       foe.armor -= bt.bite;
-      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur destroyed your ${BDEFS[foe.type].name} construction site!`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); }
+      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur destroyed your ${BDEFS[foe.type].name} construction site.`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); }
     } else if (BDEFS[foe.type].barrier) {
       // A Wall or Gate holds them up a while, but a Brute breaks through in the end.
       foe.armor -= bt.bite * WILD.wallBite;
-      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur broke through your ${BDEFS[foe.type].name}!`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); return; }
+      if (foe.armor <= 0) { postMsg(foe.owner, `The Murmur broke through your ${BDEFS[foe.type].name}.`, foe.x, foe.y, 'lost'); destroyBuilding(foe, true); return; }
     } else foe.armor = Math.max(1, foe.armor - bt.bite * hordeBaseTakes(foe));
     if (S.time - foe.lastAlert > 12) {
       foe.lastAlert = S.time;
@@ -19668,7 +19668,7 @@ function murmurSpitHit(b) {
   const F = MURMUR.forms.spitter, def = BDEFS[b.type];
   b.lastHit = S.time; b.wildHit = S.time;
   if (b.owner >= 0 && S.players[b.owner]) { const R = S.players[b.owner].raided || (S.players[b.owner].raided = {}); R.x = b.x + 0.5; R.y = b.y + 0.5; R.t = S.time; }
-  if (def.barrier) { b.armor -= F.damage * 2; if (b.armor <= 0) { postMsg(b.owner, `The Murmur broke through your ${def.name}!`, b.x, b.y, 'lost'); destroyBuilding(b, true); return; } }
+  if (def.barrier) { b.armor -= F.damage * 2; if (b.armor <= 0) { postMsg(b.owner, `The Murmur broke through your ${def.name}.`, b.x, b.y, 'lost'); destroyBuilding(b, true); return; } }
   else b.armor = Math.max(1, b.armor - F.damage * hordeBaseTakes(b));
   if (def.mortar || def.minigun || def.flak || b.type === 'turret' || def.keep || def.bunker) {
     b.shortT = S.time + F.short;
@@ -19867,7 +19867,7 @@ function harrowBatter(u, b) {
   if (b.armor <= harrowFloor(b)) {
     if (harrowSpares(b)) { b.armor = Math.min(BDEFS[b.type].armor, Math.max(b.armor, harrowFloor(b))); u.task.tb = 0; u.task.path = null; }
     else {
-      postMsg(b.owner, `A Harrow crushed your ${BDEFS[b.type].name}!`, b.x, b.y, 'lost');
+      postMsg(b.owner, `A Harrow crushed your ${BDEFS[b.type].name}.`, b.x, b.y, 'lost');
       destroyBuilding(b, true);
       if (charged) u.hp = Math.min(u.maxHp, u.hp + HARROW.feed); // (it feeds as it goes)
       u.task.path = null;
@@ -19963,7 +19963,7 @@ function harrowDied(u) {
   let by = -1, bd = 100; // (the colony whose army stood nearest: its kill)
   for (const v of S.bots) if (!v.dead && isArmy(v) && v.owner >= 0 && !isWild(v.owner)) { const d = dist2(v.x, v.y, u.x, u.y); if (d < bd) { bd = d; by = v.owner; } }
   if (by >= 0 && S.players[by]) S.players[by].stats.harrows = (S.players[by].stats.harrows || 0) + 1;
-  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, P.id === by ? 'The Harrow is down! Its Crystal hoard lies where it fell: send a Worker for it.' : 'The Harrow is down.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
+  for (const P of S.players) if (!P.absent && !P.out && !isWild(P.id)) postMsg(P.id, P.id === by ? 'The Harrow is down. Its Crystal hoard lies where it fell: send a Worker for it.' : 'The Harrow is down.', Math.floor(u.x), Math.floor(u.y), P.id === by ? 'good' : 'info');
 }
 
 /** One Harrow's turn (from updateCritter): coming up, then on at its colony, battering, slamming and tearing up the ground. */
@@ -20233,7 +20233,7 @@ function collapseExit(b, by) {
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: WILD_COLOR, r: 1.4 });
   if (by >= 0 && S.players[by]) {
     S.players[by].stats.collapsed = (S.players[by].stats.collapsed || 0) + 1;
-    postMsg(by, `Tunnel exit collapsed! It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Destroy its nest and the whole network dies back.`, b.x, b.y, 'good');
+    postMsg(by, `Tunnel exit collapsed. It stays shut for ${Math.round(MURMUR.shut / 60)} minutes. Destroy its nest and the whole network dies back.`, b.x, b.y, 'good');
   }
   if (isMe(by)) sfx('capture');
   destroyBuilding(b, false);
@@ -24238,7 +24238,7 @@ function bombHit(b, dmg, by) {
   if (captureOnly(b)) { const f = missileFloor(b); if (b.armor < f) b.armor = Math.min(f, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } } // (held at its floor; its owner still hears of the hit)
   else if (b.armor <= 0) {
     postMsg(by, `Your bomber destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `An enemy bomber destroyed your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `An enemy bomber destroyed your ${def.name}.`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;
@@ -24311,7 +24311,7 @@ function landDrop(d) {
     postMsg(b.owner, 'A Drop Outpost is down: it claims the land around it and is supplied by air from your Airfield.', b.x, b.y, 'good');
     if (isMe(b.owner)) sfx('complete');
     const foe = S.owner[at];
-    if (foe >= 0 && foes(foe, b.owner)) postMsg(foe, `${playerName(b.owner)} dropped an Outpost nearby!`, b.x, b.y, 'bad');
+    if (foe >= 0 && foes(foe, b.owner)) postMsg(foe, `${playerName(b.owner)} dropped an Outpost nearby.`, b.x, b.y, 'bad');
     return;
   }
   // Robots: warbots join a garrison of ours they came down on (if there's room), or hold the spot under a rally
@@ -25975,7 +25975,7 @@ function updateMinigun(b, def, dt) {
   const want = datan2(target.y - cy, target.x - cx), diff = wrapAngle(want - (b.aim ?? want));
   b.aim = wrapAngle((b.aim ?? want) + clamp(diff, -g.turn * dt, g.turn * dt));
   b.working = true;
-  if (ammo <= 0) { b.status = 'Out of Ammo!'; return; }
+  if (ammo <= 0) { b.status = 'Out of Ammo'; return; }
   if (Math.abs(diff) > 0.3) { b.status = 'Turning to aim'; return; }
   if (b.spin < 1) { b.status = 'Spinning up'; return; }
   b.status = `Firing (${ammo} rounds)`;
@@ -26087,7 +26087,7 @@ function hitAircraft(u, dmg, by) {
   S.drops.push(d);
   blastFx(u.x, u.y, 0.6, { small: true });
   sfx(C.heavy ? 'blimpfall' : 'planefall', u.x, u.y, C.fall); // (heard on screen: its engines failing and the wind rising, down to the crash)
-  postMsg(u.owner, `Your ${BOTS[u.type].name} was shot down!`, Math.floor(u.x), Math.floor(u.y), 'bad');
+  postMsg(u.owner, `Your ${BOTS[u.type].name} was shot down.`, Math.floor(u.x), Math.floor(u.y), 'bad');
   if (by >= 0 && foes(by, u.owner)) postMsg(by, `Your flak shot down an enemy ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good');
   if (isMe(u.owner)) sfx('alert');
   killBot(u, true);
@@ -27361,8 +27361,8 @@ function lanceFire(b) {
     const p = Q.id;
     if (Q.absent || Q.out || isWild(p)) continue;
     if (p === owner) postMsg(p, L.dome ? `The Lance fired: a Shield Dome took the shot. ${theirs} building${theirs === 1 ? '' : 's'} hit short of it.` : `The Lance fired across the map: ${theirs} rival building${theirs === 1 ? '' : 's'} destroyed${mine ? `, and ${mine} of your own` : ''}${singed ? `; ${singed} more scorched along its edge` : ''}.`, b.x + 1, b.y + 1, 'good');
-    else postMsg(p, lost[p] || bots[p] ? `The Lance of Corvane fired: you lost ${lost[p]} building${lost[p] === 1 ? '' : 's'} and ${bots[p]} robot${bots[p] === 1 ? '' : 's'}${hurt[p] ? `, and ${hurt[p]} more were scorched` : ''}!`
-      : hurt[p] ? `The Lance of Corvane fired: ${hurt[p]} of your building${hurt[p] === 1 ? '' : 's'} scorched along its edge!` : `${playerName(owner, true)}'s Lance of Corvane fired across the map.`, Math.floor(L.x1), Math.floor(L.y1), lost[p] || bots[p] ? 'lost' : 'bad');
+    else postMsg(p, lost[p] || bots[p] ? `The Lance of Corvane fired: you lost ${lost[p]} building${lost[p] === 1 ? '' : 's'} and ${bots[p]} robot${bots[p] === 1 ? '' : 's'}${hurt[p] ? `, and ${hurt[p]} more were scorched` : ''}.`
+      : hurt[p] ? `The Lance of Corvane fired: ${hurt[p]} of your building${hurt[p] === 1 ? '' : 's'} scorched along its edge.` : `${playerName(owner, true)}'s Lance of Corvane fired across the map.`, Math.floor(L.x1), Math.floor(L.y1), lost[p] || bots[p] ? 'lost' : 'bad');
   }
   if (P && P.ai) for (const Q of S.players) if (Q.id !== owner && lost[Q.id]) doctrineVoice(owner, Q.id, 'missile', Math.floor(L.x1), Math.floor(L.y1), 90);
   logEvent({ t: S.time, k: 'lanceFire', p: owner });
@@ -27585,7 +27585,7 @@ function megaDown(b, by) {
   addFx('smoke', c.x, c.y, { r: (def.foot || 2) * 0.45 });
   sfx('boom', c.x, c.y);
   postMsg(b.owner, `Your ${name} is knocked out: dark, and no use to you. Hold it with armed warbots for ${MEGA.cap} seconds, with none of theirs near, to take it back.`, b.x, b.y, 'lost');
-  if (by >= 0 && foes(by, b.owner)) postMsg(by, `The enemy ${name} is knocked out! Hold it with armed warbots for ${MEGA.cap} seconds to seize it.`, b.x, b.y, 'good');
+  if (by >= 0 && foes(by, b.owner)) postMsg(by, `The enemy ${name} is knocked out. Hold it with armed warbots for ${MEGA.cap} seconds to seize it.`, b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('alert');
   logEvent({ t: S.time, k: def.city ? 'cityDown' : 'megaDown', p: b.owner, q: by, b: b.type });
 }
@@ -27635,7 +27635,7 @@ function megaSeized(b, by) {
   sfx('capture');
   if (by === old) postMsg(by, `Your warbots took the ${name} back. It's offline: bring it online with ${fee} (Haulers carry it there), then a Worker.`, b.x, b.y, 'good');
   else {
-    postMsg(by, `Your warbots seized ${playerName(old, true)}'s ${name}! It's yours, offline: bring it online with ${fee} (Haulers carry it there), then a Worker.`, b.x, b.y, 'good');
+    postMsg(by, `Your warbots seized ${playerName(old, true)}'s ${name}. It's yours, offline: bring it online with ${fee} (Haulers carry it there), then a Worker.`, b.x, b.y, 'good');
     postMsg(old, `${playerName(by, true)} seized your ${name}. Knock it out and hold it to take it back.`, b.x, b.y, 'lost');
     if (isMe(old)) sfx('alert');
   }
@@ -28002,7 +28002,7 @@ function liftCrush(f, k) {
     else {
       e.armor -= LIFT.crush;
       if (e.armor <= 0) {
-        postMsg(e.owner, `The falling cable flattened your ${def.name}!`, i, j, 'lost');
+        postMsg(e.owner, `The falling cable flattened your ${def.name}.`, i, j, 'lost');
         fortTaken(e, by);
         destroyBuilding(e, true);
       }
@@ -28512,7 +28512,7 @@ function gupAlert(b, w) {
   const c = bCentre(b), when = w >= GUP.hold / 2 ? 'halfway' : w >= 60 ? `${w / 60} minutes from contact` : `${w} seconds from contact`;
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
-    if (Q.id === b.owner) postMsg(Q.id, `Your Great Uplink's transmission is ${when}: hold on!`, c.x, c.y, 'good');
+    if (Q.id === b.owner) postMsg(Q.id, `Your Great Uplink's transmission is ${when}: hold on.`, c.x, c.y, 'good');
     else if (allies(Q.id, b.owner)) postMsg(Q.id, `${playerName(b.owner)}'s transmission is ${when}.`, c.x, c.y, 'good');
     else postMsg(Q.id, `${playerName(b.owner)}'s Great Uplink is ${when}: jam it or destroy it!`, c.x, c.y, 'bad');
   }
@@ -30020,7 +30020,7 @@ function walkerTaken(w, p) {
   walkerTurn(w, p);
   const i = Math.floor(w.x), j = Math.floor(w.y);
   postMsg(p, `The Walking Factory is yours: it walks toward your side and builds you a Warbot every ${WALKER.every} seconds while you hold it. Keep guards on its deck.`, i, j, 'good');
-  for (const Q of S.players) if (Q.id !== p && !Q.absent && !Q.out && !isWild(Q.id)) postMsg(Q.id, foes(p, Q.id) ? `${playerName(p)} has taken the Walking Factory! Send armed robots aboard to take it back.` : `Your ally ${playerName(p)} has taken the Walking Factory.`, i, j, foes(p, Q.id) ? 'bad' : 'good');
+  for (const Q of S.players) if (Q.id !== p && !Q.absent && !Q.out && !isWild(Q.id)) postMsg(Q.id, foes(p, Q.id) ? `${playerName(p)} has taken the Walking Factory. Send armed robots aboard to take it back.` : `Your ally ${playerName(p)} has taken the Walking Factory.`, i, j, foes(p, Q.id) ? 'bad' : 'good');
   if (isMe(p)) sfx('win');
 }
 
@@ -30369,7 +30369,7 @@ function hordeBreach(u, b) {
   b.lastHit = S.time; b.wildHit = S.time;
   b.armor -= bt.bite * (BDEFS[b.type].barrier ? WILD.wallBite : 1);
   if (S.time - b.lastAlert > 12) { b.lastAlert = S.time; postMsg(b.owner, `The Murmur are breaking through your ${BDEFS[b.type].name}!`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
-  if (b.armor <= 0) { postMsg(b.owner, `The Murmur broke through your ${BDEFS[b.type].name}!`, b.x, b.y, 'lost'); destroyBuilding(b, true); }
+  if (b.armor <= 0) { postMsg(b.owner, `The Murmur broke through your ${BDEFS[b.type].name}.`, b.x, b.y, 'lost'); destroyBuilding(b, true); }
 }
 
 /** Salvage crates for a cleared wave n, by the colony's front line (its building nearest the Maw, a little behind it). */
@@ -30393,7 +30393,7 @@ function hordeSalvageAt(p, n) {
   for (const g in goods) if (!goods[g]) delete goods[g];
   addLoot(at.x, at.y, goods);
   const total = Object.values(goods).reduce((a, b) => a + b, 0);
-  postMsg(p, `Wave ${n} cleared! ${total} goods of salvage lie by your front line: your Haulers bring them in.`, at.x, at.y, 'good');
+  postMsg(p, `Wave ${n} cleared. ${total} goods of salvage lie by your front line: your Haulers bring them in.`, at.x, at.y, 'good');
 }
 
 /** Once a second (from murmurTick): the countdown, the warning, a wave out, the waves cleared, the end. */
@@ -30425,7 +30425,7 @@ function hordeTick() {
     H.open.splice(H.open.indexOf(n), 1);
     H.cleared = Math.max(H.cleared || 0, n);
     hordeSalvage(n);
-    if (!hordeEndless() && n >= H.of) { H.won = 'waves'; S.winner = H.p; S.endHow = 'horde'; hordeSay(`Wave ${n} cleared: you held the line against all ${H.of} waves!`, L.x, L.y, 'good'); return; }
+    if (!hordeEndless() && n >= H.of) { H.won = 'waves'; S.winner = H.p; S.endHow = 'horde'; hordeSay(`Wave ${n} cleared: you held the line against all ${H.of} waves.`, L.x, L.y, 'good'); return; }
   }
   // (a Fixed game: no more waves after the last one)
   if (!hordeEndless() && H.n >= H.of) return;
@@ -30495,7 +30495,7 @@ function hordeMawDown(b, by) {
   for (const e of S.buildings) if (!e.dead && e.type === 'burrow' && e.nest === b.id) { addFx('dust', e.x + 0.5, e.y + 0.5, { r: 1.2 }); destroyBuilding(e, false); }
   destroyBuilding(b, true);
   if (H && S.winner < 0) { H.won = 'maw'; H.q.length = 0; delete H.over; S.winner = by >= 0 && hordeCols().includes(by) ? by : H.p; S.endHow = 'horde'; }
-  if (H) hordeSay('The Maw is destroyed! Its mouths cave in, and the waves are over.', b.x, b.y, 'good'); else postMsg(by, 'The Maw is destroyed! Its mouths cave in, and the waves are over.', b.x, b.y, 'good');
+  if (H) hordeSay('The Maw is destroyed. Its mouths cave in, and the waves are over.', b.x, b.y, 'good'); else postMsg(by, 'The Maw is destroyed. Its mouths cave in, and the waves are over.', b.x, b.y, 'good');
   if (isMe(by)) sfx('capture');
 }
 
@@ -30694,7 +30694,7 @@ function craftHit(u, dmg, by, sx, sy) {
   blastFx(u.x, u.y, 0.7, { small: true });
   addFx('smoke', u.x, u.y, { r: 0.6, life: 1.6 });
   sfx('planefall', u.x, u.y, 1.2);
-  postMsg(u.owner, `Your ${BOTS[u.type].name} was shot down!`, Math.floor(u.x), Math.floor(u.y), 'bad');
+  postMsg(u.owner, `Your ${BOTS[u.type].name} was shot down.`, Math.floor(u.x), Math.floor(u.y), 'bad');
   if (by >= 0 && foes(by, u.owner)) postMsg(by, `You shot down an enemy ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good');
   if (isMe(u.owner)) sfx('alert');
   killBot(u, true);
@@ -31190,7 +31190,7 @@ function laserHit(b, dmg, by) {
   if (captureOnly(b)) { const f = missileFloor(b); if (b.armor < f) b.armor = Math.min(f, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } return; }
   if (b.armor <= 0) {
     postMsg(by, `Your Gunships destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy Gunships destroyed your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `Enemy Gunships destroyed your ${def.name}.`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;
@@ -31293,7 +31293,7 @@ function updatePD(b, def, dt) {
   const want = datan2(tg.y - cy, tg.x - cx), diff = wrapAngle(want - (b.aim ?? want));
   b.aim = wrapAngle((b.aim ?? want) + clamp(diff, -PDT.turn * dt, PDT.turn * dt));
   b.working = true;
-  if (ammo <= 0) { b.status = 'Out of Ammo!'; return; }
+  if (ammo <= 0) { b.status = 'Out of Ammo'; return; }
   if (Math.abs(diff) > 0.3 || b.spin < 1) { b.status = 'Tracking'; return; }
   b.cd = (b.cd || 0) - dt;
   if (b.cd > 0) return;
@@ -31535,7 +31535,7 @@ function modTick() {
     const now = modHolder(m), name = MOD_NAMES[m.k];
     if (now !== was) {
       if (now >= 0) postMsg(now, `The derelict ${name} is yours: it stands in your land.` + (m.k === 'solar' ? ` Free power within ${DERELICT.solar.reach} tiles.` : m.k === 'dock' ? ' Your Shuttles fly faster.' : ''), m.x, m.y, 'good');
-      if (was >= 0) postMsg(was, now >= 0 ? `${playerName(now)} took the derelict ${name}!` : jam ? `Enemy warbots are jamming your ${name}: drive them off!` : `You lost the derelict ${name}.`, m.x, m.y, 'bad');
+      if (was >= 0) postMsg(was, now >= 0 ? `${playerName(now)} took the derelict ${name}.` : jam ? `Enemy warbots are jamming your ${name}: drive them off!` : `You lost the derelict ${name}.`, m.x, m.y, 'bad');
     }
     if (m.k === 'hulk' && !m.done && now >= 0) {
       m.done = 1; m.by = now;
@@ -31625,10 +31625,10 @@ function graveTick() {
     A.acc = 0;
     if (now >= 0) {
       postMsg(now, `The Arbiter is yours: its relay stands in your land. It sends you salvage, ${costText(GRAVE.arb.haul)} every ${GRAVE.arb.every} s.`, Math.floor(m.x), Math.floor(m.y), 'good');
-      for (const P of S.players) if (P.id !== now && !P.absent && !isWild(P.id)) postMsg(P.id, `${playerName(now)} holds the Arbiter!`, Math.floor(m.x), Math.floor(m.y), 'bad');
+      for (const P of S.players) if (P.id !== now && !P.absent && !isWild(P.id)) postMsg(P.id, `${playerName(now)} holds the Arbiter.`, Math.floor(m.x), Math.floor(m.y), 'bad');
       addFx('ring', m.x, m.y, { color: PLAYER_COLORS[now], r: 2.4 });
     }
-    if (was >= 0) postMsg(was, now >= 0 ? `${playerName(now)} took the Arbiter!` : A.jam && A.owner === was ? 'Enemy warbots are jamming the Arbiter: drive them off!' : 'You lost the Arbiter.', Math.floor(m.x), Math.floor(m.y), 'bad');
+    if (was >= 0) postMsg(was, now >= 0 ? `${playerName(now)} took the Arbiter.` : A.jam && A.owner === was ? 'Enemy warbots are jamming the Arbiter: drive them off!' : 'You lost the Arbiter.', Math.floor(m.x), Math.floor(m.y), 'bad');
   }
   if (now < 0) return;
   A.held = (A.held || 0) + 1;
@@ -31707,7 +31707,7 @@ function shuttleOutpostDown(u) {
   postMsg(b.owner, 'A Drop Outpost is down: it claims the land around it, and your Shuttles keep it supplied.', b.x, b.y, 'good');
   if (isMe(b.owner)) sfx('complete');
   const foe = S.owner[at];
-  if (foe >= 0 && foes(foe, b.owner)) postMsg(foe, `${playerName(b.owner)} landed an Outpost nearby!`, b.x, b.y, 'bad');
+  if (foe >= 0 && foes(foe, b.owner)) postMsg(foe, `${playerName(b.owner)} landed an Outpost nearby.`, b.x, b.y, 'bad');
   S.players[u.owner].stats.shuttlePosts = (S.players[u.owner].stats.shuttlePosts || 0) + 1;
 }
 
@@ -31969,7 +31969,7 @@ function capDown(u, by) {
   sfx('planefall', u.x, u.y, 1.6);
   const x = Math.floor(u.x), y = Math.floor(u.y), p = u.owner;
   if (u.type === 'line') {
-    postMsg(p, 'Your Line Ship was destroyed!', x, y, 'bad');
+    postMsg(p, 'Your Line Ship was destroyed.', x, y, 'bad');
     if (by >= 0 && foes(by, p)) postMsg(by, 'You destroyed an enemy Line Ship.', x, y, 'good');
     if (isMe(p)) sfx('alert');
   }
@@ -31986,8 +31986,8 @@ function flagshipLost(p, by, x, y) {
     for (const Q of S.players) if (!Q.absent && !Q.out && Q.id !== p && foes(Q.id, p) && !isWild(Q.id)) { by = Q.id; break; }
     if (by < 0) return;
   }
-  postMsg(by, `You destroyed ${playerName(p, true)}'s Flagship! Without its tender the colony is finished: everything it had is yours.`, x, y, 'good');
-  if (isMe(p)) postMsg(ME, `Your Flagship was destroyed by ${playerName(by)}! Without its tender the colony cannot hold.`, x, y, 'lost');
+  postMsg(by, `You destroyed ${playerName(p, true)}'s Flagship. Without its tender the colony is finished: everything it had is yours.`, x, y, 'good');
+  if (isMe(p)) postMsg(ME, `Your Flagship was destroyed by ${playerName(by)}. Without its tender the colony cannot hold.`, x, y, 'lost');
   else if (!isMe(by)) postMsg(ME, `${playerName(by)} destroyed ${playerName(p, true)}'s Flagship.`, x, y, 'warn');
   eliminate(p, by, 'flagship');
 }
@@ -32389,7 +32389,7 @@ function lineBld(b, dmg, by) {
   if (captureOnly(b)) { const fl = missileFloor(b); if (b.armor < fl) b.armor = Math.min(fl, b.armor + dmg); if (b.armor <= 0) { b.armor = 0; cityDown(b, by); } return; }
   if (b.armor <= 0) {
     postMsg(by, `Your Line Ships destroyed the enemy ${def.name}.`, b.x, b.y, 'good');
-    postMsg(b.owner, `Enemy Line Ships destroyed your ${def.name}!`, b.x, b.y, 'lost');
+    postMsg(b.owner, `Enemy Line Ships destroyed your ${def.name}.`, b.x, b.y, 'lost');
     fortTaken(b, by);
     destroyBuilding(b, true);
     return;

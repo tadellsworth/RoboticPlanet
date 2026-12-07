@@ -555,7 +555,7 @@ than waiting for a free one), or fewer, richer far sites, would be the next econ
 
 **The Streamliner** (README "The Streamliner", How to play "Freight rail", Iron Road's new goal, `tools/train-cars-test.js`
 10–14). Calls made (the owner can change any):
-- **Fitted like armor**: **Make it a Streamliner** (L) on the train's panel, 6 Alloy 6 Chips, refitted at the next station
+- **Fitted like armor**: **Refit as Streamliner** (L) on the train's panel, 6 Alloy 6 Chips, refitted at the next station
   with its load off (12 s). Armor and the Streamliner exclude each other.
 - **Speed**: 1.95× a Freight Train's top speed (7.96 tiles/s against 4.08; a Maglev Pod 12.2), 2.2× the acceleration and
   2× the braking; a Ramp still slows it to RAIL_GRADE of that (scripted: 72 tiles in 11.1 s against 19.9 s; 13.7 s with
@@ -2687,7 +2687,7 @@ teaches it. The calls made in building it, open for the owner:
   the dam over its valley. The rival fires a Missile at a foe's dam it means to burst when it has a ready Silo in range
   (one every 90 s at most). Open: whether shells should chip it too, and whether a burst should need warbots at the
   end (a Missile floor, like a Command Base's).
-- **Defending and repairing:** warbots guard it; Shore it up (U) sends up to 3 free Workers, 2.5 a second each, only
+- **Defending and repairing:** warbots guard it; Reinforce the dam (U) sends up to 3 free Workers, 2.5 a second each, only
   once nothing has hit it for 6 seconds and no enemy is about, and it costs nothing. A Cement cost per point mended
   is the obvious lever if it proves too cheap.
 - **The flood:** 3.5 tiles a second down a fan from the dam's foot, stopping about 4 tiles short of the Command Base.

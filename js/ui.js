@@ -2711,7 +2711,7 @@ const SHEET_KEYS = {
   'sh-level': ['f', 'Leveller: Level a hill'],
   'sh-ridge': ['h', 'Leveller: Raise a ridge'], // (H for heap: R is Lay road, on its panel while it has no road)
   'sh-lvstop': ['c', 'Leveller: Stop cutting or raising'],
-  'sh-stormoff': ['c', 'Call the storm off'],
+  'sh-stormoff': ['c', 'Cancel Storm Front'],
   'rl-recall': ['c', 'Call back a rally'],
   'sh-land': ['l', 'Choose the beach'],
   'sh-st-send': ['v', 'Station here'],
@@ -2729,7 +2729,7 @@ const SHEET_KEYS = {
   'sh-tarmor': ['r', 'Armor this train'],
   'sh-ttroop': ['p', 'Fit a Troop Car'],
   'sh-ttank': ['k', 'Fit a Tank Car'],
-  'sh-tstream': ['l', 'Make it a Streamliner'],
+  'sh-tstream': ['l', 'Refit as Streamliner'],
   'sh-tassault': ['q', 'Assault run (or call it off)'],
   'sh-toff-stream': ['u', 'Remove the Streamliner refit'],
   'sh-toff-armor': ['u', 'Remove the armor'],
@@ -2777,10 +2777,10 @@ const SHEET_KEYS = {
   'sh-damwreck': ['d', 'The Dam: Demolish the dam'],
   'sh-mwreck': ['d', 'Megastructure: Demolish it, or seize it'],
   'sh-damstop': ['d', 'The Dam: Stop demolishing'],
-  'sh-dammend': ['u', 'The Dam: Shore it up'],
+  'sh-dammend': ['u', 'Reinforce the dam'],
   'sh-focus': ['t', 'Aim a defence at an enemy'],
   'sh-focus-clear': ['x', 'Clear a defence\'s aim'],
-  'sh-damunmend': ['u', 'The Dam: Stop shoring up'],
+  'sh-damunmend': ['u', 'Stop reinforcing the dam'],
 };
 const ARMY_SIZE_KEYS = Object.fromEntries(Object.entries(SHEET_KEYS)
   .filter(([id]) => id.startsWith('ar-n')).map(([id, [key]]) => [key, id]));
@@ -9168,7 +9168,7 @@ function openBuildingSheet(b) {
     if (def.lvl && b.built && b.owner === ME && !megaDark(b) && typeof t5Buttons === 'function') html += t5Buttons(b); // (the Leveller's Level a hill: js/terraform5.js)
     if (def.atmos && b.built && b.owner === ME) {
       html += `<button class="btn primary big" id="sh-storm">Storm Front</button>
-        <p class="hint" id="sh-storm-hint"></p><button class="btn" id="sh-stormoff" hidden>Call the storm off</button>`;
+        <p class="hint" id="sh-storm-hint"></p><button class="btn" id="sh-stormoff" hidden>Cancel Storm Front</button>`;
     }
     if (def.missile && b.built) {
       html += `<button class="btn primary big" id="sh-aim">Aim missile</button>
@@ -9188,7 +9188,7 @@ function openBuildingSheet(b) {
     html += '<div class="actions">';
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
     if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.' : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
-    if (b.owner === ME && b.type === 'wall' && b.built) html += `<button class="btn" id="sh-gate">Make it a Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage.</p>`;
+    if (b.owner === ME && b.type === 'wall' && b.built) html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage.</p>`;
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
     html += '</div>';
@@ -10126,9 +10126,10 @@ function botActivity(u) {
     return what + where;
   }
   if (BOTS[u.type].rail && (u.armorOrder || u.streamOrder || u.strip)) {
-    const st = u.inside ? getE(u.inside) : null, what = u.armorOrder ? 'its armor fitted' : u.streamOrder ? 'its Streamliner refit done' : `its ${trainUpName(u.strip.k)} removed`;
-    if (st && BDEFS[st.type].station) return `Having ${what} at the ${BDEFS[st.type].name}`;
-    if (!t) return `Heading to a Rail Station to have ${what}`;
+    const st = u.inside ? getE(u.inside) : null, up = u.strip ? trainUpName(u.strip.k) : '';
+    const what = u.armorOrder ? 'Armor being fitted' : u.streamOrder ? 'Streamliner refit under way' : `${up[0].toUpperCase() + up.slice(1)} being removed`;
+    if (st && BDEFS[st.type].station) return `${what} at the ${BDEFS[st.type].name}`;
+    if (!t) return `Heading to a Rail Station for ${u.armorOrder ? 'armor fitting' : u.streamOrder ? 'a Streamliner refit' : `${up} removal`}`;
   }
   if (u.shyUntil > S.time && gunShy(u) && !(t && t.type === 'staff')) {
     const who = u.shyOf === 'wild' ? 'the Murmur' : 'enemy warbots';
@@ -10142,7 +10143,7 @@ function botActivity(u) {
   if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for the ledger to take its run';
   if (t.type === 'haul' && u.trade) return t.dst === u.trade ? (t.phase === 'toSrc' ? `Trade convoy: loading ${GOOD[t.good].name} at the ${nm(t.src)}` : `Trade convoy: taking ${GOOD[t.good].name} out to the Trade Terminal`) : t.phase === 'toSrc' ? `Trade convoy: going to the Trade Post for its ${GOOD[t.good].name}` : `Trade convoy: bringing ${GOOD[t.good].name} home from the Trade Post`;
   if (t.type === 'salvage') return t.phase === 'cut' ? 'Salvaging scrap: cutting it up for Alloy' : 'Driving out to salvage scrap';
-  if (t.type === 'dammend') return t.phase === 'go' ? 'Walking to shore up the dam' : 'Shoring up the dam';
+  if (t.type === 'dammend') return t.phase === 'go' ? 'Walking to reinforce the dam' : 'Reinforcing the dam';
   if (t.type === 'strip') { const r = townById(t.r), nm = r ? TOWN_KINDS[r.k].name.replace(/^The /, 'the ').toLowerCase() : 'a building'; return t.phase === 'go' ? `Walking to strip ${/^the /.test(nm) ? nm : aOrAn(nm)}` : `Stripping ${/^the /.test(nm) ? nm : aOrAn(nm)} for salvage`; }
   if (t.type === 'haul' && t.hT !== undefined) return handlingText(u, t);
   if (t.type === 'haul') return t.phase === 'toSrc' ? `Fetching ${GOOD[t.good].name} from the ${nm(t.src)}` : `Delivering ${GOOD[t.good].name} to the ${nm(t.dst)}`;
@@ -10266,7 +10267,7 @@ function assaultPickAt(i, j) {
   });
 }
 
-/** The Streamliner section of one of your Freight Trains' panels (TRAIN_STREAM): Make it a Streamliner (L), what it does, or that it is one. */
+/** The Streamliner section of one of your Freight Trains' panels (TRAIN_STREAM): Refit as Streamliner (L), what it does, or that it is one. */
 function refreshTrainStream(u) {
   const C = TRAIN_STREAM, btn = $('sh-tstream'), hint = $('sh-tstream-hint'), st = u.inside ? getE(u.inside) : null;
   const fast = Math.round(trainSpeed({ stream: 1 }) * 10) / 10, slow = Math.round(trainSpeed(null) * 10) / 10, hp = BOTS.freight.hp;
@@ -10276,7 +10277,7 @@ function refreshTrainStream(u) {
   else {
     why = trainActWhy(ME, u, 'stream');
     btn.hidden = false; btn.disabled = !!why;
-    const label = `Make it a Streamliner (${costText(C.cost)})`;
+    const label = `Refit as Streamliner (${costText(C.cost)})`;
     if (btn.textContent !== label) btn.textContent = label;
     h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.`;
   }
@@ -10386,7 +10387,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Assault run</div><p class="hint" id="sh-tassault-hint"></p><button class="btn big" id="sh-tassault">Assault run</button><p class="hint err tr-why" id="sh-tassault-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button></div><p class="hint err tr-why" id="sh-tcars-why" hidden></p>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Make it a Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Refit as Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
@@ -10616,7 +10617,7 @@ function openUplinkSheet(u) {
   const html = `<div class="sheet-title"><div><h3>Uplink</h3><div class="sub">A neutral relay tower</div></div></div>
     <p class="desc">It belongs to whoever's land it stands in: build an Outpost or a Keep near it (a Drop Outpost will do, or a Port across the water) and it's yours while your land covers it. Armed enemy warbots within ${UPLINK.jam} tiles of it jam it: then it counts for no one. Once they're online (${UPLINK.online / 60} minutes in), hold ${uplinkGoal()} and your clock runs; a total of ${UPLINK.hold / 60} minutes wins.</p>
     <div id="sh-dyn"></div>
-    <div class="btn-row"><button class="btn" id="sh-up-guard">Hold it with warbots</button></div>${flavorLine('uplink')}`;
+    <div class="btn-row"><button class="btn" id="sh-up-guard">Hold with warbots</button></div>${flavorLine('uplink')}`;
   openSheet('uplink', t, html);
   $('sh-up-guard').onclick = () => { sfx('click'); closeSheet(); setMode('attack'); UI.armyCmd = 'hold'; showArmyCmdBanner('Tap the ground beside the Uplink.'); };
   refreshSheet();
@@ -12464,11 +12465,11 @@ function showHordeOver() {
   sfx(won ? 'win' : 'lose');
   $('o-text').textContent = won
     ? (H.won === 'maw' ? `You destroyed the Maw${reached ? ` after ${reached} wave${reached === 1 ? '' : 's'}` : ''}: its mouths cave in and the waves are over.` : `You survived all ${H.of} waves on ${DIFFICULTY[H.lv].label}. The Murmur fall back into the dark.`)
-    : `The Murmur broke ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level!' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
+    : `The Murmur broke ${H.lostP !== undefined && H.lostP !== ME ? `${playerName(H.lostP)}'s` : 'your'} Command Base ${H.n ? `during wave ${H.n}` : 'before the first wave'}. You cleared ${reached} wave${reached === 1 ? '' : 's'}${endless ? (isBest ? ': a new best on this level.' : ` (your best on ${DIFFICULTY[H.lv].label}: wave ${best}).`) : '.'}`;
   const st = S.players[ME].stats;
   $('o-stats').innerHTML = [
     ['Mode', `Horde · ${DIFFICULTY[H.lv].label} · ${endless ? 'Endless' : `${H.of} waves`}${H.pair ? ' · co-op, side by side' : S.crew ? ' · co-op' : ''}`], ['Waves survived', reached], ['Last wave', H.n], ['Murmur killed', H.kills || 0],
-    ...(endless ? [['Best wave (this level)', best + (isBest ? ' (new!)' : '')]] : []),
+    ...(endless ? [['Best wave (this level)', best + (isBest ? ' (new)' : '')]] : []),
     ['Time', fmtTime(S.time)], ['Buildings completed', st.built], ['Bots lost', st.lost],
   ].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';

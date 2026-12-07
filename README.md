@@ -99,7 +99,7 @@ how goods move.
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
-  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to shore up and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
+  **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **King of the Hill**, just before **Final Descent**,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
@@ -488,7 +488,7 @@ middle two tiles to `DAM.chan` of the way, ending in a pool). `S.dam` = `{ v, ve
 (bit p: colony p's orders), hitT, hitBy, broke (-1 or when), brokeBy, fi, ri, li (flood, recede and drain progress), x0
 y0 x1 y1, tiles, gap, lake (far shore first), stream, flood, fd, chan, wet }] }`: saved, checked by checkSave, hashed.
 The `ford` layer is always made on this map. **Rules** (sim.js, three times a second, `damTick`): the `damOrder` order
-(panel: Demolish the dam D, Shore it up U; one clears the other) sets the bits. Every armed army robot of a colony with
+(panel: Demolish the dam D, Reinforce the dam U; one clears the other) sets the bits. Every armed army robot of a colony with
 the wreck bit within `DAM.reach` (3) of the dam's face takes `DAM.hit` (1) a second off its `DAM.hp` (400); a Howitzer
 within `DAM.siegeReach` (6), `DAM.siege` (3) (rivals' times their difficulty's mult). Its colony is told when it is
 first hit, everyone at half and a quarter (`damHurt`). **Blasts** (`damBlast`, the owner's call of Nov 23 2026): a
@@ -497,7 +497,7 @@ fifths), `DAM.blast.edge` (half) of that out to the Missile's splash (2.2); a nu
 it outright; a bomb within `BOMBER.splash`, `DAM.bomb` (12); Mortar and Howitzer shells don't (a Howitzer wrecks one
 only ordered, above). A colony's own blasts and its allies' never hurt the dam over its valley. A Missile aimed at a
 dam tile goes for the dam, never a robot by it (`missileDamAt` in `fireMissileAt`; the aim banner says so), and its
-colony is warned. **Shoring up**: dispatch's step 5b (`damRun`) sends up to `DAM.crew` (3)
+colony is warned. **Reinforcing the dam**: dispatch's step 5b (`damRun`) sends up to `DAM.crew` (3)
 free Workers of a colony with the mend bit to stand within 2 tiles of it; each mends `DAM.mend` (2.5) a second, only
 once nothing has hit it for `DAM.calm` (6) s and no foe is within `CRATE_SAFE`; full, the order ends. Tiles of a dam:
 no road, tunnel or building (`damAt` in canRoad and canPlace). Selected robots tapped on a dam stand within reach of it
@@ -2070,7 +2070,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
     the goods wagons left box and handle as before.
 - **The Streamliner (Dec 5 2026; the owner's design; sim.js "Streamliner"; `TRAIN_STREAM`, `TRAIN_STRIP` in `js/defs.js`;
-  `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Make it a Streamliner**
+  `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Refit as Streamliner**
   `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid at once, done at the next Rail Station
   it stops in with its load off (`fitTrainStream`, `fit` 12 s; `u.streamOrder` `{ t }`, then `u.stream` 1). Top speed
   `speed` (1.95) times a Freight Train's (about 8 tiles/s; a Maglev Pod 12.2), acceleration `accel` (2.2×) and braking
@@ -3939,7 +3939,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Gates on track:** a Gate can stand across railway track (`canPlace`; a wall line crossing track puts one there,
   `wallKind`), and track can be laid through your own Gate (`railBlocked`). Your trains run straight through it (rail
   routes ignore it; it's `passTile` for its owner); enemy robots can't walk through.
-- **Wall to Gate:** a built Wall's panel has **Make it a Gate** (`wallToGate`): it becomes a Gate where it stands, for
+- **Wall to Gate:** a built Wall's panel has **Convert to Gate** (`wallToGate`): it becomes a Gate where it stands, for
   the difference in cost (1 Cement and 2 Alloy, `gateUpgradeCost`, paid from storage), keeping its share of armor.
 - **Through traffic:** an Outpost or Gate a road runs through counts as the best road leading into it, never worn
   (`throughPave`), for speed and route planning, so it never slows the traffic going through: asphalt on either side
@@ -5096,7 +5096,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     `checkSave`; a storm only on a Rain Engine, on the map) and hashed. Drawn by `drawAtmosStorms` (a dark cloud turning
     over the spot from `wxCloud` billows, its shadow and dashed rim, rain under it; lit blue-grey at night; it rolls in
     and breaks up over a few seconds) and, aiming, `drawStormAim`; the panel's **Storm Front** button (`sh-storm`, F)
-    aims it through `startAim` (anywhere: the Engine's kept-clear circle shown), **Call the storm off** (`sh-stormoff`,
+    aims it through `startAim` (anywhere: the Engine's kept-clear circle shown), **Cancel Storm Front** (`sh-stormoff`,
     C); a building of yours under a rival's storm says so on its panel. The Murmur: `chargeWorth` 6 and `murmurPower` +3
     whether it works or not; `atmosLure` puts it first for a pack (`murmurPrey`, from `lure` (20) tiles further out, +40)
     and for an Active strike (`murmurPlan`, +60, from further out); each stage from Rain, with the Murmur on and a nest

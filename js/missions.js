@@ -1153,7 +1153,7 @@ const MISSIONS = [
       // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit can be removed again. TRAIN_STREAM.)
       { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),
-        hint: 'Tap a train → <b>Make it a Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Remove the Tank Car</b> first.',
+        hint: 'Tap a train → <b>Refit as Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Remove the Tank Car</b> first.',
         ui: '#sh-tstream, #sh-toff-tank' },
       // (The Trains panel, Dec 6 2026: every train in one list, one order for several at once. ORDERS.trains, P.stats.trainsAll.)
       { kind: 'cars', n: 1, text: 'Give your trains an order from the Trains panel', at: 'station',
@@ -2237,7 +2237,7 @@ const MISSIONS = [
     brief: 'The Pathfinder\'s reservoirs stand on the high ground between you and a rival, one over each valley. Shore yours up, and break theirs.',
     intro: [
       'A high shelf runs down the middle of this planet. On it, in front of each colony, a lake held back by an old dam.',
-      'Your dam holds the lake over your valley. Something has hit it already: tap it and <b>Shore it up</b> (<kbd>U</kbd>).',
+      'Your dam holds the lake over your valley. Something has hit it already: tap it and <b>Reinforce the dam</b> (<kbd>U</kbd>).',
       'Your free Workers mend it, but only while nothing is shooting at it.',
       'The rival\'s dam stands over their valley, across the high ground. Tap it and <b>Demolish the dam</b> (<kbd>D</kbd>).',
       'Then send warbots to it: every armed one within 3 tiles of its face chips at it. The ramps beside each dam lead up.',
@@ -2254,7 +2254,7 @@ const MISSIONS = [
     },
     goals: [
       { kind: 'dammend', text: 'Shore your dam up to full strength', count: (P, S) => (S.dam && S.dam.d[0].broke < 0 && S.dam.d[0].hp >= DAM.hp ? 1 : 0),
-        hint: 'Tap your dam (the concrete wall above your valley) → <b>Shore it up</b> (<kbd>U</kbd>). Free Workers mend it.',
+        hint: 'Tap your dam (the concrete wall above your valley) → <b>Reinforce the dam</b> (<kbd>U</kbd>). Free Workers mend it.',
         ui: '#sh-dammend' },
       { kind: 'dams', text: 'Burst the rival\'s dam', count: (P) => P.stats.dams || 0,
         hint: 'Tap their dam → <b>Demolish the dam</b> (<kbd>D</kbd>). Then select warbots and tap the dam to send them.',
