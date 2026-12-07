@@ -1,9 +1,9 @@
 // Headless checks for the Trains panel's orders (Shift+U; ORDERS.trains, the owner's ask of Dec 6 2026): one order
 // for several Freight Trains at once, run train by train through each train's own panel order, with the real game code
 // on a flat strip with a line between two Rail Stations and five trains parked in the west one.
-//  1. Several at once: storage for three Streamliner refits, five trains ticked, one of them armored: three take it,
-//     paid train by train (18 Alloy, 18 Chips), the armored one and the one storage ran out for refuse, with their
-//     own panel's words (remove its armor first; not enough in storage).
+//  1. Several at once: storage for three Streamliner refits, five trains ticked, one of them armored: four take it,
+//     paid train by train (18 Alloy, 18 Chips; the fifth goes on order owed its goods), the armored one refuses in its
+//     own panel's words (remove its armor first).
 //  2. The same as the single orders: the same trains given trainStream one by one end on the same hash.
 //  3. Checking changes nothing: trainActWhy (the panel's faded buttons and counts) for every train and action leaves
 //     the hash as it was, and says what the order would.
@@ -55,12 +55,12 @@ const BULK = `${SETUP}
 `;
 {
   const r = run(mk(), `${BULK}
-    return { r, paid: [g0.alloy - g1.alloy, g0.chip - g1.chip], orders: Ts.map((u) => !!u.streamOrder), ids, stat: S.players[0].stats.trainsAll || 0 };
+    return { r, paid: [g0.alloy - g1.alloy, g0.chip - g1.chip], orders: Ts.map((u) => !!u.streamOrder), owe: Ts.map((u) => u.streamOrder && u.streamOrder.owe ? costText(u.streamOrder.owe) : ''), ids, stat: S.players[0].stats.trainsAll || 0 };
   `);
   const why = new Map(r.r.why);
-  check(`several at once: 3 of 5 take the Streamliner refit (${r.r.n}), paid train by train: 18 Alloy and 18 Chips`, r.r.n === 3 && r.paid[0] === 18 && r.paid[1] === 18 && JSON.stringify(r.orders) === '[true,false,true,true,false]', r);
+  check(`several at once: 4 of 5 take the Streamliner refit (${r.r.n}), paid train by train: 18 Alloy and 18 Chips`, r.r.n === 4 && r.paid[0] === 18 && r.paid[1] === 18 && JSON.stringify(r.orders) === '[true,false,true,true,true]', r);
   check(`several at once: the armored one refuses in its own panel's words ("${why.get(r.ids[1])}")`, /remove its armor first/.test(why.get(r.ids[1]) || '') && !/take .* off/.test(why.get(r.ids[1]) || ''), r.r.why);
-  check(`several at once: the one storage ran out for refuses ("${why.get(r.ids[4])}")`, /^Not enough in storage/.test(why.get(r.ids[4]) || '') && r.r.why.length === 2, r.r.why);
+  check(`several at once: the one storage ran out for goes on order, owed ${r.owe[4]}`, !why.has(r.ids[4]) && r.r.why.length === 1 && r.owe[4] && /6 Alloy/.test(r.owe[4]) && r.owe.slice(0, 4).every((w) => !w), r);
   check('several at once: the order counts for the Trains panel goal (stats.trainsAll)', r.stat === 1, r);
 }
 
@@ -107,10 +107,10 @@ const BULK = `${SETUP}
     const h0 = playerGoods(0), off = applyOrder(0, 'trains', [ids, 'strip', 'stream']), strip = Ts.map((u) => !!u.strip);
     step(10);
     const h1 = playerGoods(0);
-    return { fitted, carry, off, strip, after: Ts.map((u) => !!u.stream), back: [h1.alloy - h0.alloy, h1.chip - h0.chip], carry2: Ts.map((u) => botCarry(u)) };
+    return { o4: !!Ts[4].streamOrder, fitted, carry, off, strip, after: Ts.map((u) => !!u.stream), back: [h1.alloy - h0.alloy, h1.chip - h0.chip], carry2: Ts.map((u) => botCarry(u)) };
   `);
-  check(`fitted: the yard refits the three at the station (${r.carry.join(', ')} goods)`, JSON.stringify(r.fitted) === '[true,false,true,true,false]' && r.carry[0] === 28 && r.carry[1] === 56, r);
-  check(`removed: a removal for all five, 3 take it and 2 have none (${(r.off.why[0] || [])[1]})`, r.off.n === 3 && r.off.why.length === 2 && r.off.why.every(([, w]) => w === 'It has no such upgrade.') && JSON.stringify(r.strip) === '[true,false,true,true,false]', r);
+  check(`fitted: the yard refits the three paid for at the station (${r.carry.join(', ')} goods); the one owed goods isn't`, JSON.stringify(r.fitted) === '[true,false,true,true,false]' && r.carry[0] === 28 && r.carry[1] === 56 && r.carry[4] === 56, r);
+  check(`removed: a removal for all five, 3 take it, the order still owed is called off, 1 has none (${(r.off.why[0] || [])[1]})`, r.off.n === 4 && r.off.why.length === 1 && r.off.why.every(([, w]) => w === 'It has no such upgrade.') && JSON.stringify(r.strip) === '[true,false,true,true,false]' && !r.o4, r);
   check(`removed: at the station, half back for each (${r.back.join(' Alloy, ')} Chips), four wagons again`, !r.after.some(Boolean) && r.back[0] === 9 && r.back[1] === 9 && r.carry2.every((n) => n === 56), r);
 }
 
@@ -129,7 +129,7 @@ const BULK = `${SETUP}
 
 // ---- 6. Lockstep and saves
 {
-  const mid = `${BULK} L.stock.alloy = (L.stock.alloy || 0) + 30; L.stock.chip = (L.stock.chip || 0) + 20; L.stock.crystal = (L.stock.crystal || 0) + 9; applyOrder(0, 'trains', [ids, 'armor', '']); step(6);`;
+  const mid = `${BULK} applyOrder(0, 'trainStrip', [ids[4], 'stream']); L.stock.alloy = (L.stock.alloy || 0) + 30; L.stock.chip = (L.stock.chip || 0) + 20; L.stock.crystal = (L.stock.crystal || 0) + 9; applyOrder(0, 'trains', [ids, 'armor', '']); step(6);`;
   const a = run(mk(), `${mid} const save = serializeGame(); step(20); return { h: hashState(), save, armored: Ts.map((u) => !!u.armored) };`);
   const twin = run(mk(), `${mid} step(20); return { h: hashState() };`);
   check(`lockstep: the run played twice gives the same hash (armored: ${a.armored.join(', ')})`, a.h === twin.h && JSON.stringify(a.armored) === '[false,true,false,false,true]', { a: a.h, twin: twin.h, armored: a.armored });

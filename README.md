@@ -2018,7 +2018,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Train cars (Dec 4 2026; the owner's design of Dec 1; sim.js "Train cars"; `TRAIN_CARS` in `js/defs.js`;
   `tools/train-cars-test.js`):** a Freight Train takes a **Troop Car** and a **Tank Car**, one of each, fitted like armor:
   ordered on its panel (order `trainCar`, `orderTrainCar`: **Fit a Troop Car** `#sh-ttroop`, **P**, 6 Alloy 4 Chips; **Fit
-  a Tank Car** `#sh-ttank`, **K**, 5 Alloy 4 Cement; one on order at a time, `u.carOrder`), paid from storage at once and
+  a Tank Car** `#sh-ttank`, **K**, 5 Alloy 4 Cement; one on order at a time, `u.carOrder`), paid from storage (on credit when short: see below) and
   coupled on at the next Rail Station it stops in with nothing aboard (`fitTrainCar`, `fit` 12 s; a train with an order
   and no job runs to the nearest station, `trainToFit`). `u.cars` `{ troop, tank }`. Each takes a goods wagon's place:
   `botCarry` less `share` (14) a car, 56 → 42 → 28 (boxes 7 → 5 → 4). Drawn from 3D art (`drawTrainCarArt`, `trainCarAt`:
@@ -2073,9 +2073,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     and `spare` to spare; its robots going to a far garrison ride (`rideHome`), and its Workers and marches by the rules above.
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
     the goods wagons left box and handle as before.
+- **Train upgrades ordered short of goods (Dec 7 2026, the owner's ask; sim.js "Train upgrades on order before the goods are
+  there"; `tools/train-upgrade-owe-test.js`):** armor, a car or the Streamliner refit is taken with storage short of its cost.
+  `trainUpBuy`: all at once when storage has it; else the order gets `owe` `{ good: n }` (the whole cost), queues in
+  `S.planQ` as kind `'u'` (the train's id) and `settlePlans` pays it in turn with plans waiting for goods (`trainUpPay`,
+  a good an older plan is short of isn't spent on it; `plansWaiting(..).trainUps`). Until `owe` is gone the train works as
+  usual (`trainRefit` false: not parked by `canWork`, no `trainToFit`, the fit functions skip it, `trainFree` still lets a
+  Troop Car pick up); then it's fitted as before. `orderTrainStrip` on an upgrade still on order (`trainOrderOf`) calls it
+  off (`trainUpCancel`): all that was paid back to the storage nearest the train. Panels: `trainOweText`,
+  `trainShortText`, the Remove buttons read **Cancel the … order**, the Trains panel tags **waiting for …** and its bulk
+  counts no longer refuse for short storage. `owe` is hashed (-86) and checked by `checkSave`. Rivals still order only
+  what they can pay at once.
 - **The Streamliner (Dec 5 2026; the owner's design; sim.js "Streamliner"; `TRAIN_STREAM`, `TRAIN_STRIP` in `js/defs.js`;
   `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Refit as Streamliner**
-  `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid at once, done at the next Rail Station
+  `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid from storage (on credit when short), done at the next Rail Station
   it stops in with its load off (`fitTrainStream`, `fit` 12 s; `u.streamOrder` `{ t }`, then `u.stream` 1). Top speed
   `speed` (1.95) times a Freight Train's (about 8 tiles/s; a Maglev Pod 12.2), acceleration `accel` (2.2×) and braking
   `brake` (2×) (`trainBt`: moveAlong and `trainAhead` drive with it; a Ramp still `RAIL_GRADE`); `wagons` (2) goods

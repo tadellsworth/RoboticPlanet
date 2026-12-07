@@ -7694,6 +7694,9 @@ function checkSave(o) {
     // (the Streamliner, and an upgrade being taken off: TRAIN_STREAM, TRAIN_STRIP)
     if ((u.stream != null && u.stream !== 1) || (u.streamOrder != null && !(obj(u.streamOrder) && Number.isFinite(u.streamOrder.t)))) bad();
     if (u.strip != null && !(obj(u.strip) && ['armor', 'stream', 'troop', 'tank'].includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
+    if (u.armorOrder != null && !(obj(u.armorOrder) && Number.isFinite(u.armorOrder.t))) bad();
+    // (an upgrade on order still owed goods: sim.js trainUpPay)
+    for (const o of [u.armorOrder, u.carOrder, u.streamOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();

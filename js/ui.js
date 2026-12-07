@@ -10125,11 +10125,11 @@ function botActivity(u) {
     })();
     return what + where;
   }
-  if (BOTS[u.type].rail && (u.armorOrder || u.streamOrder || u.strip)) {
+  if (BOTS[u.type].rail && ((u.armorOrder && !u.armorOrder.owe) || (u.streamOrder && !u.streamOrder.owe) || u.strip)) {
     const st = u.inside ? getE(u.inside) : null, up = u.strip ? trainUpName(u.strip.k) : '';
-    const what = u.armorOrder ? 'Armor being fitted' : u.streamOrder ? 'Streamliner refit under way' : `${up[0].toUpperCase() + up.slice(1)} being removed`;
+    const what = u.strip ? `${up[0].toUpperCase() + up.slice(1)} being removed` : u.armorOrder ? 'Armor being fitted' : 'Streamliner refit under way';
     if (st && BDEFS[st.type].station) return `${what} at the ${BDEFS[st.type].name}`;
-    if (!t) return `Heading to a Rail Station for ${u.armorOrder ? 'armor fitting' : u.streamOrder ? 'a Streamliner refit' : `${up} removal`}`;
+    if (!t) return `Heading to a Rail Station for ${u.strip ? `${up} removal` : u.armorOrder ? 'armor fitting' : 'a Streamliner refit'}`;
   }
   if (u.shyUntil > S.time && gunShy(u) && !(t && t.type === 'staff')) {
     const who = u.shyOf === 'wild' ? 'the Murmur' : 'enemy warbots';
@@ -10203,6 +10203,14 @@ function trainWhyLine(id, whys) {
   if (el.textContent !== t) el.textContent = t;
 }
 
+/** An upgrade order still owed goods, in a train's panel: what's owed, and that it keeps working until it's paid. */
+function trainOweText(o, yard) { return `<b>On order, waiting for goods:</b> still owed ${costText(o.owe)}, paid as it comes into storage. The train keeps working until it's paid for; then it stops at a Rail Station, where ${yard}. Remove → Cancel calls it off with what was paid back.`; }
+/** ' Storage is short…' when your storage can't pay `cost` now ('' when it can). */
+function trainShortText(cost) {
+  const have = playerGoods(ME), short = {};
+  for (const g in cost) if ((have[g] || 0) < cost[g]) short[g] = cost[g] - Math.floor(have[g] || 0);
+  return Object.keys(short).length ? ` Storage is ${costText(short)} short: order it all the same and it is paid as the goods come in, while the train keeps working.` : '';
+}
 /** The Armor section of one of your Freight Trains' panels (see TRAIN_ARMOR). */
 function refreshTrainArmor(u) {
   trainWhyLine('sh-tarmor-why', '');
@@ -10213,6 +10221,7 @@ function refreshTrainArmor(u) {
     hint.innerHTML = `<b>Armored.</b> Its plating gives it ${A.hp} more hit points and it takes ${less}% less damage. A pulse cannon on the locomotive shoots enemy robots and vehicles within ${A.pulse.range} tiles, and a flak gun on the last wagon enemy aircraft within ${A.flak.range}. Both run off the engine: no ammo to bring.`;
     return;
   }
+  if (u.armorOrder && u.armorOrder.owe) { btn.hidden = true; hint.innerHTML = trainOweText(u.armorOrder, 'the yard fits the armor and guns'); return; }
   if (u.armorOrder) {
     btn.hidden = true;
     const st = u.inside ? getE(u.inside) : null;
@@ -10224,7 +10233,7 @@ function refreshTrainArmor(u) {
   btn.hidden = false;
   btn.disabled = !!why;
   btn.textContent = `Armor this train (${costText(A.cost)})`;
-  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.`;
+  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + trainShortText(A.cost);
   trainWhyLine('sh-tarmor-why', why);
 }
 
@@ -10273,13 +10282,14 @@ function refreshTrainStream(u) {
   const fast = Math.round(trainSpeed({ stream: 1 }) * 10) / 10, slow = Math.round(trainSpeed(null) * 10) / 10, hp = BOTS.freight.hp;
   let h, why = '';
   if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers take it on much shorter trips than a plain train.`; }
+  else if (u.streamOrder && u.streamOrder.owe) { btn.hidden = true; h = trainOweText(u.streamOrder, 'the yard refits it'); }
   else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(C.fit - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
   else {
     why = trainActWhy(ME, u, 'stream');
     btn.hidden = false; btn.disabled = !!why;
     const label = `Refit as Streamliner (${costText(C.cost)})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.`;
+    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + trainShortText(C.cost);
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tstream-why', why);
@@ -10291,12 +10301,12 @@ function refreshTrainStrip(u) {
   const whys = [];
   for (const k of ['stream', 'armor', 'troop', 'tank']) {
     const btn = $('sh-toff-' + k); if (!btn) continue;
-    const on = trainHas(u, k); any = any || on;
+    const ord = trainOrderOf(u, k), on = trainHas(u, k) || !!ord; any = any || on;
     const why = on && !u.strip ? trainActWhy(ME, u, 'strip', k) : '';
     btn.hidden = !on || !!u.strip; btn.disabled = !!why;
     whys.push(why);
-    const back = {}; for (const g in trainUpCost(k)) { const n = Math.floor(trainUpCost(k)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
-    const label = `Remove the ${trainUpName(k)} (${costText(back)} back)`;
+    const back = {}; for (const g in trainUpCost(k)) { const n = ord ? trainUpCost(k)[g] - ((ord.owe && ord.owe[g]) || 0) : Math.floor(trainUpCost(k)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
+    const label = ord ? `Cancel the ${trainUpName(k)} order${Object.keys(back).length ? ` (${costText(back)} back)` : ''}` : `Remove the ${trainUpName(k)} (${costText(back)} back)`;
     if (btn.textContent !== label) btn.textContent = label;
   }
   $('sh-toff-label').hidden = $('sh-toff-hint').hidden = !any && !u.strip;
@@ -10328,12 +10338,14 @@ function refreshTrainCars(u) {
     if (btn.textContent !== label) btn.textContent = label;
   }
   const bits = [];
-  if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(C[o.k].fit - (o.t || 0)))}s to go.` : `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
+  if (o && o.owe) bits.push(`<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car:</b> ` + trainOweText(o, 'the yard couples it on'));
+  else if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(C[o.k].fit - (o.t || 0)))}s to go.` : `<b>${o.k === 'troop' ? 'Troop' : 'Tank'} Car</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
   if (u.cars && u.cars.troop) bits.push(`<b>Troop Car:</b> ${C.troop.seats} seats. Warbots and Workers going far take the train when it's clearly quicker: they walk to a station, it comes for them and takes them to the station nearest where they're going. It stops short of enemy guns and warbots and lets them out. A train lost with riders takes them with it.`);
   else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(C.troop.cost)}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
   if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${C.tank.hold} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings round it, and sends spare Crude and Fuel home. Destroyed with a load, it explodes.`);
   else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(C.tank.cost)}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
   bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.` + (u.stream || u.streamOrder ? ` A Streamliner takes ${TRAIN_STREAM.cars} car at most.` : ''));
+  if (!o) { const sh = ['troop', 'tank'].filter((k) => !(u.cars && u.cars[k]) && trainShortText(C[k].cost)); if (sh.length) bits.push(`Storage is short of what ${sh.length > 1 ? 'a car costs' : `a ${sh[0] === 'troop' ? 'Troop' : 'Tank'} Car costs`}: order it all the same and it is paid as the goods come in, while the train keeps working.`); }
   const html = bits.join(' ');
   if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
   trainWhyLine('sh-tcars-why', whys);
@@ -10965,7 +10977,7 @@ function trainLine(u) {
 function trainState(u) {
   const st = u.inside ? getE(u.inside) : null, inSt = !!(st && !st.dead && BDEFS[st.type].station && st.owner === u.owner), t = u.task;
   if (u.strip) return inSt && !cargoCount(u) && !ferryAboard(u).length && !(t && t.type === 'pass') ? ['refit', 'Upgrade being removed'] : ['order', 'Removal on order'];
-  if (u.armorOrder || u.streamOrder || u.carOrder) return inSt && (u.armorOrder || !cargoCount(u)) ? ['refit', 'Being refitted'] : ['order', 'Refit on order'];
+  if (trainRefit(u)) return inSt && (u.armorOrder || !cargoCount(u)) ? ['refit', 'Being refitted'] : ['order', 'Refit on order'];
   if (t && t.hT !== undefined) return ['load', t.hAt === 'src' ? 'Loading' : 'Unloading'];
   if (t && t.type === 'pass') return ['run', 'Carrying riders'];
   if (t && t.type === 'assault') return ['run', 'Assault run'];
@@ -10978,7 +10990,7 @@ function trainUpTags(u) {
   for (const k of TRAIN_UPS) {
     const name = k === 'stream' ? 'Streamliner' : k === 'armor' ? 'Armored' : trainUpName(k);
     if (trainHas(u, k)) out.push(`<span class="gtag tr-up${u.strip && u.strip.k === k ? ' off' : ''}">${name}${u.strip && u.strip.k === k ? ' <small>being removed</small>' : ''}</span>`);
-    else if ((k === 'stream' && u.streamOrder) || (k === 'armor' && u.armorOrder) || (u.carOrder && u.carOrder.k === k)) out.push(`<span class="gtag tr-up dim">${name} <small>on order</small></span>`);
+    else if (trainOrderOf(u, k)) out.push(`<span class="gtag tr-up dim">${name} <small>${trainOrderOf(u, k).owe ? `waiting for ${costText(trainOrderOf(u, k).owe)}` : 'on order'}</small></span>`);
   }
   return out.join(' ') || '<span class="tr-none">Plain: no upgrades</span>';
 }
@@ -10997,14 +11009,15 @@ function trainsPicked() { const sel = UI.trSel || (UI.trSel = new Set()); return
  */
 function trainsWould(us, what, k) {
   const have = { ...playerGoods(ME) }, C = trainActCost(what, k);
-  let n = 0, why = '';
+  let n = 0, why = '', wait = 0;
   for (const u of us) {
     const w = trainActWhy(ME, u, what, k);
     if (w) { why = why || w; continue; }
-    if (what !== 'strip' && Object.keys(C).some((g) => (have[g] || 0) < C[g])) { why = why || `Not enough in storage for all of them: each needs ${costText(C)}.`; continue; }
-    if (what !== 'strip') for (const g in C) have[g] -= C[g];
+    if (what !== 'strip' && Object.keys(C).some((g) => (have[g] || 0) < C[g])) wait++; // (on order all the same: paid as the goods come in, trainUpPay)
+    if (what !== 'strip') for (const g in C) have[g] = Math.max(0, (have[g] || 0) - C[g]);
     n++;
   }
+  if (wait && !why) why = `Storage pays for ${n - wait} now; ${wait === 1 ? 'one waits' : `${wait} wait`} for goods (each needs ${costText(C)}) and ${wait === 1 ? 'is' : 'are'} paid as they come in.`;
   return { n, why };
 }
 
@@ -11038,7 +11051,7 @@ function refreshTrainsSheet() {
       if (!has) b.push([what, k, short, trainActWhy(ME, u, what, k)]);
     }
     if ((u.armored || (u.cars && u.cars.troop)) && !u.stream) b.push(['assault', '', onAssault(u) ? 'Call off the run' : 'Assault run', onAssault(u) ? '' : trainActWhy(ME, u, 'assault')]); // (ASSAULT: picks the drop on the map)
-    for (const k of TRAIN_UPS) if (trainHas(u, k)) b.push(['strip', k, `Remove ${k === 'stream' ? 'Streamliner' : k === 'armor' ? 'armor' : trainUpName(k)}`, trainActWhy(ME, u, 'strip', k)]);
+    for (const k of TRAIN_UPS) if (trainHas(u, k) || trainOrderOf(u, k)) b.push(['strip', k, `${trainOrderOf(u, k) ? 'Cancel' : 'Remove'} ${k === 'stream' ? 'Streamliner' : k === 'armor' ? 'armor' : trainUpName(k)}`, trainActWhy(ME, u, 'strip', k)]);
     return b;
   };
   const rows = us.map((u) => ({ u, line: trainLine(u), tags: trainUpTags(u), acts: rowActs(u) }));
@@ -11057,10 +11070,10 @@ function refreshTrainsSheet() {
         <div class="army-cmds"><button class="btn ghost" id="tr-all" data-act="all"${picked.length === us.length ? ' disabled' : ''}>Select all</button><button class="btn ghost" id="tr-none" data-act="none"${picked.length ? '' : ' disabled'}>Clear</button></div>
         <div class="army-cmds" id="tr-acts">${bulk.slice(0, 4).map((b) => `<button class="btn" id="tr-b-${b.what === 'car' ? b.k : b.what}" data-act="bulk" data-w="${b.what}" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.length ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
         ${trBulkWhy(bulk.slice(0, 4), picked.length)}
-        <div class="section-label">Remove <span class="label-note">half the cost back</span></div>
-        <div class="army-cmds" id="tr-offs">${bulk.slice(4).map((b) => `<button class="btn ghost" id="tr-b-strip-${b.k}" data-act="bulk" data-w="strip" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.some((u) => trainHas(u, b.k)) ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
-        ${trBulkWhy(bulk.slice(4).filter((b) => picked.some((u) => trainHas(u, b.k))), picked.length)}
-        <p class="hint">Each train pays as on its own panel, in turn, while storage lasts: Streamliner ${cost('stream')}, armor ${cost('armor')}, a Troop Car ${cost('car', 'troop')}, a Tank Car ${cost('car', 'tank')}. A number on a button is how many of the ticked trains would take it now; the rest say why not. The yard does the work at the next Rail Station each one stops in.</p>
+        <div class="section-label">Remove <span class="label-note">half the cost back · an order not yet fitted: called off, all paid back</span></div>
+        <div class="army-cmds" id="tr-offs">${bulk.slice(4).map((b) => `<button class="btn ghost" id="tr-b-strip-${b.k}" data-act="bulk" data-w="strip" data-k="${b.k}" title="${picked.length ? (b.w.why ? trEsc(b.w.why) : '') : 'Tick some trains first'}"${picked.some((u) => trainHas(u, b.k) || trainOrderOf(u, b.k)) ? '' : ' disabled'}>${b.label}${picked.length ? ` <small>${b.w.n} of ${picked.length}</small>` : ''}</button>`).join('')}</div>
+        ${trBulkWhy(bulk.slice(4).filter((b) => picked.some((u) => trainHas(u, b.k) || trainOrderOf(u, b.k))), picked.length)}
+        <p class="hint">Each train pays as on its own panel: what storage has now, and the rest as the goods come in, while it keeps working: Streamliner ${cost('stream')}, armor ${cost('armor')}, a Troop Car ${cost('car', 'troop')}, a Tank Car ${cost('car', 'tank')}. A number on a button is how many of the ticked trains would take it now; the rest say why not. The yard does the work at the next Rail Station each one stops in.</p>
         ${UI.trLast ? `<p class="hint tr-last" id="tr-last">${UI.trLast}</p>` : ''}</div>`;
       h += `<div class="section-label">Your trains <span class="label-note">places from your Command Base · lines as on the Rail network map (⇧L)</span></div>`;
       for (const r of rows) {
