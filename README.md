@@ -1793,6 +1793,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`deckLevel` in `js/render.js`), ramping down at a lower end; its piers, end towers and suspension cables reach past
   the tile, so `drawBridgeRigging` draws them each frame over the map. Lay road routes use them only when going round is much longer.
   A bridge can be pushed out over water past your border, a tile at a time from your land or a bridge (`bridgeHead`).
+  A road or rail **tunnel** can go through rock on no-one's land too (never a rival's), a tile at a time from your land,
+  your road, track or plan, a tunnel, or open ground your bots reach (`tunnelHead` in `canRoad` and `railBlocked`; Route to's search
+  carries a tunnel on from the tile before it, and `ORDERS.paths` retries tunnel tiles sketched from the far end in).
+  Paid as the goods come in, like any planned road or track. Pipe across rock still needs your own land.
   Like a Viaduct's far end, where a bridge comes ashore on no-one's land the ground within `VIA_CLAIM` (3) tiles of the
   landing is claimed for whoever's land the bridge runs out from (`computeTerritory` traces each bridge from its owner's
   border or shore; land only, never water or anyone's land), so an Outpost can go on the new island, even right at the

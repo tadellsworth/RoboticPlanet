@@ -7009,7 +7009,7 @@ function onMapTap(i, j, wx, wy) {
       else if (S.rail[t] && !roadOwnedBy(ME, t)) { sfx('error'); showRoadBanner('That track isn\'t yours: you can only take up your own track, or track on land you hold.'); return; }
       else if (S.rail[t] || wayPlanBy('railPlan', t, ME)) draftOp(stroke, t, 'raildel');
       else if (S.bAt[t] && getE(S.bAt[t]).owner === ME && BDEFS[getE(S.bAt[t]).type].station) { showRoadBanner('Drag from this station to another: the track is laid beside each of them, and trains run between them.'); return; }
-      else { const why = railBlocked(ME, t, true); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
+      else { const why = railBlocked(ME, t, true, (u) => UI.draft.rail.has(u)); if (why) { sfx('error'); showRoadBanner(why); return; } draftOp(stroke, t, 'rail'); }
       UI.draft.strokes.push(stroke);
       sfx('click');
       showRoadBanner();
@@ -7044,7 +7044,7 @@ function onMapTap(i, j, wx, wy) {
       if (crossTile(t)) note = `${CROSS[S.terrain[t]].name} tile: ${costText(crossCost(t))}${bridgeMul(t) > 1 ? ' (far from shore: bridges cost more out here)' : ''}.`;
       else if (roadClears(t)) note = `Workers will clear the ${RES[S.res[t]].name.toLowerCase()} (${ROAD_CLEAR}× Cement).`;
       else if (S.res[t] === R_OIL) note = 'The oil seep stays underground, under the road: take the road up later and you can still pump it.';
-    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
+    } else { sfx('error'); showRoadBanner(S.owner[t] >= 0 && S.owner[t] !== ME ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : S.terrain[t] === T_ROCK ? 'A tunnel has to start from your land, your road or open ground your bots reach.' : crossTile(t) ? 'A bridge has to start from your shore, your road or the end of a bridge.' : 'Your bots can\'t reach there yet: it\'s across water or a cliff from your land.'); return; }
     if (stroke.length) d.strokes.push(stroke);
     sfx('click');
     showRoadBanner(note, true);
@@ -7198,6 +7198,7 @@ function draftEmpty() { return !UI.draft || (!UI.draft.add.length && !UI.draft.d
 /** A bridge sketched out past the border: water touching a tile already in the sketch. */
 function draftBridge(t) {
   const d = UI.draft;
+  if (S.terrain[t] === T_ROCK) return S.owner[t] < 0 && canRoad(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u)); // (or a tunnel out on no-one's land, from a tile in the sketch: tunnelHead)
   return bridgeable(t) && !deepSea(t) && !S.bAt[t] && !scorched(t) && bridgeHead(ME, t % S.W, (t / S.W) | 0, (u) => d.addSet.has(u) && bridgeable(u));
 }
 
@@ -7600,7 +7601,7 @@ function paintTiles(line, clear) {
       if (S.rail[t] || UI.draft.rail.has(t)) continue;
       const st = S.bAt[t] && getE(S.bAt[t]);
       if (st && st.owner === ME && BDEFS[st.type].station) continue; // a drag from (or to) a station: the track starts (or ends) beside it
-      if (!railBlocked(ME, t, true)) {
+      if (!railBlocked(ME, t, true, (u) => UI.draft.rail.has(u))) { // (a tunnel on no-one's land carries on from the track sketched before it)
         draftOp(UI.stroke, t, 'rail');
         // Over water the track is a rail bridge, through rock a rail tunnel: dearer, so the banner says so.
         if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; }

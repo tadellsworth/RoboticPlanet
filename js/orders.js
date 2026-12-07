@@ -360,12 +360,21 @@ const ORDERS = {
       const r = placeSite(p, kind, t % S.W, (t / S.W) | 0);
       if (r.ok) { if (kind === 'gate') out.gates++; else out.walls++; } else if (!out.wallWhy) out.wallWhy = r.reason;
     }
+    // (A tunnel tile out on no-one's land needs a planned or owned tile beside it (tunnelHead): one sketched from the
+    // far end in is tried again once the rest of the sketch is planned.)
+    const later = [], rock = (t) => S.terrain[t] === T_ROCK && S.owner[t] < 0;
     for (const t of L(d.add)) {
       if (S.road[t] || planBy(t, p) || ramps.has(t)) continue; // (a planned Ramp is the road there; another colony's plan is no road: both may plan a tile, PLAN_X)
       out.why = buildRoad(p, t % S.W, (t / S.W) | 0, true);
+      if (out.why && rock(t)) { later.push(t); out.why = ''; continue; }
       if (out.why) break;
       out.laid++;
     }
+    for (let go = true; go && later.length;) {
+      go = false;
+      for (let k = 0; k < later.length; k++) if (!buildRoad(p, later[k] % S.W, (later[k] / S.W) | 0, true)) { out.laid++; later.splice(k--, 1); go = true; }
+    }
+    if (later.length && !out.why) out.why = buildRoad(p, later[0] % S.W, (later[0] / S.W) | 0, true);
     // Express lanes ([tile, direction 2-5]): a road of yours is turned one-way that way and marked for the Paver to
     // surface as a lane (a crossing with an ordinary road gets its overpass planned); a tile planned above (or planned
     // already) is noted (S.xdir) so it becomes a lane when Workers lay its base. Lanes never cross each other.
@@ -382,7 +391,13 @@ const ORDERS = {
         out.lanes++;
       } else if (S.plan[t] === p + 1 && !(S.xdir[t] && (S.xdir[t] % 2) !== (v % 2))) { S.xdir[t] = v | 0; out.lanes++; } // (nor across a lane only planned)
     }
-    for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
+    const railLater = [];
+    for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w && rock(t)) railLater.push(t); else if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }
+    for (let go = true; go && railLater.length;) { // (tunnel tiles sketched from the far end in: as roads' above)
+      go = false;
+      for (let k = 0; k < railLater.length; k++) if (!queueRail(p, railLater[k], true)) { out.rails++; railLater.splice(k--, 1); go = true; }
+    }
+    if (railLater.length) out.railWhy = out.railWhy || queueRail(p, railLater[0], true);
     for (const t of L(d.pipeDel)) if (S.pipe[t] === p + 1 || wayPlanBy('pipePlan', t, p)) { takeUpPipe(p, t); out.pipesUp++; }
     for (const t of L(d.pipe)) if (!queuePipe(p, t)) out.pipes++;
     // Clear ground: resource tiles marked for free Workers to clear (clearWhy), or their marks called off.

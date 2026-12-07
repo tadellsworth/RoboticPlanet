@@ -5541,7 +5541,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
  */
 function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon'); }
 
-function canRoad(owner, i, j) {
+function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
   if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t]) || liftWreckAt(t)) return false;
@@ -5558,7 +5558,24 @@ function canRoad(owner, i, j) {
   if (S.owner[t] === owner) return true;
   // No-one's ground your bots can reach: roads can run anywhere out there (a rival's ground is theirs).
   if (S.owner[t] < 0 && !crossTile(t) && reachZone(owner, t)) return true;
+  // A tunnel into rock on no-one's land, from your land, your road or plan, or open ground your bots reach (the owner,
+  // Dec 7 2026: road and rail tunnels follow the same rule as other road and track out there; never on a rival's land).
+  if (S.owner[t] < 0 && S.terrain[t] === T_ROCK) return tunnelHead(owner, i, j, extra);
   return bridgeable(t) && bridgeHead(owner, i, j);
+}
+
+/**
+ * Could a tunnel go into rock tile (i, j) on no-one's land for `owner`: does it touch `owner`'s land, open no-one's
+ * ground its bots reach, a road of its own or a tunnel, a tile it has planned, or `extra(t)` (a sketch, a route's last tile)?
+ */
+function tunnelHead(owner, i, j, extra) {
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!inMap(i + di, j + dj)) continue;
+    const u = tIdx(i + di, j + dj);
+    if (S.owner[u] === owner || planBy(u, owner) || (S.road[u] && (S.terrain[u] === T_ROCK || wayOwner(u) === owner)) || (extra && extra(u))) return true;
+    if (S.owner[u] < 0 && !crossTile(u) && !S.bAt[u] && reachZone(owner, u)) return true;
+  }
+  return false;
 }
 
 /** Does water tile (i, j) touch `owner`'s land, a bridge, or a bridge tile `owner` has planned (or `extra(t)`)? */
@@ -6599,9 +6616,11 @@ function routeSearch(owner, kind, seeds, goal, have) {
     : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
   const open = (t, from) => {
-    if (rail) return !railBlocked(owner, t, true);
+    // (a tunnel carries on through the rock from the tile before it, as a bridge does over water)
+    const back = from >= 0 && S.terrain[t] === T_ROCK ? (u) => u === from : undefined;
+    if (rail) return !railBlocked(owner, t, true, back);
     const i = t % W, j = (t / W) | 0;
-    if (canRoad(owner, i, j)) return true;
+    if (canRoad(owner, i, j, back)) return true;
     return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t);
   };
   const weight = (t) => {
@@ -8066,7 +8085,7 @@ function railBlocks() {
 }
 
 /** Could `owner` lay track on tile t? '' if so, otherwise why not. */
-function railBlocked(owner, t, resOk) {
+function railBlocked(owner, t, resOk, extra) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (!inMap(i, j)) return 'Outside the map.';
   if (deepSea(t)) return 'No track goes out over the deep sea: cross it by ship or by air.'; // (Long Haul: Seas)
@@ -8074,7 +8093,9 @@ function railBlocked(owner, t, resOk) {
   const viaOk = via && via.type === 'viaduct' && via.owner === owner;
   if (S.owner[t] >= 0 && S.owner[t] !== owner && !viaOk) return 'A rival holds that ground: track only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && !viaOk) {
-    if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner))) return 'Track can only bridge out from your land or your own track.'; }
+    const ours = (u) => (S.rail[u] && wayOwner(u) === owner) || wayPlanBy('railPlan', u, owner);
+    if (S.terrain[t] === T_ROCK) { if (!tunnelHead(owner, i, j, (u) => ours(u) || (extra && extra(u)))) return 'A tunnel has to start from your land, your track or open ground your bots reach.'; } // (rail tunnels on no-one's land, as a road's: see canRoad)
+    else if (crossTile(t)) { if (!bridgeable(t) || !bridgeHead(owner, i, j, ours)) return 'Track can only bridge out from your land or your own track.'; }
     else if (!reachZone(owner, t)) return 'Your bots can\'t reach there yet.';
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
