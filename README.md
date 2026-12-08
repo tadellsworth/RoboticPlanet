@@ -3639,7 +3639,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   in 21.5, its Foundry rebuilt on the way. **Keep playing** (`keepPlaying`, `S.endless`): after a victory against
   the computer (not multiplayer, not missions) the end screen can carry on with the same game: no one wins again (no
   surrender, Domination or Uplinks count, and the last rival falling ends nothing), but losing your own colony still
-  ends it. **Domination** (`DOM`, `updateDomination`, `domShare`): hold 60% of the
+  ends it. A computer rival whose surrender would end the game for a side people play on (`surrenderEnds`, Dec 8 2026)
+  isn't eliminated: the game is won (`S.endHow` `surrender`), its colony stays, and after Keep playing it fights on
+  (`tools/surrender-play-on-test.js`). **Domination** (`DOM`, `updateDomination`, `domShare`): hold 60% of the
   land anyone holds with one rival (half with two, 45% with three) and a fifth of the planet for 3 minutes straight.
   **Uplinks** (`UPLINK`, `placeUplinks`, `updateUplinks`): 3 to 5 neutral towers (`S.uplinks`) placed by the map's own
   symmetry (180° for two, 120° for three, quarter turns on the four-quarter maps, the half turn on Twin Valleys, mirrored both ways on Long Haul 2v2), so every colony has the same, using a travel-effort

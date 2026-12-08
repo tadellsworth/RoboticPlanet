@@ -11011,7 +11011,20 @@ function surrender(p, by) {
   else if (isMe(by)) postMsg(ME, `${playerName(p)} has surrendered to you. Everything it built is yours.`, x, y, 'good');
   else if (!isMe(p)) postMsg(ME, `${playerName(p)} has surrendered to ${playerName(by, true)}: everything it built is theirs.`, x, y, 'warn');
   doctrineVoice(p, by, 'surrender', x, y); // (its last words, in its doctrine's voice)
+  // A computer rival whose surrender ends the game for a side people play on (the owner's ask, Dec 8 2026): the game is
+  // won, but its colony stays as it is, not handed over. Keep playing (keepPlaying) and it fights on from where it stood.
+  if (S.players[p].ai && surrenderEnds(p, by)) {
+    logEvent({ t: S.time, k: 'out', p, q: by, how: 'surrender' }); // (the game's story: it surrendered)
+    S.winner = by; S.endHow = 'surrender';
+    return;
+  }
   eliminate(p, by, 'surrender');
+}
+
+/** Would player p giving up to `by` end the game, with people on the winning side? (Only one team left then, `by`'s.) */
+function surrenderEnds(p, by) {
+  const left = S.players.filter((Q) => Q.id !== p && !Q.absent && !Q.out);
+  return left.length > 0 && new Set(left.map((Q) => teamOf(Q.id))).size === 1 && teamOf(by) === teamOf(left[0].id) && left.some((Q) => !Q.ai);
 }
 
 /**

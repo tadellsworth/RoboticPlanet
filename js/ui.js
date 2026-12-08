@@ -4606,12 +4606,14 @@ function showGameOver() {
  */
 function keepPlaying() {
   if (MP.on || S.winner < 0 || !(S.winner === ME || allies(S.winner, ME))) return;
+  const wasHow = S.endHow;
   S.endless = true;
   S.winner = -1; S.endHow = null;
   UI.overShown = false;
   $('screen-over').hidden = true;
   UI.paused = false;
   const foesLeft = S.players.some((Q) => !Q.absent && !Q.out && foes(Q.id, ME));
+  if (wasHow === 'surrender' && foesLeft) postMsg(ME, 'The rival that surrendered takes up arms again: its colony is still standing, and it fights on.', undefined, undefined, 'warn');
   toast(foesLeft ? 'Playing on: the war goes on, and the game won\'t end until you leave it (or lose your colony).' : 'Playing on: no rivals left, so the planet is yours to build on. The game won\'t end until you leave it.', 'info');
   if (typeof saveGame === 'function') saveGame(); // (the victory cleared the save: this game is worth keeping again)
 }

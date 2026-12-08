@@ -115,8 +115,10 @@ const give = (how) => run(setup + `
   if (${!!how.broke}) for (const b of S.buildings) if (b.owner === R) for (const g of ['alloy', 'chip', 'cement']) { b.stock[g] = 0; b.inc[g] = 0; }
   P.rateLog = [{ t: S.time, made: { ...(P.made || {}) }, used: { ...(P.used || {}) } }]; // (nothing being made)
   P.peakB = 1000;
-  for (let k = 0; k < 60 && !P.out; k++) checkSurrender();
-  return { out: !!P.out, n: colonyCounts()[R] };
+  for (let k = 0; k < 60 && !P.out && S.winner < 0; k++) checkSurrender();
+  // (Gave up: out, or, its surrender winning the game for the player, the game won with its colony left standing for
+  // Keep playing: surrenderEnds.)
+  return { out: !!P.out || (S.winner === 0 && S.endHow === 'surrender'), n: colonyCounts()[R] };
 `);
 const fight = give({}), colonist = give({ diff: 'normal' }), noArmy = give({ noArmy: true, broke: true }), noFoundry = give({ noFoundry: true, broke: true });
 assert.equal(fight.out, false, 'a Warlord with a Foundry and an army fights on: ' + JSON.stringify(fight));
