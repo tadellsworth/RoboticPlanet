@@ -76,6 +76,13 @@ const game = new Function('sfx', source + `
         [33, 'mortar', -5, -3], [35, 'mortar', 5, -3]],
     } : null;
     if (SEALED) { TURTLER.from = SEALED.from; TURTLER.guns = []; }
+    // BENCH_OPP=fortress (Dec 7 2026, from the owner's Long haul game against Warlord, seed 344771: walled into a
+    // defensible spot, its economy built up, then a Lance of Corvane that took 29 of the rival's buildings in a shot and
+    // kept firing): the Warden turtler as above (its walls, Keeps and bench guns at home), and from FORTRESS.lanceAt
+    // minutes the Lance, chosen outright (P.megaPick: no Uranium needed), its site placed at once near its Command Base
+    // as a high-priority site, two Generators beside it for its charge once it stands, fired by the
+    // computer's own aim (aiLanceAim) at whatever line takes the most of the rival.
+    const FORTRESS = process.env.BENCH_OPP === 'fortress' ? { lanceAt: 20, every: 20 } : null;
     {
       const P = S.players[ME], L = getE(P.lander);
       P.style = SEALED ? 'balanced' : 'turtle';
@@ -128,7 +135,7 @@ const game = new Function('sfx', source + `
     const born = addBot;
     addBot = function (owner, type, ...rest) { const u = born.call(this, owner, type, ...rest); if ((owner === 0 || owner === 1) && BOTS[type] && BOTS[type].army) madeArmy[owner]++; return u; };
     // The rival's waste: buildings it took down, megastructure sites.
-    const downs = [], megas = new Map();
+    const downs = [], megas = new Map(), railSites = [];
     const dem = demolish;
     demolish = (b) => {
       if (b && !b.dead && b.owner === RV) { const c = BDEFS[b.type].cost || {}; downs.push({ t: mins(), type: b.type, built: !!b.built, alloy: b.built ? c.alloy || 0 : b.stock.alloy || 0, chip: b.built ? c.chip || 0 : b.stock.chip || 0 }); }
@@ -156,6 +163,15 @@ const game = new Function('sfx', source + `
       if (owner === ME && type === 'outpost' && L && F && (SEALED ? sealedAlong(i, j) > SEALED.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
       const r = place(owner, type, i, j, ...rest), b = r && r.ok && r.building;
       if (b && owner === RV && BDEFS[type].mega) megas.set(b.id, { t: mins(), type, done: null, fell: null });
+      if (b && owner === RV && BDEFS[type].station && !BDEFS[type].terminal) railSites.push(mins());
+      return r;
+    };
+    // Lance shots (either side's): when, whose, and how many of the other side's buildings each took (and whether a Dome caught it).
+    const lances = [], fireL = lanceFire;
+    lanceFire = (b) => {
+      const q = b.owner, n0 = playerBuildings(1 - q).length;
+      const r = fireL(b);
+      if (q === ME || q === RV) lances.push([mins(), q === RV ? 'R' : 'T', n0 - playerBuildings(1 - q).length]);
       return r;
     };
     // The rival's attacks: launches of 3 or more.
@@ -272,6 +288,21 @@ const game = new Function('sfx', source + `
       let slot = rallyMembers(res.rally.id).length;
       for (const u of armyOf(ME)) if (!u.inside && !u.grp && botArmed(u) && !BOTS[u.type].air && !u.task && dist2(u.x, u.y, i, j) > 64) { u.task = { type: 'hold', rally: res.rally.id, slot: slot++ }; u.path = null; }
     }
+    // (fortress: its Lance, chosen outright, and two Generators by it)
+    function fortressLance() {
+      const P = P0, L = getE(P.lander);
+      if (S.time < FORTRESS.lanceAt * 60 || S.time - (P.fortT || -999) < FORTRESS.every) return;
+      P.fortT = S.time;
+      P.megaPick = 'lance';
+      const lance = playerBuildings(ME).find((b) => b.type === 'lance');
+      // (as a person does: its site placed at once, near its Command Base on the rival's side, its goods first)
+      if (!lance) { const at = aiMegaSpot(ME, 'lance', [L], 12, L, 1); const r = at && placeSite(ME, 'lance', at[0], at[1]); if (r && r.ok) r.building.prio = 'high'; return; }
+      if (!lance.built) return;
+      const gens = playerBuildings(ME).filter((b) => b.type === 'generator' && footDist(lance, b.x + 0.5, b.y + 0.5) <= LANCE.reach + 0.5);
+      if (gens.length >= LANCE.gens || gens.some((b) => !b.built)) return;
+      const at = aiMegaSpot(ME, 'generator', [lance], LANCE.reach, L, -1);
+      if (at) { const r = placeSite(ME, 'generator', at[0], at[1]); if (r && r.ok) r.building.prio = 'high'; }
+    }
     // The turtler's guns and pushes.
     const pushes = [];
     let pushAt = TURTLER.push;
@@ -289,6 +320,7 @@ const game = new Function('sfx', source + `
       const me = playerBuildings(ME), counts = {};
       for (const b of me) counts[b.type] = (counts[b.type] || 0) + 1;
       if (SEALED) { sealedLine(); sealedHold(); }
+      if (FORTRESS) fortressLance();
       // Layered guns: the next one due, by the fort nearest the rival (every other one by the Command Base), aimed along the way it comes.
       if (!SEALED && !(P.defWant && S.time < P.defWant.until) && S.time - (P.benchGunT || -999) > 45) {
         const due = {};
@@ -367,7 +399,7 @@ const game = new Function('sfx', source + `
       }
       return o;
     };
-    const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 45];
+    const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 40, 45, 60];
     const snap = () => {
       const o = {};
       for (const q of [ME, RV]) {
@@ -375,7 +407,11 @@ const game = new Function('sfx', source + `
         o[q ? 'rival' : 'turtler'] = { army: armyOf(q).length, fd: { work: pc('work'), alloy: pc('alloy'), chips: pc('chips'), limit: pc('limit'), staff: pc('staff'), off: pc('off'), none: pc('none'), other: pc('other') },
           alloy: Math.round((P.made && P.made.alloy) || 0), chips: Math.round((P.made && P.made.chip) || 0), bots: botCount(q),
           // (the civilians by kind, and the army made and lost so far, and the other side's army killed so far)
-          civ: civOf(q), armyMade: madeArmy[q], armyLost: fell[q].length, killed: fell[1 - q].length, lostBy: { ...lostBy[q] } };
+          civ: civOf(q), armyMade: madeArmy[q], armyLost: fell[q].length, killed: fell[1 - q].length, lostBy: { ...lostBy[q] },
+          // (Dec 7 2026, the Long haul job: every good made so far, the statistics screen's Economy, and its railway: Rail
+          // Stations standing and trains running; and its megastructures standing)
+          goods: Math.round(sumValues(P.made || {})), rail: [playerBuildings(q).filter((b) => b.built && BDEFS[b.type].station && !BDEFS[b.type].terminal).length, S.bots.filter((u) => !u.dead && u.owner === q && BOTS[u.type].rail).length],
+          megas: playerBuildings(q).filter((b) => b.built && BDEFS[b.type].mega).map((b) => b.type) };
       }
       return o;
     };
@@ -413,15 +449,15 @@ const game = new Function('sfx', source + `
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : 'turtle', ...(SEALED ? { line: lineUp } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', ...(SEALED ? { line: lineUp } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null },
       turtler: { short: P0.benchShort || 0, pushes: pushes.map(({ ids, rally, t0, ...p }) => p), lostArmy: fell[ME].length, gunsAtEnd: Object.values(gunsNear(ME, getE(P0.lander)?.x ?? 0, getE(P0.lander)?.y ?? 0, 30)).reduce((a, b) => a + b, 0) },
       waste: { ...waste, foundry: fdState, unarmed: r1(waste.unarmed / Math.max(1, waste.minutes)), alloyPile: Math.round(waste.alloyPile / Math.max(1, waste.minutes)), chipPile: Math.round(waste.chipPile / Math.max(1, waste.minutes)),
-        megas: [...megas.values()], downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
+        megas: [...megas.values()], railSites, downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
         downTypes: downs.reduce((o, d) => (o[d.type] = (o[d.type] || 0) + 1, o), {}) },
-      track, snaps, end: snap(), attacks: atk, ...(why ? { deaths } : {}) };
+      track, snaps, end: snap(), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});
 console.log(JSON.stringify({ ref: ref || 'working tree', ...game({ shape, seed, size, rough, minutes, difficulty, doctrine, rate: process.env.TURTLER_RATE || 'level' }) }));

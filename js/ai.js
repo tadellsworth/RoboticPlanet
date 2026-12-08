@@ -1326,6 +1326,11 @@ function aiThink(p) {
     // the Command Base not under attack.)
     const foeArmy = aiArmyOf(rivalOf(p)), railRest = aiRailSaving(P) && army >= Math.max(AI_RAIL_HAUL.lead.min, foeArmy + AI_RAIL_HAUL.lead.more, Math.ceil(foeArmy * AI_RAIL_HAUL.lead.times)) && !(P.homeCall > S.time) && workers >= staffed + 3;
     P.railRest = railRest ? 1 : 0;
+    // (Long haul, aiRailRoom: room kept under the bot limit for its line's trains still to come)
+    if (P.rail && aiRailRoom(p)) {
+      const st = getE(P.rail.a), trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, due = Math.max(0, AI_RAIL.trains - trains);
+      if (st && !st.dead && due && spare <= due) b.mode = 'off';
+    }
     if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
@@ -3074,6 +3079,14 @@ const AI_RAIL = { from: 660, every: 20, far: 18, maxLen: 90, works: 3, spare: { 
  */
 const AI_RAIL_HAUL = { far: 13, works: 3, track: 14, build: 600, ammo: 6, chip: 6, lead: { min: 8, more: 3, times: 1.25 } };
 function aiRailHaul() { const sh = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0]; return !!(sh && sh.haulRich && !sh.seas); } // (not Long Haul: Seas: its long way is by sea, and its thin home land has no far cluster to lay a line to)
+/**
+ * Room for its trains on Long haul (aiSharp, Dec 7 2026): the Warlord in the owner's Long haul game (seed 344771) held 88
+ * to 90 robots from minute 15 on, its army filling the limit, so aiRail's room check never passed and it never laid a
+ * line on a 200-tile map; it made a third less than the player with twice the land. With this, the room check is passed
+ * on Long haul, and while its line wants trains (fewer than AI_RAIL.trains standing and ordered at its home station),
+ * its Bot Foundry makes no robot that would take their room (aiThink: 'off' at the limit, less the trains to come).
+ */
+function aiRailRoom(p) { return aiSharp(p) && aiRailHaul(); }
 /** Is rival P saving up for a line now (P.railSave fresh)? */
 function aiRailSaving(P) { return !!(P.railSave && S.time - P.railSave.at < AI_RAIL.every * 2 + 5); }
 function aiRail(p, me, lander) {
@@ -3093,7 +3106,9 @@ function aiRail(p, me, lander) {
   }
   P.railSave = null;
   if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
-  if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return; // (no room under the bot limit for its trains)
+  // (No room under the bot limit for its trains. Long haul, aiRailRoom: a Warlord at war fills the limit with its army,
+  // and in the owner's game never laid a line; there the Foundry leaves the trains their room instead.)
+  if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS) && !(haul && aiRailRoom(p))) return;
   const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
   const far = haul ? AI_RAIL_HAUL.far : A.far, works0 = haul ? AI_RAIL_HAUL.works : A.works;
   // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
@@ -3152,7 +3167,12 @@ function aiRail(p, me, lander) {
   if (haul) { if (P.homeCall > S.time) return; }
   else for (const g in need) if ((have[g] || 0) < need[g]) return;
   const a = placeSite(p, 'station', plan.hi, plan.hj), b = placeSite(p, 'station', plan.fi, plan.fj);
-  if (!a || a.ok === false || !b || b.ok === false) return;
+  if (!a || a.ok === false || !b || b.ok === false) {
+    // (one end placed, the other refused: the lone site is called off, or it would stand with no line for the rest of
+    // the game, a station of its own stopping any other try: Long haul 5 on the bench, one station at minute 15 and no line)
+    for (const r of [a, b]) if (r && r.ok !== false && r.building && !r.building.built) demolish(r.building);
+    return;
+  }
   if (haul) for (const r of [a, b]) if (r.building) r.building.prio = 'high';
   aiLayTrack(p, plan.tiles);
   P.rail = { a: S.bAt[tIdx(plan.hi, plan.hj)], b: S.bAt[tIdx(plan.fi, plan.fj)], line: plan.tiles, t0: S.time, loops: 0, dbl: 0, w0: P.railWait || 0, wt: S.time };

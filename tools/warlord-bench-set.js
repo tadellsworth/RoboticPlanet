@@ -88,6 +88,17 @@ function stats(run) {
   o.made = led.reduce((n, j) => n + j.end.rival.armyMade, 0); o.lost = led.reduce((n, j) => n + j.end.rival.armyLost, 0); o.killed = led.reduce((n, j) => n + j.end.rival.killed, 0);
   o.lostBy = {};
   for (const j of led) for (const k in j.end.rival.lostBy || {}) { o.lostBy[k] = (o.lostBy[k] || 0) + j.end.rival.lostBy[k]; if (/^f:/.test(k)) o.lostBy.field = (o.lostBy.field || 0) + j.end.rival.lostBy[k]; }
+  // (Dec 7 2026, the Long haul job: goods made by 20 and 40 minutes, every game up to then or its end; the rival's railway
+  // on Long haul, games that ever placed a Rail Station and stations / trains standing at 40 minutes or the end; Lance
+  // shots by each side and the buildings they took, and games where the rival had a Shield Dome standing at the end)
+  for (const m of [20, 40]) for (const side of ['rival', 'turtler']) o[side + 'Goods' + m] = mean(js.filter((j) => j.end && at(j, m)[side].goods !== undefined).map((j) => at(j, m)[side].goods));
+  const lh = js.filter((j) => j.shape === 'Long haul' && j.end && j.end.rival.rail);
+  o.lhN = lh.length; o.railGames = lh.filter((j) => j.waste.railSites && j.waste.railSites.length).length;
+  o.railSt = mean(lh.map((j) => at(j, 40).rival.rail[0])); o.railTr = mean(lh.map((j) => at(j, 40).rival.rail[1]));
+  o.railFirst = mean(lh.filter((j) => j.waste.railSites && j.waste.railSites.length).map((j) => j.waste.railSites[0]));
+  const shots = (who) => js.flatMap((j) => (j.lances || []).filter((x) => x[1] === who));
+  o.lanceT = shots('T').length; o.lanceTHit = shots('T').reduce((n, x) => n + x[2], 0); o.lanceR = shots('R').length; o.lanceRHit = shots('R').reduce((n, x) => n + x[2], 0);
+  o.domes = js.filter((j) => j.end && (j.end.rival.megas || []).includes('dome')).length;
   return o;
 }
 function show(dirs) {
@@ -130,6 +141,13 @@ function show(dirs) {
   line('rival army lost per turtler army killed', (s) => (Math.round(100 * s.lost / Math.max(1, s.killed)) / 100).toString());
   line('rival lost on marches/groups/attacks/home/field', (s) => ['march', 'group', 'attack', 'home', 'field'].map((k) => s.lostBy[k] || 0).join('/'), 0);
   line('  in the field, by task', (s) => Object.entries(s.lostBy).filter(([k]) => /^f:/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k.slice(2) + ' ' + v).join(', '), 0);
+  for (const m of [20, 40]) line(`goods made by ${m}: rival / turtler`, (s) => Math.round(s['rivalGoods' + m]) + '/' + Math.round(s['turtlerGoods' + m]), 0);
+  line('Long haul: rival railway placed (games of)', (s) => `${s.railGames} of ${s.lhN}`, 0);
+  line('  its stations / trains at 40 min', (s) => f1(s.railSt) + '/' + f1(s.railTr), 0);
+  line('  first station placed, minute', (s) => f1(s.railFirst));
+  line('Lance shots: turtler (buildings taken)', (s) => `${s.lanceT} (${s.lanceTHit})`, 0);
+  line('Lance shots: rival (buildings taken)', (s) => `${s.lanceR} (${s.lanceRHit})`, 0);
+  line('games with a rival Shield Dome at the end', (s) => String(s.domes), 0);
   if (runs.length !== 2) return;
   console.log(`\ngames whose winner differs: ${flips} of ${keys.filter((k) => runs[0][k] && runs[1][k]).length}`);
   // (The owner's rule for draws, Dec 7 2026, game by game against the same seed: a rival loss turned draw is better, a

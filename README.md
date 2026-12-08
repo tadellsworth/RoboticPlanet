@@ -2883,7 +2883,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     that costs Alloy goes up but defences and what it is starved of). Meanwhile its Bot Foundry rests (`P.railRest`) only
     with a clear lead over its rival's army (`lead`: at least `min` 8, `more` 3 over it and `times` 1.25 it), never
     under attack, and while it rests the Ammo Plant and Chip Fab rest too with `ammo` (6) Ammo and `chip` (6) Chips in
-    store. The bot-limit check stands. `P.railSave` is checked on load. `tools/rail-audit.js` reports when each colony
+    store. The bot-limit check stands, but for a Warlord (`aiRailRoom`, Dec 7 2026): in the owner's Long haul game (seed
+    344771, 63×200) its army held it at 88 to 90 robots from minute 15, so it never laid a line and made a third less
+    than the player with twice the land; on Long haul a Warlord passes the check, and while its line's first
+    `AI_RAIL.trains` trains are still to come its Bot Foundry turns off at the limit less those trains (`spare`), so the
+    station's yard gets their room. A line whose far station is refused after the home one was placed calls the home
+    site off (one station standing with no line used to stop every later try). `P.railSave` is checked on load. `tools/rail-audit.js` reports when each colony
     first saved and first laid a line.
 - **Which carrier** (`fleet-bench`: a far store full of Stone, 12 rounds of parts of each fleet, goods home in 8 min):
 
@@ -6667,7 +6672,15 @@ line 0.3 of the way to the rival (two Mortar Pits, Minigun Nests, a Barracks, a 
 Pits and Miniguns, a Bunker, turrets out to the sides, Flak, a Missile Silo, its sites first, three going up at a time),
 its army waiting there (every armed robot sent to a flag behind the line), the whole line moved up to the middle from
 30 minutes (the old guns taken down and put up again there), and its push from 35 minutes; each game's JSON says
-`opp: 'sealed'` and lists what stands of the line at its end.
+`opp: 'sealed'` and lists what stands of the line at its end. `BENCH_OPP=fortress` (Dec 7 2026, from the owner's Long
+haul game, seed 344771: walled in, economy up, then a Lance that took 29 of the Warlord's buildings in a shot) keeps the
+Warden turtler and from 20 minutes puts a Lance of Corvane's site down near its Command Base at High priority (chosen
+outright, no Uranium needed), two Generators beside it once it stands, fired by the computer's own aim (`aiLanceAim`).
+Every game also gives each side's goods made so far (`goods`, the statistics screen's Economy), its Rail Stations and
+trains standing (`rail`) and megastructures standing (`megas`) in `snaps` (now 20, 30, 40, 45 and 60 minutes) and `end`;
+when the rival placed Rail Stations (`waste.railSites`); and every Lance shot (`lances`: minute, side, the other side's
+buildings it took). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
+railway and its stations and trains at 40, Lance shots and buildings taken by each side, and games with a rival Dome.
 
 ```bash
 node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [all|a|b|lh]

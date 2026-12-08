@@ -7,6 +7,52 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The Warlord on Long haul: rail, a foe's Lance, siege, lean land (Dec 7-8 2026: the rail fix shipped; the rest tried or not built)
+
+The owner's game (Long haul 63×200, seed 344771, Warlord): walled in with Graders, built up, then a Lance of Corvane whose
+first shot took 29 of the rival's buildings (87 → 31 in 14 minutes). From the save's history: the rival held twice the
+land but made a third less (goods made 1424 / 2445 / 3177 at 20 / 40 / 56 minutes to the player's 1568 / 3606 / 4824),
+lost 154 robots to 13, built no railway, and had a Reactor but never a Lance or a Dome.
+
+**Why no railway:** `aiRail`'s check for room under the bot limit for two trains. Its army kept it at 88 to 90 robots from
+minute 15, so the check never passed. **Shipped** (`aiRailRoom`, Warlord on Long haul only): the check is passed, and
+while the line's first two trains are still to come the Bot Foundry turns off at the limit less those trains; and a line
+whose far station is refused calls the home station's site off (a lone station had stopped every later try: Long haul 5).
+
+**The bench** (shipped, tools only): `BENCH_OPP=fortress` (the Warden turtler, and from 20 minutes a Lance site at High
+priority with Generators, fired by `aiLanceAim`); goods made, Rail Stations and trains, megastructures standing in each
+game's snaps (now also 40 and 60 minutes), Lance shots and what they took; `show` sums them.
+
+| Rival (Warlord, vs 8e98bd4 main) | 24 games: R / T / cap | score | lost per kill | goods by 20 / 40 | LH railway (games, stations / trains at 40) | sealed (12 LH): R / T / cap | score | sealed railway | fortress (12 LH): R / T / cap | score | Lance shots on it (buildings) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| main | 10 / 12 / 2 | 11 | 1.34 | 1523 / 2153 | 10 of 12, 1.6 / 2.2 | 10 / 1 / 1 | 10.5 | 8 of 12, 1.4 / 0.8 | 6 / 3 / 3 | 7.5 | 5 (110) |
+| rail room (shipped) | 10 / 12 / 2 | 11 | 1.28 | 1528 / 2145 | 10 of 12, 1.7 / 2.2 | 9 / 1 / 2 | 10 | 10 of 12, 1.8 / 1.3 | | | |
+| + Lance answer v1 | | | | | | | | | 6 / 4 / 2 | 7 | 1 (19) |
+| + Lance answer v2 | | | | | | | | | 5 / 3 / 4 | 7 | 4 (75) |
+
+(The 24 games: the change reaches only Long haul; 4 Standard games run came out identical to the second, so main's
+Standard games stand for it. The sealed and fortress runs of the rail room are with v2's Lance code, which neither
+opponent but the fortress sets off. Sealed: one game changed, Long haul 3, a win to the cap.)
+
+**Tried, not shipped** (`rival-experiments/lance-answer-v1`, `lance-answer-v2`; `AI_LANCE_STRIKE`):
+- *v1:* from the moment a foe's Lance site goes down, the Lance (site or built) first target of attacks (+30), marches
+  (−12, sites too), Missiles (+10) and the bomber (15); a Shield Dome at once as a High-priority site, no half its cost
+  needed, kept (not given back when starved); with the Dome up, nukes it has no Silo for give way to a Lance of its own,
+  with Generators. The fortress Lance fired once in 12 games (19 buildings) where main's fired 5 times (110), but the
+  Dome and its own Lance starved the Foundry (Long haul 3 lost at 29 minutes; 17, a draw on main, lost at 70).
+- *v2:* the Dome only once the foe's Lance stands or is half built, one try every 20 s and not under attack, by the
+  Command Base when no Generator has room; its own Lance with half its cost, as any rival's. 4 shots (75 buildings), score
+  7 of 12: Long haul 11 and 25 wins became draws, 17 a draw became a win. Neither helped the score; both cut the Lance's
+  harm. Worth another look: the strike priorities alone, or the Dome only once the Lance has fired.
+- *Played on from the owner's save* (minute 70.7, its Lance fired every reload by `aiLanceAim`, 20 minutes): main lost 19
+  buildings to 4 shots, v2 21: it put a Dome site up but, with 37 buildings and no Chips left, never finished it. The
+  save is past saving; the answer has to come before the first shot.
+- *Siege instead of waves, and Graders to open walls* were not built: the rival orders no Grader (the owner's call of Dec
+  6), a Ramp goes up only on its own or no-one's land, and the marches that bleed (fortress: 46 marches, 649 sent, 344
+  lost in their first 3 minutes) already price the way in (`aiRoutePrice`). *Leaner land* was not tried again: the lean
+  economy (below) added draws, and on these sets the rival's land and goods led the turtler's anyway (goods 1.35 times
+  at 20 minutes).
+
 ## The sharper Warlord: counters to the owner's sealed line, Dec 7 2026 (counters 1 and 2 shipped; the rest tried, not shipped)
 
 The owner's ask: a tough, efficient Warlord, fair, smarter, no bonuses (`MAX_BOTS` stays 90; Howitzers off for everyone;
