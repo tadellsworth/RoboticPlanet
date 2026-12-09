@@ -8464,7 +8464,15 @@ function trafficSummary() {
   let jams = 0;
   if (HEAT.jam) for (let t = 0; t < S.W * S.H; t++) if (HEAT.jam[t] > TRAFFIC_JAM && wayOwner(t) === ME) jams++;
   return `<b>Traffic map:</b> <i class="tk q"></i>quiet <i class="tk b"></i>busy <i class="tk p"></i>packed; pulsing rings mark jams (${jams} now). `
-    + `Haulers ${n.hauler[1]} of ${n.hauler[0]} busy` + (n.truck[0] ? `, Freight Trucks ${n.truck[1]} of ${n.truck[0]}` : '') + (n.tanker[0] ? `, Tankers ${n.tanker[1]} of ${n.tanker[0]}` : '') + '.';
+    + `Haulers ${n.hauler[1]} of ${n.hauler[0]} busy` + (n.truck[0] ? `, Freight Trucks ${n.truck[1]} of ${n.truck[0]}` : '') + (n.tanker[0] ? `, Tankers ${n.tanker[1]} of ${n.tanker[0]}` : '') + '. '
+    + `Colour: time lost to traffic (green none, red ${TDELAY.red} s a minute a tile); tags: your worst spots. Click a road for its fixes. ${logisticsLine()}`;
+}
+
+/** Logistics, over the last few minutes (trafficTotals): your Haulers' average trip and the road time lost to traffic. */
+function logisticsLine() {
+  const T = trafficTotals(ME);
+  if (!S.players[ME] || !S.players[ME].trf) return 'Logistics: no road traffic yet.';
+  return `Logistics: ${T.trip ? `Hauler trip ${Math.round(T.trip)} s on average, ` : ''}${Math.round(T.lost * 100)}% of road time lost to traffic (junctions, oncoming traffic, queues).`;
 }
 
 /* ------------------------------------------------------------------ sheets */
@@ -11905,6 +11913,7 @@ function goToAlert(x, y) {
   centerOn(x + 0.5, y + 0.5);
   const t = inMap(x, y) ? tIdx(x, y) : -1, b = t >= 0 && S.bAt[t] ? getE(S.bAt[t]) : null;
   if (b && !b.dead && b.owner === ME && BDEFS[b.type]) openBuildingSheet(b);
+  else if (t >= 0 && S.road[t] && wayOwner(t) === ME && !S.bAt[t]) openRoadSheet(t); // (the traffic advisor's spot: its fixes)
 }
 
 function toast(text, kind, x, y) {

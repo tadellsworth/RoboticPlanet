@@ -369,7 +369,8 @@ function ecBuild() {
   if (UI.ecTab === 'flow') {
     body.innerHTML = `<div class="ec-grid ec-grid2">
       <section class="ec-col"><div class="section-label">Supply chain <span class="label-note">thicker: more a minute · red: something waits for it · tap a good</span></div><div class="ec-flow big" id="ec-flow"></div></section>
-      <section class="ec-col"><div class="section-label">Bottlenecks <span class="label-note" id="ec-bn"></span></div><div class="ec-probs" id="ec-probs"></div></section></div>`;
+      <section class="ec-col"><div class="section-label">Bottlenecks <span class="label-note" id="ec-bn"></span></div><div class="ec-probs" id="ec-probs"></div>
+        <div class="section-label">Logistics</div><p class="hint" id="ec-logi"></p></section></div>`;
   } else {
     body.innerHTML = `<div class="ec-grid ec-grid3">
       <section class="ec-col"><div class="ec-pick" id="ec-pick">${ecGoods().map((g) => `<button type="button" data-g="${g}" title="${GOOD[g].name}" aria-label="${GOOD[g].name}"><i class="gi ${g}"></i></button>`).join('')}</div>
@@ -627,6 +628,7 @@ function refreshEconomy(now) {
     set('ec-flow', ecFlowHTML(d, null, null));
     const most = innerHeight <= 760 ? 4 : 5;
     $('ec-bn').textContent = d.probs.length ? `${d.probs.length} · tap one to go there` : '';
+    set('ec-logi', logisticsLine());
     set('ec-probs', d.probs.length ? d.probs.slice(0, most).map((p) => ecProbHTML(p)).join('') + (d.probs.length > most ? `<p class="hint ec-more" data-n="${d.probs.length - most}">and ${d.probs.length - most} more: tap a good for its own.</p>` : '')
       : '<p class="hint">None: nothing waits for a good, no maker is full or cut off, and nothing is running out.</p>');
     if (EC.fit) { EC.fit = false; ecFit(); }
