@@ -2132,6 +2132,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     and `spare` to spare; its robots going to a far garrison ride (`rideHome`), and its Workers and marches by the rules above.
   - *Containers*: the cars are outside them: riders are not cargo, and the Tank Car is pumped (no handling time, no boxes);
     the goods wagons left box and handle as before.
+- **Supplied by rail or Airship (Dec 9 2026; `byRail`, `byAir`, `onFedG` in the dispatch's unlinked check; `tools/air-supplied-test.js`, `tools/rail-forward-test.js`):** a built Rail Station on a railway with a station joined to home by road, and a Mooring Mast on an Airship-served line (`airLines`) whose far Mast is joined to home, are not `unlinked`; nor is any building in the road group of either. They also count as hubs for carrying by hand.
 - **Train upgrades ordered short of goods (Dec 7 2026, the owner's ask; sim.js "Train upgrades on order before the goods are
   there"; `tools/train-upgrade-owe-test.js`):** armor, a car or the Streamliner refit is taken with storage short of its cost.
   `trainUpBuy`: all at once when storage has it; else the order gets `owe` `{ good: n }` (the whole cost), queues in

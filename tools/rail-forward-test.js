@@ -202,10 +202,11 @@ if (want(4)) {
     const t = step(80, () => { const s = getE(S.bAt[tIdx(6, 56)]); return s && s.built; });
     const s = getE(S.bAt[tIdx(6, 56)]);
     step(3);
-    return { no, why, t, type: s && s.type, plat: s ? railPlatforms(s.x, s.y).length : 0, linked: s ? railLinked(A, s) : false, deployed: S.players[0].stats.deployed || 0, task: T.task && T.task.type, deploy: s && s.deploy };
+    return { no, why, t, type: s && s.type, plat: s ? railPlatforms(s.x, s.y).length : 0, linked: s ? railLinked(A, s) : false, deployed: S.players[0].stats.deployed || 0, task: T.task && T.task.type, deploy: s && s.deploy, unlinked: s ? !!s.unlinked : null };
   `);
   check('deploy: off its line is refused; at the end of what it laid it puts up a Rail Station straight on past the track', /isn't joined|beside/.test(r.no) && r.why === '' && r.t > 0 && r.type === 'station' && r.plat === 1, r);
   check('deploy: the station joins the line, built by the train alone (no Worker on the map)', r.linked && r.deployed === 1 && !r.deploy, r);
+  check('deploy: no road to it, but on a railway joined to home: supplied by rail, not "No road to storage"', r.unlinked === false, r);
   const sv = run(mk(), `${DEP}
     step(6, () => T.task && T.task.site); const sv = serializeGame(), mid = !!(T.task && T.task.site);
     step(8); const h1 = hashState(); deserializeGame(sv); step(8);

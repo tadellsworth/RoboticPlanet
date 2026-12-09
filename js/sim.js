@@ -2577,9 +2577,24 @@ function dispatch(p) {
   const mine = S.buildings.filter((s) => !s.dead && s.owner === p); // (those in a rival gun's reach too: no flicker)
   const homePorts = cargoShips ? mine.filter((s) => s.built && BDEFS[s.type].port && onHomeG(s)) : [];
   const bySea = (b) => b.built && BDEFS[b.type].port && homePorts.some((h) => h !== b && seaLinked(h, b));
-  const hubs = mine.filter((s) => s.built && storeAccepts(s) && !onHomeNet(s) && (s.airSupply || onHomeG(s) || bySea(s) || (BDEFS[s.type].mast && airLines().has(s.id)) || (BDEFS[s.type].magterm && magRunning(s)) || mdFed(s)));
+  // A built Rail Station on the same railway as one of p's stations joined to home by road is supplied by rail (its
+  // trains bring and take its goods): not "No road to storage", and storage for the buildings round it (the owner's
+  // forward bases by rail, Dec 9 2026).
+  const isSt = (s) => s.built && BDEFS[s.type].station && !BDEFS[s.type].terminal;
+  const homeRail = new Set();
+  for (const s of mine) if (isSt(s) && onHomeG(s)) for (const k of railComps(s)) homeRail.add(k);
+  const byRail = (s) => homeRail.size > 0 && isSt(s) && railComps(s).some((k) => homeRail.has(k));
+  // Likewise a Mooring Mast on an Airship line whose far Mast is joined to home by road (airLines: an Airship serves it):
+  // goods, Workers and Haulers come and go by Airship (the owner's ask, Dec 9 2026).
+  const byAir = (s) => s.built && BDEFS[s.type].mast && airLines().has(s.id) && ((o) => !!(o && !o.dead && o.owner === p && onHomeG(o)))(mastPartner(s));
+  // And the buildings joined by road to such a station or Mast: Haulers there carry for them (based there, or come by
+  // Troop Car or Airship).
+  const fedG = [];
+  for (const s of mine) if (byRail(s) || byAir(s)) for (const c of buildingGroups(s)) if (fedG.indexOf(c) < 0) fedG.push(c);
+  const onFedG = (b) => fedG.length > 0 && buildingGroups(b).some((c) => fedG.indexOf(c) >= 0);
+  const hubs = mine.filter((s) => s.built && storeAccepts(s) && !onHomeNet(s) && (s.airSupply || onHomeG(s) || bySea(s) || byRail(s) || byAir(s) || onFedG(s) || (BDEFS[s.type].mast && airLines().has(s.id)) || (BDEFS[s.type].magterm && magRunning(s)) || mdFed(s)));
   for (const b of blds) {
-    b.unlinked = !P.noHaulers && needsRoad(b) && !onHomeG(b) && !b.airSupply && !convLinked(b) && !bySea(b) && !(BDEFS[b.type].magterm && magPartner(b)) && !mdLinks(b).length &&
+    b.unlinked = !P.noHaulers && needsRoad(b) && !onHomeG(b) && !b.airSupply && !convLinked(b) && !bySea(b) && !byRail(b) && !byAir(b) && !onFedG(b) && !(BDEFS[b.type].magterm && magPartner(b)) && !mdLinks(b).length &&
       !hubs.some((s) => s !== b && footLinked(s, b));
     // Earthworks no Hauler can reach: their Stone comes straight from storage instead, as it comes in (a Wall's way).
     if (b.unlinked && b.tf && !b.built && !b.fromStore && !sumValues(b.inc)) { b.fromStore = true; b.unlinked = false; queuePlan('b', b.id, p); }
