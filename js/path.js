@@ -83,7 +83,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const roadOnly = !!(opts && opts.roadOnly), offMul = (opts && opts.offMul) || 1, lane = (opts && opts.lane) || 0;
   const who = opts ? opts.who : undefined, breach = !!(opts && opts.breach);
   const ferryOk = who !== undefined && !(opts && opts.noFerry) && navalOk();
-  const airOk = who !== undefined && !(opts && opts.noAir) && airLines().size > 0; // (Workers and Warbots ride Airship lines)
+  const airOk = who !== undefined && !(opts && opts.noAir) && airLines().size > 0; // (Workers, Haulers and Warbots ride Airship lines)
   const lineTile = (t) => (ferryOk && ferryLink(t) >= 0) || (airOk && airLink(t) >= 0); // a Port or Mast where a ride starts
   const guns = avoidFor !== undefined && avoidFor >= 0 && typeof dangerMap === 'function' && S.players[avoidFor] ? dangerMap(avoidFor) : null;
   const rad = (opts && opts.rad) || (avoidFor !== undefined && avoidFor >= 0) ? (S.rads && S.rads.length && typeof radMap === 'function' ? radMap() : null) : null; // (radiation: robots that don't fight, and a rival's army, go round)
@@ -173,7 +173,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         if (!breach || dir[2] > 1 || !breachable(nt, who)) continue;
         wall = BREACH_COST + Math.max(0, getE(S.bAt[nt]).armor) * BREACH_PER_ARMOR;
       }
-      if (roadOnly && (dir[2] > 1 || (!roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0)))) continue;
+      if (roadOnly && (dir[2] > 1 || (!roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)))) continue;
       // An Express lane: a bot barred from it may only step onto it across its direction (crossing it), never along.
       if (!lane && nt !== goal && S.road[nt] >= 2 && S.pave[nt] === 3 && dir[0] * ROAD_DIRS[S.road[nt]][0] + dir[1] * ROAD_DIRS[S.road[nt]][1] !== 0) continue;
       if (dir[2] > 1) {

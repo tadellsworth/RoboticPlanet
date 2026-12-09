@@ -213,7 +213,7 @@ const BOTS = {
     desc: 'A sleek freight pod on a Maglev line: 16 goods a trip, several kinds at once, at three times a Freight Train\'s top speed. It runs the line by itself, both ways, loading what the far Terminal needs and bringing its spare goods home, and dwells at each end to load. Goods only: no riders. It needs power: with a Generator within 4 tiles of each Terminal it flies; without (or in a solar flare) it crawls at a Worker\'s pace. Order it at a Maglev Terminal (4 Alloy, 2 Chips; four to a line). A pod on a span whose pylon is shot down is lost with its load.' },
   // The Airship (see AIRSHIP): built in an Airfield's hangar, it lives on a line between two Mooring Masts, not at the Airfield.
   airship: { name: 'Airship', plural: 'Airships', speed: WORKER_SPEED * 1.875, hp: 40, air: true, airship: true, carry: 24, seats: 6, parts: 9, accel: 0.35, brake: 0.45,
-    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), and six Workers or Warbots who ride it like a ferry. Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
+    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), up to 10 of it Fuel and Crude (a small tank), and six Workers or Warbots who ride it like a ferry (a Hauler takes two seats). Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
   // Spacecraft (space maps only: The Ring and Orbital platforms, spaceMap; see SPACE): built at a Launch Pad and based there,
   // they lift off straight up, fly straight over the void and come straight down on any flat, free ground. No runway.
   shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
@@ -930,9 +930,12 @@ const AIRFIELD_HOLDS = { cargoplane: 1, bomber: 2 }; // planes of each type an A
  * aboard it waits `boardWait` s for more; moored, it stays at least `dwell` s (unloading, loading). Fuel: its tank
  * (0-100) drains `burn` a second in the air; one Fuel puts back PLANE_FILL.airship of it; each Mast of a line with an
  * Airship keeps `mastFuel` Fuel, which Tankers or a pipeline bring. Masts stand at least `minDist` tiles apart.
+ * Liquids: a trip carries at most `tank` Fuel and Crude in all (a small tank beside the hold), so a far base's Generators,
+ * Fuel Stations and Factories are kept in Fuel from the home Mast's spare (beyond its own `mastFuel`). Riders: a Hauler
+ * takes two of the six seats (as on a Troop Car); Freight Trucks and Tankers don't fit.
  */
 const AIRSHIP = { perLine: 2, climb: 5, turn: 0.55, settle: 3.5, fill: 0.5, wait: 75, least: 4, dwell: 4, boardWait: 6, routeCost: 1.3, routeBoard: 10,
-  burn: 0.9, mastFuel: 8, minDist: 8,
+  burn: 0.9, mastFuel: 8, minDist: 8, tank: 10,
   nose: 1.09, // (tiles from a moored Airship's middle to the tip of its mooring cone, as the game draws it: see drawAirship)
   lift: 0.75 }; // (tiles up the screen from a Mast's tile to its mooring cup: [0.5, 0.08] of its B3D art. A moored Airship hangs there.)
 /**
@@ -2350,7 +2353,7 @@ const BDEFS = {
   },
   mast: {
     name: 'Mooring Mast', short: 'Mast',
-    desc: 'An armoured mooring mast for Airships, with a loading bay at its foot. Build two and link them (its panel: Link, then tap the other) to make an Airship line straight across anything: water, cliffs, rock. The far Mast stocks itself with what the buildings round it need and sends their spare goods home; the Mast nearer your Command Base keeps the line fed. Haulers bring the goods and take away what arrives, like at a Rail Station, and Tankers bring the Fuel it keeps for its Airships. Order Airships in an Airfield\'s hangar: with one line they go to it by themselves. Workers and Warbots ride the line too.',
+    desc: 'An armoured mooring mast for Airships, with a loading bay at its foot. Build two and link them (its panel: Link, then tap the other) to make an Airship line straight across anything: water, cliffs, rock. The far Mast stocks itself with what the buildings round it need and sends their spare goods home; the Mast nearer your Command Base keeps the line fed. Haulers bring the goods and take away what arrives, like at a Rail Station, and Tankers bring the Fuel it keeps for its Airships. Order Airships in an Airfield\'s hangar: with one line they go to it by themselves. Workers, Warbots and Haulers ride the line too, and Workers and Haulers can be based at a far Mast.',
     cost: { cement: 6, alloy: 3 }, store: true, mast: true, armor: 12, buildTime: 12,
   },
   station: {
@@ -3176,7 +3179,7 @@ function modOn(k) { const m = S && S.settings && S.settings.mods; return Array.i
 
 const MIN_FREE_WORKERS = 2;   // workers always kept free for building
 /** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew), or a Rail Station (one: the owner's ask, Dec 7 2026, stations as depots along a line). */
-function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || !!BDEFS[b.type].port); }
+function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || b.type === 'mast' || b.type === 'dropost' || !!BDEFS[b.type].port); } // (a Mooring Mast or Drop Outpost too: a far base's own Workers, who go out by Airship)
 /** How many Workers building b can keep based at it: DEPOT_CREW.most, a Rail Station DEPOT_CREW.station. */
 function crewMost(b) { return b && b.type === 'station' ? DEPOT_CREW.station : DEPOT_CREW.most; }
 // A Depot's "Keep N Workers here" (b.keepWk, ORDERS.keepWk; see crewDepots in sim.js): based Workers take jobs on foot
@@ -3192,7 +3195,7 @@ const HAUL_BASE = { reach: 12, most: 4, vans: 2, vanReach: 20 };
 /** The building field that keeps bots of `type` based at it (crewDepots in sim.js): a Worker's keepWk, a Hauler's keepHl, ... */
 const BASE_KEEP = { worker: 'keepWk', hauler: 'keepHl', truck: 'keepTk', tanker: 'keepTn' };
 /** Can building b keep Haulers based at it ("Haulers based here", ORDERS.keepHl): a Depot or a Rail Station. */
-function haulHome(b) { return !!b && (b.type === 'depot' || b.type === 'station'); }
+function haulHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || b.type === 'mast'); } // (a Mooring Mast too: its Haulers ride the Airship out)
 // A building's worker that can't work (out of what it works with, its store full) with nothing on the way to change
 // that, for STALL_FREE seconds, is sent off to a job that is waiting for a worker (see benchStalled).
 const STALL_FREE = 25;

@@ -8989,7 +8989,7 @@ function refreshDepotHaul(b) {
   const bits = [work && `${work} carrying`, here && `${here} free here`, charge && `${charge} charging`, ride && `${ride} riding out by train`, out && `${out} on the way`].filter(Boolean);
   $('sh-hl-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b, HAUL_BASE.reach), nm = BDEFS[b.type].name;
-  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
+  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car or Airship when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
     : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Hauler whose roads reach here (or that can ride a Troop Car out) goes. ` : '') +
       (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run flat. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
 }

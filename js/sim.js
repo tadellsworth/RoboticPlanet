@@ -1062,7 +1062,7 @@ function railPlan(p) {
   const fars = sts.filter((s) => served.has(s.home) && !s.autoOff && !(s.home === s.id && !farApart(s, hub)));
   for (const d of deps) if (!d.autoOff && d.smode !== 'empty' && farApart(d, hub) && reachable(d) && truckLinked(d, hub) && roadTrainFor(p, d)) fars.push(d);
   if (fars.length) {
-    const blds = S.buildings.filter((c) => !c.dead && c.owner === p && !BDEFS[c.type].store && !BDEFS[c.type].barrier && !storeFunded(c));
+    const blds = S.buildings.filter((c) => !c.dead && c.owner === p && (!BDEFS[c.type].store || c.type === 'dropost') && !BDEFS[c.type].barrier && !storeFunded(c)); // (a Drop Outpost too: the Fuel for its charger, Ammo for its warbots)
     // Each building goes to the nearest far store that can serve it: within STATION_REACH, nearer to it than
     // to the Command Base by STATION_NEARER, and touching it or joined to it by road.
     for (const c of blds) {
@@ -1608,7 +1608,7 @@ function haulerStranded(u) {
  */
 function routeOpts(u) {
   const bt = BOTS[u.type];
-  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers and Warbots, no vehicles; lane: Express lanes, see laneSpeed)
+  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers and Warbots, no bigger vehicles; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u)) o.roadOnly = true;
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
@@ -2563,6 +2563,15 @@ function dispatch(p) {
   const zoneAt = (x, y) => S.zone[tIdx(Math.floor(x), Math.floor(y))];
   const footLinked = (a, b) => dist2(a.x, a.y, b.x, b.y) <= FOOT_CARRY * FOOT_CARRY && !onHomeNet(a) && !onHomeNet(b) && zoneAt(a.x, a.y) === zoneAt(b.x, b.y);
   const linked = (a, b) => P.noHaulers || roadLinked(a, b) || footLinked(a, b);
+  // A far Mooring Mast on an Airship line with no Worker out there (none within FOOT_CARRY, none on its way to it): a
+  // Worker from anywhere on its ground carries its goods by hand (it rides out, and stays to work out there).
+  const handsAt = new Map();
+  const handless = (s) => {
+    if (!BDEFS[s.type].mast || !farStation(s) || !airLines().has(s.id)) return false;
+    let v = handsAt.get(s.id);
+    if (v === undefined) { v = !S.bots.some((w) => !w.dead && w.owner === p && w.type === 'worker' && (dist2(w.x, w.y, s.x, s.y) <= FOOT_CARRY * FOOT_CARRY || (w.task && w.task.src === s.id))); handsAt.set(s.id, v); }
+    return v;
+  };
   // "No road to storage": a building Haulers can't get to from home, by road or by road and a working ferry line,
   // that isn't supplied by air or a Rail Station's conveyor, or near storage that is (off the road network Workers
   // carry goods from it by hand, FOOT_CARRY). A Port on the same water as one joined to home is supplied by sea,
@@ -2740,7 +2749,7 @@ function dispatch(p) {
         else if (role === 'sea') continue;
         else if (bt.tanker) { if (!tank || role === 'rail') continue; }
         else if (liq && (tank || role !== 'haul')) continue;
-        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && !onHomeNet(src) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY)))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
+        else if (!(bt.haul || (bt.build && (P.noHaulers || (src && !onHomeNet(src) && zoneAt(u.x, u.y) === zoneAt(src.x, src.y) && (dist2(u.x, u.y, src.x, src.y) <= FOOT_CARRY * FOOT_CARRY || handless(src)))))) || (bt.rail ? 'rail' : bt.train ? 'train' : bt.truck ? 'truck' : 'haul') !== role) continue;
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
@@ -3147,7 +3156,8 @@ function dispatch(p) {
       if (!idle.length) break;
       if (r.n <= 0) continue;
       if (!reachable(r.b)) { r.n = 0; continue; }
-      const sup = r.keep ? keepSupply : r.g === 'ammo' && ammoHeld(r.b, 'ammo') ? ammoSpare : freeSupply; // (never what an Airfield holds for its planes: planeHeld)
+      // (A Drop Outpost a far Mooring Mast serves, railPlan: the Mast keeps its Fuel for it, so that is its, beyond the Mast's own Airships' Fuel.)
+      const sup = r.keep ? (r.b.railBy ? (s, g) => (s.id === r.b.railBy ? Math.max(keepSupply(s, g), supplyOf(s, g) - planeHeld(s, g)) : keepSupply(s, g)) : keepSupply) : r.g === 'ammo' && ammoHeld(r.b, 'ammo') ? ammoSpare : freeSupply; // (never what an Airfield holds for its planes: planeHeld)
       // Storage touching a Rail Station: its conveyor swaps the goods across (see stationStep).
       if (r.keep && (BDEFS[r.b.type].station || BDEFS[r.b.type].magterm) && stationLinks(r.b).some((l) => l.store && keepSupply(l.c, r.g) >= 1)) { r.n = 0; continue; }
       // A factory touching a Rail Station with the good: the station's conveyor hands it over.
@@ -4786,6 +4796,7 @@ function crewTo(p, b, type, n, us, free) {
  * (goHome asks again while it waits).
  */
 function haulerOut(u, b, dry) {
+  if (u.type === 'hauler' && !u.trr && airHaulOut(u, b, dry)) return true; // (or by Airship)
   if (!troopTrains(u.owner).length || !trainRider(u) || u.trr) return false;
   if (dry) {
     const sts = S.buildings.filter((s) => !s.dead && s.owner === u.owner && s.built && BDEFS[s.type].station && !BDEFS[s.type].terminal);
@@ -4795,6 +4806,23 @@ function haulerOut(u, b, dry) {
   u.task = { type: 'home', bld: b.id }; u.path = null;
   if (railRideOffer(u.owner, [u], b.x, b.y, 0, 1)) return true;
   u.task = null;
+  return false;
+}
+/**
+ * Hauler u, based at b on ground its roads don't reach, with an Airship line from a Mast its roads reach to one whose
+ * roads reach b (b itself, say): it drives to the Mast and rides out (its route takes the line: findPath), two seats.
+ * `dry`: could it? Else: set off now.
+ */
+function airHaulOut(u, b, dry) {
+  if (u.ferryWait || !airLines().size) return false;
+  for (const [A0, B0] of mastLines(u.owner)) for (const [A, B] of [[A0, B0], [B0, A0]]) {
+    if (!airLines().has(A.id) || !(B === b || roadLinked(B, b)) || !botLinked(u, A)) continue;
+    if (dry) return true;
+    if (u.inside) exitBuilding(u);
+    if (!goTo(u, b.x, b.y)) return false;
+    u.task = { type: 'home', bld: b.id };
+    return true;
+  }
   return false;
 }
 /** Hauler u setting off for its base or an empty run's pickup far off: by train, if one with a Troop Car makes that clearly quicker. */
@@ -25437,14 +25465,16 @@ function setShipLine(owner, u, b) {
 function shipLoad(u, A, B) {
   const cap = BOTS[u.type].carry, goods = {}, L = getE(S.players[u.owner].lander);
   const dh = (s) => (L ? dist2(s.x, s.y, L.x, L.y) : 0), lend = BDEFS[A.type].magterm ? B.home === A.id : dh(A) < dh(B);
-  const has = (g) => Math.floor(lend && (g !== 'fuel' || BDEFS[A.type].magterm) ? supplyOf(A, g) : keepSupply(A, g)) - (goods[g] || 0); // (never the Fuel A keeps for its own Airships; a Maglev Terminal keeps none for itself)
+  const mast = !!BDEFS[A.type].mast, tank = mast ? AIRSHIP.tank : Infinity; // (an Airship's Fuel and Crude: AIRSHIP.tank a trip)
+  const has = (g) => Math.floor(lend && (g !== 'fuel' || !mast) ? supplyOf(A, g) : lend ? Math.max(keepSupply(A, g), supplyOf(A, g) - AIRSHIP.mastFuel) : keepSupply(A, g)) - (goods[g] || 0); // (never the Fuel A keeps for its own Airships; a Maglev Terminal keeps none for itself)
   const k = keepOf(B) || {};
-  let total = 0, low = false;
+  let total = 0, low = false, liq = 0;
   for (const [g, n, keep] of needsOf(B)) {
     if (!keep || n < 1 || goods[g] || total >= cap) continue; // (Fuel and Crude fly too, the owner's call: a far oil field can ship its Crude home)
-    const m = Math.min(Math.floor(n), has(g), cap - total);
+    const m = Math.min(Math.floor(n), has(g), cap - total, isLiquid(g) ? tank - liq : Infinity);
     if (m < 1) continue;
     goods[g] = m; total += m;
+    if (isLiquid(g)) liq += m;
     if (supplyOf(B, g) + (B.inc[g] || 0) < (k[g] || 0) / 3) low = true;
   }
   if (farStation(A) && A.home === B.id && total < cap) {
@@ -25452,8 +25482,8 @@ function shipLoad(u, A, B) {
       const back = total < cap ? spareForHome(A, B, cap - total, liquid, false) : {};
       for (const g in back) {
         if (g === 'fuel') continue; // (never the Fuel A keeps for its own Airships)
-        const m = Math.min(back[g], Math.floor(keepSupply(A, g)) - EXPORT_RESERVE - (goods[g] || 0), cap - total);
-        if (m >= 1) { goods[g] = (goods[g] || 0) + m; total += m; }
+        const m = Math.min(back[g], Math.floor(keepSupply(A, g)) - EXPORT_RESERVE - (goods[g] || 0), cap - total, isLiquid(g) ? tank - liq : Infinity);
+        if (m >= 1) { goods[g] = (goods[g] || 0) + m; total += m; if (isLiquid(g)) liq += m; }
       }
     }
   }
@@ -25587,14 +25617,14 @@ function shipAtMast(u, m, dt) {
     return;
   }
   // Riders waiting here for the other end come aboard.
-  let seats = BOTS[u.type].seats - ferryAboard(u).length;
+  let seats = BOTS[u.type].seats - trideSeats(ferryAboard(u)); // (a Hauler takes two seats: trideSeat)
   for (const v of S.bots) {
     if (seats <= 0) break;
     const w = v.ferryWait;
-    if (v.dead || !w || !w.air || w.ferry || w.at !== m.id || w.to !== other.id) continue;
+    if (v.dead || !w || !w.air || w.ferry || w.at !== m.id || w.to !== other.id || trideSeat(v) > seats) continue;
     w.ferry = u.id;
     (u.aboard = u.aboard || []).push(v.id);
-    seats--;
+    seats -= trideSeat(v);
     if (!u.boardT) u.boardT = S.time;
   }
   if (S.time - (u.atT ?? -99) < AIRSHIP.dwell) return; // (unloading and loading)
@@ -27496,7 +27526,7 @@ function mdPlan(p) {
   for (const b of ends) { b.auto = null; b.mdFar = mdIsFar(b) ? 1 : 0; if (b.mdFar && mdFed(b)) fars.push(b); } // (a far end stocks only by canister: a far Driver whose line is one way, to a Catcher at home, doesn't)
   if (fars.length && hub && !hub.dead && hub.owner === p) {
     // Each building goes to the nearest far end that can serve it (see railPlan).
-    const blds = S.buildings.filter((c) => !c.dead && c.owner === p && !BDEFS[c.type].store && !BDEFS[c.type].barrier && !storeFunded(c));
+    const blds = S.buildings.filter((c) => !c.dead && c.owner === p && (!BDEFS[c.type].store || c.type === 'dropost') && !BDEFS[c.type].barrier && !storeFunded(c)); // (a Drop Outpost too: the Fuel for its charger, Ammo for its warbots)
     const by = new Map();
     for (const c of blds) {
       let best = null, bd = Infinity;

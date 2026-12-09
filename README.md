@@ -2424,6 +2424,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   riders waiting at the other Mast, unless another of the line's Airships is there or on its way. Goods in the air count
   in the Mast's `inc` (`u.cargo`, `u.cargoTo`) and are lost if it is (`shipLost`). Off the roads, a building's output is
   carried by hand to a Mast on a line close by (`storeFor`).
+  **A far base by air (Dec 9 2026, `tools/air-base-test.js`):** a trip carries at most `AIRSHIP.tank` (10) Fuel and Crude
+  in all; the home Mast sends Fuel beyond its own `mastFuel` (so a far Generator, Fuel Station or Missile Factory stays
+  fuelled), and a Drop Outpost by a far Mast counts among the buildings it serves (`railPlan`: its charger's Fuel, its
+  Ammo), the Mast handing over what it keeps for it (the dispatch's `sup` for a `railBy` keep). Haulers ride lines too
+  (`routeOpts`, and path.js lets a road-only route step onto a Mast that starts a line), two of the six seats each
+  (`trideSeat`); one based at a Mast or Depot its roads don't reach rides out (`airHaulOut`, from `haulerOut`). A Mooring
+  Mast is a home for based Workers and Haulers (`crewHome`, `haulHome`), a Drop Outpost for Workers; they go out by air
+  (their routes take the line). With no Worker within `FOOT_CARRY` of a far Mast on a line, any Worker on its ground may
+  take its carry-by-hand jobs (`handless` in the dispatch): it rides out and stays. Freight Trucks and Tankers never fly.
+  The Cargo Plane's reach (68 tiles from its Airfield, out and back on a tank) bounds where the Outpost can go.
   **Riders**: Workers and Warbots take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
   `routeCost` × the straight distance plus `routeBoard` tiles; `computeZones` joins their areas; `routeOpts.noAir` keeps
   Haulers and vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats; it waits `boardWait` s for
