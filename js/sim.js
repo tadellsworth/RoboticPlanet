@@ -1760,6 +1760,8 @@ function countTraffic() {
     if (!(S.heat && S.heat.length === N)) S.heat = new Float32Array(N);
     HEAT.flow = S.heat; HEAT.jam = new Float32Array(N); HEAT.n = N; HEAT.of = S;
   }
+  if (!(S.tdel && S.tdel.length === N * 4)) S.tdel = new Uint32Array(N * 4); // (a save from before: no delay yet)
+  if (S.tick % 30 === 0) trafficCostFade();
   if (S.tick % 30 === 0) for (let t = 0; t < N; t++) if (HEAT.flow[t]) { HEAT.flow[t] *= HEAT_FADE; HEAT.jam[t] *= HEAT_FADE; if (HEAT.flow[t] < 0.01) HEAT.flow[t] = HEAT.jam[t] = 0; }
   for (const u of S.bots) {
     if (u.dead || u.inside || !u.path) continue;
@@ -1776,6 +1778,86 @@ function countTraffic() {
     head[t] = TRAFFIC.bots.length;
     TRAFFIC.bots.push(u);
   }
+}
+
+/*
+ * What traffic costs (TDELAY): moveAlong calls trafficCost for each road robot each tick with how far it went (step)
+ * against how far it would have gone in free flow (ideal: no junction crawl, no oncoming traffic, no waiting), and
+ * why. The time lost goes on the tile it was lost on (a wait to cross on the junction it waits for) as whole
+ * milliseconds in S.tdel, and on its colony's totals P.trf = [ms on the road, ms lost, Hauler trips × 1000, ms of
+ * those trips], all fading alike (trafficCostFade). Simulation state: kept with a save and in hashState (S.tdelSum).
+ */
+function trafficCost(u, here, nx, ideal, step, jf, tf, why, dt) {
+  if (u.owner < 0 || !(ideal > 0)) return;
+  const P = S.players[u.owner];
+  if (!P) return;
+  const T = P.trf || (P.trf = [0, 0, 0, 0]), ms = dt * 1000;
+  T[0] += Math.round(ms);
+  if (!why && jf >= 1 && tf >= 1) return;
+  const f = step >= ideal ? 0 : 1 - step / ideal, lost = Math.round(f * ms);
+  if (!lost) return;
+  T[1] += lost;
+  const D = S.tdel;
+  if (why && f > 0.8) { // standing (or nearly): waiting to cross at junction nx, or queued here
+    if (why === 1) { D[nx * 4] += lost; D[nx * 4 + 2] += lost; } else D[here * 4] += lost;
+    return;
+  }
+  const crawl = Math.min(lost, Math.round((1 - jf) * ms)), onc = Math.min(lost - crawl, Math.round(jf * (1 - tf) * ms));
+  D[here * 4] += lost; D[here * 4 + 1] += crawl; D[here * 4 + 3] += onc;
+}
+/** Once a second: every delay and colony total fades by 1/TDELAY.fade (rounded up, so it reaches 0); S.tdelSum adds them up for hashState; every TDELAY.scan seconds the advisor looks. */
+function trafficCostFade() {
+  const D = S.tdel, F = TDELAY.fade;
+  let sum = 0;
+  const advise = S.tick % (30 * TDELAY.scan) === 0, worst = advise ? S.players.map(() => -1) : null, wv = advise ? S.players.map(() => 0) : null;
+  for (let k = 0; k < D.length; k += 4) {
+    const v = D[k];
+    if (!v) continue;
+    if (advise) { const o = wayOwner(k >> 2); if (o >= 0 && worst[o] !== undefined && v > wv[o]) { wv[o] = v; worst[o] = k >> 2; } }
+    D[k] = v - Math.ceil(v / F);
+    for (let c = 1; c < 4; c++) if (D[k + c]) D[k + c] = D[k] ? D[k + c] - Math.ceil(D[k + c] / F) : 0;
+    sum = (sum + D[k]) | 0;
+  }
+  S.tdelSum = sum;
+  for (const P of S.players) if (P.trf) for (let c = 0; c < 4; c++) P.trf[c] -= Math.ceil(P.trf[c] / F);
+  if (advise) S.players.forEach((P, p) => { if (worst[p] >= 0) trafficAdvise(p, worst[p]); });
+}
+/** Seconds a minute lost on tile t (part c of TDELAY's four: 0 all, 1 junction crawl, 2 junction waits, 3 oncoming), from S.tdel. */
+function tdelRate(t, c) { return S.tdel && S.tdel.length > t * 4 ? S.tdel[t * 4 + (c || 0)] * 60 / (TDELAY.fade * 1000) : 0; }
+/** Seconds a minute lost at the spot round road tile t: it and the road tiles beside it (diagonals too), part c. */
+function tdelSpot(t, c) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  let n = 0;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)]) n += tdelRate(tIdx(i + di, j + dj), c);
+  return n;
+}
+/** A colony's share of road time lost to traffic (0..1) and its Haulers' average trip in seconds (0: none yet). */
+function trafficTotals(p) {
+  const T = S.players[p] && S.players[p].trf;
+  return T ? { lost: T[0] ? T[1] / T[0] : 0, trip: T[2] >= 500 ? T[3] / T[2] : 0 } : { lost: 0, trip: 0 };
+}
+/** What stands by tile t: 'The junction by your Smelter', 'The road by your Depot', or without a building near. */
+function trafficPlace(p, t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  let best = null, bd = 49;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== p || !BDEFS[b.type]) continue;
+    const d = (b.x - i) * (b.x - i) + (b.y - j) * (b.y - j);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return `The ${isJunction(t) ? 'junction' : 'road'}${best ? ` by your ${BDEFS[best.type].name}` : ` at ${i}, ${j}`}`;
+}
+/**
+ * The traffic advisor: the worst spot of a colony's roads (round its worst tile t), when it costs TDELAY.advise
+ * seconds a minute or more, gets a message, at most once every TDELAY.every seconds (P.tAdv: when it last spoke).
+ */
+function trafficAdvise(p, t) {
+  const P = S.players[p];
+  if (P.ai || P.out || (P.tAdv !== undefined && S.time - P.tAdv < TDELAY.every)) return;
+  const n = Math.round(tdelSpot(t));
+  if (n < TDELAY.advise) return;
+  P.tAdv = S.time;
+  postMsg(p, `${trafficPlace(p, t)} costs your robots ${n} s of driving a minute. Click to see it and the fixes (a light, an overpass, one-way, asphalt).`, t % S.W, (t / S.W) | 0, 'warn');
 }
 
 /* ------------------------------------------------------------------ traffic lights */
@@ -2206,7 +2288,7 @@ function moveAlong(u, dt) {
       return false;
     }
   }
-  let speed = bt.speed;
+  let speed = bt.speed, tjF = 1, jcF = 1, why = 0; // (free-flow factors and what held it up: trafficCost)
   const r = S.road[here] || (S.bAt[here] && passTile(here) ? 1 : 0); // driving through an Outpost counts as road
   if (r) {
     const next = u.path[u.pi];
@@ -2216,9 +2298,10 @@ function moveAlong(u, dt) {
     const through = !deck && !S.road[here]; // an Outpost or Gate: as good as the best road into it (throughPave)
     const pv = deck ? 2 : through ? throughPave(here) : S.pave[here];
     const wear = deck || through ? 0 : S.wear[here];
-    speed *= wrong ? ONEWAY_WRONG : (pv === 3 ? expressSpeed(bt, wear) : pv === 2 ? asphaltSpeed(wear) : PAVE[pv || 1].speed) / (1 + trafficJam(u, here, next)); // (an Express lane: its own speed for trucks, see expressSpeed)
+    if (!wrong) tjF = 1 / (1 + trafficJam(u, here, next));
+    speed *= wrong ? ONEWAY_WRONG : (pv === 3 ? expressSpeed(bt, wear) : pv === 2 ? asphaltSpeed(wear) : PAVE[pv || 1].speed) * tjF; // (an Express lane: its own speed for trucks, see expressSpeed)
     if (bt.truck && pv < 2 && !bt.troop) speed *= bt.train ? TRAIN_ROAD : TRUCK_ROAD; // heavy: only asphalt lets it run flat out (a Troop Carrier is light)
-    if (isJunction(here) && !S.lights[here] && !S.over[here]) speed *= JUNCTION_SLOW; // crossing carefully
+    if (isJunction(here) && !S.lights[here] && !S.over[here]) { speed *= JUNCTION_SLOW; jcF = JUNCTION_SLOW; } // crossing carefully
   } else {
     if (S.ramp[here]) speed *= SLOPE_SPEED; else if (S.res[here]) speed *= 0.75;
     if (liftWreckAt(here)) speed *= LIFT.slow; // (climbing over a fallen Lift's cable)
@@ -2251,7 +2334,7 @@ function moveAlong(u, dt) {
       if (u.crossT > 4) { u.crossUntil = S.time + 1; u.crossT = 0; } // never wait forever
     }
     if (!stop) u.crossT = 0;
-    if (stop) lim = Math.min(lim, toEdge);
+    if (stop) { lim = Math.min(lim, toEdge); why = 1; }
   }
   // A level crossing (or any track): wait short of the track while it shows red (a train on it or coming: railRed),
   // across every line of a double track at once. Already on the track, it carries on off it.
@@ -2277,6 +2360,7 @@ function moveAlong(u, dt) {
     const room = queueRoom(u);
     if (room < want) {
       if (room < want * 0.25) {
+        if (!why) why = 2;
         u.queueT = (u.queueT || 0) + dt;
         if (u.queueT > QUEUE_PATIENCE) { u.squeezeUntil = S.time + 1.5; u.queueT = 0; } // jammed solid: squeeze past
       }
@@ -2293,6 +2377,7 @@ function moveAlong(u, dt) {
   if (u.pi >= u.path.length) { u.path = null; u.vel = 0; u.drive = 0; return true; }
   let step = driveSpeed(u, bt, vmax, lim, dt) * dt;
   if (step > lim) step = lim;
+  if (r && S.road[here] && !soldier && !bt.rail && S.tdel) trafficCost(u, here, nx, want / (tjF * jcF), step, jcF, tjF, why, dt);
   u.odo = ((u.odo || 0) + step) % 1000; // distance driven: turns the wheels in drive animations
   u.moved = step > 0 ? 1 : 0;
   while (step > 0 && u.pi < u.path.length) {
@@ -4230,7 +4315,7 @@ function assignHaul(u, src, dst, g, n, extra) {
   const boxed = boxVeh(u) && !isLiquid(g) && yardOn(src), slots = boxed ? boxSlots(u) : 0, cap = boxed ? slots * CONTAINER.box : botCarry(u);
   n = Math.min(Math.floor(n || 1), boxed ? cap : carryOf(u, g), Math.floor((src.stock[g] || 0) - (src.res[g] || 0)), Math.floor(tankRoom(dst)), Math.floor(capRoom(dst, g))); // (never past a store's cap: Hold at most)
   if (n < 1 || !haulGoPickup(u, src, dst)) return false;
-  u.task = { type: 'haul', src: src.id, dst: dst.id, good: g, phase: 'toSrc', n };
+  u.task = { type: 'haul', src: src.id, dst: dst.id, good: g, phase: 'toSrc', n, t0: S.time }; // (t0: when the trip began, for trafficCost's trip times)
   if (boxed) u.task.box = 1;
   bump(src.res, g, n);
   bump(dst.inc, g, n);
@@ -4992,6 +5077,7 @@ function doHaul(u, t, dt) {
   delete u.bx;
   bump(dst.inc, t.good, -(t.n || 1));
   bump(dst.stock, t.good, t.n || 1);
+  if (t.t0 !== undefined && u.type === 'hauler' && u.owner >= 0 && S.players[u.owner]) { const T = S.players[u.owner].trf || (S.players[u.owner].trf = [0, 0, 0, 0]); T[2] += 1000; T[3] += Math.round((S.time - t.t0) * 1000); } // (a Hauler's trip, pickup to drop: trafficTotals)
   if (dst.shyN) dst.shyN = 0; // (a trip got there: see SHY_ROAD)
   if (S.mission?.id === 'arterial' && u.owner === 0 && u.type === 'truck' && dst.id === S.mission.arterialDepot &&
     t.arterialTiles >= EXPRESS.minLen - 1) S.mission.arterialRuns++;
@@ -27242,6 +27328,7 @@ function hashState() {
   for (const g of S.agroups || []) if (g.walk || g.rideT) { int(g.id); int(g.walk || 0); num(g.rideT || 0); }
   for (const R of S.trides || []) { int(-89); int(R.id); int(R.owner); int(R.g); int(R.tr); int(R.a); int(R.b); str(R.ph); int(R.tx); int(R.ty); num(R.t0); num(R.tl || 0); num(R.est); for (const id of R.us) int(id); } // (Troop Car rides: TRAIN_CARS)
   for (const P of S.players) if (P.tcT) { int(P.id); num(P.tcT); }
+  if (S.tdelSum !== undefined) { int(-97); int(S.tdelSum); for (const P of S.players) if (P.trf) { int(P.id); for (const v of P.trf) int(v); num(P.tAdv); } } // (what traffic costs: trafficCost)
   for (const P of S.players) if (P.trWould || P.trWouldT || P.carT) { int(-90); int(P.id); int(P.trWould || 0); num(P.trWouldT || 0); num(P.carT || 0); }
   for (const P of S.players) if (P.rampLost && P.rampLost.length) { int(-93); int(P.id); for (const r of P.rampLost) { int(r.t); num(r.after); num(r.until); } } // (a rival's Ramps to build again: aiRampMend)
   for (const P of S.players) if (P.unramp) { int(-94); int(P.id); int(P.unramp.id); int(P.unramp.t); int(P.unramp.rid || 0); num(P.unramp.at); } // (a rival's Break Ramp sortie: aiRampBreak)

@@ -123,6 +123,15 @@ const PACE_MAX = 45, PACE_MIN = 2;
 /** Traffic map: bot-seconds a minute on a road tile that show as packed (red), and seconds a minute of standing still that mark a jam. */
 const TRAFFIC_BUSY = 25;
 const TRAFFIC_JAM = 6;
+/*
+ * Traffic delay (S.tdel, see trafficCost in sim.js): for every road tile, the driving time road robots lose there to
+ * traffic (crawling over an unlit junction, oncoming traffic, waiting to cross, queuing), in milliseconds, fading
+ * with a time constant of `fade` seconds; per tile four numbers: [all, junction crawl, junction waits, oncoming].
+ * A spot (a tile and the road tiles round it) costing `advise` s a minute or more gets the traffic advisor's word, at
+ * most once every `every` seconds a colony; `red` s a minute on one tile shows as red on the Traffic map; the map
+ * labels the `labels` worst spots.
+ */
+const TDELAY = { fade: 128, advise: 20, every: 240, scan: 10, red: 8, labels: 4 };
 const LANE_OFFSET = 0.17;         // how far to the right of the centre line bots drive on two-way roads (drawing only)
 const STALK_GROW_TIME = 70;       // seconds for a planted stalk grove to mature
 const CROP_GROW_TIME = 45;        // seconds for a planted energy crop to ripen

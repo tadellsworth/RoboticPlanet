@@ -9980,17 +9980,21 @@ function drawDraft(ctx, ox, oy, z, inView) {
   }
 }
 
-/** The traffic map: each road tile tinted green (quiet) to red (packed), with pulsing rings on jams. */
+/**
+ * The traffic map: each road tile tinted by what traffic costs there (S.tdel: green free-flowing, through yellow, to
+ * red at TDELAY.red seconds lost a minute), fainter where few robots pass; pulsing rings on jams; and the worst few
+ * spots of yours labelled with what they cost ("−N s/min": trafficWorst).
+ */
 function drawTraffic(ctx, ox, oy, z, inView) {
   if (!HEAT.flow || HEAT.of !== S) return;
-  const pulse = 0.5 + 0.5 * Math.sin(R.time * 6);
+  const pulse = 0.5 + 0.5 * Math.sin(R.time * 6), D = S.tdel;
   for (let t = 0; t < S.W * S.H; t++) {
     if (!S.road[t]) continue;
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1)) continue;
-    const v = clamp(HEAT.flow[t] / TRAFFIC_BUSY, 0, 1);
+    const busy = clamp(HEAT.flow[t] / TRAFFIC_BUSY, 0, 1), v = D ? clamp(tdelRate(t) / TDELAY.red, 0, 1) : busy;
     const col = v < 0.5 ? mixColor('#3ddc84', '#ffd23d', v * 2) : mixColor('#ffd23d', '#ff4b4b', (v - 0.5) * 2);
-    ctx.globalAlpha = 0.35 + 0.5 * v;
+    ctx.globalAlpha = Math.min(0.9, 0.3 + 0.35 * busy + 0.4 * v);
     ctx.fillStyle = col;
     ctx.fillRect(ox + i * z + z * 0.22, oy + j * z + z * 0.22, z * 0.56, z * 0.56);
     ctx.globalAlpha = 1;
@@ -10000,6 +10004,49 @@ function drawTraffic(ctx, ox, oy, z, inView) {
       ctx.beginPath(); ctx.arc(ox + i * z + z / 2, oy + j * z + z / 2, z * (0.42 + 0.08 * pulse), 0, Math.PI * 2); ctx.stroke();
     }
   }
+  // The worst spots: a tag over each, "−N s/min".
+  ctx.save();
+  ctx.font = `bold ${Math.round(clamp(z * 0.38, 11, 15))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const w of trafficWorst()) {
+    const i = w.t % S.W, j = (w.t / S.W) | 0;
+    if (!inView(i, j, 2)) continue;
+    const x = ox + i * z + z / 2, y = oy + j * z - z * 0.35, label = `−${Math.round(w.n)} s/min`, tw = ctx.measureText(label).width + 10, th = Math.round(clamp(z * 0.38, 11, 15)) + 7;
+    ctx.fillStyle = 'rgba(20,12,12,0.85)'; ctx.strokeStyle = w.n >= TDELAY.advise ? '#ff4b4b' : '#ffd23d'; ctx.lineWidth = 1.5;
+    roundRect(ctx, x - tw / 2, y - th / 2, tw, th, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + 0.5);
+    w.box = [i + 0.5 - tw / 2 / z, j - 0.35 - th / 2 / z, tw / z, th / z]; // (its place on the map, in tiles, for a click on the tag: trafficTagAt)
+  }
+  ctx.restore();
+}
+
+/**
+ * The worst few spots of your roads (TDELAY.labels of them, at least 1 s a minute each): [{ t, n }], n the seconds a
+ * minute the spot round road tile t costs (tdelSpot), no two within 3 tiles; worked out again once a second.
+ */
+function trafficWorst() {
+  const C = R.tWorst || (R.tWorst = { at: -1, of: null, list: [] });
+  if (C.of === S && Math.abs(S.time - C.at) < 1) return C.list;
+  C.of = S; C.at = S.time; C.list = [];
+  const D = S.tdel;
+  if (!D) return C.list;
+  const cand = [];
+  for (let t = 0; t < S.W * S.H; t++) if (D[t * 4] && S.road[t] && wayOwner(t) === ME) cand.push(t);
+  cand.sort((x, y) => D[y * 4] - D[x * 4]);
+  for (const t of cand.slice(0, 60)) {
+    if (C.list.length >= TDELAY.labels) break;
+    const i = t % S.W, j = (t / S.W) | 0;
+    if (C.list.some((w) => Math.max(Math.abs(w.t % S.W - i), Math.abs(((w.t / S.W) | 0) - j)) <= 3)) continue;
+    const n = tdelSpot(t);
+    if (n >= 1) C.list.push({ t, n });
+  }
+  return C.list;
+}
+/** The road tile of the Traffic map's tag at map point (wx, wy) (in tiles), or -1. */
+function trafficTagAt(sx, sy) {
+  if (!R.traffic || !R.tWorst || R.tWorst.of !== S) return -1;
+  for (const w of R.tWorst.list) if (w.box && sx >= w.box[0] && sx <= w.box[0] + w.box[2] && sy >= w.box[1] && sy <= w.box[1] + w.box[3]) return w.t;
+  return -1;
 }
 
 /*

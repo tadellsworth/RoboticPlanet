@@ -7212,7 +7212,7 @@ function serializeGame() {
   const o = {};
   for (const k in S) {
     if (k === 'byId' || k === 'fx' || k === 'decals' || k === 'msgs' || k === 'dirtyTiles' || k === 'bAt' || k === 'zone') continue;
-    o[k] = TYPED_FIELDS[k] && S[k] ? Array.from(S[k]) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
+    o[k] = k === 'tdel' && S[k] ? sparseOut(S[k]) : TYPED_FIELDS[k] && S[k] ? Array.from(S[k]) : SPARSE_LAYERS.includes(k) && S[k] ? sparseOut(S[k]) : S[k]; // (exactly: a multiplayer game reloads a save to catch up)
   }
   o.exact = SAVE_EXACT;
   return JSON.stringify(o);
@@ -7262,6 +7262,10 @@ function checkSave(o) {
   }
   if (o.difficulty != null && !ownKey(DIFFICULTY, o.difficulty)) bad();
   // Signals on the track (Paths → Signals: tile, its owner) and how often they or the stations changed (railBlocks).
+  // What traffic costs (S.tdel: [tile part, ms, ...] for the parts that aren't 0; P.trf: four whole numbers; see trafficCost).
+  if (o.tdel != null && !(Array.isArray(o.tdel) && o.tdel.length % 2 === 0 && o.tdel.length <= o.W * o.H * 8 && o.tdel.every((v, k) => Number.isInteger(v) && v >= 0 && (k % 2 ? v < 2 ** 32 : v < o.W * o.H * 4)))) bad();
+  if (o.tdelSum != null && !Number.isInteger(o.tdelSum)) bad();
+  if (Array.isArray(o.players) && o.players.some((P) => P && ((P.trf != null && !(Array.isArray(P.trf) && P.trf.length === 4 && P.trf.every((v) => Number.isInteger(v) && v >= 0))) || (P.tAdv != null && !Number.isFinite(P.tAdv))))) bad();
   if (o.sig != null && !(obj(o.sig) && Object.keys(o.sig).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && Number.isInteger(o.sig[k]) && o.sig[k] >= 0 && o.sig[k] < o.players.length))) bad();
   for (const k of ['sigVer', 'railHits']) if (o[k] != null && !(Number.isInteger(o[k]) && o[k] >= 0)) bad();
   if (o.diffLow != null && !ownKey(DIFFICULTY, o.diffLow)) bad(); // (the easiest level the rivals were at: ORDERS.rivalDifficulty)
@@ -7800,6 +7804,7 @@ function deserializeGame(json) {
   if (!o.plan) o.plan = new Array(o.W * o.H).fill(0);
   o.planVer = (o.planVer || 0) + 1;
   o.paveRes = o.paveRes || {}; // (kept as saved: a loaded game must play on exactly as it was)
+  if (Array.isArray(o.tdel)) { const D = new Uint32Array(o.W * o.H * 4); for (let k = 0; k + 1 < o.tdel.length; k += 2) D[o.tdel[k]] = o.tdel[k + 1]; o.tdel = D; } else o.tdel = null; // (what traffic costs: sparse; a save from before has none, made at 0)
   if (!o.heat || o.heat.length !== o.W * o.H) o.heat = new Array(o.W * o.H).fill(0); // (saves from before the traffic map was kept)
   for (const k in TYPED_FIELDS) o[k] = MAP_LAYERS.includes(k) && !o[k] ? null : TYPED_FIELDS[k].from(o[k]); // (a map's optional layers are null when it has none)
   o.hist = o.hist || newHistory();
