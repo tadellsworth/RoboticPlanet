@@ -2125,6 +2125,21 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 51: the Track Layer car (to do; drawn in code for now)
+
+A third Freight Train car (Dec 9 2026; README "Train cars", `TRAIN_CARS.layer`): it lays the track planned on from the end
+of its line, tile by tile, from Cement and Alloy it carries, and puts up a Rail Station there (Deploy station). It runs
+right behind the Troop Car (wagon 2; wagon 1 on a Streamliner without a Troop Car: `trainCarAt`). Until it has art,
+`drawTrainCar` draws it in code: a dark flat car stacked with sleepers (as many as its hopper's Cement), two lengths of
+rail while it has Alloy, and a hazard-yellow gantry over its front with a team lamp that swings while it lays.
+
+| Key | What | How it's drawn |
+|---|---|---|
+| `freight-car-layer@0/@1` | The flat car's frame (as `freight-car-tank`), a low bed of stacked concrete sleepers and rail lengths, a yellow gantry crane over its front end with a team lamp | Over it in code: the sleepers as the hopper empties (or in art: three fill levels), the gantry's swing while laying |
+| `stream-car-layer@0/@1` | The same for a Streamliner, faired as its other cars | As above |
+
+Same 256×256 frame and scale as the Batch 49 cars; re-lit for morning, evening and night (`TOD_KEYS`).
+
 ### Batch 50: the Streamliner (installed)
 
 A Freight Train refitted for speed (Dec 5 2026; README "The Streamliner", `TRAIN_STREAM`): about twice as fast, a

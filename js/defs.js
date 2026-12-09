@@ -845,11 +845,25 @@ const TRAIN_ARMOR = {
  * tank: the Tank Car, `hold` Crude or Fuel (one at a time) between Rail Stations; pumped in and out (no handling time,
  *   never boxed). Destroyed with a load, it blows up (BLAST.tankcar, chain reactions like a Tanker's).
  */
+/*
+ * layer: the Track Layer (the owner's design, Dec 9 2026: a forward base planted by rail; sim.js "Track Layer"). Fitted
+ *   like the others. The track you plan in Paths (Rail) that runs on from the end of its line is left for it (layerPlans):
+ *   it drives to the end and lays it tile by tile ahead of itself, `rate` s a tile, paying each tile's track cost
+ *   (railCost: RAIL_COST on open ground) from its hopper (`hold`: Cement and Alloy loaded at its home station; back to
+ *   reload when short). A Ramp still needs Workers: it stops there and says so. It also builds a Rail Station where its
+ *   line ends (Deploy station: DEPLOY).
+ */
 const TRAIN_CARS = {
   share: 14,
   troop: { cost: { alloy: 6, chip: 4 }, seats: 24, fit: 12 },
   tank: { cost: { alloy: 5, cement: 4 }, hold: 24, fit: 12 },
+  layer: { cost: { alloy: 6, cement: 6 }, fit: 12, rate: 1.5, hold: { cement: 30, alloy: 8 } },
 };
+/** Train car kinds (TRAIN_CARS), and each one's name. */
+const CAR_KINDS = ['troop', 'tank', 'layer'];
+const CAR_NAME = { troop: 'Troop Car', tank: 'Tank Car', layer: 'Track Layer' };
+/** Every upgrade a Freight Train can take (armor, the Streamliner, the cars). */
+const TRAIN_UP_KS = ['armor', 'stream', 'troop', 'tank', 'layer'];
 /*
  * The Streamliner (the owner's design, Dec 5 2026; sim.js "Streamliner"): a Freight Train refitted for speed, like armor:
  * ordered on its panel, paid from storage there and then, fitted at the next Rail Station it stops at (`fit` s, goods

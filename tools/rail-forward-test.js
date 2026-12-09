@@ -145,5 +145,44 @@ if (want(2)) {
   check(`ride: with a road all the way and driving no slower, it drives (${qa.t} s, ${qb.t} s with no train)`, !qa.rode && qa.t > 0 && qb.t > 0 && qa.t <= qb.t + 1, { qa, qb });
 }
 
+// ---- 3. The Track Layer
+if (want(3)) {
+  const fit = run(mk(), `${STRIP({ b: false, laid: 40 })}
+    L0.stock.alloy = (L0.stock.alloy || 0) + 40; L0.stock.cement = (L0.stock.cement || 0) + 40;
+    const why = applyOrder(0, 'trainCar', [T.id, 'layer']);
+    step(14);
+    return { why, layer: !!(T.cars && T.cars.layer), carry: botCarry(T), again: applyOrder(0, 'trainCar', [T.id, 'layer']), noPlan: applyOrder(0, 'trainLay', [T.id, 1]) };
+  `);
+  check('layer: a Track Layer is paid for and coupled on at a station; it takes a wagon\'s place (42 goods)', fit.why === '' && fit.layer && fit.carry === 42 && fit.again !== '', fit);
+  check('layer: Lay track with nothing planned on from its line says so', /Plan track/.test(fit.noPlan), fit);
+  const LAY = `${STRIP({ b: false, laid: 40, cars: { layer: 1 } })}
+    L0.stock.cement = 200; L0.stock.alloy = 60;
+    for (let j = 44; j <= 69; j++) queueRail(0, tIdx(6, j));
+    const away = queueRail(0, tIdx(14, 30)); // (a plan not joined to the line: storage pays it as ever)
+    step(1);
+    const claimed = layerPlans(0).size, laidNow = S.rail[tIdx(6, 44)], other = S.rail[tIdx(14, 30)];
+    const c0 = playerGoods(0).cement;
+  `;
+  const r = run(mk(), `${LAY}
+    let loads = 0, ph = '';
+    const t = step(200, () => { const q = T.task; if (q && q.type === 'lay' && q.ph === 'load' && ph !== 'load') loads++; ph = q && q.type === 'lay' ? q.ph : ''; return S.rail[tIdx(6, 69)]; });
+    step(40);
+    let all = true; for (let j = 44; j <= 69; j++) if (!S.rail[tIdx(6, j)]) all = false;
+    return { claimed, laidNow, other, t, all, loads, laid: S.players[0].stats.laid || 0, task: T.task && T.task.type, hop: T.hop, used: Math.round(c0 - playerGoods(0).cement), inside: T.inside === A.id };
+  `);
+  check('layer: track planned on from its line is left for it (storage pays a plan elsewhere as ever)', r.claimed === 26 && !r.laidNow && r.other, r);
+  check(`layer: it drives to the end and lays the 26 tiles one by one (done at ${r.t} s), reloading at its station once`, r.all && r.laid === 26 && r.t > 26 * 1.5 && r.loads >= 1, r);
+  check('layer: done, it goes back to its station; the Cement it used came from storage through its hopper', r.task !== 'lay' && r.inside && r.used >= 39, r);
+  const h = (code) => run(mk(), `${LAY} ${code}`);
+  const a = h('step(30); return hashState();'), b = h('step(30); return hashState();');
+  check('layer: the same game twice comes out the same', a === b, { a, b });
+  const sv = h(`step(20); const sv = serializeGame(), mid = T.task && T.task.type; step(10); const h1 = hashState(); deserializeGame(sv); step(10); return { mid, same: h1 === hashState() };`);
+  check('layer: a save mid-lay loads to the same hash', sv.mid === 'lay' && sv.same, sv);
+  const off = h(`applyOrder(0, 'trainLay', [T.id, 0]); step(2); return { off: T.layOff, laid: !!S.rail[tIdx(6, 50)], task: T.task && T.task.type };`);
+  check('layer: Stop laying leaves the plans to storage again', off.off === 1 && off.laid && off.task !== 'lay', off);
+  const strip = h(`step(25); for (let j = 44; j <= 69; j++) if (!S.rail[tIdx(6, j)]) dropWayPlan('railPlan', tIdx(6, j), 0); applyOrder(0, 'trainStrip', [T.id, 'layer']); const c1 = playerGoods(0).cement, hop = Math.floor((T.hop && T.hop.cement) || 0); step(60); return { gone: !(T.cars && T.cars.layer), hop, back: Math.round(playerGoods(0).cement - c1) };`);
+  check('layer: removed, what was in its hopper goes back to storage', strip.gone && strip.back >= strip.hop - 1, strip);
+}
+
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }
 console.log('\nall passed');

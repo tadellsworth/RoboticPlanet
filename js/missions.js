@@ -1073,7 +1073,7 @@ const MISSIONS = [
   },
   {
     id: 'railway', name: 'Iron Road', chapter: 'Industry and Trade',
-    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, hose a far Oil Pump\'s Crude into a station, base a Worker and a Hauler at the far one, refit a train as a Streamliner, run them all from the Trains panel and send an armored train on an assault run.',
+    brief: 'Lay track north to a far Crystal field, run a Freight Train between two stations, give both a container yard, couple on a Troop Car and a Tank Car, lay track with a Track Layer, hose a far Oil Pump\'s Crude into a station, base a Worker and a Hauler at the far one, refit a train as a Streamliner, run them all from the Trains panel and send an armored train on an assault run.',
     intro: [
       '<b>Freight Trains</b> carry 56 goods a trip on their own track: no traffic jams.',
       'Put a <b>Rail Station</b> at each end and lay track between them. Track on two sides of a station runs on through it.',
@@ -1155,6 +1155,11 @@ const MISSIONS = [
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.type === 'hauler' && u.base && baseOf(u) && baseOf(u).type === 'station') ? 1 : 0),
         hint: 'Tap the far Rail Station → <b>Haulers based here</b>: <b>+</b>. It lives there and carries the goods within 12 tiles.',
         ui: '#sh-hl-plus' },
+      // (Dec 9 2026, the owner's design: the Track Layer lays the track planned on from its line from what it carries. TRAIN_CARS.layer.)
+      { kind: 'cars', n: 4, text: 'Lay {n} tiles of track with a Track Layer', at: 'station',
+        count: (P) => P.stats.laid || 0,
+        hint: 'Tap a train → <b>Fit a Track Layer</b> (<kbd>J</kbd>). Plan track on from the line\'s end (<b>Paths</b> → <b>Rail</b>), then <b>Lay track</b> (<kbd>G</kbd>).',
+        ui: "#sh-tlayer, #sh-tlay, #btn-road, #banner-seg [data-v='rail']" },
       // (The Streamliner, Dec 5 2026: twice as fast, two wagons, one car at most; a car or refit can be removed again. TRAIN_STREAM.)
       { kind: 'cars', n: 1, text: 'Refit a train as a Streamliner', at: 'station',
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),

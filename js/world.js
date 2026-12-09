@@ -6806,6 +6806,8 @@ function cancelTask(bot, keepLoad = false) {
       if (bot.loot && typeof addLoot === 'function') { addLoot(Math.floor(bot.x), Math.floor(bot.y), { [bot.loot]: 1 }); bot.loot = null; }
       break;
     }
+    case 'lay': // (a Track Layer called off: what it was standing on stays laid, sim.js doLay)
+      break;
     case 'assault': // (an armored train's assault run called off: anyone aboard out, its riders on their way freed: sim.js assaultEnd)
       if (typeof assaultEnd === 'function') assaultEnd(bot, '');
       break;
@@ -7690,15 +7692,19 @@ function checkSave(o) {
     }
   }
   for (const u of o.bots) {
-    if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => (k === 'troop' || k === 'tank') && u.cars[k] === 1))) bad();
-    if (u.carOrder != null && !(obj(u.carOrder) && (u.carOrder.k === 'troop' || u.carOrder.k === 'tank') && Number.isFinite(u.carOrder.t))) bad();
+    if (u.cars != null && !(obj(u.cars) && Object.keys(u.cars).every((k) => CAR_KINDS.includes(k) && u.cars[k] === 1))) bad();
+    if (u.carOrder != null && !(obj(u.carOrder) && CAR_KINDS.includes(u.carOrder.k) && Number.isFinite(u.carOrder.t))) bad();
+    // (the Track Layer's hopper, its Lay track switched off, its job: sim.js "Track Layer")
+    if (u.hop != null && !(obj(u.hop) && Object.keys(u.hop).every((g) => (g === 'cement' || g === 'alloy') && Number.isFinite(u.hop[g]) && u.hop[g] >= 0 && u.hop[g] <= 99))) bad();
+    if (u.layOff != null && u.layOff !== 1) bad();
+    if (u.task && u.task.type === 'lay') { const t = u.task; if (!['go', 'lay', 'load', 'wait', 'home', 'build'].includes(t.ph) || !Number.isSafeInteger(t.home) || ['at', 'to'].some((k) => t[k] != null && !(Number.isInteger(t[k]) && t[k] >= -1 && t[k] < o.W * o.H)) || (t.t != null && !Number.isFinite(t.t)) || (t.why != null && typeof t.why !== 'string')) bad(); }
     if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
     // (an assault run and its riders: sim.js "Assault run")
     if (u.asr != null && !Number.isSafeInteger(u.asr)) bad();
     if (u.task && u.task.type === 'assault') { const t = u.task; if (!['gather', 'run', 'drop', 'hold', 'back'].includes(t.ph) || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= o.W || t.y >= o.H || !Number.isSafeInteger(t.home) || !Array.isArray(t.us) || t.us.length > 64 || !t.us.every(Number.isSafeInteger) || ['at', 'dt', 'quiet', 'n0', 'cut', 'tg'].some((k) => t[k] != null && !Number.isFinite(t[k]))) bad(); }
     // (the Streamliner, and an upgrade being taken off: TRAIN_STREAM, TRAIN_STRIP)
     if ((u.stream != null && u.stream !== 1) || (u.streamOrder != null && !(obj(u.streamOrder) && Number.isFinite(u.streamOrder.t)))) bad();
-    if (u.strip != null && !(obj(u.strip) && ['armor', 'stream', 'troop', 'tank'].includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
+    if (u.strip != null && !(obj(u.strip) && TRAIN_UP_KS.includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
     if (u.armorOrder != null && !(obj(u.armorOrder) && Number.isFinite(u.armorOrder.t))) bad();
     // (an upgrade on order still owed goods: sim.js trainUpPay)
     for (const o of [u.armorOrder, u.carOrder, u.streamOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();

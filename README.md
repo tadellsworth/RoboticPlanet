@@ -2046,6 +2046,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders,
   `TROOP_WINDOWS`; the Tank Car last, a silver tank with a dome ringed in team light, hoops, a hazard band and a gauge in
   its load's colour drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
+  - *The Track Layer* (Dec 9 2026, the owner's design: plant a forward base by rail; sim.js "Track Layer";
+    `TRAIN_CARS.layer`: 6 Alloy 6 Cement, `rate` 1.5 s a tile, hopper `hold` 30 Cement 8 Alloy; `CAR_KINDS`, `CAR_NAME`,
+    `TRAIN_UP_KS`). A third car, **Fit a Track Layer** `#sh-tlayer` **J** (a train can take all three: 14 goods), wagon 2
+    (`trainCarAt`; drawn in code in `drawTrainCar`, ART_GUIDE Batch 51). Planned track (`S.railPlan`, Paths → Rail) joined
+    side to side to a line a Track Layer runs on (`layerPlans`: from `S.planQ`, cached a tick, the comps of `layComps`) is
+    left for it: `settlePlans` keeps it queued, unpaid (`layerClaims`; not a bridge tile). The train runs task `lay`
+    (`doLay`): `load` (to its home station, `hopFill` from that station's stock then storage), `go` (to the track tile
+    beside the nearest planned tile, `layFront`), `lay` (`rate` s, `railBlocked` checked, `railCost` paid from `u.hop`,
+    `setRail`), `wait` (only a Ramp site or a bridge left: `layWait` tells its owner once), `home` (all laid). It starts by
+    itself when free (`layAuto`, once a second) unless **Stop laying** (`u.layOff`); **Lay track** `#sh-tlay` **G**
+    (`ORDERS.trainLay`, `orderLay`, `layWhy`; the Trains panel's `trains` takes `lay` too). A refit or removal ends the job
+    (it goes to the yard); removed, its hopper goes back to storage (`layerEmpty`). Saved (`u.hop`, `u.layOff`, the task),
+    checked by `checkSave`, hashed (-95). Stats `laid`. Test: `tools/rail-forward-test.js` 3.
   - *Haulers ride too* (Dec 9 2026, the owner's ask): `trainRider` takes an empty Hauler, two seats (`trideSeat`,
     `trideSeats`: joining a ride, filling the band and boarding count seats, not riders). `haulerRide` (from
     `updateWorker`, like `workerRide`) offers a ride to a Hauler setting off empty for its base or a far pickup

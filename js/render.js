@@ -5511,8 +5511,8 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
   return heading;
 }
 
-/** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Tank Car last; '' for a goods wagon. */
-function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === (u.stream ? 2 : 4) && u.cars.tank ? 'tank' : '') : ''; }
+/** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Track Layer next (first on a Streamliner without one), the Tank Car last; '' for a goods wagon. */
+function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === (u.stream ? 2 : 4) && u.cars.tank ? 'tank' : u.cars.layer && k === (u.stream ? 1 : 2) ? 'layer' : '') : ''; }
 /** The goods wagons of train u (1..4, or 1..2 on a Streamliner; its cars left out). */
 function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= (u.stream ? 2 : 4); k++) if (!trainCarAt(u, k)) out.push(k); return out; }
 /**
@@ -5648,7 +5648,20 @@ function drawTrainCar(ctx, u, kind, c, s) {
   ctx.beginPath(); ctx.ellipse(s * 0.03, s * 0.05, L * 0.55, W * 0.6, c.ang, 0, Math.PI * 2); ctx.fill();
   ctx.rotate(c.ang);
   ctx.fillStyle = '#22262c'; roundRect(ctx, -L / 2, -W / 2, L, W, s * 0.03); ctx.fill(); // (the frame)
-  if (kind === 'troop') {
+  if (kind === 'layer') {
+    // The Track Layer (TRAIN_CARS.layer; no art yet, ART_GUIDE Batch 51): a flat car stacked with sleepers (as many as its
+    // hopper's Cement) and two lengths of rail, and a hazard-yellow gantry over its front with a team lamp, swinging as it lays.
+    const H = TRAIN_CARS.layer.hold, n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / H.cement) * 6), lay = u.task && u.task.type === 'lay' && u.task.ph === 'lay';
+    ctx.fillStyle = '#3a3f46'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.02); ctx.fill();
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = i < n ? '#8a6a45' : 'rgba(0,0,0,0.25)'; ctx.fillRect(-L * 0.42 + i * L * 0.1, -W * 0.36, L * 0.07, W * 0.72); } // (sleepers)
+    if ((u.hop && u.hop.alloy) > 0) { ctx.fillStyle = '#b9c2cb'; for (const e of [-0.2, 0.2]) ctx.fillRect(-L * 0.44, e * W - s * 0.008, L * 0.6, s * 0.016); } // (rails)
+    const sw = lay ? Math.sin(S.time * 4) * 0.25 : 0;
+    ctx.save(); ctx.translate(L * 0.3, 0); ctx.rotate(sw);
+    ctx.fillStyle = '#e0b52c'; ctx.fillRect(-s * 0.025, -W * 0.48, s * 0.05, W * 0.96); // (the gantry)
+    ctx.fillStyle = '#26292e'; ctx.fillRect(s * 0.02, -W * 0.12, s * 0.07, W * 0.24); // (its arm)
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, s * 0.03, 0, Math.PI * 2); ctx.fill(); // (its team lamp)
+    ctx.restore();
+  } else if (kind === 'troop') {
     const n = ferryAboard(u).length, lit = Math.ceil((n / TRAIN_CARS.troop.seats) * 12);
     ctx.fillStyle = '#4a5240'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.05); ctx.fill();
     ctx.fillStyle = '#5d6750'; roundRect(ctx, -L / 2 + s * 0.04, -W * 0.3, L - s * 0.08, W * 0.6, s * 0.04); ctx.fill(); // (the roof)

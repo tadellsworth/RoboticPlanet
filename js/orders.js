@@ -628,7 +628,7 @@ const ORDERS = {
   yardAdd(p, id) { const b = ownB(p, id); return b ? orderYard(p, b) : 'That building is gone.'; },
   trainArmor(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainArmor(p, u) : 'That train is gone.'; },
   trainStream(p, uid) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStream(p, u) : 'That train is gone.'; }, // (the Streamliner: TRAIN_STREAM)
-  /** Remove upgrade k ('armor', 'stream', 'troop', 'tank') from Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
+  /** Remove upgrade k ('armor', 'stream', 'troop', 'tank', 'layer') from Freight Train uid at the next Rail Station, part of its cost back (TRAIN_STRIP). */
   trainStrip(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? orderTrainStrip(p, u, String(k)) : 'That train is gone.'; },
   /**
    * An armored Freight Train with a Troop Car (uid) on an assault run to track tile (i, j), taking army robots `ids` (the
@@ -637,7 +637,9 @@ const ORDERS = {
   trainAssault(p, uid, i, j, ids) { const u = ownU(p, uid, 'rail'); return u ? orderAssault(p, u, i | 0, j | 0, ownIds(p, ids).slice(0, 64)) : 'That train is gone.'; },
   /** Call train uid's assault run off: it backs out to its station. '' or why not. */
   trainAssaultOff(p, uid) { const u = ownU(p, uid, 'rail'); return u ? assaultOff(p, u) : 'That train is gone.'; },
-  trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (k === 'troop' || k === 'tank' ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
+  trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (CAR_KINDS.includes(k) ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; },
+  /** A Track Layer's Lay track (on) or Stop laying (off) on Freight Train uid (orderLay, sim.js "Track Layer"): '' or why not. */
+  trainLay(p, uid, on) { const u = ownU(p, uid, 'rail'); return u ? orderLay(p, u, !!on) : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * One action on several of player p's Freight Trains at once (the Trains panel, Shift+U): `what` 'stream', 'armor',
    * 'car' (k 'troop' or 'tank') or 'strip' (k the upgrade to remove), each train by the same order its own panel gives
@@ -645,7 +647,7 @@ const ORDERS = {
    * same refusals. { n: how many took it, why: [[train id, why not], ...] }.
    */
   trains(p, ids, what, k) {
-    const out = { n: 0, why: [] }, f = { stream: 'trainStream', armor: 'trainArmor', car: 'trainCar', strip: 'trainStrip' }[what];
+    const out = { n: 0, why: [] }, f = { stream: 'trainStream', armor: 'trainArmor', car: 'trainCar', strip: 'trainStrip', lay: 'trainLay' }[what];
     if (!f || !Array.isArray(ids)) return out;
     const seen = new Set();
     for (const id of ids.slice(0, 256)) {
