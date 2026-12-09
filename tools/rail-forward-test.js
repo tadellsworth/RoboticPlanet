@@ -16,6 +16,9 @@
 //  7. Freight Trucks and Tankers: based at a station (keepHl with a kind, 0 to 2), a Freight Truck whose roads don't reach
 //     it rides the Troop Car out (four seats) and carries there; a Road Train never boards; same game twice, same hash; a
 //     save mid-ride loads to the same hash, and one with 3 based is rejected.
+//  8. Along on a freight run: a site by B, its goods sent by the train, Workers by A: with no road between, one rides the
+//     train's Troop Car along with the goods (held at A for it) and gets there far sooner than on foot; with a road all
+//     the way it walks (the ride isn't quicker by TROOP's rule); a site near A is walked to; same game twice, same hash.
 // Run: node tools/rail-forward-test.js [stage...]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -319,6 +322,24 @@ if (want(7)) {
     const o = JSON.parse(saved); o.buildings.find((x) => x.id === B.id).keepTk = 3; let rejected = false; try { checkSave(o); } catch (e) { rejected = true; }
     return { aboard, same: h1 === hashState(), rejected };`);
   check('trucks: a save made with the truck aboard loads to the same hash; one with 3 based is rejected', sv.aboard && sv.same && sv.rejected, sv);
+}
+
+if (want(8)) {
+  const go = (roads, sx, sy, secs) => `${STRIP({ roads, cars: { troop: 1 } })}
+    const ws = []; for (let k = 0; k < 4; k++) { const w = addBot(0, 'worker', A.x + 4, A.y + 1); w.bat = 100; ws.push(w); }
+    A.stock.cement = 60; A.stock.fiber = 30; A.stock.stone = 30; A.stock.alloy = 20;
+    const site = addBuilding(0, 'smelter', ${sx}, ${sy}, false); queuePlan('b', site.id, 0);
+    let rode = 0, hl = 0, first = -1;
+    step(${secs}, () => { if ((S.trides || []).some((R) => R.hl)) hl = 1; for (const w of ws) if (w.ferryWait && w.ferryWait.car) rode = 1; if (first < 0 && ws.some((w) => dist2(w.x, w.y, site.x, site.y) < 9)) first = Math.round(S.time); return first >= 0; });
+    return { rode, hl, first, wk: S.players[0].stats.trWk || 0, h: hashState() };`;
+  const sp = run(mk(), go('split', 13, 77, 200));
+  check(`freight ride: no road between, a Worker rides along with the goods and is there in ${sp.first} s (walking: ~125 s)`, sp.rode && sp.hl && sp.wk >= 1 && sp.first > 0 && sp.first <= 50, sp);
+  const bo = run(mk(), go('both', 13, 77, 200));
+  check(`freight ride: a road all the way, it walks (${bo.first} s; the ride isn't quicker)`, !bo.rode && bo.first > 0 && bo.first <= 40, bo);
+  const sh = run(mk(), go('split', 13, 20, 120));
+  check(`freight ride: a site near A is walked to (${sh.first} s)`, !sh.rode && !sh.hl && sh.first > 0, sh);
+  const again = run(mk(), go('split', 13, 77, 200));
+  check('freight ride: the same game twice comes out the same', again.h === sp.h, { a: sp.h, b: again.h });
 }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }

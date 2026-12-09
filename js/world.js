@@ -7691,6 +7691,7 @@ function checkSave(o) {
       if (!obj(R) || !id(R.id) || !owner(R.owner) || R.owner < 0 || !id(R.g) || !id(R.tr) || !id(R.a) || !id(R.b) || !Array.isArray(R.us) || R.us.length > 64 || !R.us.every(id)) bad();
       if (!Number.isInteger(R.tx) || !Number.isInteger(R.ty) || R.tx < 0 || R.ty < 0 || R.tx >= o.W || R.ty >= o.H || !['meet', 'go'].includes(R.ph) || !['t0', 'est'].every((k) => Number.isFinite(R[k])) || (R.tl != null && !Number.isFinite(R.tl))) bad();
       if (R.why != null && !['meet', 'here', 'ahead', 'way'].includes(R.why)) bad();
+      if (R.hl != null && R.hl !== 1) bad(); // (along on a freight run)
     }
   }
   for (const u of o.bots) {

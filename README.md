@@ -2106,10 +2106,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with its waiting tiles (`stationDoor`), no danger at either (`rideHot`, mask 5, the drop padded) nor on the line
     (`railRoute`, every tile); a train: a ride from there to there still boarding with seats (joined), or a free train
     with a Troop Car (`trainFree`: nothing aboard, no job or a pick-up not yet made, which is called off), the nearest
-    three, its time to the station by `railTime`. Ride time: the later of the train and the walk there, `TROOP.board`,
+    three, its time to the station by `railTime`, or a train with a Troop Car on a freight run from there to there
+    (`R.hl`: its haul kept; its time: to the station, there now, or on to the drop and back), which waits in the station
+    for riders on their way (`trideHolds`, from `doHaul`, `TROOP.wait` s at most), sets off with its run and lets them
+    out at the next station it stops in (`trideHaulStep`; it leaves with nobody: they walk). No way on foot at all: the
+    train if one goes. Ride time: the later of the train and the walk there, `TROOP.board`,
     the rail time, `TROOP.unload`, the walk on; it rides only by `TROOP.ratio` and `TROOP.gain`, `TROOP.min` tiles at least.
     Rides are `S.trides` (saved, hashed, `checkSave`): `{ id, owner, g, tr, a, b, us, tx, ty, ph ('meet', 'go'), t0, tl,
-    est, tw, tt, why }`; a rider has `u.trr` and keeps its task: it walks to the station (`railRider`, from the main loop),
+    est, tw, tt, why, hl }`; a rider has `u.trr` and keeps its task: it walks to the station (`railRider`, from the main loop),
     boards when the train is in (`boardTrain`, aboard as on a Ferry: `ferryWait.car`, out of sight, dies with the train),
     and once let out (`trainUnload`, round the station on the target's ground) carries on (`riderResume`: a Worker sets
     off for its job again). The train runs task `pass` (`doPass`, `trideStep` three times a second): to the station,
