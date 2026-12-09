@@ -10,6 +10,9 @@
 //     stops at a Ramp; same game twice, same hash; a save mid-lay loads to the same hash.
 //  4. Deploy a station: the train builds a Rail Station at the end of what it laid, from what it carries.
 //  5. End to end: track laid into empty ground, a station deployed, a Worker and Hauler based there ride up and work.
+//  6. Ramps and bridges: a planned line up a one-level cliff (its Ramp planned by the drag) and over a water gap is laid
+//     end to end by the Track Layer alone (no Worker on the map, nothing from storage at the far end); same game twice,
+//     same hash; a save mid-Ramp loads to the same hash.
 // Run: node tools/rail-forward-test.js [stage...]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -244,6 +247,39 @@ if (want(5)) {
   check(`end to end: a Track Layer lays 27 tiles into empty ground (${r.tLaid} s) and puts up a station there (${r.tSt} s)`, r.tLaid > 0 && r.why === '' && r.tSt > 0, r);
   check(`end to end: a Worker and a Hauler based there ride up by Troop Car (${r.tUp} s)`, r.tUp > 0 && r.wRode && r.hRode, r);
   check(`end to end: the Worker lays the road and builds a Depot there, the Hauler carries its goods from the station (${r.tWork} s)`, r.roads && r.tWork > 0 && r.carried && r.builtBy && r.wBase && r.hBase, r);
+}
+
+// ---- 6. Ramps and bridges
+if (want(6)) {
+  const RB = `${STRIP({ b: false, laid: 40, cars: { layer: 1 } })}
+    for (let j = 50; j <= 83; j++) for (let i = 1; i <= 18; i++) S.elev[tIdx(i, j)] = 1; // (a one-level cliff between rows 49 and 50)
+    for (let j = 58; j <= 60; j++) for (let i = 1; i <= 18; i++) S.terrain[tIdx(i, j)] = T_WATER; // (a water gap, three tiles)
+    computeZones();
+    L0.stock.cement = 200; L0.stock.alloy = 60; L0.stock.fiber = 20;
+    const f0 = playerGoods(0).fiber;
+    const rampT = tIdx(6, 49), rail = []; for (let j = 44; j <= 66; j++) rail.push(tIdx(6, j));
+    const res = applyOrder(0, 'paths', [{ ramps: [rampT], rail }]);
+    const site = getE(S.bAt[rampT]);
+    step(2);
+    const early = { stock: site ? sumValues(site.stock) : -1, claimed: site ? layerRamp(site) : false, bridge: layerClaims(0, tIdx(6, 59)) };
+  `;
+  const r = run(mk(), `${RB}
+    let rampPh = 0;
+    const t = step(300, () => { if (T.task && T.task.ph === 'ramp') rampPh = 1; return S.rail[tIdx(6, 66)]; });
+    step(40);
+    let all = true; for (let j = 44; j <= 66; j++) if (!S.rail[tIdx(6, j)]) all = false;
+    return { res: res.ramps, early, t, rampPh, all, ramp: S.ramp[rampT], ramps: S.players[0].stats.ramps || 0, bots: S.bots.filter((u) => !u.dead && u.owner === 0 && u !== T).length, fiber: Math.round(f0 - playerGoods(0).fiber), task: T.task && T.task.type, inside: T.inside === A.id, laid: S.players[0].stats.laid || 0, water: S.terrain[tIdx(6, 59)] === T_WATER };
+  `);
+  check('ramps: the Ramp and the bridge on track planned on from its line are left for it (storage pays nothing in)', r.res === 1 && r.early.stock === 0 && r.early.claimed && r.early.bridge, r);
+  check(`ramps: the Track Layer alone builds the Ramp and lays on over the cliff and the water to the end (${r.t} s)`, r.t > 0 && r.rampPh && r.all && r.ramp === 1 && r.ramps === 1 && r.bots === 0 && r.water, r);
+  check('ramps: the Ramp\'s Fiber came through its hopper; done, it goes back to its station', r.fiber === 1 && r.task !== 'lay' && r.inside, r);
+  const h = (code) => run(mk(), `${RB} ${code}`);
+  const a = h('step(60); return hashState();'), b = h('step(60); return hashState();');
+  check('ramps: the same game twice comes out the same', a === b, { a, b });
+  const sv = h(`step(120, () => T.task && T.task.ph === 'ramp' && site.progress > 0.2); const mid = T.task && T.task.ph, p = site.progress, sv = serializeGame(); step(8); const h1 = hashState(); deserializeGame(sv); step(8); return { mid, p, same: h1 === hashState() };`);
+  check('ramps: a save mid-Ramp loads to the same hash', sv.mid === 'ramp' && sv.p > 0.2 && sv.same, sv);
+  const away = h(`const far = applyOrder(0, 'paths', [{ ramps: [tIdx(14, 49)] }]), s2 = getE(S.bAt[tIdx(14, 49)]); step(3); return { far: far.ramps, claimed: layerRamp(s2), stock: sumValues(s2.stock) };`);
+  check('ramps: a Ramp not on its plans is paid from storage as ever', away.far === 1 && !away.claimed && away.stock === 4, away);
 }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }

@@ -15048,16 +15048,19 @@ function payInto(b, short) {
   return done;
 }
 
+/** While above 0, settlePlans waits (a plan made of many parts pays once they are all in: ORDERS.paths). */
+let settleHold = 0;
 /** Pay for queued plans, oldest first, from what's in storage now. */
 function settlePlans() {
   const Q = S.planQ;
-  if (!Q || !Q.length) return;
+  if (!Q || !Q.length || settleHold > 0) return;
   const short = S.players.map(() => new Set()), keep = [];
   for (const it of Q) {
     const [kind, ref, o] = it, sh = short[o];
     if (kind === 'u') { const u = getE(ref); if (u && !u.dead && u.owner === o && !trainUpPay(u, sh)) keep.push(it); continue; } // (a train upgrade on order, still owed goods)
     if (kind === 'b') {
       const b = getE(ref);
+      if (b && layerRamp(b)) { keep.push(it); continue; } // (a Ramp a Track Layer puts up from its own load)
       if (b && !b.dead && !b.built && !payInto(b, sh)) keep.push(it);
       continue;
     }
@@ -22499,11 +22502,16 @@ function trainRideText(T) {
  * storage (layerClaims). Free (layAuto, unless its Stop laying is on: u.layOff) or told to (Lay track: orderLay), the
  * train runs task { type: 'lay', ph, home (its home station), at (the track tile it lays from), to (the tile it lays),
  * t, why } (doLay):
- *   'load': back to its home station, where its hopper (u.hop { cement, alloy }, up to TRAIN_CARS.layer.hold) fills from
- *     the station's stock, then from storage; it waits there while there isn't enough for the next tile.
+ *   'load': back to its home station, where its hopper (u.hop { cement, alloy, fiber }, up to TRAIN_CARS.layer.hold; Fiber
+ *     only while a Ramp on its plans is owed some: layerRampNeed) fills from the station's stock, then from storage; it
+ *     waits there while there isn't enough for the next tile.
  *   'go': to the track tile beside the planned tile nearest it (layFront); 'lay': there, TRAIN_CARS.layer.rate s a tile,
- *     paying the tile's track cost (railCost: open ground, or a tunnel through rock) from the hopper, and on onto it.
- *   'wait': the only planned tiles left need others: a Ramp still to be built (Workers) or a bridge (paid from storage).
+ *     paying the tile's track cost (railCost: open ground, a tunnel through rock, a bridge over water or a canyon) from
+ *     the hopper, and on onto it.
+ *   'ramp': the planned tile ahead is an unbuilt Ramp site (a rail drag plans one at a one-level cliff: layerRamp): it
+ *     pays what the Ramp still owes from the hopper into the site (marked s.deploy: storage leaves it alone), puts it up
+ *     in TRAIN_CARS.layer.ramp s standing at the end of the track (site: the Ramp's id), then lays on over it.
+ *   'wait': the only planned tiles left need storage: a bridge span dearer than its hopper holds (layFits).
  *   'home': nothing left to lay: back to its home station, and the job is over.
  *   'build': putting up a Rail Station (Deploy station: DEPLOY).
  * Removed (TRAIN_STRIP), what is in its hopper goes back to storage (layerEmpty).
@@ -22540,11 +22548,28 @@ function layerPlans(p, also) {
   while (q.length) { const t = q.shift(); for (const x of sideTiles(t)) if (plan.has(x) && !set.has(x)) { set.add(x); q.push(x); } }
   return set;
 }
-/** Is planned track tile t of player p's left for a Track Layer (not a bridge: that's paid from storage as ever)? */
-function layerClaims(p, t) { return !!(carsNow().layer[p] && layerPlans(p).has(t) && !(crossTile(t) && S.terrain[t] !== T_ROCK)); }
+/** Can a Track Layer's hopper hold what track tile t costs (not a bridge span far out to sea: that's left to storage)? */
+function layFits(t) { const c = railCost(t), H = TRAIN_CARS.layer.hold; for (const g in c) if (c[g] > (H[g] || 0)) return false; return true; }
+/** Is planned track tile t of player p's left for a Track Layer (a span too dear for its hopper is paid from storage)? */
+function layerClaims(p, t) { return !!(carsNow().layer[p] && layerPlans(p).has(t) && layFits(t)); }
+/** Is Ramp site b left for a Track Layer (an unbuilt Ramp under track planned on from its line, or one it is putting up)? */
+function layerRamp(b) {
+  if (!b || b.dead || b.built || b.type !== 'ramp') return false;
+  if (b.deploy) return true;
+  return !!(carsNow().layer[b.owner] && layerPlans(b.owner).has(tIdx(b.x, b.y)));
+}
+/** The Fiber player p's Track Layers still have to bring for the Ramps on their plans. */
+function layerRampNeed(p) {
+  let n = 0;
+  for (const t of layerPlans(p)) { const b = S.bAt[t] ? getE(S.bAt[t]) : null; if (b && b.type === 'ramp' && !b.built && b.owner === p) n += stillOwed(b).fiber || 0; }
+  return n;
+}
+/** What the next job { to, ramp } of a Track Layer costs: the Ramp's goods still owed, or the tile's track. */
+function layCost(f) { const b = f.ramp ? getE(f.ramp) : null; return b ? stillOwed(b) : railCost(f.to); }
 /**
- * Where Track Layer train u lays next: { at, to } (the track tile beside the planned tile nearest it, and that tile),
- * or { stop }: 'ramp' or 'bridge' if the only planned tiles next to its line wait for those, '' if there are none.
+ * Where Track Layer train u lays next: { at, to, ramp } (the track tile beside the planned tile nearest it, that tile,
+ * and the Ramp site there it puts up first, if any), or { stop }: 'bridge' if the only planned tiles next to its line
+ * are spans left to storage (layFits), '' if there are none.
  */
 function layFront(u, also) {
   const set = layerPlans(u.owner, also), comps = new Set(layComps(u)), net = railNet().comp, W = S.W;
@@ -22552,12 +22577,11 @@ function layFront(u, also) {
   for (const t of set) {
     for (const x of sideTiles(t)) {
       if (!S.rail[x] || !comps.has(net[x])) continue;
-      const s = S.bAt[t] ? getE(S.bAt[t]) : null;
-      if (s && s.type === 'ramp' && !s.built) { stop = stop || 'ramp'; continue; }
-      if (crossTile(t) && S.terrain[t] !== T_ROCK) { stop = stop || 'bridge'; continue; }
-      if (railBlocked(u.owner, t)) continue;
+      const s = S.bAt[t] ? getE(S.bAt[t]) : null, ramp = s && s.type === 'ramp' && !s.built && s.owner === u.owner ? s.id : 0;
+      if (!ramp && !layFits(t)) { stop = stop || 'bridge'; continue; }
+      if (!ramp && railBlocked(u.owner, t)) continue;
       const d = dist2((x % W) + 0.5, ((x / W) | 0) + 0.5, u.x, u.y) * 4 + (t % 7); // (ties: the same tile every time)
-      if (d < bd) { bd = d; best = { at: x, to: t }; }
+      if (d < bd) { bd = d; best = { at: x, to: t, ramp }; }
     }
   }
   return best || { stop };
@@ -22577,8 +22601,8 @@ function hopHas(u, cost) { for (const g in cost) if (((u.hop && u.hop[g]) || 0) 
 function hopFill(u, st) {
   const H = TRAIN_CARS.layer.hold;
   u.hop = u.hop || { cement: 0, alloy: 0 };
-  for (const g of ['cement', 'alloy']) {
-    let want = Math.floor(H[g] - (u.hop[g] || 0) + 1e-9);
+  for (const g of ['cement', 'alloy', 'fiber']) {
+    let want = Math.floor((g === 'fiber' ? Math.min(H.fiber, layerRampNeed(u.owner)) : H[g]) - (u.hop[g] || 0) + 1e-9); // (Fiber only for the Ramps on its plans)
     while (want > 0 && (st.stock[g] || 0) - ((st.res && st.res[g]) || 0) >= 1) { bump(st.stock, g, -1); u.hop[g] = (u.hop[g] || 0) + 1; want--; }
     while (want > 0 && takeGood(u.owner, g, 1)) { u.hop[g] = (u.hop[g] || 0) + 1; want--; }
   }
@@ -22601,7 +22625,7 @@ function layWhy(owner, u) {
   if (trainRefit(u)) return 'Wait until the yard has finished its refit.';
   if (!onTrack(u)) return 'It has to be on the track.';
   const f = layFront(u, u);
-  if (!f.to && f.to !== 0) return f.stop === 'ramp' ? 'The track planned on from its line waits for a Ramp: Workers build it first.' : f.stop === 'bridge' ? 'The track planned on from its line starts with a bridge: that is paid from storage.' : 'Plan track on from the end of its line first (Paths → Rail).';
+  if (!f.to && f.to !== 0) return f.stop === 'bridge' ? 'The track planned on from its line starts with a bridge span too long for its hopper: that is paid from storage.' : 'Plan track on from the end of its line first (Paths → Rail).';
   return '';
 }
 /** Order: Track Layer train u lays the track planned on from its line (on), or stops and leaves it to storage (off). '' or why not. */
@@ -22643,14 +22667,12 @@ function layEnd(u, why) {
   if (why) postMsg(u.owner, why, Math.floor(u.x), Math.floor(u.y), 'info');
   u.task = null; u.path = null;
 }
-/** Track Layer u's word to its owner when it has to wait (`why`: 'ramp', 'bridge', 'short'), once each time it starts waiting. */
-function layWait(u, t, why) {
+/** Track Layer u's word to its owner when it has to wait (`why`: 'bridge', 'short'; `cost`: what the next job takes), once each time it starts waiting. */
+function layWait(u, t, why, cost) {
   if (t.why === why) return;
   t.why = why;
-  const C = TRAIN_CARS.layer;
-  postMsg(u.owner, why === 'ramp' ? 'A Track Layer stops at a Ramp: Workers have to build it before it lays on.'
-    : why === 'bridge' ? 'A Track Layer stops at the water: a bridge there is paid from storage, then it lays on.'
-    : `A Track Layer waits at its station for ${costText(C.hold)} to lay track with: it has too little for the next tile.`, Math.floor(u.x), Math.floor(u.y), 'warn');
+  postMsg(u.owner, why === 'bridge' ? 'A Track Layer stops at the water: that span is too long for its hopper, so it is paid from storage, then it lays on.'
+    : `A Track Layer waits at its station for ${costText(cost || TRAIN_CARS.layer.hold)} to lay track with: it has too little for the next job.`, Math.floor(u.x), Math.floor(u.y), 'warn');
 }
 /** A train laying track (task 'lay'): see the note above. */
 function doLay(u, t, dt) {
@@ -22674,7 +22696,7 @@ function doLay(u, t, dt) {
     hopFill(u, home);
     const f = layFront(u);
     if (!f.to && f.to !== 0) { if (f.stop) layWait(u, t, f.stop); else layEnd(u); return; }
-    if (!hopHas(u, railCost(f.to))) { layWait(u, t, 'short'); return; }
+    if (!hopHas(u, layCost(f))) { layWait(u, t, 'short', layCost(f)); return; }
     t.ph = 'go'; delete t.why;
     return;
   }
@@ -22687,16 +22709,18 @@ function doLay(u, t, dt) {
       postMsg(u.owner, 'A Track Layer has laid all the track planned on from its line: it goes back to its station.', Math.floor(u.x), Math.floor(u.y), 'good');
       return;
     }
-    if (!hopHas(u, railCost(f.to))) { t.ph = 'load'; u.path = null; return; }
+    if (!hopHas(u, layCost(f))) { t.ph = 'load'; u.path = null; return; }
     const here = !u.inside && tIdx(Math.floor(u.x), Math.floor(u.y)) === f.at && !(u.path && u.pi < u.path.length);
     if (!here) {
       if ((!u.path || u.goal !== f.at) && !goTo(u, f.at % W, (f.at / W) | 0)) return; // (no way there now: it tries again)
       if (!moveAlong(u, dt)) return;
       u.path = null;
     }
-    u.vel = 0; t.ph = 'lay'; t.at = f.at; t.to = f.to; t.t = 0; delete t.why;
+    u.vel = 0; t.ph = f.ramp ? 'ramp' : 'lay'; t.at = f.at; t.to = f.to; t.t = 0; delete t.why;
+    if (f.ramp) t.site = f.ramp;
     return;
   }
+  if (t.ph === 'ramp') { layRampUp(u, t, dt); return; }
   // 'lay': at t.at, laying t.to.
   u.vel = 0;
   if (S.rail[t.to] || !wayPlanBy('railPlan', t.to, u.owner)) { t.ph = 'go'; return; }
@@ -22714,14 +22738,32 @@ function doLay(u, t, dt) {
   addFx('ring', (t.to % W) + 0.5, ((t.to / W) | 0) + 0.5, { color: '#d9c38a', r: 0.7 });
   t.ph = 'go';
 }
+/** A Track Layer putting up the Ramp ahead of it (ph 'ramp'): pays what it still owes from the hopper, builds it, lays on. */
+function layRampUp(u, t, dt) {
+  u.vel = 0;
+  const s = t.site ? getE(t.site) : null;
+  if (!s || s.dead || s.built || s.owner !== u.owner || s.type !== 'ramp') { delete t.site; t.ph = 'go'; return; } // (built, or called off: on with the track)
+  const owed = stillOwed(s);
+  if (!hopHas(u, owed)) { delete s.deploy; delete t.site; t.ph = 'load'; return; }
+  for (const g in owed) { bump(s.stock, g, owed[g]); hopPay(u, { [g]: owed[g] }); }
+  s.deploy = u.id; // (put up by this train: storage leaves it alone, no Worker needed)
+  s.progress = Math.min(1, (s.progress || 0) + dt / TRAIN_CARS.layer.ramp); // (a Worker that happens by helps)
+  if (S.tick % 20 === u.id % 20) addFx('spark', s.x + 0.5, s.y + 0.5, { color: '#ffd98a' });
+  if (s.progress < 1) return;
+  delete s.deploy;
+  completeBuilding(s);
+  addFx('ring', s.x + 0.5, s.y + 0.5, { color: '#d9c38a', r: 0.9 });
+  delete t.site; t.ph = 'go'; t.t = 0;
+}
 /** What Track Layer train u is doing, in a few words (its panel), or ''. */
 function layText(u) {
   const t = u.task && u.task.type === 'lay' ? u.task : null;
   if (!t) return '';
   if (t.ph === 'build') return deployText(u, t);
   if (t.ph === 'lay') return `Laying track: ${Math.max(1, Math.ceil(TRAIN_CARS.layer.rate - (t.t || 0)))}s to the next tile`;
-  if (t.ph === 'load') return t.why === 'short' ? 'Waiting at its station for Cement and Alloy to lay track with' : 'Going back to its station for Cement and Alloy';
-  if (t.ph === 'wait') return t.why === 'ramp' ? 'Stopped at a Ramp: Workers have to build it' : 'Stopped at the water: the bridge is paid from storage';
+  if (t.ph === 'load') return t.why === 'short' ? 'Waiting at its station for the goods to lay track with' : 'Going back to its station for Cement and Alloy';
+  if (t.ph === 'ramp') { const s = t.site ? getE(t.site) : null; return `Building a Ramp: ${Math.round(((s && s.progress) || 0) * 100)}%`; }
+  if (t.ph === 'wait') return 'Stopped at the water: that span is paid from storage';
   if (t.ph === 'home') return 'Track laid: going back to its station';
   return 'Running to the end of its line to lay track';
 }
@@ -26983,7 +27025,7 @@ function hashState() {
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (u.cars || u.carOrder || u.trr || u.task?.type === 'pass') { int(-88); int(u.cars?.troop ? 1 : 0); int(u.cars?.tank ? 1 : 0); str(u.carOrder?.k); num(u.carOrder?.t); int(u.trr || 0); int(u.task?.type === 'pass' ? u.task.ride : 0); for (const id of u.aboard || []) int(id); } // (train cars, a Troop Car's riders: TRAIN_CARS)
     if (u.asr || u.task?.type === 'assault') { const t = u.task; int(-89); int(u.asr || 0); str(t?.ph); int(t?.x ?? -1); int(t?.y ?? -1); int(t?.home || 0); num(t?.at); num(t?.dt); num(t?.quiet); int(t?.n0 || 0); int(t?.cut || 0); int(t?.tg || 0); for (const id of t?.us || []) int(id); } // (an assault run and its riders: ASSAULT)
-    if (u.cars?.layer || u.hop || u.layOff || u.task?.type === 'lay') { const t = u.task?.type === 'lay' ? u.task : null; int(-95); int(u.cars?.layer ? 1 : 0); num(u.hop?.cement || 0); num(u.hop?.alloy || 0); int(u.layOff || 0); str(t?.ph); int(t?.home || 0); int(t?.at ?? -1); int(t?.to ?? -1); num(t?.t || 0); str(t?.why); int(t?.site || 0); } // (the Track Layer: TRAIN_CARS.layer)
+    if (u.cars?.layer || u.hop || u.layOff || u.task?.type === 'lay') { const t = u.task?.type === 'lay' ? u.task : null; int(-95); int(u.cars?.layer ? 1 : 0); num(u.hop?.cement || 0); num(u.hop?.alloy || 0); int(u.layOff || 0); str(t?.ph); int(t?.home || 0); int(t?.at ?? -1); int(t?.to ?? -1); num(t?.t || 0); str(t?.why); int(t?.site || 0); if (u.hop?.fiber) num(u.hop.fiber); } // (the Track Layer: TRAIN_CARS.layer)
     if (trainOwes(u)) { int(-86); for (const k of TRAIN_UP_KS) { const o = trainOrderOf(u, k), w = o && o.owe; if (w) { str(k); for (const g of Object.keys(w).sort()) { str(g); num(w[g]); } } } } // (upgrades still owed goods: trainUpPay)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)

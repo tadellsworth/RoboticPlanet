@@ -10383,7 +10383,7 @@ function refreshTrainStrip(u) {
 function trainCarRows(u) {
   let h = '';
   if (u.cars.troop) h += `<div class="kv"><span>Troop Car</span><span>${ferryAboard(u).length} of ${TRAIN_CARS.troop.seats} seats taken</span></div>`;
-  if (u.cars.layer) h += `<div class="kv"><span>Track Layer</span><span>${goodTag('cement', `${Math.floor((u.hop && u.hop.cement) || 0)} of ${TRAIN_CARS.layer.hold.cement} Cement`)} ${goodTag('alloy', `${Math.floor((u.hop && u.hop.alloy) || 0)} of ${TRAIN_CARS.layer.hold.alloy} Alloy`)}</span></div>`;
+  if (u.cars.layer) h += `<div class="kv"><span>Track Layer</span><span>${goodTag('cement', `${Math.floor((u.hop && u.hop.cement) || 0)} of ${TRAIN_CARS.layer.hold.cement} Cement`)} ${goodTag('alloy', `${Math.floor((u.hop && u.hop.alloy) || 0)} of ${TRAIN_CARS.layer.hold.alloy} Alloy`)}${u.hop && u.hop.fiber >= 1 ? ' ' + goodTag('fiber', `${Math.floor(u.hop.fiber)} Fiber`) : ''}</span></div>`;
   if (u.cars.tank) { const L = trainLiquid(u); h += `<div class="kv"><span>Tank Car</span><span>${L ? goodTag(L[0], `${L[1]} of ${TRAIN_CARS.tank.hold} ${GOOD[L[0]].name}`) : `empty (holds ${TRAIN_CARS.tank.hold} Crude or Fuel)`}</span></div>`; }
   return h;
 }
@@ -10432,7 +10432,7 @@ function refreshTrainLay(u) {
   btn.disabled = !!why;
   const doing = layText(u) || (u.layOff ? 'Not laying: Lay track sets it off again' : 'Freight runs: it lays track when there is track planned on from its line');
   if ($('sh-tlay-doing').textContent !== doing) $('sh-tlay-doing').textContent = doing;
-  const h = `Track planned on from the end of its line (<b>Paths</b> → <b>Rail</b>) is left for this train: it lays it tile by tile (${C.rate}s each) from its hopper, loaded at its station. A Ramp still needs Workers; a bridge is paid from storage. <b>Deploy station</b> (<kbd>H</kbd>), then click its track: it puts up a Rail Station there itself (${costText(BDEFS.station.cost)}). Exposed out there: armor helps.`;
+  const h = `Track planned on from the end of its line (<b>Paths</b> → <b>Rail</b>) is left for this train: it lays it tile by tile (${C.rate}s each) from its hopper, loaded at its station. It builds the Ramps on it (${costText(BDEFS.ramp.cost)} each, ${C.ramp}s) and the rail bridges over water and canyons from that load too: no Workers, no road. <b>Deploy station</b> (<kbd>H</kbd>), then click its track: it puts up a Rail Station there itself (${costText(BDEFS.station.cost)}). Exposed out there: armor helps.`;
   if ($('sh-tlay-hint').innerHTML !== h) $('sh-tlay-hint').innerHTML = h;
   trainWhyLine('sh-tlay-why', why);
 }

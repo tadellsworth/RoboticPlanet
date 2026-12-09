@@ -358,10 +358,13 @@ const ORDERS = {
     for (const t of L(d.del)) if (S.road[t] || planBy(t, p)) { removeRoad(p, t % S.W, (t / S.W) | 0); out.removed++; }
     for (const t of L(d.railDel)) if (S.rail[t] || wayPlanBy('railPlan', t, p)) { takeUpRail(p, t); out.railsUp++; }
     const ramps = new Set(L(d.ramps));
-    for (const t of ramps) {
-      const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
-      if (r.ok) out.ramps++; else if (!out.rampWhy) out.rampWhy = r.reason;
-    }
+    settleHold++; // (the Ramps are paid at the end, with the track planned: one a Track Layer will build is left to it)
+    try {
+      for (const t of ramps) {
+        const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
+        if (r.ok) out.ramps++; else if (!out.rampWhy) out.rampWhy = r.reason;
+      }
+    } finally { settleHold--; }
     for (const w of L(d.walls)) {
       const [t, kind] = Array.isArray(w) ? w : [];
       if ((kind !== 'wall' && kind !== 'gate') || !(t >= 0 && t < S.W * S.H)) continue;

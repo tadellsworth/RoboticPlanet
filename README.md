@@ -2047,18 +2047,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `TROOP_WINDOWS`; the Tank Car last, a silver tank with a dome ringed in team light, hoops, a hazard band and a gauge in
   its load's colour drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
   - *The Track Layer* (Dec 9 2026, the owner's design: plant a forward base by rail; sim.js "Track Layer";
-    `TRAIN_CARS.layer`: 6 Alloy 6 Cement, `rate` 1.5 s a tile, hopper `hold` 30 Cement 8 Alloy; `CAR_KINDS`, `CAR_NAME`,
+    `TRAIN_CARS.layer`: 6 Alloy 6 Cement, `rate` 1.5 s a tile, hopper `hold` 30 Cement 8 Alloy 4 Fiber, `ramp` 5 s to put up a Ramp; `CAR_KINDS`, `CAR_NAME`,
     `TRAIN_UP_KS`). A third car, **Fit a Track Layer** `#sh-tlayer` **J** (a train can take all three: 14 goods), wagon 2
     (`trainCarAt`; drawn in code in `drawTrainCar`, ART_GUIDE Batch 51). Planned track (`S.railPlan`, Paths → Rail) joined
     side to side to a line a Track Layer runs on (`layerPlans`: from `S.planQ`, cached a tick, the comps of `layComps`) is
-    left for it: `settlePlans` keeps it queued, unpaid (`layerClaims`; not a bridge tile). The train runs task `lay`
-    (`doLay`): `load` (to its home station, `hopFill` from that station's stock then storage), `go` (to the track tile
+    left for it: `settlePlans` keeps it queued, unpaid (`layerClaims`; bridge tiles too, unless `layFits` says the span costs more than the hopper holds), and so is an unbuilt Ramp site on it (`layerRamp`: `ORDERS.paths` holds `settlePlans` with `settleHold` while it places the drag's Ramps, so they aren't paid from storage before the track is planned). The train runs task `lay`
+    (`doLay`): `load` (to its home station, `hopFill` from that station's stock then storage; Fiber only up to what the Ramps on its plans still owe, `layerRampNeed`), `go` (to the track tile
     beside the nearest planned tile, `layFront`), `lay` (`rate` s, `railBlocked` checked, `railCost` paid from `u.hop`,
-    `setRail`), `wait` (only a Ramp site or a bridge left: `layWait` tells its owner once), `home` (all laid). It starts by
+    `setRail`), `ramp` (`layRampUp`: the Ramp site ahead, `site`: `stillOwed` paid from `u.hop` into it, `b.deploy` set, `progress` over `ramp` s, `completeBuilding`; then it lays on over it), `wait` (only spans too dear for the hopper left: `layWait` tells its owner once), `home` (all laid). It starts by
     itself when free (`layAuto`, once a second) unless **Stop laying** (`u.layOff`); **Lay track** `#sh-tlay` **G**
     (`ORDERS.trainLay`, `orderLay`, `layWhy`; the Trains panel's `trains` takes `lay` too). A refit or removal ends the job
     (it goes to the yard); removed, its hopper goes back to storage (`layerEmpty`). Saved (`u.hop`, `u.layOff`, the task),
-    checked by `checkSave`, hashed (-95). Stats `laid`. Test: `tools/rail-forward-test.js` 3.
+    checked by `checkSave`, hashed (-95). Stats `laid`. Test: `tools/rail-forward-test.js` 3, and 6 (a line up a one-level cliff with a drag-planned Ramp and over a three-tile water gap, laid end to end by the train alone; a Ramp off its plans is paid from storage).
     *Deploy station*: **Deploy station** `#sh-tdeploy` **H** picks a tile on the map (mode `deploy`, `startDeployPick`,
     `deployPickAt`) for `ORDERS.trainDeploy` (`orderDeploy`, `deployWhy`): track on its line (the spot beside it is
     `stationSpot`: straight on past the end of the track first, then its sides, `canPlace`) or a tile beside it. Task

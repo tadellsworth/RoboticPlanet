@@ -850,14 +850,17 @@ const TRAIN_ARMOR = {
  *   like the others. The track you plan in Paths (Rail) that runs on from the end of its line is left for it (layerPlans):
  *   it drives to the end and lays it tile by tile ahead of itself, `rate` s a tile, paying each tile's track cost
  *   (railCost: RAIL_COST on open ground) from its hopper (`hold`: Cement and Alloy loaded at its home station; back to
- *   reload when short). A Ramp still needs Workers: it stops there and says so. It also builds a Rail Station where its
- *   line ends (Deploy station: DEPLOY).
+ *   reload when short). Rail bridges on that track are paid from its hopper too (railCost), laid like any tile; a span
+ *   dearer than its hopper holds (far out to sea) is left to storage. A Ramp the planned track needs (an unbuilt Ramp
+ *   site on a planned tile: a rail drag plans one at a one-level cliff) it builds itself, standing at the end of the
+ *   track: the Ramp's cost from its hopper (it loads Fiber too, up to `hold.fiber`, while a Ramp waits), `ramp` s to put
+ *   up, then lays on over it. It also builds a Rail Station where its line ends (Deploy station: DEPLOY).
  */
 const TRAIN_CARS = {
   share: 14,
   troop: { cost: { alloy: 6, chip: 4 }, seats: 24, fit: 12 },
   tank: { cost: { alloy: 5, cement: 4 }, hold: 24, fit: 12 },
-  layer: { cost: { alloy: 6, cement: 6 }, fit: 12, rate: 1.5, hold: { cement: 30, alloy: 8 } },
+  layer: { cost: { alloy: 6, cement: 6 }, fit: 12, rate: 1.5, ramp: 5, hold: { cement: 30, alloy: 8, fiber: 4 } },
 };
 /** Train car kinds (TRAIN_CARS), and each one's name. */
 const CAR_KINDS = ['troop', 'tank', 'layer'];
