@@ -1874,9 +1874,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   plans the light or overpass instead (`S.junPlan`, a `'j'` entry in `S.planQ`): it's paid all at once when the goods
   are in (oldest plans first) and goes up then; a light already standing keeps working while its overpass waits, and its
   Alloy counts toward it (`junPlanCost`). Calling a plan off gives nothing back; the AI pays up front.
-- **Traffic map:** **Traffic map** in the Paths banner (or **T**) tints each road green to red by how busy it has been
-  over the last minute and rings the spots where bots stand waiting. How busy each road has been (`HEAT.flow`, `countTraffic`)
+- **Traffic map:** **Traffic map** in the Paths banner (or **T**) tints each road green to red by the driving time
+  traffic costs there (`S.tdel`, below; red at `TDELAY.red` s a minute a tile), fainter where little passes, rings the
+  spots where bots stand waiting, and tags your worst `TDELAY.labels` spots "−N s/min" (`trafficWorst`, js/render.js;
+  a spot is a road tile and the road tiles round it, `tdelSpot`). How busy each road has been (`HEAT.flow`, `countTraffic`)
   is kept in the save (`S.heat`): the AI picks its raids by it (`aiRaid`), and a loaded game must raid the same.
+- **What traffic costs (`TDELAY`, `trafficCost` in js/sim.js):** each tick `moveAlong` compares how far a road robot
+  went with how far it would have gone in free flow (no junction crawl, no oncoming slowdown, no waiting) and puts the
+  time lost, in whole milliseconds, on the tile: `S.tdel` holds four numbers a tile (all, junction crawl, waits to cross,
+  charged to the junction waited for, oncoming), and each colony's `P.trf` its road time, time lost, Hauler trips and
+  their time (from `task.t0`). All fade by 1/`TDELAY.fade` a second (`trafficCostFade`; a time constant of about two
+  minutes). Simulation state, meant to feed route costs later: kept in the save (sparse), checked by `checkSave`, in
+  `hashState` through `S.tdelSum` and `P.trf`; a save from before starts at 0. **Logistics** (`logisticsLine`, in the
+  Traffic map's banner and the Economy panel's Whole economy tab): the Haulers' average trip and the share of road time
+  lost. **Traffic advisor** (`trafficAdvise`): every `TDELAY.scan` s, a person's worst spot costing `TDELAY.advise` s a
+  minute or more gets a warning, at most once every `TDELAY.every` s (`P.tAdv`); clicking it goes there and opens the
+  road's panel. **One-click fixes** (the road panel's Traffic section, `roadTrafficHTML`/`roadFix` in js/ui.js; open
+  from a tag, a road clicked with the Traffic map on, or any road of yours): Add light and Overpass (the Junctions
+  order), Make one-way / one-way pair (the straight stretch, `roadStretch`, and a parallel road 2 to 4 tiles off,
+  `roadPairOf`; `roadDir`), Pave to asphalt (with a Roadworks; `paveMark`). Estimates: a light saves the junction
+  crawl, an overpass the crawl and the waits, one-way the oncoming loss, asphalt the stretch's flow × (1 − 2/2.75).
 - **Rail network map:** **Rail network** in the Paths banner (`#banner-railnet`, **Shift+L**; shown on the Rail and
   Signals tools, or once you have a Rail Station; one of the three maps at a time, `setRoadMap('rail')`, `R.railMap`):
   `drawRailNet` (js/render.js) colours your track by network (`railNet().comp`, the stretches trains run on, from

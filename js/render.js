@@ -10008,14 +10008,19 @@ function drawTraffic(ctx, ox, oy, z, inView) {
   ctx.save();
   ctx.font = `bold ${Math.round(clamp(z * 0.38, 11, 15))}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const drawn = [];
   for (const w of trafficWorst()) {
     const i = w.t % S.W, j = (w.t / S.W) | 0;
+    w.box = null;
     if (!inView(i, j, 2)) continue;
-    const x = ox + i * z + z / 2, y = oy + j * z - z * 0.35, label = `−${Math.round(w.n)} s/min`, tw = ctx.measureText(label).width + 10, th = Math.round(clamp(z * 0.38, 11, 15)) + 7;
+    const label = `−${Math.round(w.n)} s/min`, tw = ctx.measureText(label).width + 10, th = Math.round(clamp(z * 0.38, 11, 15)) + 7;
+    const x = ox + i * z + z / 2, y = oy + j * z - th / 2 - 2;
+    if (drawn.some((d) => Math.abs(d[0] - x) < (d[2] + tw) / 2 && Math.abs(d[1] - y) < th)) continue; // (zoomed out: the worse one's tag only)
+    drawn.push([x, y, tw]);
     ctx.fillStyle = 'rgba(20,12,12,0.85)'; ctx.strokeStyle = w.n >= TDELAY.advise ? '#ff4b4b' : '#ffd23d'; ctx.lineWidth = 1.5;
     roundRect(ctx, x - tw / 2, y - th / 2, tw, th, 4); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + 0.5);
-    w.box = [i + 0.5 - tw / 2 / z, j - 0.35 - th / 2 / z, tw / z, th / z]; // (its place on the map, in tiles, for a click on the tag: trafficTagAt)
+    w.box = [i + 0.5 - tw / 2 / z, j - (th + 2) / z, tw / z, th / z]; // (its place on the map, in tiles, for a click on the tag: trafficTagAt)
   }
   ctx.restore();
 }
