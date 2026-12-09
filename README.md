@@ -1352,7 +1352,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   so a bridge or canal drags out tile by tile), totals the Stone and the Grader time, and sends one order
   (`ORDERS.terraform(tool, tiles, target)`, at most `TERRA.most` = 48 tiles). Each tile becomes an **Earthworks** site
   (`BDEFS.earthwork`, `b.tf = { k: 'up'|'down'|'fill'|'dig', to, n }`, its own `b.cost` and `b.buildTime`), outside the
-  site limit. Only **Graders** (`BOTS.grader`: a Foundry robot, 3 rounds of parts, 0.6 of a Worker's speed) build them:
+  site limit. Only **Graders** (`BOTS.grader`: a Foundry robot, 3 rounds of parts, 0.6 of a Worker's speed, `offSlow` 0.6 off road
+  where a Worker keeps `OFFROAD_SLOW` 0.4, working at `rate` 1.1) build them:
   `siteReady` says no to Workers, so no Worker step, the Workforce rows or Call a builder touch them; `graderDispatch`
   (from `dispatch`) sends each free Grader to the nearest one it can stand beside (`tfReady`, `tfApproach`), and
   `doBuild` works it (`graderWork`: it faces the tile and throws dust). On the map (looks only, `js/terraform.js`):
@@ -1369,7 +1370,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   only `TERRA.reach` (6) tiles from the shore as the map was made (`tfInReach`: an originally dry tile within 6, 8-way;
   `tfDry0` reads `S.tfTiles`, which records what each changed tile was before the Graders first changed it, 1 dry or
   2 water, so new land never moves the shore and a save keeps it; a tidal flat counts as shore). Graders run on
-  batteries like Workers and charge at a Fuel Station. Yields are crates of Stone (`addLoot`, its owner's priority) where the
+  batteries and charge at a Fuel Station, draining `BATTERY.graderMove` (0.25/s) driving and `graderWork` (0.55/s) at work
+  (a Worker: 0.52 and 1.2). `graderDispatch` sends one only where its charge does the drive (`u.path`), the work and the
+  way back to the nearest Fuel Station (`graderNeed`, `graderBack`, a path; the way back goes in `task.back`, so
+  `headBack` sends it to charge in time instead of crawling home flat): a Grader below `BATTERY.low` still takes the
+  jobs within 6 tiles first, and a job out of reach even on a full charge is skipped for a minute (`b.walkFar`, shown on
+  its panel) instead of the old endless set-off-and-turn-back. It also builds **Ramp** sites (Paths → Ramps) with
+  their goods in within `GRADER_RAMP` (24) tiles, before the Workers are dispatched (not a rival's). Audit (tools/grader-test.js,
+  a Fuel Station 15 tiles from a line of 8 raised, a 2-tile channel and a Ramp broken): 29.9 min, 82% driving, before;
+  about 12 min, 55% driving, after; with a 5x5 flatten too it never finished before, 20 min after. Yields are crates of Stone (`addLoot`, its owner's priority) where the
   Grader stood. Refused: a rival's land, buildings (sites too), roads and planned roads, Ramps, track, pipes, resources,
   Trade Posts, Uplinks, landmarks, the dam, Passenger Town's ruins, the Walking Factory's yard, runways, rock, chasms,
   lava, tidal flats, the fault, fallen Lift cable, near a Murmur nest, and anywhere no robot of its owner's could get
@@ -3538,7 +3547,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   shows its recent busy time.
 - **Terrain levels:** the planet has terraces at different heights (lighter ground is higher). Bots
   can't climb cliffs; they use slopes at narrow passes, so some routes are long. Pave busy routes with
-  Paths (slopes too) and build a **Ramp** (Paths, Ramps) on the top or at the foot of a cliff to open your own way up or down. Worker assignment compares safe route lengths to the Ramp tile and the work tiles across the cliff (`rampApproach`, `rampSides`), so a Ramp down off a plateau is built from the top, and its foot can even be ground no bot can reach yet. Buildings can't be placed where they
+  Paths (slopes too) and build a **Ramp** (Paths, Ramps) on the top or at the foot of a cliff to open your own way up or down. A free Grader within 24 tiles takes it first (`graderDispatch`); else Worker assignment compares safe route lengths to the Ramp tile and the work tiles across the cliff (`rampApproach`, `rampSides`), so a Ramp down off a plateau is built from the top, and its foot can even be ground no bot can reach yet. Buildings can't be placed where they
   would block the only way through a pass.
 - **Placement undo:** for `SITE_UNDO` (10) seconds after you place a building (the `place` order notes `b.placedAt`,
   game time) an **Undo** chip shows at the foot of the map (`siteUndoTick`, `#undo-site`), and **Ctrl+Z** / **Cmd+Z**

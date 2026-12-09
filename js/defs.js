@@ -167,6 +167,9 @@ const BATTERY = {
   // runs its battery down at warbotWait a second, so it has to go home to recharge before long.
   warbotWait: 0.8, waitGrace: 15,
   low: 30, critical: 12, slow: 0.5,
+  // A Grader's big pack: it drains at graderMove a second driving and graderWork a second at work (a Worker's is
+  // workerMove and workerWork), so one charge lasts a few jobs out at a Terraform plan, not one.
+  graderMove: 0.25, graderWork: 0.55,
 };
 
 /*
@@ -185,8 +188,10 @@ const BOTS = {
   paver:   { name: 'Paver', plural: 'Pavers', speed: WORKER_SPEED, hp: 6, crew: 'paver', offroad: true,
     desc: 'A road crew bot. A Roadworks takes two: they lay your planned roads, twice as fast as a Worker, and surface roads with asphalt.' },
   // The earthmover (see TERRA): it works the Terraform plans (Build → Terraform) and nothing else.
-  grader:  { name: 'Grader', plural: 'Graders', speed: WORKER_SPEED * 0.6, hp: 12, grader: true, offroad: true, parts: 3,
-    desc: 'A slow tracked earthmover with a blade. It does your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and nothing else: dug earth comes out as Stone, and raised or filled ground takes Stone. Sent to break an enemy\'s Ramp it works under fire: escort it.' },
+  // Slow on roads, but its tracks keep 0.75 of that speed on open ground (offSlow; a Worker keeps OFFROAD_SLOW, 0.4).
+  // `rate`: how much faster than the nominal time it works an Earthworks or Ramp site (TERRA.time, BDEFS.ramp.buildTime).
+  grader:  { name: 'Grader', plural: 'Graders', speed: WORKER_SPEED * 0.6, hp: 12, grader: true, offroad: true, offSlow: 0.6, parts: 3, rate: 1.1,
+    desc: 'A tracked earthmover with a blade and a big battery. It does your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and builds Ramps (Paths → Ramps), faster than a Worker: dug earth comes out as Stone, and raised or filled ground takes Stone. Sent to break an enemy\'s Ramp it works under fire: escort it.' },
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
     desc: 'A truck pulling two trailers: 30 goods at once, several kinds in one trip, for bulk runs between your Command Base and far Depots (keeping a far Depot stocked with what the buildings round it need, filling supply orders, and bringing a far Depot\'s spare goods home). One does the work of about three Freight Trucks on a long asphalt run, on less Fuel. It only pays off on asphalt: on plain road it crawls. Slow to start and stop, it wears roads hard and holds up the traffic behind it.' },
   freight: { name: 'Freight Train', plural: 'Freight Trains', speed: WORKER_SPEED * 3.4, hp: 30, haul: true, rail: true, mixed: true, carry: 56, parts: 5, accel: 0.85, brake: 1.6,
@@ -662,7 +667,7 @@ const NAVAL_ON = true; // ships and Ports on naval maps (false switches them off
 /*
  * Terraforming, stage 1 (Build → Terraform; a Grader does the work, see tfPlace and completeEarthwork in sim.js).
  * One job per tile. Raise or lower it a level (a flatten moves it as many levels as it takes to reach its target):
- * `time` seconds of a Grader's work for each level of earth moved; raising costs `stone` Stone a level, lowering yields
+ * `time` seconds of work for each level of earth moved (a Grader works at BOTS.grader.rate: 19 s a level); raising costs `stone` Stone a level, lowering yields
  * `dug` (less than it costs, so a Grader is no better a Quarry: about 5 Stone a minute). Fill shallows (water beside land
  * becomes land, level with the lowest ground beside it): `fill` Stone, `fillTime` s, and only within `reach` tiles of the
  * shore as the map was made (tfInReach: no causeways across open sea). Dig a channel (land at the waterline beside water
@@ -2250,7 +2255,7 @@ const BDEFS = {
     cost: { cement: 5, alloy: 2 }, store: true, tank: 120, explodes: true, armor: 12, buildTime: 12,
   },
   ramp: {
-    name: 'Ramp', desc: 'Workers cut a sloped road into a low cliff so bots can climb between levels. Plan it in Paths, on the top or at the foot of a cliff. A worker builds it from whichever side is the shorter trip, so a Ramp down off high ground is built from the top: nobody drives all the way round.',
+    name: 'Ramp', desc: 'A sloped road cut into a low cliff so bots can climb between levels. Plan it in Paths, on the top or at the foot of a cliff. A free Grader nearby builds it (faster than a Worker), else a Worker does; either builds it from whichever side is the shorter trip, so a Ramp down off high ground is built from the top: nobody drives all the way round.',
     cost: { cement: 3, fiber: 1 }, ramp: true, armor: 4, buildTime: 10,
   },
   // A Terraform job on one tile (see TERRA): planned from Build → Terraform, worked by a Grader, gone when it's done.

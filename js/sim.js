@@ -1304,7 +1304,7 @@ function botCount(owner) {
 function botZone(u) { return S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]; }
 
 /** A civilian bot (any type but warbot) with nothing to do and enough charge for a job. */
-function isIdleWorker(u, brave) {
+function isIdleWorker(u, brave, anyBat) {
   if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.tcr || u.trr || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute; tcr: walking to a Troop Carrier; trr: to a Troop Car's station)
   if (BOTS[u.type].magpod) return false; // (a Maglev pod runs its guideway and nothing else: podAtTerminal)
   if (u.recycleTo) return false; // on its way to be recycled, sheltering for now (see takeCover)
@@ -1314,7 +1314,7 @@ function isIdleWorker(u, brave) {
   if (u.inside && gunShy(u) && !brave) { const b = getE(u.inside); if (b && b.owner === u.owner && foesAt(b)) return false; } // enemy warbots right outside: it stays in
   // A worker that is charging finishes first; one that is running low goes to charge before new jobs,
   // unless there's nowhere to charge: then it keeps working (slowly), or no one would bring the Fuel.
-  return (u.bat ?? 100) >= (insideCharger(u) ? 90 : BATTERY.low) || !canTopUp(u);
+  return anyBat || (u.bat ?? 100) >= (insideCharger(u) ? 90 : BATTERY.low) || !canTopUp(u); // (anyBat: graderDispatch weighs the charge itself)
 }
 
 /* ------------------------------------------------------------------ batteries */
@@ -1553,7 +1553,7 @@ function workerBattery(u, dt) {
     }
     return;
   }
-  const d = (u.moved ? BATTERY.workerMove : 0) + (u.busy ? BATTERY.workerWork : 0);
+  const gr = BOTS[u.type].grader, d = (u.moved ? (gr ? BATTERY.graderMove : BATTERY.workerMove) : 0) + (u.busy ? (gr ? BATTERY.graderWork : BATTERY.workerWork) : 0); // (a Grader's big pack: BATTERY.graderMove)
   if (d) u.bat = Math.max(0, u.bat - d * dt * drainMul(u));
 }
 
@@ -5013,9 +5013,9 @@ function doBuild(u, t, dt) {
   const def = BDEFS[s.type];
   const cap = siteFrac(s);
   if (s.progress < cap) {
-    s.progress = Math.min(cap, s.progress + (dt * S.players[u.owner].mult * batFactor(u) * cityBoost(u.owner, s.x + 0.5, s.y + 0.5) * radWork(s) * stormWork(s)) / (s.buildTime || def.buildTime)); // (faster by Arrival City, slower in a radiation zone or under a foe's Storm Front)
+    s.progress = Math.min(cap, s.progress + (dt * S.players[u.owner].mult * (BOTS[u.type].rate || 1) * batFactor(u) * cityBoost(u.owner, s.x + 0.5, s.y + 0.5) * radWork(s) * stormWork(s)) / (s.buildTime || def.buildTime)); // (faster by Arrival City, slower in a radiation zone or under a foe's Storm Front)
     u.busy = 1;
-    if (s.tf) graderWork(u, s);
+    if (s.tf || BOTS[u.type].grader) graderWork(u, s);
     if (s.magFrom && S.tick % 15 === u.id % 15) magBuildStep(s); // (a Maglev line: its pylons go up one by one)
     if (s.magEdit && s.progress > 0.99 && magEditBusy(s)) s.progress = 0.99; // (a line's new bends switch over once its pods are docked)
   }
@@ -5431,27 +5431,62 @@ function tfApproach(u, b) {
   return best;
 }
 
-/** Player p's free Graders take the Earthworks sites waiting for one, the nearest first (from dispatch). */
+/**
+ * Player p's free Graders take the Earthworks sites waiting for one, and the Ramp sites (Paths → Ramps) with their goods
+ * in within GRADER_RAMP tiles, the nearest first (from dispatch, before the Workers: a free Grader close by gets a Ramp
+ * first). A Grader takes a job only if its charge does it and gets it back to a Fuel Station (graderNeed): one low on
+ * charge still does the jobs right beside it before it goes, and one that can't get there and back even full is not
+ * sent at all (b.walkFar, a while), where before it set off, turned back flat and set off again for ever. (A rival's
+ * Grader, on its sortie, goes all the same and builds no Ramps.)
+ */
+const GRADER_RAMP = 24;
 function graderDispatch(p) {
   let sites = null;
   const P = S.players[p];
   for (const u of S.bots) {
-    if (u.dead || u.owner !== p || !BOTS[u.type].grader || !isIdleWorker(u) || recycling(u)) continue;
+    if (u.dead || u.owner !== p || !BOTS[u.type].grader || recycling(u)) continue;
+    const bat = u.bat ?? 100, full = isIdleWorker(u);
+    if (!full && !(bat >= BATTERY.critical && !u.inside && isIdleWorker(u, false, true) && canTopUp(u))) continue;
     if (!sites) {
-      sites = S.buildings.filter((b) => !b.dead && b.owner === p && !b.built && b.tf && !tfGrader(b) && tfReady(b) && !(b.tfNo > S.time) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)));
+      sites = S.buildings.filter((b) => !b.dead && b.owner === p && !b.built && (b.tf ? !tfGrader(b) && tfReady(b) : BDEFS[b.type].ramp && !P.ai && !b.builder && siteReady(b)) && !(b.tfNo > S.time) && !(P.danger && dangerAt(p, b.x, b.y) && !braveB(b)));
       if (!sites.length) return;
     }
-    let best = null, bd = Infinity;
+    let best = null, bd = Infinity, steps = 0;
     for (const b of sites) {
-      if (b.builder && tfGrader(b)) continue;
+      if (b.tf ? b.builder && tfGrader(b) : b.builder) continue;
       const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
-      if (d >= bd) continue;
-      if (tfApproach(u, b) >= 0) { bd = d; best = b; } else b.tfNoAt = S.time; // (no free ground beside it on this Grader's side)
+      if (d >= bd || (!b.tf && d > GRADER_RAMP * GRADER_RAMP) || (!full && d > 36)) continue; // (low on charge: only what's right beside it)
+      if (b.tf) { if (tfApproach(u, b) >= 0) { bd = d; best = b; } else b.tfNoAt = S.time; continue; } // (no free ground beside it on this Grader's side)
+      const ra = rampApproach(u, b);
+      if (ra) { bd = d; best = b; steps = ra.steps; }
     }
     if (!best) continue;
     assignBuild(u, best);
-    if (!(u.task && u.task.type === 'build')) { best.tfNo = S.time + 20; best.tfNoAt = S.time; } // (no way there now: try again in a while)
+    if (!(u.task && u.task.type === 'build')) { if (best.tf) { best.tfNo = S.time + 20; best.tfNoAt = S.time; } continue; } // (no way there now: try again in a while)
+    // Its charge: the drive there, the work, and the drive from there to the nearest Fuel Station.
+    if (u.path) steps = Math.max(steps, u.path.length - (u.pi || 0));
+    const back = graderBack(u, best), work = (best.buildTime || BDEFS[best.type].buildTime) * (1 - best.progress);
+    const need = graderNeed(u, steps, work) + back;
+    if (bat - BATTERY.critical >= need || !canTopUp(u) || P.ai) { u.task.back = Math.ceil(back); continue; } // (headBack: it leaves for a charge with enough to get there)
+    cancelTask(u); best.builder = 0;
+    if (full && bat >= 90) { best.tfNo = S.time + 60; best.walkFar = 1; } // (too far to get there, work and get back even on a full charge)
+    else if (!u.inside) goCharge(u);
   }
+}
+
+/** The charge Grader u burns driving `steps` tiles and working `work` seconds of a site's nominal time. */
+function graderNeed(u, steps, work) {
+  const bt = BOTS[u.type];
+  return drainMul(u) * (BATTERY.graderMove * (1.25 * steps) / (bt.speed * (bt.offSlow || OFFROAD_SLOW)) + BATTERY.graderWork * work / (bt.rate || 1));
+}
+
+/** The charge Grader u needs to drive from where it works site b to the nearest Fuel Station, by the way it would go. */
+function graderBack(u, b) {
+  let c = null, d = Infinity;
+  for (const x of S.buildings) if (!x.dead && x.owner === u.owner && x.built && BDEFS[x.type].charger) { const e = dist2(x.x, x.y, b.x, b.y); if (e < d) { d = e; c = x; } }
+  if (!c) return 0;
+  const at = u.goal ?? tIdx(b.x, b.y), path = findPath(at % S.W, (at / S.W) | 0, c.x, c.y, u.owner, routeOpts(u));
+  return 2 + graderNeed(u, path ? path.length : 1.4 * Math.sqrt(d), 0);
 }
 
 /** A Grader at work on site s (doBuild): it faces the tile and throws up dust now and then. */
@@ -5484,6 +5519,7 @@ function tfStatus(b) {
   if (b.unlinked && !tfReady(b)) return 'No road to storage yet';
   if (!tfReady(b)) return b.tf.k === 'soil' ? 'Waiting for Fiber and Stone' : `Waiting for ${costText(siteCost(b))}`;
   if (g) return 'A Grader is on its way';
+  if (b.walkFar && b.tfNo > S.time) return 'Too far for a Grader to get to, work and get back on a charge: a Fuel Station nearer it brings one';
   if (!tfHasGrader(b.owner)) return 'Waiting for a Grader: order one at the Bot Foundry';
   return b.tfNoAt > S.time - 45 ? 'No Grader can get beside it: it needs free ground beside it that your robots can reach' : 'Waiting for a Grader';
 }
