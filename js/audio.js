@@ -8,8 +8,9 @@
  * and horns in jams, and the wind of each biome (with birds and insects in the forest). A built-up
  * colony on screen has its own bustle, thicker the more there is of it (see updateBeds): a city
  * murmur, the hum of its working factories and each kind of factory at its work (clanking furnaces,
- * presses, wrenches and machine tools, drills, pumps, beeping fabs), far-off horns in a big city. Trains rumble along with their wheels
- * clacking over the joints, sound their horn pulling out and squeal braking in; aircraft drone
+ * presses, wrenches and machine tools, drills, pumps, beeping fabs), far-off horns in a big city. Freight Trains drone along
+ * with their wheels clacking over the joints, sound their horn pulling out and at level crossings, squeal and hiss braking
+ * in with their couplings clanking; Streamliners whine and rush by, chime pulling out and hum down into a station; aircraft drone
  * overhead, whine in on the approach and screech down on the runway; ships hoot leaving port; the
  * sea washes the shore and lava bubbles. Away from the streets the land itself is
  * heard (see natureBeds and biomeCall): each biome's rustle, hiss, drone or shimmer and its calls, surf and lapping
@@ -243,7 +244,7 @@ function _noise(dur, vol, o) {
 }
 
 const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
-  touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, brakes: 1, clack: 0.05, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
+  touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, xinghorn: 2.5, brakes: 1, airhiss: 1, couple: 0.6, clack: 0.05, streamchime: 1.2, streamxing: 2.5, regen: 1, streamsigh: 1, whoosh: 1.2, sclack: 0.04, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
   launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, rocket: 0.12, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
   bombhit: 0.12, howitzerhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
@@ -915,10 +916,38 @@ function sfx(name, dest, y, dur) {
       _noise(2.4, 0.07, { type: 'bandpass', freq: 240, to: 900, q: 0.7, attack: 0.6, dest: D });
       _tone(60, 2.2, 'sawtooth', 0.02, 95, 0, D);
       break;
-    // Trains: a two-tone horn pulling out, brakes squealing coming in, and the wheels over a rail joint.
-    case 'trainhorn': [233, 277, 349].forEach((f) => { _tone(f, 1.1, 'sawtooth', 0.016, f * 0.99, 0, D); _tone(f, 0.5, 'sawtooth', 0.014, null, 1.25, D); }); break;
-    case 'brakes': _noise(1.6, 0.03, { type: 'bandpass', freq: 3800, to: 3200, q: 9, attack: 0.2, dest: D }); _tone(3400, 1.4, 'sine', 0.006, 3000, 0.1, D); break;
-    case 'clack': _noise(0.035, 0.05, { type: 'bandpass', freq: 1800, q: 1.6, dest: D }); _noise(0.035, 0.04, { type: 'bandpass', freq: 1500, q: 1.6, delay: 0.085, dest: D }); _tone(95, 0.06, 'sine', 0.03, 70, 0, D); break;
+    // Trains. A Freight Train: a deep three-chime air horn pulling out (a long blast, a short one), at a level crossing
+    // two short blasts; the air brakes squealing in, a hiss of air as it stops, and its couplings clanking as the slack
+    // runs out (starting) or in (stopping), wagon after wagon down the train; its wheels over a joint, clickety-clack
+    // (`dur`: the gap between the two axles of a bogie, shorter the faster it goes).
+    case 'trainhorn': [185, 233, 277].forEach((f, k) => { const d = 1 + 0.004 * k; _tone(f * d, 1.15, 'sawtooth', 0.014, f * d * 0.985, 0, D); _tone(f * 0.5, 1.1, 'square', 0.004, null, 0, D); _tone(f * d, 0.45, 'sawtooth', 0.013, f * d * 0.99, 1.3, D); }); break;
+    case 'xinghorn': [185, 233, 277].forEach((f) => { _tone(f, 0.32, 'sawtooth', 0.012, f * 0.99, 0, D); _tone(f, 0.32, 'sawtooth', 0.012, f * 0.99, 0.45, D); }); break;
+    case 'brakes': _noise(1.6, 0.03, { type: 'bandpass', freq: 3800, to: 3200, q: 9, attack: 0.2, dest: D }); _tone(3400, 1.4, 'sine', 0.006, 3000, 0.1, D); _noise(1.2, 0.012, { type: 'highpass', freq: 2600, attack: 0.3, dest: D }); break;
+    case 'airhiss': _noise(1.1, 0.03, { type: 'highpass', freq: 3000, to: 5200, attack: 0.02, dest: D }); _tone(120, 0.12, 'triangle', 0.02, 70, 0, D); break;
+    case 'couple': { // (dur 1: the slack running out, pulling away; 0: running in, stopping)
+      const n = 5, gap = dur === 1 ? 0.2 : 0.13;
+      for (let k = 0; k < n; k++) {
+        const a = 0.05 + k * gap * (1 + 0.15 * Math.random()), f = 230 + Math.random() * 90, lv = 0.03 * (1 - k * 0.12);
+        _tone(f, 0.09, 'square', lv * 0.35, f * 0.7, a, D);
+        _noise(0.06, lv, { type: 'bandpass', freq: 1300 + Math.random() * 500, q: 3, attack: 0.001, delay: a, dest: D });
+      }
+      break;
+    }
+    case 'clack': { const g = Math.max(0.05, Math.min(0.14, dur || 0.085)); // two axles over the joint, then the next bogie's two
+      _noise(0.035, 0.05, { type: 'bandpass', freq: 1800, q: 1.6, dest: D }); _noise(0.035, 0.04, { type: 'bandpass', freq: 1500, q: 1.6, delay: g, dest: D }); _tone(95, 0.06, 'sine', 0.03, 70, 0, D);
+      _noise(0.035, 0.045, { type: 'bandpass', freq: 1700, q: 1.6, delay: g * 3.2, dest: D }); _noise(0.035, 0.035, { type: 'bandpass', freq: 1450, q: 1.6, delay: g * 4.2, dest: D }); _tone(90, 0.06, 'sine', 0.025, 68, g * 3.2, D);
+      break; }
+    // A Streamliner: a bright two-note chime pulling out (a crossing: a quick one), a falling electric whine as its
+    // motors brake it in (regenerative), a soft pneumatic sigh at the platform, a rush of air going by close, and
+    // a lighter, quicker tick over the joints.
+    case 'streamchime': [[988, 0], [1319, 0.22], [1976, 0.22]].forEach(([f, d], k) => { _tone(f, 1.1, 'sine', k === 2 ? 0.006 : 0.026, null, d, D); _tone(f * 2.76, 0.4, 'sine', 0.004, null, d, D); }); break;
+    case 'streamxing': _tone(1319, 0.35, 'sine', 0.018, null, 0, D); _tone(988, 0.5, 'sine', 0.018, null, 0.16, D); break;
+    case 'regen': _tone(1500, 1.8, 'sine', 0.012, 380, 0, D); _tone(2250, 1.8, 'triangle', 0.004, 570, 0, D); _tone(750, 1.8, 'sine', 0.008, 190, 0, D); break;
+    case 'streamsigh': _noise(0.7, 0.02, { type: 'bandpass', freq: 2400, to: 900, q: 0.9, attack: 0.05, dest: D }); break;
+    case 'whoosh': _noise(1.2, 0.06, { type: 'bandpass', freq: 500, to: 1900, q: 0.7, attack: 0.5, dest: D }); _noise(0.9, 0.035, { type: 'lowpass', freq: 400, to: 160, attack: 0.45, delay: 0.25, dest: D }); break;
+    case 'sclack': { const g = Math.max(0.03, Math.min(0.07, dur || 0.045));
+      _noise(0.02, 0.025, { type: 'bandpass', freq: 2600, q: 2, dest: D }); _noise(0.02, 0.02, { type: 'bandpass', freq: 2300, q: 2, delay: g, dest: D }); _tone(140, 0.04, 'sine', 0.012, 110, 0, D);
+      break; }
     case 'shiphorn': _tone(98, 1.8, 'sawtooth', 0.03, 96, 0, D); _tone(147, 1.8, 'sawtooth', 0.018, 145, 0, D); break;
     case 'bubble': { const f = 90 + Math.random() * 80; _tone(f, 0.14, 'sine', 0.05, f * 2.2, 0, D); _noise(0.2, 0.02, { freq: 300, dest: D }); break; } // lava
     case 'cricket': { const f = 4300 + Math.random() * 500; for (let k = 0; k < 3; k++) _tone(f, 0.035, 'triangle', 0.008, null, k * 0.06, D); break; }
@@ -1436,7 +1465,7 @@ function sirenTick(live) {
   }
 }
 
-const WORLD = { t: 0, honk: {}, brake: {}, mood: 0, bed: null, ph: {}, vel: {}, horn: {}, port: {} };
+const WORLD = { t: 0, honk: {}, brake: {}, mood: 0, bed: null, ph: {}, vel: {}, horn: {}, port: {}, stop: {}, xing: {}, rush: {} };
 
 /** What each kind of working factory sounds like (see audioTick). */
 const WORK_SOUNDS = {
@@ -1559,8 +1588,8 @@ function audioTick(dt) {
   for (const u of S.bots) if (u.fight && !u.dead && !u.inside && on(u.x, u.y)) fights++;
   WORLD.fray = Math.min(1, fights / 6 + Math.max(0, 1 - (ac.currentTime - (WORLD.boomAt ?? -99)) / 12));
   // Vehicles of every colony on screen: aircraft (in the air, on the runway), trains and ships, and what they're doing.
-  let fly = 0, flyX = 0, rail = 0, railV = 0;
-  const trainsOn = [], now = S.time;
+  let fly = 0, flyX = 0, fV = 0, sV = 0;
+  const fTr = [], sTr = [], now = S.time;
   for (const u of S.bots) {
     if (u.dead) continue;
     const B = BOTS[u.type];
@@ -1577,13 +1606,32 @@ function audioTick(dt) {
       continue;
     }
     if (B.rail) {
-      const v = u.inside ? 0 : u.vel || 0, v0 = WORLD.vel[u.id] || 0;
+      const v = u.inside ? 0 : u.vel || 0, v0 = WORLD.vel[u.id] || 0, st = !!u.stream;
       WORLD.vel[u.id] = v;
-      if (u.inside || !on(u.x, u.y)) continue;
-      if (v > 0.15) { rail++; railV += v; trainsOn.push(u); }
-      // Pulling out (from a stop to under way): the horn. Slowing hard from speed: the brakes.
-      if (v0 < 0.12 && v > 0.3 && now - (WORLD.horn[u.id] || -99) > 20) { WORLD.horn[u.id] = now; at(u, 'trainhorn', 0.9); }
-      else if (v0 > 1.1 && v < v0 - 0.35 && now - (WORLD.brake[u.id] || -99) > 12) { WORLD.brake[u.id] = now; at(u, 'brakes', 0.8); }
+      if (!on(u.x, u.y)) continue;
+      const voice = (name, vol, d) => { const g = mapVoice(u.x, u.y, vol); if (g) sfx(name, g, 0, d); };
+      // Coming to a stop (at a station, a signal): a Freight Train's air hiss and its couplings running in; a
+      // Streamliner's soft sigh.
+      if (v0 > 0.25 && v < 0.1 && now - (WORLD.stop[u.id] || -99) > 8) {
+        WORLD.stop[u.id] = now;
+        if (st) voice('streamsigh', 0.7); else { voice('airhiss', 0.6); voice('couple', 0.55, 0); }
+      }
+      if (u.inside) continue;
+      if (v > 0.15) { (st ? sTr : fTr).push(u); if (st) sV += v; else fV += v; }
+      // Pulling out (from a stop to under way): the horn (a Streamliner's chime) and the couplings taking up the
+      // slack. Slowing hard from speed: the brakes (a Streamliner's motors whining down).
+      if (v0 < 0.12 && v > 0.3 && now - (WORLD.horn[u.id] || -99) > 20) {
+        WORLD.horn[u.id] = now;
+        if (st) voice('streamchime', 0.8); else { voice('trainhorn', 0.9); voice('couple', 0.5, 1); }
+      } else if (v0 > (st ? 1.8 : 1.1) && v < v0 - 0.35 && now - (WORLD.brake[u.id] || -99) > 12) { WORLD.brake[u.id] = now; voice(st ? 'regen' : 'brakes', 0.8); }
+      // Over a level crossing at speed: two blasts of the horn (a Streamliner: a quick chime).
+      const tt = Math.floor(u.y) * S.W + Math.floor(u.x);
+      if (v > 1 && S.road[tt] && S.rail && S.rail[tt] && now - (WORLD.xing[u.id] || -99) > 15) { WORLD.xing[u.id] = now; voice(st ? 'streamxing' : 'xinghorn', 0.75); }
+      // A Streamliner rushing by close (zoomed in, near the middle of the view): the air it pushes.
+      if (st && v > 3 && zoomLoud() > 0.45 && now - (WORLD.rush[u.id] || -99) > 6) {
+        const p = worldToScreen(u.x, u.y);
+        if (Math.abs(p.x - R.w / 2) < R.w * 0.3 && Math.abs(p.y - R.h / 2) < R.h * 0.3) { WORLD.rush[u.id] = now; voice('whoosh', 0.9); }
+      }
       continue;
     }
     if (B.sea) {
@@ -1594,7 +1642,10 @@ function audioTick(dt) {
     }
   }
   WORLD.fly = fly; WORLD.flyPan = fly ? Math.max(-0.8, Math.min(0.8, (flyX / fly / R.w) * 2 - 1)) : 0;
-  WORLD.rail = rail; WORLD.railV = rail ? railV / rail : 0; WORLD.trains = trainsOn;
+  // Trains under way on screen, Freight Trains and Streamliners apart: how many, how fast, and where (ambienceBeds).
+  const panOf = (L) => { let x = 0; for (const u of L) x += worldToScreen(u.x, u.y).x; return L.length ? Math.max(-0.7, Math.min(0.7, (x / L.length / R.w) * 2 - 1)) : 0; };
+  WORLD.fTr = fTr; WORLD.fV = fTr.length ? fV / fTr.length : 0; WORLD.fPan = panOf(fTr);
+  WORLD.sTr = sTr; WORLD.sV = sTr.length ? sV / sTr.length : 0; WORLD.sPan = panOf(sTr);
   // The colony on screen: how built-up it is, and its factories at work.
   let built = 0, works = 0;
   const workers = [];
@@ -1776,7 +1827,8 @@ function updateBeds(live, dt) {
  * The steadier sounds of a colony and its traffic on screen, each a voice made once and turned up or down:
  * - the city: a murmur that thickens with the buildings on screen (and a little with the whole colony), quieter at night;
  * - industry: the low hum of the factories at work;
- * - trains: a diesel throb while any roll on screen, and their wheels clacking over the joints, faster the faster they go;
+ * - trains: a Freight Train's diesel drone and a Streamliner's electric whine and rush of air, each climbing with
+ *   their speed and panned to them, and their wheels over the joints (clickety-clack; a Streamliner's lighter tick), faster the faster they go;
  * - aircraft: the drone of the engines overhead, panned to where they are;
  * - the sea: the wash of the waves on the shore when there's sea on screen, swelling and falling;
  * (The night's crickets and the rest: nightSounds.)
@@ -1803,7 +1855,9 @@ function ambienceBeds(live, dt, zl) {
     const indAm = ac.createGain(); indAm.gain.value = 1;
     for (const [rate, depth] of [[0.11, 0.22], [0.047, 0.18]]) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = rate; lg.gain.value = depth; l.connect(lg).connect(indAm.gain); l.start(); }
     ilp.connect(indAm).connect(ind).connect(A.fxBus);
-    // Trains: a diesel throb (two low tones, pulsing).
+    // Freight Trains: a diesel-electric drone (two low tones, pulsing with the engine's firing), panned to them; its
+    // pitch, pulse and brightness climb with their speed (see below).
+    const pan = () => { const n = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); n.connect(A.fxBus); return n; };
     const rail = ac.createGain(); rail.gain.value = 0;
     const rlp = ac.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 240;
     const rAm = ac.createGain(); rAm.gain.value = 0.7;
@@ -1811,8 +1865,17 @@ function ambienceBeds(live, dt, zl) {
     const dg2 = ac.createGain(); dg2.gain.value = 0.4;
     d1.connect(rAm); d2.connect(dg2).connect(rAm);
     const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 7; lg.gain.value = 0.3; lfo.connect(lg).connect(rAm.gain);
-    rAm.connect(rlp).connect(rail).connect(A.fxBus);
+    const rPan = pan();
+    rAm.connect(rlp).connect(rail).connect(rPan);
     d1.start(); d2.start(); lfo.start();
+    // Streamliners: the electric motors' whine (a tone, its fifth and its octave, as an inverter sings) through a
+    // band that follows it, and under it the rush of air along the body, both climbing with their speed.
+    const sw = ac.createGain(); sw.gain.value = 0;
+    const sbp = ac.createBiquadFilter(); sbp.type = 'bandpass'; sbp.frequency.value = 600; sbp.Q.value = 1.2;
+    const sOsc = [[1, 'sine', 0.6], [1.5, 'triangle', 0.25], [2, 'sine', 0.15]].map(([k, w, lv]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = w; o.frequency.value = 300 * k; g.gain.value = lv; o.connect(g).connect(sbp); o.start(); return { o, k }; });
+    const sPan = pan();
+    sbp.connect(sw).connect(sPan);
+    const sAir = noiseVoice('bandpass', 700, 0.6); sAir.g.connect(sPan);
     // Aircraft: the drone of turboprops and jets (noise and a low buzz), panned.
     const air = noiseVoice('bandpass', 900, 0.8), airPan = ac.createStereoPanner ? ac.createStereoPanner() : null;
     const ab = ac.createOscillator(), abg = ac.createGain(); ab.type = 'sawtooth'; ab.frequency.value = 78; abg.gain.value = 0;
@@ -1820,7 +1883,7 @@ function ambienceBeds(live, dt, zl) {
     if (airPan) { air.g.connect(airPan); abg.connect(airPan); airPan.connect(A.fxBus); } else { air.g.connect(A.fxBus); abg.connect(A.fxBus); }
     // The sea: low, rumbling wash.
     const sea = noiseVoice('lowpass', 520, 0.5); sea.g.connect(A.natureBus);
-    WORLD.amb = { city, chatter, ind, ilp, indOsc, rail, air, airPan, abg, sea, clack: 0 };
+    WORLD.amb = { city, chatter, ind, ilp, indOsc, rail, rlp, d1, d2, lfo, rPan, sw, sbp, sOsc, sAir, sPan, air, airPan, abg, sea, clack: 0, sclack: 0 };
   }
   const M = WORLD.amb, on = live && AUDIO.fx > 0, natOn = live && AUDIO.amb > 0;
   const night = typeof todNow === 'function' && S ? todNow().lights || 0 : 0;
@@ -1837,16 +1900,35 @@ function ambienceBeds(live, dt, zl) {
     M.indOsc.forEach((v, k) => v.o.frequency.setTargetAtTime(v.f * (1 + 0.012 * Math.sin(t * (0.07 + 0.03 * k) + k * 2.1)), t, 2));
     M.ilp.frequency.setTargetAtTime(230 + 70 * Math.sin(t * 0.09 + 1) * Math.sin(t * 0.023), t, 2);
   }
-  // Trains.
-  const rv = WORLD.railV || 0;
-  M.rail.gain.setTargetAtTime(on && WORLD.rail ? Math.min(0.06, 0.03 * Math.sqrt(WORLD.rail)) * zl : 0, t, 0.4);
-  if (on && WORLD.rail && WORLD.trains && WORLD.trains.length) {
-    M.clack -= dt;
-    if (M.clack <= 0) {
-      M.clack = Math.max(0.28, 1.4 / Math.max(0.4, rv)); // a joint every few tiles: faster the faster they go
-      const u = WORLD.trains[Math.floor(Math.random() * WORLD.trains.length)], v = mapVoice(u.x, u.y, 0.8);
-      if (v) sfx('clack', v);
-    }
+  // Trains: the Freight Trains' diesel and the Streamliners' whine, each louder the more of them there are (one voice
+  // however many), and their wheels over the joints, one train at a time, paced by their speed.
+  const nF = on ? (WORLD.fTr || []).length : 0, nS = on ? (WORLD.sTr || []).length : 0, fv = WORLD.fV || 0, sv = WORLD.sV || 0;
+  M.rail.gain.setTargetAtTime(nF ? Math.min(0.06, 0.03 * Math.sqrt(nF)) * (0.75 + 0.08 * fv) * zl : 0, t, 0.4);
+  if (nF) {
+    M.d1.frequency.setTargetAtTime(40 + 5 * fv, t, 0.6); M.d2.frequency.setTargetAtTime(60 + 7.5 * fv, t, 0.6);
+    M.lfo.frequency.setTargetAtTime(5 + 1.6 * fv, t, 0.6); M.rlp.frequency.setTargetAtTime(200 + 45 * fv, t, 0.6);
+    if (M.rPan.pan) M.rPan.pan.setTargetAtTime(WORLD.fPan || 0, t, 0.4);
+  }
+  M.sw.gain.setTargetAtTime(nS ? Math.min(0.03, 0.016 * Math.sqrt(nS)) * zl : 0, t, 0.5);
+  M.sAir.g.gain.setTargetAtTime(nS ? Math.min(0.035, 0.0035 * sv * Math.sqrt(nS)) * zl : 0, t, 0.5);
+  if (nS) {
+    const f = 180 + 120 * sv; // (about 1.1 kHz at full speed, sweeping down as it brakes)
+    for (const v of M.sOsc) v.o.frequency.setTargetAtTime(f * v.k, t, 0.5);
+    M.sbp.frequency.setTargetAtTime(f * 1.3, t, 0.5); M.sAir.f.frequency.setTargetAtTime(500 + 120 * sv, t, 0.5);
+    if (M.sPan.pan) M.sPan.pan.setTargetAtTime(WORLD.sPan || 0, t, 0.4);
+  }
+  // A Freight Train's bogies are a few tiles apart, its axles near: at speed v the joint comes every 1.4/v s and the
+  // axle pair 0.35/v apart. A Streamliner's is lighter and quicker. (Never faster than one every quarter second.)
+  M.clack -= dt; M.sclack -= dt;
+  if (nF && M.clack <= 0) {
+    M.clack = Math.max(0.3, 1.4 / Math.max(0.4, fv)) * (0.9 + 0.2 * Math.random());
+    const u = WORLD.fTr[Math.floor(Math.random() * nF)], g = mapVoice(u.x, u.y, 0.8);
+    if (g) sfx('clack', g, 0, 0.35 / Math.max(0.5, u.vel || fv));
+  }
+  if (nS && M.sclack <= 0) {
+    M.sclack = Math.max(0.25, 1.6 / Math.max(0.5, sv)) * (0.9 + 0.2 * Math.random());
+    const u = WORLD.sTr[Math.floor(Math.random() * nS)], g = mapVoice(u.x, u.y, 0.6);
+    if (g) sfx('sclack', g, 0, 0.3 / Math.max(0.5, u.vel || sv));
   }
   // Aircraft.
   M.air.g.gain.setTargetAtTime(on && WORLD.fly ? Math.min(0.05, 0.03 * Math.sqrt(WORLD.fly)) * zl : 0, t, 0.5);

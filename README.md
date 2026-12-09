@@ -5700,8 +5700,12 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   city murmur that rises with the built-up area on screen (and a little with the colony's size; quieter at night),
   far-off horns in a big town, a soft industrial hum under working factories (it and the traffic hum wander in pitch and swell and ease, never one
   steady drone) plus their own one-shots (`WORK_SOUNDS`:
-  furnaces, clanks, drills, pump thumps, beeps; the Smelter and the Bot Foundry also press, ratchet and machine), a train's diesel throb and rail clack that quickens with its speed,
-  its horn as it pulls out and brakes as it slows, aircraft engines panned to where they fly, with a rival's take-off
+  furnaces, clanks, drills, pump thumps, beeps; the Smelter and the Bot Foundry also press, ratchet and machine), trains (`ambienceBeds`, one voice per kind however many, panned):
+  a Freight Train's diesel drone climbing with its speed, a clickety-clack over the joints that quickens with it, a deep
+  three-chime horn pulling out and two blasts at level crossings, air brakes squealing in, a hiss and its couplings
+  clanking down the train as it stops and starts; a Streamliner's electric whine sweeping up and down with its speed
+  over a rush of air, a lighter, quicker tick, a bright two-note chime pulling out, its motors humming down braking in,
+  a soft sigh at the platform and a whoosh going by close (zoomed in, mid-view), aircraft engines panned to where they fly, with a rival's take-off
   roll, the approach whine and the touchdown chirp, a ship's horn leaving port, the sea's wash (full on the sea maps,
   Islands, Tidal flats and Four Isles; softer on lakes and rivers) and bubbling lava. Under it
   all, **the land's own sounds** (`natureBeds`, `biomeCall`, `nightSounds`; with the wind, the night and the sea they go through a bus of
