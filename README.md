@@ -2046,6 +2046,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the Troop Car right behind the locomotive, an olive coach with a team band and a window lit for every two riders,
   `TROOP_WINDOWS`; the Tank Car last, a silver tank with a dome ringed in team light, hoops, a hazard band and a gauge in
   its load's colour drawn in code; ART_GUIDE Batch 49; `drawTrainCar` draws them in code while the art isn't in). The panel's **Cars** section (`refreshTrainCars`) and rows (`trainCarRows`: seats taken, what the tank holds).
+  - *Haulers ride too* (Dec 9 2026, the owner's ask): `trainRider` takes an empty Hauler, two seats (`trideSeat`,
+    `trideSeats`: joining a ride, filling the band and boarding count seats, not riders). `haulerRide` (from
+    `updateWorker`, like `workerRide`) offers a ride to a Hauler setting off empty for its base or a far pickup
+    (`railRideOffer`, the same rule). A Hauler's doors are road tiles (`stationDoor(s, z, road)`), it is let out onto the
+    road round the drop (`trainUnload`), and with no road from it to where it's going its drive counts as endless
+    (`tw` Infinity: every ride pays). `haulerOut`: a Hauler based at a station whose roads aren't joined to its own
+    (`crewTo` bases it only if a Troop Car line joins the two; `goHome` asks again while it waits). Stats `trHl`,
+    `trHlRode`. A rider walking to its station isn't idle for dispatch (`isIdleWorker`: `u.trr`). Test:
+    `tools/rail-forward-test.js` 2.
   - *The Tank Car* (`hold` 24, one liquid at a time): a liquid fits only in the tank (`carryOf`, `assignHaul`: the main
     good or one of a mixed load's, `trainTank`, `trainLiquid`), pumped (no handling time, never boxed: `handleTime`,
     `u.bx`). A line with a tank train (`tankLine`, per tick `carsNow`) stocks Crude and Fuel like any good: `railPlan`

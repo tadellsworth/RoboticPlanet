@@ -100,5 +100,50 @@ if (want(1)) {
   check('haulers: no Fuel Station near is noticed (the panel warns); Depots and stations only', !w.ch && w.home && w.dep && !w.lab, w);
 }
 
+// ---- 2. Riding the Troop Car
+if (want(2)) {
+  const r = run(mk(), `${STRIP({ roads: 'split', cars: { troop: 1 } })}
+    const h = bot('hauler', 10, 10), keep = bot('hauler', 10, 4);
+    const dry = haulerOut(h, B, true);
+    applyOrder(0, 'keepHl', [B.id, 1]);
+    let rode = 0, seats = 0;
+    const t = step(150, () => { if (h.ferryWait && h.ferryWait.car) { rode = 1; seats = trideSeats(ferryAboard(T)); } return rode && h.inside === B.id; });
+    // it works there: goods in B for a site by it
+    B.stock.cement = (B.stock.cement || 0) + 30; B.stock.alloy = (B.stock.alloy || 0) + 30;
+    const sb = addBuilding(0, 'depot', 11, 75, false);
+    let carried = 0;
+    step(90, () => { const q = h.task; if (q && q.type === 'haul' && q.dst === sb.id && q.phase === 'toDst') carried = 1; return carried; });
+    const saved = serializeGame();
+    step(5); const h1 = hashState(); deserializeGame(saved); step(5); const h2 = hashState();
+    return { dry, rode, seats, t, inB: h.inside === B.id, based: h.base === B.id, carried, stats: S.players[0].stats.trHl || 0, same: h1 === h2, other: !keep.base, task: T.task && T.task.type };
+  `);
+  check('ride: a Hauler based at a station its roads don\'t reach rides the Troop Car out (two seats) and lives there', r.dry && r.rode && r.seats === 2 && r.t > 0 && r.based, r);
+  check('ride: on arrival it carries on that area\'s roads; the train goes back to its runs', r.carried && r.stats === 1 && r.task !== 'pass', r);
+  check('ride: a save after the ride loads to the same hash', r.same, r);
+  const mid = run(mk(), `${STRIP({ roads: 'split', cars: { troop: 1 } })}
+    const h = bot('hauler', 10, 10);
+    applyOrder(0, 'keepHl', [B.id, 1]);
+    step(60, () => h.ferryWait && h.ferryWait.car && T.y > 20);
+    const saved = serializeGame(), aboard = !!h.ferryWait;
+    step(8); const h1 = hashState(); deserializeGame(saved); step(8); const h2 = hashState();
+    return { aboard, same: h1 === h2 };
+  `);
+  check('ride: a save made with the Hauler aboard loads to the same hash', mid.aboard && mid.same, mid);
+  const seat = run(mk(), `${STRIP({ roads: 'both', cars: { troop: 1 } })}
+    const hs = []; for (let k = 0; k < 13; k++) hs.push(bot('hauler', 10, 4 + k));
+    return { one: trideSeat(hs[0]), w: trideSeat(bot('worker', 9, 9)), all: trideSeats(hs.map((u) => u.id)), rider: trainRider(hs[0]), full: (() => { hs[1].carry = 'alloy'; hs[1].carryN = 1; return trainRider(hs[1]); })() };
+  `);
+  check('ride: a Hauler takes two seats, a Worker one; one with goods aboard doesn\'t ride', seat.one === 2 && seat.w === 1 && seat.all === 26 && seat.rider && !seat.full, seat);
+  const quick = (cars) => run(mk(), `${STRIP({ roads: 'both', cars })}
+    const h = bot('hauler', 10, 6);
+    applyOrder(0, 'keepHl', [B.id, 1]);
+    let rode = 0;
+    const t = step(200, () => { if (h.ferryWait && h.ferryWait.car) rode = 1; return h.inside === B.id; });
+    return { rode, t };
+  `);
+  const qa = quick({ troop: 1 }), qb = quick(null);
+  check(`ride: with a road all the way and driving no slower, it drives (${qa.t} s, ${qb.t} s with no train)`, !qa.rode && qa.t > 0 && qb.t > 0 && qa.t <= qb.t + 1, { qa, qb });
+}
+
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }
 console.log('\nall passed');

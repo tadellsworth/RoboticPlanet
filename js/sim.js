@@ -1305,7 +1305,7 @@ function botZone(u) { return S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))]; }
 
 /** A civilian bot (any type but warbot) with nothing to do and enough charge for a job. */
 function isIdleWorker(u, brave) {
-  if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.tcr || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute; tcr: walking to a Troop Carrier)
+  if (isArmy(u) || u.dead || u.carry || u.ferryWait || u.tcr || u.trr || u.dropping || (u.task && u.task.type !== 'home')) return false; // (dropping: still on its parachute; tcr: walking to a Troop Carrier; trr: to a Troop Car's station)
   if (BOTS[u.type].magpod) return false; // (a Maglev pod runs its guideway and nothing else: podAtTerminal)
   if (u.recycleTo) return false; // on its way to be recycled, sheltering for now (see takeCover)
   brave = brave || braveP(u.owner); // (for a job done under fire, or with Work under fire everywhere: it comes out all the same)
@@ -4578,6 +4578,8 @@ function updateWorker(u, dt) {
   const t = u.task;
   // A Worker setting off for a far job: by train, if one with a Troop Car makes that clearly quicker, else by Troop Carrier (workerRide).
   if (t && u.type === 'worker' && RIDE_JOBS[t.type] && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { workerRide(u, t); if (u.trr || u.tcr) return; }
+  // A Hauler setting off empty for its base or a far pickup: by train, if that's quicker (haulerRide).
+  if (t && u.type === 'hauler' && ((t.type === 'home' && u.base && t.bld === u.base) || (t.type === 'haul' && t.phase === 'toSrc' && !cargoCount(u))) && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { haulerRide(u, t); if (u.trr) return; }
   // On its way to be recycled when it took cover (see takeCover): once they've gone, it sets off again.
   if (!t && u.recycleTo && !(u.shyUntil > S.time)) {
     const f = getE(u.recycleTo);
@@ -4757,10 +4759,36 @@ function crewTo(p, b, type, n, us, free) {
     }
   }
 }
-/** Hauler u, based at b that its roads don't reach: can it ride a Troop Car out there (dry), or set it off. Filled in by stage 2. */
-function haulerOut(u, b, dry) { return false; }
+/**
+ * Hauler u, based at b (crewDepots) on ground its roads don't reach: it rides a Troop Car out (railRideOffer, with no
+ * road there every ride pays) and drives that area's roads from then on. `dry`: could it (a train with a Troop Car, a
+ * station its roads reach, one b's roads reach, joined by track)? Else: set off now; false if no train is free yet
+ * (goHome asks again while it waits).
+ */
+function haulerOut(u, b, dry) {
+  if (!troopTrains(u.owner).length || !trainRider(u) || u.trr) return false;
+  if (dry) {
+    const sts = S.buildings.filter((s) => !s.dead && s.owner === u.owner && s.built && BDEFS[s.type].station && !BDEFS[s.type].terminal);
+    const ends = sts.filter((s) => s === b || roadLinked(s, b));
+    return sts.some((a) => botLinked(u, a) && ends.some((c) => c !== a && railLinked(a, c)));
+  }
+  u.task = { type: 'home', bld: b.id }; u.path = null;
+  if (railRideOffer(u.owner, [u], b.x, b.y, 0, 1)) return true;
+  u.task = null;
+  return false;
+}
+/** Hauler u setting off for its base or an empty run's pickup far off: by train, if one with a Troop Car makes that clearly quicker. */
+function haulerRide(u, t) {
+  t.rrT = S.time + 10;
+  if (!troopTrains(u.owner).length || u.ferryWait || u.trr) return;
+  const b = getE(t.type === 'home' ? t.bld : t.src);
+  if (!b || b.dead || dist2(u.x, u.y, b.x, b.y) < TROOP.min * TROOP.min) return;
+  railRideOffer(u.owner, [u], b.x, b.y, 0, 1);
+}
 
 function goHome(u) {
+  const base = u.type === 'hauler' && u.base ? baseOf(u) : null;
+  if (base && !haulerStranded(u) && !botLinked(u, base)) { haulerOut(u, base); return; } // (its base's roads aren't joined to its own: by Troop Car)
   const store = parkingFor(u);
   u.idleT = 0;
   if (store && u.inside === store.id) return; // (already there: a based Worker whose Depot can't take it in now, parkingFor)
@@ -22133,8 +22161,12 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker';
+  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || (u.type === 'hauler' && !cargoCount(u)); // (a Hauler empty: two seats, trideSeat)
 }
+/** The Troop Car seats rider u takes: a Hauler two, anyone else one. */
+function trideSeat(u) { return u && u.type === 'hauler' ? 2 : 1; }
+/** The seats bots `ids` (ids or bots) take aboard a Troop Car. */
+function trideSeats(ids) { let n = 0; for (const x of ids) n += trideSeat(typeof x === 'object' ? x : getE(x)); return n; }
 /** Is train u free to come for riders: a Troop Car, on the track, with nothing aboard and no job but a pick-up not yet made? */
 function trainFree(u) {
   if (u.dead || !u.cars || !u.cars.troop || trainRefit(u) || u.rstop > S.time || ferryAboard(u).length || !onTrack(u)) return false;
@@ -22160,11 +22192,11 @@ function riderTime(u, p) {
   return t;
 }
 /** The open tile beside station s (within 2) on ground `z` (any, if -1) where riders wait for the train: [i, j], or null. */
-function stationDoor(s, z) {
+function stationDoor(s, z, road) {
   for (let rr = 1; rr <= 2; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) {
     if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue;
     const i = s.x + di, j = s.y + dj, t = tIdx(i, j);
-    if (inMap(i, j) && walkable(t) && !S.bAt[t] && !S.rail[t] && (z < 0 || S.zone[t] === z)) return [i, j];
+    if (inMap(i, j) && walkable(t) && !S.bAt[t] && !S.rail[t] && (z < 0 || S.zone[t] === z) && (!road || S.road[t])) return [i, j]; // (a Hauler's: on the road)
   }
   return null;
 }
@@ -22211,9 +22243,11 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   let slow = band[0];
   for (const v of band) if (BOTS[v.type].speed < BOTS[slow.type].speed) slow = v;
   const walker = { type: slow.type, x: A0[0], y: A0[1], owner, task: null };
+  // (A Hauler with no road there, its base's area not joined to its roads, has no way but the train: haulerOut.)
+  const road = !!BOTS[anchor.type].roadOnly;
   const W = riderRoute(anchor, start, tx, ty);
-  if (!W || W.length < TROOP.min) return 0;
-  const tw = riderTime(walker, W) + (isArmy(slow) ? (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed) : 0);
+  if (W ? W.length < TROOP.min : !road) return 0;
+  const tw = !W ? Infinity : riderTime(walker, W) + (isArmy(slow) ? (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed) : 0);
   const seats = TRAIN_CARS.troop.seats;
   let best = null;
   const vmax = BOTS[slow.type].speed * PAVE[3].speed; // (the walks' best pace: on an Express lane)
@@ -22226,14 +22260,14 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     if (rideHot(owner, tIdx(a.x, a.y), 1, 5) || rideHot(owner, tIdx(b.x, b.y), TROOP.pad, 5)) continue;
     const L = railRoute({ owner, inside: a.id, x: a.x + 0.5, y: a.y + 0.5 }, b.x, b.y);
     if (!L || L.some((t) => rideHot(owner, t, 0, 5))) continue;
-    const da = stationDoor(a, S.zone[start]), db = stationDoor(b, S.zone[tIdx(tx, ty)]);
+    const da = stationDoor(a, S.zone[start], road), db = stationDoor(b, S.zone[tIdx(tx, ty)], road);
     if (!da || !db) continue;
     const pA = riderRoute(anchor, start, da[0], da[1]), pB = riderRoute({ ...anchor, x: db[0] + 0.5, y: db[1] + 0.5 }, tIdx(db[0], db[1]), tx, ty);
     if (!pA || !pB) continue;
     const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tlOf = (T) => railTime(L, trainSpeed(T));
     const cands = hypo ? [{ hypo: 1, eta: 30, tl: tlOf(null) }, { hypo: 2, eta: 30, tl: tlOf({ stream: 1 }) }] : [];
     // A ride already setting off from there to there, with seats left: join it.
-    for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && R.us.length < seats) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)), tl: tlOf(getE(R.tr)) });
+    for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && trideSeats(R.us) + trideSeat(anchor) <= seats) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)), tl: tlOf(getE(R.tr)) });
     // A free train with a Troop Car that can get to the station: the nearest three.
     const free = troopTrains(owner).filter((u) => trainFree(u) && trainAt(u, a)).sort((u, v) => dist2(u.x, u.y, a.x, a.y) - dist2(v.x, v.y, a.x, a.y) || u.id - v.id).slice(0, 3);
     for (const T of free) {
@@ -22254,11 +22288,11 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   if (best.hypo) { P0.trWould = (P0.trWould || 0) + 1; return 0; }
   const a = best.a;
   band.sort((x, y) => { const p = at(x), q = at(y); return dist2(p[0], p[1], a.x, a.y) - dist2(q[0], q[1], a.x, a.y) || x.id - y.id; });
-  band = band.slice(0, seats - (best.R ? best.R.us.length : 0));
+  { let left = seats - (best.R ? trideSeats(best.R.us) : 0); band = band.filter((u) => (left -= trideSeat(u)) >= 0); } // (a Hauler takes two seats)
   let R = best.R;
   if (!R) {
     const T = best.T;
-    R = { id: S.nextId++, owner, g: gid || 0, tr: T.id, a: a.id, b: best.b.id, us: [], tx, ty, ph: 'meet', t0: S.time, tl: 0, est: Math.round(best.eta), tw: Math.round(tw), tt: Math.round(best.tr) };
+    R = { id: S.nextId++, owner, g: gid || 0, tr: T.id, a: a.id, b: best.b.id, us: [], tx, ty, ph: 'meet', t0: S.time, tl: 0, est: Math.round(best.eta), tw: Math.round(Math.min(tw, 9999)), tt: Math.round(best.tr) };
     (S.trides = S.trides || []).push(R);
     if (T.task) cancelTask(T, true); // (a pick-up not yet made: its goods stay where they are)
     T.task = { type: 'pass', ride: R.id }; T.path = null;
@@ -22271,6 +22305,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   }
   const P = S.players[owner];
   P.stats.trRides = (P.stats.trRides || 0) + (best.R ? 0 : 1);
+  if (!isFinite(tw)) P.stats.trHl = (P.stats.trHl || 0) + band.length; // (Haulers riding out to a base their roads don't reach)
   if (isMe(owner) && (gid || band.some(isArmy)) && S.time - (P.trRideMsg ?? -99) > 60) { P.trRideMsg = S.time; const g = gid ? agById(gid) : null; postMsg(owner, `${g ? 'The ' + g.name : gid ? 'The group' : 'Your warbots'} take${g || gid ? 's' : ''} the train from the ${BDEFS[a.type].name}: it saves about ${Math.round((tw - best.tr) / 6) * 6 || Math.round(tw - best.tr)} seconds.`, a.x, a.y, 'info'); }
   return band.length;
 }
@@ -22324,7 +22359,7 @@ function railRider(u, dt) {
   const R = trideById(u.trr), a = R && getE(R.a);
   if (!R || R.ph !== 'meet' || !a || a.dead || !u.task || S.time - (u.hurtT ?? -99) < 1 || (S.tick % 6 === u.id % 6 && nearestEnemyBot(u.owner, u.x, u.y, 5, false, false, true, armedThreat))) { trideLeave(u, R); return; }
   if (dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 4.5) { u.path = null; u.vel = 0; return; }
-  const d = stationDoor(a, botZone(u));
+  const d = stationDoor(a, botZone(u), !!BOTS[u.type].roadOnly);
   if (!d || travel(u, d[0], d[1], dt) === null) trideLeave(u, R);
 }
 /** Rider u climbs aboard train T at station a. */
@@ -22335,7 +22370,7 @@ function boardTrain(u, T, a) {
   u.inside = a.id; // (aboard: out of sight and out of reach)
   (T.aboard = T.aboard || []).push(u.id);
   const P = S.players[u.owner];
-  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
+  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else if (u.type === 'hauler') P.stats.trHlRode = (P.stats.trHlRode || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
 }
 /** Train T lets its riders out round building `at` (a station), or round where it stands: they carry on with their jobs. */
 function trainUnload(T, R, at) {
@@ -22349,7 +22384,13 @@ function trainUnload(T, R, at) {
     if (inMap(i, j) && walkable(t) && !S.rail[t] && (!S.bAt[t] || passTile(t, T.owner)) && (zt < 0 || S.zone[t] === zt)) sp.push([i + 0.5, j + 0.5]);
   }
   if (!sp.length) sp.push([ci + 0.5, cj + 0.5]);
-  vs.forEach((v, k) => { v.ferryWait = null; v.inside = 0; v.x = sp[k % sp.length][0]; v.y = sp[k % sp.length][1]; v.path = null; v.vel = 0; v.trr = 0; v.rode = S.time; riderResume(v); });
+  // (Haulers out onto the road round it, where there is one: they drive on from there.)
+  const rd = sp.filter((q) => S.road[tIdx(Math.floor(q[0]), Math.floor(q[1]))]);
+  let hk = 0;
+  vs.forEach((v, k) => {
+    const q = v.type === 'hauler' && rd.length ? rd[hk++ % rd.length] : sp[k % sp.length];
+    v.ferryWait = null; v.inside = 0; v.x = q[0]; v.y = q[1]; v.path = null; v.vel = 0; v.trr = 0; v.rode = S.time; riderResume(v);
+  });
   addFx('ring', ci + 0.5, cj + 0.5, { color: PLAYER_COLORS[T.owner], r: 1.2 });
   return vs;
 }
@@ -22395,7 +22436,7 @@ function trideStep(R) {
     const here = T.inside === a.id;
     if (here) {
       if (!R.tl) R.tl = S.time;
-      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && ferryAboard(T).length < TRAIN_CARS.troop.seats) boardTrain(u, T, a);
+      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && trideSeats(ferryAboard(T)) + trideSeat(u) <= TRAIN_CARS.troop.seats) boardTrain(u, T, a);
     }
     const waiting = us.filter((u) => !u.ferryWait), aboard = ferryAboard(T).length;
     const late = R.tl ? S.time - R.tl > TROOP.wait : S.time - R.t0 > R.est + 60;
