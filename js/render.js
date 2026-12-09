@@ -5421,10 +5421,10 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
   g = g || { x: u.x, y: u.y };
   sx += (g.x - u.x) * s; sy += (g.y - u.y) * s;
   u = Object.assign(Object.create(u), { x: g.x, y: g.y }); // (drawn from that point: u.x, u.y below are g)
-  const tr = trailOf(u, 12);
+  const NW = trainWagonsN(u), tr = trailOf(u, NW > 4 ? 24 : 12); // (a Long Train: eight wagons, TRAIN_LONG)
   if (dist2(tr[0].x, tr[0].y, u.x, u.y) > 0.0025) tr.unshift({ x: u.x, y: u.y });
   let len = 0;
-  for (let k = 1; k < tr.length; k++) { len += Math.sqrt(dist2(tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y)); if (len > 3.6) { tr.length = k + 1; break; } }
+  for (let k = 1; k < tr.length; k++) { len += Math.sqrt(dist2(tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y)); if (len > NW * 0.7 + 0.8) { tr.length = k + 1; break; } }
   const at = (d) => {
     if (d < 0) return railGlide(Object.getPrototypeOf(u), -d); // (ahead of the locomotive: along its way)
     let acc = 0;
@@ -5446,12 +5446,12 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
   if (loco && artFor('freight-wagon-hopper', u.owner) && artFor('freight-wagon-flat', u.owner)) { // (all three, or it's drawn in code below)
     const size = s * 0.775, dv = dryCargo(u), n = cargoCount(dv), bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0;
     const cars = [];
-    for (let k = 0; k <= 4; k++) {
+    for (let k = 0; k <= NW; k++) {
       const d = k * 0.62, p = at(d), f = at(d - 0.25), b = at(d + 0.25);
       cars.push({ k, x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) });
     }
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.42, size * 0.2);
-    for (let k = 4; k >= 1; k--) {
+    for (let k = NW; k >= 1; k--) {
       const c = cars[k], kind = trainCarAt(u, k);
       if (kind) { drawTrainCar(ctx, u, kind, c, s); continue; } // (a Troop Car or Tank Car: TRAIN_CARS, its art: drawTrainCarArt)
       const hopper = k % 2 === 0, art = artFor(hopper ? 'freight-wagon-hopper' : 'freight-wagon-flat', u.owner), gi = gw.indexOf(k);
@@ -5496,7 +5496,7 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
   };
   // Wagons back to front, then the locomotive on top. (Boxes, CONTAINER: two to a wagon, drawn over each.)
   const bxs = boxGoodsOf(u), gw = trainGoodsWagons(u), per = bxs ? Math.ceil(Math.max(bxs.length, boxSlots(u)) / gw.length) : 0, nd = u.cars ? cargoCount(dryCargo(u)) : n;
-  for (let k = 4; k >= 1; k--) {
+  for (let k = NW; k >= 1; k--) {
     const kind = trainCarAt(u, k);
     if (kind) { const d = k * 0.68, p = at(d), f = at(d - 0.25), b = at(d + 0.25); drawTrainCar(ctx, u, kind, { x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }, s); continue; }
     const gi = gw.indexOf(k), c = car(k * 0.68, false, bxs ? 0 : Math.max(0, Math.min(8, Math.ceil((nd - gi * 14) * 0.6))));
@@ -5505,16 +5505,18 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
   car(0, true, 0);
   if (u.armored) {
     const cs = [];
-    for (let k = 0; k <= 4; k++) { const d = k * 0.68, p = at(d), f = at(d - 0.25), b = at(d + 0.25); cs.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
+    for (let k = 0; k <= NW; k++) { const d = k * 0.68, p = at(d), f = at(d - 0.25), b = at(d + 0.25); cs.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) }); }
     drawTrainArmor(ctx, u, cs, s);
   }
   return heading;
 }
 
-/** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Track Layer next (first on a Streamliner without one), the Tank Car last; '' for a goods wagon. */
-function trainCarAt(u, k) { return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === (u.stream ? 2 : 4) && u.cars.tank ? 'tank' : u.cars.layer && k === (u.stream ? 1 : 2) ? 'layer' : '') : ''; }
+/** The wagons behind train u's locomotive: 4, 2 on a Streamliner, 8 on a Long Train (TRAIN_LONG). */
+function trainWagonsN(u) { return u.stream ? 2 : u.long ? 4 * TRAIN_LONG.mul : 4; }
+/** Which car (TRAIN_CARS) stands in for wagon k (1 behind the locomotive .. 4 last) of train u: the Troop Car first, the Track Layer next (first on a Streamliner without one), the Tank Car last; '' for a goods wagon. On a Long Train each car is coupled double (wagons 1–2 for 1, and so on). */
+function trainCarAt(u, k) { if (u.long && !u.stream) k = Math.ceil(k / TRAIN_LONG.mul); return u.cars ? (k === 1 && u.cars.troop ? 'troop' : k === (u.stream ? 2 : 4) && u.cars.tank ? 'tank' : u.cars.layer && k === (u.stream ? 1 : 2) ? 'layer' : '') : ''; }
 /** The goods wagons of train u (1..4, or 1..2 on a Streamliner; its cars left out). */
-function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= (u.stream ? 2 : 4); k++) if (!trainCarAt(u, k)) out.push(k); return out; }
+function trainGoodsWagons(u) { const out = []; for (let k = 1; k <= trainWagonsN(u); k++) if (!trainCarAt(u, k)) out.push(k); return out; }
 /**
  * A Streamliner (TRAIN_STREAM): its art (drawStreamlinerArt), or while that isn't in, drawn in code: a low locomotive
  * with a long tapered nose and a light bar across it, and its two wagons, smooth-sided with a window band, in the
@@ -5613,7 +5615,7 @@ function drawTrainCarArt(ctx, u, kind, c, s) {
   ctx.save();
   ctx.translate(c.x, c.y); ctx.rotate(c.ang);
   if (kind === 'troop') {
-    const lit = Math.min(12, Math.ceil((ferryAboard(u).length / TRAIN_CARS.troop.seats) * 12)), glass = ART[set + '-car-troop-lights'], w = TROOP_WINDOWS[set];
+    const lit = Math.min(12, Math.ceil((ferryAboard(u).length / trainSeats(u)) * 12)), glass = ART[set + '-car-troop-lights'], w = TROOP_WINDOWS[set];
     if (lit > 0 && glass) {
       ctx.beginPath();
       for (let n = 0; n < lit; n++) {
@@ -5624,7 +5626,7 @@ function drawTrainCarArt(ctx, u, kind, c, s) {
       drawArt(ctx, glass, 0, 0, size, 0);
     }
   } else {
-    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / TRAIN_CARS.tank.hold) : 0;
+    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / trainTank(u)) : 0;
     if (full > 0) {
       ctx.fillStyle = 'rgba(18,20,24,0.75)'; ctx.fillRect(-2.4 * k, -0.68 * k, 4.8 * k, 0.16 * k);
       ctx.fillStyle = GOOD[liq[0]].color || '#c9a040'; ctx.fillRect(-2.36 * k, -0.65 * k, 4.72 * full * k, 0.1 * k);
@@ -5651,7 +5653,7 @@ function drawTrainCar(ctx, u, kind, c, s) {
   if (kind === 'layer') {
     // The Track Layer (TRAIN_CARS.layer; no art yet, ART_GUIDE Batch 51): a flat car stacked with sleepers (as many as its
     // hopper's Cement) and two lengths of rail, and a hazard-yellow gantry over its front with a team lamp, swinging as it lays.
-    const H = TRAIN_CARS.layer.hold, n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / H.cement) * 6), lay = u.task && u.task.type === 'lay' && u.task.ph === 'lay';
+    const H = trainHopper(u), n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / H.cement) * 6), lay = u.task && u.task.type === 'lay' && u.task.ph === 'lay';
     ctx.fillStyle = '#3a3f46'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.02); ctx.fill();
     for (let i = 0; i < 6; i++) { ctx.fillStyle = i < n ? '#8a6a45' : 'rgba(0,0,0,0.25)'; ctx.fillRect(-L * 0.42 + i * L * 0.1, -W * 0.36, L * 0.07, W * 0.72); } // (sleepers)
     if ((u.hop && u.hop.alloy) > 0) { ctx.fillStyle = '#b9c2cb'; for (const e of [-0.2, 0.2]) ctx.fillRect(-L * 0.44, e * W - s * 0.008, L * 0.6, s * 0.016); } // (rails)
@@ -5662,7 +5664,7 @@ function drawTrainCar(ctx, u, kind, c, s) {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, s * 0.03, 0, Math.PI * 2); ctx.fill(); // (its team lamp)
     ctx.restore();
   } else if (kind === 'troop') {
-    const n = ferryAboard(u).length, lit = Math.ceil((n / TRAIN_CARS.troop.seats) * 12);
+    const n = ferryAboard(u).length, lit = Math.ceil((n / trainSeats(u)) * 12);
     ctx.fillStyle = '#4a5240'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.05); ctx.fill();
     ctx.fillStyle = '#5d6750'; roundRect(ctx, -L / 2 + s * 0.04, -W * 0.3, L - s * 0.08, W * 0.6, s * 0.04); ctx.fill(); // (the roof)
     ctx.fillStyle = color; ctx.fillRect(-L / 2 + s * 0.05, -W * 0.07, L - s * 0.1, W * 0.14); // (its team band)
@@ -5673,7 +5675,7 @@ function drawTrainCar(ctx, u, kind, c, s) {
     }
     ctx.fillStyle = '#2d3229'; for (const e of [-1, 1]) ctx.fillRect(e * (L / 2 - s * 0.03) - s * 0.012, -W * 0.3, s * 0.024, W * 0.6); // (the end doors)
   } else {
-    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / TRAIN_CARS.tank.hold) : 0;
+    const liq = trainLiquid(u), full = liq ? Math.min(1, liq[1] / trainTank(u)) : 0;
     const g = ctx.createLinearGradient(0, -W / 2, 0, W / 2);
     g.addColorStop(0, '#6f777f'); g.addColorStop(0.35, '#d8dde2'); g.addColorStop(0.6, '#a9b0b7'); g.addColorStop(1, '#4b5259');
     ctx.fillStyle = g; roundRect(ctx, -L / 2 + s * 0.01, -W * 0.44, L - s * 0.02, W * 0.88, W * 0.42); ctx.fill(); // (the tank, rounded ends)

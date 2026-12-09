@@ -2131,7 +2131,7 @@ function moveAlong(u, dt) {
   // whatever else it's told to do meanwhile starts from the deck, not the ground below.
   if (u.pi > 0 && u.path[u.pi] !== undefined && S.bAt[u.path[u.pi - 1]] && viaLink(u.path[u.pi - 1]) === u.path[u.pi]) { here = u.path[u.pi - 1]; u.deck = [here, u.path[u.pi]]; }
   else deckEnds(u);
-  const bt = u.stream ? trainBt(u) : BOTS[u.type]; // (a Streamliner: quicker, TRAIN_STREAM)
+  const bt = u.stream || u.long ? trainBt(u) : BOTS[u.type]; // (a Streamliner: quicker, TRAIN_STREAM; a Long Train slower to start and stop, TRAIN_LONG)
   // A Freight Train: down the track at its own speed, braking for curves and the end of its trip; it
   // never waits for road traffic (road traffic waits for it at level crossings). A ship sails the same way.
   if (bt.rail || bt.sea) {
@@ -2168,7 +2168,7 @@ function moveAlong(u, dt) {
       if (d <= step) { u.x = tx; u.y = ty; step -= d; u.pi++; } else { u.x += (dx / d) * step; u.y += (dy / d) * step; step = 0; }
     }
     // (The tiles its wagons stand on: the last few it left.)
-    if (bt.rail && botTile(u) !== was && railOn(was)) u.rtail = [was].concat(u.rtail || []).slice(0, RAIL_SIG.tail);
+    if (bt.rail && botTile(u) !== was && railOn(was)) u.rtail = [was].concat(u.rtail || []).slice(0, trainTailN(u));
     if (u.pi >= u.path.length) { if (bt.rail && u.rev) return trainAside(u); u.path = null; u.vel = 0; u.drive = 0; return true; }
     return false;
   }
@@ -4579,7 +4579,7 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].air) { updatePlane(u, dt); return; }
   if (u.task && u.task.type === 'flee') { doFlee(u, dt); return; }
   if (BOTS[u.type].rail) {
-    if (u.armorOrder && !u.armorOrder.owe) fitTrainArmor(u, dt); else if (u.carOrder && !u.carOrder.owe) fitTrainCar(u, dt); else if (u.streamOrder && !u.streamOrder.owe) fitTrainStream(u, dt); else if (u.strip) stripTrain(u, dt); // (one still owed goods waits: trainUpPay)
+    if (u.armorOrder && !u.armorOrder.owe) fitTrainArmor(u, dt); else if (u.carOrder && !u.carOrder.owe) fitTrainCar(u, dt); else if (u.streamOrder && !u.streamOrder.owe) fitTrainStream(u, dt); else if (u.longOrder && !u.longOrder.owe) fitTrainLong(u, dt); else if (u.strip) stripTrain(u, dt); // (one still owed goods waits: trainUpPay)
     if (u.armored) trainGuns(u, dt);
     if (trainRefit(u) && !u.task && onTrack(u)) trainToFit(u); // (a car, armor or the Streamliner paid for and on order, or one coming off: to a station for the yard)
     else if (u.cars && u.cars.layer && !u.task && !u.layOff && S.tick % 30 === u.id % 30) layAuto(u); // (a Track Layer with track planned on from its line: TRAIN_CARS.layer)
@@ -17023,7 +17023,7 @@ function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
 function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? 0.7 : 1); }
-function botCarry(u) { const bt = BOTS[u.type], c = (bt.carry || 1) - (bt.rail && (u.cars || u.stream) ? trainWagonsOff(u) * TRAIN_CARS.share : 0); return tech(u.owner, 'cargo') && bt.haul ? c + (bt.rail ? 8 : bt.train ? 6 : bt.truck ? 2 : 1) : c; }
+function botCarry(u) { const bt = BOTS[u.type], c = (bt.carry || 1) - (bt.rail && (u.cars || u.stream) ? trainWagonsOff(u) * TRAIN_CARS.share : 0), t = tech(u.owner, 'cargo') && bt.haul ? c + (bt.rail ? 8 : bt.train ? 6 : bt.truck ? 2 : 1) : c; return bt.rail && u.long ? t * TRAIN_LONG.mul : t; } // (a Long Train: twice the wagons, TRAIN_LONG)
 /** How many of good g bot u can carry at once: anything but a Tanker carries Crude and Fuel one at a time. */
 function carryOf(u, g) { return isLiquid(g) && !BOTS[u.type].tanker && !BOTS[u.type].tankShip ? (trainTank(u) || 1) : botCarry(u); } // (a Freight Train's Tank Car: TRAIN_CARS)
 /** A Pulse Turret's reach and shots per Crystal. */
@@ -21965,7 +21965,15 @@ function trainGuns(u, dt) {
 /** The goods wagons train u gave up for cars (0, 1 or 2). */
 function trainCarsN(u) { return u && u.cars ? (u.cars.troop ? 1 : 0) + (u.cars.tank ? 1 : 0) + (u.cars.layer ? 1 : 0) : 0; }
 /** What train u's Tank Car holds (0: none). */
-function trainTank(u) { return u && u.cars && u.cars.tank ? TRAIN_CARS.tank.hold : 0; }
+function trainTank(u) { return u && u.cars && u.cars.tank ? TRAIN_CARS.tank.hold * trainMul(u) : 0; }
+/** Train u's carrying multiple: TRAIN_LONG.mul on a Long Train (every car coupled double), else 1. */
+function trainMul(u) { return u && u.long ? TRAIN_LONG.mul : 1; }
+/** The seats train u's Troop Car has (TRAIN_CARS.troop.seats, twice on a Long Train). */
+function trainSeats(u) { return TRAIN_CARS.troop.seats * trainMul(u); }
+/** Train u's Track Layer hopper: what it holds of each good (TRAIN_CARS.layer.hold, twice on a Long Train). */
+function trainHopper(u) { const H = TRAIN_CARS.layer.hold; if (!(u && u.long)) return H; const o = {}; for (const g in H) o[g] = H[g] * TRAIN_LONG.mul; return o; }
+/** The tiles of track behind its locomotive train u's wagons stand on (RAIL_SIG.tail; TRAIN_LONG.tail on a Long Train). */
+function trainTailN(u) { return u && u.long ? TRAIN_LONG.tail : RAIL_SIG.tail; }
 /** The Crude or Fuel train u has aboard: [good, n] or null. */
 function trainLiquid(u) { for (const [g, n] of cargoList(u)) if (isLiquid(g) && n > 0) return [g, n]; return null; }
 /** Order: fit car `k` ('troop' or 'tank') to train u (paid now, fitted at the next Rail Station it stops at). '' or why not. */
@@ -21993,7 +22001,7 @@ function fitTrainCar(u, dt) {
   (u.cars = u.cars || {})[k] = 1;
   addFx('ring', st.x + 0.5, st.y + 0.5, { color: PLAYER_COLORS[u.owner], r: 1.6 });
   if (k === 'layer') { postMsg(u.owner, `A Freight Train has a Track Layer: the track you plan on from the end of its line, it lays itself (Lay track on its panel).`, st.x, st.y, 'good'); return; }
-  postMsg(u.owner, k === 'troop' ? `A Freight Train has a Troop Car: ${TRAIN_CARS.troop.seats} seats for your warbots and Workers on long trips.` : `A Freight Train has a Tank Car: it carries ${TRAIN_CARS.tank.hold} Crude or Fuel between your Rail Stations.`, st.x, st.y, 'good');
+  postMsg(u.owner, k === 'troop' ? `A Freight Train has a Troop Car: ${trainSeats(u)} seats for your warbots and Workers on long trips.` : `A Freight Train has a Tank Car: it carries ${trainTank(u)} Crude or Fuel between your Rail Stations.`, st.x, st.y, 'good');
 }
 /** A train with a car or armor on order and no job, out on the track: it goes to the nearest Rail Station to have it fitted. */
 function trainToFit(u) {
@@ -22016,10 +22024,11 @@ function trainToFit(u) {
  */
 /** The goods wagons train u gave up (its cars, and the Streamliner's two). */
 function trainWagonsOff(u) { return trainCarsN(u) + (u && u.stream ? TRAIN_STREAM.wagons : 0); }
-let _slBt = null;
+let _slBt = null, _lgBt = null;
 /** Train u's driving numbers: a Freight Train's, or a Streamliner's (quicker). */
 function trainBt(u) {
   const f = BOTS[u.type];
+  if (u.long) { if (!_lgBt || _lgBt.of !== f || _lgBt.a0 !== f.accel) _lgBt = { ...f, accel: (f.accel || BOT_ACCEL) * TRAIN_LONG.accel, brake: (f.brake || BOT_BRAKE) * TRAIN_LONG.brake, of: f, a0: f.accel }; return _lgBt; } // (a Long Train: TRAIN_LONG)
   if (!u.stream) return f;
   if (!_slBt || _slBt.of !== f || _slBt.v0 !== f.speed) _slBt = { ...f, speed: f.speed * TRAIN_STREAM.speed, accel: f.accel * TRAIN_STREAM.accel, brake: f.brake * TRAIN_STREAM.brake, of: f, v0: f.speed };
   return _slBt;
@@ -22032,6 +22041,7 @@ function orderTrainStream(owner, u, dry) {
   if (u.stream) return 'This train is a Streamliner already.';
   if (u.streamOrder) return 'Its Streamliner refit is already on order.';
   if (u.armored) return 'An armored train can\'t be a Streamliner: remove its armor first.';
+  if (u.long || u.longOrder) return 'A Long Train can\'t be a Streamliner: remove the Long Train refit first.';
   if (u.armorOrder) return 'Armor is on order for it: cancel the armor order first (Remove), or let it be fitted.';
   if (u.carOrder) return 'Wait until its car has been coupled on.';
   if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
@@ -22056,12 +22066,46 @@ function fitTrainStream(u, dt) {
   postMsg(u.owner, `A Freight Train is a Streamliner now: about twice as fast, with ${botCarry(u)} goods aboard at most.`, st.x, st.y, 'good');
   const P = S.players[u.owner]; P.stats.streams = (P.stats.streams || 0) + 1;
 }
-/** What upgrade k on train u costs: armor, the Streamliner or a car. */
-function trainUpCost(k) { return k === 'armor' ? TRAIN_ARMOR.cost : k === 'stream' ? TRAIN_STREAM.cost : TRAIN_CARS[k].cost; }
+
+/* ------------------------------------------------------------------ the Long Train (TRAIN_LONG) */
+
+/*
+ * The Long Train (the owner's design, Dec 9 2026): a Freight Train coupled up to twice its length, ordered like the
+ * Streamliner (orderTrainLong: paid now or as goods come in, fitted at the next Rail Station it stops in with its goods
+ * unloaded, fitTrainLong). u.long = 1 once fitted, u.longOrder = { t } on order. Everything it carries is TRAIN_LONG.mul
+ * times (botCarry, trainTank, trainSeats, trainHopper), its wagons stand on TRAIN_LONG.tail tiles of track (trainTailN:
+ * u.rtail, so the signals, level crossings and a passing loop's room count them), and it speeds up and brakes a little
+ * slower (trainBt). Not with the Streamliner; armor and cars are fine.
+ */
+/** Order: make train u a Long Train (paid now, fitted at the next Rail Station it stops in). '' or why not. */
+function orderTrainLong(owner, u, dry) {
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
+  if (u.long) return 'This train is a Long Train already.';
+  if (u.longOrder) return 'Its Long Train refit is already on order.';
+  if (u.stream || u.streamOrder) return 'A Streamliner can\'t be a Long Train: remove the Streamliner refit first.';
+  if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
+  if (dry) return '';
+  u.longOrder = { t: 0 };
+  trainUpBuy(owner, u, TRAIN_LONG.cost, u.longOrder);
+  return '';
+}
+/** Train u, with the Long Train on order: the Rail Station it's stopped in couples the wagons on (TRAIN_LONG.fit s), its goods unloaded first. */
+function fitTrainLong(u, dt) {
+  const st = u.inside ? getE(u.inside) : null;
+  if (!st || st.dead || st.owner !== u.owner || !BDEFS[st.type].station || cargoCount(u) > 0) return;
+  u.longOrder.t = (u.longOrder.t || 0) + dt;
+  if (u.longOrder.t < TRAIN_LONG.fit) return;
+  delete u.longOrder;
+  u.long = 1;
+  addFx('ring', st.x + 0.5, st.y + 0.5, { color: PLAYER_COLORS[u.owner], r: 1.8 });
+  postMsg(u.owner, `A Freight Train is a Long Train now: twice the wagons, ${botCarry(u)} goods aboard at most${u.cars ? ' and its cars coupled double' : ''}.`, st.x, st.y, 'good');
+}
+/** What upgrade k on train u costs: armor, the Streamliner, the Long Train or a car. */
+function trainUpCost(k) { return k === 'armor' ? TRAIN_ARMOR.cost : k === 'stream' ? TRAIN_STREAM.cost : k === 'long' ? TRAIN_LONG.cost : TRAIN_CARS[k].cost; }
 /** The name of train upgrade k. */
-function trainUpName(k) { return k === 'armor' ? 'armor' : k === 'stream' ? 'Streamliner refit' : CAR_NAME[k] || 'car'; }
+function trainUpName(k) { return k === 'armor' ? 'armor' : k === 'stream' ? 'Streamliner refit' : k === 'long' ? 'Long Train refit' : CAR_NAME[k] || 'car'; }
 /** Does train u have upgrade k fitted? */
-function trainHas(u, k) { return k === 'armor' ? !!u.armored : k === 'stream' ? !!u.stream : !!(u.cars && u.cars[k]); }
+function trainHas(u, k) { return k === 'armor' ? !!u.armored : k === 'stream' ? !!u.stream : k === 'long' ? !!u.long : !!(u.cars && u.cars[k]); }
 /*
  * Train upgrades on order before the goods are there (the owner, Dec 7 2026). An upgrade can be ordered with storage
  * short of its cost: what storage has goes in at once and the rest is owed (the order's `owe`, { good: n }), paid as goods
@@ -22070,13 +22114,13 @@ function trainHas(u, k) { return k === 'armor' ? !!u.armored : k === 'stream' ? 
  * before. Called off before it's fitted (orderTrainStrip on an upgrade on order), everything paid goes back to storage.
  */
 /** Train u's order for upgrade k ('armor', 'stream', 'troop', 'tank'), not yet fitted, or null. */
-function trainOrderOf(u, k) { return k === 'armor' ? u.armorOrder || null : k === 'stream' ? u.streamOrder || null : u.carOrder && u.carOrder.k === k ? u.carOrder : null; }
+function trainOrderOf(u, k) { return k === 'armor' ? u.armorOrder || null : k === 'stream' ? u.streamOrder || null : k === 'long' ? u.longOrder || null : u.carOrder && u.carOrder.k === k ? u.carOrder : null; }
 /** Is an upgrade on train u still owed goods? */
-function trainOwes(u) { return !!((u.armorOrder && u.armorOrder.owe) || (u.carOrder && u.carOrder.owe) || (u.streamOrder && u.streamOrder.owe)); }
+function trainOwes(u) { return !!((u.armorOrder && u.armorOrder.owe) || (u.carOrder && u.carOrder.owe) || (u.streamOrder && u.streamOrder.owe) || (u.longOrder && u.longOrder.owe)); }
 /** Does train u need the yard now: an upgrade paid for and on order, or one being removed? */
-function trainRefit(u) { return !!((u.armorOrder && !u.armorOrder.owe) || (u.carOrder && !u.carOrder.owe) || (u.streamOrder && !u.streamOrder.owe) || u.strip); }
+function trainRefit(u) { return !!((u.armorOrder && !u.armorOrder.owe) || (u.carOrder && !u.carOrder.owe) || (u.streamOrder && !u.streamOrder.owe) || (u.longOrder && !u.longOrder.owe) || u.strip); }
 /** The goods train u's upgrades on order are still owed: { good: n }. */
-function trainOwed(u) { const out = {}; for (const o of [u.armorOrder, u.carOrder, u.streamOrder]) if (o && o.owe) for (const g in o.owe) out[g] = (out[g] || 0) + o.owe[g]; return out; }
+function trainOwed(u) { const out = {}; for (const o of [u.armorOrder, u.carOrder, u.streamOrder, u.longOrder]) if (o && o.owe) for (const g in o.owe) out[g] = (out[g] || 0) + o.owe[g]; return out; }
 /** Pay for upgrade order `o` (cost `cost`) on train u: all at once when storage has it, else what's there now and the rest as it comes in. */
 function trainUpBuy(owner, u, cost, o) {
   const have = playerGoods(owner);
@@ -22107,7 +22151,7 @@ function trainUpPay(u, short) {
 function trainUpCancel(u, k, o) {
   const C = trainUpCost(k), back = {};
   for (const g in C) { const n = C[g] - ((o.owe && o.owe[g]) || 0); if (n > 0) back[g] = n; }
-  if (k === 'armor') delete u.armorOrder; else if (k === 'stream') delete u.streamOrder; else delete u.carOrder;
+  if (k === 'armor') delete u.armorOrder; else if (k === 'stream') delete u.streamOrder; else if (k === 'long') delete u.longOrder; else delete u.carOrder;
   if (!trainOwes(u)) S.planQ = (S.planQ || []).filter((it) => !(it[0] === 'u' && it[1] === u.id));
   const store = Object.keys(back).length ? nearestStoreTo(u.owner, u.x, u.y) : null;
   if (store) for (const g in back) bump(store.stock, g, back[g]);
@@ -22119,6 +22163,7 @@ function trainUpCancel(u, k, o) {
  */
 function trainActWhy(owner, u, what, k) {
   if (what === 'stream') return orderTrainStream(owner, u, true);
+  if (what === 'long') return orderTrainLong(owner, u, true);
   if (what === 'armor') return orderTrainArmor(owner, u, true);
   if (what === 'car') return CAR_KINDS.includes(k) ? orderTrainCar(owner, u, k, true) : 'No such car.';
   if (what === 'lay') return layWhy(owner, u); // (the Track Layer: TRAIN_CARS.layer)
@@ -22134,7 +22179,7 @@ function orderTrainStrip(owner, u, k, dry) {
   if (ord) { if (!dry) trainUpCancel(u, k, ord); return ''; } // (on order, not fitted yet: called off, what was paid back in full)
   if (!trainHas(u, k)) return 'It has no such upgrade.';
   if (u.strip) return 'The yard is already removing an upgrade from it.';
-  if (u.armorOrder || u.carOrder || u.streamOrder) return 'Wait until what it has on order is fitted.';
+  if (u.armorOrder || u.carOrder || u.streamOrder || u.longOrder) return 'Wait until what it has on order is fitted.';
   if (dry) return '';
   u.strip = { k, t: 0 };
   // (a Troop Car's pick-ups not yet made are called off: riders walk)
@@ -22151,6 +22196,7 @@ function stripTrain(u, dt) {
   delete u.strip;
   if (k === 'armor') { delete u.armored; trainMaxHp(u, u.maxHp - TRAIN_ARMOR.hp); }
   else if (k === 'stream') { delete u.stream; trainMaxHp(u, u.maxHp + TRAIN_STREAM.hp); }
+  else if (k === 'long') { delete u.long; if (u.hop) layerEmpty(u, st); } // (a Track Layer's hopper emptied into storage: it reloads to its own size)
   else { delete u.cars[k]; if (!Object.keys(u.cars).length) delete u.cars; if (k === 'layer') layerEmpty(u, st); }
   const C = trainUpCost(k), back = {};
   for (const g in C) { const n = Math.floor(C[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
@@ -22275,7 +22321,6 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   const W = riderRoute(anchor, start, tx, ty);
   if (W && W.length < TROOP.min) return 0; // (no way on foot at all: only the train, if one goes)
   const tw = !W ? Infinity : riderTime(walker, W) + (isArmy(slow) ? (band.length * WARBOT_GAP) / (BOTS[slow.type].speed * PAVE[1].speed) : 0);
-  const seats = TRAIN_CARS.troop.seats;
   let best = null;
   const vmax = BOTS[slow.type].speed * PAVE[3].speed; // (the walks' best pace: on an Express lane)
   const vfast = hypo || troopTrains(owner).some((u) => u.stream) ? trainSpeed({ stream: 1 }) : trainSpeed(null); // (the quickest train that might come)
@@ -22294,7 +22339,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tlOf = (T) => railTime(L, trainSpeed(T));
     const cands = hypo ? [{ hypo: 1, eta: 30, tl: tlOf(null) }, { hypo: 2, eta: 30, tl: tlOf({ stream: 1 }) }] : [];
     // A ride already setting off from there to there, with seats left: join it.
-    for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && trideSeats(R.us) + trideSeat(anchor) <= seats) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)), tl: tlOf(getE(R.tr)) });
+    for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && trideSeats(R.us) + trideSeat(anchor) <= trainSeats(getE(R.tr))) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)), tl: tlOf(getE(R.tr)) });
     // A free train with a Troop Car that can get to the station: the nearest three.
     const free = troopTrains(owner).filter((u) => trainFree(u) && trainAt(u, a)).sort((u, v) => dist2(u.x, u.y, a.x, a.y) - dist2(v.x, v.y, a.x, a.y) || u.id - v.id).slice(0, 3);
     for (const T of free) {
@@ -22325,7 +22370,8 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   if (best.hypo) { P0.trWould = (P0.trWould || 0) + 1; return 0; }
   const a = best.a;
   band.sort((x, y) => { const p = at(x), q = at(y); return dist2(p[0], p[1], a.x, a.y) - dist2(q[0], q[1], a.x, a.y) || x.id - y.id; });
-  { let left = seats - (best.R ? trideSeats(best.R.us) : 0); band = band.filter((u) => (left -= trideSeat(u)) >= 0); } // (a Hauler takes two seats)
+  { const bt = best.R ? getE(best.R.tr) : best.T, seats = bt ? trainSeats(bt) : TRAIN_CARS.troop.seats; let left = seats - (best.R ? trideSeats(best.R.us) : 0); // (a Long Train's Troop Car seats twice as many)
+  band = band.filter((u) => (left -= trideSeat(u)) >= 0); } // (a Hauler takes two seats)
   let R = best.R;
   if (!R) {
     const T = best.T;
@@ -22477,7 +22523,7 @@ function trideStep(R) {
     const here = T.inside === a.id;
     if (here) {
       if (!R.tl) R.tl = S.time;
-      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && trideSeats(ferryAboard(T)) + trideSeat(u) <= TRAIN_CARS.troop.seats) boardTrain(u, T, a);
+      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && trideSeats(ferryAboard(T)) + trideSeat(u) <= trainSeats(T)) boardTrain(u, T, a);
     }
     const waiting = us.filter((u) => !u.ferryWait), aboard = ferryAboard(T).length;
     const late = R.tl ? S.time - R.tl > TROOP.wait : S.time - R.t0 > R.est + 60;
@@ -22502,7 +22548,7 @@ function trideHaulStep(R, T, us) {
     const here = T.inside === a.id, aboard = ferryAboard(T).length;
     if (here) {
       if (!R.tl) R.tl = S.time;
-      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && trideSeats(ferryAboard(T)) + trideSeat(u) <= TRAIN_CARS.troop.seats) boardTrain(u, T, a);
+      for (const u of us) if (!u.ferryWait && dist2(u.x, u.y, a.x + 0.5, a.y + 0.5) <= 10.5 && trideSeats(ferryAboard(T)) + trideSeat(u) <= trainSeats(T)) boardTrain(u, T, a);
       return;
     }
     if (aboard) { for (const u of us) if (!u.ferryWait) trideLeave(u, R); R.ph = 'go'; return; } // (stragglers walk)
@@ -22550,7 +22596,7 @@ function trainRideText(T) {
   const R = T.task && T.task.type === 'pass' ? trideById(T.task.ride) : null;
   if (!R) return '';
   const a = getE(R.a), b = getE(R.b), n = ferryAboard(T).length, g = R.g ? agById(R.g) : null, who = g ? ` for the ${g.name}` : '';
-  if (R.ph === 'meet') return T.inside === R.a ? `Taking on riders${who}: ${n} of ${TRAIN_CARS.troop.seats} aboard, ${R.us.length - n} on their way` : `Running to a ${a ? BDEFS[a.type].name : 'station'} to pick up ${R.us.length} rider${R.us.length === 1 ? '' : 's'}${who}`;
+  if (R.ph === 'meet') return T.inside === R.a ? `Taking on riders${who}: ${n} of ${trainSeats(T)} aboard, ${R.us.length - n} on their way` : `Running to a ${a ? BDEFS[a.type].name : 'station'} to pick up ${R.us.length} rider${R.us.length === 1 ? '' : 's'}${who}`;
   return `Carrying ${n} rider${n === 1 ? '' : 's'}${who} to a ${b ? BDEFS[b.type].name : 'station'}`;
 }
 
@@ -22660,7 +22706,7 @@ function layComps(u) {
 function hopHas(u, cost) { for (const g in cost) if (((u.hop && u.hop[g]) || 0) < cost[g] - 1e-9) return false; return true; }
 /** Fill Track Layer u's hopper at station st: from its stock, then from storage. */
 function hopFill(u, st) {
-  const H = TRAIN_CARS.layer.hold;
+  const H = trainHopper(u);
   u.hop = u.hop || { cement: 0, alloy: 0 };
   for (const g of ['cement', 'alloy', 'fiber']) {
     let want = Math.floor((g === 'fiber' ? Math.min(H.fiber, layerRampNeed(u.owner)) : H[g]) - (u.hop[g] || 0) + 1e-9); // (Fiber only for the Ramps on its plans)
@@ -22733,7 +22779,7 @@ function layWait(u, t, why, cost) {
   if (t.why === why) return;
   t.why = why;
   postMsg(u.owner, why === 'bridge' ? 'A Track Layer stops at the water: that span is too long for its hopper, so it is paid from storage, then it lays on.'
-    : `A Track Layer waits at its station for ${costText(cost || TRAIN_CARS.layer.hold)} to lay track with: it has too little for the next job.`, Math.floor(u.x), Math.floor(u.y), 'warn');
+    : `A Track Layer waits at its station for ${costText(cost || trainHopper(u))} to lay track with: it has too little for the next job.`, Math.floor(u.x), Math.floor(u.y), 'warn');
 }
 /** A train laying track (task 'lay'): see the note above. */
 function doLay(u, t, dt) {
@@ -23007,7 +23053,7 @@ function orderAssault(owner, u, i, j, ids, dry) {
   if (!inMap(i, j)) return 'Click a track tile for the drop.';
   const dw = assaultDropWhy(u, tIdx(i, j));
   if (dw) return dw;
-  const seats = TRAIN_CARS.troop.seats, aboard = ferryAboard(u).length;
+  const seats = trainSeats(u), aboard = ferryAboard(u).length;
   const us = (Array.isArray(ids) ? ids : []).map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && trainRider(v) && botArmed(v)).slice(0, seats - aboard);
   if (!us.length && !aboard) return 'Select the warbots to ride it first, or have some aboard.';
   if (dry) return '';
@@ -23164,7 +23210,7 @@ function doAssault(T, t, dt) {
     }
     T.vel = 0; T.path = null;
     if (t.at === undefined) t.at = S.time;
-    const seats = TRAIN_CARS.troop.seats;
+    const seats = trainSeats(T);
     for (const id of t.us) {
       const v = getE(id);
       if (v && !v.dead && v.asr === T.id && dist2(v.x, v.y, a.x + 0.5, a.y + 0.5) <= 10.5 && ferryAboard(T).length < seats) { v.asr = 0; boardTrain(v, T, a); }
@@ -23805,7 +23851,7 @@ function trainNear(t) { return railRed(t) || railEta(t) < RAIL_SIG.lamp; }
 /*
  * One train to a section of track (railBlocks, world.js: sections end at junctions, station platforms and Signals).
  * Each step (railTick, before the robots move) every train's sections are worked out afresh: the tiles its locomotive
- * and wagons stand on (u.rtail: the last RAIL_SIG.tail tiles it left), and the sections ahead it has claimed (u.resv:
+ * and wagons stand on (u.rtail: the last RAIL_SIG.tail tiles it left, trainTailN: more on a Long Train), and the sections ahead it has claimed (u.resv:
  * a tile of each, on its route). A train claims the sections ahead within its braking distance (trainAhead) and stops
  * short of one it can't have: another train's, or a single line (a segment between junctions) with a train on it
  * coming the other way. A junction and the section past it are claimed together, so no train waits on a junction.
@@ -24020,7 +24066,7 @@ function trainAhead(u, dt) {
     for (let n = 0; n < 3 && m > k; n++) {
       let e = m;
       while (e + 1 < P.length && B.blk[P[e + 1]] === B.blk[P[m]]) e++;
-      if (e - m + 1 > RAIL_SIG.tail || e + 1 >= P.length || !B.junc[P[e + 1]]) break;
+      if (e - m + 1 > trainTailN(u) || e + 1 >= P.length || !B.junc[P[e + 1]]) break;
       m = e + 1;
       while (B.junc[P[m]] && m + 1 < P.length) m++;
     }
@@ -24100,12 +24146,12 @@ function ownStationBy(t, owner) {
 
 /**
  * Where train y can get off train x's way: the nearest place along the track (not through x, nor into another train's
- * section) RAIL_SIG.room tiles clear of x's route, or a Rail Station of y's own to wait in. { path, st } or null.
+ * section) RAIL_SIG.room tiles clear of x's route (a Long Train: its longer tail and one more, TRAIN_LONG.tail), or a Rail Station of y's own to wait in. { path, st } or null.
  */
 function railRefuge(y, x) {
   const h = botTile(y);
   if (!railOn(h)) return null;
-  const B = railBlocks(), R = railState(), avoid = new Set(), wall = new Set();
+  const B = railBlocks(), R = railState(), avoid = new Set(), wall = new Set(), room = Math.max(RAIL_SIG.room, trainTailN(y) + 1);
   if (x.path) for (let k = x.pi; k < x.path.length && k < x.pi + 160; k++) avoid.add(x.path[k]);
   if (!x.inside) for (const t of [botTile(x)].concat(x.rtail || [])) { avoid.add(t); wall.add(t); }
   const from = new Map([[h, -1]]), off = new Map([[h, avoid.has(h) ? 0 : 1]]), q = [h];
@@ -24113,7 +24159,7 @@ function railRefuge(y, x) {
   for (let k = 0; k < q.length && k < 4000; k++) {
     const a = q[k];
     st = ownStationBy(a, y.owner);
-    if (st || (a !== h && off.get(a) >= RAIL_SIG.room)) { end = a; break; }
+    if (st || (a !== h && off.get(a) >= room)) { end = a; break; }
     for (const b of railNbrs(a)) {
       if (from.has(b) || wall.has(b)) continue;
       const o = R.occ.get(B.blk[b]);
@@ -27088,6 +27134,7 @@ function hashState() {
     if (u.asr || u.task?.type === 'assault') { const t = u.task; int(-89); int(u.asr || 0); str(t?.ph); int(t?.x ?? -1); int(t?.y ?? -1); int(t?.home || 0); num(t?.at); num(t?.dt); num(t?.quiet); int(t?.n0 || 0); int(t?.cut || 0); int(t?.tg || 0); for (const id of t?.us || []) int(id); } // (an assault run and its riders: ASSAULT)
     if (u.cars?.layer || u.hop || u.layOff || u.task?.type === 'lay') { const t = u.task?.type === 'lay' ? u.task : null; int(-95); int(u.cars?.layer ? 1 : 0); num(u.hop?.cement || 0); num(u.hop?.alloy || 0); int(u.layOff || 0); str(t?.ph); int(t?.home || 0); int(t?.at ?? -1); int(t?.to ?? -1); num(t?.t || 0); str(t?.why); int(t?.site || 0); if (u.hop?.fiber) num(u.hop.fiber); } // (the Track Layer: TRAIN_CARS.layer)
     if (trainOwes(u)) { int(-86); for (const k of TRAIN_UP_KS) { const o = trainOrderOf(u, k), w = o && o.owe; if (w) { str(k); for (const g of Object.keys(w).sort()) { str(g); num(w[g]); } } } } // (upgrades still owed goods: trainUpPay)
+    if (u.long || u.longOrder) { int(-96); int(u.long ? 1 : 0); num(u.longOrder ? u.longOrder.t : -1); } // (the Long Train: TRAIN_LONG)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)

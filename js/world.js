@@ -7710,7 +7710,8 @@ function checkSave(o) {
     if (u.strip != null && !(obj(u.strip) && TRAIN_UP_KS.includes(u.strip.k) && Number.isFinite(u.strip.t))) bad();
     if (u.armorOrder != null && !(obj(u.armorOrder) && Number.isFinite(u.armorOrder.t))) bad();
     // (an upgrade on order still owed goods: sim.js trainUpPay)
-    for (const o of [u.armorOrder, u.carOrder, u.streamOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();
+    if ((u.long != null && u.long !== 1) || (u.longOrder != null && !(obj(u.longOrder) && Number.isFinite(u.longOrder.t)))) bad(); // (the Long Train: TRAIN_LONG)
+    for (const o of [u.armorOrder, u.carOrder, u.streamOrder, u.longOrder]) if (o && o.owe != null && !(obj(o.owe) && Object.keys(o.owe).every((g) => GOODS.includes(g) && Number.isFinite(o.owe[g]) && o.owe[g] > 0 && o.owe[g] < 1e6))) bad();
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();

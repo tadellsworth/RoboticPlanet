@@ -2148,6 +2148,18 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `trainShortText`, the Remove buttons read **Cancel the … order**, the Trains panel tags **waiting for …** and its bulk
   counts no longer refuse for short storage. `owe` is hashed (-86) and checked by `checkSave`. Rivals still order only
   what they can pay at once.
+- **The Long Train (Dec 9 2026; the owner's ask; sim.js "Long Train"; `TRAIN_LONG` in `js/defs.js`;
+  `tools/long-train-test.js`):** an optional, dear refit that doubles a Freight Train: **Refit as Long Train** `#sh-tlong`,
+  **N** (order `trainLong`, `orderTrainLong`; 12 Alloy 6 Chips 6 Crystal 10 Cement, about twice armor), paid like the
+  others (`trainUpBuy`/`trainUpPay`, on credit when short), fitted at the next Rail Station with its load off
+  (`fitTrainLong`, 16 s; `u.longOrder` `{ t }`, then `u.long` 1), removed for half back (`orderTrainStrip` 'long').
+  `TRAIN_LONG.mul` 2 times everything it carries: `botCarry` (112 goods; boxes follow, `boxSlots`), `trainSeats` (Troop
+  Car 48: seats as before, Worker/warbot 1, Hauler 2, truck/Tanker 4), `trainTank` (48), `trainHopper` (Track Layer).
+  Length: its wagons hold `TRAIN_LONG.tail` 6 tiles of track (`trainTailN`: `u.rtail`, so section claims, level
+  crossings' `RS.eta`, a junction-to-junction section's fit in `trainAhead`) and `railRefuge` backs it `tail + 1` tiles
+  clear; `trainBt` gives it 0.8× accel and brake, same top speed. Drawn with eight wagons (`trainWagonsN`; a car coupled
+  double, `trainCarAt`). Exclusive with the Streamliner both ways; armor and cars allowed. Trains panel: **Make Long
+  Trains** N (`tr-b-long`), tag, Remove. Hashed (-96), `checkSave`d; old saves load unchanged.
 - **The Streamliner (Dec 5 2026; the owner's design; sim.js "Streamliner"; `TRAIN_STREAM`, `TRAIN_STRIP` in `js/defs.js`;
   `tools/train-cars-test.js` 10–14):** a Freight Train refitted for speed, like armor: **Refit as Streamliner**
   `#sh-tstream`, **L** (order `trainStream`, `orderTrainStream`; 6 Alloy 6 Chips), paid from storage (on credit when short), done at the next Rail Station
@@ -2205,9 +2217,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`trainState`: Running, Loading/Unloading, Carrying riders, Assault run, Idle, Refit on order, Being refitted, Removal on order,
   Upgrade being removed) and `botActivity` in words, its load and riders (`trainLoad`), its upgrades (`trainUpTags`:
   fitted, on order dashed, being removed struck through); **Show** (the view to it, the panel stays) and **Panel ›**; and
-  each order it can still take (Streamliner, Armor, + Troop Car, + Tank Car, Assault run: `startAssaultPick`, Remove …), faded with the reason as its
+  each order it can still take (Streamliner, Long Train, Armor, + Troop Car, + Tank Car, Assault run: `startAssaultPick`, Remove …), faded with the reason as its
   reason written under the row's buttons where it would refuse now (`trainActWhy`: the order functions' own checks with `dry`, changing nothing; a train's own panel shows the same under each greyed-out Armor, car, Streamliner or Remove button: `trainWhyLine`, `#sh-tarmor-why`, `#sh-tcars-why`, `#sh-tstream-why`, `#sh-toff-why`). Tick
-  rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L,
+  rows (**Select all** V, **Clear** X; `UI.trSel`, per viewer) and one button orders them all: **Make Streamliners** L, **Make Long Trains** N,
   **Armor** R, **Fit Troop Cars** P, **Fit Tank Cars** K, **Remove** the Streamliner refit / armor / a car (`tr-b-*`), each
   showing how many of the ticked would take it now (`trainsWould`: the dry checks, counting what the ones before would
   spend). Every action is one lockstep order, `ORDERS.trains(p, ids, what, k)`, which runs `trainStream` / `trainArmor` /

@@ -1174,6 +1174,11 @@ const MISSIONS = [
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && u.stream) ? 1 : 0),
         hint: 'Tap a train → <b>Refit as Streamliner</b> (<kbd>L</kbd>). It keeps one car: with two, <b>Remove the Tank Car</b> first.',
         ui: '#sh-tstream, #sh-toff-tank' },
+      // (The Long Train, Dec 9 2026: twice the wagons and everything they carry, dear; not with the Streamliner. TRAIN_LONG.)
+      { kind: 'cars', n: 1, text: 'Order a Long Train refit', at: 'station',
+        count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && BOTS[u.type].rail && (u.long || u.longOrder)) ? 1 : 0),
+        hint: 'Tap a train that isn\'t a Streamliner → <b>Refit as Long Train</b> (<kbd>N</kbd>): twice the wagons and cars.',
+        ui: '#sh-tlong' },
       // (The Trains panel, Dec 6 2026: every train in one list, one order for several at once. ORDERS.trains, P.stats.trainsAll.)
       { kind: 'cars', n: 1, text: 'Give your trains an order from the Trains panel', at: 'station',
         count: (P) => (P.stats.trainsAll ? 1 : 0),
