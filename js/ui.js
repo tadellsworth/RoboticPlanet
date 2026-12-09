@@ -2631,6 +2631,7 @@ function openFoundryOrders() {
   if (ready.length > 1) toast(`Bot Foundry ${ready.indexOf(f) + 1} of ${ready.length}: Shift+F again for the next.`, 'info');
 }
 
+const PAN_FAST = 2.5; // (Shift held while panning with WASD or the arrows: this much faster, for big maps)
 const PAN_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
 
 /**
@@ -3129,6 +3130,8 @@ function initKeyboard() {
     // Camera spots (js/qol.js): Shift+F1–F4 keeps the view, F1–F4 goes back to it.
     const fk = /^f([1-4])$/.exec(k);
     if (fk) { e.preventDefault(); if (e.shiftKey) saveCamSpot(+fk[1]); else goCamSpot(+fk[1]); return; }
+    // Panning already (a pan key held), Shift plus another pan key keeps panning (faster: keyPan), not its Shift shortcut.
+    if (PAN_KEYS[k] && e.shiftKey && [...R.keys].some((q) => PAN_KEYS[q])) { e.preventDefault(); R.keys.add(k); return; }
     const shifted = e.shiftKey && SHIFT_KEYS[k] && (!SHIFT_KEYS[k].when || SHIFT_KEYS[k].when()) && SHIFT_KEYS[k];
     if (shifted) { e.preventDefault(); shifted.run(); return; }
     // Enter confirms the banner's main button (Build here, Fire, Lay roads...).
@@ -3162,8 +3165,9 @@ function initKeyboard() {
     if (!binding || binding.run() === false) return;
     e.preventDefault();
   });
-  window.addEventListener('keyup', (e) => R.keys.delete(e.key.toLowerCase()));
-  window.addEventListener('blur', () => R.keys.clear());
+  window.addEventListener('keyup', (e) => { R.keys.delete(e.key.toLowerCase()); R.panFast = e.shiftKey; });
+  window.addEventListener('keydown', (e) => { R.panFast = e.shiftKey; }, true); // (Shift held: WASD and the arrows pan faster, keyPan)
+  window.addEventListener('blur', () => { R.keys.clear(); R.panFast = false; });
 }
 
 /* ------------------------------------------------------------------ selecting and ordering warbots */
@@ -3900,7 +3904,8 @@ function keyPan(dt) {
   }
   if (!dx && !dy) return;
   followStop(); // (a hand on the map: the camera is the player's again)
-  const sp = (Math.max(R.w, R.h) * 0.9 * dt) / R.cam.z;
+  const keyed = [...R.keys].some((q) => PAN_KEYS[q]);
+  const sp = (Math.max(R.w, R.h) * 0.9 * dt * (keyed && R.panFast ? PAN_FAST : 1)) / R.cam.z; // (Shift held with a pan key: PAN_FAST times as fast)
   R.cam.x += dx * sp; R.cam.y += dy * sp;
   clampCam();
 }

@@ -5793,7 +5793,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   ground to hold it, a rival building to attack, or your garrison to station them (with a defence's panel open instead,
   right-click an enemy to aim it there; Shift+right-click, every defence that reaches it). With warbots selected,
   Shift+right-click queues the order instead (see Queued orders below). Ctrl/Shift+1–9 saves a control
-  group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys, the window edge, or right/middle drag; hover for
+  group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys (Shift held while a pan key is down: `PAN_FAST` 2.5× faster; Shift+W/A pressed with no pan key held keep their shortcuts), the window edge, or right/middle drag; hover for
   tooltips. Clicking the same spot again steps through what's piled there (a Crawler on a Foundry, workers at a site). A
   tall building is picked by its picture too (`buildingUpperAt`: the solid pixels of its art and turning head above its
   tiles, a Mooring Mast's cup, a Keep's walls; the one in front where they overlap; the Walking Factory's whole sprite,
