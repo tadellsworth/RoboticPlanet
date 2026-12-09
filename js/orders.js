@@ -219,6 +219,14 @@ const ORDERS = {
     delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
     return true;
   },
+  /** A Depot's or Rail Station's "Haulers based here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
+  keepHl(p, id, n) {
+    const b = ownB(p, id);
+    if (!b || !haulHome(b) || !b.built || !Number.isFinite(n)) return false;
+    const v = clamp(n | 0, 0, HAUL_BASE.most);
+    if (v) b.keepHl = v; else delete b.keepHl;
+    return true;
+  },
   /** Work under fire at a building or site of p's (b.uf: braveB in sim.js): its jobs are done despite enemies about. */
   uf(p, id, on) {
     const b = ownB(p, id); if (!b) return false;

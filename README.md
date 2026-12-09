@@ -1251,6 +1251,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   site limit and goods. Its based Workers are never scrapped (`aiScrap`), nor counted spare (`spareBots`), and the
   Depots' numbers count in `workersWanted`.
   Tests: `tools/depot-workers-test.js`; AI-vs-AI far-site waits: `tools/depot-workers-audit.js`.
+- **Haulers based at a Depot or Rail Station** (the owner's ask, Dec 9 2026: a forward base planted by rail). Its
+  panel, **Haulers based here**: **Keep N Haulers here** with − / + (`ORDERS.keepHl`, `b.keepHl`, 0 to
+  `HAUL_BASE.most` = 4; `haulHome(b)`: a Depot or a Rail Station; the order clamps and `checkSave` rejects more; hashed
+  when set). `crewDepots` keeps it like the Workers (`crewTo`): the nearest idle unbased Hauler on its ground whose roads
+  reach it (`botLinked`) drives out, or one that can ride a Troop Car there (`haulerOut`, see Train cars); `u.base` is
+  its id (`baseOf` checks the kind: a Worker's `keepWk`, a Hauler's `keepHl`). A based Hauler takes only runs whose
+  pickup and drop are both within `HAUL_BASE.reach` = 12 tiles (`baseLets`/`baseReach`, in dispatch's `take` and
+  `salvageRun`), waits in its building (`parkingFor`) and charges near it (`findCharger`); the panel warns **No Fuel
+  Station near: build one** (`depotCharger(b, HAUL_BASE.reach)`). Test: `tools/rail-forward-test.js` 1.
 - **Construction sites** are built only as far as the goods delivered so far (`siteFrac`); a free Worker comes once
   some are in (`dispatch` step 1, `roadToSites`). A builder that runs out **waits at the site** if a carrier is bringing
   goods it still needs and is due within `SITE_WAIT.eta` (35 s: `siteInbound`, the rest of a Hauler's, truck's, train's,

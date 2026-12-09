@@ -7405,6 +7405,7 @@ function checkSave(o) {
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
     if ((b.uf != null && b.uf !== 1) || (b.aiUf != null && b.aiUf !== 1)) bad(); // (Work under fire: ORDERS.uf, aiUnderFire)
     if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= crewMost(b))) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
+    if (b.keepHl != null && !(Number.isInteger(b.keepHl) && b.keepHl >= 0 && b.keepHl <= HAUL_BASE.most && haulHome(b))) bad(); // (Haulers based here: ORDERS.keepHl)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
     if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)

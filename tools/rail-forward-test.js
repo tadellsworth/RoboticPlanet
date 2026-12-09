@@ -1,0 +1,104 @@
+// A forward base planted by rail (the owner's design, Dec 9 2026), with the real game code on a flat strip of a Huge map
+// with a line down column 6 between Rail Stations A (row 3) and B (row 81):
+//  1. Haulers based at a station ("Haulers based here", ORDERS.keepHl, crewDepots): two drive out to B and wait in it;
+//     they carry the goods for a site by B and leave a site by A alone; a lost one is replaced; 0 frees them; the panel's
+//     words warn of no Fuel Station near; a save mid-way loads to the same hash, and one saying 9 is rejected.
+//  2. Riding the Troop Car: a Hauler based at B, its roads not joined to B's, rides the train out (two seats) and
+//     carries there; a Worker and Hauler on a long run take the train when it's quicker.
+//  3. The Track Layer car: fitted like a Troop Car; "Lay track" runs the train to the end of its line and lays the
+//     planned track ahead tile by tile, paying Cement and Alloy from what it carries, reloading at home when short; it
+//     stops at a Ramp; same game twice, same hash; a save mid-lay loads to the same hash.
+//  4. Deploy a station: the train builds a Rail Station at the end of what it laid, from what it carries.
+//  5. End to end: track laid into empty ground, a station deployed, a Worker and Hauler based there ride up and work.
+// Run: node tools/rail-forward-test.js [stage...]
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const files = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders'];
+const source = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n');
+const mk = () => {
+  const c = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int16Array, Int32Array, Uint32Array, Uint16Array, Float32Array, Float64Array, sfx: () => {} };
+  vm.createContext(c);
+  vm.runInContext(source, c);
+  return c;
+};
+const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+const only = process.argv.slice(2);
+const want = (n) => !only.length || only.includes(String(n));
+
+// The strip: columns 1..18, rows 1..83, held by colony 0 (every other bot and building of its gone but the Command
+// Base, far off); a line down column 6 from row 4 to row 3 + LEN with a Rail Station A at its head (6, 3), and (o.b) B
+// at its foot. Roads: o.roads 'both' a road down column 10 joining A's and B's, 'split' a stub by each, none else.
+const STRIP = (o = {}) => `const LEN = ${o.len || 77};
+  newGame({ seed: 5, mode: 'colony', size: 3, rough: 0, rich: 3, events: false, murmur: 'off' });
+  const L0 = getE(S.players[0].lander);
+  for (const u of S.bots) if (u.owner === 0) u.dead = true;
+  S.bots = S.bots.filter((u) => !u.dead);
+  for (const b of S.buildings.slice()) if (b.owner === 0 && b !== L0 && !b.dead) destroyBuilding(b, false, true);
+  for (let j = 1; j <= 83; j++) for (let i = 1; i <= 18; i++) { const t = tIdx(i, j); if (S.bAt[t]) { const b = getE(S.bAt[t]); if (b && b !== L0) destroyBuilding(b, false, true); } S.terrain[t] = T_GROUND; S.elev[t] = 0; S.ramp[t] = 0; S.res[t] = 0; S.amt[t] = 0; S.owner[t] = 0; S.road[t] = 0; }
+  computeZones();
+  S.players[0].wf = null;
+  const LAID = ${o.laid != null ? o.laid : 'LEN'};
+  for (let j = 4; j <= 3 + LAID; j++) setRail(tIdx(6, j), true, 0);
+  const A = addBuilding(0, 'station', 6, 3, true), B = ${o.b === false ? 'null' : "addBuilding(0, 'station', 6, 4 + LEN, true)"};
+  const road = (i, j0, j1) => { for (let j = j0; j <= j1; j++) setRoad(i, j, true, 0); };
+  ${o.roads === 'both' ? 'road(7, 3, 3); road(8, 3, 3); road(9, 3, 3); road(10, 2, 82); road(7, 81, 81); road(8, 81, 81); road(9, 81, 81);' : ''}
+  ${o.roads === 'split' ? 'road(7, 3, 3); road(8, 3, 3); road(9, 3, 3); road(10, 2, 12); road(7, 81, 81); road(8, 81, 81); road(9, 81, 81); road(10, 70, 82);' : ''}
+  const T = ${o.train === false ? 'null' : "addBot(0, 'freight', A.x, A.y + 1)"};
+  if (T) { T.bat = 100; enterBuilding(T, A); ${o.cars ? `T.cars = ${JSON.stringify(o.cars)};` : ''} }
+  const FA = addBuilding(0, 'charger', 11, 4, true), FB = ${o.chargeB === false ? 'null' : "addBuilding(0, 'charger', 11, 79, true)"};
+  const fill = () => { for (const f of [FA, FB]) if (f && !f.dead) { f.stock.fuel = 4; f.energy = 100; } };
+  const step = (secs, fn) => { for (let k = 0; k < Math.round(secs * 30); k++) { fill(); simStep(SIM_STEP); if (fn && fn()) return Math.round(S.time); } return -1; };
+  const bot = (type, x, y) => { const u = addBot(0, type, x, y); u.x = x + 0.5; u.y = y + 0.5; u.bat = 100; return u; };
+  const near = (u, b, r) => Math.hypot(u.x - b.x - 0.5, u.y - b.y - 0.5) <= r;
+  Object.assign(globalThis, { L0, A, B, T, FA, FB, step, bot, near, road, LEN });
+`;
+
+// ---- 1. Haulers based at a station
+if (want(1)) {
+  const r = run(mk(), `${STRIP({ roads: 'both', train: false })}
+    const hs = []; for (let k = 0; k < 4; k++) hs.push(bot('hauler', 10, 4 + k));
+    const based = () => S.bots.filter((u) => !u.dead && u.owner === 0 && u.base === B.id && u.type === 'hauler');
+    const ok = applyOrder(0, 'keepHl', [B.id, 2]), cap = (applyOrder(0, 'keepHl', [B.id, 9]), B.keepHl);
+    applyOrder(0, 'keepHl', [B.id, 2]);
+    const t1 = step(150, () => based().length === 2 && based().every((u) => u.inside === B.id));
+    const r1 = { ok, cap, t1, n: based().length };
+    // A site by B (its goods in B) and one by A (its goods in A): the based ones carry by B only.
+    B.stock.cement = (B.stock.cement || 0) + 30; B.stock.alloy = (B.stock.alloy || 0) + 30;
+    A.stock.cement = (A.stock.cement || 0) + 30; A.stock.alloy = (A.stock.alloy || 0) + 30;
+    const sb = addBuilding(0, 'depot', 11, 75, false), sa = addBuilding(0, 'depot', 11, 9, false);
+    let farDst = 0, nearB = 0;
+    step(120, () => {
+      for (const u of based()) { const t = u.task; if (t && t.type === 'haul') { if (t.dst === sa.id || t.src === A.id) farDst++; if (t.dst === sb.id) nearB = 1; } }
+      return false;
+    });
+    const r2 = { nearB, farDst, sbInc: sumValues(sb.stock) + (sb.built ? 99 : 0), allNear: based().every((u) => near(u, B, 13)) };
+    // the save
+    const saved = serializeGame();
+    step(10); const h1 = hashState();
+    deserializeGame(saved); step(10); const h2 = hashState();
+    const o = JSON.parse(saved); o.buildings.find((x) => x.id === B.id).keepHl = 9;
+    let rejected = false; try { checkSave(o); } catch (e) { rejected = true; }
+    // a lost one replaced, then 0 frees them
+    const lost = based()[0]; if (!lost) return { r1, r2, same: h1 === h2, rejected };
+    killBot(lost);
+    const t3 = step(150, () => based().length === 2);
+    applyOrder(0, 'keepHl', [B.id, 0]); step(2);
+    return { r1, r2, same: h1 === h2, rejected, t3, freed: based().length, keep: getE(B.id).keepHl ?? 0 };
+  `);
+  check('haulers: the order caps at 4; two drive out and wait in the far station', r.r1.ok && r.r1.cap === 4 && r.r1.t1 > 0 && r.r1.n === 2, r.r1);
+  check('haulers: the based ones carry for the site by their station, never home', r.r2.nearB && !r.r2.farDst && r.r2.allNear, r.r2);
+  check('haulers: a save mid-way loads to the same hash; one with 9 based is rejected', r.same && r.rejected, r);
+  check('haulers: a lost one is replaced; 0 frees them', r.t3 > 0 && r.freed === 0 && !r.keep, r);
+  const w = run(mk(), `${STRIP({ roads: 'both', train: false, chargeB: false })}
+    applyOrder(0, 'keepHl', [B.id, 1]);
+    return { ch: !!depotCharger(B, HAUL_BASE.reach), home: haulHome(B), dep: haulHome({ type: 'depot' }), lab: haulHome({ type: 'lab' }) };
+  `);
+  check('haulers: no Fuel Station near is noticed (the panel warns); Depots and stations only', !w.ch && w.home && w.dep && !w.lab, w);
+}
+
+if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }
+console.log('\nall passed');

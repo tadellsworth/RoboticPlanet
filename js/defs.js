@@ -3151,6 +3151,12 @@ function crewMost(b) { return b && b.type === 'station' ? DEPOT_CREW.station : D
 // within `reach` tiles of it, wait in it and charge at the Fuel Station nearest it. At most `most` per Depot or Port,
 // `station` per Rail Station (crewMost).
 const DEPOT_CREW = { reach: 16, most: 12, station: 1 };
+// Haulers based at a Depot or Rail Station ("Haulers based here", b.keepHl, ORDERS.keepHl; the owner's ask, Dec 9 2026:
+// a forward base planted by rail, see crewDepots in sim.js): at most `most` a building; they carry only goods picked up
+// and set down within `reach` tiles of it, wait in it when free and charge at a Fuel Station near it.
+const HAUL_BASE = { reach: 12, most: 4 };
+/** Can building b keep Haulers based at it ("Haulers based here", ORDERS.keepHl): a Depot or a Rail Station. */
+function haulHome(b) { return !!b && (b.type === 'depot' || b.type === 'station'); }
 // A building's worker that can't work (out of what it works with, its store full) with nothing on the way to change
 // that, for STALL_FREE seconds, is sent off to a job that is waiting for a worker (see benchStalled).
 const STALL_FREE = 25;

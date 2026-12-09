@@ -8955,6 +8955,32 @@ function refreshDepotCrew(b) {
         : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}.`);
 }
 
+/**
+ * A Depot's or Rail Station's "Haulers based here" (crewDepots, sim.js: b.keepHl): the number kept, how many are based now
+ * and what they're doing, and a word when there's no Fuel Station near.
+ */
+function refreshDepotHaul(b) {
+  const n = b.keepHl || 0, us = basedAt(b, 'hauler');
+  let work = 0, here = 0, out = 0, charge = 0, ride = 0;
+  const R = HAUL_BASE.reach * HAUL_BASE.reach;
+  for (const u of us) {
+    const tt = u.task && u.task.type;
+    if (u.trr || u.ferryWait) ride++;
+    else if (tt === 'charge') charge++;
+    else if (!tt || tt === 'home') { if (u.inside === b.id || dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= R) here++; else out++; }
+    else work++;
+  }
+  $('sh-hl-n').textContent = n;
+  $('sh-hl-minus').disabled = !n;
+  $('sh-hl-plus').disabled = n >= HAUL_BASE.most;
+  const bits = [work && `${work} carrying`, here && `${here} free here`, charge && `${charge} charging`, ride && `${ride} riding out by train`, out && `${out} on the way`].filter(Boolean);
+  $('sh-hl-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
+  const ch = depotCharger(b, HAUL_BASE.reach), nm = BDEFS[b.type].name;
+  $('sh-hl-hint').innerHTML = !n ? `<b>+</b> bases a Hauler here (up to ${HAUL_BASE.most}): it lives in this ${nm}, carries only goods picked up and set down within ${HAUL_BASE.reach} tiles of it, and waits inside when free. The nearest free Haulers go out (by Troop Car when no road joins this ${nm} to theirs); a lost one is replaced. 0 sends them back to the pool.`
+    : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Hauler whose roads reach here (or that can ride a Troop Car out) goes. ` : '') +
+      (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run flat. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
+}
+
 /* ------------------------------------------------------------------ a container yard (CONTAINER) */
 
 /** How much faster a yard turns a vehicle round than loose handling, in words ("about 2½ times"). */
@@ -9052,6 +9078,14 @@ function openBuildingSheet(b) {
         <button class="btn" id="sh-wk-plus" aria-label="More Workers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">${crewMost(b) === 1 ? 'Keep a Worker here (0 or 1)' : 'Keep N Workers here'}</span></div>
         <div class="kv"><span>Based here</span><span id="sh-wk-have"></span></div>
         <p class="hint" id="sh-wk-hint"></p>`;
+    }
+    // Haulers based here (ORDERS.keepHl, crewDepots in sim.js): Haulers living at this Depot or Rail Station for the runs round it.
+    if (haulHome(b) && b.built && mine) {
+      html += `<div class="section-label">Haulers based here <span class="label-note">for the runs round it</span></div>
+        <div class="stepper"><button class="btn" id="sh-hl-minus" aria-label="Fewer Haulers based here">−</button><span class="n" id="sh-hl-n">0</span>
+        <button class="btn" id="sh-hl-plus" aria-label="More Haulers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">Keep N Haulers here (0 to ${HAUL_BASE.most})</span></div>
+        <div class="kv"><span>Based here</span><span id="sh-hl-have"></span></div>
+        <p class="hint" id="sh-hl-hint"></p>`;
     }
     if (yardFits(b) && b.built) html += yardSection(b); // (a container yard: CONTAINER)
     if (def.store && b.built && !def.terminal) {
@@ -9228,6 +9262,8 @@ function openBuildingSheet(b) {
     if ($('sh-keepstaff')) $('sh-keepstaff').onclick = () => act('keepStaff', [b.id, !b.keepStaff], () => { sfx('click'); if (!b.dead) openBuildingSheet(b); });
     if ($('sh-wk-minus')) $('sh-wk-minus').onclick = () => set('keepWk', Math.max(0, (b.keepWk || 0) - 1));
     if ($('sh-wk-plus')) $('sh-wk-plus').onclick = () => set('keepWk', Math.min(crewMost(b), (b.keepWk || 0) + 1));
+    if ($('sh-hl-minus')) $('sh-hl-minus').onclick = () => set('keepHl', Math.max(0, (b.keepHl || 0) - 1));
+    if ($('sh-hl-plus')) $('sh-hl-plus').onclick = () => set('keepHl', Math.min(HAUL_BASE.most, (b.keepHl || 0) + 1));
     if ($('sh-smode')) for (const btn of $('sh-smode').children) btn.onclick = () => set('smode', btn.dataset.v);
     if ($('sh-accept')) for (const btn of $('sh-accept').children) btn.onclick = () => set('accept', btn.dataset.g);
     if ($('sh-pmode')) for (const btn of $('sh-pmode').children) btn.onclick = () => set('pmode', btn.dataset.v);
@@ -9995,6 +10031,7 @@ function refreshBuildingSheet(b) {
   }
   if ($('sh-line')) $('sh-line').textContent = lineText(b);
   if ($('sh-wk-n')) refreshDepotCrew(b);
+  if ($('sh-hl-n')) refreshDepotHaul(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
   if ($('sh-orders')) {
