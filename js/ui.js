@@ -2732,6 +2732,7 @@ const SHEET_KEYS = {
   'sh-ttank': ['k', 'Fit a Tank Car'],
   'sh-tlayer': ['j', 'Fit a Track Layer'],
   'sh-tlay': ['g', 'Lay track (or stop laying)'],
+  'sh-tdeploy': ['h', 'Deploy a Rail Station'],
   'sh-tstream': ['l', 'Refit as Streamliner'],
   'sh-tassault': ['q', 'Assault run (or call it off)'],
   'sh-toff-stream': ['u', 'Remove the Streamliner refit'],
@@ -3536,7 +3537,7 @@ function onSelectBox(box, add, armed) {
  * under the pointer. done() runs once an order has gone to them.
  */
 function onMapCommand(i, j, wx, wy, done) {
-  if (UI.inGame && R.mode === 'assault') { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop: right-click cancels)
+  if (UI.inGame && (R.mode === 'assault' || R.mode === 'deploy')) { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop or a station's spot: right-click cancels)
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
   const fpick = !UI.sel.length && UI.sheetKind === 'bot' ? getE(UI.sheetFor) : null;
@@ -3858,7 +3859,7 @@ function escapeKey() {
   if (!$('screen-boost').hidden) { closeBoost(); return; }
   if (!$('screen-pause').hidden) { if (UI.pauseView === 'settings') pauseView('main', true); else $('p-resume').click(); return; }
   if (!$('screen-over').hidden) return;
-  if (R.mode === 'assault') { setMode('normal'); return; } // (picking an assault run's drop: Esc cancels, its train's panel stays)
+  if (R.mode === 'assault' || R.mode === 'deploy') { setMode('normal'); return; } // (picking an assault run's drop or a station's spot: Esc cancels, its train's panel stays)
   if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
   if (UI.sheetKind) { closeSheet(); return; }
   if (UI.cmdView) { toggleCmdView(false); return; }
@@ -5074,6 +5075,7 @@ function setMode(mode, keepPlan) {
   if (mode !== 'attack') UI.armyCmd = null;
   if (mode !== 'agpick') UI.agPick = null; // (picking an Army Group's points or home)
   if (mode !== 'assault') { UI.assaultTrain = 0; UI.assaultIds = null; }
+  if (mode !== 'deploy') UI.deployTrain = 0;
   R.ghost = null;
   R.overlay = null;
   R.ropeEnd = null;
@@ -6954,6 +6956,7 @@ function onMapTap(i, j, wx, wy) {
     return;
   }
   if (R.mode === 'assault') { assaultPickAt(i, j); return; } // (an assault run's drop: ASSAULT)
+  if (R.mode === 'deploy') { deployPickAt(i, j); return; } // (a Track Layer's Deploy station)
   if (R.mode === 'tcgo') {
     const u = getE(UI.carrier);
     if (!u || u.dead) { setMode('normal'); return; }
@@ -10416,18 +10419,45 @@ function refreshTrainCars(u) {
 function refreshTrainLay(u) {
   const has = !!(u.cars && u.cars.layer), lay = !!(u.task && u.task.type === 'lay'), C = TRAIN_CARS.layer;
   for (const id of ['sh-tlay-label', 'sh-tlay-kv', 'sh-tlay-hint']) $(id).hidden = !has;
-  const btn = $('sh-tlay');
-  btn.hidden = !has;
+  const btn = $('sh-tlay'), dep = $('sh-tdeploy');
+  btn.hidden = dep.hidden = !has;
   if (!has) { trainWhyLine('sh-tlay-why', ''); return; }
+  const building = !!(lay && u.task.ph === 'build');
+  dep.disabled = building || !onTrack(u) || trainRefit(u) || onAssault(u);
+  const dl = `Deploy station (${costText(BDEFS.station.cost)})`;
+  if (dep.textContent !== dl) dep.textContent = dl;
   const why = lay ? '' : trainActWhy(ME, u, 'lay');
   const label = lay ? 'Stop laying' : u.layOff ? 'Lay track (it is off)' : 'Lay track';
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
   const doing = layText(u) || (u.layOff ? 'Not laying: Lay track sets it off again' : 'Freight runs: it lays track when there is track planned on from its line');
   if ($('sh-tlay-doing').textContent !== doing) $('sh-tlay-doing').textContent = doing;
-  const h = `Plan track on from the end of its line in <b>Paths</b> → <b>Rail</b>: that track is left for this train. It runs to the end of the line and lays it tile by tile ahead of itself (${C.rate}s a tile), paying each tile (${costText(RAIL_COST)} on open ground, more through rock) from its hopper (${costText(C.hold)}, loaded at its station; it goes back to reload when short). Your land or no-one's, as any track; a Ramp still needs Workers (it stops there), and a bridge is paid from storage. Out at the end of the line it is exposed: armor helps. <b>Stop laying</b> leaves the plans to storage.`;
+  const h = `Track planned on from the end of its line (<b>Paths</b> → <b>Rail</b>) is left for this train: it lays it tile by tile (${C.rate}s each) from its hopper, loaded at its station. A Ramp still needs Workers; a bridge is paid from storage. <b>Deploy station</b> (<kbd>H</kbd>), then click its track: it puts up a Rail Station there itself (${costText(BDEFS.station.cost)}). Exposed out there: armor helps.`;
   if ($('sh-tlay-hint').innerHTML !== h) $('sh-tlay-hint').innerHTML = h;
   trainWhyLine('sh-tlay-why', why);
+}
+
+/** Pick where Track Layer train u puts up a Rail Station: the next click on track on its line, or a tile beside it (right-click or Esc cancels). */
+function startDeployPick(u) {
+  if (!u || u.dead) return;
+  const why = !(u.cars && u.cars.layer) ? 'Needs a Track Layer first.' : !onTrack(u) ? 'It has to be on the track.' : '';
+  if (why) { sfx('error'); toast(why, 'warn'); return; }
+  sfx('click');
+  setMode('deploy');
+  UI.deployTrain = u.id;
+  showBanner(`<b>Deploy station</b>: click track on this train's line (the end of what it laid, say) or a tile right beside it. It carries ${costText(BDEFS.station.cost)} out and puts up a Rail Station there. Right-click or <kbd>Esc</kbd> cancels.`, null, 'Cancel');
+}
+/** The spot clicked at (i, j) for the station being deployed. */
+function deployPickAt(i, j) {
+  const u = getE(UI.deployTrain);
+  if (!u || u.dead) { setMode('normal'); return; }
+  act('trainDeploy', [u.id, i, j], (why) => {
+    if (why) { sfx('error'); showBanner(`<span class="err">${why}</span> Click another tile, or right-click to cancel.`, null, 'Cancel'); return; }
+    sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: PLAYER_COLORS[ME] });
+    setMode('normal');
+    toast('Deploy station ordered: the train loads the goods if it must, runs out and puts up a Rail Station there.', 'info');
+    refreshSheet();
+  });
 }
 
 /** Does bot u run on a fuel tank, filled with Fuel (trucks, ships and planes), rather than a battery? */
@@ -10478,7 +10508,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Assault run</div><p class="hint" id="sh-tassault-hint"></p><button class="btn big" id="sh-tassault">Assault run</button><p class="hint err tr-why" id="sh-tassault-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Cars</div><p class="hint" id="sh-tcars-hint"></p><div class="actions"><button class="btn" id="sh-ttroop">Fit a Troop Car</button><button class="btn" id="sh-ttank">Fit a Tank Car</button><button class="btn" id="sh-tlayer">Fit a Track Layer</button></div><p class="hint err tr-why" id="sh-tcars-why" hidden></p>' : ''}
-    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-tlay-label">Track Layer</div><div class="kv" id="sh-tlay-kv"><span>Doing</span><span id="sh-tlay-doing"></span></div><p class="hint" id="sh-tlay-hint"></p><div class="actions"><button class="btn primary" id="sh-tlay">Lay track</button></div><p class="hint err tr-why" id="sh-tlay-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-tlay-label">Track Layer</div><div class="kv" id="sh-tlay-kv"><span>Doing</span><span id="sh-tlay-doing"></span></div><p class="hint" id="sh-tlay-hint"></p><div class="actions"><button class="btn primary" id="sh-tlay">Lay track</button><button class="btn" id="sh-tdeploy">Deploy station</button></div><p class="hint err tr-why" id="sh-tlay-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Refit as Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button><button class="btn" id="sh-toff-layer" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
@@ -10495,6 +10525,7 @@ function openBotSheet(u) {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${CAR_NAME[k]} paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
     refreshSheet();
   });
+  if ($('sh-tdeploy')) $('sh-tdeploy').onclick = () => startDeployPick(getE(u.id));
   if ($('sh-tlay')) $('sh-tlay').onclick = () => { const v = getE(u.id), on = !(v && v.task && v.task.type === 'lay'); act('trainLay', [u.id, on ? 1 : 0], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(on ? (v && v.task && v.task.type === 'lay' ? 'The Track Layer runs to the end of its line and lays the track you planned on from it.' : 'It lays the track planned on from its line once its run is done.') : 'It stops laying: the track planned on from its line is paid from storage again. Lay track sets it off again.', 'info'); }
     refreshSheet();

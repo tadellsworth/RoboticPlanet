@@ -7,6 +7,19 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## A forward base planted by rail, Dec 9 2026 (built; open questions)
+
+Shipped: Haulers based at Depots and Rail Stations (Keep N Haulers here, 0 to 4), Haulers riding the Troop Car (two seats,
+and out to a base their roads don't reach), the Track Layer car (lays track planned on from the end of its line, from its
+own hopper) and Deploy station (it puts up a Rail Station at the end of the line itself). Open:
+- **The rival doesn't use any of it** (unchanged on purpose). A Warlord on Long haul could push a line out with a Track
+  Layer and base a crew at the far station; worth a bench run before building.
+- **Bridges:** the Track Layer leaves a bridge tile to storage (paid at once, as track always was) and waits. Should it
+  carry the bridge's cost too? (A rail bridge has no Worker step to keep.)
+- **Laying pace:** about 3 s a tile in all (1.5 s laying, the rest stopping and starting). A faster "rolling" lay that
+  doesn't stop the train between tiles would read better on long runs.
+- **Art:** the Track Layer car is drawn in code (ART_GUIDE Batch 51).
+
 ## The Warlord on Long haul: rail, a foe's Lance, siege, lean land (Dec 7-8 2026: the rail fix shipped; the rest tried or not built)
 
 The owner's game (Long haul 63×200, seed 344771, Warlord): walled in with Graders, built up, then a Lance of Corvane whose

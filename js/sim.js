@@ -4658,6 +4658,7 @@ function updateWorker(u, dt) {
  * bring their materials), and so do Depots and any building that takes goods in or sends them out.
  */
 function needsRoad(b) {
+  if (b.deploy) return false; // (a Rail Station a Track Layer puts up from its own load: doDeploy)
   if (b.mNeed) return true; // a seized megastructure needs its fee even if it takes no goods online
   const def = BDEFS[b.type];
   if (def.earthwork && !sumValues(siteCost(b))) return false; // (Earthworks that only dig: nothing to bring)
@@ -22266,9 +22267,9 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     if (rideHot(owner, tIdx(a.x, a.y), 1, 5) || rideHot(owner, tIdx(b.x, b.y), TROOP.pad, 5)) continue;
     const L = railRoute({ owner, inside: a.id, x: a.x + 0.5, y: a.y + 0.5 }, b.x, b.y);
     if (!L || L.some((t) => rideHot(owner, t, 0, 5))) continue;
-    const da = stationDoor(a, S.zone[start], road), db = stationDoor(b, S.zone[tIdx(tx, ty)], road);
+    const da = stationDoor(a, S.zone[start], road), db = stationDoor(b, S.zone[tIdx(tx, ty)], road) || (road ? stationDoor(b, S.zone[tIdx(tx, ty)], false) : null); // (a Hauler let out where no road is yet waits in the station: it drives off the road that far)
     if (!da || !db) continue;
-    const pA = riderRoute(anchor, start, da[0], da[1]), pB = riderRoute({ ...anchor, x: db[0] + 0.5, y: db[1] + 0.5 }, tIdx(db[0], db[1]), tx, ty);
+    const pA = riderRoute(anchor, start, da[0], da[1]), pB = riderRoute({ ...anchor, x: db[0] + 0.5, y: db[1] + 0.5, inside: 0 }, tIdx(db[0], db[1]), tx, ty);
     if (!pA || !pB) continue;
     const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tlOf = (T) => railTime(L, trainSpeed(T));
     const cands = hypo ? [{ hypo: 1, eta: 30, tl: tlOf(null) }, { hypo: 2, eta: 30, tl: tlOf({ stream: 1 }) }] : [];
@@ -22515,13 +22516,15 @@ function sideTiles(t) {
   for (const x of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) if (x >= 0 && x < N) out.push(x);
   return out;
 }
-let _lay = { S: null, tick: -1, by: null };
+let _lay = { S: null, key: '', by: null };
 /**
  * Player p's planned track left for its Track Layers (a Set of tiles): the planned tiles joined, tile to tile, to the
- * track of a line one of them runs on (not one whose Stop laying is on, unless it is `also`). Kept for the tick.
+ * track of a line one of them runs on (not one whose Stop laying is on, unless it is `also`). Kept while the tick, the
+ * plan queue's length and the track are the same.
  */
 function layerPlans(p, also) {
-  if (_lay.S !== S || _lay.tick !== S.tick) _lay = { S, tick: S.tick, by: new Map() };
+  const key = S.tick + ':' + (S.planQ ? S.planQ.length : 0) + ':' + (S.railVer || 0); // (plans made or track laid this tick: worked out again)
+  if (_lay.S !== S || _lay.key !== key) _lay = { S, key, by: new Map() };
   let set = also ? null : _lay.by.get(p);
   if (set) return set;
   set = new Set();
@@ -22723,9 +22726,124 @@ function layText(u) {
   return 'Running to the end of its line to lay track';
 }
 
-/** Stage 4 fills these in: a Rail Station put up by a Track Layer. */
-function doDeploy(u, t) { t.ph = 'go'; }
-function deployText() { return 'Building a Rail Station'; }
+/*
+ * Deploy station (the owner's design, Dec 9 2026): a Track Layer told to (orderDeploy, ORDERS.trainDeploy) puts up a Rail
+ * Station beside a track tile on its line (a tile clicked beside the track, or the best one beside a track tile clicked:
+ * stationSpot, the one straight on past the end of the track first), from what its hopper carries (the station's cost),
+ * with no Worker and no road: task 'lay' with ph 'build', at (the track tile it stands on), to (the station's tile),
+ * site (once placed) (doDeploy). Short of the cost, it loads at its station first. There it places the site with its
+ * goods in and builds it itself (the station's build time); the station joins the line (track on two sides runs through
+ * it: railThru). Then it goes on laying, or back.
+ */
+/** The tile beside track tile t (on its line) for a station of `owner`'s: straight on past the end of the track first, then the sides. -1 if none. */
+function stationSpot(owner, t) {
+  const W = S.W, i = t % W, j = (t / W) | 0, nb = sideTiles(t).filter((x) => S.rail[x]);
+  const order = [];
+  if (nb.length === 1) order.push(2 * t - nb[0]); // (the end of the track: on in line)
+  for (const x of sideTiles(t)) if (!order.includes(x)) order.push(x);
+  for (const x of order) {
+    if (x < 0 || x >= W * S.H || S.rail[x] || Math.abs((x % W) - i) + Math.abs(((x / W) | 0) - j) !== 1) continue;
+    if (canPlace(owner, 'station', x % W, (x / W) | 0).ok) return x;
+  }
+  return -1;
+}
+/** Why Track Layer train u can't put up a Rail Station by (i, j) ('' if it can); with `out`, out.at and out.to are where. */
+function deployWhy(owner, u, i, j, out) {
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].rail) return 'Pick one of your Freight Trains.';
+  if (!(u.cars && u.cars.layer)) return 'Needs a Track Layer first: it carries the station\'s goods and puts it up.';
+  if (onAssault(u)) return 'It is on an assault run.';
+  if (trainRefit(u)) return 'Wait until the yard has finished its refit.';
+  if (!onTrack(u)) return 'It has to be on the track.';
+  if (u.task && u.task.type === 'lay' && u.task.ph === 'build') return 'It is putting up a station already.';
+  if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return 'Click track on its line, or a tile beside it.';
+  const t = tIdx(i, j), comps = layComps(u), net = railNet().comp;
+  let at = -1, to = -1;
+  if (S.rail[t]) {
+    if (!comps.includes(net[t])) return 'That track isn\'t joined to this train\'s line.';
+    at = t; to = stationSpot(owner, t);
+    if (to < 0) return 'No room for a station beside that track: open ground of yours or no-one\'s, clear of buildings, roads and track.';
+  } else {
+    at = sideTiles(t).find((x) => S.rail[x] && comps.includes(net[x])) ?? -1;
+    if (at < 0) return 'Click track on its line, or a tile right beside it.';
+    const c = canPlace(owner, 'station', i, j);
+    if (!c.ok) return c.reason;
+    to = t;
+  }
+  if (S.players[owner] && siteCount(owner) >= MAX_SITES) return `Maximum of ${MAX_SITES} construction sites reached.`;
+  if (out) { out.at = at; out.to = to; }
+  return '';
+}
+/** Order: Track Layer train u puts up a Rail Station by (i, j) from what it carries. '' or why not (dry: only check). */
+function orderDeploy(owner, u, i, j, dry) {
+  const o = {}, why = deployWhy(owner, u, i, j, o);
+  if (why || dry) return why;
+  const t = u.task;
+  if (t && t.type !== 'lay' && !(t.type === 'home' || (t.type === 'haul' && t.phase === 'toSrc' && !cargoCount(u) && t.hT === undefined))) return 'It is busy: wait until its run is done.';
+  if (cargoCount(u) || ferryAboard(u).length) return 'It has goods or riders aboard: wait until its run is done.';
+  const h = u.inside ? getE(u.inside) : null, home = h && BDEFS[h.type].station && !BDEFS[h.type].terminal ? h : t && t.type === 'lay' ? getE(t.home) || nearestStation(u) : nearestStation(u);
+  if (!home) return 'It needs a Rail Station on its line to load at.';
+  if (t && t.type !== 'lay') cancelTask(u, true);
+  delete u.layOff;
+  u.task = { type: 'lay', ph: 'build', home: home.id, at: o.at, to: o.to, t: 0 };
+  u.path = null;
+  return '';
+}
+/** A Track Layer putting up a Rail Station (task 'lay', ph 'build'): see the note above. */
+function doDeploy(u, t, dt) {
+  const W = S.W, cost = BDEFS.station.cost, P = S.players[u.owner];
+  let s = t.site ? getE(t.site) : null;
+  if (t.site && (!s || s.dead || s.owner !== u.owner)) { delete t.site; layEnd(u, 'The Rail Station a Track Layer was putting up is gone.'); return; }
+  if (s && s.built) { delete t.site; t.ph = 'go'; t.at = -1; t.to = -1; t.t = 0; return; }
+  // Short of the station's goods (and none placed yet): to its station to load first.
+  if (!s && !hopHas(u, cost)) {
+    const home = getE(t.home);
+    if (!home || home.dead || home.owner !== u.owner) { layEnd(u, 'A Track Layer has no station to load the new station\'s goods at: it stops.'); return; }
+    if (u.inside !== home.id) {
+      if ((!u.path || u.goal !== tIdx(home.x, home.y)) && !goTo(u, home.x, home.y)) { if (!(u.failUntil > S.time)) layEnd(u, 'A Track Layer found no way back to its station: it stops.'); return; }
+      if (!moveAlong(u, dt)) return;
+      enterBuilding(u, home); u.vel = 0; u.path = null;
+    }
+    if (S.tick % 30 !== u.id % 30) return;
+    hopFill(u, home);
+    if (!hopHas(u, cost)) { if (t.why !== 'short') { t.why = 'short'; postMsg(u.owner, `A Track Layer waits at its station for ${costText(cost)} to put up a Rail Station with.`, home.x, home.y, 'warn'); } }
+    return;
+  }
+  // To the track tile beside the spot.
+  const here = !u.inside && tIdx(Math.floor(u.x), Math.floor(u.y)) === t.at && !(u.path && u.pi < u.path.length);
+  if (!here) {
+    if ((!u.path || u.goal !== t.at) && !goTo(u, t.at % W, (t.at / W) | 0)) { if (!(u.failUntil > S.time)) layEnd(u, 'A Track Layer found no way to where the station goes: it stops.'); return; }
+    if (!moveAlong(u, dt)) return;
+    u.path = null;
+  }
+  u.vel = 0;
+  if (!s) {
+    const r = placeSite(u.owner, 'station', t.to % W, (t.to / W) | 0);
+    if (!r.ok) { layEnd(u, `A Track Layer can't put up a Rail Station there: ${r.reason}`); return; }
+    s = r.building;
+    for (const g in cost) s.stock[g] = cost[g];
+    hopPay(u, cost);
+    s.deploy = u.id; // (put up by this train: no Worker needed)
+    t.site = s.id; t.t = 0; delete t.why;
+    return;
+  }
+  // Building it, standing beside it.
+  t.t = (t.t || 0) + dt;
+  s.progress = Math.min(1, (s.progress || 0) + dt / BDEFS.station.buildTime); // (a Worker that happens by helps)
+  if (S.tick % 20 === u.id % 20) addFx('spark', s.x + 0.5, s.y + 0.5, { color: '#ffd98a' });
+  if (s.progress < 1) return;
+  delete s.deploy;
+  completeBuilding(s);
+  P.stats.deployed = (P.stats.deployed || 0) + 1;
+  postMsg(u.owner, 'A Track Layer has put up a Rail Station at the end of its line: base Workers and Haulers there, and they ride out by Troop Car.', s.x, s.y, 'good');
+  delete t.site; t.ph = 'go'; t.at = -1; t.to = -1; t.t = 0;
+}
+/** What a Track Layer putting up a station is doing, in a few words. */
+function deployText(u, t) {
+  const s = t.site ? getE(t.site) : null;
+  if (s) return `Putting up a Rail Station: ${Math.round((s.progress || 0) * 100)}%`;
+  if (!hopHas(u, BDEFS.station.cost)) return 'Loading the goods for a Rail Station at its station';
+  return 'Running to where it puts up a Rail Station';
+}
 
 /* ------------------------------------------------------------------ the assault run (ASSAULT) */
 
@@ -26865,7 +26983,7 @@ function hashState() {
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (u.cars || u.carOrder || u.trr || u.task?.type === 'pass') { int(-88); int(u.cars?.troop ? 1 : 0); int(u.cars?.tank ? 1 : 0); str(u.carOrder?.k); num(u.carOrder?.t); int(u.trr || 0); int(u.task?.type === 'pass' ? u.task.ride : 0); for (const id of u.aboard || []) int(id); } // (train cars, a Troop Car's riders: TRAIN_CARS)
     if (u.asr || u.task?.type === 'assault') { const t = u.task; int(-89); int(u.asr || 0); str(t?.ph); int(t?.x ?? -1); int(t?.y ?? -1); int(t?.home || 0); num(t?.at); num(t?.dt); num(t?.quiet); int(t?.n0 || 0); int(t?.cut || 0); int(t?.tg || 0); for (const id of t?.us || []) int(id); } // (an assault run and its riders: ASSAULT)
-    if (u.cars?.layer || u.hop || u.layOff || u.task?.type === 'lay') { const t = u.task?.type === 'lay' ? u.task : null; int(-95); int(u.cars?.layer ? 1 : 0); num(u.hop?.cement || 0); num(u.hop?.alloy || 0); int(u.layOff || 0); str(t?.ph); int(t?.home || 0); int(t?.at ?? -1); int(t?.to ?? -1); num(t?.t || 0); str(t?.why); } // (the Track Layer: TRAIN_CARS.layer)
+    if (u.cars?.layer || u.hop || u.layOff || u.task?.type === 'lay') { const t = u.task?.type === 'lay' ? u.task : null; int(-95); int(u.cars?.layer ? 1 : 0); num(u.hop?.cement || 0); num(u.hop?.alloy || 0); int(u.layOff || 0); str(t?.ph); int(t?.home || 0); int(t?.at ?? -1); int(t?.to ?? -1); num(t?.t || 0); str(t?.why); int(t?.site || 0); } // (the Track Layer: TRAIN_CARS.layer)
     if (trainOwes(u)) { int(-86); for (const k of TRAIN_UP_KS) { const o = trainOrderOf(u, k), w = o && o.owe; if (w) { str(k); for (const g of Object.keys(w).sort()) { str(g); num(w[g]); } } } } // (upgrades still owed goods: trainUpPay)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)

@@ -7407,6 +7407,7 @@ function checkSave(o) {
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)
     if ((b.uf != null && b.uf !== 1) || (b.aiUf != null && b.aiUf !== 1)) bad(); // (Work under fire: ORDERS.uf, aiUnderFire)
     if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= crewMost(b))) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
+    if (b.deploy != null && !Number.isSafeInteger(b.deploy)) bad(); // (a Rail Station a Track Layer is putting up: sim.js doDeploy)
     if (b.keepHl != null && !(Number.isInteger(b.keepHl) && b.keepHl >= 0 && b.keepHl <= HAUL_BASE.most && haulHome(b))) bad(); // (Haulers based here: ORDERS.keepHl)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
@@ -7697,7 +7698,7 @@ function checkSave(o) {
     // (the Track Layer's hopper, its Lay track switched off, its job: sim.js "Track Layer")
     if (u.hop != null && !(obj(u.hop) && Object.keys(u.hop).every((g) => (g === 'cement' || g === 'alloy') && Number.isFinite(u.hop[g]) && u.hop[g] >= 0 && u.hop[g] <= 99))) bad();
     if (u.layOff != null && u.layOff !== 1) bad();
-    if (u.task && u.task.type === 'lay') { const t = u.task; if (!['go', 'lay', 'load', 'wait', 'home', 'build'].includes(t.ph) || !Number.isSafeInteger(t.home) || ['at', 'to'].some((k) => t[k] != null && !(Number.isInteger(t[k]) && t[k] >= -1 && t[k] < o.W * o.H)) || (t.t != null && !Number.isFinite(t.t)) || (t.why != null && typeof t.why !== 'string')) bad(); }
+    if (u.task && u.task.type === 'lay') { const t = u.task; if (!['go', 'lay', 'load', 'wait', 'home', 'build'].includes(t.ph) || !Number.isSafeInteger(t.home) || ['at', 'to'].some((k) => t[k] != null && !(Number.isInteger(t[k]) && t[k] >= -1 && t[k] < o.W * o.H)) || (t.t != null && !Number.isFinite(t.t)) || (t.why != null && typeof t.why !== 'string') || (t.site != null && !Number.isSafeInteger(t.site))) bad(); }
     if ((u.trr != null && !Number.isSafeInteger(u.trr)) || (u.task && u.task.type === 'pass' && !Number.isSafeInteger(u.task.ride))) bad();
     // (an assault run and its riders: sim.js "Assault run")
     if (u.asr != null && !Number.isSafeInteger(u.asr)) bad();

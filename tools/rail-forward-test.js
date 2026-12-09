@@ -184,5 +184,67 @@ if (want(3)) {
   check('layer: removed, what was in its hopper goes back to storage', strip.gone && strip.back >= strip.hop - 1, strip);
 }
 
+// ---- 4. Deploy a station
+if (want(4)) {
+  const DEP = `${STRIP({ b: false, laid: 40, cars: { layer: 1 } })}
+    L0.stock.cement = 200; L0.stock.alloy = 60;
+    for (let j = 44; j <= 55; j++) queueRail(0, tIdx(6, j));
+    step(80, () => S.rail[tIdx(6, 55)] && T.task && T.task.ph === 'home');
+    const no = applyOrder(0, 'trainDeploy', [T.id, 14, 30]), why = applyOrder(0, 'trainDeploy', [T.id, 6, 55]);
+  `;
+  const r = run(mk(), `${DEP}
+    const t = step(80, () => { const s = getE(S.bAt[tIdx(6, 56)]); return s && s.built; });
+    const s = getE(S.bAt[tIdx(6, 56)]);
+    step(3);
+    return { no, why, t, type: s && s.type, plat: s ? railPlatforms(s.x, s.y).length : 0, linked: s ? railLinked(A, s) : false, deployed: S.players[0].stats.deployed || 0, task: T.task && T.task.type, deploy: s && s.deploy };
+  `);
+  check('deploy: off its line is refused; at the end of what it laid it puts up a Rail Station straight on past the track', /isn't joined|beside/.test(r.no) && r.why === '' && r.t > 0 && r.type === 'station' && r.plat === 1, r);
+  check('deploy: the station joins the line, built by the train alone (no Worker on the map)', r.linked && r.deployed === 1 && !r.deploy, r);
+  const sv = run(mk(), `${DEP}
+    step(6, () => T.task && T.task.site); const sv = serializeGame(), mid = !!(T.task && T.task.site);
+    step(8); const h1 = hashState(); deserializeGame(sv); step(8);
+    return { mid, same: h1 === hashState() };
+  `);
+  check('deploy: a save mid-build loads to the same hash', sv.mid && sv.same, sv);
+}
+
+// ---- 5. End to end: a forward base planted by rail
+if (want(5)) {
+  const r = run(mk(), `${STRIP({ b: false, laid: 40, cars: { layer: 1, troop: 1 }, chargeB: false })}
+    L0.stock.cement = 300; L0.stock.alloy = 80;
+    road(7, 3, 3); road(8, 3, 3); road(9, 3, 3); road(10, 3, 12);
+    const w = bot('worker', 9, 5), h = bot('hauler', 10, 8);
+    // 1. track planned 30 tiles on into empty ground; the Track Layer lays it
+    for (let j = 44; j <= 70; j++) queueRail(0, tIdx(6, j));
+    const tLaid = step(200, () => S.rail[tIdx(6, 70)]);
+    // 2. it puts up a station at the end
+    const why = applyOrder(0, 'trainDeploy', [T.id, 6, 70]);
+    const tSt = step(80, () => { const s = getE(S.bAt[tIdx(6, 71)]); return s && s.built; });
+    const N = getE(S.bAt[tIdx(6, 71)]);
+    if (!N) return { tLaid, why, tSt };
+    // 3. a Worker and a Hauler based there ride up by Troop Car
+    let wRode = 0, hRode = 0;
+    const watch = () => { if (w.ferryWait && w.ferryWait.car) wRode = 1; if (h.ferryWait && h.ferryWait.car) hRode = 1; };
+    applyOrder(0, 'keepHl', [N.id, 1]);
+    step(120, () => { watch(); return h.base === N.id && near(h, N, 3) && !h.ferryWait && T.inside === A.id; });
+    applyOrder(0, 'keepWk', [N.id, 1]);
+    const tUp = step(200, () => { watch(); return w.base === N.id && near(w, N, 3) && !w.ferryWait; });
+    // 4. they work there: road planned by the station, a site off it; its goods in the station
+    for (const [i, j] of [[7, 71], [8, 71], [9, 71], [10, 71], [10, 72], [10, 73], [10, 74]]) buildRoad(0, i, j, true);
+    const FN = addBuilding(0, 'charger', 11, 70, true); FN.stock.fuel = 4; FN.energy = 100;
+    N.stock.cement = (N.stock.cement || 0) + 30; N.stock.alloy = (N.stock.alloy || 0) + 20; N.stock.fiber = (N.stock.fiber || 0) + 20;
+    let site = null, carried = 0, builtBy = 0;
+    const tWork = step(500, () => {
+      if (!site && S.road[tIdx(10, 74)] && S.road[tIdx(7, 71)]) site = addBuilding(0, 'depot', 11, 73, false);
+      if (site) { const q = h.task; if (q && q.type === 'haul' && q.dst === site.id && q.src === N.id) carried = 1; if (site.builder === w.id) builtBy = 1; }
+      FN.stock.fuel = 4; return site && site.built;
+    });
+    return { tLaid, why, tSt, tUp, wRode, hRode, roads: !!S.road[tIdx(10, 74)], tWork, carried, builtBy, wBase: w.base === N.id, hBase: h.base === N.id, dbg: site && { st: site.stock, cost: siteCost(site), p: site.progress, wt: w.task, ht: h.task, wb: w.bat, hb: h.bat, unl: site.unlinked, N: N.stock, hx: [h.x, h.y] } };
+  `);
+  check(`end to end: a Track Layer lays 27 tiles into empty ground (${r.tLaid} s) and puts up a station there (${r.tSt} s)`, r.tLaid > 0 && r.why === '' && r.tSt > 0, r);
+  check(`end to end: a Worker and a Hauler based there ride up by Troop Car (${r.tUp} s)`, r.tUp > 0 && r.wRode && r.hRode, r);
+  check(`end to end: the Worker lays the road and builds a Depot there, the Hauler carries its goods from the station (${r.tWork} s)`, r.roads && r.tWork > 0 && r.carried && r.builtBy && r.wBase && r.hBase, r);
+}
+
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }
 console.log('\nall passed');

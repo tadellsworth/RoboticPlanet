@@ -2059,6 +2059,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`ORDERS.trainLay`, `orderLay`, `layWhy`; the Trains panel's `trains` takes `lay` too). A refit or removal ends the job
     (it goes to the yard); removed, its hopper goes back to storage (`layerEmpty`). Saved (`u.hop`, `u.layOff`, the task),
     checked by `checkSave`, hashed (-95). Stats `laid`. Test: `tools/rail-forward-test.js` 3.
+    *Deploy station*: **Deploy station** `#sh-tdeploy` **H** picks a tile on the map (mode `deploy`, `startDeployPick`,
+    `deployPickAt`) for `ORDERS.trainDeploy` (`orderDeploy`, `deployWhy`): track on its line (the spot beside it is
+    `stationSpot`: straight on past the end of the track first, then its sides, `canPlace`) or a tile beside it. Task
+    `lay` ph `build` (`doDeploy`): loads `BDEFS.station.cost` from its station if its hopper is short, runs to the track
+    tile, `placeSite`s the station with its goods in (`b.deploy`: no road needed, `needsRoad`), and builds it itself
+    (`progress` over `buildTime`, then `completeBuilding`: it joins the line, `railThru`). Stats `deployed`. Test:
+    `tools/rail-forward-test.js` 4, and 5 end to end (27 tiles laid into empty ground, a station deployed, a Worker and
+    a Hauler based there ride up by Troop Car, lay its road and build a Depot from goods carried out of the station).
   - *Haulers ride too* (Dec 9 2026, the owner's ask): `trainRider` takes an empty Hauler, two seats (`trideSeat`,
     `trideSeats`: joining a ride, filling the band and boarding count seats, not riders). `haulerRide` (from
     `updateWorker`, like `workerRide`) offers a ride to a Hauler setting off empty for its base or a far pickup

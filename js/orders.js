@@ -639,6 +639,8 @@ const ORDERS = {
   trainAssaultOff(p, uid) { const u = ownU(p, uid, 'rail'); return u ? assaultOff(p, u) : 'That train is gone.'; },
   trainCar(p, uid, k) { const u = ownU(p, uid, 'rail'); return u ? (CAR_KINDS.includes(k) ? orderTrainCar(p, u, k) : 'No such car.') : 'That train is gone.'; },
   /** A Track Layer's Lay track (on) or Stop laying (off) on Freight Train uid (orderLay, sim.js "Track Layer"): '' or why not. */
+  /** A Track Layer's Deploy station: Freight Train uid puts up a Rail Station by tile (i, j) from what it carries (orderDeploy): '' or why not. */
+  trainDeploy(p, uid, i, j) { const u = ownU(p, uid, 'rail'); return u ? orderDeploy(p, u, i, j) : 'That train is gone.'; },
   trainLay(p, uid, on) { const u = ownU(p, uid, 'rail'); return u ? orderLay(p, u, !!on) : 'That train is gone.'; }, // (a Troop Car or Tank Car: TRAIN_CARS)
   /**
    * One action on several of player p's Freight Trains at once (the Trains panel, Shift+U): `what` 'stream', 'armor',
