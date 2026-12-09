@@ -1611,6 +1611,7 @@ function routeOpts(u) {
   const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers and Warbots, no bigger vehicles; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u)) o.roadOnly = true;
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
+  if (!isArmy(u) && !bt.wild && !bt.air && !bt.sea && !bt.rail) o.traffic = true; // (a road vehicle weighs junctions and hold-ups: TROUTE)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight) o.cover = u.owner; // and out of the enemy's guns
@@ -1762,6 +1763,7 @@ function countTraffic() {
   }
   if (!(S.tdel && S.tdel.length === N * 4)) S.tdel = new Uint32Array(N * 4); // (a save from before: no delay yet)
   if (S.tick % 30 === 0) trafficCostFade();
+  if (S.tick % (30 * TROUTE.every) === 0) trafficRoute();
   if (S.tick % 30 === 0) for (let t = 0; t < N; t++) if (HEAT.flow[t]) { HEAT.flow[t] *= HEAT_FADE; HEAT.jam[t] *= HEAT_FADE; if (HEAT.flow[t] < 0.01) HEAT.flow[t] = HEAT.jam[t] = 0; }
   for (const u of S.bots) {
     if (u.dead || u.inside || !u.path) continue;
@@ -1821,6 +1823,28 @@ function trafficCostFade() {
   S.tdelSum = sum;
   for (const P of S.players) if (P.trf) for (let c = 0; c < 4; c++) P.trf[c] -= Math.ceil(P.trf[c] / F);
   if (advise) S.players.forEach((P, p) => { if (worst[p] >= 0) trafficAdvise(p, worst[p]); });
+}
+/**
+ * Every TROUTE.every seconds: what traffic adds to a road vehicle's route over each road tile (S.tcg, 32nds of its
+ * going; findPath's opts.traffic). The share of the time on the tile lost to hold-ups (S.tdel's all but the crawl, over
+ * the flow S.heat: both near their steady state, faded over TDELAY.fade and 60 s), as f / (1 - f); half the old cost
+ * stays. Only from simulation state, and kept in a save (a sparse layer), so a loaded game routes the same.
+ */
+function trafficRoute() {
+  const N = S.W * S.H, D = S.tdel, F = S.heat;
+  if (!D || !F || F.length !== N) return;
+  let C = S.tcg && S.tcg.length === N ? S.tcg : null;
+  for (let t = 0; t < N; t++) {
+    const old = C ? C[t] : 0;
+    let v = 0;
+    if (S.road[t] && F[t] >= TROUTE.flow) {
+      const f = Math.min(TROUTE.cap, ((D[t * 4] - D[t * 4 + 1]) * 60) / (TDELAY.fade * 1000 * F[t]));
+      if (f >= TROUTE.min) v = Math.round((32 * f) / (1 - f));
+    }
+    v = (old + v + 1) >> 1;
+    if (v && !C) C = S.tcg = new Uint8Array(N);
+    if (C) C[t] = v;
+  }
 }
 /** Seconds a minute lost on tile t (part c of TDELAY's four: 0 all, 1 junction crawl, 2 junction waits, 3 oncoming), from S.tdel. */
 function tdelRate(t, c) { return S.tdel && S.tdel.length > t * 4 ? S.tdel[t * 4 + (c || 0)] * 60 / (TDELAY.fade * 1000) : 0; }

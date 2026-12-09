@@ -73,6 +73,9 @@ const _DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1,
  * opts.maxExpanded: bound a speculative route search. Actual movement uses the full search.
  * opts.lane: the bot's speed factor along an Express lane (laneSpeed), 0 or unset for a bot barred from them: it may
  *   only step onto a lane across its direction (crossing it, at an overpass or a ramp), never along it.
+ * opts.traffic: a road vehicle (TROUTE): an unlit junction costs more (its crawl), and so does a road tile where traffic
+ *   holds vehicles up (S.tcg, worked out every TROUTE.every seconds), so it takes a lit, quieter or one-way way round
+ *   when that is faster.
  *
  * An overpass (S.over) carries two roads that cross without meeting: nobody turns on one. A route only goes onto
  * an overpass straight on and out the far side: one move from the tile before it to the tile after it (across any
@@ -93,6 +96,9 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = S.H, N = W * H, ov = anyOverpass();
   if (!inMap(gx, gy)) return null;
+  // (opts.traffic: what traffic adds to entering road tile t, whose going costs c: TROUTE)
+  const tcg = opts && opts.traffic && S.tcg && S.tcg.length === N ? S.tcg : null, junc = opts && opts.traffic ? roadNet().junc : null;
+  const trx = (t, c) => { let m = tcg ? tcg[t] : 0; if (junc[t] && !S.lights[t] && !S.over[t]) m += TROUTE.crawl; return m ? c * m / 32 : 0; };
   const start = sy * W + sx, goal = gy * W + gx;
   if (start === goal) return [];
   if (!walkable(goal)) return null;
@@ -133,6 +139,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       b = nb; ai = bi; aj = bj;
     }
     if (closed[b] === gen) return;
+    if (junc && S.road[b] && !S.over[b]) ng += trx(b, tileCost(b, dx, dy, offMul, lane));
     if (stamp[b] !== gen || ng < g[b]) {
       stamp[b] = gen; g[b] = ng; from[b] = -2 - cur;
       heap.push(b, ng + h(ai, aj));
@@ -189,7 +196,9 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       } else if (!canStep(cur, nt)) continue; // cliffs block; ramps connect levels
       else if (ov && S.road[nt] && S.over[nt] && nt !== goal) { overpass(cur, nt, dir, wall); continue; }
       if (safe && shut(cur, nt)) continue;
-      let ng = g[cur] + dir[2] * (tileCost(cur, dir[0], dir[1], offMul, lane) + tileCost(nt, dir[0], dir[1], offMul, lane)) * 0.5 + wall;
+      const cN = tileCost(nt, dir[0], dir[1], offMul, lane);
+      let ng = g[cur] + dir[2] * (tileCost(cur, dir[0], dir[1], offMul, lane) + cN) * 0.5 + wall;
+      if (junc && S.road[nt]) ng += trx(nt, cN); // (a road vehicle: junctions and hold-ups, TROUTE)
       // Workers steer clear of enemy territory unless there is no other way, and well clear of enemy guns.
       if (avoidFor !== undefined) { const o = S.owner[nt]; if (o >= 0 && o !== avoidFor) ng += 6; if (guns && guns[nt]) ng += DANGER_COST; }
       // The army keeps out of the enemy's guns where the way round is short.

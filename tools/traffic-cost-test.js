@@ -71,5 +71,56 @@ check('then keeps quiet for a while', msgs.length <= 2 && (msgs.length < 2 || ms
 if (msgs[0]) console.log('  ' + msgs[0][3]);
 const quiet = load(fork);
 check('no word under the threshold', run(quiet, `S.players[0].ai = false; TDELAY.advise = 1e6; const T = S.tick + 600; let n = 0; while (S.tick < T) { simStep(SIM_STEP); n += S.msgs.filter((m) => /costs your robots/.test(m.text)).length; S.msgs.length = 0; } return n === 0;`));
+
+// Routes weigh traffic (TROUTE): on a cleared patch, a trunk road (row 0) and a parallel road three rows down, joined
+// at both ends. A road vehicle goes along the trunk while it is free; with eleven unlit cross streets on it, round by the
+// parallel road; with lights on them, along the trunk again; with hold-ups measured on the trunk (S.tcg), round. Army
+// routes don't weigh traffic.
+const lab = mk();
+run(lab, NEW.replace('size: 1', 'size: 3')); // (room for the patch)
+const way = run(lab, `const W = S.W, H = S.H;
+  let ox = -1, oy = -1;
+  for (let y = 8; y < H - 20 && ox < 0; y += 4) for (let x = 8; x < W - 40 && ox < 0; x += 4) {
+    let ok = true; for (let j = -2; j < 7 && ok; j++) for (let i = -2; i < 30 && ok; i++) if (S.bAt[(y + j) * W + x + i]) ok = false;
+    if (ok) { ox = x; oy = y; }
+  }
+  if (ox < 0) return null;
+  for (let j = -2; j < 7; j++) for (let i = -2; i < 30; i++) { const t = (oy + j) * W + ox + i; S.terrain[t] = T_GROUND; S.elev[t] = 0; S.res[t] = 0; S.road[t] = 0; S.ramp[t] = 0; if (S.rail) S.rail[t] = 0; }
+  const lay = (i, j) => { const t = (oy + j) * W + ox + i; S.road[t] = 1; S.pave[t] = 1; };
+  for (let i = 0; i < 26; i++) { lay(i, 0); lay(i, 3); }
+  lay(0, 1); lay(0, 2); lay(25, 1); lay(25, 2);
+  S.roadVer++;
+  const LAB = { cross: [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23].map((i) => (oy * W) + ox + i) };
+  const via = () => { const p = findPath(ox, oy, ox + 25, oy, undefined, { who: 0, traffic: true, roadOnly: true }); return p ? (p.some((t) => ((t / W) | 0) === oy + 3) ? 'round' : 'trunk') : null; };
+  const out = [via()];
+  for (const t of LAB.cross) { S.road[t - W] = 1; S.pave[t - W] = 1; S.road[t + W] = 1; S.pave[t + W] = 1; } // (cross streets: a stub each side, so 4-way)
+  S.roadVer++;
+  out.push(via());
+  out.push((() => { const p = findPath(ox, oy, ox + 25, oy, undefined, { who: 0, roadOnly: true }); return p && !p.some((t) => ((t / W) | 0) === oy + 3) ? 'trunk' : 'round'; })());
+  for (const t of LAB.cross) S.lights[t] = { owner: 0, ph: 0, tm: 0, clr: 0 };
+  out.push(via());
+  S.tcg = new Uint8Array(W * H); for (let i = 1; i < 25; i++) S.tcg[oy * W + ox + i] = 32; // (hold-ups: half the time on the trunk lost)
+  out.push(via());
+  return { out, c0: LAB.cross[0] };`);
+check('road routes weigh junctions and hold-ups: free trunk, round 11 unlit crossings, army straight on, lit trunk, round a held-up trunk', way && JSON.stringify(way.out) === '["trunk","round","trunk","trunk","round"]', way);
+
+// The congestion cost from measured hold-ups: none on a quiet tile, more where more of the time is lost, half the old kept.
+const tc = run(lab, `const t = ${way ? way.c0 : 0}, N = S.W * S.H; S.tcg = null; countTraffic(); S.heat.fill(0); S.tdel.fill(0); const D = S.tdel;
+  S.heat[t] = 20; D[t * 4] = 20 / 60 * TDELAY.fade * 1000 * 0.5; // (half the time lost, the steady state)
+  S.heat[t + 1] = 20; D[(t + 1) * 4] = 20 / 60 * TDELAY.fade * 1000 * 0.5; D[(t + 1) * 4 + 1] = D[(t + 1) * 4]; // (all of it the crawl: left out)
+  S.heat[t + 2] = 1; D[(t + 2) * 4] = 1e6; // (hardly any traffic: left out)
+  trafficRoute(); const a = [S.tcg[t], S.tcg[t + 1], S.tcg[t + 2]]; trafficRoute(); return a.concat(S.tcg[t]);`);
+check('the congestion cost: f / (1 - f) of the going, crawl and thin traffic left out, smoothed', JSON.stringify(tc) === '[16,0,0,24]', tc);
+
+// In play: from the fork, a copy that routes without weighing traffic, against one that does; 4 minutes on, the
+// colony that weighs it loses no more of its road time (its vehicles round the junctions and hold-ups).
+const on = load(fork), off = load(fork);
+run(off, 'TROUTE.crawl = 0; trafficRoute = () => {};');
+to(on, 10.5); to(off, 10.5);
+const lo = run(on, 'return [0, 1].map((p) => trafficTotals(p).lost);'), lf = run(off, 'return [0, 1].map((p) => trafficTotals(p).lost);');
+console.log(`  road time lost at 10.5 min: weighing traffic ${lo.map((v) => (100 * v).toFixed(1) + '%').join(', ')}; not ${lf.map((v) => (100 * v).toFixed(1) + '%').join(', ')}`);
+check('weighing traffic loses less road time', lo[0] + lo[1] < lf[0] + lf[1], { lo, lf });
+check('the route costs are kept in a save', (() => { const j = run(on, 'return serializeGame();'); const d = load(j); return run(d, 'return hashState() >>> 0;') === run(on, 'return hashState() >>> 0;') && run(d, 'return S.tcg ? S.tcg.join() : null;') === run(on, 'return S.tcg ? S.tcg.join() : null;'); })());
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

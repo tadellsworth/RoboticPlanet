@@ -1884,7 +1884,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   time lost, in whole milliseconds, on the tile: `S.tdel` holds four numbers a tile (all, junction crawl, waits to cross,
   charged to the junction waited for, oncoming), and each colony's `P.trf` its road time, time lost, Hauler trips and
   their time (from `task.t0`). All fade by 1/`TDELAY.fade` a second (`trafficCostFade`; a time constant of about two
-  minutes). Simulation state, meant to feed route costs later: kept in the save (sparse), checked by `checkSave`, in
+  minutes). Simulation state, feeding the route costs below: kept in the save (sparse), checked by `checkSave`, in
   `hashState` through `S.tdelSum` and `P.trf`; a save from before starts at 0. **Logistics** (`logisticsLine`, in the
   Traffic map's banner and the Economy panel's Whole economy tab): the Haulers' average trip and the share of road time
   lost. **Traffic advisor** (`trafficAdvise`): every `TDELAY.scan` s, a person's worst spot costing `TDELAY.advise` s a
@@ -1894,6 +1894,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   order), Make one-way / one-way pair (the straight stretch, `roadStretch`, and a parallel road 2 to 4 tiles off,
   `roadPairOf`; `roadDir`), Pave to asphalt (with a Roadworks; `paveMark`). Estimates: a light saves the junction
   crawl, an overpass the crawl and the waits, one-way the oncoming loss, asphalt the stretch's flow × (1 − 2/2.75).
+- **Routes weigh traffic (`TROUTE`, `trafficRoute` in js/sim.js, `opts.traffic` in `findPath`):** road vehicles' routes
+  (`routeOpts`: everything but the army, the Murmur, aircraft, ships and trains) cost an unlit junction `TROUTE.crawl`/32
+  times its going more (the `JUNCTION_SLOW` crawl), a lit one or an overpass nothing more. Every `TROUTE.every` s each
+  road tile's congestion cost `S.tcg` (32nds of its going) is worked out from the hold-ups measured there: f = the
+  share of the time on it lost to waits, oncoming traffic and queues (`S.tdel` less the crawl, over the flow `S.heat`),
+  held to `TROUTE.cap`, left out under `TROUTE.min` or under `TROUTE.flow` bot-seconds; the cost is f / (1 − f), half
+  the old one kept so routes don't swing. A cached table, no work per tick; a sparse layer in the save.
 - **Rail network map:** **Rail network** in the Paths banner (`#banner-railnet`, **Shift+L**; shown on the Rail and
   Signals tools, or once you have a Rail Station; one of the three maps at a time, `setRoadMap('rail')`, `R.railMap`):
   `drawRailNet` (js/render.js) colours your track by network (`railNet().comp`, the stretches trains run on, from
