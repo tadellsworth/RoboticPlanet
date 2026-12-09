@@ -2,7 +2,7 @@
 // Freight Train with a Track Layer in a Rail Station by the Command Base, its line running 6 tiles east and track planned
 // on 6 tiles past its end. Its panel shows Fit a Track Layer gone (fitted), the Track Layer section with Lay track and
 // Deploy station; Lay track (G) sets it off, it lays the track; Deploy station (H) and a click on the end of the track
-// puts up a Rail Station there. A station's panel has Haulers based here. No page errors. Screenshots go to outDir.
+// puts up a Rail Station there. A station's panel has Haulers, Freight Trucks and Tankers based here. No page errors. Screenshots go to outDir.
 // Usage: node tools/rail-forward-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -49,8 +49,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   check('panel: a fitted Track Layer: Fit a Track Layer hidden, Lay track and Deploy station live', p0.fit && p0.fit.hidden && p0.lay && !p0.lay.hidden && p0.dep && !p0.dep.hidden && /Paths/.test(p0.hint), p0);
   check(`panel: ${setup.n} tiles planned on from its line are left for it`, setup.n === 6, setup);
   await page.screenshot({ path: `${out}/rail-forward-1-panel.png` });
+  // (Wait on the state, not a fixed delay: the order goes through the lockstep queue and the panel refreshes on its tick.)
+  const laying = () => page.waitForFunction(() => { const T = getE(window._T); return T.task && T.task.type === 'lay' && document.getElementById('sh-tlay').textContent === 'Stop laying'; }, null, { timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press('g');
-  await page.waitForTimeout(400);
+  if (!(await laying())) { const T0 = await page.evaluate(() => getE(window._T).task?.type); if (T0 !== 'lay') { await page.keyboard.press('g'); await laying(); } }
   const p1 = await page.evaluate(() => { const T = getE(window._T); return { task: T.task && T.task.type, label: document.getElementById('sh-tlay').textContent, why: layWhy(ME, T), msgs: (S.msgs || []).slice(-2) }; });
   check(`G: Lay track sets it off (${p1.task}), the button reads "${p1.label}"`, p1.task === 'lay' && p1.label === 'Stop laying', p1);
   await page.waitForFunction((x) => S.rail[tIdx(x + 12, getE(window._st).y)], setup.x, { timeout: 90000 }).catch(() => {});
@@ -75,6 +77,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     await page.waitForTimeout(400);
     const hl = await page.evaluate((id) => ({ keep: getE(id).keepHl, n: document.getElementById('sh-hl-n').textContent, hint: document.getElementById('sh-hl-hint').textContent }), st.id);
     check(`its panel: Haulers based here + keeps ${hl.keep}`, hl.keep === 1 && hl.n === '1', hl);
+    await page.click('#sh-tk-plus');
+    await page.waitForFunction((id) => getE(id).keepTk === 1 && document.getElementById('sh-tk-n').textContent === '1', st.id, { timeout: 5000 }).catch(() => {});
+    const tk = await page.evaluate((id) => ({ keep: getE(id).keepTk, n: document.getElementById('sh-tk-n').textContent, tn: !!document.getElementById('sh-tn-plus'), hint: document.getElementById('sh-van-hint').textContent }), st.id);
+    check(`its panel: Freight Trucks based here + keeps ${tk.keep}; Tankers based here there too`, tk.keep === 1 && tk.n === '1' && tk.tn && /20 tiles/.test(tk.hint), tk);
     await page.screenshot({ path: `${out}/rail-forward-3-station.png` });
   }
   check('no page errors', !errors.length, errors);

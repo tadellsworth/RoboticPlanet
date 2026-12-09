@@ -219,12 +219,16 @@ const ORDERS = {
     delete b.aiCrew; // (a player's number from now on, not a rival's own: aiDepotCrew)
     return true;
   },
-  /** A Depot's or Rail Station's "Haulers based here" (crewDepots, sim.js): 0 lets them all go back to the general pool. */
-  keepHl(p, id, n) {
-    const b = ownB(p, id);
+  /**
+   * A Depot's or Rail Station's "Haulers based here" (crewDepots, sim.js): 0 lets them all go back to the general pool.
+   * `kind` 'truck' or 'tanker': its "Freight Trucks based here" or "Tankers based here" (b.keepTk, b.keepTn).
+   */
+  keepHl(p, id, n, kind) {
+    if (kind != null && kind !== 'hauler' && kind !== 'truck' && kind !== 'tanker') return false;
+    const b = ownB(p, id), k = BASE_KEEP[kind || 'hauler'];
     if (!b || !haulHome(b) || !b.built || !Number.isFinite(n)) return false;
-    const v = clamp(n | 0, 0, HAUL_BASE.most);
-    if (v) b.keepHl = v; else delete b.keepHl;
+    const v = clamp(n | 0, 0, kind && kind !== 'hauler' ? HAUL_BASE.vans : HAUL_BASE.most);
+    if (v) b[k] = v; else delete b[k];
     return true;
   },
   /** Work under fire at a building or site of p's (b.uf: braveB in sim.js): its jobs are done despite enemies about. */

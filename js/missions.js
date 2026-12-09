@@ -1155,6 +1155,11 @@ const MISSIONS = [
         count: (P, S) => (S.bots.some((u) => !u.dead && u.owner === 0 && u.type === 'hauler' && u.base && baseOf(u) && baseOf(u).type === 'station') ? 1 : 0),
         hint: 'Tap the far Rail Station → <b>Haulers based here</b>: <b>+</b>. It lives there and carries the goods within 12 tiles.',
         ui: '#sh-hl-plus' },
+      // (Dec 9 2026, the owner's ask: Freight Trucks based at a station too, riding out by Troop Car: HAUL_BASE.vans.)
+      { kind: 'depotCrew', n: 1, text: 'Base a Freight Truck at the far Rail Station', at: 'station',
+        count: (P, S) => (S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'station' && b.keepTk > 0) ? 1 : 0),
+        hint: 'Tap the far Rail Station → <b>Freight Trucks based here</b>: <b>+</b>. It takes the long runs within 20 tiles.',
+        ui: '#sh-tk-plus' },
       // (Dec 9 2026, the owner's design: the Track Layer lays the track planned on from its line from what it carries. TRAIN_CARS.layer.)
       { kind: 'cars', n: 4, text: 'Lay {n} tiles of track with a Track Layer', at: 'station',
         count: (P) => P.stats.laid || 0,

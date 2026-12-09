@@ -4579,8 +4579,8 @@ function updateWorker(u, dt) {
   const t = u.task;
   // A Worker setting off for a far job: by train, if one with a Troop Car makes that clearly quicker, else by Troop Carrier (workerRide).
   if (t && u.type === 'worker' && RIDE_JOBS[t.type] && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { workerRide(u, t); if (u.trr || u.tcr) return; }
-  // A Hauler setting off empty for its base or a far pickup: by train, if that's quicker (haulerRide).
-  if (t && u.type === 'hauler' && ((t.type === 'home' && u.base && t.bld === u.base) || (t.type === 'haul' && t.phase === 'toSrc' && !cargoCount(u))) && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { haulerRide(u, t); if (u.trr) return; }
+  // A Hauler (Freight Truck, Tanker) setting off empty for its base or a far pickup: by train, if that's quicker (haulerRide).
+  if (t && roadBase(u) && ((t.type === 'home' && u.base && t.bld === u.base) || (t.type === 'haul' && t.phase === 'toSrc' && !cargoCount(u))) && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { haulerRide(u, t); if (u.trr) return; }
   // On its way to be recycled when it took cover (see takeCover): once they've gone, it sets off again.
   if (!t && u.recycleTo && !(u.shyUntil > S.time)) {
     const f = getE(u.recycleTo);
@@ -4700,10 +4700,12 @@ function baseOf(u) {
   if (!u.base) return null;
   const b = getE(u.base);
   if (!b || b.dead || b.owner !== u.owner || !b.built || !S.buildings.includes(b)) return null;
-  return (u.type === 'worker' ? b.keepWk > 0 : u.type === 'hauler' && b.keepHl > 0 && haulHome(b)) ? b : null;
+  return (u.type === 'worker' ? b.keepWk > 0 : roadBase(u) && b[BASE_KEEP[u.type]] > 0 && haulHome(b)) ? b : null;
 }
-/** How far from its base bot u takes jobs: a Worker DEPOT_CREW.reach, a Hauler HAUL_BASE.reach. */
-function baseReach(u) { return u.type === 'hauler' ? HAUL_BASE.reach : DEPOT_CREW.reach; }
+/** Is u a road bot that can be based at a Depot or Rail Station (crewDepots): a Hauler, Freight Truck or Tanker (never a Road Train)? */
+function roadBase(u) { return u.type === 'hauler' || u.type === 'truck' || u.type === 'tanker'; }
+/** How far from its base bot u takes jobs: a Worker DEPOT_CREW.reach, a Hauler HAUL_BASE.reach, a truck HAUL_BASE.vanReach. */
+function baseReach(u) { return u.type === 'hauler' ? HAUL_BASE.reach : roadBase(u) ? HAUL_BASE.vanReach : DEPOT_CREW.reach; }
 /** May bot u take a job at (x, y)? Any, unless it is based at a Depot or station: then only within baseReach of it. */
 function baseLets(u, x, y) {
   const b = u.base ? baseOf(u) : null, R = baseReach(u);
@@ -4727,14 +4729,14 @@ function crewDepots(p) {
     if (!u.base || u.owner !== p) continue;
     const b = u.dead ? null : baseOf(u);
     if (!b) { delete u.base; continue; }
-    const k = u.type === 'hauler' ? -b.id : b.id;
+    const k = u.type + b.id;
     (by.get(k) || by.set(k, []).get(k)).push(u);
   }
   const free = {};
   for (const b of S.buildings) {
     if (b.dead || b.owner !== p || !b.built) continue;
-    if (b.keepWk > 0) crewTo(p, b, 'worker', b.keepWk, by.get(b.id) || [], free);
-    if (b.keepHl > 0 && haulHome(b)) crewTo(p, b, 'hauler', b.keepHl, by.get(-b.id) || [], free);
+    if (b.keepWk > 0) crewTo(p, b, 'worker', b.keepWk, by.get('worker' + b.id) || [], free);
+    if (haulHome(b)) for (const type of ['hauler', 'truck', 'tanker']) if (b[BASE_KEEP[type]] > 0) crewTo(p, b, type, b[BASE_KEEP[type]], by.get(type + b.id) || [], free);
   }
 }
 /** Building b keeps n of player p's `type` based at it: `us` are based there now; `free` caches the free unbased ones by type. */
@@ -4753,11 +4755,11 @@ function crewTo(p, b, type, n, us, free) {
     let need = n - us.length;
     for (const u of cands) {
       if (need <= 0) break;
-      if (type === 'hauler' && !botLinked(u, b) && !haulerOut(u, b, true)) continue;
+      if (type !== 'worker' && !botLinked(u, b) && !haulerOut(u, b, true)) continue;
       u.base = b.id;
       F.splice(F.indexOf(u), 1);
       need--;
-      if (type === 'hauler' && !botLinked(u, b)) haulerOut(u, b);
+      if (type !== 'worker' && !botLinked(u, b)) haulerOut(u, b);
       else if (u.inside !== b.id && !insideCharger(u)) goHome(u);
     }
   }
@@ -4790,7 +4792,7 @@ function haulerRide(u, t) {
 }
 
 function goHome(u) {
-  const base = u.type === 'hauler' && u.base ? baseOf(u) : null;
+  const base = roadBase(u) && u.base ? baseOf(u) : null;
   if (base && !haulerStranded(u) && !botLinked(u, base)) { haulerOut(u, base); return; } // (its base's roads aren't joined to its own: by Troop Car)
   const store = parkingFor(u);
   u.idleT = 0;
@@ -4807,11 +4809,9 @@ function goHome(u) {
 function parkingFor(u) {
   if (BOTS[u.type].rail) return nearestStation(u);
   if (BOTS[u.type].sea) return nearestPort(u);
-  if (!BOTS[u.type].truck) {
-    const home = u.base ? baseOf(u) : null; // (a Worker based at a Depot waits there: crewDepots)
-    if (home && storeAccepts(home) && !evacuated(home) && !(gunShy(u) && shunned(home))) return home;
-    return nearestReachableStore(u);
-  }
+  const home = u.base ? baseOf(u) : null; // (a bot based at a Depot or station waits there: crewDepots)
+  if (home && storeAccepts(home) && !evacuated(home) && !(gunShy(u) && shunned(home))) return home;
+  if (!BOTS[u.type].truck) return nearestReachableStore(u);
   const parked = trucksParked(u.owner, u.id, !!BOTS[u.type].tanker);
   let near = null, nd = Infinity, empty = null, ed = Infinity;
   for (const b of S.buildings) {
@@ -10815,7 +10815,7 @@ function eliminate(old, by, how) {
     if (e.dead || e.owner !== old) continue;
     if (!e.built) { destroyBuilding(e, true); continue; }
     releaseBotsFrom(e, true);
-    delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepWk; delete e.keepHl; delete e.aiCrew; e.paused = false;
+    delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepWk; delete e.keepHl; delete e.keepTk; delete e.keepTn; delete e.aiCrew; e.paused = false;
     if (!BDEFS[e.type].airdrop) delete e.airSupply; // (as in captureBuilding)
     e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
     if (down && e.was === undefined) e.was = old; // (what comes back to it if its base is retaken: reinstate)
@@ -10940,7 +10940,7 @@ function reinstate(p, by) {
       if (e.owner === p) continue;
       if (!e.built) { destroyBuilding(e, true); continue; }
       releaseBotsFrom(e, false); // (whoever was inside walks out)
-      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepW; delete e.keepWk; delete e.keepHl; delete e.aiCrew; e.paused = false;
+      delete e.prio; delete e.smode; delete e.reject; delete e.drain; delete e.cap; delete e.aiHot; delete e.keepW; delete e.keepWk; delete e.keepHl; delete e.keepTk; delete e.keepTn; delete e.aiCrew; e.paused = false;
       if (!BDEFS[e.type].airdrop) delete e.airSupply;
       e.fixLeft = 0; e.fixer = 0; e.timer = 0; e.garrison = []; e.garInc = 0;
       e.owner = p; e.tgt = 0; clearFocus(e);
@@ -15688,7 +15688,7 @@ function undoSite(b) {
 /* ------------------------------------------------------------------ moving buildings */
 
 /** Settings a building keeps when it moves. */
-const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'keepWk', 'keepHl', 'aiCrew', 'pmode', 'airSupply', 'yard', 'yardParts',
+const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject', 'order', 'orders', 'omode', 'mode', 'gprio', 'keepW', 'keepWk', 'keepHl', 'keepTk', 'keepTn', 'aiCrew', 'pmode', 'airSupply', 'yard', 'yardParts',
   'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
 
 /**
@@ -22171,10 +22171,10 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || (u.type === 'hauler' && !cargoCount(u)); // (a Hauler empty: two seats, trideSeat)
+  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty: trideSeat; a Road Train never)
 }
-/** The Troop Car seats rider u takes: a Hauler two, anyone else one. */
-function trideSeat(u) { return u && u.type === 'hauler' ? 2 : 1; }
+/** The Troop Car seats rider u takes: a Freight Truck or Tanker four, a Hauler two, anyone else one. */
+function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' ? 4 : u.type === 'hauler' ? 2 : 1; }
 /** The seats bots `ids` (ids or bots) take aboard a Troop Car. */
 function trideSeats(ids) { let n = 0; for (const x of ids) n += trideSeat(typeof x === 'object' ? x : getE(x)); return n; }
 /** Is train u free to come for riders: a Troop Car, on the track, with nothing aboard and no job but a pick-up not yet made? */
@@ -22380,7 +22380,7 @@ function boardTrain(u, T, a) {
   u.inside = a.id; // (aboard: out of sight and out of reach)
   (T.aboard = T.aboard || []).push(u.id);
   const P = S.players[u.owner];
-  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else if (u.type === 'hauler') P.stats.trHlRode = (P.stats.trHlRode || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
+  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else if (u.type !== 'hauler' && roadBase(u)) P.stats.trTkRode = (P.stats.trTkRode || 0) + 1; else if (u.type === 'hauler') P.stats.trHlRode = (P.stats.trHlRode || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
 }
 /** Train T lets its riders out round building `at` (a station), or round where it stands: they carry on with their jobs. */
 function trainUnload(T, R, at) {
@@ -22398,7 +22398,7 @@ function trainUnload(T, R, at) {
   const rd = sp.filter((q) => S.road[tIdx(Math.floor(q[0]), Math.floor(q[1]))]);
   let hk = 0;
   vs.forEach((v, k) => {
-    const q = v.type === 'hauler' && rd.length ? rd[hk++ % rd.length] : sp[k % sp.length];
+    const q = BOTS[v.type].roadOnly && rd.length ? rd[hk++ % rd.length] : sp[k % sp.length];
     v.ferryWait = null; v.inside = 0; v.x = q[0]; v.y = q[1]; v.path = null; v.vel = 0; v.trr = 0; v.rode = S.time; riderResume(v);
   });
   addFx('ring', ci + 0.5, cj + 0.5, { color: PLAYER_COLORS[T.owner], r: 1.2 });
@@ -27045,6 +27045,7 @@ function hashState() {
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
     if (b.keepWk || b.aiCrew) { int(-78); int(b.keepWk || 0); int(b.aiCrew || 0); } // (a Depot's Keep N Workers here: ORDERS.keepWk, a rival's own: aiDepotCrew)
     if (b.keepHl) { int(-76); int(b.keepHl); } // (Haulers based here: ORDERS.keepHl)
+    if (b.keepTk || b.keepTn) { int(-75); int(b.keepTk || 0); int(b.keepTn || 0); } // (Freight Trucks, Tankers based here: ORDERS.keepHl with a kind)
     if (b.cap || b.keep || b.prio || b.aiHot) { obj(b.cap); obj(b.keep); str(b.prio); int(b.aiHot || 0); } // (Hold at most, supply orders, priority: a rival's own too, aiLogistics)
     if (b.ln) { int(b.ln.m); int(b.ln.t0); for (const a of [b.ln.g, b.ln.w, b.ln.q]) for (const v of a) int(v); if (b.ln.x) { int(-87); for (const v of b.ln.x) int(v); } } // (a line's traffic: LINE; boxed goods)
     if (b.focus) { int(b.focus); num(b.focusOut); } // (a defence aimed at an enemy: ORDERS.focus)

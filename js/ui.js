@@ -8987,6 +8987,18 @@ function refreshDepotHaul(b) {
       (ch ? `They charge at the Fuel Station nearby and carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.` : `<b>No Fuel Station near: build one</b> within ${HAUL_BASE.reach} tiles, or they run flat. They carry goods within ${HAUL_BASE.reach} tiles of this ${nm}.`);
 }
 
+/** A Depot's or Rail Station's "Freight Trucks based here" and "Tankers based here" (b.keepTk, b.keepTn; crewDepots, sim.js). */
+function refreshDepotVans(b) {
+  for (const [k, type, f] of [['tk', 'truck', 'keepTk'], ['tn', 'tanker', 'keepTn']]) {
+    const n = b[f] || 0, us = basedAt(b, type), ride = us.filter((u) => u.trr || u.ferryWait).length;
+    $(`sh-${k}-n`).textContent = n;
+    $(`sh-${k}-minus`).disabled = !n;
+    $(`sh-${k}-plus`).disabled = n >= HAUL_BASE.vans;
+    $(`sh-${k}-have`).textContent = n || us.length ? `${us.length} of ${n} here${ride ? `, ${ride} riding out by train` : ''}` : `0 to ${HAUL_BASE.vans}`;
+  }
+  $('sh-van-hint').innerHTML = `A based Freight Truck or Tanker takes only runs picked up and set down within ${HAUL_BASE.vanReach} tiles of this ${BDEFS[b.type].name}, waits inside when free and refuels near it. When no road joins it to this ${BDEFS[b.type].name}, it rides a Troop Car out (four seats). A lost one is replaced.`;
+}
+
 /* ------------------------------------------------------------------ a container yard (CONTAINER) */
 
 /** How much faster a yard turns a vehicle round than loose handling, in words ("about 2½ times"). */
@@ -9092,6 +9104,11 @@ function openBuildingSheet(b) {
         <button class="btn" id="sh-hl-plus" aria-label="More Haulers based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px">Keep N Haulers here (0 to ${HAUL_BASE.most})</span></div>
         <div class="kv"><span>Based here</span><span id="sh-hl-have"></span></div>
         <p class="hint" id="sh-hl-hint"></p>`;
+      // Freight Trucks and Tankers based here (ORDERS.keepHl with a kind: b.keepTk, b.keepTn): the long runs round it.
+      for (const [k, nm] of [['tk', 'Freight Trucks'], ['tn', 'Tankers']]) html += `<div class="section-label">${nm} based here</div>
+        <div class="stepper"><button class="btn" id="sh-${k}-minus" aria-label="Fewer ${nm} based here">−</button><span class="n" id="sh-${k}-n">0</span>
+        <button class="btn" id="sh-${k}-plus" aria-label="More ${nm} based here">+</button><span class="hint" style="flex:1;margin:0 0 0 8px" id="sh-${k}-have"></span></div>`;
+      html += `<p class="hint" id="sh-van-hint"></p>`;
     }
     if (yardFits(b) && b.built) html += yardSection(b); // (a container yard: CONTAINER)
     if (def.store && b.built && !def.terminal) {
@@ -9270,6 +9287,10 @@ function openBuildingSheet(b) {
     if ($('sh-wk-plus')) $('sh-wk-plus').onclick = () => set('keepWk', Math.min(crewMost(b), (b.keepWk || 0) + 1));
     if ($('sh-hl-minus')) $('sh-hl-minus').onclick = () => set('keepHl', Math.max(0, (b.keepHl || 0) - 1));
     if ($('sh-hl-plus')) $('sh-hl-plus').onclick = () => set('keepHl', Math.min(HAUL_BASE.most, (b.keepHl || 0) + 1));
+    for (const [k, kind, f] of [['tk', 'truck', 'keepTk'], ['tn', 'tanker', 'keepTn']]) {
+      if ($(`sh-${k}-minus`)) $(`sh-${k}-minus`).onclick = () => set('keepHl', Math.max(0, (b[f] || 0) - 1), kind);
+      if ($(`sh-${k}-plus`)) $(`sh-${k}-plus`).onclick = () => set('keepHl', Math.min(HAUL_BASE.vans, (b[f] || 0) + 1), kind);
+    }
     if ($('sh-smode')) for (const btn of $('sh-smode').children) btn.onclick = () => set('smode', btn.dataset.v);
     if ($('sh-accept')) for (const btn of $('sh-accept').children) btn.onclick = () => set('accept', btn.dataset.g);
     if ($('sh-pmode')) for (const btn of $('sh-pmode').children) btn.onclick = () => set('pmode', btn.dataset.v);
@@ -10038,6 +10059,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-line')) $('sh-line').textContent = lineText(b);
   if ($('sh-wk-n')) refreshDepotCrew(b);
   if ($('sh-hl-n')) refreshDepotHaul(b);
+  if ($('sh-tk-n')) refreshDepotVans(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
   if ($('sh-orders')) {

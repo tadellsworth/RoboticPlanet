@@ -13,6 +13,9 @@
 //  6. Ramps and bridges: a planned line up a one-level cliff (its Ramp planned by the drag) and over a water gap is laid
 //     end to end by the Track Layer alone (no Worker on the map, nothing from storage at the far end); same game twice,
 //     same hash; a save mid-Ramp loads to the same hash.
+//  7. Freight Trucks and Tankers: based at a station (keepHl with a kind, 0 to 2), a Freight Truck whose roads don't reach
+//     it rides the Troop Car out (four seats) and carries there; a Road Train never boards; same game twice, same hash; a
+//     save mid-ride loads to the same hash, and one with 3 based is rejected.
 // Run: node tools/rail-forward-test.js [stage...]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -280,6 +283,41 @@ if (want(6)) {
   check('ramps: a save mid-Ramp loads to the same hash', sv.mid === 'ramp' && sv.p > 0.2 && sv.same, sv);
   const away = h(`const far = applyOrder(0, 'paths', [{ ramps: [tIdx(14, 49)] }]), s2 = getE(S.bAt[tIdx(14, 49)]); step(3); return { far: far.ramps, claimed: layerRamp(s2), stock: sumValues(s2.stock) };`);
   check('ramps: a Ramp not on its plans is paid from storage as ever', away.far === 1 && !away.claimed && away.stock === 4, away);
+}
+
+// ---- 7. Freight Trucks and Tankers based at a station, riding the Troop Car
+if (want(7)) {
+  const TK = `${STRIP({ roads: 'split', cars: { troop: 1 } })}
+    const k = bot('truck', 10, 10); k.bat = 100;
+    const dry = haulerOut(k, B, true);
+    const ok = applyOrder(0, 'keepHl', [B.id, 9, 'truck']), cap = B.keepTk, bad = applyOrder(0, 'keepHl', [B.id, 1, 'worker']);
+    applyOrder(0, 'keepHl', [B.id, 1, 'truck']);
+  `;
+  const r = run(mk(), `${TK}
+    let rode = 0, seats = 0;
+    const t = step(150, () => { if (k.ferryWait && k.ferryWait.car) { rode = 1; seats = trideSeats(ferryAboard(T)); } return rode && k.inside === B.id; });
+    B.stock.cement = (B.stock.cement || 0) + 40; B.stock.alloy = (B.stock.alloy || 0) + 40;
+    const sb = addBuilding(0, 'depot', 11, 75, false);
+    let carried = 0;
+    step(120, () => { const q = k.task; if (q && q.type === 'haul' && q.dst === sb.id && q.phase === 'toDst') carried = 1; return carried; });
+    return { dry, ok, cap, bad, rode, seats, t, based: k.base === B.id, carried, stats: S.players[0].stats.trTkRode || 0, reach: baseReach(k) };
+  `);
+  check('trucks: the order caps at 2 and takes only a road bot\'s kind', r.ok && r.cap === 2 && !r.bad && r.reach === 20, r);
+  check(`trucks: a Freight Truck based at a station its roads don't reach rides the Troop Car out (four seats, ${r.t} s)`, r.dry && r.rode && r.seats === 4 && r.t > 0 && r.based && r.stats === 1, r);
+  check('trucks: there it carries on that area\'s roads', r.carried, r);
+  const seat = run(mk(), `${STRIP({ roads: 'both', cars: { troop: 1 } })}
+    const k = bot('truck', 10, 5), n = bot('tanker', 10, 6), rt = bot('roadtrain', 10, 7);
+    return { k: trideSeat(k), n: trideSeat(n), kr: trainRider(k), nr: trainRider(n), rt: trainRider(rt), full: (() => { k.carry = 'alloy'; k.carryN = 1; return trainRider(k); })(),
+      six: trideSeats([k, n, bot('hauler', 10, 8), bot('worker', 9, 9)]), rtBase: roadBase(rt) };
+  `);
+  check('trucks: a Freight Truck or Tanker takes four seats; a Road Train never boards nor is based; one loaded doesn\'t ride', seat.k === 4 && seat.n === 4 && seat.kr && seat.nr && !seat.rt && !seat.full && seat.six === 11 && !seat.rtBase, seat);
+  const h = (code) => run(mk(), `${TK} ${code}`);
+  const a = h('step(50); return hashState();'), b = h('step(50); return hashState();');
+  check('trucks: the same game twice comes out the same', a === b, { a, b });
+  const sv = h(`step(80, () => k.ferryWait && k.ferryWait.car && T.y > 20); const aboard = !!k.ferryWait, saved = serializeGame(); step(8); const h1 = hashState(); deserializeGame(saved); step(8);
+    const o = JSON.parse(saved); o.buildings.find((x) => x.id === B.id).keepTk = 3; let rejected = false; try { checkSave(o); } catch (e) { rejected = true; }
+    return { aboard, same: h1 === hashState(), rejected };`);
+  check('trucks: a save made with the truck aboard loads to the same hash; one with 3 based is rejected', sv.aboard && sv.same && sv.rejected, sv);
 }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }

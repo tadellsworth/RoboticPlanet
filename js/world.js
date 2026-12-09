@@ -7409,6 +7409,7 @@ function checkSave(o) {
     if (b.keepWk != null && !(Number.isInteger(b.keepWk) && b.keepWk >= 0 && b.keepWk <= crewMost(b))) bad(); // (a Depot's Keep N Workers here: ORDERS.keepWk)
     if (b.deploy != null && !Number.isSafeInteger(b.deploy)) bad(); // (a Rail Station or Ramp a Track Layer is putting up: sim.js doDeploy, layRampUp)
     if (b.keepHl != null && !(Number.isInteger(b.keepHl) && b.keepHl >= 0 && b.keepHl <= HAUL_BASE.most && haulHome(b))) bad(); // (Haulers based here: ORDERS.keepHl)
+    for (const k of ['keepTk', 'keepTn']) if (b[k] != null && !(Number.isInteger(b[k]) && b[k] >= 0 && b[k] <= HAUL_BASE.vans && haulHome(b))) bad(); // (Freight Trucks, Tankers based here)
     if (b.aiCrew != null && b.aiCrew !== 1) bad(); // (a rival's own number there: aiDepotCrew)
     // a store's caps (Hold at most: ORDERS.cap, one of CAP_STEPS a good) and a line's traffic (LINE: whole numbers)
     if (b.aiHot != null && b.aiHot !== 1) bad(); // (a rival's own High priority on a fort under attack: aiLogistics)

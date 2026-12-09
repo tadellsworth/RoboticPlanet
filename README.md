@@ -1260,6 +1260,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   pickup and drop are both within `HAUL_BASE.reach` = 12 tiles (`baseLets`/`baseReach`, in dispatch's `take` and
   `salvageRun`), waits in its building (`parkingFor`) and charges near it (`findCharger`); the panel warns **No Fuel
   Station near: build one** (`depotCharger(b, HAUL_BASE.reach)`). Test: `tools/rail-forward-test.js` 1.
+  **Freight Trucks / Tankers based here** (Dec 9 2026, the owner's ask): the same order with a kind,
+  `ORDERS.keepHl(id, n, 'truck' | 'tanker')`, sets `b.keepTk` / `b.keepTn` (0 to `HAUL_BASE.vans` = 2; `BASE_KEEP` maps
+  a bot type to its field; `checkSave` rejects more; hashed when set, tag -75). `roadBase(u)`: Hauler, Freight Truck or
+  Tanker (never a Road Train). A based truck takes runs within `HAUL_BASE.vanReach` = 20 tiles (they do the 12+ tile
+  runs), waits in its base (`parkingFor` puts a based bot's home first, before the trucks' spreading out) and refuels
+  near it; one whose roads don't reach rides out by Troop Car (`haulerOut`). Panel: `refreshDepotVans`. Test:
+  `tools/rail-forward-test.js` 7.
 - **Construction sites** are built only as far as the goods delivered so far (`siteFrac`); a free Worker comes once
   some are in (`dispatch` step 1, `roadToSites`). A builder that runs out **waits at the site** if a carrier is bringing
   goods it still needs and is due within `SITE_WAIT.eta` (35 s: `siteInbound`, the rest of a Hauler's, truck's, train's,
@@ -2075,7 +2082,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     (`tw` Infinity: every ride pays). `haulerOut`: a Hauler based at a station whose roads aren't joined to its own
     (`crewTo` bases it only if a Troop Car line joins the two; `goHome` asks again while it waits). Stats `trHl`,
     `trHlRode`. A rider walking to its station isn't idle for dispatch (`isIdleWorker`: `u.trr`). Test:
-    `tools/rail-forward-test.js` 2.
+    `tools/rail-forward-test.js` 2. Freight Trucks and Tankers ride the same way, empty, four seats each
+    (`trideSeat`; `roadBase`, never a Road Train; stat `trTkRode`): `tools/rail-forward-test.js` 7.
   - *The Tank Car* (`hold` 24, one liquid at a time): a liquid fits only in the tank (`carryOf`, `assignHaul`: the main
     good or one of a mixed load's, `trainTank`, `trainLiquid`), pumped (no handling time, never boxed: `handleTime`,
     `u.bx`). A line with a tank train (`tankLine`, per tick `carsNow`) stocks Crude and Fuel like any good: `railPlan`
