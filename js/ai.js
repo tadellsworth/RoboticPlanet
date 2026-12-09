@@ -1184,12 +1184,13 @@ function aiThink(p) {
   //     for a Tanker), one pump at a time, while there's Cement and Alloy to spare.
   if (S.time - (P.pipeT || -99) > 15) {
     P.pipeT = S.time;
+    if (P.pipeNo) for (const id in P.pipeNo) if (P.pipeNo[id] <= S.time) delete P.pipeNo[id];
     const have = spendable(p);
     let laid = false;
     for (const b of me) {
-      if (!b.built || !BDEFS[b.type].pump || pumpDry(b)) continue;
+      if (!b.built || !BDEFS[b.type].pump || pumpDry(b) || (have.cement || 0) < 6 || (P.pipeNo && P.pipeNo[b.id] > S.time)) continue;
       const r = pipeToRefinery(p, b);
-      if (r.why || r.tiles.length > 40) continue;
+      if (r.why || r.tiles.length > 40) { (P.pipeNo = P.pipeNo || {})[b.id] = S.time + AI_PIPE_RETRY; continue; }
       if ((have.cement || 0) < 6 + (r.cost.cement || 0) || (have.alloy || 0) < (r.cost.alloy || 0)) continue;
       pipeUp(p, r.tiles);
       laid = true;
@@ -1199,9 +1200,9 @@ function aiThink(p) {
     // So does an Airfield with planes, up to twice as far: its bombers wait for their Fuel on the ground.
     if (!laid) for (const b of me) {
       const air = BDEFS[b.type].airfield && S.bots.some((u) => !u.dead && u.home === b.id && BOTS[u.type].air);
-      if (!b.built || !(BDEFS[b.type].charger || BDEFS[b.type].burner || air) || (BDEFS[b.type].store && !air)) continue;
+      if (!b.built || !(BDEFS[b.type].charger || BDEFS[b.type].burner || air) || (BDEFS[b.type].store && !air) || (have.cement || 0) < 10 || (P.pipeNo && P.pipeNo[b.id] > S.time)) continue;
       const r = pipeToFuel(p, b);
-      if (r.why || r.tiles.length > (air ? 20 : 10)) continue;
+      if (r.why || r.tiles.length > (air ? 20 : 10)) { (P.pipeNo = P.pipeNo || {})[b.id] = S.time + AI_PIPE_RETRY; continue; }
       if ((have.cement || 0) < 10 + (r.cost.cement || 0)) continue;
       pipeUp(p, r.tiles);
       break;
@@ -4837,15 +4838,33 @@ function aiSharp(p) { return S.mode !== 'colony' && diffAtLeast('warlord') && !!
  * rival's march on their Command Base was priced at 4: the Keep, Mortar Pits and Miniguns sealing the only way there
  * were never counted, and 168 of its robots died there to their 9.)
  */
-const AI_ROUTE = { army: 6, ttl: 20, more: 1.25 }; // (more: as AI_ANSWER's)
+const AI_ROUTE = { army: 6, ttl: 20, more: 1.25, fresh: 2, stale: 180 }; // (more: as AI_ANSWER's)
+/** A pump or Fuel user whose pipe couldn't be laid (no way, or too long) isn't searched for again for this many s (P.pipeNo). */
+const AI_PIPE_RETRY = 90;
 function aiRoutePrice(p, i, j) {
   const P = S.players[p], src = rallySources(p, i, j, false, false)[0] || getE(P.lander);
   if (!src || !inMap(i, j)) return null;
   const key = src.id + ':' + (i >> 2) + ',' + (j >> 2);
-  // (kept with the player, plain data, so that a save made meanwhile plays on exactly as the game it came from)
-  if (!P.routeCache || P.routeCache.t + AI_ROUTE.ttl < S.time) P.routeCache = { t: S.time, m: {} };
-  let c = P.routeCache.m[key];
+  // (kept with the player, plain data, so that a save made meanwhile plays on exactly as the game it came from. Each
+  // way kept AI_ROUTE.ttl s from its own search; past that it is searched again, but no more than AI_ROUTE.fresh a
+  // think: the rest go on with the way as last found, up to AI_ROUTE.stale s old. All of them at once, each a search
+  // across the map from the same start, held the owner's Long haul game up by a third of a second: Dec 8 2026.)
+  if (!P.routeCache || P.routeCache.v !== 2) {
+    // (an older save's ways, all found at once at P.routeCache.t, kept as found then)
+    const old = P.routeCache, m = {};
+    if (old && old.m) for (const k in old.m) m[k] = { t: old.t, c: old.m[k] };
+    P.routeCache = { v: 2, m, n: 0, at: -1 };
+  }
+  const R = P.routeCache;
+  if (R.at !== S.tick) {
+    R.at = S.tick; R.n = 0;
+    for (const k in R.m) if (S.time - R.m[k].t > AI_ROUTE.stale) delete R.m[k];
+  }
+  const e = R.m[key];
+  let c = e ? e.c : undefined;
+  if (e && S.time - e.t > AI_ROUTE.ttl && R.n < AI_ROUTE.fresh) c = undefined;
   if (c === undefined) {
+    R.n++;
     c = null;
     const u = { owner: p, type: 'warbot', x: src.x + 0.5, y: src.y + 0.5, ammo: WARBOT_AMMO, fight: 0 };
     const path = squadRoute(u, tIdx(src.x, src.y), i, j);
@@ -4873,7 +4892,7 @@ function aiRoutePrice(p, i, j) {
       for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && foes(v.owner, p) && isArmy(v) && botArmed(v) && near(v.x, v.y, AI_ROUTE.army) >= 0) army++;
       c = { guns, army, first: first ? first.id : 0 };
     }
-    P.routeCache.m[key] = c;
+    R.m[key] = { t: S.time, c };
   }
   if (!c) return null;
   const guns = c.guns.map(([id, v, sh]) => ({ b: getE(id) || { id }, v, shield: !!sh }));
@@ -5203,8 +5222,9 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // (aiSharp: and what the way to the flag costs, aiRoutePrice; `routeHeld` the best target the way there held back.)
   const sharp = aiSharp(p);
   let routeHeld = null;
-  const needAt = (b, at, sp) => {
-    const g = Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9));
+  const needBase = (b, at, sp) => Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9));
+  const needAt = (b, at, sp, g0) => {
+    const g = g0 ?? needBase(b, at, sp);
     const rp = sharp && aiRoutePrice(p, at.i, at.j), r = rp ? rp.need(sp.shields) : 0;
     if (r > g && rp.first && (!routeHeld || r < routeHeld.need)) routeHeld = { b, need: r, gun: rp.first };
     return Math.max(g, r);
@@ -5245,8 +5265,11 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
     // enough to finish it.)
-    const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), avail = sp.n, g = needAt(b, at, sp);
-    const sc = g + dist(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
+    const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), avail = sp.n, g0 = needBase(b, at, sp);
+    const rest = dist(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
+    // (the way there, aiRoutePrice, only adds to what it takes: one that can't win without it isn't priced, Dec 8 2026)
+    if (g0 + rest >= bs && g0 + rest >= hs) continue;
+    const g = needAt(b, at, sp, g0), sc = g + rest;
     if (sc >= bs && sc >= hs) continue;
     const n = pushing ? Math.min(30, avail) : Math.min(crushing ? 30 : 22, crushing ? avail : avail - 2, Math.max(14, g + 2)); // (a Warden's push: all it can gather)
     if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; } }
@@ -5972,6 +5995,7 @@ function aiRoads(p, me) {
   aiRoadCrew(p);
   aiFarSweep(p, me);
   let budget = roadTilesAffordable(p), done = 0;
+  if (P.rampNo) for (const id in P.rampNo) if (P.rampNo[id] <= S.time) delete P.rampNo[id];
   // (A working building cut off from storage comes before new sites: raids that take up the roads of its core left a
   // rival's Kiln, Quarries, Smelters and Taps cut off while its few tiles of Cement went to far sites first, and with no
   // Stone reaching the Kiln no more Cement came; its economy stood still with goods piled up. The owner's Long haul
@@ -5994,7 +6018,12 @@ function aiRoads(p, me) {
     if (BDEFS[b.type].ramp) {
       // A Ramp cut for another site waits for the Ramp before it on the way (its road follows once that stands).
       if (!route && P.rampWait && Object.keys(P.rampWait).some((k) => P.rampWait[k].until > S.time && P.rampWait[k].ids.includes(b.id))) continue;
-    } else if ((!route || route.length >= AI_RAMP_MIN) && aiRampCut(p, b, route)) continue;
+    } else if ((!route || route.length >= AI_RAMP_MIN) && !(P.rampNo && P.rampNo[b.id] > S.time)) {
+      // (a building no Ramp helps is looked at again AI_RAMP_RETRY s on, not every think: each look is a search from
+      // its whole road network, Dec 8 2026)
+      if (aiRampCut(p, b, route)) continue;
+      (P.rampNo = P.rampNo || {})[b.id] = S.time + AI_RAMP_RETRY;
+    }
     if (!route) {
       if (!b.built && S.time - b.born > 60) {
         P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + 240 }]);
@@ -6035,6 +6064,9 @@ const AI_FAR_TYPES = new Set(['mine', 'tap', 'harvester', 'quarry', 'depot', 'ou
 function aiFarSweep(p, me) {
   const P = S.players[p];
   if (!diffAtLeast('medium')) return; // (an Easy rival keeps to the plain rules)
+  // (every AI_WALK.sweep s, not every think: it works out the walk to every tile of the map, Dec 8 2026)
+  if (S.time - (P.farSweepT ?? -999) < AI_WALK.sweep) return;
+  P.farSweepT = S.time;
   for (const b of me) {
     if (b.built || b.dead || !AI_FAR_TYPES.has(b.type) || b.progress > 0) continue;
     if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp)) continue;
@@ -6151,7 +6183,7 @@ function aiRoadDetour(p, b, route, budget) {
  * used to run a road forty tiles round a one-level cliff to a site eight tiles away, and gave up a site no slope led
  * to.) Returns true if it cut any.
  */
-const AI_RAMP_MIN = 8, AI_RAMP_TILES = 6, AI_RAMP_GAIN = 0.6, AI_RAMP_SAVE = 6, AI_RAMP_MAX = 2;
+const AI_RAMP_MIN = 8, AI_RAMP_TILES = 6, AI_RAMP_GAIN = 0.6, AI_RAMP_SAVE = 6, AI_RAMP_MAX = 2, AI_RAMP_RETRY = 30;
 function aiRampCut(p, b, route) {
   const g = roadGoals(p, b);
   if (!g.stores.length) return false;
@@ -6329,7 +6361,7 @@ function rivalLandNear(p, i, j, r) {
  * Outposts, a Trade Terminal and their roads 70 to 150 tiles' walk away, round mountains and through the player's
  * land; its Workers ran flat on the way and were shot, and for 15 minutes it made one robot.)
  */
-const AI_WALK = { site: 26, giveUp: 34, plan: 38, cap: 80 };
+const AI_WALK = { site: 26, giveUp: 34, plan: 38, cap: 80, sweep: 10 };
 let _aiWalk = { S: null, tick: -1, maps: [] };
 function aiWalkMap(p, guns = true) {
   if (_aiWalk.S !== S || _aiWalk.tick !== S.tick) _aiWalk = { S, tick: S.tick, maps: [] };

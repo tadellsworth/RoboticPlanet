@@ -11971,7 +11971,16 @@ function spareArmed(b, posted, all) {
  * many forts) every rival building that near has another fort of ours at least 4 tiles nearer to it, standing
  * between them, so this one isn't the front.
  */
+// (kept for the tick: a rival's think asks it of the same garrisons hundreds of times, Dec 8 2026. Nothing kept past the
+// tick, so a save plays on exactly.)
+let _rearMemo = { S: null, tick: -1, m: new Map() };
 function rearGarrison(b) {
+  if (_rearMemo.S !== S || _rearMemo.tick !== S.tick) _rearMemo = { S, tick: S.tick, m: new Map() };
+  let r = _rearMemo.m.get(b.id);
+  if (r === undefined) { r = rearGarrisonNow(b); _rearMemo.m.set(b.id, r); }
+  return r;
+}
+function rearGarrisonNow(b) {
   let shield = null;
   for (const e of S.buildings) {
     const d2 = dist2(e.x, e.y, b.x, b.y); // (the near ones first: the rival AI asks this hundreds of times a think, aiSpare)

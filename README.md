@@ -4540,6 +4540,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   That frees a build slot for work the colony can reach. A working building cut off from storage (a Kiln, Quarry,
   Smelter, Tap, Foundry or Fuel Station whose road was taken up) gets its road before new sites do: raids that took up
   a squeezed rival's core roads left its Kiln without Stone, so no Cement came for the roads, and its economy stood.
+- **The rival's think, kept light** (every level; the owner's Long haul save at minute 58.6, Dec 8 2026, where a
+  Warlord's think took about 94 ms on average and up to 400 ms once a second): its ways to march targets
+  (`aiRoutePrice`, above) are searched again a couple a think rather than all at once every 20 s, and a target that
+  can't beat the best so far without the way's price isn't priced; the sweep of its road plans past a walk
+  (`aiFarSweep`) runs every `AI_WALK.sweep` (10) s, not every think; a pump or Fuel user whose pipe can't be laid (no
+  way, or too long) is searched for again `AI_PIPE_RETRY` (90) s on (`P.pipeNo`), and none is searched for without
+  the Cement it would want; a building no Ramp helps is looked at again `AI_RAMP_RETRY` (30) s on (`P.rampNo`); and
+  `rearGarrison` keeps its answer for the tick. On that save, timed over the next two minutes of play: the think's
+  median from 208 to 114 ms and its mean from 307 to 193 ms (a loaded machine; the ratio is what counts), its 90th
+  percentile from 592 to 347 ms. (And in a bench game, Long haul seed 11 past minute 50: median 9.0 to 6.1 ms, 90th
+  percentile 24.6 to 16.3 ms.) What's left of its spikes: a placement search (`aiSearchSpot`, up to half a second
+  when it places a site), a Ramp search for a road (`aiRampCut`, a search from its whole road network), and the first
+  march after a game is loaded, which prices every target once.
 - **Where the rival's Workers can walk** (`aiWalkMap`, `aiOverreach`, `aiFarSweep`, `AI_WALK` in `js/ai.js`): a map of
   how far its Workers walk, on foot, from its Command Base, Fuel Stations, forts and stores (a road tile counts half;
   round cliffs and water; never through a foe's land, a foe's building or a gun's reach), worked out afresh from the
@@ -4592,8 +4605,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `MAX_BOTS` stays 90). An attack (aiThink step 5), a march (`aiMarch`'s `needAt`) and a storm of the Command Base also
   price the way there: the route a march takes (`squadRoute`, from the nearest garrison that could send warbots, else the
   Command Base) and every enemy defence whose reach it crosses, valued as `aiGuards` values them, plus the enemy's armed
-  army out within `AI_ROUTE.army` (6) tiles of it, a quarter more, and 2. Kept on the player as plain data for
-  `AI_ROUTE.ttl` (20) s by its start and the target's 4-tile block (`P.routeCache`, so a save plays on exactly). Too dear,
+  army out within `AI_ROUTE.army` (6) tiles of it, a quarter more, and 2. Kept on the player as plain data by its start
+  and the target's 4-tile block (`P.routeCache`, so a save plays on exactly), each way searched again `AI_ROUTE.ttl`
+  (20) s after its own search, at most `AI_ROUTE.fresh` (2) a think (the rest go on with the way last found, dropped
+  once `AI_ROUTE.stale` (180) s old); a march target that can't beat the best so far even without the way there isn't
+  priced at all (see *The rival's think, kept light*). Too dear,
   it masses as before, or marches on the first gun on the way (nearest the start) when that alone is a fight it can win
   (`routeHeld`), and that gun is what it softens (`P.soften`). In the owner's game its march on their Command Base was
   priced at 4 while the Keep, Mortar Pits and Miniguns sealing the only way there were never counted: 168 of its robots

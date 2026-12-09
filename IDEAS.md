@@ -20,6 +20,33 @@ own hopper) and Deploy station (it puts up a Rail Station at the end of the line
   doesn't stop the train between tiles would read better on long runs.
 - **Art:** the Track Layer car is drawn in code (ART_GUIDE Batch 51).
 
+## The rival's think kept light; the Lance answer and the Terraform tab tried, Dec 9 2026 (the first shipped, the rest not)
+
+Measured against main (c5bbdb0) on `BENCH_OPP=fortress` and `BENCH_OPP=sealed` (12 Long haul each) and the 24 games,
+scored as rival wins and half the draws.
+
+| Rival (Warlord) | fortress: R / T / cap | score | sealed: R / T / cap | score | 24 games: R / T / cap | score | lost per kill (24) | think past min 50 (median / p90) |
+|---|---|---|---|---|---|---|---|---|
+| main | 6 / 3 / 3 | 7.5 | 9 / 1 / 2 | 10 | 10 / 12 / 2 | 11 | 1.28 | 9.0 / 24.6 ms |
+| the light think (shipped) | 8 / 2 / 2 | 9 | 7 / 3 / 2 | 8 | 15 / 7 / 2 | 16 | 1.22 | 6.1 / 16.3 ms |
+
+- *The light think* (README, *The rival's think, kept light*): no new rule, only fewer searches; it changes which march
+  targets get priced when, so games go otherwise. Sealed lost 2 (seeds 5 and 21 to the turtler, 17 a draw, 3 a win),
+  inside the noise of 12 games; the 24 games gained 5 and its army at 30 minutes is up 4.8. Shipped: 33 against 28.5
+  over the 48 games.
+- *1, the Lance strike* (`rival-experiments/rival-next-wip`, 618fcc5; `AI_LANCE_STRIKE`): a foe's Lance, site or built,
+  first target of attacks, marches, Missiles and the bomber. On the fortress set (whose Lance fires once in 12 games
+  on today's main) it only moved when three wins came; with `FORTRESS_KIT=1` (a stress test that gives the fortress
+  Lance its goods) one win became a draw. A Lance deep in a walled base is priced as dear as the base, so the strike
+  seldom goes. Dropped.
+- *2, a Dome once shot at* (103ec86; `aiDomeCall`): a Dome by the Generator guarding most of its buildings once a Lance
+  cut passes within 3 tiles or a nuke flies. In 12 kit games it never finished one: the fortress wins 10 to 15 minutes
+  after the first shot and the Dome's goods never came. Dropped.
+- *3, the Terraform tab for rivals* (`rival-experiments/rival-next-wip`, b1e64cf and 8636f7d; the Sap Head on
+  `rival-experiments/sap-v1`): Seed Masts and Seam Drills by a rival (it never placed a Thermal Plant; the Sap Head
+  siege was never built in a game). Mixed: fortress 8 against 7.5 (by draws), sealed 9.5 against 10, robots lost per
+  kill up. Its full 48-game check was not run (about 8 hours a set); dropped, open if the tab gets a cheaper use.
+
 ## The Warlord on Long haul: rail, a foe's Lance, siege, lean land (Dec 7-8 2026: the rail fix shipped; the rest tried or not built)
 
 The owner's game (Long haul 63×200, seed 344771, Warlord): walled in with Graders, built up, then a Lance of Corvane whose
