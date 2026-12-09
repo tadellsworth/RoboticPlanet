@@ -717,7 +717,7 @@ const MISSIONS = [
       'In Paths, <b>Route to</b> (Z) plans the cheapest road to wherever you tap.',
       'Haulers keep their distance, slow for oncoming traffic and give way at junctions.',
       'The <b>Traffic map</b> (T) colours roads by the time traffic costs and tags the worst spots: "−N s/min".',
-      'One-way lanes, traffic lights and overpasses keep it all moving. Nobody turns on an overpass: its two roads just cross.',
+      'One-way lanes, traffic lights and overpasses keep it all moving. Nobody turns on an overpass: its two roads just cross. Vehicles plan by time, so they steer round unlit junctions and held-up roads when another way is faster.',
     ],
     mode: 'colony', seed: 4409, size: 1, rough: 0, rich: 3, biome: 'autumn', shape: 0, limit: [0, 0, 20],
     setup(S) {
