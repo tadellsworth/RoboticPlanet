@@ -1418,11 +1418,11 @@ function chargerFor(u, maxWalk, workTrip, near) {
     // A staffed building can work slowly. Don't leave it for a trip whose share of the remaining
     // Fuel won't get the worker back with enough charge to do any better.
     if (workTrip && ch.fuel) {
-      const energy = (b.energy || 0) + ((b.stock.fuel || 0) + (b.inc.fuel || 0)) * FUEL_ENERGY;
+      const energy = (b.energy || 0) + ((b.stock.fuel || 0) + (b.inc.fuel || 0)) * fuelEnergy(b.owner);
       const useful = Math.max(0, BATTERY.low - (u.bat ?? 100)) + 2 * walk * BATTERY.workerMove;
       if (energy < useful * ((queue.get(b.id) || 0) + 1)) continue;
     }
-    const rate = ch.rate * (tech(b.owner, 'cells') || tech(b.owner, 'charge') ? 1.5 : 1) * Math.min(1, ch.slots / ((queue.get(b.id) || 0) + 1));
+    const rate = ch.rate * chargeMul(b.owner) * Math.min(1, ch.slots / ((queue.get(b.id) || 0) + 1));
     const s = Math.max(walk, wait) + need / rate + (gunShy(u) && shunned(b) ? 600 : 0);
     if (s < bs) { bs = s; best = b; }
   }
@@ -1539,17 +1539,17 @@ function workerBattery(u, dt) {
       if (u.bat < 100 && !murmurCutOn(b)) { // (one the Murmur cut charges nothing till dawn)
         // (A rival short of Fuel charges its Fuel makers' crews first: the others wait their turn, see crewFirst.)
         const crew = b.chCrew > 0 && crewFirst(b.owner), mine = crew && fuelCrew(u);
-        let gain = crew && !mine ? 0 : Math.min(100 - u.bat, ch.rate * (tech(b.owner, 'cells') || tech(b.owner, 'charge') ? 1.5 : 1) * Math.min(1, ch.slots / Math.max(1, mine ? b.chCrew : b.charging)) * dt);
+        let gain = crew && !mine ? 0 : Math.min(100 - u.bat, ch.rate * chargeMul(b.owner) * Math.min(1, ch.slots / Math.max(1, mine ? b.chCrew : b.charging)) * dt);
         if (ch.fuel) {
           // Fuel Stations burn a Fuel whenever their energy runs low.
-          if ((b.energy || 0) < gain && (b.stock.fuel || 0) > 0) { bump(b.stock, 'fuel', -1); usedGood(b.owner, 'fuel', 1); b.energy = (b.energy || 0) + FUEL_ENERGY; }
+          if ((b.energy || 0) < gain && (b.stock.fuel || 0) > 0) { bump(b.stock, 'fuel', -1); usedGood(b.owner, 'fuel', 1); b.energy = (b.energy || 0) + fuelEnergy(b.owner); }
           gain = Math.min(gain, b.energy || 0);
           b.energy = (b.energy || 0) - gain;
         }
         u.bat += gain;
       }
     } else if (b && b.working && u.task && u.task.type === 'staff') {
-      u.bat = Math.max(0, u.bat - BATTERY.workerInside * dt);
+      u.bat = Math.max(0, u.bat - BATTERY.workerInside * dt * (tech(u.owner, 'cells') ? CELLS.drain : 1)); // (Long-life Cells here too)
     }
     return;
   }
@@ -17454,7 +17454,13 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
 function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
-function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? 0.7 : 1); }
+function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
+/** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
+function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
+/** Battery points one Fuel gives at player p's Fuel Stations (more with Long-life Cells). */
+function fuelEnergy(p) { return FUEL_ENERGY * (tech(p, 'cells') ? CELLS.fuel : 1); }
+/** Player p's work pace for research and refits: P.mult without Power Tools (P.tools), which leaves them be. */
+function labPace(P) { return P.mult / (P.tools || 1); }
 function botCarry(u) { const bt = BOTS[u.type], c = (bt.carry || 1) - (bt.rail && (u.cars || u.stream) ? trainWagonsOff(u) * TRAIN_CARS.share : 0), t = tech(u.owner, 'cargo') && bt.haul ? c + (bt.rail ? 8 : bt.train ? 6 : bt.truck ? 2 : 1) : c; return bt.rail && u.long ? t * TRAIN_LONG.mul : t; } // (a Long Train: twice the wagons, TRAIN_LONG)
 /** How many of good g bot u can carry at once: anything but a Tanker carries Crude and Fuel one at a time. */
 function carryOf(u, g) { return isLiquid(g) && !BOTS[u.type].tanker && !BOTS[u.type].tankShip ? (trainTank(u) || 1) : botCarry(u); } // (a Freight Train's Tank Car: TRAIN_CARS)
@@ -17489,7 +17495,7 @@ function finishResearch(p, lab) {
   const P = S.players[p], k = P.research.key, def = TECHS[k];
   (P.tech = P.tech || {})[k] = true;
   P.research = null;
-  if (k === 'tools') P.mult *= 1.15;
+  if (k === 'tools') { P.mult *= TOOLS_MUL; P.tools = TOOLS_MUL; }
   sentryRefit(p);
   postMsg(p, `Research complete: ${def.name}. ${def.desc}`, lab.x, lab.y, 'good');
   if (isMe(p)) sfx('complete');
@@ -17506,7 +17512,7 @@ function updateLab(b, dt) {
   const op = getE(b.staff);
   if (!op || op.inside !== b.id) return; // the worker is on the way (status set by updateBuilding)
   b.working = true;
-  r.t += dt * P.mult;
+  r.t += dt * labPace(P);
   const def = TECHS[r.key];
   b.status = `Researching ${def.name}: ${Math.min(99, Math.floor((100 * r.t) / def.time))}%`;
   if (r.t >= def.time) finishResearch(b.owner, b);
@@ -17582,7 +17588,7 @@ function updateWorks(b, dt) {
   const op = getE(b.staff);
   if (!op || op.inside !== b.id) return; // the worker is on the way (status set by updateBuilding)
   b.working = true;
-  r.t += dt * P.mult;
+  r.t += dt * labPace(P);
   const n = refitLv(b.owner, r.key), tier = REFITS[r.key].mk[n];
   b.status = `Refitting ${refitName(r.key)} to ${REFIT_MK[n]}: ${Math.min(99, Math.floor((100 * r.t) / tier.time))}%`;
   if (r.t >= tier.time) finishRefit(b.owner, b);

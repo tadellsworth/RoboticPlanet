@@ -54,9 +54,9 @@ const ORDERS = {
     else if (!S.diffLow) S.diffLow = S.difficulty;
     S.difficulty = diff;
     for (const r of rivals) {
-      // (keeping its personality's economy bonus, as newGame gives it, and the Tools tech's)
+      // (keeping its personality's economy bonus, as newGame gives it, and Power Tools': P.tools)
       const econ = (r.style && PERSONALITIES[r.style] && PERSONALITIES[r.style].econ) || 1;
-      r.mult = after.mult * econ * (tech(r.id, 'tools') ? 1.15 : 1);
+      r.mult = after.mult * econ * (r.tools || 1);
       r.aiT = Math.min(r.aiT || 0, after.think);
     }
     const who = typeof MP !== 'undefined' && MP.on ? `${playerName(p)} set the rival difficulty to ${after.label}` : `Rival difficulty is now ${after.label}`;

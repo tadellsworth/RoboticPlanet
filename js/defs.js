@@ -154,7 +154,7 @@ const REPAIR_IDLE = { foes: 9, reach: 30 }; // an idle warbot with any damage go
 const REPAIR_RETREAT = 0.35;      // a warbot this badly hurt pulls out of a fight for repairs (if a Repair Station can fix it)
 // A rival AI's danger spots (see noteDanger): how near one counts, how long the first death keeps it, and the longest it lasts.
 const DANGER_R = 4, DANGER_TIME = 180, DANGER_MAX = 900, DANGER_HOME = 6; // (DANGER_HOME: a rival's robots shot down this close to its Command Base leave no mark, see dangerHome)
-const FUEL_ENERGY = 200;          // battery points one Fuel gives at a Fuel Station (2 full charges)
+const FUEL_ENERGY = 200;          // battery points one Fuel gives at a Fuel Station (2 full charges; with Long-life Cells CELLS.fuel times as many: fuelEnergy)
 /*
  * Trucks burn Fuel. Freight Trucks, Road Trains and Tankers have a fuel tank instead of a battery
  * (u.bat, 0–100): it drains TRUCK_BURN a second while they drive (a Road Train TRAIN_BURN), and
@@ -3148,15 +3148,24 @@ const SURGE_LULL = 60;
  */
 const TECHS = {
   cargo:   { name: 'Cargo Racks', desc: 'Haulers carry 3 goods instead of 2, Freight Trucks 10 instead of 8, Tankers 12 instead of 10, Road Trains 36 instead of 30 and Freight Trains 64 instead of 56; Container Ships, Tanker Ships and Maglev Pods carry 1 more.', cost: { chip: 4, crystal: 6, alloy: 6 }, time: 90 },
-  cells:   { name: 'Long-life Cells', desc: 'Bot batteries drain 30% slower, and Fuel Stations charge them 50% faster.', cost: { chip: 4, crystal: 8 }, time: 90 },
+  cells:   { name: 'Long-life Cells', desc: 'Batteries and fuel tanks drain 30% slower (robots running a building too), so robots charge less often, warbots stay out longer and vehicles burn less Fuel; Fuel Stations charge 50% faster and get 50% more charge from each Fuel.', cost: { chip: 4, crystal: 8 }, time: 90 },
   // No longer offered (folded into Long-life Cells: bots spend under 1% of their time charging); kept for old saves.
   charge:  { name: 'Fast Charging', desc: 'Fuel Stations charge bots 50% faster.', cost: { chip: 4, crystal: 6, alloy: 4 }, time: 75 },
   paving:  { name: 'Rapid Paving', desc: 'Roads, bridges and tunnels take 40% less time to lay.', cost: { chip: 3, crystal: 4, alloy: 4 }, time: 60 },
   sentry:  { name: 'Sentry Optics', desc: 'Pulse Turrets reach 1.5 tiles further and get 6 shots from each Crystal.', cost: { chip: 4, crystal: 10 }, time: 75 },
   motors:  { name: 'Turbo Motors', desc: 'Ground and rail bots move 15% faster (ships and aircraft do not).', cost: { chip: 6, crystal: 8, alloy: 8 }, time: 120 },
-  tools:   { name: 'Power Tools', desc: 'Workers build, gather and run buildings 15% faster.', cost: { chip: 6, crystal: 10, alloy: 6 }, time: 120 },
+  tools:   { name: 'Power Tools', desc: 'Your colony builds, gathers, paves, mends and runs its buildings 10% faster (research and refits go at their own pace).', cost: { chip: 6, crystal: 10, alloy: 6 }, time: 120 },
   nanites: { name: 'Nanite Repair', desc: 'Bots and buildings slowly mend themselves once nothing has hit them for a while.', cost: { chip: 4, crystal: 8, alloy: 4 }, time: 100 },
 };
+/*
+ * The two techs' numbers (balance pass, Dec 10 2026: docs/upgrades-plan.md section 2). Power Tools speeds the colony's work
+ * by TOOLS_MUL (it was 1.15, and sped research and refits too: by far the strongest; now 1.1, and the Lab and the Works go
+ * at their own pace). It is folded into P.mult when researched, with P.tools holding the factor (a save from before has
+ * none and its 1.15 is turned into TOOLS_MUL on loading). Long-life Cells: drain `drain` times as fast (on the move, at
+ * work and running a building), Fuel Stations charge `rate` times as fast and get `fuel` times FUEL_ENERGY from a Fuel.
+ */
+const TOOLS_MUL = 1.1;
+const CELLS = { drain: 0.7, rate: 1.5, fuel: 1.5 };
 const TECH_ORDER = ['cargo', 'cells', 'paving', 'sentry', 'motors', 'tools', 'nanites'];
 /** The upgrades the Research Lab offers in this game: with the Refit Works in it (refitOn) Sentry Optics is the Works' (Defences Mk II), not the Lab's. */
 function labTechs() { return typeof refitOn === 'function' && refitOn() ? TECH_ORDER.filter((k) => k !== 'sentry') : TECH_ORDER; }

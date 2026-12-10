@@ -7945,6 +7945,8 @@ function deserializeGame(json) {
       u.carryN = u.carry ? u.carryN || 1 : 0;
     }
     if (typeof sentryRefit === 'function') S.players.forEach((P, p) => sentryRefit(p)); // (Sentry Optics from a save, with the Refit Works on: Defences Mk II)
+    // Power Tools from a save before Dec 10 2026: its old 1.15 in P.mult becomes TOOLS_MUL (P.tools marks it as done).
+    for (const P of S.players) if (P.tech && P.tech.tools && !P.tools) { P.mult *= TOOLS_MUL / 1.15; P.tools = TOOLS_MUL; }
     computeZones();
     if (oldWays) wayOwnersFromLand();
     tradeFromContracts(); // (a save from before trade routes)

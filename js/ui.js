@@ -9946,7 +9946,7 @@ function refreshBuildingSheet(b) {
     if (def.charger && mine) {
       parts.push(`<div class="kv"><span>Charging now</span><span>${b.charging || 0} (${def.charger.slots} at full speed)</span></div>`);
       if (def.charger.fuel) {
-        const pct = Math.round(Math.min(100, ((b.energy || 0) / FUEL_ENERGY) * 100));
+        const pct = Math.round(Math.min(100, ((b.energy || 0) / fuelEnergy(b.owner)) * 100));
         // (A Fuel Station holds up to its fuelCap; storage with chargers, a Drop Outpost or a Crawler, burns the Fuel in its
         // store, kept there by its supply order: no cap of its own.)
         const have = b.stock.fuel || 0, order = (b.keep && b.keep.fuel) || 0;
