@@ -11636,7 +11636,9 @@ function refreshPopSheet() {
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
       : [part(o, 'running', 'running buildings'), part(o, 'carrying', 'carrying goods'), part(o, 'building', 'building or paving'),
         part(o, 'charging', 'recharging'), part(o, 'repairing', 'being repaired'), part(o, 'recycling', 'going to be recycled'), part(o, 'free', 'free')];
-    return `<div class="kv pop-row"><span><b>${o.total}</b> ${o.total === 1 ? BOTS[k].name : BOTS[k].plural}</span><span>${bits.filter(Boolean).join(' · ') || '–'}</span></div>`;
+    const open = o.total && UI.popOpen && UI.popOpen[k];
+    const head = `<div class="kv pop-row${o.total ? ' pop-kind' : ''}"${o.total ? ` data-kind="${k}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Hide' : 'List'} every ${BOTS[k].name} you have"` : ''}><span>${o.total ? `<i class="pop-caret">${open ? '▾' : '▸'}</i>` : ''}<b>${o.total}</b> ${o.total === 1 ? BOTS[k].name : BOTS[k].plural}</span><span>${bits.filter(Boolean).join(' · ') || '–'}</span></div>`;
+    return head + (open ? popKindList(k) : '');
   });
   const cap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS;
   let wb = '';
@@ -11665,13 +11667,7 @@ function refreshPopSheet() {
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
-  // Your Graders one by one, where each is (the building one rests in) and what it's at, with Show (GRADER_HAND).
-  const grs = myGraders();
-  const graders = grs.length ? '<div class="section-label">Your Graders</div>' + grs.slice(0, 12).map((u, k) =>
-    `<div class="kv pop-row"><span>Grader ${k + 1}${u.gPost || u.gJob ? ' <span class="muted">(your orders)</span>' : ''}</span><span>${esc(botActivity(u))} <button class="btn small ghost" data-gr="${u.id}">Show</button></span></div>`).join('') +
-    (grs.length > 12 ? `<p class="hint">and ${grs.length - 12} more: Shift+J goes through them all.</p>` : '') +
-    '<p class="hint">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
-  const el = $('sh-pop'), html = rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + graders + wv + wb;
+  const el = $('sh-pop'), html = '<p class="hint">Click a kind of robot to list each one, where it is and what it\'s doing; <b>Show</b> takes you to it.</p>' + rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
   if (el.dataset.html === html) return;
   el.dataset.html = html;
   el.innerHTML = html;
@@ -11685,7 +11681,44 @@ function refreshPopSheet() {
     refreshPopSheet();
   });
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
-  for (const btn of $('sh-pop').querySelectorAll('[data-gr]')) btn.onclick = () => nextGrader(+btn.dataset.gr);
+  // (on press, not click: the list is rebuilt as the robots' doings change, and a click whose button was replaced between
+  // press and release is lost)
+  el.onpointerdown = (e) => {
+    if (e.button) return;
+    const show = e.target.closest('[data-show]'), kind = !show && e.target.closest('[data-kind]');
+    if (show) { e.preventDefault(); showBot(+show.dataset.show); }
+    else if (kind) { e.preventDefault(); togglePopKind(kind.dataset.kind); }
+  };
+  el.onkeydown = (e) => { const kind = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-kind]'); if (kind) { e.preventDefault(); togglePopKind(kind.dataset.kind); } };
+}
+
+/** The robots shown one by one under an opened kind in Your robots (POP_LIST at most). */
+const POP_LIST = 40;
+/** Open or close kind k's list in Your robots. */
+function togglePopKind(k) { UI.popOpen = UI.popOpen || {}; UI.popOpen[k] = !UI.popOpen[k]; sfx('click'); refreshPopSheet(); }
+/** Every robot of kind k of yours, one row each: its number, where it is (the building it's in) and what it's doing, with Show. */
+function popKindList(k) {
+  const list = S.bots.filter((u) => !u.dead && u.owner === ME && u.type === k).sort((a, b) => a.id - b.id);
+  const rows = list.slice(0, POP_LIST).map((u, i) => {
+    const inB = u.inside ? getE(u.inside) : null, mine = BOTS[k].grader && (u.gPost || u.gJob) ? ' <span class="muted">(your orders)</span>' : '';
+    const doing = botActivity(u), where = inB && !doing.includes(BDEFS[inB.type].name) ? ` <span class="muted">· in the ${esc(BDEFS[inB.type].name)}</span>` : ''; // (unless what it's doing says so)
+    return `<div class="kv pop-row pop-unit"><span>${BOTS[k].name} ${i + 1}${mine}${where}</span><span>${esc(doing)} <button class="btn small ghost" data-show="${u.id}">Show</button></span></div>`;
+  }).join('');
+  const more = list.length > POP_LIST ? `<p class="hint pop-unit">and ${list.length - POP_LIST} more.</p>` : '';
+  const tip = BOTS[k].grader ? '<p class="hint pop-unit">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
+  return `<div class="pop-list">${rows}${more}${tip}</div>`;
+}
+/** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
+function showBot(id) {
+  const u = getE(id);
+  if (!u || u.dead) return;
+  if (BOTS[u.type].grader) { nextGrader(id); return; }
+  const inB = u.inside ? getE(u.inside) : null;
+  sfx('click');
+  if (inB) centerOn(inB.x + 0.5, inB.y + 0.5); else centerOn(u.x, u.y);
+  closeSheet();
+  if (INPUT.mouse !== false && selectable(ME, [id]).length) selectBots([id], false);
+  openBotSheet(u);
 }
 
 const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
