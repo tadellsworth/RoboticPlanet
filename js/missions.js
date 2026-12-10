@@ -1628,6 +1628,7 @@ const MISSIONS = [
       'Dig channel does the reverse: a moat before your walls, or a canal so ships sail inland.',
       '<b>Break Ramp</b> (<kbd>Y</kbd>) digs a Ramp out, yours or an enemy\'s, and the cliff is a wall again: shut a way up behind you, or cut the slope an enemy army climbs. A new Ramp (Paths → Ramps) opens it again.',
       'Planned tiles show a dashed outline and the job\'s mark; an orange dash and a Stone pip mean it waits for Stone, a grey bar fills as the Grader works.',
+      'Graders pick their own jobs, but you can take one in hand: <kbd>Shift</kbd>+<kbd>J</kbd> finds it, even resting in a building. Right-click ground and it waits there; right-click a site and it works that one. <b>Back to automatic</b> on its panel.',
     ],
     mode: 'colony', seed: 23, size: 1, rough: 2, rich: 3, biome: 'desert', shape: 11, limit: [0, 0, 25],
     setup(S) {
@@ -1655,6 +1656,10 @@ const MISSIONS = [
         count: (P) => P.stats.tfunramp || 0,
         hint: '<b>Terraform</b> → <b>Break Ramp</b> (<kbd>Y</kbd>): tap a Ramp (a slope up a cliff), then <b>Terraform</b>.',
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-tf='unramp'], #tf-seg [data-tf='unramp'], #banner-ok" },
+      { kind: 'graderHand', n: 1, text: 'Send a Grader by hand',
+        count: (P) => P.stats.grHand || 0,
+        hint: '<kbd>Shift</kbd>+<kbd>J</kbd> selects a Grader, even one resting; then right-click ground or a Terraform site.',
+        ui: '#sh-gnext, #sh-gsel' },
     ],
   },
 

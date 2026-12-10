@@ -1399,8 +1399,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   robots on the tile step off (ships to water: `moveOff`), routes over it are dropped. The tiles changed are kept in
   `S.tfTiles` (1 or 2, see above) and hashed (`hashState`: their terrain, level and ramp; with each site's job), so a game with none hashes
   as before. Rivals don't terraform yet (but they break and mend Ramps: below). Later stages (IDEAS.md): blasting cliffs, landslides, flooding. The mission
-  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel and Break Ramp. Stage 2 adds the Grader's Spread
-  soil (O) and Reclaim (E): see the next entry.
+  **Cut and Fill** (Sea and Sky) teaches it: a Grader, then Flatten, Fill shallows, Dig channel and Break Ramp, and last
+  a Grader sent by hand (`P.stats.grHand`). Stage 2 adds the Grader's Spread soil (O) and Reclaim (E): see the next entry.
+  - **Graders by hand** (`GRADER_HAND` in `js/sim.js`; the owner's ask, Dec 10 2026, for micro-managing): Graders are
+    `selectable` (a click; `Shift+J`/`nextGrader` in `js/ui.js` goes to each in turn, centring on the building one rests
+    in, selects it and opens its panel; **Your robots** lists each with where it rests and a Show button). A box round the
+    army leaves them out, as it does Workers. Right-click (`onMapCommand` sends the Graders in the selection
+    `ORDERS.grader`, the rest the usual `command`): open ground, `orderGrader` sets `u.gPost` {i, j} and task `'gpark'`
+    (`doGraderPark`): it drives there and waits (`graderToPost` from the idle branch of `updateWorker` brings it back
+    after charging or taking cover), and `graderDispatch` skips it. One of your unbuilt Earthworks or Ramp sites
+    (`graderSite`): the nearest selected Grader gets `u.gJob` and `graderHandJob` (each dispatch) assigns it, cancelling
+    an automatic Grader (or Worker) already on it, but never one sent there by hand; it sets off only when
+    `bat - BATTERY.critical` covers the drive and `graderBack` (else it charges first; a site out of reach even on a full
+    charge is given up with a message), carries `task.back` so `headBack` sends it to charge mid-job, and with the site
+    built or gone `gJob` is dropped: back on the automatic pick. `{ auto: 1 }` (**Back to automatic** on its panel) drops
+    both. `gPost`, `gJob` and the `'gpark'` task's tile are hashed (`hashState`, marker -71) and checked by `checkSave`.
+    Tests: tools/grader-hand-test.js (orders, waiting, a job worked, release, take-over, charging first, save/load,
+    the fingerprint, two devices over the lockstep).
   - **Break Ramp** (Dec 2026; tool `unramp`, key **Y**: `rampBreakJob`, `rampBreak`, `rampBreakAt` in `js/sim.js`;
     `aiRamps`, `aiRampMend`, `aiRampBreak` in `js/ai.js`). A Grader digs a Ramp out (a map's or one built in Paths;
     the player's own anywhere, a foe's in its land too) in `TERRA.time` (24) s for `TERRA.dug` (2) Stone, nothing paid:

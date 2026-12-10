@@ -2945,6 +2945,7 @@ const SHIFT_KEYS = {
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
+  j: { group: 'selection', label: 'Find your next Grader (even one resting in a building) and select it: right-click to move it or put it on a site', run: () => nextGrader() }, // (GRADER_HAND)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
     group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)', signal: 'Rail signals (tap track to put a Signal up or take it down)' }[tool],
     run: () => openPaths(tool),
@@ -3238,11 +3239,12 @@ function onTouch() { return INPUT.mouse === undefined ? matchMedia('(pointer: co
  * finger the buttons are two rows that fit the bar without scrolling (style.css): who to select (All in view, Whole army,
  * Box, Info), then what to do with them (Undo, Recycle, Save as group). The words in .sl-long go where the bar is narrow.
  */
+const SEL_MOUSE_HINT = 'Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Shift+right-click queues orders one after another. Esc clears.';
 function initSelBar() {
   $('selbar').innerHTML = `<div class="sel-top"><div class="sel-text"><b id="sel-title"></b> <span id="sel-notes"></span></div>
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
-    <span class="hint sel-mouse">Right-click open ground to hold it, a rival building, robot or earthwork to attack, your Outpost or Barracks to station them, or a Repair Station to get them fixed. Shift+right-click queues orders one after another. Esc clears.</span>
+    <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
     <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
@@ -3520,6 +3522,10 @@ function refreshSelection() {
   set('sel-status', INPUT.boxArmed ? '<b>Box:</b> drag a finger round warbots (two fingers move the map)' : UI.breachArm ? T4_BREACH_TEXT
     : undo ? `<span class="ok">${esc(undo.text)}</span> Undo takes it back.` : (touch ? '<b>Tap the map</b> to send them · ' : '') + esc(selStatus(selectable(ME, UI.sel))));
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
+  // (Graders only: their right-click, GRADER_HAND)
+  const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : SEL_MOUSE_HINT;
+  if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
   const rec = selRecyclable(), armed = rec.length > 1 && UI.recycleArm && performance.now() - UI.recycleArm < 3000;
@@ -3596,11 +3602,28 @@ function onMapCommand(i, j, wx, wy, done) {
   // (Passenger Town: a building tapped by its upper floors or roof, in front of what's on the tile, is the one meant)
   const tw = !b && S.town && typeof townAtTap === 'function' ? townAtTap(wx, wy) : null;
   if (tw) { i = tw.r.x; j = tw.r.y; }
+  // Graders in the selection (GRADER_HAND): on one of your unbuilt Earthworks or Ramp sites they work it (the nearest
+  // takes it); anywhere else they drive there and wait. The rest of the selection takes the order as always.
+  const gIds = UI.sel.filter((id) => { const v = getE(id); return v && BOTS[v.type] && BOTS[v.type].grader; });
+  const rest = UI.sel.filter((id) => !gIds.includes(id));
+  if (gIds.length) {
+    const site = b && b.owner === ME && !b.built && (b.tf || BDEFS[b.type].ramp) ? b : null;
+    const gx = (site ? site.x : i) + 0.5, gy = (site ? site.y : j) + 0.5, siteName = site ? (site.tf ? 'Earthworks' : 'Ramp') : '';
+    act('grader', [gIds, site ? { site: site.id } : { i, j }], (r) => {
+      if (!r || r.why) { if (!rest.length) { sfx('error'); toast((r && r.why) || 'A Grader can\'t drive there: pick open ground.', 'warn'); } return; }
+      sfx('order'); addFx('ring', gx, gy, { color: '#ffd27a' });
+      toast(r.kind === 'job' ? `The Grader is off to work the ${siteName} site${r.ready ? '' : ' once its Stone is in'}. When it's done, the Grader is back on the automatic pick.`
+        : `${r.n === 1 ? 'The Grader is' : `${r.n} Graders are`} driving there to wait: no job takes ${r.n === 1 ? 'it' : 'them'} till you right-click a site or press Back to automatic.${r.left ? ` No way there for ${r.left}.` : ''}`, 'info');
+      if (done && !rest.length) done();
+      refreshSelection(); refreshSheet();
+    });
+    if (!rest.length) return;
+  }
   // Your Troop Carrier, out on the map: the selected army robots climb aboard, and it waits for where to take them.
   const car = S.bots.find((v) => !v.dead && v.owner === ME && BOTS[v.type].troop && !v.inside && dist2(v.x, v.y, wx, wy) < 0.8);
-  if (car && UI.sel.some((id) => { const v = getE(id); return v && isArmy(v); })) {
+  if (car && rest.some((id) => { const v = getE(id); return v && isArmy(v); })) {
     const cx = car.x, cy = car.y;
-    act('command', [UI.sel.slice(), { carrier: car.id }], (r) => {
+    act('command', [rest.slice(), { carrier: car.id }], (r) => {
       if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Troop Carrier is gone.', 'warn'); return; }
       sfx('order'); addFx('ring', cx, cy, { color: '#7dffa0' });
       toast(`${r.n} climbing aboard the Troop Carrier: open its panel and right-click where to take them.`, 'info');
@@ -3612,7 +3635,7 @@ function onMapCommand(i, j, wx, wy, done) {
   const ferry = S.bots.find((v) => !v.dead && v.owner === ME && BOTS[v.type].ferry && !v.inside && dist2(v.x, v.y, wx, wy) < 0.9);
   if (ferry) {
     const fx = ferry.x, fy = ferry.y;
-    act('command', [UI.sel.slice(), { ferry: ferry.id }], (r) => {
+    act('command', [rest.slice(), { ferry: ferry.id }], (r) => {
       if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Ferry is gone.', 'warn'); return; }
       sfx('order'); addFx('ring', fx, fy, { color: '#7dffa0' });
       toast(`${r.n} warbot${r.n === 1 ? '' : 's'} heading for the Ferry: they board once they're beside it.`, 'info');
@@ -3632,7 +3655,7 @@ function onMapCommand(i, j, wx, wy, done) {
   if (INPUT.shift && !onTouch()) spec.queue = 1; // (Shift+right-click: added to the warbots' order queues: orderQueue)
   const theirs = !!b && foes(b.owner, ME), mine = !!b && b.owner === ME, bName = b ? BDEFS[b.type].name : '', foeName = foe ? BOTS[foe.type].name : '';
   const rx = (b ? b.x : i) + 0.5, ry = (b ? b.y : j) + 0.5;
-  act('command', [UI.sel.slice(), spec], (r) => {
+  act('command', [rest.slice(), spec], (r) => {
     const where = `${onTouch() ? 'Tap' : 'Right-click'} open ground, a rival building or one of your garrisons.`;
     if (!r || r.why) { sfx('error'); toast((r && r.why) || where, 'warn'); return; }
     if (r.kind === 'craft') { // (spacecraft: spaceCommand)
@@ -7288,7 +7311,7 @@ function onMapTap(i, j, wx, wy) {
     else if (s.kind === 'bld') openBuildingSheet(s.e);
     else if (s.kind === 'town') townSheet(s.e);
     else {
-      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].siege || BOTS[bot.type].craft);
+      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].siege || BOTS[bot.type].craft || (BOTS[bot.type].grader && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND)
       if (mine && !INPUT.mouse) { closeSheet(); touchSelect(bot); return; } // (a finger selects it: its panel is behind Info on the selection bar)
       if (mine) selectBots([bot.id], INPUT.shift);
       openBotSheet(bot);
@@ -10373,6 +10396,7 @@ function botActivity(u) {
     const who = u.shyOf === 'wild' ? 'the Murmur' : 'enemy warbots';
     return t && t.type === 'home' ? `Keeping clear of ${who}: taking cover in storage` : `Keeping clear of ${who}: waiting for them to go`;
   }
+  if (BOTS[u.type].grader) { const g = graderActivity(u, nm); if (g) return g; } // (where it rests, and your orders: GRADER_HAND)
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
   if (t && t.type === 'refuel') return 'Going to fill up with Fuel';
   if (t && t.type === 'staff' && (t.phase === 'toCharge' || t.phase === 'charging')) return t.phase === 'charging' ? 'Recharging its battery' : 'Going to recharge its battery';
@@ -10400,6 +10424,24 @@ function botActivity(u) {
     return `Working at the ${nm(t.bld)}`;
   }
   return 'Busy';
+}
+
+/**
+ * What a Grader is doing, in the terms of your orders (GRADER_HAND): which building it rests or charges in, the spot
+ * you sent it to, the site you gave it. '' for the usual words (botActivity).
+ */
+function graderActivity(u, nm) {
+  const t = u.task, job = u.gJob ? getE(u.gJob) : null, jobName = job ? (job.tf ? 'Earthworks' : 'Ramp') : '';
+  const charging = (t && t.type === 'charge') || (!t && u.inside && insideCharger(u) && (u.bat ?? 100) < 99);
+  const after = job ? `, then to the ${jobName} site you gave it` : u.gPost ? ', then back to the spot you gave it' : '';
+  if (charging) return u.inside ? `Recharging in the ${nm(u.inside)}${after}` : `Going to recharge its battery${after}`;
+  if (t && t.type === 'gpark') return 'Driving to the spot you gave it';
+  if (t && t.type === 'build' && job && t.site === job.id) return `${t.phase === 'go' ? 'Driving to' : 'Working'} the ${jobName} site you gave it`;
+  if (!t && u.gPost) return u.inside ? `In the ${nm(u.inside)}: going back to the spot you gave it` : 'Waiting where you sent it: no jobs till you give it one or press Back to automatic';
+  if (!t && job) return (job.tf ? tfReady(job) : siteReady(job)) ? `Setting off for the ${jobName} site you gave it` : `Waiting for the goods for the ${jobName} site you gave it${u.inside ? ` (in the ${nm(u.inside)})` : ''}`;
+  if (!t && u.inside) return `Resting in the ${nm(u.inside)}`;
+  if (t && t.type === 'home') return `Heading to rest in the ${nm(t.bld)}`;
+  return '';
 }
 
 /**
@@ -10706,6 +10748,9 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Streamliner</div><p class="hint" id="sh-tstream-hint"></p><button class="btn big" id="sh-tstream">Refit as Streamliner</button><p class="hint err tr-why" id="sh-tstream-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Long Train</div><p class="hint" id="sh-tlong-hint"></p><button class="btn big" id="sh-tlong">Refit as Long Train</button><p class="hint err tr-why" id="sh-tlong-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label" id="sh-toff-label">Remove</div><p class="hint" id="sh-toff-hint"></p><div class="actions"><button class="btn" id="sh-toff-stream" hidden></button><button class="btn" id="sh-toff-long" hidden></button><button class="btn" id="sh-toff-armor" hidden></button><button class="btn" id="sh-toff-troop" hidden></button><button class="btn" id="sh-toff-tank" hidden></button><button class="btn" id="sh-toff-layer" hidden></button></div><p class="hint err tr-why" id="sh-toff-why" hidden></p>' : ''}
+    ${u.owner === ME && BOTS[u.type].grader ? `<div class="section-label">Orders</div><div class="kv"><span>Mode</span><span id="sh-gmode"></span></div>
+      <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
+      <p class="hint">Graders work on their own. To take one in hand, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and no job takes it. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it goes and works that one, and when it's done it's back on the automatic pick. It still goes to charge when it must, then back. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <button class="btn" id="sh-tcwk">Take Workers aboard</button>
@@ -10716,6 +10761,12 @@ function openBotSheet(u) {
       <p class="hint">It stays where you put it (beside the Foundry when it's new). <b>Fire at will</b>: it shells any enemy building that comes in reach of that spot, without moving. <b>Hold fire</b>: it fires only when you tell it to. After reloading it goes back to its target, or to its spot. With a mouse, select it and right-click a rival building to bombard it, or open ground to move it there.</p>` : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
+  if ($('sh-gsel')) $('sh-gsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Grader selected: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job.', 'info'); refreshSheet(); };
+  if ($('sh-gnext')) $('sh-gnext').onclick = () => nextGrader();
+  if ($('sh-gauto')) $('sh-gauto').onclick = () => act('grader', [[u.id], { auto: 1 }], (r) => {
+    if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Grader is gone.', 'warn'); return; }
+    sfx('order'); toast('The Grader is back on the automatic pick: it takes Earthworks and Ramp jobs itself.', 'info'); refreshSheet(); refreshSelection();
+  });
   for (const [id, k] of [['sh-ttroop', 'troop'], ['sh-ttank', 'tank'], ['sh-tlayer', 'layer']]) if ($(id)) $(id).onclick = () => act('trainCar', [u.id, k], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(`${CAR_NAME[k]} paid for: the train finishes its run, stops at a Rail Station and the yard couples it on.`, 'info'); }
     refreshSheet();
@@ -11614,7 +11665,13 @@ function refreshPopSheet() {
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
-  const el = $('sh-pop'), html = rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
+  // Your Graders one by one, where each is (the building one rests in) and what it's at, with Show (GRADER_HAND).
+  const grs = myGraders();
+  const graders = grs.length ? '<div class="section-label">Your Graders</div>' + grs.slice(0, 12).map((u, k) =>
+    `<div class="kv pop-row"><span>Grader ${k + 1}${u.gPost || u.gJob ? ' <span class="muted">(your orders)</span>' : ''}</span><span>${esc(botActivity(u))} <button class="btn small ghost" data-gr="${u.id}">Show</button></span></div>`).join('') +
+    (grs.length > 12 ? `<p class="hint">and ${grs.length - 12} more: Shift+J goes through them all.</p>` : '') +
+    '<p class="hint">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
+  const el = $('sh-pop'), html = rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + graders + wv + wb;
   if (el.dataset.html === html) return;
   el.dataset.html = html;
   el.innerHTML = html;
@@ -11628,6 +11685,7 @@ function refreshPopSheet() {
     refreshPopSheet();
   });
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
+  for (const btn of $('sh-pop').querySelectorAll('[data-gr]')) btn.onclick = () => nextGrader(+btn.dataset.gr);
 }
 
 const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
@@ -11670,6 +11728,31 @@ function showWarbots(k) {
   toast(`${WARBOT_PLACES.find((p) => p[0] === k)[1]}: warbot ${i + 1} of ${list.length}. Tap Show again in Your robots for the next.`, 'info');
 }
 
+/** Your Graders, in a steady order (by id). */
+function myGraders() { return S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].grader).sort((a, b) => a.id - b.id); }
+
+/**
+ * Find a Grader (Shift+J, Next Grader on its panel, Show in Your robots; GRADER_HAND): the camera goes to it (to the
+ * building, for one resting inside), it's selected for right-click orders and its panel opens. `id`: that one; else the
+ * next after the last one shown.
+ */
+function nextGrader(id) {
+  if (!UI.inGame || uiFrozen()) return false;
+  const list = myGraders();
+  if (!list.length) { sfx('error'); toast('You have no Graders: order one at the Bot Foundry.', 'info'); return true; }
+  let k = id ? list.findIndex((u) => u.id === id) : -1;
+  if (k < 0) { const last = list.findIndex((u) => u.id === UI.grLast); k = (last + 1) % list.length; }
+  const u = list[k], inB = u.inside ? getE(u.inside) : null;
+  UI.grLast = u.id;
+  sfx('click');
+  if (inB) centerOn(inB.x + 0.5, inB.y + 0.5); else centerOn(u.x, u.y);
+  closeSheet();
+  if (INPUT.mouse !== false) selectBots([u.id], false);
+  openBotSheet(u);
+  toast(`Grader ${k + 1} of ${list.length}${inB ? `, resting in the ${BDEFS[inB.type].name}` : ''}: right-click ground to send it there, or a site of yours to put it on that job. Shift+J for the next.`, 'info');
+  return true;
+}
+
 function refreshSheet() {
   if (!UI.sheetKind) return;
   if (UI.sheetKind === 'build') { refreshBuildMenu(); return; }
@@ -11693,7 +11776,7 @@ function refreshSheet() {
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
     const u = getE(UI.sheetFor);
-    if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop)) { closeSheet(); return; } // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
+    if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop && !BOTS[u.type].grader)) { closeSheet(); return; } // (a Grader resting in a building keeps its panel: GRADER_HAND) // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
     followButton(u);
     refreshBombButton(u);
@@ -11730,6 +11813,12 @@ function refreshSheet() {
     if ($('sh-toff-label')) refreshTrainStrip(u);
     if ($('sh-scorch')) refreshScorchButton(u);
     if ($('sh-recycle')) refreshRecycle(u);
+    if ($('sh-gauto')) { // (a Grader: your orders, GRADER_HAND)
+      const hand = !!(u.gPost || u.gJob), mode = hand ? (u.gJob ? 'On the site you gave it, then back to automatic' : 'Waiting on the spot you gave it') : 'Automatic: it picks its own Earthworks and Ramp jobs';
+      $('sh-gauto').hidden = !hand;
+      $('sh-gsel').hidden = UI.sel.includes(u.id);
+      if ($('sh-gmode').textContent !== mode) $('sh-gmode').textContent = mode;
+    }
   } else if (UI.sheetKind === 'move') {
     const t = UI.sheetFor, i = t % S.W, j = (t / S.W) | 0;
     const avail = refreshMoveStepper(i, j);

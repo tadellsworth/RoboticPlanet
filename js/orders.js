@@ -627,6 +627,14 @@ const ORDERS = {
   scorch(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderScorch(p, ownIds(p, ids), i, j); },
   bombard(p, ids, tid) { const t = liveB(tid); return t ? orderBombard(p, ownIds(p, ids), t) : 0; },
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
+  /**
+   * Graders by hand (GRADER_HAND): spec { i, j } drive there and wait; { site } work that Earthworks or Ramp site;
+   * { auto: 1 } back to the automatic pick. { n, kind, why }.
+   */
+  grader(p, ids, spec) {
+    const s = spec && typeof spec === 'object' ? spec : {};
+    return orderGrader(p, ownIds(p, ids), s.auto ? { auto: 1 } : s.site ? { site: s.site | 0 } : { i: s.i | 0, j: s.j | 0 });
+  },
   stance(p, uid, hold) {
     const u = ownU(p, uid, 'siege'); if (!u) return;
     u.stance = hold ? 'hold' : undefined;

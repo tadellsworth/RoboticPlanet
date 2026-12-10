@@ -4702,7 +4702,9 @@ function updateWorker(u, dt) {
     if (u.shyUntil > S.time && !u.inside && gunShy(u)) { u.idleT = 0; u.vel = 0; } // giving way to enemy warbots, with no cover to make for: it waits here (see foeSweep)
     else if (u.carry) { if (!(u.stashAt > S.time)) stashCarry(u); }
     else if (wantsRepair(u) && S.tick % 30 === u.id % 30 && goRepair(u)) { /* off to be fixed */ }
-    else if ((u.bat ?? 100) < BATTERY.low && !insideCharger(u)) { if (!goCharge(u) && !u.inside) goHome(u); }
+    else if ((u.bat ?? 100) < BATTERY.low && !insideCharger(u)) { if (!goCharge(u) && !u.inside && !u.gPost && !u.gJob) goHome(u); }
+    else if (u.gPost && !(insideCharger(u) && (u.bat ?? 100) < 99)) graderToPost(u); // (a Grader posted by hand: GRADER_HAND)
+    else if (u.gJob && !insideCharger(u)) u.idleT = 0; // (a Grader with a job by hand waits for it where it is: graderHandJob)
     else if (!insideCharger(u)) {
       // Waiting for work: top up the battery if it's below 70%, otherwise rest in storage.
       u.idleT += dt;
@@ -4716,6 +4718,7 @@ function updateWorker(u, dt) {
     }
   } else if (t.type === 'cover') {
     if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; } // out of their reach: it waits here (see foeSweep)
+  } else if (t.type === 'gpark') { doGraderPark(u, t, dt); // (a Grader sent there by hand: GRADER_HAND)
   } else if (t.type === 'home') {
     const h = getE(t.bld);
     if (!h || h.owner !== u.owner) { u.task = null; u.path = null; }
@@ -5556,10 +5559,11 @@ function tfApproach(u, b) {
  */
 const GRADER_RAMP = 24;
 function graderDispatch(p) {
+  for (const u of S.bots) if (u.gJob && !u.dead && u.owner === p) graderHandJob(u); // (a job given by hand: GRADER_HAND)
   let sites = null;
   const P = S.players[p];
   for (const u of S.bots) {
-    if (u.dead || u.owner !== p || !BOTS[u.type].grader || recycling(u)) continue;
+    if (u.dead || u.owner !== p || !BOTS[u.type].grader || recycling(u) || u.gPost || u.gJob) continue; // (one under your orders: GRADER_HAND)
     const bat = u.bat ?? 100, full = isIdleWorker(u);
     if (!full && !(bat >= BATTERY.critical && !u.inside && isIdleWorker(u, false, true) && canTopUp(u))) continue;
     if (!sites) {
@@ -5608,6 +5612,120 @@ function graderBack(u, b) {
 function graderWork(u, s) {
   u.face = datan2(s.y + 0.5 - u.y, s.x + 0.5 - u.x);
   if (S.tick % 40 === u.id % 40) addFx('dustcloud', s.x + 0.5, s.y + 0.5, { r: 0.6 });
+}
+
+/*
+ * Graders by hand (GRADER_HAND; the owner's ask, Dec 10 2026: "find a grader when resting and move him around or put
+ * him on a job, like a warbot"). A Grader can be selected (a click, Shift+J, Your robots) and given orders
+ * (ORDERS.grader, orderGrader):
+ *  - u.gPost {i, j}: right-click on ground. It drives there (task 'gpark') and waits, and the automatic pick
+ *    (graderDispatch) leaves it be. Low on charge it goes to charge as any robot does, and drives back to its spot after.
+ *  - u.gJob (a site id): right-click on one of your unbuilt Earthworks or Ramp sites. It goes and works that site
+ *    (graderHandJob, each dispatch), taking over from an automatic Grader on it; when the site is done (or gone) it is
+ *    back on the automatic pick. It sets off only with the charge to get there and back to a Fuel Station (else it
+ *    charges first), goes to charge mid-job when it must (task.back, as the automatic ones do), and comes back to it.
+ *    One too far to get there and back even on a full charge gives the job up (a message says so).
+ * Back to automatic on its panel (spec.auto) drops both.
+ */
+/** Player `owner`'s Graders among `ids` (not on their way to be recycled). */
+function graderUs(owner, ids) { return (Array.isArray(ids) ? ids : []).map(getE).filter((u) => u && !u.dead && u.owner === owner && BOTS[u.type] && BOTS[u.type].grader && S.bots.includes(u) && !recycling(u)); }
+/** Can `owner`'s Graders be put to work on site b by hand: its own unbuilt Earthworks or Ramp site? */
+function graderSite(owner, b) { return !!b && !b.dead && b.owner === owner && !b.built && !!BDEFS[b.type] && S.buildings.includes(b) && (!!b.tf || !!BDEFS[b.type].ramp); }
+/** Grader u is off its hand orders: its job (and the site's claim on it) and its spot. */
+function graderOff(u) {
+  if (u.task && (u.task.type === 'gpark' || (u.task.type === 'build' && u.task.site === u.gJob))) cancelTask(u);
+  if (u.task && u.task.type === 'gpark') { u.task = null; u.path = null; }
+  delete u.gPost; delete u.gJob;
+}
+/**
+ * Orders for player `owner`'s Graders `ids` (ORDERS.grader): spec { i, j } drive there and wait; { site } work that
+ * site (the nearest of them takes it); { auto: 1 } back to the automatic pick. { n, kind, why }.
+ */
+function orderGrader(owner, ids, spec) {
+  const us = graderUs(owner, ids), s = spec || {};
+  if (!us.length) return { n: 0, why: 'No Grader of yours is selected.' };
+  if (s.auto) {
+    for (const u of us) graderOff(u);
+    return { n: us.length, kind: 'auto' };
+  }
+  if (s.site) {
+    const b = getE(s.site);
+    if (!graderSite(owner, b)) return { n: 0, why: 'Right-click one of your unbuilt Earthworks or Ramp sites.' };
+    const near = us.slice().sort((a, c) => dist2(a.x, a.y, b.x + 0.5, b.y + 0.5) - dist2(c.x, c.y, b.x + 0.5, b.y + 0.5) || a.id - c.id)[0];
+    const other = S.bots.find((v) => v !== near && !v.dead && v.owner === owner && v.gJob === b.id);
+    if (other) graderOff(other); // (one Grader to a site: the one sent last)
+    graderOff(near);
+    if (near.task && near.task.type === 'build') cancelTask(near); // (off the job the automatic pick gave it)
+    if (near.task && near.task.type === 'home') { near.task = null; near.path = null; }
+    near.gJob = b.id;
+    graderHandJob(near);
+    if (!near.gJob) return { n: 0, why: 'That Grader can\'t take it: no way there, or too far to get back to a Fuel Station on a charge.' };
+    graderTaught(owner);
+    return { n: 1, kind: 'job', ready: b.tf ? tfReady(b) : siteReady(b) };
+  }
+  const i = s.i, j = s.j;
+  if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j) || !walkable(tIdx(i, j))) return { n: 0, why: 'A Grader can\'t drive there: pick open ground.' };
+  let n = 0;
+  for (const u of us) {
+    graderOff(u);
+    cancelTask(u);
+    u.task = null; u.path = null;
+    u.failGoal = -1; u.failUntil = 0;
+    if (!goTo(u, i, j)) continue;
+    exitBuilding(u);
+    u.gPost = { i, j };
+    u.task = { type: 'gpark', i, j };
+    n++;
+  }
+  if (n) graderTaught(owner);
+  return n ? { n, kind: 'park', left: us.length - n } : { n: 0, why: 'No way there for the selected Grader' + (us.length > 1 ? 's.' : '.') };
+}
+/** A Grader sent by hand (the Cut and Fill mission's last goal: P.stats.grHand). */
+function graderTaught(owner) { const P = S.players[owner]; if (P && P.stats) P.stats.grHand = (P.stats.grHand || 0) + 1; }
+/** Grader u, idle and posted by hand (u.gPost): back to its spot if it has been away (charging, taking cover). */
+function graderToPost(u) {
+  const P = u.gPost;
+  u.idleT = 0;
+  if (!u.inside && dist2(u.x, u.y, P.i + 0.5, P.j + 0.5) < 1.2) { u.vel = 0; return; }
+  if (S.tick % 30 !== u.id % 30) return;
+  if (goTo(u, P.i, P.j)) u.task = { type: 'gpark', i: P.i, j: P.j };
+}
+/** Grader u driving to its spot (task 'gpark'): there, it waits (no job comes to it: graderDispatch). */
+function doGraderPark(u, t, dt) {
+  if (mustRecharge(u)) { u.task = null; u.path = null; goCharge(u); return; }
+  if (!u.path || moveAlong(u, dt)) { u.task = null; u.path = null; u.vel = 0; }
+}
+/** Grader u's job given by hand (u.gJob): set off for it when it can, or let it go back to the automatic pick when it's done. */
+function graderHandJob(u) {
+  const b = getE(u.gJob);
+  if (!graderSite(u.owner, b)) { delete u.gJob; return; } // (done, or gone: back on the automatic pick)
+  const t = u.task;
+  if (t && t.type === 'build' && t.site === b.id) return; // (at it, or on its way)
+  if ((t && t.type !== 'home') || recycling(u) || !isIdleWorker(u, false, true)) return; // (charging, taking cover...: after)
+  if (!(b.tf ? tfReady(b) : siteReady(b))) return; // (waits for its goods)
+  const bat = u.bat ?? 100;
+  if (bat < BATTERY.low && canTopUp(u)) return; // (it goes to charge first: updateWorker)
+  // Another Grader (or a Worker, on a Ramp) on it: this one takes over, unless that one was sent there by hand too.
+  if (b.builder && b.builder !== u.id) {
+    const o = getE(b.builder);
+    if (o && !o.dead && o.task && o.task.type === 'build' && o.task.site === b.id) { if (o.gJob === b.id) return; cancelTask(o); }
+    b.builder = 0;
+  }
+  assignBuild(u, b);
+  if (!(u.task && u.task.type === 'build')) {
+    delete u.gJob;
+    postMsg(u.owner, `Your Grader can't get to that ${b.tf ? 'Earthworks' : 'Ramp'} site: it's back on the automatic pick.`, b.x, b.y, 'warn');
+    return;
+  }
+  const steps = u.path ? u.path.length - (u.pi || 0) : 0, back = graderBack(u, b), go = graderNeed(u, steps, 0);
+  if (bat - BATTERY.critical >= go + back + 2 || !canTopUp(u)) { u.task.back = Math.min(100, Math.ceil(back)); return; }
+  cancelTask(u); b.builder = 0;
+  if (bat >= 90) { // (too far to get there and back even on a full charge)
+    delete u.gJob;
+    postMsg(u.owner, 'That site is too far for your Grader to get to and back to a Fuel Station on a charge: build a Fuel Station nearer it. The Grader is back on the automatic pick.', b.x, b.y, 'warn');
+    return;
+  }
+  if (!insideCharger(u)) goCharge(u); // (it charges first, then sets off)
 }
 
 /**
@@ -10148,7 +10266,7 @@ function gatherShy(b, node, foe) {
 function shyNode(b, t) { if (b.shyNodes) for (const e of b.shyNodes) if (e[0] === t && e[1] > S.time) return true; return false; }
 /** How long building b waits before another carrier is sent after its last turn-back from the Murmur (s). */
 function shyRoadWait(n) { return Math.min(SHY_ROAD.max, SHY_ROAD.wait * 2 ** Math.max(0, n - 1)); }
-const SAFE_FREE = new Set(['flee', 'cover', 'drive', 'park', 'board', 'dock', 'recycle']); // (running for cover, or sent by hand)
+const SAFE_FREE = new Set(['flee', 'cover', 'drive', 'park', 'gpark', 'board', 'dock', 'recycle']); // (running for cover, or sent by hand)
 
 /*
  * Goods carriers never drive into enemy guns (the owner, Nov 23 2026: on Volcano the rival joined its road to the far
@@ -12909,9 +13027,9 @@ function followRallies() {
 function orderable(owner, ids) {
   return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && isArmy(u));
 }
-/** Selected units: warbots and Howitzers. */
+/** Selected units: warbots, Howitzers, spacecraft and Graders (GRADER_HAND). */
 function selectable(owner, ids) {
-  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].siege || BOTS[u.type].craft)); // (and spacecraft: spaceCommand)
+  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].siege || BOTS[u.type].craft || BOTS[u.type].grader)); // (and spacecraft: spaceCommand; Graders: orderGrader)
 }
 /** Selected Howitzers sent to (i, j): they drive there and wait (firing at anything that comes in reach). */
 function orderPark(owner, ids, i, j) {
@@ -27428,6 +27546,7 @@ function hashState() {
     if (u.tcr) { int(-84); int(u.tcr); } // (a Worker on a Troop Carrier's ride)
     if (u.rode !== undefined) num(u.rode);
     if (u.base) int(u.base); // (based at a Depot: crewDepots)
+    if (u.gPost || u.gJob || u.task?.type === 'gpark') { int(-71); int(u.gPost ? u.gPost.i : -1); int(u.gPost ? u.gPost.j : -1); int(u.gJob || 0); int(u.task?.type === 'gpark' ? u.task.i : -1); int(u.task?.type === 'gpark' ? u.task.j : -1); } // (a Grader under your orders: GRADER_HAND)
     if (u.bx || u.task?.hT !== undefined || u.task?.box) { int(-85); int(u.bx || 0); num(u.task?.hT); str(u.task?.hAt); int(u.task?.box || 0); } // (containers: boxes aboard, loading or unloading: CONTAINER)
     if (u.ferryWait && u.ferryWait.car) int(u.ferryWait.ferry); // (aboard a Troop Carrier)
     if (u.cars || u.carOrder || u.trr || u.task?.type === 'pass') { int(-88); int(u.cars?.troop ? 1 : 0); int(u.cars?.tank ? 1 : 0); str(u.carOrder?.k); num(u.carOrder?.t); int(u.trr || 0); int(u.task?.type === 'pass' ? u.task.ride : 0); for (const id of u.aboard || []) int(id); } // (train cars, a Troop Car's riders: TRAIN_CARS)
