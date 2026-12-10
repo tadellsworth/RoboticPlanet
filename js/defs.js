@@ -3044,6 +3044,20 @@ const TECHS = {
   nanites: { name: 'Nanite Repair', desc: 'Bots and buildings slowly mend themselves once nothing has hit them for a while.', cost: { chip: 4, crystal: 8, alloy: 4 }, time: 100 },
 };
 const TECH_ORDER = ['cargo', 'cells', 'paving', 'sentry', 'motors', 'tools', 'nanites'];
+/*
+ * The Upgrades game setting (S.settings.upgrades; Custom Game, Observer, the multiplayer lobby): 'off' has no Research
+ * Lab, 'lab' has it (for every colony, the computer's too: aiResearch). Colony starts on Lab only and Versus on Off, as
+ * before the setting; a save from before it has none and reads as that (labOn). Missions keep their own `lab` flag.
+ * ('full', with the Refit Works and unit tiers, is phase 2 of docs/upgrades-plan.md.)
+ */
+const UPGRADE_LEVELS = ['off', 'lab'];
+const UPGRADE_NAMES = { off: 'Off', lab: 'Lab only' };
+const UPGRADE_INFO = {
+  off: 'Upgrades: Off. No Research Lab: every colony plays with its robots and buildings as they come.',
+  lab: 'Upgrades: Lab only. A Research Lab (Make tab) researches colony-wide upgrades: Cargo Racks, Turbo Motors, Power Tools and more. The computer rivals research too.',
+};
+/** The Upgrades setting a game of this mode starts on unless picked otherwise. */
+function upgradesDefault(mode) { return mode === 'colony' ? 'lab' : 'off'; }
 
 /** Starting goods in each Command Base. */
 /*

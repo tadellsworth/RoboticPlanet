@@ -27304,7 +27304,7 @@ function hashState() {
   const num = (v) => { if (typeof v !== 'number') { int(v === undefined ? -7 : v === null ? -8 : v === true ? -9 : v === false ? -10 : -11); return; } _hv[0] = v; int(_hu[0]); int(_hu[1]); };
   const str = (s) => { if (!s) { int(-3); return; } for (let i = 0; i < s.length; i++) int(s.charCodeAt(i)); int(-4); };
   const obj = (o) => { if (!o) { int(-5); return; } for (const k in o) { str(k); num(o[k]); } int(-6); };
-  int(S.tick); num(S.time); int(S.nextId); int(S.winner); str(S.difficulty); str(S.diffLow); num(S.settings?.size);
+  int(S.tick); num(S.time); int(S.nextId); int(S.winner); str(S.difficulty); str(S.diffLow); num(S.settings?.size); str(S.settings?.upgrades);
   if (S.settings?.biome2) { str(S.settings.biome2); num(S.settings.biomeBoundary); }
   if (S.mission?.id === 'arterial') { int(S.mission.arterialDepot); int(S.mission.arterialRuns); }
   for (const u of S.bots) {

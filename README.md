@@ -5041,10 +5041,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     and no exit or nest strikes meanwhile; the flag comes down when it's gone. Saved: the task, `u.riders`, a crater exit's `b.crater`, `S.mur.hw`,
     `craters`, `cracks`, `husks` (checkSave; hashState). Mission: First Contact's *The Harrow*. Tests:
     `lh/harrow-test.js` (the kit).
-- **Research** (Colony; `TECHS` in `js/defs.js`, `startResearch`/`updateLab` in `js/sim.js`): a Research Lab (staffed)
+- **Research** (`TECHS` in `js/defs.js`, `startResearch`/`updateLab` in `js/sim.js`): a Research Lab (staffed)
   researches one upgrade at a time, cost paid on start (Cancel refunds), progress `dt × mult` per staffed Lab. Upgrades:
-  Cargo Racks (`botCarry`), Long-life Cells (`drainMul`, and chargers 50% faster; the old Fast Charging upgrade is folded into it), Rapid Paving, Sentry Optics (`turretRange`,
-  `shotsPer`), Turbo Motors (`speedMul`), Power Tools (`mult` × 1.15), Nanite Repair (`naniteRepair`).
+  Cargo Racks (`botCarry`: Haulers +1, trucks and Tankers +2, Road Trains +6, Freight Trains +8, ships and Maglev Pods +1), Long-life Cells (`drainMul`, and chargers 50% faster; the old Fast Charging upgrade is folded into it), Rapid Paving, Sentry Optics (`turretRange`,
+  `shotsPer`), Turbo Motors (`speedMul`: ground and rail bots; ships and aircraft move on their own speeds), Power Tools (`mult` × 1.15), Nanite Repair (`naniteRepair`).
+  Research under way (`P.research`: key and progress) is in hashState and checked by checkSave.
+  **The Upgrades setting** (`UPGRADE_LEVELS` in `js/defs.js`; `opts.upgrades` → `S.settings.upgrades`): `'off'` or `'lab'`
+  (`'full'`, the Refit Works, is phase 2 of `docs/upgrades-plan.md`). `labOn()` reads it; a mission's own `lab` flag
+  wins; a save without it reads as before (Colony on, Versus off). Custom Game keeps one per mode (`UI.menu.upgrades`
+  `{versus, colony}`: `menuUpgrades`), Observer its own (`WATCH.setup.upgrades`, default Off), multiplayer sends the
+  host's (`mpSettings` → `mpGameOpts`).
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two

@@ -3807,7 +3807,13 @@ function nukeOn() { return !!(S && S.settings && S.settings.nuke) && (!S.mission
 function warOn() { return !!S && (S.mode !== 'colony' || !S.mission || !!S.mission.war); }
 
 /** Is the Research Lab available? In Colony free play, and in a Colony mission that teaches it. */
-function labOn() { return !!S && S.mode === 'colony' && (!S.mission || !!S.mission.lab); }
+/** Is the Research Lab in this game? A mission's own `lab` flag; otherwise the Upgrades setting (none in an older save: Colony's on, Versus's off). */
+function labOn() {
+  if (!S) return false;
+  if (S.mission) return S.mode === 'colony' && !!S.mission.lab;
+  const u = S.settings && S.settings.upgrades;
+  return u ? u !== 'off' : S.mode === 'colony';
+}
 
 /** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
 function gatherTypes(type) {
@@ -3897,6 +3903,7 @@ function newGame(opts) {
   settings.size = shapeSize(settings.shape, mapSizeForPlayers(settings.size, settings.players)); // (Long Haul: Seas: Large or bigger)
   settings.nuke = !!opts.nuke;
   settings.mega = opts.mega !== false; // Megastructures (on unless the setup turned them off: megaOn)
+  settings.upgrades = UPGRADE_LEVELS.includes(opts.upgrades) ? opts.upgrades : upgradesDefault(mode); // (the Upgrades setting: labOn)
   if (opts.greenWin && opts.mode === 'colony' && !opts.mission) settings.greenWin = true; // (Terraforming stage 5: the Colony goal Made ready, GREEN.goal; set only when on, so older games and saves read as before)
   // The Great Uplink win (off unless the setup turned it on: gupWinOn), alongside any Victory. Not in Colony or the Hollow.
   if (opts.upWin && mode === 'versus' && !SHAPE_PRESETS[settings.shape].hollow && !SHAPE_PRESETS[settings.shape].caves) settings.upWin = true;
@@ -5229,7 +5236,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   } else if (S.res[t] && !(S.res[t] === R_OIL && (S.road[t] || planBy(t, owner)))) return { ok: false, reason: 'Clear the resources here first.' }; // (oil under a road stays underground: the road rules below decide)
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
-  if (def.colony && !labOn()) return { ok: false, reason: 'Only in Colony free play.' };
+  if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
   // A Ramp can go under track (to carry it up a level), and a Gate across it (your trains run through, as on a road).
   if (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner))) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
   if (def.port && !navalOk()) return { ok: false, reason: hollowOn() ? 'No ships in the Hollow: its black lakes are far too small for a Port.' : 'Ports are for naval maps (Islands and Lakes), and the lake a Reservoir has filled.' };
@@ -7577,6 +7584,7 @@ function checkSave(o) {
       const max = SIZE_PRESETS[PLANETARY_SIZE];
       if (st.players > 2 || o.W * o.H > max.w * max.h) bad();
     }
+    if (st.upgrades != null && !UPGRADE_LEVELS.includes(st.upgrades)) bad();
     if (st.biome2 != null && !secondBiomeAllowed(st.biome2, st.biome, st.size, st.shape)) bad();
     if (st.biomeBoundary != null && (!st.biome2 || !Number.isFinite(st.biomeBoundary) || Math.abs(st.biomeBoundary) > 1)) bad();
     if (!obj(st) || (st.biome != null && !ownKey(BIOMES, st.biome)) || (st.shape != null && !(Number.isInteger(st.shape) && st.shape >= 0 && st.shape < SHAPE_PRESETS.length))) bad();

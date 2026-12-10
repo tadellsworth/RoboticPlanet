@@ -61,7 +61,7 @@ const WATCH_DIFF_INFO = {
 /**
  * The last setup, kept on this device (WATCH_KEY): { shape, shapeRnd, n (colonies), teams, docs (four doctrine keys or
  * 'random'), murmur ('off', 'quiet' or 'active'), diff (DIFFICULTY, every colony's), victory (VICTORY), size, rough,
- * rich, biome (BIOME_ORDER index), biomeRnd, nuke, mega (Megastructures), upwin (the Great Uplink win), events, mods (WATCH_MODS), seed (a saved planet's, or null: a new
+ * rich, biome (BIOME_ORDER index), biomeRnd, nuke, mega (Megastructures), upwin (the Great Uplink win), events, upgrades ('off' or 'lab': UPGRADE_LEVELS), mods (WATCH_MODS), seed (a saved planet's, or null: a new
  * planet each game) }. What a setup from an earlier build lacks is as Observer mode always had it: Normal, the usual
  * size, terrain and resources, the Nuclear race on, no planetary events, Capture, a random biome, the Murmur active.
  */
@@ -81,6 +81,7 @@ function watchSetup() {
     size: idx(w.size, SIZE_PRESETS.length, DEFAULT_SIZE.versus), rough: idx(w.rough, TERRAIN_PRESETS.length, DEFAULT_ROUGH), rich: idx(w.rich, RESOURCE_PRESETS.length, DEFAULT_RICH),
     biome: biomeAllowed(BIOME_ORDER[biome], w.shapeRnd ? -1 : shape) ? biome : 0, biome2: BIOME_ORDER.includes(w.biome2) ? w.biome2 : null, biomeRnd: w.biomeRnd === undefined || w.biomeRnd ? 1 : 0,
     nuke: w.nuke === undefined || w.nuke ? 1 : 0, mega: w.mega === undefined || w.mega ? 1 : 0, upwin: w.upwin ? 1 : 0, events: w.events ? 1 : 0,
+    upgrades: UPGRADE_LEVELS.includes(w.upgrades) ? w.upgrades : 'off', // (Versus's own: Off, unless picked otherwise)
     mods: modList(w.mods).filter((k) => WATCH_MODS.includes(k)),
     seed: Number.isInteger(w.seed) && w.seed >= 0 ? w.seed : null,
   };
@@ -126,6 +127,7 @@ function watchSummary(w) {
   if (!w.mega) extra.push('no Megastructures');
   extra.push(watchMurmur(w) === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[watchMurmur(w)]}`);
   if (w.events) extra.push('Planetary events');
+  if (w.upgrades === 'lab') extra.push('Research Lab');
   if (w.mods.length) extra.push('Challenge: ' + w.mods.map((k) => MODS[k].name).join(', '));
   return { main: main.join(' · '), extra: extra.join(' · ') };
 }
@@ -164,6 +166,7 @@ function buildWatch() {
     if (!watchMurmurOk(w())) { WATCH.hover['w-sec-rules'] = $('w-murmur-row'); syncWatchInfo(); sfx('error'); return; }
     w().murmur = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click');
   };
+  for (const b of $('w-upg').children) b.onclick = () => { w().upgrades = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click'); };
   for (const k of ['nuke', 'mega', 'upwin', 'events']) $('w-' + k).onchange = set(() => { w()[k] = $('w-' + k).checked ? 1 : 0; });
   $('w-mods').innerHTML = WATCH_MODS.map((k) => `<label class="tchip" id="w-mod-${k}-row" data-info="${esc(MODS[k].desc)}"><input type="checkbox" id="w-mod-${k}" role="switch"><span>${MODS[k].name}</span></label>`).join('');
   for (const k of WATCH_MODS) $('w-mod-' + k).onchange = set(() => { const l = w().mods.filter((x) => x !== k); w().mods = modList($('w-mod-' + k).checked ? l.concat(k) : l); });
@@ -253,6 +256,7 @@ function syncWatch() {
   $('w-murmur-row').classList.toggle('na', silent);
   $('w-murmur-row').dataset.info = silent ? (!w.shapeRnd && !murmurShape(w.shape) ? `The Murmur: none on ${SHAPE_PRESETS[w.shape].name} (its land has no room for their nests: no tunnels, no raids).` : 'The Murmur: none on Argos, the moon (no nests, no tunnels, no raids).') : MURMUR_INFO[mur];
   for (const b of $('w-murmur').children) { mark(b, b.dataset.v === mur); b.dataset.info = silent ? $('w-murmur-row').dataset.info : MURMUR_INFO[b.dataset.v]; }
+  for (const b of $('w-upg').children) { mark(b, b.dataset.v === w.upgrades); b.dataset.info = UPGRADE_INFO[b.dataset.v]; }
   // Challenge.
   for (const k of WATCH_MODS) { const on = w.mods.includes(k); $('w-mod-' + k).checked = on; $('w-mod-' + k + '-row').classList.toggle('on', on); }
   const sum = watchSummary(w);
@@ -311,7 +315,7 @@ function watchStart(setup) {
   newGame({
     seed: setup.seed ?? randomSeed(), difficulty: DIFFICULTY[setup.diff] ? setup.diff : 'normal', mode: 'versus', size: watchSize(setup, n),
     rough: setup.rough ?? DEFAULT_ROUGH, rich: setup.rich ?? DEFAULT_RICH, shape, players: n, humans: [], styles: docs, style: 'balanced',
-    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), events: !!setup.events, victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
+    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), events: !!setup.events, upgrades: setup.upgrades === 'lab' ? 'lab' : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
     murmur: murmurLevelOk(setup.murmur) ? setup.murmur : 'active', // (the setup screen's The Murmur)
     scars: scarsPref(), // (War scars: the Settings menu's)
     biome2: chosenSecondBiome(setup, watchSize(setup, n)),
