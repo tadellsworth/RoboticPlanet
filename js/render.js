@@ -10722,14 +10722,14 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
     if (def.lance && b && b.lAim && b.lOn && (owner === ME || !foes(owner, ME))) drawLanceLine(ctx, ox, oy, z, b, b.lAim[0], b.lAim[1], false);
     return;
   }
-  const r = def.gather || def.plant ? def.radius + 0.5 : def.burner ? def.burner.radius + 0.5 : def.range ? turretRange({ type, owner: owner || 0 }) : def.missile ? def.missile.range : def.mil ? def.terr : 0;
+  const r = def.gather || def.plant ? def.radius + 0.5 : def.burner ? def.burner.radius + 0.5 : def.range ? turretRange({ type, owner: owner || 0 }) : def.missile ? def.missile.range : def.nukeSilo ? NUKE.range : def.mil ? def.terr : 0; // (a Nuclear Silo: its missile's reach, placed or moved like a Missile Silo)
   if (def.minRange) { // a Mortar Pit's blind zone
     ctx.strokeStyle = 'rgba(255,140,140,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(ox + (x + 0.5) * z, oy + (y + 0.5) * z, def.minRange * z, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
   if (!r) return;
   const cx = ox + (x + 0.5) * z, cy = oy + (y + 0.5) * z;
-  const hostile = def.range || def.missile;
+  const hostile = def.range || def.missile || def.nukeSilo;
   ctx.fillStyle = hostile ? 'rgba(255,90,90,0.08)' : def.burner ? 'rgba(255,196,80,0.1)' : 'rgba(255,255,255,0.09)';
   ctx.strokeStyle = hostile ? 'rgba(255,140,140,0.7)' : def.burner ? 'rgba(255,205,110,0.85)' : 'rgba(255,255,255,0.65)';
   ctx.lineWidth = 2;
