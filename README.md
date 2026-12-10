@@ -1271,6 +1271,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   pickup and drop are both within `HAUL_BASE.reach` = 12 tiles (`baseLets`/`baseReach`, in dispatch's `take` and
   `salvageRun`), waits in its building (`parkingFor`) and charges near it (`findCharger`); the panel warns **No Fuel
   Station near: build one** (`depotCharger(b, HAUL_BASE.reach)`). Test: `tools/rail-forward-test.js` 1.
+  An idle Freight Truck takes a short run (and a factory's output to storage) when no idle Hauler is free for it:
+  `haulerFree` in dispatch counts only Haulers whose base lets them take that run (Dec 10 2026, the owner's game: all
+  six Haulers based out along the line, and the Smelters beside a Command Base full of Ore sat waiting while the idle
+  trucks there left the run to them). Test: `tools/based-haulers-home-test.js`. Haulers ride Airship lines on any run
+  the line shortens (findPath): `tools/hauler-airship-test.js`.
   **Freight Trucks / Tankers based here** (Dec 9 2026, the owner's ask): the same order with a kind,
   `ORDERS.keepHl(id, n, 'truck' | 'tanker')`, sets `b.keepTk` / `b.keepTn` (0 to `HAUL_BASE.vans` = 2; `BASE_KEEP` maps
   a bot type to its field; `checkSave` rejects more; hashed when set, tag -75). `roadBase(u)`: Hauler, Freight Truck or

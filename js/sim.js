@@ -2900,6 +2900,10 @@ function dispatch(p) {
   // Haulers keep to the end of a long line (or the part of the colony) they're working in instead of
   // shuttling empty between the two. Each Hauler about to be free covers one job.
   let finishing = null;
+  // Is an idle Hauler free to take a run from src to dst? One based at a Depot or station farther off isn't (baseLets):
+  // with every Hauler based out along the line, a Smelter beside the Command Base sat for good waiting for Ore the Base
+  // had hundreds of, while the idle Freight Trucks there left the run to Haulers that could never come (Dec 10 2026).
+  const haulerFree = (src, dst) => idle.some((v) => v.type === 'hauler' && baseLets(v, src.x + 0.5, src.y + 0.5) && baseLets(v, dst.x + 0.5, dst.y + 0.5));
   const takeHaul = (src, dst, g) => {
     const u = take(src.x, src.y, 'haul', src, g, dst);
     if (!u || u.type !== 'hauler' || farApart(src, dst) || dist2(u.x, u.y, src.x + 0.5, src.y + 0.5) <= HAUL_FAR * HAUL_FAR) return u;
@@ -3445,7 +3449,7 @@ function dispatch(p) {
           if (!long || !vansOnRoute || starving || !byRoad || isLiquid(r.g)) u = takeHaul(src, r.b, r.g);
         }
         // Every Hauler busy: an idle Freight Truck takes a short run too, if it's a truckload.
-        if (!u && !long && vansOnRoute && !isLiquid(r.g) && bulk >= TRUCK_MIN_LOAD && !idle.some((v) => v.type === 'hauler')) u = take(src.x, src.y, 'truck', src, r.g, r.b);
+        if (!u && !long && vansOnRoute && !isLiquid(r.g) && bulk >= TRUCK_MIN_LOAD && !haulerFree(src, r.b)) u = take(src.x, src.y, 'truck', src, r.g, r.b);
         const hand = !u && !r.keep && starving && (r.g === 'chip' || r.g === 'alloy') && takeFoundrySupply(src, r.b);
         if (hand) u = hand;
         if (!u) continue;
@@ -3506,7 +3510,7 @@ function dispatch(p) {
         } else {
           u = takeHaul(b, store);
           // Every Hauler busy: an idle Freight Truck takes a truckload.
-          if (!u && vans && avail >= TRUCK_MIN_LOAD && !idle.some((v) => v.type === 'hauler') && truckLinked(b, store)) u = take(b.x, b.y, 'truck', b, undefined, store);
+          if (!u && vans && avail >= TRUCK_MIN_LOAD && !haulerFree(b, store) && truckLinked(b, store)) u = take(b.x, b.y, 'truck', b, undefined, store);
         }
         if (u) assignHaul(u, b, store, g, canCarry(u, avail, g));
       }
