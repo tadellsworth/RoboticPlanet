@@ -2622,7 +2622,7 @@ const MISSIONS = [
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='works']" },
       { kind: 'refitted', n: 1, text: 'Refit your Warbots to Mk II', at: 'works',
         count: (P) => (P.refits && P.refits.warbot) || 0,
-        hint: 'Tap the Refit Works → <b>Refit</b> by <b>Warbot → Mk II</b>. Its Worker fits it in 75 s, for every Warbot.',
+        hint: 'Tap the Refit Works → <b>Refit</b> by <b>Warbots → Mk II</b>: a Worker fits it in 75 s, for every Warbot.',
         ui: "#sh-refit button[data-refit='warbot']" },
     ],
   },

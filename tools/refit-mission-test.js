@@ -4,7 +4,8 @@
 //     puts one up there.
 //  2. At Settler, Colonist and Warlord the Works is placed from the starting goods, built, staffed, and the Warbots'
 //     Mk II paid and fitted from what the mission gives: both goals met, and every Warbot has the new health.
-//  3. A save made mid-refit loads with the Works still in the game (S.mission.refit) and the goal still counting.
+//  3. A save made mid-refit loads with the Works still in the game (S.mission.refit) and the goal still counting; one
+//     made before the mission had the Works (no refit flag) loads with it on.
 // Usage: node tools/refit-mission-test.js
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -56,11 +57,15 @@ for (const diff of [0, 2, 4]) {
     const save = serializeGame();
     deserializeGame(save);
     const midOn = refitOn(), midRefit = !!S.players[0].refit, midGoal = missionStates(S.mission)[ri].done;
+    // a save from before the mission had the Works (no refit flag) loads with it
+    const old = JSON.parse(save); delete old.mission.refit; deserializeGame(JSON.stringify(old));
+    const oldOn = refitOn();
+    deserializeGame(save);
     step(200, () => refitLv(0, 'warbot') >= 1);
     const hp1 = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'warbot').map((u) => u.maxHp);
     const st = missionStates(S.mission);
     const rivalWorks = S.buildings.some((b) => !b.dead && b.owner !== 0 && b.type === 'works') || S.players.some((Q) => Q.id !== 0 && (Q.refit || Q.refits));
-    return { before: [before[gi], before[ri]], placed, built, builtGoal, tBuilt, why, midOn, midRefit, midGoal, lv: refitLv(0, 'warbot'), refitGoal: st[ri].done, builtStill: st[gi].done,
+    return { before: [before[gi], before[ri]], placed, built, builtGoal, tBuilt, why, midOn, midRefit, midGoal, oldOn, lv: refitLv(0, 'warbot'), refitGoal: st[ri].done, builtStill: st[gi].done,
       hp0: [...new Set(hp0)], hp1: [...new Set(hp1)], n: hp1.length, rivalWorks, t: Math.round(S.time), text: def.goals[ri].text };
   `);
   const lv = ['Settler', '', 'Colonist', '', 'Warlord'][diff];
@@ -68,6 +73,7 @@ for (const diff of [0, 2, 4]) {
   check(r.placed && r.placed.ok && r.built && r.builtGoal, `${lv}: the Works placed from the starting goods and built (${r.tBuilt} s): "Build a Refit Works" met`, r);
   check(r.why === '', `${lv}: the Warbots' Mk II paid from what the mission gives`, r.why);
   check(r.midOn && r.midRefit && !r.midGoal, `${lv}: a save mid-refit loads with the Works on and the refit under way, the goal not yet met`, r);
+  check(r.oldOn, `${lv}: a save of it from before it had the Works loads with the Works on`);
   check(r.lv === 1 && r.refitGoal && r.builtStill, `${lv}: "${r.text}" met (at ${r.t} s)`, r);
   check(r.n > 0 && r.hp0.join() === '12' && r.hp1.join() === '15', `${lv}: all ${r.n} Warbots went from health 12 to 15`, [r.hp0, r.hp1]);
   check(!r.rivalWorks, `${lv}: the rival put up no Works and refitted nothing`);

@@ -7824,6 +7824,8 @@ function deserializeGame(json) {
   o.difficulty = o.difficulty || 'normal';
   // A mission saved when missions had three levels (Easy, Normal, Hard): now Settler, Colonist, Commander.
   if (o.mission && !o.mission.lv5) { o.mission.diff = [0, 2, 3][o.mission.diff]; o.mission.lv5 = 1; }
+  // A mission saved before it taught the Refit Works (Standing Orders: its `refit` flag) has it on loading, for its new goals.
+  if (o.mission && !o.mission.refit && typeof missionDef === 'function' && (missionDef(o.mission) || {}).refit) o.mission.refit = true;
   // Saves from before resources were lowered a notch: the setting that matches the map they were made with.
   if (o.settings && !o.settings.resV) { o.settings.rich = resLevelUp(o.settings.rich); o.settings.resV = RES_V; }
   // Saves from before elevation existed load as flat maps.

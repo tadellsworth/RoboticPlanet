@@ -2,6 +2,36 @@
 
 Read-only review of the code as of Dec 10. Sections 1–2 are facts from the code; sections 3–4 are **proposals** for you to decide on.
 
+## Status (Dec 10 2026: all five phases built)
+
+Sections 1–4 below are the review and plan as approved, kept as written. What shipped (details in README, Research and
+the Refit Works; calls made in IDEAS.md, the Upgrades entries):
+- **Phase 1:** the Cargo Racks and Turbo Motors texts fixed; research under way in the sync check; the Upgrades setting
+  (Off / Lab only) in Custom Game, Observer and the lobby; the rival researches by doctrine (`AI_LAB`).
+- **Phase 2:** the Refit Works (Defend tab, `E`), Mk II/III for the six army kinds (Warbot Mk IV), **Full** on the
+  setting, the Upgrades panel on **Shift+I** (U was taken). Refits are orders and are hashed and save-checked; `TECHS`
+  and `REFITS` are in `gameVersion`, so builds whose tables differ show as a different version and the lobby won't start.
+- **Phase 3:** Workers, Haulers, trucks (Road Trains too), Freight Trains, aircraft, ships and defences; Sentry Optics
+  is Defences Mk II on Full; gold chevron marks; the Works hides refits a map can't use.
+- **Phase 4:** the rival builds a Works on Full and refits by doctrine and counters (`AI_REFIT`), and takes container
+  yards and Long Trains (`AI_LOGI`); its research saving fixed. Benched at Warlord, Off against Full.
+- **Phase 5:** **Versus stays on Off by default** (the owner's call: the bench was even, with more draws and longer games
+  on Full); Full is a pick in Custom Game, Observer and the lobby. A mission goal: War's *Standing Orders* has the Works
+  (its own `refit` flag) and ends with "Build a Refit Works" and "Refit your Warbots to Mk II". How to play, the guide
+  and README rewritten for it.
+
+Covered as the plan asked: allies don't share upgrades (each colony's own; a shared-colony co-op is one colony); old
+saves load with no refits and their old setting (Colony on, Versus off).
+
+**Left open:**
+- Versus on Full by default: wants more bench games, and a look at the draws Full adds.
+- Balance: section 2's outliers (Power Tools strongest, Long-life Cells weak) were in no phase and are unchanged; the
+  tiers' numbers are as planned, untested for balance (too few refits a game to tell); no economy and logistics
+  measurement with the colony's tiers on and off (phase 3's test) beyond the win-rate bench.
+- The rival: the Steward lost every doctrine game at Warlord; the Architect seldom researches in a fight.
+- Refits taken "the next time units dock" (section 3, optional): not built; a refit holds for every unit at once.
+- The Works' art is the Repair Station's bay with a gantry drawn over it; a real render would read better.
+
 ## 1. What exists today
 
 ### Research Lab (Colony mode only)

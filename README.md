@@ -5140,8 +5140,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   host's (`mpSettings` → `mpGameOpts`). `TECHS` and `REFITS` are part of `gameVersion` (js/net.js), so builds whose
   upgrade tables differ show as different versions in the lobby.
 - **The Refit Works** (`BDEFS.works`, Defend tab after the Repair Station, key `E`; 8 Cement, 6 Alloy, 3 Chips; staffed;
-  `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full, not in a mission, with `warOn()`;
-  docs/upgrades-plan.md phases 2 and 3). Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
+  `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full with `warOn()`, or in a mission its own
+  `refit` flag (`S.mission.refit`: War's *Standing Orders*, whose last two goals build a Works and refit the Warbots to
+  Mk II, with the goods for both in its setup; the rival doesn't refit in a mission); docs/upgrades-plan.md phases 2,
+  3 and 5). **Versus starts Off** (the owner's call at the rollout, Dec 10 2026); Full is a pick in Custom Game,
+  Observer and the lobby. Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
   (`{ key: kind, t }`) and `P.refits` (`{ kind: tiers done }`). `startRefit`/`cancelRefit`/`finishRefit`/`updateWorks` in
   `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × mult`
   per staffed Works (two, twice as fast), staffed only while a refit is under way. A finished tier holds at once for
@@ -5177,7 +5180,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Works' panel): the Lab's research and progress, the Works' refits (orderable there), and how many Freight Trains
   are upgraded with a link to the Trains panel. (`U` stays Your robots; `Shift+U` the Trains panel.) Test:
   `tools/refit-test.js` (each stat on robots out and new, Cancel, a second Works, Sentry Optics with the Works on and
-  off, saves, the fingerprint, two devices in lockstep).
+  off, saves, the fingerprint, two devices in lockstep); `tools/refit-mission-test.js` (Standing Orders' Works goals
+  played through at three levels, a save mid-refit). **Allies** each have their own research and refits (`P.tech`,
+  `P.refits` are per colony): nothing is shared.
   **The rival researches** with the Lab on (`AI_LAB`, `aiLabWant`, `aiResearch` in `js/ai.js`; not on Easy): from
   `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
   turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with

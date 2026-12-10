@@ -113,7 +113,7 @@ const controls = [
   ['deepground', 4, ['Thermal Plant (T)'], [".bcard[data-t='thermal']"]],
   ['standing', 4, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
   ['standing', 6, ['Build (B)', 'Defend (4)', 'Refit Works (E)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='works']"]],
-  ['standing', 7, ['Refit Works', 'Refit', 'Warbot → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
+  ['standing', 7, ['Refit Works', 'Refit', 'Warbots → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
   ['spacefall', 1, ['Move (3)', 'Launch Pad (L)', 'Lay road (R)'], [".bcard[data-t='launchpad']", '#sh-layroad']],
   ['spacefall', 2, ['Yard', 'Shuttles +1', 'Supply by air', 'On'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", "#sh-airsup [data-v='1']"]],
   ['spacefall', 3, ['Dropships +1', 'Land 6 Workers'], ["#sh-yard .order-row[data-k='dropship'] [data-d='1']", '#sh-sp-sq-k']],

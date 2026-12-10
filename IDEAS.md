@@ -7,6 +7,35 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Upgrades, phase 5 (rollout), Dec 10 2026 (calls made; every open upgrades question, listed once here)
+
+Shipped: How to play's Upgrades section, the guide and README brought together and current; a mission goal for the
+Refit Works; docs/upgrades-plan.md has a Status section (what each phase shipped, what's left).
+- **Owner's call: Versus keeps defaulting to Upgrades Off.** Full stays a pick in Custom Game, Observer and the lobby.
+- **Call made: the mission is War's *Standing Orders*,** not a First Contact one: an army mission with a passive rival and
+  no clock, after Supply Lines has taught the Defend tab's Repair Station and Barracks. Its own `refit` flag (as
+  Breakthrough's `lab`) puts the Works in; two goals at the end, "Build a Refit Works" and "Refit your Warbots to Mk II",
+  and the goods for both in its setup. A save of it from before loads with the Works on. Test: `tools/refit-mission-test.js`.
+- **Call made: no rival refits in a mission** (`aiWorksWant`, `aiRefit` skip `S.mission`): the Works is the player's
+  lesson there, and a Commander-level rival would otherwise put one up in Standing Orders.
+
+**Open (all phases):**
+- **Versus on Full by default** (phase 4's bench: about even with Off for the rival, but more draws and longer games when
+  both sides refit; 18 games can't tell a draw or two from noise). More games first, or look at the draws (two colonies
+  refitting their defences turns a lost game into a stand-off).
+- **The Steward lost every one of the 15 doctrine games** as colony 1, Off and Full. Either it is the weakest doctrine at
+  Warlord or colony 1's side of these maps is worse; a Steward-against-Steward run would tell.
+- **The Architect** rarely researches in a fight (its army is seldom 1.25 × its rival's). Let an economic doctrine rest
+  its Foundry when merely level? It would trade army for economy, its doctrine, but cost games.
+- **Research still comes late** for the rival (the first at 14 to 20 minutes, where it does at all): start with a cheap
+  upgrade (Rapid Paving) so research matters earlier?
+- **Balance:** Power Tools is the strongest pick (the Steward's and the Architect's first) and Long-life Cells the
+  weakest (the plan's section 2); no phase changed them. The tiers' numbers (phases 2 and 3) are untested for balance,
+  and the colony's tiers had no economy and logistics measurement on and off.
+- **The Works' art:** the Repair Station's bay with a gantry, claw and lamp drawn over it (ART_GUIDE Batch 52); a real
+  render from `renderer/` would read better.
+- **Refits at the next dock** (the plan's optional "later"): not built; every refit holds for every unit at once.
+
 ## Upgrades, phase 4, Dec 10 2026 (the rival's research, refits and freight upgrades; bench results, calls made, open questions)
 
 Shipped: the rival builds a **Refit Works** on Full and refits by doctrine (`AI_REFIT`), takes **container yards** on its
@@ -62,13 +91,7 @@ refit, yard and Long Train (`ups`).
   games run longer, as the loser holds out longer. **Against Full as it was** (research only, the turtler not refitting):
   7 wins and a draw then, 5 and 3 now; the turtler's own refits are most of that (without the rival's, 2 wins and 6
   draws).
-- **Open: Versus on Full by default (phase 5).** Not on this evidence: about even with Off for the rival, but more draws
-  and longer games when both sides refit; 18 games can't tell a draw or two from noise. More games first, or look at the
-  draws (two colonies refitting their defences turns a lost game into a stand-off).
-- **Open: the Steward lost every one of the 15 doctrine games** as colony 1, Off and Full. Either it is the weakest
-  doctrine at Warlord or colony 1's side of these maps is worse; a Steward-against-Steward run would tell.
-- **Open: the Architect** rarely researches in a fight (its army is seldom 1.25 × its rival's). Let an economic doctrine
-  rest its Foundry when merely level? It would trade army for economy, its doctrine, but cost games.
+- Open questions (Versus on Full, the Steward, the Architect): under phase 5 above.
 - No tier was clearly out of line (too few refits a game to tell); no costs or numbers changed.
 - (Bench note: one stray `pkill -f warlord-bench.js` here may have stopped another session's bench games once.)
 
@@ -104,7 +127,7 @@ Trains, Aircraft** (Cargo Plane, Vulcan Bomber, Airship), **Ships** (Container S
   Disruptor. All untested for balance.
 - **Call made: what "Trucks" and "Aircraft" cover.** Trucks are the Freight Truck and Tanker (not the Road Train or the
   Troop Carrier); Aircraft the Cargo Plane, Vulcan Bomber and Airship (not spacecraft). Open: give the Road Train the
-  trucks' refit too, or the train's?
+  trucks' refit too, or the train's? (The owner: the trucks', below.)
 - **Call made: Sentry Optics.** With Upgrades on Full the Lab no longer offers it: it is Defences Mk II on the Works
   (which also sets the old Sentry Optics flag, so the Pulse Turret code, the "every upgrade" Colony goal and old saves
   all read it as before). A save that had it, loaded on Full, gets Defences Mk II free (`sentryRefit`). With the **Lab
@@ -119,8 +142,7 @@ Trains, Aircraft** (Cargo Plane, Vulcan Bomber, Airship), **Ships** (Container S
 - **Owner's calls (Dec 10):** Road Trains take the Trucks refit (wear a third less, half again the health: 14 → 21). The
   Works' lists hide the Freight Train, Aircraft and Ship refits on maps where a Rail Station, Airfield or Port can't be
   built (`refitShown`; one already done or under way still shows).
-- **Open:** a mission goal for the Works (phase 5); the rival's refits (phase 4: it should also want the Truck and
-  Train refits with its logistics).
+- (The mission goal came in phase 5, the rival's refits in phase 4, its Truck and Train refits with them.)
 
 ## Upgrades, phase 2, Dec 10 2026 (the Refit Works and army tiers, as docs/upgrades-plan.md; calls made, open questions)
 
@@ -135,10 +157,9 @@ matched the code.
   Warbot "15% faster fire" is its reload ÷ 1.15, on robots and buildings both. All untested for balance.
 - **Call made: health goes up at once.** A finished Warbot or Skirmisher health tier adds the 3 or 2 health to every one
   out (hurt ones too), not only to their maximum.
-- **Call made: no Refit Works in missions** (refitOn is false in any mission), so no mission goal yet: the plan puts the
-  mission goal in phase 5, once Versus can default to Full. A goal for it would sit in a First Contact war mission.
-- **Open: the art.** The Works borrows the Repair Station's bay with a hazard-striped gantry, claw and lamp drawn over it
-  in code (ART_GUIDE Batch 52). A real render from `renderer/` would read better.
+- **Call made: no Refit Works in missions** (refitOn was false in any mission). Phase 5 gave Standing Orders its own
+  `refit` flag and the mission goal.
+- The art: open, under phase 5.
 - Markings on refitted robots, Sentry Optics on the Works and the colony's tiers came in phase 3 (above). The rival's
   refits are phase 4: it never builds a Works.
 
@@ -150,12 +171,11 @@ Lab only, Versus on Off, as before); the rival researches with the Lab on (`AI_L
 - **Call made: the rival saves for research.** Its Alloy and Chips never lie in storage (the Foundry takes them), so a
   plain "goods to spare" gate never fired. It now saves for up to 150 s (`P.labNeed`): the Foundry rests only while its
   army is no more than 2 behind its rival's. In Hard test games its first upgrade (Power Tools, a Steward's) started at
-  15 to 20 minutes; most short games end before it does. Open: should it save sooner, or start with a cheap upgrade
-  (Rapid Paving) so research matters earlier?
+  15 to 20 minutes; most short games end before it does. (Phase 4 made it save properly; how late it still is: open,
+  under phase 5.)
 - **Call made: no research on Easy** (Settler keeps the plain rules).
-- **Open: a second Lab.** A rival that lost its Lab site can end up with two (twice as fast); the player can too. Fine?
-- **Open: Power Tools first** for the Steward and the Architect is the strongest pick (see the plan's balance notes);
-  doctrine win rates with the Lab on haven't been measured on the big bench yet (phase 4).
+- A second Lab: settled in phase 4 (fine, no change). Power Tools as the strongest pick: open, under phase 5.
+  Doctrine win rates with upgrades on: the phase 4 bench.
 
 ## Pressing a lead, forts and Missiles, Dec 10 2026 (three of the owner's asks tried, none shipped; the bench's fortress grew a forward base)
 
