@@ -82,7 +82,15 @@ const game = new Function('sfx', source + `
     // minutes the Lance, chosen outright (P.megaPick: no Uranium needed), its site placed at once near its Command Base
     // as a high-priority site, two Generators beside it for its charge once it stands, fired by the
     // computer's own aim (aiLanceAim) at whatever line takes the most of the rival.
-    const FORTRESS = process.env.BENCH_OPP === 'fortress' ? { lanceAt: 20, every: 20 } : null;
+    // (Dec 10 2026, from the owner's game g2108: its forward base, a Barracks with Mortar Pits and mixed turrets clumped
+    // round it, out at FORTRESS.base.frac of the way to the rival, the army waiting there; built and held as the sealed
+    // line is (sealedLine, sealedHold), but one tight clump that never creeps. The rival's armies were fed into it.)
+    const FORTRESS = process.env.BENCH_OPP === 'fortress' ? { lanceAt: 20, every: 20, base: {
+      frac: 0.4, fwd: 0.4, fwdAt: 999, creep: 0, creepEvery: 1e9, clear: 12, moves: [], sites: 3, every: 20, outFrom: 240, late: 12,
+      line: [[8, 'barracks', 0, -3], [9, 'mortar', -2, -1], [10, 'turret', 2, 1], [11, 'mortar', 2, -1], [12, 'minigun', -2, 1], [14, 'flak', 3, -3],
+        [15, 'bunker', 0, 2], [16, 'mortar', -3, -3], [18, 'disruptor', -1, 3], [19, 'repair', 1, -5], [20, 'turret', -4, 0], [22, 'minigun', 4, 0], [24, 'flak', -3, -5]],
+    } } : null;
+    const LINE = SEALED || (FORTRESS && FORTRESS.base);
     {
       const P = S.players[ME], L = getE(P.lander);
       P.style = SEALED ? 'balanced' : 'turtle';
@@ -171,7 +179,7 @@ const game = new Function('sfx', source + `
     placeSite = (owner, type, i, j, ...rest) => {
       const L = getE(S.players[owner].lander), F = getE(S.players[1 - owner].lander);
       // (its forward Outposts: the computer's march toward the rival, none past halfway)
-      if (owner === ME && type === 'outpost' && L && F && (SEALED ? sealedAlong(i, j) > SEALED.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
+      if (owner === ME && type === 'outpost' && L && F && (LINE ? sealedAlong(i, j) > LINE.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
       const r = place(owner, type, i, j, ...rest), b = r && r.ok && r.building;
       if (b && owner === RV && BDEFS[type].mega) megas.set(b.id, { t: mins(), type, done: null, fell: null });
       if (b && owner === RV && BDEFS[type].station && !BDEFS[type].terminal) railSites.push(mins());
@@ -185,6 +193,9 @@ const game = new Function('sfx', source + `
       if (q === ME || q === RV) lances.push([mins(), q === RV ? 'R' : 'T', n0 - playerBuildings(1 - q).length]);
       return r;
     };
+    // (Dec 10 2026) Missiles fired, by colony.
+    const fired = [0, 0], fireM = fireMissileAt;
+    fireMissileAt = (silo, ...rest) => { const r = fireM(silo, ...rest); if (r && (silo.owner === ME || silo.owner === RV)) fired[silo.owner]++; return r; };
     // The rival's attacks: launches of 3 or more.
     const attacks = [];
     let thinking = -1;
@@ -192,7 +203,7 @@ const game = new Function('sfx', source + `
     const caller = () => { const m = /at (ai[A-Za-z]+)/.exec((new Error().stack || '').split('\\n').slice(3).join('\\n')); return m ? m[1] : '?'; };
     const note = (kind, ids, target) => {
       const L = getE(P0.lander);
-      attacks.push({ t: S.time, kind, by: caller(), n: ids.length, ids, target: target ? target.type : '', near: target && L ? Math.round(dist(target.x, target.y, L.x, L.y)) : null,
+      attacks.push({ t: S.time, kind, by: caller(), n: ids.length, ids, armies: [armyOf(RV).length, armyOf(ME).length], target: target ? target.type : '', near: target && L ? Math.round(dist(target.x, target.y, L.x, L.y)) : null,
         guns: target ? Object.values(gunsNear(ME, target.x, target.y, 10)).reduce((a, b) => a + b, 0) : 0 });
     };
     const send = sendAttack;
@@ -233,15 +244,15 @@ const game = new Function('sfx', source + `
     const sealedBuilt = [];
     function sealedLine() {
       const P = P0, L = getE(P.lander), F = getE(S.players[RV].lander);
-      if (S.time - (P.sealT || -999) < SEALED.every) return;
+      if (S.time - (P.sealT || -999) < LINE.every) return;
       P.sealT = S.time;
-      // (the line's place: SEALED.frac, then crept forward, P.sealFrac, see below)
-      const frac = P.sealFrac || SEALED.frac;
+      // (the line's place: LINE.frac, then crept forward, P.sealFrac, see below)
+      const frac = P.sealFrac || LINE.frac;
       const dx = F.x - L.x, dy = F.y - L.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       const fx = L.x + dx * frac, fy = L.y + dy * frac;
       const mine = (x, y) => S.owner[tIdx(clamp(Math.round(x), 0, S.W - 1), clamp(Math.round(y), 0, S.H - 1))] === ME;
       // Outposts out to the line: one site at a time, each the furthest step toward it (on its land or no-one's in reach).
-      if (S.time >= SEALED.outFrom && !mine(fx, fy) && !playerBuildings(ME).some((b) => b.type === 'outpost' && !b.built)) {
+      if (S.time >= LINE.outFrom && !mine(fx, fy) && !playerBuildings(ME).some((b) => b.type === 'outpost' && !b.built)) {
         let best = null, bd = Infinity;
         for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
           const t = tIdx(i, j), o = S.owner[t];
@@ -252,42 +263,42 @@ const game = new Function('sfx', source + `
         const r = best && placeSite(ME, 'outpost', best.i, best.j);
         if (r && r.ok) r.building.prio = 'high';
       }
-      // The line stands at the fort furthest out (up to the line's place): once that is within 0.08 of it, or from SEALED.late.
+      // The line stands at the fort furthest out (up to the line's place): once that is within 0.08 of it, or from LINE.late.
       let anchor = null, ba = -1;
       for (const b of playerBuildings(ME)) if (b.built && landFort(BDEFS[b.type]) && b.type !== 'lander') { const a = sealedAlong(b.x, b.y); if (a <= frac + 0.06 && a > ba) { ba = a; anchor = b; } }
-      if (!anchor || (ba < frac - 0.08 && S.time < SEALED.late * 60 && !P.sealAt)) return;
+      if (!anchor || (ba < frac - 0.08 && S.time < LINE.late * 60 && !P.sealAt)) return;
       // Crept up: once the fort furthest out stands a step further, the Mortar Pits, Keep and Repair Station are taken
       // down and put up again by it (the rest of the line stays where it is).
-      if (!P.sealAt || ba > P.sealAt.a + SEALED.creep * 0.5) {
-        if (P.sealAt) for (let k = 0; k < sealedBuilt.length; k++) { const b = sealedBuilt[k] && getE(sealedBuilt[k]); if (b && !b.dead && b.owner === ME && SEALED.line[k][2] !== null && SEALED.moves.includes(SEALED.line[k][1])) { demolish(b); sealedBuilt[k] = 0; } }
+      if (!P.sealAt || ba > P.sealAt.a + LINE.creep * 0.5) {
+        if (P.sealAt) for (let k = 0; k < sealedBuilt.length; k++) { const b = sealedBuilt[k] && getE(sealedBuilt[k]); if (b && !b.dead && b.owner === ME && LINE.line[k][2] !== null && LINE.moves.includes(LINE.line[k][1])) { demolish(b); sealedBuilt[k] = 0; } }
         P.sealAt = { a: ba, x: anchor.x, y: anchor.y };
       }
-      // The next step forward: from SEALED.fwdAt, every SEALED.creepEvery s, with every piece due standing and no rival army near the line.
-      const due = SEALED.line.filter(([m]) => S.time >= m * 60).length;
+      // The next step forward: from LINE.fwdAt, every LINE.creepEvery s, with every piece due standing and no rival army near the line.
+      const due = LINE.line.filter(([m]) => S.time >= m * 60).length;
       const whole = due && sealedBuilt.slice(0, due).every((id) => { const b = id && getE(id); return b && !b.dead && b.built; });
-      if (S.time >= SEALED.fwdAt * 60 && whole && frac < SEALED.fwd && S.time - (P.sealCreepT || 0) >= SEALED.creepEvery && ba >= frac - 0.06 &&
-          !armyOf(RV).some((u) => dist2(u.x, u.y, P.sealAt.x, P.sealAt.y) <= SEALED.clear * SEALED.clear)) {
-        P.sealFrac = Math.min(SEALED.fwd, frac + SEALED.creep); P.sealCreepT = S.time;
+      if (S.time >= LINE.fwdAt * 60 && whole && frac < LINE.fwd && S.time - (P.sealCreepT || 0) >= LINE.creepEvery && ba >= frac - 0.06 &&
+          !armyOf(RV).some((u) => dist2(u.x, u.y, P.sealAt.x, P.sealAt.y) <= LINE.clear * LINE.clear)) {
+        P.sealFrac = Math.min(LINE.fwd, frac + LINE.creep); P.sealCreepT = S.time;
       }
       const cx = P.sealAt.x, cy = P.sealAt.y;
-      // The belt: the pieces due (SEALED.sites going up at a time), and any that fell put up again.
+      // The belt: the pieces due (LINE.sites going up at a time), and any that fell put up again.
       let pending = 0;
-      for (let k = 0; k < SEALED.line.length; k++) {
-        const [m, type, a, b] = SEALED.line[k];
+      for (let k = 0; k < LINE.line.length; k++) {
+        const [m, type, a, b] = LINE.line[k];
         if (S.time < m * 60) break;
         const had = sealedBuilt[k] && getE(sealedBuilt[k]);
-        if (had && !had.dead && had.owner === ME) { if (!had.built && ++pending >= SEALED.sites) return; continue; }
+        if (had && !had.dead && had.owner === ME) { if (!had.built && ++pending >= LINE.sites) return; continue; }
         const x = a === null ? L.x : cx - uy * a + ux * b, y = a === null ? L.y : cy + ux * a + uy * b;
         const at = sealedSpot(type, x, y, a === null ? 8 : 4);
         if (!at) continue;
         const r = placeSite(ME, type, at.i, at.j);
-        if (r && r.ok) { sealedBuilt[k] = r.building.id; r.building.prio = 'high'; if (++pending >= SEALED.sites) return; } // (a person puts their line first)
+        if (r && r.ok) { sealedBuilt[k] = r.building.id; r.building.prio = 'high'; if (++pending >= LINE.sites) return; } // (a person puts their line first)
       }
     }
     // (sealed: the army waits at the line, a flag two tiles behind it, every armed robot sent there)
     function sealedHold() {
       const P = P0, L = getE(P.lander);
-      if (P.stormOn || !P.sealAt || S.time - (P.sealHoldT || -999) < SEALED.every) return;
+      if (P.stormOn || !P.sealAt || S.time - (P.sealHoldT || -999) < LINE.every) return;
       P.sealHoldT = S.time;
       const c = P.sealAt, d = dist(c.x, c.y, L.x, L.y) || 1;
       let i = Math.round(c.x - (c.x - L.x) / d * 2), j = Math.round(c.y - (c.y - L.y) / d * 2);
@@ -331,7 +342,7 @@ const game = new Function('sfx', source + `
       const me = playerBuildings(ME), counts = {};
       for (const b of me) counts[b.type] = (counts[b.type] || 0) + 1;
       if (SEALED) { sealedLine(); sealedHold(); }
-      if (FORTRESS) fortressLance();
+      if (FORTRESS) { sealedLine(); sealedHold(); fortressLance(); }
       // Layered guns: the next one due, by the fort nearest the rival (every other one by the Command Base), aimed along the way it comes.
       if (!SEALED && !(P.defWant && S.time < P.defWant.until) && S.time - (P.benchGunT || -999) > 45) {
         const due = {};
@@ -508,17 +519,17 @@ const game = new Function('sfx', source + `
     const atk = attacks.map((a) => {
       const w = (t) => t >= a.t && t < a.t + 180, gone = lost[ME].filter((x) => w(x.t));
       const alive = a.alive ?? a.ids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === RV; }).length; // (alive three minutes on)
-      return { t: r1(a.t / 60), kind: a.kind, by: a.by, n: a.n, target: a.target, near: a.near, guns: a.guns, lostOwn: a.n - alive, killedArmy: fell[ME].filter(w).length,
+      return { t: r1(a.t / 60), kind: a.kind, by: a.by, n: a.n, armies: a.armies, target: a.target, near: a.near, guns: a.guns, lostOwn: a.n - alive, killedArmy: fell[ME].filter(w).length,
         tookGuns: gone.filter((x) => x.gun || x.wall).length, tookForts: gone.filter((x) => x.fort).length, broke: gone.some((x) => x.gun || x.fort || x.home) };
     });
     const cur = pushes[pushes.length - 1];
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', ...(SEALED ? { line: lineUp } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
-        firstBreak: (atk.find((a) => a.broke) || {}).t ?? null },
+        firstBreak: (atk.find((a) => a.broke) || {}).t ?? null, took: lost[ME].length, missiles: fired[RV] },
       turtler: { short: P0.benchShort || 0, pushes: pushes.map(({ ids, rally, t0, ...p }) => p), lostArmy: fell[ME].length, gunsAtEnd: Object.values(gunsNear(ME, getE(P0.lander)?.x ?? 0, getE(P0.lander)?.y ?? 0, 30)).reduce((a, b) => a + b, 0) },
       waste: { ...waste, foundry: fdState, unarmed: r1(waste.unarmed / Math.max(1, waste.minutes)), alloyPile: Math.round(waste.alloyPile / Math.max(1, waste.minutes)), chipPile: Math.round(waste.chipPile / Math.max(1, waste.minutes)),
         megas: [...megas.values()], railSites, downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
