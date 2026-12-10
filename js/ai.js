@@ -5941,6 +5941,43 @@ function aiMissilePlan(p, me, counts, kinds, workers, staffed) {
 function aiRoadCrew(p) { S.players[p].roadCrew = 0; }
 
 /**
+ * The rival's traffic fixes (Dec 10 2026, the traffic job; the owner saw a Warlord's base jammed at unlit T-junctions):
+ * what the player's road panel offers, at the player's price. Every AI_TRAFFIC.every s at most one fix, on its own road
+ * where it saves most (roadTrafficHTML's own sums from S.tdel: a light saves the junction crawl, tdelRate part 1; an
+ * overpass, on a four-way crossing, the crawl and the waits, parts 1 and 2):
+ * - only out of Alloy that piles up (AI_TRAFFIC.pile in store, its Bot Foundry not waiting for Alloy), so a fix never
+ *   takes Alloy a robot was waiting for;
+ * - a light where it saves AI_TRAFFIC.min s a minute or more, the worst first; an overpass where the player's traffic
+ *   advisor would name the spot (tdelSpot at TDELAY.advise s a minute or more) and Cement is there too.
+ * (Four lights a minute on every bad junction, Dec 9, and lights whenever the colony had the Alloy, Dec 10, both lost
+ * games to the turtler on the Warlord bench: IDEAS.md. Medium and up.)
+ */
+const AI_TRAFFIC = { every: 30, from: 480, min: 4, pile: 20, overKeep: 8 };
+function aiTraffic(p, me) {
+  const P = S.players[p];
+  if (!diffAtLeast('medium') || !S.tdel || S.time < AI_TRAFFIC.from || S.time - (P.trafT ?? -999) < AI_TRAFFIC.every) return;
+  P.trafT = S.time;
+  const have = playerGoods(p), alloy = have.alloy || 0;
+  if (alloy < AI_TRAFFIC.pile || me.some((b) => b.built && b.type === 'foundry' && /^Waiting for Alloy/.test(b.status || ''))) return;
+  const junc = roadNet().junc;
+  let best = -1, bestSave = 0, bestOver = false;
+  for (let t = 0; t < junc.length; t++) {
+    if (!junc[t] || S.over[t] || !S.tdel[t * 4] || junPlanAt(t) || wayOwner(t) !== p) continue;
+    const crawl = tdelRate(t, 1), over = junc[t] === 4 && !crossTile(t) ? crawl + tdelRate(t, 2) : 0;
+    const lit = !!S.lights[t];
+    if (lit && !over) continue;
+    // An overpass where the advisor would speak and the colony has the Cement too; else a light.
+    const canOver = over > crawl && tdelSpot(t) >= TDELAY.advise && (have.cement || 0) >= OVERPASS_COST.cement + 2 && alloy >= OVERPASS_COST.alloy + AI_TRAFFIC.overKeep;
+    const save = canOver ? over : lit ? 0 : crawl;
+    if (save < AI_TRAFFIC.min) continue;
+    if (save > bestSave) { best = t; bestSave = save; bestOver = canOver; }
+  }
+  if (best < 0) return;
+  const i = best % S.W, j = (best / S.W) | 0;
+  if (bestOver) placeOverpass(p, i, j); else placeLight(p, i, j);
+}
+
+/**
  * Sites the colony's robots won't go near (shunned: an enemy gun covers it, or enemy warbots stand by it): a gatherer's
  * (a Mine, a Crystal Tap, a Harvester, a Quarry), a Depot's or an Outpost's site earns its place only by what comes in.
  * Each is watched (P.hotSite, by id: when something last came in, `t`, and how often it was seen unsafe since): one
@@ -5999,6 +6036,7 @@ function aiHotStalled(P, b) {
 function aiRoads(p, me) {
   const P = S.players[p];
   aiRoadCrew(p);
+  aiTraffic(p, me);
   aiFarSweep(p, me);
   let budget = roadTilesAffordable(p), done = 0;
   if (P.rampNo) for (const id in P.rampNo) if (P.rampNo[id] <= S.time) delete P.rampNo[id];

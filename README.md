@@ -4597,6 +4597,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   That frees a build slot for work the colony can reach. A working building cut off from storage (a Kiln, Quarry,
   Smelter, Tap, Foundry or Fuel Station whose road was taken up) gets its road before new sites do: raids that took up
   a squeezed rival's core roads left its Kiln without Stone, so no Cement came for the roads, and its economy stood.
+- **The rival's traffic fixes** (`aiTraffic`, Medium and up, Dec 10 2026; the owner saw a Warlord's base jammed at
+  unlit T-junctions): from 8 minutes, every 30 s at most one fix on its own road, the player's own (`placeLight`,
+  `placeOverpass`, at the player's price) where the road panel's sums say it saves most: a light on the junction whose
+  crawl (`tdelRate` part 1) costs 4 s a minute or more, worst first; an overpass on a four-way crossing the traffic
+  advisor would name (`tdelSpot` 20 s a minute or more) when it has the Cement. Only out of Alloy that piles up (20 in
+  store and its Bot Foundry not waiting for Alloy), so a light never takes Alloy a robot was waiting for: lights
+  whenever it had the Alloy cut more road time lost but lost games to the turtler (IDEAS.md). On the Warlord bench
+  (Long haul, 12 games) its Haulers lost 24.3% of their road time to traffic against 26.2% (27.2% to 24.4% in the seven
+  games where it had Alloy to spare), the score 9.5 against 9; on the owner's Versus save at minute 57 its two rivals
+  (no lights, worst junctions at 23 and 141 s a minute) lit 9 and 11 junctions in ten minutes, none left above 12 s.
 - **The rival's think, kept light** (every level; the owner's Long haul save at minute 58.6, Dec 8 2026, where a
   Warlord's think took about 94 ms on average and up to 400 ms once a second): its ways to march targets
   (`aiRoutePrice`, above) are searched again a couple a think rather than all at once every 20 s, and a target that

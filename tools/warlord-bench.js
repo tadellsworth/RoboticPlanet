@@ -172,6 +172,8 @@ const game = new Function('sfx', source + `
     if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
     // (The sharper Warlord's counters, aiSharp in js/ai.js, Dec 6 2026: the rival's alone.)
     if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
+    // (The rival's traffic fixes, aiTraffic, Dec 10 2026: the rival's alone.)
+    if (typeof aiTraffic === 'function') { const f = aiTraffic; aiTraffic = (p, me) => p !== ME && f(p, me); }
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
     aiRaidScorch = (p) => (p === ME ? undefined : scorch(p));
     aiMarch = (...a) => (a[0] === ME ? false : march(...a));

@@ -217,7 +217,7 @@ haul).
 - *Chips before Alloy*: its Foundry waits for Chips more than Alloy and its Taps stand full more than its Mines; a
   Crystal-for-Fiber route at a Trade Terminal earlier (it builds one only at 30 to 40 minutes) is worth a try.
 
-## The rival's traffic: lights, asphalt, overpasses, roads to build against, Dec 9 2026 (tried, not shipped)
+## The rival's traffic: lights, asphalt, overpasses, roads to build against, Dec 9 2026 (tried, not shipped; lights from surplus Alloy shipped Dec 10)
 
 The traffic audit found rival Haulers losing a large share of road time (unlit T-junctions from a spur to every
 building, oncoming traffic, give-way stops), and the rival using none of the player's fixes. The owner's plan, tried in
@@ -246,6 +246,28 @@ drops 1.5 both times, so nothing shipped. The bench's new traffic measure (`hl`,
 - The Alloy for lights (10 to 25 by 30 minutes) and the Roadworks' chain compete with the Foundry early on; from
   30 minutes, or only once Alloy piles up, might keep the gain without the cost.
 - Layout (step 4) was never measured on its own.
+
+**Dec 10 2026, rebuilt and shipped (`aiTraffic`, README):** the owner saw a Warlord's base jammed at unlit T-junctions
+(his Versus save at minute 57: rivals losing 21% and 41% of road time, worst junctions at 23 and 141 s a minute, no
+lights; his own colony 10% with 16). One fix every 30 s at most, by the road panel's sums (a light by the junction
+crawl, an overpass on an advisor-level four-way crossing). Measured (quick set: 8 games to 30 minutes, Standard and Long
+haul, seeds 3 to 9; LH 12: Long haul, 75 minutes; road time lost to 30 minutes on the quick set, to the end on LH 12):
+
+| Rival | road time lost | goods by 20 / 30 (40) | R / T / cap | score |
+|---|---|---|---|---|
+| main, quick | 28.6% | 1635 / 2173 | 2 / 0 / 6 | 5 |
+| V1 lights from 8 min whenever it has 3 Alloy (Foundry not waiting), quick | 23.5% | 1662 / 2151 | 1 / 2 / 5 | 3.5 |
+| V2 = V1 + buildings fronting a road (2 off a spot that needs a spur), quick, 4 games | 24.1% | – | 0 / 2 / 2 | 1 (main 2 on those) |
+| main, LH 12 | 26.2% | 1708 / 2228 (2597) | 8 / 2 / 2 | 9 |
+| V3 = V1 but only on piled-up Alloy before 20 min, LH 12, 4 games | 23.4% | – | 1 / 2 / 1 | 1.5 (main 2.5 on those) |
+| **V4 shipped: only out of piled-up Alloy (20, Foundry not waiting), LH 12** | **24.3%** | 1722 / 2232 (2590) | 8 / 1 / 3 | **9.5** |
+
+- Lights whenever it can pay (V1, V3) cut the most but lost games to the turtler's pushes (16 to 36 minutes), as on
+  Dec 9; V4 spends only surplus, so 5 of the 12 games play exactly as main (no Alloy to spare) and the other 7 go
+  27.2% to 24.4%. On the owner's save it lit 9 and 11 junctions in ten minutes (none left above 12 s a minute).
+- V2 (fronting the road) lost two of four and made the save-hash test's Long haul game end early: dropped.
+- Open: oncoming traffic (one-way pairs, the road panel's `roadPairOf`) is still the player's alone; it would need
+  `roadStretch`/`roadPairOf` moved into the sim for colony p. Asphalt (Dec 9 step 2) untried with the surplus gate.
 
 ## A forward base planted by rail, Dec 9 2026 (built; open questions)
 
