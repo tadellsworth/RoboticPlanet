@@ -8704,7 +8704,7 @@ function refreshOverlay(type) {
   }
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     const t = j * S.W + i;
-    if ((S.owner[t] === ME || (S.owner[t] < 0 && inReach(ME, t))) && canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : undefined).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
+    if ((S.owner[t] === ME || (S.owner[t] < 0 && inReach(ME, t))) && asMoving(typeof UI !== 'undefined' && R.mode === 'place' ? UI.moveFrom : 0, () => canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift && typeof UI !== 'undefined' ? liftDirOf(UI.liftDir) : undefined)).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
   }
   R.overlay = { type, valid, at: R.time };
 }

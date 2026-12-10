@@ -7803,6 +7803,7 @@ function lvlPick(b) {
 function setLevelAim(b, t) {
   if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
   if (!b.built) return 'It isn\'t built yet.';
+  if (megaPacked(b)) return MEGA_PACKED;
   const H = lvlHill(b, t | 0);
   if (H.why) return H.why;
   const was = b.lvTs;
@@ -7955,6 +7956,7 @@ function ridgePlan(b, line) {
 function setLevelRidge(b, line) {
   if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
   if (!b.built) return 'It isn\'t built yet.';
+  if (megaPacked(b)) return MEGA_PACKED;
   const P = ridgePlan(b, line);
   if (P.why) return P.why;
   if (!P.ts.length) { const k = P.rows.findIndex((r) => r); return `Nothing along that line it can raise${k >= 0 ? `: ${P.rows[k]}` : ''}.`; }
@@ -8171,6 +8173,7 @@ function updateBuilding(b, dt) {
   }
   if (def.mega && (b.mDown || b.mOff)) { megaDarkStep(b, dt); return; } // (knocked out, or seized and not online yet: MEGA)
   repairHint(b);
+  if (def.mega && b.moving) { megaPackStep(b, dt); return; } // (packed up to move: MEGA_MOVE)
   if (def.gup) updateGup(b, dt); // (first: cut off or paused, its transmission runs back as without power)
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
@@ -15926,7 +15929,7 @@ function releaseScore(b) {
 function demolish(b) {
   if (b.dead || b.type === 'lander' || (BDEFS[b.type].city && b.built) || b.mDown) return null; // (Arrival City can't be taken down: only captured; nor a knocked-out megastructure, by its old owner)
   // A building on the move: dismantling either end calls the move off (the old one stays as it was; the new site cost nothing).
-  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) o.moving = 0; b.moveFrom = 0; b.gone = 1; destroyBuilding(b, false, true); return { cost: {}, crates: 0, inside: 0 }; }
+  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; b.gone = 1; destroyBuilding(b, false, true); return { cost: {}, crates: 0, inside: 0 }; }
   if (b.moving) cancelMove(b);
   const def = BDEFS[b.type];
   if ((def.keep || def.terminal) && !b.built && S.players[b.owner]) S.players[b.owner][def.keep ? 'keepFail' : 'termFail'] = S.time; // an AI waits a while before trying again
@@ -15991,13 +15994,45 @@ const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject',
   'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
 
 /**
+ * What a megastructure carries to its new spot (MEGA_MOVE), on top of MOVE_KEEPS and its stock: what it has built up and
+ * its settings, never what belongs to the ground it stood on (an aim, an Engine's circle, a Reservoir's basin, a
+ * Leveller's hill) nor the Fuel or Uranium it had burned for the stretch it was working when it packed up.
+ */
+const MEGA_MOVE_KEEPS = {
+  lance: ['lReload', 'lUseR'],
+  sunder: ['sReload', 'sUseR', 'sMode', 'sLure'],
+  dome: ['dStr', 'dHit', 'dDown', 'dCry'],
+  city: ['cFuel', 'cDry', 'dryT'],
+  lift: ['lfRes', 'lfBoost', 'lfCd', 'lfSend', 'lfFeed', 'lfUps', 'lfDrops'],
+  gup: ['gU', 'gBest'],
+  deepcore: ['dcT', 'dcStage', 'dcAcc', 'dcCall', 'dcCallN', 'dcWarn', 'dcHeldN'],
+  atmos: ['aeT', 'aeStage', 'aeWith', 'aeSeed', 'aeCall', 'aeCallN', 'aeWarn', 'aeStormT'],
+  reservoir: [],
+  leveller: ['lvDone', 'rgDone'],
+};
+/** Is megastructure b packed up to move (MEGA_MOVE): its new site going up, it shut down meanwhile? */
+function megaPacked(b) { return !!(b && b.moving && !b.dead && BDEFS[b.type].mega); }
+const MEGA_PACKED = 'It is packed up to move: Cancel move on its panel to use it here.';
+/** Why megastructure b can't be moved now ('' if it can): knocked out or offline, or busy with what a move would lose. */
+function megaMoveWhy(b) {
+  const def = BDEFS[b.type];
+  if (b.mDown) return 'It is knocked out: take it back first.';
+  if (b.mOff) return 'It is offline: bring it online first.';
+  if (def.lance && b.lOn) return 'Not while it charges: call off the charge first.';
+  if (def.sunder && b.sOn) return 'Not while it winds up: call off the blow first.';
+  if (def.gup && b.gOn) return 'Not while it transmits: a move would end the transmission. Stand it down first (its progress is lost).';
+  if (def.lift && b.lfMove) return 'Not while a climber is on its cable: move it once the climber is back at the Carrier.';
+  return '';
+}
+
+/**
  * Can building b be moved? Any finished one of yours, except the Command Base and Outposts (they hold
  * your land: build another, then dismantle the old), and things joined to the land or each other (Walls,
  * Gates, Ramps, Viaducts, Ropeways, a deployed Crawler).
  */
 function movable(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !landFort(def) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !def.mega); // (nor a megastructure: it's built where it stands)
+  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !landFort(def) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !(def.mega && megaMoveWhy(b))); // (a megastructure: slowly, MEGA_MOVE)
 }
 
 /**
@@ -16006,13 +16041,50 @@ function movable(b) {
  * finished it takes over b's goods, settings and warbots, and b is taken down (see finishMove).
  */
 function startMove(owner, b, i, j, axis) {
+  const def = b && BDEFS[b.type];
+  if (b && b.owner === owner && def.mega && b.built && !b.dead && !b.moving && megaMoveWhy(b)) return { ok: false, reason: megaMoveWhy(b) };
   if (!b || b.owner !== owner || !movable(b)) return { ok: false, reason: 'This building can\'t be moved.' };
-  if (b.x === i && b.y === j && (!BDEFS[b.type].long || (axis || b.mdAxis) === b.mdAxis)) return { ok: false, reason: 'That\'s where it is now.' };
-  const res = placeSite(owner, b.type, i, j, {}, false, axis || b.mdAxis);
+  if (b.x === i && b.y === j && (!def.long || (axis || b.mdAxis) === b.mdAxis) && !(def.lift && liftDirOf(axis) !== (b.lfDir || 0))) return { ok: false, reason: 'That\'s where it is now.' };
+  const was = MOVE_OF;
+  MOVE_OF = def.mega ? b.id : 0; // (one per colony: not counting the one that moves, megaBlocked)
+  let res;
+  try { res = placeSite(owner, b.type, i, j, {}, false, def.lift ? liftDirOf(axis) : axis || b.mdAxis); } finally { MOVE_OF = was; }
   if (!res.ok) return res;
   res.building.moveFrom = b.id;
   b.moving = res.building.id;
+  if (def.mega) megaPack(b, res.building);
   return res;
+}
+
+/**
+ * Megastructure b packs up to move to site s (MEGA_MOVE): the site takes MEGA_MOVE.time times its build time, and b shuts
+ * down until it is done (megaPackStep), dropping only what belongs to where it stands: a Leveller's hill or ridge (what
+ * it cut or piled stays), an Engine's Storm Front.
+ */
+function megaPack(b, s) {
+  const def = BDEFS[b.type];
+  s.buildTime = Math.round(def.buildTime * MEGA_MOVE.time);
+  b.working = false;
+  if (S.players[b.owner]) S.players[b.owner].stats.megaPacks = (S.players[b.owner].stats.megaPacks || 0) + 1; // (a mission counts it)
+  if (def.dome) b.dUp = 0;
+  if (def.lvl) levelStop(b);
+  if (def.atmos) atmosStormOff(b);
+  markDirty(b.x, b.y);
+  postMsg(b.owner, `Your ${def.name} is packed up to move: shut down until its new site is finished (about ${fmtSecs(s.buildTime)} of a Worker's time). Cancel move puts it back to work.`, s.x, s.y, 'info');
+}
+
+/** Megastructure b, packed up to move, each tick (instead of its work): shut down; its reloads and the Murmur's calls run on. */
+function megaPackStep(b, dt) {
+  const def = BDEFS[b.type];
+  b.working = false;
+  if (def.dome) b.dUp = 0;
+  if (def.lance && b.lReload > 0) b.lReload = Math.max(0, b.lReload - dt);
+  if (def.sunder && b.sReload > 0) b.sReload = Math.max(0, b.sReload - dt);
+  if (def.lift && (b.lfCd || 0) > 0) b.lfCd = Math.max(0, b.lfCd - dt);
+  if (def.deepcore) { deepHeld(b); deepWarn(b); } // (a raid it has already called still comes: to the new one, once it stands)
+  if (def.atmos) atmosWarn(b);
+  const s = getE(b.moving);
+  b.status = `Packed up to move: shut down until its new site is finished (${Math.floor(100 * ((s && s.progress) || 0))}% built). What it has built up goes with it`;
 }
 
 /** Call off building b's move: the site at the new spot comes down (nothing was spent on it). */
@@ -16020,6 +16092,15 @@ function cancelMove(b) {
   const s = getE(b.moving);
   b.moving = 0;
   if (s && !s.dead && !s.built && s.moveFrom === b.id) { s.moveFrom = 0; s.gone = 1; destroyBuilding(s, false, true); }
+  if (BDEFS[b.type].mega && !b.dead && !megaDark(b)) megaUnpack(b);
+}
+
+/** Megastructure b's move is off: it goes back to work where it stands (a Shield Dome warms up as if turned on). */
+function megaUnpack(b) {
+  const def = BDEFS[b.type];
+  if (def.dome) b.dWarm = S.time + DOME.warm;
+  markDirty(b.x, b.y);
+  postMsg(b.owner, `Your ${def.name} stays where it is, back at work.`, b.x, b.y, 'info');
 }
 
 /** The moved building nb is finished: it takes over from the old one, which is taken down. */
@@ -16029,7 +16110,14 @@ function finishMove(nb) {
   if (!old || old.dead || old.owner !== nb.owner) return;
   old.moving = 0;
   if (S.players[nb.owner]) S.players[nb.owner].stats.moved = (S.players[nb.owner].stats.moved || 0) + 1;
-  for (const k of MOVE_KEEPS) if (old[k] !== undefined) nb[k] = old[k] && typeof old[k] === 'object' ? JSON.parse(JSON.stringify(old[k])) : old[k];
+  const mega = BDEFS[nb.type].mega;
+  for (const k of mega ? MOVE_KEEPS.concat(MEGA_MOVE_KEEPS[nb.type] || [], ['crack']) : MOVE_KEEPS) if (old[k] !== undefined) nb[k] = old[k] && typeof old[k] === 'object' ? JSON.parse(JSON.stringify(old[k])) : old[k];
+  if (mega) {
+    delete nb.buildTime; // (its slow move done: MEGA_MOVE)
+    if (BDEFS[nb.type].dome) nb.dWarm = S.time + DOME.warm; // (it comes up as if turned on)
+    if (BDEFS[nb.type].atmos) nb.aeP = 0; // (its circle grows out again from here; the land it changed stays changed)
+    if (S.players[nb.owner]) S.players[nb.owner].stats.megaMoved = (S.players[nb.owner].stats.megaMoved || 0) + 1;
+  }
   nb.armor = clamp(old.armor, 1, nb.armor); // as it stood: a move is no repair
   // (it cost what the old one did, not the nothing the move cost: dismantling it leaves that)
   if (old.cost) nb.cost = JSON.parse(JSON.stringify(old.cost)); else delete nb.cost;
@@ -16063,6 +16151,7 @@ function finishMove(nb) {
   old.gone = 1; // (moved, not lost: see noteGone)
   destroyBuilding(old, false, true);
   addFx('smoke', old.x + 0.5, old.y + 0.5, { r: 0.7 });
+  if (mega) computeTerritory(); // (Arrival City's land goes with it)
   postMsg(nb.owner, `The ${BDEFS[nb.type].name} has moved here.`, nb.x, nb.y, 'good');
 }
 
@@ -27725,6 +27814,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.moving || b.moveFrom) { int(-74); int(b.moving || 0); int(b.moveFrom || 0); num(b.buildTime || 0); } // (on the move, and its new site: startMove; a megastructure's slow one, MEGA_MOVE)
     if (b.cy) { int(-86); num(b.cyAt || 0); int(b.cyN || 0); } // (a yard: CONTAINER; its boxes handled)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
@@ -28630,6 +28720,7 @@ function lanceTime(b) {
 function lanceBlocked(b) {
   if (!b || b.dead || !b.built) return 'The Lance is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.lReload > 0) return `Reloading: it can charge again in ${fmtSecs(b.lReload)}.`;
   if (!lancePower(b)) return `No power: it needs ${LANCE.gens} Generators with Fuel within ${LANCE.reach} tiles, or a Nuclear Reactor there with ${LANCE.uranium} Uranium (or an Enriched Uranium) in it.`;
   return '';
@@ -29008,7 +29099,7 @@ function cityNight() { return alwaysNightMap() || murmurNight(S.time); }
 function cityBoost(owner, x, y) {
   let k = 1;
   for (const c of cityList()) {
-    if (c.owner !== owner || c.cDown) continue;
+    if (c.owner !== owner || c.cDown || c.moving) continue; // (packed up to move: MEGA_MOVE)
     const m = bCentre(c);
     if (dist2(m.x, m.y, x, y) > CITY.reach * CITY.reach) continue;
     k = Math.max(k, 1 + CITY.boost * (c.cDry ? CITY.dark : 1));
@@ -29105,6 +29196,7 @@ function megaDown(b, by) {
   if (!b || b.dead || !b.built || !BDEFS[b.type].mega || b.mDown) return;
   const def = BDEFS[b.type];
   b.armor = 0; b.mDown = 1; b.mOff = 0; b.mNeed = null; b.mReady = 0; b.mCap = 0; b.mBy = -1; b.mWr = 0;
+  if (b.moving) cancelMove(b); // (packed up to move: the move is off, its site comes down)
   b.fixLeft = 0; b.fixer = 0; b.paused = false;
   if (def.city) b.cDown = 1;
   megaReset(b);
@@ -29269,6 +29361,7 @@ function liftCallWhy(b, load) {
   if (!b || b.dead || !BDEFS[b.type].lift) return 'That Orbital Lift is gone.';
   if (!b.built) return 'The Orbital Lift is still going up.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (!ownKey(LIFT.drops, load)) return 'Pick a load: a Security detail, a Work crew, Alloy or Chips.';
   if (b.lfMove === 1) return 'A climber is already on its way down.';
   if (b.lfMove === 2) return 'The climber is on its way up to the Carrier: call it once it is back.';
@@ -30010,6 +30103,7 @@ function gupJammer(b) {
 function gupBlocked(b) {
   if (!b || b.dead || !b.built || !BDEFS[b.type].gup) return 'The Great Uplink is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.gOn) return 'It is transmitting already.';
   if (!gupWinOn()) return 'The Great Uplink win is off in this game.';
   if (S.endless || S.winner >= 0) return 'This game is already won: nothing more is won by contact.';
@@ -30151,6 +30245,7 @@ function sunderDeepOn() { return wildOn() && murmurLevel() !== 'off'; }
 function sunderBlocked(b) {
   if (!b || b.dead || !b.built) return 'The Sundering Ray is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.sReload > 0) return `Reloading: it can wind up again in ${fmtSecs(b.sReload)}.`;
   if (!sunderPower(b)) return `No power: it needs ${SUNDER.gens} Generators with Fuel within ${SUNDER.reach} tiles, or a Nuclear Reactor there with ${SUNDER.uranium} Uranium (or an Enriched Uranium) in it.`;
   return '';
@@ -31101,6 +31196,7 @@ function atmosStormBlocked(b, i, j) {
   if (!b || b.dead || !BDEFS[b.type].atmos) return 'That Atmosphere Engine is gone.';
   if (!b.built) return 'The Atmosphere Engine isn\'t finished yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if ((b.aeStage || 1) < 2) return `The Storm Front comes with stage 2, Rain: ${fmtSecs(Math.max(1, Math.ceil(ATMOS.stages[1] - (b.aeT || 0))))} more of power.`;
   if (!b.aeSrc) return `It has no power: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor.`;
   if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return 'Pick a spot on the map.';

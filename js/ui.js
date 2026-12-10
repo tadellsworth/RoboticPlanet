@@ -6685,7 +6685,7 @@ function enterPlaceMode(type, moveFrom) {
   UI.placeType = type;
   UI.moveFrom = moveFrom || 0;
   if (BDEFS[type] && BDEFS[type].long) { const f = moveFrom ? getE(moveFrom) : null; UI.mdAxis = (f && f.mdAxis) || UI.mdAxis || 'ew'; }
-  if (BDEFS[type] && BDEFS[type].lift) UI.liftDir = liftDirOf(UI.liftDir);
+  if (BDEFS[type] && BDEFS[type].lift) { const f = moveFrom ? getE(moveFrom) : null; UI.liftDir = liftDirOf(f ? f.lfDir : UI.liftDir); }
   document.body.classList.toggle('mode-road', crossing);
   $('btn-road').classList.toggle('on', crossing);
   refreshOverlay(type);
@@ -6693,6 +6693,7 @@ function enterPlaceMode(type, moveFrom) {
   showBanner(type === 'maglev' ? `Tap one of your finished <b>Maglev Terminals</b> (highlighted) for the line's near end. Then tap the far end, ${MAGLEV.min} to ${MAGLEV.max} tiles away. ${costInline(magLineCost(1), have)} a tile, paid from storage as the goods come in.`
     : type === 'ropeway' ? `Tap a highlighted spot for the Ropeway's <b>near station</b>, where your roads are. Then tap the far end. ${costInline(BDEFS.ropeway.cost, have)}`
     : type === 'viaduct' ? `Tap a highlighted spot on a clifftop for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the valley. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
+    : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free, slowly (${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
     : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free (it takes its build time), and the old one keeps working until then.`
     : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>.`, null, 'Cancel');
   if (BDEFS[type] && BDEFS[type].long) mdTurnBanner();
@@ -6863,7 +6864,7 @@ function confirmBanner() {
   const ax = BDEFS[type].long ? [UI.mdAxis || 'ew'] : BDEFS[type].lift ? [liftDirOf(UI.liftDir)] : []; // (a Mass Driver: which way its two tiles lie; an Orbital Lift: its fall line)
   act(from ? 'moveBuilding' : 'place', from ? [from.id, x, y, ...ax] : [type, x, y, ...ax], (res) => {
     if (!res.ok) { sfx('error'); showBanner(`<span class="err">${res.reason}</span>`, null, 'Cancel'); return; }
-    if (from) toast(`Moving the ${BDEFS[type].name}: workers put it together here (no goods needed), and the old one keeps working until it's ready.`, 'good');
+    if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers put it together here, slowly (no goods needed). The old one is packed up, shut down, until it's ready.` : `Moving the ${BDEFS[type].name}: workers put it together here (no goods needed), and the old one keeps working until it's ready.`, 'good');
     else noteSiteUndo(res.id);
     UI.moveFrom = 0;
     sfx('place'); haptic('order');
@@ -7075,7 +7076,7 @@ function onMapTap(i, j, wx, wy) {
     if (type === 'viaduct') { viaductTap(i, j); return; }
     if (type === 'maglev') { maglevTap(i, j); return; }
     if (R.ghost && R.ghost.x === i && R.ghost.y === j && R.ghost.ok) { confirmBanner(); return; }
-    const chk = canPlace(ME, type, i, j, false, type === 'mdriver' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift ? liftDirOf(UI.liftDir) : undefined);
+    const chk = asMoving(UI.moveFrom, () => canPlace(ME, type, i, j, false, type === 'mdriver' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift ? liftDirOf(UI.liftDir) : undefined));
     R.ghost = { type, x: i, y: j, ok: chk.ok };
     if (chk.ok) {
       let extra = '';
@@ -9364,7 +9365,8 @@ function openBuildingSheet(b) {
     if (typeof coopOn === 'function' && coopOn() && b.by !== undefined) html += `<p class="hint coop-by"><i class="dot" style="background:${coopColor(b.by)}"></i>Placed by ${b.by === MP.me ? 'you' : esc(coopName(b.by))}</p>`;
     html += '<div class="actions">';
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
-    if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.' : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
+    if (b.owner === ME && def.mega && b.built && !b.moving && !movable(b)) html += `<button class="btn" id="sh-move" disabled>Move</button><p class="hint" id="sh-move-hint">${megaMoveWhy(b) || 'It can\'t be moved now.'}</p>`; // (a megastructure busy: MEGA_MOVE)
+    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is going up, slowly, and it does no work meanwhile. When it\'s finished, what it has built up moves over and this one comes down. Cancel move puts it back to work here.' : 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.') : def.mega ? `Put it somewhere else, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
     if (b.owner === ME && b.type === 'wall' && b.built) html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage.</p>`;
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
@@ -9379,7 +9381,7 @@ function openBuildingSheet(b) {
   }
   html += flavorLine(b.type);
   openSheet('bld', b.id, html);
-  UI.sheetMine = mine; UI.sheetDark = megaDark(b);
+  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : ''; // (a megastructure that can move now, or can't: MEGA_MOVE)
   if (mine) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
@@ -11837,7 +11839,7 @@ function refreshSheet() {
     const b = getE(UI.sheetFor);
     if (!b || b.dead) { closeSheet(); return; }
     // Captured (or won back) while its panel was open: the panel is built again for its new owner.
-    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA)
+    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega && `${!!b.moving}${movable(b)}` !== UI.sheetMove)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
     refreshBuildingSheet(b);
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {

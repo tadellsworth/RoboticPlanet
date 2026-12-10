@@ -1782,6 +1782,11 @@ const MISSIONS = [
         count: (P) => P.stats.ridged || 0,
         hint: 'Tap the Leveller → <b>Raise a ridge</b> (<kbd>H</kbd>), drag a line in its reach, <b>Raise it</b>. Stone: from storage.',
         ui: "#sh-ridge, #banner-ok" },
+      // (MEGA_MOVE: a megastructure moves slowly, shut down meanwhile; starting one is enough here, Cancel move undoes it)
+      { kind: 'megamove', n: 1, text: 'Pack the Leveller up to move it', at: 'leveller',
+        count: (P) => (P.stats.megaPacks || 0) > 0 ? 1 : 0,
+        hint: 'Tap the Leveller → <b>Move</b> (<kbd>M</kbd>), a lit spot: free, slow, shut down meanwhile. <b>Cancel move</b> undoes it.',
+        ui: '#sh-move' },
       { kind: 'ready', n: [8, 10, 12], text: 'Make {n}% of the land ready', at: 'composter',
         count: () => Math.floor(greenShare(0) * 100),
         hint: 'Composters, Nurseries (<b>Terraform</b>, <kbd>6</kbd>), the banks, cut ground: the ring, <kbd>Shift</kbd>+<kbd>G</kbd>.',

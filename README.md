@@ -3686,6 +3686,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   work in hand (`MOVE_KEEPS`: orders and parts, a Silo's reload, a finished nuclear missile), its armor as it stood, a
   Port's ferry line and stationed warbots, then takes the old one down quietly. Calling the move off, demolishing either
   end or losing the old one takes the site down (`cancelMove`), so no building comes free.
+  Megastructures move too, slowly (`MEGA_MOVE`, the owner's call, Dec 10 2026): not while knocked out or offline, nor
+  while the Lance or the Ray charges, the Uplink transmits or a climber rides the Lift (`megaMoveWhy`). The site is
+  checked with `MOVE_OF` set so the one-per-colony rule in `megaBlocked` doesn't count the one moving (the placing
+  overlay and ghost use `asMoving`), and takes `MEGA_MOVE.time` (1.5) times its build time (`b.buildTime` on the site).
+  The old one is packed up (`megaPack`, `megaPacked`): its update is `megaPackStep` (no work; reloads, the Lift's
+  cooldown and the Murmur's calls run on), its commands say `MEGA_PACKED`, Arrival City gives no boost, a Leveller's job
+  is stopped and an Engine's storm ends. `finishMove` carries `MEGA_MOVE_KEEPS` (stage clocks, stages, Carrier drops,
+  reloads, Dome strength) and its stock; an Engine's circle (`aeP`) starts again from its new spot, a Reservoir finds
+  the basin by its new spot (`rv`), and a Dome warms up. Cancel or a lost site unpacks it (`megaUnpack`); a megastructure
+  knocked out while packed calls its move off. `b.moving`, `b.moveFrom` and a site's `buildTime` are in `hashState` and
+  `checkSave`. Tests: `tools/mega-move-test.js`, `tools/mega-move-e2e.js`.
 - **Saved planets:** **Save** beside the planet number (More settings), or **Save this planet** in the pause menu, keeps
   the seed and the settings that shape the map (shape, size, terrain, resources, biome, players) on this device
   (`terrafall.planets` in localStorage, newest first, up to 40). Tap one in Saved planets to set the menu to it; ×

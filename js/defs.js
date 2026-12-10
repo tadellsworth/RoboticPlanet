@@ -1826,6 +1826,19 @@ const CITY = { at: 720, reach: 8, boost: 0.2, land: 6, fuel: 60, dark: 0.5 };
  */
 const MEGA = { cap: 40, reach: 3, decay: 1, armor: 0.25, fee: 0.25, online: 0.5, wreck: 0.5, salvage: 0.25 };
 /*
+ * Moving a megastructure (the owner, Dec 10 2026: "it can be slow and take a while, but sometimes it's necessary").
+ * Move on a finished one's panel puts a free site of its kind where its placement rules allow (one per colony doesn't
+ * count the one being moved: MOVE_OF), which Workers put together in `time` times its build time. Meanwhile the old one
+ * is packed up (megaPacked): shut down, doing no work (no shot, no shield, no bonus, no climber, no depth, no stage),
+ * still standing, still holding its land, and open to attack. Done, the new one takes over what it had built up
+ * (MEGA_MOVE_KEEPS: a Deep Core's depth, an Engine's stage, the Carrier's drops, the reloads, the Dome's strength,
+ * stock) and the old one comes down; nothing is lost and nothing gained. What belongs to the ground stays there: an
+ * Engine's circle grows out again from its new spot (the land it changed stays changed), a Reservoir fills the basin by
+ * its new spot from dry (the water it made stays), a Leveller's hill or ridge is called off. Not while it is knocked
+ * out or offline, nor while the Lance or the Ray charges, the Uplink transmits or a climber is on the Lift's cable.
+ */
+const MEGA_MOVE = { time: 1.5 };
+/*
  * The Orbital Lift (BDEFS.lift; the owner's look A, the Beacon Cable, Nov 2026): a 3 x 3 anchor pad with a cable up to
  * its colony's Carrier in orbit. As it is placed, R turns its fall line (b.lfDir, one of 8 directions: LIFT_DIRS): a
  * straight line from the anchor, half the map's width long (liftLen: Small 15 tiles .. Huge 30), that must fit on the map
