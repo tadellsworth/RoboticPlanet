@@ -100,6 +100,10 @@ const game = new Function('sfx', source + `
     {
       const P = S.players[ME], L = getE(P.lander);
       P.style = RIVAL_OPP || (SEALED ? 'balanced' : 'turtle');
+      // (Dec 10 2026: colony 1 run by the computer was held to 2 sites at a time (js/ai.js, maxSites) until then. The
+      // owner's call the same day: the turtler gets its level's own (4 at Warlord) from now on, as a real player would;
+      // results from before are not comparable. BENCH_TURTLER_SITES=2 brings back the old limit to compare with them.)
+      if (!RIVAL_OPP && process.env.BENCH_TURTLER_SITES === '2') P.siteCap = 2;
       if (RIVAL_OPP) P.mult = DIFFICULTY[difficulty].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
       else if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
       else P.mult = DIFFICULTY[difficulty].mult;

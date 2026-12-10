@@ -16,9 +16,39 @@ touch-only features.
   (40-minute Colony games), so no drain number makes it matter for time alone. Now: drain 30% slower running a building
   too (it was missing there), and Fuel Stations get 50% more charge from each Fuel (`CELLS.fuel`). Charging trips 3.4% →
   1.6% of robots' time (the old Cells 1.9%), Fuel burnt at Fuel Stations 165 → 75 (the old Cells 107). Cost unchanged.
-- Bench (Warlord, Lab only, the Steward, 6 games): main 4 wins 2 draws, the change 6 wins 0 draws. Open: a bigger bench
+- Bench (Warlord, Lab only, the Steward, seeds 3, 7, 11 on both maps, the turtler still on 2 sites as before the change
+  below): main 4 wins 2 draws, the change 6 wins 0 draws. Open: a bigger bench
   with the Architect and the Salvager (who takes Cells), and whether Cells wants a time effect too (a lower `BATTERY.low`
   with it, so robots work longer before going to charge).
+
+## The Steward's losses and the Architect's research, Dec 10 2026 (bench results, what shipped, open questions)
+
+**The Steward: the side, not the doctrine.** Colony 1 run by the computer was held to 2 building sites at a time
+(`maxSites` in `aiThink`, an old rule for the menu's backdrop game, which is Colonist and has 2 anyway), half a Warlord's
+4: at 5 minutes it had 14 to 18 buildings to colony 2's 22 to 26 in every doctrine game. That hit every bench colony 1 (the
+doctrine games' opponent and the turtler) and COBALT in Observer mode at Commander and Warlord. **Shipped:** the rule is
+gone, so every computer colony gets its level's sites. The bench's turtler kept 2 at first (`P.siteCap`, set by the
+bench only); the owner's call the same day: it plays on its level's sites from now on (4 at Warlord), so earlier turtler
+results are not comparable (`BENCH_TURTLER_SITES=2` brings back the old limit to compare). Warlord, 75 minutes, Off, seed 3 (R: colony 2 wins, T: colony 1 wins, d: draw):
+
+| Game | Standard | Long haul |
+|---|---|---|
+| Steward vs Steward, colony 1 held to 2 sites | R 31.7 | R 26.2 |
+| Steward (colony 2) vs Herald (colony 1), held | R 26.8 | R 31.3 |
+| Steward vs Steward, the rule gone | R 39.0 | T 37.7 |
+| Steward rival vs the turtler on its level's sites | T 44.5 | T 47.1 |
+
+The Steward on colony 2 beat the Herald that beat it 4 of 4 on colony 1; with the cap gone, Steward against Steward
+splits. So the phase 4 doctrine table (all games with the Steward as the held colony 1) says nothing about doctrines.
+The turtler on its level's sites beat the Steward rival on both seed-3 maps it had lost (R R before): the turtler bench
+was a weaker opponent than meant. **Decided (owner, Dec 10):** 4 sites from now; new baselines come first in the next
+rival work ("the rival fights smarter"). **Open:** the doctrine games want a re-run with each doctrine on both sides.
+
+**The Architect rests its Foundry for research when merely level** (`AI_LAB.aheadBy`: tycoon 1, others still 1.25):
+**shipped,** score-neutral. Architect vs Steward, Full, seed 3 (the Steward still held to 2 sites, as in phase 4):
+Standard R 17 both ways (the game is over before its Lab is up); Long haul a draw both ways, but it now researches Power
+Tools at 30.7 minutes and Cargo Racks at 34.2, where before it researched nothing. Not tried for the Steward (no sign it
+needs it, now that its losses are explained).
 
 ## Upgrades, phase 5 (rollout), Dec 10 2026 (calls made; every open upgrades question, listed once here)
 
@@ -36,10 +66,8 @@ Refit Works; docs/upgrades-plan.md has a Status section (what each phase shipped
 - **Versus on Full by default** (phase 4's bench: about even with Off for the rival, but more draws and longer games when
   both sides refit; 18 games can't tell a draw or two from noise). More games first, or look at the draws (two colonies
   refitting their defences turns a lost game into a stand-off).
-- **The Steward lost every one of the 15 doctrine games** as colony 1, Off and Full. Either it is the weakest doctrine at
-  Warlord or colony 1's side of these maps is worse; a Steward-against-Steward run would tell.
-- **The Architect** rarely researches in a fight (its army is seldom 1.25 × its rival's). Let an economic doctrine rest
-  its Foundry when merely level? It would trade army for economy, its doctrine, but cost games.
+- **The Steward's 15 losses** and **the Architect's research:** answered above (colony 1 was held to 2 sites; the
+  Architect now rests when level).
 - **Research still comes late** for the rival (the first at 14 to 20 minutes, where it does at all): start with a cheap
   upgrade (Rapid Paving) so research matters earlier?
 - **Balance:** Power Tools (strongest) and Long-life Cells (weakest), the plan's section 2: resolved Dec 10 2026, see

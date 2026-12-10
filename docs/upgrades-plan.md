@@ -29,8 +29,8 @@ the Refit Works; calls made in IDEAS.md, the Upgrades entries):
   1.6% now; Fuel burnt at Fuel Stations 165 / 107 / 75 (the old Cells saved about a third, now over half). Charging is
   only a few percent of robots' time at most, so Cells is now mainly a Fuel tech: about half the Fuel your robots burn
   charging, 30% of every vehicle's, and warbots longer on an attack.
-- The rival (Warlord bench, Upgrades Lab only, the Steward, seeds 3, 7 and 11 on Standard and Long haul): main 4 wins and
-  2 draws at the 75-minute cap, the change 6 wins and no draws (games 8 minutes shorter on average). Too few games to
+- The rival (Warlord bench, Upgrades Lab only, the Steward, seeds 3, 7 and 11 on Standard and Long haul, the turtler on
+  2 sites as it was then): main 4 wins and 2 draws at the 75-minute cap, the change 6 wins and no draws (games 8 minutes shorter on average). Too few games to
   call it better; it is not worse.
 
 Covered as the plan asked: allies don't share upgrades (each colony's own; a shared-colony co-op is one colony); old

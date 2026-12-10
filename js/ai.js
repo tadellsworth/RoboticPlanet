@@ -496,7 +496,10 @@ function aiThink(p) {
     if (!aiShut(b)) counts[b.type] = (counts[b.type] || 0) + 1;
     if (!b.built && !BDEFS[b.type].prepaid) { if (BDEFS[b.type].mega) megaSites++; else sites++; }
   }
-  const maxSites = p === 0 && P.ai && !S.teams ? 2 : lvl.maxSites;
+  // (Dec 10 2026: no longer 2 for colony 1 when the computer runs it: that held COBALT to half a Warlord's sites in
+  // Observer mode and the bench's doctrine games, which colony 1 then always lost. The menu's backdrop is Colonist: 2.
+  // P.siteCap is the bench's alone: BENCH_TURTLER_SITES=2 gives its turtler the old 2, to compare with runs before Dec 10.)
+  const maxSites = P.siteCap || lvl.maxSites;
   if (!few) {
     aiWalls(p);
     aiTurtleWalls(p);
@@ -7296,6 +7299,8 @@ function aiTrainCars(p, lander) {
  */
 const AI_LAB = {
   from: 360, every: 15, rest: 150, wait: 150, army: 8, ahead: 1.25, spare: { crystal: 4, cement: 6 },
+  // (Dec 10 2026: the economic doctrines rest their Foundry for research when merely level with their rival)
+  aheadBy: { tycoon: 1.0 },
   order: {
     balanced: ['tools', 'motors', 'cargo', 'nanites', 'paving', 'sentry', 'cells'],
     turtle: ['sentry', 'nanites', 'tools', 'cargo', 'paving', 'motors', 'cells'],
@@ -7329,7 +7334,7 @@ function aiUpNeed(p) {
 function aiLabSaving(p, army) {
   const r = rivalOf(p);
   if (!aiUpNeed(p) || !aiLabCalm(p)) return false;
-  return army === undefined || army >= Math.max(AI_LAB.army, (r >= 0 && foes(r, p) ? aiArmyOf(r) : 0) * AI_LAB.ahead);
+  return army === undefined || army >= Math.max(AI_LAB.army, (r >= 0 && foes(r, p) ? aiArmyOf(r) : 0) * (AI_LAB.aheadBy[S.players[p].style] ?? AI_LAB.ahead));
 }
 /** The rival's research: the next upgrade in its doctrine's order, when it holds the cost (or saving for it: P.labNeed). */
 function aiResearch(p, me) {
