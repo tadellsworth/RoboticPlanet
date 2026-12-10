@@ -2332,7 +2332,7 @@ const BDEFS = {
   },
   // The Refit Works (the Upgrades setting on Full: refitOn; docs/upgrades-plan.md phase 2): the army's tiers, as the Lab's research.
   works: {
-    name: 'Refit Works', desc: 'Refits your army, one refit at a time: each kind of fighting robot has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot of that kind you have, and every one built after, is refitted at once. Two Works refit twice as fast. Only with Upgrades on Full.',
+    name: 'Refit Works', desc: 'Refits your colony, one refit at a time: each kind of fighting robot, and Workers, Haulers, trucks, trains, aircraft, ships and defences, has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot (or defence) of that kind you have, and every one built after, is refitted at once and wears a gold chevron for each tier. Two Works refit twice as fast. Only with Upgrades on Full.',
     cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, works: true, refit: true, armor: 12, buildTime: 14, war: true,
   },
   wall: {
@@ -2615,21 +2615,31 @@ function botTank(k, p) {
     : bt.arc ? { good: 'crystal', cap: p != null ? refitVal(p, k, 'cells') : ARC.cells, per: p != null ? refitVal(p, k, 'per') : ARC.perCrystal, min: 0.99 } : null;
 }
 /*
- * The Refit Works' army tiers (the Upgrades setting on Full: refitOn; docs/upgrades-plan.md phase 2). A colony refits one
+ * The Refit Works' tiers (the Upgrades setting on Full: refitOn; docs/upgrades-plan.md phases 2 and 3). A colony refits one
  * kind at a time, a tier after the one before (S.players[p].refits[kind]: tiers done, 0 for stock; P.refit: the one under
  * way, { key: kind, t }), paid from storage at the start (back on Cancel); `time` is seconds of work by a staffed Works
- * (two Works, twice as fast). A finished tier holds for every robot of that kind its colony has and builds.
+ * (two Works, twice as fast). A finished tier holds for every robot (or defence) of that kind its colony has and builds.
  *   mk     each tier in turn (Mk II, Mk III, Mk IV): its cost, time and what it does
+ *   types  the robot types the kind covers (none given: the one its key names); `blds`: building types instead (defences)
+ *   name, plural   the kind's name where it covers more than one type (refitName)
  *   the rest: a stat by tiers done, [stock, after Mk II, after Mk III, ...] (the last one holds for any tier past it;
  *   refitVal reads them). Multipliers are 1 when stock.
- *     hp     Warbot, Skirmisher: health         fire   Warbot: its reload, times this    mag  Warbot: shots it holds
- *     bld    Warbot: damage to buildings, times this
+ *     hp     Warbot, Skirmisher, Worker, Hauler: health       hpMul  trucks, aircraft, ships: health, times this (refitHp)
+ *     fire   Warbot: its reload, times this    mag  Warbot: shots it holds    bld  Warbot: damage to buildings, times this
  *     shield, regen, down   Bulwark: its shield, its regen a second, and seconds out once worn right down (BULWARK)
  *     tank, cone, fort, blast   Torch: seconds of fire in a tank, its cone (radians either side), damage to defences and
  *                               Walls (TORCH.fort), and its blast when destroyed, times this
  *     dash   Skirmisher: seconds between dashes (SKIRM.dashEvery)
  *     cells, per, jumps   Arc Caster: bolts it holds, bolts a Crystal, robots a bolt jumps on to (ARC)
  *     charge, reload, range   Railgunner: seconds to charge, seconds between slugs, its reach (RAIL, BOTS.railgunner)
+ *     off    Worker: its pace off roads, times this (OFFROAD_SLOW)       road   Hauler: its pace on roads, times this
+ *     wear   Freight Truck, Tanker: road wear a tile (WEAR_TRUCK)       blast  Tanker: its blast when destroyed, times this
+ *     fitRate, upCost   Freight Train: its upgrades (armor, Streamliner, Long Train, cars) fitted this many times as fast,
+ *                       and cost this much (trainFit, trainUpCost)      accel  Freight Train: speeding up and braking, times this
+ *     burn   aircraft, ships: Fuel burned, times this (fuelBurn)   bomb  a Vulcan Bomber's bombs on buildings, times this
+ *     seats  a Ferry's seats (ferryCap, FERRY_SEATS)
+ *     reach  Minigun Nest, Mortar Pit, Flak Gun: tiles more reach (REFIT_REACH; Mk II also gives the Pulse Turret what
+ *            Sentry Optics gives it: P.tech.sentry, see finishRefit)      armor  every defence: its armor, times this (armorMax)
  */
 const REFIT_MK = ['Mk II', 'Mk III', 'Mk IV'];
 const REFIT_COST = [{ chip: 4, alloy: 6, crystal: 4 }, { chip: 8, alloy: 10, crystal: 8 }, { chip: 10, alloy: 12, crystal: 10 }];
@@ -2648,12 +2658,54 @@ const REFITS = {
     cells: [ARC.cells, 14], per: [ARC.perCrystal, 7], jumps: [ARC.jumps, ARC.jumps, 4] },
   railgunner: { mk: [refitTier(0, 'Charges its rail in 0.6 seconds instead of 0.8.'), refitTier(1, 'Reloads in 4 seconds instead of 5, and reaches 5.5 tiles instead of 5.')],
     charge: [RAIL.charge, 0.6], reload: [RAIL.reload, RAIL.reload, 4], range: [BOTS.railgunner.range, BOTS.railgunner.range, 5.5] },
+  // The rest of the colony (phase 3): its workers, haulage, trains, aircraft, ships and defences.
+  worker: { mk: [refitTier(0, 'Health 5 → 8.'), refitTier(1, 'A quarter faster off roads.')],
+    hp: [BOTS.worker.hp, 8], off: [1, 1, 1.25] },
+  hauler: { mk: [refitTier(0, 'Health 5 → 8.'), refitTier(1, '10% faster on roads.')],
+    hp: [BOTS.hauler.hp, 8], road: [1, 1, 1.1] },
+  truck: { name: 'Truck', plural: 'Trucks', types: ['truck', 'tanker'],
+    mk: [refitTier(0, 'Freight Trucks and Tankers wear roads a third less.'), refitTier(1, 'Armored cabs: half again the health (12 instead of 8), and a Tanker\'s blast is smaller.')],
+    wear: [WEAR_TRUCK, 2], hpMul: [1, 1, 1.5], blast: [1, 1, 0.6] },
+  train: { name: 'Freight Train', plural: 'Freight Trains', types: ['freight'],
+    mk: [refitTier(0, 'Train upgrades (armor, the Streamliner, the Long Train, the cars) are fitted twice as fast and cost a quarter less.'), refitTier(1, 'Trains speed up and brake 20% quicker.')],
+    fitRate: [1, 2], upCost: [1, 0.75], accel: [1, 1, 1.2] },
+  air: { name: 'Aircraft', plural: 'Aircraft', types: ['cargoplane', 'bomber', 'airship'],
+    mk: [refitTier(0, 'Cargo Planes, Vulcan Bombers and Airships burn 20% less Fuel.'), refitTier(1, 'A quarter more health, and a Vulcan Bomber\'s bomb hits buildings 25% harder.')],
+    burn: [1, 0.8], hpMul: [1, 1, 1.25], bomb: [1, 1, 1.25] },
+  ship: { name: 'Ship', plural: 'Ships', types: ['cargoship', 'tankship', 'ferry'],
+    mk: [refitTier(0, 'Container Ships, Tanker Ships and Ferries burn 25% less Fuel.'), refitTier(1, '30% more health, and a Ferry seats 8 instead of 6.')],
+    burn: [1, 0.75], hpMul: [1, 1, 1.3], seats: [FERRY_SEATS, FERRY_SEATS, 8] },
+  defence: { name: 'Defence', plural: 'Defences', blds: [...DEFENCE_TYPES],
+    mk: [refitTier(0, 'Minigun Nests, Mortar Pits and Flak Guns reach half a tile further; Pulse Turrets 1.5 tiles further, with 6 shots from each Crystal (Sentry Optics).'),
+      refitTier(1, 'Every defence has a quarter more armor: Walls 50 instead of 40, Gates 40 instead of 32.')],
+    reach: [0, 0.5], armor: [1, 1, 1.25] },
 };
-const REFIT_ORDER = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
+const REFIT_ORDER = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'worker', 'hauler', 'truck', 'train', 'air', 'ship', 'defence'];
+/** The refit kinds of the army, and of the rest of the colony (the Works' list, in two parts). */
+const REFIT_ARMY = REFIT_ORDER.slice(0, 6), REFIT_COLONY = REFIT_ORDER.slice(6);
+/** The defences whose reach the Defences refit lengthens (the Pulse Turret's comes with Sentry Optics). */
+const REFIT_REACH = new Set(['minigun', 'mortar', 'flak']);
+/** The refit kind that covers each robot type (REFITS: `types`, or its own key). */
+const REFIT_OF = (() => { const o = {}; for (const k in REFITS) if (!REFITS[k].blds) for (const t of REFITS[k].types || [k]) o[t] = k; return o; })();
+/** A refit kind's name, many of them ('Warbots', 'Trucks', 'Defences'). */
+function refitName(k) { return REFITS[k].plural || BOTS[k].plural; }
 /** Tiers player p has refitted robots of kind k to (0: stock). */
 function refitLv(p, k) { const P = p >= 0 && typeof S !== 'undefined' && S && S.players[p]; return (P && P.refits && P.refits[k]) || 0; }
 /** Stat `stat` of a robot of kind k of player p's, with its refits (REFITS). */
 function refitVal(p, k, stat) { const a = REFITS[k][stat]; return a[Math.min(refitLv(p, k), a.length - 1)]; }
+/** The tiers robot u (or defence u) has from its colony's refits: 0 for stock (the marks drawn on it: drawRefitMark). */
+function refitTiers(u) { const k = u.ent === 'b' ? (DEFENCE_TYPES.has(u.type) ? 'defence' : null) : REFIT_OF[u.type]; return k ? refitLv(u.owner, k) : 0; }
+/** The most health a robot of `type` of player p's has, with its refits (REFITS: hp, hpMul). */
+function refitHp(p, type) {
+  const k = REFIT_OF[type], R = k && REFITS[k], base = BOTS[type].hp;
+  return !R ? base : R.hp ? refitVal(p, k, 'hp') : R.hpMul ? Math.round(base * refitVal(p, k, 'hpMul')) : base;
+}
+/** Building b's full armor: its BDEFS armor, a quarter more for a defence refitted to Mk III (REFITS.defence). */
+function armorMax(b) { const a = BDEFS[b.type].armor; return DEFENCE_TYPES.has(b.type) && b.owner >= 0 ? a * refitVal(b.owner, 'defence', 'armor') : a; }
+/** Fuel robot u burns, times this: aircraft and ships refitted (REFITS.air, REFITS.ship). */
+function fuelBurn(u) { const k = REFIT_OF[u.type]; return k === 'air' || k === 'ship' ? refitVal(u.owner, k, 'burn') : 1; }
+/** The seats a Ferry of player p's has (FERRY_SEATS; 8 with ships refitted to Mk III). */
+function ferryCap(p) { return refitVal(p, 'ship', 'seats'); }
 /** Ramps are planned in Paths (with roads), not from the build menu. */
 
 const INPUT_CAP = 3;   // how many of each input a production building stockpiles (its def.hopper instead, if it has one)
@@ -3090,18 +3142,21 @@ const TECHS = {
   nanites: { name: 'Nanite Repair', desc: 'Bots and buildings slowly mend themselves once nothing has hit them for a while.', cost: { chip: 4, crystal: 8, alloy: 4 }, time: 100 },
 };
 const TECH_ORDER = ['cargo', 'cells', 'paving', 'sentry', 'motors', 'tools', 'nanites'];
+/** The upgrades the Research Lab offers in this game: with the Refit Works in it (refitOn) Sentry Optics is the Works' (Defences Mk II), not the Lab's. */
+function labTechs() { return typeof refitOn === 'function' && refitOn() ? TECH_ORDER.filter((k) => k !== 'sentry') : TECH_ORDER; }
 /*
  * The Upgrades game setting (S.settings.upgrades; Custom Game, Observer, the multiplayer lobby): 'off' has no Research
  * Lab, 'lab' has it (for every colony, the computer's too: aiResearch). Colony starts on Lab only and Versus on Off, as
  * before the setting; a save from before it has none and reads as that (labOn). Missions keep their own `lab` flag.
- * 'full' has the Lab and the Refit Works too (refitOn): the army's Mk tiers (REFITS; phase 2 of docs/upgrades-plan.md).
+ * 'full' has the Lab and the Refit Works too (refitOn): Mk tiers for the army, the colony's robots, vehicles and defences
+ * (REFITS; phases 2 and 3 of docs/upgrades-plan.md). Sentry Optics then moves from the Lab to the Works (labTechs).
  */
 const UPGRADE_LEVELS = ['off', 'lab', 'full'];
 const UPGRADE_NAMES = { off: 'Off', lab: 'Lab only', full: 'Full' };
 const UPGRADE_INFO = {
   off: 'Upgrades: Off. No Research Lab: every colony plays with its robots and buildings as they come.',
   lab: 'Upgrades: Lab only. A Research Lab (Make tab) researches colony-wide upgrades: Cargo Racks, Turbo Motors, Power Tools and more. The computer rivals research too.',
-  full: 'Upgrades: Full. The Research Lab, and a Refit Works (Defend tab) that refits your army: Mk II and Mk III Warbots, Bulwarks, Torches, Skirmishers, Arc Casters and Railgunners (Warbots a Mk IV too). The computer rivals research but do not refit yet.',
+  full: 'Upgrades: Full. The Research Lab, and a Refit Works (Defend tab) that refits a kind at a time to Mk II and Mk III: the army (Warbots a Mk IV too), Workers, Haulers, trucks, trains, aircraft, ships and defences (Sentry Optics moves there). The computer rivals research but do not refit yet.',
 };
 /** The Upgrades setting a game of this mode starts on unless picked otherwise. */
 function upgradesDefault(mode) { return mode === 'colony' ? 'lab' : 'off'; }

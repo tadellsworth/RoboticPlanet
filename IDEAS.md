@@ -7,6 +7,37 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Upgrades, phase 3, Dec 10 2026 (the colony's refits, Sentry Optics on the Works, refit marks; calls made, open questions)
+
+Shipped: Mk II and Mk III on the Refit Works for **Workers, Haulers, Trucks** (Freight Truck and Tanker), **Freight
+Trains, Aircraft** (Cargo Plane, Vulcan Bomber, Airship), **Ships** (Container Ship, Tanker Ship, Ferry) and
+**Defences**, the same costs and times as the army's; **Sentry Optics moved** to the Works on Full; **refit marks**. The
+"from" numbers in the plan's table all matched the code (Worker and Hauler health 5, Walls 40, Gates 32, Ferry seats 6).
+- **Calls made where the plan gave no number:** Worker Mk III "faster off road" is a quarter faster (pace off roads 0.4 →
+  0.5); Truck Mk II "wear roads less" is 3 → 2 a tile; the smaller Tanker blast is 60% (as the Torch's); Train Mk II
+  "25% cheaper" rounds each good (armor 6/3/3 → 5/2/2, never under 1); "bombers hit buildings harder" is 25% (14 →
+  17.5, the bomb's target only, not its splash); ships' 30% more health is rounded (Container Ship 39, Tanker Ship and
+  Ferry 34). Defences Mk III's "+25% armor" is every `DEFENCE_TYPES` building (Missile Silos, the Lance and the Dome
+  too), and it is Mk II's reach +0.5 for Minigun Nests, Mortar Pits and Flak Guns, not the Point-Defence Turret or
+  Disruptor. All untested for balance.
+- **Call made: what "Trucks" and "Aircraft" cover.** Trucks are the Freight Truck and Tanker (not the Road Train or the
+  Troop Carrier); Aircraft the Cargo Plane, Vulcan Bomber and Airship (not spacecraft). Open: give the Road Train the
+  trucks' refit too, or the train's?
+- **Call made: Sentry Optics.** With Upgrades on Full the Lab no longer offers it: it is Defences Mk II on the Works
+  (which also sets the old Sentry Optics flag, so the Pulse Turret code, the "every upgrade" Colony goal and old saves
+  all read it as before). A save that had it, loaded on Full, gets Defences Mk II free (`sentryRefit`). With the **Lab
+  only** (and in Colony and missions) it stays the Lab's: there is no Works there, and dropping it would take a turret
+  upgrade away from those games. The rival's doctrine lists are unchanged: on Full it skips Sentry Optics (the Warden
+  goes on to Nanite Repair), on Lab only it researches it as before.
+- **Call made: refits on train upgrades already on order.** The cheaper cost holds for orders placed after the refit;
+  calling off an older order gives back what Mk II prices it at now (a little less than was paid). Rare; not worth a save field.
+- **Call made: the marks.** One gold chevron per tier (Mk II one, Mk III two, a Warbot's Mk IV three), at the robot's
+  lower left (an aircraft's by its health bar, a defence's at its lower left corner), for every colony's units (a rival's
+  refits are worth seeing); hidden below 14 px tiles and in clean screenshots.
+- **Open:** a mission goal for the Works (phase 5); the rival's refits (phase 4: it should also want the Truck and
+  Train refits with its logistics); the Works' list is long (13 kinds): hide ships, trains or aircraft on maps that
+  can't have them?
+
 ## Upgrades, phase 2, Dec 10 2026 (the Refit Works and army tiers, as docs/upgrades-plan.md; calls made, open questions)
 
 Shipped: the **Refit Works** (Defend tab, after the Repair Station, key E), the Mk II and Mk III tiers (Warbot Mk IV) for
@@ -24,9 +55,8 @@ matched the code.
   mission goal in phase 5, once Versus can default to Full. A goal for it would sit in a First Contact war mission.
 - **Open: the art.** The Works borrows the Repair Station's bay with a hazard-striped gantry, claw and lamp drawn over it
   in code (ART_GUIDE Batch 52). A real render from `renderer/` would read better.
-- **Open: no markings on refitted robots** (phase 3 of the plan), so an army's tiers only show in the panels.
-- Not in this phase: the rival's refits (phase 4: it never builds a Works), Sentry Optics moving to the Works as the
-  Pulse Turret Mk II, and the Workers', vehicles' and defences' tiers (phase 3).
+- Markings on refitted robots, Sentry Optics on the Works and the colony's tiers came in phase 3 (above). The rival's
+  refits are phase 4: it never builds a Works.
 
 ## Upgrades, phase 1, Dec 10 2026 (built as the owner approved: docs/upgrades-plan.md; calls made, open questions)
 

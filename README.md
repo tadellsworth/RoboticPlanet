@@ -5062,24 +5062,41 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   upgrade tables differ show as different versions in the lobby.
 - **The Refit Works** (`BDEFS.works`, Defend tab after the Repair Station, key `E`; 8 Cement, 6 Alloy, 3 Chips; staffed;
   `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full, not in a mission, with `warOn()`;
-  docs/upgrades-plan.md phase 2). Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
+  docs/upgrades-plan.md phases 2 and 3). Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
   (`{ key: kind, t }`) and `P.refits` (`{ kind: tiers done }`). `startRefit`/`cancelRefit`/`finishRefit`/`updateWorks` in
   `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × mult`
   per staffed Works (two, twice as fast), staffed only while a refit is under way. A finished tier holds at once for
-  every robot of the kind (`finishRefit` adds the health it gains to those out) and every one built after (`addBot`).
+  every robot of the kind (`finishRefit` adds the health it gains to those out, and the armor a defence gains to those
+  standing) and every one built after (`addBot` via `refitHp`; a defence's `armorMax`).
   **Tiers** (`REFITS`, `REFIT_MK`, `REFIT_COST`, `REFIT_TIME`, `REFIT_ORDER` in `js/defs.js`): each kind's `mk` list
   (Mk II 4 Chips, 6 Alloy, 4 Crystal, 75 s; Mk III 8, 10, 8, 120 s; the Warbot's Mk IV 10, 12, 10, 150 s) and each stat
   by tiers done, read by `refitVal(p, kind, stat)`: Warbot `hp` 12/15, `fire` (reload × 1/1.15 from Mk III: `gunCd`),
   `mag` 10/15 (`botMag(k, p)`), `bld` × 1.25 at Mk IV (`gunBld`); Bulwark `shield` 40/55, `regen` 4/6, `down` 8/5;
   Torch `tank` 12/16 (`botTank(k, p)`), `cone` 0.5/0.62, `fort` 1.6/1.92, `blast` × 0.6; Skirmisher `hp` 9/11, `dash`
   6/4.5; Arc Caster `cells` 10/14, `per` 5/7, `jumps` 3/4; Railgunner `charge` 0.8/0.6, `reload` 5/4, `range` 5/5.5
-  (`botRange`). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
+  (`botRange`). **The colony's kinds** (phase 3; a kind covers the robot types in its `types`, `REFIT_OF` maps a type to
+  its kind, `refitName` names it): Workers `hp` 5/8, `off` × 1.25 off roads (`moveAlong`); Haulers `hp` 5/8, `road` × 1.1
+  on roads; Trucks (Freight Truck, Tanker) `wear` 3/2 a tile (`wearRoad`), `hpMul` × 1.5 (8 → 12), `blast` × 0.6 (a
+  Tanker's); Freight Trains `fitRate` × 2 and `upCost` × 0.75 for their upgrades (`trainFit`, `trainUpCost(k, p)`, each
+  good rounded, at least 1), `accel` × 1.2 for speeding up and braking (`trainBt`, a Long Train too); Aircraft (Cargo
+  Plane, Vulcan Bomber, Airship) `burn` × 0.8 (`fuelBurn`, also `flightFuel`), `hpMul` × 1.25, `bomb` × 1.25 (a bomb's
+  hit on its target: `bombImpact`); Ships (Container Ship, Tanker Ship, Ferry) `burn` × 0.75, `hpMul` × 1.3 (rounded),
+  `seats` 6/8 (`ferryCap`); Defences (`blds`: every `DEFENCE_TYPES` building) `reach` +0.5 for Minigun Nests, Mortar
+  Pits and Flak Guns (`REFIT_REACH`, added in `auraRange`) and Sentry Optics for Pulse Turrets (`finishRefit` sets
+  `P.tech.sentry` at Defences Mk II), `armor` × 1.25 (`armorMax`, read by repair, Nanite Repair, a Keep's mending, the
+  armor bars). **Sentry Optics** is the Works' on Full: `labTechs()` leaves it out of the Lab's list there, `startResearch`
+  turns it down, the rival's `aiResearch` skips it in its doctrine's order (a Warden goes on to Nanite Repair), and
+  `sentryRefit` gives a colony that has it (a save from before, or research under way when saved) Defences Mk II on
+  loading. With the Lab only it stays the Lab's. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
+  tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defence, from 14 px tiles up (ART_GUIDE "Refit
+  marks"). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
   last); a save without them has none. The rival never builds it (refit choices are phase 4). Art: the Repair
   Station's bay (`works@0/1` in the manifest and `TOD_KEYS`) with `drawWorksMark` over it (ART_GUIDE Batch 52).
   **The Upgrades panel** (`Shift+I`, `openUpgrades`/`refreshUpgrades` in `js/ui.js`; **All upgrades** on a Lab's or a
   Works' panel): the Lab's research and progress, the Works' refits (orderable there), and how many Freight Trains
   are upgraded with a link to the Trains panel. (`U` stays Your robots; `Shift+U` the Trains panel.) Test:
-  `tools/refit-test.js` (each stat, Cancel, a second Works, saves, the fingerprint, two devices in lockstep).
+  `tools/refit-test.js` (each stat on robots out and new, Cancel, a second Works, Sentry Optics with the Works on and
+  off, saves, the fingerprint, two devices in lockstep).
   **The rival researches** with the Lab on (`AI_LAB`, `aiLabWant`, `aiResearch` in `js/ai.js`; not on Easy): from
   `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
   turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with

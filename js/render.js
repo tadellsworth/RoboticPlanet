@@ -5146,13 +5146,13 @@ function drawBarrier(ctx, type, cx, cy, s, owner, b) {
     if (c[1]) ctx.fillRect(cx, cy - h - st / 2, half, st);
   }
   // Cracks once it has taken a beating.
-  if (b && b.built && b.armor < BDEFS[type].armor * 0.6) {
+  if (b && b.built && b.armor < armorMax(b) * 0.6) {
     ctx.strokeStyle = 'rgba(30,30,34,0.75)';
     ctx.lineWidth = Math.max(1, s * 0.03);
     ctx.beginPath();
     const r = rects[0];
     ctx.moveTo(r[0] + r[2] * 0.2, r[1] - h + r[3] * 0.15); ctx.lineTo(r[0] + r[2] * 0.45, r[1] - h + r[3] * 0.5); ctx.lineTo(r[0] + r[2] * 0.35, r[1] - h + r[3] * 0.85);
-    if (b.armor < BDEFS[type].armor * 0.3) { ctx.moveTo(r[0] + r[2] * 0.8, r[1] - h + r[3] * 0.2); ctx.lineTo(r[0] + r[2] * 0.6, r[1] - h + r[3] * 0.55); }
+    if (b.armor < armorMax(b) * 0.3) { ctx.moveTo(r[0] + r[2] * 0.8, r[1] - h + r[3] * 0.2); ctx.lineTo(r[0] + r[2] * 0.6, r[1] - h + r[3] * 0.55); }
     ctx.stroke();
   }
 }
@@ -7324,6 +7324,24 @@ function drawBot(ctx, u, sx, sy, s) {
   botBars(ctx, u, sx, sy, s);
 }
 
+/**
+ * Refit marks (ART_GUIDE "Refit marks"): one gold chevron for each tier a robot's or a defence's kind has been refitted
+ * past stock at the Refit Works (Mk II one, Mk III two, a Warbot's Mk IV three), stacked upwards from (x, y), the bottom
+ * one; s is the tile size in px. A dark rim keeps them readable on any ground and any team colour. Left off when zoomed
+ * far out (they'd be specks) and in a clean screenshot.
+ */
+function drawRefitMark(ctx, n, x, y, s) {
+  if (!n || R.clean || s < 14) return;
+  const w = Math.max(8, s * 0.2), h = w * 0.38, gap = h * 1.15, th = Math.max(2, w * 0.2);
+  ctx.save();
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (let k = 0; k < n; k++) { const yy = y - k * gap; ctx.moveTo(x - w / 2, yy + h / 2); ctx.lineTo(x, yy - h / 2); ctx.lineTo(x + w / 2, yy + h / 2); }
+  ctx.strokeStyle = 'rgba(12,14,18,0.9)'; ctx.lineWidth = th + 2.2; ctx.stroke();
+  ctx.strokeStyle = '#ffcf4d'; ctx.lineWidth = th; ctx.stroke();
+  ctx.restore();
+}
+
 /** A robot's battery bar (low: orange; flat: flashing red) and health bar. */
 function botBars(ctx, u, sx, sy, s) {
   if (S.grove && typeof t2SlowTell === 'function') t2SlowTell(ctx, u, sx, sy, s); // (slowed in a foe's grove: leaves swirl round it, js/terraform2.js)
@@ -9117,7 +9135,8 @@ function render(dtReal) {
       if (e.type === 'lander' && R.clean < 2 && fallenBaseOf(e) >= 0) drawFallenBase(ctx, e, cx, cy, z); // (a fallen ally's: its retake ring, FALLEN)
       buildingSmoke(e);
       const def = BDEFS[e.type];
-      if (e.built) { const w = z * 0.8 * (def.foot || 1); hpBar(ctx, e.id, e.armor < def.armor - 0.05 ? e.armor / def.armor : 1, cx - w / 2, cy - z * 0.62 * (def.foot || 1), w, Math.max(3, z * 0.08)); }
+      if (e.built) { const w = z * 0.8 * (def.foot || 1), am = armorMax(e); hpBar(ctx, e.id, e.armor < am - 0.05 ? e.armor / am : 1, cx - w / 2, cy - z * 0.62 * (def.foot || 1), w, Math.max(3, z * 0.08)); }
+      if (e.built && DEFENCE_TYPES.has(e.type)) drawRefitMark(ctx, refitTiers(e), cx - z * 0.34 * (def.foot || 1), cy + z * 0.24 * (def.foot || 1), z); // (Defences refitted at the Works)
       const mine = e.owner === ME && !R.clean;
       if (mine) drawBadge(ctx, e, cx - z * 0.32, cy - z * 0.32, z);
       if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32, z); // (Work under fire: braveB)
@@ -9171,6 +9190,7 @@ function render(dtReal) {
       const ga = ctx.globalAlpha, apart = recyclingNow(e) ? clamp(e.task.t / recycleTime(e.type), 0, 1) : 0;
       if (apart) ctx.globalAlpha = ga * (1 - 0.8 * apart);
       drawBot(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z);
+      if (!BOTS[e.type].air && !e.parked) drawRefitMark(ctx, refitTiers(e), ox + (e.x + jx) * z - z * 0.3, oy + (e.y + jy) * z + z * 0.14, z); // (refitted at the Works: its marks; aircraft get theirs in the air layer)
       if (e.type === 'worker' && z >= 10) drawHaulMove(ctx, e, ox + (e.x + jx) * z, oy + (e.y + jy) * z, z); // (an arm loading or unloading its crate)
       if (BOTS[e.type].truck) vehicleSmoke(e, e.x + jx, e.y + jy, e.face || 0);
       if (e.loot) drawCrate(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - z * 0.22, z * 0.2, e.loot);
@@ -13706,6 +13726,7 @@ function drawAirLayer(ctx, ox, oy, z, inView) {
     const want = u.face || 0, turn = 3 * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
     u.rface = u.rface === undefined ? want : u.rface + clamp(wrapAngle(want - u.rface), -turn, turn);
     drawPlane(ctx, u, ox + u.x * z, oy + u.y * z, z, planeAlt(u));
+    drawRefitMark(ctx, refitTiers(u), ox + u.x * z - z * 0.42, oy + u.y * z - z * 0.4, z); // (refitted: its marks, by its health bar)
   }
   if (S.space && typeof spaceDrawAir === 'function') spaceDrawAir(ctx, ox, oy, z, inView); // (space: drifting rocks, derelicts, spacecraft, lasers and tracers: js/space.js)
   drawFlakSearchlights(ctx, ox, oy, z, inView, 'lit');

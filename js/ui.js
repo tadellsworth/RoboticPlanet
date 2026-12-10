@@ -3820,7 +3820,7 @@ function updateMapTip() {
     key = 'b' + b.id;
     html = `<b>${b.owner === ME ? '' : playerName(b.owner) + ' '}${def.name}</b>` + (b.owner === ME && b.status ? `<em>${b.status}</em>` : '') +
       (def.mil && !(b.owner === ME && b.status) ? `<em>${b.garrison.length} warbot${b.garrison.length === 1 ? '' : 's'} inside</em>` : '') +
-      (b.armor < def.armor ? `<em>Armor ${Math.ceil(b.armor)}/${def.armor}</em>` : '');
+      (b.armor < armorMax(b) ? `<em>Armor ${Math.ceil(b.armor)}/${armorMax(b)}</em>` : '');
   } else if (bot) {
     key = 'u' + bot.id;
     html = `<b>${bot.owner === ME ? '' : playerName(bot.owner) + ' '}${BOTS[bot.type].name}</b>` + (bot.owner === ME ? `<em>${botActivity(bot)}</em>` : '') +
@@ -5189,9 +5189,9 @@ function portSection(b) {
   const f = portFerry(b);
   html += '<div class="section-label">Beach landing</div>';
   html += f ? `<div class="stepper"><button class="btn" id="sh-land-minus" aria-label="Fewer warbots">−</button><span class="n" id="sh-land-n">3</span><button class="btn" id="sh-land-plus" aria-label="More warbots">+</button><button class="btn primary" id="sh-land" style="flex:1">Choose the beach</button></div>
-    <p class="hint">The Ferry here takes up to ${FERRY_SEATS} armed warbots from your garrisons and lands them on any shore it can sail to, the rival's too. They hold the beach under a rally flag.</p>
+    <p class="hint">The Ferry here takes up to ${ferryCap(ME)} armed warbots from your garrisons and lands them on any shore it can sail to, the rival's too. They hold the beach under a rally flag.</p>
     <button class="btn" id="sh-found">Found a Port on another shore</button><p class="hint">The Ferry loads ${costText(PORT_FOUND.cost)} here and up to ${PORT_FOUND.workers} idle Workers, and puts up a Port on an empty shore that claims the land ${PORT_FOUND.claim} tiles round it: a foothold on another island.</p>`
-    : `<p class="hint">A Ferry tied up here can land up to ${FERRY_SEATS} warbots on any shore, the rival's too.</p>`;
+    : `<p class="hint">A Ferry tied up here can land up to ${ferryCap(ME)} warbots on any shore, the rival's too.</p>`;
   return html;
 }
 
@@ -9394,9 +9394,9 @@ function openBuildingSheet(b) {
     if ($('sh-air')) for (const btn of $('sh-air').querySelectorAll('button[data-k]')) btn.onclick = () => { const f = freePlane(b); if (!f) return; sfx('click'); startAirdrop(f, btn.dataset.k); };
     if ($('sh-airsup')) for (const btn of $('sh-airsup').children) btn.onclick = () => set('airSupply', btn.dataset.v === '1');
     if ($('sh-land')) {
-      UI.landN = clamp(UI.landN || 3, 1, FERRY_SEATS);
+      UI.landN = clamp(UI.landN || 3, 1, ferryCap(ME));
       $('sh-land-minus').onclick = () => { UI.landN = Math.max(1, UI.landN - 1); refreshSheet(); };
-      $('sh-land-plus').onclick = () => { UI.landN = Math.min(FERRY_SEATS, UI.landN + 1); refreshSheet(); };
+      $('sh-land-plus').onclick = () => { UI.landN = Math.min(ferryCap(ME), UI.landN + 1); refreshSheet(); };
       $('sh-land').onclick = () => { const f = portFerry(b); if (!f) return; sfx('click'); startLanding(f, UI.landN); };
       if ($('sh-found')) $('sh-found').onclick = () => { const f = portFerry(b); if (!f) return; sfx('click'); startLanding(f, 0, 'port'); };
     }
@@ -9543,7 +9543,7 @@ function megaParts(b, parts) {
 function refreshFix(b) {
   const el = $('sh-fix'), def = BDEFS[b.type];
   let key, html = '';
-  if (!b.built || b.armor >= def.armor - 0.05 || b.mDown || (b.mOff && !b.mReady)) { key = 'ok'; } // (a megastructure knocked out, or seized and not paid for: see megaParts)
+  if (!b.built || b.armor >= armorMax(b) - 0.05 || b.mDown || (b.mOff && !b.mReady)) { key = 'ok'; } // (a megastructure knocked out, or seized and not paid for: see megaParts)
   else if (b.fixLeft > 0) {
     const w = getE(b.fixer);
     key = 'fixing' + (w && w.task && w.task.phase === 'work' ? 'w' : 'g') + Math.ceil(b.fixLeft);
@@ -9641,8 +9641,8 @@ function refreshBuildingSheet(b) {
     parts.push('<div class="section-label">Materials delivered</div><div class="goodlist">' +
       Object.keys(siteCost(b)).map((g) => goodTag(g, `${b.stock[g] || 0}/${siteCost(b)[g]}`, (b.stock[g] || 0) < siteCost(b)[g])).join('') + '</div>');
   } else {
-    parts.push(`<div class="kv"><span>Armor</span><span>${Math.ceil(Math.max(0, b.armor))} / ${def.armor}</span></div>
-      <div class="bar armor"><div style="width:${Math.max(0, (b.armor / def.armor) * 100)}%"></div></div>`);
+    parts.push(`<div class="kv"><span>Armor</span><span>${Math.ceil(Math.max(0, b.armor))} / ${armorMax(b)}${refitTiers(b) ? ` <span class="label-note">(Defences ${REFIT_MK[refitTiers(b) - 1]})</span>` : ''}</span></div>
+      <div class="bar armor"><div style="width:${Math.max(0, (b.armor / armorMax(b)) * 100)}%"></div></div>`);
     if (def.mega) megaParts(b, parts);
     if (mine && stormOverB(b)) parts.push(`<div class="kv"><span>Storm</span><span><b class="err">Under a rival's storm front</b>: robots slow, sites go up slower, guns reach less. Destroy its Atmosphere Engine, or build your own: its circle is calm</span></div>`);
     if (mine && def.staff) {
@@ -10158,13 +10158,13 @@ function refreshBuildingSheet(b) {
  */
 function refreshResearch() {
   const el = $('sh-research'), P = S.players[ME], r = P.research, have = spendable(ME);
-  const key = (r ? r.key : '-') + TECH_ORDER.map((k) => (tech(ME, k) ? 'd' : canPay(ME, TECHS[k].cost) ? 'y' : 'n')).join('');
+  const key = (r ? r.key : '-') + labTechs().map((k) => (tech(ME, k) ? 'd' : canPay(ME, TECHS[k].cost) ? 'y' : 'n')).join('');
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     el.innerHTML = (r
       ? `<div class="research-now"><div class="kv"><span>Researching <b>${TECHS[r.key].name}</b></span><button class="btn small ghost" id="sh-rcancel">Cancel</button></div><div class="bar"><div id="sh-rbar"></div></div></div>`
       : '<p class="hint">Pick an upgrade: its cost comes out of storage now, and a worker in the Lab researches it. Every upgrade lasts the whole game.</p>') +
-      `<div class="tech-list">${TECH_ORDER.map((k) => {
+      `<div class="tech-list">${labTechs().map((k) => {
         const d = TECHS[k], done = tech(ME, k), now = r && r.key === k;
         return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${d.name}</b><span>${done ? 'Done ✓' : `${d.time} s`}</span></div><p>${d.desc}</p>` +
           (done ? '' : `<div class="tech-foot"><span class="bcost">${costHTML(d.cost, have)}</span>${now ? '<span class="ok">Under way</span>'
@@ -10185,13 +10185,13 @@ function refreshResearch() {
 
 /** The Refit Works' list (refreshRefit, the Upgrades panel): each army kind, its next tier and a Refit button, or how far it is refitted. */
 function refitListHTML(have, r) {
-  return `<div class="tech-list">${REFIT_ORDER.map((k) => {
+  return [['The army', REFIT_ARMY], ['The colony', REFIT_COLONY]].map(([head, ks]) => `<div class="section-label">${head}</div><div class="tech-list">${ks.map((k) => {
     const R = REFITS[k], n = refitLv(ME, k), done = n >= R.mk.length, now = r && r.key === k, tier = done ? null : R.mk[n];
     const got = n ? `<span class="label-note">${R.mk.slice(0, n).map((m, i) => `${REFIT_MK[i]}: ${m.desc}`).join(' ')}</span>` : '';
-    return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${BOTS[k].plural}${done ? ` ${REFIT_MK[n - 1]}` : ` → ${REFIT_MK[n]}`}</b><span>${done ? 'Done ✓' : `${tier.time} s`}</span></div>` +
+    return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${refitName(k)}${done ? ` ${REFIT_MK[n - 1]}` : ` → ${REFIT_MK[n]}`}</b><span>${done ? 'Done ✓' : `${tier.time} s`}</span></div>` +
       (done ? `<p>${got}</p>` : `<p>${tier.desc}</p>${got ? `<p>${got}</p>` : ''}<div class="tech-foot"><span class="bcost">${costHTML(tier.cost, have)}</span>${now ? '<span class="ok">Under way</span>'
         : `<button class="btn small${r ? '' : ' primary'}" data-refit="${k}" ${r || !canPay(ME, tier.cost) ? 'disabled' : ''}>Refit</button>`}</div>`) + '</div>';
-  }).join('')}</div>`;
+  }).join('')}</div>`).join('');
 }
 /** The key a refit list is drawn for: rebuilt only when something on it changes, so a tap isn't lost. */
 function refitKey(r) { return (r ? r.key : '-') + REFIT_ORDER.map((k) => { const n = refitLv(ME, k), t = REFITS[k].mk[n]; return n + (t && canPay(ME, t.cost) ? 'y' : 'n'); }).join(''); }
@@ -10200,7 +10200,7 @@ function refitWire(el) {
   for (const btn of el.querySelectorAll('button[data-refit]')) btn.onclick = () => {
     const k = btn.dataset.refit, mk = REFIT_MK[refitLv(ME, k)];
     act('refit', [k], (why) => {
-      if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(`Refit started: ${BOTS[k].plural} ${mk}.`, 'info'); }
+      if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(`Refit started: ${refitName(k)} ${mk}.`, 'info'); }
       el.dataset.key = ''; UI.upgSig = '';
       refreshSheet();
     });
@@ -10212,8 +10212,8 @@ function refitWire(el) {
 }
 /** The refit under way, with its bar and Cancel (or a hint when there is none). */
 function refitNowHTML(r) {
-  return r ? `<div class="research-now"><div class="kv"><span>Refitting <b>${BOTS[r.key].plural}</b> to ${REFIT_MK[refitLv(ME, r.key)]}</span><button class="btn small ghost rf-cancel">Cancel</button></div><div class="bar"><div class="rf-bar"></div></div></div>`
-    : '<p class="hint">Pick a refit: its cost comes out of storage now (all of it back on Cancel), and a worker in the Works fits it. When it is done every robot of that kind you have, and every one built after, has it. One refit at a time; a second Works is twice as fast.</p>';
+  return r ? `<div class="research-now"><div class="kv"><span>Refitting <b>${refitName(r.key)}</b> to ${REFIT_MK[refitLv(ME, r.key)]}</span><button class="btn small ghost rf-cancel">Cancel</button></div><div class="bar"><div class="rf-bar"></div></div></div>`
+    : '<p class="hint">Pick a refit: its cost comes out of storage now (all of it back on Cancel), and a worker in the Works fits it. When it is done every robot (or defence) of that kind you have, and every one built after, has it. One refit at a time; a second Works is twice as fast.</p>';
 }
 /** How far the refit under way is, 0 to 1. */
 function refitFrac(r) { return r ? Math.min(1, r.t / REFITS[r.key].mk[refitLv(ME, r.key)].time) : 0; }
@@ -10256,25 +10256,25 @@ function refreshUpgrades() {
   const P = S.players[ME], r = P.research, f = P.refit, have = spendable(ME);
   const hasB = (t) => S.buildings.some((b) => !b.dead && b.owner === ME && b.type === t && b.built);
   const trains = myTrains(), upTrains = trains.filter((u) => TRAIN_UPS.some((k) => trainHas(u, k))).length;
-  const sig = [labOn(), refitOn(), hasB('lab'), hasB('works'), r ? r.key : '-', TECH_ORDER.map((k) => (tech(ME, k) ? 'd' : 'n')).join(''), refitKey(f), trains.length, upTrains].join('|');
+  const sig = [labOn(), refitOn(), hasB('lab'), hasB('works'), r ? r.key : '-', labTechs().map((k) => (tech(ME, k) ? 'd' : 'n')).join(''), refitKey(f), trains.length, upTrains].join('|');
   if (sig !== UI.upgSig) {
     UI.upgSig = sig;
     let h = '';
     // The Research Lab
-    h += `<div class="section-label">Research Lab <span class="label-note">${TECH_ORDER.filter((k) => tech(ME, k)).length} of ${TECH_ORDER.length} researched</span></div>`;
+    h += `<div class="section-label">Research Lab <span class="label-note">${labTechs().filter((k) => tech(ME, k)).length} of ${labTechs().length} researched</span></div>`;
     if (!labOn()) h += '<p class="hint">Upgrades are off in this game: no Research Lab (game setup: Upgrades).</p>';
     else {
       h += r ? `<div class="research-now"><div class="kv"><span>Researching <b>${TECHS[r.key].name}</b></span><span class="label-note" id="upg-rpc"></span></div><div class="bar"><div id="upg-rbar"></div></div></div>`
         : `<p class="hint">${hasB('lab') ? 'Nothing being researched: pick an upgrade on the Lab\'s panel.' : 'Build a <b>Research Lab</b> (Build → Make) to research colony-wide upgrades.'}</p>`;
-      h += `<div class="goodlist upg-tags">${TECH_ORDER.map((k) => `<span class="upg-tag${tech(ME, k) ? ' on' : ''}" title="${TECHS[k].desc}">${tech(ME, k) ? '✓ ' : ''}${TECHS[k].name}</span>`).join('')}</div>`;
+      h += `<div class="goodlist upg-tags">${labTechs().map((k) => `<span class="upg-tag${tech(ME, k) ? ' on' : ''}" title="${TECHS[k].desc}">${tech(ME, k) ? '✓ ' : ''}${TECHS[k].name}</span>`).join('')}</div>`;
       if (hasB('lab')) h += '<button class="btn small ghost" data-go="lab">Lab panel ›</button>';
     }
     // The Refit Works
     h += `<div class="section-label">Refit Works <span class="label-note">${REFIT_ORDER.reduce((n, k) => n + refitLv(ME, k), 0)} of ${REFIT_ORDER.reduce((n, k) => n + REFITS[k].mk.length, 0)} refits done</span></div>`;
     if (!refitOn()) h += `<p class="hint">${S.mission ? 'No refits in this mission.' : 'Refits are only with Upgrades on Full (game setup: Upgrades).'}</p>`;
     else {
-      if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, one kind at a time.</p>';
-      h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${BOTS[k].plural}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
+      if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, Workers, Haulers, vehicles and defences, one kind at a time.</p>';
+      h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${refitName(k)}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
     }
     // Trains
     h += `<div class="section-label">Train upgrades <span class="label-note">${upTrains} of ${trains.length} Freight Train${trains.length === 1 ? '' : 's'} upgraded</span></div>
@@ -10463,15 +10463,15 @@ function refreshTrainArmor(u) {
   if (u.armorOrder) {
     btn.hidden = true;
     const st = u.inside ? getE(u.inside) : null;
-    hint.textContent = st && BDEFS[st.type].station ? `Being fitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(A.fit - (u.armorOrder.t || 0)))}s to go.`
+    hint.textContent = st && BDEFS[st.type].station ? `Being fitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(trainFit('armor', ME) - (u.armorOrder.t || 0)))}s to go.`
       : 'Paid for: it finishes its run and stops at a Rail Station, where the yard fits the armor and guns.';
     return;
   }
   const why = trainActWhy(ME, u, 'armor');
   btn.hidden = false;
   btn.disabled = !!why;
-  btn.textContent = `Armor this train (${costText(A.cost)})`;
-  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${A.fit}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + trainShortText(A.cost);
+  btn.textContent = `Armor this train (${costText(trainUpCost('armor', ME))})`;
+  hint.textContent = `Plating and two guns, paid from storage and fitted at a Rail Station (it stops there about ${trainFit('armor', ME)}s): ${A.hp} more hit points and ${less}% less damage, a pulse cannon for enemy robots and vehicles, and a flak gun for aircraft.` + trainShortText(trainUpCost('armor', ME));
   trainWhyLine('sh-tarmor-why', why);
 }
 
@@ -10521,13 +10521,13 @@ function refreshTrainStream(u) {
   let h, why = '';
   if (u.stream) { btn.hidden = true; h = `<b>Streamliner.</b> About ${fast} tiles a second (a Freight Train ${slow}), quick to start and stop; two goods wagons and ${hp - C.hp} hit points, no armor, one car at most. With a Troop Car, warbots and Workers take it on much shorter trips than a plain train.`; }
   else if (u.streamOrder && u.streamOrder.owe) { btn.hidden = true; h = trainOweText(u.streamOrder, 'the yard refits it'); }
-  else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(C.fit - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
+  else if (u.streamOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Being refitted at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(trainFit('stream', ME) - (u.streamOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard refits it.'; }
   else {
     why = trainActWhy(ME, u, 'stream');
     btn.hidden = false; btn.disabled = !!why;
-    const label = `Refit as Streamliner (${costText(C.cost)})`;
+    const label = `Refit as Streamliner (${costText(trainUpCost('stream', ME))})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `A refit for speed, paid from storage and done at a Rail Station (${C.fit}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + trainShortText(C.cost);
+    h = `A refit for speed, paid from storage and done at a Rail Station (${trainFit('stream', ME)}s): about ${fast} tiles a second instead of ${slow}, quicker to start and stop, still slower than a Maglev Pod. It gives up two of its four goods wagons (${BOTS.freight.carry - C.wagons * TRAIN_CARS.share} goods) and a third of its health, takes no armor and one car at most. Best with a Troop Car, to move warbots and Workers fast.` + trainShortText(C.cost);
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tstream-why', why);
@@ -10539,13 +10539,13 @@ function refreshTrainLong(u) {
   let h, why = '';
   if (u.long) { btn.hidden = true; h = `<b>Long Train.</b> Eight wagons: ${botCarry(u)} goods${u.cars ? ', its cars coupled double' : ''}${u.cars && u.cars.troop ? ` (${trainSeats(u)} seats)` : ''}${u.cars && u.cars.tank ? ` (${trainTank(u)} Crude or Fuel)` : ''}. Same top speed, a little slower to start and stop; it fills ${C.tail} tiles of track behind its locomotive, so it needs longer passing loops.`; }
   else if (u.longOrder && u.longOrder.owe) { btn.hidden = true; h = trainOweText(u.longOrder, 'the yard couples the wagons on'); }
-  else if (u.longOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Wagons being coupled on at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(C.fit - (u.longOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard couples the wagons on.'; }
+  else if (u.longOrder) { btn.hidden = true; h = st && BDEFS[st.type].station && !cargoCount(u) ? `Wagons being coupled on at the ${BDEFS[st.type].name}: ${Math.max(1, Math.ceil(trainFit('long', ME) - (u.longOrder.t || 0)))}s to go.` : 'Paid for: it finishes its run and stops at a Rail Station, where the yard couples the wagons on.'; }
   else {
     why = trainActWhy(ME, u, 'long');
     btn.hidden = false; btn.disabled = !!why;
-    const label = `Refit as Long Train (${costText(C.cost)})`;
+    const label = `Refit as Long Train (${costText(trainUpCost('long', ME))})`;
     if (btn.textContent !== label) btn.textContent = label;
-    h = `Twice the length, done at a Rail Station (${C.fit}s): twice the goods (${botCarry(u) * C.mul} instead of ${botCarry(u)}), and every car coupled double: a Troop Car seats ${TRAIN_CARS.troop.seats * C.mul}, a Tank Car holds ${TRAIN_CARS.tank.hold * C.mul}, a Track Layer's hopper twice as much. Same top speed, a little slower to start and stop, and it takes more track (longer passing loops). Armor is fine; not with the Streamliner.`;
+    h = `Twice the length, done at a Rail Station (${trainFit('long', ME)}s): twice the goods (${botCarry(u) * C.mul} instead of ${botCarry(u)}), and every car coupled double: a Troop Car seats ${TRAIN_CARS.troop.seats * C.mul}, a Tank Car holds ${TRAIN_CARS.tank.hold * C.mul}, a Track Layer's hopper twice as much. Same top speed, a little slower to start and stop, and it takes more track (longer passing loops). Armor is fine; not with the Streamliner.`;
   }
   if (hint.innerHTML !== h) hint.innerHTML = h;
   trainWhyLine('sh-tlong-why', why);
@@ -10561,7 +10561,7 @@ function refreshTrainStrip(u) {
     const why = on && !u.strip ? trainActWhy(ME, u, 'strip', k) : '';
     btn.hidden = !on || !!u.strip; btn.disabled = !!why;
     whys.push(why);
-    const back = {}; for (const g in trainUpCost(k)) { const n = ord ? trainUpCost(k)[g] - ((ord.owe && ord.owe[g]) || 0) : Math.floor(trainUpCost(k)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
+    const back = {}; for (const g in trainUpCost(k, ME)) { const n = ord ? trainUpCost(k, ME)[g] - ((ord.owe && ord.owe[g]) || 0) : Math.floor(trainUpCost(k, ME)[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
     const label = ord ? `Cancel the ${trainUpName(k)} order${Object.keys(back).length ? ` (${costText(back)} back)` : ''}` : `Remove the ${trainUpName(k)} (${costText(back)} back)`;
     if (btn.textContent !== label) btn.textContent = label;
   }
@@ -10591,19 +10591,19 @@ function refreshTrainCars(u) {
     const why = btn.hidden ? '' : trainActWhy(ME, u, 'car', k);
     btn.disabled = !!why;
     whys.push(why);
-    const label = `Fit a ${name} (${costText(C[k].cost)})`;
+    const label = `Fit a ${name} (${costText(trainUpCost(k, ME))})`;
     if (btn.textContent !== label) btn.textContent = label;
   }
   const bits = [];
   if (o && o.owe) bits.push(`<b>${CAR_NAME[o.k]}:</b> ` + trainOweText(o, 'the yard couples it on'));
-  else if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${CAR_NAME[o.k]}:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(C[o.k].fit - (o.t || 0)))}s to go.` : `<b>${CAR_NAME[o.k]}</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
+  else if (o) bits.push(st && BDEFS[st.type].station && !cargoCount(u) ? `<b>${CAR_NAME[o.k]}:</b> being coupled on at the ${BDEFS[st.type].name}, ${Math.max(1, Math.ceil(trainFit(o.k, ME) - (o.t || 0)))}s to go.` : `<b>${CAR_NAME[o.k]}</b> paid for: it finishes its run and stops at a Rail Station, where the yard couples it on.`);
   if (u.cars && u.cars.troop) bits.push(`<b>Troop Car:</b> ${trainSeats(u)} seats. Warbots and Workers going far take the train when it's clearly quicker: they walk to a station, it comes for them and takes them to the station nearest where they're going. It stops short of enemy guns and warbots and lets them out. A train lost with riders takes them with it.`);
-  else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(C.troop.cost)}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
+  else if (!(o && o.k === 'troop')) bits.push(`<b>Troop Car</b> (${costText(trainUpCost('troop', ME))}): ${C.troop.seats} seats for warbots and Workers on long trips, in place of a goods wagon.`);
   if (u.cars && u.cars.tank) bits.push(`<b>Tank Car:</b> ${trainTank(u)} Crude or Fuel beside its goods. Its line's far station keeps Fuel and Crude for the buildings round it, and sends spare Crude and Fuel home. Destroyed with a load, it explodes.`);
-  else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(C.tank.cost)}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
-  if (!(u.cars && u.cars.layer) && !(o && o.k === 'layer')) bits.push(`<b>Track Layer</b> (${costText(C.layer.cost)}): lays the track you plan on from the end of its line, from Cement and Alloy it carries (see Track Layer below).`);
+  else if (!(o && o.k === 'tank')) bits.push(`<b>Tank Car</b> (${costText(trainUpCost('tank', ME))}): ${C.tank.hold} Crude or Fuel between your Rail Stations, in place of a goods wagon.`);
+  if (!(u.cars && u.cars.layer) && !(o && o.k === 'layer')) bits.push(`<b>Track Layer</b> (${costText(trainUpCost('layer', ME))}): lays the track you plan on from the end of its line, from Cement and Alloy it carries (see Track Layer below).`);
   bits.push(`Each car takes a goods wagon's place: this train carries ${botCarry(u)} goods.` + (u.stream || u.streamOrder ? ` A Streamliner takes ${TRAIN_STREAM.cars} car at most.` : ''));
-  if (!o) { const sh = CAR_KINDS.filter((k) => !(u.cars && u.cars[k]) && trainShortText(C[k].cost)); if (sh.length) bits.push(`Storage is short of what ${sh.length > 1 ? 'a car costs' : `a ${CAR_NAME[sh[0]]} costs`}: order it all the same and it is paid as the goods come in, while the train keeps working.`); }
+  if (!o) { const sh = CAR_KINDS.filter((k) => !(u.cars && u.cars[k]) && trainShortText(trainUpCost(k, ME))); if (sh.length) bits.push(`Storage is short of what ${sh.length > 1 ? 'a car costs' : `a ${CAR_NAME[sh[0]]} costs`}: order it all the same and it is paid as the goods come in, while the train keeps working.`); }
   const html = bits.join(' ');
   if ($('sh-tcars-hint').innerHTML !== html) $('sh-tcars-hint').innerHTML = html;
   trainWhyLine('sh-tcars-why', whys);
@@ -11334,7 +11334,7 @@ function myTrains() { return S.bots.filter((u) => !u.dead && u.owner === ME && B
 /** Train u's number in the Trains panel (1 the oldest). */
 function trainNo(u) { return myTrains().indexOf(u) + 1; }
 /** What an order on train u costs: the Streamliner, armor or a car; a removal pays back half (TRAIN_STRIP). */
-function trainActCost(what, k) { return what === 'stream' ? TRAIN_STREAM.cost : what === 'long' ? TRAIN_LONG.cost : what === 'armor' ? TRAIN_ARMOR.cost : what === 'car' ? TRAIN_CARS[k].cost : {}; }
+function trainActCost(what, k) { return what === 'stream' || what === 'long' || what === 'armor' ? trainUpCost(what, ME) : what === 'car' ? trainUpCost(k, ME) : {}; }
 /** A station (or other store) in the Trains panel's words: "the station 12 tiles east" (of your Command Base). */
 function trainPlace(b) {
   if (!b || b.dead) return 'a station';

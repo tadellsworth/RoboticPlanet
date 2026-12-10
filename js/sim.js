@@ -1526,7 +1526,7 @@ function workerBattery(u, dt) {
       const b = getE(u.inside);
       if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + SHIP_MEND * dt);
       if (u.bat < SHIP_REFUEL && b && BDEFS[b.type].port && S.tick % 15 === u.id % 15) refuel(u, b);
-    } else if (u.moved || u.path) u.bat = Math.max(0, u.bat - SHIP_BURN * dt * drainMul(u));
+    } else if (u.moved || u.path) u.bat = Math.max(0, u.bat - SHIP_BURN * dt * drainMul(u) * fuelBurn(u));
     return;
   }
   if (u.bat === undefined) u.bat = 100;
@@ -2213,7 +2213,7 @@ function moveAlong(u, dt) {
   // whatever else it's told to do meanwhile starts from the deck, not the ground below.
   if (u.pi > 0 && u.path[u.pi] !== undefined && S.bAt[u.path[u.pi - 1]] && viaLink(u.path[u.pi - 1]) === u.path[u.pi]) { here = u.path[u.pi - 1]; u.deck = [here, u.path[u.pi]]; }
   else deckEnds(u);
-  const bt = u.stream || u.long ? trainBt(u) : BOTS[u.type]; // (a Streamliner: quicker, TRAIN_STREAM; a Long Train slower to start and stop, TRAIN_LONG)
+  const bt = BOTS[u.type].rail ? trainBt(u) : BOTS[u.type]; // (a Streamliner: quicker, TRAIN_STREAM; a Long Train slower to start and stop, TRAIN_LONG; trains refitted to Mk III quicker: REFITS)
   // A Freight Train: down the track at its own speed, braking for curves and the end of its trip; it
   // never waits for road traffic (road traffic waits for it at level crossings). A ship sails the same way.
   if (bt.rail || bt.sea) {
@@ -2302,6 +2302,7 @@ function moveAlong(u, dt) {
     speed *= wrong ? ONEWAY_WRONG : (pv === 3 ? expressSpeed(bt, wear) : pv === 2 ? asphaltSpeed(wear) : PAVE[pv || 1].speed) * tjF; // (an Express lane: its own speed for trucks, see expressSpeed)
     if (bt.truck && pv < 2 && !bt.troop) speed *= bt.train ? TRAIN_ROAD : TRUCK_ROAD; // heavy: only asphalt lets it run flat out (a Troop Carrier is light)
     if (isJunction(here) && !S.lights[here] && !S.over[here]) { speed *= JUNCTION_SLOW; jcF = JUNCTION_SLOW; } // crossing carefully
+    if (u.type === 'hauler') speed *= refitVal(u.owner, 'hauler', 'road'); // (Haulers Mk III: REFITS)
   } else {
     if (S.ramp[here]) speed *= SLOPE_SPEED; else if (S.res[here]) speed *= 0.75;
     if (liftWreckAt(here)) speed *= LIFT.slow; // (climbing over a fallen Lift's cable)
@@ -2309,7 +2310,7 @@ function moveAlong(u, dt) {
     if (!S.bAt[here]) {
       const fleeing = u.task && u.task.type === 'flee'; // running from a nuclear blast: no time to keep to the roads
       if (bt.roadOnly) speed *= fleeing ? OFFROAD_SLOW : HAULER_STRANDED; // a hauler caught off the road crawls back to it
-      else if (bt.offroad && !harvestTrip(u)) speed *= bt.offSlow || OFFROAD_SLOW;
+      else if (bt.offroad && !harvestTrip(u)) speed *= (bt.offSlow || OFFROAD_SLOW) * (u.type === 'worker' ? refitVal(u.owner, 'worker', 'off') : 1); // (Workers Mk III: REFITS)
     }
   }
   const vmax = speed * batFactor(u) * speedMul(u);
@@ -3724,11 +3725,11 @@ function updateRepairStation(b, def, dt) {
 
 /** Cement a full repair of building b would cost now, beyond any repair already paid for. */
 function repairCost(b) {
-  const def = BDEFS[b.type], missing = def.armor - b.armor - (b.fixLeft || 0);
+  const def = BDEFS[b.type], full = armorMax(b), missing = full - b.armor - (b.fixLeft || 0);
   if (missing <= 0.5) return 0;
   // Never dearer than putting up a new one (a battered Wall costs no more than a fresh Wall's 5 Cement).
   const whole = sumValues(def.cost || {}) || Infinity;
-  return Math.max(1, Math.ceil(Math.min(missing / ARMOR_PER_CEMENT, (whole * missing) / def.armor - 1e-9)));
+  return Math.max(1, Math.ceil(Math.min(missing / ARMOR_PER_CEMENT, (whole * missing) / full - 1e-9)));
 }
 
 /** Pay for a building's repair: a free worker comes and restores its armor. '' or why not. */
@@ -3740,7 +3741,7 @@ function requestRepair(owner, b) {
   if (!n) return b.fixLeft > 0 ? 'A repair is already on the way.' : 'It isn\'t damaged.';
   if (playerGoods(owner).cement < n) return `Repairing it takes ${n} Cement.`;
   takeGood(owner, 'cement', n);
-  b.fixLeft = BDEFS[b.type].armor - b.armor; // paid in full
+  b.fixLeft = armorMax(b) - b.armor; // paid in full
   return '';
 }
 
@@ -3762,14 +3763,14 @@ function doFix(u, t, dt) {
     return;
   }
   if (mustRecharge(u) || headBack(u, t)) { cancelTask(u); if (!mustRecharge(u)) goCharge(u); return; }
-  const def = BDEFS[b.type];
-  const gain = Math.min(b.fixLeft, def.armor - b.armor, FIX_RATE * dt * S.players[u.owner].mult * batFactor(u));
+  const full = armorMax(b); // (a defence refitted to Mk III has more: REFITS.defence)
+  const gain = Math.min(b.fixLeft, full - b.armor, FIX_RATE * dt * S.players[u.owner].mult * batFactor(u));
   b.armor += gain;
   b.fixLeft -= gain;
   u.busy = 1;
-  if (b.fixLeft <= 0.01 || b.armor >= def.armor - 0.01) {
+  if (b.fixLeft <= 0.01 || b.armor >= full - 0.01) {
     b.fixLeft = 0;
-    if (b.armor >= def.armor - 0.01) { b.armor = def.armor; if (murmurCutOn(b)) murmurPowerBack(b); } // (repaired: the power the Murmur cut comes back)
+    if (b.armor >= full - 0.01) { b.armor = full; if (murmurCutOn(b)) murmurPowerBack(b); } // (repaired: the power the Murmur cut comes back)
     if (b.mOff && b.mReady) megaOnline(b); // (a seized megastructure, paid for: this Worker brought it online)
     cancelTask(u);
     u.idleT = 0;
@@ -5211,7 +5212,7 @@ function completeBuilding(b) {
   b.inc = {};
   b.res = {};
   b.builder = 0;
-  b.armor = def.armor;
+  b.armor = armorMax(b);
   b.born = S.time;
   delete b.placedAt; // (finished: it can't be taken back now, see undoSite)
   // A priority set on the construction site was for building it: the finished building starts at Normal.
@@ -8703,7 +8704,7 @@ function keepOver(b) {
   return null;
 }
 /** Extra reach (tiles) and reload factor a defence gets from a Keep's aura. */
-function auraRange(b) { return (keepOver(b) ? KEEP.range : 0) - (stormOverB(b) ? (BDEFS[b.type].range || 0) * (1 - STORM.range) : 0); } // (under a foe's Storm Front its guns reach STORM.range as far)
+function auraRange(b) { return (REFIT_REACH.has(b.type) ? refitVal(b.owner, 'defence', 'reach') : 0) + (keepOver(b) ? KEEP.range : 0) - (stormOverB(b) ? (BDEFS[b.type].range || 0) * (1 - STORM.range) : 0); } // (under a foe's Storm Front its guns reach STORM.range as far)
 function auraRate(b) { return keepOver(b) ? KEEP.rate : 1; }
 /** Damage to building b after a Keep's aura: Walls and Gates in it take a third less. */
 function keepShield(b, dmg) { return BDEFS[b.type].barrier && keepOver(b) ? dmg / KEEP.wallMul : dmg; }
@@ -8718,7 +8719,7 @@ function updateKeep(b, def, dt) {
   const r2 = KEEP.aura * KEEP.aura;
   for (const w of S.buildings) {
     if (w.dead || !w.built || w.owner !== b.owner || !BDEFS[w.type].barrier || dist2(w.x, w.y, b.x, b.y) > r2) continue;
-    const max = BDEFS[w.type].armor;
+    const max = armorMax(w);
     if (w.armor >= max || S.time - (w.lastHit || -99) < KEEP.quiet) continue;
     if (keepOver(w) !== b) continue; // the nearest Keep does the mending
     w.armor = Math.min(max, w.armor + KEEP.mend * step);
@@ -15332,9 +15333,9 @@ function wallToGate(owner, b) {
   const cost = gateUpgradeCost();
   if (!canAffordRoad(owner, cost)) return `A Gate costs ${costText(cost)} more than a Wall: not enough ${missingGoods(owner, cost)} in storage.`;
   payRoad(owner, cost);
-  const frac = clamp(b.armor / BDEFS.wall.armor, 0, 1);
+  const frac = clamp(b.armor / armorMax(b), 0, 1);
   b.type = 'gate';
-  b.armor = Math.max(1, Math.round(BDEFS.gate.armor * frac * 10) / 10);
+  b.armor = Math.max(1, Math.round(armorMax(b) * frac * 10) / 10);
   delete b.cost;
   outpostRoads(b.x, b.y); // roads either side now run through it
   for (const [di, dj] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj)) markDirty(b.x + di, b.y + dj);
@@ -17208,6 +17209,7 @@ function startResearch(p, k) {
   const P = S.players[p], def = TECHS[k];
   if (!def) return 'Unknown upgrade.';
   if (tech(p, k)) return 'Already researched.';
+  if (!labTechs().includes(k)) return `${def.name} is the Refit Works' in this game: Defences Mk II.`;
   if (P.research) return `Already researching ${TECHS[P.research.key].name}.`;
   if (!S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'lab' && b.built)) return 'Build a Research Lab first.';
   if (!canPay(p, def.cost)) return `Not enough ${missingGoods(p, def.cost)} in storage.`;
@@ -17230,6 +17232,7 @@ function finishResearch(p, lab) {
   (P.tech = P.tech || {})[k] = true;
   P.research = null;
   if (k === 'tools') P.mult *= 1.15;
+  sentryRefit(p);
   postMsg(p, `Research complete: ${def.name}. ${def.desc}`, lab.x, lab.y, 'good');
   if (isMe(p)) sfx('complete');
 }
@@ -17253,14 +17256,24 @@ function updateLab(b, dt) {
 
 /* ------------------------------------------------------------------ the Refit Works (the army's tiers: REFITS) */
 
+/**
+ * Sentry Optics with the Refit Works in the game (refitOn): it is Defences Mk II there (labTechs), so a colony that has it
+ * (from a save made before, or research that was under way) has Defences Mk II, free. Called on loading and on research done.
+ */
+function sentryRefit(p) {
+  const P = S.players[p];
+  if (!refitOn() || !P || !tech(p, 'sentry') || refitLv(p, 'defence') || (P.refit && P.refit.key === 'defence')) return;
+  (P.refits = P.refits || {}).defence = 1;
+}
+
 /** Refit the robots of kind k of player p's to their next tier: '' if started, or why not. */
 function startRefit(p, k) {
   const P = S.players[p], R = REFITS[k];
   if (!R) return 'Unknown refit.';
   if (!refitOn()) return 'Refits are only with Upgrades on Full.';
   const n = refitLv(p, k);
-  if (n >= R.mk.length) return `${BOTS[k].plural} are refitted all the way.`;
-  if (P.refit) return `Already refitting ${BOTS[P.refit.key].plural} to ${REFIT_MK[refitLv(p, P.refit.key)]}.`;
+  if (n >= R.mk.length) return `${refitName(k)} are refitted all the way.`;
+  if (P.refit) return `Already refitting ${refitName(P.refit.key)} to ${REFIT_MK[refitLv(p, P.refit.key)]}.`;
   if (!S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'works' && b.built)) return 'Build a Refit Works first.';
   const cost = R.mk[n].cost;
   if (!canPay(p, cost)) return `Not enough ${missingGoods(p, cost)} in storage.`;
@@ -17279,17 +17292,24 @@ function cancelRefit(p) {
   P.refit = null;
 }
 
-/** A refit done: the kind's next tier, for every robot of it the colony has (their health and shields grow with it) and builds. */
+/**
+ * A refit done: the kind's next tier, for every robot (or defence) of it the colony has and builds. Their health, and a
+ * defence's armor, grow with it; Defences Mk II brings Sentry Optics (P.tech.sentry: what it does for Pulse Turrets).
+ */
 function finishRefit(p, works) {
   const P = S.players[p], k = P.refit.key, R = REFITS[k], n = refitLv(p, k);
-  const hp0 = R.hp ? refitVal(p, k, 'hp') : 0;
+  const hp0 = {}, arm0 = new Map();
+  if (!R.blds) for (const t of R.types || [k]) hp0[t] = refitHp(p, t);
+  else for (const b of S.buildings) if (!b.dead && b.owner === p && R.blds.includes(b.type)) arm0.set(b, armorMax(b));
   (P.refits = P.refits || {})[k] = n + 1;
   P.refit = null;
-  if (R.hp) {
-    const d = refitVal(p, k, 'hp') - hp0;
-    if (d) for (const u of S.bots) if (!u.dead && u.owner === p && u.type === k) { u.maxHp += d; u.hp += d; }
+  for (const t in hp0) {
+    const d = refitHp(p, t) - hp0[t];
+    if (d) for (const u of S.bots) if (!u.dead && u.owner === p && u.type === t) { u.maxHp += d; u.hp += d; }
   }
-  postMsg(p, `Refit complete: ${BOTS[k].plural} ${REFIT_MK[n]}. ${R.mk[n].desc}`, works.x, works.y, 'good');
+  for (const [b, a] of arm0) if (b.built) { const d = armorMax(b) - a; if (d > 0) b.armor += d; }
+  if (k === 'defence' && n === 0) (P.tech = P.tech || {}).sentry = true;
+  postMsg(p, `Refit complete: ${refitName(k)} ${REFIT_MK[n]}. ${R.mk[n].desc}`, works.x, works.y, 'good');
   if (isMe(p)) sfx('complete');
 }
 
@@ -17306,7 +17326,7 @@ function updateWorks(b, dt) {
   b.working = true;
   r.t += dt * P.mult;
   const n = refitLv(b.owner, r.key), tier = REFITS[r.key].mk[n];
-  b.status = `Refitting ${BOTS[r.key].plural} to ${REFIT_MK[n]}: ${Math.min(99, Math.floor((100 * r.t) / tier.time))}%`;
+  b.status = `Refitting ${refitName(r.key)} to ${REFIT_MK[n]}: ${Math.min(99, Math.floor((100 * r.t) / tier.time))}%`;
   if (r.t >= tier.time) finishRefit(b.owner, b);
 }
 
@@ -17317,7 +17337,7 @@ function naniteRepair() {
     for (const u of S.bots) if (!u.dead && u.owner === P.id && u.hp < u.maxHp && S.time - (u.hurtT ?? -99) > 12) u.hp = Math.min(u.maxHp, u.hp + 0.3);
     for (const b of S.buildings) {
       if (b.dead || b.owner !== P.id || !b.built || b.fixLeft > 0 || b.cut || b.mDown || b.mOff) continue;
-      const max = BDEFS[b.type].armor;
+      const max = armorMax(b);
       if (b.armor < max && S.time - (b.lastHit ?? -99) > 15) b.armor = Math.min(max, b.armor + 0.25);
     }
   }
@@ -22111,7 +22131,7 @@ function orderTrainArmor(owner, u, dry) {
   if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
   if (dry) return '';
   u.armorOrder = { t: 0 };
-  trainUpBuy(owner, u, TRAIN_ARMOR.cost, u.armorOrder);
+  trainUpBuy(owner, u, trainUpCost('armor', owner), u.armorOrder);
   return '';
 }
 
@@ -22120,7 +22140,7 @@ function fitTrainArmor(u, dt) {
   const st = u.inside ? getE(u.inside) : null;
   if (!st || st.dead || st.owner !== u.owner || !BDEFS[st.type].station) return;
   u.armorOrder.t = (u.armorOrder.t || 0) + dt;
-  if (u.armorOrder.t < TRAIN_ARMOR.fit) return;
+  if (u.armorOrder.t < trainFit('armor', u.owner)) return;
   delete u.armorOrder;
   u.armored = 1;
   u.maxHp += TRAIN_ARMOR.hp;
@@ -22219,7 +22239,7 @@ function orderTrainCar(owner, u, k, dry) {
   if ((u.stream || u.streamOrder) && trainCarsN(u) >= TRAIN_STREAM.cars) return `A Streamliner takes ${TRAIN_STREAM.cars === 1 ? 'one car' : TRAIN_STREAM.cars + ' cars'} at most: it has only two wagons.`;
   if (dry) return '';
   u.carOrder = { k, t: 0 };
-  trainUpBuy(owner, u, C.cost, u.carOrder);
+  trainUpBuy(owner, u, trainUpCost(k, owner), u.carOrder);
   return '';
 }
 /** Train u, with a car on order: the Rail Station it's stopped in fits it (TRAIN_CARS[k].fit s), its goods unloaded first. */
@@ -22228,7 +22248,7 @@ function fitTrainCar(u, dt) {
   if (!st || st.dead || st.owner !== u.owner || !BDEFS[st.type].station || cargoCount(u) > 0) return;
   const k = u.carOrder.k;
   u.carOrder.t = (u.carOrder.t || 0) + dt;
-  if (u.carOrder.t < TRAIN_CARS[k].fit) return;
+  if (u.carOrder.t < trainFit(k, u.owner)) return;
   delete u.carOrder;
   (u.cars = u.cars || {})[k] = 1;
   addFx('ring', st.x + 0.5, st.y + 0.5, { color: PLAYER_COLORS[u.owner], r: 1.6 });
@@ -22256,14 +22276,18 @@ function trainToFit(u) {
  */
 /** The goods wagons train u gave up (its cars, and the Streamliner's two). */
 function trainWagonsOff(u) { return trainCarsN(u) + (u && u.stream ? TRAIN_STREAM.wagons : 0); }
-let _slBt = null, _lgBt = null;
-/** Train u's driving numbers: a Freight Train's, or a Streamliner's (quicker). */
+const _trBt = new Map(); // (each kind of train's movement: Freight Train's BOTS entry → [8 variants by Long, Streamliner, refit])
+/** Train u's driving numbers: a Freight Train's, a Streamliner's (quicker) or a Long Train's (slower to start and stop), quicker still to start and stop with trains refitted to Mk III (REFITS.train). */
 function trainBt(u) {
-  const f = BOTS[u.type];
-  if (u.long) { if (!_lgBt || _lgBt.of !== f || _lgBt.a0 !== f.accel) _lgBt = { ...f, accel: (f.accel || BOT_ACCEL) * TRAIN_LONG.accel, brake: (f.brake || BOT_BRAKE) * TRAIN_LONG.brake, of: f, a0: f.accel }; return _lgBt; } // (a Long Train: TRAIN_LONG)
-  if (!u.stream) return f;
-  if (!_slBt || _slBt.of !== f || _slBt.v0 !== f.speed) _slBt = { ...f, speed: f.speed * TRAIN_STREAM.speed, accel: f.accel * TRAIN_STREAM.accel, brake: f.brake * TRAIN_STREAM.brake, of: f, v0: f.speed };
-  return _slBt;
+  const f = BOTS[u.type], q = refitVal(u.owner, 'train', 'accel'), v = (u.long ? 1 : 0) + (u.stream ? 2 : 0) + (q !== 1 ? 4 : 0);
+  if (!v) return f;
+  let a = _trBt.get(f);
+  if (!a) _trBt.set(f, (a = []));
+  if (!a[v] || a[v].q !== q) {
+    const L = u.long ? TRAIN_LONG : null, St = u.stream && !u.long ? TRAIN_STREAM : null;
+    a[v] = { ...f, speed: f.speed * (St ? St.speed : 1), accel: (f.accel || BOT_ACCEL) * (L ? L.accel : St ? St.accel : 1) * q, brake: (f.brake || BOT_BRAKE) * (L ? L.brake : St ? St.brake : 1) * q, q };
+  }
+  return a[v];
 }
 /** Train u's top speed on the flat (tiles a second). */
 function trainSpeed(u) { return BOTS.freight.speed * (u && u.stream ? TRAIN_STREAM.speed : 1); }
@@ -22280,7 +22304,7 @@ function orderTrainStream(owner, u, dry) {
   if (trainCarsN(u) > TRAIN_STREAM.cars) return `Remove one of its cars first: a Streamliner takes ${TRAIN_STREAM.cars === 1 ? 'one car' : TRAIN_STREAM.cars + ' cars'} at most.`;
   if (dry) return '';
   u.streamOrder = { t: 0 };
-  trainUpBuy(owner, u, TRAIN_STREAM.cost, u.streamOrder);
+  trainUpBuy(owner, u, trainUpCost('stream', owner), u.streamOrder);
   return '';
 }
 /** Set train u's most hit points to m, keeping its share of health. */
@@ -22290,7 +22314,7 @@ function fitTrainStream(u, dt) {
   const st = u.inside ? getE(u.inside) : null;
   if (!st || st.dead || st.owner !== u.owner || !BDEFS[st.type].station || cargoCount(u) > 0) return;
   u.streamOrder.t = (u.streamOrder.t || 0) + dt;
-  if (u.streamOrder.t < TRAIN_STREAM.fit) return;
+  if (u.streamOrder.t < trainFit('stream', u.owner)) return;
   delete u.streamOrder;
   u.stream = 1;
   trainMaxHp(u, u.maxHp - TRAIN_STREAM.hp);
@@ -22318,7 +22342,7 @@ function orderTrainLong(owner, u, dry) {
   if (u.strip) return 'Wait until the yard has finished removing its upgrade.';
   if (dry) return '';
   u.longOrder = { t: 0 };
-  trainUpBuy(owner, u, TRAIN_LONG.cost, u.longOrder);
+  trainUpBuy(owner, u, trainUpCost('long', owner), u.longOrder);
   return '';
 }
 /** Train u, with the Long Train on order: the Rail Station it's stopped in couples the wagons on (TRAIN_LONG.fit s), its goods unloaded first. */
@@ -22326,14 +22350,22 @@ function fitTrainLong(u, dt) {
   const st = u.inside ? getE(u.inside) : null;
   if (!st || st.dead || st.owner !== u.owner || !BDEFS[st.type].station || cargoCount(u) > 0) return;
   u.longOrder.t = (u.longOrder.t || 0) + dt;
-  if (u.longOrder.t < TRAIN_LONG.fit) return;
+  if (u.longOrder.t < trainFit('long', u.owner)) return;
   delete u.longOrder;
   u.long = 1;
   addFx('ring', st.x + 0.5, st.y + 0.5, { color: PLAYER_COLORS[u.owner], r: 1.8 });
   postMsg(u.owner, `A Freight Train is a Long Train now: twice the wagons, ${botCarry(u)} goods aboard at most${u.cars ? ' and its cars coupled double' : ''}.`, st.x, st.y, 'good');
 }
-/** What upgrade k on train u costs: armor, the Streamliner, the Long Train or a car. */
-function trainUpCost(k) { return k === 'armor' ? TRAIN_ARMOR.cost : k === 'stream' ? TRAIN_STREAM.cost : k === 'long' ? TRAIN_LONG.cost : TRAIN_CARS[k].cost; }
+/** What train upgrade k costs player p: armor, the Streamliner, the Long Train or a car (a quarter less with trains refitted: REFITS.train). */
+function trainUpCost(k, p) {
+  const C = k === 'armor' ? TRAIN_ARMOR.cost : k === 'stream' ? TRAIN_STREAM.cost : k === 'long' ? TRAIN_LONG.cost : TRAIN_CARS[k].cost, m = p == null ? 1 : refitVal(p, 'train', 'upCost');
+  if (m === 1) return C;
+  const o = {};
+  for (const g in C) o[g] = Math.max(1, Math.round(C[g] * m));
+  return o;
+}
+/** Seconds a Rail Station's yard takes to fit train upgrade k for player p (half with trains refitted: REFITS.train). */
+function trainFit(k, p) { return (k === 'armor' ? TRAIN_ARMOR.fit : k === 'stream' ? TRAIN_STREAM.fit : k === 'long' ? TRAIN_LONG.fit : TRAIN_CARS[k].fit) / refitVal(p, 'train', 'fitRate'); }
 /** The name of train upgrade k. */
 function trainUpName(k) { return k === 'armor' ? 'armor' : k === 'stream' ? 'Streamliner refit' : k === 'long' ? 'Long Train refit' : CAR_NAME[k] || 'car'; }
 /** Does train u have upgrade k fitted? */
@@ -22381,7 +22413,7 @@ function trainUpPay(u, short) {
 }
 /** Call off train u's order `o` for upgrade k: what was paid goes back to the storage nearest. */
 function trainUpCancel(u, k, o) {
-  const C = trainUpCost(k), back = {};
+  const C = trainUpCost(k, u.owner), back = {};
   for (const g in C) { const n = C[g] - ((o.owe && o.owe[g]) || 0); if (n > 0) back[g] = n; }
   if (k === 'armor') delete u.armorOrder; else if (k === 'stream') delete u.streamOrder; else if (k === 'long') delete u.longOrder; else delete u.carOrder;
   if (!trainOwes(u)) S.planQ = (S.planQ || []).filter((it) => !(it[0] === 'u' && it[1] === u.id));
@@ -22430,7 +22462,7 @@ function stripTrain(u, dt) {
   else if (k === 'stream') { delete u.stream; trainMaxHp(u, u.maxHp + TRAIN_STREAM.hp); }
   else if (k === 'long') { delete u.long; if (u.hop) layerEmpty(u, st); } // (a Track Layer's hopper emptied into storage: it reloads to its own size)
   else { delete u.cars[k]; if (!Object.keys(u.cars).length) delete u.cars; if (k === 'layer') layerEmpty(u, st); }
-  const C = trainUpCost(k), back = {};
+  const C = trainUpCost(k, u.owner), back = {};
   for (const g in C) { const n = Math.floor(C[g] * TRAIN_STRIP.back); if (n > 0) back[g] = n; }
   const store = nearestStoreTo(u.owner, st.x + 0.5, st.y + 0.5);
   if (store) for (const g in back) bump(store.stock, g, back[g]);
@@ -23694,7 +23726,7 @@ function updateFerry(u, dt) {
   if (!line) { if (u.aboard && u.aboard.length) unloadFerry(u, here, true); return; }
   const other = here === home ? far : here === far ? home : null;
   if (!other) { sailTo(u, home); return; }
-  let seats = FERRY_SEATS;
+  let seats = ferryCap(u.owner);
   for (const v of ferryAboard(u)) seats -= seatsFor(v);
   for (const v of S.bots) {
     if (seats <= 0) break;
@@ -23787,7 +23819,7 @@ function sailOut(owner, f) {
 }
 
 /** Free seats on Ferry f. */
-function ferrySeats(f) { let n = FERRY_SEATS; for (const v of ferryAboard(f)) n -= seatsFor(v); return n; }
+function ferrySeats(f) { let n = ferryCap(f.owner); for (const v of ferryAboard(f)) n -= seatsFor(v); return n; }
 
 /**
  * Warbots of yours standing within FERRY_REACH of Ferry f (only those in `ids`, if given) come aboard, as many as
@@ -23993,7 +24025,7 @@ function orderLanding(owner, f, i, j, count, all) {
   const why = landingBlocked(owner, f, i, j);
   if (why) return why;
   const port = getE(f.inside);
-  count = Math.min(count || FERRY_SEATS, FERRY_SEATS);
+  count = Math.min(count || ferryCap(owner), ferryCap(owner));
   let sent = 0;
   // The rival may send the last warbot from a garrison far behind the lines, as for a march (`all`, a rival far ahead:
   // from every fort, its home guard too: aiSeaLead).
@@ -24655,7 +24687,7 @@ function planeBase(u) {
 }
 
 /** Of the plane's tank (0–100), what a flight of d tiles burns. */
-function flightFuel(u, d) { return (d / BOTS[u.type].speed) * PLANE_BURN; }
+function flightFuel(u, d) { return (d / BOTS[u.type].speed) * PLANE_BURN * fuelBurn(u); }
 
 /** How far out (and back) a plane gets on a full tank, in tiles. */
 function planeReach(u) { return Math.floor(((88 / PLANE_BURN) * BOTS[u.type].speed - 2 * RUNWAY_LEN - 34) / 2); }
@@ -25014,7 +25046,7 @@ function updatePlane(u, dt) {
   let M = u.mission;
   // In the air: burn Fuel, fly on.
   if (u.flight) {
-    u.bat = Math.max(0, u.bat - PLANE_BURN * dt * drainMul(u));
+    u.bat = Math.max(0, u.bat - PLANE_BURN * dt * drainMul(u) * fuelBurn(u));
     let F = u.flight;
     // On a strike: it follows a moving target, and turns for home if the target's gone.
     if (M && M.kind === 'strike' && !M.napalm && M.phase === 'out' && !F.home) {
@@ -25411,7 +25443,7 @@ function bombImpact(m) {
     if (m.deck) { const v = viaductOver(Math.floor(m.x1), Math.floor(m.y1)); if (v && (v === tg || v.id === tg.link)) hit = deckBombEnd(v); }
     else if (Math.floor(m.x1) === tg.x && Math.floor(m.y1) === tg.y) hit = tg;
   }
-  if (hit) bombHit(hit, BOMBER.damage, m.owner);
+  if (hit) bombHit(hit, BOMBER.damage * refitVal(m.owner, 'air', 'bomb'), m.owner); // (Aircraft Mk III: REFITS)
   for (const e of S.buildings.slice()) {
     if (e === hit || (e === tg && !m.deck) || e.dead || !foes(e.owner, m.owner) || e.owner < 0 || BDEFS[e.type].wild || dist2(e.x + 0.5, e.y + 0.5, m.x1, m.y1) > s2) continue;
     bombHit(e, BOMBER.splashBld, m.owner);
@@ -25751,7 +25783,7 @@ function flyShip(u, dt) {
     }
     F.to = to.id;
   }
-  u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u));
+  u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u) * fuelBurn(u));
   const P = BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 };
   const vmax = bt.speed * evSpeed() * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const dx = P.x - u.x, dy = P.y - u.y, d = dhypot(dx, dy);

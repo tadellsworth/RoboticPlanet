@@ -2148,6 +2148,16 @@ front, one warbot frame hung in a gantry over the bay with fitting arms round it
 kept as its read at 40 px. Team colour on light strips only. A `works-work-0…7` loop (the arms moving, welding light)
 would replace the code sparks. Then remove `drawWorksMark` and the `case 'works'` fall-through.
 
+#### Refit marks (drawn in code)
+
+A robot, vehicle or defence whose kind has been refitted at the Works wears its marks (`drawRefitMark` in
+`js/render.js`; Dec 10 2026): one gold chevron (`#ffcf4d`, pointing up, with a dark rim so it reads on sand, snow and
+every team colour) for each tier past stock, stacked upwards: Mk II one, Mk III two, a Warbot's Mk IV three. A robot's
+sit at its lower left, clear of the health bar (top), battery bar (top right), group tags and the low-ammo bar (below);
+an aircraft's by its health bar in the air layer; a defence's at its lower left corner. A fifth of a tile wide
+(8 px at least), left off below 14 px tiles and in clean screenshots. No sprite work is wanted for them: they are an
+interface mark like the health bar, so a sprite should not paint chevrons of its own.
+
 ### Batch 51: the Track Layer car (to do; drawn in code for now)
 
 A third Freight Train car (Dec 9 2026; README "Train cars", `TRAIN_CARS.layer`): it lays the track planned on from the end

@@ -4785,7 +4785,7 @@ function addBuilding(owner, type, x, y, built) {
     staff: 0, staffInc: 0, builder: 0,
     garrison: [], garInc: 0,
     timer: 0, cd: 0, shots: 0, aim: -Math.PI / 2,
-    armor: built ? def.armor : 4, lastHit: -99, lastAlert: -99,
+    armor: built ? def.armor * (DEFENCE_TYPES.has(type) ? refitVal(owner, 'defence', 'armor') : 1) : 4, lastHit: -99, lastAlert: -99, // (a defence refitted to Mk III: armorMax)
     // The player's Foundry builds only bots they order; an AI-run Foundry picks its own mode.
     mode: !S.players[owner].ai ? 'off' : S.mode === 'colony' ? 'worker' : 'alt', altNext: 'worker', status: '', born: S.time,
   };
@@ -4852,7 +4852,7 @@ function footDist(b, x, y) {
 }
 
 function addBot(owner, type, x, y) {
-  const maxHp = REFITS[type] && REFITS[type].hp ? refitVal(owner, type, 'hp') : BOTS[type].hp; // (a Warbot or Skirmisher refitted: REFITS)
+  const maxHp = refitHp(owner, type); // (refitted: REFITS)
   const bot = {
     id: S.nextId++, ent: 'u', type, owner,
     x: x + 0.5, y: y + 0.5, path: null, pi: 0,
@@ -6101,7 +6101,7 @@ function asphaltSpeed(w) {
 /** Wear asphalt (or an Express lane) as a bot drives onto it. Worn right through, asphalt drops back to plain road, a lane to asphalt. */
 function wearRoad(t, u) {
   if (S.pave[t] < 2 || !S.wear) return;
-  const before = S.wear[t], w = Math.min(WEAR_MAX, before + (BOTS[u.type].train ? WEAR_TRAIN : BOTS[u.type].truck ? WEAR_TRUCK : WEAR_BOT));
+  const before = S.wear[t], w = Math.min(WEAR_MAX, before + (BOTS[u.type].train ? WEAR_TRAIN : REFIT_OF[u.type] === 'truck' ? refitVal(u.owner, 'truck', 'wear') : BOTS[u.type].truck ? WEAR_TRUCK : WEAR_BOT)); // (trucks refitted wear roads less: REFITS)
   S.wear[t] = w;
   const i = t % S.W, j = (t / S.W) | 0;
   if (w >= WEAR_MAX) {
@@ -6912,7 +6912,7 @@ function killBot(bot, quiet) {
   if (!quiet && typeof scarBotDown === 'function') scarBotDown(bot); // (its scrap stays where it fell: War scars)
   if (boom >= 0) {
     postMsg(bot.owner, `A ${BOTS[bot.type].name} carrying ${load} exploded!`, Math.floor(bot.x), Math.floor(bot.y), 'bad');
-    fuelBlast(bot.x, bot.y, 'tanker', boom, bot.owner);
+    fuelBlast(bot.x, bot.y, 'tanker', boom * (BOTS[bot.type].tanker ? refitVal(bot.owner, 'truck', 'blast') : 1), bot.owner); // (a Tanker with an armored cab: REFITS.truck)
     return;
   }
   if (wet) {
@@ -7918,6 +7918,7 @@ function deserializeGame(json) {
       if (BOTS[u.type] && (BOTS[u.type].flank || BOTS[u.type].railgun) && u.ammo === undefined) u.ammo = botMag(u.type, u.owner);
       u.carryN = u.carry ? u.carryN || 1 : 0;
     }
+    if (typeof sentryRefit === 'function') S.players.forEach((P, p) => sentryRefit(p)); // (Sentry Optics from a save, with the Refit Works on: Defences Mk II)
     computeZones();
     if (oldWays) wayOwnersFromLand();
     tradeFromContracts(); // (a save from before trade routes)

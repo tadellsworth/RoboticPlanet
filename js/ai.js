@@ -7238,7 +7238,8 @@ function aiTrainCars(p, lander) {
  * most; the Foundry only with AI_LAB.army warbots or more and no more than AI_LAB.behind behind its rival's. Not paid for by then, it waits AI_LAB.wait s and tries again. Its Lab is
  * staffed as the player's is: a Worker goes in while research is under way. Never while it is losing ground or
  * starving (aiLabCalm), and not on Easy (the plain rules).
- *   Steward (balanced): economy and army in turn. Warden (turtle): Sentry Optics for its turrets, then Nanite Repair.
+ *   Steward (balanced): economy and army in turn. Warden (turtle): Sentry Optics for its turrets (not on Full, where it
+ *   is the Refit Works' Defences Mk II: labTechs; the rival's refits are phase 4), then Nanite Repair.
  *   Herald (rusher): Turbo Motors, Nanite Repair. Salvager (raider): Turbo Motors, Long-life Cells. Architect (tycoon):
  *   Power Tools, Cargo Racks, Rapid Paving.
  */
@@ -7278,7 +7279,7 @@ function aiResearch(p, me) {
   if (!labOn() || S.difficulty === 'easy' || P.research) { P.labNeed = null; return; }
   if (S.time < (P.labT || 0)) return;
   P.labT = S.time + AI_LAB.every;
-  const k = me.some((b) => b.type === 'lab' && b.built) && aiLabCalm(p) && (AI_LAB.order[P.style] || AI_LAB.order.balanced).find((t) => !tech(p, t));
+  const k = me.some((b) => b.type === 'lab' && b.built) && aiLabCalm(p) && (AI_LAB.order[P.style] || AI_LAB.order.balanced).find((t) => !tech(p, t) && labTechs().includes(t)); // (Sentry Optics is the Works' with Upgrades on Full: skipped)
   if (!k) { P.labNeed = null; return; }
   if (aiLabCan(p, TECHS[k].cost)) { P.labNeed = null; startResearch(p, k); return; }
   if (P.labNeed && S.time - P.labNeed.t >= AI_LAB.rest) { P.labNeed = null; P.labT = S.time + AI_LAB.wait; return; } // (not paid for in time: later)
