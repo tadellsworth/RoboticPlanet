@@ -189,8 +189,9 @@ const ART_MANIFEST = {
   'roadworks@0': B3D('buildings/roadworks@0.webp'), 'roadworks@1': B3D('buildings/roadworks@1.webp'),
   'ramp@0': B3D('buildings/ramp@0.webp'), 'ramp@1': B3D('buildings/ramp@1.webp'),
   'repair@0': B3D('buildings/repair-bay@0.webp'), 'repair@1': B3D('buildings/repair-bay@1.webp'),
-  // The Refit Works (ART_GUIDE Batch 52): the Repair Station's bay for now, marked in code as a refit shop (drawWorksMark).
-  'works@0': B3D('buildings/repair-bay@0.webp'), 'works@1': B3D('buildings/repair-bay@1.webp'),
+  // The Refit Works (ART_GUIDE Batch 52, renderer/b/works.js): a refit hall with the gold Mk chevrons on its roof, a
+  // hazard-striped gantry crane over a warbot hull on a cradle; the game adds the welding sparks (drawWorksMark).
+  'works@0': B3D('buildings/refit-works@0.webp'), 'works@1': B3D('buildings/refit-works@1.webp'),
 
   // Nuclear race: the Reactor and Nuclear Silo (team versions), the nuclear missile in flight (nose
   // right), the detonation (a 6×4 sheet of 24 frames, played once at 12 fps, ground zero at [0.5, 0.7])

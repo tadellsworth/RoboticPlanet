@@ -4123,7 +4123,29 @@ function siloRise(b, ready) {
 
 /** Draw one building at screen centre (cx, cy), tile size s px. `b` may be a stub for menu icons. */
 /**
- * The Refit Works' mark (ART_GUIDE Batch 52), over the Repair Station's bay it borrows for now: a hazard-striped
+ * The Refit Works' welding while it refits, over its art (ART_GUIDE Batch 52, renderer/b/works.js): the arm's torch
+ * at the hull's flank (the render's `arm` mark) flickers and throws a few sparks. Its art has the gantry, the chevrons
+ * and a resting spark of its own; this only animates it.
+ */
+function drawWorksSparks(ctx, cx, cy, s, b) {
+  if (!b || !b.working || R.inMap) return;
+  const t = R.time, u = s / 32, hx = cx + 6.4 * u, hy = cy + 1.2 * u;
+  ctx.save();
+  const f = 0.55 + 0.45 * Math.sin(t * 23) * Math.sin(t * 7.3);
+  ctx.globalAlpha = Math.max(0, f) * 0.55; ctx.fillStyle = '#ffd9a0';
+  ctx.beginPath(); ctx.arc(hx, hy, 2.6 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff1b8';
+  for (let k = 0; k < 5; k++) {
+    const ph = (t * 3 + k * 0.21) % 1, a = hash2(k, Math.floor(t * 3 + k * 0.21), 9) * Math.PI - Math.PI;
+    if (ph > 0.7) continue;
+    ctx.globalAlpha = 1 - ph / 0.7;
+    ctx.fillRect(hx + Math.cos(a) * ph * 5 * u, hy + Math.sin(a) * ph * 3 * u + ph * ph * 5 * u, Math.max(1, 0.8 * u), Math.max(1, 0.8 * u));
+  }
+  ctx.restore();
+}
+
+/**
+ * The Refit Works without its art: the code Repair bay (case 'repair') marked as a refit shop: a hazard-striped
  * gantry across the roof with a fitting claw hanging from it and an amber lamp; while it refits, the lamp turns and
  * sparks fly under the claw. Bold enough to tell it from a Repair Station at 40 px.
  */
@@ -4237,7 +4259,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (icbm && icbm.m && !R.inMap) drawNukeSiloAlarm(ctx, b, cx, cy, s, icbm.m);
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
-    if (type === 'works') drawWorksMark(ctx, cx, cy, s, owner, b);
+    if (type === 'works') drawWorksSparks(ctx, cx, cy, s, b);
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');

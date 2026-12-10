@@ -5174,8 +5174,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   can't be built (`bpAvail`, `worldBan`), unless it is already refitted or under way. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
   tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defence, from 14 px tiles up (ART_GUIDE "Refit
   marks"). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
-  last); a save without them has none. The rival builds and uses it too (below). Art: the Repair
-  Station's bay (`works@0/1` in the manifest and `TOD_KEYS`) with `drawWorksMark` over it (ART_GUIDE Batch 52).
+  last); a save without them has none. The rival builds and uses it too (below). Art: its own render
+  (`renderer/b/works.js`, `buildings/refit-works@0/1.webp` and the re-lit versions, `works@0/1` in the manifest and
+  `TOD_KEYS`; ART_GUIDE Batch 52); `drawWorksSparks` (js/render.js) flickers its welding arm while it refits. Without
+  art the code Repair bay is drawn with `drawWorksMark` (a striped gantry and claw) over it.
   **The Upgrades panel** (`Shift+I`, `openUpgrades`/`refreshUpgrades` in `js/ui.js`; **All upgrades** on a Lab's or a
   Works' panel): the Lab's research and progress, the Works' refits (orderable there), and how many Freight Trains
   are upgraded with a link to the Trains panel. (`U` stays Your robots; `Shift+U` the Trains panel.) Test:
