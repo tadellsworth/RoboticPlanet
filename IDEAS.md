@@ -34,9 +34,11 @@ Trains, Aircraft** (Cargo Plane, Vulcan Bomber, Airship), **Ships** (Container S
 - **Call made: the marks.** One gold chevron per tier (Mk II one, Mk III two, a Warbot's Mk IV three), at the robot's
   lower left (an aircraft's by its health bar, a defence's at its lower left corner), for every colony's units (a rival's
   refits are worth seeing); hidden below 14 px tiles and in clean screenshots.
+- **Owner's calls (Dec 10):** Road Trains take the Trucks refit (wear a third less, half again the health: 14 → 21). The
+  Works' lists hide the Freight Train, Aircraft and Ship refits on maps where a Rail Station, Airfield or Port can't be
+  built (`refitShown`; one already done or under way still shows).
 - **Open:** a mission goal for the Works (phase 5); the rival's refits (phase 4: it should also want the Truck and
-  Train refits with its logistics); the Works' list is long (13 kinds): hide ships, trains or aircraft on maps that
-  can't have them?
+  Train refits with its logistics).
 
 ## Upgrades, phase 2, Dec 10 2026 (the Refit Works and army tiers, as docs/upgrades-plan.md; calls made, open questions)
 

@@ -3523,7 +3523,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   three syllables ((onset) vowel (coda) from `VOX_ONSET` / `VOX_VOWEL` / `VOX_CODA`, the first stressed: longer and
   higher), from a generator seeded with the English word (`voxHash`, `voxRng`), so a word always comes out the same and
   a line always sounds the same. **The lines** (`VOICE_LINES`, LORE.md's voice; Earth's fate never said): the openings,
-  the Carrier in orbit (`voiceOpening`, from `showBriefing`: `versus`, `many` (a free-for-all), `teams`, `colony`,
+  the Carrier in orbit (`voiceOpening`, from `showBriefing`; **off for now**, `VOICE_OPENING_ON` false, owner Dec 10 2026: `versus`, `many` (a free-for-all), `teams`, `colony`,
   `argos`, `hollow`, `horde` (the Maw), `mission`, `contingency`); the endings, your Command core (`voiceEnding`, from
   `overFlare`: `victory`, `defeat`, `held`, `overrun`, `complete`, `failed`, `contWon`, `contLost`). `voiceSay(key,
   delay, opts)` plays one on its own bus into the master at the Effects volume (`VOICE.lvl`), ducks the music under it
@@ -5076,8 +5076,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   6/4.5; Arc Caster `cells` 10/14, `per` 5/7, `jumps` 3/4; Railgunner `charge` 0.8/0.6, `reload` 5/4, `range` 5/5.5
   (`botRange`). **The colony's kinds** (phase 3; a kind covers the robot types in its `types`, `REFIT_OF` maps a type to
   its kind, `refitName` names it): Workers `hp` 5/8, `off` × 1.25 off roads (`moveAlong`); Haulers `hp` 5/8, `road` × 1.1
-  on roads; Trucks (Freight Truck, Tanker) `wear` 3/2 a tile (`wearRoad`), `hpMul` × 1.5 (8 → 12), `blast` × 0.6 (a
-  Tanker's); Freight Trains `fitRate` × 2 and `upCost` × 0.75 for their upgrades (`trainFit`, `trainUpCost(k, p)`, each
+  on roads; Trucks (Freight Truck, Tanker, Road Train) `wear` 3/2 a tile (`wearRoad`; a Road Train's 8 scales the same,
+  to 5), `hpMul` × 1.5 (8 → 12, Road Train 14 → 21), `blast` × 0.6 (a Tanker's); Freight Trains `fitRate` × 2 and `upCost` × 0.75 for their upgrades (`trainFit`, `trainUpCost(k, p)`, each
   good rounded, at least 1), `accel` × 1.2 for speeding up and braking (`trainBt`, a Long Train too); Aircraft (Cargo
   Plane, Vulcan Bomber, Airship) `burn` × 0.8 (`fuelBurn`, also `flightFuel`), `hpMul` × 1.25, `bomb` × 1.25 (a bomb's
   hit on its target: `bombImpact`); Ships (Container Ship, Tanker Ship, Ferry) `burn` × 0.75, `hpMul` × 1.3 (rounded),
@@ -5087,7 +5087,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   armor bars). **Sentry Optics** is the Works' on Full: `labTechs()` leaves it out of the Lab's list there, `startResearch`
   turns it down, the rival's `aiResearch` skips it in its doctrine's order (a Warden goes on to Nanite Repair), and
   `sentryRefit` gives a colony that has it (a save from before, or research under way when saved) Defences Mk II on
-  loading. With the Lab only it stays the Lab's. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
+  loading. With the Lab only it stays the Lab's. **Hidden kinds**: `refitShown(k)` leaves a kind with a `yard` (Freight Trains:
+  `station`, Aircraft: `airfield`, Ships: `port`) out of the Works' and the Upgrades panel's lists where that building
+  can't be built (`bpAvail`, `worldBan`), unless it is already refitted or under way. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
   tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defence, from 14 px tiles up (ART_GUIDE "Refit
   marks"). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
   last); a save without them has none. The rival never builds it (refit choices are phase 4). Art: the Repair

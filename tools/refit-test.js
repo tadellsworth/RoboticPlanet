@@ -23,7 +23,7 @@ const src = files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f)
   'aiFindSpot, refitOn, labOn, canPlace, applyOrder, REFITS, REFIT_ORDER, BOTS, BULWARK, TORCH, SKIRM, ARC, RAIL, WARBOT_HIT, botMag, botTank, refitVal, refitLv, botRange, gunCd, gunBld, ' +
   'shieldFail, bulwarkTick, arcFire, railFire, fuelBlast, damageBot, finishRefit, spendable, moveAlong, wearRoad, trainUpCost, trainFit, trainBt, orderTrainArmor, fitTrainArmor, ' +
   'ferrySeats, fuelBurn, flightFuel, bombImpact, turretRange, auraRange, shotsPer, armorMax, repairCost, startResearch, labTechs, tech, aiResearch, refitHp, refitTiers, AI_LAB, BDEFS, BOMBER, ' +
-  'T_GROUND, WEAR_TRUCK, TRAIN_ARMOR, FERRY_SEATS, killBot: (u) => damageBot(u, 1e6) };';
+  'T_GROUND, WEAR_TRUCK, WEAR_TRAIN, TRAIN_ARMOR, FERRY_SEATS, killBot: (u) => damageBot(u, 1e6) };';
 let fails = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails++; };
 
@@ -196,9 +196,13 @@ void lv;
   const tk = t.addBot(0, 'truck', bx, by), tn = t.addBot(0, 'tanker', bx, by), q0 = run.y * W + run.x;
   const wear = (u) => { T.road[q0] = 1; T.pave[q0] = 2; T.wear[q0] = 0; t.wearRoad(q0, u); const w = T.wear[q0]; T.road[q0] = 0; T.pave[q0] = 0; T.wear[q0] = 0; return w; };
   check(wear(tk) === t.WEAR_TRUCK && wear(tn) === t.WEAR_TRUCK && tk.maxHp === 8, 'a stock Freight Truck and Tanker: wear 3 a tile, health 8');
+  const rt = t.addBot(0, 'roadtrain', bx, by);
+  check(wear(rt) === t.WEAR_TRAIN && rt.maxHp === 14, 'a stock Road Train: wear 8 a tile, health 14');
   tierUp('truck');
+  check(wear(rt) === 5, `Trucks Mk II: a Road Train wears a third less (${wear(rt)} a tile)`);
   check(wear(tk) === 2 && wear(tn) === 2 && wear(t.addBot(1, 'truck', bx, by)) === t.WEAR_TRUCK, 'Trucks Mk II: Freight Trucks and Tankers wear 2 a tile (the other colony\'s 3)');
   tk.hp = 4; tierUp('truck');
+  check(rt.maxHp === 21, `Trucks Mk III: a Road Train's health 14 → ${rt.maxHp}`);
   check(tk.maxHp === 12 && tk.hp === 8 && tn.maxHp === 12 && t.addBot(0, 'tanker', bx, by).maxHp === 12, 'Trucks Mk III: armored cabs, health 12 for those out and new ones');
   const blasts = [];
   const real = t.ctx.fuelBlast;

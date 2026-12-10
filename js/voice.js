@@ -374,8 +374,11 @@ function voiceCaption(line, words, dur, cur) {
   watch();
 }
 
+/** The game-start line is switched off for now (owner, Dec 10 2026): set true to bring it back. Endings still speak. */
+const VOICE_OPENING_ON = false;
 /** The opening line for the game just started (the Carrier, dropping the lander), from showBriefing in js/ui.js. */
 function voiceOpening() {
+  if (!VOICE_OPENING_ON) return;
   if (typeof S === 'undefined' || !S || S.watch) return;
   const biome = S.settings && S.settings.biome, B = typeof BIOMES !== 'undefined' && BIOMES[biome];
   const key = S.contingency ? 'contingency' : S.mission ? 'mission' : S.horde ? 'horde' : S.hollow ? 'hollow' : B && B.silent ? 'argos'

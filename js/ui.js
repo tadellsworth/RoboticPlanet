@@ -10185,7 +10185,7 @@ function refreshResearch() {
 
 /** The Refit Works' list (refreshRefit, the Upgrades panel): each army kind, its next tier and a Refit button, or how far it is refitted. */
 function refitListHTML(have, r) {
-  return [['The army', REFIT_ARMY], ['The colony', REFIT_COLONY]].map(([head, ks]) => `<div class="section-label">${head}</div><div class="tech-list">${ks.map((k) => {
+  return [['The army', REFIT_ARMY], ['The colony', REFIT_COLONY]].map(([head, ks]) => `<div class="section-label">${head}</div><div class="tech-list">${ks.filter((k) => refitShown(k) || refitLv(ME, k) || (r && r.key === k)).map((k) => {
     const R = REFITS[k], n = refitLv(ME, k), done = n >= R.mk.length, now = r && r.key === k, tier = done ? null : R.mk[n];
     const got = n ? `<span class="label-note">${R.mk.slice(0, n).map((m, i) => `${REFIT_MK[i]}: ${m.desc}`).join(' ')}</span>` : '';
     return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${refitName(k)}${done ? ` ${REFIT_MK[n - 1]}` : ` → ${REFIT_MK[n]}`}</b><span>${done ? 'Done ✓' : `${tier.time} s`}</span></div>` +
@@ -10274,7 +10274,7 @@ function refreshUpgrades() {
     if (!refitOn()) h += `<p class="hint">${S.mission ? 'No refits in this mission.' : 'Refits are only with Upgrades on Full (game setup: Upgrades).'}</p>`;
     else {
       if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, Workers, Haulers, vehicles and defences, one kind at a time.</p>';
-      h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${refitName(k)}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
+      h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.filter((k) => refitShown(k) || refitLv(ME, k)).map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${refitName(k)}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
     }
     // Trains
     h += `<div class="section-label">Train upgrades <span class="label-note">${upTrains} of ${trains.length} Freight Train${trains.length === 1 ? '' : 's'} upgraded</span></div>

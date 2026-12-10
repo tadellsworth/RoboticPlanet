@@ -6101,7 +6101,7 @@ function asphaltSpeed(w) {
 /** Wear asphalt (or an Express lane) as a bot drives onto it. Worn right through, asphalt drops back to plain road, a lane to asphalt. */
 function wearRoad(t, u) {
   if (S.pave[t] < 2 || !S.wear) return;
-  const before = S.wear[t], w = Math.min(WEAR_MAX, before + (BOTS[u.type].train ? WEAR_TRAIN : REFIT_OF[u.type] === 'truck' ? refitVal(u.owner, 'truck', 'wear') : BOTS[u.type].truck ? WEAR_TRUCK : WEAR_BOT)); // (trucks refitted wear roads less: REFITS)
+  const before = S.wear[t], w = Math.min(WEAR_MAX, before + (REFIT_OF[u.type] === 'truck' ? Math.round((BOTS[u.type].train ? WEAR_TRAIN : WEAR_TRUCK) * refitVal(u.owner, 'truck', 'wear') / WEAR_TRUCK) : BOTS[u.type].train ? WEAR_TRAIN : BOTS[u.type].truck ? WEAR_TRUCK : WEAR_BOT)); // (trucks and Road Trains refitted wear roads a third less: REFITS)
   S.wear[t] = w;
   const i = t % S.W, j = (t / S.W) | 0;
   if (w >= WEAR_MAX) {

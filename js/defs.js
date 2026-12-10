@@ -2663,16 +2663,16 @@ const REFITS = {
     hp: [BOTS.worker.hp, 8], off: [1, 1, 1.25] },
   hauler: { mk: [refitTier(0, 'Health 5 → 8.'), refitTier(1, '10% faster on roads.')],
     hp: [BOTS.hauler.hp, 8], road: [1, 1, 1.1] },
-  truck: { name: 'Truck', plural: 'Trucks', types: ['truck', 'tanker'],
-    mk: [refitTier(0, 'Freight Trucks and Tankers wear roads a third less.'), refitTier(1, 'Armored cabs: half again the health (12 instead of 8), and a Tanker\'s blast is smaller.')],
+  truck: { name: 'Truck', plural: 'Trucks', types: ['truck', 'tanker', 'roadtrain'],
+    mk: [refitTier(0, 'Freight Trucks, Tankers and Road Trains wear roads a third less.'), refitTier(1, 'Armored cabs: half again the health (12 instead of 8), and a Tanker\'s blast is smaller.')],
     wear: [WEAR_TRUCK, 2], hpMul: [1, 1, 1.5], blast: [1, 1, 0.6] },
-  train: { name: 'Freight Train', plural: 'Freight Trains', types: ['freight'],
+  train: { name: 'Freight Train', plural: 'Freight Trains', types: ['freight'], yard: 'station',
     mk: [refitTier(0, 'Train upgrades (armor, the Streamliner, the Long Train, the cars) are fitted twice as fast and cost a quarter less.'), refitTier(1, 'Trains speed up and brake 20% quicker.')],
     fitRate: [1, 2], upCost: [1, 0.75], accel: [1, 1, 1.2] },
-  air: { name: 'Aircraft', plural: 'Aircraft', types: ['cargoplane', 'bomber', 'airship'],
+  air: { name: 'Aircraft', plural: 'Aircraft', types: ['cargoplane', 'bomber', 'airship'], yard: 'airfield',
     mk: [refitTier(0, 'Cargo Planes, Vulcan Bombers and Airships burn 20% less Fuel.'), refitTier(1, 'A quarter more health, and a Vulcan Bomber\'s bomb hits buildings 25% harder.')],
     burn: [1, 0.8], hpMul: [1, 1, 1.25], bomb: [1, 1, 1.25] },
-  ship: { name: 'Ship', plural: 'Ships', types: ['cargoship', 'tankship', 'ferry'],
+  ship: { name: 'Ship', plural: 'Ships', types: ['cargoship', 'tankship', 'ferry'], yard: 'port',
     mk: [refitTier(0, 'Container Ships, Tanker Ships and Ferries burn 25% less Fuel.'), refitTier(1, '30% more health, and a Ferry seats 8 instead of 6.')],
     burn: [1, 0.75], hpMul: [1, 1, 1.3], seats: [FERRY_SEATS, FERRY_SEATS, 8] },
   defence: { name: 'Defence', plural: 'Defences', blds: [...DEFENCE_TYPES],
@@ -2687,6 +2687,9 @@ const REFIT_ARMY = REFIT_ORDER.slice(0, 6), REFIT_COLONY = REFIT_ORDER.slice(6);
 const REFIT_REACH = new Set(['minigun', 'mortar', 'flak']);
 /** The refit kind that covers each robot type (REFITS: `types`, or its own key). */
 const REFIT_OF = (() => { const o = {}; for (const k in REFITS) if (!REFITS[k].blds) for (const t of REFITS[k].types || [k]) o[t] = k; return o; })();
+/** Can refit kind k matter on this map? Trains, aircraft and ships only where their Rail Station, Airfield or Port can
+ *  be built (no Port off naval maps, no Airfield in space or the Hollow); the Works' lists leave the rest out. */
+function refitShown(k) { const y = REFITS[k].yard; return !y || ((typeof bpAvail !== 'function' || bpAvail(y)) && (typeof worldBan !== 'function' || !worldBan(y))); }
 /** A refit kind's name, many of them ('Warbots', 'Trucks', 'Defences'). */
 function refitName(k) { return REFITS[k].plural || BOTS[k].plural; }
 /** Tiers player p has refitted robots of kind k to (0: stock). */
