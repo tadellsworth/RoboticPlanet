@@ -7374,7 +7374,7 @@ function checkSave(o) {
     Array.isArray(o.dng.g) && o.dng.g.length <= 1e5 && o.dng.g.every((g) => Array.isArray(g) && g.length === 6 && Number.isSafeInteger(g[0]) && owner(g[1]) && ownKey(BDEFS, g[2]) && [3, 4, 5].every((k) => Number.isFinite(g[k]))) &&
     Array.isArray(o.dng.f) && o.dng.f.length <= 1e5 && o.dng.f.every((f) => Array.isArray(f) && (f.length === 4 || f.length === 5) && owner(f[0]) && [1, 2, 3, 4].slice(0, f.length - 1).every((k) => Number.isFinite(f[k]))))) bad();
   if (o.mgn != null && !(obj(o.mgn) && Number.isInteger(o.mgn.ep) && Array.isArray(o.mgn.l) && o.mgn.l.length <= 1e5 && o.mgn.l.every((g) => Array.isArray(g) && g.length === 3 && g.every(Number.isFinite)))) bad();
-  for (const P of o.players) if (!obj(P) || !obj(P.stats) || (P.research && !(obj(P.research) && ownKey(TECHS, P.research.key)))) bad();
+  for (const P of o.players) if (!obj(P) || !obj(P.stats) || (P.research && !(obj(P.research) && ownKey(TECHS, P.research.key) && (P.research.t == null || (Number.isFinite(P.research.t) && P.research.t >= 0))))) bad();
   // The Workforce settings (wfOrder): an order of row names, and rows' minimum and cap (whole numbers) and pin. A row this
   // version doesn't know is let through (wfNormOrder leaves it out) as long as it's a plain name.
   for (const P of o.players) if ((P.uf != null && P.uf !== 1) || (P.ufc != null && P.ufc !== 1) || (P.ufLost != null && !(Number.isInteger(P.ufLost) && P.ufLost >= 0)) || (P.ufN != null && !Number.isInteger(P.ufN)) || (P.ufMsgAt != null && !Number.isFinite(P.ufMsgAt))) bad(); // (Work under fire: ORDERS.ufAll, ufCrates, ufDown)

@@ -27392,6 +27392,7 @@ function hashState() {
     if (g.ord.k === 'raid') { const o = g.ord; int(o.rep ?? 1); str(o.tk || ''); int(o.tg || 0); int(o.n0 || 0); int(o.n || 0); int(o.hits || 0); str(o.why || ''); int(o.sx ?? -1); int(o.sy ?? -1); num(o.lookT || 0); }
   }
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
+  for (const P of S.players) if (P.research) { int(-71); int(P.id); str(P.research.key); num(P.research.t); } // (research under way: startResearch, updateLab)
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
   for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
