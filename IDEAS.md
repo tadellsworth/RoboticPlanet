@@ -7,6 +7,27 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Upgrades, phase 2, Dec 10 2026 (the Refit Works and army tiers, as docs/upgrades-plan.md; calls made, open questions)
+
+Shipped: the **Refit Works** (Defend tab, after the Repair Station, key E), the Mk II and Mk III tiers (Warbot Mk IV) for
+Warbots, Bulwarks, Torches, Skirmishers, Arc Casters and Railgunners, **Full** on the Upgrades setting (the only way to
+get the Works; Versus still starts Off), and the **Upgrades panel** (Shift+I). Every "from" number in the plan's table
+matched the code.
+- **Key: Shift+I, not U.** U is Your robots and Shift+U the Trains panel; Shift+I was free.
+- **Calls made where the plan gave no number:** the Warbot's Mk IV costs 10 Chips, 12 Alloy, 10 Crystal, 150 s; Bulwark
+  "recharges faster" is 4 → 6 a second; "shield back sooner" is 8 → 5 seconds down; Torch "wider flame" is a cone of
+  0.5 → 0.62 radians either side, "smaller blast" its fuel blast at 60%; Arc Caster "more charge" is 10 → 14 bolts.
+  Warbot "15% faster fire" is its reload ÷ 1.15, on robots and buildings both. All untested for balance.
+- **Call made: health goes up at once.** A finished Warbot or Skirmisher health tier adds the 3 or 2 health to every one
+  out (hurt ones too), not only to their maximum.
+- **Call made: no Refit Works in missions** (refitOn is false in any mission), so no mission goal yet: the plan puts the
+  mission goal in phase 5, once Versus can default to Full. A goal for it would sit in a First Contact war mission.
+- **Open: the art.** The Works borrows the Repair Station's bay with a hazard-striped gantry, claw and lamp drawn over it
+  in code (ART_GUIDE Batch 52). A real render from `renderer/` would read better.
+- **Open: no markings on refitted robots** (phase 3 of the plan), so an army's tiers only show in the panels.
+- Not in this phase: the rival's refits (phase 4: it never builds a Works), Sentry Optics moving to the Works as the
+  Pulse Turret Mk II, and the Workers', vehicles' and defences' tiers (phase 3).
+
 ## Upgrades, phase 1, Dec 10 2026 (built as the owner approved: docs/upgrades-plan.md; calls made, open questions)
 
 Shipped: Cargo Racks and Turbo Motors say what they do (the text changed, not the code); research under way is in the

@@ -186,6 +186,11 @@ body i.g.chip { box-shadow: none; outline: 0; border-radius: 2px; background: va
 .tech-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .tech-foot .bcost { display: flex; gap: 8px; font-size: 13px; font-weight: 700; }
 .tech-foot .bcost span { display: inline-flex; align-items: center; gap: 3px; }
+/* The Upgrades panel (Shift+I: openUpgrades): what is done, as tags. */
+.upg-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+.upg-tag { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 12px; color: var(--muted); }
+.upg-tag.on { border-color: var(--accent); color: #e6f6ff; }
+#sh-upgall { margin-top: 8px; }
 .tech-foot .bcost .short { color: #ff8a8a; }
 .objective.small { opacity: 0.85; }
 

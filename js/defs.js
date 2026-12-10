@@ -2330,6 +2330,11 @@ const BDEFS = {
     desc: 'Damaged robots come here to be fixed, three at a time. It uses Alloy, which haulers bring: one Alloy repairs 12 health (a whole Warbot). Warbots come when their garrison is quiet.',
     cost: { cement: 3, alloy: 2 }, repair: { slots: 3, rate: 1.5 }, alloyCap: 3, armor: 10, buildTime: 10, war: true,
   },
+  // The Refit Works (the Upgrades setting on Full: refitOn; docs/upgrades-plan.md phase 2): the army's tiers, as the Lab's research.
+  works: {
+    name: 'Refit Works', desc: 'Refits your army, one refit at a time: each kind of fighting robot has its Mk II and Mk III (the Warbot a Mk IV too). Pick one in its panel; its Chips, Alloy and Crystal are paid from storage when it starts, and back on Cancel. A worker inside does the work, and when it is done every robot of that kind you have, and every one built after, is refitted at once. Two Works refit twice as fast. Only with Upgrades on Full.',
+    cost: { cement: 8, alloy: 6, chip: 3 }, staff: true, works: true, refit: true, armor: 12, buildTime: 14, war: true,
+  },
   wall: {
     name: 'Wall', desc: 'A thick block of Cement that nothing gets past. Enemy warbots have to go round or shoot their way through, and a Wall takes far more punishment than any other building (a Missile knocks off 24: two break it). Your own bots can\'t cross it either: leave a Gate. Planned in Paths (Walls); paid straight from storage (as the goods come in), so no Hauler or road is needed.',
     cost: { cement: 5 }, barrier: true, prepaid: true, armor: 40, buildTime: 6, war: true,
@@ -2490,14 +2495,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'saphead']; // (the last eight on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller'] },
 ];
@@ -2598,16 +2603,57 @@ const ARC = { reload: 1.7, dmg: 2.6, jump: 1.7, jumps: 3, fall: 0.75, shieldMul:
 const RAIL = { charge: 0.8, dmg: 10, width: 0.4, fall: 0.6, pierce: 4, through: 0.8, armor: 1.7, reload: 5, min: 1.6, side: 1, sideReload: 1.1,
   bld: 4, fort: 1.5, bldReach: 5.5 };
 /** Shots a gun robot of kind k holds (a Railgunner's slugs: BOTS[k].mag; else a warbot's WARBOT_AMMO), and shots an Ammo gives it. */
-function botMag(k) { return (BOTS[k] && BOTS[k].mag) || WARBOT_AMMO; }
+function botMag(k, p) { return p != null && REFITS[k] && REFITS[k].mag ? refitVal(p, k, 'mag') : (BOTS[k] && BOTS[k].mag) || WARBOT_AMMO; }
 function botAmmoShots(k) { return (BOTS[k] && BOTS[k].ammoShots) || AMMO_SHOTS; }
 /**
  * The tank of a robot of kind k, kept in u.gel: a Torch's seconds of fire (Fuel), an Arc Caster's bolts (Crystal).
  * { good, cap, per (filled by one of the good), min (what it takes to fire) }, or null for one that has none.
  */
-function botTank(k) {
+function botTank(k, p) {
   const bt = BOTS[k];
-  return !bt ? null : bt.flame ? { good: 'fuel', cap: TORCH.tank, per: TORCH.perFuel, min: 0.05 } : bt.arc ? { good: 'crystal', cap: ARC.cells, per: ARC.perCrystal, min: 0.99 } : null;
+  return !bt ? null : bt.flame ? { good: 'fuel', cap: p != null ? refitVal(p, k, 'tank') : TORCH.tank, per: TORCH.perFuel, min: 0.05 }
+    : bt.arc ? { good: 'crystal', cap: p != null ? refitVal(p, k, 'cells') : ARC.cells, per: p != null ? refitVal(p, k, 'per') : ARC.perCrystal, min: 0.99 } : null;
 }
+/*
+ * The Refit Works' army tiers (the Upgrades setting on Full: refitOn; docs/upgrades-plan.md phase 2). A colony refits one
+ * kind at a time, a tier after the one before (S.players[p].refits[kind]: tiers done, 0 for stock; P.refit: the one under
+ * way, { key: kind, t }), paid from storage at the start (back on Cancel); `time` is seconds of work by a staffed Works
+ * (two Works, twice as fast). A finished tier holds for every robot of that kind its colony has and builds.
+ *   mk     each tier in turn (Mk II, Mk III, Mk IV): its cost, time and what it does
+ *   the rest: a stat by tiers done, [stock, after Mk II, after Mk III, ...] (the last one holds for any tier past it;
+ *   refitVal reads them). Multipliers are 1 when stock.
+ *     hp     Warbot, Skirmisher: health         fire   Warbot: its reload, times this    mag  Warbot: shots it holds
+ *     bld    Warbot: damage to buildings, times this
+ *     shield, regen, down   Bulwark: its shield, its regen a second, and seconds out once worn right down (BULWARK)
+ *     tank, cone, fort, blast   Torch: seconds of fire in a tank, its cone (radians either side), damage to defences and
+ *                               Walls (TORCH.fort), and its blast when destroyed, times this
+ *     dash   Skirmisher: seconds between dashes (SKIRM.dashEvery)
+ *     cells, per, jumps   Arc Caster: bolts it holds, bolts a Crystal, robots a bolt jumps on to (ARC)
+ *     charge, reload, range   Railgunner: seconds to charge, seconds between slugs, its reach (RAIL, BOTS.railgunner)
+ */
+const REFIT_MK = ['Mk II', 'Mk III', 'Mk IV'];
+const REFIT_COST = [{ chip: 4, alloy: 6, crystal: 4 }, { chip: 8, alloy: 10, crystal: 8 }, { chip: 10, alloy: 12, crystal: 10 }];
+const REFIT_TIME = [75, 120, 150];
+const refitTier = (n, desc) => ({ cost: REFIT_COST[n], time: REFIT_TIME[n], desc });
+const REFITS = {
+  warbot: { mk: [refitTier(0, 'Health 12 → 15.'), refitTier(1, 'Fires 15% faster; holds 15 shots instead of 10.'), refitTier(2, 'Hits buildings 25% harder.')],
+    hp: [BOTS.warbot.hp, 15], fire: [1, 1, 1 / 1.15], mag: [WARBOT_AMMO, WARBOT_AMMO, 15], bld: [1, 1, 1, 1.25] },
+  bulwark: { mk: [refitTier(0, 'Shield 40 → 55, and it recharges half again as fast.'), refitTier(1, 'A shield worn right down comes back after 5 seconds instead of 8.')],
+    shield: [BULWARK.shield, 55], regen: [BULWARK.regen, 6], down: [BULWARK.down, BULWARK.down, 5] },
+  torch: { mk: [refitTier(0, 'A tank holds 16 seconds of fire instead of 12.'), refitTier(1, 'A wider flame, 20% more against defences and Walls, and a smaller blast when it is destroyed.')],
+    tank: [TORCH.tank, 16], cone: [TORCH.cone, TORCH.cone, 0.62], fort: [TORCH.fort, TORCH.fort, TORCH.fort * 1.2], blast: [1, 1, 0.6] },
+  skirmisher: { mk: [refitTier(0, 'Health 9 → 11.'), refitTier(1, 'Dashes every 4.5 seconds instead of 6.')],
+    hp: [BOTS.skirmisher.hp, 11], dash: [SKIRM.dashEvery, SKIRM.dashEvery, 4.5] },
+  arccaster: { mk: [refitTier(0, 'Capacitors hold 14 bolts instead of 10, and a Crystal gives 7 bolts instead of 5.'), refitTier(1, 'Each bolt jumps on to 4 robots instead of 3.')],
+    cells: [ARC.cells, 14], per: [ARC.perCrystal, 7], jumps: [ARC.jumps, ARC.jumps, 4] },
+  railgunner: { mk: [refitTier(0, 'Charges its rail in 0.6 seconds instead of 0.8.'), refitTier(1, 'Reloads in 4 seconds instead of 5, and reaches 5.5 tiles instead of 5.')],
+    charge: [RAIL.charge, 0.6], reload: [RAIL.reload, RAIL.reload, 4], range: [BOTS.railgunner.range, BOTS.railgunner.range, 5.5] },
+};
+const REFIT_ORDER = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
+/** Tiers player p has refitted robots of kind k to (0: stock). */
+function refitLv(p, k) { const P = p >= 0 && typeof S !== 'undefined' && S && S.players[p]; return (P && P.refits && P.refits[k]) || 0; }
+/** Stat `stat` of a robot of kind k of player p's, with its refits (REFITS). */
+function refitVal(p, k, stat) { const a = REFITS[k][stat]; return a[Math.min(refitLv(p, k), a.length - 1)]; }
 /** Ramps are planned in Paths (with roads), not from the build menu. */
 
 const INPUT_CAP = 3;   // how many of each input a production building stockpiles (its def.hopper instead, if it has one)
@@ -3048,13 +3094,14 @@ const TECH_ORDER = ['cargo', 'cells', 'paving', 'sentry', 'motors', 'tools', 'na
  * The Upgrades game setting (S.settings.upgrades; Custom Game, Observer, the multiplayer lobby): 'off' has no Research
  * Lab, 'lab' has it (for every colony, the computer's too: aiResearch). Colony starts on Lab only and Versus on Off, as
  * before the setting; a save from before it has none and reads as that (labOn). Missions keep their own `lab` flag.
- * ('full', with the Refit Works and unit tiers, is phase 2 of docs/upgrades-plan.md.)
+ * 'full' has the Lab and the Refit Works too (refitOn): the army's Mk tiers (REFITS; phase 2 of docs/upgrades-plan.md).
  */
-const UPGRADE_LEVELS = ['off', 'lab'];
-const UPGRADE_NAMES = { off: 'Off', lab: 'Lab only' };
+const UPGRADE_LEVELS = ['off', 'lab', 'full'];
+const UPGRADE_NAMES = { off: 'Off', lab: 'Lab only', full: 'Full' };
 const UPGRADE_INFO = {
   off: 'Upgrades: Off. No Research Lab: every colony plays with its robots and buildings as they come.',
   lab: 'Upgrades: Lab only. A Research Lab (Make tab) researches colony-wide upgrades: Cargo Racks, Turbo Motors, Power Tools and more. The computer rivals research too.',
+  full: 'Upgrades: Full. The Research Lab, and a Refit Works (Defend tab) that refits your army: Mk II and Mk III Warbots, Bulwarks, Torches, Skirmishers, Arc Casters and Railgunners (Warbots a Mk IV too). The computer rivals research but do not refit yet.',
 };
 /** The Upgrades setting a game of this mode starts on unless picked otherwise. */
 function upgradesDefault(mode) { return mode === 'colony' ? 'lab' : 'off'; }
@@ -3349,6 +3396,7 @@ const FLAVOR = {
   fueltank: 'Three tanks to the Accord storage code, and a sign that says NO SMOKING. Nobody here smokes.',
   ramp: 'Gradient: Accord passenger standard, one in twelve.',
   repair: 'Fitted out as a clinic. The beds were taken out to make room.',
+  works: 'Contingency patterns on file. Refit authorized under Accord field rules.',
   wall: 'Rated against dust storms. Tested against neighbours.',
   gate: 'Opens for friendly traffic. Friendly traffic is freight.',
   ropeway: 'Cabins rated for six passengers each. Carrying Ore.',

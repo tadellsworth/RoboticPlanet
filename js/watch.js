@@ -61,7 +61,7 @@ const WATCH_DIFF_INFO = {
 /**
  * The last setup, kept on this device (WATCH_KEY): { shape, shapeRnd, n (colonies), teams, docs (four doctrine keys or
  * 'random'), murmur ('off', 'quiet' or 'active'), diff (DIFFICULTY, every colony's), victory (VICTORY), size, rough,
- * rich, biome (BIOME_ORDER index), biomeRnd, nuke, mega (Megastructures), upwin (the Great Uplink win), events, upgrades ('off' or 'lab': UPGRADE_LEVELS), mods (WATCH_MODS), seed (a saved planet's, or null: a new
+ * rich, biome (BIOME_ORDER index), biomeRnd, nuke, mega (Megastructures), upwin (the Great Uplink win), events, upgrades ('off', 'lab' or 'full': UPGRADE_LEVELS), mods (WATCH_MODS), seed (a saved planet's, or null: a new
  * planet each game) }. What a setup from an earlier build lacks is as Observer mode always had it: Normal, the usual
  * size, terrain and resources, the Nuclear race on, no planetary events, Capture, a random biome, the Murmur active.
  */
@@ -127,7 +127,7 @@ function watchSummary(w) {
   if (!w.mega) extra.push('no Megastructures');
   extra.push(watchMurmur(w) === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[watchMurmur(w)]}`);
   if (w.events) extra.push('Planetary events');
-  if (w.upgrades === 'lab') extra.push('Research Lab');
+  if (w.upgrades !== 'off') extra.push(w.upgrades === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (w.mods.length) extra.push('Challenge: ' + w.mods.map((k) => MODS[k].name).join(', '));
   return { main: main.join(' · '), extra: extra.join(' · ') };
 }
@@ -315,7 +315,7 @@ function watchStart(setup) {
   newGame({
     seed: setup.seed ?? randomSeed(), difficulty: DIFFICULTY[setup.diff] ? setup.diff : 'normal', mode: 'versus', size: watchSize(setup, n),
     rough: setup.rough ?? DEFAULT_ROUGH, rich: setup.rich ?? DEFAULT_RICH, shape, players: n, humans: [], styles: docs, style: 'balanced',
-    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), events: !!setup.events, upgrades: setup.upgrades === 'lab' ? 'lab' : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
+    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), events: !!setup.events, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
     murmur: murmurLevelOk(setup.murmur) ? setup.murmur : 'active', // (the setup screen's The Murmur)
     scars: scarsPref(), // (War scars: the Settings menu's)
     biome2: chosenSecondBiome(setup, watchSize(setup, n)),

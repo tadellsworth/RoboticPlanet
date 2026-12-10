@@ -15,7 +15,7 @@ the Mooring Mast in [Batch 18](#batch-18-the-airship-and-the-mooring-mast-instal
 [Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code). The Barracks, the Rack Yard, is in
 [Batch 47](#batch-47-the-barracks-the-rack-yard-installed); the train cars in
 [Batch 49](#batch-49-train-cars-the-troop-car-and-the-tank-car-installed) and the Streamliner in
-[Batch 50](#batch-50-the-streamliner-installed).
+[Batch 50](#batch-50-the-streamliner-installed); the Refit Works, for now the Repair Station's bay marked in code, in [Batch 52](#batch-52-the-refit-works-to-do-the-repair-stations-bay-marked-in-code-for-now).
 
 This guide has three parts:
 
@@ -2131,6 +2131,22 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 52: the Refit Works (to do; the Repair Station's bay, marked in code, for now)
+
+The Refit Works (Build, Defend, `E`; Upgrades on Full only; Dec 10 2026) refits the army to Mk II, Mk III and Mk IV. Until
+it has its own render it borrows the Repair Station's 3D bay: `works@0` and `works@1` in `art/art-manifest.js` point at
+`buildings/repair-bay@0.webp` and `repair-bay@1.webp` (and are in `TOD_KEYS`, so they take the bay's re-lit versions),
+and `drawWorksMark` in `js/render.js` draws over it: a hazard-striped (amber and black) gantry across the roof on two
+legs, a fitting claw on a cable under it and a lamp at its right end, in team colour at rest; while it refits, the claw
+sways, the lamp turns amber and sparks fall under the claw. Without art the code bay (`case 'repair'`) is drawn, marked
+the same way.
+
+**Wanted:** its own sprite from `renderer/` (`renderer/b/works.js`), the camera and specs of the Repair Station: a
+refit shed in **Accord settler-pattern** construction (LORE.md: civilian kit given contingency patterns), open at the
+front, one warbot frame hung in a gantry over the bay with fitting arms round it, crates of parts, and the hazard gantry
+kept as its read at 40 px. Team colour on light strips only. A `works-work-0…7` loop (the arms moving, welding light)
+would replace the code sparks. Then remove `drawWorksMark` and the `case 'works'` fall-through.
 
 ### Batch 51: the Track Layer car (to do; drawn in code for now)
 

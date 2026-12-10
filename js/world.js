@@ -3850,6 +3850,8 @@ function labOn() {
   const u = S.settings && S.settings.upgrades;
   return u ? u !== 'off' : S.mode === 'colony';
 }
+/** Is the Refit Works in this game (the army's tiers: REFITS)? Only with the Upgrades setting on Full, never in a mission, and where there is an army. */
+function refitOn() { return !!S && !S.mission && !!S.settings && S.settings.upgrades === 'full' && warOn(); }
 
 /** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
 function gatherTypes(type) {
@@ -4850,16 +4852,16 @@ function footDist(b, x, y) {
 }
 
 function addBot(owner, type, x, y) {
-  const maxHp = BOTS[type].hp;
+  const maxHp = REFITS[type] && REFITS[type].hp ? refitVal(owner, type, 'hp') : BOTS[type].hp; // (a Warbot or Skirmisher refitted: REFITS)
   const bot = {
     id: S.nextId++, ent: 'u', type, owner,
     x: x + 0.5, y: y + 0.5, path: null, pi: 0,
     task: null, carry: null, carryN: 0, hp: maxHp, maxHp,
     inside: 0, cd: 0, fight: 0, scanT: 0, idleT: 0, face: 0, busy: 0, bat: 100,
   };
-  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun) bot.ammo = botMag(type);
-  if (botTank(type)) bot.gel = botTank(type).cap;
-  if (BOTS[type].shield) { bot.sh = BULWARK.shield; bot.shAim = 0; }
+  if (type === 'warbot' || BOTS[type].flank || BOTS[type].railgun) bot.ammo = botMag(type, owner);
+  if (botTank(type)) bot.gel = botTank(type, owner).cap;
+  if (BOTS[type].shield) { bot.sh = refitVal(owner, type, 'shield'); bot.shAim = 0; }
   S.bots.push(bot);
   S.byId.set(bot.id, bot);
   S.players[owner].stats.bots++;
@@ -5275,6 +5277,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.bAt[t]) return { ok: false, reason: 'There is already a building here.' };
   if (runwayAt(t)) return { ok: false, reason: 'That\'s an Airfield\'s runway: keep it clear.' };
   if (def.colony && !labOn()) return { ok: false, reason: 'Upgrades are off in this game (game setup: Upgrades).' };
+  if (def.refit && !refitOn()) return { ok: false, reason: 'Refits are only with Upgrades on Full (game setup: Upgrades).' };
   // A Ramp can go under track (to carry it up a level), and a Gate across it (your trains run through, as on a road).
   if (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner))) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
   if (def.port && !navalOk()) return { ok: false, reason: hollowOn() ? 'No ships in the Hollow: its black lakes are far too small for a Port.' : 'Ports are for naval maps (Islands and Lakes), and the lake a Reservoir has filled.' };
@@ -6918,7 +6921,7 @@ function killBot(bot, quiet) {
     return;
   }
   // A Torch destroyed with fuel aboard goes up in a fireball that hurts anyone close, friend or foe.
-  if (!quiet && BOTS[bot.type].flame && (bot.gel ?? 0) > 1 && typeof fuelBlast === 'function') { fuelBlast(bot.x, bot.y, 'torch', bot.gel / TORCH.tank, bot.owner); return; }
+  if (!quiet && BOTS[bot.type].flame && (bot.gel ?? 0) > 1 && typeof fuelBlast === 'function') { fuelBlast(bot.x, bot.y, 'torch', (bot.gel / TORCH.tank) * refitVal(bot.owner, 'torch', 'blast'), bot.owner); return; }
   blastFx(bot.x, bot.y, BOTS[bot.type].army ? 0.6 : 0.4, { small: true });
   // what's left of it burns for a few seconds (a big vehicle longer)
   if (!quiet) addFx('fire', bot.x, bot.y, { r: BOTS[bot.type].truck || BOTS[bot.type].rail || BOTS[bot.type].crawler ? 0.3 : 0.18, life: BOTS[bot.type].truck || BOTS[bot.type].crawler ? 9 : 5, t: -0.3, seed: bot.id % 97 });
@@ -7421,6 +7424,9 @@ function checkSave(o) {
   if (o.mgn != null && !(obj(o.mgn) && Number.isInteger(o.mgn.ep) && Array.isArray(o.mgn.l) && o.mgn.l.length <= 1e5 && o.mgn.l.every((g) => Array.isArray(g) && g.length === 3 && g.every(Number.isFinite)))) bad();
   // (research under way: a known upgrade and its progress; the rival's next look at it, aiResearch)
   for (const P of o.players) if (!obj(P) || !obj(P.stats) || (P.research && !(obj(P.research) && ownKey(TECHS, P.research.key) && (P.research.t == null || (Number.isFinite(P.research.t) && P.research.t >= 0)))) || (P.labT != null && !Number.isFinite(P.labT)) || (P.labNeed != null && !(obj(P.labNeed) && ownKey(TECHS, P.labNeed.k) && Number.isFinite(P.labNeed.t)))) bad();
+  // (the Refit Works: tiers done for each kind, and the refit under way: REFITS)
+  for (const P of o.players) if ((P.refits != null && !(obj(P.refits) && Object.keys(P.refits).every((k) => ownKey(REFITS, k) && Number.isInteger(P.refits[k]) && P.refits[k] >= 0 && P.refits[k] <= REFITS[k].mk.length))) ||
+    (P.refit != null && !(obj(P.refit) && ownKey(REFITS, P.refit.key) && ((obj(P.refits) && P.refits[P.refit.key]) || 0) < REFITS[P.refit.key].mk.length && Number.isFinite(P.refit.t) && P.refit.t >= 0))) bad();
   // The Workforce settings (wfOrder): an order of row names, and rows' minimum and cap (whole numbers) and pin. A row this
   // version doesn't know is let through (wfNormOrder leaves it out) as long as it's a plain name.
   for (const P of o.players) if ((P.uf != null && P.uf !== 1) || (P.ufc != null && P.ufc !== 1) || (P.ufLost != null && !(Number.isInteger(P.ufLost) && P.ufLost >= 0)) || (P.ufN != null && !Number.isInteger(P.ufN)) || (P.ufMsgAt != null && !Number.isFinite(P.ufMsgAt))) bad(); // (Work under fire: ORDERS.ufAll, ufCrates, ufDown)
@@ -7908,8 +7914,8 @@ function deserializeGame(json) {
       delete u.covIds; // (rebuilt each step: see shieldCovers)
       if (u.dead) continue;
       S.byId.set(u.id, u);
-      if (u.type === 'warbot') u.ammo = u.ammo === undefined ? WARBOT_AMMO : Math.min(u.ammo, WARBOT_AMMO); // older saves carried more
-      if (BOTS[u.type] && (BOTS[u.type].flank || BOTS[u.type].railgun) && u.ammo === undefined) u.ammo = botMag(u.type);
+      if (u.type === 'warbot') u.ammo = u.ammo === undefined ? botMag('warbot', u.owner) : Math.min(u.ammo, botMag('warbot', u.owner)); // older saves carried more (a Mk III holds more: REFITS)
+      if (BOTS[u.type] && (BOTS[u.type].flank || BOTS[u.type].railgun) && u.ammo === undefined) u.ammo = botMag(u.type, u.owner);
       u.carryN = u.carry ? u.carryN || 1 : 0;
     }
     computeZones();

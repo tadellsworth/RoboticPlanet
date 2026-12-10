@@ -716,7 +716,7 @@ function menuSummary() {
   if (!m.mega) extra.push('no Megastructures');
   extra.push(menuMurmurLevel() === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[menuMurmurLevel()]}`);
   if (m.events) extra.push('Planetary events');
-  if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : 'Research Lab');
+  if (menuUpgrades() !== upgradesDefault(m.mode === 'versus' ? 'versus' : 'colony')) extra.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (menuTodMode() !== 'cycle') extra.push(menuTodMode() === 'day' ? 'always day' : 'always night');
   if (!weatherOn()) extra.push('no weather');
   if (m.unlimited) extra.push('Unlimited resources');
@@ -922,7 +922,7 @@ function initMenu() {
     if (!menuMurmur() || UI.menu.mode === 'horde') { UI.menuHover['m-sec-rules'] = $('m-murmur-row'); syncInfo(); sfx('error'); return; }
     UI.menu.murmur = btn.dataset.v; UI.menuHover['m-sec-rules'] = btn; syncMenu(); saveSettings(); sfx('click');
   };
-  // Upgrades: Off or Lab only, kept for each mode (menuUpgrades).
+  // Upgrades: Off, Lab only or Full, kept for each mode (menuUpgrades).
   for (const btn of $('m-upg').children) btn.onclick = () => {
     UI.menu.upgrades[UI.menu.mode === 'versus' ? 'versus' : 'colony'] = btn.dataset.v; UI.menuHover['m-sec-rules'] = btn; syncMenu(); saveSettings(); sfx('click');
   };
@@ -2668,7 +2668,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm' }, // (the Launch Pad: L, out in space only)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -2943,6 +2943,7 @@ const SHIFT_KEYS = {
   r: { group: 'army', label: 'Terrain routes: the ways through the terrain into your base, and its back doors', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
   o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
+  i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
     group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)', signal: 'Rail signals (tap track to put a Signal up or take it down)' }[tool],
@@ -5454,7 +5455,7 @@ function refreshScorchButton(u) {
   btn.textContent = us.length > 1 ? `Scorch the earth (${us.length} Torches)` : 'Scorch the earth';
   hint.textContent = busy ? 'It\'s on its way to burn a patch of farmland.'
     : ready ? `Tap fertile soil: ${us.length > 1 ? 'each Torch walks to a patch' : 'it walks there'} and sprays its whole tank into it (${TORCH.scorch} seconds), burning the soil for good so no Bio Farm grows crops there again. Then it refills (1 Fuel).`
-      : `It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): it has ${Math.round(u.gel ?? TORCH.tank)} of ${TORCH.tank} seconds of fire. It refills with Fuel at storage or a Fuel Station.`;
+      : `It takes a nearly full tank (${Math.round(TORCH.scorchMin * 100)}%): it has ${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} of ${refitVal(u.owner, 'torch', 'tank')} seconds of fire. It refills with Fuel at storage or a Fuel Station.`;
 }
 
 /** Whose a building or robot is, on its panel: Yours, or a colony's name (in Observer mode, with its doctrine). */
@@ -8741,7 +8742,7 @@ function costInline(cost, have) {
 function openBuildMenu() {
   const have = playerGoods(ME);
   const sites = siteCount(ME);
-  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
+  const list = BUILD_MENU.filter((t) => !(BDEFS[t].war && !warOn()) && !(BDEFS[t].nuke && !nukeOn()) && !(BDEFS[t].mega && !megaOn()) && !(BDEFS[t].gup && !gupWinOn()) && !(BDEFS[t].colony && !labOn()) && !(BDEFS[t].refit && !refitOn()) && !(BDEFS[t].naval && !navalOk()) && !modNoBuild(t) && !spaceHidden(t)); // (space: no Airfield, Mast or Flak out there, no Launch Pad or Point-Defence anywhere else)
   const groupOf = (t) => (BUILD_GROUPS.find((g) => g.types.includes(t)) || BUILD_GROUPS[0]).key;
   const ordered = BUILD_GROUPS.flatMap((g) => g.types).filter((t) => list.includes(t));
   if (!UI.buildTab) { try { UI.buildTab = localStorage.getItem('botfall.buildTab') || 'gather'; } catch (e) { UI.buildTab = 'gather'; } }
@@ -9247,6 +9248,8 @@ function openBuildingSheet(b) {
     if (canFocus(def) && b.built) html += `<div class="section-label">Aim</div><div class="kv"><span>Aiming at</span><span id="sh-focus-txt"></span></div>
       <div class="btn-row"><button class="btn" id="sh-focus">Aim</button><button class="btn ghost" id="sh-focus-clear">Clear aim</button></div><p class="hint" id="sh-focus-hint"></p>`;
     if (def.lab && b.built) html += '<div class="section-label">Research</div><div id="sh-research"></div>';
+    if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
+    if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
     if (b.type === 'foundry' && b.built) {
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
@@ -9618,6 +9621,8 @@ function refreshBuildingSheet(b) {
   if (def.pad && b.built) renderPad(b); // (js/space-ui.js)
   const parts = [];
   if (mine && def.lab && $('sh-research')) refreshResearch();
+  if (mine && def.works && $('sh-refit')) refreshRefit();
+  if ($('sh-upgall') && !$('sh-upgall').onclick) $('sh-upgall').onclick = () => { sfx('click'); openUpgrades(); };
   const gun = mine && b.underFire && !BDEFS[b.type].war ? gunOver(ME, b.x, b.y) : null;
   const foes = mine && !gun && !BDEFS[b.type].war && !(def.staff && b.staff) && foesAt(b); // (a staffed building says so itself)
   const ufNow = mine && braveB(b) && (gun || foes || b.underFire);
@@ -10178,6 +10183,110 @@ function refreshResearch() {
   if (r && $('sh-rbar')) $('sh-rbar').style.width = `${Math.min(100, (100 * r.t) / TECHS[r.key].time)}%`;
 }
 
+/** The Refit Works' list (refreshRefit, the Upgrades panel): each army kind, its next tier and a Refit button, or how far it is refitted. */
+function refitListHTML(have, r) {
+  return `<div class="tech-list">${REFIT_ORDER.map((k) => {
+    const R = REFITS[k], n = refitLv(ME, k), done = n >= R.mk.length, now = r && r.key === k, tier = done ? null : R.mk[n];
+    const got = n ? `<span class="label-note">${R.mk.slice(0, n).map((m, i) => `${REFIT_MK[i]}: ${m.desc}`).join(' ')}</span>` : '';
+    return `<div class="tech${done ? ' done' : ''}${now ? ' now' : ''}"><div class="tech-head"><b>${BOTS[k].plural}${done ? ` ${REFIT_MK[n - 1]}` : ` → ${REFIT_MK[n]}`}</b><span>${done ? 'Done ✓' : `${tier.time} s`}</span></div>` +
+      (done ? `<p>${got}</p>` : `<p>${tier.desc}</p>${got ? `<p>${got}</p>` : ''}<div class="tech-foot"><span class="bcost">${costHTML(tier.cost, have)}</span>${now ? '<span class="ok">Under way</span>'
+        : `<button class="btn small${r ? '' : ' primary'}" data-refit="${k}" ${r || !canPay(ME, tier.cost) ? 'disabled' : ''}>Refit</button>`}</div>`) + '</div>';
+  }).join('')}</div>`;
+}
+/** The key a refit list is drawn for: rebuilt only when something on it changes, so a tap isn't lost. */
+function refitKey(r) { return (r ? r.key : '-') + REFIT_ORDER.map((k) => { const n = refitLv(ME, k), t = REFITS[k].mk[n]; return n + (t && canPay(ME, t.cost) ? 'y' : 'n'); }).join(''); }
+/** The Refit buttons and Cancel in a refit list (el) wired to their orders. */
+function refitWire(el) {
+  for (const btn of el.querySelectorAll('button[data-refit]')) btn.onclick = () => {
+    const k = btn.dataset.refit, mk = REFIT_MK[refitLv(ME, k)];
+    act('refit', [k], (why) => {
+      if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('order'); toast(`Refit started: ${BOTS[k].plural} ${mk}.`, 'info'); }
+      el.dataset.key = ''; UI.upgSig = '';
+      refreshSheet();
+    });
+  };
+  for (const btn of el.querySelectorAll('.rf-cancel')) btn.onclick = () => {
+    act('cancelRefit', [], () => { el.dataset.key = ''; UI.upgSig = ''; refreshSheet(); });
+    sfx('click'); toast('Refit called off: its cost is back in your Command Base.', 'info');
+  };
+}
+/** The refit under way, with its bar and Cancel (or a hint when there is none). */
+function refitNowHTML(r) {
+  return r ? `<div class="research-now"><div class="kv"><span>Refitting <b>${BOTS[r.key].plural}</b> to ${REFIT_MK[refitLv(ME, r.key)]}</span><button class="btn small ghost rf-cancel">Cancel</button></div><div class="bar"><div class="rf-bar"></div></div></div>`
+    : '<p class="hint">Pick a refit: its cost comes out of storage now (all of it back on Cancel), and a worker in the Works fits it. When it is done every robot of that kind you have, and every one built after, has it. One refit at a time; a second Works is twice as fast.</p>';
+}
+/** How far the refit under way is, 0 to 1. */
+function refitFrac(r) { return r ? Math.min(1, r.t / REFITS[r.key].mk[refitLv(ME, r.key)].time) : 0; }
+
+/** The Refit Works' panel: the refit under way (a bar and Cancel), and each army kind's next tier with its cost and a Refit button. */
+function refreshRefit() {
+  const el = $('sh-refit'), r = S.players[ME].refit, key = refitKey(r);
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = refitNowHTML(r) + refitListHTML(spendable(ME), r);
+    refitWire(el);
+  }
+  const bar = el.querySelector('.rf-bar'); if (bar) bar.style.width = `${100 * refitFrac(r)}%`;
+}
+
+/**
+ * The Upgrades panel (Shift+I; All upgrades on a Lab's or a Works' panel): everything your colony can upgrade, in one
+ * place: the Lab's research and the Works' refits (each under way with its progress, and what is done), and the
+ * Freight Trains' upgrades, which are fitted train by train (the Trains panel, Shift+U).
+ */
+function openUpgrades() {
+  if (!UI.inGame || UI.watch || !S || !S.players[ME]) return false;
+  setMode('normal');
+  openSheet('upg', 0, `<div class="sheet-title"><div><h3>Upgrades</h3></div></div>
+    <p class="desc">What your colony has upgraded, and what is under way. The Research Lab's upgrades hold for the whole colony, the Refit Works' refits for every robot of a kind; train upgrades are fitted train by train.</p>
+    <div id="upg-body"></div>`);
+  $('upg-body').onclick = (e) => {
+    const go = e.target.closest('[data-go]'); if (!go) return;
+    sfx('click');
+    if (go.dataset.go === 'trains') openTrainsSheet();
+    else { const b = S.buildings.find((x) => !x.dead && x.owner === ME && x.type === go.dataset.go && x.built); if (b) { centerOn(b.x + 0.5, b.y + 0.5); openBuildingSheet(b); } }
+  };
+  UI.upgSig = '';
+  refreshUpgrades();
+}
+/** Shift+I: the Upgrades panel, or close it if it's open. */
+function toggleUpgrades() { if (UI.sheetKind === 'upg') { closeSheet(); return; } sfx('click'); openUpgrades(); }
+function refreshUpgrades() {
+  const el = $('upg-body'); if (!el) return;
+  const P = S.players[ME], r = P.research, f = P.refit, have = spendable(ME);
+  const hasB = (t) => S.buildings.some((b) => !b.dead && b.owner === ME && b.type === t && b.built);
+  const trains = myTrains(), upTrains = trains.filter((u) => TRAIN_UPS.some((k) => trainHas(u, k))).length;
+  const sig = [labOn(), refitOn(), hasB('lab'), hasB('works'), r ? r.key : '-', TECH_ORDER.map((k) => (tech(ME, k) ? 'd' : 'n')).join(''), refitKey(f), trains.length, upTrains].join('|');
+  if (sig !== UI.upgSig) {
+    UI.upgSig = sig;
+    let h = '';
+    // The Research Lab
+    h += `<div class="section-label">Research Lab <span class="label-note">${TECH_ORDER.filter((k) => tech(ME, k)).length} of ${TECH_ORDER.length} researched</span></div>`;
+    if (!labOn()) h += '<p class="hint">Upgrades are off in this game: no Research Lab (game setup: Upgrades).</p>';
+    else {
+      h += r ? `<div class="research-now"><div class="kv"><span>Researching <b>${TECHS[r.key].name}</b></span><span class="label-note" id="upg-rpc"></span></div><div class="bar"><div id="upg-rbar"></div></div></div>`
+        : `<p class="hint">${hasB('lab') ? 'Nothing being researched: pick an upgrade on the Lab\'s panel.' : 'Build a <b>Research Lab</b> (Build → Make) to research colony-wide upgrades.'}</p>`;
+      h += `<div class="goodlist upg-tags">${TECH_ORDER.map((k) => `<span class="upg-tag${tech(ME, k) ? ' on' : ''}" title="${TECHS[k].desc}">${tech(ME, k) ? '✓ ' : ''}${TECHS[k].name}</span>`).join('')}</div>`;
+      if (hasB('lab')) h += '<button class="btn small ghost" data-go="lab">Lab panel ›</button>';
+    }
+    // The Refit Works
+    h += `<div class="section-label">Refit Works <span class="label-note">${REFIT_ORDER.reduce((n, k) => n + refitLv(ME, k), 0)} of ${REFIT_ORDER.reduce((n, k) => n + REFITS[k].mk.length, 0)} refits done</span></div>`;
+    if (!refitOn()) h += `<p class="hint">${S.mission ? 'No refits in this mission.' : 'Refits are only with Upgrades on Full (game setup: Upgrades).'}</p>`;
+    else {
+      if (!hasB('works')) h += '<p class="hint">Build a <b>Refit Works</b> (Build → Defend) to refit your army, one kind at a time.</p>';
+      h += `<div id="upg-refit">${hasB('works') || f ? refitNowHTML(f) : ''}${hasB('works') ? refitListHTML(have, f) : `<div class="goodlist upg-tags">${REFIT_ORDER.map((k) => `<span class="upg-tag${refitLv(ME, k) ? ' on' : ''}">${BOTS[k].plural}: ${refitLv(ME, k) ? REFIT_MK[refitLv(ME, k) - 1] : 'stock'}</span>`).join('')}</div>`}</div>`;
+    }
+    // Trains
+    h += `<div class="section-label">Train upgrades <span class="label-note">${upTrains} of ${trains.length} Freight Train${trains.length === 1 ? '' : 's'} upgraded</span></div>
+      <p class="hint">Armor, the Streamliner, the Long Train and the cars are fitted train by train, on a train's own panel or in the Trains panel.</p>
+      <button class="btn small ghost" data-go="trains">Trains panel (⇧U) ›</button>`;
+    el.innerHTML = h;
+    if ($('upg-refit')) refitWire($('upg-refit'));
+  }
+  if (r && $('upg-rbar')) { const k = Math.min(1, r.t / TECHS[r.key].time); $('upg-rbar').style.width = `${100 * k}%`; $('upg-rpc').textContent = `${Math.floor(100 * k)}%`; }
+  const bar = el.querySelector('.rf-bar'); if (bar) bar.style.width = `${100 * refitFrac(f)}%`;
+}
+
 /**
  * The Foundry's order list: every bot type in its build order, each with arrows to move it up or down,
  * how many are queued, and +1, +5 and Clear.
@@ -10550,9 +10659,9 @@ function tankOf(u) { const bt = BOTS[u.type]; return !!(bt.truck || bt.sea || bt
 
 /** A Bulwark's shield in its robot panel: strength and a purple bar, or how long until it's back after failing. */
 function shieldRows(u) {
-  const sh = Math.max(0, u.sh ?? BULWARK.shield), down = u.shDown && u.shDown > S.time;
-  return `<div class="kv"><span>Shield</span><span>${down ? `down: back in ${Math.ceil(u.shDown - S.time)}s` : `${Math.round(sh)} / ${BULWARK.shield}${sh < BULWARK.shield && S.time - (u.shHit ?? -99) <= BULWARK.wait ? ' (taking fire)' : sh < BULWARK.shield ? ' (recharging)' : ''}`}</span></div>` +
-    `<div class="bar battery"><div style="width:${down ? 0 : Math.round(100 * sh / BULWARK.shield)}%;background:#b77bff"></div></div>`;
+  const sh = Math.max(0, u.sh ?? refitVal(u.owner, 'bulwark', 'shield')), down = u.shDown && u.shDown > S.time;
+  return `<div class="kv"><span>Shield</span><span>${down ? `down: back in ${Math.ceil(u.shDown - S.time)}s` : `${Math.round(sh)} / ${refitVal(u.owner, 'bulwark', 'shield')}${sh < refitVal(u.owner, 'bulwark', 'shield') && S.time - (u.shHit ?? -99) <= BULWARK.wait ? ' (taking fire)' : sh < refitVal(u.owner, 'bulwark', 'shield') ? ' (recharging)' : ''}`}</span></div>` +
+    `<div class="bar battery"><div style="width:${down ? 0 : Math.round(100 * sh / refitVal(u.owner, 'bulwark', 'shield'))}%;background:#b77bff"></div></div>`;
 }
 
 /** Does a robot's panel offer Recycle this unit (anything that walks or drives: not a plane, ship or train)? */
@@ -11008,7 +11117,7 @@ function refreshArmySheet() {
 function refreshArmyTab() {
   const g = warbotGroups(), mine = S.bots.filter((u) => !u.dead && u.owner === ME);
   const wb = mine.filter(isArmy), noAmmo = wb.filter((u) => !botArmed(u)).length;
-  const spec = BOT_ORDER.filter((k) => BOTS[k].army && k !== 'warbot').map((k) => [k, wb.filter((u) => u.type === k).length]).filter(([, n]) => n), nT = wb.filter((u) => botTank(u.type)).length;
+  const spec = BOT_ORDER.filter((k) => BOTS[k].army && k !== 'warbot').map((k) => [k, wb.filter((u) => u.type === k).length]).filter(([, n]) => n), nT = wb.filter((u) => botTank(u.type, u.owner)).length;
   const field = g.attack.length + g.hold.length + g.defend.length + g.idle.length + g.loot.length;
   const rockets = mine.filter((u) => BOTS[u.type].siege);
   // The groups out in the field: each rally flag, and each building under attack.
@@ -11567,6 +11676,7 @@ function refreshSheet() {
   markSheetKeys();
   if (UI.sheetKind === 'pop') { refreshPopSheet(); return; }
   if (UI.sheetKind === 'trains') { refreshTrainsSheet(); return; } // (the Trains panel, Shift+U)
+  if (UI.sheetKind === 'upg') { refreshUpgrades(); return; } // (the Upgrades panel, Shift+I)
   if (UI.sheetKind === 'wf') { refreshWorkforce(); return; } // (the Workforce panel: js/workforce.js)
   if (UI.sheetKind === 'green') { refreshGreening(); return; } // (the Greening panel: js/terraform5.js)
   if (UI.sheetKind === 'army') { refreshArmySheet(); return; }
@@ -11596,11 +11706,11 @@ function refreshSheet() {
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
       (BOTS[u.type].shield ? shieldRows(u) : '') +
-      (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? TORCH.tank)} / ${TORCH.tank} seconds of fire${(u.gel ?? TORCH.tank) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
-        `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? TORCH.tank) / TORCH.tank)}%;background:#ff8a2a"></div></div>` : '') +
-      (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? ARC.cells)} / ${ARC.cells} bolts${(u.gel ?? ARC.cells) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
-        `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? ARC.cells) / ARC.cells)}%;background:#8fd8ff"></div></div>` : '') +
-      (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type)} / ${botMag(u.type)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
+      (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
+        `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
+      (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
+        `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
+      (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
       (BOTS[u.type].siege ? `<div class="kv"><span>Shells</span><span>${u.rockets ?? ROCKET.mag} / ${ROCKET.mag}${!(u.rockets ?? ROCKET.mag) ? ` (haulers bring Ammo while it's dug in on your ground near a road; or it reloads ${ROCKET.ammo} Ammo at a garrison or storage)` : ''}</span></div><div class="kv"><span>Each shell</span><span>${ROCKET.damage} damage, ${ROCKET.damage * ROCKET.fortMul} to defences; one every ${ROCKET.cycle}s</span></div><div class="kv"><span>Reach</span><span>${ROCKET.min} to ${ROCKET.range} tiles</span></div>` : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
@@ -12230,7 +12340,7 @@ function agStats(g) {
     hp += u.hp; max += u.maxHp;
     if (u.grpNew || u.grpGo) coming++;
     if (!botArmed(u)) empty++;
-    else if (!botTank(u.type) && u.ammo !== undefined && u.ammo / botMag(u.type) < 0.34) low++;
+    else if (!botTank(u.type, u.owner) && u.ammo !== undefined && u.ammo / botMag(u.type, u.owner) < 0.34) low++;
   }
   return { n: us.length, coming, hp: max ? Math.round((100 * hp) / max) : 0, empty, low };
 }

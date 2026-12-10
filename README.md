@@ -5054,11 +5054,32 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Cargo Racks (`botCarry`: Haulers +1, trucks and Tankers +2, Road Trains +6, Freight Trains +8, ships and Maglev Pods +1), Long-life Cells (`drainMul`, and chargers 50% faster; the old Fast Charging upgrade is folded into it), Rapid Paving, Sentry Optics (`turretRange`,
   `shotsPer`), Turbo Motors (`speedMul`: ground and rail bots; ships and aircraft move on their own speeds), Power Tools (`mult` × 1.15), Nanite Repair (`naniteRepair`).
   Research under way (`P.research`: key and progress) is in hashState and checked by checkSave.
-  **The Upgrades setting** (`UPGRADE_LEVELS` in `js/defs.js`; `opts.upgrades` → `S.settings.upgrades`): `'off'` or `'lab'`
-  (`'full'`, the Refit Works, is phase 2 of `docs/upgrades-plan.md`). `labOn()` reads it; a mission's own `lab` flag
+  **The Upgrades setting** (`UPGRADE_LEVELS` in `js/defs.js`; `opts.upgrades` → `S.settings.upgrades`): `'off'`, `'lab'`
+  or `'full'` (the Lab and the Refit Works). `labOn()` reads it (on for both); a mission's own `lab` flag
   wins; a save without it reads as before (Colony on, Versus off). Custom Game keeps one per mode (`UI.menu.upgrades`
   `{versus, colony}`: `menuUpgrades`), Observer its own (`WATCH.setup.upgrades`, default Off), multiplayer sends the
-  host's (`mpSettings` → `mpGameOpts`).
+  host's (`mpSettings` → `mpGameOpts`). `TECHS` and `REFITS` are part of `gameVersion` (js/net.js), so builds whose
+  upgrade tables differ show as different versions in the lobby.
+- **The Refit Works** (`BDEFS.works`, Defend tab after the Repair Station, key `E`; 8 Cement, 6 Alloy, 3 Chips; staffed;
+  `refit` flag: buildable only while `refitOn()`, which is Upgrades on Full, not in a mission, with `warOn()`;
+  docs/upgrades-plan.md phase 2). Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
+  (`{ key: kind, t }`) and `P.refits` (`{ kind: tiers done }`). `startRefit`/`cancelRefit`/`finishRefit`/`updateWorks` in
+  `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × mult`
+  per staffed Works (two, twice as fast), staffed only while a refit is under way. A finished tier holds at once for
+  every robot of the kind (`finishRefit` adds the health it gains to those out) and every one built after (`addBot`).
+  **Tiers** (`REFITS`, `REFIT_MK`, `REFIT_COST`, `REFIT_TIME`, `REFIT_ORDER` in `js/defs.js`): each kind's `mk` list
+  (Mk II 4 Chips, 6 Alloy, 4 Crystal, 75 s; Mk III 8, 10, 8, 120 s; the Warbot's Mk IV 10, 12, 10, 150 s) and each stat
+  by tiers done, read by `refitVal(p, kind, stat)`: Warbot `hp` 12/15, `fire` (reload × 1/1.15 from Mk III: `gunCd`),
+  `mag` 10/15 (`botMag(k, p)`), `bld` × 1.25 at Mk IV (`gunBld`); Bulwark `shield` 40/55, `regen` 4/6, `down` 8/5;
+  Torch `tank` 12/16 (`botTank(k, p)`), `cone` 0.5/0.62, `fort` 1.6/1.92, `blast` × 0.6; Skirmisher `hp` 9/11, `dash`
+  6/4.5; Arc Caster `cells` 10/14, `per` 5/7, `jumps` 3/4; Railgunner `charge` 0.8/0.6, `reload` 5/4, `range` 5/5.5
+  (`botRange`). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
+  last); a save without them has none. The rival never builds it (refit choices are phase 4). Art: the Repair
+  Station's bay (`works@0/1` in the manifest and `TOD_KEYS`) with `drawWorksMark` over it (ART_GUIDE Batch 52).
+  **The Upgrades panel** (`Shift+I`, `openUpgrades`/`refreshUpgrades` in `js/ui.js`; **All upgrades** on a Lab's or a
+  Works' panel): the Lab's research and progress, the Works' refits (orderable there), and how many Freight Trains
+  are upgraded with a link to the Trains panel. (`U` stays Your robots; `Shift+U` the Trains panel.) Test:
+  `tools/refit-test.js` (each stat, Cancel, a second Works, saves, the fingerprint, two devices in lockstep).
   **The rival researches** with the Lab on (`AI_LAB`, `aiLabWant`, `aiResearch` in `js/ai.js`; not on Easy): from
   `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
   turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with

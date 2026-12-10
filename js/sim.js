@@ -505,8 +505,8 @@ function guardsLow(b) {
   let n = 0;
   for (const id of b.garrison || []) {
     const u = getE(id);
-    if (!u || u.dead || u.inside !== b.id || BOTS[u.type].shield || botTank(u.type)) continue;
-    if ((u.ammo ?? botMag(u.type)) + (u.ammoCr || 0) < botMag(u.type) / 2) n++;
+    if (!u || u.dead || u.inside !== b.id || BOTS[u.type].shield || botTank(u.type, u.owner)) continue;
+    if ((u.ammo ?? botMag(u.type, u.owner)) + (u.ammoCr || 0) < botMag(u.type, u.owner) / 2) n++;
   }
   return n;
 }
@@ -1643,11 +1643,11 @@ function breachHit(u, b) {
   if (BOTS[u.type].arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
   if (BOTS[u.type].railgun) { if (u.rc || u.cd <= 0) railAct(u, null, (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1, b); return; }
   if (u.cd > 0 || !useAmmo(u)) return;
-  u.cd = 1.0;
+  u.cd = gunCd(u, 1.0);
   u.fought = 1;
   shotFx(u.x, u.y, b.x + 0.5 + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, b.y + 0.5 + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: PLAYER_COLORS[u.owner], structure: true });
   if (isMe(u.owner) || isMe(b.owner)) sfx('hit');
-  hitBuilding(b, ((u.bat ?? 100) < BATTERY.critical ? 0.5 : 1) * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building), u.owner, u);
+  hitBuilding(b, ((u.bat ?? 100) < BATTERY.critical ? 0.5 : 1) * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building) * gunBld(u), u.owner, u);
 }
 
 let ROUTES = { s: null, tick: -1, list: [] };
@@ -2723,7 +2723,7 @@ function dispatch(p) {
     }
   }
   // A finished building that wants a worker now (see 2, below). One sent off to help elsewhere waits until it can work.
-  const staffable = (b) => b.built && !b.paused && !b.cut && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !benchHolds(b);
+  const staffable = (b) => b.built && !b.paused && !b.cut && BDEFS[b.type].staff && !BDEFS[b.type].crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(BDEFS[b.type].lab && !P.research) && !(BDEFS[b.type].works && !P.refit) && !benchHolds(b);
   // A worker that has sat for STALL_FREE seconds in a building that can't work, with nothing on the way to change that
   // (a Bot Foundry waiting for Chips nobody makes, a store full that nobody fetches from), goes where a worker is wanted
   // and nobody is free to go: a site or a repair waiting for a builder, or a building that could work with nobody to run
@@ -6388,7 +6388,7 @@ function ewBreachHit(u, t) {
   u.vel = 0;
   u.face = datan2(y - u.y, x - u.x);
   if (u.cd > 0 || !useAmmo(u)) return;
-  u.cd = 1.0;
+  u.cd = gunCd(u, 1.0);
   u.fought = 1;
   shotFx(u.x, u.y, x + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, y + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: PLAYER_COLORS[u.owner], structure: true });
   if (isMe(u.owner) || isMe(ewOwner(t))) sfx('hit');
@@ -6453,8 +6453,8 @@ function ewShoot(u, t, dt, power) {
     u.path = null; u.vel = 0;
     if (!bt.shield) u.face = datan2(y - u.y, x - u.x);
     if (u.cd > 0) return;
-    if (!(bt.shield || (botTank(u.type) ? botArmed(u) : useAmmo(u)))) return;
-    u.cd = bt.shield ? BULWARK.reload : 1.0;
+    if (!(bt.shield || (botTank(u.type, u.owner) ? botArmed(u) : useAmmo(u)))) return;
+    u.cd = bt.shield ? BULWARK.reload : gunCd(u, 1.0);
     u.fought = 1;
     shotFx(u.x, u.y, x + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, y + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: bt.shield ? '#c89bff' : PLAYER_COLORS[u.owner], structure: true });
     if (isMe(u.owner) || isMe(ewOwner(t.tile))) sfx('hit');
@@ -8129,6 +8129,7 @@ function updateBuilding(b, dt) {
   if (def.mil && b.type !== 'lander' && usesPosts(b.owner)) stockPost(b, dt);
   if (def.repair) updateRepairStation(b, def, dt);
   if (def.lab) updateLab(b, dt);
+  if (def.works) updateWorks(b, dt);
   if (def.viaduct) {
     if (!b.link && b.viaTo >= 0 && S.tick % 60 === b.id % 60) viaductAcross(b);
     b.status = b.link ? 'Open: anything can drive across' : 'Waiting for the far end to be clear';
@@ -9116,9 +9117,9 @@ function isArmy(u) { return !!(u && BOTS[u.type] && BOTS[u.type].army); }
 function botArmed(u) {
   const bt = BOTS[u.type];
   if (bt && bt.shield) return true;
-  const tk = bt && botTank(u.type);
+  const tk = bt && botTank(u.type, u.owner);
   if (tk) return (u.gel ?? tk.cap) > tk.min;
-  return (u.ammo ?? botMag(u.type)) > 0;
+  return (u.ammo ?? botMag(u.type, u.owner)) > 0;
 }
 
 /** The Bulwarks out on the map this step (see simStep), for shieldBlock. */
@@ -9189,11 +9190,12 @@ function shieldFx(w, x, y, ang, dmg, u) {
 
 /** A Bulwark's shield worn right down: it collapses in a burst and is out for BULWARK.down seconds. */
 function shieldFail(w) {
-  w.sh = 0; w.shDown = S.time + BULWARK.down;
+  const down = refitVal(w.owner, 'bulwark', 'down');
+  w.sh = 0; w.shDown = S.time + down;
   const Q = S.players[w.owner]; if (Q) Q.stats.shieldsDown = (Q.stats.shieldsDown || 0) + 1; // (its shields worn down: Siege Breakers counts the rival's)
   addFx('shieldbreak', w.x, w.y, { aim: w.shAim ?? w.face ?? 0, life: 0.8, seed: S.tick + w.id });
   sfx('shieldbreak', w.x, w.y);
-  if (isMe(w.owner)) postMsg(ME, 'A Bulwark\'s shield has failed: it comes back in ' + BULWARK.down + ' seconds.', Math.floor(w.x), Math.floor(w.y), 'warn');
+  if (isMe(w.owner)) postMsg(ME, 'A Bulwark\'s shield has failed: it comes back in ' + down + ' seconds.', Math.floor(w.x), Math.floor(w.y), 'warn');
 }
 
 /**
@@ -9202,9 +9204,9 @@ function shieldFail(w) {
  * else an armed enemy robot or gun within BULWARK.look tiles), or the way it's going.
  */
 function bulwarkTick(u, dt) {
-  const B = BULWARK;
-  if (u.shDown) { if (S.time >= u.shDown) { u.shDown = 0; u.sh = B.shield * B.reboot; addFx('ring', u.x, u.y, { color: '#b77bff', r: 0.5, life: 0.5 }); } }
-  else if (S.time - (u.shHit ?? -99) > B.wait) u.sh = Math.min(B.shield, (u.sh ?? B.shield) + B.regen * dt);
+  const B = BULWARK, full = refitVal(u.owner, 'bulwark', 'shield');
+  if (u.shDown) { if (S.time >= u.shDown) { u.shDown = 0; u.sh = full * B.reboot; addFx('ring', u.x, u.y, { color: '#b77bff', r: 0.5, life: 0.5 }); } }
+  else if (S.time - (u.shHit ?? -99) > B.wait) u.sh = Math.min(full, (u.sh ?? full) + refitVal(u.owner, 'bulwark', 'regen') * dt);
   u.scanS = (u.scanS || 0) - dt;
   if (u.scanS <= 0) {
     u.scanS = 0.35;
@@ -9243,7 +9245,7 @@ function bulwarkTick(u, dt) {
 function torchFire(u, tx, ty, power, bld) {
   u.cd = TORCH.tick;
   u.gel = Math.max(0, (u.gel ?? TORCH.tank) - TORCH.tick);
-  const ang = datan2(ty - u.y, tx - u.x), R = BOTS.torch.range + 0.15, c = dcos(TORCH.cone), ca = dcos(ang), sa = dsin(ang);
+  const ang = datan2(ty - u.y, tx - u.x), R = BOTS.torch.range + 0.15, c = dcos(refitVal(u.owner, 'torch', 'cone')), ca = dcos(ang), sa = dsin(ang);
   u.face = ang; u.flameT = S.time;
   u.fought = 1;
   for (const v of S.bots) {
@@ -9262,7 +9264,7 @@ function torchFire(u, tx, ty, power, bld) {
   }
   if (bld && !bld.dead) {
     const def = BDEFS[bld.type], fort = def.barrier || DEFENCE_TYPES.has(bld.type) || bld.type === 'outpost';
-    hitBuilding(bld, TORCH.bld * power * (fort ? TORCH.fort : 1) * (S.contingency && isWild(bld.owner) && typeof contTorch === 'function' ? contTorch(u.owner) : 1), u.owner, u);
+    hitBuilding(bld, TORCH.bld * power * (fort ? refitVal(u.owner, 'torch', 'fort') : 1) * (S.contingency && isWild(bld.owner) && typeof contTorch === 'function' ? contTorch(u.owner) : 1), u.owner, u);
     if (hash2(u.id, S.tick, 11) < 0.12 && !atmosRainAt(bld.x + 0.5, bld.y + 0.5, u.owner)) addFx('fire', bld.x + 0.2 + hash2(u.id, S.tick, 12) * 0.6, bld.y + 0.3 + hash2(u.id, S.tick, 13) * 0.5, { r: 0.16, life: 3, seed: S.tick });
   }
   addFx('flame', u.x + ca * 0.42, u.y + sa * 0.42, { a: ang, len: R - 0.3, life: 0.34, seed: S.tick + u.id * 7, owner: u.owner });
@@ -9286,7 +9288,7 @@ function torchFire(u, tx, ty, power, bld) {
  * TORCH.perFuel seconds of fire). A Bulwark needs neither. True if it got any.
  */
 function reloadArmy(u, b) {
-  const bt = BOTS[u.type], tk = botTank(u.type);
+  const bt = BOTS[u.type], tk = botTank(u.type, u.owner);
   if (bt.shield) return false;
   if (tk) {
     // (an Arc Caster's Crystal only from storage: a Fuel Station keeps Fuel, a garrison Ammo)
@@ -9328,7 +9330,7 @@ function armyBldReach(u) {
 function armyPick(u, foe) {
   const bt = BOTS[u.type];
   if (!(bt.flank || bt.railgun || bt.arc)) return foe;
-  const R = bt.flank ? SKIRM.huntR : bt.range + 0.3;
+  const R = bt.flank ? SKIRM.huntR : botRange(u) + 0.3;
   let best = foe, bs = -Infinity;
   for (const v of S.bots) {
     if (v.dead || v.inside || v.dropping || v.under || BOTS[v.type].air || BOTS[v.type].sea || !foes(v.owner, u.owner) || v.owner < 0) continue;
@@ -9358,7 +9360,7 @@ function skirmFlank(u, foe, dt, power) {
     const i = Math.floor(tx), j = Math.floor(ty);
     if (!inMap(i, j) || !walkable(tIdx(i, j)) || (S.bAt[tIdx(i, j)] && !passTile(tIdx(i, j), u.owner))) continue;
     if (dist2(u.x, u.y, tx, ty) < 0.09) return false; // there, and still covered (another shield): fight as usual
-    if (!(u.dashCd > S.time)) { u.dashT = S.time + SKIRM.dash; u.dashCd = S.time + SKIRM.dashEvery; addFx('dash', u.x, u.y, { a: datan2(ty - u.y, tx - u.x), owner: u.owner, life: 0.5 }); }
+    if (!(u.dashCd > S.time)) { u.dashT = S.time + SKIRM.dash; u.dashCd = S.time + refitVal(u.owner, 'skirmisher', 'dash'); addFx('dash', u.x, u.y, { a: datan2(ty - u.y, tx - u.x), owner: u.owner, life: 0.5 }); }
     if (!(clearLine(u.x, u.y, tx, ty) && moveDirect(u, tx, ty, dt)) && travel(u, i, j, dt) === null) return false;
     u.moved = 1;
     // a shot on the way at whatever is open to it
@@ -9417,7 +9419,7 @@ function arcFire(u, foe, power, bld) {
     u.face = datan2(foe.y - u.y, foe.x - u.x);
     const hit = new Set();
     let cur = foe, dmg = ARC.dmg * power, sx = u.x, sy = u.y;
-    for (let k = 0; k <= ARC.jumps && cur; k++) {
+    for (let k = 0, jumps = refitVal(u.owner, 'arccaster', 'jumps'); k <= jumps && cur; k++) {
       hit.add(cur.id); pts.push([cur.x, cur.y]);
       arcHit(cur, sx, sy, dmg);
       sx = cur.x; sy = cur.y; dmg *= ARC.fall;
@@ -9445,9 +9447,9 @@ function arcFire(u, foe, power, bld) {
  * Bulwark takes RAIL.armor times as much. Drawn from 'rail' (a bright streak) and 'railhit'.
  */
 function railFire(u, tx, ty, power, bld) {
-  u.cd = RAIL.reload; u.rc = 0; u.rcTo = 0;
+  u.cd = refitVal(u.owner, 'railgunner', 'reload'); u.rc = 0; u.rcTo = 0;
   u.fought = 1;
-  const ang = datan2(ty - u.y, tx - u.x), ca = dcos(ang), sa = dsin(ang), reach = BOTS.railgunner.range + 0.4;
+  const ang = datan2(ty - u.y, tx - u.x), ca = dcos(ang), sa = dsin(ang), reach = botRange(u) + 0.4;
   u.face = ang;
   if (!useAmmo(u)) return;
   let ex = u.x + ca * reach, ey = u.y + sa * reach;
@@ -9505,8 +9507,9 @@ function railAct(u, foe, power, bld) {
   if (u.rc && u.rcTo !== id) u.rc = 0; // (its target changed: charge again)
   if (!u.rc) {
     if (u.cd > 0 || !botArmed(u)) return false;
-    u.rc = S.time + RAIL.charge; u.rcTo = id; u.rcX = tx; u.rcY = ty; // (it fires where the target was now)
-    addFx('railglint', u.x + dcos(u.face) * 0.42, u.y + dsin(u.face) * 0.42, { life: RAIL.charge + 0.1, a: u.face, owner: u.owner, id: u.id });
+    const charge = refitVal(u.owner, 'railgunner', 'charge');
+    u.rc = S.time + charge; u.rcTo = id; u.rcX = tx; u.rcY = ty; // (it fires where the target was now)
+    addFx('railglint', u.x + dcos(u.face) * 0.42, u.y + dsin(u.face) * 0.42, { life: charge + 0.1, a: u.face, owner: u.owner, id: u.id });
     if (isMe(u.owner)) sfx('railcharge', u.x, u.y);
     return true;
   }
@@ -9577,7 +9580,7 @@ function scorchTileWhy(t, by) {
 }
 
 /** Is Torch u's tank full enough to scorch the earth (TORCH.scorchMin of it)? */
-function scorchReady(u) { return (u.gel ?? TORCH.tank) >= TORCH.tank * TORCH.scorchMin - 1e-6; }
+function scorchReady(u) { const cap = botTank(u.type, u.owner).cap; return (u.gel ?? cap) >= cap * TORCH.scorchMin - 1e-6; }
 
 /**
  * Scorch the earth: owner's Torches among `ids` whose tanks are full enough (scorchReady) each burn a patch of fertile
@@ -9678,7 +9681,7 @@ function scorchDone(u) {
  * Station) it can reach. An Arc Caster's capacitors: storage holding Crystal (see botTank).
  */
 function fuelPoint(u) {
-  const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))], g = (botTank(u.type) || { good: 'fuel' }).good;
+  const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))], g = (botTank(u.type, u.owner) || { good: 'fuel' }).good;
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner !== u.owner || !((b.stock[g] || 0) >= 1)) continue;
@@ -11342,13 +11345,13 @@ function updateWarbot(u, dt) {
     if (home) reloadArmy(u, home);
     // A Torch with an empty tank in a garrison with no Fuel: off to the nearest Fuel to fill it (then back on guard).
     // (An Arc Caster's capacitors the same, with Crystal from storage.)
-    if (home && botTank(u.type) && !botArmed(u) && S.tick % 45 === u.id % 45) {
+    if (home && botTank(u.type, u.owner) && !botArmed(u) && S.tick % 45 === u.id % 45) {
       const f = fuelPoint(u);
       if (f && f !== home) { exitBuilding(u); u.task = { type: 'refill', bld: f.id }; u.path = null; return; }
     }
     // A rival's warbot out of Ammo in a garrison with none, and none on the way (an Outpost no road
     // reaches yet): it goes to reload where there is some, and stays away from here for a while.
-    if (home && !botTank(u.type) && !botArmed(u) && !usesPosts(u.owner) && !(home.stock.ammo > 0) && !(home.inc.ammo > 0) &&
+    if (home && !botTank(u.type, u.owner) && !botArmed(u) && !usesPosts(u.owner) && !(home.stock.ammo > 0) && !(home.inc.ammo > 0) &&
       S.tick % 45 === u.id % 45 && S.time - (home.lastHit || -99) > 8) {
       const c = rechargePoint(u, true);
       if (c && c !== home) {
@@ -11387,7 +11390,7 @@ function startReload(u, t) {
   if (t.trips || BOTS[u.type].shield) return false;
   const b = getE(t.target);
   if (!b || b.dead || !foes(b.owner, u.owner)) return false;
-  const home = botTank(u.type) ? fuelPoint(u) : rechargePoint(u, true);
+  const home = botTank(u.type, u.owner) ? fuelPoint(u) : rechargePoint(u, true);
   if (!home || dist2(home.x + 0.5, home.y + 0.5, u.x, u.y) > RELOAD_REACH * RELOAD_REACH) return false;
   if (!S.bots.some((v) => v !== u && !v.dead && v.owner === u.owner && v.task && v.task.type === 'attack' && v.task.target === t.target)) return false; // (not alone)
   t.reload = home.id; t.trips = 1;
@@ -11398,7 +11401,7 @@ function startReload(u, t) {
 /** Can this unit use its weapon from here? Torches need to close to flame range. */
 function armyInRange(u, foe) {
   const bt = BOTS[u.type], br = botBodyR(foe), d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, foe.x, foe.y)) - br)) : dist2(u.x, u.y, foe.x, foe.y);
-  if (d <= sq(bt.range || WARBOT_RANGE)) return true;
+  if (d <= sq(botRange(u) || WARBOT_RANGE)) return true;
   return !bt.flame && ((d <= sq(WARBOT_RANGE_BLOCKED) && !clearLine(u.x, u.y, foe.x, foe.y)) ||
     (d <= sq(WARBOT_RANGE_GAP) && overGap(u, foe)));
 }
@@ -11511,7 +11514,7 @@ function warbotAct(u, dt) {
   // (Sent out to a building under attack, t.ax: from there instead, and that spot moves with the raid.)
   if (foe && defending) {
     const h = getE(t.home), ax = t.ax !== undefined ? t.ax : h ? h.x + 0.5 : foe.x, ay = t.ax !== undefined ? t.ay : h ? h.y + 0.5 : foe.y;
-    const rr = BOTS[u.type].range || WARBOT_RANGE;
+    const rr = botRange(u) || WARBOT_RANGE;
     if (dist2(foe.x, foe.y, ax, ay) > SORTIE_LEASH * SORTIE_LEASH && dist2(foe.x, foe.y, u.x, u.y) > rr * rr) {
       u.ignoreFoe = foe.id; u.ignoreUntil = S.time + 12; foe = null;
     }
@@ -11521,7 +11524,7 @@ function warbotAct(u, dt) {
     u.scanT -= dt;
     if (u.scanT <= 0) {
       u.scanT = 0.3;
-      const immediate = nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, BOTS[u.type].range || 0), true, defending, true,
+      const immediate = nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, botRange(u) || 0), true, defending, true,
         (v) => armedThreat(v) && armyInRange(u, v));
       if (immediate) foe = immediate;
       const accepts = (v) => v.id !== u.ignoreFoe || S.time >= u.ignoreUntil || armyInRange(u, v);
@@ -11550,14 +11553,14 @@ function warbotAct(u, dt) {
   if (t && t.type === 'loot' && S.players[u.owner]?.ufc) { foe = null; u.fight = 0; }
   else if (foe && t && t.type === 'hold' && rally && S.players[u.owner]?.ufc && botArmed(u) && S.tick % 30 === u.id % 30 && flagLoot(u, rally)) { u.fight = 0; return; }
   if (foe) {
-    const bt = BOTS[u.type], range = bt.range || WARBOT_RANGE;
+    const bt = BOTS[u.type], range = botRange(u) || WARBOT_RANGE;
     if (bt.flank && skirmFlank(u, foe, dt, power)) return; // (round the shield first)
     if (bt.railgun && u.rc) { u.path = null; railAct(u, foe, power); return; } // (charging: it stands and fires)
     const covered = firingCover(u, foe.x, foe.y, range, dt);
     const inReach = armyInRange(u, foe);
     if (!inReach && !covered) {
       // (a Skirmisher closing on a foe well off dashes in, off its cooldown)
-      if (bt.flank && !(u.dashCd > S.time) && dist2(u.x, u.y, foe.x, foe.y) > SKIRM.dashFar * SKIRM.dashFar) { u.dashT = S.time + SKIRM.dash; u.dashCd = S.time + SKIRM.dashEvery; addFx('dash', u.x, u.y, { a: datan2(foe.y - u.y, foe.x - u.x), owner: u.owner, life: 0.5 }); }
+      if (bt.flank && !(u.dashCd > S.time) && dist2(u.x, u.y, foe.x, foe.y) > SKIRM.dashFar * SKIRM.dashFar) { u.dashT = S.time + SKIRM.dash; u.dashCd = S.time + refitVal(u.owner, 'skirmisher', 'dash'); addFx('dash', u.x, u.y, { a: datan2(foe.y - u.y, foe.x - u.x), owner: u.owner, life: 0.5 }); }
       advanceOnBot(u, foe, dt); return;
     }
     u.path = null; u.viaFoe = 0;
@@ -11577,7 +11580,7 @@ function warbotAct(u, dt) {
         for (const sd of [-1, 1]) shotFx(u.x + dcos((u.shAim ?? 0) + sd * 1.57) * 0.08, u.y + dsin((u.shAim ?? 0) + sd * 1.57) * 0.08, foe.x, foe.y, { color: '#c89bff', pulse: true });
         u.fought = 1;
       } else {
-        u.cd = 0.9 * pin;
+        u.cd = gunCd(u, 0.9) * pin;
         u.face = datan2(foe.y - u.y, foe.x - u.x);
         if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
         if (useAmmo(u)) {
@@ -11609,7 +11612,7 @@ function warbotAct(u, dt) {
   if (t.type === 'ewshoot') { ewShoot(u, t, dt, power); return; } // (shooting an earthwork tile: stage 4)
   if (t.type === 'refill') {
     // A Torch going to fill its tank where Fuel is kept, then back to what it was doing (or a garrison).
-    const c = getE(t.bld), g = (botTank(u.type) || { good: 'fuel' }).good;
+    const c = getE(t.bld), g = (botTank(u.type, u.owner) || { good: 'fuel' }).good;
     if (!c || c.dead || c.owner !== u.owner || !((c.stock[g] || 0) >= 1)) { u.task = null; return; }
     if (dist2(u.x, u.y, c.x + 0.5, c.y + 0.5) <= 2.2) {
       u.path = null;
@@ -11803,10 +11806,10 @@ function strikeBuilding(u, b, dt, power) {
       return true;
     }
     if (u.cd <= 0 && useAmmo(u)) {
-      u.cd = 1.0;
+      u.cd = gunCd(u, 1.0);
       u.fought = 1;
       shotFx(u.x, u.y, b.x + 0.5 + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, b.y + 0.5 + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: PLAYER_COLORS[u.owner], structure: true });
-      hitBuilding(b, power * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building), u.owner, u);
+      hitBuilding(b, power * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building) * gunBld(u), u.owner, u);
     }
     return true;
   }
@@ -11817,9 +11820,9 @@ function strikeBuilding(u, b, dt, power) {
 /** Fire one shot: true if the warbot had ammo (one is used), false if it has none left. */
 function useAmmo(u) {
   if (BOTS[u.type].shield) return true; // (a Bulwark's blasters need no Ammo)
-  if (botTank(u.type)) return false; // (a Torch only has its flame, an Arc Caster its bolts: they can't shoot out of a Bunker's slit)
+  if (botTank(u.type, u.owner)) return false; // (a Torch only has its flame, an Arc Caster its bolts: they can't shoot out of a Bunker's slit)
   if (botArmed(u)) {
-    u.ammo = (u.ammo ?? botMag(u.type)) - 1;
+    u.ammo = (u.ammo ?? botMag(u.type, u.owner)) - 1;
     if (u.ammo === 0) {
       const P = S.players[u.owner];
       if (S.time - (P.lastAmmoMsg || -999) > 90) {
@@ -12033,7 +12036,7 @@ function takeArmed(b, posted, lead) {
  */
 function reloadAmmo(u, b) {
   if (!b || b.owner !== u.owner || !BDEFS[b.type].mil) return false;
-  const mag = botMag(u.type), have = u.ammo ?? mag;
+  const mag = botMag(u.type, u.owner), have = u.ammo ?? mag;
   if (have >= mag) return false;
   if (u.ammoCr > 0) { const k = Math.min(mag - have, u.ammoCr); u.ammo = have + k; u.ammoCr -= k; return true; }
   if (!((b.stock.ammo || 0) - (b.res.ammo || 0) > 0)) return false;
@@ -12486,7 +12489,7 @@ function holdRally(u, t, r, dt, power) {
     return;
   }
   // A Torch on a flag with an empty tank: off to fill it, then back to the flag. (An Arc Caster out of bolts too.)
-  if (botTank(u.type) && !botArmed(u) && S.tick % 30 === u.id % 30 && agReloadOk(ag)) {
+  if (botTank(u.type, u.owner) && !botArmed(u) && S.tick % 30 === u.id % 30 && agReloadOk(ag)) {
     const f = fuelPoint(u);
     if (f) { u.resume = { type: 'hold', rally: t.rally, slot: t.slot }; u.task = { type: 'refill', bld: f.id }; u.path = null; return; }
   }
@@ -12747,7 +12750,7 @@ function breachShots(u) {
   if (bt.shield) return Infinity;
   if (bt.flame) return Math.floor(((u.gel ?? TORCH.tank) / TORCH.tick) * TORCH.bld * TORCH.fort);
   if (bt.arc) return Math.floor((u.gel ?? ARC.cells) * ARC.bld * ARC.fort);
-  if (bt.railgun) return Math.floor((u.ammo ?? botMag(u.type)) * RAIL.bld * RAIL.fort);
+  if (bt.railgun) return Math.floor((u.ammo ?? botMag(u.type, u.owner)) * RAIL.bld * RAIL.fort);
   return (u.ammo ?? WARBOT_AMMO) * WARBOT_HIT.wall;
 }
 
@@ -12781,7 +12784,7 @@ function squadBreach(us, i, j, attack) {
     // (a second load for those that can fetch one near the wall: see startReload)
     const near = (b) => !b.dead && b.built && b.owner === us[0].owner && dist2(b.x, b.y, first.x, first.y) <= RELOAD_REACH * RELOAD_REACH;
     const ammo = S.buildings.some((b) => near(b) && BDEFS[b.type].mil && (b.stock.ammo || 0) > 0), fuel = S.buildings.some((b) => near(b) && (BDEFS[b.type].store || BDEFS[b.type].charger) && (b.stock.fuel || 0) >= 1);
-    for (const u of us) if (BOTS[u.type].flame ? fuel : !BOTS[u.type].shield && !BOTS[u.type].arc && ammo) { again = true; shots += BOTS[u.type].flame ? Math.floor((TORCH.tank / TORCH.tick) * TORCH.bld * TORCH.fort) : BOTS[u.type].railgun ? Math.floor(botMag(u.type) * RAIL.bld * RAIL.fort) : WARBOT_AMMO * WARBOT_HIT.wall; }
+    for (const u of us) if (BOTS[u.type].flame ? fuel : !BOTS[u.type].shield && !BOTS[u.type].arc && ammo) { again = true; shots += BOTS[u.type].flame ? Math.floor((TORCH.tank / TORCH.tick) * TORCH.bld * TORCH.fort) : BOTS[u.type].railgun ? Math.floor(botMag(u.type, u.owner) * RAIL.bld * RAIL.fort) : WARBOT_AMMO * WARBOT_HIT.wall; }
   }
   return again ? { need: Math.ceil(need), shots, reload: true } : { need: Math.ceil(need), shots };
 }
@@ -13789,10 +13792,10 @@ function agReloadOk(g) {
 }
 /** How full unit u's magazine (or tank) is, 0 to 1 (1: it uses none). */
 function agAmmoFrac(u) {
-  const tk = botTank(u.type);
+  const tk = botTank(u.type, u.owner);
   if (tk) return (u.gel ?? tk.cap) / tk.cap;
   if (BOTS[u.type].shield || u.ammo === undefined) return 1;
-  return u.ammo / botMag(u.type);
+  return u.ammo / botMag(u.type, u.owner);
 }
 /** Reload rotation: units low on Ammo (a third or less) go to restock, lowest first, so at most a third are away at once. */
 function agRotate(g, r, us) {
@@ -13804,7 +13807,7 @@ function agRotate(g, r, us) {
   for (const u of low) {
     if (away >= cap) break;
     const t = u.task;
-    if (botTank(u.type)) {
+    if (botTank(u.type, u.owner)) {
       const f = fuelPoint(u);
       if (!f) continue;
       u.resume = { type: 'hold', rally: t.rally, slot: t.slot }; u.task = { type: 'refill', bld: f.id }; u.path = null; u.fight = 0;
@@ -15554,7 +15557,7 @@ function wfHolds(b) { return !!b.keepStaff || (!!S.players[b.owner]?.wf && wfRow
  */
 function wantsStaff(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.paused && !b.cut && def.staff && !def.crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(b.benched && stallWhy(b)));
+  return !!(b.built && !b.paused && !b.cut && def.staff && !def.crew && !b.staff && !b.staffInc && !atLimit(b) && !pumpDry(b) && !b.depleted && !(def.lab && !S.players[b.owner].research) && !(def.works && !S.players[b.owner].refit) && !(b.benched && stallWhy(b)));
 }
 
 /**
@@ -17179,6 +17182,13 @@ function acceptTrade(p) {
   return '';
 }
 
+/** Army robot u's reach, with its refits (a Railgunner Mk III reaches further: REFITS). */
+function botRange(u) { const bt = BOTS[u.type]; return bt.railgun ? refitVal(u.owner, u.type, 'range') : bt.range; }
+/** Seconds between a gun robot's shots, `base` for a stock one: a Warbot Mk III fires faster (REFITS). */
+function gunCd(u, base) { return u.type === 'warbot' ? base * refitVal(u.owner, 'warbot', 'fire') : base; }
+/** Damage times this to a building from gun robot u: a Warbot Mk IV hits buildings harder (REFITS). */
+function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'bld') : 1; }
+
 /* ------------------------------------------------------------------ research (Colony) */
 
 /** Has player p researched upgrade k (see TECHS)? */
@@ -17239,6 +17249,65 @@ function updateLab(b, dt) {
   const def = TECHS[r.key];
   b.status = `Researching ${def.name}: ${Math.min(99, Math.floor((100 * r.t) / def.time))}%`;
   if (r.t >= def.time) finishResearch(b.owner, b);
+}
+
+/* ------------------------------------------------------------------ the Refit Works (the army's tiers: REFITS) */
+
+/** Refit the robots of kind k of player p's to their next tier: '' if started, or why not. */
+function startRefit(p, k) {
+  const P = S.players[p], R = REFITS[k];
+  if (!R) return 'Unknown refit.';
+  if (!refitOn()) return 'Refits are only with Upgrades on Full.';
+  const n = refitLv(p, k);
+  if (n >= R.mk.length) return `${BOTS[k].plural} are refitted all the way.`;
+  if (P.refit) return `Already refitting ${BOTS[P.refit.key].plural} to ${REFIT_MK[refitLv(p, P.refit.key)]}.`;
+  if (!S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'works' && b.built)) return 'Build a Refit Works first.';
+  const cost = R.mk[n].cost;
+  if (!canPay(p, cost)) return `Not enough ${missingGoods(p, cost)} in storage.`;
+  for (const g in cost) takeGood(p, g, cost[g]);
+  P.refit = { key: k, t: 0 };
+  return '';
+}
+
+/** Call off the refit under way; its cost comes back to storage. */
+function cancelRefit(p) {
+  const P = S.players[p], r = P.refit;
+  if (!r) return;
+  const cost = REFITS[r.key].mk[refitLv(p, r.key)].cost;
+  const L = getE(P.lander), store = L && L.owner === p && !L.dead ? L : nearestStoreTo(p, S.W / 2, S.H / 2);
+  if (store) for (const g in cost) bump(store.stock, g, cost[g]);
+  P.refit = null;
+}
+
+/** A refit done: the kind's next tier, for every robot of it the colony has (their health and shields grow with it) and builds. */
+function finishRefit(p, works) {
+  const P = S.players[p], k = P.refit.key, R = REFITS[k], n = refitLv(p, k);
+  const hp0 = R.hp ? refitVal(p, k, 'hp') : 0;
+  (P.refits = P.refits || {})[k] = n + 1;
+  P.refit = null;
+  if (R.hp) {
+    const d = refitVal(p, k, 'hp') - hp0;
+    if (d) for (const u of S.bots) if (!u.dead && u.owner === p && u.type === k) { u.maxHp += d; u.hp += d; }
+  }
+  postMsg(p, `Refit complete: ${BOTS[k].plural} ${REFIT_MK[n]}. ${R.mk[n].desc}`, works.x, works.y, 'good');
+  if (isMe(p)) sfx('complete');
+}
+
+/** A Refit Works: a worker inside works on the colony's refit. */
+function updateWorks(b, dt) {
+  const P = S.players[b.owner], r = P.refit;
+  if (!r) {
+    b.status = 'Idle: pick a refit';
+    if (b.staff || b.staffInc) unstaff(b);
+    return;
+  }
+  const op = getE(b.staff);
+  if (!op || op.inside !== b.id) return; // the worker is on the way (status set by updateBuilding)
+  b.working = true;
+  r.t += dt * P.mult;
+  const n = refitLv(b.owner, r.key), tier = REFITS[r.key].mk[n];
+  b.status = `Refitting ${BOTS[r.key].plural} to ${REFIT_MK[n]}: ${Math.min(99, Math.floor((100 * r.t) / tier.time))}%`;
+  if (r.t >= tier.time) finishRefit(b.owner, b);
 }
 
 /** Nanite Repair: once a second, bots and buildings nothing has hit for a while mend a little. */
@@ -23349,7 +23418,7 @@ function assaultGuns(T, dt) {
   let n = 0;
   for (const v of vs) {
     if (n >= ASSAULT.guns) break;
-    if (!isArmy(v) || botTank(v.type) || !botArmed(v)) continue;
+    if (!isArmy(v) || botTank(v.type, v.owner) || !botArmed(v)) continue;
     n++;
     v.cd = (v.cd || 0) - dt;
     if (v.cd > 0) continue;
@@ -27395,6 +27464,7 @@ function hashState() {
   }
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
   for (const P of S.players) if (P.research) { int(-71); int(P.id); str(P.research.key); num(P.research.t); } // (research under way: startResearch, updateLab)
+  for (const P of S.players) if (P.refit || P.refits) { int(-73); int(P.id); str(P.refit?.key); num(P.refit?.t); for (const k of REFIT_ORDER) int((P.refits && P.refits[k]) || 0); } // (the Refit Works: a refit under way and the tiers done)
   for (const P of S.players) if (P.labT) { int(-72); int(P.id); num(P.labT); str(P.labNeed?.k); num(P.labNeed?.t); } // (the rival's research: its next look, what it saves for: aiResearch)
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
@@ -31158,7 +31228,7 @@ function walkerClaim(w, dt) {
   for (const u of S.bots) {
     if (u.owner !== w.owner || !walkerAboard(u)) continue;
     u.bat = Math.min(100, (u.bat ?? 100) + WALKER.charge * dt);
-    if (reload && u.ammo !== undefined && u.ammo < botMag(u.type)) u.ammo++;
+    if (reload && u.ammo !== undefined && u.ammo < botMag(u.type, u.owner)) u.ammo++;
   }
 }
 

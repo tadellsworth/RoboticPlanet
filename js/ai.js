@@ -439,7 +439,7 @@ function aiDryGarrisons(p) {
   for (const u of S.bots) {
     if (u.dead || u.owner !== p || !isArmy(u)) continue;
     army++;
-    if (!u.inside || botTank(u.type) || botArmed(u)) continue;
+    if (!u.inside || botTank(u.type, u.owner) || botArmed(u)) continue;
     const b = getE(u.inside);
     if (!b || b.dead || b.owner !== p || !BDEFS[b.type].ammoStock || b.stock.ammo > 0) continue;
     if (!dry) dry = new Map();

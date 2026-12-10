@@ -335,6 +335,8 @@ const ORDERS = {
   trade(p) { return acceptTrade(p); },
   research(p, k) { return TECHS[k] ? startResearch(p, k) : 'Unknown research.'; },
   cancelResearch(p) { cancelResearch(p); },
+  refit(p, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(REFITS, k) ? startRefit(p, k) : 'Unknown refit.'; },
+  cancelRefit(p) { cancelRefit(p); },
   evac(p) { return startEvac(p); },
 
   /* ---------------------------------------------------------------- building and paths */

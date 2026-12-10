@@ -4122,6 +4122,50 @@ function siloRise(b, ready) {
 }
 
 /** Draw one building at screen centre (cx, cy), tile size s px. `b` may be a stub for menu icons. */
+/**
+ * The Refit Works' mark (ART_GUIDE Batch 52), over the Repair Station's bay it borrows for now: a hazard-striped
+ * gantry across the roof with a fitting claw hanging from it and an amber lamp; while it refits, the lamp turns and
+ * sparks fly under the claw. Bold enough to tell it from a Repair Station at 40 px.
+ */
+function drawWorksMark(ctx, cx, cy, s, owner, b) {
+  const t = R.time, u = s / 32, by = cy - 9 * u, x0 = cx - 12 * u, x1 = cx + 12 * u, working = b && b.working;
+  ctx.save();
+  // the two legs and the beam, striped amber and black
+  ctx.fillStyle = '#2a2d33';
+  ctx.fillRect(x0 - 1.5 * u, by - 1 * u, 3 * u, 15 * u); ctx.fillRect(x1 - 1.5 * u, by - 1 * u, 3 * u, 15 * u);
+  ctx.fillStyle = '#16181c'; ctx.fillRect(x0 - 2 * u, by - 2.6 * u, x1 - x0 + 4 * u, 5.2 * u);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0 - 1.4 * u, by - 2 * u, x1 - x0 + 2.8 * u, 4 * u); ctx.clip();
+  ctx.fillStyle = '#f2b233';
+  for (let x = x0 - 6 * u; x < x1 + 4 * u; x += 5 * u) { ctx.beginPath(); ctx.moveTo(x, by + 2 * u); ctx.lineTo(x + 2.5 * u, by + 2 * u); ctx.lineTo(x + 5 * u, by - 2 * u); ctx.lineTo(x + 2.5 * u, by - 2 * u); ctx.fill(); }
+  ctx.restore();
+  // the claw on its cable, swaying a little while it works
+  const sway = working ? Math.sin(t * 2.2) * 2 * u : 0, hx = cx + sway, hy = by + 8 * u;
+  ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = Math.max(1, 0.9 * u);
+  ctx.beginPath(); ctx.moveTo(cx, by + 2 * u); ctx.lineTo(hx, hy - 1.5 * u); ctx.stroke();
+  ctx.fillStyle = '#3a3f47'; ctx.fillRect(hx - 2.5 * u, hy - 2 * u, 5 * u, 2.4 * u);
+  ctx.strokeStyle = '#d8dde4'; ctx.lineWidth = Math.max(1, 1.2 * u);
+  ctx.beginPath(); ctx.moveTo(hx - 2 * u, hy); ctx.lineTo(hx - 3 * u, hy + 2.5 * u); ctx.moveTo(hx + 2 * u, hy); ctx.lineTo(hx + 3 * u, hy + 2.5 * u); ctx.stroke();
+  // the lamp: the team's colour at rest, amber and turning while it refits
+  const on = working ? 0.5 + 0.5 * Math.sin(t * 9) : 0.55;
+  ctx.globalAlpha = 0.35 + 0.65 * on;
+  ctx.fillStyle = working ? '#ffb02e' : PLAYER_COLORS[owner] || '#ffffff';
+  ctx.beginPath(); ctx.arc(x1, by - 3.6 * u, 1.9 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (working && !R.inMap) {
+    // sparks from the fitting, a few at a time
+    ctx.fillStyle = '#fff1b8';
+    for (let k = 0; k < 4; k++) {
+      const ph = (t * 3 + k * 0.27) % 1, a = hash2(k, Math.floor(t * 3 + k * 0.27), 9) * Math.PI - Math.PI;
+      if (ph > 0.7) continue;
+      ctx.globalAlpha = 1 - ph / 0.7;
+      ctx.fillRect(hx + Math.cos(a) * ph * 6 * u, hy + 3 * u + Math.sin(a) * ph * 4 * u + ph * ph * 5 * u, Math.max(1, 0.9 * u), Math.max(1, 0.9 * u));
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
 function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   const color = PLAYER_COLORS[owner];
   const t = R.time;
@@ -4193,6 +4237,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     if (icbm && icbm.m && !R.inMap) drawNukeSiloAlarm(ctx, b, cx, cy, s, icbm.m);
     if (type === 'viaduct' && b) viaductJoins(ctx, b, cx, cy, s);
     if (type === 'station' && b) stationThru(ctx, b, cx, cy, s);
+    if (type === 'works') drawWorksMark(ctx, cx, cy, s, owner, b);
     // The Lance of Corvane: its gun on the turntable turns to its aim (lance-head-0…15), and its rings light as it charges.
     if (type === 'lance') {
       const aim = b && b.aim !== undefined ? b.aim : -Math.PI / 4, head = turretHead(owner, aim, 'lance');
@@ -4538,6 +4583,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       }
       break;
     }
+    case 'works':
     case 'repair': {
       hullBase(ctx, cx, cy, s, color);
       // A repair bay: a lit service pad with a crossed wrench and spanner; sparks while working.
@@ -4551,6 +4597,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       ctx.beginPath(); ctx.arc(cx - 5.5 * u, cy - 5.5 * u, 2.4 * u, 0, Math.PI * 2); ctx.stroke();
       if (working && Math.sin(t * 13) > 0.3) { ctx.fillStyle = '#ffe9a8'; ctx.fillRect(cx + 2 * u, cy - 2 * u, 1.6 * u, 1.6 * u); }
       ctx.lineCap = 'butt';
+      if (type === 'works') drawWorksMark(ctx, cx, cy, s, owner, b); // (the Refit Works without its art: the bay, marked)
       break;
     }
     case 'farm': {
@@ -7257,22 +7304,22 @@ function drawBot(ctx, u, sx, sy, s) {
       ctx.drawImage(img, sx - c * 1.25 + ox, sy - s * 0.3 - c * 1.25 + bob + oy, c * 2.5, c * 2.5);
     }
   }
-  if (u.owner === ME && !R.clean && BOTS[u.type].flame && (u.gel ?? TORCH.tank) < TORCH.tank * 0.3) {
+  if (u.owner === ME && !R.clean && BOTS[u.type].flame && (u.gel ?? refitVal(u.owner, 'torch', 'tank')) < refitVal(u.owner, 'torch', 'tank') * 0.3) {
     // Low on fuel: a short orange bar under the Torch.
     const w = s * 0.26, h = Math.max(2.5, s * 0.07), x = sx - w / 2, y = sy + s * 0.26;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = '#ff8a2a';
-    ctx.fillRect(x, y, (w * Math.max(0, u.gel ?? 0)) / TORCH.tank, h);
+    ctx.fillRect(x, y, (w * Math.max(0, u.gel ?? 0)) / refitVal(u.owner, 'torch', 'tank'), h);
   }
-  const gun = u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun, mag = botMag(u.type);
-  if (u.owner === ME && !R.clean && ((gun && (u.ammo ?? mag) < mag * 0.3) || (BOTS[u.type].arc && (u.gel ?? ARC.cells) < ARC.cells * 0.3))) {
+  const gun = u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun, mag = botMag(u.type, u.owner);
+  if (u.owner === ME && !R.clean && ((gun && (u.ammo ?? mag) < mag * 0.3) || (BOTS[u.type].arc && (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < refitVal(u.owner, 'arccaster', 'cells') * 0.3))) {
     // Low on ammo: a short brass bar under the bot (empty = grey outline only). An Arc Caster's bolts: a blue one.
     const w = s * 0.26, h = Math.max(2.5, s * 0.07), x = sx - w / 2, y = sy + s * 0.26;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = gun ? '#e8c39e' : '#8fd8ff';
-    ctx.fillRect(x, y, gun ? (w * (u.ammo || 0)) / mag : (w * Math.max(0, u.gel || 0)) / ARC.cells, h);
+    ctx.fillRect(x, y, gun ? (w * (u.ammo || 0)) / mag : (w * Math.max(0, u.gel || 0)) / refitVal(u.owner, 'arccaster', 'cells'), h);
   }
   botBars(ctx, u, sx, sy, s);
 }

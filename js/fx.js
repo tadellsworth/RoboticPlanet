@@ -1235,9 +1235,9 @@ function drawShieldArc(ctx, u, x, y, z) {
     }
     return;
   }
-  const aim = u.shAim ?? u.face ?? 0, str = clamp((u.sh ?? B.shield) / B.shield, 0, 1);
+  const aim = u.shAim ?? u.face ?? 0, full = refitVal(u.owner, 'bulwark', 'shield'), str = clamp((u.sh ?? full) / full, 0, 1);
   const hit = clamp(1 - (now - (u.shHit ?? -99)) / 0.3, 0, 1);
-  const boot = u.shDown === 0 && u.sh < B.shield * B.reboot + 2 && (R.time * 20) % 2 < 1 ? 0.4 : 1; // (just back on: a flicker)
+  const boot = u.shDown === 0 && u.sh < full * B.reboot + 2 && (R.time * 20) % 2 < 1 ? 0.4 : 1; // (just back on: a flicker)
   const shim = 0.85 + 0.15 * Math.sin(R.time * 7 + u.id);
   const A = Math.min(1.2, ((0.32 + 0.45 * str) * (0.6 + 0.55 * night) + 0.55 * hit) * shim * boot);
   const r = z * BULWARK.r, a0 = aim - SHIELD_DRAW_ARC, a1 = aim + SHIELD_DRAW_ARC;

@@ -293,7 +293,7 @@ function mpSummary(size = menuSize()) {
   if (m.mega !== 0 && m.mega !== false) bits.push('Megastructures');
   if (!colony && menuUpWin()) bits.push('Great Uplink win');
   if (m.events) bits.push('Planetary events');
-  if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : 'Research Lab');
+  if (menuUpgrades() !== upgradesDefault(mode)) bits.push(menuUpgrades() === 'off' ? 'no upgrades' : menuUpgrades() === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   bits.push(menuMurmurLevel() === 'off' ? 'no Murmur' : `Murmur: ${MURMUR_NAMES[menuMurmurLevel()]}`);
   const mods = modList(m.mods, mode);
   if (mods.length) bits.push('Challenge: ' + mods.map((k) => MODS[k].name).join(', '));
