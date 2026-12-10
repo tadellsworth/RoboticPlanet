@@ -1608,7 +1608,7 @@ function haulerStranded(u) {
  */
 function routeOpts(u) {
   const bt = BOTS[u.type];
-  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers and Warbots, no bigger vehicles; lane: Express lanes, see laneSpeed)
+  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u)) o.roadOnly = true;
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
@@ -4692,6 +4692,8 @@ function updateWorker(u, dt) {
   if (t && u.type === 'worker' && RIDE_JOBS[t.type] && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { workerRide(u, t); if (u.trr || u.tcr) return; }
   // A Hauler (Freight Truck, Tanker) setting off empty for its base or a far pickup: by train, if that's quicker (haulerRide).
   if (t && roadBase(u) && ((t.type === 'home' && u.base && t.bld === u.base) || (t.type === 'haul' && t.phase === 'toSrc' && !cargoCount(u))) && !(t.rrT > S.time) && S.tick % 15 === u.id % 15) { haulerRide(u, t); if (u.trr) return; }
+  // An Agribot, Paver or Grader setting off for a far job: by train, if one with a Troop Car makes that clearly quicker (crewRide).
+  if (t && CREW_RIDE[u.type] && S.tick % 15 === u.id % 15) { crewRide(u, t); if (u.trr) return; }
   // On its way to be recycled when it took cover (see takeCover): once they've gone, it sets off again.
   if (!t && u.recycleTo && !(u.shyUntil > S.time)) {
     const f = getE(u.recycleTo);
@@ -5633,6 +5635,7 @@ function graderUs(owner, ids) { return (Array.isArray(ids) ? ids : []).map(getE)
 function graderSite(owner, b) { return !!b && !b.dead && b.owner === owner && !b.built && !!BDEFS[b.type] && S.buildings.includes(b) && (!!b.tf || !!BDEFS[b.type].ramp); }
 /** Grader u is off its hand orders: its job (and the site's claim on it) and its spot. */
 function graderOff(u) {
+  if (u.trr && !u.ferryWait) { trideLeave(u, trideById(u.trr)); delete u.rode; } // (off to a station for a ride: your order first; it may ride again at once, crewRide)
   if (u.task && (u.task.type === 'gpark' || (u.task.type === 'build' && u.task.site === u.gJob))) cancelTask(u);
   if (u.task && u.task.type === 'gpark') { u.task = null; u.path = null; }
   delete u.gPost; delete u.gJob;
@@ -7803,6 +7806,7 @@ function lvlPick(b) {
 function setLevelAim(b, t) {
   if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
   if (!b.built) return 'It isn\'t built yet.';
+  if (megaPacked(b)) return MEGA_PACKED;
   const H = lvlHill(b, t | 0);
   if (H.why) return H.why;
   const was = b.lvTs;
@@ -7955,6 +7959,7 @@ function ridgePlan(b, line) {
 function setLevelRidge(b, line) {
   if (!b || b.dead || !BDEFS[b.type].lvl) return 'That Leveller is gone.';
   if (!b.built) return 'It isn\'t built yet.';
+  if (megaPacked(b)) return MEGA_PACKED;
   const P = ridgePlan(b, line);
   if (P.why) return P.why;
   if (!P.ts.length) { const k = P.rows.findIndex((r) => r); return `Nothing along that line it can raise${k >= 0 ? `: ${P.rows[k]}` : ''}.`; }
@@ -8171,6 +8176,7 @@ function updateBuilding(b, dt) {
   }
   if (def.mega && (b.mDown || b.mOff)) { megaDarkStep(b, dt); return; } // (knocked out, or seized and not online yet: MEGA)
   repairHint(b);
+  if (def.mega && b.moving) { megaPackStep(b, dt); return; } // (packed up to move: MEGA_MOVE)
   if (def.gup) updateGup(b, dt); // (first: cut off or paused, its transmission runs back as without power)
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
@@ -12648,6 +12654,7 @@ function holdRally(u, t, r, dt, power) {
   if (!inMap(gx, gy) || !isWalkable(gx, gy) || S.zone[tIdx(gx, gy)] !== S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))]) {
     gx = Math.floor(r.x); gy = Math.floor(r.y);
   }
+  if (S.rail[tIdx(gx, gy)] && !S.road[tIdx(gx, gy)]) { const o = offTrackSpot(gx, gy); gx = o[0]; gy = o[1]; } // (never a guard post on the track: trains run there)
   if (Math.floor(u.x) === gx && Math.floor(u.y) === gy && !u.path) {
     spreadOut(u, dt);
     if (botArmed(u) && !hold && !u.fight) sabotageRoads(u, r, dt);
@@ -12659,6 +12666,16 @@ function holdRally(u, t, r, dt, power) {
   if (travel(u, gx, gy, dt) === null) t.slot = 0;
 }
 
+/** The nearest open tile to (i, j) off the track (within 3, on the same ground), or (i, j) itself if none. */
+function offTrackSpot(i, j) {
+  const z = S.zone[tIdx(i, j)];
+  for (let rr = 1; rr <= 3; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue;
+    const x = i + di, y = j + dj, t = tIdx(x, y);
+    if (inMap(x, y) && walkable(t) && !S.rail[t] && !S.bAt[t] && S.zone[t] === z) return [x, y];
+  }
+  return [i, j];
+}
 /** Is there enemy road left near raid flag r to tear up? (Checked once a second.) */
 function raidRoadsLeft(r, owner) {
   if (S.time - (r.roadsT || -9) < 1) return r.roadsLeft;
@@ -15926,7 +15943,7 @@ function releaseScore(b) {
 function demolish(b) {
   if (b.dead || b.type === 'lander' || (BDEFS[b.type].city && b.built) || b.mDown) return null; // (Arrival City can't be taken down: only captured; nor a knocked-out megastructure, by its old owner)
   // A building on the move: dismantling either end calls the move off (the old one stays as it was; the new site cost nothing).
-  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) o.moving = 0; b.moveFrom = 0; b.gone = 1; destroyBuilding(b, false, true); return { cost: {}, crates: 0, inside: 0 }; }
+  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; b.gone = 1; destroyBuilding(b, false, true); return { cost: {}, crates: 0, inside: 0 }; }
   if (b.moving) cancelMove(b);
   const def = BDEFS[b.type];
   if ((def.keep || def.terminal) && !b.built && S.players[b.owner]) S.players[b.owner][def.keep ? 'keepFail' : 'termFail'] = S.time; // an AI waits a while before trying again
@@ -15991,13 +16008,45 @@ const MOVE_KEEPS = ['prio', 'limit', 'paused', 'keep', 'cap', 'smode', 'reject',
   'partsBy', 'yardT', 'reload', 'armed', 'mdTo', 'mdSend', 'mdSent', 'mdGot']; // (and the work in hand: a Foundry's parts, a yard's, a Silo's reload, a Nuclear Silo's finished missile)
 
 /**
+ * What a megastructure carries to its new spot (MEGA_MOVE), on top of MOVE_KEEPS and its stock: what it has built up and
+ * its settings, never what belongs to the ground it stood on (an aim, an Engine's circle, a Reservoir's basin, a
+ * Leveller's hill) nor the Fuel or Uranium it had burned for the stretch it was working when it packed up.
+ */
+const MEGA_MOVE_KEEPS = {
+  lance: ['lReload', 'lUseR'],
+  sunder: ['sReload', 'sUseR', 'sMode', 'sLure'],
+  dome: ['dStr', 'dHit', 'dDown', 'dCry'],
+  city: ['cFuel', 'cDry', 'dryT'],
+  lift: ['lfRes', 'lfBoost', 'lfCd', 'lfSend', 'lfFeed', 'lfUps', 'lfDrops'],
+  gup: ['gU', 'gBest'],
+  deepcore: ['dcT', 'dcStage', 'dcAcc', 'dcCall', 'dcCallN', 'dcWarn', 'dcHeldN'],
+  atmos: ['aeT', 'aeStage', 'aeWith', 'aeSeed', 'aeCall', 'aeCallN', 'aeWarn', 'aeStormT'],
+  reservoir: [],
+  leveller: ['lvDone', 'rgDone'],
+};
+/** Is megastructure b packed up to move (MEGA_MOVE): its new site going up, it shut down meanwhile? */
+function megaPacked(b) { return !!(b && b.moving && !b.dead && BDEFS[b.type].mega); }
+const MEGA_PACKED = 'It is packed up to move: Cancel move on its panel to use it here.';
+/** Why megastructure b can't be moved now ('' if it can): knocked out or offline, or busy with what a move would lose. */
+function megaMoveWhy(b) {
+  const def = BDEFS[b.type];
+  if (b.mDown) return 'It is knocked out: take it back first.';
+  if (b.mOff) return 'It is offline: bring it online first.';
+  if (def.lance && b.lOn) return 'Not while it charges: call off the charge first.';
+  if (def.sunder && b.sOn) return 'Not while it winds up: call off the blow first.';
+  if (def.gup && b.gOn) return 'Not while it transmits: a move would end the transmission. Stand it down first (its progress is lost).';
+  if (def.lift && b.lfMove) return 'Not while a climber is on its cable: move it once the climber is back at the Carrier.';
+  return '';
+}
+
+/**
  * Can building b be moved? Any finished one of yours, except the Command Base and Outposts (they hold
  * your land: build another, then dismantle the old), and things joined to the land or each other (Walls,
  * Gates, Ramps, Viaducts, Ropeways, a deployed Crawler).
  */
 function movable(b) {
   const def = BDEFS[b.type];
-  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !landFort(def) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !def.mega); // (nor a megastructure: it's built where it stands)
+  return !!(b.built && !b.dead && !b.moving && b.type !== 'lander' && !landFort(def) && !def.barrier && !def.viaduct && !def.ropeway && !def.ramp && !def.mobile && !def.wild && !(def.mega && megaMoveWhy(b))); // (a megastructure: slowly, MEGA_MOVE)
 }
 
 /**
@@ -16006,13 +16055,50 @@ function movable(b) {
  * finished it takes over b's goods, settings and warbots, and b is taken down (see finishMove).
  */
 function startMove(owner, b, i, j, axis) {
+  const def = b && BDEFS[b.type];
+  if (b && b.owner === owner && def.mega && b.built && !b.dead && !b.moving && megaMoveWhy(b)) return { ok: false, reason: megaMoveWhy(b) };
   if (!b || b.owner !== owner || !movable(b)) return { ok: false, reason: 'This building can\'t be moved.' };
-  if (b.x === i && b.y === j && (!BDEFS[b.type].long || (axis || b.mdAxis) === b.mdAxis)) return { ok: false, reason: 'That\'s where it is now.' };
-  const res = placeSite(owner, b.type, i, j, {}, false, axis || b.mdAxis);
+  if (b.x === i && b.y === j && (!def.long || (axis || b.mdAxis) === b.mdAxis) && !(def.lift && liftDirOf(axis) !== (b.lfDir || 0))) return { ok: false, reason: 'That\'s where it is now.' };
+  const was = MOVE_OF;
+  MOVE_OF = def.mega ? b.id : 0; // (one per colony: not counting the one that moves, megaBlocked)
+  let res;
+  try { res = placeSite(owner, b.type, i, j, {}, false, def.lift ? liftDirOf(axis) : axis || b.mdAxis); } finally { MOVE_OF = was; }
   if (!res.ok) return res;
   res.building.moveFrom = b.id;
   b.moving = res.building.id;
+  if (def.mega) megaPack(b, res.building);
   return res;
+}
+
+/**
+ * Megastructure b packs up to move to site s (MEGA_MOVE): the site takes MEGA_MOVE.time times its build time, and b shuts
+ * down until it is done (megaPackStep), dropping only what belongs to where it stands: a Leveller's hill or ridge (what
+ * it cut or piled stays), an Engine's Storm Front.
+ */
+function megaPack(b, s) {
+  const def = BDEFS[b.type];
+  s.buildTime = Math.round(def.buildTime * MEGA_MOVE.time);
+  b.working = false;
+  if (S.players[b.owner]) S.players[b.owner].stats.megaPacks = (S.players[b.owner].stats.megaPacks || 0) + 1; // (a mission counts it)
+  if (def.dome) b.dUp = 0;
+  if (def.lvl) levelStop(b);
+  if (def.atmos) atmosStormOff(b);
+  markDirty(b.x, b.y);
+  postMsg(b.owner, `Your ${def.name} is packed up to move: shut down until its new site is finished (about ${fmtSecs(s.buildTime)} of a Worker's time). Cancel move puts it back to work.`, s.x, s.y, 'info');
+}
+
+/** Megastructure b, packed up to move, each tick (instead of its work): shut down; its reloads and the Murmur's calls run on. */
+function megaPackStep(b, dt) {
+  const def = BDEFS[b.type];
+  b.working = false;
+  if (def.dome) b.dUp = 0;
+  if (def.lance && b.lReload > 0) b.lReload = Math.max(0, b.lReload - dt);
+  if (def.sunder && b.sReload > 0) b.sReload = Math.max(0, b.sReload - dt);
+  if (def.lift && (b.lfCd || 0) > 0) b.lfCd = Math.max(0, b.lfCd - dt);
+  if (def.deepcore) { deepHeld(b); deepWarn(b); } // (a raid it has already called still comes: to the new one, once it stands)
+  if (def.atmos) atmosWarn(b);
+  const s = getE(b.moving);
+  b.status = `Packed up to move: shut down until its new site is finished (${Math.floor(100 * ((s && s.progress) || 0))}% built). What it has built up goes with it`;
 }
 
 /** Call off building b's move: the site at the new spot comes down (nothing was spent on it). */
@@ -16020,6 +16106,15 @@ function cancelMove(b) {
   const s = getE(b.moving);
   b.moving = 0;
   if (s && !s.dead && !s.built && s.moveFrom === b.id) { s.moveFrom = 0; s.gone = 1; destroyBuilding(s, false, true); }
+  if (BDEFS[b.type].mega && !b.dead && !megaDark(b)) megaUnpack(b);
+}
+
+/** Megastructure b's move is off: it goes back to work where it stands (a Shield Dome warms up as if turned on). */
+function megaUnpack(b) {
+  const def = BDEFS[b.type];
+  if (def.dome) b.dWarm = S.time + DOME.warm;
+  markDirty(b.x, b.y);
+  postMsg(b.owner, `Your ${def.name} stays where it is, back at work.`, b.x, b.y, 'info');
 }
 
 /** The moved building nb is finished: it takes over from the old one, which is taken down. */
@@ -16029,7 +16124,14 @@ function finishMove(nb) {
   if (!old || old.dead || old.owner !== nb.owner) return;
   old.moving = 0;
   if (S.players[nb.owner]) S.players[nb.owner].stats.moved = (S.players[nb.owner].stats.moved || 0) + 1;
-  for (const k of MOVE_KEEPS) if (old[k] !== undefined) nb[k] = old[k] && typeof old[k] === 'object' ? JSON.parse(JSON.stringify(old[k])) : old[k];
+  const mega = BDEFS[nb.type].mega;
+  for (const k of mega ? MOVE_KEEPS.concat(MEGA_MOVE_KEEPS[nb.type] || [], ['crack']) : MOVE_KEEPS) if (old[k] !== undefined) nb[k] = old[k] && typeof old[k] === 'object' ? JSON.parse(JSON.stringify(old[k])) : old[k];
+  if (mega) {
+    delete nb.buildTime; // (its slow move done: MEGA_MOVE)
+    if (BDEFS[nb.type].dome) nb.dWarm = S.time + DOME.warm; // (it comes up as if turned on)
+    if (BDEFS[nb.type].atmos) nb.aeP = 0; // (its circle grows out again from here; the land it changed stays changed)
+    if (S.players[nb.owner]) S.players[nb.owner].stats.megaMoved = (S.players[nb.owner].stats.megaMoved || 0) + 1;
+  }
   nb.armor = clamp(old.armor, 1, nb.armor); // as it stood: a move is no repair
   // (it cost what the old one did, not the nothing the move cost: dismantling it leaves that)
   if (old.cost) nb.cost = JSON.parse(JSON.stringify(old.cost)); else delete nb.cost;
@@ -16063,6 +16165,7 @@ function finishMove(nb) {
   old.gone = 1; // (moved, not lost: see noteGone)
   destroyBuilding(old, false, true);
   addFx('smoke', old.x + 0.5, old.y + 0.5, { r: 0.7 });
+  if (mega) computeTerritory(); // (Arrival City's land goes with it)
   postMsg(nb.owner, `The ${BDEFS[nb.type].name} has moved here.`, nb.x, nb.y, 'good');
 }
 
@@ -22616,10 +22719,10 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
-/** The Troop Car seats rider u takes: a Freight Truck or Tanker four, a Hauler two, anyone else one. */
-function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' ? 4 : u.type === 'hauler' ? 2 : 1; }
+/** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
+function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
 /** The seats bots `ids` (ids or bots) take aboard a Troop Car. */
 function trideSeats(ids) { let n = 0; for (const x of ids) n += trideSeat(typeof x === 'object' ? x : getE(x)); return n; }
 /** Is train u free to come for riders: a Troop Car, on the track, with nothing aboard and no job but a pick-up not yet made? */
@@ -22675,7 +22778,7 @@ function riderTime(u, p) {
   let t = 0, pi = Math.floor(u.x), pj = Math.floor(u.y);
   for (const k of p) {
     const i = k % W, j = (k / W) | 0;
-    t += (i !== pi && j !== pj ? 1.4142 : 1) / (v * (S.road[k] ? PAVE[S.pave[k] || 1].speed : OFFROAD_SLOW * (S.ramp[k] ? SLOPE_SPEED : 1)));
+    t += (i !== pi && j !== pj ? 1.4142 : 1) / (v * (S.road[k] ? PAVE[S.pave[k] || 1].speed : (u.trip ? 1 : BOTS[u.type].offSlow || OFFROAD_SLOW) * (S.ramp[k] ? SLOPE_SPEED : 1))); // (a Grader's tracks: offSlow; a Paver out laying road: no slowdown, harvestTrip)
     pi = i; pj = j;
   }
   return t;
@@ -22731,7 +22834,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
   // Their walk: their own way, at the pace of the slowest (an army column's length in single file on top).
   let slow = band[0];
   for (const v of band) if (BOTS[v.type].speed < BOTS[slow.type].speed) slow = v;
-  const walker = { type: slow.type, x: A0[0], y: A0[1], owner, task: null };
+  const walker = { type: slow.type, x: A0[0], y: A0[1], owner, task: null, trip: harvestTrip(slow) };
   // (A Hauler with no road there, its base's area not joined to its roads, has no way but the train: haulerOut.)
   const road = !!BOTS[anchor.type].roadOnly;
   const W = riderRoute(anchor, start, tx, ty);
@@ -22842,6 +22945,43 @@ function carriersFree(p) {
   return _tcFree.set.has(p);
 }
 const RIDE_JOBS = { build: 1, staff: 1, fix: 1, home: 1 };
+/*
+ * Agribots, Pavers and Graders ride too (the owner's ask, Dec 10 2026: "Graders, Agribots and Pavers can ride train cars
+ * also, as well as Airships"). By Airship, as Workers do, their routes take the line (routeOpts: noAir). By Troop Car
+ * (crewRide), when one sets off far for its job: an Agribot or Paver to the building it staffs or back to it, a Paver
+ * out to a planned road tile to lay (t.lay), a Grader to an Earthworks or Ramp site (sent by hand too: gJob) or the spot
+ * you gave it (gpark). Seats (trideSeat, on a Troop Car or an Airship): an Agribot one, a Paver two, a Grader four. A
+ * rider burns no charge aboard or walking to the station, so the trip by train never costs more than the walk it
+ * replaces (a Grader's charge check, graderNeed, counts the walk). Let out, it goes on from there (crewResume).
+ */
+const CREW_RIDE = { agribot: 1, paver: 1, grader: 1 };
+/** Agribot, Paver or Grader u on job t: far off, it takes the train if that's clearly quicker (railRideOffer). */
+function crewRide(u, t) {
+  const k = `${t.phase || ''}${t.lay ?? ''}`; // (a new leg of its job, say a Paver off to lay road from its Roadworks: looked at at once)
+  if (t.rrT > S.time && t.rrK === k) return;
+  t.rrT = S.time + 10; t.rrK = k;
+  if (!troopTrains(u.owner).length || u.ferryWait || u.trr || !u.path || !u.path.length) return;
+  const ok = t.type === 'staff' ? t.phase === 'go' || t.phase === 'back' || (t.phase === 'toNode' && t.lay >= 0)
+    : t.type === 'build' ? t.phase === 'go' : t.type === 'gpark';
+  if (!ok) return;
+  const g = u.path[u.path.length - 1], x = g % S.W, y = (g / S.W) | 0;
+  if (dist2(u.x, u.y, x + 0.5, y + 0.5) < TROOP.min * TROOP.min) return;
+  railRideOffer(u.owner, [u], x, y, 0, 1);
+}
+/** Agribot, Paver or Grader u, let out (or off the ride): on its way to job t again from here. False if there's no way. */
+function crewResume(u, t) {
+  if (t.type === 'gpark') return goTo(u, t.i, t.j);
+  const b = getE(t.site || t.bld);
+  if (!b || b.dead) return false;
+  if (t.type === 'build') {
+    const at = BDEFS[b.type].earthwork ? tfApproach(u, b) : BDEFS[b.type].ramp ? rampApproach(u, b)?.tile ?? -1 : tIdx(b.x, b.y);
+    return at >= 0 && goTo(u, at % S.W, (at / S.W) | 0);
+  }
+  if (t.type !== 'staff') return false;
+  if (t.phase === 'toNode' && t.lay >= 0) { const st = paveSpot(u, t.lay); return st >= 0 && goTo(u, st % S.W, (st / S.W) | 0); }
+  if (t.phase === 'go' || t.phase === 'back') return goTo(u, b.x, b.y);
+  return false;
+}
 
 /** Rider u off ride R (it gave up, or was left behind): back to what it was doing, from where it stands. */
 function trideLeave(u, R) {
@@ -22852,6 +22992,7 @@ function trideLeave(u, R) {
 /** Rider u, off the train or out of the ride: a Worker sets off for its job again from here (its way there was planned when it set out). */
 function riderResume(u) {
   const t = u.task;
+  if (t && CREW_RIDE[u.type]) { if (!crewResume(u, t)) cancelTask(u); return; } // (an Agribot, Paver or Grader)
   if (isArmy(u) || !t || !RIDE_JOBS[t.type]) return;
   const b = getE(t.site || t.bld);
   if (!b || b.dead || !goTo(u, b.x, b.y)) cancelTask(u);
@@ -22872,7 +23013,7 @@ function boardTrain(u, T, a) {
   u.inside = a.id; // (aboard: out of sight and out of reach)
   (T.aboard = T.aboard || []).push(u.id);
   const P = S.players[u.owner];
-  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else if (u.type !== 'hauler' && roadBase(u)) P.stats.trTkRode = (P.stats.trTkRode || 0) + 1; else if (u.type === 'hauler') P.stats.trHlRode = (P.stats.trHlRode || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
+  if (isArmy(u)) P.stats.trArmy = (P.stats.trArmy || 0) + 1; else if (u.type !== 'hauler' && roadBase(u)) P.stats.trTkRode = (P.stats.trTkRode || 0) + 1; else if (u.type === 'hauler') P.stats.trHlRode = (P.stats.trHlRode || 0) + 1; else if (CREW_RIDE[u.type]) P.stats.trCrew = (P.stats.trCrew || 0) + 1; else P.stats.trWk = (P.stats.trWk || 0) + 1;
 }
 /** Train T lets its riders out round building `at` (a station), or round where it stands: they carry on with their jobs. */
 function trainUnload(T, R, at) {
@@ -22884,6 +23025,10 @@ function trainUnload(T, R, at) {
     if (Math.max(Math.abs(di), Math.abs(dj)) !== rr || sp.length >= vs.length) continue;
     const i = ci + di, j = cj + dj, t = tIdx(i, j);
     if (inMap(i, j) && walkable(t) && !S.rail[t] && (!S.bAt[t] || passTile(t, T.owner)) && (zt < 0 || S.zone[t] === zt)) sp.push([i + 0.5, j + 0.5]);
+  }
+  if (!sp.length) for (let rr = 1; rr <= 6 && !sp.length; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { // (none on the way's side: any open ground off the track)
+    const i = ci + di, j = cj + dj, t = tIdx(i, j);
+    if (Math.max(Math.abs(di), Math.abs(dj)) === rr && inMap(i, j) && walkable(t) && !S.rail[t] && (!S.bAt[t] || passTile(t, T.owner))) sp.push([i + 0.5, j + 0.5]);
   }
   if (!sp.length) sp.push([ci + 0.5, cj + 0.5]);
   // (Haulers out onto the road round it, where there is one: they drive on from there.)
@@ -23594,6 +23739,10 @@ function assaultLetOut(T, v, t) {
     const i = ci + di, j = cj + dj, q = tIdx(i, j);
     if (!inMap(i, j) || !walkable(q) || S.rail[q] || (S.bAt[q] && !passTile(q, T.owner))) continue;
     if (m++ >= k % 8) { spot = [i + 0.5, j + 0.5]; break; }
+  }
+  for (let rr = 1; rr <= 6 && !spot; rr++) for (let dj = -rr; dj <= rr && !spot; dj++) for (let di = -rr; di <= rr; di++) { // (the first free one off the track, if the near ring is full)
+    const i = ci + di, j = cj + dj, q = tIdx(i, j);
+    if (Math.max(Math.abs(di), Math.abs(dj)) === rr && inMap(i, j) && walkable(q) && !S.rail[q] && (!S.bAt[q] || passTile(q, T.owner))) { spot = [i + 0.5, j + 0.5]; break; }
   }
   if (!spot) spot = [ci + 0.5, cj + 0.5];
   v.ferryWait = null; v.inside = 0; v.x = spot[0]; v.y = spot[1]; v.path = null; v.vel = 0; v.rode = S.time; v.task = null;
@@ -24631,27 +24780,43 @@ function trainRoadAhead(u, dt) {
   if (!head || head.length !== W * S.H || !u.path) return Infinity;
   const bt = trainBt(u), v = u.vel || 0, reach = (v * v) / (2 * (bt.brake || BOT_BRAKE)) + RAIL_SIG.reach + 1;
   const fx = dcos(u.face || 0), fy = dsin(u.face || 0);
-  let lim = Infinity, d = 0, px = u.x, py = u.y;
+  let lim = Infinity, limF = Infinity, d = 0, px = u.x, py = u.y, fr = null;
   for (let k = u.pi - 1; k < u.path.length && d <= reach; k++) {
     const t = k < u.pi ? botTile(u) : u.path[k];
     if (k >= u.pi) { const tx = (t % W) + 0.5, ty = ((t / W) | 0) + 0.5; d += Math.sqrt(dist2(px, py, tx, ty)); px = tx; py = ty; }
-    if (!S.road[t] || !S.rail[t]) continue;
-    for (let q = head[t]; q >= 0; q = TRAFFIC.next[q]) {
+    if (!S.rail[t]) continue;
+    if (S.road[t]) for (let q = head[t]; q >= 0; q = TRAFFIC.next[q]) {
       const w = TRAFFIC.bots[q];
       if (w === u || w.dead || w.inside || w.deck || w.ride >= 0 || BOTS[w.type].rail || BOTS[w.type].air || aloft(w)) continue;
       const rx = w.x - u.x, ry = w.y - u.y;
       if (k < u.pi && rx * fx + ry * fy < 0) continue; // (beside it or behind it on its own tile)
       lim = Math.min(lim, Math.max(0, Math.sqrt(rx * rx + ry * ry) - RAIL_SIG.reach));
     }
+    // (Its own colony's robots and its allies' anywhere on the track ahead, too: riders just let out, a guard post by the line.)
+    const mine = railBotsOn().get(t);
+    if (mine) for (const w of mine) {
+      if (w.dead || !railFriend(u, w)) continue;
+      const rx = w.x - u.x, ry = w.y - u.y;
+      if (k < u.pi && rx * fx + ry * fy < 0) continue;
+      limF = Math.min(limF, Math.max(0, Math.sqrt(rx * rx + ry * ry) - RAIL_SIG.reach));
+      (fr = fr || []).push(w);
+    }
   }
+  // Held for its own (or an ally's) robot that stays on the track RAIL_SIG.stuck s: it nudges them aside (railShove).
+  if (fr && limF < lim && limF < 1 && (u.vel || 0) <= 0.05) {
+    u.fwait = (u.fwait || 0) + dt;
+    if (u.fwait > RAIL_SIG.stuck) { delete u.fwait; for (const w of fr) if (!w.dead) railShove(u, w); }
+  } else delete u.fwait;
+  lim = Math.min(lim, limF);
   if (lim > 0.05 || (u.vel || 0) > 0.05) { delete u.xwait; return lim; } // (held right at it, standing: how long)
   u.xwait = (u.xwait || 0) + dt;
   return u.xwait > RAIL_SIG.stuck ? Infinity : lim;
 }
 
-/** Robots and vehicles a train can hit, on each track tile (only while a train is moving). */
-function railHits() {
-  if (!RS.trains.some((u) => !u.inside && (u.vel || 0) > 0.3)) return;
+/** Tile → the robots and vehicles a train can hit standing on it (track tiles only), worked out once a tick. */
+let _railBots = { tick: -1, S: null, on: null };
+function railBotsOn() {
+  if (_railBots.tick === S.tick && _railBots.S === S) return _railBots.on;
   const on = new Map();
   for (const v of S.bots) {
     if (v.dead || v.inside || v.dropping || v.under || v.ferryWait || v.deck || v.ride >= 0 || v.sapT) continue;
@@ -24663,6 +24828,37 @@ function railHits() {
     if (!a) on.set(t, (a = []));
     a.push(v);
   }
+  _railBots = { tick: S.tick, S, on };
+  return on;
+}
+/**
+ * Is robot v one train u spares: its own colony's or an ally's (RAIL_FRIEND)? A train brakes for them anywhere on the
+ * track ahead (trainRoadAhead) and, if one is still there when it comes (one that stood on the track RAIL_SIG.stuck s),
+ * nudges it aside off the track (railShove) rather than run it over. Enemies' robots are run over, as ever (railHit).
+ */
+function railFriend(u, v) { return v.owner >= 0 && !isWild(v.owner) && !foes(u.owner, v.owner); }
+/** Robot v, in front of train u on the track: it steps aside onto the nearest free open tile off the track, and goes on. */
+function railShove(u, v) {
+  const ci = Math.floor(v.x), cj = Math.floor(v.y), z = S.zone[tIdx(ci, cj)];
+  let best = null, bd = Infinity;
+  for (let rr = 1; rr <= 3 && !best; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== rr) continue;
+    const i = ci + di, j = cj + dj, t = tIdx(i, j);
+    if (!inMap(i, j) || !walkable(t) || S.rail[t] || (S.bAt[t] && !passTile(t, v.owner)) || S.zone[t] !== z) continue;
+    const d = dist2(i + 0.5, j + 0.5, v.x, v.y);
+    if (d < bd) { bd = d; best = [i + 0.5, j + 0.5]; }
+  }
+  if (!best) return false;
+  const g = v.path && v.path.length ? v.path[v.path.length - 1] : -1;
+  v.x = best[0]; v.y = best[1]; v.vel = 0; v.path = null;
+  if (g >= 0) goTo(v, g % S.W, (g / S.W) | 0); // (its way on from there)
+  S.railShoves = (S.railShoves || 0) + 1;
+  return true;
+}
+/** Robots and vehicles a train can hit, on each track tile (only while a train is moving). */
+function railHits() {
+  if (!RS.trains.some((u) => !u.inside && (u.vel || 0) > 0.3)) return;
+  const on = railBotsOn();
   if (!on.size) return;
   for (const u of RS.trains) {
     if (u.dead || u.inside || !((u.vel || 0) > 0.3)) continue;
@@ -24672,6 +24868,7 @@ function railHits() {
         if (v.dead || u.dead) continue;
         const dx = v.x - u.x, dy = v.y - u.y;
         if (dx * dx + dy * dy > 0.36 || dx * dcos(u.face || 0) + dy * dsin(u.face || 0) < -0.15) continue; // (in front of the locomotive)
+        if (railFriend(u, v) && railShove(u, v)) continue; // (its own colony's and its allies': aside, not under it)
         railHit(u, v);
       }
     }
@@ -25053,8 +25250,9 @@ function typicalFlight(u) {
 /** What a sortie from base b to (x, y) and back needs in the tank (with a margin). */
 function sortieFuel(u, b, x, y) { return Math.min(100, flightFuel(u, 2 * dist(b.x + 0.5, b.y + 0.5, x, y) + 2 * RUNWAY_LEN + 34) + 6); }
 
-/** Why owner's plane u can't drop `kind` ('outpost', 'warbot' or 'worker') at tile (i, j); '' if it can. */
+/** Why owner's plane u can't drop `kind` ('outpost', 'warbot' or 'worker') at tile (i, j); '' if it can. (An Airship's 'mast': mastDropWhy.) */
 function airdropBlocked(owner, u, kind, i, j) {
+  if (kind === 'mast') return mastDropWhy(owner, u, i, j);
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].air || BOTS[u.type].bomber) return 'Pick one of your Cargo Planes.';
   const base = planeBase(u);
   if (!base || u.inside !== base.id) return 'The plane must be parked at its Airfield.';
@@ -25083,6 +25281,7 @@ function airdropBlocked(owner, u, kind, i, j) {
  * Airfield to board. Returns '' or why not.
  */
 function orderAirdrop(owner, u, kind, i, j, n) {
+  if (kind === 'mast') return orderMastDrop(owner, u, i, j); // (an Airship deploys a Mooring Mast)
   const why = airdropBlocked(owner, u, kind, i, j);
   if (why) return why;
   const base = planeBase(u), seats = BOTS[u.type].seats;
@@ -25806,6 +26005,157 @@ function setShipLine(owner, u, b) {
   return '';
 }
 
+/*
+ * Deploy a Mooring Mast (the owner's ask, Dec 10 2026), the Airship's Drop Outpost: an Airship takes a Mast kit out (a
+ * Mast's own cost, paid from storage when it's ordered, as a Cargo Plane's Drop Outpost is) to a spot where a Mast may
+ * stand (your own ground, or no-one's in reach: beside a Drop Outpost, say), and the Mast goes up, finished, as it
+ * moors there. It is linked at once to a free Mast of yours (not on a line), one joined to home by road first, and the
+ * Airship that brought it serves the new line: the buildings round it are supplied by air from then on. u.mastDrop is
+ * { x, y, link, since } while it's on order (link: the Mast it'll be linked to), with { px, py, pf } its mooring once it
+ * has set out (u.flight.drop). It sets out from the Mast or Airfield it's moored at (or on its way to) after PLANE_LOAD
+ * s, with Fuel for the leg (it waits for some to be brought); until then Call off gives the kit's goods back.
+ */
+
+/** The Mast or Airfield airship u would set out from on a Mast drop: where it's moored, or where it's flying to; or null. */
+function shipDropFrom(u) {
+  const ok = (b) => (b && !b.dead && b.built && b.owner === u.owner && (BDEFS[b.type].mast || BDEFS[b.type].airfield) ? b : null);
+  if (u.flight) return u.flight.drop ? null : ok(getE(u.flight.to));
+  return ok(u.inside ? getE(u.inside) : null);
+}
+
+/**
+ * The free Mooring Mast of owner's (built, on no line, not promised to another Airship's drop) that a Mast deployed at
+ * (i, j) is linked to: in line range of it (AIRSHIP.minDist apart, an Airship's tank across), one joined to home by road
+ * first, then the one the Airship sets out from (`from`), then the one nearest the Command Base. Or null.
+ */
+function dropLinkMast(owner, u, i, j, from) {
+  const L = getE(S.players[owner].lander), taken = new Set();
+  for (const v of S.bots) if (v !== u && !v.dead && v.owner === owner && v.mastDrop && v.mastDrop.link) taken.add(v.mastDrop.link);
+  let best = null, bk = null;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== owner || !BDEFS[b.type].mast || mastPartner(b) || taken.has(b.id) || (b.x === i && b.y === j)) continue;
+    if (dist(b.x, b.y, i, j) < AIRSHIP.minDist || shipLegFuel(b, { x: i, y: j }) > 90) continue;
+    const k = [onHomeGroup(b) ? 0 : 1, b === from ? 0 : 1, L ? dist2(b.x, b.y, L.x, L.y) : 0, b.id];
+    let less = !bk;
+    for (let n = 0; !less && n < k.length && k[n] <= bk[n]; n++) if (k[n] < bk[n]) less = true;
+    if (less) { best = b; bk = k; }
+  }
+  return best;
+}
+
+/** Why owner's airship u can't deploy a Mooring Mast at (i, j) ('' if it can; `paid`: on order already, checked again as it sets out). */
+function mastDropWhy(owner, u, i, j, paid) {
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].airship) return 'Pick one of your Airships.';
+  if (u.mastDrop && !paid) return 'That Airship is taking a Mooring Mast out already (Call off on its panel).';
+  const from = shipDropFrom(u);
+  if (!from) return 'The Airship must be at a Mooring Mast or an Airfield, or on its way to one.';
+  if (!inMap(i, j)) return 'Outside the map.';
+  if (caveTile(tIdx(i, j))) return 'The roof is in the way: no Airship gets into the caves. Put it out on the surface.';
+  const ban = modNoBuild('mast');
+  if (ban) return ban;
+  const pl = canPlace(owner, 'mast', i, j);
+  if (!pl.ok) return pl.reason;
+  if (S.bots.some((v) => v !== u && !v.dead && v.mastDrop && v.mastDrop.x === i && v.mastDrop.y === j)) return 'Another Airship is taking a Mast there already.';
+  if (shipLegFuel(from, { x: i, y: j }) + 6 > 100) return 'Too far: a full tank wouldn\'t get the Airship there.';
+  if (!dropLinkMast(owner, u, i, j, from)) {
+    const masts = S.buildings.filter((b) => !b.dead && b.built && b.owner === owner && BDEFS[b.type].mast);
+    if (!masts.length) return 'Build a Mooring Mast near home first: the new one is linked to it, and the Airship serves the line.';
+    if (masts.every((b) => mastPartner(b))) return 'Every Mooring Mast of yours is on a line (a Mast is on one line at most): build one more near home for the new line, or Unlink one.';
+    return `No free Mooring Mast of yours is in line range of there: the two Masts of a line stand at least ${AIRSHIP.minDist} tiles apart, and an Airship must get across on a tank.`;
+  }
+  if (!paid && !canAffordRoad(owner, BDEFS.mast.cost)) return `A Mooring Mast costs ${costText(BDEFS.mast.cost)}: not enough ${missingGoods(owner, BDEFS.mast.cost)} in storage.`;
+  return '';
+}
+
+/** Order owner's airship u to deploy a Mooring Mast at (i, j), paid from storage now. '' or why not. */
+function orderMastDrop(owner, u, i, j) {
+  const why = mastDropWhy(owner, u, i, j);
+  if (why) return why;
+  payRoad(owner, BDEFS.mast.cost);
+  u.mastDrop = { x: i, y: j, link: dropLinkMast(owner, u, i, j, shipDropFrom(u)).id, since: S.time };
+  return '';
+}
+
+/** Call off airship u's Mast drop before it sets out: the kit's goods go back into storage. '' or why not. */
+function mastDropOff(owner, u, why) {
+  const D = u && u.mastDrop;
+  if (!D || u.owner !== owner) return '';
+  if (D.px !== undefined) return 'It\'s on its way: the Mast goes up when it gets there.';
+  refundRoad(owner, BDEFS.mast.cost, Math.floor(u.x), Math.floor(u.y));
+  u.mastDrop = null; u.noFuel = 0;
+  if (why) postMsg(owner, why, D.x, D.y, 'warn');
+  return '';
+}
+
+/**
+ * Airship u with a Mast drop on order, moored at Mast or Airfield `at`: the kit goes aboard (PLANE_LOAD s), it fills its
+ * tank for the leg (waiting for Fuel if there's too little) and sets out. Riders aboard get off. Returns false when the
+ * drop can't go on any more (called off, its goods back), so it carries on as before.
+ */
+function mastDropStep(u, at, dt) {
+  const D = u.mastDrop;
+  if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + PLANE_MEND * dt);
+  if (u.aboard && u.aboard.length) unloadFerry(u, at);
+  if (S.tick % 6 !== u.id % 6 || S.time - D.since < PLANE_LOAD || S.time - (u.atT ?? -99) < AIRSHIP.dwell) return true;
+  const why = mastDropWhy(u.owner, u, D.x, D.y, true);
+  if (why) { mastDropOff(u.owner, u, `The Airship couldn't take the Mooring Mast out: ${why} Its goods went back into storage.`); return false; }
+  const link = dropLinkMast(u.owner, u, D.x, D.y, at);
+  D.link = link.id;
+  const need = Math.min(100, shipLegFuel(at, { x: D.x, y: D.y }) + 6);
+  fuelPlane(u, at, Math.max(need, 100 - planeFill(u) + 1));
+  if (u.bat < need) {
+    u.noFuel = Math.ceil((need - u.bat) / planeFill(u));
+    const PL = S.players[u.owner];
+    if (S.time - (PL.shipFuelMsg || -999) > 90) { PL.shipFuelMsg = S.time; postMsg(u.owner, `An Airship is waiting for Fuel to take a Mooring Mast out: it needs ${u.noFuel} more (Tankers or a pipeline bring it).`, at.x, at.y, 'warn'); }
+    return true;
+  }
+  const P = mooredAt({ x: D.x, y: D.y }, link.x + 0.5, link.y + 0.5 - AIRSHIP.lift);
+  D.px = P.x; D.py = P.y; D.pf = P.face;
+  exitBuilding(u);
+  u.flight = { ph: 'air', to: 0, from: at.id, drop: 1 };
+  u.vel = 0; u.alt = u.alt || 0; u.boardT = 0; u.noFuel = 0;
+  if (isMe(u.owner)) sfx('takeoff');
+  return true;
+}
+
+/** Airship u has settled over its drop spot: the Mast goes up (beside it if the spot was taken meanwhile), is linked, and u moors there to serve the line. */
+function mastDropLand(u) {
+  const D = u.mastDrop, owner = u.owner;
+  u.mastDrop = null;
+  let at = -1;
+  for (let r = 0; r <= 2 && at < 0; r++) for (let dj = -r; dj <= r && at < 0; dj++) for (let di = -r; di <= r; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+    if (canPlace(owner, 'mast', D.x + di, D.y + dj).ok) { at = tIdx(D.x + di, D.y + dj); break; }
+  }
+  if (at < 0) {
+    refundRoad(owner, BDEFS.mast.cost, D.x, D.y);
+    postMsg(owner, 'The Mooring Mast couldn\'t go up there any more: its goods went back into storage.', D.x, D.y, 'warn');
+    u.flight.drop = 0; u.flight.to = 0; // (it flies on to its line, or the nearest Mast: see flyShip)
+    return;
+  }
+  const x = at % S.W, y = (at / S.W) | 0;
+  if (S.plan[at]) cancelPlan(at);
+  const b = addBuilding(owner, 'mast', x, y, true);
+  b.born = S.time;
+  S.players[owner].stats.built++;
+  S.players[owner].stats.mastDrops = (S.players[owner].stats.mastDrops || 0) + 1; // (Mooring Lines' last goal)
+  markDirty(x, y);
+  if (civClaims(b)) computeTerritory();
+  computeZones();
+  addFx('ring', x + 0.5, y + 0.5, { color: PLAYER_COLORS[owner] });
+  if (isMe(owner)) sfx('complete');
+  let link = getE(D.link);
+  if (!link || link.dead || !link.built || link.owner !== owner || mastLineWhy(owner, b, link)) link = dropLinkMast(owner, u, x, y, null);
+  if (link && !setMastLine(owner, b, link)) {
+    u.home = b.id; airChanged();
+    postMsg(owner, `A Mooring Mast is up, linked to your Mast ${Math.round(dist(b.x, b.y, link.x, link.y))} tiles away: the Airship that brought it serves the line, and the buildings round it are supplied by air.`, x, y, 'good');
+  } else postMsg(owner, 'A Mooring Mast is up, but no free Mast of yours could be linked to it: link it on its panel.', x, y, 'warn');
+  S.players[owner].railT = undefined;
+  const p = shipMooring(u, b);
+  u.x = p.x; u.y = p.y; u.face = p.face;
+  shipArrive(u, b);
+}
+
 /**
  * What airship u would carry from Mast A to Mast B: the rail plan's stock, as a Freight Train carries it (railPlan, and
  * the Freight Train in dispatch). What B keeps and is short of (its supply orders, and what it stocks automatically:
@@ -25857,6 +26207,8 @@ function updateAirship(u, dt) {
   if (u.bat === undefined) u.bat = 100;
   if (u.flight) { flyShip(u, dt); return; }
   const at = u.inside ? getE(u.inside) : null;
+  // A Mast drop on order: from the Mast or Airfield it's moored at, it takes the kit out (see mastDropStep).
+  if (u.mastDrop && at && !at.dead && at.built && at.owner === u.owner && (BDEFS[at.type].mast || BDEFS[at.type].airfield) && mastDropStep(u, at, dt)) return;
   if (at && !at.dead && at.built && at.owner === u.owner && BDEFS[at.type].mast) { shipAtMast(u, at, dt); return; }
   // In an Airfield's hangar (built there), or down in the open (its Mast was taken down under it): off to its line, or
   // else to the nearest Mast (or Airfield) of its owner's to wait there.
@@ -25889,8 +26241,10 @@ function shipDepart(u, to, from) {
  */
 function flyShip(u, dt) {
   const F = u.flight, bt = BOTS[u.type];
-  let to = getE(F.to);
-  if (!to || to.dead || !to.built || to.owner !== u.owner) {
+  if (F.drop && !(u.mastDrop && u.mastDrop.px !== undefined)) { F.drop = 0; F.to = 0; } // (a Mast drop gone: on to its line)
+  const D = F.drop ? u.mastDrop : null;
+  let to = D ? null : getE(F.to);
+  if (!D && (!to || to.dead || !to.built || to.owner !== u.owner)) {
     // Its Mast went: on to its line (the other end), or the nearest Mast or Airfield of its owner's.
     const L = shipLine(u);
     to = L ? L[0] : shipHaven(u);
@@ -25902,7 +26256,7 @@ function flyShip(u, dt) {
     F.to = to.id;
   }
   u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u) * fuelBurn(u));
-  const P = BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 };
+  const P = D ? { x: D.px, y: D.py, face: D.pf } : BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 }; // (a Mast drop: where it'll moor at the new Mast)
   const vmax = bt.speed * evSpeed() * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const dx = P.x - u.x, dy = P.y - u.y, d = dhypot(dx, dy);
   u.alt = Math.min(1, (u.alt || 0) + dt / AIRSHIP.climb, d / AIRSHIP.settle);
@@ -25921,7 +26275,7 @@ function flyShip(u, dt) {
   const err = wrapAngle(P.face - (u.face || 0));
   if (Math.abs(err) > 0.02) { u.face = wrapAngle((u.face || 0) + clamp(err, -AIRSHIP.turn * dt, AIRSHIP.turn * dt)); return; }
   u.face = P.face;
-  shipArrive(u, to);
+  if (D) mastDropLand(u); else shipArrive(u, to);
 }
 
 /** Airship u moors at Mast (or Airfield) m: its goods go into m's stock and its riders get off and carry on. */
@@ -26016,6 +26370,7 @@ function shipAtMast(u, m, dt) {
 
 /** Airship u is lost (shot down, or with its Mast): the goods it was bringing aren't on their way any more. */
 function shipLost(u) {
+  if (u.mastDrop) { if (u.mastDrop.px === undefined) refundRoad(u.owner, BDEFS.mast.cost, Math.floor(u.x), Math.floor(u.y)); u.mastDrop = null; } // (a Mast kit still waiting to set out goes back into storage; on its way, it's lost with it)
   if (u.cargo) {
     const c = getE(u.cargoTo);
     if (c && !c.dead) for (const g in u.cargo) bump(c.inc, g, -u.cargo[g]);
@@ -27567,6 +27922,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.moving || b.moveFrom) { int(-74); int(b.moving || 0); int(b.moveFrom || 0); num(b.buildTime || 0); } // (on the move, and its new site: startMove; a megastructure's slow one, MEGA_MOVE)
     if (b.cy) { int(-86); num(b.cyAt || 0); int(b.cyN || 0); } // (a yard: CONTAINER; its boxes handled)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
     if (b.ammoKeep) { int(-79); int(b.ammoKeep); } // (a Command Base's Keep Ammo here: ORDERS.ammoKeep)
@@ -27706,7 +28062,7 @@ function hashState() {
   if (S.tremor) { num(S.tremor.next); int(S.tremor.n); for (const r of S.tremor.rock) { int(r.x); int(r.y); } } // (the Hollow's tremors)
   for (const b of S.buildings) if (b.veinT !== undefined) { int(b.id); num(b.veinT); } // (Harvesters cutting Bloom veins, which draws the Murmur)
   for (const b of S.buildings) if (b.line) { int(b.id); int(b.line); } // (Airship lines)
-  for (const u of S.bots) if (BOTS[u.type].airship) { int(u.id); int(u.home || 0); num(u.alt || 0); int(u.flight ? u.flight.to : 0); obj(u.cargo); int((u.aboard || []).length); }
+  for (const u of S.bots) if (BOTS[u.type].airship) { int(u.id); int(u.home || 0); num(u.alt || 0); int(u.flight ? u.flight.to : 0); obj(u.cargo); int((u.aboard || []).length); if (u.mastDrop) { const D = u.mastDrop; int(-98); int(D.x); int(D.y); int(D.link || 0); num(D.since); num(D.px); num(D.py); num(D.pf); int(u.flight && u.flight.drop ? 1 : 0); } } // (a Mast drop: mastDropStep)
   // Maglev lines: the pods (their ends and load), the lines going up and the repairs.
   for (const u of S.bots) if (BOTS[u.type].magpod) { int(u.id); int(u.home || 0); int(u.magTo || 0); int(u.magFrom || 0); num(u.vel || 0); obj(u.cargo); num(u.magS ?? -1); int(u.thruTo || 0); }
   for (const b of S.buildings) { if (b.magSite) { int(b.id); int(b.magSite); } if (b.magFrom) { int(b.id); int(b.magFrom); } if (b.magFix) { int(b.id); int(b.magFix.k); int(b.magFix.u); num(b.magFix.since); int(b.magFix.paid); } if (BDEFS[b.type].pylon) { int(b.id); int(b.k || 0); int(b.line || 0); } }
@@ -28472,6 +28828,7 @@ function lanceTime(b) {
 function lanceBlocked(b) {
   if (!b || b.dead || !b.built) return 'The Lance is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.lReload > 0) return `Reloading: it can charge again in ${fmtSecs(b.lReload)}.`;
   if (!lancePower(b)) return `No power: it needs ${LANCE.gens} Generators with Fuel within ${LANCE.reach} tiles, or a Nuclear Reactor there with ${LANCE.uranium} Uranium (or an Enriched Uranium) in it.`;
   return '';
@@ -28850,7 +29207,7 @@ function cityNight() { return alwaysNightMap() || murmurNight(S.time); }
 function cityBoost(owner, x, y) {
   let k = 1;
   for (const c of cityList()) {
-    if (c.owner !== owner || c.cDown) continue;
+    if (c.owner !== owner || c.cDown || c.moving) continue; // (packed up to move: MEGA_MOVE)
     const m = bCentre(c);
     if (dist2(m.x, m.y, x, y) > CITY.reach * CITY.reach) continue;
     k = Math.max(k, 1 + CITY.boost * (c.cDry ? CITY.dark : 1));
@@ -28947,6 +29304,7 @@ function megaDown(b, by) {
   if (!b || b.dead || !b.built || !BDEFS[b.type].mega || b.mDown) return;
   const def = BDEFS[b.type];
   b.armor = 0; b.mDown = 1; b.mOff = 0; b.mNeed = null; b.mReady = 0; b.mCap = 0; b.mBy = -1; b.mWr = 0;
+  if (b.moving) cancelMove(b); // (packed up to move: the move is off, its site comes down)
   b.fixLeft = 0; b.fixer = 0; b.paused = false;
   if (def.city) b.cDown = 1;
   megaReset(b);
@@ -29111,6 +29469,7 @@ function liftCallWhy(b, load) {
   if (!b || b.dead || !BDEFS[b.type].lift) return 'That Orbital Lift is gone.';
   if (!b.built) return 'The Orbital Lift is still going up.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (!ownKey(LIFT.drops, load)) return 'Pick a load: a Security detail, a Work crew, Alloy or Chips.';
   if (b.lfMove === 1) return 'A climber is already on its way down.';
   if (b.lfMove === 2) return 'The climber is on its way up to the Carrier: call it once it is back.';
@@ -29852,6 +30211,7 @@ function gupJammer(b) {
 function gupBlocked(b) {
   if (!b || b.dead || !b.built || !BDEFS[b.type].gup) return 'The Great Uplink is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.gOn) return 'It is transmitting already.';
   if (!gupWinOn()) return 'The Great Uplink win is off in this game.';
   if (S.endless || S.winner >= 0) return 'This game is already won: nothing more is won by contact.';
@@ -29993,6 +30353,7 @@ function sunderDeepOn() { return wildOn() && murmurLevel() !== 'off'; }
 function sunderBlocked(b) {
   if (!b || b.dead || !b.built) return 'The Sundering Ray is not built yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if (b.sReload > 0) return `Reloading: it can wind up again in ${fmtSecs(b.sReload)}.`;
   if (!sunderPower(b)) return `No power: it needs ${SUNDER.gens} Generators with Fuel within ${SUNDER.reach} tiles, or a Nuclear Reactor there with ${SUNDER.uranium} Uranium (or an Enriched Uranium) in it.`;
   return '';
@@ -30943,6 +31304,7 @@ function atmosStormBlocked(b, i, j) {
   if (!b || b.dead || !BDEFS[b.type].atmos) return 'That Atmosphere Engine is gone.';
   if (!b.built) return 'The Atmosphere Engine isn\'t finished yet.';
   if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
   if ((b.aeStage || 1) < 2) return `The Storm Front comes with stage 2, Rain: ${fmtSecs(Math.max(1, Math.ceil(ATMOS.stages[1] - (b.aeT || 0))))} more of power.`;
   if (!b.aeSrc) return `It has no power: ${ATMOS.gens} Generators with Fuel within ${ATMOS.reach} tiles, or a Nuclear Reactor.`;
   if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return 'Pick a spot on the map.';

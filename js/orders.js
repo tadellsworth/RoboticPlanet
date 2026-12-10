@@ -348,7 +348,7 @@ const ORDERS = {
     if (r.ok) r.building.placedAt = S.time; // (when: it can be taken back for SITE_UNDO s, see undoSite)
     return { ok: r.ok, reason: r.reason, id: r.building ? r.building.id : 0 };
   },
-  moveBuilding(p, id, i, j, axis) { const b = ownB(p, id); if (!b) return { ok: false, reason: 'That building is gone.' }; const r = startMove(p, b, i, j, axis === 'ns' || axis === 'ew' ? axis : undefined); return { ok: r.ok, reason: r.reason }; },
+  moveBuilding(p, id, i, j, axis) { const b = ownB(p, id); if (!b) return { ok: false, reason: 'That building is gone.' }; const r = startMove(p, b, i, j, BDEFS[b.type].lift ? liftDirOf(axis) : axis === 'ns' || axis === 'ew' ? axis : undefined); return { ok: r.ok, reason: r.reason }; },
   link(p, kind, ai, aj, bi, bj) {
     const r = kind === 'viaduct' ? placeViaduct(p, ai, aj, bi, bj) : placeRopeway(p, ai, aj, bi, bj);
     if (r.ok) settlePlans(); // a Viaduct is paid from storage: what's there now goes in at once
@@ -618,7 +618,8 @@ const ORDERS = {
   disembark(p, fid) { const f = ownU(p, fid, 'ferry'); return f ? disembark(p, f) : 'That Ferry is gone.'; },
   foundPort(p, fid, i, j) { const f = ownU(p, fid, 'ferry'); return f ? orderFoundPort(p, f, i, j) : 'That Ferry is gone.'; },
   landing(p, fid, i, j, n) { const f = ownU(p, fid, 'ferry'); return f ? orderLanding(p, f, i, j, n | 0) : 'That Ferry is gone.'; },
-  airdrop(p, uid, kind, i, j) { const u = ownU(p, uid, 'air'); return u && (kind === 'outpost' || BOTS[kind]) ? orderAirdrop(p, u, kind, i, j, BOTS[u.type].seats) : 'That plane is gone.'; },
+  airdrop(p, uid, kind, i, j) { const u = ownU(p, uid, 'air'); if (!u || !(kind === 'outpost' || kind === 'mast' || ownKey(BOTS, kind))) return 'That plane is gone.'; if ((kind === 'mast') !== !!BOTS[u.type].airship) return BOTS[u.type].airship ? 'An Airship deploys a Mooring Mast.' : 'Pick one of your Cargo Planes.'; return orderAirdrop(p, u, kind, i | 0, j | 0, BOTS[u.type].seats); }, // (an Airship's: 'mast', a Mooring Mast, mastDropWhy)
+  mastDropOff(p, uid) { const u = ownU(p, uid, 'airship'); return u ? mastDropOff(p, u) : 'That Airship is gone.'; },
   /** A Vulcan Bomber (uid) sent at a target: a building or a robot (tid); (ai, aj): a tile of the deck of the Viaduct tid is an end of. */
   strike(p, uid, tid, ai, aj) { const u = ownU(p, uid, 'bomber'), t = liveE(tid); return u && t ? orderStrike(p, u, t, ai, aj) : 'That target is gone.'; },
   /** A Vulcan Bomber (uid) sent to drop napalm on the ground at tile (i, j). '' or why not. */

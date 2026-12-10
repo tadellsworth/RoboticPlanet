@@ -222,7 +222,7 @@ const BOTS = {
     desc: 'A sleek freight pod on a Maglev line: 16 goods a trip, several kinds at once, at three times a Freight Train\'s top speed. It runs the line by itself, both ways, loading what the far Terminal needs and bringing its spare goods home, and dwells at each end to load. Goods only: no riders. It needs power: with a Generator within 4 tiles of each Terminal it flies; without (or in a solar flare) it crawls at a Worker\'s pace. Order it at a Maglev Terminal (4 Alloy, 2 Chips; four to a line). A pod on a span whose pylon is shot down is lost with its load.' },
   // The Airship (see AIRSHIP): built in an Airfield's hangar, it lives on a line between two Mooring Masts, not at the Airfield.
   airship: { name: 'Airship', plural: 'Airships', speed: WORKER_SPEED * 1.875, hp: 40, air: true, airship: true, carry: 24, seats: 6, parts: 9, accel: 0.35, brake: 0.45,
-    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), up to 10 of it Fuel and Crude (a small tank), and six Workers or Warbots who ride it like a ferry (a Hauler takes two seats). Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
+    desc: 'An armoured freight airship that shuttles between two Mooring Masts, both ways, over anything (water, cliffs, rock), at half a Cargo Plane\'s speed. It carries up to 24 goods a trip, several kinds at once (each side sends what the buildings round the other side need, and the far side\'s spare goods come home), up to 10 of it Fuel and Crude (a small tank), and six Workers or Warbots who ride it like a ferry (a Hauler takes two seats). Built in an Airfield\'s hangar, it flies to its line and is based at its Masts. It can deploy a Mooring Mast where you tap (the Mast\'s cost, from storage), linked at once to a free Mast of yours, and then serves that line. It burns Fuel in the air and fills up at either Mast. Unarmed, and Flak brings it down.' },
   // Spacecraft (space maps only: The Ring and Orbital platforms, spaceMap; see SPACE): built at a Launch Pad and based there,
   // they lift off straight up, fly straight over the void and come straight down on any flat, free ground. No runway.
   shuttle: { name: 'Shuttle', plural: 'Shuttles', speed: WORKER_SPEED * 3.2, hp: 18, craft: true, carry: 10, parts: 4, accel: 1.6, brake: 2.2,
@@ -1826,6 +1826,19 @@ const CITY = { at: 720, reach: 8, boost: 0.2, land: 6, fuel: 60, dark: 0.5 };
  */
 const MEGA = { cap: 40, reach: 3, decay: 1, armor: 0.25, fee: 0.25, online: 0.5, wreck: 0.5, salvage: 0.25 };
 /*
+ * Moving a megastructure (the owner, Dec 10 2026: "it can be slow and take a while, but sometimes it's necessary").
+ * Move on a finished one's panel puts a free site of its kind where its placement rules allow (one per colony doesn't
+ * count the one being moved: MOVE_OF), which Workers put together in `time` times its build time. Meanwhile the old one
+ * is packed up (megaPacked): shut down, doing no work (no shot, no shield, no bonus, no climber, no depth, no stage),
+ * still standing, still holding its land, and open to attack. Done, the new one takes over what it had built up
+ * (MEGA_MOVE_KEEPS: a Deep Core's depth, an Engine's stage, the Carrier's drops, the reloads, the Dome's strength,
+ * stock) and the old one comes down; nothing is lost and nothing gained. What belongs to the ground stays there: an
+ * Engine's circle grows out again from its new spot (the land it changed stays changed), a Reservoir fills the basin by
+ * its new spot from dry (the water it made stays), a Leveller's hill or ridge is called off. Not while it is knocked
+ * out or offline, nor while the Lance or the Ray charges, the Uplink transmits or a climber is on the Lift's cable.
+ */
+const MEGA_MOVE = { time: 1.5 };
+/*
  * The Orbital Lift (BDEFS.lift; the owner's look A, the Beacon Cable, Nov 2026): a 3 x 3 anchor pad with a cable up to
  * its colony's Carrier in orbit. As it is placed, R turns its fall line (b.lfDir, one of 8 directions: LIFT_DIRS): a
  * straight line from the anchor, half the map's width long (liftLen: Small 15 tiles .. Huge 30), that must fit on the map
@@ -2370,7 +2383,7 @@ const BDEFS = {
   },
   mast: {
     name: 'Mooring Mast', short: 'Mast',
-    desc: 'An armoured mooring mast for Airships, with a loading bay at its foot. Build two and link them (its panel: Link, then tap the other) to make an Airship line straight across anything: water, cliffs, rock. The far Mast stocks itself with what the buildings round it need and sends their spare goods home; the Mast nearer your Command Base keeps the line fed. Haulers bring the goods and take away what arrives, like at a Rail Station, and Tankers bring the Fuel it keeps for its Airships. Order Airships in an Airfield\'s hangar: with one line they go to it by themselves. Workers, Warbots and Haulers ride the line too, and Workers and Haulers can be based at a far Mast.',
+    desc: 'An armoured mooring mast for Airships, with a loading bay at its foot. Build two and link them (its panel: Link, then tap the other) to make an Airship line straight across anything: water, cliffs, rock. An Airship can deploy one too, like a Cargo Plane\'s Drop Outpost (its panel: Deploy a Mooring Mast): it flies the kit out and the Mast goes up finished, linked at once to a free Mast of yours, the Airship serving the new line. The far Mast stocks itself with what the buildings round it need and sends their spare goods home; the Mast nearer your Command Base keeps the line fed. Haulers bring the goods and take away what arrives, like at a Rail Station, and Tankers bring the Fuel it keeps for its Airships. Order Airships in an Airfield\'s hangar: with one line they go to it by themselves. Workers, Warbots and Haulers ride the line too, and Workers and Haulers can be based at a far Mast.',
     cost: { cement: 6, alloy: 3 }, store: true, mast: true, armor: 12, buildTime: 12,
   },
   station: {

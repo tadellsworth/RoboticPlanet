@@ -8704,7 +8704,7 @@ function refreshOverlay(type) {
   }
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     const t = j * S.W + i;
-    if ((S.owner[t] === ME || (S.owner[t] < 0 && inReach(ME, t))) && canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : undefined).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
+    if ((S.owner[t] === ME || (S.owner[t] < 0 && inReach(ME, t))) && asMoving(typeof UI !== 'undefined' && R.mode === 'place' ? UI.moveFrom : 0, () => canPlace(ME, type, i, j, false, BDEFS[type] && BDEFS[type].long && typeof UI !== 'undefined' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift && typeof UI !== 'undefined' ? liftDirOf(UI.liftDir) : undefined)).ok) valid[t] = 1; // (cheap test first: most of the map is out of reach)
   }
   R.overlay = { type, valid, at: R.time };
 }
@@ -15173,7 +15173,9 @@ function mdArc(ctx, b, x, y, ox, oy, z, col) {
 
 /** Air drop: the plane's reach round its Airfield, and the spot under the pointer or picked. */
 function drawAirdropPick(ctx, ox, oy, z) {
-  const u = getE(typeof UI !== 'undefined' ? UI.dropPlane : 0), base = u && planeBase(u);
+  const ship = getE(typeof UI !== 'undefined' ? UI.dropPlane : 0);
+  if (ship && BOTS[ship.type].airship) { drawMastDropPick(ctx, ox, oy, z, ship); return; }
+  const u = ship, base = u && planeBase(u);
   if (!u || !base) return;
   const bx = ox + (base.x + 0.5) * z, by = oy + (base.y + 0.5) * z, reach = planeReach(u) * z;
   ctx.strokeStyle = 'rgba(157,255,184,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([z * 0.3, z * 0.2]);
@@ -15194,6 +15196,36 @@ function drawAirdropPick(ctx, ox, oy, z) {
   }
 }
 
+
+/**
+ * An Airship's Mast drop (mastDropWhy): its one-way reach round the Mast or Airfield it sets out from, and the spot under
+ * the pointer or picked, with the line it would get: dashed to the free Mast it would be linked to.
+ */
+function drawMastDropPick(ctx, ox, oy, z, u) {
+  const from = shipDropFrom(u);
+  if (!from) return;
+  const fx = ox + (from.x + 0.5) * z, fy = oy + (from.y + 0.5) * z;
+  const reach = ((100 - 6) / AIRSHIP.burn - AIRSHIP.climb - 4) * BOTS.airship.speed; // (shipLegFuel's leg on a full tank)
+  ctx.strokeStyle = 'rgba(157,255,184,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([z * 0.3, z * 0.2]);
+  ctx.beginPath(); ctx.arc(fx, fy, reach * z, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [spot, picked] of [[R.aimHover, false], [R.dropAt, true]]) {
+    if (!spot) continue;
+    const ok = !mastDropWhy(ME, u, spot.i, spot.j), x = ox + spot.i * z, y = oy + spot.j * z, cx = x + z / 2, cy = y + z / 2;
+    const lk = ok ? dropLinkMast(ME, u, spot.i, spot.j, from) : null;
+    if (lk) { // (the line it would get)
+      ctx.strokeStyle = picked ? 'rgba(120,210,255,0.95)' : 'rgba(120,210,255,0.6)'; ctx.lineWidth = Math.max(2, z * 0.07);
+      ctx.setLineDash([z * 0.45, z * 0.25]);
+      ctx.beginPath(); ctx.moveTo(ox + (lk.x + 0.5) * z, oy + (lk.y + 0.5) * z); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(ox + (lk.x + 0.5) * z, oy + (lk.y + 0.5) * z, z * 0.7, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = !ok ? 'rgba(255,107,107,0.9)' : picked ? '#9dffb8' : 'rgba(157,255,184,0.6)';
+    ctx.lineWidth = picked ? Math.max(2.5, z * 0.08) : 2;
+    ctx.strokeRect(x + 2, y + 2, z - 4, z - 4);
+    if (picked && ok) { ctx.fillStyle = 'rgba(157,255,184,0.18)'; ctx.fillRect(x + 2, y + 2, z - 4, z - 4); }
+  }
+}
 
 /**
  * Napalm: the bomber's reach round its Airfield, and the ground it would set on fire under the pointer or picked:

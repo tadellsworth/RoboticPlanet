@@ -49,7 +49,7 @@ const SCENARIOS = [
   // (The rival builds a railway only with a far busy cluster and the goods for it, rarely before a war-paced game is
   // decided: colony 1 is given one, as rail-signals-test.js does, the ground flattened and a working Depot 22 tiles
   // out, and its line planned by aiRail and put down at once, a Freight Train in each station. They are sent from station to station whenever they stand in one.)
-  { name: 'Long haul, rail and trains', start: `newGame({ shape: 1, seed: 11, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
+  { name: 'Long haul, rail and trains', start: `newGame({ shape: 1, seed: 12, players: 2, ${RIVALS}, difficulty: 'hard', murmur: 'off' });
       const P = S.players[0], L = getE(P.lander), dir = L.y > S.H / 2 ? -1 : 1, fy = L.y + dir * 22, fx = L.x;
       for (let j = Math.min(fy, L.y) - 3; j <= Math.max(fy, L.y) + 3; j++) for (let i = L.x - 6; i <= L.x + 6; i++) {
         if (!inMap(i, j)) continue; const t = tIdx(i, j); if (S.bAt[t]) continue;

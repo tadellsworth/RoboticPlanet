@@ -962,6 +962,11 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .pop-btn { cursor: pointer; }
 .pop-row span:last-child { text-align: right; color: var(--muted); font-size: 13px; }
 .pop-row b { color: var(--text); }
+.pop-kind { cursor: pointer; border-radius: 6px; }
+.pop-kind:hover, .pop-kind:focus-visible { background: rgba(255, 255, 255, 0.05); outline: none; }
+.pop-caret { display: inline-block; width: 1.1em; font-style: normal; color: var(--muted); }
+.pop-list { margin: 0 0 6px 1.1em; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+.pop-unit span:first-child { font-size: 13px; }
 
 /* Placement undo: for a few seconds after a building is placed, a chip above the tools takes it back (siteUndoTick).
    Its bar runs down with the time left. Panels and the selection bar cover the bottom on a phone: it steps aside. */

@@ -76,9 +76,12 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.keyboard.press('Escape');
   await page.keyboard.press('u');
   await page.waitForTimeout(600);
-  const f = await page.evaluate(() => ({ rows: document.querySelectorAll('#sh-pop [data-gr]').length }));
-  check('Your robots lists both Graders with a Show button', f.rows === 2, f);
-  await page.evaluate(() => document.querySelector('#sh-pop [data-gr]').scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => { const k = document.querySelector("#sh-pop [data-kind='grader']"); k.scrollIntoView({ block: 'center' }); });
+  await page.click("#sh-pop [data-kind='grader']");
+  await page.waitForTimeout(400);
+  const f = await page.evaluate(() => ({ rows: document.querySelectorAll('#sh-pop [data-show]').length }));
+  check('Your robots: the Graders row opens to list both, each with a Show button', f.rows === 2, f);
+  await page.evaluate(() => document.querySelector('#sh-pop [data-show]').scrollIntoView({ block: 'center' }));
   await page.screenshot({ path: `${out}/grader-hand-4-robots.png` });
   check('no page errors', !errors.length, errors);
   await browser.close();

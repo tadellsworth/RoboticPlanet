@@ -3810,9 +3810,17 @@ function megaBlocked(owner, type) {
   if (BDEFS[type].rsv && !rsvOpen()) return `The Reservoir opens ${Math.round(RSV.at / 60)} minutes into a game: in ${fmtSecs(Math.ceil(RSV.at - S.time))}.`;
   if (BDEFS[type].lvl && !lvlOpen()) return `The Leveller opens ${Math.round(LVL.at / 60)} minutes into a game: in ${fmtSecs(Math.ceil(LVL.at - S.time))}.`;
   if (BDEFS[type].sunder && !sunderOpen()) return `The Sundering Ray opens ${Math.round(SUNDER.at / 60)} minutes into a game: in ${fmtSecs(Math.ceil(SUNDER.at - S.time))}.`;
-  if (S.buildings.some((b) => !b.dead && b.owner === owner && b.type === type)) return `One ${BDEFS[type].name} per colony: you have one${S.buildings.some((b) => !b.dead && b.owner === owner && b.type === type && b.built) ? '' : ' going up'} already.`;
+  if (S.buildings.some((b) => !b.dead && b.owner === owner && b.type === type && b.id !== MOVE_OF)) return `One ${BDEFS[type].name} per colony: you have one${S.buildings.some((b) => !b.dead && b.owner === owner && b.type === type && b.built) ? '' : ' going up'} already.`;
   return '';
 }
+
+/**
+ * The megastructure being moved while its new spot is checked (startMove; the placing overlay, asMoving): the one per
+ * colony rule doesn't count it (MEGA_MOVE). 0 the rest of the time.
+ */
+let MOVE_OF = 0;
+/** fn() with megastructure `id` the one being moved (MOVE_OF), as the overlay and ghost check its new spots. */
+function asMoving(id, fn) { const was = MOVE_OF; MOVE_OF = id || 0; try { return fn(); } finally { MOVE_OF = was; } }
 
 /**
  * Is the Great Uplink win in this game (GUP)? The game-setup switch (off unless it was turned on; a save from before it:
@@ -7004,7 +7012,7 @@ function destroyBuilding(b, burn, quiet) {
   if (b.type === 'reactor' && b.built && burn && typeof reactorDown === 'function') reactorDown(b);
   // A building on the move: losing the old one calls the move off; a cancelled new site frees the old.
   if (b.moving && typeof cancelMove === 'function') cancelMove(b);
-  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) o.moving = 0; b.moveFrom = 0; }
+  if (b.moveFrom && !b.built) { const o = getE(b.moveFrom); if (o) { o.moving = 0; if (!o.dead && BDEFS[o.type].mega && typeof megaUnpack === 'function' && !megaDark(o)) megaUnpack(o); } b.moveFrom = 0; } // (a megastructure packed up for it goes back to work: MEGA_MOVE)
   // A Refinery destroyed by force explodes: its Crude and Fuel burn in the blast (see fuelBlast).
   const boom = burn && b.built && BDEFS[b.type].explodes && typeof burnLiquids === 'function' ? burnLiquids(b) : -1;
   // Whatever was inside spills out as crates on its tile, for haulers (or raiding warbots) to collect. A construction
@@ -7507,6 +7515,9 @@ function checkSave(o) {
     if (b.kitT != null && !(b.type === 'catcher' && b.kitT === 1)) bad();
     if (b.claim != null && !(Number.isInteger(b.claim) && b.claim >= 0 && b.claim <= 8)) bad();
     if (b.mdAuto != null && !(obj(b.mdAuto) && Object.keys(b.mdAuto).length <= 64 && Object.keys(b.mdAuto).every((k) => /^[0-9]+$/.test(k) && obj(b.mdAuto[k]) && Object.keys(b.mdAuto[k]).every((g) => ownKey(GOOD, g) && Number.isFinite(b.mdAuto[k][g]))))) bad();
+    // on the move (startMove): the site going up, the building it moves; a site's own build time (a megastructure's slow move: MEGA_MOVE, a Viaduct's, a Maglev line's)
+    for (const k of ['moving', 'moveFrom']) if (b[k] != null && !(Number.isSafeInteger(b[k]) && b[k] >= 0)) bad();
+    if (b.buildTime != null && !(Number.isFinite(b.buildTime) && b.buildTime >= 0)) bad();
     // a megastructure's state (the Lance: its aim, charge and power; the Shield Dome: its strength): plain numbers and words
     if (b.lAim != null && !(Array.isArray(b.lAim) && b.lAim.length === 2 && Number.isInteger(b.lAim[0]) && Number.isInteger(b.lAim[1]) && b.lAim[0] >= 0 && b.lAim[1] >= 0 && b.lAim[0] < o.W && b.lAim[1] < o.H)) bad();
     if (b.lSrc != null && !['', 'gen', 'reactor'].includes(b.lSrc)) bad();
@@ -7778,6 +7789,13 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
+  // An Airship's Mast drop (sim.js mastDropStep): its spot on the map, the Mast it'll be linked to, when, and its mooring once it has set out.
+  for (const u of o.bots) {
+    const D = u.mastDrop;
+    if (D != null && !(BOTS[u.type].airship && obj(D) && Number.isInteger(D.x) && Number.isInteger(D.y) && D.x >= 0 && D.y >= 0 && D.x < o.W && D.y < o.H && Number.isSafeInteger(D.link) && Number.isFinite(D.since) &&
+      ['px', 'py', 'pf'].every((k) => D[k] == null || Number.isFinite(D[k])) && (D.px == null) === (D.py == null))) bad();
+    if (u.flight && u.flight.drop != null && !((u.flight.drop === 0 || u.flight.drop === 1) && (!u.flight.drop || (D && D.px != null)))) bad();
+  }
   if (o.rallies != null && !(Array.isArray(o.rallies) && o.rallies.every((r) => obj(r) && (r.grp == null || Number.isSafeInteger(r.grp)) && (r.rad == null || AGROUP.radii.includes(r.rad)) && (r.safe == null || typeof r.safe === 'boolean')))) bad();
   // No markup anywhere (the map layers are numbers, whatever they hold). A name with markup in it is refused (the game's
   // own names never have any); in text (a message, a status, a player's name) <, > and " are swapped for look-alikes

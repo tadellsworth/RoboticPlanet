@@ -2756,6 +2756,7 @@ const SHEET_KEYS = {
   'sh-tlayer': ['j', 'Fit a Track Layer'],
   'sh-tlay': ['g', 'Lay track (or stop laying)'],
   'sh-tdeploy': ['h', 'Deploy a Rail Station'],
+  'sh-smast': ['t', 'Deploy a Mooring Mast (or call it off)'],
   'sh-tstream': ['l', 'Refit as Streamliner'],
   'sh-tlong': ['n', 'Refit as Long Train'],
   'sh-tassault': ['q', 'Assault run (or call it off)'],
@@ -5946,6 +5947,7 @@ function mastWhere(m) {
 /** What Airship u is doing, in a few words (its panel, the Mast's, the Army panel's Air tab). */
 function shipStatus(u) {
   const here = u.inside ? getE(u.inside) : null, line = shipLine(u);
+  if (u.mastDrop) return u.mastDrop.px !== undefined ? 'taking a Mooring Mast out' : `loading a Mooring Mast kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}`;
   const goods = u.cargo ? sumValues(u.cargo) : 0, riders = ferryAboard(u).length;
   const load = [goods ? `${goods} goods` : '', riders ? `${riders} rider${riders === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
   if (u.flight) {
@@ -5992,6 +5994,29 @@ function renderShipLine(u) {
     if (why) { sfx('error'); toast(why, 'warn'); } else sfx('order');
     el.dataset.sig = ''; refreshSheet();
   });
+}
+
+/** An Airship's Deploy a Mooring Mast button: pick the spot (the airdrop mode, kind 'mast'), or call a drop off before it sets out. */
+function shipMastButton(u) {
+  if (!u || u.dead) return;
+  if (u.mastDrop) {
+    act('mastDropOff', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('click'); toast('Mast drop called off: its goods went back into storage.', 'info'); } refreshSheet(); });
+    return;
+  }
+  if (!shipDropFrom(u)) { sfx('error'); toast('The Airship must be at a Mooring Mast or an Airfield, or on its way to one.', 'warn'); return; }
+  sfx('click'); closeSheet(); startAirdrop(u, 'mast');
+}
+
+/** The Airship panel's Deploy a Mooring Mast section: what it does, or the drop under way. */
+function refreshShipMast(u) {
+  const btn = $('sh-smast'), hint = $('sh-smast-hint'), D = u.mastDrop;
+  const out = !!(D && D.px !== undefined);
+  const label = D ? (out ? 'Taking a Mast out…' : 'Call off the Mast drop') : `Deploy a Mooring Mast`;
+  if (btn.dataset.l !== label) { btn.dataset.l = label; btn.innerHTML = label + (D ? '' : ` ${costInline(BDEFS.mast.cost)}`); }
+  btn.disabled = out || (!D && !shipDropFrom(u));
+  const lk = D ? getE(D.link) : null;
+  hint.innerHTML = D ? (out ? `On its way: the Mast goes up where it moors${lk ? `, linked to your Mast ${dirText({ x: D.x, y: D.y }, lk)} of it` : ''}, and it serves that line.` : `Loading the kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}; it sets out from ${u.flight ? 'the Mast it is flying to' : 'here'}. <b>Call off</b> gives the goods back.`)
+    : `It flies a Mast kit (${costText(BDEFS.mast.cost)}, from storage now) to the spot you tap and the Mast goes up there, finished: your own ground, or no-one's near your buildings (beside a Drop Outpost). It is linked at once to a free Mast of yours (one on no line, ${AIRSHIP.minDist}+ tiles off; home first), and this Airship serves the new line, so the buildings round it are supplied by air.`;
 }
 
 /** The Mass Driver's or Catcher's panel section (filled in by renderMdSection). */
@@ -6364,11 +6389,18 @@ function startAirdrop(u, kind) {
   showAirdropBanner();
 }
 
-function airdropWhat(kind) { return kind === 'outpost' ? 'a Drop Outpost' : `2 ${BOTS[kind].plural}`; }
+function airdropWhat(kind) { return kind === 'outpost' ? 'a Drop Outpost' : kind === 'mast' ? 'a Mooring Mast' : `2 ${BOTS[kind].plural}`; }
 
 function showAirdropBanner(problem) {
   const u = getE(UI.dropPlane);
   if (!u || u.dead) { setMode('normal'); return; }
+  if (UI.dropKind === 'mast') { // (an Airship deploys a Mooring Mast: mastDropWhy)
+    const lk = R.dropAt && dropLinkMast(ME, u, R.dropAt.i, R.dropAt.j, shipDropFrom(u));
+    showBanner((problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
+      ? `Deploy a <b>Mooring Mast</b> here (${costText(BDEFS.mast.cost)})?` + (lk ? ` It is linked to your Mast ${dirText({ x: R.dropAt.i, y: R.dropAt.j }, lk)}, and this Airship serves the line.` : '')
+      : `Tap where the Airship puts up a <b>Mooring Mast</b> (${costText(BDEFS.mast.cost)}): your own ground, or no-one's near your buildings (beside a Drop Outpost), ${AIRSHIP.minDist}+ tiles from a free Mast of yours.`), R.dropAt ? 'Deploy' : null, 'Cancel');
+    return;
+  }
   const html = (problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
     ? `Drop ${airdropWhat(UI.dropKind)} here?` + (UI.dropKind === 'outpost' ? '' : ' They board the plane at the Airfield first.')
     : `Tap where to drop ${airdropWhat(UI.dropKind)}: ` + (UI.dropKind === 'outpost' ? 'open ground nobody else holds, as far as the plane can reach.' : 'open ground anywhere the plane can reach' + (UI.dropKind === 'warbot' ? ', the enemy\'s land too, or one of your garrisons.' : '.')));
@@ -6393,7 +6425,7 @@ function confirmAirdrop() {
   act('airdrop', [u.id, kind, at.i, at.j], (why) => {
     if (why) { sfx('error'); showAirdropBanner(why); return; }
     sfx('order');
-    toast(kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
+    toast(kind === 'mast' ? 'Mooring Mast loading: the Airship sets out in a moment (once it has moored, if it is in the air).' : kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
     setMode('normal');
   });
 }
@@ -6653,7 +6685,7 @@ function enterPlaceMode(type, moveFrom) {
   UI.placeType = type;
   UI.moveFrom = moveFrom || 0;
   if (BDEFS[type] && BDEFS[type].long) { const f = moveFrom ? getE(moveFrom) : null; UI.mdAxis = (f && f.mdAxis) || UI.mdAxis || 'ew'; }
-  if (BDEFS[type] && BDEFS[type].lift) UI.liftDir = liftDirOf(UI.liftDir);
+  if (BDEFS[type] && BDEFS[type].lift) { const f = moveFrom ? getE(moveFrom) : null; UI.liftDir = liftDirOf(f ? f.lfDir : UI.liftDir); }
   document.body.classList.toggle('mode-road', crossing);
   $('btn-road').classList.toggle('on', crossing);
   refreshOverlay(type);
@@ -6661,6 +6693,7 @@ function enterPlaceMode(type, moveFrom) {
   showBanner(type === 'maglev' ? `Tap one of your finished <b>Maglev Terminals</b> (highlighted) for the line's near end. Then tap the far end, ${MAGLEV.min} to ${MAGLEV.max} tiles away. ${costInline(magLineCost(1), have)} a tile, paid from storage as the goods come in.`
     : type === 'ropeway' ? `Tap a highlighted spot for the Ropeway's <b>near station</b>, where your roads are. Then tap the far end. ${costInline(BDEFS.ropeway.cost, have)}`
     : type === 'viaduct' ? `Tap a highlighted spot on a clifftop for the Viaduct's <b>near end</b>, where your roads are. Then tap the far end, across the valley. ${costInline(BDEFS.viaduct.cost, have)} a tile spanned, paid from storage as the goods come in.`
+    : moveFrom && BDEFS[type].mega ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free, slowly (${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time), and the old one is shut down until then.`
     : moveFrom ? `Tap a highlighted spot to move the <b>${BDEFS[type].name}</b> to. It's put together there for free (it takes its build time), and the old one keeps working until then.`
     : `Tap a highlighted spot to place ${/^[AEIOU]/i.test(BDEFS[type].name) ? 'an' : 'a'} <b>${BDEFS[type].name}</b>.`, null, 'Cancel');
   if (BDEFS[type] && BDEFS[type].long) mdTurnBanner();
@@ -6831,7 +6864,7 @@ function confirmBanner() {
   const ax = BDEFS[type].long ? [UI.mdAxis || 'ew'] : BDEFS[type].lift ? [liftDirOf(UI.liftDir)] : []; // (a Mass Driver: which way its two tiles lie; an Orbital Lift: its fall line)
   act(from ? 'moveBuilding' : 'place', from ? [from.id, x, y, ...ax] : [type, x, y, ...ax], (res) => {
     if (!res.ok) { sfx('error'); showBanner(`<span class="err">${res.reason}</span>`, null, 'Cancel'); return; }
-    if (from) toast(`Moving the ${BDEFS[type].name}: workers put it together here (no goods needed), and the old one keeps working until it's ready.`, 'good');
+    if (from) toast(BDEFS[type].mega ? `Moving the ${BDEFS[type].name}: workers put it together here, slowly (no goods needed). The old one is packed up, shut down, until it's ready.` : `Moving the ${BDEFS[type].name}: workers put it together here (no goods needed), and the old one keeps working until it's ready.`, 'good');
     else noteSiteUndo(res.id);
     UI.moveFrom = 0;
     sfx('place'); haptic('order');
@@ -7043,7 +7076,7 @@ function onMapTap(i, j, wx, wy) {
     if (type === 'viaduct') { viaductTap(i, j); return; }
     if (type === 'maglev') { maglevTap(i, j); return; }
     if (R.ghost && R.ghost.x === i && R.ghost.y === j && R.ghost.ok) { confirmBanner(); return; }
-    const chk = canPlace(ME, type, i, j, false, type === 'mdriver' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift ? liftDirOf(UI.liftDir) : undefined);
+    const chk = asMoving(UI.moveFrom, () => canPlace(ME, type, i, j, false, type === 'mdriver' ? UI.mdAxis : BDEFS[type] && BDEFS[type].lift ? liftDirOf(UI.liftDir) : undefined));
     R.ghost = { type, x: i, y: j, ok: chk.ok };
     if (chk.ok) {
       let extra = '';
@@ -9332,7 +9365,8 @@ function openBuildingSheet(b) {
     if (typeof coopOn === 'function' && coopOn() && b.by !== undefined) html += `<p class="hint coop-by"><i class="dot" style="background:${coopColor(b.by)}"></i>Placed by ${b.by === MP.me ? 'you' : esc(coopName(b.by))}</p>`;
     html += '<div class="actions">';
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
-    if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.' : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
+    if (b.owner === ME && def.mega && b.built && !b.moving && !movable(b)) html += `<button class="btn" id="sh-move" disabled>Move</button><p class="hint" id="sh-move-hint">${megaMoveWhy(b) || 'It can\'t be moved now.'}</p>`; // (a megastructure busy: MEGA_MOVE)
+    else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is going up, slowly, and it does no work meanwhile. When it\'s finished, what it has built up moves over and this one comes down. Cancel move puts it back to work here.' : 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.') : def.mega ? `Put it somewhere else, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
     if (b.owner === ME && b.type === 'wall' && b.built) html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage.</p>`;
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
@@ -9347,7 +9381,7 @@ function openBuildingSheet(b) {
   }
   html += flavorLine(b.type);
   openSheet('bld', b.id, html);
-  UI.sheetMine = mine; UI.sheetDark = megaDark(b);
+  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : ''; // (a megastructure that can move now, or can't: MEGA_MOVE)
   if (mine) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
@@ -10739,7 +10773,7 @@ function openBotSheet(u) {
       <button class="btn" id="sh-found">Found a Port on another shore</button>
       <p class="hint"><b>Sail out of the Port</b>: tied up, it sails out to wait just off the Port, where you can tap it on the map. <b>Sail somewhere</b>: it sails to the spot you tap (open water, or right up to a shore) and waits there for your orders; with a mouse, right-click the water while its panel is open. <b>Take warbots aboard</b> loads your warbots standing within ${Math.floor(FERRY_REACH)} tiles of it (with a mouse, select warbots and right-click the Ferry: they walk to the shore beside it and board). <b>Put them ashore</b> lands them on the shore beside it, and it heads home. <b>Found a Port</b>: it loads ${costText(PORT_FOUND.cost)} at its Port and up to ${PORT_FOUND.workers} Workers, and puts up a Port on an empty shore that claims the land round it.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
-    ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div><div class="section-label">Deploy a Mooring Mast</div><p class="hint" id="sh-smast-hint"></p><button class="btn big" id="sh-smast">Deploy a Mooring Mast</button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Assault run</div><p class="hint" id="sh-tassault-hint"></p><button class="btn big" id="sh-tassault">Assault run</button><p class="hint err tr-why" id="sh-tassault-why" hidden></p>' : ''}
@@ -10772,6 +10806,7 @@ function openBotSheet(u) {
     refreshSheet();
   });
   if ($('sh-tdeploy')) $('sh-tdeploy').onclick = () => startDeployPick(getE(u.id));
+  if ($('sh-smast')) $('sh-smast').onclick = () => shipMastButton(getE(u.id));
   if ($('sh-tlay')) $('sh-tlay').onclick = () => { const v = getE(u.id), on = !(v && v.task && v.task.type === 'lay'); act('trainLay', [u.id, on ? 1 : 0], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(on ? (v && v.task && v.task.type === 'lay' ? 'The Track Layer runs to the end of its line and lays the track you planned on from it.' : 'It lays the track planned on from its line once its run is done.') : 'It stops laying: the track planned on from its line is paid from storage again. Lay track sets it off again.', 'info'); }
     refreshSheet();
@@ -11219,7 +11254,7 @@ function refreshAirTab() {
   const fields = myAirfields(), planes = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].air);
   const bombers = planes.filter((u) => BOTS[u.type].bomber), cargo = planes.filter((u) => !BOTS[u.type].bomber && !BOTS[u.type].airship), ships = planes.filter((u) => BOTS[u.type].airship);
   const kinds = BDEFS.airfield.yard.filter((kk) => warOn() || !BOTS[kk].war);
-  const sig = JSON.stringify([fields.map((b) => [b.id, b.yard]), planes.map((u) => [u.id, planeStatus(u), !!(u.inside && !u.mission && !u.flight)]), !!readyBomber()]);
+  const sig = JSON.stringify([fields.map((b) => [b.id, b.yard]), planes.map((u) => [u.id, planeStatus(u), !!(u.inside && !u.mission && !u.flight), BOTS[u.type].airship ? [shipStatus(u), !!shipDropFrom(u)] : 0]), !!readyBomber()]);
   if (sig === UI.armySig) return;
   UI.armySig = sig;
   const L = getE(S.players[ME].lander);
@@ -11244,7 +11279,7 @@ function refreshAirTab() {
     return `<div class="kv army-row"><span>${planeStatus(u)}</span><span>${free ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="outpost">Drop Outpost</button>${warOn() ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="warbot">2 Warbots</button>` : ''}<button class="btn small" data-act="drop" data-id="${u.id}" data-k="worker">2 Workers</button>` : ''}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`;
   }).join('') : '<p class="hint">None yet: order one in an Airfield\'s hangar (+ Cargo Plane above). It flies goods to places you switch to Supply by air, and drops an Outpost, Warbots or Workers anywhere it can reach.</p>';
   h += '<div class="section-label">Airships <span class="label-note">on lines between Mooring Masts</span></div>';
-  h += ships.length ? ships.map((u) => `<div class="kv army-row"><span>${shipStatus(u)}</span><span><button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
+  h += ships.length ? ships.map((u) => `<div class="kv army-row"><span>${shipStatus(u)}</span><span>${!u.mastDrop && shipDropFrom(u) ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="mast">Deploy Mast</button>` : ''}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
     : `<p class="hint">None yet: order one in an Airfield's hangar (+ Airship above). It carries ${BOTS.airship.carry} goods and ${BOTS.airship.seats} Workers or Warbots a trip, both ways, between two Mooring Masts you link (a Mast's panel: Link).</p>`;
   $('ar-body').innerHTML = h;
 }
@@ -11636,7 +11671,9 @@ function refreshPopSheet() {
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
       : [part(o, 'running', 'running buildings'), part(o, 'carrying', 'carrying goods'), part(o, 'building', 'building or paving'),
         part(o, 'charging', 'recharging'), part(o, 'repairing', 'being repaired'), part(o, 'recycling', 'going to be recycled'), part(o, 'free', 'free')];
-    return `<div class="kv pop-row"><span><b>${o.total}</b> ${o.total === 1 ? BOTS[k].name : BOTS[k].plural}</span><span>${bits.filter(Boolean).join(' · ') || '–'}</span></div>`;
+    const open = o.total && UI.popOpen && UI.popOpen[k];
+    const head = `<div class="kv pop-row${o.total ? ' pop-kind' : ''}"${o.total ? ` data-kind="${k}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Hide' : 'List'} every ${BOTS[k].name} you have"` : ''}><span>${o.total ? `<i class="pop-caret">${open ? '▾' : '▸'}</i>` : ''}<b>${o.total}</b> ${o.total === 1 ? BOTS[k].name : BOTS[k].plural}</span><span>${bits.filter(Boolean).join(' · ') || '–'}</span></div>`;
+    return head + (open ? popKindList(k) : '');
   });
   const cap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS;
   let wb = '';
@@ -11665,13 +11702,7 @@ function refreshPopSheet() {
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
-  // Your Graders one by one, where each is (the building one rests in) and what it's at, with Show (GRADER_HAND).
-  const grs = myGraders();
-  const graders = grs.length ? '<div class="section-label">Your Graders</div>' + grs.slice(0, 12).map((u, k) =>
-    `<div class="kv pop-row"><span>Grader ${k + 1}${u.gPost || u.gJob ? ' <span class="muted">(your orders)</span>' : ''}</span><span>${esc(botActivity(u))} <button class="btn small ghost" data-gr="${u.id}">Show</button></span></div>`).join('') +
-    (grs.length > 12 ? `<p class="hint">and ${grs.length - 12} more: Shift+J goes through them all.</p>` : '') +
-    '<p class="hint">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
-  const el = $('sh-pop'), html = rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + graders + wv + wb;
+  const el = $('sh-pop'), html = '<p class="hint">Click a kind of robot to list each one, where it is and what it\'s doing; <b>Show</b> takes you to it.</p>' + rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
   if (el.dataset.html === html) return;
   el.dataset.html = html;
   el.innerHTML = html;
@@ -11685,7 +11716,44 @@ function refreshPopSheet() {
     refreshPopSheet();
   });
   for (const btn of $('sh-pop').querySelectorAll('[data-wb]')) btn.onclick = () => showWarbots(btn.dataset.wb);
-  for (const btn of $('sh-pop').querySelectorAll('[data-gr]')) btn.onclick = () => nextGrader(+btn.dataset.gr);
+  // (on press, not click: the list is rebuilt as the robots' doings change, and a click whose button was replaced between
+  // press and release is lost)
+  el.onpointerdown = (e) => {
+    if (e.button) return;
+    const show = e.target.closest('[data-show]'), kind = !show && e.target.closest('[data-kind]');
+    if (show) { e.preventDefault(); showBot(+show.dataset.show); }
+    else if (kind) { e.preventDefault(); togglePopKind(kind.dataset.kind); }
+  };
+  el.onkeydown = (e) => { const kind = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-kind]'); if (kind) { e.preventDefault(); togglePopKind(kind.dataset.kind); } };
+}
+
+/** The robots shown one by one under an opened kind in Your robots (POP_LIST at most). */
+const POP_LIST = 40;
+/** Open or close kind k's list in Your robots. */
+function togglePopKind(k) { UI.popOpen = UI.popOpen || {}; UI.popOpen[k] = !UI.popOpen[k]; sfx('click'); refreshPopSheet(); }
+/** Every robot of kind k of yours, one row each: its number, where it is (the building it's in) and what it's doing, with Show. */
+function popKindList(k) {
+  const list = S.bots.filter((u) => !u.dead && u.owner === ME && u.type === k).sort((a, b) => a.id - b.id);
+  const rows = list.slice(0, POP_LIST).map((u, i) => {
+    const inB = u.inside ? getE(u.inside) : null, mine = BOTS[k].grader && (u.gPost || u.gJob) ? ' <span class="muted">(your orders)</span>' : '';
+    const doing = botActivity(u), where = inB && !doing.includes(BDEFS[inB.type].name) ? ` <span class="muted">· in the ${esc(BDEFS[inB.type].name)}</span>` : ''; // (unless what it's doing says so)
+    return `<div class="kv pop-row pop-unit"><span>${BOTS[k].name} ${i + 1}${mine}${where}</span><span>${esc(doing)} <button class="btn small ghost" data-show="${u.id}">Show</button></span></div>`;
+  }).join('');
+  const more = list.length > POP_LIST ? `<p class="hint pop-unit">and ${list.length - POP_LIST} more.</p>` : '';
+  const tip = BOTS[k].grader ? '<p class="hint pop-unit">Show (or <b>Shift+J</b>, each in turn) takes you to it, even inside a building, and selects it: right-click ground to send it there and wait, or one of your unbuilt Earthworks or Ramp sites to put it on that job.</p>' : '';
+  return `<div class="pop-list">${rows}${more}${tip}</div>`;
+}
+/** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
+function showBot(id) {
+  const u = getE(id);
+  if (!u || u.dead) return;
+  if (BOTS[u.type].grader) { nextGrader(id); return; }
+  const inB = u.inside ? getE(u.inside) : null;
+  sfx('click');
+  if (inB) centerOn(inB.x + 0.5, inB.y + 0.5); else centerOn(u.x, u.y);
+  closeSheet();
+  if (INPUT.mouse !== false && selectable(ME, [id]).length) selectBots([id], false);
+  openBotSheet(u);
 }
 
 const WARBOT_PLACES = [['base', 'At the Command Base'], ['posted', 'In Outposts, Barracks and Bunkers'], ['home', 'Heading back to a garrison'], ['attack', 'Attacking'],
@@ -11771,7 +11839,7 @@ function refreshSheet() {
     const b = getE(UI.sheetFor);
     if (!b || b.dead) { closeSheet(); return; }
     // Captured (or won back) while its panel was open: the panel is built again for its new owner.
-    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA)
+    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega && `${!!b.moving}${movable(b)}` !== UI.sheetMove)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
     refreshBuildingSheet(b);
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
@@ -11803,6 +11871,7 @@ function refreshSheet() {
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && !u.inside && ['attack', 'defend', 'hold', 'loot'].includes(u.task.type));
     if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
     if ($('sh-sline')) renderShipLine(u);
+    if ($('sh-smast')) refreshShipMast(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
     if ($('sh-tassault')) refreshTrainAssault(u);

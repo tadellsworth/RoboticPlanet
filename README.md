@@ -2151,7 +2151,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     hose 36%. A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
     (`killBot`): `fuelBlast` `BLAST.tankcar` (0.9 + 1.1 × how full; 6 to robots, 4 to buildings), its goods still spill;
     a loaded Tank Car in another blast goes up after (`blowAt`). `P.stats.tankMoved`.
-  - *The Troop Car* (`seats` 24, army robots that walk and Workers: `trainRider`). `railRideOffer(owner, us, tx, ty, gid,
+  - *The Troop Car* (`seats` 24, army robots that walk, Workers, Agribots, Pavers, Graders, and empty Haulers, Freight
+    Trucks and Tankers: `trainRider`; seats `trideSeat`: a Hauler or Paver 2, a Freight Truck, Tanker or Grader 4, others 1). `railRideOffer(owner, us, tx, ty, gid,
     least)`: the robots round the one with most others near (as `rideOffer`); their walk (`riderRoute`, `riderTime`: a
     Worker at `OFFROAD_SLOW` off the road; an army column's length on top); stations: the two nearest them and the two
     nearest where they're going, joined by track, the walks to and from them under 0.6 of the straight way; each pair
@@ -2180,7 +2181,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
     it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
-    job still goes to the nearest Worker by walk). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
+    job still goes to the nearest Worker by walk), an **Agribot, Paver or Grader** setting off far for its job (`crewRide`,
+    `CREW_RIDE`, the owner's ask of Dec 10 2026: a `staff` task going to or back to its building, a Paver's lay trip
+    `t.lay`, a Grader's `build` (by hand too, `gJob`) or `gpark`; looked at again at once on a new leg, `t.rrK`; let out,
+    `crewResume` routes it on to the tile its job is worked from; `orderGrader` takes one off a ride it was walking to,
+    `graderOff`; a rider burns no charge, so a ride never costs a Grader more than the walk `graderNeed` counted;
+    `riderTime` uses a Grader's `offSlow` and a Paver's full pace out laying road; stat `trCrew`; `tools/crew-ride-test.js`). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
     `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
     **Riding the train**.
   - *The rival* (`aiTrainCars`, `AI_CARS` in `js/ai.js`; Pioneer and up, once its line `P.rail` runs): every 20 s, a Troop
@@ -2479,15 +2485,34 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (their routes take the line). With no Worker within `FOOT_CARRY` of a far Mast on a line, any Worker on its ground may
   take its carry-by-hand jobs (`handless` in the dispatch): it rides out and stays. Freight Trucks and Tankers never fly.
   The Cargo Plane's reach (68 tiles from its Airfield, out and back on a tank) bounds where the Outpost can go.
-  **Riders**: Workers and Warbots take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
+  **Deploy a Mooring Mast (Dec 10 2026, `tools/mast-drop-test.js`):** an Airship takes a Mast out as a Cargo Plane drops
+  an Outpost. Its panel's **Deploy a Mooring Mast** (key T; or **Deploy Mast** on its row in the Army panel's Air tab)
+  starts the `airdrop` mode with kind `'mast'` (tap the spot, tap again or **Deploy**); the `airdrop` order with that
+  kind goes to `orderMastDrop` (`airdropBlocked` and `orderAirdrop` hand it on), which checks `mastDropWhy` and pays the
+  Mast's own cost from storage (`payRoad`, as a Drop Outpost). The spot is any where `canPlace` would take a Mast (own
+  ground, or no-one's in `BUILD_REACH`: a Drop Outpost's ring counts), out of the caves, within a tank's leg of where it
+  sets out (`shipLegFuel` + 6 ≤ 100: some 200 tiles), and there must be a free Mast to link it to (`dropLinkMast`: built,
+  on no line, not promised to another drop, `AIRSHIP.minDist` off and a tank across; joined to home by road first, then
+  the one it sets out from, then nearest the Command Base). `u.mastDrop` is `{ x, y, link, since }`; it sets out from the
+  Mast or Airfield it is moored at (`shipDropFrom`: or the one it is flying to; `updateAirship` hands it to
+  `mastDropStep`) after `PLANE_LOAD` s, its riders off, its tank filled for the leg (waiting for Fuel like a crossing),
+  its mooring at the new Mast worked out (`px`, `py`, `pf`) and `u.flight.drop` set. `flyShip` flies it there and
+  `mastDropLand` puts the Mast up finished (`addBuilding`, beside the spot within 2 tiles if it was taken meanwhile; the
+  goods back with a message if nowhere), links it (`setMastLine`), makes it the Airship's home and moors it: the line is
+  served at once, so `byAir`/`onFedG` count the buildings round it as connected. **Call off** (the `mastDropOff` order,
+  key T again) refunds until it sets out; an Airship lost before that refunds too (`shipLost`), one lost on the way
+  loses the kit. In `hashState` and `checkSave`; `P.stats.mastDrops` counts them (Mooring Lines' last goal). The rival
+  doesn't use it (it builds no Masts).
+  **Riders**: Workers, Warbots, Haulers, Agribots, Pavers and Graders take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
   `routeCost` × the straight distance plus `routeBoard` tiles; `computeZones` joins their areas; `routeOpts.noAir` keeps
-  Haulers and vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats; it waits `boardWait` s for
+  vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats, `trideSeat` each: a Hauler or Paver 2, a
+  Grader 4; it waits `boardWait` s for
   more) and get off at the other Mast to carry on (`unloadFerry`). Flak shoots it down through `hitAircraft`; its riders
   go down with it. Drawn by `drawAirship` (from `drawPlane`, from a falling wreck's stand-in too): `AIRSHIP_ART`, 3 tiles
   across, a touch bigger as it climbs, hanging at the cup moored (the sim moors it there, `AIRSHIP.lift` up the screen
   from the Mast's tile, so it rises off and settles in place), its fans spinning in code, its shadow
   (`airship-shadow`) down-sun, a pool of team light under it at night. The rival AI builds no Masts or Airships (its flak
-  shoots at them). The mission **Mooring Lines** (Sea and Sky) and the colony goal *Mooring lines* teach it.
+  shoots at them). The mission **Mooring Lines** (Sea and Sky; its last goal deploys a Mast by Airship) and the colony goal *Mooring lines* teach it.
 - **Maglev lines** (every map, the Hollow too; `BDEFS.magterm`, `BDEFS.magpylon`, `BOTS.magpod`, `MAGLEV`). A **Maglev
   Terminal** (8 Cement, 6 Alloy, 3 Chips; Build → Move, key G) is a one-tile store whose conveyors join the buildings
   touching it (as a Rail Station's: `stationLinks`, `feedPreview`). The **line** is a Paths tool, **Maglev** (**Shift+M**,
@@ -2981,6 +3006,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
     Torch or siege gun 7, a Freight Truck or Tanker 9, a Road Train or Crawler 16 and `RAIL_SIG.stop` s stopped, `u.rstop`;
     armour takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
+    **Never its own colony's or an ally's** (`railFriend`; the owner's report, Dec 10 2026, of a train running over the
+    warbots it had just let out): `trainRoadAhead` brakes for them anywhere on the track ahead (`railBotsOn`, the robots on
+    track tiles worked out once a tick), and one still there after `RAIL_SIG.stuck` s held (`u.fwait`), or met by a moving
+    train (`railHits`), is nudged aside to the nearest free open tile off the track and re-routed (`railShove`,
+    `S.railShoves`). Riders are let out off the track (`trainUnload`, `assaultLetOut`: a wider search before ever the
+    train's own tile), and a hold flag's guard spot on plain track moves off it (`offTrackSpot` in the hold logic).
+    `tools/rail-riders-safe-test.js`.
   - *Signals* (Paths → Signals, Shift+N): a tap on your own plain track (not a junction or platform) puts one up for
     `SIGNAL_COST` or takes it down (refunded; taking up the track refunds it too). Drawn with the automatic ones
     (`drawRailSignals`: before each junction, on each platform, on each Signal; red while a train holds the section).
@@ -3668,6 +3700,17 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   work in hand (`MOVE_KEEPS`: orders and parts, a Silo's reload, a finished nuclear missile), its armor as it stood, a
   Port's ferry line and stationed warbots, then takes the old one down quietly. Calling the move off, demolishing either
   end or losing the old one takes the site down (`cancelMove`), so no building comes free.
+  Megastructures move too, slowly (`MEGA_MOVE`, the owner's call, Dec 10 2026): not while knocked out or offline, nor
+  while the Lance or the Ray charges, the Uplink transmits or a climber rides the Lift (`megaMoveWhy`). The site is
+  checked with `MOVE_OF` set so the one-per-colony rule in `megaBlocked` doesn't count the one moving (the placing
+  overlay and ghost use `asMoving`), and takes `MEGA_MOVE.time` (1.5) times its build time (`b.buildTime` on the site).
+  The old one is packed up (`megaPack`, `megaPacked`): its update is `megaPackStep` (no work; reloads, the Lift's
+  cooldown and the Murmur's calls run on), its commands say `MEGA_PACKED`, Arrival City gives no boost, a Leveller's job
+  is stopped and an Engine's storm ends. `finishMove` carries `MEGA_MOVE_KEEPS` (stage clocks, stages, Carrier drops,
+  reloads, Dome strength) and its stock; an Engine's circle (`aeP`) starts again from its new spot, a Reservoir finds
+  the basin by its new spot (`rv`), and a Dome warms up. Cancel or a lost site unpacks it (`megaUnpack`); a megastructure
+  knocked out while packed calls its move off. `b.moving`, `b.moveFrom` and a site's `buildTime` are in `hashState` and
+  `checkSave`. Tests: `tools/mega-move-test.js`, `tools/mega-move-e2e.js`.
 - **Saved planets:** **Save** beside the planet number (More settings), or **Save this planet** in the pause menu, keeps
   the seed and the settings that shape the map (shape, size, terrain, resources, biome, players) on this device
   (`terrafall.planets` in localStorage, newest first, up to 40). Tap one in Saved planets to set the menu to it; ×
