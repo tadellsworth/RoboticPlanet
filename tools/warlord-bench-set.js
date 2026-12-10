@@ -10,6 +10,8 @@
 //   node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [seeds=all|a|b|lh]
 //     (one JSON file a game in OUTDIR; games already there are skipped, so a run can be picked up again.
 //      BENCH_JITTER=k is passed on: the noise check, see warlord-bench.js)
+//     (seeds 's3,7,11' those seeds on both maps, 's3,7/lh' or 's3,7/std' on one; BENCH_DOCTRINE=raider the rival's doctrine
+//      (Steward by default), BENCH_MINUTES the cap (75); BENCH_OPP and BENCH_UPGRADES are passed on: warlord-bench.js)
 //   node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
 //     (a table a game and the means; with two runs, both side by side and the change)
 const { spawn } = require('node:child_process');
@@ -19,6 +21,9 @@ const path = require('node:path');
 const MAPS = [['Standard', 4, 2], ['Long haul', 3, 2]];
 const SEEDS = [3, 5, 7, 9, 11, 13, 17, 21, 25, 29, 33, 37];
 const games = (half) => {
+  // ('s3,7,11': those seeds only, both maps; 's3,7,11/lh' or '/std' one map: a lean set, Dec 10 2026)
+  const pick = /^s([\d,]+)(?:\/(lh|std))?$/.exec(half || '');
+  if (pick) return games('all').filter((g) => pick[1].split(',').map(Number).includes(g.s) && (!pick[2] || (pick[2] === 'lh') === (g.m === 'Long haul')));
   const seeds = half === 'a' ? SEEDS.filter((_, k) => k % 2 === 0) : half === 'b' ? SEEDS.filter((_, k) => k % 2) : SEEDS;
   const out = [];
   // ('lh': the 12 Long haul games only, the sealed opponent's set: a line seals the narrow map, not the wide one)
@@ -39,7 +44,7 @@ function run(dir, ref = '-', par = 2, half = 'all') {
       const fd = fs.openSync(tmp, 'w');
       running++;
       const t0 = Date.now();
-      const c = spawn(process.execPath, [path.join(__dirname, 'warlord-bench.js'), g.m, String(g.s), String(g.size), String(g.rough), '75', 'warlord', 'balanced', ref], { stdio: ['ignore', fd, 'inherit'] });
+      const c = spawn(process.execPath, [path.join(__dirname, 'warlord-bench.js'), g.m, String(g.s), String(g.size), String(g.rough), process.env.BENCH_MINUTES || '75', 'warlord', process.env.BENCH_DOCTRINE || 'balanced', ref], { stdio: ['ignore', fd, 'inherit'] });
       c.on('exit', (code) => {
         fs.closeSync(fd); running--; done++;
         if (code === 0) fs.renameSync(tmp, out); else console.error('failed: ' + g.file);

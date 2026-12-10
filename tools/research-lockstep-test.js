@@ -8,7 +8,7 @@
 //  3. Research state is in the fingerprint: a copy whose research differs (progress, or which upgrade) hashes differently.
 //  4. Halfway the second device reloads: a fresh one takes the host's snapshot (research under way in it) and plays on.
 //  5. The rival researches: a computer-vs-computer Versus game with the Lab on has its Labs and upgrades; with it off, none.
-// Usage: node tools/research-lockstep-test.js [minutes]   (about 6 minutes; SKIP_RIVAL=1 leaves out 5, about 2)
+// Usage: node tools/research-lockstep-test.js [minutes]   (about 8 minutes; SKIP_RIVAL=1 leaves out 5, about 2)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const files = ['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js', 'lockstep.js'];
@@ -126,7 +126,7 @@ check(rejoined && midSnap, 'the second device reloaded with research under way a
 check(techs(S) === techs(S1) && S.players.slice(0, 2).every((P) => P.tech && Object.keys(P.tech).length), 'both colonies researched, the same on both devices');
 
 // 5: the rival researches with the Lab on, and not with it off.
-for (const upgrades of process.env.SKIP_RIVAL ? [] : ['lab', 'off']) {
+for (const upgrades of process.env.SKIP_RIVAL ? [] : ['lab', 'off', 'full']) {
   const d = device(() => {});
   d.newGame({ seed: 7, size: 3, difficulty: 'hard', autoplay: true, mode: 'versus', upgrades });
   step(d, 1260);
@@ -134,7 +134,13 @@ for (const upgrades of process.env.SKIP_RIVAL ? [] : ['lab', 'off']) {
   const did = s.players.filter((P) => P.research || (P.tech && Object.keys(P.tech).length));
   console.log(`  rival game, Upgrades ${upgrades}: ${(s.time / 60).toFixed(1)} min, ${labs} Labs, ${s.players.map((P) => `${P.style}: ${Object.keys(P.tech || {}).join('+') || '-'}${P.research ? ` (${P.research.key} under way)` : ''}`).join(', ')}`);
   if (upgrades === 'lab') check(labs > 0 && did.length > 0, 'with the Lab on the computer builds Labs and researches');
-  else check(labs === 0 && did.length === 0, 'with Upgrades off: no Lab and no research');
+  else if (upgrades === 'off') check(labs === 0 && did.length === 0, 'with Upgrades off: no Lab and no research');
+  else {
+    // (phase 4: on Full the computer also puts up a Refit Works and refits by its doctrine, AI_REFIT)
+    const works = s.buildings.filter((b) => !b.dead && b.type === 'works').length, fit = s.players.filter((P) => P.refit || (P.refits && Object.keys(P.refits).length));
+    console.log(`  rival game, Upgrades full: ${works} Refit Works, ${s.players.map((P) => `${P.style}: ${Object.entries(P.refits || {}).map(([k, n]) => k + ' ' + n).join('+') || '-'}${P.refit ? ` (${P.refit.key} under way)` : ''}`).join(', ')}`);
+    check(labs > 0 && did.length > 0 && works > 0 && fit.length > 0, 'with Upgrades on Full the computer researches, builds a Refit Works and refits');
+  }
 }
 console.log(fails ? 'research lockstep: FAILED' : 'research lockstep: OK');
 if (fails) process.exitCode = 1;

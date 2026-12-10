@@ -45,9 +45,14 @@ const game = new Function('sfx', source + `
     if (shapeId < 0) throw new Error('Unknown map ' + shape);
     if (!DIFFICULTY[difficulty] || !isDoctrine(doctrine)) throw new Error('Invalid scenario');
     newGame({ shape: shapeId, seed, size, rough, players: 2, humans: [], mode: 'versus', difficulty, style: doctrine,
-      nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture' });
+      nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture', upgrades: process.env.BENCH_UPGRADES || 'off' });
     S.watch = true;
     const ME = 0, RV = 1;
+    // BENCH_OPP=rival:DOCTRINE (Dec 10 2026, upgrades phase 4): colony 1 is no turtler but a second computer rival of that
+    // doctrine at the same level, the computer's own play unchanged (none of the turtler's rules below), so doctrines can
+    // be set against each other. BENCH_UPGRADES=off|lab|full: the Upgrades setting for both (Off, as Versus starts, by default).
+    const RIVAL_OPP = /^rival:/.test(process.env.BENCH_OPP || '') ? process.env.BENCH_OPP.slice(6) : null;
+    if (RIVAL_OPP && !isDoctrine(RIVAL_OPP)) throw new Error('Unknown doctrine ' + RIVAL_OPP);
     // The turtler: a Warden on a human's rules (the plain rate, the plain opening stock).
     const TURTLER = {
       from: 960, massFrom: 720, push: 28, ahead: 1.25, plus: 4, big: 40, late: 2400, lateN: 22, mass: 44, again: 0.9,
@@ -91,10 +96,12 @@ const game = new Function('sfx', source + `
         [15, 'bunker', 0, 2], [16, 'mortar', -3, -3], [18, 'disruptor', -1, 3], [19, 'repair', 1, -5], [20, 'turret', -4, 0], [22, 'minigun', 4, 0], [24, 'flak', -3, -5]],
     } } : null;
     const LINE = SEALED || (FORTRESS && FORTRESS.base);
+    const ups = [], upLog = (q, k) => { if (q === ME || q === RV) ups.push([Math.round(S.time / 6) / 10, q === RV ? 'R' : 'T', k]); };
     {
       const P = S.players[ME], L = getE(P.lander);
-      P.style = SEALED ? 'balanced' : 'turtle';
-      if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
+      P.style = RIVAL_OPP || (SEALED ? 'balanced' : 'turtle');
+      if (RIVAL_OPP) P.mult = DIFFICULTY[difficulty].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
+      else if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
       else P.mult = DIFFICULTY[difficulty].mult;
     }
     const r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
@@ -171,6 +178,9 @@ const game = new Function('sfx', source + `
     // the game takes another course from there, as two near-identical versions of the rival's code do.)
     if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
     // (The sharper Warlord's counters, aiSharp in js/ai.js, Dec 6 2026: the rival's alone.)
+    if (!RIVAL_OPP) {
+    // (BENCH_RIVAL_REFIT=0, Dec 10 2026: the rival (colony 2) never refits, its opponent still may: what its refits are worth)
+    if (process.env.BENCH_RIVAL_REFIT === '0' && typeof aiRefit === 'function') { const f = aiRefit; aiRefit = (p, ...a) => (p === RV ? undefined : f(p, ...a)); }
     if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
     // (The rival's traffic fixes, aiTraffic, Dec 10 2026: the rival's alone.)
     if (typeof aiTraffic === 'function') { const f = aiTraffic; aiTraffic = (p, me) => p !== ME && f(p, me); }
@@ -178,13 +188,15 @@ const game = new Function('sfx', source + `
     aiRaidScorch = (p) => (p === ME ? undefined : scorch(p));
     aiMarch = (...a) => (a[0] === ME ? false : march(...a));
     aiPush = (...a) => (a[0] === ME ? undefined : push(...a));
+    }
     placeSite = (owner, type, i, j, ...rest) => {
       const L = getE(S.players[owner].lander), F = getE(S.players[1 - owner].lander);
       // (its forward Outposts: the computer's march toward the rival, none past halfway)
-      if (owner === ME && type === 'outpost' && L && F && (LINE ? sealedAlong(i, j) > LINE.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
+      if (!RIVAL_OPP && owner === ME && type === 'outpost' && L && F && (LINE ? sealedAlong(i, j) > LINE.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
       const r = place(owner, type, i, j, ...rest), b = r && r.ok && r.building;
       if (b && owner === RV && BDEFS[type].mega) megas.set(b.id, { t: mins(), type, done: null, fell: null });
       if (b && owner === RV && BDEFS[type].station && !BDEFS[type].terminal) railSites.push(mins());
+      if (b && (type === 'lab' || type === 'works')) upLog(owner, 'site:' + type);
       return r;
     };
     // Lance shots (either side's): when, whose, and how many of the other side's buildings each took (and whether a Dome caught it).
@@ -195,6 +207,11 @@ const game = new Function('sfx', source + `
       if (q === ME || q === RV) lances.push([mins(), q === RV ? 'R' : 'T', n0 - playerBuildings(1 - q).length]);
       return r;
     };
+    // (Dec 10 2026, upgrades phase 4) Research and refits started, by colony: [minute, 'T' or 'R', key], and the Long Trains and yards ordered.
+    if (typeof startResearch === 'function') { const f = startResearch; startResearch = (q, k, ...a) => { const r = f(q, k, ...a); if (!r || r === true) upLog(q, 'lab:' + k); return r; }; }
+    if (typeof startRefit === 'function') { const f = startRefit; startRefit = (q, k) => { const r = f(q, k); if (!r) upLog(q, 'refit:' + k + (refitLv(q, k) + 1)); return r; }; }
+    if (typeof orderTrainLong === 'function') { const f = orderTrainLong; orderTrainLong = (q, u, dry) => { const r = f(q, u, dry); if (!r && !dry) upLog(q, 'long'); return r; }; }
+    if (typeof orderYard === 'function') { const f = orderYard; orderYard = (q, b) => { const r = f(q, b); if (!r) upLog(q, 'yard:' + b.type); return r; }; }
     // (Dec 10 2026) Missiles fired, by colony.
     const fired = [0, 0], fireM = fireMissileAt;
     fireMissileAt = (silo, ...rest) => { const r = fireM(silo, ...rest); if (r && (silo.owner === ME || silo.owner === RV)) fired[silo.owner]++; return r; };
@@ -333,7 +350,7 @@ const game = new Function('sfx', source + `
     const think = aiThink;
     aiThink = (p) => {
       thinking = p;
-      if (p === ME && !P0.out) turtler();
+      if (p === ME && !P0.out && !RIVAL_OPP) turtler();
       think(p);
       thinking = -1;
     };
@@ -533,7 +550,7 @@ const game = new Function('sfx', source + `
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null, took: lost[ME].length, missiles: fired[RV] },

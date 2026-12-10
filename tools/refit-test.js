@@ -50,11 +50,12 @@ for (const [upgrades, want] of [['full', true], ['lab', false], ['off', false]])
 }
 
 // A game with Upgrades on Full, eight minutes of computer play; then colony 0 is a person's, with goods to refit with.
+// (On Normal the rival puts up its own Works by then, phase 4: AI_REFIT. This game is on Easy, where it never refits.)
 const pre = device();
-pre.newGame({ seed: 5150, size: 2, difficulty: 'normal', autoplay: true, mode: 'versus', upgrades: 'full' });
+pre.newGame({ seed: 5150, size: 2, difficulty: 'easy', autoplay: true, mode: 'versus', upgrades: 'full' });
 step(pre, 480);
 check(pre.getS().winner < 0, 'the game is still on after eight minutes');
-check(!pre.getS().buildings.some((b) => b.type === 'works') && pre.getS().players.every((P) => !P.refit && !P.refits), 'no rival has built a Refit Works or refitted');
+check(!pre.getS().buildings.some((b) => b.type === 'works') && pre.getS().players.every((P) => !P.refit && !P.refits), 'no rival on Easy has built a Refit Works or refitted');
 const S = pre.getS(), P0 = S.players[0], L0 = pre.getE(P0.lander);
 for (const P of S.players.slice(0, 2)) { P.ai = false; delete P.triage; P.research = null; P.labNeed = null; }
 for (const P of S.players.slice(0, 2)) { const L = pre.getE(P.lander); for (const g of ['chip', 'crystal', 'alloy']) L.stock[g] = (L.stock[g] || 0) + 80; }

@@ -5171,7 +5171,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   can't be built (`bpAvail`, `worldBan`), unless it is already refitted or under way. **Marks**: `drawRefitMark` (js/render.js) draws a gold chevron for each
   tier (`refitTiers(u)`) by a robot (aircraft in the air layer) or a defence, from 14 px tiles up (ART_GUIDE "Refit
   marks"). `P.refit` and `P.refits` are hashed (`-73`) and checked by checkSave (a known kind, no tier past the
-  last); a save without them has none. The rival never builds it (refit choices are phase 4). Art: the Repair
+  last); a save without them has none. The rival builds and uses it too (below). Art: the Repair
   Station's bay (`works@0/1` in the manifest and `TOD_KEYS`) with `drawWorksMark` over it (ART_GUIDE Batch 52).
   **The Upgrades panel** (`Shift+I`, `openUpgrades`/`refreshUpgrades` in `js/ui.js`; **All upgrades** on a Lab's or a
   Works' panel): the Lab's research and progress, the Works' refits (orderable there), and how many Freight Trains
@@ -5181,10 +5181,28 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **The rival researches** with the Lab on (`AI_LAB`, `aiLabWant`, `aiResearch` in `js/ai.js`; not on Easy): from
   `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
   turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with
-  `AI_LAB.spare` besides). Short of Alloy or Chips it saves (`P.labNeed`): the Foundry rests (army ≥ `AI_LAB.army` and no more
-  than `AI_LAB.behind` behind its rival's), the Ammo Plant rests, the Chip Fab makes up to the cost, for `AI_LAB.rest` s;
+  `AI_LAB.spare` besides). Short of Alloy or Chips it saves (`P.labNeed`): the Foundry rests (army ≥ `AI_LAB.army` and
+  `AI_LAB.ahead` times its rival's: resting while merely level stalled its army), the Ammo Plant rests, the Chip Fab makes up to the cost, for `AI_LAB.rest` s;
   then `AI_LAB.wait` s before it tries again. Never while starved, short of Fuel, called home or under half its rival's
   army (`aiLabCalm`). `P.labT`, `P.labNeed` are hashed and checked. Test: `tools/research-lockstep-test.js`.
+  Its Lab (and Works) site goes up past the plan's cap on sites (`upCap` in `aiThink`: room for that one site alone; under
+  the cap it waited behind the colony's other sites to 10 to 12 minutes), is not cancelled as stuck for 7 minutes (as a
+  Silo's), and while it saves (`aiUpNeed`) no other site that costs Alloy or Chips goes up but its forts and defences
+  (`aiAffordable`), and its Foundry makes no Bulwarks, Torches or answers (`labRest`).
+  **The rival refits** on Full (`AI_REFIT`, `aiWorksWant`, `aiRefitPick`, `aiRefit`; not on Easy): from `AI_REFIT.from`
+  with a Foundry and Chip Fab built (an Architect once its Lab stands), one Works as a plan entry; then the next kind
+  `aiRefitPick` names, paid and saved for as research is (`P.refitNeed`; research and refits are saved for one at a
+  time, whichever came first). Only kinds it fields (`AI_REFIT.fields`, and `refitShown`), only while settled and with an
+  army of `AI_REFIT.army` and at least `AI_REFIT.even` of its rival's (`aiRefitCalm`). Counters first: against a Bulwark
+  clump (`aiBlob`) Arc Casters, then Railgunners; against a foe's Vulcan Bomber or Airfield its defences. Then its
+  doctrine's list (`AI_REFIT.order`; a kind listed n times is wanted up to Mk n+1): the Herald Warbots, the Salvager
+  Skirmishers, the Warden defences and Railgunners, the Architect Haulers, trucks, trains and Workers, the Steward army
+  and colony in turn. **Freight upgrades** (`AI_LOGI`, `aiFreightUps`, any Upgrades setting): once its railway runs and
+  from `AI_LOGI.from`, while `aiRefitCalm`, a container yard on each of its two stations, then a Long Train for each of its
+  trains that is not a Streamliner, one at a time, with the Crystal and Cement in hand (the yard takes the rest as it
+  comes). `P.refitT`, `P.refitNeed`, `P.logiT` are hashed (`-80`) and checked. Bench: `tools/warlord-bench.js` takes
+  `BENCH_UPGRADES=off|lab|full` and `BENCH_OPP=rival:DOCTRINE` (colony 1 a plain computer rival), and logs research,
+  refits, yards and Long Trains (`ups`).
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two

@@ -7,6 +7,71 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Upgrades, phase 4, Dec 10 2026 (the rival's research, refits and freight upgrades; bench results, calls made, open questions)
+
+Shipped: the rival builds a **Refit Works** on Full and refits by doctrine (`AI_REFIT`), takes **container yards** on its
+two rail stations and **Long Trains** where its railway runs (`AI_LOGI`, any Upgrades setting), and its Lab goes up
+sooner and its saving for research works. Bench: `tools/warlord-bench.js` takes `BENCH_UPGRADES` and `BENCH_OPP=rival:DOCTRINE`, and logs every research,
+refit, yard and Long Train (`ups`).
+- **Why research came late (phase 1's 15 to 20 minutes; up to 28 on Long haul):** the Lab site waited behind the plan's
+  cap on sites (it now gets a site of its own, `upCap`); a Lab site short of Alloy was cancelled as stuck after 2
+  minutes and placed again, over and over (now kept 7 minutes, as a Silo's); and while it "saved", its Foundry still
+  made Bulwarks, Torches and Arc Casters (the specialists' orders ignored the rest), so nothing was saved. The Lab is
+  now wanted from 6 minutes (was 8). **Now:** the Lab goes up at 6 to 13 minutes; the first research at about 14 to 20
+  in games where the rival gets ahead, the first refit at 18 to 30; in many games it is never far enough ahead and does
+  neither (by design: its army first). Research is about as early as before on the bench, not earlier: what was won by
+  the fixes went back to the stricter rest rule below.
+- **Call made: the Foundry rests for an upgrade only when well ahead** (army ≥ 8 and 1.25 × its rival's; was "no more
+  than 2 behind"). With the old gate (and the fixes above, so the rest really saved) the first Full bench round turned
+  won games into draws: the saving stalled its army while level (Standard 11 against the turtler, 38 robots at 10
+  minutes in Off, 20 in Full). While it rests, no site that costs Alloy goes up but forts and defences. Research and
+  refits are saved for one at a time.
+- **Tried, not shipped: research from what lies in storage** when it may not rest (Long-life Cells take no Alloy): the
+  first research came at 14 minutes instead of 15 to 46, but the turtler bench lost a game it had drawn (3 against 3.5).
+- **Call made: two Labs.** The rival builds one Lab and one Works; one it captures counts too (that is how a rival ended
+  up with two in phase 1: it took its rival's). The player may build a second, as the rules always said. No change.
+- **Call made: what the rival refits** (only kinds it fields: 4 Warbots, 2 of a specialist, 4 Haulers, 2 trucks, a train,
+  aircraft or ship, 3 defences; and `refitShown`): the Herald Warbots (to Mk III) then Skirmishers and Arc Casters; the
+  Salvager Skirmishers to Mk III; the Warden defences and Railgunners; the Architect Haulers, trucks, trains and Workers
+  (its Works only once its Lab stands); the Steward Warbots, Haulers, defences and so on in turn. Counters first: against
+  a Bulwark clump Arc Casters then Railgunners, against a foe's Vulcan Bomber or Airfield its defences. Never while
+  losing ground: settled, an army of 6 and at least ¾ of its rival's.
+- **Call made: freight.** Yards only on its rail stations (a yard saves a Freight Train seconds a run; on its trucks'
+  Depots half a second, not worth 3 Alloy), from 15 minutes; then Long Trains one at a time. Ships take no yard (yards
+  serve trucks and trains only); they get the Ships refit when an Architect fields them. Off games were unchanged by it
+  in the 4 run both ways (the same winner at the same minute).
+- **Bench** (Warlord, 75 minutes; R the rival under test, as colony 2, wins; d a draw at 75; T the opponent wins). The
+  turtler and the computer rival opposite are on the same AI code, so on Full they research and refit too, as a player
+  would. Seeds 3 and 11, Standard and Long haul (sealed and fortress: Long haul only):
+
+  | Opponent | Off | Full | Full, the rival not refitting | Full before (research only) | Minutes Off / Full |
+  |---|---|---|---|---|---|
+  | turtler | R R R d | R R R d | R d d d | R R R R | 47 / 50 |
+  | sealed | R d | R d | R R | R R | 59 / 48 |
+  | fortress | d d | R d | R R | R d | 75 / 55 |
+  | Herald vs a Steward rival | R R R R | R R R d | | | 31 / 46 |
+  | Salvager vs Steward (seed 3) | R R | R R | | | 29 / 29 |
+  | Warden vs Steward (seed 3) | R R | R R | | | 32 / 55 |
+  | Architect vs Steward (seed 3) | R R | R d | | | 28 / 46 |
+
+  **The ship rule:** the rival's refits, against the same Full game without them, score even (5 wins and 3 draws each
+  over the 8 turtler, sealed and fortress games): two of the turtler's draws turned to wins, two sealed and fortress
+  wins to draws. No draws added without wins, so they ship; with them off it would also be the one side not refitting.
+  **Off against Full:** 16 against 15.5 points over 18 paired games; Full adds draws against other rivals (the Herald on
+  Long haul 11, the Architect on Long haul 3: in both the Steward opposite researched and refitted first and held) and
+  games run longer, as the loser holds out longer. **Against Full as it was** (research only, the turtler not refitting):
+  7 wins and a draw then, 5 and 3 now; the turtler's own refits are most of that (without the rival's, 2 wins and 6
+  draws).
+- **Open: Versus on Full by default (phase 5).** Not on this evidence: about even with Off for the rival, but more draws
+  and longer games when both sides refit; 18 games can't tell a draw or two from noise. More games first, or look at the
+  draws (two colonies refitting their defences turns a lost game into a stand-off).
+- **Open: the Steward lost every one of the 15 doctrine games** as colony 1, Off and Full. Either it is the weakest
+  doctrine at Warlord or colony 1's side of these maps is worse; a Steward-against-Steward run would tell.
+- **Open: the Architect** rarely researches in a fight (its army is seldom 1.25 × its rival's). Let an economic doctrine
+  rest its Foundry when merely level? It would trade army for economy, its doctrine, but cost games.
+- No tier was clearly out of line (too few refits a game to tell); no costs or numbers changed.
+- (Bench note: one stray `pkill -f warlord-bench.js` here may have stopped another session's bench games once.)
+
 ## An Airship deploys a Mooring Mast, Dec 10 2026 (built as the owner asked: calls made, open questions)
 
 The owner: "Make it so an Airship can deploy a Mooring Mast, similar to how the Cargo Plane drops an Outpost." Built

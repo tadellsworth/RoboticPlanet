@@ -3172,7 +3172,7 @@ const UPGRADE_NAMES = { off: 'Off', lab: 'Lab only', full: 'Full' };
 const UPGRADE_INFO = {
   off: 'Upgrades: Off. No Research Lab: every colony plays with its robots and buildings as they come.',
   lab: 'Upgrades: Lab only. A Research Lab (Make tab) researches colony-wide upgrades: Cargo Racks, Turbo Motors, Power Tools and more. The computer rivals research too.',
-  full: 'Upgrades: Full. The Research Lab, and a Refit Works (Defend tab) that refits a kind at a time to Mk II and Mk III: the army (Warbots a Mk IV too), Workers, Haulers, trucks, trains, aircraft, ships and defences (Sentry Optics moves there). The computer rivals research but do not refit yet.',
+  full: 'Upgrades: Full. The Research Lab, and a Refit Works (Defend tab) that refits a kind at a time to Mk II and Mk III: the army (Warbots a Mk IV too), Workers, Haulers, trucks, trains, aircraft, ships and defences (Sentry Optics moves there). The computer rivals research and refit too.',
 };
 /** The Upgrades setting a game of this mode starts on unless picked otherwise. */
 function upgradesDefault(mode) { return mode === 'colony' ? 'lab' : 'off'; }

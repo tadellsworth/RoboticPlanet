@@ -28010,6 +28010,7 @@ function hashState() {
   for (const P of S.players) if (P.research) { int(-71); int(P.id); str(P.research.key); num(P.research.t); } // (research under way: startResearch, updateLab)
   for (const P of S.players) if (P.refit || P.refits) { int(-73); int(P.id); str(P.refit?.key); num(P.refit?.t); for (const k of REFIT_ORDER) int((P.refits && P.refits[k]) || 0); } // (the Refit Works: a refit under way and the tiers done)
   for (const P of S.players) if (P.labT) { int(-72); int(P.id); num(P.labT); str(P.labNeed?.k); num(P.labNeed?.t); } // (the rival's research: its next look, what it saves for: aiResearch)
+  for (const P of S.players) if (P.refitT || P.logiT) { int(-80); int(P.id); num(P.refitT); str(P.refitNeed?.k); num(P.refitNeed?.t); num(P.logiT); } // (the rival's refits and freight upgrades: aiRefit, aiFreightUps)
   // A rival's want of a Barracks (aiBarracks) and when it looks again.
   for (const P of S.players) if (P.breakout || P.sally || P.starved || P.restartT !== undefined) { int(P.id); int(P.starved || 0); int(P.breakout ? P.breakout.id : 0); num(P.breakout && P.breakout.until); int(P.sally ? P.sally.id : 0); num(P.sally && P.sally.until); num(P.restartT); } // (the relentless rival: aiBreakout, aiSally, aiRestart)
   for (const P of S.players) if (P.fuelShortAt !== undefined || P.fuelLeanAt !== undefined) { int(P.id); num(P.fuelShortAt ?? -1); num(P.fuelLeanAt ?? -1); num(P.fuelBackAt ?? -1); int(P.fuelShort ? 1 : 0); } // (a rival short of Fuel, and lean on it: AI_FUEL)
