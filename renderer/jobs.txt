@@ -43,6 +43,8 @@ art/buildings/ramp@0.png	main	ramp:#ffd36b:#38d4ff:ramp@0	compose.py
 art/buildings/ramp@1.png	main	ramp:#ffd36b:#ff5a6e:ramp@1	compose.py
 art/buildings/repair-bay@0.png	main	repairbay:#ff9a3c:#38d4ff:repair-bay@0	compose.py
 art/buildings/repair-bay@1.png	main	repairbay:#ff9a3c:#ff5a6e:repair-bay@1	compose.py
+art/buildings/refit-works@0.png	main	works:#ffb02e:#38d4ff:refit-works@0	compose.py
+art/buildings/refit-works@1.png	main	works:#ffb02e:#ff5a6e:refit-works@1	compose.py
 art/buildings/nuclear-reactor@0.png	main	nreactor:#9dff3a:#38d4ff:nuclear-reactor@0	compose.py
 art/buildings/nuclear-reactor@1.png	main	nreactor:#9dff3a:#ff5a6e:nuclear-reactor@1	compose.py
 art/buildings/lab@0.png	main	lab:#b98cff:#38d4ff:lab@0	compose.py
@@ -178,6 +180,8 @@ art/tod/morning/buildings/ramp@0.png	main	ramp:#ffd36b:#38d4ff:ramp@0:tod=mornin
 art/tod/morning/buildings/ramp@1.png	main	ramp:#ffd36b:#ff5a6e:ramp@1:tod=morning	compose.py
 art/tod/morning/buildings/repair-bay@0.png	main	repairbay:#ff9a3c:#38d4ff:repair-bay@0:tod=morning	compose.py
 art/tod/morning/buildings/repair-bay@1.png	main	repairbay:#ff9a3c:#ff5a6e:repair-bay@1:tod=morning	compose.py
+art/tod/morning/buildings/refit-works@0.png	main	works:#ffb02e:#38d4ff:refit-works@0:tod=morning	compose.py
+art/tod/morning/buildings/refit-works@1.png	main	works:#ffb02e:#ff5a6e:refit-works@1:tod=morning	compose.py
 art/tod/morning/buildings/nuclear-reactor@0.png	main	nreactor:#9dff3a:#38d4ff:nuclear-reactor@0:tod=morning	compose.py
 art/tod/morning/buildings/nuclear-reactor@1.png	main	nreactor:#9dff3a:#ff5a6e:nuclear-reactor@1:tod=morning	compose.py
 art/tod/morning/buildings/lab@0.png	main	lab:#b98cff:#38d4ff:lab@0:tod=morning	compose.py
@@ -329,6 +333,8 @@ art/tod/evening/buildings/ramp@0.png	main	ramp:#ffd36b:#38d4ff:ramp@0:tod=evenin
 art/tod/evening/buildings/ramp@1.png	main	ramp:#ffd36b:#ff5a6e:ramp@1:tod=evening	compose.py
 art/tod/evening/buildings/repair-bay@0.png	main	repairbay:#ff9a3c:#38d4ff:repair-bay@0:tod=evening	compose.py
 art/tod/evening/buildings/repair-bay@1.png	main	repairbay:#ff9a3c:#ff5a6e:repair-bay@1:tod=evening	compose.py
+art/tod/evening/buildings/refit-works@0.png	main	works:#ffb02e:#38d4ff:refit-works@0:tod=evening	compose.py
+art/tod/evening/buildings/refit-works@1.png	main	works:#ffb02e:#ff5a6e:refit-works@1:tod=evening	compose.py
 art/tod/evening/buildings/nuclear-reactor@0.png	main	nreactor:#9dff3a:#38d4ff:nuclear-reactor@0:tod=evening	compose.py
 art/tod/evening/buildings/nuclear-reactor@1.png	main	nreactor:#9dff3a:#ff5a6e:nuclear-reactor@1:tod=evening	compose.py
 art/tod/evening/buildings/lab@0.png	main	lab:#b98cff:#38d4ff:lab@0:tod=evening	compose.py
@@ -480,6 +486,8 @@ art/tod/night/buildings/ramp@0.png	main	ramp:#ffd36b:#38d4ff:ramp@0:tod=night	co
 art/tod/night/buildings/ramp@1.png	main	ramp:#ffd36b:#ff5a6e:ramp@1:tod=night	compose.py
 art/tod/night/buildings/repair-bay@0.png	main	repairbay:#ff9a3c:#38d4ff:repair-bay@0:tod=night	compose.py
 art/tod/night/buildings/repair-bay@1.png	main	repairbay:#ff9a3c:#ff5a6e:repair-bay@1:tod=night	compose.py
+art/tod/night/buildings/refit-works@0.png	main	works:#ffb02e:#38d4ff:refit-works@0:tod=night	compose.py
+art/tod/night/buildings/refit-works@1.png	main	works:#ffb02e:#ff5a6e:refit-works@1:tod=night	compose.py
 art/tod/night/buildings/nuclear-reactor@0.png	main	nreactor:#9dff3a:#38d4ff:nuclear-reactor@0:tod=night	compose.py
 art/tod/night/buildings/nuclear-reactor@1.png	main	nreactor:#9dff3a:#ff5a6e:nuclear-reactor@1:tod=night	compose.py
 art/tod/night/buildings/lab@0.png	main	lab:#b98cff:#38d4ff:lab@0:tod=night	compose.py

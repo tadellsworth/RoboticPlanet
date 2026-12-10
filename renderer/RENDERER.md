@@ -25,7 +25,7 @@ This folder is the complete setup behind the Terrafall art. It covers every 3D s
 
 | Group | Scenes |
 |---|---|
-| Production buildings | smelter, harvester, quarry, mine, tap, fab, foundry, depot, grower, site, charger, biofarm, oilpump, refinery, cement, asphalt, roadworks, ramp, repairbay, lab, generator |
+| Production buildings | smelter, harvester, quarry, mine, tap, fab, foundry, depot, grower, site, charger, biofarm, oilpump, refinery, cement, asphalt, roadworks, ramp, repairbay, works (the Refit Works, ART_GUIDE Batch 52), lab, generator |
 | Military and nuclear | silo, missilefactory, ammoplant (the shared `missile.js`), nreactor, nsilo (the shared `nuke.js`), nukeblast |
 | Command Base and outposts | hq (the Command Base, shipped as `lander@T`), outpost. `commandbase.js` is the older compound version, kept for reference and not shipped. |
 | Defences | pulseturret (base, heads, charge mask), bunker, disruptor, mortar (`milkit.js` holds sandbags and frames) |
