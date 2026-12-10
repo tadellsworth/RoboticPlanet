@@ -4135,7 +4135,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `terrafall.watch`; what an older one lacks comes as Observer mode always had it): `n` colonies (2, or the map type's
   `minPlayers` to `maxPlayers`; Random: as asked), `teams` (2 vs 2 with four, Capture only: `watchTeams`), `victory`
   (Capture, Domination, Uplinks; no Uplinks in the Hollow: `watchVictory`), `diff` (Normal by default; `humans: []`
-  gives every colony, player 0 too, the level's head start and pace: `WATCH_DIFF_INFO`), `docs` (each colony's doctrine
+  gives every colony, player 0 too, the level's head start and pace, and its building sites at a time (until Dec 10 2026
+  player 0 was held to 2): `WATCH_DIFF_INFO`), `docs` (each colony's doctrine
   or Random: one no other colony has), `shape`/`shapeRnd`, `biome`/`biomeRnd` (Random by default; with the Murmur on, a
   random biome is never Argos, `watchBiome`), `size`, `rough`, `rich`, `seed` (a saved planet picked from Custom Game's
   saved planets, or null: a new planet each game; changing the map's settings drops it), `nuke` (on), `events` (off, as
@@ -5189,7 +5190,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
   turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with
   `AI_LAB.spare` besides). Short of Alloy or Chips it saves (`P.labNeed`): the Foundry rests (army ≥ `AI_LAB.army` and
-  `AI_LAB.ahead` times its rival's: resting while merely level stalled its army), the Ammo Plant rests, the Chip Fab makes up to the cost, for `AI_LAB.rest` s;
+  `AI_LAB.ahead` times its rival's: resting while merely level stalled its army; the Architect's `AI_LAB.aheadBy`, 1, merely level), the Ammo Plant rests, the Chip Fab makes up to the cost, for `AI_LAB.rest` s;
   then `AI_LAB.wait` s before it tries again. Never while starved, short of Fuel, called home or under half its rival's
   army (`aiLabCalm`). `P.labT`, `P.labNeed` are hashed and checked. Test: `tools/research-lockstep-test.js`.
   Its Lab (and Works) site goes up past the plan's cap on sites (`upCap` in `aiThink`: room for that one site alone; under
