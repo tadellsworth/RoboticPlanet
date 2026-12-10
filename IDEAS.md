@@ -7,6 +7,49 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The rival's carrying, Dec 10 2026 (three of the owner's ideas tried, none shipped)
+
+The follow-up to the Alloy and Chips job below (the Warlord's chain is carrying-limited: Smelters at work ~20%, Chip
+Fabs ~10%, Mines and Taps "Storage full" 35 to 40%, every carrier busy at the 90-bot limit). The owner's three ideas,
+in order, each against main on the same 18 games (12 Long haul, 6 Standard, seeds a) with the ledger on
+(`BENCH_DIAG=1`); score = rival wins + half the draws. Ledger columns are the rival's shares of 10-second looks over
+the whole game, averaged over the 18.
+
+| Rival (Warlord) | R / T / cap | score | goods by 20 / 40 | Foundry at work / Alloy / Chips to 30 | Smelter at work / waiting Ore | Fab at work / waiting Crystal | Taps full | carriers on Outposts |
+|---|---|---|---|---|---|---|---|---|
+| main | 11 / 5 / 2 | 12 | 1582 / 2320 | 30.8 / 22 / 25% | 19.3 / 47.5% | 9.8 / 27.9% | 40.8% | 10.1% |
+| 1, land waits while the Foundry starves | 9 / 8 / 1 | 9.5 | 1535 / 2195 | 30.7 / 22 / 24% | 20.7 / 46.2% | 11.5 / 27.9% | 34.9% | 9.3% |
+| 2, Mines and Taps by the far Rail Station | 10 / 5 / 3 | 11.5 | 1575 / 2307 | 30.6 / 23 / 26% | 19.4 / 48.1% | 9.9 / 27.7% | 39.8% | 10.0% |
+| 3, Crystal and Chips by trade, the Terminal first | 9 / 5 / 4 | 11 | 1584 / 2327 | 31.6 / 22 / 23% | 17.7 / 50.7% | 8.9 / 24.3% | 39.9% | 10.6% |
+
+- *1, fewer Outposts while the Foundry starves* (`rival-experiments/alloy-fewer-outposts`): the share of the last 2 to 4
+  minutes its Foundry waited for Alloy or Chips (two buckets of looks, whole counts: lockstep-safe); at 40% or more no
+  expansion Outpost (the P.short one, and the plan's) but where it takes Ore or Crystal (3+ deposits within 5 tiles)
+  within 22 tiles of a Smelter or Fab, and Mines and Taps scored by their distance to the nearest Smelter or Fab (6
+  tiles better touching one: a feed link). It holds most of the game (the Foundry waits ~47% of the time on main).
+  The chain moved a little (Smelters +1.4, Fabs +1.7 points at work, Taps 6 points less full) but the Outposts' share of
+  carrying only fell 10.1 → 9.3% and the Foundry not at all; less land cost goods (-47 by 20, -125 by 40), the army at
+  30 fell 4, and it lost 2 wins more than main. The land was worth more than the carrying it saved.
+- *2, more per trip* (`rival-experiments/alloy-rail-fields`): Road Trains only run storage to storage (a far Depot), which
+  the Dec 10 field-Depot try already showed doesn't help (the Haulers, not the distance, are short), so the existing
+  Long haul rail: Mines and Taps touching its far Rail Station (its conveyor takes their goods to the trains, no
+  Hauler), the line's far end leaning to Ore and Crystal, and once the line is laid one placed there (3+ deposits in
+  reach, up to 2). It seldom fires (the far end is at an Outpost or Depot cluster with little Ore or Crystal touching
+  it, and the line is laid from ~15 minutes): 16 of 18 games played the same to the second, Long haul 7 won 14 minutes
+  sooner, Long haul 25 a win → draw. The ledger didn't move. A real change here would put the far station by a field
+  on purpose (or a Smelter/Fab at the home station), a bigger change for a line that stands in 8 of 12 Long haul games.
+- *3, Crystal and Chips by trade earlier* (`rival-experiments/alloy-chip-trade`): with its Foundry waiting for Chips 30%
+  of the last 2 to 4 minutes, the Trade Terminal goes first (from 8 minutes, `aiTermExposed` kept) and its route buys as
+  when Crystal runs low (Crystal, then Chips). The Foundry waited for Chips 2 points less but its Smelters 3 points
+  more for Ore (the route sends what it makes), 2 wins became draws, Long haul 29 lost: score 11. Adds draws without wins.
+
+**The call made: nothing shipped.** Three tries on the chain itself (above and below) and three on the carrying here
+have each moved the ledger by a point or two and the score down: the Warlord's economy is in a balance where the land,
+the Alloy and the carriers all trade off at the bot limit. (The owner's Long haul game of Dec 10, 104 minutes: the
+Warlord matched the player's goods to 25 minutes, then fell behind as its army, 41 to 26 at its peak, never converted
+and it lost 84 buildings, ending with 12 Outposts, 1 Smelter and 1 Mine: what loses it there is the war after 25
+minutes, more than the carrying before it.)
+
 ## The rival's Alloy and Chips, Dec 10 2026 (the ledger shipped; three supply changes tried, not shipped)
 
 The owner's ask: make the Warlord's Alloy and Chips supply better (its Foundry waits on them, not on Haulers; on their
