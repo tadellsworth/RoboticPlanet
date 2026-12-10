@@ -27,6 +27,14 @@ how goods move.
   with three. With four players (Crossroads, Four Isles, Twin Valleys, Standard and the other maps that take four), **Teams: 2 vs 2** puts the two western colonies
   against the two eastern ones; on **Long Haul 2v2** (made for it: picking it turns Teams on) the two southern colonies
   against the two northern ones (see Multiplayer).
+  **Long haul 1 vs 2** (`v12` on Long haul, `vs12Map`): Long haul with three players (the Players choice reads **1 vs 2**)
+  keeps the 1 vs 1 planet's size (Large: 38×120; Immense or Planetary: 63×200) and your landing site alone at the south
+  end; `generateMap` lays it out as for two, then splits the far end (a shift of the far colony's ground left for the
+  west half and right for the east, tapering off down the map), so both rivals get the far colony's full landing zone
+  and fields, side by side (on planets too narrow for 26 tiles between them, or a fifth of the length, the east one lands further down). `S.teams` [0, 1, 1]:
+  the two rivals are allies (the ally AI, a shared win, down-not-out); any Victory (Domination and Uplinks stay each
+  colony's own). In multiplayer seat 0 is the solo side. A handicap challenge, not balanced; Random never picks it.
+  Test: `node tools/long-haul-1v2-test.js`.
 - **Colony:** no rival. Settle the planet at your own pace, with colonization milestones and an optional ladder of
   **Colony goals** (see Colony goals, Records and achievements below). Free play has the full
   building roster, missiles and nuclear silos included, to experiment with, plus the **Research Lab**.

@@ -652,6 +652,8 @@ function menuPlayers() {
 }
 /** A team game: four colonies, two against two (the Teams choice, with four players)? */
 function menuTeams() { return UI.menu.mode === 'versus' && !!UI.menu.teams && menuPlayers() === 4; }
+/** Long haul 1 vs 2 (Versus, three players on a map type with v12: see vs12Map)? */
+function menuVs12() { return UI.menu.mode === 'versus' && !UI.menu.shapeRnd && menuPlayers() === 3 && !!SHAPE_PRESETS[UI.menu.shape || 0].v12; }
 /** Is this a free-for-all (Versus, three or four players)? */
 function menuThree() { return menuPlayers() > 2; }
 /** The Crossroads map type (four quarters: three or four players get one corner quarter each). */
@@ -669,6 +671,7 @@ function modeInfo(mode, n, teams) {
       : 'Colony: no rival. Settle the planet at your own pace: build, research and spread across the planet.')
     : n === 4 && teams ? (haul ? `Teams · 2 vs 2 on ${SH.name}: you and your red ally land side by side at the south end, green and purple at the far north end. Take both of their Command Bases to win.`
       : `Teams · 2 vs 2${m.shapeRnd ? '' : ' on ' + SH.name}: you and the red colony beside you against green and purple. Take both of their Command Bases to win.`)
+    : n === 3 && !m.shapeRnd && SH.v12 ? `1 vs 2 on ${SH.name}: you land alone at the south end; red and green, a team, land side by side at the far north end. A handicap challenge: take both of their Command Bases (or win by your Victory) before they take yours.`
     : n === 4 && haul ? `Free-for-all · 4 players on ${SH.name}: you and red side by side at the south end, green and purple at the far north end. ${win}`
     : n >= 3 && dam ? `Free-for-all · ${n} players: you and ${n === 4 ? 'three rival colonies (red, green and purple)' : 'two rival colonies'} round the high ground of ${SH.name}, each valley under its own reservoir and dam. ${win}`
     : n === 4 && town ? `Free-for-all · 4 players: you and three rival colonies (red, green and purple) on ${where}, one on each side of the town, each with an old avenue running into it. ${win}`
@@ -694,7 +697,7 @@ function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? '
 function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const otherBiome = chosenSecondBiome(m, menuSize());
-  const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
+  const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}`);
   if (!colony && !menuTeams() && m.victory && m.victory !== 'capture') main.push(VICTORY[m.victory].name);
   if (menuUpWin()) main.push('Great Uplink win');
@@ -1153,7 +1156,7 @@ function syncMenu() {
     const v = +btn.dataset.v;
     mark(btn, v === menuPlayers());
     if (!btn.dataset.lbl) btn.dataset.lbl = btn.textContent;
-    btn.textContent = mps ? String(v) : btn.dataset.lbl; // (multiplayer: how many colonies, people and computers together)
+    btn.textContent = mps ? (v === 3 && !m.shapeRnd && SH.v12 ? '3 (1 vs 2)' : String(v)) : v === 3 && !m.shapeRnd && SH.v12 ? '1 vs 2' : btn.dataset.lbl; // (Long haul with three: 1 vs 2) // (multiplayer: how many colonies, people and computers together)
     btn.disabled = v > room || (!m.shapeRnd && (v < minPlayers(shape) || !playersFit(shape, v)));
     btn.dataset.info = v === 2 ? '2 players: you and one rival colony, landing at the far end of the planet.'
       : !m.shapeRnd && v === 3 && !playersFit(shape, 3) ? `${SH.name} takes two or four colonies, not three (for now).`
@@ -1529,7 +1532,7 @@ function openPicker(kind, ctx = menuPickCtx()) {
     for (const g of groups.concat(other)) {
       if (!g.list.length) continue;
       h += `<section class="pgroup" aria-label="${g.name}"><h3>${g.name}</h3><div class="pgrid">` + g.list.map((i) => {
-        const P = SHAPE_PRESETS[i], badges = (P.evenOnly ? '<span class="badge ffa">2 or 4 players</span>' : maxPlayers(i) > 2 ? `<span class="badge ffa">${minPlayers(i) === maxPlayers(i) ? maxPlayers(i) : `${Math.max(3, minPlayers(i))}–${maxPlayers(i)}`.replace('3–3', '3')} players${minPlayers(i) > 2 ? ' only' : ''}</span>` : '') + (P.naval && !P.river ? '<span class="badge naval">Naval</span>' : '');
+        const P = SHAPE_PRESETS[i], badges = (P.evenOnly ? '<span class="badge ffa">2 or 4 players</span>' : P.v12 ? '<span class="badge ffa">1 vs 2 with 3</span>' : maxPlayers(i) > 2 ? `<span class="badge ffa">${minPlayers(i) === maxPlayers(i) ? maxPlayers(i) : `${Math.max(3, minPlayers(i))}–${maxPlayers(i)}`.replace('3–3', '3')} players${minPlayers(i) > 2 ? ' only' : ''}</span>` : '') + (P.naval && !P.river ? '<span class="badge naval">Naval</span>' : '');
         return card(i, !m.shapeRnd && i === (m.shape || 0), text(P.name, badges, P.blurb || ''), '', P.blurb);
       }).join('') + '</div></section>';
     }
@@ -1618,7 +1621,7 @@ function pickerKey(e) {
 
 /** A map type at random with room for `want` players (Random, in Custom Game and Observer mode). */
 function randomShape(want) {
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && playersFit(i, want));
+  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && playersFit(i, want) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {

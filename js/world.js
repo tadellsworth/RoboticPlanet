@@ -58,8 +58,10 @@ function generateMap(seed, W, H, cfg) {
   // and turned a quarter at a time onto the other three, tile for tile, so every quarter is the same.
   // Long Haul 2v2 (h4): a tall map, two bases side by side at each end. The bottom-left quarter is generated and
   // mirrored left to right and end to end (so its top-right twin is the half turn), tile for tile: every colony the same.
-  const quad = quadMap(cfg), h4 = haul4Map(cfg);
-  const np = quad || h4 ? 4 : cfg.players === 3 ? 3 : 2;
+  // Long haul 1 vs 2 (v12): laid out as for two, then the far end split in two (see split12 below).
+  const quad = quadMap(cfg), h4 = haul4Map(cfg), v12 = vs12Map(cfg);
+  const np = quad || h4 ? 4 : cfg.players === 3 && !v12 ? 3 : 2;
+  let sheared = false; // (Long haul 1 vs 2, once the far end is split: no twins any more)
   const hw = W / 2; // (quad: W === H, even; h4: W even)
   const lr = (t) => { const i = t % W; return t - i + (W - 1 - i); }; // h4: mirrored left to right
   const tb = (t) => { const i = t % W, j = (t / W) | 0; return (H - 1 - j) * W + i; }; // ...and end to end
@@ -69,7 +71,7 @@ function generateMap(seed, W, H, cfg) {
   // The tile with its twins (the same spot on every other side of the map).
   // (Twin Valleys: four corner quarters, but split west from east by a spine, so only the half turn holds.)
   // (Long Haul 2v2: in player order, SW, SE, NE, NW.)
-  const orbit = (t) => h4 ? [t, lr(t), mir(t), tb(t)] : np === 2 || SH.twin ? [t, mir(t)] : quad ? [t, r4(t), r4(r4(t)), r4(r4(r4(t)))] : [t];
+  const orbit = (t) => sheared ? [t] : h4 ? [t, lr(t), mir(t), tb(t)] : np === 2 || SH.twin ? [t, mir(t)] : quad ? [t, r4(t), r4(r4(t)), r4(r4(r4(t)))] : [t];
   const ccx = (W - 1) / 2, ccy = (H - 1) / 2, discR = Math.min(W, H) / 2 - 0.5, SEC = (2 * Math.PI) / 3;
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const rot = (x, y, k) => { const a = k * SEC, c = dcos(a), sn = dsin(a), dx = x - ccx, dy = y - ccy; return [ccx + dx * c - dy * sn, ccy + dx * sn + dy * c]; };
@@ -1432,6 +1434,34 @@ function generateMap(seed, W, H, cfg) {
       stamp(x - 1, pj + up * 3, 1.4, R_ORE, 0.85);
       stamp(x - 1, pj - up * 3, 1.3, R_CRYSTAL, 0.85);
       stamp(x - 4, pj, 1.0, R_OIL, 0.9);
+    }
+  }
+
+  // Long haul 1 vs 2: the far end is split in two, a colony on each side of it: the left half of the far end takes the
+  // ground round the far landing site shifted left, the right half takes it shifted right, so each rival has the far
+  // colony's whole landing zone, starter fields and fields beyond. Below that the shift tapers off, row by row, to none
+  // (the map's width and the near end as in 1 vs 1). On a planet too narrow for the two side by side (under 26
+  // tiles apart, or a fifth of the planet's length), the right-hand one lands further down the map, that far from the
+  // other. The levels and ramps are laid after this, the land joined up first if the seam cut a colony off.
+  if (v12) {
+    const fx = W - 1 - bx, fy = H - 1 - by, lx = Math.round(W * 0.25), rx = W - 1 - lx, gap = rx - lx;
+    const apart = Math.min(26, H * 0.2), dy = gap >= apart ? 0 : Math.round(Math.sqrt(apart * apart - gap * gap));
+    const y0 = fy + dy + 14, y1 = y0 + 16, mid = Math.ceil(W / 2);
+    const arrs = [terrain, res, elev, fert, minE, ramp, fordA], snap = arrs.map((a) => a.slice());
+    for (let j = 0; j < y1; j++) {
+      const f = j <= y0 ? 1 : (y1 - j) / (y1 - y0);
+      for (let i = 0; i < W; i++) {
+        const right = i >= mid, si = clamp(right ? i - Math.round((rx - fx) * f) : i + Math.round((fx - lx) * f), 0, W - 1);
+        const sj = clamp(right ? j - Math.round(dy * f) : j, 0, H - 1), s0 = id(si, sj), t = id(i, j);
+        for (let k = 0; k < arrs.length; k++) arrs[k][t] = snap[k][s0];
+      }
+    }
+    bases[1] = { x: lx, y: fy }; bases.push({ x: rx, y: fy + dy });
+    sheared = true;
+    if (!SH.islands) for (const b of bases.slice(1)) {
+      if (reachable(false)[id(b.x, b.y)]) continue;
+      const seen = reachable(false);
+      for (let j = b.y; j < H && !seen[id(b.x, j)]; j++) for (let i = b.x - 1; i <= b.x + 1; i++) if (terrain[id(i, j)] !== T_GROUND) { terrain[id(i, j)] = T_GROUND; res[id(i, j)] = R_NONE; }
     }
   }
 
@@ -3733,6 +3763,12 @@ function quadShape(sh, n) { return !!(sh && (sh.cross || sh.quad4 || ((sh.city |
  */
 function haul4Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && st.players >= 3 && !!sh.haul4; }
 
+/**
+ * Is this Long haul 1 vs 2 (SHAPE_PRESETS v12): three colonies on the long, narrow planet of the 1 vs 1 game, at its
+ * size, you alone at the south end and the two others, a team, side by side at the far end?
+ */
+function vs12Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && st.players === 3 && !!sh.v12; }
+
 /** Map width and height for these settings (size and shape); the height stays even so the map mirrors cleanly. */
 function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
@@ -3748,7 +3784,7 @@ function mapDims0(st) {
   // Long Haul 2v2: its own proportions, the width even too (it is mirrored left to right).
   if (haul4Map(st)) return { W: 2 * Math.round((sz.w * sh.w) / 2), H: 2 * Math.round((sz.h * sh.h) / 2) };
   // Three players: a square map (the planet is the circle inside it), 40% more ground.
-  if (st.players === 3) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.4) / 2); return { W: side, H: side }; }
+  if (st.players === 3 && !vs12Map(st)) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.4) / 2); return { W: side, H: side }; }
   const W = Math.round(sz.w * sh.w), H = 2 * Math.round((sz.h * sh.h) / 2);
   // Long and naval layouts preserve their proportions inside the Standard Planetary tile budget.
   if (size === PLANETARY_SIZE && W * H > sz.w * sz.h) {
@@ -3965,6 +4001,8 @@ function newGame(opts) {
   // Teams: four colonies, two against two, side by side (Crossroads: the two on the left against the two on the right).
   // A team game is won by taking the other team's Command Bases (no Domination or Uplinks).
   if (opts.teams && mode === 'versus' && S.players.length === 4) { S.teams = [0, 0, 1, 1]; S.victory = 'capture'; }
+  // Long haul 1 vs 2: the two at the far end are a team (any Victory: Domination and Uplinks are each colony's own).
+  if (mode === 'versus' && vs12Map(settings)) S.teams = [0, 1, 1];
   if (m.spare) S.spare = { x: m.spare.x, y: m.spare.y }; // Crossroads for three: the free quarter's corner
   // The Hollow: its breaches, floating Crystal masses, the Murmur's nest sites and the pillars (see hollowMap).
   // Hollowgate: the cave mask (S.cave) and where its seats, entrances and the Murmur's nest sites are (see cavesMap).
@@ -3984,7 +4022,7 @@ function newGame(opts) {
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
-  if (mode === 'versus' && !opts.mission && !opts.layout && !S.teams && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
+  if (mode === 'versus' && !opts.mission && !opts.layout && (!S.teams || vs12Map(settings)) && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
   if (S.victory === 'uplinks' && (m.hollow || m.caves || m.vfleet)) delete S.victory; // (no Uplinks in the Hollow, which the Pathfinder never mapped, nor on The Void Fleet, won by Capture or by the Flagship: Capture)
   // The Murmur (see MURMUR and WILD): opts.murmur ('off', 'quiet' or 'active'); unset, the map type's own (SHAPE_PRESETS
   // murmur: the Hollow, their lair, has them Active) except on a hand-made map (a mission's: it switches them on in its

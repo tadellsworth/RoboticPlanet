@@ -87,7 +87,7 @@ function simStep(dt) {
   let thought = false;
   for (let k = 0; k < S.players.length; k++) {
     const seat = (firstAI + k) & 3;
-    const P = S.players[S.teams && k < 4 ? (seat >> 1) + 2 * (seat & 1) : k];
+    const P = S.players[S.teams && nColonies() === 4 && k < 4 ? (seat >> 1) + 2 * (seat & 1) : k];
     if (!P.ai || P.out || P.absent) continue;
     P.aiT -= dt;
     if (P.aiT > 0) continue;
@@ -16806,7 +16806,7 @@ function endEvent(E) {
  * is tile (i, j) on player 0's share (half the planet with two players, a third with three, a quarter on Crossroads and
  * the four-colony maps; all of it in Colony), and `copies(x, y)`, the same spot on every colony's share, (x, y) first
  * (mirrored with two players, turned with three, a quarter at a time on Crossroads for three or four, mirrored both
- * ways on Long Haul 2v2). Copies can fall off the map (a turn on a map that isn't square): callers check.
+ * ways on Long Haul 2v2; on Long haul 1 vs 2, turned half round about each rival's landing site, kept on the map). Copies can fall off the map (a turn on a map that isn't square): callers check.
  */
 function fairShare() {
   const W = S.W, H = S.H, np = nColonies(), alone = S.mode === 'colony';
@@ -16814,10 +16814,12 @@ function fairShare() {
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const quad = !alone && quadMap(S.settings); // (four quarters: each spot is turned onto the other three)
   const h4 = !alone && haul4Map(S.settings); // (Long Haul 2v2: each spot mirrored onto the other three)
-  const mine = (i, j) => alone || (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 ? j >= H / 2 : sector(i, j) === 0);
+  const L0 = getE(S.players[0].lander), v12 = !alone && vs12Map(S.settings) && L0 ? [1, 2].map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
+  const mine = (i, j) => alone || (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0);
   const copies = (x, y) => {
     const spots = [[x, y]];
-    if (h4) spots.push([W - 1 - x, y], [W - 1 - x, H - 1 - y], [x, H - 1 - y]);
+    if (v12) for (const L of v12) spots.push([clamp(L.x + L0.x - x, 0, W - 1), clamp(L.y + L0.y - y, 0, H - 1)]); // (Long haul 1 vs 2: turned half round about each rival's base)
+    else if (h4) spots.push([W - 1 - x, y], [W - 1 - x, H - 1 - y], [x, H - 1 - y]);
     else if (quad) for (let r = 1, a = x, b = y; r < 4; r++) { [a, b] = [W - 1 - b, a]; spots.push([a, b]); }
     else if (!alone && np === 2) spots.push([W - 1 - x, H - 1 - y]);
     else if (!alone && np === 3) for (let r = 1; r < 3; r++) {

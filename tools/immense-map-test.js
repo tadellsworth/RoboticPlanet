@@ -27,7 +27,7 @@ const result = host(`
           assert.ok(S.W / huge.W >= 1.37 && S.W / huge.W <= 1.44, label + ' width');
           assert.ok(S.H / huge.H >= 1.37 && S.H / huge.H <= 1.44, label + ' height');
           assert.equal(S.settings.players, players, label);
-          assert.equal(!!S.teams, teams, label);
+          assert.equal(!!S.teams, teams || vs12Map(S.settings), label); // (Long haul with three: 1 vs 2, a team at the far end)
           const starts = S.players.filter((p) => !p.absent && !isWild(p.id)).map((p) => getE(p.lander));
           assert.equal(new Set(starts.map((b) => tIdx(b.x, b.y))).size, players, label);
           // Hollowgate (S.caves) seats one kind of colony inside the caves, the other on the surface, apart by design (CAVES in

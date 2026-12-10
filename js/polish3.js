@@ -40,7 +40,7 @@ function dailySetup(date) {
   const r = (k, n) => dailyHash(date + '|' + k) % n;
   const shapes = dailyShapes(), shape = shapes[r('shape', shapes.length)], sh = SHAPE_PRESETS[shape];
   const lo = minPlayers(shape), hi = maxPlayers(shape);
-  const players = lo >= 3 ? lo : hi >= 3 && r('ffa', 3) === 0 ? 3 : 2;
+  const players = lo >= 3 ? lo : hi >= 3 && !sh.v12 && r('ffa', 3) === 0 ? 3 : 2;
   // (each rival a different doctrine: the doctrines in an order from the date)
   const styles = PERSONALITY_ORDER.slice().sort((x, y) => dailyHash(date + '|doc|' + x) - dailyHash(date + '|doc|' + y)).slice(0, 3);
   return {
