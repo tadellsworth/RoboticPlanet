@@ -3410,7 +3410,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
     padding: calc(var(--safe-t) + max(40dvh, 300px)) 0 calc(var(--safe-b) + 16px); }
   #screen-menu .m-home { position: static; width: auto; margin: 0 20px; flex: none; }
   #screen-menu .m-status-x { display: none; }
-  #screen-menu .m-home .logo { font-size: clamp(40px, 15vw, 64px); }
+  #screen-menu .m-home .logo { font-size: clamp(30px, calc((100vw - 72px) / 6.3), 64px); } /* (the whole word inside the panel's 20px margins and padding: it is about 6 font sizes wide) */
   #screen-menu .m-home .logo span { display: inline; }
   #screen-menu .m-home .tagline { font-size: 12px; letter-spacing: 0.28em; }
   #screen-menu .m-rule { width: 70%; margin: 10px 0; }
