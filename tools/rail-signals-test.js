@@ -205,16 +205,16 @@ const SHUTTLE = (layout, n, mins, nst = 2) => `${STRIP()}
       const B = station(56, y - 1);
       const tr = onLine(6, y); if (${arm}) { tr.armored = 1; tr.maxHp += TRAIN_ARMOR.hp; tr.hp += TRAIN_ARMOR.hp; }
       send(tr, B);
-      const v = addBot(0, '${kind}', 30, y); v.bat = 100;
+      const v = addBot(1, '${kind}', 30, y); v.bat = 100; // (an enemy's, out of Ammo: a train spares its own colony's, railFriend, see tools/rail-riders-safe-test.js)
       const hp0 = tr.hp; let stop = 0;
-      step(28, () => { if (!v.dead) { v.x = 30.5; v.y = y + 0.5; v.path = null; v.task = null; v.idleT = 0; } if (tr.rstop > S.time) stop = 1; return false; });
+      step(28, () => { if (!v.dead) { v.x = 30.5; v.y = y + 0.5; v.path = null; v.task = null; v.idleT = 0; v.ammo = 0; } if (tr.rstop > S.time) stop = 1; return false; });
       return { wrecked: !!v.dead, took: Math.round((hp0 - tr.hp) * 100) / 100, stop, hits: S.railHits || 0, arrived: tr.inside === B.id };
     `);
   }
   const H = { worker: 1.5, warbot: 4, truck: 9, roadtrain: 16, crawler: 16 };
   for (const kind in H) {
     const a = out[kind + 0], b = out[kind + 1];
-    check(`collision: a ${kind} on the track is wrecked, the train takes ${H[kind]} (${Math.round(H[kind] * 0.6 * 100) / 100} armoured)${kind === 'roadtrain' || kind === 'crawler' ? ' and stops' : ''}`,
+    check(`collision: an enemy ${kind} on the track is wrecked, the train takes ${H[kind]} (${Math.round(H[kind] * 0.6 * 100) / 100} armoured)${kind === 'roadtrain' || kind === 'crawler' ? ' and stops' : ''}`,
       a.wrecked && b.wrecked && a.took === H[kind] && Math.abs(b.took - H[kind] * 0.6) < 1e-9 && a.hits === 1 && a.arrived && !!a.stop === (kind === 'roadtrain' || kind === 'crawler'), { a, b });
   }
 }

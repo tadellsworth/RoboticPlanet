@@ -2151,7 +2151,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     hose 36%. A station holding Fuel refills trucks and Fuel Stations round it as any store. Destroyed with a load
     (`killBot`): `fuelBlast` `BLAST.tankcar` (0.9 + 1.1 × how full; 6 to robots, 4 to buildings), its goods still spill;
     a loaded Tank Car in another blast goes up after (`blowAt`). `P.stats.tankMoved`.
-  - *The Troop Car* (`seats` 24, army robots that walk and Workers: `trainRider`). `railRideOffer(owner, us, tx, ty, gid,
+  - *The Troop Car* (`seats` 24, army robots that walk, Workers, Agribots, Pavers, Graders, and empty Haulers, Freight
+    Trucks and Tankers: `trainRider`; seats `trideSeat`: a Hauler or Paver 2, a Freight Truck, Tanker or Grader 4, others 1). `railRideOffer(owner, us, tx, ty, gid,
     least)`: the robots round the one with most others near (as `rideOffer`); their walk (`riderRoute`, `riderTime`: a
     Worker at `OFFROAD_SLOW` off the road; an army column's length on top); stations: the two nearest them and the two
     nearest where they're going, joined by track, the walks to and from them under 0.6 of the straight way; each pair
@@ -2180,7 +2181,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     robots right-clicked to far ground (`farRide` from order `command`: the order's new holders `TROOP.min` or more from
     it; not a Follow), a rival's marches (`sendToRally`), a Worker setting off for a far job (`workerRide` in
     `updateWorker`: `build`, `staff`, `fix`, or a based Worker going `home` to its Depot, checked once in 10 s a job; the
-    job still goes to the nearest Worker by walk). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
+    job still goes to the nearest Worker by walk), an **Agribot, Paver or Grader** setting off far for its job (`crewRide`,
+    `CREW_RIDE`, the owner's ask of Dec 10 2026: a `staff` task going to or back to its building, a Paver's lay trip
+    `t.lay`, a Grader's `build` (by hand too, `gJob`) or `gpark`; looked at again at once on a new leg, `t.rrK`; let out,
+    `crewResume` routes it on to the tile its job is worked from; `orderGrader` takes one off a ride it was walking to,
+    `graderOff`; a rider burns no charge, so a ride never costs a Grader more than the walk `graderNeed` counted;
+    `riderTime` uses a Grader's `offSlow` and a Paver's full pace out laying road; stat `trCrew`; `tools/crew-ride-test.js`). A new order lets a rider off (`readyForOrder`). Stats: `trRides`,
     `trArmy`, `trWk`, `trRiders`, `trShort`, `trLost`, `trLostRiders`. `agDoing` says **Walking to the train** /
     **Riding the train**.
   - *The rival* (`aiTrainCars`, `AI_CARS` in `js/ai.js`; Pioneer and up, once its line `P.rail` runs): every 20 s, a Troop
@@ -2497,9 +2503,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   key T again) refunds until it sets out; an Airship lost before that refunds too (`shipLost`), one lost on the way
   loses the kit. In `hashState` and `checkSave`; `P.stats.mastDrops` counts them (Mooring Lines' last goal). The rival
   doesn't use it (it builds no Masts).
-  **Riders**: Workers and Warbots take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
+  **Riders**: Workers, Warbots, Haulers, Agribots, Pavers and Graders take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
   `routeCost` × the straight distance plus `routeBoard` tiles; `computeZones` joins their areas; `routeOpts.noAir` keeps
-  Haulers and vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats; it waits `boardWait` s for
+  vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats, `trideSeat` each: a Hauler or Paver 2, a
+  Grader 4; it waits `boardWait` s for
   more) and get off at the other Mast to carry on (`unloadFerry`). Flak shoots it down through `hitAircraft`; its riders
   go down with it. Drawn by `drawAirship` (from `drawPlane`, from a falling wreck's stand-in too): `AIRSHIP_ART`, 3 tiles
   across, a touch bigger as it climbs, hanging at the cup moored (the sim moors it there, `AIRSHIP.lift` up the screen
@@ -2999,6 +3006,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     locomotive, in front of it, and takes `RAIL_SIG.hit` by size (a Worker or Hauler 1.5, a warbot 4, a Bulwark,
     Torch or siege gun 7, a Freight Truck or Tanker 9, a Road Train or Crawler 16 and `RAIL_SIG.stop` s stopped, `u.rstop`;
     armour takes 60%), with a blast, sparks and `trainhit`; `S.railHits` counts them. Not wild creatures or aircraft.
+    **Never its own colony's or an ally's** (`railFriend`; the owner's report, Dec 10 2026, of a train running over the
+    warbots it had just let out): `trainRoadAhead` brakes for them anywhere on the track ahead (`railBotsOn`, the robots on
+    track tiles worked out once a tick), and one still there after `RAIL_SIG.stuck` s held (`u.fwait`), or met by a moving
+    train (`railHits`), is nudged aside to the nearest free open tile off the track and re-routed (`railShove`,
+    `S.railShoves`). Riders are let out off the track (`trainUnload`, `assaultLetOut`: a wider search before ever the
+    train's own tile), and a hold flag's guard spot on plain track moves off it (`offTrackSpot` in the hold logic).
+    `tools/rail-riders-safe-test.js`.
   - *Signals* (Paths → Signals, Shift+N): a tap on your own plain track (not a junction or platform) puts one up for
     `SIGNAL_COST` or takes it down (refunded; taking up the track refunds it too). Drawn with the automatic ones
     (`drawRailSignals`: before each junction, on each platform, on each Signal; red while a train holds the section).
