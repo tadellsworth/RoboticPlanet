@@ -469,6 +469,9 @@ const RAIL_MIN_LOAD = 10;
  */
 const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2, warn: 18, reach: 1.2, clear: 0.6, lamp: 2.5, stuck: 4,
   hit: { light: 1.5, bot: 4, heavy: 7, truck: 9, big: 16 }, stop: 2.5 };
+// A Troop Car ride's estimate of the waits behind other trains (railWait): seconds per other train out on the route, up to
+// this much more for one standing at a red signal, and the most of the stations' red-signal share counted.
+const RAIL_WAIT = { per: 6, red: 20, sig: 0.5 };
 const SIGNAL_COST = { alloy: 1 }; // a Signal on the track (Paths → Signals), back to storage when taken down
 /*
  * Rail logistics. A Rail Station stocks itself (its Auto supply, on unless it's switched off on its panel),

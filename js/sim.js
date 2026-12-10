@@ -22413,6 +22413,40 @@ function railTime(p, v = BOTS.freight.speed) {
   for (const k of p) t += 1 / (v * (S.ramp[k] ? RAIL_GRADE : 1));
   return t * 1.08;
 }
+/** Tile → the Freight Trains whose heads stand on it this tick (out on the track), for railWait. */
+let _railAt = { tick: -1, S: null, at: null };
+function trainsOnTrack() {
+  if (_railAt.tick === S.tick && _railAt.S === S) return _railAt.at;
+  const at = new Map();
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !BOTS[u.type].rail) continue;
+    const t = tIdx(Math.floor(u.x), Math.floor(u.y));
+    const l = at.get(t); if (l) l.push(u); else at.set(t, [u]);
+  }
+  _railAt = { tick: S.tick, S, at };
+  return at;
+}
+/**
+ * About how long (s) train T (null: one still to come) waits behind other trains along rail route p, on top of railTime:
+ * each other train out on the route costs RAIL_WAIT.per s, and as long again as it has stood at a red signal (its rwaitT,
+ * up to RAIL_WAIT.red); and at stations `ends` (or none), the share of the time their line's trains stood at reds
+ * (lineStats sig, up to RAIL_WAIT.sig) slows the trip `tl` s long by as much. 0 on an idle line. Reads only.
+ */
+function railWait(p, T, ends, tl) {
+  const at = trainsOnTrack();
+  let w = 0;
+  if (at.size) for (const k of p) {
+    const l = at.get(k);
+    if (l) for (const u of l) if (u !== T) w += RAIL_WAIT.per + Math.min(u.rwaitT || 0, RAIL_WAIT.red);
+  }
+  if (ends && tl) {
+    let sg = 0;
+    for (const b of ends) { const st = lineStats(b); if (st && st.sig > sg) sg = st.sig; }
+    sg = Math.min(sg, RAIL_WAIT.sig);
+    w += (tl * sg) / (1 - sg);
+  }
+  return w;
+}
 /** About how long (s) rider u takes along path p on foot (an army robot at walkTime's pace, a Worker slower off the road). */
 function riderTime(u, p) {
   if (isArmy(u)) return walkTime(u, p);
@@ -22497,7 +22531,7 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     if (!da || !db) continue;
     const pA = riderRoute(anchor, start, da[0], da[1]), pB = riderRoute({ ...anchor, x: db[0] + 0.5, y: db[1] + 0.5, inside: 0 }, tIdx(db[0], db[1]), tx, ty);
     if (!pA || !pB) continue;
-    const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tlOf = (T) => railTime(L, trainSpeed(T));
+    const tA = riderTime(walker, pA), tB = riderTime({ ...walker, x: db[0] + 0.5, y: db[1] + 0.5 }, pB), tlOf = (T) => { const tl = railTime(L, trainSpeed(T)); return tl + railWait(L, T, [a, b], tl); }; // (and the waits behind other trains: railWait)
     const cands = hypo ? [{ hypo: 1, eta: 30, tl: tlOf(null) }, { hypo: 2, eta: 30, tl: tlOf({ stream: 1 }) }] : [];
     // A ride already setting off from there to there, with seats left: join it.
     for (const R of S.trides || []) if (R.owner === owner && R.ph === 'meet' && R.a === a.id && R.b === b.id && (!R.g || !gid || R.g === gid) && trideSeats(R.us) + trideSeat(anchor) <= trainSeats(getE(R.tr))) cands.push({ R, eta: Math.max(0, R.est - (S.time - R.t0)), tl: tlOf(getE(R.tr)) });
@@ -22506,16 +22540,16 @@ function railRideOffer(owner, us, tx, ty, gid, least) {
     for (const T of free) {
       if (T.inside === a.id) { cands.push({ T, eta: 0, tl: tlOf(T) }); continue; }
       const p = railRoute(T, a.x, a.y);
-      if (p) cands.push({ T, eta: railTime(p, trainSpeed(T)), tl: tlOf(T) });
+      if (p) cands.push({ T, eta: railTime(p, trainSpeed(T)) + railWait(p, T), tl: tlOf(T) });
     }
     // A train with a Troop Car on a freight run from a to b (goods for out there): riders go along, the run kept (R.hl).
     if (!hypo) for (const T of troopTrains(owner)) {
       const h = T.task;
       if (!h || h.type !== 'haul' || h.src !== a.id || h.dst !== b.id || free.includes(T) || trainRefit(T) || (S.trides || []).some((R) => R.tr === T.id)) continue;
       let eta = -1;
-      if (h.phase === 'toSrc') { const p = T.inside === a.id || dist2(T.x, T.y, a.x + 0.5, a.y + 0.5) < 4 ? [] : railRoute(T, a.x, a.y); if (p) eta = (p.length ? railTime(p, trainSpeed(T)) : 0) + 2; }
+      if (h.phase === 'toSrc') { const p = T.inside === a.id || dist2(T.x, T.y, a.x + 0.5, a.y + 0.5) < 4 ? [] : railRoute(T, a.x, a.y); if (p) eta = (p.length ? railTime(p, trainSpeed(T)) + railWait(p, T) : 0) + 2; }
       else if (T.inside === a.id) eta = 0;
-      else if (!T.inside) { const p = railRoute(T, b.x, b.y); if (p) eta = railTime(p, trainSpeed(T)) + 4 + tlOf(T); } // (to b with its load, then back)
+      else if (!T.inside) { const p = railRoute(T, b.x, b.y); if (p) eta = railTime(p, trainSpeed(T)) + railWait(p, T) + 4 + tlOf(T); } // (to b with its load, then back)
       if (eta >= 0) cands.push({ T, hl: 1, eta, tl: tlOf(T) });
     }
     for (const c of cands) {

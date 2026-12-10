@@ -2137,7 +2137,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     for riders on their way (`trideHolds`, from `doHaul`, `TROOP.wait` s at most), sets off with its run and lets them
     out at the next station it stops in (`trideHaulStep`; it leaves with nobody: they walk). No way on foot at all: the
     train if one goes. Ride time: the later of the train and the walk there, `TROOP.board`,
-    the rail time, `TROOP.unload`, the walk on; it rides only by `TROOP.ratio` and `TROOP.gain`, `TROOP.min` tiles at least.
+    the rail time, `TROOP.unload`, the walk on; the train's times count the waits behind other trains (`railWait`,
+    `RAIL_WAIT`: `per` s for each other train out on the route, plus its time at a red signal up to `red`, and the
+    stations' red-signal share, `lineStats` sig up to `sig`, on the line's time; nothing on an idle line); it rides only by `TROOP.ratio` and `TROOP.gain`, `TROOP.min` tiles at least.
     Rides are `S.trides` (saved, hashed, `checkSave`): `{ id, owner, g, tr, a, b, us, tx, ty, ph ('meet', 'go'), t0, tl,
     est, tw, tt, why, hl }`; a rider has `u.trr` and keeps its task: it walks to the station (`railRider`, from the main loop),
     boards when the train is in (`boardTrain`, aboard as on a Ferry: `ferryWait.car`, out of sight, dies with the train),

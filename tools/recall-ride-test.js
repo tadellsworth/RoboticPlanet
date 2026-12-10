@@ -7,6 +7,8 @@
 //  3. Not far (a flag 14 tiles off): they walk, no ride.
 //  4. A right-click on the far garrison (station them there) and a plain right-click move far down the line ride too.
 //  5. The same game twice, with the order, gives the same hash (lockstep).
+//  6. The trip estimate counts the waits behind other trains (railWait): on the idle single line it adds nothing; with
+//     two other Freight Trains out on it, one standing at a red signal, the ride from A to B is estimated longer.
 // Run: node tools/recall-ride-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -86,6 +88,17 @@ const STRIP = (o = {}) => `const LEN = 77;
   const play = () => run(mk(), `${STRIP()} applyOrder(0, 'recallBots', [ids]); step(60); return hashState();`);
   const a = play(), b = play();
   check('the same game twice gives the same hash', a === b, [a, b]);
+}
+// ---- 6. Waits behind other trains
+{
+  const r = run(mk(), `${STRIP()}
+    const L = railRoute({ owner: 0, inside: A.id, x: A.x + 0.5, y: A.y + 0.5 }, B.x, B.y), tl = railTime(L, trainSpeed(T));
+    const idle = railWait(L, T, [A, B], tl);
+    const u = addBot(0, 'freight', 6, 30), v = addBot(0, 'freight', 6, 50); v.rwaitT = 12;
+    S.tick++; // (a new tick: the trains on the track looked at again)
+    const busy = railWait(L, T, [A, B], tl), self = railWait(L, u, null, tl);
+    return { n: L.length, tl: Math.round(tl), idle, busy, self };`);
+  check(`the idle line's estimate is unchanged (+${r.idle} s on ${r.tl} s), a busy one's longer (+${r.busy} s)`, r.n > 70 && r.idle === 0 && r.busy >= 2 * 6 + 12 && r.self < r.busy, r);
 }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
