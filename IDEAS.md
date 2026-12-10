@@ -7,6 +7,31 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; not started)
+
+The owner's idea: roads and rail lines underground, where towers and bombers can't hit them. A Tunneler, a drill
+unit, digs underground passages in a line; units move through them, and builders lay road or track in them.
+
+**What's there already:** the Sap Head (`BDEFS.saphead`, `SAP` in js/defs.js) digs a sap along a planned route (up to
+30 tiles, under ground, roads, buildings and Walls) and opens an exit at the end. Ground robots then go through it as
+if it were a road, unseen and untouchable while under (`u.under`, `aloft`: towers, bombers and trains already skip them).
+Roads and track through rocky crags are already tunnels (`RAIL_TUNNEL_COST`), and Graders' Cave in collapses Murmur tunnels.
+
+**What it would add:**
+1. **The Tunneler:** a slow, costly vehicle from the Bot Foundry. Drive it to a start point and order it to bore a line;
+   it's exposed at the entrance while it digs. It replaces the fixed Sap Head as the way to dig, or sits alongside it.
+2. **Road and track in tunnels:** Workers lay road or rail in a dug tunnel; Haulers, trucks and trains use it like any
+   road or line, safe from fire along that stretch.
+3. **The ends are the weak points:** entrances and exits stand on the surface, where they can be shot down or caved in.
+4. **The rival uses it on the same terms,** and learns to defend tunnel mouths and attack the player's.
+
+**The hard parts:** a clear underground look on the map (a dashed or darkened corridor) without clutter; an
+underground layer for roads and track, so a tunnel can run under a surface road without the two joining; balance
+(cost, dig speed, the exposed ends) so forward supply doesn't get too safe.
+
+**Size and order:** medium to large, like the Airship Mast drop. Proposed after the current rival combat work and
+before an Overlord difficulty level, since the rival has to understand tunnels too.
+
 ## Power Tools and Long-life Cells rebalanced, Dec 10 2026 (the owner's ask; docs/upgrades-plan.md Status)
 
 - **Call made: Power Tools 15% → 10%, and research and refits go at their own pace** (`TOOLS_MUL`, `labPace`). It sped
