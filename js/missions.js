@@ -20,8 +20,8 @@
  * card], mode, seed, size, rough, rich, biome, shape, players, style (the rival's doctrine, a PERSONALITIES key, or 'random'),
  * victory (a way to win other than capture, a VICTORY key: 'uplinks' places the Uplinks), rival: [Settler, Colonist,
  * Commander] (its level), rivalBonus (extra of every good in its Command Base), passive: [Settler, Colonist, Commander] (a rival that
- * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/events/mega (switch on what missions otherwise
- * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, planet events, Megastructures), pressOn (the rival's
+ * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega (switch on what missions otherwise
+ * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures), pressOn (the rival's
  * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), murmur ('quiet' or
  * 'active': the Murmur, with their nests, tunnels and nights; the older wildlife: true is Active), layout(m, W) (edits the generated map), setup(S, diff) (after the landing; S.mission already exists), goals
  * (1 to 4, met in any order, shown one at a time as the next goal) }.
@@ -2573,7 +2573,7 @@ const MISSIONS = [
   // Army Groups (sim.js): a standing army with its own order, kept up to strength by the Bot Foundry.
   {
     id: 'standing', name: 'Standing Orders', chapter: 'War',
-    brief: 'An army that needs you for every step is half an army. Give your warbots standing orders, and let the Foundry keep them whole.',
+    brief: 'An army that needs you for every step is half an army. Give your warbots standing orders, and let the Foundry keep them whole and the Refit Works make them better.',
     intro: [
       'An <b>Army Group</b> is a standing army: a badge, a home, a target size and one order it keeps to.',
       'Select warbots, then <b>Army group</b> on the selection bar → <b>New group from these</b>. Up to 6.',
@@ -2582,13 +2582,17 @@ const MISSIONS = [
       '<b>Raid</b> hits the enemy\'s economy in an area (roads and track too), round their guns, and comes home when it turns costly.',
       '<b>Behaviours</b> in the panel: when they pull out for repairs, how they reload, how far they chase.',
       'New warbots fill groups under their target size, in batches; the rest stay in the <b>Reserve</b>. <kbd>Tab</kbd>: the command view.',
+      'A <b>Refit Works</b> (Defend tab) refits one kind of robot at a time, Mk II and up: every one you have, and every one built after.',
     ],
-    mode: 'versus', seed: 7713, size: 1, rough: 1, rich: 3, biome: 'savanna', shape: 0, style: 'balanced',
+    // (refit: the Refit Works, which missions otherwise leave out: refitOn. Free play has it only with Upgrades on Full.)
+    mode: 'versus', seed: 7713, size: 1, rough: 1, rich: 3, biome: 'savanna', shape: 0, style: 'balanced', refit: true,
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 0],
     setup(S) {
       kit(S, [...KIT8, 'armory'], 4); // (the colony so far, with Supply Lines' Ammo Plant)
       const L = getE(S.players[0].lander);
       L.stock.alloy += 12; L.stock.chip += 12; // (for a few more warbots)
+      // and the Refit Works and the Warbots' Mk II (BDEFS.works.cost, REFIT_COST[0]), with a little over
+      L.stock.cement += 10; L.stock.alloy += 14; L.stock.chip += 8; L.stock.crystal = (L.stock.crystal || 0) + 6;
       computeTerritory();
     },
     goals: [
@@ -2612,6 +2616,14 @@ const MISSIONS = [
         count: (P) => P.stats.agJoined || 0,
         hint: 'Raise its <b>Target size</b> (<b>+</b>), then Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>.',
         ui: "#ag-size-up, #sh-orders .order-row[data-k='warbot'] [data-d='1']" },
+      // (The Refit Works, Upgrades phase 5: its one mission goal. The Works' list makes the Refit buttons: refitListHTML.)
+      { kind: 'built', type: 'works', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Refit Works</b> (<kbd>E</kbd>): a Worker runs it.',
+        ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='works']" },
+      { kind: 'refitted', n: 1, text: 'Refit your Warbots to Mk II', at: 'works',
+        count: (P) => (P.refits && P.refits.warbot) || 0,
+        hint: 'Tap the Refit Works → <b>Refit</b> by <b>Warbot → Mk II</b>. Its Worker fits it in 75 s, for every Warbot.',
+        ui: "#sh-refit button[data-refit='warbot']" },
     ],
   },
   // Troop Carriers (sim.js "Troop Carriers", the owner's design of Dec 1 2026): a Barracks' vehicle bay, and an Army
@@ -3248,8 +3260,8 @@ function missionOptions(k, diff) {
         const R2 = getE(S.players[1].lander);
         for (const g in R2.stock) R2.stock[g] += mPick(def.rivalBonus, diff);
       }
-      // What this mission switches on that missions otherwise leave out (see nukeOn, warOn, labOn, updateEvents).
-      S.mission = { k, id: def.id, diff, lv5: 1, limit: mLimit(def, diff) * 60, nuke: !!def.nuke, war: !!def.war, lab: !!def.lab, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, pressOn: !!def.pressOn, bold: !!def.bold };
+      // What this mission switches on that missions otherwise leave out (see nukeOn, warOn, labOn, refitOn, updateEvents).
+      S.mission = { k, id: def.id, diff, lv5: 1, limit: mLimit(def, diff) * 60, nuke: !!def.nuke, war: !!def.war, lab: !!def.lab, refit: !!def.refit, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, pressOn: !!def.pressOn, bold: !!def.bold };
       // The Murmur, only where the mission asks (its murmur: 'quiet' or 'active'; the older wildlife flag is Active). None on the moon.
       if (def.murmur || def.wildlife) murmurStart(def.murmur || 'active');
       // (A way to win other than capture: newGame sets one only outside missions. The Uplinks go where free play puts them.)

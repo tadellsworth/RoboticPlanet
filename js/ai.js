@@ -7373,7 +7373,7 @@ const AI_REFIT = {
 };
 /** Does rival p want its Refit Works put up now? (aiThink adds it to the plan.) */
 function aiWorksWant(p, me) {
-  if (!refitOn() || S.difficulty === 'easy' || S.time < AI_REFIT.from || me.some((b) => b.type === 'works')) return false;
+  if (!refitOn() || S.mission || S.difficulty === 'easy' || S.time < AI_REFIT.from || me.some((b) => b.type === 'works')) return false;
   if (!me.some((b) => b.type === 'foundry' && b.built) || !me.some((b) => b.type === 'fab' && b.built)) return false;
   if (S.players[p].style === 'tycoon' && !me.some((b) => b.type === 'lab' && b.built)) return false; // (the Architect: its Lab first)
   return aiRefitCalm(p) && aiLabCan(p, { cement: BDEFS.works.cost.cement });
@@ -7406,7 +7406,7 @@ function aiRefitPick(p) {
 /** The rival's refits: the kind aiRefitPick names, when it holds the cost (or saving for it: P.refitNeed). */
 function aiRefit(p, me) {
   const P = S.players[p];
-  if (!refitOn() || S.difficulty === 'easy' || P.refit) { P.refitNeed = null; return; }
+  if (!refitOn() || S.mission || S.difficulty === 'easy' || P.refit) { P.refitNeed = null; return; } // (no rival refits in a mission: the Works is the player's lesson there)
   if (S.time < (P.refitT || 0)) return;
   P.refitT = S.time + AI_REFIT.every;
   const k = me.some((b) => b.type === 'works' && b.built) && aiRefitCalm(p) && aiRefitPick(p);

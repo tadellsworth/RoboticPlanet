@@ -3858,8 +3858,8 @@ function labOn() {
   const u = S.settings && S.settings.upgrades;
   return u ? u !== 'off' : S.mode === 'colony';
 }
-/** Is the Refit Works in this game (the army's tiers: REFITS)? Only with the Upgrades setting on Full, never in a mission, and where there is an army. */
-function refitOn() { return !!S && !S.mission && !!S.settings && S.settings.upgrades === 'full' && warOn(); }
+/** Is the Refit Works in this game (the army's tiers: REFITS)? With the Upgrades setting on Full, or in a mission that teaches it (its own `refit` flag), and where there is an army. */
+function refitOn() { return !!S && (S.mission ? !!S.mission.refit : !!S.settings && S.settings.upgrades === 'full') && warOn(); }
 
 /** The resources a building of `type` gathers: its own, plus uranium for Ore Mines in a Nuclear race (uranium first). */
 function gatherTypes(type) {
