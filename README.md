@@ -1274,7 +1274,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   An idle Freight Truck takes a short run (and a factory's output to storage) when no idle Hauler is free for it:
   `haulerFree` in dispatch counts only Haulers whose base lets them take that run (Dec 10 2026, the owner's game: all
   six Haulers based out along the line, and the Smelters beside a Command Base full of Ore sat waiting while the idle
-  trucks there left the run to them). Test: `tools/based-haulers-home-test.js`. Haulers ride Airship lines on any run
+  trucks there left the run to them). Test: `tools/based-haulers-home-test.js`.
+  **Too few to go round** (`haulShares(p)`, the owner's ask, Dec 10 2026, for sprawling maps): `HAUL_BASE.home` = 2
+  Haulers stay unbased (or `HAUL_BASE.homeShare` = a quarter of all, if more; with fewer than 4, half), and the rest are
+  dealt out one at a time, round and round, to the bases nearest the Command Base first (then by id), each up to its
+  `keepHl`. `crewDepots` lets a base over its share release first (idle ones, then the farthest out), then fills the
+  short ones. Not saved: worked out each dispatch from the Haulers and orders. The panel says **Only N for now**. The
+  rival never bases Haulers. Test: `tools/haul-shares-test.js`. Haulers ride Airship lines on any run
   the line shortens (findPath): `tools/hauler-airship-test.js`.
   **Freight Trucks / Tankers based here** (Dec 9 2026, the owner's ask): the same order with a kind,
   `ORDERS.keepHl(id, n, 'truck' | 'tanker')`, sets `b.keepTk` / `b.keepTn` (0 to `HAUL_BASE.vans` = 2; `BASE_KEEP` maps

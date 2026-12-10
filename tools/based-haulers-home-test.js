@@ -4,9 +4,10 @@
 // the Base asked for 4 but got none, and a based Hauler takes jobs only near its base (baseLets). The idle Freight
 // Trucks at the Base, which take a short run when no Hauler is free (dispatch), still left it, because idle Haulers
 // (based far off, of no use there) counted as free. On a flat field, with the real code:
-//  1. Two Haulers based at a Depot 40 tiles out, a Freight Truck at the Base: the Smelter beside the Base gets its Ore
+//  1. The only Hauler based at a Depot 40 tiles out, a Freight Truck at the Base: the Smelter beside the Base gets its Ore
 //     and Fiber (by truck) and makes Alloy, and its Alloy goes into storage.
-//  2. The based Haulers stay at their Depot meanwhile.
+//  2. The based Hauler stays at its Depot meanwhile. (With more Haulers, some now always stay home: haulShares,
+//     tools/haul-shares-test.js. A lone one can still be based out, and a save from before can have them all out.)
 //  3. With one unbased Hauler at home as well, the Hauler serves the Smelter as before.
 //  4. Same game twice: same hash.
 // Run: node tools/based-haulers-home-test.js
@@ -83,19 +84,19 @@ const TRACK = `
 {
   const c = mk();
   const r = run(c, `
-    ${FIELD(2, 0)}
+    ${FIELD(1, 0)}
     ${TRACK}
     return { made, truckRuns, alloyIn, smelter: SM.stock, why: stallWhy(SM), based: hls.filter((u) => u.base === D.id).length, atDepot: hls.filter((u) => near(u, D, 14)).length, h: hashState() };
   `);
   check(`1. every Hauler based at a far Depot: the Smelter by the Base is still fed (by the idle truck) and makes Alloy (${r.made + r.alloyIn} in 2 min)`, r.truckRuns === 1 && r.made + r.alloyIn >= 6, r);
   check(`   ... and its Alloy goes to storage (${r.alloyIn})`, r.alloyIn >= 3, r);
-  check(`2. the based Haulers stay at their Depot (${r.atDepot} of ${r.based})`, r.based === 2 && r.atDepot === 2, r);
-  const r2 = run(mk(), `${FIELD(2, 0)} ${TRACK} return { h: hashState() };`);
+  check(`2. the based Hauler stays at its Depot (${r.atDepot} of ${r.based})`, r.based === 1 && r.atDepot === 1, r);
+  const r2 = run(mk(), `${FIELD(1, 0)} ${TRACK} return { h: hashState() };`);
   check('4. same game twice: same hash', r2.h === r.h, { a: r.h, b: r2.h });
 }
 {
   const r = run(mk(), `
-    ${FIELD(2, 1)}
+    ${FIELD(1, 1)}
     ${TRACK}
     return { made, truckRuns, hlRuns, alloyIn };
   `);

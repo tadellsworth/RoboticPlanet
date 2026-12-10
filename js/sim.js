@@ -4852,12 +4852,45 @@ function crewDepots(p) {
     const k = u.type + b.id;
     (by.get(k) || by.set(k, []).get(k)).push(u);
   }
-  const free = {};
+  const free = {}, hl = haulShares(p);
+  // (Haulers: each base to its share, haulShares; those over it let theirs go first, so a nearer base short of its
+  // share gets them as they come free.)
+  for (const [b, n] of hl) if ((by.get('hauler' + b.id) || []).length > n) crewTo(p, b, 'hauler', n, by.get('hauler' + b.id), free);
   for (const b of S.buildings) {
     if (b.dead || b.owner !== p || !b.built) continue;
     if (b.keepWk > 0) crewTo(p, b, 'worker', b.keepWk, by.get('worker' + b.id) || [], free);
-    if (haulHome(b)) for (const type of ['hauler', 'truck', 'tanker']) if (b[BASE_KEEP[type]] > 0) crewTo(p, b, type, b[BASE_KEEP[type]], by.get(type + b.id) || [], free);
+    if (haulHome(b)) for (const type of ['truck', 'tanker']) if (b[BASE_KEEP[type]] > 0) crewTo(p, b, type, b[BASE_KEEP[type]], by.get(type + b.id) || [], free);
+    if (hl.has(b)) { const us = by.get('hauler' + b.id) || []; if (us.length < hl.get(b)) crewTo(p, b, 'hauler', hl.get(b), us, free); }
   }
+}
+/**
+ * How many Haulers each of player p's bases (a Depot, Rail Station or Mast with Haulers based here, b.keepHl) gets now:
+ * a Map base -> n, never more than its order. With too few to go round (the owner's ask, Dec 10 2026: on big, sprawling
+ * maps the bases far out took every Hauler and home was left with none), first HAUL_BASE.home stay unbased for the home
+ * area (a quarter of all Haulers when that's more; with only a few, half of them), then the rest are dealt out one at a
+ * time, the base nearest the Command Base first, round and round: no base gets a second while a nearer one has none,
+ * and no farther one a first while a nearer one has none. (The rival never bases Haulers.)
+ */
+function haulShares(p) {
+  const out = new Map(), bases = [];
+  for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && haulHome(b) && b.keepHl > 0) bases.push(b);
+  if (!bases.length) return out;
+  let n = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'hauler' && !recycling(u)) n++;
+  const keep = n < 2 ? 0 : Math.max(Math.min(HAUL_BASE.home, Math.floor(n / 2)), Math.floor(n * HAUL_BASE.homeShare));
+  let left = n - keep;
+  const L = getE(S.players[p].lander), dh = (b) => (L && !L.dead ? dist2(b.x, b.y, L.x, L.y) : 0);
+  bases.sort((a, c) => dh(a) - dh(c) || a.id - c.id);
+  for (const b of bases) out.set(b, 0);
+  for (let more = true; more && left > 0;) {
+    more = false;
+    for (const b of bases) {
+      if (left <= 0) break;
+      if (out.get(b) >= b.keepHl) continue;
+      out.set(b, out.get(b) + 1); left--; more = true;
+    }
+  }
+  return out;
 }
 /** Building b keeps n of player p's `type` based at it: `us` are based there now; `free` caches the free unbased ones by type. */
 function crewTo(p, b, type, n, us, free) {

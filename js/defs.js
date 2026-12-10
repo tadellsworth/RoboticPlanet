@@ -3335,7 +3335,9 @@ const DEPOT_CREW = { reach: 16, most: 12, station: 1 };
 // and set down within `reach` tiles of it, wait in it when free and charge at a Fuel Station near it. Freight Trucks and
 // Tankers based there too ("Freight Trucks based here", "Tankers based here": b.keepTk, b.keepTn, the same order with a
 // kind): at most `vans` of each, taking runs within `vanReach` tiles of it (they make the long runs, 12 tiles and more).
-const HAUL_BASE = { reach: 12, most: 4, vans: 2, vanReach: 20 };
+// With too few Haulers to go round (haulShares): `home` stay unbased for the home area (or `homeShare` of them all, when
+// that's more), and the rest go to the bases nearest home first, one each in turn.
+const HAUL_BASE = { reach: 12, most: 4, vans: 2, vanReach: 20, home: 2, homeShare: 0.25 };
 /** The building field that keeps bots of `type` based at it (crewDepots in sim.js): a Worker's keepWk, a Hauler's keepHl, ... */
 const BASE_KEEP = { worker: 'keepWk', hauler: 'keepHl', truck: 'keepTk', tanker: 'keepTn' };
 /** Can building b keep Haulers based at it ("Haulers based here", ORDERS.keepHl): a Depot or a Rail Station. */
