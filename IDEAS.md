@@ -7,6 +7,19 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Power Tools and Long-life Cells rebalanced, Dec 10 2026 (the owner's ask; docs/upgrades-plan.md Status)
+
+- **Call made: Power Tools 15% → 10%, and research and refits go at their own pace** (`TOOLS_MUL`, `labPace`). It sped
+  everything, its own research and every later one too, so it was every economic doctrine's must-have first pick. Cost and
+  time unchanged: still the broadest and dearest tech. Old saves: the 1.15 in `P.mult` becomes 1.1 on loading (`P.tools`).
+- **Call made: Long-life Cells is a Fuel tech.** Robots spend only about 3% of their time on charging trips with no Cells
+  (40-minute Colony games), so no drain number makes it matter for time alone. Now: drain 30% slower running a building
+  too (it was missing there), and Fuel Stations get 50% more charge from each Fuel (`CELLS.fuel`). Charging trips 3.4% →
+  1.6% of robots' time (the old Cells 1.9%), Fuel burnt at Fuel Stations 165 → 75 (the old Cells 107). Cost unchanged.
+- Bench (Warlord, Lab only, the Steward, 6 games): main 4 wins 2 draws, the change 6 wins 0 draws. Open: a bigger bench
+  with the Architect and the Salvager (who takes Cells), and whether Cells wants a time effect too (a lower `BATTERY.low`
+  with it, so robots work longer before going to charge).
+
 ## Upgrades, phase 5 (rollout), Dec 10 2026 (calls made; every open upgrades question, listed once here)
 
 Shipped: How to play's Upgrades section, the guide and README brought together and current; a mission goal for the
@@ -29,8 +42,8 @@ Refit Works; docs/upgrades-plan.md has a Status section (what each phase shipped
   its Foundry when merely level? It would trade army for economy, its doctrine, but cost games.
 - **Research still comes late** for the rival (the first at 14 to 20 minutes, where it does at all): start with a cheap
   upgrade (Rapid Paving) so research matters earlier?
-- **Balance:** Power Tools is the strongest pick (the Steward's and the Architect's first) and Long-life Cells the
-  weakest (the plan's section 2); no phase changed them. The tiers' numbers (phases 2 and 3) are untested for balance,
+- **Balance:** Power Tools (strongest) and Long-life Cells (weakest), the plan's section 2: resolved Dec 10 2026, see
+  the entry at the top. The tiers' numbers (phases 2 and 3) are untested for balance,
   and the colony's tiers had no economy and logistics measurement on and off.
 - **The Works' art:** the Repair Station's bay with a gantry, claw and lamp drawn over it (ART_GUIDE Batch 52); a real
   render from `renderer/` would read better.
@@ -174,7 +187,7 @@ Lab only, Versus on Off, as before); the rival researches with the Lab on (`AI_L
   15 to 20 minutes; most short games end before it does. (Phase 4 made it save properly; how late it still is: open,
   under phase 5.)
 - **Call made: no research on Easy** (Settler keeps the plain rules).
-- A second Lab: settled in phase 4 (fine, no change). Power Tools as the strongest pick: open, under phase 5.
+- A second Lab: settled in phase 4 (fine, no change). Power Tools as the strongest pick: resolved Dec 10 2026 (the entry at the top).
   Doctrine win rates with upgrades on: the phase 4 bench.
 
 ## Pressing a lead, forts and Missiles, Dec 10 2026 (three of the owner's asks tried, none shipped; the bench's fortress grew a forward base)

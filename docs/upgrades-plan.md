@@ -20,14 +20,26 @@ the Refit Works; calls made in IDEAS.md, the Upgrades entries):
   (its own `refit` flag) and ends with "Build a Refit Works" and "Refit your Warbots to Mk II". How to play, the guide
   and README rewritten for it.
 
+**Resolved (Dec 10 2026, balance pass): section 2's two outliers.**
+- **Power Tools** 15% → **10%**, and no longer speeds research or refits (`labPace`); cost and time unchanged (6 Chips,
+  10 Crystal, 6 Alloy, 120 s), still the broadest and dearest tech. A save from before has its 1.15 turned into 1.1.
+- **Long-life Cells** (cost unchanged): batteries drain 30% slower now **running a building too** (they didn't), and Fuel
+  Stations get **50% more charge from each Fuel** on top of charging 50% faster (`CELLS`). Measured in 40-minute Colony
+  games (3 seeds, Lab off, the tech given): robots' time on charging trips 3.4% with no Cells, 1.9% with the old Cells,
+  1.6% now; Fuel burnt at Fuel Stations 165 / 107 / 75 (the old Cells saved about a third, now over half). Charging is
+  only a few percent of robots' time at most, so Cells is now mainly a Fuel tech: about half the Fuel your robots burn
+  charging, 30% of every vehicle's, and warbots longer on an attack.
+- The rival (Warlord bench, Upgrades Lab only, the Steward, seeds 3, 7 and 11 on Standard and Long haul): main 4 wins and
+  2 draws at the 75-minute cap, the change 6 wins and no draws (games 8 minutes shorter on average). Too few games to
+  call it better; it is not worse.
+
 Covered as the plan asked: allies don't share upgrades (each colony's own; a shared-colony co-op is one colony); old
 saves load with no refits and their old setting (Colony on, Versus off).
 
 **Left open:**
 - Versus on Full by default: wants more bench games, and a look at the draws Full adds.
-- Balance: section 2's outliers (Power Tools strongest, Long-life Cells weak) were in no phase and are unchanged; the
-  tiers' numbers are as planned, untested for balance (too few refits a game to tell); no economy and logistics
-  measurement with the colony's tiers on and off (phase 3's test) beyond the win-rate bench.
+- Balance: the tiers' numbers are as planned, untested for balance (too few refits a game to tell); no economy and
+  logistics measurement with the colony's tiers on and off (phase 3's test) beyond the win-rate bench.
 - The rival: the Steward lost every doctrine game at Warlord; the Architect seldom researches in a fight.
 - Refits taken "the next time units dock" (section 3, optional): not built; a refit holds for every unit at once.
 - The Works' art is the Repair Station's bay with a gantry drawn over it; a real render would read better.
