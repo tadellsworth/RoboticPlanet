@@ -39,7 +39,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     return { on: REC.on, orders: REC.r.orders.length, placed, cps: REC.r.cps.length, tick: S.tick, h: hashState() >>> 0 };
   });
   check(`recording a game: ${rec.orders} orders (${rec.placed} buildings), ${rec.cps} checkpoints`, rec.on && rec.placed >= 5 && rec.cps === 1, rec);
-  await page.evaluate(async () => { toMenu(); await REC.saving; });
+  // (Left: the game as it stands then, after the frames since, is the recording's end.)
+  Object.assign(rec, await page.evaluate(async () => { const o = { tick: S.tick, h: hashState() >>> 0 }; toMenu(); await REC.saving; return o; }));
   // More, Replays.
   await page.evaluate(() => document.getElementById('m-replays').click());
   await page.waitForSelector('#rp-list .rp-row', { timeout: 10000 });

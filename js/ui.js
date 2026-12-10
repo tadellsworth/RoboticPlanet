@@ -2501,7 +2501,9 @@ function renderBoost() {
   body.innerHTML = html;
   for (const btn of body.querySelectorAll('.boost-btns button')) {
     btn.onclick = () => {
-      const p = +btn.closest('.boost-row').dataset.p, k = btn.dataset.k, n = boostRival(p, k);
+      const p = +btn.closest('.boost-row').dataset.p, k = btn.dataset.k;
+      recNote(ME, '~boost', [p, k]); // (not an order: the recording notes it as one, js/replay.js)
+      const n = boostRival(p, k);
       const what = k === 'goods' ? 'a supply drop' : `${n} ${{ warbots: 'armed Warbot', workers: 'Worker', haulers: 'Hauler' }[k]}${n === 1 ? '' : 's'}`;
       const msg = !n ? `${p === ME ? 'You are' : playerName(p) + ' is'} at the robot limit.` : p === ME ? `You got ${what}.` : `You gave ${playerName(p, true)} ${what}.`;
       $('bo-msg').textContent = msg;
@@ -2512,6 +2514,7 @@ function renderBoost() {
   for (const btn of body.querySelectorAll('.ban-chip')) {
     btn.onclick = () => {
       const k = btn.dataset.ban, on = !(S.ban && S.ban[k]);
+      recNote(ME, '~ban', [k, on]);
       setBan(k, on);
       $('bo-msg').textContent = on ? `The rivals can't build ${BOTS[k].plural} for the rest of this game.` : `The rivals can build ${BOTS[k].plural} again.`;
       sfx('click');

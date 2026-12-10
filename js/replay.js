@@ -6,7 +6,7 @@
  * the orders given in it: a recording holds a save of the game as it began (serializeGame, taken just before the
  * first step it records: a new game, or a save loaded, Continue and restore points too, which start a recording of
  * their own), then every order the player gave (act in js/ui.js: [tick, player, name, args], at the tick it was given;
- * Keep playing, which isn't an order, as '~keep'), a fingerprint of the game (hashState) every REC_HASH_EVERY ticks,
+ * what isn't an order but changes the game, noted as one: Keep playing '~keep', a Boost '~boost', a Boosts ban '~ban'), a fingerprint of the game (hashState) every REC_HASH_EVERY ticks,
  * and a save every REC_CP_EVERY ticks (two game minutes) to seek from. Each save is gzipped as it's taken; the
  * timeline's marks are the moments S.log keeps (a colony first hit, a run of buildings lost, a colony fallen). Not
  * recorded: multiplayer, Observer games, Missions and Contingency battles (their scripts run beside the orders), and
@@ -271,8 +271,13 @@ function rpApply() {
   const o = RP.r.orders;
   while (RP.oi < o.length && o[RP.oi][0] <= S.tick) {
     const [, p, name, args] = o[RP.oi++];
-    if (name === '~keep') { if (S.winner >= 0) { S.endless = true; S.winner = -1; S.endHow = null; } } // (Keep playing: keepPlaying in js/ui.js)
-    else applyOrder(p, name, args);
+    if (name[0] !== '~') { applyOrder(p, name, args); continue; }
+    // (what isn't an order, noted as one: Keep playing, keepPlaying in js/ui.js; Boosts and their bans, renderBoost)
+    try {
+      if (name === '~keep') { if (S.winner >= 0) { S.endless = true; S.winner = -1; S.endHow = null; } }
+      else if (name === '~boost' && typeof boostRival === 'function' && S.players[args[0]] && typeof args[1] === 'string') boostRival(args[0], args[1]);
+      else if (name === '~ban' && typeof setBan === 'function' && ownKey(BOTS, args[0])) setBan(args[0], !!args[1]);
+    } catch (e) { /* (a bad one is dropped, as applyOrder drops a bad order) */ }
   }
 }
 

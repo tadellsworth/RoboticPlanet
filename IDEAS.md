@@ -367,7 +367,7 @@ rival: main's numbers stand). The variants are on origin as `rival-experiments/l
   rival win into draws); and whether the bench's turtler should push less readily (a person who sees a 40-strong army
   rarely pushes into it, and then the stalemate above is the owner's game too).
 
-## Game recordings to make the rival smarter (owner's idea, Dec 6 2026: saved for later, not started)
+## Game recordings to make the rival smarter (owner's idea, Dec 6 2026: step 1, local recording and Replays, built Dec 10 2026; the upload proposal follows)
 
 Record human games, anonymously and opt-in, to compile data and tune the computer rivals.
 - **Recording:** the sim is deterministic lockstep, so a game is its seed, settings, game version and the order log
@@ -384,6 +384,89 @@ Record human games, anonymously and opt-in, to compile data and tune the compute
   turn common winning human plays into scripted bench opponents (e.g. the owner's sealed mid-map line); tune attack
   size, retreat and worker counts against recorded openings; later perhaps learn build orders from the best games.
 - **Open:** worth it only with dozens of games; until then the owner's own games are the data.
+
+## Proposal: anonymous opt-in uploads of game recordings, to tune the rival (Dec 10 2026: for the owner to decide; nothing built)
+
+Step 1 of "Game recordings to make the rival smarter" is in the game: every single-player game is recorded on the
+device (`js/replay.js`, More → Replays: watch, seek, export a `.tfreplay` file). Measured: a 60-minute game on a Large
+map is about **0.7 MB** with a checkpoint every two game minutes; without the checkpoints (which can be rebuilt by
+replaying) it is the start save (4 KB gzipped for a new Large map, ~25 KB for one loaded mid-game) plus about 10 KB an
+hour of orders and fingerprints: **under 60 KB an hour**. This is step 2, for the owner to decide on.
+
+**What's sent.** The recording only, and only of a finished single-player game of 5+ minutes (Versus, Colony, Horde,
+Daily Planet; not Missions or Contingency, which aren't recorded): the start save, the orders, the fingerprints, the
+marks and the meta (planet, mode, rival level and doctrines, result, length, `recVersion`, a build id). Checkpoints are
+dropped before upload (the analysis rebuilds them by replaying), so an upload is under ~60 KB.
+- Nothing personal: no name, email, account id or device details. The one thing a person types that a save holds, as far as I
+  found, is Army Group names (camera spots are numbers): the upload blanks them (`agroups[].name`), and the
+  server re-checks that a body is a recording (`recDecode`'s checks) and refuses anything else.
+- **No IP stored.** The relay counts requests by a one-way hash of the address with a daily salt (as cloud saves and
+  feedback do today, `cf-connecting-ip` hashed, never kept) and stores nothing about the sender beside the recording.
+- An optional random **upload key** made on the device (like a cloud save's key: only its hash is stored) lets the
+  player delete their uploads later ("Delete what I've shared" in the setting). Not a tracker: it's never sent with
+  anything else, and the owner can decide to drop it (then no deletion is possible, which the setting would say).
+- Decision for the owner: a random **install id** (to tell 50 games from one player apart from 50 players) is useful
+  for weighting, but is a stable pseudonym. My suggestion: no install id; the upload key's hash, kept per recording
+  only for deletion, is not exposed to the analysis.
+
+**Opt-in UX.** Off by default. One switch, **Share my games to help improve the rival** (on the Replays screen beside
+Record my games, and in Settings), with one line under it: "Finished games are sent without your name or address, to
+tune the computer players. Off by default; turn it off any time." Options for the owner: (a) the switch only; (b) also
+a one-time, dismissable card after the third finished game ("Help tune the rival? …" Yes / No thanks), never shown
+again either way. I'd do (b) once: (a) alone will get almost no data. The privacy page gets a "Shared games" section
+(what, where, how long, how to delete). Recording itself stays local-first: turning sharing off never deletes local
+replays; a shared one is marked "shared" in the list.
+
+**Where it goes.** The existing Cloudflare Worker (`relay/`, already serving rooms, feedback, cloud saves, accounts):
+a new route `POST /rec` (gzipped body, at most 1 MB; same origin rules and per-address hash limits as `/save`: say 20
+uploads a day) and an owner-only `GET /rec?since=…` (a secret bearer token in a Worker secret) to pull them down.
+Storage options:
+- **R2 bucket** (recommended): object storage, one object per recording (`rec/<yyyy-mm>/<random id>.tfrec`, the meta
+  as custom metadata to list without downloading). Free tier (as I understand Cloudflare's published pricing; check
+  before building): 10 GB-month stored, 1M writes and 10M reads a month, no egress fees; beyond that about $0.015 per
+  GB-month. At 60 KB a game, 10 GB is over 150,000 games: free for the foreseeable future.
+- **The Saves Durable Object pattern** (SQLite rows, as cloud saves): no new product, but rows are better small, the
+  whole store lives in one object, and listing/exporting big blobs is clumsier. Fine for a first 1,000 games.
+- **Workers KV**: no (eventually consistent, low free write quota, nothing it does better than R2 here).
+
+**Retention.** A recording only replays exactly on the code it was made with, so keep each for **180 days**, or until
+its build is more than two releases old *and* its metrics have been extracted (the metrics, a few KB of JSON, are
+kept). A daily alarm sweeps out the expired ones; a delete by upload key is immediate.
+
+**Prerequisite: a build id.** Exact replay needs the exact code. `recVersion` is only a fingerprint of the defs; the
+deploy should stamp the git commit into the page (`BUILD = '<sha>'`, written by the Pages workflow and
+`tools/build-single.js`), recorded in each recording's meta. The analysis checks that commit out (a git worktree per
+build) to replay. Cheap to add; worth doing even without uploads (a local replay could then say which version it needs).
+
+**How the recordings tune the rival.** The rival is hand-written rules, so this is measurement, not machine learning:
+1. **Exact replay, headless, on the recorded build** (`tools/rec-analyse.js`, the replay-test harness): for each game
+   pull out what the bench already measures (the warlord bench's JSON line): the rival's attacks (size, target, what
+   they hit, lost, killed, whether they broke in), what it lost first and when, its economy curve against the
+   player's, its shortages (S.log `dry`), the player's opening (first 10 minutes of orders: build order, first
+   turret, first warbot) and push timings. Aggregated over all games: where the rival loses, by doctrine, level and
+   map type. This is the owner's-save analyses we do by hand now, automated.
+2. **The rival from the same positions, new code against old.** A recording's checkpoints are saves, and saves from
+   older versions load on newer ones. Take the positions where the rival went on to lose (e.g. the checkpoint 4
+   minutes before its first big loss), load each on the *new* code and on the *old* code, hand the human's colony to
+   a stand-in, play N minutes, and compare the rival's results from identical positions: buildings lost, army trade,
+   Command Base held, time to fall. The stand-in, in order of fidelity: the human's own orders replayed open-loop
+   (exact for a while, but they answered the old rival, so they drift: valid for a few minutes, and orders that no
+   longer apply simply fail, as applyOrder already handles); the bench's scripted turtler; the computer at
+   Commander/Warlord with the player's doctrine. A new rival version ships when it does better across the corpus,
+   not just on our two benches.
+3. **New bench opponents from real play.** Common winning human patterns (the owner's sealed mid-map line, early
+   turret creep, rail rushes) become scripted opponents in `tools/warlord-bench.js`, so the rival is tuned against
+   what people actually do.
+Limits: an exact replay of a whole game under a new rival is impossible by construction (the human would have played
+differently), so (2) measures positions, not whole games. And it's worth building only once there are dozens of
+uploads a week; until then, the owner's own exported `.tfreplay` files feed the same tools (step 1 already allows it).
+
+**If approved, the build:** relay route + R2 binding + tests (`relay/test`), the switch and the one-time card, the
+upload at game end (retried at the next launch if offline), Delete what I've shared, the privacy page section, the
+build id, then `tools/rec-pull.js` and `tools/rec-analyse.js`. About two evenings.
+
+**Owner to decide:** sharing at all; switch only or the one-time card; upload key yes/no; install id no (my
+suggestion); R2 or the Durable Object; 180 days retention.
 
 ## Rail beside the road: fixes from the owner's Long haul save, Dec 6 2026 (built; calls made, open questions)
 

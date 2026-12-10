@@ -4,7 +4,7 @@
 // from each checkpoint reaches the same end; a recording begun from a loaded mid-game save plays back too; a replay
 // without the orders, or with a rule changed, is caught out of sync; a recording from another version is told apart
 // (recVersion); the file format round-trips (recEncode / recDecode) and refuses a damaged file. Last, the size of a
-// 60-minute recording (both colonies the computer's, a Medium map, plus an hour's worth of orders), reported.
+// 60-minute recording (both colonies the computer’s, a Large map, plus an hour's worth of orders), reported.
 // Run: node tools/replay-test.js   (about a minute)
 const fs = require('node:fs');
 const path = require('node:path');
@@ -96,7 +96,7 @@ const play = (c, ticks) => run(c, `const T = S.tick + ${ticks}; while (S.tick < 
   const notOne = await runA(E, 'try { await recDecode(new TextEncoder().encode("{\\"terrafall\\":1}")); return "read"; } catch (e) { return e.message; }');
   check('a cut-off file and a save file are refused', bad !== 'read' && notOne === 'not a recording', { bad, notOne });
 
-  // 8. Size: 60 minutes of a Colony game on a Medium map (no war to end it early: two colonies, both the computer's, that
+  // 8. Size: 60 minutes of a Colony game on a Large map (no war to end it early: two colonies, both the computer's, that
   // grow all hour; the recorder runs all the same), with an order every 3 s of game time added (a busy player's hour).
   const F = mk();
   run(F, `newGame({ seed: 12, players: 2, mode: 'colony', difficulty: 'normal', size: 2, autoplay: true }); recStart({ from: 'new' });`);

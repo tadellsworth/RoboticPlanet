@@ -304,6 +304,9 @@ how goods move.
   victory, level, rules and challenge options) while you
   look on at up to 8×, with a scout report on what each is doing and a camera that follows the fighting; nothing is
   saved (see Observer mode below).
+- **Replays:** every single-player game is recorded on this device (its start and your orders: well under a megabyte a
+  game hour) and can be watched again from More, Replays, at up to 8×, with a timeline to jump anywhere; kept as a file
+  and opened on another device (see Replays below).
 - **Scout reports:** in your own games, a message now and then on what a computer rival is up to (massing for a push on
   your east Outpost, a band heading for your north road, a storm forming), once as it starts, with Go to the place.
 - **Blueprints** (off by default; pause menu → Settings → Blueprints): keep a block of your buildings and the roads between them on the device, and place it again elsewhere
@@ -4018,6 +4021,34 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Download save file does: the artifact `downloads` capability in claude.ai, else an `<a download>` link
   (`plainDownload`, which takes a Blob too). Esc, Shift+P, **Exit** or a phone's Back (`escapeKey`) leave it, back
   to the pause menu if it was opened from there; everything set aside comes back as it was.
+- **Replays** (`js/replay.js`, `#screen-replays`, `#replay-bar`): the game is deterministic, so a recording is its
+  start and its orders. **Recording** (`REC`): `enterGame` calls `recBegin` (not multiplayer, Observer, a Mission, a
+  Contingency battle or a replay; not with **Record my games** off, `terrafall.record`), the last one ending first;
+  the first step (`playStep`, which `main.js` runs for every step of a game in play) takes the start save
+  (`serializeGame`, gzipped with `CompressionStream`) and its fingerprint (`h0`); `act` notes each order before it's
+  done (`recNote`: `[tick, player, name, args]`; Keep playing as `'~keep'`); after each step `recAfter` keeps a
+  `hashState` every `REC_HASH_EVERY` (300) ticks and a gzipped checkpoint save every `REC_CP_EVERY` (3600: two game
+  minutes) with the orders before it (`oi`) and its fingerprint, up to `REC_MAX_BYTES` (20 MB); the timeline's marks
+  come from `S.log` (`hit`, `lost` runs of 3+, `out`: `recMarks`). A game loaded from a save (Continue, a slot, a file,
+  a restore point, the cloud) starts a recording of its own from there (`meta.from: 'save'`). Stored in IndexedDB
+  (`terrafall.replays`: `meta` rows to list, the bytes in `data`) at each checkpoint, at the end of the game and when
+  it's left (`recEnd` in `toMenu`; `pagehide` too); the newest `REC_KEEP` (10) are kept. The bytes (also the
+  `.tfreplay` file): `TFR1`, the header's length, the gzipped header JSON (`meta` with the rules' fingerprint
+  `recVersion`, `t0`, `h0`, `endTick`, `orders`, `hashes`, `marks`, the checkpoints' `tick`/`oi`/`h`/length), then
+  the start and each checkpoint (`recEncode`/`recDecode`, which refuses anything else; the saves go through
+  `deserializeGame`'s checks and the orders through `applyOrder`'s). **Watching** (`rpOpen`): the start loaded, `ME`
+  the recorded player, `UI.watch = { replay: true }` with Observer mode's read-only input (`WATCH_INPUT`, its keys and
+  CSS, `body.watching`; `body.replaying` hides the scout report), `saveGame` refused (`RP.on`), `act` a no-op;
+  `rpFrame` runs the steps in place of the game's own: `rpApply` gives the orders due, `rpAfter` checks the fingerprint
+  for the tick (`RP.desync`: the bar says **Replay out of sync (game version changed)**); a recording with another
+  `recVersion` says so when it opens. **Seek** (`rpSeek`): the nearest checkpoint at or before the moment
+  (`rpCheckpoint`; straight on when the moment is ahead and no checkpoint is nearer), then run on at full tilt, 30 ms a
+  frame. The end of the game gives a toast (`rpGameOver`), not the end screen. The bar: play / pause (Space), 1×–8×
+  (`setSpeed`, `WATCH_SPEEDS`), the clock (`rpTime`) and the timeline (a range input under the marks). Tests:
+  `node tools/replay-test.js` (headless: a recorded game with orders replayed in sync from the start and from each
+  checkpoint, a recording from a loaded save, out of sync without the orders or with a rule changed, a damaged file,
+  and a 60-minute recording's size: about 0.7 MB on a Large Colony map), `node tools/replay-e2e.js [outDir]`
+  (Playwright, file://: record, list, watch, pause, Space, 8×, seek, the end in sync, no page errors).
 - **Observer mode** (`js/watch.js`, `#screen-watch`, `#watch-card`): **Observer** (`#m-watch`, in the main menu's **More**) opens a setup card
   (`openWatch`, built once by `buildWatch`, kept up to date by `syncWatch`), laid out like Custom Game's (sections **Match**,
   **Planet**, **Rules**, **Challenge**, `.m-sec`, with the summary and Start observing in a bar that stays in view) and
@@ -6427,6 +6458,7 @@ js/feedback.js            Send feedback: the form (main menu and pause menu) tha
 js/goals.js               Colony goals, Records and achievements: read from the game, kept on the device (display only)
 js/photo.js               photo mode: the interface hidden, a time-of-day slider and Save picture (a PNG of the map)
 js/watch.js               Observer mode: computer colonies play while you watch, with a scout report and a camera that follows the fighting
+js/replay.js              Replays: each single-player game recorded (start, orders, fingerprints, checkpoints) and watched again
 js/scout.js               scout reports in your own games: what a computer rival starts doing, as a message with Go
 js/blueprint.js           blueprints: a block of buildings and its roads kept on the device, placed again through orders
 js/qol.js                 interface helpers: camera spots, recent alerts (J), goods a minute and warnings, save slots and Continue
