@@ -5051,6 +5051,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   wins; a save without it reads as before (Colony on, Versus off). Custom Game keeps one per mode (`UI.menu.upgrades`
   `{versus, colony}`: `menuUpgrades`), Observer its own (`WATCH.setup.upgrades`, default Off), multiplayer sends the
   host's (`mpSettings` → `mpGameOpts`).
+  **The rival researches** with the Lab on (`AI_LAB`, `aiLabWant`, `aiResearch` in `js/ai.js`; not on Easy): from
+  `AI_LAB.from` with a Foundry and Chip Fab built, a Lab as a plan entry (its site waits for Alloy and Chips like a
+  turret's), then the next tech in its doctrine's `AI_LAB.order` as soon as it holds the cost (Crystal and Cement with
+  `AI_LAB.spare` besides). Short of Alloy or Chips it saves (`P.labNeed`): the Foundry rests (army ≥ `AI_LAB.army` and no more
+  than `AI_LAB.behind` behind its rival's), the Ammo Plant rests, the Chip Fab makes up to the cost, for `AI_LAB.rest` s;
+  then `AI_LAB.wait` s before it tries again. Never while starved, short of Fuel, called home or under half its rival's
+  army (`aiLabCalm`). `P.labT`, `P.labNeed` are hashed and checked. Test: `tools/research-lockstep-test.js`.
 - **Planetary events** (`EVENTS` in `js/defs.js`, `updateEvents` in `js/sim.js`; new-game option; in missions only with
   `events: true`, as in Trade Winds, whose setup brings the first one forward with `S.nextEvent`): the
   first after 8 minutes, then one every 5–8 minutes (2–3 in a mission, `MISSION_EVENT_GAP`), never one of the last two

@@ -461,6 +461,7 @@ function aiThink(p) {
   aiAllyCmds(p); // (a teammate's commands: see allyCommand)
   aiArmorTrains(p);
   aiTrainCars(p, lander); // (a Troop Car and a Tank Car on its line: TRAIN_CARS)
+  aiResearch(p, me); // (the Upgrades setting on: its Research Lab's next upgrade, AI_LAB)
   if (S.town) aiTown(p, lander); // (Passenger Town: buildings to strip)
   if (S.walker) aiWalker(p, lvl); // (the Walking Factory: board it, hold it)
   if (S.dam) aiDam(p, lander); // (The Dam: guard its own, break a foe's)
@@ -1007,6 +1008,7 @@ function aiThink(p) {
   // it had two of the six it promises by 18 minutes.)
   else if (st.turrets && !firstTurret && (counts.turret || 0) < turretsWanted && counts.foundry && !me.some((b) => b.type === 'turret' && !b.built)) plan = [['turret', turretsWanted]].concat(plan);
   if (replaceCharger) plan = [['charger', 1]].concat(plan.filter(([type]) => type !== 'charger'));
+  if (aiLabWant(p, me)) plan = [['lab', 1]].concat(plan); // (the Upgrades setting on: one Research Lab, once it can spare it: AI_LAB)
   if (sites < siteCap) {
     for (const [type, want0] of plan) {
       if (type === 'turret' && firstTurret && S.time <= defAt && !aiMurCut(P)) continue;
@@ -1055,7 +1057,8 @@ function aiThink(p) {
       const defenceNow = (restoreCharge && counts.smelter && aiAffordable(p, type, ['alloy'])) || (defence(type) && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) || ((type === 'terminal' || type === 'airfield') && aiAffordable(p, type, ['alloy'])) || (type === 'launchpad' && counts.smelter && aiAffordable(p, type, ['alloy', 'chip'])) ||
         (st.missiles && type === saving && counts.smelter && counts.fab && aiAffordable(p, type, ['alloy', 'chip'])) ||
         (type === 'refinery' && oilFirst && aiAffordable(p, type, ['alloy'])) || // (the Hollow's first Refinery: see oilFirst)
-        (type === 'mortar' && blobFirst && aiAffordable(p, type, ['alloy'])); // (against a blob: see blobFirst)
+        (type === 'mortar' && blobFirst && aiAffordable(p, type, ['alloy'])) || // (against a blob: see blobFirst)
+        (type === 'lab' && aiAffordable(p, type, ['alloy', 'chip'])); // (its Research Lab: AI_LAB)
       if (!aiAffordable(p, type) && !defenceNow) {
         if ((BDEFS[type].cost.fiber || 0) > playerGoods(p).fiber) P.fiberWait = S.time; // (the Smelters rest for it: see above)
         if (key(type) && (!counts[type] || type === 'outpost' || type === 'tap')) {
@@ -1106,6 +1109,7 @@ function aiThink(p) {
   // Smelter makes and the colony would never make another robot.
   const fCost = BDEFS.foundry.cost;
   const forFoundry = !me.some((b) => b.type === 'foundry' && (b.built || (b.stock.alloy || 0) + (b.inc.alloy || 0) >= fCost.alloy));
+  const labSave = aiLabSaving(p); // (saving for an upgrade: AI_LAB)
   for (const b of me) {
     const cap = AI_CAPS[b.type];
     if (!cap || !b.built || b.feeRest) continue; // (resting for a seized megastructure's fee: below)
@@ -1115,8 +1119,9 @@ function aiThink(p) {
     // Chip Fab rest too while there is a little of what they make.)
     if (aiRailSaving(P) && P.railRest && !(P.homeCall > S.time) && ((b.type === 'armory' && (stockNow.ammo || 0) >= AI_RAIL_HAUL.ammo) || (b.type === 'fab' && (stockNow.chip || 0) >= AI_RAIL_HAUL.chip))) { if (!b.paused) setPaused(b, true); continue; }
     if (forFoundry && (b.type === 'armory' || (b.type === 'fab' && (stockNow.chip || 0) >= fCost.chip))) { if (!b.paused) setPaused(b, true); continue; }
+    if (labSave && b.type === 'armory' && (stockNow.ammo || 0) >= 4) { if (!b.paused) setPaused(b, true); continue; } // (saving Alloy for an upgrade: AI_LAB)
     if (b.type === 'armory' && aiMissileShort(p, me) && (stockNow.ammo || 0) >= 4) { if (!b.paused) setPaused(b, true); continue; } // (an Architect's missile site first: aiMissileShort)
-    const hi = cap[1] * (missiles && b.type === 'fab' ? 2 : 1), lo = cap[2];
+    const hi = Math.max(cap[1] * (missiles && b.type === 'fab' ? 2 : 1), labSave && b.type === 'fab' ? TECHS[P.labNeed.k].cost.chip + 2 : 0), lo = cap[2]; // (saving for an upgrade: Chips enough for it)
     const have = stockNow[cap[0]] || 0;
     if (!b.paused && have >= hi) setPaused(b, true);
     else if (b.paused && have < lo) setPaused(b, false);
@@ -1327,12 +1332,13 @@ function aiThink(p) {
     // the Command Base not under attack.)
     const foeArmy = aiArmyOf(rivalOf(p)), railRest = aiRailSaving(P) && army >= Math.max(AI_RAIL_HAUL.lead.min, foeArmy + AI_RAIL_HAUL.lead.more, Math.ceil(foeArmy * AI_RAIL_HAUL.lead.times)) && !(P.homeCall > S.time) && workers >= staffed + 3;
     P.railRest = railRest ? 1 : 0;
+    const labRest = aiLabSaving(p, army); // (saving Alloy and Chips for an upgrade: AI_LAB)
     // (Long haul, aiRailRoom: room kept under the bot limit for its line's trains still to come)
     if (P.rail && aiRailRoom(p)) {
       const st = getE(P.rail.a), trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, due = Math.max(0, AI_RAIL.trains - trains);
       if (st && !st.dead && due && spare <= due) b.mode = 'off';
     }
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
@@ -7219,6 +7225,64 @@ function aiTrainCars(p, lander) {
     }
   }
   if (troopTrains(p).length) { const going = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.inside && u.task && u.task.type === 'garrison' && trainRider(u)); if (going.length >= 3) rideHome(p, going, 3); }
+}
+
+/*
+ * Research for the rival (the Upgrades setting on, labOn: docs/upgrades-plan.md, phase 1). The same Lab, costs and times
+ * as the player's, no bonus. From AI_LAB.from s, with a Bot Foundry and a Chip Fab built, it puts up one Research Lab
+ * (a plan entry, aiThink: its site waits for Alloy and Chips like a turret's) once it holds the Lab's Cement with
+ * AI_LAB.spare besides. Then every AI_LAB.every s, with the Lab built and nothing under way, it starts the next upgrade
+ * in its doctrine's order (AI_LAB.order) as soon as it holds the cost (Crystal and Cement with AI_LAB.spare besides).
+ * Its Alloy and Chips never lie in storage (the Foundry takes them), so short of them it saves (P.labNeed): the Foundry
+ * rests and the Chip Fab makes up to the cost (and the Ammo Plant rests, with a little Ammo by), for AI_LAB.rest s at
+ * most; the Foundry only with AI_LAB.army warbots or more and no more than AI_LAB.behind behind its rival's. Not paid for by then, it waits AI_LAB.wait s and tries again. Its Lab is
+ * staffed as the player's is: a Worker goes in while research is under way. Never while it is losing ground or
+ * starving (aiLabCalm), and not on Easy (the plain rules).
+ *   Steward (balanced): economy and army in turn. Warden (turtle): Sentry Optics for its turrets, then Nanite Repair.
+ *   Herald (rusher): Turbo Motors, Nanite Repair. Salvager (raider): Turbo Motors, Long-life Cells. Architect (tycoon):
+ *   Power Tools, Cargo Racks, Rapid Paving.
+ */
+const AI_LAB = {
+  from: 480, every: 15, rest: 150, wait: 150, army: 4, behind: 2, spare: { crystal: 4, cement: 6 },
+  order: {
+    balanced: ['tools', 'motors', 'cargo', 'nanites', 'paving', 'sentry', 'cells'],
+    turtle: ['sentry', 'nanites', 'tools', 'cargo', 'paving', 'motors', 'cells'],
+    rusher: ['motors', 'nanites', 'tools', 'cargo', 'paving', 'cells', 'sentry'],
+    raider: ['motors', 'cells', 'tools', 'cargo', 'nanites', 'paving', 'sentry'],
+    tycoon: ['tools', 'cargo', 'paving', 'cells', 'nanites', 'motors', 'sentry'],
+  },
+};
+/** Does rival p have cost C in storage, with AI_LAB.spare besides? */
+function aiLabCan(p, C) { const sp = spendable(p); return Object.keys(C).every((g) => (sp[g] || 0) >= C[g] + (AI_LAB.spare[g] || 0)); }
+/** Is rival p settled enough to spend on research: not starved (aiBreakout), not short of Fuel, not under attack at home, and its army not under half its rival's? */
+function aiLabCalm(p) {
+  const P = S.players[p], r = rivalOf(p);
+  if (P.starved || P.fuelShort || P.homeCall > S.time) return false;
+  return !(warOn() && r >= 0 && foes(r, p) && aiArmyOf(p) * 2 < aiArmyOf(r));
+}
+/** Does rival p want its Research Lab put up now? (aiThink adds it to the plan.) */
+function aiLabWant(p, me) {
+  if (!labOn() || S.difficulty === 'easy' || S.time < AI_LAB.from || me.some((b) => b.type === 'lab')) return false;
+  if (!me.some((b) => b.type === 'foundry' && b.built) || !me.some((b) => b.type === 'fab' && b.built)) return false;
+  return aiLabCalm(p) && aiLabCan(p, { cement: BDEFS.lab.cost.cement });
+}
+/** Is rival p saving Alloy and Chips for an upgrade now (P.labNeed)? With `army` given: may its Foundry rest for it (aiThink)? */
+function aiLabSaving(p, army) {
+  const P = S.players[p], r = rivalOf(p);
+  if (!P.labNeed || !TECHS[P.labNeed.k] || S.time - P.labNeed.t >= AI_LAB.rest || !aiLabCalm(p)) return false;
+  return army === undefined || army >= Math.max(AI_LAB.army, (r >= 0 && foes(r, p) ? aiArmyOf(r) : 0) - AI_LAB.behind);
+}
+/** The rival's research: the next upgrade in its doctrine's order, when it holds the cost (or saving for it: P.labNeed). */
+function aiResearch(p, me) {
+  const P = S.players[p];
+  if (!labOn() || S.difficulty === 'easy' || P.research) { P.labNeed = null; return; }
+  if (S.time < (P.labT || 0)) return;
+  P.labT = S.time + AI_LAB.every;
+  const k = me.some((b) => b.type === 'lab' && b.built) && aiLabCalm(p) && (AI_LAB.order[P.style] || AI_LAB.order.balanced).find((t) => !tech(p, t));
+  if (!k) { P.labNeed = null; return; }
+  if (aiLabCan(p, TECHS[k].cost)) { P.labNeed = null; startResearch(p, k); return; }
+  if (P.labNeed && S.time - P.labNeed.t >= AI_LAB.rest) { P.labNeed = null; P.labT = S.time + AI_LAB.wait; return; } // (not paid for in time: later)
+  if (!P.labNeed || P.labNeed.k !== k) P.labNeed = { k, t: S.time };
 }
 
 function aiArmorTrains(p) {

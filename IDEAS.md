@@ -7,6 +7,21 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Upgrades, phase 1, Dec 10 2026 (built as the owner approved: docs/upgrades-plan.md; calls made, open questions)
+
+Shipped: Cargo Racks and Turbo Motors say what they do (the text changed, not the code); research under way is in the
+sync check; the **Upgrades** setting (Off / Lab only) in Custom Game, Observer and the lobby (Colony and Horde start on
+Lab only, Versus on Off, as before); the rival researches with the Lab on (`AI_LAB`).
+- **Call made: the rival saves for research.** Its Alloy and Chips never lie in storage (the Foundry takes them), so a
+  plain "goods to spare" gate never fired. It now saves for up to 150 s (`P.labNeed`): the Foundry rests only while its
+  army is no more than 2 behind its rival's. In Hard test games its first upgrade (Power Tools, a Steward's) started at
+  15 to 20 minutes; most short games end before it does. Open: should it save sooner, or start with a cheap upgrade
+  (Rapid Paving) so research matters earlier?
+- **Call made: no research on Easy** (Settler keeps the plain rules).
+- **Open: a second Lab.** A rival that lost its Lab site can end up with two (twice as fast); the player can too. Fine?
+- **Open: Power Tools first** for the Steward and the Architect is the strongest pick (see the plan's balance notes);
+  doctrine win rates with the Lab on haven't been measured on the big bench yet (phase 4).
+
 ## Pressing a lead, forts and Missiles, Dec 10 2026 (three of the owner's asks tried, none shipped; the bench's fortress grew a forward base)
 
 From the owner's game g2108 (104 minutes, lost by the Warlord): 41 army robots to the owner's 26 at 25 minutes and it
