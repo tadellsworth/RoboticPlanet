@@ -25,6 +25,8 @@ const $ = (id) => document.getElementById(id);
  */
 function act(name, args, cb) {
   if (typeof MP !== 'undefined' && MP.on) { MP.order(name, args || [], cb); return; }
+  if (RP.on) return; // (a replay takes no orders: js/replay.js)
+  recNote(ME, name, args); // (the recording of this game: js/replay.js)
   const r = applyOrder(ME, name, args || []);
   // (a site or a road planned while paused to plan: a mission's goal counts it, see Hot Metal in js/missions.js)
   if (planning() && S.mission && ((name === 'place' && r && r.ok) || (name === 'paths' && r && r.laid > 0))) S.mission.planned = (S.mission.planned || 0) + 1;
@@ -2439,6 +2441,7 @@ function syncSaved() {
   syncCloud(); // (Save to the cloud: not in multiplayer or Observer mode)
   const el = $('p-saved');
   if (!el) return;
+  if (RP.on) { el.textContent = 'A replay: nothing here is saved, and your own game stays as it was.'; $('p-quit').textContent = 'Back to the menu'; return; }
   if (UI.watch) { el.textContent = 'Observer mode: nothing here is saved, and your own game stays as it was.'; $('p-quit').textContent = 'Back to the menu'; return; }
   const iron = typeof contIronman === 'function' && contIronman();
   $('p-export').hidden = $('p-slots').hidden = iron;
@@ -4367,11 +4370,14 @@ function enterGame(unsaved) {
   placeMinimap();
   armBack();
   if (!unsaved) saveGame();
+  recBegin(unsaved); // (recorded from its first step: js/replay.js)
 }
 
 function toMenu() {
   closeKeys();
   if (UI.photo) photoExit();
+  recEnd(); // (the recording of the game left is kept: js/replay.js)
+  rpEnd();
   if (UI.watch) watchEnd();
   if (MP.on || MPJ.on) mpQuit();
   ME = 0;
@@ -4543,6 +4549,7 @@ function showGameOver() {
   UI.overShown = true;
   showCheckpoints('o');
   $('o-rematch').hidden = true;
+  if (RP.on) { rpGameOver(); return; } // (a replay: a word, and its timeline goes on: js/replay.js)
   if (UI.watch) { watchOver(); return; } // (a game being watched has its own end, and saves nothing: js/watch.js)
   if (S.contingency && typeof contBattleOver === 'function') { // (a Contingency battle: its result goes back to the globe, after the word in the Command Deck's blue)
     const cwon = S.winner === ME || allies(S.winner, ME);
@@ -4618,6 +4625,7 @@ function showGameOver() {
 function keepPlaying() {
   if (MP.on || S.winner < 0 || !(S.winner === ME || allies(S.winner, ME))) return;
   const wasHow = S.endHow;
+  recNote(ME, '~keep', []); // (the recording notes it as it would an order: js/replay.js)
   S.endless = true;
   S.winner = -1; S.endHow = null;
   UI.overShown = false;
@@ -12159,7 +12167,8 @@ function uiTick(dt) {
   if (!UI.inGame || !S) return;
   checkpointTick();
   commandTransmissionTick();
-  if (UI.watch) watchTick(dt); // (Observer mode: the scout report and the camera, js/watch.js)
+  if (RP.on) rpTick(); // (a replay's bar: js/replay.js)
+  else if (UI.watch) watchTick(dt); // (Observer mode: the scout report and the camera, js/watch.js)
   else scoutTick(); // (scout reports on the rivals, js/scout.js)
   if (S.msgs.length) UI.toastBatch = (UI.toastBatch || 0) + 1; // (the messages of one moment: see toast)
   while (S.msgs.length) {

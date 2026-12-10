@@ -2336,6 +2336,34 @@ body.mm-on .watch-card { width: min(calc(100% - var(--mm-w, 100px) - 8px), 440px
 .m-saves[hidden] { display: none; }
 .m-saves:hover { color: var(--text); }
 @media (pointer: coarse) { .m-saves { min-height: 40px; } }
+/* Replays (js/replay.js): the list (as Saved games) and the bar along the bottom of a replay. */
+#screen-replays { z-index: 35; }
+#screen-replays .sv-card { width: min(100%, 560px); min-width: 0; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow-y: auto; }
+.rp-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rp-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.rp-row small { font-weight: normal; color: var(--muted); }
+.replay-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 6; width: min(calc(100% - 32px), 900px);
+  display: grid; grid-template-columns: auto auto auto 1fr; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 12px;
+  background: rgba(16, 18, 24, 0.88); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); pointer-events: auto; }
+.replay-bar[hidden] { display: none; }
+.rp-play { width: 40px; display: grid; place-items: center; }
+.rp-speed { display: flex; gap: 2px; }
+.rp-speed .btn { min-width: 34px; padding-left: 6px; padding-right: 6px; }
+.rp-speed .btn.on { background: var(--accent, #ff8a66); color: #10121a; border-color: transparent; }
+.rp-clock { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.rp-line { position: relative; height: 28px; min-width: 0; }
+.rp-track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.rp-fill { height: 100%; border-radius: 2px; background: var(--accent, #ff8a66); width: 0; }
+.rp-range { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.rp-marks { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.rp-mark { position: absolute; top: 4px; width: 8px; height: 8px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: #e8c46a; pointer-events: auto; cursor: pointer; }
+.rp-mark.lost { background: #ff6b5a; } .rp-mark.out { background: #ff3b3b; width: 10px; height: 10px; margin-left: -5px; top: 3px; }
+.rp-mark.mine { box-shadow: 0 0 0 2px rgba(120, 190, 255, 0.85); }
+.rp-note { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); }
+.rp-note.bad { color: #ff8a7a; font-weight: 600; }
+body.replaying #watch-card { display: none !important; }
+@media (max-width: 599px) { .replay-bar { grid-template-columns: auto 1fr auto; } .rp-line { grid-column: 1 / -1; } }
+
 /* Saved games (#screen-saves): the autosave and five slots. */
 #screen-saves { z-index: 35; }
 #screen-saves .sv-card { width: min(100%, 520px); min-width: 0; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow-y: auto; }

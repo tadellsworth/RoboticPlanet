@@ -108,10 +108,11 @@ function step(now) {
       // A multiplayer game keeps time with the other players' devices (lockstep.js), paused or not.
       if (UI.inGame && MP.on) mpFrame(dt);
       else if (MPJ.on) { mpFrame(dt); if (running) { _acc += dt * 1.5 * GAME_PACE; let n = 0; while (_acc >= SIM_STEP && n < 10) { simStep(SIM_STEP); _acc -= SIM_STEP; n++; } } } // (joining: asking for the game, the menu's backdrop playing on)
+      else if (UI.inGame && RP.on) rpFrame(dt); // (a replay: its orders given again at their ticks, seeking, its own speed: js/replay.js)
       else if (running) {
         _acc += dt * (UI.inGame ? UI.speed : 1.5) * GAME_PACE;
         let n = 0;
-        while (_acc >= SIM_STEP && n < 10) { simStep(SIM_STEP); _acc -= SIM_STEP; n++; }
+        while (_acc >= SIM_STEP && n < 10) { if (UI.inGame) playStep(); else simStep(SIM_STEP); _acc -= SIM_STEP; n++; } // (playStep: the game recorded as it plays, js/replay.js)
         if (n >= 10) _acc = 0;
       }
       // The demo's warm-up: as many steps as fit in WARM_MS of this frame.
