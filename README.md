@@ -5129,9 +5129,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `craters`, `cracks`, `husks` (checkSave; hashState). Mission: First Contact's *The Harrow*. Tests:
     `lh/harrow-test.js` (the kit).
 - **Research** (`TECHS` in `js/defs.js`, `startResearch`/`updateLab` in `js/sim.js`): a Research Lab (staffed)
-  researches one upgrade at a time, cost paid on start (Cancel refunds), progress `dt × mult` per staffed Lab. Upgrades:
-  Cargo Racks (`botCarry`: Haulers +1, trucks and Tankers +2, Road Trains +6, Freight Trains +8, ships and Maglev Pods +1), Long-life Cells (`drainMul`, and chargers 50% faster; the old Fast Charging upgrade is folded into it), Rapid Paving, Sentry Optics (`turretRange`,
-  `shotsPer`), Turbo Motors (`speedMul`: ground and rail bots; ships and aircraft move on their own speeds), Power Tools (`mult` × 1.15), Nanite Repair (`naniteRepair`).
+  researches one upgrade at a time, cost paid on start (Cancel refunds), progress `dt × labPace` (the colony's `mult` without Power Tools) per staffed Lab. Upgrades:
+  Cargo Racks (`botCarry`: Haulers +1, trucks and Tankers +2, Road Trains +6, Freight Trains +8, ships and Maglev Pods +1), Long-life Cells (`CELLS`: `drainMul` 0.7 on the move, at work and running a building, chargers 50% faster (`chargeMul`) and 50% more charge from each Fuel (`fuelEnergy`); the old Fast Charging upgrade is folded into it), Rapid Paving, Sentry Optics (`turretRange`,
+  `shotsPer`), Turbo Motors (`speedMul`: ground and rail bots; ships and aircraft move on their own speeds), Power Tools (`mult` × `TOOLS_MUL` 1.1, held in `P.tools`; research and refits go by `labPace`, without it; a save from before Dec 10 2026 has its 1.15 turned into 1.1 on loading), Nanite Repair (`naniteRepair`).
   Research under way (`P.research`: key and progress) is in hashState and checked by checkSave.
   **The Upgrades setting** (`UPGRADE_LEVELS` in `js/defs.js`; `opts.upgrades` → `S.settings.upgrades`): `'off'`, `'lab'`
   or `'full'` (the Lab and the Refit Works). `labOn()` reads it (on for both); a mission's own `lab` flag
@@ -5146,7 +5146,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   3 and 5). **Versus starts Off** (the owner's call at the rollout, Dec 10 2026); Full is a pick in Custom Game,
   Observer and the lobby. Its own one-at-a-time queue per colony, apart from the Lab's: `P.refit`
   (`{ key: kind, t }`) and `P.refits` (`{ kind: tiers done }`). `startRefit`/`cancelRefit`/`finishRefit`/`updateWorks` in
-  `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × mult`
+  `js/sim.js`, orders `refit` and `cancelRefit` (js/orders.js): paid on start, all back on Cancel, progress `dt × labPace`
   per staffed Works (two, twice as fast), staffed only while a refit is under way. A finished tier holds at once for
   every robot of the kind (`finishRefit` adds the health it gains to those out, and the armor a defence gains to those
   standing) and every one built after (`addBot` via `refitHp`; a defence's `armorMax`).
