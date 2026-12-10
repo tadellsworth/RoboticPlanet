@@ -13,9 +13,9 @@ touch-only features.
 (`maxSites` in `aiThink`, an old rule for the menu's backdrop game, which is Colonist and has 2 anyway), half a Warlord's
 4: at 5 minutes it had 14 to 18 buildings to colony 2's 22 to 26 in every doctrine game. That hit every bench colony 1 (the
 doctrine games' opponent and the turtler) and COBALT in Observer mode at Commander and Warlord. **Shipped:** the rule is
-gone, so every computer colony gets its level's sites; the bench's turtler keeps 2 (`P.siteCap`, set by the bench only)
-so its results stay comparable (seed 3 Standard Off re-run: the same game to 20 minutes, the same winner).
-`BENCH_TURTLER_SITES=level` lifts it. Warlord, 75 minutes, Off, seed 3 (R: colony 2 wins, T: colony 1 wins, d: draw):
+gone, so every computer colony gets its level's sites. The bench's turtler kept 2 at first (`P.siteCap`, set by the
+bench only); the owner's call the same day: it plays on its level's sites from now on (4 at Warlord), so earlier turtler
+results are not comparable (`BENCH_TURTLER_SITES=2` brings back the old limit to compare). Warlord, 75 minutes, Off, seed 3 (R: colony 2 wins, T: colony 1 wins, d: draw):
 
 | Game | Standard | Long haul |
 |---|---|---|
@@ -26,9 +26,9 @@ so its results stay comparable (seed 3 Standard Off re-run: the same game to 20 
 
 The Steward on colony 2 beat the Herald that beat it 4 of 4 on colony 1; with the cap gone, Steward against Steward
 splits. So the phase 4 doctrine table (all games with the Steward as the held colony 1) says nothing about doctrines.
-**Open:** the turtler on its level's sites beat the Steward rival on both seed-3 maps it had lost (R R before): the
-turtler bench was a weaker opponent than meant. Should it play on 4 sites from now (new baselines), or keep 2? The
-owner's call; then the doctrine games want a re-run with each doctrine on both sides.
+The turtler on its level's sites beat the Steward rival on both seed-3 maps it had lost (R R before): the turtler bench
+was a weaker opponent than meant. **Decided (owner, Dec 10):** 4 sites from now; new baselines come first in the next
+rival work ("the rival fights smarter"). **Open:** the doctrine games want a re-run with each doctrine on both sides.
 
 **The Architect rests its Foundry for research when merely level** (`AI_LAB.aheadBy`: tycoon 1, others still 1.25):
 **shipped,** score-neutral. Architect vs Steward, Full, seed 3 (the Steward still held to 2 sites, as in phase 4):

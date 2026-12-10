@@ -498,7 +498,7 @@ function aiThink(p) {
   }
   // (Dec 10 2026: no longer 2 for colony 1 when the computer runs it: that held COBALT to half a Warlord's sites in
   // Observer mode and the bench's doctrine games, which colony 1 then always lost. The menu's backdrop is Colonist: 2.
-  // P.siteCap is the bench's alone: its turtler keeps the 2 it always had, so its results stay comparable.)
+  // P.siteCap is the bench's alone: BENCH_TURTLER_SITES=2 gives its turtler the old 2, to compare with runs before Dec 10.)
   const maxSites = P.siteCap || lvl.maxSites;
   if (!few) {
     aiWalls(p);
