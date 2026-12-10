@@ -514,6 +514,11 @@ const game = new Function('sfx', source + `
       waste.alloyMax = Math.max(waste.alloyMax, goods.alloy || 0); waste.chipMax = Math.max(waste.chipMax, goods.chip || 0);
       for (const [id, m] of megas) { const b = getE(id); if (m.done === null && b && !b.dead && b.built) m.done = mins(); if (m.fell === null && (!b || b.dead)) m.fell = mins(); }
       if (S.tick % (perMin * 5) === 0) track.push([mins(), armyOf(ME).length, ra.length, playerBuildings(ME).filter((b) => b.built).length, playerBuildings(RV).filter((b) => b.built).length]);
+      // (Dec 10 2026: the rival's missiles each minute: Silos standing, Missiles in them, Missile Factories at work)
+      { const rb = playerBuildings(RV).filter((b) => b.built), si = rb.filter((b) => b.type === 'silo'), mu = rb.filter((b) => b.type === 'munitions');
+        if (si.length || mu.length) { waste.siloMin = (waste.siloMin || 0) + si.length; waste.misIn = (waste.misIn || 0) + si.reduce((n, b) => n + (b.stock.warhead || 0), 0);
+          waste.munMin = (waste.munMin || 0) + mu.length; waste.munWork = (waste.munWork || 0) + mu.filter((b) => !b.paused && /^Working|^Making|^Build/.test(b.status || '')).length;
+          for (const b of mu) { const k = b.paused ? 'paused' : (b.status || '').replace(/[0-9(). %s]+$/, ''); (waste.munSt = waste.munSt || {})[k] = (waste.munSt[k] || 0) + 1; } } }
     }
     // The rival's attacks: what each lost and did in its first three minutes.
     const atk = attacks.map((a) => {
