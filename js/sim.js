@@ -25053,8 +25053,9 @@ function typicalFlight(u) {
 /** What a sortie from base b to (x, y) and back needs in the tank (with a margin). */
 function sortieFuel(u, b, x, y) { return Math.min(100, flightFuel(u, 2 * dist(b.x + 0.5, b.y + 0.5, x, y) + 2 * RUNWAY_LEN + 34) + 6); }
 
-/** Why owner's plane u can't drop `kind` ('outpost', 'warbot' or 'worker') at tile (i, j); '' if it can. */
+/** Why owner's plane u can't drop `kind` ('outpost', 'warbot' or 'worker') at tile (i, j); '' if it can. (An Airship's 'mast': mastDropWhy.) */
 function airdropBlocked(owner, u, kind, i, j) {
+  if (kind === 'mast') return mastDropWhy(owner, u, i, j);
   if (!u || u.dead || u.owner !== owner || !BOTS[u.type].air || BOTS[u.type].bomber) return 'Pick one of your Cargo Planes.';
   const base = planeBase(u);
   if (!base || u.inside !== base.id) return 'The plane must be parked at its Airfield.';
@@ -25083,6 +25084,7 @@ function airdropBlocked(owner, u, kind, i, j) {
  * Airfield to board. Returns '' or why not.
  */
 function orderAirdrop(owner, u, kind, i, j, n) {
+  if (kind === 'mast') return orderMastDrop(owner, u, i, j); // (an Airship deploys a Mooring Mast)
   const why = airdropBlocked(owner, u, kind, i, j);
   if (why) return why;
   const base = planeBase(u), seats = BOTS[u.type].seats;
@@ -25806,6 +25808,157 @@ function setShipLine(owner, u, b) {
   return '';
 }
 
+/*
+ * Deploy a Mooring Mast (the owner's ask, Dec 10 2026), the Airship's Drop Outpost: an Airship takes a Mast kit out (a
+ * Mast's own cost, paid from storage when it's ordered, as a Cargo Plane's Drop Outpost is) to a spot where a Mast may
+ * stand (your own ground, or no-one's in reach: beside a Drop Outpost, say), and the Mast goes up, finished, as it
+ * moors there. It is linked at once to a free Mast of yours (not on a line), one joined to home by road first, and the
+ * Airship that brought it serves the new line: the buildings round it are supplied by air from then on. u.mastDrop is
+ * { x, y, link, since } while it's on order (link: the Mast it'll be linked to), with { px, py, pf } its mooring once it
+ * has set out (u.flight.drop). It sets out from the Mast or Airfield it's moored at (or on its way to) after PLANE_LOAD
+ * s, with Fuel for the leg (it waits for some to be brought); until then Call off gives the kit's goods back.
+ */
+
+/** The Mast or Airfield airship u would set out from on a Mast drop: where it's moored, or where it's flying to; or null. */
+function shipDropFrom(u) {
+  const ok = (b) => (b && !b.dead && b.built && b.owner === u.owner && (BDEFS[b.type].mast || BDEFS[b.type].airfield) ? b : null);
+  if (u.flight) return u.flight.drop ? null : ok(getE(u.flight.to));
+  return ok(u.inside ? getE(u.inside) : null);
+}
+
+/**
+ * The free Mooring Mast of owner's (built, on no line, not promised to another Airship's drop) that a Mast deployed at
+ * (i, j) is linked to: in line range of it (AIRSHIP.minDist apart, an Airship's tank across), one joined to home by road
+ * first, then the one the Airship sets out from (`from`), then the one nearest the Command Base. Or null.
+ */
+function dropLinkMast(owner, u, i, j, from) {
+  const L = getE(S.players[owner].lander), taken = new Set();
+  for (const v of S.bots) if (v !== u && !v.dead && v.owner === owner && v.mastDrop && v.mastDrop.link) taken.add(v.mastDrop.link);
+  let best = null, bk = null;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== owner || !BDEFS[b.type].mast || mastPartner(b) || taken.has(b.id) || (b.x === i && b.y === j)) continue;
+    if (dist(b.x, b.y, i, j) < AIRSHIP.minDist || shipLegFuel(b, { x: i, y: j }) > 90) continue;
+    const k = [onHomeGroup(b) ? 0 : 1, b === from ? 0 : 1, L ? dist2(b.x, b.y, L.x, L.y) : 0, b.id];
+    let less = !bk;
+    for (let n = 0; !less && n < k.length && k[n] <= bk[n]; n++) if (k[n] < bk[n]) less = true;
+    if (less) { best = b; bk = k; }
+  }
+  return best;
+}
+
+/** Why owner's airship u can't deploy a Mooring Mast at (i, j) ('' if it can; `paid`: on order already, checked again as it sets out). */
+function mastDropWhy(owner, u, i, j, paid) {
+  if (!u || u.dead || u.owner !== owner || !BOTS[u.type].airship) return 'Pick one of your Airships.';
+  if (u.mastDrop && !paid) return 'That Airship is taking a Mooring Mast out already (Call off on its panel).';
+  const from = shipDropFrom(u);
+  if (!from) return 'The Airship must be at a Mooring Mast or an Airfield, or on its way to one.';
+  if (!inMap(i, j)) return 'Outside the map.';
+  if (caveTile(tIdx(i, j))) return 'The roof is in the way: no Airship gets into the caves. Put it out on the surface.';
+  const ban = modNoBuild('mast');
+  if (ban) return ban;
+  const pl = canPlace(owner, 'mast', i, j);
+  if (!pl.ok) return pl.reason;
+  if (S.bots.some((v) => v !== u && !v.dead && v.mastDrop && v.mastDrop.x === i && v.mastDrop.y === j)) return 'Another Airship is taking a Mast there already.';
+  if (shipLegFuel(from, { x: i, y: j }) + 6 > 100) return 'Too far: a full tank wouldn\'t get the Airship there.';
+  if (!dropLinkMast(owner, u, i, j, from)) {
+    const masts = S.buildings.filter((b) => !b.dead && b.built && b.owner === owner && BDEFS[b.type].mast);
+    if (!masts.length) return 'Build a Mooring Mast near home first: the new one is linked to it, and the Airship serves the line.';
+    if (masts.every((b) => mastPartner(b))) return 'Every Mooring Mast of yours is on a line (a Mast is on one line at most): build one more near home for the new line, or Unlink one.';
+    return `No free Mooring Mast of yours is in line range of there: the two Masts of a line stand at least ${AIRSHIP.minDist} tiles apart, and an Airship must get across on a tank.`;
+  }
+  if (!paid && !canAffordRoad(owner, BDEFS.mast.cost)) return `A Mooring Mast costs ${costText(BDEFS.mast.cost)}: not enough ${missingGoods(owner, BDEFS.mast.cost)} in storage.`;
+  return '';
+}
+
+/** Order owner's airship u to deploy a Mooring Mast at (i, j), paid from storage now. '' or why not. */
+function orderMastDrop(owner, u, i, j) {
+  const why = mastDropWhy(owner, u, i, j);
+  if (why) return why;
+  payRoad(owner, BDEFS.mast.cost);
+  u.mastDrop = { x: i, y: j, link: dropLinkMast(owner, u, i, j, shipDropFrom(u)).id, since: S.time };
+  return '';
+}
+
+/** Call off airship u's Mast drop before it sets out: the kit's goods go back into storage. '' or why not. */
+function mastDropOff(owner, u, why) {
+  const D = u && u.mastDrop;
+  if (!D || u.owner !== owner) return '';
+  if (D.px !== undefined) return 'It\'s on its way: the Mast goes up when it gets there.';
+  refundRoad(owner, BDEFS.mast.cost, Math.floor(u.x), Math.floor(u.y));
+  u.mastDrop = null; u.noFuel = 0;
+  if (why) postMsg(owner, why, D.x, D.y, 'warn');
+  return '';
+}
+
+/**
+ * Airship u with a Mast drop on order, moored at Mast or Airfield `at`: the kit goes aboard (PLANE_LOAD s), it fills its
+ * tank for the leg (waiting for Fuel if there's too little) and sets out. Riders aboard get off. Returns false when the
+ * drop can't go on any more (called off, its goods back), so it carries on as before.
+ */
+function mastDropStep(u, at, dt) {
+  const D = u.mastDrop;
+  if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + PLANE_MEND * dt);
+  if (u.aboard && u.aboard.length) unloadFerry(u, at);
+  if (S.tick % 6 !== u.id % 6 || S.time - D.since < PLANE_LOAD || S.time - (u.atT ?? -99) < AIRSHIP.dwell) return true;
+  const why = mastDropWhy(u.owner, u, D.x, D.y, true);
+  if (why) { mastDropOff(u.owner, u, `The Airship couldn't take the Mooring Mast out: ${why} Its goods went back into storage.`); return false; }
+  const link = dropLinkMast(u.owner, u, D.x, D.y, at);
+  D.link = link.id;
+  const need = Math.min(100, shipLegFuel(at, { x: D.x, y: D.y }) + 6);
+  fuelPlane(u, at, Math.max(need, 100 - planeFill(u) + 1));
+  if (u.bat < need) {
+    u.noFuel = Math.ceil((need - u.bat) / planeFill(u));
+    const PL = S.players[u.owner];
+    if (S.time - (PL.shipFuelMsg || -999) > 90) { PL.shipFuelMsg = S.time; postMsg(u.owner, `An Airship is waiting for Fuel to take a Mooring Mast out: it needs ${u.noFuel} more (Tankers or a pipeline bring it).`, at.x, at.y, 'warn'); }
+    return true;
+  }
+  const P = mooredAt({ x: D.x, y: D.y }, link.x + 0.5, link.y + 0.5 - AIRSHIP.lift);
+  D.px = P.x; D.py = P.y; D.pf = P.face;
+  exitBuilding(u);
+  u.flight = { ph: 'air', to: 0, from: at.id, drop: 1 };
+  u.vel = 0; u.alt = u.alt || 0; u.boardT = 0; u.noFuel = 0;
+  if (isMe(u.owner)) sfx('takeoff');
+  return true;
+}
+
+/** Airship u has settled over its drop spot: the Mast goes up (beside it if the spot was taken meanwhile), is linked, and u moors there to serve the line. */
+function mastDropLand(u) {
+  const D = u.mastDrop, owner = u.owner;
+  u.mastDrop = null;
+  let at = -1;
+  for (let r = 0; r <= 2 && at < 0; r++) for (let dj = -r; dj <= r && at < 0; dj++) for (let di = -r; di <= r; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+    if (canPlace(owner, 'mast', D.x + di, D.y + dj).ok) { at = tIdx(D.x + di, D.y + dj); break; }
+  }
+  if (at < 0) {
+    refundRoad(owner, BDEFS.mast.cost, D.x, D.y);
+    postMsg(owner, 'The Mooring Mast couldn\'t go up there any more: its goods went back into storage.', D.x, D.y, 'warn');
+    u.flight.drop = 0; u.flight.to = 0; // (it flies on to its line, or the nearest Mast: see flyShip)
+    return;
+  }
+  const x = at % S.W, y = (at / S.W) | 0;
+  if (S.plan[at]) cancelPlan(at);
+  const b = addBuilding(owner, 'mast', x, y, true);
+  b.born = S.time;
+  S.players[owner].stats.built++;
+  S.players[owner].stats.mastDrops = (S.players[owner].stats.mastDrops || 0) + 1; // (Mooring Lines' last goal)
+  markDirty(x, y);
+  if (civClaims(b)) computeTerritory();
+  computeZones();
+  addFx('ring', x + 0.5, y + 0.5, { color: PLAYER_COLORS[owner] });
+  if (isMe(owner)) sfx('complete');
+  let link = getE(D.link);
+  if (!link || link.dead || !link.built || link.owner !== owner || mastLineWhy(owner, b, link)) link = dropLinkMast(owner, u, x, y, null);
+  if (link && !setMastLine(owner, b, link)) {
+    u.home = b.id; airChanged();
+    postMsg(owner, `A Mooring Mast is up, linked to your Mast ${Math.round(dist(b.x, b.y, link.x, link.y))} tiles away: the Airship that brought it serves the line, and the buildings round it are supplied by air.`, x, y, 'good');
+  } else postMsg(owner, 'A Mooring Mast is up, but no free Mast of yours could be linked to it: link it on its panel.', x, y, 'warn');
+  S.players[owner].railT = undefined;
+  const p = shipMooring(u, b);
+  u.x = p.x; u.y = p.y; u.face = p.face;
+  shipArrive(u, b);
+}
+
 /**
  * What airship u would carry from Mast A to Mast B: the rail plan's stock, as a Freight Train carries it (railPlan, and
  * the Freight Train in dispatch). What B keeps and is short of (its supply orders, and what it stocks automatically:
@@ -25857,6 +26010,8 @@ function updateAirship(u, dt) {
   if (u.bat === undefined) u.bat = 100;
   if (u.flight) { flyShip(u, dt); return; }
   const at = u.inside ? getE(u.inside) : null;
+  // A Mast drop on order: from the Mast or Airfield it's moored at, it takes the kit out (see mastDropStep).
+  if (u.mastDrop && at && !at.dead && at.built && at.owner === u.owner && (BDEFS[at.type].mast || BDEFS[at.type].airfield) && mastDropStep(u, at, dt)) return;
   if (at && !at.dead && at.built && at.owner === u.owner && BDEFS[at.type].mast) { shipAtMast(u, at, dt); return; }
   // In an Airfield's hangar (built there), or down in the open (its Mast was taken down under it): off to its line, or
   // else to the nearest Mast (or Airfield) of its owner's to wait there.
@@ -25889,8 +26044,10 @@ function shipDepart(u, to, from) {
  */
 function flyShip(u, dt) {
   const F = u.flight, bt = BOTS[u.type];
-  let to = getE(F.to);
-  if (!to || to.dead || !to.built || to.owner !== u.owner) {
+  if (F.drop && !(u.mastDrop && u.mastDrop.px !== undefined)) { F.drop = 0; F.to = 0; } // (a Mast drop gone: on to its line)
+  const D = F.drop ? u.mastDrop : null;
+  let to = D ? null : getE(F.to);
+  if (!D && (!to || to.dead || !to.built || to.owner !== u.owner)) {
     // Its Mast went: on to its line (the other end), or the nearest Mast or Airfield of its owner's.
     const L = shipLine(u);
     to = L ? L[0] : shipHaven(u);
@@ -25902,7 +26059,7 @@ function flyShip(u, dt) {
     F.to = to.id;
   }
   u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u) * fuelBurn(u));
-  const P = BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 };
+  const P = D ? { x: D.px, y: D.py, face: D.pf } : BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 }; // (a Mast drop: where it'll moor at the new Mast)
   const vmax = bt.speed * evSpeed() * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const dx = P.x - u.x, dy = P.y - u.y, d = dhypot(dx, dy);
   u.alt = Math.min(1, (u.alt || 0) + dt / AIRSHIP.climb, d / AIRSHIP.settle);
@@ -25921,7 +26078,7 @@ function flyShip(u, dt) {
   const err = wrapAngle(P.face - (u.face || 0));
   if (Math.abs(err) > 0.02) { u.face = wrapAngle((u.face || 0) + clamp(err, -AIRSHIP.turn * dt, AIRSHIP.turn * dt)); return; }
   u.face = P.face;
-  shipArrive(u, to);
+  if (D) mastDropLand(u); else shipArrive(u, to);
 }
 
 /** Airship u moors at Mast (or Airfield) m: its goods go into m's stock and its riders get off and carry on. */
@@ -26016,6 +26173,7 @@ function shipAtMast(u, m, dt) {
 
 /** Airship u is lost (shot down, or with its Mast): the goods it was bringing aren't on their way any more. */
 function shipLost(u) {
+  if (u.mastDrop) { if (u.mastDrop.px === undefined) refundRoad(u.owner, BDEFS.mast.cost, Math.floor(u.x), Math.floor(u.y)); u.mastDrop = null; } // (a Mast kit still waiting to set out goes back into storage; on its way, it's lost with it)
   if (u.cargo) {
     const c = getE(u.cargoTo);
     if (c && !c.dead) for (const g in u.cargo) bump(c.inc, g, -u.cargo[g]);
@@ -27706,7 +27864,7 @@ function hashState() {
   if (S.tremor) { num(S.tremor.next); int(S.tremor.n); for (const r of S.tremor.rock) { int(r.x); int(r.y); } } // (the Hollow's tremors)
   for (const b of S.buildings) if (b.veinT !== undefined) { int(b.id); num(b.veinT); } // (Harvesters cutting Bloom veins, which draws the Murmur)
   for (const b of S.buildings) if (b.line) { int(b.id); int(b.line); } // (Airship lines)
-  for (const u of S.bots) if (BOTS[u.type].airship) { int(u.id); int(u.home || 0); num(u.alt || 0); int(u.flight ? u.flight.to : 0); obj(u.cargo); int((u.aboard || []).length); }
+  for (const u of S.bots) if (BOTS[u.type].airship) { int(u.id); int(u.home || 0); num(u.alt || 0); int(u.flight ? u.flight.to : 0); obj(u.cargo); int((u.aboard || []).length); if (u.mastDrop) { const D = u.mastDrop; int(-98); int(D.x); int(D.y); int(D.link || 0); num(D.since); num(D.px); num(D.py); num(D.pf); int(u.flight && u.flight.drop ? 1 : 0); } } // (a Mast drop: mastDropStep)
   // Maglev lines: the pods (their ends and load), the lines going up and the repairs.
   for (const u of S.bots) if (BOTS[u.type].magpod) { int(u.id); int(u.home || 0); int(u.magTo || 0); int(u.magFrom || 0); num(u.vel || 0); obj(u.cargo); num(u.magS ?? -1); int(u.thruTo || 0); }
   for (const b of S.buildings) { if (b.magSite) { int(b.id); int(b.magSite); } if (b.magFrom) { int(b.id); int(b.magFrom); } if (b.magFix) { int(b.id); int(b.magFix.k); int(b.magFix.u); num(b.magFix.since); int(b.magFix.paid); } if (BDEFS[b.type].pylon) { int(b.id); int(b.k || 0); int(b.line || 0); } }

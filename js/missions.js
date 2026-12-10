@@ -1578,6 +1578,7 @@ const MISSIONS = [
       'An <b>Airship</b>, built in an Airfield\'s hangar, flies its line over anything, both ways, 24 goods a trip.',
       'The far Mast stocks what the buildings round it need, and sends their spare goods home on the way back.',
       'Workers, Haulers and Warbots ride it too, and it carries a little Fuel. It burns Fuel and fills up at either Mast.',
+      'An Airship can also <b>deploy a Mast</b> where you tap, like a Cargo Plane drops an Outpost: linked at once to a free Mast.',
       'It is unarmed: in Versus, keep its line clear of enemy Flak Guns.',
     ],
     mode: 'colony', seed: 4141, size: 1, rough: 2, rich: 3, biome: 'autumn', shape: 6, limit: [0, 0, 25],
@@ -1589,7 +1590,7 @@ const MISSIONS = [
     setup(S) {
       kit(S, KIT8, 4);
       const L = getE(S.players[0].lander);
-      L.stock.cement += 24; L.stock.alloy += 10; L.stock.chip += 4; L.stock.fuel += 10;
+      L.stock.cement += 36; L.stock.alloy += 16; L.stock.chip += 4; L.stock.fuel += 10; // (two Masts more: a third at home, and the one an Airship deploys)
       // Airlift's Airfield, built, its hangar stocked for an Airship; a Drop Outpost on the nearest mesa with Crystal (as a
       // Cargo Plane drops one), with two Workers and the goods for a Mast.
       preBuild(0, 'airfield', L.x, L.y, { road: true, stock: { alloy: 9, chip: 9, fuel: 12 } });
@@ -1614,6 +1615,11 @@ const MISSIONS = [
         count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'worker' && u.base && S.buildings.some((b) => b.id === u.base && b.type === 'mast' && farStation(b))).length,
         hint: 'Tap the far Mast → <b>Workers based here</b>: <b>+</b>. It lives out there, and rides the line.',
         ui: '#sh-wk-plus' },
+      { kind: 'mastDrop', n: 1, text: 'Deploy a Mast by Airship', at: 'mast',
+        count: (P) => P.stats.mastDrops || 0,
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'airship'); return u ? { e: u, ui: '#sh-smast' } : null; },
+        hint: 'A 3rd Mast at home; tap the Airship → <b>Deploy a Mooring Mast</b> (<kbd>T</kbd>), tap your land.',
+        ui: "#btn-build, #build-tabs [data-g='move'], .bcard[data-t='mast'], #sh-smast" },
     ],
   },
 

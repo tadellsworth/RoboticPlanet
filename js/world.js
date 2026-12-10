@@ -7778,6 +7778,13 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
+  // An Airship's Mast drop (sim.js mastDropStep): its spot on the map, the Mast it'll be linked to, when, and its mooring once it has set out.
+  for (const u of o.bots) {
+    const D = u.mastDrop;
+    if (D != null && !(BOTS[u.type].airship && obj(D) && Number.isInteger(D.x) && Number.isInteger(D.y) && D.x >= 0 && D.y >= 0 && D.x < o.W && D.y < o.H && Number.isSafeInteger(D.link) && Number.isFinite(D.since) &&
+      ['px', 'py', 'pf'].every((k) => D[k] == null || Number.isFinite(D[k])) && (D.px == null) === (D.py == null))) bad();
+    if (u.flight && u.flight.drop != null && !((u.flight.drop === 0 || u.flight.drop === 1) && (!u.flight.drop || (D && D.px != null)))) bad();
+  }
   if (o.rallies != null && !(Array.isArray(o.rallies) && o.rallies.every((r) => obj(r) && (r.grp == null || Number.isSafeInteger(r.grp)) && (r.rad == null || AGROUP.radii.includes(r.rad)) && (r.safe == null || typeof r.safe === 'boolean')))) bad();
   // No markup anywhere (the map layers are numbers, whatever they hold). A name with markup in it is refused (the game's
   // own names never have any); in text (a message, a status, a player's name) <, > and " are swapped for look-alikes

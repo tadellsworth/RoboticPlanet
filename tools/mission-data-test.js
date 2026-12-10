@@ -119,6 +119,7 @@ const controls = [
   ['graveyard', 1, ['Yard', 'Shuttles +1', 'Tow salvage'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", '#sh-sp-tow']],
   ['graveyard', 2, ['Land a Drop Outpost', 'Land'], ['#sh-sp-post', '#banner-ok']],
   ['graveyard', 3, ['Defend 4', 'Outpost'], [".bcard[data-t='outpost']"]],
+  ['mooring', 6, ['Deploy a Mooring Mast', 'T'], ['#sh-smast']],
   ['voidfleet', 1, ['Flagship', 'Deck', 'Line Ships', '+1'], ["[data-fy='line'][data-d='1']"]],
   ['voidfleet', 2, ['Deck', 'Gunships', '+1', "Join the Flagship's wing"], ["[data-fy='gunship'][data-d='1']", '#sh-sp-wing']],
   ['voidfleet', 3, ['Attack: tap a target'], ['#cap-atk']],

@@ -2756,6 +2756,7 @@ const SHEET_KEYS = {
   'sh-tlayer': ['j', 'Fit a Track Layer'],
   'sh-tlay': ['g', 'Lay track (or stop laying)'],
   'sh-tdeploy': ['h', 'Deploy a Rail Station'],
+  'sh-smast': ['t', 'Deploy a Mooring Mast (or call it off)'],
   'sh-tstream': ['l', 'Refit as Streamliner'],
   'sh-tlong': ['n', 'Refit as Long Train'],
   'sh-tassault': ['q', 'Assault run (or call it off)'],
@@ -5946,6 +5947,7 @@ function mastWhere(m) {
 /** What Airship u is doing, in a few words (its panel, the Mast's, the Army panel's Air tab). */
 function shipStatus(u) {
   const here = u.inside ? getE(u.inside) : null, line = shipLine(u);
+  if (u.mastDrop) return u.mastDrop.px !== undefined ? 'taking a Mooring Mast out' : `loading a Mooring Mast kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}`;
   const goods = u.cargo ? sumValues(u.cargo) : 0, riders = ferryAboard(u).length;
   const load = [goods ? `${goods} goods` : '', riders ? `${riders} rider${riders === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
   if (u.flight) {
@@ -5992,6 +5994,29 @@ function renderShipLine(u) {
     if (why) { sfx('error'); toast(why, 'warn'); } else sfx('order');
     el.dataset.sig = ''; refreshSheet();
   });
+}
+
+/** An Airship's Deploy a Mooring Mast button: pick the spot (the airdrop mode, kind 'mast'), or call a drop off before it sets out. */
+function shipMastButton(u) {
+  if (!u || u.dead) return;
+  if (u.mastDrop) {
+    act('mastDropOff', [u.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); } else { sfx('click'); toast('Mast drop called off: its goods went back into storage.', 'info'); } refreshSheet(); });
+    return;
+  }
+  if (!shipDropFrom(u)) { sfx('error'); toast('The Airship must be at a Mooring Mast or an Airfield, or on its way to one.', 'warn'); return; }
+  sfx('click'); closeSheet(); startAirdrop(u, 'mast');
+}
+
+/** The Airship panel's Deploy a Mooring Mast section: what it does, or the drop under way. */
+function refreshShipMast(u) {
+  const btn = $('sh-smast'), hint = $('sh-smast-hint'), D = u.mastDrop;
+  const out = !!(D && D.px !== undefined);
+  const label = D ? (out ? 'Taking a Mast out…' : 'Call off the Mast drop') : `Deploy a Mooring Mast`;
+  if (btn.dataset.l !== label) { btn.dataset.l = label; btn.innerHTML = label + (D ? '' : ` ${costInline(BDEFS.mast.cost)}`); }
+  btn.disabled = out || (!D && !shipDropFrom(u));
+  const lk = D ? getE(D.link) : null;
+  hint.innerHTML = D ? (out ? `On its way: the Mast goes up where it moors${lk ? `, linked to your Mast ${dirText({ x: D.x, y: D.y }, lk)} of it` : ''}, and it serves that line.` : `Loading the kit${u.noFuel ? `, waiting for ${u.noFuel} more Fuel` : ''}; it sets out from ${u.flight ? 'the Mast it is flying to' : 'here'}. <b>Call off</b> gives the goods back.`)
+    : `It flies a Mast kit (${costText(BDEFS.mast.cost)}, from storage now) to the spot you tap and the Mast goes up there, finished: your own ground, or no-one's near your buildings (beside a Drop Outpost). It is linked at once to a free Mast of yours (one on no line, ${AIRSHIP.minDist}+ tiles off; home first), and this Airship serves the new line, so the buildings round it are supplied by air.`;
 }
 
 /** The Mass Driver's or Catcher's panel section (filled in by renderMdSection). */
@@ -6364,11 +6389,18 @@ function startAirdrop(u, kind) {
   showAirdropBanner();
 }
 
-function airdropWhat(kind) { return kind === 'outpost' ? 'a Drop Outpost' : `2 ${BOTS[kind].plural}`; }
+function airdropWhat(kind) { return kind === 'outpost' ? 'a Drop Outpost' : kind === 'mast' ? 'a Mooring Mast' : `2 ${BOTS[kind].plural}`; }
 
 function showAirdropBanner(problem) {
   const u = getE(UI.dropPlane);
   if (!u || u.dead) { setMode('normal'); return; }
+  if (UI.dropKind === 'mast') { // (an Airship deploys a Mooring Mast: mastDropWhy)
+    const lk = R.dropAt && dropLinkMast(ME, u, R.dropAt.i, R.dropAt.j, shipDropFrom(u));
+    showBanner((problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
+      ? `Deploy a <b>Mooring Mast</b> here (${costText(BDEFS.mast.cost)})?` + (lk ? ` It is linked to your Mast ${dirText({ x: R.dropAt.i, y: R.dropAt.j }, lk)}, and this Airship serves the line.` : '')
+      : `Tap where the Airship puts up a <b>Mooring Mast</b> (${costText(BDEFS.mast.cost)}): your own ground, or no-one's near your buildings (beside a Drop Outpost), ${AIRSHIP.minDist}+ tiles from a free Mast of yours.`), R.dropAt ? 'Deploy' : null, 'Cancel');
+    return;
+  }
   const html = (problem ? `<span class="err">${problem}</span> ` : '') + (R.dropAt
     ? `Drop ${airdropWhat(UI.dropKind)} here?` + (UI.dropKind === 'outpost' ? '' : ' They board the plane at the Airfield first.')
     : `Tap where to drop ${airdropWhat(UI.dropKind)}: ` + (UI.dropKind === 'outpost' ? 'open ground nobody else holds, as far as the plane can reach.' : 'open ground anywhere the plane can reach' + (UI.dropKind === 'warbot' ? ', the enemy\'s land too, or one of your garrisons.' : '.')));
@@ -6393,7 +6425,7 @@ function confirmAirdrop() {
   act('airdrop', [u.id, kind, at.i, at.j], (why) => {
     if (why) { sfx('error'); showAirdropBanner(why); return; }
     sfx('order');
-    toast(kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
+    toast(kind === 'mast' ? 'Mooring Mast loading: the Airship sets out in a moment (once it has moored, if it is in the air).' : kind === 'outpost' ? 'Drop Outpost loading: the plane takes off in a moment.' : `The ${BOTS[kind].plural} head for the Airfield: the plane takes off once they're aboard.`, 'good');
     setMode('normal');
   });
 }
@@ -10739,7 +10771,7 @@ function openBotSheet(u) {
       <button class="btn" id="sh-found">Found a Port on another shore</button>
       <p class="hint"><b>Sail out of the Port</b>: tied up, it sails out to wait just off the Port, where you can tap it on the map. <b>Sail somewhere</b>: it sails to the spot you tap (open water, or right up to a shore) and waits there for your orders; with a mouse, right-click the water while its panel is open. <b>Take warbots aboard</b> loads your warbots standing within ${Math.floor(FERRY_REACH)} tiles of it (with a mouse, select warbots and right-click the Ferry: they walk to the shore beside it and board). <b>Put them ashore</b> lands them on the shore beside it, and it heads home. <b>Found a Port</b>: it loads ${costText(PORT_FOUND.cost)} at its Port and up to ${PORT_FOUND.workers} Workers, and puts up a Port on an empty shore that claims the land round it.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
-    ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div>' : ''}
+    ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div><div class="section-label">Deploy a Mooring Mast</div><p class="hint" id="sh-smast-hint"></p><button class="btn big" id="sh-smast">Deploy a Mooring Mast</button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Armor</div><p class="hint" id="sh-tarmor-hint"></p><button class="btn big" id="sh-tarmor">Armor this train</button><p class="hint err tr-why" id="sh-tarmor-why" hidden></p>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<div class="section-label">Assault run</div><p class="hint" id="sh-tassault-hint"></p><button class="btn big" id="sh-tassault">Assault run</button><p class="hint err tr-why" id="sh-tassault-why" hidden></p>' : ''}
@@ -10772,6 +10804,7 @@ function openBotSheet(u) {
     refreshSheet();
   });
   if ($('sh-tdeploy')) $('sh-tdeploy').onclick = () => startDeployPick(getE(u.id));
+  if ($('sh-smast')) $('sh-smast').onclick = () => shipMastButton(getE(u.id));
   if ($('sh-tlay')) $('sh-tlay').onclick = () => { const v = getE(u.id), on = !(v && v.task && v.task.type === 'lay'); act('trainLay', [u.id, on ? 1 : 0], (r) => {
     if (r) { sfx('error'); toast(r, 'warn'); } else { sfx('order'); toast(on ? (v && v.task && v.task.type === 'lay' ? 'The Track Layer runs to the end of its line and lays the track you planned on from it.' : 'It lays the track planned on from its line once its run is done.') : 'It stops laying: the track planned on from its line is paid from storage again. Lay track sets it off again.', 'info'); }
     refreshSheet();
@@ -11219,7 +11252,7 @@ function refreshAirTab() {
   const fields = myAirfields(), planes = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].air);
   const bombers = planes.filter((u) => BOTS[u.type].bomber), cargo = planes.filter((u) => !BOTS[u.type].bomber && !BOTS[u.type].airship), ships = planes.filter((u) => BOTS[u.type].airship);
   const kinds = BDEFS.airfield.yard.filter((kk) => warOn() || !BOTS[kk].war);
-  const sig = JSON.stringify([fields.map((b) => [b.id, b.yard]), planes.map((u) => [u.id, planeStatus(u), !!(u.inside && !u.mission && !u.flight)]), !!readyBomber()]);
+  const sig = JSON.stringify([fields.map((b) => [b.id, b.yard]), planes.map((u) => [u.id, planeStatus(u), !!(u.inside && !u.mission && !u.flight), BOTS[u.type].airship ? [shipStatus(u), !!shipDropFrom(u)] : 0]), !!readyBomber()]);
   if (sig === UI.armySig) return;
   UI.armySig = sig;
   const L = getE(S.players[ME].lander);
@@ -11244,7 +11277,7 @@ function refreshAirTab() {
     return `<div class="kv army-row"><span>${planeStatus(u)}</span><span>${free ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="outpost">Drop Outpost</button>${warOn() ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="warbot">2 Warbots</button>` : ''}<button class="btn small" data-act="drop" data-id="${u.id}" data-k="worker">2 Workers</button>` : ''}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`;
   }).join('') : '<p class="hint">None yet: order one in an Airfield\'s hangar (+ Cargo Plane above). It flies goods to places you switch to Supply by air, and drops an Outpost, Warbots or Workers anywhere it can reach.</p>';
   h += '<div class="section-label">Airships <span class="label-note">on lines between Mooring Masts</span></div>';
-  h += ships.length ? ships.map((u) => `<div class="kv army-row"><span>${shipStatus(u)}</span><span><button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
+  h += ships.length ? ships.map((u) => `<div class="kv army-row"><span>${shipStatus(u)}</span><span>${!u.mastDrop && shipDropFrom(u) ? `<button class="btn small" data-act="drop" data-id="${u.id}" data-k="mast">Deploy Mast</button>` : ''}<button class="btn small ghost" data-act="showbot" data-id="${u.id}">Show</button></span></div>`).join('')
     : `<p class="hint">None yet: order one in an Airfield's hangar (+ Airship above). It carries ${BOTS.airship.carry} goods and ${BOTS.airship.seats} Workers or Warbots a trip, both ways, between two Mooring Masts you link (a Mast's panel: Link).</p>`;
   $('ar-body').innerHTML = h;
 }
@@ -11836,6 +11869,7 @@ function refreshSheet() {
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && !u.inside && ['attack', 'defend', 'hold', 'loot'].includes(u.task.type));
     if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
     if ($('sh-sline')) renderShipLine(u);
+    if ($('sh-smast')) refreshShipMast(u);
     if ($('sh-fout')) $('sh-fout').hidden = !u.inside || !!u.landing;
     if ($('sh-tarmor')) refreshTrainArmor(u);
     if ($('sh-tassault')) refreshTrainAssault(u);

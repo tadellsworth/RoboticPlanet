@@ -2479,6 +2479,24 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (their routes take the line). With no Worker within `FOOT_CARRY` of a far Mast on a line, any Worker on its ground may
   take its carry-by-hand jobs (`handless` in the dispatch): it rides out and stays. Freight Trucks and Tankers never fly.
   The Cargo Plane's reach (68 tiles from its Airfield, out and back on a tank) bounds where the Outpost can go.
+  **Deploy a Mooring Mast (Dec 10 2026, `tools/mast-drop-test.js`):** an Airship takes a Mast out as a Cargo Plane drops
+  an Outpost. Its panel's **Deploy a Mooring Mast** (key T; or **Deploy Mast** on its row in the Army panel's Air tab)
+  starts the `airdrop` mode with kind `'mast'` (tap the spot, tap again or **Deploy**); the `airdrop` order with that
+  kind goes to `orderMastDrop` (`airdropBlocked` and `orderAirdrop` hand it on), which checks `mastDropWhy` and pays the
+  Mast's own cost from storage (`payRoad`, as a Drop Outpost). The spot is any where `canPlace` would take a Mast (own
+  ground, or no-one's in `BUILD_REACH`: a Drop Outpost's ring counts), out of the caves, within a tank's leg of where it
+  sets out (`shipLegFuel` + 6 ≤ 100: some 200 tiles), and there must be a free Mast to link it to (`dropLinkMast`: built,
+  on no line, not promised to another drop, `AIRSHIP.minDist` off and a tank across; joined to home by road first, then
+  the one it sets out from, then nearest the Command Base). `u.mastDrop` is `{ x, y, link, since }`; it sets out from the
+  Mast or Airfield it is moored at (`shipDropFrom`: or the one it is flying to; `updateAirship` hands it to
+  `mastDropStep`) after `PLANE_LOAD` s, its riders off, its tank filled for the leg (waiting for Fuel like a crossing),
+  its mooring at the new Mast worked out (`px`, `py`, `pf`) and `u.flight.drop` set. `flyShip` flies it there and
+  `mastDropLand` puts the Mast up finished (`addBuilding`, beside the spot within 2 tiles if it was taken meanwhile; the
+  goods back with a message if nowhere), links it (`setMastLine`), makes it the Airship's home and moors it: the line is
+  served at once, so `byAir`/`onFedG` count the buildings round it as connected. **Call off** (the `mastDropOff` order,
+  key T again) refunds until it sets out; an Airship lost before that refunds too (`shipLost`), one lost on the way
+  loses the kit. In `hashState` and `checkSave`; `P.stats.mastDrops` counts them (Mooring Lines' last goal). The rival
+  doesn't use it (it builds no Masts).
   **Riders**: Workers and Warbots take a line in their routes (`airLink`, `airLines`; `findPath` joins a line's Masts at
   `routeCost` × the straight distance plus `routeBoard` tiles; `computeZones` joins their areas; `routeOpts.noAir` keeps
   Haulers and vehicles off), wait at the Mast (`ferryWait` with `air`), board (six seats; it waits `boardWait` s for
@@ -2487,7 +2505,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   across, a touch bigger as it climbs, hanging at the cup moored (the sim moors it there, `AIRSHIP.lift` up the screen
   from the Mast's tile, so it rises off and settles in place), its fans spinning in code, its shadow
   (`airship-shadow`) down-sun, a pool of team light under it at night. The rival AI builds no Masts or Airships (its flak
-  shoots at them). The mission **Mooring Lines** (Sea and Sky) and the colony goal *Mooring lines* teach it.
+  shoots at them). The mission **Mooring Lines** (Sea and Sky; its last goal deploys a Mast by Airship) and the colony goal *Mooring lines* teach it.
 - **Maglev lines** (every map, the Hollow too; `BDEFS.magterm`, `BDEFS.magpylon`, `BOTS.magpod`, `MAGLEV`). A **Maglev
   Terminal** (8 Cement, 6 Alloy, 3 Chips; Build → Move, key G) is a one-tile store whose conveyors join the buildings
   touching it (as a Rail Station's: `stationLinks`, `feedPreview`). The **line** is a Paths tool, **Maglev** (**Shift+M**,

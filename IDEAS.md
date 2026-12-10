@@ -7,6 +7,23 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## An Airship deploys a Mooring Mast, Dec 10 2026 (built as the owner asked: calls made, open questions)
+
+The owner: "Make it so an Airship can deploy a Mooring Mast, similar to how the Cargo Plane drops an Outpost." Built
+(README, Airships and Mooring Masts; `tools/mast-drop-test.js`). Calls made:
+- **Cost and time as the Drop Outpost's:** the Mast's own 6 Cement, 3 Alloy from storage when ordered; the kit loads for
+  `PLANE_LOAD` (3 s), and the Mast goes up finished as the Airship moors (no Worker, no build time).
+- **Linked at once** to a free Mast (on no line): one joined to home by road first, then the one the Airship sets out
+  from, then nearest the Command Base. With none it refuses rather than put up a lone Mast: a Mast is on one line at
+  most, so a second far base needs a second Mast at home. The Airship that brought it serves the new line and leaves
+  its old one (whose other Airship, if any, keeps it). Open: should a home Mast take several lines (a hub, like a
+  Maglev Terminal's `MAGLEV.hub`), so one home Mast serves every far base? That would change the rail plan's two-station
+  view of a line.
+- **Ordered in the air** it takes the kit from the Mast it lands at next. **Call off** refunds only before it sets out
+  (as a Cargo Plane's drop can't be recalled once flying); lost on the way, the kit is lost.
+- **The rival doesn't use it:** it builds no Masts or Airships at all (README), so there's nothing trivial to hook it to.
+  If the rival ever flies Airships, a far Drop Outpost of its own (`AI_SPACE_POST`, the Graveyard's) is where it would.
+
 ## Upgrades, phase 3, Dec 10 2026 (the colony's refits, Sentry Optics on the Works, refit marks; calls made, open questions)
 
 Shipped: Mk II and Mk III on the Refit Works for **Workers, Haulers, Trucks** (Freight Truck and Tanker), **Freight
