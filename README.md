@@ -6846,6 +6846,14 @@ its army waiting there (every armed robot sent to a flag behind the line), the w
 haul game, seed 344771: walled in, economy up, then a Lance that took 29 of the Warlord's buildings in a shot) keeps the
 Warden turtler and from 20 minutes puts a Lance of Corvane's site down near its Command Base at High priority (chosen
 outright, no Uranium needed), two Generators beside it once it stands, fired by the computer's own aim (`aiLanceAim`).
+(Dec 10 2026, from the owner's game where a forward base shredded the Warlord's armies) the fortress also builds a
+forward base 0.4 of the way to the rival the way the sealed line goes up (Outposts out to it, its sites first): one clump
+round a Barracks from 8 minutes, three Mortar Pits, two Pulse Turrets, two Minigun Nests, two Flak, a Bunker, a Disruptor
+Tower and a Repair Station by 24 minutes, its army waiting there; it never moves up (its JSON lists what stands of it,
+`line`, and how far out, `lineAt`). Every game also gives the Missiles each side's Silos fired (`rival.missiles`), all the
+turtler's buildings the rival took or wrecked (`rival.took`), each attack's two armies at launch (`attacks[].armies`:
+rival, turtler), and the rival's Silos, Missiles in them and Missile Factories by state, a look a minute (`waste.siloMin`,
+`misIn`, `munMin`, `munSt`).
 Every game also gives each side's goods made so far (`goods`, the statistics screen's Economy), its Rail Stations and
 trains standing (`rail`) and megastructures standing (`megas`) in `snaps` (now 20, 30, 40, 45 and 60 minutes) and `end`;
 when the rival placed Rail Stations (`waste.railSites`); and every Lance shot (`lances`: minute, side, the other side's

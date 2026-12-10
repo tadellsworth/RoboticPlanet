@@ -7,6 +7,48 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Pressing a lead, forts and Missiles, Dec 10 2026 (three of the owner's asks tried, none shipped; the bench's fortress grew a forward base)
+
+From the owner's game g2108 (104 minutes, lost by the Warlord): 41 army robots to the owner's 26 at 25 minutes and it
+never converted (164 of its robots lost to their 57, nothing captured); a forward base, a Barracks with five kinds of
+gun round it and two or three Mortar Pits, shredded army after army; it built Silos and hardly fired. The bench's
+`BENCH_OPP=fortress` now builds that forward base (README, the Warlord bench). Each change alone against main
+(e9d8b344) on the fortress (12 Long haul) and the 18 games (12 Long haul + 6 Standard, seeds a, the plain turtler);
+score = rival wins + half the draws; "in a lead" = launches of 15+ while its army was 1.3× the turtler's and 6 more.
+
+| Rival (Warlord) | fortress R/T/cap, score | 18 games R/T/cap, score | lost per kill (fort / 18) | turtler buildings taken (fort / 18) | Missiles fired (fort / 18) | launches of 15+, in a lead (18) |
+|---|---|---|---|---|---|---|
+| main | 10/1/1, 10.5 | 11/5/2, 12 | 0.99 / 1.25 | 58 / 102 | 0 / 7 | 41, 16 |
+| 1, press a lead (`rival-experiments/press-lead`) | 10/1/1, 10.5 | 10/3/5, 12.5 | 1.01 / 1.24 | 57 / 101 | 0 / 11 | 51, 24 |
+| 2, guns in a clump priced (`rival-experiments/fort-clump`) | 10/1/1, 10.5 | 11/5/2, 12 | 1.01 / 1.25 | 56 / 110 | 2 / 9 | 42, 17 |
+| 3, Silos at the foe's guns (`rival-experiments/silo-forward`) | 10/2/0, 10 | 8/10/0, 8 | 0.95 / 1.32 | 78 / 92 | 7 / 8 | 27, 15 |
+
+- *1, press a lead* (`aiPress`): with 1.3× its rival's army and 6 more (twice its attack threshold at least), its Foundry
+  not dry of Alloy or Chips a minute and its base not threatened, its marches go as a Warden's push (all it can gather,
+  up to 30, its threshold the floor) and a minute apart instead of two. It did push more in its leads (24 big launches
+  in a lead against 16) but the leads were spent on draws: 1 win fewer, 3 draws more (Standard 7 and Long haul 9 better,
+  Standard 25 and Long haul 25 worse). Adds draws without wins: not shipped. A lead it can convert seems to want the
+  storm, not more marches on forts: a next try could lower `strong` (1.5× and 4) to the press's lead only when the
+  base's guns are light.
+- *2, guns in a clump* (`aiClumpWorth`): in `aiRoutePrice` and at the flag in `aiMarch`, a gun is worth 10% more for each
+  other gun of its owner within 6 tiles (5 at most), a Mortar Pit 35% more again. No game's winner changed on either
+  bench (a few more buildings taken): the rival seldom weighs one fort against another there, it is the army's lead that
+  decides. Not shipped (no gain). Not tried: rushing a fort inside the Mortar Pits' 3-tile blind zone, spread out
+  (unit micro in sim.js's march code, a bigger job).
+- *3, Silos at the foe's guns* (`AI_SILO`): Silos placed where the most of the foe's guns lie in a Missile's reach (not
+  nearest its Command Base), a ready one firing first at a gun in a clump; its missile programme starting with 1 spare
+  Worker, not 4; and its Foundry resting only for a Missile Factory or Silo site short of Alloy or Chips, 90 s from when
+  its army is 2 ahead. Why it seldom fires on main: its Silo sites starve of Alloy (the Foundry takes it) and are given
+  up after 7 minutes (aiThink's stuck sites), so on the fortress 2 Silo-minutes stood in 12 games and its Missile
+  Factory stood paused 98% of the time (no Silo with room). With the change Silos stood (98 Silo-minutes) and it fired
+  7, took 20 buildings more and lost fewer per kill on the fortress, but the Alloy went from the army: 12 → 8 on the 18
+  games (7 worse, 3 better). The same lesson as the Dec 6 `counter-1to4` try: at the Warlord's Alloy, a Missile costs
+  more army than it is worth. Not shipped.
+
+**The call made: nothing shipped in the rival.** The bench's forward base and measures shipped. The fortress bench
+(with the forward base) is near saturated for the Warlord (10 of 12 won on main), so it tells little; the owner's own
+forward bases beat it because a person converts and the bench's Warden does not (its push waits for 1.25× and 4).
+
 ## The rival's carrying, Dec 10 2026 (three of the owner's ideas tried, none shipped)
 
 The follow-up to the Alloy and Chips job below (the Warlord's chain is carrying-limited: Smelters at work ~20%, Chip
