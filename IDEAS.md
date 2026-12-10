@@ -7,6 +7,36 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The rival's traffic: lights, asphalt, overpasses, roads to build against, Dec 9 2026 (tried, not shipped)
+
+The traffic audit found rival Haulers losing a large share of road time (unlit T-junctions from a spur to every
+building, oncoming traffic, give-way stops), and the rival using none of the player's fixes. The owner's plan, tried in
+order on the Warlord bench (Long haul 12 games, 75 minutes; a quick set of 8 games to 30 minutes for the traffic
+measure; score = rival wins + half the draws). Code on branch `rival-experiments/traffic` (one commit a step):
+1. Every 60 s a light (`placeLight`, 1 Alloy) on its 4 worst unlit junctions by `S.tdel` (4 s a minute or more),
+   keeping 6 Alloy. 10 to 25 lights by 30 minutes.
+2. From 15 minutes a Roadworks (two Pavers ordered at the Foundry), an Asphalt Plant once it has Crude, and the busiest
+   30% of its roads marked for asphalt (`setPaveMark`, by `S.heat`). Up to ~75 asphalt tiles by 30 minutes where it has
+   oil; none where it hasn't.
+3. An overpass on its worst four-way crossing waiting 6 s a minute or more. Seldom fires: its roads have few four-way
+   crossings.
+4. Spots against a road it has (3 off a spot that needs a spur) and no Depot beside a junction (4 off).
+
+| Rival | Hauler road time lost (quick set) | goods by 20 / 30 (quick set) | LH 12: R / T / cap | score | goods by 20 / 40 (LH 12) |
+|---|---|---|---|---|---|
+| main | 28.7% | 1636 / 2220 | 8 / 2 / 2 | 9 | 1708 / 2597 |
+| 1 lights | 24.6% (LH 12: 22.9%) | 1598 / 2001 | 6 / 3 / 3 | 7.5 | 1728 / 2523 |
+| 1+2 asphalt | 24.1% | 1598 / 2066 | – | – | – |
+| 1-4 all | (LH 12: 20.5%) | – | 7 / 4 / 1 | 7.5 | 1700 / 2516 |
+
+The traffic gets better (a fifth to a quarter less Hauler road time lost) but goods made don't move and the score
+drops 1.5 both times, so nothing shipped. The bench's new traffic measure (`hl`, `roads` in its snaps) shipped. Open:
+- Road time lost isn't what holds its economy back: its Foundry waits on Alloy and Chips (mines, Crystal), not on
+  Haulers. A traffic fix may pay only once supply is right, or on maps with longer hauls (Immense Standard untried).
+- The Alloy for lights (10 to 25 by 30 minutes) and the Roadworks' chain compete with the Foundry early on; from
+  30 minutes, or only once Alloy piles up, might keep the gain without the cost.
+- Layout (step 4) was never measured on its own.
+
 ## A forward base planted by rail, Dec 9 2026 (built; open questions)
 
 Shipped: Haulers based at Depots and Rail Stations (Keep N Haulers here, 0 to 4), Haulers riding the Troop Car (two seats,

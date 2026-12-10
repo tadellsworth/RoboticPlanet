@@ -134,6 +134,17 @@ const game = new Function('sfx', source + `
     const madeArmy = [0, 0];
     const born = addBot;
     addBot = function (owner, type, ...rest) { const u = born.call(this, owner, type, ...rest); if ((owner === 0 || owner === 1) && BOTS[type] && BOTS[type].army) madeArmy[owner]++; return u; };
+    // (Dec 9 2026, the traffic job) Haulers' road time and the share lost to traffic (TDELAY's own measure, trafficCost,
+    // not faded): hl in the snaps, [seconds on the road, seconds lost]; and the rival's lights, overpasses, asphalt.
+    const hl = [[0, 0], [0, 0]];
+    if (typeof trafficCost === 'function') {
+      const tc = trafficCost;
+      trafficCost = function (u, here, nx, ideal, step, jf, tf, why, dt) {
+        if (u.type === 'hauler' && (u.owner === 0 || u.owner === 1) && ideal > 0) { const h = hl[u.owner]; h[0] += dt; if (why || jf < 1 || tf < 1) h[1] += (step >= ideal ? 0 : 1 - step / ideal) * dt; }
+        return tc.call(this, u, here, nx, ideal, step, jf, tf, why, dt);
+      };
+    }
+    const roadKit = (q) => { let lights = 0, over = 0, asph = 0, road = 0; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === q) { road++; if (S.lights[t]) lights++; if (S.over[t]) over++; if (S.pave && S.pave[t] >= 2) asph++; } return [road, lights, over, asph]; };
     // The rival's waste: buildings it took down, megastructure sites.
     const downs = [], megas = new Map(), railSites = [];
     const dem = demolish;
@@ -411,7 +422,8 @@ const game = new Function('sfx', source + `
           // (Dec 7 2026, the Long haul job: every good made so far, the statistics screen's Economy, and its railway: Rail
           // Stations standing and trains running; and its megastructures standing)
           goods: Math.round(sumValues(P.made || {})), rail: [playerBuildings(q).filter((b) => b.built && BDEFS[b.type].station && !BDEFS[b.type].terminal).length, S.bots.filter((u) => !u.dead && u.owner === q && BOTS[u.type].rail).length],
-          megas: playerBuildings(q).filter((b) => b.built && BDEFS[b.type].mega).map((b) => b.type) };
+          megas: playerBuildings(q).filter((b) => b.built && BDEFS[b.type].mega).map((b) => b.type),
+          hl: [Math.round(hl[q][0]), Math.round(hl[q][1])], roads: roadKit(q) };
       }
       return o;
     };

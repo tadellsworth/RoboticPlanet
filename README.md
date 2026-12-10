@@ -6814,7 +6814,9 @@ outright, no Uranium needed), two Generators beside it once it stands, fired by 
 Every game also gives each side's goods made so far (`goods`, the statistics screen's Economy), its Rail Stations and
 trains standing (`rail`) and megastructures standing (`megas`) in `snaps` (now 20, 30, 40, 45 and 60 minutes) and `end`;
 when the rival placed Rail Stations (`waste.railSites`); and every Lance shot (`lances`: minute, side, the other side's
-buildings it took). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
+buildings it took). (Dec 9 2026) The snaps and `end` also give each side's Haulers' road time and the time lost to
+traffic so far (`hl`: seconds on the road, seconds lost, by TDELAY's own measure, unfaded) and its roads (`roads`: road
+tiles, traffic lights, overpasses, asphalt tiles). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
 railway and its stations and trains at 40, Lance shots and buildings taken by each side, and games with a rival Dome.
 
 ```bash
