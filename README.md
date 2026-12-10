@@ -1164,7 +1164,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   staffed buildings, 7 of them parked in stalled buildings for up to 11 minutes; no Crystal Tap staffed, so the Chip
   Fab waited on Crystal for 7 minutes), the next 10 minutes made 41 Crystal (was 0), 33 Chips (was 7), 81 Alloy (78)
   and 22 Cement (28), and 28 Fiber instead of 93 more on top of 318 in store; the same sites finished.
-- **The Workforce panel** (`js/workforce.js`; Shift+W, the top bar's Workers count, or Workforce in Your robots): your
+- **The Workforce panel** (`js/workforce.js`; Shift+K, the top bar's Workers count, or Workforce in Your robots): your
   Workers counted by activity (building, running, stuck/waiting, carrying, paving, charging, free: `wfWhat`, which also
   words each one, *In the Chip Fab, waiting for Crystal for 3:20*), tap a count to list them a page at a time and a line
   to jump to that Worker; **Problems** (`wfProblems`): sites with goods in and no builder, buildings that want a Worker
@@ -4192,7 +4192,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Select garrison** (`#sh-selgar`, key **S** on the panel; `selectGarrison` in ui.js): on the panel of every garrison
   of yours (Outpost, Keep, Barracks, Bunker, Drop Outpost, deployed Crawler, and the Command Base), it selects the army
   units stationed there (`garrisonUnits(owner, b)` in sim.js): those inside it and those posted there (`u.post`) that
-  are out or on the way; for the Command Base, those posted nowhere. **Shift**+click or **Shift+S** selects only those
+  are out or on the way; for the Command Base, those posted nowhere. **Shift**+click selects only those
   inside (`garrisonUnits(owner, b, true)`). The button shows the count ("Select garrison (23: 15 inside)") and is
   disabled at 0. The panel closes for the selection bar, as after a box. Selecting is interface only (`garrisonUnits`
   only reads, unlike `postOf`); the orders that follow are the usual lockstep ones, and each takes those inside out
@@ -5868,7 +5868,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   ground to hold it, a rival building to attack, or your garrison to station them (with a defence's panel open instead,
   right-click an enemy to aim it there; Shift+right-click, every defence that reaches it). With warbots selected,
   Shift+right-click queues the order instead (see Queued orders below). Ctrl/Shift+1–9 saves a control
-  group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys (Shift held while a pan key is down: `PAN_FAST` 2.5× faster; Shift+W/A pressed with no pan key held keep their shortcuts), the window edge, or right/middle drag; hover for
+  group, 1–9 recalls it (twice jumps to it). Pan with **WASD** or the arrow keys (with Shift: `PAN_FAST` 2.5× faster; Shift+W/A/S/D always pan, no Shift shortcut uses a pan key: Workforce is Shift+K, Ally Shift+O), the window edge, or right/middle drag; hover for
   tooltips. Clicking the same spot again steps through what's piled there (a Crawler on a Foundry, workers at a site). A
   tall building is picked by its picture too (`buildingUpperAt`: the solid pixels of its art and turning head above its
   tiles, a Mooring Mast's cup, a Keep's walls; the one in front where they overlap; the Walking Factory's whole sprite,
@@ -6518,7 +6518,7 @@ first and then computer players, and the host taps a person to move them to the 
 side). Allies never shoot, shell, raid or capture each other, their turrets and Flak leave each other alone, the
 computer only goes after the other team. A computer ally can send spare Warbots against a raid on your land when its
 own base is safe, using a garrison that can reach the raid. **Commands for a computer ally** (`js/ally.js`, the Ally panel: the bar's Ally button
-or Shift+A, shown only with a computer colony on your team): Attack here (Q, then tap an enemy building, robot or
+or Shift+O, shown only with a computer colony on your team): Attack here (Q, then tap an enemy building, robot or
 spot), Defend this area (G, then tap), Help me (H), Hold back (B), Ask for goods (a good's button) and Back to its own
 plan (C), to one ally or all. Each is the order `allyCmd(to, kind, i, j, tid)` (`js/orders.js`), so co-op, 2v2 and
 multiplayer stay in step; `allyCommand` in `js/ai.js` carries it out at once and answers in the ally's voice

@@ -410,7 +410,7 @@ function ecAction(k, v) {
     act('foundryOrder', [f.id, 'hauler', 3], () => { sfx('order'); toast('3 Haulers ordered at the Bot Foundry: they join your roads as they\'re built.', 'good'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'prio') {
     const order = wfLadder(wfAutoOrder(ME)).filter((r) => r !== v);
-    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${WF_ROW[v].name} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+W) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
+    act('wfOrder', [[v].concat(order)], () => { sfx('click'); toast(`${WF_ROW[v].name} to the top of the Workforce ladder (Manual): free Workers go there first. Workforce (Shift+K) changes it back.`, 'info'); EC.d = null; refreshEconomy(true); });
   } else if (k === 'build') {
     if (!BDEFS[v] || !insCanBuild(v)) { sfx('error'); return; }
     sfx('click');

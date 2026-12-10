@@ -1,7 +1,7 @@
 // Browser check for Select garrison, on index.html loaded from file:// (no server): a desktop-sized window starts a
 // game, a Barracks is put down with warbots stationed there (some inside, some out on a flag), and its panel shows
 // Select garrison with the count and S on it. S selects them all and the panel gives way to the selection bar;
-// Shift+S on the panel again selects only those inside; a right-click on open ground brings those inside out.
+// Shift+click on the panel's button selects only those inside (Shift+S pans, as Shift+W/A/D do); a right-click on open ground brings those inside out.
 // No page errors. Screenshots go to outDir.
 // Usage: node tools/select-garrison-e2e.js [outDir]
 const path = require('node:path');
@@ -48,10 +48,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.screenshot({ path: `${out}/select-garrison-2-selected.png` });
   await page.evaluate((id) => openBuildingSheet(getE(id)), ids.bar);
   await page.waitForTimeout(200);
-  await page.keyboard.press('Shift+S');
+  await page.keyboard.down('Shift'); await page.click('#sh-selgar'); await page.keyboard.up('Shift');
   await page.waitForTimeout(200);
   const st2 = await page.evaluate((bid) => ({ n: UI.sel.length, allIn: UI.sel.every((id) => getE(id).inside === bid) }), ids.bar);
-  check('Shift+S selects only the 5 inside', st2.n === 5 && st2.allIn, st2);
+  check('Shift+click selects only the 5 inside', st2.n === 5 && st2.allIn, st2);
   // Right-click open ground: those inside come out.
   const spot = await page.evaluate((bid) => { const b = getE(bid), t = deploySpot(ME, b.x - 4, b.y + 3); const p = worldToScreen((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); return p; }, ids.bar);
   await page.mouse.click(spot.x, spot.y, { button: 'right' });

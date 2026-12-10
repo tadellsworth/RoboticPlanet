@@ -3216,7 +3216,7 @@ const STALL_FREE = 25;
 // nobody is waiting for) puts its producers last, and their workers may leave for a producer of a wanted good.
 const WANT_LOW = 12, RICH_STOCK = 150;
 /*
- * The Workforce ladder (the Workforce panel, Shift+W; see wfOrder in sim.js): the job types spare Workers fill, one row
+ * The Workforce ladder (the Workforce panel, Shift+K; see wfOrder in sim.js): the job types spare Workers fill, one row
  * each. Building sites and Repairs are the builders' jobs (Repairs takes in mending cracked roads, a downed Maglev pylon
  * and capping a fallen Deep Core's shafts), Paving the planned roads, the rest the buildings a Worker runs (`types`).
  * A building a Worker runs that is in no row's types is in Other buildings. In Auto (the default) the ladder is the order
@@ -3468,7 +3468,7 @@ function regionName(biome, cap) {
 }
 
 /*
- * Commands for a computer ally (a team game: the Ally panel, Shift+A; orders.js allyCmd, ai.js allyCommand). Times in
+ * Commands for a computer ally (a team game: the Ally panel, Shift+O; orders.js allyCmd, ai.js allyCommand). Times in
  * game seconds. An attack or Help me sends up to `send` warbots (at least `min` to spare, or it says no) and calls them
  * home after attackFor / helpFor (more on a long march); Defend this area keeps `defendShare` of what it can spare
  * (min to defendMax) on the spot for defendFor, topped up every topUp seconds when it's down to half; Hold back keeps

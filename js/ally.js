@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Commands for a computer ally: interface only. In a team game with a computer colony on your side, Ally on the bar
- * (Shift+A) opens a panel: Attack here (Q) and Defend this area (G) ask for a tap on the map, Help me (H), Hold back
+ * (Shift+O) opens a panel: Attack here (Q) and Defend this area (G) ask for a tap on the map, Help me (H), Hold back
  * (B), Ask for goods (a good's button) and Back to its own plan (C). Each is an order (allyCmd in js/orders.js), so
  * every device in a multiplayer game sees the ally do the same; the ally answers in its own voice (ai.js
  * allyCommand), and where it went shows as a ping on the map (and the minimap). Goods on a supply run from an ally

@@ -2702,7 +2702,7 @@ const SHEET_KEYS = {
   'sh-recall': ['c', 'Call back this warbot'],
   'sh-follow': ['f', 'Follow with the camera (again: stop)'],
   'sh-unpost': ['c', 'Send back stationed warbots'],
-  'sh-selgar': ['s', 'Select garrison (Shift: only those inside)'], // (S pans the map elsewhere; on a garrison's panel it selects)
+  'sh-selgar': ['s', 'Select garrison (Shift+click: only those inside)'], // (S pans the map elsewhere; on a garrison's panel it selects)
   'sh-lstop': ['c', 'Stand down the Lance'],
   'sh-sdeep': ['f', 'Sundering Ray: Strike the Deep'],
   'sh-squake': ['q', 'Sundering Ray: Quake'],
@@ -2915,11 +2915,11 @@ const MAP_KEYS = [
 ];
 const SHIFT_KEYS = {
   f: { group: 'panels', label: 'Order bots (again for the next Foundry)', run: openFoundryOrders },
-  w: { group: 'panels', label: 'Workforce: what your Workers are doing, and who gets them first', run: () => { if (UI.sheetKind === 'wf') closeSheet(); else openWorkforce(); } },
+  k: { group: 'panels', label: 'Workforce: what your Workers are doing, and who gets them first', run: () => { if (UI.sheetKind === 'wf') closeSheet(); else openWorkforce(); } },
   t: { group: 'paths', label: 'Toggle Goods flow', run: () => togglePathsMap('goods', R.goodsMap) },
   l: { group: 'paths', label: 'Toggle Rail network map: which stations your track joins', run: () => togglePathsMap('rail', R.railMap) },
   r: { group: 'army', label: 'Terrain routes: the ways through the terrain into your base, and its back doors', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
-  a: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 }, // (else Shift+A pans, as A does)
+  o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
@@ -3132,8 +3132,8 @@ function initKeyboard() {
     // Camera spots (js/qol.js): Shift+F1–F4 keeps the view, F1–F4 goes back to it.
     const fk = /^f([1-4])$/.exec(k);
     if (fk) { e.preventDefault(); if (e.shiftKey) saveCamSpot(+fk[1]); else goCamSpot(+fk[1]); return; }
-    // Panning already (a pan key held), Shift plus another pan key keeps panning (faster: keyPan), not its Shift shortcut.
-    if (PAN_KEYS[k] && e.shiftKey && [...R.keys].some((q) => PAN_KEYS[q])) { e.preventDefault(); R.keys.add(k); return; }
+    // Shift with W, A, S, D (or an arrow) always pans, faster (keyPan): no Shift shortcut uses a pan key.
+    if (PAN_KEYS[k] && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); R.keys.add(k); return; }
     const shifted = e.shiftKey && SHIFT_KEYS[k] && (!SHIFT_KEYS[k].when || SHIFT_KEYS[k].when()) && SHIFT_KEYS[k];
     if (shifted) { e.preventDefault(); shifted.run(); return; }
     // Enter confirms the banner's main button (Build here, Fire, Lay roads...).
@@ -9202,7 +9202,7 @@ function openBuildingSheet(b) {
         (b.type === 'lander' ? '<p class="hint" id="sh-posted"></p>' : `<div class="kv"><span>Stationed here</span><span id="sh-posted"></span></div>
         <button class="btn small ghost" id="sh-unpost">Send them back to the Command Base</button>`) +
         `<button class="btn" id="sh-selgar">Select garrison</button>
-        <p class="hint">${onTouch() ? 'Selects every warbot stationed here, inside and out, ready for orders.' : 'Selects every warbot stationed here, inside and out (Shift+click or Shift+S: only those inside), ready for orders: right-click where they go and those inside come out.'}</p>` +
+        <p class="hint">${onTouch() ? 'Selects every warbot stationed here, inside and out, ready for orders.' : 'Selects every warbot stationed here, inside and out (Shift+click: only those inside), ready for orders: right-click where they go and those inside come out.'}</p>` +
         (b.type === 'outpost' || b.type === 'keep' || b.type === 'barracks' ? `<div class="section-label">Rally point</div>
         <button class="btn" id="sh-rallypost"></button>
         <p class="hint">Every new warbot from the Bot Foundry is stationed here instead of at the Command Base, and comes back here after its orders. Ones that don't fit wait beside it. One Outpost, Keep or Barracks at a time.</p>` : '') +
@@ -11460,7 +11460,7 @@ function refreshPopSheet() {
       '<p class="hint">Show takes you to each in turn. Warbots stationed at an Outpost come back to it after a fight; every other one belongs to the Command Base.</p>';
   }
   const wv = `<div class="section-label">Where your workers are</div>
-    <div class="actions"><button class="btn${R.workerView ? ' primary' : ''}" id="sh-wview">${R.workerView ? 'Hide workers on the map' : 'Show workers on the map'}</button><button class="btn" id="sh-wf">Workforce<kbd>⇧W</kbd></button></div>
+    <div class="actions"><button class="btn${R.workerView ? ' primary' : ''}" id="sh-wview">${R.workerView ? 'Hide workers on the map' : 'Show workers on the map'}</button><button class="btn" id="sh-wf">Workforce<kbd>⇧K</kbd></button></div>
     <p class="hint">Rings every Worker on the map (and dots it on the minimap) in the colour of what it's doing, with a line to where it's going: ${Object.values(WORKER_VIEW).map(([c, l]) => `<span style="color:${c}">●</span> ${l}`).join(', ')}. Workers inside a building show as a count on it.</p>`;
   // Spare Workers: those past one for each building that takes a Worker and a few free for building (workersWanted),
   // offered for recycling at a Bot Foundry while there are any.
@@ -11765,7 +11765,7 @@ function updateHUD() {
   }
   $('pop').title = `${workers} workers (${idle} free), ${haulers} haulers, trucks and Tankers` + (warOn() ? `, ${war} warbots` : '') + '. Tap for every robot by type.';
   // (Each count with its name under it in the Command Deck look; .pn-l are the names, the old look shows the dots.)
-  const ph = `<span class="pn pn-w" title="Workforce (Shift+W): what your Workers are doing, and who gets them first"><span class="dot" style="background:#ece6da;box-shadow:inset 0 0 0 2px ${PLAYER_COLORS[ME]}"></span><b>${workers}<small class="pn-free"> (${idle} free)</small></b><span class="pn-l">Workers</span></span>` +
+  const ph = `<span class="pn pn-w" title="Workforce (Shift+K): what your Workers are doing, and who gets them first"><span class="dot" style="background:#ece6da;box-shadow:inset 0 0 0 2px ${PLAYER_COLORS[ME]}"></span><b>${workers}<small class="pn-free"> (${idle} free)</small></b><span class="pn-l">Workers</span></span>` +
     ` <span class="pn"><span class="dot" style="background:#ffb547;box-shadow:inset 0 0 0 2px ${PLAYER_COLORS[ME]}"></span><b>${haulers}</b><span class="pn-l">Haulers</span></span>` +
     (warOn() ? ` <span class="pn"><span class="dot" style="background:${PLAYER_COLORS[ME]};border-radius:2px;transform:rotate(45deg)"></span><b>${war}</b><span class="pn-l">Warbots</span></span>` : '');
   if ($('pop').innerHTML !== ph) $('pop').innerHTML = ph;

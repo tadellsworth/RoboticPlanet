@@ -2553,7 +2553,7 @@ Open questions:
 
 Built from the owner's late-game complaint (can't tell what Workers are doing; they're not in the factories wanted).
 Calls made:
-- **Shift+W** opens it (W pans the map, every free letter was taken), and so does a tap on the top bar's **Workers**
+- **Shift+K** opens it (first Shift+W; moved Dec 2026 so Shift+W/A/S/D always pan fast), and so does a tap on the top bar's **Workers**
   count (the Haulers and Warbots counts still open Your robots, as does U). Your robots has a Workforce button too.
 - **On a desktop it sits to the right** (three columns, about 1100 px wide) so the map's lines to each Worker's job
   show on the left. It fits without scrolling at 1280x720, 1440x900 and 1920x1080 with 14 rows; the Workers list

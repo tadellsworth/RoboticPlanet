@@ -186,9 +186,9 @@
       <span>Ping</span><kbd>.</kbd>
     </button>
     <!-- A team game with a computer ally (js/ally.js): its commands (Attack here, Defend this area, Help me, Hold back, Ask for goods). -->
-    <button id="btn-ally" class="tool" hidden title="Ally: command your computer teammate (Shift+A)">
+    <button id="btn-ally" class="tool" hidden title="Ally: command your computer teammate (Shift+O)">
       <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M14 14.2a4.5 4.5 0 0 1 7.5 3.3V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span>Ally</span><kbd>⇧A</kbd>
+      <span>Ally</span><kbd>⇧O</kbd>
     </button>
   </nav>
 </div>
@@ -1055,7 +1055,7 @@
 
       <section id="hs-workforce">
         <h3>Workforce: who gets Workers first</h3>
-        <p>Tap the <b>Workers</b> count in the top bar (<kbd>Shift</kbd>+<kbd>W</kbd>, or <b>Workforce</b> in Your robots) for the Workforce panel. While it's open, the map draws a line from each Worker to its job in the colour of what it's doing, and a small worker with a red slash over every building that wants one and every site waiting for a builder.</p>
+        <p>Tap the <b>Workers</b> count in the top bar (<kbd>Shift</kbd>+<kbd>K</kbd>, or <b>Workforce</b> in Your robots) for the Workforce panel. While it's open, the map draws a line from each Worker to its job in the colour of what it's doing, and a small worker with a red slash over every building that wants one and every site waiting for a builder.</p>
         <ul class="chain">
           <li><b>What they're doing:</b> how many are <b>Building</b> (sites and repairs), <b>Running</b> buildings, <b>Stuck</b> (in a building that can't work, at a site waiting for its goods, or with no way to their job), <b>Carrying</b>, <b>Paving</b>, <b>Charging</b> and <b>Free</b>. Tap a count for those Workers, each in plain words (<i>In the Chip Fab, waiting for Crystal for 3:20</i>, <i>Walking to build the Keep</i>), a page at a time; tap one to go to it.</li>
           <li><b>Problems:</b> sites with their goods in and no builder, buildings that want a Worker and why they don't get one (none free, only the ones kept free for building, held at your cap), and the goods you're short of with what makes them (<i>Crystal short: 2 Crystal Taps unstaffed</i>). Tap one to go there.</li>
@@ -1467,7 +1467,7 @@
           <li><b>Station here</b> (<kbd>V</kbd>), with the − / + count, brings warbots from the Command Base.</li>
           <li><b>Keep here</b> sets how many the Command Base keeps posted there, replacing any that are lost. In the Army panel, <b>Every Outpost keeps 0 / 1 / 2 / 5</b> sets them all at once.</li>
           <li><b>Send them back to the Command Base</b> (<kbd>C</kbd>).</li>
-          <li><b>Select garrison</b> (<kbd>S</kbd>; the Command Base's panel has it too) selects every warbot stationed there, those inside and those out or on the way; its count is on the button (<i>Select garrison (23: 15 inside)</i>). <kbd>Shift</kbd>+click (or <kbd>Shift</kbd>+<kbd>S</kbd>) selects only those inside. The panel gives way to the selection bar, as after a box: right-click where they go (open ground, a rival building or robot, another garrison), add them to an <b>Army group</b>, or press <kbd>C</kbd> to call back the ones out. Those inside come out to obey.</li>
+          <li><b>Select garrison</b> (<kbd>S</kbd>; the Command Base's panel has it too) selects every warbot stationed there, those inside and those out or on the way; its count is on the button (<i>Select garrison (23: 15 inside)</i>). <kbd>Shift</kbd>+click selects only those inside. The panel gives way to the selection bar, as after a box: right-click where they go (open ground, a rival building or robot, another garrison), add them to an <b>Army group</b>, or press <kbd>C</kbd> to call back the ones out. Those inside come out to obey.</li>
           <li><b>When enemies come near</b>: <i>Go out and fight</i> (as it starts) sends them out at enemies close by (they let one go once it's 9 tiles from the fort) and back in once it's clear, and, while its own walls are quiet, out to defend your buildings under attack within 14 tiles; <i>Hold inside</i> keeps them in until you press <b>Send them out to fight</b>.</li>
           <li><b>Make this the rally point for new warbots</b> (Outposts, Keeps and Barracks; one at a time, tap again to clear): new warbots, Bulwarks and Torches are stationed there, and any that don't fit wait beside it.</li>
         </ul>
@@ -1797,7 +1797,7 @@
 
       <section id="hs-ally">
         <h3>Commanding a computer ally</h3>
-        <p>In a team game with a computer colony on your side (<b>Teams: 2 vs 2</b>, or a multiplayer team with a computer seat), <b>Ally</b> on the bar (<kbd>Shift</kbd>+<kbd>A</kbd>) opens its panel: its callsign and doctrine, how many warbots it has and what it is doing for you. With two computer allies, pick one at the top, or <b>All</b>.</p>
+        <p>In a team game with a computer colony on your side (<b>Teams: 2 vs 2</b>, or a multiplayer team with a computer seat), <b>Ally</b> on the bar (<kbd>Shift</kbd>+<kbd>O</kbd>) opens its panel: its callsign and doctrine, how many warbots it has and what it is doing for you. With two computer allies, pick one at the top, or <b>All</b>.</p>
         <ul class="chain">
           <li><b>Attack here</b> (<kbd>Q</kbd>): then tap an enemy building, an enemy robot or a spot. It sends up to 20 of the warbots it can spare (it always keeps its home guard), at the building first, and calls them home when it's down or after about two and a half minutes. Then it goes back to its own plan.</li>
           <li><b>Defend this area</b> (<kbd>G</kbd>): then tap ground. Half of the warbots it can spare (2 to 12) hold a rally flag there for about ten minutes, and it sends more when they're down to half.</li>
@@ -2260,7 +2260,7 @@
         </ul>
         <p><b>Health bars and goods.</b> A thin bar over a robot or building shows its health once it's damaged: green, then amber, then red. What you've picked shows one anyway, faint while it's whole. <b>Health bars</b> in the pause menu's Settings hides them for everything else. Near the camera a small <b>+N</b> with the good's colour rises where your buildings make goods or storage takes them in, a few at a time (none on Graphics Saver, or zoomed far out).</p>
         <p><b>Vibration.</b> On a phone that can vibrate, a short buzz says an order went through (warbots sent, a building placed, a road built) and marks a warning. Switch it off with <b>Vibration</b> in the pause menu's Settings.</p>
-        <p class="keys"><b>Mouse.</b> Scroll to zoom (on a Mac, pinch the trackpad; swipe sideways or Shift + scroll to pan). Pan with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys (hold <kbd>Shift</kbd> while panning to go faster, for big maps), by resting the mouse at the edge of the window, or by right- or middle-dragging. Click to select, and rest the mouse on anything for a tip.</p>
+        <p class="keys"><b>Mouse.</b> Scroll to zoom (on a Mac, pinch the trackpad; swipe sideways or Shift + scroll to pan). Pan with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys (<kbd>Shift</kbd>+<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> always pans faster, for big maps), by resting the mouse at the edge of the window, or by right- or middle-dragging. Click to select, and rest the mouse on anything for a tip.</p>
         <ul class="chain keys">
           <li><b>Drag a box</b> round your warbots (Bulwarks, Torches and the rest of the army too) to select them (a box round a garrison takes all but one inside; Shift adds to the selection). With Blueprints on (Settings), a box round buildings of yours and no warbots offers <b>Save as blueprint</b> (see Buildings and sites).</li>
           <li>Then <b>right-click</b>: open ground to hold it, a rival robot to hunt it (when it falls they go after the next enemy robot close by, and with none left they hold the ground there), a rival building to attack it, your Outpost, Keep, Bunker, Drop Outpost or Command Base to station them, your Repair Station to get the damaged ones fixed, or your Ferry to walk over and board. For Move, Hunt, Attack and Station, Warbots with no route stay on their current orders and the message counts how many can go. Warbots already in range can be ordered to fire. A move starts its own flag if a Hunt is nearby.</li>
@@ -2275,15 +2275,15 @@
           <li><kbd>Shift</kbd>+<kbd>R</kbd> Terrain routes: the ways through the terrain into your base, and its back doors.</li>
           <li><kbd>Q</kbd> Army panel. Inside it: <kbd>Q</kbd> Attack, <kbd>G</kbd> Hold ground, <kbd>V</kbd> Station, <kbd>1</kbd>–<kbd>4</kbd> group size, <kbd>Z</kbd>/<kbd>X</kbd> Army or Air tab, <kbd>E</kbd> Strike. Picking a bomber's target, <kbd>B</kbd> or <kbd>N</kbd> switches between Bomb and Napalm.</li>
           <li><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>6</kbd> select an Army Group (twice to go to it), <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>6</kbd> its panel.</li>
-          <li><kbd>S</kbd> on a garrison's panel (Outpost, Keep, Barracks, Bunker, Command Base...): <b>Select garrison</b>, every warbot stationed there; <kbd>Shift</kbd>+<kbd>S</kbd> only those inside.</li>
+          <li><kbd>S</kbd> on a garrison's panel (Outpost, Keep, Barracks, Bunker, Command Base...): <b>Select garrison</b>, every warbot stationed there (<kbd>Shift</kbd>+click the button: only those inside).</li>
           <li><kbd>C</kbd> recall all warbots; <kbd>F</kbd> select every warbot (all but one in each garrison; while the camera follows a unit, <kbd>F</kbd> stops following instead); <kbd>,</kbd> pick the idle ones, a group at a time.</li>
-          <li><kbd>Shift</kbd>+<kbd>W</kbd> opens (and closes) the <b>Workforce</b> panel: what every Worker is doing, what waits for one, and the priority ladder.</li>
+          <li><kbd>Shift</kbd>+<kbd>K</kbd> opens (and closes) the <b>Workforce</b> panel: what every Worker is doing, what waits for one, and the priority ladder.</li>
           <li><kbd>U</kbd> on a building's or site's panel turns <b>Work under fire</b> on or off for it (with no panel open, <kbd>U</kbd> opens Your robots).</li>
           <li><kbd>Shift</kbd>+<kbd>U</kbd> opens (and closes) the <b>Trains</b> panel: every Freight Train, where it is, what it carries, its upgrades, and refits for several at once (The Trains panel). On a train's own panel: <kbd>R</kbd> Armor, <kbd>P</kbd> Troop Car, <kbd>K</kbd> Tank Car, <kbd>L</kbd> Streamliner, <kbd>Q</kbd> <b>Assault run</b> (then click the drop; right-click or <kbd>Esc</kbd> cancels), <kbd>U</kbd> Remove.</li>
           <li><kbd>Shift</kbd>+<kbd>G</kbd> opens (and closes) the <b>Greening</b> panel: the land made ready, what counts and the goal (Terraforming: big projects and greening).</li>
           <li><kbd>Shift</kbd>+<kbd>F</kbd> opens your Bot Foundry's <b>Order bots</b> list from anywhere, to order more robots without leaving what you're looking at (again for your next Foundry, if you have several).</li>
           <li><kbd>Shift</kbd>+<kbd>P</kbd> Photo mode: the interface hidden for a picture of your colony (see Views, statistics and settings).</li>
-          <li><kbd>H</kbd> or <kbd>Home</kbd> your base; <kbd>J</kbd> latest alert (again for the one before); <kbd>F1</kbd>–<kbd>F4</kbd> a camera spot (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd> keeps one); <kbd>F</kbd> on a robot's panel: <b>Follow</b> it with the camera (again, or <kbd>Esc</kbd>, to stop); <kbd>M</kbd> minimap; <kbd>.</kbd> or <kbd>Alt</kbd>+click ping the spot under the mouse for your team (multiplayer); <kbd>Enter</kbd> chat (multiplayer); <kbd>Shift</kbd>+<kbd>A</kbd> the Ally panel (a team game with a computer ally); <kbd>+</kbd>/<kbd>−</kbd> zoom.</li>
+          <li><kbd>H</kbd> or <kbd>Home</kbd> your base; <kbd>J</kbd> latest alert (again for the one before); <kbd>F1</kbd>–<kbd>F4</kbd> a camera spot (<kbd>Shift</kbd>+<kbd>F1</kbd>–<kbd>F4</kbd> keeps one); <kbd>F</kbd> on a robot's panel: <b>Follow</b> it with the camera (again, or <kbd>Esc</kbd>, to stop); <kbd>M</kbd> minimap; <kbd>.</kbd> or <kbd>Alt</kbd>+click ping the spot under the mouse for your team (multiplayer); <kbd>Enter</kbd> chat (multiplayer); <kbd>Shift</kbd>+<kbd>O</kbd> the Ally panel (a team game with a computer ally); <kbd>+</kbd>/<kbd>−</kbd> zoom.</li>
           <li><kbd>I</kbd> Statistics (the Economy panel's History); <kbd>U</kbd> Your robots; <kbd>Y</kbd> Economy; <kbd>?</kbd> How to play; <kbd>`</kbd> Boosts.</li>
           <li><kbd>[</kbd> <kbd>]</kbd> game speed; <kbd>Space</kbd> pause; <kbd>Shift</kbd>+<kbd>Space</kbd> (or <kbd>Pause</kbd>) plan while paused, <kbd>Space</kbd> again resumes; <kbd>Alt</kbd>+<kbd>Enter</kbd> full screen.</li>
           <li>Placing a blueprint, <kbd>R</kbd> turns it a quarter turn.</li>

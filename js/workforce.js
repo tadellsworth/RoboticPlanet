@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Terrafall — the Workforce panel (Shift+W, or tap the Workers count in the top bar): what every Worker is doing, what
+ * Terrafall — the Workforce panel (Shift+K, or tap the Workers count in the top bar): what every Worker is doing, what
  * is held up for want of one, and the priority ladder of job types the Workers fill (WF_ROWS in defs.js; the rules are
  * dispatch's and wfOrder's in sim.js, every change an order in orders.js).
  *

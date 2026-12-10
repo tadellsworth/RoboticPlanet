@@ -2702,7 +2702,7 @@ function dispatch(p) {
   // Can this colony charge anywhere right now (a Fuel Station with Fuel)? Can its trucks fill up?
   P.canCharge = blds.some((b) => b.built && BDEFS[b.type].charger && !chargerDry(b) && !murmurCutOn(b));
   P.canRefuel = blds.some((b) => b.built && (BDEFS[b.type].store || BDEFS[b.type].charger) && (b.stock.fuel || 0) - (b.res.fuel || 0) >= 1);
-  // The player's Workforce settings (its panel, Shift+W: see wfOrder), if any: its own order of the rows (Manual), each
+  // The player's Workforce settings (its panel, Shift+K: see wfOrder), if any: its own order of the rows (Manual), each
   // row's minimum, cap and pin, and how many Workers each row has now. None (W null) for a player who never touched them
   // and for the rival AI: everything below then runs as it always has.
   const W = P.wf ? wfSetup(p) : null;
