@@ -429,6 +429,11 @@ Record human games, anonymously and opt-in, to compile data and tune the compute
 
 ## Proposal: anonymous opt-in uploads of game recordings, to tune the rival (Dec 10 2026: for the owner to decide; nothing built)
 
+**The owner's decision (Dec 11 2026): not for now; nothing is built.** If it's picked up again, the owner's answers stand:
+a settings switch only (off by default, no one-time card), no upload key, no install id, Cloudflare R2 for storage, and
+retention long enough for periodic scans that gather playing data to tune the rival (about 180 days). Until then,
+the owner's own exported replays (More → Replays → File) can feed the same analysis by hand.
+
 Step 1 of "Game recordings to make the rival smarter" is in the game: every single-player game is recorded on the
 device (`js/replay.js`, More → Replays: watch, seek, export a `.tfreplay` file). Measured: a 60-minute game on a Large
 map is about **0.7 MB** with a checkpoint every two game minutes; without the checkpoints (which can be rebuilt by
