@@ -3033,13 +3033,13 @@ const SURGE_LULL = 60;
  * is paid from storage when research starts; `time` is seconds of work by a staffed Lab.
  */
 const TECHS = {
-  cargo:   { name: 'Cargo Racks', desc: 'Haulers carry 3 goods instead of 2, Freight Trucks 10 instead of 8, Road Trains 36 instead of 30 and Freight Trains 64 instead of 56.', cost: { chip: 4, crystal: 6, alloy: 6 }, time: 90 },
+  cargo:   { name: 'Cargo Racks', desc: 'Haulers carry 3 goods instead of 2, Freight Trucks 10 instead of 8, Tankers 12 instead of 10, Road Trains 36 instead of 30 and Freight Trains 64 instead of 56; Container Ships, Tanker Ships and Maglev Pods carry 1 more.', cost: { chip: 4, crystal: 6, alloy: 6 }, time: 90 },
   cells:   { name: 'Long-life Cells', desc: 'Bot batteries drain 30% slower, and Fuel Stations charge them 50% faster.', cost: { chip: 4, crystal: 8 }, time: 90 },
   // No longer offered (folded into Long-life Cells: bots spend under 1% of their time charging); kept for old saves.
   charge:  { name: 'Fast Charging', desc: 'Fuel Stations charge bots 50% faster.', cost: { chip: 4, crystal: 6, alloy: 4 }, time: 75 },
   paving:  { name: 'Rapid Paving', desc: 'Roads, bridges and tunnels take 40% less time to lay.', cost: { chip: 3, crystal: 4, alloy: 4 }, time: 60 },
   sentry:  { name: 'Sentry Optics', desc: 'Pulse Turrets reach 1.5 tiles further and get 6 shots from each Crystal.', cost: { chip: 4, crystal: 10 }, time: 75 },
-  motors:  { name: 'Turbo Motors', desc: 'Every bot moves 15% faster.', cost: { chip: 6, crystal: 8, alloy: 8 }, time: 120 },
+  motors:  { name: 'Turbo Motors', desc: 'Ground and rail bots move 15% faster (ships and aircraft do not).', cost: { chip: 6, crystal: 8, alloy: 8 }, time: 120 },
   tools:   { name: 'Power Tools', desc: 'Workers build, gather and run buildings 15% faster.', cost: { chip: 6, crystal: 10, alloy: 6 }, time: 120 },
   nanites: { name: 'Nanite Repair', desc: 'Bots and buildings slowly mend themselves once nothing has hit them for a while.', cost: { chip: 4, crystal: 8, alloy: 4 }, time: 100 },
 };
