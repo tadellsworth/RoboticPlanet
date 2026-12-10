@@ -7216,17 +7216,19 @@ function doStaff(u, t, dt) {
         b.gFull = node < 0 && full ? 1 : 0; // (see stallWhy)
         if (b.gFull) { b.status = 'Storage full, waiting for pickup'; noteStall(b, true); t.wait = 1; return; }
         t.face = false;
+        if (def.bedrock) b.qRock = 0; // (a Quarry: 1 cutting a rock face, 2 digging, once its boulders are gone: drawn on the map, drawRockMark)
         if (node < 0 && def.bedrock) {
           // A Quarry out of boulders keeps going: Stone cut from a rock face in reach, or dug out of the ground,
           // while the colony is short of it (it rests once there's plenty in storage).
           const have = goodTotal(b.owner, 'stone');
           b.rest = have >= def.bedrock.rest ? 1 : 0;
+          b.qRock = 1; // (out of boulders, resting or not: its mark shows on the map)
           if (b.rest) { b.status = `Resting: you have ${have} Stone (it cuts more below ${def.bedrock.rest})`; noteStall(b, true); t.wait = 3; return; }
           node = findFace(b, def.radius);
           t.gtype = def.gather;
-          if (node < 0) { b.status = 'Digging Stone out of the ground (slow; it never runs out)'; t.phase = 'dig'; t.timer = def.bedrock.dig; return; }
-          t.face = true;
-          b.status = 'Cutting Stone from the rock face (it never runs out)';
+          if (node < 0) { b.qRock = 2; b.status = 'No boulders left: digging Stone out of the ground (slow; it never runs out)'; t.phase = 'dig'; t.timer = def.bedrock.dig; return; }
+          t.face = true; b.qRock = 1;
+          b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
         } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return; }
         else if (node < 0) { b.status = gatherRes(b.type) === R_VEIN && countResIn(b.x, b.y, def.radius, R_VEIN) ? 'The Bloom veins in reach are growing back' : `No ${RES[gatherRes(b.type)].name.toLowerCase()}s left in reach`; t.wait = 3; return; }
         else b.status = 'Gathering ' + GOOD[RES[t.gtype].good].name;

@@ -3628,7 +3628,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   A dry Oil Pump shows a crossed-out oil drop over it, frees its worker and says so once: demolish it (any Crude
   still in a demolished building goes to storage). Harvesters, Ore Mines, Crystal Taps and Bio Farms do the
   same with their own resource crossed out when nothing is left in reach (and go back to work if groves regrow).
-  A Quarry never runs dry (`bedrock` in its definition): out of boulders, its worker cuts Stone from the nearest
+  A Quarry never runs dry (`bedrock` in its definition; `b.qRock` 1 cutting a face, 2 digging, drawn as an amber cliff-and-pick
+  or shovel badge by `drawRockMark`): out of boulders, its worker cuts Stone from the nearest
   rock face in reach (`rockFace`: ground against a crag or a cliff; 8 s a Stone, about 4 a minute) or, with none,
   digs it at the Quarry (20 s, about 2½ a minute), against about 8 a minute from boulders. It rests while the colony
   has `bedrock.rest` (40) Stone or more, so renewable Stone only flows when it's needed.

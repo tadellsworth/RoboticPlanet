@@ -9057,6 +9057,7 @@ function render(dtReal) {
       if (mine && S.players[ME].rallyPost === e.id) drawRallyMark(ctx, cx + z * 0.34, cy - z * 0.5, z);
       if (mine && e.unlinked) drawNoRoad(ctx, cx + z * 0.32, cy + z * 0.3, z);
       if (mine && (e.depleted || (e.type === 'pump' && pumpDry(e)))) drawDryOil(ctx, cx, cy - z * 0.55, z, e);
+      else if (mine && e.qRock) drawRockMark(ctx, cx, cy - z * 0.55, z, e.qRock); // (a Quarry out of boulders: cutting rock faces, or digging)
       if (e.cut && R.clean < 2) drawCutOff(ctx, cx, cy, z);
       if (e.paused && R.clean < 2) {
         ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -10509,6 +10510,40 @@ function drawDryOil(ctx, x, y, z, b) {
   ctx.lineWidth = Math.max(1.5, r * 0.16);
   ctx.beginPath(); ctx.moveTo(x - r * 0.62, y + r * 0.62); ctx.lineTo(x + r * 0.62, y - r * 0.62); ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+/**
+ * A Quarry out of boulders, still working (b.qRock): a badge with a cliff and a pick over it (1, cutting a rock face), or
+ * a shovel in the ground (2, digging). Amber, not crossed out: it never runs out, but it's slower than boulders.
+ */
+function drawRockMark(ctx, x, y, z, kind) {
+  const r = Math.max(8, z * 0.24), bob = Math.sin(R.time * 3) * r * 0.06;
+  y += bob;
+  ctx.fillStyle = 'rgba(20,16,14,0.85)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffb547';
+  ctx.lineWidth = Math.max(1.2, r * 0.12);
+  ctx.stroke();
+  // The cliff: a stepped rock face in grey.
+  ctx.fillStyle = '#9a9488';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.62, y + r * 0.5);
+  ctx.lineTo(x - r * 0.62, y - r * 0.05); ctx.lineTo(x - r * 0.25, y - r * 0.05); ctx.lineTo(x - r * 0.25, y - r * 0.45);
+  ctx.lineTo(x + r * 0.15, y - r * 0.45); ctx.lineTo(x + r * 0.15, y + r * 0.5);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#e8d8c0';
+  ctx.lineWidth = Math.max(1.2, r * 0.13);
+  ctx.beginPath();
+  if (kind === 1) { // a pick swung at the face
+    const s = Math.sin(R.time * 6) * 0.25;
+    ctx.save(); ctx.translate(x + r * 0.42, y + r * 0.1); ctx.rotate(-0.6 + s);
+    ctx.moveTo(0, r * 0.35); ctx.lineTo(0, -r * 0.3); ctx.moveTo(-r * 0.28, -r * 0.22); ctx.quadraticCurveTo(0, -r * 0.42, r * 0.28, -r * 0.22);
+    ctx.stroke(); ctx.restore();
+  } else { // a shovel dug into the ground
+    ctx.moveTo(x + r * 0.42, y - r * 0.45); ctx.lineTo(x + r * 0.42, y + r * 0.2); ctx.stroke();
+    ctx.fillStyle = '#e8d8c0';
+    ctx.beginPath(); ctx.moveTo(x + r * 0.28, y + r * 0.2); ctx.lineTo(x + r * 0.56, y + r * 0.2); ctx.lineTo(x + r * 0.42, y + r * 0.5); ctx.closePath(); ctx.fill();
+  }
 }
 
 function drawDepletedRes(ctx, x, y, z, res) {
