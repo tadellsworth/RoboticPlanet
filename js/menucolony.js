@@ -132,10 +132,31 @@ function mcoDraw(t, dt) {
   if (c < 0.8) {
     const q = c / 0.8, x = B.cx - 1600 + 3200 * q, y = B.cy + 700 - 1300 * q;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.95 * MCO.fade;
-    g.setTransform(k * 0.93, -k * 0.37, k * 0.37, k * 0.93, ox + x * k, oy + y * k); g.drawImage(MCO.ship, -130, -45);
+    g.setTransform(k * 0.93, -k * 0.37, k * 0.37, k * 0.93, ox + x * k, oy + y * k);
+    const real = mcoRealShip();
+    if (real) g.drawImage(real, -real.width / 2, -real.height / 2); else g.drawImage(MCO.ship, -130, -45);
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = ((t % 1.2) < 0.15 ? 1 : 0.2) * MCO.fade; g.fillStyle = '#ff5040'; g.fillRect(96, -3, 5, 5);
   }
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+}
+
+/**
+ * The game's own Airship (its art, as drawn in play: drawArtRaw, with its shadow down-sun), made once into a small canvas
+ * and tinted for night, for the menu's pass over the colony. Null until the art has loaded (the drawn one stands in).
+ */
+function mcoRealShip() {
+  if (MCO.real !== undefined && MCO.real) return MCO.real;
+  if (typeof ART === 'undefined' || typeof artFor !== 'function' || typeof drawArtRaw !== 'function') return null;
+  const art = artFor('airship', 0), sh = ART['airship-shadow'];
+  if (!art || !art.img || !(art.img.complete !== false && (art.img.width || art.img.naturalWidth))) return null;
+  const F = 300, c = mcoCanvas(360, 260), x = c.getContext('2d');
+  if (sh && sh.img && (sh.img.width || sh.img.naturalWidth)) { x.globalAlpha = 0.32; drawArtRaw(x, sh, 180 + 40, 130 + 56, F, 0); x.globalAlpha = 1; }
+  const hull = mcoCanvas(360, 260), h = hull.getContext('2d');
+  drawArtRaw(h, art, 180, 130, F, 0);
+  h.globalCompositeOperation = 'source-atop'; h.fillStyle = 'rgba(8,14,30,0.5)'; h.fillRect(0, 0, 360, 260); // (night)
+  x.drawImage(hull, 0, 0);
+  MCO.real = c;
+  return c;
 }
 
 function mcoFrame(now) {
