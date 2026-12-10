@@ -3782,7 +3782,7 @@ function railVent(i, j, t, nb) {
 
 /**
  * A rail tunnel tile's night glow (in the night glow map, railGlowTile): a dim dashed strip in the owner's colour along
- * the route with a soft halo, about a third of the open track's light; a small warm lamp on each vent-shaft cap; and over
+ * the route with a soft halo, about half the open track's light; a small warm lamp on each vent-shaft cap; and over
  * each portal's mouth a lit header strip.
  */
 function railTunnelGlow(ctx, i, j, t) {
@@ -3794,21 +3794,21 @@ function railTunnelGlow(ctx, i, j, t) {
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
   const stroke = (c, a, w) => { ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = TP * w; ctx.stroke(); };
-  stroke(col, 0.05, 0.4);
+  stroke(col, 0.075, 0.4);
   ctx.setLineDash([TP * 0.22, TP * 0.28]); ctx.lineDashOffset = TP * 0.36; // (two dashes a tile, each a quarter in from an edge)
-  stroke(col, 0.22, 0.09); stroke('#eaffff', 0.12, 0.03);
+  stroke(col, 0.33, 0.09); stroke('#eaffff', 0.18, 0.03);
   ctx.setLineDash([]);
   const vent = railVent(i, j, t, nb);
   if (vent) {
-    ctx.globalAlpha = 0.5; ctx.drawImage(lightPool('#ffc878'), x + (vent[0] - 0.3) * TP, y + (vent[1] - 0.3) * TP, TP * 0.6, TP * 0.6);
-    ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd08a'; ctx.fillRect(x + vent[0] * TP - 1.5, y + vent[1] * TP - 1.5, 3, 3);
+    ctx.globalAlpha = 0.6; ctx.drawImage(lightPool('#ffc878'), x + (vent[0] - 0.3) * TP, y + (vent[1] - 0.3) * TP, TP * 0.6, TP * 0.6);
+    ctx.globalAlpha = 0.72; ctx.fillStyle = '#ffd08a'; ctx.fillRect(x + vent[0] * TP - 1.5, y + vent[1] * TP - 1.5, 3, 3);
   }
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
-    ctx.globalAlpha = 0.7; ctx.fillStyle = '#ffd08a';
+    ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffd08a';
     if (dj) ctx.fillRect(x + 4, y + (dj < 0 ? 1 : TP - 3), TP - 8, 2);
     else ctx.fillRect(x + (di < 0 ? 1 : TP - 3), y + 4, 2, TP - 8);
-    ctx.globalAlpha = 0.45; ctx.drawImage(lightPool('#ffc878'), x + (di * 0.5 + 0.2) * TP, y + (dj * 0.5 + 0.2) * TP, TP * 0.6, TP * 0.6);
+    ctx.globalAlpha = 0.52; ctx.drawImage(lightPool('#ffc878'), x + (di * 0.5 + 0.2) * TP, y + (dj * 0.5 + 0.2) * TP, TP * 0.6, TP * 0.6);
   });
   ctx.restore();
 }

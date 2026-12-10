@@ -3085,7 +3085,7 @@ powered-realism style.
 - **Rail tunnels** read through the rock, a touch and no more (`drawRailTunnel`, `railTunnelGlow`, both baked): by day a
   faint darker band over the bore with a pale cut line each side, and every fifth tile a small concrete vent-shaft cap
   with a dark grille (never at a portal); at dusk and night a dim dashed strip in the owner's colour along the route
-  with a soft halo (about a third of the open track's light), a warm lamp (`#ffc878`) on each vent cap, and a lit header
+  with a soft halo (about half the open track's light, still a touch under the rock), a warm lamp (`#ffc878`) on each vent cap, and a lit header
   strip over each portal's mouth. Trains are drawn over the rock as on open track. Road tunnels already show their
   bore, roadway and lamps, so they keep their look.
 
