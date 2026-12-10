@@ -5695,7 +5695,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   always-night map, with the line under it saying why). A goal's `ui` selector for a pause-menu button lights the
   pause button while the menu is shut, and Settings or Back for a button in the other view (`COACH_OPENERS`). It fits
   without scrolling at 390×664, 844×390 (laid out wider there, Settings in two columns) and on a computer. Settings
-  also has **Menu background** (Classic / Planet: see The main menu under Looks). **From the main menu**: the
+  also has **Menu background** (Colony / Planet / Classic: see The main menu under Looks). **From the main menu**: the
   **Settings** button (`#m-settings`, a gear, in the bottom row with How to play, Lore, Feedback and More) opens the same view on its own
   over the menu (`openMenuSettings`: `#screen-pause.from-menu`, in the menu's colours); every setting there is a device
   setting, so all apply. **Back** or Esc closes it (`closeMenuSettings`) and the focus returns to the button.
@@ -6255,10 +6255,23 @@ clouds' drift (`natureCloudTime`).
   every other one, fewer flashes, no ringfall, Wren, drifting stars or lens rings; with reduced motion near-still
   (`MPLANET` time at 3%) with no flashes, just steady fires. Stops while the menu is hidden or the tab is in the
   background. While it shows, the demo game behind the menu plays on but isn't drawn (`menuPlanetCovers` in
-  `drawNeeded`). Only with **Menu background** on **Planet**, the default since the cinematic menu (`menuBg` /
-  `setMenuBg`, kept on the device as `terrafall.menubg`): on **Classic** the menu shows the demo game through its dimmed
+  `drawNeeded`). Only with **Menu background** on **Planet** (`menuBg` /
+  `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows the demo game through its dimmed
   gradient, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
+- **Colony at night** (`js/menucolony.js`; the default **Menu background** since Dec 10 2026, `colony`): a still of the
+  core of a big colony round its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
+  the game's own renderer, on its own canvas (`#menu-colony`, `.has-colony` shading the menu's edges a little deeper).
+  Over it a light layer: 38 cars and 7 trains (`mcoMake`) moving tile by tile along the still's real roads and lines
+  (`mcoStep`: trains keep straight and come back in from the far end of their line, cars turn at junctions now and then
+  and keep right), each with headlights and a trail; the towers' beacons blinking; an Airship crossing every 70 s. Its
+  map (the grid, roads, rails, beacons and the core's centre) is `art/menu/colony-night.js` (`MENU_COLONY_MAP`, 4 KB).
+  The view pushes in and out over 2 minutes and drifts round the core, never past the still's edge (`mcoDraw`). 30
+  frames a second at most (15 on Graphics Saver; 13 to 16 ms a frame painted at 1920×1080 in a headless browser, against about 46 for the planet),
+  near-still with reduced motion; started and stopped with the planet's watch (`mplWatch` calls `mcoWatch`): only while
+  the menu shows and the tab is in front, so never during a game. `menuPlanetCovers` covers it too, so the demo game
+  isn't drawn under it. The canvas, sprites and picture are made the first time it's wanted. In the one-file build the
+  picture is a bundle beside the page, `dist/menu-colony.js` (`MENU_COLONY_PIC`, fetched then; `MENU_COLONY_BUNDLE`).
 
 ### Cloud shadows, remains and beacons
 
@@ -6433,7 +6446,7 @@ art/art-manifest.js       register custom art here
 art/lore/                 the Lore guide's pictures (the planet, the atlas, the regions, the Murmur), and the menu planet's
                           face (ithaca-map.webp, the atlas made small)
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp) and clouds
-art/menu/                 the Campaigns cards' pictures: 160 px crops of art/lore/ (inline in the one-file build)
+art/menu/                 the Campaigns cards' pictures: 160 px crops of art/lore/ (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              atlas.py draws the atlas of Ithaca I (LORE.md) and the menu planet's face; globe.py its globe views;

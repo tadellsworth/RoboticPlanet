@@ -3245,9 +3245,19 @@ order: the Command Base on the red ground, a Worker and a dashed route to a glow
 sprites. Both are made by `python3 tools/menu_icons.py . art/menu` (the owner asked for them, Nov 23 2026); the Main
 Campaign's picture is unchanged.
 
+### The Colony at night menu background (`art/menu/colony-night.webp`)
+
+The main menu's default backdrop (js/menucolony.js) is one 3840×2160 WebP (650 KB): the core of a big
+colony round its Command Base at night, seen straight down, rendered by the game itself at night with its lights on, the
+Command Base a little right of and above the middle and brightest there. The moving cars, trains, beacons and Airship are
+drawn over it from `art/menu/colony-night.js`, which gives the tile grid (`ox`, `oy`, `tile` = 60 px, `RW`×`RH` tiles),
+which tiles are road and rail, the beacons (x, y, colour) and the core's centre (`cx`, `cy`, where the view drifts
+round). A new picture can replace it as long as it keeps that size and its roads and lines on that grid, or the
+.js is remade with it; keep the edges dark enough for the title and the console to read (the menu shades them too).
+
 ### Not swappable yet (ask Claude Code if you want these)
 
-- Menu background and logo
+- Logo
 - Laser beams, the white blast flash and the Pulse Turret's glow (the other effects are in Batch 15)
 - The work animations: a builder's weld, mending, paving, loading a crate, and the gathering moves (scything Reedcane
   and Bloom veins, drilling Ore and Uranium, hammering boulders and rock faces, the Crystal cutting beam, an Agribot

@@ -1711,6 +1711,12 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
 /* The planet turning behind the main menu (js/menuplanet.js): its own canvas under the card. */
 #menu-planet { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
 #menu-planet[hidden] { display: none; }
+/* Colony at night (js/menucolony.js, the default): the same, with the edges shaded a little deeper, the city being bright. */
+#menu-colony { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+#menu-colony[hidden] { display: none; }
+#screen-menu.has-colony { background: #05070d; }
+#screen-menu.has-colony:not(.is-setup)::after { background: linear-gradient(180deg, rgba(8, 11, 20, 0.5) 0, rgba(8, 11, 20, 0) 26%, rgba(8, 11, 20, 0) 58%, rgba(8, 11, 20, 0.88) 100%),
+    linear-gradient(90deg, rgba(8, 11, 20, 0.82) 0, rgba(8, 11, 20, 0.35) 30%, rgba(8, 11, 20, 0) 52%), linear-gradient(270deg, rgba(8, 11, 20, 0.6) 0, rgba(8, 11, 20, 0) 22%); }
 #screen-menu > .menu-card { position: relative; z-index: 1; }
 /* An upright screen with the Planet background: Ithaca I and its Ring orbit across the top (mplLayout), so Home, Campaigns and
    More start below them (the planet stands in for the app icon there), and the card never sits over the planet. */

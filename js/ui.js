@@ -171,7 +171,7 @@ function initUI() {
   $('p-back').onclick = () => { sfx('click'); if (UI.menuSettings) closeMenuSettings(); else pauseView('main', true); };
   // The same Settings from the main menu (its Settings pill): over the menu, Back or Esc returns to it.
   $('m-settings').onclick = () => { sfx('click'); openMenuSettings(); };
-  // Menu background (js/menuplanet.js): Classic (the demo game) or Planet, at once.
+  // Menu background (js/menuplanet.js): Colony (at night: js/menucolony.js), Planet (live) or Classic (the demo game), at once.
   UI.syncMenuBg = () => { for (const b of $('p-menubg').children) { const on = b.dataset.v === menuBg(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); } };
   UI.syncMenuBg();
   for (const b of $('p-menubg').children) b.onclick = () => { setMenuBg(b.dataset.v); UI.syncMenuBg(); sfx('click'); };

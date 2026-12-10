@@ -21,7 +21,7 @@
  * demo game behind the menu isn't drawn (menuPlanetCovers: main.js).
  *
  * Only with the Menu background setting on Planet (menuBg / setMenuBg, kept on this device; Settings, from the main menu
- * or the pause menu; Planet is the default). On Classic the menu shows the AI-vs-AI demo game through its dimmed gradient, as it
+ * or the pause menu; Colony at night, js/menucolony.js, is the default). On Classic the menu shows the AI-vs-AI demo game through its dimmed gradient, as it
  * always did, and none of this is made or run: no canvas, no map, no frames.
  */
 
@@ -47,10 +47,10 @@ const MPL = { c: null, g: null, raf: 0, last: 0, t: 0, open: 0, map: null, sky: 
   war: { fronts: [], fires: [], flashes: [], tracers: [], strikes: [], nextFront: 0, nextStrike: 20, nextTracer: 6, nuke: null, nextNuke: 0 },
   falls: [], nextFall: 4, spr: {} };
 
-/* The Menu background setting: 'planet' (this, the default since the cinematic menu) or 'classic' (the demo game). */
+/* The Menu background setting: 'colony' (Colony at night, the default: js/menucolony.js), 'planet' (this) or 'classic' (the demo game). */
 const MENU_BG_KEY = 'terrafall.menubg';
-const MENU_BG = ['classic', 'planet'];
-let _menuBg = 'planet';
+const MENU_BG = ['colony', 'planet', 'classic'];
+let _menuBg = 'colony';
 try { const v = localStorage.getItem(MENU_BG_KEY); if (MENU_BG.includes(v)) _menuBg = v; } catch (e) { /* storage unavailable */ }
 function menuBg() { return _menuBg; }
 /** Pick the menu's background; it changes at once (the planet starts, or stops and is put away). */
@@ -800,7 +800,7 @@ function mplDraw(dt, still, saver) {
 }
 
 /** Is the backdrop showing (the main menu up, the tab in front)? */
-function menuPlanetCovers() { return !!MPL.c && MPL.on && !document.hidden; }
+function menuPlanetCovers() { return ((!!MPL.c && MPL.on) || (typeof MCO !== 'undefined' && MCO.on)) && !document.hidden; } // (Colony at night too: js/menucolony.js)
 
 function mplResize() {
   const c = MPL.c, box = c.parentElement.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -843,7 +843,7 @@ function mplFrame(now) {
   mplDraw(dt, still, saver);
 }
 
-/** Start or stop the backdrop as the menu shows or hides, as the tab comes and goes, and with the Menu background setting. */
+/** Start or stop the backdrop (and Colony at night's) as the menu shows or hides, as the tab comes and goes, and with the Menu background setting. */
 function mplWatch() {
   const menu = document.getElementById('screen-menu');
   if (!menu) return;
@@ -857,6 +857,7 @@ function mplWatch() {
   if (marks) { marks.hidden = !want; if (want) mplMarks(mplLayout(window.innerWidth, window.innerHeight)); }
   if (!on && MPL.raf) { cancelAnimationFrame(MPL.raf); MPL.raf = 0; }
   if (on && !MPL.raf) { MPL.last = 0; MPL.raf = requestAnimationFrame(mplFrame); }
+  if (typeof mcoWatch === 'function') mcoWatch(menu); // (the Colony at night backdrop: js/menucolony.js)
 }
 
 /** The canvas and the planet's map: made the first time the Planet background is wanted (never on Classic). */
