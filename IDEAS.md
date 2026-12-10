@@ -7,6 +7,63 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The rival's Alloy and Chips, Dec 10 2026 (the ledger shipped; three supply changes tried, not shipped)
+
+The owner's ask: make the Warlord's Alloy and Chips supply better (its Foundry waits on them, not on Haulers; on their
+Long haul game it held twice the land and made about a third fewer goods). Diagnosed first with the bench's new Alloy and
+Chips ledger (`BENCH_DIAG=1`, shipped, README Testing), four games to 40 minutes (Standard 3 and 9, Long haul 7 and 11)
+and Long haul 7 against the fortress:
+- **Spending is not it.** Of its Alloy, 73 to 78% goes into the chain itself (Chip Fabs 37 to 39%, the Foundry 34 to
+  40%), the Ammo Plant 3 to 8%, buildings, yards (Barracks, Airfield, Rail Station) and repairs the rest; of its Chips
+  81 to 91% to the Foundry. Ore all to the Smelters, Crystal 92 to 100% to the Fabs. Nothing to cut.
+- **The chain at home is right**: its Smelters feed the Chip Fab and the Foundry by conveyor, Harvesters the Smelters.
+  It has 3 Mines, 3 Taps, 3 Smelters and 2 to 3 Fabs by 20 minutes, like the turtler.
+- **Carrying is the limit.** Its Smelters work a fifth of the time and wait for Ore 40 to 60%; its Fabs work a tenth
+  and wait for Crystal 14 to 59% and Alloy 14 to 44%; its Mines and Taps stand "Storage full" 30 to 59% and without
+  their Worker 8 to 29% (benched while full). Its Foundry to 30 minutes: at work 23 to 37%, waiting for Chips 24 to 42%,
+  Alloy 11 to 19%. Its 9 to 16 Haulers and Freight Trucks are never idle (1 to 2% of looks): Cement 18 to 22% of their
+  time (to Outposts 3 to 6%, Depots 2 to 5%, Mortar Pits, the Terminal), Fiber 12 to 18%, Crystal 12 to 13%, Ore 10 to
+  11%, Alloy 8 to 11%, charging 7 to 8%, crates 6%; Outposts alone (Cement, Fiber, Ammo) 7 to 12%. The land costs
+  carrying, and the carrying the Ore and Crystal waiting at the far fields.
+- **The turtler** (the same code, turtling): fewer Mines and Taps, near home (gathering 63 to 98%, rarely full), half
+  the goods, its Smelters off or waiting for Fiber 40 to 80% (Fiber, not Ore, is its shortage) and its Foundry waiting
+  for Alloy; 47 to 67 robots to the rival's 78 to 90, yet a bigger army at 30 minutes on Long haul (39 to 46 against 30
+  to 35).
+
+**Tried** (each against main, the 12 Long haul and 6 Standard games of the set, seeds a; score = rival wins + half the draws):
+
+| Rival (Warlord) | R / T / cap | score | goods by 20 / 40 | Foundry at work / Alloy / Chips to 30 | Alloy / Chips by 30 | lost per kill |
+|---|---|---|---|---|---|---|
+| main | 11 / 5 / 2 | 12 | 1582 / 2320 | 30.8 / 22.3 / 25.2% | 369 / 140 | 1.25 |
+| 1, the chain at High | 9 / 6 / 3 | 10.5 | 1539 / 2231 | 31.4 / 22.2 / 19.0% | 372 / 143 | 1.40 |
+| 2, Harvesters rest on Fiber | 11 / 4 / 3 | 12.5 | 1581 / 2310 | 30.9 / 23.2 / 25.2% | 370 / 141 | 1.26 |
+| 3, a Depot by the far fields | 11 / 5 / 2 | 12 | 1568 / 2212 | 30.7 / 22.7 / 23.9% | 362 / 135 | 1.22 |
+
+- *1, the chain at High* (its Mines, Taps, Smelters, Chip Fabs and Foundry set to High, as on the panel, so their
+  Workers, inputs and pickups come before a site's Cement): the Foundry waits for Chips 6 points less, but the Alloy and
+  Chips made don't move (the same carriers, in another order), fewer goods in all, 2 fewer wins.
+- *2, Harvesters rest while Fiber is 90 or more* (all but one, back below 45): fires in 3 games of 18 (most rivals never
+  pile Fiber that high); goods the same; Long haul 9 lost → draw (the only change in score), 21 and 7 won later. Adds a
+  draw without a win: not shipped.
+- *3, a Depot by its far Mines and Taps* (16 tiles or more from any store of its own; Haulers drop there, trucks take it
+  home): its Mines still stood full (Ore made by 20 the same: the Haulers, not the distance, are short), fewer goods by
+  40, Long haul 9 lost at 20 (58 on main).
+
+**The call made: nothing of it shipped to the rival;** the ledger (tools only) did. Branches:
+`rival-experiments/alloy-chain-high`, `alloy-fiber-rest`, `alloy-field-depot`. Nothing above repeats the Dec 6 tries (Trucks for far fields, more
+Haulers, the counting fix, the lean economy): those raised the goods a little and not the army (the bot limit on Long
+haul).
+
+**Still open, and what I'd try next:**
+- *More carried per robot, not more robots*: every carrier is busy all game and the bot limit holds the count. A Road
+  Train on a trunk road from a far Depot (32 a run) or the railway it builds already (8 of 12 Long haul games), with
+  its far Mines and Taps put beside a Rail Station, would carry Ore and Crystal home without Haulers.
+- *Less carrying for land*: Outposts take 7 to 12% of its carriers' time (their Cement, Fiber and Ammo). Fewer Outposts
+  while its Foundry waits on Alloy and Chips, or Outposts only where they take Ore or Crystal, would leave carriers for
+  the chain; it changes how it takes land, so wants the 24 games and the fortress set.
+- *Chips before Alloy*: its Foundry waits for Chips more than Alloy and its Taps stand full more than its Mines; a
+  Crystal-for-Fiber route at a Trade Terminal earlier (it builds one only at 30 to 40 minutes) is worth a try.
+
 ## The rival's traffic: lights, asphalt, overpasses, roads to build against, Dec 9 2026 (tried, not shipped)
 
 The traffic audit found rival Haulers losing a large share of road time (unlit T-junctions from a spur to every

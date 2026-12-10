@@ -6819,10 +6819,18 @@ buildings it took). (Dec 9 2026) The snaps and `end` also give each side's Haule
 traffic so far (`hl`: seconds on the road, seconds lost, by TDELAY's own measure, unfaded) and its roads (`roads`: road
 tiles, traffic lights, overpasses, asphalt tiles). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
 railway and its stations and trains at 40, Lance shots and buildings taken by each side, and games with a rival Dome.
+(Dec 10 2026) `BENCH_DIAG=1` adds `diag`, the Alloy and Chips ledger, for each side every 10 minutes and at the end:
+its Mines, Taps, Harvesters, Smelters, Chip Fabs, Ammo Plants, Foundries, Depots and Terminals; Ore, Crystal, Alloy, Chips
+(and Fiber) in store, made and used; what used each (`use`: `make:TYPE` a factory's inputs, `build:TYPE` a building
+finished, `yard:TYPE` robots made at a yard, else the function that took it); each of those buildings' state at every
+10-second look (`st`: its `stallWhy` or status, `off`, `nostaff`), their feed links (`st.FEED`) and what its Haulers
+(`h:`) and Freight Trucks (`t:`) were doing (`st.HAUL`: `GOOD>where`, charge, crate, idle). It only watches (the game
+plays the same to the second with it on); `diag` sums a game's up per side.
 
 ```bash
 node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel=2] [all|a|b|lh]
 node tools/warlord-bench-set.js show OUTDIR [OUTDIR2]
+BENCH_DIAG=1 node tools/warlord-bench.js "Long haul" 7 3 2 40 > lh7.json && node tools/warlord-bench-set.js diag lh7.json
 ```
 
 The big bench (Dec 6 2026): the Warlord bench over 24 games, Standard and Long haul, seeds 3, 5, 7, 9, 11, 13, 17, 21,

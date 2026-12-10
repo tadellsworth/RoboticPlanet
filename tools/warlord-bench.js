@@ -427,6 +427,58 @@ const game = new Function('sfx', source + `
       }
       return o;
     };
+
+    // BENCH_DIAG=1 (Dec 10 2026, the Alloy and Chips job): where each side's Alloy, Chips, Ore and Crystal go and what holds
+    // its chain up, in 'diag' (one entry each 10 minutes and at the end, per colony): goods in store, made and used; what
+    // used them ('use': make:TYPE, a factory's inputs; build:TYPE, a building finished; yard:TYPE, robots made at a yard;
+    // else the function that took them); every 10 s each Mine, Tap, Harvester, Smelter, Chip Fab, Ammo Plant and Bot
+    // Foundry's state ('st': its stallWhy or status, off, nostaff), the feed links they work in ('st.FEED'), and what
+    // each Hauler (h:) and Freight Truck (t:) is doing ('st.HAUL': GOOD>where, charge, crate, idle...). Read-only: the
+    // game plays the same to the second with it on. 'node tools/warlord-bench-set.js diag FILE...' sums it up.
+    const DIAG = !!process.env.BENCH_DIAG, DG = [0, 1].map(() => ({ use: {}, st: {}, at: {} }));
+    const CH = ['mine', 'tap', 'harvester', 'smelter', 'fab', 'armory', 'foundry'];
+    let dgLook = () => {}, dgSnap = () => {};
+    if (DIAG) {
+      let curB = null, curK = '';
+      const by = (f, k) => function (b, ...r) { const o = curB, ok = curK; curB = b; curK = k; try { return f.call(this, b, ...r); } finally { curB = o; curK = ok; } };
+      produce = by(produce, 'make'); completeBuilding = by(completeBuilding, 'build'); updateYard = by(updateYard, 'yard');
+      const used = usedGood;
+      usedGood = function (owner, g, n) {
+        if ((owner === ME || owner === RV) && (g === 'alloy' || g === 'chip' || g === 'ore' || g === 'crystal')) {
+          let k;
+          if (curB) k = curK + ':' + curB.type;
+          else { const st = new Error().stack.split(String.fromCharCode(10)).slice(2, 5).map((l) => (l.match(/at (?:Object[.])?([A-Za-z0-9_$.]+)/) || [])[1] || '?'); k = st[0] === 'takeGood' ? 'take:' + st[1] + '<' + st[2] : st[0] + '<' + st[1]; }
+          const u = DG[owner].use[g] = DG[owner].use[g] || {}; u[k] = (u[k] || 0) + n;
+        }
+        return used.call(this, owner, g, n);
+      };
+      const tally = (o, k) => { o[k] = (o[k] || 0) + 1; };
+      dgLook = () => {
+        for (const q of [ME, RV]) {
+          const st = DG[q].st;
+          for (const b of playerBuildings(q)) {
+            if (!CH.includes(b.type) || !b.built) continue;
+            tally(st[b.type] = st[b.type] || {}, b.mode === 'off' || b.paused ? 'off' : !b.staff ? 'nostaff' : (stallWhy(b) || b.status || '?').replace(/[:(,0-9].*/, '').trim().slice(0, 34));
+            const ft = feedTargets(b);
+            tally(st.FEED = st.FEED || {}, b.type + (beingFed(b) ? ':fed' : '') + (ft.length ? ':feeds ' + ft.map((l) => l.c.type).join('+') : ''));
+          }
+          for (const u of S.bots) {
+            if (u.dead || u.owner !== q || (u.type !== 'hauler' && u.type !== 'truck')) continue;
+            const t = u.task;
+            tally(st.HAUL = st.HAUL || {}, u.type[0] + ':' + (!t ? 'idle' : t.type === 'haul' ? (t.good || '?') + '>' + ((getE(t.dst) || {}).type || '?') : t.type));
+          }
+        }
+      };
+      dgSnap = () => {
+        const r = (x) => Math.round(x || 0), four = (o) => ({ ore: r(o && o.ore), crystal: r(o && o.crystal), alloy: r(o && o.alloy), chip: r(o && o.chip) });
+        for (const q of [ME, RV]) {
+          const P = S.players[q], cnt = {};
+          for (const b of playerBuildings(q)) if (CH.includes(b.type) || b.type === 'depot' || b.type === 'terminal') cnt[b.type] = (cnt[b.type] || 0) + (b.built ? 1 : 0);
+          DG[q].at[Math.round(S.time / 60)] = { cnt, have: { ...four(playerGoods(q)), fiber: r(playerGoods(q).fiber) }, made: four(P.made), used: four(P.used),
+            use: JSON.parse(JSON.stringify(DG[q].use)), st: JSON.parse(JSON.stringify(DG[q].st)), civ: civOf(q), bots: botCount(q), army: armyOf(q).length };
+        }
+      };
+    }
     while (S.winner < 0 && S.tick < cap) {
       simStep(SIM_STEP);
       if (S.tick % every10 === 0) {
@@ -435,9 +487,11 @@ const game = new Function('sfx', source + `
           : fd[0].mode === 'off' ? 'off' : !fd[0].staff ? 'unstaffed' : (fd[0].status || '?').replace(/:.*/, '');
         fdState[k] = (fdState[k] || 0) + 1;
         for (const q of [ME, RV]) { const c = fdLook(q); fdc[q][c] = (fdc[q][c] || 0) + 1; }
+        dgLook();
       }
       if (S.tick % perMin === 0 && SNAP.includes(Math.round(S.time / 60))) snaps[Math.round(S.time / 60)] = snap();
       if (S.tick % perMin) continue;
+      if (DIAG && Math.round(S.time / 60) % 10 === 0) dgSnap();
       for (const a of attacks) if (a.alive === undefined && S.time >= a.t + 180) a.alive = a.ids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === RV; }).length;
       const R = S.players[RV], goods = playerGoods(RV), fd = playerBuildings(RV).filter((b) => b.built && b.type === 'foundry'), ra = armyOf(RV);
       waste.minutes++;
@@ -469,7 +523,7 @@ const game = new Function('sfx', source + `
       waste: { ...waste, foundry: fdState, unarmed: r1(waste.unarmed / Math.max(1, waste.minutes)), alloyPile: Math.round(waste.alloyPile / Math.max(1, waste.minutes)), chipPile: Math.round(waste.chipPile / Math.max(1, waste.minutes)),
         megas: [...megas.values()], railSites, downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
         downTypes: downs.reduce((o, d) => (o[d.type] = (o[d.type] || 0) + 1, o), {}) },
-      track, snaps, end: snap(), lances, attacks: atk, ...(why ? { deaths } : {}) };
+      track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});
 console.log(JSON.stringify({ ref: ref || 'working tree', ...game({ shape, seed, size, rough, minutes, difficulty, doctrine, rate: process.env.TURTLER_RATE || 'level' }) }));

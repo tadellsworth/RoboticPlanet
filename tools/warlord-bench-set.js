@@ -188,7 +188,30 @@ function show(dirs) {
   }
 }
 
+// A game run with BENCH_DIAG=1 (warlord-bench.js `diag`), summed up per side at its last look: the chain's buildings,
+// goods in store, made and used by each 10 minutes; what used the Alloy, Chips, Ore and Crystal (shares); each kind of
+// building's states over the 10-second looks; and what its Haulers and Freight Trucks were doing, by good.
+function diag(files) {
+  const pc = (o, n = 8) => { const t = Object.values(o || {}).reduce((x, y) => x + y, 0) || 1; return Object.entries(o || {}).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => k + ' ' + Math.round(100 * v / t) + '%').join(', '); };
+  for (const f of files) {
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!j.diag) { console.log(f + ': no diag (run it with BENCH_DIAG=1)'); continue; }
+    console.log(`== ${j.shape} ${j.seed}: ${j.winner === 2 ? 'rival' : j.winner === 1 ? 'turtler' : 'no winner'} at ${j.time}`);
+    for (const side of ['rival', 'turtler']) {
+      const d = j.diag[side], ms = Object.keys(d).map(Number).sort((x, y) => x - y), L = d[ms[ms.length - 1]];
+      console.log(`${side}: ${L.bots} robots, army ${L.army}, civilians ${JSON.stringify(L.civ)}`);
+      for (const m of ms) console.log(`  ${m} min: ${Object.entries(d[m].cnt).map(([k, v]) => k + ' ' + v).join(', ')}; in store ${JSON.stringify(d[m].have)}; made ${JSON.stringify(d[m].made)}`);
+      for (const g of ['alloy', 'chip', 'ore', 'crystal']) console.log(`  ${g} used by: ${pc(L.use[g])}`);
+      for (const k of Object.keys(L.st)) if (k !== 'HAUL' && k !== 'FEED') console.log(`  ${k}: ${pc(L.st[k], 6)}`);
+      const goods = {};
+      for (const [k, v] of Object.entries(L.st.HAUL || {})) { const g = k.slice(0, 2) + k.slice(2).split('>')[0]; goods[g] = (goods[g] || 0) + v; }
+      console.log(`  carriers: ${pc(goods, 12)}`);
+    }
+  }
+}
+
 const [cmd, ...a] = process.argv.slice(2);
-if (cmd === 'run' && a[0]) run(a[0], a[1] || '-', Number(a[2] || 2), a[3] || 'all');
+if (cmd === 'diag' && a[0]) diag(a);
+else if (cmd === 'run' && a[0]) run(a[0], a[1] || '-', Number(a[2] || 2), a[3] || 'all');
 else if (cmd === 'show' && a[0]) show(a);
-else throw new Error('Use: node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel] [all|a|b|lh] | show OUTDIR [OUTDIR2]');
+else throw new Error('Use: node tools/warlord-bench-set.js run OUTDIR [git-ref|-] [parallel] [all|a|b|lh] | show OUTDIR [OUTDIR2] | diag FILE...');
