@@ -564,6 +564,26 @@ function withTod(ctx, art, draw) {
   if (over > 0.002) { ctx.globalAlpha = ga * over; draw(late ? A : B); ctx.globalAlpha = ga; }
 }
 
+/**
+ * Art's ground shadow: its silhouette (the day render's alpha, all one near-black, a touch softened), made once per
+ * image (at most 256 px) and kept on the art (art.sil). Drawn like the art (drawArtRaw, same scale), offset down-sun,
+ * at the caller's alpha: an aircraft's shadow is its own shape. null until the image has loaded.
+ */
+function artShadow(art) {
+  if (!art || !art.img) return null;
+  if (art.sil) return art.sil;
+  const img = art.img, w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+  if (!w0 || !h0 || typeof document === 'undefined') return null;
+  const k = Math.min(1, 256 / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.filter = `blur(${Math.max(0.5, w / 200).toFixed(2)}px)`; // (soft edges; where ctx.filter isn't there, crisp)
+  g.drawImage(img, 0, 0, w, h);
+  g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(4,10,16)'; g.fillRect(0, 0, w, h);
+  art.sil = { img: c, scale: art.scale, anchor: art.anchor, key: (art.key || '') + ':shadow' };
+  return art.sil;
+}
+
 function drawArtRaw(ctx, art, cx, cy, sizePx, angle) {
   if (!art) return; // (an image that failed to load: nothing, rather than a frame that throws)
   const s = sizePx * (art.scale || 1);
@@ -12582,12 +12602,18 @@ function drawPlane(ctx, u, sx, sy, s, alt) {
   if (BOTS[u.type].airship) { drawAirship(ctx, u, sx, sy, s, alt); return; } // (from {type, owner, face, rface, hp, maxHp, parked} alone, too: a falling wreck)
   const bomber = !!BOTS[u.type].bomber;
   const f = u.rface ?? u.face ?? 0, L = s * (1.6 + 0.85 * alt) * (bomber ? 0.72 : 1), off = s * (0.07 + 1.1 * alt);
+  const art = artFor(u.type, u.owner), sil = artShadow(art);
   ctx.save();
-  ctx.translate(sx + off * 0.7, sy + off);
-  ctx.rotate(f);
-  ctx.fillStyle = `rgba(4,10,16,${0.34 - 0.14 * alt})`;
-  planeOutline(ctx, L * (1 - 0.06 * alt));
-  ctx.fill();
+  if (sil) { // (its own silhouette: the bomber's twin fins and swept wings, the Cargo Plane's T-tail and four engines)
+    ctx.globalAlpha *= 0.34 - 0.14 * alt;
+    drawArtRaw(ctx, sil, sx + off * 0.7, sy + off, L * (1 - 0.06 * alt), f);
+  } else {
+    ctx.translate(sx + off * 0.7, sy + off);
+    ctx.rotate(f);
+    ctx.fillStyle = `rgba(4,10,16,${0.34 - 0.14 * alt})`;
+    planeOutline(ctx, L * (1 - 0.06 * alt));
+    ctx.fill();
+  }
   ctx.restore();
   if (alt > 0.15) {
     // Engine trails: four faint streaks from the engines under the wing.
@@ -12602,7 +12628,6 @@ function drawPlane(ctx, u, sx, sy, s, alt) {
     }
     ctx.restore();
   }
-  const art = artFor(u.type, u.owner);
   if (art) drawArt(ctx, art, sx, sy, L, f);
   else {
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(f);

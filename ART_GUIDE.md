@@ -1794,6 +1794,13 @@ The line between a linked pair is drawn in code: dashed, in its owner's colour, 
 either Mast (or one of its Airships) is selected, its dashes running along it (`drawMastLine`). The Airship's
 load (goods and riders) is shown on its panel, not on the sprite: the pod hides it.
 
+**Aircraft shadows are their own shapes** (`artShadow`, js/render.js): the Vulcan Bomber's (twin fins, high swept
+wings, napalm runs too: the same art), the Cargo Plane's (T-tail, four engines) and the Ring's craft (`drawCraft`) are
+their sprite's silhouette, made once per image from its alpha (at most 256 px, a touch blurred, near-black
+`rgb(4,10,16)`, kept on the art as `art.sil`), turned to the heading and drawn down-sun as before (0.7 across for each 1
+down, further the higher it flies), at about 0.34 on the ground and 0.2 cruising. No art loaded: the old code outline
+(`planeOutline`) or ellipse. The Airship keeps its own softened `airship-shadow`.
+
 ### Batch 19: crash sites, the wrecks aircraft leave (installed)
 
 An aircraft Flak brings down falls burning and crashes, and its wreck lies where it came down for the rest of the game
@@ -2468,7 +2475,7 @@ raw passes deleted as it goes), then `install_space.py`: 192 files, about 2 MB, 
 
 Drawn by js/space.js. **In code**: the craft's **hover bob** (a slow sine, up the screen), drawn a touch up the screen
 and 8% bigger at flying height, their **thruster glow** (four warm discs under the lift pods, `SPACE_LOOK.pods`,
-pulsing) and a soft shadow down-sun, further off the higher they fly; at night a pool of team light under each craft
+pulsing) and their shadow (the sprite's own silhouette, `artShadow`) down-sun, further off the higher they fly; at night a pool of team light under each craft
 in the air. The **Gunship's laser** (`drawLaserFx`): a short bolt (0.8 tile) racing from the alternating nose cannon to
 the target in 0.11 s, a white-violet core `#f3eeff` in an indigo-violet glow `#7d5cff`, a muzzle flash, then a flare
 where it hits (a violet bloom and four short rays, `#b8a4ff`). The purple is bluer than the Murmur's violet (`#a46cff`,

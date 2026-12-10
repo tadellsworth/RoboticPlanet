@@ -82,8 +82,12 @@ function drawCraft(ctx, u, sx, sy, s) {
   ctx.save();
   ctx.globalAlpha *= (0.38 - 0.16 * alt) * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
   ctx.translate(sx + off * 0.7, sy + off); ctx.rotate(f);
-  ctx.fillStyle = 'rgba(4,8,14,1)';
-  ctx.beginPath(); ctx.ellipse(0, 0, F * 0.36, F * (u.type === 'gunship' ? 0.24 : 0.2), 0, 0, Math.PI * 2); ctx.fill();
+  const sil = typeof artShadow === 'function' ? artShadow(art) : null; // (its own silhouette, as an aircraft's)
+  if (sil) drawArtRaw(ctx, sil, 0, 0, F, 0);
+  else {
+    ctx.fillStyle = 'rgba(4,8,14,1)';
+    ctx.beginPath(); ctx.ellipse(0, 0, F * 0.36, F * (u.type === 'gunship' ? 0.24 : 0.2), 0, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
   // thruster glow under it while it is up (code, pulsing: the art's own plumes are baked)
   if (alt > 0.05) {
