@@ -932,7 +932,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .selbar .sel-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 .selbar .sel-tools::-webkit-scrollbar { display: none; }
 .selbar .sel-tools .btn { flex: none; white-space: nowrap; }
-.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup) { display: none; }
+.selbar:not(.touch) .sel-tools > :not(#selbar-group):not(#sel-recycle):not(#sel-undo):not(#sel-scorch):not(#sel-agroup):not(#sel-hold) { display: none; }
 .selbar .sel-tools #selbar-group { margin-top: 0; }
 .selbar .ok { color: var(--good); }
 .selbar.touch { left: calc(var(--safe-l) + 8px); right: calc(var(--safe-r) + 8px); max-width: 520px; padding: 8px 10px 9px 12px; }
@@ -949,7 +949,7 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .selbar.touch .sel-br { display: block; flex: 0 0 100%; height: 0; }
 .selbar.touch .sel-br ~ .btn, .selbar.touch .sel-tools #selbar-group { margin-top: 6px; }
 @container (max-width: 379px) { .selbar.touch .sl-long { display: none; } }
-.selbar #sel-box.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.selbar #sel-box.on, .selbar #sel-hold.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .selbar #sel-breach.on { background: #ff5a6e; color: #1a0a0d; border-color: #ff5a6e; }
 /* Where panels cover the bottom of the screen the bar steps aside for them (and taps are then not orders: selBarShowing),
    and so do the control-group chips, for a panel or a mode's banner. */
@@ -3115,7 +3115,7 @@ body.deck #hud .btn.primary, body.deck :is(#screen-pause, #screen-boost, #screen
 body.deck #hud .btn.ghost, body.deck :is(#screen-pause, #screen-over, #screen-mp, #screen-stats, #screen-help, #screen-missions) .btn.ghost { background: transparent; border-color: rgba(180, 185, 201, 0.32); }
 body.deck #hud .btn.danger, body.deck :is(#screen-pause, #screen-over) .btn.danger { background: rgba(255, 77, 138, 0.08); border-color: rgba(255, 77, 138, 0.5); color: #ffc9de; }
 body.deck #hud .btn.danger-glow { background: #d1205a; color: #fff; border-color: #ff6b9e; }
-body.deck #hud .btn.on, body.deck .ag-orders .btn.on, body.deck .ag-row .btn.on, body.deck .selbar #sel-breach.on, body.deck .selbar #sel-box.on { background: rgba(255, 107, 74, 0.2); color: #fff; border-color: var(--dk-c); box-shadow: inset 0 -2px 0 var(--dk-c); }
+body.deck #hud .btn.on, body.deck .ag-orders .btn.on, body.deck .ag-row .btn.on, body.deck .selbar #sel-breach.on, body.deck .selbar #sel-box.on, body.deck .selbar #sel-hold.on { background: rgba(255, 107, 74, 0.2); color: #fff; border-color: var(--dk-c); box-shadow: inset 0 -2px 0 var(--dk-c); }
 body.deck #hud .btn:hover:not(:disabled) { filter: none; border-color: var(--dk-c); }
 body.deck #hud .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
 body.deck #sheet button[data-key]::after, body.deck kbd { border-radius: 2px; border: 1px solid rgba(180, 185, 201, 0.4); border-bottom-width: 1px; background: rgba(0, 0, 0, 0.25); color: var(--dk-mut); font-family: var(--dk-mono); }

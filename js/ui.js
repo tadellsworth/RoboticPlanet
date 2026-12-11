@@ -2947,6 +2947,7 @@ const SHIFT_KEYS = {
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
+  h: { group: 'selection', label: 'Hold: the selected warbots stay where they stand and fire at anything in reach (any other order moves them on)', run: () => holdSelection() },
   j: { group: 'selection', label: 'Find your next Grader (even one resting in a building) and select it: right-click to move it or put it on a site', run: () => nextGrader() }, // (GRADER_HAND)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
     group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)', signal: 'Rail signals (tap track to put a Signal up or take it down)' }[tool],
@@ -3247,7 +3248,7 @@ function initSelBar() {
       <button class="btn small ghost" id="selbar-clear" aria-label="Clear selection">✕</button></div>
     <span class="hint" id="sel-status"></span>
     <span class="hint sel-mouse">${SEL_MOUSE_HINT}</span>
-    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
+    <div class="sel-tools"><button class="btn small" id="sel-view">All in view</button><button class="btn small" id="sel-army">Whole army</button><button class="btn small" id="sel-box">Box</button><button class="btn small" id="sel-info">Info</button><i class="sel-br"></i><button class="btn small primary" id="sel-undo" hidden>Undo</button><button class="btn small" id="sel-hold" title="Hold (Shift+H): they stay right where they stand and fire at anything that comes in reach, till you order them on" hidden>Hold</button><button class="btn small" id="sel-scorch" hidden>Scorch the earth</button><button class="btn small" id="sel-breach" aria-pressed="false" title="Attack your own or an ally's earthwork: tap Breach, then the Earth Bank, Fire Trench or Dragon's Teeth" hidden>Breach</button><button class="btn small danger" id="sel-recycle" hidden></button><button class="btn small ghost" id="selbar-group" title="Save them as a control group (or ⌘/Ctrl or Shift + 1–9)"></button><button class="btn small ghost" id="sel-agroup" title="Add them to an Army Group, or make a new one">Army group</button></div>`;
   $('selbar-clear').onclick = () => { sfx('click'); selectBots([], false); };
   $('selbar-group').onclick = () => saveGroup(nextGroupNo());
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
@@ -3257,10 +3258,33 @@ function initSelBar() {
   $('sel-info').onclick = () => { sfx('click'); const us = selectable(ME, UI.sel).filter((u) => !u.inside || parkedPick(u)); if (us.length === 1) openBotSheet(us[0]); else openPopSheet(); };
   $('sel-scorch').onclick = () => { const us = orderable(ME, UI.sel).filter((u) => BOTS[u.type].flame); if (!us.length) return; sfx('click'); startScorch(us.map((u) => u.id)); };
   $('sel-recycle').onclick = () => recycleSelection();
+  $('sel-hold').onclick = () => holdSelection();
   // Breach: the next tap on the map attacks the earthwork there, your own or an ally's (Ctrl + right-click with a mouse: js/terraform4.js)
   $('sel-breach').onclick = () => { sfx('click'); UI.breachArm = !UI.breachArm; INPUT.boxArmed = false; refreshSelection(); };
   // Box: the next one-finger drag on the map draws a selection box (input.js), then it's off again. Tap Box again to call it off.
   $('sel-box').onclick = () => { sfx('click'); INPUT.boxArmed = !INPUT.boxArmed; UI.breachArm = false; refreshSelection(); };
+}
+
+/** The selected army robots out in the open, the ones Hold (Shift+H) would plant where they stand. */
+function selHoldable() { return orderable(ME, UI.sel).filter((u) => !u.inside); }
+
+/**
+ * Hold on the selection bar (Shift+H): the selected army robots stay on the tile they stand on, firing at whatever comes
+ * in reach, and don't chase or leave it till they're given another order (orderStand in sim.js).
+ */
+function holdSelection() {
+  const us = selHoldable();
+  if (!UI.inGame || uiFrozen()) return;
+  if (!us.length) { sfx('error'); toast(UI.sel.length ? 'Hold is for warbots out on the map: those in a garrison stay in.' : 'Select warbots first, then Hold (Shift+H).', 'warn'); return; }
+  const was = us.map(orderSnapshot), inside = orderable(ME, UI.sel).length - us.length;
+  act('stand', [us.map((u) => u.id)], (n) => {
+    if (!n) { sfx('error'); toast('None of them can hold there.', 'warn'); return; }
+    sfx('order');
+    for (const u of us) if (u.task && u.task.type === 'stand') addFx('ring', u.task.i + 0.5, u.task.j + 0.5, { color: '#ffd27a', r: 0.45 });
+    UI.undo = onTouch() ? { was, until: performance.now() + ORDER_UNDO, text: 'Holding.' } : UI.undo;
+    toast(`${n === 1 ? 'It holds its ground: it fires' : `${n} hold their ground: they fire`} at anything in reach and don't chase or leave the spot, hurt, dry or flat, till your next order.${inside ? ` ${inside} in garrisons stay in.` : ''}`, 'info');
+    refreshSelection();
+  });
 }
 
 /** The selected robots that Recycle on the selection bar would send (not those already on their way). */
@@ -3342,7 +3366,7 @@ function selBarShowing() { return UI.sel.length > 0 && !$('selbar').hidden && $(
 function orderSnapshot(u) {
   const t = u.task, r = t && t.type === 'hold' ? rallyById(t.rally) : null;
   const was = u.inside ? ['in', u.inside] : !t ? ['free'] : t.type === 'garrison' ? ['in', t.bld] : t.type === 'attack' ? ['attack', t.target]
-    : r ? ['hold', Math.floor(r.x), Math.floor(r.y)] : t.type === 'bombard' ? ['bombard', t.target] : t.type === 'park' ? ['park', t.i, t.j] : ['free'];
+    : r ? ['hold', Math.floor(r.x), Math.floor(r.y)] : t.type === 'bombard' ? ['bombard', t.target] : t.type === 'park' ? ['park', t.i, t.j] : t.type === 'stand' ? ['stand', t.i, t.j] : ['free'];
   const post = u.post && typeof u.post === 'object' ? { i: u.post.i, j: u.post.j } : u.post ?? null;
   return [u.id, was[0], was[1] || 0, was[2] || 0, post, !!(t && t.auto)];
 }
@@ -3505,8 +3529,10 @@ function refreshSelection() {
   bar.classList.toggle('touch', touch);
   if (!on) { UI.undo = null; INPUT.boxArmed = false; UI.breachArm = false; refreshGroupBar(); return; }
   // (its parts are made once, by initSelBar: made again if one isn't there, so a bar that lost a part can't stop this)
-  if (!['sel-title', 'sel-notes', 'sel-status', 'sel-box', 'sel-undo', 'sel-scorch', 'sel-breach', 'sel-recycle', 'selbar-group', 'sel-agroup'].every((id) => $(id)) || !bar.querySelector('.sel-mouse')) initSelBar();
+  if (!['sel-title', 'sel-notes', 'sel-status', 'sel-box', 'sel-undo', 'sel-scorch', 'sel-hold', 'sel-breach', 'sel-recycle', 'selbar-group', 'sel-agroup'].every((id) => $(id)) || !bar.querySelector('.sel-mouse')) initSelBar();
   $('sel-scorch').hidden = !orderable(ME, UI.sel).some((u) => BOTS[u.type].flame); // (Torches selected: Scorch the earth)
+  $('sel-hold').hidden = !selHoldable().length || !!UI.watch; // (army robots out on the map: Hold, Shift+H)
+  $('sel-hold').classList.toggle('on', selHoldable().every((u) => u.task && u.task.type === 'stand'));
   $('sel-agroup').hidden = !agOrderable(ME, UI.sel).length || !!UI.watch; // (army units or Gunships selected: Army group)
   $('sel-box').classList.toggle('on', INPUT.boxArmed);
   // (Breach: under a finger, warbots selected and an earthwork of yours or an ally's standing: js/terraform4.js)
@@ -10408,6 +10434,7 @@ function botActivity(u) {
       if (u.fight) return 'In combat';
       if (!t) return u.inside ? 'Standing guard inside' : 'Waiting for orders: no garrison with room';
       if (t.type === 'garrison') return `Marching to the ${nm(t.bld)}`;
+      if (t.type === 'stand') return t.target ? `Holding its ground, firing at the rival ${nm(t.target)}` : 'Holding its ground (Hold)';
       if (t.type === 'scorch') return t.spray > 0 ? 'Scorching the earth: burning a patch of farmland for good' : 'Off to scorch a patch of farmland';
       if (t.wait > S.time) return 'Waiting to set off with its squad'; // (staggered departure: paceSquad)
       if (t.type === 'attack' && t.reload) return u.type === 'torch' ? 'Tank empty: refilling it, then back to the attack' : 'Out of Ammo: reloading, then back to the attack';

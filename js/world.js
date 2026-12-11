@@ -7655,6 +7655,7 @@ function checkSave(o) {
     if ((u.gPost != null || u.gJob != null) && !BOTS[u.type].grader) bad();
     if (u.gPost != null && !(obj(u.gPost) && Number.isInteger(u.gPost.i) && Number.isInteger(u.gPost.j) && u.gPost.i >= 0 && u.gPost.j >= 0 && u.gPost.i < o.W && u.gPost.j < o.H)) bad();
     if (u.gJob != null && !(Number.isSafeInteger(u.gJob) && u.gJob > 0)) bad();
+    if (u.task?.type === 'stand' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H && (u.task.target == null || (Number.isSafeInteger(u.task.target) && u.task.target > 0)))) bad(); // (Hold: orderStand)
     if (u.task?.type === 'gpark' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H)) bad();
     if (u.stunT != null && !Number.isFinite(u.stunT)) bad();
     if (u.ammoCr != null && !(Number.isInteger(u.ammoCr) && u.ammoCr >= 0 && u.ammoCr < botAmmoShots(u.type))) bad(); // (the spare shots of a part-used Ammo: reloadAmmo)

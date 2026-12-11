@@ -572,7 +572,7 @@ const ORDERS = {
    * Undo for a tap's order (the selection bar's Undo, under a finger): each robot goes back to what it was doing
    * before it, as noted then (orderSnapshot in ui.js): a list of [id, kind, a, b, post, auto], kind 'in' (garrison
    * a), 'attack' (building a), 'hold' (the ground at a, b), 'bombard' (building a; auto: a target it picked itself),
-   * 'park' (at a, b) or 'free'; post is where it was posted. How many went back.
+   * 'park' (at a, b), 'stand' (holding tile a, b: orderStand) or 'free'; post is where it was posted. How many went back.
    */
   undoCommand(p, list) {
     let n = 0;
@@ -586,6 +586,7 @@ const ORDERS = {
       else if (k === 'hold') orderMove(p, ids, a | 0, b | 0);
       else if (k === 'bombard') { const t = liveB(a); if (t && orderBombard(p, ids, t) && auto && u.task) u.task.auto = true; }
       else if (k === 'park') orderPark(p, ids, a | 0, b | 0);
+      else if (k === 'stand') { orderStand(p, [u]); if (u.task && u.task.type === 'stand') { u.task.i = a | 0; u.task.j = b | 0; } } // (it walks back to its tile)
       else if (BOTS[u.type].siege) { u.task = null; u.salvo = null; u.path = null; }
       else if (!u.inside) { readyForOrder(u); u.task = null; } // it was standing free: free again (it finds itself a garrison)
       if (post && typeof post === 'object') u.post = { i: post.i | 0, j: post.j | 0 };
@@ -774,6 +775,13 @@ const ORDERS = {
   },
   recallRally(p, rid) { const r = rallyById(rid); return r && r.owner === p ? recallRally(rid) : 0; },
   recallAll(p) { return recallAll(p); },
+  /** Hold (Shift+H, or Hold on the selection bar): these army robots of player p stay on the tile they stand on and fire at what comes in reach (orderStand). How many. */
+  stand(p, ids) {
+    const us = (Array.isArray(ids) ? ids : []).slice(0, 400).map((id) => ownU(p, id)).filter((u) => u && isArmy(u) && !u.inside);
+    agManual(p, us);
+    for (const u of us) delete u.oq;
+    return orderStand(p, us);
+  },
   /** Call back just these warbots of player p (C with them selected): home to their posts, marching; how many went. */
   recallBots(p, ids) {
     const us = (Array.isArray(ids) ? ids : []).slice(0, 400).map((id) => ownU(p, id)).filter((u) => u && isArmy(u));

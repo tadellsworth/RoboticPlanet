@@ -11616,6 +11616,7 @@ function warbotAct(u, dt) {
     (t.type === 'hold' && t.phase === 'recharge')) && !S.players[u.owner]?.ai;
   const calm = !!u.retreat || u.march > S.time || resupplying || calmAt(u.x, u.y);
   const escort = !!t && t.type === 'escort';
+  const stand = !!t && t.type === 'stand'; // (Hold: it stays on its tile and fires only at what it can reach from there, orderStand)
   const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1; // emergency mode hits half as hard
   // Out of Ammo: it can't fight at all. It drops any fight and an attack or sortie, and goes back
   // to a garrison to reload (one holding a rally flag reloads and comes back, see holdRally).
@@ -11682,6 +11683,7 @@ function warbotAct(u, dt) {
       u.ignoreFoe = foe.id; u.ignoreUntil = S.time + 12; foe = null;
     }
   }
+  if (foe && stand && !armyInRange(u, foe)) foe = null;
   if (!foe) u.fight = 0;
   if (armed && !calm && !holdFire && (!foe || !armyInRange(u, foe) || (rally?.follow !== foe.id && !armedThreat(foe)))) {
     u.scanT -= dt;
@@ -11692,7 +11694,8 @@ function warbotAct(u, dt) {
       if (immediate) foe = immediate;
       const accepts = (v) => v.id !== u.ignoreFoe || S.time >= u.ignoreUntil || armyInRange(u, v);
       // Guards (defending their garrison) only chase civilians inside their own land.
-      if (!foe) foe = nearestEnemyBot(u.owner, u.x, u.y, rally || escort ? 3.5 : 2.8, true, defending, true, accepts);
+      if (!foe) foe = stand ? nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, botRange(u) || 0), true, false, true, (v) => armyInRange(u, v)) // (holding: anything it can reach)
+        : nearestEnemyBot(u.owner, u.x, u.y, rally || escort ? 3.5 : 2.8, true, defending, true, accepts);
       // (An escort fights what comes at its convoy, not every hauler it passes: it would hold the convoy up for nothing.)
       if (foe && escort && !isArmy(foe) && !BOTS[foe.type].wild && !BOTS[foe.type].siege) foe = null;
       if (!foe && defending) {
@@ -11707,7 +11710,8 @@ function warbotAct(u, dt) {
       // A foe it gave up chasing is left alone, unless it comes close enough to shoot.
       if (foe && !accepts(foe)) foe = null;
       // (A Skirmisher, Arc Caster or Railgunner picks its own kind of target among those near: armyPick.)
-      if (foe && !(rally && rally.follow === foe.id)) { const pick = armyPick(u, foe); if (pick !== foe && accepts(pick) && (!defending || isArmy(pick) || armyInRange(u, pick))) foe = pick; }
+      if (foe && !(rally && rally.follow === foe.id)) { const pick = armyPick(u, foe); if (pick !== foe && accepts(pick) && (!defending || isArmy(pick) || armyInRange(u, pick)) && (!stand || armyInRange(u, pick))) foe = pick; }
+      if (foe && stand && !armyInRange(u, foe)) foe = null; // (holding: only what it can shoot from its tile)
       if (foe) u.fight = foe.id;
     }
   }
@@ -11717,9 +11721,9 @@ function warbotAct(u, dt) {
   else if (foe && t && t.type === 'hold' && rally && S.players[u.owner]?.ufc && botArmed(u) && S.tick % 30 === u.id % 30 && flagLoot(u, rally)) { u.fight = 0; return; }
   if (foe) {
     const bt = BOTS[u.type], range = botRange(u) || WARBOT_RANGE;
-    if (bt.flank && skirmFlank(u, foe, dt, power)) return; // (round the shield first)
+    if (bt.flank && !stand && skirmFlank(u, foe, dt, power)) return; // (round the shield first)
     if (bt.railgun && u.rc) { u.path = null; railAct(u, foe, power); return; } // (charging: it stands and fires)
-    const covered = firingCover(u, foe.x, foe.y, range, dt);
+    const covered = !stand && firingCover(u, foe.x, foe.y, range, dt); // (holding: no step into a Bulwark's cover)
     const inReach = armyInRange(u, foe);
     if (!inReach && !covered) {
       // (a Skirmisher closing on a foe well off dashes in, off its cooldown)
@@ -11727,7 +11731,7 @@ function warbotAct(u, dt) {
       advanceOnBot(u, foe, dt); return;
     }
     u.path = null; u.viaFoe = 0;
-    if (inReach && !covered && dist2(u.x, u.y, foe.x, foe.y) < sq(range - 0.04)) spreadOut(u, dt);
+    if (inReach && !covered && !stand && dist2(u.x, u.y, foe.x, foe.y) < sq(range - 0.04)) spreadOut(u, dt);
     if (!bt.shield) u.face = datan2(foe.y - u.y, foe.x - u.x);
     if (inReach && u.cd <= 0) {
       const pin = u.pinT > S.time ? MINIGUN_PIN.reload : 1; // (pinned by a minigun: slower to fire back)
@@ -11771,6 +11775,7 @@ function warbotAct(u, dt) {
     return;
   }
   if (t.type === 'loot') { doLoot(u, t, dt); return; }
+  if (t.type === 'stand') { standGround(u, t, dt, power); return; }
   if (t.type === 'escort') { doEscort(u, t, dt); return; }
   if (t.type === 'ewshoot') { ewShoot(u, t, dt, power); return; } // (shooting an earthwork tile: stage 4)
   if (t.type === 'refill') {
@@ -11944,7 +11949,7 @@ function overGap(a, b) {
 }
 
 /** Walk up to an enemy building and hit it. Returns null if it can't be reached (or can't be hurt: on a Trade Post's ground). */
-function strikeBuilding(u, b, dt, power) {
+function strikeBuilding(u, b, dt, power, still) {
   if (calmShield(b)) return null; // (a finished Trade Terminal there: shots would only waste Ammo, see hitBuilding)
   // A knocked-out megastructure: no shooting it (unless ordered wrecked), it is held: they stand by its walls (megaSeize).
   if (b.mDown && megaHeldBy(b, u.owner)) {
@@ -11952,10 +11957,10 @@ function strikeBuilding(u, b, dt, power) {
     return travel(u, b.x, b.y, dt);
   }
   const bt = BOTS[u.type], reach = armyBldReach(u); // (a Bulwark goes in closest, in front of its group)
-  const covered = firingCover(u, b.x + 0.5, b.y + 0.5, reach, dt);
+  const covered = !still && firingCover(u, b.x + 0.5, b.y + 0.5, reach, dt);
   if (dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= reach * reach) {
     u.path = null;
-    if (!covered && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) < sq(reach - 0.04)) spreadOut(u, dt);
+    if (!covered && !still && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) < sq(reach - 0.04)) spreadOut(u, dt);
     if (!bt.shield) u.face = datan2(b.y + 0.5 - u.y, b.x + 0.5 - u.x);
     if (bt.flame) { if (u.cd <= 0 && botArmed(u)) torchFire(u, b.x + 0.5, b.y + 0.5, power, b); return true; }
     if (bt.arc) { if (u.cd <= 0 && botArmed(u)) arcFire(u, null, power, b); return true; }
@@ -12898,16 +12903,29 @@ function paceContact(u, t) {
  * together instead of in pieces. Each one's walk is timed along its route (one route planned per starting tile and
  * kind of robot), and those with a shorter walk than the longest wait where they stand for the difference
  * (task.wait, the time they go: see warbotAct), PACE_MAX at most. Returns the longest wait given (0: nobody waits).
+ * With `bulk` (a person's order: the Army panel's Attack and Hold ground, an Army Group's joiners), the squad keeps to
+ * its bulk (DOOR_JAM, the owner's report of Dec 11 2026: "half the group will move and the other half just stays
+ * clumped"): the robots from one garrison file out of its door one after another, WARBOT_GAP apart (queueRoom), so
+ * they are timed by the last of them out; and the time they go for is when most of the squad gets there, so a few
+ * stragglers from far behind (the Command Base's) no longer hold a Barracks full of warbots at its door for up to
+ * PACE_MAX seconds. The few come on behind. (The rival's marches keep the old rule: the farthest sets the time.)
  */
-function paceSquad(us, i, j) {
+function paceSquad(us, i, j, bulk) {
   if (us.length < 2) return 0;
-  const eta = new Map(), key = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)) + ':' + u.type;
+  const eta = new Map(), at = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)), key = (u) => at(u) + ':' + u.type, crowd = new Map();
+  if (bulk) for (const u of us) crowd.set(at(u), (crowd.get(at(u)) || 0) + 1);
   let far = 0, most = 0;
   for (const u of us) {
     const k = key(u);
-    if (!eta.has(k)) { const p = squadRoute(u, tIdx(Math.floor(u.x), Math.floor(u.y)), i, j); eta.set(k, p ? walkTime(u, p) : -1); }
+    if (!eta.has(k)) {
+      const p = squadRoute(u, at(u), i, j);
+      let e = p ? walkTime(u, p) : -1;
+      if (e >= 0 && bulk) e += (crowd.get(at(u)) - 1) * WARBOT_GAP / (BOTS[u.type].speed * (u.task?.pace || 1)); // (the last of its garrison out)
+      eta.set(k, e);
+    }
     far = Math.max(far, eta.get(k));
   }
+  if (bulk) { const es = us.map((u) => eta.get(key(u))).filter((e) => e >= 0).sort((a, b) => a - b); if (es.length) far = es[es.length >> 1]; }
   for (const u of us) {
     const e = eta.get(key(u));
     if (e < 0 || far - e <= PACE_MIN) continue;
@@ -12919,7 +12937,7 @@ function paceSquad(us, i, j) {
 }
 /** paceSquad for an order from the Army screen or the rival AI, with a word to the player who gave it when some of the squad wait. */
 function paceOrder(owner, us, i, j) {
-  const w = paceSquad(us, i, j);
+  const w = paceSquad(us, i, j, usesPosts(owner));
   if (w > 0) postMsg(owner, `The nearest warbots wait up to ${Math.ceil(w)} seconds before setting off, so the squad arrives together.`, i, j);
   return w;
 }
@@ -13202,6 +13220,50 @@ function orderAttack(owner, ids, target, result) {
   return bots.length;
 }
 
+/*
+ * Hold (the owner's ask, Dec 11 2026: "a 'Hold' command for war bots so they can hold ground even if enemies are
+ * nearby"). Selected army robots out on the map stay on the tile they stand on (task 'stand', its i and j): they fire at
+ * any enemy robot, and then any enemy building, they can reach from there, and never step off it to chase, take cover,
+ * pick up crates, reload, recharge or go for repairs; one pushed off its tile walks back. Hurt, dry or flat, it holds
+ * on all the same (a flat battery fires at half strength, as anywhere): only a new order from you moves it (a move,
+ * an attack, a garrison, C to call it back...). Those inside a garrison stay in. Shift+H or Hold on the selection bar.
+ */
+/** Army robots `us` of owner's hold their ground where they stand. How many. */
+function orderStand(owner, us) {
+  let n = 0;
+  for (const u of us) {
+    if (!u || u.dead || u.owner !== owner || !isArmy(u) || u.inside || u.ferryWait || u.dropping || u.deck || u.ride >= 0) continue;
+    const i = Math.floor(u.x), j = Math.floor(u.y), t = inMap(i, j) ? tIdx(i, j) : -1;
+    if (t < 0 || !walkable(t) || (S.bAt[t] && !passTile(t, owner))) continue;
+    readyForOrder(u);
+    u.task = { type: 'stand', i, j };
+    n++;
+  }
+  const P = S.players[owner];
+  if (n && P && P.stats) P.stats.held = (P.stats.held || 0) + n; // (Supply Lines' goal: Hold)
+  return n;
+}
+/** A held robot's turn with no enemy robot to shoot (warbotAct): an enemy building it can reach from its tile, or back onto its tile. */
+function standGround(u, t, dt, power) {
+  if (botArmed(u) && !calmAt(u.x, u.y)) {
+    const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !calmShield(e) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u));
+    let b = t.target ? getE(t.target) : null;
+    if (!inReach(b)) {
+      b = null; delete t.target;
+      u.scanT2 = (u.scanT2 || 0) - dt;
+      if (u.scanT2 <= 0) {
+        u.scanT2 = 0.5;
+        let bd = Infinity;
+        for (const e of S.buildings) { if (!inReach(e)) continue; const d = dist2(e.x + 0.5, e.y + 0.5, u.x, u.y); if (d < bd) { bd = d; b = e; } }
+        if (b) t.target = b.id;
+      }
+    }
+    if (b) { strikeBuilding(u, b, dt, power, true); return; }
+  }
+  if (dist2(u.x, u.y, t.i + 0.5, t.j + 0.5) > 0.36) { travel(u, t.i, t.j, dt); return; } // (pushed off: back to its tile)
+  u.path = null; u.vel = 0;
+}
+
 /** Station selected warbots in one of your garrisons, as many as it has room for. */
 function orderStation(owner, ids, to, result) {
   if (!to || !to.built || to.dead || to.owner !== owner || !BDEFS[to.type].mil) return 0;
@@ -13414,7 +13476,7 @@ function unstation(owner, b) {
 }
 
 /** The jobs that put a warbot out in the field, for Recall all: attacking, out defending, holding a rally flag, or carrying off crates (loot). */
-const FIELD_TASKS = ['attack', 'defend', 'hold', 'loot'];
+const FIELD_TASKS = ['attack', 'defend', 'hold', 'loot', 'stand'];
 
 /** Warbots out in the field (attacking, holding a rally flag, out defending, or picking up crates). */
 function warbotsOut(owner) {
@@ -13687,7 +13749,7 @@ function agJoin(g, r, us) {
   let slot = rallyMembers(r.id).length;
   for (const u of us) { readyForOrder(u); u.post = 0; u.task = { type: 'hold', rally: r.id, slot: slot++ }; }
   marchTogether(us);
-  paceSquad(us, Math.floor(r.x), Math.floor(r.y));
+  paceSquad(us, Math.floor(r.x), Math.floor(r.y), usesPosts(g.owner));
 }
 
 /**
@@ -28043,6 +28105,7 @@ function hashState() {
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
     if (u.oq) { int(-90); for (const st of u.oq) { str(st[0]); int(st[1]); int(st[2] ?? -1); } } // (Shift-queued orders: queueTick)
     if (u.grp) { int(u.grp); int(u.grpNew || 0); int(u.grpGo || 0); int(u.task?.slot ?? -1); } // (an Army Group's)
+    if (u.task?.type === 'stand') { int(-97); int(u.task.i); int(u.task.j); int(u.task.target || 0); } // (Hold: STAND)
     if (u.task?.type === 'carry') { int(u.task.ride); const k = u.task.keep; str(k && k.type); int((k && (k.target || k.bld || k.rally)) || 0); } // (riding a Troop Carrier: the ride, and what it goes back to)
     if (u.tcr) { int(-84); int(u.tcr); } // (a Worker on a Troop Carrier's ride)
     if (u.rode !== undefined) num(u.rode);

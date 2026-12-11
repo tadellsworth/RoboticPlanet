@@ -7,6 +7,31 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Hold, and the Barracks squad that stood at its door, Dec 11 2026 (built from the owner's report and ask: calls made, open questions)
+
+**The report:** "groups of warbots get stuck while moving to attack enemies from my barracks, half the group will move
+and the other half just stays clumped and doesnt move until i command it around." **What it was:** the Army panel's
+Attack and Hold ground draw on every garrison, the Command Base's free warbots first, and staggered departure
+(`paceSquad`) held every robot nearer than the farthest where it stood (`task.wait`, up to 45 s) so the squad would
+arrive together. A Barracks of warbots a short march from the target stood clumped on its door while a few from the
+Command Base far behind walked up (in the owner's save of Dec 10, the Barracks' 24 waited 16 s for one warbot from an
+Outpost behind it, 23 s with four free ones added to the Command Base, then took as long again to file out of the one
+door); any new order cleared the wait. Right-click orders on the
+same save (12 targets: attacks, hunts, moves) never left a robot standing 15 s, and none of the other suspects
+(garrison exits, failed or throttled routes, empty routes, the door queue, rides, batteries) left one stuck for good.
+**Shipped:** a person's squad keeps to its bulk (median arrival; a garrison's crowd timed by the last of it out of its
+door). On the owner's save the squad got there about 22 s sooner, arriving as close together as before. The rival's
+marches keep the old rule.
+
+**Hold (Shift+H, the selection bar's Hold):** built as asked; the owner's "Hold fire" (Howitzers' stance, an Army
+Group's Stance) and Army → Hold ground (a flag they guard, chasing within about 6 tiles) didn't do it. **Calls made
+(say if you want them otherwise):** hurt, out of Ammo or flat, a held robot holds on (no repairs trip, no reload or
+recharge trip; flat fires at half strength, as anywhere): Hold means hold, only your next order moves it. It still
+wears its battery standing in enemy land (`BATTERY.warbotWait`), as any warbot does. Those inside a garrison stay in.
+Held robots count as idle for the Idle button (`,`), as robots on a flag do. **Open questions:** should a held robot
+leave its tile to reload when a garrison with Ammo is next to it? Should Howitzers in the selection dig in where they
+stand on Hold? Should the rival ever hold a chokepoint this way (not now: the owner said no change to the rival)?
+
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; not started)
 
 The owner's idea: roads and rail lines underground, where towers and bombers can't hit them. A Tunneler, a drill

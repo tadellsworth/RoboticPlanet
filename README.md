@@ -3454,8 +3454,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Setting off together:** an attack or rally flag that draws warbots from several garrisons (`sendAttack`,
   `sendToRally`: the Army panel's orders and the rival's marches, not its raids, counter-raids or hunts) times each
   one's walk along its route (`paceSquad`, `walkTime`), and the nearer ones wait where they stand for the difference
-  (`task.wait`, at most `PACE_MAX` 45 s, not under `PACE_MIN` 2 s) so the squad arrives together; one shot at while it
-  waits goes at once, and one whose target falls or changes hands meanwhile (an ally took it, say) stops waiting and
+  (`task.wait`, at most `PACE_MAX` 45 s, not under `PACE_MIN` 2 s) so the squad arrives together. A person's squad
+  (`bulk`: the Army panel, an Army Group's joiners; the owner's report of Dec 11 2026, `DOOR_JAM`) keeps to its bulk:
+  the robots leaving one garrison are timed by the last of them out of its door (`WARBOT_GAP` apart, single file), and
+  the time they go for is when most of the squad gets there (the median), so a few stragglers from the Command Base
+  far behind no longer hold a Barracks full of warbots clumped at its door for up to 45 s (it used to take a new order
+  to start them); the rival's marches keep the old rule, the farthest sets the time (`tools/army-depart-test.js`). One
+  shot at while it waits goes at once, and one whose target falls or changes hands meanwhile (an ally took it, say) stops waiting and
   drops it at once (as an attack does: crates, the fort, or the next building near by). Selected warbots sent
   directly, and orders given with `hurry`, go at once. Army units ordered
   together share their route searches (`squadRoute`: the routes planned in the same tick, by start tile, goal, owner,
@@ -3855,6 +3860,24 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   online, two more per jammer, and a Bunker right beside each that skips the queue), and sends attacks, marches,
   bombers and missiles at the forts holding a rival's Uplinks (`holdsUplink`), even ahead of a crushed rival's
   Command Base, jamming them while that rival's clock runs (`aiJamUplink`).
+- **Hold (Shift+H, or Hold on the selection bar; the owner's ask, Dec 11 2026: "a 'Hold' command for war bots so they
+  can hold ground even if enemies are nearby"):** order `stand` (`orderStand` in `js/sim.js`) gives each selected army
+  robot out on the map (not one in a garrison, aboard anything, dropping or on a Viaduct's deck or Ropeway) the task
+  `{ type: 'stand', i, j }`, its own tile. `warbotAct` keeps it there: it only takes on enemy robots it can reach from
+  where it stands (`armyInRange`, its whole weapon reach scanned, any kind of robot; one it can't reach is let go), never
+  advances, flanks (Skirmisher), steps into a Bulwark's cover or shuffles aside (`spreadOut`); with no robot to shoot,
+  `standGround` fires at the nearest enemy building within `armyBldReach` (`strikeBuilding` with `still`), else walks
+  back to its tile if it was pushed off. It keeps the task hurt (no pull-out for repairs: that is only for attack, flag
+  and defend tasks), out of Ammo or fuel (no reload trip), and flat (no recharge; under `BATTERY.critical` it fires at
+  half strength, as anywhere; standing in enemy land still wears the battery, `BATTERY.warbotWait`): the owner's
+  choice is that Hold means hold, and only a new order moves it on. Any other order replaces the task (`readyForOrder`):
+  a right-click, a Shift-queued step (it starts at once), C and Recall all (`FIELD_TASKS` has 'stand'), a garrison.
+  Garrison sorties, flags and attacks from the Army panel draw on garrisons only, so they never take a held robot; an
+  Army Group member's Hold pauses the group (`agManual`), so `agTick` doesn't pull it back to the flag until Back to
+  order. Lockstep: the task is in the save (`checkSave` checks the tile and target) and in `hashState`; the rival AI
+  never holds. The selection bar's **Hold** button shows when army robots out on the map are selected and lights up
+  while all of them hold; a robot's panel says "Holding its ground" (`botActivity`). Touch Undo puts a held robot back
+  on its tile (`orderSnapshot` 'stand'). Supply Lines has a goal for it (`P.stats.held`). `tools/hold-test.js`.
 - **Queued orders (Shift+right-click; the owner's ask, Dec 7 2026: "attack this then this then go here"):** order
   `command` with `spec.queue` (`orderQueue` in `js/sim.js`) adds a step to each selected army robot's queue `u.oq`
   instead of replacing its order: `['m', i, j]` move, `['a', id]` attack a building, `['h', id]` hunt a robot, `['g', id]`
@@ -6103,7 +6126,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots, **F** select all warbots (on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select all warbots (on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
