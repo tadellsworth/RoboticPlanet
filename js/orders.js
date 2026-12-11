@@ -343,6 +343,7 @@ const ORDERS = {
   place(p, type, i, j, axis) {
     if (!BDEFS[type]) return { ok: false, reason: 'Unknown building.' };
     if (modNoBuild(type)) return { ok: false, reason: modNoBuild(type) }; // (No turrets, a challenge modifier)
+    if (S.scen && typeof scenPlaceBan === 'function') { const why = scenPlaceBan(ORDER_BY, type); if (why) return { ok: false, reason: why }; } // (a co-op scenario's build menus: js/scenarios.js)
     // (axis: a Mass Driver's two tiles, east-west or north-south; an Orbital Lift's fall line, 0..7: LIFT_DIRS)
     const r = placeSite(p, type, i, j, undefined, undefined, BDEFS[type].lift ? liftDirOf(axis) : axis === 'ns' ? 'ns' : 'ew');
     if (r.ok) r.building.placedAt = S.time; // (when: it can be taken back for SITE_UNDO s, see undoSite)
@@ -813,6 +814,7 @@ const ORDERS = {
   /** Set Trade Terminal `id`'s standing route: send `give`, bring back `get` (give null: stop it). '' or why not. */
   tradeRoute(p, id, give, get) { const b = ownB(p, id); if (!b || !BDEFS[b.type].terminal) return 'That Trade Terminal is gone.'; return setTradeRoute(b, give ? String(give) : null, get ? String(get) : null); },
   /** Escort on or off at Trade Terminal `id`: two warbots ride along with each convoy. */
+  scenReserve(p, kind) { return typeof scenCallReserve === 'function' && S.scen ? scenCallReserve(p, String(kind)) : 'No reserve in this game.'; }, // (a co-op scenario's shared reserve: js/scenarios.js)
   tradeEscort(p, id, on) { const b = ownB(p, id); if (b && BDEFS[b.type].terminal) b.escort = !!on; },
   /* ---------------------------------------------------------------- Vulcan Bombers */
   /** Call off bomber `uid`'s strike while it's still on the ground (waiting for Ammo or Fuel, say). '' or why not. */

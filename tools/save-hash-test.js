@@ -6,7 +6,7 @@
 //  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
-// Scenarios: Standard; Standard with the Murmur on; three co-op scenarios (Supply line, Relief column, The Uplink race: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
+// Scenarios: Standard; Standard with the Murmur on; four co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
 // flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
@@ -81,6 +81,8 @@ const SCENARIOS = [
     has: 'return S.scen && S.horde && S.horde.n >= 1 ? "" : "no waves";' },
   { name: 'Co-op scenario: The Uplink race (its Uplinks)', start: `newGame({ scen: { id: 'uplinks' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.41, 8.53], fork: 2.41, on: 1.5,
     has: 'return S.scen && S.uplinks && S.uplinks.length === 3 && Array.isArray(S.upHeld) ? "" : "no Uplinks";' },
+  { name: 'Co-op scenario: Two fronts (two rivals, the reserve)', start: `newGame({ scen: { id: 'fronts' }, humans: [0, 1], difficulty: 'normal' }); scenCallReserve(0, 'warbot');`, at: [2.29, 4.61], fork: 2.29, on: 1.5,
+    has: 'return S.scen && S.players.length === 4 && S.scen.res.warbot >= 1 && S.scen.resT ? "" : "no reserve";' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
       const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
       preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,

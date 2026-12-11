@@ -5038,8 +5038,13 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
      sends bands at the line and the front (`scenProbe`): headless, the idle pair lost the forward Depot at minute 7 and
      starved at 19. Still untested by two people.)*
   2. **Two fronts.** Two rivals attack from opposite sides on a timer; each player holds a side; one shared reserve.
+     *(Built Dec 12 2026, Long Haul 2v2 with a rival at each end and a shared reserve of warbots called from the Goal card.
+     Headless, both seats idle but each calling 2 from the reserve: the South Front fell at minute 12. Untested by two
+     people; "on a timer" is only the rivals' own pace, no scripted attack clock.)*
   3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
-     other keeps it alive; maybe a forced move of it late on.
+     other keeps it alive; maybe a forced move of it late on. *(Built Dec 12 2026 with the Great Uplink: raised, powered,
+     8 minutes of transmission from minute 25, so a game of 35 minutes or more. Headless, both seats idle, a Steward took
+     the Builder's base at minute 12 (a Vanguard at minute 8: hence the Steward). Untested by two people; no forced move.)*
   4. **The Uplink race.** Whoever holds the Uplinks speaks for Ithaca I: hold three at once for a set time against a rival
      that wants them too. *(Built Dec 11 2026 night, Standard for three: the Uplinks victory with its three Uplinks,
      the pair's clock running while they hold all three unjammed; the rival wins holding two for 5 minutes. Headless only:
@@ -5059,7 +5064,9 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
      not always Warlord. Headless, both seats idle, the Warden took the Battery's base at minute 20; whether a sap and
      Missiles crack it in time is untested by two people.)*
   9. **Holdout together.** One shared base against rising waves, each player with a different build menu so they cover
-     each other's gaps.
+     each other's gaps. *(Built Dec 12 2026: one colony run by both (shared colony co-op), the Engineer's menu everything but
+     `war` and `mil` buildings, the Warden's only those; Horde's waves at 1.3. Headless, both seats idle, it fell at wave 5
+     (16 minutes); the shared goal is wave 10. Walls (Paths) and the Foundry's orders aren't split. Untested by two people.)*
   10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
       army, and must build and arrive in time. *(Built Dec 11 2026, with Horde's waves. Waves 0.7 times Horde's, Harrows 0.4
       as tough. Headless, Colonist: untended, the Holdfast falls at wave 5 or 6 (about 17 minutes); with eight relief

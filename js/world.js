@@ -3985,7 +3985,7 @@ function newGame(opts) {
     bAt: new Int32Array(W * H),
     players: Array.from({ length: settings.players }, (_, p) => ({
       id: p,
-      absent: mode === 'colony' && p !== 0 && !(pair && p === 1) && !(opts.scenDef && p < opts.scenDef.seats.length), // (a co-op scenario's seats are all colonies)
+      absent: mode === 'colony' && p !== 0 && !(pair && p === 1) && !(opts.scenDef && !opts.scenDef.crew && p < opts.scenDef.seats.length), // (a co-op scenario's seats are all colonies)
       ai: (rival(p) && mode !== 'colony') || (p === 0 && !!opts.autoplay),
       mult: rival(p) ? DIFFICULTY[diff].mult : 1,
       lander: 0,
@@ -7316,10 +7316,12 @@ function checkSave(o) {
   if (o.scen != null) {
     const C = o.scen, num = (v) => Number.isFinite(v);
     if (!obj(C) || typeof SCENARIOS === 'undefined' || !ownKey(SCENARIOS, C.id) || !Number.isInteger(C.d) || C.d < 0 || C.d > 9) bad();
-    for (const k of ['hunger', 'sent', 'up', 'foeLost0', 'warned', 'probeT', 'probes', 'guns0', 'upT', 'jamT']) if (C[k] != null && !num(C[k])) bad();
+    for (const k of ['hunger', 'sent', 'up', 'foeLost0', 'warned', 'probeT', 'probes', 'guns0', 'upT', 'jamT', 'foeLost1']) if (C[k] != null && !num(C[k])) bad();
     if (!obj(C.got) || !Object.keys(C.got).every((k) => /^[a-z0-9]{1,12}$/.test(k) && C.got[k] === 1)) bad();
     if (C.result != null && !['won', 'lost'].includes(C.result)) bad();
-    if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw', 'uplinks'].includes(C.why)) bad();
+    if (C.res != null && !(obj(C.res) && Object.keys(C.res).every((k) => ownKey(BOTS, k) && BOTS[k].army && Number.isInteger(C.res[k]) && C.res[k] >= 0 && C.res[k] <= 99))) bad();
+    if (C.resT != null && !(obj(C.resT) && Object.values(C.resT).every(num))) bad();
+    if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw', 'uplinks', 'contact'].includes(C.why)) bad();
   }
   // Orbital platforms (S.orb: see orbInit): decks, bridges (each strip on the map, its state) and control boxes (tile, holder).
   if (o.orb != null) {

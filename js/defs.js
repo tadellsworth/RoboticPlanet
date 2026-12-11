@@ -2085,7 +2085,7 @@ function colonyName(p) {
 function playerName(p, the) {
   const me = typeof ME !== 'undefined' ? ME : 0, G = typeof S !== 'undefined' && S ? S : null;
   if (p === me && !(G && G.watch)) return the ? 'you' : 'You'; // (whoever is playing on this device; nobody, in a game being watched)
-  if (G && ((G.mode === 'colony' && p === 1 && !(G.horde && G.horde.pair) && !G.scen) || (G.wildlife && p === (G.wildOwner ?? 1)))) return the ? 'the Murmur' : 'Murmur'; // (co-op Horde side by side: colony 1 is a partner's)
+  if (G && ((G.mode === 'colony' && p === 1 && !(G.horde && G.horde.pair) && !(G.scen && G.players[1] && !G.players[1].absent)) || (G.wildlife && p === (G.wildOwner ?? 1)))) return the ? 'the Murmur' : 'Murmur'; // (co-op Horde side by side: colony 1 is a partner's)
   if (G && G.players && G.players[p] && G.players[p].name) return G.players[p].name; // (a person, in multiplayer)
   const ally = G && G.teams && typeof allies === 'function' && allies(p, me);
   return ally ? `${callsign(p)} (ally)` : callsign(p);
