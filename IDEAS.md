@@ -54,29 +54,33 @@ the tools change nothing for a Warlord.
   the rival's marches were its biggest loss): a march (an army robot not fighting) pays `MORTAR_COST` = 12 more for
   each tile a foe's Mortar Pit reaches, on top of `COVER_COST` (4) for any gun (`mortarMap` from `updateDanger`,
   `o.mortar` in `routeOpts`, `findPath`).
+- *v6 (Dec 11, branch `overlord-v6`, on main of that night with the one-way roads and co-op scenarios):* v5, but round
+  the Mortar Pits only on the way: a pit whose reach comes within `MORTAR_NEAR` = 4 tiles of the march's goal guards the
+  target and costs nothing (`mortarRoute`, a map for each goal, from the pits `updateDanger` lists). About 110 of 150
+  of the rival's losses in the owner's saves came from Mortar Pits along its marches, not at the target.
 
-| Game | Warlord | v1 | v2 | v3 | v4 | v5 |
-|---|---|---|---|---|---|---|
-| fort LH 11 | R | R | · | · | · | d |
-| fort LH 3 | R | R | · | · | · | R |
-| fort LH 7 | R | R | · | · | · | T |
-| seal LH 11 | R | d | · | · | · | T |
-| seal LH 3 | d | R | · | · | · | R |
-| seal LH 7 | T | T | · | · | · | T |
-| turt LH 3 | R | d | d | R | T | R |
-| turt LH 5 | d | d | d | d | d | T |
-| turt LH 7 | T | T | d | T | T | R |
-| turt LH 9 | T | T | d | R | R | R |
-| turt LH 11 | T | d | d | T | T | d |
-| turt LH 13 | T | d | T | T | T | T |
-| turt Std 3 | R | T | T | T | T | T |
-| turt Std 5 | T | T | T | T | R | T |
-| turt Std 7 | R | R | T | T | R | R |
-| turt Std 9 | T | T | d | d | T | d |
-| turt Std 11 | R | d | d | T | R | R |
-| turt Std 13 | T | T | T | R | R | R |
-| **turtler, 12: R / T / d, score** | 4/7/1, **4.5** | 1/6/5, **3.5** | 0/5/7, **3.5** | 3/7/2, **4** | 5/6/1, **5.5** | 6/4/2, **7** |
-| **all 18** | 8/8/2, **9** | 5/7/6, **8** | | | | 8/7/3, **9.5** |
+| Game | Warlord | v1 | v2 | v3 | v4 | v5 | v6 |
+|---|---|---|---|---|---|---|---|
+| fort LH 11 | R | R | · | · | · | d | R |
+| fort LH 3 | R | R | · | · | · | R | R |
+| fort LH 7 | R | R | · | · | · | T | d |
+| seal LH 11 | R | d | · | · | · | T | T |
+| seal LH 3 | d | R | · | · | · | R | R |
+| seal LH 7 | T | T | · | · | · | T | T |
+| turt LH 3 | R | d | d | R | T | R | T |
+| turt LH 5 | d | d | d | d | d | T | T |
+| turt LH 7 | T | T | d | T | T | R | d |
+| turt LH 9 | T | T | d | R | R | R | R |
+| turt LH 11 | T | d | d | T | T | d | d |
+| turt LH 13 | T | d | T | T | T | T | T |
+| turt Std 3 | R | T | T | T | T | T | T |
+| turt Std 5 | T | T | T | T | R | T | T |
+| turt Std 7 | R | R | T | T | R | R | R |
+| turt Std 9 | T | T | d | d | T | d | T |
+| turt Std 11 | R | d | d | T | R | R | T |
+| turt Std 13 | T | T | T | R | R | R | R |
+| **turtler, 12: R / T / d, score** | 4/7/1, **4.5** | 1/6/5, **3.5** | 0/5/7, **3.5** | 3/7/2, **4** | 5/6/1, **5.5** | 6/4/2, **7** | 3/7/2, **4** |
+| **all 18** | 8/8/2, **9** | 5/7/6, **8** | | | | 8/7/3, **9.5** | 6/9/3, **7.5** |
 
 Head to head (v1 against a Warlord, the second-rival opponent, Steward against Steward, seeds 3, 7, 11 on both maps,
 then the levels swapped for the other side of the map): the Overlord won 7, the Warlord 4, one draw (as colony 2: 5
@@ -95,6 +99,13 @@ What came of it:
 - **Open:** v5 against the fortress loses its marches' way: with the guns clumped round the base, going round them
   leaves the band out longer. Round the Mortar Pits only on the way, not at the target, is the next try, then a
   head-to-head of v5 and the 18 games again.
+- Only on the way (v6) did mend the fortress (d R T to R R d) but lost most of what v5 had won against the turtler
+  (6/4/2 to 3/7/2: Long haul 3, Standard 11 to losses, Long haul 7 to a draw, Standard 9 back to a loss): 6/9/3,
+  **7.5**, under Warlord's 9 and v5's 9.5, so not shipped (no head-to-head run). The turtler games it changed have
+  few Mortar Pits near the marches' goals, so most of that swing is the bench's noise (and main moved under it), which
+  is the real finding: at 18 games, one rule's worth is smaller than a game in three flipping.
+- **Open:** a bigger set before another Overlord try (the 24-game set, or the 18 at two jitters), so that a rule
+  worth a win or two can be seen at all; Warlord again on the same main alongside.
 
 ## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
 
@@ -105,18 +116,18 @@ alone on the same 12 games: the turtler (`warlord-bench-set.js ... s3,7,11`, bot
 
 | Game | main | 1 mend | 2 focus | 3 mortar | 4 raid | 5 silo | 6 bomb | 1+2+3 |
 |---|---|---|---|---|---|---|---|---|
-| fort LH 11 | d | R | d | d | d | d | R | R |
-| fort LH 3 | R | R | R | R | R | R | R | T |
-| fort LH 7 | T | R | R | T | d | d | T | R |
-| seal LH 11 | R | R | R | R | R | R | R | R |
-| seal LH 3 | R | d | R | R | R | R | R | T |
-| seal LH 7 | R | T | R | R | R | R | R | T |
-| turt LH 11 | T | T | T | T | T | T | T | T |
-| turt LH 3 | T | R | T | T | T | T | T | T |
-| turt LH 7 | T | T | T | T | T | T | T | T |
-| turt Std 11 | d | R | d | T | T | d | d | d |
-| turt Std 3 | T | R | T | R | T | T | T | T |
-| turt Std 7 | R | R | R | R | T | R | R | R |
+| fort LH 11 | d | R | d | d | d | d | R | R | R |
+| fort LH 3 | R | R | R | R | R | R | R | T | R |
+| fort LH 7 | T | R | R | T | d | d | T | R | d |
+| seal LH 11 | R | R | R | R | R | R | R | R | T |
+| seal LH 3 | R | d | R | R | R | R | R | T | R |
+| seal LH 7 | R | T | R | R | R | R | R | T | T |
+| turt LH 11 | T | T | T | T | T | T | T | T | d |
+| turt LH 3 | T | R | T | T | T | T | T | T | T |
+| turt LH 7 | T | T | T | T | T | T | T | T | d |
+| turt Std 11 | d | R | d | T | T | d | d | d | T |
+| turt Std 3 | T | R | T | R | T | T | T | T | T |
+| turt Std 7 | R | R | R | R | T | R | R | R | R |
 | **R / T / d, score** | 5/5/2, **6** | 8/3/1, **8.5** | 6/4/2, **7** | 6/5/1, **6.5** | 4/6/2, **5** | 5/4/3, **6.5** | 6/5/1, **6.5** | 4/7/1, **4.5** |
 
 A check of the one that led, on 6 more turtler games (seeds 5, 9, 13, both maps): main LH 5 d,
@@ -599,24 +610,24 @@ What came of it:
 
 | Game | base | one-way | rival road time lost, 30 min (base / one-way) | to the end | one-way tiles, lights (end) |
 |---|---|---|---|---|---|
-| turt LH 11 | T 41.8 | T 41.8 | 28.6 / 28.6 | 28.5 / 28.5 | 0, 0 / 0, 0 |
-| turt LH 13 | T 35.7 | d 75 | 26.4 / 27.9 | 25.7 / 25.1 | 0, 0 / 0, 0 |
-| turt LH 3 | R 11.1 | R 11.1 | 25.7 / 25.7 | 25.7 / 25.7 | 0, 0 / 0, 0 |
-| turt LH 5 | d 75 | d 75 | 29.6 / 33.0 | 24.1 / 26.9 | 0, 30 / 8, 20 |
-| turt LH 7 | T 48 | T 48 | 29.6 / 29.6 | 30.7 / 30.7 | 0, 0 / 0, 0 |
-| turt LH 9 | T 49.5 | T 28 | 23.5 / 24.1 | 22.9 / 24.1 | 0, 0 / 0, 0 |
-| turt Std 11 | R 61.7 | R 61.7 | 28.2 / 28.2 | 25.8 / 25.8 | 0, 0 / 0, 0 |
-| turt Std 13 | T 43.3 | T 72.1 | 27.6 / 28.0 | 28.0 / 25.6 | 0, 0 / 0, 0 |
-| turt Std 3 | R 47 | R 51.6 | 31.8 / 31.8 | 34.1 / 29.9 | 0, 0 / 8, 1 |
-| turt Std 5 | T 37 | T 37 | 36.1 / 36.1 | 35.7 / 35.7 | 0, 0 / 0, 0 |
-| turt Std 7 | R 22.7 | R 22.7 | 28.1 / 28.1 | 28.1 / 28.1 | 0, 0 / 0, 0 |
-| turt Std 9 | T 37.6 | T 37.6 | 24.7 / 24.7 | 24.6 / 24.6 | 0, 0 / 0, 0 |
-| seal LH 11 | R 42 | d 75 | 29.3 / 29.1 | 25.6 / 23.3 | 0, 16 / 8, 13 |
-| seal LH 3 | d 75 | d 75 | 33.2 / 33.2 | 28.9 / 29.7 | 0, 19 / 8, 21 |
-| seal LH 7 | T 28.3 | T 28.3 | 29.5 / 29.5 | 29.5 / 29.5 | 0, 0 / 0, 0 |
-| fort LH 11 | R 29.1 | R 29.1 | 27.9 / 27.9 | 27.9 / 27.9 | 0, 2 / 8, 2 |
-| fort LH 3 | R 19.5 | R 19.5 | 32.4 / 32.4 | 32.4 / 32.4 | 0, 0 / 0, 0 |
-| fort LH 7 | R 53.6 | R 64.4 | 29.1 / 29.1 | 28.1 / 27.5 | 0, 0 / 8, 0 |
+| turt LH 11 | T 41.8 | T 41.8 | 28.6 / 28.6 | 28.5 / 28.5 | 0, 0 / 0, 0 | d |
+| turt LH 13 | T 35.7 | d 75 | 26.4 / 27.9 | 25.7 / 25.1 | 0, 0 / 0, 0 | T |
+| turt LH 3 | R 11.1 | R 11.1 | 25.7 / 25.7 | 25.7 / 25.7 | 0, 0 / 0, 0 | T |
+| turt LH 5 | d 75 | d 75 | 29.6 / 33.0 | 24.1 / 26.9 | 0, 30 / 8, 20 | T |
+| turt LH 7 | T 48 | T 48 | 29.6 / 29.6 | 30.7 / 30.7 | 0, 0 / 0, 0 | d |
+| turt LH 9 | T 49.5 | T 28 | 23.5 / 24.1 | 22.9 / 24.1 | 0, 0 / 0, 0 | R |
+| turt Std 11 | R 61.7 | R 61.7 | 28.2 / 28.2 | 25.8 / 25.8 | 0, 0 / 0, 0 | T |
+| turt Std 13 | T 43.3 | T 72.1 | 27.6 / 28.0 | 28.0 / 25.6 | 0, 0 / 0, 0 | R |
+| turt Std 3 | R 47 | R 51.6 | 31.8 / 31.8 | 34.1 / 29.9 | 0, 0 / 8, 1 | T |
+| turt Std 5 | T 37 | T 37 | 36.1 / 36.1 | 35.7 / 35.7 | 0, 0 / 0, 0 | T |
+| turt Std 7 | R 22.7 | R 22.7 | 28.1 / 28.1 | 28.1 / 28.1 | 0, 0 / 0, 0 | R |
+| turt Std 9 | T 37.6 | T 37.6 | 24.7 / 24.7 | 24.6 / 24.6 | 0, 0 / 0, 0 | T |
+| seal LH 11 | R 42 | d 75 | 29.3 / 29.1 | 25.6 / 23.3 | 0, 16 / 8, 13 | T |
+| seal LH 3 | d 75 | d 75 | 33.2 / 33.2 | 28.9 / 29.7 | 0, 19 / 8, 21 | R |
+| seal LH 7 | T 28.3 | T 28.3 | 29.5 / 29.5 | 29.5 / 29.5 | 0, 0 / 0, 0 | T |
+| fort LH 11 | R 29.1 | R 29.1 | 27.9 / 27.9 | 27.9 / 27.9 | 0, 2 / 8, 2 | R |
+| fort LH 3 | R 19.5 | R 19.5 | 32.4 / 32.4 | 32.4 / 32.4 | 0, 0 / 0, 0 | R |
+| fort LH 7 | R 53.6 | R 64.4 | 29.1 / 29.1 | 28.1 / 27.5 | 0, 0 / 8, 0 | d |
 | **R / T / d, score; road time lost to 30 min** | **8/8/2, 9; 29.2%** | **7/7/4, 9; 29.6%** | | | |
 
   The score holds at 9 but a win (sealed Long haul 11) and a loss (turtler Long haul 13) became draws: two draws more
