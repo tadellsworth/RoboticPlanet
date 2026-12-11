@@ -545,6 +545,7 @@ function rtCard() {
   const html = `<div class="rt-head"><b>Terrain routes</b><span class="seg rt-seg">${seg}</span><button type="button" class="rt-x" data-act="close" aria-label="Close Terrain routes" title="Close (Shift+R)">×</button></div>` +
     `<div class="rt-key">${key}${RT.mover === 'ground' ? '' : '; <i class="rk route"></i>approach route <i class="rk door"></i>back door'}</div><div class="rt-line">${line}</div>`;
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  rtDodge();
 }
 
 /** Show: the camera to the next back door (and says why it is one). */
@@ -561,6 +562,21 @@ function rtShowNext() {
 }
 
 /** Once a second: the tag and the card follow the game (hidden off the map, in Observer mode, at the end). */
+/**
+ * The card sits in the bottom left corner, where the selection bar and the group bar sit too: while either shows, it
+ * moves up above the higher of them (from refreshGroupBar, after the bars are laid out, and when the card is made).
+ */
+function rtDodge() {
+  const el = document.getElementById('rt-card');
+  if (!el) return;
+  let top = Infinity;
+  for (const id of ['selbar', 'groupbar']) {
+    const b = document.getElementById(id), r = b && !b.hidden ? b.getBoundingClientRect() : null;
+    if (r && r.height) top = Math.min(top, r.top);
+  }
+  el.style.bottom = top < Infinity ? `${Math.round(window.innerHeight - top + 8)}px` : '';
+}
+
 function rtWatch() {
   const el = document.getElementById('mm-routes');
   const can = typeof UI !== 'undefined' && UI.inGame && !UI.watch && S && S.players && !!S.players[ME];

@@ -1952,7 +1952,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   stroke per good and width.
 - **Terrain routes** (`js/routes.js`; **Shift+R** from the map, or the **ROUTES** tag on the minimap, `#mm-routes`;
   `SHIFT_KEYS.r`, which gives Shift+R back to turning an Orbital Lift while one is being placed): an overlay of the
-  terrain with a card (`#rt-card`, bottom left) to switch the mover between **Ground**, **Aircraft** (**Spacecraft** on a
+  terrain with a card (`#rt-card`, bottom left; above the selection and group bars while they show, `rtDodge`) to switch the mover between **Ground**, **Aircraft** (**Spacecraft** on a
   map with `asteroids`, `orbital` or `space`, `rtSpace`) and **Ships**. Display only: it reads `S` and writes nothing
   (`hashState` is unchanged).
   - **Ground** (owner, Dec 12 2026: a plain "can robots walk from my base to there" check): walkable ground shaded

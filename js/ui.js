@@ -3846,6 +3846,7 @@ function refreshGroupBar() {
   // Above the selection bar when that's showing (wherever it sits: on an upright phone it's docked at the bottom).
   const sb = $('selbar'), sr = sb && !sb.hidden ? sb.getBoundingClientRect() : null;
   bar.style.bottom = sr && sr.height ? `${Math.round(window.innerHeight - sr.top + 8)}px` : '';
+  if (typeof rtDodge === 'function') rtDodge(); // (the Terrain routes card moves up above both: js/routes.js)
 }
 
 /** On a computer, resting the mouse on a building or bot shows what it is and what it's doing. */
