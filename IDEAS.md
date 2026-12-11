@@ -5168,6 +5168,10 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   a shared reserve (Two fronts) and different build menus per seat beyond `ban` (Holdout together).
   Shared rules: each player's own goal list plus one shared goal; a small different head start each (one has the Refit
   Works, the other trains); a won solo mission can unlock its co-op version.
+  **Head starts (owner, Dec 12 2026):** a scenario's starting setup may give anyone a head start, the rival included
+  (the fortress in Breaking the fortress; the Salvager's 4 extra warbots and 2 Pulse Turrets in Pathfinder salvage), as
+  a mission's map does. Once play begins the rival follows the normal rules: no running bonuses, only a player's tools.
+  Both scenarios keep their head starts as built.
 
 - **More map shapes** (Rift, Ring valley, Oases, Crossroads and Lakes are now in the game; each would be a
   `SHAPE_PRESETS` entry with its own step in `shapeExtras`, mirrored for fairness like the others):
