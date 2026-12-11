@@ -3997,7 +3997,7 @@ function newGame(opts) {
   if (opts.autoplay) S.players[0].mult = DIFFICULTY[diff].mult;
   // Horde: the waves' state (see hordeTick); the Maw goes down at the far end, the absent colony's landing spot.
   if (horde) {
-    const lv = DIFFICULTY[horde.level] ? horde.level : 'normal';
+    const lv = hordeLevelOn(horde.level) ? horde.level : DIFFICULTY[horde.level] ? 'warlord' : 'normal'; // (Overlord: Warlord waves)
     S.horde = { p: 0, lv, goal: horde.goal === 'endless' || hordeLevel(lv).endless ? 'endless' : 'fixed', of: HORDE.waves, n: 0, at: hordeGap(1, lv), warned: 0,
       q: [], open: [], cleared: 0, kills: 0, sides: 0, rr: 0, maw: 0, lanes: [], mx: m.bases[1] ? m.bases[1].x : Math.floor(W / 2), my: m.bases[1] ? m.bases[1].y : 2 };
     // Co-op: side by side (two colonies, allies: the Maw midway across the far end, between the empty landing sites;

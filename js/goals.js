@@ -388,7 +388,8 @@ function metaRecordsTick() {
 const ACHIEVEMENTS = [
   { id: 'win', name: 'Command authority transferred', text: 'Win a game against the computer.' },
   { id: 'win-hard', name: 'Probability revised', text: 'Win against a Commander rival (or a Warlord).' },
-  { id: 'win-warlord', name: 'No further instructions', text: 'Win against a Warlord rival.' },
+  { id: 'win-warlord', name: 'No further instructions', text: 'Win against a Warlord rival (or an Overlord).' },
+  { id: 'win-overlord', name: 'Position not held', text: 'Win against an Overlord rival.' },
   { id: 'no-turret', name: 'Open roads', text: 'Win against a Colonist rival or harder without building a Pulse Turret.' },
   { id: 'storm', name: 'Full escort', text: `Capture a rival Command Base with ${STORM_MIN} or more of your warbots round it (not against a Settler).` },
   { id: 'ffa', name: 'Last colony standing', text: 'Win a free-for-all against two or three rivals.' },
@@ -599,7 +600,8 @@ function metaGameOver() {
         META.recDirty = true;
         metaEarn('win');
         if (diffAtLeast('hard', diff)) metaEarn('win-hard');
-        if (diff === 'warlord') metaEarn('win-warlord');
+        if (diffAtLeast('warlord', diff)) metaEarn('win-warlord');
+        if (diffAtLeast('overlord', diff)) metaEarn('win-overlord');
         if (diffAtLeast('normal', diff) && !g.f.turret) metaEarn('no-turret');
         if (nColonies() > 2 && !S.teams) metaEarn('ffa');
         if (S.endHow === 'domination') metaEarn('domination');
@@ -679,7 +681,7 @@ function renderRecords() {
   const wv = (v) => (+v > 0 ? `wave ${+v}` : '–'), ft = (r) => (r && Number.isFinite(r.t) ? metaClock(r.t) : '–');
   const horde = hAny
     ? `<table class="rc-fast rc-horde"><thead><tr><th>Waves</th><th>Endless best</th><th>Co-op best</th><th>${HORDE.waves} waves won</th><th>Co-op won</th></tr></thead><tbody>` +
-      diffs.map((d) => `<tr><th>${DIFFICULTY[d].label}</th><td>${wv(hb[d])}</td><td>${wv(hbc[d])}</td><td>${d === 'warlord' ? '<small>always Endless</small>' : ft(hf[d])}</td><td>${d === 'warlord' ? '' : ft(hfc[d])}</td></tr>`).join('') + '</tbody></table>'
+      diffs.filter(hordeLevelOn).map((d) => `<tr><th>${DIFFICULTY[d].label}</th><td>${wv(hb[d])}</td><td>${wv(hbc[d])}</td><td>${d === 'warlord' ? '<small>always Endless</small>' : ft(hf[d])}</td><td>${d === 'warlord' ? '' : ft(hfc[d])}</td></tr>`).join('') + '</tbody></table>'
     : '<p class="hint">No Horde games yet. Play one (Custom Game, Mode: Horde) and the best wave you reach in Endless, and your fastest Fixed win, go here by level; co-op games are kept apart.</p>';
   const AM = A._mods && typeof A._mods === 'object' ? A._mods : {};
   const got = ACHIEVEMENTS.filter((a) => A[a.id]).length;

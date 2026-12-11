@@ -1628,6 +1628,10 @@ const BREACH_PER_ARMOR = 1;
 // Route planning for the army on the march (warbots, Bulwarks, Torches): a tile an enemy gun reaches (dangerMap bit 1)
 // costs this much more, so they go round a gun when the way round is short. A cost, not a ban.
 const COVER_COST = 4;
+// An Overlord's army on the march (Dec 11 2026, from the owner's saves: their Mortar Pits' shells on the rival's marches
+// were its biggest loss) pays this much more again for a tile an enemy Mortar Pit reaches (dangerMap's mortar map,
+// mortarMap): it goes round a Mortar Pit's reach where there is a way round, the way a player would lead an army.
+const MORTAR_COST = 12;
 // Forts (Outposts, the Command Base): a missile can't take one below MISSILE_FLOOR of its armor, and
 // once it's under SORTIE_ARMOR every armed warbot inside goes out to fight. Taking one ejects whoever
 // is still inside instead of killing them.
@@ -2737,7 +2741,9 @@ const SHOTS_PER_AMMO = 4;
 /*
  * The rival's level, easiest first (players see `label`, the Frontier names). The keys stay the old words (easy,
  * medium, normal, hard: saves, settings, missions and multiplayer setups use them); warlord, the fifth, is harder
- * than Hard. diffAtLeast(k) asks whether this game's level is k or harder (Warlord counts as Hard everywhere).
+ * than Hard, and overlord, the sixth, harder again but with no more help than a Warlord (the same mult and bonus): it
+ * only plays better (think, and aiOverlord's rules: MORTAR_COST). diffAtLeast(k) asks whether this game's level is k or
+ * harder (Warlord counts as Hard everywhere, Overlord as Warlord).
  */
 const DIFFICULTY = {
   easy:    { label: 'Settler',   mult: 0.7,  grace: 330, threshold: 7, maxSites: 1, think: 3.0, bonus: 0 },
@@ -2745,6 +2751,7 @@ const DIFFICULTY = {
   normal:  { label: 'Colonist',  mult: 1.0,  grace: 220, threshold: 5, maxSites: 2, think: 2.0, bonus: 0 },
   hard:    { label: 'Commander', mult: 1.3,  grace: 150, threshold: 4, maxSites: 3, think: 1.5, bonus: 6 },
   warlord: { label: 'Warlord',   mult: 1.6,  grace: 100, threshold: 3, maxSites: 4, think: 1.0, bonus: 12 },
+  overlord: { label: 'Overlord', mult: 1.6,  grace: 100, threshold: 3, maxSites: 4, think: 0.5, bonus: 12 },
 };
 const DIFF_ORDER = Object.keys(DIFFICULTY);
 function diffAtLeast(k, d = S.difficulty) { return DIFF_ORDER.indexOf(d) >= DIFF_ORDER.indexOf(k); }
@@ -3269,6 +3276,8 @@ const FALLEN = { armor: 0.3, crew: { worker: 6, hauler: 3, warbot: 4, bulwark: 1
   goods: { cement: 20, alloy: 12, chip: 6, fuel: 10, ammo: 10 }, prizeKeep: 4, retake: { r: 3, secs: 35, decay: 2 } };
 /** The Horde level's numbers (HORDE.levels) for a difficulty key. */
 function hordeLevel(k) { return HORDE.levels[k] || HORDE.levels.normal; }
+/** Whether Horde has waves at level k (up to Warlord: an Overlord pick plays Warlord waves). */
+function hordeLevelOn(k) { return Object.prototype.hasOwnProperty.call(HORDE.levels, k); }
 /** The Long haul map type's index (Horde is played on it; co-op side by side on Long Haul 2v2: `pair`). */
 function hordeShape(pair) { return Math.max(0, SHAPE_PRESETS.findIndex((P) => P.name === (pair ? HORDE.pair.shape : HORDE.shape))); }
 /** Wave n's Murmur at level k (`mul`: co-op's scale, S.horde.mul): { scuttler, brute, leech, spitter, sapper, harrow } (whole numbers; kinds not in it yet are left out). */

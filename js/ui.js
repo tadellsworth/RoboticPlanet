@@ -422,7 +422,8 @@ const DIFF_INFO = {
   medium: 'Pioneer: between Settler and Colonist. It attacks later, with smaller armies, and raids less.',
   normal: 'Colonist: a fair fight. The rival expands, raids your roads and attacks in force.',
   hard: 'Commander: a fast rival that lands with extra goods and attacks early and often.',
-  warlord: 'Warlord: the hardest. Much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
+  warlord: 'Warlord: much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
+  overlord: 'Overlord: the hardest. Warlord\'s speed and goods, no more, but it thinks twice as fast and marches round your Mortar Pits where it can. For one who beats Warlords.',
 };
 /** What each Horde level plays like (the Match section's line, Horde mode: the Waves row). */
 const HORDE_DIFF_INFO = {
@@ -696,6 +697,7 @@ function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? '
 /** The setup in a line (and what isn't the default in a second one), under Play and in Start's bar. */
 function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
+  if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Overlord waves)
   const otherBiome = chosenSecondBiome(m, menuSize());
   const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}`);
@@ -1094,6 +1096,7 @@ function syncSizeChoices(el, shape, players, random) {
 function syncMenu() {
   if (typeof ensureBiomeArt === 'function') ensureBiomeArt(BIOME_ORDER[UI.menu.biome || 0]); // the chosen biome's swatch
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
+  if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Overlord waves)
   const mark = (b, on) => { b.classList.toggle('on', on); if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', on ? 'true' : 'false'); };
   for (const btn of $('m-mode').children) { mark(btn, btn.dataset.v === m.mode); btn.dataset.info = modeInfo(btn.dataset.v, false); }
   // Multiplayer settings (the host, from the lobby): Versus only; Players counts everyone, people first, computer rivals after.
@@ -1109,7 +1112,7 @@ function syncMenu() {
   for (const btn of $('m-coop').children) mark(btn, +btn.dataset.v === (m.coop ? 1 : 0));
   $('m-unlimited-row').hidden = mps;
   $('m-l-diff').textContent = horde ? 'Waves' : mps ? 'Computer rivals' : 'Rival';
-  for (const btn of $('m-diff').children) { mark(btn, btn.dataset.v === m.diff); btn.dataset.info = (horde ? HORDE_DIFF_INFO : DIFF_INFO)[btn.dataset.v] || ''; }
+  for (const btn of $('m-diff').children) { mark(btn, btn.dataset.v === m.diff); btn.dataset.info = (horde ? HORDE_DIFF_INFO : DIFF_INFO)[btn.dataset.v] || ''; btn.hidden = horde && !hordeLevelOn(btn.dataset.v); }
   $('m-diff-field').hidden = colony && !horde;
   // Horde's goal: Fixed (survive HORDE.waves waves) or Endless; Warlord is always Endless.
   $('m-hgoal-field').hidden = !horde;

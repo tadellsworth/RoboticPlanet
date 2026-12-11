@@ -222,10 +222,11 @@ function mpHordeSettings(final) {
   const m = UI.menu, coop = mpCoopSeats(), on = NET.seats.filter((s) => (final ? s.on : true)), own = on.filter((s) => !coop.includes(s.seat)).length;
   const pair = own >= 2, shape = hordeShape(pair), players = pair ? 4 : 2;
   const size = mapSizeForPlayers(m.size.horde ?? DEFAULT_SIZE.horde, players);
-  const goal = m.diff === 'warlord' ? 'endless' : m.hgoal === 'endless' ? 'endless' : 'fixed';
+  const lv = hordeLevelOn(m.diff) ? m.diff : 'warlord'; // (no Overlord waves: an Overlord pick plays Warlord's)
+  const goal = lv === 'warlord' ? 'endless' : m.hgoal === 'endless' ? 'endless' : 'fixed';
   const crew = pair ? 1 : 1 + coop.filter((k) => on.some((s) => s.seat === k)).length;
   return {
-    mode: 'colony', coop, horde: { level: m.diff, goal, pair, crew },
+    mode: 'colony', coop, horde: { level: lv, goal, pair, crew },
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape, shapeRnd: false, biome: BIOME_ORDER[m.biomeRnd && final ? resolveRandom().biome : m.biome || 0], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
     players, style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: false, events: !!m.events, victory: 'capture', upgrades: menuUpgrades(),
@@ -235,9 +236,9 @@ function mpHordeSettings(final) {
 }
 /** Horde in multiplayer, in a line for the lobby. */
 function mpHordeSummary(pair, crew, size) {
-  const m = UI.menu, endless = m.diff === 'warlord' || m.hgoal === 'endless';
+  const m = UI.menu, lv = hordeLevelOn(m.diff) ? m.diff : 'warlord', endless = lv === 'warlord' || m.hgoal === 'endless';
   const mul = pair ? HORDE.pair.mul : Math.min(HORDE.crew.most, 1 + HORDE.crew.per * Math.max(0, crew - 1));
-  return [`Horde · ${DIFFICULTY[m.diff].label} waves · ${endless ? 'Endless' : `${HORDE.waves} waves`}`,
+  return [`Horde · ${DIFFICULTY[lv].label} waves · ${endless ? 'Endless' : `${HORDE.waves} waves`}`,
     pair ? 'Co-op side by side: a colony each' : 'Co-op: one colony together',
     pair ? HORDE.pair.shape : HORDE.shape, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase(),
     mul > 1 ? `waves ×${Math.round(mul * 10) / 10}` : ''].filter(Boolean).join(' · ');

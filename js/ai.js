@@ -2783,7 +2783,7 @@ function aiAir(p, me, kinds, lvl) {
  *     AI_BRIDGE.near tiles of it and outnumber ours on the near deck, none of ours is out on the far deck, and fewer than
  *     AI_BRIDGE.most of its bridges are up. A delay, not a wall: the army marches on the other routes, aircraft fly.
  */
-const AI_BRIDGE = { every: 4, hold: { medium: 90, normal: 75, hard: 60, warlord: 45 }, threat: 3, near: 16, most: 2 };
+const AI_BRIDGE = { every: 4, hold: { medium: 90, normal: 75, hard: 60, warlord: 45, overlord: 45 }, threat: 3, near: 16, most: 2 };
 function aiBridges(p) {
   const P = S.players[p], O = S.orb, L = getE(P.lander);
   if (!L || L.dead || S.time - (P.bridgeT ?? -99) < AI_BRIDGE.every) return;
@@ -4473,7 +4473,7 @@ function aiSquad(sp, need, help) {
  * turrets and garrisons, shoots up passing haulers, tears up the road (then hits whatever stands
  * near it), and comes home: RAID_TIME after it gets there, or as soon as it is outnumbered.
  */
-const RAID_GAP = { easy: 320, medium: 250, normal: 180, hard: 120, warlord: 90 };
+const RAID_GAP = { easy: 320, medium: 250, normal: 180, hard: 120, warlord: 90, overlord: 90 };
 const RAID_TIME = 60;    // seconds a raid lasts before the raiders head home
 const RAID_FIRST = 200;  // the first raid comes this long after the grace period
 function aiRaid(p, lvl) {
@@ -4847,6 +4847,9 @@ function aiRouteHot(p, i, j) {
  * can keep it off for its turtler (tools/warlord-bench.js).
  */
 function aiSharp(p) { return S.mode !== 'colony' && diffAtLeast('warlord') && !!S.players[p] && !!S.players[p].ai; }
+/** Rival p plays at Overlord (the rules it has beyond a Warlord's: MORTAR_COST). A function of the player so that the
+ * Warlord bench can set an Overlord against a Warlord (tools/warlord-bench.js). */
+function aiOverlord(p) { return S.mode !== 'colony' && diffAtLeast('overlord') && !!S.players[p] && !!S.players[p].ai; }
 
 /**
  * What the way there costs (aiSharp): p's army walking from its nearest garrison (rallySources, else its Command Base)
@@ -8069,7 +8072,7 @@ function aiDam(p, lander) {
  *     build it: footLanded), then the site goes up and the Shuttle flies it its goods (Supply by air). Not while it is short of Workers or an army (`grabArmy` of its threshold), nor more than one at a
  *     time; a site not built in `grabGive` s is called off, and the next waits `grabGap` s.
  */
-const AI_SPACE = { pad: 360, pad2: 900, shuttle: 480, gun: 720, guns: { easy: 0, medium: 1, normal: 2, hard: 3, warlord: 3 }, gunEvery: 20, pdMargin: 1.5,
+const AI_SPACE = { pad: 360, pad2: 900, shuttle: 480, gun: 720, guns: { easy: 0, medium: 1, normal: 2, hard: 3, warlord: 3, overlord: 3 }, gunEvery: 20, pdMargin: 1.5,
   pd: 840, pdMost: 3, towGap: 150, towShort: 25, supplyEvery: 30,
   grab: 540, grabEvery: 15, grabGive: 420, grabGap: 90, grabWorkers: 2, grabArmy: 0.6, grabValue: { hulk: 30, dock: 20, solar: 16 } };
 /** How much a rival's Gunships want to wreck each kind of enemy building (the rest: 2). */
