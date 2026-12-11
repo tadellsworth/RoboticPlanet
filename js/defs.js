@@ -3,6 +3,10 @@
  * Terrafall — game data. Balance tweaks (costs, timings, ranges) live here.
  */
 
+// The About screen (main menu, About · Credits; openAbout in js/ui.js). `creator`: who made the game, as the credits
+// name them. `tipUrl`: the tip jar's link (a page that takes tips); while it's empty the Support the game button
+// isn't shown at all.
+const ABOUT = { creator: 'the Terrafall team', tipUrl: '' };
 const COLONY_MILESTONES = [0.1, 0.25, 0.4, 0.6, 0.8];  // share of land claimed
 const SIM_STEP = 1 / 30;          // fixed simulation step, seconds
 const HIST_STEP = 15;             // seconds between statistics samples

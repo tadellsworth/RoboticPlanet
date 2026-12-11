@@ -88,7 +88,7 @@ One line each; the section named holds the detail.
 - Economy audit leftovers: a road cut held under guns; truck, rail and trade payback (*Economy balance audit to-do*).
 
 **Interface**
-- Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels; a What's new popup and credits (*Polish and quality of life*).
+- Key rebinding, gamepad, translations; subtitles and high-contrast; colour-blind team patterns, screen-reader labels; a What's new popup (*Polish and quality of life*). (Credits: built Dec 11 2026, the About · Credits screen.)
 - Multiplayer: chat mute per player, pings in a free-for-all (*Polish rounds 1 to 3*).
 - Box-select for buildings, Aim on armoured trains, "hold for it" (*Aiming defences*).
 - −N popups, one reach outline for a big selection (*Polish rounds 1 to 3*).
@@ -118,7 +118,7 @@ One line each; the section named holds the detail.
 - Easter eggs (*Easter eggs*).
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
-- A tip jar for when the game goes public (*The owner's notes, Nov 21*).
+- A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026, hidden until `ABOUT.tipUrl` is set.
 
 ## The rules for the rival and its bench
 
@@ -916,7 +916,9 @@ season (the planetary event) and a dam that can be opened on purpose (a spillway
   whether the mud should also catch the Murmur, and whether napalm should be rained out too.
 - **Polish round 2:** skip the What's new popup and the credits for now.
 - **Tip jar (for when the game goes public):** it's free, so a small, optional way to donate (a link on the main menu
-  or in the pause menu; nothing pushy, nothing in a game).
+  or in the pause menu; nothing pushy, nothing in a game). **Built, hidden (Dec 11 2026):** a small Support the game
+  button at the bottom of the About · Credits screen (main menu, the link at the rail's foot), shown only once
+  `ABOUT.tipUrl` in js/defs.js is set to a link (README, About · Credits). Open: the link itself, when the game goes public.
 
 ## The main menu with room for campaigns (built Nov 22 2026)
 

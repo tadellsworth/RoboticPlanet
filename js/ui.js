@@ -128,6 +128,7 @@ function initUI() {
   helpMarkKeys(); // (before the pager is built: it rewrites the Help text once)
   helpPagerInit();
   initLore();
+  initAbout();
   initFeedback(); // (Send feedback: main menu and pause menu, js/feedback.js)
   initQol(); // (camera spots, recent alerts, goods a minute, save slots: js/qol.js)
   initPolish(); // (health bars switch, Idle button, Surrender, Rematch: js/polish.js)
@@ -815,7 +816,8 @@ function menuArrowKey(e) {
   if (topScreen() !== $('screen-menu') || UI.picker) return;
   const a = document.activeElement, card = $('menu-card');
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
-  const all = [...card.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length);
+  // (the small About link at the foot of the rail is reached with Down only, so Right from the dock lands on the rail's buttons)
+  const all = [...card.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length && (b.id !== 'm-about' || d[1] > 0 || b === document.activeElement));
   if (!all.length) return;
   e.preventDefault();
   if (!a || !card.contains(a) || !all.includes(a)) { all[0].focus(); return; }
@@ -983,6 +985,7 @@ function initMenu() {
     if (!$('screen-feedback').hidden) { e.preventDefault(); closeFeedback(); return; }
     if (!$('screen-account').hidden) { e.preventDefault(); closeAccount(); return; } // (your account, js/account.js)
     if (!$('screen-lore').hidden) { e.preventDefault(); closeLore(); return; }
+    if (!$('screen-about').hidden) { e.preventDefault(); closeAbout(); return; }
     if (UI.picker) { e.preventDefault(); closePicker(); return; }
     if (UI.setPop) { e.preventDefault(); closeSetPop(); return; }
     if (!$('screen-help').hidden) { e.preventDefault(); $('h-close').click(); return; }
@@ -4615,6 +4618,47 @@ function initLore() {
     if (!b.disabled) b.click();
   });
   window.addEventListener('popstate', () => { if (!UI.inGame) closeLore(true); });
+}
+
+/* ------------------------------------------------------------------ About · Credits (main menu) */
+
+/**
+ * About (#screen-about): the title, a line, the build (index.html's terrafall-build tag), the credits and, when
+ * ABOUT.tipUrl (js/defs.js) is set, a Support the game button that opens it in a new tab. With no URL the button isn't
+ * made at all. Opened by the small link at the foot of the menu's rail (or More's About row on a phone); Back or Esc
+ * closes it and the focus goes back to what opened it.
+ */
+function openAbout(from) {
+  const scr = $('screen-about');
+  $('ab-creator').textContent = (ABOUT.creator || 'the Terrafall team').replace(/^./, (c) => c.toUpperCase());
+  try { const m = document.querySelector('meta[name="terrafall-build"]'); $('ab-build').textContent = (m && m.content.trim().slice(0, 60)) || 'dev'; } catch (e) { /* stays dev */ }
+  const wrap = $('ab-tip-wrap'), url = String(ABOUT.tipUrl || '').trim(), ok = /^https?:\/\//i.test(url);
+  const old = $('ab-tip');
+  if (old) old.remove();
+  wrap.hidden = !ok;
+  if (ok) {
+    const a = document.createElement('a');
+    a.id = 'ab-tip'; a.className = 'btn small about-tip-btn'; a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = 'Support the game';
+    wrap.appendChild(a);
+  }
+  UI.aboutFrom = from || null;
+  scr.hidden = false;
+  $('ab-close').focus();
+}
+
+function closeAbout() {
+  if ($('screen-about').hidden) return;
+  $('screen-about').hidden = true;
+  const f = UI.aboutFrom;
+  UI.aboutFrom = null;
+  if (f && f.offsetParent) f.focus();
+}
+
+function initAbout() {
+  $('m-about').onclick = () => { sfx('click'); openAbout($('m-about')); };
+  $('m-about-row').onclick = () => { sfx('click'); openAbout($('m-about-row')); };
+  $('ab-close').onclick = () => { sfx('click'); closeAbout(); };
 }
 
 /**

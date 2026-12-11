@@ -1727,7 +1727,7 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
 .help-pager .fp-next { text-align: right; }
 
 /* ---- The menus in the app icon's colours: midnight navy, coral and cream (icons/icon.svg) ---- */
-#screen-menu, .m-picker, #screen-missions, #screen-help, #screen-lore, #screen-feedback, #screen-pause.from-menu {
+#screen-menu, .m-picker, #screen-missions, #screen-help, #screen-lore, #screen-about, #screen-feedback, #screen-pause.from-menu {
   --accent: #ff6b4a;          /* the planet's coral */
   --accent-ink: #14213d;      /* navy text on coral */
   --panel: rgba(17, 27, 51, 0.95);
@@ -1762,7 +1762,7 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
   #screen-menu:has(> #menu-planet:not([hidden])):not(.is-setup) { padding-top: calc(var(--safe-t) + max(16.8vw, 7vh) + 12vw + 14px); place-items: start center; }
   #screen-menu:has(> #menu-planet:not([hidden])) .m-icon { display: none; }
 }
-.menu-card, #screen-missions .card, #screen-help .card, #screen-lore .card { background: var(--panel); border-color: rgba(241, 228, 211, 0.14); }
+.menu-card, #screen-missions .card, #screen-help .card, #screen-lore .card, #screen-about .card { background: var(--panel); border-color: rgba(241, 228, 211, 0.14); }
 .m-icon { display: block; width: 84px; height: 84px; margin: -4px auto 10px; border-radius: 20px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(241, 228, 211, 0.12); }
 #screen-menu .logo, .menu-card .m-head-logo { background: linear-gradient(180deg, #fff6ec 10%, #ffb08f 60%, #ff6b4a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #screen-menu .tagline { color: #d9c9b6; letter-spacing: 0.04em; }
@@ -1774,7 +1774,7 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
 /* Settings from the main menu (openMenuSettings): the pause menu's Settings view over the menu, in the menu's colours. */
 #screen-pause.from-menu { background: radial-gradient(ellipse at 50% 28%, rgba(20, 33, 61, 0.6), rgba(8, 12, 24, 0.92)); }
 #screen-pause.from-menu .card { background: var(--panel); border-color: rgba(241, 228, 211, 0.14); }
-#screen-missions .help-body h3, #screen-help .help-body h3, #screen-lore .help-body h3 { color: #ff8a66; }
+#screen-missions .help-body h3, #screen-help .help-body h3, #screen-lore .help-body h3, #screen-about .help-body h3 { color: #ff8a66; }
 
 /* ---- The app icon, animated (tools/icon-animated.py): the planet turns, the stars twinkle ---- */
 .ai-spin { animation: aiSpin 70s linear infinite; }
@@ -1832,6 +1832,23 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
 a.btn { display: block; text-align: center; text-decoration: none; color: inherit; }
 /* The overlays are dialogs: opening one puts the keyboard focus on it (Tab then walks its buttons), with no ring round the whole screen. */
 .screen:focus { outline: none; }
+
+/* ---- About · Credits (#screen-about, openAbout in js/ui.js) ---- */
+#screen-about { z-index: 30; background: radial-gradient(ellipse at 50% 18%, rgba(28, 45, 82, 0.9), rgba(6, 10, 22, 0.96)); }
+.about-card { width: min(100%, 520px); }
+.about-logo { margin: 6px 0 0; font: 700 34px/0.95 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em; color: #fff1ec; }
+.about-logo span { display: block; }
+.about-logo span + span { color: #ff6b4a; }
+#screen-about .about-line { margin: 10px 0 4px; font-style: italic; color: var(--muted); }
+.about-build { margin: 0 0 6px; font: 400 11px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.about-credits { margin: 4px 0 8px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; }
+.about-credits dt { font-weight: 600; color: var(--text); }
+.about-credits dd { margin: 0; color: #d3d9e2; }
+@media (max-width: 480px) { .about-credits { grid-template-columns: 1fr; gap: 2px; } .about-credits dd { margin-bottom: 6px; } }
+#screen-about .about-thanks { color: var(--muted); }
+.about-tip { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.about-tip p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.about-tip-btn { display: inline-block; text-decoration: none; }
 
 /* ---- Lore: the colony's archive (#screen-lore, openLore in js/ui.js), paged like the How to play ---- */
 #screen-lore { z-index: 30; background: radial-gradient(ellipse at 50% 18%, rgba(28, 45, 82, 0.9), rgba(6, 10, 22, 0.96)); }
@@ -3414,6 +3431,11 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-rail .m-pill svg { color: var(--mc); flex: none; }
 #screen-menu .m-rail .m-pill:hover, #screen-menu .m-rail .m-pill:focus-visible { color: var(--mi); background: rgba(255, 107, 74, 0.06); border-color: rgba(255, 107, 74, 0.4); }
 #screen-menu .m-rail-foot { margin-top: auto; padding: 0 4px; }
+/* About · Credits: a small text link under the rail's foot line (#screen-about), not a button among the others */
+#screen-menu .m-about { align-self: flex-start; margin: 6px 0 0; padding: 4px; border: 0; background: none; cursor: pointer;
+  font: 400 11px/1.4 var(--mmono); letter-spacing: 0.04em; color: var(--mq); text-decoration: underline; text-decoration-color: rgba(180, 185, 201, 0.35); text-underline-offset: 3px; }
+#screen-menu .m-about:hover, #screen-menu .m-about:focus-visible { color: var(--mi); text-decoration-color: var(--mc); }
+#screen-menu .m-about-row { display: none; }
 /* Sign in with Google (js/account.js): the account's initial (or a G) and how the sync stands, at the top of the rail */
 #screen-menu .m-acct { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; margin: 0 0 6px; border: 1px solid rgba(241, 228, 211, 0.16); border-radius: 0;
   background: rgba(241, 228, 211, 0.03); color: var(--mi); text-align: left; cursor: pointer; font: inherit; }
@@ -3449,6 +3471,8 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 }
 @media (max-width: 899px) {
   #screen-menu .m-rail { width: 58px; padding: 6px; gap: 2px; bottom: auto; overflow: visible; }
+  #screen-menu .m-about { display: none; }
+  #screen-menu .m-about-row { display: flex; }
   #screen-menu .m-rail-h, #screen-menu .m-rail-foot, #screen-menu .m-daily .md-when, #screen-menu .m-daily .md-line, #screen-menu .m-daily .md-best { display: none; }
   #screen-menu .m-rail .m-daily { width: 44px; height: 44px; padding: 0; margin: 0 0 2px; align-items: center; justify-content: center; }
   #screen-menu .m-rail .m-daily::after { display: none; }

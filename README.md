@@ -6473,7 +6473,8 @@ clouds' drift (`natureCloudTime`).
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
   `#m-daily` in amber, then **How to play** `#m-help`, **Lore** `#m-lore`, **Settings** `#m-settings`, **Feedback**
-  `#m-feedback` and **More** `#m-extras`). Below 900 px wide the rail is a column of icons; on an upright screen
+  `#m-feedback` and **More** `#m-extras`, and at its foot, under the status line, the small **About · Credits** text link
+  `#m-about`). Below 900 px wide the rail is a column of icons (the About link hides; More has an About row, `#m-about-row`); on an upright screen
   (`max-aspect-ratio: 23/20`, as `mplLayout`) the planet sits across the top, the title under it and Play at the foot
   with the other three under it, the rail of icons beside the planet. `#m-go` (Play / Start with its summary,
   `#m-more-sum`) moves between the dock and Custom Game's bar (`showMenuView`). The planet's marks (`#m-marks`: a ticked
@@ -6492,6 +6493,18 @@ clouds' drift (`natureCloudTime`).
   buttons of Home, Campaigns and More by where they sit (`menuArrowKey`; Custom Game keeps its arrows for its choices),
   and Tab goes through them in reading order. Load messages (`menuMsg`, `#m-import-msg`) show above the dock or under
   More. `tools/menu-test.js` checks that every destination opens and Esc / Back return, on a computer and a phone.
+- **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
+  the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and
+  development, sound and music (made live in code with Web Audio, no recordings), art, type (Chakra Petch by Cadson
+  Demak, SIL Open Font License 1.1, bundled in style.css), code (no outside libraries; the optional sign-in uses Google
+  Identity Services), and a thanks to players and testers. Back (`#ab-close`) or Esc closes it, the focus back on the
+  link. Two settings in `ABOUT` (js/defs.js) drive it:
+  - `ABOUT.creator`: who the credits name for design and development (`'the Terrafall team'` until it's changed;
+    its first letter is capitalised on the screen).
+  - `ABOUT.tipUrl`: the tip jar. While it's `''` there is no tip button at all (nor its line). Set it to an
+    `http(s)://` link, a page that takes tips, and a small **Support the game** button (`#ab-tip`) appears at the
+    bottom under "Terrafall is free. If you enjoy it, you can leave a tip.", opening it in a new tab
+    (`target="_blank"`, `rel="noopener"`). Nothing else in the game links to it. `tools/menu-test.js` checks both.
 - **Custom Game's list and pickers** (`syncSetupRows`, `openSetPop`, `closeSetPop`, `setPopKey`, `syncAdvanced` in
   js/ui.js). A large preview on the left (seed, Save, New planet, saved planets), **Match** and **Planet** as a list of
   rows (`.m-prow`, `data-pop` the id of the setting's control) and **Advanced** (`#m-adv`: Rules and Challenge, folded

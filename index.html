@@ -526,6 +526,8 @@
         <!-- The two ways to bring a game from another device: a file, or a code (js/cloud.js). -->
         <button type="button" id="m-import" class="mx-row" title="Load a game saved to a file (pause menu, Save: File), on this device or another"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6.5M9 13.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Load a save file</b><small>A game saved to a file, from this device or another</small></span></button>
         <button type="button" id="m-cloud" class="mx-row" title="Open a game put in the cloud (pause menu, Save: Cloud) on another device: type its code"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.3 3.3 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>Load from a code</b><small>A game put in the cloud on another device</small></span></button>
+        <!-- About (phones only: on a big screen it's the small link at the foot of the rail). -->
+        <button type="button" id="m-about-row" class="mx-row m-about-row" title="About Terrafall: credits"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/></svg><span><b>About</b><small>Credits and the build</small></span></button>
       </div>
     </div>
     <!-- Home's console: Play (#m-go, with the setup in a line) and the three big choices, docked along the bottom. -->
@@ -566,6 +568,9 @@
           </span>
         </nav>
         <p class="m-rail-foot" aria-hidden="true"><span>&gt;</span> Uplink secured. Listening on all channels. No response.</p>
+        <!-- About · Credits (#screen-about, openAbout in js/ui.js): a small text link at the foot of the rail (on a phone,
+             where the rail is icons, the About row in More instead). -->
+        <button type="button" id="m-about" class="m-about" aria-haspopup="dialog" title="About Terrafall: credits">About · Credits</button>
       </aside>
       <input type="file" id="m-import-file" accept=".json,application/json" hidden>
     </div>
@@ -2220,6 +2225,7 @@
           <li><b>Planet events</b> have their names on Ithaca I: <b>Ringfall</b> (pieces of the planet's Ring) and the <b>Wren</b>, the supply ship with its old cargo lists. The planet's native creatures are <b>the Murmur</b>, who live in <b>nests</b> and tunnels (see The Murmur), and whose lair is <b>the Hollow</b>, a map of its own.</li>
           <li>The loading screen shows a different line each time.</li>
           <li><b>Lore</b>, the small button at the foot of the main menu, opens the colony's archive: the whole story, a page at a time, with pictures of Ithaca I, its regions, the four vanguards' Command Bases, the neutral ground and the Murmur. Pick a page in the list at the top or turn them with Previous and Next (or <kbd>←</kbd> <kbd>→</kbd>); <b>Back</b> closes it (or <kbd>Esc</kbd>). While it's open the music is the campaign theme, <i>The Long Silence</i>.</li>
+          <li><b>About · Credits</b>, the small link at the very foot of the main menu's rail (on a phone, <b>More</b>, then <b>About</b>), shows the build and who and what made the game. <b>Back</b> closes it (or <kbd>Esc</kbd>).</li>
         </ul>
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
@@ -2762,6 +2768,35 @@
         </figure>
         <p class="lore-end">“The arks were due 31 years ago. The welcome signs are still lit.”</p>
       </section>
+    </div>
+  </div>
+</div>
+
+<!-- About · Credits (main menu, the small link at the foot of the rail; openAbout in js/ui.js): the title, a line, the
+     build (index.html's terrafall-build tag), the credits, and the tip jar's button, shown only when ABOUT.tipUrl (js/defs.js)
+     is set. -->
+<div id="screen-about" class="screen" role="dialog" aria-modal="true" aria-labelledby="ab-title" tabindex="-1" hidden>
+  <div class="card help-card about-card">
+    <div class="stats-head">
+      <h2 id="ab-title">About Terrafall</h2>
+      <button id="ab-close" class="btn small">Back</button>
+    </div>
+    <div class="help-body about-body">
+      <p class="about-logo" aria-hidden="true"><span>TERRA</span><span>FALL</span></p>
+      <p class="about-line">A reserve Command Base wakes on Ithaca I. The colony ships are 31 years late. The robots keep building.</p>
+      <p class="about-build">Build <span id="ab-build">dev</span></p>
+      <h3>Credits</h3>
+      <dl class="about-credits">
+        <dt>Design and development</dt><dd id="ab-creator"></dd>
+        <dt>Sound and music</dt><dd>Made live in code with Web Audio: every effect, the machine voice and the score. No recordings.</dd>
+        <dt>Art</dt><dd>Made for Terrafall; the weather, effects and much of the world are drawn in code.</dd>
+        <dt>Type</dt><dd><b>Chakra Petch</b> by Cadson Demak, under the SIL Open Font License 1.1 (bundled).</dd>
+        <dt>Code</dt><dd>Written for the game, with no outside libraries. The optional sign-in uses Google Identity Services.</dd>
+      </dl>
+      <p class="about-thanks">Thanks to everyone who has played, tested and sent feedback. The colony is still listening.</p>
+      <div class="about-tip" id="ab-tip-wrap" hidden>
+        <p>Terrafall is free. If you enjoy it, you can leave a tip.</p>
+      </div>
     </div>
   </div>
 </div>

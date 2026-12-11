@@ -68,6 +68,28 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     await click('#m-extra-back');
     check(tag + ': Back from More returns Home', await onHome());
 
+    // About · Credits: the small link at the foot of the rail (on a phone, More's About row); Esc closes it; the tip
+    // jar's button only with ABOUT.tipUrl set.
+    const aboutVia = tag === 'phone';
+    if (aboutVia) await click('#m-extras');
+    await click(aboutVia ? '#m-about-row' : '#m-about');
+    check(tag + ': About opens #screen-about, credits and the build', await shown('screen-about') && await p.evaluate(() => /Chakra Petch/.test($('screen-about').textContent) && $('ab-creator').textContent.length > 0 && $('ab-build').textContent.length > 0));
+    check(tag + ': with no tip URL, no Support the game button', await p.evaluate(() => !$('ab-tip') && $('ab-tip-wrap').hidden && !/Support the game/.test($('screen-about').innerText)));
+    check(tag + ': About fits, no sideways scroll', await p.evaluate(() => { const r = document.querySelector('.about-card').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }));
+    await esc();
+    check(tag + ': Esc closes About', !(await shown('screen-about')) && await shown('screen-menu'));
+    if (aboutVia) { await esc(); } else check(tag + ': the focus back on the About link', (await focus()) === 'm-about');
+    await p.evaluate(() => { ABOUT.tipUrl = 'https://example.com/tip'; });
+    if (aboutVia) await click('#m-extras');
+    await click(aboutVia ? '#m-about-row' : '#m-about');
+    const tip = await p.evaluate(() => { const a = $('ab-tip'); return a && { vis: !!a.offsetParent, href: a.href, t: a.target, rel: a.rel, txt: a.textContent }; });
+    check(tag + ': with a tip URL set, Support the game opens it in a new tab', tip && tip.vis && tip.href === 'https://example.com/tip' && tip.t === '_blank' && /noopener/.test(tip.rel) && tip.txt === 'Support the game', tip);
+    await click('#ab-close');
+    check(tag + ': Back closes About', !(await shown('screen-about')));
+    if (aboutVia) await esc();
+    await p.evaluate(() => { ABOUT.tipUrl = ''; });
+    check(tag + ': ...back Home', await onHome());
+
     // Keyboard: arrows move between Home's buttons (the dock along the bottom, the rail on the right).
     if (tag === 'desktop') {
       const k = async (key) => { await p.keyboard.press(key); return focus(); };
