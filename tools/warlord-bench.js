@@ -93,7 +93,10 @@ const game = new Function('sfx', source + `
     const FORTRESS = process.env.BENCH_OPP === 'fortress' ? { lanceAt: 20, every: 20, base: {
       frac: 0.4, fwd: 0.4, fwdAt: 999, creep: 0, creepEvery: 1e9, clear: 12, moves: [], sites: 3, every: 20, outFrom: 240, late: 12,
       line: [[8, 'barracks', 0, -3], [9, 'mortar', -2, -1], [10, 'turret', 2, 1], [11, 'mortar', 2, -1], [12, 'minigun', -2, 1], [14, 'flak', 3, -3],
-        [15, 'bunker', 0, 2], [16, 'mortar', -3, -3], [18, 'disruptor', -1, 3], [19, 'repair', 1, -5], [20, 'turret', -4, 0], [22, 'minigun', 4, 0], [24, 'flak', -3, -5]],
+        [15, 'bunker', 0, 2], [16, 'mortar', -3, -3], [18, 'disruptor', -1, 3], [19, 'repair', 1, -5], [20, 'turret', -4, 0], [22, 'minigun', 4, 0], [24, 'flak', -3, -5]]
+        // (BENCH_FORT_FLAK=1, Dec 10 2026: two Flak Guns more round the forward base, four in all, so a rival's bombers
+        // have a base they should leave alone: the bombers' Flak rule, aiBomber)
+        .concat(process.env.BENCH_FORT_FLAK === '1' ? [[25, 'flak', 4, 2], [26, 'flak', -4, 2]] : []),
     } } : null;
     const LINE = SEALED || (FORTRESS && FORTRESS.base);
     const ups = [], upLog = (q, k) => { if (q === ME || q === RV) ups.push([Math.round(S.time / 6) / 10, q === RV ? 'R' : 'T', k]); };

@@ -3632,7 +3632,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   winning too easily. The game pauses while it's open.
 - **Repairs:** nothing heals by itself. Damaged bots go to a Repair Station (workers below 60% health, warbots below
   70% once their garrison is quiet; Colony free play too), which uses 1 Alloy per 12 health. A warbot below 35%
-  (`REPAIR_RETREAT`) on an attack, a rally flag or a sortie pulls out of the fight for repairs when a Repair Station can
+  (`REPAIR_RETREAT`; a Warlord rival's below 50%, `P.retreatAt`, as an Army Group's Retreat when weak sets it) on an attack, a rally flag or a sortie pulls out of the fight for repairs when a Repair Station can
   fix it (otherwise it fights on), but not while it stands where an enemy gun reaches (`gunCovers`: walking out hurt
   through the guns killed more than it saved), takes no new fights on the way (`u.retreat`), and goes back to its attack or flag
   once mended (`u.resume`, `resumeAfterRepair`; the flag stays up meanwhile, and Recall cancels the return). Haulers keep up to 3 Alloy
@@ -4745,6 +4745,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   so its army was "behind" all game.) No Trade Terminal goes up, and one standing is taken down (every 60 s), nearer the
   foe's Command Base than its own or with the way there from its Command Base crossing an enemy gun's reach
   (`aiTermExposed`). The Warlord bench keeps all of it off for its turtler (it wraps `aiSharp`).
+- **Field repairs** (Warlord only: `aiMend`, `AI_MEND` in `js/ai.js`; the owner's ask of Dec 10 2026, "pull back damaged
+  units instead of fighting to the death"). With an army of its attack threshold or more, the rival wants a Repair Station
+  within `AI_MEND.near` (10) tiles of its front fort (the fort nearest its foe's Command Base, as for a Barracks), one site at
+  a time and `AI_MEND.most` (3) in all (`P.mendWant`: placed `AI_MEND.back` (4) tiles behind that fort, away from the
+  foe), and its hurt warbots pull out at half health (`P.retreatAt`, `AI_MEND.retreat`) instead of 35%, and go back in once
+  mended. Both are a player's tools: build where you like, and set an Army Group's Retreat when weak. On the Warlord
+  bench (18 games, the turtler on 4 sites) it scored 9 to main's 8.5 (8 wins to 6, 2 draws to 5): IDEAS.md. The bench keeps it off for its turtler (`aiSharp`).
 - **Megastructures only with parts to spare** (every level: `aiMegaSpare`, `AI_MEGA_SPARE`): a rival starts Arrival
   City outside Domination (in Domination its land counts twice, and the old rule stands), its Orbital Lift or a Deep Core
   only with the building's whole Alloy and Chips in hand, its army at least 20 and 4 more than its rival's, and its base
@@ -7016,7 +7023,8 @@ outright, no Uranium needed), two Generators beside it once it stands, fired by 
 forward base 0.4 of the way to the rival the way the sealed line goes up (Outposts out to it, its sites first): one clump
 round a Barracks from 8 minutes, three Mortar Pits, two Pulse Turrets, two Minigun Nests, two Flak, a Bunker, a Disruptor
 Tower and a Repair Station by 24 minutes, its army waiting there; it never moves up (its JSON lists what stands of it,
-`line`, and how far out, `lineAt`). Every game also gives the Missiles each side's Silos fired (`rival.missiles`), all the
+`line`, and how far out, `lineAt`; `BENCH_FORT_FLAK=1`, Dec 10 2026: two Flak Guns more there at 25 and 26 minutes, four
+in all, so a rival's bombers meet a base they should leave alone). Every game also gives the Missiles each side's Silos fired (`rival.missiles`), all the
 turtler's buildings the rival took or wrecked (`rival.took`), each attack's two armies at launch (`attacks[].armies`:
 rival, turtler), and the rival's Silos, Missiles in them and Missile Factories by state, a look a minute (`waste.siloMin`,
 `misIn`, `munMin`, `munSt`).

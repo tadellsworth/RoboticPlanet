@@ -7,6 +7,76 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
+
+The owner beats two Warlord rivals at once. New baseline first (main e42f1fff, the turtler on its 4 sites), then each idea
+alone on the same 12 games: the turtler (`warlord-bench-set.js ... s3,7,11`, both maps), sealed and fortress
+(`s3,7,11/lh`). R the rival wins, T the turtler, d a draw at 75 minutes; score = wins + half the draws. Branches
+`fight/*` (local WIP commits).
+
+| Game | main | 1 mend | 2 focus | 3 mortar | 4 raid | 5 silo | 6 bomb | 1+2+3 |
+|---|---|---|---|---|---|---|---|---|
+| fort LH 11 | d | R | d | d | d | d | R | R |
+| fort LH 3 | R | R | R | R | R | R | R | T |
+| fort LH 7 | T | R | R | T | d | d | T | R |
+| seal LH 11 | R | R | R | R | R | R | R | R |
+| seal LH 3 | R | d | R | R | R | R | R | T |
+| seal LH 7 | R | T | R | R | R | R | R | T |
+| turt LH 11 | T | T | T | T | T | T | T | T |
+| turt LH 3 | T | R | T | T | T | T | T | T |
+| turt LH 7 | T | T | T | T | T | T | T | T |
+| turt Std 11 | d | R | d | T | T | d | d | d |
+| turt Std 3 | T | R | T | R | T | T | T | T |
+| turt Std 7 | R | R | R | R | T | R | R | R |
+| **R / T / d, score** | 5/5/2, **6** | 8/3/1, **8.5** | 6/4/2, **7** | 6/5/1, **6.5** | 4/6/2, **5** | 5/4/3, **6.5** | 6/5/1, **6.5** | 4/7/1, **4.5** |
+
+A check of the one that led, on 6 more turtler games (seeds 5, 9, 13, both maps): main LH 5 d,
+LH 9 T, LH 13 d, Std 5 T, Std 9 d, Std 13 R (2.5); field repairs LH 5 d, LH 9 T, LH 13 T, Std 5 T, Std 9 T, Std 13 T
+(0.5). Over the 18 games: field repairs 8 / 8 / 2, **9**, main 6 / 7 / 5, **8.5**: two wins more and three draws fewer,
+so it passes the score rule, but only just, and the bench's noise (a game in three flips between near-identical rivals)
+is bigger than that. **Shipped on the rule; it wants watching** (the owner's games are the real test).
+
+- *1, field repairs* (`aiMend`, shipped, README): a Repair Station by the front fort (the rival had one, by its Command
+  Base, 30 to 60 tiles back on Long haul) and hurt warbots out at half health, not 35%. Before, a hurt warbot walked the
+  length of the map to be mended or died at the front. Lost per kill goes up a little (1.30 against 1.20: more marches,
+  more fights), the wins up by 3 in the 12 games. Sealed took the worst of it (two wins lost); the fortress gained 3 of 3;
+  the turtler gained on seeds 3, 7, 11 and lost on 5, 9, 13 (above).
+- *2, focus fire* (`aiFocus`, `fight/focus`): once a march's first gun is down, its next target is the gun firing on the
+  band worth the most for the armor it has left (a player's attack order on each in turn), not the nearest building to
+  the flag. One win more (fortress LH 7), no draws added: it passes the rule, but by one game; with 1 and 3 together the
+  12 games came out 4/7/1 (lost per kill 1.59), so it was not shipped with 1. Worth another look on more seeds.
+- *3, Mortar Pit blind zone* (`aiMortarRush`, `fight/mortar`): with a Mortar Pit's shells reaching a march's flag, the
+  Pit is its first target and its warbots run in without stopping to fight (u.march, as a player's move order) until
+  inside its 3 tiles. Rarely fires (10 of the 12 games as main); Standard 3 a loss to a win, Standard 11 a draw to a loss. Not shipped
+  (see 1+2+3).
+- *4, far raids* (`aiFarSpots`, `fight/raid`): raid spots beside far Mines, Taps, Depots and Rail Stations (25 tiles or
+  more from the foe's Command Base, clear of its guns). Worse: 0 of 6 against the turtler (it lost Standard 7, a win,
+  and Standard 11, a draw): the bands it sent so far out were missed at home. Dropped. (Skirmisher-only bands not tried:
+  sendToRally takes what the garrisons have.)
+- *5, Silos forward* (`aiSiloForward`, `fight/silo`; the owner's addition): a Silo with a Missile and no foe's gun,
+  Barracks, Keep, Outpost or Silo in reach is moved (startMove, the player's Move order) to its own land in reach of the
+  foe's forward clump worth the most, three tiles clear of every gun's reach. Builds on the Dec 10 *Silos at the foe's
+  guns* try: no new Silo, no Foundry rest, only the Silos it has. The rival seldom has a Silo (missiles fired: 8 against
+  6 in 12 games); one game changed, fortress LH 7, a loss to a draw. Adds a draw and no win: not shipped by the rule.
+  In the owner's save (v-1209, minute 57) the rival's only Silo stood full and idle at y 38 while every building of the
+  owner's was past y 132: nowhere on its own land reaches them (Long haul is 200 long), so the move only matters once
+  the front comes to it; by minute 118 (v-1229) neither rival has a Silo.
+- *6, bombers on forward positions* (`aiBombFwd`, `aiFlakOn`, `fight/bomb`; the owner's addition): Mortar Pits, guns,
+  Barracks and forward Silos worth 7 to 12 (half a point more for each in a clump), a target left alone with 3 Flak Guns
+  or more reaching it or the straight way from the Airfield, 2.5 points off for each one fewer (main left any target
+  with one Flak Gun within 7 tiles alone, and valued only economy buildings, Keeps and Silos). The fortress builds 2 Flak
+  in its base; `BENCH_FORT_FLAK=1` (shipped, tools) adds two more. 12 games: a draw to a win (fortress LH 11); with 4
+  Flak (3 fortress games): main d R d, the change d R T. Even over the 15 games (8 against 8): not shipped. In the
+  owner's saves the rival's bomber at y 4 had nothing it was allowed to hit: the owner's forward base kept 4 to 5 Flak
+  Guns round it (v-1229), which the 3-Flak rule leaves alone too.
+- **What the owner's saves show** (v-1229 played on 20 minutes, the owner's side idle; main and 1+2+3): the rival's
+  hurt warbots die 0 to 3 seconds after falling under 35%, mostly to the owner's Mortar Pits (110 of about 150 damage
+  taken was shell splash), during its marches (hold tasks); it lost 10 of its robots on main, 6 with 1+2+3, the owner 10
+  on both. Colony 1 had no Repair Station left there, so no warbot pulled out on either.
+- **Open:** focus fire and the blind-zone run on more seeds (each moved only one or two games); the Silo move once a
+  rival keeps Silos (the doctrine that builds them, the Architect); the bombers' targets logged in the bench JSON (not
+  done: whether the bomber flew at the fortress's base is not measured, only the outcomes).
+
 ## Power Tools and Long-life Cells rebalanced, Dec 10 2026 (the owner's ask; docs/upgrades-plan.md Status)
 
 - **Call made: Power Tools 15% → 10%, and research and refits go at their own pace** (`TOOLS_MUL`, `labPace`). It sped

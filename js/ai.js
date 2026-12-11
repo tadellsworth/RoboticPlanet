@@ -735,6 +735,8 @@ function aiThink(p) {
   if (smart) aiBarracks(p, lvl, me, counts);
   aiCarriers(p, lvl, me, counts); // (Troop Carriers: Commander and Warlord)
   aiAssault(p); // (an armored train's assault run beside a march: Commander and Warlord)
+  aiMend(p, lvl, me, counts); // (a field Repair Station behind the front, and hurt warbots pulled out sooner: Warlord)
+  if (P.mendWant && S.time < P.mendWant.until && (counts.repair || 0) < P.mendWant.n) plan = [['repair', P.mendWant.n]].concat(plan);
   const barWant = !!(P.barWant && S.time < P.barWant.until && (counts.barracks || 0) < P.barWant.n);
   if (barWant) plan = [['barracks', P.barWant.n]].concat(plan);
   // No Cement Works: Cement builds nearly everything (and every road), so one comes first, even
@@ -5453,6 +5455,35 @@ function aiBarracks(p, lvl, me, counts) {
 }
 
 /**
+ * Field repairs (aiSharp; the owner's ask of Dec 10 2026, "pull back damaged units instead of fighting to the death"):
+ * every AI_MEND.every seconds, with an army of its attack threshold or more, a Repair Station within AI_MEND.near tiles
+ * of its front fort (as aiBarracks finds it), one site at a time and AI_MEND.most at most (P.mendWant: the plan puts one
+ * up there, aiSearchSpot places it AI_MEND.back tiles behind the fort). And its hurt warbots pull out at AI_MEND.retreat
+ * of their health (P.retreatAt, as a player's Army Group's Retreat when weak), not REPAIR_RETREAT, and go back in once
+ * mended (resumeAfterRepair). A player can do both: build where they like, and set the level their group pulls out at.
+ */
+const AI_MEND = { every: 20, near: 10, most: 3, hold: 120, back: 4, retreat: 0.5 };
+function aiMend(p, lvl, me, counts) {
+  const P = S.players[p];
+  if (!aiSharp(p) || !warOn() || S.time < (P.mendT || 0)) return;
+  P.mendT = S.time + AI_MEND.every;
+  P.retreatAt = AI_MEND.retreat;
+  if (P.mendWant && S.time >= P.mendWant.until) P.mendWant = null;
+  if ((counts.repair || 0) >= AI_MEND.most || me.some((b) => b.type === 'repair' && !b.built) || aiArmyOf(p) < lvl.threshold) return;
+  const foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
+  if (!foeL || foeL.dead) return;
+  const hz = homeZone(p);
+  let front = null, fd = Infinity;
+  for (const b of me) {
+    if (!b.built || !landFort(BDEFS[b.type]) || S.zone[tIdx(b.x, b.y)] !== hz) continue;
+    const d = dist2(b.x, b.y, foeL.x, foeL.y);
+    if (d < fd || (d === fd && b.id < front.id)) { fd = d; front = b; }
+  }
+  if (!front || me.some((b) => b.type === 'repair' && dist2(b.x, b.y, front.x, front.y) <= AI_MEND.near * AI_MEND.near)) return;
+  P.mendWant = { x: front.x, y: front.y, until: S.time + AI_MEND.hold, n: (counts.repair || 0) + 1 };
+}
+
+/**
  * Troop Carriers for the rival (the owner's rule: the rival uses what the player has, and well; sim.js "Troop
  * Carriers"). Commander and Warlord only (aiRides), with its foe's Command Base TROOP.aiFar tiles or more from its own:
  * every 10 s, with an army of its attack threshold or more and no Barracks, it wants one by its front fort (aiBarracks'
@@ -6814,6 +6845,10 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
       } else if (type === 'depot') {
         // A forward base: out towards the Outposts, but on the road network.
         s = Math.min(dHome, 18) * 0.6 - dist(i, j, ex, ey) * 0.1;
+      } else if (type === 'repair' && P.mendWant && S.time < P.mendWant.until) {
+        // A field Repair Station (aiMend): close behind the front fort, on the side away from the enemy.
+        const at = P.mendWant;
+        s = -Math.abs(dist(i, j, at.x, at.y) - AI_MEND.back) * 2 + clamp(dist(i, j, ex, ey) - dist(at.x, at.y, ex, ey), -4, 3) * 0.6;
       } else if (type === 'charger') {
         // The first Fuel Station by the Command Base (on the home roads, so the Haulers can stock it at once: out by a
         // site no road reaches yet, the robots ran flat waiting for it). The rest spread out, near where bots work: by
