@@ -56,6 +56,7 @@ const WATCH_DIFF_INFO = {
   normal: 'Colonist: every colony expands, raids the roads and attacks in force.',
   hard: 'Commander: every colony lands with extra goods and attacks early and often.',
   warlord: 'Warlord: every colony works much faster, lands with twice the extra goods and attacks within two minutes.',
+  overlord: 'Overlord: Warlord\'s pace and goods, but every colony thinks twice as fast and marches round the others' Mortar Pits.',
 };
 
 /**

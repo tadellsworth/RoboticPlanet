@@ -34,8 +34,8 @@ const CONT = {
   homeLoss: 1 / 3,        // of the Reserve, when a home territory falls
   truceTurns: 5, distrust: 5,
   uplinksToWin: 3, uplinkYears: 3,
-  rivalIncome: { easy: 0.8, medium: 0.9, normal: 1.0, hard: 1.15, warlord: 1.3 },
-  rivalBattle: { easy: 0.9, medium: 0.95, normal: 1.0, hard: 1.06, warlord: 1.12 },
+  rivalIncome: { easy: 0.8, medium: 0.9, normal: 1.0, hard: 1.15, warlord: 1.3, overlord: 1.3 }, // (Overlord: no more than Warlord's)
+  rivalBattle: { easy: 0.9, medium: 0.95, normal: 1.0, hard: 1.06, warlord: 1.12, overlord: 1.12 },
   playedEdge: 0.92,       // your auto-resolve odds are figured on this much of your strength: a little below playing it
   oddsPow: 2.2,
   meterPerBattle: 2, meterDecay: 1, meterMax: 100,

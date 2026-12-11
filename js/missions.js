@@ -2,8 +2,8 @@
 /*
  * Terrafall — the mission campaign, which is also the tutorial: it starts with the very basics and, chapter by
  * chapter, teaches every part of the game. Missions are on hand-picked planets, each with its own goals, starting
- * conditions and hand-placed features, and the five difficulty levels rivals have (Settler, Pioneer, Colonist,
- * Commander, Warlord: DIFFICULTY in js/defs.js; bigger goals, less in the Command Base, a clock, tougher rivals). Every mission is open from the start; finishing one ticks it off at that difficulty, and
+ * conditions and hand-placed features, and five of the difficulty levels rivals have (Settler, Pioneer, Colonist,
+ * Commander, Warlord; not Overlord: DIFFICULTY in js/defs.js; bigger goals, less in the Command Base, a clock, tougher rivals). Every mission is open from the start; finishing one ticks it off at that difficulty, and
  * the Missions list marks the first one not yet finished as Next up.
  *
  * The campaign is in eight chapters, played in this order: First Steps (one idea at a time: a building and its road,
@@ -55,14 +55,14 @@
 
 const CAMPAIGN_KEY = 'botfall.campaign';
 /*
- * The levels: a mission's `diff` is an index into DIFF_ORDER (0 Settler, 1 Pioneer, 2 Colonist, 3 Commander,
+ * The levels: a mission's `diff` is an index into MISSION_DIFFS, DIFF_ORDER up to Warlord (no Overlord missions) (0 Settler, 1 Pioneer, 2 Colonist, 3 Commander,
  * 4 Warlord). Missions were tuned on three levels, and their per-level values ([a, b, c]: goal sizes, rival
  * levels, clocks, setup numbers) stay written that way: a is Settler, b Colonist, c Commander (the old Easy, Normal
  * and Hard), Pioneer falls between a and b, and Warlord goes half a step past c (one rival level up, a goal half
  * again as much bigger). A five-long array gives each level its own value. mPick reads either.
  */
-const MISSION_DIFFS = DIFF_ORDER;
-const MISSION_DIFF_NAMES = DIFF_ORDER.map((k) => DIFFICULTY[k].label);
+const MISSION_DIFFS = DIFF_ORDER.slice(0, DIFF_ORDER.indexOf('warlord') + 1); // (up to Warlord: no Overlord missions)
+const MISSION_DIFF_NAMES = MISSION_DIFFS.map((k) => DIFFICULTY[k].label);
 const MISSION_DIFF_DEFAULT = 2; // Colonist (the old Normal)
 /** Where the old three levels (Easy, Normal, Hard) went: progress and saves from before carry over. */
 const MISSION_OLD_DIFF = [0, 2, 3];
@@ -78,8 +78,8 @@ function mPick(v, d) {
     return Math.max(floor, int ? c + Math.ceil((c - b) / 2) : c + (c - b) / 2);
   }
   if (typeof a === 'string' && DIFFICULTY[a]) {
-    const i = (k) => DIFF_ORDER.indexOf(k);
-    return d === 1 ? DIFF_ORDER[Math.floor((i(a) + i(b)) / 2)] : DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, i(c) + 1)];
+    const i = (k) => MISSION_DIFFS.indexOf(k);
+    return d === 1 ? MISSION_DIFFS[Math.floor((i(a) + i(b)) / 2)] : MISSION_DIFFS[Math.min(MISSION_DIFFS.length - 1, i(c) + 1)];
   }
   return d === 1 ? a : c; // (a switch, passive: Pioneer as Settler, Warlord as Commander)
 }

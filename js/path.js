@@ -60,6 +60,7 @@ const _DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1,
  * opts.breach: an armed warbot: enemy Walls and Gates count as passable but dear (BREACH_COST plus
  *   their armor), so it goes round a short way and plans to shoot through a long one.
  * opts.cover: a player id (the army on the march): tiles its enemies' guns reach cost COVER_COST more (dangerMap).
+ * opts.mortar: a map (1 where a foe's Mortar Pit reaches: mortarMap): such a tile costs MORTAR_COST more (an Overlord's march).
  * opts.coverMap: the same from a map of its own (1 where a gun reaches): the Murmur's on Active (murmurGunMap).
  * opts.rad: tiles in a radiation zone cost RAD.path more (a rival's army on the march); with `avoidFor` set they always do.
  * opts.grove: a player id (a rival's robot): tiles of a foe's grove cost GROVE.path more by its stage (groveCost), so it
@@ -90,6 +91,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const safe = (opts && opts.safe) || null, pkS = _pf.pkS, pkD = _pf.pkD;
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
+  const mort = (opts && opts.mortar) || null;
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = S.H, N = W * H, ov = anyOverpass();
   if (!inMap(gx, gy)) return null;
@@ -143,6 +145,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     let e = 0;
     if (avoidFor !== undefined) { const o = S.owner[t]; if (o >= 0 && o !== avoidFor) e += 6; if (guns && guns[t]) e += DANGER_COST; }
     if (cover && (cover[t] & 1)) e += COVER_COST;
+    if (mort && mort[t]) e += MORTAR_COST;
     if (rad && rad[t]) e += RAD.path;
     if (grv >= 0 && S.grove[t]) e += groveCost(t, grv);
     return e;
@@ -194,6 +197,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       if (avoidFor !== undefined) { const o = S.owner[nt]; if (o >= 0 && o !== avoidFor) ng += 6; if (guns && guns[nt]) ng += DANGER_COST; }
       // The army keeps out of the enemy's guns where the way round is short.
       if (cover && (cover[nt] & 1)) ng += COVER_COST * dir[2];
+      if (mort && mort[nt]) ng += MORTAR_COST * dir[2];
       // Radiation: robots that don't fight (and a rival's army) go round a zone where the way round is short, in if sent there.
       if (rad && rad[nt]) ng += RAD.path * dir[2];
       // A foe's grove: a rival's robots go round it where the way round is short (GROVE.path), through it where not.

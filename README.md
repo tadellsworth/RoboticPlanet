@@ -8,11 +8,17 @@ how goods move.
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
   faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes) or **Uplinks** (hold
   neutral relay towers for a total of 5 minutes). A rival that's clearly beaten surrenders.
-  The rival is **Settler**, **Pioneer**, **Colonist**, **Commander** or **Warlord** (easiest to hardest; `DIFFICULTY` in
-  `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
-  their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
-  every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every 90 s
-  in `RAID_GAP`). Notes below that say Easy, Medium, Normal or Hard mean those keys: Settler, Pioneer, Colonist and
+  The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Overlord** (easiest to hardest;
+  `DIFFICULTY` in `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer
+  setups keep their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12
+  more of every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every
+  90 s in `RAID_GAP`). `overlord`, the sixth (the owner's ask of Dec 11 2026, after beating two Warlords at once), is
+  fair: the same mult 1.6 and 12 goods, no vision, nothing a player hasn't got; it is stronger only in its decisions:
+  it thinks every 0.5 s (`think`), and its army on the march pays `MORTAR_COST` (12) more for each tile a foe's
+  Mortar Pit reaches (`mortarMap`, from `updateDanger`; `aiOverlord` in `js/ai.js`, `o.mortar` in `routeOpts` and
+  `findPath`), so it goes round their reach where there is a way round. `diffAtLeast('warlord')` is true for it, so it plays every Warlord rule (`aiSharp`, field
+  repairs, raids every 90 s). Missions (`MISSION_DIFFS`) and Horde (`hordeLevelOn`: an Overlord pick plays Warlord
+  waves) stop at Warlord; Contingency's `rivalIncome` and `rivalBattle` give it Warlord's numbers. Notes below that say Easy, Medium, Normal or Hard mean those keys: Settler, Pioneer, Colonist and
   Commander. The rival has a **doctrine**
   (Rival doctrine: the Steward, balanced, by default, or Random, the Warden (turtle), Salvager (raider), Herald (rusher)
   or Architect (tycoon); with three or four players one for each rival if you like; see below).
@@ -112,7 +118,7 @@ how goods move.
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
   the race; a rival winning it loses the mission with `M.why = 'uplinks'`). All of them are open
-  from the start. Missions have the rivals' five levels, Settler to Warlord (`MISSION_DIFFS` is `DIFF_ORDER`; a
+  from the start. Missions have five of the rivals' levels, Settler to Warlord (`MISSION_DIFFS` is `DIFF_ORDER` up to Warlord; a
   mission's `diff` is its index, Colonist the default); values tuned on the old three levels stay written
   `[Settler, Colonist, Commander]` and `mPick` reads them for five (Pioneer between the first two, Warlord half a step
   past Commander, a rival level up; a five-long array sets each level), `mLimit` the clock (Pioneer has Settler's,
@@ -1035,7 +1041,7 @@ any other game.
 - **Single file:** `node tools/build-single.js` writes `dist/terrafall.html`, the whole game in one file you
   can open directly or send to someone.
 
-In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander and Warlord
+In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander, Warlord and Overlord
 apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
 host can send the `rivalDifficulty` order (the row is hidden for everyone else), which takes effect on the same turn for
 everyone, and every player gets a message naming who changed it. Changing the setting updates `S.difficulty` (which `aiLevel`
@@ -5853,8 +5859,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
   the records a game beat (one it set where there was none isn't news, except a first win on a map type and level) and
-  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 32, `terrafall.achievements`): victories from the
-  result (a win; on Hard; by Domination; on the Uplinks; a free-for-all; on every map type; each doctrine beaten at
+  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 33, `terrafall.achievements`): victories from the
+  result (a win; on Hard; on Warlord or harder; on Overlord; by Domination; on the Uplinks; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
   `metaStormTick`), deeds from any game played without help, multiplayer and missions too (`metaDeeds`: the first
@@ -7150,7 +7156,11 @@ and 45 minutes (games still on), each side's Foundry to 30 and 45 (every game, t
 Chips made; with two runs, side by side with the change and how many games changed winner, and the rival's score as
 the owner settled it (Dec 7 2026: wins and half the draws; game by game, a rival loss turned draw is better, a win turned
 draw worse), with the games better and worse. `lh` runs the 12 Long haul games only (the sealed opponent's set:
-`BENCH_OPP=sealed` is passed on). Two runners can share an OUTDIR (a game with its `.tmp` there is taken; delete a stale
+`BENCH_OPP=sealed` is passed on). `BENCH_LEVEL=overlord` benches an Overlord rival (Dec 11 2026); its opponent (turtler,
+sealed, fortress or second rival) stays a Warlord unless `BENCH_OPP_LEVEL` says otherwise: each colony thinks at its
+own level (the bench sets `S.difficulty` for each colony's think, and its think time). The head-to-head:
+`BENCH_OPP=rival:balanced BENCH_LEVEL=overlord BENCH_OPP_LEVEL=warlord`, and the same with the two levels swapped for
+the other side of the map. Two runners can share an OUTDIR (a game with its `.tmp` there is taken; delete a stale
 one left by a run that was stopped). Run a change against
 main as two OUTDIRs, and a paired read, game by game, of the change in each measure with its standard error. How much
 is noise (main against main with `BENCH_JITTER=1`, IDEAS.md "The rival's economy on the big bench"): 9 of 24 games

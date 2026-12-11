@@ -99,6 +99,13 @@ const game = new Function('sfx', source + `
         .concat(process.env.BENCH_FORT_FLAK === '1' ? [[25, 'flak', 4, 2], [26, 'flak', -4, 2]] : []),
     } } : null;
     const LINE = SEALED || (FORTRESS && FORTRESS.base);
+    // (BENCH_OPP_LEVEL, Dec 11 2026, the Overlord job: colony 1's level, the rival's own by default, but Warlord's against an
+    // Overlord rival, so its turtler, sealed, fortress and second rival play as on the Warlord bench. Each colony thinks at
+    // its own level: S.difficulty is set to it for that colony's think, and its next think is its level's think time away.)
+    const OPP_LEVEL = process.env.BENCH_OPP_LEVEL || (difficulty === 'overlord' ? 'warlord' : difficulty);
+    if (!DIFFICULTY[OPP_LEVEL]) throw new Error('Unknown level ' + OPP_LEVEL);
+    // (an Overlord's own rules outside its thinks, aiOverlord in js/ai.js: by each colony's level)
+    if (typeof aiOverlord === 'function') aiOverlord = (p) => DIFF_ORDER.indexOf(p === RV ? difficulty : p === ME ? OPP_LEVEL : S.difficulty) >= DIFF_ORDER.indexOf('overlord') && !!S.players[p] && !!S.players[p].ai && S.mode !== 'colony';
     const ups = [], upLog = (q, k) => { if (q === ME || q === RV) ups.push([Math.round(S.time / 6) / 10, q === RV ? 'R' : 'T', k]); };
     {
       const P = S.players[ME], L = getE(P.lander);
@@ -107,9 +114,9 @@ const game = new Function('sfx', source + `
       // owner's call the same day: the turtler gets its level's own (4 at Warlord) from now on, as a real player would;
       // results from before are not comparable. BENCH_TURTLER_SITES=2 brings back the old limit to compare with them.)
       if (!RIVAL_OPP && process.env.BENCH_TURTLER_SITES === '2') P.siteCap = 2;
-      if (RIVAL_OPP) P.mult = DIFFICULTY[difficulty].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
+      if (RIVAL_OPP) P.mult = DIFFICULTY[OPP_LEVEL].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
       else if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
-      else P.mult = DIFFICULTY[difficulty].mult;
+      else P.mult = DIFFICULTY[OPP_LEVEL].mult;
     }
     const r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const GUNS = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'keep']);
@@ -357,8 +364,13 @@ const game = new Function('sfx', source + `
     const think = aiThink;
     aiThink = (p) => {
       thinking = p;
-      if (p === ME && !P0.out && !RIVAL_OPP) turtler();
-      think(p);
+      const lv = p === RV ? difficulty : OPP_LEVEL, d0 = S.difficulty;
+      S.difficulty = lv;
+      try {
+        if (p === ME && !P0.out && !RIVAL_OPP) turtler();
+        think(p);
+      } finally { S.difficulty = d0; }
+      S.players[p].aiT = DIFFICULTY[lv].think;
       thinking = -1;
     };
     function turtler() {
@@ -557,7 +569,7 @@ const game = new Function('sfx', source + `
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, oppLevel: OPP_LEVEL, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null, took: lost[ME].length, missiles: fired[RV] },
