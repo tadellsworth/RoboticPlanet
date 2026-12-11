@@ -5239,7 +5239,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const def = BDEFS[type];
   if (!def || !def.cost) return { ok: false, reason: 'Cannot build that.' };
   if (def.mega) { const why = megaBlocked(owner, type); if (why) return { ok: false, reason: why }; }
-  if (S.scen && typeof scenBan === 'function') { const why = scenBan(owner, type); if (why) return { ok: false, reason: why }; } // (a co-op scenario's seat without a factory: js/scenarios.js)
+  if (S.scen && typeof scenBan === 'function') { const why = scenBan(owner, type, i, j); if (why) return { ok: false, reason: why }; } // (a co-op scenario's seat without a factory: js/scenarios.js)
   // A megastructure: its own tile's checks, then every tile of its square has to be open, level ground of yours.
   if (def.foot && axis !== '_') return footPlace(owner, type, i, j, skipBlockCheck, axis);
   // A two-tile building (the Mass Driver): both its tiles must do, on one level. (axis '_': one tile's own checks.)
@@ -7358,6 +7358,10 @@ function checkSave(o) {
     if (C.tx != null && !(Array.isArray(C.tx) && C.tx.length === 2 && C.tx.every((T) => obj(T) && Object.keys(T).every((g) => GOODS.includes(g) && Number.isInteger(T[g]) && T[g] >= 0)))) bad();
     if (C.ship != null && !(Array.isArray(C.ship) && C.ship.length <= 64 && C.ship.every((x) => obj(x) && [0, 1].includes(x.p) && [0, 1].includes(x.q) && GOODS.includes(x.g) && Number.isInteger(x.n) && x.n > 0 && x.n <= 99 && num(x.at)))) bad();
     if (C.shipT != null && !(obj(C.shipT) && Object.keys(C.shipT).every((k) => ['0', '1'].includes(k)) && Object.values(C.shipT).every(num))) bad();
+    // (Pathfinder salvage: the hull's tile, and its dig sites with the work left on each)
+    const tile = (v) => obj(v) && Number.isInteger(v.x) && Number.isInteger(v.y) && v.x >= 0 && v.y >= 0 && v.x < o.W && v.y < o.H;
+    if (C.hull != null && !tile(C.hull)) bad();
+    if (C.dig != null && !(Array.isArray(C.dig) && C.dig.length <= 8 && C.dig.every((d) => tile(d) && num(d.w) && d.w >= 0 && d.w <= 9999 && (d.stop == null || [0, 1].includes(d.stop))))) bad();
     if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw', 'uplinks', 'contact'].includes(C.why)) bad();
   }
   // Orbital platforms (S.orb: see orbInit): decks, bridges (each strip on the map, its state) and control boxes (tile, holder).

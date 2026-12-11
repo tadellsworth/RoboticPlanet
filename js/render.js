@@ -9315,6 +9315,7 @@ function render(dtReal) {
 
   drawRopeways(ctx, ox, oy, z);
   if (S.mission && S.mission.hullX != null) drawPathfinderHull(ctx, ox, oy, z); // (Seed Vault: the Pathfinder's hull, half-buried)
+  if (S.scen && S.scen.hull && S.scen.dig) drawPathfinderDig(ctx, ox, oy, z); // (Pathfinder salvage: the hull and its dig sites)
   drawLoot(ctx, ox, oy, z, inView);
   drawRallies(ctx, ox, oy, z);
   drawAgPlans(ctx, ox, oy, z); // (Army Groups' routes and areas)
@@ -11056,8 +11057,8 @@ function drawCrate(ctx, cx, cy, s, g) {
  * The Pathfinder's hull (a mission landmark, Seed Vault): a long white lander hull lying half-buried in the dunes, its
  * Accord stripe faded, a vault hatch open in its side, drift sand banked against it. Drawn in code.
  */
-function drawPathfinderHull(ctx, ox, oy, z) {
-  const x = ox + (S.mission.hullX + 0.5) * z, y = oy + (S.mission.hullY + 0.5) * z, w = z * 2.6, h = z * 0.95;
+function drawPathfinderHull(ctx, ox, oy, z, hx, hy) {
+  const x = ox + ((hx ?? S.mission.hullX) + 0.5) * z, y = oy + ((hy ?? S.mission.hullY) + 0.5) * z, w = z * 2.6, h = z * 0.95;
   ctx.save();
   ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(x + z * 0.2, y + z * 0.35, w * 1.05, h * 0.75, -0.25, 0, Math.PI * 2); ctx.fill();
   ctx.translate(x, y); ctx.rotate(-0.25);
@@ -11068,6 +11069,27 @@ function drawPathfinderHull(ctx, ox, oy, z) {
   ctx.fillStyle = '#2a2622'; ctx.fillRect(-w * 0.12, -h * 0.25, w * 0.26, h * 0.35); // (the vault hatch, open)
   ctx.fillStyle = 'rgba(214,186,140,0.9)'; ctx.beginPath(); ctx.ellipse(-w * 0.55, h * 0.15, w * 0.6, h * 0.35, 0.1, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.ellipse(w * 0.7, h * 0.18, w * 0.45, h * 0.3, -0.1, Math.PI, 0); ctx.fill();
   ctx.restore();
+}
+
+/**
+ * Pathfinder salvage's dig (S.scen.dig): the hull, and at each dig site a mound of drift sand that shrinks as it is dug
+ * (an open pit once dug out), a ring showing the work done, and red while the rival stands over it. The vault (on the
+ * hull) shows its ring only once it's open to dig. Drawn in code.
+ */
+function drawPathfinderDig(ctx, ox, oy, z) {
+  const C = S.scen, D = C.dig;
+  drawPathfinderHull(ctx, ox, oy, z, C.hull.x, C.hull.y);
+  for (let k = 0; k < D.length; k++) {
+    const s = D[k], x = ox + (s.x + 0.5) * z, y = oy + (s.y + 0.5) * z, full = k < 4 ? SCEN_DIG.sec : SCEN_DIG.vault, f = clamp(1 - s.w / full, 0, 1);
+    if (k < 4) {
+      if (s.w > 0) { ctx.fillStyle = 'rgba(214,186,140,0.95)'; ctx.beginPath(); ctx.ellipse(x, y, z * (0.62 - 0.25 * f), z * (0.42 - 0.17 * f), 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(160,130,90,0.6)'; ctx.beginPath(); ctx.ellipse(x - z * 0.1, y + z * 0.08, z * 0.3, z * 0.14, 0, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.fillStyle = 'rgba(60,45,30,0.75)'; ctx.beginPath(); ctx.ellipse(x, y, z * 0.48, z * 0.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#c9c5bb'; ctx.fillRect(x - z * 0.22, y - z * 0.1, z * 0.44, z * 0.12); }
+    }
+    if (s.w <= 0 || (k === 4 && scenDug() < 4)) continue;
+    ctx.lineWidth = Math.max(2, z * 0.07);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.arc(x, y, z * 0.7, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = s.stop ? '#ff6a5a' : '#ffd27a'; ctx.beginPath(); ctx.arc(x, y, z * 0.7, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+  }
 }
 
 /** Loot piles: a few crates (more for a bigger pile) with a count, fading in their last half minute. */

@@ -6776,7 +6776,7 @@ Command Base always pop up), never what they may do.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
 
-**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: nine of the ten, Argos landing that night). A
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: all ten, Argos landing and Pathfinder salvage that night). A
 multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
 different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
 **Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
@@ -6877,13 +6877,42 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   15 s per seat (`S.scen.shipT`); what lands counts in `S.scen.tx[sender][good]` (`scenGave`). From the Goal card's
   **Send to** links (`[data-scensend]`), which show what's in flight. Off in every other game and the other scenarios
   (Supply line's front would skip its supply line).
+- **Pathfinder salvage** (`SCEN_DIG`, `def.dig`): Standard, Large (70 by 70), seed 51, the desert (the Rust), against a
+  Salvager (`raider`): **The Digger** (place 0, the south landing) with 2 Graders, a Bot Foundry, 16 Alloy, 8 Chips and
+  10 Fuel, 2 more warbots and 2 Minigun Nests toward the rival; **The Screen** (place 1) with 6 more warbots, 2 Bulwarks,
+  a Pulse Turret toward the hull and 20 Ammo; the rival (place 2) with 4 more warbots and 2 Pulse Turrets toward the
+  hull. Once all have landed, `setup` finds the hull (`scenDigSites`, `S.scen.hull`): a 5 by 5 of open level ground as near
+  the middle as there is, nothing built within 4 tiles and no Trade Post or Uplink within 8; then it lays the dig: four sections 4 tiles off the hull each way (the
+  nearest open tile there, `hordeSpot`) with `sec` 240 of work each, and the vault on the hull with `vault` 600, in
+  `S.scen.dig` (`[{ x, y, w, stop }]`). **The dig, a minimal excavation system for this scenario only** (`scenDigTick`,
+  once a second): every open site (the vault only once the four are out: `scenDigOpen`) loses the summed `BOTS.grader.rate`
+  (1.1) of the pair's Graders out in the open within 1.6 tiles of it (at most 3), unless an armed rival army robot is
+  out in the open within 5 tiles (`scenDigFoe`: `stop`, a word to both). A section dug out leaves crates beside it
+  (`addLoot`, kept: 8/7/6 Alloy and 4/3/3 Chips by level; the vault 10 Alloy, 6 Chips, 6 Crystal) that warbots carry
+  home as any crates (`doLoot`, `stats.looted`), and Graders parked by hand at it go on to the next site
+  (`scenDigPost`, through `orderGrader`'s `{ i, j }`). The order `scenDig(p)` (`scenDigSend`, the Goal card's **Send
+  Graders**, `[data-scendig]`) parks each of p's Graders not already at an open site beside the next one; a Grader
+  right-clicked there by hand digs as well. `scenBan` (from `canPlace`, now given the tile) refuses any building on the
+  hull's 5 by 5 or within a tile of a site. From minute 4, every 420 to 180 s by level, `scenDigProbe` sends a band of 3
+  to 7 of the rival's warbots at the hull (keeping 2; as `scenProbe`). Not open by minute `by` (on the five
+  levels: 44, 39, 34, 28, 24) and it's lost (`why: 'time'`). Goals: Digger, the 4 sections out and 3/4/5 Graders;
+  Screen, 6/10/14 crates home and 8/12/16 of the rival's robots; together, the vault open. Drawn in code
+  (`drawPathfinderDig` in js/render.js: the hull as Seed Vault's, a sand mound per site shrinking to an open pit, a ring
+  for the work done, red while stopped). Headless, both seats idle: the Salvager took the Digger's base at minute 7½
+  (Colonist), 4½ (Commander), 18 (Settler), 7½ (Warlord). Both seats run by the computer with a script sending the
+  Graders: every goal met at minute 24½ (Settler); they took the Salvager's base at 12 (Colonist), 19 with the vault
+  open (Commander), 9½ (Warlord). The Digger run by the computer and the Screen scripted to hold the hull with its whole
+  army: every goal met at minute 11 (Colonist) and 18½ (Settler); on Commander and Warlord the Digger's base fell
+  at 12 and 14½ (the Screen had left it alone).
 - **Test**: `node tools/coop-scenarios-test.js` plays each on two headless devices through a stand-in relay (orders
   given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
   reaching the front and its win, the front starving, Relief column's first wave, its Foundry and the ban, the
   convoys' trade runs and win, the fortress's Walls, Gates and guns and the Battery's Silo, the Uplinks victory and the
   Signal's Outpost, the Builder's dish, the shared reserve called from both devices (a call too soon refused), the
   Holdout's two build menus, Argos landing's cargo hops (one sent too soon refused, one in flight over the rejoin) and
-  its map split and win, and a base there running dry; and every goal's hint at most 110 visible characters with a button to light.
+  its map split and win, and a base there running dry; Pathfinder salvage's Graders sent and digging over the rejoin
+  (the Screen, with none, refused; building on the hull refused), a section dug out with its crates and its Graders
+  moved on, and its win, and the dig buried at its deadline; and every goal's hint at most 110 visible characters with a button to light.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**

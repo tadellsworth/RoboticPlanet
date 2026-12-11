@@ -6,7 +6,7 @@
 //  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
-// Scenarios: Standard; Standard with the Murmur on; five co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
+// Scenarios: Standard; Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
 // flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
@@ -84,6 +84,9 @@ const SCENARIOS = [
   { name: 'Co-op scenario: Argos landing (cargo hops in flight)', start: `newGame({ scen: { id: 'argos' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.33, 4.57], fork: 2.33, on: 1.5,
     hook: `for (const p of [0, 1]) { const L = getE(S.players[p].lander); for (const g of ['fuel', 'crystal']) if (L && (L.stock[g] || 0) > 14) scenSendGoods(p, g); }`, // (each sends on what it has over 14: hops always in the air)
     has: 'return S.scen && S.scen.ship && S.scen.ship.length && S.scen.tx[1].crystal > 0 ? "" : "no cargo hops";' },
+  { name: 'Co-op scenario: Pathfinder salvage (Graders at the dig)', start: `newGame({ scen: { id: 'salvage' }, humans: [0, 1], difficulty: 'normal' }); scenDigSend(0);`, at: [2.37, 4.63], fork: 2.37, on: 1.5,
+    hook: `scenDigSend(0);`, // (the Digger's Graders, new ones too, sent to the dig)
+    has: 'return S.scen && S.scen.dig && S.scen.dig.some((d) => d.w > 0 && d.w < SCEN_DIG.sec) ? "" : "no digging";' },
   { name: 'Co-op scenario: Two fronts (two rivals, the reserve)', start: `newGame({ scen: { id: 'fronts' }, humans: [0, 1], difficulty: 'normal' }); scenCallReserve(0, 'warbot');`, at: [2.29, 4.61], fork: 2.29, on: 1.5,
     has: 'return S.scen && S.players.length === 4 && S.scen.res.warbot >= 1 && S.scen.resT ? "" : "no reserve";' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });

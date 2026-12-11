@@ -5116,7 +5116,19 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
      the pair's clock running while they hold all three unjammed; the rival wins holding two for 5 minutes. Headless only:
      with both seats idle the rival took the Shield's base at minute 14. Untested by two people.)*
   5. **Pathfinder salvage.** Dig out the Pathfinder's hull in mid-map neutral ground (one escorts Graders, one screens)
-     for something neither colony can build alone.
+     for something neither colony can build alone. *(Built Dec 11 2026 night, with a minimal dig of its own, this scenario
+     only (`def.dig`, `SCEN_DIG`): Standard, Large, the Rust, against a Salvager. Four sections round the hull and its vault
+     (open once the four are out); Graders parked beside a site dig it (**Send Graders** on the Goal card, `scenDig`, or a
+     right-click), nothing digs with a rival robot within 5 tiles, each section leaves crates of Alloy and Chips for
+     warbots to carry home. The vault open is the shared goal; not open by minute 34 (Colonist) the dunes bury it.
+     Headless, both seats idle: the Salvager took the Digger's base at minute 7½ (Colonist; 4½ to 18 by level). Both
+     seats run by the computer, a script sending the Graders: every goal met at minute 24½ on Settler, the Salvager's base
+     taken at 12 on Colonist; the Digger by the computer and the Screen scripted to hold the hull: every goal met at
+     minute 11 on Colonist, but on Commander the Digger's base fell at 12 with the Screen away. Untested by two people. The hull is drawn as a scenario landmark as in Seed Vault (LORE.md's
+     open question about the wreck untouched); the vault's reward is the win and its crates, no new building or unit:
+     "something neither can build alone" is read as the dig needing both. Open: whether the vault should give something
+     lasting (a Pathfinder relay, a unit); whether digging should drain Graders' charge; the dig on other maps or in
+     plain games; whether the Salvager should dig for itself.)*
   6. **Argos landing.** Opposite ends of the silent moon, little Ore, each with what the other lacks: trade to survive.
      *(Built Dec 11 2026 night, with the first way for allies to exchange goods: **Send to** on the Goal card loads 10 of a
      good from your Command Base onto a cargo hop that lands in your partner's 40 s later (`scenSend`, lockstep; one lot
@@ -5151,7 +5163,7 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
       ally's garrison reload them too?); whether the Relief
       should get the Troop Carrier or a rail line north as its head start.)*
   The framework (Dec 11 2026, `js/scenarios.js`): a scenario picker in the lobby, the scenario's own map, seats and head
-  starts, two goals each and one shared, win and loss for both. Still open for the other eight: a won solo mission
+  starts, two goals each and one shared, win and loss for both. Still open: a won solo mission
   unlocking its co-op version; scenarios on other maps (each needs its own `layout`); more than one rival (Two fronts);
   a shared reserve (Two fronts) and different build menus per seat beyond `ban` (Holdout together).
   Shared rules: each player's own goal list plus one shared goal; a small different head start each (one has the Refit

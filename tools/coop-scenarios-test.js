@@ -27,7 +27,13 @@
 //    Crystal in the Rim's south, no Ore or oil in the Mare's north), then every goal is marked met and both see the win.
 //  - Argos landing, run dry: both Command Bases' Fuel is emptied; both devices see a base shut down (result 'lost', why
 //    'starved', the rival the winner) within the level's limit.
-// Usage: node tools/coop-scenarios-test.js [supply|starve|relief|convoys|fortress|uplinks|builder|fronts|holdout|argos|argosdry]
+//  - Pathfinder salvage: the Digger sends its Graders to the dig (ORDERS.scenDig), the Screen (no Graders) is refused,
+//    and nothing may be built on the hull (scenBan); the Graders dig the first section (S.scen.dig[0].w goes down), the
+//    device 2 reloading partway; the section is then forced nearly done the same tick on every device: it is dug out, its
+//    crates lie beside it (S.loot) and its Graders move on to the next site; then every goal is marked met and both see the win.
+//  - Pathfinder salvage, buried: the deadline (SCEN_DIG.by) set to a minute on every device; both see the dig buried
+//    (result 'lost', why 'time', the rival the winner) just past it.
+// Usage: node tools/coop-scenarios-test.js [supply|starve|relief|convoys|fortress|uplinks|builder|fronts|holdout|argos|argosdry|salvage|salvagedust]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -36,7 +42,7 @@ const grab = (src, head) => { const a = src.indexOf(head); if (a < 0) throw new 
 const ui = read('ui.js'), mpui = read('mpui.js');
 const lobby = ui.split('\n').find((l) => l.startsWith('const docKeyOf')) + '\n' + grab(mpui, 'function mpGameOpts(');
 const src = files.map(read).join('\n') + '\n' + lobby +
-  '\n;globalThis.__api = { newGame, simStep, getS: () => S, hashState, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, mpGameOpts, scenGoals, canPlace, getE, SCENARIOS, SCEN_SUPPLY, SCEN_ARGOS, mPick, run: (c) => eval(c) };' +
+  '\n;globalThis.__api = { newGame, simStep, getS: () => S, hashState, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, mpGameOpts, scenGoals, canPlace, getE, SCENARIOS, SCEN_SUPPLY, SCEN_ARGOS, SCEN_DIG, mPick, run: (c) => eval(c) };' +
   '\n;{ const step0 = simStep; simStep = function (dt) { step0(dt); if (globalThis.__hook) globalThis.__hook(); }; }';
 
 let HOOK = null;
@@ -58,7 +64,7 @@ function spotFor(g, p, type) {
 }
 
 function run(kind) {
-  const id = kind === 'starve' ? 'supply' : kind === 'argosdry' ? 'argos' : kind, log = [], devs = [];
+  const id = kind === 'starve' ? 'supply' : kind === 'argosdry' ? 'argos' : kind === 'salvagedust' ? 'salvage' : kind, log = [], devs = [];
   let seq = 0;
   const send = (msg) => { log.push({ ...JSON.parse(JSON.stringify(msg)), seq: ++seq }); };
   const deliver = () => { while (log.length) { const m = log.shift(); for (const d of devs) if (d.live) d.mpIn(JSON.parse(JSON.stringify(m))); } };
@@ -80,11 +86,13 @@ function run(kind) {
   }
   const S0 = devs[0].getS();
   console.log(`${kind}: ${def.name}, map ${S0.W}x${S0.H}, ${S0.mode}, ${S0.players.length} players, teams ${JSON.stringify(S0.teams)}, device 2 runs place ${devs[1].getME()}`);
-  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 }, builder: { reload: 50, end: 150 }, fronts: { reload: 50, end: 150 }, holdout: { reload: 50, end: 200 }, convoys: { reload: 60, win: 300, end: 310 }, fortress: { reload: 50, end: 150 }, uplinks: { reload: 50, end: 150 }, argos: { reload: 50, win: 150, end: 160 }, argosdry: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_ARGOS.starve, 2) + 2 * probe.SCEN_ARGOS.ration.every } }[kind], at = (s) => Math.round(s * 30);
+  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 }, builder: { reload: 50, end: 150 }, fronts: { reload: 50, end: 150 }, holdout: { reload: 50, end: 200 }, convoys: { reload: 60, win: 300, end: 310 }, fortress: { reload: 50, end: 150 }, uplinks: { reload: 50, end: 150 }, argos: { reload: 50, win: 150, end: 160 }, argosdry: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_ARGOS.starve, 2) + 2 * probe.SCEN_ARGOS.ration.every }, salvage: { reload: 70, dig: 150, win: 190, end: 200 }, salvagedust: { reload: 30, end: 90 } }[kind], at = (s) => Math.round(s * 30);
   // The forced moments (the same tick on every device, as a script would): every goal met; the front's stores emptied.
   HOOK = (g) => {
     const S = g.getS();
     if (T.win && S.tick === at(T.win)) for (const x of g.scenGoals()) S.scen.got[x.key] = 1;
+    if (kind === 'salvage' && S.tick === at(T.dig)) S.scen.dig[0].w = Math.min(S.scen.dig[0].w, 1); // (the first section all but dug: it comes out next second)
+    if (kind === 'salvagedust') g.run('SCEN_DIG.by[2] = 1'); // (a minute to dig, on every device, the reloaded one too)
     if (T.empty && S.tick >= at(T.empty) && S.tick % 30 === 0) for (const b of S.buildings) if (!b.dead && (b.owner === 0 || b.owner === 1) && (b.type === 'lander' || b.type === 'depot' || b.type === 'station')) { b.stock.ammo = 0; b.stock.fuel = 0; }
   };
   // Each player's own orders, given on their own device (MP.order): the script of a game.
@@ -117,16 +125,20 @@ function run(kind) {
     once(7, 1, (g) => g.MP.order('scenSend', ['crystal']));
     once(10, 0, (g) => g.MP.order('scenSend', ['fuel'])); // (too soon after the last: refused)
     once(30, 0, (g) => g.MP.order('scenSend', ['fuel'])); // (in flight when device 2 reloads at 50 s, landing at 70)
+  } else if (kind === 'salvage') {
+    once(5, 0, (g) => g.MP.order('scenDig', []));
+    once(6, 1, (g) => { g.MP.order('scenDig', []); const h = g.getS().scen.hull; banWhy = g.canPlace(1, 'turret', h.x + 1, h.y + 1).reason || ''; }); // (the Screen has no Graders: refused)
   } else if (kind === 'uplinks') {
     once(8, 0, (g) => { const at = spotFor(g, 0, 'outpost'); if (at) g.MP.order('place', ['outpost', at[0], at[1]]); });
   }
   const prints = [new Map(), new Map()];
-  let checks = 0, bad = 0, reloaded = false, rejoined = false, sentMid = 0, hungerMax = 0;
+  let checks = 0, bad = 0, reloaded = false, rejoined = false, sentMid = 0, hungerMax = 0, digMid = 0;
   for (let step = 0; step < at(T.end) * 1.6 && devs[0].getS().time < T.end; step++) {
     for (const d of devs) if (d.live) d.mpFrame(1 / 30 / 0.85);
     deliver();
     const S = devs[0].getS();
     for (const o of orders) if (!o.done && devs[o.k].getS().time >= o.t && devs[o.k].MP.on) { o.done = true; o.fn(devs[o.k]); }
+    if (S.scen.id === 'salvage' && S.time < (T.dig || 0) - 1 && S.scen.dig[0]) digMid = S.scen.dig[0].w;
     if (S.scen.id === 'supply' && S.time < (T.win || 1e9)) { sentMid = S.scen.sent || 0; hungerMax = Math.max(hungerMax, S.scen.hunger || 0); }
     if (!reloaded && S.time >= T.reload) {
       reloaded = true;
@@ -167,6 +179,14 @@ function run(kind) {
     const split = !has.s4 && !has.n3 && !has.n6 && !!has.s3 && !!has.n4; // (R_ORE 3, R_CRYSTAL 4, R_OIL 6)
     console.log(`  goods landed ${tx[0]} on device 1, ${tx[1]} on device 2; in flight ${S.scen.ship.length}; the map split: ${split} (${Object.keys(has).sort().join(' ')})`);
     ok = ok && tx[0] === tx[1] && S.scen.tx[0].fuel === 20 && S.scen.tx[1].crystal === 10 && split && out.every((o) => o.winner === 0 && o.result === 'won');
+  } else if (kind === 'salvage') {
+    const dig = devs.map((d) => JSON.stringify(d.getS().scen.dig)), S = devs[0].getS(), D = S.scen.dig, s0 = D[0], K = probe.SCEN_DIG;
+    const pile = (S.loot || []).some((l) => Math.abs(l.x - s0.x) <= 2 && Math.abs(l.y - s0.y) <= 2), gr = S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'grader');
+    const onNext = gr.filter((u) => u.gPost && Math.abs(u.gPost.i - D[1].x) <= 1 && Math.abs(u.gPost.j - D[1].y) <= 1).length;
+    console.log(`  the first section's work left before it was forced ${digMid} of ${K.sec}; the dig ${dig[0]} on device 1, the same on device 2: ${dig[0] === dig[1]}; its crates: ${pile}; Graders posted at the next site ${onNext} of ${gr.length}; building on the hull: "${banWhy}"`);
+    ok = ok && dig[0] === dig[1] && digMid > 0 && digMid < K.sec && s0.w === 0 && pile && onNext >= 1 && /dig/.test(banWhy) && out.every((o) => o.winner === 0 && o.result === 'won');
+  } else if (kind === 'salvagedust') {
+    ok = ok && out.every((o) => o.result === 'lost' && o.why === 'time' && o.winner === def.rival && o.time >= 60 && o.time <= 62);
   } else if (kind === 'argosdry') {
     const lim = probe.mPick(probe.SCEN_ARGOS.starve, 2);
     ok = ok && out.every((o) => o.result === 'lost' && o.why === 'starved' && o.winner === def.rival && o.time <= T.empty + lim + 2 * probe.SCEN_ARGOS.ration.every + 2);
@@ -220,5 +240,5 @@ let ok = true;
     }
   }
 }
-for (const kind of ['supply', 'starve', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout', 'argos', 'argosdry']) if (!only || only === kind) ok = run(kind) && ok;
+for (const kind of ['supply', 'starve', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout', 'argos', 'argosdry', 'salvage', 'salvagedust']) if (!only || only === kind) ok = run(kind) && ok;
 if (!ok) process.exitCode = 1;

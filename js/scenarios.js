@@ -16,12 +16,13 @@
  * [Settler, Colonist, Commander] or five), hint (at most 110 visible characters, the real buttons and keys), ui (the CSS
  * selector of the button to light up), count(C) (how far along), hold (must still hold at the end) }.
  * S.scen: { id, d (the level: an index into DIFF_ORDER), got ({ goal key: 1 } once met), result ('won' or 'lost'),
- * why ('starved', 'fell', 'capture', 'maw'), and Supply line's: up (seconds), sent (goods drawn by the front), hunger
+ * why ('starved', 'fell', 'capture', 'maw', 'time'), Pathfinder salvage's hull { x, y } and dig [{ x, y, w (work left), stop
+ * (the rival on it) }], and Supply line's: up (seconds), sent (goods drawn by the front), hunger
  * (seconds the front has gone short), warned, foeLost0 }. In hashState and checkSave.
  * Deterministic: the sim part runs from the game's clock and state alone, the same on every device.
  */
 
-const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout', 'argos'];
+const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout', 'argos', 'salvage'];
 
 /**
  * Supply line's numbers. The front's Command Base draws what it's short of (`want`, up to `chunk` of each good every
@@ -65,6 +66,23 @@ const SCEN_ARGOS = { ration: { every: 30, fuel: 1, crystal: 1 }, starve: [240, 2
  * arrives counts in S.scen.tx[sender][good].
  */
 const SCEN_SEND = { lot: 10, every: 15, fly: 40, goods: ['fuel', 'crystal', 'alloy', 'chip', 'ore', 'cement', 'fiber'] };
+/**
+ * Pathfinder salvage, the dig (a scenario with `dig`): the hull's four sections (S.scen.dig[0..3], `out` tiles from the
+ * hull) and its vault (S.scen.dig[4], on the hull), each with `w` of work left (`sec`, `vault`: a Grader's seconds at
+ * BOTS.grader.rate 1). Once a second every site still to dig (the vault only once the four are out) is worked by the
+ * pair's Graders out in the open within `near` tiles of it, at most `most` of them, unless a rival robot (army, armed,
+ * out in the open) stands within `guard` tiles: then nothing digs there. A section dug leaves crates of `crates` (by
+ * level) beside it, the vault `vcrates`; warbots carry them home (doLoot). Not open by minute `by` (by level) and the
+ * dust buries the dig (lost, 'time'). From `probe.from` s, every `probe.every` s (by level), the rival sends a band of
+ * `probe.size` warbots at the hull (keeping `keep` at home). Nothing may be built within `clear` tiles of a site.
+ */
+const SCEN_DIG = {
+  out: 4, sec: 240, vault: 600, near: 1.6, most: 3, guard: 5, clear: 1,
+  crates: [{ alloy: 8, chip: 4 }, { alloy: 7, chip: 3 }, { alloy: 6, chip: 3 }], vcrates: { alloy: 10, chip: 6, crystal: 6 },
+  by: [44, 39, 34, 28, 24],
+  probe: { from: 240, every: [420, 330, 270, 220, 180], size: [3, 4, 5, 6, 7], keep: 2 },
+  names: ['the cargo bay', 'the drone hangar', 'the relay mast', 'the survey bay', 'the vault'],
+};
 
 const SCENARIOS = {
   supply: {
@@ -524,6 +542,73 @@ const SCENARIOS = {
       if (C.up % SCEN_ARGOS.ration.every === 0) for (const k of [0, 1]) scenUpkeep(C, k);
     },
   },
+  salvage: {
+    id: 'salvage', name: 'Pathfinder salvage', line: 'One digs, one keeps the dig clear.',
+    brief: 'The Pathfinder\'s hull lies half-buried in the Rust, in no one\'s land between you. Dig out its four sections with Graders and open its vault, while a Salvager comes for the same wreck. Too slow, and the dunes bury it again.',
+    intro: [
+      'Contingency directive: recover the Pathfinder. Its hull lies in the dunes between the two landings. Last contact: T−40.',
+      'Four sections to dig out, then the vault. Graders parked beside a dig site dig it; nothing digs while a rival robot stands within 5 tiles.',
+      'Each section dug gives up crates of the Pathfinder\'s stock. Warbots on Hold ground by the hull carry them home.',
+      'A Salvager has found the same wreck. And the Rust is drifting back over the dig: open the vault before it is buried again.',
+    ],
+    mode: 'versus', shape: 0, size: 2, players: 3, seed: 51, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2, dig: true,
+    seats: [
+      { key: 'dig', name: 'The Digger', job: 'Dig the hull out with Graders, and build more of them.', start: 'Two Graders, a Bot Foundry with Alloy and Chips for more, two Minigun Nests and two more warbots.',
+        goals: [
+          { key: 'secs', text: 'Dig out {n} sections of the hull', n: 4, count: (C) => scenDug(),
+            hint: 'Goal card → <b>Send Graders</b>, or select a Grader (<kbd>Shift+J</kbd>) and right-click beside a dig site.', ui: '#objective [data-scendig]' },
+          { key: 'graders', text: 'Have {n} Graders', n: [3, 4, 5], count: (C) => scenOwn(0, ['grader']),
+            hint: 'Tap the Bot Foundry → <b>Order bots</b>: Graders <b>+1</b>. It needs Alloy and Chips.', ui: "#sh-orders .order-row[data-k='grader'] [data-d='1']" },
+        ] },
+      { key: 'screen', name: 'The Screen', job: 'Keep the dig clear of the Salvager, and carry the salvage home.', start: 'Six more warbots, two Bulwarks and a Pulse Turret.',
+        goals: [
+          { key: 'crates', text: 'Bring home {n} crates from the dig', n: [6, 10, 14], count: (C) => (S.players[1].stats.looted || 0),
+            hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the hull: they carry crates home.', ui: '#btn-attack, #ar-hold' },
+          { key: 'kills', text: 'Destroy {n} of the Salvager\'s robots', n: [8, 12, 16], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
+            hint: 'Meet its bands before the hull: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
+        ] },
+    ],
+    shared: { key: 'vault', text: 'Open the Pathfinder\'s vault', n: 1, count: (C) => (C.dig && C.dig[4] && C.dig[4].w <= 0 ? 1 : 0),
+      hint: 'Dig out the four sections, then Graders by the hull open the vault. Keep the Salvager 5 tiles off.', ui: '#objective [data-scendig]' },
+    // (the landings as the map makes them: the Digger, the Screen, the rival; the hull is found once all is down: scenDigSites)
+    init(C) { S.teams = [0, 0, 1]; C.foeLost0 = 0; C.up = 0; C.dig = []; },
+    setup(C) {
+      const A = getE(S.players[0].lander), B = getE(S.players[1].lander);
+      if (!A || !B) return;
+      scenDigSites(C, A);
+      preBuild(0, 'foundry', A.x + 3, A.y + 2, { reach: 6, road: true });
+      for (let k = 0; k < 2; k++) enterBuilding(addBot(0, 'grader', A.x, A.y), A);
+      scenArmy(0, A, { warbot: 2 });
+      const R0 = getE(S.players[2].lander), at = scenToward(A, R0 || C.hull, 4);
+      for (const dx of [-2, 2]) preBuild(0, 'minigun', at.x + dx, at.y, { reach: 4, road: true, stock: { ammo: 8 } });
+      bump(A.stock, 'alloy', 16); bump(A.stock, 'chip', 8); bump(A.stock, 'fuel', 10);
+      const tw = scenToward(B, C.hull, 4);
+      preBuild(1, 'turret', tw.x, tw.y, { reach: 4, road: true, stock: { crystal: 12 } });
+      scenArmy(1, B, { warbot: 6, bulwark: 2 });
+      bump(B.stock, 'ammo', 20);
+      // The Salvager came for the wreck in strength: a garrison and two Pulse Turrets toward the hull.
+      const R = getE(S.players[2].lander);
+      if (R) {
+        scenArmy(2, R, { warbot: 4 });
+        const rt = scenToward(R, C.hull, 4);
+        for (const dx of [-2, 2]) preBuild(2, 'turret', rt.x + dx, rt.y, { reach: 4, road: true, stock: { crystal: 12 } });
+      }
+      postMsg(0, 'You are the Digger. The Pathfinder\'s hull lies between the landings: send your Graders to it from the Goal card, and order more at the Bot Foundry.', A.x, A.y, 'info');
+      postMsg(1, 'You are the Screen. Keep the Salvager 5 tiles off the dig, or nothing gets dug; your warbots on Hold ground by the hull carry its crates home.', B.x, B.y, 'info');
+    },
+    tick(C) {
+      C.up = (C.up || 0) + 1;
+      scenDigTick(C);
+      if (C.result) return;
+      if (C.up % 10 === 7) scenDigProbe(C);
+      const by = mPick(SCEN_DIG.by, C.d) * 60, left = by - S.time;
+      if (left === 300 || left === 60) for (const p of [0, 1]) postMsg(p, `The dunes are drifting back over the Pathfinder: ${left / 60} minute${left === 60 ? '' : 's'} to open the vault.`, C.hull.x, C.hull.y, left === 60 ? 'lost' : 'bad');
+      if (S.time >= by && !(C.dig[4] && C.dig[4].w <= 0)) {
+        for (const p of [0, 1]) postMsg(p, 'The dunes have buried the Pathfinder again. The dig is lost.', C.hull.x, C.hull.y, 'lost');
+        scenLose('time');
+      }
+    },
+  },
 };
 
 /* ------------------------------------------------------------------ the map and the landing */
@@ -670,6 +755,132 @@ function scenUpkeep(C, k) {
     if (isMe(k)) sfx('alert');
   }
   if (C.hung[k] >= limit) { for (const p of scenCols()) postMsg(p, `${name}'s Command Base ran dry and shut down.`, L.x, L.y, 'lost'); scenLose('starved', k); }
+}
+
+/* ------------------------------------------------------------------ Pathfinder salvage: the dig (def.dig) */
+
+/**
+ * (setup, once everything has landed) The hull, C.hull: the middle of a 5 by 5 of open, level ground with nothing built
+ * within 4 tiles and no Trade Post or Uplink within 8, on the ground the Digger's base A stands on, as near the middle of the
+ * map as there is (its deposits cleared). Then the dig sites round it: a section SCEN_DIG.out tiles off it each way (the
+ * nearest open, walkable ground to there, on the hull's ground), and the vault on the hull itself. In S.scen.dig: [{ x, y, w }].
+ */
+function scenDigSites(C, A) {
+  const K = SCEN_DIG, zone = S.zone[tIdx(A.x, A.y)], cx = S.W >> 1, cy = S.H >> 1, marks = [...(S.posts || []), ...(S.uplinks || [])];
+  let h = null, bd = Infinity;
+  for (let j = 5; j < S.H - 5; j++) for (let i = 5; i < S.W - 5; i++) {
+    const d = dist2(i, j, cx, cy);
+    if (d >= bd || d > 400) continue;
+    const e = S.elev[tIdx(i, j)];
+    let ok = S.zone[tIdx(i, j)] === zone && !marks.some((q) => dist2(q.x, q.y, i, j) < 64);
+    for (let dj = -4; dj <= 4 && ok; dj++) for (let di = -4; di <= 4; di++) {
+      const t = tIdx(i + di, j + dj);
+      if (S.bAt[t] || (Math.abs(di) <= 2 && Math.abs(dj) <= 2 && (S.terrain[t] !== T_GROUND || S.ramp[t] || S.elev[t] !== e || S.road[t]))) { ok = false; break; }
+    }
+    if (ok) { bd = d; h = { x: i, y: j }; }
+  }
+  h = h || { x: cx, y: cy };
+  C.hull = h;
+  for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const t = tIdx(h.x + di, h.y + dj); if (S.res[t]) { S.res[t] = 0; S.amt[t] = 0; } }
+  C.dig = [];
+  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+    const at = hordeSpot(h.x + dx * K.out, h.y + dy * K.out, 3, zone, false) || { x: clamp(h.x + dx * K.out, 1, S.W - 2), y: clamp(h.y + dy * K.out, 1, S.H - 2) };
+    C.dig.push({ x: at.x, y: at.y, w: K.sec });
+  }
+  C.dig.push({ x: h.x, y: h.y, w: K.vault });
+}
+/** How many of the hull's four sections are dug out. */
+function scenDug() { const D = S.scen && S.scen.dig; let n = 0; if (D) for (let k = 0; k < 4 && k < D.length; k++) if (D[k].w <= 0) n++; return n; }
+/** Is dig site k open to dig: not yet dug, and (the vault) the four sections out? */
+function scenDigOpen(k) { const D = S.scen.dig; return !!D[k] && D[k].w > 0 && (k < 4 || scenDug() >= 4); }
+/** The next dig site to send Graders to (the open one nearest the hull's top, in order), or -1. */
+function scenDigNext() { const D = S.scen.dig || []; for (let k = 0; k < D.length; k++) if (scenDigOpen(k)) return k; return -1; }
+/** Is a rival robot (army, armed, out in the open) within SCEN_DIG.guard tiles of dig site s? */
+function scenDigFoe(s) {
+  const r2 = SCEN_DIG.guard * SCEN_DIG.guard;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && S.players[u.owner] && foes(u.owner, 0) && isArmy(u) && botArmed(u) && dist2(u.x, u.y, s.x + 0.5, s.y + 0.5) <= r2) return true;
+  return false;
+}
+/** The pair's Graders out in the open within SCEN_DIG.near tiles of dig site s (by id). */
+function scenDiggers(s) {
+  const r2 = SCEN_DIG.near * SCEN_DIG.near, out = [];
+  for (const u of S.bots) if (!u.dead && !u.inside && (u.owner === 0 || u.owner === 1) && BOTS[u.type].grader && dist2(u.x, u.y, s.x + 0.5, s.y + 0.5) <= r2) out.push(u);
+  return out.sort((a, b) => a.id - b.id);
+}
+
+/** (once a second) Every open dig site worked by the Graders beside it, unless the rival stands over it; a site dug pays out. */
+function scenDigTick(C) {
+  const K = SCEN_DIG, D = C.dig;
+  if (!D || !D.length) return;
+  for (let k = 0; k < D.length; k++) {
+    const s = D[k];
+    if (!scenDigOpen(k)) continue;
+    const us = scenDiggers(s);
+    if (!us.length) continue;
+    if (scenDigFoe(s)) { if (!s.stop) { s.stop = 1; for (const p of [0, 1]) postMsg(p, `The dig at ${K.names[k]} has stopped: the Salvager is on it.`, s.x, s.y, 'bad'); } continue; }
+    s.stop = 0;
+    let n = 0;
+    for (const u of us.slice(0, K.most)) n += BOTS[u.type].rate || 1;
+    s.w = Math.max(0, Math.round((s.w - n) * 100) / 100);
+    if (s.w > 0) continue;
+    // Dug out: its crates beside it, and its Graders on to the next site.
+    const goods = k < 4 ? mPick(K.crates, C.d) : K.vcrates, zone = S.zone[tIdx(s.x, s.y)];
+    const at = hordeSpot(s.x + 1, s.y, 2, zone, false) || { x: s.x, y: s.y };
+    addLoot(at.x, at.y, goods, true);
+    const name = K.names[k];
+    if (k < 4) for (const p of [0, 1]) postMsg(p, `${name[0].toUpperCase() + name.slice(1)} is dug out (${scenDug()} of 4): its crates lie beside it.${scenDug() >= 4 ? ' The vault is open to dig.' : ''}`, s.x, s.y, 'good');
+    else for (const p of [0, 1]) postMsg(p, 'The Pathfinder\'s vault is open. Core log, last entry: "Relays raised. Garden sown. Dormant until the colonists land."', s.x, s.y, 'good');
+    const next = scenDigNext();
+    if (next >= 0) for (const u of us) if (u.gPost) scenDigPost(u, D[next]);
+  }
+}
+
+/** Grader u parked by hand beside dig site s (orderGrader's { i, j }): on an open tile next to it, by its id. */
+function scenDigPost(u, s) {
+  const zone = S.zone[tIdx(s.x, s.y)], ring = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+  for (let k = 0; k < ring.length; k++) {
+    const [dx, dy] = ring[(u.id + k) % ring.length], i = s.x + dx, j = s.y + dy;
+    if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.bAt[tIdx(i, j)] || S.zone[tIdx(i, j)] !== zone) continue;
+    if (orderGrader(u.owner, [u.id], { i, j }).n) return true;
+  }
+  return !!orderGrader(u.owner, [u.id], { i: s.x, j: s.y }).n;
+}
+
+/**
+ * (ORDERS.scenDig) Seat p sends its Graders that aren't already at an open dig site to the next one (scenDigNext),
+ * parked beside it as by a right-click. '' or why not.
+ */
+function scenDigSend(p) {
+  const def = scenDef(), C = S.scen;
+  if (!def || !def.dig || !C.dig || !scenCols().includes(p)) return 'There is nothing to dig in this game.';
+  const k = scenDigNext();
+  if (k < 0) return 'The dig is done.';
+  const s = C.dig[k], r2 = (SCEN_DIG.near + 1) * (SCEN_DIG.near + 1);
+  const at = (u) => C.dig.some((d, q) => scenDigOpen(q) && u.gPost && dist2(u.gPost.i + 0.5, u.gPost.j + 0.5, d.x + 0.5, d.y + 0.5) <= r2);
+  const us = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].grader && !recycling(u) && !at(u)).sort((a, b) => a.id - b.id);
+  if (!us.length) return S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].grader) ? 'Your Graders are all at the dig already.' : 'You have no Graders: order them at a Bot Foundry.';
+  let n = 0;
+  for (const u of us) if (scenDigPost(u, s)) n++;
+  if (!n) return 'Your Graders can\'t find a way to the dig.';
+  postMsg(p, `${n} Grader${n === 1 ? '' : 's'} on the way to ${SCEN_DIG.names[k]}.`, s.x, s.y, 'info');
+  return '';
+}
+
+/** Every so often (SCEN_DIG.probe, by level) the Salvager sends a band at the hull, by its raids' rally orders (as scenProbe). */
+function scenDigProbe(C) {
+  const def = scenDef(), K = SCEN_DIG.probe, p = def.rival, P = S.players[p], R = P ? getE(P.lander) : null;
+  if (!R || P.out || !P.ai || P.passive || P.raid || S.time < K.from || S.time - (C.probeT ?? -1e9) < mPick(K.every, C.d)) return;
+  C.probeT = S.time;
+  C.probes = (C.probes || 0) + 1;
+  const w = scenToward(C.hull, R, 2), at = hordeSpot(w.x, w.y, 4, S.zone[tIdx(R.x, R.y)], false);
+  if (!at) return;
+  const size = mPick(K.size, C.d);
+  if (rallyAvailable(p, at.x, at.y, true) < size + K.keep) return;
+  const { sent, rally } = sendToRally(p, at.x, at.y, size, true);
+  if (!sent) return;
+  rally.raid = false;
+  P.raid = { id: rally.id, at: 0, until: S.time + RAID_TIME + 60 + 2 * dist(at.x, at.y, R.x, R.y) };
+  P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time;
 }
 
 /** S.scen, made as the game is (from newGame, before the landing): the scenario's own state, then its init. */
@@ -909,9 +1120,16 @@ function scenRaidBonus(t) {
   return d2 <= SCEN_SUPPLY.lane * SCEN_SUPPLY.lane && f > 0.15 ? SCEN_SUPPLY.raid : 0;
 }
 
-/** (canPlace) Why colony `owner` may not build `type` in this scenario ('' if it may): the Holdfast has no factory. */
-function scenBan(owner, type) {
+/**
+ * (canPlace) Why colony `owner` may not build `type` on tile (i, j) in this scenario ('' if it may): the Holdfast has no
+ * factory; and (Pathfinder salvage) nothing goes up on the hull or within SCEN_DIG.clear tiles of a dig site.
+ */
+function scenBan(owner, type, i, j) {
   const def = scenDef(), seat = def && def.seats[owner];
+  if (def && def.dig && S.scen.dig && Number.isInteger(i) && Number.isInteger(j)) {
+    const h = S.scen.hull, c = SCEN_DIG.clear;
+    if ((h && Math.abs(i - h.x) <= 2 && Math.abs(j - h.y) <= 2) || S.scen.dig.some((s) => Math.abs(i - s.x) <= c && Math.abs(j - s.y) <= c)) return 'That is the Pathfinder\'s dig: leave it clear for the Graders.';
+  }
   if (!seat || !seat.ban || !seat.ban.includes(type)) return '';
   return `${seat.name} has no factory: the army it landed with is all it gets. The reinforcements come from your partner.`;
 }
@@ -958,6 +1176,11 @@ function scenObjectiveHTML() {
     const air = C.ship.filter((x) => x.p === me || x.q === me);
     if (air.length) html += `<div class="obj-sub">In flight: ${air.map((x) => `${x.n} ${scenGoodName(x.g)} ${x.p === me ? 'out' : 'in'}, ${Math.max(0, Math.ceil(x.at - S.time))} s`).join(' · ')}</div>`;
   }
+  if (def.dig && C.dig && C.dig.length) {
+    const next = scenDigNext(), by = mPick(SCEN_DIG.by, C.d) * 60;
+    html += `<div class="obj-sub">The dig: ${C.dig.map((s, k) => `${k < 4 ? SCEN_DIG.names[k].replace('the ', '') : 'vault'} ${s.w <= 0 ? '✓' : scenDigOpen(k) ? `${Math.floor(100 - (100 * s.w) / (k < 4 ? SCEN_DIG.sec : SCEN_DIG.vault))}%${s.stop ? ' <span class="err">stopped</span>' : ''}` : 'shut'}`).join(' · ')}; buried in ${fmtClock(Math.max(0, by - S.time))}</div>`;
+    if (me >= 0 && next >= 0) html += `<div class="obj-sub"><span class="obj-btn" role="button" tabindex="0" data-scendig="1">Send Graders</span> to ${SCEN_DIG.names[next]}</div>`;
+  }
   if (def.reserve && C.res && me >= 0) html += `<div class="obj-sub">The shared reserve: ${Object.keys(C.res).map((k) => `<span class="obj-btn" role="button" tabindex="0" data-scenres="${k}">Call ${SCEN_RESERVE.n} ${BOTS[k].plural}</span> (${C.res[k]} left)`).join(' · ')}</div>`;
   if (now && now.hint) html += `<div class="obj-hint">${now.hint}</div>`;
   return html;
@@ -968,6 +1191,7 @@ function scenTopLine() {
   const def = scenDef(), C = S.scen;
   if (S.horde) return hordeTopLine();
   if (def.id === 'argos' && C.hung) { const need = scenNeed(def.shared), k = Math.max(0, scenSeat()), L = getE(S.players[k].lander); return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${L ? ` · Fuel ${Math.floor(L.stock.fuel || 0)} Crystal ${Math.floor(L.stock.crystal || 0)}` : ''}${C.hung[0] || C.hung[1] ? ' · hungry' : ''}`; }
+  if (def.dig && C.dig && C.dig.length) return `${fmtClock(Math.max(0, mPick(SCEN_DIG.by, C.d) * 60 - S.time))} to dig · sections ${scenDug()} of 4${scenDug() >= 4 ? ` · vault ${C.dig[4].w <= 0 ? 'open' : `${Math.floor(100 - (100 * C.dig[4].w) / SCEN_DIG.vault)}%`}` : ''}`;
   if (def.id !== 'supply') { const gs = scenGoals(); return `${def.name} · ${gs.filter((g) => g.done).length} of ${gs.length} goals`; }
   const F = getE(S.players[0].lander), need = scenNeed(def.shared);
   return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · hungry' : ''}`;
@@ -1002,6 +1226,7 @@ function showScenOver() {
   const who = C.who !== undefined && def.seats[C.who] ? def.seats[C.who].name : '';
   $('o-text').textContent = won
     ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held the Uplinks. You speak for Ithaca I.` : C.why === 'contact' ? `${def.name}: the transmission held. ${GUP_ANSWER}` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
+    : C.why === 'time' && def.dig ? `${def.name}: the dunes buried the Pathfinder again before its vault was open (${scenDug()} of 4 sections dug).`
     : C.why === 'starved' && def.id === 'argos' ? `${def.name}: ${who ? `${who}'s` : 'a'} Command Base ran dry of Fuel or Crystal and shut down.`
     : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes. It speaks for Ithaca I.` : C.why === 'contact' ? `${def.name}: the rival made contact first.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
   $('o-stats').innerHTML = gs.map((g) => `<span>${g.done ? '✓' : '✗'} ${g.seat < 0 ? '' : def.seats[g.seat].name + ': '}${g.text}</span><span>${g.need > 1 ? `${g.have}/${g.need}` : g.done ? 'Done' : '–'}</span>`).join('')
@@ -1010,7 +1235,7 @@ function showScenOver() {
   $('o-report').hidden = !$('o-report').innerHTML;
   $('o-keep').hidden = true;
   if (typeof syncRematch === 'function') syncRematch();
-  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran dry' : 'The front starved') : `${def.name} lost`, won ? 'win' : 'loss');
+  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran dry' : 'The front starved') : C.why === 'time' && def.dig ? 'The dig is buried' : `${def.name} lost`, won ? 'win' : 'loss');
 }
 
 /* ------------------------------------------------------------------ the lobby */
@@ -1054,4 +1279,13 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
   e.stopPropagation(); e.preventDefault();
   if (typeof sfx === 'function') sfx('click');
   act('scenSend', [el.dataset.scensend], (why) => { if (why && typeof toast === 'function') toast(why, 'info'); });
+}, true);
+
+// Send Graders to the dig on the Goal card (Pathfinder salvage).
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const el = e.target && e.target.closest && e.target.closest('[data-scendig]');
+  if (!el) return;
+  e.stopPropagation(); e.preventDefault();
+  if (typeof sfx === 'function') sfx('click');
+  act('scenDig', [], (why) => { if (why && typeof toast === 'function') toast(why, 'info'); });
 }, true);
