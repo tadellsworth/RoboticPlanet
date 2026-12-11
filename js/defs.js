@@ -132,6 +132,15 @@ const TRAFFIC_JAM = 6;
  * labels the `labels` worst spots.
  */
 const TDELAY = { fade: 128, advise: 20, every: 240, scan: 10, red: 8, labels: 4 };
+/*
+ * Routes weigh traffic (TROUTE, see trafficRoute in sim.js): road vehicles' routes (Workers, Haulers, trucks, Tankers:
+ * not the army) count an unlit junction as `crawl`/32 times its going dearer (the JUNCTION_SLOW crawl: 1/0.55 - 1), a
+ * lit one or an overpass not; and every `every` seconds each road tile's measured hold-ups (S.tdel's waits, oncoming
+ * and queues, not the crawl) become a congestion cost (S.tcg, 32nds of the tile's going): the share f of the time on it
+ * that is lost, as f / (1 - f), with f held to `cap`, under `min` and where fewer than `flow` bot-seconds pass
+ * left out, and half the old cost kept so routes don't swing back and forth.
+ */
+const TROUTE = { every: 45, crawl: 26, cap: 0.75, min: 0.06, flow: 3 };
 const LANE_OFFSET = 0.17;         // how far to the right of the centre line bots drive on two-way roads (drawing only)
 const STALK_GROW_TIME = 70;       // seconds for a planted stalk grove to mature
 const CROP_GROW_TIME = 45;        // seconds for a planted energy crop to ripen

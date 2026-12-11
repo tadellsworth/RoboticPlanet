@@ -7278,7 +7278,7 @@ function arcFx(x, y, x2, y2, color) { addFx('arc', x, y, { x2, y2, color: color 
 const SAVE_KEY = 'botfall.save.v1'; // the game's first name: kept so saves carry over
 const MAP_LAYERS = ['lava', 'ford', 'tidal', 'fault', 'tun', 'cave']; // optional per-tile layers some games have (null otherwise; tun: the Murmur's tunnels)
 /** Per-tile layers kept in a save as [tile, value, tile, value, ...] for the tiles that aren't 0 (most aren't): War scars' craters and ash. */
-const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank', 'planX', 'oweX', 'railPlanX', 'pipePlanX']; // (planX, oweX, railPlanX, pipePlanX: a second colony's plans on a tile, see PLAN_X; crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
+const SPARSE_LAYERS = ['crater', 'ash', 'crk', 'clr', 'soil', 'grove', 'grvF', 'grvO', 'wet', 'tform', 'shift', 'sbed', 'sbO', 'sbS', 'ewK', 'ewO', 'ewH', 'fld', 'caveIn', 'rsvBank', 'planX', 'oweX', 'railPlanX', 'pipePlanX', 'tcg']; // (tcg: what traffic adds to a road vehicle's route, see trafficRoute; (planX, oweX, railPlanX, pipePlanX: a second colony's plans on a tile, see PLAN_X; crk: a Sundering Ray's cracked roads and track, see sunderLand; clr: ground marked to clear, owner + 1, see clearWhy; then Terraforming stage 2, T2_LAYERS, and stage 3's Crystal Seedbeds, T3_LAYERS)
 function sparseOut(a) { const o = []; for (let t = 0; t < a.length; t++) if (a[t]) o.push(t, a[t]); return o; }
 function sparseIn(o, N) { const a = new Uint8Array(N); for (let k = 0; k + 1 < o.length; k += 2) a[o[k]] = o[k + 1]; return a; }
 const TYPED_FIELDS = {
@@ -7378,6 +7378,7 @@ function checkSave(o) {
   // What traffic costs (S.tdel: [tile part, ms, ...] for the parts that aren't 0; P.trf: four whole numbers; see trafficCost).
   if (o.tdel != null && !(Array.isArray(o.tdel) && o.tdel.length % 2 === 0 && o.tdel.length <= o.W * o.H * 8 && o.tdel.every((v, k) => Number.isInteger(v) && v >= 0 && (k % 2 ? v < 2 ** 32 : v < o.W * o.H * 4)))) bad();
   if (o.tdelSum != null && !Number.isInteger(o.tdelSum)) bad();
+  if (o.tcgSum != null && !(Number.isInteger(o.tcgSum) && o.tcgSum >= 0)) bad(); // (trafficRoute: S.tcg's sum, for hashState)
   if (Array.isArray(o.players) && o.players.some((P) => P && ((P.trf != null && !(Array.isArray(P.trf) && P.trf.length === 4 && P.trf.every((v) => Number.isInteger(v) && v >= 0))) || (P.tAdv != null && !Number.isFinite(P.tAdv))))) bad();
   if (o.sig != null && !(obj(o.sig) && Object.keys(o.sig).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && Number.isInteger(o.sig[k]) && o.sig[k] >= 0 && o.sig[k] < o.players.length))) bad();
   for (const k of ['sigVer', 'railHits']) if (o[k] != null && !(Number.isInteger(o[k]) && o[k] >= 0)) bad();
