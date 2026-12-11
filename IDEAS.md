@@ -137,50 +137,50 @@ What came of it:
   8/7/3, 6/9/3; v1 as v4 against the turtler, 5/6/1), so main's moves since changed nothing here;
   the jitter 1 games are new.
 
-  | Game | Warlord | v1 | v5 | v6 |
-  |---|---|---|---|---|
-  | turt LH 3 j0 | R | T | R | T |
-  | turt LH 5 j0 | d | d | T | T |
-  | turt LH 7 j0 | T | T | R | d |
-  | turt LH 9 j0 | T | R | R | R |
-  | turt LH 11 j0 | T | T | d | d |
-  | turt LH 13 j0 | T | T | T | T |
-  | turt Std 3 j0 | R | T | T | T |
-  | turt Std 5 j0 | T | R | T | T |
-  | turt Std 7 j0 | R | R | R | R |
-  | turt Std 9 j0 | T | T | d | T |
-  | turt Std 11 j0 | R | R | R | T |
-  | turt Std 13 j0 | T | R | R | R |
-  | seal LH 3 j0 | d | T | R | R |
-  | seal LH 7 j0 | T | T | T | T |
-  | seal LH 11 j0 | R | T | T | T |
-  | fort LH 3 j0 | R | T | R | R |
-  | fort LH 7 j0 | R | T | T | d |
-  | fort LH 11 j0 | R | d | d | R |
-  | turt LH 3 j1 | T | R | R | R |
-  | turt LH 5 j1 | d | d | d | d |
-  | turt LH 7 j1 | T | d | d | d |
-  | turt LH 9 j1 | T | T | d | T |
-  | turt LH 11 j1 | d | T | T | T |
-  | turt LH 13 j1 | T | T | T | T |
-  | turt Std 3 j1 | T | T | T | T |
-  | turt Std 5 j1 | T | R | R | R |
-  | turt Std 7 j1 | R | R | R | R |
-  | turt Std 9 j1 | d | T | T | T |
-  | turt Std 11 j1 | T | T | T | T |
-  | turt Std 13 j1 | d | T | T | T |
-  | seal LH 3 j1 | R | R | R | R |
-  | seal LH 7 j1 | d | d | R | R |
-  | seal LH 11 j1 | R | d | T | d |
-  | fort LH 3 j1 | R | R | R | R |
-  | fort LH 7 j1 | d | d | R | d |
-  | fort LH 11 j1 | R | d | d | d |
-  | **turtle** | 5/14/5, **7.5** | 8/13/3, **9.5** | 9/10/5, **11.5** | 6/14/4, **8** |
-  | **sealed** | 3/1/2, **4** | 1/3/2, **2** | 3/3/0, **3** | 3/2/1, **3.5** |
-  | **fortress** | 5/0/1, **5.5** | 1/2/3, **2.5** | 3/1/2, **4** | 3/0/3, **4.5** |
-  | **jitter 0** | 8/8/2, **9** | 5/11/2, **6** | 8/7/3, **9.5** | 6/9/3, **7.5** |
-  | **jitter 1** | 5/7/6, **8** | 5/7/6, **8** | 7/7/4, **9** | 6/7/5, **8.5** |
-  | **all (36/36/36/36)** | 13/15/8, **17** | 10/18/8, **14** | 15/14/7, **18.5** | 12/16/8, **16** |
+  | Game | Warlord | v1 | v5 | v6 | v7 |
+  |---|---|---|---|---|---|
+  | turt LH 3 j0 | R | T | R | T | R |
+  | turt LH 5 j0 | d | d | T | T | R |
+  | turt LH 7 j0 | T | T | R | d | T |
+  | turt LH 9 j0 | T | R | R | R | T |
+  | turt LH 11 j0 | T | T | d | d | d |
+  | turt LH 13 j0 | T | T | T | T | T |
+  | turt Std 3 j0 | R | T | T | T | d |
+  | turt Std 5 j0 | T | R | T | T | R |
+  | turt Std 7 j0 | R | R | R | R | R |
+  | turt Std 9 j0 | T | T | d | T | d |
+  | turt Std 11 j0 | R | R | R | T | d |
+  | turt Std 13 j0 | T | R | R | R | T |
+  | seal LH 3 j0 | d | T | R | R | R |
+  | seal LH 7 j0 | T | T | T | T | T |
+  | seal LH 11 j0 | R | T | T | T | R |
+  | fort LH 3 j0 | R | T | R | R | R |
+  | fort LH 7 j0 | R | T | T | d | R |
+  | fort LH 11 j0 | R | d | d | R | R |
+  | turt LH 3 j1 | T | R | R | R | d |
+  | turt LH 5 j1 | d | d | d | d | d |
+  | turt LH 7 j1 | T | d | d | d | T |
+  | turt LH 9 j1 | T | T | d | T | T |
+  | turt LH 11 j1 | d | T | T | T | T |
+  | turt LH 13 j1 | T | T | T | T | T |
+  | turt Std 3 j1 | T | T | T | T | T |
+  | turt Std 5 j1 | T | R | R | R | T |
+  | turt Std 7 j1 | R | R | R | R | R |
+  | turt Std 9 j1 | d | T | T | T | d |
+  | turt Std 11 j1 | T | T | T | T | T |
+  | turt Std 13 j1 | d | T | T | T | R |
+  | seal LH 3 j1 | R | R | R | R | R |
+  | seal LH 7 j1 | d | d | R | R | T |
+  | seal LH 11 j1 | R | d | T | d | R |
+  | fort LH 3 j1 | R | R | R | R | R |
+  | fort LH 7 j1 | d | d | R | d | d |
+  | fort LH 11 j1 | R | d | d | d | R |
+  | **turtle** | 5/14/5, **7.5** | 8/13/3, **9.5** | 9/10/5, **11.5** | 6/14/4, **8** | 6/11/7, **9.5** |
+  | **sealed** | 3/1/2, **4** | 1/3/2, **2** | 3/3/0, **3** | 3/2/1, **3.5** | 4/2/0, **4** |
+  | **fortress** | 5/0/1, **5.5** | 1/2/3, **2.5** | 3/1/2, **4** | 3/0/3, **4.5** | 5/0/1, **5.5** |
+  | **jitter 0** | 8/8/2, **9** | 5/11/2, **6** | 8/7/3, **9.5** | 6/9/3, **7.5** | 9/5/4, **11** |
+  | **jitter 1** | 5/7/6, **8** | 5/7/6, **8** | 7/7/4, **9** | 6/7/5, **8.5** | 6/8/4, **8** |
+  | **all (36/36/36/36/36)** | 13/15/8, **17** | 10/18/8, **14** | 15/14/7, **18.5** | 12/16/8, **16** | 15/13/8, **19** |
 
   The rule to ship: more wins than Warlord, not just more draws, and by more than noise (3 wins or more on 36 games).
   None does. v5 is best, 15/14/7 (**18.5**) against Warlord's 13/15/8 (**17**): two wins more, under the bar, all of
@@ -191,6 +191,16 @@ What came of it:
   Not shipped; no head-to-head run (none qualified).
 - **Open:** why faster thinking loses to the sealed line and the fortress (v1 there: 2/5/5 against Warlord's 8/1/3),
   perhaps more, smaller attacks spent on the guns; a v5 that thinks at 1 s (Mortar Pit routing alone) is the next try.
+- *v7 (Dec 12, the table's last column):* that try, v5 with Warlord's think of 1 s (the Mortar Pit routing alone, on the
+  same main, the same 36 games and bench tools; Warlord's results reused, as main's sim had not changed). 15/13/8,
+  **19**: the best score yet, but two wins over Warlord's 13 with the same 8 draws, under the 3-win bar, so not shipped
+  and no head-to-head run. Thinking at 1 s gave back what v5 lost against the walled-in opponents (sealed 4/2/0,
+  fortress 5/0/1, Warlord's own 5/0/1 there; 9 wins to Warlord's 8 on the two), but kept little of v5's gain against the
+  turtler (6/11/7 against Warlord's 5/14/5 and v5's 9/10/5: fewer losses, more draws). By jitter 9/5/4 (**11**) and
+  6/8/4 (**8**) against Warlord's 9 and 8. 25 of its 36 games ended as Warlord's (10 of them to the same minute: no
+  Mortar Pit on those marches), so the routing moves about one game in three and nets two wins (four games to wins,
+  two wins to draws). It is the right direction and nearly free, but at this bench's size not a clear step; a bigger
+  set (more seeds, a third jitter) would be needed before calling Overlord harder than Warlord.
 
 ## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
 
