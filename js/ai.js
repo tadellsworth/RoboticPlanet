@@ -6022,6 +6022,130 @@ function aiTraffic(p, me) {
 }
 
 /**
+ * The rival's one-way roads (Dec 11 2026, the traffic job's open end): what a player does with the road panel's "Make
+ * one-way pair" or the Paths tool's arrows, sent as the player's own roadDir orders (applyOrder). Two kinds, where
+ * their oncoming loss (tdelRate part 3, summed over the tiles turned) is AI_ONEWAY.min s a minute or more, the worst
+ * first:
+ * - a pair: a two-way straight stretch of its own (roadStretch) with another of its own running beside it 2 to 4 tiles
+ *   off (roadPairOf), the two joined at both ends within AI_ONEWAY.join road tiles (aiOneWayLoop), one way each (east
+ *   or south on the stretch, back on its pair);
+ * - a ring: its own two-way road all the way round a Depot, Bot Foundry or Command Base (aiOneWayRing: a closed loop
+ *   AI_ONEWAY.ring tiles long at most), one way round, clockwise.
+ * Either is a loop, so going round is short and nothing fronting it is cut off (robots may still drive the wrong way, at
+ * ONEWAY_WRONG speed). At most one every AI_ONEWAY.every s, from AI_ONEWAY.from, gated like aiTraffic (Alloy piling up,
+ * its Bot Foundry not waiting for it: a colony at ease), though the order itself costs nothing. It never turns one back
+ * and never takes up a road. Medium and up. Returns what it set ({ tiles, dirs, kind, save }), or null.
+ */
+const AI_ONEWAY = { every: 60, from: 480, min: 6, join: 8, len: 3, ring: 24, box: 6 };
+function aiOneWay(p, me) {
+  const P = S.players[p];
+  if (!diffAtLeast('medium') || !S.tdel || S.time < AI_ONEWAY.from || S.time - (P.owT ?? -999) < AI_ONEWAY.every) return null;
+  P.owT = S.time;
+  if ((playerGoods(p).alloy || 0) < AI_TRAFFIC.pile || me.some((b) => b.built && b.type === 'foundry' && /^Waiting for Alloy/.test(b.status || ''))) return null;
+  const best = aiOneWayBest(p, me);
+  if (!best) return null;
+  best.tiles.forEach((u, k) => applyOrder(p, 'roadDir', [u % S.W, (u / S.W) | 0, best.dirs[k]]));
+  return best;
+}
+/** Colony p's best one-way pair or ring (see aiOneWay): { tiles, dirs, kind, save }, or null. */
+function aiOneWayBest(p, me) {
+  const N = S.W * S.H, seen = new Uint8Array(N);
+  let best = null;
+  for (let t = 0; t < N; t++) {
+    if (seen[t] || S.road[t] !== 1 || !S.tdel[t * 4 + 3] || wayOwner(t) !== p) continue;
+    const st = roadStretch(t, p);
+    for (const u of st.tiles) seen[u] = 1;
+    if (st.axis < 0 || st.tiles.length < AI_ONEWAY.len || st.tiles.some((u) => S.road[u] !== 1)) continue;
+    const pr = roadPairOf(st, p);
+    if (!pr) continue;
+    const sb = roadStretch(pr[0], p); // (the pair must be one stretch: its tiles are all of it)
+    if (sb.axis !== st.axis || sb.tiles.some((u) => S.road[u] !== 1) || !pr.every((u) => sb.tiles.includes(u))) continue;
+    const save = st.tiles.reduce((a, u) => a + tdelRate(u, 3), 0) + sb.tiles.reduce((a, u) => a + tdelRate(u, 3), 0);
+    if (save < AI_ONEWAY.min || (best && save <= best.save) || !aiOneWayLoop(st, sb)) continue;
+    const d = st.axis ? 3 : 2; // (ROAD_DIRS: 2 east, 3 south, 4 west, 5 north)
+    best = { tiles: st.tiles.concat(sb.tiles), dirs: st.tiles.map(() => d).concat(sb.tiles.map(() => d + 2)), kind: 'pair', save };
+  }
+  const done = new Set();
+  for (const b of me) {
+    if (!b.built || !(b.type === 'depot' || b.type === 'foundry' || b.type === 'lander')) continue;
+    const ring = aiOneWayRing(p, b.x, b.y);
+    if (!ring || done.has(ring.tiles[0])) continue;
+    done.add(ring.tiles[0]);
+    const save = ring.tiles.reduce((a, u) => a + tdelRate(u, 3), 0);
+    if (save >= AI_ONEWAY.min && (!best || save > best.save)) best = { tiles: ring.tiles, dirs: ring.dirs, kind: 'ring', save };
+  }
+  return best;
+}
+/**
+ * A ring of colony p's two-way road round tile (x, y): the ground round it (4-way, up to AI_ONEWAY.box tiles off) shut
+ * in by road, and that road a single closed loop (spurs off it left out) of at most AI_ONEWAY.ring tiles, all p's and
+ * two-way. Its tiles in order clockwise, with the direction each points (to the next), smallest tile first; or null.
+ */
+function aiOneWayRing(p, x, y) {
+  const W = S.W, B = AI_ONEWAY.box, start = tIdx(x, y);
+  if (S.road[start]) return null;
+  const inside = new Set([start]), q = [start];
+  for (let k = 0; k < q.length; k++) {
+    const u = q[k], i = u % W, j = (u / W) | 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, c = j + dj;
+      if (!inMap(a, c) || Math.abs(a - x) > B || Math.abs(c - y) > B) return null; // (open ground: no ring)
+      const v = tIdx(a, c);
+      if (S.road[v] || inside.has(v)) continue;
+      inside.add(v); q.push(v);
+    }
+  }
+  // The road round it (diagonals too, for the corners), spurs pruned: what is left must be one loop.
+  const ring = new Set();
+  for (const u of inside) {
+    const i = u % W, j = (u / W) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)]) ring.add(tIdx(i + di, j + dj));
+  }
+  const nb = (u) => { const i = u % W, j = (u / W) | 0, o = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj) && ring.has(tIdx(i + di, j + dj))) o.push(tIdx(i + di, j + dj)); return o; };
+  for (let cut = true; cut;) { cut = false; for (const u of ring) if (nb(u).length < 2) { ring.delete(u); cut = true; } }
+  if (ring.size < 4 || ring.size > AI_ONEWAY.ring) return null;
+  for (const u of ring) if (nb(u).length !== 2 || S.road[u] !== 1 || wayOwner(u) !== p) return null;
+  const first = Math.min(...ring), tiles = [first];
+  for (let prev = -1, u = first; ;) { const nx = nb(u).find((v) => v !== prev); if (nx === first) break; prev = u; u = nx; tiles.push(u); if (tiles.length > ring.size) return null; }
+  if (tiles.length !== ring.size) return null;
+  // Clockwise on the map (y down): the shoelace sum positive.
+  let area = 0;
+  for (let k = 0; k < tiles.length; k++) { const a = tiles[k], c = tiles[(k + 1) % tiles.length]; area += (a % W) * ((c / W) | 0) - (c % W) * ((a / W) | 0); }
+  if (area < 0) tiles.splice(1, tiles.length - 1, ...tiles.slice(1).reverse());
+  const dirs = tiles.map((u, k) => { const v = tiles[(k + 1) % tiles.length], d = v - u; return d === 1 ? 2 : d === W ? 3 : d === -1 ? 4 : 5; });
+  return { tiles, dirs };
+}
+/** Are stretches a and b (same axis, side by side) joined at both ends by road within AI_ONEWAY.join tiles, other than along themselves? */
+function aiOneWayLoop(a, b) {
+  const W = S.W, dx = a.axis ? 0 : 1, dy = a.axis ? 1 : 0, skip = new Set(a.tiles.concat(b.tiles));
+  const beyond = (tiles, end) => {
+    const t = end ? tiles[tiles.length - 1] : tiles[0], i = (t % W) + (end ? dx : -dx), j = ((t / W) | 0) + (end ? dy : -dy);
+    return inMap(i, j) && S.road[tIdx(i, j)] ? tIdx(i, j) : -1;
+  };
+  for (const end of [0, 1]) {
+    const from = beyond(a.tiles, end), to = beyond(b.tiles, end);
+    if (from < 0 || to < 0) return false;
+    // (a short breadth-first walk along road tiles, the two stretches left out)
+    const dist = new Map([[from, 0]]), q = [from];
+    let found = from === to;
+    for (let k = 0; k < q.length && !found; k++) {
+      const u = q[k], du = dist.get(u);
+      if (du >= AI_ONEWAY.join) continue;
+      const i = u % W, j = (u / W) | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!inMap(i + di, j + dj)) continue;
+        const v = tIdx(i + di, j + dj);
+        if (dist.has(v) || skip.has(v) || !S.road[v]) continue;
+        if (v === to) { found = true; break; }
+        dist.set(v, du + 1); q.push(v);
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+/**
  * Sites the colony's robots won't go near (shunned: an enemy gun covers it, or enemy warbots stand by it): a gatherer's
  * (a Mine, a Crystal Tap, a Harvester, a Quarry), a Depot's or an Outpost's site earns its place only by what comes in.
  * Each is watched (P.hotSite, by id: when something last came in, `t`, and how often it was seen unsafe since): one
@@ -6081,6 +6205,7 @@ function aiRoads(p, me) {
   const P = S.players[p];
   aiRoadCrew(p);
   aiTraffic(p, me);
+  aiOneWay(p, me);
   aiFarSweep(p, me);
   let budget = roadTilesAffordable(p), done = 0;
   if (P.rampNo) for (const id in P.rampNo) if (P.rampNo[id] <= S.time) delete P.rampNo[id];
