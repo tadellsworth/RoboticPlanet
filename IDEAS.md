@@ -732,6 +732,30 @@ What came of it:
   packed tight round the Base, so room for it is the question. Short of that, the junction lights (`aiTraffic`) already
   take the worst of the jam.
 
+**Dec 11 2026, routes that weigh traffic, retried (Traffic 4; built, benched, not shipped; branch `experiments/traffic-route`):**
+the Dec 9 attempt (no payoff in AI games) rebuilt on main after the rival's lights (`aiTraffic`). Road vehicles' routes
+(`routeOpts` sets `opts.traffic` for all but the army, the Murmur, aircraft, ships and trains) cost an unlit junction
+`TROUTE.crawl`/32 of its going more (the `JUNCTION_SLOW` crawl; lit or an overpass nothing), and every `TROUTE.every`
+(45) s `trafficRoute` turns each road tile's measured hold-ups (`S.tdel` less the crawl, over the flow `S.heat`) into a
+congestion cost `S.tcg` (f / (1 − f) of its going, f held to 0.75, under 0.06 or thin traffic left out, half the old cost
+kept and rounded down so a cleared road fades to 0). A sparse save layer, its sum in `hashState` and `checkSave`.
+`tools/traffic-route-test.js` (on the branch) shows a Hauler taking a free parallel road once the trunk's jam is measured,
+back on the trunk two refreshes after it clears, round eleven unlit crossings but not lit ones, the army not weighing it.
+Cost: path time 0.40 → 0.42 ms a tick (a 30-minute Warlord Long haul game, 27k → 32k searches as the game diverges;
+less per search), a 45 s table pass. Bench, the 18 games against main (the same runs as the one-way table above):
+
+| | R / T / d | score | rival road time lost to 30 min (18 games) | quick set (8 games, 30 min) |
+|---|---|---|---|---|
+| main | 8 / 8 / 2 | 9 | 29.2% | 29.3% |
+| routes weigh traffic | 7 / 7 / 4 | 9 | 29.0% | 28.7% |
+
+Single games swing both ways (sealed LH 3 draw → won at 13.7, fortress LH 3 and 7 won → lost and drawn; turtler LH 11
+and 9 lost → drawn, Std 3 won → drawn), the traffic hardly moves: two draws more with no win more, so by the score
+rule not shipped. Why it doesn't pay: rival roads are spurs off a trunk round the Base with no second way to take (the
+one-way finding above), so a detour is seldom there, and a longer way round isn't counted as time lost by the measure
+either way. Open: it is a player-side tool more than a rival one (a player who lays a bypass gets it used); worth a look
+again with a player-facing measure, or once the rival lays parallel roads.
+
 ## A forward base planted by rail, Dec 9 2026 (built; open questions)
 
 Shipped: Haulers based at Depots and Rail Stations (Keep N Haulers here, 0 to 4), Haulers riding the Troop Car (two seats,
