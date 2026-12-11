@@ -759,7 +759,7 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   `grabWorkers` (2) idle Workers beside it (`orderSquad` 'worker'; again if none got there after 150 s). No warbots go: not while it has fewer
   than `grabArmy` of its attack threshold in its army (in a war), fewer than `AI_ENOUGH` + 2 Workers, a site slot or the Outpost's cost; one at
   a time, a site not built in `grabGive` s is called off and the next waits `grabGap` s. AI-vs-AI on Medium, Normal (12 seeds of each map):
-  see IDEAS.md for how often derelicts are taken, before and after.
+  IDEAS.md's git history has how often derelicts are taken, before and after.
 - **State, saves and lockstep.** Orders: `tow`, `squad`, `gunships`, `craftHome` (and `command`, `yard`). `S.space` is saved with the game and
   checked by `checkSave` (`spaceCheckSave`); a space map saved before it gets its asteroids and derelicts on load. `hashState` takes in the
   rocks, the modules, every craft's flight and job and every Point-Defence Turret's aim, only where `S.space` exists, so a planet map's hash is
@@ -2652,7 +2652,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   its Command Base to its far working cluster (a Depot or Outpost 24 tiles out or more with three working buildings round
   it, no Rail Station there), straight or with bends, once it holds the line's goods and 30 Alloy and 15 Chips besides
   (rare: it spends them as it makes them), then a Generator by each end and two pods; the other doctrines build none
-  (IDEAS.md has the measurements). The mission **Phase 2** (Industry and
+  (the measurements are in IDEAS.md's git history). The mission **Phase 2** (Industry and
   Trade: its last goal a hub) and the colony goal *Phase 2* teach it.
 - **Mass Drivers** (every map but the Hollow; `BDEFS.mdriver`, `BDEFS.catcher`, `MASSDRIVER`; the owner's look A, "Coil
   Ramp"; automatic, 50 tiles and 16-good canisters since Nov 26 2026; Driver to Driver both ways, Driver to Catcher one
@@ -3044,7 +3044,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     loads (up to one more than it starts with, and one more for each loop). Lines are laid across its roads, not along
     them (`ROUTE_ROAD_RAIL`, Route to's weight for a road tile under track, for the player's Route to too). Its robots and convoys keep off the track but at crossings like everyone's
     (`RAIL_SIG.walk`). Lost, it tries again after `AI_RAIL.retry` s. In the 27-game set the rival never had a far
-    cluster with Alloy to spare before the war was decided, so no line was built there (see IDEAS.md).
+    cluster with Alloy to spare before the war was decided, so no line was built there (measured: IDEAS.md's git history).
     On a **Long haul** shape (`haulRich`: Long haul, Long Haul 2v2; the owner, Nov 29 2026) it plans for one instead
     (`AI_RAIL_HAUL`, `aiRailHaul`, `aiRailSaving`): a far cluster counts from `far` (13) tiles (in a straight line) with `works` (3) working
     buildings, and the route must be `track` (14) tiles or more. It doesn't wait for goods to pile up in storage (in a war
@@ -4561,7 +4561,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   only: Standard 11, Settler, ran out the clock at 20 warbots to 3 (an earlier try that marched every garrison on the nearest fort,
   guns and all, lost all 14). From `AI_THIN.easy` (30 minutes) an Easy rival widens its chain as the others do from the
   start (`AI_THIN`: a Mine, Smelter, Chip Fab, Tap or Harvester where it runs thin): on Standard 7, two Settlers ran one
-  Smelter each for 75 minutes, Ore piling up, armies of 5 to 18 that never pulled apart. Measured in IDEAS; `tools/ai-persistence-test.js` check 9. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
+  Smelter each for 75 minutes, Ore piling up, armies of 5 to 18 that never pulled apart. Measured in IDEAS.md's git history; `tools/ai-persistence-test.js` check 9. The home guard (`P.homeGuard`, through `keepAt` and `homeGuarded`): while four or
   more enemy warbots stand within 12 tiles of its base, or the base was hit in the last half minute (`P.homeCall`),
   about a third of its army (2 to 8) stays in its Command Base and up to 3 in each Keep, out of every attack, raid and
   march, the rear's too, and new and idle warbots go there first (`goGarrison`); otherwise 2, and the usual one when no
@@ -4811,7 +4811,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   brings Fuel (`aiTrade`); short for `trade` (120) s, it docks a Terminal first. Before, it bought Fuel only with no
   Fuel source at all (`P.fuelDry`). (Long haul seed 11 from its 35-minute save, the other side passive: robots flat 18.8 → 3.2 on
   average, Fuel Stations dry 77% → 15% of the time; in its war it still ran dry, its Terminal's convoys and best farm lost:
-  IDEAS.md, *Surrender later, and Fuel for a squeezed rival*.)
+  IDEAS.md's git history, *Surrender later, and Fuel for a squeezed rival*.)
   **Fuel crews first** (`crewFirst`, `fuelCrew` in `js/sim.js`): while it's short, a Fuel Station of its charges the crews
   of its Fuel makers (a Bio Farm's Agribot, an Oil Pump's or a Refinery's worker, out to charge or at work) first: the
   other robots inside get nothing while one charges there (`b.chCrew`, counted by `countCharging`). The player's Fuel
@@ -4824,7 +4824,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **A deadly road** (Pioneer and up: `AI_TRADE_LOSS`, `b.lostN` and `b.aiDown` in `hashState`): a Terminal that loses two
   convoys within ten minutes (`convoyLost` counts them) stands its route down for ten (`aiTrade`). (Long haul seed 11,
   Warlord, squeezed, against a foe working 1.6 times as fast: robots flat after 25 minutes 14.8 → 1.6 on average, Fuel
-  Stations dry 62% → 4% of the time, captured at 59.9 minutes → it captured its foe at 47.3: IDEAS.md, *Fuel for a
+  Stations dry 62% → 4% of the time, captured at 59.9 minutes → it captured its foe at 47.3: IDEAS.md's git history, *Fuel for a
   squeezed rival, step 2*.)
 - **The rival's opening** (Medium, Normal and Hard, a mission's rival too: `AI_OPEN_FIRST`, `P.opened` in `js/ai.js`):
   its Bot Foundry goes up straight after its first Fuel Station (it lands with what the Foundry costs), and the rest of
@@ -4845,7 +4845,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   minutes on Normal); Hold the Line's Herald hits a colony that only follows the hints a minute or two sooner on Easy
   and Normal (about 8½ and 7½ minutes in). Easy rivals are as they were. Convoy, played the same way, was won on Hard at
   about 9 to 12 minutes, so its Hard clock went from 40 minutes to 13; with the Grove Planter in its kit since, Hard was
-  won in only 2 of 7 such runs, so its Hard rival is Medium, as on Normal: 4 of 4 won, at 9 to 11 minutes (see IDEAS). On Warlord it keeps that Medium rival with 16 minutes on the clock (its own five-long values, the balance audit of Nov 22 2026: with a Normal rival and 13 minutes none of three runs was won; now 4 of 5, at 11 to 13½ minutes). No mission's rival is across the water, so none makes beach landings (`aiBeach`) yet;
+  won in only 2 of 7 such runs, so its Hard rival is Medium, as on Normal: 4 of 4 won, at 9 to 11 minutes (measured: IDEAS.md's git history). On Warlord it keeps that Medium rival with 16 minutes on the clock (its own five-long values, the balance audit of Nov 22 2026: with a Normal rival and 13 minutes none of three runs was won; now 4 of 5, at 11 to 13½ minutes). No mission's rival is across the water, so none makes beach landings (`aiBeach`) yet;
   Harbour's briefing tells of them.
 - **The story** (LORE.md is canon; text and presentation only, nothing in it changes a rule). **Callsigns**
   (`CALLSIGNS`, `callsign(p, colour)`): players are named COBALT (player 0, blue), VERMILION (red), VIRIDIAN (green) and
@@ -6302,7 +6302,7 @@ pause menu's line under the button says so, as does the new-game Rules' Always n
   the pixel); where the night sky's light is the Ring's alone it is folded into the ground's grade (`natSkyFlat`, read
   by `todGradeGround`: its colour at the screen's middle, a shade or two off at the screen's corners); and the land
   beyond the map is kept between frames (`NAT_OFF`, see **The planet view**). Median frame on Auto (headless, software
-  drawing): day 29 → 19 ms, evening 77 → 54, night 52 → 29; the whole day and four more cases in IDEAS.md ("A lighter
+  drawing): day 29 → 19 ms, evening 77 → 54, night 52 → 29; the whole day and four more cases in IDEAS.md's git history ("A lighter
   dusk on slow devices").
 Ground light follows each structure’s footprint. Mass Drivers and Catchers have local status lights, and the checked megastructures and newer ground units have lights attached to their own art. Express gantries light their two lanes independently.
 
