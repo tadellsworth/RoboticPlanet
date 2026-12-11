@@ -4970,9 +4970,9 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   1. **Supply line.** One holds a far front with no mines; the other runs home and keeps it stocked by rail, trucks or
      Airships. The rival raids the line on purpose; the front falls if it starves. *(Built Dec 11 2026: see README,
      Co-op scenarios. Open: real two-player tuning; the front's ration (1 Ammo, 1 Fuel every 20 s) and the starve
-     limit were set from headless runs only. Headless, Colonist, with a road and the Depot's supply orders the front held
-     22 minutes; the Salvager raided the line three times and never pressed the front itself: a stronger rival push may
-     be wanted.)*
+     limit were set from headless runs only. The rival was too tame (seed 4417 starved it of Fiber); since Dec 11 night it's seed 11 and it
+     sends bands at the line and the front (`scenProbe`): headless, the idle pair lost the forward Depot at minute 7 and
+     starved at 19. Still untested by two people.)*
   2. **Two fronts.** Two rivals attack from opposite sides on a timer; each player holds a side; one shared reserve.
   3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
      other keeps it alive; maybe a forced move of it late on.
@@ -4991,7 +4991,8 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
       army, and must build and arrive in time. *(Built Dec 11 2026, with Horde's waves. Waves 0.7 times Horde's, Harrows 0.4
       as tough. Headless, Colonist: untended, the Holdfast falls at wave 5 or 6 (about 17 minutes); with eight relief
       warbots there by minute 6 it holds through wave 8, the shared goal. Open: two-player tuning; relief warbots walk
-      sixty tiles home to recharge (an ally's Fuel Station doesn't charge them: should it, here?); whether the Relief
+      sixty tiles home for Ammo (they charge at the Holdfast's Fuel Station now, co-op scenarios only: should an
+      ally's garrison reload them too?); whether the Relief
       should get the Troop Carrier or a rail line north as its head start.)*
   The framework (Dec 11 2026, `js/scenarios.js`): a scenario picker in the lobby, the scenario's own map, seats and head
   starts, two goals each and one shared, win and loss for both. Still open for the other eight: a won solo mission

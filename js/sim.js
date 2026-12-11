@@ -11788,7 +11788,7 @@ function warbotAct(u, dt) {
   if (t.type === 'topup') {
     // Out of the Command Base to recharge beside an Outpost or Fuel Station, then back on guard.
     const c = getE(t.bld);
-    if (!c || c.dead || c.owner !== u.owner || !c.built) { u.task = null; return; }
+    if (!c || c.dead || !chargeOwnerOk(u, c) || !c.built) { u.task = null; return; }
     if (dist2(u.x, u.y, c.x + 0.5, c.y + 0.5) <= 2.2) {
       u.path = null;
       u.bat = Math.min(100, (u.bat ?? 0) + 8 * dt);
@@ -12597,12 +12597,18 @@ function cleanRallies() {
   S.rallies = S.rallies.filter((r) => used.has(r.id) || (r.grp && agById(r.grp))); // (an Army Group's flag stays while the group does)
 }
 
-/** Nearest own building where a warbot can top up its battery (garrisons and chargers), or reload. */
+/**
+ * Can army robot u top up its battery beside building b: its own colony's, or (a co-op scenario only, js/scenarios.js) an
+ * ally's Fuel Station, which charges a partner's warbots standing by it as it would its own (garrisons stay each colony's).
+ */
+function chargeOwnerOk(u, b) { return b.owner === u.owner || !!(S.scen && b.owner >= 0 && allies(b.owner, u.owner) && BDEFS[b.type].charger && !BDEFS[b.type].mil); }
+
+/** Nearest own building where a warbot can top up its battery (garrisons and chargers), or reload; in a co-op scenario an ally's Fuel Station too (chargeOwnerOk). */
 function rechargePoint(u, needAmmo) {
   let best = null, bd = Infinity;
   const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
   for (const b of S.buildings) {
-    if (b.dead || b.owner !== u.owner || !b.built) continue;
+    if (b.dead || !chargeOwnerOk(u, b) || !b.built) continue;
     const def = BDEFS[b.type];
     if (!def.mil && !def.charger) continue;
     if (needAmmo && !(def.mil && (b.stock.ammo || 0) > 0)) continue;
@@ -28156,7 +28162,7 @@ function hashState() {
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
-  if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
+  if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   return h >>> 0;
 }

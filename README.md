@@ -6792,10 +6792,13 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   players as goals are met, wins when every goal is met (`S.winner` 0, `S.endHow` `'scen'`) and loses when a seat's
   Command Base is out or down (`scenLose`: the rival, or the Murmur, wins). An end some other way (the rival's base
   taken, the Maw destroyed, the Holdfast battered down) is settled by `scenSettle`. In `hashState` and `checkSave`.
+- **Allies charge** (co-op scenarios only, `chargeOwnerOk`): an army robot tops up its battery beside an ally's Fuel
+  Station as beside its own (`rechargePoint`, the `topup` task); garrisons, Ammo and the Command Base stay each colony's.
+  Teams and Versus are unchanged.
 - **Interface**: the Goal card (`scenObjectiveHTML`: together, yours, your partner's, the next hint), the top bar
   (`scenTopLine`), the tutorial light (`scenCoach` from `missionCoach`, through `coachTarget`), the briefing
   (`scenBriefing`, `scenLog`) and the end screen (`showScenOver`). Horde's records and achievements are not kept.
-- **Supply line** (`SCEN_SUPPLY`): Long haul, Medium, seed 4417, three places: **The Front** (place 0) two fifths of the
+- **Supply line** (`SCEN_SUPPLY`): Long haul, Medium, seed 11 (4417 left its rival short of Fiber, an army of five), three places: **The Front** (place 0) two fifths of the
   way up, nothing to mine within 12 tiles, 6 more warbots and 2 Bulwarks, 2 Minigun Nests and some stock; **Home**
   (place 1) at the south end with a Rail Station, Ammo and Fuel, and the railhead: an Outpost of Home's 10 tiles toward
   home from the front, the forward Depot in its land; the rival (place 2, a Salvager) at the nearer north landing site.
@@ -6803,14 +6806,17 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   tiles (`scenDraw`, counted in `S.scen.sent`); every 20 s it eats a ration (1 Ammo, 1 Fuel: `scenRation`), and short
   of one its hunger grows; `starve` s of hunger (240 to 120 by level) and it falls (`why: 'starved'`). The rival's raids
   go for Home (`scenRaidFoe` in `aiRaid`) and score road and track within 6 tiles of the line from home to the front 8
-  more (`scenRaidBonus`). Goals: Front, guns up (4/5/6) and rival robots destroyed (15/25/35); Home, goods sent
+  more (`scenRaidBonus`); and from 5 minutes, every 420 to 180 s by level, `scenProbe` sends a band of 3 to 7 of its own
+  warbots (keeping 2 home; none if it can't spare them) with `sendToRally`, as its raids go, in turn at Home's storage
+  nearest the front and at the front, kept as `P.raid` so `aiRaid` calls it home. Headless (Colonist, a road and the
+  Depot's supply orders, both seats otherwise idle): the forward Depot was wrecked at minute 7 and the front starved at 19. Goals: Front, guns up (4/5/6) and rival robots destroyed (15/25/35); Home, goods sent
   (150/250/350) and a Freight Train, Road Train or Airship; together, hold for 18/22/26 minutes.
 - **Relief column** (`SCEN_RELIEF`): Long haul, Medium, seed 5521, Colony mode with the Murmur on: **The Holdfast**
   (place 0) three tenths of the way down with 12 warbots, 2 Bulwarks, 2 Skirmishers, 2 Pulse Turrets, 2 Minigun Nests
   and stock, and no factory (`ban`: Bot Foundry, Barracks, Airfield, refused by `canPlace` through `scenBan`); **The
   Relief** (place 1) at the south end with a Bot Foundry and Alloy and Chips. Horde's waves (`S.horde`, made by
   `init`: `p` 0, Endless so they never end the game themselves, the Maw where the north colony would have landed, the
-  first wave at 150 s, each wave 0.7 times Horde's and its Harrows 0.4 times as tough: `mul`, `hmul`) come at the
+  first wave at 150 s; a Fuel Station that charges the Relief's warbots too; each wave 0.7 times Horde's and its Harrows 0.4 times as tough: `mul`, `hmul`) come at the
   Holdfast only; untended it falls to the first boss wave or the next (headless runs, Colonist). Goals: Holdfast, guns up (5/6/7) and army standing at the end
   (6/5/4, `hold`); Relief, warbots built (8/10/12) and armed warbots within 10 tiles of the Holdfast (6/8/10);
   together, hold out through wave 7/8/9.

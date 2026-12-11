@@ -7316,7 +7316,7 @@ function checkSave(o) {
   if (o.scen != null) {
     const C = o.scen, num = (v) => Number.isFinite(v);
     if (!obj(C) || typeof SCENARIOS === 'undefined' || !ownKey(SCENARIOS, C.id) || !Number.isInteger(C.d) || C.d < 0 || C.d > 9) bad();
-    for (const k of ['hunger', 'sent', 'up', 'foeLost0', 'warned']) if (C[k] != null && !num(C[k])) bad();
+    for (const k of ['hunger', 'sent', 'up', 'foeLost0', 'warned', 'probeT', 'probes']) if (C[k] != null && !num(C[k])) bad();
     if (!obj(C.got) || !Object.keys(C.got).every((k) => /^[a-z0-9]{1,12}$/.test(k) && C.got[k] === 1)) bad();
     if (C.result != null && !['won', 'lost'].includes(C.result)) bad();
     if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw'].includes(C.why)) bad();

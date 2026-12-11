@@ -30,10 +30,14 @@ const SCEN_ORDER = ['supply', 'relief'];
  * hunger (by level) and the front falls. A ration eaten takes `ration.every` s of hunger off again. No Ore, Crystal or
  * oil within `dry` tiles of the front; the railhead (Home's Outpost and the forward Depot) is `railhead` tiles from it,
  * toward home. The rival's raids score road and track within `lane` tiles of the line from home to the front `raid` more.
+ * And from `probe.from` s, every `probe.every` s (by level) the rival sends a band of `probe.size` of its own warbots
+ * (keeping `keep` at home), by the same rally orders its raids use (scenProbe): in turn at Home's storage by the front
+ * (the supply line) and at the front itself, a few tiles out toward its own base.
  */
 const SCEN_SUPPLY = {
   reach: 13, every: 5, chunk: 8, want: { ammo: 40, fuel: 30, cement: 30, alloy: 16, crystal: 16, chip: 6 },
   ration: { every: 20, ammo: 1, fuel: 1 }, starve: [240, 210, 180, 150, 120], dry: 12, railhead: 10, lane: 6, raid: 8,
+  probe: { from: 300, every: [420, 330, 270, 210, 180], size: [3, 4, 5, 6, 7], keep: 2 },
 };
 /** Relief column's numbers: the first wave at `first` s, every wave `mul` times Horde's and its Harrows `hmul` times as tough (one colony and a fixed army hold it); the relief counts as there within `reach` tiles of the Holdfast's base. */
 const SCEN_RELIEF = { first: 150, reach: 10, mul: 0.7, hmul: 0.4 };
@@ -50,7 +54,7 @@ const SCENARIOS = {
       'It draws what it lacks from Home\'s storage near it: the forward Depot by the railhead, or a Rail Station or Mooring Mast there.',
       'The rival, a Salvager, raids the line between them on purpose. Hold the front until relieved.',
     ],
-    mode: 'versus', shape: 1, size: 1, players: 3, seed: 4417, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
+    mode: 'versus', shape: 1, size: 1, players: 3, seed: 11, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
     seats: [
       { key: 'front', name: 'The Front', job: 'Hold the far front against the rival: its guns, its garrison, its walls.', start: 'Ten warbots, two Bulwarks and two Minigun Nests; no mines in reach.',
         goals: [
@@ -109,6 +113,7 @@ const SCENARIOS = {
       C.up = (C.up || 0) + 1;
       if (C.up % SCEN_SUPPLY.every === 0) scenDraw(C, F);
       if (C.up % SCEN_SUPPLY.ration.every === 0) scenRation(C, F);
+      if (C.up % 10 === 3) scenProbe(C, F);
     },
   },
   relief: {
@@ -122,7 +127,7 @@ const SCENARIOS = {
     ],
     mode: 'colony', shape: 1, size: 1, players: 2, seed: 5521, biome: 'desert', rough: 1, rich: 1, murmur: 'active', rival: -1,
     seats: [
-      { key: 'hold', name: 'The Holdfast', job: 'Hold out under siege with the army you landed with: no factory, so spend it well.', start: 'Twelve warbots, two Bulwarks, two Skirmishers, two Pulse Turrets and two Minigun Nests.',
+      { key: 'hold', name: 'The Holdfast', job: 'Hold out under siege with the army you landed with: no factory, so spend it well.', start: 'Twelve warbots, two Bulwarks, two Skirmishers, two Pulse Turrets, two Minigun Nests and a Fuel Station.',
         ban: ['foundry', 'barracks', 'airfield'],
         goals: [
           { key: 'guns', text: 'Have {n} guns up', n: [5, 6, 7], count: (C) => scenGuns(0),
@@ -165,6 +170,8 @@ const SCENARIOS = {
       preBuild(0, 'turret', tow.x + 1, tow.y, { reach: 4, road: true });
       preBuild(0, 'minigun', tow.x - 3, tow.y + 1, { reach: 4, road: true });
       preBuild(0, 'minigun', tow.x + 3, tow.y + 1, { reach: 4, road: true });
+      const fs = preBuild(0, 'charger', F.x - 3, F.y + 2, { reach: 5, road: true }); // (its Fuel Station charges the Relief's warbots too: chargeOwnerOk)
+      if (fs) bump(fs.stock, 'fuel', 12);
       bump(Rl.stock, 'alloy', 8); bump(Rl.stock, 'chip', 4);
       preBuild(1, 'foundry', Rl.x + 3, Rl.y - 2, { reach: 6, road: true });
       postMsg(0, 'You are the Holdfast. No factory: the army you landed with is all you get until the Relief arrives. The Maw lies to the north.', F.x, F.y, 'info');
@@ -355,6 +362,35 @@ function scenRation(C, F) {
     if (isMe(0) || isMe(1)) sfx('alert');
   }
   if (C.hunger >= limit) { for (const p of [0, 1]) postMsg(p, 'The front has starved. Its garrison stands down.', F.x, F.y, 'lost'); scenLose('starved', 0); }
+}
+
+/**
+ * Supply line's rival goes for the line on purpose (every SCEN_SUPPLY.probe.every s, by level): a band of its own
+ * warbots, sent with the rally order its raids use (sendToRally, the raid kept as P.raid so aiRaid calls it home when
+ * it's beaten or its time is up), in turn at Home's storage nearest the front (a raid: the road there cut first) and at
+ * the front a few tiles out toward the rival's base (a probe). Nothing it doesn't have: if it can't spare the warbots, not
+ * this time.
+ */
+function scenProbe(C, F) {
+  const def = scenDef(), K = SCEN_SUPPLY.probe, p = def.rival, P = S.players[p], R = P ? getE(P.lander) : null;
+  if (!R || P.out || !P.ai || P.passive || P.raid || S.time < K.from || S.time - (C.probeT ?? -1e9) < mPick(K.every, C.d)) return;
+  C.probeT = S.time;
+  const line = !((C.probes || 0) % 2), zone = S.zone[tIdx(R.x, R.y)];
+  let at = null;
+  if (line) {
+    const st = S.buildings.filter((b) => !b.dead && b.built && b.owner === 1 && b.type !== 'lander' && BDEFS[b.type].store && dist2(b.x, b.y, F.x, F.y) <= 400)
+      .sort((a, b) => dist2(a.x, a.y, F.x, F.y) - dist2(b.x, b.y, F.x, F.y) || a.id - b.id)[0];
+    if (st) at = hordeSpot(st.x + (st.x < R.x ? 2 : -2), st.y, 4, zone, false);
+  } else { const w = scenToward(F, R, 7); at = hordeSpot(w.x, w.y, 4, zone, false); }
+  C.probes = (C.probes || 0) + 1;
+  if (!at) return;
+  const size = mPick(K.size, C.d);
+  if (rallyAvailable(p, at.x, at.y, true) < size + K.keep) return;
+  const { sent, rally } = sendToRally(p, at.x, at.y, size, true);
+  if (!sent) return;
+  rally.raid = line;
+  P.raid = { id: rally.id, at: 0, until: S.time + RAID_TIME + 30 + 2 * dist(at.x, at.y, R.x, R.y) };
+  P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time;
 }
 
 /** (the rival's raids, aiRaid) Which colony rival p raids in this scenario: Supply line's home, the line's owner (-1: its own pick). */
