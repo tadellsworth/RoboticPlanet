@@ -4,6 +4,8 @@
 // the other not, and after 2.5 more minutes the copy with the light has lost less time there (its crawl gone). The same
 // game played twice hashes the same, delay and all; a save loads to the same hash and plays on the same. The traffic
 // advisor speaks once for the worst spot and then keeps quiet for TDELAY.every seconds (cut to a minute here).
+// The road panel's one-way pair, sim side for any colony (roadStretch, roadPairOf): colony 1's two stretches side by
+// side are found and a road panel's roadDir orders set them one way each.
 // Run: node tools/traffic-cost-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -71,5 +73,26 @@ check('then keeps quiet for a while', msgs.length <= 2 && (msgs.length < 2 || ms
 if (msgs[0]) console.log('  ' + msgs[0][3]);
 const quiet = load(fork);
 check('no word under the threshold', run(quiet, `S.players[0].ai = false; TDELAY.advise = 1e6; const T = S.tick + 600; let n = 0; while (S.tick < T) { simStep(SIM_STEP); n += S.msgs.filter((m) => /costs your robots/.test(m.text)).length; S.msgs.length = 0; } return n === 0;`));
+
+// The road panel's one-way pair (roadStretch and roadPairOf in js/world.js, for any colony): colony 1's road laid round a
+// block 8 by 1 on open ground, two straight stretches side by side joined at both ends.
+const ow = load(fork);
+const OW = run(ow, `let x0 = -1, y0 = -1;
+  for (let j = 4; j < S.H - 8 && x0 < 0; j++) for (let i = 4; i < S.W - 12 && x0 < 0; i++) {
+    let free = true;
+    for (let dj = -1; dj <= 3 && free; dj++) for (let di = -1; di <= 8 && free; di++) { const t = tIdx(i + di, j + dj); if (S.road[t] || S.bAt[t] || (S.rail && S.rail[t])) free = false; }
+    if (free) { x0 = i; y0 = j; }
+  }
+  for (let i = x0; i <= x0 + 7; i++) { setRoad(i, y0, true, 1); setRoad(i, y0 + 2, true, 1); }
+  setRoad(x0, y0 + 1, true, 1); setRoad(x0 + 7, y0 + 1, true, 1);
+  const st = roadStretch(tIdx(x0 + 3, y0), 1), pr = roadPairOf(st, 1);
+  for (const u of st.tiles) ORDERS.roadDir(1, u % S.W, (u / S.W) | 0, 2);
+  for (const u of pr || []) ORDERS.roadDir(1, u % S.W, (u / S.W) | 0, 4);
+  return { x0, y0, st: st.tiles.length, axis: st.axis, pair: pr ? pr.length : 0, other: roadStretch(tIdx(x0 + 3, y0), 0).tiles.length, none: roadPairOf(st, 0),
+    corner: roadStretch(tIdx(x0, y0), 1).axis, a: S.road[tIdx(x0 + 3, y0)], b: S.road[tIdx(x0 + 3, y0 + 2)], ends: S.road[tIdx(x0, y0 + 1)] };`);
+check('roadStretch and roadPairOf find colony 1\'s two stretches side by side (a bend is a stretch of its own)', OW.x0 >= 0 && OW.st === 6 && OW.axis === 0 && OW.pair === 6 && OW.corner === -1, OW);
+check('they keep to the colony asked about', OW.other === 1 && OW.none === null, OW);
+check('roadDir orders set the pair one way each, the joins left two-way', OW.a === 2 && OW.b === 4 && OW.ends === 1, OW);
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

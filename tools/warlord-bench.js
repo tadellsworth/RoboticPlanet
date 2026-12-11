@@ -166,7 +166,7 @@ const game = new Function('sfx', source + `
         return tc.call(this, u, here, nx, ideal, step, jf, tf, why, dt);
       };
     }
-    const roadKit = (q) => { let lights = 0, over = 0, asph = 0, road = 0; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === q) { road++; if (S.lights[t]) lights++; if (S.over[t]) over++; if (S.pave && S.pave[t] >= 2) asph++; } return [road, lights, over, asph]; };
+    const roadKit = (q) => { let lights = 0, over = 0, asph = 0, road = 0, ow = 0; for (let t = 0; t < S.W * S.H; t++) if (S.road[t] && wayOwner(t) === q) { road++; if (S.lights[t]) lights++; if (S.over[t]) over++; if (S.pave && S.pave[t] >= 2) asph++; if (S.road[t] >= 2) ow++; } return [road, lights, over, asph, ow]; }; // (ow: one-way tiles)
     // The rival's waste: buildings it took down, megastructure sites.
     const downs = [], megas = new Map(), railSites = [];
     const dem = demolish;

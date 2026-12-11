@@ -6384,6 +6384,37 @@ function roadLinked(a, b) {
 function isJunction(t) { return !!roadNet().junc[t]; }
 
 /**
+ * The straight stretch of road tile t lies on (its tiles, from one end to the other, junctions and bends left out) and
+ * its axis (0 east-west, 1 north-south); a junction or a bend is a stretch of its own, axis -1. Colony p's roads only.
+ * (Sim side since Dec 11 2026, for colony p, so the rival's think can ask too: IDEAS.md, the rival's one-way roads.)
+ */
+function roadStretch(t, p) {
+  const W = S.W, i = t % W, j = (t / W) | 0, rd = (x, y) => inMap(x, y) && !!S.road[tIdx(x, y)];
+  const ew = rd(i - 1, j) || rd(i + 1, j), ns = rd(i, j - 1) || rd(i, j + 1);
+  if (isJunction(t) || (ew && ns) || (!ew && !ns)) return { tiles: [t], axis: -1 };
+  const axis = ew ? 0 : 1, dx = axis ? 0 : 1, dy = axis ? 1 : 0, tiles = [t];
+  const ok = (x, y) => { if (!rd(x, y)) return false; const u = tIdx(x, y); return !isJunction(u) && wayOwner(u) === p && !(axis ? rd(x - 1, y) || rd(x + 1, y) : rd(x, y - 1) || rd(x, y + 1)); };
+  for (let k = 1; k < 40 && ok(i + dx * k, j + dy * k); k++) tiles.push(tIdx(i + dx * k, j + dy * k));
+  for (let k = 1; k < 40 && ok(i - dx * k, j - dy * k); k++) tiles.unshift(tIdx(i - dx * k, j - dy * k));
+  return { tiles, axis };
+}
+/** A two-way stretch of colony p's running beside stretch st, 2 to 4 tiles off, over most of its length (a one-way pair), or null. */
+function roadPairOf(st, p) {
+  if (st.axis < 0 || st.tiles.length < 3) return null;
+  for (const off of [2, -2, 3, -3, 4, -4]) {
+    const tiles = [];
+    for (const t of st.tiles) {
+      const i = (t % S.W) + (st.axis ? off : 0), j = ((t / S.W) | 0) + (st.axis ? 0 : off);
+      if (!inMap(i, j)) continue;
+      const u = tIdx(i, j);
+      if (S.road[u] === 1 && wayOwner(u) === p && !isJunction(u) && roadStretch(u, p).axis === st.axis) tiles.push(u);
+    }
+    if (tiles.length >= st.tiles.length * 0.8) return tiles;
+  }
+  return null;
+}
+
+/**
  * The road networks joined to the owner's Command Base(s). Goods only flow along roads, so a building
  * (or a Depot) is linked to storage when it touches one of these.
  */

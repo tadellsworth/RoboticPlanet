@@ -1929,7 +1929,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   road's panel. **One-click fixes** (the road panel's Traffic section, `roadTrafficHTML`/`roadFix` in js/ui.js; open
   from a tag, a road clicked with the Traffic map on, or any road of yours): Add light and Overpass (the Junctions
   order), Make one-way / one-way pair (the straight stretch, `roadStretch`, and a parallel road 2 to 4 tiles off,
-  `roadPairOf`; `roadDir`), Pave to asphalt (with a Roadworks; `paveMark`). Estimates: a light saves the junction
+  `roadPairOf`, both in js/world.js for any colony p since Dec 11 2026, so the rival's think can ask too; `roadDir`), Pave to asphalt (with a Roadworks; `paveMark`). Estimates: a light saves the junction
   crawl, an overpass the crawl and the waits, one-way the oncoming loss, asphalt the stretch's flow × (1 − 2/2.75).
 - **Rail network map:** **Rail network** in the Paths banner (`#banner-railnet`, **Shift+L**; shown on the Rail and
   Signals tools, or once you have a Rail Station; one of the three maps at a time, `setRoadMap('rail')`, `R.railMap`):
@@ -4662,6 +4662,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (Long haul, 12 games) its Haulers lost 24.3% of their road time to traffic against 26.2% (27.2% to 24.4% in the seven
   games where it had Alloy to spare), the score 9.5 against 9; on the owner's Versus save at minute 57 its two rivals
   (no lights, worst junctions at 23 and 141 s a minute) lit 9 and 11 junctions in ten minutes, none left above 12 s.
+  It sets no road one way: one-way pairs and a one-way ring round its Command Base were tried (Dec 11 2026, branch
+  `oneway-rival`) and not shipped: its roads have almost no parallel pairs, the ring didn't cut its road time lost, and
+  the bench lost a win to two draws (IDEAS.md).
 - **The rival's think, kept light** (every level; the owner's Long haul save at minute 58.6, Dec 8 2026, where a
   Warlord's think took about 94 ms on average and up to 400 ms once a second): its ways to march targets
   (`aiRoutePrice`, above) are searched again a couple a think rather than all at once every 20 s, and a target that
@@ -7102,7 +7105,7 @@ trains standing (`rail`) and megastructures standing (`megas`) in `snaps` (now 2
 when the rival placed Rail Stations (`waste.railSites`); and every Lance shot (`lances`: minute, side, the other side's
 buildings it took). (Dec 9 2026) The snaps and `end` also give each side's Haulers' road time and the time lost to
 traffic so far (`hl`: seconds on the road, seconds lost, by TDELAY's own measure, unfaded) and its roads (`roads`: road
-tiles, traffic lights, overpasses, asphalt tiles). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
+tiles, traffic lights, overpasses, asphalt tiles, one-way tiles). `show` sums these: goods made by 20 and 40 minutes, the Long haul games where the rival placed a
 railway and its stations and trains at 40, Lance shots and buildings taken by each side, and games with a rival Dome.
 (Dec 10 2026) `BENCH_DIAG=1` adds `diag`, the Alloy and Chips ledger, for each side every 10 minutes and at the end:
 its Mines, Taps, Harvesters, Smelters, Chip Fabs, Ammo Plants, Foundries, Depots and Terminals; Ore, Crystal, Alloy, Chips

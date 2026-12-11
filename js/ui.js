@@ -11018,45 +11018,16 @@ function refreshRoadSheet(t) {
   $('rd-mark').textContent = take ? 'Mark for asphalt (take it)' : S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
 }
 
-/**
- * The straight stretch of road tile t lies on (its tiles, from one end to the other, junctions and bends left out) and
- * its axis (0 east-west, 1 north-south); a junction or a bend is a stretch of its own, axis -1. Yours only.
- */
-function roadStretch(t) {
-  const W = S.W, i = t % W, j = (t / W) | 0, rd = (x, y) => inMap(x, y) && !!S.road[tIdx(x, y)];
-  const ew = rd(i - 1, j) || rd(i + 1, j), ns = rd(i, j - 1) || rd(i, j + 1);
-  if (isJunction(t) || (ew && ns) || (!ew && !ns)) return { tiles: [t], axis: -1 };
-  const axis = ew ? 0 : 1, dx = axis ? 0 : 1, dy = axis ? 1 : 0, tiles = [t];
-  const ok = (x, y) => { if (!rd(x, y)) return false; const u = tIdx(x, y); return !isJunction(u) && wayOwner(u) === ME && !(axis ? rd(x - 1, y) || rd(x + 1, y) : rd(x, y - 1) || rd(x, y + 1)); };
-  for (let k = 1; k < 40 && ok(i + dx * k, j + dy * k); k++) tiles.push(tIdx(i + dx * k, j + dy * k));
-  for (let k = 1; k < 40 && ok(i - dx * k, j - dy * k); k++) tiles.unshift(tIdx(i - dx * k, j - dy * k));
-  return { tiles, axis };
-}
-/** A two-way stretch of yours running beside stretch st, 2 to 4 tiles off, over most of its length (a one-way pair), or null. */
-function roadPairOf(st) {
-  if (st.axis < 0 || st.tiles.length < 3) return null;
-  for (const off of [2, -2, 3, -3, 4, -4]) {
-    const tiles = [];
-    for (const t of st.tiles) {
-      const i = (t % S.W) + (st.axis ? off : 0), j = ((t / S.W) | 0) + (st.axis ? 0 : off);
-      if (!inMap(i, j)) continue;
-      const u = tIdx(i, j);
-      if (S.road[u] === 1 && wayOwner(u) === ME && !isJunction(u) && roadStretch(u).axis === st.axis) tiles.push(u);
-    }
-    if (tiles.length >= st.tiles.length * 0.8) return tiles;
-  }
-  return null;
-}
 /** The Traffic section of a road's panel: what traffic costs round here, and the fixes with what each should save. */
 function roadTrafficHTML(t) {
   if (wayOwner(t) !== ME || !S.tdel) return '';
   const r = (c) => tdelRate(t, c), spot = tdelSpot(t), f = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
-  const st = roadStretch(t), net = roadNet(), j = net.junc[t], fixes = [];
+  const st = roadStretch(t, ME), net = roadNet(), j = net.junc[t], fixes = [];
   const btn = (k, label, save, why) => fixes.push(`<button class="btn${save >= 1 ? ' primary' : ''}" data-fix="${k}"${why ? ` title="${why}"` : ''}>${label}${save > 0.05 ? ` · saves ~${f(save)} s/min` : ''}</button>`);
   if (j && !S.lights[t] && !S.over[t] && !junPlanAt(t)) btn('light', `Add light (${costText(LIGHT_COST)})`, r(1), 'No more crawling across: one way across at a time.');
   if (j === 4 && !S.over[t] && !(junPlanAt(t) && junPlanAt(t).kind === 'over')) btn('over', `Overpass (${costText(OVERPASS_COST)})`, r(1) + r(2), 'Both roads run straight through without stopping; nobody turns here.');
   if (st.axis >= 0 && S.road[t] === 1) {
-    const onc = st.tiles.reduce((a, u) => a + tdelRate(u, 3), 0), pair = roadPairOf(st);
+    const onc = st.tiles.reduce((a, u) => a + tdelRate(u, 3), 0), pair = roadPairOf(st, ME);
     const [fw, bk] = st.axis ? ['↓', '↑'] : ['→', '←'];
     if (pair) btn('pair', `Make one-way pair (${fw} here, ${bk} beside)`, onc + pair.reduce((a, u) => a + tdelRate(u, 3), 0), 'This stretch one way, the road beside it the other: no oncoming traffic on either.');
     btn('ow+', `Make one-way ${fw}`, pair ? 0 : onc, 'No oncoming traffic; robots going the other way drive round (or against it at half speed).');
@@ -11070,13 +11041,13 @@ function roadTrafficHTML(t) {
 }
 /** One-click fixes from a road's panel, sent as the Paths tools' own orders: a light or an overpass (junction), one-way (roadDir), asphalt (paveMark). */
 function roadFix(t, k) {
-  const i = t % S.W, j = (t / S.W) | 0, st = roadStretch(t), d = st.axis ? 3 : 2; // (ROAD_DIRS: 2 east, 3 south, 4 west, 5 north)
+  const i = t % S.W, j = (t / S.W) | 0, st = roadStretch(t, ME), d = st.axis ? 3 : 2; // (ROAD_DIRS: 2 east, 3 south, 4 west, 5 north)
   sfx('place');
   if (k === 'light') act('junction', [i, j], (r) => { toast(r.what === 'error' ? r.why : r.what === 'lightPlanned' ? `Traffic light planned: it goes up once its ${costText(LIGHT_COST)} is paid for.` : 'Traffic light up.', r.what === 'error' ? 'bad' : 'good'); refreshSheet(); });
   else if (k === 'over') { if (!S.lights[t] && !junPlanAt(t)) act('junction', [i, j]); act('junction', [i, j], (r) => { toast(r.why || (r.what === 'overPlanned' ? `Overpass planned: it goes up once its ${costText(OVERPASS_COST)} is paid for.` : 'Overpass built.'), r.why ? 'bad' : 'good'); refreshSheet(); }); }
   else if (k === 'ow+' || k === 'ow-' || k === 'pair') {
     for (const u of st.tiles) act('roadDir', [u % S.W, (u / S.W) | 0, k === 'ow-' ? d + 2 : d]);
-    if (k === 'pair') for (const u of roadPairOf(st) || []) act('roadDir', [u % S.W, (u / S.W) | 0, d + 2]);
+    if (k === 'pair') for (const u of roadPairOf(st, ME) || []) act('roadDir', [u % S.W, (u / S.W) | 0, d + 2]);
     toast(k === 'pair' ? 'A one-way pair: this stretch one way, the road beside it the other. Arrows in Paths turn them back.' : 'One-way now. The Arrows tool in Paths turns it back.', 'good');
     setTimeout(refreshSheet, 50);
   } else if (k === 'pave') { for (const u of st.tiles) if (S.pave[u] < 2 && !S.paveMark[u]) act('paveMark', [u % S.W, (u / S.W) | 0, true]); toast('Marked for asphalt: your Roadworks paves it.', 'good'); setTimeout(refreshSheet, 50); }

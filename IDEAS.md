@@ -568,8 +568,63 @@ haul, seeds 3 to 9; LH 12: Long haul, 75 minutes; road time lost to 30 minutes o
   Dec 9; V4 spends only surplus, so 5 of the 12 games play exactly as main (no Alloy to spare) and the other 7 go
   27.2% to 24.4%. On the owner's save it lit 9 and 11 junctions in ten minutes (none left above 12 s a minute).
 - V2 (fronting the road) lost two of four and made the save-hash test's Long haul game end early: dropped.
-- Open: oncoming traffic (one-way pairs, the road panel's `roadPairOf`) is still the player's alone; it would need
-  `roadStretch`/`roadPairOf` moved into the sim for colony p. Asphalt (Dec 9 step 2) untried with the surplus gate.
+- Oncoming traffic: one-way roads for the rival tried Dec 11 2026, not shipped (below). Asphalt (Dec 9 step 2) untried
+  with the surplus gate.
+
+**Dec 11 2026, one-way roads for the rival (built, benched, not shipped; branch `oneway-rival`):** step one shipped:
+`roadStretch(t, p)` and `roadPairOf(st, p)` are now in js/world.js for any colony (the road panel calls them for `ME`,
+unchanged; `tools/traffic-cost-test.js` checks them). The rule, `aiOneWay` on the branch, sent the player's own
+`roadDir` orders (`applyOrder`), gated like `aiTraffic` (Medium and up, from 8 minutes, piled-up Alloy, its Foundry not
+waiting for Alloy), at most one change a minute, where the oncoming loss (`tdelRate` part 3) of the tiles turned was 6 s
+a minute or more:
+- a **pair**: a straight stretch and its `roadPairOf` partner, all of each one stretch, joined at both ends within 8
+  road tiles (a loop: going round is short, nothing fronting either is cut off), one way each;
+- a **ring**: its road closed all the way round a Depot, Bot Foundry or Command Base (24 tiles at most), one way
+  clockwise.
+
+What came of it:
+- **Rival roads have no pairs.** Its layout is spurs off a trunk, packed round its buildings; on the owner's saves and
+  the bench no pair qualified once. The oncoming loss sits on one- and two-tile bits between junctions by its Command
+  Base (v-1209's colony 2: 30 s a minute on one tile beside the Base).
+- **The only ring is the Command Base's own** (the 8 tiles round it). Set one way it fired in 6 of the 18 games. Its
+  traffic goes *to* the Base, not round it, so the ring is a detour as much as a fix. On v-1209 (minute 57, ten minutes
+  on; colony 2 the jammed rival, worst junction spot 236 s a minute at the save): main 19.2 s a minute at its worst
+  junction after ten minutes, Haulers losing 26.4% of road time; the rule (it set the ring at 58.3) 30.1 s and 26.9%;
+  the ring forced at once 22.7 s and 24.4%. With lights held off in both (a controlled pair), the ring cut road time
+  lost 29.3% to 27.0% but the Base's own spot got worse (50 to 63 s a minute) and the average Hauler trip longer (21.8
+  to 28.0 s). v-1229 never had the Alloy to spare: no change (its rivals' worst junctions 69.8 to 41.4 and 18.3 to 27.2
+  s a minute in both).
+- **Bench** (the 18 games: turtler s3-13 both maps, sealed and fortress s3,7,11 Long haul; main re-run, the same 8/8/2;
+  road time lost to 30 minutes, the bench's `hl`; one-way tiles and lights the rival held at the end):
+
+| Game | base | one-way | rival road time lost, 30 min (base / one-way) | to the end | one-way tiles, lights (end) |
+|---|---|---|---|---|---|
+| turt LH 11 | T 41.8 | T 41.8 | 28.6 / 28.6 | 28.5 / 28.5 | 0, 0 / 0, 0 |
+| turt LH 13 | T 35.7 | d 75 | 26.4 / 27.9 | 25.7 / 25.1 | 0, 0 / 0, 0 |
+| turt LH 3 | R 11.1 | R 11.1 | 25.7 / 25.7 | 25.7 / 25.7 | 0, 0 / 0, 0 |
+| turt LH 5 | d 75 | d 75 | 29.6 / 33.0 | 24.1 / 26.9 | 0, 30 / 8, 20 |
+| turt LH 7 | T 48 | T 48 | 29.6 / 29.6 | 30.7 / 30.7 | 0, 0 / 0, 0 |
+| turt LH 9 | T 49.5 | T 28 | 23.5 / 24.1 | 22.9 / 24.1 | 0, 0 / 0, 0 |
+| turt Std 11 | R 61.7 | R 61.7 | 28.2 / 28.2 | 25.8 / 25.8 | 0, 0 / 0, 0 |
+| turt Std 13 | T 43.3 | T 72.1 | 27.6 / 28.0 | 28.0 / 25.6 | 0, 0 / 0, 0 |
+| turt Std 3 | R 47 | R 51.6 | 31.8 / 31.8 | 34.1 / 29.9 | 0, 0 / 8, 1 |
+| turt Std 5 | T 37 | T 37 | 36.1 / 36.1 | 35.7 / 35.7 | 0, 0 / 0, 0 |
+| turt Std 7 | R 22.7 | R 22.7 | 28.1 / 28.1 | 28.1 / 28.1 | 0, 0 / 0, 0 |
+| turt Std 9 | T 37.6 | T 37.6 | 24.7 / 24.7 | 24.6 / 24.6 | 0, 0 / 0, 0 |
+| seal LH 11 | R 42 | d 75 | 29.3 / 29.1 | 25.6 / 23.3 | 0, 16 / 8, 13 |
+| seal LH 3 | d 75 | d 75 | 33.2 / 33.2 | 28.9 / 29.7 | 0, 19 / 8, 21 |
+| seal LH 7 | T 28.3 | T 28.3 | 29.5 / 29.5 | 29.5 / 29.5 | 0, 0 / 0, 0 |
+| fort LH 11 | R 29.1 | R 29.1 | 27.9 / 27.9 | 27.9 / 27.9 | 0, 2 / 8, 2 |
+| fort LH 3 | R 19.5 | R 19.5 | 32.4 / 32.4 | 32.4 / 32.4 | 0, 0 / 0, 0 |
+| fort LH 7 | R 53.6 | R 64.4 | 29.1 / 29.1 | 28.1 / 27.5 | 0, 0 / 8, 0 |
+| **R / T / d, score; road time lost to 30 min** | **8/8/2, 9; 29.2%** | **7/7/4, 9; 29.6%** | | | |
+
+  The score holds at 9 but a win (sealed Long haul 11) and a loss (turtler Long haul 13) became draws: two draws more
+  with no win more, and no traffic gain, so by the score rule it was not shipped.
+- **Open:** what would help is what a player does first, a second road: lay a parallel road 2 to 3 tiles off a busy
+  trunk, joined at both ends, then make the pair (a real `road` plan, paid in Cement, the surplus gate). Rival bases are
+  packed tight round the Base, so room for it is the question. Short of that, the junction lights (`aiTraffic`) already
+  take the worst of the jam.
 
 ## A forward base planted by rail, Dec 9 2026 (built; open questions)
 
