@@ -9,7 +9,9 @@
 //    every goal is marked met: both devices see the win (winner 0, result 'won').
 //  - Supply line, starved: the front's stores and Home's are emptied; both devices see the front fall (result 'lost',
 //    why 'starved', the rival the winner) within the level's limit.
-// Usage: node tools/coop-scenarios-test.js [supply|starve]
+//  - Relief column: the Relief orders warbots at its Bot Foundry, the Holdfast a Pulse Turret; the first wave of the
+//    Murmur comes at the Holdfast (not the Relief), and the Holdfast may not build a Bot Foundry (scenBan).
+// Usage: node tools/coop-scenarios-test.js [supply|starve|relief]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -133,5 +135,5 @@ function run(kind) {
 
 const only = process.argv[2];
 let ok = true;
-for (const kind of ['supply', 'starve']) if (!only || only === kind) ok = run(kind) && ok;
+for (const kind of ['supply', 'starve', 'relief']) if (!only || only === kind) ok = run(kind) && ok;
 if (!ok) process.exitCode = 1;

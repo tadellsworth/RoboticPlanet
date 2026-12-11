@@ -4988,7 +4988,11 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   9. **Holdout together.** One shared base against rising waves, each player with a different build menu so they cover
      each other's gaps.
   10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
-      army, and must build and arrive in time. *(Start here, with 1: both lean on rail, Airships and Holdout waves.)*
+      army, and must build and arrive in time. *(Built Dec 11 2026, with Horde's waves. Waves 0.7 times Horde's, Harrows 0.4
+      as tough. Headless, Colonist: untended, the Holdfast falls at wave 5 or 6 (about 17 minutes); with eight relief
+      warbots there by minute 6 it holds through wave 8, the shared goal. Open: two-player tuning; relief warbots walk
+      sixty tiles home to recharge (an ally's Fuel Station doesn't charge them: should it, here?); whether the Relief
+      should get the Troop Carrier or a rail line north as its head start.)*
   The framework (Dec 11 2026, `js/scenarios.js`): a scenario picker in the lobby, the scenario's own map, seats and head
   starts, two goals each and one shared, win and loss for both. Still open for the other eight: a won solo mission
   unlocking its co-op version; scenarios on other maps (each needs its own `layout`); more than one rival (Two fronts);

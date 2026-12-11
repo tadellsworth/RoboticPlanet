@@ -21,7 +21,7 @@
  * Deterministic: the sim part runs from the game's clock and state alone, the same on every device.
  */
 
-const SCEN_ORDER = ['supply'];
+const SCEN_ORDER = ['supply', 'relief'];
 
 /**
  * Supply line's numbers. The front's Command Base draws what it's short of (`want`, up to `chunk` of each good every
@@ -109,6 +109,66 @@ const SCENARIOS = {
       C.up = (C.up || 0) + 1;
       if (C.up % SCEN_SUPPLY.every === 0) scenDraw(C, F);
       if (C.up % SCEN_SUPPLY.ration.every === 0) scenRation(C, F);
+    },
+  },
+  relief: {
+    id: 'relief', name: 'Relief column', line: 'One holds out, one builds the column.',
+    brief: 'One Command is besieged far up the map with a fixed army and no factory; waves of the Murmur come at it. The other lands far off with an economy and no army, and must build one and arrive in time.',
+    intro: [
+      'Contingency directive: relieve the Holdfast. Two Commands landed sixty tiles apart.',
+      'The Holdfast has its army and nothing more: no Bot Foundry, no Barracks, no Airfield. The Maw lies north of it.',
+      'Every few minutes a wave of the Murmur comes down at the Holdfast, bigger each time.',
+      'The Relief has a Bot Foundry and an economy, but no army. Build one, march it north, and hold together.',
+    ],
+    mode: 'colony', shape: 1, size: 1, players: 2, seed: 5521, biome: 'desert', rough: 1, rich: 1, murmur: 'active', rival: -1,
+    seats: [
+      { key: 'hold', name: 'The Holdfast', job: 'Hold out under siege with the army you landed with: no factory, so spend it well.', start: 'Twelve warbots, two Bulwarks, two Skirmishers, two Pulse Turrets and two Minigun Nests.',
+        ban: ['foundry', 'barracks', 'airfield'],
+        goals: [
+          { key: 'guns', text: 'Have {n} guns up', n: [5, 6, 7], count: (C) => scenGuns(0),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>), facing the Maw to the north.', ui: ".bcard[data-t='turret'], .bcard[data-t='minigun']" },
+          { key: 'alive', text: 'Keep {n} of your army standing', n: [6, 5, 4], hold: true, count: (C) => scenOwn(0, null),
+            hint: 'Pull hurt warbots back behind the guns: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by the base.', ui: '#btn-attack, #ar-hold' },
+        ] },
+      { key: 'col', name: 'The Relief', job: 'Build an army from nothing and march it north to the Holdfast in time.', start: 'A Bot Foundry already standing, and Alloy and Chips for the first warbots.',
+        goals: [
+          { key: 'built', text: 'Build {n} warbots', n: [8, 10, 12], count: (C) => scenMade(1),
+            hint: 'Tap the Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>. It needs Alloy and Chips.', ui: "#sh-orders .order-row[data-k='warbot'] [data-d='1']" },
+          { key: 'there', text: 'Reach the Holdfast with {n} armed warbots', n: [6, 8, 10], count: (C) => scenAtHold(),
+            hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>), then click beside the Holdfast\'s Command Base.', ui: '#btn-attack, #ar-hold' },
+        ] },
+    ],
+    shared: { key: 'waves', text: 'Hold out through wave {n}', n: [7, 8, 9], count: (C) => (S.horde ? S.horde.cleared || 0 : 0),
+      hint: 'The waves come at the Holdfast only. Clear each before the next; <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+    layout(m, W, H) {
+      // The Relief lands at the south end (place 1), the Holdfast (place 0) on open level ground three tenths of the way
+      // down from the north; the Maw goes where the north colony would have landed (m.scenMaw: see scenInit).
+      const south = m.bases[0], north = m.bases[1] || { x: Math.floor(W / 2), y: 4 };
+      const hold = scenSpot(m, W, H, Math.floor(W / 2), Math.round(H * 0.3), 14) || { x: Math.floor(W / 2), y: Math.round(H * 0.3) };
+      m.scenMaw = { x: north.x, y: north.y };
+      m.bases = [hold, south];
+    },
+    init(C, opts, m) {
+      S.teams = [0, 0];
+      const lv = ownKey(HORDE.levels, S.difficulty) ? S.difficulty : 'warlord';
+      const maw = m.scenMaw || { x: Math.floor(S.W / 2), y: 3 };
+      S.horde = { p: 0, lv, goal: 'endless', of: HORDE.waves, n: 0, at: SCEN_RELIEF.first, warned: 0, q: [], open: [], cleared: 0, kills: 0, sides: 0, rr: 0, maw: 0, lanes: [], mx: maw.x, my: maw.y, mul: SCEN_RELIEF.mul, hmul: SCEN_RELIEF.hmul };
+    },
+    setup(C) {
+      const F = getE(S.players[0].lander), Rl = getE(S.players[1].lander);
+      if (!F || !Rl) return;
+      const stock = { ammo: 50, crystal: 40, cement: 30, alloy: 14 };
+      for (const g in stock) bump(F.stock, g, stock[g]);
+      scenArmy(0, F, { warbot: 12, bulwark: 2, skirmisher: 2 });
+      const m = S.horde ? { x: S.horde.mx, y: S.horde.my } : { x: F.x, y: F.y - 10 }, tow = scenToward(F, m, 4);
+      preBuild(0, 'turret', tow.x - 1, tow.y, { reach: 4, road: true });
+      preBuild(0, 'turret', tow.x + 1, tow.y, { reach: 4, road: true });
+      preBuild(0, 'minigun', tow.x - 3, tow.y + 1, { reach: 4, road: true });
+      preBuild(0, 'minigun', tow.x + 3, tow.y + 1, { reach: 4, road: true });
+      bump(Rl.stock, 'alloy', 8); bump(Rl.stock, 'chip', 4);
+      preBuild(1, 'foundry', Rl.x + 3, Rl.y - 2, { reach: 6, road: true });
+      postMsg(0, 'You are the Holdfast. No factory: the army you landed with is all you get until the Relief arrives. The Maw lies to the north.', F.x, F.y, 'info');
+      postMsg(1, `You are the Relief. The Holdfast is besieged ${Math.round(dist(F.x, F.y, Rl.x, Rl.y))} tiles north. Your Bot Foundry stands ready: build warbots and march them there.`, Rl.x, Rl.y, 'info');
     },
   },
 };

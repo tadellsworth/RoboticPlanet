@@ -6773,7 +6773,7 @@ Command Base always pop up), never what they may do.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
 
-**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: the first of the ten). A
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: the first two of the ten). A
 multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
 different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
 **Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
@@ -6805,9 +6805,18 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   go for Home (`scenRaidFoe` in `aiRaid`) and score road and track within 6 tiles of the line from home to the front 8
   more (`scenRaidBonus`). Goals: Front, guns up (4/5/6) and rival robots destroyed (15/25/35); Home, goods sent
   (150/250/350) and a Freight Train, Road Train or Airship; together, hold for 18/22/26 minutes.
+- **Relief column** (`SCEN_RELIEF`): Long haul, Medium, seed 5521, Colony mode with the Murmur on: **The Holdfast**
+  (place 0) three tenths of the way down with 12 warbots, 2 Bulwarks, 2 Skirmishers, 2 Pulse Turrets, 2 Minigun Nests
+  and stock, and no factory (`ban`: Bot Foundry, Barracks, Airfield, refused by `canPlace` through `scenBan`); **The
+  Relief** (place 1) at the south end with a Bot Foundry and Alloy and Chips. Horde's waves (`S.horde`, made by
+  `init`: `p` 0, Endless so they never end the game themselves, the Maw where the north colony would have landed, the
+  first wave at 150 s, each wave 0.7 times Horde's and its Harrows 0.4 times as tough: `mul`, `hmul`) come at the
+  Holdfast only; untended it falls to the first boss wave or the next (headless runs, Colonist). Goals: Holdfast, guns up (5/6/7) and army standing at the end
+  (6/5/4, `hold`); Relief, warbots built (8/10/12) and armed warbots within 10 tiles of the Holdfast (6/8/10);
+  together, hold out through wave 7/8/9.
 - **Test**: `node tools/coop-scenarios-test.js` plays both on two headless devices through a stand-in relay (orders
   given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
-  reaching the front and its win, and the front starving.
+  reaching the front and its win, the front starving, and Relief column's first wave, its Foundry and the ban.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**
