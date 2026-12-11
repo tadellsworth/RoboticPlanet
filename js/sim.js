@@ -28162,7 +28162,7 @@ function hashState() {
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
-  if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
+  if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   return h >>> 0;
 }

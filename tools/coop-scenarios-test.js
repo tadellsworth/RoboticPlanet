@@ -11,7 +11,13 @@
 //    why 'starved', the rival the winner) within the level's limit.
 //  - Relief column: the Relief orders warbots at its Bot Foundry, the Holdfast a Pulse Turret; the first wave of the
 //    Murmur comes at the Holdfast (not the Relief), and the Holdfast may not build a Bot Foundry (scenBan).
-// Usage: node tools/coop-scenarios-test.js [supply|starve|relief]
+//  - Trade Post convoys: both start a trade route at their Terminal; runs are made (P.trade.sold), then every goal is
+//    marked met and both see the win.
+//  - Breaking the fortress: the rival's Walls and Gates stand round its base with its guns inside; the Battery puts up a
+//    Missile Silo site.
+//  - The Uplink race: the Uplinks victory is on with three Uplinks; the Signal puts up an Outpost site; the Uplinks are
+//    held as land says (S.upHeld) on every device alike.
+// Usage: node tools/coop-scenarios-test.js [supply|starve|relief|convoys|fortress|uplinks]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -63,7 +69,7 @@ function run(kind) {
   }
   const S0 = devs[0].getS();
   console.log(`${kind}: ${def.name}, map ${S0.W}x${S0.H}, ${S0.mode}, ${S0.players.length} players, teams ${JSON.stringify(S0.teams)}, device 2 runs place ${devs[1].getME()}`);
-  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 } }[kind], at = (s) => Math.round(s * 30);
+  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 }, convoys: { reload: 60, win: 300, end: 310 }, fortress: { reload: 50, end: 150 }, uplinks: { reload: 50, end: 150 } }[kind], at = (s) => Math.round(s * 30);
   // The forced moments (the same tick on every device, as a script would): every goal met; the front's stores emptied.
   HOOK = (g) => {
     const S = g.getS();
@@ -80,6 +86,13 @@ function run(kind) {
   } else if (kind === 'relief') {
     once(5, 1, (g) => { const S = g.getS(), F = S.buildings.find((b) => b.type === 'foundry' && b.owner === 1); g.MP.order('foundryOrder', [F.id, 'warbot', 6]); });
     once(8, 0, (g) => { const at = spotFor(g, 0, 'turret'); if (at) g.MP.order('place', ['turret', at[0], at[1]]); const L = g.getE(g.getS().players[0].lander); banWhy = g.canPlace(0, 'foundry', L.x + 3, L.y + 3).reason || ''; });
+  }
+  else if (kind === 'convoys') {
+    for (const k of [0, 1]) once(5 + k, k, (g) => { const T = g.getS().buildings.find((b) => b.owner === k && b.type === 'terminal'); g.MP.order('tradeRoute', [T.id, 'cement', 'alloy']); if (k === 0) g.MP.order('tradeEscort', [T.id, true]); });
+  } else if (kind === 'fortress') {
+    once(8, 1, (g) => { const at = spotFor(g, 1, 'silo'); if (at) g.MP.order('place', ['silo', at[0], at[1]]); });
+  } else if (kind === 'uplinks') {
+    once(8, 0, (g) => { const at = spotFor(g, 0, 'outpost'); if (at) g.MP.order('place', ['outpost', at[0], at[1]]); });
   }
   const prints = [new Map(), new Map()];
   let checks = 0, bad = 0, reloaded = false, rejoined = false, sentMid = 0, hungerMax = 0;
@@ -124,6 +137,19 @@ function run(kind) {
   } else if (kind === 'starve') {
     const lim = probe.mPick(probe.SCEN_SUPPLY.starve, 2);
     ok = ok && out.every((o) => o.result === 'lost' && o.why === 'starved' && o.winner === def.rival && o.time <= T.empty + lim + 2 * probe.SCEN_SUPPLY.ration.every + 2);
+  } else if (kind === 'convoys') {
+    const S = devs[0].getS(), runs = [0, 1].map((p) => (S.players[p].trade && S.players[p].trade.sold) || 0);
+    console.log(`  trade runs ${runs.join(' and ')} before the win`);
+    ok = ok && runs[0] + runs[1] >= 1 && out.every((o) => o.winner === 0 && o.result === 'won');
+  } else if (kind === 'fortress') {
+    const S = devs[0].getS(), n = (t) => S.buildings.filter((b) => !b.dead && b.owner === 2 && b.type === t).length;
+    const silo = S.buildings.some((b) => !b.dead && b.owner === 1 && b.type === 'silo');
+    console.log(`  the fortress: ${n('wall')} Walls, ${n('gate')} Gates, ${n('mortar')} Mortar Pits, ${n('flak')} Flak, ${n('turret')} Pulse Turrets (guns at the start ${S.scen.guns0}); the Battery's Silo: ${silo}`);
+    ok = ok && n('wall') >= 20 && n('gate') >= 2 && S.scen.guns0 >= 6 && silo && out.every((o) => o.winner < 0);
+  } else if (kind === 'uplinks') {
+    const S = devs[0].getS(), post = S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'outpost');
+    console.log(`  Uplinks ${S.uplinks.length} (victory ${S.victory}), held ${JSON.stringify(S.upHeld)}; the Signal's Outpost: ${post}`);
+    ok = ok && S.victory === 'uplinks' && S.uplinks.length === 3 && Array.isArray(S.upHeld) && post && out.every((o) => o.winner < 0);
   } else {
     const S = devs[0].getS(), hit = S.bots.filter((u) => !u.dead && u.hw && u.task && u.task.p === 1).length, turrets = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'turret').length;
     console.log(`  waves sent ${S.horde.n}, cleared ${S.horde.cleared}, Murmur sent at the Relief ${hit}, the Relief's warbots built ${out[0].made}, the Holdfast's Pulse Turrets ${turrets}; a Bot Foundry for the Holdfast: "${banWhy}"`);
@@ -135,5 +161,15 @@ function run(kind) {
 
 const only = process.argv[2];
 let ok = true;
-for (const kind of ['supply', 'starve', 'relief']) if (!only || only === kind) ok = run(kind) && ok;
+{ // (every goal's hint: at most 110 visible characters, as the Missions' are; every goal has a button to light)
+  const d = device();
+  for (const id of d.run('SCEN_ORDER')) {
+    const def = d.SCENARIOS[id];
+    for (const g of [def.shared, ...def.seats.flatMap((x) => x.goals)]) {
+      const n = g.hint.replace(/<[^>]+>/g, '').length;
+      if (n > 110 || !g.ui) { ok = false; console.log(`FAILED ${id} ${g.key}: hint ${n} characters, ui ${g.ui || 'none'}`); }
+    }
+  }
+}
+for (const kind of ['supply', 'starve', 'relief', 'convoys', 'fortress', 'uplinks']) if (!only || only === kind) ok = run(kind) && ok;
 if (!ok) process.exitCode = 1;
