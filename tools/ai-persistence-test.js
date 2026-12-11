@@ -230,7 +230,9 @@ const run = () => new Function('assert', 'sfx', code + `
     site.born = 0;
     const mid = plan[plan.length >> 1], mx = mid % S.W, my = (mid / S.W) | 0;
     if (how === 'gun') {
-      // (off to one side of it: covering part of the road, not the site, with a way round on the other side)
+      // (off to one side of it: covering part of the road, not the site, with a way round on the other side: over
+      // open ground its Workers walk past the gun, not a tunnel through the rock (road tunnels on no-one's land, Dec 7
+      // 2026), where they can't, and aiFarSweep gives up a site they can only reach through its cover)
       let gun = null;
       for (let r = 3; r <= 9 && !gun; r++) for (let dy = -r; dy <= r && !gun; dy++) for (let dx = -r; dx <= r && !gun; dx++) {
         const x = mx + dx, y = my + dy;
@@ -240,7 +242,8 @@ const run = () => new Function('assert', 'sfx', code + `
         tick();
         const alt = roadRouteTo(p, site, false, true);
         if (plan.some((t) => paveHot(p, t)) && !shunned(site) && alt && alt.length + alt.planned.length <= plan.length * AI_ROAD_DETOUR.most + AI_ROAD_DETOUR.extra &&
-          !alt.some((t) => paveHot(p, t)) && !alt.planned.some((t) => paveHot(p, t))) gun = g;
+          !alt.some((t) => paveHot(p, t)) && !alt.planned.some((t) => paveHot(p, t)) &&
+          !alt.some((t) => S.terrain[t] === T_ROCK) && !aiOverreach(p, site.x, site.y, AI_WALK.giveUp)) gun = g;
         else destroyBuilding(g, true);
       }
       assert.ok(gun, 'a gun by the road');
