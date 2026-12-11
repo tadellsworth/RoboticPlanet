@@ -32,6 +32,70 @@ underground layer for roads and track, so a tunnel can run under a surface road 
 **Size and order:** medium to large, like the Airship Mast drop. Proposed after the current rival combat work and
 before an Overlord difficulty level, since the rival has to understand tunnels too.
 
+## Overlord, a sixth level, Dec 11-12 2026 (benched; not shipped: it did not beat Warlord)
+
+The owner's ask: a level above Warlord, since they beat two Warlords at once. It had to be **fair**: Warlord's mult 1.6
+and 12 goods, no more; nothing a player hasn't got; stronger only by its decisions (`think`, `maxSites`, `grace`,
+`threshold`, army growth, and rules of its own). The work is on branch `overlord` (one commit): the level in
+`DIFFICULTY`, the pickers (Custom Game, Observer, the pause menu, Contingency), Records, an achievement ("Position not
+held"), the docs; Missions and Horde stop at Warlord (`MISSION_DIFFS`, `hordeLevelOn`: an Overlord pick plays Warlord
+waves). Its bench tools are there too: `BENCH_LEVEL=overlord` and `BENCH_OPP_LEVEL` (each colony thinks at its own
+level: the bench sets `S.difficulty` for each colony's think, and its think time), so an Overlord can play a Warlord
+head to head. The turtler, sealed and fortress opponents stay Warlords.
+
+Five versions on the 18 games of Warlord's latest result (the 12 of the table above plus the turtler on seeds 5, 9,
+13; R the rival wins, T its opponent, d a draw at 75 minutes, · not run; score = wins + half the draws). The Warlord column is
+today's main: its 12 turtler games, run again with the new bench tools, came out game for game as before (4/7/1), so
+the tools change nothing for a Warlord.
+- *v1:* think 0.5 s, 6 sites, grace 80 s, the army growing at 2.0 a minute (not `mult`, which is also the work rate:
+  a separate `army` knob).
+- *v2:* think 0.5 s and 6 sites only. *v3:* grace 80 s and army 2.0 only (think 1 s, 4 sites).
+- *v4:* think 0.5 s only. *v5:* v4, and its marches go round the foe's Mortar Pits (the owner's saves: their shells on
+  the rival's marches were its biggest loss): a march (an army robot not fighting) pays `MORTAR_COST` = 12 more for
+  each tile a foe's Mortar Pit reaches, on top of `COVER_COST` (4) for any gun (`mortarMap` from `updateDanger`,
+  `o.mortar` in `routeOpts`, `findPath`).
+
+| Game | Warlord | v1 | v2 | v3 | v4 | v5 |
+|---|---|---|---|---|---|---|
+| fort LH 11 | R | R | · | · | · | d |
+| fort LH 3 | R | R | · | · | · | R |
+| fort LH 7 | R | R | · | · | · | T |
+| seal LH 11 | R | d | · | · | · | T |
+| seal LH 3 | d | R | · | · | · | R |
+| seal LH 7 | T | T | · | · | · | T |
+| turt LH 3 | R | d | d | R | T | R |
+| turt LH 5 | d | d | d | d | d | T |
+| turt LH 7 | T | T | d | T | T | R |
+| turt LH 9 | T | T | d | R | R | R |
+| turt LH 11 | T | d | d | T | T | d |
+| turt LH 13 | T | d | T | T | T | T |
+| turt Std 3 | R | T | T | T | T | T |
+| turt Std 5 | T | T | T | T | R | T |
+| turt Std 7 | R | R | T | T | R | R |
+| turt Std 9 | T | T | d | d | T | d |
+| turt Std 11 | R | d | d | T | R | R |
+| turt Std 13 | T | T | T | R | R | R |
+| **turtler, 12: R / T / d, score** | 4/7/1, **4.5** | 1/6/5, **3.5** | 0/5/7, **3.5** | 3/7/2, **4** | 5/6/1, **5.5** | 6/4/2, **7** |
+| **all 18** | 8/8/2, **9** | 5/7/6, **8** | | | | 8/7/3, **9.5** |
+
+Head to head (v1 against a Warlord, the second-rival opponent, Steward against Steward, seeds 3, 7, 11 on both maps,
+then the levels swapped for the other side of the map): the Overlord won 7, the Warlord 4, one draw (as colony 2: 5
+of 6; as colony 1: 2, with 3 lost and a draw).
+
+What came of it:
+- Faster thinking and more sites (v1, v2) beat a Warlord head to head but did worse against the turtler: more of its
+  games ended in draws, its economy behind the turtler's (goods made by 20 minutes 1408 against 1627), its Foundry
+  short of Chips a third of the time. Earlier, bigger pressure alone (v3) changed little.
+- Thinking twice as often alone (v4) was a win better against the turtler (5.5 against 4.5): inside the noise.
+- Going round the Mortar Pits (v5) did best against the turtler, 6/4/2 against 4/7/1 (Long haul 7 and 9 to wins), but
+  worse against the forward fortress (a clump of Mortar Pits round a Barracks, R R R to d R T) and the sealed line (R d T
+  to T R T). Over the 18 games: 8 wins, as Warlord's, and a draw more (9.5 against 9). By the score rule (no draws
+  added without wins) it does not beat Warlord, so the level was not shipped: harder in name only would be worse than
+  none.
+- **Open:** v5 against the fortress loses its marches' way: with the guns clumped round the base, going round them
+  leaves the band out longer. Round the Mortar Pits only on the way, not at the target, is the next try, then a
+  head-to-head of v5 and the 18 games again.
+
 ## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
 
 The owner beats two Warlord rivals at once. New baseline first (main e42f1fff, the turtler on its 4 sites), then each idea
