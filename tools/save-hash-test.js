@@ -6,7 +6,7 @@
 //  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
-// Scenarios: Standard; Standard with the Murmur on; Long haul with the rival's railway and trains; a naval map (Tidal
+// Scenarios: Standard; Standard with the Murmur on; the co-op scenario Supply line (js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
 // flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
@@ -20,7 +20,7 @@ const { gunzipSync } = require('node:zlib');
 
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const modules = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'];
+const modules = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'scenarios', 'landmarks', 'city', 'walker', 'dam'];
 const source = modules.map((m) => read('js/' + m + '.js')).join('\n');
 const script = new vm.Script(source, { filename: 'terrafall.js' });
 const mk = () => {
@@ -75,6 +75,8 @@ const SCENARIOS = [
     has: 'return S.space && S.grave ? "" : "no space";' },
   { name: 'Long Haul 2v2 (teams, 4 colonies)', start: `newGame({ shape: 22, seed: 3, players: 4, ${RIVALS}, teams: true, murmur: 'active' });`, at: [3.19, 6.07], fork: 3.19, on: 2,
     has: 'return S.settings.players === 4 && S.teams && S.teams.length === 4 ? "" : "not a 4-colony teams game";' },
+  { name: 'Co-op scenario: Supply line', start: `newGame({ scen: { id: 'supply' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.17, 4.43], fork: 2.17, on: 1.5,
+    has: 'return S.scen && S.scen.id === "supply" && S.scen.up > 60 ? "" : "no scenario";' },
   { name: 'preBuild setup (as missions do)', start: `newGame({ seed: 52, mode: 'versus', size: 1, rough: 0, rich: 3, events: false, murmur: 'off' });
       const L0 = getE(S.players[0].lander); L0.stock.cement = 80; L0.stock.stone = 40;
       preBuild(0, 'keep', L0.x + 7, L0.y + 2, { road: true }); preBuild(0, 'depot', L0.x + 14, L0.y, { road: true }); addBot(0, 'truck', L0.x, L0.y + 1);`,

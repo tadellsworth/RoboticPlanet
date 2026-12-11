@@ -6415,8 +6415,8 @@ clouds' drift (`natureCloudTime`).
   (`#m-missions`, opens `#screen-missions`; `missionsProgress` gives finished / total and Next up, also the Campaigns
   tile's line), the **Main Campaign** (`#m-campaign`, CAMPAIGN.md, *In preparation*: not a button,
   its three acts as a teaser), **Contingency** (`#m-contingency`: calls `openContingency()` once that exists, its status
-  line from `contingencyMenuLine()` if that exists too; until then *Coming soon*, which a tap nudges) and a dashed
-  **Co-op scenarios** card (*Later*). **More** (`#m-extra`, `'extra'`): **Observer** `#m-watch`, **Records**
+  line from `contingencyMenuLine()` if that exists too; until then *Coming soon*, which a tap nudges) and
+  **Co-op scenarios** (`#m-camp-coop`: opens Multiplayer with a scenario picked, see Co-op scenarios). **More** (`#m-extra`, `'extra'`): **Observer** `#m-watch`, **Records**
   `#m-records`, **Load a save file** `#m-import`, **Load from a code** `#m-cloud` (shown where it works). Every
   destination is two taps from Home at most. Back (`#m-camps-back`, `#m-extra-back`, `#m-back`) or Esc returns Home
   with the focus on the tile or button that opened the view; Esc also closes How to play and the Missions (a mission's
@@ -6772,6 +6772,42 @@ Command Base always pop up), never what they may do.
   partner placed less than `COOP_CONFIRM_S` (60 s of game time, from `b.born`) ago says who and asks for the second tap.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
+
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: the first of the ten). A
+multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
+different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
+**Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
+lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None), lists who plays which seat and
+**Swap roles** (`UI.menu.scenSwap`); Change settings sets the level (`m.diff`). Start needs exactly two people.
+- **Settings and seats**: `mpScenSettings` sends `scen: { id, swap }` with the scenario's own map (seed, shape, size,
+  biome, players) round with the lobby's settings; `mpHostStart` seats seat 0 in place 0 and seat 1 in place 1 (the
+  host first unless swapped), the computer after; `mpGameOpts` passes `scen: { id }` to `newGame`, which takes the
+  scenario's own options (`scenOpts`: its map, its rival's doctrine, no events, Capture), lands each place where its
+  `layout(m, W, H)` puts it (`m.bases`, `scenSpot`: open level ground; `scenDry`: no deposits), makes `S.scen`
+  (`scenInit`: `{ id, d, got, ... }` and the scenario's `init`) before the landing and adds the head starts after it
+  (`scenSetup`). Both seats are colonies even in Colony mode (`absent`, the Murmur's slot after them: `murmurStart`).
+- **Goals** (`scenGoals`): `def.shared` and each seat's `goals` (`{ key, text, n (per level, as missions'), hint (at
+  most 110 visible characters), ui, count(C), hold }`); met flags in `S.scen.got` (`s` + key for the shared goal, the
+  seat's number + key for its own). `scenTick` (once a second, `simStep`) runs the scenario's own `tick`, tells both
+  players as goals are met, wins when every goal is met (`S.winner` 0, `S.endHow` `'scen'`) and loses when a seat's
+  Command Base is out or down (`scenLose`: the rival, or the Murmur, wins). An end some other way (the rival's base
+  taken, the Maw destroyed, the Holdfast battered down) is settled by `scenSettle`. In `hashState` and `checkSave`.
+- **Interface**: the Goal card (`scenObjectiveHTML`: together, yours, your partner's, the next hint), the top bar
+  (`scenTopLine`), the tutorial light (`scenCoach` from `missionCoach`, through `coachTarget`), the briefing
+  (`scenBriefing`, `scenLog`) and the end screen (`showScenOver`). Horde's records and achievements are not kept.
+- **Supply line** (`SCEN_SUPPLY`): Long haul, Medium, seed 4417, three places: **The Front** (place 0) two fifths of the
+  way up, nothing to mine within 12 tiles, 6 more warbots and 2 Bulwarks, 2 Minigun Nests and some stock; **Home**
+  (place 1) at the south end with a Rail Station, Ammo and Fuel, and the railhead: an Outpost of Home's 10 tiles toward
+  home from the front, the forward Depot in its land; the rival (place 2, a Salvager) at the nearer north landing site.
+  Every 5 s the front's Command Base draws up to 8 of each good it's short of (`want`) from Home's storage within 13
+  tiles (`scenDraw`, counted in `S.scen.sent`); every 20 s it eats a ration (1 Ammo, 1 Fuel: `scenRation`), and short
+  of one its hunger grows; `starve` s of hunger (240 to 120 by level) and it falls (`why: 'starved'`). The rival's raids
+  go for Home (`scenRaidFoe` in `aiRaid`) and score road and track within 6 tiles of the line from home to the front 8
+  more (`scenRaidBonus`). Goals: Front, guns up (4/5/6) and rival robots destroyed (15/25/35); Home, goods sent
+  (150/250/350) and a Freight Train, Road Train or Airship; together, hold for 18/22/26 minutes.
+- **Test**: `node tools/coop-scenarios-test.js` plays both on two headless devices through a stand-in relay (orders
+  given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
+  reaching the front and its win, and the front starving.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**

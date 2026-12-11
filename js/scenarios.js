@@ -1,0 +1,418 @@
+'use strict';
+/*
+ * Terrafall — Co-op scenarios: a multiplayer mode of its own, two people against the computer, apart from the solo
+ * campaign (IDEAS.md, "Co-op scenarios"). Two Commands landed by the same vanguard's Carrier, each a colony of its own
+ * (allies: S.teams), each with a different job, a different small head start, its own goal list, and one goal they share.
+ * The host picks a scenario in the multiplayer lobby (mpScenSettings in js/mpui.js); its id travels with the start's
+ * settings, and every device builds the same game from it (newGame → scenOpts, scenInit, scenSetup).
+ *
+ * A scenario: { id, name, line (a few words for the lobby), brief (a sentence or two), intro: [lines for the briefing],
+ * mode, shape, size, players, seed, biome, rough, rich, murmur, style (the rival's doctrine, Supply line only),
+ * seats: [{ key, name, job (a sentence), start (its head start, in words), ban (building types it may not build),
+ * goals: [goal, goal] }, ...] (seat k plays place k), shared (the goal both share), rival (the computer rival's place,
+ * or -1), layout(m, W, H) (the map: where each place lands), init(C, opts, m) (S.scen made, before the landing),
+ * setup(C) (after the landing: the head starts), tick(C) (once a second) }.
+ * A goal: { key (its met flag in S.scen.got), text ("{n}" the number), n (one number, or one per level as missions'
+ * [Settler, Colonist, Commander] or five), hint (at most 110 visible characters, the real buttons and keys), ui (the CSS
+ * selector of the button to light up), count(C) (how far along), hold (must still hold at the end) }.
+ * S.scen: { id, d (the level: an index into DIFF_ORDER), got ({ goal key: 1 } once met), result ('won' or 'lost'),
+ * why ('starved', 'fell', 'capture', 'maw'), and Supply line's: up (seconds), sent (goods drawn by the front), hunger
+ * (seconds the front has gone short), warned, foeLost0 }. In hashState and checkSave.
+ * Deterministic: the sim part runs from the game's clock and state alone, the same on every device.
+ */
+
+const SCEN_ORDER = ['supply'];
+
+/**
+ * Supply line's numbers. The front's Command Base draws what it's short of (`want`, up to `chunk` of each good every
+ * `every` s) from Home's storage within `reach` tiles of it (the forward Depot, a Rail Station, a Mooring Mast). Every
+ * `ration.every` s the front eats a ration (`ration`: Ammo and Fuel); short of one, it goes hungry, and `starve` s of
+ * hunger (by level) and the front falls. A ration eaten takes `ration.every` s of hunger off again. No Ore, Crystal or
+ * oil within `dry` tiles of the front; the railhead (Home's Outpost and the forward Depot) is `railhead` tiles from it,
+ * toward home. The rival's raids score road and track within `lane` tiles of the line from home to the front `raid` more.
+ */
+const SCEN_SUPPLY = {
+  reach: 13, every: 5, chunk: 8, want: { ammo: 40, fuel: 30, cement: 30, alloy: 16, crystal: 16, chip: 6 },
+  ration: { every: 20, ammo: 1, fuel: 1 }, starve: [240, 210, 180, 150, 120], dry: 12, railhead: 10, lane: 6, raid: 8,
+};
+/** Relief column's numbers: the first wave at `first` s, every wave `mul` times Horde's and its Harrows `hmul` times as tough (one colony and a fixed army hold it); the relief counts as there within `reach` tiles of the Holdfast's base. */
+const SCEN_RELIEF = { first: 150, reach: 10, mul: 0.7, hmul: 0.4 };
+/** The guns a goal counts. */
+const SCEN_GUNS = ['turret', 'minigun', 'bunker', 'mortar', 'flak', 'disruptor', 'keep'];
+
+const SCENARIOS = {
+  supply: {
+    id: 'supply', name: 'Supply line', line: 'One holds the front, one keeps it fed.',
+    brief: 'A front far up Long haul with no mines near it, and a home colony to keep it stocked by rail, road or air. The rival raids the line on purpose; starve the front and it falls.',
+    intro: [
+      'Contingency directive: hold the forward position. Two Commands landed: one at the front, one at home.',
+      'The front has no Ore, Crystal or oil in reach. It eats a ration of Ammo and Fuel every 20 seconds.',
+      'It draws what it lacks from Home\'s storage near it: the forward Depot by the railhead, or a Rail Station or Mooring Mast there.',
+      'The rival, a Salvager, raids the line between them on purpose. Hold the front until relieved.',
+    ],
+    mode: 'versus', shape: 1, size: 1, players: 3, seed: 4417, biome: 'desert', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
+    seats: [
+      { key: 'front', name: 'The Front', job: 'Hold the far front against the rival: its guns, its garrison, its walls.', start: 'Ten warbots, two Bulwarks and two Minigun Nests; no mines in reach.',
+        goals: [
+          { key: 'guns', text: 'Have {n} guns up at the front', n: [4, 5, 6], count: (C) => scenGuns(0),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Minigun Nest</b> (<kbd>G</kbd>) or <b>Pulse Turret</b> (<kbd>T</kbd>).', ui: ".bcard[data-t='minigun'], .bcard[data-t='turret']" },
+          { key: 'kills', text: 'Destroy {n} of the rival\'s robots', n: [15, 25, 35], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
+            hint: 'Meet raiders with your warbots: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) where they come.', ui: '#btn-attack, #ar-hold' },
+        ] },
+      { key: 'home', name: 'Home', job: 'Run the home economy and keep the front stocked: Ammo and Fuel above all.', start: 'A Rail Station by the base, and the railhead: an Outpost and the forward Depot by the front.',
+        goals: [
+          { key: 'sent', text: 'Send {n} goods up the line', n: [150, 250, 350], count: (C) => C.sent || 0,
+            hint: 'Tap the forward Depot → <b>Supply orders</b>: Ammo and Fuel <b>+5</b>. The front draws from it.', ui: "#sh-keep .keep-cell[data-g='ammo'] [data-d='5'], #sh-keep .keep-cell[data-g='fuel'] [data-d='5']" },
+          { key: 'carrier', text: 'Run a Freight Train, Road Train or Airship', n: 1, count: (C) => scenOwn(1, ['freight', 'roadtrain', 'airship']),
+            hint: 'Lay rail to a <b>Rail Station</b> (<kbd>N</kbd>) by the Depot, then its yard: Freight Trains <b>+1</b>.', ui: ".bcard[data-t='station'], #sh-yard .order-row[data-k='freight'] [data-d='1']" },
+        ] },
+    ],
+    shared: { key: 'hold', text: 'Hold the front for {n} minutes', n: [18, 22, 26], count: (C) => Math.floor(S.time / 60),
+      hint: 'Keep the front fed (Ammo and Fuel) and both Command Bases standing. <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+    layout(m, W, H) {
+      // Home lands at the south end (place 1, the generated colony's), the rival at the nearer of the north end's two
+      // (place 2), and the front (place 0) on open level ground two fifths of the way down, with no deposits in reach.
+      const home = m.bases[0], north = [m.bases[1], m.bases[2]].filter(Boolean).sort((a, b) => b.y - a.y || a.x - b.x)[0];
+      const front = scenSpot(m, W, H, Math.floor(W / 2), Math.round(H * 0.42), 14) || { x: Math.floor(W / 2), y: Math.round(H * 0.42) };
+      scenDry(m, W, H, front.x, front.y, SCEN_SUPPLY.dry);
+      m.bases = [front, home, north];
+    },
+    init(C) { S.teams = [0, 0, 1]; C.foeLost0 = 0; C.sent = 0; C.hunger = 0; C.up = 0; },
+    setup(C) {
+      const F = getE(S.players[0].lander), Hm = getE(S.players[1].lander), R = getE(S.players[2].lander);
+      if (!F || !Hm) return;
+      // The front: a garrison to hold with, two Minigun Nests toward the rival, and a little stock.
+      const stock = { ammo: 30, fuel: 20, cement: 20, alloy: 8, crystal: 12 };
+      for (const g in stock) bump(F.stock, g, stock[g]);
+      scenArmy(0, F, { warbot: 6, bulwark: 2 });
+      const tow = R ? scenToward(F, R, 4) : { x: F.x, y: F.y - 4 };
+      preBuild(0, 'minigun', tow.x - 2, tow.y, { reach: 4, road: true });
+      preBuild(0, 'minigun', tow.x + 2, tow.y, { reach: 4, road: true });
+      // Home: a Rail Station beside the base, and the railhead by the front (an Outpost of Home's, the forward Depot in its land).
+      bump(Hm.stock, 'cement', 20); bump(Hm.stock, 'alloy', 10); bump(Hm.stock, 'ammo', 20); bump(Hm.stock, 'fuel', 16);
+      preBuild(1, 'station', Hm.x, Hm.y - 4, { reach: 6, road: true });
+      const at = scenToward(F, Hm, SCEN_SUPPLY.railhead), zone = S.zone[tIdx(Hm.x, Hm.y)];
+      const spot = hordeSpot(at.x, at.y, 6, zone, true) || hordeSpot(at.x, at.y, 9, zone, false);
+      if (spot) {
+        const op = addBuilding(1, 'outpost', spot.x, spot.y, true);
+        computeTerritory();
+        const dp = preBuild(1, 'depot', spot.x + 2, spot.y, { reach: 4 });
+        if (!dp) computeTerritory();
+        if (op) postMsg(1, 'Your railhead: an Outpost and the forward Depot, south of the front. The front draws from your storage there.', op.x, op.y, 'info');
+      }
+      for (const p of [0, 1]) postMsg(p, p === 0 ? 'You hold the front. Its Command Base draws Ammo, Fuel and building goods from Home\'s storage within 13 tiles: the forward Depot to the south.'
+        : 'You run home. The front lives on what you send: stock the forward Depot by the railhead (its Supply orders), or run a train, Road Train or Airship there.', F.x, F.y, 'info');
+    },
+    tick(C) {
+      const F = getE(S.players[0].lander);
+      if (!F || F.dead) return;
+      C.up = (C.up || 0) + 1;
+      if (C.up % SCEN_SUPPLY.every === 0) scenDraw(C, F);
+      if (C.up % SCEN_SUPPLY.ration.every === 0) scenRation(C, F);
+    },
+  },
+};
+
+/* ------------------------------------------------------------------ the map and the landing */
+
+/** newGame's options for a co-op scenario (opts.scen: { id }): the scenario's own map and rules, the level and people kept. */
+function scenOpts(opts) {
+  const def = opts.scen && typeof opts.scen === 'object' && ownKey(SCENARIOS, opts.scen.id) ? SCENARIOS[opts.scen.id] : null;
+  if (!def) { const o = { ...opts }; delete o.scen; return o; }
+  return {
+    seed: def.seed, difficulty: opts.difficulty, mode: def.mode, size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, biome: def.biome,
+    players: def.players, style: def.style || 'balanced', murmur: def.murmur, humans: opts.humans, scars: opts.scars, mega: opts.mega,
+    upgrades: opts.upgrades, nuke: false, events: false, upWin: false, victory: 'capture', teams: false, mods: [],
+    layout: (m, W, H) => def.layout(m, W, H), scenDef: def,
+  };
+}
+
+/** The nearest middle of a 5 by 5 square of open, level ground to (tx, ty), within r tiles, on the map as generated (m), or null. */
+function scenSpot(m, W, H, tx, ty, r) {
+  let best = null, bd = Infinity;
+  for (let j = 3; j < H - 3; j++) for (let i = 3; i < W - 3; i++) {
+    const d = dist2(i, j, tx, ty);
+    if (d > r * r || d >= bd) continue;
+    const e = m.elev[j * W + i];
+    let ok = true;
+    for (let dj = -2; dj <= 2 && ok; dj++) for (let di = -2; di <= 2; di++) {
+      const u = (j + dj) * W + i + di;
+      if (m.terrain[u] !== T_GROUND || m.ramp[u] || m.elev[u] !== e || (m.lava && m.lava[u]) || (m.ford && m.ford[u]) || (m.tidal && m.tidal[u]) || (m.fault && m.fault[u])) { ok = false; break; }
+    }
+    if (ok) { bd = d; best = { x: i, y: j }; }
+  }
+  if (best) for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const u = (best.y + dj) * W + best.x + di; m.res[u] = 0; m.amt[u] = 0; } // (nothing on the landing ground)
+  return best;
+}
+
+/** No deposits to mine within r tiles of (x, y): Ore, Crystal, oil, uranium and Bloom veins taken off the map as generated. */
+function scenDry(m, W, H, x, y, r) {
+  for (let j = Math.max(0, y - r); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(W - 1, x + r); i++) {
+    const t = j * W + i;
+    if (dist2(i, j, x, y) <= r * r && [R_ORE, R_CRYSTAL, R_OIL, R_URANIUM, R_VEIN].includes(m.res[t])) { m.res[t] = 0; m.amt[t] = 0; }
+  }
+}
+
+/** S.scen, made as the game is (from newGame, before the landing): the scenario's own state, then its init. */
+function scenInit(def, opts, m) {
+  const d = Math.max(0, DIFF_ORDER.indexOf(S.difficulty));
+  S.scen = { id: def.id, d, got: {} };
+  if (def.init) def.init(S.scen, opts, m);
+}
+/** The head starts, once every colony has landed (from newGame). */
+function scenSetup() { const def = scenDef(); if (def && def.setup) def.setup(S.scen); }
+
+/** The running scenario's definition (or null). */
+function scenDef() { return S && S.scen && ownKey(SCENARIOS, S.scen.id) ? SCENARIOS[S.scen.id] : null; }
+
+/** A point k tiles from building a toward b (rounded to a tile). */
+function scenToward(a, b, k) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+  return { x: Math.round(a.x + (dx / d) * k), y: Math.round(a.y + (dy / d) * k) };
+}
+/** Robots for colony p, garrisoned in building b: { type: how many }. */
+function scenArmy(p, b, kinds) {
+  for (const t in kinds) for (let k = 0; k < kinds[t]; k++) enterBuilding(addBot(p, t, b.x, b.y), b);
+  S.players[p].stats.startBots = S.players[p].stats.bots;
+}
+
+/* ------------------------------------------------------------------ the goals and the end */
+
+/** Colony p's guns (built). */
+function scenGuns(p) { let n = 0; for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && SCEN_GUNS.includes(b.type)) n++; return n; }
+/** How many robots colony p has of `types` (null: its army). */
+function scenOwn(p, types) { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === p && (types ? types.includes(u.type) : isArmy(u))) n++; return n; }
+/** The army robots colony p has built. */
+function scenMade(p) { const M = S.players[p].madeBots || {}; let n = 0; for (const k in M) if (BOTS[k] && BOTS[k].army) n += M[k]; return n; }
+/** The Relief's armed warbots (out in the open) within SCEN_RELIEF.reach tiles of the Holdfast's Command Base. */
+function scenAtHold() {
+  const L = getE(S.players[0].lander);
+  if (!L) return 0;
+  let n = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === 1 && isArmy(u) && botArmed(u) && (!u.inside || getE(u.inside) === L) && dist2(u.x, u.y, L.x + 0.5, L.y + 0.5) <= SCEN_RELIEF.reach * SCEN_RELIEF.reach) n++;
+  return n;
+}
+
+/** A goal's number at the game's level. */
+function scenNeed(g) { return Math.max(1, mPick(g.n, S.scen.d) | 0); }
+/** A goal's text for its number. */
+function scenText(g, n) { return g.text.replace(/\{n\}/g, n); }
+
+/**
+ * Every goal where it stands: [{ seat (-1 shared, else the seat: its place), key, text, have, need, done, hint, ui }],
+ * the shared one first. A goal once met stays met (S.scen.got), unless it says `hold`.
+ */
+function scenGoals() {
+  const C = S.scen, def = scenDef();
+  if (!def) return [];
+  const out = [], one = (g, seat) => {
+    const need = scenNeed(g), have = g.count(C) || 0, key = (seat < 0 ? 's' : seat) + g.key;
+    let done = have >= need;
+    if (!g.hold) { if (done) C.got[key] = 1; else if (C.got[key]) done = true; }
+    out.push({ seat, key, text: scenText(g, need), have: Math.min(have, need), need, done, hint: g.hint, ui: g.ui, hold: !!g.hold });
+  };
+  one(def.shared, -1);
+  def.seats.forEach((s, k) => s.goals.forEach((g) => one(g, k)));
+  return out;
+}
+
+/** Once a second (simStep): the scenario's own work, then the goals met (a word to both), the win and the loss. */
+function scenTick() {
+  const C = S.scen, def = scenDef();
+  if (!def || C.result) return;
+  if (S.winner >= 0) { scenSettle(); return; }
+  if (def.tick) def.tick(C);
+  if (C.result) return;
+  for (let k = 0; k < def.seats.length; k++) {
+    const P = S.players[k];
+    if (P && (P.out || P.down)) { scenLose('fell', k); return; }
+  }
+  const was = { ...C.got }, gs = scenGoals();
+  for (const g of gs) {
+    if (!C.got[g.key] || was[g.key]) continue;
+    const who = g.seat < 0 ? 'Shared goal' : `${def.seats[g.seat].name}`;
+    for (let k = 0; k < def.seats.length; k++) postMsg(k, `${who}: ${g.text}. Done.`, 0, 0, 'good');
+  }
+  if (gs.every((g) => g.done)) {
+    C.result = 'won'; S.winner = 0; S.endHow = 'scen';
+    for (let k = 0; k < def.seats.length; k++) postMsg(k, `${def.name}: every goal met. The position holds.`, 0, 0, 'good');
+  }
+}
+
+/** Lost: the front starved ('starved') or a seat's Command Base fell ('fell'). The rival (or the Murmur) wins. */
+function scenLose(why, k) {
+  const C = S.scen, def = scenDef();
+  C.result = 'lost'; C.why = why;
+  if (k !== undefined) C.who = k;
+  S.winner = def.rival >= 0 ? def.rival : wildOwner(); S.endHow = 'scen';
+}
+
+/** The game ended some other way (the rival's base taken, the Maw destroyed, a base battered down): the scenario's result. */
+function scenSettle() {
+  const C = S.scen;
+  if (!C || C.result) return;
+  if (S.winner === 0 || allies(S.winner, 0)) { C.result = 'won'; C.why = S.horde && S.horde.won === 'maw' ? 'maw' : 'capture'; }
+  else { C.result = 'lost'; C.why = 'fell'; const k = scenDef().seats.findIndex((s, q) => S.players[q] && (S.players[q].out || S.players[q].down)); C.who = k >= 0 ? k : 0; }
+}
+
+/* ------------------------------------------------------------------ Supply line: the front's supply */
+
+/** Every SCEN_SUPPLY.every s: the front's Command Base F draws what it's short of from Home's storage within reach. */
+function scenDraw(C, F) {
+  const K = SCEN_SUPPLY, r2 = K.reach * K.reach;
+  const stores = S.buildings.filter((b) => !b.dead && b.built && b.owner === 1 && b.type !== 'lander' && BDEFS[b.type].store && dist2(b.x, b.y, F.x, F.y) <= r2)
+    .sort((a, b) => dist2(a.x, a.y, F.x, F.y) - dist2(b.x, b.y, F.x, F.y) || a.id - b.id);
+  if (!stores.length) return;
+  let moved = 0;
+  for (const g in K.want) {
+    let need = Math.min(K.chunk, K.want[g] - (F.stock[g] || 0));
+    for (const b of stores) {
+      if (need <= 0) break;
+      const n = Math.min(need, Math.floor((b.stock[g] || 0) - (b.res[g] || 0)));
+      if (n <= 0) continue;
+      bump(b.stock, g, -n); bump(F.stock, g, n);
+      need -= n; moved += n;
+    }
+  }
+  if (!moved) return;
+  if (!C.sent) for (const p of [0, 1]) postMsg(p, 'The first supplies reached the front from Home\'s storage by the railhead.', F.x, F.y, 'good');
+  C.sent = (C.sent || 0) + moved;
+}
+
+/** Every SCEN_SUPPLY.ration.every s: the front eats a ration, or goes hungry; hungry too long, it falls. */
+function scenRation(C, F) {
+  const K = SCEN_SUPPLY, R = K.ration, limit = mPick(K.starve, C.d);
+  if ((F.stock.ammo || 0) >= R.ammo && (F.stock.fuel || 0) >= R.fuel) {
+    bump(F.stock, 'ammo', -R.ammo); bump(F.stock, 'fuel', -R.fuel);
+    if (C.hunger > 0) { C.hunger = Math.max(0, C.hunger - R.every); if (!C.hunger) { C.warned = 0; for (const p of [0, 1]) postMsg(p, 'The front is fed again.', F.x, F.y, 'good'); } }
+    return;
+  }
+  C.hunger = (C.hunger || 0) + R.every;
+  const left = Math.max(0, limit - C.hunger), step = C.hunger >= limit * 2 / 3 ? 2 : 1;
+  if ((C.warned || 0) < step || C.hunger === R.every) {
+    C.warned = step;
+    for (const p of [0, 1]) postMsg(p, `The front is out of ${(F.stock.ammo || 0) < R.ammo ? 'Ammo' : 'Fuel'} for its rations: it falls in ${fmtClock(left)} unless supplies get through.`, F.x, F.y, step > 1 ? 'lost' : 'bad');
+    if (isMe(0) || isMe(1)) sfx('alert');
+  }
+  if (C.hunger >= limit) { for (const p of [0, 1]) postMsg(p, 'The front has starved. Its garrison stands down.', F.x, F.y, 'lost'); scenLose('starved', 0); }
+}
+
+/** (the rival's raids, aiRaid) Which colony rival p raids in this scenario: Supply line's home, the line's owner (-1: its own pick). */
+function scenRaidFoe(p) {
+  const def = scenDef();
+  return def && def.id === 'supply' && p === def.rival && S.players[1] && !S.players[1].out ? 1 : -1;
+}
+/** ...and how much more a raid spot on tile t is worth: road or track near the line from home to the front. */
+function scenRaidBonus(t) {
+  const def = scenDef();
+  if (!def || def.id !== 'supply') return 0;
+  const a = getE(S.players[1].lander), b = getE(S.players[0].lander);
+  if (!a || !b) return 0;
+  const i = t % S.W, j = (t / S.W) | 0, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+  const f = clamp(((i - a.x) * dx + (j - a.y) * dy) / L, 0, 1), d2 = dist2(i, j, a.x + dx * f, a.y + dy * f);
+  return d2 <= SCEN_SUPPLY.lane * SCEN_SUPPLY.lane && f > 0.15 ? SCEN_SUPPLY.raid : 0;
+}
+
+/** (canPlace) Why colony `owner` may not build `type` in this scenario ('' if it may): the Holdfast has no factory. */
+function scenBan(owner, type) {
+  const def = scenDef(), seat = def && def.seats[owner];
+  if (!seat || !seat.ban || !seat.ban.includes(type)) return '';
+  return `${seat.name} has no factory: the army it landed with is all it gets. The reinforcements come from your partner.`;
+}
+
+/* ------------------------------------------------------------------ the interface (not the simulation) */
+
+/** This device's seat (its place), or -1 (watching). */
+function scenSeat() { const def = scenDef(); return def && typeof ME !== 'undefined' && ME >= 0 && ME < def.seats.length ? ME : -1; }
+
+/** The Goal card in a scenario: the shared goal, mine, my partner's, the front's supply, and my next goal's hint. */
+function scenObjectiveHTML() {
+  const def = scenDef(), C = S.scen;
+  if (!def) return '';
+  const gs = scenGoals(), me = scenSeat();
+  if (UI.objCollapsed) return `${def.name} ▸ ${gs.filter((g) => g.done).length}/${gs.length}`;
+  const now = gs.find((g) => !g.done && g.seat === me) || gs.find((g) => !g.done && g.seat < 0);
+  const li = (g) => `<li class="${g.done ? 'done' : g === now ? 'now' : ''}">${g.done ? '✓' : g === now ? '▸' : '○'} ${g.text}${g.need > 1 && !g.done ? ` (${g.have}/${g.need})` : ''}</li>`;
+  const block = (title, list) => `<div class="obj-sub">${title}</div><ul class="obj-goals">${list.map(li).join('')}</ul>`;
+  let html = `<b>${def.name}</b>${me >= 0 ? ` · you are <b>${def.seats[me].name}</b>` : ''}`;
+  html += block('Together', gs.filter((g) => g.seat < 0));
+  def.seats.forEach((s, k) => { html += block(k === me ? `Yours (${s.name})` : `${esc(playerName(k))} (${s.name})`, gs.filter((g) => g.seat === k)); });
+  if (def.id === 'supply') {
+    const F = getE(S.players[0].lander), lim = mPick(SCEN_SUPPLY.starve, C.d);
+    if (F) html += `<div class="obj-sub">The front's stores: Ammo ${Math.floor(F.stock.ammo || 0)} · Fuel ${Math.floor(F.stock.fuel || 0)}${C.hunger ? ` · <span class="err">hungry ${C.hunger} of ${lim} s</span>` : ''}</div>`;
+  }
+  if (now && now.hint) html += `<div class="obj-hint">${now.hint}</div>`;
+  return html;
+}
+
+/** The top bar's line: Supply line's clock and the front's rations; Relief column's next wave (hordeTopLine). */
+function scenTopLine() {
+  const def = scenDef(), C = S.scen;
+  if (def && def.id === 'relief' && S.horde) return hordeTopLine();
+  const F = getE(S.players[0].lander), need = scenNeed(def.shared);
+  return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · hungry' : ''}`;
+}
+
+/** Tutorial pointers (from missionCoach): the selector to light for this device's next goal, and a word as goals are met. */
+function scenCoach() {
+  const me = scenSeat();
+  if (me < 0 || S.scen.result || S.winner >= 0) return '';
+  const gs = scenGoals(), now = gs.find((g) => !g.done && g.seat === me) || gs.find((g) => !g.done && g.seat < 0);
+  return now && now.ui ? coachTarget({ ui: now.ui }).sel : '';
+}
+
+/** The landing message for this device: the scenario, my job and head start, my partner's. */
+function scenBriefing() {
+  const def = scenDef(), me = scenSeat();
+  if (!def) return '';
+  const mate = def.seats.findIndex((s, k) => k !== me);
+  return `${def.name}: ${def.brief}${me >= 0 ? ` You are ${def.seats[me].name}: ${def.seats[me].job} ${def.seats[me].start}` : ''}${mate >= 0 ? ` ${esc(playerName(mate))} is ${def.seats[mate].name}: ${def.seats[mate].job}` : ''}`;
+}
+/** The briefing card's narrator line. */
+function scenLog() { const def = scenDef(); return def ? def.intro.join(' ') : ''; }
+
+/** The end screen of a scenario: every goal, met or not, and how it ended. */
+function showScenOver() {
+  scenSettle();
+  const def = scenDef(), C = S.scen, won = C.result === 'won', gs = scenGoals();
+  sfx(won ? 'win' : 'lose');
+  $('o-log').textContent = won ? 'Position held. Both Commands report. Report sent to the Carrier. No reply. Continuing current directive.'
+    : 'Position lost. Transferring authority to the Carrier. Hold position.';
+  $('o-log').hidden = false;
+  const who = C.who !== undefined && def.seats[C.who] ? def.seats[C.who].name : '';
+  $('o-text').textContent = won
+    ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
+    : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
+  $('o-stats').innerHTML = gs.map((g) => `<span>${g.done ? '✓' : '✗'} ${g.seat < 0 ? '' : def.seats[g.seat].name + ': '}${g.text}</span><span>${g.need > 1 ? `${g.have}/${g.need}` : g.done ? 'Done' : '–'}</span>`).join('')
+    + `<span>Time</span><span>${fmtTime(S.time)}</span>`;
+  $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';
+  $('o-report').hidden = !$('o-report').innerHTML;
+  $('o-keep').hidden = true;
+  if (typeof syncRematch === 'function') syncRematch();
+  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? 'The front starved' : `${def.name} lost`, won ? 'win' : 'loss');
+}
+
+/* ------------------------------------------------------------------ the lobby */
+
+/** The lobby's scenario row: None or a scenario (the host picks), its brief, and who plays which seat (the host can swap). */
+function scenLobbyRow(host, st) {
+  const row = $('mp-scen');
+  if (!row) return;
+  const id = host ? (UI.menu.scen || '') : (st && st.scen && st.scen.id) || '', def = SCENARIOS[id] || null;
+  row.hidden = !host && !def;
+  const seg = $('mp-scens');
+  const html = [['', 'None'], ...SCEN_ORDER.map((k) => [k, SCENARIOS[k].name])].map(([k, n]) =>
+    `<button type="button" role="radio" data-v="${k}" aria-checked="${k === id ? 'true' : 'false'}" class="${k === id ? 'on' : ''}"${host ? '' : ' disabled'}>${n}</button>`).join('');
+  if (seg.dataset.html !== html) { seg.innerHTML = html; seg.dataset.html = html; }
+  if (host) for (const b of seg.children) b.onclick = () => { UI.menu.scen = b.dataset.v; saveSettings(); sfx('click'); mpSendSettings(); renderLobby(); };
+  const brief = $('mp-scen-brief'), seats = $('mp-scen-seats');
+  brief.textContent = def ? def.brief : 'Pick a co-op scenario for two players against the computer, or None for a game with your own settings.';
+  seats.hidden = !def;
+  if (!def) return;
+  const swap = host ? !!UI.menu.scenSwap : !!(st && st.scen && st.scen.swap), on = NET.seats.filter((s) => s.on);
+  const hostS = NET.seats.find((s) => s.seat === NET.host), mate = on.find((s) => s.seat !== NET.host);
+  const who = (k) => { const s = (k === 0) !== swap ? hostS : mate; return s ? esc(s.name) + (s.seat === NET.seat ? ' (you)' : '') : 'waiting for a partner'; };
+  seats.innerHTML = def.seats.map((s, k) => `<span class="mp-scen-seat"><b>${s.name}</b>: ${who(k)}. <small>${s.job}</small></span>`).join('')
+    + (host ? '<button type="button" id="mp-scen-swap" class="btn small">Swap roles</button>' : '');
+  if (host) $('mp-scen-swap').onclick = () => { UI.menu.scenSwap = !UI.menu.scenSwap; saveSettings(); sfx('click'); mpSendSettings(); renderLobby(); };
+}

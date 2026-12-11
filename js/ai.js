@@ -4477,7 +4477,7 @@ const RAID_GAP = { easy: 320, medium: 250, normal: 180, hard: 120, warlord: 90 }
 const RAID_TIME = 60;    // seconds a raid lasts before the raiders head home
 const RAID_FIRST = 200;  // the first raid comes this long after the grace period
 function aiRaid(p, lvl) {
-  const P = S.players[p], enemy = rivalOf(p);
+  const P = S.players[p], enemy = S.scen && typeof scenRaidFoe === 'function' && scenRaidFoe(p) >= 0 ? scenRaidFoe(p) : rivalOf(p); // (a co-op scenario's rival raids the colony it names: Supply line's home, js/scenarios.js)
   // A raid made by an Army Group (aiGroupRaid): the Raid order does the rest. When it's home (or gone), the group is
   // broken up and its units go back to their garrisons; past its time, it's called out.
   if (P.raid && P.raid.g) {
@@ -4554,6 +4554,7 @@ function aiRaid(p, lvl) {
   // Rail raids (the owner's call, Dec 5 2026): the enemy's track where it hurts, a line its trains run on (the more trains
   // the better), its junctions and the track by its stations first (aiRailSpots).
   for (const sp of aiRailSpots(p, enemy, guards)) spots.push(sp);
+  if (S.scen && typeof scenRaidBonus === 'function') for (const sp of spots) sp.s += scenRaidBonus(sp.t); // (Supply line: the road and track up to the front first)
   const size = st.raidSize || 3;
   // Now and then (Medium and up), a foe's Maglev line instead: a pylon or a Terminal no gun covers (aiMagCut).
   if (aiMagCut(p, guards, size, st)) return;

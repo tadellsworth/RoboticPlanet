@@ -4968,7 +4968,11 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   **Next up (owner, Dec 11 2026: start these after the rival fight work and its queue).** The scenario list brainstormed
   that day; give each player a different job so neither is a spare pair of hands:
   1. **Supply line.** One holds a far front with no mines; the other runs home and keeps it stocked by rail, trucks or
-     Airships. The rival raids the line on purpose; the front falls if it starves. *(Start here.)*
+     Airships. The rival raids the line on purpose; the front falls if it starves. *(Built Dec 11 2026: see README,
+     Co-op scenarios. Open: real two-player tuning; the front's ration (1 Ammo, 1 Fuel every 20 s) and the starve
+     limit were set from headless runs only. Headless, Colonist, with a road and the Depot's supply orders the front held
+     22 minutes; the Salvager raided the line three times and never pressed the front itself: a stronger rival push may
+     be wanted.)*
   2. **Two fronts.** Two rivals attack from opposite sides on a timer; each player holds a side; one shared reserve.
   3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
      other keeps it alive; maybe a forced move of it late on.
@@ -4985,6 +4989,10 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
      each other's gaps.
   10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
       army, and must build and arrive in time. *(Start here, with 1: both lean on rail, Airships and Holdout waves.)*
+  The framework (Dec 11 2026, `js/scenarios.js`): a scenario picker in the lobby, the scenario's own map, seats and head
+  starts, two goals each and one shared, win and loss for both. Still open for the other eight: a won solo mission
+  unlocking its co-op version; scenarios on other maps (each needs its own `layout`); more than one rival (Two fronts);
+  a shared reserve (Two fronts) and different build menus per seat beyond `ban` (Holdout together).
   Shared rules: each player's own goal list plus one shared goal; a small different head start each (one has the Refit
   Works, the other trains); a won solo mission can unlock its co-op version.
 

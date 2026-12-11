@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// Co-op scenarios over the lockstep, headless (js/scenarios.js): the host's start settings (as mpScenSettings and
+// mpHostStart send them round, through JSON) carry the scenario, and every device makes its game from them with the
+// lobby's own mpGameOpts (js/mpui.js). Two devices then play it, each its own seat (place 0 and place 1), through a
+// stand-in for the relay, each giving its own orders (MP.order) as a player would. Partway, the second device reloads and
+// takes the host's snapshot. Every whole second the fingerprints (hashState) must match, with no desyncs (MP.desyncs).
+//  - Supply line: Home lays a road to the forward Depot and gives it supply orders (Ammo, Fuel); the Front puts up a
+//    Minigun Nest. Goods must reach the front (S.scen.sent), and its rations hold. Then, the same tick on every device,
+//    every goal is marked met: both devices see the win (winner 0, result 'won').
+//  - Supply line, starved: the front's stores and Home's are emptied; both devices see the front fall (result 'lost',
+//    why 'starved', the rival the winner) within the level's limit.
+// Usage: node tools/coop-scenarios-test.js [supply|starve]
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+const files = ['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js', 'lockstep.js', 'scenarios.js'];
+const grab = (src, head) => { const a = src.indexOf(head); if (a < 0) throw new Error('not found: ' + head); return src.slice(a, src.indexOf('\n}\n', a) + 3); };
+const ui = read('ui.js'), mpui = read('mpui.js');
+const lobby = ui.split('\n').find((l) => l.startsWith('const docKeyOf')) + '\n' + grab(mpui, 'function mpGameOpts(');
+const src = files.map(read).join('\n') + '\n' + lobby +
+  '\n;globalThis.__api = { newGame, simStep, getS: () => S, hashState, MP, mpStart, mpJoin, mpIn, mpFrame, getME: () => ME, mpGameOpts, scenGoals, canPlace, getE, SCENARIOS, SCEN_SUPPLY, mPick, run: (c) => eval(c) };' +
+  '\n;{ const step0 = simStep; simStep = function (dt) { step0(dt); if (globalThis.__hook) globalThis.__hook(); }; }';
+
+let HOOK = null;
+function device() {
+  const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Uint16Array, Int8Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array, performance };
+  ctx.sfx = () => {};
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const api = ctx.__api;
+  ctx.__hook = () => { if (HOOK) HOOK(api); };
+  return api;
+}
+
+/** A free tile for a `type` of player p's near its Command Base (the same answer on every device: the game is the same). */
+function spotFor(g, p, type) {
+  const S = g.getS(), L = g.getE(S.players[p].lander);
+  for (let r = 2; r < 9; r++) for (let j = L.y - r; j <= L.y + r; j++) for (let i = L.x - r; i <= L.x + r; i++) if (g.canPlace(p, type, i, j).ok) return [i, j];
+  return null;
+}
+
+function run(kind) {
+  const id = kind === 'starve' ? 'supply' : kind, log = [], devs = [];
+  let seq = 0;
+  const send = (msg) => { log.push({ ...JSON.parse(JSON.stringify(msg)), seq: ++seq }); };
+  const deliver = () => { while (log.length) { const m = log.shift(); for (const d of devs) if (d.live) d.mpIn(JSON.parse(JSON.stringify(m))); } };
+  const probe = device(), def = probe.SCENARIOS[id];
+  // The start's settings, as the host sends them for a scenario (mpScenSettings + mpHostStart), through JSON.
+  const settings = JSON.parse(JSON.stringify({
+    mode: def.mode, coop: [], scen: { id, swap: false }, seed: def.seed, diff: 'normal', size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, biome: def.biome,
+    players: def.players, style: 0, styles: [0, 0, 0, 0], nuke: false, mega: true, upWin: false, events: false, victory: 'capture', murmur: def.murmur, scars: 'off', teams: false, teamOf: null, mods: [],
+  }));
+  const humans = [0, 1], opts = probe.mpGameOpts(settings, humans);
+  for (const k of [0, 1]) {
+    const d = device();
+    d.newGame(opts);
+    d.getS().players[k].name = ['Ada', 'Bo'][k];
+    d.mpStart({ me: k, humans: humans.slice(), send });
+    d.live = true;
+    devs.push(d);
+  }
+  const S0 = devs[0].getS();
+  console.log(`${kind}: ${def.name}, map ${S0.W}x${S0.H}, ${S0.mode}, ${S0.players.length} players, teams ${JSON.stringify(S0.teams)}, device 2 runs place ${devs[1].getME()}`);
+  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 } }[kind], at = (s) => Math.round(s * 30);
+  // The forced moments (the same tick on every device, as a script would): every goal met; the front's stores emptied.
+  HOOK = (g) => {
+    const S = g.getS();
+    if (T.win && S.tick === at(T.win)) for (const x of g.scenGoals()) S.scen.got[x.key] = 1;
+    if (T.empty && S.tick >= at(T.empty) && S.tick % 30 === 0) for (const b of S.buildings) if (!b.dead && (b.owner === 0 || b.owner === 1) && (b.type === 'lander' || b.type === 'depot' || b.type === 'station')) { b.stock.ammo = 0; b.stock.fuel = 0; }
+  };
+  // Each player's own orders, given on their own device (MP.order): the script of a game.
+  const orders = [];
+  const once = (t, k, fn) => orders.push({ t, k, fn, done: false });
+  let banWhy = '';
+  if (kind === 'supply') {
+    once(5, 1, (g) => { const S = g.getS(), D = S.buildings.find((b) => b.type === 'depot' && b.owner === 1); g.MP.order('layRoad', [D.id]); g.MP.order('keep', [D.id, 'ammo', 20]); g.MP.order('keep', [D.id, 'fuel', 20]); });
+    once(8, 0, (g) => { const at = spotFor(g, 0, 'minigun'); if (at) g.MP.order('place', ['minigun', at[0], at[1]]); });
+  } else if (kind === 'relief') {
+    once(5, 1, (g) => { const S = g.getS(), F = S.buildings.find((b) => b.type === 'foundry' && b.owner === 1); g.MP.order('foundryOrder', [F.id, 'warbot', 6]); });
+    once(8, 0, (g) => { const at = spotFor(g, 0, 'turret'); if (at) g.MP.order('place', ['turret', at[0], at[1]]); const L = g.getE(g.getS().players[0].lander); banWhy = g.canPlace(0, 'foundry', L.x + 3, L.y + 3).reason || ''; });
+  }
+  const prints = [new Map(), new Map()];
+  let checks = 0, bad = 0, reloaded = false, rejoined = false, sentMid = 0, hungerMax = 0;
+  for (let step = 0; step < at(T.end) * 1.6 && devs[0].getS().time < T.end; step++) {
+    for (const d of devs) if (d.live) d.mpFrame(1 / 30 / 0.85);
+    deliver();
+    const S = devs[0].getS();
+    for (const o of orders) if (!o.done && devs[o.k].getS().time >= o.t && devs[o.k].MP.on) { o.done = true; o.fn(devs[o.k]); }
+    if (S.scen.id === 'supply' && S.time < (T.win || 1e9)) { sentMid = S.scen.sent || 0; hungerMax = Math.max(hungerMax, S.scen.hunger || 0); }
+    if (!reloaded && S.time >= T.reload) {
+      reloaded = true;
+      devs[1].live = false;
+      const d = device();
+      d.mpJoin({ me: 1, send, speed: 1 });
+      d.live = true; d.fresh = true;
+      devs[1] = d; prints[1] = new Map();
+    }
+    if (devs[1].fresh && devs[1].MP.on && !rejoined) rejoined = true;
+    for (let k = 0; k < devs.length; k++) {
+      const d = devs[k];
+      if (!d.live || !d.MP.on) continue;
+      const t = d.getS().tick;
+      if (k === 1 && d.fresh && t <= d.MP.snapTurn * 3) continue;
+      if (t % 30 === 0 && !prints[k].has(t)) prints[k].set(t, d.hashState());
+    }
+  }
+  for (let n = 0; n < 900 && devs[1].getS().tick < devs[0].getS().tick; n++) { devs[1].mpFrame(1 / 30 / 0.85); deliver(); }
+  for (const [t, h] of prints[1]) {
+    if (!prints[0].has(t)) continue;
+    checks++;
+    if (prints[0].get(t) !== h) { bad++; if (bad < 4) console.log(`  MISMATCH at tick ${t}`); }
+  }
+  const out = devs.map((d) => { const S = d.getS(); return { winner: S.winner, how: S.endHow, result: S.scen.result || '', why: S.scen.why || '', me: d.getME(), desyncs: d.MP.desyncs, time: Math.round(S.time), sent: S.scen.sent || 0, wave: S.horde ? S.horde.n : 0, made: (S.players[1].madeBots || {}).warbot || 0 }; });
+  console.log(`  devices: ${out.map((o) => `place ${o.me}: winner ${o.winner} ${o.how || ''} ${o.result} ${o.why} at ${o.time} s, desyncs ${o.desyncs}`).join(' | ')}`);
+  console.log(`  fingerprints compared ${checks}, differing ${bad}; device 2 reloaded and rejoined: ${rejoined}`);
+  const same = bad === 0 && checks > 20 && rejoined && out.every((o, k) => o.desyncs === 0 && o.me === k);
+  let ok = same;
+  if (kind === 'supply') {
+    const S = devs[0].getS(), F = devs[0].getE(S.players[0].lander), guns = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'minigun').length;
+    console.log(`  goods sent up the line before the win ${sentMid}, the front's worst hunger ${hungerMax} s, its Minigun Nests ${guns}, Ammo ${Math.floor(F.stock.ammo || 0)}`);
+    ok = ok && sentMid > 0 && hungerMax === 0 && guns >= 3 && out.every((o) => o.winner === 0 && o.result === 'won');
+  } else if (kind === 'starve') {
+    const lim = probe.mPick(probe.SCEN_SUPPLY.starve, 2);
+    ok = ok && out.every((o) => o.result === 'lost' && o.why === 'starved' && o.winner === def.rival && o.time <= T.empty + lim + 2 * probe.SCEN_SUPPLY.ration.every + 2);
+  } else {
+    const S = devs[0].getS(), hit = S.bots.filter((u) => !u.dead && u.hw && u.task && u.task.p === 1).length, turrets = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'turret').length;
+    console.log(`  waves sent ${S.horde.n}, cleared ${S.horde.cleared}, Murmur sent at the Relief ${hit}, the Relief's warbots built ${out[0].made}, the Holdfast's Pulse Turrets ${turrets}; a Bot Foundry for the Holdfast: "${banWhy}"`);
+    ok = ok && S.horde.n >= 1 && hit === 0 && out[0].made >= 1 && turrets >= 3 && /no factory/.test(banWhy) && out.every((o) => o.winner < 0);
+  }
+  console.log(`  ${ok ? 'OK' : 'FAILED'}`);
+  return ok;
+}
+
+const only = process.argv[2];
+let ok = true;
+for (const kind of ['supply', 'starve']) if (!only || only === kind) ok = run(kind) && ok;
+if (!ok) process.exitCode = 1;

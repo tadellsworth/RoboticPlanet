@@ -187,6 +187,7 @@ function mpRejoinGame() {
 
 /** The host's settings, as they're sent round (final: Random picked, for the start). */
 function mpMenuSettings(final, people) {
+  if (mpScenOn()) return mpScenSettings();
   if (UI.menu.mode === 'horde') return mpHordeSettings(final);
   const m = UI.menu, mode = m.mode === 'colony' ? 'colony' : 'versus', colony = mode === 'colony';
   const least = m.shapeRnd ? 2 : minPlayers(m.shape || 0), total = clamp(Math.max(Math.round(m.players) || 2, people || 2, least), 2, 4);
@@ -233,6 +234,23 @@ function mpHordeSettings(final) {
     sum: mpHordeSummary(pair, crew, size),
   };
 }
+/** (the host) Is a co-op scenario picked in the lobby (UI.menu.scen: js/scenarios.js)? */
+function mpScenOn() { return typeof SCENARIOS !== 'undefined' && !!UI.menu.scen && Object.prototype.hasOwnProperty.call(SCENARIOS, UI.menu.scen); }
+/**
+ * (the host) A co-op scenario: its own map, rival and rules (scenOpts), so the settings carry its id, who plays which
+ * seat (swap: the host takes seat 1) and the level (the difficulty picked in Change settings).
+ */
+function mpScenSettings() {
+  const m = UI.menu, def = SCENARIOS[m.scen];
+  const sum = [`Co-op scenario: ${def.name}`, DIFFICULTY[m.diff].label, SHAPE_PRESETS[def.shape].name, def.rival >= 0 ? `against ${PERSONALITIES[def.style].name}, a computer rival` : 'against the Murmur\'s waves'].join(' · ');
+  return {
+    mode: def.mode, coop: [], scen: { id: def.id, swap: !!m.scenSwap },
+    seed: def.seed, diff: m.diff, size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, shapeRnd: false, biome: def.biome, biomeRnd: false,
+    players: def.players, style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: false, mega: m.mega !== 0 && m.mega !== false, upWin: false, events: false, victory: 'capture',
+    upgrades: menuUpgrades(), murmur: def.murmur, scars: scarsPref(), teams: false, teamOf: null, mods: [], sum,
+  };
+}
+
 /** Horde in multiplayer, in a line for the lobby. */
 function mpHordeSummary(pair, crew, size) {
   const m = UI.menu, endless = m.diff === 'warlord' || m.hgoal === 'endless';
@@ -262,6 +280,7 @@ function mpTeamSeats() {
  */
 function mpCoopSeats() {
   if (NET.seat !== NET.host) return (NET.settings && NET.settings.coop) || [];
+  if (mpScenOn()) return []; // (a co-op scenario: a colony each)
   const m = UI.menu, colony = m.mode === 'colony';
   if (m.mode === 'horde') {
     // (Horde: the first person in who isn't tapped across gets a colony beside the host's; everyone else shares the host's)
@@ -278,6 +297,7 @@ function mpHostName() { return (NET.seats.find((s) => s.seat === NET.host) || {}
 
 /** The game in a line, for the lobby. */
 function mpSummary(size = menuSize()) {
+  if (mpScenOn()) return mpScenSettings().sum;
   if (UI.menu.mode === 'horde') return mpHordeSettings(false).sum;
   const m = UI.menu, bits = [];
   if (m.mode === 'colony') bits.push('Colony, co-op', m.cgoal === 'free' ? 'Free play' : `Made ready (green ${Math.round(GREEN.goal * 100)}%)`);
@@ -336,7 +356,15 @@ function renderLobby() {
       : `<small class="mp-docname">${docNameOf(v)}</small>`;
     return `<li class="ai" data-k="${slot}" title="${esc(docInfo(docKeyOf(v)))}"><span class="dot" style="background:${mpCpuColor(slot)}"></span><span class="nm">${sign}</span><small>computer${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small>${doc}</li>`;
   };
-  if (teams) {
+  if (st && st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id]) {
+    // A co-op scenario: the two people, each with the seat they'll play (the host's, unless swapped), and the computer rival.
+    const def = SCENARIOS[st.scen.id], on = NET.seats.filter((s) => s.on), mate = on.find((s) => s.seat !== NET.host);
+    for (const s of NET.seats) {
+      const k = s.seat === NET.host ? (st.scen.swap ? 1 : 0) : s === mate ? (st.scen.swap ? 0 : 1) : -1;
+      html += person(s, s.on ? LOOK_BASE.colors[k >= 0 ? k : 3] : '#555', k >= 0 ? `plays ${def.seats[k].name}` : 'only two play a scenario: watching');
+    }
+    if (def.rival >= 0) html += `<li class="ai"><span class="dot" style="background:${mpCpuColor(def.rival)}"></span><span class="nm">${CALLSIGNS[def.rival] || 'Computer'}</span><small>computer rival · ${PERSONALITIES[def.style].name}${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small></li>`;
+  } else if (teams) {
     // Two a side: the people on each team, then the computer in the empty places (in the colours they'll land in).
     for (const t of [0, 1]) {
       html += `<li class="mp-team"><span>Team ${t ? 'B' : 'A'}</span>${host ? '<small>tap a player to move them across</small>' : ''}</li>`;
@@ -381,13 +409,15 @@ function renderLobby() {
     T[seat] = to; UI.mpTeamOf = T; sfx('click'); mpSendSettings();
   };
   $('mp-sum').textContent = st ? st.sum : host ? mpSummary() : 'The host is setting up the game…';
+  if (typeof scenLobbyRow === 'function') scenLobbyRow(host, st); // (the co-op scenario picker: js/scenarios.js)
   $('mp-settings').hidden = !host;
   $('mp-start').hidden = !host;
   const room = mpRoom(st || { shape: UI.menu.shape || 0, shapeRnd: UI.menu.shapeRnd });
   let why = '';
   if (people.length < 2) why = `Waiting for the others: give them the room code ${NET.code}.`;
   else if (odd.length) why = `${odd.map((s) => s.name).join(' and ')} ${odd.length > 1 ? 'have' : 'has'} a different version of the game: close it and open it again (with the internet on) to update, then rejoin.`;
-  else if (total > room) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings (one marked “3–4 players” takes four).`;
+  else if (st && st.scen && people.length !== 2) why = 'A co-op scenario is for two players: one of you has to leave, or pick None for a game with your own settings.';
+  else if (total > room && !(st && st.scen)) why = `${st && !st.shapeRnd ? SHAPE_PRESETS[st.shape].name : 'That map type'} has room for ${room}: pick another map type in Change settings (one marked “3–4 players” takes four).`;
   $('mp-start').disabled = !!why;
   $('mp-lmsg').classList.remove('ok');
   // (Ready, on a relay that does it: js/polish3.js. The host may still start, with a second tap.)
@@ -509,7 +539,14 @@ function mpHostStart() {
   const settings = mpMenuSettings(true, own.length);
   // Teams: Team A takes the first two colonies (one side of the map), Team B the other two; the computer fills the rest.
   let slots;
-  if (settings.teams && settings.teamOf) {
+  if (settings.scen) {
+    // A co-op scenario: seat 0 plays place 0, seat 1 place 1 (the host seat 0 unless swapped); the computer's after.
+    if (on.length !== 2) return;
+    const mate = on.find((s) => s.seat !== NET.host);
+    slots = settings.scen.swap ? [mate.seat, NET.host] : [NET.host, mate.seat];
+    while (slots.length < settings.players) slots.push(-1);
+    settings.coop = [];
+  } else if (settings.teams && settings.teamOf) {
     slots = [-1, -1, -1, -1];
     for (const t of [0, 1]) NET.seats.filter((s) => s.on && settings.teamOf[s.seat] === t).forEach((s, n) => { slots[t * 2 + n] = s.seat; });
   } else if (coop.length) {
@@ -560,6 +597,7 @@ function mpGameOpts(s, humans) {
     scars: scarsOk(s.scars) ? s.scars : 'off', // (a host from before War scars sent none, and had none)
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,
+    scen: s.scen && typeof s.scen === 'object' && typeof s.scen.id === 'string' ? { id: s.scen.id } : undefined, // (a co-op scenario: js/scenarios.js)
   };
 }
 
@@ -615,15 +653,16 @@ function mpOnStart(m) {
   const ai = S.players.filter((P) => P.ai && !P.absent && foes(P.id, ME)).length;
   const ally = S.teams ? S.players.find((P) => allies(P.id, ME)) : null;
   const mates = coop ? coopMates().map(coopName) : [];
-  if (mates.length) {
+  if (S.scen && typeof scenBriefing === 'function') postMsg(ME, scenBriefing(), 0, 0, 'info'); // (a co-op scenario: my job, my partner's)
+  else if (mates.length) {
     const vs = [...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
     postMsg(ME, `Co-op: you and ${mates.join(' and ')} run one colony together${S.mode === 'colony' ? '' : vs ? `, against ${vs}` : ''}. Either of you can build, order and change anything; your cursors show on each other's map, and . (or Ping) marks a spot for both of you.`, 0, 0, 'info');
   } else postMsg(ME, `Multiplayer: you against ${[...others, ai ? `${ai} computer rival${ai > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}${ally ? `, with ${ally.name || 'a computer ally, ' + callsign(ally.id, true) + ','} on your side` : ''}. Your bots have landed: build up fast!`, 0, 0, 'info');
-  if (S.horde) postMsg(ME, hordeBriefing(), 0, 0, 'info'); // (Horde: the Maw, the first wave, the goal)
+  if (S.horde && !S.scen) postMsg(ME, hordeBriefing(), 0, 0, 'info'); // (Horde: the Maw, the first wave, the goal)
   doctrineLines();
   modsBriefing();
-  $('br-title').textContent = 'Before you start';
-  showBriefing(landingLog());
+  $('br-title').textContent = S.scen ? scenDef().name : 'Before you start';
+  showBriefing(S.scen ? scenLog() : landingLog());
 }
 
 /** The game was replaced (a reloaded page got it, or this device went astray and got the host's). */

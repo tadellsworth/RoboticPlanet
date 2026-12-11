@@ -963,6 +963,7 @@ function initMenu() {
   $('m-camps-back').onclick = () => { sfx('click'); showMenuView('home', true); };
   $('m-extra-back').onclick = () => { sfx('click'); showMenuView('home', true); };
   $('m-contingency').onclick = menuOpenContingency;
+  $('m-camp-coop').onclick = () => { sfx('click'); audioUnlock(); UI.menu.scen = UI.menu.scen || SCEN_ORDER[0]; openMulti(); }; // (Co-op scenarios: Multiplayer, a scenario picked for the lobby: js/scenarios.js)
   window.addEventListener('keydown', menuArrowKey);
   $('m-back').onclick = () => { sfx('click'); if (UI.mpSetup) mpSetupDone(); else showMenuView('home', true); };
   Object.defineProperty($('m-more'), 'open', { configurable: true, get: () => UI.menuView === 'setup', set: (v) => showMenuView(v ? 'setup' : 'home') });
@@ -4609,6 +4610,7 @@ function showGameOver() {
   $('o-log').hidden = true;
   $('o-report').hidden = true;
   if (S.mission) { showMissionOver(); return; }
+  if (S.scen) { showScenOver(); return; } // (a co-op scenario: every goal, met or not: js/scenarios.js)
   if (S.horde) { showHordeOver(); return; } // (Horde: the waves survived, the best kept)
   const won = S.winner === ME || allies(S.winner, ME), how = S.endHow || 'capture', many = nColonies() > 2;
   const The = S.players[S.winner] ? playerName(S.winner) : 'The rival'; // (its callsign; a person, in multiplayer: by name)
@@ -4834,6 +4836,7 @@ function missionCoach() {
       }
     }
   }
+  if (!def && S && S.scen && UI.inGame) sel = scenCoach(); // (a co-op scenario: this device's next goal)
   if (sel !== UI.glowSel) { for (const el of document.querySelectorAll('.tut-glow')) el.classList.remove('tut-glow'); UI.glowSel = sel; }
   // (Panels and menus rebuild their buttons, so the light goes back on each time.)
   if (sel) { try { for (const el of document.querySelectorAll(sel)) el.classList.add('tut-glow'); } catch (e) { UI.glowSel = ''; } }
@@ -12020,6 +12023,7 @@ function objectiveText() {
     ? `<span class="err">${cut.length === 1 ? `Your ${BDEFS[cut[0].type].name}${cut[0].built ? '' : ' site'} has` : `${cut.length} buildings have`} no road to storage.</span> Tap ${cut.length === 1 ? 'it' : 'one'} and choose <b>Lay road</b>.<br>` : '';
   if (S.mission) return warn + missionObjectiveHTML();
   if (S.contingency && typeof contObjective === 'function') return warn + contObjective(); // (js/contingency-battle.js)
+  if (S.scen) return warn + scenObjectiveHTML(); // (a co-op scenario: both goal lists and the shared one: js/scenarios.js)
   if (S.horde) return warn + fallenGoalLine() + hordeObjective(); // (Horde: the next wave; a partner down)
   for (const o of OBJECTIVES) if (!o.done()) return warn + o.text;
   if (warn) return warn;
@@ -12070,7 +12074,7 @@ function updateHUD() {
   if (cs && cs.dataset.k !== CALLSIGNS[ME] + PLAYER_COLORS[ME]) { cs.dataset.k = CALLSIGNS[ME] + PLAYER_COLORS[ME]; cs.style.setProperty('--pc', PLAYER_COLORS[ME]); $('callsign-name').textContent = callsign(ME); }
   // With day and night on, the time of day leads (a sun, a half-lit disc at dawn and dusk, a moon).
   const tn = todName(), tod = todEnabled() ? `<span class="tod-mark" style="color:${{ morning: '#ffb38a', day: '#ffd166', evening: '#ff8a4a', night: '#b8c8ff' }[tn]}">${tn === 'night' ? '☾' : '☀'}</span> ` : '';
-  const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
+  const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
   $('clock').title = todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '';
   updateWinCard(); // (first: folded under the Goal chip, it leaves a summary there)

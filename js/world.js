@@ -3931,6 +3931,8 @@ function richRes(t) {
  * map to settle at your own pace). opts.difficulty applies to versus only.
  */
 function newGame(opts) {
+  // A co-op scenario (opts.scen: { id }, see js/scenarios.js): its own map, players, rival and rules, whatever else the options say.
+  if (opts.scen && typeof scenOpts === 'function') opts = scenOpts(opts);
   // Horde (opts.horde: { level, goal }, see HORDE): a Colony game on Long haul against the waves from the Maw.
   const horde = opts.horde && typeof opts.horde === 'object' && !opts.mission && !opts.layout ? opts.horde : null;
   const mode = horde || opts.mode === 'colony' ? 'colony' : 'versus';
@@ -3983,7 +3985,7 @@ function newGame(opts) {
     bAt: new Int32Array(W * H),
     players: Array.from({ length: settings.players }, (_, p) => ({
       id: p,
-      absent: mode === 'colony' && p !== 0 && !(pair && p === 1),
+      absent: mode === 'colony' && p !== 0 && !(pair && p === 1) && !(opts.scenDef && p < opts.scenDef.seats.length), // (a co-op scenario's seats are all colonies)
       ai: (rival(p) && mode !== 'colony') || (p === 0 && !!opts.autoplay),
       mult: rival(p) ? DIFFICULTY[diff].mult : 1,
       lander: 0,
@@ -4013,6 +4015,7 @@ function newGame(opts) {
   if (opts.teams && mode === 'versus' && S.players.length === 4) { S.teams = [0, 0, 1, 1]; S.victory = 'capture'; }
   // Long haul 1 vs 2: the two at the far end are a team (any Victory: Domination and Uplinks are each colony's own).
   if (mode === 'versus' && vs12Map(settings)) S.teams = [0, 1, 1];
+  if (opts.scenDef) scenInit(opts.scenDef, opts, m); // (a co-op scenario: S.scen, its teams, and Relief column's waves: js/scenarios.js)
   if (m.spare) S.spare = { x: m.spare.x, y: m.spare.y }; // Crossroads for three: the free quarter's corner
   // The Hollow: its breaches, floating Crystal masses, the Murmur's nest sites and the pillars (see hollowMap).
   // Hollowgate: the cave mask (S.cave) and where its seats, entrances and the Murmur's nest sites are (see cavesMap).
@@ -4094,6 +4097,7 @@ function newGame(opts) {
   if (m.hollow) for (const r of m.hollow.relics) if (!S.bAt[tIdx(r.x, r.y)]) addLoot(r.x, r.y, r.goods, true);
   if (!grandCanyon) placePosts(seed);
   if (S.victory === 'uplinks') placeUplinks(seed);
+  if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if (opts.setup) opts.setup(S);
   clearCalmGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's ground: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
@@ -5235,6 +5239,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const def = BDEFS[type];
   if (!def || !def.cost) return { ok: false, reason: 'Cannot build that.' };
   if (def.mega) { const why = megaBlocked(owner, type); if (why) return { ok: false, reason: why }; }
+  if (S.scen && typeof scenBan === 'function') { const why = scenBan(owner, type); if (why) return { ok: false, reason: why }; } // (a co-op scenario's seat without a factory: js/scenarios.js)
   // A megastructure: its own tile's checks, then every tile of its square has to be open, level ground of yours.
   if (def.foot && axis !== '_') return footPlace(owner, type, i, j, skipBlockCheck, axis);
   // A two-tile building (the Mass Driver): both its tiles must do, on one level. (axis '_': one tile's own checks.)
@@ -7302,10 +7307,19 @@ function checkSave(o) {
     if (H.over != null && !(obj(H.over) && Object.keys(H.over).every((t) => ownKey(BOTS, t) && BOTS[t].wild && Number.isInteger(H.over[t]) && H.over[t] > 0))) bad();
     if (!Array.isArray(H.lanes) || !H.lanes.every((l) => Array.isArray(l) && l.every((w) => Array.isArray(w) && w.length === 3 && Number.isInteger(w[0]) && Number.isInteger(w[1]) && w[0] >= 0 && w[1] >= 0 && w[0] < o.W && w[1] < o.H && num(w[2])))) bad();
     for (const k of ['warned', 'sides', 'rr', 'mx', 'my', 'lost', 'pair', 'lostP', 'falls']) if (H[k] != null && !num(H[k])) bad();
-    if (H.mul != null && !(num(H.mul) && H.mul >= 1 && H.mul <= 3)) bad();
+    if (H.mul != null && !(num(H.mul) && H.mul >= 0.5 && H.mul <= 3)) bad();
     if (H.ps != null && !(Array.isArray(H.ps) && H.ps.length >= 1 && H.ps.length <= 4 && H.ps.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
     if (H.laneP != null && !(Array.isArray(H.laneP) && H.laneP.length === H.lanes.length && H.laneP.every((p) => Number.isInteger(p) && p >= 0 && p < o.players.length))) bad();
     if (H.won != null && !['maw', 'waves'].includes(H.won)) bad();
+  }
+  // A co-op scenario (S.scen: see js/scenarios.js): a known one, its level, plain numbers and its goals met.
+  if (o.scen != null) {
+    const C = o.scen, num = (v) => Number.isFinite(v);
+    if (!obj(C) || typeof SCENARIOS === 'undefined' || !ownKey(SCENARIOS, C.id) || !Number.isInteger(C.d) || C.d < 0 || C.d > 9) bad();
+    for (const k of ['hunger', 'sent', 'up', 'foeLost0', 'warned']) if (C[k] != null && !num(C[k])) bad();
+    if (!obj(C.got) || !Object.keys(C.got).every((k) => /^[a-z0-9]{1,12}$/.test(k) && C.got[k] === 1)) bad();
+    if (C.result != null && !['won', 'lost'].includes(C.result)) bad();
+    if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw'].includes(C.why)) bad();
   }
   // Orbital platforms (S.orb: see orbInit): decks, bridges (each strip on the map, its state) and control boxes (tile, holder).
   if (o.orb != null) {

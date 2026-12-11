@@ -106,6 +106,7 @@ function simStep(dt) {
   if (S.mode === 'colony' && !S.mission && !S.contingency && !S.horde && S.tick % 90 === 0) checkMilestones(); // (not in a Contingency battle against the Murmur)
   if (S.tick % Math.round(HIST_STEP / SIM_STEP) === 0) recordHistory();
   if (S.mission && S.tick % 30 === 0 && typeof checkMission === 'function') checkMission();
+  if (S.scen && S.tick % 30 === 23 && typeof scenTick === 'function') scenTick(); // (a co-op scenario's goals, supply and end: js/scenarios.js)
   if (S.contingency && S.tick % 30 === 0 && typeof contBattleCheck === 'function') contBattleCheck(); // (a Contingency battle's cap and hold: js/contingency-battle.js)
   if (S.landmarks && S.landmarks.length && S.tick % 10 === 7 && typeof lmTick === 'function') lmTick(10 * dt); // (a landmark's clock or wreck: js/landmarks.js)
   if (S.town && S.tick % 3 === 1) townTick(3 * dt); // (Passenger Town's sentries)
@@ -17645,7 +17646,7 @@ function murmurStart(level) {
   if (!murmurGround(S.settings && S.settings.biome)) return; // (no Murmur on the moon)
   S.wildlife = true;
   S.settings.murmur = level;
-  if (S.mode !== 'colony' || (S.horde && S.horde.pair)) { // (Horde side by side: player 1 is a colony too)
+  if (S.mode !== 'colony' || (S.horde && S.horde.pair) || S.scen) { // (Horde side by side, and a co-op scenario: player 1 is a colony too)
     if (!S.wildSlot) {
       const id = S.players.length;
       S.players.push({
@@ -28155,6 +28156,7 @@ function hashState() {
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
+  if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   return h >>> 0;
 }
@@ -32051,7 +32053,7 @@ function hordeCritter(e, from, maw) {
   const H = S.horde, lane = H.lanes[e.l % H.lanes.length] || [], p = hordeLaneP(e.l);
   if (e.t === 'harrow') {
     const u = spawnHarrow(from.x + 0.5, from.y + 0.5, p, { nest: maw.id, quiet: true });
-    if (u) { u.hw = e.n; u.hp = u.maxHp = Math.round(BOTS.harrow.hp * hordeHarrowHp(e.n)); postMsg(p, 'A Harrow leads this wave down the map: the biggest of the Murmur. Small arms barely scratch it: meet it in the open with Railgunners, Mortars, Torches and Missiles.', u.x, u.y, 'lost'); }
+    if (u) { u.hw = e.n; u.hp = u.maxHp = Math.round(BOTS.harrow.hp * hordeHarrowHp(e.n) * (H.hmul || 1)); postMsg(p, 'A Harrow leads this wave down the map: the biggest of the Murmur. Small arms barely scratch it: meet it in the open with Railgunners, Mortars, Torches and Missiles.', u.x, u.y, 'lost'); } // (H.hmul: a co-op scenario's smaller Harrows, js/scenarios.js)
     return;
   }
   // (from a side tunnel: on from the first waypoint past it)

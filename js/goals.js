@@ -486,7 +486,7 @@ function metaHordeOver(g) {
 /** Things done in a game (any game played without help), looked at once a second. */
 function metaDeeds() {
   const A = metaAchieved(), P = S.players[ME];
-  if (S.horde) metaHordeTick(A, P);
+  if (S.horde && !S.scen) metaHordeTick(A, P);
   if (!A.ropeway && S.buildings.some((b) => !b.dead && b.owner === ME && b.type === 'ropeway' && b.far)) metaEarn('ropeway');
   if (!A.train && metaMade(P, 'freight') > 0) metaEarn('train');
   if (!A.nest && S.mode === 'colony' && S.wildlife && (P.stats.captured || 0) > 0) metaEarn('nest');
@@ -567,7 +567,7 @@ function metaGameOver() {
     const g = META.game, lines = [];
     if (metaWatched() && !metaAssisted()) { metaStormTick(); metaDeeds(); }
     if (S.mission) metaCampaign();
-    if (S.horde) metaHordeOver(g);
+    if (S.horde && !S.scen) metaHordeOver(g);
     const won = S.winner === ME || allies(S.winner, ME);
     if (!g.f.ended && S.mode === 'versus' && metaCounts()) {
       g.f.ended = 1; META.gamesDirty = true;
