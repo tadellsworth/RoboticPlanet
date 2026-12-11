@@ -4304,19 +4304,25 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   - *Roll it out to Custom games* (and Versus) once all of it has been gone through, with the rival researching
     sensibly, measured on the usual test sets.
 - **Terrain routes view: what next** (v1 built Nov 27 2026: `js/routes.js`, Shift+R or ROUTES on the minimap; see
-  README "Terrain routes"). Open questions and the next steps:
-  - **What-if preview (next):** while placing a Wall line, a Ramp, a Viaduct, a turret or an earthwork, show how the
-    routes and back doors would change (work `rtAnalyse` out on the plan as if built: walls and earthworks as buildings
-    on the plan's tiles, a Ramp as `S.ramp`, a Viaduct as a link), and a "routes it closes / opens" line in the banner.
-    Needs a way to run `findPath` against a planned state without touching `S` (a small overlay of extra blocked or
-    joined tiles passed in the options).
+  README "Terrain routes"). **Owner's decision, Dec 12 2026:** the Ground mode is a plain check for the owner's own use,
+  "can enemy bots walk from my base through this terrain": it shows the walkable ground and cliffs, and a click draws a
+  way on foot from your Command Base to the tile pointed at, over the terrain as it stands (breadth-first over
+  `rtStep`, existing Ramps only, buildings ignored, any way, not the shortest), or says there is none. No ramps added,
+  no `findPath` or army options, and the automatic approach routes, gates and back doors on Ground are gone. Aircraft
+  and Ships stay as they were. Open questions and the next steps:
+  - ~~What-if preview: while placing a Wall line, Ramp or turret, show how the approach routes and back doors would
+    change.~~ No longer applies (no approach routes or back doors on Ground). A smaller cousin could still fit: while
+    placing a Ramp or Break Ramp with the view open, redraw the way on foot as if the Ramp were there (ask the owner).
   - Ships carry no army yet: the sea routes show where a landing could come once they do (and the AI's beach landings
     by ferry, `AI_BEACH`, are not drawn as routes). Airships and aircraft drops (Drop Outposts) as air origins.
-  - Should a gate's warning be its own (a narrow gap on a route with nothing covering it) as well as the entry's?
-  - The minimap could show the routes and back doors too (a red dot at each), and a message when a new back door opens
-    (a cliff levelled, a Ramp or Viaduct built by the rival).
-  - Diagonal gaps (two cliffs meeting at a corner) are not found as gates yet; only gaps across a row or a column.
-- **Terrain detail view: see the routes through the terrain** (the owner, Nov 2026; v1 built, see above). So a player can tell at a
+  - ~~Should a gate's warning be its own as well as the entry's?~~ No longer applies (gates removed, Dec 12 2026).
+  - ~~The minimap could show the routes and back doors too, and a message when a new back door opens.~~ No longer
+    applies to Ground; for Aircraft and Ships still open.
+  - ~~Diagonal gaps are not found as gates yet.~~ No longer applies (gates removed).
+  - Open: Viaducts and Ropeways carry robots but the way on foot doesn't use them (only `walkable` and `canStep`), and
+    the old dashed links for them are gone from Ground. Should the walk cross them too, or mark them again?
+- **Terrain detail view: see the routes through the terrain** (the owner, Nov 2026; v1 built, see above; its Ground
+  approach routes, gates and back doors replaced by a point-and-walk check, Dec 12 2026). So a player can tell at a
   glance which cliffs, ramps and gaps let an enemy walk round to the base, and so that no enemy robots can sneak round a
   cliff into it unseen. An overlay, like the traffic map and the goods-flow overlay (a toggle, `Shift+T` style, and a
   button on the phone), over the terrain:

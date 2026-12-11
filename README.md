@@ -1951,35 +1951,36 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a minute of game time (`GFLOW_FADE`) and works out each tile's total and main good. Only tiles in view are drawn, one
   stroke per good and width.
 - **Terrain routes** (`js/routes.js`; **Shift+R** from the map, or the **ROUTES** tag on the minimap, `#mm-routes`;
-  `SHIFT_KEYS.r`, which gives Shift+R back to turning an Orbital Lift while one is being placed): an overlay of the ways
-  through the terrain into your base, with a card (`#rt-card`, bottom left) to switch the mover between **Ground**,
-  **Aircraft** (**Spacecraft** on a map with `asteroids`, `orbital` or `space`, `rtSpace`) and **Ships**. Display only:
-  `rtAnalyse(me, mover)` reads `S` and writes nothing (`hashState` is unchanged; it never calls `dangerMap`, so it can't
-  change when the danger maps are worked out: it reads `DANGER.maps` only when they are current for this game).
-  - **Ground:** walkable ground shaded green (paler in areas no foe's route starts in), the rest dark; cliff edges
-    between walkable tiles that `canStep` refuses, orange at one level, red at two or more; Ramps striped, fords dotted,
-    bridges and tunnels outlined. **Gates** (`rtGates`): a run of `RT_GATE_W` (3) tiles or fewer between whatever stops
-    a ground robot, with the way on through it at least 2 tiles both sides and ground at least 2 tiles wider beyond, one
-    gate a joined group at its narrowest tile; and a Ramp no more than 4 wide. Cached while the terrain is the same
-    (`rtTerrainKey`, a hash of terrain, levels, ramps, roads and fords). Viaducts, Ropeways, saps and Mass Driver lines are
-    dashed links (`rtLinks`).
-  - **Approach routes** (`rtOrigins`, `rtTargets`): from each rival's Command Base, its armed army robot nearest your
-    base and its Mass Driver landings, Catchers and far Drivers (the nearest 3 Murmur nests when there is no rival) to your Command Base; from the nearest
-    origin to your Bot Foundry, Keep and megastructures (3 targets at most). Found with `findPath` and the options of an
-    armed army on the march (`rtOpts`: `breach`, `WARBOT_OFFROAD`, your guns' cover, `ew` 3, groves and radiation for an AI).
-  - **Back doors** (`rtEntry`): the first tile of a route in your land, and the `RT_DEPTH` (6) tiles from 2 before it:
-    covered by a defence in reach (`rtCoverMap`: Pulse Turret, Keep, Minigun Nest, Mortar Pit, Disruptor Tower, a manned
-    Bunker; an amber warning if they have no ammo, `gunReach`), a Wall or Gate of yours on it, your earthwork on it, or a
-    manned garrison other than the Command Base within `RT_GARRISON_R` (5). Otherwise a red warning. Aircraft: straight
-    lines from rival Airfields and bases, covered only by a Flak Gun. Ships: from rival Ports' docks over open water
-    (`rtSeaRoute`) to the nearest water beside your land.
-  - **When:** at once on opening or switching; then at most every `RT_EVERY` (3) seconds of render time, and only when
-    `rtSig` (terrain, roads, land, buildings standing and built, garrisons, foes' armies to 4 tiles) has changed, or
-    every 15 s regardless. The shading and edges are baked into one canvas (`RT.layer`, up to 12 px a tile) when the
-    terrain changes and drawn scaled each frame; gates, links, routes and warnings are drawn live (`routesGround` under
-    the buildings, `routesOver` over them). Measured in Chromium: about 7 to 11 ms a working-out on a Huge map (ground;
-    under 1 ms for air and sea), the layer about 27 ms when the terrain changes, about 50 ms on Planetary; the check that
-    nothing changed, 0.2 ms. `node tools/routes-test.js` checks it headless.
+  `SHIFT_KEYS.r`, which gives Shift+R back to turning an Orbital Lift while one is being placed): an overlay of the
+  terrain with a card (`#rt-card`, bottom left) to switch the mover between **Ground**, **Aircraft** (**Spacecraft** on a
+  map with `asteroids`, `orbital` or `space`, `rtSpace`) and **Ships**. Display only: it reads `S` and writes nothing
+  (`hashState` is unchanged).
+  - **Ground** (owner, Dec 12 2026: a plain "can robots walk from my base to there" check): walkable ground shaded
+    green, the rest dark; cliff edges between walkable tiles that `canStep` refuses, orange at one level, red at two or
+    more; Ramps striped, fords dotted, bridges and tunnels outlined. **Pointing:** while it is open on Ground in the
+    normal view (`rtPointing`), a left click on the map that isn't a drag sets the target tile (`rtPoint`, from
+    `onPointerUp` in `js/input.js`; it selects, deselects and orders nothing, a left drag pans instead of boxing);
+    right-click or Esc clears it (`rtClearTarget`). `rtWalk(me, goal)` is a plain breadth-first search from the tile of
+    your Command Base over `rtStep` (`walkable` and `canStep`, the four orthogonal neighbours): existing Ramps, fords,
+    bridges and tunnels count, nothing is added or assumed, buildings are ignored, and any way found is shown (not the
+    best one). No `findPath` and no army options. The way is a dashed yellow line with its length in tiles; no way, a red
+    × on the target and "No way on foot from your base" on the card. Worked out again only when the target, your base's
+    tile or the terrain (`rtTerrainKey`, a hash of terrain, levels, ramps, roads and fords; looked at once a second)
+    changes. There are no approach routes, gates, links or back doors on Ground any more.
+  - **Aircraft and Ships** (`rtAnalyse(me, mover)`, `rtOrigins`, `rtTargets`): Aircraft, straight lines from rival
+    Airfields and bases to your Command Base and (from the nearest origin) your Bot Foundry, Keep and megastructures (3
+    targets at most), covered only by a Flak Gun. Ships: from rival Ports' docks over open water (`rtSeaRoute`) to the
+    nearest water beside your land. **Back doors** (`rtEntry`): the first tile of a route in your land, and the
+    `RT_DEPTH` (6) tiles from 2 before it: covered by a defence in reach (`rtCoverMap`: for ships Pulse Turret, Keep,
+    Minigun Nest, Mortar Pit, Disruptor Tower, a manned Bunker; an amber warning if they have no ammo, `gunReach`), or a
+    manned garrison other than the Command Base within `RT_GARRISON_R` (5). Otherwise a red warning; **Show** on the card
+    steps through them (`rtShowNext`). Worked out at once on opening or switching, then at most every `RT_EVERY` (3)
+    seconds of render time when `rtSig` (terrain, roads, land, buildings standing and built, garrisons) has changed, or
+    every 15 s regardless.
+  - The shading and edges are baked into one canvas (`RT.layer`, up to 12 px a tile) when the terrain changes and drawn
+    scaled each frame (`routesGround` under the buildings); the way, routes and warnings are drawn live (`routesOver`).
+    `node tools/routes-test.js` checks it headless: a way found, none up a cliff with no Ramp, one up an existing Ramp,
+    buildings ignored, `hashState` unchanged, and the Aircraft and Ships routes.
 - **Logistics gaps (Nov 28 2026; `tools/logistics-gaps-test.js`):**
   - *Priority is delivery order.* `dispatch` already sorted its requests by `prioRank`; now a far Rail Station or Depot
     stocking itself for a High building it serves (`c.railBy`, `servesHigh`) asks as urgently as that building, and a
@@ -6642,7 +6643,7 @@ js/polish.js              interface helpers: reach rings, health bars switch, +N
 js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours in the lobby, who's reconnecting
 js/charts.js              line and bar charts for the statistics screen
 js/economy.js             the Economy panel: each good, the whole supply chain, bottlenecks, History; its map overlay
-js/routes.js              Terrain routes (Shift+R): walkable ground, cliffs, ramps, narrow gaps, approach routes and back doors (looks only)
+js/routes.js              Terrain routes (Shift+R): walkable ground, cliffs, ramps; click for the way on foot from your base (looks only)
 js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)

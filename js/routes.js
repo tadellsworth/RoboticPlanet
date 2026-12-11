@@ -1,35 +1,30 @@
 'use strict';
 /*
- * Terrafall — the Terrain routes view (Shift+R, or the ROUTES tag on the minimap): the ways through the terrain into
- * your base, so a back door round a cliff shows before a rival's army walks through it.
+ * Terrafall — the Terrain routes view (Shift+R, or the ROUTES tag on the minimap).
  *
- *  - Ground robots (the default): the ground a ground robot can walk, shaded; cliff edges (orange where one level
- *    could take a Ramp, red where the drop is two levels or more); Ramps, fords, bridges and tunnels marked; and the
- *    narrow gaps (RT_GATE_W tiles or less, with open ground either side) as bright gates. Viaducts, Ropeways, saps and
- *    Mass Driver lines are drawn as links between their two ends.
- *  - Approach routes: from each rival's Command Base, its nearest armed robot and its Mass Driver landings (the
- *    Murmur's nests in a colony), the route its army would march to your Command Base and key buildings, found with
- *    the game's own route search (findPath, with the options a rival's army marches with: earthworks, groves, the
- *    cover of your guns, breaking through walls). Where a route comes into your land with nothing of yours covering
- *    its first RT_DEPTH tiles (a defence in reach, a Wall or Gate it must break, an earthwork, a manned garrison) it is
- *    a back door: a red warning there. Covered only by guns with no ammo: an amber one.
+ *  - Ground robots (the default): the ground a ground robot can walk, shaded; cliff edges (orange one level, red two
+ *    or more); Ramps, fords, bridges and tunnels marked. Click the map (left button, no drag) to point at a tile: the
+ *    view draws a way on foot from your Command Base to it, over the terrain exactly as it stands (a plain
+ *    breadth-first search over rtStep: walkable ground and canStep, so existing Ramps, fords, bridges and tunnels
+ *    count and nothing is added or assumed; buildings ignored; any way, not the best one). No way: the target is
+ *    marked and the card says so. Clicking again moves the target; right-click or Esc clears it. (Owner, Dec 12
+ *    2026: a plain "can bots walk from my base to there" check, no approach routes, gates or back doors.)
  *  - Aircraft (Spacecraft on a space map): everything open; straight lines from rival Airfields and bases; covered
  *    where a Flak Gun of yours reaches. Ships: open water only; from rival Ports to your shore; covered by a defence
- *    that reaches the landing.
+ *    that reaches the landing. Where one comes into your land with nothing covering it: a back door.
  *
- * Display only: worked out from S and never written to it (hashState is untouched), when the view opens, when the
- * mover changes, and then at most every RT_EVERY seconds while it stays open; the shading and edges are drawn once
- * into a canvas layer (RT.layer) and made again only when the terrain changes. rtAnalyse is plain data, so the
- * headless test (tools/routes-test.js) runs it without a page.
+ * Display only: worked out from S and never written to it (hashState is untouched). The ground route is worked out
+ * again only when the target or the terrain (rtTerrainKey) changes; Aircraft and Ships at most every RT_EVERY s. The
+ * shading and edges are drawn once into a canvas layer (RT.layer) and made again only when the terrain changes.
+ * rtWalk and rtAnalyse are plain data, so the headless test (tools/routes-test.js) runs them without a page.
  */
 
-const RT_GATE_W = 3; // a gap this many tiles wide or narrower, open ground either side, is a gate
 const RT_DEPTH = 6; // how many tiles into your land a route must meet something of yours, or it is a back door
 const RT_GARRISON_R = 5; // a manned garrison covers a route this near it
 const RT_EVERY = 3; // seconds between workings-out while the view is open
 const RT_MOVERS = ['ground', 'air', 'sea'];
 
-const RT = { on: false, mover: 'ground', data: null, at: -99, calc: -99, sig: '', layer: null, layerKey: '', ms: 0, pick: -1 };
+const RT = { on: false, mover: 'ground', data: null, at: -99, calc: -99, sig: '', layer: null, layerKey: '', ms: 0, pick: -1, goal: -1 };
 
 /* ------------------------------------------------------------------ the analysis (plain data, no page) */
 
@@ -91,12 +86,8 @@ function rtFoes(me) {
   return out;
 }
 
-/**
- * Where the routes start, for the mover: [{ x, y, p, kind, label }]. Ground: each rival's Command Base, its armed
- * robot nearest your base (when well clear of the base) and its Mass Driver landings (Catchers, far Drivers); the Murmur's nests if there's
- * no rival. Air: rival Airfields and bases. Sea: rival Ports.
- */
-function rtOrigins(me, mover, home) {
+/** Where the routes start, for the mover: [{ x, y, p, kind, label }]. Air: rival Airfields and bases. Sea: rival Ports. */
+function rtOrigins(me, mover) {
   const out = [], fs = rtFoes(me);
   const add = (x, y, p, kind, label) => { if (!out.some((o) => dist2(o.x, o.y, x, y) < 64)) out.push({ x, y, p, kind, label }); };
   for (const p of fs) {
@@ -104,20 +95,6 @@ function rtOrigins(me, mover, home) {
     if (mover === 'sea') { for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && BDEFS[b.type].port) add(b.x, b.y, p, 'port', 'Port'); continue; }
     if (mover === 'air') { for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && BDEFS[b.type].airfield) add(b.x, b.y, p, 'airfield', 'Airfield'); }
     if (L && !L.dead && L.owner === p) add(L.x, L.y, p, 'base', 'Command Base');
-    if (mover !== 'ground') continue;
-    for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && (BDEFS[b.type].catcher || (BDEFS[b.type].mdriver && b.mdFar))) add(b.x, b.y, p, 'catcher', 'Mass Driver landing'); // (its Catchers and far Drivers)
-    let best = null, bd = Infinity;
-    for (const u of S.bots) {
-      if (u.dead || u.owner !== p || u.inside || !isArmy(u) || BOTS[u.type].air || BOTS[u.type].sea || !botArmed(u)) continue;
-      const d = dist2(u.x, u.y, home.x, home.y);
-      if (d < bd) { bd = d; best = u; }
-    }
-    if (best) add(Math.floor(best.x), Math.floor(best.y), p, 'army', 'Nearest warbot');
-  }
-  if (!fs.length && mover === 'ground' && S.wildlife) {
-    const wo = wildOwner(), nests = S.buildings.filter((b) => !b.dead && b.owner === wo && BDEFS[b.type].wild)
-      .sort((a, b) => dist2(a.x, a.y, home.x, home.y) - dist2(b.x, b.y, home.x, home.y));
-    for (const b of nests.slice(0, 3)) add(b.x, b.y, wo, 'nest', 'Murmur nest');
   }
   return out;
 }
@@ -131,18 +108,6 @@ function rtTargets(me) {
     .sort((a, b) => rank(b) - rank(a) || a.id - b.id);
   for (const b of keys) { if (out.length >= 3) break; if (!out.some((o) => dist2(o.x, o.y, b.x, b.y) < 36)) out.push({ x: b.x, y: b.y, b, label: BDEFS[b.type].name }); }
   return out;
-}
-
-/** The options a rival's army marches with (as routeOpts does for an armed warbot on the march). */
-function rtOpts(p) {
-  const P = S.players[p], o = { who: p, breach: true, offMul: typeof WARBOT_OFFROAD !== 'undefined' ? WARBOT_OFFROAD : 1 };
-  // (your guns' cover as the march sees it: the danger map as the game last worked it out; never worked out from here)
-  if (typeof DANGER !== 'undefined' && DANGER.s === S && DANGER.maps && DANGER.maps[p]) o.coverMap = DANGER.maps[p];
-  if (P && P.ai && S.rads && S.rads.length) o.rad = true;
-  if (S.ewK) o.ew = 3;
-  if (S.grove && P && P.ai) o.grove = p;
-  if (isWild(p)) { o.breach = false; delete o.grove; }
-  return o;
 }
 
 /** A water route for ships from Port tile (x, y) to the nearest water beside player me's land, or null. */
@@ -209,135 +174,44 @@ function rtEntry(path, me, cover, mover) {
     if ((c & 3) === 2) return { entry: path[k0], state: 'held', why: mover === 'air' ? 'a Flak Gun covers it' : 'a defence covers it' };
     if (c & 4) return { entry: path[k0], state: 'held', why: 'a manned garrison covers it' };
     if ((c & 3) === 1) dry = true;
-    if (mover !== 'ground') continue;
-    const b = S.bAt[t] ? getE(S.bAt[t]) : null;
-    if (b && b.owner === me && BDEFS[b.type].barrier) return { entry: path[k0], state: 'held', why: `your ${BDEFS[b.type].name} stands across it` };
-    if (S.ewK && S.ewK[t] && S.ewH[t] && S.ewO[t] - 1 === me) return { entry: path[k0], state: 'held', why: 'your earthwork stands across it' };
   }
   return dry ? { entry: path[k0], state: 'dry', why: 'only guns with no ammo cover it' } : { entry: path[k0], state: 'open', why: 'nothing of yours covers it' };
 }
 
 /**
- * The narrow gaps in the ground: runs of RT_GATE_W tiles or fewer between cliffs (or water, rock, the map's edge),
- * with the way on through them and open ground beyond on both sides. [{ t, o: 'h' (the gap runs east-west, the way
- * through north-south) or 'v', a, b (its two ends, tile edges), w }], one a gap (its narrowest tile).
+ * Ground: a way on foot from player me's Command Base to tile goal, over the terrain exactly as it stands. A plain
+ * breadth-first search over rtStep (walkable ground and canStep: existing Ramps, fords, bridges and tunnels, nothing
+ * added); buildings ignored; any way will do. { of, me, mover: 'ground', base, goal, path (tiles, base first; null
+ * if there is no way), note }.
  */
-function rtGates() {
-  const W = S.W, H = S.H, N = W * H, LIM = 6;
-  // Which ways a ground robot can step from each tile (bits: 1 east, 2 west, 4 south, 8 north), asked once.
-  const go = new Uint8Array(N);
-  for (let t = 0; t < N; t++) {
-    if (!walkable(t)) continue;
-    const i = t % W;
-    if (i < W - 1 && rtStep(t, t + 1)) { go[t] |= 1; go[t + 1] |= 2; }
-    if (t + W < N && rtStep(t, t + W)) { go[t] |= 4; go[t + W] |= 8; }
+function rtWalk(me, goal) {
+  const L = getE(S.players[me] && S.players[me].lander), N = S.W * S.H, W = S.W;
+  const base = L && !L.dead && L.owner === me ? tIdx(L.x, L.y) : -1;
+  const out = { of: S, me, mover: 'ground', base, goal, path: null, note: '' };
+  if (base < 0) { out.note = 'You have no Command Base to walk from.'; return out; }
+  if (goal < 0 || goal >= N) return out;
+  const prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  prev[base] = base;
+  let h = 0, n = 0;
+  q[n++] = base;
+  while (h < n && prev[goal] < 0) {
+    const a = q[h++], i = a % W;
+    for (const b of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && prev[b] < 0 && rtStep(a, b)) { prev[b] = a; q[n++] = b; }
   }
-  const DIR = { 1: 1, '-1': 2, [W]: 4, [-W]: 8 };
-  // (how far from t ground runs in direction d before it stops: LIM if it runs on further)
-  const run = (t, d) => { const bit = DIR[d]; let n = 0; for (let u = t; n < LIM && (go[u] & bit); n++) u += d; return n; };
-  const span = (t, o) => (o === 'h' ? [run(t, -1), run(t, 1)] : [run(t, -W), run(t, W)]);
-  const mark = new Int8Array(N), wid = new Uint8Array(N);
-  for (let t = 0; t < N; t++) {
-    if (!go[t] || S.terrain[t] === T_CHASM) continue;
-    for (const o of ['h', 'v']) {
-      const [l, r] = span(t, o), w = l + r + 1;
-      if (w > RT_GATE_W || l >= LIM || r >= LIM) continue;
-      // the way through: on along the other axis, both sides, opening out to ground at least two tiles wider
-      const along = o === 'h' ? W : 1;
-      let ok = true;
-      for (const s of [-1, 1]) {
-        const d = s * along, bit = DIR[d];
-        let u = t, n = 0;
-        while (n < 4 && (go[u] & bit)) { u += d; n++; }
-        if (n < 2) { ok = false; break; }
-        const [l2, r2] = span(u, o);
-        if (l2 + r2 + 1 < w + 2) { ok = false; break; }
-      }
-      if (!ok) continue;
-      mark[t] = o === 'h' ? 1 : 2; wid[t] = w;
-      break;
-    }
-  }
-  // One gate a gap: the gate tiles joined (8 ways) with the same way through, its narrowest tile (the middle one of a tie).
-  const seen = new Uint8Array(N), out = [];
-  for (let t = 0; t < N; t++) {
-    if (!mark[t] || seen[t]) continue;
-    const q = [t], o = mark[t];
-    seen[t] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const a = q[h], ai = a % W, aj = (a / W) | 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const i = ai + di, j = aj + dj;
-        if ((!di && !dj) || i < 0 || j < 0 || i >= W || j >= H) continue;
-        const b = j * W + i;
-        if (mark[b] === o && !seen[b]) { seen[b] = 1; q.push(b); }
-      }
-    }
-    let best = q[0];
-    for (const a of q) if (wid[a] < wid[best]) best = a;
-    const ties = q.filter((a) => wid[a] === wid[best]).sort((a, b) => a - b);
-    best = ties[(ties.length - 1) >> 1];
-    const i = best % W, j = (best / W) | 0, [l, r] = span(best, o === 1 ? 'h' : 'v');
-    out.push(o === 1 ? { t: best, o: 'h', a: [i - l, j + 0.5], b: [i + r + 1, j + 0.5], w: wid[best], n: q.length }
-      : { t: best, o: 'v', a: [i + 0.5, j - l], b: [i + 0.5, j + r + 1], w: wid[best], n: q.length });
-  }
-  // A pass up a cliff line: a Ramp (its tiles joined) no more than RT_GATE_W + 1 wide, a gate along it.
-  const rs = new Uint8Array(N);
-  for (let t = 0; t < N; t++) {
-    if (S.ramp[t] !== 1 || rs[t]) continue;
-    const q = [t];
-    rs[t] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const a = q[h], ai = a % W;
-      for (const b of [ai > 0 ? a - 1 : -1, ai < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && S.ramp[b] === 1 && !rs[b]) { rs[b] = 1; q.push(b); }
-    }
-    let i0 = W, i1 = -1, j0 = H, j1 = -1;
-    for (const a of q) { const i = a % W, j = (a / W) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
-    const wide = i1 - i0 + 1, tall = j1 - j0 + 1, w = Math.max(wide, tall);
-    if (w > RT_GATE_W + 1) continue;
-    const mid = q.slice().sort((a, b) => a - b)[(q.length - 1) >> 1];
-    out.push(wide >= tall ? { t: mid, o: 'h', a: [i0, (j0 + j1 + 1) / 2], b: [i1 + 1, (j0 + j1 + 1) / 2], w, n: q.length, ramp: true }
-      : { t: mid, o: 'v', a: [(i0 + i1 + 1) / 2, j0], b: [(i0 + i1 + 1) / 2, j1 + 1], w, n: q.length, ramp: true });
-  }
-  return out;
-}
-
-/** rtGates, kept while the terrain stays as it was (rtTerrainKey). */
-let _rtGates = { of: null, key: '', list: [] };
-function rtGatesKept() {
-  const key = rtTerrainKey();
-  if (_rtGates.of !== S || _rtGates.key !== key) _rtGates = { of: S, key, list: rtGates() };
-  return _rtGates.list;
-}
-
-/** The links that carry robots over what the ground can't: Viaducts, Ropeways, saps and Mass Driver lines. [{ a, b, kind, p }] */
-function rtLinks() {
-  const out = [], seen = new Set();
-  for (const b of S.buildings) {
-    if (b.dead || !b.built) continue;
-    const def = BDEFS[b.type], t = tIdx(b.x, b.y);
-    let u = -1, kind = '';
-    if (b.type === 'viaduct') { u = viaLink(t); kind = 'viaduct'; }
-    else if (b.type === 'ropeway') { u = ropeLink(t); kind = 'ropeway'; }
-    else if (def.saphead && typeof sapLink === 'function') { u = sapLink(t, b.owner); kind = 'sap'; }
-    else if (def.mdriver && typeof mdTarget === 'function') { const c = mdTarget(b); if (c) u = tIdx(c.x, c.y); kind = 'driver'; }
-    if (u < 0) continue;
-    const key = Math.min(t, u) + ':' + Math.max(t, u);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ a: [b.x + 0.5, b.y + 0.5], b: [(u % S.W) + 0.5, ((u / S.W) | 0) + 0.5], kind, p: b.owner });
-  }
+  if (prev[goal] < 0) return out;
+  const path = [];
+  for (let t = goal; t !== base; t = prev[t]) path.push(t);
+  path.push(base);
+  out.path = path.reverse();
   return out;
 }
 
 /**
- * The whole view for player me and a mover ('ground', 'air' or 'sea'): { me, mover, routes, gates, links, home,
- * note }. Each route: { from (an origin), to (a target), path (tiles), entry, state, why }.
+ * Aircraft and Ships for player me (mover 'air' or 'sea'): { me, mover, routes, note }. Each route: { from (an
+ * origin), to (a target), path (tiles), entry, state, why }. (Ground is rtWalk.)
  */
 function rtAnalyse(me, mover) {
-  const L = getE(S.players[me] && S.players[me].lander);
-  const home = L && !L.dead ? { x: L.x, y: L.y } : { x: S.W / 2, y: S.H / 2 };
-  const origins = rtOrigins(me, mover, home), targets = rtTargets(me), routes = [];
+  const origins = rtOrigins(me, mover), targets = rtTargets(me), routes = [];
   const cover = rtCoverMap(me, mover === 'air');
   const pairs = [];
   // Every origin to your Command Base; each other key building from the origin nearest it.
@@ -349,28 +223,16 @@ function rtAnalyse(me, mover) {
   }
   for (const [o, tg] of pairs) {
     let path = null;
-    if (mover === 'ground') { const p = findPath(o.x, o.y, tg.x, tg.y, undefined, rtOpts(o.p)); if (p) path = [tIdx(o.x, o.y), ...p]; }
-    else if (mover === 'air') path = rtLine(o.x, o.y, tg.x, tg.y);
+    if (mover === 'air') path = rtLine(o.x, o.y, tg.x, tg.y);
     else { if (tg !== targets[0]) continue; path = rtSeaRoute(o.x, o.y, me); }
     if (!path || path.length < 2) continue;
     const e = rtEntry(path, me, cover, mover);
     routes.push({ from: o, to: tg, path, entry: e.entry, state: e.state, why: e.why });
   }
-  const gates = mover === 'ground' ? rtGatesKept() : [];
-  // Gates on a route: the ones that matter most.
-  if (gates.length) {
-    const onRoute = new Set();
-    for (const r of routes) for (const t of r.path) onRoute.add(t);
-    for (const g of gates) {
-      const [x0, y0] = g.a, [x1, y1] = g.b;
-      g.route = false;
-      for (let s = 0; s <= 8 && !g.route; s++) { const x = Math.floor(x0 + ((x1 - x0) * s) / 8 - (g.o === 'h' && s === 8 ? 0.01 : 0)), y = Math.floor(y0 + ((y1 - y0) * s) / 8 - (g.o === 'v' && s === 8 ? 0.01 : 0)); if (inMap(x, y) && onRoute.has(tIdx(x, y))) g.route = true; }
-    }
-  }
   let note = '';
-  if (!origins.length) note = mover === 'sea' ? 'No rival Port: nothing reaches you by sea yet.' : mover === 'air' ? 'No rival Airfield or base to fly from.' : 'No rival or nest to march from.';
-  else if (!routes.length) note = mover === 'sea' ? 'No sea route reaches your shore.' : 'No route reaches your base: the ground keeps them out.';
-  return { of: S, me, mover, routes, gates, links: mover === 'ground' ? rtLinks() : [], home, note };
+  if (!origins.length) note = mover === 'sea' ? 'No rival Port: nothing reaches you by sea yet.' : 'No rival Airfield or base to fly from.';
+  else if (!routes.length) note = mover === 'sea' ? 'No sea route reaches your shore.' : 'No route reaches your base.';
+  return { of: S, me, mover, routes, note };
 }
 
 /** The back doors: routes with nothing of yours where they come in (one each entry tile), 'open' then 'dry'. */
@@ -393,38 +255,63 @@ function rtTerrainKey() {
   return `${S.W}x${S.H}:${h}`;
 }
 
-/**
- * What the routes are worked out from, cheaply: the terrain, the roads, the land, the buildings standing (and which
- * are finished), and roughly where the foes' armed robots are. The same: no need to work them out again.
- */
+/** What the Aircraft and Ships routes are worked out from, cheaply: the terrain, the roads, the land, the buildings. */
 function rtSig() {
   let b = 0, n = 0;
   for (const e of S.buildings) if (!e.dead) { n++; b = (Math.imul(b, 31) + e.id * (e.built ? 3 : 1) + (e.garrison ? e.garrison.length : 0)) | 0; }
-  let u = 0;
-  for (const v of S.bots) if (!v.dead && v.owner !== ME && !v.inside && isArmy(v)) u = (Math.imul(u, 31) + ((v.x / 4) | 0) * 977 + ((v.y / 4) | 0)) | 0;
-  return [rtTerrainKey(), S.roadVer || 0, S.territoryVer || 0, n, b, u, RT.mover, ME].join(':');
+  return [rtTerrainKey(), S.roadVer || 0, S.territoryVer || 0, n, b, RT.mover, ME].join(':');
 }
 
 /**
- * Work the view out again if it's due: at once when it's new (another game, another mover); else, at most every
- * RT_EVERY seconds, when what it's worked out from has changed (rtSig), and every 5 × RT_EVERY s regardless (your guns'
- * ammo, the cover the march keeps out of).
+ * Work the view out again if it's due. Ground: the way to the target, again only when the target, your base or the
+ * terrain has changed (looked at once a second). Aircraft and Ships: at once when new (another game, another mover);
+ * else, at most every RT_EVERY s, when what they're worked out from has changed (rtSig), and every 5 × RT_EVERY s
+ * regardless (your guns' ammo).
  */
 function rtRefresh(force) {
   if (!S || !S.players || !S.players[ME]) return;
   const d = RT.data, now = R.time;
   const fresh = d && d.of === S && d.mover === RT.mover && d.me === ME;
-  if (!force && fresh && now - RT.at < RT_EVERY) return;
-  const sig = rtSig();
-  RT.at = now;
-  if (!force && fresh && sig === RT.sig && now - RT.calc < RT_EVERY * 5) return;
   const t0 = performance.now();
-  RT.data = rtAnalyse(ME, RT.mover);
-  RT.calc = now; RT.sig = sig;
-  const key = rtTerrainKey() + ':' + RT.mover + ':' + [...new Set(RT.data.routes.map((r) => S.zone[r.path[0]]))].sort().join(',');
-  if (key !== RT.layerKey || !RT.layer) { rtBakeLayer(); RT.layerKey = key; }
+  if (RT.mover === 'ground') {
+    if (!force && fresh && d.goal === RT.goal && now - RT.at < 1) return;
+    RT.at = now;
+    const L = getE(S.players[ME].lander), tk = rtTerrainKey(), sig = [tk, RT.goal, L && !L.dead ? tIdx(L.x, L.y) : -1, ME].join(':');
+    if (!force && fresh && sig === RT.sig) return;
+    RT.sig = sig;
+    RT.data = rtWalk(ME, RT.goal);
+    if (tk + ':ground' !== RT.layerKey || !RT.layer) { rtBakeLayer(); RT.layerKey = tk + ':ground'; }
+  } else {
+    if (!force && fresh && now - RT.at < RT_EVERY) return;
+    const sig = rtSig();
+    RT.at = now;
+    if (!force && fresh && sig === RT.sig && now - RT.calc < RT_EVERY * 5) return;
+    RT.data = rtAnalyse(ME, RT.mover);
+    RT.calc = now; RT.sig = sig;
+    const key = rtTerrainKey() + ':' + RT.mover;
+    if (key !== RT.layerKey || !RT.layer) { rtBakeLayer(); RT.layerKey = key; }
+  }
   RT.ms = performance.now() - t0;
   rtCard();
+}
+
+/** Pointing at the map: the view is open on Ground, in the normal view (not placing, painting or aiming). */
+function rtPointing() { return RT.on && RT.mover === 'ground' && typeof UI !== 'undefined' && UI.inGame && R.mode === 'normal'; }
+
+/** A click on the map while pointing: the target there (js/input.js). */
+function rtPoint(i, j) {
+  if (!inMap(i, j)) return;
+  RT.goal = tIdx(i, j);
+  rtRefresh(true);
+  if (typeof sfx === 'function') sfx('click');
+}
+
+/** Right-click or Esc while pointing: the target cleared. True if there was one. */
+function rtClearTarget() {
+  if (!RT.on || RT.mover !== 'ground' || RT.goal < 0) return false;
+  RT.goal = -1;
+  rtRefresh(true);
+  return true;
 }
 
 /** Turn the view on or off (Shift+R, the ROUTES tag); `mover` picks ground, air or sea while it's on. */
@@ -432,6 +319,7 @@ function rtToggle(on, mover) {
   RT.on = on === undefined ? !RT.on : !!on;
   if (mover && RT_MOVERS.includes(mover)) RT.mover = mover;
   RT.pick = -1;
+  if (!RT.on) RT.goal = -1;
   if (RT.on) rtRefresh(true);
   rtCard();
   rtTag();
@@ -448,15 +336,12 @@ function rtBakeLayer() {
   c.width = W * px; c.height = H * px;
   const g = c.getContext('2d'), mv = RT.mover, net = mv === 'sea' ? seaNet() : null;
   g.clearRect(0, 0, c.width, c.height);
-  // (which ground the foes can walk to: the areas their routes start in)
-  const zs = new Set();
-  if (RT.data) for (const r of RT.data.routes) zs.add(S.zone[r.path[0]]);
   for (let t = 0; t < N; t++) {
     const i = t % W, j = (t / W) | 0;
     let col;
     if (mv === 'air') col = S.terrain[t] === T_CHASM ? 'rgba(150,200,255,0.10)' : 'rgba(150,200,255,0.16)';
     else if (mv === 'sea') col = S.terrain[t] === T_WATER && net.size[net.comp[t]] >= SEA_MIN ? 'rgba(80,180,255,0.42)' : 'rgba(8,10,16,0.55)';
-    else if (walkable(t) && S.terrain[t] !== T_CHASM) col = zs.size && !zs.has(S.zone[t]) ? 'rgba(160,200,170,0.16)' : 'rgba(110,240,150,0.26)';
+    else if (walkable(t) && S.terrain[t] !== T_CHASM) col = 'rgba(110,240,150,0.26)';
     else col = 'rgba(8,10,16,0.55)';
     g.fillStyle = col;
     g.fillRect(i * px, j * px, px, px);
@@ -505,40 +390,16 @@ function rtBakeLayer() {
   }
 }
 
-/** Under the buildings: the shaded ground and its edges, the gates and the links. */
+/** Under the buildings: the shaded ground and its edges. */
 function routesGround(ctx, ox, oy, z) {
   if (!RT.on || typeof UI === 'undefined' || !UI.inGame) return;
   rtRefresh(false);
   const d = RT.data;
-  if (!d || d.of !== S) return;
-  if (RT.layer) {
-    const sm = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(RT.layer, ox, oy, S.W * z, S.H * z);
-    ctx.imageSmoothingEnabled = sm;
-  }
-  const pulse = LESS_MOTION && LESS_MOTION.matches ? 0.75 : 0.6 + 0.4 * Math.sin(R.time * 4);
-  // Gates: a bright bar across the gap with a post at each end; brighter on a route.
-  for (const g of d.gates) {
-    const x0 = ox + g.a[0] * z, y0 = oy + g.a[1] * z, x1 = ox + g.b[0] * z, y1 = oy + g.b[1] * z;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = Math.max(4, z * (g.route ? 0.3 : 0.2));
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = g.route ? `rgba(255,230,80,${0.7 + 0.3 * pulse})` : 'rgba(255,225,110,0.6)';
-    ctx.lineWidth = Math.max(2, z * (g.route ? 0.18 : 0.1));
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.fillStyle = g.route ? '#fff3a0' : 'rgba(255,240,170,0.8)';
-    for (const [x, y] of [[x0, y0], [x1, y1]]) { ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, z * 0.13), 0, Math.PI * 2); ctx.fill(); }
-    if (g.route && z >= 16) rtTag2(ctx, (x0 + x1) / 2, (y0 + y1) / 2 - z * 0.45, `${g.ramp ? 'Ramp' : 'Gap'} ${g.w} wide`, '#ffe14d');
-  }
-  // Links over what the ground can't cross: dashed, in the owner's colour.
-  for (const l of d.links) {
-    const ax = ox + l.a[0] * z, ay = oy + l.a[1] * z, bx = ox + l.b[0] * z, by = oy + l.b[1] * z, lift = l.kind === 'driver' ? Math.hypot(bx - ax, by - ay) * 0.3 : l.kind === 'ropeway' ? z * 0.8 : 0;
-    ctx.strokeStyle = PLAYER_COLORS[l.p] || '#dfe6f0'; ctx.lineWidth = Math.max(1.5, z * 0.06);
-    ctx.setLineDash(l.kind === 'sap' ? [z * 0.08, z * 0.16] : [z * 0.25, z * 0.15]);
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 - lift, bx, by); ctx.stroke();
-    ctx.setLineDash(NO_DASH);
-  }
+  if (!d || d.of !== S || !RT.layer) return;
+  const sm = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(RT.layer, ox, oy, S.W * z, S.H * z);
+  ctx.imageSmoothingEnabled = sm;
 }
 
 /** A small dark label with coloured text. */
@@ -552,7 +413,7 @@ function rtTag2(ctx, x, y, text, col) {
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 
-/** Over the buildings: the approach routes, flowing toward your base, and their warnings where they come in. */
+/** Over the buildings: Ground, the way on foot to the target; Aircraft and Ships, their routes and back doors. */
 function routesOver(ctx, ox, oy, z) {
   if (!RT.on || typeof UI === 'undefined' || !UI.inGame) return;
   const d = RT.data;
@@ -560,6 +421,7 @@ function routesOver(ctx, ox, oy, z) {
   const W = S.W, flow = LESS_MOTION && LESS_MOTION.matches ? 0 : R.time;
   const pt = (t) => [ox + ((t % W) + 0.5) * z, oy + (((t / W) | 0) + 0.5) * z];
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (d.mover === 'ground') { rtDrawWalk(ctx, d, pt, z, flow); return; }
   for (const r of d.routes) {
     const col = PLAYER_COLORS[r.from.p] || '#c69cff', lw = Math.max(2, z * 0.09);
     ctx.beginPath();
@@ -599,6 +461,32 @@ function routesOver(ctx, ox, oy, z) {
   }
 }
 
+/** The way on foot: a line from your Command Base to the target, a ring on the target (a red cross if there's no way). */
+function rtDrawWalk(ctx, d, pt, z, flow) {
+  if (d.goal < 0) return;
+  const lw = Math.max(2.5, z * 0.12), [gx, gy] = pt(d.goal), s = Math.max(7, z * 0.42);
+  if (d.path) {
+    ctx.beginPath();
+    d.path.forEach((t, k) => { const [x, y] = pt(t); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = lw + 3; ctx.setLineDash(NO_DASH); ctx.stroke();
+    ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = lw; ctx.setLineDash([z * 0.35, z * 0.2]); ctx.lineDashOffset = flow * z * 1.2; ctx.stroke();
+    ctx.setLineDash(NO_DASH); ctx.lineDashOffset = 0;
+    const [bx, by] = pt(d.path[0]);
+    ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx, by, s, 0, Math.PI * 2); ctx.stroke();
+  }
+  const col = d.path ? '#ffe14d' : '#ff4b4b';
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(gx, gy, s, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(gx, gy, s, 0, Math.PI * 2); ctx.stroke();
+  if (!d.path) {
+    const k = s * 0.55;
+    ctx.beginPath(); ctx.moveTo(gx - k, gy - k); ctx.lineTo(gx + k, gy + k); ctx.moveTo(gx + k, gy - k); ctx.lineTo(gx - k, gy + k); ctx.stroke();
+  }
+  if (z >= 12) rtTag2(ctx, gx, gy - s - 11, d.path ? `${d.path.length - 1} tiles on foot` : 'No way on foot', col);
+}
+
 /* ------------------------------------------------------------------ the card and the minimap tag (the page) */
 
 /** The ROUTES tag at the minimap's foot: lit while the view is on; a tap toggles it. */
@@ -611,8 +499,9 @@ function rtTag() {
 }
 
 /**
- * The card while the view is on: the mover switch (Ground, Aircraft or Spacecraft, Ships), the key, and how many
- * routes come in and how many by a back door, with Show (the next back door, again for the one after).
+ * The card while the view is on: the mover switch (Ground, Aircraft or Spacecraft, Ships) and the key. Ground: how to
+ * point, and whether there is a way on foot to the target. Aircraft and Ships: how many routes come in and how many by
+ * a back door, with Show (the next back door, again for the one after).
  */
 function rtCard() {
   if (typeof document === 'undefined') return;
@@ -627,7 +516,7 @@ function rtCard() {
       const b = e.target.closest('button');
       if (!b) return;
       e.stopPropagation();
-      if (b.dataset.mv) { RT.mover = b.dataset.mv; RT.pick = -1; rtRefresh(true); if (typeof sfx === 'function') sfx('click'); }
+      if (b.dataset.mv) { RT.mover = b.dataset.mv; RT.pick = -1; RT.goal = -1; rtRefresh(true); if (typeof sfx === 'function') sfx('click'); }
       else if (b.dataset.act === 'close') rtToggle(false);
       else if (b.dataset.act === 'show') rtShowNext();
     });
@@ -637,19 +526,24 @@ function rtCard() {
   const d = RT.data, air = rtSpace() ? 'Spacecraft' : 'Aircraft';
   const seg = RT_MOVERS.map((m) => `<button type="button" data-mv="${m}" class="${RT.mover === m ? 'on' : ''}" aria-pressed="${RT.mover === m}">${{ ground: 'Ground', air, sea: 'Ships' }[m]}</button>`).join('');
   const key = RT.mover === 'ground'
-    ? '<i class="rk walk"></i>walkable <i class="rk cliff"></i>cliff <i class="rk drop"></i>drop <i class="rk ramp"></i>ramp <i class="rk gate"></i>narrow gap'
+    ? '<i class="rk walk"></i>walkable <i class="rk cliff"></i>cliff <i class="rk drop"></i>drop <i class="rk ramp"></i>ramp <i class="rk walkway"></i>way on foot'
     : RT.mover === 'air' ? `<i class="rk air"></i>all open: ${air.toLowerCase()} fly over everything; only a Flak Gun covers the way in`
       : '<i class="rk sea"></i>open water: ships sail it, and land where it meets your shore';
   let line = '';
-  if (d && d.of === S && d.mover === RT.mover) {
+  if (RT.mover === 'ground') {
+    const ok = d && d.of === S && d.mover === 'ground';
+    line = ok && d.note ? esc(d.note)
+      : !ok || d.goal < 0 ? 'Click the map: the way on foot from your Command Base to there, over the terrain as it stands (buildings aside).'
+        : (d.path ? `<b class="rt-ok">A way on foot from your base: ${d.path.length - 1} tiles.</b>` : '<b class="rt-bad">No way on foot from your base.</b>') +
+          ' Click again to move the target; right-click or Esc clears it.';
+  } else if (d && d.of === S && d.mover === RT.mover) {
     const doors = rtBackDoors(d), open = doors.filter((r) => r.state === 'open').length, dry = doors.length - open;
     line = d.note ? esc(d.note) : `${d.routes.length} approach route${d.routes.length === 1 ? '' : 's'}: ` +
       (doors.length ? `<b class="rt-bad">${open ? `${open} back door${open === 1 ? '' : 's'} unguarded` : ''}${open && dry ? ', ' : ''}${dry ? `${dry} covered by guns with no ammo` : ''}</b>` : '<b class="rt-ok">every way in is covered</b>') + '.';
-    if (RT.mover === 'ground' && d.gates.length) line += ` ${d.gates.filter((g) => g.route).length} of ${d.gates.length} narrow gaps lie on a route.`;
     if (doors.length) line += ' <button type="button" class="btn small" data-act="show">Show</button>';
   }
   const html = `<div class="rt-head"><b>Terrain routes</b><span class="seg rt-seg">${seg}</span><button type="button" class="rt-x" data-act="close" aria-label="Close Terrain routes" title="Close (Shift+R)">×</button></div>` +
-    `<div class="rt-key">${key}; <i class="rk route"></i>approach route <i class="rk door"></i>back door</div><div class="rt-line">${line}</div>`;
+    `<div class="rt-key">${key}${RT.mover === 'ground' ? '' : '; <i class="rk route"></i>approach route <i class="rk door"></i>back door'}</div><div class="rt-line">${line}</div>`;
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
 }
 
@@ -671,7 +565,7 @@ function rtWatch() {
   const el = document.getElementById('mm-routes');
   const can = typeof UI !== 'undefined' && UI.inGame && !UI.watch && S && S.players && !!S.players[ME];
   if (el) el.hidden = !can;
-  if (!can && RT.on) { RT.on = false; RT.data = null; }
+  if (!can && RT.on) { RT.on = false; RT.data = null; RT.goal = -1; }
   rtTag();
   rtCard();
 }

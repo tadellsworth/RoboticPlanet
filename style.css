@@ -4307,7 +4307,7 @@ body.deck .mm-routes { left: 9px; top: 23px; }
 .rk.cliff { height: 3px; background: #ffa04a; }
 .rk.drop { height: 4px; background: #ff4040; }
 .rk.ramp { background: repeating-linear-gradient(180deg, rgba(120, 235, 255, 0.95) 0 1.5px, transparent 1.5px 3px); }
-.rk.gate { height: 4px; background: #ffe14d; box-shadow: 0 0 4px #ffe14d; }
+.rk.walkway { height: 3px; background: repeating-linear-gradient(90deg, #ffe14d 0 5px, transparent 5px 8px); }
 .rk.route { height: 3px; background: repeating-linear-gradient(90deg, #ff5a6e 0 5px, transparent 5px 8px); }
 .rk.door { width: 0; height: 0; border-radius: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid #ff4b4b; }
 .rk.air { background: rgba(150, 200, 255, 0.5); }

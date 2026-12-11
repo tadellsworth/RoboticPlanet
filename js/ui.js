@@ -2942,7 +2942,7 @@ const SHIFT_KEYS = {
   k: { group: 'panels', label: 'Workforce: what your Workers are doing, and who gets them first', run: () => { if (UI.sheetKind === 'wf') closeSheet(); else openWorkforce(); } },
   t: { group: 'paths', label: 'Toggle Goods flow', run: () => togglePathsMap('goods', R.goodsMap) },
   l: { group: 'paths', label: 'Toggle Rail network map: which stations your track joins', run: () => togglePathsMap('rail', R.railMap) },
-  r: { group: 'army', label: 'Terrain routes: the ways through the terrain into your base, and its back doors', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
+  r: { group: 'army', label: 'Terrain routes: click the map for the way on foot from your base to there', run: () => rtToggle(), when: () => typeof rtToggle === 'function' && !(R.mode === 'place' && UI.placeType && BDEFS[UI.placeType] && BDEFS[UI.placeType].lift) }, // (js/routes.js; placing an Orbital Lift, Shift+R turns it back)
   o: { group: 'army', label: 'Ally: command your computer teammate (team games)', run: () => openAllySheet(), when: () => myAiAllies().length > 0 },
   u: { group: 'panels', label: 'Trains: every Freight Train, where it is, and its refits (again to close)', run: () => toggleTrainsSheet() },
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
@@ -3915,6 +3915,7 @@ function escapeKey() {
   if (!$('screen-over').hidden) return;
   if (R.mode === 'assault' || R.mode === 'deploy') { setMode('normal'); return; } // (picking an assault run's drop or a station's spot: Esc cancels, its train's panel stays)
   if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
+  if (typeof rtClearTarget === 'function' && rtClearTarget()) return; // (Terrain routes: the way-on-foot target cleared, js/routes.js)
   if (UI.sheetKind) { closeSheet(); return; }
   if (UI.cmdView) { toggleCmdView(false); return; }
   if (UI.toolPick && !$('banner').hidden) { toolPicker(false); return; } // (the Paths tools picker of an upright phone)

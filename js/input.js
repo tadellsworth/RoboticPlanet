@@ -11,6 +11,8 @@
  *   two fingers             : pinch zoom + pan
  *   mouse wheel             : zoom
  *   tap / click             : select, place, attack… (handled by ui.js via onMapTap)
+ *   Terrain routes, Ground  : a click points the way-on-foot target, a right-click clears it, a left drag pans
+ *                             (nothing selected or ordered while it's open: js/routes.js rtPointing)
  */
 
 const INPUT = { pointers: new Map(), gesture: null, onTap: null, onPaint: null, onPaintEnd: null, onHover: null, onBox: null, onCommand: null, onGrab: null, canBox: null, canPaint: null, shift: false, force: false, tap: null, boxArmed: false };
@@ -69,6 +71,9 @@ function initInput(canvas, handlers) {
   canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') R.mouse = null; });
 }
 
+/** Terrain routes open on Ground in the normal view (js/routes.js): map clicks point its target. */
+function rtPointingNow() { return typeof rtPointing === 'function' && rtPointing(); }
+
 function _tileAt(sx, sy) {
   const w = screenToWorld(sx, sy);
   return { i: Math.floor(w.x), j: Math.floor(w.y), wx: w.x, wy: w.y };
@@ -86,13 +91,13 @@ function onPointerDown(e) {
     // With a mouse, a left drag on the map in the normal view draws a selection box, RTS-style. Under a finger
     // the same once Box is armed (`armed`: a tap then does nothing, the box is still waiting to be drawn).
     const mouse = e.pointerType === 'mouse', armed = !mouse && INPUT.boxArmed && R.mode === 'normal' && !!INPUT.onBox;
-    const box = armed || (mouse && e.button === 0 && (R.mode === 'normal' || R.mode === 'bppick') && !!INPUT.onBox); // (bppick: buildings for a blueprint)
+    const box = !rtPointingNow() && (armed || (mouse && e.button === 0 && (R.mode === 'normal' || R.mode === 'bppick') && !!INPUT.onBox)); // (bppick: buildings for a blueprint)
     // (grab: something on the map this finger has taken hold of, the aiming crosshair say; its drag moves that, not the map)
     // (a mouse too, on a command-view banner (ui.js cmdGrab): its drag sends the group, a click opens its panel)
     const grab = INPUT.onGrab && !panOnly ? INPUT.onGrab(e.clientX, e.clientY, mouse) : null;
     const g = INPUT.gesture = { type: 'single', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, painting: false, panOnly, box: box && !grab, armed, grab, button: e.button, hold: 0, shift: !!e.shiftKey }; // (shift: the Express tool lays a single lane)
     // ...or once the finger has rested where it landed for LONG_PRESS ms (a short buzz says so), if there are warbots to box.
-    if (!mouse && !box && !grab && R.mode === 'normal' && INPUT.onBox && (!INPUT.canBox || INPUT.canBox())) {
+    if (!mouse && !box && !grab && R.mode === 'normal' && !rtPointingNow() && INPUT.onBox && (!INPUT.canBox || INPUT.canBox())) {
       g.hold = setTimeout(() => { if (INPUT.gesture === g && !g.moved) { g.box = true; haptic('hold'); } }, LONG_PRESS);
     }
   } else if (INPUT.pointers.size === 2) {
@@ -173,7 +178,11 @@ function onPointerUp(e) {
   } else if (wasSingle && e.type === 'pointerup') {
     INPUT.shift = e.shiftKey;
     INPUT.force = e.ctrlKey || e.altKey || e.metaKey; // (Ctrl, Alt or Cmd + right-click: attack your own earthwork: ewOrderAt)
-    if (g.box && g.moved && R.box) {
+    if (!g.moved && !g.armed && rtPointingNow() && (!g.panOnly || g.button === 2)) {
+      // (Terrain routes on Ground: a click points the target, a right-click clears it; nothing else)
+      const t = _tileAt(e.clientX, e.clientY);
+      if (g.panOnly) rtClearTarget(); else rtPoint(t.i, t.j);
+    } else if (g.box && g.moved && R.box) {
       if (INPUT.onBox) INPUT.onBox(R.box, e.shiftKey, g.armed);
     } else if (!g.moved && g.panOnly && g.button === 2) {
       const t = _tileAt(e.clientX, e.clientY);
