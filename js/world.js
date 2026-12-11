@@ -1778,6 +1778,132 @@ function generateMap(seed, W, H, cfg) {
   } else if (!SH.grandCanyon) {
     elev.fill(0);
   }
+  // The Spine (SHAPE_PRESETS spine): a range of solid rock across the middle of the planet, too steep to climb anywhere,
+  // with three ways through. Laid over the finished levels on player 0's (bottom) half, each tile with its twin turned
+  // half round. The half turn pairs a crossing on the west with one on the east, so the two flank crossings are one
+  // kind of road each way: on each colony's left a narrow high pass climbs two levels to a one-tile neck on the
+  // crest, where it meets the far end of the rival's bore; on its right the old Accord bore, a tunnel (road through
+  // rock, laid in newGame) from a portal at the foot up through the rock to the crest of the rival's high pass. In the
+  // middle, straight through the centre of the map, the wide pass: low, level and several tiles wide, with a basin on
+  // the middle line holding rich Ore and Crystal. Each mouth opens onto a level apron at the foot of the range, joined
+  // to the colony's ground; rich fields lie in the foothills between the mouths, and Crystal on a shelf of the high
+  // pass. Returns where the bore, the neck and the mouths are (both halves), or null on a planet without room.
+  const spineShape = () => {
+    const cr = makeRng((seed ^ 0x5b17e3) >>> 0), rich = new Uint8Array(N);
+    const Tb = clamp(Math.round(H * 0.075), 3, 9), Tc = Tb + 1, n = Tc; // (the range is Tb..Tb+2 rows deep on each half; Tc at the crossings)
+    const k = clamp(Math.round(W * 0.05), 2, 4), xH = Math.max(5, Math.round(W * 0.2)), xT = W - 1 - xH;
+    if (xT - xH < 2 * k + 14 || H - half < Tc + 12) return null;
+    const set = (t, kind, lv) => { for (const u of orbit(t)) { terrain[u] = kind; res[u] = R_NONE; fert[u] = 0; ramp[u] = 0; if (lv !== undefined) elev[u] = lv; } };
+    const setRamp = (t) => { for (const u of orbit(t)) { ramp[u] = 1; res[u] = R_NONE; } };
+    const a1 = cr() * 6.28, a2 = cr() * 6.28, f1 = 0.21 + cr() * 0.1, f2 = 0.5 + cr() * 0.2;
+    const atCross = (i) => Math.abs(i - ccx) <= k + 6 || Math.abs(i - xH) <= 5 || Math.abs(i - xT) <= 4;
+    const thick = (i) => atCross(i) ? Tc : Tb + clamp(Math.round(1 + 1.2 * (0.6 * dsin(i * f1 + a1) + 0.4 * dsin(i * f2 + a2))), 0, 2);
+    // The range: solid rock, all of it, from edge to edge.
+    for (let i = 0; i < W; i++) for (let j = half; j < half + thick(i); j++) set(id(i, j), T_ROCK, L - 1);
+    // The level each mouth opens at: the commonest level of the ground the colony reaches just below it.
+    let R = reachable(true);
+    const foot = half + Tc;
+    const footLv = (x0, x1) => {
+      const cnt = [];
+      for (let j = foot; j < Math.min(H - 1, foot + 3); j++) for (let i = x0; i <= x1; i++) { const t = id(i, j); if (R[t] && ground(t)) cnt[elev[t]] = (cnt[elev[t]] || 0) + 1; }
+      let best = baseLevel, bn = 0;
+      cnt.forEach((c, e) => { if (c > bn) { bn = c; best = e; } });
+      return best;
+    };
+    const wl = footLv(ca - k, cb + k), f = Math.min(footLv(xH - 2, xH + 2), L - 3), top = f + 2;
+    const pf = clamp(footLv(xT - 1, xT + 1), Math.max(0, f - 1), Math.min(L - 1, f + 3));
+    const aprons = [], mouths = [];
+    const apron = (x0, x1, lv) => { const a = []; for (let j = foot; j < foot + 2; j++) for (let i = x0; i <= x1; i++) { set(id(i, j), T_GROUND, lv); a.push(id(i, j)); } aprons.push(a); };
+    // The wide pass: level, 2k + 2 tiles wide (2k + 1 on an odd planet), bending a little in the rock and straight
+    // through the middle line, where a basin two tiles wider each side holds Ore (west) and Crystal (east).
+    const bend = (cr() < 0.5 ? -1 : 1) * (Tc >= 6 ? 2 : 1), dc = (j) => Math.round(bend * dsin(Math.PI * (j - half) / (Tc - 1)));
+    const wide = [];
+    for (let j = half; j < foot; j++) {
+      const basin = j <= half + 1 ? 2 : 0, x0 = ca - k - basin + dc(j), x1 = cb + k + basin + dc(j);
+      for (let i = x0; i <= x1; i++) {
+        set(id(i, j), T_GROUND, wl);
+        if (basin && (i < x0 + 2 || i > x1 - 2)) { for (const u of orbit(id(i, j))) res[u] = i < x0 + 2 ? R_ORE : R_CRYSTAL; rich[id(i, j)] = rich[mir(id(i, j))] = 1; }
+        if (j === foot - 1) wide.push(id(i, j));
+      }
+    }
+    if (cfg.nuke) for (const u of orbit(id(ca - k - 2 + dc(half + 1), half + 1))) res[u] = R_URANIUM;
+    apron(ca - k - 1, cb + k + 1, wl);
+    mouths.push(wide);
+    // The high pass: a lane two tiles wide from its foot, a tile across per row toward the neck, climbing a level at
+    // each step (a Ramp on the lower tile), then the neck: one tile wide, two rows, on the crest at the top level.
+    const n2 = n - 2, n1 = Math.max(1, Math.floor(n2 / 2)), mag = Math.min(n - 3, 1 + Math.floor(cr() * 3)), side = cr() < 0.5 ? -1 : 1;
+    const goal = side > 0 ? xH : xH - 1, lvAt = (r) => r >= n2 ? top : r >= n1 ? f + 1 : f;
+    let x = goal + side * mag;
+    const xF = x, lane = [];
+    for (let r = 0; r < n; r++) {
+      const j = foot - 1 - r, cols = r >= n2 ? [xH] : [x, x + 1];
+      // (A shelf beside the lane on the middle level, where the lane has room: Crystal on its outer tiles.)
+      if (r >= n1 && r < n2 && n2 - n1 >= 2) { const s = side > 0 ? [x - 2, x - 1] : [x + 2, x + 3]; for (const i of s) { set(id(i, j), T_GROUND, f + 1); for (const u of orbit(id(i, j))) res[u] = R_CRYSTAL; rich[id(i, j)] = rich[mir(id(i, j))] = 1; } }
+      for (const i of cols) { set(id(i, j), T_GROUND, lvAt(r)); lane.push(id(i, j)); }
+      if (r < n2 - 1 && x !== goal) x += x < goal ? 1 : -1;
+    }
+    for (const t of lane) if (terrain[t - W] === T_GROUND && elev[t - W] === elev[t] + 1) setRamp(t);
+    apron(xF - 1, xF + 2, f);
+    if (cfg.nuke) for (const u of orbit(id(xF + 2, foot + 1))) res[u] = R_URANIUM;
+    const neck = [id(xH, half), id(xH, half + 1)];
+    mouths.push(lane.filter((t) => ((t / W) | 0) === foot - 1));
+    // The bore: rock, at a level between the portal's and the crest's, straight up from the portal to the middle
+    // line, where its twin's end meets the high pass's neck. newGame lays the road through it.
+    const bore = [];
+    for (let j = half; j < foot; j++) { set(id(xT, j), T_ROCK, top - 1); bore.push(id(xT, j)); }
+    apron(xT - 1, xT + 1, pf);
+    mouths.push([id(xT, foot)]);
+    // Each apron opens onto the ground round it: a Ramp where it meets ground a level off.
+    for (const a of aprons) for (const t of a) orth(t, (u) => { if (ground(u) && !aprons.some((b) => b.includes(u)) && ((u / W) | 0) >= foot && Math.abs(elev[u] - elev[t]) === 1) setRamp(t); });
+    // An apron the colony still can't reach: a lane to the nearest ground it does, stepping a level a tile.
+    R = reachable(true);
+    for (const a of aprons) {
+      if (a.some((t) => R[t])) continue;
+      const from = new Int32Array(N).fill(-1), dd = new Int32Array(N), q = [];
+      for (const t of a) { from[t] = t; q.push(t); }
+      let hit = -1;
+      for (let h = 0; h < q.length && hit < 0; h++) {
+        const t = q[h];
+        orth(t, (u) => {
+          if (hit >= 0 || from[u] >= 0) return;
+          const i = u % W, j = (u / W) | 0;
+          if (j < half + thick(i) || j >= H - 1 || i < 1 || i >= W - 1) return;
+          from[u] = t; dd[u] = dd[t] + 1;
+          if (R[u] && ground(u) && Math.abs(elev[u] - elev[a[0]]) <= dd[u]) hit = u;
+          else q.push(u);
+        });
+      }
+      if (hit < 0) continue;
+      const path = [];
+      for (let v = from[hit]; !a.includes(v); v = from[v]) path.unshift(v);
+      let lv = elev[a[0]];
+      const want = elev[hit];
+      for (const t of path) {
+        const next = lv + Math.sign(want - lv);
+        set(t, T_GROUND, next);
+        if (next !== lv) setRamp(t);
+        lv = next;
+      }
+      if (lv !== want) setRamp(path.length ? path[path.length - 1] : hit);
+      R = reachable(true);
+    }
+    // Rich fields in the foothills, between the mouths: Ore toward the high pass, Crystal toward the bore.
+    const stamp = (x0, y0, rad, type) => {
+      for (let j = Math.floor(y0 - rad); j <= Math.ceil(y0 + rad); j++) for (let i = Math.floor(x0 - rad); i <= Math.ceil(x0 + rad); i++) {
+        const t = id(i, j);
+        if (dist2(i, j, x0, y0) > rad * rad || !ground(t) || ramp[t] || !R[t] || aprons.some((b) => b.includes(t)) || cr() >= 0.85) continue;
+        for (const u of orbit(t)) { res[u] = type; fert[u] = 0; rich[u] = 1; }
+      }
+    };
+    stamp((xF + 2 + ca - k - 1) / 2, foot + 2.5, 1.7, R_ORE);
+    stamp((cb + k + 1 + xT - 1) / 2, foot + 2.5, 1.6, R_CRYSTAL);
+    const both = (ts) => ts.flatMap((t) => [t, mir(t)]);
+    // (The flank crossings' ground, both halves: the lane, its shelf and the aprons of the high pass and the portal.)
+    const flank = [];
+    for (let j = foot - n; j < foot + 2; j++) for (let i = 0; i < W; i++) { const t = id(i, j); if (Math.abs(i - ccx) > k + 4 && terrain[t] === T_GROUND && (j < foot || aprons[1].includes(t) || aprons[2].includes(t))) flank.push(t); }
+    return { rich, bore: both(bore), neck: both(neck), mouths: mouths.map((m) => m.slice()), flank: both(flank) };
+  };
+  const spine = SH.spine && np === 2 ? spineShape() : null;
 
   // Islands: specks of land too small to hold anything (left by the shoreline's wobble) go under.
   if (SH.islands && !SH.sky) {
@@ -1835,7 +1961,9 @@ function generateMap(seed, W, H, cfg) {
     // (Long haul's Ore and Crystal hold SH.haulRich times as much: the economy audit of Nov 26 2026)
     // (Long Haul: Seas: only out on the islands; the home land is thin.)
     const haulRich = SH.haulRich && (res[t] === R_ORE || res[t] === R_CRYSTAL) && !(j >= seaHomeY || j <= H - 1 - seaHomeY) ? SH.haulRich : 1;
-    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich), 1, 255);
+    // (The Spine: the fields by the range and in its crossings hold half as much again.)
+    const spineRich = spine && spine.rich[t] && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
+    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich), 1, 255);
   }
   const grow = new Float32Array(N).fill(1);
   // Sky islands: no water anywhere. The islands are towering mesas (the middle one and the islets a
@@ -2058,6 +2186,7 @@ function generateMap(seed, W, H, cfg) {
   const out = {
     terrain, res, amt, grow, elev, ramp, fert, bases: spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
     lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
+    spine: spine ? { bore: spine.bore, neck: spine.neck, mouths: spine.mouths, flank: spine.flank } : null,
   };
   if (SH.dam) damShape(out, seed, W, H, cfg); // (The Dam: the shelf, the reservoirs and their dams, laid over the flat land)
   return out;
@@ -4023,6 +4152,8 @@ function newGame(opts) {
   if (m.hollow) S.hollow = { breaches: m.hollow.breaches, masses: m.hollow.masses, nests: m.hollow.nests, deep: m.hollow.deep, pillars: m.hollow.pillars, chambers: m.hollow.chambers };
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
+  // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
+  if (m.spine) { S.spine = m.spine; for (const t of m.spine.bore) { S.road[t] = 1; S.pave[t] = 1; S.wown[t] = -1; } S.roadVer++; }
   if (m.orbital) S.orb = orbInit(m.orbital, m.bases); // (Orbital platforms: its decks, drawbridges and control boxes: orbitalMap)
   if (m.grave) S.grave = { hulks: m.grave.hulks, core: m.grave.core, owner: -1, jam: 0, held: 0, paid: 0 }; // (The Graveyard: its hulks and the Arbiter: graveMap, graveTick)
   if (m.vfleet) S.vf = { st: m.vfleet.st, rocks: m.vfleet.rocks }; // (The Void Fleet: its home stations and rocks: voidMap; the Flagships, vfSetup)
@@ -7453,6 +7584,11 @@ function checkSave(o) {
     if (![0, 1, 2].includes(w.ph) || ![1, -1].includes(w.dir) || ![0, 1].includes(w.hot) || !pl(w.owner) || !pl(w.cap)) bad();
     if (!Array.isArray(w.home) || w.home.length > 8 || !w.home.every((q) => Array.isArray(q) && q.length === 2 && Number.isInteger(q[0]) && Number.isInteger(q[1]))) bad();
     if (!Array.isArray(w.kids) || w.kids.length > 64 || !w.kids.every((id) => Number.isSafeInteger(id) && id > 0)) bad();
+  }
+  // The Spine (spineShape): where its bore, neck, mouths and flank crossings are, as tiles.
+  if (o.spine != null) {
+    const N = o.W * o.H, tiles = (a) => Array.isArray(a) && a.length <= N && a.every((t) => Number.isInteger(t) && t >= 0 && t < N);
+    if (!obj(o.spine) || !tiles(o.spine.bore) || !tiles(o.spine.neck) || !tiles(o.spine.flank) || !Array.isArray(o.spine.mouths) || o.spine.mouths.length > 3 || !o.spine.mouths.every(tiles)) bad();
   }
   // The Dam (damShape): each dam's state, its tiles, lake, flood (with when the front reaches each tile) and river.
   if (o.dam != null) {

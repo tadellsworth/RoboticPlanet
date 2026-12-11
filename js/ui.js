@@ -1914,6 +1914,22 @@ function drawShapeThumb(cv, P) {
     for (const u of [0.22, 0.78]) line([[u, 0.42], [u, 0.58]], THUMB.hi, Math.max(2, U * 0.06));
     crags = 0;
   }
+  if (P.spine) {
+    // The Spine: the range across the middle, the wide pass through its centre (a basin of riches on the crest), and
+    // on each flank a high pass up one side (a Ramp) meeting the bore (dashed) through the other.
+    const band = [...jag(0.4, 0.42, 10, 0.025), ...jag(0.6, 0.58, 10, 0.025).reverse()];
+    ctx.beginPath(); band.forEach(([u, v], k) => (k ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v)))); ctx.closePath(); ctx.fillStyle = THUMB.rock; ctx.fill();
+    ctx.strokeStyle = THUMB.rockHi; ctx.lineWidth = Math.max(1, U * 0.015); ctx.stroke();
+    line([[0.5, 0.36], [0.47, 0.45], [0.5, 0.5], [0.53, 0.55], [0.5, 0.64]], THUMB.ground, Math.max(3, U * 0.11));
+    for (const [u, v, k] of [[0.44, 0.52, 1], [0.56, 0.48, 1], [0.56, 0.52, 2], [0.44, 0.48, 2]]) { ctx.fillStyle = THUMB.res[k]; ctx.beginPath(); ctx.arc(X(u), Y(v), Math.max(1, U * 0.022), 0, 7); ctx.fill(); }
+    for (const s of [1, -1]) {
+      const u = s > 0 ? 0.2 : 0.8, w = (v) => 0.5 + s * (v - 0.5);
+      line([[u + s * 0.03, w(0.61)], [u, w(0.54)], [u, w(0.5)]], THUMB.hi, Math.max(1.5, U * 0.035));
+      ctx.fillStyle = THUMB.ramp; ctx.fillRect(X(u + s * 0.015) - U * 0.02, Y(w(0.56)) - U * 0.02, U * 0.04, U * 0.04);
+      line([[u, w(0.5)], [u, w(0.39)]], THUMB.sand, Math.max(1, U * 0.03), [U * 0.03, U * 0.025]);
+    }
+    crags = 0;
+  }
   if (P.delta) {
     const lw = Math.max(1.5, U * 0.06);
     line([[0, 0.48], [0.18, 0.5], [0.36, 0.47], [0.5, 0.5]], THUMB.water, lw * 1.4);

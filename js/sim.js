@@ -18054,6 +18054,12 @@ function placePosts(seed) {
     const oi = o % S.W, oj = (o / S.W) | 0;
     for (let j = oj - 2; j <= oj + 2; j++) for (let i = oi - 2; i <= oi + 2; i++) if (inMap(i, j) && S.res[tIdx(i, j)] === R_OIL) homeOil[tIdx(i, j)] = 1;
   }
+  // (The Spine: no post within 5 tiles of a flank crossing's ground, where it would stand in the way or crowd the neck.)
+  let spineKeep = null;
+  if (S.spine && S.spine.flank) {
+    spineKeep = new Uint8Array(S.W * S.H);
+    for (const t of S.spine.flank) { const x = t % S.W, y = (t / S.W) | 0; for (let j = y - 5; j <= y + 5; j++) for (let i = x - 5; i <= x + 5; i++) if (inMap(i, j)) spineKeep[tIdx(i, j)] = 1; }
+  }
   const onOil = (i, j) => { for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) if (inMap(i + di, j + dj) && homeOil[tIdx(i + di, j + dj)]) return true; return false; };
   const gather = (lv) => {
     cands = [];
@@ -18064,6 +18070,7 @@ function placePosts(seed) {
       if (walkOnly && !walked[t]) continue;
       if (S.town && !townPostOk(i, j)) continue; // (Passenger Town: only on a square or a parking lot, the town market)
       if (S.walker && walkerYard(i, j)) continue; // (nor on the Walking Factory's yard)
+      if (spineKeep && spineKeep[t]) continue; // (nor by The Spine's high pass or its bore's portal)
       if (S.grave && S.grave.core && i >= S.grave.core.x0 - R - 3 && i <= S.grave.core.x1 + R + 3 && j >= S.grave.core.y0 - R - 3 && j <= S.grave.core.y1 + R + 3) continue; // (nor round the Arbiter's relay: it is fought over)
       let room = 0;
       for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const u = tIdx(i + di, j + dj); if (free(u) && S.elev[u] === S.elev[t]) room++; }

@@ -1370,9 +1370,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     (and a Nuclear race's Uranium) on top. Whoever holds the high ground sees and shoots down onto the rest.
   - **Twin rivers:** two rivers run the length of the map, splitting it into three lanes joined by shallow fords
     that bots wade slowly (and that a Planet event can flood). Bridges are worth their price here.
-  - **The Spine:** a mountain range down the middle with three crossings of different character: a wide, easy pass, a
+  - **The Spine (BUILT Dec 11 2026: `spineShape` in js/world.js, README's The Spine):** a mountain range down the middle with three crossings of different character: a wide, easy pass, a
     narrow high pass that can be walled off, and a tunnel through the rock (the game's tunnels). The far side is
-    richer. Clean chokepoint warfare, each crossing suiting a different plan; the easiest of these to build.
+    richer. Clean chokepoint warfare, each crossing suiting a different plan; the easiest of these to build. (As
+    built, the half turn pairs the flank crossings: each colony's high pass tops out where the rival's bore comes up.)
   - **Isthmus:** two landmasses joined by a narrow neck, sea on both sides. Land armies fight over a tiny bridge while
     ships, Ferries and Airships go round it, so every kind of unit has a job.
   - **The Thaw** (polar; the most ambitious): a frozen sea that melts as the game goes on, so crossing routes open and

@@ -322,7 +322,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -394,6 +394,30 @@ The river splits around two low islands and rejoins at the ends. Each rim has tw
 a switchback and a side-canyon trail. Fords link the banks on foot, and Ports can use the continuous channel
 (ships sail the river, but it is a heights map, not a naval one: `river`, so no Naval badge and no Shoals biome).
 Players can cut additional ramps or build crossings through Paths.
+
+**The Spine** (`SHAPE_PRESETS` `spine`, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
+range of solid rock across the middle, laid by `spineShape` (js/world.js) over the finished levels and ramps, on the
+bottom half with each tile's half-turn twin: `Tb` = 7.5% of the height (3 to 9) rows each side of the middle line,
+up to two more where it wobbles, `Tc` = `Tb` + 1 at the crossings. No robot crosses it on foot but by its three ways
+(tools/spine-test.js walks every size, five seeds and three terrains, each way shut in turn). The half turn pairs a
+crossing on the west with one on the east, so the two flank crossings are each half one kind and half the other:
+- **The wide pass**, through the centre: level, `2k + 2` tiles wide (`k` = 5% of the width, 2 to 4), bending a tile
+  or two in the rock; on the middle line a basin two tiles wider each side holds Ore (west) and Crystal (east), and a
+  Trade Post often lands there (`placePosts`: the fairest ground on the map).
+- **The high pass**, at a fifth of the width on each colony's left: a two-tile lane climbing two levels (a Ramp at each
+  step) a tile across per row to the **neck**, one tile wide and two rows long on the crest, at the top level; on a
+  map with room, a shelf of Crystal beside the lane on the middle level.
+- **The bore**, on each colony's right (the high pass's column turned half round): rock tiles straight up from a
+  portal at the foot to the middle line, where its far end meets the rival's neck. `newGame` lays a road on them
+  (`S.spine.bore`: an old Accord tunnel, no one's till a colony's land takes it); the rock sits a level under the crest,
+  so the tunnel's ends are within the two levels a tunnel may climb (`canStep`).
+Each mouth opens onto a level apron two rows deep at the foot, at the commonest level of the ground its colony
+reaches there, with a Ramp where it meets ground a level off (and, failing that, a lane to the nearest such ground,
+stepping a level a tile). Rich fields lie in the foothills between the mouths: Ore toward the high pass, Crystal toward
+the bore; they, the basin and the shelf hold half as much again (`spine.rich`). A Nuclear race puts Uranium in the
+basin and at the high pass's foot. No Trade Post lands within 5 tiles of a flank crossing (`S.spine.flank`), where it
+would block a mouth or crowd the neck with the deposits it moves off its ground. `S.spine` (`bore`, `neck`, `mouths`,
+`flank`: tiles) is saved and checked by checkSave.
 
 **Passenger Town** (`SHAPE_PRESETS` `city`, under Divided, two to four players; LORE.md's empty town in Greenreach) is
 a flat map with the Pathfinder's town filling the middle. `townSetup` (js/world.js) lays a grid of blocks
