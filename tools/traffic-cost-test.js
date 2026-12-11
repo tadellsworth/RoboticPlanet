@@ -4,6 +4,8 @@
 // the other not, and after 2.5 more minutes the copy with the light has lost less time there (its crawl gone). The same
 // game played twice hashes the same, delay and all; a save loads to the same hash and plays on the same. The traffic
 // advisor speaks once for the worst spot and then keeps quiet for TDELAY.every seconds (cut to a minute here).
+// The rival's one-way roads (aiOneWay): a pair of colony 1's stretches side by side and a ring round a block are found
+// (roadStretch, roadPairOf, aiOneWayRing) and set one way by roadDir orders.
 // Run: node tools/traffic-cost-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -71,5 +73,31 @@ check('then keeps quiet for a while', msgs.length <= 2 && (msgs.length < 2 || ms
 if (msgs[0]) console.log('  ' + msgs[0][3]);
 const quiet = load(fork);
 check('no word under the threshold', run(quiet, `S.players[0].ai = false; TDELAY.advise = 1e6; const T = S.tick + 600; let n = 0; while (S.tick < T) { simStep(SIM_STEP); n += S.msgs.filter((m) => /costs your robots/.test(m.text)).length; S.msgs.length = 0; } return n === 0;`));
+
+// The rival's one-way roads (aiOneWay in js/ai.js; roadStretch and roadPairOf in js/world.js, the road panel's own):
+// colony 1's road laid round a block 8 by 1 on open ground, two straight stretches side by side joined at both ends.
+const ow = load(fork);
+const OW = run(ow, `let x0 = -1, y0 = -1;
+  for (let j = 4; j < S.H - 8 && x0 < 0; j++) for (let i = 4; i < S.W - 12 && x0 < 0; i++) {
+    let free = true;
+    for (let dj = -1; dj <= 3 && free; dj++) for (let di = -1; di <= 8 && free; di++) { const t = tIdx(i + di, j + dj); if (S.road[t] || S.bAt[t] || (S.rail && S.rail[t])) free = false; }
+    if (free) { x0 = i; y0 = j; }
+  }
+  for (let i = x0; i <= x0 + 7; i++) { setRoad(i, y0, true, 1); setRoad(i, y0 + 2, true, 1); }
+  setRoad(x0, y0 + 1, true, 1); setRoad(x0 + 7, y0 + 1, true, 1);
+  const st = roadStretch(tIdx(x0 + 3, y0), 1), pr = roadPairOf(st, 1), sb = pr && roadStretch(pr[0], 1);
+  const ring = aiOneWayRing(1, x0 + 3, y0 + 1);
+  for (const t of st.tiles.concat(sb ? sb.tiles : [])) S.tdel[t * 4 + 3] = S.tdel[t * 4] = 3000; // (oncoming loss, by hand)
+  const best = aiOneWayBest(1, []);
+  if (best) best.tiles.forEach((u, k) => applyOrder(1, 'roadDir', [u % S.W, (u / S.W) | 0, best.dirs[k]]));
+  return { x0, y0, st: st.tiles.length, axis: st.axis, pair: pr ? pr.length : 0, other: roadStretch(tIdx(x0 + 3, y0), 0).tiles.length, loop: sb ? aiOneWayLoop(st, sb) : false,
+    ring: ring ? ring.tiles.length : 0, top: ring ? ring.dirs[ring.tiles.indexOf(tIdx(x0 + 3, y0))] : 0, bottom: ring ? ring.dirs[ring.tiles.indexOf(tIdx(x0 + 3, y0 + 2))] : 0,
+    kind: best && best.kind, a: S.road[tIdx(x0 + 3, y0)], b: S.road[tIdx(x0 + 3, y0 + 2)], ends: S.road[tIdx(x0, y0 + 1)], again: !!aiOneWayBest(1, []) };`);
+check('roadStretch and roadPairOf find colony 1\'s two stretches side by side, joined at both ends', OW.x0 >= 0 && OW.st === 6 && OW.axis === 0 && OW.pair === 6 && OW.loop, OW);
+check('the stretch stops at another colony\'s road', OW.other === 1, OW);
+check('the ring round the block is found, clockwise', OW.ring === 18 && OW.top === 2 && OW.bottom === 4, OW);
+check('the rival sets the pair one way each by roadDir orders, the joins left two-way', OW.kind === 'pair' && OW.a === 2 && OW.b === 4 && OW.ends === 1, OW);
+check('and never picks a road already one-way', !OW.again, OW);
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);
