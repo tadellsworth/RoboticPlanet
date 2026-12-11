@@ -7568,7 +7568,8 @@ function aiJamGup(p, b) {
  * A person in a team game commands their computer ally (the Ally panel): Attack here, Defend this area, Help me, Hold
  * back, Ask for goods, or back to its own plan. What it's doing for them is kept on the ally (P.allyCmd: `atk`, an
  * attack or Help me under way; `def`, ground held; `hold`, its army kept home; with the person who asked, `by`, and
- * its rally flag, `rid`), and goods on their way in S.allyShips; both are in hashState and a save. It acts at once
+ * its rally flag, `rid`), and goods on their way in S.allyRuns (by truck) and S.allyShips (by air); all are in hashState
+ * and a save. It acts at once
  * (an order runs on every device at the same tick) and answers in its own voice; aiAllyCmds keeps it up as it thinks.
  */
 
@@ -7582,7 +7583,8 @@ function allyCmdTargets(p, to) {
 function allySay(q, to, key, x, y, fill) {
   let t = ALLY_SAYS[key] || key;
   for (const k in fill || {}) t = t.split('{' + k + '}').join(fill[k]);
-  postMsg(to, key === 'arrived' ? t : `${callsign(q)}: “${t}”`, x, y, key === 'arrived' ? 'good' : 'voice');
+  const plain = ALLY_PLAIN[key];
+  postMsg(to, plain ? t : `${callsign(q)}: “${t}”`, x, y, plain || 'voice');
 }
 /** A tile beside (i, j) ally q's warbots can walk to and stand on (its home ground's area), or null. */
 function allySpot(q, i, j) {
@@ -7639,13 +7641,21 @@ function allyCommand(q, p, kind, i, j, tid, g) {
     const n = Math.min(ALLY_CMD.goodsMax, Math.floor((have - ALLY_CMD.keep) * ALLY_CMD.goodsShare));
     if (n < ALLY_CMD.goodsMin) return no('noGoods', { g: name });
     if (S.time < (P.allyGoodsAt || -1e9) + ALLY_CMD.goodsEvery) return no('wait');
-    const store = nearestStoreTo(p, L.x + 0.5, L.y + 0.5);
-    if (!store) return no('noStore');
+    // By truck when a road joins one of its stores to one of yours (allyRoute), else by air (the old way, slower).
+    const way = allyRoute(q, p, g, L);
+    if (!way.dst) return no('noStore');
     takeGood(q, g, n);
-    const x = L.x + 0.5, y = L.y + 0.5, d = dist(x, y, store.x + 0.5, store.y + 0.5);
-    (S.allyShips || (S.allyShips = [])).push({ id: S.nextId++, from: q, to: p, g, n, x, y, sid: store.id, t0: S.time, at: S.time + clamp(d / ALLY_CMD.shipSpeed, ALLY_CMD.shipMin, ALLY_CMD.shipMax) });
     P.allyGoodsAt = S.time;
-    allySay(q, p, 'goods', store.x, store.y, { n, g: goodN(g, n).toLowerCase(), b: BDEFS[store.type].name });
+    const fill = { n, g: goodN(g, n).toLowerCase(), b: BDEFS[way.dst.type].name };
+    if (way.src) {
+      const R = { id: S.nextId++, from: q, to: p, g, n, left: n, got: 0, lost: 0, src: way.src.id, dst: way.dst.id, t0: S.time, at: S.time, fail: 0, vs: [] };
+      (S.allyRuns || (S.allyRuns = [])).push(R);
+      allyRunRecruit(R);
+      allySay(q, p, R.vs.length ? 'goodsTruck' : 'goodsWait', way.dst.x, way.dst.y, fill);
+    } else {
+      allyAir(q, p, g, n, L.x + 0.5, L.y + 0.5, way.dst);
+      allySay(q, p, way.join ? 'goodsJoin' : 'goodsAir', way.dst.x, way.dst.y, fill);
+    }
     return '';
   }
   if (kind === 'help') { const h = allyHelpSpot(p); if (!h) return no('noGround'); i = h.i; j = h.j; }
@@ -7691,7 +7701,7 @@ function aiAllyCmds(p) {
   if (C.hold && S.time >= C.hold.until) allyEnd(p, 'hold', 'holdEnd');
 }
 
-/** Goods on a supply run from an ally (S.allyShips) land in the storage they were sent to (or the nearest left). */
+/** Goods sent by air (no road joins the two colonies: S.allyShips) land in the storage they were sent to (or the nearest left). */
 function allyShipsTick() {
   const left = [];
   for (const s of S.allyShips) {
@@ -7703,6 +7713,204 @@ function allyShipsTick() {
     allySay(s.from, s.to, 'arrived', b.x, b.y, { n: s.n, g: goodN(s.g, s.n).toLowerCase(), who: callsign(s.from), b: BDEFS[b.type].name });
   }
   S.allyShips = left;
+}
+/** n of good g from ally q to player p by air, from (x, y) to store `to`: slower than a truck on a good road. */
+function allyAir(q, p, g, n, x, y, to) {
+  const d = dist(x, y, to.x + 0.5, to.y + 0.5);
+  (S.allyShips || (S.allyShips = [])).push({ id: S.nextId++, from: q, to: p, g, n, x, y, sid: to.id, t0: S.time, at: S.time + clamp(d / ALLY_CMD.airSpeed, ALLY_CMD.airMin, ALLY_CMD.airMax) });
+}
+
+/*
+ * Supply runs by truck (S.allyRuns). Asked for goods, a computer ally takes them out of its stock at once and loads
+ * them onto its own vehicles: Freight Trucks (Tankers for Fuel), Road Trains, or Haulers when no truck is free, up to
+ * ALLY_CMD.vans of them, only ones with nothing else to do but go home or set off empty for a pickup. They drive the
+ * roads from its store (`src`) to yours (`dst`: the one nearest its Command Base that a road joins to one of its
+ * stores), unload there and come back for more until it's all sent, then go home. On the road they are ordinary
+ * vehicles: shot at, raided, held up in traffic, and a truck lost drops its load in crates where it fell (a Tanker
+ * explodes): that much never arrives. Each run: { id, from, to, g, n, left (still to load), got, lost, src, dst, t0,
+ * at (last progress), fail (routes that failed), vs: [[vehicle id, load aboard, x, y]] }; a vehicle on one has
+ * u.allyRun and the task { type: 'ally', run, phase 'toSrc' | 'toDst' }. With no vehicle free it orders one at its Bot
+ * Foundry as it would anyway (paid as usual: a Freight Truck, or a Tanker for Fuel) and waits; with none after
+ * ALLY_CMD.runWait seconds, or once its trucks fail to find a way ALLY_CMD.tries times, what's left goes by air.
+ */
+function allyRunOf(id) { return (S.allyRuns || []).find((R) => R.id === id) || null; }
+/** The road networks (ally q's view of them: its gates, not yours) beside building b. */
+function allyNets(q, b, trucks) {
+  const net = roadNet(q), comp = trucks ? net.compT : net.comp, t = tIdx(b.x, b.y), out = [];
+  if (comp[t] >= 0) out.push(comp[t]);
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!inMap(b.x + di, b.y + dj)) continue;
+    const u = tIdx(b.x + di, b.y + dj);
+    if (comp[u] >= 0 && canStep(t, u) && !out.includes(comp[u])) out.push(comp[u]);
+  }
+  return out;
+}
+/**
+ * How ally q (Command Base L) gets good g to player p: { src, dst } by road (its store and yours, joined for trucks),
+ * else { dst, join } by air (`join`: the two on the same land, so a road could join them).
+ */
+function allyRoute(q, p, g, L) {
+  const near = (o, x, y) => S.buildings.filter((b) => b.owner === o && storeAccepts(b) && !evacuated(b) && storeTakes(b, g))
+    .sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id);
+  const mine = near(p, L.x, L.y);
+  if (!mine.length) return { dst: null };
+  for (const dst of mine.slice(0, 6)) {
+    const dn = allyNets(q, dst, true);
+    if (!dn.length) continue;
+    for (const src of near(q, dst.x, dst.y).slice(0, 8)) if (allyNets(q, src, true).some((c) => dn.includes(c))) return { src, dst };
+  }
+  return { dst: mine[0], join: S.zone[tIdx(L.x, L.y)] === S.zone[tIdx(mine[0].x, mine[0].y)] };
+}
+/** Is ally q's vehicle u free to go on a run for good g (and on the roads of the run's store)? */
+function allyVanOk(u, q, g, nets) {
+  const bt = BOTS[u.type];
+  if (u.dead || u.owner !== q || !bt.haul || !bt.roadOnly || bt.rail || bt.sea || bt.air || u.allyRun || cargoCount(u) || u.trade || u.ferryWait || u.trr || u.tcr || recycling(u) || u.shyUntil > S.time) return false;
+  if (isLiquid(g) ? !(bt.tanker || u.type === 'hauler') : bt.tanker) return false;
+  if ((u.bat ?? 100) < 30) return false;
+  const t = u.task;
+  if (t && !(t.type === 'home' || (t.type === 'haul' && t.phase === 'toSrc' && t.hT === undefined))) return false;
+  const tr = !!bt.truck, here = u.inside ? getE(u.inside) : null;
+  const mine = here ? allyNets(q, here, tr) : [roadNet(q)[tr ? 'compT' : 'comp'][tIdx(Math.floor(u.x), Math.floor(u.y))]];
+  return mine.some((c) => c >= 0 && nets.includes(c));
+}
+/** Run R takes on more of its ally's free vehicles while what's left to load is more than they'll carry. */
+function allyRunRecruit(R) {
+  const src = getE(R.src);
+  if (!src || src.dead || src.owner !== R.from || R.left <= 0 || R.vs.length >= ALLY_CMD.vans || R.fail >= ALLY_CMD.tries) return;
+  let room = 0;
+  for (const v of R.vs) { const u = getE(v[0]); if (u && !v[1]) room += carryOf(u, R.g); }
+  if (room >= R.left) return;
+  const nets = allyNets(R.from, src, true), netsH = allyNets(R.from, src, false);
+  const vans = S.bots.filter((u) => allyVanOk(u, R.from, R.g, BOTS[u.type].truck ? nets : netsH))
+    .sort((a, b) => (a.type === 'hauler') - (b.type === 'hauler') || dist2(a.x, a.y, src.x, src.y) - dist2(b.x, b.y, src.x, src.y) || a.id - b.id);
+  // (Haulers only when no truck is free: they keep its own colony going.)
+  const trucks = vans.some((u) => BOTS[u.type].truck) || R.vs.some((v) => { const u = getE(v[0]); return u && BOTS[u.type].truck; });
+  for (const u of vans) {
+    if (room >= R.left || R.vs.length >= ALLY_CMD.vans) break;
+    if (trucks && !BOTS[u.type].truck) continue;
+    cancelTask(u);
+    u.task = { type: 'ally', run: R.id, phase: 'toSrc' };
+    u.path = null; u.idleT = 0;
+    u.allyRun = R.id;
+    R.vs.push([u.id, 0, Math.floor(u.x), Math.floor(u.y)]);
+    room += carryOf(u, R.g);
+  }
+}
+/**
+ * Vehicle u leaves its run and drives home to the store it loaded at (or its nearest): what it has aboard, if anything,
+ * goes back into that store.
+ */
+function allyVanFree(u) {
+  const R = allyRunOf(u.allyRun);
+  if (R) R.vs = R.vs.filter((v) => v[0] !== u.id);
+  delete u.allyRun;
+  if (!u.task || u.task.type !== 'ally') return;
+  u.task = null; u.path = null;
+  let h = R && getE(R.src);
+  if (!h || h.dead || h.owner !== u.owner || !storeAccepts(h)) h = nearestStoreTo(u.owner, u.x, u.y);
+  if (!h || !goTo(u, h.x, h.y)) return; // (no way: it waits, and a load aboard is stashed as any other)
+  if (u.carry && u.carryN > 0) { u.task = { type: 'haul', src: 0, dst: h.id, good: u.carry, phase: 'toDst', n: u.carryN }; bump(h.inc, u.carry, u.carryN); }
+  else u.task = { type: 'home', bld: h.id };
+}
+/** Vehicle u of run R found no way: it drops out, and what it had aboard goes back on the run's list (by air, at worst). */
+function allyVanFail(u, R) {
+  R.fail++;
+  const k = u.carry === R.g ? u.carryN || 0 : 0;
+  if (k > 0) { R.left += k; u.carry = null; u.carryN = 0; }
+  allyVanFree(u);
+}
+/** The store of run R's that gets the goods: the one it was sent to, or your nearest left. */
+function allyRunDst(R, x, y) {
+  let b = getE(R.dst);
+  if (!b || b.dead || b.owner !== R.to || !storeAccepts(b)) { b = nearestStoreTo(R.to, x, y); if (b) R.dst = b.id; }
+  return b;
+}
+/** A vehicle on a supply run for its ally (task 'ally', from updateWorker). */
+function doAllyRun(u, t, dt) {
+  const R = allyRunOf(t.run);
+  if (!R || u.allyRun !== R.id) { allyVanFree(u); return; }
+  if (t.phase === 'toSrc') {
+    const src = getE(R.src);
+    if (!src || src.dead || src.owner !== R.from || R.left <= 0) { allyVanFree(u); return; }
+    if ((!u.path || u.goal !== tIdx(src.x, src.y)) && !goTo(u, src.x, src.y)) { allyVanFail(u, R); return; }
+    if (!moveAlong(u, dt)) return;
+    const dst = allyRunDst(R, src.x, src.y), k = Math.min(carryOf(u, R.g), R.left);
+    if (!dst || k < 1) { allyVanFree(u); return; }
+    if (!goTo(u, dst.x, dst.y)) { allyVanFail(u, R); return; }
+    R.left -= k; R.at = S.time;
+    u.carry = R.g; u.carryN = k;
+    const v = R.vs.find((e) => e[0] === u.id);
+    if (v) v[1] = k;
+    t.phase = 'toDst';
+    return;
+  }
+  const dst = allyRunDst(R, u.x, u.y);
+  if (!dst) { allyVanFree(u); return; } // (nowhere of yours left to take it: home with it)
+  if ((!u.path || u.goal !== tIdx(dst.x, dst.y)) && !goTo(u, dst.x, dst.y)) { allyVanFail(u, R); return; }
+  if (!moveAlong(u, dt)) return;
+  const k = u.carry === R.g ? u.carryN || 0 : 0;
+  if (k > 0) {
+    bump(dst.stock, R.g, k);
+    R.got += k; R.at = S.time;
+    allySay(R.from, R.to, 'arrived', dst.x, dst.y, { n: k, g: goodN(R.g, k).toLowerCase(), who: callsign(R.from), b: BDEFS[dst.type].name });
+  }
+  u.carry = null; u.carryN = 0;
+  const v = R.vs.find((e) => e[0] === u.id);
+  if (v) v[1] = 0;
+  if (R.left > 0 && R.fail < ALLY_CMD.tries) { t.phase = 'toSrc'; u.path = null; }
+  else allyVanFree(u); // (empty: it drives home)
+}
+/** A vehicle on a run, idle (it took cover, or a route was cut short): back to it. */
+function allyVanResume(u) {
+  const R = allyRunOf(u.allyRun), v = R && R.vs.find((e) => e[0] === u.id);
+  if (!R || !v) { delete u.allyRun; return; }
+  if (u.carry === R.g && u.carryN > 0) u.task = { type: 'ally', run: R.id, phase: 'toDst' };
+  else if (R.left > 0 && R.fail < ALLY_CMD.tries) u.task = { type: 'ally', run: R.id, phase: 'toSrc' };
+  else { allyVanFree(u); return; }
+  u.path = null;
+}
+/**
+ * Every second: each run's vehicles checked (one destroyed, recycled or that lost its load: that load is lost, and you
+ * hear of it), more taken on while there's more to load, and a run with no vehicle for ALLY_CMD.runWait seconds (or
+ * whose trucks can't find a way) sends the rest by air. A run with nothing left to load or aboard is over.
+ */
+function allyRunsTick() {
+  const keep = [];
+  for (const R of S.allyRuns) {
+    for (const v of R.vs.slice()) {
+      const u = getE(v[0]), gone = !u || u.dead || u.allyRun !== R.id || (u.task && u.task.type === 'recycle');
+      const aboard = u && !u.dead && u.carry === R.g ? u.carryN || 0 : 0;
+      if (gone || aboard < v[1]) {
+        const k = gone ? v[1] : v[1] - aboard;
+        if (k > 0) { R.lost += k; allySay(R.from, R.to, 'lost', v[2] + 0.5, v[3] + 0.5, { n: k, g: goodN(R.g, k).toLowerCase(), who: callsign(R.from) }); }
+        v[1] = gone ? 0 : aboard;
+        if (gone) { R.vs = R.vs.filter((e) => e !== v); if (u && !u.dead && u.allyRun === R.id) delete u.allyRun; if (u && !u.dead && u.task && u.task.type === 'ally') { u.task = null; u.path = null; } continue; }
+      }
+      v[2] = Math.floor(u.x); v[3] = Math.floor(u.y);
+    }
+    const P = S.players[R.from], Q = S.players[R.to];
+    if (!P || P.out || !Q || Q.out) { for (const v of R.vs) { const u = getE(v[0]); if (u) allyVanFree(u); } continue; }
+    if (R.left > 0) {
+      allyRunRecruit(R);
+      const s0 = getE(R.src), dst = allyRunDst(R, s0 ? s0.x : 0, s0 ? s0.y : 0);
+      // No vehicle for a while, or no way through: the rest by air.
+      if (!R.vs.length && dst && (R.fail >= ALLY_CMD.tries || S.time - R.at > ALLY_CMD.runWait)) {
+        const L = getE(P.lander), o = s0 && !s0.dead ? s0 : L;
+        allyAir(R.from, R.to, R.g, R.left, o ? o.x + 0.5 : dst.x + 0.5, o ? o.y + 0.5 : dst.y + 0.5, dst);
+        allySay(R.from, R.to, R.fail >= ALLY_CMD.tries ? 'airBlocked' : 'airLate', dst.x, dst.y, { n: R.left, g: goodN(R.g, R.left).toLowerCase() });
+        R.left = 0;
+      } else if (!R.vs.length && !R.ord && S.time - R.t0 > ALLY_CMD.orderAfter) { R.ord = 1; allyOrderVan(R); }
+    }
+    if (R.left > 0 || R.vs.length) keep.push(R);
+  }
+  S.allyRuns = keep;
+}
+/** Run R found no vehicle free: its ally orders one at its Bot Foundry, as it would anyway (paid as usual), if it has none of the kind. */
+function allyOrderVan(R) {
+  const q = R.from, k = isLiquid(R.g) ? 'tanker' : 'truck';
+  if (botBanned(q, k) || botCount(q) >= MAX_BOTS || S.bots.some((u) => !u.dead && u.owner === q && u.type === k)) return;
+  const f = S.buildings.find((b) => !b.dead && b.built && b.owner === q && BDEFS[b.type].bots && !evacuated(b));
+  if (f && !(f.orders && f.orders[k] > 0)) (f.orders || (f.orders = {}))[k] = 1;
 }
 
 /* ------------------------------------------------------------------ the Sundering Ray (SUNDER) */

@@ -81,7 +81,7 @@ One line each; the section named holds the detail.
 - Workforce: a ladder per Outpost area, a Workers graph, shared presets (*The Workforce panel*).
 - Road crews per foothold, Pavers from the Roadworks (*Road crews*).
 - Carriers: crawling round a short gap, a memory of enemy patrols, rival roads dearer; a Hauler that passes raiders (*Safe routes*, *Held for later*).
-- An ally's goods by real trucks, an ally asking for help (*Commands for an AI teammate*).
+- An ally asking for help (*Commands for an AI teammate*; its goods by real trucks: built Dec 11 2026).
 - Long-life Cells with a time effect (*Power Tools and Long-life Cells*).
 - Claiming roads across the border; arrows and rip-up by the same rule (*A rival's road outside its land*).
 - Co-op goods sending beyond the Argos scenario (*Co-op scenarios*).
@@ -1235,8 +1235,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     (factories need no Worker inside).
   - **Automated Harvesters.** A Mk III (or a research) where a Harvester runs on its own, a small drone cutting in place
     of a Worker: Workers saved in a big late colony.
-- **Commands for an AI teammate** (done Nov 21 2026: the Ally panel). Still open for the owner: whether goods should
-  travel by real trucks on the roads (today a supply run crosses the map on a timer), a Missions goal for it once there
+- **Commands for an AI teammate** (done Nov 21 2026: the Ally panel). Goods by real trucks on the roads: built Dec 11
+  2026 (`S.allyRuns`; by air, slower, only with no road between the bases). Still open for the owner: a Missions goal for it once there
   is a team mission, and whether an ally should ever ask you for help or goods in return.
 - **Balance audit leftovers** (done Nov 21 2026; **the owner (Nov 21): the Warden is fine at 7; revisit it later**).
   Open: the Architect's Silos at 10 to 12 minutes without thinning its army (an Alloy reserve that doesn't stop the

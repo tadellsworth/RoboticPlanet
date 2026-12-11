@@ -96,7 +96,8 @@ function simStep(dt) {
     P.aiT = DIFFICULTY[S.difficulty].think;
     aiThink(P.id);
   }
-  if (S.allyShips && S.allyShips.length && S.tick % 30 === 21) allyShipsTick(); // (goods on a supply run from a computer ally: ai.js)
+  if (S.allyShips && S.allyShips.length && S.tick % 30 === 21) allyShipsTick(); // (goods sent by air from a computer ally: ai.js)
+  if (S.allyRuns && S.allyRuns.length && S.tick % 30 === 22) allyRunsTick(); // (and by truck: ai.js)
   noteGone(); // (the game's story, S.log: buildings lost in this step)
   if (S.tick % 60 === 41) logTick();
   if (S.tick % 15 === 0) {
@@ -4707,6 +4708,7 @@ function updateWorker(u, dt) {
   }
   if (!t) {
     if (u.shyUntil > S.time && !u.inside && gunShy(u)) { u.idleT = 0; u.vel = 0; } // giving way to enemy warbots, with no cover to make for: it waits here (see foeSweep)
+    else if (u.allyRun) { if (S.tick % 15 === u.id % 15) allyVanResume(u); } // (on a supply run for a teammate, held up: back to it)
     else if (u.carry) { if (!(u.stashAt > S.time)) stashCarry(u); }
     else if (wantsRepair(u) && S.tick % 30 === u.id % 30 && goRepair(u)) { /* off to be fixed */ }
     else if ((u.bat ?? 100) < BATTERY.low && !insideCharger(u)) { if (!goCharge(u) && !u.inside && !u.gPost && !u.gJob) goHome(u); }
@@ -4746,6 +4748,7 @@ function updateWorker(u, dt) {
       if (u.bat >= 99.5 || (chargerDry(c) && !((c.inc.fuel || 0) > 0)) || murmurCutOn(c)) { u.task = null; if (!BDEFS[c.type].store) exitBuilding(u); }
     } else if (moveAlong(u, dt)) enterBuilding(u, c);
   } else if (t.type === 'haul') doHaul(u, t, dt);
+  else if (t.type === 'ally') doAllyRun(u, t, dt); // (a supply run for a teammate: ai.js allyRuns)
   else if (t.type === 'dock') doDock(u, t);
   else if (t.type === 'pass') doPass(u, t, dt); // (a train with a Troop Car on a ride: TRAIN_CARS)
   else if (t.type === 'assault') doAssault(u, t, dt); // (an armored train's assault run: ASSAULT)
@@ -28194,6 +28197,8 @@ function hashState() {
   // A computer ally's commands from its teammates (allyCommand) and the goods it has on their way.
   for (const P of S.players) if (P.allyCmd) for (const k of ['atk', 'def', 'hold']) { const c = P.allyCmd[k]; if (c) { str(k); int(c.by); int(c.rid || 0); int(c.x || 0); int(c.y || 0); num(c.until); num(c.at); } }
   for (const s of S.allyShips || []) { int(s.id); int(s.from); int(s.to); str(s.g); int(s.n); num(s.at); }
+  for (const R of S.allyRuns || []) { int(-77); int(R.id); int(R.from); int(R.to); str(R.g); int(R.n); int(R.left); int(R.got); int(R.lost); int(R.src); int(R.dst); num(R.at); int(R.fail); int(R.ord || 0); for (const v of R.vs) { int(v[0]); int(v[1]); } }
+  for (const u of S.bots) if (u.allyRun) { int(u.id); int(u.allyRun); str(u.task && u.task.phase); } // (a vehicle on a supply run for a teammate)
   for (const k in S.sig || {}) { int(+k); int(S.sig[k]); } // (Signals on the track)
   int(S.sigVer || 0); int(S.railHits || 0);
   for (const arr of [S.road, S.rail, S.plan, S.owner, S.res, S.amt, S.fert, S.pave, S.paveMark, S.xdir, S.planX, S.oweX, S.railPlanX, S.pipePlanX]) if (arr) for (let t = 0; t < arr.length; t++) if (arr[t]) { int(t); num(arr[t]); }

@@ -3625,13 +3625,16 @@ function regionName(biome, cap) {
  * home after attackFor / helpFor (more on a long march); Defend this area keeps `defendShare` of what it can spare
  * (min to defendMax) on the spot for defendFor, topped up every topUp seconds when it's down to half; Hold back keeps
  * its army home for holdFor. Ask for goods: a share of what it holds above `keep` (goodsMin to goodsMax), once every
- * goodsEvery seconds per ally, on a supply run of shipSpeed tiles a second (shipMin to shipMax seconds) to your
- * storage nearest its Command Base.
+ * goodsEvery seconds per ally, to your storage nearest its Command Base. By truck when a road joins its storage to
+ * yours (ai.js allyRuns): up to `vans` of its own free vehicles; with none it orders one at its Bot Foundry after
+ * orderAfter seconds, and with none for runWait seconds, or after `tries` failed routes, the rest goes by air. With no
+ * road, by air: airSpeed tiles a second (airMin to airMax seconds).
  */
 const ALLY_CMD = {
   min: 2, send: 20, attackFor: 150, helpFor: 120,
   defendShare: 0.5, defendMax: 12, defendFor: 600, topUp: 30, holdFor: 600, reach: 4,
-  goodsShare: 0.3, goodsMin: 3, goodsMax: 40, keep: 15, goodsEvery: 60, shipSpeed: 2, shipMin: 15, shipMax: 90,
+  goodsShare: 0.3, goodsMin: 3, goodsMax: 40, keep: 15, goodsEvery: 60,
+  vans: 4, orderAfter: 10, runWait: 90, tries: 3, airSpeed: 1, airMin: 30, airMax: 180,
 };
 /** The commands (in the order of the panel) and the goods an ally can be asked for. */
 const ALLY_KINDS = ['attack', 'defend', 'help', 'hold', 'goods', 'cancel'];
@@ -3643,15 +3646,23 @@ const ALLY_SAYS = {
   help: 'Acknowledged. Warbots en route to you.',
   hold: 'Acknowledged. Holding at home.',
   cancel: 'Acknowledged. Resuming our own plan.',
-  goods: 'Acknowledged. {n} {g} on a supply run to your {b}.',
+  goodsTruck: 'Acknowledged. {n} {g} loading on our trucks for your {b}.',
+  goodsWait: 'Acknowledged. {n} {g} for your {b}: no truck free yet, it leaves when one is.',
+  goodsAir: 'No road between our bases: {n} {g} sent by air to your {b}, slower.',
+  goodsJoin: 'No road between our bases: {n} {g} sent by air to your {b}, slower. Join our roads for truck deliveries.',
+  airLate: 'No truck free: {n} {g} sent by air instead, slower.',
+  airBlocked: 'Our trucks cannot get through: {n} {g} sent by air instead, slower.',
   noArmy: 'Negative: no warbots to spare.',
   noGround: 'Negative: our warbots cannot reach that ground.',
   noGoods: 'Negative: no {g} to spare.',
   noStore: 'Negative: you have no storage to receive it.',
-  wait: 'Negative: the last supply run is still on its way.',
+  wait: 'Negative: our last supply run left less than a minute ago.',
   done: 'Strike complete. Resuming our own plan.',
   back: 'Withdrawing. Resuming our own plan.',
   defendEnd: 'Standing down from the marked ground.',
   holdEnd: 'Hold-back over. Resuming our own plan.',
   arrived: '{n} {g} from {who} arrived at your {b}.',
+  lost: '{who}\'s truck with {n} {g} for you was lost on the road.',
 };
+/** The ALLY_SAYS lines that are news, not the ally's voice: their message kind. */
+const ALLY_PLAIN = { arrived: 'good', lost: 'bad' };

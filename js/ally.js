@@ -4,8 +4,9 @@
  * (Shift+O) opens a panel: Attack here (Q) and Defend this area (G) ask for a tap on the map, Help me (H), Hold back
  * (B), Ask for goods (a good's button) and Back to its own plan (C). Each is an order (allyCmd in js/orders.js), so
  * every device in a multiplayer game sees the ally do the same; the ally answers in its own voice (ai.js
- * allyCommand), and where it went shows as a ping on the map (and the minimap). Goods on a supply run from an ally
- * are drawn as a crate crossing to your storage (drawAllyShips).
+ * allyCommand), and where it went shows as a ping on the map (and the minimap). Goods asked for come by the ally's own
+ * trucks on the roads (S.allyRuns: real vehicles, drawn as any other) or, with no road between the two, by air (a crate
+ * crossing to your storage: drawAllyShips); the panel lists what's on the way, how and about when (allyInbound).
  */
 
 const ALLY_UI = { to: -1, sig: '' };
@@ -55,7 +56,8 @@ function refreshAllySheet() {
   const to = allyTo();
   const army = (q) => S.bots.reduce((n, u) => n + (!u.dead && u.owner === q && isArmy(u) ? 1 : 0), 0);
   const rows = qs.map((q) => [q, army(q), allyDoing(q)]);
-  const sig = JSON.stringify([to, rows]);
+  const inb = allyInbound();
+  const sig = JSON.stringify([to, rows, inb]);
   if (sig === ALLY_UI.sig) return;
   ALLY_UI.sig = sig;
   let h = '';
@@ -68,6 +70,7 @@ function refreshAllySheet() {
       <button class="btn" id="al-hold" data-c="hold">Hold back</button>
     </div>
     <div class="section-label">Ask for goods <span class="label-note">what it can spare</span></div>
+    ${inb.length ? `<div class="ally-inbound" id="al-inbound">${inb.map((r) => `<div class="kv"><span><b>${r.n} ${r.g}</b> from <b style="color:${PLAYER_COLORS[r.q]}">${callsign(r.q)}</b></span><span>${r.how}${r.eta >= 0 ? `, about ${fmtClock(r.eta)}` : ''}</span></div>`).join('')}</div>` : ''}
     <div class="army-cmds ally-goods">${ALLY_GOODS.map((g) => `<button class="btn small ghost" data-g="${g}">${GOOD[g].name}</button>`).join('')}</div>
     <div class="army-cmds"><button class="btn ghost" id="al-cancel" data-c="cancel">Back to its own plan</button></div>
     <p class="hint"><b>Attack here</b>: tap an enemy building, robot or spot and its army goes for it, then home. <b>Defend this area</b>: tap ground for part of its army to hold (about ten minutes). <b>Help me</b>: to your army's fight, or your base. <b>Hold back</b>: no attacks for ten minutes.</p>`;
@@ -130,7 +133,35 @@ function allyPing(x, y, q) {
   if (typeof pingOn === 'function' && pingOn()) coopSend({ t: 'mark', p: MP.me, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, to: mpTeammates() });
 }
 
-/** Goods on a supply run from an ally to me: a crate gliding from its Command Base to my storage. */
+/**
+ * Goods on their way to me from my computer allies, for the panel: [{ q, n, g, how, eta }] with `how` by truck (and how
+ * many are driving it, and any lost) or by air, and `eta` about how many seconds until the last of it is in (-1 while no
+ * truck is free yet). A truck's time is its route left at its road speed; one still to load adds its trip from the store.
+ */
+function allyInbound() {
+  const out = [];
+  for (const R of S.allyRuns || []) {
+    if (R.to !== ME) continue;
+    const src = getE(R.src), dst = getE(R.dst), leg = src && dst ? dist(src.x, src.y, dst.x, dst.y) * 1.25 : 0;
+    let eta = -1, on = 0, aboard = 0;
+    for (const v of R.vs) {
+      const u = getE(v[0]);
+      if (!u || u.dead) continue;
+      on++; aboard += v[1];
+      const sp = BOTS[u.type].speed * (BOTS[u.type].truck ? 1.6 : 1.3), left = u.path ? Math.max(0, u.path.length - (u.pi || 0)) : 0;
+      const t = (v[1] ? left : left + leg) / sp;
+      eta = Math.max(eta, t);
+    }
+    const more = R.left > 0 && on ? Math.ceil(R.left / Math.max(1, on * 8)) * 2 * leg / (BOTS.truck.speed * 1.6) : 0;
+    const n = R.left + aboard, lost = R.lost ? `, ${R.lost} lost` : '';
+    if (n <= 0) continue;
+    out.push({ q: R.from, n, g: goodN(R.g, n), how: on ? `by truck (${on} on the road${lost})` : `by truck, waiting for one${lost}`, eta: on ? Math.round(eta + more) : -1 });
+  }
+  for (const s of S.allyShips || []) if (s.to === ME) out.push({ q: s.from, n: s.n, g: goodN(s.g, s.n), how: 'by air', eta: Math.max(0, Math.round(s.at - S.time)) });
+  return out;
+}
+
+/** Goods sent by air from an ally to me: a crate gliding from its Command Base to my storage. */
 function drawAllyShips(ctx, ox, oy, z) {
   for (const s of S.allyShips || []) {
     if (s.to !== ME && s.from !== ME) continue;

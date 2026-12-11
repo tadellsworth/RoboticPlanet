@@ -6772,13 +6772,22 @@ spot), Defend this area (G, then tap), Help me (H), Hold back (B), Ask for goods
 plan (C), to one ally or all. Each is the order `allyCmd(to, kind, i, j, tid)` (`js/orders.js`), so co-op, 2v2 and
 multiplayer stay in step; `allyCommand` in `js/ai.js` carries it out at once and answers in the ally's voice
 (`ALLY_SAYS`) or says why not (no warbots to spare, ground it can't walk to, nothing of that good to spare, a supply
-run still on its way). Attack and Help me: up to 20 spare warbots on a rally flag (`rally.target`/`first` at a
+run sent less than a minute ago). Attack and Help me: up to 20 spare warbots on a rally flag (`rally.target`/`first` at a
 building), called home when it falls or after 150 / 120 s (more on a long march); Defend: half of what it can spare
 (2 to 12) for 600 s, topped up every 30 s when down to half; Hold back: 600 s of no Missiles, nukes, marches or raids
 (it still answers raids, `aiCounterRaid`), its own rallies recalled; goods: 30% of its stock above 15 (3 to 40, once
-a minute per ally) leave its storage on a supply run (`S.allyShips`, 2 tiles/s, 15 to 90 s) to your storage nearest
-its Command Base, drawn as a crate crossing the map. State: `P.allyCmd` (`atk`, `def`, `hold`), kept up by
-`aiAllyCmds`; both it and `S.allyShips` are in `hashState` and the save. Numbers: `ALLY_CMD` in `js/defs.js`. Teams get mirrored neutral Trade Posts where the terrain
+a minute per ally) are taken from its stock at once for your storage nearest its Command Base that a road joins to one
+of its stores (`allyRoute`). By road (`S.allyRuns`, `allyRunsTick`): up to 4 of its own free vehicles (Freight Trucks
+or Road Trains, Tankers for Fuel, Haulers when no truck is free; only ones idle, going home or setting off empty) take
+the task `ally` (`doAllyRun`, `u.allyRun`): load at its store, drive the roads, unload at yours, back for more, then
+home. They are ordinary vehicles (traffic, guns, raids); one destroyed drops its load in crates and the run counts it
+lost (`R.lost`, "lost on the road" in your messages). With no vehicle free it orders a Freight Truck (Tanker) at its
+Bot Foundry after 10 s if it has none, as usual paid for; with none for 90 s, or after 3 failed routes, the rest goes by
+air. No road joining them: by air (`S.allyShips`, 1 tile/s, 30 to 180 s), drawn as a crate crossing the map, and the
+ally says so ("No road between our bases: ... sent by air, slower", with "Join our roads for truck deliveries" when
+both stand on the same land). The Ally panel lists what's on its way, how and an ETA (`allyInbound`). State:
+`P.allyCmd` (`atk`, `def`, `hold`), kept up by `aiAllyCmds`; it, `S.allyRuns`, `u.allyRun` and `S.allyShips` are in
+`hashState` and the save (`checkSave` checks the runs). Test: `node tools/ally-trucks-test.js`. Numbers: `ALLY_CMD` in `js/defs.js`. Teams get mirrored neutral Trade Posts where the terrain
 allows. A lone post is shared when both teams can reach it with similar effort. Long Haul 2v2 keeps its central post.
 Tied AI turns rotate across teams, and the order in which units and guns act alternates across ticks. A team game is
 won by **Capture**: take both enemy Command Bases and both colonies of your team win. A colony captured while its

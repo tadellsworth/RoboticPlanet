@@ -7849,6 +7849,11 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
+  // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').
+  for (const u of o.bots) if ((u.allyRun != null && !Number.isSafeInteger(u.allyRun)) || (u.task && u.task.type === 'ally' && !(Number.isSafeInteger(u.task.run) && ['toSrc', 'toDst'].includes(u.task.phase)))) bad();
+  if (o.allyRuns != null && !(Array.isArray(o.allyRuns) && o.allyRuns.every((R) => obj(R) && ownKey(GOOD, R.g) && owner(R.from) && owner(R.to) &&
+    ['id', 'n', 'left', 'got', 'lost', 'src', 'dst', 'fail'].every((k) => Number.isSafeInteger(R[k])) && Number.isFinite(R.t0) && Number.isFinite(R.at) &&
+    Array.isArray(R.vs) && R.vs.every((v) => Array.isArray(v) && v.length === 4 && v.every(Number.isSafeInteger))))) bad();
   // An Airship's Mast drop (sim.js mastDropStep): its spot on the map, the Mast it'll be linked to, when, and its mooring once it has set out.
   for (const u of o.bots) {
     const D = u.mastDrop;
