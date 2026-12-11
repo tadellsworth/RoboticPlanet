@@ -13,7 +13,7 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Rival AI**
-- Overlord, a sixth level: v7 (round the Mortar Pits, thinking at 1 s) best yet but under the bar; a bigger bench next (*Overlord*).
+- Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
 - Focus fire and the Mortar Pit blind-zone rush on more seeds; the bombers' targets in the bench JSON (*The rival fights smarter*).
 - Hold: reload from a garrison next to it, Howitzers digging in, a rival holding a chokepoint (*Hold*).
 - Research earlier for the rival (a cheap upgrade first) (*Upgrades*).
@@ -315,6 +315,23 @@ What came of it:
   Mortar Pit on those marches), so the routing moves about one game in three and nets two wins (four games to wins,
   two wins to draws). It is the right direction and nearly free, but at this bench's size not a clear step; a bigger
   set (more seeds, a third jitter) would be needed before calling Overlord harder than Warlord.
+- *v7 on 78 games (Dec 12):* the bigger set, 26 games at jitters 0, 1 and 2: the turtler on seeds 3, 5, 7, 9, 11, 13,
+  17 and 21 on Standard and Long haul (21 for 15: the bench's `SEEDS` skips 15 and 19), sealed and fortress on Long
+  haul seeds 3, 5, 7, 9 and 11; the 36 earlier games reused, Warlord at d22b7f47, v7 at 3fbf0d9a (`ov3-v7`), both with
+  3fbf0d9a's bench tool. (Main gained The Spine, ally truck runs and a test fix while it ran; none touches these games.)
+
+  | Set | Warlord | v7 |
+  |---|---|---|
+  | turtler (48) | 13/24/11, **18.5** | 15/23/10, **20** |
+  | sealed (15) | 10/2/3, **11.5** | 12/2/1, **12.5** |
+  | fortress (15) | 13/0/2, **14** | 11/1/3, **12.5** |
+  | jitter 0 / 1 / 2 | 15.5 / 13.5 / 15 | 18 / 13.5 / 13.5 |
+  | **all 78** | **36/26/16, 44** | **38/26/14, 45** |
+
+  Two wins more than Warlord with two draws fewer, under the 7-win bar (3 in 36, scaled): **not shipped**, no
+  head-to-head run. The 36-game lead came from jitter 0 alone; jitter 2 went to Warlord (15 to 13.5), and the fortress
+  favours Warlord. 24 games ended the same way to the same minute. The Mortar Pit routing is about even with Warlord;
+  Overlord stays benched (branches `ov3-v7`, `overlord`, `overlord-v6`). Results: the session scratchpad `ov3/res-big`.
 
 ## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
 
