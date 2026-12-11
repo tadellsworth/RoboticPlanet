@@ -17,7 +17,12 @@
 //    Missile Silo site.
 //  - The Uplink race: the Uplinks victory is on with three Uplinks; the Signal puts up an Outpost site; the Uplinks are
 //    held as land says (S.upHeld) on every device alike.
-// Usage: node tools/coop-scenarios-test.js [supply|starve|relief|convoys|fortress|uplinks]
+//  - Builder and guard: the Great Uplink win is on, and the Builder puts down the dish's site.
+//  - Two fronts: four colonies, two rivals; each seat calls from the shared reserve (a call too soon after its last is
+//    refused), and the reserve is the same on both devices.
+//  - Holdout together: one colony run by both (S.crew, places 0 and 2); the Engineer may place a Quarry but not a
+//    turret, the Warden a turret but not a Quarry (scenPlaceBan); the waves come.
+// Usage: node tools/coop-scenarios-test.js [supply|starve|relief|convoys|fortress|uplinks|builder|fronts|holdout]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
@@ -43,7 +48,7 @@ function device() {
 /** A free tile for a `type` of player p's near its Command Base (the same answer on every device: the game is the same). */
 function spotFor(g, p, type) {
   const S = g.getS(), L = g.getE(S.players[p].lander);
-  for (let r = 2; r < 9; r++) for (let j = L.y - r; j <= L.y + r; j++) for (let i = L.x - r; i <= L.x + r; i++) if (g.canPlace(p, type, i, j).ok) return [i, j];
+  for (let r = 2; r < 12; r++) for (let j = L.y - r; j <= L.y + r; j++) for (let i = L.x - r; i <= L.x + r; i++) if (g.canPlace(p, type, i, j).ok) return [i, j];
   return null;
 }
 
@@ -58,18 +63,19 @@ function run(kind) {
     mode: def.mode, coop: [], scen: { id, swap: false }, seed: def.seed, diff: 'normal', size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, biome: def.biome,
     players: def.players, style: 0, styles: [0, 0, 0, 0], nuke: false, mega: true, upWin: false, events: false, victory: 'capture', murmur: def.murmur, scars: 'off', teams: false, teamOf: null, mods: [],
   }));
-  const humans = [0, 1], opts = probe.mpGameOpts(settings, humans);
+  // (one shared colony, def.crew: place 0 runs it, the partner is seated after the colonies, place 2, as shared colony co-op does)
+  const crew = !!def.crew, me = crew ? [0, 2] : [0, 1], humans = crew ? [0] : [0, 1], opts = probe.mpGameOpts(settings, humans);
   for (const k of [0, 1]) {
     const d = device();
     d.newGame(opts);
-    d.getS().players[k].name = ['Ada', 'Bo'][k];
-    d.mpStart({ me: k, humans: humans.slice(), send });
+    if (crew) d.run(`S.crew = [{ n: 'Ada', c: 0 }, null, { n: 'Bo', c: 0 }]`); else d.getS().players[k].name = ['Ada', 'Bo'][k];
+    d.mpStart({ me: me[k], humans: me.slice(), send });
     d.live = true;
     devs.push(d);
   }
   const S0 = devs[0].getS();
   console.log(`${kind}: ${def.name}, map ${S0.W}x${S0.H}, ${S0.mode}, ${S0.players.length} players, teams ${JSON.stringify(S0.teams)}, device 2 runs place ${devs[1].getME()}`);
-  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 }, convoys: { reload: 60, win: 300, end: 310 }, fortress: { reload: 50, end: 150 }, uplinks: { reload: 50, end: 150 } }[kind], at = (s) => Math.round(s * 30);
+  const T = { supply: { reload: 60, win: 200, end: 210 }, starve: { reload: 40, empty: 20, end: 30 + probe.mPick(probe.SCEN_SUPPLY.starve, 2) + 2 * probe.SCEN_SUPPLY.ration.every }, relief: { reload: 60, end: 280 }, builder: { reload: 50, end: 150 }, fronts: { reload: 50, end: 150 }, holdout: { reload: 50, end: 200 }, convoys: { reload: 60, win: 300, end: 310 }, fortress: { reload: 50, end: 150 }, uplinks: { reload: 50, end: 150 } }[kind], at = (s) => Math.round(s * 30);
   // The forced moments (the same tick on every device, as a script would): every goal met; the front's stores emptied.
   HOOK = (g) => {
     const S = g.getS();
@@ -91,6 +97,16 @@ function run(kind) {
     for (const k of [0, 1]) once(5 + k, k, (g) => { const T = g.getS().buildings.find((b) => b.owner === k && b.type === 'terminal'); g.MP.order('tradeRoute', [T.id, 'cement', 'alloy']); if (k === 0) g.MP.order('tradeEscort', [T.id, true]); });
   } else if (kind === 'fortress') {
     once(8, 1, (g) => { const at = spotFor(g, 1, 'silo'); if (at) g.MP.order('place', ['silo', at[0], at[1]]); });
+  } else if (kind === 'builder') {
+    once(8, 0, (g) => { const at = spotFor(g, 0, 'gup'); if (at) g.MP.order('place', ['gup', at[0], at[1]]); });
+  } else if (kind === 'fronts') {
+    once(6, 1, (g) => g.MP.order('scenReserve', ['warbot']));
+    once(7, 0, (g) => g.MP.order('scenReserve', ['bulwark']));
+    once(9, 1, (g) => g.MP.order('scenReserve', ['warbot'])); // (too soon after the last: refused)
+  } else if (kind === 'holdout') {
+    // (the Engineer, place 0, may place a Quarry but not a turret; the Warden, place 2, a turret but not a Quarry)
+    once(6, 0, (g) => { for (const t of ['turret', 'quarry']) { const at = spotFor(g, 0, t); if (at) g.MP.order('place', [t, at[0], at[1]]); } });
+    once(12, 1, (g) => { for (const t of ['quarry', 'turret']) { const at = spotFor(g, 0, t); if (at) g.MP.order('place', [t, at[0], at[1]]); } });
   } else if (kind === 'uplinks') {
     once(8, 0, (g) => { const at = spotFor(g, 0, 'outpost'); if (at) g.MP.order('place', ['outpost', at[0], at[1]]); });
   }
@@ -106,7 +122,7 @@ function run(kind) {
       reloaded = true;
       devs[1].live = false;
       const d = device();
-      d.mpJoin({ me: 1, send, speed: 1 });
+      d.mpJoin({ me: me[1], send, speed: 1 });
       d.live = true; d.fresh = true;
       devs[1] = d; prints[1] = new Map();
     }
@@ -128,7 +144,7 @@ function run(kind) {
   const out = devs.map((d) => { const S = d.getS(); return { winner: S.winner, how: S.endHow, result: S.scen.result || '', why: S.scen.why || '', me: d.getME(), desyncs: d.MP.desyncs, time: Math.round(S.time), sent: S.scen.sent || 0, wave: S.horde ? S.horde.n : 0, made: (S.players[1].madeBots || {}).warbot || 0 }; });
   console.log(`  devices: ${out.map((o) => `place ${o.me}: winner ${o.winner} ${o.how || ''} ${o.result} ${o.why} at ${o.time} s, desyncs ${o.desyncs}`).join(' | ')}`);
   console.log(`  fingerprints compared ${checks}, differing ${bad}; device 2 reloaded and rejoined: ${rejoined}`);
-  const same = bad === 0 && checks > 20 && rejoined && out.every((o, k) => o.desyncs === 0 && o.me === k);
+  const same = bad === 0 && checks > 20 && rejoined && out.every((o, k) => o.desyncs === 0 && o.me === (crew ? 0 : k));
   let ok = same;
   if (kind === 'supply') {
     const S = devs[0].getS(), F = devs[0].getE(S.players[0].lander), guns = S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'minigun').length;
@@ -146,6 +162,19 @@ function run(kind) {
     const silo = S.buildings.some((b) => !b.dead && b.owner === 1 && b.type === 'silo');
     console.log(`  the fortress: ${n('wall')} Walls, ${n('gate')} Gates, ${n('mortar')} Mortar Pits, ${n('flak')} Flak, ${n('turret')} Pulse Turrets (guns at the start ${S.scen.guns0}); the Battery's Silo: ${silo}`);
     ok = ok && n('wall') >= 20 && n('gate') >= 2 && S.scen.guns0 >= 6 && silo && out.every((o) => o.winner < 0);
+  } else if (kind === 'builder') {
+    const S = devs[0].getS(), dish = S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'gup');
+    console.log(`  Great Uplink win on ${!!S.settings.upWin}; the Builder's Great Uplink site: ${dish}`);
+    ok = ok && S.settings.upWin && dish && out.every((o) => o.winner < 0);
+  } else if (kind === 'fronts') {
+    const res = devs.map((d) => JSON.stringify(d.getS().scen.res)), S = devs[0].getS();
+    const def0 = probe.SCENARIOS.fronts, full = { warbot: probe.mPick(def0.reserve.warbot, 2), bulwark: probe.mPick(def0.reserve.bulwark, 2) };
+    console.log(`  four colonies (teams ${JSON.stringify(S.teams)}), the reserve ${res[0]} of ${JSON.stringify(full)} on device 1, ${res[1]} on device 2`);
+    ok = ok && S.players.length === 4 && res[0] === res[1] && S.scen.res.warbot === full.warbot - 2 && S.scen.res.bulwark === full.bulwark - 2 && out.every((o) => o.winner < 0);
+  } else if (kind === 'holdout') {
+    const S = devs[0].getS(), by = (q, t) => S.buildings.filter((b) => !b.dead && b.type === t && b.by === q).length;
+    console.log(`  one colony run by two (crew ${JSON.stringify(S.crew.map((c) => c && c.n))}); the Engineer's sites: Quarry ${by(0, 'quarry')}, turret ${by(0, 'turret')}; the Warden's: Quarry ${by(2, 'quarry')}, turret ${by(2, 'turret')}; waves ${S.horde.n}`);
+    ok = ok && by(0, 'quarry') >= 1 && by(0, 'turret') === 0 && by(2, 'quarry') === 0 && by(2, 'turret') >= 1 && S.horde.n >= 1 && out.every((o) => o.winner < 0);
   } else if (kind === 'uplinks') {
     const S = devs[0].getS(), post = S.buildings.some((b) => !b.dead && b.owner === 0 && b.type === 'outpost');
     console.log(`  Uplinks ${S.uplinks.length} (victory ${S.victory}), held ${JSON.stringify(S.upHeld)}; the Signal's Outpost: ${post}`);
@@ -171,5 +200,5 @@ let ok = true;
     }
   }
 }
-for (const kind of ['supply', 'starve', 'relief', 'convoys', 'fortress', 'uplinks']) if (!only || only === kind) ok = run(kind) && ok;
+for (const kind of ['supply', 'starve', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout']) if (!only || only === kind) ok = run(kind) && ok;
 if (!ok) process.exitCode = 1;

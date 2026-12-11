@@ -6776,7 +6776,7 @@ Command Base always pop up), never what they may do.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
 
-**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: five of the ten). A
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: eight of the ten). A
 multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
 different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
 **Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
@@ -6839,11 +6839,31 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   stands in their land unjammed, and counts the Shield's jamming of the rival's (`jamT`); the rival wins as usual,
   holding two alone for `UPLINK.hold`. Goals: Signal, 2 Uplinks held and 3/4/5 Outposts; Shield, 2/3/4 guns within 6
   tiles of an Uplink and the rival's jammed 30/60/90 s; together, all of them for 3/4/5 minutes.
+- **More than one rival, a shared reserve, a shared colony** (for the last three): `def.rivals` lists the computer's
+  places (the lobby lists each, `def.styles` their doctrines in order); `def.reserve` ({ kind: per level }) makes a pool in
+  `S.scen.res` that either seat draws on, `SCEN_RESERVE.n` at a time at its own Command Base with the order
+  `scenReserve` (once every `SCEN_RESERVE.every` s per seat: `S.scen.resT`), from a link on the Goal card
+  (`[data-scenres]`); `def.crew` runs one colony by both (shared colony co-op: `mpHostStart` seats the partner after the
+  colonies, `S.crew`; `scenSeatOf` maps person to seat), and each seat's `menu(type)` says what it may place
+  (`scenPlaceBan`, from `ORDERS.place` with the order's giver, `ORDER_BY`; alone, nothing is refused).
+- **Builder and guard**: Standard for three, seed 45, against a Steward, the Great Uplink win on (`def.upWin`). The
+  Builder lands with the Great Uplink's cost in store, the Guard with 2 Pulse Turrets and 6 more warbots. Goals: Builder,
+  the dish raised and 3 Generators by it (`scenGens`); Guard, 3/4/5 guns within 6 tiles of it (`scenGunsBy`) and rival
+  robots destroyed; together, 8 minutes of transmission (`b.gT`; contact wins: `why: 'contact'`).
+- **Two fronts**: Long Haul 2v2, seed 6, four places: the North Front and the South Front back to back two fifths and
+  three fifths of the way down, a rival at each end (a Vanguard north, a Salvager south: teams `[0, 0, 1, 1]`). The
+  reserve: 14/12/10 warbots and 4/3/2 Bulwarks. Goals: each front 4/5/6 guns and 10/15/20 of its own rival's robots
+  (`foeLost0`, `foeLost1`); together, hold 16/20/24 minutes.
+- **Holdout together**: Long haul, seed 77, Colony with Horde's waves at the one colony (`mul` 1.3, Horde's for two people
+  in a colony), the Maw at the far end. The Engineer (`menu`: not `war` or `mil`) starts with a Bot Foundry, the Warden
+  (`war` or `mil`) with 2 Pulse Turrets and 4 warbots. Goals: Engineer, Ammo made and warbots built; Warden, guns and
+  Walls and Gates; together, wave 8/10/12.
 - **Test**: `node tools/coop-scenarios-test.js` plays each on two headless devices through a stand-in relay (orders
   given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
   reaching the front and its win, the front starving, Relief column's first wave, its Foundry and the ban, the
   convoys' trade runs and win, the fortress's Walls, Gates and guns and the Battery's Silo, the Uplinks victory and the
-  Signal's Outpost; and every goal's hint at most 110 visible characters with a button to light.
+  Signal's Outpost, the Builder's dish, the shared reserve called from both devices (a call too soon refused), and the
+  Holdout's two build menus; and every goal's hint at most 110 visible characters with a button to light.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**

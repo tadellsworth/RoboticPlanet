@@ -242,7 +242,7 @@ function mpScenOn() { return typeof SCENARIOS !== 'undefined' && !!UI.menu.scen 
  */
 function mpScenSettings() {
   const m = UI.menu, def = SCENARIOS[m.scen];
-  const sum = [`Co-op scenario: ${def.name}`, DIFFICULTY[m.diff].label, SHAPE_PRESETS[def.shape].name, def.rival >= 0 ? `against ${PERSONALITIES[def.style].name}, a computer rival` : 'against the Murmur\'s waves'].join(' · ');
+  const sum = [`Co-op scenario: ${def.name}`, DIFFICULTY[m.diff].label, SHAPE_PRESETS[def.shape].name, def.rivals ? `against ${def.rivals.length} computer rivals` : def.rival >= 0 ? `against ${PERSONALITIES[def.style].name}, a computer rival` : 'against the Murmur\'s waves'].join(' · ');
   return {
     mode: def.mode, coop: [], scen: { id: def.id, swap: !!m.scenSwap },
     seed: def.seed, diff: m.diff, size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, shapeRnd: false, biome: def.biome, biomeRnd: false,
@@ -363,7 +363,7 @@ function renderLobby() {
       const k = s.seat === NET.host ? (st.scen.swap ? 1 : 0) : s === mate ? (st.scen.swap ? 0 : 1) : -1;
       html += person(s, s.on ? LOOK_BASE.colors[k >= 0 ? k : 3] : '#555', k >= 0 ? `plays ${def.seats[k].name}` : 'only two play a scenario: watching');
     }
-    if (def.rival >= 0) html += `<li class="ai"><span class="dot" style="background:${mpCpuColor(def.rival)}"></span><span class="nm">${CALLSIGNS[def.rival] || 'Computer'}</span><small>computer rival · ${PERSONALITIES[def.style].name}${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small></li>`;
+    (def.rivals || (def.rival >= 0 ? [def.rival] : [])).forEach((q, i) => { html += `<li class="ai"><span class="dot" style="background:${mpCpuColor(q)}"></span><span class="nm">${CALLSIGNS[q] || 'Computer'}</span><small>computer rival · ${PERSONALITIES[(def.styles && def.styles[i]) || def.style].name}${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small></li>`; });
   } else if (teams) {
     // Two a side: the people on each team, then the computer in the empty places (in the colours they'll land in).
     for (const t of [0, 1]) {
@@ -542,10 +542,19 @@ function mpHostStart() {
   if (settings.scen) {
     // A co-op scenario: seat 0 plays place 0, seat 1 place 1 (the host seat 0 unless swapped); the computer's after.
     if (on.length !== 2) return;
-    const mate = on.find((s) => s.seat !== NET.host);
-    slots = settings.scen.swap ? [mate.seat, NET.host] : [NET.host, mate.seat];
-    while (slots.length < settings.players) slots.push(-1);
-    settings.coop = [];
+    const mate = on.find((s) => s.seat !== NET.host), first = settings.scen.swap ? mate.seat : NET.host, second = first === NET.host ? mate.seat : NET.host;
+    if (SCENARIOS[settings.scen.id].crew) {
+      // (one colony run by both: shared colony co-op, the second person seated after the colonies, as co-op Colony does)
+      const cols = playerCount(settings.mode, settings.shape);
+      slots = [first];
+      while (slots.length < cols) slots.push(-1);
+      slots.push(second);
+      Object.assign(settings, { coop: [second], cols, coopCol: 0, slotsN: slots.length });
+    } else {
+      slots = [first, second];
+      while (slots.length < settings.players) slots.push(-1);
+      settings.coop = [];
+    }
   } else if (settings.teams && settings.teamOf) {
     slots = [-1, -1, -1, -1];
     for (const t of [0, 1]) NET.seats.filter((s) => s.on && settings.teamOf[s.seat] === t).forEach((s, n) => { slots[t * 2 + n] = s.seat; });

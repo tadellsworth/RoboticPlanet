@@ -21,7 +21,7 @@
  * Deterministic: the sim part runs from the game's clock and state alone, the same on every device.
  */
 
-const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks'];
+const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout'];
 
 /**
  * Supply line's numbers. The front's Command Base draws what it's short of (`want`, up to `chunk` of each good every
@@ -321,6 +321,137 @@ const SCENARIOS = {
       if (U.some((u) => u.owner === 2 && u.jam === 2)) C.jamT = (C.jamT || 0) + 1;
     },
   },
+
+  builder: {
+    id: 'builder', name: 'Builder and guard', line: 'One raises the Great Uplink, one keeps it standing.',
+    brief: 'One Command raises a Great Uplink and transmits from it; the other keeps it alive against a Steward rival that wants the dish down. Eight minutes of transmission and you make contact.',
+    intro: [
+      'Contingency directive: open a channel home. A Great Uplink can still reach past the Silence, if it is held long enough.',
+      'Transmission opens 25 minutes in and needs three Generators with Fuel by the dish. Eight minutes on air makes contact.',
+      'Every rival goes for a transmitting dish first. Its armed warbots within 3 tiles jam it.',
+    ],
+    mode: 'versus', shape: 0, size: 1, players: 3, seed: 45, biome: 'polar', rough: 1, rich: 1, murmur: 'off', style: 'balanced', rival: 2, upWin: true,
+    seats: [
+      { key: 'build', name: 'The Builder', job: 'Raise the Great Uplink, power it and transmit.', start: 'The Great Uplink\'s Cement, Alloy, Chips and Crystal already in store.',
+        goals: [
+          { key: 'dish', text: 'Raise the Great Uplink', n: 1, count: (C) => scenBuilt(0, 'gup'),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Mega</b> (<kbd>5</kbd>) → <b>Great Uplink</b> (<kbd>U</kbd>): 3 by 3, near your base.', ui: "#build-tabs [data-g='mega'], .bcard[data-t='gup']" },
+          { key: 'gens', text: 'Power it: {n} Generators beside it', n: 3, count: (C) => scenGens(0),
+            hint: '<b>Make</b> (<kbd>2</kbd>) → <b>Generator</b> (<kbd>G</kbd>), within 4 tiles of the Great Uplink; keep them fed with Fuel.', ui: ".bcard[data-t='generator']" },
+        ] },
+      { key: 'guard', name: 'The Guard', job: 'Keep the dish standing and unjammed: guns round it, warbots in front of it.', start: 'Two Pulse Turrets and six more warbots.',
+        goals: [
+          { key: 'guns', text: 'Have {n} guns by the Great Uplink', n: [3, 4, 5], count: (C) => scenGunsBy(1, scenDish()),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>) within 6 tiles of the dish.', ui: ".bcard[data-t='turret'], .bcard[data-t='minigun']" },
+          { key: 'kills', text: 'Destroy {n} of the rival\'s robots', n: [10, 15, 20], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
+            hint: 'Meet them before the dish: <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on their way in.', ui: '#btn-attack, #ar-hold' },
+        ] },
+    ],
+    shared: { key: 'air', text: 'Transmit for {n} minutes', n: 8, count: (C) => { const b = scenDish(); return b ? Math.floor((b.gT || 0) / 60) : 0; },
+      hint: 'The dish\'s panel → <b>Begin transmission</b>, from minute 25. Keep rival warbots 3 tiles off it.', ui: '#sh-gup-begin' },
+    init(C) { S.teams = [0, 0, 1]; C.foeLost0 = 0; },
+    setup(C) {
+      const A = getE(S.players[0].lander), B = getE(S.players[1].lander), R = getE(S.players[2].lander);
+      if (!A || !B) return;
+      for (const g in BDEFS.gup.cost) bump(A.stock, g, BDEFS.gup.cost[g]);
+      const tw = R ? scenToward(A, R, 6) : { x: A.x, y: A.y - 6 };
+      preBuild(1, 'turret', B.x + 2, B.y - 3, { reach: 4, road: true, stock: { crystal: 12 } });
+      preBuild(1, 'turret', B.x - 2, B.y - 3, { reach: 4, road: true, stock: { crystal: 12 } });
+      scenArmy(1, B, { warbot: 6 });
+      postMsg(0, `You are the Builder: the Great Uplink's goods are in your store. Raise it near your base${tw ? '' : ''}, power it, and begin transmission at minute 25.`, A.x, A.y, 'info');
+      postMsg(1, 'You are the Guard: the dish goes up in your partner\'s land. Every rival will come for it once it transmits: be there first.', B.x, B.y, 'info');
+    },
+  },
+  fronts: {
+    id: 'fronts', name: 'Two fronts', line: 'Back to back, one reserve.',
+    brief: 'Two rivals close in from the north and the south ends of Long Haul; each of you holds one side. Between you stands one reserve of warbots: what one calls up, the other can\'t.',
+    intro: [
+      'Contingency directive: hold the corridor. Two rival Commands are advancing from either end.',
+      'Each of you holds a front. The Carrier\'s reserve is shared: call warbots from it on the Goal card.',
+      'Every warbot one front takes is one the other won\'t have. Spend it together.',
+    ],
+    mode: 'versus', shape: 22, size: 1, players: 4, seed: 6, biome: 'jungle', rough: 1, rich: 1, murmur: 'off', style: 'rusher', styles: ['rusher', 'raider'], rival: 2, rivals: [2, 3],
+    reserve: { warbot: [14, 12, 10], bulwark: [4, 3, 2] },
+    seats: [
+      { key: 'north', name: 'The North Front', job: 'Hold the north against the rival coming down from that end.', start: 'Two Minigun Nests facing north, and Fuel.',
+        goals: [
+          { key: 'guns', text: 'Have {n} guns up', n: [4, 5, 6], count: (C) => scenGuns(0),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Minigun Nest</b> (<kbd>G</kbd>) or <b>Pulse Turret</b> (<kbd>T</kbd>).', ui: ".bcard[data-t='minigun'], .bcard[data-t='turret']" },
+          { key: 'kills', text: 'Destroy {n} of the north rival\'s robots', n: [10, 15, 20], count: (C) => Math.max(0, (S.players[2] ? S.players[2].stats.lost : 0) - (C.foeLost0 || 0)),
+            hint: 'Short of warbots? <b>Call 2</b> from the reserve on the Goal card, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b>.', ui: '#objective [data-scenres], #btn-attack' },
+        ] },
+      { key: 'south', name: 'The South Front', job: 'Hold the south against the rival coming up from that end.', start: 'Four Skirmishers, and Cement for Walls.',
+        goals: [
+          { key: 'guns', text: 'Have {n} guns up', n: [4, 5, 6], count: (C) => scenGuns(1),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Minigun Nest</b> (<kbd>G</kbd>) or <b>Pulse Turret</b> (<kbd>T</kbd>).', ui: ".bcard[data-t='minigun'], .bcard[data-t='turret']" },
+          { key: 'kills', text: 'Destroy {n} of the south rival\'s robots', n: [10, 15, 20], count: (C) => Math.max(0, (S.players[3] ? S.players[3].stats.lost : 0) - (C.foeLost1 || 0)),
+            hint: 'Short of warbots? <b>Call 2</b> from the reserve on the Goal card, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b>.', ui: '#objective [data-scenres], #btn-attack' },
+        ] },
+    ],
+    shared: { key: 'hold', text: 'Hold both fronts for {n} minutes', n: [16, 20, 24], count: (C) => Math.floor(S.time / 60),
+      hint: 'Both Command Bases standing to the end. Share the reserve; <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+    layout(m, W, H) {
+      // The two of you back to back in the middle, the North Front two fifths of the way down, the South Front three fifths;
+      // a rival at each end, at the west landing sites (the east ones stay empty).
+      const north = [m.bases[2], m.bases[3]].filter(Boolean).sort((a, b) => a.x - b.x)[0], south = [m.bases[0], m.bases[1]].filter(Boolean).sort((a, b) => a.x - b.x)[0];
+      const a = scenSpot(m, W, H, Math.floor(W / 2), Math.round(H * 0.4), 12) || { x: Math.floor(W / 2), y: Math.round(H * 0.4) };
+      const b = scenSpot(m, W, H, Math.floor(W / 2), Math.round(H * 0.6), 12) || { x: Math.floor(W / 2), y: Math.round(H * 0.6) };
+      m.bases = [a, b, north, south];
+    },
+    init(C) { S.teams = [0, 0, 1, 1]; C.foeLost0 = 0; C.foeLost1 = 0; },
+    setup(C) {
+      const A = getE(S.players[0].lander), B = getE(S.players[1].lander);
+      if (!A || !B) return;
+      preBuild(0, 'minigun', A.x - 2, A.y - 4, { reach: 4, road: true });
+      preBuild(0, 'minigun', A.x + 2, A.y - 4, { reach: 4, road: true });
+      bump(A.stock, 'fuel', 16);
+      scenArmy(1, B, { skirmisher: 4 });
+      bump(B.stock, 'cement', 30);
+      for (const p of [0, 1]) postMsg(p, `You hold the ${p ? 'south' : 'north'} front. A rival comes at you from that end of the map. The shared reserve's warbots are on the Goal card: ${SCEN_RESERVE.n} at a time, at your Command Base.`, p ? B.x : A.x, p ? B.y : A.y, 'info');
+    },
+  },
+  holdout: {
+    id: 'holdout', name: 'Holdout together', line: 'One base, two build menus.',
+    brief: 'One colony run by both of you against rising waves of the Murmur. The Engineer builds the economy, the Warden the defences: neither can build what the other does.',
+    intro: [
+      'Contingency directive: hold the landing site. One Command Base, two Commands sharing it.',
+      'The Maw lies at the far end of Long haul. A wave comes out of it every few minutes, bigger each time.',
+      'The Engineer builds everything but the defences; the Warden builds only the defences. Cover each other.',
+    ],
+    mode: 'colony', shape: 1, size: 1, players: 2, seed: 77, biome: 'savanna', rough: 1, rich: 1, murmur: 'active', rival: -1, crew: true,
+    seats: [
+      { key: 'eng', name: 'The Engineer', job: 'Build the economy: mines, factories, Fuel and the Bot Foundry.', start: 'A Bot Foundry already standing.',
+        menu: (type) => !(BDEFS[type].war || BDEFS[type].mil), menuText: 'The Engineer builds everything on Gather, Make and Move; the Warden, the Defend tab.',
+        goals: [
+          { key: 'ammo', text: 'Make {n} Ammo', n: [30, 50, 70], count: (C) => (S.players[0].made && S.players[0].made.ammo) || 0,
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Ammo Plant</b> (<kbd>I</kbd>): Alloy and Cement in, Ammo out.', ui: ".bcard[data-t='armory']" },
+          { key: 'bots', text: 'Build {n} warbots', n: [6, 8, 10], count: (C) => scenMade(0),
+            hint: 'Tap the Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>. It needs Alloy and Chips.', ui: "#sh-orders .order-row[data-k='warbot'] [data-d='1']" },
+        ] },
+      { key: 'ward', name: 'The Warden', job: 'Build the defences: guns, Bunkers, Outposts, and the Walls in Paths.', start: 'Two Pulse Turrets and four warbots.',
+        menu: (type) => !!(BDEFS[type].war || BDEFS[type].mil), menuText: 'The Warden builds the Defend tab; the Engineer, the rest.',
+        goals: [
+          { key: 'guns', text: 'Have {n} guns up', n: [5, 7, 9], count: (C) => scenGuns(0),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Pulse Turret</b> (<kbd>T</kbd>), across the way the Maw comes.', ui: ".bcard[data-t='turret'], .bcard[data-t='minigun']" },
+          { key: 'walls', text: 'Have {n} Walls and Gates', n: [8, 12, 16], count: (C) => scenBuilt(0, 'wall') + scenBuilt(0, 'gate'),
+            hint: '<b>Paths</b> (<kbd>R</kbd>) → <b>Walls</b> (<kbd>X</kbd>): drag a line in front of the guns, then <b>Build</b>.', ui: "#banner-seg [data-v='wall'], #banner-ok" },
+        ] },
+    ],
+    shared: { key: 'waves', text: 'Hold out through wave {n}', n: [8, 10, 12], count: (C) => (S.horde ? S.horde.cleared || 0 : 0),
+      hint: 'Clear each wave before the next. The Warden\'s guns need the Engineer\'s Ammo and Crystal.', ui: '#btn-speed' },
+    init(C, opts, m) {
+      const lv = ownKey(HORDE.levels, S.difficulty) ? S.difficulty : 'warlord', maw = m.bases[1] || { x: Math.floor(S.W / 2), y: 3 };
+      S.horde = { p: 0, lv, goal: 'endless', of: HORDE.waves, n: 0, at: 150, warned: 0, q: [], open: [], cleared: 0, kills: 0, sides: 0, rr: 0, maw: 0, lanes: [], mx: maw.x, my: maw.y, mul: 1 + HORDE.crew.per }; // (as Horde's for a colony two people run)
+    },
+    setup(C) {
+      const L = getE(S.players[0].lander), maw = S.horde ? { x: S.horde.mx, y: S.horde.my } : { x: L.x, y: L.y - 10 }, tw = scenToward(L, maw, 4);
+      preBuild(0, 'foundry', L.x + 3, L.y + 2, { reach: 6, road: true });
+      preBuild(0, 'turret', tw.x - 1, tw.y, { reach: 4, road: true, stock: { crystal: 12 } });
+      preBuild(0, 'turret', tw.x + 1, tw.y, { reach: 4, road: true, stock: { crystal: 12 } });
+      scenArmy(0, L, { warbot: 4 });
+      postMsg(0, 'One colony, two Commands: the Engineer builds the economy, the Warden the defences. The Maw lies at the far end; the first wave comes in 2½ minutes.', L.x, L.y, 'info');
+    },
+  },
 };
 
 /* ------------------------------------------------------------------ the map and the landing */
@@ -331,8 +462,8 @@ function scenOpts(opts) {
   if (!def) { const o = { ...opts }; delete o.scen; return o; }
   return {
     seed: def.seed, difficulty: opts.difficulty, mode: def.mode, size: def.size, rough: def.rough, rich: def.rich, shape: def.shape, biome: def.biome,
-    players: def.players, style: def.style || 'balanced', murmur: def.murmur, humans: opts.humans, scars: opts.scars, mega: opts.mega,
-    upgrades: opts.upgrades, nuke: false, events: false, upWin: false, victory: 'capture', teams: false, mods: [],
+    players: def.players, style: def.style || 'balanced', styles: def.styles, murmur: def.murmur, humans: opts.humans, scars: opts.scars, mega: def.upWin ? true : opts.mega,
+    upgrades: opts.upgrades, nuke: false, events: false, upWin: !!def.upWin, victory: 'capture', teams: false, mods: [],
     layout: def.layout ? (m, W, H) => def.layout(m, W, H) : undefined, scenDef: def,
   };
 }
@@ -363,10 +494,48 @@ function scenDry(m, W, H, x, y, r) {
   }
 }
 
+/** The colonies the seats play: each seat its own (place k), or one shared colony (def.crew: colony 0, run by both). */
+function scenCols() { const def = scenDef(); return !def ? [] : def.crew ? [0] : def.seats.map((s, k) => k); }
+/** (one shared colony) Which seat lockstep player q plays: place 0 is seat 0; the partner, seated after the colonies, seat 1. */
+function scenSeatOf(q) { return q === 0 ? 0 : 1; }
+
+/**
+ * (ORDERS.place: one shared colony, different build menus) Why the person giving this order (`by`, ORDER_BY) may not
+ * place `type` ('' if they may): each seat's `menu(type)` says what it builds. Alone (no person: single player) nothing is refused.
+ */
+function scenPlaceBan(by, type) {
+  const def = scenDef();
+  if (!def || !def.crew || !(by >= 0) || !BDEFS[type]) return '';
+  const k = scenSeatOf(by), seat = def.seats[k];
+  if (!seat.menu || seat.menu(type)) return '';
+  const other = def.seats[1 - k];
+  return `${BDEFS[type].name} isn't on ${seat.name}'s build menu: ${other.name} builds it (${scenWho(1 - k)}). ${seat.menuText}`;
+}
+
+/**
+ * The shared reserve (def.reserve: { kind: how many, by level }): warbots either seat calls up, SCEN_RESERVE.n at a time,
+ * at its own Command Base, from one pool (ORDERS.scenReserve). What one takes, the other can't. In S.scen.res.
+ */
+const SCEN_RESERVE = { n: 2, every: 20 };
+function scenCallReserve(p, kind) {
+  const def = scenDef(), C = S.scen;
+  if (!def || !def.reserve || !C.res || !scenCols().includes(p)) return 'No reserve in this game.';
+  if (!(C.res[kind] > 0)) return `The reserve has no ${BOTS[kind] ? BOTS[kind].plural : 'robots'} left.`;
+  if (S.time - ((C.resT && C.resT[p]) ?? -999) < SCEN_RESERVE.every) return `The reserve is loading your last call: again in ${Math.ceil(SCEN_RESERVE.every - (S.time - C.resT[p]))} s.`;
+  const L = getE(S.players[p].lander);
+  if (!L) return 'Your Command Base is gone.';
+  const n = Math.min(SCEN_RESERVE.n, C.res[kind]);
+  C.res[kind] -= n; C.resT = C.resT || {}; C.resT[p] = S.time;
+  for (let k = 0; k < n; k++) enterBuilding(addBot(p, kind, L.x, L.y), L);
+  for (const q of scenCols()) postMsg(q, `${q === p ? 'You' : scenWho(p)} called ${n} ${n === 1 ? BOTS[kind].name : BOTS[kind].plural} from the shared reserve: ${C.res[kind]} left.`, L.x, L.y, q === p ? 'good' : 'info');
+  return '';
+}
+
 /** S.scen, made as the game is (from newGame, before the landing): the scenario's own state, then its init. */
 function scenInit(def, opts, m) {
   const d = Math.max(0, DIFF_ORDER.indexOf(S.difficulty));
   S.scen = { id: def.id, d, got: {} };
+  if (def.reserve) { S.scen.res = {}; for (const k in def.reserve) S.scen.res[k] = mPick(def.reserve[k], d); }
   if (def.init) def.init(S.scen, opts, m);
 }
 /** The head starts, once every colony has landed (from newGame). */
@@ -394,6 +563,12 @@ function scenGuns(p) { let n = 0; for (const b of S.buildings) if (!b.dead && b.
 function scenBuilt(p, type) { let n = 0; for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && b.type === type) n++; return n; }
 /** Colony p's guns within SCEN_UPLINK.near tiles of an Uplink. */
 function scenGunsNear(p) { const U = S.uplinks || [], r2 = SCEN_UPLINK.near * SCEN_UPLINK.near; let n = 0; for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && SCEN_GUNS.includes(b.type) && U.some((u) => dist2(u.x, u.y, b.x, b.y) <= r2)) n++; return n; }
+/** Colony 0's Great Uplink (built or going up), or null. */
+function scenDish() { return S.buildings.find((b) => !b.dead && b.owner === 0 && b.type === 'gup') || null; }
+/** Colony p's guns within 6 tiles of building b (a 3 by 3: from its middle). */
+function scenGunsBy(p, b) { if (!b) return 0; const c = bCentre(b); let n = 0; for (const e of S.buildings) if (!e.dead && e.built && e.owner === p && SCEN_GUNS.includes(e.type) && dist2(e.x + 0.5, e.y + 0.5, c.x, c.y) <= 49) n++; return n; }
+/** Colony p's Generators within GUP.reach tiles of its finished Great Uplink. */
+function scenGens(p) { const b = scenDish(); if (!b || !b.built) return 0; const c = bCentre(b); let n = 0; for (const e of S.buildings) if (!e.dead && e.built && e.owner === p && e.type === 'generator' && dist2(e.x + 0.5, e.y + 0.5, c.x, c.y) <= (GUP.reach + 1.5) * (GUP.reach + 1.5)) n++; return n; }
 /** Trade runs colony p has made (its Terminal's routes run: P.trade.sold). */
 function scenRuns(p) { const P = S.players[p]; return (P && P.trade && P.trade.sold) || 0; }
 /** Colony p's army out in the open within the fortress's Walls (SCEN_FORT.ring - 1 tiles of the rival's Command Base). */
@@ -474,7 +649,7 @@ function scenTick() {
   if (S.winner >= 0) { scenSettle(); return; }
   if (def.tick) def.tick(C);
   if (C.result) return;
-  for (let k = 0; k < def.seats.length; k++) {
+  for (const k of scenCols()) {
     const P = S.players[k];
     if (P && (P.out || P.down)) { scenLose('fell', k); return; }
   }
@@ -482,11 +657,11 @@ function scenTick() {
   for (const g of gs) {
     if (!C.got[g.key] || was[g.key]) continue;
     const who = g.seat < 0 ? 'Shared goal' : `${def.seats[g.seat].name}`;
-    for (let k = 0; k < def.seats.length; k++) postMsg(k, `${who}: ${g.text}. Done.`, 0, 0, 'good');
+    for (const k of scenCols()) postMsg(k, `${who}: ${g.text}. Done.`, 0, 0, 'good');
   }
   if (gs.every((g) => g.done)) {
     C.result = 'won'; S.winner = 0; S.endHow = 'scen';
-    for (let k = 0; k < def.seats.length; k++) postMsg(k, `${def.name}: every goal met. The position holds.`, 0, 0, 'good');
+    for (const k of scenCols()) postMsg(k, `${def.name}: every goal met. The position holds.`, 0, 0, 'good');
   }
 }
 
@@ -502,8 +677,8 @@ function scenLose(why, k) {
 function scenSettle() {
   const C = S.scen;
   if (!C || C.result) return;
-  if (S.winner === 0 || allies(S.winner, 0)) { C.result = 'won'; C.why = S.horde && S.horde.won === 'maw' ? 'maw' : S.endHow === 'uplinks' ? 'uplinks' : 'capture'; }
-  else { C.result = 'lost'; C.why = S.endHow === 'uplinks' ? 'uplinks' : 'fell'; const k = scenDef().seats.findIndex((s, q) => S.players[q] && (S.players[q].out || S.players[q].down)); C.who = k >= 0 ? k : 0; }
+  if (S.winner === 0 || allies(S.winner, 0)) { C.result = 'won'; C.why = S.horde && S.horde.won === 'maw' ? 'maw' : S.endHow === 'uplinks' || S.endHow === 'contact' ? S.endHow : 'capture'; }
+  else { C.result = 'lost'; C.why = S.endHow === 'uplinks' || S.endHow === 'contact' ? S.endHow : 'fell'; const k = scenDef().seats.findIndex((s, q) => S.players[q] && (S.players[q].out || S.players[q].down)); C.who = k >= 0 ? k : 0; }
 }
 
 /* ------------------------------------------------------------------ Supply line: the front's supply */
@@ -603,7 +778,18 @@ function scenBan(owner, type) {
 /* ------------------------------------------------------------------ the interface (not the simulation) */
 
 /** This device's seat (its place), or -1 (watching). */
-function scenSeat() { const def = scenDef(); return def && typeof ME !== 'undefined' && ME >= 0 && ME < def.seats.length ? ME : -1; }
+function scenSeat() {
+  const def = scenDef();
+  if (!def) return -1;
+  if (def.crew) return typeof MP !== 'undefined' && MP.on ? scenSeatOf(MP.me) : 0; // (one colony, two people: by who I am)
+  return typeof ME !== 'undefined' && ME >= 0 && ME < def.seats.length ? ME : -1;
+}
+/** Seat k's name in words: the colony's player, or (one shared colony) the person in that seat. */
+function scenWho(k) {
+  const def = scenDef();
+  if (def && def.crew && S.crew) { const i = S.crew.findIndex((c, q) => c && scenSeatOf(q) === k); return i >= 0 ? S.crew[i].n : def.seats[k].name; }
+  return playerName(k);
+}
 
 /** The Goal card in a scenario: the shared goal, mine, my partner's, the front's supply, and my next goal's hint. */
 function scenObjectiveHTML() {
@@ -616,11 +802,12 @@ function scenObjectiveHTML() {
   const block = (title, list) => `<div class="obj-sub">${title}</div><ul class="obj-goals">${list.map(li).join('')}</ul>`;
   let html = `<b>${def.name}</b>${me >= 0 ? ` · you are <b>${def.seats[me].name}</b>` : ''}`;
   html += block('Together', gs.filter((g) => g.seat < 0));
-  def.seats.forEach((s, k) => { html += block(k === me ? `Yours (${s.name})` : `${esc(playerName(k))} (${s.name})`, gs.filter((g) => g.seat === k)); });
+  def.seats.forEach((s, k) => { html += block(k === me ? `Yours (${s.name})` : `${esc(scenWho(k))} (${s.name})`, gs.filter((g) => g.seat === k)); });
   if (def.id === 'supply') {
     const F = getE(S.players[0].lander), lim = mPick(SCEN_SUPPLY.starve, C.d);
     if (F) html += `<div class="obj-sub">The front's stores: Ammo ${Math.floor(F.stock.ammo || 0)} · Fuel ${Math.floor(F.stock.fuel || 0)}${C.hunger ? ` · <span class="err">hungry ${C.hunger} of ${lim} s</span>` : ''}</div>`;
   }
+  if (def.reserve && C.res && me >= 0) html += `<div class="obj-sub">The shared reserve: ${Object.keys(C.res).map((k) => `<span class="obj-btn" role="button" tabindex="0" data-scenres="${k}">Call ${SCEN_RESERVE.n} ${BOTS[k].plural}</span> (${C.res[k]} left)`).join(' · ')}</div>`;
   if (now && now.hint) html += `<div class="obj-hint">${now.hint}</div>`;
   return html;
 }
@@ -628,7 +815,8 @@ function scenObjectiveHTML() {
 /** The top bar's line: Supply line's clock and the front's rations; Relief column's next wave (hordeTopLine). */
 function scenTopLine() {
   const def = scenDef(), C = S.scen;
-  if (def && def.id === 'relief' && S.horde) return hordeTopLine();
+  if (S.horde) return hordeTopLine();
+  if (def.id !== 'supply') { const gs = scenGoals(); return `${def.name} · ${gs.filter((g) => g.done).length} of ${gs.length} goals`; }
   const F = getE(S.players[0].lander), need = scenNeed(def.shared);
   return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · hungry' : ''}`;
 }
@@ -646,7 +834,7 @@ function scenBriefing() {
   const def = scenDef(), me = scenSeat();
   if (!def) return '';
   const mate = def.seats.findIndex((s, k) => k !== me);
-  return `${def.name}: ${def.brief}${me >= 0 ? ` You are ${def.seats[me].name}: ${def.seats[me].job} ${def.seats[me].start}` : ''}${mate >= 0 ? ` ${esc(playerName(mate))} is ${def.seats[mate].name}: ${def.seats[mate].job}` : ''}`;
+  return `${def.name}: ${def.brief}${me >= 0 ? ` You are ${def.seats[me].name}: ${def.seats[me].job} ${def.seats[me].start}` : ''}${mate >= 0 ? ` ${esc(scenWho(mate))} is ${def.seats[mate].name}: ${def.seats[mate].job}` : ''}`;
 }
 /** The briefing card's narrator line. */
 function scenLog() { const def = scenDef(); return def ? def.intro.join(' ') : ''; }
@@ -661,8 +849,8 @@ function showScenOver() {
   $('o-log').hidden = false;
   const who = C.who !== undefined && def.seats[C.who] ? def.seats[C.who].name : '';
   $('o-text').textContent = won
-    ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held the Uplinks. You speak for Ithaca I.` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
-    : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes. It speaks for Ithaca I.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
+    ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held the Uplinks. You speak for Ithaca I.` : C.why === 'contact' ? `${def.name}: the transmission held. ${GUP_ANSWER}` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
+    : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes. It speaks for Ithaca I.` : C.why === 'contact' ? `${def.name}: the rival made contact first.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
   $('o-stats').innerHTML = gs.map((g) => `<span>${g.done ? '✓' : '✗'} ${g.seat < 0 ? '' : def.seats[g.seat].name + ': '}${g.text}</span><span>${g.need > 1 ? `${g.have}/${g.need}` : g.done ? 'Done' : '–'}</span>`).join('')
     + `<span>Time</span><span>${fmtTime(S.time)}</span>`;
   $('o-report').innerHTML = typeof gameReport === 'function' ? gameReport(won) : '';
@@ -696,3 +884,12 @@ function scenLobbyRow(host, st) {
     + (host ? '<button type="button" id="mp-scen-swap" class="btn small">Swap roles</button>' : '');
   if (host) $('mp-scen-swap').onclick = () => { UI.menu.scenSwap = !UI.menu.scenSwap; saveSettings(); sfx('click'); mpSendSettings(); renderLobby(); };
 }
+
+// The shared reserve's buttons on the Goal card (the card is a button of its own: a click on one doesn't fold it).
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const el = e.target && e.target.closest && e.target.closest('[data-scenres]');
+  if (!el) return;
+  e.stopPropagation(); e.preventDefault();
+  if (typeof sfx === 'function') sfx('click');
+  act('scenReserve', [el.dataset.scenres], (why) => { if (why && typeof toast === 'function') toast(why, 'info'); });
+}, true);
