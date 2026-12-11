@@ -7352,6 +7352,12 @@ function checkSave(o) {
     if (C.result != null && !['won', 'lost'].includes(C.result)) bad();
     if (C.res != null && !(obj(C.res) && Object.keys(C.res).every((k) => ownKey(BOTS, k) && BOTS[k].army && Number.isInteger(C.res[k]) && C.res[k] >= 0 && C.res[k] <= 99))) bad();
     if (C.resT != null && !(obj(C.resT) && Object.values(C.resT).every(num))) bad();
+    // (Argos landing: each base's hunger and warnings, goods landed by sender, the cargo hops in flight and each seat's last)
+    const pair = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => num(x) && x >= 0);
+    if ((C.hung != null && !pair(C.hung)) || (C.warn != null && !pair(C.warn))) bad();
+    if (C.tx != null && !(Array.isArray(C.tx) && C.tx.length === 2 && C.tx.every((T) => obj(T) && Object.keys(T).every((g) => GOODS.includes(g) && Number.isInteger(T[g]) && T[g] >= 0)))) bad();
+    if (C.ship != null && !(Array.isArray(C.ship) && C.ship.length <= 64 && C.ship.every((x) => obj(x) && [0, 1].includes(x.p) && [0, 1].includes(x.q) && GOODS.includes(x.g) && Number.isInteger(x.n) && x.n > 0 && x.n <= 99 && num(x.at)))) bad();
+    if (C.shipT != null && !(obj(C.shipT) && Object.keys(C.shipT).every((k) => ['0', '1'].includes(k)) && Object.values(C.shipT).every(num))) bad();
     if (C.why != null && !['starved', 'fell', 'time', 'capture', 'maw', 'uplinks', 'contact'].includes(C.why)) bad();
   }
   // Orbital platforms (S.orb: see orbInit): decks, bridges (each strip on the map, its state) and control boxes (tile, holder).

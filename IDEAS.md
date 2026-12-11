@@ -5118,6 +5118,16 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   5. **Pathfinder salvage.** Dig out the Pathfinder's hull in mid-map neutral ground (one escorts Graders, one screens)
      for something neither colony can build alone.
   6. **Argos landing.** Opposite ends of the silent moon, little Ore, each with what the other lacks: trade to survive.
+     *(Built Dec 11 2026 night, with the first way for allies to exchange goods: **Send to** on the Goal card loads 10 of a
+     good from your Command Base onto a cargo hop that lands in your partner's 40 s later (`scenSend`, lockstep; one lot
+     every 15 s each; this scenario only, `def.send`). Long haul, Large, on Argos: the Rim (south) has Ore and oil and no
+     Crystal, the Mare (north) Crystal and no Ore or oil, half the Ore everywhere, a Warden in the middle; each Command
+     Base burns 1 Fuel and 1 Crystal every 30 s and shuts down after 3 minutes hungry (Colonist). Headless, both seats
+     idle: both bases ran dry at minute 8 (on Warlord the Warden took the Mare at minute 3½); both seats run by the
+     computer's economy and sending each other their surplus took the Warden's base at minute 12½. Untested by two
+     people. Open: whether the hop should cost Fuel or be a building (a Mass Driver to an ally, a Cargo Plane, a Freight
+     Train over the craters) rather than a Goal card button; whether other scenarios (or plain team games) should have
+     sending; the rival never goes after the hops.)*
   7. **Trade Post convoys.** Escort each other's convoys to the neutral Trade Posts through rival ambushes; scored on
      cargo delivered, not land. *(Built Dec 11 2026 night: scored in trade runs (`P.trade.sold`), a Terminal docked for
      each and Road Trains, against a Salvager who already ambushes convoy lanes. Headless, both routes started and

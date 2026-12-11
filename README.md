@@ -6776,7 +6776,7 @@ Command Base always pop up), never what they may do.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
 
-**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: eight of the ten). A
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: nine of the ten, Argos landing that night). A
 multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
 different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
 **Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
@@ -6858,12 +6858,32 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   in a colony), the Maw at the far end. The Engineer (`menu`: not `war` or `mil`) starts with a Bot Foundry, the Warden
   (`war` or `mil`) with 2 Pulse Turrets and 4 warbots. Goals: Engineer, Ammo made and warbots built; Warden, guns and
   Walls and Gates; together, wave 8/10/12.
+- **Argos landing** (`SCEN_ARGOS`): Long haul, Large, seed 61, on Argos (`biome: 'lunar'`: no Murmur, no weather),
+  three places: **The Rim** (place 0) at the south end, **The Mare** (place 1) at the farther north landing site, a
+  Warden (place 2) on open ground in the middle. The map is split in `layout`: no Crystal from 0.6 of the way down (the
+  Rim's part), no Ore, oil or uranium above 0.4 (the Mare's), the middle as made, and every Ore field at half its size.
+  Every 30 s each Command Base burns a ration (1 Fuel, 1 Crystal: `scenUpkeep`); short of one its hunger
+  (`S.scen.hung[k]`) grows, and `starve` s of it (240 to 120 by level) and it shuts down (`why: 'starved'`, `who` the
+  seat). The Rim starts with 10 Crystal (and 20 more Fuel, 10 more Alloy), the Mare with 10 Fuel (and 30 more Crystal, 8
+  more Fiber). Goals: Rim, Fuel sent to the Mare (30/40/50) and warbots built (4/6/8); Mare, Crystal sent to the Rim
+  (30/40/50) and Chips made (8/12/16); together, both supplied for 18/22/26 minutes. Headless, both seats idle: both
+  bases ran dry at minute 8 on Colonist (9 on Settler); on Warlord the Warden took the Mare's base at minute 3½. Both
+  seats run by the computer's own economy, each sending its partner Fuel or Crystal over 16: they took the Warden's base
+  at minute 12½ (Colonist).
+- **Sending goods to your partner** (`def.send`, Argos landing only; `SCEN_SEND`): the order `scenSend(p, good)`
+  (`scenSendGoods`) loads 10 of one good (Fuel, Crystal, Alloy, Chips, Ore, Cement, Fiber; less if that's all there is,
+  what's reserved left) from the sender's Command Base onto a cargo hop that lands in the partner's Command Base 40 s
+  later (`S.scen.ship`: `{ p, q, g, n, at }`, landed by `scenLand` once a second; lost if that base is gone), once every
+  15 s per seat (`S.scen.shipT`); what lands counts in `S.scen.tx[sender][good]` (`scenGave`). From the Goal card's
+  **Send to** links (`[data-scensend]`), which show what's in flight. Off in every other game and the other scenarios
+  (Supply line's front would skip its supply line).
 - **Test**: `node tools/coop-scenarios-test.js` plays each on two headless devices through a stand-in relay (orders
   given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
   reaching the front and its win, the front starving, Relief column's first wave, its Foundry and the ban, the
   convoys' trade runs and win, the fortress's Walls, Gates and guns and the Battery's Silo, the Uplinks victory and the
-  Signal's Outpost, the Builder's dish, the shared reserve called from both devices (a call too soon refused), and the
-  Holdout's two build menus; and every goal's hint at most 110 visible characters with a button to light.
+  Signal's Outpost, the Builder's dish, the shared reserve called from both devices (a call too soon refused), the
+  Holdout's two build menus, Argos landing's cargo hops (one sent too soon refused, one in flight over the rejoin) and
+  its map split and win, and a base there running dry; and every goal's hint at most 110 visible characters with a button to light.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**

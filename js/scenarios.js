@@ -21,7 +21,7 @@
  * Deterministic: the sim part runs from the game's clock and state alone, the same on every device.
  */
 
-const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout'];
+const SCEN_ORDER = ['supply', 'relief', 'convoys', 'fortress', 'uplinks', 'builder', 'fronts', 'holdout', 'argos'];
 
 /**
  * Supply line's numbers. The front's Command Base draws what it's short of (`want`, up to `chunk` of each good every
@@ -51,6 +51,20 @@ const SCEN_GUNS = ['turret', 'minigun', 'bunker', 'mortar', 'flak', 'disruptor',
 const SCEN_FORT = { ring: 7, mortar: 4, flak: 2, turret: 2 };
 /** The Uplink race: the shared clock runs while the two of you hold every Uplink, none jammed (seconds in all, S.scen.upT). */
 const SCEN_UPLINK = { near: 6 };
+
+/**
+ * Argos landing: every `ration.every` s each Command Base burns a ration (`ration`: Fuel and Crystal); short of one it
+ * goes hungry, and `starve` s of hunger (by level) and it shuts down (lost). A ration eaten takes `ration.every` s off
+ * again. Each starts with `short` of what its side lacks. The map: no Crystal from `south` of the way down, no Ore, oil
+ * or uranium above `north`, and Ore fields at `ore` of their size.
+ */
+const SCEN_ARGOS = { ration: { every: 30, fuel: 1, crystal: 1 }, starve: [240, 210, 180, 150, 120], short: 10, south: 0.6, north: 0.4, ore: 0.5 };
+/**
+ * Sending goods to your partner (a scenario with `send`: ORDERS.scenSend): `lot` of one of `goods` at a time from your
+ * Command Base's stock, at most once every `every` s per seat, landing in theirs `fly` s later (S.scen.ship). What
+ * arrives counts in S.scen.tx[sender][good].
+ */
+const SCEN_SEND = { lot: 10, every: 15, fly: 40, goods: ['fuel', 'crystal', 'alloy', 'chip', 'ore', 'cement', 'fiber'] };
 
 const SCENARIOS = {
   supply: {
@@ -452,6 +466,64 @@ const SCENARIOS = {
       postMsg(0, 'One colony, two Commands: the Engineer builds the economy, the Warden the defences. The Maw lies at the far end; the first wave comes in 2½ minutes.', L.x, L.y, 'info');
     },
   },
+  argos: {
+    id: 'argos', name: 'Argos landing', line: 'Two ends of the moon, one supply.',
+    brief: 'Two Commands land at opposite ends of Argos, the silent moon. The Rim has Ore and oil but no Crystal; the Mare has Crystal but no Ore or oil. Each Command Base burns Fuel and Crystal: send each other what the other lacks, or starve.',
+    intro: [
+      'Contingency directive: hold the landing on Argos. Two Commands down, the length of the moon apart.',
+      'Each Command Base burns 1 Fuel and 1 Crystal every 30 seconds. Short of either, it goes hungry, and in time it shuts down.',
+      'The Rim has Ore and oil and no Crystal. The Mare has Crystal and no Ore or oil. Neither lasts alone.',
+      'Send goods to your partner from the Goal card: a cargo hop over the craters, 40 seconds in flight. A rival Command holds the middle.',
+    ],
+    mode: 'versus', shape: 1, size: 2, players: 3, seed: 61, biome: 'lunar', rough: 1, rich: 1, murmur: 'off', style: 'turtle', rival: 2, send: true,
+    seats: [
+      { key: 'rim', name: 'The Rim', job: 'Mine the little Ore there is, pump oil into Fuel, and keep the Mare in Fuel and Alloy.', start: 'Fuel and Alloy in store, and only 10 Crystal.',
+        goals: [
+          { key: 'fuel', text: 'Send {n} Fuel to the Mare', n: [30, 40, 50], count: (C) => scenGave(0, 'fuel'),
+            hint: 'Goal card → <b>10 Fuel</b>. More: <b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Oil Pump</b> (<kbd>P</kbd>), then a <b>Refinery</b> (<kbd>2</kbd> <kbd>R</kbd>).', ui: "#objective [data-scensend='fuel']" },
+          { key: 'bots', text: 'Build {n} warbots', n: [4, 6, 8], count: (C) => scenMade(0),
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Bot Foundry</b> (<kbd>B</kbd>); its Chips come from the Mare.', ui: ".bcard[data-t='foundry'], #sh-orders .order-row[data-k='warbot'] [data-d='1']" },
+        ] },
+      { key: 'mare', name: 'The Mare', job: 'Tap the Crystal fields, etch Chips, and keep the Rim in Crystal and Chips.', start: 'Crystal in store, and only 10 Fuel.',
+        goals: [
+          { key: 'crystal', text: 'Send {n} Crystal to the Rim', n: [30, 40, 50], count: (C) => scenGave(1, 'crystal'),
+            hint: 'Goal card → <b>10 Crystal</b>. More: <b>Build</b> (<kbd>B</kbd>) → <b>Gather</b> (<kbd>1</kbd>) → <b>Crystal Tap</b> (<kbd>C</kbd>) by a field.', ui: "#objective [data-scensend='crystal']" },
+          { key: 'chips', text: 'Make {n} Chips', n: [8, 12, 16], count: (C) => (S.players[1].made && S.players[1].made.chip) || 0,
+            hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Make</b> (<kbd>2</kbd>) → <b>Chip Fab</b> (<kbd>F</kbd>): Crystal and Alloy in; the Rim sends Alloy.', ui: ".bcard[data-t='fab']" },
+        ] },
+    ],
+    shared: { key: 'hold', text: 'Keep both Commands supplied for {n} minutes', n: [18, 22, 26], count: (C) => Math.floor(S.time / 60),
+      hint: 'Fuel and Crystal in both Command Bases, both standing. <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
+    layout(m, W, H) {
+      // The Rim at the south end (place 0, the generated colony's), the Mare at the farther of the north end's two (place
+      // 1), the rival on open ground in the middle (place 2). Then the moon's split: no Crystal in the south part, no Ore,
+      // oil or uranium in the north, the middle (the rival's) as made; and half the Ore there was everywhere.
+      const rim = m.bases[0], mare = [m.bases[1], m.bases[2]].filter(Boolean).sort((a, b) => a.y - b.y || a.x - b.x)[0];
+      const mid = scenSpot(m, W, H, Math.floor(W / 2), Math.floor(H / 2), 14) || { x: Math.floor(W / 2), y: Math.floor(H / 2) };
+      const K = SCEN_ARGOS;
+      for (let t = 0; t < W * H; t++) {
+        const y = (t / W) | 0, r = m.res[t];
+        if (r === R_ORE) m.amt[t] = Math.max(1, Math.round(m.amt[t] * K.ore));
+        if ((y >= H * K.south && r === R_CRYSTAL) || (y < H * K.north && (r === R_ORE || r === R_OIL || r === R_URANIUM))) { m.res[t] = 0; m.amt[t] = 0; }
+      }
+      m.bases = [rim, mare, mid];
+    },
+    init(C) { S.teams = [0, 0, 1]; C.hung = [0, 0]; C.warn = [0, 0]; C.up = 0; C.tx = [{}, {}]; C.ship = []; },
+    setup(C) {
+      const A = getE(S.players[0].lander), B = getE(S.players[1].lander);
+      if (!A || !B) return;
+      // Each starts short of what its side lacks: the Rim of Crystal, the Mare of Fuel (and of Alloy, with no Ore).
+      A.stock.crystal = SCEN_ARGOS.short; bump(A.stock, 'fuel', 20); bump(A.stock, 'alloy', 10);
+      B.stock.fuel = SCEN_ARGOS.short; bump(B.stock, 'crystal', 30); bump(B.stock, 'fiber', 8);
+      postMsg(0, 'You are the Rim: Ore and oil on your side, no Crystal. Your Command Base burns Fuel and Crystal: the Mare sends Crystal, you send Fuel (Goal card).', A.x, A.y, 'info');
+      postMsg(1, 'You are the Mare: Crystal on your side, no Ore or oil. Your Command Base burns Fuel and Crystal: the Rim sends Fuel, you send Crystal (Goal card).', B.x, B.y, 'info');
+    },
+    tick(C) {
+      C.up = (C.up || 0) + 1;
+      scenLand(C);
+      if (C.up % SCEN_ARGOS.ration.every === 0) for (const k of [0, 1]) scenUpkeep(C, k);
+    },
+  },
 };
 
 /* ------------------------------------------------------------------ the map and the landing */
@@ -529,6 +601,75 @@ function scenCallReserve(p, kind) {
   for (let k = 0; k < n; k++) enterBuilding(addBot(p, kind, L.x, L.y), L);
   for (const q of scenCols()) postMsg(q, `${q === p ? 'You' : scenWho(p)} called ${n} ${n === 1 ? BOTS[kind].name : BOTS[kind].plural} from the shared reserve: ${C.res[kind]} left.`, L.x, L.y, q === p ? 'good' : 'info');
   return '';
+}
+
+/* ------------------------------------------------------------------ sending goods to your partner (def.send) */
+
+/** A good's name as the Goal card says it ('Chips', not 'Chip'). */
+function scenGoodName(g) { return g === 'chip' ? 'Chips' : GOOD[g] ? GOOD[g].name : g; }
+/** How much of good g seat p's cargo hops have landed with its partner. */
+function scenGave(p, g) { const T = S.scen.tx && S.scen.tx[p]; return (T && T[g]) || 0; }
+/** The partner of seat p (the other seat's colony), or -1. */
+function scenMate(p) { const cs = scenCols(); return cs.length === 2 && cs.includes(p) ? cs[1 - cs.indexOf(p)] : -1; }
+
+/**
+ * (ORDERS.scenSend) Seat p sends SCEN_SEND.lot of good g (or what it has, if less) from its Command Base to its
+ * partner's: a cargo hop that lands SCEN_SEND.fly s later (S.scen.ship), at most once every SCEN_SEND.every s. '' or why not.
+ */
+function scenSendGoods(p, g) {
+  const def = scenDef(), C = S.scen, K = SCEN_SEND;
+  if (!def || !def.send || !C.ship) return 'You can\'t send goods to your partner in this game.';
+  const q = scenMate(p);
+  if (q < 0) return 'You have no partner to send to.';
+  if (!K.goods.includes(g)) return 'That can\'t go by cargo hop.';
+  const A = getE(S.players[p].lander), B = getE(S.players[q].lander);
+  if (!A || A.dead) return 'Your Command Base is gone.';
+  if (!B || B.dead || S.players[q].out) return 'Your partner\'s Command Base is gone.';
+  const last = C.shipT && C.shipT[p];
+  if (last != null && S.time - last < K.every) return `The cargo hop is loading your last lot: again in ${Math.ceil(K.every - (S.time - last))} s.`;
+  const n = Math.min(K.lot, Math.floor((A.stock[g] || 0) - ((A.res && A.res[g]) || 0)));
+  if (n <= 0) return `No ${scenGoodName(g)} in your Command Base to send.`;
+  bump(A.stock, g, -n);
+  C.shipT = C.shipT || {}; C.shipT[p] = S.time;
+  C.ship.push({ p, q, g, n, at: S.time + K.fly });
+  for (const k of [p, q]) postMsg(k, k === p ? `${n} ${scenGoodName(g)} on its way to ${scenWho(q)}: it lands in ${K.fly} s.` : `${scenWho(p)} sent you ${n} ${scenGoodName(g)}: it lands at your Command Base in ${K.fly} s.`, A.x, A.y, 'info');
+  return '';
+}
+
+/** (once a second) The cargo hops due land in the partner's Command Base (one lost if that base is gone). */
+function scenLand(C) {
+  if (!C.ship || !C.ship.length) return;
+  const left = [];
+  for (const s of C.ship) {
+    if (S.time < s.at) { left.push(s); continue; }
+    const B = getE(S.players[s.q].lander);
+    if (!B || B.dead) continue;
+    bump(B.stock, s.g, s.n);
+    C.tx = C.tx || [{}, {}];
+    C.tx[s.p][s.g] = (C.tx[s.p][s.g] || 0) + s.n;
+    postMsg(s.q, `${s.n} ${scenGoodName(s.g)} from ${scenWho(s.p)} landed at your Command Base.`, B.x, B.y, 'good');
+  }
+  C.ship = left;
+}
+
+/** Argos landing (every SCEN_ARGOS.ration.every s): seat k's Command Base burns its ration, or goes hungry; too long, it shuts down. */
+function scenUpkeep(C, k) {
+  const K = SCEN_ARGOS, R = K.ration, limit = mPick(K.starve, C.d), L = getE(S.players[k].lander);
+  if (!L || L.dead || C.result) return;
+  const fuel = (L.stock.fuel || 0) >= R.fuel, crys = (L.stock.crystal || 0) >= R.crystal;
+  if (fuel && crys) {
+    bump(L.stock, 'fuel', -R.fuel); bump(L.stock, 'crystal', -R.crystal);
+    if (C.hung[k] > 0) { C.hung[k] = Math.max(0, C.hung[k] - R.every); if (!C.hung[k]) { C.warn[k] = 0; postMsg(k, 'Your Command Base is supplied again.', L.x, L.y, 'good'); } }
+    return;
+  }
+  C.hung[k] += R.every;
+  const left = Math.max(0, limit - C.hung[k]), step = C.hung[k] >= limit * 2 / 3 ? 2 : 1, name = scenDef().seats[k].name;
+  if (C.warn[k] < step) {
+    C.warn[k] = step;
+    for (const p of scenCols()) postMsg(p, `${p === k ? 'Your Command Base' : `${name}'s Command Base`} is out of ${fuel ? 'Crystal' : 'Fuel'}: it shuts down in ${fmtClock(left)} unless some arrives.`, L.x, L.y, step > 1 ? 'lost' : 'bad');
+    if (isMe(k)) sfx('alert');
+  }
+  if (C.hung[k] >= limit) { for (const p of scenCols()) postMsg(p, `${name}'s Command Base ran dry and shut down.`, L.x, L.y, 'lost'); scenLose('starved', k); }
 }
 
 /** S.scen, made as the game is (from newGame, before the landing): the scenario's own state, then its init. */
@@ -807,6 +948,16 @@ function scenObjectiveHTML() {
     const F = getE(S.players[0].lander), lim = mPick(SCEN_SUPPLY.starve, C.d);
     if (F) html += `<div class="obj-sub">The front's stores: Ammo ${Math.floor(F.stock.ammo || 0)} · Fuel ${Math.floor(F.stock.fuel || 0)}${C.hunger ? ` · <span class="err">hungry ${C.hunger} of ${lim} s</span>` : ''}</div>`;
   }
+  if (def.id === 'argos' && C.hung) {
+    const lim = mPick(SCEN_ARGOS.starve, C.d);
+    html += `<div class="obj-sub">Command Bases: ${def.seats.map((s, k) => { const L = getE(S.players[k].lander); return L ? `${s.name} Fuel ${Math.floor(L.stock.fuel || 0)} · Crystal ${Math.floor(L.stock.crystal || 0)}${C.hung[k] ? ` <span class="err">hungry ${C.hung[k]} of ${lim} s</span>` : ''}` : ''; }).join(' — ')}</div>`;
+  }
+  if (def.send && C.ship && me >= 0 && scenMate(me) >= 0) {
+    const L = getE(S.players[me].lander), wait = C.shipT && C.shipT[me] != null ? Math.ceil(SCEN_SEND.every - (S.time - C.shipT[me])) : 0;
+    html += `<div class="obj-sub">Send to ${esc(scenWho(scenMate(me)))}${wait > 0 ? ` (loading: ${wait} s)` : ''}: ${SCEN_SEND.goods.filter((g) => g === 'fuel' || g === 'crystal' || (L && (L.stock[g] || 0) >= 1)).map((g) => `<span class="obj-btn" role="button" tabindex="0" data-scensend="${g}">${SCEN_SEND.lot} ${scenGoodName(g)}</span>`).join(' ')}</div>`;
+    const air = C.ship.filter((x) => x.p === me || x.q === me);
+    if (air.length) html += `<div class="obj-sub">In flight: ${air.map((x) => `${x.n} ${scenGoodName(x.g)} ${x.p === me ? 'out' : 'in'}, ${Math.max(0, Math.ceil(x.at - S.time))} s`).join(' · ')}</div>`;
+  }
   if (def.reserve && C.res && me >= 0) html += `<div class="obj-sub">The shared reserve: ${Object.keys(C.res).map((k) => `<span class="obj-btn" role="button" tabindex="0" data-scenres="${k}">Call ${SCEN_RESERVE.n} ${BOTS[k].plural}</span> (${C.res[k]} left)`).join(' · ')}</div>`;
   if (now && now.hint) html += `<div class="obj-hint">${now.hint}</div>`;
   return html;
@@ -816,6 +967,7 @@ function scenObjectiveHTML() {
 function scenTopLine() {
   const def = scenDef(), C = S.scen;
   if (S.horde) return hordeTopLine();
+  if (def.id === 'argos' && C.hung) { const need = scenNeed(def.shared), k = Math.max(0, scenSeat()), L = getE(S.players[k].lander); return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${L ? ` · Fuel ${Math.floor(L.stock.fuel || 0)} Crystal ${Math.floor(L.stock.crystal || 0)}` : ''}${C.hung[0] || C.hung[1] ? ' · hungry' : ''}`; }
   if (def.id !== 'supply') { const gs = scenGoals(); return `${def.name} · ${gs.filter((g) => g.done).length} of ${gs.length} goals`; }
   const F = getE(S.players[0].lander), need = scenNeed(def.shared);
   return `${fmtClock(Math.max(0, need * 60 - S.time))} to hold${F ? ` · Ammo ${Math.floor(F.stock.ammo || 0)} Fuel ${Math.floor(F.stock.fuel || 0)}` : ''}${C.hunger ? ' · hungry' : ''}`;
@@ -850,6 +1002,7 @@ function showScenOver() {
   const who = C.who !== undefined && def.seats[C.who] ? def.seats[C.who].name : '';
   $('o-text').textContent = won
     ? (C.why === 'capture' ? `${def.name}: you took the rival's Command Base in ${fmtTime(S.time)}.` : C.why === 'maw' ? `${def.name}: the Maw is destroyed, and the waves are over.` : C.why === 'uplinks' ? `${def.name}: you held the Uplinks. You speak for Ithaca I.` : C.why === 'contact' ? `${def.name}: the transmission held. ${GUP_ANSWER}` : `${def.name} (${DIFFICULTY[S.difficulty].label}): every goal met in ${fmtTime(S.time)}.`)
+    : C.why === 'starved' && def.id === 'argos' ? `${def.name}: ${who ? `${who}'s` : 'a'} Command Base ran dry of Fuel or Crystal and shut down.`
     : C.why === 'starved' ? `${def.name}: the front starved. Nothing got through to it in time.` : C.why === 'uplinks' ? `${def.name}: the rival held the Uplinks for ${UPLINK.hold / 60} minutes. It speaks for Ithaca I.` : C.why === 'contact' ? `${def.name}: the rival made contact first.` : `${def.name}: ${who ? `${who}'s` : 'a'} Command Base fell${S.horde && S.horde.n ? ` during wave ${S.horde.n}` : ''}.`;
   $('o-stats').innerHTML = gs.map((g) => `<span>${g.done ? '✓' : '✗'} ${g.seat < 0 ? '' : def.seats[g.seat].name + ': '}${g.text}</span><span>${g.need > 1 ? `${g.have}/${g.need}` : g.done ? 'Done' : '–'}</span>`).join('')
     + `<span>Time</span><span>${fmtTime(S.time)}</span>`;
@@ -857,7 +1010,7 @@ function showScenOver() {
   $('o-report').hidden = !$('o-report').innerHTML;
   $('o-keep').hidden = true;
   if (typeof syncRematch === 'function') syncRematch();
-  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? 'The front starved' : `${def.name} lost`, won ? 'win' : 'loss');
+  overFlare(won ? 'Victory' : 'Defeat', won ? `${def.name} held` : C.why === 'starved' ? (def.id === 'argos' ? 'A base ran dry' : 'The front starved') : `${def.name} lost`, won ? 'win' : 'loss');
 }
 
 /* ------------------------------------------------------------------ the lobby */
@@ -892,4 +1045,13 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
   e.stopPropagation(); e.preventDefault();
   if (typeof sfx === 'function') sfx('click');
   act('scenReserve', [el.dataset.scenres], (why) => { if (why && typeof toast === 'function') toast(why, 'info'); });
+}, true);
+
+// Send to your partner on the Goal card (Argos landing): a lot of one good by cargo hop.
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const el = e.target && e.target.closest && e.target.closest('[data-scensend]');
+  if (!el) return;
+  e.stopPropagation(); e.preventDefault();
+  if (typeof sfx === 'function') sfx('click');
+  act('scenSend', [el.dataset.scensend], (why) => { if (why && typeof toast === 'function') toast(why, 'info'); });
 }, true);

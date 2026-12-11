@@ -814,6 +814,8 @@ const ORDERS = {
   /** Set Trade Terminal `id`'s standing route: send `give`, bring back `get` (give null: stop it). '' or why not. */
   tradeRoute(p, id, give, get) { const b = ownB(p, id); if (!b || !BDEFS[b.type].terminal) return 'That Trade Terminal is gone.'; return setTradeRoute(b, give ? String(give) : null, get ? String(get) : null); },
   /** Escort on or off at Trade Terminal `id`: two warbots ride along with each convoy. */
+  /** A co-op scenario with sending (Argos landing): a lot of good g from p's Command Base to its partner's. '' or why not. */
+  scenSend(p, g) { return typeof scenSendGoods === 'function' && S.scen ? scenSendGoods(p, String(g)) : 'You can\'t send goods to your partner in this game.'; }, // (js/scenarios.js)
   scenReserve(p, kind) { return typeof scenCallReserve === 'function' && S.scen ? scenCallReserve(p, String(kind)) : 'No reserve in this game.'; }, // (a co-op scenario's shared reserve: js/scenarios.js)
   tradeEscort(p, id, on) { const b = ownB(p, id); if (b && BDEFS[b.type].terminal) b.escort = !!on; },
   /* ---------------------------------------------------------------- Vulcan Bombers */
