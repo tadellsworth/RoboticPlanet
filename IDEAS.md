@@ -7,6 +7,31 @@ and biomes started here and are now in the game.)
 (mouse, keyboard, wide screens); phones and touch are kept working where cheap but no longer a priority, and no new
 touch-only features.
 
+## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; not started)
+
+The owner's idea: roads and rail lines underground, where towers and bombers can't hit them. A Tunneler, a drill
+unit, digs underground passages in a line; units move through them, and builders lay road or track in them.
+
+**What's there already:** the Sap Head (`BDEFS.saphead`, `SAP` in js/defs.js) digs a sap along a planned route (up to
+30 tiles, under ground, roads, buildings and Walls) and opens an exit at the end. Ground robots then go through it as
+if it were a road, unseen and untouchable while under (`u.under`, `aloft`: towers, bombers and trains already skip them).
+Roads and track through rocky crags are already tunnels (`RAIL_TUNNEL_COST`), and Graders' Cave in collapses Murmur tunnels.
+
+**What it would add:**
+1. **The Tunneler:** a slow, costly vehicle from the Bot Foundry. Drive it to a start point and order it to bore a line;
+   it's exposed at the entrance while it digs. It replaces the fixed Sap Head as the way to dig, or sits alongside it.
+2. **Road and track in tunnels:** Workers lay road or rail in a dug tunnel; Haulers, trucks and trains use it like any
+   road or line, safe from fire along that stretch.
+3. **The ends are the weak points:** entrances and exits stand on the surface, where they can be shot down or caved in.
+4. **The rival uses it on the same terms,** and learns to defend tunnel mouths and attack the player's.
+
+**The hard parts:** a clear underground look on the map (a dashed or darkened corridor) without clutter; an
+underground layer for roads and track, so a tunnel can run under a surface road without the two joining; balance
+(cost, dig speed, the exposed ends) so forward supply doesn't get too safe.
+
+**Size and order:** medium to large, like the Airship Mast drop. Proposed after the current rival combat work and
+before an Overlord difficulty level, since the rival has to understand tunnels too.
+
 ## The rival fights smarter, Dec 10-11 2026 (six ideas tried one at a time; field repairs shipped)
 
 The owner beats two Warlord rivals at once. New baseline first (main e42f1fff, the turtler on its 4 sites), then each idea
@@ -4940,6 +4965,28 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   (any mix of people and computers), lockstep multiplayer and the mission system; new are missions that run in
   multiplayer (goals shared or each player's own) and a scenario picker in the lobby. Comes after the campaign. Related:
   Shared colony co-op (two players, one colony) in the November review list.
+  **Next up (owner, Dec 11 2026: start these after the rival fight work and its queue).** The scenario list brainstormed
+  that day; give each player a different job so neither is a spare pair of hands:
+  1. **Supply line.** One holds a far front with no mines; the other runs home and keeps it stocked by rail, trucks or
+     Airships. The rival raids the line on purpose; the front falls if it starves. *(Start here.)*
+  2. **Two fronts.** Two rivals attack from opposite sides on a timer; each player holds a side; one shared reserve.
+  3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
+     other keeps it alive; maybe a forced move of it late on.
+  4. **The Uplink race.** Whoever holds the Uplinks speaks for Ithaca I: hold three at once for a set time against a rival
+     that wants them too.
+  5. **Pathfinder salvage.** Dig out the Pathfinder's hull in mid-map neutral ground (one escorts Graders, one screens)
+     for something neither colony can build alone.
+  6. **Argos landing.** Opposite ends of the silent moon, little Ore, each with what the other lacks: trade to survive.
+  7. **Trade Post convoys.** Escort each other's convoys to the neutral Trade Posts through rival ambushes; scored on
+     cargo delivered, not land.
+  8. **Breaking the fortress.** A sealed Warlord fortress of Mortar Pits and Flak: one saps under the Walls with Sap
+     Heads, the other draws fire or brings Missile Silos up on the mortars.
+  9. **Holdout together.** One shared base against rising waves, each player with a different build menu so they cover
+     each other's gaps.
+  10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
+      army, and must build and arrive in time. *(Start here, with 1: both lean on rail, Airships and Holdout waves.)*
+  Shared rules: each player's own goal list plus one shared goal; a small different head start each (one has the Refit
+  Works, the other trains); a won solo mission can unlock its co-op version.
 
 - **More map shapes** (Rift, Ring valley, Oases, Crossroads and Lakes are now in the game; each would be a
   `SHAPE_PRESETS` entry with its own step in `shapeExtras`, mirrored for fairness like the others):
