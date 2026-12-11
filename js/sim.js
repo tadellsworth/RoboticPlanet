@@ -1615,7 +1615,7 @@ function routeOpts(u) {
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
   if (isArmy(u) && !u.fight) o.cover = u.owner; // and out of the enemy's guns
-  if (isArmy(u) && !u.fight && aiOverlord(u.owner)) o.mortar = mortarMap(u.owner); // (an Overlord's: and round Mortar Pits' reach, MORTAR_COST)
+  if (isArmy(u) && !u.fight && aiOverlord(u.owner)) o.mortar = u.owner; // (an Overlord's: and round Mortar Pits' reach on the way, MORTAR_COST: mortarRoute)
   if (isArmy(u) && !u.fight && u.task && u.task.type === 'hold') { const r = rallyById(u.task.rally); if (r && r.safe) o.safe = dangerMap(u.owner); } // (an Army Group's raid: round them, both ways, see agRaid)
   if (isArmy(u) && !u.fight && S.players[u.owner] && S.players[u.owner].ai && S.rads && S.rads.length) o.rad = true; // (a rival's army marches round radiation where it can)
   if (S.ewK && !bt.air && !bt.sea && !bt.rail && !bt.wild) o.ew = ewHeavy(u.type) ? (o.breach ? 3 : 2) : 1; // (stage 4: earthworks stop or slow it; a heavy army shoots through a foe's: ewBreachHit)
@@ -10404,11 +10404,10 @@ function gunReach(b) {
 function updateDanger(again) {
   const W = S.W, H = S.H, N = W * H, n = S.players.length;
   if (DANGER.s !== S || DANGER.maps.length !== n || !DANGER.maps[0] || DANGER.maps[0].length !== N) DANGER.maps = S.players.map(() => new Uint8Array(N));
-  if (DANGER.mort.length !== n || !DANGER.mort[0] || DANGER.mort[0].length !== N) DANGER.mort = S.players.map(() => new Uint8Array(N));
   DANGER.s = S; DANGER.t = S.time; DANGER.epoch = Math.floor(S.tick / 15);
   for (const m of DANGER.maps) m.fill(0);
-  for (const m of DANGER.mort) m.fill(0);
   DANGER.guns = S.players.map(() => []);
+  DANGER.mort = S.players.map(() => []);
   const D = again ? S.dng : (S.dng = { ep: DANGER.epoch, g: [], f: [] });
   const disc = (m, cx, cy, R, bit) => {
     const R2 = R * R;
@@ -10423,7 +10422,7 @@ function updateDanger(again) {
       if (!foes(p, g[1]) || isWild(p)) continue;
       DANGER.guns[p].push({ b, r: g[5] });
       disc(DANGER.maps[p], g[3] + 0.5, g[4] + 0.5, g[5], 1);
-      if (g[2] === 'mortar') disc(DANGER.mort[p], g[3] + 0.5, g[4] + 0.5, g[5], 1); // (the Mortar Pits' alone: mortarMap)
+      if (g[2] === 'mortar') DANGER.mort[p].push(g); // (the Mortar Pits' alone: mortarRoute)
     }
   };
   if (again) for (const g of D.g) gun(g);
@@ -10549,8 +10548,33 @@ function dangerMap(p) {
   }
   return DANGER.maps[p] || DANGER.maps[0];
 }
-/** Where player p's foes' Mortar Pits reach (1), worked out with dangerMap: an Overlord's marches go round (MORTAR_COST). */
-function mortarMap(p) { dangerMap(p); return DANGER.mort[p] || DANGER.mort[0]; }
+/**
+ * Where player p's foes' Mortar Pits reach on the way to tile (gx, gy) (1; null: nowhere), for an Overlord's march
+ * (MORTAR_COST). Only the pits on the way count: one whose reach comes within MORTAR_NEAR tiles of the goal guards the
+ * target, and the march goes in through it rather than round (going round the guns at the target only keeps the band
+ * out longer). Worked out with dangerMap; the last map is kept for the same goal until the danger maps are redone.
+ */
+const MORTAR_ROUTE = { s: null, epoch: -1, p: -1, goal: -1, m: null, on: false };
+function mortarRoute(p, gx, gy) {
+  dangerMap(p);
+  const R = MORTAR_ROUTE, W = S.W, goal = gy * W + gx;
+  if (R.s === S && R.epoch === DANGER.epoch && R.p === p && R.goal === goal) return R.on ? R.m : null;
+  R.s = S; R.epoch = DANGER.epoch; R.p = p; R.goal = goal; R.on = false;
+  const list = DANGER.mort[p] || [];
+  if (!list.length) return null;
+  const N = W * S.H;
+  if (!R.m || R.m.length !== N) R.m = new Uint8Array(N); else R.m.fill(0);
+  for (const g of list) {
+    const cx = g[3] + 0.5, cy = g[4] + 0.5, r = g[5], near = r + MORTAR_NEAR;
+    if (dist2(cx, cy, gx + 0.5, gy + 0.5) <= near * near) continue; // (it guards the target: in through it)
+    const R2 = r * r;
+    for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(S.H - 1, Math.floor(cy + r)); j++)
+      for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(W - 1, Math.floor(cx + r)); i++)
+        if (dist2(i + 0.5, j + 0.5, cx, cy) <= R2) R.m[j * W + i] = 1;
+    R.on = true;
+  }
+  return R.on ? R.m : null;
+}
 /** Does an enemy gun reach tile t, for player p's robots? */
 function gunCovers(p, t) { return p >= 0 && p < S.players.length && (dangerMap(p)[t] & 1) === 1; }
 /** Is building b in reach of an enemy gun (so its owner's robots keep away from it)? */

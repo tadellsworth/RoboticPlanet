@@ -1630,8 +1630,12 @@ const BREACH_PER_ARMOR = 1;
 const COVER_COST = 4;
 // An Overlord's army on the march (Dec 11 2026, from the owner's saves: their Mortar Pits' shells on the rival's marches
 // were its biggest loss) pays this much more again for a tile an enemy Mortar Pit reaches (dangerMap's mortar map,
-// mortarMap): it goes round a Mortar Pit's reach where there is a way round, the way a player would lead an army.
+// mortarRoute): it goes round a Mortar Pit's reach where there is a way round, the way a player would lead an army.
 const MORTAR_COST = 12;
+// Only on the way (Dec 11 2026): a Mortar Pit whose reach comes within this many tiles of the march's goal guards the
+// target, and the march goes in through it (mortarRoute): going round those kept the band out longer and its attacks
+// stalled.
+const MORTAR_NEAR = 4;
 // Forts (Outposts, the Command Base): a missile can't take one below MISSILE_FLOOR of its armor, and
 // once it's under SORTIE_ARMOR every armed warbot inside goes out to fight. Taking one ejects whoever
 // is still inside instead of killing them.

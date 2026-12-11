@@ -60,7 +60,8 @@ const _DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1,
  * opts.breach: an armed warbot: enemy Walls and Gates count as passable but dear (BREACH_COST plus
  *   their armor), so it goes round a short way and plans to shoot through a long one.
  * opts.cover: a player id (the army on the march): tiles its enemies' guns reach cost COVER_COST more (dangerMap).
- * opts.mortar: a map (1 where a foe's Mortar Pit reaches: mortarMap): such a tile costs MORTAR_COST more (an Overlord's march).
+ * opts.mortar: a player id (an Overlord's march): a tile a foe's Mortar Pit reaches on the way costs MORTAR_COST more
+ *   (mortarRoute: not the pits that guard the goal).
  * opts.coverMap: the same from a map of its own (1 where a gun reaches): the Murmur's on Active (murmurGunMap).
  * opts.rad: tiles in a radiation zone cost RAD.path more (a rival's army on the march); with `avoidFor` set they always do.
  * opts.grove: a player id (a rival's robot): tiles of a foe's grove cost GROVE.path more by its stage (groveCost), so it
@@ -91,7 +92,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const safe = (opts && opts.safe) || null, pkS = _pf.pkS, pkD = _pf.pkD;
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
-  const mort = (opts && opts.mortar) || null;
+  const mort = opts && opts.mortar !== undefined && typeof mortarRoute === 'function' ? mortarRoute(opts.mortar, gx, gy) : null;
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = S.H, N = W * H, ov = anyOverpass();
   if (!inMap(gx, gy)) return null;
