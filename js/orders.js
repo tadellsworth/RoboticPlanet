@@ -810,6 +810,8 @@ const ORDERS = {
     if (typeof b.placedAt !== 'number' || b.moveFrom || S.time - b.placedAt > SITE_UNDO) return { why: `Too late to take the ${BDEFS[b.type].name} back: Dismantle it from its panel instead.` };
     return { back: undoSite(b), type: b.type };
   },
+  /** The Boosts menu's Terrain painter (js/painter.js): tool `tool` (PAINT.tools) on tiles `list` at once. { n, why }. */
+  paint(p, tool, list) { return paintTerrain(String(tool), Array.isArray(list) ? list : []); },
   /* ---------------------------------------------------------------- trade routes (a Trade Terminal's panel) */
   /** Set Trade Terminal `id`'s standing route: send `give`, bring back `get` (give null: stop it). '' or why not. */
   tradeRoute(p, id, give, get) { const b = ownB(p, id); if (!b || !BDEFS[b.type].terminal) return 'That Trade Terminal is gone.'; return setTradeRoute(b, give ? String(give) : null, get ? String(get) : null); },

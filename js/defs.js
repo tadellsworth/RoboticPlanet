@@ -2060,6 +2060,14 @@ const BOOST = {
  * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on.
  */
 const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket', 'bomber', 'ferry'];
+/**
+ * The Boosts menu's Terrain painter (js/painter.js; the rules: paintTerrain in js/sim.js): its tools, each brushed over
+ * tiles while the game is paused. Rock and Clear rock; Raise and Lower a level (0 to TERRA.top); Add and Delete Ramp;
+ * a deposit of each kind (PAINT_RES: as rich as the map's own, the Resources setting's amount) and Remove deposit.
+ * An order takes `most` tiles at once (a 5x5 brush is 25).
+ */
+const PAINT_RES = { ore: R_ORE, crystal: R_CRYSTAL, boulder: R_BOULDER, stalk: R_STALK, oil: R_OIL, uranium: R_URANIUM };
+const PAINT = { tools: ['rock', 'clear', 'raise', 'lower', 'ramp', 'unramp', 'unres', ...Object.keys(PAINT_RES)], most: 64, brushes: [1, 3, 5] };
 
 /**
  * The Accord's callsigns for the four colours (LORE.md): a colony is named by its callsign, with its colour beside it

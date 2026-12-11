@@ -16550,6 +16550,102 @@ function terrainChanged() {
   if (typeof MM !== 'undefined') MM.dirty = true;
 }
 
+/*
+ * The Terrain painter (the hidden Boosts menu, while paused: js/painter.js; ORDERS.paint). Tool `tool` (PAINT.tools) on
+ * the tiles `list`, at once: rock on open ground, rock cleared back to ground, a level up or down (0 to TERRA.top),
+ * a Ramp added where a level step is beside it or deleted (its road and track go with it), a deposit of a kind
+ * (PAINT_RES) laid or removed. Never under a building or a construction site, a road, track or pipe (Delete Ramp takes
+ * a Ramp's own road), nor on ground that stays as it is (a Trade Post's, a landmark's, a dam, lava...). Changed ground is
+ * marked as the Graders' is (S.tfTiles: hashed and saved), and everything worked out from it is worked out again once
+ * (terrainChanged, the tiles redrawn). A robot on new rock steps off to the nearest open tile; routes over changed
+ * ground are planned again. S.painted counts the tiles changed (the game is then helped: metaAssisted). { n, why }.
+ */
+function paintWhy(t, tool) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (S.bAt[t]) return 'A building stands here.';
+  if (S.ewK && S.ewK[t]) return 'An earthwork stands here.';
+  if (postAt(t) || calmAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
+  if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
+  if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2)) return 'This ground stays as it is.';
+  if ((S.road[t] && !(tool === 'unramp' && S.ramp[t])) || (S.rail && S.rail[t] && tool !== 'unramp') || (S.pipe && S.pipe[t])) return 'A road, track or pipe runs here.';
+  return '';
+}
+function paintTerrain(tool, list) {
+  const out = { n: 0, why: '' };
+  if (!PAINT.tools.includes(tool) || !Array.isArray(list)) { out.why = 'Unknown tool.'; return out; }
+  const N = S.W * S.H, done = new Set(), ground = [], rock = new Set(), i0 = (t) => t % S.W, j0 = (t) => (t / S.W) | 0;
+  const amtOf = (r) => clamp(Math.round(RES[r].amount * (r === R_URANIUM ? 1 : (RESOURCE_PRESETS[S.settings && S.settings.rich] || RESOURCE_PRESETS[DEFAULT_RICH]).amount)), 1, 255);
+  for (const t of list.slice(0, PAINT.most)) {
+    if (!Number.isInteger(t) || t < 0 || t >= N || done.has(t)) continue;
+    done.add(t);
+    const why = paintWhy(t, tool), open = S.terrain[t] === T_GROUND;
+    let ok = false;
+    if (why) { if (!out.why) out.why = why; continue; }
+    if (tool === 'rock') {
+      if (!open) continue;
+      S.terrain[t] = T_ROCK; S.ramp[t] = 0; S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0;
+      if (S.soil) S.soil[t] = 0;
+      rock.add(t); ok = true;
+    } else if (tool === 'clear') {
+      if (S.terrain[t] !== T_ROCK) continue;
+      S.terrain[t] = T_GROUND; ok = true;
+    } else if (tool === 'raise' || tool === 'lower') {
+      const to = S.elev[t] + (tool === 'raise' ? 1 : -1);
+      if (!open || to < 0 || to > TERRA.top) { if (open && !out.why) out.why = to < 0 ? 'As low as the ground goes.' : 'As high as the ground goes.'; continue; }
+      S.elev[t] = to; ok = true;
+    } else if (tool === 'ramp') {
+      if (!open || S.ramp[t] || !tfRampHolds(t)) continue;
+      S.ramp[t] = 1; ok = true;
+    } else if (tool === 'unramp') {
+      if (!S.ramp[t]) continue;
+      S.ramp[t] = 0;
+      if (S.road[t]) setRoad(i0(t), j0(t), false);
+      if (S.rail && S.rail[t]) setRail(t, false);
+      ok = true;
+    } else if (tool === 'unres') {
+      if (!S.res[t]) continue;
+      S.res[t] = R_NONE; S.amt[t] = 0;
+      if (S.clr && S.clr[t]) setClr(t, -1);
+      markDirty(i0(t), j0(t)); out.n++;
+      continue;
+    } else {
+      const r = PAINT_RES[tool];
+      if (!open || S.ramp[t] || (S.res[t] === r && S.amt[t] >= amtOf(r))) continue;
+      S.res[t] = r; S.amt[t] = amtOf(r); S.fert[t] = 0;
+      if (S.grow) S.grow[t] = 1;
+      if (S.clr && S.clr[t]) setClr(t, -1);
+      markDirty(i0(t), j0(t)); out.n++;
+      continue;
+    }
+    if (!ok) continue;
+    groveClear(t);
+    if (S.decor) S.decor[t] = 0;
+    S.tfTiles = S.tfTiles || {};
+    if (!S.tfTiles[t]) S.tfTiles[t] = 1; // (dry ground before: the painter never touches water)
+    ground.push(t); out.n++;
+  }
+  if (out.n) S.painted = (S.painted || 0) + out.n;
+  if (!ground.length) return out;
+  // No Ramp left leading nowhere, round the changed ground.
+  const near = new Set();
+  for (const t of ground) for (const u of [t, ...tfSides(t)]) near.add(u);
+  for (const u of near) if (S.ramp[u] && !(S.terrain[u] === T_GROUND && tfRampHolds(u))) { S.ramp[u] = 0; S.tfTiles[u] = S.tfTiles[u] || 1; ground.push(u); }
+  for (const t of ground) { const i = i0(t), j = j0(t); for (let y = j - 1; y <= j + 1; y++) for (let x = i - 1; x <= i + 1; x++) if (inMap(x, y)) markDirty(x, y); }
+  terrainChanged();
+  S.railVer = (S.railVer || 0) + 1;
+  // Nobody is left inside rock: robots on it step off to the nearest open tile. Routes over changed ground are planned again.
+  const set = new Set(ground);
+  for (const u of S.bots) {
+    if (u.dead || u.inside || u.dropping || u.under || BOTS[u.type].air || BOTS[u.type].sea || BOTS[u.type].craft) continue;
+    const at = tIdx(Math.floor(u.x), Math.floor(u.y));
+    if (rock.has(at)) {
+      const to = nearestTile(at, (v) => !rock.has(v) && S.terrain[v] === T_GROUND && !S.bAt[v]);
+      if (to >= 0) moveOff(u, to, 0); else dropPath(u);
+    } else if (set.has(at) || (u.path && u.path.slice(u.pi).some((v) => set.has(v)))) dropPath(u);
+  }
+  return out;
+}
+
 /* Volcano: it rumbles, then for a while throws lava bombs over its slopes (see ERUPTION). */
 function updateVolcano(dt) {
   const V = S.volcano;

@@ -3631,6 +3631,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Rival boost (hidden):** tap the clock three times quickly, or press **`**, to give a rival a supply drop, 4 armed
   Warbots or 3 Workers at its Command Base (`BOOST` in `js/defs.js`, `boostRival` in `js/sim.js`), for a game you're
   winning too easily. The game pauses while it's open.
+  - **Terrain painter** (its **Paint the terrain**, `js/painter.js`): for fun in a game of your own. The Boosts card
+    closes, the game stays paused (`PNT.wasPaused`: closing it resumes unless the game was paused before Boosts opened)
+    and a toolbar sits over the map: tools Rock, Clear rock, Raise, Lower, Add Ramp, Delete Ramp, a deposit of Ore,
+    Crystal, Stone (Boulder), Fiber (Stalk grove), Oil or Uranium (Nuclear race, or a map with some) and Remove deposit
+    (`PAINT`, `PAINT_RES` in `js/defs.js`), and a brush 1, 3 or 5 tiles across (`[` and `]`). A left click or drag
+    brushes the tool over the tiles (each tile once a stroke); a highlight under the cursor shows the brush, red where
+    the tool can't go (`paintWhy`: under a building or site, a road, track or pipe, ground that stays as it is). Right
+    or middle drag and the wheel still move the map; **Done**, **Esc** or **`** leaves it. Each stamp of the brush is
+    an order, `paint` (`ORDERS.paint` → `paintTerrain` in `js/sim.js`), so saves and replays carry it; like the rest of
+    Boosts it's single player only (the order itself is deterministic, `tools/paint-test.js` runs it over the
+    lockstep). Rock goes on open ground only; Raise and Lower keep to levels 0 to `TERRA.top` (4); Add Ramp needs ground
+    a level up or down beside it (`tfRampHolds`), and a Ramp left leading nowhere goes; Delete Ramp takes its road and
+    track with it; a deposit is as rich as the map's own (`RES` amount times the Resources setting's). Changed tiles are
+    marked as the Graders' are (`S.tfTiles`, hashed and saved), redrawn, and `terrainChanged` works out the zones,
+    territory, routes and minimap again (the Terrain routes layer follows `rtTerrainKey`). A robot on new rock steps off
+    to the nearest open tile (`moveOff`); routes over changed ground are planned again. `S.painted` counts the tiles
+    changed, and a painted game doesn't count for records (`metaAssisted`).
 - **Repairs:** nothing heals by itself. Damaged bots go to a Repair Station (workers below 60% health, warbots below
   70% once their garrison is quiet; Colony free play too), which uses 1 Alloy per 12 health. A warbot below 35%
   (`REPAIR_RETREAT`; a Warlord rival's below 50%, `P.retreatAt`, as an Army Group's Retreat when weak sets it) on an attack, a rally flag or a sortie pulls out of the fight for repairs when a Repair Station can

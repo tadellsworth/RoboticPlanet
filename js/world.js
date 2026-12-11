@@ -7392,6 +7392,7 @@ function checkSave(o) {
   // The drought under a Storm Front (tile: whole seconds a foe's crop there has been under it, short of STORM.drought).
   if (o.drought != null && !(obj(o.drought) && Object.keys(o.drought).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && Number.isInteger(o.drought[k]) && o.drought[k] > 0 && o.drought[k] < STORM.drought))) bad();
   // The ground Graders changed (tile: 1 dry before they first changed it, 2 water: tfDry0), hashed for a network game (hashState).
+  if (o.painted != null && !(Number.isInteger(o.painted) && o.painted >= 0)) bad(); // (tiles the Boosts menu's Terrain painter changed: paintTerrain)
   if (o.tfTiles != null && !(obj(o.tfTiles) && Object.keys(o.tfTiles).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && (o.tfTiles[k] === 1 || o.tfTiles[k] === 2)))) bad();
   if (o.mur != null) {
     const M = o.mur;
