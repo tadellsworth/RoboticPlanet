@@ -4895,6 +4895,28 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   (any mix of people and computers), lockstep multiplayer and the mission system; new are missions that run in
   multiplayer (goals shared or each player's own) and a scenario picker in the lobby. Comes after the campaign. Related:
   Shared colony co-op (two players, one colony) in the November review list.
+  **Next up (owner, Dec 11 2026: start these after the rival fight work and its queue).** The scenario list brainstormed
+  that day; give each player a different job so neither is a spare pair of hands:
+  1. **Supply line.** One holds a far front with no mines; the other runs home and keeps it stocked by rail, trucks or
+     Airships. The rival raids the line on purpose; the front falls if it starves. *(Start here.)*
+  2. **Two fronts.** Two rivals attack from opposite sides on a timer; each player holds a side; one shared reserve.
+  3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
+     other keeps it alive; maybe a forced move of it late on.
+  4. **The Uplink race.** Whoever holds the Uplinks speaks for Ithaca I: hold three at once for a set time against a rival
+     that wants them too.
+  5. **Pathfinder salvage.** Dig out the Pathfinder's hull in mid-map neutral ground (one escorts Graders, one screens)
+     for something neither colony can build alone.
+  6. **Argos landing.** Opposite ends of the silent moon, little Ore, each with what the other lacks: trade to survive.
+  7. **Trade Post convoys.** Escort each other's convoys to the neutral Trade Posts through rival ambushes; scored on
+     cargo delivered, not land.
+  8. **Breaking the fortress.** A sealed Warlord fortress of Mortar Pits and Flak: one saps under the Walls with Sap
+     Heads, the other draws fire or brings Missile Silos up on the mortars.
+  9. **Holdout together.** One shared base against rising waves, each player with a different build menu so they cover
+     each other's gaps.
+  10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
+      army, and must build and arrive in time. *(Start here, with 1: both lean on rail, Airships and Holdout waves.)*
+  Shared rules: each player's own goal list plus one shared goal; a small different head start each (one has the Refit
+  Works, the other trains); a won solo mission can unlock its co-op version.
 
 - **More map shapes** (Rift, Ring valley, Oases, Crossroads and Lakes are now in the game; each would be a
   `SHAPE_PRESETS` entry with its own step in `shapeExtras`, mirrored for fairness like the others):
