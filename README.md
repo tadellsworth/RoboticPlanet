@@ -6773,7 +6773,7 @@ Command Base always pop up), never what they may do.
 - Like any multiplayer game, a co-op game has no Boosts menu and isn't saved for Continue (a save of one, or a
   catch-up, carries `S.crew` and the badges).
 
-**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: the first two of the ten). A
+**Co-op scenarios** (`js/scenarios.js`, the owner's plan in IDEAS.md; built Dec 11 2026: five of the ten). A
 multiplayer mode of its own: two people against the computer, each a colony of their own (allies, `S.teams`) with a
 different job, a small different head start, two goals of their own and one they share. **Starting one:** Campaigns →
 **Co-op scenarios** (`#m-camp-coop`: sets `UI.menu.scen` and opens Multiplayer) or Multiplayer → Host a game; the
@@ -6820,9 +6820,27 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   Holdfast only; untended it falls to the first boss wave or the next (headless runs, Colonist). Goals: Holdfast, guns up (5/6/7) and army standing at the end
   (6/5/4, `hold`); Relief, warbots built (8/10/12) and armed warbots within 10 tiles of the Holdfast (6/8/10);
   together, hold out through wave 7/8/9.
-- **Test**: `node tools/coop-scenarios-test.js` plays both on two headless devices through a stand-in relay (orders
+- **Trade Post convoys**: Standard for three, seed 21, against a Salvager (its raids already wait on convoy lanes:
+  `aiConvoyLanes`). Each seat's Trade Terminal is docked at a Trade Post (the Trader at the farther of the two nearest
+  the pair, the Escort at the nearer) with Road Trains (2 and 1); the Escort lands 6 more warbots. Goals: Trader, trade
+  runs (4/6/8, `P.trade.sold`) and at most 3/2/1 convoys lost (`hold`); Escort, runs (2/3/4) and rival robots destroyed
+  (10/15/20); together, 8/11/14 runs.
+- **Breaking the fortress** (`SCEN_FORT`): Standard for three, seed 33, against a Warden. `scenFortress` rings the
+  rival's base with Walls 7 tiles out (a Gate toward each other colony and where a road crosses; ramps stay open) and puts
+  4 Mortar Pits, 2 Flak Guns and 2 Pulse Turrets inside, stocked. The Sappers land goods for Sap Heads and 4 more
+  warbots, the Battery a Missile Factory. Goals: Sappers, a sap broken out (`stats.sapOpen`) and 3/5/7 warbots inside
+  the Walls (`scenInside`); Battery, a Missile Silo and 3/4/5 of the fortress's guns destroyed (`guns0` less those
+  standing); together, take the Command Base.
+- **The Uplink race** (`SCEN_UPLINK`): Standard for three, seed 21, against a Steward, with the Uplinks victory on
+  (`S.victory`, placed by `placeUplinks`: three). The scenario's `tick` runs the pair's clock (`upT`) while every Uplink
+  stands in their land unjammed, and counts the Shield's jamming of the rival's (`jamT`); the rival wins as usual,
+  holding two alone for `UPLINK.hold`. Goals: Signal, 2 Uplinks held and 3/4/5 Outposts; Shield, 2/3/4 guns within 6
+  tiles of an Uplink and the rival's jammed 30/60/90 s; together, all of them for 3/4/5 minutes.
+- **Test**: `node tools/coop-scenarios-test.js` plays each on two headless devices through a stand-in relay (orders
   given with `MP.order`, a reload and rejoin partway, the fingerprints compared every second): Supply line's goods
-  reaching the front and its win, the front starving, and Relief column's first wave, its Foundry and the ban.
+  reaching the front and its win, the front starving, Relief column's first wave, its Foundry and the ban, the
+  convoys' trade runs and win, the fortress's Walls, Gates and guns and the Battery's Silo, the Uplinks victory and the
+  Signal's Outpost; and every goal's hint at most 110 visible characters with a button to light.
 
 **The relay.** The devices talk through a small relay server: `relay/`, a Cloudflare Worker with one Durable Object per
 game room, free on Cloudflare's free plan. It's deployed from this repository by the **Deploy multiplayer relay**

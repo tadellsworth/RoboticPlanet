@@ -4977,14 +4977,23 @@ and only **then revamp the Missions** (to use the new units) and **then the Main
   3. **Builder and guard.** One raises a megastructure (an Uplink relay, an Atmosphere Engine) over about 20 minutes, the
      other keeps it alive; maybe a forced move of it late on.
   4. **The Uplink race.** Whoever holds the Uplinks speaks for Ithaca I: hold three at once for a set time against a rival
-     that wants them too.
+     that wants them too. *(Built Dec 11 2026 night, Standard for three: the Uplinks victory with its three Uplinks,
+     the pair's clock running while they hold all three unjammed; the rival wins holding two for 5 minutes. Headless only:
+     with both seats idle the rival took the Shield's base at minute 14. Untested by two people.)*
   5. **Pathfinder salvage.** Dig out the Pathfinder's hull in mid-map neutral ground (one escorts Graders, one screens)
      for something neither colony can build alone.
   6. **Argos landing.** Opposite ends of the silent moon, little Ore, each with what the other lacks: trade to survive.
   7. **Trade Post convoys.** Escort each other's convoys to the neutral Trade Posts through rival ambushes; scored on
-     cargo delivered, not land.
+     cargo delivered, not land. *(Built Dec 11 2026 night: scored in trade runs (`P.trade.sold`), a Terminal docked for
+     each and Road Trains, against a Salvager who already ambushes convoy lanes. Headless, both routes started and
+     nothing else: 4 runs by minute 6, then the cement ran out, and the rival took the Escort's base at minute 16.
+     Untested by two people; cargo by the amount rather than runs would need a ledger of its own.)*
   8. **Breaking the fortress.** A sealed Warlord fortress of Mortar Pits and Flak: one saps under the Walls with Sap
-     Heads, the other draws fire or brings Missile Silos up on the mortars.
+     Heads, the other draws fire or brings Missile Silos up on the mortars. *(Built Dec 11 2026 night: a Warden behind a
+     ring of Walls 7 tiles out (a Gate toward each of you), 4 Mortar Pits, 2 Flak, 2 Pulse Turrets, put down by the
+     scenario before play as missions' siege works are (the premise, not a running bonus); the level is the one picked,
+     not always Warlord. Headless, both seats idle, the Warden took the Battery's base at minute 20; whether a sap and
+     Missiles crack it in time is untested by two people.)*
   9. **Holdout together.** One shared base against rising waves, each player with a different build menu so they cover
      each other's gaps.
   10. **Relief column.** One starts besieged with a fixed army and no factory; the other far off with an economy and no
