@@ -10,7 +10,7 @@ const check = new Function('assert', 'sfx', source + `
 
   const fields = ['terrain', 'elev', 'ramp', 'ford', 'tidal', 'fault', 'lava', 'res', 'amt', 'fert', 'cave'];
   const failures = [];
-  let exact = 0, rounded = 0, shared = 0, drizzle = 0;
+  let exact = 0, rounded = 0, lopsided = 0, shared = 0, drizzle = 0;
   const nestCounts = [];
 
   function coordinates(tile, width) { return [tile % width, Math.floor(tile / width)]; }
@@ -41,6 +41,33 @@ const check = new Function('assert', 'sfx', source + `
     }
   }
 
+  // Long haul 1 vs 2 (v12, see vs12Map) is no 120° turn: you alone at the south end, the two allies side by side at the
+  // far end, the far end split from the 1 vs 1 map (generateMap: 'sheared'), so no tile has a twin to compare. Fair there
+  // means each colony lands with the same starter Ore and Crystal (within 8 of its landing site) as the lone one at the
+  // south end; where the two at the far end stand closer than that twice over (Small: the right-hand one further down
+  // the map, on the left one's ground), each still has at least as much, the overlap theirs to share.
+  function oneVsTwo(game, starts) {
+    const { W: width, H: height } = game, R = 8;
+    assert.equal(starts.length, 3, '1 vs 2: three colonies');
+    const [[, sy], a, b] = starts;
+    assert.ok(sy > height * 0.8 && a[1] < height * 0.3 && b[1] < height * 0.3, '1 vs 2: you at the south end, the two at the far end');
+    const fields = starts.map(([x, y]) => {
+      let ore = 0, crystal = 0;
+      for (let j = Math.max(0, y - R); j <= Math.min(height - 1, y + R); j++) {
+        for (let i = Math.max(0, x - R); i <= Math.min(width - 1, x + R); i++) {
+          if (Math.hypot(i - x, j - y) > R) continue;
+          const t = j * width + i;
+          if (game.res[t] === R_ORE) ore += game.amt[t];
+          if (game.res[t] === R_CRYSTAL) crystal += game.amt[t];
+        }
+      }
+      return [ore, crystal];
+    });
+    const apart = Math.hypot(a[0] - b[0], a[1] - b[1]) >= 2 * R, [lone] = fields;
+    assert.ok(fields.every(([o, c]) => apart ? o === lone[0] && c === lone[1] : o >= lone[0] && c >= lone[1]),
+      '1 vs 2: starter Ore/Crystal ' + (apart ? 'the same' : 'at least as for the lone one') + ' (' + fields.map((f) => f.join('/')).join(', ') + ')');
+  }
+
   function compareMap(game, shape, transforms, teams) {
     const { W: width, H: height } = game;
     const index = (x, y) => y * width + x;
@@ -68,7 +95,8 @@ const check = new Function('assert', 'sfx', source + `
         assert.ok(seats.some(([i, j]) => i === a && j === b), 'start (' + x + ',' + y + ') missing twin (' + a + ',' + b + ')');
       }
     }
-    if (!transforms.length) roundedStarts(starts, width, height);
+    if (shape.v12 && starts.length === 3) oneVsTwo(game, starts);
+    else if (!transforms.length) roundedStarts(starts, width, height);
     for (const field of ['posts', 'uplinks']) {
       const sites = game[field] || [], tiles = new Set(sites.map(({ x, y }) => index(x, y)));
       assert.equal(tiles.size, sites.length, 'duplicate ' + field);
@@ -144,6 +172,7 @@ const check = new Function('assert', 'sfx', source + `
                 assert.deepEqual(snapshot(newGame({ ...opts, biome2: undefined })), snapshot(game), 'biomes leave competitive tiles unchanged');
               }
               if (transforms.length) exact++;
+              else if (preset.v12 && players === 3) lopsided++; // (Long haul 1 vs 2: checked by oneVsTwo)
               else rounded++; // The 120° layouts cannot be compared tile for tile after rounding.
               if ((preset.cross && players !== 3) || preset.haul4) {
                 const fall = drizzlePlan(makeRng(seed));
@@ -162,7 +191,7 @@ const check = new Function('assert', 'sfx', source + `
     throw new Error(failures.length + ' layouts failed. First mismatches:\\n' + failures.slice(0, 20).join('\\n'));
   }
   assert.ok(drizzle > 0, 'drizzle check exercised');
-  console.log(exact + ' exact and ' + rounded + ' rounded layouts repeat from seed. ' + drizzle +
+  console.log(exact + ' exact, ' + rounded + ' rounded and ' + lopsided + ' Long haul 1 vs 2 layouts repeat from seed. ' + drizzle +
     ' drizzle landings stayed symmetric. ' + shared + ' shared-site comparisons used the central-site exception.');
 `);
 check(assert, () => {});
