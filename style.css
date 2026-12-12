@@ -4370,3 +4370,6 @@ body.photo .rt-card, body.photo .mm-routes { display: none; }
 #sh-follow.on { border-color: rgba(125, 255, 160, 0.7); color: #b9ffcc; }
 body.following #toasts { margin-top: 34px; }
 .obj-btn { color: var(--accent, #ff7a4a); text-decoration: underline; cursor: pointer; }
+
+/* About · Credits: the creator's title under the name (ABOUT.creatorTitle) */
+#ab-creator .ab-title { font-size: 0.85em; opacity: 0.75; letter-spacing: 0.04em; }

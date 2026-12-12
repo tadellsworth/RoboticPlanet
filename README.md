@@ -6521,8 +6521,9 @@ clouds' drift (`natureCloudTime`).
   Demak, SIL Open Font License 1.1, bundled in style.css), code (no outside libraries; the optional sign-in uses Google
   Identity Services), and a thanks to players and testers. Back (`#ab-close`) or Esc closes it, the focus back on the
   link. Two settings in `ABOUT` (js/defs.js) drive it:
-  - `ABOUT.creator`: who the credits name for design and development (`'the Terrafall team'` until it's changed;
-    its first letter is capitalised on the screen).
+  - `ABOUT.creator`: who the credits name for design and development (`'Tad E.'` since Dec 12 2026; `'the Terrafall
+    team'` when empty; its first letter is capitalised on the screen), with `ABOUT.creatorTitle` (`'Terrafall
+    Developer'`) in small type under it (none when empty).
   - `ABOUT.tipUrl`: the tip jar, the game's Ko-fi page (https://ko-fi.com/terrafallgame, set Dec 12 2026). While it's `''` there is no tip button at all (nor its line). Set it to an
     `http(s)://` link, a page that takes tips, and a small **Support the game** button (`#ab-tip`) appears at the
     bottom under "Terrafall is free. If you enjoy it, you can leave a tip.", opening it in a new tab

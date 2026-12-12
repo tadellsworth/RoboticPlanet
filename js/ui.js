@@ -4646,7 +4646,9 @@ function initLore() {
  */
 function openAbout(from) {
   const scr = $('screen-about');
-  $('ab-creator').textContent = (ABOUT.creator || 'the Terrafall team').replace(/^./, (c) => c.toUpperCase());
+  const abc = $('ab-creator');
+  abc.textContent = (ABOUT.creator || 'the Terrafall team').replace(/^./, (c) => c.toUpperCase());
+  if (ABOUT.creatorTitle) { const t = document.createElement('small'); t.className = 'ab-title'; t.textContent = ABOUT.creatorTitle; abc.append(document.createElement('br'), t); }
   try { const m = document.querySelector('meta[name="terrafall-build"]'); $('ab-build').textContent = (m && m.content.trim().slice(0, 60)) || 'dev'; } catch (e) { /* stays dev */ }
   const wrap = $('ab-tip-wrap'), url = String(ABOUT.tipUrl || '').trim(), ok = /^https?:\/\//i.test(url);
   const old = $('ab-tip');
