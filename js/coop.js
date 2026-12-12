@@ -107,20 +107,16 @@ function coopPeer(msg) {
   if (!Number.isInteger(q) || q === MP.me || !S) return;
   const x = +msg.x, y = +msg.y;
   if (!(x >= 0 && y >= 0 && x <= S.W && y <= S.H)) return;
-  if (msg.t === 'mark' && mpTeammate(q) && !coopOn()) {
+  if (msg.t === 'mark') {
+    if (!mpTeammate(q)) return; // (never a rival's, whatever the relay passed on)
     coopAddPing(x, y, q);
     toast(`${mpWho(q)} pinged a spot.`, 'info', Math.floor(x), Math.floor(y));
     return;
   }
-  if (!coopOn() || !S.crew[q] || mpCol(q) !== ME) return;
-  if (msg.t === 'cur') {
-    const c = COOP.peers.get(q);
-    if (c) Object.assign(c, { tx: x, ty: y, at: performance.now() });
-    else COOP.peers.set(q, { x, y, tx: x, ty: y, at: performance.now() });
-  } else if (msg.t === 'mark') {
-    coopAddPing(x, y, q);
-    toast(`${coopName(q)} pinged a spot.`, 'info', Math.floor(x), Math.floor(y));
-  }
+  if (msg.t !== 'cur' || !coopOn() || !S.crew[q] || mpCol(q) !== ME) return;
+  const c = COOP.peers.get(q);
+  if (c) Object.assign(c, { tx: x, ty: y, at: performance.now() });
+  else COOP.peers.set(q, { x, y, tx: x, ty: y, at: performance.now() });
 }
 
 function coopAddPing(x, y, q) {
@@ -131,10 +127,10 @@ function coopAddPing(x, y, q) {
 
 /**
  * Ping a spot for my team (the . key or Alt+click: under the mouse; a long press on the minimap: there; Ping on the
- * bar: the middle of the view). A few at a time: more than PING_RATE asks to wait. False: no ping (nobody to see it).
+ * bar: the middle of the view). A few at a time: more than PING_RATE asks to wait. False: no ping (no teammate: inert).
  */
 function coopPing(x, y) {
-  if (!pingOn()) { if (typeof MP !== 'undefined' && MP.on && UI.inGame) toast('Pings go to your team only: nobody on your team to see one in this game.', 'info'); return false; }
+  if (!pingOn()) return false; // (no teammate: pings do nothing, and the Ping button is hidden)
   const now = performance.now();
   COOP.sent = (COOP.sent || []).filter((t) => now - t < PING_RATE[1]);
   if (COOP.sent.length >= PING_RATE[0]) { toast('Easy on the pings: wait a moment.', 'warn'); return false; }

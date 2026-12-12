@@ -6808,8 +6808,12 @@ How it plays opens the whole of it) and taps
   {text, id, team?, to?}`; the last 40 are kept, the last 6 fade over the map. **Mute** (`terrafall.chatMute`) hides
   the others' lines and counts them on the button. Never an order, never in the game.
 - **Pings** (`js/coop.js`) are team-only: they go to the people running your colony and your allies' players
-  (`mpTeammates`), never to a rival, and a game with no teammate has none. **Alt+click** on the map or minimap, `.`
-  under the pointer, a long press (550 ms) on the minimap, or **Ping** on the bar; three per 5 s (`PING_RATE`).
+  (`mpTeammates`), never to a rival (the relay passes `mark` to its `to` only, and `coopPeer` drops one not from a
+  teammate). **Alt+click** on the map or minimap, `.` under the pointer, a long press (550 ms) on the minimap, or
+  **Ping** on the bar; three per 5 s (`PING_RATE`). A game with no human teammate (1 vs 1, a free-for-all, or only a
+  computer ally, whose commands go through the Ally panel and its own pings) has none: `pingOn` is false, the Ping
+  button stays hidden, `.` and the long press do nothing, Alt+click is a plain click, and nothing is sent. Pings never
+  touch the game (`hashState`). `node tools/ping-test.js` checks it all in the browser, through the relay's Room.
 - If someone's connection drops, the others' games wait for it; after 12 seconds the computer runs that colony.
   The relay's presence (its `lobby` message, in a game too) marks who is reconnecting: the waiting banner says
   *Waiting for Sam (reconnecting)*, and *Sam reconnected.* when they're back (`mpPresence3`). The dropped device shows

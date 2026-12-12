@@ -349,7 +349,7 @@ function initPings() {
   // Alt+click (a mouse) on the map or the minimap: a ping there, and nothing else.
   window.addEventListener('pointerdown', (e) => {
     const t = e.target, map = t && t.id === 'game', mini = t && t.id === 'mm-canvas';
-    if (!(map || mini) || !UI.inGame || !MP.on) return;
+    if (!(map || mini) || !UI.inGame || !pingOn()) return; // (no teammate: Alt+click is a plain click, a long press nothing)
     if (e.altKey && e.pointerType === 'mouse' && e.button === 0) {
       e.preventDefault(); e.stopImmediatePropagation();
       pingAtEvent(e, mini);
@@ -358,7 +358,7 @@ function initPings() {
     // A long press on the minimap (a touch screen): a ping where the finger is.
     if (mini && e.pointerType !== 'mouse') {
       clearTimeout(P3.lp && P3.lp.timer);
-      const at = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      const at = { x: e.clientX, y: e.clientY, clientX: e.clientX, clientY: e.clientY, id: e.pointerId }; // (clientX/Y: pingAtEvent reads them)
       at.timer = setTimeout(() => { if (P3.lp === at) { P3.lp = null; if (pingAtEvent(at, true)) haptic('tap'); } }, 550);
       P3.lp = at;
     }
