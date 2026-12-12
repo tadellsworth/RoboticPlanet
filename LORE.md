@@ -147,7 +147,7 @@ The robots are fighting their makers' war, long after it ended their makers. The
 Everything neutral on Ithaca I predates the war here. It all comes from the Pathfinder, the last mission the great powers built together.
 
 - **The Pathfinder.** A joint lander that arrived five years before the vanguards to lay neutral infrastructure and sow the garden (see The Pathfinder's garden), then went dormant. Its hull could appear as a landmark on a map.
-- **Trade Posts.** Neutral exchange depots run by a small AI that still keeps the Accord's ledger and trades at Accord rates. Every vanguard's code still treats them as neutral ground. They are the last part of the Accord anyone obeys.
+- **Trade Posts.** Neutral exchange depots run by a small AI that still keeps the Accord's ledger and trades at Accord rates. The Accord made them neutral ground, and for years every vanguard's code kept it. That clause has lapsed. The ledger trades with whoever holds the post's pad, and asks no other question, so the vanguards fight over the ground around it. No one fires on the post itself: the ledger is the last part of the Accord anyone still obeys.
 - **Uplinks.** The relay towers that talked to home and carried Accord arbitration. Under Accord rules, whoever holds the Uplinks speaks for Ithaca I. Every vanguard wants to be holding them if home ever answers.
 - **The trader ship, the *Wren*.** An automated Accord supply freighter on a fixed loop from a waystation at the edge of the system. Nobody knows if the station is still staffed, or still there. The *Wren* arrives on schedule and trades because its contract says to. Its cargo lists are 31 years out of date: seed stock, school tablets, 4,000 pairs of children's shoes.
 
@@ -353,7 +353,7 @@ Every system keeps working exactly as it does now; the lore only explains it.
 | Dust storms | Winds off the Rust. |
 | Meteor showers | Ringfall, restocking Ore and Crystal. |
 | Solar flares | Corvane's flares draining stored charge. |
-| Trade Posts, Uplinks | Pathfinder infrastructure, neutral by Accord code. |
+| Trade Posts, Uplinks | Pathfinder infrastructure. Uplinks neutral by Accord code; a Trade Post trades with whoever holds its pad. |
 | Trader ship | The *Wren*, on its fixed Accord supply route. |
 | Native nests | Murmur nests. |
 | Colony mode and Research Lab | A region no rival reached. The Lab studies the Murmur and tries to understand the Silence. |
@@ -382,7 +382,7 @@ Short lines for tooltips, loading screens and event banners. Same voice througho
 - **Outpost:** "Survey stake. This land is prepared."
 - **Bot Foundry:** "We make more of us."
 - **Research Lab:** "Open questions: 1. The Murmur. 2. Everything else."
-- **Trade Post:** "Accord rates honored. The ledger is still open."
+- **Trade Post:** "Accord rates honored. Ledger open to the holder of record."
 - **Uplink:** "Transmitting. No response. Transmitting."
 
 ### Events

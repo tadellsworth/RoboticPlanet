@@ -3590,7 +3590,7 @@ const FLAVOR = {
   sapper: 'The Walls were rated for anything that comes over them.',
   harrow: 'The roads were built for buses. It does not use them.',
   // Neutral ground (not buildings anyone owns)
-  post: 'Accord rates honoured. The ledger opens for whoever holds the pad.',
+  post: 'Accord rates honoured. Ledger open to the holder of record.',
   uplink: 'Transmitting. No response. Transmitting.',
   bridge: 'Span lock: obeys whoever holds the box. The station logs no rank.',
 };
