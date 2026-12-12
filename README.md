@@ -4005,7 +4005,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `at`), says when the first comes while there is none, and is hidden in multiplayer, watching and Ironman. Pick one
   and choose **Restore** in the pause menu or on the game-over screen, then confirm. The main menu opens the
   latest solo history after a reload, and **Continue** still opens older single autosaves. If storage is tight, the
-  game keeps fewer points. Multiplayer hides restore points. Switching away or closing the tab also
+  game keeps fewer points. Multiplayer hides these (the host has its own: Multiplayer, Restore points). Switching away or closing the tab also
   updates the save used by **Continue**. The pause menu says when it last saved, and a failed
   save (storage full or blocked) is reported once. A long game's save is about 250–300 KB. Saves live in that browser
   only: **Download save file** (pause menu, `downloadSave`: through the artifact `downloads` capability in claude.ai,
@@ -6819,6 +6819,33 @@ How it plays opens the whole of it) and taps
   paused match keeps it paused. **Cancel** keeps the seat available for another attempt.
 - **Leave the game** hands your colony to the computer for the rest of the game. A multiplayer game isn't saved for
   Continue.
+- **Restore points** (`js/mprestore.js`; the vote and the rollback in `js/lockstep.js`, the relay's open places in
+  `relay/src/index.js`). The host's device (`mpIsHost`) keeps one every game minute, the last 5 in memory, taken at the
+  start of a whole-second turn (lockstep's `MP.onPoint`, `mprPoint`), so the lockstep restarts cleanly on it. Other
+  devices keep none. In the pause menu the host gets **Restore point** (`#p-mpr-group`: *3 min ago · 12:00 in game*)
+  and **Ask to go back** (`mpRollAsk`): a numbered relay message `rq {id, who, time, ago}`, where `who` is the people
+  still playing, worked out on the host's device (not the computer's colonies, not anyone whose colony is out and only
+  watching). Each of them gets a card (`#mp-vote`: *Host wants to go back to 3 min ago*, **Agree** / **Refuse**, 30 s,
+  `LS.VOTE_S`; the host's card can **Call it off**) and answers `rv {id, yes}`. One refusal cancels it on every device;
+  so does `rx` (the host's 30 s ran out, or it called it off), each with a line. When every yes is in, the host sends
+  `roll {id, e, data}` (the saved game, in pieces like a snap); every device takes it at the same place in the relay's
+  stream (`mpApplyRoll`): the game is replaced, and the lockstep starts again from the point's turn as a new **epoch**
+  (`MP.epoch`: turn packets, snaps and stall drops carry it, and one from an earlier epoch, still on its way, is let
+  go). Who the computer covered for is carried over. The fingerprints are compared from the first whole second after,
+  and a device that differs gets the host's game, as always. Only the host asks, and only its rollback counts: a
+  message's place comes from the relay's seat stamp (`by`, via the lobby's `players` in a game), not its own claim.
+- **If the whole game drops**, the host's latest point is also kept on its device (`terrafall.mpResume.v1`, a few lines:
+  the game's id `settings.gid`, the room code, the start's settings, who played each place, the host's place; and the
+  game itself under `terrafall.mpResume.v1.game`, as a single-player save is kept, so it's the same size). The main
+  menu then offers **Resume multiplayer game from a restore point** (`#m-mpresume`, with *Teams 2v2 on Crossroads,
+  minute 47, saved 1 min ago*; **Dismiss** forgets it, and a newer multiplayer game on the device replaces it). Resume
+  makes a room under the old code if the relay has let it go (else a new one) and shows the places as they were. Every
+  device remembers the place it played and the game's id with its Rejoin details, and sends them when it connects
+  (`place`, `rid`), so the host seats each person in their own (else by name). **Resume game** sends the start with
+  `settings.resume` and `open`, the places whose people aren't there yet: on a relay with the `resume` cap, such a
+  place's person can join the game under way and takes it. The host loads its point and the computer runs every other
+  person's colony; each other device asks for the game as a reloaded page does (`want`, a full snap) and takes its
+  colony back once caught up (`rejoin`). Multiplayer games still never appear under Continue.
 
 **Teams (2 vs 2).** With four colonies in all (Crossroads, Four Isles, Twin Valleys or Long Haul 2v2), the host can set **Teams: 2 vs 2** in the settings: the
 two western colonies (south-west and north-west) play the two eastern ones (on Long Haul 2v2, where picking the map turns

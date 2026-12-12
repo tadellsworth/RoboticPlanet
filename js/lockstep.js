@@ -19,6 +19,11 @@
  *   snap    { t, to, turn, data, hash, full }  a game, at the start of a turn: to the devices that went astray (or
  *                           asked for it); a full one carries the players' state and the packets for the turns ahead
  *   pause   { t, on, p }    everyone stops (or goes on) together
+ *   rq      { t, p, id, who, time, ago }  the host asks to go back to a restore point (who: the people who vote)
+ *   rv      { t, p, id, yes }  a vote on it
+ *   rx      { t, p, id, why }  the host calls it off (no answer in time, or cancelled)
+ *   roll    { t, p, id, e, data }  everyone agreed: every device loads the host's restore point here, in the relay's
+ *                           order, and the lockstep starts again from it as epoch e (see mpApplyRoll)
  *   cur     { t, p, x, y }  (co-op) a person's cursor on the map, a few times a second: shown to their partner only
  *   mark    { t, p, x, y }  (co-op) a ping: a spot marked for everyone on the colony. Neither is a game message: the
  *                           relay passes them on unnumbered and unlogged, and the game never sees them
@@ -33,7 +38,7 @@
  * mpCol(p) (S.crew[p].c; without S.crew, colony p). Their orders are carried out for that colony, with the person who
  * gave them noted (applyOrder's `by`); the colony is the computer's only once every person running it is gone.
  */
-const LS = { TURN: 3, DELAY: 3, DELAY_MAX: 15, HASH_EVERY: 10, STALL_S: 12, KEEP: 120, MAX_STEPS: 30, CATCH_STEPS: 240, CATCH_MS: 24 };
+const LS = { TURN: 3, DELAY: 3, DELAY_MAX: 15, HASH_EVERY: 10, STALL_S: 12, KEEP: 120, MAX_STEPS: 30, CATCH_STEPS: 240, CATCH_MS: 24, VOTE_S: 30 };
 
 const MP = {
   on: false, me: 0, humans: [], send: null, speed: 1,
@@ -62,6 +67,15 @@ const MP = {
   onEvent: null,    // (the screens' hook: a player dropped or back, a pause, a mismatch)
   onOrder: null,    // (the screens' hook: an order was carried out: who gave it, for which colony; co-op notes it)
   onPeer: null,     // (the screens' hook: a co-op partner's cursor or ping, which never touches the game)
+  // Host restore points (js/mprestore.js): the host asks to go back, the people vote, and on a yes from all of them every
+  // device loads the same game and the lockstep starts again from it. Each start is an epoch: a packet, snap or stall
+  // drop from an earlier one (still on its way when the switch came) is let go.
+  epoch: 0,         // which start of the lockstep this is (0, then one more for each rollback)
+  vote: null,       // the vote under way: { id, p, who, yes: [], time, ago, at, ok, sent }
+  rollData: null,   // (the host) the restore point asked for, sent once everyone agrees
+  rolls: 0,         // rollbacks taken
+  onPoint: null,    // (the screens' hook: the start of a whole-second turn, where the host keeps a restore point)
+  onVote: null,     // (the screens' hook: a vote asked, cast, refused, timed out, or the game gone back)
 };
 
 /**
@@ -76,6 +90,7 @@ function mpStart(opts) {
     packets: new Map(), last: Array.from({ length: n }, () => -1), hashes: new Map(), sentTo: -1, ctl: new Map(), seen: 0,
     paused: false, pausedBy: -1, desyncs: 0, snapAt: -1, snapTo: null, snapFull: false, snapTurn: -1, snaps: 0, linkOK: true, rejoinT: -99,
     d: LS.DELAY, clock: 0, sentAt: new Map(), rtt: 0, adaptT: 0, peerD: Array.from({ length: n }, () => LS.DELAY),
+    epoch: 0, vote: null, rollData: null, rolls: 0,
   });
   MP.t0 = MP.turn;
   ME = mpCol(opts.me);
@@ -103,12 +118,14 @@ function mpStartFrom(msg, opts) {
   MP.paused = !!msg.paused;
   MP.pausedBy = MP.paused ? (msg.pausedBy ?? -1) : -1;
   MP.snapTurn = msg.turn; MP.snaps = 1;
+  MP.epoch = msg.e | 0;
+  MP.vote = msg.vote ? { ...msg.vote, yes: msg.vote.yes.slice(), at: MP.clock } : null;
   MP.packets = new Map(msg.packets.map(([T, list]) => [T, new Map(list)]));
   MP.sentTo = MP.last[MP.me]; // (the server ran turn - 1 with my packets: everything after the last that reached it goes out from here)
   mpSetAI(MP.paused && MP.begun >= 0 ? MP.begun : MP.turn);
 }
 
-function mpStop() { MP.on = false; MP.send = null; MP.q = []; MP.cbs.clear(); MPJ.on = false; MPJ.held = []; }
+function mpStop() { MP.on = false; MP.send = null; MP.q = []; MP.cbs.clear(); MPJ.on = false; MPJ.held = []; MP.vote = null; MP.rollData = null; }
 
 /**
  * A device with no game joining one under way (a reloaded page): it asks for the game (want), holds on to the relay's
@@ -194,6 +211,7 @@ function mpReceive(msg) {
   switch (msg.t) {
     case 'turn': {
       const p = msg.p, T = msg.turn;
+      if ((msg.e | 0) !== MP.epoch) return; // (sent before a rollback: that game is gone)
       if (!MP.humans.includes(p) || mpAI(p, T)) return; // (too late: run by the computer then)
       if (!MP.packets.has(T)) MP.packets.set(T, new Map());
       const m = MP.packets.get(T);
@@ -212,6 +230,7 @@ function mpReceive(msg) {
       return;
     }
     case 'drop':
+      if (msg.e !== undefined && msg.e !== MP.epoch) return; // (a stall from before a rollback)
       mpDrop(msg.p);
       return;
     case 'rejoin': {
@@ -244,6 +263,7 @@ function mpReceive(msg) {
     }
     case 'snap': {
       if (msg.full && msg.paused) return; // A paused join snapshot is for a freshly loaded page only.
+      if ((msg.e | 0) !== MP.epoch) return; // (made before a rollback)
       if (msg.from === MP.me || (msg.to && !msg.to.includes(MP.me))) return;
       const groups = S && S.groups, bgroups = S && S.bgroups;
       // (the narrator's first nightfall is said on each device by its interface, not the simulation: the sender's game
@@ -269,8 +289,116 @@ function mpReceive(msg) {
       MP.pausedBy = msg.on ? msg.p : -1;
       if (MP.onEvent) MP.onEvent('pause', { on: MP.paused, p: msg.p });
       return;
+    case 'rq': case 'rv': case 'rx': case 'roll':
+      mpVoteIn(msg);
+      return;
     default:
   }
+}
+
+/* ------------------------------------------------------------------ host restore points: the vote and the rollback */
+
+function mpVoteEvent(kind, x) { if (MP.onVote) { try { MP.onVote(kind, MP.vote, x || {}); } catch (e) { if (typeof console !== 'undefined') console.warn('Vote hook failed:', e && e.message); } } }
+
+/**
+ * (the host) Ask everyone to go back to a restore point: `data` is the saved game (kept here, sent once they agree),
+ * `time` its game time. The people who vote are the others still playing (not the computer's colonies, not anyone
+ * whose colony is out of the game and only watching). False if this device can't ask now.
+ */
+function mpRollAsk(data, time) {
+  if (!MP.on || MPJ.on || !mpIsHost() || MP.vote || typeof data !== 'string' || !S) return false;
+  const who = mpLive().filter((q) => q !== MP.me && !mpSpectator(q));
+  const id = MP.me + '.' + Math.floor(MP.clock * 1000) + '.' + MP.rolls;
+  MP.rollData = { id, data };
+  mpSend({ t: 'rq', p: MP.me, id, who, time, ago: Math.max(0, Math.round((S.time - time) / 60)) });
+  return true;
+}
+/** Is person q only watching: their colony out of the game for good (not a fallen ally who can be retaken)? */
+function mpSpectator(q) { const P = S && S.players[mpCol(q)]; return !!(P && P.out && !P.down); }
+/** My vote on the open question. */
+function mpRollVote(yes) {
+  const v = MP.vote;
+  if (!MP.on || !v || v.ok || !v.who.includes(MP.me) || v.yes.includes(MP.me) || v.mine) return false;
+  v.mine = true;
+  mpSend({ t: 'rv', p: MP.me, id: v.id, yes: !!yes });
+  return true;
+}
+/** (the host) Call the question off (why: 'time', no answer in time; 'host', cancelled). */
+function mpRollCancel(why) {
+  const v = MP.vote;
+  if (!v || v.p !== MP.me || v.sent) return false;
+  v.sent = true;
+  mpSend({ t: 'rx', p: MP.me, id: v.id, why: why || 'host' });
+  return true;
+}
+
+function mpVoteIn(msg) {
+  const v = MP.vote;
+  if (msg.t === 'rq') {
+    // Only the host asks, one question at a time. (who: worked out on the host's device, the same list for everyone)
+    if (v || msg.p !== mpHost() || !Array.isArray(msg.who) || typeof msg.id !== 'string') return;
+    MP.vote = { id: msg.id, p: msg.p, who: msg.who.filter((q) => MP.humans.includes(q) && q !== msg.p), yes: [], time: +msg.time || 0, ago: msg.ago | 0, at: MP.clock, ok: false, sent: false };
+    mpVoteEvent('ask');
+    mpVoteDone();
+    return;
+  }
+  if (!v || msg.id !== v.id || msg.p === undefined) return;
+  if (msg.t === 'rv') {
+    if (v.ok || !v.who.includes(msg.p) || v.yes.includes(msg.p)) return;
+    if (!msg.yes) { MP.vote = null; if (v.p === MP.me) MP.rollData = null; mpVoteEvent('refused', { p: msg.p, v }); return; }
+    v.yes.push(msg.p);
+    mpVoteEvent('vote', { p: msg.p });
+    mpVoteDone();
+  } else if (msg.t === 'rx') {
+    if (msg.p !== v.p || v.ok) return;
+    MP.vote = null;
+    if (v.p === MP.me) MP.rollData = null;
+    mpVoteEvent(msg.why === 'time' ? 'timeout' : 'cancel', { v });
+  } else if (msg.t === 'roll') {
+    if (msg.p !== v.p || !v.ok || typeof msg.data !== 'string') return;
+    mpApplyRoll(msg);
+  }
+}
+/** Everyone has agreed: the host sends the game (the others wait for it: it's the relay's order that counts). */
+function mpVoteDone() {
+  const v = MP.vote;
+  if (!v || v.ok || !v.who.every((q) => v.yes.includes(q))) return;
+  v.ok = true;
+  mpVoteEvent('agreed');
+  if (v.p === MP.me && !v.sent && MP.rollData && MP.rollData.id === v.id) {
+    v.sent = true;
+    mpSend({ t: 'roll', p: MP.me, id: v.id, e: MP.epoch + 1, data: MP.rollData.data });
+    MP.rollData = null;
+  }
+}
+
+/**
+ * Go back to the host's restore point, on every device at the same place in the relay's stream: the game is replaced
+ * (as a snap replaces it), and the lockstep starts again from the restore point's turn as a new epoch, nothing carried
+ * over but who is playing and who the computer covers for. The fingerprints are compared again from its first whole
+ * second; if a device differs the host sends its game, as always.
+ */
+function mpApplyRoll(msg) {
+  const groups = S && S.groups, bgroups = S && S.bgroups;
+  const night = S && S.lore ? S.lore['n.night.' + ME] : undefined;
+  const prev = S;
+  try { deserializeGame(msg.data); } catch (e) { S = prev; MP.vote = null; mpVoteEvent('failed'); return; }
+  S.msgs = [];
+  if (night !== undefined) (S.lore || (S.lore = {}))['n.night.' + ME] = night;
+  if (groups) S.groups = groups; else delete S.groups;
+  if (bgroups) S.bgroups = bgroups; else delete S.bgroups;
+  const T = Math.ceil(S.tick / LS.TURN), ai = MP.humans.filter(mpAINow);
+  Object.assign(MP, {
+    epoch: msg.e | 0, turn: T, t0: T, begun: -1, acc: 0, stalled: 0, waitFor: [], q: [], packets: new Map(),
+    last: MP.last.map(() => -1), hashes: new Map(), ctl: new Map(), snapAt: -1, snapTo: null, snapFull: false, snapTurn: T - 1,
+    sentAt: new Map(), vote: null, rollData: null,
+  });
+  MP.cbs.clear();
+  MP.rolls++;
+  for (const p of ai) MP.ctl.set(p, [{ from: T, ai: true }]);
+  MP.sentTo = T + LS.DELAY - 1;
+  mpSetAI(T);
+  mpVoteEvent('rolled', { time: S.time, e: MP.epoch });
 }
 
 /**
@@ -318,10 +446,11 @@ function mpMissing(T) {
 }
 
 function mpSendSnapshot(turn, to, full, hash) {
-  const msg = { t: 'snap', from: MP.me, to, turn, data: serializeGame(), hash };
+  const msg = { t: 'snap', from: MP.me, to, turn, data: serializeGame(), hash, e: MP.epoch };
   if (full) Object.assign(msg, {
     full: true, humans: MP.humans, ctl: [...MP.ctl], last: MP.last, peerD: MP.peerD, seen: MP.seen,
     t0: MP.t0, begun: MP.begun, paused: MP.paused, pausedBy: MP.pausedBy,
+    vote: MP.vote ? { id: MP.vote.id, p: MP.vote.p, who: MP.vote.who, yes: MP.vote.yes, time: MP.vote.time, ago: MP.vote.ago, ok: MP.vote.ok, sent: true } : null,
     packets: [...MP.packets].filter(([k]) => k >= turn).map(([k, m]) => [k, [...m]]),
   });
   mpSend(msg);
@@ -342,6 +471,8 @@ function mpBeginTurn() {
       mpSendSnapshot(T, MP.snapTo && MP.snapTo.length ? [...new Set(MP.snapTo)] : null, MP.snapFull, hv);
       MP.snapTurn = T; MP.snapTo = null; MP.snapFull = false;
     }
+    // (the host's restore point, the game as it stands at the start of this turn: js/mprestore.js)
+    if (MP.onPoint) { try { MP.onPoint(T); } catch (e) { if (typeof console !== 'undefined') console.warn('Restore point failed:', e && e.message); } }
   }
   // My packet for turn T + my delay (and any missed on the way: after a jump forward, or when the delay grows).
   const upto = T + MP.d;
@@ -349,7 +480,7 @@ function mpBeginTurn() {
     while (MP.sentTo < upto) {
       MP.sentTo++;
       const last = MP.sentTo === upto;
-      mpSend({ t: 'turn', p: MP.me, turn: MP.sentTo, d: MP.d, o: last ? MP.q : [], h: last && h ? h : undefined });
+      mpSend({ t: 'turn', p: MP.me, turn: MP.sentTo, d: MP.d, e: MP.epoch, o: last ? MP.q : [], h: last && h ? h : undefined });
       if (last) { MP.q = []; MP.sentAt.set(upto, MP.clock); }
     }
     for (const k of MP.sentAt.keys()) if (k < T - LS.KEEP) MP.sentAt.delete(k);
@@ -411,6 +542,8 @@ function mpFrame(dt) {
   if (!MP.on) return;
   MP.clock += dt;
   // Back after being dropped (and caught up): take my colony back from the computer.
+  // (the host: a question nobody answered in time is called off)
+  if (MP.vote && MP.vote.p === MP.me && !MP.vote.ok && !MP.vote.sent && MP.clock - MP.vote.at > LS.VOTE_S) mpRollCancel('time');
   if (mpAINow(MP.me) && MP.autoRejoin !== false && !(S.players[ME] && S.players[ME].out && !S.players[ME].down) && mpBehind() <= 2 && MP.clock - (MP.rejoinT || -99) > 10) {
     MP.rejoinT = MP.clock;
     mpRejoin();
@@ -431,7 +564,7 @@ function mpFrame(dt) {
         MP.acc = Math.min(MP.acc, SIM_STEP * LS.TURN);
         const patience = LS.STALL_S + (mpIsHost() ? 0 : 6);
         if (MP.stalled > patience && MP.linkOK && !mpAINow(MP.me)) {
-          for (const p of MP.waitFor) if (p !== MP.me) mpSend({ t: 'drop', p });
+          for (const p of MP.waitFor) if (p !== MP.me) mpSend({ t: 'drop', p, e: MP.epoch });
           MP.stalled = LS.STALL_S / 2; // (and again in a while, if that didn't do it)
         }
         return;

@@ -13,6 +13,8 @@ const RELAY_DEFAULT = 'wss://terrafall-relay.tadellsworth.workers.dev';
 const NET = {
   url: '', ws: null, state: 'off', // off | connecting | lobby | game
   code: '', id: '', name: '', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false,
+  players: null,     // once started: the seat playing each place (the relay's word; a resumed game's empty places fill up)
+  place: -1, gid: '', // (a resumed game: the place this device played in it, and that game's id: js/mprestore.js)
   seq: 0,            // the latest relay message taken in
   outbox: [],        // game messages waiting for the connection to come back
   tries: 0, timer: 0, lastIn: 0, pingT: 0, ping: 0, error: '', fresh: false, startMsg: null,
@@ -66,7 +68,8 @@ function netRejoinInfo() {
 function netRemember(on) {
   try {
     if (!on) { sessionStorage.removeItem('terrafall.mp'); localStorage.removeItem('terrafall.mp'); return; }
-    const o = JSON.stringify({ code: NET.code, id: NET.id, at: Date.now() });
+    const gid = NET.startMsg && NET.startMsg.settings && NET.startMsg.settings.gid;
+    const o = JSON.stringify({ code: NET.code, id: NET.id, at: Date.now(), place: NET.me, gid: typeof gid === 'string' ? gid : '' });
     sessionStorage.setItem('terrafall.mp', o); localStorage.setItem('terrafall.mp', o);
   } catch (e) { /* storage blocked */ }
 }
@@ -79,6 +82,7 @@ function netConnect(code, opts) {
     url: relayUrl(), code: String(code || '').toUpperCase(), id: o.id || netRandomId(), name: o.name || netName() || 'Player',
     state: 'connecting', me: -1, seat: -1, host: -1, seats: [], settings: null, started: false, seq: 0, outbox: [],
     tries: 0, error: '', fresh: !!o.fresh, create: !!o.create, joined: false, startMsg: null, parts: new Map(), caps: [],
+    players: null, place: Number.isInteger(o.place) ? o.place : -1, gid: typeof o.gid === 'string' ? o.gid.slice(0, 24) : '',
   });
   if (!NET.url) { NET.state = 'off'; NET.error = 'norelay'; if (NET.onError) NET.onError('norelay'); return; }
   netOpen();
@@ -90,6 +94,7 @@ function netOpen() {
   if (NET.create && !NET.joined) q.set('create', '1'); // (only the first time: after that the room is there, or gone)
   if (NET.seq) q.set('since', String(NET.seq));
   if (NET.fresh && !NET.seq) q.set('fresh', '1');
+  if (NET.place >= 0 && NET.gid) { q.set('place', String(NET.place)); q.set('rid', NET.gid); } // (the place this device had in a game being resumed)
   let ws;
   try { ws = new WebSocket(`${NET.url}/room/${NET.code}?${q}`); } catch (e) { netRetry(); return; }
   NET.ws = ws;
@@ -169,6 +174,7 @@ function netIn(text) {
       return;
     case 'lobby':
       NET.seats = m.seats || []; NET.host = m.host; NET.settings = m.settings; NET.started = m.started;
+      if (Array.isArray(m.players)) NET.players = m.players;
       if (NET.onLobby) NET.onLobby();
       return;
     case 'error':
@@ -178,6 +184,7 @@ function netIn(text) {
       return;
     case 'start':
       NET.state = 'game'; NET.started = true; NET.startMsg = m;
+      NET.players = m.players.map((P) => (P ? P.seat : -1));
       NET.me = m.players.findIndex((p) => p && p.seat === NET.seat);
       netRemember(true);
       if (NET.onStart) NET.onStart(m);
@@ -197,8 +204,10 @@ function netIn(text) {
     ps[m.k] = m.s;
     if (ps.filter((x) => x !== undefined).length < m.n) return;
     NET.parts.delete(m.id);
-    try { m = { ...JSON.parse(ps.join('')), seq: m.seq }; } catch (e) { return; }
+    try { m = { ...JSON.parse(ps.join('')), seq: m.seq, by: m.by }; } catch (e) { return; }
   }
+  // (a restore point's question, votes and rollback: the relay says whose seat sent it, so nobody speaks for another)
+  if ((m.t === 'rq' || m.t === 'rv' || m.t === 'rx' || m.t === 'roll') && Number.isInteger(m.by) && Array.isArray(NET.players)) m.p = NET.players.indexOf(m.by);
   if (typeof mpIn === 'function') mpIn(m);
 }
 

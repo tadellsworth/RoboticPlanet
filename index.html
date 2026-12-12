@@ -55,6 +55,8 @@
       <button type="button" id="chat-mute" class="btn small ghost" aria-pressed="false" title="Mute: hide the others' chat (the Chat button counts what you miss)">Mute</button>
     </form>
   </div>
+  <!-- A vote on going back to the host's restore point (js/mprestore.js): Agree / Refuse, open for 30 s. -->
+  <div id="mp-vote" class="mp-vote" role="alertdialog" aria-labelledby="mp-vote-text" hidden><p id="mp-vote-text"></p><div class="mp-vote-row"><button type="button" id="mp-vote-yes" class="btn small primary">Agree</button><button type="button" id="mp-vote-no" class="btn small">Refuse</button><button type="button" id="mp-vote-cancel" class="btn small ghost">Call it off</button><span id="mp-vote-clock" class="mp-vote-clock"></span></div></div>
   <div id="mp-banner" class="mp-banner" role="status" aria-live="polite" hidden><span id="mp-banner-text"></span><button type="button" id="mp-banner-btn" class="btn small" hidden></button></div>
   <!-- Plan while paused (single player: planPause in js/ui.js): the game still, the pause menu shut, the map taking orders. -->
   <div id="plan-banner" class="mp-banner plan-banner" role="status" aria-live="polite" hidden><b class="plan-tag">Paused</b><span id="plan-banner-text">Plan: build, lay roads, give orders. Work starts on Resume.</span><button type="button" id="plan-menu" class="btn small ghost" title="The pause menu">Menu</button><button type="button" id="plan-resume" class="btn small primary" title="Resume (Space)">Resume</button></div>
@@ -254,6 +256,11 @@
         </div>
       </div>
       <button id="m-rejoin" class="btn big m-cont" hidden>Rejoin multiplayer game</button>
+      <!-- The host's multiplayer restore point, if the whole game dropped (js/mprestore.js): resume it in a new lobby. -->
+      <div id="m-mpresume" class="m-mpresume" hidden>
+        <button type="button" id="m-mpresume-go" class="btn big m-cont" aria-describedby="m-mpresume-sum">Resume multiplayer game from a restore point</button>
+        <p class="hint"><span id="m-mpresume-sum"></span> <button type="button" id="m-mpresume-x" class="m-docmore" title="Forget this restore point">Dismiss</button></p>
+      </div>
     </div>
     <!-- Customise: the whole new-game setup (opened by Custom Game; $('m-more').open = true works too). -->
     <div class="m-setup" id="m-more" role="region" aria-labelledby="m-setup-title" hidden>
@@ -697,6 +704,13 @@
           <button id="p-checkpoint-restore" class="btn" title="Go back to this restore point (you're asked first)">Restore</button>
         </div>
         <p class="hint" id="p-checkpoint-hint"></p></div>
+      <!-- Multiplayer: the host's restore points (js/mprestore.js). Going back needs every other player to agree. -->
+      <div class="p-save p-restore" id="p-mpr-group" role="group" aria-labelledby="p-l-mpr" hidden><span class="p-label" id="p-l-mpr">Restore point</span>
+        <div class="p-row" id="p-mpr-row" hidden>
+          <select id="p-mpr" aria-label="Restore points: how long ago, and the game time" aria-describedby="p-mpr-hint"></select>
+          <button id="p-mpr-ask" class="btn" title="Ask everyone to go back to this restore point: only if they all agree does the game go back">Ask to go back</button>
+        </div>
+        <p class="hint" id="p-mpr-hint"></p></div>
       <div class="p-row p-foot">
         <button id="p-feedback" class="btn" aria-label="Send feedback" title="Send feedback: report a bug, suggest an idea or say what you think of the balance (the game stays as it is)">Feedback</button>
         <button id="p-surrender" class="btn ghost" hidden title="Give up this game: your colony goes to the rival beating you (tap twice)">Surrender</button>
@@ -2292,6 +2306,8 @@
           <li>Everyone plays at one speed: there's no speed control and no Boosts menu, and the briefing card doesn't pause.</li>
           <li>The pause menu doesn't stop the game; <b>Pause the game for everyone</b> does, and a banner says who paused. If someone drops out, the banner says <i>Waiting for Sam (reconnecting)</i> and the computer takes over their colony after a few seconds until they're back (a line says when they've reconnected). If it's your connection, the banner says <b>Reconnecting…</b> and the game tries again by itself, then catches up.</li>
           <li><b>Leave the game</b> (tap twice) hands your colony to the computer. If you reload or lose the connection, <b>Rejoin multiplayer game</b> on the main menu gets you back in. You can rejoin during a pause. <b>Cancel</b> leaves your seat available if you want to retry.</li>
+          <li><b>Restore points</b> (the host): the host's device keeps one every game minute, the last five. In the pause menu, <b>Restore point</b> lists them (<i>3 min ago · 12:00 in game</i>): pick one and <b>Ask to go back</b>. Everyone else still playing gets a card, <i>Host wants to go back to 3 min ago</i>, with <b>Agree</b> and <b>Refuse</b>, open for 30 seconds (the host can <b>Call it off</b>). Only if every player agrees does the game go back, on every device at once; one refusal, or no answer in time, and it carries on, with a line saying why. Computer players and anyone only watching don't vote.</li>
+          <li><b>If the whole game drops</b> (the host's page crashes, the connection or the server goes), the host's main menu offers <b>Resume multiplayer game from a restore point</b>, with a line such as <i>Teams 2v2 on Crossroads, minute 47, saved 1 min ago</i> (<b>Dismiss</b> forgets it; a newer multiplayer game replaces it). It opens a lobby with the same places, under the old room code when it's free: the others join with the code or <b>Rejoin multiplayer game</b> and are seated in their own. <b>Resume game</b> starts it; the computer runs anyone's colony until they're in and caught up, someone not there yet included, and hands it back when they join. Only the host can go back or resume.</li>
           <li>If your colony falls you can stay and watch. In a team game it's down, not out, while a teammate stands: they can take your base back, and let you help command theirs meanwhile (see Fallen allies). Multiplayer games aren't saved for Continue.</li>
         </ul>
         <p><b>Co-op: one colony, two players.</b> Two of you run one colony together, each on your own device: one economy, one set of buildings and robots, one win or loss. In <b>Custom Game</b> pick Versus (against computer rivals) or Colony (just the two of you and the planet), then <b>Host a co-op game</b>: you get the lobby and a room code, and whoever joins shares your colony (in the multiplayer settings, <b>Co-op: Share my colony</b> does the same; in the lobby the host taps a player to move them into or out of their colony). Colony mode in multiplayer is always co-op, to the Goal the host picked (<b>Made ready</b> or <b>Free play</b>: the lobby's line says which). <b>Horde</b> in multiplayer is co-op too: see Horde mode.</p>
@@ -3002,6 +3018,7 @@
 <script src="js/ui.js"></script>
 <script src="js/insight.js"></script>
 <script src="js/mpui.js"></script>
+<script src="js/mprestore.js"></script>
 <script src="js/coop.js"></script>
 <script src="js/scenarios.js"></script>
 <script src="js/feedback.js"></script>

@@ -1664,6 +1664,14 @@ div.mh-card.is-soon, .mh-card.is-later { cursor: default; }
   pointer-events: auto;
 }
 #mp-banner-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* A vote on going back to the host's restore point (js/mprestore.js): a card at the top, over the pause menu. */
+.mp-vote { position: fixed; z-index: 32; left: 50%; transform: translateX(-50%); top: calc(var(--safe-t) + 72px); width: min(460px, calc(100% - 32px));
+  padding: 14px 16px; border-radius: 12px; background: rgba(20, 22, 30, 0.96); border: 1px solid var(--warn); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.mp-vote[hidden] { display: none; }
+.mp-vote p { margin: 0 0 10px; font-size: 15px; line-height: 1.4; }
+.mp-vote-row { display: flex; align-items: center; gap: 8px; }
+.mp-vote-row .btn[hidden] { display: none; }
+.mp-vote-clock { margin-left: auto; font: 600 13px/1 var(--mono, monospace); color: var(--warn); }
 .mp-banner .btn { flex: none; }
 .mp-banner.wait #mp-banner-text::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--warn); border-right-color: transparent; vertical-align: -1px; animation: mpspin 0.9s linear infinite; }
 @keyframes mpspin { to { transform: rotate(360deg); } }
@@ -3383,6 +3391,10 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 #screen-menu .m-home .m-cont + .m-saves, #screen-menu .m-home .m-saves:not([hidden]) { margin-top: 8px; }
 #screen-menu .m-home .m-saves { min-height: 44px; border-radius: 0; background: transparent; border: 1px solid rgba(180, 185, 201, 0.4); color: var(--mi); font: 600 12px/1 var(--mdisp); letter-spacing: 0.14em; text-transform: uppercase; }
 #screen-menu #m-checkpoint-row .hint { color: var(--mq); }
+#screen-menu .m-mpresume { width: min(380px, 100%); }
+#screen-menu .m-mpresume[hidden] { display: none; }
+#screen-menu .m-mpresume .m-cont { width: 100%; }
+#screen-menu .m-mpresume .hint { margin: 6px 0 0; color: var(--mq); }
 #screen-menu .m-msg { position: absolute; left: var(--gx); bottom: calc(clamp(96px, 16.5vh, 148px) + clamp(16px, 4.4vh, 40px) + 12px); max-width: 520px; margin: 0; text-align: left; color: #ffd9cc; }
 
 /* the dock: Play (coral) and the three big choices */

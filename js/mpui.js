@@ -64,7 +64,7 @@ function initMulti() {
     audioUnlock();
     const info = netRejoinInfo();
     if (info && info.code === code) { mpRejoinGame(); return; } // (a game this device was in: back into it)
-    netConnect(code, { name: n });
+    netConnect(code, { name: n, place: info ? info.place : -1, gid: info ? info.gid : '' }); // (a game resumed under a new code: our old place)
     if (NET.error !== 'norelay') mpMsg('Joining…', true);
   };
   $('mp-join').onclick = join;
@@ -108,7 +108,7 @@ function initMulti() {
     if (b.dataset.doc === 'close') UI.mpDocK = null; else UI.mpDocOpen = b.dataset.doc === 'more';
     mpDocNote();
   });
-  $('mp-start').onclick = () => { sfx('click'); if (mpReadyGate()) mpHostStart(); };
+  $('mp-start').onclick = () => { sfx('click'); if (UI.mpResume) mprHostStart(); else if (mpReadyGate()) mpHostStart(); };
   $('mp-leave').onclick = () => { sfx('click'); mpLeaveLobby(); };
   $('mp-joincancel').onclick = () => {
     sfx('click'); mpStop(); netClose();
@@ -125,7 +125,8 @@ function initMulti() {
   };
 
   NET.onError = (why) => {
-    if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name }); return; } // (that code's in use: another)
+    if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name, place: NET.place, gid: NET.gid }); return; } // (that code's in use: another)
+    if (UI.mpResume && why !== 'taken') UI.mpResume = null; // (a resumed game's lobby that couldn't be made)
     if (MPJ.on || UI.mpRejoining) {
       UI.mpRejoining = false; mpStop();
       if (why === 'none' || why === 'started') netRemember(false);
@@ -170,6 +171,7 @@ function syncRejoin() {
   if (!b) return;
   b.hidden = !info || MP.on || !relayUrl();
   if (info) b.textContent = `Rejoin multiplayer game ${info.code}`;
+  if (typeof mprSyncMenu === 'function') mprSyncMenu(); // (the host's Resume from a restore point: js/mprestore.js)
 }
 
 /** Back into the game this device was in (the page reloaded): the relay seats us again, and the game comes from the others. */
@@ -180,7 +182,7 @@ function mpRejoinGame() {
   openMulti();
   mpView('joining');
   $('mp-joinmsg').textContent = `Joining game ${info.code}: getting it from the other players…`;
-  netConnect(info.code, { id: info.id, fresh: true, name: netName() });
+  netConnect(info.code, { id: info.id, fresh: true, name: netName(), place: info.place, gid: info.gid }); // (place, gid: a resumed game seats us in our own)
 }
 
 /* ------------------------------------------------------------------ the lobby */
@@ -329,6 +331,7 @@ function mpRoom(st) { return st && st.shapeRnd ? 4 : maxPlayers(st ? st.shape : 
 function renderLobby() {
   if ($('mp-lobby').hidden && !$('screen-mp').hidden) mpView('lobby');
   const host = NET.seat === NET.host, st = NET.settings;
+  if ((host && UI.mpResume) || (st && st.resume)) { mprRenderLobby(host && !!UI.mpResume, st); return; } // (a game resumed from a restore point: js/mprestore.js)
   $('mp-roomcode').textContent = NET.code;
   const people = NET.seats.filter((s) => s.on);
   // Co-op: the people sharing the host's colony take no colony of their own (Colony mode: one colony, no rivals).
@@ -575,10 +578,12 @@ function mpHostStart() {
   // Each colony's colour (the picks in the lobby: js/polish3.js), by place, so every device dresses them alike.
   const cols = settings.teams ? 4 : settings.cols || Math.max(settings.players, own.length);
   settings.look = mpLook(slots || own.map((s) => s.seat), cols);
+  settings.gid = netRandomId(); // (the game's id: the host's restore point and the others' places, if it's ever resumed: js/mprestore.js)
   netLobbySend({ t: 'start', settings, slots });
 }
 
 function mpLeaveLobby() {
+  UI.mpResume = null;
   if (NET.state === 'lobby') netLobbySend({ t: 'leave' });
   netClose();
   mpView('connect');
@@ -625,6 +630,8 @@ function mpOnStart(m) {
     mpMsg('The multiplayer server needs an update for this co-op game (four colonies and a partner): try it with fewer colonies.');
     return;
   }
+  if (s && s.resume) { if (mprOnStart(m)) return; } // (a game resumed from the host's restore point: js/mprestore.js)
+  mprNewGame(s);
   // The places people play: the colonies, then (co-op) the people sharing the host's colony.
   const people = m.players.map((P, k) => (P ? k : -1)).filter((k) => k >= 0);
   const humans = coop ? people.filter((k) => k < s.cols) : people;

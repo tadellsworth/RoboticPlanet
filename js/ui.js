@@ -115,6 +115,7 @@ function initUI() {
   checkMenuSettings();
   initMenu();
   initMulti();
+  initMpRestore(); // (multiplayer restore points: js/mprestore.js)
   $('m-continue').onclick = () => { audioUnlock(); continueNewest(); }; // (the newest of the autosave and the save slots: js/qol.js)
   $('m-import').onclick = () => { audioUnlock(); $('m-import-msg').hidden = true; $('m-import-file').value = ''; $('m-import-file').click(); };
   $('m-import-file').onchange = () => { const f = $('m-import-file').files && $('m-import-file').files[0]; if (f) importSaveFile(f); };
@@ -2363,6 +2364,7 @@ function checkpointLabel(e, now) {
 }
 
 async function showCheckpoints(prefix = 'p') {
+  if (prefix === 'p' && typeof mprSyncPause === 'function') mprSyncPause(); // (multiplayer: the host's Restore point, js/mprestore.js)
   const game = S, row = $(prefix + '-checkpoint-row'), select = $(prefix + '-checkpoint');
   const fromMenu = prefix === 'm';
   const run = fromMenu ? null : game?.checkpointRun;
@@ -12542,6 +12544,7 @@ function uiTick(dt) {
   briefingTick();
   netTick();
   mpBannerTick();
+  if (typeof mprTick === 'function') mprTick(); // (a vote on going back to a restore point: js/mprestore.js)
   syncPlanBanner(); // (plan while paused: its banner over the map)
   if (typeof coopTick === 'function') coopTick(); // (co-op: my cursor to my partner, js/coop.js)
   allyTick(); // (the bar's Ally button, the Ally panel: js/ally.js)

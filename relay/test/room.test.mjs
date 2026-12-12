@@ -20,7 +20,7 @@ const room = new Room({}, {});
 const A = connect(room, { id: 'a', name: 'Tad', create: '1' });
 const B = connect(room, { id: 'b', name: 'Sam' });
 const C = connect(room, { id: 'c', name: 'Kim' });
-assert.deepEqual(A.last('hello').caps, ['chat', 'prefs'], 'hello lists what this relay does');
+assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume'], 'hello lists what this relay does');
 
 // Ready and colour: kept per seat, in the lobby's seats.
 B.say({ t: 'prefs', ready: true, color: 2 });
@@ -61,4 +61,38 @@ assert.equal(B.all('cur').length, 1); assert.equal(C.all('cur').length, 1); asse
 // Game messages are still numbered and logged.
 A.say({ t: 'turn', turn: 1, o: [] });
 assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
+
+// A game resumed from the host's restore point: the lobby shows the place and game each device had; the start keeps an
+// open place for someone not here yet, leaves out a person it doesn't seat, and the open place's own person takes it
+// once the game is under way (anyone else is still refused).
+{
+  const r = new Room({}, {});
+  const H = connect(r, { id: 'h', name: 'Tad', create: '1', place: '2', rid: 'g1' });
+  const X = connect(r, { id: 'x', name: 'Bo', place: '0', rid: 'g1' });
+  const Y = connect(r, { id: 'y', name: 'Zed' });
+  assert.deepEqual(H.last('lobby').seats.map((s) => s.place), [2, 0, undefined], 'each seat\'s place from the resumed game');
+  H.say({ t: 'start', settings: { mode: 'versus', resume: { gid: 'g1' } }, slots: [1, -1, 0, -1], open: [{ place: 3, name: 'Kim' }] });
+  assert.deepEqual(r.players, [1, -1, 0, -1], 'the host\'s seating, one person left out');
+  assert.equal(r.seats[2], null, 'the person not seated is let go');
+  assert.equal(connect(r, { id: 'q', name: 'Nobody', place: '1', rid: 'g1' }).last('error').why, 'started', 'a computer\'s place is not open');
+  const K = connect(r, { id: 'k', name: 'Kim2', place: '3', rid: 'g1', fresh: '1' });
+  assert.equal(K.last('hello').started, true);
+  const seat = K.last('hello').seat;
+  assert.equal(r.players[3], seat, 'the open place is theirs');
+  assert.deepEqual(K.last('start').players[3], { seat, name: 'Kim2' });
+  assert.deepEqual(H.last('lobby').players, [1, -1, 0, seat], 'everyone hears who plays each place');
+  assert.equal(connect(r, { id: 'k2', name: 'Kim', place: '3', rid: 'g1' }).last('error').why, 'started', 'taken: no longer open');
+  K.say({ t: 'rv', id: 'a', yes: true });
+  assert.equal(H.last('rv').by, seat, 'their messages carry their seat');
+  // (by name, for a device that lost its place: and a start that seats nobody here but some other seat is refused)
+  const r2 = new Room({}, {});
+  const H2 = connect(r2, { id: 'h', name: 'Tad', create: '1' });
+  connect(r2, { id: 'b', name: 'Bo' });
+  H2.say({ t: 'start', settings: { resume: { gid: 'g2' } }, slots: [-1, 1], open: [] });
+  assert.equal(r2.started, false, 'the host must be seated');
+  H2.say({ t: 'start', settings: { resume: { gid: 'g2' } }, slots: [0, -1], open: [{ place: 1, name: 'Ann' }] });
+  assert.equal(r2.started, true);
+  const A2 = connect(r2, { id: 'a', name: 'Ann' });
+  assert.equal(r2.players[1], A2.last('hello').seat, 'taken by the name that played it');
+}
 console.log('room tests: all passed');

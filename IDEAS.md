@@ -67,7 +67,7 @@ One line each; the section named holds the detail.
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
-- Multiplayer Rematch, team surrender, a host's restore points (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
+- Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
 - Multiplayer Contingency: 2 to 4 people on one globe, allies or rivals (the owner, Dec 12: later) (*Contingency*).
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
