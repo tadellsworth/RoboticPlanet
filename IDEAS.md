@@ -63,7 +63,7 @@ One line each; the section named holds the detail.
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: Ring eclipse, Carrier drop, Flood season (*More planetary events*; Bloom tide built Dec 12 2026).
-- Challenge modifiers: no bridges, no defences; a map editor; truce and tribute (*Suggestions from the November review*).
+- Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
@@ -1453,7 +1453,26 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
 - **More challenge modifiers:** no roads over water (no bridges: route planning, the Paths tool and the rival's
   bridging all need to know) and no defences for every colony (the rival's defence planning would have to skip them).
 - **Truce and tribute in free-for-all:** pay a rival (say 20 Alloy) to leave you alone, or to hit the leader, for five
-  minutes. It also gives stalled three- and four-player games a way to end.
+  minutes. It also gives stalled three- and four-player games a way to end. **Drafted Dec 12 2026, put on hold by the
+  owner ("not for now"):**
+  - *Where:* free-for-all Versus with 3-4 colonies (no teams), AI rivals and people alike; not 1v1 or Teams.
+  - *Diplomacy panel* (top bar, Shift+P): a row a colony (callsign, colour, a rough army/economy bar, its stance to you).
+    **Truce:** you pay, 5 minutes of no fire either way (robots, guns, bombers, Missiles) and no entering each other's
+    land. **Tribute:** pay a rival to send its army at the leader (top score on Statistics) for 5 minutes; not if you
+    lead. Price 20 Alloy (or the same worth in what you hold most), doubling for each deal with that rival within 15 min.
+  - *AI rivals:* accept a truce unless clearly winning against you (1.5x your army near your border); accept tribute unless
+    the leader is far stronger; may counter ("Make it 30 Alloy"); reply in their voice like the Ally panel. A rival losing
+    to another may offer you a truce; a strong one may demand tribute ("Pay 25 Alloy or we march"). Normal rules, no bonuses.
+  - *People:* an offer card with Accept / Decline for 30 s, through the order system (lockstep).
+  - *Breaking a truce:* your robots won't fire during one; Break truce ends it after a 10 s warning, no refund, and every
+    rival distrusts you for the game (no deals for 10 min, more demands).
+  - *Ending stalled games:* after 60 min a colony under a quarter of the leader's strength may Yield (goods handed over,
+    a loss; AI rivals yield when hopeless); every colony in truce with every other for 5 min after 60 min ends the game
+    as a shared draw, "The Accord holds".
+  - *Lore:* a revived Accord clause ("Accord arbitration requested. Terms logged."); holding an Uplink makes truces 25%
+    cheaper (the Uplinks carried Accord arbitration).
+  - *Also:* a Diplomacy setting (on in free-for-all), a bench for free-for-all endings, How to play, README, guide, a
+    mission step. Open calls for the owner: rivals demanding tribute; Yield and the shared draw; Uplinks cheaper.
 - **Veteran warbots:** a warbot that survives fights earns a pip (a little more armor or accuracy), so pulling a hurt
   one back for repairs matters.
 - **Map editor:** paint terrain and cliffs, place deposits and starts, and share the planet as a short code (maps
