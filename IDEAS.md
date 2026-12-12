@@ -1415,7 +1415,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **The Spine (BUILT Dec 11 2026: `spineShape` in js/world.js, README's The Spine):** a mountain range down the middle with three crossings of different character: a wide, easy pass, a
     narrow high pass that can be walled off, and a tunnel through the rock (the game's tunnels). The far side is
     richer. Clean chokepoint warfare, each crossing suiting a different plan; the easiest of these to build. (As
-    built, the half turn pairs the flank crossings: each colony's high pass tops out where the rival's bore comes up.)
+    built, the half turn pairs the flank crossings: each colony's high pass tops out where the rival's bore comes up. Dec 12: the rival walls its own neck and bore
+    portal, `aiSpineWalls`.)
   - **Isthmus:** two landmasses joined by a narrow neck, sea on both sides. Land armies fight over a tiny bridge while
     ships, Ferries and Airships go round it, so every kind of unit has a job.
   - **The Thaw** (polar; the most ambitious): a frozen sea that melts as the game goes on, so crossing routes open and

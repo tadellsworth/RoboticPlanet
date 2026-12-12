@@ -3587,14 +3587,15 @@ function aiViaductSpot(p, home, E, onto) {
  * inside our border, wall it off, with a Gate where our own bots still get through it to the middle of the map (see
  * aiWallGate: an existing Gate, our road through it, or the middle tile), and put back any piece the enemy breaks.
  * A mouth no Gate would keep open is left alone: a Wall on the one tile that leads on, and the Gate on a spur beside
- * it, shut the colony's own warbots in.
+ * it, shut the colony's own warbots in. On The Spine, its flank crossings instead (aiSpineWalls).
  * Cement for the colony comes first.
  */
 function aiWalls(p) {
-  const cp = chokePass();
+  const cp = chokePass() || spineFlanks();
   if (!cp || !warOn() || (S.difficulty === 'easy' && !aiStyle(p).walls) || S.time < 240) return;
   const P = S.players[p], L = getE(P.lander);
   if (!L) return;
+  if (cp.open) { aiSpineWalls(p, cp); return; }
   const bottom = L.y > S.H / 2;
   // Each channel's mouth on our side of the crags, once it's inside our border.
   const mouths = cp.mouths.map((m) => m.filter((t) => (((t / S.W) | 0) > S.H / 2) === bottom && S.terrain[t] === T_GROUND)).filter((m) => m.length);
@@ -3620,6 +3621,45 @@ function aiWalls(p) {
       const i = t % S.W, j = (t / S.W) | 0;
       if (canPlace(p, kind, i, j).ok) placeSite(p, kind, i, j);
     }
+  }
+}
+
+/**
+ * The Spine (spineShape): its two flank crossings on each side, the ways a raid comes round the range: the inner tile
+ * of each high pass's one-tile neck, and each bore's portal (no Wall goes inside the tunnel). Each is one tile, and
+ * the tunnel beyond it is the bore in its column (a high pass tops out at the rival's bore). The wide pass is not one:
+ * it is held with the usual defences. { open: true, mouths: [tile, ...] } (both sides), or null off The Spine.
+ */
+function spineFlanks() {
+  const sp = S.spine;
+  if (!sp || !sp.neck || !sp.bore || !sp.mouths || !sp.mouths[2] || !sp.mouths[2].length) return null;
+  const N = S.W * S.H, neck = sp.neck.find((t) => ((t / S.W) | 0) === Math.floor(S.H / 2) + 1), portal = sp.mouths[2][0];
+  if (neck == null) return null;
+  return { open: true, mouths: [neck, N - 1 - neck, portal, N - 1 - portal] };
+}
+
+/** How long (s) after our army was last in a flank crossing's tunnel its mouth keeps a Gate, not a Wall (aiSpineWalls). */
+const AI_SPINE_GATE = 180;
+
+/**
+ * The Spine (aiWalls, Normal and Hard): player p shuts its own side's flank crossings (spineFlanks) with a Wall on
+ * the mouth tile, out on no-one's land too (a Wall goes anywhere our bots can walk). A crossing our own army goes
+ * through to attack (warbots of ours in its tunnel in the last AI_SPINE_GATE s) gets a Gate instead: a Wall of ours
+ * there comes down, and the Gate goes up once the Alloy is in storage. A piece the enemy breaks is put back.
+ * Cement for the colony comes first.
+ */
+function aiSpineWalls(p, cp) {
+  const P = S.players[p], W = S.W, half = S.H / 2, use = P.spineUse || (P.spineUse = {});
+  const L = getE(P.lander), bottom = L.y > half;
+  for (const t of cp.mouths) {
+    if ((((t / W) | 0) > half) !== bottom || (S.owner[t] >= 0 && S.owner[t] !== p)) continue;
+    const i = t % W, j = (t / W) | 0;
+    if (S.bots.some((u) => !u.dead && u.owner === p && isArmy(u) && Math.floor(u.x) === i && S.spine.bore.includes(tIdx(i, Math.floor(u.y))))) use[t] = S.time;
+    const gate = use[t] !== undefined && S.time - use[t] < AI_SPINE_GATE, b = S.bAt[t] ? getE(S.bAt[t]) : null;
+    if (b) { if (gate && b.owner === p && b.type === 'wall' && b.built) demolish(b); continue; }
+    const kind = gate || S.road[t] || S.plan[t] || (S.rail && S.rail[t]) ? 'gate' : 'wall'; // (across a road or track: a Gate, as a wall line gets)
+    if (spendable(p).cement < BDEFS[kind].cost.cement + 10) return;
+    if (canPlace(p, kind, i, j).ok) placeSite(p, kind, i, j);
   }
 }
 

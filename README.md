@@ -429,7 +429,11 @@ stepping a level a tile). Rich fields lie in the foothills between the mouths: O
 the bore; they, the basin and the shelf hold half as much again (`spine.rich`). A Nuclear race puts Uranium in the
 basin and at the high pass's foot. No Trade Post lands within 5 tiles of a flank crossing (`S.spine.flank`), where it
 would block a mouth or crowd the neck with the deposits it moves off its ground. `S.spine` (`bore`, `neck`, `mouths`,
-`flank`: tiles) is saved and checked by checkSave.
+`flank`: tiles) is saved and checked by checkSave. The rival (Normal and Hard, a Warden on Easy too) shuts its own
+side's flank crossings from 4 minutes in (`aiSpineWalls`, from `aiWalls`): a Wall on the inner tile of its high
+pass's neck and one on its bore's portal (no Wall goes inside the tunnel), out on no-one's land too. A crossing its own
+warbots were in the tunnel of in the last 3 minutes (`AI_SPINE_GATE`) gets a Gate instead, its Wall coming down; a
+road or track there gets a Gate too. The wide pass it holds with its usual defences.
 
 **Passenger Town** (`SHAPE_PRESETS` `city`, under Divided, two to four players; LORE.md's empty town in Greenreach) is
 a flat map with the Pathfinder's town filling the middle. `townSetup` (js/world.js) lays a grid of blocks
@@ -4355,7 +4359,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   through, or the middle tile and outwards. The middle tile (or the road) could be a spur beside the one tile that
   leads on, and the Wall there shut the colony's own warbots in. A mouth no Gate keeps open is left unwalled, and a
   Wall of its own that shuts one (an older save) comes down; mouths with every piece up are looked at again every 30 s
-  (`P.gateChk`).
+  (`P.gateChk`). On The Spine it walls its two flank crossings instead (`aiSpineWalls`: see The Spine).
 - **Garrisons and posts** (yours, `usesPosts`; the AI spreads its own to the front as before): every warbot belongs
   somewhere. `u.post` is the Outpost or Bunker it was stationed at; with none it belongs to the Command Base. All your
   warbots stay at the Command Base until you station some: tap an Outpost and **Station here** (how many; from the
