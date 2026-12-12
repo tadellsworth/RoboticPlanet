@@ -1595,6 +1595,29 @@ fights; no deposits on a post's ground (the owner, Nov 2026). Still open:
   repairing and garrisoning near the front); a bigger set before either call. Results: the session scratchpad
   `tradefix/` (`par`, `main`, `nophR`, `noterm`, `calm0`, `v1`). Bench toggles shipped: `BENCH_POSTHOLD=off|rival|turtler`
   (no band for the post), `BENCH_NOTERM=1` (the rival builds no Terminal).
+  *Teaching the rival to fight the line and the forward base without the strip (Dec 12 2026; not shipped):* main
+  (d1c71684) on the 36 games is **11/23/2, 12** (the same games as f21fda2c; jitters 2 and 3 on the same 36: 14/12/10,
+  19, so one 36 set swings by 7). Where its army dies (TERRAFALL_BENCH_DEATHS, patched locally to log where each task was headed):
+  the f:repair losses are hurt warbots walking home 60 to 117 tiles from deep in the turtler's land after a march or
+  storm (AI_MEND's retreat at half health), not losses by the Repair Station; the f:garrison ones are bands called home
+  and new warbots walking into the turtler's push. Its marches before 15 minutes are the worst trade (about 90 sent, 50
+  lost, 20 killed in the 12 games): storms of the turtler's Command Base across Long haul priced by what stands within
+  16 tiles of it while the turtler's whole army stood at its line on the way, and marches past the line round a flank
+  (the way's price counted foe warbots within 6 tiles of it only). It never marched on the fortress's forward base. Each
+  tried on the 36 (local branches `exp-*`, runs in the session scratchpad `tradefix/`, `pair.js`/`sub.js` for tables):
+  A, a rival's warbot pulls out for repairs only with its Repair Station within 30 tiles (`P.retreatFar`), else fights
+  on: **11/16/9, 15.5** (sealed+fortress 6.5 of 12); f:repair deaths 268 to 65, but they die on the march instead.
+  A plus E (the way's price counts foe warbots within 12 tiles) plus F (a storm or march on the Command Base counts the
+  foe's whole armed army, `aiStormWhole`): **11/15/10, 16** (7 of 12). E+F without A: 8/14/7 over 29, worse.
+  E+F' (F for any target within 20 tiles of the foe's Command Base): **10/16/10, 15**. F'+G (G: an enemy gun or fort,
+  built or a site, 0.3 or more of the way out from its own base is a march target and preferred, `aiForward`): **10/15/10
+  over 35, 15**. Mortar Pits when outnumbered 1.4 to 1 (B) almost never fired: the first six games matched main. So
+  every one turns losses into draws (the turtler's push comes later or holds off) and none adds a win: the rival's
+  early storms are also where its quick wins come from (Long haul 3 and 7 at 11 minutes, sealed 11 at 12), and late it
+  stalls at the bot limit (MAX_BOTS 90) with 50 to 58 civilians and an army of about 31 against 39 to 50, its Foundry
+  waiting on the limit or a Worker for a third of its looks. Open: what breaks a sealed line or a forward base once the
+  rival stops feeding it (a leaner late economy at the cap, a Bulwark-led storm of the line's guns), and whether a 72-game
+  set is the least that can tell a change of 2 from noise.
 - **The rivals' escort:** two warbots, as for a person; the plan's "an Outpost on the way" isn't built.
 - **Ports and ships:** a Port-side Terminal (Container Ship convoys) would suit the island maps.
 
