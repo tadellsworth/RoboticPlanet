@@ -15,7 +15,8 @@
  * sea washes the shore and lava bubbles. Away from the streets the land itself is
  * heard (see natureBeds and biomeCall): each biome's rustle, hiss, drone or shimmer and its calls, surf and lapping
  * water, a volcano's rumble, the weather (rain and thunder, storms, embers), and near a nest or a tunnel exit (and at
- * night over their tunnels), the Murmur in the ground; and at night (nightSounds) a cricket chorus, owls, night birds,
+ * night over their tunnels), the Murmur in the ground, and the Murmur themselves, each form with a voice of its own
+ * (MURMUR_VOICES, murmurVoices); and at night (nightSounds) a cricket chorus, owls, night birds,
  * peepers and frogs, the leaves stirring and the dry wind.
  *
  * Music: a generative synthwave score that follows the game. A slow theme on the menu, a calm
@@ -1569,6 +1570,7 @@ function audioTick(dt) {
         if (b.dead || !b.built || !b.gOn || !BDEFS[b.type].gup || b.gJam || !b.gPow) continue;
         const m = bCentre(b);
         sfx('guppulse', m.x, m.y);
+        murmurAnswer(m.x, m.y); // (very rarely, a pack on screen near it falls into its rhythm)
         if (S.wildlife && GUP.hold - (b.gT || 0) <= GUP.echo) setTimeout(() => sfx('gupecho', m.x, m.y + 2), 700);
         break;
       }
@@ -1577,6 +1579,9 @@ function audioTick(dt) {
     if (cb && WORLD.cityT <= 0) { WORLD.cityT = 50 + Math.random() * 20; sfx('cityclock', cb.x, cb.y); }
     WORLD.bt = 0.25;
   }
+  // The Murmur's own voices, from what they're doing on screen (see murmurVoices).
+  if (inGame) murmurVoices(dt, !UI.paused && S.winner < 0);
+  else if (MV.hum) mvQuiet();
   if (!inGame || UI.paused || S.winner >= 0 || WORLD.t > 0) return;
   WORLD.t = 0.3;
   if (!sfxReady()) return;
@@ -2116,6 +2121,464 @@ function groundMurmur(v) {
     o.connect(og).connect(g); o.start(t0 + d); o.stop(t0 + d + 3.1);
   }
   _noise(3, 0.025, { freq: 180, to: 70, attack: 0.9, dest: g });
+}
+
+/* ------------------------------------------------------------------ the Murmur's voices */
+
+/*
+ * Each form of the Murmur has a voice of its own: burrowing animals, not insects or machines. Breath, throat and ground,
+ * low and muffled as if heard through earth; never a human sound, never a film monster's screech (LORE.md: glimpsed,
+ * not seen). The voices are MURMUR_VOICES (each plays into a node and returns how long it lasts); murmurVoices, from
+ * audioTick, watches the creatures and plays them:
+ *
+ *   Scuttler  a fast clicking chitter and claws scrabbling on stone while they run; a pack layers into a rattling swarm,
+ *             thicker the more of them are on screen; a snap at each bite. Very rarely, by a Great Uplink transmitting
+ *             on screen, the pack's chitter falls into the rhythm of its pulse for a few beats (they answer: murmurAnswer).
+ *   Brute     a deep chest grunt and huffing breath at each smash, with a heavy thud when it's a building it hits; a low
+ *             growl as it charges.
+ *   Leech     a wet suck as it latches on; while it feeds, a hum that climbs as it drinks (the lights dimming round it);
+ *             a crackle when it lets go. Dead, it falls silent.
+ *   Spitter   a throat clack and a wet spit, a hiss where the slurry lands; a fizz from a gun it shorts out.
+ *   Sapper    a grinding dig going down; muffled scraping as it tunnels, panned only to the side it's on (the way, not the
+ *             spot); earth bursting as it comes up.
+ *   Harrow    its own sounds (sfx 'harrow', 'harrowslam', 'harrowdown'), and a long, slow breath from just off screen
+ *             before it comes into view.
+ *   A death   a sigh and a drag, never a scream.
+ *
+ * Heard only with them on screen or just past its edge (mvWhere: further out, quieter and darker), on the Effects
+ * volume, at most MV_MAX at once (mvTake), none on a silent biome (Argos: murmurGround) and none in the lull before a
+ * surge (murmurLull: the ground goes dead silent). It all only looks at the game, never changes it: nothing here
+ * touches the simulation, so a multiplayer game stays in step.
+ */
+const MV_MAX = 4;
+const MV = { of: null, t: 0, seen: new Map(), ends: [], hum: null, humK: 0, swarmAt: 0, answer: 0, answerUntil: 0, breathT: 0, last: {}, pack: [], live: false, count: {}, tried: {} };
+/** How rarely a pack falls into an Uplink's rhythm: the chance at each pulse, with Scuttlers near it on screen. */
+const MV_ANSWER = 0.04;
+
+/** A lowpass into D: the earth over them. */
+function mvEarth(D, f, q) { const lp = AUDIO.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; lp.Q.value = q || 0.5; lp.connect(D); return lp; }
+
+/** A voice whose level follows an envelope: [[seconds from now, level], ...] (exponential between, from silence). */
+function mvEnv(g, t0, pts) {
+  g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, t0);
+  for (const [t, v] of pts) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t0 + t);
+}
+
+/** Noise through a filter, its level wobbled by an oscillator (a rattle in the throat, grinding, scraping). */
+function mvRough(D, o) {
+  const ac = AUDIO.ctx, t0 = ac.currentTime + (o.delay || 0), dur = o.dur;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), am = ac.createGain(), env = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  src.buffer = AUDIO.noise; src.loop = true;
+  f.type = o.type || 'lowpass'; f.Q.value = o.q || 0.8;
+  f.frequency.setValueAtTime(o.freq, t0); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+  lfo.type = o.wave || 'sine'; lfo.frequency.setValueAtTime(o.rate, t0); if (o.rateTo) lfo.frequency.linearRampToValueAtTime(o.rateTo, t0 + dur);
+  am.gain.value = 1 - (o.depth ?? 0.6); lg.gain.value = o.depth ?? 0.6;
+  lfo.connect(lg).connect(am.gain);
+  mvEnv(env, t0, o.env || [[o.attack || 0.05, o.vol], [dur, 0.0001]]);
+  src.connect(f).connect(am).connect(env).connect(D);
+  src.start(t0, Math.random() * 1.5); lfo.start(t0); src.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+
+/** A low throat: a buzzing sawtooth (and a sub under it) through a chest's resonance, its pitch falling. */
+function mvThroat(D, o) {
+  const ac = AUDIO.ctx, t0 = ac.currentTime + (o.delay || 0), dur = o.dur;
+  const a = ac.createOscillator(), s = ac.createOscillator(), bp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), env = ac.createGain(), sg = ac.createGain();
+  a.type = 'sawtooth'; a.frequency.setValueAtTime(o.f, t0); a.frequency.exponentialRampToValueAtTime(o.to || o.f * 0.75, t0 + dur);
+  s.type = 'sine'; s.frequency.setValueAtTime(o.f / 2, t0); s.frequency.exponentialRampToValueAtTime((o.to || o.f * 0.75) / 2, t0 + dur);
+  bp.type = 'bandpass'; bp.frequency.value = o.chest || 240; bp.Q.value = 1.3;
+  lfo.frequency.value = o.rattle || 24; lg.gain.value = 0.45; am.gain.value = 0.55; // (a rattle in it: an animal's, not a voice)
+  lfo.connect(lg).connect(am.gain);
+  sg.gain.value = o.sub ?? 0.8;
+  mvEnv(env, t0, o.env || [[o.attack || 0.03, o.vol], [dur * 0.5, o.vol * 0.6], [dur, 0.0001]]);
+  a.connect(bp).connect(am); s.connect(sg).connect(am); am.connect(env).connect(D);
+  a.start(t0); s.start(t0); lfo.start(t0); a.stop(t0 + dur + 0.05); s.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+
+/** Clods and grit: short low bursts (earth thrown up, falling back). */
+function mvClods(D, n, from, span, lo, hi, amp) {
+  const L = [];
+  for (let i = 0; i < n; i++) L.push({ at: from + Math.pow(Math.random(), 1.4) * span, len: 0.02 + Math.random() * 0.06, amp: amp * (0.5 + Math.random() * 0.5), f: lo + Math.random() * (hi - lo) });
+  grains(D, L, 'lowpass', 1.2);
+}
+
+const MURMUR_VOICES = {
+  /**
+   * Scuttlers running: fast runs of clicks (a chitter) and claws on stone, for o.dur s; o.n of them (a pack: thicker,
+   * with a rattling churr under it from 4). o.at: the times of the chitters instead (in an Uplink's rhythm: o.tight,
+   * evenly, all at one pitch).
+   */
+  scuttler(D, o = {}) {
+    const n = Math.max(1, o.n || 1), dur = o.dur || 0.45, E = mvEarth(D, 3400), rnd = Math.random, clicks = [], claws = [];
+    const runs = o.at ? o.at.slice() : [];
+    if (!o.at) { const rate = Math.min(16, 1.5 + 1.2 * n); for (let t = rnd() * 0.12; t < dur; t += (0.4 + rnd() * 1.2) / rate) runs.push(t); }
+    const f0 = 1900 + rnd() * 900;
+    for (const t0 of runs) {
+      const k = o.tight ? 6 : 3 + Math.floor(rnd() * 5), gap = o.tight ? 0.028 : 0.02 + rnd() * 0.016, f = o.tight ? f0 : 1800 + rnd() * 1600;
+      for (let i = 0; i < k; i++) clicks.push({ at: t0 + i * gap * (o.tight ? 1 : 1 + 0.25 * rnd()), len: 0.006 + rnd() * 0.005, amp: (0.26 + 0.12 * rnd()) * (1 - i / (k + 3)), f: f * (1 - 0.025 * i) });
+    }
+    if (!o.tight) { const cr = Math.min(70, 8 + 5 * n); for (let t = rnd() * 0.05; t < dur; t += (0.3 + rnd() * 1.4) / cr) claws.push({ at: t, len: 0.006 + rnd() * 0.012, amp: 0.06 + 0.07 * rnd(), f: 650 + rnd() * 1400 }); }
+    grains(E, clicks, 'bandpass', 7);
+    grains(E, claws, 'bandpass', 2.2);
+    if (n >= 4 && !o.tight) mvRough(E, { dur: dur + 0.1, type: 'bandpass', freq: 1100 + rnd() * 300, q: 1.1, rate: 26 + rnd() * 10, wave: 'square', depth: 0.8, vol: 0.05 * Math.min(1.6, 0.35 + (n - 3) / 8), attack: 0.08 });
+    if (n >= 3 && !o.tight) for (let i = 0; i < Math.min(3, n / 3); i++) _noise(0.09, 0.03, { type: 'bandpass', freq: 500 + rnd() * 300, q: 1.5, attack: 0.02, delay: rnd() * dur, dest: E }); // (panting)
+    return dur + 0.1;
+  },
+  /** A Scuttler's bite: a snap of the jaws and a short catch in the throat. */
+  bite(D) {
+    const E = mvEarth(D, 3000);
+    grains(E, [{ at: 0, len: 0.006, amp: 0.35, f: 2300 }, { at: 0.035, len: 0.008, amp: 0.28, f: 1700 }], 'bandpass', 5);
+    _noise(0.08, 0.07, { type: 'bandpass', freq: 520, to: 340, q: 2, attack: 0.01, delay: 0.02, dest: E });
+    _tone(150, 0.07, 'triangle', 0.05, 95, 0.01, E);
+    return 0.2;
+  },
+  /** A Brute's smash: a deep chest grunt and a huff of breath; o.thud: a heavy thud too (a building). */
+  brute(D, o = {}) {
+    const E = mvEarth(D, 1100), f = 66 + Math.random() * 14;
+    mvThroat(E, { f, to: f * 0.72, dur: 0.42, vol: 0.12, chest: 230, rattle: 22 + Math.random() * 6 });
+    _noise(0.28, 0.05, { type: 'bandpass', freq: 760, to: 380, q: 0.8, attack: 0.04, delay: 0.38, dest: E });
+    _noise(0.34, 0.038, { type: 'bandpass', freq: 680, to: 330, q: 0.8, attack: 0.05, delay: 0.86, dest: E });
+    if (o.thud) {
+      _tone(54, 0.6, 'sine', 0.22, 28, 0.06, D);
+      _noise(0.07, 0.16, { type: 'lowpass', freq: 800, attack: 0.001, delay: 0.06, dest: E });
+      mvClods(E, 9, 0.1, 0.5, 400, 1300, 0.04);
+    }
+    return 1.25;
+  },
+  /** A Brute charging: a low growl, rattling in the chest, with breath under it. */
+  growl(D) {
+    const E = mvEarth(D, 700), f = 50 + Math.random() * 8;
+    mvThroat(E, { f, to: f * 0.85, dur: 1.5, vol: 0.09, chest: 190, rattle: 17 + Math.random() * 5, env: [[0.35, 0.09], [1.0, 0.07], [1.5, 0.0001]] });
+    _noise(1.3, 0.02, { type: 'lowpass', freq: 420, to: 260, attack: 0.3, dest: E });
+    return 1.5;
+  },
+  /** A Leech latching on: a wet suck (twice, the second smaller) and a pop. */
+  leech(D) {
+    const E = mvEarth(D, 2200);
+    _noise(0.22, 0.07, { type: 'bandpass', freq: 1500, to: 260, q: 4, attack: 0.02, dest: E });
+    _tone(260, 0.06, 'sine', 0.04, 110, 0.19, E);
+    _noise(0.16, 0.04, { type: 'bandpass', freq: 1200, to: 300, q: 4, attack: 0.02, delay: 0.3, dest: E });
+    return 0.5;
+  },
+  /** A Leech letting go: the charge crackling off it, and the hum dying. */
+  leechoff(D) {
+    const L = [];
+    for (let i = 0; i < 20; i++) { const at = Math.pow(Math.random(), 1.8) * 0.7; L.push({ at, len: 0.004 + Math.random() * 0.012, amp: (0.08 + Math.random() * 0.08) * (1 - at), f: 1800 + Math.random() * 2800 }); }
+    grains(mvEarth(D, 5000), L, 'bandpass', 3);
+    _tone(118, 0.35, 'sawtooth', 0.012, 55, 0, mvEarth(D, 900));
+    _noise(0.12, 0.03, { type: 'bandpass', freq: 900, to: 400, q: 3, attack: 0.01, dest: D });
+    return 0.75;
+  },
+  /** A Spitter spitting: it gathers in its throat, a clack, then the wet spit. */
+  spit(D) {
+    const E = mvEarth(D, 2600);
+    mvRough(E, { dur: 0.2, freq: 420, q: 1.5, rate: 32, depth: 0.7, vol: 0.035, attack: 0.08 });
+    _noise(0.02, 0.1, { type: 'bandpass', freq: 950, q: 5, attack: 0.001, delay: 0.2, dest: E });
+    _tone(140, 0.05, 'triangle', 0.04, 85, 0.2, E);
+    mvRough(E, { dur: 0.17, type: 'bandpass', freq: 1900, to: 700, q: 1.4, rate: 45, depth: 0.5, vol: 0.075, attack: 0.008, delay: 0.23 });
+    return 0.45;
+  },
+  /** The slurry landing: a hiss, and a sizzle as it eats in. */
+  splat(D) {
+    const E = mvEarth(D, 3800);
+    _noise(0.06, 0.06, { type: 'bandpass', freq: 800, q: 1.2, attack: 0.002, dest: E });
+    _noise(0.75, 0.05, { type: 'bandpass', freq: 2400, to: 1500, q: 0.9, attack: 0.02, dest: E });
+    const L = [];
+    for (let i = 0; i < 14; i++) L.push({ at: 0.05 + Math.random() * 0.7, len: 0.003 + Math.random() * 0.008, amp: 0.04 + Math.random() * 0.05, f: 1800 + Math.random() * 2000 });
+    grains(E, L, 'bandpass', 2);
+    return 0.8;
+  },
+  /** A gun shorting out: a fizzing, sputtering buzz. */
+  fizz(D) {
+    const ac = AUDIO.ctx, t0 = ac.currentTime, o = ac.createOscillator(), bp = ac.createBiquadFilter(), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), env = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(100, t0); o.frequency.linearRampToValueAtTime(70, t0 + 0.6);
+    bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 1;
+    lfo.type = 'square'; lfo.frequency.setValueAtTime(19, t0); lfo.frequency.linearRampToValueAtTime(7, t0 + 0.6); lg.gain.value = 0.5; am.gain.value = 0.5;
+    lfo.connect(lg).connect(am.gain);
+    mvEnv(env, t0, [[0.01, 0.035], [0.35, 0.02], [0.62, 0.0001]]);
+    o.connect(bp).connect(am).connect(env).connect(D);
+    o.start(t0); lfo.start(t0); o.stop(t0 + 0.7); lfo.stop(t0 + 0.7);
+    const L = [];
+    for (let i = 0; i < 12; i++) L.push({ at: Math.random() * 0.55, len: 0.004 + Math.random() * 0.01, amp: 0.06 + Math.random() * 0.05, f: 2200 + Math.random() * 2200 });
+    grains(mvEarth(D, 4500), L, 'bandpass', 2);
+    return 0.7;
+  },
+  /** A Sapper going down: grinding claws, the earth churning, sinking as it goes. */
+  dig(D) {
+    const E = mvEarth(D, 1400);
+    mvRough(E, { dur: 1.2, freq: 640, to: 220, q: 1, rate: 11, rateTo: 8, wave: 'sawtooth', depth: 0.75, vol: 0.085, attack: 0.08 });
+    mvClods(E, 22, 0, 1.1, 450, 1400, 0.045);
+    _noise(0.3, 0.03, { type: 'bandpass', freq: 600, to: 380, q: 1, attack: 0.05, delay: 0.75, dest: E }); // (a huff of breath)
+    return 1.25;
+  },
+  /** A Sapper tunnelling: muffled scraping, far under. */
+  under(D) {
+    const E = mvEarth(D, 380);
+    mvRough(E, { dur: 1, freq: 300, to: 190, q: 0.9, rate: 3.2 + Math.random(), wave: 'triangle', depth: 0.85, vol: 0.075, attack: 0.15 });
+    mvClods(E, 8, 0.1, 0.8, 150, 400, 0.04);
+    return 1.05;
+  },
+  /** A Sapper coming up: the earth bursting, clods thrown and falling back, a huff. */
+  up(D) {
+    const E = mvEarth(D, 1500);
+    _tone(58, 0.6, 'sine', 0.18, 32, 0, D);
+    _noise(0.55, 0.17, { type: 'lowpass', freq: 1200, to: 140, attack: 0.006, dest: E });
+    mvClods(E, 16, 0.08, 0.75, 500, 1700, 0.06);
+    _noise(0.4, 0.04, { type: 'bandpass', freq: 640, to: 360, q: 0.9, attack: 0.05, delay: 0.4, dest: E });
+    return 1;
+  },
+  /** The Harrow, out of sight: a long, slow breath, in and then out, huge and far under. */
+  breath(D) {
+    const ac = AUDIO.ctx, t0 = ac.currentTime, E = mvEarth(D, 650);
+    _noise(2.4, 0.08, { type: 'bandpass', freq: 240, to: 420, q: 0.9, attack: 1.7, dest: E });
+    _noise(3.4, 0.11, { type: 'bandpass', freq: 470, to: 170, q: 0.9, attack: 0.3, delay: 2.5, dest: E });
+    const s = ac.createOscillator(), g = ac.createGain();
+    s.frequency.setValueAtTime(31, t0); s.frequency.exponentialRampToValueAtTime(25, t0 + 5.8);
+    mvEnv(g, t0, [[2.2, 0.06], [3, 0.11], [5.8, 0.0001]]);
+    s.connect(g).connect(D); s.start(t0); s.stop(t0 + 5.9);
+    mvThroat(E, { f: 38, to: 30, dur: 2.8, delay: 2.6, vol: 0.05, chest: 150, rattle: 9, env: [[0.4, 0.05], [2.8, 0.0001]] });
+    return 5.9;
+  },
+  /** One of them dying: a sigh, the breath going out of it, and a drag (pulled under). o.big: a Brute's or a Sapper's. */
+  death(D, o = {}) {
+    const E = mvEarth(D, o.big ? 900 : 1500), k = o.big ? 0.7 : 1;
+    _noise(1.1, 0.16, { type: 'bandpass', freq: 720 * k, to: 230 * k, q: 1.1, attack: 0.12, dest: E });
+    _tone(95 * k, 0.9, 'sine', 0.05, 62 * k, 0.05, E);
+    const L = [];
+    for (let t = 0.95, i = 0; i < 5; i++) { L.push({ at: t, len: 0.16 + Math.random() * 0.12, amp: 0.12 * (1 - i * 0.12), f: (260 + Math.random() * 220) * k }); t += 0.3 + Math.random() * 0.12; }
+    grains(E, L, 'lowpass', 1.5);
+    return 2.7;
+  },
+};
+
+/**
+ * The Leech's hum while one feeds (k 0..1: how full it is; 0 stops it): two tones and a buzz, climbing, brightening and
+ * quickening as it drinks. On the Effects volume. h: its nodes (made on the first call), into dest.
+ */
+function mvHum(h, k, vol, pan, dest) {
+  const ac = AUDIO.ctx;
+  if (!k) {
+    if (h) { const t = ac.currentTime; h.g.gain.setTargetAtTime(0.0001, t, 0.12); setTimeout(() => { try { h.a.stop(); h.b.stop(); h.l.stop(); h.g.disconnect(); } catch (e) { /* gone */ } }, 900); }
+    return null;
+  }
+  if (!h) {
+    const a = ac.createOscillator(), b = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), am = ac.createGain(), lp = ac.createBiquadFilter(), g = ac.createGain();
+    a.type = 'sawtooth'; b.type = 'sine'; l.type = 'sine';
+    lp.type = 'lowpass'; lp.Q.value = 3; am.gain.value = 0.6; lg.gain.value = 0.4; l.frequency.value = 6;
+    g.gain.value = 0.0001;
+    l.connect(lg).connect(am.gain);
+    a.connect(lp); b.connect(lp); lp.connect(am).connect(g);
+    let out = g;
+    if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); g.connect(pn); out = pn; h = { pn }; } else h = {};
+    out.connect(dest || AUDIO.fxBus);
+    a.start(); b.start(); l.start();
+    Object.assign(h, { a, b, l, lp, g });
+  }
+  const t = ac.currentTime;
+  h.a.frequency.setTargetAtTime(46 + 74 * k, t, 0.25); h.b.frequency.setTargetAtTime((46 + 74 * k) * 2.01, t, 0.25);
+  h.l.frequency.setTargetAtTime(5 + 22 * k, t, 0.25);
+  h.lp.frequency.setTargetAtTime(160 + 1500 * k * k, t, 0.25);
+  h.g.gain.setTargetAtTime((0.012 + 0.045 * k) * vol, t, 0.2);
+  if (h.pn) h.pn.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), t, 0.2);
+  return h;
+}
+
+/** How many Murmur voices are sounding now (the Leech's hum counts as one while it does). */
+function mvBusy() { const now = AUDIO.ctx.currentTime; MV.ends = MV.ends.filter((e) => e > now); return MV.ends.length + (MV.hum ? 1 : 0); }
+/**
+ * Room for one more Murmur voice for dur s (at most MV_MAX at once)? If so, it's taken. low: a bed (the swarm), which
+ * leaves the last one free for a bite, a smash or a death. While the Harrow's breath is waiting for one (MV.breathWait),
+ * the others leave one more free, so it gets the next.
+ */
+function mvTake(dur, low, first) {
+  if (mvBusy() >= MV_MAX - (low ? 1 : 0) - (MV.breathWait && !first ? 1 : 0)) return false;
+  MV.ends.push(AUDIO.ctx.currentTime + dur);
+  return true;
+}
+
+/**
+ * Where (wx, wy) is heard from: on screen or just past its edge (MV_EDGE px), a voice panned to it (louder zoomed in;
+ * past the edge quieter and darker); further off, null. o.pan: an exact pan instead (the Sapper's rough one).
+ */
+const MV_EDGE = 110;
+function mvWhere(wx, wy, vol, o) {
+  if (typeof R === 'undefined' || !R.w) return null;
+  const p = worldToScreen(wx, wy), ex = Math.max(0, -p.x, p.x - R.w), ey = Math.max(0, -p.y, p.y - R.h), e = Math.hypot(ex, ey) / MV_EDGE;
+  if (e > 1) return null;
+  const ac = AUDIO.ctx, g = ac.createGain(), lp = ac.createBiquadFilter();
+  g.gain.value = (vol || 1) * zoomLoud() * (1 - 0.65 * e);
+  lp.type = 'lowpass'; lp.frequency.value = 9000 * Math.pow(0.12, e);
+  g.connect(lp);
+  let out = lp;
+  if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = o && o.pan !== undefined ? o.pan : Math.max(-0.85, Math.min(0.85, (p.x / R.w) * 2 - 1)); lp.connect(pn); out = pn; }
+  out.connect(AUDIO.fxBus);
+  setTimeout(() => { try { g.disconnect(); lp.disconnect(); out.disconnect(); } catch (e2) { /* gone */ } }, ((o && o.keep) || 4) * 1000 + 2000);
+  return g;
+}
+
+/** Play Murmur voice `name` from (x, y), if it's heard there and there's room for it. */
+function mvPlay(name, x, y, vol, o) {
+  const len = { scuttler: 0.5, bite: 0.2, brute: 1.25, growl: 1.5, leech: 0.5, leechoff: 0.75, spit: 0.45, splat: 0.8, fizz: 0.7, dig: 1.25, under: 1.05, up: 1, breath: 6, death: 2.7 }[name] || 1;
+  const D = mvWhere(x, y, vol, { pan: o && o.pan, keep: len });
+  if (!D) return false;
+  MV.tried[name] = (MV.tried[name] || 0) + 1; // (heard from here: played unless MV_MAX are already sounding)
+  if (!mvTake(len, o && o.low)) { try { D.disconnect(); } catch (e) { /* gone */ } return false; }
+  MURMUR_VOICES[name](D, o || {});
+  MV.count[name] = (MV.count[name] || 0) + 1;
+  return true;
+}
+
+/** Stop what's still sounding (the Leech's hum) and forget what was watched. */
+function mvQuiet() { MV.hum = mvHum(MV.hum, 0); MV.humK = 0; MV.answer = 0; MV.breathWait = 0; }
+
+/**
+ * The Murmur's voices (see MURMUR_VOICES), every tenth of a second from audioTick: watches the creatures on screen (and
+ * just past it) for what they're doing and plays it. Only looks: what it remembers of them (MV.seen) is its own.
+ */
+function murmurVoices(dt, live) {
+  const ac = AUDIO.ctx;
+  MV.t -= dt;
+  if (MV.t > 0) return;
+  MV.t = 0.1;
+  if (MV.of !== S) { MV.of = S; MV.seen = new Map(); MV.last = {}; mvQuiet(); }
+  const lull = live && typeof murmurLull === 'function' && murmurLull(S.time);
+  const ok = live && sfxReady() && !lull && (typeof murmurGround !== 'function' || murmurGround(biome()));
+  MV.live = ok;
+  if (!ok) { if (MV.hum) mvQuiet(); MV.pack = []; if (!live) return; }
+  const now = ac.currentTime, seen = MV.seen, cur = new Set(), pack = [];
+  let feed = null, harrowOff = null;
+  const gap = (key, s) => { if (now - (MV.last[key] ?? -99) < s) return false; MV.last[key] = now; return true; };
+  for (const u of S.bots) {
+    if (u.dead || !MV_FORMS[u.type]) continue;
+    cur.add(u.id);
+    const p = worldToScreen(u.x, u.y), e = Math.hypot(Math.max(0, -p.x, p.x - R.w), Math.max(0, -p.y, p.y - R.h)), on = e <= MV_EDGE;
+    let r = seen.get(u.id);
+    const fresh = !r;
+    if (fresh) { r = { id: u.id, type: u.type }; seen.set(u.id, r); }
+    const cd = u.cd || 0, pose = u.pose, sp = (u.task && u.task.spitCd) || 0;
+    const bit = !fresh && cd > (r.cd ?? cd) + 0.2, spat = !fresh && sp > (r.sp || 0) + 0.01, moved = Math.hypot(u.x - (r.x ?? u.x), u.y - (r.y ?? u.y)) > 0.02;
+    const was = r.pose;
+    Object.assign(r, { u, x: u.x, y: u.y, cd, sp, pose, on, e });
+    if (!ok) continue;
+    // (the Harrow: until it has come into view, heard breathing from just out of sight)
+    if (u.type === 'harrow') { if (e <= 0) r.saw = 1; else if (!r.saw && e < Math.max(R.w, R.h) * 0.6 && (!harrowOff || e < harrowOff.e)) harrowOff = { u, e, p }; continue; }
+    if (!on) continue;
+    switch (u.type) {
+      case 'scuttler':
+        if (moved || u.fight) pack.push(u);
+        if (bit && gap('bite', 0.12)) mvPlay('bite', u.x, u.y, 0.9);
+        break;
+      case 'brute': case 'sapper':
+        if (u.type === 'sapper') {
+          if (pose === 'dig' && (was !== 'dig' || now - (r.digT || 0) > 1.3)) { r.digT = now; mvPlay('dig', u.x, u.y, 1); }
+          else if (pose === 'under' && now - (r.scrT || 0) > 1.1 + Math.random() * 0.4) {
+            // (under: heard as long as it's under the view or near it, panned only to the side it's on, at one level)
+            r.scrT = now;
+            const dx = p.x / R.w - 0.5, mid = screenToWorld(R.w / 2, R.h / 2);
+            mvPlay('under', mid.x, mid.y, 0.9, { pan: Math.abs(dx) < 0.18 ? 0 : Math.sign(dx) * 0.55 });
+          } else if (pose === 'up' && was && was !== 'up') mvPlay('up', u.x, u.y, 1);
+          if (pose === 'under' || pose === 'dig' || pose === 'up') break;
+        }
+        if (bit) mvPlay('brute', u.x, u.y, 1, { thud: mvAtBuilding(u) });
+        else if ((u.fight || (u.task && u.task.type === 'raid' && u.path)) && moved && now - (r.growlT || -99) > 7 && Math.random() < 0.08 && gap('growl', 2.5)) { r.growlT = now; mvPlay('growl', u.x, u.y, 0.9); }
+        break;
+      case 'leech':
+        if (pose === 'feed') {
+          if (was !== 'feed' && was !== undefined) mvPlay('leech', u.x, u.y, 1);
+          if (!feed || (u.charge || 0) > (feed.charge || 0)) feed = u;
+        } else if (was === 'feed') mvPlay('leechoff', u.x, u.y, 1);
+        break;
+      case 'spitter':
+        if (spat) {
+          mvPlay('spit', u.x, u.y, 1);
+          const fx = u.fx, fy = u.fy;
+          if (Number.isFinite(fx)) setTimeout(() => {
+            if (!MV.live) return;
+            mvPlay('splat', fx, fy, 0.9);
+            const b = S.bAt && S.bAt[tIdx(Math.floor(fx), Math.floor(fy))], B = b && getE(b);
+            if (B && typeof shorted === 'function' && shorted(B) && gap('fizz', 0.5)) mvPlay('fizz', fx, fy, 1);
+          }, 330);
+        }
+        break;
+    }
+  }
+  // The dead (gone from the list since last time, killed, not gone back down): a sigh and a drag.
+  for (const [id, r] of seen) {
+    if (cur.has(id)) continue;
+    seen.delete(id);
+    if (ok && r.on && r.type !== 'harrow' && r.u && r.u.hp <= 0 && gap('death', 0.25)) mvPlay('death', r.x, r.y, 0.9, { big: r.type === 'brute' || r.type === 'sapper' });
+  }
+  if (!ok) return;
+  // Scuttlers running and biting on screen: one swarm voice for them all, from where they are, thicker the more there
+  // are (but while a pack is answering an Uplink, only its rhythm).
+  MV.pack = pack;
+  if (pack.length && now >= MV.swarmAt && !(MV.answerUntil > now)) {
+    let x = 0, y = 0;
+    for (const u of pack) { x += u.x; y += u.y; }
+    const n = pack.length;
+    MV.swarmAt = now + 0.5;
+    if (n >= 3 || Math.random() < 0.3 + 0.2 * n) mvPlay('scuttler', x / n, y / n, Math.min(1.3, 0.55 + 0.12 * Math.sqrt(n)), { n, dur: 0.55, low: true });
+  }
+  // A Leech feeding: its hum, from the fullest one (it takes a voice while it sounds).
+  if (feed) {
+    const p = worldToScreen(feed.x, feed.y), k = Math.max(0.05, feed.charge || 0);
+    if (MV.hum || mvBusy() < MV_MAX) {
+      MV.hum = mvHum(MV.hum, k, zoomLoud(), (p.x / R.w) * 2 - 1);
+      if (!MV.humK) MV.count.hum = (MV.count.hum || 0) + 1;
+      MV.humK = k;
+    }
+  } else if (MV.hum) { MV.hum = mvHum(MV.hum, 0); MV.humK = 0; }
+  // A Harrow just out of sight that hasn't come into view yet: its breath, now and then, from the side it's on.
+  if (!harrowOff) MV.breathWait = 0;
+  if (harrowOff && now > MV.breathT) {
+    MV.breathT = now + 11 + Math.random() * 6;
+    const k = 1 - harrowOff.e / (Math.max(R.w, R.h) * 0.6), pan = Math.max(-0.8, Math.min(0.8, (harrowOff.p.x / R.w) * 2 - 1));
+    MV.breathWait = 1;
+    if (mvTake(6, false, true)) {
+      MV.breathWait = 0;
+      const g = ac.createGain(), lp = ac.createBiquadFilter();
+      g.gain.value = 0.45 + 0.5 * k;
+      lp.type = 'lowpass'; lp.frequency.value = 500 + 700 * k;
+      g.connect(lp);
+      let out = lp;
+      if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = pan; lp.connect(pn); out = pn; }
+      out.connect(AUDIO.fxBus);
+      MURMUR_VOICES.breath(g);
+      MV.count.breath = (MV.count.breath || 0) + 1;
+      setTimeout(() => { try { g.disconnect(); lp.disconnect(); out.disconnect(); } catch (e) { /* gone */ } }, 8000);
+    } else MV.breathT = now + 1; // (no room: soon again)
+  }
+}
+const MV_FORMS = { scuttler: 1, brute: 1, leech: 1, spitter: 1, sapper: 1, harrow: 1 };
+
+/** Is a Brute smashing a building (one next to it, the way it faces), not a robot? */
+function mvAtBuilding(u) {
+  if (u.fight) { const f = getE(u.fight); if (f && !f.dead && f.ent !== 'b' && Math.hypot(f.x - u.x, f.y - u.y) < 1.1) return false; }
+  for (let j = Math.floor(u.y) - 1; j <= Math.floor(u.y) + 1; j++) for (let i = Math.floor(u.x) - 1; i <= Math.floor(u.x) + 1; i++) {
+    if (i < 0 || j < 0 || i >= S.W || j >= S.H) continue;
+    const b = S.bAt[j * S.W + i];
+    if (b) { const B = getE(b); if (B && !B.dead && B.owner !== (typeof wildOwner === 'function' ? wildOwner() : -1)) return true; }
+  }
+  return !!(u.task && u.task.smash);
+}
+
+/**
+ * A Great Uplink's pulse, from (x, y) on screen (audioTick): very rarely (MV_ANSWER), with Scuttlers running near it on
+ * screen, their chitter falls into its rhythm for a few beats, a little after each pulse (LORE.md: they answer).
+ */
+function murmurAnswer(x, y) {
+  if (!MV.live || !MV.pack.length) return;
+  const p = worldToScreen(x, y);
+  if (p.x < -MV_EDGE || p.y < -MV_EDGE || p.x > R.w + MV_EDGE || p.y > R.h + MV_EDGE) return;
+  const near = MV.pack.filter((u) => Math.hypot(u.x - x, u.y - y) < 16);
+  if (!near.length) return;
+  const now = AUDIO.ctx.currentTime, period = GUP.pulse / (typeof UI !== 'undefined' && UI.speed > 0 ? UI.speed : 1);
+  if (MV.answer <= 0) { if (Math.random() >= MV_ANSWER) return; MV.answer = 3 + Math.floor(Math.random() * 3); }
+  MV.answer--;
+  MV.answerUntil = now + period + 0.3;
+  let cx = 0, cy = 0;
+  for (const u of near) { cx += u.x; cy += u.y; }
+  mvPlay('scuttler', cx / near.length, cy / near.length, 1.1, { n: near.length, at: [0.16, 0.42], tight: true, dur: 0.7 });
+  MV.count.answer = (MV.count.answer || 0) + 1;
 }
 
 // The life (and the land) heard now and then out in each biome: see biomeCall. (None on Argos: it's silent.)

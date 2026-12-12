@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur voices</title>
+<style>
+  :root { --bg: #14111a; --card: #1f1a28; --ink: #e8e2f2; --dim: #a59bb8; --acc: #a46cff; --line: #352c44; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: var(--dim); margin: 0 0 18px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 18px; color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card p { color: var(--dim); font-size: 13px; margin: 0 0 10px; min-height: 3.6em; }
+  button { background: var(--acc); color: #120d18; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+  button.alt { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 500; }
+  #slots { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Murmur's voices</h1>
+  <p class="lead">Every form's voice as the game plays it (MURMUR_VOICES in js/audio.js), synthesized live with Web Audio, through the
+    game's own mixer at the Effects volume. Wear headphones: they're low. <b>WAV</b> renders the same sound offline and saves it.</p>
+  <div class="bar">
+    <label>Effects volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+    <label>Scuttlers in the pack <input id="pack" type="range" min="1" max="24" step="1" value="6"> <span id="packN">6</span></label>
+    <button class="alt" id="all">Play them all</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<script src="../js/audio.js"></script>
+<script>
+'use strict';
+// The game's mixer, made up front (so a click doesn't start the music with it: audioUnlock only resumes a context that's there).
+AUDIO.music = 0;
+try { AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)(); buildAudioGraph(AUDIO.ctx); } catch (e) { document.querySelector('.lead').textContent = 'No Web Audio here.'; }
+const V = MURMUR_VOICES, pack = () => +document.getElementById('pack').value;
+/** Each demo: a name, what it is, how long it runs, and its steps: [seconds, (D) => play into D]. */
+const DEMOS = [
+  { id: 'scuttler', name: 'Scuttler', desc: 'Running: a clicking chitter and claws on stone (two seconds of a pack, the size set above).', len: 2.4,
+    steps: () => [0, 0.5, 1, 1.5].map((t) => [t, (D) => V.scuttler(D, { n: pack(), dur: 0.55 })]) },
+  { id: 'swarm', name: 'Scuttler swarm', desc: 'A pack growing from 1 to 20 on screen: the chitter thickens into a rattling swarm.', len: 5.4,
+    steps: () => Array.from({ length: 10 }, (_, i) => [i * 0.5, (D) => V.scuttler(D, { n: 1 + i * 2, dur: 0.55 })]) },
+  { id: 'bite', name: 'Scuttler bite', desc: 'A snap of the jaws and a catch in the throat.', len: 0.9, steps: () => [[0, (D) => V.bite(D)], [0.45, (D) => V.bite(D)]] },
+  { id: 'answer', name: 'They answer', desc: 'A Great Uplink\'s pulse, and a pack\'s chitter falling into its rhythm (very rare in a game).', len: 8,
+    steps: () => [0, 2.4, 4.8].flatMap((t) => [[t, () => sfx('guppulse')], [t, (D) => V.scuttler(D, { n: 6, at: [0.16, 0.42], tight: true, dur: 0.7 })]]) },
+  { id: 'brute', name: 'Brute smash', desc: 'A deep chest grunt and huffing breath; then smashing a building, with the heavy thud.', len: 2.8,
+    steps: () => [[0, (D) => V.brute(D)], [1.4, (D) => V.brute(D, { thud: true })]] },
+  { id: 'growl', name: 'Brute growl', desc: 'A low growl as it charges.', len: 1.8, steps: () => [[0, (D) => V.growl(D)]] },
+  { id: 'leech', name: 'Leech', desc: 'Latching on (a wet suck), the hum climbing as it drinks and the lights dim, the crackle as it lets go.', len: 6.6,
+    steps: () => { let h = null; const s = [[0, (D) => V.leech(D)]]; for (let i = 0; i <= 20; i++) s.push([0.4 + i * 0.25, (D) => { h = mvHum(h, Math.max(0.05, i / 20), 1, 0, D); }]); s.push([5.7, (D) => { h = mvHum(h, 0); V.leechoff(D); }]); return s; } },
+  { id: 'spit', name: 'Spitter', desc: 'A throat clack, the wet spit, a hiss where the slurry lands; then a gun shorting out.', len: 2.6,
+    steps: () => [[0, (D) => V.spit(D)], [0.33, (D) => V.splat(D)], [1.2, (D) => V.spit(D)], [1.53, (D) => { V.splat(D); V.fizz(D); }]] },
+  { id: 'sapper', name: 'Sapper', desc: 'Digging down, scraping under the walls (left, middle, right: the side, not the spot), bursting up.', len: 6.2,
+    steps: () => [[0, (D) => V.dig(D)], [1.4, (D) => V.under(pan(D, -0.55))], [2.6, (D) => V.under(D)], [3.8, (D) => V.under(pan(D, 0.55))], [5, (D) => V.up(D)]] },
+  { id: 'harrow', name: 'Harrow breath', desc: 'The long, slow breath heard just before it comes into view.', len: 6.5, steps: () => [[0, (D) => V.breath(D)]] },
+  { id: 'death', name: 'A death', desc: 'A Scuttler\'s sigh and drag; then a Brute\'s.', len: 6, steps: () => [[0, (D) => V.death(D)], [3, (D) => V.death(D, { big: true })]] },
+];
+function pan(D, p) { const ac = AUDIO.ctx; if (!ac.createStereoPanner) return D; const n = ac.createStereoPanner(); n.pan.value = p; n.connect(D); return n; }
+
+/** Play a demo now, through the live mixer. */
+function play(d) {
+  audioUnlock();
+  const ac = AUDIO.ctx;
+  if (ac.state !== 'running') ac.resume();
+  for (const [t, f] of d.steps()) setTimeout(() => f(AUDIO.fxBus), t * 1000);
+}
+
+/** Render a demo offline (the same mixer, built in an OfflineAudioContext) to 16-bit stereo WAV bytes. */
+async function renderWav(id) {
+  const d = DEMOS.find((x) => x.id === id), sr = 44100, oc = new OfflineAudioContext(2, Math.ceil(sr * (d.len + 0.6)), sr);
+  const keep = Object.assign({}, AUDIO);
+  AUDIO.ctx = oc; AUDIO.fx = +document.getElementById('vol').value || 0.8;
+  buildAudioGraph(oc);
+  AUDIO.last = {};
+  const real = { state: 'running' }; // (sfx() asks the context is running: an offline one isn't until it renders)
+  Object.defineProperty(oc, 'state', { get: () => real.state });
+  const at = new Map(); // (one suspend for each moment: the steps due then all play in it)
+  for (const [t, f] of d.steps()) { const k = Math.round(t * sr / 128) * 128 / sr; if (!at.has(k)) at.set(k, []); at.get(k).push(f); }
+  for (const [k, fs] of at) {
+    if (k <= 0) { for (const f of fs) f(AUDIO.fxBus); continue; }
+    oc.suspend(k).then(() => { for (const f of fs) f(AUDIO.fxBus); oc.resume(); });
+  }
+  let buf;
+  try { buf = await oc.startRendering(); } finally { Object.assign(AUDIO, keep); }
+  const n = buf.length, L = buf.getChannelData(0), Rr = buf.getChannelData(1), out = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); str(8, 'WAVE'); str(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 4, true);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(Rr[i])); out.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); out.setInt16(46 + i * 4, Math.max(-1, Math.min(1, Rr[i])) * 32767, true); }
+  return { bytes: new Uint8Array(out.buffer), peak };
+}
+/** The same, base64 (for a script recording them). */
+async function renderWavB64(id) { const { bytes, peak } = await renderWav(id); let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return { b64: btoa(s), peak }; }
+
+const grid = document.getElementById('grid');
+for (const d of DEMOS) {
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = `<h2></h2><p></p><button>Play</button> <button class="alt">WAV</button>`;
+  c.querySelector('h2').textContent = d.name; c.querySelector('p').textContent = d.desc;
+  const [pb, wb] = c.querySelectorAll('button');
+  pb.onclick = () => play(d);
+  wb.onclick = async () => { const { bytes } = await renderWav(d.id); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })); a.download = `murmur-${d.id}.wav`; a.click(); };
+  grid.appendChild(c);
+}
+document.getElementById('vol').oninput = (e) => { AUDIO.fx = +e.target.value; if (AUDIO.fxBus) AUDIO.fxBus.gain.value = AUDIO.fx; };
+document.getElementById('pack').oninput = (e) => { document.getElementById('packN').textContent = e.target.value; };
+document.getElementById('all').onclick = () => { let t = 0; for (const d of DEMOS) { setTimeout(() => play(d), t * 1000); t += d.len + 0.6; } };
+</script>
+</body>
+</html>

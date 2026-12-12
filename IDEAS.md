@@ -110,7 +110,7 @@ One line each; the section named holds the detail.
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
 - The Murmur's regional variants; the oil seep's bubble; the menu's other planets and horizon (*The Murmur as a real enemy*, *Held for later*).
 - Megastructure touches: the Uplink's dish turning, Arrival City's sounds and courtyards (*Megastructures*).
-- Sound: the Hollow's ambience and the Murmur's voices; ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
+- Sound: the Hollow's ambience (the Murmur's voices are built); ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
 - Real art for the Campaigns cards (*The main menu*).
 
 **Story**
@@ -1359,7 +1359,15 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     off and pebbles skittering down a chasm, the black lakes lapping, wind moaning down the breaches where daylight
     falls in, the Bloom veins crackling faintly with drained charge, and a deep cave hum that swells toward the Deep's
     mound. The tremors: a deep rumble and rock falling.
-  - **The Murmur up close** (zoomed in, near the middle of the view; louder at night), a voice for each form:
+  - **The Murmur up close (BUILT Dec 12 2026, the owner's brief: `MURMUR_VOICES` and `murmurVoices` in js/audio.js,
+    README's The Murmur's voices; `tools/murmur-voices.html` to listen):** burrowing mammals, not insects: a Scuttler
+    chitter and claws that thicken into a swarm with the pack, a Brute's grunt, thud and growl, a Leech's suck, its hum
+    climbing as the lights dim and a crackle as it lets go, a Spitter's clack, spit, hiss and a shorted gun's fizz, a
+    Sapper digging, scraping underground (the side, not the spot) and bursting up, the Harrow's breath before it's in
+    view, a death as a sigh and a drag; very rarely a pack's chitter falls into an Uplink's pulse. At most 4 at once, on
+    screen or just past it, on Effects, none on Argos or in the lull. Open: no shriek on finding prey and no off-screen
+    warning by ear (the brief kept them on screen); louder at night was left out. As first filed:
+    a voice for each form (zoomed in, near the middle of the view; louder at night):
     the Scuttler chittering and clicking, its legs skittering over rock; the Leech a wet suck with an electric whine
     that rises as it drains charge; the Spitter a throaty gurgle before it spits, and the crackle of its shards; the
     Brute low growls, heavy footfalls and a guttural huff as it smashes; the Sapper grinding and scraping under the
