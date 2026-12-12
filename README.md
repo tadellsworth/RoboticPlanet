@@ -6525,7 +6525,7 @@ clouds' drift (`natureCloudTime`).
   link. Two settings in `ABOUT` (js/defs.js) drive it:
   - `ABOUT.creator`: who the credits name for design and development (`'the Terrafall team'` until it's changed;
     its first letter is capitalised on the screen).
-  - `ABOUT.tipUrl`: the tip jar. While it's `''` there is no tip button at all (nor its line). Set it to an
+  - `ABOUT.tipUrl`: the tip jar, the game's Ko-fi page (https://ko-fi.com/terrafallgame, set Dec 12 2026). While it's `''` there is no tip button at all (nor its line). Set it to an
     `http(s)://` link, a page that takes tips, and a small **Support the game** button (`#ab-tip`) appears at the
     bottom under "Terrafall is free. If you enjoy it, you can leave a tip.", opening it in a new tab
     (`target="_blank"`, `rel="noopener"`). Nothing else in the game links to it. `tools/menu-test.js` checks both.

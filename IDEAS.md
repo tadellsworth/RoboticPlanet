@@ -118,7 +118,7 @@ One line each; the section named holds the detail.
 - Easter eggs (*Easter eggs*).
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
-- A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026, hidden until `ABOUT.tipUrl` is set.
+- A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
 ## The rules for the rival and its bench
 
@@ -918,7 +918,7 @@ season (the planetary event) and a dam that can be opened on purpose (a spillway
 - **Tip jar (for when the game goes public):** it's free, so a small, optional way to donate (a link on the main menu
   or in the pause menu; nothing pushy, nothing in a game). **Built, hidden (Dec 11 2026):** a small Support the game
   button at the bottom of the About · Credits screen (main menu, the link at the rail's foot), shown only once
-  `ABOUT.tipUrl` in js/defs.js is set to a link (README, About · Credits). Open: the link itself, when the game goes public.
+  `ABOUT.tipUrl` in js/defs.js is set to a link (README, About · Credits). **Live Dec 12 2026:** the owner's Ko-fi page, https://ko-fi.com/terrafallgame.
 
 ## The main menu with room for campaigns (built Nov 22 2026)
 
