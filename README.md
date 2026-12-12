@@ -6249,6 +6249,25 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   under the music's peaks. (A drone is a narrow band of noise, so its level number is far higher than a rustle's for
   the same loudness.) Music, Effects and Ambience volumes are in the pause menu (Ambience: the land's own sounds, `AUDIO.amb` on
   `AUDIO.natureBus`, apart from the effects; default 50%, where the owner turned them down to).
+- **The Murmur's voices** (`MURMUR_VOICES`, `murmurVoices` in `js/audio.js`): each form has a voice of its own, made
+  like a burrowing animal's (breath, throat and ground, low and muffled as if through earth; never human, never a
+  screech). A Scuttler pack chitters and scrabbles while it runs and bites (one swarm voice from where they are,
+  thicker the more are on screen, a rattling churr from 4 up; a snap at each bite); a Brute grunts and huffs at each
+  smash, with a heavy thud when it's a building, and now and then growls as it charges; a Leech sucks as it latches on,
+  hums while it feeds (`mvHum`: climbing, brightening and quickening with its charge, as the lights round it dim) and
+  crackles as it lets go; a Spitter clacks, spits, and the slurry hisses where it lands (a fizz from a gun it shorted);
+  a Sapper grinds as it digs down, scrapes under the ground (panned only to the side of the view it's on, at one level:
+  the way, not the spot) and the earth bursts as it comes up; a Harrow just out of sight (within 0.6 of a screen past
+  the edge) breathes, long and slow, from its side, every 11 to 17 s, before it comes into view (on screen it keeps its
+  own `harrow`, `harrowslam`, `harrowdown`). A death is a sigh and a drag. Very rarely (`MV_ANSWER`, 4% at each
+  pulse, then 3 to 5 beats) a pack running near a Great Uplink transmitting on screen falls into its pulse's rhythm
+  (`murmurAnswer`: they answer). Heard only on screen or up to `MV_EDGE` (110 px) past its edge (quieter and darker
+  out there), louder zoomed in, on the Effects volume; at most `MV_MAX` (4) at once (`mvTake`: the swarm leaves the
+  last one for a bite, smash or death, and a waiting Harrow breath gets the next free one); none on Argos
+  (`murmurGround`), none in the lull before a surge (`murmurLull`). It all only watches the creatures from the audio
+  side (pose, bite cooldown, a Spitter's `spitCd`, the dead) and keeps its own memory (`MV.seen`): nothing touches the
+  simulation or `hashState`. `tools/murmur-voices.html` plays each voice (and renders it to WAV);
+  `node tools/murmur-voices-e2e.js` stages a strike in view and checks each voice fires, the cap and the lull.
 - **Briefing at the start:** the messages a new game opens with (where you landed, your goal, the map's notes) come
   together on one card while the game waits paused behind it; it closes by itself after a few seconds (longer for
   more text), or at a tap or key. In multiplayer the game doesn't pause for it.
