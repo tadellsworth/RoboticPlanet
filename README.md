@@ -5994,7 +5994,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   always-night map, with the line under it saying why). A goal's `ui` selector for a pause-menu button lights the
   pause button while the menu is shut, and Settings or Back for a button in the other view (`COACH_OPENERS`). It fits
   without scrolling at 390×664, 844×390 (laid out wider there, Settings in two columns) and on a computer. Settings
-  also has **Menu background** (Colony / Planet / Classic: see The main menu under Looks). **From the main menu**: the
+  also has **Menu background** (Classic, the default / Colony / Planet: see The main menu under Looks). **From the main menu**: the
   **Settings** button (`#m-settings`, a gear, in the bottom row with How to play, Lore, Feedback and More) opens the same view on its own
   over the menu (`openMenuSettings`: `#screen-pause.from-menu`, in the menu's colours); every setting there is a device
   setting, so all apply. **Back** or Esc closes it (`closeMenuSettings`) and the focus returns to the button.
@@ -6571,7 +6571,7 @@ clouds' drift (`natureCloudTime`).
   `setMenuBg`, kept on the device as `terrafall.menubg`; the default until Dec 10 2026): on **Classic** the menu shows the demo game through its dimmed
   gradient, the planet's marks hidden and the panels as solid as ever, and the canvas and map aren't even made (`mplMake` runs the first time Planet is wanted); switching to
   Classic stops the frames (`cancelAnimationFrame`) and hides the canvas at once.
-- **Colony at night** (`js/menucolony.js`; the default **Menu background** since Dec 10 2026, `colony`): a still of the
+- **Colony at night** (`js/menucolony.js`; a **Menu background**, `colony`, the default from Dec 10 to Dec 12 2026, when the owner put **Classic**, the demo game, back as the default): a still of the
   core of a big colony round its Command Base after dark (`art/menu/colony-night.webp`, 3840×2160, 650 KB), made from
   the game's own renderer, on its own canvas (`#menu-colony`, `.has-colony` shading the menu's edges a little deeper).
   Over it a light layer: 38 cars and 7 trains (`mcoMake`) moving tile by tile along the still's real roads and lines

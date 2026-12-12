@@ -47,10 +47,10 @@ const MPL = { c: null, g: null, raf: 0, last: 0, t: 0, open: 0, map: null, sky: 
   war: { fronts: [], fires: [], flashes: [], tracers: [], strikes: [], nextFront: 0, nextStrike: 20, nextTracer: 6, nuke: null, nextNuke: 0 },
   falls: [], nextFall: 4, spr: {} };
 
-/* The Menu background setting: 'colony' (Colony at night, the default: js/menucolony.js), 'planet' (this) or 'classic' (the demo game). */
+/* The Menu background setting: 'classic' (the demo game, the default again since Dec 12 2026), 'colony' (Colony at night: js/menucolony.js) or 'planet' (this). */
 const MENU_BG_KEY = 'terrafall.menubg';
 const MENU_BG = ['colony', 'planet', 'classic'];
-let _menuBg = 'colony';
+let _menuBg = 'classic';
 try { const v = localStorage.getItem(MENU_BG_KEY); if (MENU_BG.includes(v)) _menuBg = v; } catch (e) { /* storage unavailable */ }
 function menuBg() { return _menuBg; }
 /** Pick the menu's background; it changes at once (the planet starts, or stops and is put away). */
