@@ -2137,6 +2137,7 @@ const MISSIONS = [
       'At stage 2, Rain, the Bloom stops spreading in its circle. At stage 3, Green, it withers back a tile a minute.',
       'At stage 4, the <b>Garden</b> (20 tiles), the Bloom is gone, and no tunnel exit can open in it.',
       'Ring the Engine with <b>Pulse Turrets</b> and keep warbots by it at dusk.',
+      'The <b>Bloom tide</b> heaves violet growth up by your buildings every few minutes: Torches burn it, Harvesters cut it for Fiber.',
     ],
     mode: 'colony', seed: 3307, size: 1, rough: 1, rich: 3, biome: 'alien', shape: 0, mega: true, war: true, murmur: 'active', limit: [0, 0, 50],
     setup(S) {
@@ -2147,9 +2148,13 @@ const MISSIONS = [
       for (let k = 0; k < 6; k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
       L.stock.ammo = (L.stock.ammo || 0) + 40;
       P.stats.startBots = P.stats.bots;
+      tideStart(240); // (the Bloom tide, from four minutes in: BLOOM_TIDE)
     },
     goals: [
       AE_BUILT,
+      { kind: 'tideClear', n: 1, text: 'Clear a patch of the Bloom tide', count: (P) => P.stats.tidePatches || 0,
+        hint: 'Select Torches and right-click the violet patch, or a <b>Harvester</b> (<kbd>B</kbd> <kbd>1</kbd> <kbd>H</kbd>) beside it cuts it.',
+        ui: "#btn-build, #build-tabs [data-g='gather'], .bcard[data-t='harvester']" },
       aeStageGoal(3, 'Reach stage 3 of the Engine, Green', 'Keep both Generators fed: 16 minutes of power. Ring it with <b>Pulse Turrets</b> (<kbd>B</kbd> <kbd>4</kbd> <kbd>T</kbd>).',
         "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='turret']"),
       { kind: 'bloomBack', n: [4, 6, 8], text: 'Push the Bloom back {n} tiles', at: 'atmos', count: (P) => P.stats.atmosWither || 0,

@@ -469,6 +469,7 @@ function aiThink(p) {
   if (S.dam) aiDam(p, lander); // (The Dam: guard its own, break a foe's)
   aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
+  if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -1382,6 +1383,8 @@ function aiThink(p) {
     // An attack held back by enemy guns (P.shieldWant, in the last minute): a Bulwark to lead the next one, if it has
     // none, whatever the size of its army.
     if (S.mode !== 'colony' && S.time - (P.shieldWant ?? -999) < 60 && !(kinds.bulwark > 0) && !(b.orders.bulwark > 0) && !botBanned(p, 'bulwark')) b.orders.bulwark = 1;
+    // The Bloom tide over its roads or track and no Torch to burn it (aiTide): one, like any it builds (it fights later).
+    if (S.bt && !(kinds.torch > 0) && !(b.orders.torch > 0) && !botBanned(p, 'torch') && goodTotal(p, 'fuel') >= 3 && S.bt.ps.some((q) => q.o === p && q.tiles.some((t) => S.road[t] || (S.rail && S.rail[t])))) b.orders.torch = 1;
     // A Trade Terminal is served only by Road Trains: one for it. Short of Crystal, one as soon as the Terminal is
     // wanted, before it stands: it takes four Chips, and once the Crystal had run out there were none left to make it.
     if ((tradeFirst || me.some((t) => BDEFS[t.type].terminal)) && !(kinds.roadtrain > 0) && !(b.orders.roadtrain > 0)) b.orders.roadtrain = 1;
@@ -3974,6 +3977,46 @@ function aiAtmosBurn(p) {
     exitBuilding(u);
     u.task = { type: 'scorch', tile: best }; u.path = null;
     P.stats.aeBurnSent = (P.stats.aeBurnSent || 0) + 1;
+  }
+}
+
+/*
+ * The Bloom tide (BLOOM_TIDE): a rival clears its own patches with its own Torches (its Harvesters cut any in their reach
+ * on their own, as anyone's do), no help beyond that. Every AI_TIDE.every s, up to AI_TIDE.n Torches that are standing
+ * by (in a garrison, guarding or on a flag, not in a fight; a low tank refills on the way) go to burn a patch: first the ones over its
+ * roads or track (they stop its traffic), then those nearest its buildings (the ground it builds on), AI_TIDE.per Torches
+ * a patch at most. With a patch over its roads or track and no Torch at all, its Bot Foundry orders one (in aiThink, with its other orders).
+ */
+const AI_TIDE = { every: 10, n: 2, per: 2 };
+function aiTide(p) {
+  const P = S.players[p];
+  if (S.time - (P.tideT ?? -999) < AI_TIDE.every) return;
+  P.tideT = S.time;
+  const mine = S.bt.ps.filter((q) => q.o === p);
+  if (!mine.length) return;
+  const on = new Map();
+  for (const v of S.bots) if (!v.dead && v.owner === p && v.task && v.task.type === 'tideburn') on.set(v.task.patch, (on.get(v.task.patch) || 0) + 1);
+  const way = (q) => q.tiles.some((t) => S.road[t] || (S.rail && S.rail[t]));
+  const L = getE(P.lander), lx = L ? L.x : mine[0].x, ly = L ? L.y : mine[0].y;
+  const list = mine.filter((q) => (on.get(q.id) || 0) < AI_TIDE.per).sort((a, b) => (way(b) - way(a)) || (dist2(a.x, a.y, lx, ly) - dist2(b.x, b.y, lx, ly)) || a.id - b.id);
+  if (!list.length) return;
+  let sent = 0;
+  for (const u of S.bots) {
+    if (sent >= AI_TIDE.n || !list.length) break;
+    if (u.dead || u.owner !== p || !BOTS[u.type].flame || u.fight || u.retreat) continue; // (a low tank refills on the way: doTideBurn)
+    if (u.task && !['guard', 'idle', 'hold'].includes(u.task.type) && !(u.inside && u.task.type === 'garrison')) continue;
+    const at = u.inside ? getE(u.inside) : null;
+    if (at && !freeToGo(u, at)) continue;
+    const ux = at ? at.x + 0.5 : u.x, uy = at ? at.y + 0.5 : u.y, zone = S.zone[tIdx(Math.floor(ux), Math.floor(uy))];
+    const q = list.find((x) => S.zone[x.tiles[0]] === zone);
+    if (!q) continue;
+    const resume = u.task && u.task.type === 'hold' ? { type: 'hold', rally: u.task.rally, slot: u.task.slot } : null;
+    readyForOrder(u);
+    u.task = { type: 'tideburn', tile: tideNearest(q, ux, uy), patch: q.id }; u.path = null; u.resume = resume;
+    on.set(q.id, (on.get(q.id) || 0) + 1);
+    if ((on.get(q.id) || 0) >= AI_TIDE.per) list.splice(list.indexOf(q), 1);
+    P.stats.tideSent = (P.stats.tideSent || 0) + 1;
+    sent++;
   }
 }
 

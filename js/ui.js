@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -108,7 +108,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -536,6 +536,7 @@ function checkMenuSettings() {
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
   for (const k of ['nuke', 'upwin', 'events', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   if (!murmurLevelOk(m.murmur)) m.murmur = 'active';
   const ug = m.upgrades && typeof m.upgrades === 'object' ? m.upgrades : {}; // (the Upgrades setting, by mode: menuUpgrades)
   m.upgrades = { versus: UPGRADE_LEVELS.includes(ug.versus) ? ug.versus : 'off', colony: UPGRADE_LEVELS.includes(ug.colony) ? ug.colony : 'lab' };
@@ -552,7 +553,7 @@ function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
     localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
-      diff: m.diff, style: m.style, styles: m.styles, events: m.events, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
+      diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
   } catch (e) { /* storage unavailable */ }
 }
 
@@ -934,7 +935,7 @@ function initMenu() {
     if (!menuUpWinOk()) { $('m-upwin').checked = !!UI.menu.upwin; UI.menuHover['m-sec-match'] = $('m-upwin-row'); syncInfo(); sfx('error'); return; }
     UI.menu.upwin = $('m-upwin').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click');
   };
-  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-unlimited', 'unlimited']]) {
+  for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
   // Challenge modifiers (MODS): a switch each, mixed freely.
@@ -1215,10 +1216,12 @@ function syncMenu() {
   const upg = menuUpgrades();
   $('m-upg-row').dataset.info = UPGRADE_INFO[upg];
   for (const btn of $('m-upg').children) { mark(btn, btn.dataset.v === upg); btn.dataset.info = UPGRADE_INFO[btn.dataset.v]; }
-  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
+  for (const [id, on] of [['m-nuke', m.nuke], ['m-mega', m.mega], ['m-events', m.events], ['m-bloomtide', m.bloomtide], ['m-unlimited', m.unlimited], ['m-weather', weatherOn()]]) {
     $(id).checked = !!on;
     $(id + '-row').classList.toggle('on', !!on);
   }
+  // The Bloom tide comes with Planetary events, on the Bloom: shown only with them on.
+  $('m-bloomtide-row').hidden = !m.events;
   // Time of day: with the Murmur on, Always day is off (they live by the night), and says so.
   for (const btn of $('m-daynight').children) {
     mark(btn, btn.dataset.v === menuTodMode());
@@ -3694,6 +3697,19 @@ function onMapCommand(i, j, wx, wy, done) {
   // the damaged go to your Repair Station; warbots go after an enemy robot, attack a building, station in a garrison or
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
+  // The Bloom tide under the cursor (BLOOM_TIDE): the Torches in the selection go to burn it back; the rest take the order as always.
+  const tideP = !foe && !b && S.bt && inMap(i, j) ? tideAt(tIdx(i, j)) : null;
+  const tIds = tideP ? rest.filter((id) => { const v = getE(id); return v && v.owner === ME && BOTS[v.type] && BOTS[v.type].flame; }) : [];
+  if (tIds.length) {
+    act('tideburn', [tIds, i, j], (r) => {
+      if (!r || !r.n) { sfx('error'); toast((r && r.why) || 'Those Torches are gone.', 'warn'); return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: BLOOM_TIDE.color });
+      toast(`${r.n === 1 ? 'The Torch is' : `${r.n} Torches are`} off to burn back the Bloom tide: patch by patch till it's gone, refilling with Fuel as needed.`, 'good');
+      if (done) done();
+    });
+    rest.splice(0, rest.length, ...rest.filter((id) => !tIds.includes(id)));
+    if (!rest.length) return;
+  }
   // (an earthwork tile: a foe's is attacked; your own or an ally's with Ctrl, Alt or Cmd held: js/terraform4.js)
   const ew = !foe && !b && typeof ewOrderAt === 'function' ? ewOrderAt(i, j, !!INPUT.force) : 0;
   // (The Void Fleet: your own Flagship's hull: Gunships join its wing, Line Ships escort it: spaceCommand)
@@ -4262,7 +4278,7 @@ function startNewGame(again) {
     horde: horde ? { level: UI.menu.diff, goal: UI.menu.diff === 'warlord' ? 'endless' : UI.menu.hgoal } : undefined,
     size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich, shape: pick.shape,
     nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
-    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
+    style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
   };

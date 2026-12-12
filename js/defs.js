@@ -2900,6 +2900,20 @@ const EVENT_FIRST = 480, EVENT_GAP = [300, 480], EVENT_WARN = 20;
 /** Seconds between planet events in a mission that has them: it asks the player to ride a few out, so they come sooner. */
 const MISSION_EVENT_GAP = [120, 180];
 const DUST_SPEED = 0.65, FLARE_DRAIN = 2;
+/**
+ * The Bloom tide (the owner's spec, Dec 12 2026): only on the Bloom (biome 'alien'), with Planetary events on and its own
+ * switch (Bloom tide, on by default). Apart from the other events, on a clock of its own from the seed (lockstep): the
+ * first at `first` s, then every `gap` s, with a warning `warn` s ahead. Each tide lays `n` patches (the same number for
+ * every colony) of violet growth, `size` tiles across, on open ground of each colony's own land `near` tiles from one of
+ * its buildings, `apart` tiles from each other, never on a building, a deposit, a slope or an Atmosphere Engine's circle at
+ * Rain or later (whose ground it withers out of, `wither` tiles a patch a second). Roads and track under it are closed (no
+ * traffic), nothing is built on it, and robots cross it at `slow` speed. A patch no one has cut grows a ring every `grow`
+ * s, to `most` tiles across, never onto a building, and fades `life` s after it came. A Torch burns it: `burn` s of fire
+ * (that much of its tank) takes the tiles within `burnR` of the one it aims at. A Harvester's worker cuts a tile in `cut`
+ * s, for `fiber` Fiber. Workers can't clear it. S.bt: { next, n, warned, id, v, ps: [{ id, o, x, y, r, t0, cut, tiles }] }.
+ */
+const BLOOM_TIDE = { first: [690, 750], gap: [600, 900], warn: 60, n: [3, 4], size: 3, most: 5, grow: 120, life: 900, near: [2, 7], apart: 5,
+  slow: 0.5, burn: 1.5, burnR: 1.5, cut: 6, fiber: 2, wither: 1, color: '#b070ff' };
 const DUST_ENDLESS = 1e9; // the end (s) of an Endless dust storm's storm (a challenge modifier, MODS.dust): never
 const METEOR_HITS = 6, METEOR_DAMAGE = 4, METEOR_BOT_DAMAGE = 1.5, METEOR_RICH = 2;
 /**

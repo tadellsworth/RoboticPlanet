@@ -5315,6 +5315,30 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   usual offer. The AI takes either deal when `short` (of the finished good it brings, or its land of the raw one). (From
   Nov 18 to Nov 20 2026 it brought finished goods only; the owner brought the raw offer back now and then.)
   An event card under the top bar shows it with a countdown, the Trade button and which kind of deal it is.
+- **The Bloom tide** (the owner's spec, Dec 12 2026; `BLOOM_TIDE` in `js/defs.js`, `tideStart`, `tideTick`, `tideRise`,
+  `tideAt`, `tideClear`, `doTideBurn`, `tideNode` in `js/sim.js`; the rival's `aiTide` in `js/ai.js`; `drawTide`,
+  `drawTideMinimap` in `js/render.js`): only on the Bloom (biome `alien`), with Planetary events on and the **Bloom tide**
+  Rule (`UI.menu.bloomtide`, on by default, shown only with events on; `opts.bloomTide`, carried in the lobby's settings);
+  never in a mission but Under the Bloom, whose setup starts it (`tideStart(240)`). Its own clock beside the other
+  events (`S.bt`: `next`, `n`, `warned`, `id`, `v`, `ps`): the first at `first` (690–750 s, from the seed), then every
+  `gap` (600–900 s, `tideGap(n)` from the seed), "The Bloom is rising" `warn` (60 s) ahead. Each tide lays `n` (3 or 4,
+  the same for every colony) patches of `size` (3×3) on each colony's own land, `near` (2–7) tiles from one of its
+  buildings, `apart` (5) from each other, every tile open ground (`tideTileOk`: no building, deposit, slope, water,
+  tidal flat, earthwork, drawbridge, Trade Post ground, Uplink, runway, nor an Atmosphere Engine's circle at Rain or
+  later); roads and track may lie under it. A patch (`{ id, o, x, y, r, t0, cut, tiles }`) blocks building (`canPlace`,
+  `footPlace`), closes roads (`roadLike`, `roadLikeFor`: road-only traffic routes round, and its routes over newly covered
+  tiles are dropped, `tideChanged`, which bumps `roadVer`/`railVer`) and track (`railStep`), and halves walking speed
+  (`tideSlow` in `speedMul`; `tileCost` charges it as off-road at half speed). Uncut, it grows a ring every `grow` (120 s)
+  to `most` (5×5), never onto a building; it fades `life` (900 s) after it came; in an Engine's circle at Rain or later it
+  withers `wither` tile a second. **Torches** burn it (`tideburn` order: select them and right-click a patch,
+  `onMapCommand`; task `tideburn`): `burn` (1.5 s) of the tank clears the tiles within `burnR` (1.5) of the one aimed at,
+  tile after tile till the patch is gone, refilling at `fuelPoint` when dry. **Harvesters** (any gathering Fiber) cut
+  patches in reach before their groves (`tideNode`), `cut` (6 s) a tile for `fiber` (2) Fiber. Workers can't. The
+  rival's Torches standing by burn its own patches every `AI_TIDE.every` (10 s), `AI_TIDE.n` (2) at a time, at most
+  `AI_TIDE.per` (2) to a patch, those over roads or track first, then those nearest its Command Base; with a patch over
+  its roads or track and no Torch at all, its Bot Foundry orders one (as it orders any). Messages: the
+  warning, and on each tide where your patches are, with a jump to the first. Hashed (`hashState`) and checked in saves
+  (`checkSave`); a save without `bt` has no tide.
 - **The Ring drizzle** (`updateDrizzle`, `drizzlePlan`, `drizzleLand` in `js/sim.js`; `DRIZZLE_*` in `js/defs.js`): in
   every game, Planetary events or not (in a mission only with `drizzle: true`; none asks yet), a lone piece of the Ring
   every `DRIZZLE_GAP` (160–240 s, seeded; the first at `DRIZZLE_FIRST`, 710–740 s, once the opening is over) on each colony's share of the planet:

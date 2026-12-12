@@ -73,6 +73,7 @@ function simStep(dt) {
   if (S.scrap && S.tick % 30 === 13 && (S.scrap.length || (S.bones && S.bones.length))) scrapTidy();
   if (S.events) updateEvents();
   if (drizzleOn()) updateDrizzle(); // (the Ring drizzle: every game, events or not)
+  if (S.bt && S.tick % 30 === 28) tideTick(); // (the Bloom tide: BLOOM_TIDE)
   if (S.tide || S.volcano || S.tremor || (S.quake && !S.quake.done)) updateMapEvents(dt);
   if (S.tick % 30 === 25) naniteRepair();
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
@@ -7370,7 +7371,10 @@ function doStaff(u, t, dt) {
         // Ore Mines dig any uranium in reach first in a Nuclear race.
         let full = false;
         node = -1;
-        for (const ty of gatherTypes(b.type)) {
+        t.tide = 0;
+        // (a Harvester: the Bloom tide in reach first, BLOOM_TIDE)
+        if (S.bt && S.bt.ps.length && RES[gatherRes(b.type)].good === 'fiber' && (b.stock.fiber || 0) < def.out.fiber) { node = tideNode(b, def.radius); if (node >= 0) { t.tide = 1; t.gtype = gatherRes(b.type); } }
+        if (node < 0) for (const ty of gatherTypes(b.type)) {
           const g = RES[ty].good;
           if ((b.stock[g] || 0) >= def.out[g]) { full = true; continue; }
           node = findNode(b, ty, def.radius);
@@ -7394,7 +7398,7 @@ function doStaff(u, t, dt) {
           b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
         } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return; }
         else if (node < 0) { b.status = gatherRes(b.type) === R_VEIN && countResIn(b.x, b.y, def.radius, R_VEIN) ? 'The Bloom veins in reach are growing back' : `No ${RES[gatherRes(b.type)].name.toLowerCase()}s left in reach`; t.wait = 3; return; }
-        else b.status = 'Gathering ' + GOOD[RES[t.gtype].good].name;
+        else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
       } else if (def.farm) {
         // Harvest ripe crops first, then plant any empty fertile soil.
         if ((b.stock.fuel || 0) >= def.out.fuel) { b.status = 'Storage full, waiting for pickup'; t.wait = 1; return; }
@@ -7476,7 +7480,7 @@ function doStaff(u, t, dt) {
       if (moveAlong(u, dt)) {
         if (t.lay >= 0) { t.phase = 'work'; t.timer = layTime(t.lay) / PAVER_LAY; return; }
         t.phase = 'work';
-        t.timer = t.face ? def.bedrock.face : def.gather ? RES[t.gtype || def.gather].harvest * (def.dig || 1) : def.farm ? (t.act === 'harvest' ? RES[R_CROP].harvest : 2) : def.roadworks ? 2.5 : def.nursery ? (t.act === 'gather' ? GROVE.gatherTime : GROVE.plantTime) : 3;
+        t.timer = t.tide ? BLOOM_TIDE.cut : t.face ? def.bedrock.face : def.gather ? RES[t.gtype || def.gather].harvest * (def.dig || 1) : def.farm ? (t.act === 'harvest' ? RES[R_CROP].harvest : 2) : def.roadworks ? 2.5 : def.nursery ? (t.act === 'gather' ? GROVE.gatherTime : GROVE.plantTime) : 3;
       }
       return;
     case 'work': {
@@ -7495,6 +7499,10 @@ function doStaff(u, t, dt) {
         madeGood(u.owner, u.carry, 1);
         addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 });
         t.face = false;
+      } else if (def.gather && t.tide) {
+        // (the Bloom tide: the tile cut away, BLOOM_TIDE.fiber Fiber for it)
+        t.tide = 0;
+        if (tideClear(node, u.owner)) { u.carry = 'fiber'; u.carryN = BLOOM_TIDE.fiber; madeGood(u.owner, 'fiber', BLOOM_TIDE.fiber); addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 }); }
       } else if (def.gather) {
         const ty = t.gtype || def.gather;
         if (S.res[node] === ty && S.amt[node] > 0) {
@@ -11626,6 +11634,7 @@ function warbotAct(u, dt) {
   const armed = botArmed(u);
   // Scorching the earth (a Torch's Scorch the earth): that, and nothing else, until it's done (doScorch).
   if (t && t.type === 'scorch') { doScorch(u, t, dt); return; }
+  if (t && t.type === 'tideburn') { doTideBurn(u, t, dt); return; }
   // (On an attack it first goes to reload and comes back, when that's worth it: see startReload.)
   if (!armed && t && (t.type === 'attack' || t.type === 'defend') && !(t.type === 'attack' && (t.reload || startReload(u, t)))) { cancelTask(u); u.path = null; u.fight = 0; return; }
   // Battery all but flat out in enemy land with nothing to shoot at: give up the attack and go home to recharge.
@@ -13358,7 +13367,7 @@ function queueTick() {
   for (const u of S.bots) {
     if (!u.oq) continue;
     const t = u.task && u.task.type;
-    if (u.dead || !isArmy(u) || !u.oq.length || recycling(u) || t === 'scorch' || t === 'ewshoot' || t === 'board') { delete u.oq; continue; } // (taken off for another job)
+    if (u.dead || !isArmy(u) || !u.oq.length || recycling(u) || t === 'scorch' || t === 'tideburn' || t === 'ewshoot' || t === 'board') { delete u.oq; continue; } // (taken off for another job)
     if (u.dropping || u.ferryWait || u.trr || u.asr || u.retreat) continue; // (on a ride, or pulling back: later)
     const h = u.inside ? getE(u.inside) : null;
     if (h && BDEFS[h.type] && BDEFS[h.type].repair) continue; // (being mended: it goes on after)
@@ -13740,7 +13749,7 @@ function agFollowXY(g, r) {
 function agFree(u) {
   if (u.dropping || u.ferryWait || u.retreat || recycling(u)) return false;
   const t = u.task && u.task.type;
-  if (t && ['repair', 'refill', 'topup', 'recycle', 'board', 'flee', 'scorch', 'loot', 'escort', 'carry'].includes(t)) return false; // (carry: on its way to a Troop Carrier, or aboard one)
+  if (t && ['repair', 'refill', 'topup', 'recycle', 'board', 'flee', 'scorch', 'tideburn', 'loot', 'escort', 'carry'].includes(t)) return false; // (carry: on its way to a Troop Carrier, or aboard one)
   const h = u.inside ? getE(u.inside) : null;
   if (h && (BDEFS[h.type].repair || (!botArmed(u) && (h.stock.ammo || 0) > 0))) return false; // (being mended, or reloading: out when done)
   return true;
@@ -17231,6 +17240,258 @@ function endEvent(E) {
   }
 }
 
+/* ------------------------------------------------------------------ the Bloom tide (BLOOM_TIDE) */
+
+/** Start the Bloom tide's clock (newGame, on the Bloom with Planetary events and Bloom tide on; or a mission's setup). */
+function tideStart(first) {
+  const rng = makeRng(((S.seed ^ 0x7b1d3e) >>> 0) + 17);
+  S.bt = { next: first ?? Math.round(BLOOM_TIDE.first[0] + rng() * (BLOOM_TIDE.first[1] - BLOOM_TIDE.first[0])), n: 0, warned: 0, id: 1, v: 0, ps: [] };
+}
+/** The gap (s) after tide number n, from the seed. */
+function tideGap(n) { const rng = makeRng(((S.seed ^ 0x2e9b51) + n * 4099) >>> 0); return Math.round(BLOOM_TIDE.gap[0] + rng() * (BLOOM_TIDE.gap[1] - BLOOM_TIDE.gap[0])); }
+
+let TIDE_MAP = { of: null, v: -1, ps: null, m: null };
+/** The patch of the Bloom tide on tile t, or null. */
+function tideAt(t) {
+  const B = S.bt;
+  if (!B || !B.ps.length) return null;
+  if (TIDE_MAP.of !== S || TIDE_MAP.v !== B.v || TIDE_MAP.ps !== B.ps) {
+    const m = new Map();
+    for (const P of B.ps) for (const u of P.tiles) m.set(u, P);
+    TIDE_MAP = { of: S, v: B.v, ps: B.ps, m };
+  }
+  return TIDE_MAP.m.get(t) || null;
+}
+/** Is road or track on tile t closed by the Bloom tide? */
+function tideShut(t) { return !!(S.bt && S.bt.ps.length && tideAt(t)); }
+/** Half speed for a robot on foot or wheels crossing a patch (not in the air, on rails or inside). */
+function tideSlow(u) {
+  const bt = BOTS[u.type];
+  if (bt.air || bt.sea || bt.rail || bt.craft || u.inside || aloft(u)) return 1;
+  const i = Math.floor(u.x), j = Math.floor(u.y);
+  return inMap(i, j) && tideAt(tIdx(i, j)) ? BLOOM_TIDE.slow : 1;
+}
+/** Can the tide stand on tile t (when it comes, or as it spreads)? Open ground: no building, deposit, slope or water. */
+function tideTileOk(t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.ramp[t] || S.res[t] || (S.tidal && S.tidal[t]) || (S.ewK && S.ewK[t])) return false;
+  if (orbTile(t) || postAt(t) || uplinkAt(t) || runwayAt(t) || calmAt(i + 0.5, j + 0.5)) return false;
+  return atmosAt(i + 0.5, j + 0.5) < 2; // (an Atmosphere Engine's circle from Rain keeps it out)
+}
+
+/** Each second (simStep): the warning, the tide coming in, and each patch growing, withering in an Engine's rain or fading. */
+function tideTick() {
+  const B = S.bt;
+  if (!B.warned && S.time >= B.next - BLOOM_TIDE.warn) {
+    B.warned = 1;
+    postMsg(ME, `The Bloom is rising (${BLOOM_TIDE.warn}s): violet growth will heave up over open ground by your buildings. Roads under it close. Torches burn it back; Harvesters cut it for Fiber.`, undefined, undefined, 'warn');
+    sfx('alert');
+  }
+  if (S.time >= B.next) tideRise();
+  if (!B.ps.length) return;
+  const ch = new Set();
+  for (const P of B.ps) {
+    if (S.time - P.t0 >= BLOOM_TIDE.life) { for (const t of P.tiles) ch.add(t); P.tiles = []; B.v++; continue; }
+    // (in an Engine's rain: it withers back, a tile at a time, the nearest the Engine's middle first)
+    let w = 0;
+    for (let k = 0; k < P.tiles.length && w < BLOOM_TIDE.wither; k++) {
+      const t = P.tiles[k];
+      if (atmosAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5) < 2) continue;
+      P.tiles.splice(k, 1); k--; w++; ch.add(t); B.v++;
+    }
+    if (w) P.cut = 1;
+    // (no one has cut it: a ring wider every BLOOM_TIDE.grow s, up to BLOOM_TIDE.most across)
+    if (!P.cut && 2 * P.r + 1 < BLOOM_TIDE.most && S.time - P.t0 >= BLOOM_TIDE.grow * P.r) {
+      P.r++;
+      for (let j = P.y - P.r; j <= P.y + P.r; j++) for (let i = P.x - P.r; i <= P.x + P.r; i++) {
+        if (!inMap(i, j) || Math.max(Math.abs(i - P.x), Math.abs(j - P.y)) !== P.r) continue;
+        const t = tIdx(i, j);
+        if (tideAt(t) || !tideTileOk(t)) continue;
+        P.tiles.push(t); ch.add(t); B.v++;
+      }
+    }
+  }
+  B.ps = B.ps.filter((P) => P.tiles.length);
+  if (ch.size) tideChanged(ch);
+}
+
+/** The tide comes in: BLOOM_TIDE.n patches (the same number for each colony) on each colony's own land, by its buildings. */
+function tideRise() {
+  const B = S.bt;
+  B.n++; B.warned = 0;
+  B.next = S.time + tideGap(B.n);
+  const rng = makeRng(((S.seed ^ 0x5bd1e9) + B.n * 7877) >>> 0), n = BLOOM_TIDE.n[0] + Math.floor(rng() * (BLOOM_TIDE.n[1] - BLOOM_TIDE.n[0] + 1));
+  const h = (BLOOM_TIDE.size - 1) >> 1, ch = new Set(), got = new Map();
+  // (each colony's spots first, a little further out the longer it looks; then every colony gets as many as the one that
+  // found fewest, so it's the same for all)
+  for (const Q of S.players) {
+    if (Q.absent || Q.out || isWild(Q.id)) continue;
+    const mine = S.buildings.filter((b) => !b.dead && b.owner === Q.id);
+    if (!mine.length) continue;
+    const r2 = makeRng(((S.seed ^ 0x1f3a77) + B.n * 7877 + Q.id * 131) >>> 0), spots = [];
+    for (let tries = 0; tries < 600 && spots.length < n; tries++) {
+      const b = mine[Math.floor(r2() * mine.length)], a = r2() * Math.PI * 2, d = BLOOM_TIDE.near[0] + h + r2() * (BLOOM_TIDE.near[1] - BLOOM_TIDE.near[0] + 3 * Math.floor(tries / 150));
+      const cx = Math.round(b.x + dcos(a) * d), cy = Math.round(b.y + dsin(a) * d);
+      if (spots.some((q) => Math.max(Math.abs(q[0] - cx), Math.abs(q[1] - cy)) < BLOOM_TIDE.apart)) continue;
+      let ok = true;
+      for (let j = cy - h; j <= cy + h && ok; j++) for (let i = cx - h; i <= cx + h && ok; i++) {
+        if (!inMap(i, j)) { ok = false; break; }
+        const t = tIdx(i, j);
+        ok = S.owner[t] === Q.id && !tideAt(t) && !ch.has(t) && tideTileOk(t);
+      }
+      if (!ok) continue;
+      spots.push([cx, cy]);
+      for (let j = cy - h; j <= cy + h; j++) for (let i = cx - h; i <= cx + h; i++) ch.add(tIdx(i, j));
+    }
+    got.set(Q.id, spots);
+  }
+  const m = got.size ? Math.min(...[...got.values()].map((l) => l.length)) : 0;
+  ch.clear();
+  for (const [p, spots] of got) {
+    spots.length = m;
+    for (const [cx, cy] of spots) {
+      const tiles = [];
+      for (let j = cy - h; j <= cy + h; j++) for (let i = cx - h; i <= cx + h; i++) { const t = tIdx(i, j); tiles.push(t); ch.add(t); }
+      B.ps.push({ id: B.id++, o: p, x: cx, y: cy, r: h, t0: S.time, cut: 0, tiles });
+    }
+  }
+  B.v++;
+  if (ch.size) tideChanged(ch);
+  const mineSpots = got.get(ME);
+  if (mineSpots && mineSpots.length) {
+    postMsg(ME, `The Bloom tide is in: ${mineSpots.length} patch${mineSpots.length === 1 ? '' : 'es'} of violet growth by your buildings. Roads and track under it are closed and nothing builds there. Torches burn it back (select them, right-click it); Harvesters cut it for Fiber. Left alone it spreads.`,
+      mineSpots[0][0] + 0.5, mineSpots[0][1] + 0.5, 'warn');
+    sfx('alert');
+  }
+}
+
+/** Tiles the tide came onto or left (a Set): redrawn, the road and rail networks again, and routes of road and rail traffic over newly closed ones dropped. */
+function tideChanged(ch) {
+  const B = S.bt;
+  B.v++;
+  let road = false, rail = false;
+  for (const t of ch) { markDirty(t % S.W, (t / S.W) | 0); if (S.road[t]) road = true; if (S.rail && S.rail[t]) rail = true; }
+  if (road) S.roadVer = (S.roadVer || 0) + 1;
+  if (rail) S.railVer = (S.railVer || 0) + 1;
+  if (!road && !rail) return;
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !u.path || !(BOTS[u.type].roadOnly || BOTS[u.type].rail)) continue;
+    for (let q = u.pi || 0; q < u.path.length; q++) { const t = u.path[q]; if (ch.has(t) && tideAt(t)) { dropPath(u); break; } }
+  }
+}
+
+/** Clear the tide off tile t (a Torch's fire, a Harvester's cut): `by` the player who did it, for their tally. True if there was some. */
+function tideClear(t, by) {
+  const P = tideAt(t);
+  if (!P) return false;
+  P.tiles.splice(P.tiles.indexOf(t), 1);
+  P.cut = 1;
+  const Q = by >= 0 ? S.players[by] : null;
+  if (Q) { Q.stats.tideCut = (Q.stats.tideCut || 0) + 1; if (!P.tiles.length) Q.stats.tidePatches = (Q.stats.tidePatches || 0) + 1; }
+  if (!P.tiles.length) S.bt.ps = S.bt.ps.filter((x) => x !== P);
+  tideChanged(new Set([t]));
+  return true;
+}
+
+/**
+ * Torches sent to burn the patch at (i, j) (a right-click on it): each takes the tile of it nearest itself, and works
+ * through the rest of the patch until it's gone. { n, why }.
+ */
+function orderTideBurn(owner, ids, i, j) {
+  if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return { n: 0, why: 'Outside the map.' };
+  const P = tideAt(tIdx(i, j));
+  if (!P) return { n: 0, why: 'No Bloom tide there: right-click the violet growth.' };
+  const torches = orderable(owner, Array.isArray(ids) ? ids : []).filter((u) => BOTS[u.type].flame);
+  if (!torches.length) return { n: 0, why: 'Pick one of your Torches.' };
+  let n = 0;
+  for (const u of torches) {
+    const at = u.inside ? getE(u.inside) : null, ux = at ? at.x + 0.5 : u.x, uy = at ? at.y + 0.5 : u.y;
+    const t = tideNearest(P, ux, uy);
+    if (t < 0 || S.zone[tIdx(Math.floor(ux), Math.floor(uy))] !== S.zone[t]) continue;
+    readyForOrder(u);
+    u.task = { type: 'tideburn', tile: t, patch: P.id };
+    n++;
+  }
+  return n ? { n, why: '' } : { n: 0, why: 'Your Torches can\'t walk there.' };
+}
+/** The tile of patch P nearest (x, y), or -1. */
+function tideNearest(P, x, y) {
+  let best = -1, bd = Infinity;
+  for (const t of P.tiles) { const d = dist2((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, x, y); if (d < bd || (d === bd && t < best)) { bd = d; best = t; } }
+  return best;
+}
+
+/**
+ * A Torch burning the tide (task.tile, task.patch): it walks up to the tile (within TORCH.scorchReach), sprays BLOOM_TIDE.burn s
+ * of its tank at it, and the tide within BLOOM_TIDE.burnR is gone; then the next tile of the patch, till it's all burned. Out
+ * of fire, it refills and comes back.
+ */
+function doTideBurn(u, t, dt) {
+  const P = S.bt && S.bt.ps.find((q) => q.id === t.patch);
+  if (!(t.spray > 0)) {
+    if (!P || !tideAt(t.tile)) {
+      const nt = P ? tideNearest(P, u.x, u.y) : -1;
+      if (nt < 0) { u.task = null; u.path = null; tideBurnDone(u); return; }
+      t.tile = nt; u.path = null;
+    }
+    const i = t.tile % S.W, j = (t.tile / S.W) | 0, x = i + 0.5, y = j + 0.5;
+    if (!((u.gel ?? botTank(u.type, u.owner).cap) > 0.05)) { u.resume = t; u.task = null; const f = fuelPoint(u); if (f) u.task = { type: 'refill', bld: f.id }; else u.resume = null; return; }
+    if (dist2(u.x, u.y, x, y) > TORCH.scorchReach * TORCH.scorchReach) {
+      const r = travel(u, i, j, dt);
+      if (r === null) { u.task = null; tideBurnDone(u); return; }
+      if (!r && dist2(u.x, u.y, x, y) > TORCH.scorchReach * TORCH.scorchReach) return;
+    }
+    t.spray = BLOOM_TIDE.burn;
+    u.path = null; u.vel = 0; u.cd = 0;
+  }
+  const i = t.tile % S.W, j = (t.tile / S.W) | 0, x = i + 0.5, y = j + 0.5;
+  u.path = null; u.vel = 0;
+  t.spray -= dt;
+  u.gel = Math.max(0, (u.gel ?? botTank(u.type, u.owner).cap) - dt);
+  if (u.cd <= 0) {
+    u.cd = TORCH.tick;
+    const d = dist(u.x, u.y, x, y), ang = d > 0.05 ? datan2(y - u.y, x - u.x) : u.face || 0, ca = dcos(ang), sa = dsin(ang);
+    u.face = ang; u.flameT = S.time;
+    addFx('flame', u.x + ca * 0.42, u.y + sa * 0.42, { a: ang, len: Math.max(0.5, d + 0.2), life: 0.34, seed: S.tick + u.id * 7, owner: u.owner });
+    if (hash2(u.id, S.tick, 24) < 0.4) addFx('fire', x + (hash2(u.id, S.tick, 25) - 0.5) * 1.2, y + (hash2(u.id, S.tick, 26) - 0.5) * 1.0, { r: 0.18, life: 1.6, seed: S.tick % 97 });
+    if (S.time - (u.flSnd || 0) > 0.55) { u.flSnd = S.time; sfx('flame', u.x, u.y); }
+  }
+  if (t.spray > 0 && u.gel > 0) return;
+  t.spray = 0;
+  const R = BLOOM_TIDE.burnR, r2 = R * R + 0.01;
+  for (let b = Math.floor(y - R); b <= Math.floor(y + R); b++) for (let a = Math.floor(x - R); a <= Math.floor(x + R); a++) {
+    if (!inMap(a, b) || dist2(a + 0.5, b + 0.5, x, y) > r2) continue;
+    const q = tIdx(a, b), Pq = tideAt(q);
+    if (Pq && (!P || Pq === P)) tideClear(q, u.owner);
+  }
+  addDecal('scorch', x, y, 0.8, 60);
+}
+/** A Torch's burning of the tide over: back to what it was doing before (u.resume), or free. */
+function tideBurnDone(u) {
+  if (u.resume && u.resume.type !== 'tideburn' && (u.resume.type !== 'hold' || rallyById(u.resume.rally))) u.task = u.resume;
+  u.resume = null;
+}
+
+/**
+ * The tile of the Bloom tide a Harvester's worker cuts next (before any stalk or vein: the tide in reach first), the
+ * nearest it in its reach, on its owner's land or no one's, out of enemy guns; -1 if none.
+ */
+function tideNode(b, radius) {
+  if (!S.bt || !S.bt.ps.length) return -1;
+  const zone = S.zone[tIdx(b.x, b.y)], r2 = radius * radius + 0.3;
+  let best = -1, bd = Infinity;
+  for (const P of S.bt.ps) {
+    if (Math.abs(P.x - b.x) > radius + P.r || Math.abs(P.y - b.y) > radius + P.r) continue;
+    for (const t of P.tiles) {
+      const d = dist2(t % S.W, (t / S.W) | 0, b.x, b.y);
+      if (d > r2 || d > bd || (d === bd && t > best) || S.resRes[t] || S.zone[t] !== zone) continue;
+      if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue;
+      if ((hotFor(b.owner, t) && !braveB(b)) || shyNode(b, t)) continue;
+      bd = d; best = t;
+    }
+  }
+  return best;
+}
 /**
  * Each colony's share of the planet, for what falls on every colony alike (Ringfall, the Ring drizzle): `mine(i, j)`
  * is tile (i, j) on player 0's share (half the planet with two players, a third with three, a quarter on Crossroads and
@@ -17621,7 +17882,7 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 /** Has player p researched upgrade k (see TECHS)? */
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
-function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
+function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
 /** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
 function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
@@ -28170,6 +28431,7 @@ function hashState() {
   for (const g of S.agroups || []) if (g.walk || g.rideT) { int(g.id); int(g.walk || 0); num(g.rideT || 0); }
   for (const R of S.trides || []) { int(-89); int(R.id); int(R.owner); int(R.g); int(R.tr); int(R.a); int(R.b); str(R.ph); int(R.tx); int(R.ty); num(R.t0); num(R.tl || 0); num(R.est); for (const id of R.us) int(id); } // (Troop Car rides: TRAIN_CARS)
   for (const P of S.players) if (P.tcT) { int(P.id); num(P.tcT); }
+  if (S.bt) { const B = S.bt; int(-61); num(B.next); int(B.n); int(B.warned); int(B.id); for (const P of B.ps) { int(P.id); int(P.o); int(P.x); int(P.y); int(P.r); num(P.t0); int(P.cut); for (const t of P.tiles) int(t); int(-62); } } // (the Bloom tide: BLOOM_TIDE)
   if (S.tdelSum !== undefined) { int(-97); int(S.tdelSum); for (const P of S.players) if (P.trf) { int(P.id); for (const v of P.trf) int(v); num(P.tAdv); } } // (what traffic costs: trafficCost)
   for (const P of S.players) if (P.trWould || P.trWouldT || P.carT) { int(-90); int(P.id); int(P.trWould || 0); num(P.trWouldT || 0); num(P.carT || 0); }
   for (const P of S.players) if (P.rampLost && P.rampLost.length) { int(-93); int(P.id); for (const r of P.rampLost) { int(r.t); num(r.after); num(r.until); } } // (a rival's Ramps to build again: aiRampMend)

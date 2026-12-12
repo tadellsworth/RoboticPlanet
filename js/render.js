@@ -8976,6 +8976,7 @@ function render(dtReal) {
   drawCalmGround(ctx, ox, oy, z, inView);
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
   drawPlans(ctx, ox, oy, z, inView);
+  drawTide(ctx, ox, oy, z, inView); // (the Bloom tide over the ground, roads and track: BLOOM_TIDE)
   if (typeof UI !== 'undefined') {
     const selB = getE(R.selected);
     if ((R.mode === 'road' && (UI.roadMode === 'pave' || UI.roadMode === 'express')) || (selB && selB.type === 'roadworks' && selB.owner === ME) || UI.sheetKind === 'road') drawPaveMarks(ctx, ox, oy, z, inView);
@@ -11862,6 +11863,85 @@ function sheetSlice(art, i, fw, fh, cols, px) {
 }
 
 /** Bullet pockmarks, burns, scorch marks and rubble on the ground, fading out at the end of their life. */
+/*
+ * The Bloom tide (BLOOM_TIDE), code-drawn in the Bloom's palette (ART_GUIDE.md: ground #5d4389, veins #a066ee, nodes #cfa3ff,
+ * glow #b070ff): a mat of dark violet moss over each tile of a patch, spilling a little past its edge, speckled with tufts; root-veins across it with
+ * light pulsing out from the patch's heart; here and there a glowing bulb, brighter at night. It swells in as it comes
+ * and fades over its last 40 seconds.
+ */
+function drawTide(ctx, ox, oy, z, inView) {
+  if (!S.bt || !S.bt.ps.length) return;
+  const T = R.time, night = typeof fxNight === 'function' ? fxNight() : 0, TAU = Math.PI * 2;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const P of S.bt.ps) {
+    if (!inView(P.x, P.y, P.r + 2)) continue;
+    const age = S.time - P.t0, k = Math.min(1, age / 3) * Math.max(0, Math.min(1, (BLOOM_TIDE.life - age) / 40));
+    if (k <= 0) continue;
+    // The moss: one carpet of overlapping blobs (filled as one shape, so it reads as a mat, not bubbles), spilling a
+    // little past the patch's edge, then a speckle of lighter tufts over it.
+    ctx.fillStyle = '#3e2866';
+    ctx.globalAlpha = 0.82 * k;
+    ctx.beginPath();
+    for (const t of P.tiles) {
+      const i = t % S.W, j = (t / S.W) | 0;
+      for (let n = 0; n < 4; n++) {
+        const bx = ox + (i + 0.25 + 0.5 * (n & 1) + (hash2(t, n, 11) - 0.5) * 0.3) * z, by = oy + (j + 0.25 + 0.5 * (n >> 1) + (hash2(t, n, 12) - 0.5) * 0.3) * z;
+        const r = z * (0.3 + hash2(t, n, 13) * 0.12) * (0.97 + 0.03 * Math.sin(T * 1.1 + n + hash2(t, n, 14) * 6.3));
+        ctx.moveTo(bx + r, by); ctx.arc(bx, by, r, 0, TAU);
+      }
+    }
+    ctx.fill();
+    for (let n = 0; n < 2; n++) {
+      ctx.fillStyle = n ? '#8a62c8' : '#5d4389';
+      ctx.globalAlpha = (n ? 0.55 : 0.75) * k;
+      ctx.beginPath();
+      for (const t of P.tiles) {
+        const i = t % S.W, j = (t / S.W) | 0;
+        for (let q = 0; q < (n ? 4 : 9); q++) {
+          const bx = ox + (i + 0.08 + 0.84 * hash2(t, q + 10 * n, 15)) * z, by = oy + (j + 0.08 + 0.84 * hash2(t, q + 10 * n, 16)) * z, r = z * (n ? 0.035 : 0.06 + 0.07 * hash2(t, q, 17));
+          ctx.moveTo(bx + r, by); ctx.arc(bx, by, r, 0, TAU);
+        }
+      }
+      ctx.fill();
+    }
+    // Root-veins: a branching curve across each tile, lit by a pulse running out from the heart of the patch.
+    ctx.lineWidth = Math.max(1, z * 0.04);
+    for (const t of P.tiles) {
+      const i = t % S.W, j = (t / S.W) | 0, a = hash2(t, 7, 21) * TAU, c = Math.cos(a), s = Math.sin(a), bend = (hash2(t, 7, 22) - 0.5) * 0.7;
+      const pulse = 0.5 + 0.5 * Math.sin(T * 2.4 - Math.hypot(i - P.x, j - P.y) * 1.3);
+      const x0 = ox + (i + 0.5 - c * 0.5) * z, y0 = oy + (j + 0.5 - s * 0.5) * z, x1 = ox + (i + 0.5 + c * 0.5) * z, y1 = oy + (j + 0.5 + s * 0.5) * z;
+      const mx = ox + (i + 0.5 - s * bend * 0.5) * z, my = oy + (j + 0.5 + c * bend * 0.5) * z;
+      ctx.strokeStyle = pulse > 0.75 ? '#cfa3ff' : '#a066ee';
+      ctx.globalAlpha = k * (0.4 + 0.5 * pulse);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(ox + (i + 0.5 - s * bend) * z, oy + (j + 0.5 + c * bend) * z, x1, y1);
+      const b2 = a + (hash2(t, 7, 23) < 0.5 ? 1 : -1) * (0.7 + hash2(t, 7, 24) * 0.6); // (a side root)
+      ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(b2) * z * 0.3, my + Math.sin(b2) * z * 0.3);
+      ctx.stroke();
+    }
+    // Bulbs, glowing.
+    for (const t of P.tiles) {
+      if (hash2(t, 3, 31) > 0.42) continue;
+      const i = t % S.W, j = (t / S.W) | 0, bx = ox + (i + 0.3 + hash2(t, 3, 32) * 0.4) * z, by = oy + (j + 0.3 + hash2(t, 3, 33) * 0.4) * z;
+      const br = 0.5 + 0.5 * Math.sin(T * 1.7 + hash2(t, 3, 34) * TAU), gr = z * (0.32 + 0.12 * br);
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, gr);
+      g.addColorStop(0, 'rgba(176,112,255,0.75)'); g.addColorStop(1, 'rgba(176,112,255,0)');
+      ctx.globalAlpha = k * (0.35 + 0.3 * br + 0.35 * night);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, gr, 0, TAU); ctx.fill();
+      ctx.globalAlpha = k;
+      ctx.fillStyle = '#cfa3ff'; ctx.beginPath(); ctx.arc(bx, by, Math.max(1, z * 0.07), 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** The Bloom tide on the minimap: its patches in violet. */
+function drawTideMinimap(ctx, sx, sy) {
+  if (!S.bt || !S.bt.ps.length) return;
+  ctx.fillStyle = 'rgba(190,120,255,0.9)';
+  for (const P of S.bt.ps) for (const t of P.tiles) ctx.fillRect((t % S.W) * sx, ((t / S.W) | 0) * sy, Math.max(1, sx), Math.max(1, sy));
+}
+
 function drawDecals(ctx, ox, oy, z, inView) {
   if (!S.decals || !S.decals.length) return;
   for (const d of S.decals) {
@@ -12526,6 +12606,7 @@ function renderMinimap() {
   // The Murmur's tunnels, violet threads (brighter at night).
   const mmT = S.tun ? minimapTunnels() : null;
   if (mmT) { ctx.globalAlpha = 0.45 + 0.4 * fxNight(); ctx.drawImage(mmT, 0, 0, MM.w, MM.h); ctx.globalAlpha = 1; }
+  drawTideMinimap(ctx, sx, sy); // (the Bloom tide's patches)
   for (const b of S.buildings) {
     if (b.dead || b.type === 'burrow') continue;
     const big = b.type === 'lander' ? 2.2 : 1.3;

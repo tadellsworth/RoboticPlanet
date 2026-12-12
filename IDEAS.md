@@ -62,7 +62,7 @@ One line each; the section named holds the detail.
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - An asymmetric Dam (*The Dam*).
-- Planetary events: Ring eclipse, Carrier drop, Flood season, Bloom tide (*More planetary events*).
+- Planetary events: Ring eclipse, Carrier drop, Flood season (*More planetary events*; Bloom tide built Dec 12 2026).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute (*Suggestions from the November review*).
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
@@ -1333,8 +1333,11 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **Flood season** (only on maps with rivers or lakes). The water rises for about 90 seconds: low ground beside it
     floods, robots wade slowly, and roads at the water's edge can't be used until it goes down; afterwards Bio Farms by
     the water grow faster for a while. (See Twin rivers below: its fords "a Planet event can flood".)
-  - **Bloom tide** (only in the Bloom). Violet growth creeps over a few patches of each colony's land, blocking building
-    there until a Torch burns it back or a Harvester cuts it for Fiber.
+  - **Bloom tide** (only in the Bloom): **built Dec 12 2026** to the owner's numbers (`BLOOM_TIDE`, README): its own Rule
+    beside Planetary events, on by default; a tide every 10 to 15 minutes from the seed, the first at about 12, a minute's
+    warning; 3 or 4 patches of 3x3 on each colony's land by its buildings, closing roads and track, blocking building,
+    half speed; a ring more every 2 minutes uncut, to 5x5; gone after 15 minutes; Torches burn it, Harvesters cut it for
+    2 Fiber a tile, an Engine's circle at Rain keeps it clear.
 - **Airships and the rival** (Nov 17). The Airship and its Mooring Masts are player-only for now: no rival builds Masts
   or Airships, though its Flak Guns (and armoured trains' flak) shoot yours down. Open: should a rival (an Architect, say)
   link a far foothold home by Airship line, and should rivals then learn to cut a line (Flak under its path, a raid on a

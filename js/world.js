@@ -4163,6 +4163,8 @@ function newGame(opts) {
   if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet'].some((k) => SHAPE_PRESETS[settings.shape][k])) homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
   // Planetary events (see EVENTS): the first one comes after EVENT_FIRST seconds.
   if (opts.events) { S.events = true; S.event = null; S.nextEvent = EVENT_FIRST; }
+  // The Bloom tide (BLOOM_TIDE): on the Bloom, with Planetary events on and its own switch (on unless set off), never in a mission.
+  if (opts.events && opts.bloomTide !== false && settings.biome === 'alien' && !opts.mission) tideStart();
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
@@ -4656,7 +4658,7 @@ function outpostRoads(x, y) {
 }
 
 /** A road tile, or an Outpost the road runs through. */
-function roadLike(t) { return S.road[t] > 0 || (S.bAt[t] > 0 && passTile(t)); }
+function roadLike(t) { return (S.road[t] > 0 && !tideShut(t)) || (S.bAt[t] > 0 && passTile(t)); } // (a road under the Bloom tide is closed: BLOOM_TIDE)
 
 /**
  * The surface of a building tile a road runs through (an Outpost or a Gate): as good as the best road
@@ -5386,6 +5388,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   }
   if (!inMap(i, j)) return { ok: false, reason: 'Outside the map.' };
   const t = tIdx(i, j);
+  if (S.bt && tideAt(t)) return { ok: false, reason: 'The Bloom tide has grown over this ground: burn it back with Torches (select them, right-click it) or let a Harvester cut it.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   // (Nothing can be attacked on a Trade Post's ground, so only the Terminal that docks there may stand on it: an Outpost
   // or Wall there would be a door no enemy could ever break.)
@@ -5529,7 +5532,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
-      : calmAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : '';
+      : calmAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : S.bt && tideAt(t) ? 'the Bloom tide has grown over part of it' : '';
     if (why) return { ok: false, reason: `The ${name} is ${F} by ${F} tiles, and ${why}.` };
   }
   // Every building beside it keeps a side bots can walk in from.
@@ -6323,7 +6326,7 @@ const RN_SPAN = 1 << 20;
  * Does tile t carry player who's bots along a road: a road with nothing built on it, or a building of theirs the road
  * runs through? (As findPath has it: a building they can't pass blocks the way, whatever lies under it.)
  */
-function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0; }
+function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t); }
 
 /** Is there an overpass anywhere on the map? (Most games have none: the searches skip asking about each tile.) */
 function anyOverpass() { if (S.over) for (const k in S.over) return true; return false; }
@@ -7913,6 +7916,13 @@ function checkSave(o) {
       (D.fall != null && !(obj(D.fall) && Number.isFinite(D.fall.at) && rk(D.fall.r) && Number.isInteger(D.fall.amt) && D.fall.amt > 0 && D.fall.amt < 256 &&
         Array.isArray(D.fall.tiles) && D.fall.tiles.length <= 8 && D.fall.tiles.every((pr) => Array.isArray(pr) && pr.length === 2 && pr.every(tile2))))) bad();
   }
+  // The Bloom tide (S.bt, see tideTick): its clock and its patches, numbers and tiles on the map.
+  if (o.bt != null) {
+    const B = o.bt, int = Number.isInteger;
+    if (!obj(B) || !Number.isFinite(B.next) || !int(B.n) || B.n < 0 || ![0, 1].includes(B.warned) || !int(B.id) || B.id < 1 || !int(B.v) || !Array.isArray(B.ps) || B.ps.length > 64) bad();
+    for (const P of B.ps) if (!obj(P) || !int(P.id) || !int(P.o) || P.o < 0 || P.o >= o.players.length || !int(P.x) || !int(P.y) || P.x < 0 || P.y < 0 || P.x >= o.W || P.y >= o.H ||
+      !int(P.r) || P.r < 0 || P.r > (BLOOM_TIDE.most - 1) / 2 || !Number.isFinite(P.t0) || ![0, 1].includes(P.cut) || !Array.isArray(P.tiles) || P.tiles.length > BLOOM_TIDE.most * BLOOM_TIDE.most || !P.tiles.every(tileOk)) bad();
+  }
   if (o.event) {
     const E = o.event;
     if (!obj(E) || !ownKey(EVENTS, E.type) || (E.offers != null && !obj(E.offers))) bad();
@@ -8239,6 +8249,7 @@ function railPlatforms(i, j) {
  * natural slope or one built in Paths), like a road; rail bridges join any level.
  */
 function railStep(a, b) {
+  if (S.bt && S.bt.ps.length && (tideAt(a) || tideAt(b))) return false; // (track under the Bloom tide is closed: BLOOM_TIDE)
   const ra = S.rail[a], rb = S.rail[b];
   if (ra && rb) return railLevel(a, b) && !railBeside(a, b);
   return !!(ra ? railThru(b) : rb && railThru(a)) && railLevel(a, b); // (into a Rail Station the track runs through: railThru)

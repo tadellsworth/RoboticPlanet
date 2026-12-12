@@ -3453,3 +3453,12 @@ Soaring birds have species-specific profiles in `SOARING_BIRDS`. Hawks have broa
 rust-colored fan. Vultures rock gently on long, fingered wings. Crows beat more often and spread a
 rounded fan, while ravens coast longer between beats and show a wedge tail. Both the flight and shadow
 draws use the same outlines.
+
+### The Bloom tide (code-drawn, `drawTide` in `js/render.js`)
+
+The Bloom tide's patches (a planetary event on the Bloom) are drawn in code over the ground, roads and track, in the
+Bloom's own palette (`AMB_GROW.alien` in `js/ambient.js`): a mat of dark moss (`#3e2866`, overlapping blobs filled as one shape)
+spilling a little past the patch's edge so it reads as growth, not a square, speckled with tufts (`#5d4389`, `#8a62c8`); a
+branching root-vein across each tile (`#a066ee`) lit by a pulse running out from the patch's heart (`#cfa3ff` at its crest); and on about two tiles in
+five a bulb (`#cfa3ff`) with a breathing glow (`#b070ff`), brighter at night. A patch swells in over 3 s and fades over
+its last 40 s. On the minimap, each tile a violet dot (`drawTideMinimap`). No warm light, as the Bloom has none.

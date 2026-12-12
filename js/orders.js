@@ -628,6 +628,7 @@ const ORDERS = {
   napalm(p, uid, i, j) { const u = ownU(p, uid, 'bomber'); return u ? orderNapalm(p, u, i, j) : 'That bomber is gone.'; },
   /** Scorch the earth: the Torches among `ids` each burn a patch of fertile soil at or round tile (i, j). { n, why } */
   scorch(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderScorch(p, ownIds(p, ids), i, j); },
+  tideburn(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderTideBurn(p, ownIds(p, ids), i, j); }, // (Torches sent to burn the Bloom tide: BLOOM_TIDE)
   bombard(p, ids, tid) { const t = liveB(tid); return t ? orderBombard(p, ownIds(p, ids), t) : 0; },
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
   /**

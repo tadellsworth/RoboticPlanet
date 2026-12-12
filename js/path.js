@@ -26,6 +26,7 @@ function _pfEnsure(N) {
  */
 function tileCost(t, dx, dy, offMul, lane) {
   if (S.tidal && S.tidal[t] && flatsClosing()) return 40; // the tide is about to cover the flats: keep off them
+  if (S.bt && S.bt.ps.length && tideAt(t)) return offMul / BLOOM_TIDE.slow; // the Bloom tide: no road there, and half speed on foot (BLOOM_TIDE)
   const r = S.road[t];
   if (r) {
     // The wrong way up a one-way road: slow, plus a penalty so bots only do it when there's no other way.
