@@ -184,6 +184,10 @@ const game = new Function('sfx', source + `
     // (BENCH_JITTER=k, the noise check: the rival's first think k steps late, nothing else. Its rules are the same, but
     // the game takes another course from there, as two near-identical versions of the rival's code do.)
     if (jitter) S.players[RV].aiT = (jitter + 1) * SIM_STEP;
+    // (BENCH_POSTHOLD=off|rival|turtler, Dec 12 2026: no band for the Trade Post from both sides, the rival or the
+    // turtler (aiPostHold): what fighting over the one post is worth)
+    const PH = process.env.BENCH_POSTHOLD;
+    if (PH && typeof aiPostHold === 'function') { const f = aiPostHold; aiPostHold = (p, ...a) => ((PH === 'off' || (PH === 'rival') === (p === RV)) ? undefined : f(p, ...a)); }
     // (The sharper Warlord's counters, aiSharp in js/ai.js, Dec 6 2026: the rival's alone.)
     if (!RIVAL_OPP) {
     // (BENCH_RIVAL_REFIT=0, Dec 10 2026: the rival (colony 2) never refits, its opponent still may: what its refits are worth)
@@ -201,6 +205,8 @@ const game = new Function('sfx', source + `
       const L = getE(S.players[owner].lander), F = getE(S.players[1 - owner].lander);
       // (its forward Outposts: the computer's march toward the rival, none past halfway)
       if (!RIVAL_OPP && owner === ME && type === 'outpost' && L && F && (LINE ? sealedAlong(i, j) > LINE.frac + 0.06 : dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y))) return { ok: false, reason: 'bench: no forward Outposts' };
+      // (BENCH_NOTERM=1, Dec 12 2026: the rival builds no Trade Terminal: what its Terminal at the one post costs it)
+      if (process.env.BENCH_NOTERM === '1' && owner === RV && type === 'terminal') return { ok: false, reason: 'bench: no Terminal' };
       const r = place(owner, type, i, j, ...rest), b = r && r.ok && r.building;
       if (b && owner === RV && BDEFS[type].mega) megas.set(b.id, { t: mins(), type, done: null, fell: null });
       if (b && owner === RV && BDEFS[type].station && !BDEFS[type].terminal) railSites.push(mins());
