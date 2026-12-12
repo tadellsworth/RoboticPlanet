@@ -78,6 +78,7 @@ function simStep(dt) {
   if (S.bt && S.tick % 30 === 28) tideTick(); // (the Bloom tide: BLOOM_TIDE)
   if (S.cd && S.tick % 10 === 8) cdTick(); // (the Carrier drop: CARRIER_DROP)
   if (S.ecl && S.tick % 10 === 9) eclTick(); // (the Ring eclipse: ECLIPSE)
+  if (S.fs && S.tick % 10 === 1) fsTick(); // (Flood season: FLOOD)
   if (S.tide || S.volcano || S.tremor || (S.quake && !S.quake.done)) updateMapEvents(dt);
   if (S.tick % 30 === 25) naniteRepair();
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
@@ -147,7 +148,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -17922,6 +17923,7 @@ function cdTake(p) {
 /** Why nothing can be built on tile t now, for the planet events (the Carrier pod's ground), or ''. */
 function evBuildWhy(t) {
   if (S.cd && cdTile() === t) return 'The Carrier pod is coming down here: get a robot on it to take it.';
+  if (S.fs && S.fs.on && fsAt(t)) return 'The water is over this ground: wait for it to go down.';
   return '';
 }
 
@@ -18002,6 +18004,131 @@ function eclDarkFalls(E) {
     addFx('dust', nest.x + 0.5, nest.y + 0.5, { r: 0.8 });
     postMsg(P.id, `The Murmur stir in the false dark: ${size} came up out of a nest near you.`, nest.x, nest.y, 'bad');
   }
+}
+
+/* ------------------------------------------------------------------ Flood season (FLOOD) */
+
+/**
+ * Can the water rise on this map? Rivers or lakes (FLOOD.minWater tiles of water, lava aside) on land under the sky: not
+ * a sea map (Islands, Tidal flats, the Shoals' kind), not in open space or the Hollow.
+ */
+function fsMapOk() {
+  const SH = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0] || {};
+  if (ringShape() || S.space || S.hollow || SH.islands || S.tidal) return false;
+  let n = 0;
+  for (let t = 0; t < S.W * S.H; t++) if (S.terrain[t] === T_WATER && !(S.lava && S.lava[t])) n++;
+  return n >= FLOOD.minWater;
+}
+/** Start Flood season's clock: the first due at `first` s (from the seed if not given), then every `gap` ([lo, hi] s). */
+function fsStart(first, gap) {
+  const F = FLOOD.first, rng = makeRng(((S.seed ^ 0x1f5c77) + 41) >>> 0);
+  S.fs = { next: first ?? Math.round(F[0] + rng() * (F[1] - F[0])), n: 0, t0: 0, t1: 0, on: 0, tiles: [], boost: 0, v: 0 };
+  if (gap) S.fs.gap = gap;
+}
+function fsGap(n) { const G = S.fs.gap || FLOOD.gap, rng = makeRng(((S.seed ^ 0x7d0e43) + n * 4421) >>> 0); return Math.round(G[0] + rng() * (G[1] - G[0])); }
+/**
+ * The ground the water will cover: open ground (no cliff between) within FLOOD.reach steps of a river or lake, no higher
+ * than the water it spreads from. The land alone decides it, so it is the same for every colony on a mirrored map, and
+ * what a burst dam has spread counts as water too. Sorted tiles.
+ */
+function fsPlan() {
+  const W = S.W, N = W * S.H, lvl = new Int32Array(N).fill(-1), d = new Uint8Array(N), out = [];
+  let q = [];
+  for (let t = 0; t < N; t++) if (S.terrain[t] === T_WATER && !(S.lava && S.lava[t])) { lvl[t] = S.elev[t]; q.push(t); }
+  for (let step = 1; step <= FLOOD.reach && q.length; step++) {
+    const nq = [];
+    for (const a of q) {
+      const i = a % W;
+      for (const u of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) {
+        if (u < 0 || u >= N || lvl[u] >= 0 || S.terrain[u] !== T_GROUND || S.elev[u] > lvl[a] || S.ramp[u] || (S.cave && S.cave[u])) continue;
+        lvl[u] = lvl[a]; d[u] = step; nq.push(u); out.push(u);
+      }
+    }
+    q = nq;
+  }
+  return out.sort((a, b) => a - b);
+}
+let FS_MASK = { of: null, v: -1, m: null };
+/** Is tile t under the flood now? */
+function fsAt(t) {
+  const F = S.fs;
+  if (!F || !F.on) return false;
+  if (FS_MASK.of !== S || FS_MASK.v !== F.v || !FS_MASK.m) { const m = new Uint8Array(S.W * S.H); for (const u of F.tiles) m[u] = 1; FS_MASK = { of: S, v: F.v, m }; }
+  return FS_MASK.m[t] === 1;
+}
+/** A ford while the water is up: closed to everyone. */
+function fsFordShut(t) { return !!(S.fs && S.fs.on && S.ford && S.ford[t] === 1 && S.terrain[t] === T_WATER); }
+/** Half speed for a robot on foot or wheels in the flood (not in the air, at sea, on rails or inside). */
+function fsSlow(u) {
+  const bt = BOTS[u.type];
+  if (bt.air || bt.sea || bt.rail || bt.magpod || u.inside || aloft(u)) return 1;
+  const i = Math.floor(u.x), j = Math.floor(u.y);
+  return inMap(i, j) && fsAt(tIdx(i, j)) ? FLOOD.slow : 1;
+}
+/** Crops' growth on tile t by the water after a flood: FLOOD.farm for FLOOD.farmFor s within FLOOD.farmR tiles of a river or lake, else 1. */
+function fsCrop(t) {
+  const F = S.fs;
+  if (!F || !(F.boost > S.time)) return 1;
+  const R = FLOOD.farmR, x = t % S.W, y = (t / S.W) | 0;
+  for (let j = Math.max(0, y - R); j <= Math.min(S.H - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(S.W - 1, x + R); i++) {
+    const u = j * S.W + i;
+    if (S.terrain[u] === T_WATER && !(S.lava && S.lava[u])) return FLOOD.farm;
+  }
+  return 1;
+}
+/** The water rising or going down: roads, track and fords under it open or close, routes over them planned again. */
+function fsChanged() {
+  const F = S.fs, ch = new Set(F.tiles);
+  F.v++;
+  for (let t = 0; t < S.W * S.H; t++) if (S.ford && S.ford[t] === 1 && S.terrain[t] === T_WATER) ch.add(t);
+  for (const t of ch) S.dirtyTiles.push(t);
+  S.railVer = (S.railVer || 0) + 1;
+  terrainChanged();
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !u.path || BOTS[u.type].air || BOTS[u.type].sea) continue;
+    for (let q = u.pi || 0; q < u.path.length; q++) if (ch.has(u.path[q])) { u.path = null; u.vel = 0; break; }
+  }
+}
+/** Flood season, every third of a second: the warning, the water up, the water down, and the crops by it after. */
+function fsTick() {
+  const F = S.fs, D = FLOOD;
+  if (F.on && S.time >= F.t1) {
+    F.on = 0; F.t0 = F.t1 = 0; F.boost = S.time + D.farmFor;
+    fsChanged();
+    postMsg(ME, `The water has gone down. For ${Math.round(D.farmFor / 60)} minutes Bio Farms by the water grow ${Math.round((D.farm - 1) * 100)}% faster.`, undefined, undefined, 'good');
+    return;
+  }
+  if (F.on) return;
+  if (F.t0 > 0) {
+    if (S.time < F.t0) return;
+    F.on = 1; F.tiles = fsPlan();
+    fsChanged();
+    // Robots wading a ford when it shuts: onto the nearest dry ground.
+    for (const u of S.bots) {
+      if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea) continue;
+      const t = tIdx(Math.floor(u.x), Math.floor(u.y));
+      if (!fsFordShut(t)) continue;
+      const to = nearestTile(t, (v) => S.terrain[v] === T_GROUND && !S.bAt[v]);
+      if (to >= 0) moveOff(u, to, 0);
+    }
+    const near = fsMine(ME);
+    postMsg(ME, `The water is over its banks: low ground beside it is flooded for ${D.dur}s. Robots wade at half speed, roads and track there are shut, fords can't be crossed and nothing can be built on it.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
+    return;
+  }
+  if (S.time < F.next - D.warn) return;
+  F.n++; F.t0 = Math.max(F.next, S.time + 5); F.t1 = F.t0 + D.dur; F.next = F.t0 + fsGap(F.n);
+  F.tiles = fsPlan(); F.v++;
+  const near = fsMine(ME);
+  postMsg(ME, `The water is rising (${Math.round(F.t0 - S.time)}s): low ground by the rivers and lakes will flood for ${D.dur}s. Robots will wade, roads and fords there will close.`, near ? near.x : undefined, near ? near.y : undefined, 'warn');
+  sfx('alert');
+}
+/** The flooded (or soon flooded) tile nearest player p's Command Base, for its message's jump: { x, y } or null. */
+function fsMine(p) {
+  const L = S.players[p] && getE(S.players[p].lander);
+  if (!L) return null;
+  let best = -1, bd = Infinity;
+  for (const t of S.fs.tiles) { const d = dist2(t % S.W, (t / S.W) | 0, L.x, L.y); if (d < bd) { bd = d; best = t; } }
+  return best < 0 ? null : { x: best % S.W, y: (best / S.W) | 0 };
 }
 
 /**
@@ -18090,7 +18217,7 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 /** Has player p researched upgrade k (see TECHS)? */
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
-function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
+function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
 /** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
 function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
@@ -29003,6 +29130,7 @@ function hashState() {
     for (const z of D.spots) { int(z.t); int(z.u); int(z.r); num(z.at); }
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
+  if (S.fs) { const F = S.fs; int(-73); num(F.next); int(F.n); num(F.t0); num(F.t1); int(F.on); num(F.boost); int(F.tiles.length); for (const t of F.tiles) int(t); } // (Flood season: FLOOD)
   if (S.ecl) { const E = S.ecl; int(-72); num(E.next); int(E.n); num(E.t0); num(E.t1); int(E.dark); for (const id of E.pack) int(id); } // (the Ring eclipse: ECLIPSE)
   if (S.cd) { const C = S.cd; int(-71); num(C.next); int(C.n); if (C.pod) { int(C.pod.x); int(C.pod.y); num(C.pod.at); int(C.pod.n); int(C.pod.down); } } // (the Carrier drop: CARRIER_DROP)
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)

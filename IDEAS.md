@@ -62,7 +62,7 @@ One line each; the section named holds the detail.
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - An asymmetric Dam (*The Dam*).
-- Planetary events: Flood season (*More planetary events*; Bloom tide, the Carrier drop and the Ring eclipse built Dec 12 2026).
+- Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
@@ -1361,7 +1361,12 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     A reserve supply pod from one of the Carriers in orbit falls off course into no-one's land, at a
     spot fair to every colony, and the first colony whose robots reach it takes its load (Alloy, Chips, Ammo). A race
     and a skirmish over neutral ground; in the lore, the Carriers' last reserves running out.
-  - **Flood season** (only on maps with rivers or lakes). The water rises for about 90 seconds: low ground beside it
+  - **Flood season (BUILT Dec 12 2026, the owner's numbers: `FLOOD` in js/defs.js, README's Flood season):** from 14
+    minutes in, every 15 to 20 from the seed; a minute's warning, "The water is rising"; for 90 seconds low ground up to
+    2 tiles from the water floods, the same for every colony: half-speed wading, roads and track at the edge shut, fords
+    impassable, no building, no damage; afterwards Bio Farms by the water 25% faster for 5 minutes. On The Dam it stacks
+    with a burst. Its own switch under Planetary events, on by default. Open: Twin rivers (below) is still unbuilt; the
+    rival doesn't plan round the flood beyond its normal routing. As first filed: (only on maps with rivers or lakes). The water rises for about 90 seconds: low ground beside it
     floods, robots wade slowly, and roads at the water's edge can't be used until it goes down; afterwards Bio Farms by
     the water grow faster for a while. (See Twin rivers below: its fords "a Planet event can flood".)
   - **Bloom tide** (only in the Bloom): **built Dec 12 2026** to the owner's numbers (`BLOOM_TIDE`, README): its own Rule

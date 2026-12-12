@@ -2298,6 +2298,7 @@ const MISSIONS = [
       'The rival\'s dam stands over their valley, across the high ground. Tap it and <b>Demolish the dam</b> (<kbd>D</kbd>).',
       'Then send warbots to it: every armed one within 3 tiles of its face chips at it. The ramps beside each dam lead up.',
       'Burst, its lake floods the valley below: robots swept, buildings damaged, roads washed out, and a river left behind.',
+      'It is <b>Flood season</b>: now and then the water rises over the low ground by the lakes and rivers for 90 seconds. Robots wade, roads and fords there close.',
     ],
     mode: 'versus', seed: 7, size: 0, rough: 1, rich: 3, biome: 'jungle', players: 2, style: 'balanced', shape: SHAPE_PRESETS.findIndex((p) => p.dam),
     rival: ['easy', 'easy', 'medium'], passive: [true, true, true], limit: [0, 0, 25],
@@ -2307,6 +2308,7 @@ const MISSIONS = [
       for (let k = 0; k < mPick([8, 7, 6], diff); k++) enterBuilding(addBot(0, 'warbot', L.x, L.y), L);
       S.players[0].stats.startBots = S.players[0].stats.bots;
       S.dam.d[0].hp = Math.round(DAM.hp * 0.6); // (struck already: the first goal is to shore it up)
+      fsStart(240, [480, 600]); // (Flood season: the first at four minutes, then every eight to ten, FLOOD)
     },
     goals: [
       { kind: 'dammend', text: 'Shore your dam up to full strength', count: (P, S) => (S.dam && S.dam.d[0].broke < 0 && S.dam.d[0].hp >= DAM.hp ? 1 : 0),
@@ -2315,6 +2317,9 @@ const MISSIONS = [
       { kind: 'dams', text: 'Burst the rival\'s dam', count: (P) => P.stats.dams || 0,
         hint: 'Tap their dam → <b>Demolish the dam</b> (<kbd>D</kbd>). Then select warbots and tap the dam to send them.',
         ui: '#sh-damwreck, #btn-attack, #ar-select' },
+      { kind: 'flood', text: 'Ride out a Flood season', count: (P, S) => (S.fs ? S.fs.n - (S.fs.t0 > 0 ? 1 : 0) : 0),
+        hint: 'When the water rises, keep robots off the low ground and fords. Waiting? Speed up: <b>1×</b> (<kbd>]</kbd>).',
+        ui: '#btn-speed' },
     ],
   },
   {

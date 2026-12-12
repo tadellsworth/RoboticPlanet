@@ -1,6 +1,6 @@
 /*
- * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP) and the
- * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js).
+ * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP), the
+ * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js) and Flood season's water (FLOOD).
  * Code-drawn in the ART_GUIDE style (gunmetal hulls, one warm accent, glows that matter at night): no images.
  */
 
@@ -8,6 +8,7 @@
 function pevDraw(ctx, ox, oy, z, sky) {
   if (S.cd && S.cd.pod) pevPod(ctx, ox, oy, z, S.cd.pod, sky);
   if (sky && S.ecl) pevEclipse(ctx);
+  if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z);
 }
 
 /**
@@ -98,6 +99,13 @@ function pevCapsule(ctx, x, y, s, rot, hot) {
 
 /** The Carrier pod on the minimap: an amber ring pulsing on its spot from the warning on, a dot once it is down. */
 function pevMinimap(ctx, sx, sy) {
+  const F = S.fs;
+  if (F && F.t0 > 0 && F.tiles.length) {
+    // Flood season: the ground the water will cover (faint, while it's coming), then covers (blue).
+    ctx.save(); ctx.fillStyle = F.on ? 'rgba(70,150,215,0.85)' : `rgba(90,168,216,${0.25 + 0.2 * Math.sin(R.time * 4)})`;
+    for (const t of F.tiles) ctx.fillRect((t % S.W) * sx, ((t / S.W) | 0) * sy, Math.max(1, sx), Math.max(1, sy));
+    ctx.restore();
+  }
   const p = S.cd && S.cd.pod;
   if (!p) return;
   const x = (p.x + 0.5) * sx, y = (p.y + 0.5) * sy, f = (R.time * 1.2) % 1, r = Math.max(3, sx * 1.6);
@@ -123,4 +131,39 @@ function pevEclipse(ctx) {
   const dark = 'rgba(8,12,30,0.42)', clear = 'rgba(8,12,30,0)';
   g.addColorStop(0, into ? dark : clear); g.addColorStop(0.5, 'rgba(8,12,30,0.22)'); g.addColorStop(1, into ? clear : dark);
   ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+
+/**
+ * Flood season (FLOOD): while it's coming, a faint dashed blue edge round the ground the water will take; while it's up,
+ * shallow brown-blue water over it, rising in over the first few seconds and draining back over the last, with
+ * ripples and a pale wash line at its edge (graded with the ground, so it darkens at night).
+ */
+function pevFlood(ctx, ox, oy, z) {
+  const F = S.fs, now = S.time, W = S.W;
+  const i0 = Math.max(0, Math.floor(-ox / z) - 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), i1 = Math.min(W - 1, Math.ceil((R.w - ox) / z) + 1), j1 = Math.min(S.H - 1, Math.ceil((R.h - oy) / z) + 1);
+  const seen = (t) => { const i = t % W, j = (t / W) | 0; return i >= i0 && i <= i1 && j >= j0 && j <= j1; };
+  ctx.save();
+  if (!F.on) {
+    if (now < F.t0 - FLOOD.warn) { ctx.restore(); return; }
+    ctx.fillStyle = `rgba(90,168,216,${0.12 + 0.08 * Math.sin(R.time * 3)})`;
+    for (const t of F.tiles) if (seen(t)) ctx.fillRect(ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z);
+    ctx.restore();
+    return;
+  }
+  const k = clamp(Math.min((now - F.t0) / 5, (F.t1 - now) / 8), 0, 1);
+  ctx.globalAlpha = 0.72 * k;
+  ctx.fillStyle = '#4f7f96';
+  for (const t of F.tiles) if (seen(t)) ctx.fillRect(ox + (t % W) * z - 0.5, oy + ((t / W) | 0) * z - 0.5, z + 1, z + 1);
+  // Ripples and silt: a few soft streaks a tile, drifting.
+  if (z >= 8) {
+    ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#b9d9e6'; ctx.lineWidth = Math.max(1, z * 0.04);
+    ctx.beginPath();
+    for (const t of F.tiles) {
+      if (!seen(t)) continue;
+      const x = ox + (t % W) * z, y = oy + ((t / W) | 0) * z, h = hash2(t, 7, 41), d = ((R.time * 0.25 + h) % 1) * z;
+      ctx.moveTo(x + d * 0.6, y + z * (0.3 + 0.4 * h)); ctx.lineTo(x + d * 0.6 + z * 0.3, y + z * (0.3 + 0.4 * h));
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }

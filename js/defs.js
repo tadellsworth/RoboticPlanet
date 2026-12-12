@@ -2977,6 +2977,17 @@ const CARRIER_DROP = { first: [1050, 1110], gap: [1200, 1500], warn: 45, fair: 3
  */
 const ECLIPSE = { first: [900, 960], gap: [1200, 1500], warn: 30, dur: 60, fade: 6, near: 30, pack: [2, 3], dark: 0.85 };
 /**
+ * Flood season (the owner's spec, Dec 12 2026): with Planetary events on and its own switch (Flood season, on by
+ * default), on maps with rivers or lakes (`minWater` tiles of water, lava aside; The Dam too, its burst's water counting
+ * as water; not the sea maps, open space or the Hollow). On a clock of its own from the seed: the first due at `first`
+ * s, then every `gap` s; `warn` s ahead, "The water is rising". For `dur` s, open ground up to `reach` steps in from a
+ * river or lake and no higher than the water (fsPlan: the land alone decides it, the same for every colony) is flooded:
+ * robots wade at `slow` speed, roads and track there are shut, fords can't be crossed (a robot on one is put on the
+ * nearest dry ground), nothing can be built there, and buildings take no damage. After it, crops within `farmR` tiles
+ * of the water grow `farm` times as fast for `farmFor` s. S.fs: { next, n, t0, t1, on, tiles, boost, v, gap? }.
+ */
+const FLOOD = { first: [840, 900], gap: [900, 1200], warn: 60, dur: 90, reach: 2, slow: 0.5, farm: 1.25, farmFor: 300, farmR: 3, minWater: 20, color: '#5aa8d8' };
+/**
  * The Trade Terminal (BDEFS.terminal) runs one standing trade route, "send this good, bring back that one", set on its
  * panel and kept until it's changed. The Trade Post's ledger takes one delivery from each Terminal every `every`
  * seconds (its window). A convoy (a Road Train, or a Freight Train where track runs beside the Terminal) brings a run

@@ -4169,6 +4169,8 @@ function newGame(opts) {
   if (opts.events && opts.carrierDrop !== false && !opts.mission && cdMapOk()) cdStart();
   // The Ring eclipse (ECLIPSE): the same, on maps under the sky.
   if (opts.events && opts.eclipse !== false && !opts.mission && eclMapOk()) eclStart();
+  // Flood season (FLOOD): the same, on maps with rivers or lakes.
+  if (opts.events && opts.floodSeason !== false && !opts.mission && fsMapOk()) fsStart();
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
@@ -4662,7 +4664,7 @@ function outpostRoads(x, y) {
 }
 
 /** A road tile, or an Outpost the road runs through. */
-function roadLike(t) { return (S.road[t] > 0 && !tideShut(t)) || (S.bAt[t] > 0 && passTile(t)); } // (a road under the Bloom tide is closed: BLOOM_TIDE)
+function roadLike(t) { return (S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t))) || (S.bAt[t] > 0 && passTile(t)); } // (a road under the Bloom tide is closed: BLOOM_TIDE)
 
 /**
  * The surface of a building tile a road runs through (an Outpost or a Gate): as good as the best road
@@ -4681,7 +4683,7 @@ function throughPave(t) {
 }
 
 /** Can bots walk on tile t? Open ground, or a bridge or tunnel. */
-function walkable(t) { return S.terrain[t] === T_GROUND || S.road[t] > 0 || (S.ford !== null && S.ford !== undefined && S.ford[t] === 1); }
+function walkable(t) { return S.terrain[t] === T_GROUND || S.road[t] > 0 || (S.ford !== null && S.ford !== undefined && S.ford[t] === 1 && !(S.fs && S.fs.on)); } // (no ford can be crossed in Flood season's flood: FLOOD)
 
 /** Open ground, or a ford (shallow water bots can wade across: River delta). */
 function groundLike(t) { return S.terrain[t] === T_GROUND || (S.ford !== null && S.ford !== undefined && S.ford[t] === 1); }
@@ -6329,7 +6331,7 @@ const RN_SPAN = 1 << 20;
  * Does tile t carry player who's bots along a road: a road with nothing built on it, or a building of theirs the road
  * runs through? (As findPath has it: a building they can't pass blocks the way, whatever lies under it.)
  */
-function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t); }
+function roadLikeFor(t, who) { return S.bAt[t] > 0 ? passTile(t, who) : S.road[t] > 0 && !tideShut(t) && !(S.fs && S.fs.on && fsAt(t)); } // (and by the water in Flood season: FLOOD)
 
 /** Is there an overpass anywhere on the map? (Most games have none: the searches skip asking about each tile.) */
 function anyOverpass() { if (S.over) for (const k in S.over) return true; return false; }
@@ -7939,6 +7941,12 @@ function checkSave(o) {
     for (const P of B.ps) if (!obj(P) || !int(P.id) || !int(P.o) || P.o < 0 || P.o >= o.players.length || !int(P.x) || !int(P.y) || P.x < 0 || P.y < 0 || P.x >= o.W || P.y >= o.H ||
       !int(P.r) || P.r < 0 || P.r > (BLOOM_TIDE.most - 1) / 2 || !Number.isFinite(P.t0) || ![0, 1].includes(P.cut) || !Array.isArray(P.tiles) || P.tiles.length > BLOOM_TIDE.most * BLOOM_TIDE.most || !P.tiles.every(tileOk)) bad();
   }
+  // Flood season (S.fs, see fsTick): its clock, the flood under way and its tiles on the map, the farms' spell after.
+  if (o.fs != null) {
+    const F = o.fs;
+    if (!obj(F) || !['next', 't0', 't1', 'boost'].every((k) => Number.isFinite(F[k])) || !Number.isInteger(F.n) || !Number.isInteger(F.v) || ![0, 1].includes(F.on) || !Array.isArray(F.tiles) ||
+      F.tiles.length > o.W * o.H || !F.tiles.every(tileOk) || (F.gap != null && !(Array.isArray(F.gap) && F.gap.length === 2 && F.gap.every(Number.isFinite)))) bad();
+  }
   // The Ring eclipse (S.ecl, see eclTick): its clock, the dark under way and the packs it brought up.
   if (o.ecl != null) {
     const E = o.ecl;
@@ -8279,6 +8287,7 @@ function railPlatforms(i, j) {
  */
 function railStep(a, b) {
   if (S.bt && S.bt.ps.length && (tideAt(a) || tideAt(b))) return false; // (track under the Bloom tide is closed: BLOOM_TIDE)
+  if (S.fs && S.fs.on && (fsAt(a) || fsAt(b))) return false; // (and by the water in Flood season's flood: FLOOD)
   const ra = S.rail[a], rb = S.rail[b];
   if (ra && rb) return railLevel(a, b) && !railBeside(a, b);
   return !!(ra ? railThru(b) : rb && railThru(a)) && railLevel(a, b); // (into a Rail Station the track runs through: railThru)

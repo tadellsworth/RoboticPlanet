@@ -5399,6 +5399,22 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   apply) at its building nearest that nest; when the light comes back they go home. No rival bonus: it meets them as
   any pack. `S.ecl` ({ next, n, t0, t1, dark, pack, gap? }) is hashed (`-72`) and checked; an older save has none.
   Test: `tools/ring-eclipse-test.js`.
+- **Flood season** (`FLOOD` in `js/defs.js`; `fsMapOk`, `fsStart`, `fsPlan`, `fsTick`, `fsAt`, `fsSlow`, `fsCrop`,
+  `fsChanged` in `js/sim.js`; drawn in `js/planetev.js`; the owner's spec, Dec 12 2026): with Planetary events on and its
+  own switch (**Flood season**, under Planetary events, on by default: `UI.menu.flood`, `opts.floodSeason`, carried in the
+  lobby's settings), on maps with rivers or lakes (`fsMapOk`: `minWater` 20 water tiles, lava aside; not the islands
+  maps, Tidal flats, open space or the Hollow), never in a mission unless its setup calls `fsStart` (*The Dam*: from 4
+  minutes, every 8 to 10, goal *Ride out a Flood season*). Its own clock from the seed: due at `first` (840–900 s), then
+  every `gap` (900–1200 s, `fsGap`). `warn` (60 s) ahead "The water is rising" (a jump to the flood nearest your base),
+  and the ground it will take (`fsPlan`: open ground up to `reach` 2 steps in from water, by 4-way steps over no cliff,
+  no higher than the water it spreads from, no slope or cave; terrain alone, so mirrored maps flood alike; a burst dam's
+  water counts, so the two stack) shows faintly. For `dur` (90 s): ground robots there move at `slow` (½, `fsSlow` in
+  `speedMul`; `tileCost` charges it so), roads and track there close (`roadLike`, `roadLikeFor`, `railStep`), fords
+  can't be crossed (`walkable`: zones recomputed, routes over the changed tiles dropped, `fsChanged`; a robot on a ford
+  is put on the nearest dry ground), nothing is built there (`evBuildWhy` in `canPlace`), and nothing is damaged. Ships
+  and Ports carry on (water is unchanged; a Port's road may be shut). Then for `farmFor` (300 s) crops within `farmR` (3)
+  tiles of water grow `farm` (1.25×) as fast (`fsCrop` in `growStalks`). `S.fs` ({ next, n, t0, t1, on, tiles, boost, v,
+  gap? }) is hashed (`-73`) and checked; an older save has none. Test: `tools/flood-season-test.js`.
 - **The Ring drizzle** (`updateDrizzle`, `drizzlePlan`, `drizzleLand` in `js/sim.js`; `DRIZZLE_*` in `js/defs.js`): in
   every game, Planetary events or not (in a mission only with `drizzle: true`; none asks yet), a lone piece of the Ring
   every `DRIZZLE_GAP` (160–240 s, seeded; the first at `DRIZZLE_FIRST`, 710–740 s, once the opening is over) on each colony's share of the planet:
