@@ -204,7 +204,7 @@ function mpMenuSettings(final, people) {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape: pick.shape, shapeRnd: !final && !!m.shapeRnd, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
-    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, victory: m.victory || 'capture',
+    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, victory: m.victory || 'capture',
     upgrades: menuUpgrades(), // (the Upgrades setting: every device builds the same game)
     murmur: murmurLevelOk(m.murmur) ? m.murmur : 'active', // (Off, Quiet or Active: every device makes the same Murmur)
     scars: scarsPref(), // (War scars: the host's, so every device scars the land alike)
@@ -231,7 +231,7 @@ function mpHordeSettings(final) {
     mode: 'colony', coop, horde: { level: m.diff, goal, pair, crew },
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape, shapeRnd: false, biome: BIOME_ORDER[m.biomeRnd && final ? resolveRandom().biome : m.biome || 0], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
-    players, style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: false, events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, victory: 'capture', upgrades: menuUpgrades(),
+    players, style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: false, events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, victory: 'capture', upgrades: menuUpgrades(),
     murmur: 'active', scars: scarsPref(), teams: false, teamOf: null, mods: modList(m.mods, 'colony'),
     sum: mpHordeSummary(pair, crew, size),
   };
@@ -607,7 +607,7 @@ function mpGameOpts(s, humans) {
     // (The Murmur: as the host set them; a host from before the setting sent none, and had none.)
     // (the Upgrades setting: a host from before it sent none, and had the mode's own: Colony's Lab, Versus without)
     upgrades: UPGRADE_LEVELS.includes(s.upgrades) ? s.upgrades : undefined,
-    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
+    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
     scars: scarsOk(s.scars) ? s.scars : 'off', // (a host from before War scars sent none, and had none)
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,

@@ -1,11 +1,13 @@
 /*
- * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP).
+ * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP) and the
+ * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js).
  * Code-drawn in the ART_GUIDE style (gunmetal hulls, one warm accent, glows that matter at night): no images.
  */
 
 /** The planet events on the map: `sky` false with the ground (graded with it, under robots and buildings), true over everything (what falls from the sky). */
 function pevDraw(ctx, ox, oy, z, sky) {
   if (S.cd && S.cd.pod) pevPod(ctx, ox, oy, z, S.cd.pod, sky);
+  if (sky && S.ecl) pevEclipse(ctx);
 }
 
 /**
@@ -105,4 +107,20 @@ function pevMinimap(ctx, sx, sy) {
   ctx.strokeStyle = CARRIER_DROP.color; ctx.lineWidth = 1.5; ctx.globalAlpha = 1 - f;
   ctx.beginPath(); ctx.arc(x, y, r + 1 + f * 8, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * The Ring eclipse (ECLIPSE): the dark itself is the time of day's (todNow mixes toward night by eclDepth); here, as it
+ * comes and goes, the edge of the Ring's shadow sweeping across the land, west to east, a soft cold band.
+ */
+function pevEclipse(ctx) {
+  const E = S.ecl, F = ECLIPSE.fade, now = S.time;
+  if (!E || !(E.t1 > 0)) return;
+  const into = now >= E.t0 && now < E.t0 + F, out = now >= E.t1 - F && now < E.t1;
+  if (!into && !out) return;
+  const p = into ? (now - E.t0) / F : (now - (E.t1 - F)) / F, W = R.w, H = R.h, x = -W * 0.4 + p * W * 1.8;
+  const g = ctx.createLinearGradient(x - W * 0.35, -H * 0.1, x + W * 0.35, H * 0.25);
+  const dark = 'rgba(8,12,30,0.42)', clear = 'rgba(8,12,30,0)';
+  g.addColorStop(0, into ? dark : clear); g.addColorStop(0.5, 'rgba(8,12,30,0.22)'); g.addColorStop(1, into ? clear : dark);
+  ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
 }

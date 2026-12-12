@@ -119,6 +119,7 @@ const FAUNA = {
 function faunaHush() {
   if (!faunaSongs()) return 0;
   if (murmurNight(S.time)) return 1;
+  if (S.ecl && typeof eclHush === 'function' && eclHush() > 0) return eclHush(); // (the Ring's shadow coming: the birds fall silent, ECLIPSE)
   const x = dayClock(S.time), from = NIGHT_FROM - FAUNA_DREAD;
   return x >= from && x < NIGHT_FROM ? clamp((x - from) / 12, 0, 1) : 0;
 }

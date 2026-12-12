@@ -1334,7 +1334,7 @@ const MISSIONS = [
       'Raw goods sell cheap and made goods dearer. The <b>market board</b> is one for every colony: a good just sold is cheaper.',
       'With a rival about, only the colony holding the Post trades (Convoy teaches that). The further out, the better it pays.',
       'A route can buy <b>Fuel</b>, at a markup: a <b>Tanker</b> takes it home.',
-      '<b>Planet events</b> are on: dust storms, Ringfall, solar flares, and now and then the <i>Wren</i>, a trader ship.',
+      '<b>Planet events</b> are on: dust storms, Ringfall, solar flares, now and then the <i>Wren</i>, a trader ship, and at midday a <b>Ring eclipse</b>.',
     ],
     // (Seed 1445: Ringfall (a meteor shower) from 2:30 to 3:20 and a solar flare over by 6:33, missions having the shorter
     // gap between events (MISSION_EVENT_GAP). Events are seeded, and on the designed 1415 the second one, the trader ship,
@@ -1347,6 +1347,7 @@ const MISSIONS = [
       L.stock.cement += 20;
       L.stock.alloy += 6;
       S.nextEvent = 150; // (the first planet event two and a half minutes in)
+      eclStart(600, [900, 1200]); // (the Ring eclipse: the first midday from 10 minutes, at 14:30, ECLIPSE)
     },
     goals: [
       { kind: 'bots', type: 'roadtrain', n: 1, at: 'foundry',
@@ -1361,8 +1362,8 @@ const MISSIONS = [
         hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>). A run every 2 min.',
         ui: '#sh-tgive, #sh-tget, #sh-tgo' },
       { kind: 'events', n: 2, text: 'Ride out 2 planet events',
-        count: (P, S) => (S.evN || 0) - (S.event ? 1 : 0),
-        hint: 'Ringfall craters roads, flares drain batteries, dust slows robots. Waiting? Speed up: <b>1×</b> (<kbd>]</kbd>).',
+        count: (P, S) => (S.evN || 0) - (S.event ? 1 : 0) + (S.ecl ? S.ecl.n - (S.ecl.t1 > 0 ? 1 : 0) : 0), // (a Ring eclipse ridden out counts: ECLIPSE)
+        hint: 'Ringfall craters roads, flares drain batteries, an eclipse stops crops. Waiting? Speed up: <b>1×</b> (<kbd>]</kbd>).',
         ui: '#event-card, #ev-trade, #btn-speed' },
     ],
   },

@@ -2156,6 +2156,7 @@ function geyserSound(vol) {
 function biomeCall(b, w, night) {
   if (!natureReady()) return;
   w = w === undefined ? 1 : w;
+  if (S && S.ecl && typeof eclHush === 'function' && Math.random() < eclHush()) return; // (under the Ring's shadow, day birds and night birds alike keep quiet: ECLIPSE)
   const dark = Math.random() < (night || 0);
   if (!dark && typeof faunaHush === 'function' && Math.random() < faunaHush()) return; // (the birds fall silent before the Murmur come: js/wildlife.js)
   if (typeof faunaScarred === 'function' && Math.random() < faunaScarred()) return; // (none sing over a battlefield: War scars)

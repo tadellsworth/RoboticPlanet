@@ -77,6 +77,7 @@ function simStep(dt) {
   if (drizzleOn()) updateDrizzle(); // (the Ring drizzle: every game, events or not)
   if (S.bt && S.tick % 30 === 28) tideTick(); // (the Bloom tide: BLOOM_TIDE)
   if (S.cd && S.tick % 10 === 8) cdTick(); // (the Carrier drop: CARRIER_DROP)
+  if (S.ecl && S.tick % 10 === 9) eclTick(); // (the Ring eclipse: ECLIPSE)
   if (S.tide || S.volcano || S.tremor || (S.quake && !S.quake.done)) updateMapEvents(dt);
   if (S.tick % 30 === 25) naniteRepair();
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
@@ -140,10 +141,11 @@ function checkMilestones() {
 /** Planted stalk groves and energy crops grow until they are ripe (grow = 1); Bloom veins cut down grow back (VEIN). */
 function growStalks(dt) {
   const N = S.W * S.H, crop = CROP_GROW_TIME / modFuelRate(), t2 = !!(S.soil || S.wet || S.shift || rainHolds().length); // (Half Fuel: crops ripen slower) (t2: soil, water and an Engine's rain: cropRate)
+  const dark = !!S.ecl && eclDark(); // (under the Ring's shadow, Bio Farms' crops stop growing: ECLIPSE)
   for (let t = 0; t < N; t++) {
     const r = S.res[t];
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
-    if (r === R_CROP && S.drought && S.drought[t]) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
+    if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
     S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
@@ -17923,6 +17925,85 @@ function evBuildWhy(t) {
   return '';
 }
 
+/* ------------------------------------------------------------------ the Ring eclipse (ECLIPSE) */
+
+/** Can the Ring eclipse this map's sky? A surface under the sky: not in open space, nor underground (the Hollow). */
+function eclMapOk() { return !ringShape() && !S.space && !S.hollow && !alwaysNightMap(); }
+/** Start the Ring eclipse's clock: the first due at `first` s (from the seed if not given), then every `gap` ([lo, hi] s; ECLIPSE.gap if not given). */
+function eclStart(first, gap) {
+  const F = ECLIPSE.first, rng = makeRng(((S.seed ^ 0x51c3e9) + 29) >>> 0);
+  S.ecl = { next: first ?? Math.round(F[0] + rng() * (F[1] - F[0])), n: 0, t0: 0, t1: 0, dark: 0, pack: [] };
+  if (gap) S.ecl.gap = gap;
+}
+/** Seconds from eclipse n to the next one due (from the seed). */
+function eclGap(n) { const G = S.ecl.gap || ECLIPSE.gap, rng = makeRng(((S.seed ^ 0x47a2d5) + n * 6007) >>> 0); return Math.round(G[0] + rng() * (G[1] - G[0])); }
+/**
+ * The first time at or after t when the dark (ECLIPSE.dur s) lies wholly at midday: inside the day's full light
+ * (TOD_CYCLE's 'day'), ECLIPSE.near s clear of the morning and the evening, so never at or near real dusk or night.
+ */
+function eclFit(t) {
+  let s = 0, lo = 0, hi = 0;
+  for (const p of TOD_CYCLE) { const len = p[p.length - 1] * 60; if (p.length === 2 && p[0] === 'day') { lo = s; hi = s + len; } s += len; }
+  lo += ECLIPSE.near; hi -= ECLIPSE.near + ECLIPSE.dur;
+  const x = dayClock(t);
+  return x >= lo && x <= hi ? t : t + ((lo - x + TOD_LEN) % TOD_LEN);
+}
+/** Is it dark under the Ring's shadow now? */
+function eclDark() { const E = S.ecl; return !!E && E.t1 > 0 && S.time >= E.t0 && S.time < E.t1; }
+/** How deep the shadow is now (0..1): it sweeps in and out over ECLIPSE.fade s (looks and sound only). */
+function eclDepth() { const E = S.ecl; return E && E.t1 > 0 ? clamp(Math.min((S.time - E.t0) / ECLIPSE.fade, (E.t1 - S.time) / ECLIPSE.fade), 0, 1) : 0; }
+/** The birds' hush (0..1): falling silent through the warning, silent in the dark (js/audio.js, js/wildlife.js). */
+function eclHush() { const E = S && S.ecl; if (!E || !(E.t1 > 0) || S.time >= E.t1) return 0; return S.time >= E.t0 ? 1 : clamp(1 - (E.t0 - S.time) / ECLIPSE.warn, 0, 1); }
+/** The Ring eclipse, every third of a second: the warning, the dark (and the Murmur's small packs), the light again. */
+function eclTick() {
+  const E = S.ecl, D = ECLIPSE;
+  if (E.t1 > 0 && S.time >= E.t1) {
+    // The light comes back: the packs go home.
+    E.t0 = E.t1 = 0; E.dark = 0;
+    for (const id of E.pack) { const u = getE(id); if (u && !u.dead && isWildBot(u)) { u.task = { type: 'home' }; u.path = null; } }
+    E.pack = [];
+    postMsg(ME, 'The Ring\'s shadow has passed: daylight again, and the Bio Farms grow on.', undefined, undefined, 'info');
+    return;
+  }
+  if (E.t1 > 0) {
+    if (!E.dark && S.time >= E.t0) { E.dark = 1; eclDarkFalls(E); }
+    return;
+  }
+  const at = eclFit(Math.max(E.next, S.time + D.warn));
+  if (S.time < at - D.warn) return;
+  E.n++; E.t0 = at; E.t1 = at + D.dur; E.dark = 0; E.next = at + eclGap(E.n);
+  const L = getE(S.players[ME] ? S.players[ME].lander : 0);
+  postMsg(ME, `Shadow of the Ring (${Math.round(at - S.time)}s): the Ring will pass in front of Corvane, and for a minute it will be night at midday. Bio Farms will stop growing${wildOn() ? ', and the Murmur stir in the dark' : ''}.`, L ? L.x : undefined, L ? L.y : undefined, 'warn');
+  sfx('alert');
+}
+/**
+ * The dark falls: with the Murmur in the game, a small pack (ECLIPSE.pack, the same size for every colony, from the
+ * seed) comes up out of the nest nearest each colony's Command Base and goes for that colony's building nearest the nest.
+ */
+function eclDarkFalls(E) {
+  const L = getE(S.players[ME] ? S.players[ME].lander : 0);
+  postMsg(ME, 'Night at midday: the Ring\'s shadow is over the land.', L ? L.x : undefined, L ? L.y : undefined, 'warn');
+  if (!wildOn() || !murmurCfg()) return;
+  const nests = S.buildings.filter((b) => !b.dead && isNestB(b));
+  if (!nests.length) return;
+  const rng = makeRng(((S.seed ^ 0x6e0b37) + E.n * 3571) >>> 0), size = ECLIPSE.pack[0] + Math.floor(rng() * (ECLIPSE.pack[1] - ECLIPSE.pack[0] + 1));
+  for (const P of S.players) {
+    if (P.absent || P.out || isWild(P.id)) continue;
+    const C = getE(P.lander);
+    if (!C || C.dead) continue;
+    let nest = null, nd = Infinity;
+    for (const b of nests) { const d = dist2(b.x, b.y, C.x, C.y); if (d < nd || (d === nd && b.id < nest.id)) { nd = d; nest = b; } }
+    let tgt = C, td = Infinity;
+    for (const b of S.buildings) { if (b.dead || b.owner !== P.id || !b.built) continue; const d = dist2(b.x, b.y, nest.x, nest.y); if (d < td || (d === td && b.id < tgt.id)) { td = d; tgt = b; } }
+    for (let k = 0; k < size; k++) {
+      const u = spawnCritter(nest, 'scuttler', { type: 'raid', x: tgt.x, y: tgt.y, until: E.t1 + 30, night: 1 });
+      E.pack.push(u.id);
+    }
+    addFx('dust', nest.x + 0.5, nest.y + 0.5, { r: 0.8 });
+    postMsg(P.id, `The Murmur stir in the false dark: ${size} came up out of a nest near you.`, nest.x, nest.y, 'bad');
+  }
+}
+
 /**
  * The trader's offer to player p. As a rule it takes raw goods only (WREN_TAKES: the one p has most over what it likes
  * to keep, at least half again) and brings finished goods only (WREN_BRINGS: the one p has least of against what it
@@ -19277,7 +19358,7 @@ function nestAlarmFoe(b) {
 function nestRally(b) {
   const e = nestAlarmFoe(b);
   if (!e) { b.alT = 0; b.alId = 0; return; }
-  const r2 = sq(MURMUR.alarm.packR), night = murmurNight(S.time) || alwaysNightMap();
+  const r2 = sq(MURMUR.alarm.packR), night = murmurNight(S.time) || alwaysNightMap() || (!!S.ecl && eclDark()); // (the Ring's shadow counts: ECLIPSE)
   for (const u of S.bots) {
     if (u.dead || u.under || !BOTS[u.type].wild || BOTS[u.type].behemoth || !u.task) continue;
     const t = u.task;
@@ -28922,6 +29003,7 @@ function hashState() {
     for (const z of D.spots) { int(z.t); int(z.u); int(z.r); num(z.at); }
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
+  if (S.ecl) { const E = S.ecl; int(-72); num(E.next); int(E.n); num(E.t0); num(E.t1); int(E.dark); for (const id of E.pack) int(id); } // (the Ring eclipse: ECLIPSE)
   if (S.cd) { const C = S.cd; int(-71); num(C.next); int(C.n); if (C.pod) { int(C.pod.x); int(C.pod.y); num(C.pod.at); int(C.pod.n); int(C.pod.down); } } // (the Carrier drop: CARRIER_DROP)
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
@@ -30013,7 +30095,7 @@ function cityList() {
   return _cityL;
 }
 /** Is it dark enough for Arrival City's lights (the game's own night; on an always-night map, all the time)? */
-function cityNight() { return alwaysNightMap() || murmurNight(S.time); }
+function cityNight() { return alwaysNightMap() || murmurNight(S.time) || (!!S.ecl && eclDark()); } // (and under the Ring's shadow: ECLIPSE)
 /**
  * How much faster `owner`'s work at (x, y) goes for Arrival City: 1 + CITY.boost within CITY.reach tiles of the middle of
  * one of theirs that's up (half that while it's dark for want of Fuel), else 1.

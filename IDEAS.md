@@ -62,7 +62,7 @@ One line each; the section named holds the detail.
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - An asymmetric Dam (*The Dam*).
-- Planetary events: Ring eclipse, Flood season (*More planetary events*; Bloom tide and the Carrier drop built Dec 12 2026).
+- Planetary events: Flood season (*More planetary events*; Bloom tide, the Carrier drop and the Ring eclipse built Dec 12 2026).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
@@ -1343,7 +1343,12 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   storm, Ringfall, the solar flare and the *Wren*. Each new one hits every colony alike, comes from the seed and the
   clock (lockstep), and is mirrored for fairness where it touches the land. The owner's pick, if built: the eclipse
   and the Carrier drop.
-  - **Ring eclipse.** The Ring's shadow sweeps across the land and for about a minute it's night at midday: the
+  - **Ring eclipse (BUILT Dec 12 2026, the owner's numbers: `ECLIPSE` in js/defs.js, README's The Ring eclipse):** from
+    15 minutes in, every 20 to 25 from the seed, always at midday (it waits rather than come near dusk or night); a
+    30-second warning, "Shadow of the Ring"; 60 seconds of night at midday: lights on, birds quiet, Bio Farms paused,
+    night rules; with the Murmur on, one small pack (2 or 3 Scuttlers) per colony out of its nearest nest, equal for all.
+    Its own switch under Planetary events, on by default. Open: night-only sight (there is no fog of war to dim), a
+    rival that holds its Harvesters in during the dark. As first filed: The Ring's shadow sweeps across the land and for about a minute it's night at midday: the
     streetlights come on and the birds fall silent. With the Murmur on they stir in the false dark and a few packs come
     up early (a small raid out of hours); without them it's mostly mood, and Bio Farms pause their growth. Brings the
     fear of the night into the day.

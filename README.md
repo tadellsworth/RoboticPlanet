@@ -5380,6 +5380,25 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   them home once it is taken or after `ai.hold` (240) s: its normal tools, no bonus. `S.cd` ({ next, n, gap?, pod: { x,
   y, at, n, down } }) is hashed (`-71`) and checked; a save from before it loads without one. Test:
   `tools/carrier-drop-test.js`.
+- **The Ring eclipse** (`ECLIPSE` in `js/defs.js`; `eclStart`, `eclFit`, `eclTick`, `eclDarkFalls`, `eclDark`, `eclDepth`,
+  `eclHush` in `js/sim.js`; the owner's spec, Dec 12 2026): with Planetary events on and its own switch (**Ring eclipse**,
+  shown under Planetary events, on by default: `UI.menu.eclipse`, `opts.eclipse`, carried in the lobby's settings), on maps
+  under the sky (`eclMapOk`: not in open space, the Hollow or any always-night map), never in a mission unless its setup
+  calls `eclStart` (*Trade Winds*: due from 10 minutes, its ridden-out eclipses counting toward *Ride out 2 planet
+  events*). Its own clock from the seed: due at `first` (900–960 s), then every `gap` (1200–1500 s, `eclGap`); always at
+  midday: `eclFit` puts the dark (`dur` 60 s) and `near` (30 s) either side of it inside TOD_CYCLE's full day (120–360 s
+  into the 12-minute day), else the next midday, so it never comes at or near dusk or night. `warn` (30 s) ahead "Shadow
+  of the Ring" (a jump to your Command Base); the birds fall quiet through it (`eclHush`: `faunaHush` in
+  `js/wildlife.js`, `biomeCall` in `js/audio.js`). In the dark (`eclDark`): `todNow` mixes the day toward night by
+  `eclDepth` × `dark` (0.85: the lights, headlights and glows come on; just short of the narrator's night line), sweeping
+  in and out over `fade` (6 s) with the shadow's edge drawn across the view (`pevEclipse` in `js/planetev.js`; the night
+  sprites load from the warning on, `todFrame`); Bio Farms' crops stop growing (`growStalks`); the game's night rules
+  hold (`cityNight`: Arrival City burns its Fuel for its lights; `nestRally`: a nest's alarm calls the plain packs near it).
+  With the Murmur in the game (`eclDarkFalls`), each colony gets one pack of `pack` (2–3, the same for all, from the
+  seed) Scuttlers out of the nest nearest its Command Base, on a night raid (`task.night`, so the night's threat rules
+  apply) at its building nearest that nest; when the light comes back they go home. No rival bonus: it meets them as
+  any pack. `S.ecl` ({ next, n, t0, t1, dark, pack, gap? }) is hashed (`-72`) and checked; an older save has none.
+  Test: `tools/ring-eclipse-test.js`.
 - **The Ring drizzle** (`updateDrizzle`, `drizzlePlan`, `drizzleLand` in `js/sim.js`; `DRIZZLE_*` in `js/defs.js`): in
   every game, Planetary events or not (in a mission only with `drizzle: true`; none asks yet), a lone piece of the Ring
   every `DRIZZLE_GAP` (160–240 s, seeded; the first at `DRIZZLE_FIRST`, 710–740 s, once the opening is over) on each colony's share of the planet:

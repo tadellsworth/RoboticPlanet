@@ -2964,6 +2964,19 @@ const WREN_RAW_CHANCE = 0.25;
 const CARRIER_DROP = { first: [1050, 1110], gap: [1200, 1500], warn: 45, fair: 3, fairMax: 12, minFromBase: 14, clear: 6, nest: 8, nestMin: 5, clearMin: 3,
   goods: { alloy: 20, chip: 10, ammo: 20 }, takeR: 1.25, block: 3, after: 120, fall: 2.4, color: '#ffb347', ai: { n: 4, min: 2, hold: 240 } };
 /**
+ * The Ring eclipse (the owner's spec, Dec 12 2026): with Planetary events on and its own switch (Ring eclipse, on by
+ * default), on maps under the sky (not in open space, nor underground in the Hollow). On a clock of its own from the
+ * seed: the first due at `first` s, then every `gap` s, always at midday: the dark and `near` s either side of it inside
+ * the day's full light (TOD_CYCLE's 'day'), so never at or near real dusk or night; if it would be, it waits for the next
+ * midday (eclFit). `warn` s ahead, "Shadow of the Ring"; then `dur` s of night at midday (the light sweeping out and back
+ * over `fade` s, toward night by `dark`: the lights come on, the birds go quiet). In the dark, Bio Farms' crops stop
+ * growing, and the game's night rules hold (Arrival City's lights, a nest's alarm calling the packs up by it). With the
+ * Murmur in the game, each colony gets one small pack of `pack` Scuttlers (the same number for every colony, from the
+ * seed) out of the nest nearest its Command Base, after its building nearest that nest; they go home when it's light.
+ * S.ecl: { next, n, t0, t1, dark, pack, gap? }.
+ */
+const ECLIPSE = { first: [900, 960], gap: [1200, 1500], warn: 30, dur: 60, fade: 6, near: 30, pack: [2, 3], dark: 0.85 };
+/**
  * The Trade Terminal (BDEFS.terminal) runs one standing trade route, "send this good, bring back that one", set on its
  * panel and kept until it's changed. The Trade Post's ledger takes one delivery from each Terminal every `every`
  * seconds (its window). A convoy (a Road Train, or a Freight Train where track runs beside the Terminal) brings a run

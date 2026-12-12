@@ -93,7 +93,11 @@ function todNow() {
   // (Photo mode's slider shows another time of day, but not where it's always night: the Hollow has no daylight.)
   if (TOD.over != null && todForced() !== 'night') return todAt(TOD.over);
   const m = todMode();
-  return m === 'night' ? todMix('night', 'night', 0) : m !== 'day' && S && !todHeld() ? todAt(S.time) : todMix('day', 'day', 0);
+  if (m === 'night') return todMix('night', 'night', 0);
+  // (Under the Ring's shadow, night at midday: the game's own event, whatever the setting. ECLIPSE, js/sim.js)
+  const k = S && !todHeld() && S.ecl && typeof eclDepth === 'function' ? eclDepth() : 0;
+  if (k > 0) return todMix('day', 'night', k * ECLIPSE.dark);
+  return m !== 'day' && S && !todHeld() ? todAt(S.time) : todMix('day', 'day', 0);
 }
 /** Is the menu's demo held at daylight while it fast-forwards (TOD.dayHold, set in main.js; never in a game)? */
 function todHeld() { return !!TOD.dayHold && !(typeof UI !== 'undefined' && UI.inGame); }
@@ -107,10 +111,11 @@ function todFrame() {
   TOD.active = st.a !== 'day' || st.b !== 'day';
   const over = TOD.over != null && todForced() !== 'night'; // (photo mode's time of day: its sets load whatever the setting)
   const m = todMode();
-  if (!S || (!over && (m === 'day' || (todHeld() && m !== 'night')))) { for (const name in TOD.sets) todDropSet(name); return; } // (switched off, or held at day: nothing is kept)
+  if (!S || (!over && ((m === 'day' && !(S.ecl && S.ecl.t1 > 0)) || (todHeld() && m !== 'night')))) { for (const name in TOD.sets) todDropSet(name); return; } // (switched off, or held at day: nothing is kept)
   // The sets in use now and the next one coming (looked up a little ahead), and no others.
   const at = over ? TOD.over : S.time;
   const want = m === 'night' && !over ? new Set(['night']) : new Set([st.a, st.b, todAt(at + 45).a, todAt(at + 45).b]);
+  if (S.ecl && S.ecl.t1 > 0) want.add('night'); // (the Ring's shadow coming: its night sprites loaded ahead, ECLIPSE)
   want.delete('day');
   for (const name of want) todLoadSet(name);
   for (const name in TOD.sets) if (!want.has(name)) todDropSet(name);
