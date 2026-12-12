@@ -69,7 +69,8 @@ One line each; the section named holds the detail.
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender, a host's restore points (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, 2 to 4 players, fleets intercepted) (*Contingency*).
+- Multiplayer Contingency: 2 to 4 people on one globe, allies or rivals (the owner, Dec 12: later) (*Contingency*).
+- Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
 **Economy and logistics**
@@ -945,7 +946,13 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
   them over; whether a log counts across devices.
 - Landmark marks on the minimap; the Pathfinder wreck as a landmark is the owner's (LORE.md's open question).
-- Later: 2 to 4 players on the same planet map; the globe greened (stage 5) or flooded (a Sluice).
+- **Multiplayer Contingency (the owner, Dec 12 2026: later).** 2 to 4 people on the same globe, as allies or against
+  each other (CONTINGENCY.md "Later"). To work out when it's taken up: turns taken together (each player sets their
+  moves, then all resolve) or in order; a territory battle between two people is an ordinary multiplayer game on the
+  lockstep, one against the computer is played by its owner (allies may join it); auto-resolve only when every side in
+  it agrees; the campaign saved on the host and offered to the others to rejoin (Rejoin, the restore points); synced
+  with accounts as solo campaigns are. Not started.
+- Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
 ## Contingency: deeper factions with sealed orders (proposal, shelved Nov 23 2026; maybe an overnight job)
