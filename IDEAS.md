@@ -1565,6 +1565,28 @@ fights; no deposits on a post's ground (the owner, Nov 2026). Still open:
   Terminal stands, 3 strong, never against guns or more than 2 foes (v2/v3; Long haul 3 back to the win); a Fortress
   game lost at 19 minutes with the band switched off too. So what's left is the map and the fighting at the post (one
   post, no safe ground). Open: is that a weaker rival or a different game?
+  *The clean baseline and the cause (Dec 12 2026; not shipped):* the same 36 games on f21fda2c's parent and on
+  f21fda2c itself, one bench tool: **parent 13/15/8, 17; f21fda2c 11/23/2, 12**, so the drop is real. Nearly all of it
+  is the 12 Long haul games against the sealed line and the forward base: 9.5 to 5 (six games flipped, all toward the
+  turtler); the 24 turtler games 7.5 to 7. Not the trade (0 to 7 runs a game either way) and not the Terminal (the rival
+  with no Terminal, `BENCH_NOTERM=1`: 3.5 of 12). **The no-fire ground was most of it:** the parent with `calm` 0 (its
+  three posts and old rules, only the no-fire ground gone; tag `diag-calm0`) falls to 6 of 12 and flips the same games
+  (Long haul 7 fortress at both jitters, sealed 11 at jitter 1, sealed 3 at jitter 0). On Long haul (45 wide) the old
+  three posts stood across the middle row, their 7x7 no-fire squares 21 of its 45 tiles: no line piece could be built
+  there and nothing in them was shot, so the sealed line's creep past the middle and the fortress army's reach were cut
+  short, and the rival's Terminal and bands by the middle stood safe. The rest is the post band: with the rival's band
+  off (`BENCH_POSTHOLD=rival`) the 12 come to 7.5; the one post lands on the straight line between the bases (the
+  fairest spot is the middle of the war's road), so the band and the Terminal are fought for in front of the sealed line
+  and the forward base (the rival's field losses on garrison and repair tasks double).
+  Tried (branch `tradefix-v1`): the post placed off the war's road (`TRADE_POST.side`: up to 14 tiles off the lines
+  between colonies, 0.5 a tile, inside the fairness limit; Long haul's post goes to a flank) and no band to a post with a
+  foe gun within 12 tiles: **11/16/9, 15.5**, sealed and fortress 7 of 12, turtler 8.5 of 24. Better than 12, but under
+  the 17 and only by draws (11 wins as before), so not shipped. Options: keep the one post and take the bench's 17 as
+  partly the old no-fire strip hobbling the sealed and fortress opponents (a new baseline of 12, or 15.5 with the
+  off-road post); or teach the rival to fight the sealed line and forward base without a safe strip (its field losses
+  repairing and garrisoning near the front); a bigger set before either call. Results: the session scratchpad
+  `tradefix/` (`par`, `main`, `nophR`, `noterm`, `calm0`, `v1`). Bench toggles shipped: `BENCH_POSTHOLD=off|rival|turtler`
+  (no band for the post), `BENCH_NOTERM=1` (the rival builds no Terminal).
 - **The rivals' escort:** two warbots, as for a person; the plan's "an Outpost on the way" isn't built.
 - **Ports and ships:** a Port-side Terminal (Container Ship convoys) would suit the island maps.
 
