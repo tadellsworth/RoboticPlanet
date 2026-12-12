@@ -161,6 +161,20 @@ Where it differs from the spec, and why:
   (the owner's call of Dec 6). Its raid strike is a plain attack sent once the raid tunnel opens; its marches take a
   tunnel only when findPath finds it shorter.
 - **Art:** day art only (no morning, evening or night re-lights yet: ART_GUIDE Batch 53).
+- **The rival on the Warlord bench** (the 18 games: turtler 12, fortress 3, sealed 3; main 90a20d21 against each
+  version; R / T / d over the 18, score = wins + half the draws):
+  - *main:* 7 / 9 / 2, **8**.
+  - *v1* (Tunneler from 18 min, its army at 60% of its want, supply lines for a way round 1.7 times the straight line):
+    stopped after 1 game; Standard 3 a draw, not main's win (army at 30 down 9).
+  - *v3* (from 25 min, army 80%): 9 games, only Standard 3 and Long haul 9 bored; R to d and T to d.
+  - *v4* (army 60%, ordered only with a tunnel in hand, the whole tunnel's Fuel first; up to 3 supply tunnels):
+    Standard 3 bored three and drew; *v5* (one supply line) and *v6* (a way round twice the line) lost it to the turtler.
+  - *v7, shipped* (supply lines only where the way on foot runs under a foe's guns, and raids): **7 / 9 / 2, 8**, every
+    winner as main's: no tunnel was bored in the 18 (none of their supply routes ran under guns, the raid's army was
+    never there). Standard 3 (main's win at 70 minutes) flipped with any tunnel at all: at 18 games one rule's worth is
+    smaller than a game in three flipping, so the detour supply line waits for a bigger set. `node
+    tools/tunneler-ai-test.js` turns the detour (1.7) and a lighter raid army on to run the machinery through whole games.
+  - **Open:** the detour supply line and earlier raids on the bigger set (36 games, two jitters).
 - **Open:** a rival Grader for cave-ins; re-routing or branching a cut tunnel; tunnels for allies; the night art.
 
 

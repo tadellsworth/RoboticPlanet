@@ -1726,10 +1726,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     to a third, building outlines, your tunnels lit with road or track, cave-ins, portals, traffic, the Tunneler's face;
     the Bore being planned), `tunSealedEnds`, `tunDrawPortal`, `tunDrawSpoil`, `drawTunneler`. Your robots moved to
     Shift+B (U was theirs). Terrain routes (`rtWalk`) take your open tunnels for Ground.
-  - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 18 minutes, with spare Alloy, Chips and Fuel and its
-    army at 80% of its want, one Tunneler at a time from its Foundry, at most 3 tunnels a game: a supply tunnel
-    (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot is 1.7 times the straight line, or
-    under a foe's guns; road laid through it) or one raid (`aiTunnelRaid`: out 9 tiles short of the rival's Command
+  - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 25 minutes, with 10 Fuel and its army
+    at 60% of its want (cutting only above 2 Fuel, for its chargers; setting off only with the whole tunnel's Fuel in hand; stuck 3 minutes for Fuel, it stops and goes on later), and only with a tunnel to bore then, one Tunneler at a time from its Foundry, at most 2 tunnels a game: one supply tunnel
+    (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot runs under a foe's guns
+    (`detour` 0: none for a long way round alone, after the bench); road laid through it) or one raid (its army at 90% of its want; `aiTunnelRaid`: out 9 tiles short of the rival's Command
     Base; on breaking through, `sendAttack` of 8 at the nearest building). It hunts foe portals within 14 tiles of its
     buildings (`aiPortalHunt`), guards where it hears drilling (`P.raided`), and has no Grader to cave anything in. The
     Warlord bench keeps it off for the turtler.

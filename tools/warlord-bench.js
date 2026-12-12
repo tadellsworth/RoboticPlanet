@@ -570,6 +570,8 @@ const game = new Function('sfx', source + `
         downTypes: downs.reduce((o, d) => (o[d.type] = (o[d.type] || 0) + 1, o), {}) },
       // (trade: runs made by the turtler and the rival, and, with one Trade Post to hold (Dec 11 2026), how often each took it and who held it at the end)
       trade: { log: tradeLog, runs: [ME, RV].map((q) => (S.players[q].trade && S.players[q].trade.sold) || 0), took: [ME, RV].map((q) => S.players[q].stats.posts || 0), hold: (S.posts || []).map((q) => (q.hold ?? -1) + 1) },
+      // (the Tunneler's tunnels, Dec 12 2026: each colony's, when it began, how long, whether it broke through, what for)
+      tunnels: (S.tunnels || []).map((T) => ({ o: T.o, n: T.p.length, op: T.op, cv: T.cv ? 1 : 0, rd: T.rd, kind: T.sup ? 'sup' : T.raid ? 'raid' : '' })), tunnelers: (S.players[RV].madeBots && S.players[RV].madeBots.tunneler) || 0,
       track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});

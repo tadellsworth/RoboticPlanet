@@ -3017,20 +3017,22 @@ function aiRopeway(p, maxSites) {
 /*
  * The rival's Tunneler (TUNNEL), on the player's terms: no bonus, its Fuel and goods as anyone's. From `from` s in, with
  * `fuel` Fuel in hand and its army at `army` of what it wants, it has one Tunneler made at its Bot Foundry (one at a
- * time, at most `most` tunnels a game; the Foundry pays its parts round by round as for any robot). At the face it
- * cuts only while it has more than `keepFuel` Fuel (boreStep: its chargers come first). An idle Tunneler bores, every
- * `every` s at most:
- *  - a supply line: to one of its far buildings (a mine, a Depot, an Outpost, a Trade Terminal) whose way on foot from
- *    the Command Base is `detour` times the straight line or more, or runs through a foe's gun cover; from open ground
- *    by its base toward it, out by it; then road laid through it (paid like a road, as anyone's);
- *  - a raid: from open ground of its own toward the rival's Command Base, out `raidNear` tiles short of it, away from
+ * time; at most `most` tunnels a game, one supply line and one raid), and only when it has a tunnel to bore then (the
+ * Foundry pays its parts round by round as for any robot). At the face it cuts only while it has more than `keepFuel`
+ * Fuel (boreStep: its chargers come first), sets off only with the whole tunnel's Fuel in hand, and stuck for Fuel
+ * `stall` s it stops, to go on with that tunnel later. An idle Tunneler bores, every `every` s at most:
+ *  - a supply line: to one of its far buildings (a mine, a Tap, a Depot, an Outpost, a Trade Terminal) whose way on foot
+ *    from the Command Base runs through a foe's gun cover (or, with `detour` set, is that many times the straight line:
+ *    0 since the Warlord bench of Dec 12 2026, where every version that bored for the detour alone lost a game it won);
+ *    from open ground by its base toward it, out by it; then road laid through it (paid like a road, as anyone's);
+ *  - a raid (its army at `raidArmy` of what it wants): from open ground of its own toward the rival's Command Base, out `raidNear` tiles short of it, away from
  *    the guns there if it can; when it breaks through, a strike of `strike` warbots goes for the nearest building
  *    there (its routes take the tunnel when it's the shorter way: findPath's link).
  * It answers drilling it hears (tunHear: its nearest guard goes, as for a raid on its land: P.raided) and sends `hunt`
  * warbots at an enemy portal it sees within `see` tiles of its buildings (once a minute a portal). It has no Grader to
  * cave a tunnel in (the owner's call of Dec 6 2026: the rival orders none), so guarding is its answer.
  */
-const AI_TUNNEL = { from: 1080, every: 20, army: 0.6, fuel: 6, keepFuel: 4, most: 3, detour: 1.7, minLen: 10, maxLen: 60, raidNear: 9, strike: 8, hunt: 4, see: 14 };
+const AI_TUNNEL = { from: 1500, every: 20, army: 0.6, raidArmy: 0.9, fuel: 10, keepFuel: 2, stall: 180, most: 2, detour: 0, minLen: 10, maxLen: 60, raidNear: 9, strike: 8, hunt: 4, see: 14 };
 function aiTunnel(p, lander) {
   const P = S.players[p];
   if (S.mode === 'colony' || S.time < AI_TUNNEL.from || S.tick % 30 !== (p * 7) % 30) return;
@@ -3054,22 +3056,32 @@ function aiTunnel(p, lander) {
     let army = 0;
     for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) army++;
     if (army < aiWantArmy(aiLevel(p), p) * AI_TUNNEL.army) return;
+    // (only with a tunnel worth boring now: planned for a Tunneler standing at its Command Base)
     const f = S.buildings.find((b) => !b.dead && b.built && b.owner === p && b.type === 'foundry');
-    if (f && !(f.orders && f.orders.tunneler > 0)) (f.orders || (f.orders = {})).tunneler = 1;
+    if (!f || (f.orders && f.orders.tunneler > 0) || S.time - (P.tunLook || -1e9) < 60) return;
+    P.tunLook = S.time;
+    const ghost = { owner: p, type: 'tunneler', x: lander.x + 0.5, y: lander.y + 0.5, dead: false };
+    if ((!T0.some((T) => T.sup) && aiTunnelSupply(p, lander, ghost)) || (army >= aiWantArmy(aiLevel(p), p) * AI_TUNNEL.raidArmy && !T0.some((T) => T.raid) && aiTunnelRaid(p, lander, ghost))) (f.orders || (f.orders = {})).tunneler = 1;
     return;
   }
+  // (short of Fuel at the face for `stall` s: it stops and comes up, to go on later with the Fuel in hand)
+  if (tn.tnF && /Fuel/.test(tn.bStat || '')) { if (!tn.fuelWait) tn.fuelWait = S.time; else if (S.time - tn.fuelWait > AI_TUNNEL.stall) { boreStop(tn); delete tn.fuelWait; P.tunAt = S.time + AI_TUNNEL.stall; return; } }
+  else if (tn.fuelWait) delete tn.fuelWait;
   if (tn.task || tn.tnF || S.time - (P.tunAt || -1e9) < AI_TUNNEL.every) return;
   P.tunAt = S.time;
   // a tunnel of its own left caved in or unfinished: on with that one
   for (const T of T0) {
     for (const e of [0, 1]) {
       const t = e ? T.p[T.p.length - 1] : T.p[0];
-      if (boreResumable(p, t) && S.zone[t] === botZone(tn) && !orderBore(p, tn, [t])) return;
+      const left = T.cv && T.cv.length ? T.cv.reduce((n, c) => n + c[1] - c[0] + 1, 0) : T.p.length - T.d;
+      if (boreResumable(p, t) && S.zone[t] === botZone(tn) && goodTotal(p, 'fuel') >= left + AI_TUNNEL.keepFuel && !orderBore(p, tn, [t])) return;
     }
   }
   if (T0.length >= AI_TUNNEL.most || goodTotal(p, 'fuel') < AI_TUNNEL.fuel) return;
-  const route = aiTunnelSupply(p, lander, tn) || (T0.some((T) => T.raid) ? null : aiTunnelRaid(p, lander, tn));
-  if (!route) return;
+  let army = 0;
+  for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) army++;
+  const route = (T0.some((T) => T.sup) ? null : aiTunnelSupply(p, lander, tn)) || (T0.some((T) => T.raid) || army < aiWantArmy(aiLevel(p), p) * AI_TUNNEL.raidArmy ? null : aiTunnelRaid(p, lander, tn));
+  if (!route || goodTotal(p, 'fuel') < route.list.length + AI_TUNNEL.keepFuel) return; // (the Fuel for all of it in hand)
   if (orderBore(p, tn, route.list)) return;
   P.tunPlan = { kind: route.kind, at: S.time };
 }
@@ -3114,7 +3126,7 @@ function aiTunnelSupply(p, lander, tn) {
     if (S.tunnels && S.tunnels.some((T) => T.o === p && T.sup && dist2((T.p[T.p.length - 1] % S.W), (T.p[T.p.length - 1] / S.W) | 0, b.x, b.y) < 64)) continue;
     const path = findPath(lander.x, lander.y, b.x, b.y, undefined, { who: p, maxExpanded: 20000 });
     const hot = path ? path.some((t) => danger[t] & 1) : true, ratio = path ? path.length / d : 99;
-    if (!hot && ratio < AI_TUNNEL.detour) continue;
+    if (!hot && (!AI_TUNNEL.detour || ratio < AI_TUNNEL.detour)) continue;
     const score = (hot ? 2 : 1) * ratio;
     if (score > bs) { bs = score; best = b; }
   }
