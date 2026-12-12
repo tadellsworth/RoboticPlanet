@@ -5343,7 +5343,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `footPlace`), closes roads (`roadLike`, `roadLikeFor`: road-only traffic routes round, and its routes over newly covered
   tiles are dropped, `tideChanged`, which bumps `roadVer`/`railVer`) and track (`railStep`), and halves walking speed
   (`tideSlow` in `speedMul`; `tileCost` charges it as off-road at half speed). Uncut, it grows a ring every `grow` (120 s)
-  to `most` (5×5), never onto a building; it fades `life` (900 s) after it came; in an Engine's circle at Rain or later it
+  to `most` (5×5), never onto a building; it fades `life` (900 s) after it came, and its tiles over a road or track `roadLife` (300 s) after it came (Dec 12:
+  with no Torch, a colony's roads were shut for up to 2,800 patch-seconds a game; cutting is still Torches' and
+  Harvesters' alone); in an Engine's circle at Rain or later it
   withers `wither` tile a second. **Torches** burn it (`tideburn` order: select them and right-click a patch,
   `onMapCommand`; task `tideburn`): `burn` (1.5 s) of the tank clears the tiles within `burnR` (1.5) of the one aimed at,
   tile after tile till the patch is gone, refilling at `fuelPoint` when dry. **Harvesters** (any gathering Fiber) cut

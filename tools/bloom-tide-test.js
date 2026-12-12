@@ -81,6 +81,7 @@ const HELP = `
     const i = best % S.W, j = (best / S.W) | 0;
     const before = roadLike(best);
     mkPatch(0, i, j, 1, true);
+    globalThis.ROADT = best;
     return JSON.stringify({ t: best, i, j, before, after: roadLike(best), net: roadNet().comp ? 1 : 0 });`));
   check('roads blocked: a road under the tide is closed to traffic', road && road.before === true && road.after === false, road);
   // Track: two track tiles side by side join, and don't under the tide.
@@ -120,6 +121,13 @@ const HELP = `
     runFor(4); const gone = !S.bt.ps.some((q) => q.id === PID);
     return JSON.stringify({ still, gone, t0 });`));
   check('fade at 15 minutes', f.still && f.gone, f);
+  // Over a road or track it fades sooner: those tiles 5 minutes after it came, the rest still there.
+  const rf = JSON.parse(run(c, `for (const P of S.bt.ps.slice()) { P.tiles = []; } runFor(1);
+    const P = mkPatch(0, ROADT % S.W, (ROADT / S.W) | 0, 1, true), n = P.tiles.length, road = P.tiles.filter((t) => S.road[t]).length;
+    P.t0 = S.time - 296; runFor(2); const shut = !!tideAt(ROADT) && !roadLike(ROADT);
+    runFor(4); const open = !tideAt(ROADT) && roadLike(ROADT), left = S.bt.ps.includes(P) ? P.tiles.length : 0;
+    return JSON.stringify({ n, road, shut, open, left, onRoad: P.tiles.filter((t) => S.road[t]).length });`));
+  check('over a road: those tiles fade at 5 minutes, the rest stays', rf.shut && rf.open && rf.road > 0 && rf.left > 0 && rf.onRoad === 0, rf);
 }
 
 // 3. Clearing: a Torch burns a patch; a Harvester cuts one for Fiber; an Engine's circle at Rain keeps it clear.

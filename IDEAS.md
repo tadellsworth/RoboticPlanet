@@ -1372,7 +1372,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **Bloom tide** (only in the Bloom): **built Dec 12 2026** to the owner's numbers (`BLOOM_TIDE`, README): its own Rule
     beside Planetary events, on by default; a tide every 10 to 15 minutes from the seed, the first at about 12, a minute's
     warning; 3 or 4 patches of 3x3 on each colony's land by its buildings, closing roads and track, blocking building,
-    half speed; a ring more every 2 minutes uncut, to 5x5; gone after 15 minutes; Torches burn it, Harvesters cut it for
+    half speed; a ring more every 2 minutes uncut, to 5x5; gone after 15 minutes (over roads and track after 5, Dec 12:
+    the no-Torch weak spot fixed); Torches burn it, Harvesters cut it for
     2 Fiber a tile, an Engine's circle at Rain keeps it clear.
 - **Airships and the rival** (Nov 17). The Airship and its Mooring Masts are player-only for now: no rival builds Masts
   or Airships, though its Flak Guns (and armoured trains' flak) shoot yours down. Open: should a rival (an Architect, say)

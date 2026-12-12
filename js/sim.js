@@ -17285,6 +17285,11 @@ function tideTick() {
   const ch = new Set();
   for (const P of B.ps) {
     if (S.time - P.t0 >= BLOOM_TIDE.life) { for (const t of P.tiles) ch.add(t); P.tiles = []; B.v++; continue; }
+    // (over a road or track it fades sooner, BLOOM_TIDE.roadLife s after it came: no colony is cut off for long)
+    if (S.time - P.t0 >= BLOOM_TIDE.roadLife) {
+      const keep = P.tiles.filter((t) => !S.road[t] && !(S.rail && S.rail[t]));
+      if (keep.length < P.tiles.length) { for (const t of P.tiles) if (S.road[t] || (S.rail && S.rail[t])) ch.add(t); P.tiles = keep; B.v++; }
+    }
     // (in an Engine's rain: it withers back, a tile at a time, the nearest the Engine's middle first)
     let w = 0;
     for (let k = 0; k < P.tiles.length && w < BLOOM_TIDE.wither; k++) {

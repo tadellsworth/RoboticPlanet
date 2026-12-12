@@ -2908,11 +2908,12 @@ const DUST_SPEED = 0.65, FLARE_DRAIN = 2;
  * its buildings, `apart` tiles from each other, never on a building, a deposit, a slope or an Atmosphere Engine's circle at
  * Rain or later (whose ground it withers out of, `wither` tiles a patch a second). Roads and track under it are closed (no
  * traffic), nothing is built on it, and robots cross it at `slow` speed. A patch no one has cut grows a ring every `grow`
- * s, to `most` tiles across, never onto a building, and fades `life` s after it came. A Torch burns it: `burn` s of fire
+ * s, to `most` tiles across, never onto a building, and fades `life` s after it came; its tiles over a road or track fade
+ * sooner, `roadLife` s after it came (so a colony with no Torch isn't cut off for long). A Torch burns it: `burn` s of fire
  * (that much of its tank) takes the tiles within `burnR` of the one it aims at. A Harvester's worker cuts a tile in `cut`
  * s, for `fiber` Fiber. Workers can't clear it. S.bt: { next, n, warned, id, v, ps: [{ id, o, x, y, r, t0, cut, tiles }] }.
  */
-const BLOOM_TIDE = { first: [690, 750], gap: [600, 900], warn: 60, n: [3, 4], size: 3, most: 5, grow: 120, life: 900, near: [2, 7], apart: 5,
+const BLOOM_TIDE = { first: [690, 750], gap: [600, 900], warn: 60, n: [3, 4], size: 3, most: 5, grow: 120, life: 900, roadLife: 300, near: [2, 7], apart: 5,
   slow: 0.5, burn: 1.5, burnR: 1.5, cut: 6, fiber: 2, wither: 1, color: '#b070ff' };
 const DUST_ENDLESS = 1e9; // the end (s) of an Endless dust storm's storm (a challenge modifier, MODS.dust): never
 const METEOR_HITS = 6, METEOR_DAMAGE = 4, METEOR_BOT_DAMAGE = 1.5, METEOR_RICH = 2;
