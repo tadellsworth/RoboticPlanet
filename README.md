@@ -6757,7 +6757,7 @@ art/art-manifest.js       register custom art here
 art/lore/                 the Lore guide's pictures (the planet, the atlas, the regions, the Murmur), and the menu planet's
                           face (ithaca-map.webp, the atlas made small)
 art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp) and clouds
-art/menu/                 the Campaigns cards' pictures: 160 px crops of art/lore/ (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
+art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
 tools/atlas/              atlas.py draws the atlas of Ithaca I (LORE.md) and the menu planet's face; globe.py its globe views;
