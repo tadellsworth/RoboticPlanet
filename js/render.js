@@ -8826,6 +8826,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerGround === 'function') walkerGround(ctx, ox, oy, z); // (the Walking Factory's yard and track: js/walker.js)
   if (S.dam && typeof damGround === 'function') damGround(ctx, ox, oy, z, v0, v1); // (The Dam: the flood, the lakebed: js/dam.js)
   if (S.fld && typeof t4Overlay === 'function') t4Overlay(ctx, ox, oy, z, v0, v1); // (a Sluice's flood, graded with the ground: js/terraform4.js)
+  if (typeof pevDraw === 'function') pevDraw(ctx, ox, oy, z, false); // (the planet events on the ground: the Carrier pod, js/planetev.js)
   if (S.orb && typeof orbitalBridges === 'function') orbitalBridges(ctx, ox, oy, z, v0, v1); // (Orbital platforms: the drawbridges' leaves and lamps)
   if (R.void) { ctx.save(); ringClipLand(ctx, ox, oy, z); } // (The Ring: the day's light is on the asteroids only)
   if (typeof tfGround === 'function') tfGround(ctx, ox, oy, z, inView); // (the ground of Earthworks being dug and filled, fresh soil, track marks: js/terraform.js)
@@ -9336,6 +9337,7 @@ function render(dtReal) {
   if (typeof drawRadAir === 'function') drawRadAir(ctx, ox, oy, z, v0, v1); // (radiation: motes, robots sickening, a hot ruin's smoke and light column, the Geiger crackle: js/radfx.js)
   if (S.cave) { ctx.save(); caveClip(ctx, ox, oy, z, false); } // (the sky's weather and planet events show on the surface only)
   if (S.event) drawEvent(ctx, ox, oy, z);
+  if (typeof pevDraw === 'function') pevDraw(ctx, ox, oy, z, true); // (and from the sky: the Carrier pod falling, js/planetev.js)
   drawWeather(ctx, ox, oy, z); // sandstorms, rain, snow (looks only; js/weather.js)
   if (S.cave) ctx.restore();
   drawTremors(ctx, ox, oy, z); // (the Hollow: dust from the roof, and where rock is about to fall)
@@ -12699,6 +12701,7 @@ function renderMinimap() {
     ctx.beginPath(); ctx.arc(x, y, 2 + f * 6, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
+  if (typeof pevMinimap === 'function') pevMinimap(ctx, sx, sy); // (the planet events: the Carrier pod's spot, js/planetev.js)
   // Trade Posts: gold diamonds (ringed in the holder's colour).
   if (S.posts) for (const p of S.posts) {
     const x = (p.x + 0.5) * sx, y = (p.y + 0.5) * sy, r = Math.max(3, sx * 1.4);

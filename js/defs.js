@@ -2948,6 +2948,22 @@ const TRADE_BONUS = 1.3;
 const WREN_TAKES = ['stone', 'fiber', 'ore', 'crystal', 'crude'], WREN_BRINGS = ['cement', 'alloy', 'chip', 'fuel', 'ammo'];
 const WREN_RAW_CHANCE = 0.25;
 /**
+ * The Carrier drop (the owner's spec, Dec 12 2026): with Planetary events on and its own switch (Carrier drop, on by
+ * default), on every map with a walkable surface under the sky (not in open space nor in the Hollow), never in a mission
+ * unless it asks. On a clock of its own from the seed (lockstep): the first at `first` s, then every `gap` s. `warn` s
+ * ahead a message and a minimap marker show where the pod will come down: one of the Carriers' last reserves, falling
+ * off course (LORE.md). It lands on open ground every colony walks to (cdSpot: the Trade Posts' fairness, placePosts)
+ * within `fair` steps of the same distance from each Command Base (`fairMax` at the most, the map allowing), `minFromBase`
+ * steps from every one, `clear` tiles from any colony's building and `nest` from a Murmur nest (`nestMin` and `clearMin`
+ * where nothing else is fair): never in a base or on a building. It holds `goods`. The first colony with any robot of its own (Workers and Haulers too, not aircraft) within
+ * `takeR` tiles of it takes all of it, unless an armed enemy (or the Murmur) stands within `block` tiles; the goods go
+ * straight to its storage nearest the pod. Untaken, it lies there; the next comes no sooner than `after` s after it is
+ * taken. The rival races for it: `ai.n` warbots (at least `ai.min` to spare) to a rally flag on it, called home once
+ * it is taken or after `ai.hold` s. S.cd: { next, n, gap?, pod: { x, y, at, n, down } | null }.
+ */
+const CARRIER_DROP = { first: [1050, 1110], gap: [1200, 1500], warn: 45, fair: 3, fairMax: 12, minFromBase: 14, clear: 6, nest: 8, nestMin: 5, clearMin: 3,
+  goods: { alloy: 20, chip: 10, ammo: 20 }, takeR: 1.25, block: 3, after: 120, fall: 2.4, color: '#ffb347', ai: { n: 4, min: 2, hold: 240 } };
+/**
  * The Trade Terminal (BDEFS.terminal) runs one standing trade route, "send this good, bring back that one", set on its
  * panel and kept until it's changed. The Trade Post's ledger takes one delivery from each Terminal every `every`
  * seconds (its window). A convoy (a Road Train, or a Freight Train where track runs beside the Terminal) brings a run

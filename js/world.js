@@ -4165,6 +4165,8 @@ function newGame(opts) {
   if (opts.events) { S.events = true; S.event = null; S.nextEvent = EVENT_FIRST; }
   // The Bloom tide (BLOOM_TIDE): on the Bloom, with Planetary events on and its own switch (on unless set off), never in a mission.
   if (opts.events && opts.bloomTide !== false && settings.biome === 'alien' && !opts.mission) tideStart();
+  // The Carrier drop (CARRIER_DROP): with Planetary events on and its own switch (on unless set off), never in a mission.
+  if (opts.events && opts.carrierDrop !== false && !opts.mission && cdMapOk()) cdStart();
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
@@ -5399,6 +5401,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.dam && typeof damAt === 'function' && damAt(t)) return { ok: false, reason: 'The dam stands here: tap it to Demolish or Reinforce it.' };
   if (S.town && townRuinAt(t)) return { ok: false, reason: `${TOWN_KINDS[townRuinAt(t).k].name.replace(/^the /i, 'The ')} of Passenger Town stands here: tap it and Strip for salvage to open its lot.` };
   if (S.walker && walkerYard(i, j)) return { ok: false, reason: 'The Walking Factory\'s yard: it walks here, so nothing can be built on it.' };
+  { const why = evBuildWhy(t); if (why) return { ok: false, reason: why }; } // (the planet events' ground: the Carrier pod's)
   if (S.ewK && S.ewK[t]) return { ok: false, reason: 'An earthwork stands here (an Earth Bank, a Fire Trench or Dragon\'s Teeth).' };
   const land = landRule(owner, type, t);
   if (land) return { ok: false, reason: land };
@@ -7933,6 +7936,12 @@ function checkSave(o) {
     if (!obj(B) || !Number.isFinite(B.next) || !int(B.n) || B.n < 0 || ![0, 1].includes(B.warned) || !int(B.id) || B.id < 1 || !int(B.v) || !Array.isArray(B.ps) || B.ps.length > 64) bad();
     for (const P of B.ps) if (!obj(P) || !int(P.id) || !int(P.o) || P.o < 0 || P.o >= o.players.length || !int(P.x) || !int(P.y) || P.x < 0 || P.y < 0 || P.x >= o.W || P.y >= o.H ||
       !int(P.r) || P.r < 0 || P.r > (BLOOM_TIDE.most - 1) / 2 || !Number.isFinite(P.t0) || ![0, 1].includes(P.cut) || !Array.isArray(P.tiles) || P.tiles.length > BLOOM_TIDE.most * BLOOM_TIDE.most || !P.tiles.every(tileOk)) bad();
+  }
+  // The Carrier drop (S.cd, see cdTick): its clock, and the pod on its way or down, on the map.
+  if (o.cd != null) {
+    const C = o.cd, P = obj(C) ? C.pod : null;
+    if (!obj(C) || !Number.isFinite(C.next) || !Number.isInteger(C.n) || (C.gap != null && !(Array.isArray(C.gap) && C.gap.length === 2 && C.gap.every(Number.isFinite))) ||
+      (P != null && !(obj(P) && Number.isInteger(P.x) && Number.isInteger(P.y) && P.x >= 0 && P.y >= 0 && P.x < o.W && P.y < o.H && Number.isFinite(P.at) && Number.isInteger(P.n) && (P.down === 0 || P.down === 1)))) bad();
   }
   if (o.event) {
     const E = o.event;

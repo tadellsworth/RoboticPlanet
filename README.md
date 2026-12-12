@@ -5353,6 +5353,33 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   its roads or track and no Torch at all, its Bot Foundry orders one (as it orders any). Messages: the
   warning, and on each tide where your patches are, with a jump to the first. Hashed (`hashState`) and checked in saves
   (`checkSave`); a save without `bt` has no tide.
+- **The Carrier drop** (`CARRIER_DROP` in `js/defs.js`; `cdStart`, `cdTick`, `cdSpot`, `cdTake` in `js/sim.js`; drawn in
+  `js/planetev.js`; the owner's spec, Dec 12 2026): with Planetary events on and its own switch (**Carrier drop**, a
+  Rule shown under Planetary events, on by default: `UI.menu.carrier`, `opts.carrierDrop`, carried in the lobby's
+  settings), on every map with a surface (`cdMapOk`: not The Ring, Orbital platforms, The Graveyard, The Void Fleet or
+  the Hollow; on Hollowgate on the surface only), never in a mission unless its setup calls `cdStart` (*Border
+  Dispute*: from 4 minutes, every 5 to 6, with a goal *Win a Carrier drop*). Its own clock from the seed: the first at
+  1050–1110 s, then every 1200–1500 s (`cdGap`). 45 s ahead (`warn`) it picks the spot (`cdSpot`) and says where (a
+  message with a jump, an amber marker with a countdown on the map, a pulsing ring on the minimap, `pevMinimap`;
+  nothing can be built there, `evBuildWhy` in `canPlace`): open, bare ground (`cdOk`) 2 tiles in from the edge, out of
+  every colony's land if it can be, `clear` (6) tiles from any colony's building and `nest` (8) from a Murmur nest (3 and
+  5, `clearMin` and `nestMin`, where nothing else is fair: Crossroads for four, a crowded map late on; never on a
+  Trade Post's pad),
+  at least `minFromBase` (14) steps from every Command Base, and as near the same distance on foot from each as the map
+  allows (`cdWalk`, 4-way steps over walkable ground; within `fair` 3, doubling to `fairMax` 12), the Trade Posts'
+  rule; where the colonies don't share the ground or it has no fair spot (Twin Valleys for four), by `travelCost`
+  (bridges, ferries and tunnels counted), within twice that. With no such spot that drop burns up. It falls
+  (`fall` 2.4 s, a burning streak) and lands with a small impact (no harm), a gunmetal capsule with an amber band and a
+  blinking beacon (code-drawn). It holds `goods` (20 Alloy, 10 Chips, 20 Ammo). Every third of a second, the colony with
+  a robot of its own (any ground robot, Workers and Haulers too; not aircraft) within `takeR` (1.25) tiles takes it all
+  (the nearest robot first; ties to the lower player), unless an armed enemy (an army robot with Ammo, or any Murmur)
+  stands within `block` (3) tiles: the goods go to its storage nearest the pod (`storeFor`, else the Command Base),
+  `P.stats.carriers` counts it, and every player is told who took it. Untaken it lies there; the next comes no sooner
+  than `after` (120) s after it is taken. The rival (`aiCarrier` in `js/ai.js`) races for it from the warning on with
+  `ai.n` (4) warbots from its garrisons to a rally flag on it (`sendToRally`, when it has `ai.min` 2 to spare), calls
+  them home once it is taken or after `ai.hold` (240) s: its normal tools, no bonus. `S.cd` ({ next, n, gap?, pod: { x,
+  y, at, n, down } }) is hashed (`-71`) and checked; a save from before it loads without one. Test:
+  `tools/carrier-drop-test.js`.
 - **The Ring drizzle** (`updateDrizzle`, `drizzlePlan`, `drizzleLand` in `js/sim.js`; `DRIZZLE_*` in `js/defs.js`): in
   every game, Planetary events or not (in a mission only with `drizzle: true`; none asks yet), a lone piece of the Ring
   every `DRIZZLE_GAP` (160–240 s, seeded; the first at `DRIZZLE_FIRST`, 710–740 s, once the opening is over) on each colony's share of the planet:

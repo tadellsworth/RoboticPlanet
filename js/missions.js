@@ -2318,13 +2318,14 @@ const MISSIONS = [
   },
   {
     id: 'border', name: 'Border Dispute', chapter: 'First Contact',
-    brief: 'A rival shares this plateau, and the rich fields lie between you. Take their Outposts, carry off loot and hold the land.',
+    brief: 'A rival shares this plateau, and the rich fields lie between you. Take their Outposts, carry off loot, win a Carrier drop and hold the land.',
     intro: [
       'This rival builds, spreads out and fights back.',
       'Warbots capture forts they shoot down (Outposts, Keeps) and destroy the rest, carrying the goods home.',
       'Buildings their border takes are <b>cut off</b> and slowly crumble unless you win the land back.',
       'Warbots recharge in your forts but run down on enemy land.',
       'In free play, holding most of the land for 3 minutes wins a Domination game.',
+      'A <b>Carrier drop</b> comes down between you: the amber marker on the map and the minimap. The first robot on the pod takes its Alloy, Chips and Ammo.',
     ],
     mode: 'versus', seed: 6603, size: 0, rough: 1, rich: 3, biome: 'autumn', players: 2, style: 'balanced',
     rival: ['easy', 'easy', 'easy', 'normal', 'normal'], passive: [true, false, false], limit: [0, 0, 25],
@@ -2346,6 +2347,7 @@ const MISSIONS = [
       }
       P1.stats.startBots = P1.stats.bots;
       computeTerritory();
+      cdStart(240, [300, 360]); // (the Carrier drop, the first four minutes in and then every five or six: CARRIER_DROP)
     },
     goals: [
       { kind: 'outposts', n: [1, 2, 2],
@@ -2357,6 +2359,9 @@ const MISSIONS = [
       { kind: 'land', n: [34, 40, 42],
         hint: 'Build Outposts (<kbd>B</kbd> <kbd>4</kbd> <kbd>O</kbd>) on the rich middle fields. A captured Outpost brings its ring too.',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='outpost']" },
+      { kind: 'carrier', n: 1, text: 'Win a Carrier drop', count: (P) => P.stats.carriers || 0,
+        hint: 'At the amber marker: <b>Army</b> (<kbd>Q</kbd>) → <b>Select all warbots</b> (<kbd>F</kbd>), then right-click the pod.',
+        ui: '#btn-attack, #ar-select' },
     ],
   },
   {

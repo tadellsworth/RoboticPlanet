@@ -467,6 +467,7 @@ function aiThink(p) {
   if (S.town) aiTown(p, lander); // (Passenger Town: buildings to strip)
   if (S.walker) aiWalker(p, lvl); // (the Walking Factory: board it, hold it)
   if (S.dam) aiDam(p, lander); // (The Dam: guard its own, break a foe's)
+  if (S.cd) aiCarrier(p); // (the Carrier drop: a few warbots race for the pod, CARRIER_DROP)
   aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
   if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
@@ -1860,6 +1861,29 @@ function aiMurmur(p, lvl, lander, smart) {
   const rich = riches.has(nest.id), need = 4 + (nest.level || 1) + Math.ceil(around(nest, 6) * 0.6);
   if (aiMurmurStrike(p, nest, need + 2, need + 2, false, rich) || !rich) return;
   if (!(P.massFor && S.time <= P.massFor.until && P.massFor.need >= need + 2)) P.massFor = { need: need + 2, until: S.time + 120 };
+}
+
+/**
+ * The Carrier drop (CARRIER_DROP): rival p races for the pod from the warning on, with CARRIER_DROP.ai.n warbots (no
+ * fewer than ai.min to spare) sent to a rally flag on it from its garrisons, as any flag: the first to stand on it takes
+ * it. The flag comes down once the pod is taken (by anyone) or after ai.hold s. One try a pod; a squad it can't spare yet
+ * waits for a later think. Its normal tools only: no bonus.
+ */
+function aiCarrier(p) {
+  const P = S.players[p], pod = S.cd.pod, A = CARRIER_DROP.ai;
+  if (P.cdRally) {
+    const r = rallyById(P.cdRally.id);
+    if (r && pod && pod.n === P.cdRally.n && S.time - P.cdRally.t <= A.hold) return;
+    if (r) recallRally(r.id);
+    P.cdRally = null;
+    return;
+  }
+  if (!pod || P.cdTry === pod.n || S.mode === 'colony') return;
+  const avail = rallyAvailable(p, pod.x, pod.y);
+  if (avail < A.min) return;
+  P.cdTry = pod.n;
+  const res = sendToRally(p, pod.x, pod.y, Math.min(A.n, avail), false, true);
+  if (res && res.sent) P.cdRally = { id: res.rally.id, t: S.time, n: pod.n };
 }
 
 /**

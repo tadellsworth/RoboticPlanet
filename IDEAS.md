@@ -62,7 +62,7 @@ One line each; the section named holds the detail.
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
 - An asymmetric Dam (*The Dam*).
-- Planetary events: Ring eclipse, Carrier drop, Flood season (*More planetary events*; Bloom tide built Dec 12 2026).
+- Planetary events: Ring eclipse, Flood season (*More planetary events*; Bloom tide and the Carrier drop built Dec 12 2026).
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
 - Leaderboards, the Daily Planet's board and a weekly harder one (*Global leaderboards*, *Polish rounds 1 to 3*).
 - Neutral sites (*Neutral sites*).
@@ -1347,7 +1347,13 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     streetlights come on and the birds fall silent. With the Murmur on they stir in the false dark and a few packs come
     up early (a small raid out of hours); without them it's mostly mood, and Bio Farms pause their growth. Brings the
     fear of the night into the day.
-  - **Carrier drop.** A reserve supply pod from one of the Carriers in orbit falls off course into no-one's land, at a
+  - **Carrier drop (BUILT Dec 12 2026, the owner's numbers: `CARRIER_DROP` in js/defs.js, README's The Carrier drop):**
+    the first at about 18 minutes, then every 20 to 25 from the seed; a 45-second warning with a minimap marker; on
+    ground every colony walks to at about the same distance (the Trade Posts' fairness), never in a base or on a
+    building; 20 Alloy, 10 Chips, 20 Ammo; the first colony with any robot on it takes it all (Workers and Haulers
+    count) unless an armed enemy is within 3 tiles; the rival races with warbots from its garrisons. Its own switch under
+    Planetary events, on by default. Open: a pod that lies untaken for long (it stays until taken). As first filed:
+    A reserve supply pod from one of the Carriers in orbit falls off course into no-one's land, at a
     spot fair to every colony, and the first colony whose robots reach it takes its load (Alloy, Chips, Ammo). A race
     and a skirmish over neutral ground; in the lore, the Carriers' last reserves running out.
   - **Flood season** (only on maps with rivers or lakes). The water rises for about 90 seconds: low ground beside it

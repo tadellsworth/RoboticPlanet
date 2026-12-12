@@ -76,6 +76,7 @@ function simStep(dt) {
   if (S.events) updateEvents();
   if (drizzleOn()) updateDrizzle(); // (the Ring drizzle: every game, events or not)
   if (S.bt && S.tick % 30 === 28) tideTick(); // (the Bloom tide: BLOOM_TIDE)
+  if (S.cd && S.tick % 10 === 8) cdTick(); // (the Carrier drop: CARRIER_DROP)
   if (S.tide || S.volcano || S.tremor || (S.quake && !S.quake.done)) updateMapEvents(dt);
   if (S.tick % 30 === 25) naniteRepair();
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
@@ -17785,6 +17786,143 @@ function drizzleLand(D) {
   }
 }
 
+/* ------------------------------------------------------------------ the Carrier drop (CARRIER_DROP) */
+
+/** Can a Carrier pod come down on this map (a walkable surface under the sky)? Not in open space, nor in the Hollow. */
+function cdMapOk() { return !ringShape() && !S.space && !S.hollow; }
+/** Start the Carrier drop's clock: the first at `first` s (from the seed if not given), then every `gap` ([lo, hi] s; CARRIER_DROP.gap if not given). */
+function cdStart(first, gap) {
+  const F = CARRIER_DROP.first, rng = makeRng(((S.seed ^ 0x6a17c3) + 17) >>> 0);
+  S.cd = { next: first ?? Math.round(F[0] + rng() * (F[1] - F[0])), n: 0, pod: null };
+  if (gap) S.cd.gap = gap;
+}
+/** Seconds from drop n to the next (from the seed: the same on every device). */
+function cdGap(n) { const G = S.cd.gap || CARRIER_DROP.gap, rng = makeRng(((S.seed ^ 0x3d5ea7) + n * 5381) >>> 0); return Math.round(G[0] + rng() * (G[1] - G[0])); }
+/** The pod's tile (t) while one is coming or down, else -1. */
+function cdTile() { const p = S.cd && S.cd.pod; return p ? tIdx(p.x, p.y) : -1; }
+/** Steps on foot from (L.x, L.y) to every tile (4 ways, over ground, roads and fords, as walkFrom), -1 where it can't walk. */
+function cdWalk(L) {
+  const W = S.W, N = W * S.H, d = new Int32Array(N).fill(-1), s = L.y * W + L.x, q = [s];
+  d[s] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const a = q[h], i = a % W;
+    for (const u of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) {
+      if (u < 0 || u >= N || d[u] >= 0 || !walkable(u) || !canStep(a, u)) continue;
+      d[u] = d[a] + 1; q.push(u);
+    }
+  }
+  return d;
+}
+/** Can the pod come down on tile t? Open, bare ground: nothing built, laid, planned or lying there, under the sky. */
+function cdOk(t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || S.res[t] || S.ramp[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t])) return false;
+  if ((S.cave && S.cave[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.ewK && S.ewK[t]) || (S.fld && S.fld[t])) return false;
+  return !(orbTile(t) || postAt(t) || uplinkAt(t) || runwayAt(t) || padAt(i + 0.5, j + 0.5) || (S.walker && walkerYard(i, j)) || (S.dam && typeof damAt === 'function' && damAt(t)));
+}
+/**
+ * Where drop n's pod comes down (CARRIER_DROP): open ground every colony walks to (over land where they all share it, else
+ * by travelCost, as the Uplinks are placed), as near the same distance from each Command Base as the map allows (`fair`
+ * steps, up to `fairMax`), `minFromBase` from each, out of every colony's land if there is room and `clear` tiles from
+ * any building, `nest` from a Murmur nest. In Colony, about 28 steps out. { x, y } or null.
+ */
+function cdSpot(n) {
+  const C = CARRIER_DROP, W = S.W, H = S.H, N = W * H;
+  const Ls = S.players.filter((P) => !P.absent && !P.out && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
+  if (!Ls.length) return null;
+  const w0 = cdWalk(Ls[0]), shared = Ls.every((L) => w0[tIdx(L.x, L.y)] >= 0);
+  const near = new Uint8Array(N), nearNest = new Uint8Array(N);
+  const mark = (m, x, y, r) => { for (let j = Math.max(0, y - r); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(W - 1, x + r); i++) m[j * W + i] = 1; };
+  for (const b of S.buildings) if (!b.dead) { if (BDEFS[b.type].wild) { mark(near, b.x, b.y, C.nest); mark(nearNest, b.x, b.y, C.nestMin); } else if (b.owner >= 0 && !isWild(b.owner)) { mark(near, b.x, b.y, C.clear); mark(nearNest, b.x, b.y, C.clearMin); } }
+  const seed = ((S.seed ^ 0x2b77d1) + n * 977) >>> 0;
+  // (On foot where they all share the ground; where that has no fair spot (Twin Valleys for four: a mountain between the
+  // valleys), or they don't share it (Islands), by the effort it takes to get there, bridges and tunnels counted: travelCost.
+  // Out of every colony's land first; then anywhere out of the bases; last, nearer a Murmur nest and the colonies' buildings
+  // (`nestMin`, `clearMin`: Crossroads for four, whose middle has a nest on every side; a crowded map late on).)
+  let best = null;
+  const tries = [[near, true], [near, false], [nearNest, false]];
+  for (const foot of shared ? [true, false] : [false]) {
+    const ds = Ls.map((L, k) => (foot ? (k ? cdWalk(L) : w0) : travelCost(tIdx(L.x, L.y)))), most = foot ? C.fairMax : C.fairMax * 2;
+    for (const [mask, own] of tries) {
+      for (let lim = C.fair; lim <= most && !best; lim *= 2) {
+        let bs = -Infinity;
+        for (let t = 0; t < N; t++) {
+          const i = t % W, j = (t / W) | 0;
+          if (i < 2 || j < 2 || i >= W - 2 || j >= H - 2 || mask[t] || (own && S.owner[t] >= 0) || !cdOk(t)) continue;
+          let lo = Infinity, hi = -Infinity, sum = 0;
+          for (const d of ds) { const v = d[t]; if (!(v >= 0) || v === Infinity) { lo = -1; break; } lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; }
+          if (lo < C.minFromBase) continue;
+          const unfair = Ls.length === 1 ? Math.abs(lo - 28) / 2 : hi - lo;
+          if (unfair > lim) continue;
+          const s = -unfair - (sum / ds.length) * 0.06 + hash2(i, j, seed) * 4;
+          if (s > bs) { bs = s; best = { x: i, y: j }; }
+        }
+      }
+      if (best) return best;
+    }
+  }
+  return best;
+}
+/** The Carrier drop, every third of a second: the warning and the spot, the pod coming down, and who takes it. */
+function cdTick() {
+  const C = S.cd, D = CARRIER_DROP;
+  if (!C.pod && S.time >= C.next - D.warn) {
+    const n = C.n + 1, at = Math.max(C.next, S.time + 5), spot = cdSpot(n);
+    C.n = n; C.next = at + cdGap(n);
+    if (!spot) { postMsg(ME, 'A Carrier pod broke up on its way down: no ground lay fair to every colony.', undefined, undefined, 'info'); return; } // (Twin Valleys for four: the mountain between the valleys)
+    C.pod = { x: spot.x, y: spot.y, at, n, down: 0 };
+    postMsg(ME, `Carrier drop in ${Math.round(at - S.time)}s: one of the Carriers' last reserves, falling off course. ${D.goods.alloy} Alloy, ${D.goods.chip} Chips and ${D.goods.ammo} Ammo for the first colony with a robot on it (no armed enemy within ${D.block} tiles).`, spot.x, spot.y, 'warn');
+    sfx('alert');
+    return;
+  }
+  const p = C.pod;
+  if (!p) return;
+  const cx = p.x + 0.5, cy = p.y + 0.5;
+  if (!p.down) {
+    if (S.time < p.at) return;
+    p.down = 1;
+    addFx('boom', cx, cy, { r: 1.1 }); addFx('smoke', cx, cy, { r: 0.9 }); addFx('dust', cx, cy, { r: 1.2 });
+    sfx('boom', cx, cy);
+    postMsg(ME, 'The Carrier pod is down. The first colony to get a robot on it takes all of it.', p.x, p.y, 'info');
+  }
+  // Who takes it: the colony with a robot nearest it, within takeR, with no armed enemy of its within `block` tiles.
+  const R2 = D.takeR * D.takeR, B2 = D.block * D.block, on = new Map(), armed = [];
+  for (const u of S.bots) {
+    if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea) continue;
+    const d2 = dist2(u.x, u.y, cx, cy);
+    if (d2 > B2) continue;
+    if (isWildBot(u) || (isArmy(u) && botArmed(u))) armed.push(u);
+    if (u.owner >= 0 && !isWild(u.owner) && d2 <= R2 && !(on.get(u.owner) <= d2)) on.set(u.owner, d2);
+  }
+  let by = -1, bd = Infinity;
+  for (const [o, d2] of on) {
+    if (!S.players[o] || S.players[o].out || armed.some((v) => isWildBot(v) || foes(v.owner, o))) continue;
+    if (d2 < bd || (d2 === bd && o < by)) { bd = d2; by = o; }
+  }
+  if (by >= 0) cdTake(by);
+}
+/** Colony p takes the pod: its goods to p's storage nearest it (the Command Base if none takes them). */
+function cdTake(p) {
+  const C = S.cd, pod = C.pod, cx = pod.x + 0.5, cy = pod.y + 0.5, L = getE(S.players[p].lander);
+  for (const g in CARRIER_DROP.goods) {
+    const b = storeFor(p, g, cx, cy) || nearestStoreTo(p, cx, cy) || L;
+    if (b) bump(b.stock, g, CARRIER_DROP.goods[g]);
+  }
+  C.pod = null;
+  C.next = Math.max(C.next, S.time + CARRIER_DROP.after);
+  const P = S.players[p];
+  P.stats.carriers = (P.stats.carriers || 0) + 1;
+  addFx('ring', cx, cy, { color: CARRIER_DROP.color });
+  const G = CARRIER_DROP.goods;
+  postMsg(ME, isMe(p) ? `Your robots took the Carrier pod: ${G.alloy} Alloy, ${G.chip} Chips and ${G.ammo} Ammo to your nearest storage.` : `${playerName(p, true)} took the Carrier pod.`, pod.x, pod.y, isMe(p) ? 'good' : 'bad');
+  if (isMe(p)) sfx('order');
+}
+/** Why nothing can be built on tile t now, for the planet events (the Carrier pod's ground), or ''. */
+function evBuildWhy(t) {
+  if (S.cd && cdTile() === t) return 'The Carrier pod is coming down here: get a robot on it to take it.';
+  return '';
+}
+
 /**
  * The trader's offer to player p. As a rule it takes raw goods only (WREN_TAKES: the one p has most over what it likes
  * to keep, at least half again) and brings finished goods only (WREN_BRINGS: the one p has least of against what it
@@ -28784,6 +28922,7 @@ function hashState() {
     for (const z of D.spots) { int(z.t); int(z.u); int(z.r); num(z.at); }
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
+  if (S.cd) { const C = S.cd; int(-71); num(C.next); int(C.n); if (C.pod) { int(C.pod.x); int(C.pod.y); num(C.pod.at); int(C.pod.n); int(C.pod.down); } } // (the Carrier drop: CARRIER_DROP)
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
