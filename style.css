@@ -4340,6 +4340,13 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
 .mm-routes { position: absolute; left: 3px; top: 3px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
   color: #ffe68a; background: rgba(14, 12, 6, 0.78); border: 1px solid rgba(255, 214, 80, 0.45); border-radius: 3px; cursor: pointer; }
 .mm-routes.on { color: #0b0c10; background: #ffd650; border-color: #ffd650; }
+/* The Underground view's UNDER tag (js/tunnel.js, U): the minimap's foot, left; the tunnels' sodium orange. */
+.mm-under { position: absolute; left: 3px; top: 22px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
+  color: #ffc58a; background: rgba(16, 10, 4, 0.8); border: 1px solid rgba(255, 154, 60, 0.5); border-radius: 3px; cursor: pointer; }
+.mm-under.on { color: #0b0c10; background: #ff9a3c; border-color: #ff9a3c; }
+body.photo .mm-under { display: none; }
+body.deck .mm-under { left: 9px; top: 42px; }
+@media (pointer: coarse) { .mm-under { top: calc(100% + 1px); left: 96px; height: 24px; padding: 0 9px; font-size: 11px; border-radius: 0 0 10px 10px; border-top: 0; } }
 body.deck .mm-routes { left: 9px; top: 23px; }
 @media (pointer: coarse) {
   .mm-routes, body.deck .mm-routes { top: calc(100% + 1px); left: 8px; height: 24px; padding: 0 9px; font-size: 11px; border-radius: 0 0 10px 10px; border-top: 0; background: #0c0d11; }

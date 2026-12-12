@@ -194,6 +194,7 @@ const game = new Function('sfx', source + `
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
     aiRaidScorch = (p) => (p === ME ? undefined : scorch(p));
     aiMarch = (...a) => (a[0] === ME ? false : march(...a));
+    if (typeof aiTunnel === 'function') { const tun = aiTunnel; aiTunnel = (...a) => (a[0] === ME ? undefined : tun(...a)); } // (the turtler bores no tunnels: it never strikes first)
     aiPush = (...a) => (a[0] === ME ? undefined : push(...a));
     }
     placeSite = (owner, type, i, j, ...rest) => {

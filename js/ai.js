@@ -509,6 +509,7 @@ function aiThink(p) {
     aiFortWalls(p);
     aiBridge(p, maxSites);
     aiRopeway(p, maxSites);
+    aiTunnel(p, lander); // (its Tunneler: supply lines and raids, TUNNEL)
     aiMaglev(p, me, lander);
     aiMassDriver(p, me, lander);
     aiRail(p, me, lander);
@@ -3011,6 +3012,147 @@ function aiRopeway(p, maxSites) {
   if (!canPay(p, cost)) { if (P.crLow || cry < 60 || S.time > 480) { P.bridgeWant = S.time; P.bridgeNeed = cost; } return; }
   if (P.bridgeNeed === cost) { P.bridgeWant = 0; P.bridgeNeed = null; }
   placeRopeway(p, best.i, best.j, best.ei, best.ej);
+}
+
+/*
+ * The rival's Tunneler (TUNNEL), on the player's terms: no bonus, its Fuel and goods as anyone's. From `from` s in, with
+ * `fuel` Fuel in hand and its army at `army` of what it wants, it has one Tunneler made at its Bot Foundry (one at a
+ * time, at most `most` tunnels a game; the Foundry pays its parts round by round as for any robot). At the face it
+ * cuts only while it has more than `keepFuel` Fuel (boreStep: its chargers come first). An idle Tunneler bores, every
+ * `every` s at most:
+ *  - a supply line: to one of its far buildings (a mine, a Depot, an Outpost, a Trade Terminal) whose way on foot from
+ *    the Command Base is `detour` times the straight line or more, or runs through a foe's gun cover; from open ground
+ *    by its base toward it, out by it; then road laid through it (paid like a road, as anyone's);
+ *  - a raid: from open ground of its own toward the rival's Command Base, out `raidNear` tiles short of it, away from
+ *    the guns there if it can; when it breaks through, a strike of `strike` warbots goes for the nearest building
+ *    there (its routes take the tunnel when it's the shorter way: findPath's link).
+ * It answers drilling it hears (tunHear: its nearest guard goes, as for a raid on its land: P.raided) and sends `hunt`
+ * warbots at an enemy portal it sees within `see` tiles of its buildings (once a minute a portal). It has no Grader to
+ * cave a tunnel in (the owner's call of Dec 6 2026: the rival orders none), so guarding is its answer.
+ */
+const AI_TUNNEL = { from: 1080, every: 20, army: 0.6, fuel: 6, keepFuel: 4, most: 3, detour: 1.7, minLen: 10, maxLen: 60, raidNear: 9, strike: 8, hunt: 4, see: 14 };
+function aiTunnel(p, lander) {
+  const P = S.players[p];
+  if (S.mode === 'colony' || S.time < AI_TUNNEL.from || S.tick % 30 !== (p * 7) % 30) return;
+  aiPortalHunt(p);
+  const T0 = S.tunnels ? S.tunnels.filter((T) => T.o === p) : [];
+  // a raid tunnel that broke through: the strike goes
+  const R = P.tunRaid && tunById(P.tunRaid.tn);
+  if (R && R.op && !P.tunRaid.sent && tunOpen(R)) {
+    const e = R.p[R.p.length - 1], ex = e % S.W, ey = (e / S.W) | 0;
+    let tg = null, bd = 400;
+    for (const b of S.buildings) if (!b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && !isWild(b.owner) && dist2(b.x, b.y, ex, ey) < bd) { bd = dist2(b.x, b.y, ex, ey); tg = b; }
+    if (tg) sendAttack(p, tg, AI_TUNNEL.strike);
+    P.tunRaid.sent = 1;
+  }
+  // road through a supply tunnel once it's open
+  for (const T of T0) if (T.op && T.sup && !T.lay && !tunRoad(T) && tunOpen(T) && canPay(p, tunLayCost(T, 'road'))) tunLayOrder(p, T, 'road');
+  const tn = S.bots.find((u) => !u.dead && u.owner === p && BOTS[u.type].tunneler);
+  if (!tn) {
+    if (T0.length >= AI_TUNNEL.most || botBanned(p, 'tunneler') || botCount(p) >= MAX_BOTS - 4) return;
+    if (goodTotal(p, 'fuel') < AI_TUNNEL.fuel) return;
+    let army = 0;
+    for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) army++;
+    if (army < aiWantArmy(aiLevel(p), p) * AI_TUNNEL.army) return;
+    const f = S.buildings.find((b) => !b.dead && b.built && b.owner === p && b.type === 'foundry');
+    if (f && !(f.orders && f.orders.tunneler > 0)) (f.orders || (f.orders = {})).tunneler = 1;
+    return;
+  }
+  if (tn.task || tn.tnF || S.time - (P.tunAt || -1e9) < AI_TUNNEL.every) return;
+  P.tunAt = S.time;
+  // a tunnel of its own left caved in or unfinished: on with that one
+  for (const T of T0) {
+    for (const e of [0, 1]) {
+      const t = e ? T.p[T.p.length - 1] : T.p[0];
+      if (boreResumable(p, t) && S.zone[t] === botZone(tn) && !orderBore(p, tn, [t])) return;
+    }
+  }
+  if (T0.length >= AI_TUNNEL.most || goodTotal(p, 'fuel') < AI_TUNNEL.fuel) return;
+  const route = aiTunnelSupply(p, lander, tn) || (T0.some((T) => T.raid) ? null : aiTunnelRaid(p, lander, tn));
+  if (!route) return;
+  if (orderBore(p, tn, route.list)) return;
+  P.tunPlan = { kind: route.kind, at: S.time };
+}
+/** When tunneler u's tunnel is begun, the rival notes what it is for (boreStep made it: the newest of its own). */
+function aiTunnelNote(p) {
+  const P = S.players[p];
+  if (!P.tunPlan || !S.tunnels) return;
+  const T = S.tunnels.filter((x) => x.o === p).pop();
+  if (!T || T.sup || T.raid) return;
+  if (P.tunPlan.kind === 'raid') { T.raid = 1; P.tunRaid = { tn: T.id }; } else T.sup = 1;
+  P.tunPlan = null;
+}
+/** A straight run of tiles from a to b (diagonals too), a and b both in. */
+function aiTunnelLine(a, b) {
+  const W = S.W, out = [a], ax = a % W, ay = (a / W) | 0, bx = b % W, by = (b / W) | 0, n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+  for (let k = 1; k <= n; k++) { const t = tIdx(ax + Math.round(((bx - ax) * k) / n), ay + Math.round(((by - ay) * k) / n)); if (t !== out[out.length - 1]) out.push(t); }
+  return out;
+}
+/** Open ground for a portal within r tiles of (x, y), the nearest to (tx, ty) first: owned by p (or anyone's: any). */
+function aiTunnelEnd(p, x, y, r, tx, ty, any, zone) {
+  let best = -1, bd = Infinity;
+  for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (tunEndWhy(t) || (zone !== undefined && S.zone[t] !== zone) || (!any && S.owner[t] >= 0 && S.owner[t] !== p)) continue;
+    let near = 0; // (not hard against a building: room to come and go)
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj) && S.bAt[tIdx(i + di, j + dj)]) near++;
+    if (near > 1) continue;
+    const d = dist2(i, j, tx, ty) + (gunCovers(p, t) ? 400 : 0);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+/** A supply tunnel for the rival: to its far building whose way on foot is long, or under a foe's guns. { kind, list } or null. */
+function aiTunnelSupply(p, lander, tn) {
+  const z = botZone(tn), danger = dangerMap(p);
+  let best = null, bs = 0;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== p || !(b.type === 'mine' || b.type === 'tap' || b.type === 'depot' || b.type === 'outpost' || BDEFS[b.type].terminal)) continue;
+    const d = dist(b.x, b.y, lander.x, lander.y);
+    if (d < AI_TUNNEL.minLen || d > AI_TUNNEL.maxLen) continue;
+    if (S.tunnels && S.tunnels.some((T) => T.o === p && T.sup && dist2((T.p[T.p.length - 1] % S.W), (T.p[T.p.length - 1] / S.W) | 0, b.x, b.y) < 64)) continue;
+    const path = findPath(lander.x, lander.y, b.x, b.y, undefined, { who: p, maxExpanded: 20000 });
+    const hot = path ? path.some((t) => danger[t] & 1) : true, ratio = path ? path.length / d : 99;
+    if (!hot && ratio < AI_TUNNEL.detour) continue;
+    const score = (hot ? 2 : 1) * ratio;
+    if (score > bs) { bs = score; best = b; }
+  }
+  if (!best) return null;
+  const s = aiTunnelEnd(p, lander.x, lander.y, 5, best.x, best.y, false, z), e = aiTunnelEnd(p, best.x, best.y, 3, lander.x, lander.y, true);
+  if (s < 0 || e < 0) return null;
+  const list = aiTunnelLine(s, e);
+  return list.length >= 3 && !boreWhy(p, tn, list) ? { kind: 'sup', list } : null;
+}
+/** A raid tunnel for the rival: from its land toward the rival's Command Base, out raidNear tiles short of it. { kind, list } or null. */
+function aiTunnelRaid(p, lander, tn) {
+  const q = rivalOf(p), L2 = q >= 0 ? getE(S.players[q].lander) : null;
+  if (!L2 || L2.dead) return null;
+  const z = botZone(tn), d = dist(lander.x, lander.y, L2.x, L2.y);
+  if (d < AI_TUNNEL.raidNear + 6) return null;
+  // the entrance: its own building nearest the rival's base, open ground by it
+  let fwd = lander, fd = d;
+  for (const b of S.buildings) if (!b.dead && b.built && b.owner === p && (b.type === 'outpost' || b.type === 'keep' || b.type === 'depot') && S.zone[tIdx(b.x, b.y)] === z) { const k = dist(b.x, b.y, L2.x, L2.y); if (k < fd) { fd = k; fwd = b; } }
+  if (fd - AI_TUNNEL.raidNear > AI_TUNNEL.maxLen) return null;
+  const s = aiTunnelEnd(p, fwd.x, fwd.y, 4, L2.x, L2.y, false, z);
+  if (s < 0) return null;
+  const f = AI_TUNNEL.raidNear / Math.max(1, dist(s % S.W, (s / S.W) | 0, L2.x, L2.y)), ex = Math.round(L2.x + ((s % S.W) - L2.x) * f), ey = Math.round(L2.y + (((s / S.W) | 0) - L2.y) * f);
+  const e = aiTunnelEnd(p, clamp(ex, 0, S.W - 1), clamp(ey, 0, S.H - 1), 3, s % S.W, (s / S.W) | 0, true);
+  if (e < 0) return null;
+  const list = aiTunnelLine(s, e);
+  return list.length >= 6 && !boreWhy(p, tn, list) ? { kind: 'raid', list } : null;
+}
+/** Enemy portals the rival sees within AI_TUNNEL.see tiles of its buildings: a few warbots go for each, once a minute. */
+function aiPortalHunt(p) {
+  if (!S.tunnels) return;
+  const P = S.players[p], seen = P.portalHunt || (P.portalHunt = {}), r2 = AI_TUNNEL.see * AI_TUNNEL.see;
+  for (const e of S.buildings) {
+    if (e.dead || !BDEFS[e.type].portal || !foes(e.owner, p) || isWild(e.owner) || (seen[e.id] || -1e9) > S.time - 60) continue;
+    if (!S.buildings.some((b) => !b.dead && b.owner === p && b.built && dist2(b.x, b.y, e.x, e.y) <= r2)) continue;
+    seen[e.id] = S.time;
+    sendAttack(p, e, AI_TUNNEL.hunt);
+  }
+  for (const k in seen) if (!(seen[k] > S.time - 600)) delete seen[k];
 }
 
 /**

@@ -4201,6 +4201,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   }
   if (type === 'magpylon' && b && b.id) return;
   if ((type === 'sluice' || type === 'saphead' || type === 'sapexit') && typeof t4DrawBuilding === 'function' && t4DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 4: js/terraform4.js)
+  if (type === 'portal' && typeof tunDrawPortal === 'function' && tunDrawPortal(ctx, cx, cy, s, owner, b)) return; // (a tunnel's portal: js/tunnel.js)
   if ((type === 'reservoir' || type === 'leveller') && typeof t5DrawBuilding === 'function' && t5DrawBuilding(ctx, type, cx, cy, s, owner, b)) return; // (stage 5: the Reservoir, the Leveller: js/terraform5.js)
   if (type === 'city') { drawCity(ctx, cx, cy, s, owner, b); return; }
   if (type === 'lift') { drawLift(ctx, cx, cy, s, owner, b); return; }
@@ -7257,6 +7258,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].train) { drawRoadTrain(ctx, u, sx, sy, s); if (u.trade) drawTradeFlag(ctx, u, sx, sy, s); return; }
   if (BOTS[u.type].crawler) { drawCrawler(ctx, u.face || 0, sx, sy, s, u.owner, false, u.odo || 0, false, u); return; }
   if (BOTS[u.type].grader) { drawGrader(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; }
+  if (BOTS[u.type].tunneler && typeof drawTunneler === 'function') { drawTunneler(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (js/tunnel.js)
   if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier: its art, drawCarrier)
   const color = PLAYER_COLORS[u.owner];
   // A Rocket Truck with its rack raised (deploying or firing) shows its launcher up and legs out.
@@ -8841,6 +8843,8 @@ function render(dtReal) {
   drawLavaLife(ctx, ox, oy, z, v0, v1); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   drawBiomeGlow(ctx, ox, oy, z);
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
+  if (S.tunnels && typeof tunSealedEnds === 'function') tunSealedEnds(ctx, ox, oy, z, v0, v1); // (a tunnel's end whose portal was lost: js/tunnel.js)
+  if ((S.tunnels || S.drills) && typeof tunMarks === 'function') tunMarks(ctx, ox, oy, z, v0, v1); // (your tunnels, faint, and the drilling you heard: js/tunnel.js)
   if (typeof t5Marks === 'function') t5Marks(ctx, ox, oy, z, v0, v1); // (stage 5: a Leveller's hill and the dust at its cut: js/terraform5.js)
   if (typeof paintMarks === 'function') paintMarks(ctx, ox, oy, z); // (the Boosts menu's Terrain painter: its brush under the cursor, js/painter.js)
   if ((S.seams || S.sbed) && typeof t3Marks === 'function') t3Marks(ctx, ox, oy, z, v0, v1); // (the found seams' survey marks and a drill's line to its seam: js/terraform3.js)
@@ -9024,7 +9028,7 @@ function render(dtReal) {
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
-  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
+  for (const u of S.bots) if (!u.dead && !u.inside && !(u.ride >= 0) && !u.dropping && !u.sapT && !u.tnI && !u.tnF && !u.tnR && !(BOTS[u.type].air && u.flight) && !BOTS[u.type].magpod && inView(u.x, u.y, 1)) items.push(u); // (Maglev pods ride their guideway: drawMaglevs)
   // Planes parked at an Airfield: one waits at the head of the runway, lined up to roll; the rest are in the
   // hangar (a tag on the Airfield says how many). Nothing parks off the runway, on ground other things use.
   const hangarTags = [];
@@ -9244,6 +9248,7 @@ function render(dtReal) {
   drawAirLayer(ctx, ox, oy, z, inView);
   if (typeof drawAmbientSky === 'function') drawAmbientSky(ctx, ox, oy, z); // (cloud shadows by day, the Command Bases' beacons by night: js/ambient.js)
   if (typeof duskSky === 'function') duskSky(ctx, ox, oy, z); // (the sunset's grade, glare, shafts, the Ring and the motes over everything standing: js/sunset.js)
+  if (typeof tunView === 'function' && tunView()) tunUnderView(ctx, ox, oy, z, v0, v1); // (the Underground view: the surface faded, your tunnels lit, js/tunnel.js)
   if (z >= 14 && R.clean < 2) for (const t of hangarTags) drawHangarTag(ctx, ox + (t.b.x + 0.5) * z, oy + (t.b.y + 0.08) * z, z, t.n);
 
   // Placing a Viaduct: the deck from the near end to the far end picked so far.

@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const files = ['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js', 'routes.js'];
-const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array };
+const ctx = { console, Math, JSON, Map, Set, Array, Object, Number, String, Infinity, Uint8Array, Int8Array, Int32Array, Uint32Array, Float32Array, Float64Array, WeakMap };
 ctx.sfx = () => {};
 vm.createContext(ctx);
 vm.runInContext(files.map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n') +
@@ -51,6 +51,23 @@ check('it is a walk, tile by tile, on walkable ground', d.path && isWalk(S, d.pa
 // 2. No route up a cliff with no Ramp (nothing added or assumed).
 d = A.rtWalk(0, top);
 check('no way up a cliff with no Ramp', d.path === null && d.goal === top);
+
+// 2b. Your open tunnel under the cliff (TUNNEL): the way on foot goes through it, its tiles drawn in the way; a rival's
+// or a sealed one doesn't count.
+{
+  const a = A.tIdx(cliffX - 2, L.y - 6), e = A.tIdx(cliffX + 2, L.y - 6), p = [];
+  for (let i = cliffX - 2; i <= cliffX + 2; i++) p.push(A.tIdx(i, L.y - 6));
+  const pa = A.addBuilding(0, 'portal', cliffX - 2, L.y - 6, true), pb = A.addBuilding(0, 'portal', cliffX + 2, L.y - 6, true);
+  pa.tun = 1; pa.end = 0; pb.tun = 1; pb.end = 1;
+  S.tunnels = [{ id: 1, o: 0, p, d: p.length, acc: 0, fu: 0, a: pa.id, b: pb.id, op: 1, rd: 0, rl: 0, cv: null, u: 0, sp: 0, h: {} }];
+  d = A.rtWalk(0, top);
+  check('your open tunnel under a cliff: the way on foot goes through it, its tiles in the way', !!d.path && d.path.includes(a) && d.path.includes(e) && p.every((t) => d.path.includes(t)));
+  S.tunnels[0].o = 1; pa.owner = 1; pb.owner = 1;
+  check('a rival\'s tunnel doesn\'t count', A.rtWalk(0, top).path === null);
+  S.tunnels[0].o = 0; pa.owner = 0; pb.owner = 0; S.tunnels[0].b = 0;
+  check('nor a sealed one', A.rtWalk(0, top).path === null);
+  S.tunnels = null; pa.dead = pb.dead = true; S.bAt[a] = 0; S.bAt[e] = 0; S.buildings = S.buildings.filter((x) => !x.dead);
+}
 
 // 3. With an existing Ramp in the cliff, the route takes it.
 const rampT = A.tIdx(cliffX - 1, L.y + 6);

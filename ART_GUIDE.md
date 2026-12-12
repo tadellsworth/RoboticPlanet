@@ -2182,6 +2182,26 @@ an aircraft's by its health bar in the air layer; a defence's at its lower left 
 (8 px at least), left off below 14 px tiles and in clean screenshots. No sprite work is wanted for them: they are an
 interface mark like the health bar, so a sprite should not paint chevrons of its own.
 
+### Batch 53: the Tunneler, its portals and spoil (installed, day art)
+
+The owner's pick of Dec 12 2026: option A, **"Auger"**, from the concepts canvas
+https://claude.ai/artifact/SesDTo2qrsmPX7ary9FFck (README, "The Tunneler and tunnels"; IDEAS, "Underground roads and
+rail"). Scenes `renderer/b/tunneler.js` (`v=a`), `renderer/b/portal.js` (`v=a`) and `renderer/b/spoil.js` (`v=a`);
+`renderer/tools/render_tunneler.sh`, then `renderer/tools/install_tunneler.py`. Composed as the robots
+(`compose_any.py --b1 3.5 --b2 10 --glow 1.4`). Drawn by `js/tunnel.js` (`drawTunneler`, `tunDrawPortal`,
+`tunDrawSealed`, `tunDrawSpoil`), which draws each in code while its art isn't loaded.
+
+| Key | What | Frame |
+|---|---|---|
+| `tunneler@0/@1-f0..f3` | A squat armoured tank on wide treads with a conical spiral auger, deck hopper and belt; team colour on the light strips and sensor eye. Four frames: the auger's flight a quarter of its half-turn on, the treads and belt a step | Straight down, facing east, 26 world units across (2.17 tiles: manifest `scale`), 256 px. Turns while it cuts or drives |
+| `portal-s/n/e/w@0/@1` | The steel ring collar in a concrete headwall, sodium lamps, the team strip; the road running in on its own tile, the earth berm over the bore behind it. The letter is the way the mouth faces (away from the bore) | The buildings' 57° camera on a 1 × 2 pad, 512 px; the manifest's `anchor` is the centre of the mouth's tile (the portal's own), `scale` 2.45 tiles. East and west were rendered for the game (new) |
+| `portal-s/n/e/w-sealed` | The same caved in: the mouth choked with rubble, the headwall broken, the lights dead (team-neutral) | As above: drawn on a tunnel end whose portal was lost |
+| `spoil-1`, `spoil-2` | The spoil heap by an entrance: fine dark subsoil cuttings, fresh (under 8 tiles cut) and grown | One tile, the buildings' camera, 256 px, `scale` 1.5; drawn beside the entrance portal |
+
+Day art only: the morning, evening and night versions aren't rendered yet (the game shows the day art then, as for
+any key without `TOD_KEYS`). The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
+`tunUnderView`) after the canvas's mock-ups.
+
 ### Batch 51: the Track Layer car (to do; drawn in code for now)
 
 A third Freight Train car (Dec 9 2026; README "Train cars", `TRAIN_CARS.layer`): it lays the track planned on from the end

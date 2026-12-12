@@ -37,7 +37,7 @@ One line each; the section named holds the detail.
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
-- Tunneler, the drill unit for underground roads and rail (*Underground roads and rail*).
+- Tunneler follow-ups: its time-of-day art, a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the destroyer (the owner's warship), Coastal Battery, Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -147,7 +147,22 @@ should a held robot leave its tile to reload when a garrison with Ammo is next t
 dig in where they stand on Hold? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
 
-## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed Dec 12, to build next)
+## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
+
+**Built Dec 12 2026** as the owner's spec (README, "The Tunneler and tunnels"; How to play, The Tunneler and tunnels).
+Where it differs from the spec, and why:
+- **Cost:** 12 rounds of parts, 12 Alloy and 12 Chips (24 goods, as costly as asked), not 24 Alloy and 8 Chips: the Bot
+  Foundry takes one Alloy and one Chip a round for every robot, and a per-kind mix would change its supply for all.
+- **Your robots** moved from U to Shift+B, for the Underground view on U (every plain letter was taken).
+- **Cave-ins:** a caved-in stretch shuts the tunnel until a Tunneler bores it out again (Bore, then a portal: from either
+  end); nothing else reopens it. A Cave in may be planned on a tunnel tile or within 4 tiles of a drilling mark you heard.
+- **Old Sap Heads** keep working in old saves but aren't turned into tunnels (they dig and break out as before).
+- **The rival** guards where it hears drilling (its forts' guard, as for a raid) but caves nothing in: it has no Grader
+  (the owner's call of Dec 6). Its raid strike is a plain attack sent once the raid tunnel opens; its marches take a
+  tunnel only when findPath finds it shorter.
+- **Art:** day art only (no morning, evening or night re-lights yet: ART_GUIDE Batch 53).
+- **Open:** a rival Grader for cave-ins; re-routing or branching a cut tunnel; tunnels for allies; the night art.
+
 
 **The owner's calls (Dec 12 2026):** a slow Tunneler from the Bot Foundry digs about 20 s a tile through soil, 35 s
 through rock or under water, 1 Fuel a tile, no length limit; robots walk through, Workers lay road or rail inside;

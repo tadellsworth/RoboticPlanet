@@ -2698,14 +2698,14 @@ const PAN_KEYS = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arr
 const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
-  move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm' }, // (the Launch Pad: L, out in space only)
+  move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
   defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
   // and stage 3's: the Seam drIll (I), the Seed Mast (G, for Grow: S pans), the Thermal Plant (T); stage 4's: the Earth banK (K),
-  // the Fire Trench (X, as Walls), Dragon's Teeth (Z), caVe in (V), the slUice (U) and the Sap Head (Q).
-  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u', saphead: 'q' },
+  // the Fire Trench (X, as Walls), Dragon's Teeth (Z), caVe in (V) and the slUice (U). (The Sap Head, Q, left the menu for the Tunneler: old saves keep theirs.)
+  terra: { 'tf-raise': 'r', 'tf-lower': 'l', 'tf-flatten': 'f', 'tf-fill': 'h', 'tf-dig': 'c', 'tf-unramp': 'y', 'tf-soil': 'o', 'tf-reclaim': 'e', composter: 'm', nursery: 'n', wpump: 'p', seamdrill: 'i', seedmast: 'g', thermal: 't', 'tf-bank': 'k', 'tf-trench': 'x', 'tf-teeth': 'z', 'tf-cave': 'v', sluice: 'u' },
 };
 const BUILD_TAB_KEYS = { gather: '1', make: '2', move: '3', defend: '4', mega: '5', terra: '6' };
 /**
@@ -2731,6 +2731,7 @@ const SHEET_KEYS = {
   'sh-aim': ['f', 'Aim missiles or the Lance'],
   'sh-rgo': ['g', 'Drive somewhere'],
   'sh-crawl': ['g', 'Drive somewhere'],
+  'sh-bore': ['b', 'Bore a tunnel'],
   'sh-tcgo': ['g', 'Drive somewhere'],
   'sh-tchome': ['h', 'Home to its Barracks'],
   'sh-tcwk': ['e', 'Take Workers aboard'],
@@ -2953,7 +2954,7 @@ const MAP_KEYS = [
     if (UI.sel.length) toast(`${UI.sel.length} warbots selected: right-click to give orders.`, 'info');
   } },
   { keys: ['i'], group: 'panels', label: 'Statistics: the Economy panel\'s History', run: () => { if (UI.sheetKind === 'econ' && UI.ecTab === 'hist') closeSheet(); else if ($('screen-stats').hidden) statsHere(); } },
-  { keys: ['u'], group: 'panels', label: 'Your robots', run: () => { $('pop').click(); } },
+  { keys: ['u'], group: 'camera', label: 'Toggle the Underground view: your tunnels lit, the surface faded', run: () => tunToggleView() },
   { keys: ['y'], group: 'panels', label: 'Toggle Economy: your goods, their chains and bottlenecks', run: () => {
     if (UI.sheetKind === 'econ') closeSheet(); else openEconomy();
   } },
@@ -2968,6 +2969,7 @@ const MAP_KEYS = [
   { keys: ['.'], group: 'army', label: 'Ping under the pointer for your team (multiplayer; Alt+click too)', run: () => typeof coopPingHere === 'function' && !!coopPingHere(true) },
 ];
 const SHIFT_KEYS = {
+  b: { group: 'panels', label: 'Your robots (the robot counter in the top bar)', run: () => { $('pop').click(); } }, // (U was this before the Underground view took it)
   f: { group: 'panels', label: 'Order bots (again for the next Foundry)', run: openFoundryOrders },
   k: { group: 'panels', label: 'Workforce: what your Workers are doing, and who gets them first', run: () => { if (UI.sheetKind === 'wf') closeSheet(); else openWorkforce(); } },
   t: { group: 'paths', label: 'Toggle Goods flow', run: () => togglePathsMap('goods', R.goodsMap) },
@@ -3197,6 +3199,8 @@ function initKeyboard() {
     if (k === 'enter' && !$('banner').hidden && !$('banner-ok').hidden && !$('banner-ok').disabled) { e.preventDefault(); $('banner-ok').click(); return; }
     // Picking a bomber's target: B and N switch its payload (Bomb or Napalm).
     if (R.mode === 'strike' && (k === 'b' || k === 'n')) { e.preventDefault(); setStrikeKind(k === 'n' ? 'napalm' : 'bomb'); return; }
+    // Planning a Bore: Backspace takes the last point back (js/tunnel.js).
+    if (R.mode === 'bore' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); boreUndo(); return; }
     // In the Terraform mode a tool's letter switches to it (R, L, F, H, C: js/terraform.js).
     if (tfKey(k)) { e.preventDefault(); return; }
     // A key on the open panel's buttons (SHEET_KEYS) presses that button.
@@ -3630,6 +3634,7 @@ function onSelectBox(box, add, armed) {
  * under the pointer. done() runs once an order has gone to them.
  */
 function onMapCommand(i, j, wx, wy, done) {
+  if (UI.inGame && R.mode === 'bore') { boreUndo(); return; } // (planning a Bore: right-click takes the last point back, js/tunnel.js)
   if (UI.inGame && (R.mode === 'assault' || R.mode === 'deploy')) { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop or a station's spot: right-click cancels)
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
@@ -5263,6 +5268,7 @@ function setMode(mode, keepPlan) {
   if (mode !== 'bppick') UI.bpPick = null; // (blueprints: picking buildings, placing one: js/blueprint.js)
   if (mode !== 'bpplace') UI.bpPlace = null;
   if (mode !== 'terra') UI.tf = null; // (a Terraform plan never sent is dropped: it cost nothing)
+  if (mode !== 'bore') UI.bore = null; // (a Tunneler's Bore never sent: js/tunnel.js)
   if (UI.bpOffer && mode !== 'normal') { UI.bpOffer = null; bpOfferShow(); }
   $('btn-road').classList.toggle('on', mode === 'road');
   $('btn-attack').classList.toggle('on', mode === 'attack');
@@ -6918,6 +6924,7 @@ function recallAllWarbots() {
 
 function confirmBanner() {
   if (R.mode === 'terra') { tfConfirm(); return; }
+  if (R.mode === 'bore') { boreConfirm(); return; } // (js/tunnel.js)
   if (R.mode === 'aim') { fireAimed(); return; }
   if (R.mode === 'bppick') { if (UI.bpPick && UI.bpPick.size) bpSave([...UI.bpPick]); return; }
   if (R.mode === 'bpplace') { bpPlaceNow(); return; }
@@ -7108,6 +7115,7 @@ function onMapTap(i, j, wx, wy) {
   // The first tap on the map folds the goal card away on a small screen (it has been read; the map is wanted now).
   if (!UI.objCollapsed && !UI.objManual && !S.mission && !isWide()) { UI.objCollapsed = true; UI.objAuto = true; UI.hudT = 0; }
   if (R.mode === 'scorch') { scorchTap(i, j); return; }
+  if (R.mode === 'bore') { boreTap(i, j); return; } // (a Tunneler's Bore: js/tunnel.js)
   if (R.mode === 'terra') { tfTap(i, j); return; } // (a Terraform plan: js/terraform.js)
   if (R.mode === 'bppick') { bpPickTap(i, j, wx, wy); return; } // (blueprints: js/blueprint.js)
   if (R.mode === 'bpplace') { bpPlaceTap(i, j); return; }
@@ -7490,6 +7498,7 @@ function onMapTap(i, j, wx, wy) {
 /** With a mouse, placing a building previews it under the pointer; a click then places it. */
 function onMapHover(i, j) {
   UI.hoverTile = inMap(i, j) ? tIdx(i, j) : -1;
+  if (R.mode === 'bore') { boreHover(i, j); return; } // (js/tunnel.js)
   if (R.mode === 'road' && routeOn()) { routeHover(i, j); return; }
   if (R.mode === 'bpplace') { bpHover(i, j); return; }
   if (R.mode === 'aim' || R.mode === 'land' || R.mode === 'airdrop' || R.mode === 'strike' || R.mode === 'scorch' || R.mode === 'mastlink' || R.mode === 'mdaim' || R.mode === 'allyaim' || R.mode === 'focusaim') { R.aimHover = inMap(i, j) ? { i, j } : null; return; }
@@ -7514,7 +7523,7 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.inside && !parkedPick(u)) || (u.under && !murmurInSight(u))) continue; // (nor a Sapper underground out of the colony's sight)
+    if (u.dead || (u.inside && !parkedPick(u)) || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     if (BOTS[u.type].capital) { const e = capAtTap(u, wx, wy); if (e >= 0) bots.push([e, u]); continue; } // (a capital ship: anywhere on its hull, js/fleet.js)
     const bt = BOTS[u.type], r2 = bt.airship ? 1.1 : bt.crawler || bt.siege || bt.truck || bt.rail || bt.magpod || bt.craft ? 0.6 : 0.3; // (an Airship is big)
     const d = dist2(u.x, u.y - (bt.magpod ? MAGLEV.head : 0) - (u.alt || 0) * 0.35, wx, wy); // (a Maglev pod rides at deck height)
@@ -9568,6 +9577,7 @@ function openBuildingSheet(b) {
     if ($('sh-squake')) $('sh-squake').onclick = () => { sfx('click'); startAim(b, 'quake'); };
     if ($('sh-storm')) $('sh-storm').onclick = () => { sfx('click'); startAim(b); };
     if (typeof t4Bind === 'function') t4Bind(b); // (stage 4: js/terraform4.js)
+    if (BDEFS[b.type].portal && typeof tunBind === 'function') tunBind(b); // (a tunnel's portal: js/tunnel.js)
     if (typeof t5Bind === 'function') t5Bind(b); // (stage 5: js/terraform5.js)
     if ($('sh-stormoff')) $('sh-stormoff').onclick = () => { sfx('click'); act('atmosStormOff', [b.id], () => { toast('The storm front breaks up: the sky over there clears.', 'info'); refreshSheet(); }); };
     if ($('sh-sstop')) $('sh-sstop').onclick = () => { sfx('click'); act('sunderStop', [b.id], () => { toast('The Sundering Ray stands down: the blow is lost.', 'info'); refreshSheet(); }); };
@@ -9885,6 +9895,7 @@ function refreshBuildingSheet(b) {
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
     if ((def.t4 || def.sapexit) && typeof t4Panel === 'function') parts.push(...t4Panel(b, mine)); // (Sluice, Sap Head, Sap Exit: js/terraform4.js)
+    if (def.portal && b.built && typeof tunPanel === 'function') parts.push(...tunPanel(b, mine)); // (a tunnel's portal: js/tunnel.js)
     if ((def.rsv || def.lvl) && typeof t5Panel === 'function') parts.push(...t5Panel(b, mine)); // (the Reservoir, the Leveller: js/terraform5.js)
     if (def.farm) {
       const crops = reachableRes(b.x, b.y, def.radius, R_CROP), ripe = countResIn(b.x, b.y, def.radius, R_CROP, true, S.zone[tIdx(b.x, b.y)]);
@@ -10565,6 +10576,8 @@ function botActivity(u) {
     return t && t.type === 'home' ? `Keeping clear of ${who}: taking cover in storage` : `Keeping clear of ${who}: waiting for them to go`;
   }
   if (BOTS[u.type].grader) { const g = graderActivity(u, nm); if (g) return g; } // (where it rests, and your orders: GRADER_HAND)
+  if (BOTS[u.type].tunneler && typeof tunActivity === 'function') return tunActivity(u); // (js/tunnel.js)
+  if (t && t.type === 'tunlay') { const T = tunById(t.tn); return T ? `Laying ${T.lay || 'road'} in a tunnel: ${T.lay === 'rail' ? T.rl : T.rd} of ${tunIn(T)} tiles` : 'Laying road in a tunnel'; } // (TUNNEL)
   if (t && t.type === 'charge') return u.inside ? 'Recharging its battery' : 'Going to recharge its battery';
   if (t && t.type === 'refuel') return 'Going to fill up with Fuel';
   if (t && t.type === 'staff' && (t.phase === 'toCharge' || t.phase === 'charging')) return t.phase === 'charging' ? 'Recharging its battery' : 'Going to recharge its battery';
@@ -10919,6 +10932,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].grader ? `<div class="section-label">Orders</div><div class="kv"><span>Mode</span><span id="sh-gmode"></span></div>
       <div class="actions"><button class="btn primary" id="sh-gsel">Select it</button><button class="btn" id="sh-gauto" hidden>Back to automatic</button><button class="btn ghost" id="sh-gnext">Next Grader<kbd>⇧J</kbd></button></div>
       <p class="hint">Graders work on their own. To take one in hand, select it (click it, or <b>Shift+J</b> for each of your Graders in turn, even one resting in a building), then <b>right-click</b> ground: it drives there and waits, and no job takes it. <b>Right-click</b> one of your unbuilt Earthworks or Ramp sites: it goes and works that one, and when it's done it's back on the automatic pick. It still goes to charge when it must, then back. <b>Back to automatic</b> lets it pick its own jobs again.</p>` : ''}
+    ${u.owner === ME && BOTS[u.type].tunneler && typeof tunBotButtons === 'function' ? tunBotButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].crawler ? '<div class="actions"><button class="btn primary" id="sh-crawl">Drive somewhere</button><button class="btn" id="sh-deploy">Deploy here</button></div>' : ''}
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <button class="btn" id="sh-tcwk">Take Workers aboard</button>
@@ -10931,6 +10945,7 @@ function openBotSheet(u) {
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
   if ($('sh-gsel')) $('sh-gsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Grader selected: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job.', 'info'); refreshSheet(); };
   if ($('sh-gnext')) $('sh-gnext').onclick = () => nextGrader();
+  if (BOTS[u.type].tunneler && u.owner === ME && typeof tunBotBind === 'function') tunBotBind(u); // (js/tunnel.js)
   if ($('sh-gauto')) $('sh-gauto').onclick = () => act('grader', [[u.id], { auto: 1 }], (r) => {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Grader is gone.', 'warn'); return; }
     sfx('order'); toast('The Grader is back on the automatic pick: it takes Earthworks and Ramp jobs itself.', 'info'); refreshSheet(); refreshSelection();

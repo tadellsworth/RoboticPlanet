@@ -230,6 +230,22 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         }
       }
     }
+    // A tunnel (TUNNEL): down at one portal, up at the other (its owner's robots and vehicles), as long as the tunnel,
+    // at road cost with road laid through it, else as off-road ground (closed to road-bound ones).
+    if (S.tunnels && S.bAt[cur] && who !== undefined) {
+      const T = tunAt(cur, who);
+      if (T && (!roadOnly || tunRoad(T))) {
+        const nt = tunOther(T, cur);
+        if (closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
+          const ni = nt % W, nj = (nt / W) | 0;
+          const ng = g[cur] + tunLen(T) * (tunRoad(T) ? ROAD_PREFERENCE / PAVE[1].speed : offMul);
+          if (stamp[nt] !== gen || ng < g[nt]) {
+            stamp[nt] = gen; g[nt] = ng; from[nt] = cur;
+            heap.push(nt, ng + h(ni, nj));
+          }
+        }
+      }
+    }
     // A Port with a ferry line: take the ferry to the far Port (its owner's bots, Crawlers and creatures excepted).
     if (S.bAt[cur] && ferryOk) {
       const nt = ferryLink(cur);
@@ -347,6 +363,9 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
         const ni = nt % W, nj = (nt / W) | 0, L = nt === v ? Math.abs(ni - ci) + Math.abs(nj - cj) : Math.sqrt((ni - ci) ** 2 + (nj - cj) ** 2);
         reach(cur, nt, gc + (L * inv) / PAVE[1].speed);
       }
+      // (a tunnel of its own: as long as the tunnel, at road pace with road laid through it, else off-road: TUNNEL)
+      const T = S.tunnels && who !== undefined ? tunAt(cur, who) : null;
+      if (T) reach(cur, tunOther(T, cur), gc + (tunLen(T) * inv) / (tunRoad(T) ? PAVE[1].speed : OFFROAD_SLOW));
     }
   }
   return seen;

@@ -139,6 +139,19 @@ const ART_MANIFEST = {
   // sprite), and the terraforming effect sheets: clods and dust off the blade (a loop, facing right), earth splashing
   // into water, silt plumes (variants). Drawn by js/terraform.js.
   ...driveSet('grader'),
+  // The Tunneler (ART_GUIDE, the Tunneler; the owner's pick A "Auger"): four frames of its cutter head turning, 26 world
+  // units across (2.17 tiles), facing east; the tunnel portal facing each way (the anchor: the mouth's tile, its own),
+  // open for each team and sealed; the spoil heap fresh and grown. Drawn by js/tunnel.js.
+  ...(() => {
+    const o = {}, A = { s: [0.5, 0.74], n: [0.5, 0.4], e: [0.69, 0.6], w: [0.305, 0.6] };
+    for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`tunneler@${t}-f${f}`] = { src: `bots/tunneler@${t}-f${f}.webp`, scale: 2.17 };
+    for (const d of ['s', 'n', 'e', 'w']) {
+      for (const t of [0, 1]) o[`portal-${d}@${t}`] = { src: `buildings/portal-${d}@${t}.webp`, scale: 2.45, anchor: A[d] };
+      o[`portal-${d}-sealed`] = { src: `buildings/portal-${d}-sealed.webp`, scale: 2.45, anchor: A[d] };
+    }
+    o['spoil-1'] = { src: 'buildings/spoil-1.webp', scale: 1.5 }; o['spoil-2'] = { src: 'buildings/spoil-2.webp', scale: 1.5 };
+    return o;
+  })(),
   ...(() => { const o = {}; for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`grader-work@${t}-f${f}`] = { src: `bots/grader-work@${t}-f${f}.webp`, shadow: true }; return o; })(),
   'grader-load-1': 'bots/grader-load-1.webp', 'grader-load-2': 'bots/grader-load-2.webp', 'grader-load-3': 'bots/grader-load-3.webp',
   'fx-grader-clods': { src: 'effects/fx-grader-clods.webp', frames: 8, cols: 4, slice: true },

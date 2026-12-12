@@ -268,20 +268,20 @@ const SCENARIOS = {
   },
   fortress: {
     id: 'fortress', name: 'Breaking the fortress', line: 'One digs under, one shells from afar.',
-    brief: 'A Warden has walled its Command Base in, with Mortar Pits and Flak behind the Walls. One Command saps under them; the other brings Missiles up on the guns. Take the base together.',
+    brief: 'A Warden has walled its Command Base in, with Mortar Pits and Flak behind the Walls. One Command bores a tunnel under them; the other brings Missiles up on the guns. Take the base together.',
     intro: [
       'Contingency directive: reduce the fortified position. Its Walls hold; its Mortar Pits cover every approach.',
-      'Sap Heads dig under Walls and break out inside. Missile Silos reach the guns from beyond their range.',
+      'A Tunneler bores under Walls and breaks out inside. Missile Silos reach the guns from beyond their range.',
       'Open a way in, silence the guns, and take the Command Base.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 33, biome: 'autumn', rough: 1, rich: 1, murmur: 'off', style: 'turtle', rival: 2,
     seats: [
-      { key: 'sap', name: 'The Sappers', job: 'Dig under the Walls with Sap Heads and get warbots inside.', start: 'Goods for two Sap Heads, and four more warbots.',
+      { key: 'sap', name: 'The Sappers', job: 'Bore under the Walls with your Tunneler and get warbots inside.', start: 'A Tunneler and Fuel for it, and four more warbots.',
         goals: [
-          { key: 'dig', text: 'Dig a sap and break out', n: 1, count: (C) => S.players[0].stats.sapOpen || 0,
-            hint: '<b>Terraform</b> (<kbd>6</kbd>) → <b>Sap Head</b> (<kbd>Q</kbd>); tap it → <b>Plan sap</b> (<kbd>T</kbd>), drag it under the Walls.', ui: "#build-tabs [data-g='terra'], .bcard[data-t='saphead'], #sh-sap" },
+          { key: 'dig', text: 'Bore a tunnel and break out', n: 1, count: (C) => (S.players[0].stats.tunnels || 0) + (S.players[0].stats.sapOpen || 0), // (an older save's sap counts too)
+            hint: 'Tap your <b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click the entrance, each bend, an exit inside the Walls; <kbd>Enter</kbd>.', ui: '#sh-bore, #banner-ok' },
           { key: 'in', text: 'Get {n} warbots inside the Walls', n: [3, 5, 7], count: (C) => scenInside(0),
-            hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) past the sap\'s exit.', ui: '#btn-attack, #ar-hold' },
+            hint: 'Select warbots, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) past the tunnel\'s exit.', ui: '#btn-attack, #ar-hold' },
         ] },
       { key: 'gun', name: 'The Battery', job: 'Bring Missiles up on the fortress\'s guns, and draw their fire.', start: 'A Missile Factory already standing, and Alloy, Chips and Fuel for the first Missiles.',
         goals: [
@@ -299,11 +299,12 @@ const SCENARIOS = {
       if (!A || !B || !R) return;
       scenFortress(R);
       C.guns0 = scenGuns(2);
-      bump(A.stock, 'cement', 16); bump(A.stock, 'alloy', 8); bump(A.stock, 'chip', 3);
+      bump(A.stock, 'cement', 16); bump(A.stock, 'fuel', 30);
       scenArmy(0, A, { warbot: 4 });
+      addBot(0, 'tunneler', A.x + 0.5, A.y + 2.5);
       preBuild(1, 'munitions', B.x + 3, B.y - 2, { reach: 6, road: true });
       for (const g in { alloy: 14, chip: 6, fuel: 10, cement: 10 }) bump(B.stock, g, { alloy: 14, chip: 6, fuel: 10, cement: 10 }[g]);
-      postMsg(0, 'You are the Sappers. The fortress is walled all round: a Sap Head digs under the Walls and breaks out inside.', A.x, A.y, 'info');
+      postMsg(0, 'You are the Sappers. The fortress is walled all round: your Tunneler bores under the Walls and breaks out inside.', A.x, A.y, 'info');
       postMsg(1, 'You are the Battery. Your Missile Factory stands ready: a Missile Silo in reach of the fortress knocks out its guns.', B.x, B.y, 'info');
     },
   },

@@ -1945,15 +1945,15 @@ const MISSIONS = [
         ui: '#pop .pn-w, #wf-ufc, #rl-ufc' },
     ],
   },
-  // Terraforming, stage 4: military earthworks (EW, SLUICE, CAVE, SAP), on the Rust by its lake, the Murmur quiet.
+  // Terraforming, stage 4: military earthworks (EW, SLUICE, CAVE) and the Tunneler (TUNNEL), on the Rust by its lake, the Murmur quiet.
   {
     id: 'groundwar', name: 'Ground War', chapter: 'First Contact',
-    brief: 'Earth: the one material the Accord never rationed. Bank it, cut it, flood it and tunnel through it: the Dozer\'s war.',
+    brief: 'Earth: the one material the Accord never rationed. Bank it, cut it, flood it and bore under it: the Dozer\'s war, and the Tunneler\'s.',
     intro: [
       'The Grader has four more jobs on <b>Build → Terraform</b> (<kbd>6</kbd>), dragged in a line like Walls and cheaper than them. They stand for everyone, your robots included.',
       'An <b>Earth Bank</b> (<kbd>K</kbd>) stops vehicles and heavy robots (Bulwarks, trucks, Graders); other robots climb over slowly, and yours behind it take less fire. A <b>Fire Trench</b> (<kbd>X</kbd>) slows anyone crossing; yours in it take half the fire. <b>Dragon\'s Teeth</b> (<kbd>Z</kbd>) stop the heavy ones and let small robots through.',
       'Shells and bombs wear them down to a breach, and so do warbots told to: select them and right-click (or tap) the earthwork. To open a gap in your own, hold <kbd>Ctrl</kbd> as you right-click it, or under a finger tap <b>Breach</b> on the selection bar first. Drag the same tool over a worn one to repair it. <b>Cave in</b> (<kbd>V</kbd>) collapses a Murmur tunnel for good, and the exits it cuts off from their nest.',
-      'A <b>Sluice</b> (<kbd>U</kbd>) on a lake shore floods the low ground beyond it when you open it. A <b>Sap Head</b> (<kbd>Q</kbd>) digs a tunnel along a route you plan from it, and your robots go through when it breaks out.',
+      'A <b>Sluice</b> (<kbd>U</kbd>) on a lake shore floods the low ground beyond it when you open it. Your <b>Tunneler</b> bores a tunnel along a route you click out (<b>Bore</b>, <kbd>B</kbd>): under hills, water and enemy land, 20 s a tile, a Fuel a tile. When it breaks through, your robots go through out of sight; <kbd>U</kbd> shows the <b>Underground view</b>.',
     ],
     mode: 'colony', seed: 31, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 11, war: true, wildlife: true, murmur: 'quiet', limit: [0, 0, 30],
     setup(S) {
@@ -1961,6 +1961,7 @@ const MISSIONS = [
       const P = S.players[0], L = getE(P.lander);
       L.stock.stone += 60; L.stock.cement += 40; L.stock.alloy += 20; L.stock.chip += 6;
       for (let k = 0; k < 2; k++) addBot(0, 'grader', L.x + k, L.y + 2);
+      addBot(0, 'tunneler', L.x - 1.5, L.y + 2.5); L.stock.fuel = (L.stock.fuel || 0) + 20; // (the Tunneler's goal: TUNNEL)
       P.stats.startBots = P.stats.bots;
       // the nest nearest the colony has dug toward it overnight: a tunnel to cave in
       const near = S.buildings.filter((b) => b.type === 'nest').sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y))[0];
@@ -1991,9 +1992,9 @@ const MISSIONS = [
       { kind: 'sluiceOpen', n: 1, text: 'Open a Sluice', at: 'sluice', count: (P) => P.stats.sluiceOpen || 0,
         hint: '<b>Terraform</b> → <b>Sluice</b> (<kbd>U</kbd>) on the lake shore (<kbd>R</kbd> turns it), then tap it → <b>Open the Sluice</b> (<kbd>O</kbd>).',
         ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-t='sluice'], #sh-sluice" },
-      { kind: 'sapOpen', n: 1, text: 'Dig a sap and break out', at: 'saphead', count: (P) => P.stats.sapOpen || 0,
-        hint: '<b>Terraform</b> → <b>Sap Head</b> (<kbd>Q</kbd>); tap it → <b>Plan sap</b> (<kbd>T</kbd>), drag a route out from it, then <b>Dig</b>.',
-        ui: "#btn-build, #build-tabs [data-g='terra'], .bcard[data-t='saphead'], #sh-sap, #banner-ok" },
+      { kind: 'tunnels', n: 1, text: 'Bore a tunnel and break through', count: (P) => (P.stats.tunnels || 0) + (P.stats.sapOpen || 0), // (an older save's sap counts too)
+        hint: 'Tap your <b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click the entrance, each bend, the exit; <kbd>Enter</kbd>.',
+        ui: '#sh-bore, #banner-ok, #mm-under' },
     ],
   },
   // The Hollow (the Murmur's cavern lair: its own map). No raids yet: the Murmur's night system will bring them.

@@ -6,7 +6,8 @@
  *    or more); Ramps, fords, bridges and tunnels marked. Click the map (left button, no drag) to point at a tile: the
  *    view draws a way on foot from your Command Base to it, over the terrain exactly as it stands (a plain
  *    breadth-first search over rtStep: walkable ground and canStep, so existing Ramps, fords, bridges and tunnels
- *    count and nothing is added or assumed; buildings ignored; any way, not the best one). No way: the target is
+ *    count and nothing is added or assumed; buildings ignored; any way, not the best one). Your open tunnels count too
+ *    (TUNNEL: portal to portal, their tiles drawn in the way). No way: the target is
  *    marked and the card says so. Clicking again moves the target; right-click or Esc clears it. (Owner, Dec 12
  *    2026: a plain "can bots walk from my base to there" check, no approach routes, gates or back doors.)
  *  - Aircraft (Spacecraft on a space map): everything open; straight lines from rival Airfields and bases; covered
@@ -191,16 +192,28 @@ function rtWalk(me, goal) {
   if (base < 0) { out.note = 'You have no Command Base to walk from.'; return out; }
   if (goal < 0 || goal >= N) return out;
   const prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  // (your open tunnels: from one portal's tile to the other's, TUNNEL)
+  const tun = new Map();
+  if (S.tunnels && typeof tunOpen === 'function') for (const T of S.tunnels) if (T.o === me && tunOpen(T)) { tun.set(T.p[0], T); tun.set(T.p[T.p.length - 1], T); }
   prev[base] = base;
   let h = 0, n = 0;
   q[n++] = base;
   while (h < n && prev[goal] < 0) {
     const a = q[h++], i = a % W;
     for (const b of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && prev[b] < 0 && rtStep(a, b)) { prev[b] = a; q[n++] = b; }
+    const T = tun.size ? tun.get(a) : null;
+    if (T) { const b = T.p[0] === a ? T.p[T.p.length - 1] : T.p[0]; if (prev[b] < 0) { prev[b] = a; q[n++] = b; } }
   }
   if (prev[goal] < 0) return out;
   const path = [];
-  for (let t = goal; t !== base; t = prev[t]) path.push(t);
+  for (let t = goal; t !== base; t = prev[t]) {
+    path.push(t);
+    const f = prev[t], T = tun.size ? tun.get(f) : null;
+    if (T && tun.get(t) === T && Math.abs((t % W) - (f % W)) + Math.abs(((t / W) | 0) - ((f / W) | 0)) > 1) { // (through a tunnel: its tiles, from t back to f)
+      const inner = T.p.slice(1, -1);
+      for (const x of T.p[0] === f ? inner.reverse() : inner) path.push(x);
+    }
+  }
   path.push(base);
   out.path = path.reverse();
   return out;
@@ -252,6 +265,7 @@ function rtTerrainKey() {
     const v = S.terrain[t] | (S.elev[t] << 2) | ((S.ramp[t] ? 1 : 0) << 6) | ((S.road[t] ? 1 : 0) << 7) | ((S.ford && S.ford[t] ? 1 : 0) << 8);
     h = Math.imul(h ^ v, 16777619) >>> 0;
   }
+  if (S.tunnels) for (const T of S.tunnels) h = Math.imul(h ^ (T.id * 8 + T.op * 4 + (typeof tunOpen === 'function' && tunOpen(T) ? 2 : 0) + (T.cv ? 1 : 0)), 16777619) >>> 0; // (tunnels opening and shutting)
   return `${S.W}x${S.H}:${h}`;
 }
 

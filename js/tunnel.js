@@ -1,0 +1,467 @@
+'use strict';
+/*
+ * Terrafall — the Tunneler and its tunnels: the interface and the drawing. The rules are in js/sim.js (the TUNNEL block:
+ * orderBore, boreStep, tunRide, tunCaveIn, tunHear, tunLayOrder...) and the numbers in TUNNEL (js/defs.js).
+ *
+ *  - The Tunneler's panel: Bore (B) and Stop, what it's doing (tunBotButtons, tunBotBind, tunActivity).
+ *  - Planning a Bore (the mode 'bore', the Underground view on while it lasts): click the entrance, then each bend, the
+ *    last click the exit; each run between two clicks is a straight line (diagonals too). Backspace or right-click
+ *    takes the last point back; the banner's Bore sends it (ORDERS.bore). Clicking one of your portals first, on a
+ *    tunnel not finished or caved in, sends it to go on with that one.
+ *  - A portal's panel: the tunnel's state, Lay road and Lay rail inside (ORDERS.tunLay).
+ *  - The normal view (tunMarks, over the ground): a faint dashed line along each of your tunnels (fainter where it is
+ *    still to be cut), small dots for your robots inside, the Tunneler's face; the marks of drilling you heard. Enemy
+ *    tunnels are not drawn, only their portals (buildings) and spoil heaps.
+ *  - The Underground view (U, or UNDER by the minimap: tunUnderView, over everything standing): the surface faded to a
+ *    third and grey, building outlines kept; your tunnels bright with their road or rail, the traffic in them, the
+ *    Tunneler's glowing face, the portals outlined; and the Bore being planned.
+ *  - The art (ART_GUIDE, the Tunneler; renderer/b/tunneler.js `v=a`, portal.js, spoil.js): the Tunneler's four cutter
+ *    frames for each team, the portal facing each way for each team and sealed, the spoil heap fresh and grown. Drawn in
+ *    code the same way while the art isn't loaded.
+ * Looks and orders only: nothing here changes the simulation.
+ */
+
+const TUN_COL = { lamp: '#ff9a3c', face: '#ffb347', bore: '#d9d4c8', road: '#8d939b', rail: '#5d4a3a', sleeper: '#3a2f27', line: '#ffd36b' };
+
+/* ------------------------------------------------------------------ the Underground view */
+
+/** Is the Underground view on (U, or the UNDER tag by the minimap; on by itself while a Bore is planned)? */
+function tunView() { return !!(R.under || R.mode === 'bore'); }
+/** Turn the Underground view on or off (U; no argument: the other way). */
+function tunToggleView(on) {
+  R.under = on === undefined ? !R.under : !!on;
+  tunTag();
+  if (typeof sfx === 'function') sfx('click');
+}
+/** The UNDER tag by the minimap: shown once you have a Tunneler or a tunnel; lit while the view is on. */
+function tunTag() {
+  const el = typeof document !== 'undefined' && document.getElementById('mm-under');
+  if (!el) return;
+  const mine = !!S && !!S.players && ((S.tunnels && S.tunnels.some((T) => T.o === ME)) || S.bots.some((u) => !u.dead && u.owner === ME && BOTS[u.type].tunneler));
+  el.hidden = !(typeof UI !== 'undefined' && UI.inGame && (mine || R.under));
+  el.classList.toggle('on', tunView());
+  el.setAttribute('aria-pressed', tunView() ? 'true' : 'false');
+  if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); tunToggleView(); };
+}
+if (typeof document !== 'undefined' && typeof setInterval === 'function') setInterval(() => { if (typeof S !== 'undefined' && S) tunTag(); }, 1000);
+
+/* ------------------------------------------------------------------ the Tunneler's panel */
+
+/** What the Tunneler is doing, for its panel's status line. */
+function tunActivity(u) {
+  const t = u.task;
+  if (u.tnF) return u.bStat || 'Cutting at the face';
+  if (t && t.type === 'bore') return t.ph === 1 ? 'Putting up the entrance portal' : 'Driving to the tunnel\'s entrance';
+  if (t && t.type === 'park') return 'Driving where you sent it';
+  return 'Waiting for a Bore order (B)';
+}
+/** The Tunneler's buttons on its panel (yours). */
+function tunBotButtons(u) {
+  const T = u.tnF ? tunById(u.tnF) : null;
+  const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
+  return `<div class="section-label">Bore</div>${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore<kbd>B</kbd></button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' ? '' : ' hidden'}>Stop</button><button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground with it selected to drive it there.</p>`;
+}
+/** Bind those buttons (openBotSheet). */
+function tunBotBind(u) {
+  const b = $('sh-bore'), s = $('sh-bstop'), v = $('sh-bview');
+  if (b) b.onclick = () => boreStart(getE(u.id));
+  if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped: underground, it came up at the portal behind it.', 'info'); refreshSheet(); });
+  if (v) v.onclick = () => tunToggleView();
+}
+
+/* ------------------------------------------------------------------ planning a Bore (the mode 'bore') */
+
+/** Start planning Tunneler u's Bore: click the entrance, the bends, the exit. */
+function boreStart(u) {
+  if (!u || u.dead || u.owner !== ME) return;
+  if (u.tnF) { sfx('error'); toast('It is underground cutting a tunnel: Stop it first.', 'warn'); return; }
+  sfx('click');
+  closeSheet();
+  setMode('bore');
+  UI.bore = { u: u.id, pts: [], hover: -1 };
+  boreBanner();
+}
+/** The tiles of a straight run from tile a to tile b, a tile at a time, diagonals too (a itself left out). */
+function boreLine(a, b) {
+  const W = S.W, out = [];
+  let x = a % W, y = (a / W) | 0;
+  const x1 = b % W, y1 = (b / W) | 0, dx = Math.abs(x1 - x), dy = Math.abs(y1 - y), sx = Math.sign(x1 - x), sy = Math.sign(y1 - y), n = Math.max(dx, dy);
+  for (let k = 1; k <= n; k++) {
+    const nx = (a % W) + Math.round((sx * dx * k) / n), ny = ((a / W) | 0) + Math.round((sy * dy * k) / n);
+    if (nx === x && ny === y) continue;
+    x = nx; y = ny;
+    out.push(tIdx(x, y));
+  }
+  return out;
+}
+/** The route of the Bore being planned: the clicked points joined by straight runs, and on to `extra` (a tile, or -1). */
+function boreRoute(F, extra) {
+  const pts = extra >= 0 && F.pts.length && F.pts[F.pts.length - 1] !== extra ? F.pts.concat([extra]) : F.pts, out = pts.length ? [pts[0]] : [];
+  for (let k = 1; k < pts.length; k++) for (const t of boreLine(pts[k - 1], pts[k])) out.push(t);
+  return out;
+}
+/** A click while planning a Bore: the entrance, a bend, or (on a portal of yours, first) a tunnel to go on with. */
+function boreTap(i, j) {
+  const F = UI.bore, u = F && getE(F.u);
+  if (!u || u.dead) { setMode('normal'); return; }
+  if (!inMap(i, j)) return;
+  const t = tIdx(i, j);
+  if (!F.pts.length && boreResumable(ME, t)) {
+    act('bore', [u.id, [t]], (r) => {
+      if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
+      sfx('order'); toast('The Tunneler drives to that portal and goes on cutting the tunnel.', 'info'); setMode('normal');
+    });
+    return;
+  }
+  if (F.pts.length && F.pts[F.pts.length - 1] === t) { boreConfirm(); return; } // (the last point clicked again: send it)
+  F.pts.push(t);
+  sfx('click');
+  boreBanner();
+}
+/** Backspace or right-click while planning: the last point taken back (none left: the planning ends). */
+function boreUndo() {
+  const F = UI.bore;
+  if (!F) return;
+  if (!F.pts.length) { setMode('normal'); return; }
+  F.pts.pop(); sfx('click'); boreBanner();
+}
+/** The pointer over the map while planning: the run to it, previewed. */
+function boreHover(i, j) { if (UI.bore) UI.bore.hover = inMap(i, j) ? tIdx(i, j) : -1; }
+/** How long route `list` takes to dig, and its Fuel: { secs, fuel }. */
+function boreCost(list) {
+  let s = 0;
+  for (let k = 1; k < list.length; k++) s += tunDigTime(list[k]);
+  return { secs: s, fuel: Math.max(0, list.length - 1) * TUNNEL.fuel };
+}
+/** The banner while planning a Bore: what it is, how long, the Fuel, why not. */
+function boreBanner() {
+  const F = UI.bore, u = F && getE(F.u);
+  if (!u) { setMode('normal'); return; }
+  const list = boreRoute(F, -1), n = list.length, why = n >= 2 ? boreWhy(ME, u, list) : '';
+  const c = boreCost(list);
+  const sum = !n ? 'Click the <b>entrance</b>: open ground of yours or no-one\'s (or one of your portals, to go on with that tunnel).'
+    : n < 3 ? 'Now click each <b>bend</b>, the last click the <b>exit</b> (open ground, anyone\'s).'
+      : `<b>${n - 2}</b> tile${n === 3 ? '' : 's'} underground · about <b>${fmtClock(c.secs)}</b> to cut · <b>${c.fuel}</b> Fuel`;
+  showBanner(`<div class="tf-how"><b>Bore a tunnel</b>: straight runs between your clicks, under anything but a chasm or lava. <kbd>Backspace</kbd> or right-click takes a point back.</div><div class="tf-sum">${sum}${why ? ` <span class="err">${why}</span>` : ''}</div>`, 'Bore', 'Cancel');
+  $('banner-ok').disabled = n < 3 || !!why;
+  if (typeof bannerMissionHint === 'function') bannerMissionHint();
+}
+/** The banner's Bore (or Enter): the route goes to the Tunneler. */
+function boreConfirm() {
+  const F = UI.bore;
+  if (!F) return;
+  const list = boreRoute(F, -1);
+  if (list.length < 3) { sfx('error'); return; }
+  act('bore', [F.u, list], (r) => {
+    if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
+    const c = boreCost(list);
+    sfx('place'); if (typeof haptic === 'function') haptic('order');
+    toast(`Bore ordered: ${list.length - 2} tiles underground, about ${fmtClock(c.secs)} to cut and ${c.fuel} Fuel. Only you can see it; anyone near the face hears drilling.`, 'info');
+    setMode('normal');
+  });
+}
+
+/* ------------------------------------------------------------------ a portal's panel */
+
+/** A portal's lines on its panel: its tunnel's length and state, and (yours) Lay road and Lay rail. */
+function tunPanel(b, mine) {
+  const T = tunById(b.tun), out = [];
+  if (!T || !mine) return out;
+  const n = tunIn(T);
+  const state = !T.op ? `Being cut: ${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles` : T.cv && T.cv.length ? 'Caved in: shut until a Tunneler bores it out (Bore, then click a portal)' : tunOpen(T) ? 'Open' : 'Sealed: a portal is lost (build a Tunnel Portal on that end)';
+  out.push(`<div class="kv"><span>Tunnel</span><span>${n} tile${n === 1 ? '' : 's'} underground</span></div>`);
+  out.push(`<div class="kv"><span>State</span><span>${state}</span></div>`);
+  out.push(`<div class="kv"><span>Inside</span><span>${tunRoad(T) ? 'Road' : T.rd ? `Road, ${T.rd} of ${n} tiles` : 'Bare'}${tunRail(T) ? ', track' : T.rl ? `, track ${T.rl} of ${n} tiles` : ''}</span></div>`);
+  if (T.op) {
+    const why = (k) => (T.lay ? `Workers are laying ${T.lay} in it.` : (k === 'road' ? tunRoad(T) : tunRail(T)) ? 'Done.' : `${costText(tunLayCost(T, k))}`);
+    out.push(`<div class="actions"><button class="btn" id="sh-tlroad"${T.lay || tunRoad(T) ? ' disabled' : ''}>Lay road</button><button class="btn" id="sh-tlrail"${T.lay || tunRail(T) ? ' disabled' : ''}>Lay rail</button></div>`);
+    out.push(`<p class="hint">Road (${why('road')}): Haulers and trucks drive through. Rail (${why('rail')}): with track up to both portals, trains run through. Paid now; Workers lay it, ${TUNNEL.lay} s a tile.</p>`);
+  }
+  return out;
+}
+/** Bind a portal's buttons (buildingSheet, after it's drawn). */
+function tunBind(b) {
+  for (const [id, k] of [['sh-tlroad', 'road'], ['sh-tlrail', 'rail']]) {
+    const el = $(id);
+    if (el) el.onclick = () => act('tunLay', [b.id, k], (r) => {
+      if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
+      sfx('order'); toast(k === 'road' ? 'Road paid for: a Worker comes and lays it through the tunnel.' : 'Track paid for: a Worker comes and lays it through the tunnel. Lay track up to both portals to join your line.', 'info');
+      refreshSheet();
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ drawing */
+
+/** The way tunnel T's portal at end k faces (its mouth): 's', 'n', 'e' or 'w', away from the bore. */
+function tunFacing(T, k) {
+  const a = k ? T.p[T.p.length - 1] : T.p[0], b = k ? T.p[T.p.length - 2] : T.p[1];
+  const dx = (b % S.W) - (a % S.W), dy = ((b / S.W) | 0) - ((a / S.W) | 0);
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'w' : 'e';
+  return dy > 0 ? 'n' : 's';
+}
+/** The screen point of tile t's centre. */
+function tunPt(t, ox, oy, z) { return [ox + ((t % S.W) + 0.5) * z, oy + (((t / S.W) | 0) + 0.5) * z]; }
+/** Trace tunnel T's tiles from index a to b (inclusive) as one path on ctx. */
+function tunTrace(ctx, T, a, b, ox, oy, z) {
+  ctx.beginPath();
+  for (let k = a; k <= b; k++) { const [x, y] = tunPt(T.p[k], ox, oy, z); if (k === a) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+}
+/** Is tunnel T's bounding box in view? */
+function tunInView(T, v0, v1) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const t of T.p) { const i = t % S.W, j = (t / S.W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  return x1 >= v0.x - 2 && x0 <= v1.x + 2 && y1 >= v0.y - 2 && y0 <= v1.y + 2;
+}
+/** Where your robots and trains inside tunnel T are drawn: [x, y] in tiles, and the colour. */
+function tunTraffic(T) {
+  const out = [];
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== T.o) continue;
+    if (u.tnI === T.id) { const p = tunPoint(T, tunRiderIdx(u)); out.push([p.x, p.y, BOTS[u.type].truck || BOTS[u.type].haul ? '#ffe9a6' : PLAYER_COLORS[u.owner]]); }
+    else if (u.tnR === T.id && u.path && u.pi > 0) {
+      // (a train: as far along the tunnel as it is across the link's straight line)
+      const a = u.path[u.pi - 1], b = u.path[u.pi], ax = (a % S.W) + 0.5, ay = ((a / S.W) | 0) + 0.5, bx = (b % S.W) + 0.5, by = ((b / S.W) | 0) + 0.5;
+      const d = Math.max(0.01, Math.hypot(bx - ax, by - ay)), f = clamp(Math.hypot(u.x - ax, u.y - ay) / d, 0, 1);
+      const p = tunPoint(T, tunIdxAt(T, f, T.p[0] === a ? 0 : 1));
+      out.push([p.x, p.y, '#ffffff', 1]);
+    }
+  }
+  return out;
+}
+/** The Tunneler at work in tunnel T (yours), or null. */
+function tunCutter(T) { const u = T.u ? getE(T.u) : null; return u && !u.dead && u.tnF === T.id ? u : null; }
+
+/**
+ * Over the graded ground in the normal view: a faint dashed line along each of your tunnels (fainter where still to be
+ * cut, red where caved in), your robots inside as small dots moving along it, the Tunneler's face; the drilling you
+ * heard (rings round the rough mark, for a while). Nothing of a rival's tunnels.
+ */
+function tunMarks(ctx, ox, oy, z, v0, v1) {
+  if (tunView()) { tunDrills(ctx, ox, oy, z); return; }
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const T of S.tunnels || []) {
+    if (T.o !== ME || !tunInView(T, v0, v1)) continue;
+    const cut = T.op ? T.p.length - 1 : Math.min(T.d, T.p.length) - 1;
+    ctx.lineWidth = Math.max(1.2, z * 0.06);
+    ctx.setLineDash([z * 0.22, z * 0.16]); ctx.lineDashOffset = 0;
+    ctx.strokeStyle = 'rgba(240,236,226,0.55)';
+    tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke();
+    if (cut < T.p.length - 1) { ctx.strokeStyle = 'rgba(240,236,226,0.22)'; tunTrace(ctx, T, cut, T.p.length - 1, ox, oy, z); ctx.stroke(); }
+    ctx.setLineDash([]);
+    for (const c of T.cv || []) { ctx.strokeStyle = 'rgba(255,90,90,0.75)'; ctx.lineWidth = Math.max(1.5, z * 0.08); tunTrace(ctx, T, Math.max(0, c[0] - 1), Math.min(T.p.length - 1, c[1] + 1), ox, oy, z); ctx.stroke(); }
+    for (const [x, y, col] of tunTraffic(T)) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, Math.max(2.2, z * 0.11), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, Math.max(1.5, z * 0.075), 0, Math.PI * 2); ctx.fill();
+    }
+    const c = tunCutter(T);
+    if (c) {
+      const r = z * (0.18 + 0.04 * Math.sin((R.time || 0) * 6));
+      ctx.fillStyle = 'rgba(255,170,70,0.85)'; ctx.beginPath(); ctx.arc(ox + c.x * z, oy + c.y * z, Math.max(2, r), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+  tunDrills(ctx, ox, oy, z);
+}
+/** The drilling you heard: rings spreading round the rough mark for a while, with a drill's glyph. */
+function tunDrills(ctx, ox, oy, z) {
+  if (!S.drills) return;
+  ctx.save();
+  for (const r of S.drills) {
+    if (r.p !== ME) continue;
+    const age = S.time - r.t;
+    if (age < 0 || age > 30) continue;
+    const fade = 1 - age / 30, x = ox + r.x * z, y = oy + r.y * z;
+    for (let k = 0; k < 3; k++) {
+      const ph = ((R.time || 0) * 0.7 + k / 3) % 1, rr = z * (0.5 + ph * TUNNEL.fuzz * 1.2);
+      ctx.strokeStyle = `rgba(255,170,70,${(1 - ph) * 0.75 * fade})`; ctx.lineWidth = Math.max(1.5, z * 0.06);
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(255,214,150,${0.9 * fade})`; ctx.lineWidth = Math.max(1.5, z * 0.05);
+    ctx.setLineDash([z * 0.12, z * 0.1]); ctx.beginPath(); ctx.arc(x, y, z * TUNNEL.fuzz, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+/**
+ * The Underground view, over everything standing (render): the surface faded to about a third and greyed, the
+ * buildings' outlines kept; your tunnels bright (the round bore's lamp-lit edge, its concrete floor, road or track
+ * through it, caved stretches as rubble), the traffic in them as dots, the Tunneler glowing at the face, your portals
+ * outlined; the Bore being planned, and the drilling you heard.
+ */
+function tunUnderView(ctx, ox, oy, z, v0, v1) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, R.w, R.h);
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(10,11,14,0.64)'; ctx.fillRect(0, 0, R.w, R.h);
+  // The buildings' outlines.
+  ctx.strokeStyle = 'rgba(215,222,232,0.6)'; ctx.lineWidth = 1.5;
+  for (const b of S.buildings) {
+    if (b.dead || !BDEFS[b.type] || BDEFS[b.type].earthwork || b.tf) continue;
+    const F = BDEFS[b.type].foot || 1, L = BDEFS[b.type].long ? (b.mdAxis === 'ns' ? [1, 2] : [2, 1]) : [F, F];
+    if (b.x + L[0] < v0.x - 1 || b.x > v1.x + 1 || b.y + L[1] < v0.y - 1 || b.y > v1.y + 1) continue;
+    ctx.strokeRect(ox + b.x * z + z * 0.1 + 0.5, oy + b.y * z + z * 0.1 + 0.5, L[0] * z - z * 0.2, L[1] * z - z * 0.2);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const T of S.tunnels || []) {
+    if (T.o !== ME || !tunInView(T, v0, v1)) continue;
+    const cut = T.op ? T.p.length - 1 : Math.min(T.d, T.p.length) - 1;
+    // the plan still to cut: a dashed outline
+    if (cut < T.p.length - 1) {
+      ctx.setLineDash([z * 0.2, z * 0.14]); ctx.strokeStyle = 'rgba(255,190,110,0.5)'; ctx.lineWidth = Math.max(1, z * 0.05);
+      tunTrace(ctx, T, cut, T.p.length - 1, ox, oy, z); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (cut < 1) continue;
+    // the bore: glow, lamp-lit edge, concrete floor
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,140,40,0.22)'; ctx.lineWidth = z * 0.95; tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = TUN_COL.lamp; ctx.lineWidth = z * 0.62; tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke();
+    ctx.strokeStyle = TUN_COL.bore; ctx.lineWidth = z * 0.5; tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke();
+    const n = tunIn(T);
+    if (T.rd > 0) { // road: grey asphalt with a dashed yellow centre line
+      ctx.strokeStyle = TUN_COL.road; ctx.lineWidth = z * 0.34; tunTrace(ctx, T, 0, Math.min(cut, T.rd + (T.rd >= n ? 1 : 0)), ox, oy, z); ctx.stroke();
+      ctx.setLineDash([z * 0.16, z * 0.14]); ctx.strokeStyle = TUN_COL.line; ctx.lineWidth = Math.max(1, z * 0.035); ctx.stroke(); ctx.setLineDash([]);
+    } else {
+      ctx.setLineDash([z * 0.16, z * 0.14]); ctx.strokeStyle = 'rgba(200,150,60,0.8)'; ctx.lineWidth = Math.max(1, z * 0.035); tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (T.rl > 0) { // track: sleepers and two rails
+      const last = Math.min(cut, T.rl + (T.rl >= n ? 1 : 0));
+      ctx.setLineDash([Math.max(1.5, z * 0.06), Math.max(2, z * 0.12)]); ctx.strokeStyle = TUN_COL.sleeper; ctx.lineWidth = z * 0.3; tunTrace(ctx, T, 0, last, ox, oy, z); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#c9ccd1'; ctx.lineWidth = Math.max(1, z * 0.03);
+      for (const off of [-0.09, 0.09]) { ctx.save(); ctx.translate(off * z * 0.7, off * z * 0.7); tunTrace(ctx, T, 0, last, ox, oy, z); ctx.stroke(); ctx.restore(); }
+    }
+    for (const c of T.cv || []) { // caved in: rubble
+      ctx.strokeStyle = '#6b4a36'; ctx.lineWidth = z * 0.56; tunTrace(ctx, T, c[0], Math.min(c[1], T.p.length - 1), ox, oy, z); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.1, z * 0.1]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // the portals: outlined
+    for (const k of [0, 1]) {
+      if (k && !T.op) continue;
+      const t = k ? T.p[T.p.length - 1] : T.p[0], e = tunPortal(k ? T.b : T.a);
+      ctx.strokeStyle = e ? TUN_COL.lamp : 'rgba(255,90,90,0.9)'; ctx.lineWidth = Math.max(1.5, z * 0.06);
+      ctx.strokeRect(ox + (t % S.W) * z + z * 0.06, oy + ((t / S.W) | 0) * z + z * 0.06, z * 0.88, z * 0.88);
+    }
+    // the traffic
+    for (const [x, y, col, big] of tunTraffic(T)) {
+      const r = Math.max(2.5, z * (big ? 0.16 : 0.12));
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r + 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // the Tunneler at the face: its sprite and a glow ahead of the cutter
+    const c = tunCutter(T);
+    if (c) {
+      const fx = ox + (c.x + Math.cos(c.face || 0) * 0.5) * z, fy = oy + (c.y + Math.sin(c.face || 0) * 0.5) * z, rr = z * (1.1 + 0.15 * Math.sin((R.time || 0) * 7));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, rr);
+      g.addColorStop(0, 'rgba(255,220,140,0.95)'); g.addColorStop(0.35, 'rgba(255,150,50,0.55)'); g.addColorStop(1, 'rgba(255,100,20,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      drawTunneler(ctx, c, ox + c.x * z, oy + c.y * z, z, true);
+    }
+  }
+  // the Bore being planned
+  const F = typeof UI !== 'undefined' && R.mode === 'bore' ? UI.bore : null;
+  if (F) {
+    const u = getE(F.u), list = boreRoute(F, F.hover), fixed = boreRoute(F, -1).length;
+    const why = list.length >= 3 && u ? boreWhy(ME, u, list) : '';
+    if (list.length) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = z * 0.5; ctx.setLineDash([]);
+      ctx.beginPath(); list.forEach((t, k) => { const [x, y] = tunPt(t, ox, oy, z); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke();
+      ctx.strokeStyle = why ? 'rgba(255,107,107,0.95)' : 'rgba(255,214,120,0.95)'; ctx.lineWidth = z * 0.32; ctx.setLineDash([z * 0.25, z * 0.12]); ctx.lineDashOffset = -(R.time || 0) * z * 0.5;
+      ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      if (fixed < list.length) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; for (let k = fixed; k < list.length; k++) { const t = list[k]; ctx.fillRect(ox + (t % S.W) * z + z * 0.3, oy + ((t / S.W) | 0) * z + z * 0.3, z * 0.4, z * 0.4); } }
+      for (const [k, t] of F.pts.entries()) {
+        const [x, y] = tunPt(t, ox, oy, z);
+        ctx.fillStyle = k === 0 ? '#9dffb8' : '#ffd36b'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(4, z * 0.16), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      const e = list[list.length - 1], [ex, ey] = tunPt(e, ox, oy, z);
+      if (list.length >= 3) { ctx.strokeStyle = why ? '#ff6b6b' : '#9dffb8'; ctx.lineWidth = 2.5; ctx.strokeRect(ex - z * 0.45, ey - z * 0.45, z * 0.9, z * 0.9); }
+    } else if (F.hover >= 0) {
+      const [x, y] = tunPt(F.hover, ox, oy, z), ok = u && !tunEndWhy(F.hover) && (S.owner[F.hover] < 0 || S.owner[F.hover] === ME);
+      ctx.strokeStyle = ok ? '#9dffb8' : '#ff6b6b'; ctx.lineWidth = 2.5; ctx.strokeRect(x - z * 0.45, y - z * 0.45, z * 0.9, z * 0.9);
+    }
+  }
+  ctx.restore();
+  tunDrills(ctx, ox, oy, z);
+}
+
+/** A rendered art piece by key, or null (the game draws it in code meanwhile). */
+function tunArt(key, owner) { return typeof artFor === 'function' ? artFor(key, owner) : null; }
+
+/**
+ * The Tunneler (drawBot, and at the face in the Underground view): its art (the cutter's four frames, turning while
+ * it works or drives), else drawn in code: an armoured hull on wide treads pushing a conical auger.
+ */
+function drawTunneler(ctx, u, sx, sy, s, under) {
+  const team = artTeam(u.owner), turning = u.tnF || u.moved || (u.task && u.task.type === 'bore' && u.task.ph === 1);
+  const f = turning ? Math.floor((R.time || 0) * 10 + u.id) % 4 : 0;
+  const art = ART[`tunneler@${team}-f${f}`] || ART[`tunneler@${team}-f0`];
+  const a = u.face || 0;
+  if (!under) drawBotShadow(ctx, u, sx, sy, s * 0.42, s * 0.3);
+  if (art) { drawArt(ctx, art, sx, sy, s, a); return; } // (2.17 tiles across: its manifest scale)
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
+  const L = s * 0.85, Wd = s * 0.5;
+  ctx.fillStyle = '#1d1f22'; ctx.fillRect(-L * 0.5, -Wd * 0.55, L * 0.72, Wd * 0.24); ctx.fillRect(-L * 0.5, Wd * 0.31, L * 0.72, Wd * 0.24); // treads
+  ctx.fillStyle = '#3a4046'; ctx.fillRect(-L * 0.48, -Wd * 0.36, L * 0.62, Wd * 0.72); // hull
+  ctx.fillStyle = PLAYER_COLORS[u.owner] || '#38d4ff'; ctx.fillRect(-L * 0.44, -Wd * 0.42, L * 0.5, Math.max(1, Wd * 0.05)); ctx.fillRect(-L * 0.44, Wd * 0.37, L * 0.5, Math.max(1, Wd * 0.05));
+  ctx.fillStyle = '#6e5a50'; ctx.fillRect(-L * 0.3, -Wd * 0.2, L * 0.24, Wd * 0.4); // spoil hopper
+  ctx.fillStyle = '#5d5a52'; ctx.beginPath(); ctx.moveTo(L * 0.14, -Wd * 0.42); ctx.lineTo(L * 0.58, 0); ctx.lineTo(L * 0.14, Wd * 0.42); ctx.closePath(); ctx.fill(); // the auger
+  ctx.strokeStyle = '#a89270'; ctx.lineWidth = Math.max(1, s * 0.03);
+  for (let k = 0; k < 4; k++) { const x = L * (0.18 + ((k + f / 4) % 4) * 0.1); ctx.beginPath(); ctx.moveTo(x, -Wd * 0.38 * (1 - (x - L * 0.14) / (L * 0.44))); ctx.lineTo(x + L * 0.05, Wd * 0.38 * (1 - (x - L * 0.14) / (L * 0.44))); ctx.stroke(); }
+  ctx.restore();
+}
+
+/**
+ * A Tunnel Portal (drawBuilding): its art facing the way its mouth looks (away from the bore), the berm over the bore
+ * behind it; a spoil heap beside an entrance with spoil heaped. Else drawn in code: a concrete headwall, the dark mouth
+ * in a steel ring, the team's strip and sodium lamps. True if drawn.
+ */
+function tunDrawPortal(ctx, cx, cy, s, owner, b) {
+  const T = b && b.tun ? tunById(b.tun) : null, k = b && b.end ? 1 : 0, d = T ? tunFacing(T, k) : 's';
+  if (T && !k && (T.sp || 0) > 0) tunDrawSpoil(ctx, T, cx, cy, s);
+  const art = tunArt(`portal-${d}`, owner);
+  if (art && (!b || b.built)) { drawArt(ctx, art, cx, cy, s, 0); return true; }
+  // (in code) the headwall across the mouth's side of the tile, the bore's berm behind it
+  const ang = { s: 0, n: Math.PI, e: -Math.PI / 2, w: Math.PI / 2 }[d];
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+  ctx.fillStyle = '#8a6e5c'; ctx.beginPath(); ctx.ellipse(0, -s * 0.32, s * 0.42, s * 0.3, 0, 0, Math.PI * 2); ctx.fill(); // berm
+  ctx.fillStyle = '#9a9285'; ctx.fillRect(-s * 0.46, -s * 0.12, s * 0.92, s * 0.3); // headwall
+  ctx.fillStyle = '#5a6066'; ctx.beginPath(); ctx.arc(0, s * 0.1, s * 0.27, Math.PI, 0); ctx.fill(); // ring
+  ctx.fillStyle = '#060507'; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.2, Math.PI, 0); ctx.fill(); // the mouth
+  ctx.fillStyle = '#b9bec5'; ctx.fillRect(-s * 0.16, s * 0.12, s * 0.32, s * 0.36); // the road in
+  ctx.fillStyle = b && b.built ? (PLAYER_COLORS[owner] || '#38d4ff') : '#555'; ctx.fillRect(-s * 0.4, -s * 0.1, s * 0.8, Math.max(1, s * 0.04));
+  if (!b || b.built) { ctx.fillStyle = '#ff9234'; for (const x of [-0.34, 0.34]) { ctx.beginPath(); ctx.arc(x * s, -s * 0.02, Math.max(1.2, s * 0.045), 0, Math.PI * 2); ctx.fill(); } }
+  ctx.restore();
+  return true;
+}
+/** A tunnel's sealed end (its portal lost): the mouth choked with rubble, the headwall broken, its lights dead. */
+function tunDrawSealed(ctx, T, k, ox, oy, z) {
+  const t = k ? T.p[T.p.length - 1] : T.p[0], d = tunFacing(T, k), cx = ox + ((t % S.W) + 0.5) * z, cy = oy + (((t / S.W) | 0) + 0.5) * z;
+  const art = tunArt(`portal-${d}-sealed`, T.o);
+  if (art) { drawArt(ctx, art, cx, cy, z, 0); return; }
+  const ang = { s: 0, n: Math.PI, e: -Math.PI / 2, w: Math.PI / 2 }[d];
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+  ctx.fillStyle = '#7d766b'; ctx.fillRect(-z * 0.42, -z * 0.1, z * 0.3, z * 0.24); ctx.fillRect(z * 0.14, -z * 0.06, z * 0.28, z * 0.2);
+  ctx.fillStyle = '#6b5446'; ctx.beginPath(); ctx.ellipse(0, z * 0.08, z * 0.3, z * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+/** The spoil heap beside tunnel T's entrance (at (cx, cy), its portal's centre): fresh, then grown. */
+function tunDrawSpoil(ctx, T, cx, cy, s) {
+  const d = tunFacing(T, 0), side = d === 's' || d === 'n' ? [0.95, 0.15] : [0.15, 0.95], x = cx + side[0] * s, y = cy + side[1] * s;
+  const big = (T.sp || 0) >= 8, art = tunArt(big ? 'spoil-2' : 'spoil-1', T.o);
+  if (art) { drawArt(ctx, art, x, y, s, 0); return; }
+  ctx.fillStyle = '#5e4a40'; ctx.beginPath(); ctx.ellipse(x, y, s * (big ? 0.42 : 0.28), s * (big ? 0.3 : 0.2), 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7a6052'; ctx.beginPath(); ctx.ellipse(x - s * 0.05, y - s * 0.05, s * (big ? 0.26 : 0.17), s * (big ? 0.17 : 0.11), 0, 0, Math.PI * 2); ctx.fill();
+}
+/** The sealed ends of the tunnels in view (anyone's: a portal's ruin stands on the surface for all to see). */
+function tunSealedEnds(ctx, ox, oy, z, v0, v1) {
+  for (const T of S.tunnels || []) for (const k of [0, 1]) {
+    if ((k && !T.op) || (!k && !T.op && T.d <= 1) || tunPortal(k ? T.b : T.a)) continue; // (an entrance still going up isn't sealed)
+    const t = k ? T.p[T.p.length - 1] : T.p[0], i = t % S.W, j = (t / S.W) | 0;
+    if (i < v0.x - 1 || i > v1.x + 1 || j < v0.y - 1 || j > v1.y + 1 || S.bAt[t]) continue;
+    tunDrawSealed(ctx, T, k, ox, oy, z);
+  }
+}

@@ -28,7 +28,7 @@
  * tunnel-lamp salmon). Looks only: nothing here changes the simulation.
  */
 
-const T4_TYPES = ['sluice', 'saphead'];
+const T4_TYPES = ['sluice']; // (the Sap Head left the menu for the Tunneler, TUNNEL: an old save's still digs and works, js/sim.js)
 /** The stage 4 buildings on the Terraform tab. */
 function t4Types() { return T4_TYPES; }
 

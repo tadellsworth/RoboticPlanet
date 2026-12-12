@@ -1661,8 +1661,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     `slow.water` (0.3), mud `slow.mud` (0.6), the front `slow.pour` (0.5). It shuts by itself once its flood is out (or
     when shut: the front stops), then refills `SLUICE.refill` (120 s). No terrain changes, no `terrainChanged`: the
     flood is drawn over the ground each frame from its own tile list (`t4Overlay`), never baked.
-  - **Sap Head** (`BDEFS.saphead`, Tunnel Bore concept A, accent tunnel-lamp salmon `#ffa38c`; 4 Cement, 3 Alloy, 1
-    Chip; key Q). Its panel's Plan sap (T) opens the Terraform mode with the tool `sap` (`sapStart`, `sapPaint`: a
+  - **Sap Head** (`BDEFS.saphead`; left the build menu on Dec 12 2026 for the Tunneler, below: an old save's Sap Head
+    and its sap still dig, break out and work as before; nothing migrates them). Tunnel Bore concept A, accent tunnel-lamp salmon `#ffa38c`; 4 Cement, 3 Alloy, 1
+    Chip; key Q. Its panel's Plan sap (T) opens the Terraform mode with the tool `sap` (`sapStart`, `sapPaint`: a
     four-way route out from it), Dig sends `ORDERS.sap` (`sapPlan`, `sapWhy`: a tile at a time, `tunnelable`, up to
     `SAP.most` 30 tiles and `SAP.reach` 30 out, its end open ground: `sapEndWhy`). `b.sap` (`route`, `dug`, `acc`,
     `exit`, `heard`): it digs a tile every `SAP.dig` (8) s (`updateSapHead`); a foe with a building within `SAP.hear` (1)
@@ -1678,7 +1679,64 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the layers are sparse; a warbot's `ewshoot` task (its tile, `go`, `acc` below 1, `miss`). Art (ART_GUIDE Batch 38): `renderer/walls/b/earthwork.js` (the pieces), `renderer/b/sluice.js`
     and `tunnel.js` (the Sluice and the Sap Head, the Sap Exit), `renderer/tools/render_t4.sh` then `install_t4.py`.
     Mission: **Ground War** (First Contact, after The Murmur; its goals: heap a bank, breach an old no one's bank
-    with the three warbots in the Command Base, cave in a tunnel, open a Sluice, dig a sap). Tests: `node tools/terraform4-test.js`.
+    with the three warbots in the Command Base, cave in a tunnel, open a Sluice, bore a tunnel with the Tunneler; an old save's sap counts). Tests: `node tools/terraform4-test.js`.
+- **The Tunneler and tunnels** (Dec 12 2026, the owner's spec; `TUNNEL` in `js/defs.js`; the rules in the TUNNEL block
+  of `js/sim.js`; the interface and drawing in `js/tunnel.js`; the rival's in `aiTunnel`, `js/ai.js`). It replaced the
+  Sap Head.
+  - **The Tunneler** (`BOTS.tunneler`, Bot Foundry, `parts` 12: 12 Alloy and 12 Chips, as the Foundry takes one of each a
+    round; speed 0.42 of a Worker's, hp 40, heavy for earthworks). No battery: it burns Fuel as it cuts. Its panel's
+    **Bore** (B, `boreStart`: the mode `bore`, the Underground view on while it lasts) takes clicks: the entrance, each
+    bend, the exit, joined by straight runs (`boreLine`, diagonals too); Backspace or right-click takes one back, Enter
+    sends `ORDERS.bore` (`orderBore`, `boreWhy`: a route a tile at a time, at least one tile underground, at most
+    `TUNNEL.most` tiles, not under a chasm or lava, `tunEndWhy` for both ends, the entrance on its land or no-one's and
+    in its zone). One portal tile clicked first (`boreResumable`) goes on with a tunnel left unfinished (its entrance)
+    or caved in (either end). Right-click ground with it selected: `orderPark` drives it there. `boreStop` calls it off.
+  - **Digging** (`boreStep`): ph 0 drives to the entrance; ph 1 puts the entrance portal up (`TUNNEL.entry` 6 s); ph 2
+    at the face (`u.tnF`, `u.under`: out of reach, `aloft`): each tile `tunDigTime` (`soil` 20 s, `rock` 35 s for
+    `T_ROCK`, water or a ford), its `fuel` (1) taken from storage first (`takeGood`; none: it waits). No `mult`: the
+    rival digs at the same pace. Each tile's spoil: `stone` Stone in the entrance portal's stock (to `spoilCap` 12,
+    Haulers carry it: the portal has `out`), `T.sp` for the heap. The last tile breaks through (`tunBoreDone`): the
+    exit portal, `T.op`, the Tunneler up at the exit, foes near told. The entrance lost: it stops and comes up there.
+  - **The tunnel** (`S.tunnels`, `S.tunN`): `{ id, o, p, d, acc, fu, a, b, op, rd, rl, lay, lw, cv, u, sp, h }`, a layer
+    of its own (nothing in the surface arrays). `tunOpen`: broken through, no cave-in, both portals built. `tunAt`,
+    `tunLink`: the far end, for its owner. Routes: `findPath` links the portals (its owner's, `tunLen` times road cost
+    with road laid, else `offMul`; road-bound ones only through road), `walkTimes` too; `zoneFill` joins the zones;
+    `roadNet` joins road networks through a tunnel with road (`passTile` for a portal: its owner's, the network's when
+    roaded); rail: `railThruSet` takes a portal with track beside it, `railNbrs` the link (`tunRailLink`), `railRoute`
+    costs it by length; `moveAlong` runs a train across the link at `straight / tunLen` of its pace, `u.tnR` and
+    `u.under` meanwhile. Robots: `tunRide` (down at a portal whose link is next on their route: `u.tnI`, `u.tnS`,
+    `u.tnT`, `u.tnK`, `u.under`; time by length at their pace, road or off road), `tunSurface` (simStep, its time up: at
+    the far end, or back where it went down if that end shut). `tunChanged` bumps `roadVer`, `railVer`, `planVer` and
+    the zones.
+  - **Road and rail inside** (`ORDERS.tunLay`, `tunLayOrder`, `tunLayCost`: a road tile's `PAVE[1].cost` or `RAIL_COST`
+    a tile, paid at once): `tunLayJobs` in dispatch sends a free Worker to a portal (task `tunlay`, `doTunLay`), `lay`
+    (3) s a tile, `T.rd` / `T.rl`.
+  - **Portals** (`BDEFS.portal`, armor 30; 6 Cement, 2 Alloy as a site): shot down (`tunPortalLost`) that end is
+    sealed; a Tunnel Portal goes only on a sealed end of your own tunnel (`portalWhy`, `tunSealedAt`; no land rule), and
+    joins it when built (`tunPortalBuilt`). A built portal needs no road (`needsRoad`).
+  - **Cave-ins** (`tunCaveIn`): `CAVE.len` (3) tiles each way of the bore cut so far (`T.cv`, merged); robots inside the
+    stretch (`tunRiderIdx`) and a Tunneler at the face there are lost; the tunnel shut until bored out. A Grader's Cave
+    in on or by a tunnel tile, or within `TUNNEL.mark` (4) of a drilling mark heard (`tunCaveOk`, `t4Job`, `t4CaveIn` →
+    `tunCaveAt`); a Missile (`missileImpact`) or a bomb (`bombImpact`) within `blast` (1.2) of a tile (`tunBlast`).
+  - **Drilling heard** (`tunHear`): each tile cut, a foe with a building within `hear` (6) tiles gets a message and a
+    mark `fuzz` (3) tiles off (`S.drills`, faded after `markFor`; a rival's `P.raided`), once per `alertEvery` (40) s a
+    tunnel (`T.h`).
+  - **Views** (`js/tunnel.js`): `tunMarks` (your tunnels faint and dashed, the traffic as dots, the face; the drilling
+    marks), `tunUnderView` (U or the minimap's UNDER, `R.under`: the screen greyed by a `saturation` fill and darkened
+    to a third, building outlines, your tunnels lit with road or track, cave-ins, portals, traffic, the Tunneler's face;
+    the Bore being planned), `tunSealedEnds`, `tunDrawPortal`, `tunDrawSpoil`, `drawTunneler`. Your robots moved to
+    Shift+B (U was theirs). Terrain routes (`rtWalk`) take your open tunnels for Ground.
+  - **The rival** (`AI_TUNNEL`, `aiTunnel` from `aiThink`): from 18 minutes, with spare Alloy, Chips and Fuel and its
+    army at 80% of its want, one Tunneler at a time from its Foundry, at most 3 tunnels a game: a supply tunnel
+    (`aiTunnelSupply`: a far mine, Tap, Depot, Outpost or Terminal whose way on foot is 1.7 times the straight line, or
+    under a foe's guns; road laid through it) or one raid (`aiTunnelRaid`: out 9 tiles short of the rival's Command
+    Base; on breaking through, `sendAttack` of 8 at the nearest building). It hunts foe portals within 14 tiles of its
+    buildings (`aiPortalHunt`), guards where it hears drilling (`P.raided`), and has no Grader to cave anything in. The
+    Warlord bench keeps it off for the turtler.
+  - Saves: `checkSave` checks `S.tunnels`, `S.tunN`, `S.drills`, the robots' `tn*` and the tasks `bore` and `tunlay`, the
+    portals' `tun` and `end`; `hashState` hashes them. Art (ART_GUIDE, the Tunneler): `renderer/tools/render_tunneler.sh`
+    then `install_tunneler.py`. Mission: Ground War's last goal. Tests: `node tools/tunneler-test.js` (the rules),
+    `node tools/tunneler-ai-test.js` (the rival in whole games), `node tools/tunneler-e2e.js` (the interface).
 - **Terraforming, stage 5: big projects and greening** (Nov 2026, the owner's picks from the stage 5 canvas; `RSV`,
   `LVL`, `GREEN` in `js/defs.js`; the rules in the stage 5 block of `js/sim.js`: `rsvBasin`, `t5Blocked`, `t5Power`,
   `t5Feeds`, `updateReservoir`, `rsvStage`, `rsvBanks`, `rsvSoil`, `lvlHill`, `lvlCuttable`, `lvlPick`, `setLevelAim`,
@@ -7051,8 +7109,9 @@ lobby's **Co-op scenario** row (`#mp-scen`, `scenLobbyRow`) picks one (or None),
   (10/15/20); together, 8/11/14 runs.
 - **Breaking the fortress** (`SCEN_FORT`): Standard for three, seed 33, against a Warden. `scenFortress` rings the
   rival's base with Walls 7 tiles out (a Gate toward each other colony and where a road crosses; ramps stay open) and puts
-  4 Mortar Pits, 2 Flak Guns and 2 Pulse Turrets inside, stocked. The Sappers land goods for Sap Heads and 4 more
-  warbots, the Battery a Missile Factory. Goals: Sappers, a sap broken out (`stats.sapOpen`) and 3/5/7 warbots inside
+  4 Mortar Pits, 2 Flak Guns and 2 Pulse Turrets inside, stocked. The Sappers land a Tunneler, Fuel and 4 more
+  warbots, the Battery a Missile Factory. Goals: Sappers, a tunnel broken through (`stats.tunnels`, an old save's
+  `stats.sapOpen` too) and 3/5/7 warbots inside
   the Walls (`scenInside`); Battery, a Missile Silo and 3/4/5 of the fortress's guns destroyed (`guns0` less those
   standing); together, take the Command Base.
 - **The Uplink race** (`SCEN_UPLINK`): Standard for three, seed 21, against a Steward, with the Uplinks victory on

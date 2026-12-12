@@ -205,6 +205,10 @@ const BOTS = {
   // `rate`: how much faster than the nominal time it works an Earthworks or Ramp site (TERRA.time, BDEFS.ramp.buildTime).
   grader:  { name: 'Grader', plural: 'Graders', speed: WORKER_SPEED * 0.6, hp: 12, grader: true, offroad: true, offSlow: 0.6, parts: 3, rate: 1.1,
     desc: 'A tracked earthmover with a blade and a big battery. It does your Terraform plans (Build → Terraform: raise, lower, flatten, fill shallows, dig a channel, break a Ramp, yours or an enemy\'s) and builds Ramps (Paths → Ramps), faster than a Worker: dug earth comes out as Stone, and raised or filled ground takes Stone. Sent to break an enemy\'s Ramp it works under fire: escort it.' },
+  // The Tunneler (TUNNEL): a slow, heavy drill tank from the Bot Foundry. It bores tunnels along a route of straight
+  // runs (its panel's Bore, B), underground at the dig face while it cuts; it does nothing else.
+  tunneler: { name: 'Tunneler', plural: 'Tunnelers', speed: WORKER_SPEED * 0.42, hp: 40, tunneler: true, offroad: true, offSlow: 0.7, parts: 12,
+    desc: 'A squat armoured drill tank with a conical auger. Drive it to where a tunnel should start and give it a Bore order (B): a route of straight runs with bends, under hills, cliffs, rivers, roads, buildings and enemy land, as long as you like. It digs 20 s a tile through soil and 35 s through rock or under water, burning 1 Fuel a tile. It works underground at the face; its entrance portal and spoil heap stand on the surface, where they can be shot down. When it breaks through, an exit portal opens and your robots can go through: Workers can lay road or rail inside from a portal\'s panel.' },
   roadtrain: { name: 'Road Train', plural: 'Road Trains', speed: WORKER_SPEED * 1.35, hp: 14, haul: true, truck: true, train: true, mixed: true, carry: 30, roadOnly: true, parts: 4, accel: 1.0, brake: 2.5,
     desc: 'A truck pulling two trailers: 30 goods at once, several kinds in one trip, for bulk runs between your Command Base and far Depots (keeping a far Depot stocked with what the buildings round it need, filling supply orders, and bringing a far Depot\'s spare goods home). One does the work of about three Freight Trucks on a long asphalt run, on less Fuel. It only pays off on asphalt: on plain road it crawls. Slow to start and stop, it wears roads hard and holds up the traffic behind it.' },
   freight: { name: 'Freight Train', plural: 'Freight Trains', speed: WORKER_SPEED * 3.4, hp: 30, haul: true, rail: true, mixed: true, carry: 56, parts: 5, accel: 0.85, brake: 1.6,
@@ -285,7 +289,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Howitzers, Mortars, Rockets, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket'];
 /**
  * Unit types switched off for now, for everyone: no Bot Foundry (yours or a rival's) makes them, the menus leave them
  * out, and any in a saved game are taken out when it loads (see botBanned, dropOffBots). Take a type out of this set
@@ -797,7 +801,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'rocket', 'bulwark', 'grader', 'brute'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'rocket', 'bulwark', 'grader', 'tunneler', 'brute'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -831,6 +835,23 @@ const SLUICE = { most: 90, perWater: 1.5, speed: 1.6, pour: 3, spread: 8, stay: 
  * long (heavy robots too). A foe can shoot the exit down or cave it in, and the sap is dead; re-plan from the Sap Head.
  */
 const CAVE = { len: 3, time: 14 };
+/*
+ * TUNNEL: the Tunneler (BOTS.tunneler) and its tunnels (S.tunnels; the block in js/sim.js). A Bore order gives it a
+ * route of tiles (straight runs with bends, diagonals too) from an entrance on open ground (yours or no-one's) to an exit
+ * on open ground (anyone's). It drives to the entrance and puts up the entrance portal (BDEFS.portal, `entry` s), then
+ * cuts the route a tile at a time, underground at the face: `soil` s a tile, `rock` s through rock or under water, `fuel`
+ * Fuel a tile from storage (it waits without). Each tile's spoil comes out as `stone` Stone at the entrance (up to
+ * `spoilCap` held there; Haulers carry it off). At the end it breaks through: the exit portal opens, and its owner's
+ * robots, vehicles and trains go through between the two portals (links in their routes, cost by length), unseen and out
+ * of reach while inside. A foe within `hear` tiles of the face hears it (a rough mark `fuzz` tiles off, once per `alertEvery`
+ * s a tunnel). Workers lay road (PAVE[1].cost a tile) or rail (RAIL_COST a tile) inside from a portal's panel, `lay` s a
+ * tile. A portal shot down seals its end until a new one is built there (BDEFS.portal, from Build); a Grader's Cave in on
+ * (or within a tile of) the tunnel, or a Missile or heavy bomb landing within `blast` of it, caves in `CAVE.len` tiles
+ * each way: everything inside that stretch is lost, and the tunnel is shut until a Tunneler bores it out again from a portal.
+ * `most` bounds a route's tiles (no limit in play: longer than any map is wide). `walk`: a tile of tunnel with no road
+ * costs routes as a tile of open ground.
+ */
+const TUNNEL = { soil: 20, rock: 35, fuel: 1, stone: 1, spoilCap: 12, entry: 6, hear: 6, alertEvery: 40, fuzz: 3, lay: 3, blast: 1.2, mark: 4, markFor: 180, most: 1200, portalArmor: 30 };
 const SAP = { most: 30, reach: 30, dig: 8, hear: 1, tremorEvery: 20, tremorFuzz: 2, exitArmor: 20, cost: 0.6 };
 const SEA_MIN = 20, FERRY_SEATS = 6, FERRY_WAIT = 5, FERRY_GIVEUP = 90, FERRY_COST = 1.4, FERRY_BOARD = 8;
 /** A Ferry founding a Port on another shore (orderFoundPort): the kit it loads at its Port, the land the new Port claims, the Workers it takes. */
@@ -2355,6 +2376,13 @@ const BDEFS = {
     name: 'Sap Exit', desc: 'Where a Sap Head\'s tunnel breaks out: its owner\'s robots come up through it from the Sap Head. Shoot it down or cave it in (a Grader\'s Cave in) to shut the sap.',
     cost: {}, sapexit: true, armor: SAP.exitArmor, buildTime: 1,
   },
+  // A tunnel's portal (TUNNEL): the Tunneler puts one up at each end; built from Build only on a tunnel end of yours
+  // whose portal was lost (it seals that end until then).
+  portal: {
+    name: 'Tunnel Portal', short: 'Portal',
+    desc: 'A steel ring collar in a concrete headwall, sodium lamps over the mouth: the end of one of your tunnels. Your robots, vehicles and (with track laid inside) trains go down here and come up at the far portal, out of sight and out of reach. The spoil heap by an entrance gives Stone. Shot down, the tunnel stays but that end is sealed: build a new Tunnel Portal on the same tile (Build, Move) to open it again. From its panel: Lay road or Lay rail inside.',
+    cost: { cement: 6, alloy: 2 }, portal: true, out: { stone: TUNNEL.spoilCap }, armor: TUNNEL.portalArmor, buildTime: 14,
+  },
   repair: {
     name: 'Repair Station',
     desc: 'Damaged robots come here to be fixed, three at a time. It uses Alloy, which haulers bring: one Alloy repairs 12 health (a whole Warbot). Warbots come when their garrison is quiet.',
@@ -2526,12 +2554,12 @@ const BDEFS = {
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
   'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
-  'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'saphead']; // (the last eight on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
+  'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
-  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal'], roads: true },
+  { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
   { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller'] },
@@ -3603,6 +3631,8 @@ const FLAVOR = {
   sluice: 'Built to water the colonists\' fields. Opened on someone else\'s.',
   saphead: 'Utility tunnel, per the city plan. Utilities: one warbot company.',
   sapexit: 'Utility access hatch. Not on the city plan.',
+  tunneler: 'Cut to the Accord road gauge, for convoys due at Arrival. It still cuts to gauge. The convoys are someone else\'s now.',
+  portal: 'Headwall to the Accord standard: two lanes, sodium lamps, a plaque for an opening nobody attended.',
   express: 'Arterial, built to the standard. Speed limit posted. Nobody reads it.',
   roadtrain: 'Built to haul an ark’s cargo inland. Hauling Cement.',
   freight: 'Timetable slot reserved for a passenger service. Unused.',

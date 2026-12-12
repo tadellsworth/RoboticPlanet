@@ -4606,6 +4606,7 @@ function passTile(t, who) {
   if (b.type === 'viaduct') return true;
   if (BDEFS[b.type].pylon) return !!S.road[t];
   if (b.type === 'saphead' || b.type === 'sapexit') return who !== undefined && who === b.owner; // (stage 4: its owner's robots go down and up a sap through it)
+  if (b.type === 'portal') return who === undefined ? !!(b.built && typeof tunAt === 'function' && tunAt(t) && tunRoad(tunAt(t))) : who === b.owner; // (a tunnel's portal: its owner's robots go through; the road network joins through one with road laid inside: TUNNEL)
   return (b.type === 'outpost' || b.type === 'keep' || b.type === 'gate' || b.type === 'ropeway') && (who === undefined || who === b.owner);
 }
 
@@ -4737,7 +4738,7 @@ function zoneFill(links) {
         q.push(b);
       }
       // A Ropeway, a Viaduct, a ferry line or an Airship line joins the areas at its two ends, whatever lies between.
-      if (links && S.bAt[a]) for (const r of [ropeLink(a), viaLink(a), ferryLink(a), airLink(a)]) if (r >= 0 && z[r] < 0) { z[r] = next; q.push(r); }
+      if (links && S.bAt[a]) for (const r of [ropeLink(a), viaLink(a), ferryLink(a), airLink(a), S.tunnels ? tunLink(a) : -1]) if (r >= 0 && z[r] < 0) { z[r] = next; q.push(r); } // (and an open tunnel: TUNNEL)
     }
     next++;
   }
@@ -5394,6 +5395,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   }
   if (!inMap(i, j)) return { ok: false, reason: 'Outside the map.' };
   const t = tIdx(i, j);
+  if (def.portal) { const why = typeof portalWhy === 'function' ? portalWhy(owner, t) : 'Cannot build that.'; if (why) return { ok: false, reason: why }; } // (only on a sealed end of a tunnel of yours: TUNNEL)
   if (S.bt && tideAt(t)) return { ok: false, reason: 'The Bloom tide has grown over this ground: burn it back with Torches (select them, right-click it) or let a Harvester cut it.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
@@ -5407,7 +5409,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.walker && walkerYard(i, j)) return { ok: false, reason: 'The Walking Factory\'s yard: it walks here, so nothing can be built on it.' };
   { const why = evBuildWhy(t); if (why) return { ok: false, reason: why }; } // (the planet events' ground: the Carrier pod's)
   if (S.ewK && S.ewK[t]) return { ok: false, reason: 'An earthwork stands here (an Earth Bank, a Fire Trench or Dragon\'s Teeth).' };
-  const land = landRule(owner, type, t);
+  const land = def.portal ? '' : landRule(owner, type, t); // (a tunnel's portal goes back on its end, whoever's land that is now)
   if (land) return { ok: false, reason: land };
   if (S.terrain[t] !== T_GROUND) return { ok: false, reason: 'The ground here is not buildable.' };
   if (S.tidal && S.tidal[t]) return { ok: false, reason: 'Tidal flats: the sea covers this at high tide.' };
@@ -6380,11 +6382,11 @@ function roadNet(who) {
   const compT = comp.slice(), compVT = compV.slice(), parent = Array.from({ length: next }, (_, k) => k), parentT = parent.slice();
   const find = (p, k) => { while (p[k] !== k) { p[k] = p[p[k]]; k = p[k]; } return k; };
   for (const b of S.buildings) {
-    if (b.dead || !b.built || (b.type !== 'ropeway' && b.type !== 'viaduct')) continue;
-    const t = b.y * W + b.x, o = b.type === 'ropeway' ? ropeLink(t) : viaLink(t);
+    if (b.dead || !b.built || (b.type !== 'ropeway' && b.type !== 'viaduct' && b.type !== 'portal')) continue;
+    const t = b.y * W + b.x, o = b.type === 'ropeway' ? ropeLink(t) : b.type === 'portal' ? (tunAt(t, own ? who : undefined) && tunRoad(tunAt(t)) ? tunLink(t) : -1) : viaLink(t);
     if (o < 0 || comp[t] < 0 || comp[o] < 0) continue;
     parent[find(parent, comp[t])] = find(parent, comp[o]);
-    if (b.type === 'viaduct') parentT[find(parentT, compT[t])] = find(parentT, compT[o]);
+    if (b.type !== 'ropeway') parentT[find(parentT, compT[t])] = find(parentT, compT[o]); // (a Viaduct, or a tunnel with road laid through it: TUNNEL)
   }
   const base = own ? (who + 1) * RN_SPAN : 0;
   for (let t = 0; t < N; t++) if (comp[t] >= 0) { comp[t] = find(parent, comp[t]) + base; compT[t] = find(parentT, compT[t]) + base; }
@@ -7196,6 +7198,7 @@ function destroyBuilding(b, burn, quiet) {
   if (BDEFS[b.type].magterm) magTermDown(b);
   // (stage 4: a Sap Exit gone shuts its sap; a Sap Head gone takes its exit with it)
   if (BDEFS[b.type].sapexit && typeof sapExitLost === 'function') sapExitLost(b, b.lastHitBy ?? -1);
+  if (BDEFS[b.type].portal && typeof tunPortalLost === 'function') tunPortalLost(b); // (a tunnel's portal: that end is sealed, TUNNEL)
   if (BDEFS[b.type].saphead && b.sap && b.sap.exit) { const e = getE(b.sap.exit); b.sap.exit = 0; if (e && !e.dead) { e.head = 0; destroyBuilding(e, false, true); } }
   releaseBotsFrom(b, !!burn);
   // A rival AI doesn't build again for five minutes within four tiles of where a building or site of its own was
@@ -8043,6 +8046,23 @@ function checkSave(o) {
       ['px', 'py', 'pf'].every((k) => D[k] == null || Number.isFinite(D[k])) && (D.px == null) === (D.py == null))) bad();
     if (u.flight && u.flight.drop != null && !((u.flight.drop === 0 || u.flight.drop === 1) && (!u.flight.drop || (D && D.px != null)))) bad();
   }
+  // The Tunneler's tunnels (TUNNEL: S.tunnels, S.tunN, S.drills; the robots inside them and the Tunneler at the face,
+  // the portals' tunnels): routes of tiles on the map, plain numbers, ids.
+  {
+    const tile = (t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H, id = (v) => Number.isSafeInteger(v) && v >= 0;
+    if (o.tunN != null && !id(o.tunN)) bad();
+    if (o.tunnels != null && !(Array.isArray(o.tunnels) && o.tunnels.length <= 4096 && o.tunnels.every((T) => obj(T) && id(T.id) && owner(T.o) &&
+      Array.isArray(T.p) && T.p.length >= 3 && T.p.length <= TUNNEL.most && T.p.every(tile) && Number.isInteger(T.d) && T.d >= 1 && T.d <= T.p.length &&
+      Number.isFinite(T.acc) && [0, 1].includes(T.fu) && id(T.a) && id(T.b) && [0, 1].includes(T.op) && Number.isInteger(T.rd) && T.rd >= 0 && T.rd <= T.p.length &&
+      Number.isInteger(T.rl) && T.rl >= 0 && T.rl <= T.p.length && (T.lay == null || T.lay === 'road' || T.lay === 'rail') && (T.lw == null || id(T.lw)) && id(T.u) && (T.sp == null || id(T.sp)) &&
+      (T.cv == null || (Array.isArray(T.cv) && T.cv.length <= 64 && T.cv.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 1 && c[0] <= c[1] && c[1] < T.p.length))) &&
+      obj(T.h) && Object.keys(T.h).every((k) => /^\d+$/.test(k) && Number.isFinite(T.h[k]))))) bad();
+    if (o.drills != null && !(Array.isArray(o.drills) && o.drills.length <= 1024 && o.drills.every((d) => obj(d) && ['x', 'y', 't'].every((k) => Number.isFinite(d[k])) && owner(d.p)))) bad();
+    for (const u of o.bots) if (['tnI', 'tnF', 'tnR'].some((k) => u[k] != null && !id(u[k])) || ['tnS', 'tnT'].some((k) => u[k] != null && !Number.isFinite(u[k])) || (u.tnK != null && u.tnK !== 0 && u.tnK !== 1) || (u.bStat != null && typeof u.bStat !== 'string') ||
+      (u.task && u.task.type === 'bore' && !((u.task.r == null || (Array.isArray(u.task.r) && u.task.r.length <= TUNNEL.most && u.task.r.every(tile))) && (u.task.tn == null || id(u.task.tn)) && (u.task.e == null || u.task.e === 0 || u.task.e === 1) && [0, 1, 2].includes(u.task.ph))) ||
+      (u.task && u.task.type === 'tunlay' && !(id(u.task.tn) && id(u.task.at) && Number.isFinite(u.task.prog)))) bad();
+    for (const b of o.buildings) if ((b.tun != null && !(b.type === 'portal' && id(b.tun))) || (b.end != null && b.end !== 0 && b.end !== 1)) bad();
+  }
   if (o.rallies != null && !(Array.isArray(o.rallies) && o.rallies.every((r) => obj(r) && (r.grp == null || Number.isSafeInteger(r.grp)) && (r.rad == null || AGROUP.radii.includes(r.rad)) && (r.safe == null || typeof r.safe === 'boolean')))) bad();
   // No markup anywhere (the map layers are numbers, whatever they hold). A name with markup in it is refused (the game's
   // own names never have any); in text (a message, a status, a player's name) <, > and " are swapped for look-alikes
@@ -8308,6 +8328,11 @@ function railThruSet() {
   if (_thru.of === S && _thru.ver === (S.railVer || 0) && _thru.set) return _thru.set;
   const set = new Set(), W = S.W;
   if (S.rail) for (const b of S.buildings) {
+    if (!b.dead && b.built && b.type === 'portal' && S.tunnels) { // (a tunnel's portal with track laid through it, and track up to it: TUNNEL)
+      const t = b.y * W + b.x;
+      if (tunRailLink(t) >= 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([di, dj]) => inMap(b.x + di, b.y + dj) && S.rail[tIdx(b.x + di, b.y + dj)] && railLevel(t, tIdx(b.x + di, b.y + dj)))) set.add(t);
+      continue;
+    }
     if (b.dead || !b.built || !BDEFS[b.type].station || BDEFS[b.type].terminal) continue;
     const t = b.y * W + b.x;
     let n = 0;
@@ -8356,7 +8381,7 @@ function railBeside(a, b) {
 function railNbrs(a) {
   const W = S.W, N = W * S.H, ai = a % W, out = [];
   for (const b of [ai > 0 ? a - 1 : -1, ai < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && railStep(a, b)) out.push(b);
-  if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); }
+  if (S.bAt[a]) { const v = viaLink(a); if (v >= 0 && S.rail[v]) out.push(v); if (S.tunnels) { const r = tunRailLink(a); if (r >= 0 && railThru(r)) out.push(r); } } // (and through a tunnel with track laid inside: TUNNEL)
   return out;
 }
 
@@ -8623,6 +8648,7 @@ function railRoute(u, x, y, arrivalComps, danger = dangerMap(u.owner)) {
       if (out && (!escape || !(danger[a] & 1) || escape[a] >= SAFE_POCKET)) continue;
       const di = (b % W) - ai, dj = ((b / W) | 0) - aj;
       let c = cost[a] + 1 + (busy.has(b) ? RAIL_SIG.busy : 0);
+      if (S.tunnels && Math.abs(di) + Math.abs(dj) > 1) { const T = tunRailPair(a, b); if (T) c += tunLen(T) - 1; } // (through a tunnel: by its length, TUNNEL)
       if (Math.abs(di) + Math.abs(dj) === 1 && railAt((b % W) - dj, ((b / W) | 0) + di) && railBeside(b, b - dj + di * W)) c += RAIL_SIG.keepRight; // (the other line is on its right: it's on the left-hand track)
       if (c < cost[b]) { cost[b] = c; from[b] = a; if (out) escape[b] = escape[a] + 1; heap.push(b, c); }
     }
