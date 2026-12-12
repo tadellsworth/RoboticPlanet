@@ -18453,6 +18453,28 @@ function placePosts(seed) {
     for (const c of cands) { const u = c.d[c.d.length - 1] - c.d[0] - c.home * 2 - c.h * 0.1; if (u < bs) { bs = u; best = c; } }
     if (best) S.posts.push({ id: 1, x: best.i, y: best.j });
   };
+  // Long haul 1 vs 2 (vs12Map: you alone at one end, the pair side by side at the other): the post where you walk as far
+  // to it as the nearer of the pair (vs12Lean, within `lim` steps: the tightest the map has, at the usual rules first),
+  // by the middle of the planet's width, not far out.
+  if (vs12Map(S.settings) && Ls.length === 3) {
+    for (const walk of walkOnly ? [true, false] : [false]) {
+      walkOnly = walk;
+      const D = walk ? vs12Walks(Ls) : Ls.map((L) => travelCost(tIdx(L.x, L.y))), cx = (S.W - 1) / 2;
+      for (const lim of [2, 4, 8, 16, Infinity]) for (const lv of [...levels, TRADE_POST.near]) {
+        if (S.posts.length) return;
+        gather(lv);
+        let best = null, bs = -Infinity;
+        for (const c of cands) {
+          const t = tIdx(c.i, c.j), lean = vs12Lean(D, t);
+          if (!(lean <= lim) || D[0][t] >= 1e9) continue;
+          const s = -lean * 2 - Math.abs(c.i - cx) * 0.3 - D[0][t] * 0.05 + c.home * 6 + c.h * 0.5;
+          if (s > bs) { bs = s; best = c; }
+        }
+        if (best) S.posts.push({ id: 1, x: best.i, y: best.j });
+      }
+    }
+    return;
+  }
   run();
   fallbacks();
   fairest();
@@ -18490,6 +18512,31 @@ function travelCost(from) {
   }
   return d;
 }
+
+/**
+ * Long haul 1 vs 2 (vs12Map): the walk from each landing site to every tile, in steps (walkFrom's: over ground, roads and
+ * fords, the tidal flats as at low tide; 1e9 where it can't walk). For placing the Uplinks and the Trade Post evenly
+ * between the lone colony (Ls[0]) and the pair (Ls[1], Ls[2]): the map has no symmetry to place them by.
+ */
+function vs12Walks(Ls) {
+  const W = S.W, N = W * S.H, fl = S.tidal;
+  return Ls.map((L) => {
+    const d = new Int32Array(N).fill(1e9), s = tIdx(L.x, L.y), q = [s];
+    d[s] = 0;
+    for (let h = 0; h < q.length; h++) {
+      const a = q[h], i = a % W;
+      for (const u of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) {
+        if (u < 0 || u >= N || d[u] < 1e9) continue;
+        if (fl && (fl[a] || fl[u]) ? !(walkable(u) || fl[u]) : !walkable(u) || !canStep(a, u)) continue;
+        d[u] = d[a] + 1; q.push(u);
+      }
+    }
+    return d;
+  });
+}
+
+/** How far a tile leans on Long haul 1 vs 2 (D: vs12Walks): the lone colony's walk to it against the nearer of the pair's. */
+function vs12Lean(D, t) { return Math.abs(D[0][t] - Math.min(D[1][t], D[2][t])); }
 
 /** The map's own symmetry: tile t and its twins (the same spot on every other side), or null off the map. */
 function uplinkOrbit(t) {
@@ -18556,6 +18603,65 @@ function placeUplinks(seed, anyGround, close) {
   const add = (orb) => { for (const t of orb) ups.push({ x: t % W, y: (t / W) | 0, d: costs.map((c) => Math.round(c[t])) }); };
   const orbitOk = (t) => { const o = uplinkOrbit(t); if (!o || !o.every((u) => ok[u] >= ok[t] && roomAt[u] >= Math.min(16, roomAt[t]))) return null; const xs = o.map((u) => [u % W, (u / W) | 0]); for (let a = 0; a < xs.length; a++) for (let b = a + 1; b < xs.length; b++) if (dist(xs[a][0], xs[a][1], xs[b][0], xs[b][1]) < apart) return null; return o; };
   const cx = (W - 1) / 2, cy = (H - 1) / 2;
+  // Long haul 1 vs 2 (vs12Map: you alone at one end, the pair side by side at the other; no symmetry to place them by):
+  // three Uplinks across the middle band, even as a set on foot (vs12Walks): your walks to them, nearest first, each
+  // within `lim` steps of the pair's (to each, the nearer of the two), the tightest `lim` the map has. One by the middle
+  // of the planet's width, as near you as the pair (where walks meet, mostly by a cliff's end, that is a thin line:
+  // vs12Lean); one to either side, the two as alike as a mirrored pair can be (the left one as near you as the right one
+  // is near the pair, and the other way round), spread out but not far out.
+  const v12 = vs12Map(S.settings) && n === 3;
+  if (v12) {
+    const D = walkOnly ? vs12Walks(Ls) : costs, lean = (t) => vs12Lean(D, t), pd = (t) => Math.min(D[1][t], D[2][t]);
+    const X = (t) => t % W, Y = (t) => (t / W) | 0, gap = (a, b) => dist(X(a), Y(a), X(b), Y(b)), h = (t) => hash2(X(t), Y(t), (seed ^ 0x51ab) >>> 0) * 0.5;
+    const offPost = (t) => Math.min(apart, ...(S.posts || []).map((p) => dist(p.x, p.y, X(t), Y(t)))) * 0.3;
+    const lims = [4, 8, 12, 16, 24, Infinity], found = lims.map(() => null);
+    // (How far apart two sets of three walks are, each sorted: the nearest against the nearest, and so on.)
+    const off3 = (a, b, c, x, y, z) => {
+      let t;
+      if (a > b) { t = a; a = b; b = t; } if (b > c) { t = b; b = c; c = t; } if (a > b) { t = a; a = b; b = t; }
+      if (x > y) { t = x; x = y; y = t; } if (y > z) { t = y; y = z; z = t; } if (x > y) { t = x; x = y; y = t; }
+      return Math.max(Math.abs(a - x), Math.abs(b - y), Math.abs(c - z));
+    };
+    for (let pass = 0; pass < 3; pass++) {
+      apart = Math.min(pass === 2 ? Math.max(7, span * 0.1) : Math.max(9, span * 0.16), (W - 6) / 2.5); // (three across the band)
+      const fits = (t) => ok[t] && roomAt[t] >= (pass ? 9 : 16) && (pass === 2 || ok[t] === 2) && D[0][t] < 1e9 && pd(t) < 1e9;
+      // (A few sites for the middle one, the best first, as the pair beside it may even out what it leans.)
+      const mids = [];
+      for (let t = 0; t < W * H; t++) if (fits(t)) mids.push({ t, s: -lean(t) * 2 - Math.abs(X(t) - cx) * 0.6 - D[0][t] * 0.02 + offPost(t) + h(t) });
+      mids.sort((p, q) => q.s - p.s || p.t - q.t);
+      const ms = [];
+      for (const c of mids) if (ms.length < 6 && ms.every((o) => gap(o.t, c.t) >= 3)) ms.push(c);
+      for (const { t: m, s: sm } of ms) {
+        // Each side's sites, the best one for each pair of walks (yours, the pair's) it offers.
+        const side = (f) => {
+          const by = new Map();
+          for (let t = 0; t < W * H; t++) {
+            if (!fits(t) || !f(t) || gap(t, m) < apart) continue;
+            const s = -lean(t) * 2 + Math.min(gap(t, m), span * 0.25) * 0.6 - D[0][t] * 0.05 + offPost(t) + h(t), k = D[0][t] * 65536 + pd(t), o = by.get(k);
+            if (!o || s > o.s) by.set(k, { t, s, a: D[0][t], b: pd(t) });
+          }
+          return [...by.values()].sort((p, q) => q.s - p.s || p.t - q.t);
+        };
+        const Lc = side((t) => X(t) < cx), Rc = side((t) => X(t) > cx), am = D[0][m], bm = pd(m);
+        // (Best first: once there is an even set, nothing whose sites score lower can beat it.)
+        for (const l of Lc) for (const r of Rc) {
+          const top = sm + l.s + r.s - pass * 6;
+          if (found[0] && top <= found[0].s) break;
+          if (gap(l.t, r.t) < apart) continue;
+          const off = off3(am, l.a, r.a, bm, l.b, r.b);
+          const s = sm + l.s + r.s - dist(X(r.t), Y(r.t), W - 1 - X(l.t), Y(l.t)) * 0.3 - off * 4 - pass * 6;
+          const k = lims.findIndex((x) => off <= x);
+          if (!found[k] || s > found[k].s) found[k] = { s, set: [l.t, m, r.t] };
+        }
+      }
+    }
+    const set = (found.find(Boolean) || {}).set;
+    if (!set && walkOnly) return placeUplinks(seed, true, close); // (no room on the walked ground at all)
+    if (!set && !close && minBase > UPLINK_CLOSE) return placeUplinks(seed, anyGround, true); // (try nearer home)
+    S.uplinks = (set || []).map((t, k) => ({ id: k + 1, x: X(t), y: Y(t), owner: -1, jam: 0 }));
+    for (const t of set || []) { S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; }
+    return S.uplinks;
+  }
   // 1) The middle (two colonies, or Crossroads): open ground right at the centre (so it is its own twin), as near
   //    every colony as the others. Not there (a rift, the sea): two pairs out on the flanks instead.
   // (Here a field of stone or ore doesn't rule a spot out: the Uplink's own tile is cleared, with its twins.)
@@ -22338,7 +22444,7 @@ function moveDeposit(from, to) {
  */
 function clearPadGround(sym) {
   if (!S.posts || !S.posts.length) return 0;
-  const R = TRADE_POST.pad, orbit = (t) => (sym ? uplinkOrbit(t) : null) || [t];
+  const R = TRADE_POST.pad, orbit = (t) => (sym && !vs12Map(S.settings) ? uplinkOrbit(t) : null) || [t]; // (Long haul 1 vs 2: no symmetry to keep)
   const src = [];
   S.posts.forEach((p, n) => {
     for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {

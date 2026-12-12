@@ -2,6 +2,7 @@
 //  1. the map: the 1 vs 1 width and height, three landing sites (yours at the south end, the two rivals' at the far end,
 //     far enough apart that their landing zones don't meet), teams [0, 1, 1], every colony's starter Ore and Crystal,
 //     and every landing site reachable from every other on foot (levels and ramps);
+//  1b. the Uplinks and the Trade Post placed evenly between you and the pair, by the walk on foot;
 //  2. a computer game of 11 minutes: both rivals build, and neither ever hits the other (allies), nor does yours;
 //  3. the same game twice hashes the same, and a save loaded mid-game plays on to the same hash;
 //  4. the endings: your Command Base taken ends it for the team; one rival's taken leaves it down while its ally
@@ -45,6 +46,43 @@ const LH = (c) => run(c, "return SHAPE_PRESETS.findIndex((P) => P.name === 'Long
       && r.walk.every(Boolean) && r.home.every(([o, k]) => o >= 3 && k >= 3);
     check(`map ${tag}: ${r.W}x${r.H}, bases ${JSON.stringify(r.at)}`, ok, r);
   }
+}
+
+// 1b. The Uplinks and the Trade Post placed evenly (placeUplinks, placePosts: since Dec 12 2026), at every size and a few
+//     seeds, by the walk on foot from each landing site (a breadth-first walk over what a robot walks, the tidal flats as at
+//     low tide; counted here, not by the game's own helper): three Uplinks, one left of the middle of the planet's width and
+//     one right of it, and your walks to them, nearest first, each within UP_TOL steps of the pair's (to each, the nearer of
+//     the two); the one Trade Post within POST_TOL steps of as near you as the nearer of the pair, its pad clear.
+const UP_TOL = 8, POST_TOL = 10;
+{
+  const c = mk(), shape = LH(c);
+  const rows = [];
+  for (let size = 0; size <= 5; size++) for (const seed of [1, 3, 7, 11, 42]) {
+    const r = JSON.parse(run(c, `
+      newGame({ shape: ${shape}, seed: ${seed}, size: ${size}, players: 3, humans: [0], mode: 'versus', murmur: 'off', victory: 'uplinks' });
+      const W = S.W, N = W * S.H, fl = S.tidal;
+      const walk = (L) => { const d = new Array(N).fill(-1), s = tIdx(L.x, L.y), q = [s]; d[s] = 0;
+        for (let h = 0; h < q.length; h++) { const a = q[h], i = a % W;
+          for (const u of [i > 0 ? a - 1 : -1, i < W - 1 ? a + 1 : -1, a - W, a + W]) {
+            if (u < 0 || u >= N || d[u] >= 0) continue;
+            if (fl && (fl[a] || fl[u]) ? !(walkable(u) || fl[u]) : !walkable(u) || !canStep(a, u)) continue;
+            d[u] = d[a] + 1; q.push(u); } }
+        return d; };
+      const D = S.players.map((P) => walk(getE(P.lander)));
+      const at = (p) => { const t = tIdx(p.x, p.y); return [D[0][t], D[1][t] < 0 ? D[2][t] : D[2][t] < 0 ? D[1][t] : Math.min(D[1][t], D[2][t])]; };
+      let padRes = 0;
+      for (const p of S.posts) for (let j = p.y - TRADE_POST.pad; j <= p.y + TRADE_POST.pad; j++) for (let i = p.x - TRADE_POST.pad; i <= p.x + TRADE_POST.pad; i++) if (S.res[tIdx(i, j)]) padRes++;
+      return JSON.stringify({ W, ups: S.uplinks.map((u) => [u.x, u.y, ...at(u)]), posts: S.posts.map((p) => [p.x, p.y, ...at(p)]), padRes });`));
+    const tag = `size ${size} seed ${seed}`, cx = (r.W - 1) / 2;
+    const you = r.ups.map((u) => u[2]).sort((a, b) => a - b), pair = r.ups.map((u) => u[3]).sort((a, b) => a - b);
+    const off = Math.max(...you.map((d, k) => Math.abs(d - pair[k]))), sum = Math.abs(you.reduce((a, b) => a + b, 0) - pair.reduce((a, b) => a + b, 0));
+    check(`Uplinks ${tag}: you ${you.join('/')}, the pair ${pair.join('/')} (within ${off} of ${UP_TOL})`,
+      r.ups.length === 3 && r.ups.every((u) => u[2] >= 0 && u[3] >= 0) && off <= UP_TOL && sum <= UP_TOL * 3 && r.ups.some((u) => u[0] < cx) && r.ups.some((u) => u[0] > cx), r.ups);
+    const p = r.posts[0] || [];
+    check(`Trade Post ${tag}: you ${p[2]}, the pair ${p[3]}`, r.posts.length === 1 && p[2] >= 0 && p[3] >= 0 && Math.abs(p[2] - p[3]) <= POST_TOL && !r.padRes, r);
+    rows.push(off, Math.abs(p[2] - p[3]));
+  }
+  console.log(`  (${rows.filter((x) => x <= 4).length} of ${rows.length} within 4 steps)`);
 }
 
 // 2 and 3. A computer game (all three colonies the computer's), 11 minutes, twice; a save at 5.5 minutes played on.
