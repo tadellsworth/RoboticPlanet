@@ -142,7 +142,7 @@ const raid = JSON.parse(run(mk(), `
   const free = (i, j) => {
     const t = tIdx(i, j);
     return S.terrain[t] === T_GROUND && !S.bAt[t] && !S.road[t] && !S.res[t] &&
-      S.owner[t] !== 0 && S.zone[t] === S.zone[tIdx(L.x, L.y)] && !calmAt(i + 0.5, j + 0.5);
+      S.owner[t] !== 0 && S.zone[t] === S.zone[tIdx(L.x, L.y)] && !padAt(i + 0.5, j + 0.5);
   };
   let pair;
   for (let j = 5; j < S.H - 5 && !pair; j++) for (let i = 4; i < S.W - 28 && !pair; i++) {

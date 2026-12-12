@@ -152,7 +152,7 @@ function lmSetup(id, seed, got) {
   const M = lmMiddle(), bases = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean);
   const starts = bases.map((b) => tIdx(b.x, b.y)), before = lmReach(starts);
   const flat = ['lake', 'crater', 'town', 'geyser', 'hull'].includes(id);
-  const rough = (t) => S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.ford && S.ford[t]) || (S.tun && S.tun[t]) || postAt(t) || uplinkAt(t) || calmAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5);
+  const rough = (t) => S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.ford && S.ford[t]) || (S.tun && S.tun[t]) || postAt(t) || uplinkAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5);
   // the first pass the strictest: the flat ones all on one level, 7 tiles from a base; then nearer (5); then only what
   // blocks the way on one level; then the compact one (lmShape's small)
   for (const [near, strict, small] of [[7, true, 0], [5, true, 0], [5, false, 0], [5, true, 1], [5, false, 1], [5, false, 2]]) {

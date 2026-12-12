@@ -1327,11 +1327,12 @@ const MISSIONS = [
   },
   {
     id: 'trade', name: 'Trade Winds', chapter: 'Industry and Trade',
-    brief: 'Dock a Trade Terminal at a neutral Trade Post and run a trade route by Road Train, through the planet\'s storms.',
+    brief: 'Dock a Trade Terminal at the neutral Trade Post and run a trade route by Road Train, through the planet\'s storms.',
     intro: [
-      'The gold pads on the minimap are neutral <b>Trade Posts</b>. A Trade Terminal there runs a standing trade route.',
+      'The gold pad on the minimap is the neutral <b>Trade Post</b>. A Trade Terminal there runs a standing trade route.',
       'Pick a good to send and one to bring back: a <b>Road Train</b> convoy runs it every 2 minutes.',
-      'Raw goods sell cheap and made goods dearer (the market board). Posts further out pay better.',
+      'Raw goods sell cheap and made goods dearer. The <b>market board</b> is one for every colony: a good just sold is cheaper.',
+      'With a rival about, only the colony holding the Post trades (Convoy teaches that). The further out, the better it pays.',
       'A route can buy <b>Fuel</b>, at a markup: a <b>Tanker</b> takes it home.',
       '<b>Planet events</b> are on: dust storms, Ringfall, solar flares, and now and then the <i>Wren</i>, a trader ship.',
     ],
@@ -2692,10 +2693,11 @@ const MISSIONS = [
   },
   {
     id: 'convoy', name: 'Convoy', chapter: 'War',
-    brief: 'A Salvager raids every road it can reach. Keep your trade route running through it, and raid its convoys in turn.',
+    brief: 'A Salvager holds the Trade Post and raids every road it can reach. Wreck its convoys, take the Post, and keep your own route running.',
     intro: [
-      'Your <b>Trade Terminal</b> is docked at a Trade Post. Set its route: a Road Train convoy every 2 minutes.',
-      'Nothing shoots on a Trade Post\'s ground, so raids come out on the road. <b>Escort</b> sends two warbots along.',
+      'Your <b>Trade Terminal</b> is docked at the Trade Post. Only the colony holding the Post trades, and the Salvager holds it.',
+      'Armed warbots by its pad for 40 seconds, with none of theirs there, take it. Then set your route: a convoy every 2 minutes.',
+      'Raids come anywhere now, at the Post too. <b>Escort</b> sends two warbots along with each convoy.',
       'The rival runs convoys too, dashed on the minimap. Warbots on a flag by it, out past its land, go for them.',
       'A destroyed convoy spills its cargo as crates. Your warbots carry them home.',
       'Their Command Base can\'t be taken here: raid the road. Their convoys keep to schedule and never turn back.',
@@ -2704,7 +2706,7 @@ const MISSIONS = [
     // (Hard's clock: with the old kit (KIT7) the AI on your side, playing the hints' steps, won at 8:53 to 12:24, so 13
     // minutes left little to spare; five runs of a route every 2 minutes can't be done much before 9. With the Grove
     // Planter it's a harder war: see IDEAS, Convoy.)
-    rival: ['easy', 'easy', 'medium', 'medium', 'medium'], limit: [0, 0, 0, 13, 16],
+    rival: ['easy', 'easy', 'medium', 'medium', 'medium'], limit: [0, 0, 0, 15, 18],
     // (Hard, now Commander: a Medium rival against the 13-minute clock; see IDEAS, Convoy. Warlord has its own values
     // since the balance audit of Nov 22 2026: by mPick it had a Normal rival, Commander's 13 minutes and 7 crates, and
     // the AI on your side with the hints' steps won none of three runs, mostly never wrecking a convoy; with the Medium
@@ -2717,13 +2719,14 @@ const MISSIONS = [
       kit(S, [...KIT8, 'armory'], 4); // (the colony so far, with Supply Lines' Ammo Plant)
       const L = getE(S.players[0].lander), E = getE(S.players[1].lander);
       L.stock.stone += 60; L.stock.cement += 40; L.stock.alloy += 6;
-      // Each side's Terminal docked at the Trade Post nearest it, a road out to it and a Road Train to serve it: the rival's
-      // convoys run from the start, so there's something to raid.
+      // Each side's Terminal docked at the Trade Post, a road out to it and a Road Train to serve it; the rival holds the
+      // Post at the start, so its convoys run and there's something to raid, and the player has it to take.
       for (const [p, B] of [[0, L], [1, E]]) {
         const post = S.posts.slice().sort((a, c) => dist2(a.x, a.y, B.x, B.y) - dist2(c.x, c.y, B.x, B.y))[0];
         preBuild(p, 'terminal', post.x, post.y, { reach: 2, road: true });
         enterBuilding(addBot(p, 'roadtrain', B.x, B.y), B);
       }
+      for (const post of S.posts) post.hold = 1;
       computeTerritory();
       E.stock.cement += 60;
     },
@@ -2731,9 +2734,13 @@ const MISSIONS = [
       { kind: 'convoys', n: 1, text: 'Destroy a rival trade convoy',
         count: (P, S) => S.players.reduce((n, Q) => n + (Q.id !== 0 && Q.stats.convoysLost ? Q.stats.convoysLost : 0), 0),
         // (First, so its hint shows from the start; it says to start the route first, which the runs need.)
-        hint: '<b>Start route</b> at your Terminal first, then <b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) by theirs, past their land.',
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) on the road from their base to the Post.',
         ui: '#btn-attack, #ar-hold' },
-      { kind: 'trades', n: [3, 4, 5], text: ['Make a trade run', 'Make {n} trade runs'], at: 'terminal',
+      { kind: 'post', n: 1, text: 'Capture the Trade Post',
+        count: (P) => P.stats.posts || 0,
+        hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Hold ground</b> (<kbd>G</kbd>) right by the Trade Post: 40 s with none of theirs near.',
+        ui: '#btn-attack, #ar-hold' },
+      { kind: 'trades', n: [2, 3, 4], text: ['Make a trade run', 'Make {n} trade runs'], at: 'terminal',
         count: (P) => (P.trade && P.trade.sold) || 0,
         hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>).',
         ui: '#sh-tgive, #sh-tget, #sh-tgo' },
@@ -2766,11 +2773,9 @@ const MISSIONS = [
       siegeWorks(S, diff);
       // A picket out in front of its Wall: Bulwarks with warbots behind them, holding a flag (shields to break).
       const R = getE(S.players[1].lander), dx = L.x - R.x, dy = L.y - R.y, d = Math.hypot(dx, dy) || 1;
-      // (14 tiles out, clear of its guns, or nearer if a Trade Post's no-fire ground would cover it)
+      // (14 tiles out, clear of its guns)
       const at = (k) => [Math.round(R.x + (dx / d) * k), Math.round(R.y + (dy / d) * k)];
-      let k0 = 14;
-      while (k0 > 10 && [-3, 0, 3].some((o) => calmAt(at(k0)[0] + o + 0.5, at(k0)[1] + 0.5) || calmAt(at(k0)[0] + 0.5, at(k0)[1] + o + 0.5))) k0--;
-      const [fx, fy] = at(k0);
+      const [fx, fy] = at(14);
       const flag = { id: S.nextId++, owner: 1, x: fx + 0.5, y: fy + 0.5 };
       S.rallies.push(flag);
       const pick = [...Array(mPick([1, 2, 2], diff)).fill('bulwark'), ...Array(mPick([2, 3, 4], diff)).fill('warbot')];

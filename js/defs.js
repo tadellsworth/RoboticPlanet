@@ -431,7 +431,7 @@ const MAGLEV = { min: 6, max: 40, spacing: 3, gap: 6, cost: { alloy: 1, chip: 0.
  * of reach), and its cargo falls as crates where it comes down; if its end is gone when it lands, it lands anyway, as
  * crates. None in the Hollow (nothing flies under the cavern roof).
  * A Driver can also throw a Catcher kit (mdKit: the Catcher's cost, loaded at the Driver) to open ground `min` to `max`
- * tiles away that no one else holds (no Trade Post's ground): it lands as a Catcher site that assembles itself in
+ * tiles away that no one else holds (no Trade Post's pad): it lands as a Catcher site that assembles itself in
  * `kitBuild` s (no Worker needed), claims the land `kitClaim` tiles round it (b.claim, as a Port founded by sea does),
  * and the Driver is aimed at it: a foothold on an island or a mesa with none.
  * A far end nothing collects from fills up: past `full` of a good there (or what it keeps, if more), no more of it is
@@ -2480,7 +2480,7 @@ const BDEFS = {
     cost: { cement: 50, alloy: 40, chip: 24, crystal: 30, fiber: 20 }, atmos: true, mega: true, foot: 4, armor: 100, buildTime: 360,
   },
   terminal: {
-    name: 'Trade Terminal', desc: 'An off-world freight exchange docked at a neutral Trade Post. It runs one standing trade route that you set on its panel: send one good, bring back another, at the Post\'s market prices, until you change it. About every 2 minutes a convoy (a Road Train, or a Freight Train with track beside it) takes 15 of the good out and brings what they bought home. Raw goods sell low and cost three-quarters of their worth; made goods trade at a little over half; Fuel costs extra. Each run you sell of a good eases its price for a while. Turn on Escort and two warbots from the nearest garrison ride along. Nothing shoots on the Post\'s ground, so convoys are hit out on the road: guard the route. It docks within 2 tiles of the pad, one per post: lay a road out to it. The further the post from your Command Base, the better it pays.',
+    name: 'Trade Terminal', desc: 'An off-world freight exchange docked at the neutral Trade Post. It runs one standing trade route that you set on its panel: send one good, bring back another, at the market board\'s prices, until you change it. Only the colony holding the Post trades: armed warbots by the pad for 40 seconds, with no enemy ones there, take it, and it stays yours until an enemy does the same. About every 2 minutes a convoy (a Road Train, or a Freight Train with track beside it) takes 15 of the good out and brings what they bought home. Raw goods sell low and cost three-quarters of their worth; made goods trade at a little over half; Fuel costs extra. The board is one for every colony: each run anyone sells of a good eases its price for all, each run anyone buys of one raises it a little, and both drift back. Turn on Escort and two warbots from the nearest garrison ride along. The Post itself can\'t be harmed, but the Terminals and convoys round it can: guard them. It docks within 2 tiles of the pad, one per colony: lay a road out to it. The further the post from your Command Base, the better it pays.',
     cost: { cement: 8, alloy: 3 }, store: true, station: true, terminal: true, armor: 16, buildTime: 20,
   },
   crawlerbase: {
@@ -2960,15 +2960,19 @@ const WREN_RAW_CHANCE = 0.25;
  * another raw good, a made good for one of its own ingredients (TRADE_MADE_FROM: no Cement for Stone), or Cement for
  * anything but a made good (TRADE_MADE); Crude and Fuel are only ever bought (no convoy carries a liquid). A Terminal
  * more than `minDist` tiles from the Command Base pays `perTile` more for every tile further, up to `maxBonus`.
- * Every run sold of a good knocks `sat` off what that good fetches (down to `satMin`), and each second it gets back
- * `recover` of the way to full (about half in four minutes): one route on a good settles a little under full price,
- * two drive it down to the floor. With Escort on, `escort` warbots from the nearest garrison within `escortReach`
+ * The board is one for everyone (S.market, the owner's call of Dec 11 2026): every run any colony sells of a good knocks
+ * `sat` off what that good fetches for all of them (down to `satMin`), and every run any colony buys of a good puts
+ * `buyUp` on what it costs for all of them (up to `buyMax`); each second both get back `recover` of the way to their
+ * base (about half in four minutes). One route on a good settles at about three-quarters of its price; two colonies
+ * selling the same good drive it down to the floor, and the first to sell after a lull gets the best of it. The last
+ * `log` runs are on the board for all to see (who sold what, and what it bought). With Escort on, `escort` warbots from the nearest garrison within `escortReach`
  * tiles ride along with each convoy and go back once it's home. Warbots holding a rally flag go after an enemy trade
  * convoy that passes within `hunt` tiles of the flag. 15 Stone buys about 2.4 Alloy a run, 15 Alloy about
  * 16 Crystal, 15 Cement about 2 Alloy (more from a Terminal far out).
  */
 const TERMINAL = { lot: 15, every: 120, lead: 60, carryBack: 30, minDist: 16, perTile: 0.015, maxBonus: 0.25,
   sell: { raw: 0.35, made: 0.575 }, buy: { raw: 0.75, made: 1 }, fuelMarkup: 1.5, sat: 0.1, satMin: 0.5, recover: 0.003,
+  buyUp: 0.04, buyMax: 1.3, log: 8,
   escort: 2, escortReach: 24, hunt: 6 };
 /** Raw goods (dug, cut, tapped or pumped) on the market board; the rest of TRADE_BOARD is made in factories. */
 const TRADE_RAW = ['stone', 'fiber', 'ore', 'crystal', 'crude'];
@@ -2979,19 +2983,21 @@ const TRADE_MADE_FROM = { cement: ['stone'], alloy: ['ore', 'fiber'], chip: ['cr
 /** The made goods Cement can buy. */
 const TRADE_MADE = ['alloy', 'chip', 'ammo', 'fuel'];
 /*
- * Neutral Trade Posts (S.posts): off-world exchanges standing on no-one's ground from the start, placed
- * fairly between the colonies (one more than there are colonies; `colony` of them in Colony mode, about
- * `colonyDist` tiles out), at least `minFromBase` tiles from every Command Base and `apart` from each other,
- * and never more than `fair` tiles nearer one colony than another (the nearest two, after the first).
- * A colony trades by docking its Trade Terminal within `dock` tiles of one (one Terminal per post): no
- * Terminal anywhere else, never on a rival's ground, and a rival's land round a post keeps you out. The post's
- * ground, `calm` tiles round its pad, is a no-fire zone: nothing shoots at anything on it, nor from it (see calmAt),
- * so the fights over trade happen out on the routes, never at the dock.
- * `relax`: where the map has no room for them all so (most Small maps), the next passes, each a little nearer the bases
- * and each other, on smaller open ground (`room` of the 25 tiles round the pad; 14 at first). Still a colony's worth
- * short, a set with the map's symmetry, one for each colony at the same spot on its side, at the last of those or `near`.
+ * The neutral Trade Post (S.posts): an off-world exchange the Pathfinder left standing on no-one's ground, one to a map
+ * (the owner's call, Dec 11 2026), placed as fairly as the map allows: as near every colony as can be (within `fair`
+ * tiles), at least `minFromBase` tiles from every Command Base (in Colony mode about `colonyDist` tiles out).
+ * `relax`: where the map has no room for it so (most Small maps), the next passes, each a little nearer the bases, on
+ * smaller open ground (`room` of the 25 tiles round the pad; 14 at first); then `near`. Only where no spot is fair at
+ * all (a map split by sea) does a map get a set of posts with its own symmetry, one on each side: `apart` keeps them apart.
+ * A mission may ask for more (its `posts`). Saves from before keep the posts they had.
+ * Only the colony holding a post trades there (and its allies: postTrades): it is taken as a knocked-out megastructure
+ * is (MEGA.cap seconds of a side's armed robots within MEGA.reach tiles of the pad with no foe's armed robots there; a
+ * foe's there too stops the clock, none runs it back at MEGA.decay), and held until a foe takes it so. With no war on
+ * (Colony mode) it is open to all. Any colony docks its Trade Terminal within `dock` tiles of it (one per post),
+ * never on a rival's ground; only the `pad` (the post's own tiles, that far round its centre) is kept bare: nothing is
+ * built there and no deposit lies there. The post itself can't be harmed; the Terminals and convoys round it can.
  */
-const TRADE_POST = { colony: 2, colonyDist: 24, minFromBase: 16, apart: 12, dock: 2, fair: 3, calm: 3,
+const TRADE_POST = { colony: 1, colonyDist: 24, minFromBase: 16, apart: 12, dock: 2, fair: 3, pad: 1,
   relax: [{ minFromBase: 14, apart: 10, room: 12 }, { minFromBase: 12, apart: 9, room: 11 }], near: { minFromBase: 8, apart: 8, room: 11 } };
 /** The goods tradeShortest weighs for the rival AI (what its land runs out of, and what it's made into). */
 const TRADE_SHORT = ['ore', 'crystal', 'stone', 'fiber', 'alloy', 'chip', 'ammo'];
@@ -3584,7 +3590,7 @@ const FLAVOR = {
   sapper: 'The Walls were rated for anything that comes over them.',
   harrow: 'The roads were built for buses. It does not use them.',
   // Neutral ground (not buildings anyone owns)
-  post: 'Accord rates honoured. The ledger is still open.',
+  post: 'Accord rates honoured. The ledger opens for whoever holds the pad.',
   uplink: 'Transmitting. No response. Transmitting.',
   bridge: 'Span lock: obeys whoever holds the box. The station logs no rank.',
 };

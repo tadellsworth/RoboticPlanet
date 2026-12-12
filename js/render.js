@@ -8973,7 +8973,7 @@ function render(dtReal) {
   drawScarPuddles(ctx, ox, oy, z, v0, v1); // (rain in the battlefield's craters: War scars)
   if (typeof drawRemains === 'function') drawRemains(ctx, ox, oy, z, inView); // (what fights leave behind, overgrowing: js/ambient.js)
   if (typeof drawWarGround === 'function') drawWarGround(ctx, ox, oy, z, v0, v1); // (shockwaves and fires creeping over scorched grass: js/warfx.js)
-  drawCalmGround(ctx, ox, oy, z, inView);
+  drawPostHold(ctx, ox, oy, z, inView);
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
   drawPlans(ctx, ox, oy, z, inView);
   drawTide(ctx, ox, oy, z, inView); // (the Bloom tide over the ground, roads and track: BLOOM_TIDE)
@@ -10502,26 +10502,39 @@ function drawTradePost(ctx, cx, cy, z, post) {
 }
 
 /**
- * A Trade Post's ground (TRADE_POST.calm tiles round its pad), where nothing shoots: a faint gold dashed border, its
- * corners marked, so it's clear where the fighting over trade stops.
+ * Who holds a Trade Post (TRADE_POST): the ring its takers must stand in (MEGA.reach tiles round its pad, dashed), in
+ * the holder's colour with their flag on a mast by the pad (no one's: plain), and while a side's clock runs, the ring
+ * filling in their colour (p.cap of MEGA.cap s by p.by), as a knocked-out megastructure's does (drawMegaDark).
  */
-function drawCalmGround(ctx, ox, oy, z, inView) {
-  if (!S.posts || !S.posts.length) return;
-  const R0 = TRADE_POST.calm;
+function drawPostHold(ctx, ox, oy, z, inView) {
+  if (!S.posts || !S.posts.length || !warOn()) return;
   ctx.save();
   for (const p of S.posts) {
+    const R0 = TRADE_POST.pad + 0.5 + MEGA.reach;
     if (!inView(p.x, p.y, R0 + 1)) continue;
-    const x0 = ox + (p.x - R0) * z, y0 = oy + (p.y - R0) * z, w = (2 * R0 + 1) * z;
-    ctx.fillStyle = 'rgba(255,207,74,0.05)';
-    ctx.fillRect(x0, y0, w, w);
-    ctx.strokeStyle = 'rgba(255,207,74,0.45)'; ctx.lineWidth = Math.max(1, z * 0.04);
-    ctx.setLineDash([z * 0.22, z * 0.16]);
-    ctx.strokeRect(x0 + 1, y0 + 1, w - 2, w - 2);
-    ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,207,74,0.85)'; ctx.lineWidth = Math.max(1.5, z * 0.07);
-    const c = z * 0.5;
-    for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x0 + w, y0, -1, 1], [x0, y0 + w, 1, -1], [x0 + w, y0 + w, -1, -1]]) {
-      ctx.beginPath(); ctx.moveTo(x + dx * c, y + dy * 2); ctx.lineTo(x + dx * 2, y + dy * 2); ctx.lineTo(x + dx * 2, y + dy * c); ctx.stroke();
+    const cx = ox + (p.x + 0.5) * z, cy = oy + (p.y + 0.5) * z, r = R0 * z, h = postHolder(p), col = h >= 0 ? PLAYER_COLORS[h] || '#fff' : null;
+    ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.3, z * 0.22]);
+    ctx.strokeStyle = col ? col : 'rgba(255,207,74,0.55)'; ctx.globalAlpha = col ? 0.6 : 1;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    if (col) {
+      // (the holder's flag on a mast at the pad's corner)
+      const fx = cx + z * 0.72, fy = cy - z * 0.2, wave = Math.sin(R.time * 4 + p.id) * z * 0.03;
+      ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = Math.max(1, z * 0.04);
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - z * 0.95); ctx.stroke();
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = Math.max(0.8, z * 0.02);
+      ctx.beginPath(); ctx.moveTo(fx, fy - z * 0.95); ctx.lineTo(fx + z * 0.5, fy - z * 0.8 + wave); ctx.lineTo(fx, fy - z * 0.62); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    if (p.cap > 0 && p.by >= 0) {
+      const k = Math.min(1, p.cap / MEGA.cap), bc = PLAYER_COLORS[p.by] || '#fff';
+      ctx.lineWidth = Math.max(3, z * 0.14); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = bc; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+      ctx.lineCap = 'butt';
+      // (and a bar over the pad: easy to read at any zoom)
+      const bw = z * 1.6, bh = Math.max(4, z * 0.12), bx = cx - bw / 2, by = cy - z * 1.15;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = bc; ctx.fillRect(bx, by, bw * k, bh);
     }
   }
   ctx.restore();
@@ -12686,10 +12699,11 @@ function renderMinimap() {
     ctx.beginPath(); ctx.arc(x, y, 2 + f * 6, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  // Trade Posts: gold diamonds.
+  // Trade Posts: gold diamonds (ringed in the holder's colour).
   if (S.posts) for (const p of S.posts) {
     const x = (p.x + 0.5) * sx, y = (p.y + 0.5) * sy, r = Math.max(3, sx * 1.4);
-    ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 1;
+    const h = warOn() ? postHolder(p) : -1; // (held: ringed in its holder's colour)
+    ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = h >= 0 ? PLAYER_COLORS[h] : '#3a2a10'; ctx.lineWidth = h >= 0 ? 2 : 1;
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   for (const u of S.bots) {

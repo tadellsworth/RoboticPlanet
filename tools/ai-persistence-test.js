@@ -341,7 +341,7 @@ const run = () => new Function('assert', 'sfx', code + `
     let post = null, pd = Infinity;
     for (let y = 0; y < S.H; y++) for (let x = 0; x < S.W; x++) {
       const d = dist(x, y, eb.x, eb.y);
-      if (d < 12 || d > 18 || calmAt(x + 0.5, y + 0.5) || !canPlace(enemy, 'outpost', x, y, true).ok || dist(x, y, home.x, home.y) >= pd) continue;
+      if (d < 12 || d > 18 || padAt(x + 0.5, y + 0.5) || !canPlace(enemy, 'outpost', x, y, true).ok || dist(x, y, home.x, home.y) >= pd) continue;
       pd = dist(x, y, home.x, home.y); post = { x, y };
     }
     post = addBuilding(enemy, 'outpost', post.x, post.y, true);

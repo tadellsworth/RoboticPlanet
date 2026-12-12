@@ -18,6 +18,8 @@ function simStep(dt) {
   if (S.tick % 30 === 11) updatePipes();
   if (S.tick % 30 === 15) for (let p = 0; p < S.players.length; p++) landerSalvage(p, 30 * dt);
   if (S.tick % 30 === 22) updateEvac();
+  if (S.tick % 30 === 25 && S.market) marketRecover(); // (the shared market board drifting back: see TERMINAL)
+  if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
   if (S.tick % 30 === 26) dangerSweep();
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
@@ -1585,7 +1587,7 @@ function nearestEnemyBot(owner, x, y, range, preferWar, ownLand, land, accepts) 
     if (ownLand && !isArmy(u) && foes(S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))], owner)) continue;
     const br = BOTS[u.type].behemoth ? HARROW.r : 0, d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, x, y)) - br)) : dist2(u.x, u.y, x, y); // (the Harrow: in reach of its body, not its middle)
     if (d > bd && !(preferWar && d <= bwd)) continue;
-    if ((accepts && !accepts(u)) || calmAt(u.x, u.y)) continue; // nothing shoots on a Trade Post's ground
+    if (accepts && !accepts(u)) continue;
     if (d <= bd) { bd = d; best = u; }
     if (preferWar && (isArmy(u) || BOTS[u.type].wild) && d <= bwd) { bwd = d; bestWar = u; }
   }
@@ -4158,7 +4160,7 @@ function clearWhy(p, t) {
   if (r === R_CROP) return 'A Bio Farm\'s crop: the farm harvests and replants it.';
   if (S.sbed && S.sbed[t]) return 'A Seed Mast\'s Crystal bed: it is tended, not cleared.';
   if (S.owner[t] >= 0 && S.owner[t] !== p) return 'A rival holds that ground: clear your own land or no-one\'s.';
-  if (postAt(t) || calmAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
   if (uplinkAt(t) || orbTile(t) || (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) || (S.dam && typeof damAt === 'function' && damAt(t)) ||
     (S.town && typeof townRuinAt === 'function' && townRuinAt(t)) || (S.walker && typeof walkerYard === 'function' && walkerYard(i, j))) return 'Neutral ground: it stays as it is.';
   if (S.bAt[t]) return 'A building stands on it.';
@@ -5357,7 +5359,7 @@ function tfWhere(owner, t, plan, ewOk) {
   if (!inMap(i, j)) return 'Outside the map.';
   if (S.ewK && S.ewK[t] && !ewOk) return 'An earthwork stands here (stage 4): a Grader works round it.';
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds this ground: terraform your own land or no-one\'s.';
-  if (postAt(t) || calmAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return 'A Trade Post\'s ground: it stays as it is.';
   if (uplinkAt(t)) return 'A neutral Uplink stands here.';
   if (orbTile(t)) return 'A drawbridge: it stays as it is.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
@@ -5501,7 +5503,7 @@ function rampBreakJob(owner, t) {
   if (!inMap(i, j)) return { why: 'Outside the map.' };
   if (!S.ramp[t]) return { why: 'Break Ramp: only a Ramp (a slope up a cliff).' };
   if (rampBreakAt(t)) return { why: rampBreakAt(t).owner === owner ? 'Already planned here.' : 'Another colony\'s Grader is set to break this Ramp already.' };
-  if (postAt(t) || calmAt(i + 0.5, j + 0.5)) return { why: 'A Trade Post\'s ground: it stays as it is.' };
+  if (postAt(t) || padAt(i + 0.5, j + 0.5)) return { why: 'A Trade Post\'s ground: it stays as it is.' };
   if (orbTile(t) || uplinkAt(t)) return { why: 'This slope stays as it is.' };
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return { why: lw }; }
   if (S.dam && damAt(t)) return { why: 'The dam stands here.' };
@@ -5995,7 +5997,7 @@ function groveSpotOk(b, t) {
   const i = t % S.W, j = (t / S.W) | 0;
   return S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !S.plan[t] && !S.ramp[t] && !S.fert[t] && !burntSoil(t) &&
     !(S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t]))) && !(S.pipe && (S.pipe[t] || (S.pipePlan && S.pipePlan[t]))) && !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]) &&
-    !(S.grove && S.grove[t]) && !S.resRes[t] && !(S.sbed && S.sbed[t]) && !(S.ewK && S.ewK[t]) && !groveLane(b, i, j) && !(S.owner[t] >= 0 && S.owner[t] !== b.owner) && !calmAt(i + 0.5, j + 0.5) && !runwayAt(t);
+    !(S.grove && S.grove[t]) && !S.resRes[t] && !(S.sbed && S.sbed[t]) && !(S.ewK && S.ewK[t]) && !groveLane(b, i, j) && !(S.owner[t] >= 0 && S.owner[t] !== b.owner) && !padAt(i + 0.5, j + 0.5) && !runwayAt(t);
 }
 /** The groves Nursery b looks after (its owner's, in its reach). */
 function grovesOf(b) {
@@ -6352,7 +6354,7 @@ function bedSpotOk(b, t) {
   const i = t % S.W, j = (t / S.W) | 0;
   return S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !S.plan[t] && !S.ramp[t] && !S.fert[t] && !S.resRes[t] && !t3Bed(t) &&
     !(S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t]))) && !(S.pipe && (S.pipe[t] || (S.pipePlan && S.pipePlan[t]))) && !(S.tidal && S.tidal[t]) && !(S.lava && S.lava[t]) &&
-    !(S.grove && S.grove[t]) && !(S.ewK && S.ewK[t]) && !(S.owner[t] >= 0 && S.owner[t] !== b.owner) && !calmAt(i + 0.5, j + 0.5) && !runwayAt(t);
+    !(S.grove && S.grove[t]) && !(S.ewK && S.ewK[t]) && !(S.owner[t] >= 0 && S.owner[t] !== b.owner) && !padAt(i + 0.5, j + 0.5) && !runwayAt(t);
 }
 /** Is bed tile t still fit for a bed (nothing built, laid or grown over it since)? A ripe bed holds its Crystal. */
 function bedStands(t) {
@@ -6957,7 +6959,7 @@ function sapEndWhy(t) {
   if (S.terrain[t] !== T_GROUND || S.ramp[t]) return 'Its end has to come up on open ground (not a slope).';
   if (S.bAt[t]) return 'Its end has to come up on open ground: a building stands there.';
   if (S.res[t] || S.road[t] || (S.rail && S.rail[t])) return 'Its end has to come up on open ground (no road, track or resources).';
-  if (postAt(t) || calmAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return 'Not on a Trade Post\'s ground.';
+  if (postAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return 'Not on a Trade Post\'s ground.';
   return '';
 }
 /** Colony p plans Sap Head b's route (ORDERS.sap): the sap is dug again from the start along it. '' or why not. */
@@ -7143,7 +7145,7 @@ function findPlantSpot(b, radius) {
       const d = dist2(i, j, b.x, b.y);
       if (d > r2 || d < 2.5) continue;
       if (S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.fert[t] || S.zone[t] !== zone || (S.sbed && S.sbed[t])) continue;
-      if (calmAt(i + 0.5, j + 0.5)) continue; // (nothing grows for mining on a Trade Post's ground: see clearCalmGround)
+      if (padAt(i + 0.5, j + 0.5)) continue; // (nothing grows for mining on a Trade Post's pad: see clearPadGround)
       if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t) || shyNode(b, t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
       let near = 0, blocked = false;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -7168,7 +7170,7 @@ function findCropSpot(b, radius) {
   for (let j = Math.max(0, b.y - radius); j <= Math.min(S.H - 1, b.y + radius); j++) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
-      if (!cropSoil(t) || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.zone[t] !== zone || calmAt(i + 0.5, j + 0.5)) continue; // (wet ground too: IRR)
+      if (!cropSoil(t) || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.resRes[t] || S.ramp[t] || S.zone[t] !== zone || padAt(i + 0.5, j + 0.5)) continue; // (wet ground too: IRR)
       if ((S.owner[t] >= 0 && S.owner[t] !== b.owner) || (hotFor(b.owner, t) && !braveB(b)) || radTile(t)) continue; // (not on a rival's ground, nor where an enemy gun reaches or enemy warbots are about)
       const d = dist2(i, j, b.x, b.y);
       if (d <= r2 && d < bd) { bd = d; best = t; }
@@ -7526,7 +7528,7 @@ function doStaff(u, t, dt) {
           u.carry = RES[R_CROP].good;
           u.carryN = S.soil ? SOIL.yield[soilLv(node)] : 1; // (rich soil: more Fuel a crop, SOIL)
           madeGood(u.owner, u.carry, u.carryN);
-        } else if (t.act === 'plant' && cropSoil(node) && !S.res[node] && !S.bAt[node] && !S.road[node] && !S.plan[node] && !calmAt(ni + 0.5, nj + 0.5)) {
+        } else if (t.act === 'plant' && cropSoil(node) && !S.res[node] && !S.bAt[node] && !S.road[node] && !S.plan[node] && !padAt(ni + 0.5, nj + 0.5)) {
           S.res[node] = R_CROP;
           S.amt[node] = 1;
           S.grow[node] = 0;
@@ -7558,7 +7560,7 @@ function doStaff(u, t, dt) {
         // Keep going along the paths while there's asphalt left in the hopper (or Express tiles the stock can pay for).
         const next = findPaveSpot(b, ni, nj);
         if (next >= 0 && (paveWant(next) === 3 ? !expressShort(b, next) : b.charges > 0) && goTo(u, next % S.W, (next / S.W) | 0)) { S.resRes[next] = 1; t.node = next; t.phase = 'toNode'; return; }
-      } else if (!S.res[node] && !S.bAt[node] && !S.road[node] && !S.plan[node] && !calmAt(ni + 0.5, nj + 0.5)) {
+      } else if (!S.res[node] && !S.bAt[node] && !S.road[node] && !S.plan[node] && !padAt(ni + 0.5, nj + 0.5)) {
         S.res[node] = def.plant;
         S.amt[node] = S.soil || S.shift ? SOIL.stalk[soilLv(node)] : RES[def.plant].amount; // (richer soil, a fuller grove: SOIL)
         S.grow[node] = 0;
@@ -7622,7 +7624,7 @@ function t5Blocked(t) {
   if (S.pipe && (S.pipe[t] || (S.pipePlan && S.pipePlan[t]))) return 'a pipe';
   if (S.ramp[t]) return 'a ramp';
   if (S.ewK && S.ewK[t]) return 'an earthwork';
-  if (postAt(t) || calmAt(i + 0.5, j + 0.5) || uplinkAt(t)) return 'neutral ground';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t)) return 'neutral ground';
   if (S.landmarks && typeof lmWhy === 'function' && lmWhy(t)) return 'a landmark';
   if ((S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || liftWreckAt(t) || runwayAt(t)) return 'something that stays';
   return '';
@@ -8271,7 +8273,6 @@ function updateBuilding(b, dt) {
   else if (def.inp) produce(b, def, dt * S.players[b.owner].mult);
   else if (def.missile) updateSilo(b, def);
   else if (def.nukeSilo) updateNukeSilo(b, dt * S.players[b.owner].mult);
-  else if ((def.disrupt || def.mortar || def.flak || def.minigun || def.ammo || def.bunker || def.keep) && calmB(b)) b.status = 'Holding fire: nothing shoots on a Trade Post\'s ground';
   else if (def.disrupt) updateDisruptor(b, def, dt);
   else if (def.mortar) updateMortar(b, def, dt);
   else if (def.flak) updateFlak(b, def, dt);
@@ -8294,8 +8295,7 @@ function updateBuilding(b, dt) {
     }
   }
   if (def.burner) updateGenerator(b, def);
-  if ((def.bunker || def.keep) && calmB(b)) { /* (holding fire on a Trade Post's ground) */ }
-  else if (def.bunker) bunkerFire(b, def, dt);
+  if (def.bunker) bunkerFire(b, def, dt);
   else if (def.keep) updateKeep(b, def, dt);
   else if (def.mil) garrisonDefense(b, dt);
   if (def.terminal) updateTerminal(b, def, dt);
@@ -8915,7 +8915,7 @@ function updateTurret(b, def, dt) {
   const cx = b.x + 0.5, cy = b.y + 0.5, range = turretRange(b), r2 = range * range;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
   // (A Keep taken, or a turret handed over with its colony, drops the target it was tracking: it's on its side now.)
-  if (target && (target.dead || target.inside || target.under || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || calmAt(target.x, target.y))) target = null;
+  if (target && (target.dead || target.inside || target.under || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2)) target = null;
   if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true); }
   b.tgt = target ? target.id : 0;
   const ammo = b.shots + (b.stock.crystal || 0) * shotsPer(b);
@@ -8992,7 +8992,6 @@ function focusWhy(b, t) {
   if (BDEFS[t.type]) {
     if (!def.mortar) return `Only a Mortar Pit can shell a building: pick an enemy robot.`;
     if (BDEFS[t.type].burrow || BDEFS[t.type].wild) return 'A Mortar Pit\'s shells can\'t reach down there.';
-    if (calmB(t)) return 'Nothing fires on a Trade Post\'s ground.';
   } else {
     const bt = BOTS[t.type], flying = !!(bt.air && t.flight && planeAlt(t) >= 0.15);
     if (def.flak && !bt.air) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
@@ -9000,7 +8999,6 @@ function focusWhy(b, t) {
     if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
-    if (calmAt(t.x, t.y)) return 'Nothing fires on a Trade Post\'s ground.';
   }
   const R = focusReach(b), d = focusDist(b, t);
   if (d > R.max) return `Out of range: the ${nm} reaches ${Math.round(R.max * 10) / 10} tiles.`;
@@ -9073,7 +9071,7 @@ function updateDisruptor(b, def, dt) {
   b.cd = (b.cd || 0) - dt;
   if (b.cd > 0) return;
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr;
-  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2) && !calmAt(u.x, u.y)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
+  const hit = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !BOTS[u.type].wild && !BOTS[u.type].rail && (BOTS[u.type].capital ? hullDist(u, cx, cy) <= rr && u.cs > 0 : !aloft(u) && dist2(u.x, u.y, cx, cy) <= r2)); // (what's up in the air is out of its reach, as of a turret's, but for a capital ship's shield: it drains that)
   if (!hit.length) { b.status = (b.pulses || 0) + (b.stock.fuel || 0) > 0 ? 'Watching for enemy robots' : 'No Fuel: a Tanker brings it from storage'; b.cd = 0.5; return; }
   if (!(b.pulses > 0)) {
     if (!((b.stock.fuel || 0) > 0)) { b.status = 'No Fuel to pulse with: a Tanker brings it from storage'; b.cd = 1; return; }
@@ -9109,7 +9107,7 @@ function updateMortar(b, def, dt) {
   if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
   if (b.cd > 0) return;
   const cx = b.x + 0.5, cy = b.y + 0.5, rr = def.range + auraRange(b), r2 = rr * rr, min2 = def.minRange * def.minRange, s2 = m.splash * m.splash;
-  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !BOTS[u.type].rail && !aloft(u) && !calmAt(u.x, u.y)); // (no shells for what's up in the air: see damageBot; nor on a Trade Post's ground)
+  const near = S.bots.filter((u) => !u.dead && !u.inside && foes(u.owner, b.owner) && !BOTS[u.type].rail && !aloft(u)); // (no shells for what's up in the air: see damageBot)
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
@@ -9428,7 +9426,7 @@ function torchFire(u, tx, ty, power, bld) {
     if (d > R || d < 0.05 || (dx * ca + dy * sa) / d < c) continue;
     // Fire wraps round a shield: TORCH.shieldPass of it gets past, and the rest burns the shield TORCH.shieldMul as fast.
     let dmg = TORCH.bot * power;
-    const w = SHIELDS.length && !calmAt(v.x, v.y) ? shieldAt(v, u.x, u.y) : null;
+    const w = SHIELDS.length ? shieldAt(v, u.x, u.y) : null;
     if (w) {
       const blocked = dmg * (1 - TORCH.shieldPass), want = blocked * TORCH.shieldMul, took = Math.min(w.sh, want);
       shieldTake(w, v, u.x, u.y, took, want);
@@ -9509,7 +9507,7 @@ function armyPick(u, foe) {
   for (const v of S.bots) {
     if (v.dead || v.inside || v.dropping || v.under || BOTS[v.type].air || BOTS[v.type].sea || !foes(v.owner, u.owner) || v.owner < 0) continue;
     const d2 = dist2(u.x, u.y, v.x, v.y);
-    if (d2 > R * R || calmAt(v.x, v.y)) continue;
+    if (d2 > R * R) continue;
     let sc;
     if (bt.flank) { if (!SKIRM.hunt.includes(v.type)) continue; sc = -d2; }
     else if (bt.railgun) sc = (BOTS[v.type].shield ? 100 : 0) + v.hp - d2 * 0.05 - (d2 < RAIL.min * RAIL.min ? 200 : 0);
@@ -9599,7 +9597,7 @@ function arcFire(u, foe, power, bld) {
       sx = cur.x; sy = cur.y; dmg *= ARC.fall;
       let next = null, nd = ARC.jump * ARC.jump;
       for (const v of S.bots) {
-        if (v.dead || v.inside || v.dropping || v.under || hit.has(v.id) || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea || calmAt(v.x, v.y)) continue;
+        if (v.dead || v.inside || v.dropping || v.under || hit.has(v.id) || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea) continue;
         const d = dist2(v.x, v.y, sx, sy);
         if (d < nd) { nd = d; next = v; }
       }
@@ -9635,7 +9633,7 @@ function railFire(u, tx, ty, power, bld) {
   } else {
     const line = [];
     for (const v of S.bots) {
-      if (v.dead || v.inside || v.dropping || v.under || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea || calmAt(v.x, v.y)) continue;
+      if (v.dead || v.inside || v.dropping || v.under || !foes(v.owner, u.owner) || v.owner < 0 || BOTS[v.type].air || BOTS[v.type].sea) continue;
       const dx = v.x - u.x, dy = v.y - u.y, along = dx * ca + dy * sa;
       if (along < 0.2 || along > reach) continue;
       if (Math.abs(dx * sa - dy * ca) > RAIL.width) continue;
@@ -9979,10 +9977,9 @@ function formPlace(u, lead, gx, gy, dl, key) {
 /** Is bot u up in the air (a plane in flight, a robot on its parachute), out of reach of anything on the ground? */
 function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].air && u.flight && planeAlt(u) > 0.3) || (BOTS[u.type].craft && (u.alt || 0) > 0.3)); } // (u.under: a Sapper underground, out of reach too)
 
-/** Bot u takes `dmg` (from (sx, sy), for a Bulwark's shield). Nothing hurts it on a Trade Post's ground (calmAt) but the planet itself (`nat`: Ringfall, the ground giving way). `small`: small arms (a quarter of it to the Harrow). */
+/** Bot u takes `dmg` (from (sx, sy), for a Bulwark's shield). `nat`: the planet itself (Ringfall, the ground giving way). `small`: small arms (a quarter of it to the Harrow). */
 function damageBot(u, dmg, sx, sy, nat, small) {
   if (aloft(u)) return; // up in the air: out of reach
-  if (!nat && calmAt(u.x, u.y)) return;
   // (the Harrow: small arms do HARROW.small of their damage; a heavy blow makes it flinch)
   if (BOTS[u.type].behemoth) { if (small) dmg *= HARROW.small; if (dmg >= 6 && u.task && u.task.ph === 'go' && u.pose !== 'hurt') murmurPose(u, 'hurt'); }
   if (sx !== undefined && SHIELDS.length) { dmg = shieldBlock(u, sx, sy, dmg); if (dmg <= 0) return; }
@@ -10000,7 +9997,6 @@ function damageBot(u, dmg, sx, sy, nat, small) {
 
 function hitBuilding(b, dmg, by, src) {
   if (b.mDown && megaHeldBy(b, by)) return; // (seizing already warns the owner; only Demolish it can still deal damage)
-  if (calmShield(b)) return; // nothing shoots on a Trade Post's ground (but a Terminal's site there: see calmShield)
   if (src && isNestB(b)) nestAlarm(b, src); // (a Murmur nest shot at from out of its guards' reach: they come for the shooter)
   dmg = keepShield(b, dmg);
   if (b.crack && BDEFS[b.type].barrier) dmg *= SUNDER.wallTakes; // (a Wall or Gate a Quake cracked, until repaired to full)
@@ -10150,7 +10146,6 @@ function fuelBlast(x, y, kind, full, owner) {
     const d2 = dist2(b.x + 0.5, b.y + 0.5, x, y);
     if (d2 > rb * rb) continue;
     if (BDEFS[b.type].explodes && b.built && liquidIn(b) > 0) { b.blowAt = later(b.id); S.blowing = (S.blowing || 0) + 1; continue; }
-    if (calmB(b)) continue; // (a Trade Post's ground: nothing there is hurt)
     b.armor -= B.bld * (1 - (0.5 * Math.sqrt(d2)) / rb);
     b.lastHit = S.time;
     if (b.armor > 0) continue;
@@ -11618,14 +11613,13 @@ function warbotAct(u, dt) {
   // Ordered somewhere (move, station, call back): it marches there without stopping to fight, until it
   // arrives (or MARCH_MAX runs out).
   if (u.march && (!t || S.time > u.march || (rally && dist2(u.x, u.y, rally.x, rally.y) <= 6.25) || t.type === 'attack')) u.march = 0;
-  // (On a Trade Post's ground nothing fights: see calmAt.)
   if (u.retreat && t?.type !== 'repair') { u.retreat = false; u.resume = null; }
   // A player's robot on its way to resupply (Ammo, a charge) takes on no fights. A rival's fights what it meets on the
   // way, as it always has: taking none, its army wore away, and a 2-against-2 on Crossroads ran past 40 minutes with the
   // last two colonies still at it.
   const resupplying = t && (t.type === 'refill' || t.type === 'topup' || (t.type === 'attack' && t.reload) ||
     (t.type === 'hold' && t.phase === 'recharge')) && !S.players[u.owner]?.ai;
-  const calm = !!u.retreat || u.march > S.time || resupplying || calmAt(u.x, u.y);
+  const calm = !!u.retreat || u.march > S.time || resupplying;
   const escort = !!t && t.type === 'escort';
   const stand = !!t && t.type === 'stand'; // (Hold: it stays on its tile and fires only at what it can reach from there, orderStand)
   const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1; // emergency mode hits half as hard
@@ -11683,7 +11677,7 @@ function warbotAct(u, dt) {
   // (Aggressive: AGROUP.aggLeash tiles further, from the unit and from the flag.)
   const leash = (defending || guardFlag ? Math.max(9, rally?.rad ? rally.rad + 2 : 0) : rally || escort ? 6 : 4) + (agg ? AGROUP.aggLeash : 0);
   if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea ||
-      dist2(foe.x, foe.y, u.x, u.y) > leash * leash || calmAt(foe.x, foe.y) ||
+      dist2(foe.x, foe.y, u.x, u.y) > leash * leash ||
       (rally && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
   // A guard's leash is measured from its fort as well: a foe that walks away is let go (and left alone a while)
   // once it's SORTIE_LEASH from there, unless it's still close enough to shoot. It used to lead the guards off for good.
@@ -11960,9 +11954,8 @@ function overGap(a, b) {
   return gap;
 }
 
-/** Walk up to an enemy building and hit it. Returns null if it can't be reached (or can't be hurt: on a Trade Post's ground). */
+/** Walk up to an enemy building and hit it. Returns null if it can't be reached. */
 function strikeBuilding(u, b, dt, power, still) {
-  if (calmShield(b)) return null; // (a finished Trade Terminal there: shots would only waste Ammo, see hitBuilding)
   // A knocked-out megastructure: no shooting it (unless ordered wrecked), it is held: they stand by its walls (megaSeize).
   if (b.mDown && megaHeldBy(b, u.owner)) {
     if (footDist(b, u.x, u.y) <= MEGA.reach - 0.6) { u.path = null; u.vel = 0; return true; }
@@ -12237,7 +12230,7 @@ function ammoNear(u) {
 /* ------------------------------------------------------------------ the Howitzer */
 
 /** Can Howitzer u fire at building b (a rival's, standing)? */
-function rocketTarget(u, b) { if (b && b.ent === 'u') return isHarrow(b) && !b.dead && b.task && b.task.ph !== 'up' && !calmAt(b.x, b.y); return b && !b.dead && b.owner >= 0 && foes(b.owner, u.owner) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out && !calmB(b); }
+function rocketTarget(u, b) { if (b && b.ent === 'u') return isHarrow(b) && !b.dead && b.task && b.task.ph !== 'up'; return b && !b.dead && b.owner >= 0 && foes(b.owner, u.owner) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out; }
 
 /** An enemy building in reach of a parked, loaded Howitzer: forts and guns first, then the nearest. */
 function rocketTargetNear(u) {
@@ -12564,7 +12557,6 @@ function rocketImpact(m) {
 
 function rocketHit(b, dmg, by) {
   const def = BDEFS[b.type];
-  if (calmB(b)) return; // nothing shoots on a Trade Post's ground
   b.armor -= keepShield(b, dmg);
   b.lastHit = S.time;
   if (by >= 0) (S.players[b.owner].hitBy = S.players[b.owner].hitBy || {})[by] = S.time;
@@ -12694,9 +12686,9 @@ function holdRally(u, t, r, dt, power) {
       // (A flag planted for an Attack goes for that building first; the rival AI's marches for the gun that covers
       // the flag, r.first, then on as usual: warbots only shoot back at robots, so the gun has to be their target.)
       const own = r.target ? getE(r.target) : r.first ? getE(r.first) : null;
-      if (own && !own.dead && foes(own.owner, u.owner) && !calmShield(own)) tgt = own;
+      if (own && !own.dead && foes(own.owner, u.owner)) tgt = own;
       else for (const e of S.buildings) {
-        if (e.dead || !foes(e.owner, u.owner) || calmShield(e)) continue; // (not a finished Trade Terminal on a Trade Post's ground: nothing is hurt there)
+        if (e.dead || !foes(e.owner, u.owner)) continue;
         const d = dist2(e.x + 0.5, e.y + 0.5, r.x, r.y);
         if (d < bd) { bd = d; tgt = e; }
       }
@@ -13218,7 +13210,7 @@ function orderRepair(owner, ids, b) {
 
 /** Send selected warbots to attack an enemy building. Only armed ones go. */
 function orderAttack(owner, ids, target, result) {
-  if (!target || target.dead || !foes(target.owner, owner) || calmShield(target)) return 0; // (nothing is attacked on a Trade Post's ground, but a Terminal's site)
+  if (!target || target.dead || !foes(target.owner, owner)) return 0;
   const armed = orderable(owner, ids).filter((u) => botArmed(u));
   const bots = armed.filter((u) => {
     const inReach = megaHeldBy(target, owner) ? footDist(target, u.x, u.y) <= MEGA.reach - 0.6 :
@@ -13257,8 +13249,8 @@ function orderStand(owner, us) {
 }
 /** A held robot's turn with no enemy robot to shoot (warbotAct): an enemy building it can reach from its tile, or back onto its tile. */
 function standGround(u, t, dt, power) {
-  if (botArmed(u) && !calmAt(u.x, u.y)) {
-    const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !calmShield(e) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u));
+  if (botArmed(u)) {
+    const inReach = (e) => !!e && !e.dead && foes(e.owner, u.owner) && !(e.mDown && megaHeldBy(e, u.owner)) && dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) <= sq(armyBldReach(u));
     let b = t.target ? getE(t.target) : null;
     if (!inReach(b)) {
       b = null; delete t.target;
@@ -13314,7 +13306,7 @@ function oqStep(p, s) {
   if (s.b) {
     const b = getE(s.b);
     if (!b || b.dead || !BDEFS[b.type]) return null;
-    if (foes(b.owner, p)) return calmShield(b) ? null : ['a', b.id];
+    if (foes(b.owner, p)) return ['a', b.id];
     if (b.owner === p && b.built && BDEFS[b.type].repair) return ['r', b.id];
     if (b.owner === p && b.built && BDEFS[b.type].mil) return ['g', b.id];
     return null;
@@ -13711,7 +13703,7 @@ function agRoute(g, r, us, clear) {
   const near = on.filter((u) => dist2(u.x, u.y, at[0], at[1]) <= 12.25).length;
   let ready = on.length > 0 && Math.abs(r.x - at[0]) < 0.01 && Math.abs(r.y - at[1]) < 0.01 && near >= Math.ceil(on.length * 0.6) && !on.some((u) => u.fight || u.task.target);
   if (ready && clear) {
-    ready = !S.buildings.some((e) => !e.dead && foes(e.owner, g.owner) && e.owner >= 0 && !calmShield(e) && dist2(e.x + 0.5, e.y + 0.5, at[0], at[1]) <= RALLY_REACH2) &&
+    ready = !S.buildings.some((e) => !e.dead && foes(e.owner, g.owner) && e.owner >= 0 && dist2(e.x + 0.5, e.y + 0.5, at[0], at[1]) <= RALLY_REACH2) &&
       !nearestEnemyBot(g.owner, at[0], at[1], 5, false, false, true, armedThreat);
   }
   if (!ready) { o.t = 0; return at; }
@@ -14095,14 +14087,14 @@ function agRaidPick(g, n) {
   if (!c) return null;
   let best = null, bs = -Infinity;
   const consider = (tk, tg, x, y, val, armor) => {
-    if (dist2(x, y, c[0], c[1]) > R2 || !agRaidSafe(g, x, y) || calmAt(x, y)) return;
+    if (dist2(x, y, c[0], c[1]) > R2 || !agRaidSafe(g, x, y)) return;
     const f = agFoesNear(g.owner, x, y, 6);
     if (f >= Math.max(1, n)) return;
     const s = val * 10 / (1 + armor / 40) - Math.sqrt(dist2(x, y, c[0], c[1])) * 0.5 - Math.sqrt(dist2(x, y, home[0], home[1])) * 0.05 - f * 6;
     if (s > bs + 1e-9) { bs = s; best = { tk, tg, x, y }; }
   };
   for (const b of S.buildings) {
-    if (b.dead || b.owner < 0 || !foes(b.owner, g.owner) || calmShield(b)) continue;
+    if (b.dead || b.owner < 0 || !foes(b.owner, g.owner)) continue;
     const v = agRaidValue(b);
     if (v) consider('b', b.id, b.x + 0.5, b.y + 0.5, v, b.armor || 0);
   }
@@ -14807,7 +14799,6 @@ function missileBlocked(silo, i, j) {
   if (silo.reload > 0) return `Reloading: ready in ${Math.ceil(silo.reload)}s.`;
   if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every Missile, and this one never blows over.' : `A dust storm grounds every Missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
   if (dist(silo.x, silo.y, i, j) > BDEFS[silo.type].missile.range) return `Out of range: Missiles reach ${BDEFS[silo.type].missile.range} tiles.`;
-  if (calmAt(i + 0.5, j + 0.5)) return 'Not there: the Trade Post\'s ground is a no-fire zone.';
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   return '';
 }
@@ -14908,7 +14899,7 @@ function missileImpact(m) {
   scarBlast(m.x1, m.y1, 1.4);
   sfx('missilehit', m.x1, m.y1);
   const b = getE(m.target);
-  if (b && !b.dead && foes(b.owner, m.owner) && !calmB(b)) {
+  if (b && !b.dead && foes(b.owner, m.owner)) {
     const name = BDEFS[b.type].name;
     b.armor -= keepShield(b, md.damage);
     b.lastHit = S.time;
@@ -14927,7 +14918,7 @@ function missileImpact(m) {
     }
   }
   for (const e of S.buildings.slice()) {
-    if (e === b || e.dead || !foes(e.owner, m.owner) || dist2(e.x + 0.5, e.y + 0.5, m.x1, m.y1) > md.splash * md.splash || calmB(e)) continue;
+    if (e === b || e.dead || !foes(e.owner, m.owner) || dist2(e.x + 0.5, e.y + 0.5, m.x1, m.y1) > md.splash * md.splash) continue;
     e.armor -= keepShield(e, md.splashDamage);
     e.lastHit = S.time;
     hitByNow(e.owner, m.owner);
@@ -14988,7 +14979,6 @@ function nukeBlocked(silo, i, j) {
   if (!silo.armed) return 'No nuclear missile yet: it needs 6 Enriched Uranium, 4 Alloy and 2 Chips, then a minute to assemble.';
   if (!inMap(i, j)) return 'Off the map.';
   if (dist(silo.x, silo.y, i, j) > NUKE.range) return `Out of range: nuclear missiles reach ${NUKE.range} tiles.`;
-  if (calmAt(i + 0.5, j + 0.5)) return 'Not there: the Trade Post\'s ground is a no-fire zone.';
   if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every missile, and this one never blows over.' : `A dust storm grounds every missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   return '';
@@ -15158,7 +15148,7 @@ function nukeImpact(m) {
   LAND_HOLD = 1;
   try {
     for (const b of S.buildings.slice()) {
-      if (b.dead || dist2(b.x + 0.5, b.y + 0.5, cx, cy) > R2 || calmB(b)) continue; // (a Trade Post's ground is spared)
+      if (b.dead || dist2(b.x + 0.5, b.y + 0.5, cx, cy) > R2) continue;
       hitByNow(b.owner, m.owner);
       if (b.type === 'lander') {
         for (const id of b.garrison.slice()) { const u = getE(id); if (u) killBot(u); }
@@ -15176,7 +15166,7 @@ function nukeImpact(m) {
         destroyBuilding(b, true);
       }
     }
-    for (const u of S.bots) if (!u.dead && !u.inside && dist2(u.x, u.y, cx, cy) <= R2 && !calmAt(u.x, u.y)) killBot(u);
+    for (const u of S.bots) if (!u.dead && !u.inside && dist2(u.x, u.y, cx, cy) <= R2) killBot(u);
     for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
       const i = ci + di, j = cj + dj;
       if (!inMap(i, j) || di * di + dj * dj > R2) continue;
@@ -15373,7 +15363,6 @@ function attackAvailable(owner, target, all) {
  */
 function sendAttack(owner, target, count, all, hurry, lead) {
   let sent = 0;
-  if (calmShield(target)) return 0; // (nothing is attacked on a Trade Post's ground, but a Terminal's site)
   const squad = [];
   for (const posted of usesPosts(owner) ? [false, true] : [false]) {
     for (const b of attackSources(owner, target, posted, all)) {
@@ -16540,7 +16529,7 @@ function rockfall(r) {
   if (hit.has(ME) || S.owner[tIdx(r.x, r.y)] === ME) sfx('boom', cx, cy);
   // What came down lies there: a boulder (Stone for a Quarry), where the ground is clear.
   const t = tIdx(r.x, r.y);
-  if (S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !S.plan[t] && !S.ramp[t] && !(S.rail && S.rail[t]) && !calmAt(r.x + 0.5, r.y + 0.5) && !uplinkAt(t) && !(S.landmarks && typeof lmNoBuild === 'function' && lmNoBuild(t))) {
+  if (S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && !S.plan[t] && !S.ramp[t] && !(S.rail && S.rail[t]) && !padAt(r.x + 0.5, r.y + 0.5) && !uplinkAt(t) && !(S.landmarks && typeof lmNoBuild === 'function' && lmNoBuild(t))) {
     const pr = RESOURCE_PRESETS[(S.settings && S.settings.rich) ?? DEFAULT_RICH] || RESOURCE_PRESETS[DEFAULT_RICH];
     S.res[t] = R_BOULDER; S.amt[t] = clamp(Math.round(RES[R_BOULDER].amount * pr.amount), 1, 255); S.grow[t] = 1;
     clearDecor(t);
@@ -16638,7 +16627,7 @@ function paintWhy(t, tool) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.bAt[t]) return 'A building stands here.';
   if (S.ewK && S.ewK[t]) return 'An earthwork stands here.';
-  if (postAt(t) || calmAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
+  if (postAt(t) || padAt(i + 0.5, j + 0.5) || uplinkAt(t) || orbTile(t) || (S.dam && damAt(t)) || (S.town && townRuinAt(t)) || (S.walker && walkerYard(i, j)) || runwayAt(t) || liftWreckAt(t)) return 'This ground stays as it is.';
   if (S.landmarks && typeof lmWhy === 'function') { const lw = lmWhy(t); if (lw) return lw; }
   if ((S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.tidal && S.tidal[t]) || (S.cave && S.cave[t] === 2)) return 'This ground stays as it is.';
   if ((S.road[t] && !(tool === 'unramp' && S.ramp[t])) || (S.rail && S.rail[t] && tool !== 'unramp') || (S.pipe && S.pipe[t])) return 'A road, track or pipe runs here.';
@@ -17275,7 +17264,7 @@ function tideSlow(u) {
 function tideTileOk(t) {
   const i = t % S.W, j = (t / S.W) | 0;
   if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.ramp[t] || S.res[t] || (S.tidal && S.tidal[t]) || (S.ewK && S.ewK[t])) return false;
-  if (orbTile(t) || postAt(t) || uplinkAt(t) || runwayAt(t) || calmAt(i + 0.5, j + 0.5)) return false;
+  if (orbTile(t) || postAt(t) || uplinkAt(t) || runwayAt(t) || padAt(i + 0.5, j + 0.5)) return false;
   return atmosAt(i + 0.5, j + 0.5) < 2; // (an Atmosphere Engine's circle from Rain keeps it out)
 }
 
@@ -17597,7 +17586,7 @@ function cavesRingfall(rng, t0, dur) {
  * course for ground are planned (the rest burn up in the void: drawn only, see drawEvent). The usual number of strikes on
  * each colony's share (fairShare: here always the half turn), half of them near player 0's Command Base, each one with its
  * twin. A strike lands only where ringfallSpaceOk holds for both: on solid ground clear of the edge, off the drawbridges and
- * their control boxes, off a Trade Post's ground, so what it leaves can be reached and mined.
+ * their control boxes, off a Trade Post's pad, so what it leaves can be reached and mined.
  */
 function spaceRingfall(rng, t0, dur) {
   const W = S.W, H = S.H, alone = S.mode === 'colony', { mine, copies } = fairShare();
@@ -17618,10 +17607,10 @@ function spaceRingfall(rng, t0, dur) {
 /**
  * Can a piece of the Ring come down on tile (i, j) in open space (spaceRingfall)? Ground with ground all round it (no
  * sliver at the edge of a rock or deck), not on a drawbridge's strip nor beside one (its crater would reach the strip), not
- * on a control box nor beside one, and not on a Trade Post's ground.
+ * on a control box nor beside one, and not on a Trade Post's pad.
  */
 function ringfallSpaceOk(i, j) {
-  if (!inMap(i, j) || S.terrain[tIdx(i, j)] !== T_GROUND || calmAt(i + 0.5, j + 0.5)) return false;
+  if (!inMap(i, j) || S.terrain[tIdx(i, j)] !== T_GROUND || padAt(i + 0.5, j + 0.5)) return false;
   for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
     const a = i + di, b = j + dj;
     if (!inMap(a, b)) return false;
@@ -17674,9 +17663,9 @@ function meteorImpact(E, h) {
   let placed = S.caves ? 99 : 0; // (Hollowgate: a strike on the surface leaves its crater but no Ore or Crystal there)
   for (const [, i0, j0] of spots) {
     if (placed >= (r === R_URANIUM ? 1 : S.hollow ? HOLLOW.ringfall.tiles : S.orb ? ORBITAL.ringfall : 3) || !inMap(i0, j0)) continue;
-    // (None on a Trade Post's ground, where nothing could mine it: that piece lies just off it instead. See calmSpill.)
+    // (None on a Trade Post's pad, where nothing could mine it: that piece lies just off it instead. See padSpill.)
     let t = tIdx(i0, j0);
-    if (calmAt(i0 + 0.5, j0 + 0.5)) { if (S.terrain[t] !== T_GROUND || (t = calmSpill(t)) < 0) continue; }
+    if (padAt(i0 + 0.5, j0 + 0.5)) { if (S.terrain[t] !== T_GROUND || (t = padSpill(t)) < 0) continue; }
     const i = t % S.W, j = (t / S.W) | 0;
     if (S.terrain[t] !== T_GROUND || S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.ramp[t] || S.fert[t] || orbTile(t) || orbBoxTile(t)) continue;
     if (wrecked.some(([, wi, wj]) => wi === i && wj === j)) continue;
@@ -17708,7 +17697,7 @@ function drizzleOk(t) {
   if (S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.ramp[t] || S.fert[t]) return false;
   for (const L of [S.rail, S.railPlan, S.pipe, S.pipePlan, S.lava, S.ford, S.tidal, S.fault]) if (L && L[t]) return false;
   const i = t % S.W, j = (t / S.W) | 0;
-  if (calmAt(i + 0.5, j + 0.5)) return false; // (a Trade Post's ground)
+  if (padAt(i + 0.5, j + 0.5)) return false; // (a Trade Post's pad)
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
@@ -18275,16 +18264,15 @@ function placeCaveNests() {
 }
 
 /**
- * The neutral Trade Posts (TRADE_POST), placed fairly: the first as near the middle of the colonies as it
- * can be (as far from each Command Base), each of the rest fair between the two nearest colonies and spread
- * out from the others; in Colony mode, about colonyDist tiles out. On open, level ground with room round it
- * to dock. Where every colony stands on one walkable area (a map meant to be walked), only on that area: no post
+ * The neutral Trade Post (TRADE_POST), one to a map, placed fairly: as near the middle of the colonies as it can be
+ * (as far from each Command Base); in Colony mode, about colonyDist tiles out. On open, level ground with room round
+ * it to dock. Where every colony stands on one walkable area (a map meant to be walked), only on that area: no post
  * in a pocket behind crags or lakes that only a bridge or a tunnel reaches (anywhere, the colonies' own land first,
- * only if the area has no room for one at all). In Teams they come in half-turn pairs. Long Haul 2v2 keeps its
- * shared central post and pairs the others.
- * One more post than colonies (two in Colony): where the map has no room for them all at the usual distances (most
- * Small maps), the next passes (TRADE_POST.relax) let them stand a little nearer the bases and each other, on
- * smaller ground, as fair as before.
+ * only if the area has no room for one at all). In Teams it is one both teams reach for the same effort. Where the
+ * map has no room for it at the usual distances (most Small maps), the next passes (TRADE_POST.relax) let it stand a
+ * little nearer the bases, on smaller ground, as fair as before; then the fairest spot there is. Only a map with no
+ * shared spot at all (home islands across open sea, a narrow valley in Teams) gets a set with its own symmetry.
+ * (The code below placed one post more than colonies until Dec 11 2026, and still can place several: `want`.)
  */
 function placePosts(seed) {
   S.posts = [];
@@ -18292,7 +18280,7 @@ function placePosts(seed) {
   const Ls = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
   if (!Ls.length) return;
   const grandCanyon = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0].grandCanyon;
-  const want = Ls.length === 1 ? TRADE_POST.colony : Ls.length + 1;
+  const want = Ls.length === 1 ? TRADE_POST.colony : 1; // (one to a map: the owner's call, Dec 11 2026)
   const homes = new Set(Ls.map((L) => S.zone[tIdx(L.x, L.y)]));
   // (Every colony walks to every other, over fords and, on Tidal flats, the flats at low tide: walkFrom. Its ground is `walked`.)
   const walked = walkFrom(Ls[0], true);
@@ -18304,7 +18292,7 @@ function placePosts(seed) {
   const twinOf = (c) => at.get(tIdx(S.W - 1 - c.i, S.H - 1 - c.j));
   // The sites at one level of the rules (lv: how far from every base, how far apart, how much open ground round it).
   // (A post's ground never takes the oil seep nearest a colony, within HOME_OIL.r: it would move off it, maybe out of reach.)
-  const homeOil = new Uint8Array(S.W * S.H), R = TRADE_POST.calm;
+  const homeOil = new Uint8Array(S.W * S.H), R = TRADE_POST.pad;
   for (const L of Ls) {
     let o = -1, od = HOME_OIL.r * HOME_OIL.r + 0.01;
     for (let j = Math.max(0, L.y - HOME_OIL.r); j <= Math.min(S.H - 1, L.y + HOME_OIL.r); j++) for (let i = Math.max(0, L.x - HOME_OIL.r); i <= Math.min(S.W - 1, L.x + HOME_OIL.r); i++) {
@@ -18439,7 +18427,7 @@ function placePosts(seed) {
         if (Math.abs(teamCost[0] - teamCost[1]) <= 1 && distance < effort) { best = c; effort = distance; }
         // A narrow valley might have room for a closer pair with no shared calm tiles.
         const twin = twinOf(c), nearest = Math.min(...teamCost);
-        if (twin && dist(c.i, c.j, twin.i, twin.j) > 2 * TRADE_POST.calm && nearest < pairEffort) {
+        if (twin && dist(c.i, c.j, twin.i, twin.j) > 2 * TRADE_POST.pad && nearest < pairEffort) {
           closePair = [c, twin]; pairEffort = nearest;
         }
       }
@@ -18448,7 +18436,7 @@ function placePosts(seed) {
     }
     // (Three or more colonies and fewer posts than colonies, with no room for a set on top: the set, then the posts that
     // were placed, as many as still fit apart from it.)
-    if (Ls.length > 2 && !teamPairs && S.posts.length < Ls.length) {
+    if (Ls.length > 2 && !teamPairs && !S.posts.length) {
       const old = S.posts;
       S.posts = [];
       gather(last);
@@ -18457,9 +18445,18 @@ function placePosts(seed) {
       if (S.posts.length <= old.length) S.posts = old;
     }
   };
+  // (Still none, for two colonies or more: the fairest spot at the last level's rules, however it leans.)
+  const fairest = () => {
+    if (S.posts.length || Ls.length < 2) return;
+    gather(last);
+    let best = null, bs = Infinity;
+    for (const c of cands) { const u = c.d[c.d.length - 1] - c.d[0] - c.home * 2 - c.h * 0.1; if (u < bs) { bs = u; best = c; } }
+    if (best) S.posts.push({ id: 1, x: best.i, y: best.j });
+  };
   run();
   fallbacks();
-  if (walkOnly && !S.posts.length) { walkOnly = false; run(); fallbacks(); } // (no room on the walked ground at all)
+  fairest();
+  if (walkOnly && !S.posts.length) { walkOnly = false; run(); fallbacks(); fairest(); } // (no room on the walked ground at all)
 }
 
 /* ------------------------------------------------------------------ Uplinks (a Victory) */
@@ -19001,10 +18998,10 @@ function nestShooterAt(x, y) {
 /** Shooter e as the Murmur can go for it (a robot inside a building: the building), or null if they can't. */
 function nestFoe(e) {
   if (!e || e.dead) return null;
-  if (BDEFS[e.type]) return e.owner >= 0 && !isWild(e.owner) && !calmB(e) ? e : null;
+  if (BDEFS[e.type]) return e.owner >= 0 && !isWild(e.owner) ? e : null;
   if (e.inside) return nestFoe(getE(e.inside));
   const bt = BOTS[e.type];
-  return bt && e.owner >= 0 && !bt.wild && !bt.air && !bt.sea && !aloft(e) && !calmAt(e.x, e.y) ? e : null;
+  return bt && e.owner >= 0 && !bt.wild && !bt.air && !bt.sea && !aloft(e) ? e : null;
 }
 function nestFoeXY(e) { return BDEFS[e.type] ? { x: e.x + 0.5, y: e.y + 0.5 } : { x: e.x, y: e.y }; }
 /** Nest b was hit, or one of its guards, by `src`: its alarm (see above), if src is out of the guards' reach and in the leash's. */
@@ -19116,7 +19113,6 @@ function wildPrey(x, y, r, zone, accept) {
 /** A creature bites (a bot) or batters (a building) whatever it's next to. */
 function critterBite(u, foe) {
   const bt = BOTS[u.type];
-  if (calmAt(foe.x + (foe.ent === 'b' ? 0.5 : 0), foe.y + (foe.ent === 'b' ? 0.5 : 0))) { u.fight = 0; u.ignoreFoe = foe.id; u.ignoreUntil = S.time + 10; u.cd = WILD.bite; return; } // (not on a Trade Post's ground)
   u.cd = WILD.bite;
   u.face = datan2(foe.y + (foe.ent === 'b' ? 0.5 : 0) - u.y, foe.x + (foe.ent === 'b' ? 0.5 : 0) - u.x);
   u.fought = 1;
@@ -19228,7 +19224,7 @@ function updateCritter(u, dt) {
   let atObjective;
   if (t.type === 'raid' && t.focus) {
     const b = getE(t.focus);
-    if (!b || b.dead || !foes(u.owner, b.owner) || calmB(b) || S.time > t.until) { murmurBack(u); return; }
+    if (!b || b.dead || !foes(u.owner, b.owner) || S.time > t.until) { murmurBack(u); return; }
     if (bt.smash) {
       if (b.armor <= 1 && b.built) { if (!murmurLoose(u, t)) murmurBack(u); return; } // (later on: on through the colony)
       if (dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 1.7) {
@@ -19249,7 +19245,7 @@ function updateCritter(u, dt) {
       return;
     }
     atObjective = (v) => v.owner === b.owner && !BOTS[v.type].air && !BOTS[v.type].sea &&
-      dist2(v.x, v.y, b.x + 0.5, b.y + 0.5) < 36 && !calmAt(v.x, v.y);
+      dist2(v.x, v.y, b.x + 0.5, b.y + 0.5) < 36;
   }
   // Something to bite: guards only near the nest, raiders anywhere near them.
   let foe = u.fight ? getE(u.fight) : null;
@@ -19632,7 +19628,7 @@ function murmurOpenExit(b) {
     if (S.tun[t] !== k) continue;
     const i = t % W, j = (t / W) | 0;
     if (S.terrain[t] !== T_GROUND || S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t]) || !reach[t] || !exitRoom(t)) continue;
-    if (dist2(i, j, b.x, b.y) < 7 || calmAt(i + 0.5, j + 0.5) || atmosGardenAt(i + 0.5, j + 0.5)) continue; // (not right on the nest's mound, nor in an Atmosphere Engine's Garden)
+    if (dist2(i, j, b.x, b.y) < 7 || padAt(i + 0.5, j + 0.5) || atmosGardenAt(i + 0.5, j + 0.5)) continue; // (not right on the nest's mound, nor in an Atmosphere Engine's Garden)
     if (sunderSealed(i, j)) continue; // (a Sundering Ray's Strike the Deep sealed it: SUNDER.sealNights nights)
     if (exits.some((e) => dist2(e.x, e.y, i, j) < 16) || shut.some((s) => dist2(s.x, s.y, i, j) < 9)) continue;
     let near = Infinity, base = Infinity;
@@ -19832,7 +19828,7 @@ function murmurExits(x, y, r) {
 }
 
 function murmurRallyOpen(x, y) {
-  return inMap(x, y) && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && !calmAt(x + 0.5, y + 0.5);
+  return inMap(x, y) && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)];
 }
 
 function murmurAtRally(u, x, y) {
@@ -19880,7 +19876,7 @@ function murmurRally(p, n, round, tgt, origins, minimum = 1, avoid = -1) {
 
 /** A service the Murmur can interrupt. A dry charger or an idle, unfuelled generator has little to cut. */
 function murmurCutPower(b) {
-  if (!b || b.dead || !b.built || b.cut || b.paused || murmurCutOn(b) || calmB(b)) return false;
+  if (!b || b.dead || !b.built || b.cut || b.paused || murmurCutOn(b)) return false;
   const def = BDEFS[b.type];
   if (def.charger) return !chargerDry(b);
   if (def.burner) return def.burner.heat ? thermalHot(b) : !!((b.energy || 0) > 0 || b.stock.fuel > 0);
@@ -19921,7 +19917,7 @@ function murmurCuts(p, tgt, rally, mine) {
   for (let y = tgt.y - 6; y <= tgt.y + 6; y++) for (let x = tgt.x - 6; x <= tgt.x + 6; x++) {
     if (!inMap(x, y) || (x + 2 * y) % 3 !== 0) continue;
     const t = tIdx(x, y);
-    if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || wayOwner(t) !== p || murmurGunAt(x + 0.5, y + 0.5, 1) || calmAt(x + 0.5, y + 0.5)) continue;
+    if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || wayOwner(t) !== p || murmurGunAt(x + 0.5, y + 0.5, 1)) continue;
     lamps.push({ c: [2, t, x, y], distance: dist2(x, y, rally.x, rally.y) });
   }
   return lamps.sort((a, b) => a.distance - b.distance || a.c[1] - b.c[1]).slice(0, 8)
@@ -19943,7 +19939,7 @@ function murmurPlan(p, n, round, exits) {
   const targets = [];
   for (const e of mine) {
     const def = BDEFS[e.type];
-    if (!e.built || def.barrier || def.viaduct || def.wild || e.type === 'lander' || calmB(e)) continue;
+    if (!e.built || def.barrier || def.viaduct || def.wild || e.type === 'lander') continue;
     const nb = nearNest(e.x, e.y), nd = dist(nb.x, nb.y, e.x, e.y);
     if (nd > MURMUR.reach + 6 + (atmosLure(e) ? ATMOS.lure : 0) || murmurZoneBy(e) !== murmurZoneBy(nb)) continue;
     let crowd = 0;
@@ -19977,7 +19973,7 @@ function murmurPlan(p, n, round, exits) {
   if (n >= K.feintFrom && army >= K.feintArmy) {
     let fs = -Infinity;
     for (const e of mine) {
-      if (!e.built || e === tgt || BDEFS[e.type].barrier || BDEFS[e.type].viaduct || e.type === 'lander' || calmB(e)) continue;
+      if (!e.built || e === tgt || BDEFS[e.type].barrier || BDEFS[e.type].viaduct || e.type === 'lander') continue;
       const d = dist(e.x, e.y, tgt.x, tgt.y);
       if (d < K.feintFar || murmurZoneBy(e) !== zone) continue;
       const gar = mine.some((o) => o.garrison && o.garrison.length && dist2(o.x, o.y, e.x, e.y) < 81) ? 3 : 0;
@@ -20049,7 +20045,7 @@ function murmurCraftWave(n, C, wave) {
     const old = M.plans.find((pl) => pl.p === P.id && pl.n === n && pl.round === wave);
     if (old) {
       const target = getE(old.tb), rally = { x: old.rx, y: old.ry };
-      if (target && !target.dead && target.owner === P.id && !calmB(target) && murmurRallyOpen(rally.x, rally.y) &&
+      if (target && !target.dead && target.owner === P.id && murmurRallyOpen(rally.x, rally.y) &&
           murmurRoute(rally, target.x, target.y, 30) && murmurExits(rally.x, rally.y, K.join).some((e) => murmurRoute(e, rally.x, rally.y))) {
         old.cut = murmurCuts(P.id, target, rally, S.buildings.filter((e) => !e.dead && e.owner === P.id));
         continue;
@@ -20120,7 +20116,7 @@ function murmurCraftWave(n, C, wave) {
     const defenders = murmurDefenders(pl);
     const guards = defenders.filter((u) => dist2(u.x, u.y, pl.fx + 0.5, pl.fy + 0.5) >= 100);
     if (!guards.length) continue;
-    const fb = getE(pl.fb), ex = fb && !fb.dead && fb.owner === pl.p && !calmB(fb)
+    const fb = getE(pl.fb), ex = fb && !fb.dead && fb.owner === pl.p
       ? murmurExits(pl.fx, pl.fy, 40).find((e) => murmurRoute(e, pl.fx, pl.fy, 55)) : null;
     if (!ex || up + K.feintN > room) continue;
     const nest = getE(ex.nest);
@@ -20222,7 +20218,7 @@ function murmurLaunch(pl, main, drawn) {
 
 function murmurCutReady(pl, c) {
   if (!c || c[4]) return false;
-  if (c[0] !== 1) return !!S.road[c[1]] && !S.bAt[c[1]] && wayOwner(c[1]) === pl.p && !calmAt(c[2] + 0.5, c[3] + 0.5);
+  if (c[0] !== 1) return !!S.road[c[1]] && !S.bAt[c[1]] && wayOwner(c[1]) === pl.p;
   const b = getE(c[1]);
   return b?.owner === pl.p && murmurCutPower(b);
 }
@@ -20359,7 +20355,7 @@ function murmurPlansTick() {
       const minimum = Math.ceil(main.length * 2 / 3);
       if (arrived.length && !pl.first) pl.first = S.time;
       const expired = S.time - pl.at >= K.waitMax;
-      const b = getE(pl.tb), target = b && !b.dead && b.owner === pl.p && !calmB(b) ? b : null;
+      const b = getE(pl.tb), target = b && !b.dead && b.owner === pl.p ? b : null;
       if (!target || !murmurRallyOpen(pl.rx, pl.ry) || (expired && arrived.length < minimum)) {
         murmurRegroup(pl, main, target, minimum);
         continue;
@@ -20671,7 +20667,7 @@ function murmurWaves(n, C) { return C.waves + (murmurBold() && n >= MURMUR.bold.
 
 /** An armed robot of a colony, out where one of them can get at it. */
 function murmurArmedFoe(v, u) {
-  return !v.dead && !v.inside && !isWildBot(v) && v.owner >= 0 && foes(v.owner, u.owner) && !aloft(v) && isArmy(v) && botArmed(v) && !calmAt(v.x, v.y);
+  return !v.dead && !v.inside && !isWildBot(v) && v.owner >= 0 && foes(v.owner, u.owner) && !aloft(v) && isArmy(v) && botArmed(v);
 }
 
 /**
@@ -20693,7 +20689,7 @@ function murmurThreat(u, t, dt) {
   // Fighting one: on at it while it's alive, out in the open and in reach.
   if (t.thr) {
     const v = getE(t.thr);
-    if (v && v.ent === 'u' && !v.dead && !v.inside && !aloft(v) && !calmAt(v.x, v.y) && S.time < t.thrT && dist2(u.x, u.y, v.x, v.y) <= sq(B.threatR + 2)) {
+    if (v && v.ent === 'u' && !v.dead && !v.inside && !aloft(v) && S.time < t.thrT && dist2(u.x, u.y, v.x, v.y) <= sq(B.threatR + 2)) {
       if (dist(u.x, u.y, v.x, v.y) > 0.75) {
         if (!moveDirect(u, v.x, v.y, dt) && travel(u, Math.floor(v.x), Math.floor(v.y), dt) === null) { t.thr = 0; u.fight = 0; u.ignoreFoe = v.id; u.ignoreUntil = S.time + 5; u.path = null; }
       } else { u.path = null; if (u.cd <= 0) critterBite(u, v); }
@@ -20717,7 +20713,7 @@ function murmurThreat(u, t, dt) {
   if (!v && u.hitT !== undefined && S.time - u.hitT < B.hitFor && Number.isFinite(u.hitX)) {
     let hd = 1.5 * 1.5;
     for (const w of S.bots) {
-      if (w.dead || w.inside || isWildBot(w) || w.owner < 0 || !foes(w.owner, u.owner) || aloft(w) || calmAt(w.x, w.y)) continue;
+      if (w.dead || w.inside || isWildBot(w) || w.owner < 0 || !foes(w.owner, u.owner) || aloft(w)) continue;
       const d = dist2(w.x, w.y, u.hitX, u.hitY);
       if (d < hd && dist2(w.x, w.y, u.x, u.y) <= sq(B.threatR + 3) && S.zone[tIdx(Math.floor(w.x), Math.floor(w.y))] === zone) { hd = d; v = w; }
     }
@@ -20762,7 +20758,7 @@ function murmurWeak(p, n, want) {
   const mine = S.buildings.filter((b) => !b.dead && b.owner === p), list = [];
   for (const e of mine) {
     const def = BDEFS[e.type];
-    if (def.barrier || def.viaduct || def.wild || e.type === 'lander' || calmB(e) || taken.has(e.id) || murmurGunAt(e.x + 0.5, e.y + 0.5, 1)) continue;
+    if (def.barrier || def.viaduct || def.wild || e.type === 'lander' || taken.has(e.id) || murmurGunAt(e.x + 0.5, e.y + 0.5, 1)) continue;
     if (armed.some((u) => dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) < 36)) continue;
     let crowd = 0;
     for (const o of mine) if (o !== e && dist2(o.x, o.y, e.x, e.y) < 36) crowd++;
@@ -20829,7 +20825,7 @@ function murmurHunt(n) {
  */
 function murmurHuntStep(u, t, dt) {
   const b = getE(t.focus);
-  if (!b || b.dead || !foes(u.owner, b.owner) || calmB(b) || S.time > t.until) { murmurBack(u); return; }
+  if (!b || b.dead || !foes(u.owner, b.owner) || S.time > t.until) { murmurBack(u); return; }
   const cut = !BOTS[u.type].smash && murmurCutPower(b), site = !b.built;
   const onward = () => { t.role = 'main'; t.arrived = false; t.work = 0; u.path = null; };
   if (!cut && !site) { onward(); return; }
@@ -20856,7 +20852,7 @@ function murmurHorde(n) {
     if (S.time < pl.hordeAt) continue;
     pl.hordeAt = S.time + B.hordeEvery;
     const tb = getE(pl.tb);
-    if (NIGHT_TO - dayClock(S.time) < 30 || !tb || tb.dead || tb.owner !== pl.p || calmB(tb)) continue;
+    if (NIGHT_TO - dayClock(S.time) < 30 || !tb || tb.dead || tb.owner !== pl.p) continue;
     if (up < 0) up = S.bots.filter((u) => !u.dead && u.task && u.task.night).length;
     const k = Math.min(Math.round(B.hordeN * murmurPressure(pl.p, n)), room - up);
     if (k <= 0) continue;
@@ -20880,7 +20876,7 @@ function murmurQuarry(u, r) {
   for (const v of S.bots) {
     if (v.dead || v.inside || isWildBot(v) || v.owner < 0 || !foes(v.owner, u.owner) || aloft(v) || BOTS[v.type].air || BOTS[v.type].sea || (isArmy(v) && botArmed(v))) continue;
     const d = dist2(v.x, v.y, u.x, u.y);
-    if (d >= bd || calmAt(v.x, v.y) || S.zone[tIdx(Math.floor(v.x), Math.floor(v.y))] !== zone || murmurGunAt(v.x, v.y, 1)) continue;
+    if (d >= bd || S.zone[tIdx(Math.floor(v.x), Math.floor(v.y))] !== zone || murmurGunAt(v.x, v.y, 1)) continue;
     bd = d; best = { x: Math.floor(v.x), y: Math.floor(v.y), owner: v.owner };
   }
   return best;
@@ -20963,8 +20959,8 @@ function botBodyR(u) { return u && BOTS[u.type] && BOTS[u.type].behemoth ? HARRO
 function harrowSpares(b) { const d = BDEFS[b.type]; return b.type === 'lander' || !!d.keep || !!d.mega || !!d.city; }
 /** The least armor it leaves building b with (0: none, it's wrecked). */
 function harrowFloor(b) { if (S.horde && b.type === 'lander') return HORDE.fall; return harrowSpares(b) ? Math.max(1, Math.round(BDEFS[b.type].armor * HARROW.floor)) : 0; }
-/** Is building b a colony's, for the Harrow to go for (not the Murmur's, not on a Trade Post's ground)? */
-function harrowFoe(b) { return !!b && !b.dead && b.owner >= 0 && !isWild(b.owner) && !BDEFS[b.type].wild && S.players[b.owner] && !calmB(b); }
+/** Is building b a colony's, for the Harrow to go for (not the Murmur's)? */
+function harrowFoe(b) { return !!b && !b.dead && b.owner >= 0 && !isWild(b.owner) && !BDEFS[b.type].wild && S.players[b.owner]; }
 /** The Murmur's state for the Harrow (S.mur.hw and its lists), made if missing. */
 function harrowState() {
   const M = S.mur || (S.mur = {});
@@ -21051,7 +21047,7 @@ function spawnHarrow(x, y, p, o = {}) {
 /** Colony robots out in the open within r tiles of (x, y) (not aboard anything, not flying). */
 function harrowBotsNear(x, y, r) {
   const out = [];
-  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && !BOTS[v.type].air && !aloft(v) && dist2(v.x, v.y, x, y) <= r * r && !calmAt(v.x, v.y)) out.push(v);
+  for (const v of S.bots) if (!v.dead && !v.inside && v.owner >= 0 && !isWild(v.owner) && !BOTS[v.type].air && !aloft(v) && dist2(v.x, v.y, x, y) <= r * r) out.push(v);
   return out;
 }
 /** Colony buildings with their middle within r tiles (plus half their size) of (x, y). */
@@ -21400,7 +21396,7 @@ function murmurPrey(x, y, r) {
   let best = null, bs = -Infinity;
   const r2 = r * r, wo = wildOwner(), smart = murmurSmart(); // (Active: out of the guns' reach, and not where they were killed)
   for (const e of S.buildings) {
-    if (e.dead || e.owner < 0 || e.owner === wo || calmB(e)) continue;
+    if (e.dead || e.owner < 0 || e.owner === wo) continue;
     // (A Harvester cutting Bloom veins draws them most, from VEIN.reach further out: veinLure.)
     const d2 = dist2(e.x + 0.5, e.y + 0.5, x, y), lure = veinLure(e), ae = atmosLure(e);
     if (d2 > (ae ? sq(r + ATMOS.lure) : lure ? sq(r + VEIN.reach) : r2)) continue;
@@ -21811,12 +21807,42 @@ function launchFromYard(b, kind) {
 
 /* ------------------------------------------------------------------ bulk trade (the Trade Terminal) */
 
-/** Player p's dealings with the Trade Posts (see TERMINAL): how much each good it sells fetches for now (`sat`), and the runs made in all (`sold`). */
+/** Player p's dealings with the Trade Post (see TERMINAL): the runs made in all (`sold`). */
 function tradeState(p) {
   const P = S.players[p];
-  if (!P.trade) P.trade = { sat: {}, sold: 0 };
-  if (!P.trade.sat) P.trade.sat = {};
+  if (!P.trade) P.trade = { sold: 0 };
   return P.trade;
+}
+
+/**
+ * The market board, one for every colony (S.market, see TERMINAL): `sat` what each good fetches against its base price
+ * (1 when not in it), `dem` what each costs against its base (1 when not in it), `log` the last runs made, oldest first
+ * ({ t, p, give, n, get, pay }).
+ */
+function market() {
+  if (!S.market) S.market = { sat: {}, dem: {}, log: [] };
+  return S.market;
+}
+
+/** A second of the board coming back: TERMINAL.recover of the way to its base for each good sold or bought lately. */
+function marketRecover() {
+  const M = S.market, k = 1 - TERMINAL.recover;
+  for (const g in M.sat) { M.sat[g] = 1 - (1 - M.sat[g]) * k; if (M.sat[g] > 0.999) delete M.sat[g]; }
+  for (const g in M.dem) { M.dem[g] = 1 + (M.dem[g] - 1) * k; if (M.dem[g] < 1.001) delete M.dem[g]; }
+}
+
+/**
+ * A save from before the shared board (Dec 11 2026): each colony's own eased prices (P.trade.sat) go onto the one
+ * board, the lowest of them for each good.
+ */
+function marketFromColonies() {
+  for (const P of S.players) {
+    const T = P && P.trade;
+    if (!T || !T.sat) continue;
+    const M = market();
+    for (const g in T.sat) if (TRADE_VALUE[g] && Number.isFinite(T.sat[g])) M.sat[g] = Math.min(M.sat[g] ?? 1, clamp(T.sat[g], TERMINAL.satMin, 1));
+    delete T.sat; delete T.satTick;
+  }
 }
 
 /** The goods the rival AI weighs (TRADE_SHORT) that player p is closest to running out of, most urgent first (in stock and in the ground on its land, against TRADE_LEFT). */
@@ -21848,10 +21874,14 @@ function tradeSends() { return TRADE_BOARD.filter((g) => !isLiquid(g) && (g !== 
 /** The goods a route can bring back (Ammo only when war is on). */
 function tradeGets() { return TRADE_BOARD.filter((g) => g !== 'ammo' || warOn()); }
 
-/** What one of good g sells for at player p's Terminals today, in the ledger's measure (its worth: TRADE_VALUE), eased by what p sold of it lately. */
-function sellPrice(p, g) { return TRADE_VALUE[g] * TERMINAL.sell[tradeRaw(g) ? 'raw' : 'made'] * (p >= 0 ? tradeState(p).sat[g] ?? 1 : 1); }
-/** What one of good g costs at a Terminal, in the same measure (Fuel at its markup). */
-function buyPrice(g) { return TRADE_VALUE[g] * TERMINAL.buy[tradeRaw(g) ? 'raw' : 'made'] * (g === 'fuel' ? TERMINAL.fuelMarkup : 1); }
+/** What one of good g sells for on a quiet board, in the ledger's measure (its worth: TRADE_VALUE). */
+function sellBase(g) { return TRADE_VALUE[g] * TERMINAL.sell[tradeRaw(g) ? 'raw' : 'made']; }
+/** What one of good g costs on a quiet board, in the same measure (Fuel at its markup). */
+function buyBase(g) { return TRADE_VALUE[g] * TERMINAL.buy[tradeRaw(g) ? 'raw' : 'made'] * (g === 'fuel' ? TERMINAL.fuelMarkup : 1); }
+/** What one of good g sells for today, on the board every colony shares: eased by what anyone sold of it lately. */
+function sellPrice(g) { return sellBase(g) * ((S.market && S.market.sat[g]) ?? 1); }
+/** What one of good g costs today: raised a little by what anyone bought of it lately. */
+function buyPrice(g) { return buyBase(g) * ((S.market && S.market.dem[g]) ?? 1); }
 
 /**
  * Why a route sending `give` and bringing back `get` can't run ('' if it can): not a raw good for a raw good, nor a
@@ -21876,16 +21906,16 @@ function terminalBonus(b) {
   return 1 + clamp((d - TERMINAL.minDist) * TERMINAL.perTile, 0, TERMINAL.maxBonus);
 }
 
-/** A run's size on route r: TERMINAL.lot of the good sent, or fewer of a rich good so what it brings back (at full price, far out) stays within carryBack. */
+/** A run's size on route r: TERMINAL.lot of the good sent, or fewer of a rich good so what it brings back (on a quiet board, far out) stays within carryBack. */
 function routeLot(r) {
-  const per = (sellPrice(-1, r.give) * (1 + TERMINAL.maxBonus)) / buyPrice(r.get);
+  const per = (sellBase(r.give) * (1 + TERMINAL.maxBonus)) / buyBase(r.get);
   return clamp(Math.floor(TERMINAL.carryBack / per), 1, TERMINAL.lot);
 }
 
 /** One run of route r for player p at Terminal b (or none: no distance bonus) at today's prices: { lot, pay }, pay a fraction (see terminalRun). */
 function tradeRun(p, r, b) {
   const lot = routeLot(r);
-  return { lot, pay: (lot * sellPrice(p, r.give) * (b ? terminalBonus(b) : 1)) / buyPrice(r.get) };
+  return { lot, pay: (lot * sellPrice(r.give) * (b ? terminalBonus(b) : 1)) / buyPrice(r.get) };
 }
 
 /**
@@ -21912,7 +21942,7 @@ function terminalLead(b) { return clamp(b.lead ?? TERMINAL.lead, 20, TERMINAL.ev
 /** Terminal b asks for its route's run (a supply order) once its window is a trip away, and nothing else. */
 function syncTerminalOrders(b) {
   const r = b.route;
-  b.keep = r && S.time >= terminalWindow(b) - terminalLead(b) ? { [r.give]: routeLot(r) } : {};
+  b.keep = r && S.time >= terminalWindow(b) - terminalLead(b) && terminalOpen(b) ? { [r.give]: routeLot(r) } : {};
 }
 
 /** What Terminal b has of g to send home: everything but its route's run (and what's already promised to a train). */
@@ -21922,10 +21952,10 @@ function terminalSpare(b, g) {
   return Math.max(0, have - lot);
 }
 
-/** Is Terminal b's run in, and the ledger's window open? */
+/** Is Terminal b's run in, the ledger's window open, and its post held by its colony (terminalOpen)? */
 function terminalReady(b) {
   const r = b.route;
-  return !!r && S.time >= terminalWindow(b) && (b.stock[r.give] || 0) - (b.res[r.give] || 0) >= routeLot(r);
+  return !!r && terminalOpen(b) && S.time >= terminalWindow(b) && (b.stock[r.give] || 0) - (b.res[r.give] || 0) >= routeLot(r);
 }
 
 /**
@@ -21934,13 +21964,17 @@ function terminalReady(b) {
  * convoy waiting at the dock (u, or one docked there) takes what was bought home.
  */
 function terminalRun(b, u) {
-  const p = b.owner, r = b.route, T = tradeState(p), run = tradeRun(p, r, b);
+  const p = b.owner, r = b.route, T = tradeState(p), run = tradeRun(p, r, b), M = market();
   const x = run.pay + (b.tfrac || 0), pay = Math.floor(x + 1e-9);
   b.tfrac = Math.max(0, x - pay);
   bump(b.stock, r.give, -run.lot);
   usedGood(p, r.give, run.lot);
   if (pay > 0) { bump(b.stock, r.get, pay); madeGood(p, r.get, pay); }
-  T.sat[r.give] = Math.max(TERMINAL.satMin, (T.sat[r.give] ?? 1) - TERMINAL.sat);
+  // (On the one board: what it sold fetches less for everyone, what it bought costs a little more.)
+  M.sat[r.give] = Math.max(TERMINAL.satMin, (M.sat[r.give] ?? 1) - TERMINAL.sat);
+  if (pay > 0) M.dem[r.get] = Math.min(TERMINAL.buyMax, (M.dem[r.get] ?? 1) + TERMINAL.buyUp);
+  M.log.push({ t: Math.round(S.time), p, give: r.give, n: run.lot, get: r.get, pay });
+  if (M.log.length > TERMINAL.log) M.log.shift();
   T.sold++;
   b.runs = (b.runs || 0) + 1;
   b.last = { give: r.give, n: run.lot, get: r.get, pay, t: S.time };
@@ -21990,7 +22024,7 @@ function convoyHome(u, b) {
 /**
  * Convoy u has just unloaded at Terminal b. If the run is in and the ledger's window is open the run is made now and
  * the convoy takes what it bought home; if it's early it waits at the dock for the window (enterBuilding: out of
- * sight, and nothing shoots on a Trade Post's ground anyway). True if it has something to do.
+ * sight). True if it has something to do.
  */
 function convoyAtDock(u, b) {
   if (!b.route || !(BOTS[u.type].train || BOTS[u.type].rail)) return false;
@@ -22014,28 +22048,86 @@ function doDock(u, t) {
   if (!b || b.dead || b.owner !== u.owner || !b.route || S.time > terminalWindow(b) + 10) { u.task = null; if (b && !b.dead && b.owner === u.owner && convoyHome(u, b)) return; delete u.trade; }
 }
 
-/** A second of a colony's prices (T: tradeState) coming back: TERMINAL.recover of the way to full for each good it sold. */
-function tradeRecover(T) {
-  for (const g in T.sat) { T.sat[g] = 1 - (1 - T.sat[g]) * (1 - TERMINAL.recover); if (T.sat[g] > 0.999) delete T.sat[g]; }
-}
-
-/** A Trade Terminal: eases its owner's prices back, asks for its route's run a trip ahead of the ledger's window, and makes the run once it's in. */
+/** A Trade Terminal: asks for its route's run a trip ahead of the ledger's window, and makes the run once it's in, while its colony holds the post. */
 function updateTerminal(b, def, dt) {
   if (!b.built) return;
-  const p = b.owner, T = tradeState(p);
-  if (S.tick % 30 === b.id % 30) {
-    // Once a second for the colony, however many Terminals it has.
-    if (S.tick - (T.satTick ?? -30) >= 30) { T.satTick = S.tick; tradeRecover(T); }
-    syncTerminalOrders(b);
-  }
+  if (S.tick % 30 === b.id % 30) syncTerminalOrders(b);
   const r = b.route;
   if (!r) { b.status = 'No trade route: pick a good to send and one to bring back'; return; }
+  if (!terminalOpen(b)) { const post = nearPost(b.x, b.y), h = post ? postHolder(post) : -1; b.status = h >= 0 ? `The post is held by ${playerName(h, true)}: take it to trade` : 'No one holds the post: take it with armed warbots to trade'; return; }
   if (terminalReady(b)) { terminalRun(b); return; }
   const lot = routeLot(r), here = Math.floor((b.stock[r.give] || 0) - (b.res[r.give] || 0)), inc = b.inc[r.give] || 0, wait = terminalWindow(b) - S.time;
   b.status = here >= lot ? `Run in: the ledger takes it in ${fmtSecs(wait)}`
     : inc > 0 ? `Convoy on its way with ${inc} ${goodN(r.give, inc)}` + (wait > 0 ? `; next run in ${fmtSecs(wait)}` : '')
     : wait > terminalLead(b) ? `Next run in ${fmtSecs(wait)} (${lot} ${goodN(r.give, lot)} for ${GOOD[r.get].name})`
     : `Waiting for a convoy: ${lot} ${goodN(r.give, lot)} in one store a Road Train reaches (or a station on its track)`;
+}
+
+/* ------------------------------------------------------------------ the Trade Post: held, taken */
+
+/** The colony holding Trade Post `post` (-1: no one, or one that's out of the game). */
+function postHolder(post) {
+  const h = post ? post.hold ?? -1 : -1;
+  return h >= 0 && S.players[h] && !S.players[h].out ? h : -1;
+}
+
+/** May colony p trade at Trade Post `post`? With no war on, anyone; else its holder and the holder's allies. */
+function postTrades(p, post) {
+  if (!post) return false;
+  if (!warOn()) return true;
+  const h = postHolder(post);
+  return h >= 0 && (h === p || allies(h, p));
+}
+
+/** Does Terminal b's colony trade at the post it's docked at? */
+function terminalOpen(b) { return postTrades(b.owner, nearPost(b.x, b.y)); }
+
+/**
+ * Which side's armed robots stand where near(u) says (as for seizing a megastructure or taking a Trade Post): its colony,
+ * -1 if none, -2 if foes' stand there both (contested).
+ */
+function seizeSide(near) {
+  let by = -1;
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || !near(u)) continue;
+    if (by < 0) by = u.owner; else if (by !== u.owner && foes(by, u.owner)) return -2;
+  }
+  return by;
+}
+
+/** Is robot u within reach of Trade Post `post` to take it (MEGA.reach tiles of its pad)? */
+function postReach(post, u) { const R = TRADE_POST.pad + 0.5 + MEGA.reach; return dist2(u.x, u.y, post.x + 0.5, post.y + 0.5) <= R * R; }
+
+/**
+ * Trade Post `post`'s clock, as a knocked-out megastructure's (megaSeize): armed robots of a side that doesn't hold it,
+ * within reach and with no foe's armed robots there, fill it; a foe's there too stops it; none (or only the holder's)
+ * runs it back. Full, the post is theirs (postTaken).
+ */
+function postSeize(post, dt) {
+  const by = seizeSide((u) => postReach(post, u));
+  if (by === -2) return; // (contested: the clock stops)
+  const h = postHolder(post);
+  if (by < 0 || by === h || (h >= 0 && !foes(by, h))) { post.cap = Math.max(0, (post.cap || 0) - dt * MEGA.decay); if (!post.cap) post.by = -1; return; }
+  if (!(post.by >= 0) || foes(post.by, by)) {
+    // (a new side at it: the clock is theirs, from nothing; the holder hears of it)
+    post.by = by; post.cap = 0;
+    if (h >= 0) { postMsg(h, `${playerName(by, true)}'s warbots are taking the Trade Post: drive them off within ${MEGA.cap} seconds or its trade is theirs!`, post.x, post.y, 'bad'); if (isMe(h)) sfx('alert'); }
+  }
+  post.cap = (post.cap || 0) + dt;
+  if (post.cap >= MEGA.cap) postTaken(post, by);
+}
+
+/** Trade Post `post` falls to colony `by`: only its Terminals there (and its allies') make runs now. */
+function postTaken(post, by) {
+  const old = postHolder(post);
+  post.hold = by; post.cap = 0; post.by = -1; post.t = Math.round(S.time);
+  const P = S.players[by];
+  if (P) P.stats.posts = (P.stats.posts || 0) + 1;
+  addFx('ring', post.x + 0.5, post.y + 0.5, { color: PLAYER_COLORS[by], r: 2.4 });
+  sfx('capture', post.x + 0.5, post.y + 0.5);
+  postMsg(by, 'Your warbots hold the Trade Post: your Trade Terminals there make their runs now. Hold it: an enemy takes it as you did.', post.x, post.y, 'good');
+  if (old >= 0) { postMsg(old, `${playerName(by, true)} took the Trade Post: your Terminals there stand idle until you take it back.`, post.x, post.y, 'lost'); if (isMe(old)) sfx('alert'); }
+  for (const b of S.buildings) if (!b.dead && BDEFS[b.type].terminal && nearPost(b.x, b.y) === post) syncTerminalOrders(b);
 }
 
 /** Seconds as "1:05" (or "40 s"). */
@@ -22073,13 +22165,13 @@ function convoyLost(u) {
   postMsg(u.owner, `Your trade convoy was destroyed${n ? `: its ${n} goods lie in crates on the road for whoever gets there first` : ''}.`, Math.floor(u.x), Math.floor(u.y), 'lost');
 }
 
-/** The nearest trade convoy of `owner`'s enemies out in the open within r tiles of (x, y) (not on a Trade Post's ground), or null. */
+/** The nearest trade convoy of `owner`'s enemies out in the open within r tiles of (x, y), or null. */
 function convoyNear(owner, x, y, r) {
   let best = null, bd = r * r;
   for (const v of S.bots) {
     if (v.dead || !v.trade || v.inside || !foes(v.owner, owner)) continue;
     const d = dist2(v.x, v.y, x, y);
-    if (d <= bd && !calmAt(v.x, v.y)) { bd = d; best = v; }
+    if (d <= bd) { bd = d; best = v; }
   }
   return best;
 }
@@ -22167,35 +22259,27 @@ function doEscort(u, t, dt) {
   if (travel(u, Math.floor(c.x), Math.floor(c.y), dt) === null) { u.task = null; goGarrison(u); }
 }
 
-/* ------------------------------------------------------------------ the Trade Posts' no-fire zone */
+/* ------------------------------------------------------------------ the Trade Post's pad */
 
-/** Is (x, y) on a Trade Post's ground (TRADE_POST.calm tiles round its pad), where nothing shoots? */
-function calmAt(x, y) {
+/** Is (x, y) on a Trade Post's pad (TRADE_POST.pad tiles round its centre), kept bare: nothing is built there, no deposit lies there? */
+function padAt(x, y) {
   if (!S.posts || !S.posts.length) return false;
-  const i = Math.floor(x), j = Math.floor(y), R = TRADE_POST.calm;
+  const i = Math.floor(x), j = Math.floor(y), R = TRADE_POST.pad;
   for (const p of S.posts) if (Math.abs(p.x - i) <= R && Math.abs(p.y - j) <= R) return true;
   return false;
 }
-/** Is building b on a Trade Post's ground? */
-function calmB(b) { return calmAt(b.x + 0.5, b.y + 0.5); }
-/**
- * Is building b out of the robots' reach, a finished one on a Trade Post's ground? A Trade Terminal's construction site
- * there is not: enemy robots can wreck it like any site, as they could a site anywhere else (the owner's call, Nov 2026:
- * warbots used to fire at one for ever). Bombs, shells and Missiles still spare everything there.
- */
-function calmShield(b) { return b.built && calmB(b); }
 
 /**
- * No deposits lie on a Trade Post's ground: only a Trade Terminal or a Ramp goes there (canPlace), so nothing could
- * ever mine them (the owner's call, Nov 2026). Can a deposit moved off it from tile `from` lie on tile t? Open, bare
- * ground off every post's ground, with nothing on it or planned for it (on the same land as `from`, with `sameZone`).
+ * No deposits lie on a Trade Post's pad: nothing is built there (canPlace), so nothing could ever mine them. Can a
+ * deposit moved off it from tile `from` lie on tile t? Open, bare ground off every post's pad, with nothing on it or
+ * planned for it (on the same land as `from`, with `sameZone`).
  */
-function calmSpillOk(t, from, sameZone) {
+function padSpillOk(t, from, sameZone) {
   if (!(t >= 0 && t < S.W * S.H) || S.terrain[t] !== T_GROUND) return false;
   if (S.res[t] || S.bAt[t] || S.road[t] || S.plan[t] || S.ramp[t] || S.fert[t]) return false;
   for (const L of [S.rail, S.railPlan, S.pipe, S.pipePlan, S.lava, S.ford, S.tidal, S.fault]) if (L && L[t]) return false;
   const i = t % S.W, j = (t / S.W) | 0;
-  if (calmAt(i + 0.5, j + 0.5)) return false;
+  if (padAt(i + 0.5, j + 0.5)) return false;
   if (S.walker && walkerYard(i, j)) return false; // (nor onto the Walking Factory's yard)
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles && w.tiles.includes(t))) return false;
@@ -22204,23 +22288,23 @@ function calmSpillOk(t, from, sameZone) {
 }
 
 /**
- * Where a deposit on a Trade Post's ground at tile `from` goes instead: the nearest open tile just off it (calmSpillOk,
- * and `fit` if given: see clearCalmGround), on the same land if there is one near, else anywhere near, else anywhere at all (a tie goes to the
+ * Where a deposit on a Trade Post's pad at tile `from` goes instead: the nearest open tile just off it (padSpillOk,
+ * and `fit` if given: see clearPadGround), on the same land if there is one near, else anywhere near, else anywhere at all (a tie goes to the
  * tile further out from the posts' ground); -1 if there's nowhere. With `toward` (a tile), the open tile nearest that
  * one instead (the rest of a field gathers round where its first deposit went). The same answer on every device.
  */
-function calmSpill(from, fit, toward) {
+function padSpill(from, fit, toward) {
   const at = toward >= 0 ? toward : from, fi = at % S.W, fj = (at / S.W) | 0;
   // (Out to 20 tiles, and then the whole map: a post can take up a whole islet.)
   for (const same of [true, false]) {
     const radii = [];
-    for (let R = TRADE_POST.calm + 2; R <= TRADE_POST.calm * 2 + 14; R += 4) radii.push(R);
+    for (let R = TRADE_POST.pad + 2; R <= TRADE_POST.pad * 2 + 14; R += 4) radii.push(R);
     if (!same) radii.push(Math.max(S.W, S.H));
     for (const R of radii) {
       let best = -1, bd = Infinity, bo = -1;
       for (let j = Math.max(0, fj - R); j <= Math.min(S.H - 1, fj + R); j++) for (let i = Math.max(0, fi - R); i <= Math.min(S.W - 1, fi + R); i++) {
         const t = j * S.W + i, d = dist2(i, j, fi, fj);
-        if (d > bd || !calmSpillOk(t, from, same) || (fit && !fit(t, same))) continue;
+        if (d > bd || !padSpillOk(t, from, same) || (fit && !fit(t, same))) continue;
         let out = Infinity;
         for (const p of S.posts) out = Math.min(out, Math.max(Math.abs(p.x - i), Math.abs(p.y - j)));
         if (d < bd || out > bo) { best = t; bd = d; bo = out; }
@@ -22243,8 +22327,8 @@ function moveDeposit(from, to) {
 }
 
 /**
- * Clear the Trade Posts' ground of deposits (see calmSpillOk): each moves, the same kind and amount, to the nearest open
- * tile just off it (calmSpill), the ones at the edge of the ground first; an Energy crop is a planting, and just goes.
+ * Clear the Trade Posts' pads of deposits (see padSpillOk): each moves, the same kind and amount, to the nearest open
+ * tile just off it (padSpill), the ones at the edge of the ground first; an Energy crop is a planting, and just goes.
  * At the start of a game (once the posts, the Uplinks and a mission's own setup are in) and as a save loads (one from
  * before this rule). No dice: every device does the same. Returns how many moved.
  * With `sym` (a new Versus game on a planet made from the seed: newGame) the map's own symmetry is kept (uplinkOrbit:
@@ -22252,9 +22336,9 @@ function moveDeposit(from, to) {
  * other colony's side move together, to a tile and its twins, whether or not the twins lie on a post's ground (most posts
  * have no twin post), so every colony's side stays the same tile for tile; a deposit on a line of symmetry stays on it.
  */
-function clearCalmGround(sym) {
+function clearPadGround(sym) {
   if (!S.posts || !S.posts.length) return 0;
-  const R = TRADE_POST.calm, orbit = (t) => (sym ? uplinkOrbit(t) : null) || [t];
+  const R = TRADE_POST.pad, orbit = (t) => (sym ? uplinkOrbit(t) : null) || [t];
   const src = [];
   S.posts.forEach((p, n) => {
     for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
@@ -22283,10 +22367,10 @@ function clearCalmGround(sym) {
       const D = orbit(d);
       if (D.length !== O.length) return false;
       for (let k = 0; k < O.length; k++) for (let m = 0; m < k; m++) if ((O[k] === O[m]) !== (D[k] === D[m])) return false;
-      return ks.every((k) => k === 0 || calmSpillOk(D[k], O[k], same));
+      return ks.every((k) => k === 0 || padSpillOk(D[k], O[k], same));
     };
-    let d = ks.length > 1 ? calmSpill(s, fit, to) : -1, D = d >= 0 ? orbit(d) : null;
-    if (d < 0) { d = calmSpill(s, null, to); D = [d]; ks.length = 1; } // (nowhere for them all: this one alone)
+    let d = ks.length > 1 ? padSpill(s, fit, to) : -1, D = d >= 0 ? orbit(d) : null;
+    if (d < 0) { d = padSpill(s, null, to); D = [d]; ks.length = 1; } // (nowhere for them all: this one alone)
     if (d < 0) continue;
     if (to < 0) anchor.set(key, d);
     for (const k of ks) { moveDeposit(O[k], D[k]); moved++; }
@@ -24230,7 +24314,7 @@ function assaultLetOut(T, v, t) {
   if (!tg || tg.dead || !foes(tg.owner, T.owner)) {
     tg = null; let bd = ASSAULT.aim * ASSAULT.aim;
     for (const b of S.buildings) {
-      if (b.dead || b.owner < 0 || !foes(b.owner, T.owner) || calmShield(b)) continue;
+      if (b.dead || b.owner < 0 || !foes(b.owner, T.owner)) continue;
       const d = dist2(b.x + 0.5, b.y + 0.5, T.x, T.y);
       if (d < bd || (d === bd && tg && b.id < tg.id)) { bd = d; tg = b; }
     }
@@ -25971,7 +26055,6 @@ function strikeBlocked(owner, u, t, deck) {
   if (u.mission) return 'That bomber already has a target.';
   if (!strikeTarget(u, t)) return 'Pick an enemy building, or an enemy vehicle or robot out in the open.';
   const [tx, ty] = strikeAim(t, deck);
-  if (calmAt(tx, ty)) return 'Not there: nothing is bombed on a Trade Post\'s ground.';
   if (caveAt(tx, ty)) return CAVE_ROOF;
   if (sortieFuel(u, base, tx, ty) > 99.5) return `Too far: a full tank takes the bomber ${planeReach(u)} tiles out and back.`;
   return '';
@@ -26042,7 +26125,6 @@ function napalmBlocked(owner, u, i, j) {
   if (u.mission) return 'That bomber already has a target.';
   if (!Number.isInteger(i) || !Number.isInteger(j) || !inMap(i, j)) return 'Outside the map.';
   if (S.terrain[tIdx(i, j)] !== T_GROUND) return 'Aim napalm at the ground, not water, rock or a chasm.';
-  if (calmAt(i + 0.5, j + 0.5)) return 'Not there: nothing is bombed on a Trade Post\'s ground.';
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   if (sortieFuel(u, base, i + 0.5, j + 0.5) > 99.5) return `Too far: a full tank takes the bomber ${planeReach(u)} tiles out and back.`;
   return '';
@@ -26253,7 +26335,6 @@ function bombImpact(m) {
 
 function bombHit(b, dmg, by) {
   const def = BDEFS[b.type];
-  if (calmB(b)) return; // nothing is bombed on a Trade Post's ground
   b.armor -= keepShield(b, dmg);
   b.lastHit = S.time;
   if (by >= 0) (S.players[b.owner].hitBy = S.players[b.owner].hitBy || {})[by] = S.time;
@@ -27071,7 +27152,7 @@ function magSpotWhy(owner, t, own) {
   if (S.res[t] && !b && S.resRes && S.resRes[t]) return 'a robot is working the resources where a pylon must go'; // (other resource nodes go: a pylon's foot clears them, see magClearSpot)
   if (typeof runwayAt === 'function' && runwayAt(t)) return 'an Airfield\'s runway is where a pylon must go';
   if (typeof postAt === 'function' && postAt(t)) return 'a Trade Post is where a pylon must go';
-  if (typeof calmAt === 'function' && calmAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return 'a Trade Post\'s ground is where a pylon must go';
+  if (padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return 'a Trade Post\'s ground is where a pylon must go';
   if (typeof uplinkAt === 'function' && uplinkAt(t)) return 'an Uplink is where a pylon must go';
   if (typeof scorched === 'function' && scorched(t)) return 'scorched ground is where a pylon must go';
   return '';
@@ -27149,7 +27230,7 @@ function magFarBlocked(owner, bi, bj) {
   if (S.road[t] || S.plan[t] || (S.rail && (S.rail[t] || (S.railPlan && S.railPlan[t])))) return 'A road or track runs at the far end: a Terminal stands beside the road, not on it.';
   if (S.tidal && S.tidal[t]) return 'Tidal flats at the far end: the sea covers it at high tide.';
   if ((typeof scorched === 'function' && scorched(t)) || (typeof runwayAt === 'function' && runwayAt(t)) || (typeof postAt === 'function' && postAt(t)) || (typeof uplinkAt === 'function' && uplinkAt(t))) return 'The far end is taken: scorched ground, a runway, a Trade Post or an Uplink.';
-  if (typeof calmAt === 'function' && calmAt(bi + 0.5, bj + 0.5)) return 'Not on a Trade Post\'s ground.';
+  if (padAt(bi + 0.5, bj + 0.5)) return 'Not on a Trade Post\'s ground.';
   if (S.wildlife) for (const e of S.buildings) if (!e.dead && isNestB(e) && Math.max(Math.abs(e.x - bi), Math.abs(e.y - bj)) <= WILD.clear) return 'Too close to a Murmur nest at the far end.';
   const nb = getE(S.bAt[t]);
   if (nb && nb.type === 'lander') return 'Too close to the Command Base.';
@@ -28122,7 +28203,7 @@ function aircraftNear(owner, x, y, range) {
   for (const u of S.bots) {
     if (u.dead || u.owner === owner || !BOTS[u.type].air || !u.flight || planeAlt(u) < 0.15) continue;
     const d = dist2(u.x, u.y, x, y);
-    if (d <= range * range && !calmAt(u.x, u.y)) out.push([d, u]); // (not over a Trade Post's ground)
+    if (d <= range * range) out.push([d, u]);
   }
   out.sort((a, c) => a[0] - c[0]);
   return out.map((o) => o[1]);
@@ -28139,7 +28220,7 @@ function updateMinigun(b, def, dt) {
   const g = def.minigun, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), r2 = range * range;
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
-  if (target && (target.dead || target.inside || target.under || dist2(target.x, target.y, cx, cy) > r2 || calmAt(target.x, target.y))) target = null;
+  if (target && (target.dead || target.inside || target.under || dist2(target.x, target.y, cx, cy) > r2)) target = null;
   if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true); }
   b.tgt = target ? target.id : 0;
   const ammo = (b.rounds || 0) + (b.stock.ammo || 0) * g.rounds;
@@ -28450,7 +28531,10 @@ function hashState() {
     num(g.hitT ?? -99);
     if (g.ord.k === 'raid') { const o = g.ord; int(o.rep ?? 1); str(o.tk || ''); int(o.tg || 0); int(o.n0 || 0); int(o.n || 0); int(o.hits || 0); str(o.why || ''); int(o.sx ?? -1); int(o.sy ?? -1); num(o.lookT || 0); }
   }
-  for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); obj(P.trade && P.trade.sat); num(P.roadCrew); }
+  for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); int((P.trade && P.trade.sold) || 0); num(P.roadCrew); }
+  // The market board everyone shares and who holds each Trade Post (its clock: see postSeize).
+  if (S.market) { int(-91); obj(S.market.sat); obj(S.market.dem); for (const e of S.market.log) { int(e.t); int(e.p); str(e.give); int(e.n); str(e.get); int(e.pay); } }
+  for (const post of S.posts || []) if (post.hold !== undefined || post.cap) { int(-92); int(post.id); int(post.hold ?? -1); num(post.cap || 0); int(post.by ?? -1); }
   for (const P of S.players) if (P.research) { int(-71); int(P.id); str(P.research.key); num(P.research.t); } // (research under way: startResearch, updateLab)
   for (const P of S.players) if (P.refit || P.refits) { int(-73); int(P.id); str(P.refit?.key); num(P.refit?.t); for (const k of REFIT_ORDER) int((P.refits && P.refits[k]) || 0); } // (the Refit Works: a refit under way and the tiers done)
   for (const P of S.players) if (P.labT) { int(-72); int(P.id); num(P.labT); str(P.labNeed?.k); num(P.labNeed?.t); } // (the rival's research: its next look, what it saves for: aiResearch)
@@ -29197,7 +29281,7 @@ function canNear(owner, x, y, range) {
   for (const m of S.cans || []) {
     if (!foes(m.owner, owner) || !canAirborne(m)) continue;
     const p = canPos(m), d = dist2(p.x, p.y, x, y);
-    if (d <= bd && !calmAt(p.x, p.y)) { bd = d; best = { x: p.x, y: p.y, face: datan2(p.vy, p.vx), vel: Math.sqrt(p.vx * p.vx + p.vy * p.vy), owner: m.owner, id: 0, can: m.id }; }
+    if (d <= bd) { bd = d; best = { x: p.x, y: p.y, face: datan2(p.vy, p.vx), vel: Math.sqrt(p.vx * p.vx + p.vy * p.vy), owner: m.owner, id: 0, can: m.id }; }
   }
   return best;
 }
@@ -29480,11 +29564,11 @@ function lanceBand(L, u) {
 
 /**
  * The buildings Lance b's line L would hit: `core` (wrecked) and `edge` (scorched: touching the edge and none of the
- * core), each in order out from the gun; Lance b, any on a Trade Post's ground and any under a foe's up Shield Dome left out.
+ * core), each in order out from the gun; Lance b and any under a foe's up Shield Dome left out.
  */
 function lanceTargets(b, L) {
   const T = lanceTiles(b, L), core = [], edge = [], inCore = new Set(), seen = new Set(), Ds = lanceDomes(b.owner);
-  const skip = (e) => { if (!e || e.dead || e === b || seen.has(e)) return true; seen.add(e); if (calmB(e)) return true; const c = bCentre(e); return Ds.length > 0 && lanceDomed(Ds, c.x, c.y); };
+  const skip = (e) => { if (!e || e.dead || e === b || seen.has(e)) return true; seen.add(e); const c = bCentre(e); return Ds.length > 0 && lanceDomed(Ds, c.x, c.y); };
   for (const t of T.core) { const e = getE(S.bAt[t]); if (skip(e)) continue; inCore.add(e); core.push(e); }
   for (const t of T.edge) { const e = getE(S.bAt[t]); if (skip(e)) continue; edge.push(e); }
   return { core, edge, tiles: T };
@@ -29528,7 +29612,7 @@ function lanceFire(b) {
       if (e.owner >= 0 && !isWild(e.owner)) hurt[e.owner]++;
     }
     for (const [n, u] of S.bots.entries()) {
-      if (u.dead || u.inside || aloft(u) || calmAt(u.x, u.y) || domed[n]) continue;
+      if (u.dead || u.inside || aloft(u) || domed[n]) continue;
       const band = lanceBand(L, u);
       if (!band) continue;
       if (band === 2) {
@@ -29809,12 +29893,8 @@ function megaDown(b, by) {
  * armed robots that close fill it; a foe's there too, it stops; no one, it runs back. Full, b is theirs (megaSeized).
  */
 function megaSeize(b, dt) {
-  let by = -1, two = false;
-  for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || footDist(b, u.x, u.y) > MEGA.reach) continue;
-    if (by < 0) by = u.owner; else if (by !== u.owner && foes(by, u.owner)) { two = true; break; }
-  }
-  if (two) return; // (contested: the clock stops)
+  const by = seizeSide((u) => footDist(b, u.x, u.y) <= MEGA.reach);
+  if (by === -2) return; // (contested: the clock stops)
   if (by < 0) { b.mCap = Math.max(0, (b.mCap || 0) - dt * MEGA.decay); if (!b.mCap) b.mBy = -1; return; }
   if (!(b.mBy >= 0) || foes(b.mBy, by)) {
     // (a new side at it: the clock is theirs, from nothing; its owner hears of it)
@@ -30203,7 +30283,7 @@ function liftCrush(f, k) {
   if (t < 0) return;
   const i = t % S.W, j = (t / S.W) | 0, by = f.by, hit = new Set(f.hit);
   const e = S.bAt[t] ? getE(S.bAt[t]) : null;
-  if (e && !e.dead && !hit.has(e.id) && !calmB(e)) {
+  if (e && !e.dead && !hit.has(e.id)) {
     hit.add(e.id); f.hit.push(e.id);
     const def = BDEFS[e.type];
     if (e.owner >= 0 && e.owner !== by) hitByNow(e.owner, by);
@@ -31069,7 +31149,7 @@ function sunderLand(w) {
   let roads = 0;
   if (!deep) {
     for (const e of S.buildings) {
-      if (e.dead || !e.built || BDEFS[e.type].wild || e.owner < 0 || calmB(e) || footDist(e, x, y) > r) continue;
+      if (e.dead || !e.built || BDEFS[e.type].wild || e.owner < 0 || footDist(e, x, y) > r) continue;
       const def = BDEFS[e.type], base = e.type === 'lander' || def.keep, take = def.armor * (base ? SUNDER.baseDmg : SUNDER.dmg);
       e.armor = Math.min(e.armor, Math.max(def.armor * SUNDER.floor, e.armor - take));
       e.crack = 1; e.lastHit = S.time;
@@ -31081,7 +31161,7 @@ function sunderLand(w) {
     for (let j = Math.floor(y) - R; j <= Math.floor(y) + R; j++) for (let i = Math.floor(x) - R; i <= Math.floor(x) + R; i++) {
       if (!inMap(i, j) || dist2(i + 0.5, j + 0.5, x, y) > r * r) continue;
       const t = tIdx(i, j);
-      if ((S.road[t] || (S.rail && S.rail[t])) && !S.crk[t] && !calmAt(i + 0.5, j + 0.5)) { S.crk[t] = 1; roads++; }
+      if ((S.road[t] || (S.rail && S.rail[t])) && !S.crk[t]) { S.crk[t] = 1; roads++; }
     }
     S.crkN = (S.crkN || 0) + roads;
     for (const u of S.bots) {
@@ -31353,7 +31433,7 @@ function deepExit(b, nest, n) {
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j), d = footDist(b, i + 0.5, j + 0.5);
     if (d < 2 || dist(i + 0.5, j + 0.5, c.x, c.y) > R) continue;
-    if (S.terrain[t] !== T_GROUND || S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t]) || !reach[t] || !exitRoom(t) || calmAt(i + 0.5, j + 0.5) || atmosGardenAt(i + 0.5, j + 0.5)) continue;
+    if (S.terrain[t] !== T_GROUND || S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || S.plan[t] || (S.rail && S.rail[t]) || (S.pipe && S.pipe[t]) || !reach[t] || !exitRoom(t) || padAt(i + 0.5, j + 0.5) || atmosGardenAt(i + 0.5, j + 0.5)) continue;
     if (exits.some((e) => dist2(e.x, e.y, i, j) < 16)) continue;
     const s = -Math.abs(d - 5) + hash2(t, b.id, n) * 1.5;
     if (s > bs) { bs = s; best = t; }
@@ -32086,7 +32166,7 @@ function townTick(dt) {
       if (u.dead || u.inside || u.owner < 0 || BOTS[u.type].air || BOTS[u.type].sea || aloft(u)) continue;
       const d = townDist(r, u.x, u.y), wild = BOTS[u.type].wild;
       if (d > TOWN.sentry.back + 1) continue;
-      if (d <= R && (d < td || (d === td && u.id < tgt.id)) && !calmAt(u.x, u.y)) { td = d; tgt = u; } // (nothing shoots on a Trade Post's ground)
+      if (d <= R && (d < td || (d === td && u.id < tgt.id))) { td = d; tgt = u; }
       if (wild && d <= 1 && BOTS[u.type].bite) back += BOTS[u.type].bite * TOWN.murmur * dt; // (a creature beside it claws at the post)
       else if (!wild && isArmy(u) && botArmed(u) && d <= TOWN.sentry.back) { back += TOWN.sentry.hit * dt; hitters.add(u.owner); if (hash2(u.id, S.tick, 62) < 0.3) addFx('tracer', u.x, u.y - 0.2, { x2: at.x, y2: at.y - r.hgt / 10 + 0.1, life: 0.08, color: PLAYER_COLORS[u.owner] }); }
     }
@@ -32546,7 +32626,7 @@ function hordeMarch(u, t, dt) {
   } else if (u.type === 'leech') {
     let best = null, bd = 10 * 10;
     for (const b of S.buildings) {
-      if (b.dead || !b.built || b.owner !== t.p || !(BDEFS[b.type].charger || b.type === 'generator') || calmB(b)) continue;
+      if (b.dead || !b.built || b.owner !== t.p || !(BDEFS[b.type].charger || b.type === 'generator')) continue;
       const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
       if (d < bd) { bd = d; best = b; }
     }
@@ -33307,7 +33387,7 @@ function gunshipTarget(u, goal) {
   const r2 = GUNSHIP.range * GUNSHIP.range;
   let best = null, bs = Infinity;
   for (const v of S.bots) {
-    if (v.dead || !foes(v.owner, u.owner) || v.inside || v.dropping || v.under || BOTS[v.type].air || calmAt(v.x, v.y)) continue;
+    if (v.dead || !foes(v.owner, u.owner) || v.inside || v.dropping || v.under || BOTS[v.type].air) continue;
     const d = BOTS[v.type].capital ? sq(hullDist(v, u.x, u.y)) : dist2(v.x, v.y, u.x, u.y); // (a capital ship: in reach of its hull)
     if (d > r2) continue;
     const s = d + (BOTS[v.type].craft ? 0 : armedThreat(v) ? 100 : 200) - (v === goal ? 150 : 0);
@@ -33317,7 +33397,7 @@ function gunshipTarget(u, goal) {
   if (goal && goal.ent === 'b' && footDist(goal, u.x, u.y) <= GUNSHIP.range) return goal;
   let bb = null, bd = r2;
   for (const b of S.buildings) {
-    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild || calmB(b)) continue;
+    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild) continue;
     const d = sq(footDist(b, u.x, u.y));
     if (d <= bd) { bd = d; bb = b; }
   }
@@ -33361,7 +33441,7 @@ function updateGunship(u, dt) {
     // Its target is gone: the next enemy building close by, else it holds where it is (or a guard goes home).
     const was = u.task;
     let nb = null, nd = 36;
-    if (!was.guard) for (const b of S.buildings) { if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild || calmB(b)) continue; const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y); if (d < nd) { nd = d; nb = b; } }
+    if (!was.guard) for (const b of S.buildings) { if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild) continue; const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y); if (d < nd) { nd = d; nb = b; } }
     u.task = nb ? { type: 'attack', target: nb.id } : was.guard ? null : { type: 'hold', x: u.x, y: u.y };
     goal = gunshipGoal(u);
   }
@@ -33401,7 +33481,6 @@ function updateGunship(u, dt) {
 /** A Gunship's laser bolt hits building b: as a bomb does (a Command Base or Keep held at its floor, anything else wrecked at 0). */
 function laserHit(b, dmg, by) {
   const def = BDEFS[b.type];
-  if (calmB(b)) return;
   b.armor -= keepShield(b, dmg);
   b.lastHit = S.time;
   hitByNow(b.owner, by);
@@ -33484,7 +33563,7 @@ function spaceCommand(p, ids, s) {
 function craftNear(owner, x, y, range) {
   let best = null, bs = Infinity;
   for (const u of S.bots) {
-    if (u.dead || !foes(u.owner, owner) || !BOTS[u.type].craft || !((u.alt || 0) > 0.3) || calmAt(u.x, u.y)) continue;
+    if (u.dead || !foes(u.owner, owner) || !BOTS[u.type].craft || !((u.alt || 0) > 0.3)) continue;
     const d = sq(hullDist(u, x, y)); // (a capital ship: in reach of its hull)
     if (d > range * range) continue;
     const s = d - (BOTS[u.type].gunship ? 1000 : 0);
@@ -33499,7 +33578,7 @@ function updatePD(b, def, dt) {
   const cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
   b.scanT = (b.scanT || 0) - dt;
   let tg = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null);
-  const ok = (v) => v && !v.dead && v.ent === 'u' && foes(v.owner, b.owner) && !v.inside && !v.dropping && !v.under && !calmAt(v.x, v.y) &&
+  const ok = (v) => v && !v.dead && v.ent === 'u' && foes(v.owner, b.owner) && !v.inside && !v.dropping && !v.under &&
     (BOTS[v.type].craft && (v.alt || 0) > 0.3 ? hullDist(v, cx, cy) <= range : !BOTS[v.type].air && dist2(v.x, v.y, cx, cy) <= sq(PDT.ground + auraRange(b)));
   if (!ok(tg)) tg = null;
   if ((!tg || !BOTS[tg.type].craft) && b.scanT <= 0) { b.scanT = 0.25; tg = craftNear(b.owner, cx, cy, range) || tg || nearestEnemyBot(b.owner, cx, cy, PDT.ground + auraRange(b), true); }
@@ -33632,7 +33711,7 @@ function rockToField(r, b, u) {
   for (let j = b.y - 4; j <= b.y + 5; j++) for (let i = b.x - 4; i <= b.x + 5; i++) {
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.road[t] || S.plan[t] || S.ramp[t] || orbTile(t) || (S.rail && S.rail[t]) || spaceModAt(t) || postAt(t) || uplinkAt(t) || calmAt(i + 0.5, j + 0.5)) continue;
+    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.road[t] || S.plan[t] || S.ramp[t] || orbTile(t) || (S.rail && S.rail[t]) || spaceModAt(t) || postAt(t) || uplinkAt(t) || padAt(i + 0.5, j + 0.5)) continue;
     if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue;
     if (S.grave && graveCoreAt(t)) continue;
     cand.push([dist2(i + 0.5, j + 0.5, c.x, c.y) + hash2(i, j, r.id) * 0.5, t]);
@@ -33895,7 +33974,7 @@ function shuttleOutpostSpot(owner, i, j, not) {
     const x = i + di, y = j + dj;
     if (!inMap(x, y)) continue;
     const t = tIdx(x, y);
-    if (t === not || S.terrain[t] !== T_GROUND || orbTile(t) || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || (S.grave && graveCoreAt(t)) || (S.space && spaceModAt(t)) || postAt(t) || uplinkAt(t) || calmAt(x + 0.5, y + 0.5)) continue;
+    if (t === not || S.terrain[t] !== T_GROUND || orbTile(t) || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || (S.grave && graveCoreAt(t)) || (S.space && spaceModAt(t)) || postAt(t) || uplinkAt(t) || padAt(x + 0.5, y + 0.5)) continue;
     if (S.owner[t] >= 0 && S.owner[t] !== owner) continue;
     if (ringOverRival(owner, x, y, BDEFS.dropost.terr)) continue;
     const d = di * di + dj * dj;
@@ -34304,7 +34383,7 @@ function flagBattery(u, dt) {
   if (u.batCd > 0 || !warOn()) return;
   let tg = null, bd = Infinity;
   for (const v of S.bots) {
-    if (v.dead || !isCapital(v) || v.owner < 0 || !foes(v.owner, u.owner) || calmAt(v.x, v.y)) continue;
+    if (v.dead || !isCapital(v) || v.owner < 0 || !foes(v.owner, u.owner)) continue;
     const d = hullDist(v, u.x, u.y) - capR(u);
     if (d <= B.range && d < bd) { bd = d; tg = v; }
   }
@@ -34327,7 +34406,7 @@ function capPD(u, dt, pd) {
   if (u.pdCd > 0 || !warOn()) return;
   let tg = null, bs = Infinity;
   for (const v of S.bots) {
-    if (v.dead || !foes(v.owner, u.owner) || v.owner < 0 || !BOTS[v.type].craft || !((v.alt || 0) > 0.3) || calmAt(v.x, v.y)) continue;
+    if (v.dead || !foes(v.owner, u.owner) || v.owner < 0 || !BOTS[v.type].craft || !((v.alt || 0) > 0.3)) continue;
     const d = hullDist(u, v.x, v.y) - capR(v);
     if (d > pd.range) continue;
     const s = d - (BOTS[v.type].gunship ? 100 : 0);
@@ -34482,10 +34561,10 @@ function lineGoal(u) {
 function lineTarget(u, goal) {
   const R = CAPITAL.line.range, RB = CAPITAL.line.bldRange, cr = capR(u);
   // (a building it was sent at, or a defence its siege peels first, in reach: that, before anything else, capital ships too)
-  if (goal && goal.ent === 'b' && !goal.dead && footDist(goal, u.x, u.y) - cr <= RB && !calmB(goal)) return goal;
+  if (goal && goal.ent === 'b' && !goal.dead && footDist(goal, u.x, u.y) - cr <= RB) return goal;
   let best = null, bs = Infinity;
   for (const v of S.bots) {
-    if (v.dead || v.owner < 0 || !foes(v.owner, u.owner) || v.inside || v.dropping || v.under || BOTS[v.type].air || calmAt(v.x, v.y)) continue;
+    if (v.dead || v.owner < 0 || !foes(v.owner, u.owner) || v.inside || v.dropping || v.under || BOTS[v.type].air) continue;
     const d = hullDist(v, u.x, u.y) - cr;
     if (d > R) continue;
     const s = d + (isCapital(v) ? -1000 : v === goal ? -500 : BOTS[v.type].craft ? 300 : armedThreat(v) ? 100 : 200);
@@ -34494,7 +34573,7 @@ function lineTarget(u, goal) {
   if (best && (isCapital(best) || best === goal)) return best;
   let bb = null, bbs = Infinity;
   for (const b of S.buildings) {
-    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild || calmB(b)) continue;
+    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild) continue;
     const d = footDist(b, u.x, u.y) - cr;
     if (d > RB) continue;
     const s = d + (b === goal ? -500 : capGuard(b) ? -20 : DEFENCE_TYPES.has(b.type) ? 0 : 50); // (what can hit it back first: Point-Defence, Disruptors)
@@ -34516,7 +34595,7 @@ function lineSiege(u) {
   if (!T || (T.type !== 'attack' && T.type !== 'hunt') || u.rearm || !warOn()) return null;
   let best = null, bd = Infinity;
   for (const b of S.buildings) {
-    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || calmB(b)) continue;
+    if (b.dead || b.owner < 0 || !foes(b.owner, u.owner)) continue;
     const r = capGuard(b); if (!r) continue;
     const c = bCentre(b), d = dist(u.x, u.y, c.x, c.y) - capR(u);
     if (d > r + L.siege || d >= bd) continue;
@@ -34537,7 +34616,7 @@ function updateLine(u, dt) {
     // Its target is gone: the next enemy building close by, else it holds where it is (one sent up on guard goes back).
     const was = u.task;
     let nb = null, nd = 64;
-    if (!was.guard) for (const b of S.buildings) { if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild || calmB(b)) continue; const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y); if (d < nd) { nd = d; nb = b; } }
+    if (!was.guard) for (const b of S.buildings) { if (b.dead || b.owner < 0 || !foes(b.owner, u.owner) || BDEFS[b.type].wild) continue; const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y); if (d < nd) { nd = d; nb = b; } }
     u.task = nb ? { type: 'attack', target: nb.id } : was.guard ? null : { type: 'hold', x: u.x, y: u.y };
     goal = lineGoal(u);
   }
@@ -34600,7 +34679,6 @@ function lineFire(u, tg) {
 /** A Line Ship's shell hits building b: as a Gunship's laser (a Command Base or Keep held at its floor, anything else wrecked at 0). */
 function lineBld(b, dmg, by) {
   const def = BDEFS[b.type];
-  if (calmB(b)) return;
   b.armor -= keepShield(b, dmg);
   b.lastHit = S.time;
   hitByNow(b.owner, by);

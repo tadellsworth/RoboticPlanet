@@ -204,11 +204,10 @@ const api = new Function('sfx', 'PROGRESS', source + `
     }
     out.siteShort = [];
     if (!S.hollow && !S.caves) {
-      // (Trade Posts: one more than colonies, four in Teams (two pairs), is the full count (postsFull); fewer than one a
-      // colony, or two in Teams, fails. Small maps and narrow ones (Long haul, Ring valley) can have room for no more.)
-      const fullPosts = S.teams ? 4 : live.length + 1, floorPosts = S.teams ? 2 : live.length;
-      out.postsFull = out.posts >= fullPosts;
-      if (out.posts < floorPosts) out.siteShort.push(out.posts + ' Trade Posts (want at least ' + floorPosts + ')');
+      // (The Trade Post: one to a map since Dec 11 2026 (postsFull: exactly one); none fails. A map with no shared spot
+      // (home islands across open sea, a narrow valley in Teams) can have a set, one each side.)
+      out.postsFull = out.posts === 1;
+      if (out.posts < 1) out.siteShort.push('no Trade Post');
       if (S.victory === 'uplinks') { const wantUp = S.grave ? 1 : live.length === 2 ? 3 : live.length; if (out.uplinks < wantUp) out.siteShort.push(out.uplinks + ' Uplinks (want at least ' + wantUp + ')'); } // (The Graveyard: the Arbiter is the one Uplink)
     }
     if (S.orb) {
@@ -306,7 +305,7 @@ for (const [preset, shape] of pick) {
   row.summary = { cases: row.cases.length, genMax: Math.max(...ms), genAvg: Math.round(ms.reduce((a, b) => a + b, 0) / (ms.length || 1)), links, fair, nearWorst: near, sites };
   console.log(preset.name.padEnd(22) + ' ' + row.cases.length + ' cases, gen avg ' + row.summary.genAvg + ' ms max ' + row.summary.genMax + ' ms; links ' + JSON.stringify(links) +
     '; worst fairness ' + JSON.stringify(fair) + '; worst nearest ' + JSON.stringify(near) + '; posts/uplinks ' + sites +
-    '; no oil within ' + OIL_R + ' ' + oilFar + ', sites in pockets ' + pocket + ', sites short ' + short + ', posts short of one more than colonies ' + postsPart);
+    '; no oil within ' + OIL_R + ' ' + oilFar + ', sites in pockets ' + pocket + ', sites short ' + short + ', maps with more than one post ' + postsPart);
   if (aiMin > 0) {
     const counts = [2]; if (api.minPlayers(shape) > 2) counts[0] = api.minPlayers(shape); if (api.maxPlayers(shape) === 4 && api.playersFit(shape, 4) && !counts.includes(4)) counts.push(4);
     for (const players of counts) {

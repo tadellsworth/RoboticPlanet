@@ -221,22 +221,22 @@ const SCENARIOS = {
 
   convoys: {
     id: 'convoys', name: 'Trade Post convoys', line: 'One trades, one rides shotgun.',
-    brief: 'Both Commands run trade convoys to the neutral Trade Posts, the last part of the Accord anyone obeys. A Salvager rival ambushes the lanes. Scored on runs delivered, not land.',
+    brief: 'Both Commands run trade convoys to the neutral Trade Post, the last part of the Accord anyone obeys, and hold it. A Salvager rival ambushes the lanes and wants the Post. Scored on runs delivered, not land.',
     intro: [
-      'Contingency directive: keep the Accord ledger open. The Trade Posts still trade at Accord rates.',
+      'Contingency directive: keep the Accord ledger open. The Trade Post still trades at Accord rates, with whoever holds it.',
       'Both Commands have a Trade Terminal docked and a Road Train on the road. Every run that gets through counts.',
-      'The rival, a Salvager, waits on the lanes for convoys. Escort them, or clear the road ahead.',
+      'You hold the Post. The rival, a Salvager, waits on the lanes for convoys and wants the Post: hold it, escort, clear the road.',
     ],
     mode: 'versus', shape: 0, size: 1, players: 3, seed: 21, biome: 'savanna', rough: 1, rich: 1, murmur: 'off', style: 'raider', rival: 2,
     seats: [
-      { key: 'trade', name: 'The Trader', job: 'Run the long routes: keep the Terminal busy and the convoys rolling.', start: 'A Trade Terminal at the farther Trade Post, two Road Trains, and goods to sell.',
+      { key: 'trade', name: 'The Trader', job: 'Run the long routes: keep the Terminal busy and the convoys rolling.', start: 'A Trade Terminal at the Trade Post, two Road Trains, and goods to sell.',
         goals: [
           { key: 'runs', text: 'Make {n} trade runs', n: [4, 6, 8], count: (C) => scenRuns(0),
             hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>).', ui: '#sh-tgive, #sh-tget, #sh-tgo' },
           { key: 'safe', text: 'Lose at most {n} convoys', n: [3, 2, 1], hold: true, count: (C) => ((S.players[0].stats.convoysLost || 0) <= mPick([3, 2, 1], C.d) ? mPick([3, 2, 1], C.d) : 0),
             hint: 'Tap the Terminal → <b>Escort</b> (<kbd>O</kbd>): two warbots ride with each convoy.', ui: '#sh-escort' },
         ] },
-      { key: 'escort', name: 'The Escort', job: 'Keep the lanes open: warbots and guns where the Salvager waits, and a short route of your own.', start: 'A Trade Terminal at the nearer Trade Post, a Road Train, and six more warbots.',
+      { key: 'escort', name: 'The Escort', job: 'Keep the lanes open: warbots and guns where the Salvager waits, and a short route of your own.', start: 'A Trade Terminal at the Trade Post, a Road Train, and six more warbots.',
         goals: [
           { key: 'runs', text: 'Make {n} trade runs', n: [2, 3, 4], count: (C) => scenRuns(1),
             hint: 'Tap the Terminal → a <b>Send</b> good, a <b>Bring back</b> one → <b>Start route</b> (<kbd>G</kbd>).', ui: '#sh-tgive, #sh-tget, #sh-tgo' },
@@ -248,8 +248,8 @@ const SCENARIOS = {
       hint: 'Every run either of you finishes counts. Escort the convoys; <b>1×</b> (<kbd>]</kbd>) speeds time.', ui: '#btn-speed' },
     init(C) { S.teams = [0, 0, 1]; C.foeLost0 = 0; },
     setup(C) {
-      // Each colony's Terminal docked at a Trade Post (the Trader at the farther of the two nearest the pair, the Escort at
-      // the nearer one), a road out to it and Road Trains to serve it, as the Convoy mission lays them.
+      // Each colony's Terminal docked at the Trade Post (one to a map now: both at the same one; a map with two, the Trader
+      // at the farther), a road out to it and Road Trains to serve it, as the Convoy mission lays them.
       const A = getE(S.players[0].lander), B = getE(S.players[1].lander);
       if (!A || !B) return;
       const posts = (S.posts || []).slice().sort((a, c) => (dist2(a.x, a.y, A.x, A.y) + dist2(a.x, a.y, B.x, B.y)) - (dist2(c.x, c.y, A.x, A.y) + dist2(c.x, c.y, B.x, B.y)) || a.x - c.x);
@@ -258,11 +258,12 @@ const SCENARIOS = {
         if (post) preBuild(p, 'terminal', post.x, post.y, { reach: 2, road: true });
         for (let k = 0; k < trains; k++) enterBuilding(addBot(p, 'roadtrain', L.x, L.y), L);
       }
+      if (pB) pB.hold = 0; // (the Trader's team holds the Trade Post from the start: the Salvager comes to take it)
       computeTerritory();
       for (const g in { cement: 30, crystal: 16, fiber: 10 }) bump(A.stock, g, { cement: 30, crystal: 16, fiber: 10 }[g]);
       scenArmy(1, B, { warbot: 6 });
       postMsg(0, 'You are the Trader: your Terminal stands at a Trade Post, your Road Trains ready. Start a route and keep it running.', A.x, A.y, 'info');
-      postMsg(1, 'You are the Escort: guard the convoy lanes against the Salvager, and run a route of your own from the nearer Trade Post.', B.x, B.y, 'info');
+      postMsg(1, 'You are the Escort: guard the convoy lanes against the Salvager, hold the Trade Post, and run a route of your own from it.', B.x, B.y, 'info');
     },
   },
   fortress: {

@@ -800,8 +800,9 @@ sightings too? An extra cost on a rival-owned road anywhere?
 
 ## City layout and a siege gun (built in November)
 
-Feed links, the Keep, the Rocket Truck and the Trade Terminal are in. Still open: a neutral, shared exchange the rivals
-compete over; contracts for Chips or Ammo.
+Feed links, the Keep, the Rocket Truck and the Trade Terminal are in. A neutral, shared exchange the rivals
+compete over is built (Dec 11 2026: one Trade Post to a map, held to trade, one market board for all; see Trade
+routes below). Still open: contracts for Chips or Ammo.
 
 ## Redraw the code-drawn art through Claude Design (the owner, Nov 23 2026: the plan)
 
@@ -1464,12 +1465,21 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
 
 ## Trade routes and the finished-goods market (built Nov 2026)
 
-Kept as built (the owner, Nov 17): the prices (raw goods cost 75% of their worth); docked Terminals can't be attacked at
-all; raiders leave a convoy lane's road be and lie in wait for the convoys; an escorted convoy holds while its escort
+Kept as built (the owner, Nov 17): the prices (raw goods cost 75% of their worth); docked Terminals couldn't be attacked at
+all (until Dec 11 2026); raiders leave a convoy lane's road be and lie in wait for the convoys; an escorted convoy holds while its escort
 fights; no deposits on a post's ground (the owner, Nov 2026). Still open:
 - **Fertile soil on a post's ground** stays: should it be moved off too, or is it fine as it is?
-- **One market or one each?** The Post's ledger could keep one board for everyone, so rivals selling the same good push
-  its price down for each other.
+- **One market or one each?** Built (the owner's call, Dec 11 2026): one market board for everyone (`S.market`); a
+  sale by any colony eases that good's price for all, a buy raises its cost a little; the board shows trends and the
+  last runs. With it, **one Trade Post to a map**, taken and held as a knocked-out megastructure is; only its holder
+  trades. **The no-fire zone round the posts is gone** (`calmAt`): only the pad stays bare. See the README's Trade
+  Terminal row. *Bench* (Warlord, the 18 games at jitters 0 and 1; `warlord-bench.js` now logs each side's runs and
+  who holds the post): 7/9/2 and 4/14/0 against main's 8/8/2 and 5/7/6, so 12 against 17 over 36. Not the trade:
+  both sides make 0 to 7 runs a game on main and on this (the rival's Terminal stands at 15 to 25 minutes). Its band
+  for the post (v1: 8 warbots from 7 minutes) cost Long haul 3's 11-minute win, so it now goes only once its own
+  Terminal stands, 3 strong, never against guns or more than 2 foes (v2/v3; Long haul 3 back to the win); a Fortress
+  game lost at 19 minutes with the band switched off too. So what's left is the map and the fighting at the post (one
+  post, no safe ground). Open: is that a weaker rival or a different game?
 - **The rivals' escort:** two warbots, as for a person; the plan's "an Outpost on the way" isn't built.
 - **Ports and ships:** a Port-side Terminal (Container Ship convoys) would suit the island maps.
 

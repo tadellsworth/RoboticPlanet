@@ -4232,7 +4232,7 @@ function newGame(opts) {
   if (S.victory === 'uplinks') placeUplinks(seed);
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if (opts.setup) opts.setup(S);
-  clearCalmGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's ground: moved just off it, the map's symmetry kept)
+  clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)
   if (S.vf && mode === 'versus' && !hand) vfSetup(); // (The Void Fleet: each colony's Flagship, parked off its station)
   S.decor = makeDecor();
@@ -5390,9 +5390,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const t = tIdx(i, j);
   if (S.bt && tideAt(t)) return { ok: false, reason: 'The Bloom tide has grown over this ground: burn it back with Torches (select them, right-click it) or let a Harvester cut it.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
-  // (Nothing can be attacked on a Trade Post's ground, so only the Terminal that docks there may stand on it: an Outpost
-  // or Wall there would be a door no enemy could ever break.)
-  if (!def.terminal && !def.ramp && calmAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'Only a Trade Terminal goes on a Trade Post\'s ground (the gold dashed square): nothing can be attacked there, so nothing else is built there.' };
+  if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
   if (uplinkAt(t)) return { ok: false, reason: 'A neutral Uplink stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
   if (S.space && spaceModAt(t)) return { ok: false, reason: 'A derelict module stands here: build an Outpost near it, and it\'s yours while it stands in your land.' };
@@ -5532,7 +5530,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
-      : calmAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : S.bt && tideAt(t) ? 'the Bloom tide has grown over part of it' : '';
+      : padAt(a + 0.5, c + 0.5) || postAt(t) || uplinkAt(t) ? 'neutral ground is in the way' : (S.pipe && S.pipe[t]) ? 'a pipeline is in the way' : liftWreckAt(t) ? 'fallen cable lies across it (Haulers cut it up first)' : S.bt && tideAt(t) ? 'the Bloom tide has grown over part of it' : '';
     if (why) return { ok: false, reason: `The ${name} is ${F} by ${F} tiles, and ${why}.` };
   }
   // Every building beside it keeps a side bots can walk in from.
@@ -5581,7 +5579,7 @@ function liftLineWhy(owner, i, j, d) {
   if (L.some((t) => t < 0)) return `Its fall line (${L.length} tiles ${name}) runs off the map: press R to turn it.`;
   for (const t of L) {
     if (S.owner[t] >= 0 && S.owner[t] !== owner && !isWild(S.owner[t])) return `Its fall line (${name}) crosses ${playerName(S.owner[t], true)}'s land: press R to turn it.`;
-    if (postAt(t) || calmAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return `Its fall line (${name}) crosses a Trade Post: press R to turn it.`;
+    if (postAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5)) return `Its fall line (${name}) crosses a Trade Post: press R to turn it.`;
     if (uplinkAt(t)) return `Its fall line (${name}) crosses a neutral Uplink: press R to turn it.`;
   }
   return '';
@@ -7430,7 +7428,7 @@ const TYPED_FIELDS = {
  * must hash, hashState, and play on just as the one it was made from: tools/save-hash-test.js). So the buildings and
  * robots that died this step and are not yet swept out of the lists (every 15 ticks: simStep) are kept too, in their
  * places, and SAVE_EXACT marks a save from this version on: deserializeGame then takes it as it is, not working
- * anything out afresh that the save already holds (the land, a Foundry's mode, the Trade Posts' ground: older saves
+ * anything out afresh that the save already holds (the land, a Foundry's mode, the Trade Posts' pads: older saves
  * only). What each step rebuilds (a Bulwark's cover, covIds: a Set, written as {}) is dropped as it loads.
  */
 const SAVE_EXACT = 2;
@@ -7648,6 +7646,19 @@ function checkSave(o) {
     if (!obj(P.trade) || (P.trade.sat != null && !obj(P.trade.sat)) || (P.trade.offers != null && !Array.isArray(P.trade.offers))) bad();
     (P.trade.offers || []).forEach(deal); // (a save from before trade routes: its contracts)
     for (const g in P.trade.sat || {}) if (!ownKey(GOOD, g)) bad();
+  }
+  // The market board everyone shares (S.market: see TERMINAL) and who holds each Trade Post (S.posts: TRADE_POST).
+  if (o.market != null) {
+    const M = o.market, fin = Number.isFinite;
+    if (!obj(M) || !obj(M.sat) || !obj(M.dem) || !Array.isArray(M.log) || M.log.length > TERMINAL.log) bad();
+    for (const g in M.sat) if (!ownKey(TRADE_VALUE, g) || !fin(M.sat[g]) || M.sat[g] < TERMINAL.satMin - 1e-9 || M.sat[g] > 1) bad();
+    for (const g in M.dem) if (!ownKey(TRADE_VALUE, g) || !fin(M.dem[g]) || M.dem[g] < 1 || M.dem[g] > TERMINAL.buyMax + 1e-9) bad();
+    if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
+  }
+  if (o.posts != null) {
+    if (!Array.isArray(o.posts) || o.posts.length > 64) bad();
+    for (const q of o.posts) if (!obj(q) || !Number.isInteger(q.x) || !Number.isInteger(q.y) || q.x < 0 || q.y < 0 || q.x >= o.W || q.y >= o.H ||
+      (q.hold != null && !owner(q.hold)) || (q.by != null && !owner(q.by)) || (q.cap != null && !(Number.isFinite(q.cap) && q.cap >= 0 && q.cap <= MEGA.cap)) || (q.t != null && !Number.isFinite(q.t))) bad();
   }
   // Co-op: the people running a shared colony (S.crew, by lockstep player: their name and colony), and the site
   // badges (b.by) that point at them.
@@ -8160,8 +8171,9 @@ function deserializeGame(json) {
     computeZones();
     if (oldWays) wayOwnersFromLand();
     tradeFromContracts(); // (a save from before trade routes)
+    marketFromColonies(); // (a save from before the shared market board: each colony's eased prices go onto it)
     if (!S.posts) { placePosts(S.seed); for (const p of S.posts) if (S.decor) S.decor[tIdx(p.x, p.y)] = 0; } // saves from before Trade Posts
-    if (!exact) clearCalmGround(); // (a save from before the Trade Posts' ground was kept clear of deposits: moved just off it)
+    if (!exact) clearPadGround(); // (a save from before the Trade Posts' pads were kept clear of deposits: moved just off it)
     if (spaceMap() && S.mode === 'versus' && !S.mission && !S.space) spaceSetup(S.seed); // (a space map saved before its asteroids and derelicts)
     const terrWas = S.territoryVer;
     // An older save's land as it's worked out now (every building holds a little round it); a save made as the game

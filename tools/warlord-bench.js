@@ -447,7 +447,7 @@ const game = new Function('sfx', source + `
       }
       return o;
     };
-    const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 40, 45, 60];
+    const fdc = [{}, {}], snaps = {}, SNAP = [20, 30, 40, 45, 60], tradeLog = [];
     const snap = () => {
       const o = {};
       for (const q of [ME, RV]) {
@@ -527,6 +527,8 @@ const game = new Function('sfx', source + `
         dgLook();
       }
       if (S.tick % perMin === 0 && SNAP.includes(Math.round(S.time / 60))) snaps[Math.round(S.time / 60)] = snap();
+      // (every 5 minutes: who holds the Trade Post, each side's runs so far and its Terminals: the trade measure)
+      if (S.tick % (perMin * 5) === 0) tradeLog.push([Math.round(S.time / 60), (S.posts || []).map((q) => (q.hold ?? -1) + 1).join(''), ...[ME, RV].map((q) => (S.players[q].trade && S.players[q].trade.sold) || 0), ...[ME, RV].map((q) => S.buildings.filter((b) => !b.dead && b.owner === q && b.type === 'terminal').map((b) => (b.built ? 'T' : 't') + (b.route ? '>' : '')).join(''))]);
       if (S.tick % perMin) continue;
       if (DIAG && Math.round(S.time / 60) % 10 === 0) dgSnap();
       for (const a of attacks) if (a.alive === undefined && S.time >= a.t + 180) a.alive = a.ids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === RV; }).length;
@@ -565,6 +567,8 @@ const game = new Function('sfx', source + `
       waste: { ...waste, foundry: fdState, unarmed: r1(waste.unarmed / Math.max(1, waste.minutes)), alloyPile: Math.round(waste.alloyPile / Math.max(1, waste.minutes)), chipPile: Math.round(waste.chipPile / Math.max(1, waste.minutes)),
         megas: [...megas.values()], railSites, downs: downs.length, downsBuilt: downs.filter((d) => d.built).length, downAlloy: downs.reduce((n, d) => n + d.alloy, 0), downChip: downs.reduce((n, d) => n + d.chip, 0),
         downTypes: downs.reduce((o, d) => (o[d.type] = (o[d.type] || 0) + 1, o), {}) },
+      // (trade: runs made by the turtler and the rival, and, with one Trade Post to hold (Dec 11 2026), how often each took it and who held it at the end)
+      trade: { log: tradeLog, runs: [ME, RV].map((q) => (S.players[q].trade && S.players[q].trade.sold) || 0), took: [ME, RV].map((q) => S.players[q].stats.posts || 0), hold: (S.posts || []).map((q) => (q.hold ?? -1) + 1) },
       track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});

@@ -83,7 +83,7 @@ const out = new Function('assert', 'sfx', 'GAMES', 'MINS', 'ONLY', source + `
   assert.equal(S.players[0].stats.stripped, total, 'every unit stripped');
   assert.ok(store() - before > 0, 'the salvage reached storage');
   // 3) A sentry: shoots a robot that comes near; warbots beside it shoot it down; then it can be stripped.
-  const g = S.town.r.find((q) => q.sen > 0 && q.y > S.H / 2), st = townStands(g).find((t) => !calmAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5));
+  const g = S.town.r.find((q) => q.sen > 0 && q.y > S.H / 2), st = townStands(g).find((t) => !padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5));
   const w = []; for (let k = 0; k < 5; k++) { const u = addBot(0, 'warbot', st % S.W, (st / S.W) | 0); w.push(u); }
   t0 = S.time;
   while (g.sen > 0 && S.time < t0 + 60) { for (const u of w) if (!u.dead) { u.x = (st % S.W) + 0.5; u.y = ((st / S.W) | 0) + 0.5; u.task = null; u.path = null; } simStep(SIM_STEP); }

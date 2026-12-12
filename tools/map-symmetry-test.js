@@ -77,13 +77,13 @@ const check = new Function('assert', 'sfx', source + `
         assert.equal(game.res[index(x, y)], R_NONE, field + ' site cleared');
       }
     }
-    // The sites keep their own layouts (placePosts, placeUplinks): the Trade Posts are placed fair by distance (as near
-    // each colony), in half-turn pairs in Teams and on Long Haul 2v2 (whose first post is a shared one on the centre
-    // plaza); the Uplinks come in complete sets of twins, but for one shared relay in the middle.
+    // The sites keep their own layouts (placePosts, placeUplinks): the Trade Post, one to a map, is placed fair by
+    // distance (as near each colony); a map with no shared spot gets a set, in half-turn pairs in Teams; the Uplinks
+    // come in complete sets of twins, but for one shared relay in the middle.
     const half = (x, y) => [width - 1 - x, height - 1 - y];
     const posts = game.posts || [], postTiles = new Set(posts.map(({ x, y }) => index(x, y)));
     const paired = (shape.haul4 && starts.length === 4) || (teams && !shape.haul4);
-    if (paired && !(teams && posts.length === 1)) {
+    if (paired && posts.length > 1) {
       posts.forEach(({ x, y }, k) => {
         const [a, b] = half(x, y);
         if (postTiles.has(index(a, b))) return;
@@ -101,7 +101,7 @@ const check = new Function('assert', 'sfx', source + `
     }
     for (let t = 0; t < game.res.length; t++) {
       const [x, y] = coordinates(t, width);
-      if (game.res[t] && calmAt(x + 0.5, y + 0.5)) throw new Error('deposit left on a Trade Post at (' + x + ',' + y + ')');
+      if (game.res[t] && padAt(x + 0.5, y + 0.5)) throw new Error('deposit left on a Trade Post at (' + x + ',' + y + ')');
     }
     if (teams) assert.equal(game.uplinks, undefined, 'Teams use Capture');
     // Hollowgate with the Murmur on: every nest has its twin west to east, and there are nests in the caves and on the surface alike.

@@ -21,7 +21,7 @@ const out = new Function('assert', 'sfx', source + `
     for (const P of S.players) P.ai = false;
     const A = getE(S.players[0].lander), B = getE(S.players[1].lander), f = BDEFS[type].foot;
     const mx = Math.round((A.x + B.x) / 2), my = Math.round((A.y + B.y) / 2);
-    const free = (i, j) => { for (let y = j - 1; y <= j + f; y++) for (let x = i - 1; x <= i + f; x++) { if (!inMap(x, y)) return false; const t = tIdx(x, y); if (S.terrain[t] !== T_GROUND || S.bAt[t] || calmAt(x + 0.5, y + 0.5) || S.elev[t] !== S.elev[tIdx(i, j)]) return false; } return true; };
+    const free = (i, j) => { for (let y = j - 1; y <= j + f; y++) for (let x = i - 1; x <= i + f; x++) { if (!inMap(x, y)) return false; const t = tIdx(x, y); if (S.terrain[t] !== T_GROUND || S.bAt[t] || padAt(x + 0.5, y + 0.5) || S.elev[t] !== S.elev[tIdx(i, j)]) return false; } return true; };
     let spot = null;
     for (let r = 0; r < 30 && !spot; r++) for (let j = my - r; j <= my + r && !spot; j++) for (let i = mx - r; i <= mx + r && !spot; i++) if (Math.max(Math.abs(i - mx), Math.abs(j - my)) === r && free(i, j) && S.zone[tIdx(i - 1, j)] === S.zone[tIdx(A.x, A.y)]) spot = [i, j];
     assert.ok(spot, type + ': room for it');

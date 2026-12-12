@@ -262,7 +262,7 @@ function drawRadAir(ctx, ox, oy, z, v0, v1) {
     for (const u of S.bots) {
       if (u.dead || u.inside || u.dropping || !inView(u.x, u.y, 1) || (BOTS[u.type].air && u.flight)) continue;
       const k = radDose(u.x, u.y);
-      if (k <= 0 || calmAt(u.x, u.y)) continue; // (nothing hurts it on a Trade Post's ground)
+      if (k <= 0) continue;
       const fl = less ? 0.8 : 0.55 + 0.45 * Math.abs(Math.sin(R.time * 5.3 + u.id * 1.7));
       if (typeof fxGlow === 'function') fxGlow(ctx, ox + u.x * z, oy + (u.y - 0.12) * z, z * 0.55, '#a6ff4a', (0.55 + 0.4 * k) * fl);
       if (!less) for (let q = 0; q < 5; q++) {

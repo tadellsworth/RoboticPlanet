@@ -7755,7 +7755,7 @@ function onRoadPaint(i, j, first) {
 /**
  * The Clear tool's drag: the resource tiles along the drag are sketched to clear (open ground and roads are passed over);
  * with Box on, or Shift held when it starts, every resource tile in the box from where it started to the finger. Tiles it
- * can't clear (a rival's land, a Trade Post's ground, a building's) are skipped, and the banner says why.
+ * can't clear (a rival's land, a Trade Post's pad, a building's) are skipped, and the banner says why.
  */
 function clearDrag(i, j, first) {
   if (first) { UI.clrFrom = inMap(i, j) ? { i, j } : null; UI.clrBoxDrag = !!UI.clrBox || !!(INPUT.gesture && INPUT.gesture.shift); UI.lastPaint = null; }
@@ -8958,7 +8958,7 @@ function openBuildMenu() {
 function renderTrade(b) {
   const el = $('sh-trade');
   if (!el) return;
-  const T = tradeState(ME), r = b.route;
+  const r = b.route;
   if (!UI.tradePick || UI.tradePick.id !== b.id) UI.tradePick = { id: b.id, give: r ? r.give : null, get: r ? r.get : null };
   const pk = UI.tradePick, why = pk.give && pk.get ? tradePairWhy(pk.give, pk.get) : '';
   const run = pk.give && pk.get && !why ? tradeRun(ME, pk, b) : null, cur = r ? tradeRun(ME, r, b) : null;
@@ -8972,13 +8972,15 @@ function renderTrade(b) {
   $('sh-trade-hint').innerHTML = (!trainNear && !railNear ? '<span class="err">No Road Train can reach it, and no Freight Train runs to it: order a Road Train at the Bot Foundry and lay a road here (or lay track beside it from a Rail Station).</span> ' : '') +
     (liq && !tankerNear && !b.pipedFuel ? `<span class="err">No Tanker can reach it to take the ${GOOD[r.get].name} home: order one at the Bot Foundry${r.get === 'fuel' ? ' (or pipe the Terminal to storage)' : ''}.</span> ` : '') +
     `The Trade Post's ledger takes one run from each Terminal every ${Math.round(TERMINAL.every / 60)} minutes: a convoy (a Road Train, or a Freight Train on track beside it) takes ${TERMINAL.lot} of the good out and brings what they bought home${liq ? ` (${GOOD[r.get].name} goes by Tanker${r.get === 'fuel' ? ', or by pipeline to storage' : ''})` : ''}. ` +
-    `Raw goods sell for about a third of their worth and cost three-quarters of it; made goods sell for a little over half and cost their worth; Fuel costs half as much again. No raw good for another raw good.` +
+    `Raw goods sell for about a third of their worth and cost three-quarters of it; made goods sell for a little over half and cost their worth; Fuel costs half as much again. No raw good for another raw good. ` +
+    'The board is one for every colony: a run anyone sells eases that good\'s price for all, a run anyone buys raises its cost a little, and both drift back.' +
     (bonus ? ` This Terminal pays +${bonus}% for standing this far out.` : ` One further than ${TERMINAL.minDist} tiles from your Command Base pays more.`) +
-    ' Nothing shoots on the Post\'s ground: convoys are hit out on the road.';
+    ' Only the colony holding the Post trades: guard it, the Terminal and the convoys.';
   const goods = (side) => (side === 'give' ? tradeSends() : tradeGets());
   const fmt = (x) => (x >= 10 ? String(Math.round(x)) : (Math.round(x * 10) / 10).toString());
-  renderBoard();
-  const sig = JSON.stringify([r, b.escort, pk, Math.round((cur ? cur.pay : 0) * 10), Math.round((run ? run.pay : 0) * 10), b.runs || 0, hit, warOn()]);
+  renderBoard($('sh-market'));
+  const post = nearPost(b.x, b.y), open = terminalOpen(b), holder = postHolder(post);
+  const sig = JSON.stringify([r, b.escort, pk, Math.round((cur ? cur.pay : 0) * 10), Math.round((run ? run.pay : 0) * 10), b.runs || 0, hit, warOn(), open, holder]);
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   const row = (side) => goods(side).map((g) => {
@@ -8989,7 +8991,8 @@ function renderTrade(b) {
   const same = r && pk.give === r.give && pk.get === r.get;
   el.innerHTML = `<div class="trade-cur${r ? ' on' : ''}"><span>${r ? `Send <b>${cur.lot}</b> <i class="gi ${r.give}"></i>${goodN(r.give, cur.lot)} → bring back about <b>${fmt(cur.pay)}</b> <i class="gi ${r.get}"></i>${goodN(r.get, 2)}` +
       `<small>A run every ${Math.round(TERMINAL.every / 60)} minutes${b.runs ? ` · ${b.runs} run${b.runs > 1 ? 's' : ''} so far` : ''}${last}</small>` : 'No route yet<small>Pick a good to send and one to bring back, then Start route.</small>'}` +
-      `${hit ? '<small class="err">A convoy was hit on the road just now.</small>' : ''}</span></div>` +
+      `${hit ? '<small class="err">A convoy was hit on the road just now.</small>' : ''}` +
+      `${open ? '' : `<small class="err">${holder >= 0 ? `The post is held by ${esc(playerName(holder, true))}` : 'No one holds the post'}: no runs until you take it. Armed warbots by its pad for ${MEGA.cap} s, with no enemy ones there, take it (Army, <kbd>Q</kbd> → Hold ground).</small>`}</span></div>` +
     `<div class="trade-side">Send</div><div class="goodlist" id="sh-tgive">${row('give')}</div>` +
     `<div class="trade-side">Bring back</div><div class="goodlist" id="sh-tget">${row('get')}</div>` +
     `<p class="hint" id="sh-tpreview">${!pk.give || !pk.get ? 'Tap a good in each row.' : why ? `<span class="err">${why}</span>` : `${run.lot} ${goodN(pk.give, run.lot)} → about ${fmt(run.pay)} ${goodN(pk.get, 2)} a run, at today's prices.`}</p>` +
@@ -9017,20 +9020,32 @@ function renderTrade(b) {
   markSheetKeys();
 }
 
-/** The market board: each good's price selling and buying on the Trade Post's ledger (TRADE_VALUE × 20, in whole marks of the ledger), eased ones marked. */
-function renderBoard() {
-  const el = $('sh-board');
+/**
+ * The market board, one for every colony (S.market): each good's price selling and buying (TRADE_VALUE × 20, in whole
+ * marks of the ledger), with a trend (▼ a sale just knocked it down, ▲ it's coming back; for what it costs, ▲ a buy
+ * just raised it, ▼ it's easing), and the last few runs anyone made (who sold what), so a colony can sell before a
+ * rival dumps the same good or buy cheap after. Rebuilt only when something shown changes.
+ */
+function renderBoard(el) {
   if (!el) return;
-  const T = tradeState(ME), sends = tradeSends(), gets = tradeGets();
-  const sig = JSON.stringify([gets, TRADE_BOARD.map((g) => Math.round((T.sat[g] ?? 1) * 100))]);
+  const M = S.market || { sat: {}, dem: {}, log: [] }, sends = tradeSends(), gets = tradeGets(), now = S.time;
+  const recent = (g, side) => M.log.some((e) => e[side] === g && now - e.t < 30 && (side === 'give' || e.pay > 0));
+  const sig = JSON.stringify([gets, TRADE_BOARD.map((g) => [Math.round((M.sat[g] ?? 1) * 100), Math.round((M.dem[g] ?? 1) * 100), recent(g, 'give'), recent(g, 'get')]), M.log.length && M.log[M.log.length - 1].t, Math.floor(now / 10)]);
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   const n = (x) => Math.max(1, Math.round(x * 20));
-  el.innerHTML = '<div class="board-row board-head"><span>Good</span><span>Sells for</span><span>Costs</span></div>' + TRADE_BOARD.filter((g) => gets.includes(g)).map((g) => {
-    const sat = T.sat[g] ?? 1, eased = sat < 0.99;
+  const rows = TRADE_BOARD.filter((g) => gets.includes(g)).map((g) => {
+    const sat = M.sat[g] ?? 1, dem = M.dem[g] ?? 1, off = Math.round((1 - sat) * 100), up = Math.round((dem - 1) * 100);
+    const st = recent(g, 'give') ? '<b class="trend down" title="Sold just now: its price fell for everyone">▼</b>' : off >= 1 ? '<b class="trend up" title="Coming back up toward its full price">▲</b>' : '<b class="trend"></b>';
+    const bt = recent(g, 'get') ? '<b class="trend down" title="Bought just now: it costs more for everyone">▲</b>' : up >= 1 ? '<b class="trend up" title="Easing back down toward its usual cost">▼</b>' : '<b class="trend"></b>';
     return `<div class="board-row${tradeRaw(g) ? ' raw' : ''}"><span><i class="gi ${g}"></i>${goodN(g, 2)}<small>${tradeRaw(g) ? 'raw' : 'made'}</small></span>` +
-      `<span${eased ? ' class="eased" title="You sold a lot of it lately: it fetches less for a while"' : ''}>${sends.includes(g) ? n(sellPrice(ME, g)) + (eased ? ` ↓${Math.round((1 - sat) * 100)}%` : '') : '—'}</span><span>${n(buyPrice(g))}</span></div>`;
+      `<span${off >= 1 ? ` class="eased" title="Sold a lot of lately, by any colony: −${off}% for a while"` : ''}>${sends.includes(g) ? n(sellPrice(g)) + (off >= 1 ? `<small>−${off}%</small>` : '') + st : '—'}</span>` +
+      `<span${up >= 1 ? ` class="eased" title="Bought a lot of lately, by any colony: +${up}% for a while"` : ''}>${n(buyPrice(g))}${up >= 1 ? `<small>+${up}%</small>` : ''}${bt}</span></div>`;
   }).join('');
+  const who = (p) => (p === ME ? 'You' : esc(playerName(p, true)));
+  const log = M.log.slice(-4).reverse().map((e) => `<div class="board-log"><span>${who(e.p)} sold ${e.n} ${goodN(e.give, e.n)}${e.pay > 0 ? `, bought ${e.pay} ${goodN(e.get, e.pay)}` : ''}</span><small>${fmtClock(Math.max(0, now - e.t))} ago</small></div>`).join('');
+  el.innerHTML = '<div class="board-row board-head"><span>Good</span><span>Sells for</span><span>Costs</span></div>' + rows +
+    `<div class="board-lately">Lately on the board</div>${log || '<div class="board-log"><span>No runs yet</span></div>'}`;
 }
 
 /** A Port's shipyard or a Rail Station's rail yard: each kind it builds, how many are ordered, +1, +5 and Clear. */
@@ -9281,7 +9296,7 @@ function openBuildingSheet(b) {
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
       ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
-      '<div class="section-label">Market board <span class="label-note">the Post\'s ledger: what each good sells for and costs</span></div><div class="board" id="sh-board"></div><p class="hint" id="sh-trade-hint"></p>';
+      '<div class="section-label">Market board <span class="label-note">one for every colony: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors; Lay track to… (startTrackTo): from this
     // station to another of yours, by the best route.
     const trackToBtn = '<div class="actions"><button class="btn" id="sh-trackto" title="Then click another of your Rail Stations: the best track route between the two is planned (T)">Lay track to…</button></div>';
@@ -11158,14 +11173,15 @@ function roadFix(t, k) {
   } else if (k === 'pave') { for (const u of st.tiles) if (S.pave[u] < 2 && !S.paveMark[u]) act('paveMark', [u % S.W, (u / S.W) | 0, true]); toast('Marked for asphalt: your Roadworks paves it.', 'good'); setTimeout(refreshSheet, 50); }
 }
 
-/** A neutral Trade Post: what it is, who has docked there, and how to start trading. */
+/** The Trade Post: who holds it, its capture bar, who has docked there, the market board, and how to start trading. */
 function openPostSheet(post) {
   const t = tIdx(post.x, post.y);
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const named = S.landmarks && typeof lmPostName === 'function' ? lmPostName(post) : null; // (one the atlas names: Ledger Post, Spring Market)
-  const html = `<div class="sheet-title"><div><h3>${named ? esc(named.name) : 'Trade Post'}</h3><div class="sub">${named ? 'A neutral Trade Post: nobody owns it' : 'Neutral: nobody owns it'}</div></div></div>${named ? `<p class="flavor">${esc(named.line)}</p>` : ''}
-    <p class="desc">An off-world exchange. Any colony can trade here: dock a <b>Trade Terminal</b> beside it (Build, Move, within ${TRADE_POST.dock} tiles of the pad) and lay a road or track out to the Terminal. A small neutral AI keeps the Accord's ledger here: your Terminal runs one standing trade route, a Road Train or Freight Train convoy every 2 minutes. A rival's land round the post keeps you out (no Terminal and no road on their ground), so an Outpost of yours beside it keeps them out. Further from your Command Base pays more. <b>Nothing shoots on its ground</b> (the gold dashed square): convoys are hit out on the road.</p>
+  const html = `<div class="sheet-title"><div><h3>${named ? esc(named.name) : 'Trade Post'}</h3><div class="sub" id="sh-post-sub"></div></div></div>${named ? `<p class="flavor">${esc(named.line)}</p>` : ''}
+    <p class="desc">A Pathfinder exchange, older than any colony here: its ledger still keeps the Accord's rates, and it deals with whoever stands by its pad. ${warOn() ? `Only the colony holding it trades: armed warbots within ${MEGA.reach} tiles of the pad for ${MEGA.cap} seconds, with no enemy armed robots there, take it, and it stays theirs until an enemy does the same. ` : ''}Dock a <b>Trade Terminal</b> beside it (Build, Move, ${TRADE_POST.dock} tiles from its centre) and lay a road or track out to it: your Terminal runs one standing trade route, a Road Train or Freight Train convoy every 2 minutes. The Post itself can't be harmed; Terminals and convoys can.</p>
     <div id="sh-dyn"></div>
+    <div class="section-label">Market board <span class="label-note">one for every colony</span></div><div class="board" id="sh-market"></div>
     <div class="btn-row"><button class="btn primary" id="sh-dock">Dock a Trade Terminal here</button></div>${flavorLine('post')}`;
   openSheet('post', t, html);
   $('sh-dock').onclick = () => { sfx('click'); enterPlaceMode('terminal'); };
@@ -12009,10 +12025,15 @@ function refreshSheet() {
     if (!post) { closeSheet(); return; }
     const docks = S.buildings.filter((b) => !b.dead && BDEFS[b.type].terminal && nearPost(b.x, b.y) === post);
     const who = docks.map((b) => (b.owner === ME ? 'You' : playerName(b.owner)) + (b.built ? '' : ' (building)')).join(', ') || 'Nobody yet';
-    const L = getE(S.players[ME].lander), holder = S.owner[UI.sheetFor];
-    $('sh-dyn').innerHTML = `<div class="kv"><span>Docked here</span><span>${who}</span></div>` +
+    const L = getE(S.players[ME].lander), holder = S.owner[UI.sheetFor], h = postHolder(post), cap = post.cap || 0;
+    const name = (p) => (p === ME ? 'You' : esc(playerName(p, true)));
+    $('sh-post-sub').textContent = !warOn() ? 'Neutral: open to every colony' : h >= 0 ? `Held by ${h === ME ? 'you' : playerName(h, true)}` : 'Held by no one';
+    $('sh-dyn').innerHTML = (warOn() ? `<div class="kv"><span>Held by</span><span>${h >= 0 ? name(h) : 'No one'}</span></div>` : '') +
+      (warOn() && cap > 0 && post.by >= 0 ? `<div class="kv"><span>Being taken by</span><span>${name(post.by)}: ${Math.floor(cap)} of ${MEGA.cap} s</span></div><div class="post-cap"><i style="width:${Math.round((cap / MEGA.cap) * 100)}%;background:${PLAYER_COLORS[post.by]}"></i></div>` : '') +
+      `<div class="kv"><span>Docked here</span><span>${who}</span></div>` +
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, post)}</span></div>` : '') +
-      (holder >= 0 ? `<div class="kv"><span>Land round it</span><span>${holder === 0 ? 'Yours' : playerName(holder) + '\'s'}</span></div>` : '');
+      (holder >= 0 ? `<div class="kv"><span>Land round it</span><span>${holder === ME ? 'Yours' : playerName(holder) + '\'s'}</span></div>` : '');
+    renderBoard($('sh-market'));
     const mine = docks.some((b) => b.owner === ME);
     $('sh-dock').hidden = mine;
   } else if (UI.sheetKind === 'res') {

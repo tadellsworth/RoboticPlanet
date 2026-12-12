@@ -29,6 +29,7 @@ const setup = `
   deserializeGame(SAVE);
   const R = 1, P = S.players[R], L = getE(P.lander);
   S.players[0].passive = true;
+  for (const q of S.posts || []) q.hold = R; // (the rival holds the Trade Posts, as its Terminal was trading in the save: aiPostHold stays home)
   const steps = (s) => { const end = S.tick + Math.round(s / SIM_STEP); while (S.tick < end && S.winner < 0) simStep(SIM_STEP); };
   // Armed warbots into the rival's garrisons, nearest its Command Base first (as if its Foundry had made them).
   const arm = (n) => {

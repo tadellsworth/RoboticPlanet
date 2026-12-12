@@ -470,6 +470,7 @@ function aiThink(p) {
   aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
   if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
+  aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -1581,7 +1582,7 @@ function aiThink(p) {
   let best = null, bestScore = -Infinity, bestAvail = 0, bestNeed = 0, heldB = null, heldScore = -Infinity, heldGun = 0;
   const sharp = aiSharp(p);
   for (const b of S.buildings) {
-    if (b.dead || !rival(b.owner) || calmB(b) || aiGraveHomeShut(b)) continue; // whichever rival's building is in reach (not on a Trade Post's ground: nothing's attacked there; on The Graveyard, nothing on a rival's home hulk early on: aiGraveHomeShut)
+    if (b.dead || !rival(b.owner) || aiGraveHomeShut(b)) continue; // whichever rival's building is in reach (on The Graveyard, nothing on a rival's home hulk early on: aiGraveHomeShut)
     const sp = aiSpare(p, b, false), avail = sp.n;
     if (avail < 2) continue;
     // Enough for the garrison, the defences that cover it (aiGuards: Pulse Turrets, Minigun Nests, Bunkers, Mortar
@@ -1990,7 +1991,7 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   // 3.6 tiles off stood by its flag from minute 26 to the cap, neither shooting the Quarry nor marching on.
   for (const r of S.rallies) {
     if (r.owner !== p || !r.landing || S.time - r.landing < 15 || (P.beach && !P.beach.go && P.beach.rid === r.id)) continue;
-    if (S.buildings.some((b) => !b.dead && foes(b.owner, p) && b.owner >= 0 && !calmShield(b) && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) < RALLY_REACH2)) continue;
+    if (S.buildings.some((b) => !b.dead && foes(b.owner, p) && b.owner >= 0 && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) < RALLY_REACH2)) continue;
     const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
     let tgt = null, bd = Infinity;
     for (const b of S.buildings) {
@@ -4580,7 +4581,7 @@ function aiRaid(p, lvl) {
   // working buildings, Fuel Stations and Depots within 3 tiles.)
   const econ = H ? S.buildings.filter((b) => !b.dead && b.owner === enemy && b.built && !BDEFS[b.type].mil && (BDEFS[b.type].staff || BDEFS[b.type].charger || BDEFS[b.type].store)) : null;
   // (A Salvager's favourite of all: the road the enemy's trade convoys run, its Terminals' lanes (see doHaul), out of
-  // the guns' reach and off the Trade Post's ground, where nothing shoots. It waits a minute longer there for one.)
+  // the guns' reach. It waits a minute longer there for one.)
   const lanes = H ? aiConvoyLanes(enemy) : null;
   const spots = [];
   for (let t = 0; t < S.W * S.H; t++) {
@@ -4588,7 +4589,7 @@ function aiRaid(p, lvl) {
     const lane = !!lanes && lanes.has(t);
     if (HEAT.flow[t] < 1 && !lane) continue;
     const i = t % S.W, j = (t / S.W) | 0;
-    if (guards.some((g) => dist2(g.x, g.y, i, j) < g.r2) || calmAt(i + 0.5, j + 0.5)) continue;
+    if (guards.some((g) => dist2(g.x, g.y, i, j) < g.r2)) continue;
     let sc = HEAT.flow[t] - dist(i, j, S.W / 2, S.H / 2) * 0.05;
     if (H && sc > 0) { let n = 0; for (const b of econ) if (dist2(b.x, b.y, i, j) <= 9) n++; sc *= 1 + 0.5 * Math.min(n, 4); }
     if (lane) sc = (Math.max(sc, 1) + 4) * 3;
@@ -4658,7 +4659,7 @@ function aiRailSpots(p, enemy, guards) {
   for (let t = 0; t < S.W * S.H; t++) {
     if (!S.rail[t] || !per.has(comp[t]) || !railRaidable(t, p) || wayOwner(t) !== enemy) continue;
     const i = t % S.W, j = (t / S.W) | 0;
-    if (guards.some((g) => dist2(g.x, g.y, i, j) < g.r2) || calmAt(i + 0.5, j + 0.5)) continue;
+    if (guards.some((g) => dist2(g.x, g.y, i, j) < g.r2)) continue;
     let sc = AI_RAIL_RAID.train * Math.min(per.get(comp[t]), AI_RAIL_RAID.most) - dist(i, j, S.W / 2, S.H / 2) * 0.05;
     if (B.junc[t]) sc += AI_RAIL_RAID.junc;
     if (sts.some((b) => dist2(b.x, b.y, i, j) <= AI_RAIL_RAID.near * AI_RAIL_RAID.near)) sc += AI_RAIL_RAID.station;
@@ -4690,7 +4691,7 @@ function aiMagCut(p, guards, size, st) {
     if (!d.pylon && !d.magterm) continue;
     const ends = magLineOf(b);
     if (!ends || !linePods(ends[0]).length) continue; // (a line that carries something)
-    if (gunCovers(p, tIdx(b.x, b.y)) || guards.some((g) => dist2(g.x, g.y, b.x, b.y) < g.r2) || calmAt(b.x + 0.5, b.y + 0.5)) continue;
+    if (gunCovers(p, tIdx(b.x, b.y)) || guards.some((g) => dist2(g.x, g.y, b.x, b.y) < g.r2)) continue;
     // (Less where a fort near it would sortie, or the foe's warbots stand: a band sent at a Terminal by an Outpost was
     // met there and called home before it fired a shot.)
     let near = 0;
@@ -4980,6 +4981,13 @@ function aiRoutePrice(p, i, j) {
  */
 const AI_TRADE_REVIEW = 300;
 /**
+ * The shared board (TERMINAL): a good that some colony has sold down below AI_TRADE_FLOOR of its full price isn't sent,
+ * unless what it brings back is wanted outright (want: short of Crystal, Fuel or Ore); it waits for the price to come
+ * back, or sends something else. (On one board two colonies selling the same good drive it to the floor: a rival
+ * would otherwise go on dumping into a crashed price.)
+ */
+const AI_TRADE_FLOOR = 0.6;
+/**
  * A deadly road (Pioneer and up): a Terminal that has lost `n` convoys within `within` s (b.lostN, b.aiLost: when the
  * last ones were lost) stands its route down for `down` s (b.aiDown), so the Road Trains and goods aren't fed to the
  * foe's raiders run after run. (Long haul seed 11, Warlord, squeezed: its Terminal at the Trade Posts 55 rows south lost
@@ -5004,6 +5012,7 @@ function aiTrade(p, me) {
     if (b.aiDown > S.time) { if (b.route) setTradeRoute(b, null); continue; }
     const cur = b.route;
     if (cur && (b.runs || 0) !== b.aiRuns) { b.aiRuns = b.runs || 0; b.aiAt = S.time; } // (a run made: it's moving)
+    if (cur && !terminalOpen(b)) b.aiAt = S.time; // (a post it doesn't hold: no runs, but the route isn't to blame: aiPostHold)
     const stalled = !!cur && S.time - (b.aiAt ?? S.time) > AI_TRADE_STALL;
     const urgent = !!cur && (((P.crLow || P.fuelDry || P.fuelShort || P.oreLow) && !want(cur.get)) || (P.crLow && cur.give === 'crystal'));
     if (cur && !stalled && !urgent && S.time - (b.aiPick ?? -999) < AI_TRADE_REVIEW) continue;
@@ -5015,8 +5024,9 @@ function aiTrade(p, me) {
       if (spare < 0) return -Infinity;
       const k = short.indexOf(get);
       if (k < 0 && !want(get)) return -Infinity; // (only for what it's short of, or wants)
+      if (!want(get) && ((S.market && S.market.sat[give]) ?? 1) < AI_TRADE_FLOOR) return -Infinity; // (a crashed price: AI_TRADE_FLOOR)
       // (How much of what it sends comes back in worth: a little over a third for a raw good, three-quarters for a made one buying a raw one.)
-      const worth = ((sellPrice(p, give) / buyPrice(get)) * TRADE_VALUE[get]) / TRADE_VALUE[give];
+      const worth = ((sellPrice(give) / buyPrice(get)) * TRADE_VALUE[get]) / TRADE_VALUE[give];
       // When the Fabs run short, the actual batch of parts matters more than a good exchange rate on a small lot.
       const parts = P.crLow && (get === 'chip' || get === 'crystal') ? tradeRun(p, { give, get }, b).pay : 0;
       // (Fuel too: Cement brings back 2 Fuel a run, Alloy 8. Short of Fuel, a squeezed rival sent Cement.)
@@ -5029,7 +5039,8 @@ function aiTrade(p, me) {
       if (sc > bs) { bs = sc; best = { give, get }; }
     }
     b.aiPick = S.time;
-    if (!best) continue;
+    // (Nothing worth sending, and what it sends has crashed: it stops till the price comes back. AI_TRADE_FLOOR)
+    if (!best) { if (cur && !want(cur.get) && ((S.market && S.market.sat[cur.give]) ?? 1) < AI_TRADE_FLOOR) setTradeRoute(b, null); continue; }
     // (One under way is only given up for something better: a stalled one for any other, the rest for what's wanted
     // more, or for a clearly better route at a review.)
     if (cur && !stalled && (best.give !== cur.give || best.get !== cur.get)) {
@@ -5059,7 +5070,7 @@ function crystalHeld(b, r) {
 }
 
 /** What a bomb is worth dropping on, for the AI: its most valuable buildings, and a loaded Tanker. */
-const AI_BOMB_VALUE = { nukesilo: 14, silo: 12, munitions: 10, reactor: 9, fueltank: 9, keep: 7, refinery: 7, foundry: 6, armory: 6, airfield: 6, fab: 5, generator: 4, smelter: 4 }; // (no Trade Terminal: nothing is bombed on a Trade Post's ground)
+const AI_BOMB_VALUE = { nukesilo: 14, silo: 12, munitions: 10, reactor: 9, fueltank: 9, keep: 7, refinery: 7, foundry: 6, armory: 6, airfield: 6, fab: 5, generator: 4, smelter: 4 }; // (no Trade Terminal: its warbots go for those and their convoys)
 
 /**
  * The AI's Vulcan Bomber: one, built at its Airfield's hangar, and a sortie at most every AI_BOMB_GAP s, at the
@@ -5148,7 +5159,6 @@ function aiGunThreats(p) {
     let score = 0, n = 0;
     for (const e of S.buildings) {
       if (e.dead || e.owner !== p || dist2(e.x + 0.5, e.y + 0.5, b.x + 0.5, b.y + 0.5) > r2) continue;
-      if (sharp && calmB(e)) continue; // (aiSharp: nothing is shot on a Trade Post's ground: no threat to it)
       const def = BDEFS[e.type];
       n++;
       score += e.type === 'lander' ? 8 : def.store || def.staff || def.out || def.charger ? 3 : def.war ? 1 : 2;
@@ -5412,7 +5422,7 @@ function aiEasyPick(p, lvl, enemy, from, n, shields) {
   const fi = clamp(Math.floor(from.x), 0, S.W - 1), fj = clamp(Math.floor(from.y), 0, S.H - 1);
   const list = [];
   for (const b of S.buildings) {
-    if (b.dead || b.owner !== enemy || !b.built || BDEFS[b.type].barrier || calmShield(b) || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
+    if (b.dead || b.owner !== enemy || !b.built || BDEFS[b.type].barrier || aiGraveHomeShut(b) || aiBeaten(P, b, n)) continue;
     let at = null, ad = Infinity;
     for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
       const i = b.x + di, j = b.y + dj, d = dist2(i + 0.5, j + 0.5, from.x, from.y);
@@ -7987,7 +7997,7 @@ function aiTunnelNear(x, y, r) {
 /** Where rival p's Quake from Ray b would do the most: the foe's buildings and road tiles in a circle within reach. { i, j, s } or null. */
 function aiQuakeSpot(p, b) {
   const c = bCentre(b), R2 = SUNDER.quake * SUNDER.quake;
-  const theirs = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && !isWild(e.owner) && !calmB(e) && dist(c.x, c.y, e.x + 0.5, e.y + 0.5) <= SUNDER.range + SUNDER.quake);
+  const theirs = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && !isWild(e.owner) && dist(c.x, c.y, e.x + 0.5, e.y + 0.5) <= SUNDER.range + SUNDER.quake);
   const mine = S.buildings.filter((e) => !e.dead && e.built && (e.owner === p || (e.owner >= 0 && !foes(e.owner, p))) && dist(c.x, c.y, e.x + 0.5, e.y + 0.5) <= SUNDER.range + SUNDER.quake);
   let best = null;
   for (const e of theirs) {
@@ -8236,6 +8246,62 @@ function aiMegaHold(p, lander) {
   if (r && r.sent && r.rally) { if (tgt.owner !== p) r.rally.first = tgt.id; P.megaHold = { rid: r.rally.id, id: tgt.id, t: S.time }; }
 }
 
+/*
+ * The Trade Post (TRADE_POST): only the colony holding it trades. Once its own Trade Terminal stands docked there, a
+ * rival takes the post when it doesn't hold it (no one does, or a foe does), and goes back to it when a foe's clock
+ * runs there or a foe's armed robots stand by it: a band under a flag by the pad (P.postHold: { rid, t, q }), as for a
+ * knocked-out megastructure (aiMegaHold), called home once the post is its own and quiet for AI_POST.stay s, or after
+ * AI_POST.give s if it can't take it or its band is beaten off (then it rests AI_POST.rest s before it tries again).
+ * It's a side show, never the war: a small band (AI_POST.own, or twice the foes there and 2 more), none at all when
+ * more than AI_POST.most of the foe's armed robots guard it, and none to a spot the foe's guns cover. (Benched Dec 11 2026: a band of 8 sent from 7 minutes in, before any Terminal,
+ * cost a Warlord its first attack, the one that won Long haul seed 3 at 11 minutes.) Not while it is shut in and
+ * starved (P.starved, P.breakout): breaking out comes first.
+ */
+const AI_POST = { every: 5, stay: 45, give: 240, rest: 240, own: 3, near: 8, most: 2 };
+function aiPostHold(p, lander) {
+  if (!S.posts || !S.posts.length || !warOn()) return;
+  const P = S.players[p];
+  if (S.time < (P.postT || 0)) return;
+  P.postT = S.time + AI_POST.every;
+  // (Not while it is shut in, starved of a resource: breaking out comes first. AI_RELENT)
+  if (P.starved || P.breakout) { if (P.postHold) { if (rallyById(P.postHold.rid)) recallRally(P.postHold.rid); P.postHold = null; } return; }
+  // (The post its Terminal is docked at: none, nothing to trade there, no band.)
+  const term = S.buildings.find((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].terminal && nearPost(b.x, b.y));
+  if (!term && !P.postHold) return;
+  const post = term ? nearPost(term.x, term.y) : S.posts.reduce((a, q) => (dist2(q.x, q.y, lander.x, lander.y) < dist2(a.x, a.y, lander.x, lander.y) ? q : a));
+  const cx = post.x + 0.5, cy = post.y + 0.5, R2 = AI_POST.near * AI_POST.near;
+  let foeNear = 0;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && !isWild(u.owner) && isArmy(u) && botArmed(u) && dist2(u.x, u.y, cx, cy) <= R2) foeNear++;
+  const ours = postTrades(p, post), quiet = ours && !foeNear && !(post.by >= 0 && foes(post.by, p) && post.cap > 0);
+  const H = P.postHold;
+  if (H) {
+    const r = rallyById(H.rid);
+    if (r) {
+      if (quiet) { if (!H.q) H.q = S.time; if (S.time - H.q < AI_POST.stay) return; }
+      else { H.q = 0; if (S.time - H.t < AI_POST.give) return; P.postT = S.time + AI_POST.rest; }
+      recallRally(H.rid);
+    } else if (!ours) P.postT = S.time + AI_POST.rest; // (its band beaten off: it rests too)
+    P.postHold = null;
+    return;
+  }
+  if (quiet || !term || foeNear > AI_POST.most) return;
+  // (A free tile within reach of the pad its robots can walk to, nearest its base.)
+  const z = S.zone[tIdx(lander.x, lander.y)], Rr = Math.ceil(TRADE_POST.pad + 0.5 + MEGA.reach);
+  let t = -1, bd = Infinity;
+  for (let j = post.y - Rr; j <= post.y + Rr; j++) for (let i = post.x - Rr; i <= post.x + Rr; i++) {
+    if (!inMap(i, j)) continue;
+    const k = tIdx(i, j);
+    if (!walkable(k) || S.bAt[k] || S.zone[k] !== z || padAt(i + 0.5, j + 0.5) || !postReach(post, { x: i + 0.5, y: j + 0.5 }) || gunCovers(p, k)) continue;
+    const d = dist2(i, j, lander.x, lander.y);
+    if (d < bd) { bd = d; t = k; }
+  }
+  if (t < 0) return;
+  const at = { x: t % S.W, y: (t / S.W) | 0 }, avail = aiSpare(p, at, 'flag').n, need = Math.max(AI_POST.own, foeNear * 2 + 2);
+  if (avail < need) return;
+  const r = sendToRally(p, at.x, at.y, need, true, false, true);
+  if (r && r.sent && r.rally) P.postHold = { rid: r.rally.id, t: S.time, q: 0 };
+}
+
 function aiDamSpot(p, d, lander) {
   const z = S.zone[tIdx(lander.x, lander.y)];
   let best = -1, bd = Infinity;
@@ -8455,7 +8521,7 @@ function aiGunTarget(p, from) {
   const R = BDEFS.pdturret.range + AI_SPACE.pdMargin;
   let best = null, bs = -Infinity;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || BDEFS[b.type].wild || BDEFS[b.type].pd || BDEFS[b.type].viaduct || BDEFS[b.type].ropeway || BDEFS[b.type].barrier || calmB(b) || captureOnly(b)) continue; // (never the spans: its own army crosses on the land they join)
+    if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || BDEFS[b.type].wild || BDEFS[b.type].pd || BDEFS[b.type].viaduct || BDEFS[b.type].ropeway || BDEFS[b.type].barrier || captureOnly(b)) continue; // (never the spans: its own army crosses on the land they join)
     const c = bCentre(b);
     if (pds.some((d) => dist2(d.x + 0.5, d.y + 0.5, c.x, c.y) <= R * R)) continue;
     const s = (AI_GUN_VALUE[b.type] || 2) - dist(c.x, c.y, from.x, from.y) * 0.06 + (S.grave && arbHolder() === b.owner && aiArbFort(b) ? 8 : 0); // (The Graveyard: what holds the Arbiter)
