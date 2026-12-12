@@ -147,7 +147,19 @@ should a held robot leave its tile to reload when a garrison with Ammo is next t
 dig in where they stand on Hold? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
 
-## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; not started)
+## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed Dec 12, to build next)
+
+**The owner's calls (Dec 12 2026):** a slow Tunneler from the Bot Foundry digs about 20 s a tile through soil, 35 s
+through rock or under water, 1 Fuel a tile, no length limit; robots walk through, Workers lay road or rail inside;
+portals on the surface are the weak points (shot down, or a stretch caved in by Graders, heavy bombs or Missiles);
+the side being dug under hears it ("Drilling heard beneath your land", within 6 tiles of its buildings); it **replaces
+the Sap Head** (old saves keep their saps); the rival tunnels for supply and for raids. The view: a faint dashed line
+and lit portals in the normal view, and an **Underground view** toggle (U) that fades the surface to a grey third and
+lights the tunnels. **Art: option A, "Auger"** (a squat armoured tank on wide treads with a conical spiral auger, deck
+hopper and belt; a round bore with a concrete road; a steel ring collar in a concrete headwall with sodium lights),
+from the concepts canvas https://claude.ai/artifact/SesDTo2qrsmPX7ary9FFck; its scenes are renderer/b/tunneler.js
+(`?v=a`), portal.js and spoil.js (portals still to render facing east and west).
+
 
 The owner's idea: roads and rail lines underground, where towers and bombers can't hit them. A Tunneler, a drill
 unit, digs underground passages in a line; units move through them, and builders lay road or track in them.
