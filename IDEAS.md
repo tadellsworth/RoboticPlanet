@@ -1630,6 +1630,14 @@ fights; no deposits on a post's ground (the owner, Nov 2026). Still open:
   now it does stand at the limit (10% of looks). **Shipped.**
   C, its civilians stopped at half the limit (`armyRoom` at least the limit's half less the army; the idle extras
   recycled by aiScrap): sealed+fortress 4/5/3, 5.5 of 12, no better than main; stopped there.
+  D+C+A (A: warbots pull out for repairs only with their Repair Station within 30 tiles, `P.retreatFar`): jitters 0 and
+  1 **15/11/10, 20** (sealed+fortress 8/1/3), jitters 2 and 3 **18/10/8, 22**: **33/21/18, 42 over 72** against D's
+  29/32/11, 34.5 and main's 31; more draws, but 4 more wins than D and 8 more than main. **Shipped** (with a Tunneler
+  order kept past the civilian cap: the cap had stopped the rival ever making one in `tunneler-ai-test`). D+A without C:
+  12/19/5, 14.5 at jitters 0 and 1 (D alone 15), so A alone adds nothing and C alone nothing either; together they do,
+  or 72 games still can't tell. At 45 minutes D+C+A has 44 civilians (D 50) and an army of 22 against the turtler's 18
+  (D 24 against 22); its Foundry waits on the limit 4.5% of its looks (D 11%). Open: its Foundry still waits on Alloy
+  and Chips more than half its looks; a 72-game D+C to tell C from A.
 - **The rivals' escort:** two warbots, as for a person; the plan's "an Outpost on the way" isn't built.
 - **Ports and ships:** a Port-side Terminal (Container Ship convoys) would suit the island maps.
 

@@ -4890,12 +4890,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Foundry's Worker was sent off to help elsewhere while it waited for Alloy or Chips (`benchHolds`), so it often stood
   without one when they came: 14% of its looks at 45 minutes on the Warlord bench, 3% now. Bench (72 games, jitters 0
   to 3): 29/32/11, 34.5, against main's 25/35/12, 31 (IDEAS.md).
+- **Civilians at half the limit, and no long walks home to mend** (Warlord only, `aiSharp`; Dec 2026): its civilians
+  stop at `AI_CIV_SHARE` (0.5) of the bot limit whatever army it wants (`armyRoom` is at least the limit less that share
+  less the army: Workers, Haulers and the rest stop being made, not a Tunneler, and idle extras go to aiScrap), so late in a war the room
+  goes to warbots (before, `armyRoom` capped at `AI_ARMY_ROOM` of the limit let civilians fill 50 to 58 of its 90). And a
+  hurt warbot of its pulls out for repairs (`P.retreatAt`) only with its Repair Station within `AI_MEND.far` (30) tiles
+  (`P.retreatFar`, read in `warbotAct`); further off it fights on (the walk home through the foe's land was where most
+  of its mending warbots died). With the staffed Foundry, the Warlord bench over 72 games: 33/21/18, 42 (IDEAS.md).
 - **Field repairs** (Warlord only: `aiMend`, `AI_MEND` in `js/ai.js`; the owner's ask of Dec 10 2026, "pull back damaged
   units instead of fighting to the death"). With an army of its attack threshold or more, the rival wants a Repair Station
   within `AI_MEND.near` (10) tiles of its front fort (the fort nearest its foe's Command Base, as for a Barracks), one site at
   a time and `AI_MEND.most` (3) in all (`P.mendWant`: placed `AI_MEND.back` (4) tiles behind that fort, away from the
   foe), and its hurt warbots pull out at half health (`P.retreatAt`, `AI_MEND.retreat`) instead of 35%, and go back in once
-  mended. Both are a player's tools: build where you like, and set an Army Group's Retreat when weak. On the Warlord
+  mended (only with a Repair Station within `AI_MEND.far`, 30 tiles: see below). Both are a player's tools: build where you like, and set an Army Group's Retreat when weak. On the Warlord
   bench (18 games, the turtler on 4 sites) it scored 9 to main's 8.5 (8 wins to 6, 2 draws to 5): IDEAS.md. The bench keeps it off for its turtler (`aiSharp`).
 - **Megastructures only with parts to spare** (every level: `aiMegaSpare`, `AI_MEGA_SPARE`): a rival starts Arrival
   City outside Domination (in Domination its land counts twice, and the old rule stands), its Orbital Lift or a Deep Core

@@ -52,6 +52,8 @@ const AI_CORE = ['mine', 'smelter', 'fab', 'foundry'];
 const AI_FEW = 8, AI_ENOUGH = 10, AI_PLENTY = 16;
 /** Room kept under the bot limit for the army it wants (a share of the limit at most), and for workers past that. */
 const AI_ARMY_ROOM = 0.4, AI_WORKER_ROOM = 6;
+/** The sharper Warlord's civilians (aiSharp): at most this share of the bot limit. */
+const AI_CIV_SHARE = 0.5;
 /**
  * Scrapping extras (see aiScrap): robots it has more of than it uses go to its Bot Foundry to be recycled, at most
  * `batch` on their way at once, and only ones with nothing to do (none carrying goods, running a building or building).
@@ -1263,7 +1265,10 @@ function aiThink(p) {
   // army again. Workers stop where they would eat into that room, and so do the other non-fighting robots (but the one
   // Tanker it can't do without); warbots past what it wants leave AI_WORKER_ROOM free, for the workers it loses.
   const botCap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS, spare = botCap - sumValues(kinds);
-  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(botCap * AI_ARMY_ROOM)) - army);
+  // (aiSharp: its civilians stop at AI_CIV_SHARE of the limit whatever the army it wants, so late in a war the room
+  // they would fill goes to warbots, and the extras with nothing to do are recycled: aiScrap.)
+  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(botCap * AI_ARMY_ROOM)) - army,
+    aiSharp(p) ? botCap - Math.floor(botCap * AI_CIV_SHARE) - army : 0);
   const civilOk = spare > armyRoom;
   wantWorkers = Math.min(wantWorkers, workers + Math.max(0, spare - armyRoom));
   let unarmed = 0;
@@ -1395,7 +1400,8 @@ function aiThink(p) {
     // wanted, before it stands: it takes four Chips, and once the Crystal had run out there were none left to make it.
     if ((tradeFirst || me.some((t) => BDEFS[t.type].terminal)) && !(kinds.roadtrain > 0) && !(b.orders.roadtrain > 0)) b.orders.roadtrain = 1;
     // No room under the bot limit but the army's: only the army's specialists (and a first Tanker) are made.
-    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && !(k === 'tanker' && !(kinds.tanker > 0))) delete b.orders[k];
+    // (a Tunneler, aiTunnel, is a war tool: it stays.)
+    if (!civilOk) for (const k in b.orders) if (!(BOTS[k] && BOTS[k].army) && k !== 'tunneler' && !(k === 'tanker' && !(kinds.tanker > 0))) delete b.orders[k];
     // A kind it scrapped lately isn't ordered again (but a Tanker when it has none: see aiScrap), nor are Haulers in place
     // of the Freight Trucks it scrapped (they count towards its Haulers), past AI_SCRAP.minHaulers.
     for (const k in b.orders) if ((aiScrapHeld(P, k) && !(k === 'tanker' && !(kinds.tanker > 0))) ||
@@ -5737,12 +5743,12 @@ function aiBarracks(p, lvl, me, counts) {
  * of their health (P.retreatAt, as a player's Army Group's Retreat when weak), not REPAIR_RETREAT, and go back in once
  * mended (resumeAfterRepair). A player can do both: build where they like, and set the level their group pulls out at.
  */
-const AI_MEND = { every: 20, near: 10, most: 3, hold: 120, back: 4, retreat: 0.5 };
+const AI_MEND = { every: 20, near: 10, most: 3, hold: 120, back: 4, retreat: 0.5, far: 30 };
 function aiMend(p, lvl, me, counts) {
   const P = S.players[p];
   if (!aiSharp(p) || !warOn() || S.time < (P.mendT || 0)) return;
   P.mendT = S.time + AI_MEND.every;
-  P.retreatAt = AI_MEND.retreat;
+  P.retreatAt = AI_MEND.retreat; P.retreatFar = AI_MEND.far;
   if (P.mendWant && S.time >= P.mendWant.until) P.mendWant = null;
   if ((counts.repair || 0) >= AI_MEND.most || me.some((b) => b.type === 'repair' && !b.built) || aiArmyOf(p) < lvl.threshold) return;
   const foeL = getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander);
