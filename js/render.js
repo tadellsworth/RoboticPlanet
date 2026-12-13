@@ -5708,20 +5708,34 @@ function dryCargo(u) {
  * i on side +z is lit as rider 2i + 1 boards, on -z as rider 2i (renderer/b/freight.js and streamliner.js, part=troop).
  */
 const TROOP_WINDOWS = { freight: { x0: -3.0, z: 1.48 }, stream: { x0: -3.0, z: 1.225 } };
+/** The Track Layer's art at each fill level (layerFill): its sleepers all gone, half gone, full (ART_GUIDE Batch 51). */
+const LAYER_FILL = ['-empty', '-half', ''];
+/** Where its gantry's turntable is in its art, in the frame's units (10 across, facing +x): the gantry swings about it. */
+const LAYER_PIVOT = { freight: 2.62, stream: 2.45 };
+/** How full train u's Track Layer is of sleepers, by its hopper's Cement: 2 (more than half), 1, or 0 (none). */
+function layerFill(u) { const n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / trainHopper(u).cement) * 6); return n > 3 ? 2 : n > 0 ? 1 : 0; }
+/** The Track Layer's gantry's swing (radians) while it lays a tile, else 0. */
+function layerSwing(u) { return u.task && u.task.type === 'lay' && u.task.ph === 'lay' ? Math.sin(S.time * 4) * 0.25 : 0; }
 /**
- * A Troop Car or Tank Car from its art (ART_GUIDE Batch 49: the Freight Train's in its gunmetal style, a Streamliner's
- * in its own): the car, then for a Troop Car its windows lit one per two riders (the lit glass from `<set>-car-troop-
- * lights`, clipped window by window), for a Tank Car a gauge along its top in its load's colour, as long as it is full.
- * False when the art isn't in (drawn in code then).
+ * A Troop Car, Tank Car or Track Layer from its art (ART_GUIDE Batches 49 and 51: the Freight Train's in its gunmetal
+ * style, a Streamliner's in its own): the car, then for a Troop Car its windows lit one per two riders (the lit glass from
+ * `<set>-car-troop-lights`, clipped window by window), for a Tank Car a gauge along its top in its load's colour, as long
+ * as it is full; a Track Layer at its fill level (layerFill), its two lengths of rail while it has Alloy and its gantry,
+ * swung about its turntable while it lays (layerSwing). False when the art isn't in (drawn in code then).
  */
 function drawTrainCarArt(ctx, u, kind, c, s) {
-  const set = u.stream ? 'stream' : 'freight', art = artFor(set + '-car-' + kind, u.owner);
+  const set = u.stream ? 'stream' : 'freight', art = artFor(set + '-car-' + kind + (kind === 'layer' ? LAYER_FILL[layerFill(u)] : ''), u.owner);
   if (!art) return false;
   const size = s * 0.775, k = size / 10; // (the frame: 10 units across, drawn 0.775 tiles wide)
   drawArt(ctx, art, c.x, c.y, size, c.ang);
   ctx.save();
   ctx.translate(c.x, c.y); ctx.rotate(c.ang);
-  if (kind === 'troop') {
+  if (kind === 'layer') {
+    // its rails while it has Alloy, then its gantry, swung about its turntable while it lays (as the code drawing's)
+    const rails = ART[set + '-car-layer-rails'], arm = artFor(set + '-car-layer-arm', u.owner), px = LAYER_PIVOT[set] * k;
+    if (rails && (u.hop && u.hop.alloy) > 0) drawArt(ctx, rails, 0, 0, size, 0);
+    if (arm) { ctx.translate(px, 0); ctx.rotate(layerSwing(u)); drawArt(ctx, arm, -px, 0, size, 0); }
+  } else if (kind === 'troop') {
     const lit = Math.min(12, Math.ceil((ferryAboard(u).length / trainSeats(u)) * 12)), glass = ART[set + '-car-troop-lights'], w = TROOP_WINDOWS[set];
     if (lit > 0 && glass) {
       ctx.beginPath();
@@ -5743,8 +5757,8 @@ function drawTrainCarArt(ctx, u, kind, c, s) {
   return true;
 }
 /**
- * A Troop Car or Tank Car (TRAIN_CARS) at car c ({ x, y, ang }) of train u: its art (drawTrainCarArt), or while that
- * isn't in, drawn in code. The Troop Car: a coach in dark olive with a team band down its roof and a row of windows down each side, one
+ * A Troop Car, Tank Car or Track Layer (TRAIN_CARS) at car c ({ x, y, ang }) of train u: its art (drawTrainCarArt), or
+ * while that isn't in, drawn in code. The Troop Car: a coach in dark olive with a team band down its roof and a row of windows down each side, one
  * lit amber for every few riders aboard. The Tank Car: a silver tank on a flat frame, two hoops, a dome with its hatch on
  * top, an orange hazard band, and a gauge stripe along it in its load's colour, as long as it is full.
  */
@@ -5758,13 +5772,13 @@ function drawTrainCar(ctx, u, kind, c, s) {
   ctx.rotate(c.ang);
   ctx.fillStyle = '#22262c'; roundRect(ctx, -L / 2, -W / 2, L, W, s * 0.03); ctx.fill(); // (the frame)
   if (kind === 'layer') {
-    // The Track Layer (TRAIN_CARS.layer; no art yet, ART_GUIDE Batch 51): a flat car stacked with sleepers (as many as its
+    // The Track Layer (TRAIN_CARS.layer) while its art (ART_GUIDE Batch 51) isn't in: a flat car stacked with sleepers (as many as its
     // hopper's Cement) and two lengths of rail, and a hazard-yellow gantry over its front with a team lamp, swinging as it lays.
-    const H = trainHopper(u), n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / H.cement) * 6), lay = u.task && u.task.type === 'lay' && u.task.ph === 'lay';
+    const H = trainHopper(u), n = Math.ceil(Math.min(1, ((u.hop && u.hop.cement) || 0) / H.cement) * 6);
     ctx.fillStyle = '#3a3f46'; roundRect(ctx, -L / 2 + s * 0.015, -W / 2 + s * 0.012, L - s * 0.03, W - s * 0.024, s * 0.02); ctx.fill();
     for (let i = 0; i < 6; i++) { ctx.fillStyle = i < n ? '#8a6a45' : 'rgba(0,0,0,0.25)'; ctx.fillRect(-L * 0.42 + i * L * 0.1, -W * 0.36, L * 0.07, W * 0.72); } // (sleepers)
     if ((u.hop && u.hop.alloy) > 0) { ctx.fillStyle = '#b9c2cb'; for (const e of [-0.2, 0.2]) ctx.fillRect(-L * 0.44, e * W - s * 0.008, L * 0.6, s * 0.016); } // (rails)
-    const sw = lay ? Math.sin(S.time * 4) * 0.25 : 0;
+    const sw = layerSwing(u);
     ctx.save(); ctx.translate(L * 0.3, 0); ctx.rotate(sw);
     ctx.fillStyle = '#e0b52c'; ctx.fillRect(-s * 0.025, -W * 0.48, s * 0.05, W * 0.96); // (the gantry)
     ctx.fillStyle = '#26292e'; ctx.fillRect(s * 0.02, -W * 0.12, s * 0.07, W * 0.24); // (its arm)

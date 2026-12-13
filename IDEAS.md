@@ -102,7 +102,7 @@ One line each; the section named holds the detail.
 
 **Art and sound**
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
-- Renders for code-drawn pieces: the Refit Works, Track Layer, Signals, container yard, Dam, Maw, knocked-out megastructures, the Silo's hatch, scrap and bones (in the sections of each).
+- Renders for code-drawn pieces: the Refit Works, Signals, container yard, Dam, Maw, knocked-out megastructures, the Silo's hatch, scrap and bones (in the sections of each).
 - Troop Carrier headlights and a Barracks with its bay (*Troop Carriers*); nicer one-way arrows (*Nicer one-way road arrows*).
 - Backdrops: The Ring's and Orbital platforms' open questions (*Redraw the code-drawn art*, *Three new maps*).
 - Long shadows at dusk, the Ring's shadow and ringshine, a per-tile biome blend (*Sunsets per biome*).
@@ -492,7 +492,7 @@ Haulers based at stations, Haulers riding the Troop Car, the Track Layer car and
   Layer and base a crew at the far station; worth a bench run before building.
 - **Bridges:** should the Track Layer carry a bridge's cost too? (It leaves a bridge tile to storage and waits.)
 - **Laying pace:** about 3 s a tile; a faster "rolling" lay that doesn't stop between tiles would read better.
-- **Art:** the Track Layer car is drawn in code (ART_GUIDE Batch 51).
+- **Art:** the Track Layer car is rendered (ART_GUIDE Batch 51, installed). Open: a sleeper held in the gantry's grab while it lays, and the gantry lowering it onto the new tile.
 
 ## The rival's think kept light; the Lance answer and the Terraform tab tried, Dec 9 2026
 

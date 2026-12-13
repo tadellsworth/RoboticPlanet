@@ -2218,7 +2218,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *The Track Layer* (Dec 9 2026, the owner's design: plant a forward base by rail; sim.js "Track Layer";
     `TRAIN_CARS.layer`: 6 Alloy 6 Cement, `rate` 1.5 s a tile, hopper `hold` 30 Cement 8 Alloy 4 Fiber, `ramp` 5 s to put up a Ramp; `CAR_KINDS`, `CAR_NAME`,
     `TRAIN_UP_KS`). A third car, **Fit a Track Layer** `#sh-tlayer` **J** (a train can take all three: 14 goods), wagon 2
-    (`trainCarAt`; drawn in code in `drawTrainCar`, ART_GUIDE Batch 51). Planned track (`S.railPlan`, Paths → Rail) joined
+    (`trainCarAt`; rendered in 3D, ART_GUIDE Batch 51: `drawTrainCarArt` picks its art by its hopper's Cement (`layerFill`: sleepers full, half, gone), lays its rails over while it has Alloy and swings its gantry while it lays (`layerSwing`); `drawTrainCar` draws it in code while the art isn't in). Planned track (`S.railPlan`, Paths → Rail) joined
     side to side to a line a Track Layer runs on (`layerPlans`: from `S.planQ`, cached a tick, the comps of `layComps`) is
     left for it: `settlePlans` keeps it queued, unpaid (`layerClaims`; bridge tiles too, unless `layFits` says the span costs more than the hopper holds), and so is an unbuilt Ramp site on it (`layerRamp`: `ORDERS.paths` holds `settlePlans` with `settleHold` while it places the drag's Ramps, so they aren't paid from storage before the track is planned). The train runs task `lay`
     (`doLay`): `load` (to its home station, `hopFill` from that station's stock then storage; Fiber only up to what the Ramps on its plans still owe, `layerRampNeed`), `go` (to the track tile

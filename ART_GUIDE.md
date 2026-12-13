@@ -2240,20 +2240,30 @@ Day art only: the morning, evening and night versions aren't rendered yet (the g
 any key without `TOD_KEYS`). The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
 `tunUnderView`) after the canvas's mock-ups.
 
-### Batch 51: the Track Layer car (to do; drawn in code for now)
+### Batch 51: the Track Layer car (installed)
 
 A third Freight Train car (Dec 9 2026; README "Train cars", `TRAIN_CARS.layer`): it lays the track planned on from the end
 of its line, tile by tile, from Cement and Alloy it carries, and puts up a Rail Station there (Deploy station). It runs
-right behind the Troop Car (wagon 2; wagon 1 on a Streamliner without a Troop Car: `trainCarAt`). Until it has art,
-`drawTrainCar` draws it in code: a dark flat car stacked with sleepers (as many as its hopper's Cement), two lengths of
-rail while it has Alloy, and a hazard-yellow gantry over its front with a team lamp that swings while it lays.
+right behind the Troop Car (wagon 2; wagon 1 on a Streamliner without a Troop Car: `trainCarAt`). Rendered in 3D in the
+other cars' styles: the sleepers, rails and gantry are one kit (`renderer/b/layerkit.js`) that `renderer/b/freight.js`
+(`part=layer|layer-rails|layer-arm`, `fill=2|1|0`) builds on the flat car's frame and plank bed and
+`renderer/b/streamliner.js` (the same parts) in the Needle goods car's faired well; rendered by
+`renderer/tools/render_layer.sh`, written as WebP by `renderer/tools/install_layer.py`. Drawn by `drawTrainCarArt` in
+`js/render.js` (the code drawing in `drawTrainCar` stays for when the art isn't in).
+
+The same 256×256 frame and scale as the Batch 49 cars (facing right, no shadow, coupler to coupler 8 of the frame's 10
+units, 0.62 tiles apart along the track); re-lit for morning, evening and night (`TOD_KEYS`). The moving parts are their
+own layers, so they stay live: the car's art at three fill levels, its rails over it, its gantry over those, turned about
+its turntable.
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `freight-car-layer@0/@1` | The flat car's frame (as `freight-car-tank`), a low bed of stacked concrete sleepers and rail lengths, a yellow gantry crane over its front end with a team lamp | Over it in code: the sleepers as the hopper empties (or in art: three fill levels), the gantry's swing while laying |
-| `stream-car-layer@0/@1` | The same for a Streamliner, faired as its other cars | As above |
-
-Same 256×256 frame and scale as the Batch 49 cars; re-lit for morning, evening and night (`TOD_KEYS`).
+| `freight-car-layer@0/@1` | The flat car's frame, bogies, skirts and hazard headstocks (as `freight-car-tank`), a plank bed with low end bulkheads, concrete sleepers stacked three layers deep in three strapped bundles on dunnage, and the gantry's turntable at its front (x 2.62) | While its hopper holds more than half its Cement (`layerFill` 2) |
+| `freight-car-layer-half@0/@1` | The same, the front bundle gone and the middle one part used (a loose top layer, unstrapped) | `layerFill` 1: some Cement left |
+| `freight-car-layer-empty@0/@1` | The same, bare dunnage on the bed | `layerFill` 0: no Cement |
+| `freight-car-layer-rails` | Two lengths of rail on chocks down the sides of the bed, alone (no team colour) | Over the car while its hopper has Alloy |
+| `freight-car-layer-arm@0/@1` | The slewing gantry alone: a broad hazard-yellow box beam across the car with striped ends and amber tip lamps, two hoist trolleys with cable drums and grabs, A-frame legs, a gunmetal operator's cab with a team strip, the team lamp on top of the beam | Over the rails, turned about the turntable (x 2.62 of the frame's 10 units): still while it runs, swinging ±0.25 rad while it lays a tile (`layerSwing`, as the code drawing's) |
+| `stream-car-layer@0/@1`, `-half`, `-empty`, `-rails`, `-arm` | The same for a Streamliner: the Needle goods car's graphite faired shell, closed gangway shrouds and team spine ends, the sleepers in its open well, the gantry on a pedestal at its front (x 2.45); brighter team lamp at evening and night, the cool rim light, as its other cars | As above (turntable x 2.45) |
 
 ### Batch 50: the Streamliner (installed)
 

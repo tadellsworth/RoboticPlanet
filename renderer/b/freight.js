@@ -13,8 +13,11 @@
 //           (x +-3.24, z +-1.8) for the load the game draws.
 //   ?part=loco (default) | flat | hopper | brake (loco rear lenses only, lit) | heads (loco headlight lenses only, lit)
 //        | troop (the Troop Car; ?riders=0..12 lights that many windows) | troop-lit (its windows alone, lit) | tank (the Tank Car)
+//        | layer (the Track Layer, ART_GUIDE Batch 51; ?fill=2|1|0 its sleepers full, half, gone: layerkit.js)
+//        | layer-rails (its two lengths of rail alone) | layer-arm (its slewing gantry alone, about x 2.6)
 //   ?f=k   loco frame k (0..3): roof fans turn 1/4 of a blade gap, wheels a quarter turn
 import { kit } from './robkit.js';
+import { layerLoad, layerRails, layerTurntable, layerArm, only } from './layerkit.js';
 export const config = { pad: false, size: 512 };
 export default function (L) {
   const { box, cyl, hcyl, mesh, beam, group, M, THREE, TEAM } = L;
@@ -185,6 +188,28 @@ export default function (L) {
     }
     finish();
     if (part === 'troop-lit') { L.getRoot().traverse(o => { if (o.isMesh) o.visible = false; }); for (const m of lit) m.visible = true; }
+    return;
+  }
+  if (part === 'layer' || part === 'layer-rails' || part === 'layer-arm') {
+    // the Track Layer: the flat car's frame and plank bed, concrete sleepers stacked on it in three strapped bundles,
+    // two lengths of rail down its sides, a slewing hazard-yellow gantry over its front end with the team lamp on top
+    carFrame();
+    const DY = 1.25, PX0 = 2.62, K = { L, box, cyl, mesh, beam, M, THREE, team: glow, haz, dark, steel, top, armor, amber, roof };
+    box(7.24, 0.12, 3.76, deckP, 0, DY - 0.12, 0, { dirt: 0 });
+    grime(-3.5 * PX, -1.84 * PX, 7 * PX, 3.68 * PX, DY + 0.002, 1.0, 7);
+    for (let x = -3.02; x < 3.3; x += 0.6) box(0.04, 0.012, 3.4, M.plain('#2c3135', 0.6, 0.5), x, DY, 0, { dirt: 0, cast: false });
+    for (const s of [-1, 1]) {                                                     // low end bulkheads, team marker lamps
+      slab([[s * 3.5, -1.84], [s * 3.7, -1.7], [s * 3.7, 1.7], [s * 3.5, 1.84]], DY - 0.05, 0.5, top, { bevel: 0.03 });
+      for (const z of [-1.55, 1.55]) box(0.08, 0.08, 0.18, glow, s * 3.79, 1.0, z, { dirt: 0, cast: false });
+      for (let x = -3.05; x < 3.3; x += 0.9) box(0.14, 0.1, 0.1, dark, x, DY, s * 1.86, { dirt: 0 });   // stake pockets
+    }
+    layerTurntable(K, { px: PX0, y: DY, r: 0.78 });
+    layerLoad(K, { y: DY, sx: 1.12, xs: [-2.55, -0.8, 0.95], fill: part === 'layer' ? +(p.get('fill') ?? 2) : 2 });
+    const rails = layerRails(K, { y: DY, x0: -3.38, x1: 1.78, z: 1.5 });
+    const arm = layerArm(K, { px: PX0, y: DY + 0.12, span: 1.95, hy: 1.75, r: 0.62 });
+    finish();
+    if (part === 'layer') { for (const m of rails) m.visible = false; arm.traverse(o => { if (o.isMesh) o.visible = false; }); }
+    else only(L.getRoot(), part === 'layer-rails' ? rails : arm);
     return;
   }
   if (part === 'tank') {

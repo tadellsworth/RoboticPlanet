@@ -13,10 +13,13 @@
 //                             spine down the roof of every car, tail fins, closed gangway shrouds.
 //   ?part=loco | goods | wagon (the goods car empty, as the game's) | troop | tank
 //        | troop-lit (the troop windows alone, lit: the game shows one per two riders) | brake (the tail lenses alone, lit)
+//        | layer (the Track Layer, ART_GUIDE Batch 51: ?fill=2|1|0 its sleepers full, half, gone) | layer-rails (its two
+//          lengths of rail alone) | layer-arm (its slewing gantry alone, about x 2.45): b/layerkit.js
 //   ?load=crates|ore (goods)   ?riders=0..12 (troop: lit windows)
 //   Evening and night (Needle): a brighter team spine, the nose's marker lamps and a cool low rim light, so its dark
 //   hull still reads on a dark map.
 //   ?view=top (default) | hero (a 3/4 presentation shot of a whole train on track; ?consist=loco,troop,goods)
+import { layerLoad, layerRails, layerTurntable, layerArm, only } from './layerkit.js';
 const Q = new URLSearchParams(location.search);
 const HERO = Q.get('view') === 'hero';
 export const config = HERO ? { pad: false, size: 2400, w: 2400, h: 1260 } : { pad: false, size: 512 };
@@ -315,7 +318,33 @@ export default function (L) {
     if (V === 'a') for (const s of [-1, 1]) box(0.08, 0.05, 0.5, team, s * 3.5, Y0 + BH * 0.75, 0, { dirt: 0, cast: false });
   }
 
+  // the Track Layer: the goods car's faired shell and open well, sleepers stacked in the well in three strapped bundles,
+  // two lengths of rail down its sides, a slewing hazard-yellow gantry over its front end on a pedestal in the well
+  const layerParts = {};
+  function layer(fill) {
+    for (const bx of [-2.5, 2.5]) bogie(bx);
+    box(6.6, 0.4, 3.0, dark, 0, 0.6, 0, { dirt: 0 });
+    skirt(-3.72, 3.72);
+    for (const s of [-1, 1]) { coupler(s * 3.95, s); box(0.22, 0.3, 2.6, haz, s * 3.76, 0.62, 0, { dirt: 0 }); }
+    const prof = carProf(BW, BH * 0.85, BN), WX = 3.05, WZ = 1.38, s0 = prof(0), tOpen = angAt(s0, WZ), top = Y0 + BH * 0.85, FY = Y0 + 0.15;
+    loft(prof, stations(-3.72, 3.72, 60), D.shell, { a0: 0, a1: tOpen, open: true, seg: 12 });
+    loft(prof, stations(-3.72, 3.72, 60), D.shell, { a0: Math.PI - tOpen, a1: Math.PI, open: true, seg: 12 });
+    for (const [a, b] of [[-3.72, -WX], [WX, 3.72]]) loft(prof, stations(a, b, 12), D.shell);
+    box(WX * 2, 0.05, WZ * 2, M.plain('#1c1b19', 0.9), 0, FY, 0, { dirt: 0 });
+    for (const s of [-1, 1]) { box(WX * 2, top - Y0 - 0.2, 0.05, M.plain('#24262a', 0.85), 0, FY, s * WZ, { dirt: 0 }); box(0.05, top - Y0 - 0.2, WZ * 2, M.plain('#24262a', 0.85), s * WX, FY, 0, { dirt: 0 }); }
+    for (const s of [-1, 1]) { box(WX * 2 + 0.1, 0.05, 0.08, D.roof, 0, top - 0.06, s * (WZ + 0.02), { dirt: 0 }); box(0.08, 0.05, WZ * 2 + 0.1, D.roof, s * (WX + 0.02), top - 0.06, 0, { dirt: 0 }); }
+    if (V === 'c') { for (const s of [-1, 1]) box(0.5, 0.03, 0.12, teamHi, s * 3.35, top, 0, { dirt: 0, cast: false }); shroud(); }
+    const K = { L, box, cyl, mesh, beam: L.beam, M, THREE, team: V === 'c' ? teamHi : team, haz, dark, steel, top: D.roof, armor: D.shell, roof: D.roof, amber, parent: PAR };
+    const PX0 = 2.45, PY = top - 0.12;
+    cyl(0.5, PY - FY, dark, PX0, FY, 0, { seg: 32, dirt: 0 });                       // the gantry's pedestal, up out of the well
+    layerTurntable(K, { px: PX0, y: PY, r: 0.6 });
+    layerLoad(K, { y: FY, sx: 0.95, xs: [-2.15, -0.55, 1.05], fill, n: 5, pitch: 0.32 });
+    layerParts.rails = layerRails(K, { y: FY, x0: -2.95, x1: 1.85, z: 1.17 });
+    layerParts.arm = layerArm(K, { px: PX0, y: PY + 0.12, span: 1.85, hy: 1.35, r: 0.5 });
+  }
+
   function build(kind) {
+    if (kind === 'layer' || kind === 'layer-rails' || kind === 'layer-arm') return layer(kind === 'layer' ? +(Q.get('fill') ?? 2) : 2);
     if (kind === 'loco' || kind === 'brake') loco();
     else if (kind === 'troop') troop(+(Q.get('riders') ?? 8));
     else if (kind === 'troop-lit') troop(12);
@@ -340,6 +369,8 @@ export default function (L) {
       const rim = new THREE.DirectionalLight(0xa9c2ff, (TOD === 'night' ? 4 : 1.6) * rk); rim.position.set(8, 4.5, -10); L.getScene().add(rim);
       const rim2 = new THREE.DirectionalLight(0xa9c2ff, (TOD === 'night' ? 2.2 : 0.9) * rk); rim2.position.set(-8, 4.5, 10); L.getScene().add(rim2);
     }
+    if (part === 'layer') { for (const m of layerParts.rails) m.visible = false; layerParts.arm.traverse(o => { if (o.isMesh) o.visible = false; }); }
+    if (part === 'layer-rails' || part === 'layer-arm') only(L.getRoot(), part === 'layer-rails' ? layerParts.rails : layerParts.arm);
     if (part === 'brake' || part === 'troop-lit') {   // the overlays: only these parts, lit
       L.getRoot().traverse(o => { if (o.isMesh) o.visible = false; });
       for (const m of part === 'brake' ? brakeLens : litWin) { m.visible = true; if (part === 'brake') m.material = M.emit('#ff2a1e', 4); }
