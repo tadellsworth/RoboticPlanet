@@ -2468,3 +2468,27 @@ art/tod/evening/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:
 art/tod/night/buildings/oilwell-ruin.png	main	oilruin:#ffa030::oilwell-ruin:c=pump&tod=night	compose.py
 art/tod/night/buildings/refinery-ruin.png	main	oilruin:#5b8cff::refinery-ruin:c=refinery&tod=night	compose.py
 art/tod/night/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:c=fueltank&tod=night	compose.py
+art/buildings/yard-pad.png	main	yard:::yard-pad:part=pad	compose.py
+art/buildings/yard-crane.png	main	yard:::yard-crane:part=crane	compose.py
+art/buildings/yard-trolley.png	main	yard:::yard-trolley:part=trolley	compose.py
+art/buildings/yard-spreader.png	main	yard:::yard-spreader:part=spreader	compose.py
+art/buildings/yard-box.png	main	yard:::yard-box:part=box	compose.py
+art/buildings/yard-box-top.png	main	yard:::yard-box-top:part=boxtop	compose_any.py --b1 3.5 --b2 10 --glow 1.4
+art/tod/morning/buildings/yard-pad.png	main	yard:::yard-pad:part=pad&tod=morning	compose.py
+art/tod/morning/buildings/yard-crane.png	main	yard:::yard-crane:part=crane&tod=morning	compose.py
+art/tod/morning/buildings/yard-trolley.png	main	yard:::yard-trolley:part=trolley&tod=morning	compose.py
+art/tod/morning/buildings/yard-spreader.png	main	yard:::yard-spreader:part=spreader&tod=morning	compose.py
+art/tod/morning/buildings/yard-box.png	main	yard:::yard-box:part=box&tod=morning	compose.py
+art/tod/morning/buildings/yard-box-top.png	main	yard:::yard-box-top:part=boxtop&tod=morning	compose_any.py --b1 3.5 --b2 10 --glow 1.4
+art/tod/evening/buildings/yard-pad.png	main	yard:::yard-pad:part=pad&tod=evening	compose.py
+art/tod/evening/buildings/yard-crane.png	main	yard:::yard-crane:part=crane&tod=evening	compose.py
+art/tod/evening/buildings/yard-trolley.png	main	yard:::yard-trolley:part=trolley&tod=evening	compose.py
+art/tod/evening/buildings/yard-spreader.png	main	yard:::yard-spreader:part=spreader&tod=evening	compose.py
+art/tod/evening/buildings/yard-box.png	main	yard:::yard-box:part=box&tod=evening	compose.py
+art/tod/evening/buildings/yard-box-top.png	main	yard:::yard-box-top:part=boxtop&tod=evening	compose_any.py --b1 3.5 --b2 10 --glow 1.4
+art/tod/night/buildings/yard-pad.png	main	yard:::yard-pad:part=pad&tod=night	compose.py
+art/tod/night/buildings/yard-crane.png	main	yard:::yard-crane:part=crane&tod=night	compose.py
+art/tod/night/buildings/yard-trolley.png	main	yard:::yard-trolley:part=trolley&tod=night	compose.py
+art/tod/night/buildings/yard-spreader.png	main	yard:::yard-spreader:part=spreader&tod=night	compose.py
+art/tod/night/buildings/yard-box.png	main	yard:::yard-box:part=box&tod=night	compose.py
+art/tod/night/buildings/yard-box-top.png	main	yard:::yard-box-top:part=boxtop&tod=night	compose_any.py --b1 3.5 --b2 10 --glow 1.4

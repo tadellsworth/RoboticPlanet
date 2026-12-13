@@ -2310,49 +2310,75 @@ drawing in `drawTrainCar` stays for when the art isn't in); a Streamliner's own 
 Everything is re-lit for morning, evening and night (`TOD_KEYS`). **Explosion:** a loaded Tank Car uses the fuel blast
 (`fx-fuel-blast`, `BLAST.tankcar`); no new art needed.
 
-### Batch 48: Container yards, the gantry crane and the boxes (drawn in code for now; art wanted)
+### Batch 48: Container yards, the gantry crane and the boxes (installed)
 
 Containers, phase 1 (Dec 3 2026; README "Containers, phase 1", `docs/containers-design.md`): a **container yard** is an
-upgrade bought on a Depot's, a Rail Station's or the Command Base's panel, not a building of its own, so it has to sit
-**on that building's own tile** (the Command Base's 1.45 tiles). Freight Trucks, Road Trains and Freight Trains loading
-there take their goods in **boxes of 8 goods of one kind**, and a crane lifts each on or off in a fifth of a second.
-Today it is all drawn in code (`drawYard`, `drawBoxes`, `boxCols`, `yardWork`, `yardStack` in `js/render.js`), in flat
-graded colours (`todColor`), so it reads at 45 px and costs next to nothing to draw. Proper art should keep the same
-layout, so the code can swap image for drawing piece by piece.
+upgrade bought on a Depot's, a Rail Station's or the Command Base's panel, not a building of its own, so it sits **on
+that building's own tile** (the Command Base's 1.45 tiles), at the front left. Freight Trucks, Road Trains and Freight
+Trains loading there take their goods in **boxes of 8 goods of one kind**, and a crane lifts each on or off in a fifth
+of a second. The art (Dec 13 2026) comes from the repo's 3D renderer, `renderer/b/yard.js`, as a set of overlays in the
+buildings' camera and frame, so the game swaps image for drawing piece by piece and the parts that move stay live
+(`drawYardArt`, `yardTint`, `YARD_ART` in `js/render.js`). The code drawing (`drawYard`'s own path, `drawBoxes`' plain
+boxes) stays as the fallback while an image is missing.
 
-**What the code draws now, and what the art should be:**
-- **The pad and stack** (front left of the building, about 0.47 × 0.29 of the tile): a grey concrete pad with a yellow
-  painted edge, and up to **8 boxes** (two rows of two, two high), as many as the store is full (one box for each 30
-  goods it holds; 60 on the Command Base), each in its good's colour, the commonest good first. Art: the pad as an
-  overlay with oil stains and tie-down rails, and one box sprite per good (below) the code stacks.
-- **The gantry crane**: a yellow (safety yellow `#e8b52a`, shade `#8c6410`) rail-mounted portal: two legs either side of
-  the stack on wheel trucks, a box-girder beam across with a lattice under it, a small grey cab and winch house at the
-  left end, and the beam running on as a **boom over the building** to about a third of a tile past its middle, where
-  the vehicles load inside. Art: `yard-crane` (the portal and boom, no trolley), anchored so its feet sit on the pad's
-  front edge, ~0.75 tiles tall in the 3/4 view; it must leave the building's door and roof readable under it (keep the
-  girder thin, the legs at the tile's edges). Team colour: none, or a thin stripe on the cab only: the building already
-  carries the team.
-- **The trolley and spreader**: `yard-trolley`, a dark carriage with two cables down to a spreader frame. The code moves
-  it along the beam: parked over the stack when idle; while a vehicle is handling boxes there it runs out to the boom's
-  end and back in a 0.8 s loop (hoist, travel, lower, let go, back), a box hanging under it out to the vehicle when
-  loading, back to the stack when unloading. No frames needed: the code places it.
-- **The boxes**: `box-<good>` for each good but Crude and Fuel (Fiber, Stone, Ore, Crystal, Alloy, Cement, Chips,
-  Ammo, Asphalt, Missiles, Uranium...): a 20-foot ISO box seen in 3/4 from above, ribbed sides, doors at one end, a small
-  white stencil of the good's icon on the side, painted in the good's colour toned down a quarter to grey (what
-  `boxCols` does: painted steel, not candy). The same box **top-down** (`box-<good>-top`, roof ribbed across, doors at
-  the back) for the vehicles: the code puts 1 on a Freight Truck's bed, 2 on each Road Train trailer and 2 on each
-  Freight Train wagon (with the Cargo tech 1, 3 and 2), front first, each in the good it holds; a part box looks the
-  same as a full one. Loose loads keep today's crates.
-- **Going up** (the 20 s after it's bought): the crane at half strength today. Art could add `yard-crane-site`, the
-  portal in scaffolding without its boom.
+**What was made:**
+- **The slab** (`yard-pad`): dark stained concrete with pour joints, oil and rust under each bay, the four bays' worn
+  painted outlines and their twistlock plates, tyre marks, a yellow edge, and the crane's two rails sunk in it with
+  yellow-and-black end stops; and the crane's shadow on the ground everywhere it falls, over the building's pad too (the
+  crane casts it unseen onto a shadow catcher that fades out past the pad), so the stack is drawn over the shadow and
+  the crane over the stack.
+- **The gantry crane** (`yard-crane`, no trolley): a safety-yellow rail-mounted portal: on each side a sill on two
+  wheel trucks on the rails, two slim legs with knee braces and a portal beam; two box girders across with a trolley
+  rail on top, ties under them and a striped end, running on as a **cantilever boom over the building** to about a third
+  of a tile past its middle, held by dark tie rods from an A-frame over the right legs; a walkway with a handrail along
+  the front girder, a ladder up the front left leg, the grey machinery house (with its grilles and roof fan) and the
+  glazed operator cab at the left end, and lamp heads at both ends of the front girder. Kept slim so the building's
+  roof and door read under it.
+- **The trolley** (`yard-trolley`): a dark carriage on the girders' rails, its hoist drum and motor and a work light
+  under it, rendered parked over the middle of the stack. The code slides it along the boom (`YARD_ART.trolleyHome` to
+  `trolleyOut`): parked when idle; while a vehicle handles boxes there, out to the boom's end and back in the same 0.8 s
+  loop as before (hoist, travel, lower, let go, back), out with a box when loading, back with one when unloading.
+- **The spreader** (`yard-spreader`): the yellow telescopic frame with its end beams, slide housings, headblock and
+  twistlocks. The code lowers it (`spr` to `sprLow`, a world unit apart on screen) and draws the two cables down to it
+  from the trolley's sheaves (`cableA`, `cableB`); a box hangs under it (`hang`).
+- **The boxes** (`yard-box`): one 20-foot box on the stack's back-left bay, **painted white**: ribbed sides, a ribbed
+  roof, corner posts and castings, doors at its left end, a data plate, a soft contact shadow. The code colours it per
+  good (`yardTint`: the picture multiplied by `boxCols(g).body`, the good's colour toned down a quarter to grey, so its
+  light and shade stay) and stencils the good's name in white on its side (lit as the side is), cached per good and per
+  time-of-day image; then stacks up to 8 (two rows of two, two high, back row first: `bay00`..`bay11`, a tier `boxH`
+  up), as many as the store is full (`yardStack`, unchanged). One sprite serves every good, Fiber to Uranium.
+- **The box from above** (`yard-box-top`): the same box top-down in the robots' 10-unit frame, facing right, the roof
+  ribbed across, the doors' header at the back, white; `drawBoxes` stretches it over each deck slot of a Freight Truck,
+  a Road Train trailer or a Freight Train wagon, coloured the same way (zoomed out under 22 px a tile, the plain blocks
+  as before). After dark the day's box is drawn under the time's re-lit one at a little over half, so a load still reads
+  (as the code's boxes were only graded part way).
+- **Going up** (the 20 s after it's bought): the crane, trolley and spreader at 45%, as before. No `yard-crane-site`.
+- **Team colour:** none; the building carries the team.
 
-**Night:** amber lamps at both ends of the girder and a white work light under the trolley (`fxGlow`), and a warm
-pool on the pad (`fxGround`), all scaled by `TOD.state.lights`. Art for morning, evening and night as usual
-(`art/tod/...`); the lamps stay in code.
+**Times of day:** each part re-lit for morning, evening and night (`art/tod/<time>/buildings/yard-*.webp`, in
+`TOD_KEYS`). After dark the crane's lamps light the slab and the stack in the render (a floodlight under the front
+girder and the lamp heads' spill). The lamps' glow, the work light under the trolley and the warm pool on the slab stay
+in code (`fxGlow`, `fxGround`, scaled by `TOD.state.lights`), now at the art's marks.
 
-**Cost:** one pass over your robots a frame to find the yards at work (only while a yard is on screen), the stack's
-goods worked out once a second, a dozen rectangles per yard. Keep the art to a few draws a yard so a big rail hub stays
-cheap (the evening performance work, Nov 2026).
+| Key | File | Registered as |
+|---|---|---|
+| `yard-pad`, `yard-crane`, `yard-trolley`, `yard-spreader`, `yard-box` | `art/buildings/yard-<part>.webp` | each cropped square round what it shows, so its own scale and anchor (printed by the install) in the buildings' frame; drawn at the tile's centre, the Command Base's 1.45 times bigger |
+| `yard-box-top` | `art/buildings/yard-box-top.webp` | a plain image, stretched over a deck slot |
+| the same names under `art/tod/morning/`, `art/tod/evening/`, `art/tod/night/` | re-lit for each time of day | in `TOD_KEYS` (`art/tod/tod-keys.js`) |
+
+How to remake it, from `renderer/`:
+
+```
+bash tools/render_yard.sh            # every part at every time of day (out/yard-game), about a minute
+python3 tools/install_yard.py        # the 24 WebP files into ../art; prints the manifest lines and YARD_ART
+```
+
+If the layout in `b/yard.js` (the `Y` table) changes, paste the printed manifest lines into `art/art-manifest.js` and
+`YARD_ART` into `js/render.js`.
+
+**Cost:** measured with 25 busy yards on screen (README, "Containers, phase 1"): about the same as the code drawing.
+The yard is a dozen image draws (slab, up to 8 boxes, crane, trolley, spreader, a hanging box) and two cable lines;
+each box colour is made once per good per image and kept.
 
 ### Batch 47: the Barracks, the Rack Yard (installed)
 

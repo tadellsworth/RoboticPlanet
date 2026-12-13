@@ -8570,8 +8570,17 @@ function drawBoxes(ctx, goods, sx, sy, ang, x0, len, wid, s, slots) {
   ctx.translate(sx, sy);
   ctx.rotate(ang);
   const gap = Math.max(0.6, len * 0.03), bl = (len - gap * (slots - 1)) / slots, w = wid * 0.92, y = -w / 2, fine = s >= 22;
+  const top = fine ? ART['yard-box-top'] : null; // (the box's art from above, coloured by its goods: yardTint)
   for (let k = 0; k < goods.length; k++) {
     const c = boxCols(goods[k]), x = x0 + (slots - 1 - k) * (bl + gap); // (the first box at the front)
+    if (top) {
+      // (as the code's boxes, only part way into the night: the day's box under the time's re-lit one, so a load reads)
+      const g = goods[k], ga = ctx.globalAlpha, dark = TOD.active && !R.inMap;
+      if (dark) { ctx.drawImage(yardTint(top, g).img, x, y, bl, w); ctx.globalAlpha = ga * 0.55; }
+      withTod(ctx, top, (e) => ctx.drawImage(yardTint(e, g).img, x, y, bl, w));
+      ctx.globalAlpha = ga;
+      continue;
+    }
     ctx.fillStyle = yTodSoft('#15171c', 0.5); ctx.fillRect(x - 0.5, y - 0.5, bl + 1, w + 1);
     ctx.fillStyle = yTodSoft(c.body, 0.5); ctx.fillRect(x, y, bl, w);
     if (!fine) continue;
@@ -8620,8 +8629,83 @@ function yardStack(b) {
 }
 
 /**
- * A container yard on a Depot, Rail Station or Command Base (CONTAINER; drawn in code until it has art: ART_GUIDE.md,
- * "Container yards"): a concrete pad at the front left of the building with a stack of boxes in its goods' colours
+ * Where the container yard's art (ART_GUIDE Batch 48; renderer/b/yard.js, printed by renderer/tools/install_yard.py)
+ * puts its moving parts, in tiles from the tile's centre on screen (the Command Base's times 1.45): the trolley parked
+ * over the stack and out at the boom's end, its two cables' tops, the spreader's top hanging from it and where it is a
+ * world unit lower, the lamps at the girder's ends and the work light under the trolley, the four bays' feet, the middle
+ * of the stack, one box's height (a tier) and its stencil from its foot. The parts' own images are drawn in the same
+ * frame (yard-pad, yard-crane, yard-trolley, yard-spreader, yard-box), so with no offset each sits where it was rendered.
+ */
+const YARD_ART = { trolleyHome: [-0.2835, 0.1099], trolleyOut: [0.3335, 0.1099], cableA: [-0.3258, 0.1099], cableB: [-0.2412, 0.1099], spr: [-0.2807, 0.1324], sprLow: [-0.2744, 0.1844], lampL: [-0.5716, 0.2897], lampR: [0.3882, 0.2897], work: [-0.285, 0.1452], bay00: [-0.3714, 0.2318], bay01: [-0.1469, 0.2318], bay10: [-0.3777, 0.3424], bay11: [-0.1494, 0.3424], pool: [-0.2612, 0.2867], boxH: -0.0455, sten: [-0.0277, 0.0199], hang: 1.15 };
+
+/** The yard's art, when every part of it has loaded (else null: the yard is drawn in code). */
+function yardArt() {
+  const a = ART['yard-pad'], c = ART['yard-crane'], t = ART['yard-trolley'], p = ART['yard-spreader'], b = ART['yard-box'];
+  return a && c && t && p && b ? { pad: a, crane: c, trolley: t, spreader: p, box: b } : null;
+}
+
+/**
+ * A white box's art (`e`: yard-box or yard-box-top, or its re-lit time-of-day version) painted in good `g`'s colour
+ * (boxCols: toned down to painted steel), kept with the image: the picture multiplied by the colour, so its light and
+ * shade stay. The stack's box (not the one from above) gets the good's name stencilled on its side in white.
+ */
+function yardTint(e, g) {
+  const tc = e.tint || (e.tint = {});
+  if (tc[g]) return tc[g];
+  const img = e.img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = boxCols(g).body; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-over';
+  if (Array.isArray(e.anchor) && GOOD[g]) {
+    // the stencil: the good's name in white, lit as the side it's painted on
+    const px = w / (e.scale || 1), sx = (e.anchor[0] + YARD_ART.sten[0] / (e.scale || 1)) * w, sy = (e.anchor[1] + YARD_ART.sten[1] / (e.scale || 1)) * h;
+    const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const tx = t.getContext('2d');
+    tx.font = `bold ${Math.max(6, Math.round(px * 0.019))}px sans-serif`; tx.textAlign = 'center'; tx.textBaseline = 'middle'; tx.fillStyle = '#fff';
+    tx.fillText(GOOD[g].name.toUpperCase(), sx, sy, px * 0.12); // (squeezed to half the box's side at most)
+    tx.globalCompositeOperation = 'source-in'; tx.drawImage(img, 0, 0);
+    x.globalAlpha = 0.85; x.drawImage(t, 0, 0); x.globalAlpha = 1;
+  }
+  return (tc[g] = { img: c, scale: e.scale, anchor: e.anchor, key: (e.key || '') + ':' + g });
+}
+
+/**
+ * The yard drawn from its art (yardArt): the slab with the crane's shadow, the stack (each box its goods' colour, back
+ * row first, two high), the crane (faded while it goes up), the trolley at `f` of the way from over the stack to the
+ * boom's end, its cables down to the spreader `low` world units below its travelling height, and a box of good `carry`
+ * hanging from it.
+ */
+function drawYardArt(ctx, A, b, cx, cy, u, up, f, low, carry) {
+  const Y = YARD_ART, g0 = ctx.globalAlpha, at = (p, dx = 0, dy = 0) => [cx + (p[0] + dx) * u, cy + (p[1] + dy) * u];
+  drawArt(ctx, A.pad, cx, cy, u);
+  const box = (g, dx, dy) => withTod(ctx, A.box, (e) => drawArtRaw(ctx, yardTint(e, g), cx + dx * u, cy + dy * u, u));
+  const stack = yardStack(b), bays = [Y.bay00, Y.bay01, Y.bay10, Y.bay11]; // (the box art stands on bay00)
+  for (const i of [0, 1, 4, 5, 2, 3, 6, 7]) if (i < stack.length) { const p = bays[i & 3]; box(stack[i], p[0] - Y.bay00[0], p[1] - Y.bay00[1] + (i >> 2) * Y.boxH); }
+  if (!up) ctx.globalAlpha = g0 * 0.45;
+  drawArt(ctx, A.crane, cx, cy, u);
+  const tx = (Y.trolleyOut[0] - Y.trolleyHome[0]) * f, ty = (Y.trolleyOut[1] - Y.trolleyHome[1]) * f;
+  drawArt(ctx, A.trolley, cx + tx * u, cy + ty * u, u);
+  const dsx = (Y.sprLow[0] - Y.spr[0]) * low, dsy = (Y.sprLow[1] - Y.spr[1]) * low; // (the spreader lowered `low` units)
+  const s0y = at(Y.spr, tx + dsx, ty + dsy)[1];
+  ctx.strokeStyle = yTod('#202226'); ctx.lineWidth = Math.max(0.6, u * 0.006);
+  ctx.beginPath();
+  for (const c of [Y.cableA, Y.cableB]) { const [x, y] = at(c, tx, ty); ctx.moveTo(x, y); ctx.lineTo(x + dsx * u, s0y); }
+  ctx.stroke();
+  drawArt(ctx, A.spreader, cx + (tx + dsx) * u, cy + (ty + dsy) * u, u);
+  if (carry) { // (its foot a spreader and a box below the spreader's top)
+    const hx = Y.spr[0] + tx + dsx + (Y.sprLow[0] - Y.spr[0]) * Y.hang - Y.bay00[0], hy = Y.spr[1] + ty + dsy + (Y.sprLow[1] - Y.spr[1]) * Y.hang - Y.bay00[1];
+    box(carry, hx, hy);
+  }
+  ctx.globalAlpha = g0;
+  return tx;
+}
+
+/**
+ * A container yard on a Depot, Rail Station or Command Base (CONTAINER; from its art when that has loaded, drawYardArt,
+ * else drawn in code: ART_GUIDE.md Batch 48): a concrete pad at the front left of the building with a stack of boxes in its goods' colours
  * (more the fuller the store), and a yellow gantry crane over it whose boom reaches over the building, where vehicles
  * load. While one is handling boxes there the trolley runs out along the boom and back with a box under it, quick lifts
  * (out to the vehicle when loading, back to the stack when unloading); otherwise it waits over the stack. At night the
@@ -8631,6 +8715,28 @@ function drawYard(ctx, b, cx, cy, s) {
   const k = b.type === 'lander' ? 1.45 : 1, u = s * k, up = S.time >= (b.cyAt || 0);
   const X = (f) => cx + f * u, Y = (f) => cy + f * u, lw = Math.max(1, u * 0.025);
   const g0 = ctx.globalAlpha;
+  const A = yardArt();
+  if (A) {
+    // The art: the trolley's run as the code's below (f: how far out along the boom; low: how far the spreader is let down)
+    const w = up ? yardWork().get(b.id) : null;
+    let f = 0, low = 0, carry = null;
+    if (w) {
+      const p = ((R.time + b.id * 0.37) * 1.25) % 1, ease = (q) => q * q * (3 - 2 * q), f0 = w.load ? 0 : 1, f1 = w.load ? 1 : 0, deep = (at) => (at ? 1.35 : 1.05);
+      if (p < 0.15) { f = f0; low = deep(f0) * (1 - p / 0.15); carry = w.g; }
+      else if (p < 0.5) { f = f0 + (f1 - f0) * ease((p - 0.15) / 0.35); carry = w.g; }
+      else if (p < 0.65) { f = f1; low = deep(f1) * ((p - 0.5) / 0.15); carry = p < 0.6 ? w.g : null; }
+      else f = f1 + (f0 - f1) * ease((p - 0.65) / 0.35);
+    }
+    const tx = drawYardArt(ctx, A, b, cx, cy, u, up, f, low, carry), YA = YARD_ART;
+    const night = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+    if (night > 0.02 && up && typeof fxGlow === 'function') {
+      fxGlow(ctx, X(YA.lampL[0]), Y(YA.lampL[1]), u * 0.1, '#ffc46b', night * 0.9);
+      fxGlow(ctx, X(YA.lampR[0]), Y(YA.lampR[1]), u * 0.1, '#ffc46b', night * 0.9);
+      fxGlow(ctx, X(YA.work[0] + tx), Y(YA.work[1]), u * 0.08, '#fff1cf', night * 0.8);
+      if (typeof fxGround === 'function') fxGround(ctx, X(YA.pool[0]), Y(YA.pool[1]), u * 0.42, '#ffe2b0', night * 0.55);
+    }
+    return;
+  }
   // The pad and its stack: two rows of two, two high at most (back row first).
   ctx.globalAlpha = g0 * 0.82; ctx.fillStyle = yTod('#46484a');
   ctx.fillRect(X(-0.5), Y(0.2), 0.47 * u, 0.29 * u);
