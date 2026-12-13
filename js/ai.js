@@ -1309,6 +1309,9 @@ function aiThink(p) {
     // Triage: workers, and nothing else, until there are enough (but Haulers first while short of the few its
     // economy can't run without, or of the ones it wants while goods wait for pickup with none free, once there are a
     // few workers: until then a worker has to stay free to carry. See aiTriageHaulers).
+    // (aiSharp: Keep staffed on its Bot Foundry, as a player can set it, so its Worker stays while it waits for parts
+    // and it starts the moment they come; not in triage, where every Worker goes down the chain.)
+    if (aiSharp(p)) { if (!few) b.keepStaff = 1; else if (b.keepStaff) delete b.keepStaff; }
     if (few) { b.mode = 'worker'; b.orders = workers >= 3 && aiTriageHaulers(p, me, kinds, wantHaulers) ? { hauler: 1 } : {}; continue; }
     // Workers first while buildings stand empty; then the army gets its share as the game goes on.
     b.mode = S.mode === 'colony' && !S.horde ? 'worker' : workers < Math.min(staffSoon + MIN_FREE_WORKERS, wantWorkers) ? 'worker'
