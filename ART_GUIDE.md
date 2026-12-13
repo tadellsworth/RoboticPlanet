@@ -1962,8 +1962,8 @@ and two lamp hoods; the beam's shadow falls across the road down-sun, from the t
 wash the boards); a sprite could replace them later. Until `oneway` exists, the arrow is drawn as a painted road marking
 (`drawRoadArrow`: a slender white arrow with a dark edge and scuffed paint; on an Express lane every other tile).
 
-**Roads, the redraw (Nov 2026; proposal, the owner to approve).** Concrete and asphalt are still drawn in code and baked
-with the ground (`drawRoad`, `roadShape`), so they cost nothing a frame. Each tile keeps to its own square and every
+**Roads, the redraw (Nov 2026; built, approved by the owner Dec 13 2026).** Concrete and asphalt are still drawn in code and baked
+with the ground (`drawRoad`, `roadShape`; the Express lane `drawExpress`), so they cost nothing a frame. Each tile keeps to its own square and every
 join comes from its neighbours as before, but now: the verge either side is packed dark by traffic; the kerb has a shadow
 down-right and a lit edge up-left; bends and junctions have a small fillet in each inner corner, so they sweep instead of
 meeting square (the outer corner of a bend and a dead end stay round); the wheel tracks are polished a shade darker and a
@@ -1971,6 +1971,12 @@ fine aggregate shows. Concrete: slabs of slightly different shades, a joint acro
 the middle, now and then a hairline crack or a stain. Asphalt: one even surface with an oil line down each lane and, on a
 two-way straight or dead end, a broken pale-yellow centre line (none in a junction). The Express lane has the same kerb
 and verge, polished wheel tracks in both lanes, and a finer aggregate.
+As built: the wheel tracks, an asphalt lane's oil line and concrete's middle joint follow a bend as quarter circles
+about its inner corner (`roadLines`), so they sweep round with the kerb; every crack, stain, slab shade and grain is seeded
+by the tile's place (`hash2` of i, j), so a re-bake never moves them; each arm runs on past the tile's edge under the
+tile's clip, so the shifted verge and shadow layers leave no notch at the seams. The Express lane's kerb sits just
+inside its tile so a thin packed verge shows beside it, and where two lanes of a pair meet the kerbs join as one stone
+median. Bridges, level crossings and the night's lit road edges (`drawRoadGlow`) are unchanged.
 
 ### Batch 23: the Mass Driver and Catcher (installed)
 

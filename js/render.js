@@ -2257,11 +2257,12 @@ function drawSlope(ctx, i, j, x, y, t, n) {
 
 /**
  * Road surfaces: concrete (pale slabs), asphalt (near-black) and the Express lane (darker and bluer, the width of a tile).
- * `kerb`, `hi`: the kerb's stone and its lit top-left edge; `tone`: the surface's light and dark speckle.
+ * `kerb`, `hi`: the kerb's stone and its lit top-left edge; `joint`: concrete's slab joints; `tyre`: the polished wheel
+ * tracks; `speck`: the aggregate's light and dark grains; `line`: asphalt's centre line.
  */
 const ROAD_LOOK = [null,
-  { edge: '#6a6e74', fill: '#b6bac0', w: 12, kerb: '#8d9096', hi: 'rgba(238,236,228,0.55)', joint: 'rgba(70,72,78,0.45)', tyre: 'rgba(60,58,56,0.07)', speck: ['rgba(255,252,244,0.22)', 'rgba(60,62,66,0.18)'] },
-  { edge: '#15171b', fill: '#30333a', w: 12, kerb: '#4c4f55', hi: 'rgba(170,170,165,0.32)', joint: 'rgba(0,0,0,0)', tyre: 'rgba(8,8,10,0.16)', speck: ['rgba(210,205,195,0.16)', 'rgba(0,0,0,0.22)'], line: 'rgba(222,196,120,0.62)' },
+  { edge: '#6a6e74', fill: '#b6bac0', w: 12, kerb: '#8d9096', hi: 'rgba(238,236,228,0.55)', joint: 'rgba(70,72,78,0.45)', tyre: 'rgba(60,58,56,0.11)', speck: ['rgba(255,252,244,0.22)', 'rgba(60,62,66,0.18)'] },
+  { edge: '#15171b', fill: '#30333a', w: 12, kerb: '#4c4f55', hi: 'rgba(170,170,165,0.32)', joint: 'rgba(0,0,0,0)', tyre: 'rgba(8,8,10,0.2)', speck: ['rgba(210,205,195,0.16)', 'rgba(0,0,0,0.22)'], line: 'rgba(222,196,120,0.62)' },
   { edge: '#111317', fill: '#24272e', w: 28 }];
 /** The Express lane's colours (the design sheet's A, renderer/preview/highway_tiles.py): shoulder, median, barrier, lines, cat's-eyes. */
 const XL = { shoulder: '#2f333a', median: '#3a3e44', barrier: '#9ca2a9', barrierSide: '#60666e', amber: 'rgba(255,209,102,0.85)', white: 'rgba(236,238,232,0.85)', red: '#ff463c', cat: '#fafaf0', hazY: '#e8b228', hazK: '#1c1c20' };
@@ -2276,10 +2277,12 @@ function roadShape(ctx, x, y, nb, ww, dx, dy) {
   const straight = n === 2 && ((nb[0] && nb[2]) || (nb[1] && nb[3]));
   if (!straight) { ctx.moveTo(cx + h, cy); ctx.arc(cx, cy, h, 0, Math.PI * 2); }
   else ctx.rect(cx - h, cy - h, ww, ww);
-  if (nb[0]) ctx.rect(cx - h, y + dy, ww, c);
-  if (nb[1]) ctx.rect(cx, cy - h, c, ww);
-  if (nb[2]) ctx.rect(cx - h, cy, ww, c);
-  if (nb[3]) ctx.rect(x + dx, cy - h, c, ww);
+  // (each arm runs on past the tile's edge, whatever the offset, so a shifted layer leaves no gap at the seam: the
+  // tile's clip trims it)
+  if (nb[0]) ctx.rect(cx - h, y - 2, ww, cy - y + 2);
+  if (nb[1]) ctx.rect(cx, cy - h, x + TP + 2 - cx, ww);
+  if (nb[2]) ctx.rect(cx - h, cy, ww, y + TP + 2 - cy);
+  if (nb[3]) ctx.rect(x - 2, cy - h, cx - x + 2, ww);
   // fillets: in the corner between arm k and arm k+1 (N-E, E-S, S-W, W-N), radius r
   const r = Math.min(4, c - h - 0.5);
   if (r <= 0.5) return;
@@ -2291,6 +2294,33 @@ function roadShape(ctx, x, y, nb, ww, dx, dy) {
   }
 }
 
+/**
+ * A band along arm k of a road tile (N E S W) at offset `o` across it (TP units from the centre line, + to the east or
+ * south), `bw` wide, from `d0` to `d1` in from the tile's edge.
+ */
+function roadBand(ctx, x, y, k, o, bw, d0, d1) {
+  const c = TP / 2, L = d1 - d0;
+  if (k === 0) ctx.fillRect(x + c + o - bw / 2, y + d0, bw, L); else if (k === 2) ctx.fillRect(x + c + o - bw / 2, y + TP - d1, bw, L);
+  else if (k === 1) ctx.fillRect(x + TP - d1, y + c + o - bw / 2, L, bw); else ctx.fillRect(x + d0, y + c + o - bw / 2, L, bw);
+}
+
+/**
+ * Lines along a road tile at offsets `offs` across it, `bw` wide: straight down each joined arm, or round a bend as
+ * quarter circles about the bend's inner corner, so wheel tracks and oil lines sweep round with the kerb (`bend`: the
+ * first of the bend's two arms, N-E 0, E-S 1, S-W 2, W-N 3; -1 for none). `d1` is how far in from the edge each arm runs.
+ */
+function roadLines(ctx, x, y, nb, bend, offs, bw, d1) {
+  if (bend >= 0) {
+    const px = x + (bend === 0 || bend === 1 ? TP : 0), py = y + (bend === 1 || bend === 2 ? TP : 0), a = [0.75, -0.75, -0.25, 0.25][bend] * Math.PI;
+    ctx.lineWidth = bw;
+    ctx.beginPath();
+    for (const o of offs) { const r = TP / 2 + o; ctx.moveTo(px + Math.cos(a - Math.PI / 4) * r, py + Math.sin(a - Math.PI / 4) * r); ctx.arc(px, py, r, a - Math.PI / 4, a + Math.PI / 4); }
+    ctx.stroke();
+    return;
+  }
+  for (let k = 0; k < 4; k++) if (nb[k]) for (const o of offs) roadBand(ctx, x, y, k, o, bw, 0, d1);
+}
+
 function drawRoad(ctx, i, j, x, y) {
   const c = TP / 2;
   const t = tIdx(i, j);
@@ -2300,12 +2330,12 @@ function drawRoad(ctx, i, j, x, y) {
   const fillShape = (ww, dx, dy, style) => { ctx.fillStyle = style; ctx.beginPath(); roadShape(ctx, x, y, nb, ww, dx, dy); ctx.fill('nonzero'); };
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); // (each tile keeps to its own square, so the shifted layers meet their neighbours' cleanly)
-  // The verge: ground packed and dusted dark by the traffic, soft, a little wider than the road.
-  fillShape(w + 10, 0, 0, 'rgba(48,34,22,0.07)');
-  fillShape(w + 7, 0.4, 0.5, 'rgba(40,28,18,0.10)');
+  // The verge: the ground either side packed and dusted dark by the traffic, darkest by the kerb, a little wider than the road.
+  fillShape(w + 11, 0, 0, 'rgba(46,32,20,0.12)');
+  fillShape(w + 7, 0.4, 0.5, 'rgba(36,25,15,0.2)');
   // The kerb: its shadow down-right, its lit edge up-left (the light comes from the top left), then the stone.
-  fillShape(w + 4, 0.7, 0.9, 'rgba(12,9,6,0.38)');
-  fillShape(w + 4, -0.45, -0.45, look.hi);
+  fillShape(w + 4, 0.9, 1.1, 'rgba(12,9,6,0.42)');
+  fillShape(w + 4, -0.55, -0.55, look.hi);
   fillShape(w + 4, 0, 0, look.kerb);
   fillShape(w + 1.6, 0, 0, look.edge);
   fillShape(w, 0, 0, look.fill);
@@ -2313,40 +2343,30 @@ function drawRoad(ctx, i, j, x, y) {
   ctx.save();
   ctx.beginPath(); roadShape(ctx, x, y, nb, w, 0, 0); ctx.clip();
   const n = nb[0] + nb[1] + nb[2] + nb[3], straight = n === 2 && ((nb[0] && nb[2]) || (nb[1] && nb[3])), ends = n === 1;
-  const h = (k) => hash2(i * 31 + k, j * 17 - k, 7701);
+  const bend = n === 2 && !straight ? [0, 1, 2, 3].find((k) => nb[k] && nb[(k + 1) % 4]) : -1;
+  const h = (k) => hash2(i * 31 + k, j * 17 - k, 7701); // (every mark seeded by the tile's place: the same on every bake)
   // Concrete: each slab a slightly different shade (laid at different times). (Asphalt is one even surface.)
-  if (tier === 1) { ctx.fillStyle = `rgba(${h(1) > 0.5 ? '255,250,240' : '70,70,72'},${(Math.abs(h(1) - 0.5) * 0.12).toFixed(3)})`; ctx.fillRect(x, y, TP, TP); }
-  // Tyre polish: two darker bands along each arm where the wheels run (in each lane on a two-way road).
-  ctx.fillStyle = look.tyre;
-  for (let k = 0; k < 4; k++) {
-    if (!nb[k]) continue;
-    for (const o of [-w * 0.3, -w * 0.12, w * 0.12, w * 0.3]) {
-      const bw = 1.4;
-      if (k === 0) ctx.fillRect(x + c + o - bw / 2, y, bw, c); else if (k === 2) ctx.fillRect(x + c + o - bw / 2, y + c, bw, c);
-      else if (k === 1) ctx.fillRect(x + c, y + c + o - bw / 2, c, bw); else ctx.fillRect(x, y + c + o - bw / 2, c, bw);
-    }
-  }
-  // Aggregate: fine light and dark grains, more of them on asphalt.
-  const nG = tier === 1 ? 10 : 16;
+  if (tier === 1) { ctx.fillStyle = `rgba(${h(1) > 0.5 ? '255,250,240' : '70,70,72'},${(Math.abs(h(1) - 0.5) * 0.18).toFixed(3)})`; ctx.fillRect(x, y, TP, TP); }
+  // Wheel tracks: polished a shade darker, two in each lane of the two-way road, round a bend with it.
+  ctx.fillStyle = ctx.strokeStyle = look.tyre;
+  roadLines(ctx, x, y, nb, bend, [-w * 0.32, -w * 0.13, w * 0.13, w * 0.32], 1.5, c);
+  // Aggregate: fine light and dark grains on the surface (more of them, and finer, on asphalt).
+  const nG = tier === 1 ? 12 : 18, arms = [0, 1, 2, 3].filter((k) => nb[k]);
   for (let k = 0; k < nG; k++) {
     ctx.fillStyle = look.speck[k & 1];
-    const s = 0.45 + h(60 + k) * 0.6;
-    ctx.fillRect(x + h(20 + k) * TP, y + h(40 + k) * TP, s, s);
+    const s = (tier === 1 ? 0.45 : 0.35) + h(60 + k) * 0.5, a = arms.length ? arms[(h(80 + k) * arms.length) | 0] : -1;
+    const along = h(20 + k) * (a < 0 ? w : c + w / 2), across = (h(40 + k) - 0.5) * w;
+    if (a === 0) ctx.fillRect(x + c + across, y + along, s, s); else if (a === 2) ctx.fillRect(x + c + across, y + TP - along, s, s);
+    else if (a === 1) ctx.fillRect(x + TP - along, y + c + across, s, s); else if (a === 3) ctx.fillRect(x + along, y + c + across, s, s);
+    else ctx.fillRect(x + c - w / 2 + along, y + c + across, s, s);
   }
   if (tier === 1) {
-    // Concrete: the slabs' joints, across each arm at the tile's edge, and a faint joint down the middle.
+    // Concrete: the slabs' joints, across each arm at the tile's edge, and a faint one down the middle (through a
+    // straight, into the middle of a dead end, round a bend, stopping at a junction's square).
     ctx.fillStyle = look.joint;
-    for (let k = 0; k < 4; k++) {
-      if (!nb[k]) continue;
-      if (k === 0) ctx.fillRect(x + c - w / 2, y, w, 0.6); else if (k === 2) ctx.fillRect(x + c - w / 2, y + TP - 0.6, w, 0.6);
-      else if (k === 1) ctx.fillRect(x + TP - 0.6, y + c - w / 2, 0.6, w); else ctx.fillRect(x, y + c - w / 2, 0.6, w);
-    }
-    ctx.fillStyle = 'rgba(70,72,78,0.22)';
-    for (let k = 0; k < 4; k++) {
-      if (!nb[k]) continue;
-      if (k === 0) ctx.fillRect(x + c - 0.25, y, 0.5, c - w / 2); else if (k === 2) ctx.fillRect(x + c - 0.25, y + c + w / 2, 0.5, c - w / 2);
-      else if (k === 1) ctx.fillRect(x + c + w / 2, y + c - 0.25, c - w / 2, 0.5); else ctx.fillRect(x, y + c - 0.25, c - w / 2, 0.5);
-    }
+    for (let k = 0; k < 4; k++) if (nb[k]) roadBand(ctx, x, y, k, 0, w, 0, 0.6);
+    ctx.fillStyle = ctx.strokeStyle = 'rgba(70,72,78,0.24)';
+    roadLines(ctx, x, y, nb, bend, [0], 0.5, n >= 3 ? c - w / 2 : c);
     // a hairline crack or a stain now and then
     if (h(3) > 0.72) {
       ctx.strokeStyle = 'rgba(70,72,78,0.35)'; ctx.lineWidth = 0.45;
@@ -2355,23 +2375,14 @@ function drawRoad(ctx, i, j, x, y) {
     }
     if (h(12) > 0.8) { ctx.fillStyle = 'rgba(90,80,64,0.13)'; ctx.beginPath(); ctx.ellipse(x + c + (h(13) - 0.5) * w * 0.6, y + c + (h(14) - 0.5) * w * 0.6, 2.4, 1.6, h(15) * 3, 0, Math.PI * 2); ctx.fill(); }
   } else {
-    // Asphalt: oil drip down the middle of each lane, and on a two-way road a broken centre line (none in a junction).
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    for (let k = 0; k < 4; k++) {
-      if (!nb[k]) continue;
-      for (const o of [-w * 0.21, w * 0.21]) {
-        if (k === 0) ctx.fillRect(x + c + o - 0.8, y, 1.6, c); else if (k === 2) ctx.fillRect(x + c + o - 0.8, y + c, 1.6, c);
-        else if (k === 1) ctx.fillRect(x + c, y + c + o - 0.8, c, 1.6); else ctx.fillRect(x, y + c + o - 0.8, c, 1.6);
-      }
-    }
+    // Asphalt: an oil line down the middle of each lane (round a bend with it), and on a two-way straight or dead end a
+    // broken pale-yellow centre line (none in a junction or a bend).
+    ctx.fillStyle = ctx.strokeStyle = 'rgba(0,0,0,0.14)';
+    roadLines(ctx, x, y, nb, bend, [-w * 0.225, w * 0.225], 1.7, c);
     if (S.road[t] === 1 && (straight || ends)) {
       ctx.fillStyle = look.line;
       // dashes 8 long, 8 apart, at the same places on every tile so a straight run lines up
-      for (let k = 0; k < 4; k++) {
-        if (!nb[k]) continue;
-        if (k === 0) ctx.fillRect(x + c - 0.4, y + 4, 0.8, 8); else if (k === 2) ctx.fillRect(x + c - 0.4, y + 20, 0.8, 8);
-        else if (k === 1) ctx.fillRect(x + 20, y + c - 0.4, 8, 0.8); else ctx.fillRect(x + 4, y + c - 0.4, 8, 0.8);
-      }
+      for (let k = 0; k < 4; k++) if (nb[k]) roadBand(ctx, x, y, k, 0, 0.8, 4, 12);
     }
     const band = S.wear ? (S.wear[t] / 250) | 0 : 0;
     if (band) { ctx.restore(); drawWear(ctx, i, j, x, y, w, nb, band); ctx.save(); }
@@ -2401,9 +2412,9 @@ function drawExpress(ctx, i, j, x, y, t) {
   const axis = (k) => (ew ? k === 1 || k === 3 : k === 0 || k === 2); // a side along the lane's direction
   // The shapes: a square of lane width, arms to each neighbour (lane width to a lane or round a bend, road width to an
   // ordinary road: a ramp at the side, an end along the axis), none across the median.
-  const arm = (k, ww, ox, oy) => {
-    if (k === 0) ctx.fillRect(x + c - ww / 2 + ox, y + oy, ww, c); else if (k === 1) ctx.fillRect(x + c + ox, y + c - ww / 2 + oy, c, ww);
-    else if (k === 2) ctx.fillRect(x + c - ww / 2 + ox, y + c + oy, ww, c); else ctx.fillRect(x + ox, y + c - ww / 2 + oy, c, ww);
+  const arm = (k, ww, ox, oy) => { // (on past the tile's edge, so a shifted layer leaves no gap at the seam: the clip trims it)
+    if (k === 0) ctx.fillRect(x + c - ww / 2 + ox, y + oy - 2, ww, c + 2); else if (k === 1) ctx.fillRect(x + c + ox, y + c - ww / 2 + oy, c + 2, ww);
+    else if (k === 2) ctx.fillRect(x + c - ww / 2 + ox, y + c + oy, ww, c + 2); else ctx.fillRect(x + ox - 2, y + c - ww / 2 + oy, c + 2, ww);
   };
   const shape = (grow) => {
     const ww = LW + grow;
@@ -2421,11 +2432,16 @@ function drawExpress(ctx, i, j, x, y, t) {
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip(); // (kept to its own square: see drawRoad)
   // (the verge packed dark, the kerb's shadow down-right and its lit edge up-left, as an ordinary road's)
   const shifted = (dx, dy, grow, style) => { ctx.save(); ctx.translate(dx, dy); ctx.fillStyle = style; shape(grow); ctx.restore(); };
-  shifted(0, 0, 9, 'rgba(48,34,22,0.08)');
-  shifted(0.7, 0.9, 4, 'rgba(12,9,6,0.38)');
-  shifted(-0.45, -0.45, 4, 'rgba(160,165,170,0.3)');
-  ctx.fillStyle = look.edge; shape(4);
+  shifted(0, 0, 11, 'rgba(46,32,20,0.12)');
+  shifted(0.4, 0.5, 7, 'rgba(36,25,15,0.2)');
+  shifted(0.9, 1.1, 2.4, 'rgba(12,9,6,0.42)');
+  shifted(-0.55, -0.55, 2.4, ROAD_LOOK[2].hi);
+  ctx.fillStyle = ROAD_LOOK[2].kerb; shape(2.4);
+  ctx.fillStyle = look.edge; shape(1);
   ctx.fillStyle = look.fill; shape(0);
+  // (along the side a lane running the other way lies beside, the two kerbs meet as one stone median, no verge between)
+  ctx.fillStyle = ROAD_LOOK[2].kerb;
+  if (mate === 0) ctx.fillRect(x, y, TP, 1); else if (mate === 1) ctx.fillRect(x + TP - 1, y, 1, TP); else if (mate === 2) ctx.fillRect(x, y + TP - 1, TP, 1); else if (mate === 3) ctx.fillRect(x, y, 1, TP);
   // Markings along the axis, kept on the surface.
   ctx.save();
   ctx.beginPath();
@@ -2458,8 +2474,9 @@ function drawExpress(ctx, i, j, x, y, t) {
     for (let a = 0; a < TP; a += 3) { ctx.fillStyle = ((a / 3) | 0) % 2 ? XL.hazK : XL.hazY; if (ew) ctx.fillRect(x + a, y + p0, 3, p1 - p0); else ctx.fillRect(x + p0, y + a, p1 - p0, 3); }
   }
   ctx.restore();
-  // A faint aggregate speckle, then wear and the one-way arrow as any road has them.
-  for (let k = 0; k < 18; k++) { ctx.fillStyle = k & 1 ? 'rgba(0,0,0,0.2)' : 'rgba(220,220,225,0.12)'; const sz = 0.45 + hash2(k, i + j, 33) * 0.5; ctx.fillRect(x + 3 + hash2(i, j, 30 + k) * (TP - 6), y + 3 + hash2(j, i, 40 + k) * (TP - 6), sz, sz); }
+  // A finer aggregate than an ordinary road's (seeded by the tile's place), then wear and the one-way arrow as any road has them.
+  const h = (k) => hash2(i * 31 + k, j * 17 - k, 7703);
+  for (let k = 0; k < 26; k++) { ctx.fillStyle = k & 1 ? 'rgba(0,0,0,0.2)' : 'rgba(220,220,225,0.12)'; const sz = 0.3 + h(k) * 0.35; ctx.fillRect(x + 3 + h(30 + k) * (TP - 6), y + 3 + h(60 + k) * (TP - 6), sz, sz); }
   const wb = S.wear ? (S.wear[t] / 250) | 0 : 0;
   if (wb) drawWear(ctx, i, j, x, y, LW - 6, nb, wb);
   ctx.restore();
