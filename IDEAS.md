@@ -1071,6 +1071,8 @@ Open:
 - A real grass-fire mechanic (spreading by wind, burning crops and groves): game state and a balance question.
 - Burning oil wells are looks only; a gameplay version (a burning well can't be rebuilt until a Worker or a firefighting
   unit caps it; the smoke blinding turrets) is the owner's call.
+- Burning oil's ruins are art now (ART_GUIDE Batch 54); the flame stays code. Open: other buildings destroyed by force
+  could leave a ruin the same way (the scene breaks any building's own model), instead of sinking out of sight.
 - Sound: crackling for the ground fires, a low boom for the shockwave's ring reaching the camera.
 - A renderer sprite set for scrap and bones; carrion birds over the old graveyards, not only fresh wrecks; whether ash
   should also stop Bio Farms and Harvesters.

@@ -46,11 +46,13 @@ const WARFX = {
   // Shockwaves: a blast this big or bigger (tiles) sends one; the ring reaches `reach` times the blast.
   shock: { min: 1.5, reach: 3.2, flash: 0.45 },
   // Burning oil, by what burned: seconds it burns (the last `gutter` of them dying down) and then smoulders, its jet's
-  // height and width (tiles), its smoke column's strength, the blackened ground's reach (tiles).
+  // height and width (tiles), its smoke column's strength, the blackened ground's reach (tiles); its ruin's art (drawn
+  // like the building, renderer/b/oilruin.js) and where in it the flame rises (tiles from the building's middle on
+  // screen: the wellhead, the burst tank), the ruin drawn in code without it.
   oil: {
-    pump: { burn: 210, gutter: 35, smoulder: 240, jet: 3.4, w: 0.55, smoke: 2.6, soot: 1.2 },
-    refinery: { burn: 100, gutter: 25, smoulder: 140, jet: 1.9, w: 1.0, smoke: 2, soot: 1.4 },
-    fueltank: { burn: 120, gutter: 25, smoulder: 160, jet: 1.7, w: 1.25, smoke: 2.2, soot: 1.6 },
+    pump: { burn: 210, gutter: 35, smoulder: 240, jet: 3.4, w: 0.55, smoke: 2.6, soot: 1.2, art: 'oilwell-ruin', at: [-0.4, -0.1] },
+    refinery: { burn: 100, gutter: 25, smoulder: 140, jet: 1.9, w: 1.0, smoke: 2, soot: 1.4, art: 'refinery-ruin', at: [-0.05, 0] },
+    fueltank: { burn: 120, gutter: 25, smoulder: 160, jet: 1.7, w: 1.25, smoke: 2.2, soot: 1.6, art: 'fueltank-ruin', at: [-0.17, -0.16] },
   },
   // The land healing: cells (tiles a side) a fight anywhere in (or next to) holds back; `quiet` s with no fighting
   // before the scars start to green, then `grow` s to green as far as they go; `steps` bakes along the way.
@@ -339,6 +341,38 @@ function wfxFlame() {
   return (R.wfxFlame = c);
 }
 
+/**
+ * A tongue of burning oil's flame (cached): a soft teardrop, white-hot low down, orange, then a smoky red at its tip,
+ * feathered all round, its foot too (the plain flame's hard bright foot made the jet's tongues read as stacked blocks
+ * close up), with a few licks cut into its edges.
+ */
+function wfxTongue() {
+  if (R.wfxTongue) return R.wfxTongue;
+  const w = 48, h = 96, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, h, 0, 0);
+  gr.addColorStop(0, 'rgba(255,248,215,0.9)'); gr.addColorStop(0.28, 'rgba(255,190,84,0.8)'); gr.addColorStop(0.62, 'rgba(240,96,26,0.5)'); gr.addColorStop(1, 'rgba(190,40,12,0)');
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(w * 0.5, h * 0.98);
+  g.bezierCurveTo(w * 0.02, h * 0.95, w * 0.04, h * 0.6, w * 0.3, h * 0.38); g.quadraticCurveTo(w * 0.36, h * 0.2, w * 0.5, 0);
+  g.quadraticCurveTo(w * 0.62, h * 0.24, w * 0.72, h * 0.36); g.bezierCurveTo(w * 0.98, h * 0.62, w * 0.96, h * 0.95, w * 0.5, h * 0.98);
+  g.closePath(); g.fill();
+  // licks: two thin flames splitting off the sides
+  for (const [x0, x1, y1] of [[0.32, 0.18, 0.12], [0.66, 0.84, 0.2]]) {
+    g.beginPath(); g.moveTo(w * (x0 - 0.08), h * 0.55); g.quadraticCurveTo(w * x1, h * 0.4, w * x1, h * y1); g.quadraticCurveTo(w * (x1 + x0) / 2 + w * 0.04, h * 0.42, w * (x0 + 0.08), h * 0.55); g.fill();
+  }
+  // the foot and the edges feathered: an alpha mask, fading out over the lowest fifth and toward the sides
+  g.globalCompositeOperation = 'destination-in';
+  const fm = g.createLinearGradient(0, h, 0, 0);
+  fm.addColorStop(0, 'rgba(0,0,0,0)'); fm.addColorStop(0.2, 'rgba(0,0,0,1)'); fm.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = fm; g.fillRect(0, 0, w, h);
+  const sm = g.createLinearGradient(0, 0, w, 0);
+  sm.addColorStop(0, 'rgba(0,0,0,0)'); sm.addColorStop(0.2, 'rgba(0,0,0,1)'); sm.addColorStop(0.8, 'rgba(0,0,0,1)'); sm.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sm; g.fillRect(0, 0, w, h);
+  return (R.wfxTongue = c);
+}
+
 /** How much to thin smoke and ash zoomed in (1 far out, less close up), so they never hide the robots. */
 function wfxThin(z) { return clamp(1.3 - z / 48, 0.38, 1); }
 
@@ -620,7 +654,9 @@ function drawWfxFlash(ctx, W, ox, oy, z) {
 function wfxOil(W, x, y, kind) {
   const O = WARFX.oil[kind], i = Math.floor(x), j = Math.floor(y);
   if (!O || !inMap(i, j) || W.oil.some((e) => e.i === i && e.j === j && !e.out)) return;
-  const e = { x, y: y + 0.05, i, j, kind, t0: S.time, sd: (W.n++ * 13 + i * 7 + j * 3) % 997, out: 0 };
+  // (with the ruin's art, the flame and its smoke rise from the wellhead or the burst tank in it, not the middle)
+  const at = O.art && ART[O.art] ? O.at : [0, 0.05];
+  const e = { x: x + at[0], y: y + at[1], bx: x, by: y, i, j, kind, t0: S.time, sd: (W.n++ * 13 + i * 7 + j * 3) % 997, out: 0 };
   W.oil.push(e);
   W.cols.push({ x: e.x, y: e.y, s: O.smoke, t0: S.time, life: O.burn + O.smoulder * 0.45, sd: e.sd, dark: true, oil: e });
   wfxIgnite(W, x, y, 3, e.sd);
@@ -665,8 +701,10 @@ function wfxSootBlot() {
 }
 
 /**
- * Under the robots: the burnt-black ground round burning oil, and its ruin: a well's charred wellhead with its
- * pumpjack's beam fallen across it, or a tank's burst, blackened shell (glowing red while it's hot, at night).
+ * Under the robots: the burnt-black ground round burning oil, and its ruin: the building's own, wrecked and charred
+ * (its art, WARFX.oil[...].art, faded in as the building sinks), or drawn in code without it: a well's charred
+ * wellhead with its pumpjack's beam fallen across it, or a tank's burst, blackened shell. Red embers in it for a
+ * minute after the flame dies (brighter at night).
  */
 function drawWfxOilGround(ctx, W, ox, oy, z, inView) {
   const blot = wfxSootBlot(), night = fxNight();
@@ -676,37 +714,42 @@ function drawWfxOilGround(ctx, W, ox, oy, z, inView) {
     W.oil[keep++] = e;
     const O = WARFX.oil[e.kind], left = wfxOilRuin(e);
     if (!inView(e.x, e.y, 3) || left <= 0) continue;
-    const x = ox + e.x * z, y = oy + e.y * z, r = O.soot * z, age = S.time - e.t0;
+    const bx = ox + e.bx * z, by = oy + e.by * z, x = ox + e.x * z, y = oy + e.y * z, r = O.soot * z, age = S.time - e.t0;
     ctx.globalAlpha = 0.9 * left * clamp(age / 2, 0, 1);
-    ctx.drawImage(blot, x - r, y - r * 0.7, r * 2, r * 1.4);
+    ctx.drawImage(blot, bx - r, by + z * 0.05 - r * 0.7, r * 2, r * 1.4);
     ctx.globalAlpha = left;
-    const hot = clamp(1 - (age - O.burn) / 60, 0, 1); // (glowing for a minute after the flame dies)
-    ctx.save(); ctx.translate(x, y);
-    if (e.kind === 'pump') {
-      // the beam of the pumpjack, fallen and charred, and the wellhead's stump with its flange
-      ctx.rotate((hash2(e.sd, 1, 1) - 0.5) * 1.2);
-      ctx.fillStyle = '#1b1715'; ctx.fillRect(-z * 0.55, z * 0.08, z * 0.95, z * 0.09);
-      ctx.fillStyle = '#2a2420'; ctx.fillRect(-z * 0.5, z * 0.08, z * 0.85, z * 0.03);
-      ctx.rotate(-(hash2(e.sd, 1, 1) - 0.5) * 1.2);
-      ctx.fillStyle = '#171312'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.17, z * 0.1, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0c0a09'; ctx.fillRect(-z * 0.07, -z * 0.16, z * 0.14, z * 0.17);
-      ctx.fillStyle = '#3a312b'; ctx.beginPath(); ctx.ellipse(0, -z * 0.16, z * 0.08, z * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+    const hot = clamp(1 - (age - O.burn) / 60, 0, 1), art = O.art && ART[O.art]; // (glowing for a minute after the flame dies)
+    if (art) {
+      ctx.globalAlpha = left * clamp(age / 1.2, 0, 1);
+      drawArt(ctx, art, bx, by, z);
     } else {
-      // a burst tank's shell: a blackened ring torn open, its roof fallen in
-      const R0 = z * (e.kind === 'fueltank' ? 0.42 : 0.34);
-      ctx.strokeStyle = '#191513'; ctx.lineWidth = Math.max(2, z * 0.07);
-      ctx.beginPath(); ctx.ellipse(0, 0, R0, R0 * 0.62, 0, 0.5 + hash2(e.sd, 2, 1), Math.PI * 2 - 0.3); ctx.stroke();
-      ctx.fillStyle = 'rgba(12,10,9,0.8)'; ctx.beginPath(); ctx.ellipse(0, z * 0.02, R0 * 0.8, R0 * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#3a302a'; ctx.lineWidth = Math.max(1, z * 0.025);
-      ctx.beginPath(); ctx.moveTo(-R0 * 0.6, -R0 * 0.1); ctx.lineTo(R0 * 0.1, R0 * 0.25); ctx.lineTo(R0 * 0.5, -R0 * 0.2); ctx.stroke();
+      ctx.save(); ctx.translate(x, y);
+      if (e.kind === 'pump') {
+        // the beam of the pumpjack, fallen and charred, and the wellhead's stump with its flange
+        ctx.rotate((hash2(e.sd, 1, 1) - 0.5) * 1.2);
+        ctx.fillStyle = '#1b1715'; ctx.fillRect(-z * 0.55, z * 0.08, z * 0.95, z * 0.09);
+        ctx.fillStyle = '#2a2420'; ctx.fillRect(-z * 0.5, z * 0.08, z * 0.85, z * 0.03);
+        ctx.rotate(-(hash2(e.sd, 1, 1) - 0.5) * 1.2);
+        ctx.fillStyle = '#171312'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.17, z * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0c0a09'; ctx.fillRect(-z * 0.07, -z * 0.16, z * 0.14, z * 0.17);
+        ctx.fillStyle = '#3a312b'; ctx.beginPath(); ctx.ellipse(0, -z * 0.16, z * 0.08, z * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // a burst tank's shell: a blackened ring torn open, its roof fallen in
+        const R0 = z * (e.kind === 'fueltank' ? 0.42 : 0.34);
+        ctx.strokeStyle = '#191513'; ctx.lineWidth = Math.max(2, z * 0.07);
+        ctx.beginPath(); ctx.ellipse(0, 0, R0, R0 * 0.62, 0, 0.5 + hash2(e.sd, 2, 1), Math.PI * 2 - 0.3); ctx.stroke();
+        ctx.fillStyle = 'rgba(12,10,9,0.8)'; ctx.beginPath(); ctx.ellipse(0, z * 0.02, R0 * 0.8, R0 * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#3a302a'; ctx.lineWidth = Math.max(1, z * 0.025);
+        ctx.beginPath(); ctx.moveTo(-R0 * 0.6, -R0 * 0.1); ctx.lineTo(R0 * 0.1, R0 * 0.25); ctx.lineTo(R0 * 0.5, -R0 * 0.2); ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
     if (hot > 0 && age > O.burn - 5) {
-      // embers in the ruin, red-hot, fading
-      const k = hot * (0.35 + 0.65 * night) * left;
-      for (let n = 0; n < 4; n++) {
-        const fl = 0.6 + 0.4 * Math.sin(S.time * (2.3 + n) + e.sd + n);
-        fxGlow(ctx, x + (hash2(e.sd, n, 7) - 0.5) * z * 0.6, y + (hash2(e.sd, n, 8) - 0.5) * z * 0.3, z * 0.12 * (0.8 + 0.4 * fl), '#ff5a1e', k * fl);
+      // embers in the ruin, red-hot, fading (over the wreck, with its art: round the well's mouth and through the plant)
+      const k = hot * (0.35 + 0.65 * night) * left, n0 = art ? 7 : 4;
+      for (let n = 0; n < n0; n++) {
+        const fl = 0.6 + 0.4 * Math.sin(S.time * (2.3 + n) + e.sd + n), far = art && n >= 3, cx = far ? bx : x, cy = far ? by : y, sp = far ? 0.8 : 0.6;
+        fxGlow(ctx, cx + (hash2(e.sd, n, 7) - 0.5) * z * sp, cy + (hash2(e.sd, n, 8) - 0.5) * z * sp * 0.5, z * 0.12 * (0.8 + 0.4 * fl), '#ff5a1e', k * fl);
       }
     }
   }
@@ -738,7 +781,7 @@ function drawWfxOilLight(ctx, W, ox, oy, z, inView) {
  * lower, wider wall of flame.
  */
 function drawWfxOil(ctx, W, ox, oy, z, inView) {
-  const img = wfxFlame(), wind = wfxWind(), lean = clamp(wind.x / 0.3, -2, 2), t = S.time, less = wfxLess();
+  const img = wfxTongue(), wind = wfxWind(), lean = clamp(wind.x / 0.3, -2, 2), t = S.time, less = wfxLess();
   for (const e of W.oil) {
     const k = wfxOilLevel(e), O = WARFX.oil[e.kind];
     if (k <= 0.01 || !inView(e.x, e.y, O.jet + 2)) continue;
@@ -749,8 +792,8 @@ function drawWfxOil(ctx, W, ox, oy, z, inView) {
     // the body of the jet: one long tongue of fire the whole height, swaying at its top, under the tongues tearing up it
     ctx.globalAlpha = Math.min(1, 0.9 * k);
     ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -lean * 0.07 + Math.sin(t * 5 * sp + e.sd) * 0.04, 1, 0, 0);
-    ctx.drawImage(img, -w0 * 0.75, -H * 1.05, w0 * 1.5, H * 1.1);
-    ctx.drawImage(img, -w0 * 0.4, -H * 0.75, w0 * 0.8, H * 0.8);
+    ctx.drawImage(img, -w0 * 0.75, -H * 1.02, w0 * 1.5, H * 1.22); // (its feathered foot just under the wellhead)
+    ctx.drawImage(img, -w0 * 0.4, -H * 0.72, w0 * 0.8, H * 0.86);
     ctx.restore();
     const M = Math.max(7, Math.round(11 * Math.min(1.5, gfx().fx)));
     for (let m = 0; m < M; m++) {
