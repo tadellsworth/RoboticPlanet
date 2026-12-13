@@ -2220,7 +2220,7 @@ an aircraft's by its health bar in the air layer; a defence's at its lower left 
 (8 px at least), left off below 14 px tiles and in clean screenshots. No sprite work is wanted for them: they are an
 interface mark like the health bar, so a sprite should not paint chevrons of its own.
 
-### Batch 53: the Tunneler, its portals and spoil (installed; the Tunneler at every time of day)
+### Batch 53: the Tunneler, its portals and spoil (installed, at every time of day)
 
 The owner's pick of Dec 12 2026: option A, **"Auger"**, from the concepts canvas
 https://claude.ai/artifact/SesDTo2qrsmPX7ary9FFck (README, "The Tunneler and tunnels"; IDEAS, "Underground roads and
@@ -2242,8 +2242,13 @@ other robots (`art/tod/<morning|evening|night>/bots/tunneler@<team>-f<0..3>.webp
 eye throwing their light, and a cool low rim light from ahead and behind at evening and night (`b/tunneler.js`; its big
 hull is beyond its lamps' reach), tuned so it keeps the Worker's, Warbot's and Grader's brightness at each time (about
 0.8, 0.7 and 0.5 of the day's). `render_tunneler.sh` renders them into `out/tunneler/<time>/`, `install_tunneler.py`
-installs them; the day art is unchanged (re-rendered byte for byte). The portals and spoil are still day art only (the
-game shows the day art then, as for any key without `TOD_KEYS`). The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
+installs them; the day art is unchanged (re-rendered byte for byte). **The portals and spoil (Dec 13 2026)** are re-lit
+likewise as the other buildings and ground pieces (`art/tod/<time>/buildings/portal-<s|n|e|w>@<team>.webp`,
+`portal-<s|n|e|w>-sealed.webp`, `spoil-<1|2>.webp`, in `TOD_KEYS`; the same compose as their day art): an open portal's
+sodium lamps light the headwall and the approach at evening and night (`b/portal.js`) and its team strip glows; a sealed
+one stays dark. Checked in the game beside a Depot, the ground and the Tunneler at each time, they keep the day art's
+code-tinted brightness (night: about a quarter of the day's for a portal, a tenth for the spoil, as the Grader's earth),
+so no rim light was added. The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
 `tunUnderView`) after the canvas's mock-ups.
 
 ### Batch 51: the Track Layer car (installed)

@@ -42,6 +42,9 @@ for (const r of ['grader', 'grader-work']) for (const t of [0, 1]) for (let f = 
 for (let n = 1; n <= 3; n++) TOD_KEYS.push(`grader-load-${n}`);
 // The Tunneler (renderer/tools/install_tunneler.py): its four frames, the cutter head turning.
 for (const t of [0, 1]) for (let f = 0; f < 4; f++) TOD_KEYS.push(`tunneler@${t}-f${f}`);
+// (and its portals facing each way, open for each team and sealed, and the spoil heap fresh and grown)
+for (const d of ['s', 'n', 'e', 'w']) TOD_KEYS.push(`portal-${d}@0`, `portal-${d}@1`, `portal-${d}-sealed`);
+TOD_KEYS.push('spoil-1', 'spoil-2');
 // The Troop Carrier (renderer/tools/install_carrier.py): its driving frames, the cover shut and rolled up.
 for (const r of ['carrier', 'carrier-open']) for (const t of [0, 1]) for (let f = 0; f < 4; f++) TOD_KEYS.push(`${r}@${t}-f${f}`);
 // The Freight Train's Troop Car and Tank Car and the Streamliner's cars (renderer/tools/install_streamliner.py).
