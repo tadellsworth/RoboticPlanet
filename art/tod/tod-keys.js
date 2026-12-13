@@ -19,6 +19,8 @@ for (const t of [0, 1]) TOD_KEYS.push(`city@${t}`, `city-down@${t}`);
 for (const t of [0, 1]) TOD_KEYS.push(`lift@${t}`, `lift-down@${t}`);
 // The Great Uplink (renderer/tools/install_gup.py): the dish array, whole and battle-damaged.
 for (const t of [0, 1]) TOD_KEYS.push(`gup@${t}`, `gup-down@${t}`);
+// Burning oil's ruins (renderer/tools/install_oilruin.py): an Oil Pump, a Refinery, a Fuel Tank destroyed by force.
+TOD_KEYS.push('oilwell-ruin', 'refinery-ruin', 'fueltank-ruin');
 // The Sundering Ray (renderer/tools/install_sunder.py): its pad, its construction stages, its rams and its ram plates.
 for (const t of [0, 1]) TOD_KEYS.push(`sunder@${t}`, `sunder-site1@${t}`, `sunder-site2@${t}`);
 for (const w of ['w', 'e']) for (let e = 0; e < 3; e++) TOD_KEYS.push(`sunder-ram-${w}-${e}`);

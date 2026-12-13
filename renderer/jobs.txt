@@ -2454,3 +2454,17 @@ art/walker/tod/night/walker-f4.png	main	walker::#38d4ff:walker-f4:view=top&W=20&
 art/walker/tod/night/walker-f5.png	main	walker::#38d4ff:walker-f5:view=top&W=20&n=6&size=2560&f=5&part=base&tod=night	compose_any.py --b1 7.5 --b2 20 | install_walker.py
 art/walker/tod/night/walker-rest.png	main	walker::#38d4ff:walker-rest:view=top&W=20&n=6&size=2560&rest=1&dim=1&part=base&tod=night	compose_any.py --b1 7.5 --b2 20 | install_walker.py
 art/walker/walker-team.png	main	walker::#38d4ff:walker-team:view=top&W=20&n=6&size=2560&f=0&part=team	compose_any.py --b1 7.5 --b2 20 | install_walker.py
+
+## Burning oil's ruins (b/oilruin.js; tools/render_oilruin.sh renders them, tools/install_oilruin.py installs them as WebP)
+art/buildings/oilwell-ruin.png	main	oilruin:#ffa030::oilwell-ruin:c=pump	compose.py
+art/buildings/refinery-ruin.png	main	oilruin:#5b8cff::refinery-ruin:c=refinery	compose.py
+art/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:c=fueltank	compose.py
+art/tod/morning/buildings/oilwell-ruin.png	main	oilruin:#ffa030::oilwell-ruin:c=pump&tod=morning	compose.py
+art/tod/morning/buildings/refinery-ruin.png	main	oilruin:#5b8cff::refinery-ruin:c=refinery&tod=morning	compose.py
+art/tod/morning/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:c=fueltank&tod=morning	compose.py
+art/tod/evening/buildings/oilwell-ruin.png	main	oilruin:#ffa030::oilwell-ruin:c=pump&tod=evening	compose.py
+art/tod/evening/buildings/refinery-ruin.png	main	oilruin:#5b8cff::refinery-ruin:c=refinery&tod=evening	compose.py
+art/tod/evening/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:c=fueltank&tod=evening	compose.py
+art/tod/night/buildings/oilwell-ruin.png	main	oilruin:#ffa030::oilwell-ruin:c=pump&tod=night	compose.py
+art/tod/night/buildings/refinery-ruin.png	main	oilruin:#5b8cff::refinery-ruin:c=refinery&tod=night	compose.py
+art/tod/night/buildings/fueltank-ruin.png	main	oilruin:#ff9a3c::fueltank-ruin:c=fueltank&tod=night	compose.py

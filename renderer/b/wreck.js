@@ -92,24 +92,24 @@ const WRECKS = {
 };
 
 // ---- a little noise (value noise over a hash), the same everywhere the same point is asked
-function hash3(x, y, z, s) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647) ^ Math.imul(s | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-function noise3(x, y, z, s = 0) {
+export function hash3(x, y, z, s) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647) ^ Math.imul(s | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function noise3(x, y, z, s = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
   const sm = (t) => t * t * (3 - 2 * t), u = sm(xf), v = sm(yf), w = sm(zf);
   let r = 0;
   for (let k = 0; k < 8; k++) { const a = k & 1, b = (k >> 1) & 1, c = (k >> 2) & 1; r += hash3(xi + a, yi + b, zi + c, s) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w); }
   return r * 2 - 1;
 }
-const fbm = (x, y, z, s) => noise3(x, y, z, s) * 0.6 + noise3(x * 2.3, y * 2.3, z * 2.3, s + 7) * 0.3 + noise3(x * 5.1, y * 5.1, z * 5.1, s + 13) * 0.1;
+export const fbm = (x, y, z, s) => noise3(x, y, z, s) * 0.6 + noise3(x * 2.3, y * 2.3, z * 2.3, s + 7) * 0.3 + noise3(x * 5.1, y * 5.1, z * 5.1, s + 13) * 0.1;
 
 // ---- a triangle soup: the position, normal, uv and colour of each corner, flat arrays
-function soup(geo) {
+export function soup(geo) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone(), n = g.attributes.position.count;
   const get = (name, k, def) => { const a = g.attributes[name]; if (!a) return new Float32Array(n * k).fill(def); const out = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) out[i * k + c] = c < a.itemSize ? a.array[i * a.itemSize + c] : def; return out; };
   return { p: get('position', 3, 0), n: get('normal', 3, 0), uv: get('uv', 2, 0), c: get('color', 3, 1), count: n, groups: g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }] };
 }
 // cut every triangle with an edge longer than `max` in two, at the middle of its longest edge, until none is left
-function subdivide(tris, max) {
+export function subdivide(tris, max) {
   const out = [], stack = tris.slice(), m2 = max * max;
   while (stack.length) {
     const t = stack.pop(), P = t.map((v) => v.p), d = [0, 1, 2].map((k) => { const a = P[k], b = P[(k + 1) % 3]; return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; });

@@ -1409,7 +1409,7 @@ healing.
 | Ground fire | Teardrop flames (`wfxFlame`) licking up from scorched grass round a wreck, a thin curl of smoke off each; a tree on it burns higher and longer. At dusk and night each throws the light pool, flickering, on the ground and buildings round it |
 | Ash and embers | Grey flakes drifting downwind and settling, orange embers floating up and winking out (glowing at night), over the 6-tile cells where things burned and blew up |
 | Shockwave | An ellipse racing out along the ground to 3.2 × the blast's reach: a dusty band behind a bright warm edge, and a fainter dusty ripple; a flash over the area and briefly the screen (brighter at night; a nuclear blast keeps its own). Reduced motion: no flash, a fainter, slower ring |
-| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin drawn in code: a charred wellhead stump and its pumpjack's fallen beam, or a burst tank's blackened shell, red embers for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. If art is ever made: `fx-oilfire` (a looping jet sheet) and `oilwell-ruin` would replace the code |
+| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`wfxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
 | Healing ground | Baked into the ground with the scars (`paintScarHeal`): the scorch and ash drawn fainter step by step (glass less), grass tufts in the biome's colours, then small flowers (white, yellow, pink, violet by biome: `WFX_BLOOM`), thickest on crater rims. Craters, stumps and scrap stay as they are |
 
 The collapse uses each building's own art (sunk, tilted and clipped at ground level), so no "ruined" version of any
@@ -2131,6 +2131,38 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 54: burning oil's ruins (installed; the flame, smoke, soot, embers and firelight drawn in code)
+
+What an Oil Pump, a Refinery or a Fuel Tank destroyed by force leaves while it burns and smoulders (README, "Burning
+oil"; `WARFX.oil` in `js/warfx.js`). Before this the ruin was drawn in code: a stump and a line for a beam, or a ring for
+a tank. Now each is the building's own scene, broken: scene `renderer/b/oilruin.js` (`c=pump|refinery|fueltank`),
+`renderer/tools/render_oilruin.sh`, then `renderer/tools/install_oilruin.py`. Composed as the buildings (`compose.py`).
+
+| Key | What | Frame |
+|---|---|---|
+| `oilwell-ruin` | The Oil Pump: the walking beam and horse head come off the samson post and lying on their side in front of it, the post's legs snapped halfway up, the bridle and rod gone, the wellhead standing alone and burnt black (the flame rises from it); the storage tank burst, its roof gone and its shell torn to a ragged ring; the pump house roof burned through; a counterweight down; the floodlight pole down | The buildings' 57° camera and frame (B3D: `scale` 1.4, `anchor` [0.5, 0.615]), 512 px, no pad (it went down with the building), its shadows on a shadow catcher fading out past the pad's edge |
+| `refinery-ruin` | The Refinery: the tall column toppled forward across the pipe rack, which sags under it; the short column's top blown off; the big sphere burst, its bowl left on its legs; the small sphere fallen over on one side; a product tank burst, the other's roof gone; the flare stack bent over, its flame out; the heater's and the control room's roofs burned through | The same |
+| `fueltank-ruin` | The Fuel Tank: the big tank burst open, its shell torn down to ragged shards (the flame rises from it); the second tank's roof fallen in and its top torn; the third buckled and roofless; the catwalk fallen between them; the bund and pipes charred; the pump house roof burned through; the floodlight pole down | The same |
+
+Team-neutral (the team strips and every lamp dead), with morning, evening and night versions (`art/tod/<time>/buildings/`,
+keys in `art/tod/tod-keys.js`). **How they were made:** as the aircraft wrecks (Batch 19, whose helpers `oilruin.js`
+imports from `wreck.js`): the building is built by its own scene, every mesh but the pad's is baked into world space and
+cut into small triangles, each triangle given to a piece by where it lies (`RUINS` at the top of the file: burned away,
+toppled about a hinge and laid on the ground, sagged, or crushed), the pieces crumpled, and the paint charred through
+the vertex colours: soot over the hottest places, heat-browned and rusted metal round them, grey-white scale where it
+burned hottest (so the ruin still reads on the black soot under it), scorched paint at the edges. Glass and every glow
+go to soot, the lamps' lights are removed, and the inside of a burst shell is black.
+
+In the game (`drawWfxOilGround`): the ruin is drawn where the building stood, like the building, fading in over a second
+as the building sinks (the collapse), over the soot blot; it fades out over the last 30 seconds of the smoulder, or in
+3 seconds when something is built on the spot. The flame and its smoke rise from the ruin's fire mark (`WARFX.oil[...].at`,
+printed by the install script: the wellhead, the burst tank). The embers (round the mouth and through the wreck), the
+soot, the smoke column and the light pools stay drawn in code. The flame stays drawn in code too, and was improved
+instead of replaced: its tongues (`wfxTongue`) are soft teardrops feathered all round, with licks at their sides,
+where the plain flame sprite's hard, bright foot made them read as stacked blocks close up. A baked `fx-oilfire` loop was
+not made: the jet leans with the live wind and sways and surges with it, grows and gutters as the well burns down, and
+is drawn at three heights and widths; a looping sheet would lose all that, or need shearing that breaks it up.
 
 ### Batch 52: the Refit Works (installed)
 
