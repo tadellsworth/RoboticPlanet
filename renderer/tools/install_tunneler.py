@@ -12,6 +12,9 @@ tools/render_tunneler.sh makes. Run from renderer/:
   tod/<morning|evening|night>/bots/tunneler@<team>-f<0..3>.webp
                                           the Tunneler re-lit for each time of day, its lamps and beacon lit at evening
                                           and night (TOD_KEYS in art/tod/tod-keys.js)
+  tod/<morning|evening|night>/buildings/portal-<s|n|e|w>@<team>.webp, …/portal-<s|n|e|w>-sealed.webp, …/spoil-<1|2>.webp
+                                          the portals (their lamps lit at evening and night, a sealed one dark) and the
+                                          spoil re-lit likewise
 """
 import os
 import sys
@@ -46,5 +49,11 @@ for tod in ('morning', 'evening', 'night'):
     for t in (0, 1):
         for f in range(4):
             save(f'tunneler@{t}-f{f}', f'tod/{tod}/bots/tunneler@{t}-f{f}.webp', 256, src=f'{OUT}/{tod}')
+    for d in 'snew':
+        for t in (0, 1):
+            save(f'portal-{d}@{t}', f'tod/{tod}/buildings/portal-{d}@{t}.webp', 512, src=f'{OUT}/{tod}')
+        save(f'portal-{d}-sealed', f'tod/{tod}/buildings/portal-{d}-sealed.webp', 512, src=f'{OUT}/{tod}')
+    for g in (1, 2):
+        save(f'spoil-{g}', f'tod/{tod}/buildings/spoil-{g}.webp', 256, src=f'{OUT}/{tod}')
 total = sum(n for _, n in written)
 print(f'{len(written)} files, {total // 1024} KB')
