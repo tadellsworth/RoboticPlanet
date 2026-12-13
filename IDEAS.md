@@ -1618,6 +1618,18 @@ fights; no deposits on a post's ground (the owner, Nov 2026). Still open:
   waiting on the limit or a Worker for a third of its looks. Open: what breaks a sealed line or a forward base once the
   rival stops feeding it (a leaner late economy at the cap, a Bulwark-led storm of the line's guns), and whether a 72-game
   set is the least that can tell a change of 2 from noise.
+  *A leaner Warlord at the cap (Dec 13 2026):* on main's 36 its Foundry at 45 minutes worked 25% of its looks, waited
+  for Alloy 28%, Chips 21%, **for its Worker 14%** (the turtler 7%) and at the bot limit only 4%; the army target, not
+  the limit, held its army (`armyRoom` is the smaller of the army it wants, about the turtler's and 6 more, and 0.4 of
+  the limit, so its civilians filled the rest: 49 at 45 minutes). The Worker waits were the Foundry's Worker sent off to
+  help elsewhere while it waited for parts (`benchHolds`) and slow to come back. Tried (local branches `exp-civ-*`, runs
+  in the session scratchpad `civcap/`):
+  D, Keep staffed on its Bot Foundry out of triage (a player's button, `b.keepStaff`): **13/19/4, 15** (sealed+fortress
+  8/2/2, 9 of 12); jitters 2 and 3 **16/13/7, 19.5** (main 19), so **29/32/11, 34.5 over 72 against main's 25/35/12,
+  31**. Its Worker waits fall to 3% and its army at 45 minutes is 27 against the turtler's 23 (main: 21 against 26);
+  now it does stand at the limit (10% of looks). **Shipped.**
+  C, its civilians stopped at half the limit (`armyRoom` at least the limit's half less the army; the idle extras
+  recycled by aiScrap): sealed+fortress 4/5/3, 5.5 of 12, no better than main; stopped there.
 - **The rivals' escort:** two warbots, as for a person; the plan's "an Outpost on the way" isn't built.
 - **Ports and ships:** a Port-side Terminal (Container Ship convoys) would suit the island maps.
 

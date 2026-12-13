@@ -4885,6 +4885,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   so its army was "behind" all game.) No Trade Terminal goes up, and one standing is taken down (every 60 s), nearer the
   foe's Command Base than its own or with the way there from its Command Base crossing an enemy gun's reach
   (`aiTermExposed`). The Warlord bench keeps all of it off for its turtler (it wraps `aiSharp`).
+- **A staffed Bot Foundry** (Warlord only, `aiSharp`; Dec 2026): out of triage the rival sets Keep staffed on each Bot
+  Foundry (`b.keepStaff`, a player's button), and clears it in triage so every Worker can go down the chain. Before, its
+  Foundry's Worker was sent off to help elsewhere while it waited for Alloy or Chips (`benchHolds`), so it often stood
+  without one when they came: 14% of its looks at 45 minutes on the Warlord bench, 3% now. Bench (72 games, jitters 0
+  to 3): 29/32/11, 34.5, against main's 25/35/12, 31 (IDEAS.md).
 - **Field repairs** (Warlord only: `aiMend`, `AI_MEND` in `js/ai.js`; the owner's ask of Dec 10 2026, "pull back damaged
   units instead of fighting to the death"). With an army of its attack threshold or more, the rival wants a Repair Station
   within `AI_MEND.near` (10) tiles of its front fort (the fort nearest its foe's Command Base, as for a Barracks), one site at
