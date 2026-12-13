@@ -37,7 +37,7 @@ One line each; the section named holds the detail.
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
-- Tunneler follow-ups: its time-of-day art, a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
+- Tunneler follow-ups: its portals' and spoil's time-of-day art (the Tunneler's own is in: Dec 13 2026), a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the destroyer (the owner's warship), Coastal Battery, Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).

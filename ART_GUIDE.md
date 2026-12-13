@@ -2220,7 +2220,7 @@ an aircraft's by its health bar in the air layer; a defence's at its lower left 
 (8 px at least), left off below 14 px tiles and in clean screenshots. No sprite work is wanted for them: they are an
 interface mark like the health bar, so a sprite should not paint chevrons of its own.
 
-### Batch 53: the Tunneler, its portals and spoil (installed, day art)
+### Batch 53: the Tunneler, its portals and spoil (installed; the Tunneler at every time of day)
 
 The owner's pick of Dec 12 2026: option A, **"Auger"**, from the concepts canvas
 https://claude.ai/artifact/SesDTo2qrsmPX7ary9FFck (README, "The Tunneler and tunnels"; IDEAS, "Underground roads and
@@ -2236,8 +2236,14 @@ rail"). Scenes `renderer/b/tunneler.js` (`v=a`), `renderer/b/portal.js` (`v=a`) 
 | `portal-s/n/e/w-sealed` | The same caved in: the mouth choked with rubble, the headwall broken, the lights dead (team-neutral) | As above: drawn on a tunnel end whose portal was lost |
 | `spoil-1`, `spoil-2` | The spoil heap by an entrance: fine dark subsoil cuttings, fresh (under 8 tiles cut) and grown | One tile, the buildings' camera, 256 px, `scale` 1.5; drawn beside the entrance portal |
 
-Day art only: the morning, evening and night versions aren't rendered yet (the game shows the day art then, as for
-any key without `TOD_KEYS`). The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
+**Times of day (installed, Dec 13 2026):** the Tunneler's eight frames are re-lit for morning, evening and night as the
+other robots (`art/tod/<morning|evening|night>/bots/tunneler@<team>-f<0..3>.webp`, listed in `TOD_KEYS`): the same
+`lib.js` light set-ups, its hood lamps and amber beacon lit at evening and night (`gradekit.js`), the team strips and
+eye throwing their light, and a cool low rim light from ahead and behind at evening and night (`b/tunneler.js`; its big
+hull is beyond its lamps' reach), tuned so it keeps the Worker's, Warbot's and Grader's brightness at each time (about
+0.8, 0.7 and 0.5 of the day's). `render_tunneler.sh` renders them into `out/tunneler/<time>/`, `install_tunneler.py`
+installs them; the day art is unchanged (re-rendered byte for byte). The portals and spoil are still day art only (the
+game shows the day art then, as for any key without `TOD_KEYS`). The normal and Underground views' lines, glows and dots are drawn in code (`tunMarks`,
 `tunUnderView`) after the canvas's mock-ups.
 
 ### Batch 51: the Track Layer car (installed)

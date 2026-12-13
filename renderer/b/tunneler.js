@@ -3,6 +3,7 @@
 //   v = a "Auger" (mining-drill tank) | b "Shield" (tracked shield machine) | c "Twin rotor" (twin-rotor miner)
 //   f = 0..3  cutter head turned a quarter of its repeat; treads advance a quarter pitch
 //   part = robot | brake
+//   tod = morning | evening | night (lib.js); evening and night add a cool rim light (?rim= scales it)
 import { kit } from './robkit.js';
 import { lamp, beacon, earthMat } from './gradekit.js';
 export const config = { pad: false, size: 1024 };
@@ -171,6 +172,12 @@ export default async function (L) {
     lamp(L, R, 160, -118, 1.42, { r: 4 }); lamp(L, R, 160, 118, 1.42, { r: 4 }); lamp(L, R, 70, -18, 2.03, { r: 3 });
     for (const y of [-80, 72]) rect(-224, y, 4, 8, 0.65, 0.3, glow, nc);
     brake(-224, -40, 5, 9, 0.85); brake(-224, 31, 5, 9, 0.85);
+  }
+  // Evening and night: a cool low rim light from ahead and behind, so the dark hull's edges still read on a dark map
+  // (the big hull sits beyond the reach of its own lamps' light, which lights the smaller robots' hulls)
+  if (night) {
+    const rk = +(Q.get('rim') || 1) * (L.TOD === 'night' ? 2.1 : 1.3);
+    for (const [x, z, i] of [[10, -8, 1.1], [-10, 8, 0.6]]) { const rim = new THREE.DirectionalLight(0xa9c2ff, i * rk); rim.position.set(x, 4.5, z); L.getScene().add(rim); }
   }
   R.finish();
 }

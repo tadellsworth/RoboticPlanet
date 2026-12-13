@@ -9,6 +9,9 @@ tools/render_tunneler.sh makes. Run from renderer/:
                                           centre of the mouth's tile (the portal's own), its scale 2.45 tiles
   buildings/portal-<s|n|e|w>-sealed.webp  the same, caved in: the mouth choked with rubble, the lights dead
   buildings/spoil-<1|2>.webp              the spoil heap by an entrance, fresh and grown
+  tod/<morning|evening|night>/bots/tunneler@<team>-f<0..3>.webp
+                                          the Tunneler re-lit for each time of day, its lamps and beacon lit at evening
+                                          and night (TOD_KEYS in art/tod/tod-keys.js)
 """
 import os
 import sys
@@ -20,8 +23,8 @@ OUT = os.path.join(ROOT, 'out', 'tunneler')
 written = []
 
 
-def save(name, rel, size, q=84):
-    im = Image.open(f'{OUT}/{name}.png').convert('RGBA')
+def save(name, rel, size, q=84, src=OUT):
+    im = Image.open(f'{src}/{name}.png').convert('RGBA')
     if im.size != (size, size):
         im = im.resize((size, size), Image.LANCZOS)
     p = os.path.join(ART, rel)
@@ -39,5 +42,9 @@ for d in 'snew':
     save(f'portal-{d}-sealed', f'buildings/portal-{d}-sealed.webp', 512)
 for g in (1, 2):
     save(f'spoil-{g}', f'buildings/spoil-{g}.webp', 256)
+for tod in ('morning', 'evening', 'night'):
+    for t in (0, 1):
+        for f in range(4):
+            save(f'tunneler@{t}-f{f}', f'tod/{tod}/bots/tunneler@{t}-f{f}.webp', 256, src=f'{OUT}/{tod}')
 total = sum(n for _, n in written)
 print(f'{len(written)} files, {total // 1024} KB')
