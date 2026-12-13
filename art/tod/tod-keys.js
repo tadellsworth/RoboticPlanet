@@ -43,6 +43,8 @@ for (const r of ['carrier', 'carrier-open']) for (const t of [0, 1]) for (let f 
 // The Freight Train's Troop Car and Tank Car and the Streamliner's cars (renderer/tools/install_streamliner.py).
 for (const t of [0, 1]) TOD_KEYS.push(`freight-car-troop@${t}`, `freight-car-tank@${t}`);
 for (const t of [0, 1]) TOD_KEYS.push(...['stream-loco', 'stream-wagon', 'stream-car-troop', 'stream-car-tank'].map((k) => `${k}@${t}`));
+// The Track Layer car (renderer/tools/install_layer.py): its three fill levels, its gantry and its rails, both sets.
+for (const s of ['freight', 'stream']) { for (const t of [0, 1]) TOD_KEYS.push(...['', '-half', '-empty', '-arm'].map((r) => `${s}-car-layer${r}@${t}`)); TOD_KEYS.push(`${s}-car-layer-rails`); }
 // Space (renderer/tools/install_space.py): the spacecraft, the Launch Pad, Point-Defence at its 8 headings, the drifting asteroids and the derelict modules
 // (loaded with the rest of the space art, only on a space map: see ensureSpaceArt and todSpaceAdd).
 const SPACE_TOD_KEYS = [];

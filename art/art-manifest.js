@@ -493,6 +493,10 @@ const ART_MANIFEST = {
   'stream-wagon@0': 'bots/stream-wagon@0.webp', 'stream-wagon@1': 'bots/stream-wagon@1.webp',
   'stream-car-troop@0': 'bots/stream-car-troop@0.webp', 'stream-car-troop@1': 'bots/stream-car-troop@1.webp', 'stream-car-troop-lights': 'bots/stream-car-troop-lights.webp',
   'stream-car-tank@0': 'bots/stream-car-tank@0.webp', 'stream-car-tank@1': 'bots/stream-car-tank@1.webp',
+  // The Track Layer car (ART_GUIDE Batch 51, renderer/tools/install_layer.py), the Freight Train's and the Streamliner's: the
+  // car with its sleepers full, half gone and all gone (by its hopper's Cement), its slewing gantry alone (swung while it
+  // lays) and its two lengths of rail alone (shown while it has Alloy). Drawn by drawTrainCarArt in js/render.js.
+  ...(() => { const o = {}; for (const s of ['freight', 'stream']) { for (const t of [0, 1]) for (const r of ['', '-half', '-empty', '-arm']) o[`${s}-car-layer${r}@${t}`] = `bots/${s}-car-layer${r}@${t}.webp`; o[`${s}-car-layer-rails`] = `bots/${s}-car-layer-rails.webp`; } return o; })(),
   // Crawler: 8 tread frames, the 10-frame deploy sequence, the deployed base, and its overlays (dish pivot (180, 256) of 512).
   ...frames('crawler', 8),
   ...(() => { const o = {}; for (const t of [0, 1]) { for (let d = 0; d < 10; d++) o[`crawler-deploy@${t}-d${d}`] = `bots/crawler-deploy@${t}-d${d}.webp`; o[`crawlerbase@${t}`] = `bots/crawlerbase@${t}.webp`; } return o; })(),
