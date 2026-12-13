@@ -102,7 +102,7 @@ One line each; the section named holds the detail.
 
 **Art and sound**
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
-- Renders for code-drawn pieces: the Refit Works, Signals, container yard, Dam, Maw, knocked-out megastructures, the Silo's hatch, scrap and bones (in the sections of each).
+- Renders for code-drawn pieces: the Refit Works, Signals, Dam, Maw, knocked-out megastructures, the Silo's hatch, scrap and bones (in the sections of each).
 - Troop Carrier headlights and a Barracks with its bay (*Troop Carriers*); nicer one-way arrows (*Nicer one-way road arrows*).
 - Backdrops: The Ring's and Orbital platforms' open questions (*Redraw the code-drawn art*, *Three new maps*).
 - Long shadows at dusk, the Ring's shadow and ringshine, a per-tile biome blend (*Sunsets per biome*).
@@ -740,7 +740,9 @@ so build them together.
 **The owner's calls (Dec 3 2026, as recommended):** the yard stays on its building's own tile for now (judge it in
 play; proper art can fix the crowding later); Y stays the key; yards stay allowed on the Command Base. Not built: phase
 2 (Ports, Airfields, ships and aircraft) and phase 3 (one crane per yard with a queue, a real stack of boxes waiting
-that raids can hit in place of `yardStack`, crane upgrades); the yard's proper art (ART_GUIDE Batch 48 is the brief).
+that raids can hit in place of `yardStack`, crane upgrades). The yard's art is in (Dec 13 2026, ART_GUIDE Batch 48);
+open: a `yard-crane-site` (the portal in scaffolding while it goes up), and whether the yard should move off the
+building's tile now that it is drawn as art (it covers the building's front left).
 
 ## Space: The Ring, Orbital platforms, The Graveyard, The Void Fleet (built Nov 27-28 2026)
 

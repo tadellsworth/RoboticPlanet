@@ -2468,12 +2468,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   stays open while it handles inside the store), with a **Boxes aboard** row. Line traffic counts goods that came
   through boxed again in `b.ln.x` (made the first time any do; `lineStats().boxed`): a station's or Depot's panel says
   the share boxed (or, on a busy line without a yard, suggests one), and the Economy panel's **Lines** tab marks each
-  line's yard and share boxed, with the share for all lines on top. **Drawn in code** (`drawYard`, `drawBoxes`,
-  `boxGoodsOf`, `yardWork`, `yardStack` in `js/render.js`; art wanted: ART_GUIDE.md, Batch 48): on the building's own
-  tile a pad with up to 8 boxes in the store's goods' colours (one per 30 goods held, 60 at the Command Base), a yellow
-  gantry crane over it whose boom reaches over the building, its trolley running out and back with a box while a vehicle
-  handles boxes there (out when loading, back when unloading), lamps at night; boxes on Freight Trucks (1), Road Train
-  trailers (half each) and Freight Train wagons (two each) in their goods' colours, crates when loose. Taught in the
+  line's yard and share boxed, with the share for all lines on top. **Its art** (ART_GUIDE.md, Batch 48;
+  `renderer/b/yard.js`; `drawYard`, `drawYardArt`, `yardTint`, `YARD_ART`, `drawBoxes`, `boxGoodsOf`, `yardWork`,
+  `yardStack` in `js/render.js`): on the building's own tile, overlays in the buildings' frame: a stained concrete slab
+  with the crane's shadow, a stack of up to 8 boxes (one white box sprite coloured per good, its name stencilled on the
+  side; one per 30 goods held, 60 at the Command Base), a yellow gantry crane over it whose boom reaches over the
+  building, its trolley and spreader moved in code, running out and back with a box while a vehicle handles boxes there
+  (out when loading, back when unloading), lamps at night; boxes on Freight Trucks (1), Road Train trailers (half each)
+  and Freight Train wagons (two each) from the same box seen from above, in their goods' colours, crates when loose.
+  Re-lit for morning, evening and night. Without the images it is all drawn in code as before. With 25 busy yards on
+  screen it costs about what the code drawing did. Taught in the
   Iron Road mission (add a yard to both stations, crane 14–28 boxes).
 - **Ropeways** (`ROPE_*` in `js/defs.js`; `ropeLink`, `placeRopeway`, `ropewayAcross`): two stations 3–14 tiles apart
   joined straight across anything. Placed from Paths, not the Build menu: the **Ropeways** tool (**Shift+Y**), two taps
