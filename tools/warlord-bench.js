@@ -147,7 +147,13 @@ const game = new Function('sfx', source + `
         if (why && u.owner === RV) {
           const near = (f, r) => S.bots.filter((v) => !v.dead && f(v) && dist2(v.x, v.y, u.x, u.y) <= r * r).length;
           const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner === ME && GUNS.has(b.type) && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) <= 100).map((b) => b.type);
-          deaths.push([r1(S.time / 60), Math.round(u.x), Math.round(u.y), guns.join('+'), near((v) => v.owner === ME && isArmy(v), 8), near((v) => isWild(v.owner), 8), S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))] === ME ? 1 : 0, u.task ? u.task.type : '']);
+          deaths.push([r1(S.time / 60), Math.round(u.x), Math.round(u.y), guns.join('+'), near((v) => v.owner === ME && isArmy(v), 8), near((v) => isWild(v.owner), 8), S.owner[tIdx(Math.floor(u.x), Math.floor(u.y))] === ME ? 1 : 0, u.task ? u.task.type : '', ...(() => {
+            // (the building its task heads for, how far it is, and the turtler's nearest Mortar Pit and other gun to it)
+            const tb = u.task && getE(u.task.bld || u.task.station || u.task.target);
+            if (!tb || !tb.type) return [];
+            const nd = (f) => Math.round(Math.sqrt(Math.min(Infinity, ...S.buildings.filter((b) => !b.dead && b.built && b.owner === ME && f(b)).map((b) => dist2(b.x, b.y, tb.x, tb.y)))));
+            return [tb.type, Math.round(dist(u.x, u.y, tb.x, tb.y)), nd((b) => b.type === 'mortar'), nd((b) => GUNS.has(b.type) && b.type !== 'mortar')];
+          })()]);
         }
       }
       return kill(u, quiet);

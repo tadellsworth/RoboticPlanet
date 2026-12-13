@@ -12172,7 +12172,11 @@ function warbotAct(u, dt) {
   if (!calm && t && !t.reload && (t.type === 'attack' || t.type === 'hold' || t.type === 'defend') && (agB ? agB.ret > 0 && u.hp < u.maxHp * agB.ret / 100 : u.hp < u.maxHp * (S.players[u.owner]?.retreatAt || REPAIR_RETREAT)) &&
       S.tick % 10 === u.id % 10 && (agB || !gunCovers(u.owner, tIdx(Math.floor(u.x), Math.floor(u.y)))) &&
       (agB || !armed || S.players[u.owner]?.ai || (S.time - (u.hurtT ?? -99) >= 1.5 && !nearestEnemyBot(u.owner, u.x, u.y, 2.8, true, false, true, armedThreat)))) {
-    const station = findRepair(u);
+    let station = findRepair(u);
+    // (A rival's warbot far from its Repair Station fights on: the long walk home hurt, alone, through the enemy's guns
+    // and army, was where most of them died. P.retreatFar, see aiMend.)
+    const rf = !agB && S.players[u.owner]?.ai && S.players[u.owner].retreatFar;
+    if (station && rf && dist2(station.x + 0.5, station.y + 0.5, u.x, u.y) > rf * rf) station = null;
     const fight = u.fight;
     u.fight = 0; // Plan the withdrawal with the danger avoidance used by a march.
     if (station && goTo(u, station.x, station.y)) {
