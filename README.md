@@ -2470,14 +2470,26 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the share boxed (or, on a busy line without a yard, suggests one), and the Economy panel's **Lines** tab marks each
   line's yard and share boxed, with the share for all lines on top. **Its art** (ART_GUIDE.md, Batch 48;
   `renderer/b/yard.js`; `drawYard`, `drawYardArt`, `yardTint`, `YARD_ART`, `drawBoxes`, `boxGoodsOf`, `yardWork`,
-  `yardStack` in `js/render.js`): on the building's own tile, overlays in the buildings' frame: a stained concrete slab
+  `yardStack`, `yardCycle`, `yardCrane`, `yardPark`, `yardSlotBack`, `drawYardVehicle`, `yardTouches` in `js/render.js`): on the building's own tile, overlays in the buildings' frame: a stained concrete slab
   with the crane's shadow, a stack of up to 8 boxes (one white box sprite coloured per good, its name stencilled on the
   side; one per 30 goods held, 60 at the Command Base), a yellow gantry crane over it whose boom reaches over the
-  building, its trolley and spreader moved in code, running out and back with a box while a vehicle handles boxes there
-  (out when loading, back when unloading), lamps at night; boxes on Freight Trucks (1), Road Train trailers (half each)
+  building, its trolley and spreader moved in code, lamps at night. **Loading and unloading are shown box by box**
+  (drawing only, no sim state): the vehicle, inside the building in the sim, is drawn standing on the track or road
+  beside it (`yardPark`: the right side first, then left, front, back; facing on from where it came), and the crane
+  runs one real cycle a box (`yardCycle`), paced so all its boxes go across in its handling time (`task.hT`,
+  `CONTAINER.lift` a box; `yardWork` runs the time on smoothly between sim steps): down onto the stack's top box, up,
+  out over the vehicle's slot, down, let go, back (unloading the other way round, its last box first). The boxes on the
+  vehicle and on the stack change one at a time as each is lifted or set down (`boxGoodsOf` with `bxShow`; the load's
+  boxes stand on top of the store's stack). A Freight Train (Long Trains too) or Road Train draws up a car at a time so
+  the slot being worked is under the hook (`yardSlotBack`); when the vehicle stands beyond the girder's ends a yellow
+  lattice arm runs out of the girder to over it. An amber lamp blinks on the trolley while it works, a puff of dust and
+  a flash show where a box lands, and a quiet clank sounds when zoomed in close (`yardTouches`). Loose goods, and boxes
+  unpacked by hand where there is no yard, show none of this (the vehicle stays inside); boxes on Freight Trucks (1), Road Train trailers (half each)
   and Freight Train wagons (two each) from the same box seen from above, in their goods' colours, crates when loose.
   Re-lit for morning, evening and night. Without the images it is all drawn in code as before. With 25 busy yards on
-  screen it costs about what the code drawing did. Taught in the
+  screen (1440×900, zoom 30) the crane, stack, arm and touches cost what they did (yards over none: about 1 ms a frame
+  by day and night); the 25 vehicles now drawn at them (12 of them Freight Trains), hidden inside before, add about
+  1.5 ms more, what they cost on the road. Taught in the
   Iron Road mission (add a yard to both stations, crane 14–28 boxes).
 - **Ropeways** (`ROPE_*` in `js/defs.js`; `ropeLink`, `placeRopeway`, `ropewayAcross`): two stations 3–14 tiles apart
   joined straight across anything. Placed from Paths, not the Build menu: the **Ropeways** tool (**Shift+Y**), two taps
