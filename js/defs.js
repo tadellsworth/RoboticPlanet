@@ -1714,6 +1714,19 @@ const MISSILE_WARN = 1.3;
 /** A Missile aimed at a spot with a rival robot or vehicle on the ground within this many tiles is its target: aimed where it stands at launch, no homing (missileBotAt). */
 const MISSILE_LOCK = 0.9;
 const SORTIE_ARMOR = 0.25;
+/*
+ * Taking a Command Base or a Keep (the owner's call, Dec 14 2026: in a three-way game a rival's big blob walked into
+ * another colony's base and took it in moments; knockout blows should be harder). Beaten to 0 armor it isn't taken at
+ * once: its capture clock (b.sg on, b.sgT s of `lander` or `keep` s, b.sgBy whose) fills while its owner's foes' armed
+ * robots stand within `reach` tiles of its walls with none of its owner's side's armed robots there (siegeSide; of two
+ * foes there, the one with more holds it). Its owner's armed robots there too: contested, the clock stops. Nobody, or
+ * its armor mended above 0: the clock runs back `decay` times as fast, and empty, it's off. While a foe holds it the
+ * armor stays at 0 (no repair takes) and attackers hold their fire and stand by its walls (strikeBuilding). A new foe
+ * taking over starts the clock from nothing. Full: captureBuilding. Its owner hears at the start and with `warn` s
+ * left; the side taking it at the start. (`lander` 15 s: the three-way bench ended as many games as before, 10 of 12,
+ * with a knockout 34 s after the band arrived instead of 16; 25 s left 4 of 12 to the time limit.)
+ */
+const SIEGE = { lander: 15, keep: 15, reach: 3, decay: 1, warn: 10 };
 const SORTIE_REACH = 6.5; // guards out on a sortie fight enemies within this of their garrison
 // A guard out on a sortie gives up a foe that is more than this many tiles from the fort (or the building) it defends.
 const SORTIE_LEASH = 9;
@@ -2161,8 +2174,8 @@ function playerName(p, the) {
 const BDEFS = {
   lander: {
     name: 'Command Base', short: 'Base',
-    desc: 'Your fortified headquarters: the craft that brought the colony down, dug in and walled up. Stores goods and houses idle bots, but it does not charge them: that takes Fuel Stations. If it is captured, you lose.',
-    store: true, mil: true, terr: 8, garrison: 40, armor: 30, ammoStock: 10,
+    desc: 'Your fortified headquarters: the craft that brought the colony down, dug in and walled up. Stores goods and houses idle bots, but it does not charge them: that takes Fuel Stations. Up to 4 armed robots sheltering in it fire from its hatches at enemy robots within 4 tiles, with their own Ammo. Beaten down to no armor it isn\'t lost at once: enemy armed robots have to hold it for 15 seconds with none of yours by it, and your armed robots arriving stop the clock. If it is captured, you lose.',
+    store: true, mil: true, terr: 8, garrison: 40, armor: 30, ammoStock: 10, slots: 4, fire: 4,
   },
   harvester: {
     name: 'Harvester', desc: 'A worker cuts nearby stalk groves into Fiber.',
@@ -2240,7 +2253,7 @@ const BDEFS = {
   // The Keep: a big fort (see KEEP): its warbots fire from cover like a Bunker's, its roof cannon fires Crystal,
   // and its aura toughens Walls and Gates and sharpens the defences round it.
   keep: {
-    name: 'Keep', desc: 'A massive fortified concrete base with a heavy twin pulse cannon on its roof. It houses up to 25 warbots: 6 of them fire from its gun slots at enemy robots within 4 tiles, with their own Ammo, and all of them recharge and reload inside; nothing can hit them until it falls, and it has to be captured, not knocked down. Its cannon fires Crystal out to 6 tiles. Within 7 tiles your Walls and Gates take a third less damage and slowly mend themselves, and your Pulse Turrets, Bunkers, Mortar Pits, Flak Guns and Disruptor Towers reach a tile further and fire a fifth faster. Keeps stand at least 16 tiles apart. It claims land like an Outpost, and like an Outpost your roads run straight through it (enemies have to break it to get past).',
+    name: 'Keep', desc: 'A massive fortified concrete base with a heavy twin pulse cannon on its roof. It houses up to 25 warbots: 6 of them fire from its gun slots at enemy robots within 4 tiles, with their own Ammo, and all of them recharge and reload inside; nothing can hit them until it falls, and it has to be captured, not knocked down: beaten to no armor, it is taken once enemy armed robots hold it for 15 seconds with none of yours by it. Its cannon fires Crystal out to 6 tiles. Within 7 tiles your Walls and Gates take a third less damage and slowly mend themselves, and your Pulse Turrets, Bunkers, Mortar Pits, Flak Guns and Disruptor Towers reach a tile further and fire a fifth faster. Keeps stand at least 16 tiles apart. It claims land like an Outpost, and like an Outpost your roads run straight through it (enemies have to break it to get past).',
     cost: { cement: 14, alloy: 6, chip: 2 }, mil: true, keep: true, terr: 6, garrison: 25, slots: 6, ammoStock: 12, armor: 60, buildTime: 24, war: true,
     ammo: 'crystal', ammoCap: 3, range: 6, gun: { damage: 5, reload: 1.55 }, // (was 1.3 s: toned down a touch)
   },

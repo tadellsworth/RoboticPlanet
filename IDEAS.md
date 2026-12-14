@@ -34,6 +34,7 @@ One line each; the section named holds the detail.
 - Sky islands: guarding crossings, bombing Viaducts, Drop Outposts on the ore mesas; noticing napalmed farms (*Balance decisions*).
 - A Salvager rule for Murmur maps (*Balance audit*); a storm beaten once waits for what the base takes; an oil seep kept for a Hollow Deep Core (*The Hollow*, *AI stalemates*).
 - 1v1 games update colony 1's units first (*Economy balance audit to-do*).
+- Three-way knockouts: the home ring that rarely goes up, the guard at home that finds no army to call (*Knockouts in three-way games*).
 - The Murmur: the horde past night 7, the Harrow leading a horde, the hunt in more missions, a Ray fired after dark (*The owner's notes, Nov 21*).
 
 **Units and buildings**
@@ -1698,6 +1699,29 @@ first minutes hang on how well the rival picks its first Ore Mine.
   every game longer and turned the Salvager from 14 to 7 of 16. Open on the Hollow: a Deep Core finished with no Fuel
   left gives nothing; a rival might keep one oil seep for its Generator.
 - **Maglev raids** (`aiMagCut`): room to tune: a pylon in the middle of a long line, not the Terminal by an Outpost.
+
+## Knockouts in three-way games (Dec 14 2026)
+
+The owner's ask: in a three-way game against computers one colony's slug of warbots walked into another's base and
+took it in seconds. Shipped: the capture clock (15 s for a Command Base and a Keep), hatch fire, the attackers holding
+their fire on the clock, the bigger of two foes' bands keeping it, and the rivals' guard at home (README, *The capture
+clock*). Bench: `tools/ffa-bench.js` (`set`, `show`), 12 Warlord free-for-alls (Standard, The Wheel, Crater; seeds 3,
+7, 11, 21; 60-minute cap).
+- Before: 10 of 12 won outright, 1.8 knockouts a game, the first at 21 min (mean), a knockout 16 s (median) after the
+  band arrived, 44% of assaults taking the base. After: 10 of 12, 1.8, 26 min, 34 s, 32%.
+  The 36-game Warlord set (turtler, sealed and fortress, jitters 0 and 1): 13/11/12 before, 19/7/10 after (score 19 to 24).
+- **The stall that the first clock had** (25 s, before the attackers held their fire): 7 of 12 won, 5 to the limit.
+  The band kept shooting the base at 0 (which did nothing), ran out of Ammo, went home to reload, and the clock ran
+  back; on Standard 21 one band beat the same base to 0 eight times in 15 minutes and never took it. Holding the rivals'
+  marches on a clock they started (`aiHoldClock`, `aiOnClock`) didn't help, because the robots dropped out of the count
+  as soon as they were dry. Fixed at the root in `strikeBuilding`.
+- **25 s with the fix**: 8 of 12 won, 4 to the limit, a knockout 47 s after arrival. Too many draws; 15 s kept the
+  games ending. The extra draws weren't clock stalls but two-colony endgames where the leader never stormed again
+  (Standard 21, Crater 7): see *AI stalemates*.
+- **Open**: the home ring (`AI_RING`) shares `P.defWant` with the front's and a hit fort's guns and waits for them, so
+  by the time a base is stormed it usually has no Mortar Pit by it (0.1 on average). Giving the ring its own slot
+  changes the rival's whole defence spending and needs the Warlord set. The guard at home (`aiHomeFirst`) seldom has an
+  army to call: a base that falls has 2 to 4 army robots left in all.
 
 ## Balance audit, Nov 22 2026, and the parity pass
 

@@ -199,6 +199,8 @@ const game = new Function('sfx', source + `
     // (BENCH_RIVAL_REFIT=0, Dec 10 2026: the rival (colony 2) never refits, its opponent still may: what its refits are worth)
     if (process.env.BENCH_RIVAL_REFIT === '0' && typeof aiRefit === 'function') { const f = aiRefit; aiRefit = (p, ...a) => (p === RV ? undefined : f(p, ...a)); }
     if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
+    // (The rival's guard at home, aiGuardHome, Dec 14 2026: the rival's alone.)
+    if (typeof aiGuardHome === 'function') { const f = aiGuardHome; aiGuardHome = (p) => p !== ME && f(p); }
     // (The rival's traffic fixes, aiTraffic, Dec 10 2026: the rival's alone.)
     if (typeof aiTraffic === 'function') { const f = aiTraffic; aiTraffic = (p, me) => p !== ME && f(p, me); }
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
