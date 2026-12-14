@@ -744,6 +744,41 @@ that raids can hit in place of `yardStack`, crane upgrades). The yard's art is i
 open: a `yard-crane-site` (the portal in scaffolding while it goes up), and whether the yard should move off the
 building's tile now that it is drawn as art (it covers the building's front left).
 
+**Are yards worth it? Measured Dec 14 2026 (nothing changed in the game).** Verdict: in real games, **no measurable
+economic effect**; they only matter on a busy line, and nobody's lines are busy.
+- *Warlord bench*, 72 games (the 36-game set at jitters 0-3), the rival with yards as now against none
+  (`BENCH_RIVAL_YARDS=0`, `AI_LOGI.noYards`): **40.5 vs 37.5** (31/22/19 vs 30/27/15; jitters 0-1 19 vs 17.5, 2-3 21.5
+  vs 20); sealed + fortress 18 vs 16.5. 61 of the 72 games play out the same: the rival ordered a yard in 17. Of the 11
+  that differ, 5 change result, all toward the yards (4 losses to draws, 1 to a win), all on Long haul. Not freight:
+  the rival's trains delivered the same either way (0.4 goods a minute over a game, 0.7 by minute 45; its trucks and
+  trains together 6.2-6.4), 5% of it boxed; the Foundry's waits the same (Alloy 26-28%, Chips 27-30% of looks in both
+  arms, Alloy and Chips made within 1%). What changes is timing: the yards come first in `aiFreightUps`, so without
+  them its Long Train refits start minutes earlier (e.g. 22.9 vs 37.9 min), and in the flipped games its army at 45
+  minutes was smaller (3 vs 16, 11 vs 26). **Open:** whether early Long Train refits hurt the rival (a bench of its own).
+- *Economy alone* (two Warlord colonies played to 25-40 minutes, then the AI stopped and the armies taken off, the same
+  save run 30 minutes with no yard, yards on every Rail Station, and on every Station, Depot and Command Base): Alloy
+  and Chips made the same within 1-5% each way (Long haul 3: Alloy 303/300/303 and 231/231/228; Long haul 11: 375/378/378
+  and 102/99/102; Standard 5: 186/186/177 and 84/84/81). All the handling time of a colony's trucks and trains over 30
+  minutes is 10-53 s; yards everywhere save 0-10 s of it. (Long haul 7 read 431 goods made without yards against 696
+  with them, but without yards and the loose time at 0.05 or 0.07 s it made 692-728: a stall in that one run, haulers
+  piled up at the chargers, not the yards.) The rival's railways mostly stand: on Long haul 11 and 7 its trains carried
+  nothing in 30 minutes.
+- *The sum:* a yard saves 0.0375 s of vehicle time a good (0.06 loose against 0.18 for a box of 8). It pays only where
+  that time turns into goods, on a line run flat out: a Freight Train on 50 tiles carries 89.6 goods a minute between
+  plain ends and 95.2 between two yards (+6%), so a yard earns back its 4 Cement and 3 Alloy in about 2.5 minutes; on
+  20 tiles 140 against 168 (+20%), about 30 s. A Road Train: 54 against 60.8 on 50 tiles (+13%), 90 against 109 on 20
+  (+21%); a Freight Truck +5%. On a line at a few goods a minute, never.
+- *Tuning, if the owner wants yards to count (none shipped;* flat-out shuttles, 50 / 20 tiles, plain ends to two yards):
+  1. `lift` 0.09 (from 0.18): Freight Train +13% / +32%, Road Train +19% / +24%; nothing changes without yards.
+  2. One box more for a train loaded at a yard (Freight Train 8 boxes, 64 goods against 56; Road Train 5, 40 against
+     30): Road Train +41% on 50 tiles; nothing changes without yards. (Not for the Freight Truck: one box more doubles
+     it.) It overlaps the Cargo tech and the Long Train.
+  3. `loose` 0.10 (from 0.06): yards +21% / +43% on rail, but by making plain ends slower (a Freight Train on 50 tiles
+     89.6 to 78.4, -12.5%): the least fair to players without yards.
+  A cheaper `cost` alone changes nothing: the cost is already small. None of these helps where lines stand idle, as the
+  rival's mostly do: the bigger lever there is getting its trains to carry. (Scripts and results:
+  `BENCH_RIVAL_YARDS=0` in tools/warlord-bench.js, which also logs each side's deliveries by vehicle as `frt` in its snaps.)
+
 ## Space: The Ring, Orbital platforms, The Graveyard, The Void Fleet (built Nov 27-28 2026)
 
 The owner's decisions still in force:

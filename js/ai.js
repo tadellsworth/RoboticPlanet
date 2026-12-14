@@ -7744,9 +7744,10 @@ function aiRefit(p, me) {
  * of its two stations (CONTAINER: a crane lifts its trains' boxes) with the yard's cost and AI_LOGI.spare in storage, then
  * a Long Train refit for each of its trains that is not a Streamliner (TRAIN_LONG: twice the goods), ordered with its
  * Crystal and Cement and AI_LOGI.spare in hand (the train's yard takes the rest as it comes, as for a player's order),
- * one at a time, and only while it holds its ground (aiRefitCalm). Not on Easy.
+ * one at a time, and only while it holds its ground (aiRefitCalm). Not on Easy. (`noYards`: colonies that buy no yards,
+ * none in a game; only the Warlord bench fills it, BENCH_RIVAL_YARDS=0, to measure what the yards are worth.)
  */
-const AI_LOGI = { every: 30, from: 900, spare: { cement: 6, alloy: 2, crystal: 4 } };
+const AI_LOGI = { every: 30, from: 900, spare: { cement: 6, alloy: 2, crystal: 4 }, noYards: [] };
 function aiFreightUps(p) {
   const P = S.players[p], L = P.rail;
   if (!L || S.difficulty === 'easy' || !warOn() || S.time < AI_LOGI.from || S.time < (P.logiT || 0)) return;
@@ -7756,7 +7757,7 @@ function aiFreightUps(p) {
   const trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail);
   if (!trains.length || !aiRefitCalm(p)) return;
   const have = playerGoods(p), spare = (C) => Object.keys(C).every((g) => (have[g] || 0) >= C[g] + (AI_LOGI.spare[g] || 0));
-  const st = [a, b].find((s) => !s.cy && yardFits(s));
+  const st = !AI_LOGI.noYards.includes(p) && [a, b].find((s) => !s.cy && yardFits(s));
   if (st) { if (spare(CONTAINER.cost)) orderYard(p, st); return; }
   if (trains.some((u) => u.longOrder || u.armorOrder || u.carOrder || u.streamOrder || u.strip)) return;
   const t = trains.find((u) => !u.long && !u.stream);

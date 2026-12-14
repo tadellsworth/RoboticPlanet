@@ -232,6 +232,22 @@ const game = new Function('sfx', source + `
     if (typeof startRefit === 'function') { const f = startRefit; startRefit = (q, k) => { const r = f(q, k); if (!r) upLog(q, 'refit:' + k + (refitLv(q, k) + 1)); return r; }; }
     if (typeof orderTrainLong === 'function') { const f = orderTrainLong; orderTrainLong = (q, u, dry) => { const r = f(q, u, dry); if (!r && !dry) upLog(q, 'long'); return r; }; }
     if (typeof orderYard === 'function') { const f = orderYard; orderYard = (q, b) => { const r = f(q, b); if (!r) upLog(q, 'yard:' + b.type); return r; }; }
+    // (BENCH_RIVAL_YARDS=0, Dec 14 2026: the rival (colony 2) buys no container yards, AI_LOGI.noYards; its Long Trains as
+    // before: what the yards are worth)
+    if (process.env.BENCH_RIVAL_YARDS === '0' && typeof AI_LOGI === 'object' && AI_LOGI.noYards) AI_LOGI.noYards.push(RV);
+    // (Dec 14 2026, the containers job) Goods each colony's trucks and trains delivered, in the snaps' 'frt': by vehicle
+    // type [goods, of those in boxes, trips]. Read-only: lineCarrier(u) is asked just before a delivery's lineNote.
+    const frt = [{}, {}];
+    let frtU = null;
+    if (typeof lineNote === 'function' && typeof lineCarrier === 'function') {
+      const lc = lineCarrier, ln = lineNote;
+      lineCarrier = (u) => { frtU = u; return lc(u); };
+      lineNote = (b, n, boxed) => {
+        const u = frtU; frtU = null;
+        if (u && (u.owner === ME || u.owner === RV) && n > 0) { const r = frt[u.owner][u.type] = frt[u.owner][u.type] || [0, 0, 0]; r[0] += n; if (boxed) r[1] += n; r[2]++; }
+        return ln(b, n, boxed);
+      };
+    }
     // (Dec 10 2026) Missiles fired, by colony.
     const fired = [0, 0], fireM = fireMissileAt;
     fireMissileAt = (silo, ...rest) => { const r = fireM(silo, ...rest); if (r && (silo.owner === ME || silo.owner === RV)) fired[silo.owner]++; return r; };
@@ -473,7 +489,8 @@ const game = new Function('sfx', source + `
           // Stations standing and trains running; and its megastructures standing)
           goods: Math.round(sumValues(P.made || {})), rail: [playerBuildings(q).filter((b) => b.built && BDEFS[b.type].station && !BDEFS[b.type].terminal).length, S.bots.filter((u) => !u.dead && u.owner === q && BOTS[u.type].rail).length],
           megas: playerBuildings(q).filter((b) => b.built && BDEFS[b.type].mega).map((b) => b.type),
-          hl: [Math.round(hl[q][0]), Math.round(hl[q][1])], roads: roadKit(q) };
+          hl: [Math.round(hl[q][0]), Math.round(hl[q][1])], roads: roadKit(q),
+          frt: JSON.parse(JSON.stringify(frt[q])), yards: playerBuildings(q).filter((b) => b.cy && yardOn(b)).map((b) => b.type) };
       }
       return o;
     };
