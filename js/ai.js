@@ -187,13 +187,100 @@ function aiAnswers(p, wb, army) {
  * Is player q fielding a blob: at least AI_BLOB.bulwarks Bulwarks and AI_BLOB.army robots in its army? (A rival that sees
  * one builds Mortar Pits toward it, a Howitzer more when it can, and Arc Casters and Railgunners: aiAnswers.)
  */
-const AI_BLOB = { bulwarks: 2, army: 12, mortars: 4, wait: 360 };
+const AI_BLOB = { bulwarks: 2, army: 12, mortars: 4, wait: 360, big: 18, near: 6, reach: 30 };
 function aiBlob(q) {
   if (q === undefined || q < 0 || !S.players[q]) return false;
   let b = 0, n = 0;
   for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) { n++; if (BOTS[u.type].shield) b++; }
   return b >= AI_BLOB.bulwarks && n >= AI_BLOB.army;
 }
+
+/**
+ * The foe whose blob (aiBlob, or a big army of AI_BLOB.big with no Bulwarks) rival p answers with Mortar Pits: its rival
+ * (rivalOf), or with aiGuardHome (Dec 14 2026, the owner's three-way games, where the third colony's slug walked into a
+ * base whose owner only watched its rival) any foe with AI_BLOB.near of its army within AI_BLOB.reach tiles of p's
+ * Command Base, the most there first. { q, x, y }: the foe and where to aim (its army's middle near p, else its
+ * Command Base), or null.
+ */
+function aiBlobFoe(p, lander) {
+  const R = rivalOf(p);
+  if (!aiGuardHome(p)) return aiBlob(R) ? { q: R } : null;
+  let best = null, bn = 0;
+  for (const Q of S.players) {
+    const q = Q.id;
+    if (q === p || Q.absent || Q.out || isWild(q) || !foes(q, p)) continue;
+    let n = 0, b = 0, m = 0, sx = 0, sy = 0;
+    for (const u of S.bots) {
+      if (u.dead || u.owner !== q || !isArmy(u)) continue;
+      n++; if (BOTS[u.type].shield) b++;
+      if (lander && !u.inside && dist2(u.x, u.y, lander.x, lander.y) <= AI_BLOB.reach * AI_BLOB.reach) { m++; sx += u.x; sy += u.y; }
+    }
+    if (n < AI_BLOB.army || (b < AI_BLOB.bulwarks && n < AI_BLOB.big)) continue;
+    if (q !== R && m < AI_BLOB.near) continue;
+    const k = m * 100 + (q === R ? 50 : 0) + n;
+    if (k > bn) { bn = k; best = m >= AI_BLOB.near ? { q, x: Math.round(sx / m), y: Math.round(sy / m) } : { q }; }
+  }
+  return best;
+}
+
+/**
+ * The rival's guard at home (Dec 14 2026, the owner's three-way games against computers: one colony's slug of warbots
+ * walked into another's base and took it in moments). Hard and up: a blob from any foe near its land is answered
+ * (aiBlobFoe), its army comes home when a big force makes for its base (aiHomeFirst), and Mortar Pits and Bunkers ring
+ * its Command Base early (AI_RING). A function of the player so that the Warlord bench can keep it off for its turtler.
+ */
+function aiGuardHome(p) { return S.mode !== 'colony' && diffAtLeast('hard') && !!S.players[p] && !!S.players[p].ai; }
+
+/**
+ * Home first (aiGuardHome): the most armed army robots of one foe within AI_HOMEFIRST.r tiles of p's Command Base, at
+ * least AI_HOMEFIRST.n and more than p's own armed army at home (within AI_HOMEFIRST.home tiles, and inside it), call
+ * p's march or storm home, unless it is about to take the foe's Command Base (that base's capture clock theirs and over
+ * half run), hold off new marches for AI_HOMEFIRST.hold s (P.homeFirst),
+ * and send warbots from every garrison, the rear's too, to a flag beside the base (P.homeRally): enough for that
+ * foe's count and AI_HOMEFIRST.more, less those at home and on their way. Once nothing has called it for `hold` s the
+ * flag is called back. (A storm went on across the map, and its Outposts kept their warbots, while a blob twice the
+ * home guard walked in behind it and took the base.)
+ */
+const AI_HOMEFIRST = { r: 24, n: 8, home: 12, hold: 45, more: 2 };
+function aiHomeFirst(p, lander) {
+  const P = S.players[p], H = AI_HOMEFIRST, cx = lander.x + 0.5, cy = lander.y + 0.5;
+  if (P.homeRally && (!(P.homeFirst > S.time) || !rallyById(P.homeRally))) { if (rallyById(P.homeRally)) recallRally(P.homeRally); P.homeRally = 0; }
+  const per = {};
+  let mine = 0;
+  for (const u of S.bots) {
+    if (u.dead || !isArmy(u) || !botArmed(u)) continue;
+    if (u.owner === p) { if (u.inside === lander.id || (!u.inside && dist2(u.x, u.y, cx, cy) <= H.home * H.home)) mine++; continue; }
+    if (u.inside || u.owner < 0 || isWild(u.owner) || !foes(u.owner, p) || dist2(u.x, u.y, cx, cy) > H.r * H.r) continue;
+    per[u.owner] = (per[u.owner] || 0) + 1;
+  }
+  const top = Math.max(0, ...Object.values(per));
+  if (top < H.n || top <= mine) return;
+  P.homeFirst = S.time + H.hold;
+  const T = P.stormOn, eb = T && getE(T.base);
+  const closing = !!(eb && eb.sg && eb.sgBy === p && eb.sgT >= siegeSecs(eb) * 0.5);
+  if (T && !closing) { const r = rallyById(T.id); if (r) recallRally(r.id); if (P.march === T.id) P.march = 0; P.stormOn = null; }
+  const m = P.march && rallyById(P.march);
+  if (m && !closing && dist2(m.x, m.y, cx, cy) > H.r * H.r) { recallRally(m.id); P.march = 0; }
+  let coming = 0;
+  if (P.homeRally) for (const u of rallyMembers(P.homeRally)) if (botArmed(u) && dist2(u.x, u.y, cx, cy) > H.home * H.home) coming++;
+  const want = top + H.more - mine - coming;
+  if (want <= 0) return;
+  let spot = null;
+  for (const [di, dj] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2], [3, 0], [-3, 0], [0, 3], [0, -3]]) {
+    const i = lander.x + di, j = lander.y + dj;
+    if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === S.zone[tIdx(lander.x, lander.y)]) { spot = { i, j }; break; }
+  }
+  if (!spot) return;
+  const r0 = P.homeRally && rallyById(P.homeRally);
+  const { sent, rally } = sendToRally(p, r0 ? Math.floor(r0.x) : spot.i, r0 ? Math.floor(r0.y) : spot.j, want, true, true);
+  if (sent && rally) P.homeRally = rally.id;
+}
+
+/**
+ * Mortar Pits and Bunkers round its own Command Base (aiGuardHome), early: AI_RING.steps [minute, kind] each wanted
+ * from then on within AI_RING.r tiles of it (a fourth step, a third colony's worth, with three or more colonies).
+ */
+const AI_RING = { r: 7, every: 60, steps: [[8, 'mortar'], [11, 'bunker'], [15, 'mortar']], ffa: [19, 'bunker'] };
 
 function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n++; return n; }
 
@@ -706,12 +793,13 @@ function aiThink(p) {
       if (f) { P.defWant = { type: 'mortar', n: (counts.mortar || 0) + 1, until: S.time + 120, x: f.x, y: f.y, ax: Math.round(sx), ay: Math.round(sy) }; P.defAt = P.parkAt = S.time; }
     }
   }
-  // A rival fielding a blob behind Bulwarks (aiBlob): Mortar Pits, whose shells come down over any shield, by its fort
+  let blobFoe = null;
+  // A rival fielding a blob behind Bulwarks (aiBlob; any foe's big army near its land too, aiBlobFoe): Mortar Pits, whose shells come down over any shield, by its fort
   // nearest that rival's Command Base, aimed out along the way the blob would come (7 to 10 tiles off, see
   // aiSearchSpot): one every three minutes, up to AI_BLOB.mortars from this (and no more than that, or three, Mortar Pits in all).
   if (S.mode !== 'colony' && warOn() && S.time > AI_DEFENCE_AT && !few && !(P.defWant && S.time < P.defWant.until) &&
-      S.time - (P.blobMortAt ?? -999) > 180 && (counts.mortar || 0) < Math.max(3, AI_BLOB.mortars) && (P.blobMortN || 0) < AI_BLOB.mortars && aiBlob(rivalOf(p))) {
-    const R0 = S.players[rivalOf(p)], foeL = R0 && getE(R0.lander);
+      S.time - (P.blobMortAt ?? -999) > 180 && (counts.mortar || 0) < Math.max(3, AI_BLOB.mortars) && (P.blobMortN || 0) < AI_BLOB.mortars && (blobFoe = aiBlobFoe(p, lander))) {
+    const R0 = S.players[blobFoe.q], foeL = blobFoe.x !== undefined ? { x: blobFoe.x, y: blobFoe.y } : R0 && getE(R0.lander); // (toward the blob near its land, or the foe's base)
     const front = foeL && me.filter((b) => b.built && landFort(BDEFS[b.type])).sort((a, c) => dist2(a.x, a.y, foeL.x, foeL.y) - dist2(c.x, c.y, foeL.x, foeL.y) || a.id - c.id)[0];
     if (front) {
       const d = dist(front.x, front.y, foeL.x, foeL.y) || 1, k = Math.min(8, d / 2);
@@ -732,6 +820,18 @@ function aiThink(p) {
         P.defWant = { type, n: (counts[type] || 0) + 1, until: S.time + 150, x: front.x, y: front.y };
         P.frontAt = S.time;
       }
+    }
+  }
+  // The ring at home (aiGuardHome, AI_RING): a Mortar Pit, a Bunker, a second Mortar Pit (and with three or more
+  // colonies a second Bunker) by its Command Base from 8, 11, 15 (19) minutes, whatever the front has.
+  if (aiGuardHome(p) && warOn() && !few && !(P.defWant && S.time < P.defWant.until) && S.time - (P.ringAt ?? -999) > AI_RING.every) {
+    const steps = AI_RING.steps.concat(nColonies() >= 3 ? [AI_RING.ffa] : []).filter(([m]) => S.time >= m * 60);
+    const at = (t) => me.filter((b) => b.type === t && dist2(b.x, b.y, lander.x, lander.y) <= AI_RING.r * AI_RING.r).length;
+    for (const t of ['mortar', 'bunker']) {
+      if (at(t) >= steps.filter(([, k]) => k === t).length) continue;
+      P.defWant = { type: t, n: (counts[t] || 0) + 1, until: S.time + 150, x: lander.x, y: lander.y };
+      P.ringAt = S.time;
+      break;
     }
   }
   // Uplinks: guards, first call on warbots and a Bunker for the Uplinks it holds (see aiUplinks).
@@ -1455,6 +1555,8 @@ function aiThink(p) {
     }
     // (The Murmur biting at the base never call the army home: lastHit by them is wildHit too. See aiMurmur.)
     if (smart && (near >= 4 || (S.time - (lander.lastHit || -99) < 30 && lander.wildHit !== lander.lastHit))) P.homeCall = S.time + 20;
+    if (aiGuardHome(p) && reach) aiHomeFirst(p, lander); // (a big force making for the base: the army comes home)
+    aiHoldClock(p); // (a foe's base beaten down, its capture clock ours: hold it till it falls)
     // Under siege (P.homeCall), each doctrine answers in its own way: a Salvager (raider) raids at once (aiRaid), a
     // Warden (turtle) starts no push (aiPush), an Architect (tycoon) fires its Missiles into the army at its gates (below).
     if (P.homeCall > S.time && st.harass && P.nextRaid > S.time + 15 && !P.raid) P.nextRaid = S.time + 15;
@@ -1726,7 +1828,7 @@ function aiThink(p) {
   if (march && P.easyFin === march.id) {
     if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
     else aiEasyRoll(p, lvl, enemy, march);
-  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -5509,6 +5611,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  */
 function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const P = S.players[p], lander = getE(P.lander), hz = homeZone(p);
+  if (P.homeFirst > S.time) return false; // (a big force at its gates: home first, aiHomeFirst)
   const spotBy = (b) => {
     for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
       const i = b.x + di, j = b.y + dj;
@@ -5869,7 +5972,7 @@ function aiMarchLost(p, r) {
 function aiStorm(p) {
   const P = S.players[p], T = P.stormOn, eb = getE(T.base), r = rallyById(T.id);
   const band = r ? rallyMembers(r.id).filter((u) => botArmed(u)) : [];
-  if (!eb || eb.dead || eb.owner !== T.foe || !r || band.length * 5 < T.n * 2 || (!T.go && S.time - (P.lastMarch || 0) > aiMarchTime(getE(P.lander), r, 300))) {
+  if (!eb || eb.dead || eb.owner !== T.foe || !r || (band.length * 5 < T.n * 2 && !(eb.sg && eb.sgBy === p && band.length)) || (!T.go && S.time - (P.lastMarch || 0) > aiMarchTime(getE(P.lander), r, 300))) {
     if (r) recallRally(r.id);
     if (P.march === T.id) P.march = 0;
     P.stormOn = null;
@@ -8392,6 +8495,37 @@ function aiWalker(p, lvl) {
  */
 const AI_SEIZE = { every: 5, stay: 180, reach: 45, own: 4, foe: 6, rest: 45, restFee: 18, restMin: 6 };
 /** Is a band of rival p's seizing a knocked-out megastructure near flag r (its clock theirs)? */
+/**
+ * Holding a capture clock (SIEGE): a foe's Command Base or Keep that p's robots have beaten to 0, its clock p's
+ * (b.sgBy). A march or storm by it isn't called home (aiOnClock), and while fewer than AI_HOLD.n of p's armed army
+ * robots stand within its ring, its armed army robots out within AI_HOLD.r tiles (not in a garrison, nearest first, up
+ * to AI_HOLD.n in all) are sent at it (attack: they stand at its walls), so the clock fills. Every level: without it a
+ * band that beat a base down wandered off after the next fight and the clock ran back.
+ */
+const AI_HOLD = { n: 4, r: 18 };
+function aiOnClock(p, r) { return S.buildings.some((b) => !b.dead && b.sg && b.sgBy === p && dist2(b.x, b.y, r.x, r.y) <= 144); }
+function aiHoldClock(p) {
+  for (const b of S.buildings) {
+    if (b.dead || !b.sg || b.sgBy !== p || b.armor > 0.01 || !foes(p, b.owner)) continue;
+    const cx = b.x + 0.5, cy = b.y + 0.5, near = [];
+    let at = 0;
+    for (const u of S.bots) {
+      if (u.dead || u.owner !== p || u.inside || !isArmy(u) || !botArmed(u) || aloft(u)) continue;
+      if (footDist(b, u.x, u.y) <= SIEGE.reach - 0.3) { at++; continue; }
+      const d = dist2(u.x, u.y, cx, cy);
+      if (d <= AI_HOLD.r * AI_HOLD.r && !(u.task && u.task.type === 'attack' && u.task.target === b.id)) near.push([d, u]);
+    }
+    let want = AI_HOLD.n - at;
+    for (const u of S.bots) if (want > 0 && !u.dead && u.owner === p && u.task && u.task.type === 'attack' && u.task.target === b.id && footDist(b, u.x, u.y) > SIEGE.reach - 0.3) want--; // (on their way)
+    near.sort((a, c) => a[0] - c[0] || a[1].id - c[1].id);
+    for (const [, u] of near) {
+      if (want <= 0) break;
+      u.task = { type: 'attack', target: b.id }; u.path = null; u.fight = 0;
+      want--;
+    }
+  }
+}
+
 function aiSeizing(p, r) { return S.buildings.some((b) => !b.dead && b.mDown && b.mBy === p && dist2(bCentre(b).x, bCentre(b).y, r.x, r.y) <= 100); }
 /** A free tile by megastructure b's walls (within MEGA.reach) that rival p's robots can walk to, nearest its base; -1 if none. */
 function aiMegaHoldSpot(p, b, lander) {

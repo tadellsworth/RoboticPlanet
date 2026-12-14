@@ -9485,6 +9485,7 @@ function render(dtReal) {
       if (buildingNightOn(e)) drawStructureMarkers(ctx, e, cx, cy, z);
       if (e.built && (e.mDown || e.mOff) && BDEFS[e.type].mega && R.clean < 2) drawMegaDark(ctx, e, cx, cy, z); // (knocked out: its seize ring; offline: a dark veil)
       if (e.type === 'lander' && R.clean < 2 && fallenBaseOf(e) >= 0) drawFallenBase(ctx, e, cx, cy, z); // (a fallen ally's: its retake ring, FALLEN)
+      if (e.sg && e.built && R.clean < 2) drawSiegeRing(ctx, e, cx, cy, z); // (a Command Base or Keep beaten to 0: its capture clock, SIEGE)
       buildingSmoke(e);
       const def = BDEFS[e.type];
       if (e.built) { const w = z * 0.8 * (def.foot || 1), am = armorMax(e); hpBar(ctx, e.id, e.armor < am - 0.05 ? e.armor / am : 1, cx - w / 2, cy - z * 0.62 * (def.foot || 1), w, Math.max(3, z * 0.08)); }
@@ -14967,6 +14968,35 @@ function drawMegaDark(ctx, b, cx, cy, z) {
     if (TOD.active && TOD.state.lights > 0.05) { const r = z * 0.32, ga = ctx.globalAlpha; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * 0.6 * TOD.state.lights; ctx.drawImage(glowDisc('#ffb347'), cx - r, cy - z * f * 0.32 - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = ga; }
     ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(cx, cy - z * f * 0.32, Math.max(2, z * 0.09), 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
+}
+
+/**
+ * A Command Base or a Keep beaten to 0 (SIEGE): the ring the takers must stand in (SIEGE.reach tiles round its walls,
+ * dashed, pulsing red while it's being taken), filling in the colour of whoever is taking it (b.sgT of siegeSecs by
+ * b.sgBy) with their flag, and the seconds left over it.
+ */
+function drawSiegeRing(ctx, b, cx, cy, z) {
+  const secs = siegeSecs(b);
+  if (!secs || !(b.sgBy >= 0)) return;
+  const r = z * (0.5 + SIEGE.reach * 0.85), k = Math.min(1, (b.sgT || 0) / secs), col = PLAYER_COLORS[b.sgBy] || '#fff', live = b.armor <= 0.01;
+  ctx.save();
+  ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.3, z * 0.22]);
+  ctx.strokeStyle = live ? `rgba(255,90,70,${0.45 + 0.3 * Math.sin(R.time * 5)})` : 'rgba(255,255,255,0.4)';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(3, z * 0.14); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  if (k > 0) { ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = col; ctx.globalAlpha = 0.7 + 0.3 * Math.sin(R.time * 6);
+  ctx.beginPath(); ctx.moveTo(cx, cy - r - z * 0.9); ctx.lineTo(cx + z * 0.5, cy - r - z * 0.7); ctx.lineTo(cx, cy - r - z * 0.5); ctx.closePath(); ctx.fill();
+  ctx.fillRect(cx - z * 0.03, cy - r - z * 0.9, z * 0.06, z * 0.9);
+  ctx.globalAlpha = 1;
+  const left = Math.max(0, Math.ceil(secs - (b.sgT || 0))), fs = Math.max(11, Math.round(z * 0.42));
+  ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(2, fs * 0.22); ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = live ? '#ffd2c8' : '#e8e8e8';
+  const tx = cx + z * 0.85, ty = cy - r - z * 0.7;
+  ctx.strokeText(left + ' s', tx, ty); ctx.fillText(left + ' s', tx, ty);
   ctx.restore();
 }
 

@@ -3785,6 +3785,7 @@ function doFix(u, t, dt) {
   }
   if (mustRecharge(u) || headBack(u, t)) { cancelTask(u); if (!mustRecharge(u)) goCharge(u); return; }
   const full = armorMax(b); // (a defence refitted to Mk III has more: REFITS.defence)
+  if (b.sg && b.armor <= 0.01 && b.sgT > 0) { u.busy = 1; return; } // (a foe holding it on its capture clock: no repair takes, SIEGE)
   const gain = Math.min(b.fixLeft, full - b.armor, FIX_RATE * dt * S.players[u.owner].mult * batFactor(u));
   b.armor += gain;
   b.fixLeft -= gain;
@@ -8750,6 +8751,7 @@ function updateBuilding(b, dt) {
     return;
   }
   if (def.mega && (b.mDown || b.mOff)) { megaDarkStep(b, dt); return; } // (knocked out, or seized and not online yet: MEGA)
+  if (b.sg && siegeStep(b, dt)) return; // (a Command Base or a Keep beaten to 0: its capture clock, SIEGE)
   repairHint(b);
   if (def.mega && b.moving) { megaPackStep(b, dt); return; } // (packed up to move: MEGA_MOVE)
   if (def.gup) updateGup(b, dt); // (first: cut off or paused, its transmission runs back as without power)
@@ -8770,7 +8772,7 @@ function updateBuilding(b, dt) {
   if ((def.station && !def.terminal) || def.magterm) stationStep(b, dt * S.players[b.owner].mult);
   if (def.magterm && b.built) updateMagTerm(b, dt);
   if (def.mdriver || def.catcher) updateMassDriver(b, dt);
-  if (def.mil) b.status = `Garrison: ${b.garrison.length} of ${def.garrison} warbots` + (b.hold ? ', holding inside' : '');
+  if (def.mil) b.status = b.sg ? siegeStatus(b) : `Garrison: ${b.garrison.length} of ${def.garrison} warbots` + (b.hold ? ', holding inside' : '');
   else if (def.pad) { if (!b.status || S.tick % 15 === b.id % 15) b.status = padStatus(b); } // (space: a Launch Pad)
   else if (def.store && !def.magterm && !def.mdriver && !def.catcher) b.status = def.station && !def.terminal && !railPlatforms(b.x, b.y).length ? 'No track beside it yet: Lay track to… (T) on this panel, then click another station' : 'Storing goods';
   else if (def.gate) b.status = 'Open to your bots; enemies have to break it down';
@@ -8821,7 +8823,7 @@ function updateBuilding(b, dt) {
   if (def.burner) updateGenerator(b, def);
   if (def.bunker) bunkerFire(b, def, dt);
   else if (def.keep) updateKeep(b, def, dt);
-  else if (def.mil) garrisonDefense(b, dt);
+  else if (def.mil) { garrisonDefense(b, dt); if (def.slots && b.garrison.length) bunkerFire(b, def, dt); } // (a Command Base: its sheltering armed robots fire from its hatches)
   if (def.terminal) updateTerminal(b, def, dt);
   if (def.yard && b.built) updateYard(b, def, dt);
   if (def.mil && b.type !== 'lander' && usesPosts(b.owner)) stockPost(b, dt);
@@ -9562,19 +9564,19 @@ function focusTarget(b, range) {
  * recharge inside, like any garrison: see updateWarbot.)
  */
 function bunkerFire(b, def, dt) {
-  const keep = !!def.keep;
+  const keep = !!def.keep || b.type === 'lander'; // (a Command Base's hatches: as a Keep's gun slots, BDEFS.lander slots and fire)
   b.gcd = (b.gcd || 0) - dt; // (its own timer: a Keep's roof cannon uses b.cd)
   if (b.gcd > 0) return;
   b.gcd = BUNKER_FIRE * (keep ? 1 : auraRate(b));
   const cx = b.x + 0.5, cy = b.y + 0.5;
-  const reach = keep ? KEEP.fire : def.range + auraRange(b);
+  const reach = def.keep ? KEEP.fire : keep ? def.fire : def.range + auraRange(b);
   const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true);
   if (!target) return;
   let fired = 0;
   for (const id of b.garrison) {
     if (def.slots && fired >= def.slots) break; // (a Keep houses more warbots than it has gun slots)
     const u = getE(id);
-    if (!u || u.dead || target.dead || !useAmmo(u)) continue;
+    if (!u || u.dead || target.dead || !isArmy(u) || !useAmmo(u)) continue; // (a Command Base shelters its civilians too)
     const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1;
     damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true);
     // One gun each side of the slit (the muzzles in the Bunker's art: 219 and 293, 373.5 px of its 512 canvas at scale 1.2).
@@ -10557,7 +10559,78 @@ function hitBuilding(b, dmg, by, src) {
   }
   // (A mission's capture lock: the rival Command Base holds at 1 armor while other goals are open. See captureLocked.)
   if (b.armor < 1 && S.mission && b.type === 'lander' && typeof captureLocked === 'function' && captureLocked(b, by)) b.armor = 1;
-  if (b.armor <= 0) captureBuilding(b, by);
+  if (b.armor <= 0) {
+    // (a Command Base or a Keep isn't taken at once: its capture clock, SIEGE)
+    if (siegeSecs(b) && by >= 0 && S.players[by] && !isWild(by) && foes(by, b.owner)) { b.armor = 0; siegeStart(b, by); return; }
+    captureBuilding(b, by);
+  }
+}
+
+/** Seconds foes must hold building b, beaten to 0, to take it (SIEGE: a Command Base, a Keep), or 0 if it's taken at once. */
+function siegeSecs(b) { return !b.built ? 0 : b.type === 'lander' ? SIEGE.lander : BDEFS[b.type].keep ? SIEGE.keep : 0; }
+
+/** Building b is beaten to 0 by `by`: its capture clock starts (SIEGE), if it isn't running already. */
+function siegeStart(b, by) {
+  if (b.sg) return;
+  b.sg = 1; b.sgT = 0; b.sgBy = by; b.sgW = 0;
+  siegeNews(b, by);
+}
+
+/** The colony whose b is being taken, and the side taking it, hear of it (a new side at it, or the clock begun). */
+function siegeNews(b, by) {
+  const secs = siegeSecs(b), name = BDEFS[b.type].name, base = b.type === 'lander' && S.players[b.owner].lander === b.id;
+  postMsg(b.owner, `Your ${name} is being captured by ${playerName(by, true)}'s warbots: ${secs} s. Bring armed robots to it to stop the clock!`, b.x, b.y, 'bad');
+  postMsg(by, `The enemy ${name} is down: hold it with armed robots for ${secs} seconds, with none of theirs near, to ${base ? 'knock them out' : 'take it'}.`, b.x, b.y, 'good');
+  if (isMe(b.owner)) sfx('alert');
+}
+
+/** Clear building b's capture clock. */
+function siegeEnd(b) { delete b.sg; delete b.sgT; delete b.sgBy; delete b.sgW; }
+
+/**
+ * Building b's capture clock, each tick (SIEGE): foes' armed robots holding it alone fill it (its armor kept at 0; of two foes there, the one with more: siegeSide);
+ * contested it stops; otherwise it runs back, and off once empty. Full, b is taken (captureBuilding). True if it was.
+ */
+function siegeStep(b, dt) {
+  const secs = siegeSecs(b);
+  if (!secs || !(b.sgBy >= 0) || !S.players[b.sgBy]) { siegeEnd(b); return false; }
+  const by = siegeSide(b);
+  if (by === -2) return false; // (contested: the clock stops)
+  if (by >= 0 && foes(by, b.owner) && b.armor <= 0.01) {
+    if (by !== b.sgBy) { b.sgBy = by; b.sgT = 0; b.sgW = 0; siegeNews(b, by); } // (another foe at it: their clock, from nothing)
+    b.armor = 0;
+    b.sgT += dt;
+    if (!b.sgW && secs - b.sgT <= SIEGE.warn) { b.sgW = 1; postMsg(b.owner, `Your ${BDEFS[b.type].name} falls in ${SIEGE.warn} seconds!`, b.x, b.y, 'bad'); if (isMe(b.owner)) sfx('alert'); }
+    if (b.sgT >= secs) { siegeEnd(b); captureBuilding(b, by); return true; }
+    return false;
+  }
+  b.sgT = Math.max(0, b.sgT - dt * SIEGE.decay);
+  if (!b.sgT) siegeEnd(b);
+  return false;
+}
+
+/**
+ * Who holds building b's capture clock this tick (SIEGE): the armed robots within SIEGE.reach of its walls. Any of its
+ * owner's side there: -2, contested. Else the foe with the most there (two foes at it don't cancel each other out; the
+ * one holding the clock, b.sgBy, keeps it on a tie); -1 with none.
+ */
+function siegeSide(b) {
+  const n = {};
+  for (const u of S.bots) {
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
+    if (!foes(u.owner, b.owner)) return -2;
+    n[u.owner] = (n[u.owner] || 0) + 1;
+  }
+  let by = -1, top = 0;
+  for (const q in n) if (n[q] > top || (n[q] === top && +q === b.sgBy)) { top = n[q]; by = +q; }
+  return by;
+}
+
+/** What building b's capture clock says, for its status line ('' with none running). */
+function siegeStatus(b) {
+  if (!b.sg) return '';
+  const left = Math.max(0, Math.ceil(siegeSecs(b) - b.sgT));
+  return b.armor <= 0.01 ? `Being captured by ${playerName(b.sgBy)}: ${left} s left unless your armed robots get to it` : `Capture clock running back: ${left} s`;
 }
 
 /**
@@ -10920,7 +10993,7 @@ function gunReach(b) {
   if (def.mortar) { if ((b.shells || 0) + (b.stock.ammo || 0) > 0) r = def.range + auraRange(b); }
   else if (def.minigun) { if ((b.rounds || 0) + (b.stock.ammo || 0) > 0) r = def.range + auraRange(b); }
   else if ((b.type === 'turret' || def.keep) && (b.shots > 0 || (b.stock.crystal || 0) > 0)) r = turretRange(b);
-  if ((def.bunker || def.keep) && b.garrison && b.garrison.length && armedIn(b) > 0) r = Math.max(r, def.keep ? KEEP.fire : def.range + auraRange(b));
+  if ((def.bunker || def.keep || (def.slots && def.fire)) && b.garrison && b.garrison.length && armedIn(b) > 0) r = Math.max(r, def.keep ? KEEP.fire : def.fire || def.range + auraRange(b)); // (a Command Base: its hatches)
   return r;
 }
 
@@ -12487,6 +12560,12 @@ function strikeBuilding(u, b, dt, power, still) {
   // A knocked-out megastructure: no shooting it (unless ordered wrecked), it is held: they stand by its walls (megaSeize).
   if (b.mDown && megaHeldBy(b, u.owner)) {
     if (footDist(b, u.x, u.y) <= MEGA.reach - 0.6) { u.path = null; u.vel = 0; return true; }
+    return travel(u, b.x, b.y, dt);
+  }
+  // A Command Base or a Keep beaten to 0, its capture clock on (SIEGE): no more shots at it (they did nothing, and a band
+  // shot itself dry and went home to reload, so the clock ran back), they stand by its walls and hold it.
+  if (b.sg && b.armor <= 0.01) {
+    if (still || footDist(b, u.x, u.y) <= SIEGE.reach - 0.6) { u.path = null; u.vel = 0; return true; }
     return travel(u, b.x, b.y, dt);
   }
   const bt = BOTS[u.type], reach = armyBldReach(u); // (a Bulwark goes in closest, in front of its group)
@@ -29482,6 +29561,7 @@ function hashState() {
     if (b.alT) { num(b.alT); int(b.alId || 0); } // (a Murmur nest's alarm: nestAlarm)
     if (b.was !== undefined || b.hRet) { int(b.was ?? -1); num(b.hRet || 0); int(b.hBy ?? -1); } // (a fallen colony's: FALLEN)
     if (b.takenFrom !== undefined) { int(b.takenFrom); num(b.takenAt); } // (a fort captured: whose it was, and when, aiRetake)
+    if (b.sg) { int(-70); num(b.sgT); int(b.sgBy); int(b.sgW || 0); } // (a capture clock: SIEGE)
     if (b.tf) { str(b.tf.k); int(b.tf.to); } // (an Earthworks site's job: TERRA)
     if (b.cpT) num(b.cpT); // (a Composter's batch: SOIL)
     if (b.wpN) int(b.wpN); // (a Water Pump's reach: IRR)

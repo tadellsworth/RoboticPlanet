@@ -9971,6 +9971,13 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>${mine ? 'Warbots inside' : 'Defenders inside'}</span><span>${b.garrison.length} / ${def.garrison}</span></div>`);
       if (b.garrison.length) parts.push(`<div class="kv"><span>Made up of</span><span>${garrisonMix(b)}</span></div>`);
     }
+    if (def.slots && def.fire && !def.keep) parts.push(`<div class="kv"><span>From its hatches</span><span>up to ${def.slots} armed robots inside fire at enemy robots within ${def.fire} tiles</span></div>`);
+    if (b.sg && siegeSecs(b)) {
+      // (beaten to 0: its capture clock, SIEGE)
+      const secs = siegeSecs(b), left = Math.max(0, Math.ceil(secs - b.sgT)), us = b.sgBy === ME;
+      parts.push(`<div class="kv"><span>${b.armor <= 0.01 ? 'Being captured' : 'Capture clock'}</span><span><b class="err">${us ? 'by you' : 'by ' + playerName(b.sgBy)}</b>: ${left} s left${b.armor <= 0.01 ? '' : ', running back'}</span></div><div class="bar"><div style="width:${Math.round((b.sgT / secs) * 100)}%;background:${PLAYER_COLORS[b.sgBy]}"></div></div>`);
+      parts.push(`<div class="kv"><span>Stop it</span><span>${mine ? `Armed robots of yours within ${SIEGE.reach} tiles stop the clock; drive the attackers off and it runs back. No repairs take until it has.` : `It's taken when armed robots of one side hold it ${secs} s with none of its owner's within ${SIEGE.reach} tiles.`}</span></div>`);
+    }
     if (landFort(def) && mine) parts.push(`<div class="kv"><span>Territory radius</span><span>${def.terr} tiles</span></div>`);
     if (def.barracks) parts.push('<div class="kv"><span>Land and guns</span><span>none: it claims no land and has no guns</span></div>');
     if (def.bunker) parts.push(`<div class="kv"><span>Fires at</span><span>enemy robots within ${def.range} tiles</span></div>`);

@@ -4636,6 +4636,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `blob`: its site goes past the usual limit on sites and up as soon as the Cement is there, and waits up to
   `AI_BLOB.wait` (6 min) for its Alloy: `blobFirst`); and one
   Howitzer more for its attacks (`wantRockets`, at most 3; the Howitzer is switched off for now).
+  With `aiGuardHome` (Commander and Warlord; Dec 14 2026, the owner's three-way games) the foe is `aiBlobFoe`: its
+  rival as before, or any foe with a blob or a big army (`AI_BLOB.big`, 18, no Bulwarks needed) and `AI_BLOB.near` (6)
+  of it within `AI_BLOB.reach` (30) tiles of its Command Base, the Mortar Pit aimed toward that army.
+  **Guard at home** (`aiGuardHome`; the Warlord bench keeps it off for its turtler): `aiHomeFirst` calls the march or
+  storm home (not one whose target base is on its capture clock, ours and over half run) when one foe has
+  `AI_HOMEFIRST.n` (8) armed army robots or more within `AI_HOMEFIRST.r` (24) tiles of its Command Base and more than it
+  has at home (within 12 tiles and inside), holds off new marches `AI_HOMEFIRST.hold` (45) s (`P.homeFirst`), and sends
+  warbots from every garrison, the rear's too, to a flag beside its base (`P.homeRally`, `sendToRally`): that foe's
+  count and `AI_HOMEFIRST.more` (2), less those home and on their way; called back once nothing has called it for the
+  `hold`; and `AI_RING` rings its base (within 7 tiles) with a Mortar Pit from 8 minutes, a Bunker from 11, a
+  second Mortar Pit from 15 and, with three or more colonies, a second Bunker from 19 (through `P.defWant` at its Command
+  Base, one a minute at most, `P.ringAt`, and only while no other `P.defWant` is open: the front's and a hit fort's
+  come first, so in the three-way bench few rings were up by the time a base was stormed).
+  **Holding a capture clock** (every level; `aiHoldClock`, `aiOnClock`): with a foe's Command Base or Keep beaten to 0
+  and its clock the rival's, its march or storm there isn't called back for running long or thin (`aiStorm` keeps a
+  storm with any armed robot left while its clock runs), and while fewer than `AI_HOLD.n` (4) of its armed robots
+  stand in the ring, its free armed robots within `AI_HOLD.r` (18) tiles, nearest first, are sent at it.
   **Marches, storms and the home guard** (Medium and up; `aiMarch`, `aiStorm`, `aiStage`, `aiBattles`): nothing goes
   for five minutes within 8 tiles of where an attack or march lost more than half its warbots, unless half as many
   again go (`P.fights`, `P.beaten`); an attack whose squad couldn't shoot through the walls on its way (`attackBreach`)
@@ -5526,6 +5543,33 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   In 12 matched Normal Versus games on Medium Long haul, Lakes and Standard (seeds 11, 21, 25 and 37 on each,
   60-minute cap), rivals mined 158 drizzle Ore and 108 drizzle Crystal, up from 38 and 46. Undecided games stayed at
   1/12 and the mean game length was 22:36 before and 22:56 after, counting the capped game at 60 minutes.
+- **The capture clock** (`SIEGE` in `js/defs.js`, `siegeStep` in `js/sim.js`; the owner's call, Dec 14 2026: in a
+  three-way game against computers one colony's slug of warbots walked into another's base and took it in seconds,
+  15 warbots knocking its 30 armor down in about two). A Command Base or a Keep (`siegeSecs`) beaten to 0 isn't taken
+  at once: `hitBuilding` holds it at 0 and starts its clock (`siegeStart`: `b.sg`, `b.sgT` seconds, `b.sgBy` whose,
+  `b.sgW` its 10-seconds warning sent; all in `hashState` and the save). Each tick (`updateBuilding`, before a cut-off
+  or paused building's early returns) `siegeSide` looks for armed army robots within `SIEGE.reach` (3) tiles of its
+  walls: foes' alone fill it (`SIEGE.lander` and `SIEGE.keep` both 15 s) and keep its armor at 0, so no repair takes
+  (`doFix` waits too while the clock runs at 0); any of the owner's side there, it stops; nobody (or armor mended above
+  0) runs it back at `SIEGE.decay` and empty it's off. Two foes there don't cancel out: the one with the most there
+  holds it (the holder, `b.sgBy`, keeps it on a tie), and a different foe taking it over starts its own clock from
+  nothing (`siegeNews` tells both sides again). While the clock is on at 0, `strikeBuilding` fires no more at it: a
+  robot attacking it (or a march flag's holders) walks in to within `SIEGE.reach` − 0.6 of its walls and stands, as at
+  a knocked-out megastructure, and a held robot (`standGround`) just keeps its tile. (Before, the attackers kept
+  shooting a base at 0, which did nothing, ran dry, went home to reload, and the clock ran back: in the three-way bench
+  one colony's band beat the same base to 0 eight times in 15 minutes and never took it.) Full, it's
+  `captureBuilding` as before. Messages to its owner at the start (`… being captured by …: 15 s`) and with
+  `SIEGE.warn` seconds left; the side taking it hears how long to hold. A dashed ring round it (red pulsing while it's
+  being taken) fills in the taker's colour with their flag and the seconds left (`drawSiegeRing` in `js/render.js`),
+  and its panel has a bar and the rule (`ui.js`); its status line says the same. A mission's capture lock
+  (`captureLocked`) still holds the base at 1, so its clock never starts. Murmur and wild damage take the old way.
+  `tools/capture-clock-test.js` covers it (15 s held, contested stops it, runs back, a Keep's 15 s, a new foe from
+  nothing in a three-way game, the bigger of two foes' bands keeps it, a band on the clock keeps its Ammo, the hatches,
+  a save mid-clock).
+- **A Command Base fires from its hatches** (`slots: 4, fire: 4` on `BDEFS.lander`): like a Keep's gun slots
+  (`bunkerFire`, which now skips the civilians a Command Base shelters), up to 4 armed army robots in its garrison
+  each shoot the nearest enemy robot within 4 tiles every `BUNKER_FIRE` s with their own Ammo; `gunReach` counts it, so
+  danger maps and the rivals' pricing see it. Under `SORTIE_ARMOR` they go out to fight as before.
 - **Missiles** are built at a Missile Factory (2 Alloy, 1 Chip and 1 Fuel each, 20 seconds) and carried to Missile Silos
   by haulers. A hit does 24 damage, which wrecks most buildings outright, plus 5 to other rival buildings and 9 to bots
   within 2.2 tiles. Only a Command Base or Keep (`captureOnly`) drops no lower than `MISSILE_FLOOR` (35%) of its armor, from Missiles, bombs or rockets alike; warbots have to capture those. Everything else, Outposts and Bunkers included, can be knocked out, and a wrecked fort's garrison walks out alive (`releaseBotsFrom`; a nuke kills it first). A fort under `SORTIE_ARMOR` (25%) sends every armed warbot inside out to fight, and capturing one ejects whoever is left inside instead of killing them.
@@ -7454,6 +7498,18 @@ destroyed with riders aboard takes them with it; a save mid-ride loads and plays
 save loads; a Commander rival's far march rides and it orders a carrier, a Settler's neither; boarding and driving by
 hand. The audit plays a computer-only game and lists every far march (when it set off, how far, when it got there,
 whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
+
+```bash
+node tools/ffa-bench.js Standard 21 3 2 60 warlord random [git-ref|-]
+node tools/ffa-bench.js set OUTDIR [git-ref|-] [parallel=2] [all:3,7,11,21]
+node tools/ffa-bench.js show OUTDIR [OUTDIR2]
+```
+
+The free-for-all knockout bench (the owner's three-way games, Dec 14 2026): three computer colonies, all rivals at the
+level given, to the capture win. It logs every assault on a Command Base (from one foe having 5 armed army robots
+within 10 tiles, to the base taken or 45 s with fewer than 3 there) and every knockout (seconds from the assault's
+start, from armor under half and from 0; the armies there and in all; the guns round the base). `show` sums a set:
+games won outright and to the clock, knockouts a game, the first one's minute, arrival to capture, assault success.
 
 ```bash
 node tools/warlord-bench.js "Long haul" 11 3 2 75 warlord balanced [git-ref|-]
