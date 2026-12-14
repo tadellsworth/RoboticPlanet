@@ -2346,9 +2346,24 @@ boxes) stays as the fallback while an image is missing.
   glazed operator cab at the left end, and lamp heads at both ends of the front girder. Kept slim so the building's
   roof and door read under it.
 - **The trolley** (`yard-trolley`): a dark carriage on the girders' rails, its hoist drum and motor and a work light
-  under it, rendered parked over the middle of the stack. The code slides it along the boom (`YARD_ART.trolleyHome` to
-  `trolleyOut`): parked when idle; while a vehicle handles boxes there, out to the boom's end and back in the same 0.8 s
-  loop as before (hoist, travel, lower, let go, back), out with a box when loading, back with one when unloading.
+  under it, rendered parked over the middle of the stack. Parked there when idle. While a vehicle handles boxes there
+  the code runs **one real crane cycle a box** (`yardCycle`), paced so all the vehicle's boxes go across in its actual
+  handling time (`CONTAINER.lift` a box; `yardWork` keeps the time running smoothly between the sim's steps).
+  Loading: down onto the stack's top box, lift, carry it out, lower it onto the vehicle, let go, back. Unloading the
+  other way round, the vehicle's last box first. The box count on the vehicle and the stack change one box at a time
+  as each is lifted or set down (`boxGoodsOf` with `bxShow`; the load's boxes stand on top of the store's stack, with
+  room kept for them). The trolley rides the girder (`YARD_ART.reach`: its run from the parked spot) to over the box's
+  bay and tier (`bay00`..`bay11`, `boxH`) and over the vehicle's slot.
+- **The vehicle at the crane** (code, `yardPark`, `drawYardVehicle`): in the sim a vehicle handling at a yard waits
+  inside the building (hidden); the drawing stands it on the track or road beside the building instead (the right side
+  first, the boom's end, then left, front, back), across from the girder, facing on from where it came. A Freight Train
+  draws up a car at a time so the slot being filled or emptied is under the hook (`yardSlotBack`: each vehicle's box
+  slots as `drawBoxes` lays them); Freight Truck, Road Train (two trailers) and Long Trains alike.
+- **The reach arm** (code, in `drawYardArt`): when the vehicle stands beyond the girder's ends (or below or above it),
+  a yellow lattice arm runs out of the girder at the trolley's level to over it (`armLow`: how far the spreader drops
+  there), in the crane's yellow re-lit for the time of day, and the trolley carries on along it.
+- **Small touches** (`yardTouches`): an amber lamp blinking on the trolley while it works (glowing at night), a puff of
+  dust and a short flash where a box is set down, and a quiet clank (`sfx('clank')`) when zoomed in close.
 - **The spreader** (`yard-spreader`): the yellow telescopic frame with its end beams, slide housings, headblock and
   twistlocks. The code lowers it (`spr` to `sprLow`, a world unit apart on screen) and draws the two cables down to it
   from the trolley's sheaves (`cableA`, `cableB`); a box hangs under it (`hang`).
@@ -2387,9 +2402,11 @@ python3 tools/install_yard.py        # the 24 WebP files into ../art; prints the
 If the layout in `b/yard.js` (the `Y` table) changes, paste the printed manifest lines into `art/art-manifest.js` and
 `YARD_ART` into `js/render.js`.
 
-**Cost:** measured with 25 busy yards on screen (README, "Containers, phase 1"): about the same as the code drawing.
-The yard is a dozen image draws (slab, up to 8 boxes, crane, trolley, spreader, a hanging box) and two cable lines;
-each box colour is made once per good per image and kept.
+**Cost:** measured with 25 busy yards on screen (README, "Containers, phase 1"): the crane, stack, arm and touches
+cost about what they did before; the vehicles now drawn at the yards (hidden inside before) cost what they cost on the
+road. The yard is a dozen image draws (slab, up to 8 boxes, crane, trolley, spreader, a hanging box), two cable lines
+and, when the vehicle is beyond the girder, the arm's few strokes; each box colour is made once per good per image and
+kept.
 
 ### Batch 47: the Barracks, the Rack Yard (installed)
 
