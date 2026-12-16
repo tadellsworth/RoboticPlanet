@@ -52,21 +52,28 @@ function tunActivity(u) {
   const t = u.task;
   if (u.tnF) return u.bStat || 'Cutting at the face';
   if (t && t.type === 'bore') return t.ph === 1 ? 'Putting up the entrance portal' : 'Driving to the tunnel\'s entrance';
+  if (u.tnI) return 'Driving through a tunnel';
   if (t && t.type === 'park') return 'Driving where you sent it';
-  return 'Waiting for a Bore order (B)';
+  return 'Waiting: Bore (B), or right-click ground to drive it';
 }
 /** The Tunneler's buttons on its panel (yours). */
 function tunBotButtons(u) {
   const T = u.tnF ? tunById(u.tnF) : null;
   const dug = T ? `<div class="kv"><span>Tunnel</span><span>${Math.min(T.d, T.p.length) - 1} of ${T.p.length - 1} tiles cut</span></div>` : '';
-  return `<div class="section-label">Bore</div>${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore<kbd>B</kbd></button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' ? '' : ' hidden'}>Stop</button><button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
-    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground with it selected to drive it there.</p>`;
+  const N = !u.tnF && !u.tnI ? tunNearest(ME, u) : null;
+  return `<div class="section-label">Bore</div>${dug}<div class="actions"><button class="btn primary" id="sh-bore">Bore</button><button class="btn" id="sh-bstop"${u.task && u.task.type === 'bore' ? '' : ' hidden'}>Stop</button><button class="btn" id="sh-bback"${N ? '' : ' hidden'} title="Drive back through the tunnel beside it, to stand by its other portal">Back through tunnel</button><button class="btn ghost" id="sh-bview">Underground view<kbd>U</kbd></button></div>
+    <p class="hint"><b>Bore</b>: click the entrance (open ground of yours or no-one's), then each bend, the last click the exit; <b>Enter</b> sends it. It digs ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock or under water, ${TUNNEL.fuel} Fuel a tile. To go on with a tunnel left unfinished or caved in, click one of its portals instead. <b>Right-click</b> ground (with its panel open, or after clicking it to select it) to drive it there, through your tunnels when that's the way. Broken through on enemy land, it drives back through to the entrance by itself.</p>`;
 }
 /** Bind those buttons (openBotSheet). */
 function tunBotBind(u) {
   const b = $('sh-bore'), s = $('sh-bstop'), v = $('sh-bview');
   if (b) b.onclick = () => boreStart(getE(u.id));
   if (s) s.onclick = () => act('boreStop', [u.id], (r) => { sfx(r ? 'order' : 'error'); if (r) toast('The Tunneler stopped: underground, it came up at the portal behind it.', 'info'); refreshSheet(); });
+  const k = $('sh-bback');
+  if (k) k.onclick = () => act('tunBack', [u.id], (r) => {
+    if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
+    sfx('order'); toast('The Tunneler drives back through the tunnel.', 'info'); refreshSheet();
+  });
   if (v) v.onclick = () => tunToggleView();
 }
 
@@ -173,12 +180,26 @@ function tunPanel(b, mine) {
   out.push(`<div class="kv"><span>Tunnel</span><span>${n} tile${n === 1 ? '' : 's'} underground</span></div>`);
   out.push(`<div class="kv"><span>State</span><span>${state}</span></div>`);
   out.push(`<div class="kv"><span>Inside</span><span>${tunRoad(T) ? 'Road' : T.rd ? `Road, ${T.rd} of ${n} tiles` : 'Bare'}${tunRail(T) ? ', track' : T.rl ? `, track ${T.rl} of ${n} tiles` : ''}</span></div>`);
+  if (T.lay) out.push(`<div class="kv"><span>Laying ${T.lay === 'rail' ? 'track' : 'road'}</span><span>${T.lay === 'rail' ? T.rl : T.rd} of ${n} tiles · ${tunLayState(T)}</span></div>`);
   if (T.op) {
-    const why = (k) => (T.lay ? `Workers are laying ${T.lay} in it.` : (k === 'road' ? tunRoad(T) : tunRail(T)) ? 'Done.' : `${costText(tunLayCost(T, k))}`);
-    out.push(`<div class="actions"><button class="btn" id="sh-tlroad"${T.lay || tunRoad(T) ? ' disabled' : ''}>Lay road</button><button class="btn" id="sh-tlrail"${T.lay || tunRail(T) ? ' disabled' : ''}>Lay rail</button></div>`);
-    out.push(`<p class="hint">Road (${why('road')}): Haulers and trucks drive through. Rail (${why('rail')}): with track up to both portals, trains run through. Paid now; Workers lay it, ${TUNNEL.lay} s a tile.</p>`);
+    const why = (k) => ((k === 'road' ? tunRoad(T) : tunRail(T)) ? 'done' : T.lay === k ? 'being laid' : T.lay ? `${costText(tunLayCost(T, k))}, once the ${T.lay} is in` : costText(tunLayCost(T, k)));
+    const lbl = (k) => (k === 'road' ? tunRoad(T) : tunRail(T)) || T.lay ? '' : ` <small>${costText(tunLayCost(T, k))}</small>`;
+    out.push(`<div class="actions"><button class="btn" id="sh-tlroad"${T.lay || tunRoad(T) ? ' disabled' : ''}>Lay road${lbl('road')}</button><button class="btn" id="sh-tlrail"${T.lay || tunRail(T) ? ' disabled' : ''}>Lay rail${lbl('rail')}</button></div>`);
+    out.push(`<p class="hint">Road (${why('road')}): Haulers and trucks drive through. Rail (${why('rail')}): with track up to both portals, trains run through. Paid now; a Worker comes to a portal and lays it, ${TUNNEL.lay} s a tile (the Underground view, U, shows it going in).</p>`);
   }
   return out;
+}
+/** Who is laying tunnel T's road or rail, for its portal's panel: a Worker at it, on its way, or none yet (and why). */
+function tunLayState(T) {
+  const w = T.lw ? getE(T.lw) : null;
+  if (w && !w.dead && w.task && w.task.type === 'tunlay' && w.task.tn === T.id) {
+    const e = getE(w.task.at), at = e ? (e.end ? 'the exit' : 'the entrance') : 'a portal';
+    return w.task.phase === 'work' ? `a Worker is laying it at ${at}` : `a Worker is on its way to ${at}`;
+  }
+  const ends = [tunEnd(T, 0), tunEnd(T, 1)].filter(Boolean);
+  const workers = S.bots.filter((u) => !u.dead && u.owner === T.o && BOTS[u.type].build);
+  if (!workers.some((u) => ends.some((e) => S.zone[tIdx(e.x, e.y)] === botZone(u)))) return '<span class="err">no Worker of yours can reach either portal</span>';
+  return 'waiting for a free Worker (they take it like a building site)';
 }
 /** Bind a portal's buttons (buildingSheet, after it's drawn). */
 function tunBind(b) {
@@ -186,7 +207,8 @@ function tunBind(b) {
     const el = $(id);
     if (el) el.onclick = () => act('tunLay', [b.id, k], (r) => {
       if (r && r.why) { sfx('error'); toast(r.why, 'warn'); return; }
-      sfx('order'); toast(k === 'road' ? 'Road paid for: a Worker comes and lays it through the tunnel.' : 'Track paid for: a Worker comes and lays it through the tunnel. Lay track up to both portals to join your line.', 'info');
+      const T = tunById(b.tun), n = T ? tunIn(T) : 0;
+      sfx('order'); toast(k === 'road' ? `Road paid for: a Worker comes to a portal and lays it through the tunnel, ${n} tiles at ${TUNNEL.lay} s a tile. Its panel shows how far it is.` : `Track paid for: a Worker comes to a portal and lays it through the tunnel, ${n} tiles at ${TUNNEL.lay} s a tile. Lay track up to both portals to join your line.`, 'info');
       refreshSheet();
     });
   }
@@ -251,6 +273,18 @@ function tunMarks(ctx, ox, oy, z, v0, v1) {
     tunTrace(ctx, T, 0, cut, ox, oy, z); ctx.stroke();
     if (cut < T.p.length - 1) { ctx.strokeStyle = 'rgba(240,236,226,0.22)'; tunTrace(ctx, T, cut, T.p.length - 1, ox, oy, z); ctx.stroke(); }
     ctx.setLineDash([]);
+    // road or track laid inside: solid from the entrance on, as far as it's laid (all through once done)
+    const n = tunIn(T);
+    for (const [v, col, w] of [[T.rd, 'rgba(214,200,160,0.8)', 0.16], [T.rl, 'rgba(190,198,210,0.85)', 0.08]]) {
+      if (!v) continue;
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(2.5, z * (w + 0.06)); tunTrace(ctx, T, 0, Math.min(cut, v + (v >= n ? 1 : 0)), ox, oy, z); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, z * w); ctx.stroke();
+    }
+    // the Worker laying it: a pulsing mark where the lining has reached
+    if (T.lay) {
+      const v = T.lay === 'rail' ? T.rl : T.rd, t = T.p[Math.min(T.p.length - 1, v + 1)], [x, y] = tunPt(t, ox, oy, z), r = z * (0.14 + 0.04 * Math.sin((R.time || 0) * 5));
+      ctx.fillStyle = 'rgba(255,214,120,0.9)'; ctx.beginPath(); ctx.arc(x, y, Math.max(2, r), 0, Math.PI * 2); ctx.fill();
+    }
     for (const c of T.cv || []) { ctx.strokeStyle = 'rgba(255,90,90,0.75)'; ctx.lineWidth = Math.max(1.5, z * 0.08); tunTrace(ctx, T, Math.max(0, c[0] - 1), Math.min(T.p.length - 1, c[1] + 1), ox, oy, z); ctx.stroke(); }
     for (const [x, y, col] of tunTraffic(T)) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, Math.max(2.2, z * 0.11), 0, Math.PI * 2); ctx.fill();

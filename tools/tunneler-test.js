@@ -71,7 +71,7 @@ check('it drives to the entrance and puts up the entrance portal there', dig.A &
 // tiles 2..8 (index): (12) soil, (13) soil, (14) rock, (15) soil, (16) water, (17) soil, (18) soil
 check(`it cuts ${TUNNEL.soil} s a tile through soil, ${TUNNEL.rock} s through rock and under water`, JSON.stringify(dig.per) === JSON.stringify([20, 20, 35, 20, 35, 20, 20]), dig.per);
 check('1 Fuel a tile, and the spoil comes out as Stone at the entrance', dig.fuel === dig.tiles && dig.spoil === dig.tiles, dig);
-check('at the end it breaks through: the exit portal opens and the Tunneler comes up there', dig.B && dig.B[0] === 18 && dig.B[1] === 30 && dig.B[3] === 1 && dig.open && !dig.under && dig.at[0] === 18 && !dig.task, dig);
+check('at the end it breaks through: the exit portal opens and the Tunneler comes up beside it (not on it)', dig.B && dig.B[0] === 18 && dig.B[1] === 30 && dig.B[3] === 1 && dig.open && !dig.under && Math.abs(dig.at[0] - 18) <= 1 && Math.abs(dig.at[1] - 30) <= 1 && !(dig.at[0] === 18 && dig.at[1] === 30) && !dig.task, dig);
 
 const noFuel = run(mk(), `${FLAT}
   L.stock.fuel = 0; for (const b of S.buildings) if (b.stock.fuel) b.stock.fuel = 0;

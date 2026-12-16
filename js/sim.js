@@ -3125,6 +3125,8 @@ function dispatch(p) {
         if (W && u && u.task && u.task.type === 'build') W.add('sites');
       }
     }
+    // (road or rail paid for through a tunnel: as a building site, TUNNEL)
+    if (S.tunnels && idle.length) { const n = tunLayJobs(p, idle, W); if (W) for (let k = 0; k < n; k++) W.add('sites'); if (!idle.length) return true; }
     return false;
   };
   // 1a) A Worker for every Maglev line with a pylon down: it rides out from the nearer Terminal and rebuilds it,
@@ -3595,7 +3597,6 @@ function dispatch(p) {
   //    don't count (see doStaff). (stepPave, below: also where Paving's row comes on a Manual Workforce ladder, and for
   //    its minimum, at most `most` Workers.)
   stepPave(Infinity);
-  if (S.tunnels) tunLayJobs(p, idle); // (road or rail paid for through a tunnel: TUNNEL)
   // (Paving's row lays planned road, then clears the ground marked with Paths → Clear: stepClear, within what's left of
   // `most` and of the road crew.)
   function stepPave(most) {
@@ -7352,14 +7353,15 @@ function tunGoDown(u, T) {
 /** Tunneler u comes up out of tunnel T at end k (0 the entrance, 1 the exit). */
 function tunSurfaceTunneler(u, T, k) {
   u.tnF = 0; u.under = 0; u.bStat = undefined;
-  if (T) { if (T.u === u.id) T.u = 0; const s = k ? T.p[T.p.length - 1] : T.p[0]; u.x = (s % S.W) + 0.5; u.y = ((s / S.W) | 0) + 0.5; }
+  // (beside the portal, not on it: a click there finds the Tunneler, not the portal under it)
+  if (T) { if (T.u === u.id) T.u = 0; const s = tunStand(T, k); u.x = (s % S.W) + 0.5; u.y = ((s / S.W) | 0) + 0.5; }
   u.vel = 0; u.path = null;
 }
 /** Tunneler u has cut all of tunnel T: it breaks through (the exit portal opens), or a cleared tunnel opens again. */
 function tunBoreDone(u, T, e) {
   const P = S.players[u.owner];
   if (!T.op) {
-    const s = T.p[T.p.length - 1];
+    const s = T.p[T.p.length - 1], foeLand = S.owner[s] >= 0 && foes(S.owner[s], T.o); // (whose land it was before the portal went up)
     const e = addBuilding(T.o, 'portal', s % S.W, (s / S.W) | 0, true);
     e.tun = T.id; e.end = 1;
     T.b = e.id; T.op = 1;
@@ -7371,9 +7373,62 @@ function tunBoreDone(u, T, e) {
       if (S.buildings.some((o) => !o.dead && o.owner === Q.id && dist2(o.x, o.y, e.x, e.y) < 144)) postMsg(Q.id, 'An enemy tunnel broke out near your base! Shoot its portal down to seal it.', e.x, e.y, 'bad');
     }
     tunSurfaceTunneler(u, T, 1);
-  } else tunSurfaceTunneler(u, T, e || 0);
+    u.task = null;
+    tunChanged();
+    // (out in enemy land, unarmed and slow: unless given another order it drives back through to the entrance)
+    if (foeLand) {
+      const st = tunStand(T, 0);
+      if (st >= 0) { u.task = { type: 'park', i: st % S.W, j: (st / S.W) | 0 }; u.post = null; }
+      postMsg(T.o, 'Your Tunneler came up in enemy land: it drives back through the tunnel to the entrance. Select it (click) and right-click to send it anywhere else.', e.x, e.y, 'info');
+    }
+    return;
+  }
+  tunSurfaceTunneler(u, T, e || 0);
   u.task = null;
   tunChanged();
+}
+/**
+ * Where a robot stands clear of tunnel T's portal at end k: the open tile beside it on its ground, on the side away from
+ * the bore (the portal's own tile if there's none). A tile index.
+ */
+function tunStand(T, k) {
+  const at = k ? T.p[T.p.length - 1] : T.p[0], in1 = k ? T.p[T.p.length - 2] : T.p[1];
+  const x = at % S.W, y = (at / S.W) | 0, ax = x + Math.sign(x - (in1 % S.W)) * 1.5, ay = y + Math.sign(y - ((in1 / S.W) | 0)) * 1.5;
+  let best = -1, bd = Infinity;
+  for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    if ((!di && !dj) || !inMap(x + di, y + dj)) continue;
+    const t = tIdx(x + di, y + dj);
+    if (!walkable(t) || S.bAt[t] || S.zone[t] !== S.zone[at]) continue;
+    const d = dist2(x + di, y + dj, ax, ay);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best >= 0 ? best : at;
+}
+/** Colony p's open tunnel with the portal nearest robot u (within TUNNEL.backNear tiles, on its ground): { T, k } (k the end it's at), or null. */
+function tunNearest(p, u) {
+  if (!S.tunnels) return null;
+  let best = null, bd = TUNNEL.backNear * TUNNEL.backNear;
+  for (const T of S.tunnels) {
+    if (T.o !== p || !tunOpen(T)) continue;
+    for (const k of [0, 1]) {
+      const t = k ? T.p[T.p.length - 1] : T.p[0];
+      if (S.zone[t] !== botZone(u)) continue;
+      const d = dist2((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, u.x, u.y);
+      if (d < bd) { bd = d; best = { T, k }; }
+    }
+  }
+  return best;
+}
+/** Colony p sends Tunneler u back through the open tunnel nearest it, to stand by the portal at its other end (ORDERS.tunBack). '' or why not. */
+function tunBackOrder(p, u) {
+  if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
+  if (u.tnF || u.tnI) return 'It is underground.';
+  const N = tunNearest(p, u);
+  if (!N) return `No open tunnel of yours within ${TUNNEL.backNear} tiles of it.`;
+  const st = tunStand(N.T, N.k ? 0 : 1);
+  cancelTask(u);
+  u.task = { type: 'park', i: st % S.W, j: (st / S.W) | 0 }; u.post = null; u.path = null;
+  return '';
 }
 /** The face of tunnel T reached tile t: a foe with a building within TUNNEL.hear tiles hears drilling (a rough mark). */
 function tunHear(T, t) {
@@ -7407,7 +7462,7 @@ function tunTick() {
 function tunRide(u, here, nxt) {
   if (nxt === undefined || nxt === here) return false;
   const T = tunAt(here, u.owner);
-  if (!T || tunOther(T, here) !== nxt || BOTS[u.type].rail || BOTS[u.type].tunneler) return false;
+  if (!T || tunOther(T, here) !== nxt || BOTS[u.type].rail || u.tnF) return false; // (a Tunneler drives through a tunnel like any robot once it's done cutting)
   const bt = BOTS[u.type], road = tunRoad(T);
   const f = road ? PAVE[1].speed : bt.roadOnly ? HAULER_STRANDED : bt.offroad ? bt.offSlow || OFFROAD_SLOW : 1;
   const v = Math.max(0.1, bt.speed * f * speedMul(u));
@@ -7546,31 +7601,42 @@ function tunLayCost(T, kind) {
   for (const g in c) out[g] = Math.ceil(c[g] * n - 1e-9);
   return out;
 }
-/** Dispatch: free Workers of colony p to the tunnels with lining paid for and nobody laying it. */
-function tunLayJobs(p, idle) {
-  if (!S.tunnels) return;
+/**
+ * Dispatch (with the building sites): free Workers of colony p to the tunnels with lining paid for and nobody laying it,
+ * to the portal on safe ground first (the entrance before the exit; an end on a foe's land or in its guns' reach last).
+ * How many went.
+ */
+function tunLayJobs(p, idle, W) {
+  if (!S.tunnels) return 0;
+  let n = 0;
+  const P = S.players[p];
   for (const T of S.tunnels) {
+    if (!idle.length || (W && W.full('sites'))) break;
     if (T.o !== p || !T.lay) continue;
     const w = T.lw ? getE(T.lw) : null;
     if (w && !w.dead && w.task && w.task.type === 'tunlay' && w.task.tn === T.id) continue;
     T.lw = 0;
     const ends = [tunEnd(T, 0), tunEnd(T, 1)].filter(Boolean);
-    let bu = null, bd = Infinity, be = null;
+    const risk = (e) => (e.end ? 1 : 0) + (S.owner[tIdx(e.x, e.y)] >= 0 && foes(S.owner[tIdx(e.x, e.y)], p) ? 2 : 0) + (P.danger && dangerAt(p, e.x, e.y) ? 4 : 0);
+    const pairs = [];
     for (const u of idle) {
       if (!BOTS[u.type].build || u.failUntil > S.time) continue;
-      for (const e of ends) {
-        if (S.zone[tIdx(e.x, e.y)] !== botZone(u)) continue;
-        const d = Math.abs(e.x + 0.5 - u.x) + Math.abs(e.y + 0.5 - u.y);
-        if (d < bd) { bd = d; bu = u; be = e; }
-      }
+      for (const e of ends) if (S.zone[tIdx(e.x, e.y)] === botZone(u)) pairs.push([risk(e) * 1e6 + Math.abs(e.x + 0.5 - u.x) + Math.abs(e.y + 0.5 - u.y), u, e]);
     }
-    if (!bu) continue;
-    cancelTask(bu);
-    bu.task = { type: 'tunlay', tn: T.id, at: be.id, phase: 'go', prog: 0 };
-    if (!goTo(bu, be.x, be.y)) { cancelTask(bu); bu.task = null; bu.failUntil = S.time + 10; continue; }
-    idle.splice(idle.indexOf(bu), 1);
-    T.lw = bu.id;
+    pairs.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id || a[2].id - b[2].id);
+    // (the best few tried in turn: a Worker with no way to that portal, say through a foe's land, may have one to the other)
+    for (let k = 0; k < Math.min(3, pairs.length); k++) {
+      const [, bu, be] = pairs[k];
+      cancelTask(bu);
+      bu.task = { type: 'tunlay', tn: T.id, at: be.id, phase: 'go', prog: 0 };
+      if (!goTo(bu, be.x, be.y)) { cancelTask(bu); bu.task = null; if (!pairs.some((q) => q[1] === bu && q[2] !== be)) bu.failUntil = S.time + 10; continue; }
+      idle.splice(idle.indexOf(bu), 1);
+      T.lw = bu.id;
+      n++;
+      break;
+    }
   }
+  return n;
 }
 /** A Worker laying road or rail in a tunnel: at its portal, a tile every TUNNEL.lay s till it runs all through. */
 function doTunLay(u, t, dt) {
@@ -7588,6 +7654,8 @@ function doTunLay(u, t, dt) {
     T.lay = undefined; T.lw = 0;
     delete T.lay; delete T.lw;
     cancelTask(u); u.task = null; u.idleT = 0;
+    const P = S.players[u.owner];
+    if (k === 'road' && P && P.stats) P.stats.tunRoads = (P.stats.tunRoads || 0) + 1; // (Ground War's goal)
     postMsg(u.owner, k === 'road' ? 'Road laid all through your tunnel: Haulers and trucks use it now.' : 'Track laid all through your tunnel: join it to your line at both portals and trains run through.', e.x, e.y, 'good');
     tunChanged();
   }

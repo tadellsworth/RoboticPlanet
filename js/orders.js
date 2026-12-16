@@ -442,6 +442,8 @@ const ORDERS = {
   /** The Tunneler (TUNNEL): bore route `list` (tiles, the entrance first; or one portal tile of a tunnel to go on with), or stop. */
   bore(p, uid, list) { const u = ownU(p, uid, 'tunneler'); return { why: u ? orderBore(p, u, Array.isArray(list) ? list.slice(0, TUNNEL.most + 1).map((t) => t | 0) : []) : 'That Tunneler is gone.' }; },
   boreStop(p, uid) { const u = ownU(p, uid, 'tunneler'); return !!u && boreStop(u); },
+  /** The Tunneler drives back through the open tunnel of yours nearest it (within TUNNEL.backNear tiles), to stand by its other portal. */
+  tunBack(p, uid) { const u = ownU(p, uid, 'tunneler'); return { why: u ? tunBackOrder(p, u) : 'That Tunneler is gone.' }; },
   /** Road or rail laid all through the tunnel whose portal is building `id` (its panel), paid now. */
   tunLay(p, id, kind) { const b = ownB(p, id); return { why: b && BDEFS[b.type].portal ? tunLayOrder(p, tunById(b.tun), kind === 'rail' ? 'rail' : 'road') : 'That portal is gone.' }; },
   sap(p, id, list) { const b = getE(id | 0); return { why: sapPlan(p, b, Array.isArray(list) ? list.slice(0, SAP.most + 1).map((t) => t | 0) : []) }; },
