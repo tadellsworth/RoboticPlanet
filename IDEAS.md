@@ -39,6 +39,7 @@ One line each; the section named holds the detail.
 
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
+- Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the destroyer (the owner's warship), Coastal Battery, Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -162,6 +163,13 @@ Where it differs from the spec, and why:
   (the owner's call of Dec 6). Its raid strike is a plain attack sent once the raid tunnel opens; its marches take a
   tunnel only when findPath finds it shorter.
 - **Art:** day art only (no morning, evening or night re-lights yet: ART_GUIDE Batch 53).
+- **The owner's playtest (Dec 16 2026):** the Tunneler sat on the exit portal after breaking into an enemy base and took
+  no orders (a click opened it, never selected it, and it stood on the portal's tile); Lay road did nothing (the portal
+  panel's buttons were redrawn unbound a quarter-second after it opened, and the job came last in dispatch). Fixed: a
+  click selects it, it comes up beside the portal and drives through tunnels like any robot, on enemy land it drives
+  back to the entrance by itself, Back through tunnel on its panel; Lay road binds, goes out with the building sites and
+  shows its progress (panel and map). Open: box selection, a right-click on a portal as "go through", guarding a
+  raid's exit.
 - **The rival on the Warlord bench** (the 18 games: turtler 12, fortress 3, sealed 3; main 90a20d21 against each
   version; R / T / d over the 18, score = wins + half the draws):
   - *main:* 7 / 9 / 2, **8**.

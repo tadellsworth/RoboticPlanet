@@ -3648,6 +3648,15 @@ function onMapCommand(i, j, wx, wy, done) {
     });
     return;
   }
+  // Your Tunneler, its panel open: right-click ground to drive it there (through your tunnels too).
+  if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].tunneler) {
+    act('park', [[fpick.id], i, j], (n) => {
+      if (!n) { sfx('error'); toast(fpick.tnF ? 'It is underground cutting a tunnel: Stop it first.' : 'It can\'t drive there: right-click open ground.', 'warn'); return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
+      refreshSheet();
+    });
+    return;
+  }
   if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].ferry) {
     act('sail', [fpick.id, i, j], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
@@ -3770,12 +3779,19 @@ function onMapCommand(i, j, wx, wy, done) {
     const n = r.n, nr = r.nr;
     const what = r.kind === 'hunt' ? `going after the rival's ${foeName}` : r.kind === 'attack' ? `attacking the ${bName}` : r.kind === 'station' ? `heading to the ${bName}` : 'moving to hold that ground';
     const blocked = r.blocked ? ` No route for ${r.blocked} warbot${r.blocked === 1 ? '' : 's'}.` : '';
+    const tuns = rest.map(getE).filter((v) => v && !v.dead && BOTS[v.type].tunneler); // (the Tunneler drives like a Howitzer: orderPark)
     if (nr && !n) {
       sfx('order');
       addFx('ring', rx, ry, { color: theirs ? '#ff5a6e' : '#7dffa0' });
-      toast(`${nr} Howitzer${nr > 1 ? 's' : ''} ${theirs ? `shelling the ${bName}` : 'on the move'}.${blocked}`, blocked ? 'warn' : 'info');
+      const veh = tuns.length === nr ? (nr > 1 ? `${nr} Tunnelers` : 'The Tunneler') : `${nr} vehicle${nr > 1 ? 's' : ''}`;
+      toast(tuns.length && !theirs ? `${veh} ${nr > 1 ? 'are' : 'is'} on the move${tuns.length === nr ? ' (through your tunnels when that\'s the way)' : ''}.${blocked}` : `${nr} Howitzer${nr > 1 ? 's' : ''} ${theirs ? `shelling the ${bName}` : 'on the move'}.${blocked}`, blocked ? 'warn' : 'info');
       if (done) done();
       refreshSelection();
+      return;
+    }
+    if (!n && tuns.length && tuns.length === rest.length) {
+      sfx('error');
+      toast(tuns.some((v) => v.tnF) ? 'The Tunneler is underground cutting a tunnel: press Stop on its panel first.' : 'The Tunneler can\'t drive there: right-click open ground it can reach.', 'warn');
       return;
     }
     if (!n) {
@@ -7469,7 +7485,7 @@ function onMapTap(i, j, wx, wy) {
     else if (s.kind === 'bld') openBuildingSheet(s.e);
     else if (s.kind === 'town') townSheet(s.e);
     else {
-      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].siege || BOTS[bot.type].craft || (BOTS[bot.type].grader && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND)
+      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].siege || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
       if (mine && !INPUT.mouse) { closeSheet(); touchSelect(bot); return; } // (a finger selects it: its panel is behind Info on the selection bar)
       if (mine) selectBots([bot.id], INPUT.shift);
       openBotSheet(bot);
@@ -9302,7 +9318,7 @@ function openBuildingSheet(b) {
   const roadFirst = mine && b.unlinked && needsRoad(b);
   let html = `<div class="sheet-title"><img src="${iconFor(b.type, b.owner)}" alt=""><div><h3>${def.name}</h3>
     <div class="owner"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${ownerLabel(b.owner)}</div>${b.type === 'lander' ? `<div class="flavor clock">${ARRIVAL_CLOCK}</div>` : ''}</div></div>
-    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${mine ? '<div id="sh-fix"></div>' : ''}`;
+    ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${def.portal ? '<div id="sh-tun"></div>' : ''}${mine ? '<div id="sh-fix"></div>' : ''}`;
   if (mine) {
     if (def.airfield && b.built && b.owner === ME) html += airfieldSection(b); // its planes and air drops first
     if (def.pad && b.built) html += padSection(b); // (a Launch Pad's craft: js/space-ui.js)
@@ -9895,7 +9911,6 @@ function refreshBuildingSheet(b) {
     if (def.t2 && typeof t2Panel === 'function') parts.push(...t2Panel(b, mine)); // (Composter, Tree Nursery, Water Pump: js/terraform2.js)
     if (def.t3 && typeof t3Panel === 'function') parts.push(...t3Panel(b, mine)); // (Seam Drill, Seed Mast, Thermal Plant: js/terraform3.js)
     if ((def.t4 || def.sapexit) && typeof t4Panel === 'function') parts.push(...t4Panel(b, mine)); // (Sluice, Sap Head, Sap Exit: js/terraform4.js)
-    if (def.portal && b.built && typeof tunPanel === 'function') parts.push(...tunPanel(b, mine)); // (a tunnel's portal: js/tunnel.js)
     if ((def.rsv || def.lvl) && typeof t5Panel === 'function') parts.push(...t5Panel(b, mine)); // (the Reservoir, the Leveller: js/terraform5.js)
     if (def.farm) {
       const crops = reachableRes(b.x, b.y, def.radius, R_CROP), ripe = countResIn(b.x, b.y, def.radius, R_CROP, true, S.zone[tIdx(b.x, b.y)]);
@@ -10107,6 +10122,10 @@ function refreshBuildingSheet(b) {
     }
   }
   $('sh-dyn').innerHTML = parts.join('');
+  // (a tunnel's portal: its lines and Lay road / Lay rail in a box of their own, redrawn and bound again only when they
+  // change, so a click isn't lost to the panel's refresh: js/tunnel.js)
+  const tunEl = $('sh-tun');
+  if (tunEl && typeof tunPanel === 'function') { const h = b.built ? tunPanel(b, mine).join('') : ''; if (tunEl._h !== h) { tunEl.innerHTML = h; tunEl._h = h; tunBind(b); } }
   if ($('sh-road')) refreshRoadLink(b);
   if ($('sh-fix')) refreshFix(b);
   if ($('sh-aim') && def.lance) {

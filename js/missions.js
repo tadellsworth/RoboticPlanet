@@ -1953,7 +1953,7 @@ const MISSIONS = [
       'The Grader has four more jobs on <b>Build → Terraform</b> (<kbd>6</kbd>), dragged in a line like Walls and cheaper than them. They stand for everyone, your robots included.',
       'An <b>Earth Bank</b> (<kbd>K</kbd>) stops vehicles and heavy robots (Bulwarks, trucks, Graders); other robots climb over slowly, and yours behind it take less fire. A <b>Fire Trench</b> (<kbd>X</kbd>) slows anyone crossing; yours in it take half the fire. <b>Dragon\'s Teeth</b> (<kbd>Z</kbd>) stop the heavy ones and let small robots through.',
       'Shells and bombs wear them down to a breach, and so do warbots told to: select them and right-click (or tap) the earthwork. To open a gap in your own, hold <kbd>Ctrl</kbd> as you right-click it, or under a finger tap <b>Breach</b> on the selection bar first. Drag the same tool over a worn one to repair it. <b>Cave in</b> (<kbd>V</kbd>) collapses a Murmur tunnel for good, and the exits it cuts off from their nest.',
-      'A <b>Sluice</b> (<kbd>U</kbd>) on a lake shore floods the low ground beyond it when you open it. Your <b>Tunneler</b> bores a tunnel along a route you click out (<b>Bore</b>, <kbd>B</kbd>): under hills, water and enemy land, 20 s a tile, a Fuel a tile. When it breaks through, your robots go through out of sight; <kbd>U</kbd> shows the <b>Underground view</b>.',
+      'A <b>Sluice</b> (<kbd>U</kbd>) on a lake shore floods the low ground beyond it when you open it. Your <b>Tunneler</b> bores a tunnel along a route you click out (<b>Bore</b>, <kbd>B</kbd>): under hills, water and enemy land, 20 s a tile, a Fuel a tile. When it breaks through, your robots go through out of sight (click the Tunneler and right-click to drive it through too); <b>Lay road</b> on a portal lets Haulers through. <kbd>U</kbd> shows the <b>Underground view</b>.',
     ],
     mode: 'colony', seed: 31, size: 1, rough: 1, rich: 3, biome: 'desert', shape: 11, war: true, wildlife: true, murmur: 'quiet', limit: [0, 0, 30],
     setup(S) {
@@ -1995,6 +1995,9 @@ const MISSIONS = [
       { kind: 'tunnels', n: 1, text: 'Bore a tunnel and break through', count: (P) => (P.stats.tunnels || 0) + (P.stats.sapOpen || 0), // (an older save's sap counts too)
         hint: 'Tap your <b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click the entrance, each bend, the exit; <kbd>Enter</kbd>.',
         ui: '#sh-bore, #banner-ok, #mm-under' },
+      { kind: 'tunRoad', n: 1, text: 'Lay road through your tunnel', count: (P) => P.stats.tunRoads || 0,
+        hint: 'Tap a <b>portal</b> of your tunnel → <b>Lay road</b>: a Worker lays it, 3 s a tile.',
+        ui: '#sh-tlroad' },
     ],
   },
   // The Hollow (the Murmur's cavern lair: its own map). No raids yet: the Murmur's night system will bring them.

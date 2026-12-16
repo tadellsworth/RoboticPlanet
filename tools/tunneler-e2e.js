@@ -2,7 +2,9 @@
 // Tunneler by the Command Base. Its panel's Bore (B) starts planning, the Underground view comes on by itself; clicks set
 // the entrance, a bend and the exit, the banner shows the route's length, time and Fuel; Enter sends it, the view goes
 // off again. The tunnel cut, the normal view shows the faint dashed line and its portals; U turns the Underground view on
-// (and the UNDER tag by the minimap lights), with a robot inside drawn as a dot; U again turns it off. No page errors.
+// (and the UNDER tag by the minimap lights), with a robot inside drawn as a dot; U again turns it off. A portal's Lay
+// road: the panel's progress line and who is on it, the laid stretch on the map. A click selects the Tunneler (beside
+// the exit portal), its panel offers Back through tunnel, a right-click drives it. No page errors.
 // Screenshots at 1440 x 900, device scale 2, go to outDir. Usage: node tools/tunneler-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -94,6 +96,31 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const h = await page.evaluate(() => ({ road: !!document.getElementById('sh-tlroad'), rail: !!document.getElementById('sh-tlrail') }));
   check('a portal\'s panel offers Lay road and Lay rail', h.road && h.rail, h);
   await page.screenshot({ path: `${out}/tunneler-4-portal-panel.png` });
+  // Lay road: the toast, then the panel's progress line and who is on it; the laid stretch solid on the map.
+  await page.click('#sh-tlroad');
+  await page.waitForTimeout(300);
+  const lr = await page.evaluate(() => ({ lay: S.tunnels[0].lay, toast: document.body.innerText.includes('Road paid for'), line: document.getElementById('sheet-body').innerText }));
+  check('Lay road is paid, says so, and the panel shows "Laying road: 0 of N tiles"', lr.lay === 'road' && lr.toast && /Laying road\s*0 of \d+ tiles/i.test(lr.line), lr);
+  await page.evaluate(() => { const T = S.tunnels[0]; for (let k = 0; k < 30 * 200 && T.rd < Math.ceil(tunIn(T) / 2); k++) { for (const u of S.bots) if (u.owner === ME && u.type === 'worker') u.bat = 100; simStep(SIM_STEP); } refreshSheet(); });
+  await page.waitForTimeout(400);
+  const lp = await page.evaluate(() => ({ rd: S.tunnels[0].rd, line: document.getElementById('sheet-body').innerText }));
+  check(`halfway: the panel says "${(lp.line.match(/Laying road[^\n]*\n?[^\n]*/i) || [''])[0].replace(/\n/g, ' ')}"`, lp.rd > 0 && /Laying road\s*\d+ of \d+ tiles · a Worker is laying it/i.test(lp.line), lp);
+  await page.screenshot({ path: `${out}/tunneler-5-laying-road-panel.png` });
+  await page.evaluate(() => closeSheet());
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/tunneler-6-road-in-progress.png` });
+  // The Tunneler: a click on it selects it (it came up beside the exit portal, not on it), a right-click drives it.
+  const tp = await page.evaluate(() => { const u = getE(window._T); return { ...worldToScreen(u.x, u.y), x0: u.x, y0: u.y }; });
+  await page.mouse.click(tp.x, tp.y);
+  await page.waitForTimeout(300);
+  const sel = await page.evaluate(() => ({ sel: UI.sel.slice(), id: window._T, sheet: UI.sheetKind, back: !!document.getElementById('sh-bback') && !document.getElementById('sh-bback').hidden }));
+  check('a click on the Tunneler selects it and opens its panel, with Back through tunnel', sel.sel.length === 1 && sel.sel[0] === sel.id && sel.sheet === 'bot' && sel.back, sel);
+  await page.screenshot({ path: `${out}/tunneler-7-selected.png` });
+  const gp = await scr(spot.cx + 5, spot.cy - 5);
+  await page.mouse.click(gp.x, gp.y, { button: 'right' });
+  await page.waitForTimeout(300);
+  const mv = await page.evaluate(() => { const u = getE(window._T); return { task: u.task && u.task.type, i: u.task && u.task.i, j: u.task && u.task.j }; });
+  check('a right-click on ground drives it there', mv.task === 'park' && mv.i === spot.cx + 5 && mv.j === spot.cy - 5, { mv, spot });
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll tunneler interface checks passed');

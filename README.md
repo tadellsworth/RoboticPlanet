@@ -1690,13 +1690,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     sends `ORDERS.bore` (`orderBore`, `boreWhy`: a route a tile at a time, at least one tile underground, at most
     `TUNNEL.most` tiles, not under a chasm or lava, `tunEndWhy` for both ends, the entrance on its land or no-one's and
     in its zone). One portal tile clicked first (`boreResumable`) goes on with a tunnel left unfinished (its entrance)
-    or caved in (either end). Right-click ground with it selected: `orderPark` drives it there. `boreStop` calls it off.
+    or caved in (either end). A mouse click selects it (as a Grader); right-click ground with it selected, or with its
+    panel open: `orderPark` drives it there (task `park`), through its open tunnels too (`tunRide` takes it once it's
+    not at a face, `u.tnF`). **Back through tunnel** (`ORDERS.tunBack`, `tunBackOrder`): through the open tunnel whose
+    portal is within `TUNNEL.backNear` (6) tiles (`tunNearest`), to stand by the other portal (`tunStand`: the open tile
+    beside it away from the bore). `boreStop` calls it off.
   - **Digging** (`boreStep`): ph 0 drives to the entrance; ph 1 puts the entrance portal up (`TUNNEL.entry` 6 s); ph 2
     at the face (`u.tnF`, `u.under`: out of reach, `aloft`): each tile `tunDigTime` (`soil` 20 s, `rock` 35 s for
     `T_ROCK`, water or a ford), its `fuel` (1) taken from storage first (`takeGood`; none: it waits). No `mult`: the
     rival digs at the same pace. Each tile's spoil: `stone` Stone in the entrance portal's stock (to `spoilCap` 12,
     Haulers carry it: the portal has `out`), `T.sp` for the heap. The last tile breaks through (`tunBoreDone`): the
-    exit portal, `T.op`, the Tunneler up at the exit, foes near told. The entrance lost: it stops and comes up there.
+    exit portal, `T.op`, the Tunneler up at the exit, foes near told; when the exit was on a foe's land (before its
+    portal went up), it is given `park` beside the entrance at once and drives back through (its owner told; any order
+    replaces it). The entrance lost: it stops and comes up there.
   - **The tunnel** (`S.tunnels`, `S.tunN`): `{ id, o, p, d, acc, fu, a, b, op, rd, rl, lay, lw, cv, u, sp, h }`, a layer
     of its own (nothing in the surface arrays). `tunOpen`: broken through, no cave-in, both portals built. `tunAt`,
     `tunLink`: the far end, for its owner. Routes: `findPath` links the portals (its owner's, `tunLen` times road cost
@@ -1709,8 +1715,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     the far end, or back where it went down if that end shut). `tunChanged` bumps `roadVer`, `railVer`, `planVer` and
     the zones.
   - **Road and rail inside** (`ORDERS.tunLay`, `tunLayOrder`, `tunLayCost`: a road tile's `PAVE[1].cost` or `RAIL_COST`
-    a tile, paid at once): `tunLayJobs` in dispatch sends a free Worker to a portal (task `tunlay`, `doTunLay`), `lay`
-    (3) s a tile, `T.rd` / `T.rl`.
+    a tile, paid at once): `tunLayJobs`, with the building sites in dispatch (`stepSites`, the Workforce's Sites row;
+    before Dec 16 2026 it came last, after all the hauling and paving, and a busy colony never got to it), sends a free
+    Worker to a portal, the safest first (the entrance before the exit, a foe's land or guns' reach last; the best three
+    pairs tried if a way fails), task `tunlay` (`doTunLay`), `lay` (3) s a tile, `T.rd` / `T.rl`. The portal's panel
+    (`tunPanel`) shows the buttons' cost, *Laying road: 4 of 20 tiles* and who is on it (`tunLayState`: at it, on the
+    way, awaited, or no Worker can reach a portal); `tunMarks` draws the laid stretch solid from the entrance, with a mark
+    where it has got to; done, its owner is told.
   - **Portals** (`BDEFS.portal`, armor 30; 6 Cement, 2 Alloy as a site): shot down (`tunPortalLost`) that end is
     sealed; a Tunnel Portal goes only on a sealed end of your own tunnel (`portalWhy`, `tunSealedAt`; no land rule), and
     joins it when built (`tunPortalBuilt`). A built portal needs no road (`needsRoad`).
@@ -1736,6 +1747,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - Saves: `checkSave` checks `S.tunnels`, `S.tunN`, `S.drills`, the robots' `tn*` and the tasks `bore` and `tunlay`, the
     portals' `tun` and `end`; `hashState` hashes them. Art (ART_GUIDE, the Tunneler): `renderer/tools/render_tunneler.sh`
     then `install_tunneler.py`. Mission: Ground War's last goal. Tests: `node tools/tunneler-test.js` (the rules),
+    `node tools/tunneler-breakthrough-test.js` (breaking through on enemy land under a Mortar Pit, orders after it, Lay
+    road and rail and what goes through),
     `node tools/tunneler-ai-test.js` (the rival in whole games), `node tools/tunneler-e2e.js` (the interface).
 - **Terraforming, stage 5: big projects and greening** (Nov 2026, the owner's picks from the stage 5 canvas; `RSV`,
   `LVL`, `GREEN` in `js/defs.js`; the rules in the stage 5 block of `js/sim.js`: `rsvBasin`, `t5Blocked`, `t5Power`,
