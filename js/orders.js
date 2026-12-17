@@ -720,6 +720,9 @@ const ORDERS = {
   gupBegin(p, id) { const b = ownB(p, id); return b && BDEFS[b.type].gup ? gupBegin(b) : 'That Great Uplink is gone.'; },
   /** Stand down Great Uplink `id`'s transmission: its progress is lost. '' or why not. */
   gupStop(p, id) { const b = ownB(p, id); return b && BDEFS[b.type].gup ? gupStop(b) : 'That Great Uplink is gone.'; },
+  /** The Mandate Array (MANDATE): lock onto colony t's command channel; stand down (a lock is lost, a held colony let go). */
+  mandateAim(p, id, t) { const b = ownB(p, id); return b && BDEFS[b.type].mandate && Number.isInteger(t) ? mandateAim(b, t) : 'That Mandate Array is gone.'; },
+  mandateStop(p, id) { const b = ownB(p, id); return b && BDEFS[b.type].mandate ? mandateStop(b) : 'That Mandate Array is gone.'; },
   /** Aim Sundering Ray `id`'s blow `mode` ('deep': Strike the Deep, 'quake') at tile (i, j): it winds up (or, winding up, turns to it). '' or why not. */
   sunderAim(p, id, i, j, mode) { const b = ownB(p, id); return b && BDEFS[b.type].sunder ? setSunderAim(b, i | 0, j | 0, mode === 'deep' ? 'deep' : 'quake') : 'That Sundering Ray is gone.'; },
   /** Sundering Ray `id`'s Use Reactor switch (as the Lance's). */

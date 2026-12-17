@@ -644,7 +644,7 @@ function refreshEconomy(now) {
     <div class="gs-stats ec-stats"><div><b>${Math.floor(D.have)}</b><span>on hand</span></div><div><b class="up">+${ecFmt(D.made)}</b><span>made / min</span></div>
       <div><b class="down">−${ecFmt(D.used)}</b><span>used / min</span></div><div><b class="${D.net > 0.05 ? 'up' : D.net < -0.05 ? 'down' : ''}">${ecSigned(D.net)}</b><span>${netWords}</span></div></div>
     ${ecSpark(D.hist, G.color)}
-    <div class="kv"><span>Waiting at makers for pickup</span><span>${stored}</span></div>
+    <div class="kv"><span>Waiting at makers for pickup</span><span>${stored}</span></div>${ecMandate(g)}
     <div class="kv"><span>Waiting for it now</span><span>${D.waitB.length + D.sites.length ? `${D.waitB.length ? `${D.waitB.length} building${D.waitB.length === 1 ? '' : 's'}` : ''}${D.waitB.length && D.sites.length ? ', ' : ''}${D.sites.length ? `${D.sites.length} site${D.sites.length === 1 ? '' : 's'}` : ''}` : 'nothing'}</span></div>
     <p class="hint ec-desc">${G.desc}</p>`);
   set('ec-flow', ecFlowHTML(d, ecChainSet(d, g), g));
@@ -666,6 +666,15 @@ function refreshEconomy(now) {
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);
   if (EC.fit) { EC.fit = false; ecFit(); }
+}
+
+/** The Mandate Array's upkeep of good g, a line for This good (in used / min already): what it drains, and the warning when storage runs short. */
+function ecMandate(g) {
+  if (typeof mandateDrain !== 'function') return '';
+  const r = mandateDrain(ME)[g];
+  if (!r) return '';
+  const a = S.buildings.find((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].mandate && ((b.mnHold ?? -1) >= 0 || (b.mnTo ?? -1) >= 0)), left = a ? mandateLeft(a) : Infinity;
+  return `<div class="kv"><span>Mandate Array upkeep (${a && (a.mnHold ?? -1) >= 0 ? 'holding' : 'locking'})</span><span>−${ecFmt(r)} / min${left < MANDATE.lowWarn ? ` · <b class="err">${fmtSecs(left)} left</b>` : ''}</span></div>`;
 }
 
 /**

@@ -86,6 +86,7 @@ function simStep(dt) {
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
   if (S.horde && S.tick % Math.round(HORDE.pace * 30) === 5) hordeSpawn(); // (Horde: the waves out of the Maw, a few at a time)
   if (S.tick % 30 === 19) atmosTick(); // (the Atmosphere Engines' land: ATMOS)
+  if ((S.hj || S.hjWin) && S.tick % 30 === 13) mandateTick(); // (the Mandate Array's holds: MANDATE)
   if (S.tick % GREEN.every === 11) greenTick(); // (Terraforming stage 5: the greening meter, and the Colony goal Made ready)
   // (Played on past a victory, S.endless: nothing wins any more; see keepPlaying.)
   if (S.tick % 30 === 9 && !S.endless) { checkSurrender(); if (S.victory === 'domination' && S.winner < 0) updateDomination(); if (S.victory === 'uplinks' && S.winner < 0) updateUplinks(); }
@@ -8822,6 +8823,7 @@ function updateBuilding(b, dt) {
   repairHint(b);
   if (def.mega && b.moving) { megaPackStep(b, dt); return; } // (packed up to move: MEGA_MOVE)
   if (def.gup) updateGup(b, dt); // (first: cut off or paused, its transmission runs back as without power)
+  if (def.mandate) updateMandate(b, dt); // (the same: cut off or paused, its lock runs back and its hold starves)
   if (b.cut) { crumble(b, dt); return; }
   if (b.fldT > S.time && !def.sluice) { b.status = 'Flooded: knocked out until the water goes down'; return; } // (stage 4: a Sluice's flood round it)
   if (b.paused) {
@@ -11821,6 +11823,7 @@ function eliminate(old, by, how) {
   const down = !how && canFallDown(old);
   logEvent({ t: S.time, k: 'out', p: old, q: by, how: how || 'capture' }); // (the game's story: see S.log)
   P.out = true;
+  if (S.hj) for (let t = 0; t < S.hj.length; t++) if (S.hj[t] === old) mandateFree(t, 'out'); // (what it held breaks free first, its robots going home: MANDATE)
   if (down) {
     P.down = { t: S.time, by };
     // (its base, `by`'s already: captureBuilding; a computer captor expects the team to come for it)
@@ -11900,7 +11903,7 @@ function eliminate(old, by, how) {
   if (S.endless) { if (!hope) { S.winner = by; S.endHow = how || 'capture'; } return; }
   // (the Murmur's slot, absent, is nobody's colony: it neither wins nor counts as one people play)
   // The last colony (or team) standing has won; S.winner is one of them (with teams, see teamOf).
-  if (new Set(left.map((Q) => teamOf(Q.id))).size === 1) { S.winner = left[0].id; S.endHow = how || 'capture'; }
+  if (new Set(left.map((Q) => teamOf(Q.id))).size === 1) { S.winner = hjBoss(left[0].id); S.endHow = how || 'capture'; } // (a colony held by a Mandate Array is its holder's: hjBoss)
   // The last colony people play is gone (you, in a game against the computer): it's over. (A game with nobody's
   // colony in it, the menu's backdrop, ends when the first colony falls; one being watched, S.watch, plays on to the
   // last colony standing: see js/watch.js.)
@@ -12013,7 +12016,7 @@ function checkSurrender() {
   for (const P of live) {
     const me = n[P.id];
     P.peakB = Math.max(P.peakB || 0, me.b);
-    if (!P.ai || S.time < SURRENDER.after) { P.giveUp = 0; continue; }
+    if (!P.ai || S.time < SURRENDER.after || hjHeld(P.id)) { P.giveUp = 0; continue; } // (a colony held by a Mandate Array has no say: MANDATE)
     const by = beatenBy(P, live, n), E = n[by], power = (c) => c.b + 2 * c.wb;
     let beaten = me.b <= SURRENDER.left * P.peakB && power(E) >= SURRENDER.odds * Math.max(1, power(me));
     // (A Commander or Warlord fights on while it has a Bot Foundry, or the goods to put one up, and an army or one coming:
@@ -16479,6 +16482,7 @@ const MEGA_MOVE_KEEPS = {
   city: ['cFuel', 'cDry', 'dryT'],
   lift: ['lfRes', 'lfBoost', 'lfCd', 'lfSend', 'lfFeed', 'lfUps', 'lfDrops'],
   gup: ['gU', 'gBest'],
+  mandate: [],
   deepcore: ['dcT', 'dcStage', 'dcAcc', 'dcCall', 'dcCallN', 'dcWarn', 'dcHeldN'],
   atmos: ['aeT', 'aeStage', 'aeWith', 'aeSeed', 'aeCall', 'aeCallN', 'aeWarn', 'aeStormT'],
   reservoir: [],
@@ -16495,6 +16499,7 @@ function megaMoveWhy(b) {
   if (def.lance && b.lOn) return 'Not while it charges: call off the charge first.';
   if (def.sunder && b.sOn) return 'Not while it winds up: call off the blow first.';
   if (def.gup && b.gOn) return 'Not while it transmits: a move would end the transmission. Stand it down first (its progress is lost).';
+  if (def.mandate && ((b.mnTo ?? -1) >= 0 || (b.mnHold ?? -1) >= 0)) return 'Not while it locks or holds a colony: stand it down first.';
   if (def.lift && b.lfMove) return 'Not while a climber is on its cable: move it once the climber is back at the Carrier.';
   return '';
 }
@@ -20336,7 +20341,7 @@ function murmurPower(e) {
     else if (BDEFS[b.type].lift && b.working) charge += 2;
     else if (BDEFS[b.type].deepcore) charge += 2; // (a Deep Core at work: like a Generator's)
     else if (BDEFS[b.type].atmos) charge += 3; // (an Atmosphere Engine at work: the Murmur hate it)
-    else if (BDEFS[b.type].gup && b.working) charge += 3; // (a Great Uplink transmitting: they hear the signal) // (an Orbital Lift's climber: charge running up the cable)
+    else if ((BDEFS[b.type].gup || BDEFS[b.type].mandate) && b.working) charge += 3; // (a Great Uplink transmitting: they hear the signal) // (an Orbital Lift's climber: charge running up the cable)
     else if (b.type === 'refinery' || BDEFS[b.type].magterm || BDEFS[b.type].charger) charge++;
     if (charge >= 7) return 2;
   }
@@ -20353,7 +20358,7 @@ function chargeWorth(e) {
   if (def.lift && e.working) return 3;
   if (def.deepcore && e.working) return 3; // (a Deep Core at work draws them like a Generator)
   if (def.atmos) return 6; // (an Atmosphere Engine standing: the Murmur hate it, and go for it first: atmosLure)
-  if (def.gup && e.working) return 3; // (a Great Uplink transmitting: they hear the signal) // (an Orbital Lift's climber on the move, like a working Generator)
+  if ((def.gup || def.mandate) && e.working) return 3; // (a Great Uplink transmitting: they hear the signal) // (an Orbital Lift's climber on the move, like a working Generator)
   if (def.seedmast && e.working && bedsGrowing(e)) return 3; // (a Crystal Seedbed growing: charge in the ground, LORE)
   if (def.charger || e.type === 'generator' || e.type === 'thermal' || e.type === 'reactor' || e.type === 'refinery' || (def.magterm && magRunning(e)) || (def.dome && e.dUp)) return 3; // (a Maglev line running draws them as a Generator does)
   if ((e.stock.crystal || 0) + (e.stock.fuel || 0) >= 10) return 2;
@@ -29476,6 +29481,7 @@ function hashState() {
     if (BDEFS[b.type].dome) { int(b.id); num(b.dStr); num(b.dHit); num(b.dDown || 0); num(b.dCry || 0); int(b.dUp || 0); num(b.dWarm || 0); }
     if (BDEFS[b.type].city) { int(b.id); int(b.owner); int(b.cDown || 0); num(b.cFuel || 0); int(b.cDry || 0); }
     if (BDEFS[b.type].mega && (b.mDown || b.mOff || b.mWreck)) { int(b.id); int(b.owner); int(b.mDown || 0); num(b.mCap || 0); int(b.mBy ?? -1); int(b.mOff || 0); obj(b.mNeed); int(b.mReady || 0); int(b.mWreck || 0); num(b.mWr || 0); } // (knocked out, seized: MEGA)
+    if (BDEFS[b.type].mandate) { int(b.id); int(b.mnTo ?? -1); num(b.mnT || 0); int(b.mnJam || 0); int(b.mnPow || 0); int(b.mnWarn || 0); int(b.mnHold ?? -1); num(b.mnH || 0); obj(b.mnAcc); num(b.mnStarve || 0); int(b.mnLow || 0); num(b.mnSlip || 0); }
     if (BDEFS[b.type].gup) { int(b.id); num(b.gU || 0); str(b.gSrc); int(b.gOn || 0); num(b.gT || 0); int(b.gBy ?? -1); int(b.gJam || 0); int(b.gWarn || 0); int(b.gPow || 0); num(b.gBest || 0); }
     if (BDEFS[b.type].deepcore) { int(b.id); num(b.dcT || 0); int(b.dcStage || 0); obj(b.dcAcc); str(b.dcSrc); num(b.dcFuel || 0); int(b.dcGen || 0); num(b.dcGenT || 0); int(b.dcCall || 0); int(b.dcCallN || 0); int(b.dcWarn || 0); int(b.dcHeldN || 0); }
     if (BDEFS[b.type].atmos) { int(b.id); num(b.aeT || 0); int(b.aeStage || 0); num(b.aeP || 0); str(b.aeSrc); num(b.aeFuel || 0); for (const g of b.aeGens || []) int(g); num(b.aeGenT || 0); num(b.aeU || 0); int(b.aeUr || 0); num(b.aeWith || 0); num(b.aeSeed || 0); int(b.aeCall || 0); int(b.aeCallN || 0); int(b.aeWarn || 0); int(b.aeStorm ? b.aeStorm[0] : -1); int(b.aeStorm ? b.aeStorm[1] : -1); num(b.aeStormT ?? -1); num(b.aeBolt || 0); int(b.aeBoltN || 0); }
@@ -29491,6 +29497,11 @@ function hashState() {
   if (S.crk) { int(S.crkN || 0); for (let t = 0; t < S.crk.length; t++) if (S.crk[t]) int(t); }
   if (S.clr) { int(S.clrN || 0); for (const t of clrTiles()) { int(t); int(S.clr[t]); } } // (ground marked to clear: Paths → Clear)
   for (const u of S.bots) if (u.stunT) { int(u.id); num(u.stunT); }
+  // The Mandate Array's holds, the robots it handed over, the freed colonies' grace and the Mandate win's clock.
+  if (S.hj) for (let t = 0; t < S.hj.length; t++) { int(S.hj[t]); int(S.hjA[t]); }
+  if (S.hjImm) for (const v of S.hjImm) num(v);
+  if (S.hjWin) { int(S.hjWin.p); num(S.hjWin.t); num(S.hjWin.n); }
+  for (const u of S.bots) if (u.hjFrom !== undefined) { int(u.id); int(u.hjFrom); }
   for (const e of (S.mur && S.mur.seal) || []) { num(e.x); num(e.y); num(e.r); int(e.n); }
   for (const z of S.rads || []) { int(z.id); num(z.x); num(z.y); num(z.r); num(z.cr); num(z.t0); num(z.life); int(z.k); } // (radiation zones: radAdd)
   for (const r of S.ruins || []) { int(r.id); int(r.x); int(r.y); num(r.t); } // (breached Reactors: reactorDown)
@@ -30684,6 +30695,7 @@ function megaReset(b) {
   b.working = false;
   if (def.lance) { lanceStop(b); b.lAim = null; }
   if (def.sunder) { sunderStop(b); b.sAim = null; }
+  if (def.mandate) { if ((b.mnTo ?? -1) >= 0) mandateStop(b, true); b.mnAcc = {}; b.mnStarve = 0; b.mnJam = 0; } // (a hold breaks in mandateTick: knocked out or seized, it's dark)
   if (def.gup) { if (b.gOn) gupStop(b); b.gOn = 0; b.gT = 0; b.gJam = 0; b.gWarn = 0; b.gU = 0; b.gSrc = ''; b.gPow = 0; }
   if (def.dome) { b.dUp = 0; b.dCry = 0; delete b.dWarm; }
   if (def.lift) { b.lfMove = 0; b.lfT = 0; b.lfPaid = 0; b.lfLoad = ''; b.lfMul = 0; b.lfBoost = 0; b.lfSend = null; b.lfFeed = 0; b.lfWarn = 0; }
@@ -31693,6 +31705,318 @@ function gupLive() { return S.buildings.filter((b) => !b.dead && b.built && b.gO
 
 /** The furthest-along Great Uplink transmitting that belongs to a foe of p's, or null. */
 function gupFoeLive(p) { return gupLive().find((b) => b.owner >= 0 && foes(b.owner, p) && !isWild(b.owner)) || null; }
+
+/* ------------------------------------------------------------------ megastructures: the Mandate Array */
+
+/*
+ * The Mandate Array (MANDATE; BDEFS.mandate). b.mnTo: the colony it locks onto (-1: none); b.mnT: s of lock so far (0 ..
+ * MANDATE.lock); b.mnJam: the colony + 1 whose warbot jams it; b.mnPow: 1 while powered and paid; b.mnWarn: the last
+ * alert given (s left); b.mnHold: the colony it holds (-1: none), b.mnH: s held; b.mnAcc: upkeep part-taken ({good: n});
+ * b.mnStarve: s without power or upkeep; b.mnLow: warned that its upkeep runs low; b.mnSlip: s a held person's robots
+ * have stood at it. The holds: S.hj[colony] its holder (-1: none), S.hjA[colony] the Array's id, S.hjImm[colony] until
+ * when no Array can take it (freed); S.hjWin { p, t }: a colony whose every rival is held, and for how long. A robot
+ * handed over by a hold keeps u.hjFrom, the colony it goes back to.
+ */
+
+/** Can Mandate Arrays lock on yet (MANDATE.at s into a game; at once in a mission that teaches it)? */
+function mandateOpen() { return !!S && (!!S.mission || S.time >= MANDATE.at); }
+/** Has Mandate Array b its power (MANDATE.gens Generators with Fuel within MANDATE.reach; not while the Murmur cut it)? */
+function mandatePowered(b) { return !murmurCutOn(b) && megaGens(b, MANDATE.reach).length >= MANDATE.gens; }
+/** The Array holding colony t (built, its holder's), or null. */
+function mandateOf(t) { const id = S.hjA && S.hjA[t]; const b = id ? getE(id) : null; return b && !b.dead && BDEFS[b.type] && BDEFS[b.type].mandate ? b : null; }
+
+/** Why Mandate Array b (or colony p, with no Array: the panel's list) can't lock onto colony t ('' if it can). */
+function mandateWhyNot(b, t, p = b ? b.owner : -1) {
+  const Q = S.players[t];
+  if (!Q || t === p || isWild(t) || Q.absent) return 'That is no colony to take.';
+  if (Q.out) return `${playerName(t)} is out of the game.`;
+  if (!foes(p, t)) return hjHeld(t) ? `${playerName(t)} is held already.` : `${playerName(t)} is on your side.`;
+  if (hjHeld(t)) return `${playerName(t)} is held by ${playerName(S.hj[t])} already: free it first (destroy or starve that Array).`;
+  if (!getE(Q.lander) || getE(Q.lander).owner !== t) return `${playerName(t)} has no Command Base to override.`;
+  if (S.hjImm && S.hjImm[t] > S.time) return `${playerName(t)} has just broken free: its channel can't be taken for ${fmtSecs(S.hjImm[t] - S.time)}.`;
+  return '';
+}
+/** The colonies Mandate Array b could lock onto now. */
+function mandateTargets(b) { return S.players.filter((Q) => !mandateWhyNot(b, Q.id)).map((Q) => Q.id); }
+
+/** Why Mandate Array b can't begin a lock now ('' if it can). */
+function mandateBlocked(b) {
+  if (!b || b.dead || !b.built || !BDEFS[b.type].mandate) return 'The Mandate Array is not built yet.';
+  if (megaDark(b)) return b.mDown ? 'It is knocked out.' : 'It is offline: bring it online first.';
+  if (megaPacked(b)) return MEGA_PACKED;
+  if (hjHeld(b.owner)) return 'Your own command channel is overridden: no lock while you are held.';
+  if ((b.mnHold ?? -1) >= 0) return `It holds ${playerName(b.mnHold, true)}: one colony at a time.`;
+  if (S.endless || S.winner >= 0) return 'This game is already won.';
+  if (!mandateOpen()) return `The Mandate Array opens ${MANDATE.at / 60} minutes into a game: in ${fmtSecs(MANDATE.at - S.time)}.`;
+  if (!mandatePowered(b)) return `No power: it needs ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles.`;
+  return '';
+}
+
+/** Mandate Array b's upkeep now, goods a minute (none while idle). */
+function mandateRate(b) {
+  const out = {};
+  if ((b.mnHold ?? -1) >= 0) {
+    const mul = Math.min(MANDATE.growMost, 1 + MANDATE.grow * Math.floor((b.mnH || 0) / MANDATE.growEvery));
+    for (const g in MANDATE_COST.hold) out[g] = MANDATE_COST.hold[g] * mul;
+  } else if ((b.mnTo ?? -1) >= 0) for (const g in MANDATE_COST.lock) out[g] = MANDATE_COST.lock[g];
+  return out;
+}
+/** The Mandate Arrays of colony p at work (locking or holding), with their upkeep a minute: for the economy panel. */
+function mandateDrain(p) {
+  const out = {};
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].mandate) continue;
+    const r = mandateRate(b);
+    for (const g in r) out[g] = (out[g] || 0) + r[g];
+  }
+  return out;
+}
+/** About how many seconds of upkeep colony p's storage holds for Mandate Array b at its rate now (Infinity: none due). */
+function mandateLeft(b) {
+  const r = mandateRate(b), have = spendable(b.owner);
+  let s = Infinity;
+  for (const g in r) if (r[g] > 0) s = Math.min(s, ((have[g] || 0) / r[g]) * 60);
+  return s;
+}
+/** Take dt's worth of Mandate Array b's upkeep from storage (whole goods as they come due). false: some was short. */
+function mandatePay(b, dt) {
+  const r = mandateRate(b), acc = b.mnAcc || (b.mnAcc = {});
+  let ok = true;
+  for (const g of Object.keys(r).sort()) {
+    acc[g] = (acc[g] || 0) + (r[g] * dt) / 60;
+    while (acc[g] >= 1) {
+      if (!canPay(b.owner, { [g]: 1 })) { acc[g] = Math.min(acc[g], 1); ok = false; break; }
+      takeGood(b.owner, g, 1); acc[g] -= 1;
+    }
+  }
+  return ok;
+}
+
+/** The colony + 1 one of whose armed warbots (a foe of b's owner) stands within MANDATE.jam tiles of Mandate Array b; or 0. */
+function mandateJammer(b) {
+  for (const u of S.bots) {
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (footDist(b, u.x, u.y) <= MANDATE.jam) return u.owner + 1;
+  }
+  return 0;
+}
+/** Does a held person's colony t have an armed robot of its own within MANDATE.jam tiles of Mandate Array b (slipping it)? */
+function mandateSlipping(b, t) {
+  for (const u of S.bots) {
+    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botArmed(u)) continue;
+    if (footDist(b, u.x, u.y) <= MANDATE.jam) return true;
+  }
+  return false;
+}
+/** How fast Mandate Array b's lock on colony t runs: slowed by t's Disruptor Towers by its Command Base (MANDATE.dis). */
+function mandateSpeed(t) {
+  const L = getE(S.players[t] && S.players[t].lander);
+  if (!L) return 1;
+  let n = 0;
+  for (const d of S.buildings) if (!d.dead && d.built && d.owner === t && d.type === 'disruptor' && !d.paused && dist2(d.x, d.y, L.x, L.y) <= MANDATE.dis * MANDATE.dis) n++;
+  return 1 - Math.min(MANDATE.disMost, n * MANDATE.disSlow);
+}
+
+/** Begin Mandate Array b's lock onto colony t (an order: mandateAim). Every colony is told. '' or why not. */
+function mandateAim(b, t) {
+  const why = mandateBlocked(b) || mandateWhyNot(b, t);
+  if (why) return why;
+  if ((b.mnTo ?? -1) >= 0 && b.mnTo !== t) mandateStop(b, true);
+  if (b.mnTo === t) return '';
+  b.mnTo = t; b.mnT = 0; b.mnJam = 0; b.mnPow = 1; b.mnWarn = MANDATE.lock; b.mnStarve = 0; b.mnAcc = {}; b.mnLow = 0;
+  const c = bCentre(b), L = getE(S.players[t].lander), left = fmtClock(MANDATE.lock / mandateSpeed(t));
+  const P = S.players[b.owner];
+  if (P) P.stats.mdLock = (P.stats.mdLock || 0) + 1;
+  for (const Q of S.players) {
+    if (Q.absent || Q.out || isWild(Q.id)) continue;
+    if (Q.id === b.owner) postMsg(Q.id, `Your Mandate Array is locking onto ${playerName(t, true)}'s command channel: about ${left} to take it. Keep its Generators fuelled and its Crystal and Chips stocked.`, c.x, c.y, 'good');
+    else if (Q.id === t) postMsg(Q.id, `${playerName(b.owner)}'s Mandate Array is locking onto your command channel! Jam it or destroy it within ${left}, or your colony is theirs. Disruptor Towers by your Command Base slow it.`, L ? L.x : c.x, L ? L.y : c.y, 'bad');
+    else postMsg(Q.id, `${playerName(b.owner)}'s Mandate Array is locking onto ${playerName(t, true)}'s command channel.`, c.x, c.y, allies(Q.id, b.owner) ? 'good' : 'warn');
+  }
+  logEvent({ t: S.time, k: 'mdLock', p: b.owner, q: t });
+  sfx('gupbegin', c.x, c.y);
+  return '';
+}
+
+/**
+ * Stand down Mandate Array b (an order: mandateStop): a lock's progress is lost; a held colony is let go (freed, as if
+ * it broke free). '' or why not.
+ */
+function mandateStop(b, quiet) {
+  if (!b || b.dead || !BDEFS[b.type].mandate) return 'That Mandate Array is gone.';
+  if ((b.mnHold ?? -1) >= 0) { mandateFree(b.mnHold, 'released'); return ''; }
+  if ((b.mnTo ?? -1) < 0) return 'It is not locking onto anyone.';
+  const t = b.mnTo, c = bCentre(b);
+  b.mnTo = -1; b.mnT = 0; b.mnJam = 0; b.mnWarn = 0; b.mnStarve = 0; b.mnAcc = {}; b.working = false;
+  if (!quiet) {
+    postMsg(b.owner, `Your Mandate Array stood down: its lock on ${playerName(t, true)} is lost.`, c.x, c.y, 'warn');
+    postMsg(t, `${playerName(b.owner)}'s Mandate Array let go of your command channel.`, c.x, c.y, 'good');
+  }
+  return '';
+}
+
+/** Hand robot u to colony `to` (a hold takes it, or it goes home): its orders dropped, held where it stands for a person. */
+function mandateHand(u, to) {
+  readyForOrder(u);
+  delete u.grp; delete u.grpNew; delete u.grpGo; delete u.post; delete u.base;
+  u.tgt = 0;
+  u.owner = to;
+  u.task = null;
+  const i = Math.floor(u.x), j = Math.floor(u.y), t = inMap(i, j) ? tIdx(i, j) : -1;
+  if (!S.players[to].ai && t >= 0 && walkable(t)) u.task = { type: 'stand', i, j };
+}
+
+/** Mandate Array b has taken colony t: it is b's owner's to hold. */
+function mandateTake(b, t) {
+  const by = b.owner, c = bCentre(b), L = getE(S.players[t].lander), x = L ? L.x : c.x, y = L ? L.y : c.y;
+  // (no chains: what t's own Array was locking is dropped, and what it held breaks free)
+  for (const a of S.buildings) if (!a.dead && a.owner === t && BDEFS[a.type].mandate) { if ((a.mnHold ?? -1) >= 0) mandateFree(a.mnHold, 'chain'); if ((a.mnTo ?? -1) >= 0) mandateStop(a, true); }
+  if (!S.hj) { S.hj = S.players.map(() => -1); S.hjA = S.players.map(() => 0); }
+  S.hj[t] = by; S.hjA[t] = b.id;
+  b.mnTo = -1; b.mnT = 0; b.mnHold = t; b.mnH = 0; b.mnStarve = 0; b.mnSlip = 0; b.mnLow = 0; b.mnAcc = {};
+  const P = S.players[by];
+  if (P) P.stats.mdTaken = (P.stats.mdTaken || 0) + 1;
+  // A computer's army is handed over (and what its Foundry makes after: mandateTick); a person keeps theirs.
+  let n = 0;
+  if (S.players[t].ai) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; n++; } // (out of its garrisons too: readyForOrder)
+  computeTerritory();
+  const human = !S.players[t].ai;
+  for (const Q of S.players) {
+    if (Q.absent || Q.out || isWild(Q.id)) continue;
+    if (Q.id === by) postMsg(Q.id, human ? `Your Mandate Array holds ${playerName(t, true)}: they are forced onto your side while it stands and is paid for. They keep their robots, and can slip it by standing armed robots at it.`
+      : `Your Mandate Array holds ${playerName(t, true)}: its army (${n}) is yours to command, and its colony is on your side while the Array stands and is paid for.`, x, y, 'good');
+    else if (Q.id === t) postMsg(Q.id, human ? `${playerName(by)}'s Mandate Array has overridden your command channel: you are on their side until it falls, runs dry, or your armed robots stand at it for ${MANDATE.slip} seconds.`
+      : `${playerName(by)} has taken your command channel.`, x, y, 'lost');
+    else postMsg(Q.id, `${playerName(by)}'s Mandate Array has taken ${playerName(t, true)}: that colony and its army are on ${playerName(by, true)}'s side now.`, x, y, allies(Q.id, by) ? 'good' : 'bad');
+  }
+  narrate(by, 'mandate', x, y, 1);
+  narrate(t, 'mandateTaken', x, y, 1);
+  logEvent({ t: S.time, k: 'mdTake', p: by, q: t });
+  sfx('capture', x, y);
+}
+
+/** Colony t breaks free of the hold on it (why: 'gone', 'dark', 'starved', 'slipped', 'released', 'chain', 'out'). */
+function mandateFree(t, why) {
+  if (!hjHeld(t)) return;
+  const by = S.hj[t], b = mandateOf(t), c = b ? bCentre(b) : null, L = getE(S.players[t].lander), x = L ? L.x : c ? c.x : 0, y = L ? L.y : c ? c.y : 0;
+  S.hj[t] = -1; S.hjA[t] = 0;
+  if (!S.hjImm) S.hjImm = S.players.map(() => 0);
+  S.hjImm[t] = S.time + MANDATE.immune;
+  if (b && b.mnHold === t) { b.mnHold = -1; b.mnH = 0; b.mnStarve = 0; b.mnSlip = 0; b.mnAcc = {}; b.working = false; }
+  let n = 0;
+  for (const u of S.bots) if (!u.dead && u.hjFrom === t) { delete u.hjFrom; if (u.inside) exitBuilding(u); mandateHand(u, S.players[t].out ? u.owner : t); n++; }
+  if (!S.hj.some((h) => h >= 0)) { delete S.hj; delete S.hjA; }
+  if (S.hjWin) delete S.hjWin;
+  computeTerritory();
+  const how = { gone: 'its Mandate Array is gone', dark: 'its Mandate Array went dark', starved: 'its Mandate Array ran out of power or upkeep', slipped: 'its own robots slipped the signal', released: 'it was let go', chain: 'its holder was taken itself', out: 'its holder is out' }[why] || 'the signal broke';
+  for (const Q of S.players) {
+    if (Q.absent || isWild(Q.id)) continue;
+    if (Q.id === by) postMsg(Q.id, `${playerName(t)} has broken free (${how})${n ? `: its ${n} robots answer to it again and turn on you` : ''}. No Array can take it for ${MANDATE.immune / 60} minutes.`, x, y, why === 'released' ? 'warn' : 'bad');
+    else if (Q.id === t) postMsg(Q.id, `Your command channel is your own again (${how}).`, x, y, 'good');
+    else if (!Q.out) postMsg(Q.id, `${playerName(t)} has broken free of ${playerName(by, true)}'s Mandate Array.`, x, y, 'info');
+  }
+  narrate(by, 'mandateLost', x, y, 1);
+  logEvent({ t: S.time, k: 'mdFree', p: by, q: t });
+}
+
+/** Mandate Array b, each tick: its lock's clock (running, or back while jammed, unpowered or unpaid), and its hold's upkeep. */
+function updateMandate(b, dt) {
+  if ((b.mnHold ?? -1) >= 0) {
+    const t = b.mnHold;
+    if (S.hj?.[t] !== b.owner || S.hjA?.[t] !== b.id) { b.mnHold = -1; b.mnH = 0; return; }
+    const pow = !b.cut && !b.paused && mandatePowered(b), paid = pow && mandatePay(b, dt), c = bCentre(b);
+    if (pow) { const per = BDEFS.generator.burner.perFuel, extra = dt * Math.max(0, per / MANDATE.genFuel - 1); for (const g of megaGens(b, MANDATE.reach)) if ((g.energy || 0) > 0) g.energy -= extra; }
+    b.mnH = (b.mnH || 0) + dt;
+    if (!paid) {
+      if (!b.mnStarve) postMsg(b.owner, `Your Mandate Array ${pow ? 'is out of Crystal or Chips' : 'has lost its power'}: ${playerName(t, true)} breaks free in ${MANDATE.starve} seconds unless it ${pow ? 'gets its upkeep' : 'gets its Generators back'}!`, c.x, c.y, 'bad');
+      b.mnStarve = (b.mnStarve || 0) + dt;
+    } else b.mnStarve = 0;
+    const left = paid ? mandateLeft(b) : 0;
+    if (paid && left < MANDATE.lowWarn && !b.mnLow) { b.mnLow = 1; postMsg(b.owner, `Your Mandate Array's upkeep runs low: about ${fmtSecs(left)} of Crystal and Chips left in storage before ${playerName(t, true)} breaks free.`, c.x, c.y, 'warn'); }
+    else if (left > MANDATE.lowWarn * 1.5) b.mnLow = 0;
+    // (a person held keeps their robots: standing them at the Array slips it)
+    if (!S.players[t].ai) {
+      const slip = mandateSlipping(b, t);
+      if (slip && !b.mnSlip) postMsg(b.owner, `${playerName(t)}'s robots are at your Mandate Array, slipping its signal!`, c.x, c.y, 'bad');
+      b.mnSlip = slip ? (b.mnSlip || 0) + dt : Math.max(0, (b.mnSlip || 0) - dt * MANDATE.back);
+      if (b.mnSlip >= MANDATE.slip) { mandateFree(t, 'slipped'); return; }
+    }
+    if (b.mnStarve >= MANDATE.starve) { mandateFree(t, 'starved'); return; }
+    b.working = paid;
+    b.status = b.mnStarve ? `Starved: ${playerName(t, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}` : `Holding ${playerName(t, true)} (${fmtClock(b.mnH)})`;
+    return;
+  }
+  if ((b.mnTo ?? -1) < 0) {
+    b.working = false;
+    b.status = S.endless ? 'Silent: this game is already won' : !mandateOpen() ? `Opens in ${fmtSecs(MANDATE.at - S.time)}`
+      : mandatePowered(b) ? 'Ready: pick a colony to take on its panel' : `No power: ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`;
+    return;
+  }
+  const t = b.mnTo, gone = mandateWhyNot(b, t), c = bCentre(b);
+  if (gone || hjHeld(b.owner) || S.endless || S.winner >= 0) { mandateStop(b, true); postMsg(b.owner, `Your Mandate Array's lock is lost: ${gone || 'your own channel is overridden.'}`, c.x, c.y, 'warn'); return; }
+  const jam = mandateJammer(b), pow = !b.cut && !b.paused && mandatePowered(b), paid = pow && !jam && mandatePay(b, dt);
+  if (jam && !b.mnJam) {
+    postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Mandate Array: drive them off! Its lock is running back.`, c.x, c.y, 'bad');
+    postMsg(jam - 1, `Your warbots are jamming ${playerName(b.owner, true)}'s Mandate Array: its lock is running back.`, c.x, c.y, 'good');
+  }
+  if (!paid && b.mnPow && !jam) postMsg(b.owner, pow ? 'Your Mandate Array is out of Crystal or Chips: its lock is running back.' : 'Your Mandate Array lost its power (its Generators are destroyed or out of Fuel): its lock is running back.', c.x, c.y, 'bad');
+  b.mnJam = jam; b.mnPow = paid ? 1 : 0;
+  if (jam || !paid) {
+    b.mnT = Math.max(0, (b.mnT || 0) - dt * MANDATE.back);
+    b.working = false;
+    b.status = `${jam ? `Jammed by ${playerName(jam - 1)}` : pow ? 'Out of upkeep' : 'No power'}: its lock on ${playerName(t, true)} runs back`;
+    return;
+  }
+  b.working = true;
+  const per = BDEFS.generator.burner.perFuel, extra = dt * Math.max(0, per / MANDATE.genFuel - 1);
+  for (const g of megaGens(b, MANDATE.reach)) if ((g.energy || 0) > 0) g.energy -= extra;
+  const sp = mandateSpeed(t);
+  b.mnT = Math.min(MANDATE.lock, (b.mnT || 0) + dt * sp);
+  const left = (MANDATE.lock - b.mnT) / sp;
+  for (const w of MANDATE.alerts) if (left <= w && (b.mnWarn ?? MANDATE.lock) > w) {
+    b.mnWarn = w;
+    const L = getE(S.players[t].lander);
+    postMsg(t, `${playerName(b.owner)}'s Mandate Array takes your command channel in ${fmtSecs(w)}: jam it or destroy it!`, L ? L.x : c.x, L ? L.y : c.y, 'bad');
+    postMsg(b.owner, `Your Mandate Array takes ${playerName(t, true)} in ${fmtSecs(w)}.`, c.x, c.y, 'good');
+  }
+  b.status = `Locking onto ${playerName(t, true)}: ${fmtClock(left)} to go${sp < 1 ? ` (slowed by their Disruptor Towers)` : ''}`;
+  if (b.mnT >= MANDATE.lock) mandateTake(b, t);
+}
+
+/**
+ * Once a second while any colony is held: a hold whose Array is gone, dark, packed up, seized or its holder out breaks;
+ * the army a held computer's Foundry makes is handed over; and a colony whose every rival is held for MANDATE.settle s wins.
+ */
+function mandateTick() {
+  if (!S.hj) { if (S.hjWin) delete S.hjWin; return; }
+  for (let t = 0; t < S.hj.length; t++) {
+    const by = S.hj[t];
+    if (by < 0) continue;
+    const b = mandateOf(t);
+    if (S.players[t].out) { S.hj[t] = -1; S.hjA[t] = 0; for (const u of S.bots) if (u.hjFrom === t) delete u.hjFrom; if (b && b.mnHold === t) b.mnHold = -1; continue; }
+    const why = !b || !b.built ? 'gone' : b.owner !== by ? 'dark' : megaDark(b) || megaPacked(b) ? 'dark' : S.players[by].out ? 'out' : '';
+    if (why) { mandateFree(t, why); if (!S.hj) return; continue; }
+    if (S.players[t].ai) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; }
+  }
+  if (!S.hj) return;
+  // The Mandate win: every rival still in is held by this colony's team, for MANDATE.settle s (MANDATE.settleP with a person's among them).
+  if (S.endless || S.winner >= 0 || S.mission || S.mode === 'colony') return;
+  const raw = (p) => (S.teams && S.teams[p] !== undefined ? S.teams[p] : p);
+  const left = S.players.filter((Q) => !Q.absent && !Q.out && !isWild(Q.id));
+  let win = -1, need = MANDATE.settle;
+  for (const C of left) {
+    if (hjHeld(C.id)) continue;
+    const rivals = left.filter((Q) => raw(Q.id) !== raw(C.id));
+    if (rivals.length && rivals.every((Q) => hjHeld(Q.id) && raw(S.hj[Q.id]) === raw(C.id))) { win = C.id; need = rivals.some((Q) => !Q.ai) ? MANDATE.settleP : MANDATE.settle; break; }
+  }
+  if (win < 0) { delete S.hjWin; return; }
+  if (!S.hjWin || S.hjWin.p !== win || S.hjWin.n !== need) {
+    S.hjWin = { p: win, t: 0, n: need };
+    for (const Q of left) postMsg(Q.id, Q.id === win || (allies(Q.id, win) && !hjHeld(Q.id)) ? `Every rival colony is held: hold them ${need / 60} minutes more and ${Q.id === win ? 'you win' : `${playerName(win)} wins`}.` : `${playerName(win)} holds every rival colony: break a hold within ${need / 60} minutes or they win${!Q.ai && hjHeld(Q.id) ? ` (stand armed robots at their Mandate Array for ${MANDATE.slip} seconds)` : ''}.`, undefined, undefined, Q.id === win ? 'good' : 'warn');
+  }
+  S.hjWin.t += 1;
+  if (S.hjWin.t >= need) { logEvent({ t: S.time, k: 'mdWin', p: win }); S.winner = win; S.endHow = 'mandate'; }
+}
 
 /* ------------------------------------------------------------------ megastructures: the Sundering Ray */
 

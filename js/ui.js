@@ -2701,7 +2701,7 @@ const BUILD_KEYS = {
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
   defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
-  mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
+  mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
   // and stage 3's: the Seam drIll (I), the Seed Mast (G, for Grow: S pans), the Thermal Plant (T); stage 4's: the Earth banK (K),
@@ -2833,6 +2833,7 @@ const SHEET_KEYS = {
   'sh-lf-chips': ['v', 'Call down Chips'],
   'sh-gup-begin': ['t', 'Begin Uplink transmission'],
   'sh-gup-stop': ['c', 'Stand down the Uplink'],
+  'sh-mnd-stop': ['c', 'Stand down the Mandate Array'],
   'sh-strip': ['s', 'Passenger Town: Strip for salvage'],
   'sh-unstrip': ['s', 'Passenger Town: Stop stripping'],
   'sh-board': ['e', 'The Walking Factory: Send warbots aboard'],
@@ -4748,7 +4749,7 @@ function showGameOver() {
   statsGameOver(); // (lifetime stats, once a game: js/stats.js; a mission's after its result, in showMissionOver)
   if (S.scen) { showScenOver(); return; } // (a co-op scenario: every goal, met or not: js/scenarios.js)
   if (S.horde) { showHordeOver(); return; } // (Horde: the waves survived, the best kept)
-  const won = S.winner === ME || allies(S.winner, ME), how = S.endHow || 'capture', many = nColonies() > 2;
+  const won = S.winner === ME || (allies(S.winner, ME) && !hjHeld(ME)), how = S.endHow || 'capture', many = nColonies() > 2; // (held by the winner's Mandate Array: no win of yours)
   const The = S.players[S.winner] ? playerName(S.winner) : 'The rival'; // (its callsign; a person, in multiplayer: by name)
   // The narrator's last line (LORE.md): the region secured, or the command core lost.
   // (lost while the colony stands: on the Uplinks another colony speaks for the planet; else, settlement priority)
@@ -4759,12 +4760,13 @@ function showGameOver() {
   if (how === 'contact') gupSilence(); else sfx(won ? 'win' : 'lose');
   // (the heading, the word that flares in: overFlare; under it, how it was won or lost)
   const word = won ? (how === 'contact' ? 'Contact' : 'Victory') : 'Defeat';
-  const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', contact: 'The planet is yours', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
-    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'uplinks' ? 'A rival held the Uplinks'
+  const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
+    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'uplinks' ? 'A rival held the Uplinks'
       : S.players[ME].out ? 'Command Base lost' : 'The planet is lost';
   $('o-text').textContent = won
     ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. Ithaca I is made ready.`
       : how === 'contact' ? `Your Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. The planet is yours.`
+      : how === 'mandate' ? `Your Mandate Array${many ? 's hold every rival colony' : ` holds ${playerName(S.players.findIndex((P, k) => k !== ME))}`}: their command channels carry your authority. The planet is yours.`
       : how === 'domination' ? `You held most of the planet's land for ${DOM.hold / 60} minutes. The planet is yours.`
       : how === 'uplinks' ? (S.grave ? `You held the Arbiter for ${UPLINK.hold / 60} minutes. The planet is yours.` : `You led on the Uplinks for ${UPLINK.hold / 60} minutes. The planet is yours.`)
       : how === 'surrender' ? (many ? 'The last rival surrendered: the planet is yours.' : `${playerName(S.players.findIndex((P, k) => k !== ME))} surrendered. The planet is yours.`)
@@ -4772,6 +4774,7 @@ function showGameOver() {
       : how === 'nuke' ? (many ? 'Your nuclear missile destroyed the last rival Command Base. The planet is yours.' : `Your nuclear missile destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
         : many ? `${nColonies() > 3 ? 'All three' : 'Both'} rival Command Bases are yours: the last colony standing. The planet is yours.` : `Your warbots captured ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
     : how === 'contact' ? `${The} held its Great Uplink's transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`
+    : how === 'mandate' ? `${The} held every rival colony with its Mandate Array: your command channel carries its authority now. Regroup and try again.`
     : how === 'domination' ? `${The} held most of the planet's land for ${DOM.hold / 60} minutes. Regroup and try again.`
       : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${UPLINK.hold / 60} minutes. Regroup and try again.`)
       : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship, your Carrier's tender: without it the colony could not hold. Regroup and try again.`
@@ -6327,6 +6330,49 @@ function renderGupSection(b) {
   markSheetKeys();
   if ($('sh-gup-begin')) $('sh-gup-begin').onclick = () => act('gupBegin', [b.id], (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else sfx('order'); el.dataset.sig = ''; refreshSheet(); });
   if ($('sh-gup-stop')) $('sh-gup-stop').onclick = () => act('gupStop', [b.id], (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else sfx('click'); el.dataset.sig = ''; refreshSheet(); });
+}
+
+/**
+ * A Mandate Array's Command override section (MANDATE): the colonies it could take (a button each), its lock's clock,
+ * or the colony it holds and for how long; its power, its upkeep a minute and how long storage lasts it; Stand down.
+ */
+function renderMandateSection(b) {
+  const el = $('sh-mnd');
+  if (!el) return;
+  const why = mandateBlocked(b), gens = megaGens(b, MANDATE.reach).length, to = b.mnTo ?? -1, hold = b.mnHold ?? -1, T = b.mnT || 0;
+  const rate = mandateRate(b), left = mandateLeft(b), tg = to < 0 && hold < 0 ? S.players.filter((Q) => !isWild(Q.id) && !Q.absent && Q.id !== b.owner && !Q.out && foes(b.owner, Q.id)) : [];
+  const sig = JSON.stringify([to, hold, Math.floor(T), Math.floor(b.mnH || 0), b.mnJam || 0, b.mnPow || 0, gens, why, Math.floor(b.mnStarve || 0), Math.floor(b.mnSlip || 0), JSON.stringify(rate), Math.floor(Math.min(left, 9999) / 10), tg.map((Q) => Q.id + mandateWhyNot(b, Q.id))]);
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  const col = PLAYER_COLORS[b.owner] || '#ffffff', per = (r) => Object.keys(r).map((g) => `${+r[g].toFixed(2)} ${GOOD[g].name}`).join(' and ');
+  let h = '';
+  if (hold >= 0) {
+    const mul = Math.min(MANDATE.growMost, 1 + MANDATE.grow * Math.floor((b.mnH || 0) / MANDATE.growEvery));
+    h += `<div class="kv"><span>Holding</span><span><span class="dot" style="background:${PLAYER_COLORS[hold]}"></span> ${playerName(hold)} for ${fmtClock(b.mnH || 0)}</span></div>`;
+    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute${mul > 1 ? ` (×${mul.toFixed(2)}: it grows a quarter every ${MANDATE.growEvery / 60} minutes held)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
+    h += `<div class="kv"><span>In storage</span><span>${left === Infinity ? '—' : left < MANDATE.lowWarn ? `<b class="err">${fmtSecs(left)}</b> of upkeep left` : `about ${fmtSecs(left)} of upkeep`}</span></div>`;
+    if (b.mnStarve) h += `<div class="kv"><span>Signal</span><span><b class="err">Starved</b>: ${playerName(hold, true)} breaks free in ${fmtSecs(MANDATE.starve - b.mnStarve)}</span></div>`;
+    if (b.mnSlip) h += `<div class="kv"><span>Slipping</span><span><b class="err">${playerName(hold, true)}'s robots</b> at it: ${fmtSecs(MANDATE.slip - b.mnSlip)} to break free</span></div>`;
+    h += `<button class="btn" id="sh-mnd-stop">Let ${playerName(hold, true)} go</button>`;
+    h += `<p class="hint">${S.players[hold].ai ? `Its army is yours to command (and every warbot it builds); its computer runs its economy and base. ` : 'A person\'s colony keeps its robots: it is only forced onto your side, and its armed robots standing within ' + MANDATE.jam + ' tiles of the Array for ' + MANDATE.slip + ' seconds slip it. '}Destroyed, knocked out, packed up, or ${MANDATE.starve} seconds without power or upkeep, and ${playerName(hold, true)} breaks free and turns on you.</p>`;
+  } else if (to >= 0) {
+    const sp = mandateSpeed(to), st = b.mnJam ? `<b class="err">Jammed</b> by ${playerName(b.mnJam - 1, true)}: its lock runs back at half speed` : !b.mnPow ? `<b class="err">${gens < MANDATE.gens ? 'No power' : 'Out of upkeep'}</b>: its lock runs back at half speed` : sp < 1 ? `Locking, slowed to ${Math.round(sp * 100)}% by their Disruptor Towers` : 'Locking';
+    h += `<div class="kv"><span>Target</span><span><span class="dot" style="background:${PLAYER_COLORS[to]}"></span> ${playerName(to)}: taken in ${fmtClock((MANDATE.lock - T) / sp)}</span></div><div class="bar"><div style="width:${Math.round((T / MANDATE.lock) * 100)}%;background:${col}"></div></div>`;
+    h += `<div class="kv"><span>Signal</span><span>${st}</span></div>`;
+    h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute from storage${left < Infinity ? ` (about ${fmtSecs(left)} in store)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
+    h += `<button class="btn" id="sh-mnd-stop">Stand down (the lock is lost)</button>`;
+  } else {
+    h += `<div class="kv"><span>Power</span><span>${gens >= MANDATE.gens ? `${gens} Generators with Fuel` : `<b>None</b>: ${gens} of ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`}</span></div>`;
+    if (why) h += `<p class="hint">${why}</p>`;
+    else if (!tg.length) h += '<p class="hint">No rival colony to take.</p>';
+    else h += `<div class="actions" id="sh-mnd-to">${tg.map((Q) => { const w = mandateWhyNot(b, Q.id); return `<button class="btn${w ? '' : ' primary danger-glow'}" data-t="${Q.id}"${w ? ` disabled title="${w}"` : ''}><span class="dot" style="background:${PLAYER_COLORS[Q.id]}"></span> Take ${playerName(Q.id)}</button>`; }).join('')}</div>`;
+    h += `<p class="hint">The lock takes ${fmtClock(MANDATE.lock)} (their Disruptor Towers by their Command Base slow it) and costs ${per(MANDATE_COST.lock)} a minute; holding a colony costs ${per(MANDATE_COST.hold)} a minute, growing a quarter every ${MANDATE.growEvery / 60} minutes held. An enemy warbot within ${MANDATE.jam} tiles jams it. Every rival held for ${MANDATE.settle / 60} minutes and you win (${MANDATE.settleP / 60} with a person's colony among them).</p>`;
+  }
+  el.innerHTML = h;
+  markSheetKeys();
+  const done = (why2) => { if (why2) { sfx('error'); toast(why2, 'warn'); } else sfx('order'); el.dataset.sig = ''; refreshSheet(); };
+  if ($('sh-mnd-to')) for (const btn of $('sh-mnd-to').querySelectorAll('button')) btn.onclick = () => act('mandateAim', [b.id, +btn.dataset.t], done);
+  if ($('sh-mnd-stop')) $('sh-mnd-stop').onclick = () => act('mandateStop', [b.id], done);
 }
 
 /** Aim a Mass Driver: pick its far end on the map (a tap on a Catcher, or another Mass Driver to pair with, aims the Driver). */
@@ -9296,6 +9342,7 @@ function openBuildingSheet(b) {
     if ((def.mdriver || def.catcher) && b.built && mine) html += mdSection(b);
     if (def.lift && b.built && mine) html += '<div class="section-label">Orbital Lift</div><div id="sh-lift"></div>';
     if (def.gup && b.built) html += '<div class="section-label">Transmission</div><div id="sh-gup"></div>';
+    if (def.mandate && b.built) html += '<div class="section-label">Command override</div><div id="sh-mnd"></div>';
     if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
       <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an Army Group (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
@@ -10255,6 +10302,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-md')) renderMdSection(b);
   if ($('sh-lift')) renderLiftSection(b);
   if ($('sh-gup')) renderGupSection(b);
+  if ($('sh-mnd')) renderMandateSection(b);
   if ($('sh-mag')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     renderMagSection(b);
@@ -12269,9 +12317,44 @@ function updateWinCard() {
  * (and in Observer mode): "VERMILION transmitting · contact in 6:12", a bar filling, and JAMMED or NO POWER while it
  * stalls; a second line for a second colony transmitting at once. Tap it to look at the one furthest along.
  */
+/**
+ * The Mandate Arrays on the event card (MANDATE): each lock under way ("VERMILION locking onto COBALT · taken in 2:41",
+ * a bar, JAMMED or STALLED), and a Mandate win's countdown. null with none.
+ */
+function mandateCard() {
+  const locks = S.buildings.filter((b) => !b.dead && b.built && BDEFS[b.type].mandate && (b.mnTo ?? -1) >= 0).sort((a, c) => (c.mnT || 0) - (a.mnT || 0) || a.id - c.id).slice(0, 2);
+  const W = S.hjWin;
+  if (!locks.length && !W) return null;
+  const nm = (p) => (p === ME && !S.watch ? 'you' : esc(callsign(p)));
+  let html = '', label = '', x = 0, y = 0, col = '#c9b6ff';
+  for (const b of locks) {
+    const sp = mandateSpeed(b.mnTo), left = fmtClock((MANDATE.lock - (b.mnT || 0)) / sp), tag = b.mnJam ? '<span class="gup-tag">JAMMED</span>' : !b.mnPow ? '<span class="gup-tag">STALLED</span>' : '';
+    const c = PLAYER_COLORS[b.owner] || col;
+    html += `<div class="gup-row" style="--c:${c}"><span class="ev-dot" style="background:${c};color:${c}"></span><span><b>${b.owner === ME && !S.watch ? 'You are' : esc(callsign(b.owner))}</b> locking onto ${nm(b.mnTo)} · taken in</span><span class="ev-time">${left}</span>${tag}</div>` +
+      `<div class="gup-bar" style="--c:${c}"><i style="width:${Math.min(100, ((b.mnT || 0) / MANDATE.lock) * 100).toFixed(1)}%"></i></div>`;
+    if (!label) { const L = getE(S.players[b.mnTo].lander) || b; label = `${callsign(b.owner)} locking onto ${callsign(b.mnTo)}'s command channel: taken in ${left}`; x = L.x; y = L.y; col = c; }
+  }
+  if (W) {
+    const c = PLAYER_COLORS[W.p] || col, left = fmtClock((W.n || MANDATE.settle) - W.t);
+    html += `<div class="gup-row" style="--c:${c}"><span class="ev-dot" style="background:${c};color:${c}"></span><span><b>${W.p === ME && !S.watch ? 'You hold' : `${esc(callsign(W.p))} holds`}</b> every rival · wins in</span><span class="ev-time">${left}</span></div>`;
+    if (!label) { const L = getE(S.players[W.p].lander); label = `${callsign(W.p)} holds every rival colony: wins in ${left}`; x = L ? L.x : 0; y = L ? L.y : 0; col = c; }
+  }
+  return { html, label, x, y, col };
+}
+
 function updateGupCard() {
   const el = $('gup-card'), live = S.winner < 0 && typeof gupLive === 'function' ? gupLive() : [];
-  if (!live.length) { el.hidden = true; el.dataset.key = ''; return; }
+  // (the Mandate Arrays locking on, and a Mandate win's countdown, share the card: mandateCard)
+  const md = S.winner < 0 && typeof MANDATE !== 'undefined' ? mandateCard() : null;
+  if (!live.length && !md) { el.hidden = true; el.dataset.key = ''; return; }
+  if (!live.length) {
+    el.style.setProperty('--c', md.col);
+    if (el.dataset.html !== md.html) { el.dataset.html = md.html; el.innerHTML = md.html; }
+    el.setAttribute('aria-label', md.label);
+    el.onclick = () => centerOn(md.x, md.y);
+    el.hidden = false;
+    return;
+  }
   const g = live[0], col = PLAYER_COLORS[g.owner] || '#7fc8ff';
   el.style.setProperty('--c', col);
   const who = (b) => (b.owner === ME && !S.watch ? 'You are' : `${esc(callsign(b.owner))}${S.players[b.owner] && S.players[b.owner].name ? ` (${esc(S.players[b.owner].name)})` : ''}`);
@@ -12280,7 +12363,8 @@ function updateGupCard() {
     return `<div class="gup-row" style="--c:${PLAYER_COLORS[b.owner]}"><span class="ev-dot" style="background:${PLAYER_COLORS[b.owner]};color:${PLAYER_COLORS[b.owner]}"></span><span><b>${who(b)}</b> transmitting · contact in</span><span class="ev-time">${left}</span>${tag}</div>` +
       `<div class="gup-bar" style="--c:${PLAYER_COLORS[b.owner]}"><i style="width:${Math.min(100, ((b.gT || 0) / GUP.hold) * 100).toFixed(1)}%"></i></div>`;
   }).join('');
-  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  const html2 = html + (md ? md.html : '');
+  if (el.dataset.html !== html2) { el.dataset.html = html2; el.innerHTML = html2; }
   el.setAttribute('aria-label', `${callsign(g.owner)} transmitting from its Great Uplink: contact in ${fmtClock(GUP.hold - (g.gT || 0))}${g.gJam ? ', jammed' : !g.gPow ? ', no power' : ''}`);
   el.onclick = () => { const c = bCentre(g); centerOn(c.x, c.y); };
   el.hidden = false;

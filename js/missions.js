@@ -2939,6 +2939,7 @@ const MISSIONS = [
       '<b>Arrival City</b>, built for colonists who never came: your work within 8 tiles of it goes 20% faster.',
       'The <b>Orbital Lift</b> calls robots or goods down from your Carrier, and sends your surplus up to restock it.',
       'The <b>Great Uplink</b> transmits home on 3 Generators. In free play, 8 minutes held wins; enemy warbots near it jam it.',
+      'The <b>Mandate Array</b> forges a rival\'s command authority: held, its army is yours while you pay the upkeep.',
       'Their supply depots stand in a row. In free play, Custom Game switches Megastructures and the Great Uplink win.',
     ],
     mode: 'versus', seed: 6607, size: 1, rough: 0, rich: 3, biome: 'savanna', shape: 0, style: 'tycoon', mega: true, upWin: true,
@@ -2948,6 +2949,7 @@ const MISSIONS = [
       const L = getE(S.players[0].lander), E = getE(S.players[1].lander), P = S.players[0];
       L.stock.cement += 300; L.stock.alloy += 160; L.stock.chip += 85; L.stock.crystal += 75; L.stock.fuel += 44; L.stock.fiber = (L.stock.fiber || 0) + 30; // (with Arrival City's, and the Orbital Lift's and a load of Cement to send up)
       L.stock.cement += 60; L.stock.alloy += 48; L.stock.chip += 30; L.stock.crystal += 24; L.stock.fuel += 12; // (the Great Uplink's, and its three Generators')
+      L.stock.cement += 66; L.stock.alloy += 54; L.stock.chip += 50; L.stock.crystal += 50; // (the Mandate Array's, its two Generators' and a lock's upkeep)
       enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the Generators' Fuel)
       // Their depots, strung out in a row from their base toward ours: one line of fire from by our base takes most of them.
       const dx = L.x - E.x, dy = L.y - E.y, d = Math.hypot(dx, dy) || 1;
@@ -2994,6 +2996,13 @@ const MISSIONS = [
         count: (P) => P.stats.gupTx || 0,
         hint: 'Tap the Great Uplink → <b>Begin transmission</b> (<kbd>T</kbd>). It needs 3 Generators with Fuel.',
         ui: '#sh-gup-begin' },
+      { kind: 'built', type: 'mandate', n: 1,
+        hint: '<b>Mega</b> (<kbd>B</kbd> <kbd>5</kbd>) → <b>Mandate Array</b> (<kbd>M</kbd>), with 2 <b>Generators</b> within 4 tiles of it.',
+        ui: "#btn-build, #build-tabs [data-g='mega'], .bcard[data-t='mandate'], .bcard[data-t='generator']" },
+      { kind: 'mdLock', n: 1, text: 'Lock the Mandate Array onto the rival\'s command channel', at: 'mandate',
+        count: (P) => P.stats.mdLock || 0,
+        hint: 'Tap the Mandate Array → <b>Take</b> the rival. It burns Crystal and Chips; an enemy warbot by it jams it.',
+        ui: '#sh-mnd-to button' },
       { kind: 'built', type: 'lance', n: 1,
         hint: '<b>Mega</b> (<kbd>B</kbd> <kbd>5</kbd>) → <b>Lance of Corvane</b> (<kbd>L</kbd>), with 2 <b>Generators</b> within 4 tiles of its pit.',
         ui: "#btn-build, #build-tabs [data-g='mega'], .bcard[data-t='lance'], .bcard[data-t='generator']" },

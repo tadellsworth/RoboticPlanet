@@ -12,6 +12,9 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
+**The Mandate Array**
+- The owner's pick of its look (A to D); its rival use benched with the Warlord set and a 3-player FFA (*The Mandate Array*).
+
 **Rival AI**
 - Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
 - Focus fire and the Mortar Pit blind-zone rush on more seeds; the bombers' targets in the bench JSON (*The rival fights smarter*).
@@ -123,6 +126,33 @@ One line each; the section named holds the detail.
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
+
+## The Mandate Array (built Dec 17 2026; the look and the rival's use still to settle)
+
+The owner's idea (Dec 16-17 2026): a giant array that, over a few minutes, overrides a rival colony's command channel and
+makes it your ally that you command. His calls: the colony stays yours **while the Array stands and is paid for**, and
+breaks free and turns on you when it's destroyed, knocked out or runs out of upkeep; a **continuous cost** both while it
+locks and while it holds, growing the longer it holds; you command the held colony's army while its computer runs its
+economy; rivals build and use it on hard levels, late. Built as README "The Mandate Array" says. Settled here:
+- **Upkeep.** Crystal and Chips from storage (3 + 1 a minute locking, 4 + 2 holding, a quarter more every 5 minutes held,
+  up to triple at 40 minutes) on top of 2 Generators burning a Fuel every 30 s each: about 12 Crystal and 6 Chips a minute
+  after 40 minutes, a real drain for a strong economy. Warned at 2 minutes of upkeep left; 30 s without it breaks the hold.
+- **Victory.** Every rival still in held by you (or your team) for 2 minutes wins (`'mandate'`); 5 minutes when a
+  person's colony is among them, so they have time to march to the Array and slip it.
+- **A person as the target (the multiplayer rule).** Taking a person's robots away is no fun and no fair fight, so a
+  person's colony is only **forced onto the holder's side**: no fighting either way while the hold lasts, but they keep
+  every robot and building and their own orders. They break free by standing armed robots within 3 tiles of the Array for
+  30 seconds in all (it runs back at half speed while none are there), or as anyone can: destroying it from a third side,
+  starving it. Since a held person counts toward the Mandate win, the Array is a real answer to a person who turtles:
+  held, they must come out to the Array (allied, nothing there fires on them) within 5 minutes.
+- **Counterplay.** Jam it (an armed warbot within 3 tiles), destroy or knock it out, starve it, and Disruptor Towers by
+  the Command Base (15% slower each, 45% at most). A freed colony can't be taken again for 5 minutes.
+- **Open:** the look (four concepts rendered; A stands in); the rival's use (`MANDATE.ai`, off until benched: the
+  36-game Warlord set, score = wins + ½ draws, kept only if it doesn't add draws without wins; a quick 3-player FFA). For
+  the bench the turtler must count as a person and slip a hold as a person would (march to the Array), or the rival's
+  win is free. Ideas not built: the held
+  colony's buildings answering to the holder too (repair, research), a cheaper short "jam" mode that only freezes a
+  colony's army, and the Array's channel cut by a Lance shot through the beam.
 
 ## The rules for the rival and its bench
 
