@@ -201,6 +201,11 @@ const ART_MANIFEST = {
   // Burning oil's ruins (renderer/b/oilruin.js; tools/render_oilruin.sh, tools/install_oilruin.py): an Oil Pump, a Refinery
   // or a Fuel Tank destroyed by force, wrecked and charred, team-neutral, framed like the building (js/warfx.js WARFX.oil).
   'oilwell-ruin': B3D('buildings/oilwell-ruin.webp'), 'refinery-ruin': B3D('buildings/refinery-ruin.webp'), 'fueltank-ruin': B3D('buildings/fueltank-ruin.webp'),
+  // Building ruins (renderer/b/ruin.js; tools/render_ruins.sh, tools/install_ruins.py): what a building destroyed by
+  // force leaves (js/ruins.js), team-neutral, by family, and the Command Base's, the Keep's and the Bot Foundry's own.
+  // Framed like the buildings (B3D), drawn at the size of the building they were; the megastructure's framed for a 3 x 3 square.
+  ...Object.fromEntries(['industry', 'plant', 'fort', 'tower', 'depot', 'lander', 'keep', 'foundry'].map((k) => [`ruin-${k}`, B3D(`buildings/ruins/ruin-${k}.webp`)])),
+  'ruin-mega': { src: 'buildings/ruins/ruin-mega.webp', scale: 4.1911, anchor: [0.5, 0.6] },
   // Container yards (renderer/b/yard.js; tools/render_yard.sh, tools/install_yard.py; ART_GUIDE Batch 48): overlays drawn
   // over a Depot, Rail Station or Command Base with a yard, in the buildings' frame, each cropped round what it shows (so its
   // own scale and anchor); team-neutral. The crane's trolley and spreader are moved, and the boxes (white) stacked and

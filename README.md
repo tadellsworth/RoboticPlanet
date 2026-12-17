@@ -7067,7 +7067,28 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   tank's shell in code), the flame rising from its wellhead or burst tank (`WARFX.oil[...].at`), embers in it for a
   minute after. At dusk and night two light pools, flickering (`drawWfxOilLight`). Sound: `oilRoar` in
   `js/audio.js`, one voice on the Effects bus for all of them (the loudest on screen, panned to it, a little louder with
-  more, at most 1.3×). A building put up on the spot puts it out in 3 s; nothing stops a rebuild.
+  more, at most 1.3×). A building put up on the spot puts it out in 3 s; nothing stops a rebuild. Its ruin then stays
+  (see Ruins below: the burning-oil art is drawn as the building's ruin for good, not only while it smoulders).
+- **Ruins** (`BRUIN` in `js/defs.js`, `bruinAdd` in `js/sim.js`, drawn by `js/ruins.js`; the owner's wish, Dec 17 2026:
+  "blow up an enemy's base and it leaves tons of visible ruins"). A building destroyed by force (`destroyBuilding` with
+  `burn`, not quiet: not taken down, moved, captured, swallowed by a chasm or a flood) leaves its ruin where it stood,
+  in the game's own list `S.bruin` ({ id (the building's), ty, x, y (a megastructure's top-left), t, o, sp (the War scars
+  rubble pile it came with, 0 for none), ax (a Mass Driver's way) }; at most `BRUIN.max` 600, the oldest going). None
+  for the kinds in `BRUIN.none` (a Reactor leaves its own: `RAD`; Walls, Gates, Viaducts, Ropeways, ramps, pylons, a
+  Sluice, the Sap works, a Crawler, Arrival City) or the Murmur's. Looks only to the rules: it blocks nothing. It goes
+  (`bruinTidy`, every 30 ticks) when anything is built or laid on its footprint (a site, a road, track), its ground turns
+  to water, a chasm or lava, or its rubble pile is salvaged down (`s.n < 1`: the Alloy was the rubble, as before);
+  on War scars Off after `BRUIN.off` (1500 s). Saved with the game and hashed (id, tile, time, pile). Drawn
+  (`js/ruins.js`, display state in `R.ruinfx` only): among the buildings and robots by its foot (`ruinItems`, `drawRuin`),
+  from its art (ART_GUIDE Batch 56: `ruin-industry`, `ruin-plant`, `ruin-fort`, `ruin-tower`, `ruin-depot`, `ruin-mega`
+  and the Command Base's, Keep's and Bot Foundry's own; the oil buildings' are their burning-oil ruins, which then stay
+  for good), sized as the building was drawn (`ruinPlace`: its art's scale; a megastructure's to its square), fading in
+  as the building sinks and, on Off, out over its last 90 s; under it (`drawRuinGround`, one stamp) soot and rubble
+  thrown out round it, from four cached sprites a time of day; thin smoke off its broken tops for `RUINFX.smoke` (300 s,
+  at most `RUINFX.smokeMost` ruins smoking in view: 12/36/48/64 by Graphics step) and embers after dark for
+  `RUINFX.embers` (900 s). Zoomed far out, the ruin alone. `tools/ruins-test.js` checks the rules headless (made, saved,
+  loaded in step, a bad save refused, cleared); `tools/ruins-e2e.js` checks it in the browser (a base
+  destroyed, save and load, building over, salvage, Off) and times a field of 320 ruins in view.
 - **Saves and lockstep.** `crater` and `ash` are saved sparse (`SPARSE_LAYERS`: tile and value pairs), the lists as they
   are; `checkSave` checks them all; `hashState` takes the blast count (`S.scarN`), every pile and the count of bones.
   `scarLevel()` is 0 for Off (no layers: `S.crater` and `S.ash` are null).
@@ -7109,6 +7130,7 @@ js/wildlife.js            the wildlife: animals on the map by biome and time of 
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)
 js/warfx.js               the war on the land: smoke columns, creeping fires, ash and embers, shockwaves, the scars healing (looks only)
+js/ruins.js               buildings' ruins (S.bruin): their art among the buildings, the soot and rubble round them, smoke and embers (looks only)
 js/input.js               touch and mouse controls
 js/ui.js                  HUD, build menu, info panels, objectives
 js/audio.js               synthesized sound effects
