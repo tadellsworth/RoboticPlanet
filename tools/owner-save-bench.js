@@ -9,7 +9,7 @@
 // on the owner's land, the owner's guns within 11 tiles, and who shot it last: the building on the shot's source
 // tile, else the nearest robot to it), and the owner's buildings lost.
 // node tools/owner-save-bench.js SAVE MINUTES [idle|ai]
-//   e.g. node tools/owner-save-bench.js tools/bench-saves/ffa4-large-warlord-dec17-min43.json.gz 15
+//   e.g. node tools/owner-save-bench.js tools/bench-saves/ffa4-immense-warlord-dec17-min43.json.gz 15
 const { readFileSync } = require('node:fs');
 const { gunzipSync } = require('node:zlib');
 const path = require('node:path');
