@@ -4415,6 +4415,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   routes ignore it; it's `passTile` for its owner); enemy robots can't walk through.
 - **Wall to Gate:** a built Wall's panel has **Convert to Gate** (`wallToGate`): it becomes a Gate where it stands, for
   the difference in cost (1 Cement and 2 Alloy, `gateUpgradeCost`, paid from storage), keeping its share of armor.
+  Short of the goods (or with older plans still waiting for them), the order waits instead (`orderGate`): the Wall joins
+  the plans queue (`S.planQ` kind `'g'`, hashed) and `settlePlans` converts it once storage has the goods, oldest plans
+  first, paying once. Its panel says **Waiting for goods** with **Cancel Gate** (nothing paid), the map marks it (a
+  dashed amber frame and a gate badge, `drawGateWait`), and the Paths panel counts it among the plans waiting. A Wall
+  destroyed, captured or dismantled while waiting drops out of the queue. One message when it converts.
 - **Through traffic:** an Outpost or Gate a road runs through counts as the best road leading into it, never worn
   (`throughPave`), for speed and route planning, so it never slows the traffic going through: asphalt on either side
   makes it asphalt (Freight Trucks and Road Trains keep their speed).

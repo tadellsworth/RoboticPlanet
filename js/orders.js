@@ -130,7 +130,8 @@ const ORDERS = {
   pause(p, id, on) { const b = ownB(p, id); if (b) setPaused(b, !!on); },
   cancelMove(p, id) { const b = ownB(p, id); if (b && b.moving) cancelMove(b); },
   pack(p, id) { const b = ownB(p, id); if (!b || !BDEFS[b.type].mobile) return 0; const u = packCrawler(b); return u ? u.id : 0; },
-  gate(p, id) { const b = ownB(p, id); return b ? wallToGate(p, b) : 'That Wall is gone.'; },
+  /** Convert Wall `id` to a Gate (orderGate): '' done, 'wait' waiting for its goods, 'off' (with `off`) called off, or why not. */
+  gate(p, id, off) { const b = ownB(p, id); return b ? orderGate(p, b, !!off) : 'That Wall is gone.'; },
   /** Aim Mass Driver `id` at Catcher `to`, or pair it with Mass Driver `to` (0: stand down; a pair breaks both ways). '' or why not. */
   mdAim(p, id, to) { const b = ownB(p, id); if (!b || !BDEFS[b.type].mdriver) return 'That Mass Driver is gone.'; const c = to ? ownB(p, to) : null; if (to && !c) return 'Tap one of your Catchers, or another of your Mass Drivers.'; return setMdAim(p, b, c); },
   /** Mass Driver `id` throws a Catcher kit to tile (i, j), paid from storage now (i < 0: the kit not yet thrown is called off). '' or why not. */
