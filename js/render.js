@@ -11692,12 +11692,14 @@ function drawAgPlans(ctx, ox, oy, z) {
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
 const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid' };
 function cmdViewOn() {
-  return typeof UI !== 'undefined' && !!UI.inGame && !R.clean && !UI.watch && !!S && !!S.agroups && S.agroups.length > 0 && (!!UI.cmdView || R.cam.z <= CMDV.z) && agList(ME).length > 0;
+  if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
+  return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()); // (or your fronts: js/fronts.js)
 }
 function drawCommandView(ctx, ox, oy, z) {
   if (typeof UI === 'undefined') return;
   UI.cmdIcons = [];
   if (!cmdViewOn()) return;
+  if (typeof drawFrontsCmd === 'function') drawFrontsCmd(ctx, ox, oy, z); // (your fronts' areas and names, under the banners: js/fronts.js)
   const gs = agList(ME), at = new Map();
   for (const g of gs) at.set(g.id, { x: 0, y: 0, k: 0, n: 0, hp: 0, max: 0 });
   for (const u of S.bots) {
@@ -12996,6 +12998,7 @@ function renderMinimap() {
     if (b.built) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, w, Math.max(0.6, h * 0.3)); }
     if (b.type === 'lander') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
   }
+  if (typeof drawFrontsMinimap === 'function') drawFrontsMinimap(ctx, sx, sy); // (your fronts' areas: js/fronts.js)
   if (typeof drawRadMinimap === 'function') drawRadMinimap(ctx, sx, sy); // (radiation zones and breached Reactors: js/radfx.js)
   // Trade routes: each Terminal's lane (the way its convoys drive), dashed in its owner's colour (a rival's fainter:
   // a raider's map), and the convoys on them, gold dots (flashing red when one was hit just now).

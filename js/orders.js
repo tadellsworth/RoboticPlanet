@@ -507,6 +507,8 @@ const ORDERS = {
       return result;
     };
     let s = spec || {};
+    // (A front's army, picked by F or its card (js/fronts.js), sent: the Standing Orders mission counts it.)
+    if (s.front && units.some((u) => isArmy(u)) && S.players[p] && S.players[p].stats) S.players[p].stats.frontSent = (S.players[p].stats.frontSent || 0) + 1;
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
     if (S.space || spaceMap()) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
     // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
