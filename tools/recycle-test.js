@@ -129,15 +129,8 @@ vm.runInNewContext(source + `
     assert.equal(foundry.res.alloy || 0, 0);
     assert.equal(farther.inc.alloy || 0, 0);
     finish(hauler);
-    const gun = addBot(0, 'rocket', x + 2, y);
-    const carrier = addBot(0, 'hauler', x + 1, y);
-    farther.res.ammo = 1;
-    carrier.task = { type: 'arty', gun: gun.id, src: farther.id, phase: 'toSrc', n: 1 };
-    assert.equal(applyOrder(0, 'recycle', [[gun.id]]), 1);
-    assert.equal(carrier.task, null);
-    assert.equal(farther.res.ammo || 0, 0);
   }
-  console.log('PASS staff, resource claims and both kinds of Hauler reservations are released');
+  console.log('PASS staff, resource claims and Hauler reservations are released');
 
   assert.deepEqual(playerOrder('worker', 1, 0, 60), worker);
   assert.deepEqual(playerOrder('truck', 1, 1, 120), truck);

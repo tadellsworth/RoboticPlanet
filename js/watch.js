@@ -450,7 +450,7 @@ function rivalPlans(P, army) {
   if (P.homeCall > S.time) out.push({ kind: 'home', s: 72 });
   let shots = 0, bombs = 0, foe = -1;
   for (const m of S.missiles) {
-    if (m.owner !== p || m.nuke || m.shell || m.rocket) continue;
+    if (m.owner !== p || m.nuke || m.shell) continue;
     if (m.bomb) bombs++; else shots++;
     foe = watchOwner(m.x1, m.y1);
   }

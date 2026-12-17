@@ -38,7 +38,7 @@ const PAVE = [null,
  */
 const EXPRESS = { truck: 4.5, train: 5.5, minLen: 8 };
 /** The speed factor bot kind `bt` (a BOTS entry) gets along an Express lane, or 0 if it may not drive along one. */
-function laneSpeed(bt) { return bt.train ? EXPRESS.train : bt.truck ? EXPRESS.truck : bt.army || bt.siege || bt.wild || bt.crew === 'paver' ? PAVE[2].speed : 0; }
+function laneSpeed(bt) { return bt.train ? EXPRESS.train : bt.truck ? EXPRESS.truck : bt.army || bt.wild || bt.crew === 'paver' ? PAVE[2].speed : 0; }
 /**
  * Biomes: the look of the planet, chosen on the new-game screen. Purely cosmetic: ground, water,
  * rock and decorative plants (`plants` is the share of open tiles with one). Plants never block
@@ -256,8 +256,6 @@ const BOTS = {
     desc: 'A heavy road truck that carries eight goods at once on the long runs: between your Command Base and Depots, and to anything far away. Slower than a Hauler on concrete, fastest of all on asphalt.' },
   tanker:  { name: 'Tanker', plural: 'Tankers', speed: WORKER_SPEED * 1.35, hp: 8, haul: true, truck: true, tanker: true, carry: 10, roadOnly: true, parts: 2, accel: 1.4, brake: 3.2,
     desc: 'A tank truck, the only vehicle that carries Crude and Fuel: ten at a time, wherever they need to go (Haulers carry them only when no Tanker can get there, one at a time). Fastest on asphalt. Destroyed with a load on board, it explodes, hurting everything round it, and can set off other Tankers nearby.' },
-  rocket:  { name: 'Howitzer', plural: 'Howitzers', speed: WARBOT_SPEED * 0.9, hp: 16, war: true, siege: true, parts: 3, accel: 0.9, brake: 2.2,
-    desc: 'Mobile artillery for breaking defences. Send it at an enemy building (or let it pick one in reach while it waits): it drives to within 13 tiles, digs in (about 7 seconds), then fires one heavy shell every 5 seconds, over and over until the target is rubble or its 12 shells are spent. Each shell does 4 damage, double (8) to defences (turrets, bunkers, mortars, flak, Minigun Nests, walls, gates, outposts) but little to robots. Dug in it can\'t move: it takes 4 seconds to pack up. On your own ground near a road, haulers bring it Ammo where it stands; otherwise it packs up, reloads 3 Ammo at a garrison or storage and comes back. Nothing closer than 4 tiles.' },
   warbot:  { name: 'Warbot', plural: 'Warbots', speed: WARBOT_SPEED, hp: 12, war: true, army: true,
     desc: 'Fights enemy bots and captures enemy buildings. Shoots Ammo; with none it does no damage.' },
   // The army's two specialists (see BULWARK and TORCH): they garrison, rally, attack, reload and get repaired like warbots.
@@ -267,7 +265,7 @@ const BOTS = {
     desc: 'A flamethrower robot. A short cone of fire burns every enemy robot in it and eats through buildings, defences and Walls fastest of all. It burns Fuel: a full tank lasts about 12 seconds of fire, refilled from Fuel kept at your Command Base, a Depot or a Fuel Station. Destroyed with fuel aboard, it explodes.' },
   // The three answers to a Bulwark blob (see SKIRM, ARC and RAIL): they garrison, rally, attack, reload and get repaired like warbots.
   skirmisher: { name: 'Skirmisher', plural: 'Skirmishers', speed: WARBOT_SPEED * 1.55, hp: 9, war: true, army: true, flank: true, parts: 1, range: 1.3,
-    desc: 'A fast, light raider on four big tyres. It runs round a Bulwark\'s shield and shoots it in the side or the back (double damage), and hunts Railgunners, Arc Casters and Howitzers (half again) and Workers before warbots. Every few seconds it dashes. It shoots Ammo like a warbot but has little armour: massed warbots and Minigun Nests cut it down.' },
+    desc: 'A fast, light raider on four big tyres. It runs round a Bulwark\'s shield and shoots it in the side or the back (double damage), and hunts Railgunners and Arc Casters (half again) and Workers before warbots. Every few seconds it dashes. It shoots Ammo like a warbot but has little armour: massed warbots and Minigun Nests cut it down.' },
   arccaster: { name: 'Arc Caster', plural: 'Arc Casters', speed: WARBOT_SPEED * 0.85, hp: 12, war: true, army: true, arc: true, parts: 2, range: 2.0,
     desc: 'Throws chain lightning: each bolt hits one enemy robot and jumps on to up to three more close by, weaker each jump, so it punishes robots packed together. Lightning eats a Bulwark\'s shield three times as fast as gunfire. Its capacitors hold 10 bolts and recharge with Crystal (5 bolts each) at your Command Base or a Depot. Short reach and thin armour: Skirmishers that get in close tear it apart.' },
   railgunner: { name: 'Railgunner', plural: 'Railgunners', speed: WARBOT_SPEED * 0.7, hp: 16, war: true, army: true, railgun: true, parts: 3, range: 5, mag: 4, ammoShots: 2,
@@ -287,15 +285,9 @@ const BOTS = {
   // The behemoth (HARROW; harrowTick in js/sim.js): the biggest of the Murmur, late and rare (the Hollow's mound, the
   // campaigns, now and then a long game on Active). Not a nest's: it walks at a colony and only a real army stops it.
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
-    desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Howitzers, Mortars, Rockets, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
+    desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Mortars, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket'];
-/**
- * Unit types switched off for now, for everyone: no Bot Foundry (yours or a rival's) makes them, the menus leave them
- * out, and any in a saved game are taken out when it loads (see botBanned, dropOffBots). Take a type out of this set
- * to bring it back: all its code is still there.
- */
-const BOTS_OFF = new Set(['rocket']); // the Howitzer (BOTS.rocket)
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -472,7 +464,7 @@ const RAIL_MIN_LOAD = 10;
  * unless one stands there stuck for stuck seconds.
  * Collisions (railHit): what a train takes for each robot or vehicle it hits on the track (a share of its 30 health;
  * armour takes 60% of it, TRAIN_ARMOR), by size: hit.light a Worker, Hauler or the like, hit.bot a warbot, hit.heavy a
- * Bulwark, Torch or siege gun, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
+ * Bulwark or Torch, hit.truck a Freight Truck or Tanker, hit.big a Road Train or Crawler (and it stops for
  * stop seconds).
  */
 const RAIL_SIG = { tail: 3, look: 4, zone: 10, yield: 2, room: 4, giveUp: 45, release: 60, keepRight: 0.6, busy: 3, walk: 2, warn: 18, reach: 1.2, clear: 0.6, lamp: 2.5, stuck: 4,
@@ -801,7 +793,7 @@ const EW = {
     teeth: { k: 3, cost: { cement: 1, alloy: 1 }, time: 14, hp: 90 },
   },
   slow: { bank: 0.4, trench: 0.6, teeth: 0.85 }, cover: { bank: 0.6, trench: 0.5 }, coverR: 1.6, path: { bank: 4, trench: 1.5, teeth: 0.5 },
-  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'rocket', 'bulwark', 'grader', 'tunneler', 'brute'],
+  heavy: ['truck', 'tanker', 'roadtrain', 'crawler', 'carrier', 'bulwark', 'grader', 'tunneler', 'brute'],
   worn: 0.6, blast: 14, breach: 2, light: 0.25, fix: 0.5, fixTime: 10,
 };
 /*
@@ -1086,7 +1078,7 @@ const DERELICT = { jam: 3, solar: { reach: 6 }, hulk: { haul: { alloy: 18, chip:
  * Murmur's tunnels lean toward big heaps of it (they drain the charge left in wreckage).
  *  light    a light scorch (S.ash 1..light): grass grows back over it one step every `step` s (about ten minutes)
  *  good     S.ash: burned to ash for good (Full: the heart of a blast, napalm); glass: a nuclear blast's black glass
- *  big      a blast this big or bigger leaves a big crater (a bomb, a Missile, a Howitzer's shell, a fuel blast, a crash)
+ *  big      a blast this big or bigger leaves a big crater (a bomb, a Missile, a fuel blast, a crash)
  *  scrapMax piles of scrap kept at once (past it the oldest small pile joins its nearest neighbour); pileMax: Alloy in one
  *  fauna    the chance that an untouched open tile in a blast's reach had an animal on it (it dies: bones); bonesMax kept
  */
@@ -1366,8 +1358,7 @@ const TOWN_SENTRY_LINE = 'Accord Civil Security. Position held. Day {day}.';
  * its free Workers mend it while nothing has hit it for a while. At 0 it breaks: its middle goes, the flood runs down
  * the valley below, and the lake drains to a muddy bed with a stream through it.
  *   hp            the dam's strength
- *   reach, hit    an armed army robot within `reach` tiles of the dam's face takes `hit` a second off it; a Howitzer
- *                 (siege) within `siegeReach`, `siege` a second
+ *   reach, hit    an armed army robot within `reach` tiles of the dam's face takes `hit` a second off it
  *   mend, crew, calm   a Worker mends `mend` a second; at most `crew` of a colony's on one dam; none while it was hit in
  *                 the last `calm` seconds, nor with enemy robots about
  *   rim, room, shelf   the dam's distance from the middle, a share of the way to the Command Base, but at least `room`
@@ -1387,11 +1378,11 @@ const TOWN_SENTRY_LINE = 'Accord Civil Security. Position held. Day {day}.';
  *   missile, blast   a Missile landing on a foe's dam or within blast.on tiles of its face takes `missile` off it (two
  *                 fifths), blast.edge of that out to the Missile's splash; a nuclear blast within its radius bursts it
  *                 outright; a bomb within its splash takes `bomb` (the owner's call, Nov 23 2026: Missiles hurt dams;
- *                 bombs a little; Mortar and Howitzer shells don't, a Howitzer wrecks one only ordered, as above). A
+ *                 bombs a little; Mortar shells don't). A
  *                 colony's own blasts and its allies' never hurt the dam over its valley
  */
 const DAM = {
-  hp: 400, reach: 3, hit: 1, siegeReach: 6, siege: 3,
+  hp: 400, reach: 3, hit: 1,
   mend: 2.5, crew: 3, calm: 6,
   rim: 0.55, room: 9, shelf: 0.3, gap: 2.5, breach: 1,
   spread: 0.8, keep: 4.5, chan: 0.6,
@@ -1835,7 +1826,7 @@ const RAD = { reactor: { r: 4, life: 300 }, nuke: { r: 7, life: 330 }, hurt: 0.0
  * (no line of fire under the cavern roof); allowed on Argos.
  *
  * The Shield Dome (BDEFS.dome): a 2 x 2 emitter raising a dome `radius` tiles round its middle that stops what falls on
- * it from outside (domeCatch): Missiles, nuclear missiles, bombs and napalm, Ringfall, Howitzer and Mortar shells fired
+ * it from outside (domeCatch): Missiles, nuclear missiles, bombs and napalm, Ringfall, Mortar shells fired
  * from outside, rival Mass Driver canisters, rock from the Hollow's tremors, and a Lance shot. Robots walk in and guns
  * fire through. It has `max` strength; each hit costs `cost` of it (a Lance shot all of it; a nuclear missile blows the emitter apart, everything under it saved); left
  * unhit for `quiet` s it recharges `regen` a second; at 0 it drops for `down` s and comes back at `back`. While up it
@@ -1867,7 +1858,7 @@ const CITY = { at: 720, reach: 8, boost: 0.2, land: 6, fuel: 60, dark: 0.5 };
  * charging starts again; its stage (a Deep Core's depth, an Engine's stage) is kept. A colony that orders an enemy one
  * wrecked (Demolish it on its panel, ORDERS.megaWreck: b.mWreck, a bit per colony) shoots it on past 0: `wreck` of its
  * armor more and it is destroyed, `salvage` of its build cost spilling out in crates with what was inside. Missiles,
- * nukes, bombs, napalm, Howitzer shells and the Lance's shot destroy one as before (Arrival City: never destroyed).
+ * nukes, bombs, napalm and the Lance's shot destroy one as before (Arrival City: never destroyed).
  */
 const MEGA = { cap: 40, reach: 3, decay: 1, armor: 0.25, fee: 0.25, online: 0.5, wreck: 0.5, salvage: 0.25 };
 /*
@@ -2078,7 +2069,7 @@ const GREEN = { every: 30, goal: 0.6 };
 const STORM = { r: 5, slow: 0.6, build: 0.6, range: 0.75, cd: 60, drought: 180, boltEvery: 60, boltDmg: 0.15, boltFloor: 0.3 };
 const LANCE = { charge: 90, reload: 240, reactorCharge: 45, reactorReload: 180, gens: 2, reach: 4, genFuel: 30, uranium: 2, slow: 1 / 3, width: 2, edge: 1, edgeDmg: 0.5, warn: 20, beam: 2.5, glow: 45, cutsMax: 24, fade: 360 }; // (fade: how long the scorched cut takes to fade from the map once it has cooled, s: looks only)
 const DOME = { radius: 9, max: 100, quiet: 10, regen: 1, down: 60, back: 40, crystal: 20, cap: 6, reach: 4, warm: 30,
-  cost: { missile: 25, nuke: 100, bomb: 10, napalm: 10, shell: 3, rocket: 3, canister: 3, meteor: 25, rock: 10, lance: 100 } };
+  cost: { missile: 25, nuke: 100, bomb: 10, napalm: 10, shell: 3, canister: 3, meteor: 25, rock: 10, lance: 100 } };
 
 // You (blue, COBALT), the rival (red), and in a free-for-all the green and purple rivals. Purple stands apart
 // from the other three and from every biome's ground (gold would vanish on desert, savanna and lava).
@@ -2104,7 +2095,7 @@ const BOOST = {
  * The unit types the hidden menu can stop every rival making for the rest of a game (S.ban): their Bot
  * Foundry, shipyard and hangar skip them, and the computer stops planning round them. Ones they have carry on.
  */
-const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'rocket', 'bomber', 'ferry'];
+const BANNABLE = ['warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'bomber', 'ferry'];
 /**
  * The Boosts menu's Terrain painter (js/painter.js; the rules: paintTerrain in js/sim.js): its tools, each brushed over
  * tiles while the game is paused. Rock and Clear rock; Raise and Lower a level (0 to TERRA.top); Add and Delete Ramp;
@@ -2478,7 +2469,7 @@ const BDEFS = {
   },
   dome: {
     name: 'Shield Dome', short: 'Dome',
-    desc: 'A 2 by 2 emitter that raises a faint blue dome 9 tiles round it. It stops what falls on it from outside: Missiles, nuclear missiles (it takes one and blows apart, saving everything under it), bombs and napalm, Ringfall, Howitzer and Mortar shells, rival Mass Driver canisters, falling rock in the Hollow and one Lance shot. Robots walk straight in, and guns fire through it. It has 100 strength: a Missile takes 25, a bomb 10, a shell 3, a nuke or a Lance shot all of it. Left unhit for 10 seconds it recharges 1 a second; at 0 it drops, and comes back after a minute. While up it burns a Crystal every 20 seconds (Haulers bring them) and needs a Generator with Fuel within 4 tiles. Turn it off to save Crystal: turned back on, it takes 30 seconds to come up. One per colony.',
+    desc: 'A 2 by 2 emitter that raises a faint blue dome 9 tiles round it. It stops what falls on it from outside: Missiles, nuclear missiles (it takes one and blows apart, saving everything under it), bombs and napalm, Ringfall, Mortar shells, rival Mass Driver canisters, falling rock in the Hollow and one Lance shot. Robots walk straight in, and guns fire through it. It has 100 strength: a Missile takes 25, a bomb 10, a shell 3, a nuke or a Lance shot all of it. Left unhit for 10 seconds it recharges 1 a second; at 0 it drops, and comes back after a minute. While up it burns a Crystal every 20 seconds (Haulers bring them) and needs a Generator with Fuel within 4 tiles. Turn it off to save Crystal: turned back on, it takes 30 seconds to come up. One per colony.',
     cost: { cement: 30, alloy: 24, chip: 12, crystal: 20 }, dome: true, mega: true, foot: 2, ammo: 'crystal', ammoCap: 6, armor: 50, buildTime: 120, war: true,
   },
   sunder: {
@@ -2603,19 +2594,6 @@ const MINIGUN_PIN = { time: 1.2, speed: 0.5, reload: 1.35 };
  * `rate` of the time. Keeps stand `spacing` tiles apart.
  */
 /**
- * The Howitzer (BOTS.rocket: mobile artillery; the key is the old Rocket Truck's). In reach of a building (`min` to
- * `range` tiles) it digs in (`deploy` s: spades down, barrel up) and then fires one heavy shell at a time (`salvo`),
- * the crew reloading `cycle` s between shots, over and over until the target is down or the magazine (`mag`
- * shells) is empty; dug in, its gun traverses `turn` rad/s. Before it can drive anywhere it packs up (`pack` s).
- * Each shell lands within `scatter` of the middle of the target's tile, knocking `damage` off it (`fortMul` times as
- * much off a defence: DEFENCE_TYPES, Outposts; forts no lower than MISSILE_FLOOR), `splashBld` off other buildings and
- * `botDamage` off robots within `splash`. Shells fly at `speed` tiles a second on an arc `arc` tiles high. A full
- * magazine is `ammo` Ammo (`perAmmo` shells each), loaded in `reload` s at a garrison or storage; or, dug in on its
- * own ground with a road within `supplyReach` tiles, a hauler brings it Ammo (see rocketCallSupply).
- */
-const ROCKET = { range: 13, min: 4, deploy: 7, pack: 4, salvo: 1, gap: 0.9, cycle: 5, mag: 12, turn: 0.7, damage: 4, fortMul: 2,
-  splash: 0.9, splashBld: 2, botDamage: 2, scatter: 0.55, speed: 6, arc: 3.2, ammo: 3, perAmmo: 4, reload: 10, supplyReach: 2.5, repairReach: 30 };
-/**
  * Yards: a Port's shipyard builds ships, a Rail Station's rail yard Freight Trains (BDEFS[type].yard lists
  * what each makes), a round of parts (1 Alloy, 1 Chip) every `work` s, BOTS[kind].parts rounds a vessel; it
  * keeps `hopper` of each part on hand while it has orders. The Bot Foundry doesn't build them.
@@ -2647,14 +2625,14 @@ const BULWARK = { shield: 40, regen: 4, wait: 2.5, down: 8, reboot: 0.35, arc: 1
 const TORCH = { cone: 0.5, tick: 0.2, bot: 0.35, bld: 0.8, fort: 1.6, shieldPass: 0.5, shieldMul: 2, tank: 12, perFuel: 12, scorch: 3, scorchMin: 0.9, scorchReach: 1.3, scorchSpread: 3 };
 /**
  * The Skirmisher (BOTS.skirmisher): `dmg` a shot every `reload` s (Ammo, as a warbot), `bonus` times that against the
- * kinds it hunts (twice against a Bulwark, half again against a Railgunner, an Arc Caster or a Howitzer) and `soft`
+ * kinds it hunts (twice against a Bulwark, half again against a Railgunner or an Arc Caster) and `soft`
  * times against robots that aren't army (Workers, haulers). A foe behind an enemy
  * Bulwark's shield it runs round: to a spot `spot` of its reach off the foe, `round` radians past the edge of the
  * shield's arc, the side it's nearer. It hunts the `hunt` kinds within `huntR` tiles before anything else. Off its
  * cooldown (`dashEvery` s) it dashes at `dashMul` its speed for `dash` s, when it starts a run round a shield or
  * closes on a foe more than `dashFar` tiles off.
  */
-const SKIRM = { dmg: 2, reload: 0.75, bonus: { bulwark: 2, railgunner: 1.5, arccaster: 1.5, rocket: 1.5 }, soft: 1.5, spot: 0.8, round: 0.6, huntR: 4.5, hunt: ['bulwark', 'railgunner', 'arccaster', 'rocket', 'worker'],
+const SKIRM = { dmg: 2, reload: 0.75, bonus: { bulwark: 2, railgunner: 1.5, arccaster: 1.5 }, soft: 1.5, spot: 0.8, round: 0.6, huntR: 4.5, hunt: ['bulwark', 'railgunner', 'arccaster', 'worker'],
   dash: 0.9, dashMul: 2.2, dashEvery: 6, dashFar: 2.5 };
 /**
  * The Arc Caster (BOTS.arccaster): every `reload` s a bolt: `dmg` to the robot it aims at, then it jumps to the nearest
@@ -3662,7 +3640,6 @@ const FLAVOR = {
   carrier: 'Specified as the colony school bus. The route board still reads Arrival Day.',
   truck: 'Twelve tonnes, one destination, no opinions.',
   tanker: 'Explosive when full. Labelled accordingly, in four languages.',
-  rocket: 'Road-cutting artillery. It still thinks in road cuts.',
   warbot: 'Designed to protect colonists. Reassigned by the contingency orders.',
   bulwark: 'Rated for dust storms. Rifles turned out to be easier.',
   torch: 'Built to clear the Bloom. The Bloom grows back. So do enemies.',

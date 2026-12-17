@@ -90,17 +90,17 @@ D = {
         poses=[('harrow-walk', 'Walking (the key pose)'), ('harrow-walk-f2', 'Walking, frame 3'), ('harrow-rear', 'Rearing: the wind-up'), ('harrow-slam', 'The slam: the ground breaking'), ('harrow-fall', 'Dying: rolled over, the light gone'), ('harrow-emerge', 'Coming up out of the ground (the mound)')],
         stats=[('Size', 'Frame 6 tiles; body about 4.5 × 3 tiles (a Command Base is 2)'),
                ('Hit points', '1,400 (a warbot 12, a Brute 24, a Bulwark 30)'),
-               ('Hide', 'Small arms (warbots, Bulwarks, Skirmishers, Pulse Turrets, Minigun Nests, Bunkers) do a quarter. Heavy hits do full: Railgunner slugs, Howitzer and Mortar shells, Rocket salvos, Torch fire, bombs, Missiles'),
+               ('Hide', 'Small arms (warbots, Bulwarks, Skirmishers, Pulse Turrets, Minigun Nests, Bunkers) do a quarter. Heavy hits do full: Railgunner slugs, Mortar shells, Torch fire, bombs, Missiles'),
                ('Speed', 'Worker speed × 0.45 (slower than anything the colony has)'),
                ('Melee', 'A hand: 12 to a robot, 10 armor off a building, every 1.5 s. Walls and Gates in its way go in two blows'),
                ('<b>Slam</b> (signature)', 'Every 9 s, when 4 or more targets are within 3 tiles: rears (1.2 s, the tell), slams. Within 3 tiles: robots take 8 and are thrown and stunned for 3 s; buildings lose 25 armor (a Pulse Turret is gone, a Wall in two); roads, track, pipes and Walls are torn out'),
                ('<b>Furrow</b> (passive)', 'The tiles it walks over (3 wide) lose their road, track or pipe; its path is a heaved ridge (a Murmur tunnel, so exits can open on it)'),
                ('Regrowth', 'Regains 2 HP a second for each Generator, Fuel Station or charger it has wrecked in the last minute (it feeds as it goes)')],
-        counter=['<b>A real army, in the open, in front of it.</b> About 20 warbots with 4 Bulwarks to soak the slams, 4 to 6 Railgunners and 2 to 3 Howitzers firing from beyond 3 tiles, Torches on its flanks: about 40 seconds of fire. Spread out: the slam punishes a tight blob.',
-                 '<b>Hit it before it reaches the walls.</b> Howitzers and Rocket trucks have the range to start the fight early. Walls don\'t stop it; they only buy a few seconds, so build them deep, not tall.',
+        counter=['<b>A real army, in the open, in front of it.</b> About 20 warbots with 4 Bulwarks to soak the slams, 4 to 6 Railgunners firing from beyond 3 tiles, Torches on its flanks: about 40 seconds of fire. Spread out: the slam punishes a tight blob.',
+                 '<b>Hit it before it reaches the walls.</b> Mortar Pits and Missiles have the range to start the fight early. Walls don\'t stop it; they only buy a few seconds, so build them deep, not tall.',
                  '<b>The big answers:</b> a Missile (60), a Vulcan Bomber sortie (40 a bomb), the Lance of Corvane (400), a nuke (it dies). The Sundering Ray\'s Quake stuns it for 6 s.',
                  'Never: a few turrets, or a squad of warbots; they don\'t scratch it.'],
-        ai='The rival sees it coming (its furrow is visible): it masses every warbot it has on a rally flag ahead of the Harrow\'s path, outside 3 tiles, with Bulwarks in front (<code>aiBehemoth</code>, new), pulls its Haulers off the roads in its path, and rebuilds the torn road after it. A Warden adds Howitzers; a Salvager lets it pass and raids what it broke.',
+        ai='The rival sees it coming (its furrow is visible): it masses every warbot it has on a rally flag ahead of the Harrow\'s path, outside 3 tiles, with Bulwarks in front (<code>aiBehemoth</code>, new), pulls its Haulers off the roads in its path, and rebuilds the torn road after it. A Warden adds Mortar Pits; a Salvager lets it pass and raids what it broke.',
         lore=['Seismic contact, surface. Mass exceeds the Command Base. Heading: here.',
               'Road segments 14 to 31: not reporting. Rebuilding to passenger standard.',
               'Tooltip: <i>"The roads were built for buses. It does not use them."</i>'],
@@ -122,7 +122,7 @@ D = {
                ('<b>Cave-in</b> (signature)', 'It comes up under the place with the most charge within its reach. 15 s before: lamps flicker, a ring of cracks, "Seismic contact" for that colony. Within 3 tiles: buildings lose 60% of their full armor (a Command Base or Keep 30%), robots take 10 and are stunned 4 s, roads, track and Walls are gone'),
                ('Surfaced', '40 s at the crater: a hand sweep every 2 s (10 to every robot within 2.5 tiles), a bite for 15 armor on the nearest building; then it goes down and comes up somewhere else (at most 3 times a night)'),
                ('Its crater', 'Stays as a tunnel exit (armor 60 to collapse) until warbots fill it in')],
-        counter=['<b>Be ready where the charge is.</b> It always goes for the richest spot: keep an army parked by your Generators and storage at night; Howitzers and Mortar Pits pre-aimed there.',
+        counter=['<b>Be ready where the charge is.</b> It always goes for the richest spot: keep an army parked by your Generators and storage at night; Mortar Pits pre-aimed there.',
                  '<b>Kill it in its 40 seconds.</b> 20 warbots, 4 Railgunners and Torches round the crater; it can\'t chase, but the sweep punishes standing close.',
                  '<b>Spread the colony.</b> A cave-in on a dense block is a disaster; on a spread one it\'s a hole.',
                  '<b>The Sundering Ray</b> forces it up early, in the open, stunned 10 s (Strike the Deep). The Deep Core and Atmosphere Engine draw it (they are the richest spots).'],
@@ -149,10 +149,10 @@ D = {
                ('<b>Brood</b>', 'While drawing, a Scuttler every 10 s from its cells (a Leech every third), at most 12 of its brood alive; 6 ride with it from the start'),
                ('Melee', 'A hand: 8 to a robot, 8 armor off a building, every 2 s (it fights by draining, not by hitting)')],
         counter=['<b>Fight it outside your power.</b> Meet it before its 7 tiles reach your Generators; in its field your turrets and robots starve.',
-                 '<b>Kinetic, long range:</b> Railgunners (5 tiles) and Howitzers outrange the field; Torches burn the brood and do half again to it. Not Arc Casters.',
+                 '<b>Kinetic, long range:</b> Railgunners (5 tiles) outrange the field; Torches burn the brood and do half again to it. Not Arc Casters.',
                  '<b>An army big enough for two fights:</b> 20+ warbots for the brood and the Bearer together; Bulwarks screen the Railgunners from Scuttlers.',
                  '<b>The big answers:</b> a Missile, a Bomber run, the Lance of Corvane, a nuke. Turning buildings off on their panel does nothing: it drinks what is stored.'],
-        ai='The rival pulls its robots out of the 7 tiles while the brood is up (<code>aiBehemoth</code>), meets it with Railgunners and Howitzers from beyond the field, and builds no Arc Casters while one is out. An Architect turns its far Generators off and leans on Fuel stored at the core.',
+        ai='The rival pulls its robots out of the 7 tiles while the brood is up (<code>aiBehemoth</code>), meets it with Railgunners from beyond the field, and builds no Arc Casters while one is out. An Architect turns its far Generators off and leans on Fuel stored at the core.',
         lore=['Charge draw across sector 4. Source: one. Lights out in a ring, centred on nothing we can see.',
               'Contacts multiplying inside the dark. Count unreliable.',
               'Tooltip: <i>"It carries them. The Lab would like to know who carried it."</i>'],
@@ -209,7 +209,7 @@ def overview():
     body = f'''
 <header class="row"><p class="eyebrow">Terrafall · the behemoth · design sheet · for the owner to choose · nothing installed</p>
 <h1>The behemoth: three directions</h1>
-<p class="lede">The biggest Murmur form by far and the most powerful thing on the map: bigger than a Command Base, about 1,100 to 1,500 hit points with a hide that shrugs off small arms, so it takes a real army (20+ warbots with Bulwarks, Railgunners, Howitzers and Torches) or a Missile, a megastructure or a nuke. Never evil and never a villain: the deepest, oldest thing the war has woken, and like every Murmur, never alone.</p></header>
+<p class="lede">The biggest Murmur form by far and the most powerful thing on the map: bigger than a Command Base, about 1,100 to 1,500 hit points with a hide that shrugs off small arms, so it takes a real army (20+ warbots with Bulwarks, Railgunners and Torches) or a Missile, a megastructure or a nuke. Never evil and never a villain: the deepest, oldest thing the war has woken, and like every Murmur, never alone.</p></header>
 <section class="row c3">{cols}</section>
 <section class="row">{fig(mock("scale-harrow-night"), "Scale (direction A shown): a squad of six warbots, a Brute, a Command Base, the Harrow. 48 px a tile, at night")}</section>
 <section class="row c2">

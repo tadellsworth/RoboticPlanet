@@ -2542,7 +2542,7 @@ function renderBoost() {
   // Unit types every rival can be stopped making, for the rest of this game.
   if (rivals.length) {
     html += `<div class="boost-row ban-row"><div class="boost-head"><b>Rivals can't build</b><small>for the rest of this game</small></div><div class="ban-chips">` +
-      BANNABLE.filter((k) => !BOTS_OFF.has(k)).map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
+      BANNABLE.map((k) => { const on = !!(S.ban && S.ban[k]); return `<button class="btn small ban-chip${on ? ' on' : ''}" data-ban="${k}" aria-pressed="${on}">${on ? '⊘ ' : ''}${BOTS[k].plural}</button>`; }).join('') +
       '</div><p class="hint">Tap one to stop every rival making it, and again to allow it. Ones they already have carry on; any they had queued are called off.</p></div>';
   }
   body.innerHTML = html;
@@ -2726,10 +2726,8 @@ function crossingPlacing() { return R.mode === 'place' && CROSSING_TOOLS.include
  */
 const SHEET_KEYS = {
   'sh-send': ['q', 'Send warbots'],
-  'sh-bombard': ['q', 'Bombard a building'],
   'sh-fire': ['f', 'Fire missile'],
   'sh-aim': ['f', 'Aim missiles or the Lance'],
-  'sh-rgo': ['g', 'Drive somewhere'],
   'sh-crawl': ['g', 'Drive somewhere'],
   'sh-bore': ['b', 'Bore a tunnel'],
   'sh-tcgo': ['g', 'Drive somewhere'],
@@ -3123,7 +3121,7 @@ function initKeyboard() {
     // Send feedback open: no key is the game's (its own keys stop there; this is one from outside it, the focus lost).
     if (!$('screen-feedback').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeFeedback(); } return; }
     // Control groups: Cmd/Ctrl (or Shift; Option/Alt for 7–9, since Option/Alt + 1–6 is the Army Groups') + 1–9 saves the
-    // selected warbots and Howitzers as a group, 1–9 selects it again (press twice to jump to it). Shift always reaches the game;
+    // selected warbots as a group, 1–9 selects it again (press twice to jump to it). Shift always reaches the game;
     // a browser tab on a Mac may keep Cmd+1–9 for itself (it switches tabs).
     const digit = /^Digit([1-9])$/.exec(e.code || '');
     // In the build menu a plain number picks a tab instead (1 Gather, 2 Make, 3 Move, 4 Defend, 5 Mega, 6 Terraform).
@@ -3236,7 +3234,7 @@ function initKeyboard() {
 /* ------------------------------------------------------------------ selecting and ordering warbots */
 /*
  * With a mouse: click or drag a box to select, right-click to order (onMapCommand). Under a finger: tap one of
- * your warbots or Howitzers to select it (tap it again for all of its kind in view), and while the selection bar
+ * your warbots to select it (tap it again for all of its kind in view), and while the selection bar
  * is showing a tap on the map is the order a right-click would give, with a ring where it landed and Undo on the
  * bar for a few seconds. A drag is never an order: it moves the map as always. The Army panel (send a number of
  * warbots from your garrisons to a target or a spot) is as it was, for either hand.
@@ -3288,7 +3286,7 @@ function initSelBar() {
   $('sel-agroup').onclick = () => { sfx('click'); openAgSelSheet(); };
   $('sel-undo').onclick = () => undoOrder();
   $('sel-view').onclick = () => { sfx('click'); selectBots(unitsInView(), false); if (!UI.sel.length) toast('None of your warbots are in view.', 'info'); };
-  $('sel-army').onclick = () => { sfx('click'); selectBots(armyIds(ME).concat(S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].siege).map((u) => u.id)), false); };
+  $('sel-army').onclick = () => { sfx('click'); selectBots(armyIds(ME), false); };
   $('sel-info').onclick = () => { sfx('click'); const us = selectable(ME, UI.sel).filter((u) => !u.inside || parkedPick(u)); if (us.length === 1) openBotSheet(us[0]); else openPopSheet(); };
   $('sel-scorch').onclick = () => { const us = orderable(ME, UI.sel).filter((u) => BOTS[u.type].flame); if (!us.length) return; sfx('click'); startScorch(us.map((u) => u.id)); };
   $('sel-recycle').onclick = () => recycleSelection();
@@ -3343,16 +3341,16 @@ function recycleSelection() {
   });
 }
 
-/** Has the player warbots or Howitzers out in the open? (Then a finger held on the map draws a selection box: see input.js.) */
+/** Has the player warbots out in the open? (Then a finger held on the map draws a selection box: see input.js.) */
 function fieldUnits() {
-  return UI.inGame && !uiFrozen() && S.bots.some((u) => !u.dead && u.owner === ME && !u.inside && (isArmy(u) || BOTS[u.type].siege));
+  return UI.inGame && !uiFrozen() && S.bots.some((u) => !u.dead && u.owner === ME && !u.inside && isArmy(u));
 }
 
-/** Your warbots and Howitzers out in the open on the screen now (optionally only warbots, or only Howitzers). */
-function unitsInView(siege) {
+/** Your warbots out in the open on the screen now. */
+function unitsInView() {
   const ids = [];
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].siege) || (siege !== undefined && !!BOTS[u.type].siege !== siege)) continue;
+    if (u.dead || u.inside || u.owner !== ME || !isArmy(u)) continue;
     const p = worldToScreen(u.x, u.y);
     if (p.x >= 0 && p.x <= R.w && p.y >= 0 && p.y <= R.h) ids.push(u.id);
   }
@@ -3369,24 +3367,24 @@ function selStatus(units) {
   return (units.length === 1 ? top[0] : top.slice(0, 2).map((a) => `${n[a]} × ${a}`).join(' · ') + (top.length > 2 ? ' · …' : '')) + more;
 }
 
-/** Your warbot or Howitzer out in the open nearest a tap, within a fingertip of it however far the map is zoomed out; or null. */
+/** Your warbot (or spacecraft) out in the open nearest a tap, within a fingertip of it however far the map is zoomed out; or null. */
 function unitAtTap(wx, wy) {
   const r = Math.max(0.55, 22 / R.cam.z);
   let best = null, bd = r * r;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].siege && !BOTS[u.type].craft)) continue;
+    if (u.dead || u.inside || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft)) continue;
     const d = dist2(u.x, u.y - (u.alt || 0) * 0.35, wx, wy); // (a spacecraft in the air is drawn a little up the screen)
     if (d < bd) { bd = d; best = u; }
   }
   return best;
 }
 
-/** A finger's tap on your warbot or Howitzer selects it; a second tap on it within half a second takes all of its kind in view. */
+/** A finger's tap on your warbot selects it; a second tap on it within half a second takes all of its kind in view. */
 function touchSelect(u) {
   const now = performance.now(), L = UI.lastSel;
   UI.lastSel = { id: u.id, at: now };
   sfx('click');
-  selectBots(L && L.id === u.id && now - L.at < 500 ? unitsInView(!!BOTS[u.type].siege) : [u.id], false);
+  selectBots(L && L.id === u.id && now - L.at < 500 ? unitsInView() : [u.id], false);
 }
 
 /** Is the selection bar on the screen (not hidden behind a panel or a mode's banner on a phone)? Only then are a finger's taps orders. */
@@ -3394,15 +3392,14 @@ function selBarShowing() { return UI.sel.length > 0 && !$('selbar').hidden && $(
 
 /**
  * What a robot is doing, in the terms of the order that would send it back to it (ORDERS.undoCommand): its id,
- * 'in' a garrison, 'attack' or 'bombard' a building, 'hold' or 'park' at a tile, or 'free'; where it's posted; and
- * whether a Howitzer's target was its own pick.
+ * 'in' a garrison, 'attack' a building, 'hold' or 'stand' at a tile, or 'free'; and where it's posted.
  */
 function orderSnapshot(u) {
   const t = u.task, r = t && t.type === 'hold' ? rallyById(t.rally) : null;
   const was = u.inside ? ['in', u.inside] : !t ? ['free'] : t.type === 'garrison' ? ['in', t.bld] : t.type === 'attack' ? ['attack', t.target]
-    : r ? ['hold', Math.floor(r.x), Math.floor(r.y)] : t.type === 'bombard' ? ['bombard', t.target] : t.type === 'park' ? ['park', t.i, t.j] : t.type === 'stand' ? ['stand', t.i, t.j] : ['free'];
+    : r ? ['hold', Math.floor(r.x), Math.floor(r.y)] : t.type === 'stand' ? ['stand', t.i, t.j] : ['free'];
   const post = u.post && typeof u.post === 'object' ? { i: u.post.i, j: u.post.j } : u.post ?? null;
-  return [u.id, was[0], was[1] || 0, was[2] || 0, post, !!(t && t.auto)];
+  return [u.id, was[0], was[1] || 0, was[2] || 0, post];
 }
 
 /**
@@ -3607,7 +3604,7 @@ function onSelectBox(box, add, armed) {
   const x0 = Math.min(box.x0, box.x1), x1 = Math.max(box.x0, box.x1), y0 = Math.min(box.y0, box.y1), y1 = Math.max(box.y0, box.y1);
   const ids = [], parked = [], inBox = (x, y) => { const p = worldToScreen(x, y); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; };
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].siege && !BOTS[u.type].craft)) continue; // (spacecraft too: spaceCommand)
+    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft)) continue; // (spacecraft too: spaceCommand)
     if (u.inside) { if (parkedPick(u) && inBox(u.x, u.y)) parked.push(u.id); continue; }
     if (inBox(u.x, u.y)) ids.push(u.id);
   }
@@ -3715,8 +3712,8 @@ function onMapCommand(i, j, wx, wy, done) {
     });
     return;
   }
-  // Howitzers in the selection shell an enemy building, or drive to open ground (or beside a garrison) and wait there;
-  // the damaged go to your Repair Station; warbots go after an enemy robot, attack a building, station in a garrison or
+  // A Tunneler in the selection drives to open ground (or beside a garrison) and waits there; the damaged go to your
+  // Repair Station; warbots go after an enemy robot, attack a building, station in a garrison or
   // hold the ground (ORDERS.command).
   const foe = !b ? enemyBotAtTap(i, j) : null;
   // The Bloom tide under the cursor (BLOOM_TIDE): the Torches in the selection go to burn it back; the rest take the order as always.
@@ -3763,7 +3760,7 @@ function onMapCommand(i, j, wx, wy, done) {
       sfx('order');
       addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#7dffa0' });
       const word = r.step === 'a' ? `attack the ${bName}` : r.step === 'h' ? `go after the rival's ${foeName}` : r.step === 'g' ? `go into the ${bName}` : r.step === 'r' ? 'go to the Repair Station' : 'move there';
-      toast(!r.n ? `${r.nr} Howitzer${r.nr > 1 ? 's' : ''} on the move (Howitzers take each order at once).` : r.nq ? `Queued: ${r.nq} warbot${r.nq > 1 ? 's' : ''} will ${word} next.${r.n > r.nq ? ` ${r.n - r.nq} more on it now.` : ''}${r.full ? ` ${r.full} with a full queue left out.` : ''}` : `${r.n} warbot${r.n > 1 ? 's' : ''} on it now: Shift+right-click again to add the next step.`, 'info');
+      toast(!r.n ? `${r.nr > 1 ? `${r.nr} Tunnelers are` : 'The Tunneler is'} on the move (it takes each order at once).` : r.nq ? `Queued: ${r.nq} warbot${r.nq > 1 ? 's' : ''} will ${word} next.${r.n > r.nq ? ` ${r.n - r.nq} more on it now.` : ''}${r.full ? ` ${r.full} with a full queue left out.` : ''}` : `${r.n} warbot${r.n > 1 ? 's' : ''} on it now: Shift+right-click again to add the next step.`, 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -3779,12 +3776,12 @@ function onMapCommand(i, j, wx, wy, done) {
     const n = r.n, nr = r.nr;
     const what = r.kind === 'hunt' ? `going after the rival's ${foeName}` : r.kind === 'attack' ? `attacking the ${bName}` : r.kind === 'station' ? `heading to the ${bName}` : 'moving to hold that ground';
     const blocked = r.blocked ? ` No route for ${r.blocked} warbot${r.blocked === 1 ? '' : 's'}.` : '';
-    const tuns = rest.map(getE).filter((v) => v && !v.dead && BOTS[v.type].tunneler); // (the Tunneler drives like a Howitzer: orderPark)
+    const tuns = rest.map(getE).filter((v) => v && !v.dead && BOTS[v.type].tunneler); // (the Tunneler drives there: orderPark)
     if (nr && !n) {
       sfx('order');
       addFx('ring', rx, ry, { color: theirs ? '#ff5a6e' : '#7dffa0' });
       const veh = tuns.length === nr ? (nr > 1 ? `${nr} Tunnelers` : 'The Tunneler') : `${nr} vehicle${nr > 1 ? 's' : ''}`;
-      toast(tuns.length && !theirs ? `${veh} ${nr > 1 ? 'are' : 'is'} on the move${tuns.length === nr ? ' (through your tunnels when that\'s the way)' : ''}.${blocked}` : `${nr} Howitzer${nr > 1 ? 's' : ''} ${theirs ? `shelling the ${bName}` : 'on the move'}.${blocked}`, blocked ? 'warn' : 'info');
+      toast(`${veh} ${nr > 1 ? 'are' : 'is'} on the move${tuns.length === nr ? ' (through your tunnels when that\'s the way)' : ''}.${blocked}`, blocked ? 'warn' : 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -3816,7 +3813,7 @@ function bldGroups() { if (!S.bgroups) S.bgroups = {}; return S.bgroups; }
 /** The building on key k, if it's still yours, or null. */
 function bldGroup(k) { const b = getE(bldGroups()[k]); return b && !b.dead && b.owner === ME && BDEFS[b.type] ? b : null; }
 
-/** What a list of selected robots is, in words ("2 Howitzers", "5 warbots and 1 Howitzer"). */
+/** What a list of selected robots is, in words ("2 Torches", "5 warbots and 1 Bulwark"). */
 function groupWords(ids) {
   const us = selectable(ME, ids), n = {};
   for (const u of us) n[u.type] = (n[u.type] || 0) + 1;
@@ -3838,7 +3835,7 @@ function saveGroup(k) {
     refreshGroupBar();
     return;
   }
-  if (!UI.sel.length) { toast(onTouch() ? `Select ${BOTS_OFF.has('rocket') ? 'warbots' : 'warbots or Howitzers'} first (tap one), then Save as group.` : `Select ${BOTS_OFF.has('rocket') ? 'warbots' : 'warbots or Howitzers'} first (drag a box round them), then ${mac ? '⌘ or Shift' : 'Ctrl or Shift'}+${k} saves them as group ${k}.`, 'info'); return; }
+  if (!UI.sel.length) { toast(onTouch() ? 'Select warbots first (tap one), then Save as group.' : `Select warbots first (drag a box round them), then ${mac ? '⌘ or Shift' : 'Ctrl or Shift'}+${k} saves them as group ${k}.`, 'info'); return; }
   const G = ctrlGroups();
   // A robot is in one group at a time: putting it in this one takes it out of any other.
   for (const g in G) G[g] = G[g].filter((id) => !UI.sel.includes(id));
@@ -6741,7 +6738,7 @@ function fireAimed() {
 }
 
 /**
- * Under a finger: the target of a bomber's strike or a Howitzer's shelling, picked by a tap and ringed, waiting for the
+ * Under a finger: the target of a bomber's strike, picked by a tap and ringed, waiting for the
  * banner's button (confirmBanner). `deck`: the tile of a Viaduct's deck a bomb is aimed at ({ i, j }), ringed too.
  */
 function pickTarget(t, html, okLabel, deck) {
@@ -6947,15 +6944,6 @@ function confirmBanner() {
   if (R.mode === 'strike' && UI.strikeKind === 'napalm' && R.napalmAt) { sendNapalm(R.napalmAt.i, R.napalmAt.j); return; }
   if (R.mode === 'strike' && UI.pick) { strikePicked(getE(UI.pick), UI.pickDeck); return; }
   if (R.mode === 'scorch' && R.scorchAt) { sendScorch(R.scorchAt.i, R.scorchAt.j); return; }
-  if (R.mode === 'bombard' && UI.pick) {
-    const u = getE(UI.rocket), b = getE(UI.pick);
-    if (!u || u.dead || !b || !rocketTarget(u, b)) { sfx('error'); UI.pick = 0; showBanner('<span class="err">That target is gone.</span> Tap an enemy building.', null, 'Cancel'); return; }
-    act('bombard', [[u.id], b.id]);
-    toast(`The Howitzer is off to shell the ${BDEFS[b.type].name}.`, 'info');
-    sfx('order'); addFx('ring', b.x + 0.5, b.y + 0.5, { color: '#ff5a6e' });
-    setMode('normal');
-    return;
-  }
   if (R.mode === 'agpick') { agPickDone(); return; }
   if (R.mode === 'land') { confirmLanding(); return; }
   if (R.mode === 'airdrop') { confirmAirdrop(); return; }
@@ -7161,29 +7149,6 @@ function onMapTap(i, j, wx, wy) {
     act('sail', [f.id, i, j], (why) => {
       if (why) { sfx('error'); showBanner(`<span class="err">${why}</span>`, null, 'Cancel'); return; }
       sfx('order'); setMode('normal'); if (!f.dead) openBotSheet(f);
-    });
-    return;
-  }
-  // A Howitzer's orders from its panel: shell the enemy building tapped, or drive to the spot tapped.
-  if (R.mode === 'bombard' || R.mode === 'rgo') {
-    const u = getE(UI.rocket);
-    if (!u || u.dead) { setMode('normal'); return; }
-    if (R.mode === 'bombard') {
-      const b = buildingAtTap(i, j, wx, wy);
-      if (!b || !rocketTarget(u, b)) { sfx('error'); showBanner('<span class="err">Tap an enemy building.</span> The Howitzer drives to within ' + ROCKET.range + ' tiles of it, digs in and shells it.', null, 'Cancel'); return; }
-      if (!INPUT.mouse) { pickTarget(b, `Shell the ${playerName(b.owner)} <b>${BDEFS[b.type].name}</b>? The Howitzer drives to within ${ROCKET.range} tiles of it, digs in and shells it.`, 'Bombard'); return; }
-      act('bombard', [[u.id], b.id]);
-      toast(`The Howitzer is off to shell the ${BDEFS[b.type].name}.`, 'info');
-      sfx('order');
-      addFx('ring', i + 0.5, j + 0.5, { color: '#ff5a6e' });
-      setMode('normal');
-      return;
-    }
-    act('park', [[u.id], i, j], (n) => {
-      if (!n) { sfx('error'); showBanner('<span class="err">It can\'t drive there.</span> Tap open ground.', null, 'Cancel'); return; }
-      sfx('order');
-      addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' });
-      setMode('normal');
     });
     return;
   }
@@ -7485,7 +7450,7 @@ function onMapTap(i, j, wx, wy) {
     else if (s.kind === 'bld') openBuildingSheet(s.e);
     else if (s.kind === 'town') townSheet(s.e);
     else {
-      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].siege || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
+      const bot = s.e, mine = bot.owner === ME && (isArmy(bot) || BOTS[bot.type].craft || ((BOTS[bot.type].grader || BOTS[bot.type].tunneler) && INPUT.mouse)); // (a Grader: a click selects it, for right-click orders: GRADER_HAND; and the Tunneler: orderPark, TUNNEL)
       if (mine && !INPUT.mouse) { closeSheet(); touchSelect(bot); return; } // (a finger selects it: its panel is behind Info on the selection bar)
       if (mine) selectBots([bot.id], INPUT.shift);
       openBotSheet(bot);
@@ -7541,7 +7506,7 @@ function tapStack(rally, b, wx, wy) {
   for (const u of S.bots) {
     if (u.dead || (u.inside && !parkedPick(u)) || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     if (BOTS[u.type].capital) { const e = capAtTap(u, wx, wy); if (e >= 0) bots.push([e, u]); continue; } // (a capital ship: anywhere on its hull, js/fleet.js)
-    const bt = BOTS[u.type], r2 = bt.airship ? 1.1 : bt.crawler || bt.siege || bt.truck || bt.rail || bt.magpod || bt.craft ? 0.6 : 0.3; // (an Airship is big)
+    const bt = BOTS[u.type], r2 = bt.airship ? 1.1 : bt.crawler || bt.truck || bt.rail || bt.magpod || bt.craft ? 0.6 : 0.3; // (an Airship is big)
     const d = dist2(u.x, u.y - (bt.magpod ? MAGLEV.head : 0) - (u.alt || 0) * 0.35, wx, wy); // (a Maglev pod rides at deck height)
     if (d < r2) bots.push([d, u]);
   }
@@ -10521,7 +10486,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS_OFF.has(k), kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards (and switched-off types from nowhere)
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -10555,17 +10520,8 @@ function botActivity(u) {
   if (BOTS[u.type].air) { const b = getE(u.home); return `${planeStatus(u)[0].toUpperCase()}${planeStatus(u).slice(1)}` + (b && !b.dead ? ` (based at the Airfield ${dirText(getE(S.players[u.owner].lander) || b, b)} from the Command Base)` : ' (no Airfield yet)'); }
   const nm = (id) => { const b = getE(id); return b ? BDEFS[b.type].name : 'a building'; };
   if (recyclingNow(u)) return `Being taken apart at the Bot Foundry (${Math.max(1, Math.ceil(recycleTime(u.type) - t.t))} s)`;
-  if (t && t.type === 'recycle') return u.packing ? 'Going to be recycled: packing up first' : 'Going to be recycled at the Bot Foundry';
+  if (t && t.type === 'recycle') return 'Going to be recycled at the Bot Foundry';
   if (u.recycleTo) return 'Going to be recycled: taking cover from enemy warbots first, then on to the Bot Foundry';
-  if (BOTS[u.type].siege) {
-    if (u.salvo) return `Firing at the ${nm(u.salvo.target)}`;
-    if (u.packing) return 'Packing up to move';
-    if (rocketSupplyComing(u)) return u.rockets ? `Shelling, a hauler on its way with Ammo (${u.rockets} shells left)` : 'Out of shells: a hauler is on its way with Ammo';
-    if (t && t.type === 'bombard') return rocketDug(u) ? `Dug in, shelling the ${nm(t.target)} (reloading between shots)` : u.deployT > 0 ? `Digging in to shell the ${nm(t.target)} (${Math.ceil(ROCKET.deploy - u.deployT)}s)` : `Driving into reach of the ${nm(t.target)}`;
-    if (t && t.type === 'rearm') return `Reloading Ammo at the ${nm(t.bld)}`;
-    if (t && t.type === 'park') return 'Driving to its spot';
-    return (u.rockets ?? ROCKET.mag) ? `${rocketDug(u) ? 'Dug in' : 'Loaded'}: waiting, and shelling any enemy building within ${ROCKET.range} tiles` : 'Out of shells: no Ammo in reach to reload';
-  }
   if (isArmy(u)) {
     const p = u.owner === ME && usesPosts(ME) ? postOf(u) : null;
     const where = u.owner !== ME ? '' : p ? ` (stationed at the ${BDEFS[p.type].name})` : ' (belongs to the Command Base)';
@@ -10963,10 +10919,7 @@ function openBotSheet(u) {
     ${u.owner === ME && BOTS[u.type].troop ? `<div class="kv"><span>Aboard</span><span id="sh-tcn"></span></div><div class="actions"><button class="btn primary" id="sh-tcgo">Drive somewhere</button><button class="btn" id="sh-tchome">Home to its Barracks</button></div>
       <button class="btn" id="sh-tcwk">Take Workers aboard</button>
       <p class="hint">It works on its own: your Army Groups take it for long marches, and Workers for far jobs (after the train), when riding is quicker (a group's panel can keep it walking). By hand, if you like: select army robots and right-click the carrier, or <b>Take Workers aboard</b> for your Workers within ${TROOP.reach} tiles of it (free ones first; ${BOTS.carrier.seats} aboard at most), then with its panel open right-click where to take them, or use <b>Drive somewhere</b>. Let out, warbots hold there and Workers are free for work there. It never drives into enemy guns or warbots: it lets them out short instead.</p>` : ''}
-    ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}
-    ${u.owner === ME && BOTS[u.type].siege ? `<div class="actions"><button class="btn primary" id="sh-bombard">Bombard a building</button><button class="btn" id="sh-rgo">Drive somewhere</button></div>
-      <div class="section-label">While it waits</div><div class="seg" id="sh-stance"><button data-v="fire">Fire at will</button><button data-v="hold">Hold fire</button></div>
-      <p class="hint">It stays where you put it (beside the Foundry when it's new). <b>Fire at will</b>: it shells any enemy building that comes in reach of that spot, without moving. <b>Hold fire</b>: it fires only when you tell it to. After reloading it goes back to its target, or to its spot. With a mouse, select it and right-click a rival building to bombard it, or open ground to move it there.</p>` : ''}`;
+    ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
   if ($('sh-gsel')) $('sh-gsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Grader selected: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job.', 'info'); refreshSheet(); };
@@ -11048,13 +11001,6 @@ function openBotSheet(u) {
       refreshSheet();
     });
   };
-  if ($('sh-bombard')) $('sh-bombard').onclick = () => { sfx('click'); closeSheet(); setMode('bombard'); UI.rocket = u.id; showBanner(`Tap an enemy building: the <b>Howitzer</b> drives to within ${ROCKET.range} tiles of it, digs in and shells it, one heavy shell after another, until it's rubble.`, null, 'Cancel'); };
-  if ($('sh-stance')) {
-    const sync = () => { for (const btn of $('sh-stance').children) btn.classList.toggle('on', btn.dataset.v === (u.stance === 'hold' ? 'hold' : 'fire')); };
-    for (const btn of $('sh-stance').children) btn.onclick = () => { act('stance', [u.id, btn.dataset.v === 'hold'], () => sync()); sfx('click'); };
-    sync();
-  }
-  if ($('sh-rgo')) $('sh-rgo').onclick = () => { sfx('click'); closeSheet(); setMode('rgo'); UI.rocket = u.id; showBanner('Tap where the <b>Howitzer</b> should wait: it stays there, and (unless it holds fire) shells any enemy building in reach of it.', null, 'Cancel'); };
   if (BOTS[u.type].craft && u.owner === ME) bindCraftButtons(u); // (js/space-ui.js)
   if ($('sh-recall')) $('sh-recall').onclick = () => {
     act('recallBots', [[u.id]], (n) => { if (n) { sfx('order'); toast('Called back the warbot: it\'s heading back to its garrison.', 'info'); } });
@@ -11307,9 +11253,9 @@ function oilAround(i, j) {
 /* ------------------------------------------------------------------ the Army panel (Q) and its Air tab */
 
 /**
- * The Army panel: your warbots and Howitzers at a glance and orders for them. Pick a group size, then an
+ * The Army panel: your warbots at a glance and orders for them. Pick a group size, then an
  * order (Attack a rival building, Hold ground, Station at a garrison of yours) and tap the map: each tap sends
- * another group, until Done. Groups out in the field and every Howitzer are listed with their own orders.
+ * another group, until Done. Groups out in the field are listed with their own orders.
  * The Air tab (with an Airfield): each Airfield's hangar, every Vulcan Bomber (Strike) and Cargo Plane (air drops).
  */
 function openArmySheet(tab) {
@@ -11352,18 +11298,16 @@ function refreshArmyTab() {
   const wb = mine.filter(isArmy), noAmmo = wb.filter((u) => !botArmed(u)).length;
   const spec = BOT_ORDER.filter((k) => BOTS[k].army && k !== 'warbot').map((k) => [k, wb.filter((u) => u.type === k).length]).filter(([, n]) => n), nT = wb.filter((u) => botTank(u.type, u.owner)).length;
   const field = g.attack.length + g.hold.length + g.defend.length + g.idle.length + g.loot.length;
-  const rockets = mine.filter((u) => BOTS[u.type].siege);
   // The groups out in the field: each rally flag, and each building under attack.
   const flags = S.rallies.filter((r) => r.owner === ME && !r.grp).map((r) => ({ r, n: rallyMembers(r.id).length })).filter((f) => f.n > 0);
   const atk = new Map();
   for (const u of g.attack) { const t = getE(u.task.target); if (t && !t.dead) atk.set(t.id, (atk.get(t.id) || 0) + 1); }
-  const sig = JSON.stringify([agMine().map((g) => [g.n, g.name]), rallyPostOf(ME) ? 1 : 0, UI.armyN, wb.length, g.base.length, g.posted.length, field, noAmmo, flags.map((f) => [f.r.id, f.n]), [...atk], rockets.map((u) => [u.id, botActivity(u), Math.round(u.x / 3), Math.round(u.y / 3)]), S.players[ME].keepW ?? 0, !!INPUT.mouse, recallArmed()]);
+  const sig = JSON.stringify([agMine().map((g) => [g.n, g.name]), rallyPostOf(ME) ? 1 : 0, UI.armyN, wb.length, g.base.length, g.posted.length, field, noAmmo, flags.map((f) => [f.r.id, f.n]), [...atk], S.players[ME].keepW ?? 0, !!INPUT.mouse, recallArmed()]);
   if (sig === UI.armySig) return;
   UI.armySig = sig;
   const L = getE(S.players[ME].lander), where = (x, y) => (L ? dirText(L, { x: Math.floor(x), y: Math.floor(y) }) : '');
   const k = S.players[ME].keepW ?? 0;
   let h = `<div class="kv"><span>Warbots</span><span><b>${wb.length}</b>${spec.length ? ` (${spec.map(([k, n]) => `${n} ${n > 1 ? BOTS[k].plural : BOTS[k].name}`).join(', ')})` : ''}: ${g.base.length} at the Command Base, ${g.posted.length} in garrisons, ${field} in the field${noAmmo ? `, <span class="err">${noAmmo} out of Ammo${nT ? ', Fuel or bolts' : ''}</span>` : ''}</span></div>`;
-  if (rockets.length) h += `<div class="kv"><span>Howitzers</span><span><b>${rockets.length}</b></span></div>`;
   // (The orders in a block of their own: on a desktop it stays in view under the panel's name while the rest scrolls.)
   h += `<div class="ar-orders"><div class="section-label">Orders <span class="label-note">group size</span></div>
     <div class="seg" id="ar-size">${[2, 4, 8, 'all'].map((n) => `<button id="ar-n${n}" data-act="size" data-n="${n}" class="${UI.armyN === n ? 'on' : ''}">${n === 'all' ? 'All' : n}</button>`).join('')}</div>
@@ -11379,14 +11323,6 @@ function refreshArmyTab() {
     h += '<div class="section-label">In the field</div>';
     for (const f of flags) h += `<div class="kv army-row"><span><b>${f.n}</b> holding a flag ${where(f.r.x, f.r.y)}</span><span><button class="btn small ghost" data-act="showflag" data-id="${f.r.id}">Show</button><button class="btn small" data-act="more" data-id="${f.r.id}">+${UI.armyN === 'all' ? 'All' : UI.armyN}</button><button class="btn small ghost" data-act="recallflag" data-id="${f.r.id}">Recall</button></span></div>`;
     for (const [id, n] of atk) { const t = getE(id); h += `<div class="kv army-row"><span><b>${n}</b> attacking the ${BDEFS[t.type].name} ${where(t.x, t.y)}</span><span><button class="btn small ghost" data-act="showbld" data-id="${id}">Show</button><button class="btn small ghost" data-act="callback" data-id="${id}">Call back</button></span></div>`; }
-  }
-  if (rockets.length) {
-    // Each one by number and where it is (they're easy to lose: Find takes you to it and picks it out).
-    h += `<div class="section-label">Howitzers <span class="label-note">Find takes you to one</span></div>`;
-    rockets.forEach((u, k) => {
-      h += `<div class="kv army-row"><span><b>Howitzer ${k + 1}</b>${L ? `, ${where(u.x, u.y)}` : ''}: ${botActivity(u)}</span><span><button class="btn small primary" data-act="findbot" data-id="${u.id}">Find</button><button class="btn small" data-act="bombard" data-id="${u.id}">Bombard</button><button class="btn small ghost" data-act="rgo" data-id="${u.id}">Drive</button></span></div>`;
-    });
-    h += `<div class="army-cmds"><button class="btn ghost" id="ar-select-rockets" data-act="selectrockets">Select all Howitzers</button></div>`;
   }
   const ags = agMine();
   h += `<div class="section-label">Army Groups <span class="label-note">${ags.length} of ${AGROUP.max}</span></div>
@@ -11447,13 +11383,9 @@ function armyButton(btn) {
     case 'showflag': if (e) { centerOn(e.x, e.y); openRallySheet(e); } return;
     case 'showbld': if (e) { centerOn(e.x + 0.5, e.y + 0.5); openBuildingSheet(e); } return;
     case 'showbot': if (e) { const inB = e.inside ? getE(e.inside) : null; centerOn(inB ? inB.x + 0.5 : e.x, inB ? inB.y + 0.5 : e.y); openBotSheet(e); } return;
-    case 'findbot': if (e) findBot(e); return;
-    case 'selectrockets': { const ids = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].siege).map((u) => u.id); closeSheet(); selectBots(ids, false); if (UI.sel.length) toast(`${UI.sel.length} Howitzer${UI.sel.length > 1 ? 's' : ''} selected: ${onTouch() ? 'tap' : 'right-click'} an enemy building to shell it, or open ground to drive there.`, 'info'); return; }
     case 'more': if (e) act('rally', [Math.floor(e.x), Math.floor(e.y), armyWant()], (res) => { if (res.sent) { sfx('order'); toast(`${res.sent} more warbot${res.sent > 1 ? 's are' : ' is'} on the way to the flag.`, 'info'); } else { sfx('error'); toast('No spare warbots in reach of that flag.', 'warn'); } UI.armySig = ''; }); return;
     case 'recallflag': if (e) act('recallRally', [id], (n) => { toast(`${n} warbot${n !== 1 ? 's' : ''} called back.`, 'info'); UI.armySig = ''; }); return;
     case 'callback': act('callBack', [id], (n) => { toast(`${n} warbot${n !== 1 ? 's' : ''} called back to their garrisons.`, 'info'); UI.armySig = ''; }); return;
-    case 'bombard': if (e) { closeSheet(); setMode('bombard'); UI.rocket = id; showBanner(`Tap an enemy building: the <b>Howitzer</b> drives to within ${ROCKET.range} tiles of it, digs in and shells it, one heavy shell after another, until it's rubble.`, null, 'Cancel'); } return;
-    case 'rgo': if (e) { closeSheet(); setMode('rgo'); UI.rocket = id; showBanner('Tap where the <b>Howitzer</b> should wait: it stays there, and (unless it holds fire) shells any enemy building in reach of it.', null, 'Cancel'); } return;
     case 'strikeany': { const u = readyBomber(); if (u) startStrike(u, true); else { sfx('error'); toast('No Vulcan Bomber is ready on the ground.', 'warn'); } return; }
     case 'strike': if (e) startStrike(e); return;
     case 'unstrike': callOffStrike(id); UI.armySig = ''; return;
@@ -11467,20 +11399,6 @@ function armyButton(btn) {
       UI.armySig = ''; refreshArmySheet();
     } return;
   }
-}
-
-/**
- * Take the view to one of your robots (a Howitzer, say) and pick it out: rings pulse round it, and it's selected
- * (with a mouse: right-click to give it orders) or its panel opens.
- */
-function findBot(u) {
-  const inB = u.inside ? getE(u.inside) : null, x = inB ? inB.x + 0.5 : u.x, y = inB ? inB.y + 0.5 : u.y;
-  closeSheet();
-  if (R.cam.z < 30) R.cam.z = 30;
-  centerOn(x, y);
-  for (const t of [0, -0.35, -0.7]) addFx('ring', x, y, { color: '#7dffa0', r: 1.4, life: 0.9, t });
-  if (INPUT.mouse) selectBots([u.id], false);
-  else openBotSheet(u);
 }
 
 /** Start an Army order: the next taps on the map pick its targets. */
@@ -11812,7 +11730,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS_OFF.has(k) && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || ((warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -12010,7 +11928,6 @@ function refreshSheet() {
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
       (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
-      (BOTS[u.type].siege ? `<div class="kv"><span>Shells</span><span>${u.rockets ?? ROCKET.mag} / ${ROCKET.mag}${!(u.rockets ?? ROCKET.mag) ? ` (haulers bring Ammo while it's dug in on your ground near a road; or it reloads ${ROCKET.ammo} Ammo at a garrison or storage)` : ''}</span></div><div class="kv"><span>Each shell</span><span>${ROCKET.damage} damage, ${ROCKET.damage * ROCKET.fortMul} to defences; one every ${ROCKET.cycle}s</span></div><div class="kv"><span>Reach</span><span>${ROCKET.min} to ${ROCKET.range} tiles</span></div>` : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
       (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +
       (boxVeh(u) ? `<div class="kv"><span>Boxes aboard</span><span>${boxesAboard(u) ? `${boxesAboard(u)} of ${boxSlots(u)}` : u.carry ? 'none: loose goods' : `none (takes ${boxSlots(u)} from a yard)`}</span></div>` : '') +

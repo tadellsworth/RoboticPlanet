@@ -15,7 +15,7 @@ One line each; the section named holds the detail.
 **Rival AI**
 - Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
 - Focus fire and the Mortar Pit blind-zone rush on more seeds; the bombers' targets in the bench JSON (*The rival fights smarter*).
-- Hold: reload from a garrison next to it, Howitzers digging in, a rival holding a chokepoint (*Hold*).
+- Hold: reload from a garrison next to it, a rival holding a chokepoint (*Hold*).
 - Research earlier for the rival (a cheap upgrade first) (*Upgrades*).
 - Pressing a lead: a lower storm threshold when the base's guns are light (*Pressing a lead*).
 - Rail that carries: a far station by the fields, a factory hub round it, a Depot and Road Train trunk (*The rival's carrying*, *The rival's Alloy and Chips*, *Rail on Long haul*).
@@ -126,10 +126,9 @@ One line each; the section named holds the detail.
 ## The rules for the rival and its bench
 
 The owner's standing rules (kept verbatim where they were given):
-- The Warlord must be tough and efficient, **fair, smarter, no bonuses** (`MAX_BOTS` stays 90; Howitzers off for
-  everyone; Mortar Pits hit buildings only when aimed) (the owner, Dec 7 2026).
-- **Howitzers are not in the game** (switched off for everyone, `BOTS_OFF`), and **Mortar Pits don't target towers**
-  (they shell robots; only a Mortar Pit aimed by hand hits a building) (the owner's corrections, Dec 6 2026).
+- The Warlord must be tough and efficient, **fair, smarter, no bonuses** (`MAX_BOTS` stays 90; Mortar Pits hit
+  buildings only when aimed) (the owner, Dec 7 2026).
+- **Mortar Pits don't target towers** (they shell robots; only a Mortar Pit aimed by hand hits a building) (the owner's corrections, Dec 6 2026).
 - Draws are scored as the owner settled: a rival loss turned draw is better, a rival win turned draw worse, totals as
   wins and half the draws (`show` prints it), and a counter that adds draws without adding wins doesn't ship (Dec 7
   2026).
@@ -145,8 +144,7 @@ The owner's standing rules (kept verbatim where they were given):
 ## Hold, and the Barracks squad that stood at its door (built Dec 11 2026)
 
 Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the game (README). **Open questions:**
-should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should Howitzers in the selection
-dig in where they stand on Hold? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
+should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
@@ -888,7 +886,7 @@ sightings too? An extra cost on a rival-owned road anywhere?
 
 ## City layout and a siege gun (built in November)
 
-Feed links, the Keep, the Rocket Truck and the Trade Terminal are in. A neutral, shared exchange the rivals
+Feed links, the Keep and the Trade Terminal are in. A neutral, shared exchange the rivals
 compete over is built (Dec 11 2026: one Trade Post to a map, held to trade, one market board for all; see Trade
 routes below). Still open: contracts for Chips or Ammo.
 
@@ -966,7 +964,7 @@ menu's Continue only ever shows the latest battle.
 
 ## A Murmur nest fights back (built Nov 23 2026)
 
-**Decided (owner, Nov 23 2026): Mortar Pits and Howitzers must not destroy nests themselves;** they stay as they are (a
+**Decided (owner, Nov 23 2026): Mortar Pits must not destroy nests themselves;** they stay as they are (a
 Mortar can still shell the guards, which raises the alarm).
 
 ## The Dam (built Nov 23 2026)
@@ -1059,7 +1057,7 @@ Sealed orders panel and the callsign screen as a Claude Design canvas first, the
   viaducts; enemy roads in your land become yours). Weakness: walls and fortifications cost more.
 - **VERMILION** (industry, heavy armies). Founding: mines perk; Command Groups recover stars faster. Milestone: win 4
   battles. I: War Foundries (cheaper, faster warbots) or Deep Shafts (mines last twice as long, faster Quarries).
-  II: Heavy Patterns (Bulwarks and Howitzers from the first minute, extra armour) or Salvage Rights (wrecks drop Alloy;
+  II: Heavy Patterns (Bulwarks from the first minute, extra armour) or Salvage Rights (wrecks drop Alloy;
   destroyed enemy buildings pay Reserve). III: Mountain Works (every battle starts with a Keep; new Command Groups half
   cost) or Siege Doctrine (attacks cut 1 more fortification). Weakness: slower farms and Fuel; digging draws the Murmur.
 - **VIRIDIAN** (growth, holding land, against the Murmur). Founding: farm perk and Reseed; held territories slowly grow
@@ -1216,7 +1214,7 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   (each needs art, rival AI, UI, tests). Still to add: *Mine Layer* (area denial on roads and chokepoints; not "Sapper":
   that is a Murmur form); *Interceptor* (mobile anti-air, once there are more aircraft); *Gunboat* (water combat; see
   Ships); *Repair Drone* (heals robots; careful, it strengthens blobs). Other levers: supply pressure (armies far from an
-  Outpost or garrison lose Ammo and charge faster). The Howitzer stays switched off (`BOTS_OFF`). Design sheets for new
+  Outpost or garrison lose Ammo and charge faster). Design sheets for new
   units could go through Gemini, as the megastructures did (handoff/ in the repo).
 - **Neutral sites to find and use, as in Warcraft 3** (the owner, Nov 2026: saved for later). Neutral buildings, caches and
   oddities spread over the maps: they reward exploring, give objectives away from home, and add personality. We have a
@@ -1485,9 +1483,9 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   (within about 2 tiles), and a worker caught at a site can fail to find cover. Seen with the foe-shy test's scenario
   on seeds 4242 (after the Fuel batch changed how the rival builds) and 4243 (before it); the test now plays seed 4244.
   A fix would have the hauler hold position or wait for the road to clear when every way home passes the threat.
-- **A passive rival never trades, builds a Port or a Howitzer, or raids** (to decide): `P.passive` (an early
+- **A passive rival never trades, builds a Port, or raids** (to decide): `P.passive` (an early
   mission's rival, on Easy) returns from `aiThink` before the missiles, and everything after them is skipped too:
-  the Port, Ferry and landings (`aiNaval`), Howitzers, the Trade Terminal's contracts (`aiTrade`), the Vulcan Bomber
+  the Port, Ferry and landings (`aiNaval`), the Trade Terminal's contracts (`aiTrade`), the Vulcan Bomber
   and supply raids. "It builds, grows and defends, but never strikes first" reads as if only the strikes should go;
   moving the Port and the trade above that line would let a passive rival on an island map, or short of Crystal, still
   grow. It changes the early missions' rivals, so their mission runs would want checking.
@@ -1539,7 +1537,7 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **Diver**: a submersible drone, unseen until it surfaces to fire torpedoes at ships. It is spotted by Warboats
     close by, or by a **Sonar Buoy** (a cheap placeable picket on the water).
   - **Flak Corvette**: an anti-air escort that sails with convoys and Ferries against bombers and Airships.
-  - **Monitor**: a slow, heavily armoured shore-bombardment ship, like a Howitzer at sea, for breaking coastal forts.
+  - **Monitor**: a slow, heavily armoured shore-bombardment ship, floating artillery for breaking coastal forts.
     Weak against Divers.
   - **Sea mines** (dropped by a Warboat upgrade or a Mine Layer boat): close a channel or a Port mouth.
   Rock-paper-scissors: Warboat beats Diver once found; Diver beats Monitor and cargo; Coastal Battery beats Warboat;
@@ -1915,4 +1913,4 @@ infrastructure and city-building game alongside the war.
 
 ## Rail gun train (later)
 
-- **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, like a howitzer on rails. For later: nothing is designed yet.
+- **Rail gun train** (later, the owner's idea, Dec 7 2026): a train-mounted heavy gun, artillery on rails. For later: nothing is designed yet.

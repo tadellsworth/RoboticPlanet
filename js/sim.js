@@ -52,7 +52,7 @@ function simStep(dt) {
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (u.tnI) { if (S.time < u.tnT) continue; tunSurface(u); } // (inside a tunnel: it comes up at the far end, TUNNEL)
     if (u.tnR && !u.path) { delete u.tnR; u.under = 0; } // (a train stopped on its way through a tunnel's link: back in sight)
-    if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].siege) updateRocket(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
+    if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
   }
   if (S.drops && S.drops.length) updateDrops();
   if (S.flak && S.flak.length) updateFlakShells();
@@ -2133,7 +2133,7 @@ function routeCheck(u) {
   u.rv = routeVer();
   const bt = BOTS[u.type], p = u.path, last = p.length - 1, W = S.W;
   if (bt.rail || bt.sea || bt.air || u.ride >= 0 || u.deck || u.ferryWait || last < 0) return true;
-  const civ = !isArmy(u) && !bt.siege && !bt.wild && !bt.crawler; // (driven by updateWorker: a job with no route counts as arrived)
+  const civ = !isArmy(u) && !bt.wild && !bt.crawler; // (driven by updateWorker: a job with no route counts as arrived)
   const here = tIdx(Math.floor(u.x), Math.floor(u.y)), onRoad = civ && bt.roadOnly && !haulerStranded(u), ov = anyOverpass();
   let bad = 0, gap = 0, turn = false;
   for (let k = u.pi; k <= last; k++) {
@@ -4771,7 +4771,6 @@ function updateWorker(u, dt) {
   else if (t.type === 'pass') doPass(u, t, dt); // (a train with a Troop Car on a ride: TRAIN_CARS)
   else if (t.type === 'assault') doAssault(u, t, dt); // (an armored train's assault run: ASSAULT)
   else if (t.type === 'lay') doLay(u, t, dt); // (a Track Layer laying planned track: TRAIN_CARS.layer)
-  else if (t.type === 'arty') doArtySupply(u, t, dt);
   else if (t.type === 'board') doBoard(u, t, dt);
   else if (t.type === 'crate') doCrate(u, t, dt);
   else if (t.type === 'salvage') doSalvage(u, t, dt);
@@ -6591,7 +6590,7 @@ function ewBreachHit(u, t) {
 function orderEwShoot(owner, ids, t, result) {
   if (!S.ewK || !ewAt(t)) return 0;
   const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
-  const armed = orderable(owner, ids).filter((u) => { const bt = BOTS[u.type]; return botArmed(u) && !(bt.siege || bt.air || bt.sea || bt.rail || bt.magpod); });
+  const armed = orderable(owner, ids).filter((u) => { const bt = BOTS[u.type]; return botArmed(u) && !(bt.air || bt.sea || bt.rail || bt.magpod); });
   const go = new Map();
   const bots = armed.filter((u) => {
     if (!u.inside && dist2(u.x, u.y, x, y) <= sq(armyBldReach(u))) { go.set(u, -1); return true; }
@@ -9149,9 +9148,6 @@ function spawnFromFoundry(b) {
     else if (rp && S.zone[tIdx(rp.x, rp.y)] === S.zone[tIdx(b.x, b.y)]) u.post = rp.id;
     goGarrison(u);
   }
-  // A Howitzer rolls off onto open ground beside the Foundry and waits there for orders (its post).
-  // (Yours only: the computer moves its own trucks about, see aiSiege.)
-  if (BOTS[kind].siege && !S.players[b.owner].ai) { const t = crawlerPark(u); if (t >= 0) { u.post = { i: t % S.W, j: (t / S.W) | 0 }; u.task = { type: 'park', i: u.post.i, j: u.post.j, home: true }; } }
 }
 
 /* ------------------------------------------------------------------ recycling */
@@ -9235,10 +9231,9 @@ function startRecycle(u, f) {
   if (u.carry || u.mix) dropCarried(u);
   for (const v of S.bots) {
     if (v.dead || !v.task) continue;
-    if ((v.task.type === 'arty' && v.task.gun === u.id) || (v.task.type === 'escort' && v.task.bot === u.id)) cancelTask(v);
+    if (v.task.type === 'escort' && v.task.bot === u.id) cancelTask(v);
   }
   u.trade = 0;
-  u.salvo = null;
   u.recycleTo = 0;
   u.task = { type: 'recycle', bld: f.id };
   u.path = ridePath;
@@ -9399,36 +9394,10 @@ function boostRival(p, kind) {
   return n;
 }
 
-/** Is player p barred from making bots of `kind` (switched off for everyone, BOTS_OFF; or a rival, with that type stopped in the hidden menu)? */
-function botBanned(p, kind) { return BOTS_OFF.has(kind) || (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind); }
+/** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind); }
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (spaceMap() ? !!bt.air : !!bt.craft); }
-
-/**
- * Unit types switched off for now (BOTS_OFF): any already in this game (a save from before) are taken out quietly,
- * along with jobs that wait on them (a hauler bringing a Howitzer its Ammo puts its load down) and any queued at a
- * Bot Foundry. Returns how many robots went.
- */
-function dropOffBots() {
-  if (!BOTS_OFF.size || !S) return 0;
-  let n = 0;
-  for (const u of S.bots) {
-    if (u.dead || !BOTS_OFF.has(u.type)) continue;
-    for (const v of S.bots) if (!v.dead && v !== u && v.task && (taskRefs(v.task, u.id) || v.task.gun === u.id)) cancelTask(v);
-    cancelTask(u);
-    exitBuilding(u);
-    u.dead = true;
-    S.byId.delete(u.id);
-    n++;
-  }
-  if (n) S.bots = S.bots.filter((u) => !u.dead);
-  for (const b of S.buildings) {
-    if (!b.orders || ![...BOTS_OFF].some((k) => k in b.orders)) continue; // (left exactly as saved otherwise: a loaded game must play on the same)
-    for (const k of BOTS_OFF) delete b.orders[k];
-    if (!hasOrders(b)) delete b.orders;
-  }
-  return n;
-}
 
 /**
  * Stop (on) or allow again every rival making bots of `kind` for the rest of this game. Stopping it calls off
@@ -9751,7 +9720,7 @@ function shellImpact(m) {
   for (const [d2, u] of hit.slice(0, md.most || hit.length)) damageBot(u, d2 <= 0.36 ? md.damage : md.splashDamage);
   // Aimed at a building (ORDERS.focus): the shell lands on it.
   const t = m.bld ? getE(m.bld) : null;
-  if (t && !t.dead && BDEFS[t.type] && S.buildings.includes(t) && foes(t.owner, m.owner) && t.owner >= 0) rocketHit(t, md.bld, m.owner);
+  if (t && !t.dead && BDEFS[t.type] && S.buildings.includes(t) && foes(t.owner, m.owner) && t.owner >= 0) shellBuilding(t, md.bld, m.owner);
   // (a nest's guards shelled: the nest's Murmur come for the Mortar Pit, if it's in their reach: nestAlarm)
   if (guard) nestAlarm(getE(guard[1].nest), getE(m.from));
 }
@@ -10704,7 +10673,7 @@ function siegeStatus(b) {
 /**
  * A foe's defence (a Wall, Gate, gun or Keep: DEFENCE_TYPES but the Silos) that player `by` took out just now, by any
  * means, counts for `by` as it falls: Siege Breakers' goal (stats.forts). Robots that shoot, burn or capture it come
- * here through captureBuilding; a Missile, a nuclear one, a bomb (napalm too) or a Howitzer's shell that wrecks it, just
+ * here through captureBuilding; a Missile, a nuclear one or a bomb (napalm too) that wrecks it, just
  * before its destroyBuilding. Call it while b still has its owner.
  */
 function fortTaken(b, by) {
@@ -11143,7 +11112,7 @@ function updateDanger(again) {
 
 /**
  * A rival AI's memory of where its robots were shot down (P.danger, optional in a save). When one of its civilians (not
- * an army robot or a Howitzer) is killed out in the open, the spot is remembered: for DANGER_TIME the first time, and
+ * an army robot) is killed out in the open, the spot is remembered: for DANGER_TIME the first time, and
  * as long again for every one more that dies within 3 tiles of it, up to DANGER_MAX. Its workers neither build, mend
  * nor pave within DANGER_R tiles of it meanwhile (dangerAt), nor does it put a site there; the same goes for where the
  * robot was going. The danger map (DANGER) sees what stands there now; this sees what only fires now and then: a Pulse
@@ -11292,10 +11261,10 @@ function gunOver(p, x, y) {
 }
 
 /**
- * Does robot u stay clear of enemy guns (anything but a fighter: warbots, Howitzers and aircraft go in)? Not a trade
+ * Does robot u stay clear of enemy guns (anything but a fighter: warbots and aircraft go in)? Not a trade
  * convoy with its escort, nor a Road Train of a rival whose convoys press on (convoysPress).
  */
-function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.siege && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
+function gunShy(u) { const bt = BOTS[u.type]; return !isArmy(u) && !bt.tunneler && !bt.air && !bt.wild && !bt.sea && !bt.rail && !(u.trade && escorted(u)) && !(bt.train && convoysPress(u.owner)); }
 /** Has trade convoy u its escort with it (within 6 tiles)? Then it doesn't give way to enemy warbots: it holds while they fight (convoyHolds). */
 function escorted(u) {
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'escort' && v.task.bot === u.id && dist2(v.x, v.y, u.x, u.y) < 36) return true;
@@ -12240,7 +12209,7 @@ function armyInRange(u, foe) {
     (d <= sq(WARBOT_RANGE_GAP) && overGap(u, foe)));
 }
 
-function armedThreat(v) { return isArmy(v) ? botArmed(v) : !!(BOTS[v.type].wild || BOTS[v.type].siege); }
+function armedThreat(v) { return isArmy(v) ? botArmed(v) : !!BOTS[v.type].wild; }
 
 /** Commit to the same detour while it is useful. Reject a long chase before taking a step. */
 function advanceOnBot(u, foe, dt) {
@@ -12372,7 +12341,7 @@ function warbotAct(u, dt) {
       if (!foe) foe = stand ? nearestEnemyBot(u.owner, u.x, u.y, Math.max(WARBOT_RANGE_GAP, botRange(u) || 0), true, false, true, (v) => armyInRange(u, v)) // (holding: anything it can reach)
         : nearestEnemyBot(u.owner, u.x, u.y, rally || escort ? 3.5 : 2.8, true, defending, true, accepts);
       // (An escort fights what comes at its convoy, not every hauler it passes: it would hold the convoy up for nothing.)
-      if (foe && escort && !isArmy(foe) && !BOTS[foe.type].wild && !BOTS[foe.type].siege) foe = null;
+      if (foe && escort && !isArmy(foe) && !BOTS[foe.type].wild) foe = null;
       if (!foe && defending) {
         const h = getE(t.home);
         if (h) foe = nearestEnemyBot(u.owner, h.x + 0.5, h.y + 0.5, SORTIE_REACH, true, true, true, accepts);
@@ -12902,335 +12871,8 @@ function ammoNear(u) {
   return S.buildings.some((b) => !b.dead && b.built && b.owner === u.owner && BDEFS[b.type].mil && (b.stock.ammo || 0) > 0 && S.zone[tIdx(b.x, b.y)] === zone);
 }
 
-/* ------------------------------------------------------------------ the Howitzer */
-
-/** Can Howitzer u fire at building b (a rival's, standing)? */
-function rocketTarget(u, b) { if (b && b.ent === 'u') return isHarrow(b) && !b.dead && b.task && b.task.ph !== 'up'; return b && !b.dead && b.owner >= 0 && foes(b.owner, u.owner) && !BDEFS[b.type].wild && S.players[b.owner] && !S.players[b.owner].out; }
-
-/** An enemy building in reach of a parked, loaded Howitzer: forts and guns first, then the nearest. */
-function rocketTargetNear(u) {
-  let best = null, bs = -Infinity;
-  for (const h of S.bots) { // (a Harrow in reach first: the gun's best use)
-    if (!rocketTarget(u, h)) continue;
-    const d = dist(u.x, u.y, h.x, h.y);
-    if (d > ROCKET.range - 0.25 || d < ROCKET.min) continue;
-    if (20 - d * 0.2 > bs) { bs = 20 - d * 0.2; best = h; }
-  }
-  if (best) return best;
-  for (const b of S.buildings) {
-    if (!rocketTarget(u, b) || !b.built) continue;
-    const d = dist(u.x, u.y, b.x + 0.5, b.y + 0.5);
-    if (d > ROCKET.range - 0.25 || d < ROCKET.min) continue;
-    const def = BDEFS[b.type], s = (def.war ? 8 : 0) + (def.mil ? 4 : 0) + (def.barrier ? -3 : 0) - d * 0.2; // defences first
-    if (s > bs) { bs = s; best = b; }
-  }
-  return best;
-}
-
-/** Where Howitzer u can take on Ammo: the nearest garrison or storage of its owner's holding enough, on its side of the water. */
-function rocketDepot(u) {
-  const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
-  let best = null, bd = Infinity;
-  for (const b of S.buildings) {
-    if (b.dead || !b.built || b.owner !== u.owner || !(BDEFS[b.type].mil || BDEFS[b.type].store) || BDEFS[b.type].bunker) continue;
-    if ((b.stock.ammo || 0) - (b.res.ammo || 0) < 1 || S.zone[tIdx(b.x, b.y)] !== zone) continue;
-    const d = dist2(b.x, b.y, u.x, u.y);
-    if (d < bd) { bd = d; best = b; }
-  }
-  return best;
-}
-
-/** Is Howitzer u dug in (spades down, barrel up), ready to fire? */
-function rocketDug(u) { return (u.deployT || 0) >= ROCKET.deploy; }
-
-/** Howitzer u packing up before it drives anywhere (ROCKET.pack s from dug in; faster when it has to flee). True once it can move. */
-function rocketPacked(u, dt, hurry) {
-  if (!(u.deployT > 0)) { u.deployT = 0; u.packing = false; return true; }
-  u.vel = 0; u.path = null; u.salvo = null; u.packing = true;
-  u.deployT = Math.max(0, u.deployT - (dt * ROCKET.deploy * (hurry ? 2 : 1)) / ROCKET.pack);
-  if (u.deployT <= 0) { u.packing = false; return true; }
-  return false;
-}
-
-/**
- * Where Howitzer u can fire on building b from: a free tile of open ground in its zone, about ROCKET.range - 2 tiles
- * from b toward u (nearer if u is already closer), the nearest such to that point. -1 if none.
- */
-function rocketSpot(u, b) {
-  const cx = b.x + 0.5, cy = b.y + 0.5, d = dist(u.x, u.y, cx, cy) || 1, want = clamp(d, ROCKET.min + 1, ROCKET.range - 2);
-  const px = cx + ((u.x - cx) / d) * want, py = cy + ((u.y - cy) / d) * want, zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
-  let best = -1, bd = Infinity;
-  for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
-    const i = Math.floor(px) + di, j = Math.floor(py) + dj;
-    if (!inMap(i, j)) continue;
-    const t = tIdx(i, j), e = dist(i + 0.5, j + 0.5, cx, cy);
-    if (S.bAt[t] || !walkable(t) || S.zone[t] !== zone || e > ROCKET.range - 0.5 || e < ROCKET.min + 0.5) continue;
-    const dd = dist2(i + 0.5, j + 0.5, px, py);
-    if (dd < bd) { bd = dd; best = t; }
-  }
-  return best;
-}
-
-/** Is a hauler on its way with Ammo for Howitzer u? */
-function rocketSupplyComing(u) {
-  const h = u.supplyBy ? getE(u.supplyBy) : null;
-  return !!(h && !h.dead && h.task && h.task.type === 'arty' && h.task.gun === u.id);
-}
-
-/**
- * Howitzer u, dug in on its owner's ground and a full Ammo or more short of shells, calls up a hauler: a free one takes
- * Ammo from the nearest garrison or storage holding some and drives it to the road beside the gun (within
- * ROCKET.supplyReach tiles), one run at a time. Off its own ground, or with no road beside it, it fetches its own.
- */
-function rocketCallSupply(u) {
-  if (u.rockets > ROCKET.mag - ROCKET.perAmmo || rocketSupplyComing(u)) return;
-  const road = rocketSupplyRoad(u);
-  if (road < 0) return;
-  const src = rocketDepot(u);
-  if (!src) return;
-  let h = null, hd = Infinity;
-  for (const v of S.bots) {
-    if (v.dead || v.owner !== u.owner || v.type !== 'hauler' || v.task || v.carry) continue;
-    const d = dist2(v.x, v.y, src.x, src.y);
-    if (d < hd) { hd = d; h = v; }
-  }
-  if (!h) return;
-  const n = Math.min(carryOf(h, 'ammo'), Math.ceil((ROCKET.mag - u.rockets) / ROCKET.perAmmo), Math.floor((src.stock.ammo || 0) - (src.res.ammo || 0)));
-  if (n < 1) return;
-  h.task = { type: 'arty', src: src.id, gun: u.id, good: 'ammo', phase: 'toSrc', n, road };
-  bump(src.res, 'ammo', n);
-  if (!goTo(h, src.x, src.y)) { bump(src.res, 'ammo', -n); h.task = null; return; }
-  u.supplyBy = h.id;
-}
-
-/** The road tile a hauler would bring Howitzer u its Ammo to: on its owner's ground within ROCKET.supplyReach tiles (and the gun's own tile its owner's too). -1 if none. */
-function rocketSupplyRoad(u) {
-  const ui = Math.floor(u.x), uj = Math.floor(u.y);
-  if (!inMap(ui, uj) || S.owner[tIdx(ui, uj)] !== u.owner) return -1;
-  let road = -1, bd = Infinity;
-  const R2 = ROCKET.supplyReach * ROCKET.supplyReach;
-  for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
-    const i = ui + di, j = uj + dj;
-    if (!inMap(i, j)) continue;
-    const t = tIdx(i, j), d = dist2(i + 0.5, j + 0.5, u.x, u.y);
-    if (!S.road[t] || d > R2 || d >= bd || S.owner[t] !== u.owner) continue;
-    road = t; bd = d;
-  }
-  return road;
-}
-
-/**
- * Howitzer u is out of shells (or short of them) where it's dug in: should it stay put for a hauler? Yes while one is
- * on its way; and where one could come (its own ground, a road beside it, Ammo in storage), for up to 12 s while it
- * calls one up (every second, until a hauler is free). Otherwise it packs up and fetches its own.
- */
-function rocketAwaitSupply(u) {
-  if (!rocketDug(u)) return false;
-  if (rocketSupplyComing(u)) { u.dryAt = 0; return true; }
-  if (rocketSupplyRoad(u) < 0 || !rocketDepot(u)) return false;
-  if (!u.dryAt) u.dryAt = S.time;
-  if (S.time - u.dryAt > 12) return false;
-  if (S.time - (u.supTry || -9) >= 1) { u.supTry = S.time; rocketCallSupply(u); }
-  return true;
-}
-
-/** A hauler's run with Ammo for a dug-in Howitzer (task 'arty'): to the storage, then to the road beside the gun. */
-function doArtySupply(u, t, dt) {
-  const src = getE(t.src);
-  if (t.phase === 'toSrc') {
-    if (!src || src.dead || src.owner !== u.owner) { if (src) bump(src.res, 'ammo', -t.n); u.task = null; return; }
-    if (!moveAlong(u, dt)) return;
-    bump(src.res, 'ammo', -t.n);
-    const got = Math.min(t.n, Math.floor(src.stock.ammo || 0));
-    if (got <= 0) { u.task = null; return; }
-    bump(src.stock, 'ammo', -got);
-    u.carry = 'ammo'; u.carryN = got; t.n = got; t.phase = 'toGun';
-    if (!goTo(u, t.road % S.W, (t.road / S.W) | 0)) { bump(src.stock, 'ammo', got); u.carry = null; u.carryN = 0; u.task = null; }
-    return;
-  }
-  if (!moveAlong(u, dt)) return;
-  const g = getE(t.gun);
-  if (g && !g.dead && dist2(g.x, g.y, u.x, u.y) <= 12) {
-    g.rockets = Math.min(ROCKET.mag, (g.rockets || 0) + t.n * ROCKET.perAmmo);
-    usedGood(u.owner, 'ammo', t.n);
-    if (isMe(g.owner)) addFx('ring', g.x, g.y, { color: PLAYER_COLORS[g.owner], r: 0.8 });
-  } else if (src && !src.dead && src.owner === u.owner) bump(src.stock, 'ammo', t.n); // the gun's gone: it goes back into storage
-  u.carry = null; u.carryN = 0; u.task = null; u.idleT = 0;
-}
-
-function updateRocket(u, dt) {
-  if (u.rockets === undefined || u.rockets > ROCKET.mag) u.rockets = Math.min(ROCKET.mag, u.rockets ?? ROCKET.mag);
-  if (u.task && u.task.type === 'flee') { u.salvo = null; if (rocketPacked(u, dt, true)) doFlee(u, dt); return; }
-  if (u.task && u.task.type === 'recycle') { u.salvo = null; if (rocketPacked(u, dt)) doRecycle(u, u.task, dt); return; } // (dug in: it packs up first)
-  u.cd = (u.cd || 0) - dt;
-  // A salvo under way: `salvo` shells `gap` s apart, then the crew reloads (`cycle` s) for the next one.
-  if (u.salvo) {
-    u.vel = 0;
-    const b = getE(u.salvo.target);
-    if (!rocketTarget(u, b) || !u.rockets) { u.salvo = null; return; }
-    if (u.cd > 0) return;
-    launchRocket(u, b);
-    u.rockets--;
-    u.salvo.n = (u.salvo.n || 0) + 1;
-    u.cd = ROCKET.gap;
-    if (u.salvo.n >= ROCKET.salvo || !u.rockets) { u.salvo = null; u.cd = ROCKET.cycle; }
-    return;
-  }
-  // Dug in on its own ground near a road: it calls up a hauler with Ammo.
-  if (rocketDug(u) && S.tick % 60 === u.id % 60) rocketCallSupply(u);
-  // Hurt (below REPAIR_BELOW.other): off to a Repair Station within ROCKET.repairReach tiles, then back to the
-  // building it was bombarding on your orders (or to its post).
-  if (!(u.task && u.task.type === 'repair') && S.tick % 30 === u.id % 30 && wantsRepair(u)) {
-    const c = findRepair(u);
-    if (c && dist(u.x, u.y, c.x + 0.5, c.y + 0.5) <= ROCKET.repairReach) {
-      const back = u.task && u.task.type === 'bombard' && !u.task.auto ? u.task.target : 0;
-      u.task = { type: 'repair', bld: c.id, back };
-      u.path = null;
-    }
-  }
-  const t = u.task;
-  if (!t) {
-    if (!u.rockets || (u.rockets < ROCKET.mag && !rocketDug(u))) {
-      if (rocketAwaitSupply(u)) return; // dug in, waiting for a hauler
-      u.dryAt = 0;
-      const d = rocketDepot(u);
-      if (d) u.task = { type: 'rearm', bld: d.id };
-      return;
-    }
-    // Back to the spot it was told to hold (u.post), if it's been away (reloading, or after a bombardment).
-    if (u.post && dist2(u.x, u.y, u.post.i + 0.5, u.post.j + 0.5) > 2.5 && S.tick % 30 === u.id % 30) { u.task = { type: 'park', i: u.post.i, j: u.post.j, home: true }; return; }
-    // Loaded and waiting: an enemy building in reach of where it stands is fair game, unless told to hold fire.
-    if (u.stance !== 'hold' && S.tick % 30 === u.id % 30) { const b = rocketTargetNear(u); if (b) u.task = { type: 'bombard', target: b.id, auto: true }; }
-    return;
-  }
-  if (t.type === 'bombard') {
-    const b = getE(t.target);
-    if (!rocketTarget(u, b)) { u.task = null; u.path = null; return; } // (stays dug in: the next target in reach may come)
-    if (!u.rockets) {
-      if (rocketAwaitSupply(u)) return; // dug in, waiting for a hauler
-      u.dryAt = 0;
-      const d = rocketDepot(u);
-      if (!d) { u.task = null; return; }
-      u.task = { type: 'rearm', bld: d.id, back: t.auto ? 0 : b.id };
-      return;
-    }
-    const cx = b.ent === 'u' ? b.x : b.x + 0.5, cy = b.ent === 'u' ? b.y : b.y + 0.5, d = dist(u.x, u.y, cx, cy);
-    if (d <= ROCKET.range - 0.25 && d >= ROCKET.min) {
-      // In reach: stop, dig in, then bring the gun to bear and fire salvo after salvo.
-      u.path = null; u.vel = 0; u.drive = 0;
-      const want = datan2(cy - u.y, cx - u.x);
-      if (!rocketDug(u)) {
-        if (!(u.deployT > 0)) u.face = want; // (it lines up before the spades go down)
-        u.deployT = (u.deployT || 0) + dt;
-        return;
-      }
-      const diff = wrapAngle(want - (u.face || 0));
-      u.face = wrapAngle((u.face || 0) + clamp(diff, -ROCKET.turn * dt, ROCKET.turn * dt));
-      if (Math.abs(diff) > 0.12) return;
-      if (u.cd <= 0) u.salvo = { target: b.id, n: 0 };
-      return;
-    }
-    if (t.auto) { u.task = null; return; } // firing at will, it never leaves its spot: only what's in reach from there
-    if (!rocketPacked(u, dt)) return;
-    let r;
-    if (d < ROCKET.min) {
-      // Too close: back off, straight away from it.
-      const L = d || 1, i = clamp(Math.round(u.x + ((u.x - cx) / L) * 4), 0, S.W - 1), j = clamp(Math.round(u.y + ((u.y - cy) / L) * 4), 0, S.H - 1);
-      r = travel(u, i, j, dt);
-    } else {
-      // Toward a firing spot: open ground on the line to it, a little inside its reach (the target's own tile can't
-      // be driven onto when it's a fort), picked once and again only if the way there fails.
-      if (!t.spot || S.bAt[t.spot] || !walkable(t.spot)) t.spot = rocketSpot(u, b);
-      r = t.spot >= 0 ? travel(u, t.spot % S.W, (t.spot / S.W) | 0, dt) : travel(u, b.x, b.y, dt);
-      if (r === null && t.spot >= 0) { t.tried = (t.tried || 0) + 1; t.spot = 0; if (t.tried < 4) r = false; }
-    }
-    if (r === null) { u.task = null; u.path = null; }
-    return;
-  }
-  if (t.type === 'rearm') {
-    const b = getE(t.bld);
-    if (!b || b.dead || b.owner !== u.owner || (b.stock.ammo || 0) < 1) { const d = rocketDepot(u); if (d && d !== b) t.bld = d.id; else { u.task = null; return; } return; }
-    if (!rocketPacked(u, dt)) return;
-    if (dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= 2.2) {
-      u.path = null; u.vel = 0;
-      t.time = (t.time || 0) + dt;
-      if (t.time < ROCKET.reload) return;
-      const want = Math.ceil((ROCKET.mag - u.rockets) / ROCKET.perAmmo), n = Math.min(want, Math.floor((b.stock.ammo || 0) - (b.res.ammo || 0)));
-      if (n <= 0) { u.task = null; return; }
-      bump(b.stock, 'ammo', -n);
-      usedGood(u.owner, 'ammo', n);
-      u.rockets = Math.min(ROCKET.mag, u.rockets + n * ROCKET.perAmmo);
-      const back = t.back;
-      u.task = back && rocketTarget(u, getE(back)) ? { type: 'bombard', target: back } : null; // (then back to its post: see above)
-      return;
-    }
-    if (travel(u, b.x, b.y, dt) === null) u.task = null;
-    return;
-  }
-  if (t.type === 'park') {
-    if (!rocketPacked(u, dt)) return;
-    const r = travel(u, t.i, t.j, dt);
-    if (r || r === null) u.task = null;
-    return;
-  }
-  if (t.type === 'repair') {
-    const c = getE(t.bld);
-    if (!c || c.dead || c.owner !== u.owner || !c.built) { if (u.inside) exitBuilding(u); u.task = null; u.path = null; return; }
-    if (u.inside === c.id) {
-      u.vel = 0;
-      if (u.hp >= u.maxHp || repairDry(c)) { // mended (or the Station ran out of Alloy): back to work
-        exitBuilding(u);
-        u.task = t.back && rocketTarget(u, getE(t.back)) ? { type: 'bombard', target: t.back } : null;
-      }
-      return;
-    }
-    if (!rocketPacked(u, dt)) return;
-    const r = travel(u, c.x, c.y, dt);
-    if (r) enterBuilding(u, c); else if (r === null) u.task = null;
-    return;
-  }
-  u.task = null;
-}
-
-/** Rocket truck u fires one rocket at building b: it lands within ROCKET.scatter of the middle of b's tile. */
-function launchRocket(u, b) {
-  const k = S.tick + u.id * 7 + u.rockets;
-  const bx = b.ent === 'u' ? b.x : b.x + 0.5, by = b.ent === 'u' ? b.y : b.y + 0.5; // (a Harrow: at its middle)
-  const x1 = bx + (hash2(k, u.id, 3) - 0.5) * 2 * ROCKET.scatter, y1 = by + (hash2(u.id, k, 5) - 0.5) * 2 * ROCKET.scatter;
-  const d = dist(u.x, u.y, x1, y1);
-  const mx = u.x + dcos(u.face) * 0.26, my = u.y + dsin(u.face) * 0.26; // the raised barrel's end (its muzzle mark, dug in: 0.34 of the sprite ahead)
-  S.missiles.push({ rocket: true, owner: u.owner, from: u.id, target: b.id, t: 0, dur: Math.max(1.2, d / ROCKET.speed), x0: mx, y0: my, x1, y1 });
-  addFx('muzzle', mx, my, { a: u.face, color: '#ffd27a', life: 0.16, big: true });
-  addFx('flash', mx, my, { r: 0.6, life: 0.12 });
-  addFx('smoke', mx, my, { r: 0.55, life: 1.6 });
-  addFx('smoke', u.x - dcos(u.face) * 0.3, u.y - dsin(u.face) * 0.3, { r: 0.4, life: 1.1 }); // dust kicked up by the recoil
-  if (isMe(u.owner) || (b.ent !== 'u' && isMe(b.owner))) sfx('howitzer');
-}
-
-/** Does a Howitzer's shell do ROCKET.fortMul damage to building b (a defence or an Outpost)? */
-function rocketFort(b) { return DEFENCE_TYPES.has(b.type) || BDEFS[b.type].mil; }
-
-/** A Howitzer's shell lands: it knocks ROCKET.damage off its target (×fortMul off a defence; forts no lower than MISSILE_FLOOR), and hurts what's round it. */
-function rocketImpact(m) {
-  if (domeCatch(m.x1, m.y1, m.owner, 'rocket', m.x0, m.y0)) return; // (fired from outside a Shield Dome over it)
-  blastFx(m.x1, m.y1, 0.85);
-  scarBlast(m.x1, m.y1, 0.85);
-  sfx('howitzerhit', m.x1, m.y1);
-  const b = getE(m.target);
-  if (b && b.ent !== 'u' && !b.dead && b.owner >= 0 && foes(b.owner, m.owner)) (S.players[b.owner].shelledBy = S.players[b.owner].shelledBy || {})[m.from] = S.time; // (the AI hunts it down: aiSiege)
-  const direct = !!(b && b.ent !== 'u' && !b.dead && foes(b.owner, m.owner) && Math.floor(m.x1) === b.x && Math.floor(m.y1) === b.y);
-  if (direct) rocketHit(b, ROCKET.damage * (rocketFort(b) ? ROCKET.fortMul : 1), m.owner);
-  // Splash on what's round it (the target too, on a near miss: a defence takes fortMul of it there as well).
-  const s2 = ROCKET.splash * ROCKET.splash;
-  for (const e of S.buildings.slice()) {
-    if ((e === b && direct) || e.dead || !foes(e.owner, m.owner) || e.owner < 0 || BDEFS[e.type].wild || dist2(e.x + 0.5, e.y + 0.5, m.x1, m.y1) > s2) continue;
-    rocketHit(e, ROCKET.splashBld * (e === b && rocketFort(e) ? ROCKET.fortMul : 1), m.owner);
-  }
-  for (const u of S.bots) if (!u.dead && !u.inside && foes(u.owner, m.owner) && !BOTS[u.type].wild && dist2(u.x, u.y, m.x1, m.y1) <= s2) damageBot(u, ROCKET.botDamage);
-  for (const u of S.bots) if (!u.dead && isHarrow(u) && dist2(u.x, u.y, m.x1, m.y1) <= sq(ROCKET.splash + HARROW.r)) damageBot(u, ROCKET.damage * ROCKET.fortMul); // (a Harrow: the shell's full weight)
-}
-
-function rocketHit(b, dmg, by) {
+/** A heavy shell (a Mortar Pit's, aimed at it) lands on enemy building b: `dmg` off it (forts no lower than MISSILE_FLOOR). */
+function shellBuilding(b, dmg, by) {
   const def = BDEFS[b.type];
   b.armor -= keepShield(b, dmg);
   b.lastHit = S.time;
@@ -13247,14 +12889,6 @@ function rocketHit(b, dmg, by) {
     b.lastAlert = S.time;
     postMsg(b.owner, `Enemy artillery is shelling your ${def.name}!`, b.x, b.y, 'bad');
   }
-}
-
-/** Send selected Howitzers to bombard enemy building `target` (they drive into reach and reload as needed). */
-function orderBombard(owner, ids, target) {
-  const trucks = ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && BOTS[u.type].siege);
-  if (!rocketTarget(trucks[0] || { owner }, target)) return 0;
-  for (const u of trucks) { u.salvo = null; u.path = null; u.task = { type: 'bombard', target: target.id }; } // (dug in, it stays dug in if the new target is in reach)
-  return trucks.length;
 }
 
 /* ------------------------------------------------------------------ army orders (rally points) */
@@ -13785,15 +13419,15 @@ function followRallies() {
 function orderable(owner, ids) {
   return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && isArmy(u));
 }
-/** Selected units: warbots, Howitzers, spacecraft and Graders (GRADER_HAND). */
+/** Selected units: warbots, spacecraft, Graders (GRADER_HAND) and the Tunneler. */
 function selectable(owner, ids) {
-  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].siege || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler)); // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
+  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler)); // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
 }
-/** Selected Howitzers sent to (i, j): they drive there and wait (firing at anything that comes in reach). */
+/** A selected Tunneler sent to (i, j): it drives there and waits (updateTunneler). */
 function orderPark(owner, ids, i, j) {
   if (!inMap(i, j) || !walkable(tIdx(i, j))) return 0;
-  const trucks = ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (BOTS[u.type].siege || (BOTS[u.type].tunneler && !u.tnF)));
-  for (const u of trucks) { u.salvo = null; u.path = null; u.task = { type: 'park', i, j }; u.post = { i, j }; } // (dug in, it packs up first) (a Tunneler drives there: updateTunneler)
+  const trucks = ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && BOTS[u.type].tunneler && !u.tnF);
+  for (const u of trucks) { u.path = null; u.task = { type: 'park', i, j }; u.post = { i, j }; }
   return trucks.length;
 }
 
@@ -14776,7 +14410,7 @@ function agRaidPick(g, n) {
   for (const u of S.bots) {
     if (u.dead || u.inside || u.dropping || u.under || u.owner < 0 || !foes(u.owner, g.owner)) continue;
     const bt = BOTS[u.type];
-    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.siege || bt.rail) continue;
+    if (isArmy(u) || bt.wild || bt.air || bt.sea || bt.rail) continue;
     if (!inMap(Math.floor(u.x), Math.floor(u.y)) || !walkable(tIdx(Math.floor(u.x), Math.floor(u.y)))) continue;
     consider('u', u.id, u.x, u.y, u.type === 'worker' ? 3 : 5, (u.maxHp || 5) * 2);
   }
@@ -15000,8 +14634,8 @@ function carrierDanger(c) {
   if (c.path) for (let k = c.pi, e = Math.min(c.path.length, c.pi + TROOP.look); k < e; k++) if (rideHot(c.owner, c.path[k], 0, 5)) return 1;
   return 0;
 }
-/** An enemy robot a carrier keeps TROOP.foe tiles from: armed army robots, Howitzers, and the Murmur out roaming (not a nest's guards at home: the danger map has their ring). */
-function carrierThreat(v) { return isArmy(v) ? botArmed(v) : !!(BOTS[v.type].siege || (BOTS[v.type].wild && !(v.task && v.task.type === 'guard'))); }
+/** An enemy robot a carrier keeps TROOP.foe tiles from: armed army robots and the Murmur out roaming (not a nest's guards at home: the danger map has their ring). */
+function carrierThreat(v) { return isArmy(v) ? botArmed(v) : !!(BOTS[v.type].wild && !(v.task && v.task.type === 'guard')); }
 
 /** The walkable open tiles round carrier c on its ground (up to n), for its riders to get out onto: its own tile first. */
 function carrierSpots(c, n) {
@@ -15511,7 +15145,7 @@ function updateMissiles(dt) {
   for (const m of S.missiles) {
     m.t += dt;
     // (Hollowgate: a Missile, bomb, napalm canister or nuclear missile that comes down on the caves bursts on the roof: nothing reaches in.)
-    if (S.cave && !m.shell && !m.rocket && m.t >= m.dur && caveAt(m.x1, m.y1)) { addFx('puff', m.x1, m.y1, { r: 0.7, life: 1 }); continue; }
+    if (S.cave && !m.shell && m.t >= m.dur && caveAt(m.x1, m.y1)) { addFx('puff', m.x1, m.y1, { r: 0.7, life: 1 }); continue; }
     if (m.shell) {
       if (S.tick % 4 === 0 && m.t < m.dur) { const k = m.t / m.dur; addFx('puff', lerp(m.x0, m.x1, k), lerp(m.y0, m.y1, k) - dsin(k * Math.PI) * 2.2, { r: 0.1, life: 0.6 }); }
       if (m.t >= m.dur) shellImpact(m);
@@ -15519,11 +15153,6 @@ function updateMissiles(dt) {
     }
     if (m.bomb) {
       if (m.t >= m.dur) bombImpact(m);
-      continue;
-    }
-    if (m.rocket) {
-      if (S.tick % 2 === 0 && m.t < m.dur) { const k = m.t / m.dur; addFx('puff', lerp(m.x0, m.x1, k), lerp(m.y0, m.y1, k) - dsin(k * Math.PI) * 1.2, { r: 0.08, life: 0.5 }); }
-      if (m.t >= m.dur) rocketImpact(m);
       continue;
     }
     if (m.nuke) {
@@ -15556,7 +15185,7 @@ function missileFloor(b) { return BDEFS[b.type].city ? 0 : Math.max(1, Math.roun
 /**
  * A building weapons can only knock down to its missileFloor, never destroy: a Command Base or a Keep (they
  * have to be captured by warbots on the ground). Every other building, Outposts and Bunkers included, a
- * Missile, a bomb or a Howitzer's rockets can knock out.
+ * Missile or a bomb can knock out.
  */
 function captureOnly(b) { return !!(b.built && (b.type === 'lander' || BDEFS[b.type].keep || BDEFS[b.type].city)); } // (and Arrival City, to 0: cityDown)
 
@@ -17275,7 +16904,7 @@ function moveOff(u, to, dmg) {
 /** Drop bot u's route (it crosses ground that has changed): a soldier keeps its orders and finds a new way; anyone else is given new work. */
 function dropPath(u) {
   u.path = null; u.vel = 0; u.deck = null;
-  if (isArmy(u) || BOTS[u.type].siege) return;
+  if (isArmy(u)) return;
   cancelTask(u); u.task = null;
 }
 
@@ -17518,7 +17147,7 @@ function openFault() {
  * The Dam (S.dam: laid out by damShape in world.js; DAM in defs.js). Each dam d stands over colony d.k's valley. Any
  * colony orders any dam wrecked (bit p of d.by) or shored up (bit p of d.mend) from its panel (the damOrder order).
  * Three times a second (damTick): every armed army robot of a colony that ordered it wrecked, within DAM.reach of the
- * dam's face, takes DAM.hit a second off it (a Howitzer within DAM.siegeReach, DAM.siege); free Workers of a colony that
+ * dam's face, takes DAM.hit a second off it; free Workers of a colony that
  * ordered it shored up (damRun, from dispatch) mend it while nothing has hit it for DAM.calm seconds. At 0 it breaks
  * (damBreak): its middle goes, a ramp of rubble up to the lakebed. Then the flood (damFlood): its front runs down the
  * valley at DAM.speed tiles a second over the tiles damShape found (d.flood, with when it gets to each: d.fd, a
@@ -17579,10 +17208,9 @@ function damTick(dt) {
     const by = new Map();
     if (d.by) for (const u of S.bots) {
       if (u.dead || u.inside || u.owner < 0 || !((d.by >> u.owner) & 1) || BOTS[u.type].air || aloft(u)) continue;
-      const siege = !!BOTS[u.type].siege;
-      if (!siege && !(isArmy(u) && botArmed(u))) continue;
-      if (damDist(d, u.x, u.y) > (siege ? DAM.siegeReach : DAM.reach)) continue;
-      const h = (siege ? DAM.siege : DAM.hit) * dt * (S.players[u.owner].ai ? S.players[u.owner].mult || 1 : 1);
+      if (!(isArmy(u) && botArmed(u))) continue;
+      if (damDist(d, u.x, u.y) > DAM.reach) continue;
+      const h = DAM.hit * dt * (S.players[u.owner].ai ? S.players[u.owner].mult || 1 : 1);
       dmg += h; by.set(u.owner, (by.get(u.owner) || 0) + h);
       if (hash2(u.id, S.tick, 77) < 0.25) { const c = damMid(d); addFx('tracer', u.x, u.y - 0.2, { x2: clamp(u.x, d.x0, d.x1 + 1), y2: clamp(u.y, d.y0, d.y1 + 1) - 0.3, life: 0.08, color: PLAYER_COLORS[u.owner] }); if (hash2(u.id, S.tick, 78) < 0.3) addFx('dust', c.x + (hash2(u.id, S.tick, 79) - 0.5) * (d.x1 - d.x0 + 1), c.y - 0.3, { r: 0.4 }); }
     }
@@ -20100,13 +19728,13 @@ function updateNest(b) {
  * A nest fights back (MURMUR.alarm; the owner's call, Nov 23 2026). Shot at from out of its guards' reach (guardKeep):
  * a Mortar Pit or a turret shooting its guards, a Silo's Missile, a Railgunner, a warbot or a Bunker firing from further
  * off, or any colony building at all (the guards never go for buildings by themselves), its Murmur come out for the
- * shooter (a Howitzer's shells and a bomber's bombs never touch the Murmur, so those never stir them):
+ * shooter (a bomber's bombs never touch the Murmur, so those never stir them):
  * its guards by day or night, and at night the plain packs up within `packR` tiles of it (by day there are none up:
  * the nests send no packs by day). They go for the shooter itself, a building as much as a robot (a Scuttler batters a
  * building down to 1 armor at most, as on any raid; a Brute breaks through a Wall or Gate; walled off, they go for the
  * Wall in the way), biting what gets in their way; never anything in the air (a plane is out of their reach, and a
  * bomber's bombs never touch the Murmur) or out at sea. The alarm lasts `last` seconds from the latest hit, and only
- * while the shooter is within `leash` tiles of the nest: past that (a Silo across the map, a Howitzer that drives off)
+ * while the shooter is within `leash` tiles of the nest: past that (a Silo across the map)
  * they let it be, and the guards go back to the nest, the packs to their raid. The nest keeps it in b.alT (until when),
  * b.alId (the shooter) and b.alMsg (when its owner was last told); a creature's task { type: 'avenge', target, n (the
  * nest), g (a guard), wall, and a pack's raid to go back to: x, y, until, night }.
@@ -21855,7 +21483,7 @@ function murmurThreat(u, t, dt) {
     if (isWildBot(w)) { if (w.task && w.task.night && dist2(w.x, w.y, u.x, u.y) <= B.packR * B.packR) mine += B.w[w.type] || 1; }
     else if (murmurArmedFoe(w, u) && dist2(w.x, w.y, v.x, v.y) <= 16) theirs += BOTS[w.type].hp / B.robotW;
   }
-  if (!theirs) theirs = BOTS[v.type].hp / B.robotW; // (an unarmed robot that hit it: a train's gun, a Howitzer)
+  if (!theirs) theirs = BOTS[v.type].hp / B.robotW; // (an unarmed robot that hit it: a train's gun)
   // (Cornered: fallen back avoidMost times and still being shot, it turns and fights.)
   const cornered = (t.av || 0) >= B.avoidMost && u.hitT !== undefined && S.time - u.hitT < B.hitFor;
   // (Fallen back as often as it will and not shot at: on its way, past it; the moment it's shot, cornered.)
@@ -22167,7 +21795,7 @@ function spawnHarrow(x, y, p, o = {}) {
   }
   if (!o.quiet) for (const P of S.players) {
     if (P.absent || P.out || isWild(P.id)) continue;
-    postMsg(P.id, P.id === p ? 'A Harrow has broken out of the ground and is coming for your colony! The biggest of the Murmur: small arms barely scratch it. Gather a real army in the open, spread out, with Railgunners, Howitzers and Torches.'
+    postMsg(P.id, P.id === p ? 'A Harrow has broken out of the ground and is coming for your colony! The biggest of the Murmur: small arms barely scratch it. Gather a real army in the open, spread out, with Railgunners and Torches.'
       : `A Harrow has broken out of the ground, heading for ${playerName(p)}.`, i, j, P.id === p ? 'lost' : 'warn');
   }
   return u;
@@ -23531,7 +23159,7 @@ function deploySpot(owner, i, j, zone, terr) {
   return best;
 }
 
-/** A free tile within 3 of vehicle u (a Crawler, a Howitzer) to wait on, off buildings and roads (it would hold up the traffic), in its zone. -1 if none. */
+/** A free tile within 3 of vehicle u (a Crawler) to wait on, off buildings and roads (it would hold up the traffic), in its zone. -1 if none. */
 function crawlerPark(u) {
   const i0 = Math.floor(u.x), j0 = Math.floor(u.y), z = S.zone[tIdx(i0, j0)];
   let best = -1, bd = Infinity;
@@ -26570,7 +26198,7 @@ function railHits() {
 /** Train u hits robot or vehicle v: v is wrecked, the train takes RAIL_SIG.hit by v's size (and a big one stops it). */
 function railHit(u, v) {
   const bt = BOTS[v.type];
-  const k = bt.crawler || bt.train ? 'big' : bt.truck ? 'truck' : isArmy(v) || bt.siege ? (bt.shield || bt.flame || bt.siege || bt.hp >= 30 ? 'heavy' : 'bot') : 'light';
+  const k = bt.crawler || bt.train ? 'big' : bt.truck ? 'truck' : isArmy(v) ? (bt.shield || bt.flame || bt.hp >= 30 ? 'heavy' : 'bot') : 'light';
   const x = v.x, y = v.y, name = bt.name;
   addFx('boom', x, y, { r: k === 'big' || k === 'truck' ? 0.8 : 0.45 });
   for (let i = 0; i < 5; i++) addFx('spark', x - 0.3 + 0.6 * hash2(u.id, S.tick, 50 + i), y - 0.3 + 0.6 * hash2(v.id, S.tick, 60 + i), { color: '#ffd98a' });
@@ -31652,13 +31280,13 @@ function scarHeal(i, j) {
 /**
  * Robot u has been destroyed (killBot, not shut down quietly): what's left of it stays (scrapAdd), and the blast it went up
  * in scars the ground (scarBlast: a scorch, on Full a shell hole) and kills any animal it catches. Small bits from a Worker or a Hauler, a broken hull from a warbot (a Torch's worth more), a
- * big burnt wreck from a Bulwark, a vehicle, a train, a Crawler or a Howitzer. Not the Murmur (they take their dead), a ship (it
+ * big burnt wreck from a Bulwark, a vehicle, a train or a Crawler. Not the Murmur (they take their dead), a ship (it
  * sinks) or an aircraft (its wreck is its own: crashLand).
  */
 function scarBotDown(u) {
   const bt = BOTS[u.type];
   if (!scarLevel() || !bt || bt.wild || bt.sea || bt.air) return;
-  const heavy = !!(bt.truck || bt.rail || bt.crawler || bt.siege || bt.magpod || bt.shield);
+  const heavy = !!(bt.truck || bt.rail || bt.crawler || bt.magpod || bt.shield);
   const k = heavy ? 2 : bt.army ? 1 : 0;
   const v = heavy ? Math.max(1.5, (bt.parts || 3) / 2) : (bt.parts || 1) > 1 ? 1 : 0.5;
   scrapAdd(u.x, u.y, v, k, u.owner);
@@ -34391,7 +34019,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
   let sent = 0, mk = kind || 'squad';
   u.aboard = [];
   if (Array.isArray(ids) && ids.length) {
-    const vs = ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].magpod && !BOTS[v.type].crawler && !BOTS[v.type].truck && !BOTS[v.type].siege && !v.ferryWait && !v.dropping && (v.inside ? S.zone[tIdx(getE(v.inside).x, getE(v.inside).y)] : botZone(v)) === zone);
+    const vs = ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].magpod && !BOTS[v.type].crawler && !BOTS[v.type].truck && !v.ferryWait && !v.dropping && (v.inside ? S.zone[tIdx(getE(v.inside).x, getE(v.inside).y)] : botZone(v)) === zone);
     if (!vs.length) return orderFetch(owner, u, ids, i, j, inMap(i, j) && S.bAt[tIdx(i, j)] === base.id); // (none can walk to its pad: it flies out to fetch them, home if its pad was tapped)
     vs.sort((a, c) => dist2(a.x, a.y, base.x, base.y) - dist2(c.x, c.y, base.x, base.y));
     for (const v of vs.slice(0, seats)) { board(v); sent++; }
@@ -34425,7 +34053,7 @@ function orderSquad(owner, u, i, j, ids, kind, n) {
 
 /** Army robots of `ids` a Dropship can fetch (ones that walk, out in the field: not aboard or inside anything). */
 function fetchable(owner, ids) {
-  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !BOTS[v.type].siege && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
+  return ids.map(getE).filter((v) => v && !v.dead && v.owner === owner && isArmy(v) && !BOTS[v.type].craft && !BOTS[v.type].air && !BOTS[v.type].sea && !BOTS[v.type].rail && !BOTS[v.type].crawler && !v.ferryWait && !v.dropping && !v.inside && botZone(v) >= 0);
 }
 
 /**
@@ -35535,7 +35163,7 @@ function flagBattery(u, dt) {
     if (S.fx.length < FX_MAX || !n) addFx('capshell', mx, my, { x2: tg.x + jx, y2: tg.y + jy, life: Math.max(0.2, dist(mx, my, tg.x, tg.y) / 12), k: n, big: 1 });
     if (!tg.dead) capHit(tg, B.cap, u.owner, mx, my);
   });
-  if (isMe(u.owner) || isMe(tg.owner)) sfx('howitzer', u.x, u.y);
+  if (isMe(u.owner) || isMe(tg.owner)) sfx('broadside', u.x, u.y);
 }
 
 /** Point-defence on capital ship u (its `pd`): every `reload` s, a burst at the nearest enemy craft in the air within `range` of its hull (Gunships first), else at an enemy robot on the ground within `ground`. */
@@ -35812,7 +35440,7 @@ function lineFire(u, tg) {
     else if (BOTS[tg.type].craft && (tg.alt || 0) > 0.3) craftHit(tg, L.craft, u.owner, mx, my);
     else damageBot(tg, L.bot, mx, my);
   }
-  if (isMe(u.owner) || isMe(tg.owner)) sfx('howitzer', u.x, u.y);
+  if (isMe(u.owner) || isMe(tg.owner)) sfx('broadside', u.x, u.y);
 }
 /** A Line Ship's shell hits building b: as a Gunship's laser (a Command Base or Keep held at its floor, anything else wrecked at 0). */
 function lineBld(b, dmg, by) {

@@ -98,7 +98,7 @@ function ecHaulers() {
 
 /** A Bot Foundry of yours that can take an order for Haulers now (a built one, under the robot limit), or null. */
 function ecFoundry() {
-  if (BOTS_OFF.has('hauler') || botCount(ME) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return null;
+  if (botCount(ME) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return null;
   return S.buildings.find((b) => !b.dead && b.owner === ME && b.built && b.type === 'foundry' && !b.paused && !b.cut) || null;
 }
 

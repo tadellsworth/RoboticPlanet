@@ -1,6 +1,6 @@
 /*
  * Battle effects, drawn in code (all cosmetic): tracer rounds, muzzle flashes, fireballs with shock rings
- * and sparks, burning wreckage, missile and rocket trails, the pulse cannon's charge-up, and the eerie green
+ * and sparks, burning wreckage, missile trails, the pulse cannon's charge-up, and the eerie green
  * glow and haze a nuclear blast leaves behind. Everything that burns or flashes also lights the ground
  * round it, faintly by day and strongly at dusk and night (fxNight), so a battle at night is a show of light.
  * drawEffects (render.js) hands each effect here; nothing in this file touches the game state or its RNG.
@@ -336,11 +336,11 @@ function fxShake(ox, oy, z) {
   return a;
 }
 
-/* ------------------------------------------------------------------ missiles, rockets, shells */
+/* ------------------------------------------------------------------ missiles and shells */
 
 /** Where missile m is at fraction q of its flight (world tiles; y raised by its height), and its ground point. */
 function fxFlight(m, q) {
-  const H = m.nuke ? 7 : m.rocket ? ROCKET.arc : m.shell ? 2.2 : 2.5;
+  const H = m.nuke ? 7 : m.shell ? 2.2 : 2.5;
   const gx = lerp(m.x0, m.x1, q), gy = lerp(m.y0, m.y1, q);
   return { x: gx, y: gy - Math.sin(q * Math.PI) * H, gx, gy };
 }
@@ -348,13 +348,12 @@ function fxFlight(m, q) {
 const FX_TRAIL = { // smoke left behind: how long a puff lasts (s), how big it gets (tiles), how dense
   missile: { life: 2.6, r0: 0.16, r1: 0.55, step: 0.09, glow: '#ffb347', flame: 0.42 },
   nuke: { life: 4, r0: 0.26, r1: 0.95, step: 0.14, glow: '#ffd27a', flame: 0.8 },
-  rocket: { life: 1.8, r0: 0.07, r1: 0.26, step: 0.08, glow: '#ffcf8a', flame: 0.15 }, // a Howitzer's shell: its tracer and a thin smoke trail
   shell: { life: 0, glow: '#ffcf8a', flame: 0 },
 };
-function fxKind(m) { return m.nuke ? 'nuke' : m.rocket ? 'rocket' : m.shell ? 'shell' : m.bomb ? null : 'missile'; }
+function fxKind(m) { return m.nuke ? 'nuke' : m.shell ? 'shell' : m.bomb ? null : 'missile'; }
 
 /**
- * Behind each missile, rocket and shell in flight: its smoke trail (puffs along the path, swelling and fading
+ * Behind each missile and shell in flight: its smoke trail (puffs along the path, swelling and fading
  * with age), a hot exhaust streak and flame glow, and light on the ground under it at night. Trails stay a
  * moment after their missile lands, fading out. Drawn before the missiles themselves.
  */
@@ -381,7 +380,7 @@ function drawTrails(ctx, ox, oy, z) {
       continue;
     }
     // the exhaust: a hot streak and a flickering flame glow, lighting the ground below
-    const b = fxFlight(m, Math.max(0, k - (kind === 'rocket' ? 0.07 : 0.05)));
+    const b = fxFlight(m, Math.max(0, k - 0.05));
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     const gr = ctx.createLinearGradient(ox + b.x * z, oy + b.y * z, sx, sy);
     gr.addColorStop(0, 'rgba(255,140,40,0)'); gr.addColorStop(0.7, 'rgba(255,190,90,0.8)'); gr.addColorStop(1, 'rgba(255,250,230,1)');

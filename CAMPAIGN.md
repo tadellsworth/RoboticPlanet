@@ -73,7 +73,7 @@ The war turns serious, and the colony reaches for home. Every answer it gets is 
 
 - **Map:** the Polar Caps (polar snow). Rival: a TYRIAN colony run by the Warden (Turtle).
 - **Objectives:** Break through the Warden's walls and shields. Capture its Command Base.
-- **Teaches:** Howitzers, siege tactics.
+- **Teaches:** Siege tactics: Torches, Bulwarks and Missiles against walls and shields.
 - **Story:** "Position held. Day 12,054." On defeat: "Relief has not arrived." Its archive dates the last transmission. Probability of contact: 0.15%.
 
 ### 7. The Delta

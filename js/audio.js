@@ -246,9 +246,9 @@ function _noise(dur, vol, o) {
 
 const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 0.5, ratchet: 0.4, press: 0.6, drill: 0.35, pumpthump: 0.3, beeps: 0.3, chop: 0.2, honkfar: 1.5,
   touchdown: 0.4, approach: 0.8, planetakeoff: 0.8, trainhorn: 1.2, xinghorn: 2.5, brakes: 1, airhiss: 1, couple: 0.6, clack: 0.05, streamchime: 1.2, streamxing: 2.5, regen: 1, streamsigh: 1, whoosh: 1.2, sclack: 0.04, shiphorn: 2.5, bubble: 0.15, cricket: 0.1,
-  launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, rocket: 0.12, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
+  launch: 0.3, drizzle: 0.8, mdcharge: 0.8, mdlaunch: 0.4, mdcatch: 0.3, mdburst: 0.2, mdthud: 0.3, takeoff: 1.5, chute: 0.4, flakfire: 0.25, flak: 0.12, boom: 0.12, shellhit: 0.09, missilehit: 0.2, laser: 0.08, pulse: 0.14, hit: 0.07, produce: 0.25, alert: 1.5, complete: 0.3, order: 0.15,
   deepsurge: 0.8, weld: 0.25, scrape: 0.3, hiss: 0.6, airbrake: 1.8, honk: 2.5, passby: 0.35, beepback: 0.9, toot: 1, chirp: 0.15, servo: 0.25, nuke: 2, siren: 4, klaxon: 2.5, nukelaunch: 3,
-  bombhit: 0.12, howitzerhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
+  bombhit: 0.12, fireball: 0.2, collapse: 0.15, botboom: 0.1, trainhit: 0.2, bombfall: 0.15, incoming: 0.3, nukefall: 3,
   planefall: 0.3, blimpfall: 0.3, aircrash: 0.3, aircrashnear: 0.3,
   flame: 0.45, shieldhit: 0.08, shieldbreak: 0.3, arc: 0.12, rail: 0.18, railcharge: 0.3,
   lancecharge: 2, lancefire: 1, domehit: 0.12, domefall: 1, citychime: 2.5, cityclock: 3,
@@ -267,7 +267,7 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
  * screen, a missile's roar further.)
  */
 const BLAST_SIZE = {
-  flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, howitzerhit: 1.1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
+  flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
   bombfall: 0.9, incoming: 1.2, nukefall: 3.2, nukelaunch: 2.8, // (a nuclear missile lifting off: heard far off)
   planefall: 0.9, blimpfall: 0.9, aircrash: 1.5, aircrashnear: 0.9, // (an aircraft shot down: its fall heard only on screen, its crash further off by those it concerns)
   flame: 0.5, shieldhit: 0.45, shieldbreak: 0.6, arc: 0.5, rail: 0.6, railcharge: 0.4, // (heard only on screen)
@@ -354,7 +354,7 @@ function grains(D, list, type, q) {
  *   6. the echo off the hills: a slapback and the effects reverb, more of both the further off it is.
  * o: size (1: a building going up; a missile 1.8, a mortar shell 0.55), far (0..1, see blastWhere), gain (its level),
  * fire (a fuel blast: no crack, a whoomph as the fireball blooms, then the fire crackling and roaring on), air
- * (a shell bursting in the sky: no thump, no debris), deep (heavy ordnance: a bomb, a Howitzer shell, a
+ * (a shell bursting in the sky: no thump, no debris), deep (heavy ordnance: a bomb, a
  * missile: a duller crack and a darker blast, a lower, longer thump, a resonant low boom under it all and a
  * heavier rumble rolling on), delay. Every one comes out a little different.
  */
@@ -667,11 +667,10 @@ function sfx(name, dest, y, dur) {
       duckMusic(0.5, 2.5);
       break;
     // Explosions (see blast): a building going up, a Mortar shell landing; heavy ordnance with a deep boom (a
-    // Howitzer shell, a Vulcan Bomber's bomb, a Silo's missile); a Refinery or loaded Tanker going up in a fireball.
+    // Vulcan Bomber's bomb, a Silo's missile); a Refinery or loaded Tanker going up in a fireball.
     case 'boom': blast(D, { size: 1, far, gain: 0.6 }); duckMusic(0.6, 0.7); break;
     case 'shellhit': blast(D, { size: 0.55, far, gain: 0.6 }); duckMusic(0.75, 0.4); break;
     case 'bombhit': blast(D, { size: 1.35, far, gain: 0.72, deep: true }); duckMusic(0.5, 1.2); break;
-    case 'howitzerhit': blast(D, { size: 1.1, far, gain: 0.6, deep: true }); duckMusic(0.6, 0.9); break;
     case 'missilehit': blast(D, { size: 1.8, far, gain: 0.8, deep: true }); duckMusic(0.4, 1.6); break;
     case 'fireball': blast(D, { size: 1.3, far, gain: 0.6, fire: true }); duckMusic(0.5, 1.2); break;
     case 'botboom': blast(D, { size: 0.6, far, gain: 0.4 }); break; // (a robot blowing up)
@@ -752,15 +751,11 @@ function sfx(name, dest, y, dur) {
     // A co-op ping (js/coop.js): two bright sonar blips, rising, a spot marked for both of you.
     case 'ping': _tone(1320, 0.09, 'sine', 0.07, 1500, 0, D); _tone(1760, 0.16, 'sine', 0.06, 1900, 0.11, D); break;
     // A missile leaving its Silo: the ignition pop, then the motor's roar climbing as it rises away.
-    // A Howitzer firing: a deep, heavy cannon boom rolling away.
-    case 'howitzer':
+    // A Line Ship's broadside: a deep, heavy cannon boom rolling away.
+    case 'broadside':
       _noise(0.08, 0.2, { type: 'lowpass', freq: 1400, attack: 0.001, dest: D });
       _noise(1.1, 0.12, { type: 'lowpass', freq: 380, to: 90, attack: 0.01, delay: 0.02, dest: D });
       _tone(46, 0.7, 'sine', 0.16, 28, 0.0, D);
-      break;
-    case 'rocket': // a short rocket whoosh off a launcher rack
-      _noise(0.04, 0.12, { type: 'highpass', freq: 1800, attack: 0.002, dest: D });
-      _noise(0.6, 0.12, { type: 'bandpass', freq: 600, to: 2600, q: 1.1, attack: 0.04, dest: D });
       break;
     // The Mass Driver: its capacitor banks charging (a deep electric hum climbing, a thin capacitor whine over it, a
     // crackle building), then the shot: a hard electromagnetic crack and a heavy thump, the coils' ring, and the canister

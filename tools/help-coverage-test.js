@@ -8,8 +8,8 @@ const root = path.join(__dirname, '..');
 const ctx = { console, Math, JSON, Set, Map, Array, Object, Number, String };
 vm.createContext(ctx);
 vm.runInContext(['util.js', 'defs.js'].map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n') +
-  '\n;this.__ = { BDEFS, BOTS, BOTS_OFF, BUILD_MENU };', ctx);
-const { BDEFS, BOTS, BOTS_OFF, BUILD_MENU } = ctx.__;
+  '\n;this.__ = { BDEFS, BOTS, BUILD_MENU };', ctx);
+const { BDEFS, BOTS, BUILD_MENU } = ctx.__;
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const a = html.indexOf('<div id="screen-help"'), b = html.indexOf('id="h-close"', a);
@@ -23,7 +23,7 @@ const check = (name, ok, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' 
 // Every building in the build menu, and every robot that isn't switched off, by name.
 const missingB = BUILD_MENU.filter((t) => BDEFS[t] && !text.includes(BDEFS[t].name.toLowerCase())).map((t) => BDEFS[t].name);
 check('every building in the build menu is named', !missingB.length, missingB);
-const missingR = Object.keys(BOTS).filter((k) => !BOTS_OFF.has(k) && !BOTS[k].wild && !text.includes(BOTS[k].name.toLowerCase())).map((k) => BOTS[k].name);
+const missingR = Object.keys(BOTS).filter((k) => !BOTS[k].wild && !text.includes(BOTS[k].name.toLowerCase())).map((k) => BOTS[k].name);
 check('every robot and vehicle you can make is named', !missingR.length, missingR);
 
 // Contents links and sections.
