@@ -1355,7 +1355,8 @@ function aiThink(p) {
   if (lean) wantWorkers = Math.min(wantWorkers, lean.worker);
   const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.min(4, 1 + Math.floor(liquidBlds / 5)); // (short of Fuel: AI_FUEL)
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
-  const wantTrucks = me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0; // (storage's supply orders: a garrison's Ammo goes by Hauler)
+  // (and, Commander and Warlord, Freight Trucks for its far gatherers: aiFarTrucks)
+  const wantTrucks = Math.max(me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0, aiFarTrucks(p, me)); // (storage's supply orders: a garrison's Ammo goes by Hauler)
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
   // (An enemy gun covering our buildings: at least enough warbots to knock it out, see aiClearGuns.)
   const wantArmy = (S.mode === 'colony' && !S.horde) || botBanned(p, 'warbot') ? 0 : Math.max(aiWantArmy(lvl, p), P.gunWant || 0); // (barred from making warbots: no army to build)
@@ -6513,6 +6514,25 @@ function aiHaulMore(p, me) {
     else P.haulMore.until = S.time + AI_HAUL_FULL.keep;
   }
   return P.haulMore && P.haulMore.until > S.time ? P.haulMore.n : 0;
+}
+/*
+ * Freight Trucks for far gatherers (Commander and Warlord; the Chips job, Dec 17 2026): the Mines, Crystal Taps and
+ * Harvesters whose goods go to storage a truck's run away (farApart: TRUCK_MIN_DIST or more) want a truck for every
+ * AI_FAR_TRUCK.per tiles of those runs between them (AI_FAR_TRUCK.most at most). Late in the owner's Warlord games the
+ * Ore lay 50 to 70 tiles from the Command Base and its Smelters: the Mines stood full, two thirds of the time, while the
+ * Smelters and then the Chip Fabs and the Bot Foundry waited for it, and the Haulers carried it two at a time.
+ */
+const AI_FAR_TRUCK = { per: 50, most: 4 };
+function aiFarTrucks(p, me) {
+  if (!diffAtLeast('hard') || S.mode === 'colony') return 0;
+  let run = 0;
+  for (const b of me) {
+    const def = BDEFS[b.type];
+    if (!b.built || !def.gather || !def.out || b.paused || b.unlinked) continue;
+    const g = Object.keys(def.out)[0], st = storeFor(p, g, b.x + 0.5, b.y + 0.5, null, b);
+    if (st && farApart(b, st)) run += Math.abs(b.x - st.x) + Math.abs(b.y - st.y);
+  }
+  return Math.min(AI_FAR_TRUCK.most, Math.ceil(run / AI_FAR_TRUCK.per));
 }
 function aiTriageHaulers(p, me, kinds, want) {
   const have = kinds.hauler || 0;
