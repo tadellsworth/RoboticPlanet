@@ -3713,7 +3713,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a line always sounds the same. **The lines** (`VOICE_LINES`, LORE.md's voice; Earth's fate never said): the openings,
   the Carrier in orbit (`voiceOpening`, from `showBriefing`; **off for now**, `VOICE_OPENING_ON` false, owner Dec 10 2026: `versus`, `many` (a free-for-all), `teams`, `colony`,
   `argos`, `hollow`, `horde` (the Maw), `mission`, `contingency`); the endings, your Command core (`voiceEnding`, from
-  `overFlare`: `victory`, `defeat`, `held`, `overrun`, `complete`, `failed`, `contWon`, `contLost`). `voiceSay(key,
+  `overFlare`; **off for now too**, `VOICE_ENDING_ON` false, owner Dec 17 2026: `victory`, `defeat`, `held`, `overrun`, `complete`, `failed`, `contWon`, `contLost`). `voiceSay(key,
   delay, opts)` plays one on its own bus into the master at the Effects volume (`VOICE.lvl`), ducks the music under it
   (`AUDIO.musicDuck`), and shows the subtitle (`#voice-sub`, `voiceCaption`: the speaker, the machine words lighting up
   as each is said (`.said`), the English; at the foot of the screen, or at the top for an ending, `.top`); without sound
@@ -3918,7 +3918,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   less its own order) while they differ by more than `PIPE_EVEN` (4), at most half the gap, so it never swings back.
   Never past a Hold at most or a tank's size (`pipeStoreRoom`), never what an Airfield, Mast or Launch Pad keeps for its
   craft. Crude between stores is unchanged (`tools/pipe-fuel-test.js`). Tap a Fuel Station or Generator in Pipes, or
-  **Pipe Fuel to it** on its panel, to pipe it to the nearest storage, Refinery or Bio Farm (`pipeToFuel`); the rival
+  **Pipe Fuel to it** on its panel, to pipe it to the nearest storage, Refinery or Bio Farm (`pipeToFuel`; refused, so not
+  offered, when a neighbour already feeds it Fuel by conveyor, `fuelFedNextDoor`: the same Fuel, as `pumpFeedsNextDoor`
+  for a pump; its panel's Fuel comes row says by conveyor, Tankers topping it up); the rival
   pipes its own Fuel Stations and Generators that are within 10 tiles, and an Airfield with planes within 20. Raiders cut pipe (it counts like a road
   for them), missiles and fuel blasts break it; broken pipe is planned again at once and relaid when it's paid for.
   **Fuel Tank** (`fueltank`: `tank: 120`, `store`, `explodes`; Gather tab, T; 5 Cement, 2 Alloy): the hub of an **oil

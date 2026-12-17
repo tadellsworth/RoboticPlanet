@@ -9899,7 +9899,8 @@ function refreshBuildingSheet(b) {
     }
     if (mine && b.built && fuelUser(def)) {
       const fp = fuelPipes(ME), ns = buildingPipes(b);
-      parts.push(`<div class="kv"><span>Fuel comes</span><span>${b.fuelByPipe ? 'by pipe' : ns.some((c) => fp.has(c)) ? 'by pipe (none to give just now)' : 'by Tanker'}</span></div>`);
+      const nd = !b.fuelByPipe && fuelFedNextDoor(b); // (a Bio Farm or Refinery next door: no pipe needed, so none is offered)
+      parts.push(`<div class="kv"><span>Fuel comes</span><span>${b.fuelByPipe ? 'by pipe' : ns.some((c) => fp.has(c)) ? 'by pipe (none to give just now)' : nd ? `by conveyor from the ${BDEFS[nd.type].name} next door, Tankers topping it up` : 'by Tanker'}</span></div>`);
     } else if (mine && b.built && fuelMaker(def) && buildingPipes(b).length) {
       parts.push(`<div class="kv"><span>Fuel goes</span><span>${b.pipedFuel ? 'by pipe, to storage and what burns it' : 'by pipe to what burns it; a Tanker takes the rest'}</span></div>`);
     }
