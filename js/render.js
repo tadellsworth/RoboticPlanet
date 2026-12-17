@@ -4223,6 +4223,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (type === 'city') { drawCity(ctx, cx, cy, s, owner, b); return; }
   if (type === 'lift') { drawLift(ctx, cx, cy, s, owner, b); return; }
   if (type === 'gup') { drawGup(ctx, cx, cy, s, owner, b); return; }
+  if (type === 'mandate') { drawMandate(ctx, cx, cy, s, owner, b); return; }
   if (type === 'sunder') { drawSunder(ctx, cx, cy, s, owner, b); return; }
   if (type === 'deepcore') { drawDeep(ctx, cx, cy, s, owner, b); return; }
   if (type === 'atmos') { drawAtmos(ctx, cx, cy, s, owner, b); return; }
@@ -9582,6 +9583,7 @@ function render(dtReal) {
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
   drawLiftCables(ctx, ox, oy, z); // (the Orbital Lifts' cables rising up the screen, and a cable coming down)
   drawGupSignals(ctx, ox, oy, z); // (the Great Uplinks: rim lights at night; transmitting, the dish's glow and its beam)
+  if (S.buildings.some((b) => !b.dead && (b.mnTo >= 0 || b.mnHold >= 0))) drawMandateBeams(ctx, ox, oy, z); // (the Mandate Arrays: a lock's beam and rings, a held colony's)
   drawAtmosPlumes(ctx, ox, oy, z); // (the Atmosphere Engines: their plumes, lit at night, and the rain round them)
   drawAtmosStorms(ctx, ox, oy, z); // (their Storm Fronts: a dark cloud turning over the spot, rain under it, everyone sees it)
   drawSunderAir(ctx, ox, oy, z); // (the Sundering Ray: dust along its ripple, cracked buildings, stunned robots)
@@ -15199,6 +15201,62 @@ function drawGup(ctx, cx, cy, s, owner, b) {
   drawMegaPlain(ctx, 'gup', cx, cy, s, owner, b);
 }
 
+/*
+ * The Mandate Array (MANDATE; look A, the Crown Dish, until the owner picks): its pad (mandate@T), and in code
+ * (drawMandateBeams) its lock: a beam in its owner's colour from its feed to the target's Command Base, pulses running
+ * along it and rings tightening round the base as the lock fills; jammed or stalled it flickers red. Holding a colony,
+ * a thin steady beam, and a slow ring round the held base in the holder's colour.
+ */
+/** Where the beam leaves the Array, in tiles from its square's middle on screen (tools/install_mandate.py prints it). */
+const MANDATE_MARKS = { emit: [-0.234, -1.285] };
+function drawMandate(ctx, cx, cy, s, owner, b) {
+  const art = artFor('mandate', owner);
+  if (art) { drawMegaArt(ctx, art, cx, cy, s, b); megaNight(ctx, art, cx, cy, s, owner, b); return; }
+  drawMegaPlain(ctx, 'mandate', cx, cy, s, owner, b);
+}
+/** Every Mandate Array's beam on the screen, locking or holding (see drawMandate). */
+function drawMandateBeams(ctx, ox, oy, z) {
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || !BDEFS[b.type].mandate) continue;
+    const to = (b.mnHold ?? -1) >= 0 ? b.mnHold : b.mnTo ?? -1;
+    if (to < 0 || !S.players[to]) continue;
+    const L = getE(S.players[to].lander);
+    if (!L) continue;
+    const c = bCentre(b), m = MANDATE_MARKS.emit, x0 = ox + (c.x + m[0]) * z, y0 = oy + (c.y + m[1]) * z, lc = bCentre(L), x1 = ox + lc.x * z, y1 = oy + lc.y * z;
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    if (maxX < -z * 4 || minX > R.w + z * 4 || maxY < -z * 4 || minY > R.h + z * 4) continue;
+    const hold = (b.mnHold ?? -1) >= 0, bad = hold ? !!b.mnStarve || !!b.mnSlip : !!b.mnJam || !b.mnPow;
+    const col = bad ? '#ff4030' : PLAYER_COLORS[b.owner] || '#c9b6ff', fl = bad ? (hash2(b.id, Math.floor(R.time * 10), 911) < 0.4 ? 0.2 : 0.8) : 1;
+    const f = hold ? 1 : Math.min(1, (b.mnT || 0) / MANDATE.lock);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    // the beam: a soft wide glow and a hard core, violet-white at its heart
+    ctx.globalAlpha = (hold ? 0.35 : 0.25 + 0.35 * f) * fl;
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, z * (hold ? 0.18 : 0.3));
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.globalAlpha = (hold ? 0.5 : 0.6) * fl; ctx.strokeStyle = '#efe6ff'; ctx.lineWidth = Math.max(1, z * 0.06);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    // pulses running out along it (locking: faster as it fills)
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(2, Math.round(len / (z * 4)));
+    for (let k = 0; k < n; k++) {
+      const p = ((R.time * (hold ? 0.12 : 0.25 + 0.5 * f) + k / n) % 1 + 1) % 1, px = x0 + (x1 - x0) * p, py = y0 + (y1 - y0) * p;
+      ctx.globalAlpha = 0.7 * fl * Math.sin(p * Math.PI); ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, z * 0.12), 0, Math.PI * 2); ctx.fill();
+    }
+    // rings round the target base: tightening as the lock fills; a slow steady ring while it's held
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, z * 0.07);
+    if (hold) {
+      const r = z * (2.2 + 0.25 * Math.sin(R.time * 1.5));
+      ctx.globalAlpha = 0.55 * fl; ctx.beginPath(); ctx.ellipse(x1, y1, r, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+    } else for (let k = 0; k < 3; k++) {
+      const ph = ((R.time * 0.6 + k / 3) % 1), r = z * (4.5 - 2.5 * f) * (1 - 0.55 * ph);
+      ctx.globalAlpha = (0.2 + 0.5 * f) * ph * fl; ctx.beginPath(); ctx.ellipse(x1, y1, r, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 /** Where mark k (GUP_MARKS) of Great Uplink b is on the screen. */
 function gupAt(b, k, ox, oy, z) { const c = bCentre(b), m = GUP_MARKS[k]; return { x: ox + (c.x + m[0]) * z, y: oy + (c.y + m[1]) * z }; }
 
@@ -15487,6 +15545,10 @@ function drawMegaPlain(ctx, type, cx, cy, s, owner, b) {
     ctx.fillStyle = THEME.hullHi;
     for (const [x, y, ww, hh] of [[-h, -h, w, t * 1.2], [-h, -h + t * 1.6, t, w - t * 3.4], [h - t, -h + t * 1.6, t, w - t * 3.4], [-h, h - t, w, t]]) { ctx.fillRect(cx + x, cy + y - s * 0.15, ww, hh); }
     ctx.fillStyle = '#ffd58a'; ctx.beginPath(); ctx.arc(cx, cy, s * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'mandate') { // (a lattice tower and a dish turned to the horizon, a violet feed)
+    ctx.strokeStyle = '#c8402e'; ctx.lineWidth = Math.max(1.2, s * 0.08); ctx.beginPath(); ctx.moveTo(cx - s * 0.5, cy + s * 0.5); ctx.lineTo(cx - s * 0.2, cy - s * 1.0); ctx.moveTo(cx + s * 0.5, cy + s * 0.5); ctx.lineTo(cx + s * 0.2, cy - s * 1.0); ctx.stroke();
+    ctx.fillStyle = '#eef0f2'; ctx.beginPath(); ctx.ellipse(cx - s * 0.2, cy - s * 1.3, s * 0.8, s * 0.6, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d8c8ff'; ctx.beginPath(); ctx.arc(cx - s * 0.25, cy - s * 1.3, s * 0.14, 0, Math.PI * 2); ctx.fill();
   } else if (type === 'gup') { // (a big white dish, tilted to the sky)
     ctx.fillStyle = '#eef0f2'; ctx.beginPath(); ctx.ellipse(cx, cy - s * 0.35, s * 1.2, s * 0.9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.2, s * 0.06); ctx.beginPath(); ctx.ellipse(cx, cy - s * 0.35, s * 1.0, s * 0.74, 0, 0, Math.PI * 2); ctx.stroke();

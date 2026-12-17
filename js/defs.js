@@ -1925,6 +1925,41 @@ const LIFT_GOODS = ['crystal', 'alloy', 'chip', 'fuel', 'cement', 'asphalt', 'am
  * working Generator while it transmits. One per colony; two colonies may transmit at once, and the first to finish wins.
  */
 const GUP = { at: 1500, hold: 480, gens: 3, reach: 4, genFuel: 30, rGens: 1, uEvery: 240, jam: 3, back: 0.5, alerts: [240, 120, 30], echo: 20, pulse: 2.4 };
+/*
+ * The Mandate Array (BDEFS.mandate; IDEAS.md "The Mandate Array", the owner's call, Dec 17 2026): a 3 x 3 array that
+ * forges a rival colony's command authority. Accord robots obey whichever authority their command channel carries; the
+ * Array outshouts the rival's Command Base on its own channel until the colony accepts it. Megastructures on, one per
+ * colony, opens `at` s into a free-play game (at once in a mission that teaches it). Its panel picks a target: a foe's
+ * colony still in, not the Murmur, not held by anyone, not freed in the last `immune` s (S.hjImm).
+ * The lock: `lock` s of lock time (b.mdT), while it has power (`gens` Generators with Fuel within `reach` tiles of its
+ * square, each burning a Fuel every `genFuel` s) and its upkeep (below). The target's Disruptor Towers within `dis` tiles
+ * of its Command Base scramble it: each takes `disSlow` off the lock's speed, `disMost` at most. A foe's armed warbot
+ * within `jam` tiles of its square jams it; jammed, unpowered or starved its clock stops and runs back at `back` speed.
+ * Every colony sees the lock (a beam from the Array to the target's Command Base) and the target hears it begin, at
+ * each of `alerts` s left, and when it's taken.
+ * Taken (mandateTake): the colony is held (S.hj[target] = the Array's owner, S.hjA[target] = the Array's id): it is on
+ * its holder's side (foes and teamOf in world.js read S.hj) and its computer runs its economy and base as ever, but its
+ * army answers to the holder: every robot of its army (isArmy, its garrisons too) is handed over (u.owner = the
+ * holder, u.hjFrom = the colony), and each one its Foundry makes after. A person's colony keeps its robots (the fair
+ * rule for multiplayer): it is only forced onto the holder's side, and breaks free by standing its armed robots within
+ * `jam` tiles of the Array for `slip` s in all (b.mdSlip; it runs back at `back` speed while none are there).
+ * Holding costs: the Generators burn on, and the upkeep runs (MANDATE_COST: Crystal and Chips a minute from storage,
+ * while locking `lock`, while holding `hold`, the hold's growing `grow` for every `growEvery` s held, `growMost` times at
+ * most: b.mdAcc the part-taken goods). With `lowWarn` s of upkeep left in storage its owner is warned; with none for
+ * `starve` s (b.mdStarve) the hold breaks.
+ * Breaking free (mandateFree): the Array destroyed, knocked out, offline, packed up to move, seized, out of power or upkeep
+ * for `starve` s, its owner out, or the colony's own robots slipping it: the colony is a foe again, its handed-over
+ * robots go back to it wherever they stand (and turn on whoever is near), and no Array can lock onto it for `immune` s.
+ * Its own Array, when a colony is taken, drops what it was locking and frees what it held (no chains of holds).
+ * Victory: a colony whose every rival still in is its own team or held by it for `settle` s wins (S.endHow 'mandate');
+ * `settleP` s when a person's colony is among them (time to march to the Array and slip it). Rivals build it from Warlord
+ * up, `aiAt` s into a game, and lock onto the colony with the biggest army, while `ai` is on (off until it is benched:
+ * IDEAS.md "The Mandate Array"); a colony locked onto (and its team) marches to jam it either way.
+ */
+const MANDATE = { at: 1200, lock: 210, reach: 4, gens: 2, genFuel: 30, jam: 3, back: 0.5, dis: 6, disSlow: 0.15, disMost: 0.45,
+  grow: 0.25, growEvery: 300, growMost: 3, starve: 30, lowWarn: 120, settle: 120, settleP: 300, immune: 300, slip: 30, alerts: [120, 60, 20], aiAt: 2100, ai: false };
+/** The Mandate Array's upkeep, goods a minute from storage: while it locks, and while it holds a colony (before `grow`). */
+const MANDATE_COST = { lock: { crystal: 3, chip: 1 }, hold: { crystal: 4, chip: 2 } };
 /** What answers, on the end screen of a game won by contact (the owner's answer (c), Nov 2026: Earth's fate stays open). */
 const GUP_ANSWER = 'Signal acknowledged. Source unidentified. Further instructions to follow.';
 /*
@@ -2492,6 +2527,11 @@ const BDEFS = {
     desc: 'A 3 by 3 dish array built to talk to home, and a second way to win. Only in a game with the Great Uplink win switched on (game setup, beside Victory) and Megastructures on. Its panel\'s Begin transmission opens 25 minutes into a game and needs 3 Generators with Fuel within 4 tiles, each burning a Fuel every 30 seconds while it transmits. Hold the transmission for 8 minutes and you make contact: your colony (and your team) wins. Any armed warbot of another colony within 3 tiles jams it; jammed or without power its clock stops and runs back at half speed. Destroyed, the transmission is lost and a rebuilt one starts from zero. Every colony sees the countdown and where it is. One per colony. Not in the Hollow.',
     cost: { cement: 50, alloy: 40, chip: 30, crystal: 24 }, gup: true, mega: true, foot: 3, armor: 120, buildTime: 200,
   },
+  mandate: {
+    name: 'Mandate Array', short: 'Mandate',
+    desc: 'A 3 by 3 array that forges a rival colony\'s command authority and makes that colony your ally. Pick a rival colony on its panel: the lock takes 3½ minutes, a beam from the Array to their Command Base that every colony sees, and the target hears it coming. It needs 2 Generators with Fuel within 4 tiles (each burns a Fuel every 30 seconds) and upkeep from storage: 3 Crystal and 1 Chip a minute while it locks. Their Disruptor Towers within 6 tiles of their Command Base slow the lock (15% each, 45% at most); an enemy warbot within 3 tiles jams it, and jammed, unpowered or out of upkeep its clock runs back. Taken, the colony is on your side: its computer keeps running its economy and base, and its army is yours to command, with every warbot it builds after. Holding it costs 4 Crystal and 2 Chips a minute, a quarter more for every 5 minutes held (up to triple), with the Generators burning on. You are warned when 2 minutes of upkeep are left; 30 seconds without it, or the Array destroyed, knocked out, packed up or seized, and the colony breaks free: its robots go back to it and turn on you, and no Array can take it again for 5 minutes. A person\'s colony keeps its own robots and breaks free by standing armed robots within 3 tiles of the Array for 30 seconds. Every rival still in held by you for 2 minutes and you win (5 minutes when one of them is a person\'s). One per colony; opens 20 minutes into a game.',
+    cost: { cement: 60, alloy: 50, chip: 40, crystal: 30 }, mandate: true, mega: true, foot: 3, armor: 110, buildTime: 280, war: true,
+  },
   deepcore: {
     name: 'Deep Core', short: 'Core',
     desc: 'A huge drill into the crust under a red winding tower: it slowly brings up Ore, Crystal and a little Uranium, more the deeper it goes, and never runs dry. It goes deeper by itself while it has power: a Generator with Fuel within 4 tiles (it burns a Fuel a minute) or a Nuclear Reactor there (no Uranium used). Stage 1, at once: 6 Ore a minute. Stage 2, the buried ringfall, after 6 minutes of power: 8 Ore and 3 Crystal. Stage 3, the deep seam, 10 minutes later: 10 Ore, 4 Crystal and a Uranium every 4 minutes. It holds 30 of each; Haulers carry them off. Without power it stops but keeps its depth; below half its armor it goes no deeper and brings up half. Every depth is heard below: it draws the Murmur like a Generator, the night after stage 2 a bigger raid comes for it, and the night after stage 3 the Deep answers: two more Brutes, and a new tunnel exit near it. Destroyed, its depth and stock are lost, and with the Murmur on its open shaft is their way up until a Worker caps it (20 seconds, 4 Cement). On Argos, no Crystal. Opens 20 minutes into a game. One per colony.',
@@ -2559,7 +2599,7 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
@@ -2568,7 +2608,7 @@ const BUILD_GROUPS = [
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
   { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
-  { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'reservoir', 'leveller'] },
+  { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];
 /**
  * Does a building of this kind hold land as a fort: a wide ring (terr), captured rather than wrecked, spaced out from the
@@ -3530,6 +3570,10 @@ const NARRATOR = {
   night: 'Street lighting active. Traffic: freight only.',
   uplink: 'Uplink secured. Listening on all channels. No response.',
   captured: 'Command authority transferred. Their buildings report for duty.', // (its robots shut down: eliminate)
+  // (the Mandate Array: a colony taken by its lock, and freed again)
+  mandate: 'Command authority transferred. Their warbots report for duty. The mandate holds while we pay for it.',
+  mandateLost: 'Mandate void. Their warbots answer to their own core again. Hold position.',
+  mandateTaken: 'Command channel overridden. Our authority is theirs until the signal breaks.',
   // (a rival's Command Base taken by another rival, in a free-for-all: {by} and {old} are callsigns, or people's names)
   changed: 'Command core changed hands. {old}\'s buildings now report to {by}.',
   defeat: 'Command core lost. Transferring authority. Hold position.',
@@ -3611,6 +3655,7 @@ const FLAVOR = {
   reservoir: 'Reservoir, settlement plan phase 3. Capacity: a town of forty thousand. Condensing. Filling.',
   leveller: 'Grade the site to standard. Standard: level.',
   gup: 'Landing beacon for the arks. Transmitting on all channels. Listening on all channels.',
+  mandate: 'Accord arbitration relay, ruled void. Still knows how to sign for a colony.',
   catcher: 'A canister every eight seconds, around the clock, for settlements still on the drawing board.',
   magpylon: 'Phase 2, structure type 4. Built to the standard, thirty years late.',
   terminal: 'Docked at a Trade Post. The ledger insists on Accord rates.',

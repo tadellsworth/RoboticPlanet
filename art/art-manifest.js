@@ -67,6 +67,7 @@ const LANCE_FRAME = { scale: 5.071, anchor: [0.5, 0.56] }, DOME_FRAME = { scale:
 const CITY_FRAME = { scale: 6.5789, anchor: [0.5, 0.6] }; // (Arrival City's wide frame: see tools/install_city.py)
 const LIFT_FRAME = { scale: 5.071, anchor: [0.5, 0.56] }; // (the Orbital Lift's wide frame, as the Lance's: see tools/install_lift.py)
 const GUP_FRAME = { scale: 5.071, anchor: [0.5, 0.6] };
+const MANDATE_FRAME = { scale: 5.071, anchor: [0.5, 0.68] }; // (the Mandate Array's wide frame, as the Uplink's, its anchor lower for the taller looks: see tools/install_mandate.py)
 const DEEP_FRAME = { scale: 5.071, anchor: [0.5, 0.6] }; // (the Deep Core's wide frame, as the Uplink's: see tools/install_deepcore.py) // (the Great Uplink's wide frame, as the Lift's: see tools/install_gup.py)
 const SUNDER_FRAME = { scale: 5.071, anchor: [0.5, 0.56] }; // (the Sundering Ray's wide frame, as the Lance's: see tools/install_sunder.py)
 const T5_FRAME = { scale: 5.071, anchor: [0.5, 0.6] }; // (Terraforming stage 5's Reservoir and Leveller, framed as the Deep Core: see tools/install_t5.py)
@@ -322,6 +323,10 @@ const ART_MANIFEST = {
   // The Great Uplink (renderer/b/gup.js, the owner's look A, the Dish Array, installed by tools/install_gup.py): the
   // dish array, whole and below 30% of its armor; its transmission is drawn in code (drawGupSignals).
   ...Object.fromEntries([0, 1].flatMap((t) => [[`gup@${t}`, { src: `buildings/gup@${t}.webp`, ...GUP_FRAME }], [`gup-down@${t}`, { src: `buildings/gup-down@${t}.webp`, ...GUP_FRAME }]])),
+  // The Mandate Array (renderer/b/mandate.js, installed by tools/install_mandate.py; look A, the Crown Dish, stands in until
+  // the owner picks one of the four concepts): the array on its pad; the lock's beam and the held colony's rings are drawn
+  // in code (drawMandateBeams).
+  ...Object.fromEntries([0, 1].map((t) => [`mandate@${t}`, { src: `buildings/mandate@${t}.webp`, ...MANDATE_FRAME }])),
   // The Sundering Ray (renderer/b/sunder.js, the owner's look B, the Piston Battery, installed by tools/install_sunder.py):
   // the pad and block with its bore tower, and its two construction stages, framed wide (SUNDER_FRAME); its moving parts
   // each their own layer on the same frame, no team colour: the two great rams at three heights and the six ram plates

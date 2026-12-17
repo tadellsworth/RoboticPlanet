@@ -1147,6 +1147,7 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Shield Dome | 30 Cement, 24 Alloy, 12 Chips, 20 Crystal, 2 × 2 tiles, one per colony (Megastructures): a dome 9 tiles round it that stops Missiles, bombs, shells, Ringfall, canisters and a Lance shot from outside, and a nuke (the Dome itself is destroyed by it, everything under it saved: `domeHit`); 100 strength; a Crystal every 20 s and a Generator within 4 tiles; can be turned off (30 s to come back up) |
 | Arrival City | 60 Cement, 30 Alloy, 15 Chips, 24 Fiber, 4 × 4 tiles, one per colony (Megastructures), from 12 minutes in, not on Argos: +20% work for factories, gatherers and builders within 8 tiles; holds 6 tiles of land that count twice in Domination; never destroyed (knocked out at 0, then seized by warbots at its walls for 40 s, as any megastructure: see Megastructures below); a Fuel a minute at night for its lights (see Megastructures below) |
 | Great Uplink | 50 Cement, 40 Alloy, 30 Chips, 24 Crystal, 3 × 3 tiles, armor 120, one per colony, only with the Great Uplink win on (and Megastructures), not in Colony or the Hollow: Begin transmission from 25 minutes in, with 3 Generators with Fuel within 4 tiles (a Fuel every 30 s each while it transmits), or a Nuclear Reactor and 1 Generator (a Uranium every 4 minutes); Stand down loses the transmission; 8 minutes of transmission make contact and win the game for its colony and team; an enemy warbot within 3 tiles jams it, and jammed or unpowered its clock runs back at half speed (see Megastructures below) |
+| Mandate Array | 60 Cement, 50 Alloy, 40 Chips, 30 Crystal, 3 × 3 tiles, armor 110, one per colony (Megastructures), from 20 minutes: locks onto a rival colony's command channel in 3½ minutes (2 Generators with Fuel within 4 tiles, a Fuel every 30 s each, and 3 Crystal and 1 Chip a minute from storage; an enemy warbot within 3 tiles jams it; the target's Disruptor Towers by its Command Base slow it), then holds it on its side, its army yours to command, for 4 Crystal and 2 Chips a minute (a quarter more every 5 minutes held, up to triple); 30 s without power or upkeep, or the Array lost, and it breaks free; every rival held for 2 minutes wins, 5 with a person's colony among them (see Megastructures below) |
 | Deep Core | 60 Cement, 40 Alloy, 20 Chips, 10 Crystal, 3 × 3 tiles, armor 100, one per colony (Megastructures), from 20 minutes in: a winding tower over a shaft that goes deeper while it has power (a Generator within 4 tiles, a Fuel a minute, or a Reactor, no Uranium): 6 Ore a minute; after 6 minutes 8 Ore and 3 Crystal; 10 minutes later 10 Ore, 4 Crystal and a Uranium every 4 minutes; never runs dry; 30 of each in its hoppers for Haulers; the Murmur raid it the night after each stage, and its open shaft is their exit once it's destroyed (see Megastructures below) |
 | Atmosphere Engine | 50 Cement, 40 Alloy, 24 Chips, 30 Crystal, 20 Fiber, 4 × 4 tiles, armor 100, one per colony (Megastructures), from 20 minutes in, not on Argos or in the Hollow: a cooling-tower shell venting a plume that changes the land round it while it has power (2 Generators within 4 tiles, a Fuel a minute from each, or a Reactor, a Uranium every 6 minutes): Calm at once (8 tiles, no dust storm), Rain after 6 minutes (12 tiles, the ground fertile, the Bloom held), Green 10 minutes later (16 tiles, crops a quarter faster, the Bloom withering), Garden 12 minutes after that (20 tiles, groves, no Bloom, no Murmur exit). The land changes for everyone in its circle, but the calm and the faster crops are its owner's (and allies'); from Rain enemy robots in it wade through mud at half speed, and while it has power enemy Torches can't burn there. From Rain its **Storm Front** (panel, F): a 5-tile storm set anywhere clear of its own circle and of other Engines' (moved a minute after), while it has power: enemy robots 60% speed, sites 60%, guns 75% reach under it; from Green their crops stop and wither after 3 minutes; at the Garden lightning on one of their buildings about once a minute (15% armor, never below 30%). No storm in any Engine's circle; it ends when its Engine falls. The Murmur go for it first; Sappers the night after each stage. Destroyed, the land stays changed; its hold fades over 10 minutes |
 | Orbital Lift | 60 Cement, 44 Alloy, 26 Chips, 20 Crystal, 3 × 3 tiles, one per colony (Megastructures), not in the Hollow: calls a climber down from the Carrier (6 Warbots and 2 Bulwarks, 6 Workers and 2 Freight Trucks, 30 Alloy or 18 Chips; 45 s; then 6 minutes), 6 drops in the Carrier's reserve; 30 goods sent up put a drop back and make the next drop half again bigger (up to double); 2 Fuel a climb from a Generator within 4 tiles; destroyed by an enemy, its cable falls along the fall line set with R when placing (see Megastructures below) |
@@ -5653,7 +5654,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     Geiger crackle on the Effects volume (`radGeiger`). Reduce motion: no flicker, drift or creeping ring.
 - **Megastructures** (the new-game rule, on by default; IDEAS.md "Megastructures", the owner's look A for each, built
   Nov 2026). Late-game, one of each type per colony (`megaBlocked`), on the Build menu's own **Mega** tab (`BUILD_GROUPS` `mega`,
-  key **5**; L the Lance, Y the Sundering Ray, H the Dome, C Arrival City, O the Orbital Lift, N the Atmosphere Engine, E the Deep Core, U the Great Uplink), all bigger than a tile: `def.foot` (3, 3, 2, 4, 3, 4, 3 or 3)
+  key **5**; L the Lance, Y the Sundering Ray, H the Dome, C Arrival City, O the Orbital Lift, N the Atmosphere Engine, E the Deep Core, U the Great Uplink, M the Mandate Array), all bigger than a tile: `def.foot` (3, 3, 2, 4, 3, 4, 3 or 3)
   is a square of tiles from the building's own tile (its north-west corner, its door) east and south (`footTiles`,
   `footClaim`, `footPlace` for placing: every tile open, level ground of yours, the buildings beside it keeping a side,
   `footBlocks` for not closing a way through; `bCentre` its middle, `footDist` distances to it).
@@ -5912,6 +5913,46 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     out from it. Sound (`js/audio.js`): `gupbegin` (heard by all), `guppulse` (its slow pulse, with it on screen), in the
     last `echo` (20) s with the Murmur in the game `gupecho` (the ground repeating it back), and at contact `gupSilence`:
     the music falls silent, then one answering tone (`gupanswer`).
+  - **The Mandate Array** (`BDEFS.mandate`, `MANDATE`, `MANDATE_COST`; key M, short name Mandate; 60 Cement, 50 Alloy,
+    40 Chips, 30 Crystal; 280 s; 3 × 3; armor 110; the owner's idea Dec 17 2026, a hijack of a rival colony; art: look A,
+    the Crown Dish, stands in until the owner picks one of four concepts, `renderer/b/mandate.js` `v=a..d`). Opens at
+    `MANDATE.at` (20 min; at once in a mission: `mandateOpen`). Its panel's **Command override** (`renderMandateSection`)
+    has a **Take** button for each rival colony (`mandateWhyNot`: a foe still in, not the Murmur, with a Command Base, not
+    held by anyone, not freed in the last `immune` (300) s: `S.hjImm`); the `mandateAim` order and function start a lock
+    (`b.mnTo`, `b.mnT`), every colony told, the target at `alerts` (2 min, 1 min, 20 s left). `updateMandate`: with
+    `gens` (2) Generators with Fuel within `reach` (4) tiles (`mandatePowered`, each burning a Fuel every `genFuel` (30) s)
+    and its upkeep paid (`mandatePay`: `MANDATE_COST.lock`, 3 Crystal and 1 Chip a minute, taken from storage whole as
+    they come due, `b.mnAcc`), the lock counts up to `lock` (210) s at `mandateSpeed` (each of the target's Disruptor
+    Towers within `dis` (6) tiles of its Command Base takes `disSlow` (15%) off, `disMost` (45%) at most); a foe's armed
+    warbot within `jam` (3) tiles (`mandateJammer`, `b.mnJam`), no power or no upkeep (`b.mnPow`) runs it back at `back`
+    (half) speed. Full, `mandateTake`: `S.hj[target]` its holder, `S.hjA[target]` the Array; `foes`, `allies` and
+    `teamOf` (world.js) read `hjBoss`, so the held colony is on the holder's side both ways (its turrets, its army, its
+    land), and a computer's army is handed over (`mandateHand`: its orders dropped, out of its garrisons, `u.owner` the
+    holder, `u.hjFrom` the colony; a person holder's stand where they are, a computer holder's are its own to use), and
+    every warbot its Foundry makes after, once a second (`mandateTick`). Its computer keeps running its economy. A held
+    colony never surrenders (`checkSurrender`). The hold's upkeep (`mandateRate`): `MANDATE_COST.hold` (4 Crystal, 2
+    Chips a minute) times 1 + `grow` (a quarter) for every `growEvery` (300) s held (`b.mnH`), `growMost` (3) at most,
+    the Generators burning on; with `lowWarn` (120) s of it left in storage (`mandateLeft`) its owner is warned once
+    (`b.mnLow`); `starve` (30) s without power or upkeep (`b.mnStarve`) and it breaks free. **Breaking free**
+    (`mandateFree`): the Array destroyed, knocked out, offline, packed up to move or seized (`mandateTick`), starved, its
+    holder out (`eliminate` frees what it held first), **Stand down** (the `mandateStop` order, key C: a lock's progress
+    is lost; a hold let go), or a person's robots slipping it: the colony is a foe again, the robots it lent go back to it
+    wherever they stand, and `S.hjImm` keeps every Array off it for `immune` s. A colony taken drops its own Array's lock
+    and frees what that held (no chains). **A person's colony** (the multiplayer rule, IDEAS.md "The Mandate Array") is
+    forced onto the holder's side but keeps its robots; its armed robots within `jam` tiles of the Array for `slip` (30) s
+    in all (`b.mnSlip`, running back at `back` while none are there) slip it. **The Mandate win** (`mandateTick`,
+    `S.hjWin`): a colony whose every rival still in is held by its team for `settle` (120) s (`settleP`, 300, with a
+    person's colony among them: time to march to the Array and slip it) wins, `S.endHow` `'mandate'` (not in a mission or Colony); `eliminate`'s last-team-standing win goes to the holder
+    (`hjBoss`); the end screen says so, and a person held by the winner has lost. **The rivals** (`aiMandate`, only while `MANDATE.ai` is on: off until it
+    is benched, IDEAS.md): Warlord and up, from `aiAt` (35 min), never against their two-megastructure cap, with a colony to
+    take (`aiMandateTarget`: the biggest army, a computer's first) and half its cost in hand; built, with 30 Crystal and 15
+    Chips in store, it locks on. A colony locked onto (or its team: `aiMandateFoe`) marches to jam it
+    (`aiJamGup`), and its Missiles and bombers go for a locking or holding Array first. In the Economy panel (`ecMandate`)
+    the upkeep on Crystal and Chips, and the time left; on the event card (`mandateCard`, `#gup-card`) each lock under way
+    and a Mandate win's countdown; on the map (`drawMandateBeams`) the lock's beam and rings closing on the target base,
+    a held base's slow ring, red and flickering when jammed, starved or slipping. Draws the Murmur while it works
+    (`chargeWorth` 3). Saved with the building and `S.hj`, `S.hjA`, `S.hjImm`, `S.hjWin`, `u.hjFrom` (`checkSave`);
+    `hashState` covers them. `node tools/mandate-test.js`.
   - **The Sundering Ray** (`BDEFS.sunder`, `SUNDER`; key Y, short name Ray; 50 Cement, 30 Alloy, 12 Chips, 8 Crystal;
     240 s; 3 × 3; armor 90; from `SUNDER.at`, 18 minutes, at once in a mission, `sunderOpen`; everywhere, the Hollow
     too). The owner's look B from the design sheet (the Piston Battery; drawn on the sheet as the Seismic Lance, renamed

@@ -1623,6 +1623,7 @@ function aiThink(p) {
           e.type === 'mortar' || e.type === 'disruptor' || e.type === 'bunker' || e.type === 'keep' ? 7 : e.type === 'lander' ? (S.victory === 'uplinks' ? 1 : 5) : 3) - d * 0.1 +
           (S.victory === 'uplinks' && holdsUplink(e) ? 7 : 0) + // (Uplinks: knock out the forts that hold them)
           (e.gOn && BDEFS[e.type].gup ? 40 : 0) + // (a Great Uplink transmitting: the first target there is)
+          (BDEFS[e.type].mandate && (e.mnTo === p || (e.mnHold ?? -1) >= 0) ? 30 : 0) + // (a Mandate Array locking onto it, or holding a colony)
           (soft && aiDefReach(e) && dist2(e.x, e.y, soft.x, soft.y) <= 64 ? 6 : 0); // (the guns holding back an attack: see step 5)
         if (aiDomed(p, e.x + 0.5, e.y + 0.5)) continue; // (under a Shield Dome: the Missile would only wear it down)
         if (s > bs && !(rain && s < 1)) { bs = s; best = e; } // (an Architect's: nothing worth less, such as a Wall)
@@ -1679,6 +1680,9 @@ function aiThink(p) {
   // marches, Missiles, bombers and the Lance go for it (see aiMarch, aiBomber, aiLanceWorth).
   const gupFoe = gupFoeLive(p);
   if (gupFoe) { P.nextAttack = Math.min(P.nextAttack, S.time); aiJamGup(p, gupFoe); }
+  // (a foe's Mandate Array locking onto it or its team: the same, jam it now; GUP.jam is MANDATE.jam)
+  const mdFoe = !hjHeld(p) && aiMandateFoe(p);
+  if (mdFoe) { P.nextAttack = Math.min(P.nextAttack, S.time); aiJamGup(p, mdFoe); }
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
@@ -4148,6 +4152,7 @@ function aiMega(p, me, lander, canBuild) {
   aiLift(p, me, lander, canBuild);
   aiLiftAmbush(p);
   aiGup(p, me, lander, canBuild);
+  aiMandate(p, me, lander, canBuild);
   aiDeep(p, me, lander, canBuild);
   aiAtmos(p, me, lander, canBuild);
   const lance = me.find((b) => b.type === 'lance');
@@ -5421,6 +5426,7 @@ function aiBomber(p, me) {
     let v = S.victory === 'uplinks' && holdsUplink(b) ? Math.max(13, AI_BOMB_VALUE[b.type] || 0) : AI_BOMB_VALUE[b.type]; // (Uplinks: the forts that hold them)
     if (soft && aiDefReach(b) && dist2(b.x, b.y, soft.x, soft.y) <= 64) v = Math.max(v || 0, 9);
     if (b.gOn && BDEFS[b.type].gup) v = 30; // (a Great Uplink transmitting: the first target there is)
+    if (BDEFS[b.type].mandate && (b.mnTo === p || (b.mnHold ?? -1) >= 0)) v = 28; // (a Mandate Array locking onto it, or holding a colony)
     if (!v || b.dead || !b.built || !foes(b.owner, p) || b.owner < 0 || covered(b.x + 0.5, b.y + 0.5) || strikeBlocked(p, u, b)) continue;
     const sc = v - dist(b.x, b.y, field.x, field.y) * 0.05;
     if (sc > bs) { bs = sc; best = b; }
@@ -7841,6 +7847,62 @@ function aiGup(p, me, lander, canBuild) {
   const spot = aiMegaSpot(p, 'gup', [lander], 10, lander, -1);
   const r = spot && placeSite(p, 'gup', spot[0], spot[1]);
   if (r && r.ok) { P.gupAt = Math.round(S.time); r.building.prio = 'high'; r.building.sitePrio = 1; }
+}
+
+/*
+ * The Mandate Array (MANDATE): from Warlord up, MANDATE.aiAt s into a game, a rival with a colony it could take (a
+ * computer's or a person's, the most warbots first; MANDATE.ai: off until it is benched) and the goods in hand (aiMandateFunds) puts one up by its Command Base, its Generators beside it as the
+ * Great Uplink's go; it never counts against its two megastructures. Built, with the upkeep for a lock and a few minutes'
+ * hold in store, it locks onto that colony; it lets a hold go only by running dry.
+ */
+function aiMandateTarget(p) {
+  let best = -1, bs = -Infinity;
+  for (const Q of S.players) {
+    if (mandateWhyNot(null, Q.id, p)) continue;
+    const sc = aiArmyOf(Q.id) + (Q.ai ? 10 : 0);
+    if (sc > bs) { bs = sc; best = Q.id; }
+  }
+  return best;
+}
+function aiMandateFunds(p, k = 1) { const have = playerGoods(p), c = BDEFS.mandate.cost; return have.cement >= (c.cement / 2) * k && have.crystal >= (c.crystal / 2) * k && have.chip >= (c.chip / 2) * k; }
+function aiMandate(p, me, lander, canBuild) {
+  if (!lander || S.mode === 'colony' || S.mission || !diffAtLeast('warlord') || !MANDATE.ai) return; // (off until benched: MANDATE.ai)
+  const P = S.players[p], a = me.find((b) => BDEFS[b.type].mandate);
+  if (a) {
+    if (!a.built && !a.prio) { a.prio = 'high'; a.sitePrio = 1; }
+    const gens = me.filter((b) => b.type === 'generator' && footDist(a, b.x + 0.5, b.y + 0.5) <= MANDATE.reach + 0.5), have = playerGoods(p), c = BDEFS.generator.cost;
+    if (gens.length < MANDATE.gens && canBuild && have.cement >= c.cement && have.alloy >= c.alloy && S.time - (P.mnLook ?? -999) >= AI_MEGA.look / 4) {
+      P.mnLook = S.time;
+      const spot = aiMegaSpot(p, 'generator', [a], MANDATE.reach, lander, 0);
+      const r = spot && placeSite(p, 'generator', spot[0], spot[1]);
+      if (r && r.ok) { r.building.prio = 'high'; r.building.sitePrio = 1; }
+    }
+    if (a.built && (a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && !mandateBlocked(a)) {
+      const t = aiMandateTarget(p), sp = spendable(p);
+      // (the upkeep for the lock and a few minutes' hold in store first: a lock that runs dry only runs back)
+      if (t >= 0 && (sp.crystal || 0) >= 30 && (sp.chip || 0) >= 15) mandateAim(a, t);
+    }
+    return;
+  }
+  if (!megaOn() || !canBuild || S.time < MANDATE.aiAt || megaBlocked(p, 'mandate') || aiBan(p, 'mandate')) return;
+  if (aiMandateTarget(p) < 0 || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiMandateFunds(p)) return;
+  if (S.time - (P.mnLook ?? -999) < AI_MEGA.look) return;
+  P.mnLook = S.time;
+  const spot = aiMegaSpot(p, 'mandate', [lander], 10, lander, -1);
+  const r = spot && placeSite(p, 'mandate', spot[0], spot[1]);
+  if (r && r.ok) { r.building.prio = 'high'; r.building.sitePrio = 1; }
+}
+
+/** A foe's Mandate Array locking onto p or a colony on p's side, or holding one on p's side (not p: held, p has no army): the one furthest along. */
+function aiMandateFoe(p) {
+  let best = null;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || !BDEFS[b.type].mandate || b.owner < 0 || !foes(b.owner, p)) continue;
+    const to = (b.mnTo ?? -1) >= 0 ? b.mnTo : -1, held = (b.mnHold ?? -1) >= 0 ? b.mnHold : -1;
+    if (!((to >= 0 && (to === p || allies(to, p))) || (held >= 0 && held !== p && S.players[held] && !S.players[held].out && teamOf(held) !== teamOf(p) && (S.teams ? S.teams[held] === S.teams[p] : false)))) continue;
+    if (!best || (b.mnT || 0) > (best.mnT || 0)) best = b;
+  }
+  return best;
 }
 
 /** Has rival p the bulk goods for the Great Uplink in hand (half its Cement and Crystal; its Alloy and Chips come as made, first)? */

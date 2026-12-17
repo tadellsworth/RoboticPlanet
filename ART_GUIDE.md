@@ -2138,6 +2138,24 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 55: the Mandate Array (four concepts; look A stands in until the owner picks)
+
+A 3 × 3 megastructure that forges a rival colony's command authority (README, "The Mandate Array"). Four looks rendered
+with `renderer/b/mandate.js` (`v=a..d`) on the Great Uplink's pad and frame, by day and at night, for the owner to choose:
+**A** Crown Dish (a red-and-white lattice tower, a big dish near its top turned to the horizon, a violet feed); **B**
+Phased Wall (a curved wall of 18 square emitter panels on a raked frame, violet and team-colour cores); **C** Spire (a
+tall tapered spire on a finned foot, three tilted rings with lit inner bands, a blazing tip); **D** Mast Cluster (six
+guyed lattice masts round a ribbed emitter dome with a lit coil crown). The override's light is a hard violet-white
+(`#e6d4ff` at night), the one colour the other megastructures don't use, with the team colour on bands and pods.
+`renderer/tools/render_mandate.sh <v>` renders a look for both teams at every time of day; `renderer/tools/install_mandate.py`
+writes `mandate@T` (and `tod/<time>/`) and prints `MANDATE_FRAME` (the Uplink's scale, anchor 0.68: the taller looks need
+the room) and `MANDATE_MARKS` (`emit`, where the beam leaves it). Installed now: look A at every time of day. Flavor:
+"Accord arbitration relay, ruled void. Still knows how to sign for a colony."
+
+| Key | What | How it's drawn |
+|---|---|---|
+| `mandate@0`, `mandate@1` (+ morning, evening, night) | Look A for now: a 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a turned mount and a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, turned south-west to the horizon; red lights round the rim and a mast light; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_MARKS.emit` to the target's Command Base |
+
 ### Batch 54: burning oil's ruins (installed; the flame, smoke, soot, embers and firelight drawn in code)
 
 What an Oil Pump, a Refinery or a Fuel Tank destroyed by force leaves while it burns and smoulders (README, "Burning

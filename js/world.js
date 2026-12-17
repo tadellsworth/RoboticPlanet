@@ -7255,7 +7255,16 @@ function human(p) { const P = S.players[p]; return !!P && !P.ai; }
  * Teams (S.teams[p], a 2-vs-2 game): are players p and q enemies? Without teams, everyone but yourself is (so this is
  * just p !== q); neutral owners (-1) are everyone's. Allies don't shoot, shell, bomb, raid or capture each other.
  */
-function foes(p, q) { return p !== q && !(S && S.teams && p >= 0 && q >= 0 && S.teams[p] !== undefined && S.teams[p] === S.teams[q]); }
+function foes(p, q) {
+  if (p === q) return false;
+  // (a colony held by a Mandate Array is on its holder's side: hjBoss)
+  if (S && S.hj && p >= 0 && q >= 0) { p = hjBoss(p); q = hjBoss(q); if (p === q) return false; }
+  return !(S && S.teams && p >= 0 && q >= 0 && S.teams[p] !== undefined && S.teams[p] === S.teams[q]);
+}
+/** The colony commanding colony p: its holder while a Mandate Array holds it (S.hj, MANDATE), else p itself. */
+function hjBoss(p) { const h = S && S.hj && p >= 0 ? S.hj[p] : -1; return h >= 0 && h !== undefined ? h : p; }
+/** Is colony p held by a Mandate Array (by colony `by`, if given)? */
+function hjHeld(p, by) { const h = S && S.hj && p >= 0 ? S.hj[p] : -1; return h >= 0 && h !== undefined && (by === undefined || h === by); }
 /** The Murmur's player slot (owner of their nests, exits and creatures): Colony's empty second slot, else one after the colonies. */
 function wildOwner() { return S && S.wildOwner !== undefined ? S.wildOwner : WILD_OWNER; }
 /** Is p the Murmur (in a game that has them)? */
@@ -7269,7 +7278,7 @@ function nColonies() { return S.players.length - (S.wildSlot ? 1 : 0); }
 /** ...on the same team (and not the same player). */
 function allies(p, q) { return p !== q && !foes(p, q); }
 /** Player p's team (without teams: their own number). */
-function teamOf(p) { return S && S.teams && S.teams[p] !== undefined ? S.teams[p] : p; }
+function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefined ? S.teams[p] : p; } // (a held colony: its holder's team)
 
 /** A message for player `player`: shown on their device only (the others' messages aren't kept here). */
 function postMsg(player, text, x, y, kind) {
@@ -7462,6 +7471,8 @@ function checkSave(o) {
   const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!obj(o) || o.v !== 1) bad();
   if (o.exact != null && !(Number.isInteger(o.exact) && o.exact > 0)) bad(); // (SAVE_EXACT)
+  // (the Mandate Array's holds: S.hj, a holder or -1 for each colony; S.hjA, the Array's id; S.hjImm, until when it can't be taken)
+  for (const k of ['hj', 'hjA', 'hjImm']) if (o[k] != null && !(Array.isArray(o[k]) && o[k].length <= 16 && o[k].every((v) => Number.isFinite(v) && (k !== 'hj' || (Number.isInteger(v) && v >= -1 && v < 16))))) bad();
   if (!Number.isInteger(o.W) || !Number.isInteger(o.H) || o.W < 1 || o.H < 1 || o.W * o.H > 1e6) bad();
   if (o.settings?.size != null && (!Number.isInteger(o.settings.size) || !SIZE_PRESETS[o.settings.size])) bad();
   if (o.mode != null && o.mode !== 'versus' && o.mode !== 'colony') bad();
@@ -7713,6 +7724,7 @@ function checkSave(o) {
     // a Mass Driver's aim and goods list (see setMdAim, setMdSend): an id, and up to MASSDRIVER.goods goods with their reserves
     if (b.mdTo != null && !(Number.isSafeInteger(b.mdTo) && b.mdTo >= 0)) bad();
     if (b.mdAxis != null && b.mdAxis !== 'ew' && b.mdAxis !== 'ns') bad();
+    if ((b.mnTo != null && !(Number.isInteger(b.mnTo) && b.mnTo >= -1 && b.mnTo < o.players.length)) || (b.mnHold != null && !(Number.isInteger(b.mnHold) && b.mnHold >= -1 && b.mnHold < o.players.length)) || (b.mnAcc != null && !(obj(b.mnAcc) && Object.keys(b.mnAcc).every((g) => ownKey(GOOD, g) && Number.isFinite(b.mnAcc[g]))))) bad(); // (a Mandate Array's target and hold: MANDATE)
     if (b.mdSend != null && !(obj(b.mdSend) && Object.keys(b.mdSend).length <= MASSDRIVER.goods && Object.keys(b.mdSend).every((g) => ownKey(GOOD, g) && Number.isFinite(b.mdSend[g])))) bad();
     for (const k of ['mdFire', 'mdCd', 'mdLast', 'mdShot', 'mdSent', 'mdGot', 'mdCaught']) if (b[k] != null && !Number.isFinite(b[k])) bad();
     // and its plan (mdPlan): the end it charged for, the last it fired to, whether it's the far end, what it ships to each partner
@@ -8029,6 +8041,7 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
+  for (const u of o.bots) if (u.hjFrom != null && !(Number.isInteger(u.hjFrom) && u.hjFrom >= 0 && u.hjFrom < o.players.length)) bad(); // (handed over by a Mandate Array's hold)
   // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').
   for (const u of o.bots) if ((u.allyRun != null && !Number.isSafeInteger(u.allyRun)) || (u.task && u.task.type === 'ally' && !(Number.isSafeInteger(u.task.run) && ['toSrc', 'toDst'].includes(u.task.phase)))) bad();
   if (o.allyRuns != null && !(Array.isArray(o.allyRuns) && o.allyRuns.every((R) => obj(R) && ownKey(GOOD, R.g) && owner(R.from) && owner(R.to) &&
