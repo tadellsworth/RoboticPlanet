@@ -1360,7 +1360,7 @@ function aiThink(p) {
   if (lean) wantWorkers = Math.min(wantWorkers, lean.worker);
   const wantTankers = P.fuelShort ? Math.min(5, 1 + Math.floor(liquidBlds / 3)) : Math.min(4, 1 + Math.floor(liquidBlds / 5)); // (short of Fuel: AI_FUEL)
   // A forward Depot with supply orders gets a Freight Truck to keep it stocked (and one more for every 35 buildings).
-  // (and, Commander and Warlord, Freight Trucks for its far gatherers: aiFarTrucks)
+  // (and, Warlord, Freight Trucks for its far gatherers: aiFarTrucks)
   const wantTrucks = Math.max(me.some((d) => d.keep && d.built && BDEFS[d.type].store && !BDEFS[d.type].terminal) ? 1 + Math.floor(me.length / 35) : 0, aiFarTrucks(p, me)); // (storage's supply orders: a garrison's Ammo goes by Hauler)
   const army = aiArmyKinds(kinds); // (the whole army, specialists too)
   // (An enemy gun covering our buildings: at least enough warbots to knock it out, see aiClearGuns.)
@@ -6521,7 +6521,7 @@ function aiHaulMore(p, me) {
   return P.haulMore && P.haulMore.until > S.time ? P.haulMore.n : 0;
 }
 /*
- * Freight Trucks for far gatherers (Commander and Warlord; the Chips job, Dec 17 2026): the Mines, Crystal Taps and
+ * Freight Trucks for far gatherers (Warlord, aiSharp; the Chips job, Dec 17 2026): the Mines, Crystal Taps and
  * Harvesters whose goods go to storage a truck's run away (farApart: TRUCK_MIN_DIST or more) want a truck for every
  * AI_FAR_TRUCK.per tiles of those runs between them (AI_FAR_TRUCK.most at most). Late in the owner's Warlord games the
  * Ore lay 50 to 70 tiles from the Command Base and its Smelters: the Mines stood full, two thirds of the time, while the
@@ -6531,7 +6531,7 @@ const AI_FAR_TRUCK = { per: 50, most: 4 };
 /** A Warlord's Mine or Crystal Tap with nothing it can gather for this long is taken down (see aiThink, 2). */
 const AI_DRY_GATHER = 120;
 function aiFarTrucks(p, me) {
-  if (!diffAtLeast('hard') || S.mode === 'colony') return 0;
+  if (!aiSharp(p)) return 0;
   let run = 0;
   for (const b of me) {
     const def = BDEFS[b.type];
