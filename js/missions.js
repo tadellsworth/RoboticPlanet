@@ -2492,7 +2492,7 @@ const MISSIONS = [
     brief: 'Ground radar: one return, very large, rising. Gather your army in its way, bring it down, and keep the Generators lit.',
     intro: [
       'The <b>Harrow</b> is the biggest of the Murmur, bigger than your Command Base. It walks straight at the colony\'s power.',
-      'Small arms (warbots, Bulwarks, turrets) do a quarter of their damage to it. <b>Railgunners</b>, <b>Howitzers</b> and <b>Torches</b> do it all.',
+      'Small arms (warbots, Bulwarks, turrets) do a quarter of their damage to it. <b>Railgunners</b> and <b>Torches</b> do it all.',
       'Every few seconds it rears and <b>slams</b> the ground: robots within 3 tiles are stunned and Walls and roads there are gone. Spread out.',
       'Scuttlers ride on its back and drop off when it slams, and a pack comes up with it. Meet it in the open, before your walls.',
     ],
@@ -2503,8 +2503,8 @@ const MISSIONS = [
       // (the Generators on the far side of the base from the nest it comes out of)
       const nest = harrowNest(L.x + 0.5, L.y + 0.5), a = nest ? datan2(L.y - nest.y, L.x - nest.x) : 0;
       for (const g of ['generator', 'generator']) preBuild(0, g, Math.round(L.x + dcos(a) * 5), Math.round(L.y + dsin(a) * 5), { road: true, stock: { fuel: 6 } });
-      const army = { warbot: mPick([14, 12, 10], diff), bulwark: 3, railgunner: mPick([6, 5, 4], diff), torch: 2, rocket: mPick([3, 3, 2], diff) };
-      for (const type in army) for (let k = 0; k < army[type]; k++) { const u = addBot(0, type, L.x, L.y); if (BOTS[type].siege) { u.x = L.x + 1.5 + k; u.y = L.y + 2.5; } else enterBuilding(u, L); }
+      const army = { warbot: mPick([14, 12, 10], diff), bulwark: 3, railgunner: mPick([8, 7, 6], diff), torch: 2 };
+      for (const type in army) for (let k = 0; k < army[type]; k++) { enterBuilding(addBot(0, type, L.x, L.y), L); }
       P.stats.startBots = P.stats.bots;
       L.stock.ammo = 60; L.stock.crystal += 20; L.stock.fuel += 20;
       // It comes up out of the nest nearest the colony, a few minutes in (sooner the harder).
@@ -2518,7 +2518,7 @@ const MISSIONS = [
       { kind: 'harrowDown', n: 1, text: 'Bring the Harrow down',
         count: (P, S) => (S.mur && S.mur.slain && S.mur.slain.harrow) || 0,
         focus: (S) => S.bots.find((u) => !u.dead && u.type === 'harrow') || null,
-        hint: 'Move the flag into its path. Spread out; <b>Railgunners</b> and <b>Howitzers</b> hit it hardest.',
+        hint: 'Move the flag into its path. Spread out; <b>Railgunners</b> and <b>Torches</b> hit it hardest.',
         ui: '#btn-attack, #ar-hold' },
       { kind: 'gensStand', n: 2, text: 'Keep both Generators standing until it\'s down', hold: true,
         count: (P, S) => (S.mur && S.mur.slain && S.mur.slain.harrow ? S.buildings.filter((b) => !b.dead && b.owner === 0 && b.type === 'generator').length : 0),
@@ -2823,7 +2823,7 @@ const MISSIONS = [
         ui: ".bcard[data-t='munitions'], .bcard[data-t='silo'], #sh-aim" },
       { kind: 'forts', n: [3, 4, 6], text: 'Take out {n} Walls or turrets',
         // (Their Walls, Gates, guns and Keeps taken out by any means, counted as they fall: `forts`, see fortTaken. Your
-        // robots shooting, burning or capturing one count, and so does a missile, bomb, nuke or Howitzer shell that wrecks
+        // robots shooting, burning or capturing one count, and so does a missile, bomb or nuke that wrecks
         // one: "take out" reads as any means. The goals before this one see that the Torches and Bulwark get built and used.)
         count: (P) => P.stats.forts || 0,
         hint: '<b>Army</b> (<kbd>Q</kbd>) → <b>Attack</b> (<kbd>Q</kbd>): tap a Wall or turret. Lead with Bulwark and Torches. Missiles and bombs count.',

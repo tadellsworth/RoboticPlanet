@@ -1,4 +1,4 @@
-// Freight Truck, "Lancer" restyle: the rocket truck's family on a civilian flatbed. Top-down, facing +x (right),
+// Freight Truck, "Lancer" restyle: the Lancer family on a civilian flatbed. Top-down, facing +x (right),
 // orthographic camera straight down, no ground and no shadow; 10 world units across the 384-px frame, the truck 8.5 x 3.86.
 // Gunmetal armour, the three axles half under armoured side skirts carrying team-colour light strips, a long open
 // flatbed (kept clear: the game draws the cargo crates on it, world x -3.92..1.48, z -1.2..1.2) behind a slatted

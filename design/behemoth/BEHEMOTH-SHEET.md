@@ -8,7 +8,7 @@ Sheet images (1500 px wide here; rebuilt at 3000 px by the steps in renderer/REN
 
 **The brief (the owner, Nov 21 2026):** a massive endgame unit, the biggest Murmur form, its own art and abilities. The
 biggest and scariest-looking Murmur form by far and the most powerful thing on the map: a lone warbot squad or a few
-turrets can't kill it; it takes a real army (20+ warbots with Bulwarks, Howitzers, Torches) or a megastructure, a
+turrets can't kill it; it takes a real army (20+ warbots with Bulwarks, Railgunners, Torches) or a megastructure, a
 Missile or a nuke. Bigger than a Command Base, towering in silhouette; it breaks Walls and turrets easily and shrugs off
 small arms. Heavy crystal plating, a glowing maw or core, the ground cracking under it, a strong night glow and light
 pool, dust and tremors.
@@ -25,8 +25,8 @@ into plate, spade hands, no eyes, the tendril star.
 |---|---|
 | Size | The sprite frame is drawn **6 tiles** wide; the animal is about 4.5 × 3 tiles (a Command Base is drawn 2.4, a Brute 0.82, a warbot 0.6) |
 | Hit points | 1,100 to 1,500 (a warbot 12, a Brute 24, a Bulwark 30) |
-| Hide | Small arms do a **quarter**: warbots, Bulwarks, Skirmishers, Pulse Turrets, Minigun Nests, Bunkers. Heavy hits do full: Railgunner slugs, Howitzer and Mortar shells, Rocket salvos, Torch fire, bombs, Missiles (60), the Lance of Corvane (400); a nuke kills it |
-| What it takes | About 20 warbots with 4 Bulwarks, 4 to 6 Railgunners, 2 to 3 Howitzers and Torches: roughly 40 seconds of fire while it fights back. A few turrets and a squad do almost nothing |
+| Hide | Small arms do a **quarter**: warbots, Bulwarks, Skirmishers, Pulse Turrets, Minigun Nests, Bunkers. Heavy hits do full: Railgunner slugs, Mortar shells, Torch fire, bombs, Missiles (60), the Lance of Corvane (400); a nuke kills it |
+| What it takes | About 20 warbots with 4 Bulwarks, 4 to 6 Railgunners and Torches: roughly 40 seconds of fire while it fights back. A few turrets and a squad do almost nothing |
 | Walls and turrets | Gone in two blows; a Pulse Turret in one slam |
 | Night | Its crystal and core burn; a violet light pool about 8 tiles across (the Bearer's 11) |
 | Escort | Never alone: a pack comes up with it, and its own Scuttlers if it carries them |
@@ -78,13 +78,13 @@ coming up out of the ground (for the mound).
 | Regrowth | 2 HP a second for each Generator, Fuel Station or charger it wrecked in the last minute |
 
 **Counterplay (what it takes to kill it).** A real army in the open in front of it, spread out (the slam punishes a tight
-blob): Bulwarks to soak, Railgunners and Howitzers from beyond 3 tiles, Torches on the flanks. Start the fight early with
-Howitzers and Rocket trucks; Walls only buy seconds. A Missile, a Bomber sortie, the Lance of Corvane, a nuke; the
+blob): Bulwarks to soak, Railgunners from beyond 3 tiles, Torches on the flanks. Start the fight early with
+Mortar Pits and Missiles; Walls only buy seconds. A Missile, a Bomber sortie, the Lance of Corvane, a nuke; the
 Sundering Ray's Quake stuns it 6 s.
 
 **Rival AIs.** It's visible coming: the rival masses every warbot on a rally flag ahead of its path, outside 3 tiles,
 Bulwarks in front (`aiBehemoth`, new), pulls its Haulers off the roads in its path and rebuilds the road after it. A
-Warden adds Howitzers; a Salvager lets it pass and raids what it broke.
+Warden adds Mortar Pits; a Salvager lets it pass and raids what it broke.
 
 **In the colony's voice.**
 - "Seismic contact, surface. Mass exceeds the Command Base. Heading: here."
@@ -116,7 +116,7 @@ mound), dying (its head down on the rim).
 | Its crater | A tunnel exit (armor 60) until warbots collapse it |
 
 **Counterplay.** Keep an army parked by the Generators and storage at night (it always goes for the richest spot);
-pre-aim Howitzers and Mortar Pits there; kill it in its 40 seconds (20 warbots, Railgunners, Torches round the crater);
+pre-aim Mortar Pits there; kill it in its 40 seconds (20 warbots, Railgunners, Torches round the crater);
 spread the colony out. The Sundering Ray (Strike the Deep) forces it up early, in the open, stunned 10 s.
 
 **Rival AIs.** Keeps an army at its richest building by night once a Maw is up; at the cracks it pulls robots out of
@@ -151,11 +151,11 @@ stretched skin veined violet along both flanks.
 | **Brood** | While drawing, a Scuttler every 10 s (every third a Leech), at most 12 alive; 6 ride with it from the start |
 | Melee | 8 to a robot, 8 armor off a building, every 2 s |
 
-**Counterplay.** Meet it before its field reaches your power; Railgunners and Howitzers outrange it; Torches for the
+**Counterplay.** Meet it before its field reaches your power; Railgunners outrange it; Torches for the
 brood; enough army for two fights at once; no Arc Casters. Turning buildings off does nothing (it drinks what's stored).
 
-**Rival AIs.** Pulls robots out of the 7 tiles while the brood is up, fights from beyond the field with Railgunners and
-Howitzers, builds no Arc Casters while one is out; an Architect turns far Generators off and leans on Fuel at its core.
+**Rival AIs.** Pulls robots out of the 7 tiles while the brood is up, fights from beyond the field with Railgunners,
+builds no Arc Casters while one is out; an Architect turns far Generators off and leans on Fuel at its core.
 
 **In the colony's voice.**
 - "Charge draw across sector 4. Source: one. Lights out in a ring, centred on nothing we can see."

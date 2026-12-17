@@ -247,9 +247,6 @@ const ART_MANIFEST = {
   'dropost@1': B3D('buildings/dropost@1.webp', 2.3),
   'flak@0': B3D('buildings/flak@0.webp', 1.3), 'flak@1': B3D('buildings/flak@1.webp', 1.3),
   'minigun@0': B3D('buildings/minigun@0.webp', 1.3), 'minigun@1': B3D('buildings/minigun@1.webp', 1.3),
-  // The Rocket Truck (renderer/b/rockettruck.js): top-down, driving, and with its rack raised to fire.
-  'rocket@0-f0': { src: 'bots/rocket@0-f0.webp', shadow: true }, 'rocket@1-f0': { src: 'bots/rocket@1-f0.webp', shadow: true },
-  'rocket-up@0': { src: 'bots/rocket-up@0.webp', shadow: true }, 'rocket-up@1': { src: 'bots/rocket-up@1.webp', shadow: true },
   // The Keep: the concrete base (per team), its roof cannon in 16 directions and six frames of live wire (renderer/b/keep.js).
   'keep@0': B3D('buildings/keep@0.webp', 1.65), 'keep@1': B3D('buildings/keep@1.webp', 1.65),
   tradepost: B3D('buildings/tradepost.webp', 2.0), // the neutral Trade Post (no team)

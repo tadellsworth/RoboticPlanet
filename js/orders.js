@@ -488,7 +488,7 @@ const ORDERS = {
   /* ---------------------------------------------------------------- the army */
   /**
    * A right-click with robots selected (ids), on: a Ferry (ferry), a Repair Station (repair), an enemy robot (foe),
-   * a building (b), an earthwork to shoot (i, j with ew) or open ground (i, j). Howitzers in the selection shell or drive; the rest hunt, attack, station or
+   * a building (b), an earthwork to shoot (i, j with ew) or open ground (i, j). A Tunneler in the selection drives there; the rest hunt, attack, station or
    * hold the ground. { kind, n, nr } comes back (or { why }). With spec.queue (Shift+right-click) the warbots add it
    * to their order queues instead (orderQueue): { kind: 'queue', step, n, nq, full, nr }.
    */
@@ -555,8 +555,7 @@ const ORDERS = {
       return typeof r === 'string' ? { why: r } : assigned({ kind: 'ferry', n: r });
     }
     const b = s.b ? liveB(s.b) : null;
-    if (b && foes(b.owner, p)) out.nr = orderBombard(p, ids, b);
-    else if (b && b.owner === p && BDEFS[b.type].mil && b.built) { const t = deploySpot(p, b.x, b.y); if (t >= 0) out.nr = orderPark(p, ids, t % S.W, (t / S.W) | 0); }
+    if (b && b.owner === p && BDEFS[b.type].mil && b.built) { const t = deploySpot(p, b.x, b.y); if (t >= 0) out.nr = orderPark(p, ids, t % S.W, (t / S.W) | 0); }
     else if (!b && inMap(s.i, s.j) && walkable(tIdx(s.i, s.j))) out.nr = orderPark(p, ids, s.i, s.j);
     if (b && b.owner === p && BDEFS[b.type].repair) {
       const r = orderRepair(p, ids, b);
@@ -577,24 +576,21 @@ const ORDERS = {
   },
   /**
    * Undo for a tap's order (the selection bar's Undo, under a finger): each robot goes back to what it was doing
-   * before it, as noted then (orderSnapshot in ui.js): a list of [id, kind, a, b, post, auto], kind 'in' (garrison
-   * a), 'attack' (building a), 'hold' (the ground at a, b), 'bombard' (building a; auto: a target it picked itself),
-   * 'park' (at a, b), 'stand' (holding tile a, b: orderStand) or 'free'; post is where it was posted. How many went back.
+   * before it, as noted then (orderSnapshot in ui.js): a list of [id, kind, a, b, post], kind 'in' (garrison a),
+   * 'attack' (building a), 'hold' (the ground at a, b), 'stand' (holding tile a, b: orderStand) or 'free'; post is
+   * where it was posted. How many went back.
    */
   undoCommand(p, list) {
     let n = 0;
     agManual(p, (Array.isArray(list) ? list : []).map((e) => ownU(p, Array.isArray(e) ? e[0] : 0)));
     for (const e of Array.isArray(list) ? list : []) {
-      const [id, k, a, b, post, auto] = Array.isArray(e) ? e : [], u = ownU(p, id), ids = [id];
-      if (!u || !(isArmy(u) || BOTS[u.type].siege)) continue;
+      const [id, k, a, b, post] = Array.isArray(e) ? e : [], u = ownU(p, id), ids = [id];
+      if (!u || !isArmy(u)) continue;
       delete u.oq;
       if (k === 'in') { const g = ownB(p, a); if (g) orderStation(p, ids, g); }
       else if (k === 'attack') { const t = liveB(a); if (t) orderAttack(p, ids, t); }
       else if (k === 'hold') orderMove(p, ids, a | 0, b | 0);
-      else if (k === 'bombard') { const t = liveB(a); if (t && orderBombard(p, ids, t) && auto && u.task) u.task.auto = true; }
-      else if (k === 'park') orderPark(p, ids, a | 0, b | 0);
       else if (k === 'stand') { orderStand(p, [u]); if (u.task && u.task.type === 'stand') { u.task.i = a | 0; u.task.j = b | 0; } } // (it walks back to its tile)
-      else if (BOTS[u.type].siege) { u.task = null; u.salvo = null; u.path = null; }
       else if (!u.inside) { readyForOrder(u); u.task = null; } // it was standing free: free again (it finds itself a garrison)
       if (post && typeof post === 'object') u.post = { i: post.i | 0, j: post.j | 0 };
       else if (typeof post === 'number') u.post = post;
@@ -636,7 +632,6 @@ const ORDERS = {
   /** Scorch the earth: the Torches among `ids` each burn a patch of fertile soil at or round tile (i, j). { n, why } */
   scorch(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderScorch(p, ownIds(p, ids), i, j); },
   tideburn(p, ids, i, j) { agManual(p, ownIds(p, ids).map(getE)); return orderTideBurn(p, ownIds(p, ids), i, j); }, // (Torches sent to burn the Bloom tide: BLOOM_TIDE)
-  bombard(p, ids, tid) { const t = liveB(tid); return t ? orderBombard(p, ownIds(p, ids), t) : 0; },
   park(p, ids, i, j) { return orderPark(p, ownIds(p, ids), i, j); },
   /**
    * Graders by hand (GRADER_HAND): spec { i, j } drive there and wait; { site } work that Earthworks or Ramp site;
@@ -645,11 +640,6 @@ const ORDERS = {
   grader(p, ids, spec) {
     const s = spec && typeof spec === 'object' ? spec : {};
     return orderGrader(p, ownIds(p, ids), s.auto ? { auto: 1 } : s.site ? { site: s.site | 0 } : { i: s.i | 0, j: s.j | 0 });
-  },
-  stance(p, uid, hold) {
-    const u = ownU(p, uid, 'siege'); if (!u) return;
-    u.stance = hold ? 'hold' : undefined;
-    if (u.stance === 'hold' && u.task && u.task.auto) { u.task = null; u.salvo = null; }
   },
   crawl(p, uid, i, j) { const u = ownU(p, uid, 'crawler'); return u ? driveCrawler(u, i, j) : 'That Crawler is gone.'; },
   deploy(p, uid) { const u = ownU(p, uid, 'crawler'); return u ? deployCrawler(u) : 'That Crawler is gone.'; },

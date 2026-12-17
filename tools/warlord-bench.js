@@ -12,7 +12,7 @@
 // - From 12 minutes it masses (its army target lifted to TURTLER.mass); from 16 it pushes with everything: once its army is TURTLER.push
 //   strong and well ahead of the rival's (or very big, or late), it storms the rival's Command Base with all it can
 //   gather, Bulwarks and Torches with it (the computer's own storm: aiStage, aiStorm, the guns first). A push that is
-//   beaten comes home and it masses again. (Howitzers are switched off for everyone, BOTS_OFF: neither side has any.)
+//   beaten comes home and it masses again.
 // - The turtler runs the same AI code as the rival: a change to the rival's economy or defence that should not be the
 //   turtler's too (it stands in for a person) is kept off for colony 1 here, as aiRaid and aiMarch are below.
 // Per game it prints one JSON line: the winner and minutes; the rival's attacks (size, kind, what they hit, what they

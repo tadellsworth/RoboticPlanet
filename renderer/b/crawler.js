@@ -1,4 +1,4 @@
-// THE CRAWLER, "Lancer" restyle: the colossal tracked mobile depot in the rocket truck's family. Top-down, facing +x
+// THE CRAWLER, "Lancer" restyle: the colossal tracked mobile depot in the Lancer family. Top-down, facing +x
 // (right), orthographic camera straight down, framed 20 world units across the 512 frame (render 1024). Crawler: 18 x 12.
 // The off-white hull becomes gunmetal armour with thin dark seams and the robkit lighting; team-colour light strips run
 // along every hull edge and the wing panels; the cab is an armoured bridge with a glowing sensor-slit eye across its
@@ -186,7 +186,7 @@ export default function (L) {
     for (const x of [-L2 / 2 + 0.35, L2 / 2 - 0.35]) box(0.6, 0.03, 0.6, M.hazard, x, -0.06, s * (WW - 0.35), { parent: wg, dirt: 0 });
     for (let x = -L2 / 2 + 1.0; x < L2 / 2; x += 1.6) box(0.05, 0.03, WW - 0.2, gunD, x, -0.06, s * WW / 2, { parent: wg, dirt: 0 });
     box(L2 - 0.4, 0.02, 0.1, runL, 0, -0.065, s * (WW - 0.14), { parent: wg, dirt: 0, cast: false });
-    // team chevrons on the outer armour (face up while stowed), pointing forward, as on the rocket truck's lid
+    // team chevrons on the outer armour (face up while stowed), pointing forward, as on the Lancer trucks
     const paintT = M.paint(TEAM, { rivets: false });
     for (const cx of [2.35, 3.05]) for (const e of [-1, 1]) {
       const za = s * (1.21 + e * 0.62), zb = s * 1.21, xa = cx - 0.42, xb = cx, len = Math.hypot(xb - xa, zb - za);

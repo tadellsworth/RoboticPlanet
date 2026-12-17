@@ -7292,8 +7292,7 @@ function drawBot(ctx, u, sx, sy, s) {
   if (BOTS[u.type].tunneler && typeof drawTunneler === 'function') { drawTunneler(ctx, u, sx, sy, s); botBars(ctx, u, sx, sy, s); return; } // (js/tunnel.js)
   if (BOTS[u.type].troop) { drawCarrier(ctx, u, sx, sy, u.parked ? s * 0.62 : s); if (!u.parked) botBars(ctx, u, sx, sy, s); return; } // (a Troop Carrier: its art, drawCarrier)
   const color = PLAYER_COLORS[u.owner];
-  // A Rocket Truck with its rack raised (deploying or firing) shows its launcher up and legs out.
-  const own = (BOTS[u.type].siege && (u.deployT > ROCKET.deploy * 0.4 || u.salvo) && artFor('rocket-up', u.owner)) || driveFrame(u) || artFor(u.type, u.owner); // (dug in: spades down, barrel up)
+  const own = driveFrame(u) || artFor(u.type, u.owner);
   // Specialists use their own art when it exists, otherwise the worker's with a badge.
   const tanker = u.type === 'tanker', truck = u.type === 'truck' || tanker;
   const art = own || (!isArmy(u) && !truck ? artFor('worker', u.owner) : null);
@@ -7304,7 +7303,7 @@ function drawBot(ctx, u, sx, sy, s) {
     else drawTruck(ctx, u, sx, sy, s, color, own);
     if (u.trade) drawTradeFlag(ctx, u, sx, sy, s);
   } else if (art) {
-    const size = s * (u.type === 'bulwark' ? 0.68 : isArmy(u) ? 0.6 : BOTS[u.type].siege ? 0.72 : 0.5);
+    const size = s * (u.type === 'bulwark' ? 0.68 : isArmy(u) ? 0.6 : 0.5);
     if (art.shadow) drawBotShadow(ctx, u, sx, sy, size * 0.42, size * 0.3);
     drawArt(ctx, art, sx, sy + bob, size, u.face);
     if (art === own) drawDriveOverlays(ctx, u, sx, sy + bob, size);
@@ -9529,8 +9528,6 @@ function render(dtReal) {
       if (e.owner === ME && !R.clean && S.groups && z >= 18) { const g = groupOf(e.id); if (g) drawGroupTag(ctx, ox + (e.x + jx) * z + z * 0.28, oy + (e.y + jy) * z - z * 0.34, z, g); }
       // (its Army Group's badge, on the other side: its number in the group's colour)
       if (e.owner === ME && !R.clean && e.grp && z >= 18) { const ag = agById(e.grp); if (ag) drawGroupTag(ctx, ox + (e.x + jx) * z - z * 0.28, oy + (e.y + jy) * z - z * 0.34, z, ag.n, AGROUP.colors[ag.n - 1]); }
-      // Your Howitzers, zoomed out: a marker over each, so they don't get lost among the trucks.
-      if (e.owner === ME && !R.clean && BOTS[e.type].siege && z < 30) drawUnitMarker(ctx, ox + (e.x + jx) * z, oy + (e.y + jy) * z - Math.max(10, z * 0.5), Math.max(5, z * 0.22), PLAYER_COLORS[ME]);
       if (typeof UI !== 'undefined' && UI.selSet && UI.selSet.has(e.id)) {
         // Selected (desktop): a green ring on the ground under it.
         ctx.strokeStyle = 'rgba(125,255,160,0.95)';
@@ -11728,18 +11725,6 @@ function drawMissiles(ctx, ox, oy, z) {
       ctx.restore();
       continue;
     }
-    if (m.rocket) {
-      // A Howitzer's shell: a high arc, a dark shell with a glowing base (its tracer), and its shadow on the ground.
-      const k = Math.min(1, m.t / m.dur), k2 = Math.min(1, (m.t + 0.04) / m.dur), hk = (q) => Math.sin(q * Math.PI) * ROCKET.arc;
-      const gx = ox + lerp(m.x0, m.x1, k) * z, gy = oy + lerp(m.y0, m.y1, k) * z;
-      const ang = Math.atan2((lerp(m.y0, m.y1, k2) - hk(k2)) - (lerp(m.y0, m.y1, k) - hk(k)), lerp(m.x0, m.x1, k2) - lerp(m.x0, m.x1, k));
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(gx, gy, z * 0.1, z * 0.04, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(gx, gy - hk(k) * z); ctx.rotate(ang);
-      ctx.fillStyle = '#2a2d31'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.13, z * 0.055, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#b08a4a'; ctx.fillRect(-z * 0.02, -z * 0.055, z * 0.035, z * 0.11);
-      ctx.restore();
-      continue;
-    }
     if (m.shell) {
       // A mortar shell: a dark ball high on its arc, and its shadow on the ground.
       const k = Math.min(1, m.t / m.dur), gx = ox + lerp(m.x0, m.x1, k) * z, gy = oy + lerp(m.y0, m.y1, k) * z;
@@ -12929,15 +12914,6 @@ function drawHangarTag(ctx, x, y, z, n) {
   ctx.restore();
 }
 
-/** A small marker pointing down at a unit (centre x, y; size r): a coloured triangle with a dark rim. */
-function drawUnitMarker(ctx, x, y, r, color) {
-  ctx.save();
-  ctx.fillStyle = color; ctx.strokeStyle = 'rgba(8,16,26,0.9)'; ctx.lineWidth = Math.max(1.2, r * 0.22);
-  ctx.beginPath(); ctx.moveTo(x - r, y - r * 0.7); ctx.lineTo(x + r, y - r * 0.7); ctx.lineTo(x, y + r * 0.6); ctx.closePath();
-  ctx.stroke(); ctx.fill();
-  ctx.restore();
-}
-
 function renderMinimap() {
   if (!MM.on || !S || !MM.ctx || !MM.w) return;
   if ((MM.dirty || MM.ver !== S.territoryVer || MM.roadVer !== S.roadVer) && R.time - MM.builtAt > 0.4) rebuildMinimapBase();
@@ -13063,13 +13039,6 @@ function renderMinimap() {
       ctx.fillStyle = b.owner >= 0 ? PLAYER_COLORS[b.owner] : '#f2f6fa'; ctx.strokeStyle = '#0b1420'; ctx.lineWidth = 1;
       ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2);
     }
-  }
-  // Howitzers: a triangle each (yours in your colour), so they're easy to find.
-  for (const u of S.bots) {
-    if (u.dead || u.inside || !BOTS[u.type].siege || u.owner < 0) continue;
-    const x = u.x * sx, y = u.y * sy, r = Math.max(3, sx * 1.6);
-    ctx.fillStyle = PLAYER_COLORS[u.owner] || '#ffffff'; ctx.strokeStyle = '#0b1420'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.9, y + r * 0.7); ctx.lineTo(x - r * 0.9, y + r * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   if (R.workerView) for (const u of S.bots) { // the workers view: your Workers, in the colour of what they're doing
     if (u.dead || u.inside || u.owner !== ME || u.type !== 'worker') continue;

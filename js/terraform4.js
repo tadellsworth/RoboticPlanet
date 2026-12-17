@@ -64,7 +64,7 @@ function ewOrderAt(i, j, force) {
  */
 let _t4Mine = { at: -1, n: 0 };
 function t4BreachOffered() {
-  if (!S || !S.ewK || !orderable(ME, UI.sel).some((u) => !BOTS[u.type].siege)) return false;
+  if (!S || !S.ewK || !orderable(ME, UI.sel).length) return false;
   if (_t4Mine.at < 0 || Math.abs(S.tick - _t4Mine.at) >= 30) {
     let n = 0;
     for (let t = 0; t < S.ewK.length && !n; t++) if (S.ewK[t] && ewAt(t)) { const o = ewOwner(t); if (o >= 0 && !foes(o, ME)) n++; }

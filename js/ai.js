@@ -185,7 +185,7 @@ function aiAnswers(p, wb, army) {
 
 /**
  * Is player q fielding a blob: at least AI_BLOB.bulwarks Bulwarks and AI_BLOB.army robots in its army? (A rival that sees
- * one builds Mortar Pits toward it, a Howitzer more when it can, and Arc Casters and Railgunners: aiAnswers.)
+ * one builds Mortar Pits toward it, and Arc Casters and Railgunners: aiAnswers.)
  */
 const AI_BLOB = { bulwarks: 2, army: 12, mortars: 4, wait: 360, big: 18, near: 6, reach: 30 };
 function aiBlob(q) {
@@ -1469,10 +1469,6 @@ function aiThink(p) {
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
     // A forward Depot with supply orders gets a Freight Truck to keep it stocked.
     else if ((kinds.truck || 0) < wantTrucks && !(b.orders.truck > 0)) b.orders.truck = 1;
-    // Howitzers for siege once the army is up: one, and one more for every ten warbots (at most three).
-    // (one more against a rival's blob behind Bulwarks: a Howitzer's shells come down over the shields; see aiBlob)
-    const wantRockets = S.mode === 'colony' ? 0 : Math.max(P.gunTarget ? 1 : 0, S.time < lvl.grace ? 0 : Math.min(3, Math.floor(army / 10) + (army >= lvl.threshold ? 1 : 0) + (aiBlob(rivalOf(p)) ? 1 : 0)));
-    if ((kinds.rocket || 0) < wantRockets && !(b.orders.rocket > 0) && !armyBehind && !botBanned(p, 'rocket') && me.some((a) => a.type === 'armory' && a.built)) b.orders.rocket = 1;
     // The army's specialists, a third of it at most once it's up: a Bulwark to lead its attacks for every five
     // warbots (two at most) and a Torch to burn down defences and Walls for every four (three at most, and only
     // with Fuel to fill them); one more of each against a rival dug in behind guns or Walls.
@@ -1529,7 +1525,7 @@ function aiThink(p) {
   aiLogistics(p, me, lander);
 
   // 3b) An enemy gun covering our buildings: our robots keep clear of them, so the work there has stopped.
-  //     Knock it out (missile, Howitzer, bomber, warbots) so they can get back to work.
+  //     Knock it out (missile, bomber, warbots) so they can get back to work.
   if (S.mode !== 'colony') aiClearGuns(p, lvl);
 
   // 3c) Home guard (Medium and up): while four or more enemy warbots stand within 12 tiles of the base, or it has been
@@ -1661,8 +1657,6 @@ function aiThink(p) {
   // 4d2) Orbital platforms: work the drawbridges whose control boxes we hold.
   if (S.orb && S.mode !== 'colony') aiBridges(p);
 
-  // 4e) Howitzers: shell the defences round what we're attacking, and hunt down the enemy's.
-  if (S.mode !== 'colony') aiSiege(p);
   // 4f) Bulk trade: pick a contract at the Trade Terminal.
   aiTrade(p, me);
   // 4g) A Vulcan Bomber now and then.
@@ -1752,8 +1746,8 @@ function aiThink(p) {
     P.lastAttack = S.time;
     return;
   }
-  // Nothing it can take: the best target the guns held back gets softened up while the army gathers (its Howitzers
-  // shell the defences round it, its Missiles go for them, see aiSiege and step 4), and the Foundry makes a Bulwark
+  // Nothing it can take: the best target the guns held back gets softened up while the army gathers (its Missiles
+  // go for the defences round it, see step 4), and the Foundry makes a Bulwark
   // to lead the next attack (P.shieldWant).
   if (heldB) {
     // (held back by a gun on the way there, aiSharp: that gun is what is softened)
@@ -2053,7 +2047,7 @@ function aiRoadGuard(p, spare) {
  * A Harrow coming for colony p (going for it, or within HARROW.aiReach tiles of its buildings): its army gathers on one
  * rally flag in its way, every warbot it can spare (the rear garrisons too), a few tiles ahead of it on the way to what
  * it's after (or by that, if it's already close), the flag moved as it comes; it masses more (P.massFor), calls home
- * the squads out at exits or nests and sends no more meanwhile. Its Howitzers take it on by themselves (rocketTargetNear). The flag comes
+ * the squads out at exits or nests and sends no more meanwhile. The flag comes
  * down when the Harrow is gone. True while one is coming.
  */
 function aiHarrow(p) {
@@ -5294,12 +5288,6 @@ function aiRoutePrice(p, i, j) {
 }
 
 /**
- * Howitzers (Versus). Loaded ones not already busy go after the enemy defences round the building we last
- * attacked (or, with no attack on, the nearest enemy defence or fort within 24 tiles): turrets, Bunkers, the
- * Keep, Mortars and Disruptors first. And an enemy Howitzer shelling our buildings gets warbots sent after
- * it (they fight whatever is at the flag; a truck can't fight back).
- */
-/**
  * Each Trade Terminal's route: bring back what we're shortest of (tradeShortest), sending a good we have plenty to
  * spare of (TRADE_KEEP and a couple of runs besides), the better the rate the better. While its Crystal runs low
  * (P.crLow, see aiThink) a route that brings Crystal comes first, then Chips (every robot takes one), and it never sends
@@ -5702,7 +5690,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
       return true;
     }
   } else if (hard) {
-    // Held back: it masses for it, its Howitzers, Missiles and bomber soften the spot meanwhile, and a Bulwark comes to lead.
+    // Held back: it masses for it, its Missiles and bomber soften the spot meanwhile, and a Bulwark comes to lead.
     P.massFor = { need: hard.need + 2, until: S.time + 240, march: true, lead: strong }; // (`lead`: with a decisive lead its warbots stay home off the crates meanwhile, see lootHeld)
     P.siegeAt = { x: hard.b.x, y: hard.b.y, until: S.time + 60 };
     P.soften = { x: hard.b.x, y: hard.b.y, until: S.time + 60 };
@@ -6031,9 +6019,9 @@ function aiTermExposed(p, i, j) {
 }
 
 /**
- * Clear the worst enemy gun covering our buildings: a missile if a Silo can reach it, Howitzers (they
- * outrange a Pulse Turret), a Vulcan Bomber, and a band of warbots big enough to win. Until the army can
- * win, the Foundry makes warbots (P.gunNeed). P.gunTarget names the gun for aiSiege and aiBomber.
+ * Clear the worst enemy gun covering our buildings: a missile if a Silo can reach it, a Vulcan Bomber, and a band
+ * of warbots big enough to win. Until the army can win, the Foundry makes warbots (P.gunNeed). P.gunTarget names
+ * the gun for aiBomber.
  */
 function aiClearGuns(p, lvl) {
   const P = S.players[p];
@@ -6055,13 +6043,6 @@ function aiClearGuns(p, lvl) {
   if (army < (P.gunArmyN ?? 0)) P.gunArmyN = army;
   // A missile, if a Silo is in range and none is on its way already.
   if (!S.missiles.some((m) => m.owner === p && m.target === t.id) && silosInRange(p, t).some(siloReady)) fireMissile(p, t);
-  // Howitzers free to shell it (aiSiege also puts it first).
-  const z = S.zone[tIdx(t.x, t.y)];
-  for (const u of S.bots) {
-    if (u.dead || u.owner !== p || !BOTS[u.type].siege || u.salvo || (u.task && !u.task.auto) || !(u.rockets ?? ROCKET.mag)) continue;
-    if (S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] !== z || !rocketTarget(u, t)) continue;
-    orderBombard(p, [u.id], t);
-  }
   // Warbots: a squad that can win, from the garrisons in reach, a Bulwark at its head when there's one (it goes first,
   // and its shield takes the gun's fire: fewer are needed). Already on their way: wait for them. A new squad goes only
   // when it can win with half the ones still at it (those left of one being shot down are no great help), never a
@@ -6114,57 +6095,6 @@ function aiClearGuns(p, lvl) {
   if (fq.count) {
     const { sent, rally } = sendToRally(p, spot.i, spot.j, fq.count, true, false, true);
     if (sent) { rally.first = t.id; P.gunRally = rally.id; P.gunAttackAt = S.time + 20; P.lastAttack = S.time; }
-  }
-}
-
-function aiSiege(p) {
-  const P = S.players[p]; // (called from aiThink, every couple of seconds: it used to wait for one tick in 30 as well,
-  // which the think cycle seldom landed on, so the AI hardly ever sent its Howitzers or hunted the enemy's)
-  const trucks = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].siege);
-  const at = P.siegeAt && S.time < P.siegeAt.until ? P.siegeAt : null;
-  for (const u of trucks) {
-    if (u.salvo || (u.task && !u.task.auto) || !(u.rockets ?? ROCKET.mag)) continue;
-    const z = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
-    let best = null, bs = -Infinity;
-    for (const b of S.buildings) {
-      if (!rocketTarget(u, b) || !b.built || S.zone[tIdx(b.x, b.y)] !== z) continue;
-      const def = BDEFS[b.type], d = dist(u.x, u.y, b.x, b.y);
-      if (d > 24) continue;
-      let sc = (def.war && !def.barrier ? 8 : 0) + (def.mil ? 4 : 0) - d * 0.2;
-      if (at) sc += dist(b.x, b.y, at.x, at.y) <= 8 ? 10 : -6;
-      if (b.id === P.gunTarget) sc += 40; // a gun keeping our robots off our own buildings comes first
-      if (sc > bs) { bs = sc; best = b; }
-    }
-    if (best) orderBombard(p, [u.id], best);
-  }
-  // Enemy Howitzers shelling us (or digging in to): they wreck defences from out of their reach, so each one is
-  // hunted down with enough warbots to beat the escort round it, topped up if the hunters are thinned out, the flag
-  // moved with it if it packs up and drives off, until it's dead (or two and a half minutes have passed).
-  P.truckHunt = (P.truckHunt || []).filter((h) => { const r = rallyById(h.rally), e = getE(h.truck); if (r && (S.time >= h.until || !e || e.dead)) recallRally(h.rally); return r && S.time < h.until && e && !e.dead; });
-  for (const e of S.bots) {
-    if (e.dead || !foes(e.owner, p) || e.owner < 0 || !BOTS[e.type].siege || e.inside) continue;
-    const tid = e.salvo ? e.salvo.target : e.task && e.task.type === 'bombard' ? e.task.target : 0, tgt = tid ? getE(tid) : null;
-    const shelling = P.shelledBy && S.time - (P.shelledBy[e.id] || -999) < 40;
-    if (!shelling && !(tgt && tgt.owner === p && (e.deployT > 0 || dist(e.x, e.y, tgt.x, tgt.y) < ROCKET.range + 4))) continue;
-    const i = Math.floor(e.x), j = Math.floor(e.y);
-    if (!inMap(i, j) || !walkable(tIdx(i, j))) continue;
-    const escort = S.bots.filter((v) => !v.dead && !v.inside && v.owner === e.owner && isArmy(v) && dist2(v.x, v.y, e.x, e.y) <= 20).length;
-    // (One parked under its owner's guns: more hunters for them, a Bulwark leading; and none at all until there are
-    // that many, not a few at a time to be shot down there.)
-    const sp = aiSpare(p, { x: i, y: j }, 'flag'), guns = Math.ceil(aiFire(aiGuards(e.owner, i, j, 2, null), sp.shields) - 1e-9);
-    const want = Math.min(14 + guns, 4 + Math.ceil(escort * 1.5) + guns);
-    const h = P.truckHunt.find((x) => x.truck === e.id);
-    if (!h) {
-      if (guns && sp.n < want) { P.shieldWant = S.time; continue; }
-      const { sent, rally } = sendToRally(p, i, j, want, true, false, guns > 0);
-      if (sent) P.truckHunt.push({ truck: e.id, rally: rally.id, until: S.time + 150, at: S.time });
-      continue;
-    }
-    const r = rallyById(h.rally);
-    if (!r) continue;
-    if (dist2(r.x, r.y, e.x, e.y) > 4) { r.x = i + 0.5; r.y = j + 0.5; } // it moved: so does the flag
-    const have = rallyMembers(h.rally).length;
-    if (have < want && S.time - (h.at || 0) > 15 && (!guns || want - have >= 3)) { h.at = S.time; sendToRally(p, Math.floor(r.x), Math.floor(r.y), want - have, true); }
   }
 }
 
@@ -8689,7 +8619,7 @@ function aiDam(p, lander) {
     if (!foes(d.k, p)) {
       // Guard it.
       let near = 0;
-      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && !isWild(u.owner) && (isArmy(u) || BOTS[u.type].siege) && dist2(u.x, u.y, c.x, c.y) <= A.watch * A.watch) near++;
+      for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && !isWild(u.owner) && isArmy(u) && dist2(u.x, u.y, c.x, c.y) <= A.watch * A.watch) near++;
       const hit = S.time - d.hitT < 10 && d.hitBy >= 0 && foes(d.hitBy, p);
       if (near || hit) {
         P.damCalm = P.damCalm || {}; P.damCalm[k] = S.time;

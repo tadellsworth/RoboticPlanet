@@ -540,13 +540,12 @@ middle two tiles to `DAM.chan` of the way, ending in a pool). `S.dam` = `{ v, ve
 y0 x1 y1, tiles, gap, lake (far shore first), stream, flood, fd, chan, wet }] }`: saved, checked by checkSave, hashed.
 The `ford` layer is always made on this map. **Rules** (sim.js, three times a second, `damTick`): the `damOrder` order
 (panel: Demolish the dam D, Reinforce the dam U; one clears the other) sets the bits. Every armed army robot of a colony with
-the wreck bit within `DAM.reach` (3) of the dam's face takes `DAM.hit` (1) a second off its `DAM.hp` (400); a Howitzer
-within `DAM.siegeReach` (6), `DAM.siege` (3) (rivals' times their difficulty's mult). Its colony is told when it is
+the wreck bit within `DAM.reach` (3) of the dam's face takes `DAM.hit` (1) a second off its `DAM.hp` (400)
+(rivals' times their difficulty's mult). Its colony is told when it is
 first hit, everyone at half and a quarter (`damHurt`). **Blasts** (`damBlast`, the owner's call of Nov 23 2026): a
 Missile (`missileImpact`) landing on a foe's dam or within `DAM.blast.on` (1) of its face takes `DAM.missile` (160, two
 fifths), `DAM.blast.edge` (half) of that out to the Missile's splash (2.2); a nuclear blast within `NUKE.radius` bursts
-it outright; a bomb within `BOMBER.splash`, `DAM.bomb` (12); Mortar and Howitzer shells don't (a Howitzer wrecks one
-only ordered, above). A colony's own blasts and its allies' never hurt the dam over its valley. A Missile aimed at a
+it outright; a bomb within `BOMBER.splash`, `DAM.bomb` (12); Mortar shells don't. A colony's own blasts and its allies' never hurt the dam over its valley. A Missile aimed at a
 dam tile goes for the dam, never a robot by it (`missileDamAt` in `fireMissileAt`; the aim banner says so), and its
 colony is warned. **Reinforcing the dam**: dispatch's step 5b (`damRun`) sends up to `DAM.crew` (3)
 free Workers of a colony with the mend bit to stand within 2 tiles of it; each mends `DAM.mend` (2.5) a second, only
@@ -1026,7 +1025,7 @@ Atmosphere Engine or Great Uplink); `canPlace` says why. Nothing that comes down
 `airdropBlocked` (Cargo Plane drops and Drop Outposts), `mdAimWhy` (Mass Driver canisters), `lanceAimBlocked` and `sunderAimBlocked` refuse a target there, and a Missile, bomb,
 napalm canister or nuclear missile that is already in the air and comes down on the caves bursts on the roof (`updateMissiles`); a Lance's beam passes over them (`lanceTiles`); a plane's
 supply run won't go there (`airSuppliable`). Ringfall falls on the surface only (`cavesRingfall`: the usual number of strikes for each colony, each with its mirror; with four colonies, two to a side, twice as many a side), and a dust storm and a solar flare reach
-no one inside (`evSpeed`, `evDrain`). Ground armies, Mortars and Howitzers go in as anywhere. There is no wildlife in the caves (`faunaTrySpawn`). **No Trade Posts or Uplinks** (`placePosts`; Uplinks
+no one inside (`evSpeed`, `evDrain`). Ground armies and Mortars go in as anywhere. There is no wildlife in the caves (`faunaTrySpawn`). **No Trade Posts or Uplinks** (`placePosts`; Uplinks
 fall back to Capture, as in the Hollow, and there is no Great Uplink win: `noSkyShape` in js/ui.js). **The Murmur** live inside **and** outside, and only with the Murmur setting on (the map is
 `murmur: 'off'` by default; with it off neither half has any): `placeCaveNests` puts an ordinary nest (level 1) on each of the sites `cavesMap` laid out in twin pairs, west and east, inside
 (`S.caves.nests`: `CAVES.nests`, 2 to 9 pairs by Size) and on the surface (`S.caves.nestsOut`, optional in a save: the ordinary surface rule, `MURMUR.active.orbits` at most, one orbit a colony per
@@ -1117,10 +1116,9 @@ for any section, ‹ ›) and Previous / Next at its end (`helpPage` in `js/ui.j
 | Barracks | 6 Cement, 2 Fiber, 10 s: room for 25 warbots (and the rest of the army), who recharge and reload inside; a vehicle bay for 3 Troop Carriers (3 rounds of parts each); a little Ammo (2 a warbot, up to 8; supply orders up to 30); no guns, no aura, claims no land (anywhere inside your border); armor 20; wrecked, not captured, the robots inside walk out |
 | Bulwark (Foundry, 3 rounds of parts) | Shield robot (`BULWARK`, `shieldBlock`, `bulwarkTick`): a frontal shield (±1.0 rad) soaks 40 damage from shots at it or at the 6 of its owner's robots nearest it within 2.1 tiles behind its line (`BULWARK.coverMax`, `shieldCovers`: by distance, then id, rebuilt each step with `SHIELDS` into `w.covIds`; the rest behind it get no cover; selected, it rings them faintly), regenerates 4/s after 2.5 s without a hit, fails for 8 s when worn out (back at 35%; it was 50, 6 s and 2.6 rad/s before the Skirmisher, Arc Caster and Railgunner); shells, bombs, Missiles and blasts from above, and fire from the side or behind, get past; a Disruptor pulse drains 14. Turns (1.8 rad/s) to face the robot it fights, else the nearest armed enemy: two coming from different sides get round it. Twin blasters, 1 a shot every 0.9 s, no Ammo. Leads its group (`escortMove`, `formPlace`, `FORM`): warbots and Torches on the same attack or flag each take a place in its lee (Torches at its back, warbots in rows of 3, 0.6 tiles apart, 1.05 tiles behind and 0.6 more a row, square to its heading) and keep pace with it (no faster than it goes, a little faster the further off their place), until it's within 2.6 tiles of the goal, they can already shoot the target, it's fighting a robot, or it hasn't got a tile nearer in 4 s (held up): then they fight as usual. (They used to stop dead whenever they got ahead of it: the squad stuttered, bunched to 0.1 tiles apart, and stood idle while it fought.) 30 health |
 | Torch (Foundry, 2 rounds of parts) | Flamethrower robot (`TORCH`, `torchFire`): every 0.2 s a cone (±0.5 rad, 1.9 tiles) does 0.35 to each enemy robot in it (a facing shield stops only half of it, `shieldPass` 0.5, and that half burns the shield twice as fast, `shieldMul` 2) and 0.8 to the building it burns, ×1.6 to defences, Walls and Gates (a Wall in about 6 s); a 12 s tank, one Fuel a fill (`reloadArmy`, `fuelPoint`, task `refill`); explodes with fuel aboard (`BLAST.torch`). **Scorch the earth** (its panel, X; the selection bar with Torches selected; the `scorch` order, `orderScorch`): with its tank at least `scorchMin` (90%) full it walks to a patch of fertile soil (`scorchTileWhy`), stops within `scorchReach` (1.3) tiles, sprays its whole tank into it over `scorch` (3) s (task `scorch`, `doScorch`) and the soil burns for good (`scorchSoil`); then it refills (`scorchDone`). A group takes a patch each, nearest Torch first, within `scorchSpread` (3) tiles of the one tapped. 18 health |
-| Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner, Arc Caster or Howitzer, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
+| Skirmisher (Foundry, 1 round) | Fast flanker (`SKIRM`, `skirmFlank`, `skirmShoot`): speed 1.55, 9 health (10 before the November 2026 balance pass), reach 1.3. A foe behind an enemy Bulwark's shield (`shieldAt`) it runs round to a spot 0.8 of its reach off the foe, 0.6 rad past the edge of the shield's arc (the side it's on; a pack splits by id), shooting anything open on the way. 2 a shot every 0.75 s (Ammo, as a warbot), ×2 on a Bulwark, ×1.5 on a Railgunner or Arc Caster, ×1.5 on robots that aren't army. It hunts those kinds within 4.5 tiles first (`armyPick`). Dash (`u.dashT`, `speedMul`): ×2.2 speed for 0.9 s, every 6 s, setting off round a shield or closing on a foe over 2.5 tiles off |
 | Arc Caster (Foundry, 2 rounds) | Chain lightning (`ARC`, `arcFire`, `arcHit`): 12 health, speed 0.85, reach 2. Every 1.7 s a bolt: 2.6 to its target, then to the nearest enemy robot within 1.7 tiles of the last one hit, up to 3 jumps, ×0.75 each. A Bulwark's shield in the way takes ×3 the bolt; what's left once it fails gets through. Buildings 1.5 (×1.2 defences). Capacitors (`u.gel`, `botTank`): 10 bolts, refilled 5 a Crystal at storage (`fuelPoint`, `reloadArmy`, the Torch's refill). Picks the foe with most others packed round it |
 | Railgunner (Foundry, 3 rounds) | Piercing long gun (`RAIL`, `railAct`, `railFire`): 16 health, speed 0.7, reach 5. Charges 0.8 s (`u.rc`, aim kept in `u.rcX/rcY`: it fires where the target was, so a quick robot can dodge), then a slug along that line out to its reach: 10 to the first enemy robot within 0.4 of it, ×0.6 each after, up to 4; a Bulwark's shield in the way takes the slug and passes 80% of it on, and a Bulwark takes ×1.7. Reload 5 s. Closer than 1.6 tiles: a sidearm, 1 every 1.1 s. Buildings from 5.5 tiles (`RAIL.bldReach`; was 4.5), out of a Pulse Turret's 5: 4 (×1.5 defences). Ammo: 4 slugs, 2 an Ammo (`botMag`, `botAmmoShots`). Picks Bulwarks, then the toughest in reach |
-| Howitzer (Foundry; **switched off for now**: `BOTS_OFF` in `js/defs.js`) | Mobile siege launcher (`ROCKET`): parks 4–11 tiles from a building and fires 4 rockets (5 each, splash 2 to buildings, 4 to robots), reloads 4 Ammo at a garrison or storage; a Command Base or Keep stops at `missileFloor` (anything else it can knock out); hurt below 60% it goes to a Repair Station within `ROCKET.repairReach` (30) tiles; 14 hp. AI builds 1–3 and hunts the enemy's  A new one rolls off the Foundry to a post (`u.post`) it returns to after reloading; `u.stance` `hold` fires only on orders, otherwise it shells what comes in reach of its post without moving |
 | Depot | Extra storage, shortens hauling trips; give it supply orders to stock it as a forward base, and **Hold at most** caps on goods so it doesn't hoard them; its panel shows its line traffic |
 | Maglev Terminal | 8 Cement, 6 Alloy, 3 Chips, one tile: storage at the end of a **Maglev line**, or a hub of up to three (Paths → Maglev: see Maglev lines below); its Pod bay builds Maglev Pods; a Generator within 4 tiles powers it |
 | Maglev Pylon | Not built by hand: one every 3 tiles along a Maglev line (over a road or track too, its feet at the side: the way stays open), 24 armour like a Wall; shot down it cuts the line until a Worker rebuilds it |
@@ -1167,7 +1165,7 @@ plane landed) the defence picks its own targets and `b.focusOut` holds when it l
 the lock picks up again, otherwise it's dropped; dead, captured or no longer a foe, it's dropped at once (and a captured
 defence loses its old owner's aim). Turrets, Nests, Bunkers and Keeps aim at robots and vehicles on the ground, a Flak
 Gun only at aircraft in the air, a Mortar Pit at a robot or an enemy building (each shell does `mortar.bld`, 3, to it,
-through `rocketHit`, on top of its usual splash on robots). A Disruptor Tower pulses at everything: it has no aim. A
+through `shellBuilding`, on top of its usual splash on robots). A Disruptor Tower pulses at everything: it has no aim. A
 pick out of reach or of the wrong kind is refused with a reason (the order gives back `{ n, why }`). Both fields are in
 `hashState`, saves and `checkSave`. Drawn by `drawFocusAim`: a red reticle on each enemy one of yours is locked onto
 (faint while it's out of reach), a dashed line from the defence whose panel is open, and while aiming its reach and a
@@ -1617,7 +1615,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     each an Earthworks site, `b.tf.k` the kind, Workers never take them). Costs and times `EW.kinds` (bank 3 Stone 18 s,
     trench 1 Stone 16 s, teeth 1 Cement 1 Alloy 14 s); strength 60, 40, 90. Done (`t4Earthwork`), the tile keeps it in
     the layers and stands for everyone (an earthwork is terrain): `EW.heavy` (trucks, Tankers, Road Trains, Crawlers,
-    Troop Carriers, Howitzers, Bulwarks, Graders, Brutes) can't cross a bank or teeth (`findPath` with `opts.ew` from `routeOpts`: 1
+    Troop Carriers, Bulwarks, Graders, Brutes) can't cross a bank or teeth (`findPath` with `opts.ew` from `routeOpts`: 1
     light, 2 heavy, 3 a heavy army robot that may plan through a foe's at `BREACH_COST` plus its strength; no diagonal
     slip between two; `blockedStep` / `t4Blocks` for routes planned before it stood), everyone else is slowed
     (`EW.slow` bank 0.4, trench 0.6, teeth 0.85, `t4Slow` in `speedMul`) and routes count `EW.path` more a step. Cover
@@ -2744,7 +2742,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Fuel for the line. Without power the pods run at `WORKER_SPEED` (`u.crawl`) and the guideway's night glow dims. The
   Murmur: a running Terminal is worth a Generator to their tunnels (`chargeWorth`) and is on their cut list
   (`murmurPlan`); a cut Terminal is unpowered.
-  **Shot down**: a pylon is a building with a Wall's armour (24), so warbots, Howitzers, bombers, Missiles and the
+  **Shot down**: a pylon is a building with a Wall's armour (24), so warbots, bombers, Missiles and the
   rival's guns hit it as any building; the guideway can't be shot. `destroyBuilding` → `magPylonDown`: pods on its line
   (`podOnLine`) within `spacing` tiles of the pylon (the two spans it carried) are lost with their loads (a small blast),
   pods heading across the break turn back (`podReverse`: their load goes back into the Terminal they left), and the cut
@@ -2930,8 +2928,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `hashState` covers `S.fert` and the fires.
 - **Forts taken out** (`fortTaken`, `stats.forts`: Siege Breakers' "Take out {n} Walls or turrets"): a foe's built
   defence (`DEFENCE_TYPES` but the Silos) counts for whoever took it out, by any means: robots shooting, burning or
-  capturing it (`captureBuilding`), or a Missile (direct or its blast), a nuclear one, a bomb, napalm or a Howitzer's
-  shell wrecking it. Missiles and bombs used not to count. Played headless with the AI on your side plus the hints'
+  capturing it (`captureBuilding`), or a Missile (direct or its blast), a nuclear one, a bomb or napalm
+  wrecking it. Missiles and bombs used not to count. Played headless with the AI on your side plus the hints'
   steps (three starts each), every game is still won, and the goal comes a little sooner where it came last: on
   average 15:02 to 13:06 on Easy, 24:40 to 23:44 on Normal, 27:00 to 25:02 on Hard, the mission 20.8 to 18.9, 27.0 to
   26.1 and 30.1 to 28.4 minutes. The hints alone (no AI) play the same as before.
@@ -4020,7 +4018,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the queue's own next step), and a plain `command` drops the queues of every robot it is given. A garrison or Repair
   Station step ends a queue; at most `ORDER_QUEUE.max` (16) steps, the one under way counted. **Army Groups:** a queue is
   a direct order like any right-click (`agManual` pauses the group); Back to order (`agJoin`, `readyForOrder`) drops it.
-  Howitzers in the selection take the order at once. The Army panel's Attack and Hold ground draw on garrisons, not the
+  The Army panel's Attack and Hold ground draw on garrisons, not the
   selection, so they don't queue. Lockstep: `u.oq` is in the save (`checkSave` checks every step) and in `hashState`;
   the rival AI never queues. The selection bar's status counts the orders still queued, and `drawOrderQueues`
   (`js/render.js`, local only) draws the selected robots' queues: a dashed line from each robot to its step under way and
@@ -4159,7 +4157,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Polish round 2** (`js/polish.js`, interface only but for Surrender):
   - **Reach rings**: pointing at any colony's defence (a building with `range` or `missile`) draws its `drawRanges` ring
     at 55%; an armed robot hovered, the robot whose panel is open and the picked army (up to 12) get a faint ring of
-    `unitReach` (an army robot's `range` or `WARBOT_RANGE`, a Howitzer's `ROCKET.range` with `ROCKET.min` dashed). A
+    `unitReach` (an army robot's `range` or `WARBOT_RANGE`). A
     building picked or being placed keeps its own rings as before. None in photo mode.
   - **Health bars** (`hpBar` in `js/render.js`, used by every robot, ship, plane, critter and building bar): shown while
     damaged, green over 60%, amber over 30%, red below; what's picked always shows one (faint when whole). The Settings
@@ -4174,8 +4172,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     below 16 px a tile, in photo or Observer mode.
   - **?** in a building's or robot's panel title (`panelHelp`, from `openSheet`): How to play at `helpTopic(type)`:
     `TOPIC_FIX`, else the section naming it most (bold counts triple); other panels use `PANEL_TOPICS`.
-  - **Idle** (bottom bar in a war, **,**): `idleArmy` (your army robots and Howitzers out in the open with no task or
-    a `hold`/`park` one, not fighting or moving) grouped within 5 tiles, biggest first; each press picks the next group
+  - **Idle** (bottom bar in a war, **,**): `idleArmy` (your army robots out in the open with no task or
+    a `hold`/`stand` one, not fighting or moving) grouped within 5 tiles, biggest first; each press picks the next group
     (`selectBots`) and centres on it. The badge counts them (`polishHudTick`).
   - **Surrender** (pause menu, tap twice; Versus only, not missions or Observer): the order `surrender` (js/orders.js)
     gives the colony up to `surrenderTo(p)` (`beatenBy`, as a computer rival's surrender) through `surrender`/`eliminate`,
@@ -4630,9 +4628,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (a march, a flag beside a gun it is clearing, an Uplink jam) goes for the gun covering the flag first (`r.first`, see
   `holdRally`), then on as usual. Without, it attacks what it can take
   (an unguarded target scores a little higher), or waits and gathers: the best target the guns held back is marked
-  (`P.soften`) for its Howitzers (`P.siegeAt`), its Missiles (+6) and its bomber, and the Foundry orders a Bulwark if it
-  has none (`P.shieldWant`, whatever the size of its army). Marches (more for the guns at the flag), Howitzer hunts
-  (none until there are enough for the guns round it), Uplink jams (five and the guns) and beach landings (not onto a
+  (`P.soften`) for its Missiles (+6) and its bomber, and the Foundry orders a Bulwark if it
+  has none (`P.shieldWant`, whatever the size of its army). Marches (more for the guns at the flag), Uplink jams (five and the guns) and beach landings (not onto a
   beach covered by more than the boatload less two) count them the same way. Measured in the sim on open ground: two
   warbots beat a lone nest with the lead at 5 of 12 health, a Bulwark and a warbot kill it in about 14 s untouched;
   two warbots die to a Pulse Turret, three sent at the building beside one all die, three at the turret lose one.
@@ -4647,8 +4644,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   shells come down over shields) by its fort nearest that rival's Command Base, aimed out along the way the blob would
   come, one every 3 minutes, up to 4 from this and 4 in all (2 and 3 before the November 2026 balance pass) (`P.blobMortAt`, `P.blobMortN`, through `P.defWant` with
   `blob`: its site goes past the usual limit on sites and up as soon as the Cement is there, and waits up to
-  `AI_BLOB.wait` (6 min) for its Alloy: `blobFirst`); and one
-  Howitzer more for its attacks (`wantRockets`, at most 3; the Howitzer is switched off for now).
+  `AI_BLOB.wait` (6 min) for its Alloy: `blobFirst`).
   With `aiGuardHome` (Commander and Warlord; Dec 14 2026, the owner's three-way games) the foe is `aiBlobFoe`: its
   rival as before, or any foe with a blob or a big army (`AI_BLOB.big`, 18, no Bulwarks needed) and `AI_BLOB.near` (6)
   of it within `AI_BLOB.reach` (30) tiles of its Command Base, the Mortar Pit aimed toward that army.
@@ -5095,7 +5091,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     gets in their way and then the shooter, a robot or a building (to 1 armor; a Wall in the way when walled off), never
     anything in the air or at sea (`nestFoe`; a robot inside a building means the building). The shooter gone, out of the
     leash, or 20 quiet seconds, the guards go back on guard and the packs back to their raid (`murmurAvengeEnd`); none
-    goes further than the leash and 3 tiles. Howitzers and bombers can't hurt the Murmur, so never stir them. Avenging
+    goes further than the leash and 3 tiles. Bombers can't hurt the Murmur, so never stir them. Avenging
     guards still count as the nest's guards (`nestGuarding`). Hashed and checked in saves.
   - **Nights** (`murmurNight(t)`: `todNameAt` of the game clock, `TOD_CYCLE` in `js/defs.js`, never the display setting,
     so every device agrees; on a map type with `alwaysNight`, the Hollow, the same windows are **surges**, with a silent
@@ -5318,9 +5314,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     pipes are torn up, `drop` (2) of its `riders` (6) jump off as Scuttlers raiding its target, and the broken ground
     is drawn 20 s (`S.mur.cracks`). **Its hide** (`damageBot`'s `small`): small arms do `small` (a quarter): warbots,
     Bulwarks, a Railgunner's sidearm, Skirmishers, Pulse Turrets, Bunkers, Minigun Nests, a train's guns; the rest in
-    full; a Missile `missile` (60). Shots reach its body's edge (`r`, 1.2: `nearestEnemyBot`, `armyInRange`), and
-    Howitzers take it on by themselves (`rocketTargetNear`, `rocketTarget` with a bot; a shell within `r` of it does
-    `ROCKET.damage × fortMul`). A heavy blow (6 or more) makes it flinch (pose `hurt`). **Dead** (`killBot` →
+    full; a Missile `missile` (60). Shots reach its body's edge (`r`, 1.2: `nearestEnemyBot`, `armyInRange`). A heavy blow (6 or more) makes it flinch (pose `hurt`). **Dead** (`killBot` →
     `harrowDied`): no body to drag; it dies on screen over about 3.4 s, looks only, timed from the husk's `t`
     (`HARROW_DEATH` in `js/render.js`: staggering, its light stuttering and cracks of light racing over its plates; at
     0.9 s its spires shatter, shards flung out; it topples and at 1.9 s comes down with a thud, a ring of dust and the
@@ -5585,7 +5579,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   danger maps and the rivals' pricing see it. Under `SORTIE_ARMOR` they go out to fight as before.
 - **Missiles** are built at a Missile Factory (2 Alloy, 1 Chip and 1 Fuel each, 20 seconds) and carried to Missile Silos
   by haulers. A hit does 24 damage, which wrecks most buildings outright, plus 5 to other rival buildings and 9 to bots
-  within 2.2 tiles. Only a Command Base or Keep (`captureOnly`) drops no lower than `MISSILE_FLOOR` (35%) of its armor, from Missiles, bombs or rockets alike; warbots have to capture those. Everything else, Outposts and Bunkers included, can be knocked out, and a wrecked fort's garrison walks out alive (`releaseBotsFrom`; a nuke kills it first). A fort under `SORTIE_ARMOR` (25%) sends every armed warbot inside out to fight, and capturing one ejects whoever is left inside instead of killing them.
+  within 2.2 tiles. Only a Command Base or Keep (`captureOnly`) drops no lower than `MISSILE_FLOOR` (35%) of its armor, from Missiles or bombs alike; warbots have to capture those. Everything else, Outposts and Bunkers included, can be knocked out, and a wrecked fort's garrison walks out alive (`releaseBotsFrom`; a nuke kills it first). A fort under `SORTIE_ARMOR` (25%) sends every armed warbot inside out to fight, and capturing one ejects whoever is left inside instead of killing them.
   A Silo is drawn with its launch pit empty until it's ready to fire (loaded and not reloading), then the missile fades
   in (`siloRise`; art `silo-empty`). A Nuclear Silo is always drawn open (`nukesilo-empty`), the nuclear missile (drawn in
   code: `icbmArt`) rising into its hatch once it's armed.
@@ -5597,7 +5591,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   Under a finger the view never zooms out past `AIM_TILE` (20 px a tile; fitting the whole ring on a phone made tiles
   9 px, twenty under a fingertip): tap to drop the crosshair, drag it to adjust (`mapGrab`, a drag that starts on it;
   elsewhere a drag moves the map), and only Fire launches (a second tap on the spot fires only with a mouse). A bomber's
-  strike and a Howitzer's target are picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
+  strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
 - **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green. An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
   Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
@@ -5674,7 +5668,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   - **The Shield Dome** (`BDEFS.dome`, `DOME`; key H; 30 Cement, 24 Alloy, 12 Chips, 20 Crystal; 120 s). Up while it
     has power (a Generator with Fuel within `reach` 4) and Crystal (one every `crystal` 20 s, `cap` 6, hauled as its
     ammo): `updateDome`, `b.dUp`. `domeCatch(x, y, by, kind, sx, sy)` in each impact (`missileImpact`, `nukeImpact`,
-    `bombImpact` and napalm, `shellImpact` and `rocketImpact` from guns outside it, `meteorImpact`, `rockfall`, a rival
+    `bombImpact` and napalm, `shellImpact` from guns outside it, `meteorImpact`, `rockfall`, a rival
     canister coming down into it in `updateCans`) lets the nearest up Dome of a foe (any Dome for the planet's own) take
     it instead: `domeHit` takes `DOME.cost[kind]` off its 100 strength; unhit for `quiet` (10) s it regains `regen` (1) a
     second; at 0 it drops for `down` (60) s and comes back at `back` (40). Drawn in code (`drawDomes`): a hex lattice on
@@ -5693,7 +5687,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     always-night map) a Fuel every `fuel` (60) s (`fuelCap` 6, Tankers bring it, `b.cFuel`); without it `b.cDry` (dark,
     the boost halved); lit it is `working`, so the Murmur see it like a Generator (`murmurPower`, `chargeWorth` 3).
     **Never destroyed**: `captureOnly` takes it in with a `missileFloor` of 0, and every way a building is wrecked holds
-    it at 0 instead and calls `cityDown` (`hitBuilding`, `missileImpact` and its splash, `rocketHit`, `bombHit`,
+    it at 0 instead and calls `cityDown` (`hitBuilding`, `missileImpact` and its splash, `shellBuilding`, `bombHit`,
     `nukeImpact`, `lanceFire`; `destroyBuilding` by force as a backstop; `demolish` and the order refuse it; not on a
     fault line that will open (an old Fault line save), `footPlace`). **Knocked out** (`b.cDown` while dark): seized like any megastructure (see
     **Seizing megastructures** below), with no Demolish it; taken, its land, boost and Domination count change sides
@@ -5972,7 +5966,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     finishing calls `megaOnline` (a Dome warms up again; `logEvent` `megaOn`). **Demolish it** (ORDERS.`megaWreck`,
     `megaWreckOrder`: `b.mWreck`, a bit per colony; not Arrival City): that colony's robots knock it out and shoot on,
     `wreck` (half) of its armor more in `b.mWr`, then `captureBuilding` destroys it, adding `salvage` (a quarter) of its
-    build cost to what spills in crates (`dropLoot`). Missiles, nukes, bombs, napalm, Howitzer shells, fuel blasts and the
+    build cost to what spills in crates (`dropLoot`). Missiles, nukes, bombs, napalm, fuel blasts and the
     Lance's shot destroy one as before (a City: knocked out). The panel (`megaParts` in `js/ui.js`): Knocked out (who is
     seizing it, how long left) or Bring it online (what it still needs), and an enemy one's **Demolish it** / **Seize it
     instead** (`sh-mwreck`, key D); the map (`drawMegaDark` in `js/render.js`) veils it dark, rings its seize reach dashed
@@ -6186,7 +6180,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   selection, and with nothing open brings up the pause menu (a history entry is added on entering a game and put back
   each time Back takes it; leaving for the main menu removes it). The screen is kept awake (`navigator.wakeLock`) while
   a game runs, and let go when it's paused, over, left or hidden. A long press brings up no browser menu.
-- **Warbots by touch** (`touchSelect`, `touchOrder` in js/ui.js): tap one of your warbots or Howitzers to select it
+- **Warbots by touch** (`touchSelect`, `touchOrder` in js/ui.js): tap one of your warbots to select it
   (tap it again within half a second for all of its kind in view). The selection bar (docked across the bottom in
   place of the tools on an upright phone) says what they're doing and has two rows of buttons that fit without
   scrolling: **All in view**, **Whole army**, **Box** and **Info**, then **Undo**, **Recycle** and **Save as group**
@@ -6891,7 +6885,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   from the next (the Settings note says so). A save from before the setting plays on with Full from where it is.
 - **Craters** (`S.crater`, a byte a tile: the low four bits count shell holes, the high four a big crater's size, its
   reach in eighths of a tile). `scarBlast(x, y, r)` is called where a real explosion lands: a Mortar shell (0.45), a
-  robot going up (0.3, a heavy one 0.55), a Howitzer's shell (0.85), a bomb (1.1), a Missile (1.4), a fuel blast (its
+  robot going up (0.3, a heavy one 0.55), a bomb (1.1), a Missile (1.4), a fuel blast (its
   reach × 0.6, at least 0.7) and a crash (the aircraft's `blast`); `scarNuke` a nuclear blast (glass to 0.7 of its reach,
   ash beyond, craters scattered across it). From `SCARS.big` (0.7) up a blast leaves a big crater (another in it churns
   it); below, a shell hole (Full only). Four or more holes in a tile churn into mud. Drawn: a rim of thrown earth round a
@@ -6909,7 +6903,7 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   `scarBuildingDown` (from `destroyBuilding` by force) add it with `scrapAdd`: on a road, track or building it lands on
   open ground beside it; within 0.6 of a tile of another pile it joins it (graveyards), up to `SCARS.pileMax` Alloy.
   Worth: a Worker's, Hauler's or warbot's 0.5, a Torch's (or anything else of two rounds of parts) 1, a Bulwark's,
-  vehicle's, train's, Crawler's or Howitzer's parts / 2 (at least 1.5), a building's 1 + its Alloy cost / 2 (a Command Base's 4 more, at most 6). An aircraft wreck
+  vehicle's, train's or Crawler's parts / 2 (at least 1.5), a building's 1 + its Alloy cost / 2 (a Command Base's 4 more, at most 6). An aircraft wreck
   (`crashLand`, `S.wrecks`, drawn by `js/ambient.js`) gets a pile linked by `w`, worth parts / 2; cut up, the wreck goes.
   Past the cap the smallest of the oldest forty piles joins its nearest neighbour within 3 tiles (`scrapSqueeze`). Built
   over (a building, road, track or pipe), a pile goes (`scrapTidy`). Murmur creatures leave none (they take their dead),
@@ -7413,7 +7407,8 @@ them.
   still gets those. Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
   multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
   Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
-  older Long haul save.
+  older Long haul save. A save from before Dec 17 2026 holding robots of the removed type `rocket` loads without them,
+  their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing refunded (`dropOldGuns`).
 
 ### Testing
 
@@ -7534,8 +7529,7 @@ Warden at the rival's level rate (`TURTLER_RATE=human`: a person's plain rate an
 (no raids, marches or forward Outposts; it does answer raids, guns over its buildings and an army at its gates); on top
 of the Warden's turrets, walls and Keeps it puts Mortar Pits, Bunkers and Minigun Nests at the way the rival comes
 (`TURTLER.guns`, by minute), masses from 12 minutes and from 16 storms the rival's Command Base with all it can gather
-(28 and a quarter more than the rival's army and 4, or 40, or late on as many), Bulwarks and Torches with it (Howitzers
-are switched off for everyone: neither side has any), and masses again after a push that fails. One JSON line a game:
+(28 and a quarter more than the rival's army and 4, or 40, or late on as many), Bulwarks and Torches with it, and masses again after a push that fails. One JSON line a game:
 the winner and minutes; the rival's attacks (size, who sent them, what they hit, lost and killed in 3 minutes, whether
 they broke in: a gun, fort or a building by the turtler's base taken); the turtler's pushes (size, the rival's army and
 guns at its base, how each ended); and the rival's waste (megastructure sites and whether they were finished, buildings

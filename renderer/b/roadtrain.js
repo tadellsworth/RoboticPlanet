@@ -1,4 +1,4 @@
-// Road Train, "Lancer" restyle: a heavy prime mover in the rocket truck's family, and its flatbed trailer. Top-down,
+// Road Train, "Lancer" restyle: a heavy prime mover in the Lancer family, and its flatbed trailer. Top-down,
 // facing +x (right), orthographic camera straight down, no ground and no shadow; 10 world units across the frame (256 px
 // final). Coordinates in robkit px (1 px = 1/25.6 unit) or world units where noted.
 //   ?part=tractor (default) | trailer | brake (only the tractor's two rear brake lenses, lit)

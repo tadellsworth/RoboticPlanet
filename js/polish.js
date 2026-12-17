@@ -27,11 +27,10 @@ function setHpBars(on) {
 
 /* ------------------------------------------------------------------ reach rings */
 
-/** How far robot u shoots (0: it doesn't): a Howitzer's shells, an army robot's gun. */
+/** How far robot u shoots (0: it doesn't): an army robot's gun. */
 function unitReach(u) {
   const bt = u && BOTS[u.type];
   if (!bt) return 0;
-  if (bt.siege) return ROCKET.range;
   return bt.army ? bt.range || WARBOT_RANGE : 0;
 }
 /** A building that shoots (or jams, or fires missiles): it has a reach ring worth showing on hover. */
@@ -72,7 +71,7 @@ function drawReach(ctx, ox, oy, z) {
     const r = unitReach(u);
     if (!r) return;
     seen.add(u.id);
-    reachRing(ctx, ox, oy, z, u.x, u.y, r, strong, BOTS[u.type].siege ? ROCKET.min : 0);
+    reachRing(ctx, ox, oy, z, u.x, u.y, r, strong, 0);
   };
   if (h && BOTS[h.type]) ring(h, true);
   if (UI.selBot) ring(getE(UI.selBot), true);
@@ -162,7 +161,7 @@ const PANEL_TOPICS = { ally: 'hs-ally', army: 'hs-army', rally: 'hs-army', agrou
 /** Where a name's own section isn't the one that names it most. */
 const TOPIC_FIX = {
   lander: 'hs-start', outpost: 'hs-land', foundry: 'hs-bots', worker: 'hs-bots', hauler: 'hs-bots', repair: 'hs-defence', wall: 'hs-defence', gate: 'hs-defence',
-  reservoir: 'hs-bigprojects', leveller: 'hs-bigprojects', silo: 'hs-missiles', nukesilo: 'hs-missiles', munitions: 'hs-missiles', reactor: 'hs-missiles', warbot: 'hs-army', rocket: 'hs-army', nest: 'hs-murmur', burrow: 'hs-murmur',
+  reservoir: 'hs-bigprojects', leveller: 'hs-bigprojects', silo: 'hs-missiles', nukesilo: 'hs-missiles', munitions: 'hs-missiles', reactor: 'hs-missiles', warbot: 'hs-army', nest: 'hs-murmur', burrow: 'hs-murmur',
 };
 
 /**
@@ -209,16 +208,16 @@ function panelHelp(kind, id) {
 
 /* ------------------------------------------------------------------ idle army */
 
-/** Your warbots (and Howitzers) out in the field with nothing to do: no orders, or standing where they were sent, not fighting. */
+/** Your warbots out in the field with nothing to do: no orders, or standing where they were sent, not fighting. */
 function idleArmy() {
   if (!S || !warOn() || UI.watch) return [];
   const out = [];
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || u.inside || u.dropping || !(isArmy(u) || BOTS[u.type].siege)) continue;
+    if (u.dead || u.owner !== ME || u.inside || u.dropping || !isArmy(u)) continue;
     const t = u.task && u.task.type;
-    if (t && t !== 'hold' && t !== 'park' && t !== 'stand') continue; // (holding where it was sent, a flag's or Hold's: idle)
+    if (t && t !== 'hold' && t !== 'stand') continue; // (holding where it was sent, a flag's or Hold's: idle)
     if (t === 'hold' && u.grp && u.task.rally === (agById(u.grp) || {}).flag) continue; // (an Army Group on its standing order isn't idle)
-    if (u.fight || (u.vel || 0) > 0.05 || u.salvo) continue;
+    if (u.fight || (u.vel || 0) > 0.05) continue;
     out.push(u);
   }
   return out;

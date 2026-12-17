@@ -6977,12 +6977,6 @@ function cancelTask(bot, keepLoad = false) {
       if (!keepLoad) dropCarried(bot); // interruption by danger still puts its load down in crates
       break;
     }
-    case 'arty': { // a supply run for a Howitzer: release the Ammo it reserved, put down what it carries
-      const src = getE(t.src);
-      if (t.phase === 'toSrc' && src) bump(src.res, 'ammo', -(t.n || 1));
-      dropCarried(bot);
-      break;
-    }
     case 'crate': {
       const l = t.phase === 'toPile' && S.loot && S.loot.find((x) => x.id === t.pile);
       if (l) unclaimCrate(l, t.good, t.n);
@@ -7167,9 +7161,9 @@ function offDeck(a, c) {
       u.path = null; u.pi = 0;
       // A civilian bot releases its delivery reservation but keeps any load, like one whose next
       // step jumps a gap that's gone (see moveAlong): left with the order and no route, it counted as arrived,
-      // and delivered across the canyon. Warbots, Howitzers, Crawlers and creatures plan their way again (travel).
+      // and delivered across the canyon. Warbots, Crawlers and creatures plan their way again (travel).
       const bt = BOTS[u.type];
-      if (u.task && !bt.army && !bt.siege && !bt.wild && !bt.crawler) cancelTask(u, true);
+      if (u.task && !bt.army && !bt.wild && !bt.crawler) cancelTask(u, true);
     }
     u.vel = 0;
   }
@@ -8083,8 +8077,29 @@ function checkSave(o) {
   }
 }
 
+/**
+ * A save from before the Howitzer (type 'rocket') was taken out of the game: its robots and shells go, nothing
+ * refunded, as do haulers' Ammo runs to them and Foundry orders for them.
+ */
+function dropOldGuns(o) {
+  if (!o || !Array.isArray(o.bots)) return;
+  o.bots = o.bots.filter((u) => !(u && u.type === 'rocket'));
+  for (const u of o.bots) {
+    if (!(u && u.task && u.task.type === 'arty')) continue;
+    const src = Array.isArray(o.buildings) && o.buildings.find((b) => b && b.id === u.task.src);
+    if (u.task.phase === 'toSrc' && src && src.res && src.res.ammo > 0) src.res.ammo = Math.max(0, src.res.ammo - (u.task.n || 1));
+    if (u.carry === 'ammo') { u.carry = null; u.carryN = 0; }
+    u.task = null;
+  }
+  if (Array.isArray(o.missiles)) o.missiles = o.missiles.filter((m) => !(m && m.rocket));
+  for (const b of Array.isArray(o.buildings) ? o.buildings : []) if (b && b.orders && 'rocket' in b.orders) delete b.orders.rocket;
+  if (o.ban) delete o.ban.rocket;
+  for (const P of Array.isArray(o.players) ? o.players : []) if (P) { delete P.shelledBy; delete P.truckHunt; if (P.madeBots) delete P.madeBots.rocket; }
+}
+
 function deserializeGame(json) {
   const o = JSON.parse(json);
+  dropOldGuns(o);
   checkSave(o);
   const exact = o.exact >= SAVE_EXACT; // (a save made as the game stood: nothing it holds is worked out again, see SAVE_EXACT)
   o.difficulty = o.difficulty || 'normal';
@@ -8229,9 +8244,6 @@ function deserializeGame(json) {
     for (const P of S.players) if (P.noSpot) for (const k in P.noSpot) if (P.noSpot[k] && P.noSpot[k].ver === terrWas) P.noSpot[k].ver = S.territoryVer;
     scarSetup(); // (a save from before War scars: Full from here on, its land unscarred)
   } catch (e) { S = prev; throw e; }
-  // Unit types switched off for now (BOTS_OFF) leave the game.
-  const off = dropOffBots();
-  if (off) postMsg(ME, `${[...BOTS_OFF].map((k) => BOTS[k].plural).join(' and ')} are switched off for now: ${off} left this game.`, undefined, undefined, 'info');
   return S;
 }
 

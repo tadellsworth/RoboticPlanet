@@ -7,10 +7,10 @@ This audit synthesizes the deterministic simulation rules, unit properties, and 
 The combat loop currently suffers from a "siege vacuum" and highly volatile hit-point thresholds that make engagements all-or-nothing.
 
 ### The Siege Vacuum & Torch Over-Performance
-With the Howitzer (`BOTS.rocket`) currently disabled via `BOTS_OFF`, the game lacks a dedicated long-range siege option until late-game Missiles come online. This forces players to rely heavily on the Torch for base-breaking, which vastly out-scales standard infantry.
+The game lacks a dedicated long-range siege option until late-game Missiles come online. This forces players to rely heavily on the Torch for base-breaking, which vastly out-scales standard infantry.
 * **Warbot Inefficiency:** Warbots deal `1` damage to walls per shot and carry `10` ammo. A Warbot must expend its entire payload to deal `10` damage, requiring four full trips (or four bots) just to break a single `40 HP` Wall.
 * **Torch Dominance:** A Torch ticks every `0.2s`, dealing `0.8` building damage multiplied by `1.6` against forts/walls. This yields `6.4` sustained DPS to fortifications. In the `12s` its fuel tank lasts, a single Torch inflicts `76.8` damage—nearly double the HP of a Wall, at a cost of only `2 Alloy, 2 Chips`.
-* **Recommendation:** Re-enable the Howitzer to restore a `13`-range siege dynamic that forces defenders to sally out. Simultaneously, reduce the Torch's fort multiplier from `1.6` to `1.2`, repositioning it as an anti-swarm/anti-infantry unit rather than a premier wall-breaker.
+* **Recommendation:** Reduce the Torch's fort multiplier from `1.6` to `1.2`, repositioning it as an anti-swarm/anti-infantry unit rather than a premier wall-breaker.
 
 ### Binary Shield Interactions
 The Bulwark provides `50` frontal shield HP with a regeneration rate of `4/s` after `2.5s` of not being hit.
