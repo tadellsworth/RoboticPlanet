@@ -3937,7 +3937,7 @@ function updateMapTip() {
       (b.armor < armorMax(b) ? `<em>Armor ${Math.ceil(b.armor)}/${armorMax(b)}</em>` : '');
   } else if (bot) {
     key = 'u' + bot.id;
-    html = `<b>${bot.owner === ME ? '' : playerName(bot.owner) + ' '}${BOTS[bot.type].name}</b>` + (bot.owner === ME ? `<em>${botActivity(bot)}</em>` : '') +
+    html = `<b>${bot.owner === ME ? '' : playerName(bot.owner) + ' '}${bot.vet ? VET.names[bot.vet] + ' ' : ''}${BOTS[bot.type].name}</b>` + (bot.owner === ME ? `<em>${botActivity(bot)}</em>` : '') +
       `<em>Health ${Math.ceil(bot.hp)}/${bot.maxHp}${bot.owner === ME ? ` · battery ${Math.round(bot.bat ?? 100)}%` : ''}</em>`;
   } else if (inMap(i, j) && S.res[tIdx(i, j)]) {
     const t = tIdx(i, j);
@@ -11304,16 +11304,18 @@ function refreshArmyTab() {
   const wb = mine.filter(isArmy), noAmmo = wb.filter((u) => !botArmed(u)).length;
   const spec = BOT_ORDER.filter((k) => BOTS[k].army && k !== 'warbot').map((k) => [k, wb.filter((u) => u.type === k).length]).filter(([, n]) => n), nT = wb.filter((u) => botTank(u.type, u.owner)).length;
   const field = g.attack.length + g.hold.length + g.defend.length + g.idle.length + g.loot.length;
+  const vets = [1, 2, 3].map((r) => wb.filter((u) => (u.vet || 0) === r).length); // (ranks: VET)
   // The groups out in the field: each rally flag, and each building under attack.
   const flags = S.rallies.filter((r) => r.owner === ME && !r.grp).map((r) => ({ r, n: rallyMembers(r.id).length })).filter((f) => f.n > 0);
   const atk = new Map();
   for (const u of g.attack) { const t = getE(u.task.target); if (t && !t.dead) atk.set(t.id, (atk.get(t.id) || 0) + 1); }
-  const sig = JSON.stringify([agMine().map((g) => [g.n, g.name]), rallyPostOf(ME) ? 1 : 0, UI.armyN, wb.length, g.base.length, g.posted.length, field, noAmmo, flags.map((f) => [f.r.id, f.n]), [...atk], S.players[ME].keepW ?? 0, !!INPUT.mouse, recallArmed()]);
+  const sig = JSON.stringify([agMine().map((g) => [g.n, g.name]), rallyPostOf(ME) ? 1 : 0, UI.armyN, wb.length, g.base.length, g.posted.length, field, noAmmo, flags.map((f) => [f.r.id, f.n]), [...atk], S.players[ME].keepW ?? 0, !!INPUT.mouse, recallArmed(), vets]);
   if (sig === UI.armySig) return;
   UI.armySig = sig;
   const L = getE(S.players[ME].lander), where = (x, y) => (L ? dirText(L, { x: Math.floor(x), y: Math.floor(y) }) : '');
   const k = S.players[ME].keepW ?? 0;
   let h = `<div class="kv"><span>Warbots</span><span><b>${wb.length}</b>${spec.length ? ` (${spec.map(([k, n]) => `${n} ${n > 1 ? BOTS[k].plural : BOTS[k].name}`).join(', ')})` : ''}: ${g.base.length} at the Command Base, ${g.posted.length} in garrisons, ${field} in the field${noAmmo ? `, <span class="err">${noAmmo} out of Ammo${nT ? ', Fuel or bolts' : ''}</span>` : ''}</span></div>`;
+  if (vets.some((n) => n)) h += `<div class="kv"><span>Veterans</span><span>${vets.map((n, r) => (n ? `${n} ${VET.names[r + 1]}${n > 1 ? 's' : ''}` : '')).filter(Boolean).join(', ')}</span></div>`;
   // (The orders in a block of their own: on a desktop it stays in view under the panel's name while the rest scrolls.)
   h += `<div class="ar-orders"><div class="section-label">Orders <span class="label-note">group size</span></div>
     <div class="seg" id="ar-size">${[2, 4, 8, 'all'].map((n) => `<button id="ar-n${n}" data-act="size" data-n="${n}" class="${UI.armyN === n ? 'on' : ''}">${n === 'all' ? 'All' : n}</button>`).join('')}</div>
@@ -11815,6 +11817,16 @@ function popKindList(k) {
   return `<div class="pop-list">${rows}${more}${tip}</div>`;
 }
 /** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
+/** An army robot's rank (VET) and how far it is to the next, for its panel. '' for any other robot. */
+function vetRows(u) {
+  if (!isArmy(u)) return '';
+  const r = u.vet || 0, top = VET.at.length - 1, xp = Math.floor(u.xp || 0);
+  if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it mends itself between fights</span></div>`;
+  const lo = VET.at[r], hi = VET.at[r + 1], pct = Math.round((100 * (xp - lo)) / (hi - lo));
+  return `<div class="kv"><span>Rank</span><span>${r ? VET.names[r] : 'No rank yet'} · ${xp} / ${hi} experience to ${VET.names[r + 1]}</span></div>` +
+    `<div class="bar vet"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:#f2c14e"></div></div>`;
+}
+
 function showBot(id) {
   const u = getE(id);
   if (!u || u.dead) return;
@@ -11921,7 +11933,7 @@ function refreshSheet() {
     refreshBombButton(u);
     const bat = Math.round(u.bat ?? 100);
     if (BOTS[u.type].capital) { $('sh-dyn').innerHTML = capRows(u); if (u.owner === ME && u.type === 'flagship') renderFlagYard(u); } else // (a capital ship: its shield and hull, js/fleet.js)
-    $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` +
+    $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +

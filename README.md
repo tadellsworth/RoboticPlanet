@@ -3777,7 +3777,20 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     territory, routes and minimap again (the Terrain routes layer follows `rtTerrainKey`). A robot on new rock steps off
     to the nearest open tile (`moveOff`); routes over changed ground are planned again. `S.painted` counts the tiles
     changed, and a painted game doesn't count for records (`metaAssisted`).
-- **Repairs:** nothing heals by itself. Damaged bots go to a Repair Station (workers below 60% health, warbots below
+- **Veterans** (`VET` in defs.js; `vetGain`, `vetUp`, `vetMend`, `vetFiring` in sim.js): an army robot earns experience
+  (`u.xp`) for the damage it deals enemy robots and the Murmur (a shot lands inside `vetFiring`, which sets `XPBY`, and
+  `damageBot` credits it), `VET.kill` (6) more for finishing an army robot (`VET.killOther`, 2, anything else) and
+  `VET.bld` (0.15) of the damage it deals enemy buildings (`hitBuilding`). Its own fire in the field (`warbotAct`), from
+  a Bunker's, Keep's or Command Base's gun slots, and from a Troop Car's windows (`assaultGuns`) count. At `VET.at`
+  (24, 60, 120) it makes Veteran, Elite, Ace (`u.vet` 1 to 3): `VET.hp` (10%, 20%, 30%) of its kind's base health,
+  whole points, added to `u.maxHp` and `u.hp` as it ranks up; `u.cd` runs down `VET.reload` (1.05, 1.1, 1.15) times as
+  fast; an Ace mends `VET.mend` (0.15) health a second after `VET.quiet` (8) s without a hit. A rank-up rings the robot in
+  gold and posts a message to its owner (one every `VET.msgGap` s). Gold chevrons beside the health bar
+  (`vetChevrons` in render.js), a Rank row with the experience to the next on its panel (`vetRows` in ui.js), the rank
+  in its tooltip and a Veterans count on the Army panel. `u.xp`, `u.vet` are saved (checked by `checkSave`) and hashed;
+  old saves load with everyone at no rank. `P.stats.vets1`..`vets3` count rank-ups (the Supply Lines mission's goal). Test:
+  `node tools/veteran-test.js`.
+- **Repairs:** nothing heals by itself (but an Ace, slowly: Veterans). Damaged bots go to a Repair Station (workers below 60% health, warbots below
   70% once their garrison is quiet; Colony free play too), which uses 1 Alloy per 12 health. A warbot below 35%
   (`REPAIR_RETREAT`; a Warlord rival's below 50%, `P.retreatAt`, as an Army Group's Retreat when weak sets it) on an attack, a rally flag or a sortie pulls out of the fight for repairs when a Repair Station can
   fix it (otherwise it fights on), but not while it stands where an enemy gun reaches (`gunCovers`: walking out hurt

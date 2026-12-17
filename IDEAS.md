@@ -44,7 +44,7 @@ One line each; the section named holds the detail.
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the destroyer (the owner's warship), Coastal Battery, Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
 - The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, SAM, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*).
-- Veteran warbots (*Suggestions from the November review*).
+- Veterans follow-ups (ranks are in: Dec 17 2026, `VET`): a rank kept by a recycled robot's parts, Aces named in the log, a rival that sends its Aces first (*Suggestions from the November review*).
 - Refits at the next dock (*Upgrades*).
 - Airships: a home Mast for several lines, routes of several Masts, hand-flown drops, vehicles aboard (*An Airship deploys a Mooring Mast*, *Airships and the rival*).
 - Track Layer: carrying a bridge's cost, a rolling lay; Workers laying track tile by tile (*A forward base planted by rail*, *The Streamliner and rail raids*).
@@ -1596,8 +1596,9 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
     cheaper (the Uplinks carried Accord arbitration).
   - *Also:* a Diplomacy setting (on in free-for-all), a bench for free-for-all endings, How to play, README, guide, a
     mission step. Open calls for the owner: rivals demanding tribute; Yield and the shared draw; Uplinks cheaper.
-- **Veteran warbots:** a warbot that survives fights earns a pip (a little more armor or accuracy), so pulling a hurt
-  one back for repairs matters.
+- **Veteran warbots** (in, Dec 17 2026: Veteran, Elite, Ace, see README *Veterans*): a warbot that survives fights earns a
+  pip, so pulling a hurt one back for repairs matters. Open: a rank kept through recycling, named Aces, a rival that
+  leads with its Aces.
 - **Map editor:** paint terrain and cliffs, place deposits and starts, and share the planet as a short code (maps
   already come from a seed plus settings; a saved edit layer on top).
 - **Accessibility:** a colour-blind palette for player colours, territory and goods; captions for alert sounds.

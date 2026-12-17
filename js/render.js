@@ -7411,6 +7411,25 @@ function botBars(ctx, u, sx, sy, s) {
     }
   }
   hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.2, sy - s * 0.36, s * 0.4, 3);
+  if (u.vet) vetChevrons(ctx, u.vet, sx - s * 0.2 - 2, sy - s * 0.36 + 1.5, s);
+}
+
+/**
+ * A veteran's rank (VET): 1 to 3 gold chevrons stacked, points up, just left of its health bar (its right edge at x,
+ * its middle at y), outlined dark so they read on any ground. An Ace's are brighter. None in photo mode.
+ */
+function vetChevrons(ctx, n, x, y, s) {
+  if (R.clean >= 2) return;
+  const w = Math.max(8, s * 0.19), h = w * 0.42, gap = h * 0.95, x0 = x - w, top = y - ((n - 1) * gap + h) / 2;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (let k = 0; k < n; k++) {
+    const yy = top + k * gap;
+    ctx.beginPath(); ctx.moveTo(x0, yy + h); ctx.lineTo(x0 + w / 2, yy); ctx.lineTo(x0 + w, yy + h);
+    ctx.strokeStyle = 'rgba(20,14,4,0.85)'; ctx.lineWidth = Math.max(3, w * 0.36); ctx.stroke();
+    ctx.strokeStyle = n >= 3 ? '#ffe9a3' : '#f2c14e'; ctx.lineWidth = Math.max(1.6, w * 0.2); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* Driving animation: frames step every FRAME_STEP tiles driven. */
