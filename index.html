@@ -972,6 +972,7 @@
           <a href="#hs-fuel" data-jump="hs-fuel">Fuel, Crude and pipes</a>
           <a href="#hs-army" data-jump="hs-army">Fighting and the army</a>
           <a href="#hs-agroups" data-jump="hs-agroups">Army Groups</a>
+          <a href="#hs-fronts" data-jump="hs-fronts">Fronts</a>
           <a href="#hs-carriers" data-jump="hs-carriers">Troop Carriers</a>
           <a href="#hs-defence" data-jump="hs-defence">Defences and walls</a>
           <a href="#hs-routes" data-jump="hs-routes">Terrain routes: can robots walk there?</a>
@@ -1617,6 +1618,21 @@
         <p class="keys"><kbd>Alt</kbd>/<kbd>⌥</kbd> + <kbd>1</kbd>–<kbd>6</kbd> selects group 1–6 (twice to go to it); with <kbd>Shift</kbd> too, its panel. <kbd>Tab</kbd> the command view. In its panel: <kbd>H</kbd> Hold, <kbd>G</kbd> Defend area, <kbd>P</kbd> Patrol, <kbd>Q</kbd> Attack, <kbd>F</kbd> Follow, <kbd>R</kbd> Raid, <kbd>B</kbd> Back to order, <kbd>V</kbd> Select, <kbd>C</kbd> Go to. (Control groups keep <kbd>1</kbd>–<kbd>9</kbd>; save them with <kbd>Ctrl</kbd>/<kbd>⌘</kbd> or <kbd>Shift</kbd>.)</p>
         <p><b>Rivals use groups too:</b> a rival's raids on your roads and railways go out as a group, <b>Raiders</b>, on the Raid order (a Salvager's forms up out of sight first), and under siege a rival (but a Salvager) brings its home guard out as a <b>Home Guard</b> group defending the ground round its Command Base.</p>
         <p><b>Long marches</b> can ride <b>Troop Carriers</b> from a Barracks, on their own: see the next section. A group's panel has <b>Ride carriers</b> (<b>On</b> to start; <b>Off</b> and it always walks), and its card says <b>Boarding</b> or <b>Riding Troop Carriers</b> while it does.</p>
+        <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
+      </section>
+
+      <section id="hs-fronts">
+        <h3>Fronts</h3>
+        <p>A big army over a big map splits on its own into <b>fronts</b>, so you can move several armies instead of one ball. You draw nothing: every few seconds the game looks at where your army units are. Each rival still in the game is an <b>axis</b>, the line from your Command Base to its base, and units out in the field near that line are on that rival's front: one front on <b>Long haul</b>, up to three on a four-colony map (allies never count). Units in or near your base (about 12 tiles from your Command Base, garrisons there too) are <b>Home</b>. A group of 3 or more far from every axis (a raid deep in a corner, a fight with the Murmur) makes a front of its own; one or two stragglers join the nearest. At most <b>4 fronts</b>, and Home. Each is numbered 1–4 and named by the compass from your Command Base and the rival it faces: <b>East front (VERMILION)</b>.</p>
+        <ul class="chain">
+          <li><b>They hold still:</b> a unit changes front only when it is clearly on another, and a front keeps its number and name while it lasts. Two fronts whose armies meet become one (the lower number, both rivals in its name); part of it that breaks off far enough is its own front again.</li>
+          <li><b>Keys:</b> <kbd>F</kbd> selects the army on the front you're looking at (the one with most units on screen, else the nearest to the middle of the view); <kbd>F</kbd> twice quickly selects every warbot, as before (with no fronts, <kbd>F</kbd> does that too). <kbd>F</kbd> then <kbd>1</kbd>–<kbd>4</kbd> (within about a second) takes the camera to front 1–4 and selects its army; <kbd>F</kbd> then <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>4</kbd> adds it to the selection. (<kbd>F1</kbd>–<kbd>F4</kbd> stay your camera spots.) Garrisons keep one each, as with every "select all".</li>
+          <li><b>Front cards</b>, above the Army Groups' cards down the right edge: each front's number, name, how many units, their average health, their Ammo and the enemy seen near it (in amber when they outnumber you), with the badges of the Army Groups on it (a group belongs to the front most of its units are on). Last, <b>Home</b>. Click a card to select that front's army and go there.</li>
+          <li><b>Right-click a card</b> to <b>Rename</b> the front, <b>Pin here</b> (it stops moving and merging: the units in its circle are its own, until you Unpin), <b>Merge into</b> another front (they stay one until you press <b>Let it split</b>), and pick where <b>new units from the Foundry</b> go.</li>
+          <li><b>Reinforcements by front:</b> a new army unit from your Bot Foundry that no Army Group or garrison takes (one that would join the Reserve) walks on to a front: by default (<b>Auto</b>) the one weakest against the enemy seen near it, or the one you set to <b>Send here</b>; a front set to <b>None</b> gets none. With no fronts out, they stay in the Reserve as before. Not in the Missions (there only <b>Send here</b> sends them).</li>
+          <li><b>On the map:</b> the minimap shades each front's area in its colour with its number; the command view (<kbd>Tab</kbd>, or zoomed far out) rings each front and labels it with its name and count, under the Army Groups' banners. The command view works with fronts alone, no Army Group needed.</li>
+        </ul>
+        <p>Fronts are only a way of looking at your army and picking it out: worked out on your own device, they change nothing in the game (in multiplayer the others see their own).</p>
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
 
@@ -2474,7 +2490,7 @@
           <li><kbd>Q</kbd> Army panel. Inside it: <kbd>Q</kbd> Attack, <kbd>G</kbd> Hold ground, <kbd>V</kbd> Station, <kbd>1</kbd>–<kbd>4</kbd> group size, <kbd>Z</kbd>/<kbd>X</kbd> Army or Air tab, <kbd>E</kbd> Strike. Picking a bomber's target, <kbd>B</kbd> or <kbd>N</kbd> switches between Bomb and Napalm.</li>
           <li><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>6</kbd> select an Army Group (twice to go to it), <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>6</kbd> its panel.</li>
           <li><kbd>S</kbd> on a garrison's panel (Outpost, Keep, Barracks, Bunker, Command Base...): <b>Select garrison</b>, every warbot stationed there (<kbd>Shift</kbd>+click the button: only those inside).</li>
-          <li><kbd>C</kbd> recall all warbots; <kbd>F</kbd> select every warbot (all but one in each garrison; while the camera follows a unit, <kbd>F</kbd> stops following instead); <kbd>,</kbd> pick the idle ones, a group at a time.</li>
+          <li><kbd>C</kbd> recall all warbots; <kbd>F</kbd> select the army on the front in view, twice quickly every warbot (all but one in each garrison; while the camera follows a unit, <kbd>F</kbd> stops following instead); <kbd>F</kbd> then <kbd>1</kbd>–<kbd>4</kbd> go to front 1–4 and select its army (<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>4</kbd>: add it; see Fronts); <kbd>,</kbd> pick the idle ones, a group at a time.</li>
           <li><kbd>Shift</kbd>+<kbd>H</kbd> <b>Hold</b>: the selected warbots stay right where they stand and fire at anything that comes in reach, without chasing it (any other order moves them on; see Fighting and the army).</li>
           <li><kbd>Shift</kbd>+<kbd>J</kbd> finds your next Grader (again for the one after), even one resting in a building, and selects it: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job (Terraforming: Graders and earthworks).</li>
           <li><kbd>Shift</kbd>+<kbd>K</kbd> opens (and closes) the <b>Workforce</b> panel: what every Worker is doing, what waits for one, and the priority ladder.</li>
@@ -3087,6 +3103,7 @@
 <script src="js/contingency-globe.js"></script>
 <script src="js/contingency.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/fronts.js"></script>
 <script src="js/insight.js"></script>
 <script src="js/mpui.js"></script>
 <script src="js/mprestore.js"></script>

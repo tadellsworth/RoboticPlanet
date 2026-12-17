@@ -1001,6 +1001,16 @@ army march as a group; Retreat for the whole group as an option; a waypoint rout
 units garrison inside an Outpost home on Hold (they stand beside it now); should the Army panel's Attack/Hold be able to
 draw on groups.
 
+## Fronts (built Dec 17 2026: the owner's "theatre of war")
+
+Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), F for the front in view, F twice for every
+warbot, F then 1–4, front cards, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
+by front (Auto, Send here, None). Keys: F1–F4 were already the camera spots, so a front is **F then its number**.
+Open: should the owner want **F1–F4 for fronts** after all (camera spots would move); fronts kept in a **save** (they
+are this device's only, worked out again after a load; names given by hand are lost); a **target size per front** for
+reinforcements (now: the weakest one, or the one marked); fronts drawn as **areas** (a hull) rather than rings; a front
+for the **Murmur's nests** as its own anchor; a phone layout for the cards (hidden on the upright Command Deck row).
+
 ## Three new maps (built Nov 2026)
 
 - **Orbital platforms.** Open: **four players** (a deck each round a middle deck); **more layouts** (a ring of decks, a

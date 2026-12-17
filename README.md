@@ -4147,6 +4147,37 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `aiHomeGuard` brings the Command Base's home guard out under siege as a "Home Guard" group on Defend area (8 tiles;
   not a Salvager), broken up 30 s after. New state in `hashState`, saves and `checkSave` (`g.beh`, `g.hitT`, the
   raid's fields, `r.safe`). Tests: `army-groups2-test.js` (the test kit).
+- **Fronts** (`js/fronts.js`, the owner's "theatre of war", Dec 2026; numbers in `FRONT`): the army split on its own
+  into fronts, worked out on this device every `FRONT.every` (2.5) s of game time (`frontsTick`, from `refreshAgCards`)
+  and kept **out of S** (`FR`: no hash, save or lockstep impact). `frontsCompute(me)`: each rival still in (an enemy,
+  not the Murmur's slot, `frontRivals`) is an axis from your Command Base to its base (`frontBase`: its Command Base,
+  else the middle of its buildings); an army unit within `FRONT.home` tiles (or `homeFrac` of the map's short side) of
+  your base is Home; else within `max(FRONT.axis, axisFrac × the axis's length)` of an axis (`frontSegDist`) it is that
+  rival's; else loose, and loose units cluster (`clusterR`, in id order): `clusterMin`+ make a front of their own, fewer
+  join the nearest. Hysteresis: a unit stays on its rival while within the axis's reach + `hyst` and not `hyst` nearer
+  another; Home lets go at `home + hyst`. Identity: a rival's units go to the front that had that rival; a loose
+  cluster to the front most of its units were on (while within `splitD`, or always for a hand-merged one). Fronts whose
+  centroids come within `mergeD` merge (the lower number keeps it, rivals joined); part of an auto-merged front facing one
+  rival splits off past `splitD`; at most `FRONT.max` (4): the smallest goes into the nearest; numbers stay while a
+  front lives (new ones never take a number held a moment ago; over 4 renumbered). Names: the compass from your base to
+  the rival (`frontDir`, fixed at birth) and the rivals faced, "East front (VERMILION)"; loose: the compass alone,
+  "(Murmur)" with creatures near. By hand (a card's right-click, `frontMenu`): `frontRename`, `frontPin` (a circle:
+  units in it are its own; no merging), `frontMerge` (held: no auto split till `frontSplit`). **Keys:** F
+  (`frontKeyF`, MAP_KEYS) selects the army of the front with most units in view (`frontInView`), else the nearest, as
+  `armyIds` (garrisons keep one); F twice within `FRONT.twice` s every warbot; F then 1–4 within `FRONT.chord` s
+  (`frontChordOpen`, ahead of the control groups in `initKeyboard`) goes to front N and selects it (`frontGo`; Shift
+  adds). F1–F4 stay camera spots. **Cards** (`frontCardsHtml`, above the group cards in `#agcards`): number, name,
+  rival, count, health, Ammo, enemy near (`frontFoes`: army units and creatures within `enemyR` of its spread), the
+  badges of the Army Groups on it (`frontGroups`: a group's majority front), then Home; click selects and goes there.
+  Drawn: `drawFrontsMinimap` (a tinted ring and number) and `drawFrontsCmd` in the command view, which now opens with
+  fronts alone (`cmdViewOn`). **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
+  (no group, no post, first seen near home: `frontNewRecruits`) gets a plain `command` order (through `act`) to the
+  front marked "Send here", else the Auto front weakest against the enemy near it (`frontReinfTarget`: own health ÷
+  enemies seen); "None" fronts get none; not in a Mission or for a computer-run colony unless marked. An order given to
+  a front's army picked by F or a card carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
+  Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
+  cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
+  cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
   storage drops the oldest until the rest fit). The pause menu's **Restore points** item (`#p-checkpoint-group`,
@@ -6529,7 +6560,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select all warbots (on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**

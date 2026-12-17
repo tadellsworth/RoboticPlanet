@@ -2661,7 +2661,7 @@ function hideGoodTip() {
 
 /*
  * WASD or arrow keys pan · B build (then a building's key: a letter, or 1–7; or R for roads) · R or P opens and closes Paths (inside
- * it: R roads, G bridges and tunnels, V ramps, E pave, O one-way arrows, L junctions, T traffic map, Shift+T goods flow map) · Q army · H base · F select every warbot · 1–9 control groups (Ctrl or
+ * it: R roads, G bridges and tunnels, V ramps, E pave, O one-way arrows, L junctions, T traffic map, Shift+T goods flow map) · Q army · H base · F the front in view (twice: every warbot; then 1–4: a front, js/fronts.js) · 1–9 control groups (Ctrl or
  * Shift + digit to save) · Shift+F a Bot Foundry's Order bots list · J jump to the latest alert (again: the one before) ·
  * F1–F4 a camera spot (Shift+F1–F4 keeps one: js/qol.js) · Esc back / clear selection / pause ·
  * Space pause · [ ] game speed · + and - zoom · M minimap · ? help
@@ -2951,10 +2951,9 @@ const MAP_KEYS = [
   { keys: ['c'], group: 'army', label: 'Recall the selected warbots (none selected: all of them)', run: () => { if (warOn()) recallKey(); } },
   { keys: ['h', 'home'], group: 'camera', label: 'Go to your Command Base', run: () => { $('btn-home').click(); } },
   { keys: ['m'], group: 'camera', label: 'Toggle minimap', run: () => setMinimap(!MM.on) },
-  { keys: ['f'], group: 'selection', label: 'Select all warbots (while following a unit: stop following)', run: () => {
+  { keys: ['f'], group: 'selection', label: 'Select the army on the front in view (twice quickly: every warbot; with no fronts: every warbot; while following a unit: stop following)', run: () => {
     if (FOLLOW.id) { followStop(); return; }
-    selectBots(armyIds(ME), false);
-    if (UI.sel.length) toast(`${UI.sel.length} warbots selected: right-click to give orders.`, 'info');
+    frontKeyF(); // (Fronts: js/fronts.js)
   } },
   { keys: ['i'], group: 'panels', label: 'Statistics: the Economy panel\'s History', run: () => { if (UI.sheetKind === 'econ' && UI.ecTab === 'hist') closeSheet(); else if ($('screen-stats').hidden) statsHere(); } },
   { keys: ['u'], group: 'camera', label: 'Toggle the Underground view: your tunnels lit, the surface faded', run: () => tunToggleView() },
@@ -3061,6 +3060,7 @@ function renderKeys() {
       [['Shift + right-click'], 'Queue an order for the selected warbots: attack this, then that, then go there'],
       [['Ctrl/Cmd/Shift+1–9'], 'Save selected warbots or the open building'],
       [['1–9'], 'Recall a group or building; twice to center'],
+      [['F', '1–4'], 'Front 1–4: F, then its number, goes there and selects its army (Shift+1–4 adds it)'],
       [['Alt/⌥+1–6'], 'Select Army Group 1–6; twice to go to it'],
       [['Alt/⌥+Shift+1–6'], 'Open Army Group 1–6’s panel'],
     ]),
@@ -3149,6 +3149,12 @@ function initKeyboard() {
       e.preventDefault();
       const tabs = [...$('build-tabs').children], i = tabs.findIndex((b) => b.classList.contains('on'));
       tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].click();
+      return;
+    }
+    // Fronts (js/fronts.js): F then 1–4 goes to front N and selects its army; with Shift, adds it to the selection.
+    if (digit && +digit[1] <= FRONT.max && !e.ctrlKey && !e.metaKey && !e.altKey && $('screen-pause').hidden && frontChordOpen()) {
+      e.preventDefault();
+      if (!e.repeat) frontGo(+digit[1], e.shiftKey);
       return;
     }
     // Army Groups: Alt/Option + 1–6 selects group N (twice: goes to it); with Shift, its panel.
@@ -3740,6 +3746,7 @@ function onMapCommand(i, j, wx, wy, done) {
   const myF = !foe && !b && S.vf && flagshipOf(ME), onF = myF && capAtTap(myF, wx, wy) >= 0 ? myF : null;
   const spec = foe ? { foe: foe.id } : b ? { b: b.id } : onF ? { flag: onF.id, i, j } : ew ? { i, j, ew: 1 } : { i, j };
   if (INPUT.shift && !onTouch()) spec.queue = 1; // (Shift+right-click: added to the warbots' order queues: orderQueue)
+  if (frontPicked()) spec.front = 1; // (a front's army, picked with F or its card: counted for the Missions, js/fronts.js)
   const theirs = !!b && foes(b.owner, ME), mine = !!b && b.owner === ME, bName = b ? BDEFS[b.type].name : '', foeName = foe ? BOTS[foe.type].name : '';
   const rx = (b ? b.x : i) + 0.5, ry = (b ? b.y : j) + 0.5;
   act('command', [rest.slice(), spec], (r) => {
@@ -12695,13 +12702,15 @@ function refreshAgCards() {
     initAgCards(el);
   }
   const gs = UI.inGame && S && warOn() && !UI.watch ? agMine() : [];
-  el.hidden = !gs.length;
+  frontsTick(); // (Fronts, worked out every few seconds: js/fronts.js)
+  const fh = frontCardsHtml();
+  el.hidden = !gs.length && !fh;
   const mc = $('mm-cmd');
-  if (mc) { mc.hidden = !gs.length; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
-  if (!gs.length && UI.cmdView) UI.cmdView = false;
-  if (!gs.length) { el.dataset.html = ''; return; }
+  if (mc) { mc.hidden = !gs.length && !fh; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
+  if (!gs.length && !fh && UI.cmdView) UI.cmdView = false;
+  if (!gs.length && !fh) { el.dataset.html = ''; return; }
   const selAll = (ids) => ids.length && UI.selSet && ids.every((id) => UI.selSet.has(id));
-  let h = '';
+  let h = fh;
   for (const g of gs) {
     const s = agStats(g), ids = agMembers(g).map((u) => u.id), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad';
     h += `<button class="agcard${selAll(ids) ? ' on' : ''}${g.paused ? ' paused' : ''}" data-g="${g.n}" style="--agc:${agColor(g)}" title="${g.name}: ${s.n} of ${g.size}${s.coming ? ` (${s.coming} coming)` : ''}, health ${s.hp}%, ${agAmmoText(s)}. ${agDoing(g)}. Tap to select, again to go to it; right-click or hold for its panel; drag onto the map to send it (Alt+${g.n})." aria-label="${g.name}, ${s.n} of ${g.size}, ${agDoing(g)}">` +
@@ -12710,7 +12719,7 @@ function refreshAgCards() {
       `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${agAmmoText(s)}</span></span></span></button>`;
   }
   const rs = agReserve().length;
-  h += `<button class="agcard reserve" data-g="0" title="The Reserve: your army units in no group (${rs}), at the rally point or the Command Base. New units come here when every group is full. Tap to select them, again to go to the rally point." aria-label="Reserve, ${rs}">` +
+  if (gs.length) h += `<button class="agcard reserve" data-g="0" title="The Reserve: your army units in no group (${rs}), at the rally point or the Command Base. New units come here when every group is full. Tap to select them, again to go to the rally point." aria-label="Reserve, ${rs}">` +
     `<span class="ag-badge">R</span><span class="ag-main"><span class="ag-top"><b class="ag-name">Reserve</b><span class="ag-count">${rs}</span></span><span class="ag-doing">${rallyPostOf(ME) ? 'At the rally point' : 'At the Command Base'}</span></span></button>`;
   if (el.dataset.html !== h) { el.dataset.html = h; el.innerHTML = h; }
   // Under the minimap (or the top bar), down the right; beside an open panel that covers that edge; above a bottom panel.
@@ -12747,11 +12756,16 @@ function initAgCards(el) {
   el.addEventListener('click', (e) => {
     const c = cardAt(e); if (!c) return;
     if (AGK.noClick > performance.now()) return;
+    if (c.dataset.f !== undefined) { frontCardTap(+c.dataset.f); return; } // (a front's card: js/fronts.js)
     agCardTap(+c.dataset.g);
   });
-  el.addEventListener('contextmenu', (e) => { const c = cardAt(e); if (!c) return; e.preventDefault(); agCardPanel(+c.dataset.g); });
+  el.addEventListener('contextmenu', (e) => {
+    const c = cardAt(e); if (!c) return; e.preventDefault();
+    if (c.dataset.f !== undefined) { if (+c.dataset.f) { sfx('click'); frontMenu(+c.dataset.f, c.getBoundingClientRect().left, e.clientY); } return; }
+    agCardPanel(+c.dataset.g);
+  });
   el.addEventListener('pointerdown', (e) => {
-    const c = cardAt(e); if (!c || (e.button !== undefined && e.button > 0)) return;
+    const c = cardAt(e); if (!c || c.dataset.f !== undefined || (e.button !== undefined && e.button > 0)) return;
     const n = +c.dataset.g;
     AGK.press = { n, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, long: false, ghost: null, c };
     AGK.press.timer = setTimeout(() => { const p = AGK.press; if (p && !p.drag) { p.long = true; AGK.noClick = performance.now() + 600; haptic('order'); agCardPanel(p.n); } }, 550);
@@ -12793,7 +12807,7 @@ function initAgCards(el) {
 function toggleCmdView(on) {
   const want = on === undefined ? !UI.cmdView : !!on;
   if (want === !!UI.cmdView) return;
-  if (want && !agMine().length) { sfx('error'); toast('No Army Groups yet: select warbots, then Army group on the selection bar (or New group in the Army panel).', 'info'); return; }
+  if (want && !agMine().length && !frontsOn()) { sfx('error'); toast('No Army Groups or fronts yet: send warbots out (a front appears where they fight), or select some and press Army group on the selection bar.', 'info'); return; }
   sfx('click');
   UI.cmdView = want;
   if (want) {

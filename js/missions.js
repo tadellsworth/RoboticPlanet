@@ -2615,6 +2615,7 @@ const MISSIONS = [
       '<b>Raid</b> hits the enemy\'s economy in an area (roads and track too), round their guns, and comes home when it turns costly.',
       '<b>Behaviours</b> in the panel: when they pull out for repairs, how they reload, how far they chase.',
       'New warbots fill groups under their target size, in batches; the rest stay in the <b>Reserve</b>. <kbd>Tab</kbd>: the command view.',
+      'Out in the field your army splits into <b>fronts</b> on its own, one toward each rival: <kbd>F</kbd> picks the front you\'re looking at, <kbd>F</kbd> then <kbd>1</kbd>–<kbd>4</kbd> a front by its number, <kbd>F</kbd> twice every warbot.',
       'A <b>Refit Works</b> (Defend tab) refits one kind of robot at a time, Mk II and up: every one you have, and every one built after.',
     ],
     // (refit: the Refit Works, which missions otherwise leave out: refitOn. Free play has it only with Upgrades on Full.)
@@ -2645,6 +2646,10 @@ const MISSIONS = [
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && g.beh && ['ret', 'rel', 'st'].some((k) => g.beh[k] !== AGROUP.beh[k])) ? 1 : 0),
         hint: 'In its panel set <b>Retreat when weak</b> to <b>50%</b>, or a <b>Stance</b>: Aggressive or Hold fire.',
         ui: '#ag-ret-50, #ag-st-agg, #ag-st-hold' },
+      { kind: 'frontsent', n: 1, text: 'Send a front\'s army',
+        count: (P) => P.stats.frontSent || 0,
+        hint: 'With warbots out, look at them and press <kbd>F</kbd> (or click its <b>front card</b>), then right-click a spot.',
+        ui: '#agcards .frcard' },
       { kind: 'agjoin', n: [2, 2, 3], text: ['A new warbot joins a group', '{n} new warbots join a group'], at: 'foundry',
         count: (P) => P.stats.agJoined || 0,
         hint: 'Raise its <b>Target size</b> (<b>+</b>), then Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>.',
