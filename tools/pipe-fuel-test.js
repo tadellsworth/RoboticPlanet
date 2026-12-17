@@ -190,5 +190,25 @@ const SETUP = (keep = []) => `
   check(`with ${r.others} dry Fuel Stations and Generators on its pipeline, a napalm bomber waiting for Fuel takes off within 10 s (${r.off >= 0 ? r.off.toFixed(1) + ' s' : 'never'})`, r.others >= 2 && r.line && r.off >= 0 && r.off < 10, r);
 }
 
+// ---- 7. A Fuel Station a Bio Farm feeds Fuel by conveyor next door: no Pipe Fuel to it (the owner, Dec 17 2026).
+{
+  const r = run(mk(), `
+    ${SETUP()}
+    const farm = far('farm', 10);
+    if (!farm) return { why: 'no farm' };
+    let st = null;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = farm.x + di, j = farm.y + dj;
+      if (inMap(i, j) && canPlace(0, 'charger', i, j).ok) { st = addBuilding(0, 'charger', i, j, true); break; }
+    }
+    if (!st) return { why: 'no room beside the farm' };
+    const fed = fuelFedNextDoor(st), pr = pipeToFuel(0, st);
+    farm.dead = true; // (with the farm gone, the offer comes back)
+    const after = pipeToFuel(0, st);
+    return { fed: fed && fed.type, why: pr.why || '', after: after.why || '' };
+  `);
+  check(`a Fuel Station beside a Bio Farm is fed Fuel by conveyor and offers no pipe ("${r.why}"); without the farm it does`, r.fed === 'farm' && /next door/.test(r.why) && !/next door/.test(r.after), r);
+}
+
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

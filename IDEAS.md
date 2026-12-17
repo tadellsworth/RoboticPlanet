@@ -1157,7 +1157,9 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   animals, ambience, music-less night glow). A standard biome entry (`BIOMES`, ART_GUIDE, a lazy `biome-*` bundle).
 - **Lava** (built Nov 28): a molten glow in Fault Line's chasm is moot (the map is removed); rounding lava and water
   against rock and three-way corners is a change for water and lava alike (the owner's call).
-- **Voice** (built Nov 26: the Carrier at the start, the Command core at the end, Settings → Voice lines). A 'droid'
+- **Voice** (built Nov 26: the Carrier at the start, the Command core at the end, Settings → Voice lines). **Both off
+  for now** (owner: the opening Dec 10, the ending on the end screen Dec 17 2026); bring them back with `VOICE_OPENING_ON` /
+  `VOICE_ENDING_ON` in js/voice.js (and the Voice lines texts in How to play, README and the guide). A 'droid'
   radio preset is ready for the "now and then" callouts, still open (which moments, how often).
 
 ### Fauna and the living world

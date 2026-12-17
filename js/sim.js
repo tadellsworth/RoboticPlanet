@@ -23584,11 +23584,22 @@ function fuelPipes(owner) {
 }
 
 /**
+ * The neighbour feeding building b Fuel by conveyor (a Bio Farm, a Refinery, a Fuel Tank), or null. Pipe from it would
+ * bring the same Fuel, so none is offered (as pumpFeedsNextDoor for an Oil Pump); Tankers still top b up.
+ */
+function fuelFedNextDoor(b) {
+  const f = feedersOf(b).find((x) => x.link.goods.includes('fuel'));
+  return f ? f.from : null;
+}
+
+/**
  * Pipe for building b (one that burns Fuel: a Fuel Station, a Generator, a Flame Tower, the Missile Factory) to the
  * nearest place with Fuel: beside a Refinery, a Bio Farm or storage, or to pipe already joined to one. Returns
  * { tiles, cost } or { why }.
  */
 function pipeToFuel(owner, b) {
+  const nd = fuelFedNextDoor(b);
+  if (nd) return { why: `The ${BDEFS[nd.type].name} next door already feeds it Fuel by conveyor.` };
   const srcs = fuelSources(owner).filter((r) => r !== b);
   if (!srcs.length) return { why: 'There\'s nowhere with Fuel to pipe it from.' };
   return pipeToward(owner, b, srcs, fuelPipes(owner), 'It\'s already piped to Fuel.', 'No way to run pipe from here to storage, a Refinery or a Bio Farm (water, rock or a rival\'s land in the way?).');

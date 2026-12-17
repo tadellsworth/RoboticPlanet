@@ -374,7 +374,7 @@ function voiceCaption(line, words, dur, cur) {
   watch();
 }
 
-/** The game-start line is switched off for now (owner, Dec 10 2026): set true to bring it back. Endings still speak. */
+/** The game-start line is switched off for now (owner, Dec 10 2026): set true to bring it back. (So is the ending: VOICE_ENDING_ON.) */
 const VOICE_OPENING_ON = false;
 /** The opening line for the game just started (the Carrier, dropping the lander), from showBriefing in js/ui.js. */
 function voiceOpening() {
@@ -386,9 +386,11 @@ function voiceOpening() {
   voiceSay(key, 0.9);
 }
 
+/** The end-of-game line is switched off for now too (owner, Dec 17 2026: no speech on the end screen): set true to bring it back. */
+const VOICE_ENDING_ON = false;
 /** The closing line, from overFlare in js/ui.js as the word comes in: tone 'win' or 'loss'; `word` is the word shown. */
 function voiceEnding(tone, word, story) {
-  if (tone !== 'win' && tone !== 'loss') return;
+  if (!VOICE_ENDING_ON || (tone !== 'win' && tone !== 'loss')) return;
   const won = tone === 'win';
   const key = story ? (won ? 'contWon' : 'contLost') : word === 'Complete' ? 'complete' : word === 'Failed' ? 'failed'
     : word === 'Held' ? 'held' : word === 'Overrun' ? 'overrun' : won ? 'victory' : 'defeat';
