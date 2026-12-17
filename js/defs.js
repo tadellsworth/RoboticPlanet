@@ -2826,7 +2826,10 @@ const SHOTS_PER_AMMO = 4;
 /*
  * The rival's level, easiest first (players see `label`, the Frontier names). The keys stay the old words (easy,
  * medium, normal, hard: saves, settings, missions and multiplayer setups use them); warlord, the fifth, is harder
- * than Hard. diffAtLeast(k) asks whether this game's level is k or harder (Warlord counts as Hard everywhere).
+ * than Hard, and sovereign, the sixth (the owner's call, Dec 17 2026), is the one level that is given an advantage: a
+ * Warlord's pace, goods and rules, its anti-turtle plan (aiSovereign in js/ai.js) and more income, growing with the
+ * game (`boon`: SOVEREIGN). diffAtLeast(k) asks whether this game's level is k or harder (Warlord counts as Hard
+ * everywhere, Sovereign as Warlord).
  */
 const DIFFICULTY = {
   easy:    { label: 'Settler',   mult: 0.7,  grace: 330, threshold: 7, maxSites: 1, think: 3.0, bonus: 0 },
@@ -2834,8 +2837,27 @@ const DIFFICULTY = {
   normal:  { label: 'Colonist',  mult: 1.0,  grace: 220, threshold: 5, maxSites: 2, think: 2.0, bonus: 0 },
   hard:    { label: 'Commander', mult: 1.3,  grace: 150, threshold: 4, maxSites: 3, think: 1.5, bonus: 6 },
   warlord: { label: 'Warlord',   mult: 1.6,  grace: 100, threshold: 3, maxSites: 4, think: 1.0, bonus: 12 },
+  sovereign: { label: 'Sovereign', mult: 1.6, grace: 100, threshold: 3, maxSites: 4, think: 1.0, bonus: 12, boon: true },
 };
 const DIFF_ORDER = Object.keys(DIFFICULTY);
+/*
+ * Sovereign's advantages (the owner's calls, Dec 17 2026: first more income, growing over time; then, from the turtle
+ * analysis of their own games, army bonuses as well). Only computer colonies at Sovereign get them (P.boon), never a
+ * player's, and the setup and How to play say so.
+ * - Income: `from` times the goods at the start, growing evenly to `to` times by `by` seconds, then holding there
+ *   (incomeMul in js/sim.js). Counted where goods come into being: what its Ore Mines, Crystal Taps, Harvesters,
+ *   Quarries, Bio Farms, Tree Nurseries, Oil Pumps, Seam Drills and Deep Cores bring in is that much more (the extra
+ *   banked as fractions till it makes a whole good: P.boonAcc), and its factories (Smelter, Chip Fab, Kiln, Refinery,
+ *   Ammo Plant...) work that much faster, so every link of a chain carries the same share more, never counted twice.
+ * - Robot limit: `bots` more than MAX_BOTS (botCap).
+ * - Army robots (warbots and the other fighters) made at its Bot Foundry `armyBuild` times as fast, for `armyCost` of
+ *   the parts (a round of parts takes its Alloy and Chips that share of the time: P.armyAcc).
+ * - Its army robots `fight`: [from, to, by]: that many times as tough (what they take is divided by it) and as
+ *   hard-hitting, growing evenly from the first to the second by `by` seconds (armyMul).
+ * - Its civilians stop at `civ` of the robots (aiThink): [before, after, from]: fewer from `from` s, so the room goes
+ *   to the army.
+ */
+const SOVEREIGN = { from: 1.25, to: 2.0, by: 2400, bots: 50, armyBuild: 2, armyCost: 0.6, fight: [1.25, 1.5, 1800], civ: [45, 40, 1200] };
 function diffAtLeast(k, d = S.difficulty) { return DIFF_ORDER.indexOf(d) >= DIFF_ORDER.indexOf(k); }
 
 /*
@@ -3419,6 +3441,8 @@ const FALLEN = { armor: 0.3, crew: { worker: 6, hauler: 3, warbot: 4, bulwark: 1
   goods: { cement: 20, alloy: 12, chip: 6, fuel: 10, ammo: 10 }, prizeKeep: 4, retake: { r: 3, secs: 35, decay: 2 } };
 /** The Horde level's numbers (HORDE.levels) for a difficulty key. */
 function hordeLevel(k) { return HORDE.levels[k] || HORDE.levels.normal; }
+/** Whether Horde has waves at level k (up to Warlord: a Sovereign pick plays Warlord waves). */
+function hordeLevelOn(k) { return Object.prototype.hasOwnProperty.call(HORDE.levels, k); }
 /** The Long haul map type's index (Horde is played on it; co-op side by side on Long Haul 2v2: `pair`). */
 function hordeShape(pair) { return Math.max(0, SHAPE_PRESETS.findIndex((P) => P.name === (pair ? HORDE.pair.shape : HORDE.shape))); }
 /** Wave n's Murmur at level k (`mul`: co-op's scale, S.horde.mul): { scuttler, brute, leech, spitter, sapper, harrow } (whole numbers; kinds not in it yet are left out). */

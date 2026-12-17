@@ -54,6 +54,12 @@ const AI_FEW = 8, AI_ENOUGH = 10, AI_PLENTY = 16;
 const AI_ARMY_ROOM = 0.4, AI_WORKER_ROOM = 6;
 /** The sharper Warlord's civilians (aiSharp): at most this share of the bot limit. */
 const AI_CIV_SHARE = 0.5;
+/** How many civilians p (aiSharp) keeps at most: AI_CIV_SHARE of its limit, or at Sovereign SOVEREIGN.civ (fewer from its third number of seconds), the rest of its bigger limit left to the army. */
+function aiCivCap(p, cap = botCap(p)) {
+  if (!S.players[p] || !S.players[p].boon) return Math.floor(cap * AI_CIV_SHARE);
+  const [a, b, at] = SOVEREIGN.civ;
+  return S.time >= at ? b : a;
+}
 /**
  * Scrapping extras (see aiScrap): robots it has more of than it uses go to its Bot Foundry to be recycled, at most
  * `batch` on their way at once, and only ones with nothing to do (none carrying goods, running a building or building).
@@ -863,6 +869,10 @@ function aiThink(p) {
     if (P.upMiss >= 2) { P.upMiss = 0; P.upWait = S.time + 180; }
     else if (gap < Infinity) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan);
   }
+  // (Sovereign facing a turtle: it out-expands it, an Outpost to the free fields every so often and a site more: aiSovereign)
+  // (Sovereign: a second Bot Foundry from AI_SOV.foundry2 s, so one strike on it doesn't end its army)
+  if (aiSovereign(p) && S.time >= AI_SOV.foundry2 && (counts.foundry || 0) < 2) plan = [['foundry', 2]].concat(plan);
+  if (aiTurtled(p)) { siteCap++; if (!outSite && aiSovExpand(p) && !(plan[0] && plan[0][0] === 'outpost')) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan); }
   // Missiles are expensive, so the AI saves up for them (see aiMissilePlan): while it is saving,
   // the building it saves for goes first and nothing else that costs Alloy or Chips is started.
   // (A site of that kind already going up is the one being saved for, not a reason for one more: asking for
@@ -1364,11 +1374,11 @@ function aiThink(p) {
   // colony that has taken a lot of buildings can't fill the limit with workers, Haulers and the rest and never field an
   // army again. Workers stop where they would eat into that room, and so do the other non-fighting robots (but the one
   // Tanker it can't do without); warbots past what it wants leave AI_WORKER_ROOM free, for the workers it loses.
-  const botCap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS, spare = botCap - sumValues(kinds);
+  const cap = botCap(p), spare = cap - sumValues(kinds);
   // (aiSharp: its civilians stop at AI_CIV_SHARE of the limit whatever the army it wants, so late in a war the room
   // they would fill goes to warbots, and the extras with nothing to do are recycled: aiScrap.)
-  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(botCap * AI_ARMY_ROOM)) - army,
-    aiSharp(p) ? botCap - Math.floor(botCap * AI_CIV_SHARE) - army : 0);
+  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(cap * AI_ARMY_ROOM)) - army,
+    aiSharp(p) ? cap - aiCivCap(p, cap) - army : 0);
   const civilOk = spare > armyRoom;
   wantWorkers = Math.min(wantWorkers, workers + Math.max(0, spare - armyRoom));
   let unarmed = 0;
@@ -1527,6 +1537,8 @@ function aiThink(p) {
   // 3b) An enemy gun covering our buildings: our robots keep clear of them, so the work there has stopped.
   //     Knock it out (missile, bomber, warbots) so they can get back to work.
   if (S.mode !== 'colony') aiClearGuns(p, lvl);
+  // 3b2) Sovereign facing a turtle: its Mortar Pits shell the walls from out of their reach (aiSovAim, aiSovPits).
+  if (S.mode !== 'colony' && aiTurtled(p)) { aiSovAim(p); if (!few && sites < maxSites + 1) aiSovPits(p, me, lander); }
 
   // 3c) Home guard (Medium and up): while four or more enemy warbots stand within 12 tiles of the base, or it has been
   //     hit in the last half minute (P.homeCall), the Command Base keeps about a third of the army (2 to 8), and each
@@ -1622,6 +1634,7 @@ function aiThink(p) {
         const s = (rain ? aiMissileWorth(p, e, lvl) : e.type === 'turret' ? 10 : e.type === 'nukesilo' ? 12 : e.type === 'silo' || e.type === 'reactor' ? 9 : e.type === 'outpost' ? 8 :
           e.type === 'mortar' || e.type === 'disruptor' || e.type === 'bunker' || e.type === 'keep' ? 7 : e.type === 'lander' ? (S.victory === 'uplinks' ? 1 : 5) : 3) - d * 0.1 +
           (S.victory === 'uplinks' && holdsUplink(e) ? 7 : 0) + // (Uplinks: knock out the forts that hold them)
+          (aiSovereign(p) ? (e.type === 'repair' ? 9 : e.type === 'keep' || e.type === 'barracks' ? 6 : 0) : 0) + // (Sovereign: the Repair Station that keeps their army alive first, then the Keeps and Barracks)
           (e.gOn && BDEFS[e.type].gup ? 40 : 0) + // (a Great Uplink transmitting: the first target there is)
           (BDEFS[e.type].mandate && (e.mnTo === p || (e.mnHold ?? -1) >= 0) ? 30 : 0) + // (a Mandate Array locking onto it, or holding a colony)
           (soft && aiDefReach(e) && dist2(e.x, e.y, soft.x, soft.y) <= 64 ? 6 : 0); // (the guns holding back an attack: see step 5)
@@ -1709,6 +1722,7 @@ function aiThink(p) {
     const guard = guardsNear(b, sp.shields), gun = aiDefReach(b) > 0;
     let need = aiBare(Math.max(base, !b.built || weak ? guard + 1 : gar + 2 + guard, gun ? aiGunNeed(b, sp.shields) : 0), gun ? aiGunNeed(b) - 1 : guardsNear(b), sp.shields);
     if (diffAtLeast('hard')) need = Math.max(need, aiAnswerNeed(b, sp.shields)); // (all that will answer it: aiAnswerNeed)
+    if (aiSovereign(p)) need = Math.ceil(need * aiSovMargin(p, b) - 1e-9); // (Sovereign: all in one go, or not at all: AI_SOV.margin)
     const def = BDEFS[b.type];
     let score = (def.mil ? 12 : 0) + (b.type === 'lander' ? (S.victory === 'uplinks' ? 5 : 25) : 0) - dist(b.x, b.y, lander.x, lander.y) * 0.4 - b.garrison.length * 2;
     if (b.owner === domFoe && b.built && def.mil && def.terr && b.type !== 'lander') score += 30;
@@ -2921,7 +2935,7 @@ function aiAir(p, me, kinds, lvl) {
  *     AI_BRIDGE.near tiles of it and outnumber ours on the near deck, none of ours is out on the far deck, and fewer than
  *     AI_BRIDGE.most of its bridges are up. A delay, not a wall: the army marches on the other routes, aircraft fly.
  */
-const AI_BRIDGE = { every: 4, hold: { medium: 90, normal: 75, hard: 60, warlord: 45 }, threat: 3, near: 16, most: 2 };
+const AI_BRIDGE = { every: 4, hold: { medium: 90, normal: 75, hard: 60, warlord: 45, sovereign: 45 }, threat: 3, near: 16, most: 2 };
 function aiBridges(p) {
   const P = S.players[p], O = S.orb, L = getE(P.lander);
   if (!L || L.dead || S.time - (P.bridgeT ?? -99) < AI_BRIDGE.every) return;
@@ -3160,7 +3174,7 @@ function aiTunnel(p, lander) {
   for (const T of T0) if (T.op && T.sup && !T.lay && !tunRoad(T) && tunOpen(T) && canPay(p, tunLayCost(T, 'road'))) tunLayOrder(p, T, 'road');
   const tn = S.bots.find((u) => !u.dead && u.owner === p && BOTS[u.type].tunneler);
   if (!tn) {
-    if (T0.length >= AI_TUNNEL.most || botBanned(p, 'tunneler') || botCount(p) >= MAX_BOTS - 4) return;
+    if (T0.length >= AI_TUNNEL.most || botBanned(p, 'tunneler') || botCount(p) >= botCap(p) - 4) return;
     if (goodTotal(p, 'fuel') < AI_TUNNEL.fuel) return;
     let army = 0;
     for (const u of S.bots) if (!u.dead && u.owner === p && isArmy(u)) army++;
@@ -3420,7 +3434,7 @@ function aiRail(p, me, lander) {
   if (S.time < (P.railRetry || 0) || me.some((b) => BDEFS[b.type].station && !BDEFS[b.type].terminal)) return;
   // (No room under the bot limit for its trains. Long haul, aiRailRoom: a Warlord at war fills the limit with its army,
   // and in the owner's game never laid a line; there the Foundry leaves the trains their room instead.)
-  if (botCount(p) + A.trains + 2 > (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS) && !(haul && aiRailRoom(p))) return;
+  if (botCount(p) + A.trains + 2 > botCap(p) && !(haul && aiRailRoom(p))) return;
   const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
   const far = haul ? AI_RAIL_HAUL.far : A.far, works0 = haul ? AI_RAIL_HAUL.works : A.works;
   // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
@@ -4706,11 +4720,14 @@ function aiWantArmy(lvl, p) {
   let extra = 0;
   if (p !== undefined) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].mil) extra++;
   const st = p !== undefined ? aiStyle(p) : PERSONALITIES.balanced;
-  const from = AI_ARMY_FROM * (st.armyFrom || 1), rate = lvl.mult * (st.army || 1);
+  // (Sovereign: its army grows SOVEREIGN.armyBuild times as fast, as its Bot Foundry makes it, and wants all its bigger
+  // robot limit leaves past its civilians, aiCivCap: an army of 90 and more, to send at a fort in one go)
+  const sov = p !== undefined && aiSovereign(p);
+  const from = AI_ARMY_FROM * (st.armyFrom || 1), rate = lvl.mult * (st.army || 1) * (sov ? SOVEREIGN.armyBuild : 1);
   // ...and never stops short of the rival's army: it keeps up with it, and a few more.
   let rivalArmy = 0;
   if (p !== undefined) { const e = rivalOf(p); for (const u of S.bots) if (!u.dead && u.owner === e && isArmy(u)) rivalArmy++; }
-  const cap = Math.max(AI_ARMY_MAX, rivalArmy + 6) + Math.max(0, extra - 8);
+  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX, rivalArmy + 6) + Math.max(0, extra - 8);
   // Massing for a march (P.massFor, see aiMarch): that many, the home guard and one for each fort besides.
   const P = p !== undefined ? S.players[p] : null, mass = P && P.massFor && S.time <= P.massFor.until ? P.massFor.need + (P.homeGuard || 1) + extra : 0;
   return Math.max(Math.min(cap, START_WARBOTS + 1 + Math.floor((Math.max(0, S.time - from) / 60) * rate)), Math.min(mass, cap + 10));
@@ -4845,7 +4862,7 @@ function aiSquad(sp, need, help) {
  * turrets and garrisons, shoots up passing haulers, tears up the road (then hits whatever stands
  * near it), and comes home: RAID_TIME after it gets there, or as soon as it is outnumbered.
  */
-const RAID_GAP = { easy: 320, medium: 250, normal: 180, hard: 120, warlord: 90 };
+const RAID_GAP = { easy: 320, medium: 250, normal: 180, hard: 120, warlord: 90, sovereign: 90 };
 const RAID_TIME = 60;    // seconds a raid lasts before the raiders head home
 const RAID_FIRST = 200;  // the first raid comes this long after the grace period
 function aiRaid(p, lvl) {
@@ -5220,6 +5237,145 @@ function aiRouteHot(p, i, j) {
  * can keep it off for its turtler (tools/warlord-bench.js).
  */
 function aiSharp(p) { return S.mode !== 'colony' && diffAtLeast('warlord') && !!S.players[p] && !!S.players[p].ai; }
+
+/*
+ * Sovereign's plan against a turtle (the owner's call, Dec 17 2026: they beat every Warlord by walling in, so the top
+ * level must not feed armies into the walls). A function of the player so that the Warlord bench can keep it off for
+ * its turtler (tools/warlord-bench.js). Every AI_SOV.every s it looks at its rival (aiTurtled): a turtle has AI_SOV.guns
+ * guns or more (Pulse Turrets, Minigun Nests, Mortar Pits, Bunkers, Keeps, Disruptor Towers, Flak Guns; a Wall
+ * section counts a quarter) and few warbots out past its own land. While it faces one (held AI_SOV.hold s past the last
+ * sighting):
+ * (a) it feeds no army into the walls: an attack or march on a target under guns needs AI_SOV.margin times what it
+ *     takes (aiSovMargin), and it expands instead, an Outpost every AI_SOV.expand s to the free fields, one site more;
+ * (b) a march sets off with a second band at the weakest place on the far side of the walls (aiSovFeint), so the
+ *     turtle is hit from two sides at once;
+ * (c) it shells the walls from out of their reach: Mortar Pits on its land 7 to 10 tiles from the turtle's guns, beyond
+ *     every gun but a Mortar Pit, more as the game goes on (AI_SOV.pits), an Outpost pushed up to bring them in reach
+ *     (aiSovPits), and every Mortar Pit it has aimed at the turtle's guns, walls and forts in reach while no army comes
+ *     at it (aiSovAim), as a player aims one; its Missiles soften the same place (P.soften), and its army goes in once
+ *     the guns there are down (the margin above).
+ */
+const AI_SOV = { foundry2: 600, every: 15, guns: 6, out: 0.3, hold: 180, margin: 1.6, jamR: 15, jamMin: 10, expand: 90, pits: [[0, 2], [1200, 4], [2100, 6], [3000, 8]],
+  near: 9.2, clear: 1.6, outGap: 60, feint: 4, feintFar: 16, aimEvery: 4 };
+function aiSovereign(p) { return S.mode !== 'colony' && diffAtLeast('sovereign') && !!S.players[p] && !!S.players[p].ai; }
+/** The guns that make a turtle (aiTurtled): what fires on an army, or a Flak Gun. */
+function aiSovGun(b) { return !b.dead && b.built && (aiDefReach(b) > 0 || BDEFS[b.type].flak || (BDEFS[b.type].keep && b.owner >= 0)); }
+/** Whether p (at Sovereign) faces a turtle now: P.turtle, worked out every AI_SOV.every s. */
+function aiTurtled(p) {
+  const P = S.players[p];
+  if (!aiSovereign(p)) return false;
+  if (S.time - (P.sovT ?? -1e9) < AI_SOV.every) return !!(P.turtle && S.time < P.turtle.until);
+  P.sovT = S.time;
+  const e = rivalOf(p);
+  if (e < 0) { P.turtle = null; return false; }
+  let guns = 0, army = 0, out = 0;
+  for (const b of S.buildings) if (b.owner === e && !b.dead && b.built) guns += aiSovGun(b) ? 1 : BDEFS[b.type].barrier ? 0.25 : 0;
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== e || !isArmy(u)) continue;
+    army++;
+    if (!u.inside && S.owner[tIdx(clamp(Math.floor(u.x), 0, S.W - 1), clamp(Math.floor(u.y), 0, S.H - 1))] !== e) out++;
+  }
+  if (guns >= AI_SOV.guns && out <= Math.max(3, army * AI_SOV.out)) P.turtle = { e, guns: Math.round(guns), until: S.time + AI_SOV.hold };
+  return !!(P.turtle && S.time < P.turtle.until);
+}
+/** How many times what an attack on b takes p sends, facing a turtle (aiTurtled): AI_SOV.margin under guns, else 1. */
+function aiSovMargin(p, b) {
+  if (!aiSovereign(p)) return 1;
+  return aiGuards(b.owner, b.x, b.y, 2, b).length || (b.garrison && b.garrison.length) ? AI_SOV.margin : 1;
+}
+/** Facing a turtle: an Outpost to the free fields every AI_SOV.expand s (in aiThink's plan), and a site more. */
+function aiSovExpand(p) {
+  const P = S.players[p];
+  return aiTurtled(p) && S.time - (P.lastExpand || -99) > AI_SOV.expand;
+}
+/**
+ * A march on `tgt` just set off, facing a turtle: a second band, AI_SOV.feint warbots or what it takes, at the
+ * turtle's least-guarded building AI_SOV.feintFar tiles or more from the march's target, from what is left at home.
+ */
+function aiSovFeint(p, tgt) {
+  if (!aiSovereign(p) || !tgt) return;
+  let best = null, bs = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== tgt.owner || !b.built || BDEFS[b.type].barrier || dist2(b.x, b.y, tgt.x, tgt.y) < AI_SOV.feintFar * AI_SOV.feintFar) continue;
+    const g = guardsNear(b, 0) + (b.garrison ? b.garrison.length : 0);
+    if (g < bs || (g === bs && best && b.id < best.id)) { bs = g; best = b; }
+  }
+  if (!best) return;
+  const n = Math.max(AI_SOV.feint, bs + 2), have = attackAvailable(p, best);
+  if (have < n) return;
+  sendAttack(p, best, n, false, false, true);
+}
+/** Facing a turtle, p's built Mortar Pits are aimed (as ORDERS.focus) at its guns, walls and forts in reach, guns first, while no enemy army robot (or the Murmur) comes within their reach. */
+function aiSovAim(p) {
+  const P = S.players[p];
+  if (!aiTurtled(p) || S.time - (P.sovAimT ?? -1e9) < AI_SOV.aimEvery) return;
+  P.sovAimT = S.time;
+  const e = P.turtle.e;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== p || !b.built || !BDEFS[b.type].mortar) continue;
+    const cx = b.x + 0.5, cy = b.y + 0.5, R = BDEFS.mortar.range + auraRange(b);
+    // (robots coming at it: back to shelling them, its own pick)
+    if (nearestEnemyBot(p, cx, cy, R, true, false, false, (u) => isArmy(u) || BOTS[u.type].wild)) { if (b.sovAim) { clearFocus(b); delete b.sovAim; } continue; }
+    const cur = b.focus && getE(b.focus);
+    if (b.sovAim && cur && !cur.dead && cur.owner === e && !focusWhy(b, cur)) continue;
+    let best = null, bs = -Infinity;
+    for (const t of S.buildings) {
+      if (t.dead || t.owner !== e || !BDEFS[t.type] || dist2(t.x, t.y, cx, cy) > (R + 2) * (R + 2)) continue;
+      const d = BDEFS[t.type], s = (aiSovGun(t) ? 30 : d.barrier ? 18 : d.mil ? 12 : 4) - t.armor / Math.max(1, d.armor) * 8;
+      if (s <= bs || focusWhy(b, t)) continue;
+      bs = s; best = t;
+    }
+    if (best) { setFocus(b, best); b.sovAim = 1; } else if (b.sovAim) { clearFocus(b); delete b.sovAim; }
+  }
+}
+/**
+ * Facing a turtle: Mortar Pits within reach of its walls (AI_SOV.pits, by game time), each on p's land AI_SOV.near tiles
+ * or less from a gun or fort of the turtle's and out of reach of all its guns but its Mortar Pits (AI_SOV.clear tiles
+ * to spare), where the most of them are in reach. With no such spot on its land, an Outpost (every AI_SOV.outGap s) on
+ * the way there, as near as it can be while out of their reach. Called from aiThink with a site to spare.
+ */
+function aiSovPits(p, me, lander) {
+  const P = S.players[p];
+  if (!aiTurtled(p) || !lander) return;
+  const e = P.turtle.e, want = aiByClock(AI_SOV.pits), R = AI_SOV.near;
+  const foeB = S.buildings.filter((b) => !b.dead && b.built && b.owner === e && !BDEFS[b.type].barrier && (aiSovGun(b) || BDEFS[b.type].mil));
+  if (!foeB.length) return;
+  const guns = foeB.filter((b) => aiDefReach(b) > 0 && !BDEFS[b.type].mortar).map((b) => [b.x + 0.5, b.y + 0.5, aiDefReach(b) + AI_SOV.clear]);
+  const safe = (x, y) => guns.every(([gx, gy, r]) => dist2(gx, gy, x, y) > r * r);
+  let pits = 0, siteUp = false;
+  for (const b of me) if (BDEFS[b.type].mortar && foeB.some((f) => dist2(f.x, f.y, b.x, b.y) <= R * R)) { pits++; if (!b.built) siteUp = true; }
+  if (pits >= want || siteUp || !aiAffordable(p, 'mortar')) return;
+  // The spot: p's land round the turtle's guns and forts, out of reach of all but its Mortar Pits, the most in reach.
+  let best = null, bs = -Infinity;
+  const seen = new Set();
+  for (const f of foeB) for (let j = Math.floor(f.y - R); j <= Math.ceil(f.y + R); j++) for (let i = Math.floor(f.x - R); i <= Math.ceil(f.x + R); i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (seen.has(t)) continue;
+    seen.add(t);
+    if (S.owner[t] !== p || S.bAt[t] || !safe(i + 0.5, j + 0.5)) continue;
+    let n = 0;
+    for (const g of foeB) if (dist2(g.x, g.y, i, j) <= R * R) n += aiSovGun(g) ? 2 : 1;
+    if (!n) continue;
+    const s = n * 10 - dist(i, j, lander.x, lander.y) * 0.05;
+    if (s <= bs || !canPlace(p, 'mortar', i, j).ok) continue;
+    bs = s; best = { i, j };
+  }
+  if (best) { const r = placeSite(p, 'mortar', best.i, best.j); if (r && r.ok && r.building) r.building.prio = 'high'; return; }
+  // None in reach: an Outpost toward them, the nearest spot to its guns and forts out of their reach.
+  if (S.time - (P.sovOutT ?? -1e9) < AI_SOV.outGap || me.some((b) => b.type === 'outpost' && !b.built) || !aiAffordable(p, 'outpost')) return;
+  P.sovOutT = S.time;
+  let spot = null, bd = Infinity;
+  for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
+    const t = j * S.W + i, o = S.owner[t];
+    if (o !== p && !(o < 0 && inReach(p, t))) continue;
+    let d = Infinity;
+    for (const f of foeB) d = Math.min(d, dist2(f.x, f.y, i, j));
+    if (d >= bd || !safe(i + 0.5, j + 0.5) || aiOverreach(p, i, j, AI_WALK.site, false)) continue;
+    if (canPlace(p, 'outpost', i, j, true).ok && !wouldBlock(t)) { bd = d; spot = { x: i, y: j }; }
+  }
+  if (spot) { const r = placeSite(p, 'outpost', spot.x, spot.y); if (r && r.ok && r.building) r.building.prio = 'high'; P.lastExpand = S.time; }
+}
 
 /**
  * What the way there costs (aiSharp): p's army walking from its nearest garrison (rallySources, else its Command Base)
@@ -5620,7 +5776,8 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // (aiSharp: and what the way to the flag costs, aiRoutePrice; `routeHeld` the best target the way there held back.)
   const sharp = aiSharp(p);
   let routeHeld = null;
-  const needBase = (b, at, sp) => Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9));
+  const sov = aiSovereign(p); // (Sovereign: what a march takes, AI_SOV.margin times under guns, aiSovMargin)
+  const needBase = (b, at, sp) => { const n = Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9)); return sov ? Math.ceil(n * aiSovMargin(p, b) - 1e-9) : n; };
   const needAt = (b, at, sp, g0) => {
     const g = g0 ?? needBase(b, at, sp);
     const rp = sharp && aiRoutePrice(p, at.i, at.j), r = rp ? rp.need(sp.shields) : 0;
@@ -5639,7 +5796,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
   if (by) {
     const sp = aiSpare(p, { x: by.i, y: by.j }, fullGarrisons ? 'storm' : 'flag');
-    const rpS = sharp && aiRoutePrice(p, by.i, by.j), takeS = (k) => Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0); // (aiSharp: the way there too)
+    const rpS = sharp && aiRoutePrice(p, by.i, by.j), takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -5693,6 +5850,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
       if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (a Lift it marches on for its fall: wrecked, not seized; any other megastructure it seizes)
       (P.fights = P.fights || []).push({ x: tgt.x, y: tgt.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
       P.siegeAt = { x: tgt.x, y: tgt.y, until: S.time + 150 };
+      if (sov) aiSovFeint(p, tgt); // (Sovereign: a second band at the foe's weakest place, the far side)
       return true;
     }
   } else if (hard) {
@@ -6064,7 +6222,7 @@ function aiClearGuns(p, lvl) {
   if (aiSharp(p)) {
     let civ = 0;
     for (const u of S.bots) if (!u.dead && u.owner === p && !isArmy(u)) civ++;
-    const room = Math.max(army, MAX_BOTS - civ - AI_WORKER_ROOM);
+    const room = Math.max(army, botCap(p) - civ - AI_WORKER_ROOM);
     if (needOf(0) > room) { P.gunWant = 0; P.gunNeed = 0; P.soften = { x: t.x, y: t.y, until: S.time + 60 }; return; }
     P.gunWant = Math.min(P.gunWant, room);
   }
@@ -7552,6 +7710,17 @@ function aiJamUplink(p, foe) {
   // (Five at least, and more for the defences round it: they'd stand there under its guns.)
   const sp = aiSpare(p, { x: spot.i, y: spot.j }, 'flag'), avail = sp.n;
   const guns = Math.ceil(aiFire(aiGuards(foe, spot.i, spot.j, 2, null), sp.shields) - 1e-9);
+  if (aiSovereign(p)) {
+    // (Sovereign: one band of twice what defends it, the foe's guns and its army within AI_SOV.jamR tiles, or none:
+    // a few at a time are only fed to its guns)
+    let them = 0;
+    for (const u of S.bots) if (!u.dead && u.owner === foe && isArmy(u) && dist2(u.x, u.y, spot.i, spot.j) <= AI_SOV.jamR * AI_SOV.jamR) them++;
+    const need = Math.max(AI_SOV.jamMin, Math.ceil(2 * (guns + them)));
+    if (avail < need) { P.massFor = { need, until: S.time + 120, march: true }; P.shieldWant = S.time; return; }
+    const { sent, rally } = sendToRally(p, spot.i, spot.j, Math.min(avail, need + 4), true, false, true);
+    if (sent) { rally.first = aiFirstGun(foe, spot.i, spot.j); P.jamRally = rally.id; P.lastJam = S.time; }
+    return;
+  }
   if (avail < 5 + guns) { if (guns && avail >= 5) P.shieldWant = S.time; return; }
   const { sent, rally } = sendToRally(p, spot.i, spot.j, Math.min(8 + guns, avail - 2), true, false, true);
   if (sent) { rally.first = aiFirstGun(foe, spot.i, spot.j); P.jamRally = rally.id; P.lastJam = S.time; }
@@ -8284,7 +8453,7 @@ function allyRunsTick() {
 /** Run R found no vehicle free: its ally orders one at its Bot Foundry, as it would anyway (paid as usual), if it has none of the kind. */
 function allyOrderVan(R) {
   const q = R.from, k = isLiquid(R.g) ? 'tanker' : 'truck';
-  if (botBanned(q, k) || botCount(q) >= MAX_BOTS || S.bots.some((u) => !u.dead && u.owner === q && u.type === k)) return;
+  if (botBanned(q, k) || botCount(q) >= botCap(q) || S.bots.some((u) => !u.dead && u.owner === q && u.type === k)) return;
   const f = S.buildings.find((b) => !b.dead && b.built && b.owner === q && BDEFS[b.type].bots && !evacuated(b));
   if (f && !(f.orders && f.orders[k] > 0)) (f.orders || (f.orders = {}))[k] = 1;
 }
@@ -8741,7 +8910,7 @@ function aiDam(p, lander) {
  *     build it: footLanded), then the site goes up and the Shuttle flies it its goods (Supply by air). Not while it is short of Workers or an army (`grabArmy` of its threshold), nor more than one at a
  *     time; a site not built in `grabGive` s is called off, and the next waits `grabGap` s.
  */
-const AI_SPACE = { pad: 360, pad2: 900, shuttle: 480, gun: 720, guns: { easy: 0, medium: 1, normal: 2, hard: 3, warlord: 3 }, gunEvery: 20, pdMargin: 1.5,
+const AI_SPACE = { pad: 360, pad2: 900, shuttle: 480, gun: 720, guns: { easy: 0, medium: 1, normal: 2, hard: 3, warlord: 3, sovereign: 3 }, gunEvery: 20, pdMargin: 1.5,
   pd: 840, pdMost: 3, towGap: 150, towShort: 25, supplyEvery: 30,
   grab: 540, grabEvery: 15, grabGive: 420, grabGap: 90, grabWorkers: 2, grabArmy: 0.6, grabValue: { hulk: 30, dock: 20, solar: 16 } };
 /** How much a rival's Gunships want to wreck each kind of enemy building (the rest: 2). */

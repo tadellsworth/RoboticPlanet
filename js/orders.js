@@ -57,6 +57,7 @@ const ORDERS = {
       // (keeping its personality's economy bonus, as newGame gives it, and Power Tools': P.tools)
       const econ = (r.style && PERSONALITIES[r.style] && PERSONALITIES[r.style].econ) || 1;
       r.mult = after.mult * econ * (r.tools || 1);
+      r.boon = after.boon ? 1 : 0; // (Sovereign's income, from now on: incomeMul)
       r.aiT = Math.min(r.aiT || 0, after.think);
     }
     const who = typeof MP !== 'undefined' && MP.on ? `${playerName(p)} set the rival difficulty to ${after.label}` : `Rival difficulty is now ${after.label}`;

@@ -4117,6 +4117,7 @@ function newGame(opts) {
       absent: mode === 'colony' && p !== 0 && !(pair && p === 1) && !(opts.scenDef && !opts.scenDef.crew && p < opts.scenDef.seats.length), // (a co-op scenario's seats are all colonies)
       ai: (rival(p) && mode !== 'colony') || (p === 0 && !!opts.autoplay),
       mult: rival(p) ? DIFFICULTY[diff].mult : 1,
+      boon: rival(p) && mode !== 'colony' && DIFFICULTY[diff].boon ? 1 : 0, // (Sovereign's income: incomeMul)
       lander: 0,
       stats: { built: 0, bots: 0, captured: 0, lost: 0, outposts: 0, startBots: 0, ramps: 0, moved: 0, dismantled: 0, nukes: 0 },
       made: {}, madeBots: {},
@@ -4128,7 +4129,7 @@ function newGame(opts) {
   if (opts.autoplay) S.players[0].mult = DIFFICULTY[diff].mult;
   // Horde: the waves' state (see hordeTick); the Maw goes down at the far end, the absent colony's landing spot.
   if (horde) {
-    const lv = DIFFICULTY[horde.level] ? horde.level : 'normal';
+    const lv = hordeLevelOn(horde.level) ? horde.level : DIFFICULTY[horde.level] ? 'warlord' : 'normal'; // (Sovereign: Warlord waves)
     S.horde = { p: 0, lv, goal: horde.goal === 'endless' || hordeLevel(lv).endless ? 'endless' : 'fixed', of: HORDE.waves, n: 0, at: hordeGap(1, lv), warned: 0,
       q: [], open: [], cleared: 0, kills: 0, sides: 0, rr: 0, maw: 0, lanes: [], mx: m.bases[1] ? m.bases[1].x : Math.floor(W / 2), my: m.bases[1] ? m.bases[1].y : 2 };
     // Co-op: side by side (two colonies, allies: the Maw midway across the far end, between the empty landing sites;

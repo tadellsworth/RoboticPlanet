@@ -8,12 +8,40 @@ how goods move.
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
   faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes) or **Uplinks** (hold
   neutral relay towers for a total of 5 minutes). A rival that's clearly beaten surrenders.
-  The rival is **Settler**, **Pioneer**, **Colonist**, **Commander** or **Warlord** (easiest to hardest; `DIFFICULTY` in
+  The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Sovereign** (easiest to hardest; `DIFFICULTY` in
   `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
   every good; `diffAtLeast(k)` counts it as Hard wherever the code asks for Hard or Normal and up, raids every 90 s
-  in `RAID_GAP`). Notes below that say Easy, Medium, Normal or Hard mean those keys: Settler, Pioneer, Colonist and
-  Commander. The rival has a **doctrine**
+  in `RAID_GAP`). `sovereign`, the sixth (the owner's calls, Dec 17 2026, after beating every Warlord by turtling, and
+  the turtle analysis of their own games), is the one level given advantages, and says so in the setup (**+bonuses** on
+  its button, its tooltip, "(+bonuses)" in the summary, the pause menu's "Sovereign (given bonuses)"): a Warlord's
+  numbers and rules (`diffAtLeast('warlord')` counts it) and `SOVEREIGN` in defs.js, only for a player with `P.boon`
+  (set by newGame for computer colonies at Sovereign and by the pause menu's `rivalDifficulty`, never a person's):
+  **income** 1.25 times at the start, growing evenly to twice by 40 minutes (`incomeMul(p)`, from `S.time` alone),
+  counted once where goods come into being: a primary source's yield (`boonYield`: a gatherer's load, a Quarry's dig, a
+  Bio Farm's crop, a Tree Nursery's Fiber, an Oil Pump, a Seam Drill, a Deep Core; the fraction banked per good in
+  `P.boonAcc`), and a factory with inputs (`produce`) works `incomeMul` times as fast, its yield per input unchanged;
+  a **robot limit** of 140 (`botCap(p)`: `MAX_BOTS` + `bots` 50; every limit check of a colony's own goes through it);
+  **army robots** from its Bot Foundry `armyBuild` (2) times as fast for `armyCost` (0.6) of the parts (a round of
+  parts takes its inputs that share of the time, `P.armyAcc`); and its **army** `fight` 1.25 times as tough and as
+  hard-hitting, growing to 1.5 by 30 minutes (`armyMul(p)`: what its army robots take is divided by it in `damageBot`,
+  what they deal, `XPBY` the shooter, multiplied in `damageBot` and `hitBuilding`). Buildings, research and vision are
+  untouched. `P.boon`, `P.boonAcc` and `P.armyAcc` are saved and hashed (`hashState`, tag -99). Its own rules
+  (`aiSovereign`, `AI_SOV` in ai.js; the Warlord bench keeps them off for its opponent): an attack or march (step 5,
+  `aiMarch`, the storm) on a defended target waits for `AI_SOV.margin` (1.6) times what it takes (`aiSovMargin`); an
+  Uplink jam is one band of twice the guns and foe army within 15 tiles, 10 at least, or none; its civilians stop at
+  `SOVEREIGN.civ` (45, 40 from 20 minutes: `aiCivCap`) and its army wants the rest of its limit, growing twice as fast
+  (`aiWantArmy`); a second Bot Foundry from 10 minutes; every march sets off with a second band at the foe's
+  least-guarded building 16 tiles or more away (`aiSovFeint`); its Missiles go for Repair Stations, then Keeps and
+  Barracks; in a free-for-all every Sovereign colony's rival is the one holding the most land (`rivalOf`, `S.sovLead`,
+  looked at every 60 s). Against a turtle (`aiTurtled`, every 15 s: 6 or more guns, a Wall section a quarter, and few
+  warbots out past its land, held 3 minutes) it also plans an Outpost to the free fields every 90 s with a site more
+  (`aiSovExpand`), puts Mortar Pits (2, 4 from 20 minutes, 6 from 35, 8 from 50) on its land within 9.2 tiles of the
+  turtle's guns and forts and out of reach of every gun but a Mortar Pit, pushing an Outpost up when there is no such
+  spot (`aiSovPits`), and aims every Mortar Pit, as `ORDERS.focus` does, at the guns, then Walls, then forts in reach
+  while no enemy army is (`aiSovAim`, `b.sovAim`).
+  Missions, Horde (`hordeLevelOn`) and Contingency stop at Warlord. Notes below that say Easy, Medium, Normal or Hard
+  mean those keys: Settler, Pioneer, Colonist and Commander. The rival has a **doctrine**
   (Rival doctrine: the Steward, balanced, by default, or Random, the Warden (turtle), Salvager (raider), Herald (rusher)
   or Architect (tycoon); with three or four players one for each rival if you like; see below).
   **Players: Free-for-all · 3** adds a second rival (red and green): a round planet with the three starts 120° apart
@@ -124,7 +152,7 @@ how goods move.
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
   the race; a rival winning it loses the mission with `M.why = 'uplinks'`). All of them are open
-  from the start. Missions have the rivals' five levels, Settler to Warlord (`MISSION_DIFFS` is `DIFF_ORDER`; a
+  from the start. Missions have five of the rivals' levels, Settler to Warlord (`MISSION_DIFFS` is `DIFF_ORDER` up to Warlord; a
   mission's `diff` is its index, Colonist the default); values tuned on the old three levels stay written
   `[Settler, Colonist, Commander]` and `mPick` reads them for five (Pioneer between the first two, Warlord half a step
   past Commander, a rival level up; a five-long array sets each level), `mLimit` the clock (Pioneer has Settler's,
@@ -1074,8 +1102,8 @@ any other game.
 - **Single file:** `node tools/build-single.js` writes `dist/terrafall.html`, the whole game in one file you
   can open directly or send to someone.
 
-In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander and Warlord
-apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
+In a game with computer colonies, use **Rival difficulty** in the pause menu. Settler, Pioneer, Colonist, Commander, Warlord and
+Sovereign (with its bonuses, `P.boon`, from then on) apply to all computer colonies from that point in the match (`rivalDifficultyTargets` in `js/orders.js`). In multiplayer only the
 host can send the `rivalDifficulty` order (the row is hidden for everyone else), which takes effect on the same turn for
 everyone, and every player gets a message naming who changed it. Changing the setting updates `S.difficulty` (which `aiLevel`
 and the rest of the AI read) and each computer colony's `mult` and think time, without changing stock already on the

@@ -99,6 +99,15 @@ const game = new Function('sfx', source + `
         .concat(process.env.BENCH_FORT_FLAK === '1' ? [[25, 'flak', 4, 2], [26, 'flak', -4, 2]] : []),
     } } : null;
     const LINE = SEALED || (FORTRESS && FORTRESS.base);
+    // (BENCH_OPP_LEVEL, Dec 17 2026, the Sovereign job (from the Overlord bench of Dec 11): colony 1's level, the rival's
+    // own by default, but Warlord's against a Sovereign rival, so its turtler, sealed, fortress and second rival play as on
+    // the Warlord bench, with no Sovereign income. Each colony thinks at its own level: S.difficulty is set to it for that
+    // colony's think, and its next think is its level's think time away.)
+    const OPP_LEVEL = process.env.BENCH_OPP_LEVEL || (difficulty === 'sovereign' ? 'warlord' : difficulty);
+    if (!DIFFICULTY[OPP_LEVEL]) throw new Error('Unknown level ' + OPP_LEVEL);
+    S.players[ME].boon = DIFFICULTY[OPP_LEVEL].boon ? 1 : 0;
+    // (Sovereign's rules outside its thinks, aiSovereign in js/ai.js: by each colony's level)
+    if (typeof aiSovereign === 'function') aiSovereign = (p) => DIFF_ORDER.indexOf(p === RV ? difficulty : p === ME ? OPP_LEVEL : S.difficulty) >= DIFF_ORDER.indexOf('sovereign') && !!S.players[p] && !!S.players[p].ai && S.mode !== 'colony';
     const ups = [], upLog = (q, k) => { if (q === ME || q === RV) ups.push([Math.round(S.time / 6) / 10, q === RV ? 'R' : 'T', k]); };
     {
       const P = S.players[ME], L = getE(P.lander);
@@ -107,9 +116,9 @@ const game = new Function('sfx', source + `
       // owner's call the same day: the turtler gets its level's own (4 at Warlord) from now on, as a real player would;
       // results from before are not comparable. BENCH_TURTLER_SITES=2 brings back the old limit to compare with them.)
       if (!RIVAL_OPP && process.env.BENCH_TURTLER_SITES === '2') P.siteCap = 2;
-      if (RIVAL_OPP) P.mult = DIFFICULTY[difficulty].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
+      if (RIVAL_OPP) P.mult = DIFFICULTY[OPP_LEVEL].mult * (PERSONALITIES[RIVAL_OPP].econ || 1);
       else if (rate === 'human') { P.mult = 1; for (const g in START_STOCK) L.stock[g] = START_STOCK[g]; }
-      else P.mult = DIFFICULTY[difficulty].mult;
+      else P.mult = DIFFICULTY[OPP_LEVEL].mult;
     }
     const r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const GUNS = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'keep']);
@@ -388,8 +397,13 @@ const game = new Function('sfx', source + `
     const think = aiThink;
     aiThink = (p) => {
       thinking = p;
-      if (p === ME && !P0.out && !RIVAL_OPP) turtler();
-      think(p);
+      const lv = p === RV ? difficulty : OPP_LEVEL, d0 = S.difficulty;
+      S.difficulty = lv;
+      try {
+        if (p === ME && !P0.out && !RIVAL_OPP) turtler();
+        think(p);
+      } finally { S.difficulty = d0; }
+      S.players[p].aiT = DIFFICULTY[lv].think;
       thinking = -1;
     };
     function turtler() {
@@ -459,6 +473,7 @@ const game = new Function('sfx', source + `
     const waste = { noFoundry: 0, foundryIdle: 0, ammoDry: 0, unarmed: 0, alloyPile: 0, chipPile: 0, alloyMax: 0, chipMax: 0, minutes: 0 };
     const cap = Math.round(minutes * 60 / SIM_STEP), perMin = Math.round(60 / SIM_STEP);
     const track = [];
+    let sovMin = 0;
     const fdState = {}, every10 = Math.round(10 / SIM_STEP);
     // The steadier measures (the big bench, tools/warlord-bench-set.js): each colony's Bot Foundry every 10 s, sorted
     // as at work, waiting for Alloy, for Chips, at the bot limit, without its Worker (none, away or charging), turned
@@ -562,6 +577,7 @@ const game = new Function('sfx', source + `
       // (every 5 minutes: who holds the Trade Post, each side's runs so far and its Terminals: the trade measure)
       if (S.tick % (perMin * 5) === 0) tradeLog.push([Math.round(S.time / 60), (S.posts || []).map((q) => (q.hold ?? -1) + 1).join(''), ...[ME, RV].map((q) => (S.players[q].trade && S.players[q].trade.sold) || 0), ...[ME, RV].map((q) => S.buildings.filter((b) => !b.dead && b.owner === q && b.type === 'terminal').map((b) => (b.built ? 'T' : 't') + (b.route ? '>' : '')).join(''))]);
       if (S.tick % perMin) continue;
+      if (S.players[RV].turtle && S.time < S.players[RV].turtle.until) sovMin++;
       if (DIAG && Math.round(S.time / 60) % 10 === 0) dgSnap();
       for (const a of attacks) if (a.alive === undefined && S.time >= a.t + 180) a.alive = a.ids.filter((id) => { const u = getE(id); return u && !u.dead && u.owner === RV; }).length;
       const R = S.players[RV], goods = playerGoods(RV), fd = playerBuildings(RV).filter((b) => b.built && b.type === 'foundry'), ra = armyOf(RV);
@@ -591,7 +607,7 @@ const game = new Function('sfx', source + `
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, oppLevel: OPP_LEVEL, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null, took: lost[ME].length, missiles: fired[RV] },
@@ -603,6 +619,8 @@ const game = new Function('sfx', source + `
       trade: { log: tradeLog, runs: [ME, RV].map((q) => (S.players[q].trade && S.players[q].trade.sold) || 0), took: [ME, RV].map((q) => S.players[q].stats.posts || 0), hold: (S.posts || []).map((q) => (q.hold ?? -1) + 1) },
       // (the Tunneler's tunnels, Dec 12 2026: each colony's, when it began, how long, whether it broke through, what for)
       tunnels: (S.tunnels || []).map((T) => ({ o: T.o, n: T.p.length, op: T.op, cv: T.cv ? 1 : 0, rd: T.rd, kind: T.sup ? 'sup' : T.raid ? 'raid' : '' })), tunnelers: (S.players[RV].madeBots && S.players[RV].madeBots.tunneler) || 0,
+      // (Dec 17 2026, Sovereign: how long it saw a turtle, its Mortar Pits at the end and those aimed at the turtle's buildings, its Outposts)
+      sov: { turtleMin: sovMin, pits: playerBuildings(RV).filter((b) => b.built && b.type === 'mortar').length, aimed: playerBuildings(RV).filter((b) => b.built && b.sovAim).length, outposts: playerBuildings(RV).filter((b) => b.built && b.type === 'outpost').length },
       track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});

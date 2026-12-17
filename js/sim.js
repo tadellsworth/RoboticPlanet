@@ -1307,6 +1307,24 @@ function trainBackhaul(u, R) {
   return !!u.task;
 }
 
+/** Player p's robot limit: MAX_BOTS (MAX_BOTS_COLONY in Colony), SOVEREIGN.bots more for a Sovereign colony (P.boon). */
+function botCap(p) {
+  if (S.mode === 'colony') return MAX_BOTS_COLONY;
+  const P = S.players[p];
+  return MAX_BOTS + (P && P.boon ? SOVEREIGN.bots : 0);
+}
+/**
+ * Sovereign's army (SOVEREIGN.fight): how many times as tough and as hard-hitting player p's army robots are, now:
+ * [from] at the start, growing evenly to [to] by [by] s, then holding; 1 for everyone but a Sovereign colony (P.boon).
+ * Taken off what its army robots take (damageBot) and put on what they deal (damageBot, hitBuilding: XPBY, the shooter).
+ */
+function armyMul(p) {
+  const P = S.players[p];
+  if (!P || !P.boon) return 1;
+  const [a, z, by] = SOVEREIGN.fight;
+  return a + (z - a) * Math.min(1, Math.max(0, S.time) / by);
+}
+
 function botCount(owner) {
   let n = 0;
   for (const u of S.bots) if (!u.dead && u.owner === owner) n++;
@@ -6345,7 +6363,7 @@ function updateSeamDrill(b, dt) {
   b.sdAcc = (b.sdAcc || 0) + (SEAM.rate[s.g] / 60) * dt;
   while (b.sdAcc >= 1 && s.n > 0) {
     b.sdAcc -= 1; s.n--;
-    bump(b.stock, s.g, 1); madeGood(b.owner, s.g, 1);
+    { const n = boonYield(b.owner, s.g, 1); bump(b.stock, s.g, n); madeGood(b.owner, s.g, n); } // (Sovereign's income)
     if (P) { const k = s.g === 'ore' ? 'seamOre' : 'seamCrystal'; P.stats[k] = (P.stats[k] || 0) + 1; }
     if (s.n % Math.max(1, Math.round(s.m / 5)) === 0) for (const t of s.t) markDirty(t % S.W, (t / S.W) | 0);
     if (s.n <= 0) {
@@ -7834,6 +7852,32 @@ function expressJoins(t) {
   }
 }
 
+/**
+ * Sovereign's income (SOVEREIGN): how many times the goods player p's colony brings in, now. 1 for everyone but a
+ * computer colony at Sovereign (P.boon); for that one SOVEREIGN.from at the start, growing evenly to SOVEREIGN.to by
+ * SOVEREIGN.by seconds, then holding. Game time alone, so every device works out the same.
+ */
+function incomeMul(p) {
+  const P = S.players[p];
+  if (!P || !P.boon) return 1;
+  const B = SOVEREIGN;
+  return B.from + (B.to - B.from) * Math.min(1, Math.max(0, S.time) / B.by);
+}
+/**
+ * The goods a primary source of player p's brings in: n of g, and at Sovereign incomeMul's share more, the fractions
+ * banked per good (P.boonAcc) till they make a whole one. Called where a mine, tap, harvester, quarry, farm, grove,
+ * pump, seam drill or deep core yields; a factory's yield is not (it works faster instead: produce), so nothing is
+ * counted twice.
+ */
+function boonYield(p, g, n) {
+  const m = incomeMul(p);
+  if (m === 1 || !(n > 0)) return n;
+  const P = S.players[p], A = P.boonAcc = P.boonAcc || {};
+  const v = (A[g] || 0) + n * (m - 1), k = Math.floor(v + 1e-9);
+  A[g] = v - k;
+  return n + k;
+}
+
 /** Count goods a player produced (for statistics and mission goals). */
 function madeGood(owner, g, n) {
   const P = S.players[owner];
@@ -8090,8 +8134,8 @@ function doStaff(u, t, dt) {
       if (def.gather && t.face) {
         // Cut from the rock face: Stone, and the face is still there for next time.
         u.carry = RES[def.gather].good;
-        u.carryN = 1;
-        madeGood(u.owner, u.carry, 1);
+        u.carryN = boonYield(u.owner, u.carry, 1);
+        madeGood(u.owner, u.carry, u.carryN);
         addFx('smoke', ni + 0.5, nj + 0.5, { r: 0.35, life: 0.8 });
         t.face = false;
       } else if (def.gather && t.tide) {
@@ -8110,8 +8154,8 @@ function doStaff(u, t, dt) {
           if (ty === R_VEIN && wildOn()) b.veinT = S.time;
           markDirty(ni, nj);
           u.carry = RES[ty].good;
-          u.carryN = n;
-          madeGood(u.owner, u.carry, n);
+          u.carryN = boonYield(u.owner, u.carry, n);
+          madeGood(u.owner, u.carry, u.carryN);
         }
       } else if (def.farm) {
         if (t.act === 'harvest' && S.res[node] === R_CROP && S.grow[node] >= 1) {
@@ -8119,7 +8163,7 @@ function doStaff(u, t, dt) {
           S.amt[node] = 0;
           markDirty(ni, nj);
           u.carry = RES[R_CROP].good;
-          u.carryN = S.soil ? SOIL.yield[soilLv(node)] : 1; // (rich soil: more Fuel a crop, SOIL)
+          u.carryN = boonYield(u.owner, u.carry, S.soil ? SOIL.yield[soilLv(node)] : 1); // (rich soil: more Fuel a crop, SOIL; Sovereign's income: boonYield)
           madeGood(u.owner, u.carry, u.carryN);
         } else if (t.act === 'plant' && cropSoil(node) && !S.res[node] && !S.bAt[node] && !S.road[node] && !S.plan[node] && !padAt(ni + 0.5, nj + 0.5)) {
           S.res[node] = R_CROP;
@@ -8130,8 +8174,8 @@ function doStaff(u, t, dt) {
       } else if (def.nursery) {
         if (t.act === 'gather' && groveStage(node) === 3 && S.grvF[node] >= GROVE.fiberEvery) {
           S.grvF[node] = 0;
-          u.carry = 'fiber'; u.carryN = 1;
-          madeGood(u.owner, 'fiber', 1);
+          u.carry = 'fiber'; u.carryN = boonYield(u.owner, 'fiber', 1);
+          madeGood(u.owner, 'fiber', u.carryN);
           const P = S.players[u.owner]; P.stats.groveFiber = (P.stats.groveFiber || 0) + 1;
         } else if (t.act === 'plant') grovePlant(b, node);
       } else if (def.roadworks) {
@@ -8171,8 +8215,7 @@ function doStaff(u, t, dt) {
       if ((b.stock.stone || 0) >= def.out.stone) { b.status = 'Storage full, waiting for pickup'; t.phase = 'in'; t.wait = 1; return; }
       t.timer -= dt * mult * batFactor(u);
       if (t.timer > 0) return;
-      bump(b.stock, 'stone', 1);
-      madeGood(u.owner, 'stone', 1);
+      { const n = boonYield(u.owner, 'stone', 1); bump(b.stock, 'stone', n); madeGood(u.owner, 'stone', n); }
       t.phase = 'in';
       t.wait = 0.3;
       return;
@@ -9028,15 +9071,19 @@ function produce(b, def, dt) {
       if ((b.stock[g] || 0) + def.make[g] > def.out[g]) { b.status = 'Output full, waiting for pickup'; return; }
     }
   }
-  if (def.bots && botCount(b.owner) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) { b.status = 'Bot limit reached'; return; }
+  if (def.bots && botCount(b.owner) >= botCap(b.owner)) { b.status = 'Bot limit reached'; return; }
   noteStall(b, false);
   const city = cityBoost(b.owner, b.x + 0.5, b.y + 0.5);
   b.status = (b.boostUntil > S.time ? 'Working (powered by a Generator)' : 'Working') + (beingFed(b) ? ', fed by conveyor' : '') + (city > 1 ? `, ${Math.round((city - 1) * 100)}% faster by Arrival City` : '') + (lanceDim(b.owner) ? ', slowed: the Lance is charging' : '') + (radWork(b) < 1 ? ', slowed by radiation' : '') + (b.crack ? ', at half speed: its foundations are cracked (repair it to full)' : '');
   b.working = true;
-  b.timer += dt * (b.boostUntil > S.time ? 1 + BDEFS.generator.burner.boost : 1) * (beingFed(b) ? 1 + FEED_BOOST : 1) * (def.make && def.make.fuel ? modFuelRate() : 1) * (lanceDim(b.owner) ? 1 - LANCE.slow : 1) * city * radWork(b) * (b.crack ? SUNDER.crackWork : 1) * (S.contingency && typeof contWork === 'function' ? contWork(b) : 1); // (Foundry Surge, in Contingency: twice as fast; half as fast in a radiation zone; a third slower while its Lance charges; faster by Arrival City)
+  const sovArmy = def.bots && S.players[b.owner] && S.players[b.owner].boon && BOTS[nextBotKind(b)] && BOTS[nextBotKind(b)].army; // (Sovereign: its army made SOVEREIGN.armyBuild times as fast, for SOVEREIGN.armyCost of the parts)
+  b.timer += dt * (sovArmy ? SOVEREIGN.armyBuild : 1) * (b.boostUntil > S.time ? 1 + BDEFS.generator.burner.boost : 1) * (beingFed(b) ? 1 + FEED_BOOST : 1) * (def.make && def.make.fuel ? modFuelRate() : 1) * (lanceDim(b.owner) ? 1 - LANCE.slow : 1) * city * radWork(b) * (b.crack ? SUNDER.crackWork : 1) * (S.contingency && typeof contWork === 'function' ? contWork(b) : 1) * (def.make && Object.keys(def.inp).length ? incomeMul(b.owner) : 1); // (Sovereign's income: a factory works incomeMul times as fast, not a Bot Foundry; Foundry Surge, in Contingency: twice as fast; half as fast in a radiation zone; a third slower while its Lance charges; faster by Arrival City)
   if (b.timer < def.work) return;
   b.timer = 0;
-  for (const g in def.inp) {
+  // (Sovereign's army: a round of parts takes its inputs SOVEREIGN.armyCost of the time, banked in P.armyAcc)
+  let pay = true;
+  if (sovArmy) { const P = S.players[b.owner]; P.armyAcc = (P.armyAcc || 0) + SOVEREIGN.armyCost; if (P.armyAcc >= 1 - 1e-9) P.armyAcc -= 1; else pay = false; }
+  if (pay) for (const g in def.inp) {
     if (def.bots && b.loot?.[g]) {
       const ordinary = Math.max(0, (b.stock[g] || 0) - b.loot[g]);
       bump(b.loot, g, -Math.max(0, def.inp[g] - ordinary));
@@ -9049,7 +9096,9 @@ function produce(b, def, dt) {
     if (--S.amt[seep] <= 0) { S.amt[seep] = 0; S.res[seep] = R_NONE; markDirty(seep % S.W, (seep / S.W) | 0); }
   }
   if (def.make) {
-    for (const g in def.make) { bump(b.stock, g, def.make[g]); madeGood(b.owner, g, def.make[g]); }
+    // (a pump, with no inputs, is a primary source: Sovereign's extra as yield; a factory works faster instead, above)
+    const pri = !Object.keys(def.inp).length;
+    for (const g in def.make) { const n = pri ? boonYield(b.owner, g, def.make[g]) : def.make[g]; bump(b.stock, g, n); madeGood(b.owner, g, n); }
     const g0 = Object.keys(def.make)[0];
     addFx('float', b.x + 0.5, b.y + 0.1, { text: '+' + def.make[g0], color: GOOD[g0].color });
   }
@@ -10597,6 +10646,8 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
+  if (XPBY && !nat && XPBY.owner >= 0 && isArmy(XPBY)) dmg *= armyMul(XPBY.owner); // (Sovereign's army hits harder: armyMul)
+  if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
   const by = XPBY && XPBY !== u && !nat && foes(u.owner, XPBY.owner) ? XPBY : null; // (an army robot's shot: its experience, VET)
   if (by) vetGain(by, Math.min(dmg, Math.max(0, u.hp)) + (u.hp > 0 && u.hp - dmg <= 0 ? (isArmy(u) ? VET.kill : VET.killOther) : 0));
   u.hp -= dmg;
@@ -10610,6 +10661,7 @@ function hitBuilding(b, dmg, by, src) {
   if (b.mDown && megaHeldBy(b, by)) return; // (seizing already warns the owner; only Demolish it can still deal damage)
   if (src && isNestB(b)) nestAlarm(b, src); // (a Murmur nest shot at from out of its guards' reach: they come for the shooter)
   dmg = keepShield(b, dmg);
+  if (XPBY && XPBY.owner >= 0 && isArmy(XPBY)) dmg *= armyMul(XPBY.owner); // (Sovereign's army hits harder: armyMul)
   if (XPBY && foes(b.owner, XPBY.owner) && b.armor > 0) vetGain(XPBY, Math.min(dmg, b.armor) * VET.bld); // (VET)
   if (b.crack && BDEFS[b.type].barrier) dmg *= SUNDER.wallTakes; // (a Wall or Gate a Quake cracked, until repaired to full)
   b.armor -= dmg;
@@ -12154,6 +12206,17 @@ function rivalOf(p) {
   if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && S.upLead !== p && !S.players[S.upLead].out) return S.upLead;
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
+  // (Sovereign, in a free-for-all: every Sovereign colony goes for the leader, the foe holding the most land (a player
+  // ahead on a near tie), not for each other: looked at every 60 s, S.sovLead)
+  if (typeof aiSovereign === 'function' && aiSovereign(p)) {
+    if (!S.sovLead || S.time - S.sovLead.t >= 60 || (S.sovLead.q >= 0 && S.players[S.sovLead.q].out)) {
+      let q = -1, best = -1;
+      for (const Q of S.players) { if (Q.absent || Q.out || isWild(Q.id)) continue; const v = landShare(Q.id) + (Q.ai ? 0 : 0.02); if (v > best) { best = v; q = Q.id; } }
+      S.sovLead = { q, t: S.time };
+    }
+    const q = S.sovLead.q;
+    if (q >= 0 && q !== p && foes(q, p) && !isWild(q) && !S.players[q].out) return q;
+  }
   const P = S.players[p];
   const keep = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && S.time < (P.rivalUntil || 0);
   if (keep) return P.rival;
@@ -16118,7 +16181,7 @@ function stallWhy(b) {
   if (!def.inp) return '';
   if (def.bots) {
     if (nextBotKind(b) === 'off') return 'Idle: tap it to order bots';
-    if (botCount(b.owner) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return 'Bot limit reached';
+    if (botCount(b.owner) >= botCap(b.owner)) return 'Bot limit reached';
   }
   for (const g in def.inp) if ((b.stock[g] || 0) - (def.bots ? b.res[g] || 0 : 0) + (b.inc[g] || 0) < def.inp[g]) return 'Waiting for ' + GOOD[g].name;
   if (def.make) for (const g in def.make) if ((b.stock[g] || 0) - (b.res[g] || 0) + def.make[g] > def.out[g]) return 'Output full, waiting for pickup';
@@ -22607,7 +22670,7 @@ function updateYard(b, def, dt) {
   const name = BOTS[kind].name, need = BOTS[kind].parts || 1, have = (b.yardParts && b.yardParts[kind]) || 0;
   if (BOTS[kind].war && !warOn()) { b.yardStatus = ''; return; }
   if (!yardOpen(b, kind)) { b.yardStatus = def.pad && BOTS[kind].capital ? `${CAPITAL.line.most} Line Ships fly already: that is all a colony may have` : def.pad ? `The pad is full: it is home to ${SPACE.holds} spacecraft` : def.airfield ? `The hangar is full: room for ${AIRFIELD_HOLDS[kind] || 1} ${(AIRFIELD_HOLDS[kind] || 1) === 1 ? name : BOTS[kind].plural}` : def.port ? `Can't launch ${aOrAn(name)}: no open water at its docks` : def.magterm ? (magPartner(b) ? `The network has its ${magPodCap(b)} pods already (${MAGLEV.perLine} a line)` : 'No line yet: plan one in Paths (Maglev) from this Terminal') : def.barracks ? `The bay is full: room for ${TROOP.bay} Troop Carriers` : `Can't build ${aOrAn(name)}: lay track beside the station`; return; }
-  if (botCount(b.owner) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) { b.yardStatus = 'Bot limit reached'; return; }
+  if (botCount(b.owner) >= botCap(b.owner)) { b.yardStatus = 'Bot limit reached'; return; }
   const free = (g) => (b.stock[g] || 0) - (b.res[g] || 0), rd = BOTS[kind].round || { alloy: 1, chip: 1 }; // (a round of parts: 1 Alloy, 1 Chip; a Maglev Pod's 2 Alloy, 1 Chip; a Line Ship's 2 Alloy, 1 Chip and 1 Fuel)
   const short = Object.keys(rd).filter((g) => free(g) < rd[g]);
   if (short.length) { b.yardStatus = `Building ${aOrAn(name)} (part ${have + 1} of ${need}): waiting for ${short.length === 2 && short.join() === 'alloy,chip' ? 'Alloy and Chips' : short.map((g) => GOOD[g].name).join(' and ')}`; b.yardT = 0; return; }
@@ -29390,6 +29453,7 @@ function hashState() {
     num(g.hitT ?? -99);
     if (g.ord.k === 'raid') { const o = g.ord; int(o.rep ?? 1); str(o.tk || ''); int(o.tg || 0); int(o.n0 || 0); int(o.n || 0); int(o.hits || 0); str(o.why || ''); int(o.sx ?? -1); int(o.sy ?? -1); num(o.lookT || 0); }
   }
+  for (const P of S.players) if (P.boon || P.boonAcc) { int(-99); int(P.id); int(P.boon || 0); obj(P.boonAcc || {}); num(P.armyAcc || 0); } // (Sovereign's income: incomeMul, boonYield)
   for (const P of S.players) { int(P.id); int(P.ai ? 1 : 0); int(P.out ? 1 : 0); int(P.down ? 1 : 0); int(P.help ?? -1); int(P.ammoRich || 0); num(P.mult); obj(P.made); obj(P.used); obj(P.tech); int((P.trade && P.trade.sold) || 0); num(P.roadCrew); }
   // The market board everyone shares and who holds each Trade Post (its clock: see postSeize).
   if (S.market) { int(-91); obj(S.market.sat); obj(S.market.dem); for (const e of S.market.log) { int(e.t); int(e.p); str(e.give); int(e.n); str(e.get); int(e.pay); } }
@@ -32529,7 +32593,7 @@ function updateDeep(b, dt) {
     while (b.dcAcc[g] >= 1) {
       if ((b.stock[g] || 0) >= DEEP.cap) { b.dcAcc[g] = 1; full.push(GOOD[g].name); break; }
       b.dcAcc[g] -= 1;
-      bump(b.stock, g, 1); madeGood(b.owner, g, 1);
+      { const n = boonYield(b.owner, g, 1); bump(b.stock, g, n); madeGood(b.owner, g, n); } // (Sovereign's income)
       if (P) { const key = 'deep' + g[0].toUpperCase() + g.slice(1); P.stats[key] = (P.stats[key] || 0) + 1; }
     }
   }
@@ -33520,7 +33584,7 @@ function walkerLost(w, by) {
 function walkerBuild(w) {
   const p = w.owner, P = S.players[p];
   w.kids = w.kids.filter((id) => { const u = getE(id); return u && !u.dead; });
-  if (w.kids.filter((id) => getE(id).owner === p).length >= WALKER.kids || botCount(p) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) return;
+  if (w.kids.filter((id) => getE(id).owner === p).length >= WALKER.kids || botCount(p) >= botCap(p)) return;
   const i = Math.floor(w.x), j = Math.floor(w.y);
   if (!inMap(i, j) || !walkable(tIdx(i, j))) return;
   const u = addBot(p, 'warbot', i, j);
@@ -35650,7 +35714,7 @@ function flagYard(f, dt) {
   const kind = flagYardKind(f);
   if (!kind || (BOTS[kind].war && !warOn())) { f.yardStatus = f.yard ? (f.yard.gunship > 0 && wingCraft(f).length >= CAPITAL.flagship.wing ? `Its wing is full: ${CAPITAL.flagship.wing} Gunships` : f.yard.line > 0 ? `${CAPITAL.line.most} Line Ships fly already` : '') : ''; return; }
   const name = BOTS[kind].name, need = BOTS[kind].parts || 1, have = (f.yardParts && f.yardParts[kind]) || 0, rd = BOTS[kind].round || { alloy: 1, chip: 1 };
-  if (botCount(f.owner) >= (S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS)) { f.yardStatus = 'Bot limit reached'; return; }
+  if (botCount(f.owner) >= botCap(f.owner)) { f.yardStatus = 'Bot limit reached'; return; }
   const stores = flagStores(f.owner), free = (g) => { let n = 0; for (const b of stores) n += Math.max(0, (b.stock[g] || 0) - (b.res[g] || 0)); return n; }, short = Object.keys(rd).filter((g) => free(g) < rd[g]);
   if (!stores.length) { f.yardStatus = 'No stores to send parts up from'; return; }
   if (short.length) { f.yardStatus = `Building ${aOrAn(name)} (part ${have + 1} of ${need}): waiting for ${short.map((g) => GOOD[g].name).join(' and ')} in your stores`; f.yardT = 0; return; }

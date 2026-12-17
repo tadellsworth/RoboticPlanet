@@ -887,7 +887,7 @@ function scenDigProbe(C) {
 
 /** S.scen, made as the game is (from newGame, before the landing): the scenario's own state, then its init. */
 function scenInit(def, opts, m) {
-  const d = Math.max(0, DIFF_ORDER.indexOf(S.difficulty));
+  const d = clamp(DIFF_ORDER.indexOf(S.difficulty), 0, MISSION_DIFFS.length - 1); // (a Sovereign game: Warlord's goals, its rivals with Sovereign's income)
   S.scen = { id: def.id, d, got: {} };
   if (def.reserve) { S.scen.res = {}; for (const k in def.reserve) S.scen.res[k] = mPick(def.reserve[k], d); }
   if (def.init) def.init(S.scen, opts, m);
