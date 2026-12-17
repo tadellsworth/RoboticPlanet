@@ -7,7 +7,7 @@
 //     Truck 1, Road Train 4 = 32 goods, Freight Train 7; Cargo tech 1, 5, 8); a mixed load leaves out a kind with no box.
 //  3. Handling: loose goods take CONTAINER.loose s a good at each end, boxes CONTAINER.lift s each at a yard, boxes at an
 //     end with no yard are unpacked at the loose rate; Haulers stay instant.
-//  4. The win: a Freight Train and a Road Train shuttling between two yards turn round about 2-3 times faster at each
+//  4. The win: a Freight Train and a Road Train shuttling between two yards turn round about 5 times faster at each
 //     end than between two plain ends, and carry more a minute; one yard alone gives part of it; no yard still works.
 //  5. Lockstep: a save made while a train is loading boxes loads and plays on to the same hash; two runs of the same
 //     game hash the same; a save with no container fields (an older save) loads and plays.
@@ -163,8 +163,8 @@ for (const [mode, veh, name] of [['rail', 'freight', 'Freight Train'], ['road', 
   const s00 = shuttle(mode, veh, false, false), s10 = shuttle(mode, veh, true, false), s01 = shuttle(mode, veh, false, true), s11 = shuttle(mode, veh, true, true);
   const ratio = s00.turn / s11.turn;
   console.log(`     ${name}, 50 tiles: plain ${JSON.stringify(s00)}, yard at the pickup ${JSON.stringify(s10)}, at the drop ${JSON.stringify(s01)}, both ${JSON.stringify(s11)}; turnaround ${ratio.toFixed(2)}x`);
-  check(`4. ${name}: two yards turn it round 2-3x faster than two plain ends and carry more a minute; one yard gives part of it; none still runs`,
-    ratio >= 2 && ratio <= 3.2 && s11.gpm > s00.gpm && s10.gpm >= s00.gpm && s01.gpm >= s00.gpm && s11.gpm >= Math.max(s10.gpm, s01.gpm) && s00.gpm > 0, { s00, s10, s01, s11, ratio });
+  check(`4. ${name}: two yards turn it round 4-6x faster than two plain ends and carry more a minute; one yard gives part of it; none still runs`,
+    ratio >= 4 && ratio <= 6 && s11.gpm > s00.gpm && s10.gpm >= s00.gpm && s01.gpm >= s00.gpm && s11.gpm >= Math.max(s10.gpm, s01.gpm) && s00.gpm > 0, { s00, s10, s01, s11, ratio });
 }
 
 // ---- 5. Lockstep: a save mid-load, a twin run, an older save.

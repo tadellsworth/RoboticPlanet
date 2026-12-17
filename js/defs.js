@@ -499,13 +499,14 @@ const STATION_PIPE = 2;
  * about 14% less on a 50-tile line, Road Trains 10%, trucks 6%); Haulers and Tankers stay instant. A **yard** is an
  * upgrade on a Depot, a Rail Station or a Command Base (`on`): bought on its panel for `cost`, paid from storage at once,
  * ready `build` seconds later, one to a building. Its gantry crane (on the building's own footprint) lifts a box of `box`
- * goods of one kind in `lift` seconds (a yarded end turns a vehicle round about 2.7 times faster than loose). A load picked up at a yard is packed in boxes: each good in whole boxes of `box`,
+ * goods of one kind in `lift` seconds (a yarded end turns a vehicle round about 5.3 times faster than loose; `lift` was 0.18
+ * until Dec 17 2026, halved by the owner to make yards worth building). A load picked up at a yard is packed in boxes: each good in whole boxes of `box`,
  * the last of a good in a part box (it takes a slot and a lift like a full one); a vehicle carries `box slots` =
  * its load / `box`, rounded (Freight Truck 1, Road Train 4, Freight Train 7; with the Cargo tech 1, 5 and 8). Boxes are
  * craned off at a yard; at an end without one they're unpacked by hand, at the loose rate. Without yards everything
  * moves loose, as before, just with the handling time.
  */
-const CONTAINER = { box: 8, loose: 0.06, lift: 0.18, cost: { cement: 4, alloy: 3 }, build: 20,
+const CONTAINER = { box: 8, loose: 0.06, lift: 0.09, cost: { cement: 4, alloy: 3 }, build: 20,
   veh: ['truck', 'roadtrain', 'freight'], on: ['depot', 'station', 'lander'] };
 const STORE_BESIDE = 4; // a truck that delivered to a building takes home what waits in storage this close to it
 /*
