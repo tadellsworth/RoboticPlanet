@@ -9666,7 +9666,7 @@ function bunkerFire(b, def, dt) {
     const u = getE(id);
     if (!u || u.dead || target.dead || !isArmy(u) || !useAmmo(u)) continue; // (a Command Base shelters its civilians too)
     const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1;
-    vetFiring(u, () => damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true));
+    vetFiring(null, () => damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true)); // (gun slots: no experience, VET)
     // One gun each side of the slit (the muzzles in the Bunker's art: 219 and 293, 373.5 px of its 512 canvas at scale 1.2).
     shotFx(cx + (fired ? 0.087 : -0.087), cy + 0.137, target.x, target.y, { color: PLAYER_COLORS[b.owner] });
     fired++;
@@ -10596,8 +10596,12 @@ function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].a
 /** The army robot whose shot is landing right now (set round its fire, see vetFiring), for its experience; else null. */
 let XPBY = null;
 
-/** Run fn() with army robot u as the one firing: the damage it deals counts to its experience. */
-function vetFiring(u, fn) { const was = XPBY; XPBY = u && isArmy(u) ? u : null; try { return fn(); } finally { XPBY = was; } }
+/**
+ * Run fn() with army robot u as the one firing: the damage it deals counts to its experience. Only a robot in the open
+ * earns it: fire from inside a building or vehicle (a Bunker's, Keep's or Command Base's gun slots, a Troop Car's
+ * windows: u.inside set, or u null) earns nothing (the owner's call, so turtles don't rank up safely behind walls).
+ */
+function vetFiring(u, fn) { const was = XPBY; XPBY = u && isArmy(u) && !u.inside ? u : null; try { return fn(); } finally { XPBY = was; } }
 
 /** Robot u's rank: 0 none, 1 Veteran, 2 Elite, 3 Ace. */
 function vetRank(u) { return (u && u.vet) || 0; }
@@ -25205,7 +25209,7 @@ function assaultGuns(T, dt) {
     v.cd = 0.9; v.fought = 1;
     const power = (v.bat ?? 100) < BATTERY.critical ? 0.5 : 1, side = (n % 2 ? -1 : 1) * (0.12 + 0.06 * (n >> 1)), a = datan2(foe.y - cy, foe.x - cx);
     const wx = cx + dcos(a + 1.57) * side * 0.6, wy = cy + dsin(a + 1.57) * side * 0.6 - 0.18;
-    vetFiring(v, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true));
+    vetFiring(null, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true)); // (the Troop Car's windows: no experience, VET)
     shotFx(wx, wy, foe.x, foe.y, { color });
     addFx('muzzle', wx + dcos(a) * 0.12, wy + dsin(a) * 0.12, { a, color: '#ffe6a0', life: 0.1 });
     if (isMe(T.owner) || isMe(foe.owner)) sfx('hit');
