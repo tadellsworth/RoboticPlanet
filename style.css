@@ -2166,6 +2166,9 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .lf-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .lf-maps span { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lf-maps b { color: var(--text); font-weight: 650; }
+.lf-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lf-reset-ask { flex: 1 1 260px; font-size: 13px; color: var(--muted); }
+.lf-reset-ask b { color: var(--text); }
 .rc-fast { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rc-fast th, .rc-fast td { padding: 5px 4px; border-top: 1px solid var(--line); text-align: right; }
 .rc-fast th:first-child { text-align: left; font-weight: 650; }

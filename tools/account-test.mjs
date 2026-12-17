@@ -389,6 +389,37 @@ test('lifetime stats: what a device played signed out joins the account once; tw
   for (const d of [a, b]) { const T = sum(d); assert.equal(T.played, 5); assert.equal(T.won, 4); assert.equal(T.bots, 52); }
 });
 
+test('lifetime stats: a reset reaches every device, and a device still holding the old counts can\'t bring them back', async () => {
+  objs.clear();
+  const a = device('RA'), b = device('RB');
+  const rec = (seq, w, bots, ep = 0) => ({ seq, at: now, ep, ms: 600e3, pm: { 'vs:hard': 600e3 }, g: { 'vs:hard': { w, l: 0, d: 0, q: 0 } }, bots, blds: 1, hq: 0, maps: { Standard: w }, long: null, fast: null });
+  a.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { deva: rec(3, 2, 20) } }));
+  b.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { devb: rec(2, 1, 10) } }));
+  await a.signIn('4404', 'Di');
+  await b.signIn('4404', 'Di');
+  await a.sync();
+  const sum = (d) => d.run(`statsSum(JSON.parse(localStorage.getItem('terrafall.stats')))`);
+  assert.equal(sum(a).played, 3); assert.equal(sum(b).played, 3);
+  const idle = async (d) => { for (let i = 0; i < 200 && d.run('ACCT.busy'); i++) await new Promise((r) => setTimeout(r, 5)); };
+  now += 60e3;
+  a.run('statsReset()');
+  await idle(a);
+  await a.sync();
+  assert.equal(sum(a).played, 0, 'reset here');
+  // B hadn't heard: it plays on under the old counts (its rec further on) and syncs: the reset still wins.
+  now += 60e3;
+  b.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { ...JSON.parse(b.ls.getItem('terrafall.stats')).dev, devb: rec(7, 5, 50) } }));
+  for (let i = 0; i < 3; i++) { await b.sync(); await a.sync(); }
+  assert.equal(sum(b).played, 0, 'the reset reached B'); assert.equal(sum(a).played, 0, 'B\'s old counts did not come back to A');
+  // Played after the reset (under its epoch) counts, on both.
+  const ep = b.run(`statsEpoch(JSON.parse(localStorage.getItem('terrafall.stats')))`);
+  assert.ok(ep > 0);
+  now += 60e3;
+  b.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, reset: ep, dev: { ...JSON.parse(b.ls.getItem('terrafall.stats')).dev, devb: rec(9, 1, 4, ep) } }));
+  for (let i = 0; i < 2; i++) { await b.sync(); await a.sync(); }
+  assert.equal(sum(a).played, 1); assert.equal(sum(b).played, 1); assert.equal(sum(a).bots, 4);
+});
+
 let failed = 0;
 for (const [n, fn] of tests) {
   try { await fn(); console.log('ok   ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + (e && e.stack || e)); }

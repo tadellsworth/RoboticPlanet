@@ -103,4 +103,55 @@ const rb = run(`((s) => { const r = statsBlank(); statsResult(r, s, 'w', { mode:
 const both = run(`statsSum({ v: 1, dev: { a: ${JSON.stringify(ra.r)}, b: ${JSON.stringify(rb)} } })`);
 assert.equal(both.played, 1); assert.equal(both.won, 1); assert.equal(both.left, 0); assert.equal(both.maps.Standard, 1);
 
-console.log('stats-test: counting and merging OK');
+// 6. Reset (signed in): everything goes, and stays gone: merging an old copy from another device (or the account) in
+// either order brings nothing back; a device's rec from after the reset is kept.
+store['terrafall.stats'] = JSON.stringify(m1);
+run('STATS.rec = null; STATS.id = ""; STATS.S = null');
+ctx.acctMe = () => ({ name: 'Cy' }); ctx.acctSync = async () => {};
+now += 1000;
+const before = run('statsRec().seq');
+const r1 = run('statsReset()');
+assert.equal(totals().played, 0); assert.equal(totals().ms, 0); assert.equal(r1.reset, now);
+assert.ok(run('statsRec().seq') > before, 'the device goes on counting up');
+const back = run(`statsSum(statsMerge(localStorage.getItem(STATS_KEY) && JSON.parse(localStorage.getItem(STATS_KEY)), ${JSON.stringify(m1)}))`);
+assert.equal(back.played, 0, 'an old copy merged in brings nothing back');
+assert.equal(run(`statsSum(statsMerge(${JSON.stringify(later)}, JSON.parse(localStorage.getItem(STATS_KEY))))`).played, 0, 'nor merged the other way');
+const fresh = { v: 1, reset: r1.reset, dev: { phone: { ...JSON.parse(JSON.stringify(other.dev.phone)), seq: 9, ep: r1.reset } } };
+assert.equal(run(`statsSum(statsMerge(${JSON.stringify(m1)}, statsMerge(JSON.parse(localStorage.getItem(STATS_KEY)), ${JSON.stringify(fresh)})))`).played, 3, 'played after the reset: kept');
+// A reset coming in from another device (a later epoch, as a sync writes it): this device starts again too.
+const inMem = run('statsRec()'); inMem.bots = 99; run('STATS.dirty = true');
+store['terrafall.stats'] = JSON.stringify({ v: 1, reset: r1.reset + 5, dev: {} });
+run('statsFlush(true)');
+assert.equal(totals().bots, 0, 'a reset synced in wipes what this device had in memory');
+assert.equal(run('statsRec().ep'), r1.reset + 5);
+
+// 7. After a reset new games count from zero; a game begun before it (left, then continued) counts nothing.
+ctx.S = game({ seed: 21 }); play(120, (i) => { if (i === 5) ctx.S.players[0].stats.bots += 2; });
+const oldSave = JSON.parse(JSON.stringify(ctx.S));
+run('statsLeave()');
+now += 1000; run('statsReset()');
+ctx.S = oldSave; play(60); ctx.S.winner = 0; run('statsGameOver()'); run('statsLeave()');
+T = totals();
+assert.equal(T.played, 0, 'a game begun before the reset counts nothing'); assert.equal(T.ms, 0); assert.equal(T.bots, 0);
+now += 1000;
+ctx.S = game({ seed: 22 }); play(100, (i) => { if (i === 3) ctx.S.players[0].stats.bots += 1; }); ctx.S.winner = 0; run('statsGameOver()'); run('statsLeave()');
+T = totals();
+assert.equal(T.played, 1); assert.equal(T.won, 1); assert.equal(T.bots, 1); assert.ok(Math.abs(T.ms / 1000 - 100) <= 1);
+
+// 8. Reset signed out: this device's stats (and the other devices' copies kept here) go, under a new device id; the
+// epoch stays, so signing in again doesn't wipe the account (its recs merge back in, this device's old one too).
+ctx.acctMe = () => null;
+const ep = run('statsEpoch(JSON.parse(localStorage.getItem(STATS_KEY)))');
+const acct = { v: 1, reset: ep, dev: { ...JSON.parse(store['terrafall.stats']).dev, phone: { ...fresh.dev.phone, ep } } };
+store['terrafall.stats'] = JSON.stringify(acct);
+const idBefore = run('statsDevice()');
+now += 1000;
+const r2 = run('statsReset()');
+assert.equal(totals().played, 0, 'signed out: zero here');
+assert.notEqual(run('statsDevice()'), idBefore, 'counted under a new id');
+assert.equal(r2.reset, acct.reset, 'the epoch stays: the account is not reset');
+assert.equal(run(`statsSum(statsMerge(JSON.parse(localStorage.getItem(STATS_KEY)), ${JSON.stringify(acct)}))`).played, 4, 'signing in: the account keeps its stats');
+ctx.S = game({ seed: 23 }); play(90); ctx.S.winner = 0; run('statsGameOver()'); run('statsLeave()');
+assert.equal(totals().played, 1, 'signed out, new games count from zero');
+
+console.log('stats-test: counting, merging and resetting OK');
