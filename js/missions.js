@@ -2538,7 +2538,7 @@ const MISSIONS = [
       'An Outpost\'s <b>Supply orders</b> stock it with Ammo before the fight.',
       '<b>Select garrison</b> (<kbd>S</kbd>) on a garrison\'s panel selects every warbot stationed there, inside and out: then give them orders. <kbd>Shift</kbd>+right-click strings orders together; <kbd>Shift</kbd>+<kbd>H</kbd> (<b>Hold</b>) keeps them where they stand.',
       '<b>Army</b> → <b>Hold ground</b> plants a flag: by their roads warbots tear them up, beside a building they storm it.',
-      'Warbots that fight earn <b>experience</b> and rank up: <b>Veteran</b>, <b>Elite</b>, <b>Ace</b> (gold chevrons by the health bar). Each rank is tougher and quicker to fire, so bring hurt veterans home for repairs.',
+      'Warbots that fight in the open earn <b>experience</b> (gun slots earn none) and rank up: <b>Veteran</b>, <b>Elite</b>, <b>Ace</b> (gold chevrons by the health bar). Each rank is tougher and quicker to fire, so bring hurt veterans home for repairs.',
       'Their base can only be captured once your other goals are met.',
     ],
     mode: 'versus', seed: 7707, size: 1, rough: 2, rich: 3, biome: 'jungle', shape: 0, style: 'balanced',

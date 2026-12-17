@@ -3809,8 +3809,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Veterans** (`VET` in defs.js; `vetGain`, `vetUp`, `vetMend`, `vetFiring` in sim.js): an army robot earns experience
   (`u.xp`) for the damage it deals enemy robots and the Murmur (a shot lands inside `vetFiring`, which sets `XPBY`, and
   `damageBot` credits it), `VET.kill` (6) more for finishing an army robot (`VET.killOther`, 2, anything else) and
-  `VET.bld` (0.15) of the damage it deals enemy buildings (`hitBuilding`). Its own fire in the field (`warbotAct`), from
-  a Bunker's, Keep's or Command Base's gun slots, and from a Troop Car's windows (`assaultGuns`) count. At `VET.at`
+  `VET.bld` (0.15) of the damage it deals enemy buildings (`hitBuilding`). Only its own fire in the open (`warbotAct`)
+  counts: shots from inside a building or vehicle (a Bunker's, Keep's or Command Base's gun slots, `bunkerFire`; a
+  Troop Car's windows, `assaultGuns`) run in `vetFiring(null, …)` and earn nothing, and `vetFiring` also gives none to
+  a robot with `u.inside` set (the owner's call, Dec 17 2026: defenders shouldn't rank up safely behind walls). At `VET.at`
   (24, 60, 120) it makes Veteran, Elite, Ace (`u.vet` 1 to 3): `VET.hp` (10%, 20%, 30%) of its kind's base health,
   whole points, added to `u.maxHp` and `u.hp` as it ranks up; `u.cd` runs down `VET.reload` (1.05, 1.1, 1.15) times as
   fast; an Ace mends `VET.mend` (0.15) health a second after `VET.quiet` (8) s without a hit. A rank-up rings the robot in

@@ -1660,8 +1660,10 @@ or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this lis
   - *Also:* a Diplomacy setting (on in free-for-all), a bench for free-for-all endings, How to play, README, guide, a
     mission step. Open calls for the owner: rivals demanding tribute; Yield and the shared draw; Uplinks cheaper.
 - **Veteran warbots** (in, Dec 17 2026: Veteran, Elite, Ace, see README *Veterans*): a warbot that survives fights earns a
-  pip, so pulling a hurt one back for repairs matters. Open: a rank kept through recycling, named Aces, a rival that
-  leads with its Aces.
+  pip, so pulling a hurt one back for repairs matters. Gun slots earn nothing (owner, Dec 17 2026): an early bench had
+  turtles' defenders ranking up safely behind Bunker, Keep and Command Base slits (and Troop Car windows), which made a
+  turtle stronger still; now only robots fighting in the open earn ranks. Open: a rank kept through recycling, named
+  Aces, a rival that leads with its Aces.
 - **Map editor:** paint terrain and cliffs, place deposits and starts, and share the planet as a short code (maps
   already come from a seed plus settings; a saved edit layer on top).
 - **Accessibility:** a colour-blind palette for player colours, territory and goods; captions for alert sounds.

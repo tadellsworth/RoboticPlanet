@@ -5,6 +5,8 @@
 //  3. Rank and experience stay through a garrison (in and out), a repair to full and a save; the save's hash matches.
 //  4. An old save (no xp, no vet) loads with everyone at no rank; a save with a bad rank is refused.
 //  5. Two copies of the same fight end with the same hash (lockstep).
+//  6. Gun slots earn nothing (the owner's call): warbots firing from a Bunker's slits or a Troop Car's windows deal their
+//     damage but earn no experience; the same warbots fighting in the open (1) do.
 // Run: node tools/veteran-test.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -120,6 +122,34 @@ const A = mk(), fa = fight(A);
 {
   const fb = fight(mk());
   check('the same fight ends the same way twice', fb.hash === fa.hash && JSON.stringify(fb.xp) === JSON.stringify(fa.xp), [fa.hash, fb.hash]);
+}
+
+// ---- 6. Gun slots earn nothing: a Bunker's garrison and a Troop Car's riders hit the enemy but gain no experience.
+{
+  const c = mk();
+  const r = run(c, `${FIGHT}
+    // colony 0's four warbots into a Bunker a tile off the enemy (built where they stood), the enemy stands still
+    const bk = addBuilding(0, 'bunker', mx - 2, my, true);
+    for (const id of F.mine) { const u = getE(id); u.task = null; enterBuilding(u, bk); }
+    for (const id of F.theirs) { const u = getE(id); u.task = { type: 'stand', x: Math.floor(u.x), y: Math.floor(u.y) }; }
+    const hp0 = F.theirs.reduce((n, id) => n + getE(id).hp, 0);
+    for (let k = 0; k < 60 * 2; k++) simStep(SIM_STEP);
+    const hp1 = F.theirs.reduce((n, id) => { const u = S.byId.get(id); return n + (u && !u.dead ? u.hp : 0); }, 0);
+    const inside = F.mine.filter((id) => { const u = S.byId.get(id); return u && u.inside === bk.id; }).length;
+    const xpIn = F.mine.map((id) => (S.byId.get(id) || {}).xp || 0);
+    // a Troop Car: three warbots aboard a (stand-in) train within a Keep slot's reach of the enemy, its windows fire (assaultGuns)
+    for (const id of F.mine) { const u = S.byId.get(id); if (u) u.dead = true; }
+    const riders = [0, 1, 2].map((k) => { const u = addBot(0, 'warbot', mx - 3, my + k); u.ammo = 99; return u; });
+    const T = { id: 999999, owner: 0, x: mx - 1.5, y: my + 0.5, inside: bk.id, aboard: riders.map((u) => u.id) };
+    for (const u of riders) u.inside = bk.id;
+    const hp2 = F.theirs.reduce((n, id) => { const u = S.byId.get(id); return n + (u && !u.dead ? u.hp : 0); }, 0);
+    for (let k = 0; k < 20; k++) { S.tick++; assaultGuns(T, 1); }
+    const hp3 = F.theirs.reduce((n, id) => { const u = S.byId.get(id); return n + (u && !u.dead ? u.hp : 0); }, 0);
+    return { hp: [hp0, hp1, hp2, hp3], inside, xpIn, xpCar: riders.map((u) => u.xp || 0) };`);
+  check('the Bunker garrison fired (the enemy lost health)', r.inside >= 3 && r.hp[1] < r.hp[0], r);
+  check('gun-slot fire from a Bunker earns no experience', r.xpIn.every((x) => x === 0), r);
+  check('the Troop Car riders fired (the enemy lost health)', r.hp[3] < r.hp[2], r);
+  check('fire from a Troop Car window earns no experience', r.xpCar.every((x) => x === 0), r);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll veteran checks passed.');
