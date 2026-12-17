@@ -328,51 +328,6 @@ function paintScarHeal(ctx, i, j, x, y, t, h) {
 
 /* ------------------------------------------------------------------ drawn */
 
-/** A small flame (cached): a teardrop of fire, white-hot at its foot, for the ground fires. */
-function wfxFlame() {
-  if (R.wfxFlame) return R.wfxFlame;
-  const w = 32, h = 64, c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, h, 0, 0);
-  gr.addColorStop(0, 'rgba(255,246,205,0.95)'); gr.addColorStop(0.3, 'rgba(255,176,64,0.85)'); gr.addColorStop(0.7, 'rgba(240,80,20,0.45)'); gr.addColorStop(1, 'rgba(200,40,10,0)');
-  g.fillStyle = gr;
-  g.beginPath(); g.moveTo(w * 0.1, h); g.quadraticCurveTo(w * 0.05, h * 0.45, w * 0.5, 0); g.quadraticCurveTo(w * 0.95, h * 0.45, w * 0.9, h); g.closePath(); g.fill();
-  return (R.wfxFlame = c);
-}
-
-/**
- * A tongue of burning oil's flame (cached): a soft teardrop, white-hot low down, orange, then a smoky red at its tip,
- * feathered all round, its foot too (the plain flame's hard bright foot made the jet's tongues read as stacked blocks
- * close up), with a few licks cut into its edges.
- */
-function wfxTongue() {
-  if (R.wfxTongue) return R.wfxTongue;
-  const w = 48, h = 96, c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, h, 0, 0);
-  gr.addColorStop(0, 'rgba(255,248,215,0.9)'); gr.addColorStop(0.28, 'rgba(255,190,84,0.8)'); gr.addColorStop(0.62, 'rgba(240,96,26,0.5)'); gr.addColorStop(1, 'rgba(190,40,12,0)');
-  g.fillStyle = gr;
-  g.beginPath(); g.moveTo(w * 0.5, h * 0.98);
-  g.bezierCurveTo(w * 0.02, h * 0.95, w * 0.04, h * 0.6, w * 0.3, h * 0.38); g.quadraticCurveTo(w * 0.36, h * 0.2, w * 0.5, 0);
-  g.quadraticCurveTo(w * 0.62, h * 0.24, w * 0.72, h * 0.36); g.bezierCurveTo(w * 0.98, h * 0.62, w * 0.96, h * 0.95, w * 0.5, h * 0.98);
-  g.closePath(); g.fill();
-  // licks: two thin flames splitting off the sides
-  for (const [x0, x1, y1] of [[0.32, 0.18, 0.12], [0.66, 0.84, 0.2]]) {
-    g.beginPath(); g.moveTo(w * (x0 - 0.08), h * 0.55); g.quadraticCurveTo(w * x1, h * 0.4, w * x1, h * y1); g.quadraticCurveTo(w * (x1 + x0) / 2 + w * 0.04, h * 0.42, w * (x0 + 0.08), h * 0.55); g.fill();
-  }
-  // the foot and the edges feathered: an alpha mask, fading out over the lowest fifth and toward the sides
-  g.globalCompositeOperation = 'destination-in';
-  const fm = g.createLinearGradient(0, h, 0, 0);
-  fm.addColorStop(0, 'rgba(0,0,0,0)'); fm.addColorStop(0.2, 'rgba(0,0,0,1)'); fm.addColorStop(1, 'rgba(0,0,0,1)');
-  g.fillStyle = fm; g.fillRect(0, 0, w, h);
-  const sm = g.createLinearGradient(0, 0, w, 0);
-  sm.addColorStop(0, 'rgba(0,0,0,0)'); sm.addColorStop(0.2, 'rgba(0,0,0,1)'); sm.addColorStop(0.8, 'rgba(0,0,0,1)'); sm.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = sm; g.fillRect(0, 0, w, h);
-  return (R.wfxTongue = c);
-}
-
 /** How much to thin smoke and ash zoomed in (1 far out, less close up), so they never hide the robots. */
 function wfxThin(z) { return clamp(1.3 - z / 48, 0.38, 1); }
 
@@ -439,7 +394,7 @@ function drawWfxRings(ctx, W, ox, oy, z, inView) {
 
 /** The ground fires: flames licking up out of the grass, swelling and dying as each burns out, a curl of smoke off each. */
 function drawWfxFires(ctx, W, ox, oy, z, inView) {
-  const img = wfxFlame(), now = S.time, puff = fxPuff(true), wind = wfxWind();
+  const now = S.time, puff = fxPuff(true), wind = wfxWind();
   let keep = 0;
   for (const e of W.fires) {
     const age = now - e.t0;
@@ -453,17 +408,9 @@ function drawWfxFires(ctx, W, ox, oy, z, inView) {
       ctx.globalAlpha = 0.32 * k * Math.sin(ph * Math.PI) * (1 - 0.4 * fxNight());
       ctx.drawImage(puff, x + wind.x * ph * z * 1.6 - s / 2, y - r - ph * z * 1.4 - s / 2, s, s);
     }
-    // the flames
-    ctx.globalCompositeOperation = 'lighter';
-    const tongues = e.tree ? 4 : 3;
-    for (let n = 0; n < tongues; n++) {
-      const fl = 0.7 + 0.3 * Math.sin(now * (8 + n * 2.7) + e.sd + n * 2.1), h = r * (e.tree ? 2.6 : 1.7) * k * fl * (0.75 + 0.25 * hash2(e.sd, n, 1));
-      if (h < 1.5) continue;
-      const w = h * 0.45, fx = x + (hash2(e.sd, n, 2) - 0.5) * r * 1.6 + wind.x * h * 0.15;
-      ctx.globalAlpha = 0.85 * k;
-      ctx.drawImage(img, fx - w / 2, y - h + r * 0.2, w, h);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    // the flames: soft tongues (fxFlames, the burning oil's), a tree's taller
+    const h = r * (e.tree ? 2.7 : 1.8) * k;
+    fxFlames(ctx, x, y + r * 0.2, r * 1.6, h, e.tree ? 4 : 3, 0.9 * k, e.sd, wind.x * h * 0.15);
   }
   W.fires.length = keep;
   ctx.globalAlpha = 1;
@@ -781,7 +728,7 @@ function drawWfxOilLight(ctx, W, ox, oy, z, inView) {
  * lower, wider wall of flame.
  */
 function drawWfxOil(ctx, W, ox, oy, z, inView) {
-  const img = wfxTongue(), wind = wfxWind(), lean = clamp(wind.x / 0.3, -2, 2), t = S.time, less = wfxLess();
+  const img = fxTongue(), wind = wfxWind(), lean = clamp(wind.x / 0.3, -2, 2), t = S.time, less = wfxLess();
   for (const e of W.oil) {
     const k = wfxOilLevel(e), O = WARFX.oil[e.kind];
     if (k <= 0.01 || !inView(e.x, e.y, O.jet + 2)) continue;

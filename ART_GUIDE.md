@@ -1406,10 +1406,10 @@ healing.
 | What | Look |
 |---|---|
 | Smoke column (a building burned down, a burning wreck, a big blast) | Lumpy billows (`wfxSmoke`: sooty brown-black low down, pale grey up high, shaded at night) rising up to 9 tiles, spreading and leaning further downwind the higher they get; faint at the foot (the robots under it show), thinner zoomed in, lit orange from under while its fire burns. Columns within 1.8 tiles join. Lasts about 3½ minutes (a robot's wreck about 2), thinning over the last part |
-| Ground fire | Teardrop flames (`wfxFlame`) licking up from scorched grass round a wreck, a thin curl of smoke off each; a tree on it burns higher and longer. At dusk and night each throws the light pool, flickering, on the ground and buildings round it |
+| Ground fire | Soft tongues of flame (`fxFlames`, the burning oil's `fxTongue`) licking up from scorched grass round a wreck, a thin curl of smoke off each; a tree on it burns higher and longer. At dusk and night each throws the light pool, flickering, on the ground and buildings round it |
 | Ash and embers | Grey flakes drifting downwind and settling, orange embers floating up and winking out (glowing at night), over the 6-tile cells where things burned and blew up |
 | Shockwave | An ellipse racing out along the ground to 3.2 × the blast's reach: a dusty band behind a bright warm edge, and a fainter dusty ripple; a flash over the area and briefly the screen (brighter at night; a nuclear blast keeps its own). Reduced motion: no flash, a fainter, slower ring |
-| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`wfxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
+| Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`fxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
 | Healing ground | Baked into the ground with the scars (`paintScarHeal`): the scorch and ash drawn fainter step by step (glass less), grass tufts in the biome's colours, then small flowers (white, yellow, pink, violet by biome: `WFX_BLOOM`), thickest on crater rims. Craters, stumps and scrap stay as they are |
 
 The collapse uses each building's own art (sunk, tilted and clipped at ground level); what it leaves standing is its
@@ -2222,8 +2222,14 @@ as the building sinks (the collapse), over the soot blot; it fades out over the 
 3 seconds when something is built on the spot. The flame and its smoke rise from the ruin's fire mark (`WARFX.oil[...].at`,
 printed by the install script: the wellhead, the burst tank). The embers (round the mouth and through the wreck), the
 soot, the smoke column and the light pools stay drawn in code. The flame stays drawn in code too, and was improved
-instead of replaced: its tongues (`wfxTongue`) are soft teardrops feathered all round, with licks at their sides,
-where the plain flame sprite's hard, bright foot made them read as stacked blocks close up. A baked `fx-oilfire` loop was
+instead of replaced: its tongues (`fxTongue`, in `js/fx.js`) are soft teardrops feathered all round, with licks at their sides,
+where the plain flame sprite's hard, bright foot made them read as stacked blocks close up. Every other fire now uses
+the same tongue (Dec 2026): a wreck's or a burning building's fire, napalm, a Torch catching the grass and the fuel
+blast's burning ground (`drawFireFx`), the grass and trees burning (`drawWfxFires`), a falling aircraft's fire
+(`crashFlames`, the tongue turned to stream back off it) and a fallen wreck's small flames after dark
+(`ambWreckNight`): `fxFlames` draws a few flickering, swaying tongues with their feathered feet sunk under the fire and
+a soft white-hot heart (a glow) where the old hard foot was. Their light at night is unchanged. A Torch's spray keeps
+its own cone (a jet from a nozzle, not a fire with a foot). A baked `fx-oilfire` loop was
 not made: the jet leans with the live wind and sways and surges with it, grows and gutters as the well burns down, and
 is drawn at three heights and widths; a looping sheet would lose all that, or need shearing that breaks it up.
 

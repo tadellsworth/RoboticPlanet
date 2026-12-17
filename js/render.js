@@ -703,7 +703,7 @@ function gpuReset() {
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
   zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
-    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxFlame', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies');
+    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies');
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
@@ -13969,15 +13969,8 @@ function crashFlames(ctx, d, spots, st) {
     for (let i = 0; i < 6; i++) {
       const h1 = hash2(d.id, j * 6 + i, 81), h2 = hash2(d.id, j * 6 + i, 83), lick = 0.7 + 0.3 * Math.sin(t * (9 + i * 2.7) + h2 * 9);
       const len = r * (0.9 + 1.2 * h1) * lick, w = r * (0.4 + 0.35 * h2);
-      const an = back + (h2 - 0.5) * 1.5 + 0.25 * Math.sin(t * 6 + i * 1.3), ex = px + Math.cos(an) * len, ey = py + Math.sin(an) * len;
-      const nx = -Math.sin(an) * w, ny = Math.cos(an) * w, bend = Math.sin(t * 7 + i) * 0.4;
-      const gr = ctx.createLinearGradient(px, py, ex, ey);
-      gr.addColorStop(0, `rgba(255,200,100,${0.55 * heat})`); gr.addColorStop(0.45, `rgba(255,100,25,${0.5 * heat})`); gr.addColorStop(1, 'rgba(190,40,10,0)');
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.moveTo(px + nx, py + ny);
-      ctx.quadraticCurveTo(px + (ex - px) * 0.5 + nx * (1.1 + bend), py + (ey - py) * 0.5 + ny * (1.1 + bend), ex, ey);
-      ctx.quadraticCurveTo(px + (ex - px) * 0.5 - nx * (1.1 - bend), py + (ey - py) * 0.5 - ny * (1.1 - bend), px - nx, py - ny);
-      ctx.closePath(); ctx.fill();
+      const an = back + (h2 - 0.5) * 1.5 + 0.25 * Math.sin(t * 6 + i * 1.3);
+      fxTongueAt(ctx, px - Math.cos(an) * r * 0.25, py - Math.sin(an) * r * 0.25, an, len * 1.4, w * 1.6, 0.75 * heat); // (soft tongues, the burning oil's look)
     }
     fxGlow(ctx, px, py, r * 0.7 * flick, '#ffd890', 0.45 * heat);
   }
