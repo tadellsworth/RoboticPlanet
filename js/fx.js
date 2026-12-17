@@ -223,6 +223,75 @@ function fxSparks(ctx, x, y, r, z, k, sd, ns) {
 }
 
 /**
+ * A tongue of flame (cached): a soft teardrop, white-hot low down, orange, then a smoky red at its tip, feathered all
+ * round, its foot too, with a few licks cut into its edges. Made for the burning oil wells (js/warfx.js); every fire
+ * is drawn with it (wrecks, napalm, the grass, aircraft falling and fallen), so none has a hard, flat foot.
+ * Drawn upright, its foot at the bottom: the lowest fifth is the feathered foot, so sink it under where the fire sits.
+ */
+function fxTongue() {
+  if (R.wfxTongue) return R.wfxTongue;
+  const w = 48, h = 96, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, h, 0, 0);
+  gr.addColorStop(0, 'rgba(255,248,215,0.9)'); gr.addColorStop(0.28, 'rgba(255,190,84,0.8)'); gr.addColorStop(0.62, 'rgba(240,96,26,0.5)'); gr.addColorStop(1, 'rgba(190,40,12,0)');
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(w * 0.5, h * 0.98);
+  g.bezierCurveTo(w * 0.02, h * 0.95, w * 0.04, h * 0.6, w * 0.3, h * 0.38); g.quadraticCurveTo(w * 0.36, h * 0.2, w * 0.5, 0);
+  g.quadraticCurveTo(w * 0.62, h * 0.24, w * 0.72, h * 0.36); g.bezierCurveTo(w * 0.98, h * 0.62, w * 0.96, h * 0.95, w * 0.5, h * 0.98);
+  g.closePath(); g.fill();
+  // licks: two thin flames splitting off the sides
+  for (const [x0, x1, y1] of [[0.32, 0.18, 0.12], [0.66, 0.84, 0.2]]) {
+    g.beginPath(); g.moveTo(w * (x0 - 0.08), h * 0.55); g.quadraticCurveTo(w * x1, h * 0.4, w * x1, h * y1); g.quadraticCurveTo(w * (x1 + x0) / 2 + w * 0.04, h * 0.42, w * (x0 + 0.08), h * 0.55); g.fill();
+  }
+  // the foot and the edges feathered: an alpha mask, fading out over the lowest fifth and toward the sides
+  g.globalCompositeOperation = 'destination-in';
+  const fm = g.createLinearGradient(0, h, 0, 0);
+  fm.addColorStop(0, 'rgba(0,0,0,0)'); fm.addColorStop(0.2, 'rgba(0,0,0,1)'); fm.addColorStop(1, 'rgba(0,0,0,1)');
+  g.fillStyle = fm; g.fillRect(0, 0, w, h);
+  const sm = g.createLinearGradient(0, 0, w, 0);
+  sm.addColorStop(0, 'rgba(0,0,0,0)'); sm.addColorStop(0.2, 'rgba(0,0,0,1)'); sm.addColorStop(0.8, 'rgba(0,0,0,1)'); sm.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sm; g.fillRect(0, 0, w, h);
+  return (R.wfxTongue = c);
+}
+
+/**
+ * Soft flames (fxTongue) rising from a fire `wd` px wide at (x, y) on screen, up to `h` px tall: n tongues of it,
+ * each flickering and swaying on its own (seeded by sd), the tallest first; `a` their strength, `drift` px each leans
+ * downwind at full height. Draws with 'lighter' (the caller's composite is put back), then a white-hot heart low down
+ * in place of the old hard foot.
+ */
+function fxFlames(ctx, x, y, wd, h, n, a, sd, drift) {
+  if (!(a > 0.01) || !(h > 1.5)) return;
+  const img = fxTongue(), t = S.time, op = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const r1 = hash2(sd, i, 1), r2 = hash2(sd, i, 2);
+    const fl = 0.74 + 0.26 * Math.sin(t * (8 + i * 2.7) + sd + i * 2.1) * (0.75 + 0.25 * Math.sin(t * 3.3 + i * 1.3 + sd));
+    const hh = h * fl * (i === 0 ? 1 : 0.62 + 0.3 * r2);
+    if (hh < 1.5) continue;
+    const ww = hh * (0.5 + 0.12 * r1), cx = x + (n > 1 ? (r1 - 0.5) * wd : 0) + Math.sin(t * 5.3 + i * 2.3 + sd) * ww * 0.08 + (drift || 0) * hh / h;
+    ctx.globalAlpha = Math.min(1, a * (i === 0 ? 0.85 : 0.95));
+    ctx.drawImage(img, cx - ww / 2, y - hh, ww, hh * 1.2); // (the feathered foot just under the fire)
+  }
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+  fxGlow(ctx, x, y - h * 0.12, Math.max(wd * 0.55, h * 0.3), '#ffd27a', 0.42 * a);
+}
+
+/**
+ * A tongue of flame (fxTongue) streaming from (x, y) on screen along angle `an`, `len` px long and `w` px wide, at
+ * strength a (a falling wreck's fire: flame blown back by its fall). The caller sets 'lighter'.
+ */
+function fxTongueAt(ctx, x, y, an, len, w, a) {
+  if (!(a > 0.01) || !(len > 1.5)) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(an + Math.PI / 2);
+  ctx.globalAlpha = Math.min(1, a);
+  ctx.drawImage(fxTongue(), -w / 2, -len, w, len * 1.2);
+  ctx.restore();
+}
+
+/**
  * A fire burning in wreckage for a while: flickering tongues of flame, embers rising, black smoke pouring up
  * and drifting, and the flicker of firelight on the ground round it. It dies down over its last third.
  */
@@ -238,19 +307,11 @@ function drawFireFx(ctx, f, x, y, z, k) {
     ctx.drawImage(fxPuff(true), x + ph * r * 1.6 + Math.sin(ph * 5 + i) * r * 0.3 - s / 2, y - r * 0.6 - ph * r * 6 - s / 2, s, s);
   }
   ctx.globalAlpha = 1;
-  // the flames
+  // the flames: soft tongues (fxFlames, the burning oil's look), leaning a little downwind
+  const drift = typeof wfxWind === 'function' ? wfxWind().x * r * 0.5 : 0;
+  fxFlames(ctx, x, y + r * 0.15, r * 1.4, r * 1.9 * life, gfxStep() === 'saver' ? 3 : 5, life, sd, drift);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 5; i++) {
-    const ox = (hash2(sd, i, 1) - 0.5) * r * 1.4, hgt = r * (0.9 + 0.8 * hash2(sd, i, 2)) * (0.75 + 0.25 * Math.sin(t * (9 + i * 2.3) + i * 1.7)) * life;
-    if (hgt < 1) continue;
-    const w = r * (0.32 + 0.18 * hash2(sd, i, 3)), bx = x + ox, by = y + (hash2(sd, i, 4) - 0.5) * r * 0.5;
-    const g = ctx.createLinearGradient(bx, by, bx, by - hgt);
-    g.addColorStop(0, 'rgba(255,245,200,0.85)'); g.addColorStop(0.35, 'rgba(255,170,60,0.75)'); g.addColorStop(1, 'rgba(255,60,10,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx - w * 0.9, by - hgt * 0.55, bx + Math.sin(t * 6 + i) * w * 0.4, by - hgt);
-    ctx.quadraticCurveTo(bx + w * 0.9, by - hgt * 0.55, bx + w, by); ctx.closePath(); ctx.fill();
-  }
   // embers rising
   for (let i = 0; i < ne; i++) {
     const ph = (t * 0.55 + i / ne + hash2(sd, i, 6)) % 1;

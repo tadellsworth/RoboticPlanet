@@ -7058,6 +7058,12 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   settling over about two minutes; **shockwaves** (a ring of dust and light along the ground, `WARFX.shock`) from blasts of
   reach 1.5 or more (a Missile, Ringfall, a fuel blast, a nuclear blast) and along the Lance's line, with a flash over the
   area (none with reduced motion, and a fainter, slower ring).
+- **Flames** (looks only): every fire is drawn with the burning oil's soft tongue (`fxTongue` in `js/fx.js`, cached,
+  feathered all round so no flame has a hard, flat foot). `fxFlames` draws a few flickering, swaying tongues sunk into
+  the fire with a soft white-hot glow low down, for a wreck's or burning building's fire, napalm and a fuel blast's
+  burning ground (`drawFireFx`: 5 tongues, 3 on Graphics Saver), the grass and trees burning (`drawWfxFires`) and a
+  fallen aircraft's small flames after dark (`ambWreckNight`); `fxTongueAt` turns one to stream back off a falling
+  aircraft (`crashFlames`). A Torch's spray keeps its own cone. Their light at night is unchanged.
 - **Burning oil** (`js/warfx.js`, looks only). A building destroyed by force (`collapseFx` marks its collapse effect
   `burn`) that is in `WARFX.oil` burns (`wfxOil`): an Oil Pump for 210 s (its last 35 guttering out) then smoulders 240 s;
   a Refinery 100 s and 140 s; a Fuel Tank 120 s and 160 s. Drawn: a jet of flame from the wellhead (3.4 tiles high for a

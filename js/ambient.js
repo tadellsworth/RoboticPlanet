@@ -312,12 +312,8 @@ function ambWreckNight(ctx, e, x, y, z, age, g) {
     const o = (hash2(e.s, j, 811) - 0.5) * e.len * 0.6, side = (hash2(e.s, j, 812) - 0.5) * 0.3;
     const bx = x + (ca * o - sa * side) * z, by = y + (sa * o + ca * side) * z;
     const fl = 0.72 + 0.28 * Math.sin(t * (7 + j * 1.9) + j * 2.3) * Math.sin(t * (3.1 + j) + j), a = night * come * 0.9;
-    const hgt = z * 0.27 * fl * small, w = z * 0.075 * small;
-    const gr = ctx.createLinearGradient(bx, by, bx, by - hgt);
-    gr.addColorStop(0, `rgba(255,236,180,${0.8 * a})`); gr.addColorStop(0.4, `rgba(255,150,50,${0.65 * a})`); gr.addColorStop(1, 'rgba(255,60,10,0)');
-    ctx.fillStyle = gr;
-    ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx - w * 0.9, by - hgt * 0.55, bx + Math.sin(t * 6 + j) * w * 0.5, by - hgt);
-    ctx.quadraticCurveTo(bx + w * 0.9, by - hgt * 0.55, bx + w, by); ctx.closePath(); ctx.fill();
+    const hgt = z * 0.38 * fl * small, w = z * 0.09 * small;
+    fxFlames(ctx, bx, by + hgt * 0.1, w * 2, hgt, 2, Math.min(1, a * 1.15), e.s * 7 + j * 31, 0); // (soft tongues, the burning oil's look)
     fxGlow(ctx, bx, by - hgt * 0.3, z * 0.3 * fl * small, '#ff7a2a', 0.65 * a);
   }
   ctx.restore();
