@@ -9615,7 +9615,7 @@ function bunkerFire(b, def, dt) {
     const u = getE(id);
     if (!u || u.dead || target.dead || !isArmy(u) || !useAmmo(u)) continue; // (a Command Base shelters its civilians too)
     const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1;
-    damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true);
+    vetFiring(u, () => damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true));
     // One gun each side of the slit (the muzzles in the Bunker's art: 219 and 293, 373.5 px of its 512 canvas at scale 1.2).
     shotFx(cx + (fired ? 0.087 : -0.087), cy + 0.137, target.x, target.y, { color: PLAYER_COLORS[b.owner] });
     fired++;
@@ -10540,6 +10540,50 @@ function formPlace(u, lead, gx, gy, dl, key) {
 /** Is bot u up in the air (a plane in flight, a robot on its parachute), out of reach of anything on the ground? */
 function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].air && u.flight && planeAlt(u) > 0.3) || (BOTS[u.type].craft && (u.alt || 0) > 0.3)); } // (u.under: a Sapper underground, out of reach too)
 
+/* ------------------------------------------------------------------ veterans (VET) */
+
+/** The army robot whose shot is landing right now (set round its fire, see vetFiring), for its experience; else null. */
+let XPBY = null;
+
+/** Run fn() with army robot u as the one firing: the damage it deals counts to its experience. */
+function vetFiring(u, fn) { const was = XPBY; XPBY = u && isArmy(u) ? u : null; try { return fn(); } finally { XPBY = was; } }
+
+/** Robot u's rank: 0 none, 1 Veteran, 2 Elite, 3 Ace. */
+function vetRank(u) { return (u && u.vet) || 0; }
+
+/** u earns `n` experience; at VET.at of its next rank it makes it (more health, see VET). */
+function vetGain(u, n) {
+  if (!u || u.dead || !isArmy(u) || !(n > 0)) return;
+  const top = VET.at.length - 1;
+  if (vetRank(u) >= top) return;
+  u.xp = Math.min(VET.at[top], (u.xp || 0) + n);
+  while (vetRank(u) < top && u.xp >= VET.at[vetRank(u) + 1]) vetUp(u);
+}
+
+/** u makes its next rank: its extra health, a ring and, for the player, a message (one every VET.msgGap s at most). */
+function vetUp(u) {
+  const r = vetRank(u) + 1, base = BOTS[u.type].hp;
+  const add = Math.round(base * VET.hp[r]) - Math.round(base * VET.hp[r - 1]); // (whole points: health shows as a whole number)
+  u.vet = r; u.maxHp += add; u.hp += add;
+  const P = S.players[u.owner];
+  if (P) P.stats['vets' + r] = (P.stats['vets' + r] || 0) + 1; // (made Veteran, Elite, Ace: vets1 to vets3)
+  addFx('ring', u.x, u.y, { color: '#ffd76a', r: 0.55, life: 0.7 });
+  if (isMe(u.owner) && P && S.time - (P.lastVetMsg ?? -999) >= VET.msgGap) {
+    P.lastVetMsg = S.time;
+    const who = aOrAn(BOTS[u.type].name);
+    postMsg(ME, `${who[0].toUpperCase() + who.slice(1)} has made ${VET.names[r]}: ${r === 3 ? 'tougher, quicker to fire, and it mends itself between fights' : 'tougher and quicker to fire'}.`, Math.floor(u.x), Math.floor(u.y));
+  }
+}
+
+/** An Ace mends itself: VET.mend health a second once VET.quiet s have gone by without a hit. */
+function vetMend(u, dt) {
+  if (vetRank(u) < 3 || u.hp >= u.maxHp || S.time - (u.hurtT ?? -99) < VET.quiet) return;
+  u.hp = Math.min(u.maxHp, u.hp + VET.mend * dt);
+}
+
+/** How fast u's weapons come ready again (its rank: VET.reload). */
+function vetReload(u) { return VET.reload[vetRank(u)] || 1; }
+
 /** Bot u takes `dmg` (from (sx, sy), for a Bulwark's shield). `nat`: the planet itself (Ringfall, the ground giving way). `small`: small arms (a quarter of it to the Harrow). */
 function damageBot(u, dmg, sx, sy, nat, small) {
   if (aloft(u)) return; // up in the air: out of reach
@@ -10551,6 +10595,8 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
+  const by = XPBY && XPBY !== u && !nat && foes(u.owner, XPBY.owner) ? XPBY : null; // (an army robot's shot: its experience, VET)
+  if (by) vetGain(by, Math.min(dmg, Math.max(0, u.hp)) + (u.hp > 0 && u.hp - dmg <= 0 ? (isArmy(u) ? VET.kill : VET.killOther) : 0));
   u.hp -= dmg;
   u.hurtT = S.time;
   if (sx !== undefined && BOTS[u.type].wild) { u.hitX = sx; u.hitY = sy; u.hitT = S.time; if (u.task && u.task.type === 'guard' && !nat) nestAlarm(getE(u.nest), nestShooterAt(sx, sy)); } // (the Murmur remember what killed them: murmurBody; a nest's guard shot at: nestAlarm)
@@ -10562,6 +10608,7 @@ function hitBuilding(b, dmg, by, src) {
   if (b.mDown && megaHeldBy(b, by)) return; // (seizing already warns the owner; only Demolish it can still deal damage)
   if (src && isNestB(b)) nestAlarm(b, src); // (a Murmur nest shot at from out of its guards' reach: they come for the shooter)
   dmg = keepShield(b, dmg);
+  if (XPBY && foes(b.owner, XPBY.owner) && b.armor > 0) vetGain(XPBY, Math.min(dmg, b.armor) * VET.bld); // (VET)
   if (b.crack && BDEFS[b.type].barrier) dmg *= SUNDER.wallTakes; // (a Wall or Gate a Quake cracked, until repaired to full)
   b.armor -= dmg;
   b.lastHit = S.time;
@@ -12171,7 +12218,7 @@ function updateWarbot(u, dt) {
   }
   u.moved = 0;
   u.fought = 0;
-  warbotAct(u, dt);
+  vetFiring(u, () => warbotAct(u, dt));
   if (BOTS[u.type].shield) bulwarkTick(u, dt);
   let d = (u.moved ? BATTERY.warbotMove : 0) + (u.fought ? BATTERY.warbotFight : 0);
   // Loitering in enemy land wears the battery down (see BATTERY.warbotWait).
@@ -12232,7 +12279,8 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
-  u.cd -= dt;
+  u.cd -= dt * vetReload(u);
+  vetMend(u, dt);
   const t = u.task;
   // Marching with its group (marchTogether): at the slowest one's pace until it meets the enemy.
   if (t && t.pace && (u.fight || S.time - (u.hurtT ?? -99) < 2 || (S.tick % 4 === u.id % 4 && paceContact(u, t)))) delete t.pace;
@@ -25054,7 +25102,7 @@ function assaultGuns(T, dt) {
     v.cd = 0.9; v.fought = 1;
     const power = (v.bat ?? 100) < BATTERY.critical ? 0.5 : 1, side = (n % 2 ? -1 : 1) * (0.12 + 0.06 * (n >> 1)), a = datan2(foe.y - cy, foe.x - cx);
     const wx = cx + dcos(a + 1.57) * side * 0.6, wy = cy + dsin(a + 1.57) * side * 0.6 - 0.18;
-    damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true);
+    vetFiring(v, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true));
     shotFx(wx, wy, foe.x, foe.y, { color });
     addFx('muzzle', wx + dcos(a) * 0.12, wy + dsin(a) * 0.12, { a, color: '#ffe6a0', life: 0.1 });
     if (isMe(T.owner) || isMe(foe.owner)) sfx('hit');
@@ -29215,6 +29263,7 @@ function hashState() {
   for (const u of S.bots) {
     int(u.id); str(u.type); int(u.owner); int(u.dead ? 1 : 0); num(u.x); num(u.y); num(u.hp); num(u.bat); num(u.face);
     str(u.task && u.task.type); int((u.task && (u.task.target || u.task.bld || u.task.rally || u.task.tile)) || 0); str(u.carry); num(u.carryN); int(u.inside || 0);
+    if (u.xp) { int(-61); num(u.xp); int(u.vet || 0); num(u.maxHp); } // (a veteran: VET)
     num(u.ammo); int(u.ammoCr || 0); int(u.deepGuard ? 1 : 0); num(u.sh); num(u.gel); int(u.fight || 0); int(u.trade || 0); num(u.task && u.task.pace); // (marching together: marchTogether)
     if (u.rc || u.dashT) { num(u.rc); int(u.rcTo || 0); num(u.rcX); num(u.rcY); num(u.dashT); num(u.dashCd); } // (a Railgunner charging, a Skirmisher's dash)
     if (u.task?.type === 'recycle' || u.recycleTo || u.idleSince !== undefined) { num(u.task?.type === 'recycle' ? u.task.t : undefined); int(u.recycleTo || 0); num(u.idleSince); }

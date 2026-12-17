@@ -8027,6 +8027,7 @@ function checkSave(o) {
   }
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
+  for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
   // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').
   for (const u of o.bots) if ((u.allyRun != null && !Number.isSafeInteger(u.allyRun)) || (u.task && u.task.type === 'ally' && !(Number.isSafeInteger(u.task.run) && ['toSrc', 'toDst'].includes(u.task.phase)))) bad();

@@ -2612,6 +2612,17 @@ const KEEP = { fire: 4, aura: 7, wallMul: 1.5, mend: 0.33, quiet: 8, range: 1, r
  */
 const BULWARK = { shield: 40, regen: 4, wait: 2.5, down: 8, reboot: 0.35, arc: 1.0, r: 0.5, cover: 2.1, coverMax: 6, turn: 1.8, dmg: 1, reload: 0.9, drain: 14, look: 6 };
 /**
+ * Veterans: an army robot earns experience (u.xp) for the damage it deals enemy robots (and `bld` of what it deals
+ * buildings), with `kill` more for each army robot it finishes (`killOther` for anything else). At `at` experience it
+ * makes the next rank (u.vet: 1 Veteran, 2 Elite, 3 Ace). Each rank: `hp` more health (of its kind's base), weapons
+ * ready again `reload` times as fast; an Ace mends `mend` health a second once `quiet` s go by without a hit.
+ */
+const VET = {
+  names: ['', 'Veteran', 'Elite', 'Ace'], at: [0, 24, 60, 120],
+  hp: [0, 0.1, 0.2, 0.3], reload: [1, 1.05, 1.1, 1.15], mend: 0.15, quiet: 8,
+  kill: 6, killOther: 2, bld: 0.15, msgGap: 20,
+};
+/**
  * The Torch (BOTS.torch): every `tick` s while it has a target in reach (BOTS.torch.range) it sprays a cone `cone`
  * radians either side of its aim: `bot` damage to each enemy robot in it (a Bulwark's shield in the way stops only
  * 1 − `shieldPass` of it, and that burns the shield `shieldMul` times as fast) and `bld` to the building it's burning
