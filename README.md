@@ -4206,7 +4206,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`ACCT_SETTINGS`: volumes (not the Graphics level: each device keeps its own), the switches including Local time, Time of day, War scars, menu background, photo
   mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
   (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
-  list, saved planets, blueprints) and saves (the five slots and the Autosave, each with its line from
+  list, saved planets, blueprints, lifetime stats `terrafall.stats`: `statsMerge`, device by device, and `ACCT_QUIET`:
+  no restart when it comes in) and saves (the five slots and the Autosave, each with its line from
   `terrafall.saveMeta.v1`, gzipped and base64'd) and the Contingency campaigns (`camp.slot.1`..`5`: each slot's run
   `terrafall.contingency.slot.<id>` with its line from `terrafall.contingency.slots`, gzipped; by the saves' rules, and
   when the two copies are different runs and a slot is free, **Keep both** moves this device's there (`acctContMove`, the
@@ -6177,6 +6178,24 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   and achievements too (`_mods` in `terrafall.achievements`), both marked ◆ on the Records screen; a win with some on
   earns each one's **challenge badge** (`R0.mods[k]`: wins and the hardest rival, `metaModBadges`, its own row on the
   Records screen and ◆ on the planet card), and a win with a `pace` modifier (Fragile robots) isn't a fastest win.
+- **Lifetime stats** (`js/stats.js`; display and device only: nothing there changes `S`, sends an order, or goes in a
+  save, a replay or the hash). The **Stats** screen (main menu, **More**, `#m-life`; or **Your stats** `#ac-life` in
+  Your account; `#screen-life`, `renderLifeStats`): time played (real time while a game is on screen, not paused, the end
+  screen not up and the page in view), games played / won / lost / drawn / left by mode (`statsModeOf`: `vs:<difficulty>`
+  single player against computers, `mp` against people, `coop` (a shared colony `S.crew`, co-op scenarios, Horde in
+  multiplayer, or people together against computers), `colony`, `horde`, `mission`, `cont` Contingency battles), with time
+  per mode; missions completed (missions won), robots built (`stats.bots - startBots`), buildings completed
+  (`stats.built`), rival Command Bases captured (`S.log` `out` events by you), the longest game and fastest win (game
+  clock; Versus or multiplayer, no help), the favourite map type. Stored in `terrafall.stats` as `{ v: 1, dev: { <id>:
+  rec } }`: each device writes only its own rec (`terrafall.statsDevice`, never synced) with a rising `seq`, so two copies
+  merge device by device (`statsMerge`, the higher seq) and the totals add the devices up (`statsSum`): signing in merges
+  what was played signed out into the account once, and merging again never counts twice. Each game counts once:
+  its progress (`ss`: the result `st` and the robots, buildings and bases counted) lives on its recent-games entry
+  (`META.game`, js/goals.js), so a loaded save (even an earlier one of the same planet and mode) only adds what's new.
+  `statsTick` (uiTick), `statsGameOver` (showGameOver, showMissionOver, the Contingency battle's end), `statsLeave`
+  (toMenu); a game replaced or left before its end counts as left (`q`) if it ran a game minute, and moves to its result
+  if finished later (`q` - 1 on that device). Written every 2 minutes in a game (each write is an account sync) and at
+  the end. Tested by `tools/stats-test.js`, `tools/account-test.mjs` (two devices) and `tools/stats-e2e.js` (browser).
 - **Back and the screen** (`initBack`, `syncWakeLock`): in a game a phone's (or the browser's) Back button steps back
   like Esc instead of leaving the page: it closes the start-of-game card, a screen, a panel or a mode, clears the
   selection, and with nothing open brings up the pause menu (a history entry is added on entering a game and put back
@@ -6746,7 +6765,7 @@ clouds' drift (`natureCloudTime`).
   its three acts as a teaser), **Contingency** (`#m-contingency`: calls `openContingency()` once that exists, its status
   line from `contingencyMenuLine()` if that exists too; until then *Coming soon*, which a tap nudges) and
   **Co-op scenarios** (`#m-camp-coop`: opens Multiplayer with a scenario picked, see Co-op scenarios). **More** (`#m-extra`, `'extra'`): **Observer** `#m-watch`, **Records**
-  `#m-records`, **Load a save file** `#m-import`, **Load from a code** `#m-cloud` (shown where it works). Every
+  `#m-records`, **Stats** `#m-life` (lifetime stats, `#screen-life`), **Load a save file** `#m-import`, **Load from a code** `#m-cloud` (shown where it works). Every
   destination is two taps from Home at most. Back (`#m-camps-back`, `#m-extra-back`, `#m-back`) or Esc returns Home
   with the focus on the tile or button that opened the view; Esc also closes How to play and the Missions (a mission's
   brief, then the list) over the menu, and Multiplayer's first screen. The arrow keys move the focus between the

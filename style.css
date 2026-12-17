@@ -2146,20 +2146,26 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .o-meta .om-ach i { color: var(--accent); }
 .o-meta .om-badge i { color: var(--warn); }
 /* The Records screen (main menu). */
-#screen-records {
+#screen-records, #screen-life {
   z-index: 25; background: rgba(10, 11, 15, 0.9);
   --accent: #ff6b4a; --accent-ink: #14213d; --panel: rgba(17, 27, 51, 0.95); --panel-2: rgba(30, 44, 78, 0.96);
   --line: rgba(241, 228, 211, 0.12); --text: #f4ece2; --muted: #b9ad9f;
 }
-#screen-records .card { background: var(--panel); border-color: rgba(241, 228, 211, 0.14); }
+#screen-records .card, #screen-life .card { background: var(--panel); border-color: rgba(241, 228, 211, 0.14); }
 .card.records-card { width: min(100%, 620px); }
-#screen-records .help-body h3 { display: flex; align-items: baseline; gap: 8px; color: #ff8a66; }
+#screen-records .help-body h3, #screen-life .help-body h3 { display: flex; align-items: baseline; gap: 8px; color: #ff8a66; }
 .rc-count { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
 .rc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; margin: 10px 0 4px; }
 .rc-tile { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; min-width: 0; }
 .rc-tile span { display: block; font-size: 12px; color: var(--muted); }
 .rc-tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .rc-tile small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.life-card { width: min(100%, 760px); }
+.lf-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.lf-modes td:last-child { white-space: nowrap; }
+.lf-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lf-maps span { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lf-maps b { color: var(--text); font-weight: 650; }
 .rc-fast { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rc-fast th, .rc-fast td { padding: 5px 4px; border-top: 1px solid var(--line); text-align: right; }
 .rc-fast th:first-child { text-align: left; font-weight: 650; }
@@ -2897,12 +2903,12 @@ body.deck {
 #screen-contingency { --accent: #38d4ff; --accent-ink: #062330; --danger: #ff5a6e; }
 /* the palette the game's own rules use, inside a game and the screens over it (the main menu keeps its look) */
 body.deck #hud, body.deck .agcards, body.deck .speed-menu, body.deck .map-tip, body.deck #good-tip, body.deck .now-playing,
-body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) {
+body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) {
   --panel: var(--dk-pan); --panel-2: rgba(24, 30, 48, 0.96); --line: rgba(255, 107, 74, 0.16); --text: var(--dk-ink); --muted: var(--dk-mut); --radius: 3px;
 }
 /* glass: the near-solid plate, a hairline, a dark outer line to lift it off a bright map, a bracket on each corner, scanlines */
 body.deck #sheet, body.deck .selbar, body.deck #banner, body.deck .br-card, body.deck #bottombar, body.deck .minimap, body.deck .objective, body.deck .mp-banner,
-body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .card {
+body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .card {
   background-color: var(--dk-pan); color: var(--dk-ink); border: 1px solid rgba(255, 107, 74, 0.22); border-radius: 0;
   background-image: linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)),
     linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)), linear-gradient(var(--dk-c), var(--dk-c)),
@@ -3139,11 +3145,11 @@ body.deck .bar.armor > div { background: var(--warn); box-shadow: none; }
 body.deck .gtag { border-radius: 2px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--dk-cl); font: 600 12px/1.2 var(--dk-mono); }
 body.deck .gtag.short { color: #ffb3cf; border-color: rgba(255, 77, 138, 0.4); background: rgba(255, 77, 138, 0.1); }
 /* buttons: square, uppercase, at least 44 px */
-body.deck #hud .btn, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .btn {
+body.deck #hud .btn, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .btn {
   min-height: 44px; border-radius: 3px; border: 1px solid var(--dk-cd); background: rgba(255, 107, 74, 0.06); color: var(--dk-ink);
   font: 600 13px/1.15 var(--dk-disp); letter-spacing: 0.08em; text-transform: uppercase; box-shadow: none; background-image: none; }
 body.deck #hud .btn.small, body.deck :is(#screen-pause, #screen-stats, #screen-help, #screen-over, #screen-mp) .btn.small { font-size: 12px; }
-body.deck #hud .btn.primary, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .btn.primary {
+body.deck #hud .btn.primary, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) .btn.primary {
   background: var(--dk-c); color: #2a0d06; border-color: var(--dk-c); box-shadow: 0 0 16px rgba(255, 107, 74, 0.3); }
 body.deck #hud .btn.ghost, body.deck :is(#screen-pause, #screen-over, #screen-mp, #screen-stats, #screen-help, #screen-missions) .btn.ghost { background: transparent; border-color: rgba(180, 185, 201, 0.32); }
 body.deck #hud .btn.danger, body.deck :is(#screen-pause, #screen-over) .btn.danger { background: rgba(255, 77, 138, 0.08); border-color: rgba(255, 77, 138, 0.5); color: #ffc9de; }
@@ -3242,12 +3248,12 @@ body.deck .tut-glow { animation-name: dktutglow; outline: 2px solid #38d4ff; out
 
 /* ---- the screens over a game: the pause menu and Settings, Statistics, How to play, Missions, Keys, the end, Boosts,
    the multiplayer lobby, saves ---- */
-body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) {
+body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) {
   background: rgba(3, 7, 11, 0.66); }
-body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) :is(h2, h3) {
+body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) :is(h2, h3) {
   font-family: var(--dk-disp); font-weight: 700; letter-spacing: 0.02em; }
-body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) h2 { color: #fff; }
-body.deck :is(#screen-missions, #screen-stats, #screen-help, #screen-lore, #screen-records) h3, body.deck .ks-group h3 { color: var(--dk-c); }
+body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-cloud, #screen-over, #screen-mp) h2 { color: #fff; }
+body.deck :is(#screen-missions, #screen-stats, #screen-help, #screen-lore, #screen-records, #screen-life) h3, body.deck .ks-group h3 { color: var(--dk-c); }
 body.deck :is(#screen-pause, #screen-stats, #screen-over, #screen-mp, #screen-boost) .hint, body.deck .mode-desc, body.deck .chart-block .sub { color: var(--dk-mut); }
 body.deck .p-head { align-items: center; }
 body.deck .p-head .sh-eye, body.deck .p-set-head .sh-eye { margin-bottom: 4px; }

@@ -53,7 +53,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
 
     // Screens over the menu: open, then Esc closes them.
     for (const [btn, scr, via] of [['#m-multi', 'screen-mp'], ['#m-help', 'screen-help'], ['#m-lore', 'screen-lore'], ['#m-settings', 'screen-pause'], ['#m-feedback', 'screen-feedback'],
-      ['#m-watch', 'screen-watch', '#m-extras'], ['#m-records', 'screen-records', '#m-extras'], ['#m-cloud', 'screen-cloud', '#m-extras']]) {
+      ['#m-watch', 'screen-watch', '#m-extras'], ['#m-records', 'screen-records', '#m-extras'], ['#m-life', 'screen-life', '#m-extras'], ['#m-cloud', 'screen-cloud', '#m-extras']]) {
       if (via) await click(via);
       if (btn === '#m-cloud' && !(await p.evaluate(() => !!$('m-cloud').offsetParent))) { check(tag + ': Load from a code (no relay here: hidden)', true); await esc(); continue; }
       await click(btn);

@@ -138,6 +138,7 @@ function initUI() {
   initCloud(); // (cloud saves: Save to the cloud in the pause menu, Load from a code on the main menu, js/cloud.js)
   initAccount(); // (Sign in with Google: settings, progress and saves on every device, js/account.js)
   initMeta(); // (Colony goals, Records and achievements: js/goals.js)
+  initStats(); // (lifetime stats: the Stats screen, js/stats.js)
   $('screen-help').addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-jump]');
     if (!a) return;
@@ -4508,6 +4509,7 @@ function enterGame(unsaved) {
 }
 
 function toMenu() {
+  statsLeave(); // (a game left before its end: js/stats.js)
   closeKeys();
   if (UI.photo) photoExit();
   recEnd(); // (the recording of the game left is kept: js/replay.js)
@@ -4730,6 +4732,7 @@ function showGameOver() {
   if (UI.watch) { watchOver(); return; } // (a game being watched has its own end, and saves nothing: js/watch.js)
   if (S.contingency && typeof contBattleOver === 'function') { // (a Contingency battle: its result goes back to the globe, after the word in the Command Deck's blue)
     const cwon = S.winner === ME || allies(S.winner, ME);
+    statsGameOver(); // (lifetime stats: js/stats.js)
     sfx(cwon ? 'win' : 'lose');
     overFlare(cwon ? 'Victory' : 'Defeat', cwon ? 'Battle won' : 'Battle lost', cwon ? 'win' : 'loss', () => { $('screen-over').hidden = true; if (S && S.contingency) contBattleOver(false); });
     return;
@@ -4742,6 +4745,7 @@ function showGameOver() {
   $('o-log').hidden = true;
   $('o-report').hidden = true;
   if (S.mission) { showMissionOver(); return; }
+  statsGameOver(); // (lifetime stats, once a game: js/stats.js; a mission's after its result, in showMissionOver)
   if (S.scen) { showScenOver(); return; } // (a co-op scenario: every goal, met or not: js/scenarios.js)
   if (S.horde) { showHordeOver(); return; } // (Horde: the waves survived, the best kept)
   const won = S.winner === ME || allies(S.winner, ME), how = S.endHow || 'capture', many = nColonies() > 2;
@@ -5111,6 +5115,7 @@ function missionObjectiveHTML() {
 
 function showMissionOver() {
   finishMission();
+  statsGameOver(); // (lifetime stats: js/stats.js)
   const M = S.mission, def = missionDef(M), states = missionStates(M), k = Math.max(0, MISSIONS.indexOf(def));
   const won = M.result === 'won';
   sfx(won ? 'win' : 'lose');
@@ -12542,6 +12547,7 @@ function uiTick(dt) {
   UI.hudT -= dt;
   if (UI.hudT <= 0) { UI.hudT = 0.25; if (!$('screen-pause').hidden) syncRivalDifficulty(); updateHUD(); qolHudTick(); polishHudTick(); starveAlertTick(); refreshSheet(); placeMinimap(); refreshSelection(); refreshAgCards(); missionCoach(); syncWakeLock(); nightfallLine(); expressFootLine(); if ((UI.flowKeyN = (UI.flowKeyN || 0) + 1) % 4 === 0) refreshFlowKey(); }
   metaTick(dt); // (Colony goals, records and achievements, once a second: js/goals.js)
+  statsTick(); // (lifetime stats: time played, robots and buildings built: js/stats.js)
   if (S.winner >= 0 && !UI.overShown) showGameOver();
 }
 
