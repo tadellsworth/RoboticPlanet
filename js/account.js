@@ -12,7 +12,8 @@
  * What syncs (ACCT_ITEMS), each item by its own rule when two devices both changed it since they last synced:
  * - settings ('set'): the newer change wins (the time this device first saw its change, against the account's);
  * - progress ('merge'): merged, nothing lost: missions finished at each level (either), records (the faster time,
- *   the higher count), achievements (all of them), saved planets, blueprints, Daily Planet results, logs found;
+ *   the higher count), achievements (all of them), saved planets, blueprints, Daily Planet results, logs found,
+ *   lifetime stats (js/stats.js: each device's own counts, so a device's games count once however often it merges);
  * - saves ('save'): the five save slots and the Autosave (Continue), each with its line (map, mode, time played, when
  *   saved), gzipped. Never overwritten silently: if both devices changed the same one, the player picks which to keep
  *   (the account dialog's "Choose which to keep"). A save brought in replaces this device's only when this device
@@ -99,7 +100,11 @@ const ACCT_MERGE = {
   'terrafall.games': (a, b) => acctUnion(a, b, (g) => g.k, (x, y) => ((y.t || 0) > (x.t || 0) ? y : x)).sort((x, y) => (y.born || 0) - (x.born || 0)).slice(0, 12),
   'terrafall.planets': (a, b) => acctUnion(a, b, (p) => [p.seed, p.shape, p.size, p.rough, p.rich, p.biome, p.biome2, p.players].join(':')).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 40),
   'terrafall.blueprints': (a, b) => acctUnion(a, b, (p) => String(p.name) + JSON.stringify(p.b), null, 8),
+  // (lifetime stats, js/stats.js: each device's own counts, the one further on; nothing counts twice)
+  'terrafall.stats': (a, b) => (typeof statsMerge === 'function' ? statsMerge(a, b) : a),
 };
+/** Progress that needs no restart to take in (read from storage each time it's shown): no reload when it comes in. */
+const ACCT_QUIET = new Set(['terrafall.stats']);
 function acctMergeText(id, local, remote) {
   const parse = (s) => { try { return s == null ? null : JSON.parse(s); } catch (e) { return undefined; } };
   const a = parse(local), b = parse(remote);
@@ -248,7 +253,7 @@ function acctItems() {
   });
   ACCT.items = [
     ...ACCT_SETTINGS.map((k) => plain(k, 'set')),
-    ...Object.keys(ACCT_MERGE).map((k) => plain(k, 'merge')),
+    ...Object.keys(ACCT_MERGE).map((k) => ({ ...plain(k, 'merge'), quiet: ACCT_QUIET.has(k) })),
     save(1), save(2), save(3), save(4), save(5), save(0),
     ...Array.from({ length: ACCT_CONT_SLOTS }, (_, i) => camp(i + 1)),
   ];
@@ -369,14 +374,14 @@ async function acctSync(pull, why) {
         }
         if (!apply || (item.hold && item.hold())) { skipped = true; continue; } // (in a game, or Contingency open: wait for the menu)
         if (plan === 'take') {
-          if (await item.write(R.v) && item.sig() === R.sig) { base.items[item.id] = { h: R.sig, rev: R.rev }; if (item.camp) camps++; else if (item.kind === 'save') saves++; else live++; }
+          if (await item.write(R.v) && item.sig() === R.sig) { base.items[item.id] = { h: R.sig, rev: R.rev }; if (item.camp) camps++; else if (item.kind === 'save') saves++; else if (!item.quiet) live++; }
           else { ACCT.held[item.id] = item.sig(); skipped = true; } // (it didn't fit here: storage full)
           continue;
         }
         if (plan === 'merge') {
           const local = await item.read(), m = acctMergeText(item.id, local, R.v);
           if (m !== local && !(await item.write(m))) { skipped = true; continue; }
-          if (m !== local) live++;
+          if (m !== local && !item.quiet) live++;
           if (acctHash(m) === R.sig) base.items[item.id] = { h: item.sig(), rev: R.rev };
           else send[item.id] = { item, sig: item.sig(), b: R.rev, t: now };
           continue;

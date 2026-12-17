@@ -11,7 +11,7 @@ import worker from '../relay/src/index.js';
 import { Accounts } from '../relay/src/accounts.js';
 import { GOOGLE_CLIENT_ID, GOOGLE_CERTS } from '../relay/src/google.js';
 
-const SRC = fs.readFileSync(new URL('../js/account.js', import.meta.url), 'utf8');
+const SRC = fs.readFileSync(new URL('../js/account.js', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('../js/stats.js', import.meta.url), 'utf8');
 let now = Date.UTC(2026, 11, 2, 12);
 const realNow = Date.now;
 Date.now = () => now;
@@ -368,6 +368,25 @@ test('Contingency campaigns: go across gzipped; changed on both: asked (or both 
   assert.equal(a.campRun(1).seed, 333);
   assert.equal(a.campRun(2).seed, 222);
   assert.equal(a.run('ACCT.asks.length'), 0);
+});
+
+test('lifetime stats: what a device played signed out joins the account once; two devices add up, and syncing again counts nothing twice', async () => {
+  objs.clear();
+  const a = device('SA'), b = device('SB');
+  const rec = (seq, w, l, bots, ms) => ({ seq, at: now, ms, pm: { 'vs:hard': ms }, g: { 'vs:hard': { w, l, d: 0, q: 0 } }, bots, blds: 3, hq: w, maps: { Standard: w + l }, long: { t: 900, map: 'Standard', mode: 'vs:hard' }, fast: null });
+  a.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { deva: rec(4, 2, 1, 30, 3600e3) } }));
+  b.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { devb: rec(2, 1, 0, 12, 1200e3) } }));
+  await a.signIn('3303', 'Cy');
+  await b.signIn('3303', 'Cy');
+  await a.sync();
+  const sum = (d) => d.run(`statsSum(JSON.parse(localStorage.getItem('terrafall.stats')))`);
+  for (const d of [a, b]) { const T = sum(d); assert.equal(T.played, 4); assert.equal(T.won, 3); assert.equal(T.bots, 42); assert.equal(T.ms, 4800e3); }
+  assert.equal(b.reloads, 0, 'stats coming in need no restart');
+  // A plays on (its own counts go further), syncs; both syncing over and over still count each game once.
+  now += 60e3;
+  a.ls.setItem('terrafall.stats', JSON.stringify({ v: 1, dev: { ...JSON.parse(a.ls.getItem('terrafall.stats')).dev, deva: rec(5, 3, 1, 40, 4000e3) } }));
+  for (let i = 0; i < 3; i++) { await a.sync(); await b.sync(); }
+  for (const d of [a, b]) { const T = sum(d); assert.equal(T.played, 5); assert.equal(T.won, 4); assert.equal(T.bots, 52); }
 });
 
 let failed = 0;

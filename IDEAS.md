@@ -101,6 +101,7 @@ One line each; the section named holds the detail.
 - The rival doctrines' texts (*Held for later*).
 - Game-recording uploads (*Game recordings*).
 - Viaduct and Ropeway markings (*High-speed transit*, nicer one-way arrows).
+- Lifetime stats (built Dec 17 2026, README *Lifetime stats*), open: a way to reset them (each device's counts are its own, so a reset has to reach every device); signing in to a second account on the same device adds this device's counts to it too, as with records; stats on the end screen ("your 50th win").
 
 **Art and sound**
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
