@@ -39,7 +39,7 @@ const STATS_SINCE_KEY = 'terrafall.statsSince'; // (this device's last reset, si
 const STATS_FLUSH = 120;     // seconds between writes in a game (each write is a sync to the account when signed in)
 const STATS_LEFT_MIN = 60;   // game seconds a game left unfinished must have run to count as a game
 const STATS_MODES = [
-  ['vs:easy', 'Versus · Settler'], ['vs:medium', 'Versus · Pioneer'], ['vs:normal', 'Versus · Colonist'], ['vs:hard', 'Versus · Commander'], ['vs:warlord', 'Versus · Warlord'],
+  ['vs:easy', 'Versus · Settler'], ['vs:medium', 'Versus · Pioneer'], ['vs:normal', 'Versus · Colonist'], ['vs:hard', 'Versus · Commander'], ['vs:warlord', 'Versus · Warlord'], ['vs:sovereign', 'Versus · Sovereign'],
   ['mp', 'Multiplayer'], ['coop', 'Co-op'], ['colony', 'Colony'], ['horde', 'Horde'], ['mission', 'Missions'], ['cont', 'Contingency battles'],
 ];
 

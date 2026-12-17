@@ -172,6 +172,39 @@ The owner's standing rules (kept verbatim where they were given):
   is real when the Foundry moves 4 points or more, or the wins by more than 3, the same way.
 - The rival orders no Grader (the owner's call of Dec 6 2026), and the Break Ramp sortie stays as modest as it is.
 
+## Sovereign, a sixth level given advantages, Dec 17 2026 (built; the owner's calls)
+
+The owner beats every Warlord by turtling and wins the long game, and asked for a top level that simply gets advantages,
+labelled as such. First call: more income only, ramping (+25% to +100% by 40 minutes), with a fair anti-turtle plan.
+Then, from the turtle analysis of their own Dec 16 and 17 games (scratchpad `turtle-analysis/report.md`: income alone
+can't help, the 90-robot limit and 45 to 50 civilians cap a rival's army near 40, its attacks of 4 to 13 lose about
+15 to 1, while one wave of about twice the defenders takes any fort), army bonuses on top. What shipped (README, under
+the rival levels; `SOVEREIGN`, `aiSovereign`, `AI_SOV`): the income ramp, a robot limit of 140, army robots built twice
+as fast for 0.6 of the parts, its army 1.25 times as tough and hard-hitting growing to 1.5 by 30 minutes; and its own
+fair rules: one wave of 1.6 times what a defended target takes or none, Uplink jams of twice the defenders or none,
+civilians held to 45 (40 from 20 minutes), a second Bot Foundry, a second band at the far side whenever it marches,
+Missiles at Repair Stations, Keeps and Barracks first, every Sovereign after the land leader in a free-for-all, and
+against a turtle Outposts to the free fields and Mortar Pits pushed up just outside the guns' reach, aimed at them.
+- *Income alone* (the first version): on Long haul 5 at 18 minutes the rival had made 1,965 goods to a Warlord's 1,478
+  (+33%), but its army was no bigger (24 against 33): its Foundry waited on Chips, its Taps stood full for want of
+  hauling, and the army it wants is a schedule capped near 30 to 45, so more goods sat idle. Not enough on its own,
+  as the analysis said.
+- *Bench (the 18-game set at jitter 0, Sovereign against the Warlord opponents, BENCH_LEVEL=sovereign; the opponent
+  stays a Warlord with no bonuses, BENCH_OPP_LEVEL):* **18 / 0 / 0**: turtler 12/0/0, sealed 3/0/0, fortress 3/0/0, every
+  game won in 8 to 26 minutes (median 11). Long haul 13, which Warlord lost at every jitter, fell at minute 13. Warlord on the same set (Dec 14, 72 games): turtler
+  16/19/13, sealed 7/2/3, fortress 8/1/3.
+- *The owner's saves* (played on 30 minutes at Sovereign, their colony run by the computer as a Warden that never strikes
+  first, the Uplink win off): on Dec 17 (from minute 43) the
+  Sovereign Warden's army went from 7 to 100, the owner's from 22 to 2 to 5, and his buildings from 68 to 53; on Dec 16
+  (from minute 34) his army went from 32 to 1 to 11 while his 44 buildings held at 42 to 49. Neither colony fell in the
+  30 minutes: from those positions (he had a 2-to-1 lead and the Uplinks) the rivals still spent much of their army on
+  one another (the Dec 16 Warden lost a quarter of its buildings to them). Warlord on the same saves, per the analysis:
+  he lost no buildings and 6 warbots in 20 minutes.
+- **Nothing went into Warlord:** the fair rules were not benched on Warlord alone (a 72-game set was out of reach this
+  session), so by the rule they stay Sovereign's. **Open:** bench `aiSovereign`'s fair rules alone at Warlord (a
+  `BENCH_LEVEL=warlord` run with them switched on), and whether Sovereign is too strong early (it wins the bench games in
+  9 to 15 minutes, before a turtle is built): the owner's call whether its army bonuses should start lower and ramp.
+
 ## Hold, and the Barracks squad that stood at its door (built Dec 11 2026)
 
 Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the game (README). **Open questions:**

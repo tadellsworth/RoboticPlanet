@@ -6,7 +6,7 @@
 //  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
-// Scenarios: Standard; Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
+// Scenarios: Standard; Standard at Sovereign (its income banked: P.boonAcc); Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
 // flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
@@ -45,6 +45,8 @@ const olderSave = (json) => { const o = JSON.parse(json); delete o.exact; o.buil
 const RIVALS = "humans: [], mode: 'versus', difficulty: 'normal'";
 const SCENARIOS = [
   { name: 'Standard', start: `newGame({ shape: 0, seed: 7, players: 2, ${RIVALS}, murmur: 'off' });`, at: [2.71, 6.13], fork: 2.71, on: 3 },
+  // (Sovereign, Dec 17 2026: both colonies with its income, P.boon, and the fractions it banks, P.boonAcc)
+  { name: 'Standard, Sovereign (its income)', start: `newGame({ shape: 0, seed: 11, players: 2, humans: [], mode: 'versus', difficulty: 'sovereign', murmur: 'off' });`, at: [2.63, 5.27], fork: 2.63, on: 2 },
   { name: 'Standard, the Murmur on', start: `newGame({ shape: 0, seed: 25, players: 2, ${RIVALS}, murmur: 'active', nuke: true, mega: true });`, at: [4.29, 9.07], fork: 4.29, on: 3 },
   // (The rival builds a railway only with a far busy cluster and the goods for it, rarely before a war-paced game is
   // decided: colony 1 is given one, as rail-signals-test.js does, the ground flattened and a working Depot 22 tiles

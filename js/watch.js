@@ -56,6 +56,7 @@ const WATCH_DIFF_INFO = {
   normal: 'Colonist: every colony expands, raids the roads and attacks in force.',
   hard: 'Commander: every colony lands with extra goods and attacks early and often.',
   warlord: 'Warlord: every colony works much faster, lands with twice the extra goods and attacks within two minutes.',
+  sovereign: `Sovereign: Warlord, and every colony gets its bonuses: more income (${Math.round((SOVEREIGN.from - 1) * 100)}% to ${Math.round((SOVEREIGN.to - 1) * 100)}%), a robot limit of ${MAX_BOTS + SOVEREIGN.bots}, a cheaper, faster-built army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% to ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% tougher and harder-hitting.`,
 };
 
 /**

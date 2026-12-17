@@ -750,7 +750,7 @@ function cgNewRun() {
     h += `<button type="button" role="radio" aria-checked="${CGN.cs === k}" class="cg-cs-b ${CGN.cs === k ? 'on' : ''}" data-x="cs" data-k="${k}" style="--c:${CONT_CS_COLORS[k]}"><b>${c}</b><span>${C.perk}.</span><span><i>${card.name}:</i> ${card.desc}.</span></button>`;
   });
   h += '</div><h3>Difficulty</h3><div class="seg" role="radiogroup" aria-label="Difficulty">';
-  for (const d of DIFF_ORDER) h += `<button type="button" role="radio" aria-checked="${CGN.diff === d}" class="${CGN.diff === d ? 'on' : ''}" data-x="diff" data-k="${d}">${DIFFICULTY[d].label}</button>`;
+  for (const d of DIFF_ORDER.filter((k) => !DIFFICULTY[k].boon)) h += `<button type="button" role="radio" aria-checked="${CGN.diff === d}" class="${CGN.diff === d ? 'on' : ''}" data-x="diff" data-k="${d}">${DIFFICULTY[d].label}</button>`;
   h += `</div><p class="hint">It sets the rivals in battle, as in a normal match, and their income on the globe (×${CONT.rivalIncome[CGN.diff]}).</p>`;
   h += '<details class="cg-adv"><summary>Advanced</summary>';
   const others = [0, 1, 2, 3].filter((c) => c !== CGN.cs);
