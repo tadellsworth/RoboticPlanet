@@ -6208,7 +6208,16 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   `statsTick` (uiTick), `statsGameOver` (showGameOver, showMissionOver, the Contingency battle's end), `statsLeave`
   (toMenu); a game replaced or left before its end counts as left (`q`) if it ran a game minute, and moves to its result
   if finished later (`q` - 1 on that device). Written every 2 minutes in a game (each write is an account sync) and at
-  the end. Tested by `tools/stats-test.js`, `tools/account-test.mjs` (two devices) and `tools/stats-e2e.js` (browser).
+  the end. **Reset stats** (the foot of the screen, `statsResetRow`, a confirm step: "Reset all your lifetime stats? This
+  can't be undone."; `statsReset`): the document carries a reset epoch (`reset`, the time of the latest reset) and each
+  rec the epoch it counts under (`ep`); `statsMerge` takes the later epoch and `statsDoc` drops every rec from before it,
+  so a reset syncs like the rest and no old copy (another device's, the account's) brings the counts back. Signed in it
+  sets a new epoch (later than the last) and syncs at once: the account's stats, everywhere; a device that hears of it
+  (`statsCatchUp`, before each write and each game) starts its rec again, its `seq` going on. Signed out it keeps the
+  epoch, drops the other devices' recs kept here and counts under a new device id: this device only, the account
+  untouched. A game's `ss.at` (when it began counting) before `statsSince` (the epoch, or this device's own last reset,
+  `terrafall.statsSince`, not synced) counts nothing more, Continue or not. Tested by `tools/stats-test.js`,
+  `tools/account-test.mjs` (two devices, and a reset across them) and `tools/stats-e2e.js` (browser).
 - **Back and the screen** (`initBack`, `syncWakeLock`): in a game a phone's (or the browser's) Back button steps back
   like Esc instead of leaving the page: it closes the start-of-game card, a screen, a panel or a mode, clears the
   selection, and with nothing open brings up the pause menu (a history entry is added on entering a game and put back

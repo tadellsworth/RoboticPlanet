@@ -2,7 +2,7 @@
 // main menu, played past its first game minute and left (it counts as left, with its time); Continue loads it again
 // and it is won (it moves from left to won: still one game); a second game is won outright. More, Stats shows them,
 // and so does Your account's Your stats (opened directly here: no relay from file://). No page errors. A screenshot of
-// the Stats screen goes to outDir.
+// the Stats screen goes to outDir. Then Reset stats: its confirm step, backing out, and the reset.
 // Usage: node tools/stats-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -71,6 +71,18 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const shown = await page.evaluate(() => ({ open: !$('screen-life').hidden, text: $('lf-body').textContent }));
   check('More, Stats opens the Stats screen with the games', shown.open && /Games played\s*2/.test(shown.text) && /Versus/.test(shown.text), shown.text.slice(0, 300));
   await page.screenshot({ path: path.join(out, 'stats-screen.png') });
+  // Reset stats: a confirm step first (Keep them backs out), then Reset: zero.
+  await page.click('#lf-reset-go'); await page.waitForTimeout(200);
+  const ask = await page.evaluate(() => $('lf-reset').textContent);
+  check('Reset stats asks first', /Reset all your lifetime stats\? This can't be undone\./.test(ask), ask);
+  await page.screenshot({ path: path.join(out, 'stats-reset.png') });
+  await page.click('#lf-reset-no'); await page.waitForTimeout(200);
+  check('Keep them leaves them', (await totals()).played === 2);
+  await page.click('#lf-reset-go'); await page.waitForTimeout(200);
+  await page.click('#lf-reset-yes'); await page.waitForTimeout(300);
+  const after = await page.evaluate(() => $('lf-body').textContent);
+  T = await totals();
+  check('Reset: zero, and the screen says so', T.played === 0 && T.ms === 0 && /Games played\s*0/.test(after) && /Stats reset/.test(after), T);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   check('Esc closes it', await page.evaluate(() => $('screen-life').hidden));
   check('no page errors', !errors.length, errors);

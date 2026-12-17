@@ -12,6 +12,13 @@
  * device by device, the higher seq winning (statsMerge): nothing is lost and nothing counts twice, however often two
  * devices (or a device signing in with what it played signed out) merge. The totals add the devices up (statsSum).
  *
+ * Reset (Reset stats, statsReset): the document carries a reset epoch (reset: the time of the latest reset) and every
+ * rec the epoch it counts under (ep). Two copies merge to the later epoch, and a rec from before it is dropped (statsDoc),
+ * so a reset reaches every device as the account syncs and an old copy (another device's, or the account's) can't bring
+ * the old counts back. Signed in, a reset is that (the account's stats, everywhere); signed out, it's this device only:
+ * the other devices' recs kept here go (they're the account's) and this device counts under a new id, the account's
+ * stats untouched. A game begun before a reset (ss.at, before statsSince) counts nothing afterwards, Continue or not.
+ *
  * A rec: ms (real time played, ms), pm (ms by mode), g (by mode: { w, l, d, q } won, lost, drawn, left unfinished),
  * bots, blds, hq (robots built, buildings completed, enemy Command Bases captured), maps (games by map type), long and
  * fast ({ t: game seconds, map, mode, at }: the longest game, the fastest win). Modes (statsModeOf): 'vs:<difficulty>'
@@ -28,6 +35,7 @@
 
 const STATS_KEY = 'terrafall.stats';
 const STATS_DEV_KEY = 'terrafall.statsDevice';
+const STATS_SINCE_KEY = 'terrafall.statsSince'; // (this device's last reset, signed in or out: not synced)
 const STATS_FLUSH = 120;     // seconds between writes in a game (each write is a sync to the account when signed in)
 const STATS_LEFT_MIN = 60;   // game seconds a game left unfinished must have run to count as a game
 const STATS_MODES = [
@@ -37,20 +45,26 @@ const STATS_MODES = [
 
 /* ------------------------------------------------------------------ the counting (pure: tools/stats-test.js runs these) */
 
-function statsBlank() { return { seq: 0, at: 0, ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, maps: {}, long: null, fast: null }; }
+function statsBlank() { return { seq: 0, at: 0, ep: 0, ms: 0, pm: {}, g: {}, bots: 0, blds: 0, hq: 0, maps: {}, long: null, fast: null }; }
 
-/** A stored document, read safely (anything unreadable: empty). */
-function statsDoc(v) {
+/** A document's reset epoch (0: never reset). */
+function statsEpoch(v) { const r = v && typeof v === 'object' ? +v.reset : 0; return Number.isFinite(r) && r > 0 ? r : 0; }
+
+/** A stored document, read safely (anything unreadable: empty), with only the recs from its latest reset on (`min`: a later one). */
+function statsDoc(v, min) {
   const d = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const dev = d.dev && typeof d.dev === 'object' && !Array.isArray(d.dev) ? d.dev : {};
-  const out = { v: 1, dev: {} };
-  for (const [id, r] of Object.entries(dev)) if (r && typeof r === 'object' && Number.isFinite(r.seq)) out.dev[id] = r;
+  const reset = Math.max(statsEpoch(d), min || 0), out = { v: 1, dev: {} };
+  if (reset) out.reset = reset;
+  for (const [id, r] of Object.entries(dev)) if (r && typeof r === 'object' && Number.isFinite(r.seq) && (+r.ep || 0) >= reset) out.dev[id] = r;
   return out;
 }
 
-/** Two documents made one: each device's rec from whichever copy has it further on (its higher seq). */
+/** Two documents made one: the later reset, then each device's rec from whichever copy has it further on (its higher seq). */
 function statsMerge(a, b) {
-  const A = statsDoc(a), B = statsDoc(b), out = { v: 1, dev: { ...A.dev } };
+  const R = Math.max(statsEpoch(a), statsEpoch(b));
+  const A = statsDoc(a, R), B = statsDoc(b, R), out = { v: 1, dev: { ...A.dev } };
+  if (R) out.reset = R;
   for (const [id, r] of Object.entries(B.dev)) {
     const o = out.dev[id];
     if (!o || r.seq > o.seq || (r.seq === o.seq && (r.ms || 0) > (o.ms || 0))) out.dev[id] = r;
@@ -124,10 +138,10 @@ const STATS = { rec: null, id: '', S: null, on: false, g: null, mode: '', map: '
 function statsLS(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function statsRead() { try { return statsDoc(JSON.parse(statsLS(STATS_KEY) || 'null')); } catch (e) { return statsDoc(null); } }
 
-/** This device's id (made once; not synced: each device counts under its own). */
-function statsDevice() {
-  if (STATS.id) return STATS.id;
-  let id = statsLS(STATS_DEV_KEY);
+/** This device's id (made once, and again by a reset signed out: `fresh`; not synced: each device counts under its own). */
+function statsDevice(fresh) {
+  if (STATS.id && !fresh) return STATS.id;
+  let id = fresh ? '' : statsLS(STATS_DEV_KEY);
   if (!id || !/^[a-z0-9]{6,24}$/.test(id)) {
     id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
     try { localStorage.setItem(STATS_DEV_KEY, id); } catch (e) { /* storage blocked: counted for this session only */ }
@@ -136,10 +150,24 @@ function statsDevice() {
 }
 function statsRec() {
   if (STATS.rec) return STATS.rec;
-  const r = statsRead().dev[statsDevice()];
-  STATS.rec = { ...statsBlank(), ...(r || {}) };
+  const d = statsRead(), r = d.dev[statsDevice()];
+  STATS.rec = { ...statsBlank(), ...(r || {}), ep: statsEpoch(d) };
   for (const k of ['pm', 'g', 'maps']) if (!STATS.rec[k] || typeof STATS.rec[k] !== 'object') STATS.rec[k] = {};
   return STATS.rec;
+}
+
+/** When stats last started from nothing here: the latest reset (the account's, or this device's own). */
+function statsSince(doc) { return Math.max(statsEpoch(doc || statsRead()), +statsLS(STATS_SINCE_KEY) || 0); }
+
+/**
+ * A reset come in (the account synced one from another device): this device's rec starts again under it, its seq going
+ * on, and the game followed, begun before it, stops counting. Before each write and each new game.
+ */
+function statsCatchUp(doc) {
+  const R = statsEpoch(doc);
+  if (!STATS.rec || (+STATS.rec.ep || 0) >= R) return;
+  STATS.rec = { ...statsBlank(), seq: STATS.rec.seq || 0, ep: R };
+  if (STATS.g && STATS.g.ss && (+STATS.g.ss.at || 0) < statsSince(doc)) STATS.on = false;
 }
 
 /** Write this device's rec into what's stored (which the account sync may have merged into since: kept). */
@@ -147,10 +175,12 @@ function statsFlush(force) {
   if (!STATS.dirty || (!force && STATS.flushT > 0)) return;
   STATS.flushT = STATS_FLUSH;
   STATS.dirty = false;
+  const stored = statsRead();
+  statsCatchUp(stored);
   const rec = statsRec();
   rec.seq = (rec.seq || 0) + 1;
   rec.at = Date.now();
-  const doc = statsMerge(statsRead(), { v: 1, dev: { [statsDevice()]: rec } });
+  const doc = statsMerge(stored, { v: 1, ...(rec.ep ? { reset: rec.ep } : {}), dev: { [statsDevice()]: rec } });
   try { localStorage.setItem(STATS_KEY, JSON.stringify(doc)); } catch (e) { /* storage blocked or full */ }
 }
 
@@ -202,7 +232,10 @@ function statsBegin() {
     const old = metaGames().filter((e) => e !== g && e.ss && e.seed === S.seed && e.mode === g.mode).sort((a, b) => b.born - a.born)[0];
     if (old) { g.ss = old.ss; delete old.ss; }
   }
-  if (!g.ss) { const c = S.time > 5 ? statsNow(S) : {}; g.ss = { r: c.bots || 0, b: c.blds || 0, h: c.hq || 0 }; } // (a save from elsewhere: from here on)
+  if (!g.ss) { const c = S.time > 5 ? statsNow(S) : {}; g.ss = { r: c.bots || 0, b: c.blds || 0, h: c.hq || 0, at: Date.now() }; } // (a save from elsewhere: from here on)
+  const doc = statsRead();
+  statsCatchUp(doc);
+  if ((+g.ss.at || 0) < statsSince(doc)) { STATS.on = false; return; } // (begun before a reset: it counts nothing now)
   STATS.g = g;
   META.gamesDirty = true;
 }
@@ -264,6 +297,29 @@ function statsLeave() {
   STATS.S = null;
 }
 
+/**
+ * Reset stats. Signed in: the account's, on every device (a new reset epoch, later than any before: every copy merged
+ * with this one drops what came before it). Signed out: this device's (the other devices' recs kept here go, this device
+ * counts under a new id; the epoch stays, so the account's stats, signing in again, aren't touched). Either way the game
+ * followed, if any, and any game begun before now count nothing more (statsSince).
+ */
+function statsReset() {
+  const signed = typeof acctMe === 'function' && !!acctMe();
+  const now = Date.now(), d = statsRead(), old = statsRec();
+  let R = statsEpoch(d);
+  if (signed) R = Math.max(now, R + 1);
+  else statsDevice(true);
+  STATS.rec = { ...statsBlank(), seq: signed ? (old.seq || 0) + 1 : 1, at: now, ep: R };
+  STATS.dirty = false; STATS.on = false;
+  const doc = { v: 1, ...(R ? { reset: R } : {}), dev: { [statsDevice()]: STATS.rec } };
+  try {
+    localStorage.setItem(STATS_SINCE_KEY, String(now));
+    localStorage.setItem(STATS_KEY, JSON.stringify(doc));
+  } catch (e) { /* storage blocked: reset for this session only */ }
+  if (signed && typeof acctSync === 'function') acctSync(true, 'now').catch(() => {});
+  return doc;
+}
+
 /* ------------------------------------------------------------------ the Stats screen */
 
 /** Time played: "12 h 05 min", "42 min", "under a minute". */
@@ -310,9 +366,31 @@ function renderLifeStats() {
       : 'Kept on this device.';
   $('lf-body').innerHTML = `<p class="mode-desc">${kept} Each game counts once, when it ends: a game you leave before the end counts as <b>left</b> (finish it later with Continue and it counts as won or lost instead). Replays and Observer games don't count.</p>
     <div class="rc-tiles lf-tiles">${tiles}</div>
-    <h3>By mode</h3>${table}${mapList}`;
+    <h3>By mode</h3>${table}${mapList}
+    <div class="lf-reset" id="lf-reset"></div>`;
   const si = $('lf-signin');
   if (si) si.onclick = () => { sfx('click'); closeLifeStats(); openAccount(); };
+  statsResetRow(signed, false);
+}
+
+/** The Reset stats button at the foot of the Stats screen, and its confirm step (`ask`). */
+function statsResetRow(signed, ask, done) {
+  const el = $('lf-reset');
+  if (!el) return;
+  if (!ask) {
+    el.innerHTML = (done ? '<span class="lf-reset-ask">Stats reset: they count from zero again.</span>' : '') +
+      '<button type="button" class="btn small ghost" id="lf-reset-go">Reset stats</button>';
+    $('lf-reset-go').onclick = () => { sfx('click'); statsResetRow(signed, true); };
+    return;
+  }
+  const who = signed
+    ? 'Every device you\'re signed in on starts again from zero.'
+    : 'This device\'s stats only: your account\'s, if you sign in, aren\'t touched.';
+  el.innerHTML = `<span class="lf-reset-ask"><b>Reset all your lifetime stats? This can't be undone.</b> ${who}</span>
+    <button type="button" class="btn small danger" id="lf-reset-yes">Reset</button><button type="button" class="btn small ghost" id="lf-reset-no">Keep them</button>`;
+  $('lf-reset-yes').onclick = () => { sfx('click'); statsReset(); renderLifeStats(); statsResetRow(signed, false, true); };
+  $('lf-reset-no').onclick = () => { sfx('click'); statsResetRow(signed, false); };
+  $('lf-reset-no').focus();
 }
 
 function openLifeStats() {
