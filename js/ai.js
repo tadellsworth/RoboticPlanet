@@ -1283,9 +1283,14 @@ function aiThink(p) {
   }
 
   // 2) Retire gatherers and pumps that have run dry so their worker can be reused.
+  // (Warlord, aiSharp: also a Mine or Crystal Tap that has had nothing it can gather for AI_DRY_GATHER s, its last
+  // deposits in reach lying across a border or under enemy guns (aiGathers): gatherReach still counted them, so it stood
+  // and held those deposits from a new one. In the owner's Dec 16 game a Warden's two Taps stood so from minute 15, with
+  // Crystal left in its land, and it made one Chip in the next 20 minutes.)
   for (const b of me) {
     const def = BDEFS[b.type];
-    if (b.built && def.gather && S.time - b.born > 30 && gatherReach(b.x, b.y, b.type) === 0 && !(b.stock[RES[def.gather].good] > 1)) {
+    if (b.built && (b.type === 'mine' || b.type === 'tap') && aiSharp(p) && !b.underFire && !aiGathers(b)) b.aiDryT = b.aiDryT ?? S.time; else delete b.aiDryT;
+    if (b.built && def.gather && S.time - b.born > 30 && (gatherReach(b.x, b.y, b.type) === 0 || S.time - (b.aiDryT ?? S.time) >= AI_DRY_GATHER) && !(b.stock[RES[def.gather].good] > 1)) {
       // A Quarry out of boulders still cuts or digs Stone: it's only moved if there's a boulder field to go to.
       if (def.bedrock && (rockFacesIn(b.x, b.y, def.radius) > 0 || !aiFindSpot(p, b.type, lander))) continue;
       demolish(b);
@@ -6523,6 +6528,8 @@ function aiHaulMore(p, me) {
  * Smelters and then the Chip Fabs and the Bot Foundry waited for it, and the Haulers carried it two at a time.
  */
 const AI_FAR_TRUCK = { per: 50, most: 4 };
+/** A Warlord's Mine or Crystal Tap with nothing it can gather for this long is taken down (see aiThink, 2). */
+const AI_DRY_GATHER = 120;
 function aiFarTrucks(p, me) {
   if (!diffAtLeast('hard') || S.mode === 'colony') return 0;
   let run = 0;
@@ -9328,6 +9335,29 @@ function aiLogistics(p, me, lander) {
   }
   aiDepotCrew(p, me, lander);
   aiUnderFire(p, me, lander);
+  aiChainFirst(p, me);
+}
+
+/*
+ * The chain first (Warlord, aiSharp; the Chips job, Dec 17 2026): while its Alloy or Chips run short (under `on` of
+ * either in hand, with a Bot Foundry standing), every Smelter and Chip Fab of its own is set to High priority, so their
+ * Ore, Fiber, Crystal and Alloy come before the sites' and the garrisons' goods and they are staffed first; back to
+ * Normal once it holds `off` of both. (Only the first of each kind was High, from the day it went up: in the owner's
+ * Warlord games the rest stood "Waiting for Ore" and "Waiting for Alloy" for most of the game, or without a Worker,
+ * while the Haulers carried Cement to sites, and the colonies went without Chips for 6 to 14 minutes at a time.)
+ */
+const AI_CHAIN_FIRST = { on: { alloy: 4, chip: 2 }, off: { alloy: 10, chip: 5 } };
+function aiChainFirst(p, me) {
+  if (!aiSharp(p)) return;
+  const P = S.players[p], have = playerGoods(p), A = AI_CHAIN_FIRST;
+  if (!me.some((b) => b.type === 'foundry' && b.built)) P.chainFirst = 0;
+  else if ((have.alloy || 0) < A.on.alloy || (have.chip || 0) < A.on.chip) P.chainFirst = 1;
+  else if ((have.alloy || 0) >= A.off.alloy && (have.chip || 0) >= A.off.chip) P.chainFirst = 0;
+  for (const b of me) {
+    if (!b.built || (b.type !== 'smelter' && b.type !== 'fab')) continue;
+    if (P.chainFirst && !b.prio) { b.prio = 'high'; b.chainHi = 1; }
+    else if (!P.chainFirst && b.chainHi) { if (b.prio === 'high') delete b.prio; delete b.chainHi; }
+  }
 }
 
 /*
