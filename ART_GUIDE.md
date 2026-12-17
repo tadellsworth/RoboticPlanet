@@ -2365,11 +2365,13 @@ boxes) stays as the fallback while an image is missing.
   roof and door read under it.
 - **The trolley** (`yard-trolley`): a dark carriage on the girders' rails, its hoist drum and motor and a work light
   under it, rendered parked over the middle of the stack. Parked there when idle. While a vehicle handles boxes there
-  the code runs **one real crane cycle a box** (`yardCycle`), paced so all the vehicle's boxes go across in its actual
-  handling time (`CONTAINER.lift` a box; `yardWork` keeps the time running smoothly between the sim's steps).
+  the code runs **one real crane cycle for every `yardPer()` boxes** (`yardCycle`), paced so all the vehicle's boxes go
+  across in its actual handling time (`CONTAINER.lift` a box; `yardWork` keeps the time running smoothly between the
+  sim's steps). Since `lift` became 0.09 s (Dec 17 2026) that is two boxes a cycle, the second drawn stacked on the
+  first under the spreader, so a cycle still takes `YARD_CYCLE` (0.18 s) and reads as motion, not a blur.
   Loading: down onto the stack's top box, lift, carry it out, lower it onto the vehicle, let go, back. Unloading the
-  other way round, the vehicle's last box first. The box count on the vehicle and the stack change one box at a time
-  as each is lifted or set down (`boxGoodsOf` with `bxShow`; the load's boxes stand on top of the store's stack, with
+  other way round, the vehicle's last box first. The box count on the vehicle and the stack change with each lift
+  as its boxes are lifted or set down (`boxGoodsOf` with `bxShow`; the load's boxes stand on top of the store's stack, with
   room kept for them). The trolley rides the girder (`YARD_ART.reach`: its run from the parked spot) to over the box's
   bay and tier (`bay00`..`bay11`, `boxH`) and over the vehicle's slot.
 - **The vehicle at the crane** (code, `yardPark`, `drawYardVehicle`): in the sim a vehicle handling at a yard waits

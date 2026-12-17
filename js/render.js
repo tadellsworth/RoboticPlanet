@@ -8618,7 +8618,7 @@ function drawBoxes(ctx, goods, sx, sy, ang, x0, len, wid, s, slots) {
  * Per frame: the yards a vehicle is craning boxes at now (building id → { u: the vehicle, load: loading or not, g: a
  * good aboard, n: its boxes, t: handling seconds left, e: seconds of it done }). `e` runs on between the sim's steps (at
  * the game's speed, still while paused), so the crane moves smoothly though a box takes only a few steps
- * (CONTAINER.lift). Loose goods, and boxes unpacked by hand where there is no yard, are not here: nothing is craned.
+ * (CONTAINER.lift: under 3). Loose goods, and boxes unpacked by hand where there is no yard, are not here: nothing is craned.
  */
 function yardWork() {
   if (R.yw && R.ywAt === R.time && R.ywOf === S) return R.yw;
@@ -8638,32 +8638,39 @@ function yardWork() {
 }
 
 /**
- * Where yard work w (yardWork) is in its crane's cycle, one cycle a box in CONTAINER.lift s, so that all the vehicle's
- * boxes go across in its handling time. Loading, box i: the spreader goes down onto the stack's top box, lifts it, the
+ * Where yard work w (yardWork) is in its crane's cycle, one cycle for every yardPer() boxes (CONTAINER.lift s each), so
+ * that all the vehicle's boxes go across in its handling time: a box at a time while a lift is slow enough to follow, two
+ * (or more) a cycle once it is quicker than YARD_CYCLE s, so the motion stays legible (drawing only; the sim's handling
+ * time is unchanged). Loading, cycle i: the spreader goes down onto the stack's top box, lifts it, the
  * trolley carries it out over the vehicle, lowers it onto its slot, lets go and runs back. Unloading the other way:
  * out empty, down onto the vehicle's last box, up, back over the stack, down onto it, let go, up. `pos` how far along
  * the trolley's way it is (0 over the stack, 1 over the vehicle), `dn` how far down the spreader is at that end (0..1),
- * `carry` a box under it, `box` which of the vehicle's boxes (boxGoodsOf order), `veh` the boxes on the vehicle now and
+ * `carry` a box under it, `box` which of the vehicle's boxes (boxGoodsOf order; `box2` a second, stacked on it, or -1), `veh` the boxes on the vehicle now and
  * `stk` those of its load on the stack, `slot` the vehicle's slot under the hook (between two while it draws up to the
  * next), `land` how long since a box was let go (in cycles; -1 none) and `landAt` where ('veh' or 'stack').
  */
+const YARD_CYCLE = 0.18; // (game seconds: the shortest drawn crane cycle; a quicker CONTAINER.lift moves 2+ boxes a cycle)
+/** How many boxes the drawn crane moves a cycle (yardCycle): 1 while CONTAINER.lift is at least YARD_CYCLE, else more. */
+function yardPer() { return Math.max(1, Math.round(YARD_CYCLE / CONTAINER.lift)); }
 function yardCycle(w) {
-  const q = w.e / CONTAINER.lift, i = Math.min(w.n - 1, Math.floor(q)), p = Math.min(1, q - i), last = i >= w.n - 1;
-  const E = (a, b) => smoothstep01(clamp((p - a) / (b - a), 0, 1));
-  const o = { p, pos: 0, dn: 0, carry: false, box: 0, veh: 0, stk: 0, slot: 0, land: -1, landAt: null };
+  const per = yardPer(), m = Math.ceil(w.n / per), q = w.e / (CONTAINER.lift * per), i = Math.min(m - 1, Math.floor(q)), p = Math.min(1, q - i), last = i >= m - 1;
+  const a = i * per, k = Math.min(w.n, a + per) - a, mid = a + (k - 1) / 2; // (this cycle's boxes: a .. a + k - 1; the hook over their middle)
+  const a2 = a + per, mid2 = last ? mid : a2 + (Math.min(w.n, a2 + per) - a2 - 1) / 2; // (and the next cycle's, drawn up to as this one ends)
+  const E = (lo, hi) => smoothstep01(clamp((p - lo) / (hi - lo), 0, 1));
+  const o = { p, pos: 0, dn: 0, carry: false, box: 0, box2: -1, veh: 0, stk: 0, slot: 0, land: -1, landAt: null };
   if (w.load) {
     o.pos = p < 0.22 ? 0 : p < 0.5 ? E(0.22, 0.5) : p < 0.72 ? 1 : 1 - E(0.72, 1);
     o.dn = p < 0.1 ? E(0, 0.1) : p < 0.22 ? 1 - E(0.1, 0.22) : p < 0.5 ? 0 : p < 0.62 ? E(0.5, 0.62) : p < 0.72 ? 1 - E(0.62, 0.72) : 0;
-    o.carry = p >= 0.1 && p < 0.62; o.box = i;
-    o.veh = i + (p >= 0.62 ? 1 : 0); o.stk = w.n - i - (p >= 0.1 ? 1 : 0);
-    o.slot = i + (last ? 0 : E(0.66, 1));
+    o.carry = p >= 0.1 && p < 0.62; o.box = a; o.box2 = k > 1 ? a + 1 : -1;
+    o.veh = a + (p >= 0.62 ? k : 0); o.stk = w.n - a - (p >= 0.1 ? k : 0);
+    o.slot = mid + (mid2 - mid) * E(0.66, 1);
     if (p >= 0.62) { o.land = p - 0.62; o.landAt = 'veh'; }
   } else {
     o.pos = p < 0.28 ? E(0, 0.28) : p < 0.52 ? 1 : p < 0.8 ? 1 - E(0.52, 0.8) : 0;
     o.dn = p < 0.28 ? 0 : p < 0.4 ? E(0.28, 0.4) : p < 0.52 ? 1 - E(0.4, 0.52) : p < 0.8 ? 0 : p < 0.9 ? E(0.8, 0.9) : 1 - E(0.9, 1);
-    o.carry = p >= 0.4 && p < 0.9; o.box = w.n - 1 - i;
-    o.veh = w.n - i - (p >= 0.4 ? 1 : 0); o.stk = i + (p >= 0.9 ? 1 : 0);
-    o.slot = w.n - 1 - i - (last ? 0 : E(0.45, 1));
+    o.carry = p >= 0.4 && p < 0.9; o.box = w.n - 1 - a; o.box2 = k > 1 ? w.n - 2 - a : -1;
+    o.veh = w.n - a - (p >= 0.4 ? k : 0); o.stk = a + (p >= 0.9 ? k : 0);
+    o.slot = w.n - 1 - mid - (mid2 - mid) * E(0.45, 1);
     if (p >= 0.9) { o.land = p - 0.9; o.landAt = 'stack'; }
   }
   return o;
@@ -8806,7 +8813,7 @@ function yardTint(e, g) {
  * stack, its cables down to the spreader `low` world units below its travelling height, and a box of good `carry`
  * hanging from it.
  */
-function drawYardArt(ctx, A, cx, cy, u, up, stack, veh, tx, ty, low, carry, arm) {
+function drawYardArt(ctx, A, cx, cy, u, up, stack, veh, tx, ty, low, carry, arm, carry2) {
   const Y = YARD_ART, g0 = ctx.globalAlpha, at = (p, dx = 0, dy = 0) => [cx + (p[0] + dx) * u, cy + (p[1] + dy) * u];
   drawArt(ctx, A.pad, cx, cy, u);
   const box = (g, dx, dy) => withTod(ctx, A.box, (e) => drawArtRaw(ctx, yardTint(e, g), cx + dx * u, cy + dy * u, u));
@@ -8844,6 +8851,7 @@ function drawYardArt(ctx, A, cx, cy, u, up, stack, veh, tx, ty, low, carry, arm)
   if (carry) { // (its foot a spreader and a box below the spreader's top)
     const hx = Y.spr[0] + tx + dsx + (Y.sprLow[0] - Y.spr[0]) * Y.hang - Y.bay00[0], hy = Y.spr[1] + ty + dsy + (Y.sprLow[1] - Y.spr[1]) * Y.hang - Y.bay00[1];
     box(carry, hx, hy);
+    if (carry2) box(carry2, hx, hy + Y.boxH);
   }
   ctx.globalAlpha = g0;
 }
@@ -8875,7 +8883,7 @@ function yardCrane(b, w, k) {
     else {
       lowV = Y.armLow;
       const vx = qv[0] - Y.spr[0] - dS[0] * (lowV + Y.hang), vy = qv[1] - Y.spr[1] - dS[1] * (lowV + Y.hang), ax = clamp(vx, Y.reach[0], Y.reach[1]);
-      o.arm = { ax, x: vx, y: vy, ext: smoothstep01(clamp(w.e / (CONTAINER.lift * 0.3), 0, 1)) };
+      o.arm = { ax, x: vx, y: vy, ext: smoothstep01(clamp(w.e / (CONTAINER.lift * yardPer() * 0.3), 0, 1)) };
       path.push([ax, 0], [vx, vy]);
     }
   }
@@ -8891,6 +8899,7 @@ function yardCrane(b, w, k) {
   o.tx = pt[0]; o.ty = pt[1];
   o.low = c.dn * (c.pos < 0.5 ? lowS : lowV);
   o.carry = c.carry ? full[c.box] || w.g : null;
+  o.carry2 = c.carry && c.box2 >= 0 ? full[c.box2] || w.g : null; // (a second box, stacked on the first, at two a lift)
   return o;
 }
 
@@ -8899,7 +8908,7 @@ function yardCrane(b, w, k) {
  * else drawn in code: ART_GUIDE.md Batch 48): a concrete pad at the front left of the building with a stack of boxes in its goods' colours
  * (more the fuller the store), and a yellow gantry crane over it whose boom reaches over the building, where vehicles
  * load. While one is handling boxes there (yardWork) the vehicle stands beside the building (yardPark) and the crane
- * moves its boxes one by one in its handling time (yardCrane, yardCycle): onto it from the stack when loading, off it
+ * moves its boxes across in its handling time (one or two a lift: yardPer) (yardCrane, yardCycle): onto it from the stack when loading, off it
  * onto the stack when unloading, reaching out along an arm when it stands beyond the girder; otherwise the trolley
  * waits over the stack. At night the crane's lamps are lit. Still going up (its build time): the crane stands faded,
  * without its boom's load.
@@ -8913,7 +8922,7 @@ function drawYard(ctx, b, cx, cy, s) {
     // The art: the crane's cycle for the vehicle being worked (yardCrane), the vehicle under it.
     const w = up ? yardWork().get(b.id) : null, cr = yardCrane(b, w, k), YA = YARD_ART;
     const veh = cr.c && cr.pk ? () => drawYardVehicle(ctx, b, cx, cy, s, w, cr.c, cr.pk) : null;
-    drawYardArt(ctx, A, cx, cy, u, up, cr.stack, veh, cr.tx, cr.ty, cr.low, cr.carry, cr.arm);
+    drawYardArt(ctx, A, cx, cy, u, up, cr.stack, veh, cr.tx, cr.ty, cr.low, cr.carry, cr.arm, cr.carry2);
     const night = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
     if (night > 0.02 && up && typeof fxGlow === 'function') {
       fxGlow(ctx, X(YA.lampL[0]), Y(YA.lampL[1]), u * 0.1, '#ffc46b', night * 0.9);
@@ -8961,7 +8970,7 @@ function drawYard(ctx, b, cx, cy, s) {
   ctx.fillStyle = yTod('#20232a'); ctx.fillRect(X(tx - 0.045), Y(beam - 0.035), 0.09 * u, 0.06 * u);
   ctx.strokeStyle = yTod('#1a1c20'); ctx.lineWidth = Math.max(0.6, lw * 0.4);
   ctx.beginPath(); ctx.moveTo(X(tx - 0.03), Y(beam + 0.02)); ctx.lineTo(X(tx - 0.03), Y(beam + drop)); ctx.moveTo(X(tx + 0.03), Y(beam + 0.02)); ctx.lineTo(X(tx + 0.03), Y(beam + drop)); ctx.stroke();
-  if (carry) { const c = boxCols(carry); ctx.fillStyle = yTod('#15171c'); ctx.fillRect(X(tx - BL / 2) - 0.5, Y(beam + drop) - 0.5, BL * u + 1, (BD + BH) * u + 1); ctx.fillStyle = yTod(c.top); ctx.fillRect(X(tx - BL / 2), Y(beam + drop), BL * u, BD * u); ctx.fillStyle = yTod(c.body); ctx.fillRect(X(tx - BL / 2), Y(beam + drop + BD), BL * u, BH * u); }
+  for (const [g, up2] of [[carry, 0], [cr.carry2, BH]]) if (carry && g) { const c = boxCols(g), y0 = beam + drop - up2; ctx.fillStyle = yTod('#15171c'); ctx.fillRect(X(tx - BL / 2) - 0.5, Y(y0) - 0.5, BL * u + 1, (BD + BH) * u + 1); ctx.fillStyle = yTod(c.top); ctx.fillRect(X(tx - BL / 2), Y(y0), BL * u, BD * u); ctx.fillStyle = yTod(c.body); ctx.fillRect(X(tx - BL / 2), Y(y0 + BD), BL * u, BH * u); } // (two stacked at two a lift)
   ctx.fillStyle = yTod('#3a3d44'); ctx.fillRect(X(tx - 0.06), Y(beam + drop) - lw * 0.6, 0.12 * u, lw * 1.2); // (the spreader)
   ctx.globalAlpha = g0;
   // Night: the lamps on the girder's ends and under the trolley.
@@ -8994,7 +9003,7 @@ function yardTouches(ctx, b, cx, cy, u, s, w, cr, night) {
   if (puff) { ctx.drawImage(puff, x - r * 1.3, y - r * 0.5, r * 2.6, r); }
   ctx.globalAlpha = ga;
   if (f < 0.35 && typeof fxGlow === 'function') fxGlow(ctx, x, y - u * 0.03, u * 0.08, '#fff6e0', (1 - f / 0.35) * 0.5);
-  const id = w.u.id * 64 + Math.floor(w.e / CONTAINER.lift);
+  const id = w.u.id * 64 + Math.floor(w.e / (CONTAINER.lift * yardPer()));
   if (!R.yClank || R.yClankOf !== S) { R.yClank = new Map(); R.yClankOf = S; }
   if (R.yClank.get(b.id) !== id) { R.yClank.set(b.id, id); if (s >= 40 && typeof sfx === 'function') sfx('clank'); }
 }

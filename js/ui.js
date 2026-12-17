@@ -9282,7 +9282,7 @@ function refreshDepotVans(b) {
 
 /** How much faster a yard turns a vehicle round than loose handling, in words ("about 2½ times"). */
 function yardFaster() {
-  const k = (CONTAINER.box / CONTAINER.lift) * CONTAINER.loose, h = Math.round(k * 2) / 2;
+  const k = (CONTAINER.box / CONTAINER.lift) * CONTAINER.loose, h = Math.floor(k * 2) / 2;
   return `about ${Math.floor(h)}${h % 1 ? '½' : ''} times`;
 }
 /**

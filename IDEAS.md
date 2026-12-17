@@ -689,7 +689,7 @@ while their road is paved (`aiGatherHold`: 4 draws). Shipped Dec 4: Mine and Tap
 full gatherers (`aiHaulMore`, `AI_DIG_SPOT`); the owner accepted draws moving to other games. **Open:** a hard finish
 (a rule the player would see: e.g. from an hour in, a rival ahead gathers everything for one storm; it needs its own
 design); far roads still wait for a free Worker. **The owner's calls (Dec 3 2026):** container loading times stay as they
-are (`CONTAINER.loose` 0.06 s, `lift` 0.18 s).
+are (`CONTAINER.loose` 0.06 s, `lift` 0.18 s). Changed Dec 17 2026: `lift` halved to 0.09 s (below, Containers).
 
 ## Work under fire and Collect crates under fire (built Dec 2 2026)
 
@@ -839,7 +839,7 @@ economic effect**; they only matter on a busy line, and nobody's lines are busy.
   plain ends and 95.2 between two yards (+6%), so a yard earns back its 4 Cement and 3 Alloy in about 2.5 minutes; on
   20 tiles 140 against 168 (+20%), about 30 s. A Road Train: 54 against 60.8 on 50 tiles (+13%), 90 against 109 on 20
   (+21%); a Freight Truck +5%. On a line at a few goods a minute, never.
-- *Tuning, if the owner wants yards to count (none shipped;* flat-out shuttles, 50 / 20 tiles, plain ends to two yards):
+- *Tuning, if the owner wants yards to count (option 1 shipped Dec 17 2026, below;* flat-out shuttles, 50 / 20 tiles, plain ends to two yards):
   1. `lift` 0.09 (from 0.18): Freight Train +13% / +32%, Road Train +19% / +24%; nothing changes without yards.
   2. One box more for a train loaded at a yard (Freight Train 8 boxes, 64 goods against 56; Road Train 5, 40 against
      30): Road Train +41% on 50 tiles; nothing changes without yards. (Not for the Freight Truck: one box more doubles
@@ -849,6 +849,12 @@ economic effect**; they only matter on a busy line, and nobody's lines are busy.
   A cheaper `cost` alone changes nothing: the cost is already small. None of these helps where lines stand idle, as the
   rival's mostly do: the bigger lever there is getting its trains to carry. (Scripts and results:
   `BENCH_RIVAL_YARDS=0` in tools/warlord-bench.js, which also logs each side's deliveries by vehicle as `frt` in its snaps.)
+- **Shipped Dec 17 2026 (the owner's call): option 1, `lift` 0.18 to 0.09.** A Freight Train's 7 boxes take 0.63 s an end
+  (3.36 s loose); flat out on 50 tiles a Freight Train carries 100.8 goods a minute between two yards against 89.6 plain
+  (+12.5%), a Road Train 64 against 54 (+18.5%); turnaround 5.3× and 4.9× (`tools/containers-test.js` §4, now 4-6×).
+  Nothing changes without yards. The drawn crane now moves two boxes a lift (`yardPer`, `YARD_CYCLE` in js/render.js)
+  so a cycle still takes 0.18 s and stays legible; the sim is unchanged by that. **Open:** whether the rival's yards now
+  shift the Warlord bench (not re-run; its lines mostly stand idle, so likely little).
 
 ## Space: The Ring, Orbital platforms, The Graveyard, The Void Fleet (built Nov 27-28 2026)
 

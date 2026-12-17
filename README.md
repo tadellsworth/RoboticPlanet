@@ -2489,13 +2489,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   aboard): 8 of one good to a box, the last of a good a part box that takes a slot and a lift like a full one; a
   vehicle takes `boxSlots` boxes, its carry / 8 rounded (Freight Truck 1, Road Train 4 = 32 goods, a small bump over
   30 loose, Freight Train 7; with the Cargo tech 1, 5, 8); a mixed load leaves out a kind no box is left for
-  (`assignHaul`). Its crane lifts a box in `lift` (0.18) s, on or off; boxes reaching an end with no yard are unpacked
+  (`assignHaul`). Its crane lifts a box in `lift` (0.09; 0.18 until Dec 17 2026, halved by the owner so yards pay) s, on or off; boxes reaching an end with no yard are unpacked
   by hand at the loose rate, and loose goods reaching a yard are handled loose. All automatic supply (supply orders,
   Rail Station and Depot auto supply, mixed loads, backhauls, trunk runs, Trade Terminal convoys) goes through
   `assignHaul`, so a run boxes whenever its pickup has a yard (`vehCap`: a yard's box capacity for the load). Measured
-  on a 50-tile line, shuttling flat out (`tools/containers-test.js` §4): a Freight Train turns round 2.66× faster at
-  two yards than at two plain ends (handling 2.5 s a round trip against 6.7), 95 goods a minute against 90 (before
-  handling time: 105); a Road Train 2.45× (1.5 s against 3.6), 61 a minute against 54 (before: 60); a yard at the
+  on a 50-tile line, shuttling flat out (`tools/containers-test.js` §4): a Freight Train turns round 5.3× faster at
+  two yards than at two plain ends (handling 1.3 s a round trip against 6.7), 101 goods a minute against 90 (+12.5%;
+  before handling time: 105); a Road Train 4.9× (0.7 s against 3.6), 64 a minute against 54 (+18.5%; before: 60, its
+  four boxes taking 32 to the loose 30); a yard at the
   pickup alone gives part of that. Without yards, rail carries about 14% less flat out on a 50-tile line (26% on 25
   tiles), Road Trains 10%, trucks 6%. Not yet (phases 2 and 3): Ports, Airfields and ships, aircraft; more cranes, a
   yard's stack and queues, raids on boxes; the rival building yards.
@@ -2504,7 +2505,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   with what's short) until it has one, then *Going up: its crane works in N s* or *Working: N boxes handled so far*
   (`b.cyN`, counted in `holdToHandle` as boxes are craned on or off there; a count only, hashed and saved) and a line on
   what it does. A vehicle stopped to handle says so on its panel (`handlingText`: *Loading 7 boxes by crane at the Rail
-  Station (0.9 s left)*, *Unloading by hand*, *Unpacking 4 boxes by hand at the Depot: no yard here*; a truck's panel
+  Station (0.4 s left)*, *Unloading by hand*, *Unpacking 4 boxes by hand at the Depot: no yard here*; a truck's panel
   stays open while it handles inside the store), with a **Boxes aboard** row. Line traffic counts goods that came
   through boxed again in `b.ln.x` (made the first time any do; `lineStats().boxed`): a station's or Depot's panel says
   the share boxed (or, on a busy line without a yard, suggests one), and the Economy panel's **Lines** tab marks each
@@ -2516,8 +2517,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   building, its trolley and spreader moved in code, lamps at night. **Loading and unloading are shown box by box**
   (drawing only, no sim state): the vehicle, inside the building in the sim, is drawn standing on the track or road
   beside it (`yardPark`: the right side first, then left, front, back; facing on from where it came), and the crane
-  runs one real cycle a box (`yardCycle`), paced so all its boxes go across in its handling time (`task.hT`,
-  `CONTAINER.lift` a box; `yardWork` runs the time on smoothly between sim steps): down onto the stack's top box, up,
+  runs one real cycle for every `yardPer()` boxes (`yardCycle`: one a cycle while a lift takes `YARD_CYCLE`, 0.18 s, or
+  more, else two or more, stacked on the spreader, so the motion stays legible at 0.09 s a box), paced so all its boxes go
+  across in its handling time (`task.hT`, `CONTAINER.lift` a box; `yardWork` runs the time on smoothly between sim steps): down onto the stack's top box, up,
   out over the vehicle's slot, down, let go, back (unloading the other way round, its last box first). The boxes on the
   vehicle and on the stack change one at a time as each is lifted or set down (`boxGoodsOf` with `bxShow`; the load's
   boxes stand on top of the store's stack). A Freight Train (Long Trains too) or Road Train draws up a car at a time so
@@ -7580,7 +7582,7 @@ node tools/containers-test.js
 Containers (a few minutes): a yard refused where it can't go, paid, working after its build time, one to a building;
 box capacity (1, 4, 7; Cargo tech 1, 5, 8), part boxes and one good to a box; handling times loose, craned and
 unpacked by hand, Haulers instant; Freight Train and Road Train shuttles with no yard, a yard at either end and both
-(turnaround 2–3× faster with two, more goods a minute); a save made mid-crane plays on to the same hash, two runs hash
+(turnaround 4–6× faster with two, more goods a minute); a save made mid-crane plays on to the same hash, two runs hash
 the same, and an older save with a Road Train mid-trip loads and delivers.
 
 ```bash
