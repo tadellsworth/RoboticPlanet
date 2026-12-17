@@ -1185,8 +1185,13 @@ Open:
 - A real grass-fire mechanic (spreading by wind, burning crops and groves): game state and a balance question.
 - Burning oil wells are looks only; a gameplay version (a burning well can't be rebuilt until a Worker or a firefighting
   unit caps it; the smoke blinding turrets) is the owner's call.
-- Burning oil's ruins are art now (ART_GUIDE Batch 54); the flame stays code. Open: other buildings destroyed by force
-  could leave a ruin the same way (the scene breaks any building's own model), instead of sinking out of sight.
+- Burning oil's ruins are art now (ART_GUIDE Batch 54); the flame stays code.
+- Ruins (built Dec 17 2026: `S.bruin`, `js/ruins.js`, ART_GUIDE Batch 56): every building destroyed by force leaves one,
+  by family, with the Command Base, Keep and Bot Foundry their own. Open: a ruin for each building of its own (the
+  generic scene breaks any building's model, but 100-odd sets of art at four times of day is a lot of weight); a ruin
+  for each megastructure of its own (one generic one stands in for all, scaled to the square); a Worker's order to
+  clear a ruin without building there (today salvage or a road clears it); should a ruin give cover, or slow robots,
+  or hide a sniper (it's looks only now); should the Murmur nest in old ruins.
 - Sound: crackling for the ground fires, a low boom for the shockwave's ring reaching the camera.
 - A renderer sprite set for scrap and bones; carrion birds over the old graveyards, not only fresh wrecks; whether ash
   should also stop Bio Farms and Harvesters.

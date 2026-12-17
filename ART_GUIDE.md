@@ -1412,8 +1412,8 @@ healing.
 | Burning oil (an Oil Pump, Refinery or Fuel Tank destroyed by force) | A roaring jet of flame from the wellhead: one long tongue the whole height with tongues of fire tearing up it, white-hot at its foot, swaying a little with the wind, sooty smoke torn off its top into a thick black column. Blackened, oil-soaked ground round it (`wfxSootBlot`); the ruin is the building's own, wrecked and charred: art, Batch 54 (`oilwell-ruin`, `refinery-ruin`, `fueltank-ruin`; drawn in code while it isn't loaded), with the flame rising from its wellhead or burst tank, red embers in it for a minute after the flame dies. A tank's flame is lower and wider. At night two flickering light pools, strong. The flame stays drawn in code (`wfxTongue`: soft, feathered tongues; it leans with the live wind and gutters out, which a baked `fx-oilfire` loop couldn't) |
 | Healing ground | Baked into the ground with the scars (`paintScarHeal`): the scorch and ash drawn fainter step by step (glass less), grass tufts in the biome's colours, then small flowers (white, yellow, pink, violet by biome: `WFX_BLOOM`), thickest on crater rims. Craters, stumps and scrap stay as they are |
 
-The collapse uses each building's own art (sunk, tilted and clipped at ground level), so no "ruined" version of any
-building is needed. The white flash, laser beams and the Pulse Turret's glow stay drawn in code.
+The collapse uses each building's own art (sunk, tilted and clipped at ground level); what it leaves standing is its
+ruin (Batch 56). The white flash, laser beams and the Pulse Turret's glow stay drawn in code.
 
 **Sprite sheets.** An animated effect is one image holding all its frames in a grid, the same size each, read
 left to right, then row by row. The game plays the frames once over the effect's life (it stretches or squeezes the
@@ -2137,6 +2137,45 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 56: building ruins (installed; the soot, rubble scatter, smoke and embers drawn in code)
+
+What a building destroyed by force leaves where it stood (README, "Ruins"; `js/ruins.js`; the owner's wish, Dec 17
+2026: "blow up an enemy's base and it leaves tons of visible ruins"). One scene breaks any building: `renderer/b/ruin.js`
+(`s=<the building's scene>`, `seed`, `keep`, `topple`), then `renderer/tools/render_ruins.sh` (composed with
+`compose_any.py --b1 3.5 --b2 10 --glow 1.4`) and `renderer/tools/install_ruins.py`. 36 files, about 590 KB.
+
+| Key | Broken from | Drawn for |
+|---|---|---|
+| `ruin-industry` | the Smelter (`smelter.js`) | works: Harvester, Quarry, Ore Mine, Crystal Tap, Smelter, Seam Drill, Thermal Plant, and anything not listed |
+| `ruin-plant` | the Chip Fab (`fab.js`) | plants: Chip Fab, Cement Works, Asphalt Plant, Roadworks, Composter, Tree Nursery, Water Pump, Bio Farm, Generator, Fuel Station, Grove Planter |
+| `ruin-fort` | the Bunker (`bunker.js`) | forts: Outpost, Bunker, Barracks, Drop Outpost, Missile Silo, Nuclear Silo, Mortar Pit, Minigun Nest, Ammo Plant, Missile Factory, Refit Works, Repair Station |
+| `ruin-tower` | the Disruptor Tower (`disruptor.js`): fallen whole across its pad | towers: Pulse Turret, Disruptor, Flak Gun, Point-Defence Turret, Mooring Mast, Seed Mast |
+| `ruin-depot` | the Depot (`depot.js`) | yards and stores: Depot, Port, Airfield, Rail Station, Maglev Terminal, Mass Driver, Catcher, Trade Terminal, Launch Pad, Research Lab, Tunnel Portal |
+| `ruin-mega` | a generic megastructure (`s=mega`: a 3 × 3 platform, a great ribbed core with buttresses and a lattice mast, a dome shell, a hall, pylons, tanks) | every megastructure, scaled to its square (2, 3 or 4 tiles) |
+| `ruin-lander`, `ruin-keep`, `ruin-foundry` | the Command Base (`hq.js`), the Keep (`keep.js`), the Bot Foundry (`foundry.js`) | those three, at their own art's size |
+
+The oil buildings' ruins are their burning-oil art (Batch 54), drawn for good. A breached Reactor keeps its own
+(`js/radfx.js`). **How they are made**, as the oil ruins but by one rule instead of a hand-placed list: the building's
+scene is built as usual (its camera, frame and anchor), every mesh but its contact-shadow decals baked into world space
+and cut into small triangles (faces turned to the ground dropped: once it's broken open they only fight the floors), then
+each triangle kept, toppled or burned away by a ragged line over the plan: `keep` of its height (noise over the plan, one
+or two corners left standing tall, a blast hole or two down to the floor, never below the plinth; a tower, taller than
+2.2 times its width, is cut low and falls whole). What stood above the line in a few sectors falls in on itself, tilted
+and crushed down onto the rubble (a tower falls sideways across its pad, slid back into the frame); the rest is gone.
+Everything crumpled at two scales and charred through the vertex colours (soot over the hottest places and along every
+broken edge, heat-browned and rusted metal, grey-white scale where it burned hottest), every glow, lamp and window dead,
+the inside of every broken shell black. The pad stays, scorched black in the middle. Rubble heaped at the walls' feet and
+thrown out round it (charred concrete chunks, torn sheet, rusted bars) and bent, twisted I-beams standing out of the
+heaps. A shadow catcher keeps the shadows on the ground. Team-neutral (a grey team colour). Marks `smoke0..` (the
+standing corners' broken tops) and `heart`: where the game's smoke and embers rise (`RUINFX.marks`, printed by the
+install script). The morning, evening and night versions mix the 3D re-lit render with the day render graded as the game
+grades the ground (`art/tod/shared/time-of-day.json`): a ruin has no lamps, and lit only by the night sky it drew as a
+black hole on the night ground.
+
+In the game: drawn among the buildings by its foot, fading in as the building sinks; under it one stamp of soot and
+rubble thrown out round it (four cached sprites a time of day), so ruins side by side run into one field; thin smoke off
+its broken tops for five minutes and embers after dark for fifteen, drawn in code.
 
 ### Batch 55: the Mandate Array (four concepts; look A stands in until the owner picks)
 

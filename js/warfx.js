@@ -719,7 +719,7 @@ function drawWfxOilGround(ctx, W, ox, oy, z, inView) {
     ctx.drawImage(blot, bx - r, by + z * 0.05 - r * 0.7, r * 2, r * 1.4);
     ctx.globalAlpha = left;
     const hot = clamp(1 - (age - O.burn) / 60, 0, 1), art = O.art && ART[O.art]; // (glowing for a minute after the flame dies)
-    if (art) {
+    if (typeof bruinAt === 'function' && bruinAt(e.i, e.j)) { /* (its ruin stands for good: js/ruins.js draws it) */ } else if (art) {
       ctx.globalAlpha = left * clamp(age / 1.2, 0, 1);
       drawArt(ctx, art, bx, by, z);
     } else {

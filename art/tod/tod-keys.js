@@ -21,6 +21,8 @@ for (const t of [0, 1]) TOD_KEYS.push(`lift@${t}`, `lift-down@${t}`);
 for (const t of [0, 1]) TOD_KEYS.push(`gup@${t}`, `gup-down@${t}`);
 // Burning oil's ruins (renderer/tools/install_oilruin.py): an Oil Pump, a Refinery, a Fuel Tank destroyed by force.
 TOD_KEYS.push('oilwell-ruin', 'refinery-ruin', 'fueltank-ruin');
+// Building ruins (renderer/tools/install_ruins.py): what a building destroyed by force leaves, by family.
+for (const k of ['industry', 'plant', 'fort', 'tower', 'depot', 'mega', 'lander', 'keep', 'foundry']) TOD_KEYS.push(`ruin-${k}`);
 // Container yards (renderer/tools/install_yard.py): the slab, the crane, its trolley and spreader, the boxes (white, coloured in code).
 TOD_KEYS.push('yard-pad', 'yard-crane', 'yard-trolley', 'yard-spreader', 'yard-box', 'yard-box-top');
 // The Sundering Ray (renderer/tools/install_sunder.py): its pad, its construction stages, its rams and its ram plates.

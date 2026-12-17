@@ -1084,6 +1084,16 @@ const DERELICT = { jam: 3, solar: { reach: 6 }, hulk: { haul: { alloy: 18, chip:
  *  fauna    the chance that an untouched open tile in a blast's reach had an animal on it (it dies: bones); bonesMax kept
  */
 const SCARS = { levels: ['off', 'light', 'full'], light: 60, step: 10, good: 250, glass: 252, big: 0.7, scrapMax: 700, pileMax: 40, fauna: 0.1, bonesMax: 320 };
+/*
+ * Ruins (the owner's wish, Dec 17 2026: "blow up an enemy's base and it leaves tons of visible ruins"). A building
+ * destroyed by force (not taken down, moved or captured) leaves its ruin where it stood (S.bruin: looks only, drawn by
+ * js/ruins.js; its rubble's Alloy is the War scars scrap pile it comes with, salvaged as ever). A ruin stays for good on
+ * War scars Full and Light (until something is built or laid over its footprint, or its rubble is salvaged), and on Off
+ * fades away after `off` s, as the other remains do. `max`: ruins kept at once (past it the oldest goes). `none`: the
+ * kinds of building that leave none (a Reactor leaves its own: RAD; walls, Gates, bridges' and lines' pieces, ramps and
+ * the Murmur's leave rubble or nothing).
+ */
+const BRUIN = { max: 600, off: 1500, none: ['reactor', 'wall', 'gate', 'viaduct', 'ropeway', 'ramp', 'earthwork', 'magpylon', 'sluice', 'saphead', 'sapexit', 'crawlerbase', 'city'] };
 /** Salvage: an idle Hauler pulls up on a road within `reach` tiles of a heap of scrap on its colony's land, cuts it up for `time` s and carries the Alloy (a whole unit, up to its load) to storage. */
 const SALVAGE = { reach: 2.5, time: 5 };
 /** How aircraft `type` falls and crashes (AIR_CRASH, or a plane's way for a type with no entry). */

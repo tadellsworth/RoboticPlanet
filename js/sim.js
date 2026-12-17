@@ -75,6 +75,7 @@ function simStep(dt) {
   // War scars: light scorches grow back over; scrap and bones built over go (see scarFade, scrapTidy).
   if (S.ash && S.tick % (SCARS.step * 30) === 19) scarFade();
   if (S.scrap && S.tick % 30 === 13 && (S.scrap.length || (S.bones && S.bones.length))) scrapTidy();
+  if (S.bruin && S.bruin.length && S.tick % 30 === 16) bruinTidy(); // (building ruins built over, salvaged or, scars Off, faded: BRUIN)
   if (S.events) updateEvents();
   if (drizzleOn()) updateDrizzle(); // (the Ring drizzle: every game, events or not)
   if (S.bt && S.tick % 30 === 28) tideTick(); // (the Bloom tide: BLOOM_TIDE)
@@ -17571,7 +17572,7 @@ function damFloodReach(d, reach, ch, changed) {
     destroyBuilding(b, true, true);
   }
   for (const t of reach) {
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.ramp[t] || S.res[t] || S.road[t]) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.ramp[t] || S.res[t] || S.road[t]) continue;
     S.terrain[t] = T_WATER; S.ford[t] = 1;
     if (!ch.has(t)) d.wet.push(t);
     changed.add(t);
@@ -19035,7 +19036,7 @@ function placeHollowNests(rng) {
   const sites = [S.hollow.deep, ...pairs.slice(0, keep)];
   sites.forEach((n, k) => {
     const t = tIdx(n.x, n.y);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t]) return;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.road[t]) return;
     S.res[t] = R_NONE; S.amt[t] = 0;
     const deep = k === 0, b = addBuilding(wildOwner(), deep ? 'mound' : 'nest', n.x, n.y, true);
     b.level = deep ? HOLLOW.deep.level : 1;
@@ -19059,7 +19060,7 @@ function placeCaveNests() {
     const keep = quiet ? Math.ceil(sites.length / 4) * 2 : sites.length;
     for (const n of sites.slice(0, keep)) {
       const t = tIdx(n.x, n.y);
-      if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t]) continue;
+      if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.road[t]) continue;
       S.res[t] = R_NONE; S.amt[t] = 0;
       const b = addBuilding(wildOwner(), 'nest', n.x, n.y, true);
       b.level = 1;
@@ -23303,7 +23304,7 @@ function deploySpot(owner, i, j, zone, terr) {
     const x = i + di, y = j + dj;
     if (!inMap(x, y)) continue;
     const t = tIdx(x, y);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || runwayAt(t)) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.road[t] || S.plan[t] || S.res[t] || S.ramp[t] || scorched(t) || runwayAt(t)) continue;
     if (S.owner[t] >= 0 && S.owner[t] !== owner) continue;
     if (zone !== undefined && S.zone[t] !== zone) continue;
     if (S.wildlife && S.buildings.some((e) => !e.dead && isNestB(e) && Math.max(Math.abs(e.x - x), Math.abs(e.y - y)) <= WILD.clear)) continue;
@@ -23322,7 +23323,7 @@ function crawlerPark(u) {
     const x = i0 + di, y = j0 + dj;
     if (!inMap(x, y)) continue;
     const t = tIdx(x, y);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || S.plan[t] || (S.rail && S.rail[t]) || S.zone[t] !== z || runwayAt(t)) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.road[t] || S.plan[t] || (S.rail && S.rail[t]) || S.zone[t] !== z || runwayAt(t)) continue;
     const d = di * di + dj * dj + (S.res[t] ? 2 : 0);
     if (d < bd) { bd = d; best = t; }
   }
@@ -25613,7 +25614,7 @@ function disembark(owner, f) {
     const i = Math.floor(f.x) + di, j = Math.floor(f.y) + dj;
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j), d = dist2(i + 0.5, j + 0.5, f.x, f.y);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t) || d > FERRY_REACH * FERRY_REACH || d >= bd) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || !walkable(t) || d > FERRY_REACH * FERRY_REACH || d >= bd) continue;
     bd = d; best = t;
   }
   if (best < 0) return 'Sail the Ferry right up to the shore first.';
@@ -25645,7 +25646,7 @@ function orderBoardFerry(owner, ids, f) {
     const i = Math.floor(f.x) + di, j = Math.floor(f.y) + dj;
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j), d = dist2(i + 0.5, j + 0.5, f.x, f.y);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t) || d > sq(FERRY_REACH - 0.3) || d >= bd) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || !walkable(t) || d > sq(FERRY_REACH - 0.3) || d >= bd) continue;
     bd = d; best = t;
   }
   if (best < 0) return 'The Ferry isn\'t at a shore: sail it right up to the land first.';
@@ -29608,6 +29609,7 @@ function hashState() {
   for (const e of (S.mur && S.mur.seal) || []) { num(e.x); num(e.y); num(e.r); int(e.n); }
   for (const z of S.rads || []) { int(z.id); num(z.x); num(z.y); num(z.r); num(z.cr); num(z.t0); num(z.life); int(z.k); } // (radiation zones: radAdd)
   for (const r of S.ruins || []) { int(r.id); int(r.x); int(r.y); num(r.t); } // (breached Reactors: reactorDown)
+  for (const r of S.bruin || []) { int(r.id); int(r.x); int(r.y); num(r.t); int(r.sp); } // (building ruins: bruinAdd)
   for (const P of S.players) if (P.dimUntil) { int(P.id); num(P.dimUntil); }
   if (S.drizzle) { // (the Ring drizzle: its clock, its deposits, the pieces in the sky)
     const D = S.drizzle;
@@ -31139,7 +31141,7 @@ function liftSpots(b) {
     for (let j = b.y - r; j <= b.y + 2 + r; j++) for (let i = b.x - r; i <= b.x + 2 + r; i++) {
       if (Math.max(Math.max(b.x - i, i - (b.x + 2)), Math.max(b.y - j, j - (b.y + 2))) !== r || !inMap(i, j)) continue;
       const t = tIdx(i, j);
-      if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.ramp[t]) continue;
+      if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.ramp[t]) continue;
       out.push(t);
     }
   }
@@ -31469,14 +31471,44 @@ function scarBotDown(u) {
   scarBlast(u.x, u.y, heavy ? 0.55 : 0.3); // (on Full, a hole where it went up)
 }
 
-/** Building b burned down (destroyed by force): its rubble stays, Alloy in it by what it cost, and the ground under it is ash. */
+/** Building b burned down (destroyed by force): its rubble stays, Alloy in it by what it cost, and the ground under it is ash. Returns the pile (or null). */
 function scarBuildingDown(b) {
   const d = BDEFS[b.type];
-  if (!scarLevel() || !d || d.wild || d.burrow || d.viaduct || d.barrier || d.pylon) return;
+  if (!scarLevel() || !d || d.wild || d.burrow || d.viaduct || d.barrier || d.pylon) return null;
   const c = d.cost || {}, big = b.type === 'lander' ? 4 : 0;
-  scrapAdd(b.x + 0.5, b.y + 0.55, Math.min(6, 1 + (c.alloy || 0) / 2 + big), 3, b.owner);
+  const s = scrapAdd(b.x + 0.5, b.y + 0.55, Math.min(6, 1 + (c.alloy || 0) / 2 + big), 3, b.owner);
   scarBlast(b.x + 0.5, b.y + 0.5, 1.1, { crater: false });
+  return s;
 }
+
+/*
+ * Ruins (BRUIN): building b destroyed by force leaves its ruin where it stood, S.bruin { id (the building's own), ty
+ * (its type), x, y (its tile; a megastructure's top-left), t (when it fell), o (whose it was), sp (the War scars pile
+ * of its rubble, 0 for none), ax (a Mass Driver's way) }. Only looks to the rules (js/ruins.js draws it): it never stands
+ * in anyone's way. It goes when anything is built or laid over its footprint (a site, a road, track), when the land
+ * under it is flooded, sunk or turns to lava, when its rubble pile is salvaged away (the Alloy was the rubble: SALVAGE), and on War scars Off
+ * after BRUIN.off s.
+ */
+function bruinAdd(b, pile) {
+  const d = BDEFS[b.type];
+  if (!d || d.wild || d.burrow || d.barrier || d.pylon || BRUIN.none.includes(b.type)) return;
+  S.bruin = S.bruin || [];
+  S.bruin.push({ id: b.id, ty: b.type, x: b.x, y: b.y, t: S.time, o: b.owner, sp: pile ? pile.id : 0, ax: b.mdAxis === 'ns' ? 1 : 0 });
+  if (S.bruin.length > BRUIN.max) S.bruin.shift();
+}
+
+/** Is ruin r still standing (see bruinAdd)? */
+function bruinStands(r) {
+  if (!scarLevel() && S.time - r.t > BRUIN.off) return false;
+  if (r.sp) { const s = scrapById(r.sp); if (!s || s.n < 1) return false; } // (its rubble salvaged away, or built over)
+  for (const [i, j] of footTiles(r.ty, r.x, r.y)) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.lava && S.lava[t])) return false;
+  }
+  return true;
+}
+function bruinTidy() { const n = S.bruin.length; S.bruin = S.bruin.filter(bruinStands); if (S.bruin.length !== n) S.bruinVer = (S.bruinVer || 0) + 1; }
 
 /** Can scrap lie on tile t? Open ground, as an aircraft wreck's (wreckGround). */
 function scrapGround(t) { return wreckGround(t); }
@@ -33643,7 +33675,7 @@ function hordeSpot(x, y, r, zone, room) {
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     if (!inMap(i, j) || i < 1 || j < 1 || i >= S.W - 1 || j >= S.H - 1) continue;
     const t = tIdx(i, j);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.road[t] || (zone !== undefined && S.zone[t] !== zone)) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.res[t] || S.ramp[t] || S.road[t] || (zone !== undefined && S.zone[t] !== zone)) continue;
     if (room && !exitRoom(t)) continue;
     const d = dist2(i, j, x, y) + hash2(i, j, S.seed & 0xffff) * 0.01;
     if (d < bd) { bd = d; best = { x: i, y: j }; }
@@ -34965,7 +34997,7 @@ function rockToField(r, b, u) {
   for (let j = b.y - 4; j <= b.y + 5; j++) for (let i = b.x - 4; i <= b.x + 5; i++) {
     if (!inMap(i, j)) continue;
     const t = tIdx(i, j);
-    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.road[t] || S.plan[t] || S.ramp[t] || orbTile(t) || (S.rail && S.rail[t]) || spaceModAt(t) || postAt(t) || uplinkAt(t) || padAt(i + 0.5, j + 0.5)) continue;
+    if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM || S.bAt[t] || S.res[t] || S.road[t] || S.plan[t] || S.ramp[t] || orbTile(t) || (S.rail && S.rail[t]) || spaceModAt(t) || postAt(t) || uplinkAt(t) || padAt(i + 0.5, j + 0.5)) continue;
     if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue;
     if (S.grave && graveCoreAt(t)) continue;
     cand.push([dist2(i + 0.5, j + 0.5, c.x, c.y) + hash2(i, j, r.id) * 0.5, t]);

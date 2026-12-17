@@ -705,6 +705,7 @@ function gpuReset() {
   zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
     'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxFlame', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies');
   if (R.radfx) R.radfx.ruin = {};
+  if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
   empty(WORK_TOOLS); empty(GOODS_CRATES); CITY_LED.clear(); _megaNightLayers = new WeakMap();
   if (typeof MM === 'object') { zap(MM, 'tiles', 'base', 'baseCtx'); MM.dirty = true; }
@@ -9328,6 +9329,7 @@ function render(dtReal) {
   drawLiftLines(ctx, ox, oy, z); // (the Orbital Lifts' shadows along their fall lines, and fresh cable sparking)
   drawScarPuddles(ctx, ox, oy, z, v0, v1); // (rain in the battlefield's craters: War scars)
   if (typeof drawRemains === 'function') drawRemains(ctx, ox, oy, z, inView); // (what fights leave behind, overgrowing: js/ambient.js)
+  if (typeof drawRuinGround === 'function') drawRuinGround(ctx, ox, oy, z, inView); // (the soot and rubble round buildings' ruins: js/ruins.js)
   if (typeof drawWarGround === 'function') drawWarGround(ctx, ox, oy, z, v0, v1); // (shockwaves and fires creeping over scorched grass: js/warfx.js)
   drawPostHold(ctx, ox, oy, z, inView);
   if (typeof faunaGround === 'function') faunaGround(ctx, ox, oy, z, v0, v1); // the wildlife on the ground and in the trees (looks only: js/wildlife.js)
@@ -9419,6 +9421,7 @@ function render(dtReal) {
   if (S.orb) for (const b of S.orb.bx) if (inView(b.x, b.y, 3)) items.push({ ent: 'obox', x: b.x, y: b.y + 0.5, bx: b }); // (Orbital platforms: a bridge's control box)
   if (S.hollow) for (const t of S.hollow.pillars) { const i = t % S.W, j = (t / S.W) | 0; if (inView(i, j, 3)) items.push({ ent: 'pillar', x: i, y: j + 0.5 }); }
   if (typeof radRuinItems === 'function') radRuinItems(items, inView); // (breached Reactors' ruins: js/radfx.js)
+  if (typeof ruinItems === 'function') ruinItems(items, inView); // (buildings destroyed by force: their ruins, js/ruins.js)
   if (S.landmarks && S.landmarks.length && typeof lmItems === 'function') lmItems(items, inView); // (a Contingency battle's landmark: js/landmarks.js)
   if (S.town && typeof townItems === 'function') townItems(items, inView); // (the city map's buildings: js/city.js)
   if (S.walker && typeof walkerItems === 'function') walkerItems(items, inView); // (the Walking Factory's stacks and crane: js/walker.js)
@@ -9499,6 +9502,7 @@ function render(dtReal) {
     if (e.ent === 'walker') { walkerDraw(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'dam') { damDraw(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'ruin') { drawRadRuin(ctx, e, ox, oy, z); continue; }
+    if (e.ent === 'bruin') { drawRuin(ctx, e, ox, oy, z); continue; }
     if (e.ent === 'deck') { drawOverpassDeck(ctx, ox, oy, z, e.t); continue; }
     if (e.ent === 'post') { drawTradePost(ctx, ox + (e.post.x + 0.5) * z, oy + (e.post.y + 0.5) * z, z, e.post); continue; }
     if (e.ent === 'uplink') { drawUplink(ctx, ox + (e.up.x + 0.5) * z, oy + (e.up.y + 0.5) * z, z, e.up); continue; }

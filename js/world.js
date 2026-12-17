@@ -7235,7 +7235,7 @@ function destroyBuilding(b, burn, quiet) {
   // (blown up: an explosion; taken down on purpose, dismantled or moved: no wreck, the rubble just comes down)
   if (!quiet) { collapseFx(b, burn); sfx(burn ? 'boom' : 'collapse', b.x + 0.5, b.y + 0.5); }
   if ((BDEFS[b.type].mil || civClaims(b)) && b.built && !(typeof LAND_HOLD !== 'undefined' && LAND_HOLD)) computeTerritory(); // (a nuclear blast works the land out once, when it's done: nukeImpact)
-  if (burn && b.built && !quiet && typeof scarBuildingDown === 'function') scarBuildingDown(b); // (its rubble stays: War scars)
+  if (burn && b.built && !quiet && typeof scarBuildingDown === 'function') { const pile = scarBuildingDown(b); if (typeof bruinAdd === 'function') bruinAdd(b, pile); } // (its rubble stays, War scars; and its ruin, BRUIN)
   if (boom >= 0) fuelBlast(b.x + 0.5, b.y + 0.5, b.type, boom, b.owner);
   if (shaft) deepShaft(b);
   if (BDEFS[b.type].atmos && b.built && typeof atmosGone === 'function') atmosGone(b); // (its land stays changed; its calm and its hold on the Bloom fade)
@@ -7932,6 +7932,9 @@ function checkSave(o) {
   if (o.rads != null && !(Array.isArray(o.rads) && o.rads.length <= 4 * RAD.max && o.rads.every((z) => onMap(z) && ['id', 'r', 'cr', 't0', 'life'].every((k) => Number.isFinite(z[k])) &&
     z.r > 0 && z.r <= 32 && z.life > 0 && (z.k === 0 || z.k === 1) && owner(z.o)))) bad();
   if (o.ruins != null && !(Array.isArray(o.ruins) && o.ruins.length <= 4 * RAD.ruins && o.ruins.every((r) => onMap(r) && Number.isInteger(r.x) && Number.isInteger(r.y) && Number.isFinite(r.id) && Number.isFinite(r.t) && owner(r.o)))) bad();
+  // Buildings' ruins (S.bruin, see bruinAdd): a building type, a tile on the map, numbers, an owner.
+  if (o.bruin != null && !(Array.isArray(o.bruin) && o.bruin.length <= 4 * BRUIN.max && o.bruin.every((r) => onMap(r) && Number.isInteger(r.x) && Number.isInteger(r.y) && ownKey(BDEFS, r.ty) &&
+    Number.isFinite(r.id) && Number.isFinite(r.t) && Number.isFinite(r.sp) && (r.ax === 0 || r.ax === 1) && owner(r.o)))) bad();
   // Mass Driver canisters in flight (S.cans, see mdLaunch): numbers, owners, goods, places on the map.
   if (o.cans != null && !(Array.isArray(o.cans) && o.cans.length <= 4096 && o.cans.every((m) => obj(m) && owner(m.owner) && obj(m.goods) &&
     Object.keys(m.goods).every((g) => ownKey(GOOD, g) && Number.isFinite(m.goods[g])) && ['id', 'from', 'to', 't', 'dur', 'hp'].every((k) => Number.isFinite(m[k])) && m.dur > 0 && (m.kit == null || m.kit === 1) &&
