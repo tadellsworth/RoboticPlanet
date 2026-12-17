@@ -15837,6 +15837,16 @@ function settlePlans() {
   for (const it of Q) {
     const [kind, ref, o] = it, sh = short[o];
     if (kind === 'u') { const u = getE(ref); if (u && !u.dead && u.owner === o && !trainUpPay(u, sh)) keep.push(it); continue; } // (a train upgrade on order, still owed goods)
+    if (kind === 'g') {
+      // A Wall waiting for its goods to become a Gate (ORDERS.gate): converted once storage has them. Dropped if it's gone, taken or a Gate already.
+      const b = getE(ref);
+      if (!gateWaitOk(b, o)) continue;
+      const cost = gateUpgradeCost();
+      if (Object.keys(cost).some((g) => sh.has(g))) { keep.push(it); continue; }
+      if (!canAffordRoad(o, cost)) { for (const g in cost) if (!canAffordRoad(o, { [g]: cost[g] })) sh.add(g); keep.push(it); continue; }
+      if (!wallToGate(o, b)) postMsg(o, 'The goods are in: a Wall is now a Gate. Your bots can pass through it.', b.x + 0.5, b.y + 0.5, 'good');
+      continue;
+    }
     if (kind === 'b') {
       const b = getE(ref);
       if (b && layerRamp(b)) { keep.push(it); continue; } // (a Ramp a Track Layer puts up from its own load)
@@ -15908,6 +15918,7 @@ function plansWaiting(owner) {
     else if (kind === 'b') { const b = getE(ref); if (b && !b.dead && !b.built && Object.keys(stillOwed(b)).length) { out.sites++; c = stillOwed(b); } }
     else if (kind === 'j') { const P = junPlanAt(ref); if (P && P.owner === o) { out.junctions++; c = junPlanCost(ref, P); } }
     else if (kind === 'u') { const u = getE(ref); if (u && !u.dead && u.owner === o && trainOwes(u)) { out.trainUps = (out.trainUps || 0) + 1; c = trainOwed(u); } }
+    else if (kind === 'g') { if (gateWaitOk(getE(ref), o)) { out.gates = (out.gates || 0) + 1; c = gateUpgradeCost(); } }
     if (c) for (const g in c) out.owed[g] = (out.owed[g] || 0) + c[g];
   }
   return out;
@@ -15941,6 +15952,30 @@ function wallToGate(owner, b) {
   computeZones();
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[owner] });
   return '';
+}
+
+/** Is b still a Wall of owner's that can wait to become a Gate (alive, finished, still theirs)? */
+function gateWaitOk(b, owner) { return !!b && !b.dead && b.owner === owner && b.type === 'wall' && b.built && S.buildings.includes(b); }
+
+/** Is Wall b waiting for its goods to become a Gate (ORDERS.gate when storage was short)? */
+function gateQueued(b) { return gateWaitOk(b, b && b.owner) && (S.planQ || []).some((it) => it[0] === 'g' && it[1] === b.id && it[2] === b.owner); }
+
+/**
+ * Convert to Gate on owner's Wall b: at once if storage has the goods (and no older plan is waiting for them), else
+ * it waits in S.planQ (kind 'g') and settlePlans converts it as the goods come in, oldest plans first. `off` calls a
+ * waiting one off (nothing was paid). Returns '' (converted), 'wait' (waiting for goods), 'off' (called off) or why not.
+ */
+function orderGate(owner, b, off) {
+  if (off) { const had = gateQueued(b); S.planQ = (S.planQ || []).filter((it) => !(it[0] === 'g' && it[1] === (b && b.id))); return had ? 'off' : 'That Wall is not waiting to become a Gate.'; }
+  if (!b || b.dead || b.owner !== owner || b.type !== 'wall') return 'Only one of your Walls can become a Gate.';
+  if (!b.built) return 'Wait until the Wall is finished.';
+  if (gateQueued(b)) return 'wait';
+  const cost = gateUpgradeCost();
+  const owed = plansWaiting(owner).owed, need = {}; // (goods older plans of theirs are still waiting for go to them first, as in settlePlans)
+  for (const g in cost) need[g] = cost[g] + (owed[g] || 0);
+  if (canAffordRoad(owner, need)) return wallToGate(owner, b);
+  queuePlan('g', b.id, owner);
+  return 'wait';
 }
 
 function payRoad(owner, cost, mul) {
@@ -29518,6 +29553,7 @@ function hashState() {
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
+  for (const it of S.planQ || []) if (it[0] === 'g') { int(-62); int(it[1]); int(it[2]); } // (Walls waiting for their goods to become Gates: ORDERS.gate)
   return h >>> 0;
 }
 

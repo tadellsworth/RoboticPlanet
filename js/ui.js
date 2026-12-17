@@ -8437,8 +8437,8 @@ function showRoadBanner(problem, info) {
       const cost = Object.keys(sm.net).length && Object.values(sm.net).some((v) => v > 0) ? `costs <b>${costText(sm.net)}</b>` : 'costs nothing';
       line = `Plan: ${parts.join(', ')}; ${cost}` + (!sm.short.length ? '.' : `. <span class="ok">Short of ${sm.short.map((g) => GOOD[g].name).join(' and ')} for now: what you can't pay for waits and is paid from storage as the goods come in, oldest plans first.</span>`);
     }
-    const waiting = planList(ME).length, wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites;
-    const owedText = owedN ? ` <b>Waiting for goods now:</b> ${[wp.tiles ? `${wp.tiles} road tile${wp.tiles === 1 ? '' : 's'}` : '', wp.track ? `${wp.track} of track` : '', wp.pipes ? `${wp.pipes} of pipe` : '', wp.sites ? `${wp.sites} site${wp.sites === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')} (${costText(wp.owed)} to go).` : '';
+    const waiting = planList(ME).length, wp = plansWaiting(ME), owedN = wp.tiles + wp.track + wp.pipes + wp.sites + (wp.gates || 0);
+    const owedText = owedN ? ` <b>Waiting for goods now:</b> ${[wp.tiles ? `${wp.tiles} road tile${wp.tiles === 1 ? '' : 's'}` : '', wp.track ? `${wp.track} of track` : '', wp.pipes ? `${wp.pipes} of pipe` : '', wp.sites ? `${wp.sites} site${wp.sites === 1 ? '' : 's'}` : '', wp.gates ? `${wp.gates} Wall${wp.gates === 1 ? '' : 's'} to become ${wp.gates === 1 ? 'a Gate' : 'Gates'}` : ''].filter(Boolean).join(', ')} (${costText(wp.owed)} to go).` : '';
     if (mode === 'pipe') how = pipeHow + owedText;
     else if (mode === 'express') how = expressHow() + owedText;
     else if (mode === 'wall') how = 'Walls and Gates are paid straight from storage, no Hauler needed: what you have now goes in when you tap Build, the rest as the goods come in (oldest plans first), and free workers put each piece up as far as its goods go. Enemy warbots have to go round or shoot through; your bots pass your Gates.' + owedText;
@@ -9542,7 +9542,10 @@ function openBuildingSheet(b) {
     if (pausable(b) && b.built) html += `<button class="btn" id="sh-pause"></button>`;
     if (b.owner === ME && def.mega && b.built && !b.moving && !movable(b)) html += `<button class="btn" id="sh-move" disabled>Move</button><p class="hint" id="sh-move-hint">${megaMoveWhy(b) || 'It can\'t be moved now.'}</p>`; // (a megastructure busy: MEGA_MOVE)
     else if (b.owner === ME && (movable(b) || b.moving)) html += `<button class="btn" id="sh-move">${b.moving ? 'Cancel move' : 'Move'}</button><p class="hint" id="sh-move-hint">${b.moving ? (def.mega ? 'Packed up: its new site is going up, slowly, and it does no work meanwhile. When it\'s finished, what it has built up moves over and this one comes down. Cancel move puts it back to work here.' : 'Its new site is going up: when it\'s finished, everything here moves over and this one comes down.') : def.mega ? `Put it somewhere else, slowly: no goods needed, but ${MEGA_MOVE.time === 1.5 ? 'half again' : MEGA_MOVE.time + ' times'} its build time (about ${fmtSecs(Math.round(def.buildTime * MEGA_MOVE.time))} of a Worker's time), and it is shut down until the new one is ready. Its stage, stock and settings go with it.` : 'Put it somewhere else: no goods needed, just its build time. It keeps working until the new one is ready.'}</p>`;
-    if (b.owner === ME && b.type === 'wall' && b.built) html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage.</p>`;
+    if (b.owner === ME && b.type === 'wall' && b.built) {
+      if (gateQueued(b)) { const gc = gateUpgradeCost(), have = spendable(ME), lack = Object.keys(gc).filter((g) => (have[g] || 0) < gc[g]).map((g) => GOOD[g].name).join(' and '); html += `<button class="btn" id="sh-gate" data-off="1">Cancel Gate</button><p class="hint">Waiting for goods: it becomes a Gate as soon as ${costText(gateUpgradeCost())} is in storage${lack ? ` (short of ${lack} now)` : ''}, in turn with your other plans waiting for goods. Nothing is paid until then.</p>`; }
+      else html += `<button class="btn" id="sh-gate">Convert to Gate</button><p class="hint">Your bots and trucks can pass through a Gate; enemies still have to break it down. It costs ${costText(gateUpgradeCost())} more, paid from storage. Short of it? It waits and converts once the goods come in.</p>`;
+    }
     if (BDEFS[b.type].mobile) html += '<button class="btn primary" id="sh-pack">Pack up to move</button>';
     else if (b.type !== 'lander' && !(def.city && b.built)) html += `<button class="btn danger" id="sh-demolish">${b.built ? 'Dismantle' : 'Cancel site'}</button>`; // (Arrival City can't be taken down: only captured)
     html += '</div>';
@@ -9556,7 +9559,7 @@ function openBuildingSheet(b) {
   }
   html += flavorLine(b.type);
   openSheet('bld', b.id, html);
-  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : ''; // (a megastructure that can move now, or can't: MEGA_MOVE)
+  UI.sheetMine = mine; UI.sheetDark = megaDark(b); UI.sheetMove = def.mega ? `${!!b.moving}${movable(b)}` : ''; UI.sheetGate = b.type + gateQueued(b); // (a megastructure that can move now, or can't: MEGA_MOVE)
   if (mine) {
     // (each setting is an order: refreshSheet once it's done)
     const set = (name, ...args) => { act(name, [b.id, ...args], () => refreshSheet()); sfx('click'); };
@@ -9595,7 +9598,9 @@ function openBuildingSheet(b) {
       sfx('order');
       act('pack', [b.id], (uid) => { const u = uid ? getE(uid) : null; if (u) openBotSheet(u); else closeSheet(); });
     };
-    if ($('sh-gate')) $('sh-gate').onclick = () => act('gate', [b.id], (why) => {
+    if ($('sh-gate')) $('sh-gate').onclick = () => act('gate', [b.id, !!$('sh-gate').dataset.off], (why) => {
+      if (why === 'wait') { sfx('click'); toast(`Not enough ${missingGoods(ME, gateUpgradeCost())} in storage yet: the Wall becomes a Gate as soon as ${costText(gateUpgradeCost())} comes in.`, 'info'); if (!b.dead) openBuildingSheet(b); return; }
+      if (why === 'off') { sfx('click'); toast('Gate called off: it stays a Wall.', 'info'); if (!b.dead) openBuildingSheet(b); return; }
       if (why) { sfx('error'); toast(why, 'warn'); return; }
       sfx('place'); toast('The Wall is now a Gate: your bots can pass through it.', 'good'); if (!b.dead) openBuildingSheet(b);
     });
@@ -11970,7 +11975,7 @@ function refreshSheet() {
     const b = getE(UI.sheetFor);
     if (!b || b.dead) { closeSheet(); return; }
     // Captured (or won back) while its panel was open: the panel is built again for its new owner.
-    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega && `${!!b.moving}${movable(b)}` !== UI.sheetMove)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
+    if ((b.owner === ME && !megaDark(b)) !== UI.sheetMine || megaDark(b) !== UI.sheetDark || (BDEFS[b.type].mega && `${!!b.moving}${movable(b)}` !== UI.sheetMove) || ((b.type === 'wall' || b.type === 'gate') && b.type + gateQueued(b) !== UI.sheetGate)) { openBuildingSheet(b); return; } // (or a megastructure knocked out, seized, back online: MEGA; packed up, or free to move: MEGA_MOVE)
     refreshBuildingSheet(b);
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {

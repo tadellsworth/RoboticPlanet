@@ -9511,6 +9511,7 @@ function render(dtReal) {
       if (e.built && DEFENCE_TYPES.has(e.type)) drawRefitMark(ctx, refitTiers(e), cx - z * 0.34 * (def.foot || 1), cy + z * 0.24 * (def.foot || 1), z); // (Defences refitted at the Works)
       const mine = e.owner === ME && !R.clean;
       if (mine) drawBadge(ctx, e, cx - z * 0.32, cy - z * 0.32, z);
+      if (mine && e.type === 'wall' && gateWaitSet().has(e.id)) drawGateWait(ctx, cx, cy, z); // (waiting for its goods to become a Gate: ORDERS.gate)
       if (mine && (e.uf || (e.underFire && S.players[ME].uf))) drawUfMark(ctx, cx + z * 0.32, cy - z * 0.32, z); // (Work under fire: braveB)
       if (mine && S.players[ME].rallyPost === e.id) drawRallyMark(ctx, cx + z * 0.34, cy - z * 0.5, z);
       if (mine && e.unlinked) drawNoRoad(ctx, cx + z * 0.32, cy + z * 0.3, z);
@@ -11122,6 +11123,29 @@ function drawUfMark(ctx, x, y, z) {
   ctx.fillStyle = '#ffc457';
   ctx.beginPath(); ctx.arc(x, y + r * 0.2, r * 0.5, Math.PI, 0); ctx.closePath(); ctx.fill(); // (the dome)
   ctx.fillRect(x - r * 0.68, y + r * 0.2, r * 1.36, r * 0.18); // (the brim)
+  ctx.restore();
+}
+
+/** The ids of Walls waiting to become Gates (S.planQ kind 'g'), worked out again only when the queue changes (each change makes a new array). */
+let gateWaitQ = null, gateWaitIds = new Set();
+function gateWaitSet() {
+  if (gateWaitQ !== S.planQ) { gateWaitQ = S.planQ; gateWaitIds = new Set(); for (const it of S.planQ || []) if (it[0] === 'g') gateWaitIds.add(it[1]); }
+  return gateWaitIds;
+}
+
+/** A Wall waiting for its goods to become a Gate: a dashed amber frame round its post, and a little gate arch over it. */
+function drawGateWait(ctx, cx, cy, z) {
+  const r = z * 0.42, t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  ctx.save();
+  ctx.setLineDash([z * 0.1, z * 0.08]); ctx.lineDashOffset = -t * z * 0.3;
+  ctx.lineWidth = Math.max(1, z * 0.045); ctx.strokeStyle = 'rgba(255,190,90,0.9)';
+  ctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.setLineDash([]);
+  const bx = cx + z * 0.3, by = cy - z * 0.32, br = Math.max(5, z * 0.15);
+  ctx.fillStyle = 'rgba(14,15,20,0.85)'; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffc457'; ctx.lineWidth = Math.max(1.5, br * 0.26); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const k = br * 0.5;
+  ctx.beginPath(); ctx.moveTo(bx - k, by + k * 0.8); ctx.lineTo(bx - k, by - k * 0.2); ctx.arc(bx, by - k * 0.2, k, Math.PI, 0); ctx.lineTo(bx + k, by + k * 0.8); ctx.stroke();
   ctx.restore();
 }
 
