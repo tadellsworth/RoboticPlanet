@@ -215,6 +215,8 @@ const game = new Function('sfx', source + `
     if (typeof aiSharp === 'function') { const f = aiSharp; aiSharp = (p) => p !== ME && f(p); }
     // (The rival's guard at home, aiGuardHome, Dec 14 2026: the rival's alone.)
     if (typeof aiGuardHome === 'function') { const f = aiGuardHome; aiGuardHome = (p) => p !== ME && f(p); }
+    // (The Redoubt's hill pits, aiHillPits, Dec 18 2026: a computer's on the hill, not the turtler's, which stands in for a person.)
+    if (typeof aiHillPits === 'function') { const f = aiHillPits; aiHillPits = (p, ...a) => (p === ME ? undefined : f(p, ...a)); }
     // (The rival's traffic fixes, aiTraffic, Dec 10 2026: the rival's alone.)
     if (typeof aiTraffic === 'function') { const f = aiTraffic; aiTraffic = (p, me) => p !== ME && f(p, me); }
     aiRaid = (p, lvl) => (p === ME ? undefined : raid(p, lvl));
