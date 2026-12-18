@@ -4129,7 +4129,7 @@ function aiMegaPick(p) {
     for (const b of theirs) if (dist2(b.x, b.y, c.x, c.y) <= R2) n++;
     blast = Math.max(blast, n);
     if (!L) continue;
-    const dx = c.x - L.x, dy = c.y - L.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const dx = c.x - L.x, dy = c.y - L.y, len = dhypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     let m = 0;
     for (const b of theirs) { const fx = b.x - L.x, fy = b.y - L.y; if (fx * ux + fy * uy > 0 && Math.abs(fx * uy - fy * ux) < LANCE.width / 2 + 0.5) m++; } // (its core: what it wrecks)
     line = Math.max(line, m);
@@ -4624,14 +4624,14 @@ function aiHalfway(p, type, share = 0.5) {
  */
 function aiMegaSpot(p, type, near, reach, lander, front, ok) {
   const F = BDEFS[type].foot || 1, E = front ? getE(S.players[rivalOf(p)] && S.players[rivalOf(p)].lander) : null;
-  const eu = E ? (() => { const dx = E.x - lander.x, dy = E.y - lander.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; })() : null;
+  const eu = E ? (() => { const dx = E.x - lander.x, dy = E.y - lander.y, l = dhypot(dx, dy) || 1; return [dx / l, dy / l]; })() : null;
   let best = null, bs = Infinity;
   for (const n of near) {
     for (let j = n.y - reach - F; j <= n.y + reach; j++) for (let i = n.x - reach - F; i <= n.x + reach; i++) {
       if (!inMap(i, j) || S.owner[tIdx(i, j)] !== p) continue;
       if (BDEFS[n.type].foot ? footDist(n, i + F / 2, j + F / 2) - F / 2 > reach : footDist({ type, x: i, y: j }, n.x + 0.5, n.y + 0.5) > reach) continue;
       let s = dist(i + F / 2, j + F / 2, lander.x + 0.5, lander.y + 0.5);
-      if (eu) { const nc = BDEFS[n.type].foot ? bCentre(n) : { x: n.x + 0.5, y: n.y + 0.5 }, vx = i + F / 2 - nc.x, vy = j + F / 2 - nc.y, l = Math.hypot(vx, vy) || 1; s -= front * 8 * (vx * eu[0] + vy * eu[1]) / l; }
+      if (eu) { const nc = BDEFS[n.type].foot ? bCentre(n) : { x: n.x + 0.5, y: n.y + 0.5 }, vx = i + F / 2 - nc.x, vy = j + F / 2 - nc.y, l = dhypot(vx, vy) || 1; s -= front * 8 * (vx * eu[0] + vy * eu[1]) / l; }
       if (s >= bs || (ok && !ok(i, j)) || !canPlace(p, type, i, j).ok) continue;
       bs = s; best = [i, j];
     }

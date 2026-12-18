@@ -1317,7 +1317,7 @@ function botCap(p) {
 /**
  * Sovereign's army (SOVEREIGN.fight): how many times as tough and as hard-hitting player p's army robots are, now:
  * [from] at the start, growing evenly to [to] by [by] s, then holding; 1 for everyone but a Sovereign colony (P.boon).
- * Taken off what its army robots take (damageBot) and put on what they deal (damageBot, hitBuilding: XPBY, the shooter).
+ * Taken off what its army robots take (damageBot) and put on what they deal (damageBot, hitBuilding: DMGBY, the shooter).
  */
 function armyMul(p) {
   const P = S.players[p];
@@ -9667,7 +9667,7 @@ function bunkerFire(b, def, dt) {
     const u = getE(id);
     if (!u || u.dead || target.dead || !isArmy(u) || !useAmmo(u)) continue; // (a Command Base shelters its civilians too)
     const power = (u.bat ?? 100) < BATTERY.critical ? 0.5 : 1;
-    vetFiring(null, () => damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true)); // (gun slots: no experience, VET)
+    vetFiring(null, () => damageBot(target, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true), u); // (gun slots: no experience, VET; armyMul still)
     // One gun each side of the slit (the muzzles in the Bunker's art: 219 and 293, 373.5 px of its 512 canvas at scale 1.2).
     shotFx(cx + (fired ? 0.087 : -0.087), cy + 0.137, target.x, target.y, { color: PLAYER_COLORS[b.owner] });
     fired++;
@@ -10596,13 +10596,20 @@ function aloft(u) { return !!(u.dropping || u.under || u.sapT || (BOTS[u.type].a
 
 /** The army robot whose shot is landing right now (set round its fire, see vetFiring), for its experience; else null. */
 let XPBY = null;
+/** The army robot whose shot is landing right now, earning experience or not (a gun slot's, a Troop Car window's): for armyMul. */
+let DMGBY = null;
 
 /**
  * Run fn() with army robot u as the one firing: the damage it deals counts to its experience. Only a robot in the open
  * earns it: fire from inside a building or vehicle (a Bunker's, Keep's or Command Base's gun slots, a Troop Car's
  * windows: u.inside set, or u null) earns nothing (the owner's call, so turtles don't rank up safely behind walls).
  */
-function vetFiring(u, fn) { const was = XPBY; XPBY = u && isArmy(u) && !u.inside ? u : null; try { return fn(); } finally { XPBY = was; } }
+function vetFiring(u, fn, by = u) {
+  const was = XPBY, wd = DMGBY;
+  XPBY = u && isArmy(u) && !u.inside ? u : null;
+  DMGBY = by && isArmy(by) ? by : null; // (the army whose shot it is, earning or not: Sovereign's armyMul still counts from a gun slot)
+  try { return fn(); } finally { XPBY = was; DMGBY = wd; }
+}
 
 /** Robot u's rank: 0 none, 1 Veteran, 2 Elite, 3 Ace. */
 function vetRank(u) { return (u && u.vet) || 0; }
@@ -10651,7 +10658,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
-  if (XPBY && !nat && XPBY.owner >= 0 && isArmy(XPBY)) dmg *= armyMul(XPBY.owner); // (Sovereign's army hits harder: armyMul)
+  if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
   const by = XPBY && XPBY !== u && !nat && foes(u.owner, XPBY.owner) ? XPBY : null; // (an army robot's shot: its experience, VET)
   if (by) vetGain(by, Math.min(dmg, Math.max(0, u.hp)) + (u.hp > 0 && u.hp - dmg <= 0 ? (isArmy(u) ? VET.kill : VET.killOther) : 0));
@@ -10666,7 +10673,7 @@ function hitBuilding(b, dmg, by, src) {
   if (b.mDown && megaHeldBy(b, by)) return; // (seizing already warns the owner; only Demolish it can still deal damage)
   if (src && isNestB(b)) nestAlarm(b, src); // (a Murmur nest shot at from out of its guards' reach: they come for the shooter)
   dmg = keepShield(b, dmg);
-  if (XPBY && XPBY.owner >= 0 && isArmy(XPBY)) dmg *= armyMul(XPBY.owner); // (Sovereign's army hits harder: armyMul)
+  if (DMGBY && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (XPBY && foes(b.owner, XPBY.owner) && b.armor > 0) vetGain(XPBY, Math.min(dmg, b.armor) * VET.bld); // (VET)
   if (b.crack && BDEFS[b.type].barrier) dmg *= SUNDER.wallTakes; // (a Wall or Gate a Quake cracked, until repaired to full)
   b.armor -= dmg;
@@ -10810,6 +10817,7 @@ function captureBuilding(b, by) {
   }
   releaseBotsFrom(b, false); // whoever was inside (out of Ammo, or the crew) flees: they aren't killed
   delete b.prio; delete b.smode; delete b.reject; delete b.drain; delete b.cap; delete b.aiHot; b.paused = false;
+  delete b.keepWk; delete b.keepHl; delete b.keepTk; delete b.keepTn; delete b.aiCrew; // (its old owner's based crews: as eliminate and reinstate)
   if (!BDEFS[b.type].airdrop) delete b.airSupply; // (Supply by air was its old owner's choice; a Drop Outpost keeps it)
   b.fixLeft = 0; b.fixer = 0;
   // Only a fort changes hands. Anything else is wrecked (below) as its old owner's: the attackers keep
@@ -11212,7 +11220,7 @@ function updateDanger(again) {
     for (const [cx, cy] of spots) { const f = [v.owner, cx, cy, R]; D.f.push(f); spot(f); }
   }
   // Passenger Town's sentries on duty: everyone's robots that don't fight keep out of their reach.
-  if (S.town) for (const r of S.town.r) if (!r.gone && r.sen > 0) { const a = townSentryAt(r), f = [-1, a.x, a.y, TOWN.sentry.range + Math.hypot(r.w, r.h) / 2 + 0.5]; D.f.push(f); spot(f); }
+  if (S.town) for (const r of S.town.r) if (!r.gone && r.sen > 0) { const a = townSentryAt(r), f = [-1, a.x, a.y, TOWN.sentry.range + dhypot(r.w, r.h) / 2 + 0.5]; D.f.push(f); spot(f); }
   D.n = DANGER.foes;
 }
 
@@ -11678,6 +11686,7 @@ function doCrate(u, t, dt) {
   }
   const dst = getE(t.dst);
   if (!dst || dst.dead || dst.owner !== u.owner) { cancelTask(u, true); return; }
+  if (t.field && !u.inside && S.road[tIdx(Math.floor(u.x), Math.floor(u.y))]) { delete t.field; u.path = null; } // (back on the road from field salvage: the road home from here, salvField)
   const arrived = travel(u, dst.x, dst.y, dt);
   if (arrived === null) { cancelTask(u, true); return; }
   if (!arrived) return;
@@ -21005,7 +21014,7 @@ function murmurBack(u, avoid) {
 function murmurCraftWave(n, C, wave) {
   const K = MURMUR.craft, M = S.mur;
   M.plans = M.plans || [];
-  const exits = murmurExits(0, 0, Math.hypot(S.W, S.H));
+  const exits = murmurExits(0, 0, dhypot(S.W, S.H));
   for (const P of S.players) {
     if (P.absent || P.out || isWild(P.id)) continue;
     const old = M.plans.find((pl) => pl.p === P.id && pl.n === n && pl.round === wave);
@@ -21757,7 +21766,7 @@ function murmurHunt(n) {
   for (const P of S.players) {
     if (P.absent || P.out || isWild(P.id) || up >= room) continue;
     const mine = S.buildings.filter((b) => !b.dead && b.owner === P.id);
-    const exits = murmurExits(0, 0, Math.hypot(S.W, S.H)).filter((e) => getE(e.nest).sQuiet !== n && mine.some((b) => dist2(b.x, b.y, e.x, e.y) <= B.huntR * B.huntR));
+    const exits = murmurExits(0, 0, dhypot(S.W, S.H)).filter((e) => getE(e.nest).sQuiet !== n && mine.some((b) => dist2(b.x, b.y, e.x, e.y) <= B.huntR * B.huntR));
     if (!exits.length) continue;
     const want = Math.min(exits.length, Math.max(1, Math.round(murmurBy(B.teams, n - from + 1) * Math.min(1, murmurPowerMul(P.id))))); // (fewer at a small colony)
     const size = Math.max(B.teamN, Math.round(B.teamN * murmurPressure(P.id, n))), used = new Set();
@@ -25263,7 +25272,7 @@ function assaultGuns(T, dt) {
     v.cd = 0.9; v.fought = 1;
     const power = (v.bat ?? 100) < BATTERY.critical ? 0.5 : 1, side = (n % 2 ? -1 : 1) * (0.12 + 0.06 * (n >> 1)), a = datan2(foe.y - cy, foe.x - cx);
     const wx = cx + dcos(a + 1.57) * side * 0.6, wy = cy + dsin(a + 1.57) * side * 0.6 - 0.18;
-    vetFiring(null, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true)); // (the Troop Car's windows: no experience, VET)
+    vetFiring(null, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true), v); // (the Troop Car's windows: no experience, VET; armyMul still)
     shotFx(wx, wy, foe.x, foe.y, { color });
     addFx('muzzle', wx + dcos(a) * 0.12, wy + dsin(a) * 0.12, { a, color: '#ffe6a0', life: 0.1 });
     if (isMe(T.owner) || isMe(foe.owner)) sfx('hit');
@@ -30502,7 +30511,7 @@ function updateLance(b, dt) {
  * enters that isn't its own side's. { x0, y0, x1, y1, ux, uy, len, dome }.
  */
 function lanceLine(b, tx, ty) {
-  const c = bCentre(b), dx = tx - c.x, dy = ty - c.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const c = bCentre(b), dx = tx - c.x, dy = ty - c.y, L = dhypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
   let len = Infinity;
   if (ux > 1e-9) len = Math.min(len, (S.W - c.x) / ux); else if (ux < -1e-9) len = Math.min(len, -c.x / ux);
   if (uy > 1e-9) len = Math.min(len, (S.H - c.y) / uy); else if (uy < -1e-9) len = Math.min(len, -c.y / uy);
@@ -32485,7 +32494,7 @@ function sunderFire(b) {
 function updateSunderWaves() {
   for (const w of S.sunders) {
     if (w.done) continue;
-    const len = Math.hypot(w.x1 - w.x0, w.y1 - w.y0) || 1, f = Math.min(1, (S.time - w.t) / Math.max(0.001, w.at - w.t));
+    const len = dhypot(w.x1 - w.x0, w.y1 - w.y0) || 1, f = Math.min(1, (S.time - w.t) / Math.max(0.001, w.at - w.t));
     // The tunnels a tile either side of its path, as far as it has come.
     if (S.tun && f > w.f) {
       const ux = (w.x1 - w.x0) / len, uy = (w.y1 - w.y0) / len;
@@ -32613,7 +32622,7 @@ function sunderLand(w) {
   if (S.tremor && S.hollow) {
     for (let k = 0, n = 0; k < SUNDER.rocks * 6 && n < SUNDER.rocks; k++) { // (on the cavern floor: a few tries for each)
       const a = hash2(w.id, k, 911) * Math.PI * 2, rr = Math.sqrt(hash2(w.id, k, 912)) * r * 0.9;
-      const i = Math.floor(x + Math.cos(a) * rr), j = Math.floor(y + Math.sin(a) * rr);
+      const i = Math.floor(x + dcos(a) * rr), j = Math.floor(y + dsin(a) * rr);
       if (!inMap(i, j) || S.terrain[tIdx(i, j)] !== T_GROUND) continue;
       S.tremor.rock.push({ x: i, y: j, at: Math.round((S.time + 2 + n * 1.5) * 1000) / 1000 });
       n++;
@@ -33891,7 +33900,7 @@ function hordeLanes() {
       const lx = x0 + w * (k + 1) / (HORDE.lanes + 1), pts = [];
       for (let f = HORDE.step; f < 1 - 1e-6; f += HORDE.step) {
         // (out to its side of the map in the middle stretch, back in toward the base at the end)
-        const side = Math.sin(f * Math.PI), x = maw.x + (L.x - maw.x) * f + (lx - (maw.x + (L.x - maw.x) * f)) * side, y = maw.y + (L.y - maw.y) * f;
+        const side = dsin(f * Math.PI), x = maw.x + (L.x - maw.x) * f + (lx - (maw.x + (L.x - maw.x) * f)) * side, y = maw.y + (L.y - maw.y) * f;
         const at = hordeSpot(x, y, 6, zone, false);
         if (at) pts.push([at.x, at.y, Math.round(f * 100) / 100]);
       }

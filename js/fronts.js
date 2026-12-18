@@ -38,6 +38,9 @@ function frontsReset() {
   FR.reinf = { seen: null, on: true };
 }
 
+/** The game was replaced by the same game (a multiplayer resync or rollback: lockstep.js): the fronts, their names, pins and reinforcement choices stay. */
+function frontsKeep(prev) { if (prev && FR.game === prev) FR.game = S; }
+
 /** Where colony p's base is: its Command Base, else the middle of its buildings (null: it has none). */
 function frontBase(p) {
   const P = S.players[p];
@@ -379,6 +382,8 @@ function frontsTick() {
 function frontReinfTick() {
   const ids = frontNewRecruits(ME);
   if (!ids.length || !FR.reinf.on || !FR.list.length || typeof act !== 'function') return;
+  // (shared co-op: one device sends them, the lowest seat of those running the colony, or both would order them about)
+  if (typeof MP !== 'undefined' && MP.on && typeof mpCrewOf === 'function') { const crew = mpCrewOf(ME).filter((q) => !mpAINow(q)); if (crew.length > 1 && Math.min(...crew) !== MP.me) return; }
   const f = frontReinfTarget(ME);
   // (Auto is for your own games: not in a Mission, whose lessons count units at home, nor for a colony the computer plays)
   if (!f || (f.reinf !== 'here' && (S.mission || (S.players[ME] && S.players[ME].ai)))) return;

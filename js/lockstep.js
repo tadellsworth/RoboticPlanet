@@ -107,6 +107,7 @@ function mpStart(opts) {
 function mpStartFrom(msg, opts) {
   deserializeGame(msg.data);
   S.msgs = [];
+  delete S.groups; delete S.bgroups; // (the sender's control groups and building number keys are the sender's)
   mpStart({ ...opts, humans: msg.humans });
   MP.turn = msg.turn;
   MP.t0 = msg.t0 ?? msg.turn;
@@ -268,8 +269,9 @@ function mpReceive(msg) {
       const groups = S && S.groups, bgroups = S && S.bgroups;
       // (the narrator's first nightfall is said on each device by its interface, not the simulation: the sender's game
       // doesn't know we've had it, so it's kept, or it would be said again: see nightfallLine)
-      const night = S && S.lore ? S.lore['n.night.' + ME] : undefined;
+      const night = S && S.lore ? S.lore['n.night.' + ME] : undefined, was = S;
       deserializeGame(msg.data);
+      if (typeof frontsKeep === 'function') frontsKeep(was); // (and my fronts: js/fronts.js)
       S.msgs = []; // (the sender's messages were for the sender)
       if (night !== undefined) (S.lore || (S.lore = {}))['n.night.' + ME] = night;
       if (groups) S.groups = groups; else delete S.groups; // (my own control groups stay mine)
@@ -383,6 +385,7 @@ function mpApplyRoll(msg) {
   const night = S && S.lore ? S.lore['n.night.' + ME] : undefined;
   const prev = S;
   try { deserializeGame(msg.data); } catch (e) { S = prev; MP.vote = null; mpVoteEvent('failed'); return; }
+  if (typeof frontsKeep === 'function') frontsKeep(prev);
   S.msgs = [];
   if (night !== undefined) (S.lore || (S.lore = {}))['n.night.' + ME] = night;
   if (groups) S.groups = groups; else delete S.groups;

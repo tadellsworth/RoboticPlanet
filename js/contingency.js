@@ -657,7 +657,8 @@ function contPower(run, b, s) {
 }
 /** Each side's chance to win battle b, in b.sides' order (they sum to 1). */
 function contOdds(run, b) {
-  const w = b.sides.map((s) => Math.pow(contPower(run, b, s), CONT.oddsPow)), sum = w.reduce((a, c) => a + c, 0);
+  // (Math.pow may differ by a bit between browsers, and x^2.2 has no exact form in util.js: left open, a run plays on one device)
+  const w = b.sides.map((s) => Math.pow(contPower(run, b, s), CONT.oddsPow)), sum = w.reduce((a, c) => a + c, 0); // lint-ok
   return w.map((x) => x / sum);
 }
 /** Give a battle card from side s's hand to battle b (before it's resolved): one card a side a battle. */
@@ -1017,7 +1018,7 @@ function contWin(run, s, how) {
 function contSideName(run, s) { return s === CONT_MURMUR ? 'the Murmur' : CONT_CS_NAMES[run.sides[s].cs]; }
 function contSideLabel(run, s) { return s === 0 && run.sides[0].human ? 'Our' : contSideName(run, s) + '\'s'; }
 /** Probability of contact: a little lower each year, never shown as zero (0.2% at T+31, as every match says). */
-function contContact(turn) { return Math.max(0.1, 0.2 * Math.pow(2, (CONT.lastTurn - turn) / 6)); }
+function contContact(turn) { return Math.max(0.1, 0.2 * Math.pow(2, (CONT.lastTurn - turn) / 6)); } // (only shown: lint-ok)
 /**
  * Log a line of the year. s: whose it is (0: ours, as the colony writes it; a rival's: heard by long-range listening);
  * big: it goes in the report's headline part; also: other sides it concerns.

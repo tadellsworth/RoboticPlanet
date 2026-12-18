@@ -3033,7 +3033,7 @@ function cavesMap(seed, W, H, cfg) {
   const carve = (ax, ay, bx, by, w) => {
     const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 2 + 1;
     for (let k = 0; k <= n; k++) {
-      const f = k / n, x = ax + (bx - ax) * f + (fbm(k / 5, 1.7, sN + 21, 2) - 0.5) * 3 * Math.sin(Math.PI * f), y = ay + (by - ay) * f;
+      const f = k / n, x = ax + (bx - ax) * f + (fbm(k / 5, 1.7, sN + 21, 2) - 0.5) * 3 * dsin(Math.PI * f), y = ay + (by - ay) * f;
       for (let dj = -w; dj <= w; dj++) for (let di = -w; di <= w; di++) { if (di * di + dj * dj > w * w + 0.5) continue; open(Math.round(x + di), Math.round(y + dj)); }
     }
   };
@@ -3191,7 +3191,7 @@ function cavesMap(seed, W, H, cfg) {
     for (const s of seats) for (const e of entrances) { const ey = wc[clamp(e.x, 0, W - 1)] + (s.inside ? -th - 3 : th + 3); for (const sx of [s.x, W - 1 - s.x]) ways.push([sx, s.y, e.x, ey]); }
     const outs = seats.filter((s) => !s.inside); if (np === 4) ways.push([outs[0].x, outs[0].y, W - 1 - outs[0].x, outs[0].y]);
     const toWay = (i, j) => { let d = Infinity; for (const [ax, ay, bx, by] of ways) { const dx = bx - ax, dy = by - ay, f = clamp(((i - ax) * dx + (j - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); d = Math.min(d, dist(i, j, ax + dx * f, ay + dy * f)); } return d; };
-    const span = Math.hypot(W, H);
+    const span = dhypot(W, H);
     for (let pass = 0; pass < 5 && nestsOut.length < pairs * 2; pass++) { // (crowded out: a little closer in, closer together, nearer the ways, as placeNestsVersus does)
       const minBase = Math.max(MURMUR.minBase, span * 0.2) * [1, 0.85, 0.7, 0.55, 0.45][pass], apart = [12, 10, 8, 7, 6][pass], offRoute = [MURMUR.offRoute, 3, 0, 0, 0][pass];
       const cands = [];

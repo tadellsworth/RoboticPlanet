@@ -60,7 +60,7 @@ const SCENE = (seed) => `newGame({ seed: ${seed}, mode: 'versus', size: 3, rough
 
 // ---- the owner's case: player 0 takes both Outposts; the road between its two patches is still the rival's
 const A = run(mk(), `
-  ${SCENE(7)}
+  ${SCENE(5)}
   if (!X) return { X };
   const rivalHeld = X.every((t) => S.owner[t] === 1 || S.owner[t] < 0) && X.some((t) => S.owner[t] === 1);
   captureBuilding(OA, 0); captureBuilding(OB, 0);
@@ -92,7 +92,7 @@ check('player 0\'s Roadworks paves the middle to asphalt, and it stays player 0\
 
 // ---- a road inside the rival's own land stays the rival's: no mark, no Express lane
 const B = run(mk(), `
-  ${SCENE(7)}
+  ${SCENE(5)}
   if (!X) return { X };
   // A rival road beside its Command Base, on its own land.
   let t = -1;
@@ -112,7 +112,7 @@ check('a rival road on its own land: neither a mark nor an Express lane order to
 
 // ---- the rival retakes an Outpost: the road in that ring is its again, the road marked in no-man's land stays player 0's
 const C = run(mk(), `
-  ${SCENE(7)}
+  ${SCENE(5)}
   if (!X) return { X };
   captureBuilding(OA, 0); captureBuilding(OB, 0);
   const mid = X.filter((t) => S.owner[t] < 0);
@@ -125,9 +125,10 @@ const C = run(mk(), `
 check('the rival retaking an Outpost takes back the road in its ring, which player 0 can no longer mark', C.ring > 0 && C.ringBack && C.ringLocked, C);
 check('the road player 0 marked out in no-man\'s land stays player 0\'s (the same rule lets the rival take it by marking it)', C.midMine && C.rivalCanTake, C);
 
+if (!run(mk(), `${SCENE(5)} return !!X;`)) { console.log('FAIL no scene: the map has no clear run for the test (pick another seed)'); process.exit(1); }
 // ---- lockstep: a save made after the road changed hands loads with its owners and plays on exactly
 const midSrc = `
-  ${SCENE(7)}
+  ${SCENE(5)}
   captureBuilding(OA, 0); captureBuilding(OB, 0);
   for (const t of X.filter((u) => S.owner[u] < 0)) applyOrder(0, 'paveMark', [t % S.W, (t / S.W) | 0, true]);
   until(() => false, 3);

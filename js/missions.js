@@ -126,7 +126,7 @@ function placeFertile(m, W, cx, cy, r) {
 function madeReadyLand(S, L) {
   const e0 = S.elev[tIdx(L.x, L.y)], BX = L.x + 11.5, BY = L.y - 2.5, MX = L.x - 4, MY = L.y - 11;
   for (let j = Math.max(1, L.y - 18); j <= Math.min(S.H - 2, L.y + 6); j++) for (let i = Math.max(1, L.x - 12); i <= Math.min(S.W - 2, L.x + 19); i++) {
-    const t = tIdx(i, j), d = Math.hypot(i + 0.5 - BX, j + 0.5 - BY), m = Math.max(Math.abs(i + 0.5 - MX) / 3.5, Math.abs(j + 0.5 - MY) / 2.5);
+    const t = tIdx(i, j), d = dhypot(i + 0.5 - BX, j + 0.5 - BY), m = Math.max(Math.abs(i + 0.5 - MX) / 3.5, Math.abs(j + 0.5 - MY) / 2.5);
     const shelf = i >= L.x + 4 && i <= L.x + 6 && j >= L.y - 5 && j <= L.y - 3, yard = i >= L.x - 6 && i <= L.x - 2 && j >= L.y - 7 && j <= L.y - 4;
     if (d >= 7 && m >= 1.35 && !shelf && !yard) continue;
     if (S.bAt[t]) continue;
@@ -2804,7 +2804,7 @@ const MISSIONS = [
       L.stock.alloy += 10; L.stock.chip += 4; L.stock.fuel += 10;
       siegeWorks(S, diff);
       // A picket out in front of its Wall: Bulwarks with warbots behind them, holding a flag (shields to break).
-      const R = getE(S.players[1].lander), dx = L.x - R.x, dy = L.y - R.y, d = Math.hypot(dx, dy) || 1;
+      const R = getE(S.players[1].lander), dx = L.x - R.x, dy = L.y - R.y, d = dhypot(dx, dy) || 1;
       // (14 tiles out, clear of its guns)
       const at = (k) => [Math.round(R.x + (dx / d) * k), Math.round(R.y + (dy / d) * k)];
       const [fx, fy] = at(14);
@@ -2962,7 +2962,7 @@ const MISSIONS = [
       L.stock.cement += 66; L.stock.alloy += 54; L.stock.chip += 50; L.stock.crystal += 50; // (the Mandate Array's, its two Generators' and a lock's upkeep)
       enterBuilding(addBot(0, 'tanker', L.x, L.y), L); // (the Generators' Fuel)
       // Their depots, strung out in a row from their base toward ours: one line of fire from by our base takes most of them.
-      const dx = L.x - E.x, dy = L.y - E.y, d = Math.hypot(dx, dy) || 1;
+      const dx = L.x - E.x, dy = L.y - E.y, d = dhypot(dx, dy) || 1;
       for (let k = 0; k < 7; k++) preBuild(1, 'depot', Math.round(E.x + dx / d * (3 + k * 2.2)), Math.round(E.y + dy / d * (3 + k * 2.2)), { reach: 1 });
       computeTerritory();
       // Room for Arrival City: an Outpost by the nearest open ground big enough for it (4 by 4 with a tile clear round it).

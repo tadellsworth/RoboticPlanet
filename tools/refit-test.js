@@ -75,6 +75,7 @@ const progress = (secs) => { pre.applyOrder(0, 'refit', ['bulwark']); step(pre, 
 const one = progress(30);
 check(one > 5, `a Worker goes into the Works and refits (${one.toFixed(1)} s of work in 30 s)`);
 const spot2 = pre.aiFindSpot(0, 'works', L0), w2 = pre.addBuilding(0, 'works', spot2.x, spot2.y, true);
+pre.addBot(0, 'worker', L0.x + 0.5, L0.y + 1.5); // (its own Worker: the colony's are all busy after the autoplay, and the workforce frees one only after ~15 s)
 const two = progress(30);
 check(two > one * 1.5 && two < Infinity, `a second Works refits faster (${two.toFixed(1)} s of work in 30 s, against ${one.toFixed(1)})`);
 pre.applyOrder(0, 'refit', ['warbot']);
@@ -159,7 +160,8 @@ void lv;
     for (let y = 2; y < T.H - 2; y++) for (let x = 2; x < W - 12; x++) {
       let ok = true;
       for (let k = 0; k < 10 && ok; k++) { const q = y * W + x + k; ok = T.terrain[q] === t.T_GROUND && !T.bAt[q] && !T.road[q] && !T.res[q] && !(T.ramp && T.ramp[q]) && !(T.rail && T.rail[q]) && !(T.ford && T.ford[q]); }
-      if (ok && Math.abs(x - L.x) + Math.abs(y - L.y) > 8) return { x, y };
+      // (clear of every rival's Command Base too: one with armed robots inside fires from its hatches, and a robot keeps out of its reach)
+      if (ok && Math.abs(x - L.x) + Math.abs(y - L.y) > 8 && T.players.every((P, p) => p === 0 || !P.lander || Math.hypot(Math.max(x - t.getE(P.lander).x, 0, t.getE(P.lander).x - x - 9), y - t.getE(P.lander).y) > 8)) return { x, y };
     }
     return null;
   };
