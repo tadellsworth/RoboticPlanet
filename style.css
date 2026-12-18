@@ -1866,6 +1866,16 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .about-tip p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .about-tip-btn { display: inline-block; text-decoration: none; }
 
+/* ---- First Play: the tutorial or a game (#screen-welcome, openWelcome in js/ui.js) ---- */
+#screen-welcome { z-index: 30; background: radial-gradient(ellipse at 50% 28%, rgba(20, 33, 61, 0.6), rgba(8, 12, 24, 0.9));
+  --accent: #ff6b4a; --accent-ink: #14213d; --panel: rgba(17, 27, 51, 0.95); --line: rgba(241, 228, 211, 0.12); --text: #f4ece2; --muted: #b9ad9f; }
+#screen-welcome .welcome-card { width: min(100%, 440px); background: var(--panel); border-color: rgba(241, 228, 211, 0.14); text-align: center; }
+#screen-welcome h2 { margin: 2px 0 8px; font-family: 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.04em; }
+#screen-welcome #wl-line { margin: 0 0 16px; color: var(--text); }
+#screen-welcome .wl-btns { display: flex; flex-direction: column; gap: 10px; }
+#screen-welcome .wl-btns .btn { width: 100%; margin-top: 0; }
+#screen-welcome .hint { margin: 14px 0 0; color: var(--muted); }
+
 /* ---- Lore: the colony's archive (#screen-lore, openLore in js/ui.js), paged like the How to play ---- */
 #screen-lore { z-index: 30; background: radial-gradient(ellipse at 50% 18%, rgba(28, 45, 82, 0.9), rgba(6, 10, 22, 0.96)); }
 .lore-card { --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; height: min(calc(100vh - 32px), 1000px); } /* (always its full height: the card doesn't jump from page to page) */
@@ -2032,6 +2042,7 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
 .fb-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .fb-check small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .fb-what { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.fb-what a { color: #ff8a66; white-space: nowrap; }
 .fb-msg { margin: 0; font-size: 14px; line-height: 1.4; color: var(--warn); }
 .fb-msg.bad { padding: 9px 12px; border-radius: 10px; color: #ffd0c4; background: rgba(255, 77, 138, 0.1); border: 1px solid rgba(255, 77, 138, 0.35); }
 #fb-form > .fb-msg:empty { margin-top: 0; }

@@ -4328,7 +4328,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   page reload itself the moment the menu is idle (at most once a minute), with a toast. It never touches the simulation
   or `hashState`, and multiplayer is unaffected. **Sync now**, **Sign out** (this device keeps everything) and **Delete
   my account's data** (the relay deletes everything; the other devices' sessions end with it). Privacy note in the
-  dialog, and `privacy.html` (https://terrafall.app/privacy.html). Hidden when the game is opened from a file (Google
+  dialog, and `privacy.html` (https://terrafall.app/privacy.html: also linked from the feedback form; it names the
+  operator and a contact email, what a feedback report holds and that it is kept in a private GitHub repository, and
+  that the guide loads Google Fonts). Hidden when the game is opened from a file (Google
   needs a web address). Tests: `node tools/account-test.mjs` (merge rules; two devices syncing through the relay code),
   `node tools/account-e2e.js` (wrangler dev and two browsers).
 - **Send feedback** (`js/feedback.js`, `#screen-feedback`): the small **Feedback** pill beside **Lore** at the foot of the
@@ -4345,7 +4347,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   last five messages (`UI.msgLog`). `save` is `saveFileText()`, the file Download save file writes, left out (and the
   thanks say so) if it is over 8 MB. `shot` (`feedbackShot`) is the map's canvas (`R.canvas`: no panels or menus) at
   most 1,600 px on its long side as a JPEG data URL under 1 MB (a lower quality if need be). The form says in one line
-  what is sent. **Sending…** holds the button; on 200 it
+  what is sent, including the short one-way code of the sender's address that the relay adds (`who`, a hash, in
+  the issue and the file names) and that reports are kept on GitHub, then links the privacy notice (`privacy.html`,
+  which names the operator, Tad Ellsworth, and the contact address for removals). **Sending…** holds the button; on 200 it
   thanks the player with the report's number ("Report #n is filed.") and empties the text; 503 `off` (feedback not set up
   on the relay yet), 429 (too many reports), no connection and any other error each get their own words, and the text is
   never lost (it stays through closing the form too). It is only interface: it sends no order, doesn't change
@@ -6937,6 +6941,16 @@ clouds' drift (`natureCloudTime`).
   buttons of Home, Campaigns and More by where they sit (`menuArrowKey`; Custom Game keeps its arrows for its choices),
   and Tab goes through them in reading order. Load messages (`menuMsg`, `#m-import-msg`) show above the dock or under
   More. `tools/menu-test.js` checks that every destination opens and Esc / Back return, on a computer and a phone.
+- **First Play asks about the tutorial** (`#screen-welcome`; `welcomeWanted`, `openWelcome`, `welcomeChoose`,
+  `initWelcome` in js/ui.js). A new player's **Play** (`#m-new`) first opens a small dialog: a one-line welcome,
+  **Play the tutorial** (`#wl-tutorial`: mission 1, *Touchdown*, at the level the Missions screen would start it, as
+  Campaigns → Missions → mission 1 → Start) and **Skip, start a game** (`#wl-skip`: what Play does). It asks only when
+  `terrafall.welcomed` isn't set and the device shows no sign of play: no mission ticked (`loadCampaign`), no game or
+  minute in the lifetime stats (`statsSum`), no goal records (`metaGames`), no autosave and no save slot; a returning
+  player's Play starts a game at once. Either answer sets `terrafall.welcomed` (localStorage, in try/catch: with storage
+  blocked it never asks), so it is asked once. Esc is Skip; the arrow keys move between the two buttons, and Tab stays
+  inside the dialog. Multiplayer setup's Play (`mpSetupDone`) never asks, nor does a browser under automation
+  (`navigator.webdriver`, so the e2e tests' Play starts a game) unless the page sets `window.BOTFALL_WELCOME`.
 - **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
   the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and
   development, sound and music (made live in code with Web Audio, no recordings), art, type (Chakra Petch by Cadson

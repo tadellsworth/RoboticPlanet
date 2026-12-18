@@ -166,9 +166,15 @@ function fbSync() {
     b.tabIndex = on ? 0 : -1;
   }
   $('fb-text').placeholder = FB_PROMPT[FB.type];
-  $('fb-what').textContent = feedbackGame()
-    ? 'Sent with it: your message, your email or name if you give one, the game\'s version, your device and screen size, and this game\'s map, seed, time and last few messages (and the game itself and the picture, only if ticked). Nothing else.'
-    : 'Sent with it: your message, your email or name if you give one, the game\'s version, and your device and screen size. Nothing else.';
+  // (what goes with a report, as relay/src/feedback.js stores it; the privacy notice says the same at more length)
+  const what = $('fb-what');
+  what.textContent = (feedbackGame()
+    ? 'Sent with it: your message, your email or name if you give one, the game\'s version, your browser\'s description and screen size, and this game\'s map, seed, time and last few messages (and the game itself and the picture, only if ticked).'
+    : 'Sent with it: your message, your email or name if you give one, the game\'s version, and your browser\'s description and screen size.')
+    + ' The server adds a short one-way code made from your internet address, never the address itself. Reports are kept privately on GitHub. ';
+  const pn = document.createElement('a');
+  pn.href = 'privacy.html'; pn.target = '_blank'; pn.rel = 'noopener'; pn.textContent = 'Privacy notice';
+  what.appendChild(pn);
   fbCount();
   $('fb-form').hidden = !!FB.sent;
   $('fb-done').hidden = !FB.sent;

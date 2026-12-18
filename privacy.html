@@ -22,11 +22,13 @@
 <body>
 <main>
   <h1>Terrafall: privacy</h1>
-  <p class="muted">Last changed 2 December 2026. <a href="./">Back to the game</a></p>
+  <p class="muted">Last changed 18 December 2026. <a href="./">Back to the game</a></p>
 
   <p>Terrafall is a game that runs in your browser. Everything you do in it is kept on your own device (the browser's
     storage) unless you choose one of the things below. There are no ads, no analytics and no tracking, and nothing
     is ever sold or shared.</p>
+  <p>Terrafall is made and run by <b>Tad Ellsworth</b>. For anything about your data, write to
+    <a href="mailto:Ellsworth.tad.ga@gmail.com">Ellsworth.tad.ga@gmail.com</a>.</p>
 
   <section>
     <h2>Sign in with Google (optional)</h2>
@@ -65,9 +67,20 @@
 
   <section>
     <h2>Send feedback</h2>
-    <p>A report you send is kept privately for the game's maker, to read and fix things: what you write, a few facts
-      about the game and the device (its version, screen size and browser), and, only if you tick them, your current
-      game and a picture of the map. A way to reach you goes with it only if you write one in.</p>
+    <p>A report you send goes through the game's server and is stored as an issue in a private GitHub repository
+      that the game's maker owns (GitHub, Inc. hosts it). Only the maker can see it. A report holds:</p>
+    <ul>
+      <li>what you write, and the kind of report (bug, idea, balance, other);</li>
+      <li>your email or name, only if you write one in;</li>
+      <li>the game's version and build, your browser's description (its "user agent": browser, version and system),
+        your screen size and whether you use a mouse or touch;</li>
+      <li>sent from a game: its mode, map, planet number, size, rivals, game time and its last few messages;</li>
+      <li>only if you tick them: your current game (a save file) and a picture of the map, stored in the same
+        repository;</li>
+      <li>a short code made from your internet address by a one-way hash, used to stop floods of reports and to tell
+        one sender's reports apart. Your internet address itself is never stored.</li>
+    </ul>
+    <p><b>How long:</b> reports are kept until the issue is dealt with, or until you ask for them to be removed.</p>
   </section>
 
   <section>
@@ -77,8 +90,17 @@
   </section>
 
   <section>
-    <h2>Questions</h2>
-    <p>Use <i>Feedback</i> on the game's main menu. Changes to this page are dated at the top.</p>
+    <h2>The guide</h2>
+    <p>The illustrated How to play guide (how-to-play.html) loads its fonts from Google Fonts, so opening it sends your
+      internet address to Google, as any page using Google Fonts does. The game itself uses its own bundled font.</p>
+  </section>
+
+  <section>
+    <h2>Removing your data, and questions</h2>
+    <p>Email <a href="mailto:Ellsworth.tad.ga@gmail.com">Ellsworth.tad.ga@gmail.com</a> to have your feedback
+      reports removed, or the data synced with your account (you can also delete that yourself, see above). Say
+      roughly when you sent a report and what it was about, so it can be found. You can also use <i>Feedback</i> on the
+      game's main menu for questions. Changes to this page are dated at the top.</p>
   </section>
 </main>
 </body>
