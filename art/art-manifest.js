@@ -328,10 +328,10 @@ const ART_MANIFEST = {
   // The Great Uplink (renderer/b/gup.js, the owner's look A, the Dish Array, installed by tools/install_gup.py): the
   // dish array, whole and below 30% of its armor; its transmission is drawn in code (drawGupSignals).
   ...Object.fromEntries([0, 1].flatMap((t) => [[`gup@${t}`, { src: `buildings/gup@${t}.webp`, ...GUP_FRAME }], [`gup-down@${t}`, { src: `buildings/gup-down@${t}.webp`, ...GUP_FRAME }]])),
-  // The Mandate Array (renderer/b/mandate.js, installed by tools/install_mandate.py; look A, the Crown Dish, stands in until
-  // the owner picks one of the four concepts): the array on its pad; the lock's beam and the held colony's rings are drawn
-  // in code (drawMandateBeams).
-  ...Object.fromEntries([0, 1].map((t) => [`mandate@${t}`, { src: `buildings/mandate@${t}.webp`, ...MANDATE_FRAME }])),
+  // The Mandate Array (renderer/b/mandate.js, the owner's look A, the Crown Dish, installed by tools/install_mandate.py):
+  // the array on its pad and its two build stages; the lock's beam and the held colony's rings are drawn in code
+  // (drawMandateBeams).
+  ...Object.fromEntries([0, 1].flatMap((t) => ['mandate', 'mandate-site1', 'mandate-site2'].map((k) => [`${k}@${t}`, { src: `buildings/${k}@${t}.webp`, ...MANDATE_FRAME }]))),
   // The Sundering Ray (renderer/b/sunder.js, the owner's look B, the Piston Battery, installed by tools/install_sunder.py):
   // the pad and block with its bore tower, and its two construction stages, framed wide (SUNDER_FRAME); its moving parts
   // each their own layer on the same frame, no team colour: the two great rams at three heights and the six ram plates

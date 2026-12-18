@@ -191,6 +191,10 @@ const game = new Function('sfx', source + `
     };
     // The turtler holds: no raids, attacks, marches or forward Outposts, but in a push.
     const P0 = S.players[ME];
+    // The Mandate Array (MANDATE): the turtler counts as a person's colony for it (it keeps its robots when held, and slips
+    // the hold at the Array: mandateSlip), and BENCH_MANDATE=1 turns the rival's own use on (MANDATE.ai) to bench it.
+    if (!RIVAL_OPP) P0.mnPerson = true;
+    if (process.env.BENCH_MANDATE === '1') MANDATE.ai = true;
     const raid = aiRaid, scorch = aiRaidScorch, march = aiMarch, push = aiPush, place = placeSite;
     // (The turtler stands in for a person, whose play doesn't change with the rival's code: a new rival rule goes behind
     // a function of the player that is wrapped off for colony 1 here, checked for with typeof so an older git-ref runs
@@ -406,9 +410,26 @@ const game = new Function('sfx', source + `
       S.players[p].aiT = DIFFICULTY[lv].think;
       thinking = -1;
     };
+    // Held by a Mandate Array, as a person would: every armed robot marched to within MANDATE.jam tiles of it (on the side
+    // toward home), sent again every 40 s while none of its bands is there or on the way. Allied while held, no gun fires on them.
+    function mandateSlip() {
+      const P = P0, A = mandateOf(ME), L = getE(P.lander);
+      if (!A || !L || S.time - (P.slipT || -999) < 40 || (P.slipRally && rallyById(P.slipRally) && rallyMembers(P.slipRally).length)) return;
+      let spot = null, bd = Infinity;
+      for (let j = A.y - 2; j < A.y + 5; j++) for (let i = A.x - 2; i < A.x + 5; i++) {
+        if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.bAt[tIdx(i, j)] || footDist(A, i + 0.5, j + 0.5) > MANDATE.jam - 0.6) continue;
+        const d = dist2(i, j, L.x, L.y);
+        if (d < bd) { bd = d; spot = { i, j }; }
+      }
+      if (!spot) return;
+      const res = sendToRally(ME, spot.i, spot.j, 80, 'all', false, true);
+      P.slipT = S.time;
+      if (res && res.rally) P.slipRally = res.rally.id;
+    }
     function turtler() {
       const P = P0, L = getE(P.lander), R = S.players[RV], F = getE(R.lander);
       if (!L || !F || L.owner !== ME || F.owner !== RV) return;
+      if (hjHeld(ME)) { mandateSlip(); return; } // (held by the rival's Mandate Array: a person marches to it to slip the hold)
       P.nextAttack = Infinity; // (no attacks on its own: aiThink's step 5)
       const me = playerBuildings(ME), counts = {};
       for (const b of me) counts[b.type] = (counts[b.type] || 0) + 1;
@@ -607,7 +628,7 @@ const game = new Function('sfx', source + `
     if (cur && cur.end === null) { cur.end = mins(); cur.result = S.winner === ME ? 'won' : 'open'; cur.rivalGunsLost = lost[RV].filter((x) => x.t >= cur.t0 && (x.gun || x.wall)).length; cur.rivalFortsLost = lost[RV].filter((x) => x.t >= cur.t0 && x.fort).length; }
     const big = atk.filter((a) => a.n >= 6);
     const lineUp = sealedBuilt.map((id) => getE(id)).filter((b) => b && !b.dead && b.built && b.owner === ME).map((b) => b.type);
-    return { shape, seed, size, rough, difficulty, oppLevel: OPP_LEVEL, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(),
+    return { shape, seed, size, rough, difficulty, oppLevel: OPP_LEVEL, doctrine, rate, opp: RIVAL_OPP ? 'rival:' + RIVAL_OPP : SEALED ? 'sealed' : FORTRESS ? 'fortress' : 'turtle', upgrades: S.settings.upgrades, ups, ...(LINE ? { line: lineUp, lineAt: P0.sealAt ? r1(P0.sealAt.a) : null } : {}), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), how: S.endHow || null, md: (S.log || []).filter((e) => /^md/.test(e.k)).map((e) => [Math.round(e.t / 6) / 10, e.k, e.p, e.q ?? null]),
       rival: { attacks: atk.length, big: big.length, broke: atk.filter((a) => a.broke).length, maxN: Math.max(0, ...atk.map((a) => a.n)),
         lost: atk.reduce((n, a) => n + a.lostOwn, 0), killedArmy: fell[ME].length, lostArmy: fell[RV].length, tookGuns: lost[ME].filter((x) => x.gun || x.wall).length, tookForts: lost[ME].filter((x) => x.fort).length, tookHome: lost[ME].filter((x) => x.home).length,
         firstBreak: (atk.find((a) => a.broke) || {}).t ?? null, took: lost[ME].length, missiles: fired[RV] },

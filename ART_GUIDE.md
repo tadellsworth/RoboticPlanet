@@ -2177,23 +2177,28 @@ In the game: drawn among the buildings by its foot, fading in as the building si
 rubble thrown out round it (four cached sprites a time of day), so ruins side by side run into one field; thin smoke off
 its broken tops for five minutes and embers after dark for fifteen, drawn in code.
 
-### Batch 55: the Mandate Array (four concepts; look A stands in until the owner picks)
+### Batch 55: the Mandate Array, the Crown Dish (installed, at every time of day, with its build stages)
 
 A 3 × 3 megastructure that forges a rival colony's command authority (README, "The Mandate Array"). Four looks rendered
 with `renderer/b/mandate.js` (`v=a..d`) on the Great Uplink's pad and frame, by day and at night, for the owner to choose:
 **A** Crown Dish (a red-and-white lattice tower, a big dish near its top turned to the horizon, a violet feed); **B**
 Phased Wall (a curved wall of 18 square emitter panels on a raked frame, violet and team-colour cores); **C** Spire (a
 tall tapered spire on a finned foot, three tilted rings with lit inner bands, a blazing tip); **D** Mast Cluster (six
-guyed lattice masts round a ribbed emitter dome with a lit coil crown). The override's light is a hard violet-white
+guyed lattice masts round a ribbed emitter dome with a lit coil crown). The owner picked **A** (Dec 17 2026); the other
+three stay in the scene as options (they cost nothing there). The override's light is a hard violet-white
 (`#e6d4ff` at night), the one colour the other megastructures don't use, with the team colour on bands and pods.
-`renderer/tools/render_mandate.sh <v>` renders a look for both teams at every time of day; `renderer/tools/install_mandate.py`
-writes `mandate@T` (and `tod/<time>/`) and prints `MANDATE_FRAME` (the Uplink's scale, anchor 0.68: the taller looks need
-the room) and `MANDATE_MARKS` (`emit`, where the beam leaves it). Installed now: look A at every time of day. Flavor:
+`renderer/tools/render_mandate.sh a` renders it and its two build stages (`site=1|2`, from `t5kit.js`'s `site`: the
+footing and a crawler crane, then the tower rising in scaffolding) for both teams at every time of day;
+`renderer/tools/install_mandate.py` writes `mandate@T`, `mandate-site1@T`, `mandate-site2@T` (and `tod/<time>/`) and
+prints `MANDATE_FRAME` (the Uplink's scale, anchor 0.68: the tower needs the room) and `MANDATE_MARKS` (`emit`, the feed
+horn, where the beam leaves it). At night `megaNight` lights it (`MEGA_LAMPS.mandate`: the pad's LED edge, the mast's
+red beacon, the feed in the owner's colour, the two floods at the tower's foot). Flavor:
 "Accord arbitration relay, ruled void. Still knows how to sign for a colony."
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `mandate@0`, `mandate@1` (+ morning, evening, night) | Look A for now: a 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a turned mount and a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, turned south-west to the horizon; red lights round the rim and a mast light; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_MARKS.emit` to the target's Command Base |
+| `mandate@0`, `mandate@1` (+ morning, evening, night) | A 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a turned mount and a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, turned south-west to the horizon; red lights round the rim and a mast light; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_MARKS.emit` to the target's Command Base |
+| `mandate-site1@T`, `mandate-site2@T` (+ morning, evening, night) | Going up: the footing poured with formwork, pallets, a site hut and a yellow crawler crane; then the lattice tower cut off at 11 units inside scaffolding, the crane beside it | `drawSunderSite` (as the Ray's): stage 1 to 45%, stage 2 to 85%, then the finished art rising over it |
 
 ### Batch 54: burning oil's ruins (installed; the flame, smoke, soot, embers and firelight drawn in code)
 

@@ -8,9 +8,12 @@
 //   ?v=c  Spire: a tall tapered steel spire on a finned concrete foot, three tilted rings round it, a lit tip.
 //   ?v=d  Mast Cluster: six guyed masts round a squat central emitter (a ribbed dome with a lit coil crown), cables from
 //         each mast's head down to it.
+//   ?site=1|2  under construction (t5kit's build stages): 1 the footing poured, formwork and a crawler crane; 2 cut off
+//         at 11 units, scaffolding round the rising tower. (The owner picked A, the Crown Dish, Dec 17 2026: the game's.)
 // Marks: 'emit' (where the game's beam leaves it), 'base' (the middle of its foot).
+import { site } from './t5kit.js';
 const Q = new URLSearchParams(location.search);
-const V = (Q.get('v') || 'a').toLowerCase();
+const V = (Q.get('v') || 'a').toLowerCase(), SITE = +(Q.get('site') || 0);
 const PI = Math.PI;
 export const config = { pad: false };
 
@@ -197,4 +200,7 @@ export default function (L) {
   }
   // a little scatter on the pad: bolts of cable, a fuel drum or two
   for (let k = 0; k < 4; k++) { const x = RR(-13, 13), z = RR(11.5, 13.3); cyl(0.4, 0.9, M.paint('#b8452e', { rivets: false }), x, 0, z, { seg: 14, dirt: 0.5 }); }
+  // the build stages: the finished scene cut down (t5kit), scaffolding round the tower, a crane beside it
+  if (SITE) site(L, { ...T, dark: M.dark, amber, yellow: M.paint('#c9962a', { rivets: false, rough: 0.55, metal: 0.3 }), yellowD: M.paint('#9a7020', { rivets: false, rough: 0.6, metal: 0.3 }), rope: M.plain('#30302e', 0.5, 0.6) },
+    SITE, { cut2: 11, scaf: V === 'a' ? [[0, 0, 10.5, 10.5, 22]] : [[0, 0, 12, 6, 14]], craneAt: [-9.5, 8.5, 0, 0, 22, 1.05] });
 }
