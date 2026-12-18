@@ -3875,6 +3875,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   the sprites are sorted with each key worked out once (`sortItemsBy`); feed links are read from a list kept while no
   building changes (`feedTargetsDrawn`); team art keys are made once (`artFor`). On the Dec 17 Immense save in software
   Chromium at 1920×1080 a frame went from about 115 to 65 ms zoomed out and from 50 to 31 ms over an Uplink.
+- **The rival's building spots on a big map** (Dec 18 2026, the owner's saves): `aiSearchSpot` (js/ai.js) works out
+  `roadReach` only as far as its Cement budget (`roadSearch`'s `limit`: past it every tile just reads as too dear), and
+  `roadSearch` keeps each tile's `open`, road-likeness and weight for its run rather than asking `canRoad` again from
+  every side; the searches of one think share one map of road costs until a site goes down (`aiFindSpot`'s `memo`,
+  aiThink's `spotMemo`); the scan skips tiles beside no tile within the budget (`near`), and keeps clear of a rival's
+  land with a row-by-row count (`rivalNear`) instead of looking at every tile round each spot. The spots are the same,
+  tick for tick (hashState every 300 ticks and the final save matched on both owner saves and on seeds 11, 22 and 33 at
+  sizes 1 to 3). On a slow test machine a search on the Dec 16 Huge save went from 65 to 34 ms (median; the slowest from
+  183 to 112), on the Dec 17 Immense save from 167 to 115 ms (the slowest from 280 to 178), and the worst tick of 5,400
+  from 331 to 250 and from 386 to 261 ms.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that

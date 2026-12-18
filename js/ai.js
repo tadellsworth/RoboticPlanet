@@ -1138,6 +1138,7 @@ function aiThink(p) {
   if (worksWant) plan = [['works', 1]].concat(plan); // (Upgrades on Full: one Refit Works: AI_REFIT)
   if ((labWant || worksWant) && !me.some((b) => (b.type === 'lab' || b.type === 'works') && !b.built)) siteCap = Math.max(siteCap, sites + 1);
   if (sites < siteCap) {
+    const spotMemo = {}; // (the spot searches share one map of road costs till a site goes down: aiFindSpot)
     for (const [type, want0] of plan) {
       if (sites >= upCap && type !== 'lab' && type !== 'works') continue; // (the room made for the Lab or the Works: theirs alone)
       if (type === 'turret' && firstTurret && S.time <= defAt && !aiMurCut(P)) continue;
@@ -1198,8 +1199,9 @@ function aiThink(p) {
       }
       // (And a Tap on a single Crystal cluster, on any map, for a colony short of Crystal with no Tap at all: on Standard
       // seed 11 a Turtle's last clusters were single ones, its Chips ran dry at minute 30 and its army never grew again.)
-      const spot = aiFindSpot(p, type, lander, ((islandWar || aiNoCrops(p) || oreLow) && type === 'mine' && starved.includes(type)) || (type === 'tap' && crLow && !counts.tap));
+      const spot = aiFindSpot(p, type, lander, ((islandWar || aiNoCrops(p) || oreLow) && type === 'mine' && starved.includes(type)) || (type === 'tap' && crLow && !counts.tap), spotMemo);
       const placed = spot ? placeSite(p, type, spot.x, spot.y) : null;
+      if (spot) spotMemo.reach = null;
       if (placed && placed.ok) {
         if (type === 'outpost') P.lastExpand = S.time;
         // The chain that makes new bots gets workers first; the Ammo Plant gives its worker up first.
@@ -3098,7 +3100,7 @@ function aiRopeway(p, maxSites) {
   // (It goes up past the usual limit on sites: the Crystal out there is what keeps the Chip Fabs going.)
   if (aiSiteCount(p) > maxSites || !S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'foundry' && b.built)) return;
   if (S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'ropeway' && (!b.built || S.time - b.born < 120))) return;
-  const home = homeZone(p), W = S.W, reach = roadReach(p);
+  const home = homeZone(p), W = S.W, reach = roadReach(p, 4); // (only spots 4 road tiles from ours or fewer count: see below)
   let best = null, bs = Infinity;
   for (const m of S.hollow.masses) {
     const ends = [];
@@ -6900,14 +6902,16 @@ function aiPlantRoom(ci, cj, r) {
   }
   return n;
 }
-function aiFindSpot(p, type, lander, singleOre) {
+function aiFindSpot(p, type, lander, singleOre, memo = {}) {
   // A search that found nothing isn't repeated until the territory changes or 20 s pass.
   const P = S.players[p];
   P.noSpot = P.noSpot || {};
   const miss = P.noSpot[type];
   if (miss && miss.ver === S.territoryVer && S.time < miss.until) return null;
   // A stranded colony can use an isolated Ore deposit once its mines have run dry (and one short of Crystal a lone cluster).
-  const spot = aiSearchSpot(p, type, lander) || (singleOre ? aiSearchSpot(p, type, lander, 1) : null);
+  // (The second search reads the first's map of road costs: nothing has changed in between. So may the searches of a
+  // caller's that passes `memo`, aiThink's for each building of its plan in turn, until it puts a site down.)
+  const spot = aiSearchSpot(p, type, lander, 2, memo) || (singleOre ? aiSearchSpot(p, type, lander, 1, memo) : null);
   if (!spot) P.noSpot[type] = { ver: S.territoryVer, until: S.time + 20 };
   return spot;
 }
@@ -7065,7 +7069,7 @@ function aiDrizzleTargets(p, type) {
  * Ore for a quarter of an hour with a rich field untouched (Dec 3 2026).
  */
 const AI_DIG_SPOT = { rich: 2.5 };
-function aiSearchSpot(p, type, lander, minDeposits = 2) {
+function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
   const def = BDEFS[type], P = S.players[p], drizzle = aiDrizzleTargets(p, type);
   const wReach = new Map(); // (out in space: can its Workers get to each area, aiWorkersReach)
   const fib = gatherRes('harvester'), sums = type === 'outpost' ? [R_ORE, R_CRYSTAL, fib, R_BOULDER, R_OIL, R_URANIUM].map(resourceSums) : null;
@@ -7090,7 +7094,19 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
   const seaPorts = def.gather && seaIsle && seaIsle.length ? seaIsle : null;
   // Every building needs a road to storage: skip spots no road can reach, and (except for
   // Outposts and Silos, which want to be far out) prefer spots close to the roads we have.
-  const reach = roadReach(p), budget = roadTilesAffordable(p) + 10;
+  // (Worked out only as far as the budget: roadReach. A tile can only be a spot beside a tile within it, so the search
+  // skips the rest of the map at once, `near`: the full scan of every tile with canPlace held a big map's game up for
+  // 30 to 110 ms at a time, Dec 18 2026. Not with an overpass, whose road links a tile two away, nor out on the Seas'
+  // islands, whose Ports link them.)
+  const budget = roadTilesAffordable(p) + 10;
+  const reach = memo && memo.reach && memo.budget === budget ? memo.reach : roadReach(p, budget);
+  if (memo) { memo.reach = reach; memo.budget = budget; }
+  let near = null;
+  if (!(seaIsle && seaIsle.length) && !anyOverpass()) {
+    const N = S.W * S.H;
+    near = new Uint8Array(N);
+    for (let t = 0; t < N; t++) if (reach[t] <= budget) { near[t] = 1; if (t > 0) near[t - 1] = 1; if (t + 1 < N) near[t + 1] = 1; if (t >= S.W) near[t - S.W] = 1; if (t + S.W < N) near[t + S.W] = 1; }
+  }
   const far = type === 'outpost' || type === 'silo';
   const avoid = (S.players[p].avoid || []).filter((a) => a.until > S.time);
   S.players[p].avoid = avoid;
@@ -7128,18 +7144,38 @@ function aiSearchSpot(p, type, lander, minDeposits = 2) {
     }
     return n;
   };
+  // rivalLandNear, as one row's span at a time: how many tiles of a rival's land lie west of each tile, row by row (worked
+  // out on the first ask: only the search out on no-one's ground asks).
+  let rivPre = null;
+  const rivalNear = (i, j, r) => {
+    const W = S.W, W1 = W + 1;
+    if (!rivPre) {
+      rivPre = new Int32Array(W1 * S.H);
+      for (let y = 0; y < S.H; y++) for (let x = 0, n = 0; x < W; x++) { const o = S.owner[y * W + x]; if (o >= 0 && o !== p && !isWild(o)) n++; rivPre[y * W1 + x + 1] = n; }
+    }
+    for (let dj = -r; dj <= r; dj++) {
+      const y = j + dj;
+      if (y < 0 || y >= S.H) continue;
+      let w = r;
+      while (w * w + dj * dj > r * r) w--;
+      const x0 = Math.max(0, i - w), x1 = Math.min(W - 1, i + w);
+      if (x0 <= x1 && rivPre[y * W1 + x1 + 1] > rivPre[y * W1 + x0]) return true;
+    }
+    return false;
+  };
   // Our own land first; only when there's no spot there, no-one's ground within reach (in AI-vs-AI games,
   // building out on open ground from the start left the economy short of Fiber and Alloy).
   for (let pass = 0; pass < 2 && !cands.length; pass++)
   for (let j = 0; j < S.H; j++) {
     for (let i = 0; i < S.W; i++) {
+      if (near && !near[j * S.W + i]) continue; // (no road of ours could reach it for the Cement we have: see above)
       // Out on no-one's ground (never for defences), a building keeps clear of a rival's land (their ring
       // could cut it off), an Outpost a little less so.
       let out = false;
       if (S.owner[j * S.W + i] !== p) {
         const dock = type === 'terminal'; // a Terminal docks at a Trade Post, wherever it stands (a road follows)
         if (!pass || defence || S.owner[j * S.W + i] >= 0 || !(dock || inReach(p, j * S.W + i))) continue;
-        if (rivalLandNear(p, i, j, type === 'outpost' || dock ? 3 : AI_CLEAR_OF_RIVAL)) continue;
+        if (rivalNear(i, j, type === 'outpost' || dock ? 3 : AI_CLEAR_OF_RIVAL)) continue;
         out = true;
       }
       if (S.fert[j * S.W + i] && !(S.green && S.green[j * S.W + i]) && type !== 'farm') continue; // keep fertile soil for farming (not an Atmosphere Engine's: that's everywhere round it)
