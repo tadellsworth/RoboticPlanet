@@ -6681,6 +6681,8 @@ Ground marks fade over a minute or so (at most 350 at once). Each effect can be 
    `claude/elegant-cori-a8yj96` no longer deploys: work reaches the site once it's on `main`). The `github-pages`
    environment must allow `main`: **Settings → Environments → github-pages → Deployment branches and tags**, a Branch
    rule for `main`. To publish right away without a push, open **Actions → Deploy to GitHub Pages → Run workflow**.
+   A `check` job runs first (lint, help coverage, mission data, the one-file build and the save/lockstep test, about
+   5 minutes); if any fails, the site is not updated and the run names the failing check.
    Before uploading it writes the build (the commit's short hash and the date) into `index.html`'s `terrafall-build`
    tag, which feedback reports name (see Send feedback).
 3. Installed copies (Add to Home Screen) check for a newer version each time they open with internet, so they update
