@@ -7717,6 +7717,8 @@ function routeCost(a, path) {
  * NODE_DETOUR times the straight line counts as straight (groves and corners make it that much longer).
  */
 const NODE_DETOUR = 1.75;
+/** Seconds a gatherer may have nodes in reach but none its worker can go to (nodeOpen: across a border, under enemy guns) before it counts as run dry (updateDepleted): a passing enemy gun doesn't flag it. */
+const GATHER_DRY = 90;
 function findNode(b, type, radius) {
   const near = []; // [distance squared, tile] of the four nearest, nearest first
   const r2 = radius * radius + 0.3;
@@ -7725,8 +7727,7 @@ function findNode(b, type, radius) {
     for (let i = Math.max(0, b.x - radius); i <= Math.min(S.W - 1, b.x + radius); i++) {
       const t = j * S.W + i;
       if (S.res[t] !== type || !S.amt[t] || S.resRes[t] || S.zone[t] !== zone) continue;
-      if (S.owner[t] >= 0 && S.owner[t] !== b.owner) continue; // don't harvest on enemy land
-      if ((hotFor(b.owner, t) && !braveB(b)) || radTile(t) || shyNode(b, t)) continue; // nor where an enemy gun reaches (or enemy warbots are about), nor one it just turned back from
+      if (!nodeOpen(b, t) || shyNode(b, t)) continue; // not on enemy land, under an enemy gun or in fallout (nodeOpen), nor one it just turned back from
       if ((type === R_STALK || type === R_CROP || type === R_VEIN) && S.grow[t] < 1) continue;
       const d = dist2(i, j, b.x, b.y);
       if (d > r2 || (near.length === 4 && d >= near[3][0])) continue;
@@ -7745,6 +7746,35 @@ function findNode(b, type, radius) {
     if (bc <= NODE_DETOUR * Math.sqrt(d)) break; // (as good as straight there: the ones further off are no nearer)
   }
   return best;
+}
+
+/**
+ * May gatherer b's worker go to node t: on its own or no-one's land, out of enemy guns' reach (and where no enemy
+ * warbots are about) unless it is brave (braveB), and out of fallout? (findNode's test; canGather.)
+ */
+function nodeOpen(b, t) {
+  if (S.owner[t] >= 0 && S.owner[t] !== b.owner) return false; // don't harvest on enemy land
+  return !(hotFor(b.owner, t) && !braveB(b)) && !radTile(t);
+}
+
+/**
+ * Has gatherer b at least n nodes in reach that its worker can gather (nodeOpen): in its walkable area and with
+ * something in them; with `ripe`, only grown ones (else a stalk or Bloom vein growing back counts: it soon will be).
+ * gatherReach counts every node in reach, those across a border or under enemy guns too: that is for siting. A Tap
+ * whose last Crystal lies over the border has some in reach, and its worker stands saying none is left
+ * (updateDepleted, and the rival's aiGathers and its retiring of dry gatherers).
+ */
+function canGather(b, n = 1, ripe = false) {
+  const r = BDEFS[b.type].radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type);
+  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) {
+    for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
+      const t = j * S.W + i;
+      if (!types.includes(S.res[t]) || !S.amt[t] || S.zone[t] !== zone || dist2(i, j, b.x, b.y) > r2) continue;
+      if (ripe && (S.res[t] === R_STALK || S.res[t] === R_CROP || S.res[t] === R_VEIN) && S.grow[t] < 1) continue;
+      if (nodeOpen(b, t) && --n <= 0) return true;
+    }
+  }
+  return false;
 }
 
 function findPlantSpot(b, radius) {
@@ -8037,7 +8067,7 @@ function doStaff(u, t, dt) {
           t.face = true; b.qRock = 1;
           b.status = 'No boulders left: cutting Stone from the rock face (it never runs out)';
         } else if (node < 0 && S.space && driftReach(b)) { b.status = b.drT > S.time - 2 ? 'Mining an asteroid drifting past' : 'Waiting for an asteroid to drift into reach'; t.wait = 1; return; }
-        else if (node < 0) { b.status = gatherRes(b.type) === R_VEIN && countResIn(b.x, b.y, def.radius, R_VEIN) ? 'The Bloom veins in reach are growing back' : `No ${RES[gatherRes(b.type)].name.toLowerCase()}s left in reach`; t.wait = 3; return; }
+        else if (node < 0) { const gr = gatherRes(b.type); b.status = (gr === R_VEIN || gr === R_STALK) && canGather(b) ? `The ${gr === R_VEIN ? 'Bloom vein' : RES[gr].name.toLowerCase()}s in reach are growing back` : `No ${RES[gr].name.toLowerCase()}s left in reach`; t.wait = 3; return; }
         else b.status = t.tide ? 'Cutting back the Bloom tide, for Fiber' : 'Gathering ' + GOOD[RES[t.gtype].good].name;
       } else if (def.farm) {
         // Harvest ripe crops first, then plant any empty fertile soil.
@@ -8972,12 +9002,15 @@ function updateBuilding(b, dt) {
 function updateDepleted(b, def) {
   if (def.bedrock) { b.depleted = false; return false; } // a Quarry always has Stone to cut or dig
   if (S.tick % 60 === b.id % 60) {
-    b.depleted = def.gather ? gatherReach(b.x, b.y, b.type) === 0 && !(S.space && driftReach(b)) // (space: an asteroid lane in reach keeps it going)
+    const none = def.gather && gatherReach(b.x, b.y, b.type) === 0;
+    // (some in reach, but none its worker can go to, across a border, under enemy guns or in fallout: for GATHER_DRY s)
+    if (def.gather && !none && !canGather(b)) b.noGather = b.noGather ?? S.time; else delete b.noGather;
+    b.depleted = def.gather ? (none || S.time - (b.noGather ?? S.time) >= GATHER_DRY) && !(S.space && driftReach(b)) // (space: an asteroid lane in reach keeps it going)
       : fertileIn(b.x, b.y, def.radius) === 0 && reachableRes(b.x, b.y, def.radius, R_CROP) === 0;
     if (b.depleted && !b.dryMsg && S.time - b.born > 20) {
       b.dryMsg = 1;
       postMsg(b.owner, def.gather
-        ? `Your ${def.name} has no ${RES[def.gather].name.toLowerCase()}s left in reach. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
+        ? `Your ${def.name} has no ${RES[def.gather].name.toLowerCase()}s left in reach${none ? '' : ' that its worker can reach (the rest lie on a rival\'s land or under enemy guns)'}. Dismantle it (your haulers bring back all its materials) and build one by a fresh field.`
         : burntIn(b.x, b.y, def.radius) ? 'Your Bio Farm has no fertile soil left in reach: its fields were burned, and nothing grows there again. Dismantle it and build one beside open fertile soil.'
           : 'Your Bio Farm has no fertile soil left in reach. Dismantle it and build one beside open fertile soil.', b.x, b.y, 'warn');
     }

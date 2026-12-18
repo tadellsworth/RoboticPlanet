@@ -409,16 +409,7 @@ function aiShut(b) {
  * such nodes. A stalk grove counts only once it's ripe (findNode skips one still growing).
  */
 function aiGathers(b, n = 1) {
-  const def = BDEFS[b.type], r = def.radius, r2 = r * r + 0.3, zone = S.zone[tIdx(b.x, b.y)], types = gatherTypes(b.type);
-  if (!b.built || aiShut(b)) return false;
-  for (let j = Math.max(0, b.y - r); j <= Math.min(S.H - 1, b.y + r); j++) {
-    for (let i = Math.max(0, b.x - r); i <= Math.min(S.W - 1, b.x + r); i++) {
-      const t = j * S.W + i;
-      if (!types.includes(S.res[t]) || !S.amt[t] || S.zone[t] !== zone || dist2(i, j, b.x, b.y) > r2 || ((S.res[t] === R_STALK || S.res[t] === R_VEIN) && S.grow[t] < 1)) continue;
-      if ((S.owner[t] < 0 || S.owner[t] === b.owner) && !hotFor(b.owner, t) && --n <= 0) return true;
-    }
-  }
-  return false;
+  return b.built && !aiShut(b) && canGather(b, n, true);
 }
 
 /**
@@ -1295,7 +1286,8 @@ function aiThink(p) {
   // 2) Retire gatherers and pumps that have run dry so their worker can be reused.
   for (const b of me) {
     const def = BDEFS[b.type];
-    if (b.built && def.gather && S.time - b.born > 30 && gatherReach(b.x, b.y, b.type) === 0 && !(b.stock[RES[def.gather].good] > 1)) {
+    // (b.depleted: none in reach, or none its worker can go to for GATHER_DRY s: the rest over a border or under guns, updateDepleted)
+    if (b.built && def.gather && S.time - b.born > 30 && (gatherReach(b.x, b.y, b.type) === 0 || b.depleted) && !(b.stock[RES[def.gather].good] > 1)) {
       // A Quarry out of boulders still cuts or digs Stone: it's only moved if there's a boulder field to go to.
       if (def.bedrock && (rockFacesIn(b.x, b.y, def.radius) > 0 || !aiFindSpot(p, b.type, lander))) continue;
       demolish(b);
