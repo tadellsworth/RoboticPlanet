@@ -8177,20 +8177,28 @@ function routeSeeds(rail) {
  * The search from your whole network (Route to by tap or hover), kept while nothing it depends on has
  * changed (roads, track, plans, land, buildings, this plan), so moving the pointer only reads it.
  */
-function routeTreeNow(rail) {
+function routeTreeNow(rail, hover) {
   const d = UI.draft;
-  const key = [rail ? 1 : 0, S.roadVer, S.railVer, S.planVer, S.territoryVer, S.buildings.length, d.add.length, d.ramps.size, d.rail.size, d.del.size, d.railDel.size, Math.floor(S.time / 30)].join(':');
+  let live = 0;
+  for (const b of S.buildings) if (!b.dead) live++; // (not the list's length: it shrinks as the dead are swept out, with nothing on the map changed)
+  const plan = [rail ? 1 : 0, d.add.length, d.ramps.size, d.rail.size, d.del.size, d.railDel.size].join(':');
+  const key = plan + '|' + [S.roadVer, S.railVer, S.planVer, S.territoryVer, live, Math.floor(S.time / 30)].join(':');
   if (UI.routeTreeKey === key && UI.routeTreeCache) return UI.routeTreeCache;
+  // (A hover's preview keeps a search a few seconds old while only the world moved on (in a war the rivals' roads and
+  // land change all the time, and on a big map the search takes a good part of a second); a click always looks afresh.)
+  const now = performance.now();
+  if (hover && UI.routeTreeCache && UI.routeTreeS === S && UI.routeTreePlan === plan && now - UI.routeTreeAt < ROUTE_HOVER_KEEP) return UI.routeTreeCache;
   const seeds = routeSeeds(rail);
   const T = seeds.length ? routeTree(ME, rail ? 'rail' : 'road', seeds, routeHave(rail)) : { why: 'You have no track or Rail Station yet: drag from where the track should start to where it should go.' };
   T.nSeeds = seeds.length;
-  UI.routeTreeKey = key; UI.routeTreeCache = T;
+  UI.routeTreeKey = key; UI.routeTreeCache = T; UI.routeTreePlan = plan; UI.routeTreeAt = now; UI.routeTreeS = S;
   return T;
 }
+const ROUTE_HOVER_KEEP = 4000; // ms
 
 /** The route from your network to tile t (Route to by tap or hover): { tiles } or { why }. */
-function routeToTile(t, rail) {
-  const T = routeTreeNow(rail);
+function routeToTile(t, rail, hover) {
+  const T = routeTreeNow(rail, hover);
   return T.why ? T : routeFromTree(T, t, T.nSeeds);
 }
 
@@ -8295,7 +8303,7 @@ function routeHover(i, j) {
   // (Lay track to: a preview only over another of your Rail Stations, from the one it starts from)
   const tb = from ? trackTarget(t) : null;
   if (from && (!tb || tb === from)) { UI.routeGhost = null; return; }
-  const r = from ? trackBetween(from, tb) : routeToTile(t, rail);
+  const r = from ? trackBetween(from, tb) : routeToTile(t, rail, true);
   // The Ramps it would plan and the bridge or tunnel tiles it would cross, as a tap plans them (cliffRamp), so the
   // preview never looks like a way off a cliff.
   const w = r.tiles ? routeWorks(ME, rail ? 'rail' : 'road', r.tiles, (u) => !!(UI.draft && UI.draft.ramps.has(u))) : null;

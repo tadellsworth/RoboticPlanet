@@ -2024,7 +2024,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **Route to** (`Z`; `routeSearch` / `pathRoute` / `routeTree` / `routeFromTree` in world.js) only steps a level where a Ramp
   could go (`ROUTE_RAMP`, a Ramp's worth of tiles) and plans each one with `cliffRamp` as a drag does; its mouse preview
   (`routeHover` → `UI.routeGhost`, `drawRouteGhost`) draws what `routeWorks` says the tap will add: each Ramp as the
-  plan's yellow chevron tile, counted by the end ring ("+2 Ramps"), and each bridge or tunnel tile in blue. A route to a
+  plan's yellow chevron tile, counted by the end ring ("+2 Ramps"), and each bridge or tunnel tile in blue. (The search
+  from your whole network, `routeTreeNow`, is kept while roads, track, plans, land and the standing buildings are as they
+  were; the hover's preview keeps one up to `ROUTE_HOVER_KEEP` (4 s) old while only the world moved on, since on a big
+  map in a war it changes every second or two and a search takes a good part of one. A click always looks afresh.) A route to a
   building (or from one, a Command Base or Rail Station) ends (starts) only on a side robots can step into it from
   (`stepPlan`), never at the foot or top of its cliff; one walled off by cliffs on every side says so.
   `tools/route-to-test.js` builds hundreds of random routes on cliffy maps and walks each one as robots and trains step.
@@ -3863,7 +3866,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   demolishing it). You can also switch individual goods off for that building.
 - **Minimap:** tap or drag it to jump around (its picture, `minimapDetail`: the land with its relief and shores, roads as light lines, borders as lines in each colony's colour, deposits as dots); red pulses mark buildings under attack; warbots are dots in a pale shade of
   their colony's colour (`MM_WARBOT`: every rival its own). The × hides it (on a touch screen it is a 44 px tab hanging
-  under the minimap, so a finger-sized button isn't lying over the map).
+  under the minimap, so a finger-sized button isn't lying over the map). Everything on it but the view's frame is drawn
+  `MM_OVER_HZ` (15) times a second into a canvas of its own (`minimapOverlay`), laid on each frame under the frame.
+- **Drawing a big late game** (Dec 18 2026, the owner's saves): the Uplink's glowing ring is a blurred sprite made once
+  per colour and size step (`uplinkRing`), not a canvas shadow blur every frame; territory borders are kept per colony
+  (`R.bordersBy`) and only the edges in view are stroked; effects that sit at one spot or run between two
+  (`FX_CULL`, `FX_CULL_LINE`) are skipped off screen; the street lamps in view are listed once a frame (`streetLamps`);
+  the sprites are sorted with each key worked out once (`sortItemsBy`); feed links are read from a list kept while no
+  building changes (`feedTargetsDrawn`); team art keys are made once (`artFor`). On the Dec 17 Immense save in software
+  Chromium at 1920×1080 a frame went from about 115 to 65 ms zoomed out and from 50 to 31 ms over an Uplink.
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that

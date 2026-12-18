@@ -12734,10 +12734,11 @@ function clearLine(x0, y0, x1, y1) {
  */
 function spreadOut(u, dt) {
   let fx = 0, fy = 0, n = 0;
-  for (const v of S.bots) {
-    if (v === u || !isArmy(v) || v.dead || v.inside || v.owner !== u.owner) continue;
-    const dx = u.x - v.x, dy = u.y - v.y, d2 = dx * dx + dy * dy;
-    if (d2 >= 0.16) continue;
+  const o = u.owner, ux = u.x, uy = u.y;
+  for (const v of S.bots) { // (the cheap tests first: every guard on a flag runs this over every robot, every tick)
+    if (v.owner !== o) continue;
+    const dx = ux - v.x, dy = uy - v.y, d2 = dx * dx + dy * dy;
+    if (d2 >= 0.16 || v === u || v.dead || v.inside || !isArmy(v)) continue;
     const d = Math.sqrt(d2), w = 1 - d / 0.4;
     if (d < 1e-3) { const a = (u.id * 2.39996) % (Math.PI * 2); fx += dcos(a); fy += dsin(a); } else { fx += (dx / d) * w; fy += (dy / d) * w; }
     n++;
@@ -13255,7 +13256,8 @@ function sabotageRoads(u, r, dt) {
   if (r.sab < SABOTAGE_WORK) return;
   const foe = (o) => o >= 0 && foes(o, u.owner);
   let best = -1, bd = SABOTAGE_RANGE * SABOTAGE_RANGE + 0.01;
-  const R0 = Math.ceil(SABOTAGE_RANGE), lanes = convoyLanes(u.owner);
+  const R0 = Math.ceil(SABOTAGE_RANGE);
+  let lanes = null; // (made only once a foe's road is in reach: a guard on a flag with nothing to wreck scans here every tick)
   for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
     const i = ri + di, j = rj + dj;
     if (!inMap(i, j)) continue;
@@ -13263,7 +13265,7 @@ function sabotageRoads(u, r, dt) {
     const pipe = S.pipe[t] && foe(S.pipe[t] - 1); // a pipeline is worth cutting too
     const rail = !pipe && !(S.road[t] && foe(wayOwner(t)) && !crossTile(t)) && railRaidable(t, u.owner); // (track: rail raids, on a tile with no enemy road to cut first)
     if (!pipe && !rail && (!S.road[t] || !foe(wayOwner(t)) || crossTile(t))) continue; // bridges and tunnels are too solid to tear up (a Missile can crater them)
-    if (!pipe && lanes.has(t)) continue; // (a trade convoy's road: they lie in wait for the convoys instead)
+    if (!pipe && (lanes || (lanes = convoyLanes(u.owner))).has(t)) continue; // (a trade convoy's road: they lie in wait for the convoys instead)
     const d = di * di + dj * dj - (pipe ? 1 : rail ? (railBlocks().junc[t] ? 2 : 0.5) : S.road[t] && isJunction(t) ? 1.5 : 0); // junctions first: they cut the most routes
     if (d < bd) { bd = d; best = t; }
   }

@@ -397,11 +397,17 @@ function streetGlow(kind) {
  * east–west has its lamps in the south verge (the head then shows right over the road); any other
  * in the west verge, the arm reaching out over it.
  */
+// (Asked for several times a frame (the posts among the sorted sprites, their light, the night's streaks, the moths): the
+// list is made once a frame for a view, and read again by the rest. Nothing changes it.)
+const _lamps = { S: null, t: -1, key: '', out: null };
 function streetLamps(v0, v1) {
-  const out = [];
-  if (!S.road) return out;
+  if (!S.road) return [];
   const i0 = Math.max(0, Math.floor(v0.x) - 2), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 2);
   const j0 = Math.max(0, Math.floor(v0.y) - 2), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 2);
+  const key = i0 + ',' + i1 + ',' + j0 + ',' + j1 + ',' + S.tick;
+  if (_lamps.S === S && _lamps.t === R.time && _lamps.key === key) return _lamps.out;
+  const out = [];
+  _lamps.S = S; _lamps.t = R.time; _lamps.key = key; _lamps.out = out;
   const road = (i, j) => inMap(i, j) && roadLike(tIdx(i, j));
   for (let j = j0; j <= j1; j++) {
     const rem = (i0 + 2 * j) % 3; // lamps where (i + 2j) is a multiple of 3: every third tile, any way a road runs

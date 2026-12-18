@@ -5601,11 +5601,12 @@ function liftLineWhy(owner, i, j, d) {
  * robots cross it at LIFT.slow. liftWreckAt reads a map of them made again whenever the scrap changes.
  */
 const LIFT_WRECK_WHY = 'Fallen cable lies here: Haulers cut it up first (it needs a road within reach).';
-let _lwS = null, _lwV = -1, _lwM = null;
+// (_lwN is the map size it was made for: a 'no cable' answer is kept as an empty map, so the size can't be read off it.)
+let _lwS = null, _lwV = -1, _lwM = null, _lwN = -1;
 function liftWreckMap() {
   if (!S || !S.scrap || !S.scrap.length) return null;
-  if (_lwS !== S || _lwV !== (S.scrapVer || 0) || !_lwM || _lwM.length !== S.W * S.H) {
-    _lwS = S; _lwV = S.scrapVer || 0;
+  if (_lwS !== S || _lwV !== (S.scrapVer || 0) || !_lwM || _lwN !== S.W * S.H) {
+    _lwS = S; _lwV = S.scrapVer || 0; _lwN = S.W * S.H;
     let any = false;
     for (const s of S.scrap) if (s.cb) { any = true; break; }
     if (!any) { _lwM = new Uint8Array(0); return null; }
