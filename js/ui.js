@@ -9109,15 +9109,16 @@ function renderBoard(el) {
     `<div class="board-lately">Lately on the board</div>${log || '<div class="board-log"><span>No runs yet</span></div>'}`;
 }
 
-/** A Port's shipyard or a Rail Station's rail yard: each kind it builds, how many are ordered, +1, +5 and Clear. */
+/** A Port's shipyard or a Rail Station's rail yard: each kind it builds, how many are ordered, +1, +5 (+3 at a Barracks, its bay's size) and Clear. */
 function renderYard(b) {
   const el = $('sh-yard');
   if (!el) return;
   const kinds = BDEFS[b.type].yard.filter((k) => warOn() || !BOTS[k].war), now = nextYardKind(b);
   if (el.dataset.k !== kinds.join()) {
     el.dataset.k = kinds.join();
+    const big = BDEFS[b.type].barracks ? TROOP.bay : 5; // (a Barracks' bay holds 3: +3 fills it)
     el.innerHTML = kinds.map((k) => `<div class="order-row yard-row" data-k="${k}"><span>${BOTS[k].plural}<small id="sh-y-${k}"></small></span>
-      <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="5">+5</button><button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
+      <button class="btn" data-k="${k}" data-d="1">+1</button><button class="btn" data-k="${k}" data-d="${big}">+${big}</button><button class="btn ghost" data-k="${k}" data-d="0">Clear</button></div>`).join('');
     for (const btn of el.querySelectorAll('button')) btn.onclick = () => { act('yard', [b.id, btn.dataset.k, +btn.dataset.d], () => renderYard(b)); sfx('click'); };
   }
   for (const k of kinds) {
