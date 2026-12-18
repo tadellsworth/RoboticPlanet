@@ -296,13 +296,13 @@ function artPending() { return artTotal - artLoaded - artFailed; }
 function bakedArtPending() { return artBakedLeft; }
 
 /**
- * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, lava and canyons and their night
+ * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
  * glow, plants, resources and their glow, the pieces of bridges and track): only these arriving call for the map to be
  * baked again.
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -965,7 +965,7 @@ function repaintTile(t) {
  */
 function redrawAround(ctx, i, j) {
   const canyon = SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon;
-  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale) && !reedNear(i, j) && !fertNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear)
+  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale) && !reedNear(i, j) && !fertNear(i, j) && !fordNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear; a ford's edges follow the fords round it: fordNear)
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b)) drawTile(a, b, ctx);
   ctx.save();
   ctx.beginPath();
@@ -1681,8 +1681,13 @@ function drawLava(ctx, i, j, x, y) {
   ctx.restore();
 }
 
-/** A ford: shallow water over a gravel bar, with stepping stones (bots wade it; trucks need a bridge). */
+/**
+ * A ford: shallow water over a gravel bar, with stepping stones (bots wade it; trucks need a bridge). From its art
+ * ("Stepping stones", ART_GUIDE Batch 58), see-through so the river shows, its ends faded into the river by the fertile
+ * soil's soft edge (softOverlay); without art, drawn in code.
+ */
 function drawFord(ctx, i, j, x, y) {
+  if (ART.ford) { softOverlay(ctx, ART.ford, i, j, x, y, fordDrawn, 1); return; }
   ctx.fillStyle = 'rgba(196,186,150,0.42)';
   ctx.fillRect(x, y, TP, TP);
   for (let k = 0; k < 5; k++) {
@@ -1699,9 +1704,24 @@ function drawFord(ctx, i, j, x, y) {
     ctx.beginPath(); ctx.moveTo(rx, ry); ctx.quadraticCurveTo(rx + TP * 0.15, ry - 3, rx + TP * 0.3, ry); ctx.stroke();
   }
 }
+function fordDrawn(t) { return S.ford[t] && S.terrain[t] === T_WATER; }
+/** Is any of the 3 × 3 tiles round (i, j) a ford (whose soft edge follows what tile (i, j) is)? */
+function fordNear(i, j) {
+  if (!S.ford || !ART.ford) return false;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && S.ford[tIdx(a, b)]) return true;
+  return false;
+}
+function flatDrawn(t) { return S.tidal[t]; }
 
-/** A tidal flat: wet, rippled sand at low tide; pale shallows at high tide. */
+/**
+ * A tidal flat: wet sand with weed, shells and pools at low tide ("Weed and shells", ART_GUIDE Batch 58); at high tide
+ * the same faint under the shallows. Its edges fade into the ground and the sea (softOverlay). The tide repaints the
+ * flats' tiles (setTide: S.dirtyTiles), the masks kept from the last time. Without art: rippled sand drawn in code, and
+ * a pale tint at high tide.
+ */
+const FLAT_FLOODED = 0.4;
 function drawFlat(ctx, i, j, x, y, flooded) {
+  if (ART.flat) { softOverlay(ctx, ART.flat, i, j, x, y, flatDrawn, flooded ? FLAT_FLOODED : 1); return; }
   if (flooded) { ctx.fillStyle = 'rgba(190,232,222,0.2)'; ctx.fillRect(x, y, TP, TP); return; }
   ctx.fillStyle = 'rgba(170,150,108,0.82)';
   ctx.fillRect(x, y, TP, TP);
@@ -1717,6 +1737,46 @@ function drawFlat(ctx, i, j, x, y, flooded) {
     ctx.fillStyle = 'rgba(150,200,205,0.45)';
     ctx.beginPath(); ctx.ellipse(x + TP * (0.3 + hash2(i, j, 83) * 0.4), y + TP * (0.3 + hash2(j, i, 84) * 0.4), TP * 0.16, TP * 0.09, 0.3, 0, Math.PI * 2); ctx.fill();
   }
+}
+
+/**
+ * A seamless overlay (one image per 4 × 4 tiles) on tile (i, j) at `alpha`, faded at its edges by the fertile soil's soft
+ * mask (fertMask) made from the tiles round it that `isIt` accepts (off the map: as the nearest tile on it). Only the tile
+ * itself is drawn on: the edge fades inside it. An edge tile's masked image is kept (R.softMasks), so the tide repainting
+ * the flats costs about what drawing them in code did.
+ */
+function softOverlay(ctx, art, i, j, x, y, isIt, alpha) {
+  const F = R.softF || (R.softF = new Uint8Array(9));
+  let n = 0, bits = 0;
+  for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) {
+    n += F[k] = isIt(tIdx(clamp(i + a, 0, S.W - 1), clamp(j + b, 0, S.H - 1))) ? 1 : 0;
+    bits |= F[k] << k;
+  }
+  if (!n) return;
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * alpha;
+  if (n === 9) { drawTexture(ctx, art, i, j, x, y); ctx.globalAlpha = a0; return; }
+  // (each edge tile's masked image is kept, by art, tile, neighbours and size: the tide repaints the same tiles again)
+  if (R.softMasksOf !== S || R.softPx > 6e6) { R.softMasks = new Map(); R.softMasksOf = S; R.softPx = 0; } // (at most about 24 MB of them)
+  const P = Math.max(8, Math.round(TP * (ctx.hdScale || 1)));
+  const key = `${art.key}:${tIdx(i, j)}:${bits}:${P}`;
+  let c = R.softMasks.get(key);
+  if (c === undefined) {
+    const mask = fertMask(i, j, F);
+    c = null;
+    if (mask) {
+      c = document.createElement('canvas'); c.width = c.height = P;
+      R.softPx += P * P;
+      const g = c.getContext('2d'), img = art.img, sw = img.width / 4, sh = img.height / 4, M = FERT_EDGE.m;
+      g.drawImage(img, (i % 4) * sw, (j % 4) * sh, sw, sh, 0, 0, P, P);
+      g.globalCompositeOperation = 'destination-in';
+      g.imageSmoothingEnabled = true;
+      g.drawImage(mask, 0.5, 0.5, M - 1, M - 1, 0, 0, P, P); // (as paintFertile: the mask's edge pixels on the tile's edges)
+    }
+    R.softMasks.set(key, c);
+  }
+  if (c) ctx.drawImage(c, x, y, TP, TP);
+  ctx.globalAlpha = a0;
 }
 
 /** The fault before it opens: a faint, jagged scar of hairline cracks. */

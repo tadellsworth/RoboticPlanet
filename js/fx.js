@@ -968,8 +968,12 @@ function lavaFill(ctx, L, v0, v1, p, T, s, period, speed) {
   });
 }
 
-/** A fumarole on the bank: a low cone of cinders crusted yellow and white with sulphur round a dark throat (made once). */
+/**
+ * A fumarole on the bank: a low cone of cinders crusted yellow and white with sulphur round a dark throat. From its art
+ * (the "Sulphur cone", ART_GUIDE Batch 58), else drawn here once.
+ */
 function lavaVentSprite() {
+  if (ART.vent) return ART.vent.img;
   if (R.lavaVent) return R.lavaVent;
   const n = 128, c = document.createElement('canvas');
   c.width = c.height = n;
@@ -1057,10 +1061,19 @@ function drawLavaLife(ctx, ox, oy, z, v0, v1) {
   ctx.restore();
   if (z >= 16) drawLavaBubbles(ctx, ox, oy, z, v0, v1, L, night);
   if (z >= 8) {
+    const glow = ART.vent && ART['vent-glow'] ? ART['vent-glow'].img : null; // (its throat's light: none by day, where the art's own ember is enough)
     for (const v of L.vents) {
       if (v.x < v0.x - 1 || v.x > v1.x + 1 || v.y < v0.y - 1 || v.y > v1.y + 1 || !lavaVentFree(v)) continue;
       const pulse = 0.7 + 0.3 * Math.sin(T * 1.3 + v.seed * 30);
       fxGlow(ctx, ox + v.x * z, oy + v.y * z, z * v.size * 0.26, '#ff8a3a', (0.4 + 0.5 * night) * pulse);
+      if (glow && night > 0.01) { // (the throat's own light, from the art, as the light fades: by day it washed the ember out white)
+        const w = v.size * z;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = night * (0.75 + 0.25 * Math.sin(T * 1.3 + v.seed * 30));
+        ctx.drawImage(glow, ox + v.x * z - w / 2, oy + v.y * z - w / 2, w, w);
+        ctx.restore();
+      }
     }
   }
 }

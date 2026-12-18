@@ -6681,6 +6681,12 @@ night, `crop-glow` and `uranium-glow`, in the night glow map: `resourceGlow`). F
 (`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 round a changed one are painted again when farmland comes or goes (`fertNear`).
+Batch 58 (the owner's picks): a River delta's fords are "stepping stones" on a gravel bar seen through the shallows
+(`ford`, see-through: `drawFord`), the Tidal flats wet sand with weed, shells and pools (`flat`: `drawFlat`; at high tide
+the same image at 40% under the water, in place of the old pale tint), both edged with the fertile soil's soft mask built
+from the fords, or flats, round each tile (`softOverlay`; an edge tile's masked image is kept, so the tide repainting the
+flats costs no more than before), and the lava banks' fumaroles a "sulphur cone" (`vent`: `lavaVentSprite`) whose
+throat's light (`vent-glow`) is added only as the light fades (by day it washed the ember out). Their steam stays in code.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -6883,7 +6889,8 @@ crater turns slowly, the rivers run down the flanks away from it, a long lake or
 and other lakes churn slowly (`lavaLife` gives each body of lava its motion; `drawLavaFlow` moves the lava art itself,
 with the ground). Over it (`drawLavaLife`) its molten channels glow and pulse (strong at night), cracks in the dark crust
 open and close on the glow, highlights run with the flow and, zoomed in, bubbles swell
-and pop with a spark. Small fumaroles stand on the banks here and there with steam rising off them on the wind, wisps
+and pop with a spark. Small fumaroles (cinder cones crusted with sulphur, their throats glowing at dusk and night: the `vent` art, ART_GUIDE
+Batch 58) stand on the banks here and there with steam rising off them on the wind, wisps
 rise off the lava's edges, and where lava meets water a bank of steam hisses along the edge (`drawLavaVents`). Only
 what's on screen is drawn (a pattern fill a body a chunk, bubbles and plumes capped). All of it is scenery: the
 fumaroles stand on no real ground of their own (anything built there hides them) and nothing in the game changes. On
