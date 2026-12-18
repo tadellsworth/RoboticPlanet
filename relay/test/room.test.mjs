@@ -1,25 +1,18 @@
 // Tests of the relay's game rooms (src/index.js, Room) for what came with polish round 3: hello's caps, each seat's
 // Ready and colour in the lobby, lobby chat, and in a game chat lines, pings and cursors passed on unnumbered (to: only
 // those players) and never logged. The Worker's WebSocketPair and Response are played by small stand-ins.
+// Also: a room that sleeps (the Hibernation API) and wakes keeps its lobby, game and seats; the limits per socket and
+// per address. The Worker's runtime is played by stand-ins (stand-in.mjs).
 // Usage: node relay/test/room.test.mjs
 import assert from 'node:assert/strict';
 import { Room } from '../src/index.js';
 
-globalThis.Response = class { constructor(body, o) { this.status = o && o.status; } };
+import { roomState, connect, sleep } from './stand-in.mjs';
 
-/** A device's connection: what the room sends it, and a way to speak to the room. */
-function connect(room, q) {
-  const L = { message: [], close: [], error: [] }, got = [];
-  const server = { accept() {}, send(t) { got.push(JSON.parse(t)); }, close() { for (const f of L.close) f({}); }, addEventListener(k, f) { L[k].push(f); } };
-  globalThis.WebSocketPair = function () { return { 0: {}, 1: server }; };
-  room.fetch({ url: 'http://relay/room/ABCDE?' + new URLSearchParams(q), headers: { get: () => 'websocket' } });
-  return { got, say: (m) => { for (const f of L.message) f({ data: JSON.stringify(m) }); }, last: (t) => [...got].reverse().find((m) => m.t === t), all: (t) => got.filter((m) => m.t === t) };
-}
-
-const room = new Room({}, {});
-const A = connect(room, { id: 'a', name: 'Tad', create: '1' });
-const B = connect(room, { id: 'b', name: 'Sam' });
-const C = connect(room, { id: 'c', name: 'Kim' });
+const room = new Room(roomState(), {});
+const A = await connect(room, { id: 'a', name: 'Tad', create: '1' });
+const B = await connect(room, { id: 'b', name: 'Sam' });
+const C = await connect(room, { id: 'c', name: 'Kim' });
 assert.deepEqual(A.last('hello').caps, ['chat', 'prefs', 'resume'], 'hello lists what this relay does');
 
 // Ready and colour: kept per seat, in the lobby's seats.
@@ -66,33 +59,111 @@ assert.equal(room.seq, seq0 + 1); assert.equal(B.last('turn').seq, seq0 + 1);
 // open place for someone not here yet, leaves out a person it doesn't seat, and the open place's own person takes it
 // once the game is under way (anyone else is still refused).
 {
-  const r = new Room({}, {});
-  const H = connect(r, { id: 'h', name: 'Tad', create: '1', place: '2', rid: 'g1' });
-  const X = connect(r, { id: 'x', name: 'Bo', place: '0', rid: 'g1' });
-  const Y = connect(r, { id: 'y', name: 'Zed' });
+  const r = new Room(roomState(), {});
+  const H = await connect(r, { id: 'h', name: 'Tad', create: '1', place: '2', rid: 'g1' });
+  const X = await connect(r, { id: 'x', name: 'Bo', place: '0', rid: 'g1' });
+  const Y = await connect(r, { id: 'y', name: 'Zed' });
   assert.deepEqual(H.last('lobby').seats.map((s) => s.place), [2, 0, undefined], 'each seat\'s place from the resumed game');
   H.say({ t: 'start', settings: { mode: 'versus', resume: { gid: 'g1' } }, slots: [1, -1, 0, -1], open: [{ place: 3, name: 'Kim' }] });
   assert.deepEqual(r.players, [1, -1, 0, -1], 'the host\'s seating, one person left out');
   assert.equal(r.seats[2], null, 'the person not seated is let go');
-  assert.equal(connect(r, { id: 'q', name: 'Nobody', place: '1', rid: 'g1' }).last('error').why, 'started', 'a computer\'s place is not open');
-  const K = connect(r, { id: 'k', name: 'Kim2', place: '3', rid: 'g1', fresh: '1' });
+  assert.equal((await connect(r, { id: 'q', name: 'Nobody', place: '1', rid: 'g1' })).last('error').why, 'started', 'a computer\'s place is not open');
+  const K = await connect(r, { id: 'k', name: 'Kim2', place: '3', rid: 'g1', fresh: '1' });
   assert.equal(K.last('hello').started, true);
   const seat = K.last('hello').seat;
   assert.equal(r.players[3], seat, 'the open place is theirs');
   assert.deepEqual(K.last('start').players[3], { seat, name: 'Kim2' });
   assert.deepEqual(H.last('lobby').players, [1, -1, 0, seat], 'everyone hears who plays each place');
-  assert.equal(connect(r, { id: 'k2', name: 'Kim', place: '3', rid: 'g1' }).last('error').why, 'started', 'taken: no longer open');
+  assert.equal((await connect(r, { id: 'k2', name: 'Kim', place: '3', rid: 'g1' })).last('error').why, 'started', 'taken: no longer open');
   K.say({ t: 'rv', id: 'a', yes: true });
   assert.equal(H.last('rv').by, seat, 'their messages carry their seat');
   // (by name, for a device that lost its place: and a start that seats nobody here but some other seat is refused)
-  const r2 = new Room({}, {});
-  const H2 = connect(r2, { id: 'h', name: 'Tad', create: '1' });
-  connect(r2, { id: 'b', name: 'Bo' });
+  const r2 = new Room(roomState(), {});
+  const H2 = await connect(r2, { id: 'h', name: 'Tad', create: '1' });
+  await connect(r2, { id: 'b', name: 'Bo' });
   H2.say({ t: 'start', settings: { resume: { gid: 'g2' } }, slots: [-1, 1], open: [] });
   assert.equal(r2.started, false, 'the host must be seated');
   H2.say({ t: 'start', settings: { resume: { gid: 'g2' } }, slots: [0, -1], open: [{ place: 1, name: 'Ann' }] });
   assert.equal(r2.started, true);
-  const A2 = connect(r2, { id: 'a', name: 'Ann' });
+  const A2 = await connect(r2, { id: 'a', name: 'Ann' });
   assert.equal(r2.players[1], A2.last('hello').seat, 'taken by the name that played it');
 }
+// Sleeping rooms: the room goes out of memory between messages (a new object on the same storage and sockets), and
+// keeps its lobby, its seats' sockets, the game and the message numbers going up.
+{
+  const ctx = roomState();
+  let r = new Room(ctx, {});
+  const H = await connect(r, { id: 'h', name: 'Tad', create: '1' }, { code: 'SLEEP' });
+  const G = await connect(r, { id: 'g', name: 'Bo' }, { code: 'SLEEP', ip: '10.0.0.2' });
+  H.say({ t: 'settings', settings: { mode: 'versus', map: 'x' } });
+  G.say({ t: 'prefs', ready: true, color: 3 });
+  r = await sleep(r);
+  assert.equal(r.code, 'SLEEP'); assert.equal(r.host(), 0, 'the host is still the host');
+  assert.deepEqual(r.settings, { mode: 'versus', map: 'x' }, 'the host\'s settings survive a sleep');
+  G.say({ t: 'chat', text: 'still here?' });
+  assert.equal(H.last('chat').text, 'still here?', 'a woken room still knows whose socket is whose');
+  assert.equal(H.last('lobby').seats[1].ready, true); assert.equal(H.last('lobby').seats[1].color, 3);
+  H.say({ t: 'start', settings: { mode: 'versus' } });
+  H.say({ t: 'turn', turn: 1, o: [] });
+  const s1 = G.last('turn').seq;
+  r = await sleep(r);
+  assert.equal(r.started, true, 'a game under way survives a sleep');
+  G.say({ t: 'turn', turn: 1, o: [] });
+  assert.ok(H.last('turn').seq > s1, 'numbers go on up after a sleep'); assert.equal(H.last('turn').p, 1);
+  // A dropped device rejoins its seat (since: the log after its last message), after another sleep.
+  G.drop();
+  assert.equal(H.last('lobby').seats[1].on, false, 'the others see it go');
+  r = await sleep(r);
+  const G2 = await connect(r, { id: 'g', name: 'Bo', since: String(s1) }, { code: 'SLEEP', ip: '10.0.0.2' });
+  assert.equal(G2.last('hello').seat, 1); assert.equal(G2.last('hello').started, true); assert.ok(G2.last('start'), 'the start again');
+  assert.equal(H.last('lobby').seats[1].on, true);
+  // Replaced: the same device again (a second tab, a fast reconnect) takes over the seat; the old socket closes.
+  const G3 = await connect(r, { id: 'g', name: 'Bo' }, { code: 'SLEEP', ip: '10.0.0.2' });
+  assert.equal(G2.server.closed, true); assert.equal(G3.last('hello').seat, 1);
+  G2.say({ t: 'turn', turn: 9, o: [] });
+  assert.ok(!H.all('turn').some((m) => m.turn === 9), 'a replaced socket speaks for no-one');
+  // Everyone gone: the room is wiped once its empty time is up (the alarm), and then the code is free.
+  H.drop(); G3.drop();
+  assert.ok(ctx.alarm > Date.now(), 'an empty room sets its alarm');
+  await r.alarm();
+  assert.equal(ctx.data.size, 0, 'storage wiped');
+  assert.equal((await connect(r, { id: 'z', name: 'Late' }, { code: 'SLEEP' })).last('error').why, 'none', 'the game has ended');
+  assert.ok((await connect(r, { id: 'n', name: 'New', create: '1' }, { code: 'SLEEP' })).last('hello'), 'and the code can be used again');
+}
+
+// A lobby someone left: the seat is free, and a room whose last seat left can be made again by its code.
+{
+  const r = new Room(roomState(), {});
+  const H = await connect(r, { id: 'h', name: 'Tad', create: '1' });
+  const L = await connect(r, { id: 'l', name: 'Lee' });
+  L.say({ t: 'leave' });
+  assert.equal(H.last('lobby').seats.length, 1, 'gone from the lobby');
+  H.say({ t: 'leave' });
+  assert.ok((await connect(r, { id: 'q', name: 'Q', create: '1' })).last('hello'), 'empty: made again');
+}
+
+// Limits: a socket that floods is closed (1008); over-size messages and settings are dropped; one address can't hold
+// more than MAX_SOCKETS_PER_IP sockets in a room (refused ones still closing count).
+{
+  const r = new Room(roomState(), {});
+  const H = await connect(r, { id: 'h', name: 'Tad', create: '1' });
+  const F = await connect(r, { id: 'f', name: 'Flo' }, { ip: '10.9.9.9' });
+  H.say({ t: 'settings', settings: { big: 'x'.repeat(70000) } });
+  assert.equal(H.last('lobby').settings, null, 'huge settings are ignored');
+  H.say({ t: 'start', settings: { mode: 'versus' } });
+  H.sayText(JSON.stringify({ t: 'turn', pad: 'x'.repeat(1 << 20) }));
+  assert.equal(F.all('turn').length, 0, 'over 1 MB: dropped');
+  for (let k = 0; k < 1000; k++) H.say({ t: 'turn', turn: k, o: [] }); // (a burst a reconnect could send: fine)
+  assert.equal(H.server.closed, false); assert.equal(F.all('turn').length, 1000);
+  for (let k = 0; k < 5000 && !F.server.closed; k++) F.say({ t: 'cur', x: k, y: 0 });
+  assert.equal(F.server.closed, true, 'a flood closes the socket'); assert.equal(F.server.code, 1008);
+  assert.equal(H.last('lobby').seats[1].on, false, '...and the seat shows offline (it may come back)');
+  const r2 = new Room(roomState(), {});
+  await connect(r2, { id: 'a0', name: 'A', create: '1' }, { ip: '10.7.7.7' });
+  const socks = [];
+  for (let k = 1; k < 10; k++) socks.push(await connect(r2, { id: 'a' + k, name: 'A' }, { ip: '10.7.7.7', linger: true }));
+  assert.deepEqual(socks.map((c) => (c.last('error') || {}).why || 'in'), ['in', 'in', 'in', 'full', 'full', 'busy', 'busy', 'busy', 'busy'],
+    'four seats; refused sockets still closing count against the address');
+}
 console.log('room tests: all passed');
+

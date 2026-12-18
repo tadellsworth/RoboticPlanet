@@ -7,6 +7,7 @@
 #   FEEDBACK_REPO    the private repository reports go to, as owner/name (here tadellsworth/terrafallfeedback)
 #   FEEDBACK_TOKEN   a fine-grained GitHub token for that repository only: Issues and Contents, read and write
 # Without them the relay still runs and the form says feedback isn't set up yet.
+# The relay's per-address limits are Rate Limiting bindings in relay/wrangler.toml ([[ratelimits]]): nothing to set up here.
 name: Deploy multiplayer relay
 on:
   workflow_dispatch:

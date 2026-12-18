@@ -3,7 +3,8 @@ name = "terrafall-relay"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 
-# One Durable Object per game room (the free plan needs the SQLite-backed kind; the relay keeps nothing on disk).
+# One Durable Object per game room (the free plan needs the SQLite-backed kind). Rooms sleep between messages (the
+# WebSocket Hibernation API) and keep their lobby and seats in storage, wiped 5 minutes after the last player left.
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
@@ -38,3 +39,31 @@ class_name = "Accounts"
 [[migrations]]
 tag = "v4"
 new_sqlite_classes = ["Accounts"]
+
+# Limits per address (src/index.js, the top): Cloudflare's Rate Limiting bindings, counted per client address
+# (CF-Connecting-IP) at each Cloudflare location, free and with no storage. Periods can only be 10 or 60 seconds.
+# namespace_id: any number, unique to each limiter in the account.
+[[ratelimits]]
+name = "RL_CONNECT"     # room connections (WebSockets), new or reconnecting: a dropped player retries at most 15 a minute
+namespace_id = "41001"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "RL_CREATE"      # new rooms (Host a game; the game tries another code when one is taken)
+namespace_id = "41002"
+simple = { limit = 6, period = 60 }
+
+[[ratelimits]]
+name = "RL_FEEDBACK"    # feedback reports (feedback.js's Gate then allows 5 an hour and 20 a day)
+namespace_id = "41003"
+simple = { limit = 3, period = 60 }
+
+[[ratelimits]]
+name = "RL_SIGNIN"      # Sign in with Google
+namespace_id = "41004"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_API"         # cloud saves and account syncs, sign-outs and deletes
+namespace_id = "41005"
+simple = { limit = 120, period = 60 }

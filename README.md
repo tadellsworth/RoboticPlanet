@@ -7561,6 +7561,28 @@ load, and the address is never saved (a `terrafall.relay` set by hand in localSt
 any other host the game always uses `RELAY_DEFAULT` and clears a saved `terrafall.relay` (older versions saved one from a
 link, so a crafted terrafall.app link could have sent a player's sign-in to another server).
 
+**Sleeping rooms and limits per address** (to make the free plan's daily Durable Object allowance last, and keep one
+script from using it up; `relay/src/index.js`, the top, has the details and the named limits):
+- *Sleeping rooms.* A room takes its sockets with Cloudflare's WebSocket Hibernation API (`ctx.acceptWebSocket`,
+  `webSocketMessage`/`webSocketClose`), so a quiet room can sleep (out of memory, not billed for time) with its
+  players still connected. Each socket carries its seat (`serializeAttachment`), and the room (code, seats, lobby,
+  settings, the start, the message count) is kept in the Durable Object's storage when it changes, so a room that wakes
+  carries on. Only the game's message log lives in memory alone; a room that wakes without it numbers on a million
+  higher, so no device takes an old number for a new message. A room nobody is connected to is wiped 5 minutes after
+  the last one left (an alarm). The wire protocol is unchanged. The runtime itself answers the exact text
+  `{"t":"ping"}` with `{"t":"pong"}` without waking the room; today's game pings with its clock (`{"t":"ping","at":…}`,
+  answered by the room as before), and with a ping every 4 s a room with a player's page open in front rarely sleeps:
+  sending the bare ping instead (and timing it on the device) would let lobbies sleep between pings.
+- *Limits per address* (the client's `CF-Connecting-IP`), checked in the Worker before a room is woken, with
+  Cloudflare's Rate Limiting bindings (`[[ratelimits]]` in `relay/wrangler.toml`; free, counted per Cloudflare
+  location): 20 room connections and 6 new rooms a minute (over that a new connection gets the error `busy`, which the
+  game shows as "Something went wrong there: try again"; a reconnect in a game gets HTTP 429 and simply retries),
+  3 feedback reports, 10 sign-ins and 120 cloud save and account calls a minute (then 429 `{ ok: false, why: 'often' }`,
+  which the game already explains). In a room: at most 6 open sockets from one address, messages up to 1 MB, and per
+  socket 40 messages a second with bursts of 1,200 and 1 MB a second with bursts of 64 MB (real play sends about 10 a
+  second); a socket over that is closed (1008), and the game reconnects. The feedback Gate's 5 an hour and 20 a day and
+  the save and account daily limits still apply behind these.
+
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),
 passes lobby `chat` lines to the others, and in a game passes `chat`, `mark` and `cur` unnumbered and unlogged, to the
@@ -7639,7 +7661,8 @@ them.
 - **The relay** (`relay/src/index.js`): seats up to four players per room (up to eight places in a game: co-op
   partners come after the colonies), keeps the lobby, numbers every game message
   and hands it to every device in one order (that shared order is what keeps the decisions above the same
-  everywhere), and keeps a log so a dropped connection picks up what it missed. **The connection** (`js/net.js`)
+  everywhere), and keeps a log so a dropped connection picks up what it missed. Rooms sleep between messages (the
+  Hibernation API) and limit what one address can do (see **Sleeping rooms and limits per address** above). **The connection** (`js/net.js`)
   reconnects by itself and sends big messages (a whole game) in pieces; **the screens** are `js/mpui.js`.
 - **The same game everywhere**: no `Math.random` or clocks in the game; exact maths for angles and distances
   (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone: `tools/lint.js` turns down
@@ -7952,7 +7975,7 @@ node tools/smoke-test.js http://localhost:8000/ .
 
 ```bash
 node relay/test/saves.test.mjs
-node relay/test/room.test.mjs
+node relay/test/room.test.mjs     # also a room that sleeps and wakes, and the limits (stand-ins: relay/test/stand-in.mjs)
 node relay/test/accounts.test.mjs
 node tools/account-test.mjs
 node tools/account-e2e.js   # wrangler dev + two browsers: Sign in with Google end to end (Google played locally)
