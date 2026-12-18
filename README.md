@@ -363,7 +363,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -435,6 +435,39 @@ The river splits around two low islands and rejoins at the ends. Each rim has tw
 a switchback and a side-canyon trail. Fords link the banks on foot, and Ports can use the continuous channel
 (ships sail the river, but it is a heights map, not a naval one: `river`, so no Naval badge and no Shoals biome).
 Players can cut additional ramps or build crossings through Paths.
+
+**The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
+or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a
+raised hill in the middle of the planet and every other colony round the edges. In multiplayer player 0 is the first
+place, the host's. `fortMap(st)` tells it; `layoutSeats(st)` is the number of colonies its symmetry is laid out for: the
+edge sites only (2 for two or three players: the half turn, the edge sites at the two ends, the far one free with two;
+3 for four: the three-way turn of a round planet, square as for three players elsewhere). `generateMap` lays the edge
+sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on its own:
+- **The hill** (`fortR` = 0.31 of an edge site's distance to the middle, 10 to 17 tiles, wobbling a little with the
+  layout's own harmonics: `fortEdge`) is the only ground on the top level (`L - 1`), with a terrace `FORT_T` (2.5) tiles
+  wide a level down round it and everything else kept below, stepping down at most a level a tile (`minE`, as round the
+  Wheel's hub). Past the terrace a broken ring of crags (fbm, 1 to 3.2 tiles past it) with a gap in front of each ramp and
+  on the way in from each edge site (a lane cleared from the site to the terrace).
+- **Its ramps** (`fortRamps`, step 6): the cliff's ramps are cleared, then one laid at each of `fortA`: with two edge
+  sites at 50° either side of the way in from each (four), with three one facing each (three). Each is every tile at the
+  cliff's foot within 1.2 tiles of the line out from the middle, at least the two nearest (three where they touch only at
+  a corner), so two lanes wide however the cliff runs. With three edge sites they are laid again after the turn.
+- **Its fields**: nothing from the map's own fields lands on the hill or its terrace (`offHill`); once the map is done
+  the hill gets player 0's starter set round its landing site, a little bigger (three Fiber groves, two Stone fields,
+  fertile soil, Ore and Crystal: none of an edge site's fields just past its border lie up there) and a second Ore and
+  Crystal field, a tile in from the cliff and two from a ramp's foot. The contested fields are below it,
+  between the ramps (Ore and Crystal on each flank, an oil seep out toward each edge site), richer for being far from
+  every base. A Trade Post for each edge site (the free one too), the same spot on each side, as near the hill's Command
+  Base as that site's (`placePosts`). No Teams (`noTeams`). `homeFieldFloor` runs for the edge sites by their symmetry and for the hill on its own (`solo`).
+- **Fair shares**: `fairShare`, `uplinkOrbit` and `homeFieldFloor` use the edge sites' symmetry; the Uplinks take no
+  middle relay (the hill) but two sets of the edge sites' twins (four with two or three colonies, six with four). Ringfall and the drizzle seek their near-home spots round player 1's Command Base
+  (`fairHome`), and a spot within `FORT_SHARE` (18) tiles of it strikes the hill too, at the same offset.
+- **The rival** treats the hill as a fortress (`fortressHome`, up to 14 ramp tiles off it, player 0's only): from midgame
+  it may span the cliff with a Viaduct rather than come up a ramp it holds.
+- tools/redoubt-test.js checks every size, three terrains, three seeds and two to four players: player 0 on the hill,
+  the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
+  oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
+  outside the hill.
 
 **The Spine** (`SHAPE_PRESETS` `spine`, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
 range of solid rock across the middle, laid by `spineShape` (js/world.js) over the finished levels and ramps, on the
@@ -4053,7 +4086,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   isn't eliminated: the game is won (`S.endHow` `surrender`), its colony stays, and after Keep playing it fights on
   (`tools/surrender-play-on-test.js`). **Domination** (`DOM`, `updateDomination`, `domShare`): hold 60% of the
   land anyone holds with one rival (half with two, 45% with three) and a fifth of the planet for 3 minutes straight.
-  **Uplinks** (`UPLINK`, `placeUplinks`, `updateUplinks`): 3 to 5 neutral towers (`S.uplinks`) placed by the map's own
+  **Uplinks** (`UPLINK`, `placeUplinks`, `updateUplinks`): 3 to 6 (6: The Redoubt for four) neutral towers (`S.uplinks`) placed by the map's own
   symmetry (180° for two, 120° for three, quarter turns on the four-quarter maps, the half turn on Twin Valleys, mirrored both ways on Long Haul 2v2), so every colony has the same, using a travel-effort
   map (`travelCost`) to keep them fair; on Sky islands only on mesa tops. Each belongs to the colony whose land covers it,
   and an armed enemy warbot within 2.5 tiles jams it. From `UPLINK.online` (8 min) the colony holding at least half of

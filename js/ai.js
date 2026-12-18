@@ -3803,13 +3803,14 @@ function aiCrossTarget(p, home) {
 }
 
 /**
- * Player q's home ground if it is a fortress (Three Mesas and Plateaus): the area on its Command Base's level round it (open ground, joined
+ * Player q's home ground if it is a fortress (Three Mesas, Plateaus and The Redoubt's hill): the area on its Command Base's level round it (open ground, joined
  * without a ramp), when no more than six ramp tiles lead off it (a mesa or plateau: one, two or three ramps two lanes
  * wide) and it is big enough to hold a colony. A mask of its tiles, or null.
  */
 function fortressHome(q) {
   const L = getE(S.players[q] && S.players[q].lander), SH = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0] || {};
-  if (!L || L.dead || !(SH.mesas || SH.plateau)) return null; // (the maps built round them: elsewhere a few ramps are just the lie of the land)
+  if (!L || L.dead || !(SH.mesas || SH.plateau || SH.fort)) return null; // (the maps built round them: elsewhere a few ramps are just the lie of the land)
+  if (SH.fort && q !== 0) return null; // (The Redoubt: only the hill, player 0's; the edge sites are open ground)
   const W = S.W, N = W * S.H, t0 = tIdx(L.x, L.y), lv = S.elev[t0], mask = new Uint8Array(N), list = [t0];
   mask[t0] = 1;
   for (let h = 0; h < list.length; h++) {
@@ -3829,7 +3830,7 @@ function fortressHome(q) {
       else if (S.ramp[t] && S.elev[u] > lv) exits.add(t);
     }
   }
-  return exits.size <= 6 && list.length >= 60 ? mask : null;
+  return exits.size <= (SH.fort ? 14 : 6) && list.length >= 60 ? mask : null; // (The Redoubt's hill: three or four ramps, two or three lanes each)
 }
 
 /**

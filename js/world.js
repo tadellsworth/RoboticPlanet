@@ -60,7 +60,7 @@ function generateMap(seed, W, H, cfg) {
   // mirrored left to right and end to end (so its top-right twin is the half turn), tile for tile: every colony the same.
   // Long haul 1 vs 2 (v12): laid out as for two, then the far end split in two (see split12 below).
   const quad = quadMap(cfg), h4 = haul4Map(cfg), v12 = vs12Map(cfg);
-  const np = quad || h4 ? 4 : cfg.players === 3 && !v12 ? 3 : 2;
+  const np = quad || h4 ? 4 : layoutSeats(cfg) === 3 && !v12 ? 3 : 2;
   let sheared = false; // (Long haul 1 vs 2, once the far end is split: no twins any more)
   const hw = W / 2; // (quad: W === H, even; h4: W even)
   const lr = (t) => { const i = t % W; return t - i + (W - 1 - i); }; // h4: mirrored left to right
@@ -262,6 +262,20 @@ function generateMap(seed, W, H, cfg) {
   else if (h4) for (const t of orbit(id(bx, by)).slice(1)) bases.push({ x: t % W, y: (t / W) | 0 });
   else if (quad) for (let k = 1, t = id(bx, by); k < 4; k++) { t = r4(t); bases.push({ x: t % W, y: (t / W) | 0 }); }
   else for (let k = 1; k < 3; k++) { const [x, y] = rot(bx, by, k); bases.push({ x: Math.round(x), y: Math.round(y) }); }
+  // The Redoubt (SHAPE_PRESETS fort): player 0's hill in the middle of the planet (`hillB`, its landing site; the edge
+  // sites are `bases`, player 0's part's first). Its top is fortR tiles out (a little more or less round it: fortEdge),
+  // a terrace FORT_T tiles wide a level down round it, then a broken ring of crags. The ramps up, laid in step 6, go
+  // up the cliff at the angles in fortA (player 0's part's: with two edge sites, two either side of the way in from
+  // the edge site, turned half round onto the other half; with three, one facing each edge site). The hill is shaped after the Wheel's hub, its ramps by fortRamps.
+  const fort = !!SH.fort, FORT_T = 2.5, fortR = fort ? clamp(dist(bx, by, ccx, ccy) * 0.31, 10, 17) : 0;
+  const hillB = fort ? { x: Math.round(ccx), y: Math.round(ccy) } : null;
+  const fortA = np === 3 ? [Math.PI / 2] : [Math.PI / 2 - 0.87, Math.PI / 2 + 0.87];
+  const fortEdge = (i, j) => {
+    const a = datan2(j - ccy, i - ccx), ph = (seed % 997) * 0.37;
+    return fortR * (1 + 0.05 * dcos(np * a + ph) + 0.03 * dcos(2 * np * a + ph * 1.7)) - dist(i, j, ccx, ccy);
+  };
+  // (How far out from the hill's middle tile (i, j) is, past the hill and its terrace: under 0 is on them.)
+  const offHill = (i, j) => (fort ? dist(i, j, ccx, ccy) - fortR * 1.08 - FORT_T : Infinity);
   // Crossroads: a mesa in each corner of the planet, its top CR_TOP levels above the lowland between them, ringed by a
   // terrace a level down (about two tiles wide). The lowland between makes a cross, one arm along each middle line from
   // the edge of the planet to the plaza in the middle. Each mesa has three slopes down, three tiles wide: one off each
@@ -424,6 +438,14 @@ function generateMap(seed, W, H, cfg) {
     field(rx2 + 2.5, half + d * 0.3, 1.6, R_CRYSTAL, 0.85, true);
     field(rx2 - 2, half + d * 0.62, 1.8, R_ORE, 0.85, true);
     field(rx2 + 1, half + 1.5, 1.6, R_BOULDER, 0.8, true);
+  } else if (fort) {
+    // The Redoubt: the rich fields below the hill, between its ramps, as near the hill as the edge sites (amt: richer for
+    // being out from every base): Ore and Crystal on each flank, and an oil seep out toward the edge site.
+    const rr = fortR + FORT_T + 6.5, at = (a, r) => [ccx + dcos(a) * r, ccy + dsin(a) * r];
+    const side = np === 3 ? 0.79 : 1.22;
+    field(...at(Math.PI / 2 + side, rr), 1.9, R_ORE, 0.85, true);
+    field(...at(Math.PI / 2 - side, rr), 1.7, R_CRYSTAL, 0.85, true);
+    field(...at(Math.PI / 2 + (np === 3 ? 0.42 : 0), rr + (np === 3 ? 3 : 1)), 1.1, R_OIL, 0.9, true);
   } else if (np === 2) {
     field(Math.floor(W / 2) - 6, half + 3, 1.7, R_ORE, 0.85, true);
     field(Math.floor(W / 2) + 5, half + 2, 1.4, R_CRYSTAL, 0.85, true);
@@ -453,7 +475,7 @@ function generateMap(seed, W, H, cfg) {
       if (tries === 55) gap = -1;
       const [x, y] = np === 2 ? [2 + rng() * (W - 5), half + 1 + rng() * (H - half - 3)] : canonPoint(rng, 3);
       if (terrain[id(Math.floor(x), Math.floor(y))] !== T_GROUND) continue;
-      if (nearHome(x, y, 8)) continue;
+      if (nearHome(x, y, 8) || offHill(x, y) < f.r + 1) continue;
       // (Long Haul: Seas: the home land is thin: Ore, Crystal and oil only out on the islands.)
       if (SH.seas && y >= seaHomeY && (f.type === R_ORE || f.type === R_CRYSTAL || f.type === R_OIL)) continue;
       if (fields.some((o) => dist2(x, y, o.x, o.y) < sq(o.r + f.r + gap))) continue;
@@ -468,7 +490,7 @@ function generateMap(seed, W, H, cfg) {
     for (let tries = 0; tries < 600 && placed < URANIUM_DEPOSITS; tries++) {
       const [x, y] = np === 2 ? [1 + Math.floor(rng() * (W - 2)), half + 1 + Math.floor(rng() * (H - half - 2))] : canonPoint(rng, 2).map(Math.floor);
       const t = id(x, y), d = Math.sqrt(dist2(x, y, bx, by));
-      if (terrain[t] !== T_GROUND || res[t] || fert[t] || d < 11 || nearHome(x, y, 11)) continue;
+      if (terrain[t] !== T_GROUND || res[t] || fert[t] || d < 11 || nearHome(x, y, 11) || offHill(x, y) < 4) continue;
       if (rng() > clamp((d - 8) / 20, 0.25, 1)) continue; // deposits near the base are rarer
       res[t] = R_URANIUM;
       placed++;
@@ -666,7 +688,7 @@ function generateMap(seed, W, H, cfg) {
   const lavaA = new Uint8Array(N), fordA = new Uint8Array(N), tidalA = new Uint8Array(N);
   const flag = (arr, t, v = 1) => { for (const u of orbit(t)) arr[u] = v; };
   let volcanoAt = null;
-  const nearBase = (i, j, r) => bases.some((b) => dist2(i, j, b.x, b.y) <= r * r);
+  const nearBase = (i, j, r) => bases.some((b) => dist2(i, j, b.x, b.y) <= r * r) || (!!hillB && dist2(i, j, hillB.x, hillB.y) <= r * r);
   const put = (t, kind, lv, fixed) => {
     for (const u of orbit(t)) {
       terrain[u] = kind; res[u] = R_NONE; fert[u] = 0; wall[u] = fixed ? 1 : 0;
@@ -1146,6 +1168,27 @@ function generateMap(seed, W, H, cfg) {
   shapeExtras();
 
   const ground = (t) => terrain[t] === T_GROUND;
+  // The Redoubt's ramps (step 6): clear the ramps on the hill's cliff, then lay one up at each of fortA (with two edge
+  // sites, each with its twin turned half round; with three, at the three turns of it). Each is the tiles at the cliff's
+  // foot within a lane of the line out from the hill's middle, at least the two nearest it (three where the cliff runs on
+  // the slant and those two touch only at a corner), so it is two lanes wide however the cliff runs there.
+  const fortRamps = () => {
+    // (The hill as laid: the top level, there being no other ground that high; on a turned map it can be a tile off fortEdge.)
+    const top = L - 1, R2 = sq(fortR * 1.1 + 2), hill = (i, j) => elev[id(i, j)] === top && ground(id(i, j)) && dist2(i, j, ccx, ccy) <= R2;
+    const up = (t) => { let f = false; orth(t, (u) => { if (hill(u % W, (u / W) | 0) && elev[u] === elev[t] + 1) f = true; }); return f; };
+    for (let t = 0; t < N; t++) if (ramp[t] && up(t)) ramp[t] = 0;
+    for (const a of np === 3 ? [0, 1, 2].map((k) => fortA[0] + k * SEC) : fortA) {
+      const dx = dcos(a), dy = dsin(a), c = [];
+      for (let j = Math.max(1, Math.floor(ccy - fortR * 1.1 - 2)); j <= Math.min(H - 2, Math.ceil(ccy + fortR * 1.1 + 2)); j++) for (let i = 1; i < W - 1; i++) {
+        const t = id(i, j), s = (i - ccx) * dx + (j - ccy) * dy, p = Math.abs((j - ccy) * dx - (i - ccx) * dy);
+        if (dist2(i, j, ccx, ccy) > R2 || s <= 0 || p > 2.2 || !ground(t) || hill(i, j) || !up(t)) continue;
+        c.push({ t, p });
+      }
+      c.sort((x, y) => x.p - y.p || x.t - y.t);
+      const most = c.length > 1 && Math.abs(c[0].t - c[1].t) !== 1 && Math.abs(c[0].t - c[1].t) !== W ? 3 : 2;
+      c.forEach((f, k) => { if (f.p <= 1.2 || k < most) for (const u of np === 2 ? [f.t, mir(f.t)] : [f.t]) { ramp[u] = 1; res[u] = R_NONE; } });
+    }
+  };
   const reachable = (useElev) => {
     const seen = new Uint8Array(N), q = [id(bx, by)];
     seen[q[0]] = 1;
@@ -1159,7 +1202,7 @@ function generateMap(seed, W, H, cfg) {
     }
     return seen;
   };
-  const joinedAll = (useElev) => { const seen = reachable(useElev); return bases.every((b) => seen[id(b.x, b.y)]); };
+  const joinedAll = (useElev) => { const seen = reachable(useElev); return bases.every((b) => seen[id(b.x, b.y)]) && (!hillB || seen[id(hillB.x, hillB.y)]); };
 
   // 5) Make sure the two bases are connected by land; carve a winding corridor if not (except on
   //    Islands, where bridges are the only way across).
@@ -1364,6 +1407,39 @@ function generateMap(seed, W, H, cfg) {
     stampRes(cr, ccx + 2.4, ccy + 2.6, 1.2, R_CRYSTAL, 0.85);
     if (cfg.nuke) putRes(id(Math.round(ccx + 1), Math.round(ccy + 4)), R_URANIUM);
     clearRes(rHub - 1.5, rRing + 1, 2);
+    symmetrize();
+  }
+  // The Redoubt: the hill: its top the only ground on the top level, flat and open, a terrace a level down
+  // round it, and everything else kept below the terrace, stepping down at most a level a tile from it (so smoothing
+  // can't wear it away), as round the Wheel's hub. Past the terrace, a broken ring of crags, rough ground with a gap in
+  // front of each ramp and on the way in from each edge site (a lane cleared from it to the terrace). The hill's own
+  // fields go down once the map is done (see the end). Player 0's part, turned onto the rest.
+  if (fort) {
+    const top = L - 1, mid = L - 2, low = new Int8Array(N).fill(-1), q = [], sF = seed * 71 + 13;
+    const lanes = [...fortA, Math.PI / 2]; // (the ramps', and the way in from the edge site's)
+    const inLane = (i, j, w) => lanes.some((a) => { const dx = i - ccx, dy = j - ccy; return dx * dcos(a) + dy * dsin(a) > 0 && Math.abs(-dx * dsin(a) + dy * dcos(a)) < w; });
+    const setMin = (t, lv) => { minE[t] = lv; if (np === 2) minE[mir(t)] = lv; };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (!canon(i, j)) continue;
+      const t = id(i, j), e = fortEdge(i, j);
+      if (e >= -FORT_T) {
+        terrain[t] = T_GROUND; res[t] = R_NONE; fert[t] = 0;
+        if (e >= 0) { elev[t] = top; setMin(t, top); } else { elev[t] = mid; setMin(t, mid); low[t] = mid; q.push(t); }
+        continue;
+      }
+      elev[t] = Math.min(elev[t], mid);
+      if (e < -FORT_T - 1 && e >= -FORT_T - 3.2 && !inLane(i, j, 3.5) && fbm(i / 3, j / 3, sF, 2) > 0.38) { terrain[t] = T_ROCK; res[t] = R_NONE; fert[t] = 0; }
+    }
+    for (let h = 0; h < q.length; h++) {
+      orth(q[h], (u) => {
+        if (!canon(u % W, (u / W) | 0) || low[u] >= low[q[h]] - 1) return;
+        low[u] = low[q[h]] - 1;
+        if (elev[u] < low[u]) elev[u] = low[u];
+        if (low[u] > 0) q.push(u);
+      });
+    }
+    for (let t = 0; t < N; t++) if (low[t] >= 0 && minE[t] < low[t]) setMin(t, low[t]);
+    clearWay(bx, by, ccx, ccy, fortR + FORT_T);
     symmetrize();
   }
   // Three Mesas (three players): each colony on a tall mesa (level 3) that fills most of its third, with terraces a
@@ -1571,7 +1647,7 @@ function generateMap(seed, W, H, cfg) {
     // plateaus' cliffs with set ones: one into the crater on each side (facing each base) and two
     // down off each plateau (one toward the middle, one to the side). Each is two tiles wide.
     // (The Wheel, Three Mesas and Crossroads lay their own too.)
-    if (SH.crater || SH.plateau || SH.wheel || SH.mesas || SH.cross) {
+    if (SH.crater || SH.plateau || SH.wheel || SH.mesas || SH.cross || fort) {
       const keep = ramp.slice();
       const set = (t) => { ramp[t] = 1; res[t] = R_NONE; if (np === 2) { ramp[mir(t)] = 1; res[mir(t)] = R_NONE; } };
       // The lower tile of a cliff step on ray (x0,y0) → angle a, from `inside` to outside.
@@ -1618,6 +1694,8 @@ function generateMap(seed, W, H, cfg) {
           if (edge) ramp[t] = 0;
         }
         for (const b of bases) tryRamp(ccx, ccy, datan2(b.y - ccy, b.x - ccx), hub);
+      } else if (fort) {
+        fortRamps();
       } else if (SH.mesas) {
         // The canyon floor is all one level, so every cliff is a mesa's: clear them all and lay one way down off
         // each mesa, a ramp at each step from its base straight toward the basin (two tiles wide where it can).
@@ -1772,6 +1850,9 @@ function generateMap(seed, W, H, cfg) {
       }
       for (let t = 0; t < N; t++) if (before[t] && !after[t]) { ramp.set(keep3); break; }
     }
+    // (The Redoubt for four: the turn above lays the hill's ramps from player 0's third onto ground that is a tile or so off;
+    // laid again here, each the same two lanes up the cliff.)
+    if (fort && np === 3) fortRamps();
     // Safety net: if the bases still can't reach each other, flatten the map (Islands are joined
     // by bridges, not land).
     if (!SH.islands && !joinedAll(true)) { elev.fill(baseLevel); ramp.fill(0); }
@@ -1949,6 +2030,36 @@ function generateMap(seed, W, H, cfg) {
       }
     }
   }
+  // The Redoubt: the hill's own fields, player 0's starter fields (nothing else lies on the hill or its terrace): the
+  // landing site's usual set, a little bigger (it has none of the fields just beyond an edge site's border: the terrace
+  // and the crags are bare), laid round the hill's landing site on the top (a tile in from its cliff, and two from the
+  // head of a ramp, so the ways up stay open), with a second Ore and Crystal field across the hill from the first.
+  // The richer fields are below it (see the contested fields). Not twinned: the hill is only player 0's.
+  if (fort) {
+    const top = elev[id(hillB.x, hillB.y)], fr = makeRng((seed ^ 0x7e3d01) >>> 0), hx = hillB.x, hy = hillB.y;
+    for (let t = 0; t < N; t++) if (offHill(t % W, (t / W) | 0) < 0.5 && terrain[t] === T_GROUND) { res[t] = R_NONE; fert[t] = 0; }
+    const nearRampTile = (i, j) => { for (let y = j - 2; y <= j + 2; y++) for (let x = i - 2; x <= i + 2; x++) if (x >= 0 && y >= 0 && x < W && y < H && ramp[id(x, y)]) return true; return false; };
+    const ok = (i, j) => i >= 1 && j >= 1 && i < W - 1 && j < H - 1 && ground(id(i, j)) && elev[id(i, j)] === top && fortEdge(i, j) >= 1.2 && dist2(i, j, hx, hy) > 3.4 * 3.4 && !nearRampTile(i, j);
+    const hf = (dx, dy, rad, type, fill) => {
+      const cx = hx + dx, cy = hy + dy;
+      for (let j = Math.floor(cy - rad); j <= Math.ceil(cy + rad); j++) for (let i = Math.floor(cx - rad); i <= Math.ceil(cx + rad); i++) {
+        const d2 = dist2(i, j, cx, cy);
+        if (d2 > rad * rad || !ok(i, j) || fr() >= fill * (1 - 0.45 * d2 / (rad * rad + 0.01))) continue;
+        const t = id(i, j);
+        if (type === F_FERTILE) { fert[t] = 1; res[t] = R_NONE; } else { res[t] = type; fert[t] = 0; }
+      }
+    };
+    hf(-6.5, -1, 2.6, R_STALK, 1.15 * stampDens);
+    hf(-4, 5.5, 2.2, R_STALK, 1.15 * stampDens);
+    hf(1.5, 7, 1.8, R_STALK, 1.1 * stampDens);
+    hf(6.5, 0, 1.9, R_BOULDER, 1 * stampDens);
+    hf(3, 4, 1.3, R_BOULDER, 0.75 * stampDens);
+    hf(-4, -5.5, 1.6, R_ORE, 0.95 * stampDens);
+    hf(4, -5.5, 1.8, R_CRYSTAL, 0.95 * stampDens);
+    hf(0, -7.5, 1.8, F_FERTILE, 0.85);
+    hf(6, 4.5, 1.4, R_ORE, 0.9 * stampDens);
+    hf(-7.5, 3.5, 1.5, R_CRYSTAL, 0.9 * stampDens);
+  }
   // Richer deposits out towards the middle of the map, so pushing out pays.
   const ox = W - 1 - bx, oy = H - 1 - by, reach = Math.max(1, (np === 2 ? dist(bx, by, ox, oy) / 2 : dist(bx, by, ccx, ccy)) - RICH_FROM);
   for (let t = 0; t < N; t++) {
@@ -1956,6 +2067,7 @@ function generateMap(seed, W, H, cfg) {
     const i = t % W, j = (t / W) | 0;
     let d = Infinity;
     for (const b of bases) d = Math.min(d, dist(i, j, b.x, b.y));
+    if (hillB) d = Math.min(d, dist(i, j, ccx, ccy)); // (from the hill's very middle, the same for every twin)
     const rich = RICH_TYPES.includes(res[t]) ? 1 + FRONTIER_RICH * clamp((d - RICH_FROM) / reach, 0, 1) : 1;
     const canyonRich = SH.grandCanyon && elev[t] === 0 && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
     // (Long haul's Ore and Crystal hold SH.haulRich times as much: the economy audit of Nov 26 2026)
@@ -2184,7 +2296,7 @@ function generateMap(seed, W, H, cfg) {
   }
   const any = (arr) => { for (let t = 0; t < N; t++) if (arr[t]) return arr; return null; };
   const out = {
-    terrain, res, amt, grow, elev, ramp, fert, bases: spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
+    terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
     lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
     spine: spine ? { bore: spine.bore, neck: spine.neck, mouths: spine.mouths, flank: spine.flank } : null,
   };
@@ -3898,11 +4010,25 @@ function haul4Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; r
  */
 function vs12Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && st.players === 3 && !!sh.v12; }
 
+/**
+ * Is this The Redoubt (SHAPE_PRESETS fort): player 0 on the hill in the middle (`fort` in generateMap), every other colony
+ * round the edges? (In multiplayer, the host's seat: seat 0.)
+ */
+function fortMap(st) { return !!st && !!(SHAPE_PRESETS[st.shape || 0] || {}).fort; }
+/**
+ * How many colonies the map's symmetry is laid out for: the players, but on The Redoubt only the edge sites round the hill
+ * (the hill, player 0's, is its own: in the middle, the same under any turn). Two or three players there: the half turn
+ * (an edge site at each end; with two the far one is free); four: the three-way turn of a round planet.
+ */
+function layoutSeats(st) { return fortMap(st) ? (st.players === 4 ? 3 : 2) : st.players; }
 /** Map width and height for these settings (size and shape); the height stays even so the map mirrors cleanly. */
 function mapDims(st) {
   const d = mapDims0(st), sh = SHAPE_PRESETS[st.shape || 0];
   // Hollowgate: an odd width (a middle column to mirror about), and wider for four colonies (two side by side in each half).
   if (sh.caves) return { W: (st.players === 4 ? Math.round(d.W * 1.45) : d.W) | 1, H: d.H };
+  // The Redoubt: its bigger planet kept within Planetary's tile budget (Immense for four would be half as big again).
+  const B = SIZE_PRESETS[PLANETARY_SIZE].w * SIZE_PRESETS[PLANETARY_SIZE].h;
+  if (sh.fort && d.W * d.H > B) { const k = Math.sqrt(B / (d.W * d.H)); return { W: 2 * Math.floor((d.W * k) / 2), H: 2 * Math.floor((d.H * k) / 2) }; }
   return d;
 }
 function mapDims0(st) {
@@ -3913,7 +4039,7 @@ function mapDims0(st) {
   // Long Haul 2v2: its own proportions, the width even too (it is mirrored left to right).
   if (haul4Map(st)) return { W: 2 * Math.round((sz.w * sh.w) / 2), H: 2 * Math.round((sz.h * sh.h) / 2) };
   // Three players: a square map (the planet is the circle inside it), 40% more ground.
-  if (st.players === 3 && !vs12Map(st)) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.4) / 2); return { W: side, H: side }; }
+  if (layoutSeats(st) === 3 && !vs12Map(st)) { const side = 2 * Math.round(Math.sqrt(sz.w * sz.h * sh.w * sh.h * 1.4) / 2); return { W: side, H: side }; }
   const W = Math.round(sz.w * sh.w), H = 2 * Math.round((sz.h * sh.h) / 2);
   // Long and naval layouts preserve their proportions inside the Standard Planetary tile budget.
   if (size === PLANETARY_SIZE && W * H > sz.w * sz.h) {
@@ -4099,7 +4225,7 @@ function newGame(opts) {
   const seed = opts.seed >>> 0;
   const diff = DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal';
   // (Four Isles joins allies' islands with a sandbar in a team game.)
-  const m = generateMap(seed, W, H, opts.teams && mode === 'versus' && settings.players === 4 ? { ...settings, teams: true } : settings);
+  const m = generateMap(seed, W, H, opts.teams && mode === 'versus' && settings.players === 4 && !SHAPE_PRESETS[settings.shape].noTeams ? { ...settings, teams: true } : settings);
   if (opts.layout) opts.layout(m, W, H); // missions hand-place features on their planet
   if (settings.biome2) settings.biomeBoundary = biomeBoundary(m.terrain, W, H, seed);
   S = {
@@ -4142,7 +4268,7 @@ function newGame(opts) {
   }
   // Teams: four colonies, two against two, side by side (Crossroads: the two on the left against the two on the right).
   // A team game is won by taking the other team's Command Bases (no Domination or Uplinks).
-  if (opts.teams && mode === 'versus' && S.players.length === 4) { S.teams = [0, 0, 1, 1]; S.victory = 'capture'; }
+  if (opts.teams && mode === 'versus' && S.players.length === 4 && !SHAPE_PRESETS[settings.shape].noTeams) { S.teams = [0, 0, 1, 1]; S.victory = 'capture'; } // (not on The Redoubt: free-for-all only)
   // Long haul 1 vs 2: the two at the far end are a team (any Victory: Domination and Uplinks are each colony's own).
   if (mode === 'versus' && vs12Map(settings)) S.teams = [0, 1, 1];
   if (opts.scenDef) scenInit(opts.scenDef, opts, m); // (a co-op scenario: S.scen, its teams, and Relief column's waves: js/scenarios.js)
@@ -4161,7 +4287,11 @@ function newGame(opts) {
   const preRes = S.res.slice(), preAmt = S.amt.slice(); // (what the town or the yard cuts at home is laid again beside it: homeFieldFloor)
   if (SHAPE_PRESETS[settings.shape].city) townSetup(seed, m.bases); // (Passenger Town: the empty town between the bases)
   if (SHAPE_PRESETS[settings.shape].walker) walkerSetup(m.bases); // (the Walking Factory: its yard and loop round the middle)
-  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet'].some((k) => SHAPE_PRESETS[settings.shape][k])) homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
+  if (!opts.layout && !['hollow', 'caves', 'orbital', 'asteroids', 'graveyard', 'vfleet'].some((k) => SHAPE_PRESETS[settings.shape][k])) {
+    // (The Redoubt: the edge sites by their symmetry, the hill on its own.)
+    if (fortMap(settings)) { if (m.bases.length > 1) homeFieldFloor(m.bases.slice(1), settings, preRes, preAmt); homeFieldFloor(m.bases.slice(0, 1), settings, preRes, preAmt, true); }
+    else homeFieldFloor(m.bases, settings, preRes, preAmt); // (what a later layer cut from the starter fields: see homeFieldFloor)
+  }
   // Planetary events (see EVENTS): the first one comes after EVENT_FIRST seconds.
   if (opts.events) { S.events = true; S.event = null; S.nextEvent = EVENT_FIRST; }
   // The Bloom tide (BLOOM_TIDE): on the Bloom, with Planetary events on and its own switch (on unless set off), never in a mission.
@@ -4254,7 +4384,7 @@ function newGame(opts) {
   scarSetup(); // (War scars: its layers and lists)
   // A word on how this kind of planet plays.
   const SH = SHAPE_PRESETS[settings.shape], quadTip = quadMap(settings) && (settings.players === 3 ? SH.spareTip : SH.quadTip);
-  const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.tip));
+  const L0 = getE(S.players[ME] ? S.players[ME].lander : 0), tip = !S.mission && (mode === 'versus' || SH.hollow) && (quadTip || (S.caves && S.caves.seats[ME] ? (S.caves.seats[ME].inside ? SH.tipIn : SH.tipOut) : SH.rivalTip && ME !== 0 ? SH.rivalTip : SH.tip)); // (The Redoubt: the hill's tip is player 0's)
   if (tip && L0) postMsg(ME, tip, L0.x, L0.y, 'info');
   return S;
 }
@@ -4270,14 +4400,15 @@ function newGame(opts) {
  * on player 0's home and copied onto each twin with the map's symmetry (the half turn, the quarter turns, Long Haul 2v2's
  * mirrors); three colonies on a turned map are each made up on their own (the turn is rounded, so tile for tile does not
  * hold), to the same count. Last, Fuel: each colony has an oil seep it walks to within HOME_OIL.r tiles, or one is laid
- * (see HOME_OIL), with the same symmetry.
+ * (see HOME_OIL), with the same symmetry. (The Redoubt: called for the edge sites, by their symmetry, and for the hill
+ * with `solo`: bases[0] alone, no twins.)
  */
 const HOME_FIELD_R = 9, HOME_CUT_R = 16;
-function homeFieldFloor(bases, st, pre, preAmt) {
+function homeFieldFloor(bases, st, pre, preAmt, solo) {
   const W = S.W, H = S.H, N = W * H, sh = SHAPE_PRESETS[st.shape || 0] || {}, quad = quadMap(st), h4 = haul4Map(st);
-  const np = quad || h4 ? 4 : st.players === 3 ? 3 : 2;
+  const np = solo ? 1 : quad || h4 ? 4 : layoutSeats(st) === 3 ? 3 : 2; // (solo: one colony with no twins, The Redoubt's hill)
   const mir = (t) => N - 1 - t, lr = (t) => t - (t % W) + (W - 1 - (t % W)), tb = (t) => (H - 1 - ((t / W) | 0)) * W + (t % W), r4 = (t) => (t % W) * W + (W - 1 - ((t / W) | 0));
-  const orbit = (t) => h4 ? [t, lr(t), mir(t), tb(t)] : np === 2 || sh.twin ? [t, mir(t)] : quad ? [t, r4(t), r4(r4(t)), r4(r4(r4(t)))] : [t];
+  const orbit = (t) => solo ? [t] : h4 ? [t, lr(t), mir(t), tb(t)] : np === 2 || sh.twin ? [t, mir(t)] : quad ? [t, r4(t), r4(r4(t)), r4(r4(r4(t)))] : [t];
   const free = (t, e) => {
     const i = t % W, j = (t / W) | 0;
     if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || S.terrain[t] !== T_GROUND || S.res[t] || S.fert[t] || S.ramp[t] || S.elev[t] !== e) return false;

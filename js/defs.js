@@ -1272,6 +1272,14 @@ const SHAPE_PRESETS = [
   // pass on its left and the bore on its right, and the one climbs to the crest where the other comes out.
   { name: 'The Spine', group: 'divided', blurb: 'A range of bare rock, a scar the Ring\'s fall left across the planet, splits it in two. Three ways through: a wide pass in the middle, a narrow high pass and an old Accord bore. The richest ground lies by the range.', w: 1.2, h: 1.1, spine: true, minLevels: 4,
     tip: 'The Spine: a range no robot can climb splits the planet, with three ways through. The wide pass in the middle is low and open, a basin of rich Ore and Crystal on the crest: hold it with an army. On your left the high pass climbs two levels to a neck one tile wide (a Wall there shuts it). On your right the old Accord bore, a tunnel, runs up through the rock. They are one road: your high pass tops out where the rival\'s bore comes up, and your bore comes up at the top of theirs. The rich fields lie in the foothills between the mouths.' },
+  // The Redoubt (the owner's ask, Dec 18 2026: "king of the hill"): player 0's colony on a raised hill in the middle of the
+  // planet, ringed by cliffs with a few ramps up, the other colonies round the edges (`fort` in generateMap, world.js). Usual Victory.
+  // Laid out by the edge seats' symmetry (layoutSeats): with two or three colonies the half turn (the edge sites at the two
+  // ends; with two, the far one is free), with four the three-way turn. Medium or bigger (minSize). Free-for-all only
+  // (noTeams: no Teams: 2 vs 2).
+  { name: 'The Redoubt', group: 'heights', blurb: 'Hold the hill: you start on a raised redoubt in the middle of the planet, ringed by cliffs with a few ramps up, and up to three rival colonies land round the edges. Your starter fields are on the hill; the richer ones lie below it.', w: 1.45, h: 1.45, fort: true, minLevels: 3, ffa: true, players: 4, minSize: 1, noTeams: true,
+    tip: 'The Redoubt: your Command Base stands on the hill in the middle of the planet, ringed by cliffs. The only ways up are the ramps, two lanes wide, and every rival lands round the edge with a ramp facing its side: wall and gun the ramp heads (Wall, Bunker, Mortar Pit) before the first attack. Your starter fields are on the hill; the richer Ore, Crystal and oil lie below it, between the ramps: take them with Outposts and hold the ways back up.',
+    rivalTip: 'The Redoubt: the colony in the middle holds the hill, ringed by cliffs with only a few ramps up, two lanes wide. Your landing site is out on the edge; the richer fields lie below the hill, between its ramps, and every colony wants them. Take the hill colony\'s Command Base to win, as any other: bring your army up a ramp, or span the cliff with a Viaduct.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
@@ -1524,6 +1532,9 @@ const HOME_FIELD = 4;
  * most Small maps), a seep of `tiles` is laid `near` to `far` tiles out, on ground the colony walks to.
  */
 const HOME_OIL = { r: 14, near: 6, far: 11.5, tiles: 3 };
+// The Redoubt (fairShare): Ringfall and the drizzle that strike within this many tiles of the first edge site's Command Base
+// strike the hill as well, at the same offset from its Command Base (the hill, player 0's, has no twin by the map's symmetry).
+const FORT_SHARE = 18;
 /**
  * The Ring (SHAPE_PRESETS asteroids: ringMap in world.js, the space backdrop in js/ring.js). Two colonies, each on a home
  * asteroid, a rich rock in the middle, a chain of stepping stones between, and resource rocks beside them, in empty space:
