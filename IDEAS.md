@@ -576,6 +576,11 @@ building and carrier (scratchpad `chips/trace.js`), where it sticks:
 - **Dead Taps.** A Warden (Dec 16) had both Crystal Taps on *No crystal clusters left in reach* from minute 15: the last
   Crystal in reach lay over a border or under guns, so `gatherReach` kept them standing (never retired), they held those
   deposits from a new Tap (`aiSearchSpot`), and it made 1 Chip in the next 20 minutes with Crystal left in its land.
+  *Dead-Tap fix alone (C), Dec 18 2026:* a gatherer with nodes in reach but none its worker can go to (`canGather`) for
+  90 s counts as dry, and the rival retires it (`b.depleted` in aiEconomy step 2; `aiGathers` on `canGather`). The 36
+  Warlord games (turtler s3-13 both maps, sealed and fortress s3,7,11 Long haul, jitters 0 and 1) against main 86b5af80:
+  **18/11/7, 21.5** against **17/9/10, 22**: a win more but two losses more, three draws fewer; 12 games changed.
+  Not shipped (branch `rival-experiments/dead-tap`); the player's side (the alert, its Worker freed) shipped alone.
 - **Unstaffed links** (Mines 37-51%, Smelters 27-32% of looks without a Worker in some colonies), partly because a link
   waiting for inputs is staffed last; and at the civilian cap (`AI_CIV_SHARE`) no Freight Truck can be made at all.
 
