@@ -542,6 +542,43 @@ busy at the bot limit). Each against main on the 18 games with `BENCH_DIAG=1`; s
 - *3, Crystal and Chips by trade, the Terminal first* (`alloy-chip-trade`): **11**; draws without wins.
 - What loses the owner's Long haul games is the war after 25 minutes more than the carrying before it.
 
+## The rival's Chips in the owner's games, Dec 17-18 2026 (traced; three fixes tried, none shipped)
+
+The owner's Dec 16 and Dec 17 Warlord free-for-alls (`tools/bench-saves`): rivals with no Chips in hand 6 to 24 of 34-43
+minutes, no Alloy 6 to 23 (the save's history, `S.hist`, 15 s looks). Played on 10 minutes with a ledger of every chain
+building and carrier (scratchpad `chips/trace.js`), where it sticks:
+- **Ore, carried from far.** By minute 35-45 the rivals' Mines stand 25 to 70 tiles from the Command Base, and every
+  Smelter, Chip Fab and Bot Foundry is clustered by the Base (feeding each other by conveyor). The far Depots refuse Ore
+  (`d.reject`, on purpose), so it goes home by Hauler, 2 at a time: Mines *Storage full* 22-71% of looks, Smelters
+  *Waiting for Ore* 39-53%, Chip Fabs *Waiting for Alloy* 59-68%, the Foundry waiting for Alloy 48-62%. Chips ran out
+  because Alloy did: Crystal sat at 20-35 in store. One Balanced rival's Haulers spent a third of their time on Ore runs
+  of 50 to 68 tiles. The same on the Warlord bench (Long haul): Mines full 42-47%, Smelters waiting for Ore a third of
+  the time, Haulers charging 8-21% of their looks.
+- **Dead Taps.** A Warden (Dec 16) had both Crystal Taps on *No crystal clusters left in reach* from minute 15: the last
+  Crystal in reach lay over a border or under guns, so `gatherReach` kept them standing (never retired), they held those
+  deposits from a new Tap (`aiSearchSpot`), and it made 1 Chip in the next 20 minutes with Crystal left in its land.
+- **Unstaffed links** (Mines 37-51%, Smelters 27-32% of looks without a Worker in some colonies), partly because a link
+  waiting for inputs is staffed last; and at the civilian cap (`AI_CIV_SHARE`) no Freight Truck can be made at all.
+
+Tried (each its own 36-game Warlord set, jitters 0 and 1; also the two owner saves played on 20 minutes, owner idle):
+- *A, Freight Trucks for far gatherers* (`aiFarTrucks`: one per 50 tiles of gatherer-to-storage runs, 4 at most) and
+  *C, a Mine or Tap with nothing it can gather for 120 s is taken down* (`AI_DRY_GATHER`), both Warlord only. Owner
+  saves, rivals together: Dec 16 Chips made 124 → 212, army robots made 65 → 119, the dead-Tap Warden 1 Chip → 48;
+  Dec 17 Chips 157 → 168, army 122 → 119 (trucks barely built: the colonies are at the civilian cap). Bench on today's
+  main (bd32b746), 19 of 36 paired before stopping: the rival's Chips +5%, Alloy +4%, Foundry at work 37.6% against 35.9%
+  at 20 min and 27.1% against 23.1% at 45, army made at 45 min +15%; but **7/6/6, 10 against main's 11/3/5, 13.5**: fewer wins,
+  more losses. Not shipped (branch `rival-experiments/chips-far-trucks`). An earlier set of A alone on the old main went
+  5/0/0 against 3/1/1 over its first 5 games, then was stopped: too few to say.
+- *B, the chain first* (A + C + every Smelter and Chip Fab at High priority while Alloy < 4 or Chips < 2, back at 10 and
+  5): Foundry waiting for Chips 37% → 19% at 20 minutes but for Alloy 16% → 32% (the Fabs took it), at work no more; 14
+  games 6/3/5, 8.5 against 9/3/2, 10. Not shipped (`rival-experiments/chips-chain-first`).
+- **What it says:** the rival's economy can be made to make more, but on the bench more Alloy and Chips haven't turned
+  into wins: its losses come from how the army is used (and the turtler's push) more than from supply, as the Dec 10
+  notes found. **Still open:** a Depot that takes Ore by the far Mines with a truck run home (only with trucks; the
+  `reject` was right without them); Smelters at a far Rail Station; the dead-Tap fix alone (C), which is a plain bug fix
+  and could be benched on its own; whether the owner's games (free-for-alls with Uplinks) want a bench of their own
+  rather than the 1v1 set.
+
 ## The rival's Alloy and Chips, Dec 10 2026 (the ledger shipped; three supply changes tried, not shipped)
 
 The ledger (`BENCH_DIAG=1`) shipped. Spending is not it, the chain at home is right, carrying is the limit. Tried, score
