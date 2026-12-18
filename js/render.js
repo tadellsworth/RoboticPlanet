@@ -296,12 +296,13 @@ function artPending() { return artTotal - artLoaded - artFailed; }
 function bakedArtPending() { return artBakedLeft; }
 
 /**
- * Art the baked map is drawn from (ground, water, rock, cliffs, lava and canyons and their night glow, plants,
- * resources, the pieces of bridges and track): only these arriving call for the map to be baked again.
+ * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, lava and canyons and their night
+ * glow, plants, resources and their glow, the pieces of bridges and track): only these arriving call for the map to be
+ * baked again.
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -964,7 +965,7 @@ function repaintTile(t) {
  */
 function redrawAround(ctx, i, j) {
   const canyon = SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon;
-  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale) && !reedNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear)
+  if (!canyon && !(R.look?.plantScale || R.secondRegion?.look.plantScale) && !reedNear(i, j) && !fertNear(i, j)) { drawTile(i, j, ctx); drawPlants(ctx, i, j, i, j); return; } // no scenery spills onto the next tile (a Stalk's canes do: reedNear; fertile soil's soft edges reach the tiles round it: fertNear)
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b)) drawTile(a, b, ctx);
   ctx.save();
   ctx.beginPath();
@@ -1091,11 +1092,18 @@ function glowOcc(G, i0, j0, i1, j1) {
 
 /**
  * A resource's light in the night glow map, from its art's glow image where it has one (drawn just as drawResource draws
- * the resource): a Bloom vein (or, without art, a violet glow). (A Stalk's rings are drawn with the clumps, drawStalks in
- * js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
+ * the resource): a Bloom vein (or, without art, a violet glow), an energy crop's pods, a uranium deposit's crystals. (A
+ * Stalk's rings are drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle,
+ * drawSeepTile.)
  */
 function resourceGlow(ctx, type, amt, grow, i, j) {
   const cx = i * TP + TP / 2, cy = j * TP + TP / 2;
+  const g = (type === R_CROP || type === R_URANIUM) && ART[RES[type].key] && ART[RES[type].key + '-glow'];
+  if (g) { // (a crop's pods glow dimmer until it is ripe)
+    ctx.globalAlpha = type === R_CROP && grow < 1 ? 0.2 + 0.5 * grow : 1;
+    drawArt(ctx, g, cx, cy, TP * resArtScale(type, amt, grow, i, j));
+    ctx.globalAlpha = 1;
+  }
   if (type === R_VEIN) {
     if (ART['vein-glow-hollow']) drawArt(ctx, ART['vein-glow-hollow'], cx, cy, TP * (0.5 + 0.5 * grow));
     else veinGlow(ctx, i, j, grow);
@@ -1400,11 +1408,13 @@ function paintTile(ctx, i, j, other, blend) {
   ctx.fillStyle = levelColor(S.elev[t], n);
   ctx.fillRect(x, y, TP, TP);
   const tex = R.tex || {}, look = R.look || BIOME_LOOK.desert;
+  let fertArt = false;
   if (R.grave && (terr === T_GROUND || terr === T_ROCK)) { graveDeckPaint(ctx, i, j, x, y, t); } // (The Graveyard: a hulk's plating, its torn edges and wreckage: js/grave.js)
   else if ((R.orbital || (R.vf && vfStationAt(i, j))) && (terr === T_GROUND || terr === T_ROCK)) { orbDeckPaint(ctx, i, j, x, y, t); } // (Orbital platforms, and The Void Fleet's home stations: a deck's plating and railing over the ground)
   else if (tex.ground) {
     drawTexture(ctx, tex.ground, i, j, x, y);
     if (blend && terr === T_GROUND && other.tex.ground) blendTexture(ctx, other.tex.ground, blend, i, j, x, y);
+    if (terr === T_GROUND) fertArt = paintFertile(ctx, i, j, x, y, t, other, blend); // (fertile soil from its art, soft-edged, under the level's tint, the cliffs and the ramps)
     // Keep elevation readable on top of the texture: higher ground is lighter, canyons darker.
     const d = S.elev[t] + (R.levelOffset || 0) - 1;
     if (d > 0) { ctx.fillStyle = `rgba(${look.hi},${Math.min(0.34, 0.1 * d)})`; ctx.fillRect(x, y, TP, TP); }
@@ -1496,7 +1506,7 @@ function paintTile(ctx, i, j, other, blend) {
   if (S.tidal && S.tidal[t]) drawFlat(ctx, i, j, x, y, terr === T_WATER);
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
-  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) drawFertile(ctx, i, j, x, y);
+  if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
   else if (terr === T_GROUND && S.burnt && S.burnt[t] && !S.ramp[t]) drawBurnt(ctx, i, j, x, y);
   if (aeG && !S.ramp[t]) drawGreen(ctx, i, j, x, y, t, aeG);
   if (terr === T_GROUND && !S.burnt?.[t] && SHAPE_PRESETS[S.settings?.shape || 0].grandCanyon && canyonMeadow(t)) {
@@ -2222,9 +2232,9 @@ function drawElevation(ctx, i, j, x, y, t, n) {
   if (E !== null && E < e && !linked(1, 0)) { ctx.fillStyle = 'rgba(45,22,10,0.55)'; ctx.fillRect(x + TP - 3, y, 3, TP); }
 }
 
-/** A ramp: the ground rises toward the higher neighbour, with steps across it. */
-function drawSlope(ctx, i, j, x, y, t, n) {
-  const e = S.elev[t];
+/** Which way ramp tile (i, j) climbs, [di, dj] toward its higher side (or down from the lower one), or null. */
+function slopeDir(i, j) {
+  const t = tIdx(i, j), e = S.elev[t];
   let dir = null;
   for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     const v = groundElev(i + di, j + dj);
@@ -2233,13 +2243,34 @@ function drawSlope(ctx, i, j, x, y, t, n) {
       if (v > e) break;
     }
   }
+  return dir;
+}
+
+/** A ramp: the ground rises toward the higher neighbour, with steps across it. */
+function drawSlope(ctx, i, j, x, y, t, n) {
+  const e = S.elev[t];
+  const dir = slopeDir(i, j);
   if (!dir) return;
   if (ART.slope) {
-    // Custom slope art is drawn with uphill at the top of the image.
+    // The slope art is drawn with uphill at the top of the image. Ramps side by side facing the same way are one wide
+    // ramp: on a side where the next tile is one, the image's middle is drawn again instead of its wing wall.
+    const a = Math.atan2(dir[1], dir[0]) + Math.PI / 2, img = ART.slope.img, W = img.width, H = img.height;
+    const lx = Math.round(-Math.cos(a)), ly = Math.round(-Math.sin(a)); // (the image's left side, on the map)
+    const same = (di, dj) => {
+      if (!inMap(i + di, j + dj) || !S.ramp[tIdx(i + di, j + dj)] || S.terrain[tIdx(i + di, j + dj)] !== T_GROUND) return false;
+      const d2 = slopeDir(i + di, j + dj);
+      return !!d2 && d2[0] === dir[0] && d2[1] === dir[1];
+    };
+    const L = same(lx, ly), Rt = same(-lx, -ly);
     ctx.save();
     ctx.translate(x + TP / 2, y + TP / 2);
-    ctx.rotate(Math.atan2(dir[1], dir[0]) + Math.PI / 2);
-    ctx.drawImage(ART.slope.img, -TP / 2, -TP / 2, TP, TP);
+    ctx.rotate(a);
+    if (!L && !Rt) ctx.drawImage(img, -TP / 2, -TP / 2, TP, TP);
+    else {
+      ctx.drawImage(img, L ? W * 0.3 : 0, 0, W * 0.3, H, -TP / 2, -TP / 2, TP * 0.3, TP);
+      ctx.drawImage(img, W * 0.3, 0, W * 0.4, H, -TP * 0.2, -TP / 2, TP * 0.4, TP);
+      ctx.drawImage(img, Rt ? W * 0.4 : W * 0.7, 0, W * 0.3, H, TP * 0.2, -TP / 2, TP * 0.3, TP);
+    }
     ctx.restore();
     return;
   }
@@ -3861,9 +3892,90 @@ function railTunnelGlow(ctx, i, j, t) {
 
 /* ------------------------------------------------------------------ resources */
 
-/** Fertile soil: dark tilled earth with furrows, where a Bio Farm can plant energy crops. */
+/** The fertile soil art for the tile being painted: its biome's own (fertile-<biome>), else the Red desert's. */
+function fertileArt(b = R.biome) { return ART['fertile-' + b] || ART.fertile || null; }
+
+/** 1 if tile (i, j) is drawn as fertile soil (off the map: as the nearest tile on it, so a field runs to the edge). */
+function fertDrawn(i, j) {
+  const t = tIdx(clamp(i, 0, S.W - 1), clamp(j, 0, S.H - 1));
+  return S.fert[t] && (pillarAt(t) ? T_GROUND : S.terrain[t]) === T_GROUND && !S.ramp[t] && !(S.green && S.green[t] >= 2) ? 1 : 0;
+}
+
+/** Is any of the 3 × 3 tiles round (i, j) fertile soil (whose soft edge may reach tile (i, j))? */
+function fertNear(i, j) {
+  if (!S.fert) return false;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (inMap(a, b) && S.fert[tIdx(a, b)]) return true;
+  return false;
+}
+
+/**
+ * Fertile soil from its art (fertileArt), with natural edges: the field is the farmland of the 3 × 3 tiles round (i, j)
+ * blended between the tiles' centres (so an outside corner comes out rounded and an inside one filled in, reaching a
+ * little into the tile beside it), its edge moved in and out by noise (the same across tiles, so edges run on
+ * unbroken) and faded over about a seventh of a tile. Tiles wholly inside a field are the plain texture; edge tiles are
+ * masked (FERT_EDGE.m mask pixels a side, smoothed up). Drawn into the baked ground, once: a tile is drawn again with the
+ * tiles round it when farmland changes (redrawAround, fertNear). Returns true when there is art (nothing else to draw).
+ */
+const FERT_EDGE = { m: 24, cut: 0.47, wob: 0.34, fade: 0.07, freq: 2.2 };
+function paintFertile(ctx, i, j, x, y, t, other, blend) {
+  if (!S.fert) return false;
+  const art = fertileArt();
+  if (!art) return false;
+  const own = fertDrawn(i, j);
+  if (!own && (S.ramp[t] || (S.green && S.green[t] >= 2))) return true; // (no fringe under a ramp or an Atmosphere Engine's grass)
+  const F = R.fertF || (R.fertF = new Uint8Array(9));
+  let n = 0;
+  for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) n += F[k] = fertDrawn(i + a, j + b);
+  if (!n) return true;
+  // (between two biomes, the other's soil blended in as its ground is: drawTile)
+  const art2 = blend && other ? fertileArt(other.biome) : null, mix2 = art2 && art2 !== art ? blend : 0;
+  if (n === 9) { drawTexture(ctx, art, i, j, x, y); if (mix2) blendTexture(ctx, art2, mix2, i, j, x, y); return true; }
+  const mask = fertMask(i, j, F);
+  if (!mask) return true;
+  const P = Math.max(8, Math.round(TP * (ctx.hdScale || 1)));
+  let c = R.fertTile;
+  if (!c || c.width !== P) { c = R.fertTile = document.createElement('canvas'); c.width = c.height = P; }
+  const g = c.getContext('2d'), img = art.img, sw = img.width / 4, sh = img.height / 4;
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(img, (i % 4) * sw, (j % 4) * sh, sw, sh, 0, 0, P, P);
+  g.globalCompositeOperation = 'source-over';
+  if (mix2) { const i2 = art2.img; g.globalAlpha = mix2; g.drawImage(i2, (i % 4) * i2.width / 4, (j % 4) * i2.height / 4, i2.width / 4, i2.height / 4, 0, 0, P, P); g.globalAlpha = 1; }
+  g.globalCompositeOperation = 'destination-in';
+  g.imageSmoothingEnabled = true;
+  const M = FERT_EDGE.m;
+  g.drawImage(mask, 0.5, 0.5, M - 1, M - 1, 0, 0, P, P); // (the mask's edge pixels sit on the tile's edges: tiles side by side agree)
+  g.globalCompositeOperation = 'source-over';
+  ctx.drawImage(c, 0, 0, P, P, x, y, TP, TP);
+  return true;
+}
+
+/** The soft-edge mask of tile (i, j) for paintFertile (F: its 3 × 3 farmland), or null where no soil shows. */
+function fertMask(i, j, F) {
+  const E = FERT_EDGE, M = E.m;
+  let c = R.fertMaskC;
+  if (!c) { c = R.fertMaskC = document.createElement('canvas'); c.width = c.height = M; R.fertMaskX = c.getContext('2d'); R.fertMaskD = R.fertMaskX.createImageData(M, M); }
+  const px = R.fertMaskD.data, seed = (S.seed % 100000) + 4211;
+  let any = 0;
+  for (let b = 0, k = 3; b < M; b++) {
+    const gy = b / (M - 1) - 0.5, oy = gy < 0 ? 0 : 1, fy = gy < 0 ? gy + 1 : gy;
+    for (let a = 0; a < M; a++, k += 4) {
+      const gx = a / (M - 1) - 0.5, ox = gx < 0 ? 0 : 1, fx = gx < 0 ? gx + 1 : gx;
+      const f00 = F[oy * 3 + ox], f10 = F[oy * 3 + ox + 1], f01 = F[oy * 3 + ox + 3], f11 = F[oy * 3 + ox + 4];
+      const f = f00 + (f10 - f00) * fx + (f01 - f00) * fy + (f00 - f10 - f01 + f11) * fx * fy;
+      if (f <= 0) { px[k] = 0; continue; }
+      const e = f + (fbm((i + a / (M - 1)) * E.freq, (j + b / (M - 1)) * E.freq, seed, 3) - 0.5) * E.wob - E.cut;
+      const v = e <= -E.fade ? 0 : e >= E.fade ? 1 : smoothstep01((e + E.fade) / (2 * E.fade));
+      px[k] = Math.round(v * 255);
+      any |= px[k];
+    }
+  }
+  if (!any) return null;
+  R.fertMaskX.putImageData(R.fertMaskD, 0, 0);
+  return c;
+}
+
+/** Fertile soil without art: dark tilled earth with furrows, where a Bio Farm can plant energy crops. */
 function drawFertile(ctx, i, j, x, y) {
-  if (ART.fertile) { drawTexture(ctx, ART.fertile, i, j, x, y); return; }
   const fert = (di, dj) => inMap(i + di, j + dj) && S.fert[tIdx(i + di, j + dj)];
   const l = fert(-1, 0) ? 0 : 2, r = fert(1, 0) ? 0 : 2, tp = fert(0, -1) ? 0 : 2, b = fert(0, 1) ? 0 : 2;
   ctx.fillStyle = 'rgba(52,40,22,0.62)';
@@ -3953,16 +4065,20 @@ function drawBurnt(ctx, i, j, x, y) {
 /** Working loops played slower than 8 frames a second: the Tree Nursery's pivot boom sweeps round in 4 s. */
 const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in turn, a little slower)
 
+/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest). */
+function resArtScale(type, amt, grow, i, j) {
+  const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
+  return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
+}
+
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
   const art = ART[RES[type].key] || (type === R_VEIN ? ART['vein-hollow'] : null); // (the Bloom veins' art comes with the Hollow's)
   if (art) {
-    const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
-    const sc = (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
     ctx.globalAlpha = (type === R_STALK || type === R_CROP || type === R_VEIN) && grow < 1 ? 0.85 : 1;
-    drawArt(ctx, art, cx, cy, s * sc);
+    drawArt(ctx, art, cx, cy, s * resArtScale(type, amt, grow, i, j));
     ctx.globalAlpha = 1;
     return;
   }

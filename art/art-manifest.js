@@ -28,13 +28,15 @@
  *              any bot can have driving frames '<type>@<team>-f0' … '-f3' and overlays '<type>-brake' and
  *              '<type>-boost'; give a bot without a baked-in shadow `shadow: true`;
  *              without their own art, specialists use the worker's art with a small badge)
- *   Resources: boulder ore crystal crop uranium   (crop is drawn smaller while it ripens. Fiber's Stalks have no
+ *   Resources: boulder ore crystal crop uranium   (crop is drawn smaller while it ripens; crop-glow and uranium-glow
+ *              are their light at night. Fiber's Stalks have no
  *              art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; nor has an oil
  *              seep: it is a puddle of crude made in code from its tiles, js/seep.js)
  *   Ground:    ground water rock fertile  (square seamless tiles; one image spans 4×4 map tiles;
- *              512x512 keeps them sharp when zoomed in)
- *   Biomes:    ground-jungle water-jungle rock-jungle cliff-jungle, and the same with -polar
- *              (the Red desert uses ground, water, rock and cliff; without these the desert ones are recoloured)
+ *              512x512 keeps them sharp when zoomed in; fertile soil's edges are softened in code)
+ *   Biomes:    ground-jungle water-jungle rock-jungle cliff-jungle fertile-jungle, and the same with -polar
+ *              (the Red desert uses ground, water, rock, cliff and fertile; without these the desert ones are recoloured,
+ *              and a biome without its fertile-<b> uses the desert's fertile)
  *   Plants:    plant-desert-1 … plant-desert-6, plant-jungle-1 …, plant-polar-1 …  (decorative scenery,
  *              256x256, transparent; any number from 1 works)
  *   Terrain:   slope  (a ramp tile, drawn with uphill at the top; the game rotates it)
@@ -78,11 +80,11 @@ function B3D(src, scale) { return { src, scale: scale || 1.4, anchor: [0.5, 0.61
 const BIOME_GLOWS = { volcanic: { plants: [1, 2, 3], ground: true, water: true }, alien: { plants: [1, 2, 3, 4, 5, 6], ground: true, water: true },
   hollow: { plants: [1, 2, 3, 4, 5, 6], ground: true, water: true } };
 
-/** A biome's six decorative plants (shadows baked in, centred) and, except the desert, its ground, water, rock and cliff, plus any glow art. */
+/** A biome's six decorative plants (shadows baked in, centred) and, except the desert, its ground, water, rock, cliff and fertile soil, plus any glow art. */
 function biomeSet(b) {
   const out = {}, g = BIOME_GLOWS[b];
   for (let k = 1; k <= 6; k++) out[`plant-${b}-${k}`] = `biomes/${b}/plant-${k}.webp`;
-  if (b !== 'desert') for (const kind of ['ground', 'water', 'rock', 'cliff']) out[`${kind}-${b}`] = `biomes/${b}/${kind}.webp`;
+  if (b !== 'desert') for (const kind of ['ground', 'water', 'rock', 'cliff', 'fertile']) out[`${kind}-${b}`] = `biomes/${b}/${kind}.webp`;
   if (g) {
     for (const k of g.plants) out[`plant-${b}-${k}-glow`] = `biomes/${b}/plant-${k}-glow.webp`;
     if (g.ground) out[`ground-glow-${b}`] = `biomes/${b}/ground-glow.webp`;
@@ -164,6 +166,12 @@ const ART_MANIFEST = {
   ...driveSet('carrier'),
   ...(() => { const o = {}; for (const t of [0, 1]) for (let f = 0; f < 4; f++) o[`carrier-open@${t}-f${f}`] = { src: `bots/carrier-open@${t}-f${f}.webp`, shadow: true }; return o; })(),
   ground: 'tiles/ground.webp',
+  // The map art the owner picked (ART_GUIDE, Batch 57): the ramp (one see-through overlay for every biome: the tile's own
+  // ground shows through), the Red desert's small cliff faces and fertile soil (each other biome has its own fertile-<b>,
+  // biomeSet), the energy crop and the uranium deposit, each with its light at night (-glow, added in the night glow map).
+  slope: 'tiles/slope.webp', cliff: 'tiles/cliff.webp', fertile: 'tiles/fertile.webp',
+  crop: 'resources/crop.webp', 'crop-glow': 'resources/crop-glow.webp',
+  uranium: 'resources/uranium.webp', 'uranium-glow': 'resources/uranium-glow.webp',
   // (Fiber's Stalks have no art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; and Oil
   // none either: a seep is a puddle of crude made in code from its tiles, js/seep.js.)
   boulder: 'resources/boulder.webp',
