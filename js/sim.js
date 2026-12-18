@@ -1641,7 +1641,7 @@ function haulerStranded(u) {
 function routeOpts(u) {
   const bt = BOTS[u.type];
   const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
-  if (bt.roadOnly && !haulerStranded(u)) o.roadOnly = true;
+  if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
   else if (isArmy(u) && !u.fight) o.offMul = WARBOT_OFFROAD; // on the march: keep to the roads
@@ -2154,7 +2154,7 @@ function routeCheck(u) {
   const bt = BOTS[u.type], p = u.path, last = p.length - 1, W = S.W;
   if (bt.rail || bt.sea || bt.air || u.ride >= 0 || u.deck || u.ferryWait || last < 0) return true;
   const civ = !isArmy(u) && !bt.wild && !bt.crawler; // (driven by updateWorker: a job with no route counts as arrived)
-  const here = tIdx(Math.floor(u.x), Math.floor(u.y)), onRoad = civ && bt.roadOnly && !haulerStranded(u), ov = anyOverpass();
+  const here = tIdx(Math.floor(u.x), Math.floor(u.y)), onRoad = civ && bt.roadOnly && !haulerStranded(u) && !salvField(u), ov = anyOverpass();
   let bad = 0, gap = 0, turn = false;
   for (let k = u.pi; k <= last; k++) {
     const t = p[k], q = k > 0 ? p[k - 1] : here;
@@ -2345,7 +2345,7 @@ function moveAlong(u, dt) {
     if (S.ford && S.ford[here] && S.terrain[here] === T_WATER) speed *= FORD_SLOW; // wading a ford
     if (!S.bAt[here]) {
       const fleeing = u.task && u.task.type === 'flee'; // running from a nuclear blast: no time to keep to the roads
-      if (bt.roadOnly) speed *= fleeing ? OFFROAD_SLOW : HAULER_STRANDED; // a hauler caught off the road crawls back to it
+      if (bt.roadOnly) speed *= fleeing || salvField(u) ? OFFROAD_SLOW : HAULER_STRANDED; // a hauler caught off the road crawls back to it (one salvaging out in the field drives: salvageRun)
       else if (bt.offroad && !harvestTrip(u)) speed *= (bt.offSlow || OFFROAD_SLOW) * (u.type === 'worker' ? refitVal(u.owner, 'worker', 'off') : 1); // (Workers Mk III: REFITS)
     }
   }
@@ -11780,15 +11780,44 @@ function flagPile(u, r) {
  */
 function flagLoot(u, r) {
   if (S.players[u.owner].ai || u.noLoot > S.time || u.loot || (!S.players[u.owner].ufc && foesNear(u.owner, r.x, r.y, FLAG_LOOT))) return false; // (a player's flags: the rival's marches and raids loot as they always have)
-  const l = flagPile(u, r);
-  if (!l) return false;
+  const l = flagPile(u, r), sc = l ? null : flagScrap(u, r);
+  if (!l && !sc) return false;
   let out = 0;
   for (const v of S.bots) if (!v.dead && v.owner === u.owner && v.task && v.task.type === 'loot' && v.resume && v.resume.rally === r.id) out++;
   if (out >= Math.max(1, Math.floor((rallyMembers(r.id).length + out) / 2))) return false;
   const back = { type: 'hold', rally: r.id, slot: u.task.slot };
-  goLoot(u, l);
+  if (l) goLoot(u, l); else goScrap(u, sc);
   u.resume = back;
   return true;
+}
+
+/**
+ * Scrap near flag r (War scars: the wrecks of a fight) that warbot u, holding it, could carry home an Alloy of: the pile
+ * nearest the flag within FLAG_LOOT of it, on its ground, with a whole unit in its sweep (scrapSweep) nobody has spoken
+ * for, and no enemy (the Murmur too) as near the flag, even with Collect crates under fire on. Or null. (The owner's ask,
+ * Dec 18 2026: a big fight's wreck field out in no-man's land should pay; warbots on a flag, an Army Group's on Hold,
+ * Defend or Raid among them, carry it home as they do crates.)
+ */
+function flagScrap(u, r) {
+  if (!scarLevel() || !S.scrap || !S.scrap.length) return null;
+  if (S.players[u.owner].ufc && foesNear(u.owner, r.x, r.y, FLAG_LOOT)) return null; // (under fire: crates only)
+  const zone = S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))];
+  let best = null, bd = FLAG_LOOT * FLAG_LOOT, taken = null;
+  for (const s of S.scrap) {
+    if (s.cb || s.w) continue; // (an aircraft's wreck or a fallen cable is a Hauler's job)
+    const d = dist2(s.x, s.y, r.x, r.y);
+    if (d > bd || S.zone[tIdx(Math.floor(s.x), Math.floor(s.y))] !== zone) continue;
+    if (scrapFree(s, taken || (taken = scrapTaken(u.owner))) < 1) continue;
+    bd = d; best = s;
+  }
+  return best && lootHome(u) ? best : null;
+}
+
+/** Send warbot u to cut an Alloy out of scrap pile s and carry it home (doLoot). */
+function goScrap(u, s) {
+  cancelTask(u);
+  u.task = { type: 'loot', pile: s.id, phase: 'pick', scrap: 1 };
+  u.path = null;
 }
 
 /** Send warbot u to pick up a crate from pile l. */
@@ -11813,6 +11842,29 @@ function lootHome(u) {
 
 /** The loot run: walk to the pile, take a crate, carry it to the nearest garrison and leave it there. */
 function doLoot(u, t, dt) {
+  if (t.phase === 'pick' && t.scrap) {
+    // Scrap (flagScrap): to the pile, cut an Alloy out of it (SALVAGE.cutBot s), then home with it as a crate.
+    const s = scrapById(t.pile);
+    if (!s || scrapFree(s) < 1) { u.task = null; return; }
+    if (t.left === undefined) {
+      const r = travel(u, Math.floor(s.x), Math.floor(s.y), dt);
+      if (r === null) { u.task = null; return; }
+      if (!r) return;
+      t.left = SALVAGE.cutBot;
+    }
+    t.left -= dt;
+    u.face = datan2(s.y - u.y, s.x - u.x);
+    if (hash2(u.id, S.tick, 61) < 0.08) addFx('spark', s.x + (hash2(S.tick, u.id, 62) - 0.5) * 0.4, s.y + (hash2(u.id, 63, S.tick) - 0.5) * 0.3, { color: '#ffd27a', life: 0.3, hit: true });
+    if (t.left > 0) return;
+    const home = lootHome(u);
+    if (!home || scrapTake(s, 1) < 1) { u.task = null; return; }
+    const P = S.players[u.owner];
+    P.stats.salvaged = (P.stats.salvaged || 0) + 1;
+    P.stats.salvBots = (P.stats.salvBots || 0) + 1; // (carried home by warbots)
+    u.loot = 'alloy';
+    t.phase = 'home'; t.home = home.id; delete t.left; u.path = null;
+    return;
+  }
   if (t.phase === 'pick') {
     const l = S.loot && S.loot.find((x) => x.id === t.pile);
     if (!l || lootLeft(l) <= 0) { if (l) l.claimed = Math.max(0, (l.claimed || 0) - 1); u.task = null; return; }
@@ -11846,8 +11898,7 @@ function doLoot(u, t, dt) {
   bump(home.stock, g, 1);
   // Not storage (an Outpost): mark it as loot for Haulers to take on. Ammo stays for the garrison.
   if (!BDEFS[home.type].store && g !== 'ammo') bump(home.loot = home.loot || {}, g, 1);
-  madeGood(u.owner, g, 1);
-  S.players[u.owner].stats.looted = (S.players[u.owner].stats.looted || 0) + 1;
+  if (!t.scrap) { madeGood(u.owner, g, 1); S.players[u.owner].stats.looted = (S.players[u.owner].stats.looted || 0) + 1; } // (scrap is counted as salvage: when it was cut)
   u.task = null;
   // From a flag (flagLoot): the flag's next crate, or back to the flag.
   if (u.resume && u.resume.type === 'hold') {
@@ -11856,6 +11907,8 @@ function doLoot(u, t, dt) {
     if (r && !wantsRepair(u)) {
       const next = botArmed(u) && (S.players[u.owner].ufc || !foesNear(u.owner, r.x, r.y, FLAG_LOOT)) && flagPile(u, r);
       if (next) { goLoot(u, next); u.resume = back; return; }
+      const sc = next === null && botArmed(u) && !foesNear(u.owner, r.x, r.y, FLAG_LOOT) && flagScrap(u, r); // (the flag's scrap next: flagScrap)
+      if (sc) { goScrap(u, sc); u.resume = back; return; }
       u.task = back; u.path = null; return;
     }
   }
@@ -31601,75 +31654,166 @@ function scrapHeaps() {
 /* ---- salvage */
 
 /**
- * Salvage (SALVAGE): player p's idle Haulers (`idle`: dispatch's, last of all its jobs) go for scrap on their colony's land
- * with a whole unit of Alloy in it, no enemy near (CRATE_SAFE), and a road on their network within SALVAGE.reach of it:
- * each pulls up on that road, cuts the scrap up (doSalvage) and carries the Alloy to storage. Every colony alike, the
- * rivals too. Once every few rounds.
+ * Salvage (SALVAGE): player p's idle Haulers (`idle`: dispatch's, last of all its jobs) go for scrap with a whole unit of
+ * Alloy in its sweep (scrapSweep: the bits lying within SALVAGE.sweep of it count together) on their colony's land or in
+ * no-man's land (never a rival's: the owner's call, Dec 18 2026, "salvage battlefields"), with no enemy near (CRATE_SAFE
+ * on their own land, SALVAGE.safe out in no-man's land; the Murmur count). With a road on their network within
+ * SALVAGE.reach of it, a Hauler pulls up on that road and cuts it up from there; with none that near but one within
+ * SALVAGE.field, it drives off that road to the scrap (slowly: salvField) and cuts it up out in the field. Then it
+ * carries the Alloy to storage (doSalvage). Every colony alike, the rivals too. Once every few rounds.
  */
 function salvageRun(p, idle) {
   if (!S.scrap || !S.scrap.length || !idle.length || S.tick % 32 >= 8) return;
   const scars = scarLevel(); // (with War scars off, only a fallen Lift's cable is salvaged)
   let haulers = idle.filter((u) => u.type === 'hauler' && !(u.failUntil > S.time));
   if (!haulers.length) return;
-  const taken = new Map();
-  for (const u of S.bots) if (!u.dead && u.owner === p && u.task && u.task.type === 'salvage') taken.set(u.task.pile, (taken.get(u.task.pile) || 0) + botCarry(u));
-  const net = roadNet(p), R = Math.ceil(SALVAGE.reach), nets = haulers.map((u) => botNets(u));
+  const taken = scrapTaken(p);
+  const net = roadNet(p), F = Math.ceil(SALVAGE.field), nets = haulers.map((u) => botNets(u)), safe = new Map();
   for (const s of S.scrap) {
     if (!haulers.length) return;
-    if ((!scars && !s.cb) || s.n - (taken.get(s.id) || 0) < 1) continue;
-    const si = Math.floor(s.x), sj = Math.floor(s.y), so = S.owner[sj * S.W + si];
-    if ((so !== p && !(s.cb && so < 0)) || foesNear(p, s.x, s.y, CRATE_SAFE)) continue; // (a fallen cable on no one's ground too)
+    if (!scars && !s.cb) continue;
+    const si = Math.floor(s.x), sj = Math.floor(s.y), so = S.owner[sj * S.W + si], wild = so < 0;
+    if (so !== p && !wild) continue; // (a rival's land, or an ally's: theirs to salvage)
+    if (scrapFree(s, taken) < 1) continue;
+    const R = s.cb ? SALVAGE.reach : SALVAGE.field; // (a fallen cable: from the road, as ever)
+    const Ri = Math.ceil(R), sz = S.zone[sj * S.W + si];
     let best = -1, stand = -1, bd = Infinity;
-    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+    for (let dj = -Ri; dj <= Ri; dj++) for (let di = -Ri; di <= Ri; di++) {
       const i = si + di, j = sj + dj;
       if (!inMap(i, j)) continue;
-      const t = j * S.W + i;
-      if (!S.road[t] || dist2(i + 0.5, j + 0.5, s.x, s.y) > SALVAGE.reach * SALVAGE.reach) continue;
+      const t = j * S.W + i, d2 = dist2(i + 0.5, j + 0.5, s.x, s.y);
+      if (!S.road[t] || d2 > R * R) continue;
+      if (d2 > SALVAGE.reach * SALVAGE.reach && S.zone[t] !== sz) continue; // (out in the field: it drives there, so the same ground)
       const comps = tileNets(net, t, false);
       for (let q = 0; q < haulers.length; q++) {
         const u = haulers[q];
         if (!comps.some((c) => c >= 0 && nets[q].includes(c)) || (u.base && !baseLets(u, s.x, s.y))) continue; // (based at a station: only near it, crewDepots)
-        const d = dist2(u.x, u.y, i + 0.5, j + 0.5) + dist2(i + 0.5, j + 0.5, s.x, s.y) * 4;
+        const d = dist2(u.x, u.y, i + 0.5, j + 0.5) + d2 * 4;
         if (d < bd) { bd = d; best = q; stand = t; }
       }
     }
     if (best < 0) continue;
-    const u = haulers[best];
+    // (No enemy near it: worked out once a round for each 4-tile cell.)
+    const ck = (si >> 2) + (sj >> 2) * 4096 + (wild ? 1 << 30 : 0);
+    if (!safe.has(ck)) safe.set(ck, !foesNear(p, s.x, s.y, wild ? SALVAGE.safe : CRATE_SAFE));
+    if (!safe.get(ck)) continue;
+    const u = haulers[best], field = dist2((stand % S.W) + 0.5, ((stand / S.W) | 0) + 0.5, s.x, s.y) > SALVAGE.reach * SALVAGE.reach;
     cancelTask(u);
     u.task = { type: 'salvage', pile: s.id, tile: stand, phase: 'go', left: SALVAGE.time };
+    if (field) { u.task.field = 1; if (wild) u.task.wild = 1; }
     if (!goTo(u, stand % S.W, (stand / S.W) | 0)) { u.task = null; continue; }
     taken.set(s.id, (taken.get(s.id) || 0) + botCarry(u));
     haulers.splice(best, 1); nets.splice(best, 1);
     idle.splice(idle.indexOf(u), 1);
+    const P = S.players[p];
+    if (field && wild && !P.ai && !P.salvMsg) { P.salvMsg = 1; postMsg(p, 'Your Haulers are salvaging the battlefield: they drive off the road a little way to cut up the scrap in no-man\'s land, while no enemy is near.', si, sj, 'good'); }
   }
 }
 
-/** A Hauler's salvage run: to the road beside the scrap, cutting it up (SALVAGE.time s), then on to storage with the Alloy (as a crate run). */
+/** Scrap already spoken for by player p's robots, by pile id: a Hauler's load on a salvage run, one unit for a warbot on its way to carry some (flagLoot). */
+function scrapTaken(p) {
+  const taken = new Map();
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== p || !u.task) continue;
+    if (u.task.type === 'salvage') taken.set(u.task.pile, (taken.get(u.task.pile) || 0) + botCarry(u));
+    else if (u.task.type === 'loot' && u.task.scrap && u.task.phase === 'pick') taken.set(u.task.pile, (taken.get(u.task.pile) || 0) + 1);
+  }
+  return taken;
+}
+
+/** S.scrap's ordinary piles by 2-tile cell (not an aircraft's wreck or a fallen cable), made again when the scrap changes. */
+let SCRAP_GRID = null;
+function scrapGrid() {
+  const G = SCRAP_GRID;
+  if (G && G.S === S && G.v === S.scrapVer && G.n === S.scrap.length) return G.m;
+  const m = new Map();
+  for (const s of S.scrap) {
+    if (s.w || s.cb) continue;
+    const k = Math.floor(s.x / 2) + Math.floor(s.y / 2) * 4096;
+    (m.get(k) || m.set(k, []).get(k)).push(s);
+  }
+  SCRAP_GRID = { S, v: S.scrapVer, n: S.scrap.length, m };
+  return m;
+}
+/**
+ * The piles that are cut up together with pile s (SALVAGE.sweep): s first, then the ordinary piles within SALVAGE.sweep
+ * of it, nearest first. So the bits of a broken army lying a tile or two apart pay (a lone warbot's half an Alloy still
+ * doesn't, until another falls within reach of it). An aircraft's wreck or a fallen cable is cut up on its own.
+ */
+function scrapSweep(s) {
+  if (s.w || s.cb) return [s];
+  const m = scrapGrid(), cx = Math.floor(s.x / 2), cy = Math.floor(s.y / 2), R2 = SALVAGE.sweep * SALVAGE.sweep, out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    for (const o of m.get(cx + dx + (cy + dy) * 4096) || []) if (o !== s && o.n > 0 && dist2(o.x, o.y, s.x, s.y) <= R2) out.push(o);
+  }
+  out.sort((a, c) => dist2(a.x, a.y, s.x, s.y) - dist2(c.x, c.y, s.x, s.y) || a.id - c.id);
+  out.unshift(s);
+  return out;
+}
+/** Alloy in pile s's sweep not yet spoken for (`taken`: scrapTaken). */
+function scrapFree(s, taken) {
+  let n = 0;
+  for (const o of scrapSweep(s)) n += o.n - ((taken && taken.get(o.id)) || 0);
+  return Math.round(n * 100) / 100;
+}
+/** Cut up to `want` whole Alloy from pile s's sweep (s first, then the nearest): what was got. */
+function scrapTake(s, want) {
+  const L = scrapSweep(s);
+  let tot = 0;
+  for (const o of L) tot += o.n;
+  const got = Math.max(0, Math.min(want, Math.floor(Math.round(tot * 100) / 100)));
+  let need = got;
+  for (const o of L) {
+    if (need <= 0) break;
+    const d = Math.min(o.n, need);
+    if (d <= 0) continue;
+    o.n = Math.round((o.n - d) * 100) / 100; need = Math.round((need - d) * 100) / 100; o.cut = 1;
+    scrapDirty(o);
+  }
+  return got;
+}
+
+/** Is u a Hauler driving off the road to scrap out in the field, or back from it with the Alloy (salvageRun)? It may leave the road, a little faster than a stranded one crawls. */
+function salvField(u) { const t = u.task; return !!t && !!t.field && (t.type === 'salvage' ? t.phase !== 'go' : t.type === 'crate'); }
+
+/**
+ * A Hauler's salvage run: to the road beside the scrap; out in the field, off the road to the scrap itself; cutting it
+ * up (SALVAGE.time s); then on to storage with the Alloy (as a crate run). An enemy turning up calls it off.
+ */
 function doSalvage(u, t, dt) {
   const s = scrapById(t.pile);
-  if (!s || s.n < 1 || (S.tick % 15 === u.id % 15 && foesNear(u.owner, s.x, s.y, CRATE_SAFE))) { u.task = null; u.path = null; return; }
+  if (!s || scrapFree(s) < 1 || (S.tick % 15 === u.id % 15 && foesNear(u.owner, s.x, s.y, t.wild ? SALVAGE.safe : CRATE_SAFE))) { u.task = null; u.path = null; return; }
   if (t.phase === 'go') {
     const r = travel(u, t.tile % S.W, (t.tile / S.W) | 0, dt);
+    if (r === null) { u.task = null; u.failGoal = t.tile; u.failUntil = S.time + 20; return; }
+    if (r) { t.phase = t.field ? 'field' : 'cut'; u.vel = 0; u.path = null; }
+    return;
+  }
+  if (t.phase === 'field') {
+    const r = travel(u, Math.floor(s.x), Math.floor(s.y), dt);
     if (r === null) { u.task = null; u.failGoal = t.tile; u.failUntil = S.time + 20; return; }
     if (r) { t.phase = 'cut'; u.vel = 0; }
     return;
   }
   t.left -= dt;
   u.face = datan2(s.y - u.y, s.x - u.x);
-  if (hash2(u.id, S.tick, 57) < 0.06) addFx('spark', s.x + (hash2(S.tick, u.id, 58) - 0.5) * 0.4, s.y + (hash2(u.id, 59, S.tick) - 0.5) * 0.3, { color: '#ffd27a', life: 0.35, hit: true });
+  if (hash2(u.id, S.tick, 57) < (t.field ? 0.1 : 0.06)) addFx('spark', s.x + (hash2(S.tick, u.id, 58) - 0.5) * 0.4, s.y + (hash2(u.id, 59, S.tick) - 0.5) * 0.3, { color: '#ffd27a', life: 0.35, hit: true });
   if (t.left > 0) return;
-  const got = Math.min(Math.floor(s.n), botCarry(u)), l = { x: t.tile % S.W, y: (t.tile / S.W) | 0 };
-  const dst = got > 0 && crateStore(u, 'alloy', l, got);
+  const l = { x: t.tile % S.W, y: (t.tile / S.W) | 0 }, want = Math.min(Math.floor(scrapFree(s)), botCarry(u));
+  const dst = want > 0 && crateStore(u, 'alloy', l, want);
   if (!dst) { u.task = null; return; }
-  s.n = Math.round((s.n - got) * 100) / 100; s.cut = 1;
-  if (s.n < 1 && s.w) { S.wrecks = (S.wrecks || []).filter((w) => w.id !== s.w); S.scrap.splice(S.scrap.indexOf(s), 1); } // (an aircraft's wreck, cut up and carried off)
-  else if (s.n < 1 && s.cb) S.scrap.splice(S.scrap.indexOf(s), 1); // (a tile of fallen cable, cut up: the ground is clear again)
-  scrapDirty(s);
+  const got = scrapTake(s, want);
+  if (got <= 0) { u.task = null; return; }
+  if (s.n < 1 && s.w) { S.wrecks = (S.wrecks || []).filter((w) => w.id !== s.w); S.scrap.splice(S.scrap.indexOf(s), 1); scrapDirty(s); } // (an aircraft's wreck, cut up and carried off)
+  else if (s.n < 1 && s.cb) { S.scrap.splice(S.scrap.indexOf(s), 1); scrapDirty(s); } // (a tile of fallen cable, cut up: the ground is clear again)
   const P = S.players[u.owner];
   P.stats.salvaged = (P.stats.salvaged || 0) + got;
+  if (t.wild) P.stats.salvField = (P.stats.salvField || 0) + got; // (out in no-man's land)
   u.carry = 'alloy'; u.carryN = got;
   u.task = { type: 'crate', pile: 0, good: 'alloy', n: got, phase: 'toDst', dst: dst.id };
+  if (t.field) u.task.field = 1; // (back from the field to the road first: salvField)
   bump(dst.inc, 'alloy', got);
+  u.path = null;
   if (!goTo(u, dst.x, dst.y)) cancelTask(u, true);
 }
 

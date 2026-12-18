@@ -1094,8 +1094,16 @@ const SCARS = { levels: ['off', 'light', 'full'], light: 60, step: 10, good: 250
  * the Murmur's leave rubble or nothing).
  */
 const BRUIN = { max: 600, off: 1500, none: ['reactor', 'wall', 'gate', 'viaduct', 'ropeway', 'ramp', 'earthwork', 'magpylon', 'sluice', 'saphead', 'sapexit', 'crawlerbase', 'city'] };
-/** Salvage: an idle Hauler pulls up on a road within `reach` tiles of a heap of scrap on its colony's land, cuts it up for `time` s and carries the Alloy (a whole unit, up to its load) to storage. */
-const SALVAGE = { reach: 2.5, time: 5 };
+/*
+ * Salvage (salvageRun in js/sim.js): an idle Hauler pulls up on a road within `reach` tiles of a heap of scrap on its
+ * colony's land or in no-man's land (never a rival's), cuts it up for `time` s and carries the Alloy (a whole unit, up to
+ * its load) to storage. With no road that near but one within `field` tiles, it drives off the road to the scrap and cuts
+ * it up out there (the owner's ask, Dec 18 2026: "salvage battlefields"). Not with an enemy near: CRATE_SAFE tiles on its
+ * own land, `safe` out in no-man's land. Scrap lying within `sweep` tiles of a pile is cut up with it, so a broken army's
+ * bits a tile or two apart pay (a lone warbot's half an Alloy still doesn't). Warbots holding a flag carry it home an
+ * Alloy at a time like crates (flagScrap), cutting it out for `cutBot` s.
+ */
+const SALVAGE = { reach: 2.5, time: 5, field: 6, safe: 10, sweep: 2, cutBot: 2 };
 /** How aircraft `type` falls and crashes (AIR_CRASH, or a plane's way for a type with no entry). */
 function airCrash(type) { return Object.prototype.hasOwnProperty.call(AIR_CRASH, type) ? AIR_CRASH[type] : AIR_CRASH.plane; }
 /*
@@ -3518,8 +3526,8 @@ function gameMods() { return S && S.settings ? modList(S.settings.mods) : []; }
 function modOn(k) { const m = S && S.settings && S.settings.mods; return Array.isArray(m) && m.includes(k); }
 
 const MIN_FREE_WORKERS = 2;   // workers always kept free for building
-/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew), or a Rail Station (one: the owner's ask, Dec 7 2026, stations as depots along a line). */
-function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || b.type === 'mast' || b.type === 'dropost' || !!BDEFS[b.type].port); } // (a Mooring Mast or Drop Outpost too: a far base's own Workers, who go out by Airship)
+/** Can building b keep Workers based at it ("Keep N Workers here", ORDERS.keepWk): the Command Base (its home crew: the owner's ask, Dec 18 2026, so home keeps a crew when the colony sends everyone far), a Depot, or a Port (the owner's call, Dec 4 2026: an island foothold's crew), or a Rail Station (one: the owner's ask, Dec 7 2026, stations as depots along a line). */
+function crewHome(b) { return !!b && (b.type === 'depot' || b.type === 'lander' || b.type === 'station' || b.type === 'mast' || b.type === 'dropost' || !!BDEFS[b.type].port); } // (a Mooring Mast or Drop Outpost too: a far base's own Workers, who go out by Airship)
 /** How many Workers building b can keep based at it: DEPOT_CREW.most, a Rail Station DEPOT_CREW.station. */
 function crewMost(b) { return b && b.type === 'station' ? DEPOT_CREW.station : DEPOT_CREW.most; }
 // A Depot's "Keep N Workers here" (b.keepWk, ORDERS.keepWk; see crewDepots in sim.js): based Workers take jobs on foot
@@ -3536,8 +3544,8 @@ const DEPOT_CREW = { reach: 16, most: 12, station: 1 };
 const HAUL_BASE = { reach: 12, most: 4, vans: 2, vanReach: 20, home: 2, homeShare: 0.25 };
 /** The building field that keeps bots of `type` based at it (crewDepots in sim.js): a Worker's keepWk, a Hauler's keepHl, ... */
 const BASE_KEEP = { worker: 'keepWk', hauler: 'keepHl', truck: 'keepTk', tanker: 'keepTn' };
-/** Can building b keep Haulers based at it ("Haulers based here", ORDERS.keepHl): a Depot or a Rail Station. */
-function haulHome(b) { return !!b && (b.type === 'depot' || b.type === 'station' || b.type === 'mast'); } // (a Mooring Mast too: its Haulers ride the Airship out)
+/** Can building b keep Haulers based at it ("Haulers based here", ORDERS.keepHl): a Depot, a Rail Station, a Mooring Mast or the Command Base (its home crew). */
+function haulHome(b) { return !!b && (b.type === 'depot' || b.type === 'lander' || b.type === 'station' || b.type === 'mast'); } // (a Mooring Mast too: its Haulers ride the Airship out)
 // A building's worker that can't work (out of what it works with, its store full) with nothing on the way to change
 // that, for STALL_FREE seconds, is sent off to a job that is waiting for a worker (see benchStalled).
 const STALL_FREE = 25;
