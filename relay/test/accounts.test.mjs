@@ -276,6 +276,18 @@ test('CORS and routing: the game\'s sites and localhost only; wrong paths and me
   for (const origin of ['https://evil.example', 'https://terrafall.app.evil.example', 'null']) assert.equal((await call(env, 'POST', '/account/signin', { origin, body: { credential: await idToken() } })).status, 403);
   const ok = await call(env, 'POST', '/account/signin', { body: { credential: await idToken() } });
   assert.equal(ok.headers.get('access-control-allow-origin'), SITE);
+  // No Origin at all (a script, not the game's page): refused, sign-in and every call with a token, before any check.
+  const token = (await ok.json()).token;
+  const bare = await call(env, 'POST', '/account/signin', { origin: null, body: { credential: await idToken() } });
+  assert.equal(bare.status, 403);
+  assert.deepEqual(await bare.json(), { ok: false, why: 'origin' });
+  assert.equal((await call(env, 'GET', '/account/sync', { origin: null, token })).status, 403);
+  assert.equal((await call(env, 'POST', '/account/sync', { origin: null, token, body: { items: {} } })).status, 403);
+  assert.equal((await call(env, 'POST', '/account/signout', { origin: null, token })).status, 403);
+  assert.equal((await call(env, 'DELETE', '/account', { origin: null, token })).status, 403);
+  assert.equal((await call(env, 'OPTIONS', '/account/sync', { origin: null })).status, 403);
+  assert.equal((await call(env, 'GET', '/account/sync', { origin: 'https://evil.example', token })).status, 403);
+  assert.equal((await call(env, 'GET', '/account/sync', { token })).status, 200); // (the session still works from the game)
   assert.equal((await call(env, 'GET', '/account/signin')).status, 405);
   assert.equal((await call(env, 'GET', '/account')).status, 405);
   assert.equal((await call(env, 'GET', '/account/other')).status, 404);

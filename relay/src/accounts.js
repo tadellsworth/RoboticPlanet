@@ -31,7 +31,9 @@
  *
  * Limits: an item at most 768 KB (the game sends saves gzipped and base64-encoded), 6 MB in all, 80 items, a request
  * body at most 4 MB; a day: 40 sign-ins, 800 writes and 3000 reads per account (then 429 { why: 'often' }).
- * CORS as the cloud saves (saves.js corsFor): terrafall.app, www.terrafall.app, and http://localhost on any port.
+ * CORS as the cloud saves (saves.js corsFor): terrafall.app, www.terrafall.app, and http://localhost on any port; every
+ * /account request (the preflight too) must come with one of those as its Origin, else 403 { why: 'origin' }: a
+ * browser always sends it on these cross-site calls, so a token is only ever used from the game's own pages.
  *
  * Storage: one Durable Object per account (Accounts, SQLite-backed: binding ACCOUNTS, migration v4 in wrangler.toml),
  * named 'google:' + sub, so no account's request ever reaches another's data.
@@ -77,9 +79,10 @@ async function readText(request, max) {
 
 /** The relay's /account routes (index.js sends them here). `verify` stands in for Google in tests. */
 export async function handleAccount(request, env, verify = verifyGoogleToken) {
-  const origin = request.headers.get('origin');
-  const cors = corsFor(origin);
-  if (origin && !cors) return reply(403, { ok: false, why: 'origin' });
+  // Only the game's own pages: a browser always sends Origin on these cross-site calls, so a request without one (a
+  // script holding someone's Google ID token or session token) or from another site is refused.
+  const cors = corsFor(request.headers.get('origin'));
+  if (!cors) return reply(403, { ok: false, why: 'origin' });
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' } });
   }
