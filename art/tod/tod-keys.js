@@ -19,6 +19,9 @@ for (const t of [0, 1]) TOD_KEYS.push(`city@${t}`, `city-down@${t}`);
 for (const t of [0, 1]) TOD_KEYS.push(`lift@${t}`, `lift-down@${t}`);
 // The Great Uplink (renderer/tools/install_gup.py): the dish array, whole and battle-damaged.
 for (const t of [0, 1]) TOD_KEYS.push(`gup@${t}`, `gup-down@${t}`);
+// The Mandate Array (renderer/tools/install_mandate.py): its tower, its two build stages and its head turned 16 ways.
+for (const t of [0, 1]) TOD_KEYS.push(`mandate@${t}`, `mandate-site1@${t}`, `mandate-site2@${t}`);
+for (let k = 0; k < 16; k++) for (const t of [0, 1]) TOD_KEYS.push(`mandate-head-${k}@${t}`);
 // Burning oil's ruins (renderer/tools/install_oilruin.py): an Oil Pump, a Refinery, a Fuel Tank destroyed by force.
 TOD_KEYS.push('oilwell-ruin', 'refinery-ruin', 'fueltank-ruin');
 // Building ruins (renderer/tools/install_ruins.py): what a building destroyed by force leaves, by family.

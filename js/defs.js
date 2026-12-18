@@ -1963,12 +1963,14 @@ const GUP = { at: 1500, hold: 480, gens: 3, reach: 4, genFuel: 30, rGens: 1, uEv
  * robots go back to it wherever they stand (and turn on whoever is near), and no Array can lock onto it for `immune` s.
  * Its own Array, when a colony is taken, drops what it was locking and frees what it held (no chains of holds).
  * Victory: a colony whose every rival still in is its own team or held by it for `settle` s wins (S.endHow 'mandate');
- * `settleP` s when a person's colony is among them (time to march to the Array and slip it). Rivals build it from Warlord
- * up, `aiAt` s into a game, and lock onto the colony with the biggest army, while `ai` is on (off until it is benched:
- * IDEAS.md "The Mandate Array"); a colony locked onto (and its team) marches to jam it either way.
+ * `settleP` s when a person's colony is among them (time to march to the Array and slip it). Rivals from level `ai` up
+ * build it (Sovereign only, the owner's call of Dec 18 2026; true: from Warlord, as the bench's BENCH_MANDATE=1; '' or
+ * false: none), `aiAt` s into a game, and lock onto their rival (rivalOf: Sovereign's land leader in a free-for-all, the
+ * opponent in a 1v1) with `aiGuard` armed warbots by the Array, a gun or two beside it (`aiGuns`); a colony locked onto
+ * (and its team) marches to jam it either way (aiMandate, IDEAS.md "The Mandate Array").
  */
 const MANDATE = { at: 1200, lock: 210, reach: 4, gens: 2, genFuel: 30, jam: 3, back: 0.5, dis: 6, disSlow: 0.15, disMost: 0.45,
-  grow: 0.25, growEvery: 300, growMost: 3, starve: 30, lowWarn: 120, settle: 120, settleP: 300, immune: 300, slip: 30, alerts: [120, 60, 20], aiAt: 2100, ai: false };
+  grow: 0.25, growEvery: 300, growMost: 3, starve: 30, lowWarn: 120, settle: 120, settleP: 300, immune: 300, slip: 30, alerts: [120, 60, 20], aiAt: 1500, aiGuard: 6, aiGuns: 2, ai: 'sovereign' };
 /** The Mandate Array's upkeep, goods a minute from storage: while it locks, and while it holds a colony (before `grow`). */
 const MANDATE_COST = { lock: { crystal: 3, chip: 1 }, hold: { crystal: 4, chip: 2 } };
 /** What answers, on the end screen of a game won by contact (the owner's answer (c), Nov 2026: Earth's fate stays open). */

@@ -2177,7 +2177,7 @@ In the game: drawn among the buildings by its foot, fading in as the building si
 rubble thrown out round it (four cached sprites a time of day), so ruins side by side run into one field; thin smoke off
 its broken tops for five minutes and embers after dark for fifteen, drawn in code.
 
-### Batch 55: the Mandate Array, the Crown Dish (installed, at every time of day, with its build stages)
+### Batch 55: the Mandate Array, the Crown Dish (installed, at every time of day, with its build stages; its dish turns, Dec 18 2026)
 
 A 3 × 3 megastructure that forges a rival colony's command authority (README, "The Mandate Array"). Four looks rendered
 with `renderer/b/mandate.js` (`v=a..d`) on the Great Uplink's pad and frame, by day and at night, for the owner to choose:
@@ -2187,17 +2187,28 @@ tall tapered spire on a finned foot, three tilted rings with lit inner bands, a 
 guyed lattice masts round a ribbed emitter dome with a lit coil crown). The owner picked **A** (Dec 17 2026); the other
 three stay in the scene as options (they cost nothing there). The override's light is a hard violet-white
 (`#e6d4ff` at night), the one colour the other megastructures don't use, with the team colour on bands and pods.
-`renderer/tools/render_mandate.sh a` renders it and its two build stages (`site=1|2`, from `t5kit.js`'s `site`: the
-footing and a crawler crane, then the tower rising in scaffolding) for both teams at every time of day;
-`renderer/tools/install_mandate.py` writes `mandate@T`, `mandate-site1@T`, `mandate-site2@T` (and `tod/<time>/`) and
-prints `MANDATE_FRAME` (the Uplink's scale, anchor 0.68: the tower needs the room) and `MANDATE_MARKS` (`emit`, the feed
-horn, where the beam leaves it). At night `megaNight` lights it (`MEGA_LAMPS.mandate`: the pad's LED edge, the mast's
-red beacon, the feed in the owner's colour, the two floods at the tower's foot). Flavor:
+**The dish turns** (the owner, Dec 18 2026: "like a turret"): look A comes in two layers on one frame, as the Lance:
+the tower without its head (`part=base`) and the head alone (`part=head&rot=K&n=16`: the turned mount with its team
+band, the dish tilted up 33 degrees with its team rim, feed struts, violet feed horn and red rim lights), turned each of
+16 ways (0 east, then clockwise seen from above; way 6, south-west, is the look the owner picked). The head has team
+colour, so both teams' heads are rendered. The mast and its light are gone (the dish sweeps through where they stood):
+red lights hang under the deck's corners instead. The base layer keeps a round shadow-only disc where the dish is, so
+its shadow is there whichever way it faces. `renderer/tools/render_mandate.sh a` renders the tower and the 16 heads
+for both teams at every time of day (`SITES=1` the two build stages too: `site=1|2`, from `t5kit.js`'s `site`: the
+footing and a crawler crane, then the tower rising in scaffolding, unchanged by the head, which is above the cut);
+`renderer/tools/install_mandate.py` writes `mandate@T`, `mandate-head-K@T` (and the stages if rendered; `tod/<time>/`)
+and prints `MANDATE_FRAME` (the Uplink's scale, anchor 0.68: the tower needs the room), `MANDATE_HEADS` (for each way,
+the feed horn, where the beam leaves it) and the deck's two front beacons. In the game `drawMandate` draws the tower,
+then the head nearest `mandateHeadAim` (render only: it slews at `MANDATE_SLEW.rate` toward the Command Base of the
+colony it locks onto or holds, idle back to south-west and a slow scan). At night `megaNight` lights the tower
+(`MEGA_LAMPS.mandate`: the pad's LED edge, the deck's red beacons, the two floods at the tower's foot) and the feed horn
+glows in the owner's colour where the head has it. Flavor:
 "Accord arbitration relay, ruled void. Still knows how to sign for a colony."
 
 | Key | What | How it's drawn |
 |---|---|---|
-| `mandate@0`, `mandate@1` (+ morning, evening, night) | A 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a turned mount and a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, turned south-west to the horizon; red lights round the rim and a mast light; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_MARKS.emit` to the target's Command Base |
+| `mandate@0`, `mandate@1` (+ morning, evening, night) | A 3 × 3 pad; a red-and-white lattice tower on a concrete footing; a deck at its top with a rail and red lights under its corners; a control hut with an amber window band and a team stripe; power cabinets and a red Fuel line on the west | `drawMandate` over its square |
+| `mandate-head-K@0`, `mandate-head-K@1`, K 0 to 15 (+ morning, evening, night) | The head alone on the same frame: the turned mount with a team band; a big white dish with a team-colour rim and four feed struts to a lit violet feed horn, tilted up to the horizon and turned way K (0 east, clockwise); red lights round the rim | `drawMandate` over the tower, the way nearest its aim; the lock's beam and rings (`drawMandateBeams`) in code, from `MANDATE_HEADS[K]` to the target's Command Base |
 | `mandate-site1@T`, `mandate-site2@T` (+ morning, evening, night) | Going up: the footing poured with formwork, pallets, a site hut and a yellow crawler crane; then the lattice tower cut off at 11 units inside scaffolding, the crane beside it | `drawSunderSite` (as the Ray's): stage 1 to 45%, stage 2 to 85%, then the finished art rising over it |
 
 ### Batch 54: burning oil's ruins (installed; the flame, smoke, soot, embers and firelight drawn in code)

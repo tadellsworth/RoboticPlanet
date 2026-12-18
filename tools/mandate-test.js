@@ -174,5 +174,30 @@ console.log('A person\'s colony: forced onto the holder\'s side, keeps its robot
   check(r.kept, 'and keeps its own robots');
   check(r.slipped, 'its armed robots at the Array slip the hold');
 }
+console.log('Played on past a win (Keep playing): it still locks, holds and is paid for; no second win');
+{
+  const c = device();
+  const r = JSON.parse(run(c, SETUP(2, 33) + `
+    const out = {};
+    MANDATE.at = 0; step(5);
+    S.endless = true; S.winner = -1; S.endHow = null; // (as keepPlaying leaves it)
+    simStep(SIM_STEP); out.status = A.status;
+    out.why = applyOrder(0, 'mandateAim', [A.id, 1]);
+    step(MANDATE.lock + 20, () => (A.mnHold ?? -1) >= 0);
+    out.held = hjHeld(1, 0);
+    const cr = spendable(0).crystal; step(120); out.paid = spendable(0).crystal < cr;
+    step(MANDATE.settle + 20);
+    out.noWin = S.winner < 0 && hjHeld(1, 0);
+    // a Generator lost: the panel says what's missing
+    mandateStop(A); destroyBuilding(G[1]); step(2);
+    out.short = mandateGensShort(A); out.status2 = A.status;
+    return JSON.stringify(out);
+  `));
+  check(!/won/i.test(r.status) && /ready/i.test(r.status), 'after a win its status is Ready, not "already won"', r.status);
+  check(r.why === '' && r.held, 'it locks on and holds after a win', r);
+  check(r.paid, 'and its upkeep is paid as ever');
+  check(r.noWin, 'the Mandate win does not fire again');
+  check(r.short === 'Needs 1 more Generator with Fuel within ' + 4 + ' tiles' && /Needs 1 more Generator/.test(r.status2), 'short of power it says how many Generators are missing', [r.short, r.status2]);
+}
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

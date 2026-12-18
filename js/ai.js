@@ -8020,12 +8020,22 @@ function aiGup(p, me, lander, canBuild) {
 }
 
 /*
- * The Mandate Array (MANDATE): from Warlord up, MANDATE.aiAt s into a game, a rival with a colony it could take (a
- * computer's or a person's, the most warbots first; MANDATE.ai: off until it is benched) and the goods in hand (aiMandateFunds) puts one up by its Command Base, its Generators beside it as the
- * Great Uplink's go; it never counts against its two megastructures. Built, with the upkeep for a lock and a few minutes'
- * hold in store, it locks onto that colony; it lets a hold go only by running dry.
+ * The Mandate Array (MANDATE): a Sovereign rival (aiMandateOn: MANDATE.ai, Sovereign only since the owner's call of Dec 18
+ * 2026), MANDATE.aiAt s into a game, with a colony it could take and the goods in hand (aiMandateFunds), puts one up by
+ * its Command Base on the side away from its rival, its Generators beside it as the Great Uplink's go, and MANDATE.aiGuns
+ * Pulse Turrets by it once it stands; it never counts against its two megastructures. Its target is its rival (rivalOf:
+ * Sovereign's land leader in a free-for-all, the opponent in a 1v1), else the colony with the most warbots it could take.
+ * Built, with MANDATE.aiGuard armed warbots by it and the upkeep for a lock and a few minutes' hold in store, it locks on;
+ * a foe's warbot jamming it calls its spare army home to the Array (aiMandateGuard). It lets a hold go only by running dry.
  */
+function aiMandateOn(p) {
+  const a = MANDATE.ai;
+  if (!a) return false;
+  return a === true ? diffAtLeast('warlord') : a === 'sovereign' ? aiSovereign(p) : diffAtLeast(a);
+}
 function aiMandateTarget(p) {
+  const r = rivalOf(p);
+  if (r >= 0 && !mandateWhyNot(null, r, p)) return r;
   let best = -1, bs = -Infinity;
   for (const Q of S.players) {
     if (mandateWhyNot(null, Q.id, p)) continue;
@@ -8044,25 +8054,55 @@ function aiMandateFunds(p) { const have = playerGoods(p), c = BDEFS.mandate.cost
  */
 const AI_MANDATE_KEEP = { chip: 8, crystal: 16 };
 function aiMandateRest(p) {
-  if (!MANDATE.ai) return false;
+  if (!aiMandateOn(p)) return false;
   const a = S.buildings.find((b) => !b.dead && b.owner === p && b.built && BDEFS[b.type].mandate);
   if (!a || megaDark(a) || ((a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && (mandateBlocked(a) || aiMandateTarget(p) < 0))) return false;
   const sp = spendable(p);
   return (sp.chip || 0) < AI_MANDATE_KEEP.chip || (sp.crystal || 0) < AI_MANDATE_KEEP.crystal;
 }
+/** A foe's warbot jams rival p's Mandate Array a while it locks or holds: its spare army, garrisons too, to a flag by it, every 30 s while none of its bands is on the way. */
+function aiMandateGuard(p, a) {
+  const P = S.players[p];
+  if (((a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0) || !mandateJammer(a)) return;
+  if (S.time - (P.mnGuardT ?? -999) < 30 || (P.mnGuardRally && rallyById(P.mnGuardRally) && rallyMembers(P.mnGuardRally).length)) return;
+  const c = bCentre(a), L = getE(P.lander) || a;
+  let spot = null, bd = Infinity;
+  for (let j = a.y - 2; j < a.y + 5; j++) for (let i = a.x - 2; i < a.x + 5; i++) {
+    if (!inMap(i, j) || !walkable(tIdx(i, j)) || S.bAt[tIdx(i, j)] || footDist(a, i + 0.5, j + 0.5) > MANDATE.jam - 0.6) continue;
+    const d = dist2(i, j, L.x, L.y);
+    if (d < bd) { bd = d; spot = { i, j }; }
+  }
+  if (!spot) spot = { i: Math.floor(c.x), j: Math.floor(c.y) };
+  const avail = aiSpare(p, { x: spot.i, y: spot.j }, 'storm').n;
+  if (avail < 2) return;
+  const { sent, rally } = sendToRally(p, spot.i, spot.j, Math.min(30, avail), 'all', false, true);
+  P.mnGuardT = S.time;
+  if (sent && rally) P.mnGuardRally = rally.id;
+}
 function aiMandate(p, me, lander, canBuild) {
-  if (!lander || S.mode === 'colony' || S.mission || !diffAtLeast('warlord') || !MANDATE.ai) return; // (off until benched: MANDATE.ai)
+  if (!lander || S.mode === 'colony' || S.mission || !aiMandateOn(p)) return; // (Sovereign's own: MANDATE.ai)
   const P = S.players[p], a = me.find((b) => BDEFS[b.type].mandate);
   if (a) {
     if (!a.built && !a.prio) { a.prio = 'high'; a.sitePrio = 1; }
-    const gens = me.filter((b) => b.type === 'generator' && footDist(a, b.x + 0.5, b.y + 0.5) <= MANDATE.reach + 0.5), have = playerGoods(p), c = BDEFS.generator.cost;
+    const have = playerGoods(p);
+    const gens = me.filter((b) => b.type === 'generator' && footDist(a, b.x + 0.5, b.y + 0.5) <= MANDATE.reach + 0.5), c = BDEFS.generator.cost;
     if (gens.length < MANDATE.gens && canBuild && have.cement >= c.cement && have.alloy >= c.alloy && S.time - (P.mnLook ?? -999) >= AI_MEGA.look / 4) {
       P.mnLook = S.time;
       const spot = aiMegaSpot(p, 'generator', [a], MANDATE.reach, lander, 0);
       const r = spot && placeSite(p, 'generator', spot[0], spot[1]);
       if (r && r.ok) { r.building.prio = 'high'; r.building.sitePrio = 1; }
+    } else if (a.built && gens.length >= MANDATE.gens && S.time - (P.mnGunLook ?? -999) >= AI_MEGA.look) {
+      // (its guns: MANDATE.aiGuns Pulse Turrets within a few tiles, toward its rival)
+      P.mnGunLook = S.time;
+      const t = BDEFS.turret.cost, guns = me.filter((b) => b.type === 'turret' && footDist(a, b.x + 0.5, b.y + 0.5) <= MANDATE.reach + 1);
+      if (guns.length < MANDATE.aiGuns && have.cement >= t.cement + 4 && have.alloy >= t.alloy + 4) {
+        const spot = aiMegaSpot(p, 'turret', [a], MANDATE.reach, lander, 1);
+        const r = spot && placeSite(p, 'turret', spot[0], spot[1]);
+        if (r && r.ok) r.building.prio = 'high';
+      }
     }
-    if (a.built && (a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && !mandateBlocked(a)) {
+    if (a.built) aiMandateGuard(p, a);
+    if (a.built && (a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && !mandateBlocked(a) && aiArmyNear(p, a, 14) >= MANDATE.aiGuard) {
       const t = aiMandateTarget(p), sp = spendable(p);
       // (a few minutes' upkeep in store first, the Foundry resting for it: aiMandateRest; a lock that runs dry only runs back)
       if (t >= 0 && (sp.crystal || 0) >= AI_MANDATE_KEEP.crystal && (sp.chip || 0) >= AI_MANDATE_KEEP.chip) mandateAim(a, t);

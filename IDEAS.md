@@ -13,7 +13,7 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **The Mandate Array**
-- Its rival use: benched on 10 games, never used, left off; an earlier start or a Sovereign-only use next (*The Mandate Array*).
+- Its rival use: on for Sovereign alone since Dec 18 2026 (25 minutes in, its rival, guarded); Warlord stays without it; the full set and the FFA still to bench (*The Mandate Array*).
 
 **Rival AI**
 - Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
@@ -127,7 +127,7 @@ One line each; the section named holds the detail.
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
-## The Mandate Array (built Dec 17 2026; the rival's own use benched and left off, Dec 18)
+## The Mandate Array (built Dec 17 2026; the rival's own use on for Sovereign alone, Dec 18)
 
 The owner's idea (Dec 16-17 2026): a giant array that, over a few minutes, overrides a rival colony's command channel and
 makes it your ally that you command. His calls: the colony stays yours **while the Array stands and is paid for**, and

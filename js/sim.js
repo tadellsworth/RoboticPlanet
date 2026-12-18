@@ -31856,6 +31856,12 @@ function gupFoeLive(p) { return gupLive().find((b) => b.owner >= 0 && foes(b.own
 
 /** Can Mandate Arrays lock on yet (MANDATE.at s into a game; at once in a mission that teaches it)? */
 function mandateOpen() { return !!S && (!!S.mission || S.time >= MANDATE.at); }
+/** What Mandate Array b's power lacks, for its panel and status: 'Needs 1 more Generator with Fuel within 4 tiles' ('' if none). */
+function mandateGensShort(b) {
+  const n = MANDATE.gens - megaGens(b, MANDATE.reach).length;
+  if (murmurCutOn(b)) return 'The Murmur have cut its power';
+  return n > 0 ? `Needs ${n} more Generator${n > 1 ? 's' : ''} with Fuel within ${MANDATE.reach} tiles` : '';
+}
 /** Has Mandate Array b its power (MANDATE.gens Generators with Fuel within MANDATE.reach; not while the Murmur cut it)? */
 function mandatePowered(b) { return !murmurCutOn(b) && megaGens(b, MANDATE.reach).length >= MANDATE.gens; }
 /** Does colony t count as a person's for the Mandate Array (keeps its robots, slips a hold, settleP)? A person's, or a computer standing in for one (P.mnPerson: the Warlord bench's turtler). */
@@ -31884,9 +31890,9 @@ function mandateBlocked(b) {
   if (megaPacked(b)) return MEGA_PACKED;
   if (hjHeld(b.owner)) return 'Your own command channel is overridden: no lock while you are held.';
   if ((b.mnHold ?? -1) >= 0) return `It holds ${playerName(b.mnHold, true)}: one colony at a time.`;
-  if (S.endless || S.winner >= 0) return 'This game is already won.';
+  // (played on past a victory, Keep playing: it locks and holds as ever, only the Mandate win is spent: mandateTick)
   if (!mandateOpen()) return `The Mandate Array opens ${MANDATE.at / 60} minutes into a game: in ${fmtSecs(MANDATE.at - S.time)}.`;
-  if (!mandatePowered(b)) return `No power: it needs ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles.`;
+  if (!mandatePowered(b)) return `No power: ${mandateGensShort(b) || `it needs ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`}.`;
   return '';
 }
 
@@ -32086,12 +32092,12 @@ function updateMandate(b, dt) {
   }
   if ((b.mnTo ?? -1) < 0) {
     b.working = false;
-    b.status = S.endless ? 'Silent: this game is already won' : !mandateOpen() ? `Opens in ${fmtSecs(MANDATE.at - S.time)}`
-      : mandatePowered(b) ? 'Ready: pick a colony to take on its panel' : `No power: ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`;
+    b.status = !mandateOpen() ? `Opens in ${fmtSecs(MANDATE.at - S.time)}`
+      : mandatePowered(b) ? 'Ready: pick a colony to take on its panel' : `No power: ${mandateGensShort(b)}`;
     return;
   }
   const t = b.mnTo, gone = mandateWhyNot(b, t), c = bCentre(b);
-  if (gone || hjHeld(b.owner) || S.endless || S.winner >= 0) { mandateStop(b, true); postMsg(b.owner, `Your Mandate Array's lock is lost: ${gone || 'your own channel is overridden.'}`, c.x, c.y, 'warn'); return; }
+  if (gone || hjHeld(b.owner)) { mandateStop(b, true); postMsg(b.owner, `Your Mandate Array's lock is lost: ${gone || 'your own channel is overridden.'}`, c.x, c.y, 'warn'); return; }
   const jam = mandateJammer(b), pow = !b.cut && !b.paused && mandatePowered(b), paid = pow && !jam && mandatePay(b, dt);
   if (jam && !b.mnJam) {
     postMsg(b.owner, `${playerName(jam - 1)}'s warbots are jamming your Mandate Array: drive them off! Its lock is running back.`, c.x, c.y, 'bad');
