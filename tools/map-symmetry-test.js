@@ -19,6 +19,7 @@ const check = new Function('assert', 'sfx', source + `
   function symmetry(shape, players, teams, width, height) {
     const half = (x, y) => [width - 1 - x, height - 1 - y];
     if (shape.caves) return [(x, y) => [width - 1 - x, y]]; // (Hollowgate: mirrored west to east; an inside colony and an outside one differ by design)
+    if (shape.fort) return players === 4 ? [] : [half]; // (The Redoubt: the edge sites' symmetry; the hill is player 0's alone)
     if (shape.haul4) return [(x, y) => [width - 1 - x, y], half, (x, y) => [x, height - 1 - y]];
     if (players === 2 || shape.twin || (shape.isles4 && teams)) return [half];
     if (shape.cross || shape.quad4 || ((shape.city || shape.walker || shape.dam || shape.std4) && players === 4)) return [(x, y) => [width - 1 - y, x], half, (x, y) => [y, height - 1 - x]];
@@ -68,11 +69,21 @@ const check = new Function('assert', 'sfx', source + `
       '1 vs 2: starter Ore/Crystal ' + (apart ? 'the same' : 'at least as for the lone one') + ' (' + fields.map((f) => f.join('/')).join(', ') + ')');
   }
 
+  // The Redoubt: the hill and its terrace (player 0's own fields, its oil seep) have no twin. Its radius, from the first edge
+  // site's distance to the middle as generateMap has it, with a margin.
+  function hillZone(game, shape) {
+    if (!shape.fort) return () => false;
+    const L = game.byId.get(game.players[1].lander), cx = (game.W - 1) / 2, cy = (game.H - 1) / 2;
+    const r = Math.min(17, Math.max(10, Math.hypot(L.x - cx, L.y - cy) * 0.31)) * 1.1 + 4;
+    return (x, y) => Math.hypot(x - cx, y - cy) <= r;
+  }
+
   function compareMap(game, shape, transforms, teams) {
     const { W: width, H: height } = game;
     const index = (x, y) => y * width + x;
     // Three-player quarter maps have an unoccupied, intentionally richer northwest corner.
-    const spare = (x, y) => game.spare && x < width / 2 && y < height / 2;
+    const hill = hillZone(game, shape);
+    const spare = (x, y) => (game.spare && x < width / 2 && y < height / 2) || hill(x, y);
     for (const turn of transforms) {
       for (let t = 0; t < width * height; t++) {
         const [x, y] = coordinates(t, width);
@@ -86,7 +97,10 @@ const check = new Function('assert', 'sfx', source + `
         }
       }
     }
-    const starts = startsOf(game), seats = game.spare ? [...starts, [game.spare.x, game.spare.y]] : starts;
+    // (The Redoubt: the edge sites only, the hill being its own; with two colonies the far edge site is free.)
+    const all = startsOf(game), starts = shape.fort ? all.slice(1) : all;
+    const seats = game.spare ? [...starts, [game.spare.x, game.spare.y]] : shape.fort && all.length === 2 ? [...starts, [width - 1 - starts[0][0], height - 1 - starts[0][1]]] : starts;
+    if (shape.fort) assert.ok(hill(...all[0]) && game.elev[index(...all[0])] > Math.max(...starts.map(([x, y]) => game.elev[index(x, y)])), 'The Redoubt: player 0 on the hill, above the edge sites');
     assert.equal(new Set(seats.map(([x, y]) => index(x, y))).size, seats.length, 'distinct start spots');
     for (const [x, y] of seats) {
       assert.equal(game.terrain[index(x, y)], T_GROUND, 'start on ground');
@@ -155,7 +169,7 @@ const check = new Function('assert', 'sfx', source + `
       if (!playersFit(shape, players)) continue; // (Hollowgate: two or four colonies, never three)
       for (let size = 0; size < SIZE_PRESETS.length; size++) {
         if (mapSizeForPlayers(size, players) !== size) continue;
-        for (const teams of players === 4 ? [false, true] : [false]) {
+        for (const teams of players === 4 && !preset.noTeams ? [false, true] : [false]) {
           for (const seed of [11, 21, 37]) {
             const mixed = size >= IMMENSE_SIZE && seed === 37 && !preset.hollow && !preset.asteroids && !preset.orbital && !preset.graveyard && !preset.vfleet && !preset.caves; // (The Ring is always on Argos: no second biome; nor Hollowgate, whose caves are the second region)
             const opts = { seed, shape, players, size, teams, mode: 'versus', victory: 'uplinks',

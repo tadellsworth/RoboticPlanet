@@ -660,7 +660,7 @@ function menuPlayers() {
   return m.shapeRnd ? want : snapPlayers(m.shape || 0, clamp(want, minPlayers(m.shape || 0), maxPlayers(m.shape || 0)));
 }
 /** A team game: four colonies, two against two (the Teams choice, with four players)? */
-function menuTeams() { return UI.menu.mode === 'versus' && !!UI.menu.teams && menuPlayers() === 4; }
+function menuTeams() { return UI.menu.mode === 'versus' && !!UI.menu.teams && menuPlayers() === 4 && !(!UI.menu.shapeRnd && (SHAPE_PRESETS[UI.menu.shape] || {}).noTeams); } // (The Redoubt: free-for-all only)
 /** Long haul 1 vs 2 (Versus, three players on a map type with v12: see vs12Map)? */
 function menuVs12() { return UI.menu.mode === 'versus' && !UI.menu.shapeRnd && menuPlayers() === 3 && !!SHAPE_PRESETS[UI.menu.shape || 0].v12; }
 /** Is this a free-for-all (Versus, three or four players)? */
@@ -1148,7 +1148,7 @@ function syncMenu() {
   }
   // Teams (four colonies, two against two, Capture only): the Victory choice gives way to it.
   const teams = menuTeams();
-  $('m-teams-field').hidden = colony || menuPlayers() !== 4;
+  $('m-teams-field').hidden = colony || menuPlayers() !== 4 || (!UI.menu.shapeRnd && !!(SHAPE_PRESETS[UI.menu.shape] || {}).noTeams);
   for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win.' : 'Every colony for itself: the last one standing wins.'; }
   $('m-victory-field').hidden = colony || teams;
   $('m-victory-note').hidden = colony || teams;
@@ -1971,6 +1971,19 @@ function drawShapeThumb(cv, P) {
       ctx.fillStyle = THUMB.hi; roundRect(ctx, bx, by, bw, bh, U * 0.05); ctx.fill();
       ctx.fillStyle = THUMB.ramp; ctx.fillRect(bx - U * 0.03, by + bh * 0.4, U * 0.06, bh * 0.2); ctx.fillRect(bx + bw - U * 0.03, by + bh * 0.4, U * 0.06, bh * 0.2);
     }
+  }
+  if (P.fort) {
+    // The Redoubt: the hill in the middle (its terrace and a broken ring of crags round it), four ramps up, your base on
+    // top and the rivals' at the two ends.
+    const cx = X(0.5), cy = Y(0.5), R = U * 0.2;
+    ctx.strokeStyle = THUMB.rock; ctx.lineWidth = Math.max(1.5, U * 0.04); ctx.setLineDash([U * 0.07, U * 0.05]);
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.45, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.18, 0, 7); ctx.fillStyle = THUMB.ground; ctx.fill();
+    ctx.save(); ctx.translate(U * 0.02, U * 0.03); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = THUMB.hi; ctx.fill(); ctx.strokeStyle = THUMB.rockHi; ctx.lineWidth = Math.max(1, U * 0.015); ctx.stroke();
+    for (const a of [0.7, 2.44, 3.84, 5.58]) { ctx.fillStyle = THUMB.ramp; ctx.fillRect(cx + Math.cos(a) * R - U * 0.025, cy + Math.sin(a) * R - U * 0.025, U * 0.05, U * 0.05); }
+    for (const [a, k] of [[0.35, 1], [2.8, 2], [3.5, 1], [5.95, 2]]) { ctx.fillStyle = THUMB.res[k]; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 1.75, cy + Math.sin(a) * R * 1.75, Math.max(1, U * 0.03), 0, 7); ctx.fill(); }
+    marks = [[0.5, 0.5], [0.5, 0.88], [0.5, 0.12]]; crags = 0;
   }
   if (P.ring) { blob(0.5, 0.5, 0.3, 0.2, THUMB.rock, THUMB.rockHi); blob(0.47, 0.47, 0.14, 0.08, THUMB.rockHi); crags = 0; }
   if (P.cross) {

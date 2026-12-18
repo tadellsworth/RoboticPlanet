@@ -18052,15 +18052,19 @@ function tideNode(b, radius) {
  * ways on Long Haul 2v2; on Long haul 1 vs 2, turned half round about each rival's landing site, kept on the map). Copies can fall off the map (a turn on a map that isn't square): callers check.
  */
 function fairShare() {
-  const W = S.W, H = S.H, np = nColonies(), alone = S.mode === 'colony';
+  const W = S.W, H = S.H, alone = S.mode === 'colony', fort = !alone && fortMap(S.settings), np = fort ? layoutSeats(S.settings) : nColonies();
   const ccx = (W - 1) / 2, ccy = (H - 1) / 2, SEC = (2 * Math.PI) / 3;
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const quad = !alone && quadMap(S.settings); // (four quarters: each spot is turned onto the other three)
   const h4 = !alone && haul4Map(S.settings); // (Long Haul 2v2: each spot mirrored onto the other three)
   const L0 = getE(S.players[0].lander), v12 = !alone && vs12Map(S.settings) && L0 ? [1, 2].map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
   const mine = (i, j) => alone || (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0);
+  // (The Redoubt: the shares are the edge sites' (layoutSeats), the first one's, player 1's, the one to copy; a spot within
+  // FORT_SHARE tiles of its Command Base has one more copy, at the same offset from the hill's, player 0's.)
+  const L1 = fort ? getE(S.players[1] && S.players[1].lander) : null;
   const copies = (x, y) => {
     const spots = [[x, y]];
+    if (L1 && L0 && dist2(x, y, L1.x, L1.y) <= FORT_SHARE * FORT_SHARE) spots.push([L0.x + x - L1.x, L0.y + y - L1.y]);
     if (v12) for (const L of v12) spots.push([clamp(L.x + L0.x - x, 0, W - 1), clamp(L.y + L0.y - y, 0, H - 1)]); // (Long haul 1 vs 2: turned half round about each rival's base)
     else if (h4) spots.push([W - 1 - x, y], [W - 1 - x, H - 1 - y], [x, H - 1 - y]);
     else if (quad) for (let r = 1, a = x, b = y; r < 4; r++) { [a, b] = [W - 1 - b, a]; spots.push([a, b]); }
@@ -18072,6 +18076,15 @@ function fairShare() {
     return spots;
   };
   return { mine, copies };
+}
+
+/**
+ * The Command Base the fair share's spots near home are sought round (meteorPlan, drizzlePlan): player 0's, but on The
+ * Redoubt in a Versus game player 1's, the first edge site's (fairShare copies them onto the hill: FORT_SHARE).
+ */
+function fairHome() {
+  const k = S.mode !== 'colony' && fortMap(S.settings) && S.players[1] && !S.players[1].absent ? 1 : 0;
+  return getE(S.players[k].lander);
 }
 
 function ringfallHits(alone) {
@@ -18087,7 +18100,7 @@ function meteorPlan(rng, t0, dur) {
   if (S.caves) return cavesRingfall(rng, t0, dur);
   if (ringShape()) return spaceRingfall(rng, t0, dur);
   const W = S.W, H = S.H, alone = S.mode === 'colony', { mine, copies } = fairShare();
-  const L = getE(S.players[0].lander), hits = [], n = ringfallHits(alone);
+  const L = fairHome(), hits = [], n = ringfallHits(alone);
   for (let k = 0; k < n; k++) {
     let x = -1, y = -1;
     for (let tries = 0; tries < 40 && x < 0; tries++) {
@@ -18303,7 +18316,7 @@ function drizzlePlan(rng) {
   const two = r !== R_URANIUM && DRIZZLE_TILES > 1, dir = rng() < 0.5 ? -1 : 1;
   const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   const { mine, copies } = fairShare();
-  const L = getE(S.players[0].lander);
+  const L = fairHome();
   const ok = (list) => list.every(([i, j]) => inMap(i, j) && drizzleOk(tIdx(i, j)));
   // (The Ring and Orbital platforms: most of the ring round the base is void, so it looks three times as long, further out)
   const most = DRIZZLE_TRIES * (ringShape() ? 3 : 1);
@@ -19358,6 +19371,33 @@ function placePosts(seed) {
     for (const c of cands) { const u = c.d[c.d.length - 1] - c.d[0] - c.home * 2 - c.h * 0.1; if (u < bs) { bs = u; best = c; } }
     if (best) S.posts.push({ id: 1, x: best.i, y: best.j });
   };
+  // The Redoubt (fortMap: the hill in the middle, player 0's, the others round the edges): no spot is as near every
+  // colony but the hill itself, so a post for each edge site (the free one too, with two colonies), the same spot on
+  // each side (uplinkOrbit), as near the hill's Command Base as that edge site's: between the two, neither one's.
+  if (fortMap(S.settings) && Ls.length > 1 && S.mode !== 'colony') {
+    const H0 = Ls[0], edge = (uplinkOrbit(tIdx(Ls[1].x, Ls[1].y)) || [tIdx(Ls[1].x, Ls[1].y)]).map((t) => [t % S.W, (t / S.W) | 0]);
+    for (const walk of walkOnly ? [true, false] : [false]) {
+      walkOnly = walk;
+      for (const lv of [...levels, TRADE_POST.near]) {
+        gather(lv);
+        let best = null, bs = -Infinity;
+        for (const c of cands) {
+          const O = uplinkOrbit(tIdx(c.i, c.j));
+          if (!O || new Set(O).size !== O.length) continue;
+          const cs = O.map((u) => at.get(u));
+          if (cs.some((x) => !x)) continue;
+          let ok = true;
+          for (let a = 0; a < cs.length && ok; a++) for (let b = a + 1; b < cs.length && ok; b++) if (dist(cs[a].i, cs[a].j, cs[b].i, cs[b].j) < apart) ok = false;
+          if (!ok) continue;
+          const de = Math.min(...edge.map(([x, y]) => dist(x, y, c.i, c.j))), dh = dist(H0.x, H0.y, c.i, c.j);
+          const sc = -Math.abs(de - dh) * 2 - de * 0.1 + c.h * 0.5;
+          if (sc > bs) { bs = sc; best = cs; }
+        }
+        if (best) { for (const c of best) S.posts.push({ id: S.posts.length + 1, x: c.i, y: c.j }); return; }
+      }
+    }
+    return;
+  }
   // Long haul 1 vs 2 (vs12Map: you alone at one end, the pair side by side at the other): the post where you walk as far
   // to it as the nearer of the pair (vs12Lean, within `lim` steps: the tightest the map has, at the usual rules first),
   // by the middle of the planet's width, not far out.
@@ -19445,7 +19485,7 @@ function vs12Lean(D, t) { return Math.abs(D[0][t] - Math.min(D[1][t], D[2][t]));
 
 /** The map's own symmetry: tile t and its twins (the same spot on every other side), or null off the map. */
 function uplinkOrbit(t) {
-  const W = S.W, H = S.H, N = W * H, np = nColonies(), SH = SHAPE_PRESETS[S.settings.shape || 0];
+  const W = S.W, H = S.H, N = W * H, np = fortMap(S.settings) ? layoutSeats(S.settings) : nColonies(), SH = SHAPE_PRESETS[S.settings.shape || 0]; // (The Redoubt: the edge sites' symmetry)
   if (haul4Map(S.settings)) { const i = t % W, j = (t / W) | 0; return [t, j * W + (W - 1 - i), N - 1 - t, (H - 1 - j) * W + i]; } // (Long Haul 2v2: mirrored both ways)
   if (np === 2 || SH.twin) return [t, N - 1 - t]; // (Twin Valleys: only the half turn)
   if (quadShape(SH, np)) { const r4 = (u) => { const i = u % W, j = (u / W) | 0; return i * W + (W - 1 - j); }; return [t, r4(t), r4(r4(t)), r4(r4(r4(t)))]; }
@@ -19464,7 +19504,8 @@ function uplinkOrbit(t) {
  * Command Bases. Two colonies: one in the middle if there's ground there, and a pair out on the flanks (two
  * pairs if the middle is a rift or the sea); three: one between each pair of colonies; four (Crossroads and the
  * other four-quarter maps): the middle and one between each pair of neighbouring quarters (Twin Valleys, whose
- * middle is a mountain: two pairs). Where every colony stands on one walkable area they stand on it too (`anyGround`:
+ * middle is a mountain: two pairs; The Redoubt, whose middle is the hill: two sets by the edge sites' symmetry,
+ * pairs with two or three colonies, threes with four). Where every colony stands on one walkable area they stand on it too (`anyGround`:
  * the second try, when it has no room for any); where the orbits don't all fit at the usual distance from the bases
  * (small home islands), a second try lets them stand nearer (`close`: UPLINK_CLOSE).
  */
@@ -19571,7 +19612,7 @@ function placeUplinks(seed, anyGround, close) {
   //    every colony as the others. Not there (a rift, the sea): two pairs out on the flanks instead.
   // (Here a field of stone or ore doesn't rule a spot out: the Uplink's own tile is cleared, with its twins.)
   let mid = null;
-  if (n === 2 || quad) {
+  if ((n === 2 || quad) && !SH.fort) { // (not on The Redoubt: its middle is the hill, player 0's)
     let bs = -Infinity;
     for (let j = Math.floor(cy - 5); j <= Math.ceil(cy + 5); j++) for (let i = Math.floor(cx - 5); i <= Math.ceil(cx + 5); i++) {
       if (!inMap(i, j)) continue;
@@ -19594,7 +19635,7 @@ function placeUplinks(seed, anyGround, close) {
   }
   // 2) The rest, an orbit at a time: the fairest band the map has (between the two nearest colonies), and in it
   //    as far out from the middle and each other as can be, not too far from home.
-  const want = n === 2 ? (mid !== null ? 1 : 2) : SH.twin ? 2 : 1; // (Twin Valleys' twins are pairs: two of them)
+  const want = n === 2 ? (mid !== null ? 1 : 2) : SH.twin || SH.fort ? 2 : 1; // (Twin Valleys' twins are pairs: two of them; The Redoubt's, with no middle one, two sets)
   let got = 0;
   for (let k = 0; k < want; k++) {
     let best = null;
