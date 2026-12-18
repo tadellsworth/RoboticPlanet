@@ -130,6 +130,7 @@ function initUI() {
   helpPagerInit();
   initLore();
   initAbout();
+  initWelcome();
   initFeedback(); // (Send feedback: main menu and pause menu, js/feedback.js)
   initQol(); // (camera spots, recent alerts, goods a minute, save slots: js/qol.js)
   initPolish(); // (health bars switch, Idle button, Surrender, Rematch: js/polish.js)
@@ -977,7 +978,7 @@ function initMenu() {
   window.addEventListener('keydown', menuArrowKey);
   $('m-back').onclick = () => { sfx('click'); if (UI.mpSetup) mpSetupDone(); else showMenuView('home', true); };
   Object.defineProperty($('m-more'), 'open', { configurable: true, get: () => UI.menuView === 'setup', set: (v) => showMenuView(v ? 'setup' : 'home') });
-  $('m-new').onclick = () => { audioUnlock(); if (UI.mpSetup) mpSetupDone(); else startNewGame(); };
+  $('m-new').onclick = () => { audioUnlock(); if (UI.mpSetup) mpSetupDone(); else if (welcomeWanted()) openWelcome(); else startNewGame(); };
   // Map type and Biome open their pickers.
   $('m-shape').onclick = () => { if (UI.menu.mode === 'horde') { UI.menuHover['m-sec-planet'] = $('m-shape'); syncInfo(); sfx('error'); return; } sfx('click'); openPicker('shape'); }; // (Horde: Long haul only)
   $('m-biome').onclick = () => { sfx('click'); openPicker('biome'); };
@@ -989,6 +990,7 @@ function initMenu() {
   // Esc: close the picker, then go back from Customise to Home.
   window.addEventListener('keydown', (e) => {
     if (UI.inGame || e.key !== 'Escape' || $('screen-menu').hidden) return;
+    if (!$('screen-welcome').hidden) { e.preventDefault(); welcomeChoose(false); return; } // (Esc is Skip)
     if (UI.menuSettings) { e.preventDefault(); closeMenuSettings(); return; }
     if (!$('screen-feedback').hidden) { e.preventDefault(); closeFeedback(); return; }
     if (!$('screen-account').hidden) { e.preventDefault(); closeAccount(); return; } // (your account, js/account.js)
@@ -4720,6 +4722,56 @@ function closeAbout() {
   const f = UI.aboutFrom;
   UI.aboutFrom = null;
   if (f && f.offsetParent) f.focus();
+}
+
+/* ------------------------------------------------------------------ first Play: the tutorial, or a game */
+
+const WELCOME_KEY = 'terrafall.welcomed'; // '1' once a player has answered the question (either way)
+
+/**
+ * Should Play ask first? Only for a new player: never asked before, no mission finished, no game counted in the
+ * lifetime stats or the goal records, and no saved game on the device. A returning player's Play starts a game at once.
+ * (Under automation it never asks, so the tests' Play still starts a game, unless window.BOTFALL_WELCOME is set.)
+ */
+function welcomeWanted() {
+  if (typeof navigator !== 'undefined' && navigator.webdriver && !window.BOTFALL_WELCOME) return false;
+  try {
+    if (localStorage.getItem(WELCOME_KEY) === '1') return false;
+    if (Object.values(loadCampaign().done || {}).some((d) => Array.isArray(d) && d.some(Boolean))) return false;
+    const T = statsSum(statsRead());
+    if (T.played > 0 || T.ms > 0) return false;
+    if (metaGames().length) return false;
+    if (localStorage.getItem(SAVE_KEY)) return false;
+    for (let n = 1; n <= SLOTS; n++) if (slotHas(n)) return false;
+    return true;
+  } catch (e) { return false; } // (storage blocked: don't ask, Play plays)
+}
+
+function openWelcome() {
+  sfx('click');
+  $('screen-welcome').hidden = false;
+  // (after initDialogs' watcher has moved the focus to the dialog itself: then onto the first choice)
+  setTimeout(() => { if (!$('screen-welcome').hidden) $('wl-tutorial').focus(); }, 0);
+}
+
+/** The player's answer: true, the tutorial (mission 1, as Campaigns → Missions → mission 1 → Start); false, a game as Play. */
+function welcomeChoose(tutorial) {
+  if ($('screen-welcome').hidden) return;
+  try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* storage blocked: asked again next time */ }
+  $('screen-welcome').hidden = true;
+  sfx('click');
+  if (tutorial) startMission(0, UI.msDiff ?? MISSION_DIFF_DEFAULT); else startNewGame();
+}
+
+function initWelcome() {
+  $('wl-tutorial').onclick = () => { audioUnlock(); welcomeChoose(true); };
+  $('wl-skip').onclick = () => { audioUnlock(); welcomeChoose(false); };
+  // (the arrow keys move between the two choices, as in the menu)
+  $('screen-welcome').addEventListener('keydown', (e) => {
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    ($('wl-tutorial') === document.activeElement ? $('wl-skip') : $('wl-tutorial')).focus();
+  });
 }
 
 function initAbout() {

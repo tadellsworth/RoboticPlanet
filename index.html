@@ -1055,6 +1055,7 @@
 
       <section id="hs-start">
         <h3>Getting started</h3>
+        <p><b>Your first Play.</b> The first time you press <b>Play</b> (before any game or mission), the game asks whether you'd like the tutorial first. <b>Play the tutorial</b> starts mission 1, <i>Touchdown</i>, whose goals teach the basics one at a time; <b>Skip, start a game</b> (or <kbd>Esc</kbd>) starts a game as Play always does. It asks only once, whichever you choose. The tutorial is always there: <b>Campaigns</b>, then <b>Missions</b>, played in order.</p>
         <p>Every game opens with a <b>briefing card</b>: who has landed where, the map, your rivals and the rules in play, under a line from your colony's own log (where you came down: see The story). The game waits, paused, while you read. The card closes by itself after a few seconds, or tap anywhere (or press any key) to start. In multiplayer it doesn't pause.</p>
         <p><b>Voice lines.</b> Switched off for now, at the start and at the end of a game (the setting is kept for when they come back). When on: as a game ends, your Command core says its last line in a deep machine voice, in the Accord machine tongue, the machines' own language (no human one). A subtitle at the top of the screen names who speaks, shows its words lighting up as they're said and gives the English under them. The line depends on how it ended: a win or a loss, a mission or a Contingency battle. Tap the subtitle to skip it. Switch them off in <b>Settings</b> → <b>Voice lines</b>; they play on the <b>Effects</b> volume (at 0 you get the subtitle alone).</p>
         <p>You land with a <b>Command Base</b> ringed by road, ten <b>Workers</b>, five <b>Haulers</b>, one <b>Tanker</b> and one <b>Agribot</b> (plus four <b>Warbots</b> in Versus), and 24 Cement, 16 Fiber, 8 Stone, 8 Alloy, 4 Chips, 4 Crystal and 10 Fuel. The <b>Goal</b> chip under the top bar walks you through your first steps. In short:</p>
@@ -2949,6 +2950,20 @@
         <p>Terrafall is free. If you enjoy it, you can leave a tip.</p>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- First Play (js/ui.js, welcomeWanted): a new player's Play asks once whether to start with the tutorial (mission 1) or go
+     straight into a game. Either choice (or Esc, which is Skip) is remembered on the device and it never asks again. -->
+<div id="screen-welcome" class="screen" role="dialog" aria-modal="true" aria-labelledby="wl-title" aria-describedby="wl-line" tabindex="-1" hidden>
+  <div class="card welcome-card">
+    <h2 id="wl-title">Welcome to Terrafall</h2>
+    <p id="wl-line">New here? The tutorial is a short first mission that teaches the basics, one step at a time.</p>
+    <div class="wl-btns">
+      <button type="button" id="wl-tutorial" class="btn primary big">Play the tutorial</button>
+      <button type="button" id="wl-skip" class="btn big">Skip, start a game</button>
+    </div>
+    <p class="hint">Asked only this once. All the missions are under <b>Campaigns</b>, then <b>Missions</b>.</p>
   </div>
 </div>
 
