@@ -5134,6 +5134,12 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   every building's and robot's panel (and the Trade Post's and Uplink's), below every button; the Command Base's is its
   Arrival clock (`ARRIVAL_CLOCK`), shown under its name. **Loading lines** (`SPLASH_LINES`, picked at first paint by an
   inline script in `index.html`, which keeps its own copy): one under the splash bar, which now stays about 2 s.
+  **When loading fails**: a second small inline script in `index.html`, just after the splash, watches the load. If one
+  of the page's own scripts fails to load, an uncaught error happens before the menu is up, or the menu isn't up within
+  25 s, the splash turns into "Terrafall couldn't finish loading. Reload the page to try again." with a **Reload** button
+  and the error in small print (to quote in a report). `hideSplash` (`js/main.js`) sets `window.TERRAFALL_UP`, which
+  stands it down; art and other files that fail don't count, and if a slow load gets there after the 25 s the splash
+  fades out as usual.
   **The Lore guide** (`#screen-lore`, `openLore`/`closeLore`/`initLore` in `js/ui.js`): the small **Lore** button in the
   main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in eleven pages (Terrafall, The Arrival clock,
   Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The Murmur, Accord standards, Your colony),
@@ -7532,9 +7538,14 @@ the upload (Cloudflare not yet seeing a Worker it has just been sent: "This Work
 5. **Actions → Deploy multiplayer relay → Run workflow.** When it's done, its summary shows the relay's address,
    `https://terrafall-relay.<your-subdomain>.workers.dev` (opening it says *Terrafall relay: ok*).
 6. Put that address in `RELAY_DEFAULT` at the top of `js/net.js` (as `wss://...`) and push: the published game then uses it. (To try
-   it before that, open the game with `?relay=<address>` on the end of its web address: that device remembers it.)
+   it before that, serve the game on your computer and open it with `?relay=<address>` on the end of its web address.)
 
 The relay runs locally too: `cd relay && npx wrangler dev`, then open the game with `?relay=ws://127.0.0.1:8787`.
+**`?relay=` counts only on this computer** (a page served from `localhost`, `127.0.0.1` or opened as a file; `relayUrl`
+and `relayLocalPage` in `js/net.js`): multiplayer, sign-in, cloud saves and feedback all go to that relay for that page
+load, and the address is never saved (a `terrafall.relay` set by hand in localStorage stands in on such a page too). On
+any other host the game always uses `RELAY_DEFAULT` and clears a saved `terrafall.relay` (older versions saved one from a
+link, so a crafted terrafall.app link could have sent a player's sign-in to another server).
 
 **Relay update for polish round 3 (redeploy needed).** The relay now says what it can do in `hello` (`caps:
 ['chat', 'prefs']`), keeps each seat's `ready` and `color` (the lobby message `prefs`; both are in the lobby's seats),

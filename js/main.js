@@ -181,9 +181,12 @@ function boot() {
 /**
  * The loading screen (#splash in index.html): shown from the first paint, it fades out once the game is up, after
  * two seconds or so, long enough to read its line from the archives (at once under test automation). With reduced
- * motion, the animated icons hold still.
+ * motion, the animated icons hold still. If the game never gets this far (a script that didn't load, an error while
+ * starting, or nothing after 25 s), the small watch just after #splash in index.html turns it into a message with a
+ * Reload button instead; if the game comes up after all, the splash fades out as usual.
  */
 function hideSplash() {
+  window.TERRAFALL_UP = true; // (the load watch in index.html stands down: the game is up)
   const el = document.getElementById('splash');
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) for (const svg of document.querySelectorAll('svg.m-icon, svg.splash-icon')) if (svg.pauseAnimations) svg.pauseAnimations();
   if (!el) return;

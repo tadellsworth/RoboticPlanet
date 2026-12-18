@@ -7,8 +7,22 @@
  * The screens (ui.js, the Multiplayer section) hang their hooks on NET.on*.
  */
 
-/** The relay's address (deployed by .github/workflows/relay.yml; see README, Multiplayer); ?relay=<address> overrides it. */
+/**
+ * The relay's address (deployed by .github/workflows/relay.yml; see README, Multiplayer). Sign-in, cloud saves and
+ * feedback go to it as well, so on the real site nothing overrides it: ?relay=<address> in the page link (or a
+ * `terrafall.relay` set by hand in localStorage) counts only where the page is served from this computer (localhost,
+ * 127.0.0.1 or a file), for testing with a local relay. A link's address is never saved (a crafted link could
+ * otherwise send a player's sign-in to someone else's server), and an old saved one is cleared on any other host.
+ */
 const RELAY_DEFAULT = 'wss://terrafall-relay.tadellsworth.workers.dev';
+
+/** Is the page served from this computer (where a test relay may stand in for the real one)? */
+function relayLocalPage() {
+  try {
+    if (location.protocol === 'file:') return true;
+    return /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+  } catch (e) { return false; }
+}
 
 const NET = {
   url: '', ws: null, state: 'off', // off | connecting | lobby | game
@@ -29,8 +43,12 @@ const NET_CODES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // (no I, L, O, 0 or 1: eas
 /** The relay's address (wss://...), or '' if multiplayer isn't set up. */
 function relayUrl() {
   let u = '';
-  try { u = new URLSearchParams(location.search).get('relay') || localStorage.getItem('terrafall.relay') || ''; } catch (e) { /* storage blocked */ }
-  try { if (new URLSearchParams(location.search).get('relay')) localStorage.setItem('terrafall.relay', u); } catch (e) { /* storage blocked */ }
+  if (relayLocalPage()) {
+    try { u = new URLSearchParams(location.search).get('relay') || ''; } catch (e) { /* no address bar */ }
+    try { u = u || localStorage.getItem('terrafall.relay') || ''; } catch (e) { /* storage blocked */ }
+  } else {
+    try { localStorage.removeItem('terrafall.relay'); } catch (e) { /* storage blocked */ } // (one an older version saved from a link)
+  }
   u = (u || RELAY_DEFAULT).trim().replace(/\/+$/, '');
   if (!u) return '';
   if (!/^wss?:\/\//.test(u)) u = u.replace(/^https?:\/\//, (m) => (m === 'http://' ? 'ws://' : 'wss://'));
