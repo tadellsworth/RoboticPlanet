@@ -3438,6 +3438,12 @@ function aiRail(p, me, lander) {
   if (botCount(p) + A.trains + 2 > botCap(p) && !(haul && aiRailRoom(p))) return;
   const have = playerGoods(p), hz = S.zone[tIdx(lander.x, lander.y)];
   const far = haul ? AI_RAIL_HAUL.far : A.far, works0 = haul ? AI_RAIL_HAUL.works : A.works;
+  // (Not even the two stations and the spare in store: the goods check below would turn any line down, so no route is
+  // looked for. This is that check with no track at all, the least a line can need.)
+  if (!haul) {
+    const c = BDEFS.station.cost, least = { cement: 2 * c.cement + A.spare.cement, alloy: 2 * c.alloy + A.spare.alloy, chip: A.spare.chip };
+    for (const g in least) if ((have[g] || 0) < least[g]) return;
+  }
   // The far cluster: busy enough, far enough by land, no station or Maglev Terminal there yet.
   let best = null, bs = -Infinity;
   for (const d of me) {

@@ -495,8 +495,16 @@ function recolorArt(red, cyan, team = 2) {
   return { img: c, scale: red.scale, anchor: red.anchor, shadow: red.shadow };
 }
 
+const ART_TEAM_KEY = new Map(); // (key -> its team keys 'key@0', 'key@1', ...: made once, not a new string on every sprite drawn)
 function artFor(key, owner) {
-  return ART[key + '@' + artTeam(owner)] || ART[key] || null;
+  const t = artTeam(owner);
+  let k;
+  if (t >= 0 && t < 32 && (t | 0) === t) {
+    let ks = ART_TEAM_KEY.get(key);
+    if (!ks) ART_TEAM_KEY.set(key, (ks = []));
+    k = ks[t] || (ks[t] = key + '@' + t);
+  } else k = key + '@' + t;
+  return ART[k] || ART[key] || null;
 }
 
 /** Draw part of a seamless texture so one image spans 4×4 tiles (less visible repetition). */
@@ -9057,6 +9065,8 @@ function updateTerritoryLayer() {
     }
   }
   R.borders = segs;
+  // (and each colony's own, for drawing: render walks only those, and only the ones in view)
+  R.bordersBy = S.players.map((P, p) => segs.filter((sg) => sg[0] === p));
 }
 
 /* ------------------------------------------------------------------ placement overlay */
@@ -9142,6 +9152,23 @@ function drawCityGlow(ctx, ox, oy, z, items) {
   ctx.restore();
 }
 
+/*
+ * Sort `items` in place by key(item), as items.sort((a, b) => key(a) - key(b)) would (stable: equal keys keep their
+ * order), with each key worked out once instead of twice a comparison. (Several hundred items a frame: the keys
+ * looked up in the comparison were a good part of the frame's garbage.)
+ */
+const _sortK = { keys: new Float64Array(1024), idx: [], tmp: [] };
+function sortItemsBy(items, key) {
+  const n = items.length;
+  if (_sortK.keys.length < n) _sortK.keys = new Float64Array(n * 2);
+  const K = _sortK.keys, idx = _sortK.idx, tmp = _sortK.tmp;
+  idx.length = n; tmp.length = n;
+  for (let k = 0; k < n; k++) { K[k] = key(items[k]); idx[k] = k; tmp[k] = items[k]; }
+  idx.sort((a, b) => K[a] - K[b] || a - b);
+  for (let k = 0; k < n; k++) items[k] = tmp[idx[k]];
+  tmp.length = 0;
+}
+
 function render(dtReal) {
   R.time += dtReal;
   R.dt = dtReal;
@@ -9223,8 +9250,10 @@ function render(dtReal) {
     ctx.strokeStyle = PLAYER_COLORS[p];
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    for (const sg of R.borders) {
-      if (sg[0] !== p) continue;
+    // (Each edge is a path of its own, its dashes starting afresh, so leaving out the ones off screen changes nothing.)
+    const x0 = v0.x - 1, x1 = v1.x + 1, y0 = v0.y - 1, y1 = v1.y + 1;
+    for (const sg of (R.bordersBy && R.bordersBy[p]) || []) {
+      if (sg[3] < x0 || sg[1] > x1 || sg[4] < y0 || sg[2] > y1) continue;
       ctx.moveTo(ox + sg[1] * z, oy + sg[2] * z);
       ctx.lineTo(ox + sg[3] * z, oy + sg[4] * z);
     }
@@ -9441,7 +9470,7 @@ function render(dtReal) {
     }
   }
   const sortY = (a) => (a.ent === 'b' ? a.y + (BDEFS[a.type].foot ? BDEFS[a.type].foot - 0.5 : 0.5) : under && under.has(a) ? under.get(a) : a.y); // (a megastructure: by its square's bottom row)
-  items.sort((a, b) => sortY(a) - sortY(b));
+  sortItemsBy(items, sortY);
   // At dusk and night, every finished building's lights spill onto the ground round its pad.
   // Walls glow a little along their live rail, Gates more; Pulse Turrets sweep searchlights.
   if (TOD.active && TOD.state.pools > 0.01) {
@@ -10926,6 +10955,30 @@ function drawTradeFlag(ctx, u, sx, sy, s) {
  * and zoomed in, a label saying whose it is. (The marks: the ring at 0.45 of the image, 0.135 across; the beacon
  * at 0.532, 0.226; the image is 1.9 tiles, anchored at 0.615.)
  */
+/*
+ * The Uplink's glowing ring (its colour, at size s): drawn once with its blur into a canvas of its own, kept per colour
+ * and size step, and laid on with 'lighter'. A canvas shadow blur on every frame cost several milliseconds an Uplink.
+ * (Sizes in steps of 2^(1/4): drawn scaled to the size asked, by less than a tenth.)
+ */
+const UPLINK_RING = new Map();
+function uplinkRing(color, s) {
+  const d = R.dpr || 1, step = Math.round(Math.log2(Math.max(4, s)) * 4), key = color + step + '@' + d;
+  let r = UPLINK_RING.get(key);
+  if (!r) {
+    // (in device pixels, as a shadow's blur is: it takes no notice of the canvas's scale)
+    const sb = 2 ** (step / 4), lw = Math.max(2, sb * 0.02) * d, blur = Math.max(6, sb * 0.05), pad = Math.ceil(lw + blur * 1.5);
+    const w = Math.ceil(sb * d * 0.25) + 2 * pad, h = Math.ceil(sb * d * 0.12) + 2 * pad, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.globalCompositeOperation = 'lighter'; // (as on the map: the blur and the line add up)
+    g.strokeStyle = color; g.lineWidth = lw; g.shadowColor = color; g.shadowBlur = blur;
+    g.beginPath(); g.ellipse(w / 2, h / 2, sb * d * 0.125, sb * d * 0.06, 0, 0, Math.PI * 2); g.stroke();
+    if (UPLINK_RING.size > 64) UPLINK_RING.clear();
+    UPLINK_RING.set(key, (r = { c, k: 1 / (sb * d), w, h }));
+  }
+  return r;
+}
+
 function drawUplink(ctx, cx, cy, z, u) {
   const t = R.time, col = u.owner >= 0 ? PLAYER_COLORS[u.owner] : '#dfefff', s = z * 1.9;
   const jam = u.jam && Math.floor(t * 5) % 2 === 0;
@@ -10945,13 +10998,12 @@ function drawUplink(ctx, cx, cy, z, u) {
   // (not online yet: the lights burn low and steady)
   const glow = jam ? '#ff4030' : col, pulse = S.time < UPLINK.online ? 0.55 : 0.75 + 0.25 * Math.sin(t * 3 + u.id);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = glow; ctx.globalAlpha = (u.owner >= 0 || jam ? 0.95 : 0.45) * pulse;
-  ctx.lineWidth = Math.max(2, s * 0.02);
-  ctx.shadowColor = glow; ctx.shadowBlur = Math.max(6, s * 0.05);
-  ctx.beginPath(); ctx.ellipse(rx, ry, s * 0.125, s * 0.06, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = (u.owner >= 0 || jam ? 0.95 : 0.45) * pulse;
+  const ring = uplinkRing(glow, s), rw = ring.w * ring.k * s, rh = ring.h * ring.k * s;
+  ctx.drawImage(ring.c, rx - rw / 2, ry - rh / 2, rw, rh);
   const g = ctx.createRadialGradient(bx, by, 0, bx, by, s * 0.06);
   g.addColorStop(0, glow); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.globalAlpha = u.owner >= 0 || jam ? pulse : 0.5;
+  ctx.fillStyle = g; ctx.globalAlpha = u.owner >= 0 || jam ? pulse : 0.5;
   ctx.beginPath(); ctx.arc(bx, by, s * 0.06, 0, Math.PI * 2); ctx.fill();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   if (z >= 30) {
@@ -12456,9 +12508,23 @@ function drawPulseCharges(ctx, ox, oy, z, inView) {
   ctx.restore();
 }
 
+/*
+ * The effects drawn round their own spot (at most a few blast radii across), and those drawn from (x, y) to (x2, y2):
+ * drawEffects leaves these out while they are off screen. (Any other kind, a nuclear blast, a chain of lightning, is
+ * always drawn.)
+ */
+const FX_CULL = new Set(['boom', 'smoke', 'puff', 'dust', 'debris', 'spark', 'muzzle', 'flash', 'fire', 'flame', 'dustcloud', 'heat', 'railhit', 'railglint', 'float', 'crater', 'pulsehit', 'shieldbreak', 'dash', 'fuelblast']);
+const FX_CULL_LINE = new Set(['tracer', 'arc', 'railshot', 'pulsebeam']);
+
 function drawEffects(ctx, ox, oy, z) {
+  const vx0 = -ox / z, vy0 = -oy / z, vx1 = (R.w - ox) / z, vy1 = (R.h - oy) / z; // (the view, in tiles)
   for (const f of S.fx) {
     if (f.t < 0) continue; // a delayed effect (a building's second blast) not started yet
+    if (FX_CULL.has(f.type) || (FX_CULL_LINE.has(f.type) && f.x2 !== undefined)) {
+      const m = 2 + 4 * (f.r || 1), line = f.x2 !== undefined && FX_CULL_LINE.has(f.type);
+      const xa = line ? Math.min(f.x, f.x2) : f.x, xb = line ? Math.max(f.x, f.x2) : f.x, ya = line ? Math.min(f.y, f.y2) : f.y, yb = line ? Math.max(f.y, f.y2) : f.y;
+      if (xb < vx0 - m || xa > vx1 + m || yb < vy0 - m || ya > vy1 + m) continue;
+    }
     if (f.type === 'laser' || f.type === 'pdtracer') continue; // (space: over everything, spaceDrawAir)
     if (f.type === 'flak' || f.type === 'crateland' || f.type === 'quake' || f.type === 'sunderhit' || f.type === 'domehit' || f.type === 'domefall') continue; // (a Shield Dome's: see drawDomes) // see drawAirLayer (a quake only shakes the screen: see fxShake)
     const k = f.t / f.life;
@@ -12979,8 +13045,36 @@ function renderMinimap() {
   if (!MM.on || !S || !MM.ctx || !MM.w) return;
   if ((MM.dirty || MM.ver !== S.territoryVer || MM.roadVer !== S.roadVer) && R.time - MM.builtAt > 0.4) rebuildMinimapBase();
   if (!MM.base) rebuildMinimapBase();
-  const ctx = MM.ctx, sx = MM.w / S.W, sy = MM.h / S.H, k = MM.canvas.width / MM.w;
+  const k = MM.canvas.width / MM.w, O = MM.over || (MM.over = document.createElement('canvas'));
+  // (Everything but the view's frame is drawn MM_OVER_HZ times a second, into a canvas of its own, and laid on each frame:
+  // it changes a few times a second, and redrawing every building, robot and lane each frame cost the frame.)
+  if (O.width !== MM.canvas.width || O.height !== MM.canvas.height || MM.overS !== S || MM.overBase !== MM.builtAt || !(R.time >= MM.overAt && R.time - MM.overAt < 1 / MM_OVER_HZ)) {
+    if (O.width !== MM.canvas.width || O.height !== MM.canvas.height) { O.width = MM.canvas.width; O.height = MM.canvas.height; }
+    MM.overAt = R.time; MM.overS = S; MM.overBase = MM.builtAt;
+    minimapOverlay(O.getContext('2d'), k);
+  }
+  const ctx = MM.ctx, sx = MM.w / S.W, sy = MM.h / S.H;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(O, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const a = viewToWorld(0, 0), c = viewToWorld(R.w, R.h);
+  const vx = clamp(a.x, 0, S.W) * sx, vy = clamp(a.y, 0, S.H) * sy, vw = (clamp(c.x, 0, S.W) - clamp(a.x, 0, S.W)) * sx, vh = (clamp(c.y, 0, S.H) - clamp(a.y, 0, S.H)) * sy;
+  // the view: a soft dark edge so it shows on pale ground, a thin white frame, brighter corners
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.6; ctx.strokeRect(vx, vy, vw, vh);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.strokeRect(vx, vy, vw, vh);
+  const cl = Math.min(6, vw / 3, vh / 3);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
+  for (const [px, py, dx, dy] of [[vx, vy, 1, 1], [vx + vw, vy, -1, 1], [vx, vy + vh, 1, -1], [vx + vw, vy + vh, -1, -1]]) { ctx.moveTo(px + dx * cl, py); ctx.lineTo(px, py); ctx.lineTo(px, py + dy * cl); }
+  ctx.stroke();
+}
+
+const MM_OVER_HZ = 15;
+/** The minimap under the view's frame (renderMinimap): its ground, buildings, lanes, armies and marks, into ctx. */
+function minimapOverlay(ctx, k) {
+  const sx = MM.w / S.W, sy = MM.h / S.H;
   ctx.setTransform(k, 0, 0, k, 0, 0); // (from the canvas itself, whatever the drawing resolution is now)
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(MM.base, 0, 0, MM.w, MM.h);
   ctx.imageSmoothingEnabled = false;
@@ -13132,15 +13226,6 @@ function renderMinimap() {
     ctx.fillRect(lerp(m.x0, m.x1, k) * sx - 1.5, lerp(m.y0, m.y1, k) * sy - 1.5, 3, 3);
   }
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, sx, sy); // (co-op: pings and the partner's cursor)
-  const a = viewToWorld(0, 0), c = viewToWorld(R.w, R.h);
-  const vx = clamp(a.x, 0, S.W) * sx, vy = clamp(a.y, 0, S.H) * sy, vw = (clamp(c.x, 0, S.W) - clamp(a.x, 0, S.W)) * sx, vh = (clamp(c.y, 0, S.H) - clamp(a.y, 0, S.H)) * sy;
-  // the view: a soft dark edge so it shows on pale ground, a thin white frame, brighter corners
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.6; ctx.strokeRect(vx, vy, vw, vh);
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.strokeRect(vx, vy, vw, vh);
-  const cl = Math.min(6, vw / 3, vh / 3);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
-  for (const [px, py, dx, dy] of [[vx, vy, 1, 1], [vx + vw, vy, -1, 1], [vx, vy + vh, 1, -1], [vx + vw, vy + vh, -1, -1]]) { ctx.moveTo(px + dx * cl, py); ctx.lineTo(px, py); ctx.lineTo(px, py + dy * cl); }
-  ctx.stroke();
 }
 
 
@@ -15905,7 +15990,31 @@ function cargoAt(u, a, len) {
 }
 
 /** Feed links: a short conveyor (a pipe for Crude and Fuel) between each producer and the neighbours it feeds. */
+/*
+ * feedTargets for drawing, kept while no building has come, gone, finished, moved, changed hands or changed kind (a
+ * fingerprint of the list, made each frame): asking the sim for every producer in view, every frame, made fresh arrays.
+ */
+const _feedDraw = { S: null, sig: 0, nuke: false, links: new Map(), kinds: new Map() };
+function feedTargetsDrawn(b) {
+  const F = _feedDraw;
+  let L = F.links.get(b.id);
+  if (!L) F.links.set(b.id, (L = feedTargets(b)));
+  return L;
+}
+function feedDrawFrame() {
+  const F = _feedDraw;
+  let h = 0x811c9dc5 | 0;
+  for (const b of S.buildings) {
+    let k = F.kinds.get(b.type);
+    if (k === undefined) F.kinds.set(b.type, (k = F.kinds.size + 1));
+    h = Math.imul(h ^ b.id, 16777619); h = Math.imul(h ^ ((b.dead ? 1 : 0) | (b.built ? 2 : 0) | ((b.owner + 2) << 2) | (k << 8)), 16777619);
+    h = Math.imul(h ^ (b.x * 65536 + b.y), 16777619);
+  }
+  const nuke = nukeOn();
+  if (F.S !== S || F.sig !== h || F.nuke !== nuke) { F.S = S; F.sig = h; F.nuke = nuke; F.links.clear(); }
+}
 function drawFeeds(ctx, ox, oy, z, inView) {
+  feedDrawFrame();
   for (const b of S.buildings) {
     if (b.dead || !b.built || !inView(b.x + 0.5, b.y + 0.5, 2)) continue;
     const def = BDEFS[b.type];
@@ -15919,7 +16028,7 @@ function drawFeeds(ctx, ox, oy, z, inView) {
       continue;
     }
     if (!def.out || def.store) continue;
-    const links = feedTargets(b);
+    const links = feedTargetsDrawn(b);
     for (const l of links) {
       const f = b.fed && b.fed[l.c.id];
       drawFeedLink(ctx, ox, oy, z, b.x, b.y, l.c.x, l.c.y, l.goods, f && S.time - f.t < FEED_TIME ? f : null, false);
