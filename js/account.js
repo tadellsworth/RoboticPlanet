@@ -320,7 +320,8 @@ async function acctFetch(path, init = {}, ms = 20e3) {
   if (me && path !== '/signin') headers.authorization = 'Bearer ' + me.token;
   if (init.body) headers['content-type'] = 'application/json';
   try {
-    const r = await fetch(acctBaseUrl() + path, { ...init, headers, signal: ctl.signal, credentials: 'omit' });
+    // (a CORS request, so the browser sends Origin, which the relay requires on every /account call: accounts.js)
+    const r = await fetch(acctBaseUrl() + path, { ...init, headers, signal: ctl.signal, credentials: 'omit', mode: 'cors' });
     const o = await r.json().catch(() => ({ ok: false, why: 'reply' }));
     o.status = r.status;
     if (r.status === 401 && path !== '/signin') acctSignedOut('Your sign-in on this device ended. Sign in again to keep syncing.');

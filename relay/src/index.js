@@ -36,8 +36,11 @@
  * room must remember is therefore kept where a sleep can't wipe it: each socket's seat in the socket itself
  * (serializeAttachment), and the room (code, seats, lobby, the start) in the object's storage, written when it changes
  * (the lobby, a join, the start) and the message count every SEQ_SAVE_MS of a game. Only the game's message log lives in
- * memory alone: a room only sleeps when nobody has sent anything for a while (the game pings every 4 s), and one that
- * wakes without it numbers on from SEQ_SKIP higher, so nobody takes an old number for a new message. A room nobody is
+ * memory alone: a room only sleeps when nobody has sent anything for a while, and one that wakes without it numbers on
+ * from SEQ_SKIP higher, so nobody takes an old number for a new message. The game's keepalive (every 4 s, js/net.js
+ * netPingText) is the bare AUTO_PING in a lobby, answered by the runtime without waking the room, so a lobby sleeps;
+ * in a game it carries a field ({"t":"ping","g":1}; older games send {"t":"ping","at":…}), which the room answers
+ * itself, so a game stays awake (and keeps its log) through a pause. A room nobody is
  * connected to is wiped ROOM_EMPTY_MS later (an alarm), as the old in-memory room vanished when it was let go.
  *
  * Limits per address (CF-Connecting-IP), to keep one script from using up the free plan's day: new room connections and

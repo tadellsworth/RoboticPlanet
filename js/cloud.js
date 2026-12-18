@@ -231,7 +231,8 @@ async function cloudFetch(url, init, ms, ctl) {
   ctl = ctl || (typeof AbortController === 'function' ? new AbortController() : null);
   const timer = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
   try {
-    const res = await fetch(url, { ...init, cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    // (a CORS request, so the browser sends Origin: the relay requires it on a call that uses the key, saves.js)
+    const res = await fetch(url, { ...init, cache: 'no-store', mode: 'cors', signal: ctl ? ctl.signal : undefined });
     return res;
   } catch (e) { return null; } finally { clearTimeout(timer); }
 }

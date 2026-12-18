@@ -21,7 +21,8 @@
  * otherwise 400 { why: 'body' } (413 { why: 'big' } over 256 KB). An entry is served as application/json with nosniff and
  * a sandboxing policy, so it can't be a web page; gzipped as it was sent (content-encoding: gzip) to a browser that takes
  * that, which every browser does. CORS for terrafall.app and www.terrafall.app, and http://localhost (any port) for
- * testing; a request from any other site is refused (403 { why: 'origin' }).
+ * testing; a request from any other site is refused (403 { why: 'origin' }), and so is a PUT or DELETE (which use the
+ * key) that comes with no Origin at all.
  *
  * Abuse: from one address (counted by a hash of it, never stored) at most 20 writes (POST, PUT, DELETE) and 200 reads
  * (GET, a wrong code too) a day, then 429 { why: 'often' }. Writes are counted in the object's storage; reads in its
@@ -122,6 +123,8 @@ export async function handleSaves(request, env) {
   if (whole ? method !== 'POST' : !['GET', 'PUT', 'DELETE'].includes(method)) return reply(405, { ok: false, why: 'method' }, cors);
   const code = whole ? '' : saveCode(decodeURIComponent(m[1]));
   if (!whole && !code) return reply(400, { ok: false, why: 'code' }, cors);
+  // (a call that uses an entry's key, as the account's calls: only from the game's own pages, never with no Origin)
+  if ((method === 'PUT' || method === 'DELETE') && !cors) return reply(403, { ok: false, why: 'origin' });
   const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if ((method === 'PUT' || method === 'DELETE') && !/^[0-9a-f]{32}$/.test(key)) return reply(403, { ok: false, why: 'key' }, cors);
 

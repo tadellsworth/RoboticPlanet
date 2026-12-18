@@ -254,10 +254,21 @@ test('CORS: terrafall.app, www and localhost; any other site is refused', async 
     assert.equal(r.status, 403);
     assert.equal((await json(r)).why, 'origin');
   }
-  // No Origin at all (not a browser): allowed, with no CORS headers.
+  // No Origin at all (not a browser): a new save is allowed, with no CORS headers...
   const r = await call(env, 'POST', '/save', { body: gz(saveFile()), origin: null });
   assert.equal(r.status, 201);
   assert.equal(r.headers.get('access-control-allow-origin'), null);
+  // ...but a call that uses the key (PUT, DELETE) is not, nor from another site; from the game's page it is.
+  const made = await json(r);
+  for (const origin of [null, 'https://evil.example']) {
+    const put = await call(env, 'PUT', '/save/' + made.code, { body: gz(saveFile()), key: made.key, origin });
+    assert.equal(put.status, 403, String(origin));
+    assert.equal((await json(put)).why, 'origin');
+    const del = await call(env, 'DELETE', '/save/' + made.code, { key: made.key, origin });
+    assert.equal(del.status, 403, String(origin));
+  }
+  assert.equal((await call(env, 'PUT', '/save/' + made.code, { body: gz(saveFile()), key: made.key })).status, 200);
+  assert.equal((await call(env, 'DELETE', '/save/' + made.code, { key: made.key })).status, 200);
 });
 
 test('routing: bad codes, wrong methods, other paths; the relay\'s other answers are as they were', async () => {

@@ -32,6 +32,7 @@ const NET = {
   seq: 0,            // the latest relay message taken in
   outbox: [],        // game messages waiting for the connection to come back
   tries: 0, timer: 0, lastIn: 0, pingT: 0, ping: 0, error: '', fresh: false, startMsg: null,
+  pingSent: 0,       // when the latest keepalive went (performance.now(), this device's own clock); 0: answered
   parts: new Map(),  // big messages coming in pieces: id → parts
   partId: 0,
   caps: [],          // what the relay does beyond its first version (hello's caps: 'chat', 'prefs'); [] on an older relay
@@ -208,7 +209,8 @@ function netIn(text) {
       if (NET.onStart) NET.onStart(m);
       return;
     case 'pong':
-      NET.ping = Date.now() - (m.at || Date.now());
+      // (the round trip, timed here: the relay's answer carries no clock, and an old one's echoed `at` isn't needed)
+      if (NET.pingSent) { NET.ping = Math.round(netClock() - NET.pingSent); NET.pingSent = 0; }
       return;
     default:
   }
@@ -229,6 +231,18 @@ function netIn(text) {
   if (typeof mpIn === 'function') mpIn(m);
 }
 
+/** This device's clock for timing a round trip (ms; steady, unlike Date.now, which a clock change can jump). */
+function netClock() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+
+/**
+ * The keepalive. In the lobby (and on the way in) it's exactly `{"t":"ping"}`, which the relay's runtime answers with
+ * `{"t":"pong"}` without waking the room (relay/src/index.js AUTO_PING), so a lobby where nobody does anything sleeps.
+ * In a game it carries a field, so the room itself answers it and stays awake through a pause: its message log lives
+ * only in memory, for a dropped device to catch up from. (The game's own messages keep it awake the rest of the time.
+ * An older relay answers both forms itself.)
+ */
+function netPingText() { return NET.started ? '{"t":"ping","g":1}' : '{"t":"ping"}'; }
+
 /** Every frame: keep the link alive (a ping now and then), and tell the game whether it's getting through. */
 function netTick() {
   if (NET.state === 'off') return;
@@ -237,7 +251,7 @@ function netTick() {
   // calling the socket quiet, rather than drop a good connection after a slow map bake)
   if (now - (NET.tickAt || now) > 2000) NET.lastIn = Math.max(NET.lastIn, now - 8000);
   NET.tickAt = now;
-  if (now - NET.pingT > 4000) { NET.pingT = now; netRaw(JSON.stringify({ t: 'ping', at: now })); }
+  if (now - NET.pingT > 4000) { NET.pingT = now; NET.pingSent = netClock(); netRaw(netPingText()); }
   // (a socket that went quiet without closing, as a phone's can: start again)
   if (NET.ws && NET.ws.readyState === 1 && now - NET.lastIn > 12000) { const ws = NET.ws; NET.ws = null; try { ws.close(); } catch (e) { /* gone */ } netRetry(); }
   if (MP.on) MP.linkOK = netLinkOK();

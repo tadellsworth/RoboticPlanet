@@ -108,7 +108,6 @@ One line each; the section named holds the detail.
 - Lifetime stats (built Dec 17 2026, README *Lifetime stats*), open (a Reset stats button since Dec 17 2026: a reset epoch the merge honours; games played on a device that hadn't heard of a reset yet go with it): signing in to a second account on the same device adds this device's counts to it too, as with records; stats on the end screen ("your 50th win").
 
 **The relay and accounts**
-- The relay's /account/signin takes a request with no Origin header: tighten it (the owner's call; *The relay's sign-in and requests with no Origin*).
 
 **Art and sound**
 - Redraw the code-drawn art, items 3 to 10 (*Redraw the code-drawn art*); close-zoom art and WebGL (*Bigger graphics upgrades*).
@@ -130,18 +129,6 @@ One line each; the section named holds the detail.
 - Archives that fill with logs; a narrator in missions; rivals' voices on their own events (*Lore expansions*).
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
-
-## The relay's sign-in and requests with no Origin (Dec 18 2026; open, the owner's call)
-
-A public-readiness review found that `?relay=<address>` in a page link was saved for good and then used for sign-in,
-cloud saves and feedback, so a crafted terrafall.app link could send a player's Google ID token to someone else's
-server. The game now takes `?relay=` (or a saved `terrafall.relay`) only on a page served from this computer, never
-saves it, and clears an old saved one elsewhere (`relayUrl` in `js/net.js`). The relay itself still accepts
-`/account/signin` (and the other `/account` routes) from a request with no Origin header (`handleAccount` in
-`relay/src/accounts.js`, the `if (origin && !cors)` check): anyone holding a player's ID token for Terrafall's Google
-client could sign in from a script. Options: refuse /account requests with no Origin (the browser always sends one on
-these cross-site POSTs; `tools/account-e2e.js` and the relay tests would need to send one), or check the token's `aud`
-and freshness more tightly. Not changed yet: a push to `relay/` deploys the live relay.
 
 ## The Mandate Array (built Dec 17 2026; the rival's own use benched and left off, Dec 18, for Sovereign too)
 

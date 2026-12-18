@@ -7570,9 +7570,12 @@ script from using it up; `relay/src/index.js`, the top, has the details and the 
   carries on. Only the game's message log lives in memory alone; a room that wakes without it numbers on a million
   higher, so no device takes an old number for a new message. A room nobody is connected to is wiped 5 minutes after
   the last one left (an alarm). The wire protocol is unchanged. The runtime itself answers the exact text
-  `{"t":"ping"}` with `{"t":"pong"}` without waking the room; today's game pings with its clock (`{"t":"ping","at":…}`,
-  answered by the room as before), and with a ping every 4 s a room with a player's page open in front rarely sleeps:
-  sending the bare ping instead (and timing it on the device) would let lobbies sleep between pings.
+  `{"t":"ping"}` with `{"t":"pong"}` without waking the room, and that is the game's keepalive (every 4 s, `netPingText`
+  in `js/net.js`) in a lobby, so a lobby where nobody does anything sleeps between pings; the device times the round
+  trip itself (`performance.now()`, `NET.ping`), with no clock from the relay. In a game the ping carries a field
+  (`{"t":"ping","g":1}`), which the room answers itself, so a game stays awake, log and all, through a pause (its turns
+  keep it awake the rest of the time). Older copies of the game send `{"t":"ping","at":…}`, answered by the room as
+  before, and an older relay answers the bare ping itself: any mix works.
 - *Limits per address* (the client's `CF-Connecting-IP`), checked in the Worker before a room is woken, with
   Cloudflare's Rate Limiting bindings (`[[ratelimits]]` in `relay/wrangler.toml`; free, counted per Cloudflare
   location): 20 room connections and 6 new rooms a minute (over that a new connection gets the error `busy`, which the
@@ -7614,7 +7617,8 @@ without the dash, any case) the save file as `application/json` with `nosniff`; 
 in `relay/wrangler.toml`): the gzipped body, a hash of the key, when it was written and its size. An entry expires 30
 days after it was last written (dropped when asked for, and swept by a daily alarm). At most 20 writes and 200 reads a
 day from one address (by a hash of it), and CORS for terrafall.app and www.terrafall.app (and `http://localhost` for
-testing): another site gets 403. Nothing to set up beyond a run of **Deploy multiplayer relay**. Tests:
+testing): another site gets 403, and so does a `PUT` or `DELETE` (the calls that use the key) with no Origin at all
+(the game's calls are CORS requests, which always carry it). Nothing to set up beyond a run of **Deploy multiplayer relay**. Tests:
 `node relay/test/saves.test.mjs` (Node 22.13 or later: the Durable Object's storage is played by `node:sqlite`).
 
 **Accounts (Sign in with Google).** The relay keeps signed-in players' settings, progress and saves
@@ -7628,7 +7632,10 @@ one comes back in `clash` instead of being written. `POST /account/signout`, `DE
 Object per account (`Accounts`, binding `ACCOUNTS`, migration `v4` in `relay/wrangler.toml`), named `google:<sub>`. Kept:
 the Google sub, the first name, when made and last used, the sessions' hashes and the items; never the email or picture.
 Limits: an item 768 KB, 6 MB and 80 items an account, a body 4 MB; a day per account 40 sign-ins, 800 writes, 3000 reads.
-An account unused for 400 days deletes itself. CORS as cloud saves. Tests: `node relay/test/accounts.test.mjs` (with a
+An account unused for 400 days deletes itself. CORS as cloud saves, and every `/account` request (sign-in, the calls
+with a session token, the preflight) must carry the Origin of one of those pages: one with no Origin (a script, not a
+browser, which always sends it on these cross-site calls) or another site's gets 403 `{ ok: false, why: 'origin' }`, so
+a Google ID token or session token can't be used from anywhere but the game. Tests: `node relay/test/accounts.test.mjs` (with a
 key pair made in the test standing in for Google's).
 
 *Owner's steps.* (1) Deploy: pushing this change to `relay/` runs **Deploy multiplayer relay** by itself (or run it from
