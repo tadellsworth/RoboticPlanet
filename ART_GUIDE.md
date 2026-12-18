@@ -280,8 +280,8 @@ are the remaining pieces. Use the same brief as before.
 | Key | Size | What it is | Prompt for Claude Design |
 |---|---|---|---|
 | `ramp` | 256×256, transparent | Build-menu icon and construction site for the Ramp | A short stepped ramp cut into a rock ledge, seen from above: sandstone steps rising toward the **top** of the image, rough rock walls on both sides, a few hazard-striped edge markers. Same angle and light as the buildings. |
-| `slope` | 128×128, **opaque** | The ground tile of a finished slope between two levels | A square ground tile showing a worn dirt-and-stone ramp rising toward the **top** of the tile: graded steps or tyre-packed switchback ruts, lighter at the top (higher), darker at the bottom, low rock edges along the left and right sides. Must sit naturally between the sand ground tiles. |
-| `cliff` | 128×48, **opaque** | The rock wall you see where higher ground drops to lower ground (stretched along the cliff) | A horizontal strip of layered sedimentary rock wall seen face-on: dark rust-brown strata, small cracks and loose stones, darker at the bottom where it meets the ground. Must tile seamlessly left to right. |
+| `slope` | 128×128, **opaque** (installed: 256×256, see-through, Batch 57) | The ground tile of a finished slope between two levels | A square ground tile showing a worn dirt-and-stone ramp rising toward the **top** of the tile: graded steps or tyre-packed switchback ruts, lighter at the top (higher), darker at the bottom, low rock edges along the left and right sides. Must sit naturally between the sand ground tiles. |
+| `cliff` | 128×48, **opaque** (installed: the Red desert's, Batch 57) | The rock wall you see where higher ground drops to lower ground (stretched along the cliff) | A horizontal strip of layered sedimentary rock wall seen face-on: dark rust-brown strata, small cracks and loose stones, darker at the bottom where it meets the ground. Must tile seamlessly left to right. |
 | `icon-fiber` | 64×64, transparent | Fiber, in the top bar and menus | A small bundle of glowing teal plant fibre, tied. Bold, simple silhouette. |
 | `icon-stone` | 64×64, transparent | Stone | Two stacked pale grey cut stone blocks. |
 | `icon-ore` | 64×64, transparent | Ore | A dark rock chunk with glowing molten-orange veins. |
@@ -315,9 +315,9 @@ Fuel Stations now burn Fuel, grown at a Bio Farm or refined from oil. Same brief
 | `pump` | 256×256, transparent | Oil Pump, built on top of an oil seep | An industrial pumpjack seen from above at a slight angle: a nodding beam on an A-frame over a wellhead, black oil stains on the pad, yellow hazard paint on the beam. |
 | `refinery` | 256×256, transparent | Refinery: Crude → Fuel | A small refinery: two round storage tanks (one rust-brown for crude, one magenta for fuel) joined by pipes, a short distillation column and a flare stack with a small flame. |
 | `fueltank` | 512×512, transparent (3D, rendered here) | Fuel Tank: storage for Crude and Fuel, an oil bloc's hub | Three white domed storage tanks with crude-stained feet in a low concrete containment bund, a pipe manifold and a small pump house, team bands and roof beacons. |
-| `crop` | 128×128, transparent | Energy crop on fertile soil (drawn smaller while it ripens) | A small row of alien crop plants seen from above: green leafy stems topped with glowing pink energy pods. |
+| `crop` | 128×128, transparent (installed: 256×256 with `crop-glow`, Batch 57) | Energy crop on fertile soil (drawn smaller while it ripens) | A small row of alien crop plants seen from above: green leafy stems topped with glowing pink energy pods. |
 | `oil` | 128×128, transparent | Oil seep | A dark, glossy pool of crude oil seeping out of cracked sand, with an oily rainbow sheen and a few bubbles. |
-| `fertile` | 256×256, seamless | Fertile soil (one image spans 4×4 map tiles) | Dark, rich tilled soil seen from directly above, with straight furrows running left to right and a hint of green moss. Must tile seamlessly. |
+| `fertile` | 256×256, seamless (installed: 512×512, one for each biome, Batch 57) | Fertile soil (one image spans 4×4 map tiles) | Dark, rich tilled soil seen from directly above, with straight furrows running left to right and a hint of green moss. Must tile seamlessly. |
 | `oneway` | 64×64, transparent | Arrow painted on a one-way path (pointing **right**; the game rotates it) | A bold road-marking arrow pointing right, off-white paint with a slightly worn edge. |
 | `icon-crude` | 64×64, transparent | Crude, in the top bar | A small black oil drop with a brown rim highlight. Bold, simple, thin dark outline. |
 | `icon-fuel` | 64×64, transparent | Fuel, in the top bar | A small magenta fuel cell or canister with a white highlight. Bold, simple, thin dark outline. |
@@ -2138,6 +2138,44 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 57: ramps, fertile soil, the Red desert's cliffs, the energy crop and uranium (installed; fertile soil's edges drawn in code)
+
+The last map pieces still drawn in code (the owner, Dec 18 2026: "for ramps do A, soil do A and maybe add rounded edges
+around the soil patches so it looks more natural, cliffs do A, energy crop do A, uranium do A"). Made by the same
+scripts as the shipped terrain (`renderer/terrain/tex.py`): `renderer/terrain/ramp.py`, `fertile.py` and
+`cliff_desert.py` (`python3 <script> <outdir> A`), and the two resources in 3D like the groves
+(`renderer/b/nature.js`, orthographic at 70 degrees, top-left sun, a shadow catcher, then
+`renderer/post/resource_post.py --day 0.1`). Saved as WebP (quality 85 to 90). 18 files, about 1.1 MB.
+
+| Key | File | The pick |
+|---|---|---|
+| `slope` | `tiles/slope.webp`, 256×256, see-through | A "Graded track": the tile's own ground (painted first, so one image sits in every biome) cut into a ramp, wing walls of the cliff tapering away down its sides, soft graded benches, two worn wheel ruts and rubble berms. Uphill at the top; the game turns it. |
+| `fertile`, `fertile-<biome>` | `tiles/fertile.webp` (the Red desert's), `biomes/<b>/fertile.webp` for the other eleven, 512×512 seamless | A "Furrowed field": ploughed east-west furrows, lit ridges and shaded troughs, a row of seedlings along each ridge, in each biome's own soil with a touch of it: straw (Red desert, Savanna), leaf litter (Forest, the Shoals), frost in the troughs (Polar), fallen leaves (Autumn), standing water (Swamp), ash (Volcanic), grit (Argos), sulfur grit (Steamwells), spores (Alien), mycelium (the Hollow). |
+| `cliff` | `tiles/cliff.webp`, 128×48 | The Red desert's small cliff faces, "Banded sandstone": strata of rust, ochre and pale cream with undercut ledges and a sand cap. |
+| `crop`, `crop-glow` | `resources/crop.webp`, `crop-glow.webp`, 256×256 | "Pod rows": two rows of leafy stalks, each crowned with a cluster of pink energy pods; the glow is the pods' light alone. |
+| `uranium`, `uranium-glow` | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
+
+In the game:
+
+- **Ramps side by side are one ramp** (`drawSlope`): where the tile across the slope is a ramp facing the same way, the
+  image's middle is drawn again on that side instead of its wing wall, so a two-wide ramp has walls only on its outer
+  sides. (Compared with every tile walled, Dec 18 2026: joined reads as one ramp; the walls met in the middle before.)
+- **Fertile soil per biome** (`fertileArt`): a tile uses `fertile-<its biome>`, else `fertile`. On a map of two biomes
+  each tile takes its own region's soil and, where the two blend, the other's is blended in by the same weight as its
+  ground (`paintFertile`, from `drawTile`).
+- **Soft, rounded field edges** (`paintFertile`, `fertMask`, `FERT_EDGE` in `js/render.js`): the farmland of the 3 × 3
+  tiles round a tile is blended between the tiles' centres, so a field's outside corners come out rounded and its inside
+  corners filled in (reaching a little into the tile beside it), a lone tile is a round patch; the edge is moved in and
+  out by noise in map coordinates (so it runs on unbroken from tile to tile) and fades into the ground over about a
+  seventh of a tile. Tiles wholly inside a field are the plain texture; an edge tile is masked by a 24 × 24 mask, smoothed
+  up. It is all baked with the ground, once: a tile is painted under the level's tint, the cliffs and ramps, and when
+  farmland changes (composting, silt, scorching) the tiles round it are painted again with it (`redrawAround`, `fertNear`).
+  Without art, fertile soil is the old code-drawn furrows (`drawFertile`).
+- **Night glow** (`resourceGlow`): `crop-glow` and `uranium-glow` are drawn in the night glow map at the resource's own
+  size (`resArtScale`); a crop's pods glow dimmer until it is ripe. Like the other resources they have no morning,
+  evening or night versions (the baked ground is graded as a whole).
+- Without the images all of it falls back to the old drawing in code.
+
 ### Batch 56: building ruins (installed; the soot, rubble scatter, smoke and embers drawn in code)
 
 What a building destroyed by force leaves where it stood (README, "Ruins"; `js/ruins.js`; the owner's wish, Dec 17
@@ -3572,8 +3610,7 @@ round). A new picture can replace it as long as it keeps that size and its roads
   sprites can be rendered in the same style right here.
   **Design system:** the Terrafall design system for making new art lives at
   https://claude.ai/artifact/GAdLBz6kefeJeTRz57TTV7 (it can be added to the Claude Code chat so art is designed there).
-  Still missing: resources `crop` and `oil`, ground
-  `fertile`, `slope` and `cliff`, markers `missile`, `rally` and `oneway`, and the 12 goods icons
+  Still missing: resource `oil` (a seep is drawn in code, Batch 20), markers `missile`, `rally` and `oneway`, and the 12 goods icons
 
 ### Tips
 

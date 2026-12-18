@@ -6672,11 +6672,20 @@ frames with it down for both teams at every time of day, the earth heaped ahead 
 dust and headlight overlays, and effect sheets for clods and dust off the blade, splashes and silt plumes; the ground
 of the Earthworks (cuts, spoil and fill heaps, tongues of new land, trenches, fresh soil in each biome's earth, track
 marks) and the plans' outlines and marks are drawn in code (`js/terraform.js`).
-Still to make: goods icons and a few terrain pieces. The biome art is in `art/biomes/` (six plants per biome with their
-shadows baked in, and the Jungle and Polar ground, water, rock and cliff), and the Red desert ground, water and rock
-are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
+The map's last code-drawn pieces have art too (ART_GUIDE Batch 57, the owner's picks): the ramp (`slope`, a see-through
+"graded track" over the tile's own ground; ramps side by side facing the same way are drawn as one wide ramp, the wing
+walls only on its outer sides: `drawSlope`), fertile soil for every biome (`fertile` for the Red desert, `fertile-<biome>`
+for the rest: `fertileArt`; on a two-biome map each tile takes its own region's, blended where the ground blends), the
+Red desert's small cliff faces (`cliff`), the energy crop and the uranium deposit (`crop`, `uranium`, with their light at
+night, `crop-glow` and `uranium-glow`, in the night glow map: `resourceGlow`). Fertile fields have soft, natural edges
+(`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
+rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
+round a changed one are painted again when farmland comes or goes (`fertNear`).
+Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
+shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
+and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
 added one piece at a time. See **[ART_GUIDE.md](ART_GUIDE.md)** for specs, the style brief and prompts,
-including the remaining pieces (Ramp, slope and cliff textures, goods icons).
+including the remaining pieces (goods icons).
 
 Work is acted out in code (`workPose`, `drawWorkUnder` and `drawWorkOver` in `js/render.js`): a builder circles its site
 welding, sparks flying; a worker paving spreads fresh concrete across the tile (bridge decks and tunnel linings too);
