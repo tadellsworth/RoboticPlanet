@@ -17,7 +17,27 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  # The quick checks run first, and the site only updates when they pass: a push with a broken How to play, bad
+  # mission data or a save/lockstep break stays off terrafall.app (the run fails and says which check).
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lint
+        run: node tools/lint.js
+      - name: How to play covers every building and robot
+        run: node tools/help-coverage-test.js
+      - name: Mission data
+        run: node tools/mission-data-test.js
+      - name: One-file build
+        run: node tools/build-single.js
+      - name: Saves and lockstep
+        run: node tools/save-hash-test.js
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
