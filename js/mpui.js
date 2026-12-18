@@ -11,6 +11,7 @@ const MP_ERRORS = {
   started: 'That game has already started.',
   norelay: 'Multiplayer isn\'t switched on for this copy of the game yet: it needs its relay server address (see the README).',
   bad: 'Something went wrong there: try again.',
+  busy: 'The multiplayer server is busy with too many connections from here: wait a minute and try again.',
   unreachable: 'Can\'t reach the multiplayer server from here: check the internet connection. (Playing inside another app? Open the game\'s own web page instead.)',
 };
 
