@@ -12324,11 +12324,20 @@ function rivalOf(p) {
   const L = getE(P.lander), hit = P.hitBy || {};
   const army = (o) => { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === o && isArmy(u)) n++; return n; };
   const mine = army(p);
+  // (The Redoubt, an edge site's computer: the hill, player 0's, no nearer than its nearest foe round the rim, and further
+  // while another edge site is set on it: FORT_RIVAL.)
+  let rim = Infinity, crowd = false;
+  if (p !== 0 && L && fortMap(S.settings)) for (const Q of S.players) {
+    if (Q.id === 0 || Q.id === p || Q.absent || Q.out) continue;
+    if (enemy(Q.id)) { const E = getE(Q.lander); if (E) rim = Math.min(rim, dist(L.x, L.y, E.x, E.y)); }
+    if (Q.ai && Q.rival === 0 && S.time < (Q.rivalUntil || 0)) crowd = true;
+  }
   let best = -1, bs = Infinity;
   for (const Q of S.players) {
     if (!enemy(Q.id) || Q.absent || Q.out) continue;
     const E = getE(Q.lander);
     let s = L && E ? dist(L.x, L.y, E.x, E.y) : 1;
+    if (Q.id === 0 && rim < Infinity) s = Math.max(s, rim) * (crowd ? FORT_RIVAL.crowd : 1);
     s *= 0.8 + 0.4 * hash2(p * 7 + Q.id, Math.floor(S.time / 300), S.seed);
     if (S.time - (hit[Q.id] ?? -999) < 120) s *= 0.6;
     const theirs = army(Q.id);

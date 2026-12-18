@@ -1535,6 +1535,11 @@ const HOME_OIL = { r: 14, near: 6, far: 11.5, tiles: 3 };
 // The Redoubt (fairShare): Ringfall and the drizzle that strike within this many tiles of the first edge site's Command Base
 // strike the hill as well, at the same offset from its Command Base (the hill, player 0's, has no twin by the map's symmetry).
 const FORT_SHARE = 18;
+// The Redoubt (rivalOf; the owner's ask, Dec 18 2026: "soften the pile-on"): the hill in the middle is every edge site's
+// nearest colony, so by distance alone every rival marched on it from the start and it fell in 8 games of 9. An edge
+// site's computer weighs the hill as no nearer than its nearest foe round the rim, and `crowd` times further while
+// another edge site is already set on it: still attacked, but mostly by one at a time, and the rim fights too.
+const FORT_RIVAL = { crowd: 1.4 };
 /**
  * The Ring (SHAPE_PRESETS asteroids: ringMap in world.js, the space backdrop in js/ring.js). Two colonies, each on a home
  * asteroid, a rich rock in the middle, a chain of stepping stones between, and resource rocks beside them, in empty space:

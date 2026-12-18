@@ -464,6 +464,19 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   (`fairHome`), and a spot within `FORT_SHARE` (18) tiles of it strikes the hill too, at the same offset.
 - **The rival** treats the hill as a fortress (`fortressHome`, up to 14 ramp tiles off it, player 0's only): from midgame
   it may span the cliff with a Viaduct rather than come up a ramp it holds.
+- **No pile-on** (`rivalOf`, `FORT_RIVAL`; the owner's ask of Dec 18 2026, "soften the pile-on"): the hill is every edge
+  site's nearest colony, so by distance alone every rival marched on it from the start (it fell in 8 of 9 benched games,
+  once at 5.6 minutes). An edge site's computer weighs the hill as no nearer than its nearest foe round the rim, and
+  `FORT_RIVAL.crowd` (1.4) times further while another edge site's computer is already set on it (`P.rival`,
+  `P.rivalUntil`): the hill is still attacked, mostly by one at a time, and the edge sites fight each other too. A
+  preference only: no bonus, no handicap, no timer, and with one rival (two colonies) it changes nothing.
+- **A computer on the hill** (player 0 played by the computer: `aiHillPits`, `AI_HILL_PITS`; the owner's ask, "make the
+  computer on the hill use mortar pits") puts Mortar Pits on the hilltop behind its ramp heads (`aiHillRamps`: the runs
+  of ramp tiles leading off `fortressHome`), 3 to 8 tiles in (5 best) on its own land, where their shells reach down the
+  ramp: the first from 4 minutes, one more every 2 minutes, up to two behind each ramp its land reaches, the ramp with
+  the fewest first (the one nearest a foe on a tie). Each is a `P.defWant` (`hill`) built as a blob's Mortar Pit is
+  (`blobFirst`: past the usual site cap, its Alloy delivered to the site), and ahead of the colony's savings and the
+  extra sites for supply; the usual price and builders.
 - tools/redoubt-test.js checks every size, three terrains, three seeds and two to four players: player 0 on the hill,
   the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry

@@ -283,6 +283,63 @@ function aiHomeFirst(p, lander) {
 }
 
 /**
+ * The Redoubt (the owner's ask, Dec 18 2026: "make the computer on the hill use mortar pits"): a computer colony holding
+ * the hill (player 0's) puts Mortar Pits on the hilltop behind its ramp heads, `back` tiles in, where their shells reach
+ * down the ramp and out over its foot (3 to `far` tiles in, on its own land: a ramp its land doesn't reach yet waits). The
+ * first from `from` s, then one more every `every` s, up to `perRamp` behind each ramp: the ramp with the fewest first
+ * (within `far` tiles of its head), the one nearest a foe's Command Base on a tie.
+ * The usual site, costs and builders (P.defWant, aiSearchSpot): no bonus.
+ */
+const AI_HILL_PITS = { from: 240, every: 120, perRamp: 2, back: 5, far: 8 };
+/** The Redoubt's hill (fortressHome of player 0): its ramp heads, each the middle of a run of ramp tiles leading off it. [{ x, y }] */
+function aiHillRamps(p) {
+  const mask = fortressHome(p);
+  if (!mask) return [];
+  const W = S.W, N = W * S.H, exits = [];
+  for (let t = 0; t < N; t++) {
+    if (!mask[t]) continue;
+    const i = t % W;
+    for (const u of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
+      if (u < 0 || u >= N || mask[u] || S.terrain[u] !== T_GROUND) continue;
+      if (S.ramp[u] && S.elev[u] === S.elev[t] - 1 && !exits.includes(u)) exits.push(u);
+    }
+  }
+  const heads = [], used = new Set();
+  for (const t0 of exits) {
+    if (used.has(t0)) continue;
+    const run = [t0];
+    used.add(t0);
+    for (let h = 0; h < run.length; h++) for (const u of exits) if (!used.has(u) && dist2(u % W, (u / W) | 0, run[h] % W, (run[h] / W) | 0) <= 8) { used.add(u); run.push(u); }
+    heads.push({ x: run.reduce((a, u) => a + (u % W), 0) / run.length, y: run.reduce((a, u) => a + ((u / W) | 0), 0) / run.length });
+  }
+  return heads;
+}
+function aiHillPits(p, me, counts) {
+  const P = S.players[p], H = AI_HILL_PITS;
+  if (S.time < H.from || S.time - (P.hillPitAt ?? -1e9) < H.every || me.some((b) => b.type === 'mortar' && !b.built)) return;
+  const L = getE(P.lander), lv = L ? S.elev[tIdx(L.x, L.y)] : -1;
+  // (only the ramps its land reaches: a spot of its own on the hilltop 3 to `far` tiles in from the head)
+  const F = H.far, heads = aiHillRamps(p).filter((h) => {
+    for (let j = Math.floor(h.y - F); j <= Math.ceil(h.y + F); j++) for (let i = Math.floor(h.x - F); i <= Math.ceil(h.x + F); i++) {
+      if (!inMap(i, j)) continue;
+      const t = tIdx(i, j), d2 = dist2(i, j, h.x, h.y);
+      if (d2 >= 9 && d2 <= F * F && S.owner[t] === p && S.elev[t] === lv && !S.bAt[t]) return true;
+    }
+    return false;
+  });
+  if (!heads.length) return;
+  const pits = me.filter((b) => b.type === 'mortar');
+  const at = (h) => pits.filter((b) => dist2(b.x, b.y, h.x, h.y) <= F * F).length;
+  const want = Math.min(H.perRamp * heads.length, 1 + Math.floor((S.time - H.from) / H.every));
+  if (heads.reduce((n, h) => n + Math.min(H.perRamp, at(h)), 0) >= want) return;
+  const foeD = (h) => { let d = Infinity; for (const Q of S.players) { const E = !Q.out && !Q.absent && foes(Q.id, p) && !isWild(Q.id) && getE(Q.lander); if (E) d = Math.min(d, dist(h.x, h.y, E.x, E.y)); } return d; };
+  const h = heads.filter((k) => at(k) < H.perRamp).sort((a, c) => at(a) - at(c) || foeD(a) - foeD(c))[0];
+  if (!h) return;
+  P.defWant = { type: 'mortar', n: (counts.mortar || 0) + 1, until: S.time + 120, x: Math.round(h.x), y: Math.round(h.y), hill: 1 };
+  P.hillPitAt = S.time;
+}
+
+/**
  * Mortar Pits and Bunkers round its own Command Base (aiGuardHome), early: AI_RING.steps [minute, kind] each wanted
  * from then on within AI_RING.r tiles of it (a fourth step, a third colony's worth, with three or more colonies).
  */
@@ -777,6 +834,9 @@ function aiThink(p) {
       P.defAt = S.time;
     }
   }
+  // The Redoubt's hill (aiHillPits): Mortar Pits behind its ramp heads, one more every so often (before the calls below:
+  // on the hill, the ramp heads are where its guns belong).
+  if (p === 0 && fortMap(S.settings) && warOn() && !few && !(P.defWant && S.time < P.defWant.until)) aiHillPits(p, me, counts);
   // An army parked on its land, or within 14 tiles of its Command Base, while none of its forts is being hit (so
   // nothing above asks for a defence): four or more enemy warbots standing there call for a Mortar Pit, the one gun
   // that reaches them from out of their own reach, by the fort nearest them, 7 to 10 tiles from where they stand (see
@@ -1085,8 +1145,9 @@ function aiThink(p) {
   const upFirst = !!(P.defWant && P.defWant.up && S.time < P.defWant.until && S.time >= UPLINK.online - 60 && (counts.bunker || 0) < P.defWant.n);
   if (upFirst) { siteCap = Math.max(siteCap, capBefore, sites + 1); plan = [['bunker', P.defWant.n]].concat(plan); }
   // A Mortar Pit against a rival's blob (P.defWant.blob, see aiBlob) doesn't wait for a free site either, and goes up as
-  // soon as the Cement is there (its Alloy delivered to the site): waiting, it waited behind the Mines and Outposts.
-  const blobFirst = !!(P.defWant && P.defWant.blob && S.time < P.defWant.until && (counts.mortar || 0) < P.defWant.n);
+  // soon as the Cement is there (its Alloy delivered to the site): waiting, it waited behind the Mines and Outposts. (So
+  // does one behind The Redoubt's ramp heads, P.defWant.hill: aiHillPits.)
+  const blobFirst = !!(P.defWant && (P.defWant.blob || P.defWant.hill) && S.time < P.defWant.until && (counts.mortar || 0) < P.defWant.n);
   if (blobFirst) siteCap = Math.max(siteCap, capBefore, sites + 1);
   // The late game of a Nuclear race (AI_MEGA.reactorAt on): with Uranium in hand or a Mine on a deposit and no Reactor,
   // the Reactor goes first, past the usual limit on sites (see aiUranium). Tenth in the plan it waited behind every
@@ -1143,9 +1204,10 @@ function aiThink(p) {
       if (sites >= upCap && type !== 'lab' && type !== 'works') continue; // (the room made for the Lab or the Works: theirs alone)
       if (type === 'turret' && firstTurret && S.time <= defAt && !aiMurCut(P)) continue;
       const restoreCharge = type === 'charger' && replaceCharger;
+      const hillPit = type === 'mortar' && blobFirst && !!P.defWant.hill; // (The Redoubt's hill, aiHillPits: before the extra sites for supply and its savings)
       if (few && !restoreCharge && (!AI_CHAIN.includes(type) || counts[type])) continue; // triage: only a missing link of the chain
       // Extra sites are for urgent supply only. Trade and a missing factory can qualify at the same time.
-      if (sites >= maxSites && (cementStarved || fiberStarved || starved.length || tradeFirst) &&
+      if (sites >= maxSites && !hillPit && (cementStarved || fiberStarved || starved.length || tradeFirst) &&
           !(cementStarved && type === 'kiln') && !(fiberStarved && type === 'harvester') &&
           !starved.includes(type) && !(tradeFirst && type === 'terminal')) continue;
       if (flakFirst && sites >= capBefore && type !== airGun && !restoreCharge) continue;
@@ -1168,7 +1230,7 @@ function aiThink(p) {
       if ((type === 'farm' || type === 'pump' || type === 'refinery') && (counts[type] || 0) >= 1 && playerGoods(p).fuel > 10 && !P.fuelShort && !(airFuel && (type === airFuel.type || type === 'pump'))) continue;
       if ((counts[type] || 0) >= want) continue;
       // (An Architect saves from early on: its first Ammo Plant and first turret don't wait for it.)
-      if (saving && type !== saving && type !== 'keep' && type !== 'terminal' && type !== 'airfield' && type !== 'launchpad' && !(type === airGun && flakFirst) && !BDEFS[type].nuke &&
+      if (saving && !hillPit && type !== saving && type !== 'keep' && type !== 'terminal' && type !== 'airfield' && type !== 'launchpad' && !(type === airGun && flakFirst) && !BDEFS[type].nuke &&
           !(st.missiles && !counts[type] && (type === 'turret' || type === 'armory')) && (BDEFS[type].cost.alloy || BDEFS[type].cost.chip)) continue;
       // Keep enough Fiber for a Harvester while none is cutting: without Fiber there's no way back.
       if (type !== 'harvester' && fiberLow && (BDEFS[type].cost.fiber || 0) > 0 && playerGoods(p).fiber - BDEFS[type].cost.fiber < BDEFS.harvester.cost.fiber) continue;
@@ -7328,6 +7390,8 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         s = -Math.abs(df - want - 0) * 1.5 - dist(i, j, ex, ey) * 0.25 + Math.min(dk, 8) * 0.5;
         // (Against a parked army, at.ax: 7 to 10 tiles from it, so that it is in reach and the builder isn't.)
         if (at && at.ax !== undefined) { const da = dist(i, j, at.ax, at.ay); if (da < 7) continue; s = -Math.abs(da - 8.5) * 2 - Math.abs(df - want) * 0.5 + Math.min(dk, 8) * 0.3; }
+        // (The Redoubt's hill, aiHillPits: on the hilltop, AI_HILL_PITS.back tiles in from the ramp head, clear of the others.)
+        if (at && at.hill) { if (S.elev[j * S.W + i] !== S.elev[tIdx(lander.x, lander.y)]) continue; const dh = dist(i, j, at.x, at.y); if (dh < 3 || dh > AI_HILL_PITS.far) continue; s = -Math.abs(dh - AI_HILL_PITS.back) * 2 + Math.min(dk, 6) * 0.4; }
       } else if (type === 'barracks') {
         // Close behind the fort it gathers its army at (P.barWant, see aiBarracks): AI_BARRACKS.back tiles from it, on
         // the side away from the enemy rather than out in front, and clear of its other Barracks. (Never in an enemy
