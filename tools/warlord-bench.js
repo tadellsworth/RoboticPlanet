@@ -192,9 +192,10 @@ const game = new Function('sfx', source + `
     // The turtler holds: no raids, attacks, marches or forward Outposts, but in a push.
     const P0 = S.players[ME];
     // The Mandate Array (MANDATE): the turtler counts as a person's colony for it (it keeps its robots when held, and slips
-    // the hold at the Array: mandateSlip), and BENCH_MANDATE=1 turns the rival's own use on (MANDATE.ai) to bench it.
-    if (!RIVAL_OPP) P0.mnPerson = true;
-    if (process.env.BENCH_MANDATE === '1') MANDATE.ai = true;
+    // the hold at the Array: mandateSlip) and never builds one. The rival's own use (MANDATE.ai, Sovereign's by default):
+    // BENCH_MANDATE=0 turns it off, =1 on from Warlord (as before Dec 18 2026), =LEVEL on from that level.
+    if (!RIVAL_OPP) { P0.mnPerson = true; if (typeof aiMandateOn === 'function') { const f = aiMandateOn; aiMandateOn = (p) => p !== ME && f(p); } }
+    { const m = process.env.BENCH_MANDATE; if (m !== undefined && m !== '') MANDATE.ai = m === '0' ? '' : m === '1' ? true : m; }
     const raid = aiRaid, scorch = aiRaidScorch, march = aiMarch, push = aiPush, place = placeSite;
     // (The turtler stands in for a person, whose play doesn't change with the rival's code: a new rival rule goes behind
     // a function of the player that is wrapped off for colony 1 here, checked for with typeof so an older git-ref runs

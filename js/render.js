@@ -14854,7 +14854,7 @@ const MEGA_LAMPS = {
   dome: { pad: [0.195, 0.8, 0.34, 0.155, 0.84, 0.885], lamps: [[0.5, 0.33, 'o'], [0.23, 0.31, 'r'], [0.8, 0.81, 'r'], [0.735, 0.37, 'w']] },
   sunder: { pad: [0.22, 0.78, 0.325, 0.2, 0.8, 0.82], lamps: [[0.27, 0.175, 'r'], [0.73, 0.175, 'r'], [0.5, 0.19, 'r'], [0.25, 0.31, 'w'], [0.75, 0.31, 'w']] },
   gup: { pad: [0.22, 0.775, 0.365, 0.195, 0.8, 0.865], lamps: [[0.29, 0.37, 'r'], [0.71, 0.37, 'r'], [0.25, 0.74, 'r'], [0.37, 0.69, 'w'], [0.63, 0.69, 'w']] },
-  mandate: { pad: [0.22, 0.775, 0.445, 0.195, 0.8, 0.945], lamps: [[0.498, 0.322, 'r'], [0.454, 0.427, 'o'], [0.375, 0.765, 'w'], [0.59, 0.765, 'w']] }, // (its frame's anchor 0.68: the Uplink's pad 0.08 lower; the mast light, the feed, the floods at the tower's foot)
+  mandate: { pad: [0.22, 0.775, 0.445, 0.195, 0.8, 0.945], lamps: [[0.431, 0.517, 'r'], [0.569, 0.517, 'r'], [0.375, 0.765, 'w'], [0.59, 0.765, 'w']] }, // (its frame's anchor 0.68: the Uplink's pad 0.08 lower; the red lights under the deck's front corners, the floods at the tower's foot: the feed horn's glow turns with its head, drawMandate)
   deepcore: { pad: [0.22, 0.775, 0.365, 0.195, 0.8, 0.865], lamps: [[0.445, 0.275, 'r'], [0.35, 0.285, 'r'], [0.545, 0.285, 'r'], [0.34, 0.34, 'w'], [0.545, 0.34, 'w']] },
   atmos: { pad: [0.195, 0.8, 0.42, 0.19, 0.81, 0.925], lamps: [[0.35, 0.35, 'r'], [0.69, 0.35, 'r'], [0.52, 0.215, 'r'], [0.23, 0.38, 'w'], [0.76, 0.38, 'w']] },
   // (Terraforming stage 5: framed as the Deep Core; tools/install_t5.py prints the marks)
@@ -15237,18 +15237,53 @@ function drawGup(ctx, cx, cy, s, owner, b) {
 }
 
 /*
- * The Mandate Array (MANDATE; the owner's look A, the Crown Dish): its pad (mandate@T; going up, mandate-site1@T then
- * mandate-site2@T: drawSunderSite), and in code
- * (drawMandateBeams) its lock: a beam in its owner's colour from its feed to the target's Command Base, pulses running
- * along it and rings tightening round the base as the lock fills; jammed or stalled it flickers red. Holding a colony,
- * a thin steady beam, and a slow ring round the held base in the holder's colour.
+ * The Mandate Array (MANDATE; the owner's look A, the Crown Dish): its tower on its pad (mandate@T; going up,
+ * mandate-site1@T then mandate-site2@T: drawSunderSite) and its head, the turned mount and the dish (mandate-head-K@T, 16
+ * ways, as a turret's: turretHead), slewing round to face the Command Base of the colony it locks onto or holds, and back
+ * to rest (south-west, scanning slowly) when it has none (mandateHeadAim: looks only, worked out from the target as it is
+ * drawn). In code (drawMandateBeams) its lock: a beam in its owner's colour from its feed horn to the target's Command
+ * Base, pulses running along it and rings tightening round the base as the lock fills; jammed or stalled it flickers
+ * red. Holding a colony, a thin steady beam, and a slow ring round the held base in the holder's colour.
  */
-/** Where the beam leaves the Array, in tiles from its square's middle on screen (tools/install_mandate.py prints it). */
-const MANDATE_MARKS = { emit: [-0.234, -1.285] };
+/** Where the beam leaves the Array with its head turned way k of 16, in tiles from its square's middle on screen (tools/install_mandate.py prints them). */
+const MANDATE_HEADS = [[0.442,-1.596],[0.411,-1.458],[0.316,-1.339],[0.172,-1.259],[0.0,-1.231],[-0.172,-1.259],[-0.316,-1.339],[-0.411,-1.458],[-0.442,-1.596],[-0.406,-1.733],[-0.309,-1.847],[-0.166,-1.923],[0.0,-1.95],[0.166,-1.923],[0.309,-1.847],[0.406,-1.733]];
+/** How the Array's head turns: radians a second (a heavy dish, slower than a gun), its rest heading, the idle scan's swing and pace. */
+const MANDATE_SLEW = { rate: 0.45, rest: Math.PI * 0.75, scan: 0.45, pace: 0.05 };
+const _mdHead = new Map();
+/** Where Mandate Array b's dish faces now (radians on screen, 0 right, clockwise), turned toward its target as it is drawn. */
+function mandateHeadAim(b) {
+  if (!b || !b.id) return MANDATE_SLEW.rest;
+  const to = (b.mnHold ?? -1) >= 0 ? b.mnHold : b.mnTo ?? -1, L = to >= 0 && S.players[to] ? getE(S.players[to].lander) : null;
+  const c = bCentre(b), lc = L && bCentre(L);
+  const want = lc ? Math.atan2(lc.y - c.y, lc.x - c.x) : MANDATE_SLEW.rest + MANDATE_SLEW.scan * Math.sin(S.time * MANDATE_SLEW.pace + b.id);
+  let h = _mdHead.get(b.id);
+  if (!h) { h = { a: want, t: S.time }; _mdHead.set(b.id, h); if (_mdHead.size > 64) for (const k of _mdHead.keys()) { const e = getE(k); if (!e || e.dead) _mdHead.delete(k); } }
+  const dt = Math.min(1, Math.max(0, S.time - h.t)); h.t = S.time;
+  if (b.built && !megaOut(b)) { // (knocked out or offline, it stands still)
+    const d = Math.atan2(Math.sin(want - h.a), Math.cos(want - h.a)), m = MANDATE_SLEW.rate * dt;
+    h.a = Math.abs(d) <= m ? want : h.a + Math.sign(d) * m;
+  }
+  return h.a;
+}
+/** Which of its 16 heads Mandate Array b shows (the way nearest its aim). */
+function mandateHeadWay(b) { return ((Math.round(mandateHeadAim(b) / (Math.PI / 8)) % 16) + 16) % 16; }
 function drawMandate(ctx, cx, cy, s, owner, b) {
   const art = artFor('mandate', owner);
-  if (art) { drawMegaArt(ctx, art, cx, cy, s, b); megaNight(ctx, art, cx, cy, s, owner, b); return; }
-  drawMegaPlain(ctx, 'mandate', cx, cy, s, owner, b);
+  if (!art) { drawMegaPlain(ctx, 'mandate', cx, cy, s, owner, b); return; }
+  drawMegaArt(ctx, art, cx, cy, s, b); megaNight(ctx, art, cx, cy, s, owner, b);
+  const k = b && b.id ? mandateHeadWay(b) : 6, head = artFor('mandate-head-' + k, owner);
+  if (!head) return;
+  drawMegaArt(ctx, head, cx, cy, s, b);
+  // at night its feed horn glows in its owner's colour (the head's own lamp, where it is turned)
+  const on = TOD.active && !R.inMap ? Math.min(1, TOD.state.lights || 0) : 0, m = MANDATE_HEADS[k] || MANDATE_HEADS[0];
+  if (b && b.id && b.built && on > 0.01 && !nightDark(b)) {
+    const x = cx + m[0] * s, y = cy + m[1] * s, rr = s * 0.26, ga = ctx.globalAlpha;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = ga * on * (0.8 + 0.2 * Math.sin(R.time * 1.6 + b.id));
+    ctx.drawImage(glowDisc(PLAYER_COLORS[owner] || '#e6d4ff'), x - rr, y - rr, rr * 2, rr * 2);
+    ctx.globalAlpha = ga * on * 0.9; ctx.drawImage(glowDisc('#ffffff'), x - rr * 0.3, y - rr * 0.3, rr * 0.6, rr * 0.6);
+    ctx.restore();
+  }
 }
 /** Every Mandate Array's beam on the screen, locking or holding (see drawMandate). */
 function drawMandateBeams(ctx, ox, oy, z) {
@@ -15258,7 +15293,7 @@ function drawMandateBeams(ctx, ox, oy, z) {
     if (to < 0 || !S.players[to]) continue;
     const L = getE(S.players[to].lander);
     if (!L) continue;
-    const c = bCentre(b), m = MANDATE_MARKS.emit, x0 = ox + (c.x + m[0]) * z, y0 = oy + (c.y + m[1]) * z, lc = bCentre(L), x1 = ox + lc.x * z, y1 = oy + lc.y * z;
+    const c = bCentre(b), m = MANDATE_HEADS[mandateHeadWay(b)] || MANDATE_HEADS[0], x0 = ox + (c.x + m[0]) * z, y0 = oy + (c.y + m[1]) * z, lc = bCentre(L), x1 = ox + lc.x * z, y1 = oy + lc.y * z;
     const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
     if (maxX < -z * 4 || minX > R.w + z * 4 || maxY < -z * 4 || minY > R.h + z * 4) continue;
     const hold = (b.mnHold ?? -1) >= 0, bad = hold ? !!b.mnStarve || !!b.mnSlip : !!b.mnJam || !b.mnPow;

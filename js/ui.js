@@ -426,7 +426,7 @@ const DIFF_INFO = {
   normal: 'Colonist: a fair fight. The rival expands, raids your roads and attacks in force.',
   hard: 'Commander: a fast rival that lands with extra goods and attacks early and often.',
   warlord: 'Warlord: the hardest fair rival. Much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
-  sovereign: `Sovereign: the hardest, and given advantages. A Warlord with ${Math.round((SOVEREIGN.from - 1) * 100)}% more income growing to ${Math.round((SOVEREIGN.to - 1) * 100)}% by ${Math.round(SOVEREIGN.by / 60)} minutes, a robot limit of ${MAX_BOTS + SOVEREIGN.bots}, army robots built ${SOVEREIGN.armyBuild} times as fast for ${Math.round(SOVEREIGN.armyCost * 100)}% of the parts, and an army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% tougher and harder-hitting, ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% by ${Math.round(SOVEREIGN.fight[2] / 60)} minutes. It attacks in one big wave and shells your forts from out of range. For one who beats Warlords.`,
+  sovereign: `Sovereign: the hardest, and given advantages. A Warlord with ${Math.round((SOVEREIGN.from - 1) * 100)}% more income growing to ${Math.round((SOVEREIGN.to - 1) * 100)}% by ${Math.round(SOVEREIGN.by / 60)} minutes, a robot limit of ${MAX_BOTS + SOVEREIGN.bots}, army robots built ${SOVEREIGN.armyBuild} times as fast for ${Math.round(SOVEREIGN.armyCost * 100)}% of the parts, and an army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% tougher and harder-hitting, ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% by ${Math.round(SOVEREIGN.fight[2] / 60)} minutes. It attacks in one big wave, shells your forts from out of range and, from ${Math.round(MANDATE.aiAt / 60)} minutes, builds the Mandate Array to take a colony over. For one who beats Warlords.`,
 };
 /** What each Horde level plays like (the Match section's line, Horde mode: the Waves row). */
 const HORDE_DIFF_INFO = {
@@ -6372,7 +6372,7 @@ function renderMandateSection(b) {
     h += `<div class="kv"><span>Upkeep</span><span>${per(rate)} a minute from storage${left < Infinity ? ` (about ${fmtSecs(left)} in store)` : ''}, and a Fuel every ${MANDATE.genFuel} s from each Generator</span></div>`;
     h += `<button class="btn" id="sh-mnd-stop">Stand down (the lock is lost)</button>`;
   } else {
-    h += `<div class="kv"><span>Power</span><span>${gens >= MANDATE.gens ? `${gens} Generators with Fuel` : `<b>None</b>: ${gens} of ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`}</span></div>`;
+    h += `<div class="kv"><span>Power</span><span>${gens >= MANDATE.gens ? `${gens} Generators with Fuel` : `<b>None</b>: ${mandateGensShort(b) || `${gens} of ${MANDATE.gens} Generators with Fuel within ${MANDATE.reach} tiles`} (${gens} of ${MANDATE.gens} now)`}</span></div>`;
     if (why) h += `<p class="hint">${why}</p>`;
     else if (!tg.length) h += '<p class="hint">No rival colony to take.</p>';
     else h += `<div class="actions" id="sh-mnd-to">${tg.map((Q) => { const w = mandateWhyNot(b, Q.id); return `<button class="btn${w ? '' : ' primary danger-glow'}" data-t="${Q.id}"${w ? ` disabled title="${w}"` : ''}><span class="dot" style="background:${PLAYER_COLORS[Q.id]}"></span> Take ${playerName(Q.id)}</button>`; }).join('')}</div>`;

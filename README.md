@@ -39,7 +39,8 @@ how goods move.
   (`aiSovExpand`), puts Mortar Pits (2, 4 from 20 minutes, 6 from 35, 8 from 50) on its land within 9.2 tiles of the
   turtle's guns and forts and out of reach of every gun but a Mortar Pit, pushing an Outpost up when there is no such
   spot (`aiSovPits`), and aims every Mortar Pit, as `ORDERS.focus` does, at the guns, then Walls, then forts in reach
-  while no enemy army is (`aiSovAim`, `b.sovAim`).
+  while no enemy army is (`aiSovAim`, `b.sovAim`). From `MANDATE.aiAt` (25 minutes) it builds the Mandate Array and locks
+  it onto its rival (`aiMandate`, below under Megastructures; the owner's call, Dec 18 2026: Sovereign's alone).
   Missions, Horde (`hordeLevelOn`) and Contingency stop at Warlord. Notes below that say Easy, Medium, Normal or Hard
   mean those keys: Settler, Pioneer, Colonist and Commander. The rival has a **doctrine**
   (Rival doctrine: the Steward, balanced, by default, or Random, the Warden (turtle), Salvager (raider), Herald (rusher)
@@ -5983,7 +5984,11 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     the music falls silent, then one answering tone (`gupanswer`).
   - **The Mandate Array** (`BDEFS.mandate`, `MANDATE`, `MANDATE_COST`; key M, short name Mandate; 60 Cement, 50 Alloy,
     40 Chips, 30 Crystal; 280 s; 3 × 3; armor 110; the owner's idea Dec 17 2026, a hijack of a rival colony; art: the owner's pick, look A, the Crown Dish,
-    `renderer/b/mandate.js`, with its two build stages, `mandate-site1@T` and `mandate-site2@T`, drawn as the Ray's). Opens at
+    `renderer/b/mandate.js`, with its two build stages, `mandate-site1@T` and `mandate-site2@T`, drawn as the Ray's; its tower
+    `mandate@T` and its head, the mount and the dish, `mandate-head-K@T` turned 16 ways, drawn as a turret's head by
+    `drawMandate`: `mandateHeadAim` slews it at `MANDATE_SLEW.rate` toward the Command Base of the colony it locks onto or
+    holds, idle back to rest south-west and a slow scan, in render only (`_mdHead`, not the simulation); the beam leaves
+    the feed horn where that head has it, `MANDATE_HEADS`). Opens at
     `MANDATE.at` (20 min; at once in a mission: `mandateOpen`). Its panel's **Command override** (`renderMandateSection`)
     has a **Take** button for each rival colony (`mandateWhyNot`: a foe still in, not the Murmur, with a Command Base, not
     held by anyone, not freed in the last `immune` (300) s: `S.hjImm`); the `mandateAim` order and function start a lock
@@ -6010,8 +6015,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     forced onto the holder's side but keeps its robots; its armed robots within `jam` tiles of the Array for `slip` (30) s
     in all (`b.mnSlip`, running back at `back` while none are there) slip it. **The Mandate win** (`mandateTick`,
     `S.hjWin`): a colony whose every rival still in is held by its team for `settle` (120) s (`settleP`, 300, with a
-    person's colony among them: time to march to the Array and slip it) wins, `S.endHow` `'mandate'` (not in a mission or Colony); `eliminate`'s last-team-standing win goes to the holder
-    (`hjBoss`); the end screen says so, and a person held by the winner has lost. **The rivals** (`aiMandate`, only while `MANDATE.ai` is on: off, benched Dec 18 and it won them nothing, IDEAS.md): Warlord and up, from `aiAt` (35 min), never against their two-megastructure cap, with a colony to take (`aiMandateTarget`: the biggest army, a computer's first; `mandatePerson` counts a person's, and the bench's turtler, `P.mnPerson`) and half its Cement and Crystal in hand (`aiMandateFunds`; its site's Alloy and Chips come first); built, with `AI_MANDATE_KEEP` (8 Chips, 16 Crystal) in store it locks on, its Foundry resting till then and whenever the store drops under that (`aiMandateRest`). A colony locked onto (or its team: `aiMandateFoe`) marches to jam it
+    person's colony among them: time to march to the Array and slip it) wins, `S.endHow` `'mandate'` (not in a mission or Colony; played on past a win, `S.endless`, the Array locks, holds and is paid for as ever, only this win is spent; short of power its status and panel say how many Generators it lacks, `mandateGensShort`); `eliminate`'s last-team-standing win goes to the holder
+    (`hjBoss`); the end screen says so, and a person held by the winner has lost. **The rivals** (`aiMandate`, while `aiMandateOn`: `MANDATE.ai` names the lowest level that uses it, `'sovereign'`, the owner's call of Dec 18 2026, Sovereign alone (`aiSovereign`, so the benches' stand-ins for a person never do); `true` from Warlord, `''` none; IDEAS.md): from `aiAt` (25 min), never against their two-megastructure cap, with a colony to take (`aiMandateTarget`: its rival, `rivalOf`, Sovereign's land leader in a free-for-all and the opponent in a one-on-one, else the biggest army, a computer's first; `mandatePerson` counts a person's, and the bench's turtler, `P.mnPerson`) and half its Cement and Crystal in hand (`aiMandateFunds`; its site's Alloy and Chips come first), on the side of its Command Base away from its rival (`aiMegaSpot`); its `gens` Generators beside it, then `aiGuns` (2) Pulse Turrets toward its rival; built, with `aiGuard` (6) armed warbots within 14 tiles and `AI_MANDATE_KEEP` (8 Chips, 16 Crystal) in store it locks on, its Foundry resting till then and whenever the store drops under that (`aiMandateRest`); a foe's warbot jamming it while it locks or holds calls its spare army, garrisons too, to a flag by it every 30 s (`aiMandateGuard`, `P.mnGuardRally`). A colony locked onto (or its team: `aiMandateFoe`) marches to jam it
     (`aiJamGup`), and its Missiles and bombers go for a locking or holding Array first. In the Economy panel (`ecMandate`)
     the upkeep on Crystal and Chips, and the time left; on the event card (`mandateCard`, `#gup-card`) each lock under way
     and a Mandate win's countdown; on the map (`drawMandateBeams`) the lock's beam and rings closing on the target base,

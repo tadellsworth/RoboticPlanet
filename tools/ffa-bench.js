@@ -34,7 +34,8 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
     newGame({ shape: shapeId, seed, size, rough, players: 3, humans: [], mode: 'versus', difficulty, style: styles[0], styles: styles.length > 1 ? styles : undefined,
       nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture', upgrades: 'off' });
     S.watch = true;
-    if (process.env.BENCH_MANDATE === '1' && typeof MANDATE !== 'undefined') MANDATE.ai = true; // (the rivals' Mandate Arrays: benched before they're on)
+    // (the rivals' Mandate Arrays, MANDATE.ai: Sovereign's by default; BENCH_MANDATE=0 off, =1 from Warlord, =LEVEL from that level)
+    { const m = process.env.BENCH_MANDATE; if (m !== undefined && m !== '' && typeof MANDATE !== 'undefined') MANDATE.ai = m === '0' ? '' : m === '1' ? true : m; }
     const N = 3, r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const armed = (u) => !u.dead && !u.inside && isArmy(u) && botArmed(u) && !aloft(u);
     const armyOf = (q) => S.bots.filter((u) => !u.dead && u.owner === q && isArmy(u)).length;
@@ -58,10 +59,16 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
       }
       return take(b, by);
     };
-    const cap = Math.round(minutes * 60 / SIM_STEP), sec = Math.round(1 / SIM_STEP);
+    const cap = Math.round(minutes * 60 / SIM_STEP), sec = Math.round(1 / SIM_STEP), mdB = new Map();
     while (S.winner < 0 && S.tick < cap) {
       simStep(SIM_STEP);
       if (S.tick % sec) continue;
+      if (S.tick % (sec * 10) === 0) for (const b of S.buildings) if (BDEFS[b.type].mandate) { // (each Mandate Array: its site, built, fallen)
+        const m = mdB.get(b.id) || (mdB.set(b.id, { p: b.owner + 1, site: mins(), up: null, fell: null }), mdB.get(b.id));
+        if (m.up === null && b.built && !b.dead) m.up = mins();
+        if (m.fell === null && b.dead) m.fell = mins();
+      }
+      if (S.tick % (sec * 10) === 0) for (const [id, m] of mdB) if (m.fell === null && !getE(id)) m.fell = mins();
       for (let k = 0; k < N; k++) {
         const L = getE(home[k]), c = st[k];
         if (!L || L.dead || L.owner !== k || S.players[k].out) continue;
@@ -80,7 +87,7 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
       }
     }
     for (const c of st) if (c.on) { c.on.end = 'open'; c.on.secs = Math.round(S.time - c.on.t0); assaults.push(c.on); }
-    return { shape, seed, size, rough, difficulty, styles: S.players.slice(0, N).map((P) => P.style), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), how: S.endHow || null, md: (S.log || []).filter((e) => /^md/.test(e.k)).map((e) => [Math.round(e.t / 6) / 10, e.k, e.p, e.q ?? null]), fell, knockouts, assaults: assaults.map(({ t0, ...a }) => a),
+    return { shape, seed, size, rough, difficulty, styles: S.players.slice(0, N).map((P) => P.style), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), how: S.endHow || null, md: (S.log || []).filter((e) => /^md/.test(e.k)).map((e) => [Math.round(e.t / 6) / 10, e.k, e.p, e.q ?? null]), mdArrays: [...mdB.values()], fell, knockouts, assaults: assaults.map(({ t0, ...a }) => a),
       end: S.players.slice(0, N).map((P, q) => ({ out: !!P.out, army: armyOf(q), bots: S.bots.filter((u) => !u.dead && u.owner === q).length })) };
   })`)(() => {}, ASSAULT)({ shape, seed, size, rough, minutes, difficulty, doctrines });
 }

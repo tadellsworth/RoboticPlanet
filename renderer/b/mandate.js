@@ -14,6 +14,9 @@
 import { site } from './t5kit.js';
 const Q = new URLSearchParams(location.search);
 const V = (Q.get('v') || 'a').toLowerCase(), SITE = +(Q.get('site') || 0);
+// look A comes in two layers, as the Lance (part=base: the tower without its head; part=head&rot=k&n=N: the head alone,
+// turned to way k of N; part=whole: both, the head at rot): the game turns the head to the colony it locks onto
+const PART = Q.get('part') || 'base', ROT = +(Q.get('rot') ?? 6), NR = +(Q.get('n') || 16);
 const PI = Math.PI;
 export const config = { pad: false };
 
@@ -73,14 +76,20 @@ export default function (L) {
         strut(leg(s, t, y1), leg(s2, t2, y1), 0.24, mat);
       }
     }
-    // the platform at the top: a deck, a rail, the turned dish mount
+    // the platform at the top: a deck and a rail; the head (the turned mount and the dish) turns on it
     const TY = H + 0.2;
     box(6.4, 0.35, 6.4, T.greyD, 0, H - 0.2, 0, { dirt: 0.3 });
     hoop(3.0, 0.08, T.steel, 0, TY + 0.8, 0);
-    cyl(1.6, 1.4, T.white, 0, TY, 0, { seg: 24 });
-    cyl(1.7, 0.3, T.team, 0, TY + 1.1, 0, { seg: 24, ...T.nc });
-    // the dish: turned toward the horizon (south-west, toward the viewer's left), its bowl lit at the feed
-    const dish = new THREE.Group(); dish.position.set(0, TY + 4.2, 0); dish.rotation.set(1.0, -0.55, 0, 'YXZ'); L.group(0, 0, 0).add(dish);
+    // red lights hung under the deck's four corners (where the turning dish never reaches)
+    for (const [x, z] of [[-3.1, -3.1], [3.1, -3.1], [3.1, 3.1], [-3.1, 3.1]]) sphere(0.24, redL, x, H - 0.55, z, { cast: false });
+    mark('bcnW', -3.1, H - 0.55, 3.1); mark('bcnE', 3.1, H - 0.55, 3.1);
+    // ---- the head (part=head&rot=k&n=N: turned to way k of N, 0 east, then clockwise seen from above; the game turns it
+    // to the colony it locks onto): the turned mount with its team band, the dish tilted up 33 degrees toward the horizon
+    // that way, its four feed struts and lit violet feed horn, red lights round the rim
+    const head = L.group(0, 0, 0, 0); head.userData.head = true;
+    cyl(1.6, 1.4, T.white, 0, TY, 0, { seg: 24, parent: head });
+    cyl(1.7, 0.3, T.team, 0, TY + 1.1, 0, { seg: 24, ...T.nc, parent: head });
+    const dish = new THREE.Group(); dish.position.set(0, TY + 4.2, 0); dish.rotation.set(1.0, PI / 2, 0, 'YXZ'); head.add(dish);
     const DR = 6.6, F = 3.9;
     const pts = []; for (let k = 0; k <= 20; k++) { const r = (k / 20) * DR; pts.push(new THREE.Vector2(r, (r * r) / (4 * F))); }
     const bowl = mesh(new THREE.LatheGeometry(pts, 56), T.white, 0, 0, 0, { parent: dish, dirt: 0.2 }); bowl.material = T.white.clone(); bowl.material.side = THREE.DoubleSide;
@@ -92,13 +101,22 @@ export default function (L) {
     for (let k = 0; k < 8; k++) { const a = (k / 8) * 2 * PI; sphere(0.15, redL, Math.cos(a) * DR, HR + 0.2, Math.sin(a) * DR, { parent: dish, cast: false }); }
     strut([0, -1.2, 0], [0, -4.0, 0], 0.9, T.greyD, dish);
     mark('emit', 0, F + 0.6, 0, dish);
-    // a mast light on top, cable runs down a leg, the control block and cabinets at its foot
-    sphere(0.25, redL, 0, TY + 9.6, 0, { cast: false }); strut([0, TY + 1.4, 1.2], [0, TY + 9.4, 0], 0.12, T.grey);
+    head.rotation.y = -ROT * (PI * 2 / NR);
+    // the dish's shadow in the base layer, the same whichever way it turns: a round shadow-only disc at the dish's middle
+    // (it draws nothing itself; transparent, so the glow pass and the build stages leave it out)
+    if (PART === 'base') { const g = new THREE.CircleGeometry(DR * 0.8, 40); g.rotateX(-PI / 2); const m = mesh(g, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), 0, TY + 5.4, 0, { dirt: 0, cast: true }); m.castShadow = true; m.receiveShadow = false; }
+    // cable runs down a leg, the control block and cabinets at its foot
     hut(9.4, 9.6, 6, 4);
     cabinet(-12.6, -4); cabinet(-12.6, -1.6);
     pipe([[-11.5, 0.35, -2.8], [-5.6, 0.35, -2.8], [-4.2, 1.2, -3.6]], 0.2, M.paint('#b8452e', { rivets: false }));
-    if (dark) { pointLight('#e6d4ff', 7 * NB, -3, TY + 6, 3, 12); for (const [x, z] of [[-5.5, 5.5], [5.5, 5.5]]) pointLight('#eef4ff', 6 * NB, x, 1.2, z, 12); }
+    if (dark) {
+      // the feed's violet light falls on the dish from in front of it, whichever way it turns (the head's own render)
+      const a = ROT * (PI * 2 / NR); if (PART === 'head') pointLight('#e6d4ff', 7 * NB, Math.cos(a) * 4, TY + 6, Math.sin(a) * 4, 12);
+      if (PART === 'base') for (const [x, z] of [[-5.5, 5.5], [5.5, 5.5]]) pointLight('#eef4ff', 6 * NB, x, 1.2, z, 12);
+    }
     mark('base', 0, 0.6, 0);
+    if (PART === 'head') { L.hidePad(); for (const o of L.getRoot().children) if (o !== head && !o.isLight) o.visible = false; }
+    else if (PART !== 'whole') head.visible = false;
   } else if (V === 'b') {
     // ---- the phased wall: a raked frame 22 wide, panels 5 x 3, leaning back to the north, facing south (the viewer)
     const W = 22, rows = 3, cols = 6, PW = W / cols, PH = 3.6, LEAN = 0.6, Z0 = 1.5, Y0 = 1.6;
