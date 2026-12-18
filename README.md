@@ -4237,6 +4237,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   finger the 1–4 pips at the minimap's foot (tap an empty one to keep the view, a lit one to go there, hold to keep the
   view there instead). Kept in `S.camSpots`, an interface-only field saved with the game like `S.checkpointRun` (no rule
   reads it, `hashState` leaves it out; a save's values are checked before use); in multiplayer in `QOL.spots`, this tab only.
+- **Every unit is clickable** (`tapStack`, `unitPickD` in `js/ui.js`; `parkedSpot`, `trainBodyLine` in `js/render.js`):
+  a tap or click picks any unit, anyone's, where it is drawn: robots within a fingertip of their middle (bigger vehicles
+  from further), a ship's and an Airship's hull as an ellipse along its heading (`SHIP_SHAPE`, `AIRSHIP_ART`), a plane's
+  wings over the spot it flies above (drawn there, its shadow off down-sun; a spacecraft a little up the screen, as high
+  as it is), a Freight Train or Road Train anywhere along its wagons (the trail the renderer lays them on), a capital
+  ship's hull (`capAtTap`), a Harrow's bulk. A hit on a big hull ranks as a near miss on a robot (`0.3` of its
+  normalised distance), so a robot under the tap still comes first, and the rally flag and building under the tap still
+  come before any unit (tap again for the next). Units inside a building are picked only where they're drawn there
+  (`parkedSpot`, kept in step with the drawing): the lead plane at the head of an Airfield's runway, the Troop Carriers in
+  a Barracks' bay, the ship at a Port's dock, an Airship moored at its Mast, the pod docked at a Terminal, a spacecraft on
+  its pad. Every robot panel (`openBotSheet`) has the movement rows (`unitMoveRows`: speed measured over a second of game
+  time, else the vehicle's own `vel`; heading, from the end of its path or a creature's raid target, with the building
+  there) and the home button (`unitHome`: the building it's in, else its `home`, `post` or `nest`); a creature's says
+  what it's doing (`murmurActivity`) and has no battery row. A rival's, an ally's or a creature's panel says it can't
+  be ordered; picking never selects what you can't command (as before: warbots, Gunships, Graders and the Tunneler are
+  selected by a click) and never sends an order (`act`): selection is interface only. Box selection is unchanged (your
+  army only). Checked in the browser by `tools/unit-pick-e2e.js`.
 - **Follow** (`FOLLOW`, `followCam` in `js/ui.js`): **Follow** on any single robot's panel (`#sh-follow`: yours, an
   ally's, a rival's or a creature's; trains, trucks, ships, planes, warbots, Workers), or **F** while that panel is open
   (`SHEET_KEYS`; F is no robot panel's other button), keeps the camera centred on it, eased every frame (`1 − e^(−8·dt)`)

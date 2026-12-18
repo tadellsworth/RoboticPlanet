@@ -7627,15 +7627,55 @@ function tapStack(rally, b, wx, wy) {
   if (b) out.push({ kind: 'bld', e: b });
   const bots = [];
   for (const u of S.bots) {
-    if (u.dead || (u.inside && !parkedPick(u)) || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
-    if (BOTS[u.type].capital) { const e = capAtTap(u, wx, wy); if (e >= 0) bots.push([e, u]); continue; } // (a capital ship: anywhere on its hull, js/fleet.js)
-    const bt = BOTS[u.type], r2 = bt.airship ? 1.1 : bt.crawler || bt.truck || bt.rail || bt.magpod || bt.craft ? 0.6 : 0.3; // (an Airship is big)
-    const d = dist2(u.x, u.y - (bt.magpod ? MAGLEV.head : 0) - (u.alt || 0) * 0.35, wx, wy); // (a Maglev pod rides at deck height)
-    if (d < r2) bots.push([d, u]);
+    if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
+    // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
+    // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
+    const at = !u.inside ? u : parkedPick(u) ? u : parkedSpot(u);
+    if (!at) continue;
+    const d = unitPickD(u, at, wx, wy);
+    if (d >= 0) bots.push([d, u]);
   }
   bots.sort((p, q) => p[0] - q[0]);
   for (const [, u] of bots) out.push({ kind: 'bot', e: u });
   return out;
+}
+
+/**
+ * How close a tap at (wx, wy) is to unit u as it's drawn at `at` (u itself, or its parked spot: parkedSpot), or -1 when
+ * it misses: a robot within a fingertip of its middle (bigger vehicles from further), and the big ones anywhere on what's
+ * drawn: a capital ship's hull, a ship's or an Airship's hull along its heading, an aircraft's wings (drawn over the spot
+ * it flies over; a spacecraft a little up the screen, as high as it is), a train's or Road Train's wagons along the
+ * track, a Harrow's bulk. A hit on a big one's outline counts as far as a near miss on a robot, so a robot under the tap
+ * still comes first.
+ */
+function unitPickD(u, at, wx, wy) {
+  const bt = BOTS[u.type];
+  if (bt.capital) return capAtTap(u, wx, wy); // (a capital ship: anywhere on its hull, js/fleet.js)
+  const x = at.x, y = at.y - (bt.magpod ? MAGLEV.head : 0) - (bt.craft ? (u.alt || 0) * 0.35 : 0); // (a Maglev pod rides at deck height)
+  const hull = (hl, hb) => { // (an ellipse along its heading: 0 in the middle, 1 at the edge)
+    const f = at.face ?? u.rface ?? u.face ?? 0, c = Math.cos(f), s = Math.sin(f), dx = wx - x, dy = wy - y;
+    const e = sq((dx * c + dy * s) / hl) + sq((-dx * s + dy * c) / hb);
+    return e <= 1 ? e * 0.3 : -1;
+  };
+  if (bt.sea) { const [hl, hb] = SHIP_SHAPE[u.type] || [0.4, 0.1]; return hull(2 * hl + 0.12, 2 * hb + 0.22); } // (drawShip: 2 tiles of art)
+  if (bt.airship) { const alt = u.flight ? u.alt || 0 : 0, F = AIRSHIP_ART.frame * (0.94 + 0.1 * alt); return hull(F * 0.39, F * 0.19); } // (drawAirship)
+  if (bt.air) { const alt = u.flight ? u.alt || 0 : 0, L = (1.6 + 0.85 * alt) * (bt.bomber ? 0.72 : 1); return hull(L * 0.45, L * 0.34); } // (drawPlane: wings as wide as it is long)
+  if ((bt.rail || bt.train) && !u.inside) { // (its wagons, back along the track)
+    const P = trainBodyLine(u);
+    let best = Infinity;
+    for (let k = 1; k < P.length; k++) best = Math.min(best, segDist2(wx, wy, P[k - 1][0], P[k - 1][1], P[k][0], P[k][1]));
+    if (P.length === 1) best = dist2(P[0][0], P[0][1], wx, wy);
+    return best < 0.36 ? Math.min(best, dist2(x, y, wx, wy)) : -1;
+  }
+  if (bt.wild && typeof MURMUR_LOOK !== 'undefined' && MURMUR_LOOK[u.type] && MURMUR_LOOK[u.type].size > 1.5) { const r = MURMUR_LOOK[u.type].size * 0.36, d = dist2(x, y, wx, wy); return d < r * r ? (d / (r * r)) * 0.3 : -1; } // (a Harrow: the size of a hill)
+  const r2 = bt.crawler || bt.truck || bt.magpod || bt.craft ? 0.6 : 0.3, d = dist2(x, y, wx, wy);
+  return d < r2 ? d : -1;
+}
+
+/** Squared distance from (px, py) to the segment (ax, ay)-(bx, by). */
+function segDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1) : 0;
+  return sq(px - ax - dx * t) + sq(py - ay - dy * t);
 }
 
 function rallyAtTap(wx, wy) {
@@ -10646,8 +10686,63 @@ function renderFoundryOrders(b) {
   };
 }
 
+/**
+ * Where unit u belongs: the building it's in now, else its home (a plane's Airfield, a ship's Port, a vehicle's or
+ * worker's base), a warbot's garrison, a Murmur creature's nest. A building or null.
+ */
+function unitHome(u) {
+  for (const id of [u.inside, u.home, u.post, u.nest]) { const b = id ? getE(id) : null; if (b && !b.dead && BDEFS[b.type]) return b; }
+  return null;
+}
+
+/**
+ * The bot panel's movement rows (any unit, anyone's): how fast it's going (measured over the last second or so of game
+ * time; a vehicle's own speed while the game stands still), where it's heading (the end of its path, or a creature's
+ * raid), and the button that opens its home (unitHome). Display only: nothing here is an order.
+ */
+function unitMoveRows(u) {
+  const box = $('sh-move');
+  if (!box) return;
+  const M = UI.spd && UI.spd.id === u.id ? UI.spd : (UI.spd = { id: u.id, x: u.x, y: u.y, t: S.time, v: null });
+  if (S.time - M.t >= 1) { M.v = Math.hypot(u.x - M.x, u.y - M.y) / (S.time - M.t); M.x = u.x; M.y = u.y; M.t = S.time; }
+  else if (S.time < M.t) { M.x = u.x; M.y = u.y; M.t = S.time; } // (a checkpoint loaded)
+  const v = M.v !== null ? M.v : typeof u.vel === 'number' ? u.vel : null;
+  const rows = [];
+  if (v !== null && !(u.inside && v < 0.05)) rows.push(['Speed', v < 0.05 ? 'stopped' : `${v < 1 ? v.toFixed(2) : v.toFixed(1)} tiles a second`]);
+  let to = null;
+  if (u.path && u.path.length && (u.pi || 0) < u.path.length) { const t = u.path[u.path.length - 1]; if (typeof t === 'number') to = { x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5, t }; }
+  else if (BOTS[u.type].wild && u.task && u.task.x !== undefined) to = { x: u.task.x + 0.5, y: u.task.y + 0.5, t: inMap(u.task.x, u.task.y) ? tIdx(u.task.x, u.task.y) : -1 };
+  if (to && !u.inside && Math.hypot(to.x - u.x, to.y - u.y) >= 1.5) {
+    const b = to.t >= 0 && S.bAt[to.t] ? getE(S.bAt[to.t]) : null;
+    rows.push(['Heading', dirText(u, to) + (b && !b.dead ? `, to ${b.owner === ME ? 'your' : b.owner >= 0 && !isWild(b.owner) ? esc(playerName(b.owner)) + '\'s' : 'the'} ${BDEFS[b.type].name}` : '')]);
+  }
+  const html = rows.map(([k, w]) => `<div class="kv"><span>${k}</span><span>${w}</span></div>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+  const h = unitHome(u), hb = $('sh-home');
+  if (hb) {
+    hb.hidden = !h;
+    const txt = h ? `${h.id === u.inside ? 'Open the' : 'Its home: the'} ${BDEFS[h.type].name}` : '';
+    if (hb.textContent !== txt) hb.textContent = txt;
+  }
+}
+
+/** What a creature of the Murmur is doing (botActivity). */
+function murmurActivity(u) {
+  const t = u.task || {};
+  if (u.under) return 'Tunnelling underground';
+  if (u.fight) return 'Fighting';
+  if (BOTS[u.type].behemoth) return 'Walking at a colony: the ground breaks under it';
+  if (t.type === 'guard') return 'Guarding its nest';
+  if (t.type === 'avenge') return 'Hunting whatever attacked its nest';
+  if (t.type === 'raid' || t.type === 'rally') return t.night ? 'Out on a night raid' : 'Out on a raid';
+  if (t.type === 'home' || t.type === 'back') return 'Going back to its nest';
+  if (t.type === 'flee') return 'Fleeing';
+  return 'Prowling';
+}
+
 function botActivity(u) {
   const t = u.task;
+  if (BOTS[u.type].wild) return murmurActivity(u);
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
@@ -11033,8 +11128,9 @@ function openBotSheet(u) {
   const html = `<div class="sheet-title"><div><h3>${BOTS[u.type].name}</h3>
     <div class="owner"><span class="dot" style="background:${PLAYER_COLORS[u.owner]}"></span> ${ownerLabel(u.owner)}</div></div></div>
     <p class="desc">${BOTS[u.type].desc}</p>
-    <div class="status" id="sh-status"></div><div id="sh-dyn"></div>
-    <button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button>
+    <div class="status" id="sh-status"></div><div id="sh-dyn"></div><div id="sh-move"></div>
+    ${u.owner !== ME || BOTS[u.type].wild ? `<p class="hint">${BOTS[u.type].wild ? 'A creature of the Murmur' : allies(u.owner, ME) ? 'Your ally\'s' : 'A rival\'s'}: you can't give it orders. Its panel says what it is and what it's doing; <b>Follow</b> keeps the camera on it.</p>` : ''}
+    <div class="actions"><button class="btn ghost" id="sh-follow" aria-pressed="false" title="The camera follows it until you move the map (Esc stops)">Follow</button><button class="btn ghost" id="sh-home" hidden></button></div>
     ${u.owner === ME && isArmy(u) ? '<button class="btn big" id="sh-recall" hidden>Call back this warbot</button>' : ''}
     ${u.owner === ME && BOTS[u.type].bomber ? '<button class="btn primary big" id="sh-strike">Pick a target</button>' : ''}
     ${u.owner === ME && BOTS[u.type].flame ? '<div class="section-label">Scorch the earth</div><p class="hint" id="sh-scorch-hint"></p><button class="btn big" id="sh-scorch">Scorch the earth</button>' : ''}
@@ -11065,6 +11161,7 @@ function openBotSheet(u) {
     ${u.owner === ME && recycleOffered(u) ? '<div class="section-label">Recycle</div><p class="hint" id="sh-recycle-hint"></p><button class="btn big" id="sh-recycle">Recycle this unit</button>' : ''}`;
   openSheet('bot', u.id, html + flavorLine(u.type));
   $('sh-follow').onclick = () => { sfx('click'); followToggle(getE(u.id)); };
+  $('sh-home').onclick = () => { const b = unitHome(getE(u.id) || u); if (b) { sfx('click'); centerOn(b.x, b.y); openBuildingSheet(b); } };
   if ($('sh-gsel')) $('sh-gsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Grader selected: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job.', 'info'); refreshSheet(); };
   if ($('sh-gnext')) $('sh-gnext').onclick = () => nextGrader();
   if (BOTS[u.type].tunneler && u.owner === ME && typeof tunBotBind === 'function') tunBotBind(u); // (js/tunnel.js)
@@ -12071,7 +12168,7 @@ function refreshSheet() {
     if (isWide()) foldLong($('sheet-body'));
   } else if (UI.sheetKind === 'bot') {
     const u = getE(UI.sheetFor);
-    if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].airship && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop && !BOTS[u.type].grader)) { closeSheet(); return; } // (a Grader resting in a building keeps its panel: GRADER_HAND) // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
+    if (!u || (u.inside && !(u.task && u.task.hT !== undefined) && !BOTS[u.type].sea && !BOTS[u.type].rail && !BOTS[u.type].air && !BOTS[u.type].magpod && !BOTS[u.type].craft && !BOTS[u.type].troop && !BOTS[u.type].grader)) { closeSheet(); return; } // (a Grader resting in a building keeps its panel: GRADER_HAND) // (and a spacecraft parked on its Launch Pad) // (a ship tied up at a Port, a train at a station, an Airship at its Mast or a pod at its Terminal keeps its panel)
     $('sh-status').textContent = botActivity(u);
     followButton(u);
     refreshBombButton(u);
@@ -12080,6 +12177,7 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
+      BOTS[u.type].wild ? '' : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
@@ -12094,6 +12192,7 @@ function refreshSheet() {
       (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +
       (boxVeh(u) ? `<div class="kv"><span>Boxes aboard</span><span>${boxesAboard(u) ? `${boxesAboard(u)} of ${boxSlots(u)}` : u.carry ? 'none: loose goods' : `none (takes ${boxSlots(u)} from a yard)`}</span></div>` : '') +
       (u.cargo && Object.keys(u.cargo).length ? `<div class="section-label">On board</div><div class="goodlist">${Object.keys(u.cargo).map((g) => goodTag(g, `${u.cargo[g]} ${GOOD[g].name}`)).join('')}</div>` : '');
+    unitMoveRows(u);
     if ($('sh-recall')) $('sh-recall').hidden = !(u.task && !u.inside && ['attack', 'defend', 'hold', 'loot'].includes(u.task.type));
     if ($('sh-tcn')) $('sh-tcn').textContent = `${ferryAboard(u).length} of ${BOTS[u.type].seats}`;
     if ($('sh-sline')) renderShipLine(u);
