@@ -39,7 +39,9 @@
  *              and a biome without its fertile-<b> uses the desert's fertile)
  *   Plants:    plant-desert-1 … plant-desert-6, plant-jungle-1 …, plant-polar-1 …  (decorative scenery,
  *              256x256, transparent; any number from 1 works)
- *   Terrain:   slope  (a ramp tile, drawn with uphill at the top; the game rotates it)
+ *   Terrain:   slope  (a ramp tile, drawn with uphill at the top; the game rotates it); ford and flat (a River delta's
+ *              fords and the Tidal flats: seamless like the ground, one image for every biome, their edges softened in
+ *              code); vent and vent-glow (a lava bank's fumarole, one tile, and its throat's light)
  *              cliff  (the rock face below a higher level: a wide strip, about 128×48)
  *   Building:  ramp   (the Ramp's construction icon and site)
  *   Goods:     icon-fiber icon-stone icon-ore icon-crystal icon-alloy icon-chip icon-crude icon-fuel
@@ -172,6 +174,10 @@ const ART_MANIFEST = {
   slope: 'tiles/slope.webp', cliff: 'tiles/cliff.webp', fertile: 'tiles/fertile.webp',
   crop: 'resources/crop.webp', 'crop-glow': 'resources/crop-glow.webp',
   uranium: 'resources/uranium.webp', 'uranium-glow': 'resources/uranium-glow.webp',
+  // Batch 58: a River delta's fords (see-through: the river shows through), the Tidal flats (also drawn, faint, under the
+  // water at high tide) and the lava banks' fumaroles with the light of their throats (drawn each frame, js/fx.js).
+  ford: 'tiles/ford.webp', flat: 'tiles/flat.webp',
+  vent: 'resources/vent.webp', 'vent-glow': 'resources/vent-glow.webp',
   // (Fiber's Stalks have no art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; and Oil
   // none either: a seep is a puddle of crude made in code from its tiles, js/seep.js.)
   boulder: 'resources/boulder.webp',

@@ -2138,6 +2138,34 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 58: fords, tidal flats and the lava fumaroles (installed; their edges, the high tide and the steam drawn in code)
+
+The owner's picks from the second round of map art (Dec 18 2026: "Lava A, fords A, tidal C"). The fords and flats are
+made by `renderer/terrain/water_ground.py` on the shared `tex.py` (`python3 water_ground.py <outdir> fordA flatC`), the
+fumarole in 3D like the groves (`renderer/b/fumarole.js`, `?v=a&W=7`, then `renderer/post/vent_post.py --W 7` to fade
+its ground disc on a ragged edge and `renderer/post/resource_post.py --day 0.08`). Saved as WebP (quality 88). 4 files,
+about 200 KB.
+
+| Key | File | The pick |
+|---|---|---|
+| `ford` | `tiles/ford.webp`, 512×512 seamless, see-through | "Stepping stones": big flat-topped stones on a staggered grid (a path whichever way the river runs), each with a wet band and ripple rings, on a gravel bar seen through clear shallow water. One image for every biome. |
+| `flat` | `tiles/flat.webp`, 512×512 seamless | "Weed and shells": soft ripples in wet sand, patches of sea lettuce and wrack, shells, pebbles and small pools. One image for every biome. |
+| `vent`, `vent-glow` | `resources/vent.webp`, `vent-glow.webp`, 256×256 | "Sulphur cone": a low black cinder cone, its rim crusted sulphur-yellow and pale sinter, a dark throat with a dull ember deep in it, bombs strewn on its flanks; the glow is the throat's light. |
+
+In the game:
+
+- **Soft edges** (`softOverlay` in `js/render.js`): a ford or flat tile is the image (one per 4 × 4 tiles) masked by the
+  fertile soil's soft edge (`fertMask`, `FERT_EDGE`) made from the fords, or flats, round it, so a ford's bar fades out
+  at its sides and ends and the flats' edges wander and fade into the beach. It is drawn on the tile only. An edge tile's
+  masked image is kept (`R.softMasks`, up to about 24 MB), so the tide repainting all the flats costs what drawing them
+  in code did.
+- **The tide** (`drawFlat`): at high tide the same image at 40% (`FLAT_FLOODED`) is drawn over the water, the sand seen
+  through the shallows, in place of the old pale square tint. The tide repaints the flats as before (`setTide`).
+- **Fumaroles** (`lavaVentSprite`, `drawLavaLife` in `js/fx.js`): the cone is drawn where the code one was, `v.size`
+  tiles square; `vent-glow` is added ('lighter') by the night's strength (dusk and night) and pulses with the old glow.
+  (Tried at 30% by day as in the mock: it washed the ember out to a white disc, so none by day.) The steam stays in code.
+- Without the images all of it falls back to the old drawing in code.
+
 ### Batch 57: ramps, fertile soil, the Red desert's cliffs, the energy crop and uranium (installed; fertile soil's edges drawn in code)
 
 The last map pieces still drawn in code (the owner, Dec 18 2026: "for ramps do A, soil do A and maybe add rounded edges
