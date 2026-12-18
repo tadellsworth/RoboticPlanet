@@ -6643,15 +6643,21 @@ function roadNestAvoid(owner) {
  * (paveHot: an enemy gun reaches it, enemy warbots or the Murmur bite there) costs ROAD_HOT_AVOID tiles more.
  */
 const ROAD_HOT_AVOID = 40;
-function roadSearch(owner, seeds, done, safe) {
+function roadSearch(owner, seeds, done, safe, limit = Infinity) {
   const W = S.W, N = S.W * S.H;
   const nestAv = roadNestAvoid(owner), hot = safe ? (t) => paveHot(owner, t) : null;
   const cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-2); // (doubles, like the heap's keys: see the stale test below)
   const heap = new MinHeap();
   for (const t of seeds) { cost[t] = roadWeight(t, owner); prev[t] = -1; heap.push(t, cost[t]); }
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
-  const like = (t) => roadLikeFor(t, owner);
-  const open = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
+  const like0 = (t) => roadLikeFor(t, owner);
+  const open0 = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
+  // (A search of the whole map, roadReach's, keeps each tile's answers for its run: each is asked from every side, and
+  // canRoad's checks are many. 1 yes, 2 no. A route's search, which stops at its goal, asks afresh.)
+  const keep = !done, likeM = keep && new Uint8Array(N), openM = keep && new Uint8Array(N), wM = keep && new Float64Array(N).fill(-1);
+  const like = keep ? (t) => { let m = likeM[t]; if (!m) m = likeM[t] = like0(t) ? 1 : 2; return m === 1; } : like0;
+  const open = keep ? (t) => { let m = openM[t]; if (!m) m = openM[t] = open0(t) ? 1 : 2; return m === 1; } : open0;
+  const wt = keep ? (t) => { let w = wM[t]; if (w < 0) w = wM[t] = roadWeight(t, owner); return w; } : (t) => roadWeight(t, owner);
   const turn = done ? ROAD_TURN : 0, ov = anyOverpass(), rope = hollowOn();
   const step = (a, b) => (like(a) && like(b) ? canStep(a, b) : stepPlan(a, b));
   // The way the route came into tile t: from prev[t], or straight over the overpass(es) just behind it.
@@ -6664,11 +6670,12 @@ function roadSearch(owner, seeds, done, safe) {
   while (heap.size) {
     const c = heap.pri[0], t = heap.pop();
     if (c > cost[t]) continue;
+    if (c > limit) break; // (roadReach with a limit: every tile that costs no more is settled; the rest read as more than it)
     if (done && done(t)) return { cost, prev, end: t };
     const i = t % W;
     for (const n of [i > 0 ? t - 1 : -1, i < W - 1 ? t + 1 : -1, t - W, t + W]) {
       if (n < 0 || n >= N || !open(n) || !step(t, n)) continue;
-      let u = n, nc0 = c + roadWeight(n, owner) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
+      let u = n, nc0 = c + wt(n) + (nestAv && nestAv[n] ? ROAD_NEST_AVOID : 0) + (hot && !S.road[n] && hot(n) ? ROAD_HOT_AVOID : 0);
       if (ov && S.over[n]) {
         // An overpass: the road runs straight on over (or under) it, never round the corner there.
         u = overHop(t, n);
@@ -6955,13 +6962,16 @@ function routeFromTree(T, goal, nSeeds) {
 
 /**
  * For every tile, how many road tiles (in Cement terms) it would take to link it to storage:
- * a map for choosing building spots a road can reach cheaply.
+ * a map for choosing building spots a road can reach cheaply. With `limit`, only the tiles that cost no more than it are
+ * worked out exactly; every other tile reads as more than `limit` (Infinity, or a dearer way not yet bettered). Its
+ * callers only ask which tiles are within a budget, so this is the same answer, and far quicker on a big map: the whole
+ * map's search took 8 to 45 ms a time on Huge and Immense maps late in a game (Dec 18 2026).
  */
-function roadReach(owner) {
+function roadReach(owner, limit) {
   const g = roadGoals(owner, null), net = roadNet(owner), seeds = [];
   // (Not an overpass's own tile: roads leave it only straight on, from the roads either side, which are seeds if joined.)
   for (let t = 0; t < S.W * S.H; t++) if (((net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t]) && !S.over[t]) seeds.push(t);
-  return roadSearch(owner, seeds, null).cost;
+  return roadSearch(owner, seeds, null, undefined, limit).cost;
 }
 
 /* ------------------------------------------------------------------ removal */

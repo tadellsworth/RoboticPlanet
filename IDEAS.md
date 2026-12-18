@@ -751,6 +751,16 @@ Mass Drivers unchanged; no rival Cargo Planes or Airships yet; the rival guards 
 there and adds a second Container Ship; players get Keep N Workers here on a Port (all built). Open: the rival flying
 across here waits for the destroyer and coastal guns (see *Logistics plan*), which change landings.
 
+## The rival's spot search on big maps (Dec 18 2026)
+
+- Made quicker with the same results (README, *The rival's building spots on a big map*). Still about 35 ms a search
+  on Huge and 115 on Immense on a slow machine, most of it the map of road costs (`roadReach`) and `canPlace` over the
+  colony's land (out on no-one's ground, every tile in reach).
+- *Not tried:* keeping that map from one think to the next (it hangs on deposits, Workers' claims on them, scorch, tides
+  and buildings, which change all the time: no counter tells when it's stale), and splitting the search over several
+  ticks (the half-done search would have to go in the save, a cost map per rival, and the rival would build later:
+  a change to its play, for the Warlord bench).
+
 ## Long late games: what stalls them (investigated Dec 2-4 2026)
 
 Why AI-vs-AI games on big maps run long: both economies run dry, Alloy goes to megastructures first, storms bleed out
