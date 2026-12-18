@@ -53,6 +53,7 @@ function refreshAllySheet() {
   const qs = myAiAllies(), body = $('al-body');
   if (!body) return;
   if (!qs.length) { closeSheet(); return; }
+  if (pressIn(body)) return; // (not under a press: its click would be lost)
   const to = allyTo();
   const army = (q) => S.bots.reduce((n, u) => n + (!u.dead && u.owner === q && isArmy(u) ? 1 : 0), 0);
   const rows = qs.map((q) => [q, army(q), allyDoing(q)]);

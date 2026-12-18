@@ -3105,6 +3105,15 @@ function renderKeys() {
 }
 
 function initKeyboard() {
+  // A button clicked with the mouse doesn't keep the keyboard's focus: else Enter clicks it again (a second Enter
+  // confirming Dismantle), and in multiplayer never opens the chat. (A click from the keyboard has detail 0: kept.)
+  window.addEventListener('click', (e) => {
+    const a = document.activeElement;
+    if (UI.inGame && e.detail > 0 && a && a.tagName === 'BUTTON') a.blur();
+  });
+  // Where a press (mouse button, finger) is held: see pressIn.
+  window.addEventListener('pointerdown', (e) => { UI.press = e.target; }, true);
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { UI.press = null; }, true);
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -3129,6 +3138,7 @@ function initKeyboard() {
     // selected warbots as a group, 1–9 selects it again (press twice to jump to it). Shift always reaches the game;
     // a browser tab on a Mac may keep Cmd+1–9 for itself (it switches tabs).
     const digit = /^Digit([1-9])$/.exec(e.code || '');
+    if (digit && topScreen()) return; // (How to play, Statistics, Boosts, the pause menu, the end screen: nothing behind it)
     // In the build menu a plain number picks a tab instead (1 Gather, 2 Make, 3 Move, 4 Defend, 5 Mega, 6 Terraform).
     if (digit && UI.sheetKind === 'build' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
       const g = Object.keys(BUILD_TAB_KEYS).find((t) => BUILD_TAB_KEYS[t] === digit[1]);
@@ -9306,7 +9316,9 @@ function yardSection(b) {
 }
 function refreshYardSection(b) {
   const C = CONTAINER, st = $('sh-cy-status'), hint = $('sh-cy-hint'), btn = $('sh-cyard');
-  const bx = (k) => Math.max(1, Math.round(BOTS[k].carry / C.box)), who = `Freight Trucks (${bx('truck')} box), Road Trains (${bx('roadtrain')}) and Freight Trains (${bx('freight')})`;
+  // (your own vehicles' boxes: the Cargo research adds some, boxSlots; a Long Train takes twice a Freight Train's)
+  const bx = (k, long) => boxSlots({ type: k, owner: ME, long }), fr = `${bx('freight')}, a Long Train ${bx('freight', 1)}`;
+  const who = `Freight Trucks (${bx('truck')} box${bx('truck') === 1 ? '' : 'es'}), Road Trains (${bx('roadtrain')}) and Freight Trains (${fr})`;
   if (!b.cy) {
     const have = playerGoods(ME), short = Object.keys(C.cost).filter((g) => (have[g] || 0) < C.cost[g]);
     if (btn) btn.disabled = short.length > 0;
@@ -9316,7 +9328,7 @@ function refreshYardSection(b) {
   }
   const left = (b.cyAt || 0) - S.time, n = b.cyN || 0;
   st.innerHTML = left > 0 ? `Going up: its crane works in <b>${Math.ceil(left)} s</b>.` : `<b>Working</b>: ${n} box${n === 1 ? '' : 'es'} handled so far.`;
-  hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${bx('freight')}. Its crane lifts each box on or off in ${C.lift} s, against ${C.loose} s a good by hand: turnaround ${yardFaster()} faster. Boxes reaching an end with no yard are unpacked by hand. Haulers and Tankers don't use it.`;
+  hint.textContent = `Loads leaving here go in boxes of ${C.box} of one kind: a Freight Truck takes ${bx('truck')}, a Road Train ${bx('roadtrain')}, a Freight Train ${fr}. Its crane lifts each box on or off in ${C.lift} s, against ${C.loose} s a good by hand: turnaround ${yardFaster()} faster. Boxes reaching an end with no yard are unpacked by hand. Haulers and Tankers don't use it.`;
 }
 
 function openBuildingSheet(b) {
@@ -11354,7 +11366,14 @@ function armyCount(avail) { return UI.armyN === 'all' ? avail : Math.min(avail, 
 function armyWant() { return UI.armyN === 'all' ? -1 : UI.armyN || 4; }
 function armyNText() { return UI.armyN === 'all' ? 'every spare warbot' : `${UI.armyN} warbots`; }
 
+/**
+ * Is a press held on something inside element el? A panel that rebuilds its buttons waits for it to be let go: a
+ * button replaced between the press and the release gets no click (the Army panel in a fight, the Ally panel).
+ */
+function pressIn(el) { return !!(UI.press && el && el.isConnected && el.contains(UI.press)); }
+
 function refreshArmySheet() {
+  if (pressIn($('ar-body'))) return;
   const air = myAirfields().length > 0 || myPads().length > 0 || myCapitals().length > 0; // (and capital ships: the Space tab lists them, js/fleet.js)
   $('ar-tab-air').hidden = !air;
   $('ar-tabs').hidden = !air; // (just the Army until there's an Airfield)

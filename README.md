@@ -4179,7 +4179,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   fronts alone (`cmdViewOn`). **Reinforcements by front** (`FRONT_REINF`): a new army unit that went to the Reserve
   (no group, no post, first seen near home: `frontNewRecruits`) gets a plain `command` order (through `act`) to the
   front marked "Send here", else the Auto front weakest against the enemy near it (`frontReinfTarget`: own health ÷
-  enemies seen); "None" fronts get none; not in a Mission or for a computer-run colony unless marked. An order given to
+  enemies seen); "None" fronts get none; not in a Mission or for a computer-run colony unless marked; in shared co-op
+  only the lowest seat still playing that colony sends them (its own fronts' choices count). FR is this device's: a
+  resync snap or a rollback keeps it (`frontsKeep`), and a page rejoining from a snapshot drops the sender's control
+  groups and number keys (`mpStartFrom`). An order given to
   a front's army picked by F or a card carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
   cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
@@ -7596,7 +7599,9 @@ them.
   everywhere), and keeps a log so a dropped connection picks up what it missed. **The connection** (`js/net.js`)
   reconnects by itself and sends big messages (a whole game) in pieces; **the screens** are `js/mpui.js`.
 - **The same game everywhere**: no `Math.random` or clocks in the game; exact maths for angles and distances
-  (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone); `ME` is the player at
+  (`dsin`, `dcos`, `datan2`, `dhypot` in `js/util.js`, the same on every browser and phone: `tools/lint.js` turns down
+  `Math.sin`, `cos`, `tan`, `atan2`, `hypot`, `pow`, `exp` and `log` in the simulation files, a drawing-only line
+  marked `lint-ok`; Contingency's odds, `x^2.2`, are the one left open); `ME` is the player at
   this device (messages, sounds, what the screens show), while the rules only ask whether a player is a person or
   the computer (`human`). Saves (and a game sent between devices) are taken at the start of a whole second.
 - **A save is the game exactly** (`serializeGame`, `deserializeGame` in `js/world.js`), at any tick: a loaded game

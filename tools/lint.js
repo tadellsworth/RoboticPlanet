@@ -8,13 +8,16 @@
  *  2. Hidden randomness or clocks in the simulation files (util, defs, world, path, sim, ai, missions, orders, and
  *     Contingency's engine, whose runs replay from their seed): every
  *     device in a multiplayer game must compute the same thing. Use the seeded helpers (rnd/hash2/dsin...) there.
- *     A line that says `lint-ok` in a comment is let through (a display-only use).
+ *     So are Math.sin, cos, tan, atan2, hypot, pow, exp and log (engines differ in the last bit: util.js's dsin, dcos,
+ *     datan2, dhypot are exact). A line that says `lint-ok` in a comment is let through (a display-only use).
  */
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'js');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort();
 const SIM = new Set(['util.js', 'defs.js', 'world.js', 'path.js', 'sim.js', 'ai.js', 'missions.js', 'orders.js', 'scenarios.js', 'contingency-atlas.js', 'contingency.js', 'landmarks.js']);
-const BANNED = [[/\bMath\.random\s*\(/, 'Math.random'], [/\bDate\.now\s*\(/, 'Date.now'], [/\bperformance\.now\s*\(/, 'performance.now'], [/\bnew Date\s*\(/, 'new Date']];
+const BANNED = [[/\bMath\.random\s*\(/, 'Math.random'], [/\bDate\.now\s*\(/, 'Date.now'], [/\bperformance\.now\s*\(/, 'performance.now'], [/\bnew Date\s*\(/, 'new Date'],
+  // (the engine's own sin, cos, hypot, pow...: only approximated by the language, so they differ by a bit between browsers; util.js's dsin, dcos, datan2, dhypot don't)
+  [/\bMath\.(sin|cos|tan|atan2|hypot|pow|exp|log)\s*\(/, 'Math.sin/cos/tan/atan2/hypot/pow/exp/log']];
 const KNOWN_DUPLICATES = new Set(['roundRect']); // (two harmless copies, one per canvas helper)
 const problems = [];
 const seen = new Map();
@@ -28,7 +31,7 @@ for (const f of files) {
       if (seen.has(name) && !KNOWN_DUPLICATES.has(name)) problems.push(`duplicate global "${name}": ${f}:${i + 1} and ${seen.get(name)}`);
       else seen.set(name, `${f}:${i + 1}`);
     }
-    if (!SIM.has(f) || /lint-ok/.test(line)) return;
+    if (!SIM.has(f) || /lint-ok/.test(line) || /^\s*(\/\*|\*)/.test(line)) return; // (and a block comment's lines)
     const code = line.replace(/\/\/.*$/, '').replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '""');
     for (const [re, label] of BANNED) if (re.test(code)) problems.push(`${label} in a simulation file: ${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
   });

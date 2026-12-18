@@ -406,7 +406,7 @@ function lmSignGlow(ctx, x, y, z) {
   const k = lmNight();
   if (k < 0.02 || typeof R === 'undefined' || R.inMap) return;
   const art = lmArt('lm-sign-glow');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (0.85 + 0.15 * Math.sin(R.time * 9.7) * (Math.sin(R.time * 0.71) > 0.8 ? 1 : 0)); // (a flicker now and then)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (0.85 + 0.15 * Math.sin(R.time * 9.7) * (Math.sin(R.time * 0.71) > 0.8 ? 1 : 0)); // (a flicker now and then; drawing only: lint-ok)
   if (art) drawArtRaw(ctx, art, x, y, z);
   else { ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - z * 0.4, y - z * 0.55, z * 0.8, z * 0.14); }
   ctx.restore();
@@ -416,14 +416,14 @@ function lmSpireGlow(ctx, x, y, z) {
   if (typeof R === 'undefined' || R.inMap) return;
   const art = lmArt('lm-spire-glow');
   if (!art) return;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (0.8 + 0.2 * Math.sin(R.time * 0.9)); drawArtRaw(ctx, art, x, y, z); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * (0.8 + 0.2 * Math.sin(R.time * 0.9)); drawArtRaw(ctx, art, x, y, z); ctx.restore(); // (drawing only: lint-ok)
 }
 function lmShaftGlow(ctx, x, y, z, t) {
   const k = 0.3 + 0.7 * lmNight();
   if (typeof R === 'undefined' || R.inMap) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(x, y, 0, x, y, z * 0.5);
-  const a = k * (0.35 + 0.15 * Math.sin(R.time * 0.8 + t)); // (air moving in and out of it, like breath)
+  const a = k * (0.35 + 0.15 * Math.sin(R.time * 0.8 + t)); // (air moving in and out of it, like breath; drawing only: lint-ok)
   g.addColorStop(0, `rgba(170,110,255,${a})`); g.addColorStop(1, 'rgba(170,110,255,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, z * 0.5, z * 0.38, 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
@@ -467,8 +467,8 @@ function lmGeyserPlume(ctx, L, x, y, z) {
   g.addColorStop(0, 'rgba(250,252,255,0)'); g.addColorStop(0.35, 'rgba(245,250,255,0.75)'); g.addColorStop(1, 'rgba(230,240,250,0.95)');
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(x - z * 0.16, y - z * 0.1);
-  ctx.quadraticCurveTo(x - z * 0.35, y - H * 0.6, x - z * 0.55 + Math.sin(R.time * 3) * z * 0.08, y - H);
-  ctx.lineTo(x + z * 0.55 + Math.sin(R.time * 2.6) * z * 0.08, y - H);
+  ctx.quadraticCurveTo(x - z * 0.35, y - H * 0.6, x - z * 0.55 + Math.sin(R.time * 3) * z * 0.08, y - H); // (drawing only: lint-ok)
+  ctx.lineTo(x + z * 0.55 + Math.sin(R.time * 2.6) * z * 0.08, y - H); // (drawing only: lint-ok)
   ctx.quadraticCurveTo(x + z * 0.35, y - H * 0.6, x + z * 0.16, y - z * 0.1); ctx.closePath(); ctx.fill();
   for (let n = 0; n < 7; n++) { // (billows at its head, drifting)
     const a = hash2(n, Math.floor(tm), 826), sx = x + (a - 0.5) * z * 1.2, sy = y - H + (hash2(n, 3, 827) - 0.5) * z * 0.5;
