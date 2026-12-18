@@ -9241,7 +9241,7 @@ function refreshDepotCrew(b) {
   const bits = [work && `${work} working`, here && `${here} free here`, charge && `${charge} charging`, out && `${out} walking out`].filter(Boolean);
   $('sh-wk-have').textContent = n || us.length ? `${us.length} of ${n}${bits.length ? ': ' + bits.join(', ') : ''}` : 'None';
   const ch = depotCharger(b);
-  $('sh-wk-hint').innerHTML = !n ? `${crewMost(b) === 1 ? `<b>+</b> bases a Worker here (one at most): it waits in this ${BDEFS[b.type].name} when free, takes the jobs within ${DEPOT_CREW.reach} tiles of it first and comes back after, so it doesn't trek from your Command Base. The nearest free Worker walks out; a lost one is replaced. 0 sends it back to the pool.` : `Set a number to base Workers here: they wait in this ${BDEFS[b.type].name}, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and come back after, so they don't trek from your Command Base. The nearest free Workers walk out; a lost one is replaced. 0 sends them back to the pool.`}`
+  $('sh-wk-hint').innerHTML = !n ? `${crewMost(b) === 1 ? `<b>+</b> bases a Worker here (one at most): it waits in this ${BDEFS[b.type].name} when free, takes the jobs within ${DEPOT_CREW.reach} tiles of it first and comes back after, so it doesn't trek from your Command Base. The nearest free Worker walks out; a lost one is replaced. 0 sends it back to the pool.` : `Set a number to base Workers here: they wait in this ${BDEFS[b.type].name}, take the jobs within ${DEPOT_CREW.reach} tiles of it first (sites, repairs, running buildings, roads, clearing) and come back after, ${b.type === 'lander' ? 'so home always keeps a crew, however far the rest are sent' : 'so they don\'t trek from your Command Base'}. The nearest free Workers walk out; a lost one is replaced. 0 sends them back to the pool.`}`
     : (us.length < n ? `<b>${n - us.length} more to come:</b> the next free Worker on this ground walks out (make more at a Bot Foundry if none is free). ` : '') +
       (ch ? `They charge at the Fuel Station nearby, and take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}; only an urgent job (a repair, or a High-priority site) that no other Worker could do takes one farther.`
         : `<b>No Fuel Station near: build one</b> within ${DEPOT_CREW.reach} tiles, or they walk back to charge. They take jobs within ${DEPOT_CREW.reach} tiles of this ${BDEFS[b.type].name}.`);
@@ -10611,6 +10611,7 @@ function botActivity(u) {
       if (t.type === 'repair') return u.retreat ? 'Badly hurt: pulling out of the fight for repairs' + (u.resume ? ', then back to it' : '') : 'Going for repairs';
       if (t.type === 'topup') return 'Recharging its battery';
       if (t.type === 'refill') return `Tank empty: going to refill it with Fuel at the ${nm(t.bld)}` + (u.resume ? ', then back to it' : '');
+      if (t.type === 'loot' && t.scrap) return t.phase === 'home' ? 'Carrying salvaged Alloy home from the wrecks' : t.left !== undefined ? 'Cutting an Alloy out of the wrecks' : 'Going to salvage the wrecks';
       if (t.type === 'loot') return t.phase === 'home' ? 'Carrying a crate of loot home' : 'Going to pick up loot';
       if (t.type === 'escort') { const c = getE(t.bot); return c && !c.dead && c.inside ? 'Escorting a trade convoy: waiting with it at the Trade Post' : c && !c.dead && dist2(c.x, c.y, u.x, u.y) <= 2.6 ? 'Escorting a trade convoy: riding along' : 'Escorting a trade convoy: catching up with it'; }
       return 'On patrol';
@@ -10637,7 +10638,7 @@ function botActivity(u) {
   if (t.type === 'home') return 'Heading back to storage';
   if (t.type === 'dock') return 'Trade convoy: waiting at the Trade Post for the ledger to take its run';
   if (t.type === 'haul' && u.trade) return t.dst === u.trade ? (t.phase === 'toSrc' ? `Trade convoy: loading ${GOOD[t.good].name} at the ${nm(t.src)}` : `Trade convoy: taking ${GOOD[t.good].name} out to the Trade Terminal`) : t.phase === 'toSrc' ? `Trade convoy: going to the Trade Post for its ${GOOD[t.good].name}` : `Trade convoy: bringing ${GOOD[t.good].name} home from the Trade Post`;
-  if (t.type === 'salvage') return t.phase === 'cut' ? 'Salvaging scrap: cutting it up for Alloy' : 'Driving out to salvage scrap';
+  if (t.type === 'salvage') return t.phase === 'cut' ? (t.field ? 'Salvaging the battlefield: cutting up scrap out in the field for Alloy' : 'Salvaging scrap: cutting it up for Alloy') : t.phase === 'field' ? 'Driving off the road to scrap out in the field' : 'Driving out to salvage scrap';
   if (t.type === 'dammend') return t.phase === 'go' ? 'Walking to reinforce the dam' : 'Reinforcing the dam';
   if (t.type === 'strip') { const r = townById(t.r), nm = r ? TOWN_KINDS[r.k].name.replace(/^The /, 'the ').toLowerCase() : 'a building'; return t.phase === 'go' ? `Walking to strip ${/^the /.test(nm) ? nm : aOrAn(nm)}` : `Stripping ${/^the /.test(nm) ? nm : aOrAn(nm)} for salvage`; }
   if (t.type === 'haul' && t.hT !== undefined) return handlingText(u, t);

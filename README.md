@@ -1357,6 +1357,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   runs), waits in its base (`parkingFor` puts a based bot's home first, before the trucks' spreading out) and refuels
   near it; one whose roads don't reach rides out by Troop Car (`haulerOut`). Panel: `refreshDepotVans`. Test:
   `tools/rail-forward-test.js` 7.
+  **The Command Base's home crew** (the owner's ask, Dec 18 2026: "command bases can also force hold some workers and
+  haulers and trucks in reserve like a train depot"): `crewHome` and `haulHome` take in the `lander`, so its panel has
+  Workers, Haulers, Freight Trucks and Tankers based here, the same orders, numbers and reach (16, 12, 20 tiles). In
+  `haulShares` it is nearest the Command Base, so dealt its Haulers first. Old saves have none set. Test:
+  `tools/home-crew-salvage-test.js` A.
 - **Construction sites** are built only as far as the goods delivered so far (`siteFrac`); a free Worker comes once
   some are in (`dispatch` step 1, `roadToSites`). A builder that runs out **waits at the site** if a carrier is bringing
   goods it still needs and is due within `SITE_WAIT.eta` (35 s: `siteInbound`, the rest of a Hauler's, truck's, train's,
@@ -7063,10 +7068,23 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   over (a building, road, track or pipe), a pile goes (`scrapTidy`). Murmur creatures leave none (they take their dead),
   ships sink. With scars on, `js/ambient.js` takes in no remains of robots and buildings (the scrap stands for them).
 - **Salvage** (`salvageRun`, last of `dispatch`'s jobs, every fourth round; `doSalvage`): an idle Hauler goes for a pile
-  on its colony's land with a whole Alloy in it and no enemy within `CRATE_SAFE`, from a road tile on its network within
-  `SALVAGE.reach` (2.5) tiles of it; it cuts for `SALVAGE.time` (5) s, takes the whole Alloy up to its load, and goes on to
-  storage as a crate run (`stats.salvaged` counts it). A cut pile keeps `cut` and is drawn stripped. The rival AI does the
-  same through the same dispatch.
+  on its colony's land or in no-man's land (`S.owner` < 0; never a rival's or an ally's: "salvage battlefields", the
+  owner's ask, Dec 18 2026) with a whole Alloy in its **sweep** (`scrapSweep`: the ordinary piles within `SALVAGE.sweep`
+  (2) tiles of it count and are cut together, nearest first, `scrapTake`; found through `scrapGrid`, 2-tile cells, made
+  again when `S.scrapVer` moves; so a broken army's bits pay while a lone warbot's half an Alloy still doesn't) less what
+  its colony's robots have spoken for (`scrapTaken`), and no enemy within `CRATE_SAFE` on its land or `SALVAGE.safe` (10)
+  in no-man's land (`foesNear`, cached per 4-tile cell a round). It pulls up on a road tile on its network within
+  `SALVAGE.reach` (2.5) tiles of it, or, with none that near, one within `SALVAGE.field` (6) on the same ground: then
+  (`t.field`) it drives off the road to the pile (phase `field`; `salvField(u)` lifts `routeOpts`' road-only rule and
+  runs it at `OFFROAD_SLOW` rather than the stranded crawl, there and back with the Alloy). It cuts for `SALVAGE.time` (5)
+  s, takes the whole Alloy up to its load, and goes on to storage as a crate run (`stats.salvaged` counts it,
+  `stats.salvField` the no-man's land part; the first time, a message). A cut pile keeps `cut` and is drawn stripped. The
+  rival AI does the same through the same dispatch. **Warbots on a flag** (a player's, Army Groups' too: `flagLoot`, once no
+  crate is left, `flagScrap`): the pile nearest the flag within `FLAG_LOOT` with a whole free Alloy in its sweep, no enemy
+  within `FLAG_LOOT` of the flag (Collect crates under fire doesn't lift it): a `loot` task with `scrap`, cut for
+  `SALVAGE.cutBot` (2) s, one Alloy home as a crate (`doLoot`; `stats.salvaged` and `stats.salvBots`, not `looted`).
+  The Economy panel's Alloy page shows **Salvaged from scrap** (`ecSalvage`: a minute, sampled on the device, and in all).
+  Test: `tools/home-crew-salvage-test.js` B, C.
 - **The Murmur** (`murmurGoals`, `murmurIndustry`): heaps of 6 Alloy or more in a 10-tile cell (`scrapHeaps`) are goals
   for their tunnels, weighted like a building with charge (up to 2.5, below a Generator's 3); on Active an exit with 10
   Alloy of scrap within 12 tiles adds a Scuttler (inside the usual caps). Deterministic, from `S` only.

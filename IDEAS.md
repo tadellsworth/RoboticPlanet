@@ -1211,6 +1211,12 @@ Open:
   for each megastructure of its own (one generic one stands in for all, scaled to the square); a Worker's order to
   clear a ruin without building there (today salvage or a road clears it); should a ruin give cover, or slow robots,
   or hide a sniper (it's looks only now); should the Murmur nest in old ruins.
+- Salvaging battlefields (built Dec 18 2026: Haulers off the road in no-man's land, warbots on a flag carrying scrap,
+  bits within 2 tiles cut together). Open: should the rival's flags and marches carry scrap home too (its Haulers do
+  already); should a lone warbot's half an Alloy ever pay (a Worker gathering bits by hand?); a scrap cart or salvage
+  crawler for fields far past the roads; should no-man's land salvage be risky (a mine, a Murmur ambush) to weigh it.
+- The Command Base's home crew (built Dec 18 2026): should it be offered at an Outpost or Keep too, and should the
+  Workforce panel show the home crew apart from the far bases'?
 - Sound: crackling for the ground fires, a low boom for the shockwave's ring reaching the camera.
 - A renderer sprite set for scrap and bones; carrion birds over the old graveyards, not only fresh wrecks; whether ash
   should also stop Bio Farms and Harvesters.

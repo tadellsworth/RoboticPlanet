@@ -644,7 +644,7 @@ function refreshEconomy(now) {
     <div class="gs-stats ec-stats"><div><b>${Math.floor(D.have)}</b><span>on hand</span></div><div><b class="up">+${ecFmt(D.made)}</b><span>made / min</span></div>
       <div><b class="down">−${ecFmt(D.used)}</b><span>used / min</span></div><div><b class="${D.net > 0.05 ? 'up' : D.net < -0.05 ? 'down' : ''}">${ecSigned(D.net)}</b><span>${netWords}</span></div></div>
     ${ecSpark(D.hist, G.color)}
-    <div class="kv"><span>Waiting at makers for pickup</span><span>${stored}</span></div>${ecMandate(g)}
+    <div class="kv"><span>Waiting at makers for pickup</span><span>${stored}</span></div>${ecMandate(g)}${ecSalvage(g)}
     <div class="kv"><span>Waiting for it now</span><span>${D.waitB.length + D.sites.length ? `${D.waitB.length ? `${D.waitB.length} building${D.waitB.length === 1 ? '' : 's'}` : ''}${D.waitB.length && D.sites.length ? ', ' : ''}${D.sites.length ? `${D.sites.length} site${D.sites.length === 1 ? '' : 's'}` : ''}` : 'nothing'}</span></div>
     <p class="hint ec-desc">${G.desc}</p>`);
   set('ec-flow', ecFlowHTML(d, ecChainSet(d, g), g));
@@ -666,6 +666,21 @@ function refreshEconomy(now) {
   set('ec-pager', pages > 1 ? `<button type="button" class="btn small ghost" data-pg="-1"${EC.pg ? '' : ' disabled'} aria-label="Earlier">◀</button><span>${EC.pg * page + 1}–${Math.min(lines.length, EC.pg * page + page)} of ${lines.length}</span><button type="button" class="btn small ghost" data-pg="1"${EC.pg < pages - 1 ? '' : ' disabled'} aria-label="Later">▶</button>`
     : `<span>${lines.length ? 'Tap one to go to it' : ''}</span>`);
   if (EC.fit) { EC.fit = false; ecFit(); }
+}
+
+/**
+ * Salvage income, a line for Alloy's This good: the Alloy your Haulers and warbots cut from War scars' scrap
+ * (P.stats.salvaged; salvageRun, flagScrap in sim.js), a minute over the last few minutes (sampled on this device while the
+ * panel is open), and in all, with how much came from no-man's land and how much warbots carried home.
+ */
+function ecSalvage(g) {
+  const st = S.players[ME] && S.players[ME].stats, n = (st && st.salvaged) || 0;
+  if (g !== 'alloy' || (!scarLevel() && !n)) return '';
+  const L = EC.salv && EC.salv.S === S ? EC.salv : (EC.salv = { S, at: [] }), last = L.at[L.at.length - 1];
+  if (!last || S.time - last.t >= 5) { L.at.push({ t: S.time, n }); while (L.at.length > 2 && S.time - L.at[0].t > 300) L.at.shift(); }
+  const a = L.at[0], rate = S.time - a.t >= 20 ? (n - a.n) / ((S.time - a.t) / 60) : 0, field = st.salvField || 0, bots = st.salvBots || 0;
+  const from = [field && `${field} from no-man's land`, bots && `${bots} carried by warbots`].filter(Boolean).join(', ');
+  return `<div class="kv"><span>Salvaged from scrap</span><span>${rate > 0.05 ? `+${ecFmt(rate)} / min · ` : ''}${n} in all${from ? ` (${from})` : ''}</span></div>`;
 }
 
 /** The Mandate Array's upkeep of good g, a line for This good (in used / min already): what it drains, and the warning when storage runs short. */

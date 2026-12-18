@@ -1061,6 +1061,11 @@ const MISSIONS = [
         count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.base && baseOf(u)).length,
         hint: 'Tap the Depot → <b>Workers based here</b>: <b>+</b> twice. They live there and build up the valley.',
         ui: '#sh-wk-plus' },
+      // (Dec 18 2026: the Command Base keeps a home crew the same way: crewHome, haulHome.)
+      { kind: 'homeCrew', n: 1, text: 'Keep a home crew at the Command Base', at: 'lander',
+        count: (P, S) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.base === P.lander && baseOf(u)).length,
+        hint: 'Tap the Command Base → <b>Workers based here</b>: <b>+</b>. Home keeps a crew however far the rest go.',
+        ui: '#sh-wk-plus' },
       { kind: 'bots', type: 'truck', n: [2, 2, 3], at: 'foundry',
         hint: 'Tap the Bot Foundry → <b>Order bots</b>: Freight Trucks <b>+1</b>. They take the runs of 12+ tiles.',
         ui: "#sh-orders .order-row[data-k='truck'] [data-d='1']" },
@@ -2437,7 +2442,7 @@ const MISSIONS = [
       // War scars: the scrap of the robots that fell at the walls, salvaged by idle Haulers from a road beside it (met at
       // once with War scars Off, where nothing is left to salvage).
       { kind: 'salvaged', n: [1, 2, 2], text: 'Salvage {n} Alloy from the scrap', count: (P) => (scarLevel() ? P.stats.salvaged || 0 : 99),
-        hint: 'Idle Haulers salvage scrap near roads: <b>Paths</b> (<kbd>R</kbd>), run a road out to the fallen robots.',
+        hint: 'Idle Haulers salvage scrap up to 6 tiles off a road: <b>Paths</b> (<kbd>R</kbd>), run one out toward the wrecks.',
         ui: '#btn-road' },
     ],
   },
