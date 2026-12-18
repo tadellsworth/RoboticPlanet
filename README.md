@@ -3897,7 +3897,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   2–3 Fuel a minute (its Agribot keeps up with about 4 or 5 fertile tiles: more soil than that doesn't make more); an Oil Pump and Refinery up to 10 a minute until the seep runs dry (both stop at 30 by default).
   A dry Oil Pump shows a crossed-out oil drop over it, frees its worker and says so once: demolish it (any Crude
   still in a demolished building goes to storage). Harvesters, Ore Mines, Crystal Taps and Bio Farms do the
-  same with their own resource crossed out when nothing is left in reach (and go back to work if groves regrow).
+  same with their own resource crossed out when nothing is left in reach (and go back to work if groves regrow), or
+  when what's left lies where their worker can't go (`canGather`, findNode's `nodeOpen`: a rival's land, enemy guns,
+  fallout) for `GATHER_DRY` (90 s) on end; the rival retires such a gatherer of its own (`b.depleted`, aiEconomy's
+  step 2), so its deposits are free for a new one (`aiSearchSpot`'s `covered`). A Harvester or Bloom-vein cutter whose
+  stalks are only growing back says so ("The fiber stalks in reach are growing back").
   A Quarry never runs dry (`bedrock` in its definition; `b.qRock` 1 cutting a face, 2 digging, drawn as an amber cliff-and-pick
   or shovel badge by `drawRockMark`): out of boulders, its worker cuts Stone from the nearest
   rock face in reach (`rockFace`: ground against a crag or a cliff; 8 s a Stone, about 4 a minute) or, with none,
