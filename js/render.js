@@ -5534,6 +5534,62 @@ function drawTrackPower(ctx, x, y, u, pc, t) {
  * along the line between points a quarter tile before and behind it, so none swings from side to side.
  * Returns the locomotive's heading.
  */
+/**
+ * Where unit u, inside a building, is drawn on the map, if it is: a plane at the head of its Airfield's runway, a Troop
+ * Carrier in its Barracks' bay, a ship tied up at its Port's dock, an Airship moored at its Mast, a pod docked at its
+ * Terminal, a spacecraft on its Launch Pad. { x, y, face } (map coordinates, the ground under it), or null. Kept in step
+ * with the drawing (drawWorld's parked items, drawMaglevs, drawPad): the map pick (tapStack, js/ui.js) uses it.
+ */
+function parkedSpot(u) {
+  const b = getE(u.inside), bt = BOTS[u.type];
+  if (!b || b.dead || !b.built || !bt) return null;
+  const d = BDEFS[b.type];
+  if (bt.airship) return d.mast ? { x: u.x, y: u.y, face: u.face || 0 } : null;
+  if (bt.craft) return d.pad ? { x: u.x, y: u.y, face: u.face || 0 } : null;
+  if (bt.air) {
+    if (!d.airfield) return null;
+    let lead = null;
+    for (const pl of S.bots) if (!pl.dead && pl.inside === b.id && BOTS[pl.type].air && !BOTS[pl.type].airship && (!lead || pl.id < lead.id)) lead = pl;
+    if (lead !== u) return null; // (the rest are in the hangar, out of sight)
+    const E = runwayEnds(b);
+    return { x: E.x0, y: E.y0, face: Math.atan2(E.dy, E.dx) };
+  }
+  if (bt.troop) {
+    if (!d.barracks) return null;
+    let k = 0;
+    for (const c of S.bots) { if (c === u) break; if (!c.dead && c.inside === b.id && BOTS[c.type].troop) k++; }
+    return k < TROOP.bay ? { x: b.x + 0.25 + 0.25 * k, y: b.y + 0.78, face: Math.PI / 2 } : null;
+  }
+  if (bt.sea) {
+    if (!d.port || S.bots.find((v) => !v.dead && v.inside === b.id && BOTS[v.type].sea) !== u) return null;
+    const dock = portDocks(b.x, b.y)[0];
+    if (dock === undefined) return null;
+    const dx = (dock % S.W) - b.x, dy = ((dock / S.W) | 0) - b.y;
+    return { x: b.x + 0.5 + dx * 1.05, y: b.y + 0.5 + dy * 1.05, face: Math.atan2(dx, -dy) };
+  }
+  if (bt.magpod) return d.magterm && S.bots.find((v) => !v.dead && v.inside === b.id && BOTS[v.type].magpod) === u ? { x: b.x + 0.5, y: b.y + 0.5, face: u.face || 0 } : null;
+  return null;
+}
+
+/**
+ * The line a train's (or Road Train's) wagons are drawn along, as drawFreightTrain and drawRoadTrain lay them out: the
+ * front, then back along the trail its front has left, `len` tiles of it. [[x, y], …] (map coordinates).
+ */
+function trainBodyLine(u) {
+  const bt = BOTS[u.type], g = bt.rail ? railGlide(u, 0) : { x: u.x, y: u.y };
+  const tr = R.trails && R.trailsOf === S ? R.trails.get(u.id) : null; // (only read: a train out of view keeps no trail)
+  const len = bt.rail ? trainWagonsN(u) * 0.62 + 0.35 : 2.3;
+  const pts = [[g.x, g.y]];
+  let acc = 0;
+  for (const p of tr || [{ x: g.x - Math.cos(u.face || 0) * len, y: g.y - Math.sin(u.face || 0) * len }]) {
+    const [px, py] = pts[pts.length - 1], l = Math.hypot(p.x - px, p.y - py);
+    if (l < 1e-6) continue;
+    if (acc + l >= len) { const f = (len - acc) / l; pts.push([px + (p.x - px) * f, py + (p.y - py) * f]); break; }
+    pts.push([p.x, p.y]); acc += l;
+  }
+  return pts;
+}
+
 function drawFreightTrain(ctx, u, sx, sy, s, g) {
   const color = PLAYER_COLORS[u.owner];
   g = g || { x: u.x, y: u.y };
