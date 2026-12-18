@@ -34,7 +34,7 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
     newGame({ shape: shapeId, seed, size, rough, players: 3, humans: [], mode: 'versus', difficulty, style: styles[0], styles: styles.length > 1 ? styles : undefined,
       nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture', upgrades: 'off' });
     S.watch = true;
-    // (the rivals' Mandate Arrays, MANDATE.ai: Sovereign's by default; BENCH_MANDATE=0 off, =1 from Warlord, =LEVEL from that level)
+    // (the rivals' Mandate Arrays, MANDATE.ai: off by default; BENCH_MANDATE=sovereign for Sovereign, =1 from Warlord, =0 off)
     { const m = process.env.BENCH_MANDATE; if (m !== undefined && m !== '' && typeof MANDATE !== 'undefined') MANDATE.ai = m === '0' ? '' : m === '1' ? true : m; }
     const N = 3, r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const armed = (u) => !u.dead && !u.inside && isArmy(u) && botArmed(u) && !aloft(u);

@@ -7484,6 +7484,7 @@ function aiBreakout(p, lvl, me, lander) {
   if (!P.starved) return;
   // Starved, a megastructure's site holding Alloy or Chips it can't finish gives them back (and no new one is started
   // meanwhile, see aiThink): in the owner's game a Deep Core site held 40 Alloy and 4 Chips while the army stood at 8.
+  // (A Mandate Array's site too: kept while behind, it held the goods of an army that never came, bench of Dec 18 2026.)
   for (const b of me) if (!b.built && BDEFS[b.type].mega && ((b.stock.alloy || 0) + (b.stock.chip || 0)) > 0 && Object.keys(siteCost(b)).some((g) => (b.stock[g] || 0) + (b.inc[g] || 0) < siteCost(b)[g])) { demolish(b); break; }
   if (!res || P.homeCall > S.time) return;
   const hz = homeZone(p), most = Math.max(AI_RELENT.most, aiArmyOf(p) + 6);
@@ -8048,13 +8049,18 @@ function aiMandateTarget(p) {
 // Asking for 20 Chips in hand it never started one: a Warlord's Foundry takes every Chip as it's made.)
 function aiMandateFunds(p) { const have = playerGoods(p), c = BDEFS.mandate.cost; return have.cement >= c.cement / 2 && have.crystal >= c.crystal / 2 && have.alloy >= 2; }
 /**
- * Does rival p's Bot Foundry rest for its Mandate Array's upkeep? While the Array stands ready, locks or holds and the
+ * Does rival p's Bot Foundry rest for its Mandate Array? While its site lacks Chips the store doesn't cover; while the Array stands ready, locks or holds and the
  * Chips or Crystal in store are under AI_MANDATE_KEEP (it would starve the lock, or the hold would break), so the Chip
  * Fabs' output piles up for it.
  */
 const AI_MANDATE_KEEP = { chip: 8, crystal: 16 };
+/** Is rival p's army ahead of its Mandate target's (MANDATE.aiGuard twice over at least)? It starts one only then, and only then rests its Foundry for the site's Chips (a bench of Dec 18 2026: resting it while behind, two Sovereigns' armies stalled at 15 to 25 while the owner's grew back to 36). */
+function aiMandateAhead(p) { const t = aiMandateTarget(p); return t >= 0 && aiArmyOf(p) >= Math.max(MANDATE.aiGuard * 2, aiArmyOf(t)); }
 function aiMandateRest(p) {
   if (!aiMandateOn(p)) return false;
+  // (its site short of Chips: the Foundry rests until those in store cover what the site still lacks)
+  const site = S.buildings.find((b) => !b.dead && b.owner === p && !b.built && BDEFS[b.type].mandate);
+  if (site) { const need = (siteCost(site).chip || 0) - (site.stock.chip || 0) - (site.inc.chip || 0); return need > 0 && (spendable(p).chip || 0) < need && aiMandateAhead(p); }
   const a = S.buildings.find((b) => !b.dead && b.owner === p && b.built && BDEFS[b.type].mandate);
   if (!a || megaDark(a) || ((a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && (mandateBlocked(a) || aiMandateTarget(p) < 0))) return false;
   const sp = spendable(p);
@@ -8110,7 +8116,7 @@ function aiMandate(p, me, lander, canBuild) {
     return;
   }
   if (!megaOn() || !canBuild || S.time < MANDATE.aiAt || megaBlocked(p, 'mandate') || aiBan(p, 'mandate')) return;
-  if (aiMandateTarget(p) < 0 || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiMandateFunds(p)) return;
+  if (!aiMandateAhead(p) || !me.some((b) => b.built && BDEFS[b.type].bots) || !aiMandateFunds(p)) return;
   if (S.time - (P.mnLook ?? -999) < AI_MEGA.look) return;
   P.mnLook = S.time;
   const spot = aiMegaSpot(p, 'mandate', [lander], 10, lander, -1);
