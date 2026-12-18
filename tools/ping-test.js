@@ -22,18 +22,13 @@ const only = process.argv[2], part = (k) => !only || only === k;
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A device's connection to the room (as relay/test/room.test.mjs plays the Worker's WebSocketPair). */
-function connect(room, q, out) {
-  const L = { message: [], close: [], error: [] }, got = [];
-  const server = { accept() {}, send(t) { got.push(JSON.parse(t)); out.push(t); }, close() { for (const f of L.close) f({}); }, addEventListener(k, f) { L[k].push(f); } };
-  globalThis.WebSocketPair = function () { return { 0: {}, 1: server }; };
-  room.fetch({ url: 'http://relay/room/PINGS?' + new URLSearchParams(q), headers: { get: () => 'websocket' } });
-  return { got, sayText: (t) => { for (const f of L.message) f({ data: t }); }, say: (m) => { for (const f of L.message) f({ data: JSON.stringify(m) }); }, marks: () => got.filter((m) => m.t === 'mark') };
-}
+/** A device's connection to the room (the Worker's runtime played by relay/test/stand-in.mjs, as in room.test.mjs). */
+let SI = null;
+async function connect(room, q, out) { const c = await SI.connect(room, q, { code: 'PINGS', out }); return { ...c, marks: () => c.all('mark') }; }
 
 /** A game of `people` pages through one room; `start(page0)` gives { settings, slots } as the host's Start would. */
 async function game(browser, Room, people, start) {
-  const room = new Room({}, {}), devs = [];
+  const room = new Room(SI.roomState(), {}), devs = [];
   for (let k = 0; k < people; k++) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage(), d = { k, ctx, page, q: [], errors: [] };
@@ -52,7 +47,7 @@ async function game(browser, Room, people, start) {
       const add = coopAddPing;
       coopAddPing = function (x, y, q) { (window.__got = window.__got || []).push({ x, y, q }); return add.apply(this, arguments); };
     });
-    d.conn = connect(room, { id: 'dev' + k, name: ['Ada', 'Bo', 'Cy'][k], ...(k ? {} : { create: '1' }) }, d.q);
+    d.conn = await connect(room, { id: 'dev' + k, name: ['Ada', 'Bo', 'Cy'][k], ...(k ? {} : { create: '1' }) }, d.q);
     devs.push(d);
   }
   // Messages from the room to each page, in order, through the page's own netIn. A ping (mark) arriving is wrapped in
@@ -156,6 +151,7 @@ async function inert(label, d, others) {
 
 (async () => {
   const { Room } = await import('../relay/src/index.js');
+  SI = await import('../relay/test/stand-in.mjs');
   globalThis.Response = class { constructor(body, o) { this.status = o && o.status; } };
   const browser = await chromium.launch();
 
