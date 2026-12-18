@@ -34,6 +34,7 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
     newGame({ shape: shapeId, seed, size, rough, players: 3, humans: [], mode: 'versus', difficulty, style: styles[0], styles: styles.length > 1 ? styles : undefined,
       nuke: true, mega: true, events: false, murmur: 'active', victory: 'capture', upgrades: 'off' });
     S.watch = true;
+    if (process.env.BENCH_MANDATE === '1' && typeof MANDATE !== 'undefined') MANDATE.ai = true; // (the rivals' Mandate Arrays: benched before they're on)
     const N = 3, r1 = (x) => Math.round(x * 10) / 10, mins = () => r1(S.time / 60);
     const armed = (u) => !u.dead && !u.inside && isArmy(u) && botArmed(u) && !aloft(u);
     const armyOf = (q) => S.bots.filter((u) => !u.dead && u.owner === q && isArmy(u)).length;
@@ -79,7 +80,7 @@ function play(shape, seed, size, rough, minutes, difficulty, doctrines, ref) {
       }
     }
     for (const c of st) if (c.on) { c.on.end = 'open'; c.on.secs = Math.round(S.time - c.on.t0); assaults.push(c.on); }
-    return { shape, seed, size, rough, difficulty, styles: S.players.slice(0, N).map((P) => P.style), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), fell, knockouts, assaults: assaults.map(({ t0, ...a }) => a),
+    return { shape, seed, size, rough, difficulty, styles: S.players.slice(0, N).map((P) => P.style), winner: S.winner < 0 ? null : S.winner + 1, time: mins(), how: S.endHow || null, md: (S.log || []).filter((e) => /^md/.test(e.k)).map((e) => [Math.round(e.t / 6) / 10, e.k, e.p, e.q ?? null]), fell, knockouts, assaults: assaults.map(({ t0, ...a }) => a),
       end: S.players.slice(0, N).map((P, q) => ({ out: !!P.out, army: armyOf(q), bots: S.bots.filter((u) => !u.dead && u.owner === q).length })) };
   })`)(() => {}, ASSAULT)({ shape, seed, size, rough, minutes, difficulty, doctrines });
 }

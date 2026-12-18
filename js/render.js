@@ -4213,6 +4213,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   if (b && !b.built) {
     if (type === 'earthwork') { drawEarthwork(ctx, cx, cy, s, owner, b); return; } // (a Terraform job: js/terraform.js)
     if (type === 'sunder') { drawSunderSite(ctx, cx, cy, s, owner, b); return; }
+    if (type === 'mandate') { drawSunderSite(ctx, cx, cy, s, owner, b, 'mandate'); return; } // (its two build stages, as the Ray's)
     if ((type === 'reservoir' || type === 'leveller') && typeof t5DrawSite === 'function' && t5DrawSite(ctx, type, cx, cy, s, owner, b)) return; // (stage 5: js/terraform5.js)
     if (BDEFS[type] && BDEFS[type].foot) { drawMegaSite(ctx, type, cx, cy, s, owner, b); return; }
     drawSite(ctx, type, cx, cy, s, owner, b); return;
@@ -14853,6 +14854,7 @@ const MEGA_LAMPS = {
   dome: { pad: [0.195, 0.8, 0.34, 0.155, 0.84, 0.885], lamps: [[0.5, 0.33, 'o'], [0.23, 0.31, 'r'], [0.8, 0.81, 'r'], [0.735, 0.37, 'w']] },
   sunder: { pad: [0.22, 0.78, 0.325, 0.2, 0.8, 0.82], lamps: [[0.27, 0.175, 'r'], [0.73, 0.175, 'r'], [0.5, 0.19, 'r'], [0.25, 0.31, 'w'], [0.75, 0.31, 'w']] },
   gup: { pad: [0.22, 0.775, 0.365, 0.195, 0.8, 0.865], lamps: [[0.29, 0.37, 'r'], [0.71, 0.37, 'r'], [0.25, 0.74, 'r'], [0.37, 0.69, 'w'], [0.63, 0.69, 'w']] },
+  mandate: { pad: [0.22, 0.775, 0.445, 0.195, 0.8, 0.945], lamps: [[0.498, 0.322, 'r'], [0.454, 0.427, 'o'], [0.375, 0.765, 'w'], [0.59, 0.765, 'w']] }, // (its frame's anchor 0.68: the Uplink's pad 0.08 lower; the mast light, the feed, the floods at the tower's foot)
   deepcore: { pad: [0.22, 0.775, 0.365, 0.195, 0.8, 0.865], lamps: [[0.445, 0.275, 'r'], [0.35, 0.285, 'r'], [0.545, 0.285, 'r'], [0.34, 0.34, 'w'], [0.545, 0.34, 'w']] },
   atmos: { pad: [0.195, 0.8, 0.42, 0.19, 0.81, 0.925], lamps: [[0.35, 0.35, 'r'], [0.69, 0.35, 'r'], [0.52, 0.215, 'r'], [0.23, 0.38, 'w'], [0.76, 0.38, 'w']] },
   // (Terraforming stage 5: framed as the Deep Core; tools/install_t5.py prints the marks)
@@ -15235,7 +15237,8 @@ function drawGup(ctx, cx, cy, s, owner, b) {
 }
 
 /*
- * The Mandate Array (MANDATE; look A, the Crown Dish, until the owner picks): its pad (mandate@T), and in code
+ * The Mandate Array (MANDATE; the owner's look A, the Crown Dish): its pad (mandate@T; going up, mandate-site1@T then
+ * mandate-site2@T: drawSunderSite), and in code
  * (drawMandateBeams) its lock: a beam in its owner's colour from its feed to the target's Command Base, pulses running
  * along it and rings tightening round the base as the lock fills; jammed or stalled it flickers red. Holding a colony,
  * a thin steady beam, and a slow ring round the held base in the holder's colour.
@@ -16580,10 +16583,10 @@ function drawSunder(ctx, cx, cy, s, owner, b) {
   }
 }
 
-/** The Ray going up: the pad poured and the shot hole drilled, then the block cast and the tower in scaffolding, then whole. */
-function drawSunderSite(ctx, cx, cy, s, owner, b) {
-  const st1 = artFor('sunder-site1', owner), st2 = artFor('sunder-site2', owner), whole = artFor('sunder', owner);
-  if (!st1 || !st2 || !whole) { drawMegaSite(ctx, 'sunder', cx, cy, s, owner, b); return; }
+/** The Ray going up: the pad poured and the shot hole drilled, then the block cast and the tower in scaffolding, then whole. (The Mandate Array's two stages too: k.) */
+function drawSunderSite(ctx, cx, cy, s, owner, b, k = 'sunder') {
+  const st1 = artFor(k + '-site1', owner), st2 = artFor(k + '-site2', owner), whole = artFor(k, owner);
+  if (!st1 || !st2 || !whole) { drawMegaSite(ctx, k, cx, cy, s, owner, b); return; }
   const p = b.progress || 0, w = 3 * s, color = PLAYER_COLORS[owner];
   // stage 1 to 45%, stage 2 to 85%, then the finished art rising over it
   const fade = (art, k) => { if (k <= 0) return; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, k); drawArt(ctx, art, cx, cy, s); ctx.globalAlpha = ga; };

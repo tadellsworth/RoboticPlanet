@@ -1468,12 +1468,13 @@ function aiThink(p) {
     const foeArmy = aiArmyOf(rivalOf(p)), railRest = aiRailSaving(P) && army >= Math.max(AI_RAIL_HAUL.lead.min, foeArmy + AI_RAIL_HAUL.lead.more, Math.ceil(foeArmy * AI_RAIL_HAUL.lead.times)) && !(P.homeCall > S.time) && workers >= staffed + 3;
     P.railRest = railRest ? 1 : 0;
     const labRest = aiLabSaving(p, army); // (saving Alloy and Chips for an upgrade: AI_LAB)
+    const mdRest = aiMandateRest(p); // (its Mandate Array's upkeep: Chips kept in store, MANDATE)
     // (Long haul, aiRailRoom: room kept under the bot limit for its line's trains still to come)
     if (P.rail && aiRailRoom(p)) {
       const st = getE(P.rail.a), trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, due = Math.max(0, AI_RAIL.trains - trains);
       if (st && !st.dead && due && spare <= due) b.mode = 'off';
     }
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest || mdRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
@@ -8028,12 +8029,27 @@ function aiMandateTarget(p) {
   let best = -1, bs = -Infinity;
   for (const Q of S.players) {
     if (mandateWhyNot(null, Q.id, p)) continue;
-    const sc = aiArmyOf(Q.id) + (Q.ai ? 10 : 0);
+    const sc = aiArmyOf(Q.id) + (mandatePerson(Q.id) ? 0 : 10);
     if (sc > bs) { bs = sc; best = Q.id; }
   }
   return best;
 }
-function aiMandateFunds(p, k = 1) { const have = playerGoods(p), c = BDEFS.mandate.cost; return have.cement >= (c.cement / 2) * k && have.crystal >= (c.crystal / 2) * k && have.chip >= (c.chip / 2) * k; }
+// (half its Cement and Crystal in hand; its Alloy and Chips come as made, first: its site is on high, as the Great Uplink's.
+// Asking for 20 Chips in hand it never started one: a Warlord's Foundry takes every Chip as it's made.)
+function aiMandateFunds(p) { const have = playerGoods(p), c = BDEFS.mandate.cost; return have.cement >= c.cement / 2 && have.crystal >= c.crystal / 2 && have.alloy >= 2; }
+/**
+ * Does rival p's Bot Foundry rest for its Mandate Array's upkeep? While the Array stands ready, locks or holds and the
+ * Chips or Crystal in store are under AI_MANDATE_KEEP (it would starve the lock, or the hold would break), so the Chip
+ * Fabs' output piles up for it.
+ */
+const AI_MANDATE_KEEP = { chip: 8, crystal: 16 };
+function aiMandateRest(p) {
+  if (!MANDATE.ai) return false;
+  const a = S.buildings.find((b) => !b.dead && b.owner === p && b.built && BDEFS[b.type].mandate);
+  if (!a || megaDark(a) || ((a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && (mandateBlocked(a) || aiMandateTarget(p) < 0))) return false;
+  const sp = spendable(p);
+  return (sp.chip || 0) < AI_MANDATE_KEEP.chip || (sp.crystal || 0) < AI_MANDATE_KEEP.crystal;
+}
 function aiMandate(p, me, lander, canBuild) {
   if (!lander || S.mode === 'colony' || S.mission || !diffAtLeast('warlord') || !MANDATE.ai) return; // (off until benched: MANDATE.ai)
   const P = S.players[p], a = me.find((b) => BDEFS[b.type].mandate);
@@ -8048,8 +8064,8 @@ function aiMandate(p, me, lander, canBuild) {
     }
     if (a.built && (a.mnTo ?? -1) < 0 && (a.mnHold ?? -1) < 0 && !mandateBlocked(a)) {
       const t = aiMandateTarget(p), sp = spendable(p);
-      // (the upkeep for the lock and a few minutes' hold in store first: a lock that runs dry only runs back)
-      if (t >= 0 && (sp.crystal || 0) >= 30 && (sp.chip || 0) >= 15) mandateAim(a, t);
+      // (a few minutes' upkeep in store first, the Foundry resting for it: aiMandateRest; a lock that runs dry only runs back)
+      if (t >= 0 && (sp.crystal || 0) >= AI_MANDATE_KEEP.crystal && (sp.chip || 0) >= AI_MANDATE_KEEP.chip) mandateAim(a, t);
     }
     return;
   }

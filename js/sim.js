@@ -31858,6 +31858,8 @@ function gupFoeLive(p) { return gupLive().find((b) => b.owner >= 0 && foes(b.own
 function mandateOpen() { return !!S && (!!S.mission || S.time >= MANDATE.at); }
 /** Has Mandate Array b its power (MANDATE.gens Generators with Fuel within MANDATE.reach; not while the Murmur cut it)? */
 function mandatePowered(b) { return !murmurCutOn(b) && megaGens(b, MANDATE.reach).length >= MANDATE.gens; }
+/** Does colony t count as a person's for the Mandate Array (keeps its robots, slips a hold, settleP)? A person's, or a computer standing in for one (P.mnPerson: the Warlord bench's turtler). */
+function mandatePerson(t) { const P = S.players[t]; return !!P && (!P.ai || !!P.mnPerson); }
 /** The Array holding colony t (built, its holder's), or null. */
 function mandateOf(t) { const id = S.hjA && S.hjA[t]; const b = id ? getE(id) : null; return b && !b.dead && BDEFS[b.type] && BDEFS[b.type].mandate ? b : null; }
 
@@ -32014,9 +32016,9 @@ function mandateTake(b, t) {
   if (P) P.stats.mdTaken = (P.stats.mdTaken || 0) + 1;
   // A computer's army is handed over (and what its Foundry makes after: mandateTick); a person keeps theirs.
   let n = 0;
-  if (S.players[t].ai) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; n++; } // (out of its garrisons too: readyForOrder)
+  if (!mandatePerson(t)) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; n++; } // (out of its garrisons too: readyForOrder)
   computeTerritory();
-  const human = !S.players[t].ai;
+  const human = mandatePerson(t);
   for (const Q of S.players) {
     if (Q.absent || Q.out || isWild(Q.id)) continue;
     if (Q.id === by) postMsg(Q.id, human ? `Your Mandate Array holds ${playerName(t, true)}: they are forced onto your side while it stands and is paid for. They keep their robots, and can slip it by standing armed robots at it.`
@@ -32071,7 +32073,7 @@ function updateMandate(b, dt) {
     if (paid && left < MANDATE.lowWarn && !b.mnLow) { b.mnLow = 1; postMsg(b.owner, `Your Mandate Array's upkeep runs low: about ${fmtSecs(left)} of Crystal and Chips left in storage before ${playerName(t, true)} breaks free.`, c.x, c.y, 'warn'); }
     else if (left > MANDATE.lowWarn * 1.5) b.mnLow = 0;
     // (a person held keeps their robots: standing them at the Array slips it)
-    if (!S.players[t].ai) {
+    if (mandatePerson(t)) {
       const slip = mandateSlipping(b, t);
       if (slip && !b.mnSlip) postMsg(b.owner, `${playerName(t)}'s robots are at your Mandate Array, slipping its signal!`, c.x, c.y, 'bad');
       b.mnSlip = slip ? (b.mnSlip || 0) + dt : Math.max(0, (b.mnSlip || 0) - dt * MANDATE.back);
@@ -32132,7 +32134,7 @@ function mandateTick() {
     if (S.players[t].out) { S.hj[t] = -1; S.hjA[t] = 0; for (const u of S.bots) if (u.hjFrom === t) delete u.hjFrom; if (b && b.mnHold === t) b.mnHold = -1; continue; }
     const why = !b || !b.built ? 'gone' : b.owner !== by ? 'dark' : megaDark(b) || megaPacked(b) ? 'dark' : S.players[by].out ? 'out' : '';
     if (why) { mandateFree(t, why); if (!S.hj) return; continue; }
-    if (S.players[t].ai) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; }
+    if (!mandatePerson(t)) for (const u of S.bots) if (!u.dead && u.owner === t && isArmy(u)) { mandateHand(u, by); u.hjFrom = t; }
   }
   if (!S.hj) return;
   // The Mandate win: every rival still in is held by this colony's team, for MANDATE.settle s (MANDATE.settleP with a person's among them).
@@ -32143,12 +32145,12 @@ function mandateTick() {
   for (const C of left) {
     if (hjHeld(C.id)) continue;
     const rivals = left.filter((Q) => raw(Q.id) !== raw(C.id));
-    if (rivals.length && rivals.every((Q) => hjHeld(Q.id) && raw(S.hj[Q.id]) === raw(C.id))) { win = C.id; need = rivals.some((Q) => !Q.ai) ? MANDATE.settleP : MANDATE.settle; break; }
+    if (rivals.length && rivals.every((Q) => hjHeld(Q.id) && raw(S.hj[Q.id]) === raw(C.id))) { win = C.id; need = rivals.some((Q) => mandatePerson(Q.id)) ? MANDATE.settleP : MANDATE.settle; break; }
   }
   if (win < 0) { delete S.hjWin; return; }
   if (!S.hjWin || S.hjWin.p !== win || S.hjWin.n !== need) {
     S.hjWin = { p: win, t: 0, n: need };
-    for (const Q of left) postMsg(Q.id, Q.id === win || (allies(Q.id, win) && !hjHeld(Q.id)) ? `Every rival colony is held: hold them ${need / 60} minutes more and ${Q.id === win ? 'you win' : `${playerName(win)} wins`}.` : `${playerName(win)} holds every rival colony: break a hold within ${need / 60} minutes or they win${!Q.ai && hjHeld(Q.id) ? ` (stand armed robots at their Mandate Array for ${MANDATE.slip} seconds)` : ''}.`, undefined, undefined, Q.id === win ? 'good' : 'warn');
+    for (const Q of left) postMsg(Q.id, Q.id === win || (allies(Q.id, win) && !hjHeld(Q.id)) ? `Every rival colony is held: hold them ${need / 60} minutes more and ${Q.id === win ? 'you win' : `${playerName(win)} wins`}.` : `${playerName(win)} holds every rival colony: break a hold within ${need / 60} minutes or they win${mandatePerson(Q.id) && hjHeld(Q.id) ? ` (stand armed robots at their Mandate Array for ${MANDATE.slip} seconds)` : ''}.`, undefined, undefined, Q.id === win ? 'good' : 'warn');
   }
   S.hjWin.t += 1;
   if (S.hjWin.t >= need) { logEvent({ t: S.time, k: 'mdWin', p: win }); S.winner = win; S.endHow = 'mandate'; }

@@ -13,7 +13,7 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **The Mandate Array**
-- The owner's pick of its look (A to D); its rival use benched with the Warlord set and a 3-player FFA (*The Mandate Array*).
+- Its rival use: benched on 10 games, never used, left off; an earlier start or a Sovereign-only use next (*The Mandate Array*).
 
 **Rival AI**
 - Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
@@ -127,7 +127,7 @@ One line each; the section named holds the detail.
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
-## The Mandate Array (built Dec 17 2026; the look and the rival's use still to settle)
+## The Mandate Array (built Dec 17 2026; the rival's own use benched and left off, Dec 18)
 
 The owner's idea (Dec 16-17 2026): a giant array that, over a few minutes, overrides a rival colony's command channel and
 makes it your ally that you command. His calls: the colony stays yours **while the Array stands and is paid for**, and
@@ -147,10 +147,19 @@ economy; rivals build and use it on hard levels, late. Built as README "The Mand
   held, they must come out to the Array (allied, nothing there fires on them) within 5 minutes.
 - **Counterplay.** Jam it (an armed warbot within 3 tiles), destroy or knock it out, starve it, and Disruptor Towers by
   the Command Base (15% slower each, 45% at most). A freed colony can't be taken again for 5 minutes.
-- **Open:** the look (four concepts rendered; A stands in); the rival's use (`MANDATE.ai`, off until benched: the
-  36-game Warlord set, score = wins + ½ draws, kept only if it doesn't add draws without wins; a quick 3-player FFA). For
-  the bench the turtler must count as a person and slip a hold as a person would (march to the Array), or the rival's
-  win is free. Ideas not built: the held
+- **The look:** the owner picked A, the Crown Dish (Dec 17 2026), installed with its build stages.
+- **The rival's use, benched Dec 18 2026 (left off: `MANDATE.ai` false).** The bench is ready for it: `BENCH_MANDATE=1`
+  turns it on in `tools/warlord-bench.js` and `tools/ffa-bench.js`; the turtler counts as a person's colony
+  (`P.mnPerson`: it keeps its robots when held) and, held, marches every armed robot to the Array to slip it
+  (`mandateSlip`, as a person would); each game's JSON lists the Mandate events (`md`). Asking for 20 Chips in hand, no
+  rival ever started one (a Warlord's Foundry takes every Chip as it is made); now it asks for half its Cement and
+  Crystal (its site's Alloy and Chips come first, as the Great Uplink's), and with an Array up its Foundry rests while
+  the store is under 8 Chips or 16 Crystal (`aiMandateRest`). Even so, on the first 10 games (the turtler on Standard
+  3, 5, 7 and Long haul 3, 5, 7; the FFA on Standard 3, 7, Crater 3, The Wheel 3; machine heavily loaded, the rest of
+  the set not run) no rival locked onto anyone: most games are decided before 35 minutes (`aiAt`), and in the three that
+  ran long (Long haul 5 to 42.5 minutes, Long haul 7 and The Wheel 3 to the cap) it never had the goods and a free site
+  at once. Every winner was the same as without it: it added no wins, so it stays off. **Open:** an earlier `aiAt` (25
+  minutes) for a Warlord ahead on goods, or a Sovereign-only rival use; then the whole 36-game set and the 3-player FFA. Ideas not built: the held
   colony's buildings answering to the holder too (repair, research), a cheaper short "jam" mode that only freezes a
   colony's army, and the Array's channel cut by a Lance shot through the beam.
 

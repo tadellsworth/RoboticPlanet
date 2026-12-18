@@ -2,7 +2,9 @@
 tools/render_mandate.sh makes. Run from renderer/:
     python3 tools/install_mandate.py [<game>/art]
 
-  buildings/mandate@T.webp       the array, 3 x 3, 512, framed wide like the Great Uplink
+  buildings/mandate@T.webp       the array (the owner's pick, look A, the Crown Dish), 3 x 3, 512, framed wide like the Great Uplink
+  buildings/mandate-site1@T.webp the footing poured, formwork, a crawler crane (under construction, to 45%)
+  buildings/mandate-site2@T.webp the tower rising in scaffolding (to 85%)
   tod/<time>/...                 the same, re-lit for morning, evening and night
 
 It prints MANDATE_FRAME (art/art-manifest.js: the frame's scale in tiles and its anchor, the middle of the square) and
@@ -29,7 +31,8 @@ def save(im, rel, q=82):
 for tod in ('day', 'morning', 'evening', 'night'):
     pre = '' if tod == 'day' else f'tod/{tod}/'
     for t in (0, 1):
-        save(Image.open(f'{OUT}/{tod}/mandate@{t}.png').convert('RGBA'), f'{pre}buildings/mandate@{t}.webp')
+        for k in ('mandate', 'mandate-site1', 'mandate-site2'):
+            save(Image.open(f'{OUT}/{tod}/{k}@{t}.png').convert('RGBA'), f'{pre}buildings/{k}@{t}.webp')
 
 g = json.load(open(f'{OUT}/day/mandate@0.geom.json'))
 sc = round(1 / (g['padTop'][2][0] - g['padTop'][3][0]), 4)
