@@ -13,7 +13,7 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **The Mandate Array**
-- Its rival use: on for Sovereign alone since Dec 18 2026 (25 minutes in, its rival, guarded); Warlord stays without it; the full set and the FFA still to bench (*The Mandate Array*).
+- Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).
 
 **Rival AI**
 - Overlord, a sixth level: benched; v7 (round the Mortar Pits, thinking at 1 s) about even with Warlord on 78 games (*Overlord*).
@@ -127,7 +127,7 @@ One line each; the section named holds the detail.
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
-## The Mandate Array (built Dec 17 2026; the rival's own use on for Sovereign alone, Dec 18)
+## The Mandate Array (built Dec 17 2026; the rival's own use benched and left off, Dec 18, for Sovereign too)
 
 The owner's idea (Dec 16-17 2026): a giant array that, over a few minutes, overrides a rival colony's command channel and
 makes it your ally that you command. His calls: the colony stays yours **while the Array stands and is paid for**, and
@@ -162,6 +162,24 @@ economy; rivals build and use it on hard levels, late. Built as README "The Mand
   minutes) for a Warlord ahead on goods, or a Sovereign-only rival use; then the whole 36-game set and the 3-player FFA. Ideas not built: the held
   colony's buildings answering to the holder too (repair, research), a cheaper short "jam" mode that only freezes a
   colony's army, and the Array's channel cut by a Lance shot through the beam.
+- **Sovereign alone, Dec 18 2026 (the owner's ask; written, benched, left off: `MANDATE.ai` `''`, `'sovereign'` turns it
+  on).** `aiMandate` for a Sovereign: from 25 minutes, once its army is ahead of its target's (12 at least,
+  `aiMandateAhead`), its rival as the target (`rivalOf`: the land leader in a free-for-all), the site by its Command Base
+  away from its rival, its Generators, then 2 Pulse Turrets; it locks on with 6 armed warbots within 14 tiles and the
+  upkeep in store, and a foe jamming it calls its spare army to the Array (`aiMandateGuard`). Benches (machine heavily
+  loaded, a handful of games): the Warlord bench at Sovereign (turtler Long haul 13, fortress Standard 7, sealed Long
+  haul 3) is won by Sovereign in 9 to 13 minutes, before the Array opens, as without it. The 3-Sovereign FFA (Standard
+  3, The Wheel 3, 60 minutes): sites from 26 minutes, none finished before the game ended (minute 32 and 34 to 37), the
+  same winner as without. The owner's saves played on 30 minutes at Sovereign (his colony a Warden that never strikes
+  first and marches to the Array to slip a hold): without the Array, Dec 17 (from minute 43) the two Sovereigns ended
+  at 100 and 50 warbots and his colony at 4 warbots and 41 buildings; with it, first try (the Foundry resting only for
+  the upkeep), every site was given up half built by `aiBreakout` (behind on army) and they ended at 80 and 38 (his 6
+  and 49); with the site's Chips first (the Foundry resting for them), 23 and 15 (his 36 and 86); with that only while
+  ahead, one Array was up at minute 65, locked onto him at 68, held him from 71.6 and was slipped at 72.9, but the two
+  ended at 33 and 21 (his 8 and 76). Dec 16 (from minute 34): sites only from minute 60, none finished; 29, 39 and 41
+  against 26, 31 and 49 without. Every version left Sovereign weaker in the long games it is for, so it stays off.
+  **Open:** an Array that costs a rival no Chips (its Foundry never rests), or one started only when far ahead (twice
+  the target's army) so the lock lands while the lead holds.
 
 ## The rules for the rival and its bench
 
