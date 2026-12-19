@@ -6816,7 +6816,8 @@ The Hard Crossing's river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIc
 cracks and the change drawn in code, `pevSeason`).
 The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Rendered 3D", the owner's pick: `art/fauna`,
 `renderer/b/fauna.js` and `renderer/fx/whaleblow.py`, made by `renderer/tools/render_fauna.sh` and `install_fauna.py`;
-drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB.
+drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB. The rest followed in
+Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -7012,8 +7013,12 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   perched ones flipped, the fliers' shadows from a `-shadow` strip, the seams' light from a `-glow` strip drawn
   `'lighter'`, brighter at night). Night is `faunaCol`'s grade on a copy of the strip (`faunaGraded`, kept until the
   light moves a step, at most two strips re-graded a frame). Until the art loads, without it, or drawn under 3 px, they
-  keep their code shapes. Crows, ravens, perched owls, swimming geese and the rest are still drawn in code. A biome's
-  own species load with its art (`fauna-…-polar` and the like: LAZY_BIOMES).
+  keep their code shapes. Batch 61 did the rest the same way: the alligator, lizard, turtle, crab and blind crawler
+  (top-down), the foxes, hares, deer, bison, wildebeest and switchtail (side on, `side` pose: walk, run, standing and
+  grazing frames), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
+  (banked frames), the ember moth, the sailwing and cavewing, the leaping fish and the dolphin. Only the heron and the
+  frog (and the unused bat) are still drawn in code. A biome's own species load with its art (`fauna-…-polar` and the
+  like: LAZY_BIOMES).
 - **Cost**: none on the Saver Graphics step; at most `FAUNA_CAP` (150) animals at Auto, 1.25× on High and 1.5× on Ultra
   (`FAUNA_STEP`), and down to about half that zoomed right out (`faunaCap`), where small ones are drawn plainer.
 

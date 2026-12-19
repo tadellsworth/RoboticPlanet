@@ -1476,6 +1476,9 @@ function bloomEyes(ctx, x, y, seam, s) {
 }
 
 /** Screen-space head turn, shared by the owl's eyes and their glow. */
+/** A gull coming in to land: low, and near the end of its flight. */
+function faunaGullLanding(m) { return m.fly && m.h < 0.40 && m.D && Math.hypot(m.tx - m.x, m.ty - m.y) < m.D * 0.25; }
+
 function owlFace(m) {
   const turn = Math.sin(m.look || 0);
   return { offset: turn * 0.094, half: 0.074 - 0.027 * Math.abs(turn) };
@@ -1520,8 +1523,12 @@ const SOARING_BIRDS = {
  * FAUNA_SHEET: a kind's sheet (its art keys are fauna-<sheet>-<pose>[-shadow|-glow][-<biome>]); FAUNA_SHEET_LIFT: how much
  * of its own colour a sheet keeps at night at least (the code shapes' parts keep more or less of theirs, each).
  */
-const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', vulture: 'vulture', owl: 'owl', snowyowl: 'snowyowl', geese: 'goose', vgeese: 'goose', hinge: 'hinge', beetle: 'beetle' };
-const FAUNA_SHEET_LIFT = { hinge: 0.4, beetle: 0.3 };
+const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', vulture: 'vulture', owl: 'owl', snowyowl: 'snowyowl', geese: 'goose', vgeese: 'goose', hinge: 'hinge', beetle: 'beetle',
+  // (Batch 61: the rest; the hare's sheet goes by its coat, FAUNA_DRAW.hare)
+  alligator: 'alligator', lizard: 'lizard', turtle: 'turtle', crab: 'crab', crawler: 'crawler', switchtail: 'switchtail', fox: 'fox', arcticfox: 'arcticfox',
+  hare: 'hare', crow1: 'crow', crow: 'crow', raven: 'raven', duskbat: 'bat', embermoth: 'moth', deer: 'deer', bison: 'bison', herd: 'gnu',
+  sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull' };
+const FAUNA_SHEET_LIFT = { hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
 const FAUNA_ART = { keys: null, regrade: 0 };
 
 /** The loaded art for a sheet's pose (part: '', 'shadow' or 'glow'), or null: the manifest's key found once, with its biome. */
@@ -1579,21 +1586,43 @@ function faunaSprite(ctx, A, img, k, x, y, s, f, flip) {
  *  roll, the perched peck and look round, the walk and the breathing of the plates). */
 function faunaArtFrame(sheet, pose, m, a) {
   const TAU = Math.PI * 2, cyc = (v) => ((v % 1) + 1) % 1;
-  if (pose === 'perch') return Math.sin(FAUNA.t * 3 + m.ph * 5) > 0.7 ? 1 : Math.sin(FAUNA.t * 0.7 + m.ph * 3) > 0.8 ? 2 : 0;
+  if (pose === 'perch') {
+    // owls face on, the head turned by the look (flipped for the other way: faunaArtDraw); the crow cocks its head
+    if (sheet === 'owl' || sheet === 'snowyowl') { const t = Math.abs(Math.sin(m.look || 0)); return t < 0.25 ? 0 : t < 0.7 ? 1 : 2; }
+    if (sheet === 'gull') return 0;
+    if (sheet === 'crow') { const tilt = Math.sin(m.look || 0) * 0.27; return tilt > 0.09 ? 2 : tilt < -0.09 ? 1 : 0; }
+    return Math.sin(FAUNA.t * 3 + m.ph * 5) > 0.7 ? 1 : Math.sin(FAUNA.t * 0.7 + m.ph * 3) > 0.8 ? 2 : 0;
+  }
   if (pose === 'walk') {
     if (m.mv) return Math.floor(cyc(m.ph / TAU) * 6) % 6;
+    if (sheet === 'alligator') { const w = Math.sin(FAUNA.t * 1.3 + 0.25); return w < -0.33 ? 6 : w > 0.33 ? 8 : 7; } // (the tail sways)
+    if (sheet !== 'hinge' && sheet !== 'beetle') return 6;
     return Math.sin(FAUNA.t * (sheet === 'hinge' ? 1.6 : 0.9) + m.ph) > (sheet === 'hinge' ? 0.6 : 0.85) ? 7 : 6; // (the plates breathe open)
   }
+  if (pose === 'side') {
+    // foxes, deer, bison and wildebeest: walk 0..5, run 6..11, standing 12, nose down (sniffing, grazing) 13; hares: the bound 0..5 (a half turn of the phase), crouched 6;
+    // the switchtail: walk 0..5, still 6
+    if (sheet === 'hare' || sheet === 'snowhare') return m.mv ? Math.floor(cyc(m.ph / Math.PI) * 6) % 6 : 6;
+    const k = Math.floor(cyc(m.ph / TAU) * 6) % 6;
+    if (sheet === 'switchtail') return m.mv ? k : 6;
+    if (!m.mv) return m.head ? 12 : 13;
+    return m.sp > a.K.speed * 1.5 ? 6 + k : k;
+  }
+  if (pose === 'swim') return 0;
+  if (sheet === 'bat') { const k = Math.floor(cyc(m.ph / TAU) * 6) % 6, b = m.bank || 0; return b < -0.4 ? 6 + k : b > 0.4 ? 12 + k : k; } // (banked: one wing shorter)
+  if (sheet === 'sailwing' || sheet === 'cavewing') return Math.floor(cyc(m.ph * (sheet === 'sailwing' ? 1.18 : 0.9) / TAU) * 6) % 6; // (one slow beat)
+  if (sheet === 'moth') { const c = Math.cos(m.ph); return Math.abs(c) > 0.8 ? 0 : Math.abs(c) < 0.3 ? 2 : Math.sin(m.ph) * c > 0 ? 1 : 3; }
   if (sheet === 'songbird' || sheet === 'snowbird') {
     // up, down, spread, down, recover; and two beats in five the wings shut: the flap-and-bound of a small bird
     const n = m.ph / TAU, beat = Math.floor(n);
     return ((beat % 5) + 5) % 5 >= 3 ? 5 : Math.floor(cyc(n) * 5) % 5;
   }
   if (sheet === 'goose') return Math.floor(cyc(m.ph / TAU) * 6) % 6;
+  if (sheet === 'gull') return faunaGullLanding(m) ? 6 : Math.floor(cyc(m.ph * 0.72 / TAU) * 6) % 6; // (the beat; wings drawn in to land)
   if (sheet === 'owl' || sheet === 'snowyowl') { const c = cyc(m.ph * 0.6 / TAU); return c < 0.8 ? 1 + Math.floor(c / 0.8 * 5) % 5 : 0; } // (the beat, then a glide)
   // the hawk (soar, flex, up, down, low, recover, bank L, bank R) and the vulture (soar, rock L, rock R, flex, then its
   // slow flap): the cadence's flap share, and the same turn the code rolls the wings by
-  const form = SOARING_BIRDS[a.kind] || SOARING_BIRDS.hawk, c = cyc(m.ph * form.cadence);
+  const form = SOARING_BIRDS[a.kind === 'crow1' ? 'crow' : a.kind] || SOARING_BIRDS.hawk, c = cyc(m.ph * form.cadence);
   const vul = sheet === 'vulture', flap0 = vul ? 4 : 2;
   if (c < form.flapShare) return flap0 + Math.min(3, Math.floor(c / form.flapShare * 4));
   const turn = Math.sign(a.w || 0) * 0.055 + Math.sin(m.ph * form.rollRate) * form.roll;
@@ -1603,10 +1632,11 @@ function faunaArtFrame(sheet, pose, m, a) {
 }
 
 /** Draw a's member m from its sheet if the art is in: part true (in the air), false (on the ground) or 'shadow'. pose:
- *  'fly', 'perch' or 'walk'. f the heading for top-down sheets, flip for side-on ones. False: draw it in code. */
-function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip) {
+ *  'fly', 'perch', 'walk' (top-down), 'side' (side on) or 'swim'. f the heading for top-down sheets, flip for side-on ones;
+ *  sheet: another than the kind's (the hare's coat). False: draw it in code. */
+function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip, sheet) {
   if (s < 3) return false;
-  const sheet = FAUNA_SHEET[a.kind];
+  sheet = sheet || FAUNA_SHEET[a.kind];
   if (!sheet) return false;
   const A = faunaArt(sheet, pose, '');
   if (!A) return false;
@@ -1618,7 +1648,7 @@ function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip) {
   }
   const lift = Math.max(a.K.lift || 0, FAUNA_SHEET_LIFT[sheet] || 0);
   faunaSprite(ctx, A, faunaGraded(A, lift), k, x, y, s, f, flip);
-  const G = pose === 'walk' && faunaArt(sheet, pose, 'glow');
+  const G = faunaArt(sheet, pose, 'glow');
   if (G) {
     // the seam's own light: there by day, brighter at night
     const was = ctx.globalAlpha, op = ctx.globalCompositeOperation;
@@ -1661,9 +1691,10 @@ const FAUNA_DRAW = {
   gull(ctx, x, y, s, m, a, air) {
     const [white, mantle, ink] = a.K.col;
     if (air) {
+      if (faunaArtDraw(ctx, x, y, s, m, a, air, 'fly', m.f, 1)) return;
       const shadow = air === 'shadow', phase = m.ph * 0.72, beat = Math.cos(phase);
       const bank = Math.sin(m.ph * 0.24) * 0.16;
-      const landing = m.fly && m.h < 0.40 && m.D && Math.hypot(m.tx - m.x, m.ty - m.y) < m.D * 0.25;
+      const landing = faunaGullLanding(m);
       ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
       for (const side of [-1, 1]) {
         const span = side * ((0.60 + 0.44 * Math.abs(beat)) * (landing ? 0.82 : 1) + side * bank);
@@ -1710,6 +1741,7 @@ const FAUNA_DRAW = {
     }
 
     faunaShadow(ctx, x, y, s * 0.44, s * 0.10);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'perch', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = faunaCol('#be8780'); ctx.lineWidth = Math.max(0.029, 0.45 / s);
@@ -1746,6 +1778,7 @@ const FAUNA_DRAW = {
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.038 : 0;
     const graze = !m.mv && !m.head;
     faunaShadow(ctx, x, y, s * 0.36, s * 0.072);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     faunaHoofLegs(ctx, m, run, bob, -0.241, 0.198, -0.351, -0.379, 0.041, shade, coat);
     ctx.translate(0, bob);
@@ -1828,6 +1861,7 @@ const FAUNA_DRAW = {
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.024 : 0;
     const graze = !m.mv && !m.head;
     faunaShadow(ctx, x, y, s * 0.43, s * 0.084);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     faunaHoofLegs(ctx, m, run, bob, -0.293, 0.205, -0.330, -0.339, 0.055, shade, coat);
     ctx.translate(0, bob);
@@ -1900,6 +1934,7 @@ const FAUNA_DRAW = {
     const [coat, light, shade] = a.K.col;
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.027 : 0;
     faunaShadow(ctx, x, y, s * 0.42, s * 0.084);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -2000,6 +2035,7 @@ const FAUNA_DRAW = {
     const arctic = a.kind === 'arcticfox', run = m.mv && m.sp > speed * 1.5, sniff = !m.mv && !m.head;
     const gait = m.mv ? Math.sin(m.ph) : 0, bob = run ? Math.cos(m.ph * 2) * 0.025 : 0;
     faunaShadow(ctx, x, y, s * 0.44, s * 0.075);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -2085,6 +2121,7 @@ const FAUNA_DRAW = {
     const gather = moving ? 0.5 + 0.5 * Math.cos(m.ph * 2) : 1;
     const reach = 1 - gather, hop = (m.h || 0) * FAUNA.z;
     faunaShadow(ctx, x, y, s * (0.33 + reach * 0.08), s * 0.075);
+    if (faunaArtDraw(ctx, x, y - hop, s, m, a, false, 'side', 0, faunaSide(m), snow ? 'snowhare' : 'hare')) return;
     ctx.save(); ctx.translate(x, y - hop); ctx.scale(faunaSide(m) * s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -2150,6 +2187,7 @@ const FAUNA_DRAW = {
     const [shell, scutes, skin] = a.K.col;
     const stride = m.mv ? Math.sin(m.ph) * 0.12 : 0;
     faunaShadow(ctx, x, y, s * 0.43, s * 0.24);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const side of [-1, 1]) for (const front of [false, true]) {
@@ -2209,6 +2247,7 @@ const FAUNA_DRAW = {
   crab(ctx, x, y, s, m, a) {
     const [shell, sun, shade] = a.K.col;
     faunaShadow(ctx, x, y, s * 0.47, s * 0.20);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -2268,6 +2307,7 @@ const FAUNA_DRAW = {
   /** Blackwater's broad-snouted alligator, seen from above with a muscular, flexing tail. */
   alligator(ctx, x, y, s, m, a) {
     faunaShadow(ctx, x - Math.cos(m.f) * s * 0.12, y, s * 0.46, s * 0.14);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     const [olive, ridge, dark] = a.K.col;
     const wag = Math.sin((m.mv ? m.ph * 0.76 : FAUNA.t * 1.3) + 0.25) * (m.mv ? 0.23 : 0.075);
@@ -2401,6 +2441,7 @@ const FAUNA_DRAW = {
   /** The switchtail braces on two hooked feet and balances with independently flexing tails. */
   switchtail(ctx, x, y, s, m, a) {
     faunaShadow(ctx, x, y, s * 0.41, s * 0.09);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     const [shell, seam, shade] = a.K.col, stride = m.mv ? Math.sin(m.ph) : 0;
     const bob = m.mv ? Math.cos(m.ph * 2) * 0.025 : 0;
@@ -2466,6 +2507,7 @@ const FAUNA_DRAW = {
 
   /** The sailwing's living membranes flex along their ribs and bank with the animal. */
   sailwing(ctx, x, y, s, m, a, part) {
+    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     const [shell, seam, shade] = a.K.col, shadow = part === 'shadow';
     const bank = Math.sin(m.ph * 0.44) * 0.12, beat = Math.sin(m.ph * 1.18);
@@ -2514,6 +2556,7 @@ const FAUNA_DRAW = {
 
   /** A cave sailwing: a chalky body silhouetted against ragged, translucent sails. */
   cavewing(ctx, x, y, s, m, a, part) {
+    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return;
     const [skin, vein, ink] = a.K.col, shadow = part === 'shadow';
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -2711,8 +2754,9 @@ const FAUNA_DRAW = {
     }
     ctx.strokeStyle = faunaCol('#dfeef2', 0.22, 0.32); ctx.lineWidth = Math.max(0.6, s * 0.016);
     ctx.beginPath(); ctx.ellipse(x, y, s * 0.411, s * 0.082, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     const bob = Math.sin(FAUNA.t * 2.2 + m.ph) * 0.017;
+    if (faunaArtDraw(ctx, x, y + bob * s, s, m, a, false, 'swim', 0, faunaSide(m))) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.translate(0, bob);
     ctx.fillStyle = faunaCol(dark); ctx.beginPath(); ctx.moveTo(-0.167, -0.110);
     ctx.lineTo(-0.412, -0.139); ctx.quadraticCurveTo(-0.438, -0.099, -0.340, -0.039);
@@ -2770,6 +2814,7 @@ const FAUNA_DRAW = {
     const stride = m.mv ? Math.sin(m.ph) : 0;
     const sweep = m.mv ? 0.20 * stride : 0.028 * Math.sin(FAUNA.t * 2 + m.ph);
     faunaShadow(ctx, x, y, s * 0.40, s * 0.14);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const side of [-1, 1]) for (const front of [false, true]) {
@@ -2871,6 +2916,7 @@ const FAUNA_DRAW = {
   crawler(ctx, x, y, s, m, a) {
     const { col: [shell, ridge, shade], lift } = a.K;
     faunaShadow(ctx, x, y, s * 0.49, s * 0.14);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const ripple = (k) => Math.sin(m.ph - k * 0.97) * (m.mv ? 0.040 : 0.014);
@@ -2928,6 +2974,7 @@ const FAUNA_DRAW = {
         { broad: true, lift, band: !snowy, tips: snowy });
       return;
     }
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'perch', 0, Math.sin(m.look || 0) < 0 ? -1 : 1)) return; // (face on, the head turned)
     const { offset, half } = owlFace(m);
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2992,6 +3039,7 @@ const FAUNA_DRAW = {
   /** A perched crow keeps a heavy bill, glossy mantle and a broad tail below the branch. */
   crow(ctx, x, y, s, m, a, air) {
     if (air) { FAUNA_DRAW.raptor(ctx, x, y, s, m, a, air); return; }
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'perch', 0, faunaSide(m))) return;
     const [black, sheen, dark] = a.K.col, tilt = Math.sin(m.look || 0) * 0.27;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.strokeStyle = faunaCol(dark); ctx.lineWidth = Math.max(0.029, 0.38 / s); ctx.lineCap = 'round';
@@ -3014,6 +3062,7 @@ const FAUNA_DRAW = {
 
   /** A bat's wing is a skin membrane stretched from the fingers to the hind leg. */
   bat(ctx, x, y, s, m, a, part) {
+    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return;
     const { col: [fur, web, shade], lift } = a.K, shadow = part === 'shadow';
     const beat = Math.cos(m.ph), stroke = Math.sin(m.ph), bank = m.bank || 0;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
@@ -3076,6 +3125,7 @@ const FAUNA_DRAW = {
   /** Ember moth with paired charcoal wings, warm hindwings and pale bands that flicker in its wingbeat. */
   moth(ctx, x, y, s, m, a, part) {
     if (part === 'shadow') return;
+    if (faunaArtDraw(ctx, x, y, s, m, a, true, 'fly', m.f, 1)) return;
     const [soot, ember, dark] = a.K.col;
     const beat = Math.cos(m.ph), spread = 0.29 + 0.44 * Math.abs(beat);
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
@@ -3115,7 +3165,7 @@ const FAUNA_DRAW = {
 
   /** Soaring hawks, vultures and corvids use distinct planforms, strokes and tail shapes. */
   raptor(ctx, x, y, s, m, a, part) {
-    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return; // (the hawk and the vulture; crows and ravens in code)
+    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return; // (the hawk, the vulture, the crow and the raven)
     const kind = a.kind === 'crow1' ? 'crow' : a.kind;
     const form = SOARING_BIRDS[kind] || SOARING_BIRDS.crow;
     const [back, pale, dark] = a.K.col, shadow = part === 'shadow';
@@ -3255,6 +3305,8 @@ function drawSeaLeap(ctx, x, y, z, angle, time, dolphin, speed) {
   const left = Math.cos(angle) < 0;
   if (left) ctx.scale(-1, 1);
   ctx.rotate(Math.sin(angle) * (left ? -0.43 : 0.43) + (p - 0.5) * 0.99);
+  const A = size >= 3 && faunaArt('fish', 'leap', '');
+  if (A) { faunaSprite(ctx, A, A.img, 0, 0, 0, size, 0, 1); ctx.restore(); return; } // (the rendered fish, Batch 61; faded at night like the code's)
   ctx.scale(size, size);
   const g = ctx.createLinearGradient(0, -0.26, 0, 0.25);
   g.addColorStop(0, '#427585'); g.addColorStop(0.52, '#a4cbbe'); g.addColorStop(1, '#d6e4d4');
@@ -3296,7 +3348,10 @@ function drawDolphinLeap(ctx, x, y, z, angle, time, speed) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x - z * 1.25, y - z * 1.65, z * 2.5, z * 1.65); ctx.clip();
   ctx.translate(x, y - rise); ctx.scale(dx < 0 ? -1 : 1, 1);
-  ctx.rotate(pitch); ctx.scale(z * 0.48, z * 0.48);
+  ctx.rotate(pitch);
+  const A = z >= 7 && faunaArt('dolphin', 'leap', '');
+  if (A) { faunaSprite(ctx, A, A.img, tailY > 0.1 ? 2 : tailY < -0.02 ? 0 : 1, 0, 0, z * 0.48, 0, 1); ctx.restore(); return; } // (rendered, Batch 61: flukes up, level, down)
+  ctx.scale(z * 0.48, z * 0.48);
 
   ctx.fillStyle = '#315968'; ctx.beginPath(); ctx.moveTo(-0.158, -0.193);
   ctx.quadraticCurveTo(-0.181, -0.357, -0.309, -0.453);

@@ -11,6 +11,7 @@
 //   ?style=ink                      option C
 import { molekit } from './murmur_moleskit.js';
 import { WINGS, feathers, POSES, fold } from './fauna_shapes.js';
+import { kin, KIN_FRAME } from './fauna_kin.js';
 
 const Q = new URLSearchParams(location.search);
 const C = Q.get('c') || 'songbird', POSE = Q.get('pose') || (C === 'hinge' || C === 'beetle' ? 'walk' : 'fly'), F = +(Q.get('f') || 0);
@@ -19,20 +20,24 @@ export const config = { pad: false, size: +(Q.get('n') || 512) };
 const G = 4;
 // frame width in s
 export const FRAME = { songbird: { fly: 2.0, perch: 1.3 }, snowbird: { fly: 2.0, perch: 1.3 }, hawk: { fly: 2.1 }, vulture: { fly: 2.4 }, owl: { fly: 2.2 }, snowyowl: { fly: 2.2 },
-  goose: { fly: 1.9 }, hinge: { walk: 1.35 }, beetle: { walk: 1.4 } };
+  goose: { fly: 1.9 }, hinge: { walk: 1.35 }, beetle: { walk: 1.4 }, crow: { fly: 2.1, perch: 1.3 }, raven: { fly: 2.1 }, gull: { fly: 2.2, perch: 1.3 } };
+// (Batch 61: the rest, from b/fauna_kin.js: [frame width in s, the body's centre x, and for side-on poses the ground's depth below
+// the frame's centre]; the game's anchor is (0.5 - cx / W, 0.5 + depth * cos(0.42) / W))
+for (const [k, poses] of Object.entries(KIN_FRAME)) for (const [p, v] of Object.entries(poses)) (FRAME[k] = FRAME[k] || {})[p] = v;
+const SIDE = { perch: 1, side: 1, swim: 1, leap: 1 };
 
 export default function (L) {
   const { THREE } = L;
   const K = molekit(L);
-  const W = FRAME[C][POSE] * G;
-  const side = POSE === 'perch';
+  const FR = FRAME[C][POSE], KIN = Array.isArray(FR), W = (KIN ? FR[0] : FR) * G;
+  const side = !!SIDE[POSE];
   if (side) {
     // side on, from a little above (the game's perched birds are drawn side on), facing right
     const cam = new THREE.OrthographicCamera(-W / 2, W / 2, W / 2, -W / 2, 0.1, 100), el = 0.42;
     cam.position.set(0, 30 * Math.sin(el), 30 * Math.cos(el)); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); L.useCamera(cam);
     L.getScene().traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.position.set(-8, 14, 9); o.intensity *= 0.85; } });
   } else K.camera(W);
-  const root = L.group(0, side ? -0.22 * G : 0, 0); root.scale.setScalar(G);
+  const root = KIN ? L.group(-FR[1] * G, -(FR[2] || 0) * G, 0) : L.group(0, side ? -0.22 * G : 0, 0); root.scale.setScalar(G);
   const hex = (h) => new THREE.Color(h);
   const tex = (n, draw, w = n) => { const c = document.createElement('canvas'); c.width = w; c.height = n; draw(c.getContext('2d'), w, n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const ntex = (n, draw, w = n) => { const c = document.createElement('canvas'); c.width = w; c.height = n; draw(c.getContext('2d'), w, n); const h = c.getContext('2d').getImageData(0, 0, w, n).data, o = document.createElement('canvas'); o.width = w; o.height = n; const og = o.getContext('2d'), od = og.createImageData(w, n); const H = (x, y) => h[(Math.min(n - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4] / 255; for (let y = 0; y < n; y++) for (let x = 0; x < w; x++) { const gx = (H(x + 1, y) - H(x - 1, y)) * 3, gy = (H(x, y + 1) - H(x, y - 1)) * 3; let nx = -gx, ny = gy, nz = 1; const l = Math.hypot(nx, ny, nz); const i = (y * w + x) * 4; od.data[i] = (nx / l * 0.5 + 0.5) * 255; od.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; od.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; od.data[i + 3] = 255; } og.putImageData(od, 0, 0); return new THREE.CanvasTexture(o); };
@@ -148,6 +153,26 @@ export default function (L) {
       breast: null, neck: { x: 0.24, col: '#1e1c1a' }, chin: [0.5, 0.58], rump: [-0.33, -0.27],
       tail: { x0: -0.33, x1: -0.49, w0: 0.05, w1: 0.08, n: 8, col: '#1e1c1a', edge: 'rgba(90,84,76,0.6)', tip: '#161412' },
     },
+    // (Batch 61) the crow and the raven: glossy black, a heavy bill; the raven's tail a wedge
+    crow: {
+      stations: [[-0.3, 0.03, 0.03, 0.03, 0.0], [-0.22, 0.09, 0.075, 0.075, 0.0], [-0.05, 0.12, 0.095, 0.11, 0.0], [0.1, 0.11, 0.095, 0.1, 0.01], [0.19, 0.08, 0.075, 0.065, 0.03], [0.26, 0.08, 0.075, 0.062, 0.035], [0.32, 0.055, 0.05, 0.045, 0.03], [0.35, 0.02, 0.02, 0.02, 0.025]],
+      back: '#26242c', belly: '#1c1b20', crown: '#222026', streak: '#0c0c0e', pale: '#4e4a5a', bill: '#141316', billLen: 0.1, billR: 0.03, eye: [0.3, 0.05, 0.06],
+      breast: null, gloss: true,
+      tail: { x0: -0.22, x1: -0.55, w0: 0.06, w1: 0.11, n: 10, col: '#1c1b20', edge: 'rgba(90,88,110,0.55)', tip: '#121114' },
+    },
+    // (Batch 61) the gull: white, a pale grey mantle (on the wings), a yellow bill
+    gull: {
+      stations: [[-0.3, 0.03, 0.03, 0.03, 0.0], [-0.22, 0.09, 0.075, 0.075, 0.0], [-0.05, 0.12, 0.095, 0.11, 0.0], [0.1, 0.11, 0.09, 0.1, 0.01], [0.19, 0.075, 0.07, 0.06, 0.03], [0.26, 0.075, 0.07, 0.058, 0.035], [0.32, 0.05, 0.05, 0.042, 0.03], [0.35, 0.02, 0.02, 0.02, 0.025]],
+      back: '#e8eae6', belly: '#fbfbf8', crown: '#f6f6f2', streak: '#c8ccce', pale: '#ffffff', bill: '#d8aa56', billLen: 0.1, billR: 0.024, eye: [0.29, 0.05, 0.06],
+      breast: null,
+      tail: { x0: -0.22, x1: -0.48, w0: 0.06, w1: 0.1, n: 10, col: '#f4f4f0', edge: 'rgba(200,205,210,0.8)', tip: '#ffffff' },
+    },
+    raven: {
+      stations: [[-0.32, 0.03, 0.03, 0.03, 0.0], [-0.24, 0.1, 0.08, 0.08, 0.0], [-0.05, 0.13, 0.1, 0.115, 0.0], [0.1, 0.12, 0.1, 0.105, 0.01], [0.19, 0.085, 0.08, 0.07, 0.03], [0.27, 0.085, 0.08, 0.066, 0.035], [0.34, 0.06, 0.055, 0.05, 0.03], [0.37, 0.02, 0.02, 0.02, 0.025]],
+      back: '#1e1c24', belly: '#18171c', crown: '#1a191e', streak: '#08080a', pale: '#46424e', bill: '#101012', billLen: 0.12, billR: 0.034, eye: [0.32, 0.05, 0.06],
+      breast: null, gloss: true,
+      tail: { x0: -0.24, x1: -0.66, w0: 0.06, w1: 0.1, n: 10, col: '#18171c', edge: 'rgba(80,78,100,0.55)', tip: '#0e0e10', wedge: true },
+    },
   };
   function bird(kind) {
     const B = BIRD[kind], P = side ? { a1: 0, a2: 0, sw: 0, hs: 0, tail: 0.2, fold: true } : POSES[kind][F];
@@ -184,7 +209,7 @@ export default function (L) {
       if (B.head) { g.fillStyle = B.head.col; g.fillRect(0, 0, w, hv(B.head.x)); }
       if (B.cheek) { g.fillStyle = B.cheek; g.globalAlpha = 0.85; const y0 = hv(0.31), y1 = hv(0.2); g.fillRect(w * 0.16, y0, w * 0.14, y1 - y0); g.fillRect(w * 0.7, y0, w * 0.14, y1 - y0); g.globalAlpha = 1; }
     });
-    const bm = mat({ map: bodyTex, roughness: 0.9 });
+    const bm = mat({ map: bodyTex, roughness: B.gloss ? 0.5 : 0.9 }); if (B.gloss) bm.envMapIntensity = 0.9;
     const lb = K.loft(body, B.stations, bm, { na: NA, nx: 90, lump: 0.01 });
     { const pos = lb.mesh.geometry.attributes.position, uv = lb.mesh.geometry.attributes.uv; const xa = B.stations[0][0], xb = B.stations[B.stations.length - 1][0];
       for (let k = 0; k < pos.count; k++) uv.setXY(k, (k % (NA + 1)) / NA, (pos.getX(k) - xa) / (xb - xa)); uv.needsUpdate = true; bodyTex.flipY = true; }
@@ -200,7 +225,7 @@ export default function (L) {
     // tail: a fan of feathers
     const T = B.tail, spread = side ? 0.25 : P.tail;
     const tf = [];
-    for (let i = 0; i < T.n; i++) { const u = (i + 0.5) / T.n - 0.5, w1 = T.w1 * (0.5 + 0.5 * spread); tf.push({ base: [T.x0, u * T.w0 * 1.3], tip: [T.x1 + Math.abs(u) * 0.06, u * w1 * 2], w: (w1 * 2.3) / T.n * 2.6 + 0.02, round: 0.8 }); }
+    for (let i = 0; i < T.n; i++) { const u = (i + 0.5) / T.n - 0.5, w1 = T.w1 * (0.5 + 0.5 * spread); tf.push({ base: [T.x0, u * T.w0 * 1.3], tip: [T.x1 + Math.abs(u) * (T.wedge ? 0.22 : 0.06), u * w1 * 2], w: (w1 * 2.3) / T.n * 2.6 + 0.02, round: 0.8 }); }
     tf.sort((a, b) => Math.abs(b.tip[1]) - Math.abs(a.tip[1]));
     const tailPal = () => ({ base: B.tail.col, fill: B.tail.col, tip: T.tip || (T.band ? '#3a2418' : '#3e3024'), edge: T.edge, shaft: 'rgba(250,230,200,0.4)', bars: T.bars || null });
     const tailBox = [T.x1 - 0.06, T.x0 + 0.04, -0.25, 0.25];
@@ -216,7 +241,7 @@ export default function (L) {
       });
       for (const sg of [-1, 1]) {
         const wm = mat({ map: fw, roughness: 0.85 });
-        const wl = K.seg(body, [-0.08, 0.055, sg * 0.105], kind === 'hawk' ? 0.3 : 0.24, 0.05, 0.055, wm, { lump: 0.01, rot: [0, -sg * 0.06, side ? 0.12 : 0.05] });
+        const wl = K.seg(body, [-0.08, 0.055, sg * 0.105], kind === 'hawk' || kind === 'crow' ? 0.3 : 0.24, 0.05, 0.055, wm, { lump: 0.01, rot: [0, -sg * 0.06, side ? 0.12 : 0.05] });
       }
     } else {
       const F2 = feathers(kind), Wc = WINGS[kind].col;
@@ -243,15 +268,17 @@ export default function (L) {
     if (side) {
       // perched: tilt the body tail-down, stand it on two legs
       body.rotation.z = 0.32; body.position.set(0.02, 0.2, 0);
-      const legM = mat({ color: '#8a6a50', roughness: 0.6 });
+      const legM = mat({ color: kind === 'crow' ? '#1a1a1e' : kind === 'gull' ? '#be8780' : '#8a6a50', roughness: 0.6 });
       for (const sg of [-1, 1]) {
         const top = [0.04 + (sg > 0 ? 0.02 : 0), 0.13, sg * 0.04], knee = [0.0, 0.06, sg * 0.045], foot = [0.02, 0.0, sg * 0.05];
         K.limb(root, top, knee, 0.016, 0.012, legM); K.limb(root, knee, foot, 0.011, 0.009, legM);
         for (const a of [-0.5, 0, 0.5]) K.limb(root, foot, [foot[0] + 0.05 * Math.cos(a), 0.0, foot[2] + 0.05 * Math.sin(a)], 0.007, 0.004, legM);
         K.limb(root, foot, [foot[0] - 0.04, 0.0, foot[2]], 0.007, 0.004, legM);
       }
-      if (F === 1) { body.rotation.z = -0.1; body.position.set(0.0, 0.18, 0); } // pecking
-      if (F === 2) body.rotation.y = 0.5; // looking round
+      if (kind === 'gull') { body.rotation.z = 0.12; body.position.set(0.0, 0.2, 0); }
+      else if (kind === 'crow') { body.rotation.z = 0.75 + [0, 0.16, -0.16][F]; body.position.set(0.0, 0.2, 0); } // (the crow cocks its head up and down)
+      else if (F === 1) { body.rotation.z = -0.1; body.position.set(0.0, 0.18, 0); } // pecking
+      else if (F === 2) body.rotation.y = 0.5; // looking round
     } else {
       body.rotation.x = (P.roll || 0) * 0.6;
     }
@@ -371,7 +398,8 @@ export default function (L) {
     }
   }
 
-  if (C === 'hinge') hinge(); else if (C === 'beetle') beetle(); else bird(C);
+  if (KIN) kin(C, POSE, F, { L, THREE, K, root, mat, tex, hex });
+  else if (C === 'hinge') hinge(); else if (C === 'beetle') beetle(); else bird(C);
 
   /* ---------- option C: cel shading in three bands ---------- */
   if (INK) {

@@ -38,6 +38,11 @@ export const WINGS = {
   },
 };
 WINGS.songbird.col.gTip = WINGS.songbird.col.bar;
+// (Batch 61) the crow and the raven: the hawk's planform, blunter, five fingers, glossy black with a violet-blue sheen
+WINGS.crow = { ...WINGS.hawk, tip: [-0.1, 0.86], le: [0.19, 0.42], fingers: 5, col: { cov: '#26242e', covEdge: '#4a4860', bar: '#2a2834', gTip: '#3a3848', flight: '#1c1b22', flightEdge: '#4e4c60', tert: '#22202a', tertEdge: '#46445a', pTip: '#141318' } };
+WINGS.gull = { ...WINGS.goose, root: [0.12, 0.05], le: [0.17, 0.46], tip: [-0.14, 0.98], wristZ: 0.44, pTE: [[-0.14, 0.98], [-0.3, 0.8], [-0.27, 0.46]], sTE: [[-0.27, 0.46], [-0.28, 0.25], [-0.17, 0.05]],
+  col: { cov: '#bcc5c7', covEdge: '#d6dcdd', gTip: '#e6eaea', flight: '#1e2226', flightEdge: '#f4f4f0', sec: '#b0babd', secEdge: '#f4f4f0', tert: '#aab4b8', tertEdge: '#f4f4f0', pTip: '#16181a' } };
+WINGS.raven = { ...WINGS.hawk, root: [0.17, 0.07], le: [0.21, 0.47], tip: [-0.12, 0.95], wristZ: 0.46, fingers: 5, col: { ...WINGS.crow.col, cov: '#202028', flight: '#18171e' } };
 // the snowbird: the songbird's wing in snow-bunting colours (white panels, black primaries)
 WINGS.snowbird = { ...WINGS.songbird, col: { cov: '#f2efe8', covEdge: '#ffffff', bar: '#ffffff', gTip: '#ffffff', flight: '#1e1a18', flightEdge: '#6a5e52', sec: '#f4f2ec', secEdge: '#c8c0b4', tert: '#3a2e26', tertEdge: '#c89a68' } };
 WINGS.snowyowl = { ...WINGS.owl, col: { cov: '#f2f2ee', covEdge: '#ffffff', flight: '#eeede8', flightEdge: '#ffffff', tert: '#f0efea', tertEdge: '#ffffff', pBars: 'rgba(92,92,100,0.42)', sBars: 'rgba(92,92,100,0.3)', gTip: '#ffffff', spots: 'rgba(80,80,90,0.5)' } };
@@ -151,6 +156,9 @@ export const POSES = {
   ],
 };
 POSES.snowbird = POSES.songbird;
+POSES.crow = POSES.hawk; POSES.raven = POSES.hawk;
+// (Batch 61) the gull: the goose's steady beat on long narrow wings, and the landing (wings drawn in, tail fanned)
+POSES.gull = [...POSES.goose, { name: 'land', a1: 0.35, a2: 0.7, sw: 0.3, hs: 0.95, tail: 1.0 }];
 POSES.snowyowl = POSES.owl;
 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
