@@ -22,7 +22,7 @@ const check = new Function('assert', 'sfx', source + `
     if (shape.fort) return players === 4 ? [] : [half]; // (The Redoubt: the edge sites' symmetry; the hill is player 0's alone)
     if (shape.haul4) return [(x, y) => [width - 1 - x, y], half, (x, y) => [x, height - 1 - y]];
     if (players === 2 || shape.twin || (shape.isles4 && teams)) return [half];
-    if (shape.cross || shape.quad4 || ((shape.city || shape.walker || shape.dam || shape.std4) && players === 4)) return [(x, y) => [width - 1 - y, x], half, (x, y) => [y, height - 1 - x]];
+    if (shape.cross || shape.quad4 || ((shape.city || shape.walker || shape.dam || shape.std4 || shape.summit) && players === 4)) return [(x, y) => [width - 1 - y, x], half, (x, y) => [y, height - 1 - x]];
     return [];
   }
 

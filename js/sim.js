@@ -90,7 +90,7 @@ function simStep(dt) {
   if ((S.hj || S.hjWin) && S.tick % 30 === 13) mandateTick(); // (the Mandate Array's holds: MANDATE)
   if (S.tick % GREEN.every === 11) greenTick(); // (Terraforming stage 5: the greening meter, and the Colony goal Made ready)
   // (Played on past a victory, S.endless: nothing wins any more; see keepPlaying.)
-  if (S.tick % 30 === 9 && !S.endless) { checkSurrender(); if (S.victory === 'domination' && S.winner < 0) updateDomination(); if (S.victory === 'uplinks' && S.winner < 0) updateUplinks(); }
+  if (S.tick % 30 === 9 && !S.endless) { checkSurrender(); if (S.victory === 'domination' && S.winner < 0) updateDomination(); if (S.victory === 'uplinks' && S.winner < 0) updateUplinks(); else if (S.summit && S.uplinks && S.winner < 0) peakFeed(); }
   // Only one AI thinks in a step. In Teams, interleave seats from both sides (0, 2, 1, 3)
   // and rotate who goes first on ties. A rival that misses its turn can try again the next tick.
   const firstAI = S.teams ? (S.seed + S.tick) & 3 : 0;
@@ -13238,7 +13238,11 @@ function holdRally(u, t, r, dt, power) {
   // Stand guard on a spot around the flag.
   const spot = RALLY_SPOTS[t.slot % RALLY_SPOTS.length];
   let gx = Math.floor(r.x) + spot[0], gy = Math.floor(r.y) + spot[1];
-  if (!inMap(gx, gy) || !isWalkable(gx, gy) || S.zone[tIdx(gx, gy)] !== S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))]) {
+  // (High Relay: its spot on the flag's own level. One over a cliff edge is a long walk round, and at four tiles out the
+  // guard turned back for the flag, then for its spot, and so on for good: on a peak's ledge, its bench, Dec 18 2026.
+  // Only there for now, so every other map plays as before.)
+  const ft = tIdx(Math.floor(r.x), Math.floor(r.y));
+  if (!inMap(gx, gy) || !isWalkable(gx, gy) || S.zone[tIdx(gx, gy)] !== S.zone[ft] || (S.summit && S.elev[tIdx(gx, gy)] !== S.elev[ft])) {
     gx = Math.floor(r.x); gy = Math.floor(r.y);
   }
   if (S.rail[tIdx(gx, gy)] && !S.road[tIdx(gx, gy)]) { const o = offTrackSpot(gx, gy); gx = o[0]; gy = o[1]; } // (never a guard post on the track: trains run there)
@@ -19313,6 +19317,7 @@ function placePosts(seed) {
       if (S.town && !townPostOk(i, j)) continue; // (Passenger Town: only on a square or a parking lot, the town market)
       if (S.walker && walkerYard(i, j)) continue; // (nor on the Walking Factory's yard)
       if (spineKeep && spineKeep[t]) continue; // (nor by The Spine's high pass or its bore's portal)
+      if (S.summit && dist2(i, j, S.summit.x, S.summit.y) <= (S.summit.rd + 3) ** 2) continue; // (nor on High Relay's peak or by its foot: the Uplink is fought over)
       if (S.grave && S.grave.core && i >= S.grave.core.x0 - R - 3 && i <= S.grave.core.x1 + R + 3 && j >= S.grave.core.y0 - R - 3 && j <= S.grave.core.y1 + R + 3) continue; // (nor round the Arbiter's relay: it is fought over)
       let room = 0;
       for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const u = tIdx(i + di, j + dj); if (free(u) && S.elev[u] === S.elev[t]) room++; }
@@ -19586,6 +19591,7 @@ function uplinkOrbit(t) {
  */
 function placeUplinks(seed, anyGround, close) {
   if (S.grave) { const C = S.grave.core; S.uplinks = [{ id: 1, x: (C.x0 + C.x1) >> 1, y: (C.y0 + C.y1) >> 1, owner: -1, jam: 0, arb: 1 }]; return S.uplinks; } // (The Graveyard: the Arbiter is the Uplink: Hold the Arbiter)
+  if (S.summit) { const P = S.summit, t = tIdx(P.x, P.y); S.uplinks = [{ id: 1, x: P.x, y: P.y, owner: -1, jam: 0, peak: 1 }]; S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; return S.uplinks; } // (High Relay: the one Uplink, on the peak's top)
   const Ls = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean), n = Ls.length;
   const costs = Ls.map((L) => travelCost(tIdx(L.x, L.y)));
   const W = S.W, H = S.H, SH = SHAPE_PRESETS[S.settings.shape || 0], quad = (quadShape(SH, nColonies()) && nColonies() >= 3) || haul4Map(S.settings);
@@ -19764,17 +19770,12 @@ function uplinkGoal() {
 }
 
 /**
- * Uplinks (the Victory picked on the new-game screen), once a second: each Uplink is held by the colony whose land
- * it stands in, unless an armed warbot of another colony stands within UPLINK.jam tiles of it (jammed: no one's).
- * The colony holding most of them runs its clock (S.upClock); a total of UPLINK.hold seconds wins. Messages when
- * an Uplink changes hands, when a colony takes or loses the lead, and at a minute and 20 seconds left.
+ * Who holds each Uplink, once a second (updateUplinks; on High Relay with another Victory, peakFeed): the colony whose
+ * land it stands in, unless an armed warbot of another colony stands within UPLINK.jam tiles of it (jammed: no one's).
+ * Messages when one changes hands or is jammed. Returns how many each colony holds unjammed (kept in S.upHeld).
  */
-function updateUplinks() {
-  const U = S.uplinks;
-  if (!U || !U.length) return;
-  const clock = S.upClock || (S.upClock = S.players.map(() => 0));
-  const held = S.players.map(() => 0), j2 = UPLINK.jam * UPLINK.jam;
-  const who = (p) => playerName(p);
+function uplinkHolds() {
+  const U = S.uplinks || [], held = S.players.map(() => 0), j2 = UPLINK.jam * UPLINK.jam, who = (p) => playerName(p);
   for (const u of U) {
     if (u.arb && S.grave) { u.owner = S.grave.owner; u.jam = S.grave.jam; if (u.owner >= 0 && !u.jam) held[u.owner]++; continue; } // (The Graveyard: the Arbiter, held as graveTick says; its own messages)
     const o = S.owner[tIdx(u.x, u.y)], was = u.owner;
@@ -19794,32 +19795,73 @@ function updateUplinks() {
     if (u.owner >= 0 && !u.jam) held[u.owner]++;
   }
   S.upHeld = held;
-  const need = uplinksNeeded();
+  return held;
+}
+
+/** The total an Uplinks clock needs to win: UPLINK.hold, or on High Relay (its one Uplink) PEAK.hold. */
+function upHoldFor() { return S.summit ? PEAK.hold : UPLINK.hold; }
+
+/**
+ * Uplinks (the Victory picked on the new-game screen), once a second: each Uplink is held by the colony whose land
+ * it stands in, unless an armed warbot of another colony stands within UPLINK.jam tiles of it (jammed: no one's).
+ * The colony holding most of them runs its clock (S.upClock); a total of UPLINK.hold seconds wins. Messages when
+ * an Uplink changes hands, when a colony takes or loses the lead, and at a minute and 20 seconds left.
+ */
+function updateUplinks() {
+  const U = S.uplinks;
+  if (!U || !U.length) return;
+  const clock = S.upClock || (S.upClock = S.players.map(() => 0));
+  const held = uplinkHolds(), who = (p) => playerName(p);
+  const need = uplinksNeeded(), hold = upHoldFor();
   // Before they come online they can be claimed, but no clock runs.
   if (S.time < UPLINK.online) return;
   if (!S.upOnline) {
     S.upOnline = true;
-    postMsg(ME, `The Uplinks are online: hold ${uplinkGoal()}, and your clock runs.`, undefined, undefined, 'info');
+    postMsg(ME, S.summit ? `The Uplink on the peak is online: hold it, and your clock runs.` : `The Uplinks are online: hold ${uplinkGoal()}, and your clock runs.`, undefined, undefined, 'info');
   }
   let lead = -1;
   for (const P of S.players) if (!P.out && !P.absent && held[P.id] >= need && S.players.every((Q) => Q === P || held[Q.id] < held[P.id])) lead = P.id;
   if (lead !== (S.upLead ?? -1)) {
     const was = S.upLead ?? -1;
     S.upLead = lead; S.upWarned = 999;
-    if (lead === ME) postMsg(ME, `You hold ${held[ME]} of the ${U.length} Uplinks: your clock is running (${fmtClock(UPLINK.hold - clock[ME])} to go).`, undefined, undefined, 'good');
-    else if (lead >= 0 && lead !== ME) postMsg(ME, `${who(lead)} holds ${held[lead]} of the ${U.length} Uplinks: its clock is running (${fmtClock(UPLINK.hold - clock[lead])} to go). Take or jam one!`, undefined, undefined, 'bad');
+    const of = (p) => (S.summit ? 'the Uplink on the peak' : `${held[p]} of the ${U.length} Uplinks`);
+    if (lead === ME) postMsg(ME, `You hold ${of(ME)}: your clock is running (${fmtClock(hold - clock[ME])} to go).`, undefined, undefined, 'good');
+    else if (lead >= 0 && lead !== ME) postMsg(ME, `${who(lead)} holds ${of(lead)}: its clock is running (${fmtClock(hold - clock[lead])} to go). ${S.summit ? 'Take or jam it!' : 'Take or jam one!'}`, undefined, undefined, 'bad');
     else if (was === ME) postMsg(ME, 'You no longer lead on the Uplinks: your clock has stopped.', undefined, undefined, 'warn');
     else if (was >= 0 && was !== ME) postMsg(ME, `${who(was)} no longer leads on the Uplinks: its clock has stopped.`, undefined, undefined, 'good');
   }
   if (lead < 0) return;
   clock[lead] += 1;
-  const left = UPLINK.hold - clock[lead];
+  const left = hold - clock[lead];
   if (left <= 0) { S.winner = lead; S.endHow = 'uplinks'; return; }
   for (const w of [60, 20]) {
     if (left > w || (S.upWarned ?? 999) <= w) continue;
     S.upWarned = w;
-    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and the planet is yours.` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: take or jam one!`, undefined, undefined, lead === ME ? 'good' : 'bad');
+    postMsg(ME, lead === ME ? `${w === 60 ? 'One minute' : '20 seconds'} more on the Uplinks and the planet is yours.` : `${who(lead)} wins on the Uplinks in ${w === 60 ? 'one minute' : '20 seconds'}: ${S.summit ? 'take or jam it' : 'take or jam one'}!`, undefined, undefined, lead === ME ? 'good' : 'bad');
   }
+}
+
+/**
+ * High Relay with a Victory other than Uplinks, once a second: the peak's Uplink, once online (UPLINK.online), feeds the
+ * colony holding it, unjammed: every PEAK.feed.every s held without a break, PEAK.feed.goods land in its Command Base.
+ * S.peakFeed: { by (the holder the count is for), t (seconds held) }.
+ */
+function peakFeed() {
+  const u = S.uplinks[0];
+  uplinkHolds();
+  if (S.time < UPLINK.online || !u) return;
+  if (!S.upOnline) {
+    S.upOnline = true;
+    postMsg(ME, `The Uplink on the peak is online: whoever holds it has its Carrier send stock down the line, ${PEAK.feed.say} a minute.`, u.x, u.y, 'info');
+  }
+  const F = S.peakFeed || (S.peakFeed = { by: -1, t: 0 }), by = u.owner >= 0 && !u.jam ? u.owner : -1;
+  if (by !== F.by) { F.by = by; F.t = 0; }
+  if (by < 0 || ++F.t < PEAK.feed.every) return;
+  F.t = 0;
+  const L = getE(S.players[by].lander);
+  if (!L || L.dead || !L.stock) return;
+  for (const g in PEAK.feed.goods) L.stock[g] = (L.stock[g] || 0) + PEAK.feed.goods[g];
+  if (isMe(by)) postMsg(ME, `Down the Uplink: your Carrier sent ${PEAK.feed.say} to your Command Base.`, L.x, L.y, 'good');
 }
 
 /* ------------------------------------------------------------------ Orbital platforms: the drawbridges and their control boxes */

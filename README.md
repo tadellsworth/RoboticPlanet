@@ -363,7 +363,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), Winter Rivers (two to four players; rivers that freeze, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), Winter Rivers (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -513,6 +513,41 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
   the only high ground; the right number of ramps, each two lanes; every edge site walks up; the starter fields and an
   oil seep on the hill; the same map from the same seed. tools/map-symmetry-test.js compares the edge sites' symmetry
   outside the hill.
+
+**High Relay** (`SHAPE_PRESETS` `summit`, under Heights and depths, two to four players, `minLevels` 5, `minSize` 1:
+Medium or bigger, sizes 1.2 times Standard's each way; the owner's pick of Dec 18 2026: "a single tall peak holds the only
+Uplink, with narrow switchback roads up its sides") is a prize to take, not anyone's start. Every colony lands round the
+edge with a usual start, laid out as on Standard (the half turn for two, a round planet for three, a corner each and the
+quarter turn for four: `quadMap`/`quadShape` take `summit` with four). `PEAK` (js/defs.js) holds its numbers.
+- **The peak** (`summitShape`, laid over the finished levels after step 6): its top `pkR` tiles round (6% of the
+  planet's diagonal, 5 to 9) on the top level (`L - 1`), `PEAK.climbs` (3) levels above its foot. Before step 6 the whole
+  planet is kept at or below the foot's level and the peak's ground and a skirt `PK_SKIRT` (4) tiles round it all at it,
+  so step 6 joins the foot to every colony. Out to `pkD` everything is rock but the top and one road facing each colony
+  (`pkA`: straight at its landing site): within `pkP` (`pkR` - 1) tiles of the road's middle line the tile's distance
+  out along the road gives its ledge (`PEAK.ledge`, 2, tiles deep, a level down each), past `pkM` the apron at the foot.
+  Each climb is one ramp tile at the end of its ledge nearest the top, alternating ends, so a road is a switchback: a
+  lane wide on its ramps, two on its ledges. Two or four colonies: player 0's road is laid and turned onto the others
+  tile for tile; three: each laid by the same rule, and since the turn is rounded, the longer roads' last ramp moves
+  along its ledge until every road is as long as the shortest.
+- **Its fields**: nothing on the peak; an Ore and a Crystal field on the skirt midway between each two roads (each
+  colony has one of each nearer it), `PEAK.rich` (1.25) times as rich on top of the usual pull toward the middle. No Trade
+  Post on the peak or within 3 tiles of its foot (`placePosts`).
+- **The Uplink**: `S.summit` (x, y: the top's middle tile and the Uplink's; `r`, `rm`, `rd`; `top`; `roads`: each road's
+  ramp tiles, foot first) is checked by `checkSave`. `placeUplinks` puts the one Uplink there (`peak: 1`) with any
+  Victory (in Versus). With Uplinks it needs 1 of 1, held `PEAK.hold` (8 minutes) in all from `UPLINK.online`
+  (`upHoldFor`); with another Victory `peakFeed` runs once a second: whoever holds it, unjammed (`uplinkHolds`, shared
+  with `updateUplinks`), gets `PEAK.feed.goods` (3 Alloy, 2 Chips) in its Command Base for every `PEAK.feed.every` (60) s
+  held without a break (`S.peakFeed`). Picking the map sets Victory to Uplinks (`victoryDefault`, in Custom Game and
+  Observer mode), which the player can change. No Teams (`noTeams`).
+- **The rival** plays for it with any Victory (`aiUplinks`; the Outpost pull in `aiSearchSpot`, at 0.6 of its weight
+  without Uplinks Victory): Outposts out to the foot and onto the top, guards beside the Uplink, the Bunker beside it, then
+  (`aiPeakGun`, `AI_PEAK`) two Mortar Pits and a Pulse Turret on the top, each at the usual price, ahead of the plan as
+  the Bunker is (`upFirst`).
+- tools/high-relay-test.js checks every size, three terrains, three seeds and two to four players (Uplinks and Capture):
+  one Uplink in the middle of the top, the only high ground; `PEAK.climbs` ramps a road, facing its colony, switching
+  ends, and no other ramp on the peak; every colony walks up; every road as long as the others (tile for tile with two
+  or four, within two steps with three); Ore and Crystal on the slopes; no Trade Post on the peak; the same map from the
+  same seed. tools/map-symmetry-test.js checks it with the other maps.
 
 **The Spine** (`SHAPE_PRESETS` `spine`, under Divided, two players, `minLevels` 4; the owner's idea from IDEAS.md) is a
 range of solid rock across the middle, laid by `spineShape` (js/world.js) over the finished levels and ramps, on the
@@ -4131,7 +4166,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   isn't eliminated: the game is won (`S.endHow` `surrender`), its colony stays, and after Keep playing it fights on
   (`tools/surrender-play-on-test.js`). **Domination** (`DOM`, `updateDomination`, `domShare`): hold 60% of the
   land anyone holds with one rival (half with two, 45% with three) and a fifth of the planet for 3 minutes straight.
-  **Uplinks** (`UPLINK`, `placeUplinks`, `updateUplinks`): 3 to 6 (6: The Redoubt for four) neutral towers (`S.uplinks`) placed by the map's own
+  **Uplinks** (`UPLINK`, `placeUplinks`, `updateUplinks`): 3 to 6 (6: The Redoubt for four; one on High Relay, on its peak, with any Victory: see High Relay) neutral towers (`S.uplinks`) placed by the map's own
   symmetry (180° for two, 120° for three, quarter turns on the four-quarter maps, the half turn on Twin Valleys, mirrored both ways on Long Haul 2v2), so every colony has the same, using a travel-effort
   map (`travelCost`) to keep them fair; on Sky islands only on mesa tops. Each belongs to the colony whose land covers it,
   and an armed enemy warbot within 2.5 tiles jams it. From `UPLINK.online` (8 min) the colony holding at least half of

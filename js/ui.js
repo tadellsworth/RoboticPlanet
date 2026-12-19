@@ -1594,6 +1594,7 @@ function choosePicked(kind, v) {
   if (kind === 'shape') { m.shapeRnd = rnd ? 1 : 0; if (!rnd) m.shape = +v; } else { m.biomeRnd = rnd ? 1 : 0; if (!rnd) m.biome = +v; }
   if (!biomeAllowed(BIOME_ORDER[m.biome || 0], m.shapeRnd ? -1 : m.shape || 0)) m.biome = 0;
   if (kind === 'shape' && !rnd && SHAPE_PRESETS[m.shape].teamDefault) { m.teams = 1; m.players = 4; } // (a map made for 2 vs 2: four players, Teams on, which you can still turn off)
+  if (kind === 'shape' && !rnd && SHAPE_PRESETS[m.shape].victoryDefault) m.victory = SHAPE_PRESETS[m.shape].victoryDefault; // (High Relay: Uplinks, which you can still change)
   if (kind === 'shape' && !rnd && murmurLevelOk(SHAPE_PRESETS[m.shape].murmur)) m.murmur = SHAPE_PRESETS[m.shape].murmur; // (a map type with its own Murmur: the Hollow)
   syncMenu();
   saveSettings();
@@ -1994,6 +1995,21 @@ function drawShapeThumb(cv, P) {
     for (const a of [0.7, 2.44, 3.84, 5.58]) { ctx.fillStyle = THUMB.ramp; ctx.fillRect(cx + Math.cos(a) * R - U * 0.025, cy + Math.sin(a) * R - U * 0.025, U * 0.05, U * 0.05); }
     for (const [a, k] of [[0.35, 1], [2.8, 2], [3.5, 1], [5.95, 2]]) { ctx.fillStyle = THUMB.res[k]; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 1.75, cy + Math.sin(a) * R * 1.75, Math.max(1, U * 0.03), 0, 7); ctx.fill(); }
     marks = [[0.5, 0.5], [0.5, 0.88], [0.5, 0.12]]; crags = 0;
+  }
+  if (P.summit) {
+    // High Relay: the peak in the middle, rock stepping up to its top, a switchback road (a zigzag of ledges) down
+    // toward each base, the Uplink on top, rich fields on the slopes between the roads; the bases at the two ends.
+    const cx = X(0.5), cy = Y(0.5), R = U * 0.26;
+    for (const [f, c] of [[1, THUMB.rock], [0.72, THUMB.rockHi], [0.44, THUMB.lo], [0.3, THUMB.hi]]) { ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.fillStyle = c; ctx.fill(); }
+    ctx.strokeStyle = THUMB.ramp; ctx.lineWidth = Math.max(1, U * 0.022); ctx.lineJoin = 'round';
+    for (const s of [1, -1]) {
+      ctx.beginPath();
+      [[-0.1, 1.05], [0.1, 0.9], [-0.1, 0.72], [0.1, 0.55], [-0.08, 0.36]].forEach(([dx, r], k) => { const x = cx + dx * R * 1.6 * s, y = cy + r * R * s; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, U * 0.035), 0, 7); ctx.fillStyle = '#dfefff'; ctx.fill(); ctx.strokeStyle = '#4ad7ff'; ctx.lineWidth = Math.max(1, U * 0.012); ctx.stroke();
+    for (const [a, k] of [[-0.28, 1], [0.28, 2], [Math.PI - 0.28, 1], [Math.PI + 0.28, 2]]) { ctx.fillStyle = THUMB.res[k]; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 1.2, cy + Math.sin(a) * R * 1.2, Math.max(1, U * 0.03), 0, 7); ctx.fill(); }
+    crags = 0;
   }
   if (P.ring) { blob(0.5, 0.5, 0.3, 0.2, THUMB.rock, THUMB.rockHi); blob(0.47, 0.47, 0.14, 0.08, THUMB.rockHi); crags = 0; }
   if (P.cross) {
@@ -4387,6 +4403,7 @@ function startNewGame(again) {
   if (opts.victory === 'uplinks' && S.mode !== 'colony' && !S.teams && (S.hollow || S.caves)) postMsg(ME, noUplinksWhy(S.settings.shape) + ' This game is won by Capture.', 0, 0, 'info');
   if (S.vf && flagshipOf(ME)) { const F = flagshipOf(ME); postMsg(ME, `Your Flagship, the Carrier's tender, holds station off your home station. Destroy the rival Flagship, or capture their Command Base, to win; lose your own Flagship and you lose. Its panel's Deck builds Gunships and Line Ships from your stores.`, Math.floor(F.x), Math.floor(F.y), 'info'); }
   if (S.victory === 'uplinks' && S.uplinks && S.grave) postMsg(ME, `Hold the Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink (a ringed diamond on the minimap). It is yours while your land covers its relay: build an Outpost on its deck, or land a Drop Outpost there by Shuttle. It comes online ${UPLINK.online / 60} minutes in: from then on your clock runs while you hold it, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots by its relay jam it.`, ((S.grave.core.x0 + S.grave.core.x1) >> 1), ((S.grave.core.y0 + S.grave.core.y1) >> 1), 'info');
+  else if (S.summit && S.uplinks) postMsg(ME, `High Relay: the planet's one Uplink stands on the peak in the middle (a ringed dot on the minimap). It is yours while it stands in your land: push an Outpost to the foot of your switchback road and up onto the top. ${uplinkRule()} Enemy warbots right beside it jam it.`, S.uplinks[0].x, S.uplinks[0].y, 'info');
   else if (S.victory === 'uplinks' && S.uplinks) {
     const L = getE(S.players[ME].lander), near = L ? S.uplinks.reduce((a, u) => (dist2(u.x, u.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? u : a)) : null;
     postMsg(ME, `Uplinks: ${S.uplinks.length} neutral Uplink towers stand across the planet (ringed dots on the minimap${near ? ', nearest ' + dirText(L, near) : ''}). One is yours while it stands in your land: build an Outpost or a Keep near it. They come online ${UPLINK.online / 60} minutes in: from then on, hold ${uplinkGoal()} and your clock runs, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots right beside an Uplink jam it.`, near ? near.x : 0, near ? near.y : 0, 'info');
@@ -4863,7 +4880,7 @@ function showGameOver() {
       : how === 'contact' ? `Your Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. The planet is yours.`
       : how === 'mandate' ? `Your Mandate Array${many ? 's hold every rival colony' : ` holds ${playerName(S.players.findIndex((P, k) => k !== ME))}`}: their command channels carry your authority. The planet is yours.`
       : how === 'domination' ? `You held most of the planet's land for ${DOM.hold / 60} minutes. The planet is yours.`
-      : how === 'uplinks' ? (S.grave ? `You held the Arbiter for ${UPLINK.hold / 60} minutes. The planet is yours.` : `You led on the Uplinks for ${UPLINK.hold / 60} minutes. The planet is yours.`)
+      : how === 'uplinks' ? (S.grave ? `You held the Arbiter for ${UPLINK.hold / 60} minutes. The planet is yours.` : `You led on the Uplinks for ${upHoldFor() / 60} minutes. The planet is yours.`)
       : how === 'surrender' ? (many ? 'The last rival surrendered: the planet is yours.' : `${playerName(S.players.findIndex((P, k) => k !== ME))} surrendered. The planet is yours.`)
       : how === 'flagship' ? `You destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Flagship, its Carrier's tender: without it the colony could not hold, and everything it had is yours.`
       : how === 'nuke' ? (many ? 'Your nuclear missile destroyed the last rival Command Base. The planet is yours.' : `Your nuclear missile destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Command Base. The planet is yours.`)
@@ -4871,7 +4888,7 @@ function showGameOver() {
     : how === 'contact' ? `${The} held its Great Uplink's transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`
     : how === 'mandate' ? `${The} held every rival colony with its Mandate Array: your command channel carries its authority now. Regroup and try again.`
     : how === 'domination' ? `${The} held most of the planet's land for ${DOM.hold / 60} minutes. Regroup and try again.`
-      : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${UPLINK.hold / 60} minutes. Regroup and try again.`)
+      : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${upHoldFor() / 60} minutes. Regroup and try again.`)
       : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship, your Carrier's tender: without it the colony could not hold. Regroup and try again.`
       : how === 'surrender' && S.players[ME].out ? `You surrendered to ${The === 'The rival' ? 'the rival' : The}: everything you built is theirs. Regroup and try again.`
       : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
@@ -11448,12 +11465,23 @@ function openPostSheet(post) {
   refreshSheet();
 }
 
+/**
+ * What holding the Uplinks does, in words, for the Uplink's panel: with Uplinks Victory the clock; on High Relay (its one
+ * Uplink, S.summit) with another Victory, the feed (PEAK.feed).
+ */
+function uplinkRule() {
+  const on = `${UPLINK.online / 60} minutes in`;
+  if (S.summit && S.victory !== 'uplinks') return `Once it's online (${on}), whoever holds it has its Carrier send ${PEAK.feed.say} down the line to its Command Base for every minute it holds it.`;
+  if (S.summit) return `Once it's online (${on}), your clock runs while you hold it; a total of ${upHoldFor() / 60} minutes wins.`;
+  return `Once they're online (${on}), hold ${uplinkGoal()} and your clock runs; a total of ${UPLINK.hold / 60} minutes wins.`;
+}
+
 /** A neutral Uplink's panel: whose it is, whether it's jammed, and how to take it. */
 function openUplinkSheet(u) {
   const t = tIdx(u.x, u.y);
   R.selected = 0; R.selTile = t; UI.selBot = 0;
   const html = `<div class="sheet-title"><div><h3>Uplink</h3><div class="sub">A neutral relay tower</div></div></div>
-    <p class="desc">It belongs to whoever's land it stands in: build an Outpost or a Keep near it (a Drop Outpost will do, or a Port across the water) and it's yours while your land covers it. Armed enemy warbots within ${UPLINK.jam} tiles of it jam it: then it counts for no one. Once they're online (${UPLINK.online / 60} minutes in), hold ${uplinkGoal()} and your clock runs; a total of ${UPLINK.hold / 60} minutes wins.</p>
+    <p class="desc">It belongs to whoever's land it stands in: build an Outpost or a Keep near it (a Drop Outpost will do, or a Port across the water) and it's yours while your land covers it. Armed enemy warbots within ${UPLINK.jam} tiles of it jam it: then it counts for no one. ${S.summit ? 'High Relay has only this one. ' : ''}${uplinkRule()}</p>
     <div id="sh-dyn"></div>
     <div class="btn-row"><button class="btn" id="sh-up-guard">Hold with warbots</button></div>${flavorLine('uplink')}`;
   openSheet('uplink', t, html);
@@ -12625,15 +12653,15 @@ function updateUplinkCard() {
   el.classList.toggle('theirs', lead >= 0 && lead !== ME);
   const dot = el.querySelector('.ev-dot'), col = lead >= 0 ? PLAYER_COLORS[lead] : '#dfefff';
   dot.style.background = col; dot.style.color = col;
-  el.querySelector('.wc-head').textContent = S.grave ? (pre ? 'The Arbiter comes online in' : lead < 0 ? 'The Arbiter: no one holds it' : lead === ME ? 'You hold the Arbiter' : `${playerName(lead)} holds the Arbiter`) : pre ? 'Uplinks come online in' : lead < 0 ? `Uplinks: hold ${need} of ${U.length}${U.length % 2 ? '' : ' (the most)'}` : lead === ME ? `You hold ${held[ME]} of ${U.length} Uplinks` : `${playerName(lead)} holds ${held[lead]} of ${U.length}`;
-  el.querySelector('.ev-time').textContent = pre ? fmtClock(UPLINK.online - S.time) : lead >= 0 ? fmtClock(UPLINK.hold - clock[lead]) : '';
+  el.querySelector('.wc-head').textContent = S.grave ? (pre ? 'The Arbiter comes online in' : lead < 0 ? 'The Arbiter: no one holds it' : lead === ME ? 'You hold the Arbiter' : `${playerName(lead)} holds the Arbiter`) : S.summit ? (pre ? 'The peak\'s Uplink comes online in' : lead < 0 ? 'The peak\'s Uplink: no one holds it' : lead === ME ? 'You hold the peak\'s Uplink' : `${playerName(lead)} holds the peak's Uplink`) : pre ? 'Uplinks come online in' : lead < 0 ? `Uplinks: hold ${need} of ${U.length}${U.length % 2 ? '' : ' (the most)'}` : lead === ME ? `You hold ${held[ME]} of ${U.length} Uplinks` : `${playerName(lead)} holds ${held[lead]} of ${U.length}`;
+  el.querySelector('.ev-time').textContent = pre ? fmtClock(UPLINK.online - S.time) : lead >= 0 ? fmtClock(upHoldFor() - clock[lead]) : '';
   el.querySelector('.up-dots').innerHTML = U.map((u) => `<i title="Uplink ${u.id}" style="--c:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}" class="${u.jam ? 'jam' : u.owner < 0 ? 'free' : ''}"></i>`).join('');
-  el.querySelector('.win-rows').innerHTML = live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${Math.min(100, ((clock[P.id] || 0) / UPLINK.hold) * 100).toFixed(1)}%"></i></span><span class="wp">${fmtClock(UPLINK.hold - (clock[P.id] || 0))}</span>`).join('');
-  el.querySelector('.win-note').textContent = S.grave ? (pre ? `Claim it now: the Arbiter is yours while your land covers its relay. Once it's online, your clock runs while you hold it; ${UPLINK.hold / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${UPLINK.hold / 60} minutes. The Arbiter is yours while your land covers its relay; enemy warbots by it jam it. Tap to look at it.`) : pre ? `Claim them now: an Uplink is yours while your land covers it. Once they're online, hold ${uplinkGoal()} and your clock runs; ${UPLINK.hold / 60} minutes in all wins. Tap to look at each.`
-    : `Bars: time held so far, of ${UPLINK.hold / 60} minutes. An Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at each.`;
+  el.querySelector('.win-rows').innerHTML = live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${Math.min(100, ((clock[P.id] || 0) / upHoldFor()) * 100).toFixed(1)}%"></i></span><span class="wp">${fmtClock(upHoldFor() - (clock[P.id] || 0))}</span>`).join('');
+  el.querySelector('.win-note').textContent = S.summit ? (pre ? `Claim it now: the Uplink on the peak is yours while your land covers it. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The peak's Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at it.`) : S.grave ? (pre ? `Claim it now: the Arbiter is yours while your land covers its relay. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The Arbiter is yours while your land covers its relay; enemy warbots by it jam it. Tap to look at it.`) : pre ? `Claim them now: an Uplink is yours while your land covers it. Once they're online, hold ${uplinkGoal()} and your clock runs; ${upHoldFor() / 60} minutes in all wins. Tap to look at each.`
+    : `Bars: time held so far, of ${upHoldFor() / 60} minutes. An Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at each.`;
   // Folded under the Goal chip (tap it): the card hides, and the chip shows a dot per Uplink and the time.
   UI.winMini = ` <span class="win-mini">${U.map((u) => `<i class="${u.owner < 0 && !u.jam ? 'free' : ''}" style="background:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}"></i>`).join('')}` +
-    `${pre ? ' ' + fmtClock(UPLINK.online - S.time) : lead >= 0 ? ' ' + fmtClock(UPLINK.hold - clock[lead]) : ''}</span>`;
+    `${pre ? ' ' + fmtClock(UPLINK.online - S.time) : lead >= 0 ? ' ' + fmtClock(upHoldFor() - clock[lead]) : ''}</span>`;
   el.hidden = !!UI.objCollapsed;
 }
 
