@@ -6802,6 +6802,9 @@ flats costs no more than before), and the lava banks' fumaroles a "sulphur cone"
 throat's light (`vent-glow`) is added only as the light fades (by day it washed the ember out). Their steam stays in code.
 The Hard Crossing's river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIce`, soft-edged over a pale ice ground; its frost,
 cracks and the change drawn in code, `pevSeason`).
+The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Rendered 3D", the owner's pick: `art/fauna`,
+`renderer/b/fauna.js` and `renderer/fx/whaleblow.py`, made by `renderer/tools/render_fauna.sh` and `install_fauna.py`;
+drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -6991,6 +6994,14 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   the aircraft (fliers seen from above with their shadows, and the glows). Colours follow the light (`faunaCol`, from
   `TOD.state`), night animals lifted a little so they still read. Sounds go through `AUDIO.natureBus`, under the
   ambience.
+- **Sprites** (ART_GUIDE Batch 60, `art/fauna`): the songbird and snowbird (in flight and perched), the hawk, the vulture,
+  the owls and geese in flight (the V too), the hinge-back, the ash beetle and the whale's blow are rendered strips
+  (`faunaArtDraw`: frames picked from the same phases the code shapes move on, top-down ones turned to the heading and
+  perched ones flipped, the fliers' shadows from a `-shadow` strip, the seams' light from a `-glow` strip drawn
+  `'lighter'`, brighter at night). Night is `faunaCol`'s grade on a copy of the strip (`faunaGraded`, kept until the
+  light moves a step, at most two strips re-graded a frame). Until the art loads, without it, or drawn under 3 px, they
+  keep their code shapes. Crows, ravens, perched owls, swimming geese and the rest are still drawn in code. A biome's
+  own species load with its art (`fauna-…-polar` and the like: LAZY_BIOMES).
 - **Cost**: none on the Saver Graphics step; at most `FAUNA_CAP` (150) animals at Auto, 1.25× on High and 1.5× on Ultra
   (`FAUNA_STEP`), and down to about half that zoomed right out (`faunaCap`), where small ones are drawn plainer.
 

@@ -53,6 +53,8 @@
  *              clockwise on screen (1 down-right … 6 up/away, 7 up-right). 16 heads (0-15) also work.
  *   Markers:   missile (in flight, facing right; 128x128)  rally (your rally flag; 128x128)
  *              oneway (arrow painted on a one-way path, pointing right; 64x64)
+ *   Wildlife:  fauna-<kind>-<pose> strips (frames, scale = frame width in the kind's size, anchor), with -shadow and -glow
+ *              strips and a biome suffix for a species of one biome; fauna-whale-blow (ART_GUIDE Batch 60)
  *   Effects:   nuke-blast (a 6×4 sprite sheet, 24 frames)  nuke-scorch (the scorched crater)
  *              Weapon effects (ART_GUIDE Batch 15), sprite sheets given with frames and cols, e.g.
  *              'fx-explosion': { src: 'effects/fx-explosion.webp', frames: 16, cols: 4 }:
@@ -624,6 +626,32 @@ const ART_MANIFEST = {
   'lm-crater': { src: 'landmarks/lm-crater.webp', scale: 8.0, anchor: [0.5, 0.5] },
   'lm-spire-glow': { src: 'landmarks/lm-spire-glow.webp', scale: 5.5432, anchor: [0.5, 0.8] },
   'lm-sign-glow': { src: 'landmarks/lm-sign-glow.webp', scale: 1.8182, anchor: [0.5, 0.68] },
+  // Wildlife (renderer/b/fauna.js and fx/whaleblow.py, renderer/tools/render_fauna.sh and install_fauna.py; ART_GUIDE Batch 60):
+  // one strip of square frames per kind and pose, facing right; `scale` is the frame's width in the kind's size (K.size x
+  // zoom), `anchor` the body's centre (the feet, perched). -shadow: the fliers' ground shadow; -glow: a seam's light. A
+  // species of one biome has the biome on its key, so it loads with that biome (LAZY_BIOMES). Drawn by faunaArt, js/wildlife.js;
+  // without them (or until they load) the animals are drawn in code.
+  'fauna-songbird-fly': { src: 'fauna/songbird-fly.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-songbird-fly-shadow': { src: 'fauna/songbird-fly-shadow.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-songbird-perch': { src: 'fauna/songbird-perch.webp', frames: 3, scale: 1.6, anchor: [0.5, 0.64] },
+  'fauna-snowbird-fly-polar': { src: 'fauna/snowbird-fly.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-snowbird-fly-shadow-polar': { src: 'fauna/snowbird-fly-shadow.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-snowbird-perch-polar': { src: 'fauna/snowbird-perch.webp', frames: 3, scale: 1.6, anchor: [0.5, 0.64] },
+  'fauna-hawk-fly': { src: 'fauna/hawk-fly.webp', frames: 8, scale: 2.1, anchor: [0.5, 0.5] },
+  'fauna-hawk-fly-shadow': { src: 'fauna/hawk-fly-shadow.webp', frames: 8, scale: 2.1, anchor: [0.5, 0.5] },
+  'fauna-vulture-fly': { src: 'fauna/vulture-fly.webp', frames: 8, scale: 2.7, anchor: [0.5, 0.5] },
+  'fauna-vulture-fly-shadow': { src: 'fauna/vulture-fly-shadow.webp', frames: 8, scale: 2.7, anchor: [0.5, 0.5] },
+  'fauna-owl-fly-jungle': { src: 'fauna/owl-fly.webp', frames: 6, scale: 2.33, anchor: [0.5, 0.5] },
+  'fauna-owl-fly-shadow-jungle': { src: 'fauna/owl-fly-shadow.webp', frames: 6, scale: 2.33, anchor: [0.5, 0.5] },
+  'fauna-snowyowl-fly-polar': { src: 'fauna/snowyowl-fly.webp', frames: 6, scale: 2.42, anchor: [0.5, 0.5] },
+  'fauna-snowyowl-fly-shadow-polar': { src: 'fauna/snowyowl-fly-shadow.webp', frames: 6, scale: 2.42, anchor: [0.5, 0.5] },
+  'fauna-goose-fly-autumn': { src: 'fauna/goose-fly.webp', frames: 6, scale: 2.2, anchor: [0.5, 0.5] },
+  'fauna-goose-fly-shadow-autumn': { src: 'fauna/goose-fly-shadow.webp', frames: 6, scale: 2.2, anchor: [0.5, 0.5] },
+  'fauna-hinge-walk': { src: 'fauna/hinge-walk.webp', frames: 8, scale: 1.35, anchor: [0.5, 0.5] },
+  'fauna-hinge-walk-glow': { src: 'fauna/hinge-walk-glow.webp', frames: 8, scale: 1.35, anchor: [0.5, 0.5] },
+  'fauna-beetle-walk-volcanic': { src: 'fauna/beetle-walk.webp', frames: 8, scale: 1.4, anchor: [0.5, 0.5] },
+  'fauna-beetle-walk-glow-volcanic': { src: 'fauna/beetle-walk-glow.webp', frames: 8, scale: 1.4, anchor: [0.5, 0.5] },
+  'fauna-whale-blow': { src: 'fauna/whale-blow.webp', frames: 8 },
   // Still to make (placeholders are drawn until these exist):
   //   resources: crop, uranium          ground: fertile, slope, cliff     markers: missile, rally, oneway
   //   goods:     icon-fiber … icon-warhead (12 HUD icons)
