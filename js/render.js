@@ -302,7 +302,7 @@ function bakedArtPending() { return artBakedLeft; }
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -926,6 +926,7 @@ function flushDirtyTiles() {
 
 /** (flushDirtyTiles, inside: the deferred scar tiles first, then the changed tiles.) */
 function flushTiles() {
+  if (typeof seasonRepaint === 'function') seasonRepaint(); // (Winter Rivers' river after a change of season, a few ms a frame: js/planetev.js)
   if (R.scarLater && R.scarLater.q.size) {
     const t0 = performance.now(), L = R.scarLater.q;
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
@@ -1503,7 +1504,7 @@ function paintTile(ctx, i, j, other, blend) {
   shoreCorners(ctx, i, j, x, y);
   if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
-  if (S.tidal && S.tidal[t]) drawFlat(ctx, i, j, x, y, terr === T_WATER);
+  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (Winter Rivers: the river, plain water in summer)
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
   if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
@@ -1712,6 +1713,38 @@ function fordNear(i, j) {
   return false;
 }
 function flatDrawn(t) { return S.tidal[t]; }
+/** A tidal flat (not Winter Rivers' river, the same layer: in summer plain water, see drawIce)? */
+function flatTile(t) { return !!(S.tidal && S.tidal[t]) && !frostMap(S.settings); }
+/** River ice (Winter Rivers in winter: the river's tiles are ground then). */
+function iceDrawn(t) { return !!S.tidal[t] && S.terrain[t] === T_GROUND; }
+
+/**
+ * Winter Rivers' river ice (ART_GUIDE Batch 59, "River ice"): the image, one per 4 × 4 tiles, its edges fading into the
+ * banks as the flats' do (softOverlay). The seasons repaint the river's tiles (setFrozen: S.dirtyTiles); the frost
+ * creeping in, the cracks before the thaw and the change itself are drawn each frame over it (pevSeason, js/planetev.js).
+ * Without art: pale blue-grey ice with a few cracks, drawn in code.
+ */
+function drawIce(ctx, i, j, x, y) {
+  // (on a pale ice ground, so the image's soft edge fades into ice, not the bank's soil; a dark line where it meets the bank)
+  ctx.fillStyle = '#9db7c8';
+  ctx.fillRect(x, y, TP, TP);
+  const bank = (a, b) => inMap(a, b) && !S.tidal[tIdx(a, b)] && S.terrain[tIdx(a, b)] === T_GROUND;
+  if (ART.ice) softOverlay(ctx, ART.ice, i, j, x, y, iceDrawn, 1);
+  ctx.fillStyle = 'rgba(32,52,66,0.45)';
+  if (bank(i, j - 1)) ctx.fillRect(x, y, TP, 2);
+  if (bank(i, j + 1)) ctx.fillRect(x, y + TP - 2, TP, 2);
+  if (bank(i - 1, j)) ctx.fillRect(x, y, 2, TP);
+  if (bank(i + 1, j)) ctx.fillRect(x + TP - 2, y, 2, TP);
+  if (ART.ice) return;
+  ctx.strokeStyle = 'rgba(236,246,252,0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let k = 0; k < 2; k++) {
+    const a = hash2(i, j + k, 91) * TP, b = hash2(j, i + k, 92) * TP;
+    ctx.moveTo(x + a, y); ctx.lineTo(x + (a + b) / 2, y + TP / 2); ctx.lineTo(x + b, y + TP);
+  }
+  ctx.stroke();
+}
 
 /**
  * A tidal flat: wet sand with weed, shells and pools at low tide ("Weed and shells", ART_GUIDE Batch 58); at high tide
@@ -1839,7 +1872,7 @@ const SHORE_R = 0.42;
 function shoreRounds(i, j) {
   const t = tIdx(i, j), terr = S.terrain[t], out = [];
   if ((terr !== T_WATER && terr !== T_GROUND) || !(R.tex && R.tex.water) || R.biome === 'volcanic') return out;
-  const plainWater = (a, b) => terrAt(a, b) === T_WATER && !lavaSurface(tIdx(a, b)) && !(S.ford && S.ford[tIdx(a, b)]) && !(S.tidal && S.tidal[tIdx(a, b)]) && !S.road[tIdx(a, b)];
+  const plainWater = (a, b) => terrAt(a, b) === T_WATER && !lavaSurface(tIdx(a, b)) && !(S.ford && S.ford[tIdx(a, b)]) && !flatTile(tIdx(a, b)) && !S.road[tIdx(a, b)];
   if (terr === T_WATER && !plainWater(i, j)) return out;
   if (terr === T_GROUND && (S.road[t] || S.bAt[t] || S.res[t] || S.ramp[t] || (S.rail && S.rail[t]) || (S.fert && S.fert[t]) || (S.burnt && S.burnt[t]) || (S.tidal && S.tidal[t]))) return out;
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -1879,7 +1912,7 @@ function shoreCorners(ctx, i, j, x, y) {
   }
 }
 function plainShore(t) {
-  return !(S.lava?.[t] || S.ford?.[t] || S.tidal?.[t]);
+  return !(S.lava?.[t] || S.ford?.[t] || flatTile(t));
 }
 
 /*
@@ -1900,7 +1933,7 @@ function lavaAt(i, j) { return inMap(i, j) && lavaSurface(tIdx(i, j)); }
 function plainWaterAt(i, j) {
   if (!inMap(i, j)) return false;
   const u = tIdx(i, j);
-  return S.terrain[u] === T_WATER && !lavaSurface(u) && !S.ford?.[u] && !S.tidal?.[u] && !S.road[u];
+  return S.terrain[u] === T_WATER && !lavaSurface(u) && !S.ford?.[u] && !flatTile(u) && !S.road[u];
 }
 /**
  * The rounded corners of tile (i, j) where it meets lava, as bits: bit k (LAVA_CORNERS[k]) a rounded corner; on a lava
@@ -13160,6 +13193,7 @@ function rebuildMinimapBase() {
     // Lava glows orange, fords show as gravel shallows, tidal flats as sand (or shallows), the fault as a dark scar.
     if (terr === T_WATER && ((S.lava && S.lava[t]) || renderBiomeAt(t) === 'volcanic')) c = [236, 104, 34];
     else if (terr === T_WATER && S.ford && S.ford[t]) c = [150, 160, 140];
+    else if (S.tidal && S.tidal[t] && frostMap(S.settings)) { if (terr === T_GROUND) c = [196, 218, 232]; } // (Winter Rivers: ice in winter, plain water in summer)
     else if (S.tidal && S.tidal[t]) c = terr === T_WATER ? [Math.min(255, c[0] + 40), Math.min(255, c[1] + 50), Math.min(255, c[2] + 45)] : [184, 164, 120];
     else if (S.fault && S.fault[t] && terr === T_GROUND && !S.res[t]) c = [c[0] * 0.62, c[1] * 0.6, c[2] * 0.58];
     if (terr === T_GROUND && !S.res[t] && !S.ramp[t] && !(S.tidal && S.tidal[t])) {

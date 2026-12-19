@@ -1956,6 +1956,16 @@ function drawShapeThumb(cv, P) {
     blob(0.85, 0.5, 0.08, 0.12, 'rgba(91,210,125,0.25)');
     crags = 1;
   }
+  if (P.frost) {
+    // Winter Rivers: a wide river across the middle, frozen over on its left half (white ice), open on its right, with
+    // a ford across each half.
+    const lw = Math.max(3, U * 0.13), pts = [[0, 0.47], [0.2, 0.53], [0.4, 0.46], [0.6, 0.54], [0.8, 0.47], [1, 0.53]];
+    line(pts, THUMB.water, lw);
+    line(pts.slice(0, 4).map(([u, v], k) => (k === 3 ? [0.5, 0.5] : [u, v])), '#d9eaf4', lw * 0.86);
+    line([[0.08, 0.47], [0.18, 0.52], [0.3, 0.48]], 'rgba(60,100,130,0.6)', Math.max(1, U * 0.012));
+    for (const u of [0.27, 0.73]) { ctx.fillStyle = THUMB.sand; ctx.fillRect(X(u) - U * 0.035, Y(0.5) - lw * 0.55, U * 0.07, lw * 1.1); }
+    crags = 1;
+  }
   if (P.crater) {
     ctx.beginPath(); ctx.ellipse(X(0.5), Y(0.5), U * 0.36, U * 0.36 * 0.92, 0, 0, Math.PI * 2); ctx.fillStyle = THUMB.hi; ctx.fill();
     ctx.beginPath(); ctx.ellipse(X(0.5), Y(0.5), U * 0.28, U * 0.28 * 0.92, 0, 0, Math.PI * 2); ctx.fillStyle = THUMB.lo; ctx.fill();
@@ -12416,6 +12426,7 @@ function updateHUD() {
   const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
   $('clock').title = todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '';
+  updateSeasonChip(); // (Winter Rivers: the season)
   updateWinCard(); // (first: folded under the Goal chip, it leaves a summary there)
   updateGupCard(); // (the Great Uplink win: a transmission's countdown, for every colony)
   goalsHUD(); // (Colony free play: the goals button beside the Goal card, js/goals.js)
@@ -12450,6 +12461,23 @@ function updateHUD() {
  * trader ship) the deal on offer with a Trade button. Rebuilt only when its content changes, so a
  * tap on Trade isn't lost to the countdown ticking.
  */
+/**
+ * Winter Rivers' season (S.sn, updateSeason in sim.js), beside the clock: summer or winter and the time to the change,
+ * the minute before it lit (frost blue before the freeze, amber before the thaw).
+ */
+function updateSeasonChip() {
+  const el = $('season'), F = S && S.sn;
+  if (!F) { if (!el.hidden) el.hidden = true; return; }
+  const left = Math.max(0, Math.ceil(F.next - S.time)), clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, soon = left <= FROST.warn;
+  const label = F.w ? (soon ? 'Thaw in' : 'Frozen') : soon ? 'Freezing in' : 'Ice in';
+  const html = `<small class="ck-l">${F.w ? 'Winter' : 'Summer'}</small><span class="ck-v"><span class="sn-mark">${F.w ? '❄' : '≈'}</span> ${label} ${clock}</span>`;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.classList.toggle('winter', !!F.w);
+  el.classList.toggle('soon', soon);
+  el.title = F.w ? 'Winter: the rivers are frozen and any robot can walk across. At the thaw, robots still on the ice are thrown ashore, badly hurt.' : 'Summer: the rivers are open water; cross at the fords or by bridge. In winter they freeze over.';
+  el.hidden = false;
+}
+
 function updateEventCard() {
   const el = $('event-card'), E = S.events ? S.event : null;
   if (!E) { el.hidden = true; el.dataset.key = ''; return; }

@@ -1,6 +1,7 @@
 /*
  * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP), the
- * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js) and Flood season's water (FLOOD).
+ * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js) and Flood season's water (FLOOD);
+ * and Winter Rivers' seasons (FROST): the frost coming, the cracks before the thaw and the change itself.
  * Code-drawn in the ART_GUIDE style (gunmetal hulls, one warm accent, glows that matter at night): no images.
  */
 
@@ -9,6 +10,7 @@ function pevDraw(ctx, ox, oy, z, sky) {
   if (S.cd && S.cd.pod) pevPod(ctx, ox, oy, z, S.cd.pod, sky);
   if (sky && S.ecl) pevEclipse(ctx);
   if (!sky && S.fs && S.fs.t0 > 0) pevFlood(ctx, ox, oy, z);
+  if (!sky && S.sn && S.tidal) pevSeason(ctx, ox, oy, z);
 }
 
 /**
@@ -164,6 +166,117 @@ function pevFlood(ctx, ox, oy, z) {
       ctx.moveTo(x + d * 0.6, y + z * (0.3 + 0.4 * h)); ctx.lineTo(x + d * 0.6 + z * 0.3, y + z * (0.3 + 0.4 * h));
     }
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Winter Rivers: after a change of season the river and the tiles round it are repainted in the ground bakes (repaintTile)
+ * a few milliseconds a frame, nearest the middle of the view first (all at once held a frame up 30 to 230 ms), while the
+ * rime or the floes (pevSeason) cover the change. A game first seen (new, loaded) is baked as it stands. From flushTiles.
+ */
+function seasonRepaint() {
+  const F = S && S.sn;
+  if (!F || !S.tidal || !R.mapCtx) return;
+  let Q = R.snQ;
+  if (!Q || Q.of !== S) { R.snQ = { of: S, w: F.w, list: null, k: 0 }; return; }
+  if (Q.w !== F.w) {
+    Q.w = F.w; Q.k = 0;
+    const W = S.W, H = S.H, on = new Uint8Array(W * H), list = [];
+    for (let t = 0; t < W * H; t++) {
+      if (!S.tidal[t]) continue;
+      const i = t % W, j = (t / W) | 0;
+      for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { if (a < 0 || b < 0 || a >= W || b >= H) continue; const u = b * W + a; if (!on[u]) { on[u] = 1; list.push(u); } }
+    }
+    const cx = R.cam ? R.cam.x : W / 2, cy = R.cam ? R.cam.y : H / 2, d = (t) => dist2(t % W, (t / W) | 0, cx, cy);
+    Q.list = list.sort((a, b) => d(a) - d(b) || a - b);
+  }
+  if (!Q.list) return;
+  const t0 = performance.now();
+  while (Q.k < Q.list.length && performance.now() - t0 < 2) repaintTile(Q.list[Q.k++]);
+  if (Q.k >= Q.list.length) Q.list = null;
+  if (typeof MM !== 'undefined') MM.dirty = true;
+}
+
+/**
+ * Winter Rivers (FROST; the ice itself is baked with the ground, drawIce in js/render.js). Before the freeze, frost
+ * creeping out from the banks and a skim of ice over the river, thicker as it nears; the freeze, a white rime over the
+ * new ice fading in 4 s. Before the thaw, cracks spreading over the ice, and in its last FROST.closing s dark water
+ * welling up through them; the thaw, floes of ice breaking up and melting away over 6 s. Looks only: the device notes
+ * the change when it sees it (R.snT), so a game loaded mid-winter shows no flash.
+ */
+function pevSeason(ctx, ox, oy, z) {
+  const F = S.sn, now = S.time, W = S.W;
+  let C = R.snT;
+  if (!C || C.of !== S) {
+    const list = [], bank = new Uint8Array(W * S.H);
+    for (let t = 0; t < W * S.H; t++) {
+      if (!S.tidal[t]) continue;
+      list.push(t);
+      const i = t % W, j = (t / W) | 0;
+      [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy], k) => { const a = i + dx, b = j + dy; if (inMap(a, b) && !S.tidal[tIdx(a, b)] && S.terrain[tIdx(a, b)] !== T_WATER) bank[t] |= 1 << k; });
+    }
+    C = R.snT = { of: S, list, bank, w: F.w, at: -99 };
+  }
+  if (C.w !== F.w) { C.w = F.w; C.at = now; }
+  const since = now - C.at, left = F.next - now, warn = left < FROST.warn;
+  if (since > 6 && !warn) return;
+  const i0 = Math.max(0, Math.floor(-ox / z) - 1), j0 = Math.max(0, Math.floor(-oy / z) - 1), i1 = Math.min(W - 1, Math.ceil((R.w - ox) / z) + 1), j1 = Math.min(S.H - 1, Math.ceil((R.h - oy) / z) + 1);
+  const vis = [];
+  for (const t of C.list) { const i = t % W, j = (t / W) | 0; if (i >= i0 && i <= i1 && j >= j0 && j <= j1) vis.push(t); }
+  if (!vis.length) return;
+  const X = (t) => ox + (t % W) * z, Y = (t) => oy + ((t / W) | 0) * z;
+  ctx.save();
+  if (F.w) {
+    if (since < 4) { // the freeze: rime over the new ice
+      ctx.fillStyle = `rgba(240,248,255,${0.55 * (1 - since / 4)})`;
+      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+    }
+    if (warn) { // before the thaw: cracks spreading, water welling up at the last
+      const k = 1 - left / FROST.warn, late = clamp(1 - left / FROST.closing, 0, 1);
+      if (late > 0) { ctx.fillStyle = `rgba(30,70,96,${0.35 * late})`; for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1); }
+      // (a crack runs into a tile where one ran out of the tile above, so they join up into long ones down the river)
+      ctx.strokeStyle = `rgba(22,44,60,${0.4 + 0.3 * k})`; ctx.lineWidth = Math.max(1, z * (0.02 + 0.025 * k)); ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (const t of vis) {
+        if (hash2(t, 1, 61) > 0.15 + 0.6 * k) continue;
+        const x = X(t), y = Y(t), a = 0.2 + 0.6 * hash2(t % W, 0, 62), b = 0.2 + 0.6 * hash2(t % W, 1, 62);
+        ctx.moveTo(x + a * z, y);
+        for (let s = 1; s <= 3; s++) ctx.lineTo(x + (a + (b - a) * s / 3 + (hash2(t, s, 63) - 0.5) * 0.25) * z, y + (s / 3) * z);
+        if (late > 0.3 && hash2(t, 2, 64) < late) { const m = 0.4 + 0.2 * hash2(t, 3, 64); ctx.moveTo(x + (a + (b - a) * m) * z, y + m * z); ctx.lineTo(x + (hash2(t, 4, 64) < 0.5 ? 0 : z), y + (0.3 + 0.5 * hash2(t, 5, 64)) * z); }
+      }
+      ctx.stroke();
+    }
+  } else {
+    if (since < 6) { // the thaw: floes breaking up and melting
+      const q = since / 6;
+      ctx.fillStyle = `rgba(226,238,246,${0.75 * (1 - q)})`;
+      for (const t of vis) {
+        for (let c = 0; c < 2; c++) {
+          const h = hash2(t, c, 71), r = z * (0.32 - 0.22 * q) * (0.6 + 0.6 * hash2(t, c, 72)), d = since * z * 0.05 * (hash2(t, c, 73) - 0.3);
+          ctx.beginPath(); ctx.ellipse(X(t) + z * (0.25 + 0.5 * h) + d, Y(t) + z * (0.25 + 0.5 * hash2(t, c, 74)) + d * 0.5, r, r * 0.7, h * 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    if (warn) { // before the freeze: a skim of ice, and frost creeping out from the banks
+      const k = 1 - left / FROST.warn;
+      ctx.fillStyle = `rgba(214,232,244,${0.28 * k})`;
+      for (const t of vis) ctx.fillRect(X(t) - 0.5, Y(t) - 0.5, z + 1, z + 1);
+      // (three bands, fainter out from the bank)
+      for (let band = 0; band < 3; band++) {
+        ctx.fillStyle = `rgba(242,250,255,${(0.25 + 0.3 * k) * (1 - band * 0.3)})`;
+        const w = z * (0.06 + 0.2 * k) * (band + 1);
+        for (const t of vis) {
+          const m = C.bank[t];
+          if (!m) continue;
+          const x = X(t), y = Y(t);
+          if (m & 1) ctx.fillRect(x, y, z, w);
+          if (m & 2) ctx.fillRect(x + z - w, y, w, z);
+          if (m & 4) ctx.fillRect(x, y + z - w, z, w);
+          if (m & 8) ctx.fillRect(x, y, w, z);
+        }
+      }
+    }
   }
   ctx.restore();
 }

@@ -363,7 +363,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), Winter Rivers (two to four players; rivers that freeze, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -435,6 +435,38 @@ The river splits around two low islands and rejoins at the ends. Each rim has tw
 a switchback and a side-canyon trail. Fords link the banks on foot, and Ports can use the continuous channel
 (ships sail the river, but it is a heights map, not a naval one: `river`, so no Naval badge and no Shoals biome).
 Players can cut additional ramps or build crossings through Paths.
+
+**Winter Rivers** (`SHAPE_PRESETS` `frost`, under Water, two to four players, `flat`, `std4`; the owner's pick of Dec 18
+2026) splits the planet with wide rivers, a bank for each colony, and freezes them in winter. `frostMap(st)` tells it.
+- **The map** (`generateMap`, laid over the finished land, step "Winter Rivers"): an arm of river out from the middle of
+  the planet between each pair of neighbouring colonies, every arm the same in its own frame: two colonies, one river
+  right across (the half turn); three, three arms between the thirds of the round planet meeting in a pond; four, a
+  cross along the middle lines between the corner quarters (Standard's four-corner layout, `std4`), meeting in a pond.
+  An arm winds a little (`mid`) and is about 5 to 6.4 tiles wide (`wide`, a little more on a bigger planet). Each has a
+  ford two tiles wide halfway out (and a second at 0.82 of the way on an arm 30 tiles long or more), with open ground at
+  both ends. The river is the map's `tidal` layer (so nothing is ever built, mined, dropped or landed on it: every
+  rule the Tidal flats' sandbars have), the fords its `ford` layer (open all year). With two and four colonies a tile is
+  laid with its twins (exactly symmetric); with three, tile by tile round the planet. Not naval: no Ports or ships.
+  Flood season never comes (a `tidal` map).
+- **The seasons** (`FROST`, `S.sn` { w, next, n, warned, cl }, `updateSeason` in js/sim.js, started by
+  `mapEventsStart`): summer until the first freeze, `FROST.first` (630 to 690 s) in, then winter (`FROST.winter`, 195
+  to 225 s) and summer (`FROST.summer`, 400 to 440 s) by turns, each length from the seed and the change's number
+  (`seasonLen`), with a message `FROST.warn` (60) s before each change. In winter the river's tiles are ground
+  (`setFrozen`; the zones and routes worked out again, `terrainChanged`, and the tiles repainted), so any robot walks
+  across anywhere; `FROST.closing` (20) s before the thaw routes keep off the ice (`flatsClosing`, a tile cost of 40 in
+  `tileCost`) and every ground robot on the ice or on its way over it plans again (`iceClosing`). At the thaw a ground
+  robot on a river tile that is open water again (not a bridge) is thrown onto the nearest bank (`nearestTile`) and
+  loses `FROST.hurt` (a third) of its full health, never its last point. Saved, checked by `checkSave` and hashed.
+- **Bridges** (`riverOpen`: `canRoad`, `railBlocked`, `pipeBlocked`): a road, track or pipe over the river's open water
+  crosses it as over any water (a bridge); none is started on the ice. It stands through the winter (on the ice) and is a
+  bridge again at the thaw.
+- **Looks**: the ice is `ART.ice` (ART_GUIDE Batch 59, `drawIce`, soft-edged into the banks like the flats); the
+  frost creeping in, the cracks before the thaw and the change itself are drawn each frame (`pevSeason` in
+  js/planetev.js). A season card beside the clock (`updateSeasonChip`) shows summer or winter and the time to the change.
+- **Rivals** (`aiFrost` in js/ai.js): at the freeze, a rival with an army of its attack threshold or more pushes
+  (`P.pushOn`, until the closing), so it uses the ice; in the last 30 s of winter its rally points on the ice move to the
+  nearest bank. `tools/winter-rivers-test.js` covers the map, the clock, a freeze and thaw (the throw ashore) and a save
+  made in winter.
 
 **The Redoubt** (`SHAPE_PRESETS` `fort`, under Heights and depths, two to four players, `minLevels` 3, `minSize` 1: Medium
 or bigger, its sizes 1.45 times Standard's each way; the owner's ask of Dec 18 2026, "king of the hill") puts player 0 on a
@@ -6733,6 +6765,8 @@ the same image at 40% under the water, in place of the old pale tint), both edge
 from the fords, or flats, round each tile (`softOverlay`; an edge tile's masked image is kept, so the tide repainting the
 flats costs no more than before), and the lava banks' fumaroles a "sulphur cone" (`vent`: `lavaVentSprite`) whose
 throat's light (`vent-glow`) is added only as the light fades (by day it washed the ember out). Their steam stays in code.
+Winter Rivers' river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIce`, soft-edged over a pale ice ground; its frost,
+cracks and the change drawn in code, `pevSeason`).
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
