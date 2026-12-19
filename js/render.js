@@ -926,7 +926,7 @@ function flushDirtyTiles() {
 
 /** (flushDirtyTiles, inside: the deferred scar tiles first, then the changed tiles.) */
 function flushTiles() {
-  if (typeof seasonRepaint === 'function') seasonRepaint(); // (Winter Rivers' river after a change of season, a few ms a frame: js/planetev.js)
+  if (typeof seasonRepaint === 'function') seasonRepaint(); // (The Hard Crossing's river after a change of season, a few ms a frame: js/planetev.js)
   if (R.scarLater && R.scarLater.q.size) {
     const t0 = performance.now(), L = R.scarLater.q;
     for (const t of L) { L.delete(t); repaintTile(t); if (performance.now() - t0 > 2) break; }
@@ -1504,7 +1504,7 @@ function paintTile(ctx, i, j, other, blend) {
   shoreCorners(ctx, i, j, x, y);
   if (lavaAnywhere()) lavaCorners(ctx, i, j, x, y);
   if (S.ford && S.ford[t] && terr === T_WATER) drawFord(ctx, i, j, x, y);
-  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (Winter Rivers: the river, plain water in summer)
+  if (S.tidal && S.tidal[t]) { if (!frostMap(S.settings)) drawFlat(ctx, i, j, x, y, terr === T_WATER); else if (terr === T_GROUND) drawIce(ctx, i, j, x, y); } // (The Hard Crossing: the river, plain water in summer)
   if (S.fault && S.fault[t] && terr !== T_CHASM) drawFaultScar(ctx, i, j, x, y);
   const aeG = terr === T_GROUND && S.green ? S.green[t] || 0 : 0; // (an Atmosphere Engine's land: drawGreen)
   if (terr === T_GROUND && S.fert && S.fert[t] && !S.ramp[t] && aeG < 2) { if (!fertArt) drawFertile(ctx, i, j, x, y); }
@@ -1713,13 +1713,13 @@ function fordNear(i, j) {
   return false;
 }
 function flatDrawn(t) { return S.tidal[t]; }
-/** A tidal flat (not Winter Rivers' river, the same layer: in summer plain water, see drawIce)? */
+/** A tidal flat (not The Hard Crossing's river, the same layer: in summer plain water, see drawIce)? */
 function flatTile(t) { return !!(S.tidal && S.tidal[t]) && !frostMap(S.settings); }
-/** River ice (Winter Rivers in winter: the river's tiles are ground then). */
+/** River ice (The Hard Crossing in winter: the river's tiles are ground then). */
 function iceDrawn(t) { return !!S.tidal[t] && S.terrain[t] === T_GROUND; }
 
 /**
- * Winter Rivers' river ice (ART_GUIDE Batch 59, "River ice"): the image, one per 4 × 4 tiles, its edges fading into the
+ * The Hard Crossing's river ice (ART_GUIDE Batch 59, "River ice"): the image, one per 4 × 4 tiles, its edges fading into the
  * banks as the flats' do (softOverlay). The seasons repaint the river's tiles (setFrozen: S.dirtyTiles); the frost
  * creeping in, the cracks before the thaw and the change itself are drawn each frame over it (pevSeason, js/planetev.js).
  * Without art: pale blue-grey ice with a few cracks, drawn in code.
@@ -13193,7 +13193,7 @@ function rebuildMinimapBase() {
     // Lava glows orange, fords show as gravel shallows, tidal flats as sand (or shallows), the fault as a dark scar.
     if (terr === T_WATER && ((S.lava && S.lava[t]) || renderBiomeAt(t) === 'volcanic')) c = [236, 104, 34];
     else if (terr === T_WATER && S.ford && S.ford[t]) c = [150, 160, 140];
-    else if (S.tidal && S.tidal[t] && frostMap(S.settings)) { if (terr === T_GROUND) c = [196, 218, 232]; } // (Winter Rivers: ice in winter, plain water in summer)
+    else if (S.tidal && S.tidal[t] && frostMap(S.settings)) { if (terr === T_GROUND) c = [196, 218, 232]; } // (The Hard Crossing: ice in winter, plain water in summer)
     else if (S.tidal && S.tidal[t]) c = terr === T_WATER ? [Math.min(255, c[0] + 40), Math.min(255, c[1] + 50), Math.min(255, c[2] + 45)] : [184, 164, 120];
     else if (S.fault && S.fault[t] && terr === T_GROUND && !S.res[t]) c = [c[0] * 0.62, c[1] * 0.6, c[2] * 0.58];
     if (terr === T_GROUND && !S.res[t] && !S.ramp[t] && !(S.tidal && S.tidal[t])) {

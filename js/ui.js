@@ -1958,7 +1958,7 @@ function drawShapeThumb(cv, P) {
     crags = 1;
   }
   if (P.frost) {
-    // Winter Rivers: a wide river across the middle, frozen over on its left half (white ice), open on its right, with
+    // The Hard Crossing: a wide river across the middle, frozen over on its left half (white ice), open on its right, with
     // a ford across each half.
     const lw = Math.max(3, U * 0.13), pts = [[0, 0.47], [0.2, 0.53], [0.4, 0.46], [0.6, 0.54], [0.8, 0.47], [1, 0.53]];
     line(pts, THUMB.water, lw);
@@ -12454,7 +12454,7 @@ function updateHUD() {
   const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
   $('clock').title = todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '';
-  updateSeasonChip(); // (Winter Rivers: the season)
+  updateSeasonChip(); // (The Hard Crossing: the season)
   updateWinCard(); // (first: folded under the Goal chip, it leaves a summary there)
   updateGupCard(); // (the Great Uplink win: a transmission's countdown, for every colony)
   goalsHUD(); // (Colony free play: the goals button beside the Goal card, js/goals.js)
@@ -12490,7 +12490,7 @@ function updateHUD() {
  * tap on Trade isn't lost to the countdown ticking.
  */
 /**
- * Winter Rivers' season (S.sn, updateSeason in sim.js), beside the clock: summer or winter and the time to the change,
+ * The Hard Crossing's season (S.sn, updateSeason in sim.js), beside the clock: summer or winter and the time to the change,
  * the minute before it lit (frost blue before the freeze, amber before the thaw).
  */
 function updateSeasonChip() {

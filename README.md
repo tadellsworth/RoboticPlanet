@@ -363,7 +363,7 @@ how goods move.
 
 Before each game, the new-game screen picks the mode, players and rival, the **map shape** (Standard, Long haul,
 Chokepoint, Islands, Crater, Plateaus, Sky islands, Rift, Ring valley, Oases, Crossroads, Lakes, Tidal flats, River delta,
-Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), Winter Rivers (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
+Volcano, Grand Canyon (two players; `grandCanyonShape` in js/world.js), The Spine (two players; `spineShape` in js/world.js), Passenger Town (two to four players; `townSetup` in js/world.js), The Walking Factory (two to four players; `walkerSetup` in js/world.js), The Dam (two to four players; `damShape` in js/world.js), The Ring (two players; `ringMap` in js/world.js), Orbital platforms (two players; `orbitalMap` in js/world.js), The Graveyard (two players; `graveMap` in js/world.js), The Void Fleet (two players; `voidMap` in js/world.js), Hollowgate (two or four players; `cavesMap` in js/world.js), The Redoubt (two to four players; the hill in `generateMap`, see below), The Hard Crossing (two to four players; rivers that freeze, see below), High Relay (two to four players; `summitShape` in js/world.js, see below) or The Hollow, and for three or four players only The Wheel, Three Mesas, Four Isles, Twin
 Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it). **Removed map types** (the owner's call, Nov 28
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
@@ -436,9 +436,9 @@ a switchback and a side-canyon trail. Fords link the banks on foot, and Ports ca
 (ships sail the river, but it is a heights map, not a naval one: `river`, so no Naval badge and no Shoals biome).
 Players can cut additional ramps or build crossings through Paths.
 
-**Winter Rivers** (`SHAPE_PRESETS` `frost`, under Water, two to four players, `flat`, `std4`; the owner's pick of Dec 18
+**The Hard Crossing** (`SHAPE_PRESETS` `frost`, under Water, two to four players, `flat`, `std4`; the owner's pick of Dec 18
 2026) splits the planet with wide rivers, a bank for each colony, and freezes them in winter. `frostMap(st)` tells it.
-- **The map** (`generateMap`, laid over the finished land, step "Winter Rivers"): an arm of river out from the middle of
+- **The map** (`generateMap`, laid over the finished land, step "The Hard Crossing"): an arm of river out from the middle of
   the planet between each pair of neighbouring colonies, every arm the same in its own frame: two colonies, one river
   right across (the half turn); three, three arms between the thirds of the round planet meeting in a pond; four, a
   cross along the middle lines between the corner quarters (Standard's four-corner layout, `std4`), meeting in a pond.
@@ -6800,7 +6800,7 @@ the same image at 40% under the water, in place of the old pale tint), both edge
 from the fords, or flats, round each tile (`softOverlay`; an edge tile's masked image is kept, so the tide repainting the
 flats costs no more than before), and the lava banks' fumaroles a "sulphur cone" (`vent`: `lavaVentSprite`) whose
 throat's light (`vent-glow`) is added only as the light fades (by day it washed the ember out). Their steam stays in code.
-Winter Rivers' river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIce`, soft-edged over a pale ice ground; its frost,
+The Hard Crossing's river ice is "River ice" (`ice`, ART_GUIDE Batch 59: `drawIce`, soft-edged over a pale ice ground; its frost,
 cracks and the change drawn in code, `pevSeason`).
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock

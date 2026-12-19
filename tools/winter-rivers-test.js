@@ -1,4 +1,4 @@
-// Winter Rivers (SHAPE_PRESETS frost; FROST in js/defs.js, the rivers in generateMap, updateSeason and friends in
+// The Hard Crossing (SHAPE_PRESETS frost; FROST in js/defs.js, the rivers in generateMap, updateSeason and friends in
 // js/sim.js), the owner's pick of Dec 18 2026: wide rivers between the colonies' banks, a few fords, frozen over in
 // winter. Covers the map (2 to 4 colonies, several sizes and seeds: each colony on its own bank, joined only by the
 // fords in summer and anywhere over the ice, the same map from the same settings, the twins of every river and ford

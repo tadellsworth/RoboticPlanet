@@ -351,7 +351,7 @@ const AI_RING = { r: 7, every: 60, steps: [[8, 'mortar'], [11, 'bunker'], [15, '
 const AI_PEAK = { mortars: 2, turrets: 1, mass: 34 };
 
 /**
- * Winter Rivers (FROST, S.sn): once each winter, at the freeze, a rival with an army of its attack threshold or more
+ * The Hard Crossing (FROST, S.sn): once each winter, at the freeze, a rival with an army of its attack threshold or more
  * pushes (P.pushOn: it marches with its threshold, not twice it, see aiMarch) until 30 s before the thaw's closing, so
  * it crosses the ice while it bears; in the last FROST.closing + 10 s of winter its rally points out on the ice move to
  * the nearest bank, where its warbots hold instead of being thrown ashore (the closing replans their routes: iceClosing).
@@ -652,7 +652,7 @@ function aiThink(p) {
   aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
   if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
-  if (S.sn) aiFrost(p, lvl); // (Winter Rivers: cross the ice while it bears, off it before the thaw, FROST)
+  if (S.sn) aiFrost(p, lvl); // (The Hard Crossing: cross the ice while it bears, off it before the thaw, FROST)
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing

@@ -2419,7 +2419,7 @@ function generateMap(seed, W, H, cfg) {
     }
     for (let t = 0; t < N; t++) if (tidalA[t]) { res[t] = R_NONE; amt[t] = 0; elev[t] = 0; }
   }
-  // Winter Rivers (SHAPE_PRESETS frost): wide rivers between the colonies' banks, laid over the finished land. One arm
+  // The Hard Crossing (SHAPE_PRESETS frost): wide rivers between the colonies' banks, laid over the finished land. One arm
   // of river runs out from the middle of the planet between each pair of neighbouring colonies (two: one river right
   // across; three: three arms between the thirds, meeting in a pond; four: a cross along the middle lines, as the
   // corners' quarters, meeting in a pond), every arm the same: winding a little, about five or six tiles wide. Each arm
@@ -4198,11 +4198,11 @@ function vs12Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; re
  * round the edges? (In multiplayer, the host's seat: seat 0.)
  */
 function fortMap(st) { return !!st && !!(SHAPE_PRESETS[st.shape || 0] || {}).fort; }
-/** Winter Rivers (SHAPE_PRESETS frost): rivers that freeze in winter (its `tidal` layer; see updateSeason in sim.js)? */
+/** The Hard Crossing (SHAPE_PRESETS frost): rivers that freeze in winter (its `tidal` layer; see updateSeason in sim.js)? */
 function frostMap(st) { return !!st && !!(SHAPE_PRESETS[st.shape || 0] || {}).frost; }
-/** Winter Rivers' river open water at tile t (summer): a bridge, track or pipe can cross it there, as any water; never on the ice. */
+/** The Hard Crossing's river open water at tile t (summer): a bridge, track or pipe can cross it there, as any water; never on the ice. */
 function riverOpen(t) { return S.terrain[t] === T_WATER && frostMap(S.settings); }
-/** Why nothing can be built on a tile of the `tidal` layer: a tidal flat, or Winter Rivers' river. */
+/** Why nothing can be built on a tile of the `tidal` layer: a tidal flat, or The Hard Crossing's river. */
 function flatWhy() { return frostMap(S.settings) ? 'The river: it freezes in winter and thaws again, so nothing can be built on it.' : 'Tidal flats: the sea covers this at high tide.'; }
 /**
  * How many colonies the map's symmetry is laid out for: the players, but on The Redoubt only the edge sites round the hill
@@ -6069,7 +6069,7 @@ function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon')
 function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
-  if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t] && !riverOpen(t)) || liftWreckAt(t)) return false; // (Winter Rivers: a bridge over the river's open water, never a road on its ice)
+  if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t] && !riverOpen(t)) || liftWreckAt(t)) return false; // (The Hard Crossing: a bridge over the river's open water, never a road on its ice)
   if (voidTile(t)) return false; // (the void of The Ring: no road, bridge or tunnel)
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
@@ -8299,7 +8299,7 @@ function checkSave(o) {
     if (!obj(F) || !['next', 't0', 't1', 'boost'].every((k) => Number.isFinite(F[k])) || !Number.isInteger(F.n) || !Number.isInteger(F.v) || ![0, 1].includes(F.on) || !Array.isArray(F.tiles) ||
       F.tiles.length > o.W * o.H || !F.tiles.every(tileOk) || (F.gap != null && !(Array.isArray(F.gap) && F.gap.length === 2 && F.gap.every(Number.isFinite)))) bad();
   }
-  // Winter Rivers' seasons (S.sn, see updateSeason): winter or not, the next change, how many there have been, the warning and the closing given.
+  // The Hard Crossing's seasons (S.sn, see updateSeason): winter or not, the next change, how many there have been, the warning and the closing given.
   if (o.sn != null) {
     const F = o.sn;
     if (!obj(F) || !Number.isFinite(F.next) || !Number.isInteger(F.n) || F.n < 0 || ![F.w, F.warned, F.cl].every((v) => v === 0 || v === 1) || !o.tidal) bad();
