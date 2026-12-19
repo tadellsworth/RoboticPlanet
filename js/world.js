@@ -2278,6 +2278,47 @@ function generateMap(seed, W, H, cfg) {
     }
     for (let t = 0; t < N; t++) if (tidalA[t]) { res[t] = R_NONE; amt[t] = 0; elev[t] = 0; }
   }
+  // Winter Rivers (SHAPE_PRESETS frost): wide rivers between the colonies' banks, laid over the finished land. One arm
+  // of river runs out from the middle of the planet between each pair of neighbouring colonies (two: one river right
+  // across; three: three arms between the thirds, meeting in a pond; four: a cross along the middle lines, as the
+  // corners' quarters, meeting in a pond), every arm the same: winding a little, about five or six tiles wide. Each arm
+  // has a ford across it halfway out (and a second further out on a long one), two tiles wide, with open ground at
+  // both ends. The river is the `tidal` layer (frozen over in winter: updateSeason in sim.js), the fords the `ford`
+  // one (open the year round). Laid on player 0's part and copied with each tile's twins (with three, tile by tile
+  // round the planet, as its turn is).
+  if (SH.frost) {
+    const fr = makeRng((seed ^ 0x51ce7) >>> 0);
+    const arms = np === 2 ? [0, Math.PI] : np === 3 ? [0, 1, 2].map((k) => Math.PI / 6 + k * SEC) : [0, 1, 2, 3].map((k) => k * Math.PI / 2);
+    const len = np === 2 ? W / 2 : np === 3 ? discR : hw, w0 = clamp(4.4 + len * 0.04, 4.8, 6.4);
+    const A = clamp(len * 0.07, 1, 2.6), f1 = (2 * Math.PI * (1.1 + fr() * 0.5)) / len, p1 = fr() * 6.283, f2 = (2 * Math.PI * (1.6 + fr() * 0.8)) / len, p2 = fr() * 6.283;
+    const pond = np === 2 ? 0 : w0 * 0.8, fords = len >= 30 ? [0.5, 0.82] : [0.52];
+    const mid = (s) => A * dsin(f1 * s + p1) * clamp((s - pond) / 5, 0, 1), wide = (s) => w0 + 0.8 * dsin(f2 * s + p2);
+    // (0 not by a river; 1 river, 2 ford, 3 the open ground at a ford's ends)
+    const kind = (i, j) => {
+      const dx = i - ccx, dy = j - ccy;
+      const rank = [0, 2, 3, 1]; // (a ford over the river, the river over a ford's open ground)
+      let k = dx * dx + dy * dy <= pond * pond ? 1 : 0;
+      for (const a of arms) {
+        const c = dcos(a), sn = dsin(a), s = dx * c + dy * sn, off = Math.abs(-dx * sn + dy * c - mid(s)), hwd = wide(s) / 2;
+        if (s < 0 || off > hwd + 2) continue;
+        const atFord = fords.some((f) => Math.abs(s - f * len) < 1.2), k2 = off <= hwd ? (atFord ? 2 : 1) : atFord ? 3 : 0;
+        if (rank[k2] > rank[k]) k = k2;
+      }
+      return k;
+    };
+    const lay = (t, k) => {
+      for (const u of np === 3 ? [t] : orbit(t)) {
+        if (k === 3) { if (terrain[u] !== T_GROUND) { terrain[u] = T_GROUND; elev[u] = baseLevel; } res[u] = R_NONE; amt[u] = 0; continue; }
+        terrain[u] = T_WATER; res[u] = R_NONE; amt[u] = 0; fert[u] = 0; ramp[u] = 0; elev[u] = baseLevel;
+        if (k === 2) { fordA[u] = 1; tidalA[u] = 0; } else { tidalA[u] = 1; fordA[u] = 0; }
+      }
+    };
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (np === 3 ? !inDisc(i, j) : !canon(i, j)) continue;
+      const k = kind(i, j);
+      if (k) lay(id(i, j), k);
+    }
+  }
   for (let t = 0; t < N; t++) {
     if (terrain[t] !== T_GROUND) fert[t] = 0;
     if (terrain[t] !== T_WATER) { lavaA[t] = 0; fordA[t] = 0; tidalA[t] = 0; }
@@ -4015,6 +4056,12 @@ function vs12Map(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; re
  * round the edges? (In multiplayer, the host's seat: seat 0.)
  */
 function fortMap(st) { return !!st && !!(SHAPE_PRESETS[st.shape || 0] || {}).fort; }
+/** Winter Rivers (SHAPE_PRESETS frost): rivers that freeze in winter (its `tidal` layer; see updateSeason in sim.js)? */
+function frostMap(st) { return !!st && !!(SHAPE_PRESETS[st.shape || 0] || {}).frost; }
+/** Winter Rivers' river open water at tile t (summer): a bridge, track or pipe can cross it there, as any water; never on the ice. */
+function riverOpen(t) { return S.terrain[t] === T_WATER && frostMap(S.settings); }
+/** Why nothing can be built on a tile of the `tidal` layer: a tidal flat, or Winter Rivers' river. */
+function flatWhy() { return frostMap(S.settings) ? 'The river: it freezes in winter and thaws again, so nothing can be built on it.' : 'Tidal flats: the sea covers this at high tide.'; }
 /**
  * How many colonies the map's symmetry is laid out for: the players, but on The Redoubt only the edge sites round the hill
  * (the hill, player 0's, is its own: in the middle, the same under any turn). Two or three players there: the half turn
@@ -5544,7 +5591,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const land = def.portal ? '' : landRule(owner, type, t); // (a tunnel's portal goes back on its end, whoever's land that is now)
   if (land) return { ok: false, reason: land };
   if (S.terrain[t] !== T_GROUND) return { ok: false, reason: 'The ground here is not buildable.' };
-  if (S.tidal && S.tidal[t]) return { ok: false, reason: 'Tidal flats: the sea covers this at high tide.' };
+  if (S.tidal && S.tidal[t]) return { ok: false, reason: flatWhy() };
   if (scorched(t)) return { ok: false, reason: 'This ground is still scorched from a nuclear blast.' };
   if (typeof radAt === 'function' && radAt(i + 0.5, j + 0.5)) return { ok: false, reason: radWhy(i, j) };
   if (liftWreckAt(t)) return { ok: false, reason: LIFT_WRECK_WHY };
@@ -5667,7 +5714,7 @@ function footPlace(owner, type, i, j, skipBlockCheck, dir) {
   for (const [a, c] of tiles) {
     const t = tIdx(a, c);
     if (a === i && c === j) continue;
-    const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? 'the sea covers part of it at high tide'
+    const why = S.terrain[t] !== T_GROUND ? 'the ground there is not buildable' : (S.tidal && S.tidal[t]) ? (frostMap(S.settings) ? 'part of it is on the river' : 'the sea covers part of it at high tide')
       : scorched(t) ? 'part of it is still scorched' : typeof radAt === 'function' && radAt(a + 0.5, c + 0.5) ? 'part of it is in a radiation zone' : S.owner[t] !== owner ? 'all of it must stand on your own land' : S.bAt[t] ? 'there is a building in the way'
       : S.res[t] ? 'there are resources in the way' : (S.road[t] || planBy(t, owner)) ? 'there is a road in the way' : (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner)))) ? 'there is track in the way'
       : S.ramp[t] ? 'part of it is on a slope' : S.elev[t] !== lv ? 'it needs level ground' : runwayAt(t) ? 'an Airfield\'s runway is in the way'
@@ -5879,7 +5926,7 @@ function pylonAt(t) { return !!(S.bAt[t] && getE(S.bAt[t])?.type === 'magpylon')
 function canRoad(owner, i, j, extra) {
   if (!inMap(i, j)) return false;
   const t = tIdx(i, j);
-  if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t]) || liftWreckAt(t)) return false;
+  if ((S.bAt[t] && !pylonAt(t)) || S.resRes[t] || scorched(t) || runwayAt(t) || postAt(t) || (S.tidal && S.tidal[t] && !riverOpen(t)) || liftWreckAt(t)) return false; // (Winter Rivers: a bridge over the river's open water, never a road on its ice)
   if (voidTile(t)) return false; // (the void of The Ring: no road, bridge or tunnel)
   if (deepSea(t)) return false; // (Long Haul: Seas: no bridge over the deep sea)
   if (S.space && spaceModAt(t)) return false; // (a derelict module: space)
@@ -6263,7 +6310,7 @@ function pipeBlocked(owner, t) {
   if (S.owner[t] >= 0 && S.owner[t] !== owner) return 'A rival holds that ground: pipe only runs on yours or no-one\'s.';
   if (S.owner[t] < 0 && (crossTile(t) || !reachZone(owner, t))) return crossTile(t) ? 'Pipe can\'t cross open water or a chasm outside your border.' : 'Your bots can\'t reach there yet.';
   if (scorched(t)) return 'The ground there is still scorched.';
-  if (S.tidal && S.tidal[t]) return 'Tidal flats: the sea covers this at high tide.';
+  if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();
   if (postAt(t)) return 'A Trade Post stands here.';
   if (S.pipe[t] && S.pipe[t] !== owner + 1) return 'Someone else\'s pipe runs here.';
   return '';
@@ -8102,6 +8149,11 @@ function checkSave(o) {
     if (!obj(F) || !['next', 't0', 't1', 'boost'].every((k) => Number.isFinite(F[k])) || !Number.isInteger(F.n) || !Number.isInteger(F.v) || ![0, 1].includes(F.on) || !Array.isArray(F.tiles) ||
       F.tiles.length > o.W * o.H || !F.tiles.every(tileOk) || (F.gap != null && !(Array.isArray(F.gap) && F.gap.length === 2 && F.gap.every(Number.isFinite)))) bad();
   }
+  // Winter Rivers' seasons (S.sn, see updateSeason): winter or not, the next change, how many there have been, the warning and the closing given.
+  if (o.sn != null) {
+    const F = o.sn;
+    if (!obj(F) || !Number.isFinite(F.next) || !Number.isInteger(F.n) || F.n < 0 || ![F.w, F.warned, F.cl].every((v) => v === 0 || v === 1) || !o.tidal) bad();
+  }
   // The Ring eclipse (S.ecl, see eclTick): its clock, the dark under way and the packs it brought up.
   if (o.ecl != null) {
     const E = o.ecl;
@@ -8700,7 +8752,7 @@ function railBlocked(owner, t, resOk, extra) {
   }
   if (S.bAt[t] && !pylonAt(t) && !(via && via.type === 'viaduct') && !(via && via.type === 'gate' && via.owner === owner)) return 'There is a building here.'; // track runs through your own Gates
   if (S.res[t] && S.res[t] !== R_OIL && !(resOk && railClearable(owner, t))) return 'Clear the resources here first.'; // (an oil seep stays underground, under the track; a player's drag clears them: railClearable)
-  if (S.tidal && S.tidal[t]) return 'Tidal flats: the sea covers this at high tide.';
+  if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();
   if (scorched(t)) return 'This ground is still scorched.';
   if (runwayAt(t)) return 'That\'s an Airfield\'s runway.';
   if (postAt(t)) return 'A Trade Post stands here.';

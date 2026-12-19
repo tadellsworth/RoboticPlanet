@@ -1280,6 +1280,12 @@ const SHAPE_PRESETS = [
   { name: 'The Redoubt', group: 'heights', blurb: 'Hold the hill: you start on a raised redoubt in the middle of the planet, ringed by cliffs with a few ramps up, and up to three rival colonies land round the edges. Your starter fields are on the hill; the richer ones lie below it.', w: 1.45, h: 1.45, fort: true, minLevels: 3, ffa: true, players: 4, minSize: 1, noTeams: true,
     tip: 'The Redoubt: your Command Base stands on the hill in the middle of the planet, ringed by cliffs. The only ways up are the ramps, two lanes wide, and every rival lands round the edge with a ramp facing its side: wall and gun the ramp heads (Wall, Bunker, Mortar Pit) before the first attack. Your starter fields are on the hill; the richer Ore, Crystal and oil lie below it, between the ramps: take them with Outposts and hold the ways back up.',
     rivalTip: 'The Redoubt: the colony in the middle holds the hill, ringed by cliffs with only a few ramps up, two lanes wide. Your landing site is out on the edge; the richer fields lie below the hill, between its ramps, and every colony wants them. Take the hill colony\'s Command Base to win, as any other: bring your army up a ramp, or span the cliff with a Viaduct.' },
+  // Winter Rivers (the owner's pick, Dec 18 2026): wide rivers split the planet, a bank for each colony (two: one river
+  // across the middle; three: three from the middle out between the colonies; four: a cross, as Standard's corners,
+  // std4), crossed by a few fords (and bridges). The rivers freeze over in winter and thaw again (FROST; frostRivers in
+  // generateMap, the river tiles are its `tidal` layer, updateSeason in sim.js): in winter armies walk across anywhere.
+  { name: 'Winter Rivers', group: 'water', blurb: 'Wide rivers split the planet, a bank for each colony, with a few fords. In winter the rivers freeze and armies cross anywhere; at the thaw only the fords and bridges are left.', w: 1.1, h: 1.1, frost: true, flat: true, ffa: true, players: 4, std4: true,
+    tip: 'Winter Rivers: wide rivers split the planet, a bank for each colony. In summer the only ways across are the fords (robots wade them) and the bridges you build. From about 11 minutes in the rivers freeze for three to four minutes at a time, with a minute\'s warning: then any robot walks across the ice, so your defences must cover the whole river bank. Before the thaw (another minute\'s warning) get your army off the ice: whatever is still on it is thrown ashore, badly hurt. Nothing can be built on the rivers.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
@@ -1424,6 +1430,12 @@ const DAM_LINE = 'Reservoir 4. Capacity for the first colony: 200 years. Gauge r
 // Tidal flats: the first low tide lasts `firstLow`, then high and low take turns, with a warning first;
 // `closing`: bots keep off the flats this long before they flood.
 const TIDE = { firstLow: 300, low: 210, high: 140, warn: 30, closing: 20 };
+// Winter Rivers (SHAPE_PRESETS frost; updateSeason in sim.js): the rivers first freeze `first` s in (a time in that span,
+// from the seed), stay frozen `winter` s and open `summer` s, each change of season a time in its span (from the seed and
+// the change's number), with a warning `warn` s before; `closing` s before the thaw routes keep off the ice and any robot
+// on its way across finds another. A ground robot still on the river at the thaw is thrown onto the nearest bank and
+// loses `hurt` of its full health (never its last point).
+const FROST = { first: [630, 690], winter: [195, 225], summer: [400, 440], warn: 60, closing: 20, hurt: 0.33 };
 // Volcano: the first eruption and the gap between them, the warning, how long it lasts, how many lava
 // bombs it throws, the damage each does (armor to buildings, never below 1; hit points to bots), how far
 // out they land (× the cone's radius) and how long they fly.

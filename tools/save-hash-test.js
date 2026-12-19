@@ -80,6 +80,9 @@ const SCENARIOS = [
   // (The Redoubt: colony 0 on the hill in the middle, three round the edges; the hill laid apart from the symmetry: `fort` in generateMap)
   { name: 'The Redoubt (the hill, 4 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.fort), seed: 9, players: 4, ${RIVALS}, murmur: 'off' });`, at: [2.41, 5.17], fork: 2.41, on: 2,
     has: 'const e = (p) => { const L = getE(S.players[p].lander); return S.elev[tIdx(L.x, L.y)]; }; return S.players.length === 4 && e(0) > e(1) ? "" : "not on the hill";' },
+  // (Winter Rivers: the first freeze brought on at 3 minutes, so the first save is made in winter and the fork plays on through the thaw: updateSeason)
+  { name: 'Winter Rivers (frozen, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.frost), seed: 13, players: 3, ${RIVALS}, murmur: 'off' }); S.sn.next = 180;`, at: [3.43, 6.71], fork: 3.43, on: 3.5,
+    has: 'return S.sn && S.sn.n >= 1 ? "" : "no freeze";' },
   { name: 'Co-op scenario: Supply line', start: `newGame({ scen: { id: 'supply' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.17, 4.43], fork: 2.17, on: 1.5,
     has: 'return S.scen && S.scen.id === "supply" && S.scen.up > 60 ? "" : "no scenario";' },
   { name: 'Co-op scenario: Relief column (its waves)', start: `newGame({ scen: { id: 'relief' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.77, 4.13], fork: 2.77, on: 1.5,

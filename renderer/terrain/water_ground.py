@@ -10,11 +10,13 @@
   flat A  Ripple sand: wet sand in long current ripples, water lying in the troughs, a few shallow tide pools.
   flat B  Mudflat: glossy grey-brown silt cut by branching drainage rills, worm casts, scattered shells.
   flat C  Weed and shells: softer ripples, patches of sea lettuce and wrack, shells and pebbles, small pools.
+  ice A   River ice (Winter Rivers): grey-blue ice, clear where thin and milky where thick, a net of cracks, long
+          pressure cracks, strings of bubbles, snow drifting on it and scratches (installed as `ice`, Batch 59).
 
 Fords are see-through (RGBA): the river shows through the water over the bar. Flats are opaque; the game's soft
 edge (as the fertile soil's) fades both into what is round them.
 The owner picked ford A and flat C (Dec 18 2026): installed as `ford` and `flat` (art/tiles, WebP; ART_GUIDE Batch 58).
-    python3 water_ground.py <outdir> [fordA fordB fordC flatA flatB flatC]
+    python3 water_ground.py <outdir> [fordA fordB fordC flatA flatB flatC iceA]
 """
 import sys, os
 sys.path.insert(0, os.environ.get('TEX', os.path.dirname(os.path.abspath(__file__))))  # (tex.py, beside it)
@@ -403,11 +405,78 @@ def flat_C():
     return img[..., :3], None
 
 
-FN = {'fordA': ford_A, 'fordB': ford_B, 'fordC': ford_C, 'flatA': flat_A, 'flatB': flat_B, 'flatC': flat_C}
+def ice_A():
+    """River ice (Winter Rivers): a sheet of grey-blue ice over dark water, clear black ice where it is thin and pale
+    where it is thick and snowed on; a net of cracks (pale on the near side, a dark seam on the far), a few long
+    pressure cracks across them, trapped air bubbles in strings, wind-blown snow lying in drifts and skate-like scratches.
+    Opaque; the game's soft edge fades it into the banks."""
+    rng = np.random.default_rng(71)
+    thick = fbm(N, 701, 2, 8, beta=2.0) + 0.2 * fbm(N, 702, 8, 40, beta=1.2)
+    deep = hexrgb('#3a5d74'); clear = hexrgb('#6e98b2'); milky = hexrgb('#b2cad9'); snow = hexrgb('#e8f0f5')
+    col = mix(deep, clear, smoothstep(-1.6, 0.2, thick))
+    col = mix(col, milky, smoothstep(-0.1, 1.4, thick) * 0.85)
+    # the depth: soft streaks of darker, clearer ice and paler veils, as if frozen in layers
+    veil = fbm(N, 703, 3, 24, beta=1.3, aniso=(1.0, 3.0), angle=0.5)
+    col = col * (1 + 0.08 * veil)[..., None]
+    # cracks: a Worley net (plates), its edges a pale fracture line with a thin dark seam beside it
+    pts = rng.uniform(0, N, (24, 2))
+    F1, F2, _ = cells(pts)
+    warp = 3.0 * SS * fbm(N, 704, 6, 40, beta=1.4)
+    e = F2 - F1 + warp
+    line = np.clip(1 - np.abs(e) / (1.5 * SS), 0, 1)
+    seam = np.clip(1 - np.abs(e - 2.0 * SS) / (1.1 * SS), 0, 1)
+    halo = blur_wrap(line, 4 * SS)
+    col = mix(col, milky * 1.05, np.clip(halo * 0.9, 0, 0.45))
+    col = over(col, hexrgb('#1c3242'), seam * 0.6)
+    col = over(col, hexrgb('#eaf4fa'), line * 0.9)
+    # long pressure cracks running across the plates
+    for _ in range(5):
+        x, y = rng.uniform(0, N, 2); ang = rng.uniform(0, np.pi * 2)
+        for k in range(90):
+            ang += rng.uniform(-0.22, 0.22)
+            x = (x + np.cos(ang) * 3.2 * SS) % N; y = (y + np.sin(ang) * 3.2 * SS) % N
+            if k % 2:
+                continue
+            dx, dy = tdist(x, y); d = np.hypot(dx, dy)
+            w = (1.4 + 0.6 * np.sin(k * 0.3)) * SS
+            col = over(col, hexrgb('#18303f'), np.clip((w * 1.3 - np.hypot(dx - SS, dy - SS)) / SS, 0, 1) * 0.35)
+            col = over(col, hexrgb('#f2f8fc'), np.clip((w * 0.6 - d) / SS + 0.5, 0, 1) * 0.85)
+    # bubbles: strings of small white dots frozen in, in the clearer ice
+    for _ in range(40):
+        x, y = rng.uniform(0, N, 2); ang = rng.uniform(0, np.pi * 2)
+        for k in range(rng.integers(4, 9)):
+            x = (x + np.cos(ang) * 6 * SS) % N; y = (y + np.sin(ang) * 6 * SS) % N; ang += rng.uniform(-0.4, 0.4)
+            dx, dy = tdist(x, y); r = rng.uniform(0.9, 2.2) * SS
+            d = np.hypot(dx, dy)
+            col = over(col, hexrgb('#f4fbff'), np.clip((r - d) / SS + 0.5, 0, 1) * 0.55 * (1 - smoothstep(0.2, 1.2, thick)))
+            col = over(col, hexrgb('#ffffff'), np.clip((r * 0.45 - np.hypot(dx + 0.4 * r, dy + 0.4 * r)) / SS + 0.5, 0, 1) * 0.6)
+    # snow: drifts lying on the ice, thicker where the ice is pale, ragged edged, ripples along the wind
+    drift = fbm(N, 705, 2, 7, beta=2.0) + 0.18 * fbm(N, 706, 14, 70, beta=1.0) + 0.25 * thick
+    ripple = 0.5 + 0.5 * np.sin((xs * 0.8 + ys * 0.35 + 6 * SS * fbm(N, 707, 3, 12, beta=1.5)) / (3.2 * SS))
+    sn = smoothstep(1.15, 1.45, drift) * (0.8 + 0.2 * ripple)
+    Hs = blur_wrap(sn, 1.2 * SS)
+    lit = relief(normals_from_height(Hs * 5.0), 225, 50)
+    col = mix(col, snow * (0.82 + 0.2 * lit)[..., None], sn * 0.92)
+    # scratches: thin pale arcs scored into the surface
+    for _ in range(14):
+        cx, cy = rng.uniform(0, N, 2); r0 = rng.uniform(40, 120) * SS; a0 = rng.uniform(0, np.pi * 2); span = rng.uniform(0.3, 0.8)
+        for a in np.linspace(a0, a0 + span, 30):
+            x, y = (cx + np.cos(a) * r0) % N, (cy + np.sin(a) * r0) % N
+            dx, dy = tdist(x, y)
+            col = over(col, hexrgb('#dbe9f2'), np.clip((0.7 * SS - np.hypot(dx, dy)) / SS + 0.5, 0, 1) * 0.35)
+    # a glassy sheen on the bare ice, lit from the top-left
+    Hi = 0.4 * thick + 0.6 * blur_wrap(line, 2 * SS)
+    sp = spec(normals_from_height(Hi * 4.0), 40, 225, 45)
+    col = col + (0.18 * sp * (1 - sn))[..., None]
+    col = col * (1 + 0.035 * fbm(N, 708, 60, 400, beta=0.3))[..., None]
+    return col, None
+
+
+FN = {'fordA': ford_A, 'fordB': ford_B, 'fordC': ford_C, 'flatA': flat_A, 'flatB': flat_B, 'flatC': flat_C, 'iceA': ice_A}
 if __name__ == '__main__':
     out = sys.argv[1]
     for k in (sys.argv[2:] or FN):
         col, a = FN[k]()
-        kind, opt = k[:4], k[4]
+        kind, opt = k[:-1], k[-1]
         finish(col, f'{out}/{kind}s/{opt}/{kind}.png', a)
         print('made', k)

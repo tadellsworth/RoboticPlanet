@@ -2138,6 +2138,28 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 59: Winter Rivers' river ice (installed; its frost, cracks and the change drawn in code)
+
+The ice on Winter Rivers' frozen rivers (the map the owner picked, Dec 18 2026). Made by the same script as the fords and
+flats, on the shared `tex.py` (`python3 renderer/terrain/water_ground.py <outdir> iceA`). Saved as WebP (quality 88). One
+file, about 70 KB.
+
+| Key | File | What it is |
+|---|---|---|
+| `ice` | `tiles/ice.webp`, 512×512 seamless | "River ice": grey-blue ice, clear and dark where thin, milky where thick, a net of pale cracks with a dark seam beside each, a few long pressure cracks across them, strings of frozen-in bubbles, wind-blown snow lying in drifts and faint scratches; a glassy sheen lit from the top-left. One image for every biome. |
+
+In the game:
+
+- **The ice** (`drawIce` in `js/render.js`): on a winter river tile (ground then), a pale ice ground, the image (one per 4 × 4
+  tiles) faded at its edges by the soft mask the flats use (`softOverlay`, so it never fades into the bank's soil), and
+  a thin dark line where it meets the bank. The seasons repaint the river (`setFrozen`: `S.dirtyTiles`). In summer the
+  river is plain water, its shores rounded like any other.
+- **In code** (`pevSeason` in `js/planetev.js`, each frame, graded with the ground): before the freeze a skim of ice and
+  frost creeping out from the banks in three fading bands; the freeze, a white rime fading off the new ice in 4 s;
+  before the thaw cracks spreading down the river (each tile's joining the one above's), and in its last 20 s dark water
+  welling up; the thaw, floes breaking up and melting away over 6 s. The minimap shows the ice pale blue.
+- Without the image the ice is a pale fill with two cracks a tile, drawn in code.
+
 ### Batch 58: fords, tidal flats and the lava fumaroles (installed; their edges, the high tide and the steam drawn in code)
 
 The owner's picks from the second round of map art (Dec 18 2026: "Lava A, fords A, tidal C"). The fords and flats are

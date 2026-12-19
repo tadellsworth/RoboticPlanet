@@ -345,6 +345,30 @@ function aiHillPits(p, me, counts) {
  */
 const AI_RING = { r: 7, every: 60, steps: [[8, 'mortar'], [11, 'bunker'], [15, 'mortar']], ffa: [19, 'bunker'] };
 
+/**
+ * Winter Rivers (FROST, S.sn): once each winter, at the freeze, a rival with an army of its attack threshold or more
+ * pushes (P.pushOn: it marches with its threshold, not twice it, see aiMarch) until 30 s before the thaw's closing, so
+ * it crosses the ice while it bears; in the last FROST.closing + 10 s of winter its rally points out on the ice move to
+ * the nearest bank, where its warbots hold instead of being thrown ashore (the closing replans their routes: iceClosing).
+ */
+function aiFrost(p, lvl) {
+  const F = S.sn, P = S.players[p];
+  if (!F.w || S.mode === 'colony') return;
+  const left = F.next - S.time;
+  if (P.frostN !== F.n && left > FROST.closing + 60) {
+    P.frostN = F.n;
+    if (aiArmyOf(p) >= lvl.threshold) P.pushOn = Math.max(P.pushOn || 0, S.time + left - FROST.closing - 30);
+  }
+  if (left > FROST.closing + 10) return;
+  for (const r of S.rallies) {
+    if (r.owner !== p) continue;
+    const t = tIdx(Math.floor(r.x), Math.floor(r.y));
+    if (!iceAt(t)) continue;
+    const to = nearestTile(t, (v) => walkable(v) && !S.tidal[v] && !S.bAt[v]);
+    if (to >= 0) { r.x = (to % S.W) + 0.5; r.y = ((to / S.W) | 0) + 0.5; }
+  }
+}
+
 function aiArmyOf(q) { let n = 0; if (q >= 0) for (const u of S.bots) if (!u.dead && u.owner === q && isArmy(u)) n++; return n; }
 
 /**
@@ -623,6 +647,7 @@ function aiThink(p) {
   aiRamps(p, lander); // (Break Ramp: its lost Ramps built again; Commander and up, a foe's push cut off)
   aiMegaHold(p, lander); // (a knocked-out megastructure: seize a foe's, take its own back)
   if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
+  if (S.sn) aiFrost(p, lvl); // (Winter Rivers: cross the ice while it bears, off it before the thaw, FROST)
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
