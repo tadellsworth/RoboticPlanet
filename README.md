@@ -5397,11 +5397,23 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Leech 0.81, Brute 0.82, Sapper 0.9, the Harrow 4.8 (eight walking frames, `L.frames`, and its own takes on the
     poses, `HARROW_POSES`: rearing and the slam, flinching, coming up; its body's motion on the frame, `harrowMotion`:
     breathing as it stands, its weight dipping as it walks, the bite's lunge (the `harrow-bite-f0` frame for half a second
-    after a blow, read from `u.cd`), the slam's crouch, rise and impact; it swings round slowly, `L.turn`, through the
-    frame's `rface`; the Scuttlers on its back drawn over it, `drawHarrowRiders`; its crater, the slam's broken ground
+    after a blow, read from `u.cd`), the slam's crouch, rise and impact; its walking frames fading into each other,
+    `L.blend`; its hindquarters following its shoulders round a turn, bent at the middle, `drawBent`; the Scuttlers on
+    its back drawn over it, `drawHarrowRiders`; its crater, the slam's broken ground
     (6 tiles, `HARROW_CRACKS`, the slam's reach) and its dead on the ground, `drawHarrowMarks`; its death,
     `HARROW_DEATH`, `drawHarrowDying` and `drawHarrowDeathFx`; its light pool 7.5 tiles, `L.light`; a pulsing violet ring
-    on the minimap), with a shadow turned with it. Four walking frames each, and the forms' actions
+    on the minimap), with a shadow turned with it. **How they move** (`murmurGait`, `MURMUR_MOVE`, looks only): the
+    game moves a creature tile centre to tile centre 30 times a second, its heading snapping at each corner; what's
+    drawn follows that eased (a critically damped follow, `smoothDamp`: the corners rounded, starts and stops eased,
+    every frame between the game's steps moving; the Harrow about a quarter of a tile behind, the rest a tenth), its
+    heading swinging round eased at each form's own rate (the Harrow at most 1.4 radians a second), along the way it's
+    going while it walks and to where the game has it face when it stands. The walking frames go by the distance
+    walked (`stride`, tiles a cycle), so the feet keep to the ground at any game speed, and settle on a stance when it
+    stops; with each step its weight rolls side to side, its shoulders swing and it dips (`sway`, `yaw`, `bob`: a
+    Scuttler's quick lope, a Brute's heavy plod, a Leech rippling), the Harrow leaning out of its turns. A tap picks
+    a creature where it's drawn (`murmurDrawnAt`, in `unitPickD`), its light pool lies under it there, and a Harrow
+    that dies settles from where it was drawn onto the spot the game laid it (`harrowFellFrom`). Nothing of it is
+    kept in the game or a save. Four walking frames each, and the forms' actions
     as loops timed by `u.poseT` (`MURMUR_POSES`, `murmurFrame`): the Leech feeding (`u.pose` `feed`: the star pulsing,
     the sac swelling), the Spitter spitting (`spit`: wind-up, the spit, recoil, recovering), the Sapper digging in
     (`dig`), under the ground (`under`: only the heave of soil shows) and coming up (`up`: the ground bursting, played

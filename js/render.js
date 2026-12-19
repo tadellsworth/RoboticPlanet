@@ -6783,13 +6783,25 @@ function harrowDyingItems(items, inView) {
   for (const c of M.husks) { const age = S.time - c.t; if (age >= 0 && age < HARROW_DEATH.thud + 0.12 && inView(c.x, c.y, 4)) items.push({ ent: 'harrowdie', x: c.x, y: c.y, h: c }); }
 }
 
+/** Where a Harrow's body was drawn as it died (murmurGait), against the game's spot (husk c): { dx, dy, da }, found once. */
+const _harrowFell = new WeakMap();
+function harrowFellFrom(c) {
+  let o = _harrowFell.get(c);
+  if (o) return o;
+  o = { dx: 0, dy: 0, da: 0 };
+  if (R.mbody && R.mbody.of === S) for (const b of R.mbody.m.values()) if (b.type === 'harrow' && Math.abs(b.ux - c.x) < 0.15 && Math.abs(b.uy - c.y) < 0.15) { o = { dx: b.x - c.x, dy: b.y - c.y, da: angDiff(b.h, c.a || 0) }; break; }
+  _harrowFell.set(c, o);
+  return o;
+}
+
 /** One of them, staggering and toppling (see HARROW_DEATH): its shadow, its frame, and its light stuttering and racing out over its plates. */
 function drawHarrowDying(ctx, c, ox, oy, z) {
   const D = HARROW_DEATH, age = S.time - c.t, L = MURMUR_LOOK.harrow, W = z * L.size, seed = Math.round(c.x * 13) + Math.round(c.y * 7) * 131;
   const p = harrowHuskAt(c, age), ga = ctx.globalAlpha, out = clamp((D.thud + 0.12 - age) / 0.12, 0, 1);
   // staggering: reeling, swaying side to side, slowing as it goes
   const st = clamp(1 - age / D.thud, 0, 1), sway = Math.sin(age * 8.5) * 0.06 * st, back = Math.sin(clamp(age / D.shatter, 0, 1) * Math.PI) * 0.14;
-  const rot = p.rot + sway, x = ox + (p.x - Math.cos(c.a || 0) * back) * z, y = oy + (p.y - Math.sin(c.a || 0) * back) * z;
+  const o = harrowFellFrom(c), q = 1 - clamp(age / D.thud, 0, 1), fo = q * q * (3 - 2 * q); // (from where its body was drawn when it fell, settling onto the game's spot as it goes down)
+  const rot = p.rot + sway + o.da * fo, x = ox + (p.x + o.dx * fo - Math.cos(c.a || 0) * back) * z, y = oy + (p.y + o.dy * fo - Math.sin(c.a || 0) * back) * z;
   const k = 1 - 0.04 * clamp((age - D.shatter) / (D.thud - D.shatter), 0, 1);
   ctx.save(); // (its shadow, as it stands; going as it comes down)
   ctx.translate(x + z * 0.03, y + z * 0.08); ctx.rotate(rot);
@@ -7150,9 +7162,27 @@ const MURMUR_LOOK = {
   sapper: { size: 0.9, sh: [0.3, 0.12], walk: 7 },
   brute: { size: 0.82, sh: [0.29, 0.17], walk: 6 },
   // The Harrow (renderer/b/murmur_behemoth.js, frame 18 world units): drawn 4.8 tiles across, its body about 3.6 by 2.4;
-  // eight walking frames (`frames`, half a step each); its light pool `light` tiles across (not size x 2.4: it would
-  // cover a base), its hp bar `bar` tiles wide; it turns `turn` radians a second (the rest snap round at 11).
-  harrow: { size: 4.8, sh: [1.68, 1.0], walk: 6, frames: 8, light: 7.5, bar: 2, turn: 1.8 },
+  // eight walking frames (`frames`, half a step each), each fading into the next (`blend`: at its size a flipbook
+  // shows); its light pool `light` tiles across (not size x 2.4: it would cover a base), its hp bar `bar` tiles wide.
+  harrow: { size: 4.8, sh: [1.68, 1.0], walk: 6, frames: 8, blend: 1, light: 7.5, bar: 2 },
+};
+/*
+ * How each of them moves on the map (looks only: murmurGait). The game moves a creature tile centre to tile centre,
+ * 30 times a second, its heading snapping at each corner; what's drawn follows that, eased: `smooth` (s) is how long
+ * its drawn place takes to catch up (the corners rounded, starts and stops eased in and out), `turn` (s) and `rate`
+ * (radians a second at most) how its heading swings round. `stride`: the tiles one whole walking cycle carries it, so
+ * its feet keep to the ground at any speed (the frames go by the distance walked, not the clock). With each step:
+ * `sway` (tiles) its weight rolling side to side, `yaw` (radians) its head and shoulders swinging, `bob` its body
+ * dipping as the feet come down (a fraction of its size). The Harrow bends: its hindquarters follow its shoulders
+ * round a turn (`rear` s behind, at most `bend` radians), and its weight leans out of the turn (`lean`).
+ */
+const MURMUR_MOVE = {
+  scuttler: { smooth: 0.08, turn: 0.05, rate: 14, stride: 0.45, sway: 0.016, yaw: 0.06, bob: 0.012 }, // (a quick trot, a lope)
+  spitter: { smooth: 0.1, turn: 0.07, rate: 10, stride: 0.42, sway: 0.02, yaw: 0.05, bob: 0.01 },
+  leech: { smooth: 0.1, turn: 0.09, rate: 9, stride: 0.7, sway: 0.03, yaw: 0.12, bob: 0.006 }, // (low and supple: it ripples along)
+  sapper: { smooth: 0.12, turn: 0.1, rate: 7, stride: 0.5, sway: 0.022, yaw: 0.05, bob: 0.014 }, // (a digger's shoulders rolling)
+  brute: { smooth: 0.16, turn: 0.14, rate: 5, stride: 0.55, sway: 0.035, yaw: 0.04, bob: 0.02 }, // (heavy: a plod, swaying)
+  harrow: { smooth: 0.6, turn: 0.2, rate: 1.4, stride: 0.5, sway: 0.03, yaw: 0.012, bob: 0.01, rear: 0.9, bend: 0.26, lean: 0.05, snap: 3 },
 };
 /**
  * The Harrow's own takes on the actions (its frames: harrow-<key>-f<n>): rearing then slamming, flinching, coming up out
@@ -7191,9 +7221,11 @@ function murmurFrame(u) {
     const key = `${u.type}-${P.key}-f${k}`;
     if (ART[key]) return { key, k, pose: P };
   }
-  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, moving = (u.moved || u.fought) && !P;
-  const k = moving ? Math.floor(R.time * L.walk + (u.id || 0)) % (L.frames || 4) : 0;
-  return { key: `${u.type}-f${k}`, k, pose: null };
+  // Walking: the frame its stride has come to (murmurGait: by the distance walked), still or settling its feet when it stops.
+  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4, B = murmurGait(u), g = (((B.ph % 1) + 1) % 1) * n;
+  const k = Math.floor(g) % n, out = { key: `${u.type}-f${k}`, k, pose: null };
+  if (L.blend && g - Math.floor(g) > 0.02) { out.next = `${u.type}-f${(k + 1) % n}`; out.mix = g - Math.floor(g); }
+  return out;
 }
 
 /** How full of charge it is (0..1: what its crystal's glow follows); a creature from before charge was kept: well fed. */
@@ -7220,8 +7252,10 @@ function murmurGlow(ctx, u, fr, x, y, w, face) {
   if (a < 0.02) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha *= Math.min(1, a);
+  const g2 = fr.next && ART[fr.next + '-glow'], ga = ctx.globalAlpha *= Math.min(1, a); // (walking frames fading into each other: their light too)
+  if (g2) ctx.globalAlpha = ga * (1 - fr.mix);
   drawArtRaw(ctx, g, x, y, w, face);
+  if (g2) { ctx.globalAlpha = ga * fr.mix; drawArtRaw(ctx, g2, x, y, w, face); }
   ctx.restore();
 }
 
@@ -7255,11 +7289,78 @@ function murmurInSight(u) {
   return v;
 }
 
-/** Where a creature faces: as it goes, or while it spits, at what it's spitting at (u.fx: { x, y } or [x, y]); the Harrow swinging round slowly (rface). */
-function murmurFace(u) {
+/** Where the game has a creature face: as it goes, or while it spits, at what it's spitting at (u.fx: { x, y } or [x, y]). (What's drawn turns to it: murmurGait.) */
+function murmurFaceWant(u) {
   const t = u.pose === 'spit' && u.fx, tx = t && (Array.isArray(t) ? t[0] : t.x), ty = t && (Array.isArray(t) ? t[1] : t.y);
-  if (u.type === 'harrow' && typeof u.rface === 'number') return u.rface;
   return t && tx === +tx && ty === +ty && (tx !== u.x || ty !== u.y) ? Math.atan2(ty - u.y, tx - u.x) : u.face || 0;
+}
+
+/** a - b, wrapped into -pi..pi. */
+function angDiff(a, b) { const d = a - b; return d - Math.PI * 2 * Math.round(d / (Math.PI * 2)); }
+/**
+ * One step of a critically damped follow (Unity's SmoothDamp): where `cur` goes this frame, chasing `to` over about
+ * `time` seconds, its speed kept in st[k]; never past `max` a second when that's given.
+ */
+function smoothDamp(cur, to, st, k, time, dt, max) {
+  const w = 2 / time, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  let ch = cur - to;
+  if (max) { const m = max * time; ch = clamp(ch, -m, m); }
+  const tgt = cur - ch, tmp = (st[k] + w * ch) * dt;
+  st[k] = (st[k] - w * tmp) * e;
+  let out = tgt + (ch + tmp) * e;
+  if ((to - cur > 0) === (out > to)) { out = to; st[k] = (out - to) / dt; } // (never past it)
+  return out;
+}
+
+/**
+ * Where a creature is drawn, and how its body moves (looks only: the game's own place and heading are never touched):
+ * { x, y (tiles), h (its heading), hv (how fast it's turning), bend (the Harrow's hindquarters behind its shoulders),
+ * ph (its walking cycle, by the distance walked), m (0..1: how much it's walking) }. It follows the game's place eased
+ * (MURMUR_MOVE), its heading turning toward the way it's going (standing, to where the game has it face), and jumps
+ * straight there when the game puts it somewhere new (out of a tunnel, coming up, or not drawn for a while). Kept a
+ * frame per creature, by id (R.mbody, for this game only).
+ */
+function murmurGait(u) {
+  let M = R.mbody;
+  if (!M || M.of !== S) M = R.mbody = { of: S, m: new Map(), sweep: 0 };
+  let b = M.m.get(u.id);
+  const now = R.time;
+  if (b && b.t === now) return b;
+  const C = MURMUR_MOVE[u.type] || MURMUR_MOVE.scuttler, want = murmurFaceWant(u);
+  if (now - M.sweep > 5) { M.sweep = now; for (const [id, o] of M.m) if (now - o.t > 5) M.m.delete(id); } // (the dead and gone)
+  const snap = C.snap || 1.5;
+  if (!b || now - b.t > 0.5 || sq(u.x - b.x) + sq(u.y - b.y) > snap * snap) {
+    b = { x: u.x, y: u.y, ux: u.x, uy: u.y, type: u.type, v: [0, 0, 0, 0], h: want, hr: want, bend: 0, hv: 0, ph: b ? b.ph : hash2(u.id || 0, 3, 7), m: 0, spd: 0, t: now };
+    M.m.set(u.id, b);
+    return b;
+  }
+  const rdt = Math.min(0.1, now - b.t), ui = typeof UI !== 'undefined' ? UI : null;
+  const dt = rdt * (ui && ui.inGame && !ui.paused ? ui.speed || 1 : 1); // (paused: it finishes the last bit of its step)
+  b.t = now;
+  if (dt <= 0) return b;
+  const x0 = b.x, y0 = b.y, bt = BOTS[u.type], v0 = (bt.speed || 1) * GAME_PACE;
+  b.ux = u.x; b.uy = u.y; b.type = u.type; // (the game's place this frame: harrowFellFrom)
+  if (u.pose === 'up') { b.x = u.x; b.y = u.y; b.v[0] = b.v[1] = 0; } // (coming up out of the ground where it is)
+  else { b.x = smoothDamp(b.x, u.x, b.v, 0, C.smooth, dt); b.y = smoothDamp(b.y, u.y, b.v, 1, C.smooth, dt); }
+  const d = Math.hypot(b.x - x0, b.y - y0), spd = d / dt;
+  b.spd += (spd - b.spd) * Math.min(1, dt / 0.12);
+  b.m = clamp(b.spd / v0, 0, 1);
+  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, n = L.frames || 4;
+  if (b.m > 0.2) b.ph += d / C.stride; // (walking: its stride by the ground it covers)
+  else if (u.fought) b.ph += dt * L.walk / n; // (fighting where it stands: its hands going)
+  else { const f = b.ph * 2, to = Math.ceil(f - 1e-6) / 2; b.ph = Math.min(to, b.ph + dt * 0.6 * L.walk / n); } // (stopped: settling its feet, a half step at most)
+  // Its heading: along the way it's going while it walks, else where the game has it face; swinging round eased.
+  const aim = b.m > 0.35 ? Math.atan2(b.y - y0, b.x - x0) : want, h0 = b.h;
+  b.h = h0 + (smoothDamp(0, angDiff(aim, h0), b.v, 2, C.turn, dt, C.rate));
+  b.hv = angDiff(b.h, h0) / dt;
+  if (C.rear) { b.hr += smoothDamp(0, angDiff(b.h, b.hr), b.v, 3, C.rear, dt); b.bend = clamp(angDiff(b.h, b.hr), -C.bend, C.bend); b.hr = b.h - b.bend; }
+  return b;
+}
+
+/** Where a creature is drawn now ({ x, y, face }), for picking it with a tap and lighting the ground round it; null if it isn't being drawn. */
+function murmurDrawnAt(u) {
+  const b = R.mbody && R.mbody.of === S ? R.mbody.m.get(u.id) : null;
+  return b && R.time - b.t < 0.5 ? { x: b.x, y: b.y, face: b.h } : null;
 }
 
 /** The Harrow's breath (0..1): a slow heave, the core's light swelling with it. */
@@ -7282,36 +7383,68 @@ function harrowMotion(u, fr) {
   }
   if (fr.bite) { const b = fr.bite; o.dx = 0.22 * Math.sin(b * Math.PI); o.k = 1 + 0.015 * Math.sin(b * Math.PI); return o; }
   if (fr.pose) return o;
-  if (u.moved || u.fought) { const ph = (R.time * MURMUR_LOOK.harrow.walk + id) * Math.PI / 2 + Math.PI / 2; o.k = 1 - 0.008 * (0.5 + 0.5 * Math.cos(ph)); o.dy = 0.025 * Math.sin(ph / 2); return o; } // (in step with its frames: murmurFrame)
-  o.k = 1 + 0.012 * harrowBreath(id); // (standing: breathing)
+  const B = murmurGait(u), C = MURMUR_MOVE.harrow, ph = B.ph * Math.PI * 2; // (in step with its frames: murmurFrame)
+  o.k = 1 - C.bob * B.m * (0.5 + 0.5 * Math.cos(2 * ph + Math.PI / 2)) + 0.012 * (1 - B.m) * harrowBreath(id); // (a dip as each pair of feet comes down; standing, breathing)
+  o.dy = C.sway * B.m * Math.sin(ph + Math.PI / 4) - clamp(B.hv, -1.5, 1.5) * C.lean; // (its weight rolling from side to side, and out of a turn)
+  o.rot = C.yaw * B.m * Math.sin(ph);
   return o;
 }
 
+/**
+ * The Harrow's body bent at the middle (drawn twice, `draw(face)` each time): its hindquarters turned `bend` radians
+ * behind its shoulders round (x, y), cut a little ahead of the middle, its front half over them, so a turn runs down
+ * its back instead of the whole hill of it swinging round like a lid. r: how far out the cuts go (px).
+ */
+function drawBent(ctx, x, y, face, bend, r, draw) {
+  if (Math.abs(bend) < 0.004) { draw(face); return; }
+  const cut = (a, x0, x1) => { // (a strip of its own frame, turned to a, from x0 to x1 along it)
+    const c = Math.cos(a), sn = Math.sin(a);
+    ctx.beginPath();
+    for (const [px, py] of [[x0, -r], [x1, -r], [x1, r], [x0, r]]) ctx.lineTo(x + px * c - py * sn, y + px * sn + py * c);
+    ctx.closePath(); ctx.clip();
+  };
+  ctx.save(); cut(face - bend, -r, r * 0.12); draw(face - bend); ctx.restore(); // (the hindquarters: up to just past the middle, under the front)
+  ctx.save(); cut(face, 0, r); draw(face); ctx.restore();
+}
+
 function drawCritter(ctx, u, x, y, s) {
-  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, face = murmurFace(u), under = u.pose === 'under';
+  const L = MURMUR_LOOK[u.type] || MURMUR_LOOK.scuttler, under = u.pose === 'under';
   if (under && !murmurInSight(u)) return; // (a Sapper under the ground shows only where the colony can see)
-  const fr = murmurFrame(u);
-  if (u.type === 'harrow' && !fr.pose && !u.moved && u.cd > HARROW.every - 0.5 && u.cd <= HARROW.every && ART['harrow-bite-f0']) { fr.bite = (HARROW.every - u.cd) / 0.5; fr.key = 'harrow-bite-f0'; } // (just struck: the bite)
-  const art = ART[fr.key], HM = u.type === 'harrow' ? harrowMotion(u, fr) : null, w = s * L.size * (HM ? HM.k : 1);
+  const B = murmurGait(u), C = MURMUR_MOVE[u.type] || MURMUR_MOVE.scuttler, fr = murmurFrame(u);
+  let face = B.h;
+  if (u.type === 'harrow' && !fr.pose && !u.moved && u.cd > HARROW.every - 0.5 && u.cd <= HARROW.every && ART['harrow-bite-f0']) { fr.bite = (HARROW.every - u.cd) / 0.5; fr.key = 'harrow-bite-f0'; fr.next = null; } // (just struck: the bite)
+  const art = ART[fr.key], HM = u.type === 'harrow' ? harrowMotion(u, fr) : null;
+  let k = HM ? HM.k : 1, rot = HM ? HM.rot : 0;
   if (HM) { const c = Math.cos(face), sn = Math.sin(face); x += (HM.dx * c - HM.dy * sn) * s; y += (HM.dx * sn + HM.dy * c) * s; }
+  else if (!fr.pose && B.m > 0.01) { // (walking: its weight rolling side to side with its steps, its shoulders swinging, a dip at each footfall)
+    const ph = B.ph * Math.PI * 2, sw = C.sway * B.m * Math.sin(ph) * s;
+    x -= Math.sin(face) * sw; y += Math.cos(face) * sw;
+    rot = C.yaw * B.m * Math.sin(ph + 0.6); k = 1 - C.bob * B.m * (0.5 + 0.5 * Math.cos(2 * ph));
+  }
+  const w = s * L.size * k, bend = HM ? B.bend : 0;
   // Dragging one of its dead (Active): the body behind it, and a scuff in the dirt where it's been dragged.
   if (u.drag && BOTS[u.drag]) {
     const k = L.sh[0] / 0.17, bx = x - Math.cos(face) * s * 0.3 * k, by = y - Math.sin(face) * s * 0.3 * k;
     ctx.save(); ctx.strokeStyle = 'rgba(30,18,24,0.35)'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(face) * s * 0.35, by - Math.sin(face) * s * 0.35); ctx.stroke(); ctx.restore();
-    drawMurmurBody(ctx, bx, by, s, u.drag, 1, face + (u.moved ? Math.sin(R.time * 9 + u.id) * 0.15 : 0));
+    drawMurmurBody(ctx, bx, by, s, u.drag, 1, face + B.m * Math.sin(B.ph * Math.PI * 2) * 0.15); // (jerked along with each step)
   }
   if (!under && !(u.pose === 'up' && fr.pose)) { // (its shadow; nothing of it stands on the ground while it's under or coming up)
     ctx.save();
-    ctx.translate(x + s * 0.03, y + s * 0.08); ctx.rotate(face);
+    ctx.translate(x + s * 0.03, y + s * 0.08); ctx.rotate(face - bend / 2);
     ctx.fillStyle = 'rgba(20,8,20,0.3)';
     ctx.beginPath(); ctx.ellipse(0, 0, s * L.sh[0], s * L.sh[1], 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   if (art) {
-    drawArt(ctx, art, x, y, w, face + (HM ? HM.rot : 0));
-    murmurGlow(ctx, u, fr, x, y, w, face + (HM ? HM.rot : 0));
-    if (u.riders > 0 && u.pose !== 'up') drawHarrowRiders(ctx, u, x, y, s * (HM ? HM.k : 1), face);
+    // (the Harrow walking: each frame fading into the next, fr.mix of the way there, so so big a body doesn't jump)
+    const art2 = fr.next && ART[fr.next], ga = ctx.globalAlpha;
+    drawBent(ctx, x, y, face + rot, bend, w * 0.5, (f) => {
+      drawArt(ctx, art, x, y, w, f);
+      if (art2) { ctx.globalAlpha = ga * fr.mix; drawArt(ctx, art2, x, y, w, f); ctx.globalAlpha = ga; }
+      murmurGlow(ctx, u, fr, x, y, w, f);
+      if (u.riders > 0 && u.pose !== 'up') drawHarrowRiders(ctx, u, x, y, s * k, f - rot);
+    });
   } else if (under) {
     // (no art yet: a mound of heaved earth)
     ctx.save(); ctx.translate(x, y); ctx.rotate(face);
@@ -9834,8 +9967,8 @@ function render(dtReal) {
         ctx.fillRect(cx + z * 0.32, cy - z * 0.38, z * 0.035, z * 0.16);
       }
     } else {
-      // Bots swing round to a new heading instead of snapping to it (long trucks turn slower).
-      const turn = (BOTS[e.type].sea ? 2.5 : BOTS[e.type].air ? 3 : BOTS[e.type].truck ? 5 : BOTS[e.type].behemoth ? MURMUR_LOOK.harrow.turn : 11) * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
+      // Bots swing round to a new heading instead of snapping to it (long trucks turn slower). (The Murmur: murmurGait, below.)
+      const turn = (BOTS[e.type].sea ? 2.5 : BOTS[e.type].air ? 3 : BOTS[e.type].truck ? 5 : 11) * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
       const want = e.face || 0, onRail = !!BOTS[e.type].rail;
       // (A train turns with its track instead: drawFreightTrain, railGlide.)
       e.rface = e.rface === undefined || onRail ? want : e.rface + clamp(wrapAngle(want - e.rface), -turn, turn);
@@ -9843,7 +9976,8 @@ function render(dtReal) {
       // the middle of its track, level crossings too.
       let jx = onRail ? 0 : (hash2(e.id, 1, 9) - 0.5) * 0.25, jy = onRail ? 0 : (hash2(e.id, 2, 9) - 0.5) * 0.25;
       const rt = onRail ? 0 : S.road[tIdx(Math.floor(e.x), Math.floor(e.y))];
-      if (rt && e.path) {
+      if (BOTS[e.type].wild) { const B = murmurGait(e); jx += B.x - e.x; jy += B.y - e.y; e.rface = B.h; } // (the Murmur: where its body is drawn, eased after the game's place)
+      else if (rt && e.path) {
         const lane = rt === 1 ? LANE_OFFSET : 0;
         jx = -Math.sin(e.rface) * lane; jy = Math.cos(e.rface) * lane;
       }

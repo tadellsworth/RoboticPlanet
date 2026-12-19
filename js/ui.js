@@ -7670,7 +7670,7 @@ function tapStack(rally, b, wx, wy) {
     if (u.dead || (u.under && !murmurInSight(u) && !(u.tnF && u.owner === ME))) continue; // (nor a Sapper underground out of the colony's sight; your Tunneler at the face is picked where it cuts)
     // Inside a building: only where it's drawn there (a ship at its dock, a plane at the head of the runway, an Airship at
     // its Mast…: parkedSpot), after the building itself (it comes first in the stack).
-    const at = !u.inside ? u : parkedPick(u) ? u : parkedSpot(u);
+    const at = !u.inside ? (BOTS[u.type].wild && typeof murmurDrawnAt === 'function' && murmurDrawnAt(u)) || u : parkedPick(u) ? u : parkedSpot(u); // (a Murmur creature: where its body is drawn, murmurGait)
     if (!at) continue;
     const d = unitPickD(u, at, wx, wy);
     if (d >= 0) bots.push([d, u]);
