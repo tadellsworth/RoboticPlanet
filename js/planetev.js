@@ -1,7 +1,7 @@
 /*
  * The planet events of Dec 12 2026, drawn (looks only: the rules are in sim.js): the Carrier drop (CARRIER_DROP), the
  * edge of the Ring eclipse's shadow (ECLIPSE; the dark itself is todNow's, js/daynight.js) and Flood season's water (FLOOD);
- * and Winter Rivers' seasons (FROST): the frost coming, the cracks before the thaw and the change itself.
+ * and The Hard Crossing's seasons (FROST): the frost coming, the cracks before the thaw and the change itself.
  * Code-drawn in the ART_GUIDE style (gunmetal hulls, one warm accent, glows that matter at night): no images.
  */
 
@@ -171,7 +171,7 @@ function pevFlood(ctx, ox, oy, z) {
 }
 
 /**
- * Winter Rivers: after a change of season the river and the tiles round it are repainted in the ground bakes (repaintTile)
+ * The Hard Crossing: after a change of season the river and the tiles round it are repainted in the ground bakes (repaintTile)
  * a few milliseconds a frame, nearest the middle of the view first (all at once held a frame up 30 to 230 ms), while the
  * rime or the floes (pevSeason) cover the change. A game first seen (new, loaded) is baked as it stands. From flushTiles.
  */
@@ -199,7 +199,7 @@ function seasonRepaint() {
 }
 
 /**
- * Winter Rivers (FROST; the ice itself is baked with the ground, drawIce in js/render.js). Before the freeze, frost
+ * The Hard Crossing (FROST; the ice itself is baked with the ground, drawIce in js/render.js). Before the freeze, frost
  * creeping out from the banks and a skim of ice over the river, thicker as it nears; the freeze, a white rime over the
  * new ice fading in 4 s. Before the thaw, cracks spreading over the ice, and in its last FROST.closing s dark water
  * welling up through them; the thaw, floes of ice breaking up and melting away over 6 s. Looks only: the device notes

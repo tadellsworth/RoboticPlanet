@@ -17015,10 +17015,10 @@ function usageByType(p) {
 
 /* ------------------------------------------------------------------ map events */
 
-/** A new game's map events: the tide (Tidal flats), the seasons (Winter Rivers), the volcano (Volcano), the fault (Fault line), the tremors (the Hollow). */
+/** A new game's map events: the tide (Tidal flats), the seasons (The Hard Crossing), the volcano (Volcano), the fault (Fault line), the tremors (the Hollow). */
 function mapEventsStart(m) {
   if (S.hollow) S.tremor = { next: TREMOR.first, n: 0, dust: 0, rock: [] };
-  if (S.tidal && frostMap(S.settings)) S.sn = { w: 0, next: seasonLen(0, 0), n: 0, warned: 0, cl: 0 }; // (Winter Rivers: its rivers are the `tidal` layer, open water till the first winter)
+  if (S.tidal && frostMap(S.settings)) S.sn = { w: 0, next: seasonLen(0, 0), n: 0, warned: 0, cl: 0 }; // (The Hard Crossing: its rivers are the `tidal` layer, open water till the first winter)
   else if (S.tidal) { S.tide = { high: false, next: TIDE.firstLow, warned: false }; setTide(false, true); }
   if (m.volcano) S.volcano = { ...m.volcano, next: ERUPTION.first, n: 0, warned: false, erupting: false, bombs: [] };
   if (S.fault) {
@@ -17111,11 +17111,11 @@ function rockfall(r) {
   }
 }
 
-/** Tidal flats about to flood, or Winter Rivers' ice about to break up: routes keep off them (see tileCost). */
+/** Tidal flats about to flood, or The Hard Crossing's ice about to break up: routes keep off them (see tileCost). */
 function flatsClosing() { return (!!S.tide && !S.tide.high && S.tide.next - S.time < TIDE.closing) || (!!S.sn && !!S.sn.w && S.sn.next - S.time < FROST.closing); }
 
 /*
- * Winter Rivers' seasons (FROST; S.sn: { w, next, n, warned, cl }). The rivers (the map's `tidal` layer) are open water
+ * The Hard Crossing's seasons (FROST; S.sn: { w, next, n, warned, cl }). The rivers (the map's `tidal` layer) are open water
  * in summer and ice in winter, ground any robot walks on. The first freeze comes FROST.first in, then winter and summer
  * take turns, each as long as seasonLen says (from the seed and the change's number: the same in every copy of a
  * game), with a warning FROST.warn s before each change. FROST.closing s before the thaw, routes keep off the ice
@@ -17144,7 +17144,7 @@ function updateSeason() {
   postMsg(ME, F.w ? 'The rivers are frozen: robots walk across the ice anywhere. Nothing can be built on it.' : 'The thaw: the rivers are open water again. Only the fords and bridges cross them.', undefined, undefined, 'info');
 }
 
-/** Is tile t river ice (Winter Rivers in winter)? */
+/** Is tile t river ice (The Hard Crossing in winter)? */
 function iceAt(t) { return !!(S.sn && S.sn.w && S.tidal && S.tidal[t] && S.terrain[t] === T_GROUND); }
 
 /** The thaw is near: every ground robot on the ice, or on its way over it, plans its way again (keeping off the ice: flatsClosing). */
@@ -29874,7 +29874,7 @@ function hashState() {
     if (D.fall) { num(D.fall.at); int(D.fall.r); int(D.fall.amt); for (const [a, b] of D.fall.tiles) { int(a); int(b); } }
   }
   if (S.fs) { const F = S.fs; int(-73); num(F.next); int(F.n); num(F.t0); num(F.t1); int(F.on); num(F.boost); int(F.tiles.length); for (const t of F.tiles) int(t); } // (Flood season: FLOOD)
-  if (S.sn) { const F = S.sn; int(-91); int(F.w); num(F.next); int(F.n); int(F.warned); int(F.cl); } // (Winter Rivers' seasons: FROST)
+  if (S.sn) { const F = S.sn; int(-91); int(F.w); num(F.next); int(F.n); int(F.warned); int(F.cl); } // (The Hard Crossing's seasons: FROST)
   if (S.ecl) { const E = S.ecl; int(-72); num(E.next); int(E.n); num(E.t0); num(E.t1); int(E.dark); for (const id of E.pack) int(id); } // (the Ring eclipse: ECLIPSE)
   if (S.cd) { const C = S.cd; int(-71); num(C.next); int(C.n); if (C.pod) { int(C.pod.x); int(C.pod.y); num(C.pod.at); int(C.pod.n); int(C.pod.down); } } // (the Carrier drop: CARRIER_DROP)
   if (S.horde) { const H = S.horde; int(H.n); num(H.at); int(H.cleared || 0); int(H.kills || 0); int(H.q.length); int(H.open.length); int(H.maw || 0); int(H.rr || 0); int(H.falls || 0); if (H.over) for (const t in H.over) int(H.over[t]); } // (Horde's waves)

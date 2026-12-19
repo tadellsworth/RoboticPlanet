@@ -10,7 +10,7 @@
   flat A  Ripple sand: wet sand in long current ripples, water lying in the troughs, a few shallow tide pools.
   flat B  Mudflat: glossy grey-brown silt cut by branching drainage rills, worm casts, scattered shells.
   flat C  Weed and shells: softer ripples, patches of sea lettuce and wrack, shells and pebbles, small pools.
-  ice A   River ice (Winter Rivers): grey-blue ice, clear where thin and milky where thick, a net of cracks, long
+  ice A   River ice (The Hard Crossing): grey-blue ice, clear where thin and milky where thick, a net of cracks, long
           pressure cracks, strings of bubbles, snow drifting on it and scratches (installed as `ice`, Batch 59).
 
 Fords are see-through (RGBA): the river shows through the water over the bar. Flats are opaque; the game's soft
@@ -406,7 +406,7 @@ def flat_C():
 
 
 def ice_A():
-    """River ice (Winter Rivers): a sheet of grey-blue ice over dark water, clear black ice where it is thin and pale
+    """River ice (The Hard Crossing): a sheet of grey-blue ice over dark water, clear black ice where it is thin and pale
     where it is thick and snowed on; a net of cracks (pale on the near side, a dark seam on the far), a few long
     pressure cracks across them, trapped air bubbles in strings, wind-blown snow lying in drifts and skate-like scratches.
     Opaque; the game's soft edge fades it into the banks."""

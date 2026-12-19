@@ -2138,9 +2138,9 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
-### Batch 59: Winter Rivers' river ice (installed; its frost, cracks and the change drawn in code)
+### Batch 59: The Hard Crossing's river ice (installed; its frost, cracks and the change drawn in code)
 
-The ice on Winter Rivers' frozen rivers (the map the owner picked, Dec 18 2026). Made by the same script as the fords and
+The ice on The Hard Crossing's frozen rivers (the map the owner picked, Dec 18 2026). Made by the same script as the fords and
 flats, on the shared `tex.py` (`python3 renderer/terrain/water_ground.py <outdir> iceA`). Saved as WebP (quality 88). One
 file, about 70 KB.
 

@@ -4428,7 +4428,7 @@ body.following #toasts { margin-top: 34px; }
 .frmenu .btn.on { border-color: var(--accent); color: var(--accent); }
 body.deck .agcards.row :is(.frcard, .fr-head) { display: none; }
 
-/* Winter Rivers' season beside the clock (updateSeasonChip): blue in winter, lit in the minute before a change. */
+/* The Hard Crossing's season beside the clock (updateSeasonChip): blue in winter, lit in the minute before a change. */
 .season-chip { color: #cfe3ef; }
 .season-chip .sn-mark { color: #8fc4e6; }
 .season-chip.winter { color: #eaf6ff; border-color: rgba(160, 210, 240, 0.55); }

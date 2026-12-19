@@ -177,7 +177,7 @@ const ART_MANIFEST = {
   // Batch 58: a River delta's fords (see-through: the river shows through), the Tidal flats (also drawn, faint, under the
   // water at high tide) and the lava banks' fumaroles with the light of their throats (drawn each frame, js/fx.js).
   ford: 'tiles/ford.webp', flat: 'tiles/flat.webp',
-  // Batch 59: Winter Rivers' river ice (frozen over in winter; its warnings, cracks and the change drawn in code, js/planetev.js).
+  // Batch 59: The Hard Crossing's river ice (frozen over in winter; its warnings, cracks and the change drawn in code, js/planetev.js).
   ice: 'tiles/ice.webp',
   vent: 'resources/vent.webp', 'vent-glow': 'resources/vent-glow.webp',
   // (Fiber's Stalks have no art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; and Oil

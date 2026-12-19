@@ -80,8 +80,8 @@ const SCENARIOS = [
   // (The Redoubt: colony 0 on the hill in the middle, three round the edges; the hill laid apart from the symmetry: `fort` in generateMap)
   { name: 'The Redoubt (the hill, 4 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.fort), seed: 9, players: 4, ${RIVALS}, murmur: 'off' });`, at: [2.41, 5.17], fork: 2.41, on: 2,
     has: 'const e = (p) => { const L = getE(S.players[p].lander); return S.elev[tIdx(L.x, L.y)]; }; return S.players.length === 4 && e(0) > e(1) ? "" : "not on the hill";' },
-  // (Winter Rivers: the first freeze brought on at 3 minutes, so the first save is made in winter and the fork plays on through the thaw: updateSeason)
-  { name: 'Winter Rivers (frozen, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.frost), seed: 13, players: 3, ${RIVALS}, murmur: 'off' }); S.sn.next = 180;`, at: [3.43, 6.71], fork: 3.43, on: 3.5,
+  // (The Hard Crossing: the first freeze brought on at 3 minutes, so the first save is made in winter and the fork plays on through the thaw: updateSeason)
+  { name: 'The Hard Crossing (frozen, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.frost), seed: 13, players: 3, ${RIVALS}, murmur: 'off' }); S.sn.next = 180;`, at: [3.43, 6.71], fork: 3.43, on: 3.5,
     has: 'return S.sn && S.sn.n >= 1 ? "" : "no freeze";' },
   // (High Relay: the peak's one Uplink with Capture, past its coming online: who holds it, and its feed, S.peakFeed)
   { name: 'High Relay (the peak\'s Uplink feeding, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.summit), seed: 9, players: 3, ${RIVALS}, murmur: 'off', victory: 'capture' });`, at: [8.23, 9.41], fork: 8.23, on: 1.5,

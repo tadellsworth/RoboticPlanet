@@ -766,7 +766,7 @@ const MISSIONS = [
       'Lighter ground is higher. Robots can\'t climb a cliff; where it is one level high, a <b>Ramp</b> cuts a slope.',
       'Drag a road over water (or a chasm) and it is a <b>bridge</b>; into rock, a <b>tunnel</b>. Both cost more.',
       'Route to (Z) plans the cheapest way, Ramps and bridges included, but only to ground your bots can reach.',
-      'Other planets: tides on Tidal flats, fords on River delta, rivers that freeze on Winter Rivers, arches over the Rift, lava on Volcano.',
+      'Other planets: tides on Tidal flats, fords on River delta, rivers that freeze on The Hard Crossing, arches over the Rift, lava on Volcano.',
     ],
     mode: 'colony', seed: 5303, size: 1, rough: 2, rich: 3, biome: 'alien', shape: 0, limit: [0, 0, 20],
     layout(m, W) {
