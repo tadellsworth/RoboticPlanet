@@ -1286,6 +1286,14 @@ const SHAPE_PRESETS = [
   // generateMap, the river tiles are its `tidal` layer, updateSeason in sim.js): in winter armies walk across anywhere.
   { name: 'Winter Rivers', group: 'water', blurb: 'Wide rivers split the planet, a bank for each colony, with a few fords. In winter the rivers freeze and armies cross anywhere; at the thaw only the fords and bridges are left.', w: 1.1, h: 1.1, frost: true, flat: true, ffa: true, players: 4, std4: true,
     tip: 'Winter Rivers: wide rivers split the planet, a bank for each colony. In summer the only ways across are the fords (robots wade them) and the bridges you build. From about 11 minutes in the rivers freeze for three to four minutes at a time, with a minute\'s warning: then any robot walks across the ice, so your defences must cover the whole river bank. Before the thaw (another minute\'s warning) get your army off the ice: whatever is still on it is thrown ashore, badly hurt. Nothing can be built on the rivers.' },
+  // High Relay (the owner's pick, Dec 18 2026: one tall peak holds the only Uplink, with narrow switchback roads up its
+  // sides): two to four colonies round the edges, each with a usual start, and a peak in the middle of the planet, its
+  // top PEAK.climbs levels above its foot, rock all round but for one switchback road facing each colony, a one-lane
+  // ramp at each end of each ledge (`summit` in generateMap, world.js). The top holds the one Uplink (placeUplinks), with
+  // any Victory: with Uplinks it is the whole game (hold it PEAK.hold s in all), with the others it feeds its holder
+  // (PEAK.feed). Uplinks is the Victory picked with it (victoryDefault). Free-for-all only; with four, the quarter turn.
+  { name: 'High Relay', group: 'heights', blurb: 'One tall peak in the middle of the planet holds the only Uplink. Narrow switchback roads climb its sides, one facing each colony, a lane wide: armies go up in single file, and whoever holds the top holds the planet. Rich fields lie on the slopes below.', w: 1.2, h: 1.2, summit: true, minLevels: 5, ffa: true, players: 4, minSize: 1, noTeams: true, victoryDefault: 'uplinks',
+    tip: 'High Relay: the planet\'s one Uplink stands on the peak in the middle. A switchback road faces your side: a ramp one lane wide, a ledge to walk along, a ramp at the far end, and so on up, so armies climb in single file. Push Outposts out to the foot of your road and up it (or a Drop Outpost by Shuttle): once your land covers the Uplink it is yours. Then gun the top: Mortar Pits and turrets there hit everything coming up the ledges. The rich Ore and Crystal on the slopes between the roads are worth fighting for too.' },
 ];
 /** Is map type k one the game offers (not a removed one: see `removed` above)? */
 function shapeLive(k) { const P = SHAPE_PRESETS[k]; return !!P && !P.removed; }
@@ -1553,6 +1561,15 @@ const FORT_SHARE = 18;
 // another edge site is already set on it: still attacked, but mostly by one at a time, and the rim fights too.
 const FORT_RIVAL = { crowd: 1.4 };
 /**
+ * High Relay (SHAPE_PRESETS summit: the peak in generateMap, world.js; its Uplink in placeUplinks, sim.js). The peak's top
+ * stands `climbs` levels above its foot, each a one-lane ramp at the end of a ledge `ledge` tiles deep; `top` is the top's
+ * radius as a share of the planet's diagonal (between `topMin` and `topMax` tiles), each ledge a tile shorter each side.
+ * With Uplinks the one Uplink is the game: hold it `hold` s in all, once it comes online (UPLINK.online). With another
+ * Victory it feeds whoever holds it, unjammed, once online: every `feed.every` s the goods in `feed.goods` land in its
+ * Command Base (the Carrier's sealed stock, sent down the line; `say`: the same in words). `rich`: the slope fields hold that much more.
+ */
+const PEAK = { climbs: 3, ledge: 2, top: 0.06, topMin: 5, topMax: 9, hold: 480, rich: 1.25, feed: { every: 60, goods: { alloy: 3, chip: 2 }, say: '3 Alloy and 2 Chips' } };
+/**
  * The Ring (SHAPE_PRESETS asteroids: ringMap in world.js, the space backdrop in js/ring.js). Two colonies, each on a home
  * asteroid, a rich rock in the middle, a chain of stepping stones between, and resource rocks beside them, in empty space:
  * the space between is `T_CHASM` that nothing can cross or build on (no Sky bridge: `voidTile`), so a crossing is a
@@ -1715,7 +1732,7 @@ const VICTORY = {
     note: 'Win by capturing every rival\'s Command Base: march your warbots in and take it, and all it built is yours.' },
   domination: { name: 'Domination', info: 'Domination: hold most of the land anyone holds (and a good part of the planet) for 3 minutes straight to win.',
     note: 'Win by holding most of the land for 3 minutes straight. Outposts and Keeps claim the most; you can win without taking a base.' },
-  uplinks: { name: 'Uplinks', info: 'Uplinks: neutral relay towers stand across the planet (3 to 5, by the map). One is yours while it stands in your land. Once they come online, 8 minutes in, hold at least half of them (and more than anyone else) for a total of 5 minutes to win.',
+  uplinks: { name: 'Uplinks', info: 'Uplinks: neutral relay towers stand across the planet (3 to 6, by the map). One is yours while it stands in your land. Once they come online, 8 minutes in, hold at least half of them (and more than anyone else) for a total of 5 minutes to win. On High Relay there is one, on the peak: hold it 8 minutes in all.',
     note: 'Win by holding most of the neutral Uplink towers (one is yours while it stands in your land) for 5 minutes in all, once they come online 8 minutes in.' },
 };
 const VICTORY_ORDER = ['capture', 'domination', 'uplinks'];

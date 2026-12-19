@@ -130,6 +130,18 @@ One line each; the section named holds the detail.
 - The somber theme for LORE.md (*Fauna and the living world*).
 - A tip jar for when the game goes public (*The owner's notes, Nov 21*): built Dec 11 2026; live Dec 12 2026 (Ko-fi, ko-fi.com/terrafallgame).
 
+## High Relay (built Dec 18 2026): open calls for the owner
+
+The owner's pick from the map brainstorm: one tall peak holds the only Uplink, with switchback roads up its sides.
+Built as `SHAPE_PRESETS` `summit` (README, High Relay). Left for the owner:
+- **With Capture or Domination** the peak's Uplink still stands and feeds its holder (`PEAK.feed`: 3 Alloy and 2 Chips a
+  full minute held, unjammed, from 8 minutes in), as the Carrier's stock sent down the line. Uplinks elsewhere exist only
+  with Uplinks Victory, so this benefit is new: keep it, change the goods, or leave the Uplink out with other Victories?
+- **The hold**: 8 minutes in all (`PEAK.hold`; the usual Uplinks clock is 5), so a rival has time to mass and take the
+  peak back; at 5 the first colony up won every two-colony bench game without it changing hands.
+- **The rival** masses for a march on the fort holding the peak (`AI_PEAK.mass`), which only High Relay does: the same
+  might help on the other Uplinks maps (not benched there).
+
 ## The Mandate Array (built Dec 17 2026; the rival's own use benched and left off, Dec 18, for Sovereign too)
 
 The owner's idea (Dec 16-17 2026): a giant array that, over a few minutes, overrides a rival colony's command channel and

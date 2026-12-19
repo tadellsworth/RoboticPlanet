@@ -7,7 +7,7 @@
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
 // Scenarios: Standard; Standard at Sovereign (its income banked: P.boonAcc); Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
-// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); a setup with buildings
+// flats: the tide moves the shore); The Graveyard (space); Long Haul 2v2 (teams, four colonies); The Redoubt; High Relay (the peak's Uplink feeding); a setup with buildings
 // put down by preBuild (as missions do: its land not yet worked out again); and the owner's own Long haul save from an
 // older version (tools/fixtures). Then the in-browser paths: Save → File (saveFileText), Load a save file
 // (loadSaveText), the save slots, the autosave and Continue, and the multiplayer snapshot all go through serializeGame
@@ -83,6 +83,9 @@ const SCENARIOS = [
   // (Winter Rivers: the first freeze brought on at 3 minutes, so the first save is made in winter and the fork plays on through the thaw: updateSeason)
   { name: 'Winter Rivers (frozen, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.frost), seed: 13, players: 3, ${RIVALS}, murmur: 'off' }); S.sn.next = 180;`, at: [3.43, 6.71], fork: 3.43, on: 3.5,
     has: 'return S.sn && S.sn.n >= 1 ? "" : "no freeze";' },
+  // (High Relay: the peak's one Uplink with Capture, past its coming online: who holds it, and its feed, S.peakFeed)
+  { name: 'High Relay (the peak\'s Uplink feeding, 3 colonies)', start: `newGame({ shape: SHAPE_PRESETS.findIndex((p) => p.summit), seed: 9, players: 3, ${RIVALS}, murmur: 'off', victory: 'capture' });`, at: [8.23, 9.41], fork: 8.23, on: 1.5,
+    has: 'return S.summit && S.uplinks && S.uplinks.length === 1 && S.upOnline ? "" : "no peak Uplink online";' },
   { name: 'Co-op scenario: Supply line', start: `newGame({ scen: { id: 'supply' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.17, 4.43], fork: 2.17, on: 1.5,
     has: 'return S.scen && S.scen.id === "supply" && S.scen.up > 60 ? "" : "no scenario";' },
   { name: 'Co-op scenario: Relief column (its waves)', start: `newGame({ scen: { id: 'relief' }, humans: [0, 1], difficulty: 'normal' });`, at: [2.77, 4.13], fork: 2.77, on: 1.5,

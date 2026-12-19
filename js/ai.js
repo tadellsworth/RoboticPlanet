@@ -344,6 +344,11 @@ function aiHillPits(p, me, counts) {
  * from then on within AI_RING.r tiles of it (a fourth step, a third colony's worth, with three or more colonies).
  */
 const AI_RING = { r: 7, every: 60, steps: [[8, 'mortar'], [11, 'bunker'], [15, 'mortar']], ffa: [19, 'bunker'] };
+/**
+ * High Relay: holding the peak's Uplink, this many Mortar Pits and Pulse Turrets on its top, after the Bunker by it (aiPeakGun);
+ * held back from a rival's fort holding it, the rival masses for a march on it of up to `mass` warbots (aiThink, step 5).
+ */
+const AI_PEAK = { mortars: 2, turrets: 1, mass: 34 };
 
 /**
  * Winter Rivers (FROST, S.sn): once each winter, at the freeze, a rival with an army of its attack threshold or more
@@ -926,7 +931,7 @@ function aiThink(p) {
     }
   }
   // Uplinks: guards, first call on warbots and a Bunker for the Uplinks it holds (see aiUplinks).
-  if (S.victory === 'uplinks') aiUplinks(p, lvl, counts);
+  if (S.victory === 'uplinks' || (S.summit && S.uplinks)) aiUplinks(p, lvl, counts); // (High Relay: its peak's Uplink, with any Victory)
   if (P.defWant && S.time < P.defWant.until && (counts[P.defWant.type] || 0) < P.defWant.n) plan = [[P.defWant.type, P.defWant.n]].concat(plan);
   // A Barracks behind the front when the army it gathers has outgrown the garrisons there (aiBarracks).
   if (smart) aiBarracks(p, lvl, me, counts);
@@ -1167,8 +1172,10 @@ function aiThink(p) {
   const flakFirst = enemyAir && S.mode !== 'colony' && !counts[airGun], capBefore = Math.max(siteCap, maxSites + 1);
   if (flakFirst) siteCap = Math.max(capBefore, sites + 1);
   // Uplinks: the Bunker for an Uplink it holds goes first, past the usual limit on sites, once they're nearly online.
-  const upFirst = !!(P.defWant && P.defWant.up && S.time < P.defWant.until && S.time >= UPLINK.online - 60 && (counts.bunker || 0) < P.defWant.n);
-  if (upFirst) { siteCap = Math.max(siteCap, capBefore, sites + 1); plan = [['bunker', P.defWant.n]].concat(plan); }
+  // (High Relay: the guns on the peak's top too, aiPeakGun, as soon as it is held.)
+  const upType = P.defWant && P.defWant.up ? P.defWant.type : 'bunker';
+  const upFirst = !!(P.defWant && P.defWant.up && S.time < P.defWant.until && (S.time >= UPLINK.online - 60 || P.defWant.gun) && (counts[upType] || 0) < P.defWant.n);
+  if (upFirst) { siteCap = Math.max(siteCap, capBefore, sites + 1); plan = [[upType, P.defWant.n]].concat(plan); }
   // A Mortar Pit against a rival's blob (P.defWant.blob, see aiBlob) doesn't wait for a free site either, and goes up as
   // soon as the Cement is there (its Alloy delivered to the site): waiting, it waited behind the Mines and Outposts. (So
   // does one behind The Redoubt's ramp heads, P.defWant.hill: aiHillPits.)
@@ -1922,6 +1929,13 @@ function aiThink(p) {
         const { sent, rally } = sendToRally(p, spot.i, spot.j, pushing ? Math.min(30, avail) : Math.min((crushing ? 22 : 14) + guns, crushing ? avail : avail - 2), true, false, true);
         if (sent) { rally.first = aiFirstGun(tgt.owner, spot.i, spot.j); P.march = rally.id; P.lastMarch = S.time; return; }
       } else if (spot && avail >= need - guns) P.shieldWant = S.time; // (held back by the guns there)
+      // High Relay: its one Uplink is the game, and a held peak is never cheap to take: held back from the fort holding it,
+      // the rival masses for it, as for any march (aiMarch: its army target rises, its Outposts give up their keepers), and
+      // goes once it has them. (It used to wait for the army to grow on its own, and the first colony up the peak sat out
+      // its clock in every two-colony bench game.)
+      if (spot && avail < need && S.summit && tgt && holdsUplink(tgt) && need <= AI_PEAK.mass && !(P.massFor && S.time <= P.massFor.until && P.massFor.need >= need + 2)) {
+        P.massFor = { need: need + 2, until: S.time + 240, march: true }; P.shieldWant = S.time;
+      }
     }
   }
   // Recall a march after it has had time to reach the flag and fight. (Storms use aiStorm; an Easy rival's finishing
@@ -7321,15 +7335,16 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         }
         s += Math.min(24, claim);
         if (S.victory === 'domination') s += newLandAt(p, i, j, BDEFS.outpost.terr) * 0.1; // Domination: the land it claims
-        if (S.victory === 'uplinks' && S.uplinks) { // Uplinks: one its land would cover, not ours yet, and the way to the nearest free one
+        if ((S.victory === 'uplinks' || S.summit) && S.uplinks) { // Uplinks: one its land would cover, not ours yet, and the way to the nearest free one
           let near = Infinity;
+          const w = S.victory === 'uplinks' ? 1 : 0.6; // (High Relay with another Victory: the peak's feed is worth less than the game)
           for (const u of S.uplinks) {
             if (u.owner === p) continue;
             const du = dist(i, j, u.x, u.y);
-            if (du <= BDEFS.outpost.terr - 1) s += 40 - du * 2;
+            if (du <= BDEFS.outpost.terr - 1) s += (40 - du * 2) * w;
             if (u.owner < 0) near = Math.min(near, du);
           }
-          if (near < Infinity) s += Math.max(0, 44 - near) * 0.9; // (stronger than the pull toward the enemy base)
+          if (near < Infinity) s += Math.max(0, 44 - near) * 0.9 * w; // (stronger than the pull toward the enemy base)
         }
         // Space: a derelict module its land would take in (its shore tile), not ours yet (the Hulk's haul most of all), and
         // the way to the nearest free one (a chain of Outposts, as toward an Uplink; one across the void counts a little less).
@@ -7397,8 +7412,9 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
         // cut the power, a couple of tiles from what they cut (aiMurCut).
         let dt = 7;
         for (const b of S.buildings) if (!b.dead && b.owner === p && b.type === 'turret') dt = Math.min(dt, dist(i, j, b.x, b.y));
-        const mc = aiMurCut(P);
-        s = mc ? -Math.abs(dist(i, j, mc.x, mc.y) - 2.5) * 3 + dt * 0.3 : -Math.abs(dHome - 3.5) * 2 - dist(i, j, ex, ey) * 0.15 + dt * 0.9;
+        const mc = aiMurCut(P), up = P.defWant && P.defWant.up && P.defWant.type === 'turret' && S.time < P.defWant.until ? P.defWant : null;
+        s = up ? -Math.abs(dist(i, j, up.x, up.y) - 2.5) * 3 + dt * 0.3 // (High Relay: on the peak's top, by its Uplink: aiPeakGun)
+          : mc ? -Math.abs(dist(i, j, mc.x, mc.y) - 2.5) * 3 + dt * 0.3 : -Math.abs(dHome - 3.5) * 2 - dist(i, j, ex, ey) * 0.15 + dt * 0.9;
       } else if (type === 'bunker' || type === 'disruptor' || type === 'mortar' || type === 'minigun') {
         // Out at the front: beside the fort nearest the enemy (a Mortar a little behind it, to reach
         // over it), and spread out from others of its kind.
@@ -7411,7 +7427,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
           if (b.type === type) dk = Math.min(dk, d);
         }
         if (at && at.up) { df = dist(i, j, at.x, at.y); dk = 8; } // (beside an Uplink: its guns reach all round it)
-        const want = at && at.up ? 1.5 : type === 'mortar' ? 4 : 2.5;
+        const want = at && at.up ? (at.gun ? 2.5 : 1.5) : type === 'mortar' ? 4 : 2.5; // (High Relay's peak guns, at.gun: a little out from the Uplink, on the top)
         s = -Math.abs(df - want - 0) * 1.5 - dist(i, j, ex, ey) * 0.25 + Math.min(dk, 8) * 0.5;
         // (Against a parked army, at.ax: 7 to 10 tiles from it, so that it is in reach and the builder isn't.)
         if (at && at.ax !== undefined) { const da = dist(i, j, at.ax, at.ay); if (da < 7) continue; s = -Math.abs(da - 8.5) * 2 - Math.abs(df - want) * 0.5 + Math.min(dk, 8) * 0.3; }
@@ -7822,7 +7838,26 @@ function aiUplinks(p, lvl, counts) {
   if (S.time > AI_DEFENCE_AT && !(P.defWant && S.time < P.defWant.until) && S.time - (P.upDefAt || -999) > 90) {
     const bare = S.uplinks.find((u) => u.owner === p && !S.buildings.some((b) => !b.dead && b.owner === p && ['bunker', 'minigun', 'turret', 'keep'].includes(b.type) && dist2(b.x, b.y, u.x, u.y) <= 16));
     if (bare) { P.defWant = { type: 'bunker', n: (counts.bunker || 0) + 1, until: S.time + 150, x: bare.x, y: bare.y, up: true }; P.upDefAt = S.time; }
+    // High Relay: the peak held, its top gunned as well: Mortar Pits (they reach down the ledges, where an army climbs in
+    // single file) and a Pulse Turret by the Uplink, at the usual prices, one at a time (aiPeakGun).
+    else if (S.summit) { const g = aiPeakGun(p, counts); if (g) { P.defWant = g; P.upDefAt = S.time; } }
   }
+}
+
+/**
+ * High Relay: what player p, holding the peak's Uplink, next puts on the peak's top (P.defWant, beside the Uplink: aiUplinks), or
+ * null: AI_PEAK.mortars Mortar Pits, then AI_PEAK.turrets Pulse Turrets, counted on the top (within S.summit.r + 1 of its
+ * middle). (Those that need War supplies only with it on: warOn.)
+ */
+function aiPeakGun(p, counts) {
+  const Pk = S.summit, u = S.uplinks && S.uplinks[0];
+  if (!Pk || !u || u.owner !== p) return null;
+  const on = (type) => S.buildings.filter((b) => !b.dead && b.owner === p && b.type === type && dist(b.x, b.y, Pk.x, Pk.y) <= Pk.r + 1).length;
+  for (const [type, most] of [['mortar', AI_PEAK.mortars], ['turret', AI_PEAK.turrets]]) {
+    if (on(type) >= most || (BDEFS[type].war && !warOn())) continue;
+    return { type, n: (counts[type] || 0) + 1, until: S.time + 150, x: u.x, y: u.y, up: true, gun: true };
+  }
+  return null;
 }
 
 /**

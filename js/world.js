@@ -276,6 +276,16 @@ function generateMap(seed, W, H, cfg) {
   };
   // (How far out from the hill's middle tile (i, j) is, past the hill and its terrace: under 0 is on them.)
   const offHill = (i, j) => (fort ? dist(i, j, ccx, ccy) - fortR * 1.08 - FORT_T : Infinity);
+  // High Relay (SHAPE_PRESETS summit): a peak in the middle of the planet, its top pkR tiles round (the one Uplink stands
+  // in the middle of it), PEAK.climbs levels above its foot. Out from the top toward each colony (pkA: straight at its
+  // landing site) a switchback road: ledges PEAK.ledge tiles deep, one under the other, each running pkP tiles either
+  // side of the road's middle line, a one-lane ramp at alternate ends; all else out to pkD is rock. Its foot, all round
+  // out to pkD + PK_SKIRT, is one level (the levels laid before step 6), the peak itself laid over the finished levels
+  // (summitShape, after step 6).
+  const summit = !!SH.summit, PK_SKIRT = 4;
+  const pkR = summit ? clamp(Math.round(dhypot(W, H) * PEAK.top), PEAK.topMin, PEAK.topMax) : 0, pkP = pkR - 1;
+  const pkM = pkR + (PEAK.climbs - 1) * PEAK.ledge, pkD = summit ? dhypot(pkM, pkP + 2) + 0.5 : 0;
+  const pkA = summit ? bases.map((b) => datan2(b.y - ccy, b.x - ccx)) : [];
   // Crossroads: a mesa in each corner of the planet, its top CR_TOP levels above the lowland between them, ringed by a
   // terrace a level down (about two tiles wide). The lowland between makes a cross, one arm along each middle line from
   // the edge of the planet to the plaza in the middle. Each mesa has three slopes down, three tiles wide: one off each
@@ -1148,7 +1158,7 @@ function generateMap(seed, W, H, cfg) {
   const shapeExtras = () => {
     if (h4) haul4Shape();
     else if (quad) {
-      if (SH.twin || SH.city || SH.walker || SH.dam || SH.std4) return; // (Twin Valleys: its spine is laid later, after the turns: see below; Passenger Town: the town is; the Walking Factory: its yard is; The Dam: damShape)
+      if (SH.twin || SH.city || SH.walker || SH.dam || SH.std4 || SH.summit) return; // (Twin Valleys: its spine is laid later, after the turns: see below; Passenger Town: the town is; the Walking Factory: its yard is; The Dam: damShape; High Relay: its peak is)
       if (SH.isles4) isles4Shape();
       else crossShape4();
     }
@@ -1440,6 +1450,19 @@ function generateMap(seed, W, H, cfg) {
     }
     for (let t = 0; t < N; t++) if (low[t] >= 0 && minE[t] < low[t]) setMin(t, low[t]);
     clearWay(bx, by, ccx, ccy, fortR + FORT_T);
+    symmetrize();
+  }
+  // High Relay: the planet kept at or below the peak's foot level, and the peak's ground and its skirt round it all at
+  // that level for now (summitShape lays the peak over it once the levels are done). Player 0's part, turned onto the rest.
+  if (summit) {
+    const foot = L - 1 - PEAK.climbs;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (!canon(i, j)) continue;
+      const t = id(i, j);
+      if (minE[t] > foot) minE[t] = foot;
+      if (dist(i, j, ccx, ccy) < pkD + PK_SKIRT) { terrain[t] = T_GROUND; res[t] = R_NONE; fert[t] = 0; elev[t] = foot; minE[t] = foot; }
+      else elev[t] = Math.min(elev[t], foot);
+    }
     symmetrize();
   }
   // Three Mesas (three players): each colony on a tall mesa (level 3) that fills most of its third, with terraces a
@@ -1859,6 +1882,123 @@ function generateMap(seed, W, H, cfg) {
   } else if (!SH.grandCanyon) {
     elev.fill(0);
   }
+  // High Relay (SHAPE_PRESETS summit): the peak, laid over the finished levels. Each tile out to pkD is the top (within
+  // pkR of the middle), rock, or, in a road's window (out from the top toward its colony, within pkP of its middle line),
+  // the ledge its distance out along the road puts it on: the top's own level out to pkR, a level lower every
+  // PEAK.ledge tiles, and past pkM the apron at its foot, the skirt's level. Each climb is one ramp tile, at the end of
+  // its ledge, alternating ends: up from the apron at one end, up off that ledge at the other, and so on, so a road is
+  // a switchback, a lane wide on its ramps and two on its ledges. Two or four colonies: player 0's road laid and turned
+  // onto the others, tile for tile; three: each laid by the same rule, and evened out after (the turn is rounded).
+  // Then the rich fields on the slopes: an Ore and a Crystal field on the skirt midway between each two roads.
+  // Returns the peak (x, y: the Uplink's tile; r, rm, rd: pkR, pkM, pkD; top: its level; roads: each road's ramp tiles, foot first).
+  const summitShape = () => {
+    const top = L - 1, K = PEAK.climbs, Rm = pkM, cr = makeRng((seed ^ 0x51a7c3) >>> 0);
+    const routes = np === 3 ? [0, 1, 2] : [0];
+    const fr = pkA.map((a) => ({ ux: dcos(a), uy: dsin(a) }));
+    const frame = (k, i, j) => { const dx = i - ccx, dy = j - ccy, f = fr[k]; return { s: dx * f.ux + dy * f.uy, p: dy * f.ux - dx * f.uy }; };
+    const band = (s) => (s < pkR ? 0 : s < Rm ? 1 + Math.floor((s - pkR) / PEAK.ledge) : K); // (0 the top, 1 .. K - 1 the ledges, K the apron)
+    // (-1: left as it is; -2: rock; else the band.)
+    const what = (i, j) => {
+      const r = dist(i, j, ccx, ccy);
+      if (r < pkR) return 0;
+      for (const k of routes) { const { s, p } = frame(k, i, j); if (s > 0 && Math.abs(p) <= pkP) return r < pkD ? band(s) : -1; }
+      return r < pkD ? -2 : -1;
+    };
+    const twins = (t) => (np === 3 ? [t] : orbit(t));
+    const x0 = Math.max(0, Math.floor(ccx - pkD - 1)), x1 = Math.min(W - 1, Math.ceil(ccx + pkD + 1));
+    const y0 = Math.max(0, Math.floor(ccy - pkD - 1)), y1 = Math.min(H - 1, Math.ceil(ccy + pkD + 1));
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      if (np !== 3 && !canon(i, j)) continue;
+      const b = what(i, j);
+      if (b === -1) continue;
+      const r = dist(i, j, ccx, ccy);
+      for (const u of twins(id(i, j))) {
+        ramp[u] = 0; res[u] = R_NONE; fert[u] = 0; minE[u] = -1;
+        if (b === -2) { terrain[u] = T_ROCK; elev[u] = top - clamp(Math.floor((r - pkR) / PEAK.ledge), 0, K - 1); }
+        else { terrain[u] = T_GROUND; elev[u] = top - b; }
+      }
+    }
+    // The ramps: for each climb, from band b up to b - 1, the tile of band b at the end of its row nearest the peak
+    // (side +1 or -1 of the middle line) with the next ledge up (or the top) beside it (`spots`: the candidates, best first).
+    const spots = (k, b) => {
+      const side = (K - b) % 2 ? -1 : 1, inner = b === K ? Rm : pkR + (b - 1) * PEAK.ledge, c = [];
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+        const t = id(i, j), { s, p } = frame(k, i, j);
+        if (!ground(t) || s <= 0 || Math.abs(p) > pkP || s < inner || s >= inner + 1 || elev[t] !== top - b) continue;
+        let up = false;
+        orth(t, (u) => { if (ground(u) && elev[u] === elev[t] + 1) up = true; });
+        if (up) c.push({ t, sc: side * p * 10 - s });
+      }
+      return c.sort((a, z) => z.sc - a.sc || a.t - z.t).map((x) => x.t);
+    };
+    const roads = [];
+    for (const k of routes) {
+      const road = [];
+      for (let b = K; b >= 1; b--) {
+        const best = spots(k, b)[0];
+        if (best === undefined) continue;
+        road.push(best);
+        for (const u of twins(best)) { ramp[u] = 1; res[u] = R_NONE; }
+      }
+      roads.push(road);
+    }
+    // (Three colonies: the turn is rounded, so the roads come out a step or two apart. Each longer one's last ramp, up
+    // onto the top, moves along its ledge toward where the ledge is come onto, until the road is as short as the shortest.)
+    if (np === 3) {
+      const climb = (from) => {
+        const d = new Map([[from, 0]]), q = [from];
+        for (let h = 0; h < q.length; h++) {
+          const t = q[h];
+          if (elev[t] === top) return d.get(t);
+          orth(t, (u) => {
+            if (d.has(u) || !ground(u) || dist(u % W, (u / W) | 0, ccx, ccy) >= pkD + 1) return;
+            const e = elev[u] - elev[t];
+            if (e === 0 || (Math.abs(e) === 1 && (ramp[t] || ramp[u]))) { d.set(u, d.get(t) + 1); q.push(u); }
+          });
+        }
+        return Infinity;
+      };
+      const len = roads.map((r) => (r.length === K ? climb(r[0]) : Infinity)), want = Math.min(...len);
+      roads.forEach((r, k) => {
+        if (r.length !== K || len[k] <= want) return;
+        let best = r[K - 1], bd = len[k] - want;
+        ramp[best] = 0;
+        for (const t of spots(k, 1)) {
+          ramp[t] = 1;
+          const d = Math.abs(climb(r[0]) - want);
+          ramp[t] = 0;
+          if (d < bd) { bd = d; best = t; }
+          if (!d) break;
+        }
+        ramp[best] = 1; r[K - 1] = best;
+      });
+    }
+    // (Two or four colonies: the other roads are player 0's turned.)
+    if (np !== 3) for (let n = 1; n < pkA.length; n++) roads.push(roads[0].map((t) => orbit(t)[n]));
+    // The slope fields: midway between road 0 and the next one round, an Ore field and a Crystal field side by side on
+    // the skirt (the next colony's way round the peak a Crystal field first, so every colony has one of each nearer it
+    // than the other), turned onto every other gap between roads (with three, each laid by the same rule).
+    const gap = pkA[0] + Math.PI / pkA.length, rr = pkD + 2, dA = 2.6 / rr, rich = new Uint8Array(N);
+    const lay = [];
+    for (const [type, da, rad] of [[R_ORE, -dA, 1.8], [R_CRYSTAL, dA, 1.7]]) {
+      const cx = ccx + dcos(gap + da) * rr, cy = ccy + dsin(gap + da) * rr;
+      for (let j = Math.floor(cy - rad); j <= Math.ceil(cy + rad); j++) for (let i = Math.floor(cx - rad); i <= Math.ceil(cx + rad); i++) {
+        if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || dist2(i, j, cx, cy) > rad * rad || cr() >= 0.88) continue;
+        lay.push([i, j, type]);
+      }
+    }
+    const turns = np === 3 ? [0, 1, 2] : [0];
+    for (const [i, j, type] of lay) for (const k of turns) {
+      const [x, y] = k ? rot(i, j, k).map(Math.round) : [i, j];
+      if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+      for (const u of np === 3 ? [id(x, y)] : orbit(id(x, y))) {
+        if (!ground(u) || ramp[u] || dist(u % W, (u / W) | 0, ccx, ccy) < pkD) continue;
+        res[u] = type; fert[u] = 0; rich[u] = 1;
+      }
+    }
+    return { x: Math.round(ccx), y: Math.round(ccy), r: pkR, rm: Rm, rd: Math.round(pkD * 100) / 100, top, roads, rich };
+  };
+  const peak = summit ? summitShape() : null;
   // The Spine (SHAPE_PRESETS spine): a range of solid rock across the middle of the planet, too steep to climb anywhere,
   // with three ways through. Laid over the finished levels on player 0's (bottom) half, each tile with its twin turned
   // half round. The half turn pairs a crossing on the west with one on the east, so the two flank crossings are one
@@ -2075,7 +2215,8 @@ function generateMap(seed, W, H, cfg) {
     const haulRich = SH.haulRich && (res[t] === R_ORE || res[t] === R_CRYSTAL) && !(j >= seaHomeY || j <= H - 1 - seaHomeY) ? SH.haulRich : 1;
     // (The Spine: the fields by the range and in its crossings hold half as much again.)
     const spineRich = spine && spine.rich[t] && (res[t] === R_ORE || res[t] === R_CRYSTAL) ? 1.5 : 1;
-    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich), 1, 255);
+    const peakRich = peak && peak.rich[t] ? PEAK.rich : 1; // (High Relay: the slope fields)
+    amt[t] = clamp(Math.round(RES[res[t]].amount * RPR.amount * rich * canyonRich * haulRich * spineRich * peakRich), 1, 255);
   }
   const grow = new Float32Array(N).fill(1);
   // Sky islands: no water anywhere. The islands are towering mesas (the middle one and the islets a
@@ -2340,6 +2481,7 @@ function generateMap(seed, W, H, cfg) {
     terrain, res, amt, grow, elev, ramp, fert, bases: hillB ? [hillB, ...bases].slice(0, cfg.players) : spare ? [bases[0], bases[2], bases[3]] : bases, spare, choke: choke ? chokeInfo.map((ts) => ts.slice()) : null,
     lava: any(lavaA), ford: any(fordA), tidal: any(tidalA), fault: null, volcano: volcanoAt,
     spine: spine ? { bore: spine.bore, neck: spine.neck, mouths: spine.mouths, flank: spine.flank } : null,
+    summit: peak ? { x: peak.x, y: peak.y, r: peak.r, rm: peak.rm, rd: peak.rd, top: peak.top, roads: peak.roads.map((r) => r.slice()) } : null,
   };
   if (SH.dam) damShape(out, seed, W, H, cfg); // (The Dam: the shelf, the reservoirs and their dams, laid over the flat land)
   return out;
@@ -4035,9 +4177,9 @@ function deepSea(t) {
  * Is this a four-quarter map: Crossroads for three or four players (one corner quarter each; three
  * leave the quarter beside you to the north free)?
  */
-function quadMap(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && ((st.players >= 3 && !!(sh.cross || sh.quad4)) || (st.players === 4 && !!(sh.city || sh.walker || sh.dam || sh.std4))); }
-/** Does map type `sh` turn four ways with `n` colonies (Crossroads and the four-quarter maps; Passenger Town, the Walking Factory and The Dam with four)? */
-function quadShape(sh, n) { return !!(sh && (sh.cross || sh.quad4 || ((sh.city || sh.walker || sh.dam || sh.std4) && n === 4))); }
+function quadMap(st) { const sh = SHAPE_PRESETS[(st && st.shape) || 0] || {}; return !!st && ((st.players >= 3 && !!(sh.cross || sh.quad4)) || (st.players === 4 && !!(sh.city || sh.walker || sh.dam || sh.std4 || sh.summit))); }
+/** Does map type `sh` turn four ways with `n` colonies (Crossroads and the four-quarter maps; Passenger Town, the Walking Factory, The Dam and High Relay with four)? */
+function quadShape(sh, n) { return !!(sh && (sh.cross || sh.quad4 || ((sh.city || sh.walker || sh.dam || sh.std4 || sh.summit) && n === 4))); }
 
 /**
  * Is this Long Haul 2v2: a tall map with two colonies side by side at each end (south-west, south-east, north-east,
@@ -4327,6 +4469,7 @@ function newGame(opts) {
   mapEventsStart(m);
   if (m.dam) S.dam = m.dam; // (The Dam: its dams, their lakes and floods: damShape)
   // The Spine: the old Accord bore, a road tunnel through the range, no one's till a colony's land takes it (spineShape).
+  if (m.summit) S.summit = m.summit; // (High Relay: the peak, its Uplink's tile and its roads)
   if (m.spine) { S.spine = m.spine; for (const t of m.spine.bore) { S.road[t] = 1; S.pave[t] = 1; S.wown[t] = -1; } S.roadVer++; }
   if (m.orbital) S.orb = orbInit(m.orbital, m.bases); // (Orbital platforms: its decks, drawbridges and control boxes: orbitalMap)
   if (m.grave) S.grave = { hulks: m.grave.hulks, core: m.grave.core, owner: -1, jam: 0, held: 0, paid: 0 }; // (The Graveyard: its hulks and the Arbiter: graveMap, graveTick)
@@ -4413,7 +4556,7 @@ function newGame(opts) {
   // The Hollow's side chambers: robot parts laid out in rows, crates for warbots to carry home (they never rot).
   if (m.hollow) for (const r of m.hollow.relics) if (!S.bAt[tIdx(r.x, r.y)]) addLoot(r.x, r.y, r.goods, true);
   if (!grandCanyon) placePosts(seed);
-  if (S.victory === 'uplinks') placeUplinks(seed);
+  if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if (opts.setup) opts.setup(S);
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
@@ -7795,6 +7938,13 @@ function checkSave(o) {
   if (o.spine != null) {
     const N = o.W * o.H, tiles = (a) => Array.isArray(a) && a.length <= N && a.every((t) => Number.isInteger(t) && t >= 0 && t < N);
     if (!obj(o.spine) || !tiles(o.spine.bore) || !tiles(o.spine.neck) || !tiles(o.spine.flank) || !Array.isArray(o.spine.mouths) || o.spine.mouths.length > 3 || !o.spine.mouths.every(tiles)) bad();
+  }
+  // High Relay's peak (S.summit: generateMap's `summit`): its Uplink's tile on the map, its sizes plain numbers, a road (its ramp tiles) for each colony.
+  if (o.summit != null) {
+    const P = o.summit, N = o.W * o.H;
+    if (!obj(P) || !['x', 'y', 'r', 'rm', 'rd', 'top'].every((k) => Number.isFinite(P[k])) || !Number.isInteger(P.x) || !Number.isInteger(P.y) || P.x < 0 || P.y < 0 || P.x >= o.W || P.y >= o.H) bad();
+    if (!Array.isArray(P.roads) || P.roads.length > 4 || !P.roads.every((r) => Array.isArray(r) && r.length <= 8 && r.every((t) => Number.isInteger(t) && t >= 0 && t < N))) bad();
+    if (o.peakFeed != null && !(obj(o.peakFeed) && Number.isInteger(o.peakFeed.by) && o.peakFeed.by >= -1 && o.peakFeed.by < 16 && Number.isFinite(o.peakFeed.t))) bad();
   }
   // The Dam (damShape): each dam's state, its tiles, lake, flood (with when the front reaches each tile) and river.
   if (o.dam != null) {

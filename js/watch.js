@@ -142,6 +142,7 @@ function watchPickCtx() {
     if (kind === 'shape' && !rnd) {
       const SH = SHAPE_PRESETS[w.shape];
       if (SH.teamDefault) { w.teams = 1; w.n = 4; } // (a map made for 2 vs 2: four colonies, Teams on, as in Custom Game)
+      if (SH.victoryDefault) w.victory = SH.victoryDefault; // (High Relay: Uplinks, as in Custom Game)
       if (murmurLevelOk(SH.murmur)) w.murmur = SH.murmur; // (a map type with its own Murmur: the Hollow)
       w.n = snapPlayers(w.shape, clamp(w.n, minPlayers(w.shape), maxPlayers(w.shape)));
     }
