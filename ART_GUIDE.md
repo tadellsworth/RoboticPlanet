@@ -2138,6 +2138,50 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 60: wildlife sprites (installed; perched owls, crows, ravens, swimming geese and the rest still drawn in code)
+
+The animals the review rated crude up close, in style A "Rendered 3D" (the owner's pick of three, Dec 19 2026): lit from the
+top-left like the robots, plants and the Murmur, with real feather and shell materials and a soft self-shadow. Modelled in
+`renderer/b/fauna.js` (three.js, the Murmur's `murmur_moleskit.js` for bodies and limbs; the wings and tails are grids bent
+into each pose and cut to their feathers by a painted alpha texture with a normal map, the layouts and poses in
+`b/fauna_shapes.js`), rendered at 512 px by `renderer/tools/render_fauna.sh`, finished into strips by
+`renderer/tools/install_fauna.py` (which also runs `renderer/fx/whaleblow.py`). WebP; the set is about 220 KB.
+
+| Key (`fauna-…`) | Frames × px | Scale | What it is |
+|---|---|---|---|
+| `songbird-fly`, `-shadow` | 6 × 64 | 2.4 | Sparrow-like: streaked brown back, buff breast, crown stripe, white wing bar. Up, down, spread, down, recover, bound (wings shut) |
+| `songbird-perch` | 3 × 48 | 1.6 | Side on from a little above, facing right, feet at (0.5, 0.64): still, pecking, looking round |
+| `snowbird-fly-polar`, `-shadow-polar`, `snowbird-perch-polar` | as the songbird | | Snow bunting: white below and on the wing panels, black primaries and back mottling, warm buff cap and cheeks |
+| `hawk-fly`, `-shadow` | 8 × 144 | 2.1 | Red-tailed hawk: dark back, paler coverts, barred flight feathers, rust tail with a dark band. Soar, flex, up, down, low, recover, bank L, bank R |
+| `vulture-fly`, `-shadow` | 8 × 176 | 2.7 | Turkey vulture: dark brown, six fingers, a held V, small bare red head, pale hooked bill. Soar, rock L, rock R, flex, then the slow flap (up, down, low, recover) |
+| `owl-fly-jungle`, `-shadow-jungle` | 6 × 96 | 2.33 | Woodland owl in flight: broad rounded barred wings, big round head, short tail. Glide, up, mid, down, low, recover |
+| `snowyowl-fly-polar`, `-shadow-polar` | 6 × 96 | 2.42 | The same in white with grey bars and spots |
+| `goose-fly-autumn`, `-shadow-autumn` | 6 × 96 | 2.2 | Canada goose: long black neck and head stretched ahead, white chinstrap, grey-brown wings with pale edges, black tail over a white band. Up, mid, spread, down, low, recover. The V uses it too |
+| `hinge-walk`, `-glow` | 8 × 128 | 1.35 | Four domed plates a side over a soft body, the warm seam along the spine, jointed legs. Walk 0-5 (tripod gait), still, plates open. Loaded in every biome (the Bloom and the Hollow both have it) |
+| `beetle-walk-volcanic`, `-glow-volcanic` | 8 × 64 | 1.4 | Ash beetle: six legs, glossy dark ribbed wing cases, the ember seam between them and a crack across the shield. Walk 0-5, still, cases parted |
+| `whale-blow` | 8 × 128×192 | | A 2D effect sheet: a bushy two-lobed column rising from the blowhole at (64, 180), leaning to the right and drifting off as mist |
+
+Sprite rules (for any kind added to the set):
+
+- **One strip per kind and pose**, square frames, facing right (east), no ground. Fliers, the hinge-back and the beetle are seen
+  straight down and turned in code to the heading; perched birds are side on and flipped by `faunaSide`. `scale` is the frame's
+  width in the kind's size `s` (`K.size × zoom`), matched to the size the code shapes drew; `anchor` the body's centre, or
+  the feet. A species of one biome has the biome on its keys (LAZY_BIOMES) and loads with it.
+- **Shadows**: fliers' `-shadow` strip (the silhouette in black, softened about 1 px) is drawn where the code drew its shadow
+  pass, at the same alpha. Walkers and perched birds keep the code's soft ellipse.
+- **Night**: no re-lit sets; `faunaGraded` applies `faunaCol`'s grade to a copy of the strip, keeping `max(K.lift, sheet
+  lift)` of its own colour, re-graded when the light moves a step (0.03). A `-glow` strip (the render's glow pass: the seam's
+  light) is added `'lighter'`, at 35% by day and full at night. Eyes and eyeshine stay in code.
+- **Frames** come from the phases the code already moves on (`faunaArtFrame`): the songbird's flap per 2π of its phase,
+  bounding two beats in five; the hawk's and vulture's cadence and flap share, and the same turn the code rolls their wings by
+  (bank or rock frames); the owl's beat at 0.6 of its phase, then a glide; the walk per 2π, the plates breathing open
+  standing still; the blow by its age.
+- **Fallback**: every `FAUNA_DRAW` entry keeps its code shapes for when the art isn't loaded, is missing, or is drawn under
+  3 px. The simulation never sees any of it.
+
+The two wings of a model are one grid mirrored; a double-sided material turns a back face's normal round, so the
+mirrored wing's triangles are wound to face the camera (it rendered dark, lit from below, in the first concepts).
+
 ### Batch 59: The Hard Crossing's river ice (installed; its frost, cracks and the change drawn in code)
 
 The ice on The Hard Crossing's frozen rivers (the map the owner picked, Dec 18 2026). Made by the same script as the fords and
@@ -3721,7 +3765,8 @@ the direction of travel during a sidestep.
 Red foxes have dark shins, sharp ears and a long white-tipped brush. Arctic foxes have a deeper coat,
 shorter muzzles and rounded ears. Geese carry a white cheek patch in both poses, with a long neck stretched
 forward in flight and a widening wake on the water. Turtle shells have a domed profile, a pale rim and
-separate scutes. Cinderlands ash beetles have six legs and a warm seam between dark wing cases. Ember moths
+separate scutes. Cinderlands ash beetles have six legs and a warm seam between dark wing cases. (The songbirds, snowbirds, hawks, vultures, owls and geese in
+flight, the hinge-back and the ash beetle are rendered sprites now: Batch 60; these shapes are their fallback.) Ember moths
 have charcoal forewings, rust-colored hindwings and bright bands that flicker as they flap.
 
 Blackwater herons fold an S-shaped neck while wading and extend it in a fishing strike. In flight,

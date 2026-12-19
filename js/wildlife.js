@@ -1171,6 +1171,9 @@ function faunaShadeFrame() {
   const F = FAUNA, st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
   const key = st ? st.mul.map((x) => x.toFixed(3)).join() + st.add.map((x) => x.toFixed(3)).join() : 'day';
   if (key !== F.shadeKey) { F.shadeKey = key; F.shade.clear(); }
+  // (the sprites' grade: the same light, in steps of 0.03, so a strip is re-graded a dozen times through a dusk, not every frame)
+  F.sprKey = st ? st.mul.concat(st.add.map((x) => x * 4)).map((x) => Math.round(x / 0.03)).join() : 'day';
+  FAUNA_ART.regrade = 0;
 }
 
 /** The wildlife on the ground (render.js, before the buildings and robots): moves everything, then draws what stands or sits. */
@@ -1506,11 +1509,136 @@ const SOARING_BIRDS = {
   },
 };
 
+/* ------------------------------------------------------------------ the rendered sprites (ART_GUIDE Batch 60) */
+
+/*
+ * The crude-looking kinds have rendered sprite strips (art/fauna: renderer/b/fauna.js, style A "Rendered 3D"): the songbird
+ * and snowbird (in flight and perched), the hawk and the vulture, the owls and the geese in flight (the V too), the hinge-back
+ * and the ash beetle, and the whale's blow. Each FAUNA_DRAW entry below draws its sprite once the art is in, and its code
+ * shapes until then (or without the art, or drawn very small). Frames follow the same phases the code shapes move on; night
+ * is the same grade faunaCol gives the code colours, applied to a copy of the strip that is kept until the light changes.
+ * FAUNA_SHEET: a kind's sheet (its art keys are fauna-<sheet>-<pose>[-shadow|-glow][-<biome>]); FAUNA_SHEET_LIFT: how much
+ * of its own colour a sheet keeps at night at least (the code shapes' parts keep more or less of theirs, each).
+ */
+const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', vulture: 'vulture', owl: 'owl', snowyowl: 'snowyowl', geese: 'goose', vgeese: 'goose', hinge: 'hinge', beetle: 'beetle' };
+const FAUNA_SHEET_LIFT = { hinge: 0.4, beetle: 0.3 };
+const FAUNA_ART = { keys: null, regrade: 0 };
+
+/** The loaded art for a sheet's pose (part: '', 'shadow' or 'glow'), or null: the manifest's key found once, with its biome. */
+function faunaArt(sheet, pose, part) {
+  if (typeof ART === 'undefined' || typeof ART_MANIFEST !== 'object') return null;
+  let K = FAUNA_ART.keys;
+  if (!K) {
+    K = FAUNA_ART.keys = {};
+    for (const key of Object.keys(ART_MANIFEST)) {
+      const m = /^fauna-([a-z]+)-([a-z]+)(?:-(shadow|glow))?(?:-[a-z]+)?$/.exec(key);
+      if (m) K[m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '')] = key;
+    }
+  }
+  const key = K[part ? sheet + '-' + pose + '-' + part : sheet + '-' + pose];
+  const A = key && ART[key];
+  return A && A.img && A.img.width ? A : null;
+}
+
+/** A's strip as the light on screen shows it (faunaCol's grade, `lift` of the way back to itself), kept until the light
+ *  changes; at most two strips are re-graded a frame (the rest keep their last grade a moment longer). */
+function faunaGraded(A, lift) {
+  const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
+  if (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2])) return A.img;
+  const key = FAUNA.sprKey + '|' + (lift || 0);
+  if (A.gradedKey === key) return A.graded;
+  if (A.graded && FAUNA_ART.regrade >= 2) return A.graded;
+  FAUNA_ART.regrade++;
+  const w = A.img.width, h = A.img.height, c = A.graded || document.createElement('canvas');
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, w, h); g.drawImage(A.img, 0, 0);
+  try {
+    const d = g.getImageData(0, 0, w, h), p = d.data, L = lift || 0;
+    const mk = [0, 1, 2].map((k) => st.mul[k] + (1 - st.mul[k]) * L), ak = [0, 1, 2].map((k) => st.add[k] * 255 * (1 - L));
+    for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; p[i] = p[i] * mk[0] + ak[0]; p[i + 1] = p[i + 1] * mk[1] + ak[1]; p[i + 2] = p[i + 2] * mk[2] + ak[2]; }
+    g.putImageData(d, 0, 0);
+  } catch (e) { return A.img; } // (a page opened from file: can't read its own pixels back: the strip as it is)
+  A.graded = c; A.gradedKey = key;
+  return c;
+}
+
+/** Frame k of strip A at (x, y): s the kind's size on screen, f the heading (top-down strips turn with it), flip -1 to
+ *  face left (side-on strips), img the strip to draw from (graded, its shadow or its glow). */
+function faunaSprite(ctx, A, img, k, x, y, s, f, flip) {
+  const px = A.img.height, w = (A.scale || 1) * s, an = A.anchor || [0.5, 0.5];
+  if (!f && flip > 0) { ctx.drawImage(img, k * px, 0, px, px, x - an[0] * w, y - an[1] * w, w, w); return; }
+  // (turned or flipped about (x, y), then put back exactly: cheaper than a save and restore for each of dozens of animals)
+  const c = f ? Math.cos(f) : 1, sn = f ? Math.sin(f) : 0, fl = flip < 0 ? -1 : 1;
+  ctx.transform(c * fl, sn * fl, -sn, c, x, y);
+  ctx.drawImage(img, k * px, 0, px, px, -an[0] * w, -an[1] * w, w, w);
+  ctx.transform(c * fl, -sn, sn * fl, c, 0, 0); ctx.translate(-x, -y);
+}
+
+/** Which frame of a's sheet for member m: the same phases the code shapes move on (the flap, the soaring cadence and
+ *  roll, the perched peck and look round, the walk and the breathing of the plates). */
+function faunaArtFrame(sheet, pose, m, a) {
+  const TAU = Math.PI * 2, cyc = (v) => ((v % 1) + 1) % 1;
+  if (pose === 'perch') return Math.sin(FAUNA.t * 3 + m.ph * 5) > 0.7 ? 1 : Math.sin(FAUNA.t * 0.7 + m.ph * 3) > 0.8 ? 2 : 0;
+  if (pose === 'walk') {
+    if (m.mv) return Math.floor(cyc(m.ph / TAU) * 6) % 6;
+    return Math.sin(FAUNA.t * (sheet === 'hinge' ? 1.6 : 0.9) + m.ph) > (sheet === 'hinge' ? 0.6 : 0.85) ? 7 : 6; // (the plates breathe open)
+  }
+  if (sheet === 'songbird' || sheet === 'snowbird') {
+    // up, down, spread, down, recover; and two beats in five the wings shut: the flap-and-bound of a small bird
+    const n = m.ph / TAU, beat = Math.floor(n);
+    return ((beat % 5) + 5) % 5 >= 3 ? 5 : Math.floor(cyc(n) * 5) % 5;
+  }
+  if (sheet === 'goose') return Math.floor(cyc(m.ph / TAU) * 6) % 6;
+  if (sheet === 'owl' || sheet === 'snowyowl') { const c = cyc(m.ph * 0.6 / TAU); return c < 0.8 ? 1 + Math.floor(c / 0.8 * 5) % 5 : 0; } // (the beat, then a glide)
+  // the hawk (soar, flex, up, down, low, recover, bank L, bank R) and the vulture (soar, rock L, rock R, flex, then its
+  // slow flap): the cadence's flap share, and the same turn the code rolls the wings by
+  const form = SOARING_BIRDS[a.kind] || SOARING_BIRDS.hawk, c = cyc(m.ph * form.cadence);
+  const vul = sheet === 'vulture', flap0 = vul ? 4 : 2;
+  if (c < form.flapShare) return flap0 + Math.min(3, Math.floor(c / form.flapShare * 4));
+  const turn = Math.sign(a.w || 0) * 0.055 + Math.sin(m.ph * form.rollRate) * form.roll;
+  if (turn > 0.07) return vul ? 2 : 7;      // (as the code's: the right wing longer on screen, the left one dipped)
+  if (turn < -0.07) return vul ? 1 : 6;
+  return Math.abs(turn) > 0.045 ? (vul ? 3 : 1) : 0;
+}
+
+/** Draw a's member m from its sheet if the art is in: part true (in the air), false (on the ground) or 'shadow'. pose:
+ *  'fly', 'perch' or 'walk'. f the heading for top-down sheets, flip for side-on ones. False: draw it in code. */
+function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip) {
+  if (s < 3) return false;
+  const sheet = FAUNA_SHEET[a.kind];
+  if (!sheet) return false;
+  const A = faunaArt(sheet, pose, '');
+  if (!A) return false;
+  const k = faunaArtFrame(sheet, pose, m, a);
+  if (part === 'shadow') {
+    const Sh = faunaArt(sheet, pose, 'shadow');
+    if (Sh) faunaSprite(ctx, Sh, Sh.img, k, x, y, s, f, flip);
+    return true;
+  }
+  const lift = Math.max(a.K.lift || 0, FAUNA_SHEET_LIFT[sheet] || 0);
+  faunaSprite(ctx, A, faunaGraded(A, lift), k, x, y, s, f, flip);
+  const G = pose === 'walk' && faunaArt(sheet, pose, 'glow');
+  if (G) {
+    // the seam's own light: there by day, brighter at night
+    const was = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+    ctx.globalAlpha = was * (0.35 + 0.65 * clamp(FAUNA.L, 0, 1)); ctx.globalCompositeOperation = 'lighter';
+    faunaSprite(ctx, G, G.img, k, x, y, s, f, flip);
+    ctx.globalAlpha = was; ctx.globalCompositeOperation = op;
+  }
+  return true;
+}
+
 const FAUNA_DRAW = {
   /** A small bird: perched (seen side on, a plump body, head, tail; breast lighter) or in flight (faunaWings). */
   bird(ctx, x, y, s, m, a, air) {
     const K = a.K, col = K.col;
-    if (air) { faunaWings(ctx, x, y, s * 1.8, m.f, m.ph, col, air, { wing: true }); return; }
+    if (air) { if (!faunaArtDraw(ctx, x, y, s, m, a, air, 'fly', m.f, 1)) faunaWings(ctx, x, y, s * 1.8, m.f, m.ph, col, air, { wing: true }); return; }
+    if (FAUNA_SHEET[a.kind] && faunaArt(FAUNA_SHEET[a.kind], 'perch', '') && s >= 3) {
+      if (K.ground) faunaShadow(ctx, x, y, s * 0.3, s * 0.1);
+      faunaArtDraw(ctx, x, y, s, m, a, false, 'perch', 0, faunaSide(m));
+      return;
+    }
     const d = faunaSide(m), peck = Math.sin(FAUNA.t * 3 + m.ph * 5) > 0.7 ? 1 : 0;
     if (K.ground) faunaShadow(ctx, x, y, s * 0.3, s * 0.1);
     ctx.save(); ctx.translate(x, y); ctx.scale(d, 1);
@@ -2226,6 +2354,7 @@ const FAUNA_DRAW = {
   /** The hinge-back opens segmented shell plates as its soft body flexes. */
   hinge(ctx, x, y, s, m, a) {
     faunaShadow(ctx, x, y, s * 0.42, s * 0.17);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     const [shell, seam, shade] = a.K.col;
     const gap = 0.021 + 0.024 * (0.5 + 0.5 * Math.sin(FAUNA.t * 1.6 + m.ph));
@@ -2532,6 +2661,7 @@ const FAUNA_DRAW = {
   /** A Canada-goose silhouette on the water and in flight. The same drawing serves migrating flocks. */
   goose(ctx, x, y, s, m, a, air) {
     const [body, pale, dark] = a.K.col;
+    if (air && faunaArtDraw(ctx, x, y, s, m, a, air, 'fly', m.f, 1)) return;
     if (air) {
       const shadow = air === 'shadow';
       const flap = Math.sin(m.ph), span = 0.37 + 0.47 * Math.abs(Math.cos(m.ph));
@@ -2693,6 +2823,7 @@ const FAUNA_DRAW = {
     const [shell, ember, dark] = a.K.col;
     const step = m.mv ? 0.085 : 0;
     faunaShadow(ctx, x, y, s * 0.47, s * 0.21);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = faunaCol('#51403b', 0.21); ctx.lineWidth = Math.max(0.055, 0.42 / s);
@@ -2792,6 +2923,7 @@ const FAUNA_DRAW = {
   owl(ctx, x, y, s, m, a, air) {
     const { col: [feather, pale, dark], lift } = a.K, snowy = a.kind === 'snowyowl';
     if (air) {
+      if (faunaArtDraw(ctx, x, y, s, m, a, air, 'fly', m.f, 1)) return;
       faunaWings(ctx, x, y, s * (snowy ? 1.86 : 1.77), m.f, m.ph * 0.6, a.K.col, air,
         { broad: true, lift, band: !snowy, tips: snowy });
       return;
@@ -2983,6 +3115,7 @@ const FAUNA_DRAW = {
 
   /** Soaring hawks, vultures and corvids use distinct planforms, strokes and tail shapes. */
   raptor(ctx, x, y, s, m, a, part) {
+    if (faunaArtDraw(ctx, x, y, s, m, a, part, 'fly', m.f, 1)) return; // (the hawk and the vulture; crows and ravens in code)
     const kind = a.kind === 'crow1' ? 'crow' : a.kind;
     const form = SOARING_BIRDS[kind] || SOARING_BIRDS.crow;
     const [back, pale, dark] = a.K.col, shadow = part === 'shadow';
@@ -3202,8 +3335,18 @@ function drawWhaleBlow(ctx, x, y, z, angle, age) {
   ctx.strokeStyle = '#70969f'; ctx.lineWidth = Math.max(0.6, z * 0.021);
   ctx.beginPath(); ctx.ellipse(0, 0, z * 0.67, z * 0.135, 0, Math.PI * 1.08, Math.PI * 1.85); ctx.stroke();
   ctx.restore();
-  const mist = wxCloud('225,240,236'), t = age - 0.45;
+  const t = age - 0.45;
   if (t <= 0 || t > 2.4) return;
+  const B = typeof ART !== 'undefined' && ART['fauna-whale-blow'];
+  if (B && B.img && B.img.width && z >= 8) {
+    // the rendered blow (ART_GUIDE Batch 60): 8 frames of 128 x 192, the blowhole at (64, 180); it rises up the screen
+    const n = B.frames || 8, fw = B.img.width / n, fh = B.img.height, k = Math.min(n - 1, Math.floor(t / 2.4 * n)), w = z * 1.3, h = w * fh / fw;
+    ctx.save(); ctx.globalAlpha *= 0.8;
+    ctx.drawImage(B.img, k * fw, 0, fw, fh, x - w * 0.5, y - h * (180 / 192), w, h);
+    ctx.restore();
+    return;
+  }
+  const mist = wxCloud('225,240,236');
   ctx.save();
   const alpha = ctx.globalAlpha;
   for (let k = 0; k < 7; k++) {
