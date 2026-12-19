@@ -2138,7 +2138,43 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
-### Batch 60: wildlife sprites (installed; perched owls, crows, ravens, swimming geese and the rest still drawn in code)
+### Batch 61: the rest of the wildlife (installed; the heron, the frog and the bat left in code)
+
+The animals the review rated OK (and then the ones it rated good), in Batch 60's style A "Rendered 3D" so every animal on the
+map matches: the same kit, light, sprite rules and hook. Modelled in `renderer/b/fauna_kin.js` (the four-legged walkers, the
+membrane fliers, the swimming goose, the perched owls, the fish and the dolphin) and in `b/fauna.js`'s bird rig (the crow,
+the raven and the gull: new planforms in `b/fauna_shapes.js`), rendered by `renderer/tools/render_fauna2.sh`, finished by
+`renderer/tools/install_fauna.py` (`ONLY="crab-walk …"` redoes just those). WebP; the batch is about 300 KB (the whole
+fauna set about 530 KB, most of it loaded only with its biome).
+
+| Key (`fauna-…`) | Frames × px | Scale | What it is |
+|---|---|---|---|
+| `alligator-walk-swamp` | 9 × 160 | 2.1 | Top-down: broad scuted back, raised eyes, a tail that bends with the stride. Walk 0-5; still, the tail swaying left, centre, right |
+| `lizard-walk`, `turtle-walk`, `crawler-walk-hollow`, `crab-walk-tropical` | 7 × 56-64 | 1.12-1.45 | Top-down walkers: walk 0-5, still 6. The crab's legs ripple in turn; the crawler's plates ripple down its length |
+| `fox-side`, `arcticfox-side-polar` | 14 × 80 | 1.55 | Side on: walk 0-5, run 6-11 (longer reach, the brush raised), standing 12, nose down 13. Dark stockings on the red fox |
+| `deer-side`, `bison-side-springs`, `gnu-side-savanna` | 14 × 96-128 | 1.35-1.4 | The hoofed rig, the fox's frames (13 grazing). White flag on the deer, the bison's hump and cape, the wildebeest's mane, stripes and horns |
+| `hare-side`, `snowhare-side-polar` | 7 × 64 | 1.5 | Side on: the bound 0-5 (gathered to stretched out and back over half a turn of the phase, ears laid back), crouched 6. The coat goes by the biome, as in code |
+| `switchtail-side-alien` | 7 × 96 | 1.35 | Side on: the two-legged Bloom walker, its two tails flexing apart in the stride, the vanes folded back while it walks. Walk 0-5, still 6 |
+| `goose-swim-autumn` | 1 × 64 | 1.1 | Side on, sitting on the water line; the code bobs it and keeps its wake and ring |
+| `owl-perch-jungle`, `snowyowl-perch-polar` | 3 × 40 | 0.9 | Face on: the head ahead, half round, well round (flipped for the other way). The eyeshine stays in code |
+| `crow-perch-volcanic` | 3 × 56 | 1.9 | Side on, the head level, cocked up, cocked down (the code's tilt) |
+| `crow-fly`, `raven-fly-polar` (`-shadow`) | 8 × 96 / 112 | 2.0 / 2.1 | The hawk's rig and frames in glossy black: blunt five-fingered wings, the raven's wedge tail |
+| `gull-fly` (`-shadow`), `gull-perch` | 7 × 112, 1 × 64 | 2.6, 2.1 | White, pale grey mantle, black tips with white spots, yellow bill. The beat 0-5, coming in to land 6 |
+| `bat-fly` (`-shadow`) | 18 × 72 | 1.75 | The dusk bat: membranes over the finger bones. The beat 0-5, then the same banked left (6-11) and right (12-17): one wing shorter |
+| `moth-fly-volcanic` | 4 × 24 | 1.5 | The ember moth: charcoal forewings with the ember band, rust hindwings. Spread, half, shut, half |
+| `sailwing-fly-alien`, `cavewing-fly-hollow` (`-shadow`) | 6 × 128 | 2.1 | The membrane soarers over one slow beat: warm-ribbed sails (the seam lit), the cavewing's ragged translucent ones |
+| `fish-leap`, `dolphin-leap` | 1 × 40, 3 × 96 | 1.2, 1.75 | Side on; the code turns them to the leap. The dolphin's flukes up, level, down |
+
+Same rules as Batch 60, plus:
+
+- **Side-on walkers** (`side` pose) are seen from the perched birds' camera (24° above), ground at the anchor's height; they
+  are flipped by `faunaSide` and keep the code's ellipse shadow. Their frames come from the phase the code's legs move on;
+  running, sniffing and grazing from the same tests the code uses (`m.sp > K.speed × 1.5`, `m.head`).
+- **Colours**: the room's reflections are turned down on these hides (they washed dark coats out to grey) and cool colours
+  are modelled a little bluer than the code's (the warm sun turns them).
+- The fish and the dolphin keep the code's own night fade (not `faunaGraded`): they never used `faunaCol`.
+
+### Batch 60: wildlife sprites (installed; the rest followed in Batch 61)
 
 The animals the review rated crude up close, in style A "Rendered 3D" (the owner's pick of three, Dec 19 2026): lit from the
 top-left like the robots, plants and the Murmur, with real feather and shell materials and a soft self-shadow. Modelled in
@@ -3766,7 +3802,8 @@ Red foxes have dark shins, sharp ears and a long white-tipped brush. Arctic foxe
 shorter muzzles and rounded ears. Geese carry a white cheek patch in both poses, with a long neck stretched
 forward in flight and a widening wake on the water. Turtle shells have a domed profile, a pale rim and
 separate scutes. Cinderlands ash beetles have six legs and a warm seam between dark wing cases. (The songbirds, snowbirds, hawks, vultures, owls and geese in
-flight, the hinge-back and the ash beetle are rendered sprites now: Batch 60; these shapes are their fallback.) Ember moths
+flight, the hinge-back and the ash beetle are rendered sprites now: Batch 60; nearly all the rest followed in Batch 61, all but
+the heron, the frog and the unused bat; these shapes are their fallback.) Ember moths
 have charcoal forewings, rust-colored hindwings and bright bands that flicker as they flap.
 
 Blackwater herons fold an S-shaped neck while wading and extend it in a fishing strike. In flight,
