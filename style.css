@@ -4438,3 +4438,32 @@ body.deck .agcards.row :is(.frcard, .fr-head) { display: none; }
 body.deck #season { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
 .season-chip[hidden] { display: none; }
 @media (max-width: 720px) { .season-chip .ck-l { display: none; } }
+
+/* Highlight a resource (js/reshl.js, Shift+X): the minimap's FIND tag (bottom left, over the camera spots' pips; lit in the picked kind's colour),
+   the picker under the minimap, and the hover tag over a field on the minimap. */
+.mm-res { position: absolute; left: 3px; bottom: 27px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
+  color: #e8ecf4; background: rgba(10, 12, 18, 0.8); border: 1px solid rgba(232, 236, 244, 0.4); border-radius: 3px; cursor: pointer; }
+.mm-res:hover { border-color: rgba(232, 236, 244, 0.8); }
+.mm-res.on { color: #0b0c10; background: var(--rhl, #e8ecf4); border-color: var(--rhl, #e8ecf4); }
+body.deck .mm-res { left: 9px; bottom: 30px; }
+body.photo .mm-res, body.photo .rhl-pick { display: none; }
+@media (pointer: coarse) { .mm-res { bottom: 33px; padding: 5px 7px; font-size: 11px; } }
+.rhl-pick { position: fixed; z-index: 30; width: 236px; padding: 8px 8px 7px; background: rgba(12, 14, 20, 0.95); border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); font-size: 12.5px; color: var(--text, #e8ecf4); }
+.rhl-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 6px; font: 700 12px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.04em; }
+.rhl-x { border: 0; background: transparent; color: var(--muted, #9aa3b2); font-size: 17px; line-height: 1; padding: 0 3px; cursor: pointer; }
+.rhl-x:hover { color: #fff; }
+.rhl-rows { display: flex; flex-direction: column; gap: 2px; }
+.rhl-rows button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 7px; border: 1px solid transparent; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rhl-rows button:hover { background: rgba(255, 255, 255, 0.1); }
+.rhl-rows button.on { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); }
+.rhl-rows b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rhl-rows small { color: var(--muted, #9aa3b2); font-size: 11px; }
+.rhl-sw { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.rhl-foot { margin: 7px 2px 0; color: var(--muted, #9aa3b2); font-size: 11px; line-height: 1.6; }
+.rhl-foot kbd { font-size: 10px; }
+.rhl-foot .btn { margin-right: 4px; }
+.rhl-none { margin: 4px 2px; color: var(--muted, #9aa3b2); }
+.rhl-tip { position: fixed; z-index: 31; max-width: 240px; padding: 4px 7px; background: rgba(8, 10, 16, 0.92); border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px; font: 600 11.5px/1.35 system-ui, sans-serif; pointer-events: none; }

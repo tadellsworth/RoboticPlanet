@@ -99,6 +99,7 @@ const controls = [
   ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
   ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
   ['motorpool', 4, ['Drive somewhere'], ['#sh-tcgo']],
+  ['frontier', 2, ['FIND', 'Ore', 'Shift+X', 'Esc'], ['#mm-res']],
   ['earthworks', 1, ['Order bots', 'Graders +1'], ["#sh-orders .order-row[data-k='grader'] [data-d='1']"]],
   ['earthworks', 2, ['Terraform (6)', 'Flatten (F)', 'Terraform'], ["#build-tabs [data-g='terra']", ".bcard[data-tf='flatten']", '#banner-ok']],
   ['earthworks', 3, ['Fill shallows (H)', 'Terraform'], [".bcard[data-tf='fill']", '#banner-ok']],

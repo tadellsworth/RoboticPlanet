@@ -2210,6 +2210,24 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   each good (a `Float32Array`, tiles × goods), and twice a second `fadeGoodsFlow` lets them fade with a time constant of
   a minute of game time (`GFLOW_FADE`) and works out each tile's total and main good. Only tiles in view are drawn, one
   stroke per good and width.
+- **Highlight a resource** (`js/reshl.js`; the owner's request, Dec 20 2026: find where a resource lies on a big map, for
+  planning; **Shift+X** from the map, `SHIFT_KEYS.x`, `rhlCycle`, or the **FIND** tag at the minimap's lower left, `#mm-res`,
+  over the camera spots' pips): the picker (`#rhl-pick`, under the minimap; `rhlPicker`) lists every kind of deposit the
+  map has (`RHL_KINDS`: Ore, Crystal, Stone, Fiber, Bloom veins, Oil seeps, Uranium, Fertile soil, Scrap) with what's left
+  (`rhlTotals`: `S.amt` summed; found seams, `seamFound(s, ME)`, add to Ore and Crystal; fertile soil counts open tiles;
+  scrap its Alloy). Picking one (`rhlSet`; picking it again, or **Esc** via `rhlEsc` in `escapeKey`, turns it off) groups
+  that kind's tiles into fields (`rhlGroup`: tiles within 2 of each other; whose land, `foes(owner, ME)`), regrouped at
+  most once a second while it shows (`rhlData`, `RHL_EVERY`; under 1 ms on an Immense map). The minimap (`rhlMini`, at
+  the end of `minimapOverlay`): a dark veil over everything, the kind's tiles bright and enlarged, each field ringed (red
+  on a rival's land); hovering a field shows what it holds (`#rhl-tip`), and a click near one centres on its middle. The
+  map (`rhlOver`, before the command view): each deposit in view outlined with a pulsing glow (dashed red on a rival's
+  land), each field tagged with what's left (zoomed out, or tilted by `natureTiltAt`, a ring instead of outlines), and
+  up to `RHL_ARROWS` (4) arrows at the screen's edge to the nearest fields off it, with their distance, kept clear of the
+  bars and the minimap (`RHL.mmRect`); a click on one (`rhlGrab`, from `mapGrab`) centres on the field. No fog of war, so
+  nothing hidden is shown. Display only: it reads `S` and writes nothing (`hashState` untouched; each player's own in
+  multiplayer and co-op). Mission: Frontier's second goal (`findres`, counted from `RHL.found`). Test:
+  `node tools/reshl-e2e.js OUTDIR` (an Immense map in the browser: the picker, the minimap, the outlines, the arrows and
+  their clicks, Shift+X and Esc, the state hash untouched, and the frame cost on and off).
 - **Terrain routes** (`js/routes.js`; **Shift+R** from the map, or the **ROUTES** tag on the minimap, `#mm-routes`;
   `SHIFT_KEYS.r`, which gives Shift+R back to turning an Orbital Lift while one is being placed): an overlay of the
   terrain with a card (`#rt-card`, bottom left; above the selection and group bars while they show, `rtDodge`) to switch the mover between **Ground**, **Aircraft** (**Spacecraft** on a
@@ -6750,7 +6768,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   R is Ore Mine on Gather and Refinery on Make; elsewhere **B R** lays roads, **B X** walls), **R** (or **P**) opens and closes Paths
   and inside it picks a tool (**R** roads, **G** bridges
   and tunnels, **V** ramps, **Shift+V** viaducts, **Shift+Y** ropeways (`PATHS_SHIFT_KEYS`: every plain letter is taken),
-  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
+  **E** pave, **O** one-way arrows, **L** junctions, **X** walls, **T** traffic map, **Shift+T** goods flow map, **Shift+L** rail network map), **Shift+R** Terrain routes, **Shift+X** Highlight a resource (`js/reshl.js`), **Q** army, **C** recall all warbots (selected: only those), **Shift+H** Hold (the selected warbots stay where they stand and fire at what comes in reach), **F** select the army on the front in view, twice quickly every warbot, then **1–4** front 1–4 (**Shift+1–4** adds it; `js/fronts.js`; on a robot's panel: **Follow** it with the camera; while following: stop), **,** pick idle warbots a group at a time, **Shift+F** a Bot Foundry's Order bots list from anywhere without moving the map (again: the next Foundry, `openFoundryOrders`), **Shift+U** the Trains panel (`toggleTrainsSheet`), **J** latest alert (again: the one before), **F1–F4** a camera spot (**Shift+F1–F4** keeps one),
   **H** base, **I** statistics (Economy: History), **U** robots, **Y** Economy, **[ ]** speed, **+/−** zoom, **M** minimap, **.** a co-op ping under the mouse (`coopPingHere`), **Enter** the banner's main
   button, panel buttons by the key shown on them (`SHEET_KEYS`; **Delete** twice demolishes, and on a robot's panel
   recycles it; the incoming-nuke card's **Evacuate**, **V**, works with no panel open too: `LOOSE_SHEET_KEYS`), **Space** pause, **Shift+Space** (or **Pause**) plan while paused, **Esc** back / clear selection (in Paths it takes back the last stroke; **Ctrl+Z** is Undo there, and on the map, for 10 s after placing a building, it takes the site back), **Alt+Enter**
@@ -7433,6 +7451,7 @@ js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours 
 js/charts.js              line and bar charts for the statistics screen
 js/economy.js             the Economy panel: each good, the whole supply chain, bottlenecks, History; its map overlay
 js/routes.js              Terrain routes (Shift+R): walkable ground, cliffs, ramps; click for the way on foot from your base (looks only)
+js/reshl.js               Highlight a resource (Shift+X, FIND on the minimap): one kind's deposits lit, fields tagged, edge arrows (looks only)
 js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
