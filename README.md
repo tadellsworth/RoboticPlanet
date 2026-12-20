@@ -2096,12 +2096,16 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   ordinary road touching a lane's side is a ramp (a junction: give way); where a
   road crosses a lane (four roads on a lane tile) an overpass is planned for its owner (`expressJoins`, from `layRoad`
   and the paths order; the sketches count them, `draftOverpasses`); lanes never cross each other, nor a lane only planned (`S.xdir`: the paths order and
-  `expressDrag` refuse the crossing tile). A lane runs under a Maglev pylon as a road does. The art is drawn in
-  code (`drawExpress` in `js/render.js`: median, barrier, amber and white lines, cat's-eyes, hazard aprons at ramps,
-  ends narrowing onto a road; `laneMate` finds the partner lane); at night `drawRoadGlow` lights the cat's-eyes and a
-  strip in the owner's colour along the median, and `streetLamps` puts the asphalt lamps on the median. Sign gantries (render-only, `expressGantries`/`drawGantry` in
+  `expressDrag` refuse the crossing tile). A lane runs under a Maglev pylon as a road does. The art is rendered
+  (ART_GUIDE Batch 67: `xl-<piece>-<q>`, picked by `xlPiece` in `js/render.js`: pair, lone lane, ramp, an end narrowing
+  onto a road, a stop where nothing lies beyond, bends in and out of a pair's corner, a tee where a lane runs into
+  another's side and a junction of four; `laneMate` finds the partner lane; `drawExpress`'s code drawing is the fallback:
+  median, barrier, amber and white lines, cat's-eyes, hazard aprons); at night the cat's-eyes, studs and a strip in the
+  owner's colour along the median shine from the night glow map (`roadGlowTile`; `drawRoadGlow` while the art is not
+  in), and `streetLamps` puts the asphalt lamps on the median. Sign gantries (render-only, `expressGantries`/`drawGantry` in
   js/render.js): one every `GANTRY_GAP` (14) tiles along a straight stretch of a pair, never over an overpass or a bend, a
-  steel lattice beam across both carriageways with a blank green board over each lane on its oncoming side, lit at night. Under
+  galvanised box truss across both carriageways with a blank green board over each lane on its oncoming side
+  (`gantry-<ew|ns>-<a|b>`, lifted, its shadow down-sun), its lamps lighting the boards at night. Under
   `EXPRESS.minLen` (8) tiles the tool says it's too short to pay. Rivals build none yet; raiders tear lanes up like roads.
   Allowed in the Hollow. **Arterial** in Roads and Traffic has two prepared strips, a stocked Roadworks and a survey
   Depot. Mark the pair, close both side gaps, let the Paver surface it, then use the Depot’s Cement supply order.
@@ -6863,6 +6867,18 @@ top-left), each with a `-strip` mask tinted the owner's colour by day and in the
 `rail-end-<q>-glow`; modelled in `renderer/b/railset.js` (`renderer/tools/render_rail.sh`, `install_rail.py`). The old
 single track images (`rail-straight` … `rail-level-crossing` and their re-lit copies) are gone; the code's track and
 guideway draw while the art is not in.
+The roads are a rendered tileset (ART_GUIDE Batch 67, the owner's pick A "Kerb & blacktop", about 310 KB): Road pale
+cast concrete in slabs with sawn joints and polished wheel tracks, Asphalt near-black with a white edge line and
+pale-yellow centre dashes (none on a one-way road), both with a raised concrete kerb; the Express lane the dark motorway
+with shoulders, lines, cat's-eyes and a pair's jersey barrier; one render per piece and turn (`road-|asphalt-<straight|
+curve|tee|cross|end|dot|diag>-<q>`, `-1w` one-way, `xl-<piece>-<q>`; `roadPiece`, `xlPiece`, drawn unrotated by
+`drawRoadArt`), a dead end's turning bulb, a road on a diagonal as true diagonal pieces (`roadBendAt`, as `railStair`).
+Each tile lays its `-verge` mask first, tinted for the biome (`ROAD_VERGE`: dust, ploughed snow, ash), and a road up a
+ramp is shaded toward its foot (`roadSloped`); wear, the one-way arrows, lights, congestion, paving marks and the overpass
+deck stay code. At night the kerb's top (`-strip`, Road's masks serve Asphalt) lights in the owner's colour, following
+bends, and the Express's cat's-eyes and studs (`-glow`) shine, both baked in the night glow map (`roadGlowTile`). The sign
+gantry is `gantry-<ew|ns>-<a|b>` (`drawGantryArt`). Modelled in `renderer/b/roadset.js` (`renderer/tools/render_roads.sh`,
+`install_roads.py`); the code drawing (`drawRoad`, `drawExpress`, `drawGantry`, `drawRoadGlow`) is the fallback.
 The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
 "geode cage" of seven spires over the level-3 Burrow (`maw-mound`, its crystal light `-glow` breathing with the pulse; the
 ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-swarmer`, `-brute`; both with the Murmur's

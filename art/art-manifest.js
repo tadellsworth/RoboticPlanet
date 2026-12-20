@@ -60,6 +60,8 @@
  *              (+ -glow), runway-<end|aim|mid>, loot-crate (+ -team), load-<good>, feed-belt-f<0-3>, feed-pipe,
  *              <bridge|skybridge|railbridge>-j-<arms>, armor-<loco|wagon|gun-base|gun-pulse>@T, armor-gun-flak
  *   Batch 66:  rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q> (+ -strip masks), rail-end-<q>-glow: the track
+ *   Batch 67:  road-<shape>-<q> (+ -strip, -verge masks), asphalt-<shape>-<q>[-1w], xl-<piece>-<q> (+ -verge, -strip, -glow),
+ *              gantry-<ew|ns>-<a|b> (+ -shadow, -lit): the roads, the Express lanes and their sign gantries
  *   Leftovers: scrap-<bits|hull|wreck>-<n> (+ -team masks), scrap-rubble-<n>, scrap-cut-<n>, bones-<k>-<n>, heal-order, and per
  *              biome heal-<b>, heal-flowers-<b>, stump-<1|2|3|log>-<stage>-<b> (the war's leftovers: ART_GUIDE Batch 62)
  *   Effects:   nuke-blast (a 6×4 sprite sheet, 24 frames)  nuke-scorch (the scorched crater)
@@ -496,6 +498,32 @@ const ART_MANIFEST = {
   // onto open ground (not turned); the rail tunnel's vent cap and portals (drawRailTunnel). 128 px; each with a -glow
   // layer (64 px) for the night glow map (roadTunnelGlow, railTunnelGlow).
   ...files('roads', ['tunnel-road-e', 'tunnel-road-ew', 'tunnel-road-es', 'tunnel-road-esw', 'tunnel-road-x', 'tunnel-road-portal-n', 'tunnel-road-portal-e', 'tunnel-road-portal-s', 'tunnel-road-portal-w'].flatMap((k) => [k, k + '-glow'])),
+  // The roads (ART_GUIDE Batch 67, the owner's pick A "Kerb & blacktop": renderer/b/roadset.js v=a, made by
+  // renderer/tools/render_roads.sh and install_roads.py), baked with the ground (roadArtKey; drawRoad, drawExpress), each
+  // turn its own render (drawn unrotated, so the light stays top-left). Road (concrete) and Asphalt: road|asphalt-<shape>-<q>
+  // (straight, curve, tee, cross, end with its turning bulb, dot, and diag for a staircase); one-way Asphalt's -1w pieces
+  // carry no centre line. Road's -strip (the kerb's top, lit at night in the owner's colour: roadGlowTile) and -verge (the
+  // packed dust either side, tinted per biome) masks serve Asphalt too: the same kerb. The Express lane xl-<piece>-<q> (pair:
+  // q the median's side; ramp, end, bend, stop for a lane with nothing beyond it, tee and junction where lanes meet) with
+  // its -verge, a pair's barrier crest as -strip and its cat's-eyes and studs as -glow (64 px, the night glow map). The sign
+  // gantry gantry-<ew|ns>-<a|b> with its -shadow mask and its boards' -lit wash (drawGantry).
+  ...(() => {
+    const q = (n) => [0, 1, 2, 3].slice(0, n), k = [];
+    for (const [s, n] of [['straight', 2], ['curve', 4], ['tee', 4], ['cross', 1], ['end', 4], ['dot', 1], ['diag', 4]]) for (const i of q(n)) {
+      k.push(`road-${s}-${i}`, `road-${s}-${i}-strip`, `road-${s}-${i}-verge`, `asphalt-${s}-${i}`);
+      if (s !== 'cross' && s !== 'dot') k.push(`asphalt-${s}-1w-${i}`);
+    }
+    // [piece, turns, with a -verge, a -strip (a pair's barrier), a -glow (cat's-eyes)]
+    for (const [p, n, v, st, g] of [['pair', 4, 1, 1, 1], ['lone', 2, 1, 0, 1], ['lone-cross', 2, 1, 0, 1], ['junction', 1, 0, 0, 0],
+      ['pair-ramp', 4, 1, 1, 1], ['lone-ramp', 4, 1, 0, 1], ['lone-end', 4, 1, 0, 1], ['pair-end', 4, 1, 1, 1], ['pair-endm', 4, 1, 1, 1],
+      ['bend', 4, 1, 0, 1], ['bend-out', 4, 1, 1, 1], ['bend-in', 4, 1, 1, 1], ['lone-stop', 4, 1, 0, 1], ['pair-stop', 4, 1, 1, 1],
+      ['pair-stopm', 4, 1, 1, 1], ['lone-tee', 4, 1, 0, 1], ['pair-tee', 4, 0, 1, 1]]) for (const i of q(n)) {
+      const b = `xl-${p}-${i}`;
+      k.push(b); if (v) k.push(b + '-verge'); if (st) k.push(b + '-strip'); if (g) k.push(b + '-glow');
+    }
+    for (const d of ['ew', 'ns']) for (const sd of ['a', 'b']) k.push(`gantry-${d}-${sd}`, `gantry-${d}-${sd}-shadow`, `gantry-${d}-${sd}-lit`);
+    return files('roads', k);
+  })(),
   ...files('rail', ['tunnel-rail-vent', 'tunnel-rail-portal-n', 'tunnel-rail-portal-e', 'tunnel-rail-portal-s', 'tunnel-rail-portal-w'].flatMap((k) => [k, k + '-glow'])),
   // The Airfield's runway (pick A "Asphalt airstrip"): a tile each along +x (end, aiming point, plain middle; the far half
   // turned round), the strip 0.84 of the tile wide, the edge lights' fittings every half tile where drawRunway lights them.

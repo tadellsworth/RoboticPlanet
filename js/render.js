@@ -297,12 +297,12 @@ function bakedArtPending() { return artBakedLeft; }
 
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
- * glow, plants, resources and their glow, the pieces of bridges, track and tunnels, the war's scars and leftovers): only these arriving call for the map to be
+ * glow, plants, resources and their glow, the pieces of roads, bridges, track and tunnels, the war's scars and leftovers): only these arriving call for the map to be
  * baked again.
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -712,7 +712,7 @@ function gpuReset() {
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
   zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
-    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies', 'lootArt', 'leftTint', 'railTint');
+    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies', 'lootArt', 'leftTint', 'railTint', 'roadTint');
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
@@ -1040,6 +1040,7 @@ function glowTiles(i0, j0, i1, j1) {
     if (S.res[t] && S.res[t] !== R_STALK && !S.road[t] && !(S.rail && S.rail[t])) resourceGlow(ctx, S.res[t], S.amt[t], S.grow[t], i, j); // (the Bloom's veins; Stalks' rings below)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
+    else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks and a Crystal Seedbed's pins and tips: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
@@ -2456,11 +2457,222 @@ function roadLines(ctx, x, y, nb, bend, offs, bw, d1) {
   for (let k = 0; k < 4; k++) if (nb[k]) for (const o of offs) roadBand(ctx, x, y, k, o, bw, 0, d1);
 }
 
+/*
+ * The roads' art (ART_GUIDE Batch 67, the owner's pick A "Kerb & blacktop": renderer/b/roadset.js), baked with the
+ * ground: one rendered piece per join, each turn its own render (drawn unrotated, so the light stays top-left). Road is
+ * pale cast concrete in slabs, Asphalt near-black with a white edge line and pale-yellow centre dashes (none on a one-way
+ * road: its -1w pieces), both with a raised kerb; the Express lane the dark motorway with shoulders, lines, cat's-eyes and
+ * a pair's concrete barrier. Each tile lays its verge first (the packed dust either side, a mask tinted for the biome:
+ * ROAD_VERGE), then the piece; a road up a ramp is shaded toward the foot of the slope. Kept as code over it: wear,
+ * the one-way arrow (drawRoadArrow); and apart from it: the paving marks, the traffic lights and congestion, the
+ * overpass deck. At night (roadGlowTile, the night glow map) the kerb's top lights in the owner's colour, following
+ * bends, ends and junctions, and the Express lanes' cat's-eyes and studs shine. While the art is not in, the code below
+ * (drawRoad's and drawExpress's own drawing, drawRoadGlow) draws the roads as before.
+ */
+const ROAD_SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
+/** The verge's tint and strength per biome: dust, ploughed snow, ash. */
+const ROAD_VERGE = {
+  desert: ['#2e2014', 0.34], polar: ['#f4f8fb', 0.6], volcanic: ['#0c0a0a', 0.5], jungle: ['#2a2412', 0.3], forest: ['#2a2214', 0.3],
+  autumn: ['#2e2014', 0.32], savanna: ['#3a2a16', 0.32], swamp: ['#1e1a10', 0.34], lunar: ['#2a2a2e', 0.36], alien: ['#1c1424', 0.34],
+  springs: ['#2a2214', 0.3], tropical: ['#3a2c18', 0.3], hollow: ['#141012', 0.4],
+};
+
+/** Which of road tile t's sides (N E S W) join on to a road it can drive to (as the code's drawRoad finds them). */
+function roadJoins(t) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  return ROAD_SIDES.map(([di, dj]) => inMap(i + di, j + dj) && roadLike(tIdx(i + di, j + dj)) && canStep(t, tIdx(i + di, j + dj)));
+}
+
+/** Is road tile u (Road or Asphalt) a bend: two joins, not straight across? */
+function roadBendAt(u) {
+  if (!roadLike(u) || (S.pave[u] || 1) === 3 || !S.road[u]) return false;
+  const m = roadJoins(u), n = m[0] + m[1] + m[2] + m[3];
+  return n === 2 && !(m[0] && m[2]) && !(m[1] && m[3]);
+}
+
+/**
+ * The piece road tile t needs: { key, nb } (its key without the art: road|asphalt-<shape>[-1w]-<q>, xl-<piece>-<q>), from
+ * its joins nb (N E S W). A bend beside a bend it joins (a road laid on a diagonal) takes the diagonal piece.
+ */
+function roadPiece(t) {
+  const tier = S.pave[t] || 1, nb = roadJoins(t);
+  if (tier === 3) return xlPiece(t, nb);
+  const n = nb[0] + nb[1] + nb[2] + nb[3], T = tier === 2 ? 'asphalt' : 'road', ow = tier === 2 && S.road[t] >= 2 ? '-1w' : '';
+  let p, q = 0;
+  if (n === 0) p = T + '-dot';
+  else if (n === 1) { p = T + '-end' + ow; q = (nb.indexOf(true) + 1) % 4; }
+  else if (n === 4) p = T + '-cross';
+  else if (n === 3) { p = T + '-tee' + ow; q = nb.indexOf(false); }
+  else if (nb[1] && nb[3]) p = T + '-straight' + ow;
+  else if (nb[0] && nb[2]) { p = T + '-straight' + ow; q = 1; }
+  else {
+    const k = [0, 1, 2, 3].find((a) => nb[a] && nb[(a + 1) % 4]), i = t % S.W, j = (t / S.W) | 0;
+    const stair = [k, (k + 1) % 4].some((a) => roadBendAt(tIdx(i + ROAD_SIDES[a][0], j + ROAD_SIDES[a][1])));
+    p = T + (stair ? '-diag' : '-curve') + ow; q = (k + 2) % 4;
+  }
+  return { key: p + '-' + q, nb };
+}
+
+/**
+ * An Express lane's piece (q: quarter turns from the piece laid along W-E): a pair (q the median's side) or a lone lane;
+ * a ramp where an ordinary road joins its side (none under an overpass), its end narrowing onto a road ahead, a stop
+ * where nothing lies beyond it, a bend (in or out of a pair's corner), and where lanes meet a tee (a lane joining from
+ * the side) or a junction (four lanes).
+ */
+function xlPiece(t, nb) {
+  const i = t % S.W, j = (t / S.W) | 0, r = S.road[t], ew = r === 2 || r === 4, mate = laneMate(t);
+  const nbT = ROAD_SIDES.map(([di, dj]) => (inMap(i + di, j + dj) ? tIdx(i + di, j + dj) : -1));
+  const lane = nbT.map((u) => u >= 0 && isExpress(u));
+  const axis = (k) => (ew ? k === 1 || k === 3 : k === 0 || k === 2);
+  const lanes = [0, 1, 2, 3].filter((k) => nb[k] && lane[k] && k !== mate);
+  const roads = [0, 1, 2, 3].filter((k) => nb[k] && !lane[k] && k !== mate && !(S.over[t] && !axis(k))); // (under an overpass nothing joins at the side)
+  const across = lanes.filter((k) => !axis(k)), P = (p, q) => ({ key: `xl-${p}-${q}`, nb });
+  if (lanes.length === 4) return P('junction', 0);
+  if (lanes.length === 3) return P(mate >= 0 ? 'pair-tee' : 'lone-tee', [0, 1, 2, 3].find((k) => !lanes.includes(k)));
+  if (across.length === 1 && lanes.length === 2) { // a bend
+    const k = lanes.includes((across[0] + 1) % 4) ? across[0] : (across[0] + 3) % 4, q = (k + 2) % 4;
+    const [d1, e1] = ROAD_SIDES[k], [d2, e2] = ROAD_SIDES[(k + 1) % 4], diag = inMap(i + d1 + d2, j + e1 + e2) && isExpress(tIdx(i + d1 + d2, j + e1 + e2));
+    const other = [0, 1, 2, 3].filter((a) => a !== k && a !== (k + 1) % 4).some((a) => nbT[a] >= 0 && isExpress(nbT[a]));
+    return P(diag ? 'bend-out' : other || mate >= 0 ? 'bend-in' : 'bend', q);
+  }
+  const end = roads.find((k) => axis(k));
+  if (end !== undefined) { const q = (end + 3) % 4; return P(mate < 0 ? 'lone-end' : mate === q ? 'pair-end' : 'pair-endm', q); }
+  const side = roads.filter((k) => !axis(k));
+  if (mate >= 0 && side.length) return P('pair-ramp', mate);
+  if (side.length === 2) return P('lone-cross', ew ? 0 : 1);
+  if (side.length === 1) return P('lone-ramp', (side[0] + 2) % 4);
+  const open = [0, 1, 2, 3].filter((k) => axis(k) && !nb[k]); // (nothing beyond: the lane stops; on its own, toward its traffic)
+  if (open.length) {
+    const k = open.length === 1 ? open[0] : [0, 0, 1, 2, 3, 0][r], q = (k + 3) % 4;
+    return P(mate < 0 ? 'lone-stop' : mate === q ? 'pair-stop' : 'pair-stopm', q);
+  }
+  return mate >= 0 ? P('pair', mate) : P('lone', ew ? 0 : 1);
+}
+
+/** Road tile t's piece with its art's key (`art`: a one-way piece falls back to the two-way one), or null while it is not in. */
+function roadArt(t) {
+  const pc = roadPiece(t);
+  if (!ART[pc.key]) { const k = pc.key.replace('-1w-', '-'); if (k === pc.key || !ART[k]) return null; pc.key = k; }
+  // (Asphalt's masks are Road's: the same kerb and verge)
+  pc.mask = pc.key.startsWith('asphalt-') ? pc.key.replace(/^asphalt-/, 'road-').replace('-1w-', '-') : pc.key;
+  return pc;
+}
+
+/**
+ * A mask (art `key`, white on alpha: a verge, a kerb strip) in colour col, from its copy for px device pixels (artMip),
+ * made once per mask, colour and size and kept (R.roadTint; canvas only, no pixels read); `blur` (a share of its width)
+ * softens it into a halo. Null without the mask.
+ */
+function roadTint(key, col, px, blur = 0) {
+  const a = ART[key];
+  if (!a) return null;
+  const src = artMip(a, px), T = R.roadTint || (R.roadTint = new Map()), ck = key + col + src.width + '/' + blur;
+  let c = T.get(ck);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  if (blur) g.filter = `blur(${(blur * src.width).toFixed(2)}px)`;
+  g.drawImage(src, 0, 0);
+  g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  if (T.size > 1500) T.clear();
+  T.set(ck, c);
+  return c;
+}
+
+/** A road tile drawn from the art (Road, Asphalt or an Express lane): false while that piece is not in (the code draws it). */
+function drawRoadArt(ctx, i, j, x, y, t) {
+  const pc = roadArt(t);
+  if (!pc) return false;
+  const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[R.biome] || ROAD_VERGE.desert;
+  const vg = roadTint(pc.mask + '-verge', vc[0], px);
+  if (vg) { ctx.save(); ctx.globalAlpha = vc[1]; ctx.drawImage(vg, x, y, TP, TP); ctx.restore(); }
+  const d = S.ramp[t] ? slopeDir(i, j) : null;
+  if (d) ctx.drawImage(roadSloped(pc.key, d, px), x, y, TP, TP); // (up a ramp: shaded toward the slope's foot)
+  else drawTileArt(ctx, ART[pc.key], x, y, 0);
+  const band = S.wear ? (S.wear[t] / 250) | 0 : 0;
+  if (band && S.pave[t] >= 2) drawWear(ctx, i, j, x, y, S.pave[t] === 3 ? 22 : 12.8, pc.nb, band);
+  drawRoadArrow(ctx, t, x, y);
+  return true;
+}
+
+/** Piece `key` darkened toward the foot of a slope climbing toward d ([di, dj]), at px pixels (kept in R.roadTint). */
+function roadSloped(key, d, px) {
+  const T = R.roadTint || (R.roadTint = new Map()), ck = key + '/slope' + d + '/' + px;
+  let c = T.get(ck);
+  if (c) return c;
+  const n = Math.max(8, Math.round(px)), g = (c = document.createElement('canvas')).getContext('2d');
+  c.width = c.height = n;
+  g.drawImage(artMip(ART[key], n), 0, 0, n, n);
+  const gr = g.createLinearGradient(n / 2 - d[0] * n / 2, n / 2 - d[1] * n / 2, n / 2 + d[0] * n / 2, n / 2 + d[1] * n / 2);
+  gr.addColorStop(0, 'rgba(20,12,6,0.32)'); gr.addColorStop(1, 'rgba(255,245,230,0.08)');
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, n, n);
+  T.set(ck, c);
+  return c;
+}
+
+/**
+ * A road tile's night glow, baked into the night glow map (glowTiles; laid on at dusk and night by drawBiomeGlow, so it
+ * costs nothing a frame) while the road art is in: the kerb's top (the piece's -strip mask; a pair's barrier crest) lit
+ * in the owner's colour with a soft halo, brighter on Asphalt and the Express, and the Express lanes' cat's-eyes and
+ * studs (-glow). None on a building's tile or where the Murmur put the lights out. Kept within the tile.
+ */
+function roadGlowTile(ctx, i, j, t) {
+  if (S.bAt[t] || murmurDarkAt(i, j)) return;
+  const pc = roadArt(t);
+  if (!pc) return;
+  const o = wayOwner(t), col = (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', x = i * TP, y = j * TP, px = TP * (ctx.hdScale || 1);
+  const asph = (S.pave[t] || 1) >= 2, st = pc.mask + '-strip', gl = ART[pc.key + '-glow'];
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  if (ART[st]) {
+    ctx.globalAlpha = asph ? 0.9 : 0.8; ctx.drawImage(roadTint(st, col, px * 4, 0.012), x, y, TP, TP); // (the halo: blurred at four times the map's size, then laid on it)
+    if (pc.key.startsWith('xl-')) { ctx.globalAlpha = 0.7; ctx.drawImage(roadTint(st, col, px * 4, 0.03), x, y, TP, TP); } // (a pair's barrier crest: one line, so a wider halo)
+    ctx.globalAlpha = asph ? 1 : 0.9; ctx.drawImage(roadTint(st, col, px * 2), x, y, TP, TP);
+  }
+  if (gl) { ctx.globalAlpha = 1; const g = artMip(gl, px); for (let k = 0; k < 3; k++) ctx.drawImage(g, x, y, TP, TP); } // (three times over: a stud is a speck at the map's 16 px a tile)
+  ctx.restore();
+}
+
+/** The sign gantry from its art (gantry-<ew|ns>-<a|b>, Batch 67), lifted, with its shadow down-sun and its boards lit at night: false while it is not in. */
+function drawGantryArt(ctx, e, ox, oy, z) {
+  const key = 'gantry-' + (e.ew ? 'ew' : 'ns') + '-' + (e.sides && e.sides[0] > 0 ? 'b' : 'a'), art = ART[key];
+  if (!art) return false;
+  const lift = z * 0.22, cx = ox + (e.ew ? e.i + 0.5 : e.i + 1.0) * z, cy = oy + (e.ew ? e.j + 1.0 : e.j + 0.5) * z;
+  const w = (e.ew ? 1.15 : 2.3) * z, h = (e.ew ? 2.3 : 1.15) * z, ds = R.drawScale || 1;
+  const sh = TOD.active && TOD.state && TOD.state.shadow ? TOD.state.shadow : { dx: 0.05, dy: 0.07, alpha: 0.42 };
+  const sdx = (0.35 + sh.dx * 3) * lift, sdy = lift * 1.05 + sh.dy * lift, sa = Math.min(0.42, sh.alpha || 0.4) * 0.8;
+  ctx.save();
+  if (ART[key + '-shadow']) { ctx.globalAlpha = sa; ctx.drawImage(artMip(ART[key + '-shadow'], w * ds), cx - w / 2 + sdx, cy - h / 2 - lift + sdy, w, h); ctx.globalAlpha = 1; }
+  // (the posts' concrete footings on the verges and the posts' shaded feet, below the lifted beam)
+  const P = e.ew ? (u) => [ox + (e.i + 0.5) * z, oy + (e.j - 0.04 + u * 2.08) * z] : (u) => [ox + (e.i - 0.04 + u * 2.08) * z, oy + (e.j + 0.5) * z];
+  for (const u of [0, 1]) { const [px, py] = P(u), s = z * 0.07; ctx.fillStyle = '#8d8a84'; ctx.fillRect(px - s, py - s, 2 * s, 2 * s); ctx.fillStyle = '#5b6168'; ctx.fillRect(px - s * 0.45, py - lift, s * 0.9, lift); }
+  withTod(ctx, art, (v) => ctx.drawImage(artMip(v, w * ds), cx - w / 2, cy - h / 2 - lift, w, h));
+  const lit = ART[key + '-lit'], on = Math.max(gantryLamp(e, 0), gantryLamp(e, 1));
+  if (lit && on > 0.02) {
+    // (the lamps light the boards: where the -lit wash falls, the boards in their day colours, then a little of the wash added)
+    const T = R.roadTint || (R.roadTint = new Map()), pw = Math.max(8, Math.round(w * ds)), ck = key + '/lit/' + pw;
+    let c = T.get(ck);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = pw; c.height = Math.max(8, Math.round(h * ds));
+      const g = c.getContext('2d');
+      g.drawImage(artMip(art, pw), 0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(artMip(lit, pw), 0, 0, c.width, c.height);
+      T.set(ck, c);
+    }
+    ctx.globalAlpha = on; ctx.drawImage(c, cx - w / 2, cy - h / 2 - lift, w, h); ctx.drawImage(c, cx - w / 2, cy - h / 2 - lift, w, h); // (twice: the wash is at most half strength)
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = on * 0.35; ctx.drawImage(artMip(lit, w * ds), cx - w / 2, cy - h / 2 - lift, w, h);
+  }
+  ctx.restore();
+  return true;
+}
+
 function drawRoad(ctx, i, j, x, y) {
   const c = TP / 2;
   const t = tIdx(i, j);
   const tier = S.pave[t] || 1, look = ROAD_LOOK[tier], w = look.w;
   if (tier === 3) { drawExpress(ctx, i, j, x, y, t); return; }
+  if (drawRoadArt(ctx, i, j, x, y, t)) return; // (the art, Batch 67; the code below draws the road while it is not in)
   const nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([di, dj]) => inMap(i + di, j + dj) && roadLike(tIdx(i + di, j + dj)) && canStep(t, tIdx(i + di, j + dj)));
   const fillShape = (ww, dx, dy, style) => { ctx.fillStyle = style; ctx.beginPath(); roadShape(ctx, x, y, nb, ww, dx, dy); ctx.fill('nonzero'); };
   ctx.save();
@@ -2538,6 +2750,7 @@ function drawRoad(ctx, i, j, x, y) {
  * arrow are the road's own.
  */
 function drawExpress(ctx, i, j, x, y, t) {
+  if (drawRoadArt(ctx, i, j, x, y, t)) return; // (the art, Batch 67; the code below while it is not in)
   const c = TP / 2, LW = ROAD_LOOK[3].w, RW = ROAD_LOOK[1].w, look = ROAD_LOOK[3];
   const r = S.road[t], d = r >= 2 ? r : 2, ew = d === 2 || d === 4, mate = laneMate(t);
   const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
@@ -2657,6 +2870,7 @@ function gantryLamp(e, lane) {
  * carriageways (two chords and the lattice between them), and a blank green board over each lane on its catwalk, with
  * two lamp hoods along its top; its shadow falls across the road down-sun; at night the lamps light the boards. */
 function drawGantry(ctx, e, ox, oy, z) {
+  if (drawGantryArt(ctx, e, ox, oy, z)) return; // (the art, Batch 67; the code below while it is not in)
   // Seen from nearly straight above: the beam lifted a little (lift) with its shadow on the road below.
   const lift = z * 0.22, steel = '#b4bac0', steelHi = '#e2e6e9', steelDk = '#5b6168', green = '#1d6a3d', greenDk = '#134a2a', rim = '#e9efe9';
   // Along u (0..1 across both lanes) and v (thickness across the beam), mapped to the screen for either direction.

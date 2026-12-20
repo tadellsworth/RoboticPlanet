@@ -794,3 +794,18 @@ The beauty pass is the piece; the glow pass is pure white on the power strip and
 buffer's lamps. `tools/render_rail.sh <work> [c]` renders all 21 pieces and finishes them with `post/rail_fin.py` (128 px;
 the white parts as the `-strip` mask, the other lamps bloomed as `-glow`) into `<work>/stage`;
 `tools/install_rail.py <work>/stage ../art` writes the game's WebP and removes the old single track images.
+
+
+## The roads (ART_GUIDE Batch 67)
+
+`b/roadset.js` is the whole road tileset, straight down (10 units a tile, lit from the top left), in three looks (`?v=a`
+"Kerb & blacktop", the owner's pick, `b` "Track, blacktop & concrete", `c` "Colony grid"): `tier=road|asphalt|xl&piece=…
+&q=0..3`, each turn rendered on its own so the light stays top-left (the game draws them unrotated); `piece=gantry&dir=ew|ns
+&s=a|b` the sign gantry. The surface is one heightfield shaped from the piece's centre lines (a smooth union, so junctions
+get fillets), coloured per pixel from where each point lies along and across its line; besides the beauty pass the scene
+hands back masks at the render's size (`L.extra`): `mask` (what the piece covers), `strip` (the kerb's top, a pair's
+barrier crest: the owner's colour at night), `verge` (the packed dust either side, tinted per biome) and `glow2` (the
+cat's-eyes and studs). `tools/render_roads.sh <work> [a] [name regex]` renders the pieces (about 5 s each; 119 pieces and 4
+gantries) and finishes them with `post/road_fin.py` (128 px; the piece with the kerbs' and barriers' shadows on the ground
+kept see-through, the masks, the glow bloomed; a gantry's alpha as its `-shadow`, its lamps as `-lit`) into `<work>/stage`;
+`tools/install_roads.py <work>/stage ../art` writes the game's WebP (Asphalt shares Road's masks; empty strips skipped).
