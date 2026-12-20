@@ -1282,7 +1282,11 @@ tiles in place of the drawn cliffs.
 ### Batch 14: Bunker, Disruptor Tower and Mortar Pit
 
 **Installed** (November): all three, both teams, the overlays, the Mortar's 16 tube directions and the morning, evening
-and night sets. The brief is kept below for reference.
+and night sets. The brief is kept below for reference. **Added in December:** the Mortar's muzzle flash,
+`mortar-flash-0` … `mortar-flash-15` (one 512×512 overlay per tube direction on the pit's canvas, `B3D` 1.3, made like
+`bunker-fire`: `renderer/post/defence_overlays.py mortar` paints it on the head render's `muzzle`/`muzzlef` marks, a
+long tongue along a tube lying across the screen, a round burst for one facing the viewer). The game draws the one
+matching the tube's direction for 0.15 s after each shot, fading, over the `fx-muzzle` sheet; day art at every time.
 
 Three new defences for the Build menu's **Defend** tab.
 Make them in the same Claude Design chat as Batch 6: paste the Batch 6 style brief first and attach the **Smelter**
@@ -1299,6 +1303,7 @@ accent changed to red #ff5a6e" (the game recolours a third, green team itself).
 | `disruptor-pulse` | Overlay: coils and orb lit up, faded in and out with each pulse (one version: the pulse colour is the same for every team) | optional |
 | `mortar@0`, `mortar@1` | Mortar Pit, the pit and sandbags with **no tube** | yes |
 | `mortar-head-0` … `mortar-head-7` | The tube on its own in 8 directions, swapped as it aims (one set, no team colour; or 16 directions, `-0` … `-15`) | yes, with the pit |
+| `mortar-flash-0` … `mortar-flash-15` | Overlay: the muzzle flash at the tube's end, one per tube direction, flashed as it fires (rendered, not briefed: see above) | optional |
 
 The 8 directions are numbered like the turret heads: 0 right, 1 down-right, 2 down (toward the viewer), 3 down-left,
 4 left, 5 up-left, 6 up (away from the viewer), 7 up-right.
@@ -1733,7 +1738,7 @@ evening and night sets: `LANDMARK_TOD_KEYS` in `art/tod/tod-keys.js`). About 670
 
 | Key | What | How it's drawn |
 | --- | --- | --- |
-| `lm-hull` | The Pathfinder's hull: the long white joint lander lying half-buried, its Accord stripe faded, the seed vault's hatch open, drift sand banked along it | 7.96 tiles, its middle on the line between the two rows of its 5 × 2 tiles |
+| `lm-hull` | The Pathfinder's hull: the long white joint lander lying half-buried, its Accord stripe faded, the seed vault's hatch open, drift sand banked along it | 7.96 tiles, its middle on the line between the two rows of its 5 × 2 tiles; the Seed Vault mission's and Pathfinder salvage's hull too (loaded there as well, drawn the same way over its tile) |
 | `lm-spire` (+ `lm-spire-glow`) | The Ring Shard Spire: a curved slab of the Ring driven in, a tall lilac crystal spire out of it, crystals and rubble round its foot | 5.54 tiles, anchor [0.5, 0.8]; its glow added, breathing, faint by day and full at night |
 | `lm-pillar-1…3` | The Stone Forest: banded red sandstone columns, worn and faceted; 3 a hoodoo with its cap | 2.38 tiles, one on each pillar tile |
 | `lm-falls` | The Long Falls: the lip of the cliff, the water going over it and the foam in the pool | 4.31 tiles at the cliff's foot (the cliff is the map's rock, the pool and stream its water); streaks and spray animated in code |
@@ -2025,7 +2030,7 @@ Flavor: "Scheduled in the Pathfinder's plan for T−10. Started late. Running to
 | (code) | The changed land | `drawGreen`, in the ground tiles: Calm a little cleaner, Rain damp dark earth with sprouts, Green grass, Garden deep grass with flowers and young trees |
 | (code) | The Storm Front | `drawAtmosStorms`: over the storm's spot, three spiral arms of heaped billows (from `wxCloud`: a dark underside, a slate body, paler tops; blue-grey and dimmer at night) wound round a dense heart and turning slowly, their shadow on the ground, a dashed rim at its 5-tile edge, rain streaks falling all over it; it rolls in over 3 s and breaks up over 2; at the Garden a flash in the cloud now and then. Aiming: `drawStormAim` (the Engine's kept-clear circle in green, the storm's circle at the pointer) |
 | (code) | Lightning | fx `stormbolt`: a jagged white-blue bolt from high above down to the building (`boltPath`, a branch), flickering twice, and a white-blue flash where it lands |
-| (code) | Seed Vault's hull | `drawPathfinderHull`: a long white lander hull half-buried in drift sand, its Accord stripe faded, the vault hatch open |
+| `lm-hull` | Seed Vault's hull | the landmark art (Batch 32), standing among the robots like a Contingency battle's hull; `drawPathfinderHull` (a white half-ellipse hull, its stripe and hatch, sand mounds) only until the art has loaded |
 
 ### Batch 29: the Deep Core (installed)
 

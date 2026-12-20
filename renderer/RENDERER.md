@@ -251,6 +251,8 @@ There are three kinds of effect.
 **Overlays registered to a render.** A scene places named marks in 3D (`L.mark`). The runner projects them into `geom.json`, and Python draws on exactly those pixels:
 
 - `post/defence_overlays.py fire`: the Bunker's muzzle flashes, from the `gun0`/`gun1` marks.
+- `post/defence_overlays.py mortar`: the Mortar Pit's muzzle flash, one per tube direction (`mortar-flash-0…15`), from the
+  16-direction head renders' `muzzle`/`muzzlef` marks (the tube's end and a point one unit further along it).
 - `post/defence_overlays.py pulse`: the Disruptor's pulse glow and arcs, from the `part=pulse` render and its coil marks.
 - `post/pulsefx.py`: the Pulse Cannon effects, from the 16 `part=charge` renders (a white mask of the coils and tips, with marks):
   - 8 charge frames per direction;

@@ -1,6 +1,8 @@
 """2D overlays registered to the 3D defence renders via the marks the scenes report.
   python3 overlays.py fire  <geom.json> <out.png>                  bunker muzzle flashes
   python3 overlays.py pulse <raw beauty.png> <geom.json> <out.png> disruptor pulse glow + arcs
+  python3 overlays.py mortar <geom.json> <out.png>                one Mortar Pit muzzle flash, for the head
+                                                                  direction the geom was rendered at (mortar16-k)
 """
 import os as _os, sys as _sys
 _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.dirname(_HERE)
@@ -41,6 +43,27 @@ def fire(geom, out):
         d = f - o; unit = np.linalg.norm(d); d = d / unit
         muzzle_flash(cv, o[0], o[1], (d[0], d[1]), 1.9 * unit, rng)
     Image.fromarray(cv.finish(bloom=(3, 9), bloomk=(0.6, 0.4)), 'RGBA').save(out)
+
+def mortar(geom, out):
+    """The Mortar Pit's muzzle flash for one of its 16 tube directions, from the head render's muzzle/muzzlef
+    marks (the tube's end and a point one unit further along it). A tube leaning across the screen throws a long
+    tongue along its axis; one leaning toward or away from the viewer is foreshortened, so its tongue shortens and
+    the flash turns into a round burst seen end-on. A big blast either way: it's a heavy gun firing near straight up."""
+    g = json.load(open(geom)); m = g['marks']; S = 512
+    cv = Canvas(S, S, 2); rng = np.random.default_rng(13)
+    o = np.array(m['muzzle']) * S; f = np.array(m['muzzlef']) * S
+    d = f - o; unit = float(np.linalg.norm(d)); side = min(1.0, unit / 36.0)   # 36 px: the tube lying across the screen
+    up = np.array([0.0, -1.0]); dd = d / unit if unit > 1e-3 else up
+    dd = dd * side + up * (1 - side); dd = dd / np.linalg.norm(dd)            # end-on: the blast still billows up
+    F = 140.0; Lf = F * (0.45 + 0.55 * side)                                  # F px: about 0.35 tiles
+    # the end-on burst: a hot round ring of fire round the muzzle, brighter the more the tube faces the viewer
+    cv.blob(o[0], o[1], 0.75 * F, (1.0, 0.6, 0.2), alpha=0.35, glowk=0.6, power=2.0)
+    for i in range(8):
+        a = i * math.pi / 4 + rng.uniform(-0.15, 0.15); r = (0.32 + 0.12 * (1 - side)) * F * rng.uniform(0.85, 1.1)
+        cv.streak(o[0] + math.cos(a) * r, o[1] + math.sin(a) * r * 0.8, o[0], o[1], 0.13 * F, (1.0, 0.74, 0.32), alpha=0.55 + 0.4 * (1 - side), glowk=0.9)
+    muzzle_flash(cv, o[0], o[1], (dd[0], dd[1]), Lf, rng, k=1.0)
+    cv.blob(o[0], o[1], 0.2 * F, (1.0, 1.0, 0.95), alpha=1.0, glowk=1.6, power=1.1)
+    Image.fromarray(cv.finish(bloom=(4, 14), bloomk=(0.65, 0.45)), 'RGBA').save(out)
 
 def jagged(a, b, rng, rough=0.16, depth=5):
     pts = [np.array(a, float), np.array(b, float)]
@@ -94,4 +117,5 @@ def pulse(raw, geom, out):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'fire': fire(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'mortar': mortar(sys.argv[2], sys.argv[3])
     else: pulse(sys.argv[2], sys.argv[3], sys.argv[4])

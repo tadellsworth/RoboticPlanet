@@ -604,6 +604,22 @@ art/tod/night/buildings/mortar-16dir/mortar-head-15.png	main	mortar:::mortar16-1
 art/buildings/bunker-fire@0.png	main	bunker::#38d4ff:bunker@0	post/defence_overlays.py fire {raw}/bunker@0.geom.json {fin}/bunker-fire@0.png
 art/buildings/bunker-fire@1.png	main	bunker::#38d4ff:bunker@0	post/defence_overlays.py fire {raw}/bunker@0.geom.json {fin}/bunker-fire@1.png
 art/buildings/disruptor-pulse.png	main	disruptor:::disruptor-pulse.raw:part=pulse	none | post/defence_overlays.py pulse {raw}/disruptor-pulse.raw.beauty.png {raw}/disruptor-pulse.raw.geom.json {fin}/disruptor-pulse.png
+art/buildings/mortar-flash-0.png	main	mortar:::mortar16-0:part=head&rot=0&n=16	post/defence_overlays.py mortar {raw}/mortar16-0.geom.json {fin}/mortar-flash-0.png
+art/buildings/mortar-flash-1.png	main	mortar:::mortar16-1:part=head&rot=1&n=16	post/defence_overlays.py mortar {raw}/mortar16-1.geom.json {fin}/mortar-flash-1.png
+art/buildings/mortar-flash-2.png	main	mortar:::mortar16-2:part=head&rot=2&n=16	post/defence_overlays.py mortar {raw}/mortar16-2.geom.json {fin}/mortar-flash-2.png
+art/buildings/mortar-flash-3.png	main	mortar:::mortar16-3:part=head&rot=3&n=16	post/defence_overlays.py mortar {raw}/mortar16-3.geom.json {fin}/mortar-flash-3.png
+art/buildings/mortar-flash-4.png	main	mortar:::mortar16-4:part=head&rot=4&n=16	post/defence_overlays.py mortar {raw}/mortar16-4.geom.json {fin}/mortar-flash-4.png
+art/buildings/mortar-flash-5.png	main	mortar:::mortar16-5:part=head&rot=5&n=16	post/defence_overlays.py mortar {raw}/mortar16-5.geom.json {fin}/mortar-flash-5.png
+art/buildings/mortar-flash-6.png	main	mortar:::mortar16-6:part=head&rot=6&n=16	post/defence_overlays.py mortar {raw}/mortar16-6.geom.json {fin}/mortar-flash-6.png
+art/buildings/mortar-flash-7.png	main	mortar:::mortar16-7:part=head&rot=7&n=16	post/defence_overlays.py mortar {raw}/mortar16-7.geom.json {fin}/mortar-flash-7.png
+art/buildings/mortar-flash-8.png	main	mortar:::mortar16-8:part=head&rot=8&n=16	post/defence_overlays.py mortar {raw}/mortar16-8.geom.json {fin}/mortar-flash-8.png
+art/buildings/mortar-flash-9.png	main	mortar:::mortar16-9:part=head&rot=9&n=16	post/defence_overlays.py mortar {raw}/mortar16-9.geom.json {fin}/mortar-flash-9.png
+art/buildings/mortar-flash-10.png	main	mortar:::mortar16-10:part=head&rot=10&n=16	post/defence_overlays.py mortar {raw}/mortar16-10.geom.json {fin}/mortar-flash-10.png
+art/buildings/mortar-flash-11.png	main	mortar:::mortar16-11:part=head&rot=11&n=16	post/defence_overlays.py mortar {raw}/mortar16-11.geom.json {fin}/mortar-flash-11.png
+art/buildings/mortar-flash-12.png	main	mortar:::mortar16-12:part=head&rot=12&n=16	post/defence_overlays.py mortar {raw}/mortar16-12.geom.json {fin}/mortar-flash-12.png
+art/buildings/mortar-flash-13.png	main	mortar:::mortar16-13:part=head&rot=13&n=16	post/defence_overlays.py mortar {raw}/mortar16-13.geom.json {fin}/mortar-flash-13.png
+art/buildings/mortar-flash-14.png	main	mortar:::mortar16-14:part=head&rot=14&n=16	post/defence_overlays.py mortar {raw}/mortar16-14.geom.json {fin}/mortar-flash-14.png
+art/buildings/mortar-flash-15.png	main	mortar:::mortar16-15:part=head&rot=15&n=16	post/defence_overlays.py mortar {raw}/mortar16-15.geom.json {fin}/mortar-flash-15.png
 art/buildings/smelter-work-0.png	main	smelter:#ff8a1e::smelter-work-0:part=work&f=0	compose.py | post/post_loops.py embers {raw}
 art/buildings/smelter-work-1.png	main	smelter:#ff8a1e::smelter-work-1:part=work&f=1	compose.py | post/post_loops.py embers {raw}
 art/buildings/smelter-work-2.png	main	smelter:#ff8a1e::smelter-work-2:part=work&f=2	compose.py | post/post_loops.py embers {raw}

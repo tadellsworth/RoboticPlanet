@@ -598,6 +598,9 @@ const ART_MANIFEST = {
   'disruptor-pulse': B3D('buildings/disruptor-pulse.webp', 1.3),
   'mortar@0': B3D('buildings/mortar@0.webp', 1.3), 'mortar@1': B3D('buildings/mortar@1.webp', 1.3),
   ...(() => { const o = {}; for (let k = 0; k < 16; k++) o[`mortar-head-${k}`] = B3D(`buildings/mortar-head-${k}.webp`, 1.3); return o; })(),
+  // The Mortar Pit's muzzle flash, one per tube direction (mortar-flash-k sits on mortar-head-k's muzzle; renderer
+  // post/defence_overlays.py mortar, from the head renders' muzzle marks). Day art at every time: it glows on its own.
+  ...(() => { const o = {}; for (let k = 0; k < 16; k++) o[`mortar-flash-${k}`] = B3D(`buildings/mortar-flash-${k}.webp`, 1.3); return o; })(),
   // Streetlamps (256x256, foot at [0.5, 0.914], drawn 1 tile across; arm to the right): a sodium lamp
   // on concrete roads, a white highway lamp on asphalt; '-lit' is the glowing head alone, and '-pool'
   // the light it throws on the road.

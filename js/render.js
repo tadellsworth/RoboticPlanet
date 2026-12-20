@@ -205,7 +205,7 @@ function mixBiomeRGB(a, b, weight) {
 /** Switch the palette, textures and minimap colours to the current game's biome (at every bake). */
 function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
-  if (S && ((S.landmarks && S.landmarks.length) || S.town) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs too)
+  if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
   if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp }); }
   const primary = R.primaryRegion = biomeRegion(biome());
@@ -4540,7 +4540,8 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
     }
     const fx = type === 'bunker' ? ['bunker-fire', 0.1] : type === 'disruptor' ? ['disruptor-pulse', 0.4] : type === 'mortar' ? ['mortar-flash', 0.15] : null;
     if (fx && b && b.flash && S.time - b.flash < fx[1]) {
-      const over = artFor(fx[0], owner), t = S.time - b.flash;
+      // (the Mortar's flash sits on its tube's muzzle: mortar-flash-0…15, one per head direction, as turretHead picks them)
+      const over = type === 'mortar' ? ART['mortar-flash-' + ((Math.round((b.aim !== undefined ? b.aim : -Math.PI / 4) / (Math.PI / 8)) % 16 + 16) % 16)] : artFor(fx[0], owner), t = S.time - b.flash;
       // The Disruptor's coils blaze up over 0.1 s and die away over 0.3 s; muzzle flashes just fade.
       const a = type === 'disruptor' ? (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.3) : 1 - t / fx[1];
       if (over) { ctx.globalAlpha = Math.max(0, a); drawArt(ctx, over, cx, cy, s); ctx.globalAlpha = 1; }
@@ -9851,6 +9852,7 @@ function render(dtReal) {
   if (typeof radRuinItems === 'function') radRuinItems(items, inView); // (breached Reactors' ruins: js/radfx.js)
   if (typeof ruinItems === 'function') ruinItems(items, inView); // (buildings destroyed by force: their ruins, js/ruins.js)
   if (S.landmarks && S.landmarks.length && typeof lmItems === 'function') lmItems(items, inView); // (a Contingency battle's landmark: js/landmarks.js)
+  { const h = pathfinderHull(); if (h && ART['lm-hull'] && inView(h.x, h.y, 8)) items.push({ ent: 'lm', L: h, part: 'hull', x: h.x, y: h.y + 0.9 }); } // (Seed Vault, Pathfinder salvage: the hull's art, drawn as the landmark's)
   if (S.town && typeof townItems === 'function') townItems(items, inView); // (the city map's buildings: js/city.js)
   if (S.walker && typeof walkerItems === 'function') walkerItems(items, inView); // (the Walking Factory's stacks and crane: js/walker.js)
   if (S.dam && typeof damItems === 'function') damItems(items, inView); // (The Dam's walls: js/dam.js)
@@ -11906,11 +11908,20 @@ function drawCrate(ctx, cx, cy, s, g) {
   ctx.beginPath(); ctx.arc(cx, cy, s * 0.24, 0, Math.PI * 2); ctx.fill();
 }
 
+/** Where the Pathfinder's hull lies in this game (the Seed Vault mission, or Pathfinder salvage's dig), or null. */
+function pathfinderHull() {
+  if (S.mission && S.mission.hullX != null) return { x: S.mission.hullX, y: S.mission.hullY };
+  return S.scen && S.scen.hull && S.scen.dig ? S.scen.hull : null;
+}
+
 /**
  * The Pathfinder's hull (a mission landmark, Seed Vault): a long white lander hull lying half-buried in the dunes, its
- * Accord stripe faded, a vault hatch open in its side, drift sand banked against it. Drawn in code.
+ * Accord stripe faded, a vault hatch open in its side, drift sand banked against it. With the atlas landmark's art in
+ * (lm-hull, loaded by applyBiome), that stands among the bots instead (render's items, drawn by lmDraw as a Contingency
+ * battle's hull); this code drawing is the fallback until it loads.
  */
 function drawPathfinderHull(ctx, ox, oy, z, hx, hy) {
+  if (ART['lm-hull']) return;
   const x = ox + ((hx ?? S.mission.hullX) + 0.5) * z, y = oy + ((hy ?? S.mission.hullY) + 0.5) * z, w = z * 2.6, h = z * 0.95;
   ctx.save();
   ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(x + z * 0.2, y + z * 0.35, w * 1.05, h * 0.75, -0.25, 0, Math.PI * 2); ctx.fill();

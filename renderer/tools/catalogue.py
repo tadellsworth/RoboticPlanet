@@ -88,6 +88,9 @@ add('art/buildings/bunker-fire@0.png', 'main', job('bunker', '', P0, 'bunker@0')
 add('art/buildings/bunker-fire@1.png', 'main', job('bunker', '', P0, 'bunker@0'), 'post/defence_overlays.py fire {raw}/bunker@0.geom.json {fin}/bunker-fire@1.png')
 add('art/buildings/disruptor-pulse.png', 'main', job('disruptor', '', '', 'disruptor-pulse.raw', 'part=pulse'),
     'none | post/defence_overlays.py pulse {raw}/disruptor-pulse.raw.beauty.png {raw}/disruptor-pulse.raw.geom.json {fin}/disruptor-pulse.png')
+for k in range(16):   # the Mortar Pit's muzzle flash, one per tube direction, on the 16-direction head render's muzzle marks
+    add(f'art/buildings/mortar-flash-{k}.png', 'main', job('mortar', '', '', f'mortar16-{k}', f'part=head&rot={k}&n=16'),
+        f'post/defence_overlays.py mortar {{raw}}/mortar16-{k}.geom.json {{fin}}/mortar-flash-{k}.png')
 for k in range(8):
     add(f'art/buildings/smelter-work-{k}.png', 'main', job('smelter', '#ff8a1e', '', f'smelter-work-{k}', f'part=work&f={k}'), 'compose.py | post/post_loops.py embers {raw}')
 for k in range(8):
