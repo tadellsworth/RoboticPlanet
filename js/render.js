@@ -10152,6 +10152,7 @@ function render(dtReal) {
   if (S.town && typeof townHaze === 'function') { townHaze(ctx, ox, oy, z); townLabel(ctx, ox, oy, z); } // (the city map's haze and name: js/city.js)
   if (S.walker && typeof walkerMarks === 'function') walkerMarks(ctx, ox, oy, z); // (the Walking Factory's ring, claim and name: js/walker.js)
   if (S.landmarks && S.landmarks.length && typeof lmLabels === 'function') lmLabels(ctx, ox, oy, z, inView); // (the landmarks' names: js/landmarks.js)
+  if (typeof RHL !== 'undefined' && RHL.on) rhlOver(ctx, ox, oy, z); // (Highlight a resource, Shift+X: outlines, tags, edge arrows; js/reshl.js)
   drawCommandView(ctx, ox, oy, z); // (Army Groups' banners, zoomed far out or with Tab)
   if (R.box) {
     // The selection box being dragged (desktop).
@@ -13649,6 +13650,7 @@ function minimapOverlay(ctx, k) {
     ctx.fillStyle = '#ffcf4a';
     ctx.fillRect(lerp(m.x0, m.x1, k) * sx - 1.5, lerp(m.y0, m.y1, k) * sy - 1.5, 3, 3);
   }
+  if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy); // (Highlight a resource: the rest veiled, that kind bright; js/reshl.js)
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') drawCoopMini(ctx, sx, sy); // (co-op: pings and the partner's cursor)
 }
 

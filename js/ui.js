@@ -3023,6 +3023,7 @@ const SHIFT_KEYS = {
   i: { group: 'panels', label: 'Upgrades: the Lab\'s research, the Refit Works\' refits and train upgrades, in one place (again to close)', run: () => toggleUpgrades() },
   g: { group: 'panels', label: 'Greening: the land made ready, and what counts', run: () => { if (UI.sheetKind === 'green') closeSheet(); else openGreening(); } }, // (stage 5: js/terraform5.js)
   h: { group: 'selection', label: 'Hold: the selected warbots stay where they stand and fire at anything in reach (any other order moves them on)', run: () => holdSelection() },
+  x: { group: 'camera', label: 'Highlight a resource: step through Ore, Crystal, Stone, Fiber, Oil... on the map and minimap (Esc turns it off; FIND on the minimap for the list)', run: () => rhlCycle() }, // (js/reshl.js)
   j: { group: 'selection', label: 'Find your next Grader (even one resting in a building) and select it: right-click to move it or put it on a site', run: () => nextGrader() }, // (GRADER_HAND)
   ...Object.fromEntries(Object.entries(PATHS_SHIFT_KEYS).map(([k, tool]) => [k, {
     group: 'paths', label: { viaduct: 'Viaducts', ropeway: 'Ropeways', maglev: 'Maglev lines', express: 'Express', clear: 'Clear ground (Workers clear resources off it)', signal: 'Rail signals (tap track to put a Signal up or take it down)' }[tool],
@@ -4067,6 +4068,7 @@ function escapeKey() {
   if (R.mode === 'assault' || R.mode === 'deploy') { setMode('normal'); return; } // (picking an assault run's drop or a station's spot: Esc cancels, its train's panel stays)
   if (FOLLOW.id) { followStop(); return; } // (following a unit: Esc lets the camera go first)
   if (typeof rtClearTarget === 'function' && rtClearTarget()) return; // (Terrain routes: the way-on-foot target cleared, js/routes.js)
+  if (typeof RHL !== 'undefined' && RHL.pick && rhlEsc()) return; // (Highlight a resource: its picker shuts first, js/reshl.js)
   if (UI.sheetKind) { closeSheet(); return; }
   if (UI.cmdView) { toggleCmdView(false); return; }
   if (UI.toolPick && !$('banner').hidden) { toolPicker(false); return; } // (the Paths tools picker of an upright phone)
@@ -4074,6 +4076,7 @@ function escapeKey() {
   if (R.mode === 'road' && !draftEmpty()) { draftUndo(); showRoadBanner(draftEmpty() ? 'Plan cleared.' : 'Last stroke taken back (Esc again for the one before; Clear drops the whole plan).', true); return; }
   if (R.mode !== 'normal') { setMode(UI.planKept ? 'road' : 'normal'); return; }
   if (UI.sel.length) { selectBots([], false); return; }
+  if (typeof rhlEsc === 'function' && rhlEsc()) return; // (then the highlighted resource goes off)
   $('btn-pause').click();
 }
 
@@ -6769,6 +6772,8 @@ const AIM_GRAB = 56; // px round the crosshair that take hold of it
 function mapGrab(x, y, mouse) {
   const cmd = cmdGrab(x, y);
   if (cmd) return cmd;
+  const rh = typeof rhlGrab === 'function' ? rhlGrab(x, y) : null; // (an arrow to a highlighted resource's field: js/reshl.js)
+  if (rh) return rh;
   if (mouse) return magBendGrab(x, y); // (a bend's diamond, editing a Maglev line's bends)
   if (mouse || R.mode !== 'aim' || !R.aim) return null;
   const p = worldToScreen(R.aim.i + 0.5, R.aim.j + 0.5), dx = p.x - x, dy = p.y - y;
