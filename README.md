@@ -6131,7 +6131,9 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
     *Under the Bloom* (First Contact), *Landing Zone* and *Overcast* (War); helpers `aeOwn`, `aeFarms`, `aeKit`, `AE_BUILT`,
     `aeStageGoal`, `aeOpenNear`; a mission's `greenWant` makes `atmosTick` count the greened share of the land
     (`atmosGreened`: stage 3 or more) in `S.mission.greenPct` and the seconds it has held (`greenRun`); Seed Vault's
-    hull (`S.mission.hullX`, `hullY`) is drawn by `drawPathfinderHull`, its seed stock four crates of Fiber that never rot.
+    hull (`S.mission.hullX`, `hullY`; `pathfinderHull`) is drawn with the landmark art `lm-hull` (`ensureLandmarkArt` loads it
+    there too, and it stands among the robots as a Contingency battle's hull does), `drawPathfinderHull` only until it
+    loads; its seed stock four crates of Fiber that never rot.
     *Overcast* (after Landing Zone): a Steward on The Rust with its Engine already at Rain (Green from Colonist) behind
     its base (`ocEngine`), its 2 Generators full and a Tanker, its storm over your Command Base; goals: break it
     (`stormBrokenFor(0)`: no foe Engine standing, or your own Engine's circle over your Command Base), hold the sky
@@ -6847,6 +6849,8 @@ the simulation; the old up-and-down bob is left for the few jobs without a pose 
 
 Weapon effects are drawn in code: muzzle flashes, tracers, gun smoke, dust kicks and bullet pockmarks round each
 target (sparks on buildings), the Disruptor's arcs, and blasts with a fireball, flying debris, smoke and a scorch mark.
+A Mortar Pit's shot also lights its tube's muzzle (`mortar-flash-0…15`, the one for the tube's direction, fading over
+0.15 s), as a Bunker's firing slit flashes (`bunker-fire`).
 A destroyed building shakes, leans and sinks into the ground in a dust cloud, with secondary blasts, and leaves rubble.
 Big blasts and quakes near the middle of the screen shake the view (`fxShake`), unless the device is set to reduce
 motion (`LESS_MOTION`). Each frame starts from a clean canvas state (no dash offset, line ends or text baseline left

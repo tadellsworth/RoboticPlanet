@@ -118,7 +118,7 @@ export default function (L) {
   hcyl(0.03, 0.4, M.steel, col.x + 0.05, col.y - 0.1, 0.42, { axis: 'z', ...H });                       // traverse handwheel axle
   hoop(0.12, 0.02, M.steel, col.x + 0.05, col.y - 0.1, 0.64, H).rotation.x = Math.PI / 2;
   head.position.set(0, RING_Y, cz); head.scale.setScalar(1.32); head.rotation.y = -rot * (Math.PI * 2 / n);
-  mark('muzzle', 0, LEN, 0, tube); mark('plate', 0, 0, 0, head);
+  mark('muzzle', 0, LEN, 0, tube); mark('muzzlef', 0, LEN + 1, 0, tube); mark('plate', 0, 0, 0, head);   // (muzzle/muzzlef: the flash overlay, post/defence_overlays.py mortar)
 
   if (part === 'base') { head.visible = false; pointLight(TEAM, 3, 0, 1.0, cz + 2.4, 3); pointLight(AMBER, 3, -1.57, FLOOR + 2.0, cz - 1.55, 2.5); }
   else { base.visible = false; L.hidePad(); L.getRoot().traverse(o => { if (o.userData.decal) o.visible = false; }); }
