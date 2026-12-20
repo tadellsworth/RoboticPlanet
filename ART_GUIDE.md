@@ -2138,6 +2138,51 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 62: the war's leftovers: healing ground, scrap, bones and burnt stumps (installed; the scorch and ash drawn in code)
+
+The owner's picks from the battle-leftovers round (Dec 20 2026: "Healing ground I like creeping carpet, then scrap piles I
+like C, bones I like A, and burnt stumps I like C"). The sprites were modelled in 3D like the groves and resources
+(`renderer/b/leftovers.js`: orthographic at 70 degrees, light from the upper left, a transparent shadow catcher; 10 units a
+tile; the other options are still in it), rendered by `renderer/tools/render_leftovers.sh` (512 px), finished at half size
+by `renderer/post/leftovers_post.py` (the scrap's `-team` masks from the glow pass) and written as WebP by
+`renderer/tools/install_leftovers.py`. The carpet is made by `renderer/terrain/heal_carpet.py` (`python3 heal_carpet.py
+../art`; `--stages <dir>` also writes the six steps as the game makes them). 179 files, about 2 MB, most of it the
+carpets (each biome's loads only with it: LAZY_BIOMES).
+
+| Key | File | The pick |
+|---|---|---|
+| `heal-<b>`, `heal-flowers-<b>` | `biomes/<b>/heal.webp`, 512×512 seamless; `heal-flowers.webp`, 1536×512 (three layers) | "Creeping carpet": short grass and moss (straw on the Savanna, wind-laid sand ripples with a few tussocks on the Red desert, settling snow on the Polar caps, violet moss with spores on Alien ground and the Hollow), with a lit tip and a dark root on each blade. Flowers in the biome's own colours; none on the Polar caps or Volcanic ground. Eleven biomes; the Moon has none |
+| `heal-order` | `scars/heal-order.webp`, 512×512 grey | The growth order shared by every biome: dark grows first, in patches that creep outward |
+| `scrap-<bits\|hull\|wreck>-<n>`, `-team` | `scars/…`, 256×256 | "Fallen machines": the game's own robots dead, crumpled, charred and tilted into the ground with a burnt-through hole: bits (a Worker, a Hauler, an Agribot: 3), hulls (a Warbot, a Skirmisher, a Torch: 3), heavy wrecks (a Bulwark, a Railgunner: 2). Team-neutral grey paint; the mask is white where the colony's paint shows (its alpha) |
+| `scrap-rubble-<n>`, `scrap-cut-<n>` | `scars/…`, 256×256 | A building's rubble on an earth heap (2); a stripped, salvaged frame (2) |
+| `bones-<k>-<n>` | `scars/…`, 256×256 | "Bleached skeleton": a whole skeleton on its side (vertebrae, ribs arching over, pelvis, folded legs): k 0 a fox's or hare's, 1 a deer's with antlers, 2 a bison's with dark horns; two of each |
+| `stump-<1\|2\|3\|log>-<g>-<b>` | `biomes/<b>/stump-<v>-<g>.webp`, 256×256 | "Regrowth": short charcoal stumps with alligator-cracked char, a splintered top, flared roots and an ash heap (or a charred fallen log), by the biome's tree family (temperate, conifer on the Polar caps, palm on the Shoals and the Red desert, baobab-thick on the Savanna, ringed stalks on Alien ground and the Hollow), at three stages: g 1 bare, 2 suckers sprouting from the roots, 3 a leafy ring of shoots and a few flowers (fir seedlings, fronds, violet shoots) |
+
+In the game (all of it baked into the ground with the scars, so nothing is added a frame; each falls back to the old
+drawing in code while its art isn't in):
+
+- **Healing ground** (`paintScarHeal` → `paintHealArt`, `healStage` in `js/warfx.js`): each of the 6 heal steps
+  (`warHeal`, `WARFX.heal.steps`) is an image made once from the carpet, the order and the flowers (the carpet where the
+  order is under 0.04 + 0.84 (step/6)^0.85, a soft edge 0.06 of the order wide (0.1 for snow), a darker rim along it (25%,
+  12% for snow), and from step 4 the first, then two, then all three flower layers on the grown part). The six are made
+  ahead in idle time once there are scars (`healWarm`, a few ms each). A tile draws its slice (one image per 4 × 4 tiles);
+  at the edge of the scarred ground it is faded by the fertile soil's soft mask (`fertMask`, from the scarred tiles
+  round it), and over a big crater's bowl a soft hole is cut (0.85 of its reach), so the old craters read as hollows in
+  the grass. Full heal grasses the battlefield over. The scorch and ash under it fade as before (`paintScarGround`). A
+  page opened from the disk can't read its images' pixels: there it is drawn in code.
+- **Scrap** (`drawScrap` → `scrapArt`, `SCRAP_ART` in `js/render.js`): the burn under the pile, then its pieces laid out
+  as before (as many as robots fell there, up to 7, the first of the pile's own kind) but unrotated, the variant from the
+  old rotation hash, the nearest drawn last, 1.2 to 1.35 tiles across. The `-team` mask is tinted with the owner's colour
+  (the sprite's light × 1.7 × the colour, laid over it at 55%: `leftoverTint`, canvas only, one per sprite and colour).
+  Being salvaged, a pile's machines are stripped to frames as its Alloy goes (whole ones kept in the share of it left,
+  against about what one robot of the pile's kind leaves: `SCRAP_ART.worth`); cut out, only a frame is left. The tile is
+  baked again whenever a pile changes (`scrapDirty`).
+- **Bones** (`drawBones`): the skeleton of the size, 1.4 tiles across, the variant from the position hash, unrotated.
+- **Stumps** (`drawStump`): the biome's stump (1 in 5 a log), 1.5 tiles × the plant kind's size, at the stage of its
+  tile's healing (`warHeal` under 0.3 bare, under 0.67 sprouting, then leafy); the tile is baked again at each heal step
+  already. On the sharp map with live plants (`natPlants`) stumps are drawn each frame as before, an image now in place
+  of the paths.
+
 ### Batch 61: the rest of the wildlife (installed; the heron, the frog and the bat left in code)
 
 The animals the review rated OK (and then the ones it rated good), in Batch 60's style A "Rendered 3D" so every animal on the
@@ -3282,7 +3327,7 @@ orange dash and a small grey Stone pip, as roads waiting for goods. The plan bei
 **Cost:** every sprite is cached (per biome, kind, team colour); the site list is refreshed twice a second. On the
 Saver graphics setting the extras are left out: track marks, plumes, clods, splashes, exhaust and fresh soil.
 
-### War scars (drawn in code; no images)
+### War scars (drawn in code; the leftovers' art in Batch 62)
 
 The owner's War scars (Nov 19 2026: README, "War scars"): a long war turns the land into a World War One battlefield.
 Everything is drawn in code into the baked ground (`js/render.js`: `paintScars`, `scarBigCrater`, `scarHole`,
@@ -3313,8 +3358,8 @@ Shell holes and big craters are lit heightfields (`renderer/fx/scars.py`): `scar
 thrown clods; they are baked art (`bakedArt`), so the map is baked again when they arrive. Without them the code holes
 are drawn.
 
-A sprite set could replace the scrap and bones later (renderer, `art/` like the wrecks: `wreck-<type>`); keep them flat
-on the ground and small, since they are baked at 32 px a tile and redrawn at 64 or 128 close up.
+Scrap, bones, stumps and the healing ground's grass have art since Batch 62 (the code drawing above is their fallback);
+keep any new leftovers flat on the ground and small, since they are baked at 32 px a tile and redrawn at 64 or 128 close up.
 
 ### Batch 33: Passenger Town's buildings (installed; the ground drawn in code)
 

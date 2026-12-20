@@ -297,12 +297,12 @@ function bakedArtPending() { return artBakedLeft; }
 
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
- * glow, plants, resources and their glow, the pieces of bridges and track): only these arriving call for the map to be
+ * glow, plants, resources and their glow, the pieces of bridges and track, the war's scars and leftovers): only these arriving call for the map to be
  * baked again.
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -16841,6 +16841,7 @@ function scarIndex() {
  * frame is all that's left.
  */
 function drawScrap(ctx, s) {
+  if (scrapArt(ctx, s)) return;
   const x = s.x * TP, y = s.y * TP, cut = s.cut && s.n < 1, n = cut ? 1 : Math.min(7, s.c || 1);
   const col = PLAYER_COLORS[s.o] || '#9aa2ab', h = (k) => hash2(s.id % 4096, k, 811);
   const spread = TP * (0.12 + 0.05 * Math.min(6, n));
@@ -16861,6 +16862,64 @@ function drawScrap(ctx, s) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+/**
+ * The leftovers' art (ART_GUIDE Batch 62): a sprite `key`'s image centred on (x, y), `tiles` tiles across, or false
+ * without it. `col`: tint its -team mask (the colony's paint) with that colour (leftoverTint).
+ */
+function leftoverPut(ctx, key, x, y, tiles, col) {
+  const a = ART[key];
+  if (!a) return false;
+  const img = col && ART[key + '-team'] ? leftoverTint(key, col) : a.img, sz = TP * tiles;
+  ctx.drawImage(img, x - sz / 2, y - sz / 2, sz, sz);
+  return true;
+}
+/** Sprite `key` with its colony's paint (the -team mask) in colour `col`, made once per colour (canvas only: no pixels read). */
+function leftoverTint(key, col) {
+  const T = R.leftTint || (R.leftTint = new Map()), ck = key + col;
+  let c = T.get(ck);
+  if (c) return c;
+  const img = ART[key].img, mask = ART[key + '-team'].img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  // the paint: the sprite's own light (x 1.7) times the colour, where the mask is; laid over it at 55%
+  const p = document.createElement('canvas'); p.width = w; p.height = h;
+  const g = p.getContext('2d');
+  g.drawImage(img, 0, 0, w, h);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7; g.drawImage(p, 0, 0);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, w, h);
+  c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0, w, h);
+  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = SCRAP_ART.paint; x.drawImage(p, 0, 0);
+  T.set(ck, c);
+  return c;
+}
+/**
+ * Scrap's art (Batch 62, the owner's pick C "Fallen machines"): the game's own robots crumpled, charred and tilted into the
+ * ground, laid out as the code's pieces are (the first the pile's own kind) but unrotated (the light is in the
+ * sprite: the old rotation hash picks the variant), the nearest drawn last. Being cut up for salvage, its machines are
+ * stripped to their frames as the Alloy goes (whole ones kept in the share of it left: `worth` is about what one robot
+ * of the pile's kind left, scarBotDown); cut out, only a stripped frame is left. Sizes in tiles; variants of each.
+ */
+const SCRAP_ART = { kind: ['bits', 'hull', 'wreck', 'rubble'], n: { bits: 3, hull: 3, wreck: 2, rubble: 2, cut: 2 },
+  tiles: { bits: 1.3, hull: 1.3, wreck: 1.35, rubble: 1.3, cut: 1.2 }, paint: 0.55, worth: [0.5, 1, 2, 4] };
+function scrapArt(ctx, s) {
+  if (!ART['scrap-hull-1'] || !ART['scrap-cut-1']) return false;
+  const A = SCRAP_ART, x = s.x * TP, y = s.y * TP, h = (k) => hash2(s.id % 4096, k, 811), col = PLAYER_COLORS[s.o];
+  const cut = s.cut && s.n < 1, n = cut ? 1 : Math.min(7, s.c || 1), spread = TP * (0.12 + 0.05 * Math.min(6, n));
+  const pick = (part, r) => `scrap-${part}-${1 + Math.min(A.n[part] - 1, Math.floor(r * A.n[part]))}`;
+  ctx.fillStyle = 'rgba(20,14,10,0.34)'; // (the ground it burned on)
+  ctx.beginPath(); ctx.ellipse(x, y + TP * 0.04, spread + TP * 0.2 * (s.k >= 2 ? 1.5 : 1), (spread + TP * 0.16) * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+  if (cut) return leftoverPut(ctx, pick('cut', h(5)), x, y, A.tiles.cut) || true;
+  const whole = s.cut ? clamp(Math.ceil((n * s.n) / Math.max(s.n, (s.c || 1) * SCRAP_ART.worth[s.k])), 1, n) : n, list = [];
+  for (let k = 0; k < n; k++) {
+    const kind = k === 0 ? s.k : Math.min(s.k === 3 ? 1 : s.k, Math.floor(h(k) * 3));
+    const an = h(k + 10) * Math.PI * 2, d = k === 0 ? 0 : spread * (0.45 + 0.55 * h(k + 20));
+    list.push([x + Math.cos(an) * d, y + Math.sin(an) * d * 0.7, k < whole ? A.kind[kind] || 'bits' : 'cut', k]);
+  }
+  list.sort((a, b) => a[1] - b[1]);
+  for (const [px, py, part, k] of list) leftoverPut(ctx, pick(part, h(k + 30)), px, py, A.tiles[part], part === 'cut' || part === 'rubble' ? null : col);
+  return true;
 }
 /** Scrap's colours, piece by piece: [body, other half, lit plate]: gunmetal, burnt black, rusting. */
 const SCRAP_TONES = [['#34373b', '#3d4045', '#56595e'], ['#26231f', '#2e2a26', '#45403a'], ['#3d3128', '#4a3a2c', '#6b5240'], ['#2f3236', '#5a3a26', '#4b4f55']];
@@ -16931,6 +16990,8 @@ function scrapRubble(ctx, h, k) {
 
 /** An animal's bleached bones where it fell: a curved spine, ribs, the skull at one end, a leg bone or two (by its size, k). */
 function drawBones(ctx, b) {
+  // (the art, Batch 62 "Bleached skeleton": a whole skeleton on its side, a fox's or hare's, a deer's, a bison's; two of each)
+  if (leftoverPut(ctx, `bones-${b.k | 0}-${1 + (hash2(Math.round(b.x * 100), Math.round(b.y * 100), 841) < 0.5 ? 0 : 1)}`, b.x * TP, b.y * TP, 1.4)) return;
   const s = [0.5, 0.85, 1.25][b.k] || 0.6, u = (TP / 32) * s, x = b.x * TP, y = b.y * TP, h = (k) => hash2(Math.round(b.x * 100), Math.round(b.y * 100) + k, 841);
   ctx.save(); ctx.translate(x, y); ctx.rotate((b.a / 64) * Math.PI * 2);
   ctx.lineCap = 'round';
@@ -16953,6 +17014,14 @@ function drawBones(ctx, b) {
 /** A charred stump where a plant stood on ash (War scars): a stake of burnt trunk with a split top and its shadow; a fallen log burnt black. */
 function drawStump(ctx, v, i, j, x, y) {
   const k = ((v - 1) % PLANT_KINDS) + 1, ps = (R.look && R.look.plantScale && R.look.plantScale[k - 1]) || 1;
+  // The art (Batch 62, "Regrowth"): the biome's tree family burnt to charcoal (1 in 5 a fallen log), coming back as the
+  // ground heals: bare, then suckers from the roots, then a ring of leafy shoots (the tile is baked again at each step).
+  {
+    const t = tIdx(i, j), h = typeof warHeal === 'function' ? warHeal(t) : 0, st = h >= 0.67 ? 3 : h >= 0.3 ? 2 : 1;
+    const kind = hash2(i, j, 913) < 0.2 ? 'log' : 1 + Math.floor(hash2(i, j, 914) * 3);
+    const cx = x + TP / 2 + (hash2(i, j, 911) - 0.5) * TP * 0.1, cy = y + TP / 2 + (hash2(j, i, 912) - 0.5) * TP * 0.1;
+    if (leftoverPut(ctx, `stump-${kind}-${st}-${renderBiomeAt(t) || biome()}`, cx, cy, 1.5 * Math.min(1.4, 0.7 + 0.35 * ps))) return;
+  }
   const u = (TP / 32) * Math.min(1.4, 0.7 + 0.35 * ps), cx = x + TP / 2 + (hash2(i, j, 911) - 0.5) * TP * 0.1, cy = y + TP / 2 + (hash2(j, i, 912) - 0.5) * TP * 0.1;
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx + 3 * u, cy + 1.5 * u, 4.5 * u, 2 * u, 0.3, 0, Math.PI * 2); ctx.fill();
   if (hash2(i, j, 913) < 0.2) { // a burnt log, fallen
