@@ -1076,6 +1076,7 @@ lit-versus-shaded contrast, the team accent visible at that size. No text, logos
 | `freight-wagon-flat@0/@1`, `freight-wagon-hopper@0/@1` | 256×256 | Wagons, facing right, no shadow, empty |
 | `station@0`, `station@1` | 512×512 | Rail Station (building camera) |
 | `rail-<straight\|curve\|tee\|cross\|end\|level-crossing\|diag>-<q>` (+ `-strip`), `rail-end-<q>-glow` | 128×128 (glow 64×64) | Track tiles, each turn its own render ([Batch 66](#batch-66-the-rail-track-a-colony-guideway-installed); the catenary is drawn over them in code: "Electrified track") |
+| `road-<shape>-<q>` (+ `-strip`, `-verge`), `asphalt-<shape>-<q>[-1w]`, `xl-<piece>-<q>` (+ `-verge`, `-strip`, `-glow`), `gantry-<ew\|ns>-<a\|b>` (+ `-shadow`, `-lit`) | 128×128 (glow 64×64; gantry 144×288) | Road, Asphalt and Express lane tiles and the sign gantry, each turn its own render ([Batch 67](#batch-67-the-roads-kerb-and-blacktop-installed)) |
 | `rail-barrier-up`, `rail-barrier-down`, `rail-lights-on` | 256×256 | The level crossing's barrier overlays |
 | `bridge-…`, `railbridge-…` (`-ew`, `-ns`, `-end-w/e/n/s`, `-ramp-w/e/n/s`) | 256×256 | The bridge kit in two styles |
 | `bridge-pier`, `railbridge-pier` | 256×512 | Piers below a deck tile |
@@ -2142,6 +2143,44 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 67: the roads, kerb and blacktop (installed)
+
+The owner's pick A "Kerb & blacktop" from three rendered road looks (Dec 20 2026), replacing the code-drawn roads
+(`drawRoad`, `drawExpress`, `drawGantry` and the night edge lines of `drawRoadGlow`), closest to them so nothing has to be
+relearnt: Road pale cast concrete in slabs with sawn joints, a centre joint and polished wheel tracks; Asphalt near-black
+with a white edge line, pale-yellow centre dashes (two-way only), oil down each lane and a give-way line at a tee's stem;
+both a raised concrete kerb with its lit top and its shadow. The Express lane is the motorway of the design sheet's A: a
+dark lane between dark shoulders, white and amber edge lines, the dashed lane line, red, amber and white cat's-eyes, a
+concrete jersey barrier on a pair's median, hazard aprons where a road joins, tapered ends with a crash cushion on the
+barrier's nose. Express and Asphalt are told apart by width, barrier and cat's-eyes (checked at normal and far zoom).
+Two pieces the design round lacked were made in the same scene: a lane that **stops** with nothing beyond it (a rounded
+kerb short of the tile's edge, an amber-hatched bay, a white stop line and a row of red studs; a pair's barrier ends in a
+cushioned nose) and lanes **meeting** (a tee, where a lane runs into another's side and its shoulder opens into it with a
+broken edge line, and a junction of four, a yellow box hatched across the middle). The gantry is a galvanised box truss
+with green boards, white rims and lamp hoods. Modelled in 3D (`renderer/b/roadset.js`, straight down, 10 units a tile,
+lit from the top left; the other looks still in it, `?v=b|c`), rendered by `renderer/tools/render_roads.sh`, finished by
+`renderer/post/road_fin.py` and written as WebP by `renderer/tools/install_roads.py`. 323 files, about 310 KB. There was no
+road art before (only the street lamps and the Batch 65 tunnels), so nothing is retired.
+
+| Key | File | What, and how it's drawn |
+|---|---|---|
+| `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (a bend beside a bend it joins: a road laid on a diagonal, `roadBendAt`, as `railStair`), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |
+| `asphalt-<shape>-1w-<q>` | `roads/`, 128×128 | One-way Asphalt (`S.road` ≥ 2): no centre dashes or oil lines, a polished middle. Falls back to the two-way piece |
+| `road-<shape>-<q>-verge` | `roads/`, 128×128, lossless | White mask: the packed dust either side of the kerb. Laid first, tinted per biome (`ROAD_VERGE`: dust on the dry maps, ploughed snow on the Polar Caps, ash on the volcanic; `roadTint`, a canvas per mask, colour and size, no pixels read). Asphalt uses Road's (the same kerb) |
+| `road-<shape>-<q>-strip` | `roads/`, 128×128, lossless | White mask: the kerb's top. Night only (A shows no owner by day): in the night glow map (`roadGlowTile`, from `glowTiles`) tinted the owner's colour as a halo and a line, following bends, ends and junctions where the code's lines ran along tile edges. Asphalt uses Road's |
+| `xl-<piece>-<q>` (+ `-verge`) | `roads/`, 128×128 | The Express lane, picked by `xlPiece` (`laneMate`, the lane and road neighbours, the lane's axis): `pair` 0–3 (q the median's side), `lone` 0–1, `pair-ramp`/`lone-ramp` 0–3 (an ordinary road joining the side; none under an overpass), `lone-cross` 0–1 (roads both sides), `lone-end`/`pair-end`/`pair-endm` 0–3 (narrowing onto a road ahead; `m`: the median on the other side), `bend`/`bend-out`/`bend-in` 0–3 (a lone bend, the outer and inner lane of a pair's corner), `lone-stop`/`pair-stop`/`pair-stopm` 0–3 (nothing beyond: a lone lane with both ends open stops toward its traffic), `lone-tee`/`pair-tee` 0–3 (q the side with no lane) and `junction` 0. Wear and the one-way arrows stay code over it |
+| `xl-<piece>-<q>-strip`, `-glow` | `roads/`, 128×128 lossless; glow 64×64 | A pair's barrier crest (the owner's colour at night, with a wider halo) and the cat's-eyes and studs, bloomed, laid three times over in the night glow map so a stud reads at its 16 px a tile |
+| `gantry-<ew\|ns>-<a\|b>` (+ `-shadow`, `-lit`) | `roads/`, 144×288 (ns 288×144); shadow half size, lossless | The sign gantry (`a`: the boards on sides [−1, +1] of the beam, `b`: [+1, −1]). `drawGantryArt`: 1.15 × 2.3 tiles about the span's middle, lifted 0.22 tile, its `-shadow` down-sun by the time of day, the footings and posts' feet in code below it, the art graded (`withTod`); at night where the `-lit` wash falls the boards in their day colours (one canvas a size), and a little of the wash added, each lane's lamp by itself (`gantryLamp`) |
+
+Unchanged and meeting them edge to edge: the Batch 65 bridge decks and junctions, the tunnel pieces and portals, the
+Batch 66 level-crossing deck (the road pieces underneath: surface 0.40 tile, kerb to 0.50), the street lamps on the
+verge. Kept as code: wear (cracks and potholes), the one-way arrows, traffic lights, the congestion overlay, paving marks,
+the overpass deck. While a piece's art is not in, the code draws the road as before; `bakedArt` takes the `road-`,
+`asphalt-` and `xl-` keys, so art arriving late bakes the map again. Drawing only; the simulation is unchanged. On the
+owner's late save (Immense, 1191 road tiles; headless software rendering, four runs each) the map bakes a touch faster
+(bakeMap about 780 → 750 ms; the night glow map's share about 50 → 60 ms with the roads in it), frames are flat by day
+(about 18 ms at normal zoom, 28 ms far out) and a little lower at night (about 44 → 40 ms: the per-frame road lines gone).
 
 ### Batch 66: the rail track, a colony guideway (installed)
 
