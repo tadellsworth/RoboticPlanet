@@ -1527,7 +1527,7 @@ const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', 
   // (Batch 61: the rest; the hare's sheet goes by its coat, FAUNA_DRAW.hare)
   alligator: 'alligator', lizard: 'lizard', turtle: 'turtle', crab: 'crab', crawler: 'crawler', switchtail: 'switchtail', fox: 'fox', arcticfox: 'arcticfox',
   hare: 'hare', crow1: 'crow', crow: 'crow', raven: 'raven', duskbat: 'bat', embermoth: 'moth', deer: 'deer', bison: 'bison', herd: 'gnu',
-  sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull' };
+  sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull', heron: 'heron' }; // (the heron: Batch 63)
 const FAUNA_SHEET_LIFT = { hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
 const FAUNA_ART = { keys: null, regrade: 0 };
 
@@ -1609,6 +1609,18 @@ function faunaArtFrame(sheet, pose, m, a) {
     return m.sp > a.K.speed * 1.5 ? 6 + k : k;
   }
   if (pose === 'swim') return 0;
+  if (pose === 'wade') {
+    // the heron: taking off or landing (on the ground still: wings up, wings down on the beat); the strike's reach on the
+    // code's own 0.4 s envelope, coming back up with a fish every other strike or so; the wading step; standing
+    if (m.fly) return Math.sin(m.ph * 0.45) > 0 ? 12 : 13;
+    const since = FAUNA.t - (m.strike ?? -99);
+    if (since >= 0 && since < 0.4) {
+      const k = Math.sin((since / 0.4) * Math.PI), back = since > 0.2 && cyc(m.strike * 7.31) < 0.5;
+      return k > 0.85 ? 9 : k > 0.5 ? (back ? 10 : 8) : k > 0.15 ? (back ? 11 : 7) : 6;
+    }
+    return m.mv ? Math.floor(cyc(FAUNA.t * 0.56 + m.ph / TAU) * 6) % 6 : 6; // (about one stride to its body length, at its 0.14 tiles a second)
+  }
+  if (sheet === 'heron') return Math.floor(cyc((m.ph * 0.45) / TAU) * 6) % 6; // (its slow beat, the code's flap)
   if (sheet === 'bat') { const k = Math.floor(cyc(m.ph / TAU) * 6) % 6, b = m.bank || 0; return b < -0.4 ? 6 + k : b > 0.4 ? 12 + k : k; } // (banked: one wing shorter)
   if (sheet === 'sailwing' || sheet === 'cavewing') return Math.floor(cyc(m.ph * (sheet === 'sailwing' ? 1.18 : 0.9) / TAU) * 6) % 6; // (one slow beat)
   if (sheet === 'moth') { const c = Math.cos(m.ph); return Math.abs(c) > 0.8 ? 0 : Math.abs(c) < 0.3 ? 2 : Math.sin(m.ph) * c > 0 ? 1 : 3; }
@@ -1632,7 +1644,7 @@ function faunaArtFrame(sheet, pose, m, a) {
 }
 
 /** Draw a's member m from its sheet if the art is in: part true (in the air), false (on the ground) or 'shadow'. pose:
- *  'fly', 'perch', 'walk' (top-down), 'side' (side on) or 'swim'. f the heading for top-down sheets, flip for side-on ones;
+ *  'fly', 'perch', 'walk' (top-down), 'side' (side on), 'swim' or 'wade' (the heron). f the heading for top-down sheets, flip for side-on ones;
  *  sheet: another than the kind's (the hare's coat). False: draw it in code. */
 function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip, sheet) {
   if (s < 3) return false;
@@ -2617,9 +2629,10 @@ const FAUNA_DRAW = {
     ctx.restore();
   },
 
-  /** Blackwater's heron stands over the shallows, then unfolds its neck in a fishing strike. */
+  /** Blackwater's heron stands over the shallows, then unfolds its neck in a fishing strike (the sprites: Batch 63). */
   heron(ctx, x, y, s, m, a, air) {
     const [slate, pale, ink] = a.K.col;
+    if (air && faunaArtDraw(ctx, x, y, s, m, a, air, 'fly', m.f, 1)) return;
     if (air) {
       const shadow = air === 'shadow', phase = m.ph * 0.45;
       faunaWings(ctx, x, y, s * 1.92, m.f, phase, a.K.col, air, { broad: true, tips: true });
@@ -2651,6 +2664,9 @@ const FAUNA_DRAW = {
       ctx.strokeStyle = faunaCol('#dfeef2', 0.2, 0.45 * (1 - spread)); ctx.lineWidth = Math.max(0.012, 0.5 / s);
       ctx.beginPath(); ctx.ellipse(0.06, 0.011, 0.10 + 0.35 * spread, 0.035 + 0.09 * spread, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'wade', 0, faunaSide(m))) return; // (the shadow and the rings stay in code)
+    ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
 
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const far of [true, false]) {

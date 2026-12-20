@@ -42,6 +42,10 @@ WINGS.songbird.col.gTip = WINGS.songbird.col.bar;
 WINGS.crow = { ...WINGS.hawk, tip: [-0.1, 0.86], le: [0.19, 0.42], fingers: 5, col: { cov: '#26242e', covEdge: '#4a4860', bar: '#2a2834', gTip: '#3a3848', flight: '#1c1b22', flightEdge: '#4e4c60', tert: '#22202a', tertEdge: '#46445a', pTip: '#141318' } };
 WINGS.gull = { ...WINGS.goose, root: [0.12, 0.05], le: [0.17, 0.46], tip: [-0.14, 0.98], wristZ: 0.44, pTE: [[-0.14, 0.98], [-0.3, 0.8], [-0.27, 0.46]], sTE: [[-0.27, 0.46], [-0.28, 0.25], [-0.17, 0.05]],
   col: { cov: '#bcc5c7', covEdge: '#d6dcdd', gTip: '#e6eaea', flight: '#1e2226', flightEdge: '#f4f4f0', sec: '#b0babd', secEdge: '#f4f4f0', tert: '#aab4b8', tertEdge: '#f4f4f0', pTip: '#16181a' } };
+// (the heron) broad and rounded, slightly fingered: blue-grey coverts over near-black flight feathers
+WINGS.heron = { ...WINGS.owl, root: [0.14, 0.06], le: [0.2, 0.5], tip: [-0.14, 1.04], wristZ: 0.48, fingers: 3,
+  pTE: [[-0.14, 1.04], [-0.38, 0.96], [-0.43, 0.56]], np: 9, pw: 0.15, sTE: [[-0.43, 0.56], [-0.45, 0.28], [-0.27, 0.06]], ns: 11, sw: 0.12,
+  col: { cov: '#8c96a0', covEdge: '#aab4bc', gTip: '#9aa4ae', flight: '#2c3036', flightEdge: '#525a62', sec: '#3c434a', secEdge: '#646c74', tert: '#7c8690', tertEdge: '#a2acb4', pTip: '#1e2126' } };
 WINGS.raven = { ...WINGS.hawk, root: [0.17, 0.07], le: [0.21, 0.47], tip: [-0.12, 0.95], wristZ: 0.46, fingers: 5, col: { ...WINGS.crow.col, cov: '#202028', flight: '#18171e' } };
 // the snowbird: the songbird's wing in snow-bunting colours (white panels, black primaries)
 WINGS.snowbird = { ...WINGS.songbird, col: { cov: '#f2efe8', covEdge: '#ffffff', bar: '#ffffff', gTip: '#ffffff', flight: '#1e1a18', flightEdge: '#6a5e52', sec: '#f4f2ec', secEdge: '#c8c0b4', tert: '#3a2e26', tertEdge: '#c89a68' } };
@@ -160,6 +164,17 @@ POSES.crow = POSES.hawk; POSES.raven = POSES.hawk;
 // (Batch 61) the gull: the goose's steady beat on long narrow wings, and the landing (wings drawn in, tail fanned)
 POSES.gull = [...POSES.goose, { name: 'land', a1: 0.35, a2: 0.7, sw: 0.3, hs: 0.95, tail: 1.0 }];
 POSES.snowyowl = POSES.owl;
+// (the heron) a slow, deep beat, in the order of the code's flap: spread on the downstroke, down, low, the upstroke flexed, up,
+// coming down (the neck folded and the legs trailing are the heron's own, b/fauna_heron.js)
+POSES.heron = [
+  { name: 'spread', a1: 0.02, a2: -0.06, sw: -0.05, hs: -0.04, tail: 0.4 },
+  { name: 'down', a1: -0.32, a2: -0.5, sw: -0.07, hs: 0.0, tail: 0.4 },
+  { name: 'low', a1: -0.55, a2: -0.8, sw: -0.08, hs: 0.08, tail: 0.4 },
+  { name: 'recover', a1: 0.05, a2: 0.45, sw: 0.22, hs: 0.8, tail: 0.3 },
+  { name: 'up', a1: 0.68, a2: 0.85, sw: 0.06, hs: 0.3, tail: 0.3 },
+  { name: 'mid', a1: 0.34, a2: 0.36, sw: 0.0, hs: 0.08, tail: 0.35 },
+];
+
 
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rot = (p, c, a) => { const dx = p[0] - c[0], dz = p[1] - c[1], C = Math.cos(a), S = Math.sin(a); return [c[0] + dx * C + dz * S, c[1] - dx * S + dz * C]; };

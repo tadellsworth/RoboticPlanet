@@ -8,10 +8,12 @@
 //   ?c=snowbird (as the songbird), ?c=vulture&f=0..7 (soar, rock L/R, flex, flap), ?c=owl|snowyowl&f=0..5 (glide, the beat),
 //   ?c=goose&f=0..5 (the beat), ?c=beetle&f=0..7 (the ash beetle: walk 0..5, still, wing cases parted)
 // The installed set (art/fauna, ART_GUIDE Batch 60) is rendered by tools/render_fauna.sh and finished by tools/install_fauna.py.
+//   ?c=heron&pose=wade|fly          the heron's own rig (b/fauna_heron.js, Batch 63)
 //   ?style=ink                      option C
 import { molekit } from './murmur_moleskit.js';
 import { WINGS, feathers, POSES, fold } from './fauna_shapes.js';
 import { kin, KIN_FRAME } from './fauna_kin.js';
+import { heron, HERON_FRAME } from './fauna_heron.js';
 
 const Q = new URLSearchParams(location.search);
 const C = Q.get('c') || 'songbird', POSE = Q.get('pose') || (C === 'hinge' || C === 'beetle' ? 'walk' : 'fly'), F = +(Q.get('f') || 0);
@@ -24,7 +26,8 @@ export const FRAME = { songbird: { fly: 2.0, perch: 1.3 }, snowbird: { fly: 2.0,
 // (Batch 61: the rest, from b/fauna_kin.js: [frame width in s, the body's centre x, and for side-on poses the ground's depth below
 // the frame's centre]; the game's anchor is (0.5 - cx / W, 0.5 + depth * cos(0.42) / W))
 for (const [k, poses] of Object.entries(KIN_FRAME)) for (const [p, v] of Object.entries(poses)) (FRAME[k] = FRAME[k] || {})[p] = v;
-const SIDE = { perch: 1, side: 1, swim: 1, leap: 1 };
+FRAME.heron = HERON_FRAME; // (the heron, b/fauna_heron.js: wading side on, flying top-down)
+const SIDE = { perch: 1, side: 1, swim: 1, leap: 1, wade: 1 };
 
 export default function (L) {
   const { THREE } = L;
@@ -398,7 +401,8 @@ export default function (L) {
     }
   }
 
-  if (KIN) kin(C, POSE, F, { L, THREE, K, root, mat, tex, hex });
+  if (C === 'heron') heron(POSE, F, { L, THREE, K, root, mat, featherSheet, paintFeathers });
+  else if (KIN) kin(C, POSE, F, { L, THREE, K, root, mat, tex, hex });
   else if (C === 'hinge') hinge(); else if (C === 'beetle') beetle(); else bird(C);
 
   /* ---------- option C: cel shading in three bands ---------- */

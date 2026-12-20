@@ -62,6 +62,9 @@ SPEC = {
     'dolphin-leap': (3, 96, 1.75, [0.569, 0.5], False, False, ''),
     'sailwing-fly': (6, 128, 2.1, [0.548, 0.5], True, False, 'alien'),
     'cavewing-fly': (6, 128, 2.1, [0.548, 0.5], True, False, 'hollow'),
+    # Batch 63: the heron (b/fauna_heron.js): side on in the shallows (wade, strike, catch, take off), top-down in flight
+    'heron-wade': (14, 168, 2.1, [0.405, 0.761], False, False, 'swamp'),
+    'heron-fly': (6, 128, 2.4, [0.5, 0.5], True, False, 'swamp'),
 }
 
 
@@ -75,6 +78,20 @@ def whiten(strip):
     if not px: return strip
     px.sort(key=lambda p: p[0] + p[1] + p[2]); hi = px[int(len(px) * 0.9)]
     k = [t / max(1, c) for c, t in zip(hi[:3], (238, 241, 244))]
+    r, g, b, a = strip.split()
+    return Image.merge('RGBA', [ch.point(lambda v, kk=kk: min(255, int(v * kk))) for ch, kk in zip((r, g, b), k)] + [a])
+
+
+# (Batch 63) grey plumage: the warm sun leaves it a khaki grey; the strip's mid-tones are balanced back to the code's slate
+COOL = {'heron-wade': (142, 152, 162), 'heron-fly': (142, 152, 162)}
+
+
+def cool(strip, target):
+    px = [p for p in strip.getdata() if p[3] == 255 and 60 < sum(p[:3]) / 3 < 200]
+    if not px: return strip
+    mean = [sum(p[i] for p in px) / len(px) for i in range(3)]
+    lum, tl = sum(mean) / 3, sum(target) / 3
+    k = [t / tl * lum / max(1, m) for m, t in zip(mean, target)]
     r, g, b, a = strip.split()
     return Image.merge('RGBA', [ch.point(lambda v, kk=kk: min(255, int(v * kk))) for ch, kk in zip((r, g, b), k)] + [a])
 
@@ -115,6 +132,7 @@ for kp, (n, px, w, anchor, shadow, glow, biome) in SPEC.items():
             gl.paste(gi, (f * px, 0))
     suf = f'-{biome}' if biome else ''
     if kp in WHITE: strip = whiten(strip)
+    if kp in COOL: strip = cool(strip, COOL[kp])
     total += save(strip, kp, 88)
     lines.append(f"  'fauna-{kp}{suf}': {{ src: 'fauna/{kp}.webp', frames: {n}, scale: {w}, anchor: {anchor} }},")
     if shadow:

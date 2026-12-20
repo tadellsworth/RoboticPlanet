@@ -707,6 +707,11 @@ const ART_MANIFEST = {
   'fauna-sailwing-fly-shadow-alien': { src: 'fauna/sailwing-fly-shadow.webp', frames: 6, scale: 2.1, anchor: [0.548, 0.5] },
   'fauna-cavewing-fly-hollow': { src: 'fauna/cavewing-fly.webp', frames: 6, scale: 2.1, anchor: [0.548, 0.5] },
   'fauna-cavewing-fly-shadow-hollow': { src: 'fauna/cavewing-fly-shadow.webp', frames: 6, scale: 2.1, anchor: [0.548, 0.5] },
+  // (Batch 63) the heron: wading side on (step 0..5, standing 6, the strike 7..9, back up with a fish 10..11, wings up and
+  // down taking off or landing 12..13), and top-down in flight, the neck folded and the legs trailing
+  'fauna-heron-wade-swamp': { src: 'fauna/heron-wade.webp', frames: 14, scale: 2.1, anchor: [0.405, 0.761] },
+  'fauna-heron-fly-swamp': { src: 'fauna/heron-fly.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
+  'fauna-heron-fly-shadow-swamp': { src: 'fauna/heron-fly-shadow.webp', frames: 6, scale: 2.4, anchor: [0.5, 0.5] },
   // Still to make (placeholders are drawn until these exist):
   //   resources: crop, uranium          ground: fertile, slope, cliff     markers: missile, rally, oneway
   //   goods:     icon-fiber … icon-warhead (12 HUD icons)

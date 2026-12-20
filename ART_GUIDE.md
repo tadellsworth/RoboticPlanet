@@ -2183,7 +2183,28 @@ drawing in code while its art isn't in):
   already. On the sharp map with live plants (`natPlants`) stumps are drawn each frame as before, an image now in place
   of the paths.
 
-### Batch 61: the rest of the wildlife (installed; the heron, the frog and the bat left in code)
+### Batch 63: the heron (installed; its rings and shadow drawn in code)
+
+The owner's request (Dec 20 2026, "Do the heron"): the last animal drawn in code, in Batch 61's style A, on its own rig
+because its neck changes shape with what it does. Modelled in `renderer/b/fauna_heron.js` (the body, the neck as a tube
+through the code's own S and strike points, the head, crest, bill and fish, two-bone legs with the heel bending back),
+its open wings from `b/fauna.js`'s feather sheets with `WINGS.heron` and `POSES.heron` in `b/fauna_shapes.js`; rendered by
+`renderer/tools/render_fauna2.sh <out> heron`, finished by `ONLY="heron-wade heron-fly" python3 tools/install_fauna.py
+<out>`, which balances the grey plumage back to the code's slate (`COOL`: the warm sun leaves it khaki). About 50 KB.
+
+| Key (`fauna-…`) | Frames × px | Scale | What it is |
+|---|---|---|---|
+| `heron-wade-swamp` | 14 × 168 | 2.1 | Side on (anchor the feet): a wading step 0-5 (one stride of the code's leg swing), standing 6 (the S tucked), the strike 7-9 (the neck straightening into one long low sweep, the bill in the water at 9), back up with a fish 10-11, taking off or landing near the ground 12-13 (wings up, wings down, legs hanging). The frame is wide so the raised wings fit |
+| `heron-fly-swamp` (`-shadow`) | 6 × 128 | 2.4 | Top-down: the slow beat (spread, down, low, flexed upstroke, up, coming down), broad blue-grey wings with near-black flight feathers, the neck folded back into a pale bulge, the legs trailing past the tail |
+
+In the game (`FAUNA_DRAW.heron`, `faunaArtFrame`'s `wade` pose): the strike frames follow the code's own 0.4 s sine
+envelope (`m.strike`), the way back up holding a fish on about half the strikes (from the strike's time, so it doesn't
+flicker); taking off and landing while still under 0.25 tiles up (`m.fly`) alternate the wing frames on the code's flap
+(`m.ph × 0.45`); a wading heron steps about once a body length (`FAUNA.t × 0.56`: the code's legs held one pose); the
+flight frames are the code's flap. Flipped by `faunaSide`, the ellipse shadow and the water rings stay in code, night is
+`faunaGraded`, and the code shapes are the fallback.
+
+### Batch 61: the rest of the wildlife (installed; the heron followed in Batch 63, the frog and the bat left in code)
 
 The animals the review rated OK (and then the ones it rated good), in Batch 60's style A "Rendered 3D" so every animal on the
 map matches: the same kit, light, sprite rules and hook. Modelled in `renderer/b/fauna_kin.js` (the four-legged walkers, the
@@ -3847,8 +3868,8 @@ Red foxes have dark shins, sharp ears and a long white-tipped brush. Arctic foxe
 shorter muzzles and rounded ears. Geese carry a white cheek patch in both poses, with a long neck stretched
 forward in flight and a widening wake on the water. Turtle shells have a domed profile, a pale rim and
 separate scutes. Cinderlands ash beetles have six legs and a warm seam between dark wing cases. (The songbirds, snowbirds, hawks, vultures, owls and geese in
-flight, the hinge-back and the ash beetle are rendered sprites now: Batch 60; nearly all the rest followed in Batch 61, all but
-the heron, the frog and the unused bat; these shapes are their fallback.) Ember moths
+flight, the hinge-back and the ash beetle are rendered sprites now: Batch 60; nearly all the rest followed in Batch 61 and the heron in
+Batch 63, all but the frog and the unused bat; these shapes are their fallback.) Ember moths
 have charcoal forewings, rust-colored hindwings and bright bands that flicker as they flap.
 
 Blackwater herons fold an S-shaped neck while wading and extend it in a fishing strike. In flight,
