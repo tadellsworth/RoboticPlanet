@@ -51,10 +51,14 @@
  *              anchor ('bottom' or [x, y]), a 3/4-view base only, plus head images turret-head-0@0 … turret-head-7@0
  *              (and @1): the gun head alone on the same canvas, facing right (0), then each 45° step
  *              clockwise on screen (1 down-right … 6 up/away, 7 up-right). 16 heads (0-15) also work.
- *   Markers:   missile (in flight, facing right; 128x128)  rally (your rally flag; 128x128)
+ *   Markers:   missile@T (in flight, facing right; 128x128, with missile-flame-glow), bomb@T, bomb-napalm, shell@T (ART_GUIDE
+ *              Batch 65)  rally (your rally flag; 128x128)
  *              oneway (arrow painted on a one-way path, pointing right; 64x64)
  *   Wildlife:  fauna-<kind>-<pose> strips (frames, scale = frame width in the kind's size, anchor), with -shadow and -glow
  *              strips and a biome suffix for a species of one biome; fauna-whale-blow (ART_GUIDE Batch 60)
+ *   Batch 65:  maw-mound (+ -glow), murmur-dead-<swarmer|brute>, tunnel-road-<piece|portal-side> and tunnel-rail-<vent|portal-side>
+ *              (+ -glow), runway-<end|aim|mid>, loot-crate (+ -team), load-<good>, feed-belt-f<0-3>, feed-pipe,
+ *              <bridge|skybridge|railbridge>-j-<arms>, armor-<loco|wagon|gun-base|gun-pulse>@T, armor-gun-flak
  *   Leftovers: scrap-<bits|hull|wreck>-<n> (+ -team masks), scrap-rubble-<n>, scrap-cut-<n>, bones-<k>-<n>, heal-order, and per
  *              biome heal-<b>, heal-flowers-<b>, stump-<1|2|3|log>-<stage>-<b> (the war's leftovers: ART_GUIDE Batch 62)
  *   Effects:   nuke-blast (a 6×4 sprite sheet, 24 frames)  nuke-scorch (the scorched crater)
@@ -484,6 +488,30 @@ const ART_MANIFEST = {
   // Pipeline tiles (renderer/b/pipe.js), 256 px straight down, turned to fit like the rail pieces.
   ...files('pipes', ['pipe-straight', 'pipe-corner', 'pipe-tee', 'pipe-cross', 'pipe-end', 'pipe-raised']),
   'smoke-exhaust-heavy': { src: 'effects/fx-exhaust-heavy.webp', frames: 12, cols: 4 },
+  // The last crude code drawings rendered (ART_GUIDE Batch 65, the owner's picks; renderer/b/crude.js, made by
+  // renderer/tools/render_crude.sh and install_crude.py). The code drawing stays the fallback for each.
+  // Road and rail tunnels through rock (pick A "Cut-and-cover lid"), baked with the ground like the track: the road's bore
+  // piece for its arms (e, ew, es, esw, x: turned clockwise to fit, drawCrossing) and a portal for each side that opens
+  // onto open ground (not turned); the rail tunnel's vent cap and portals (drawRailTunnel). 128 px; each with a -glow
+  // layer (64 px) for the night glow map (roadTunnelGlow, railTunnelGlow).
+  ...files('roads', ['tunnel-road-e', 'tunnel-road-ew', 'tunnel-road-es', 'tunnel-road-esw', 'tunnel-road-x', 'tunnel-road-portal-n', 'tunnel-road-portal-e', 'tunnel-road-portal-s', 'tunnel-road-portal-w'].flatMap((k) => [k, k + '-glow'])),
+  ...files('rail', ['tunnel-rail-vent', 'tunnel-rail-portal-n', 'tunnel-rail-portal-e', 'tunnel-rail-portal-s', 'tunnel-rail-portal-w'].flatMap((k) => [k, k + '-glow'])),
+  // The Airfield's runway (pick A "Asphalt airstrip"): a tile each along +x (end, aiming point, plain middle; the far half
+  // turned round), the strip 0.84 of the tile wide, the edge lights' fittings every half tile where drawRunway lights them.
+  ...files('buildings', ['runway-end', 'runway-aim', 'runway-mid']),
+  // Missiles, bombs and shells in flight (pick A "Strike missile / iron bomb"), nose along +x, 128 px: team versions, the
+  // missile's flame (added, flickering), the napalm canister.
+  ...files('effects', ['missile@0', 'missile@1', 'missile-flame-glow', 'bomb@0', 'bomb@1', 'bomb-napalm', 'shell@0', 'shell@1']),
+  // A loot crate (pick A "Salvage crate"), seen from 70 degrees, with its lid's mask (-team: tinted the good's colour).
+  ...files('effects', ['loot-crate', 'loot-crate-team']),
+  // Loose cargo on trucks and trains (pick A "Loose bulk"), one sprite per good laid in each of the bed's cells.
+  ...files('bots', ['fiber', 'stone', 'ore', 'crystal', 'alloy', 'chip', 'crude', 'fuel', 'cement', 'asphalt', 'ammo', 'warhead', 'uranium', 'fissile'].map((g) => 'load-' + g)),
+  // Feed conveyors (pick A "Troughed belt"): 4 frames of the belt running toward +x (the building fed), and the pipe for
+  // Crude and Fuel; 2:1, tiled along the link (drawFeedLink).
+  ...files('buildings', ['feed-belt-f0', 'feed-belt-f1', 'feed-belt-f2', 'feed-belt-f3', 'feed-pipe']),
+  // Armoured trains (pick A "Riveted skirts"): plate overlays in the freight cars' frame, the gun ring, the pulse cannon's
+  // head (and its emitter's light) and the twin flak head, turned in code (drawTrainArmor).
+  ...files('bots', ['armor-loco@0', 'armor-loco@1', 'armor-wagon@0', 'armor-wagon@1', 'armor-gun-base@0', 'armor-gun-base@1', 'armor-gun-pulse@0', 'armor-gun-pulse@1', 'armor-gun-pulse@0-glow', 'armor-gun-pulse@1-glow', 'armor-gun-flak']),
 
   // Military buildings (Versus), with team versions: @0 yours (cyan lights), @1 the rival's (red).
   'armory@0': B3D('buildings/armory@0.webp'),
@@ -596,10 +624,23 @@ const ART_MANIFEST = {
   // (8 frames of 128x128 in a row: the shards came from the left).
   'fx-spit': 'effects/fx-spit.webp', 'fx-spit-glow': 'effects/fx-spit-glow.webp',
   'fx-spit-hit': { src: 'effects/fx-spit-hit.webp', frames: 8, cols: 8 },
+  // Horde's Maw (ART_GUIDE Batch 65, the owner's pick B "Geode cage": renderer/b/maw.js v=b): the level-3 Burrow, seven
+  // great spires bowing in over its throat and the cracked, crystal-flecked ground round it, in one sprite drawn round the
+  // Maw's tile (drawMaw: 8.42 tiles across, the mound's middle at [0.5, 0.56]); its crystal light alone (-glow, added and
+  // breathing with the pulse). Murmur art (loaded with them), re-lit in tod/<time>/buildings (MURMUR_TOD_KEYS).
+  'maw-mound': { src: 'buildings/maw-mound.webp', scale: 8.418, anchor: [0.5, 0.56] },
+  'maw-mound-glow': { src: 'buildings/maw-mound-glow.webp', scale: 8.418, anchor: [0.5, 0.56] },
+  // The Murmur dead (Batch 65, pick A "Fallen": renderer/b/dead.js d=a): the game's own Scuttler and Brute rolled onto
+  // their side, the crystal dark; 1.2 times the living one's frame (drawMurmurBody), re-lit in tod/<time>/bots.
+  ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute']),
   // Tiles (128x128, straight down): railway track pieces, the bridge kit (water, sky, rail; piers and
   // towers 128x256, the suspension cable 512x128) and the Sky islands canyon set.
   ...files('rail', ['rail-straight', 'rail-curve', 'rail-tee', 'rail-cross', 'rail-end', 'rail-level-crossing', 'rail-barrier-up', 'rail-barrier-down', 'rail-lights-on']),
   ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ew', 'ns', 'end-w', 'end-e', 'end-n', 'end-s', 'ramp-w', 'ramp-e', 'ramp-n', 'ramp-s', 'pier'].map((p) => `${k}-${p}`)).concat(['skybridge-tower', 'skybridge-tower-lamp', 'skybridge-cable'])),
+  // Bridge bends and junctions (ART_GUIDE Batch 65, the owner's pick C "Curved deck": renderer/b/bridgej.js v=c), where a
+  // bridge's arms run both ways (drawBridge): one piece per set of arms (n e s w in that order), on bridge.js's grid so
+  // they meet the straight pieces at the tile edge; not turned (lit from the upper left).
+  ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ne', 'es', 'sw', 'nw', 'nes', 'esw', 'nsw', 'new', 'nesw'].map((a) => `${k}-j-${a}`))),
   // A Viaduct's abutment tile (renderer/b/bridge.js piece abut-*): viaduct-abut-e when its span leaves eastward.
   ...files('bridges', ['viaduct-abut-w', 'viaduct-abut-e', 'viaduct-abut-n', 'viaduct-abut-s']),
   ...files('canyon', ['', '-jungle', '-polar', '-autumn', '-savanna', '-swamp', '-volcanic', '-lunar', '-alien', '-hollow'].flatMap((b) => ['chasm', 'chasm-wall', 'chasm-wall-2', 'chasm-lip-n', 'chasm-lip-w', 'chasm-lip-e'].map((k) => k + b))),
