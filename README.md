@@ -6827,6 +6827,12 @@ biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-f
 `-team` mask tinted to the owner's colour (`scrap-*`, `scrapArt`), bones a bleached skeleton (`bones-<k>-<n>`), and burnt
 stumps charcoal stumps by tree family that sprout and leaf out as the ground heals (`stump-<v>-<stage>-<b>`); modelled in
 `renderer/b/leftovers.js` (`renderer/tools/render_leftovers.sh`, `install_leftovers.py`), the code drawing kept as the fallback.
+Boulders, Ore veins and Crystal clusters are dressed for each biome (ART_GUIDE Batch 64, the owner's go-ahead, about
+570 KB, each set loaded with its biome): one shape per resource everywhere, the biome's rock and what lies on it (snow,
+moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
+Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `resourceGlow`). `resArt` takes
+the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
+`renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`).
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be

@@ -302,7 +302,7 @@ function bakedArtPending() { return artBakedLeft; }
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -1099,7 +1099,8 @@ function glowOcc(G, i0, j0, i1, j1) {
  */
 function resourceGlow(ctx, type, amt, grow, i, j) {
   const cx = i * TP + TP / 2, cy = j * TP + TP / 2;
-  const g = (type === R_CROP || type === R_URANIUM) && ART[RES[type].key] && ART[RES[type].key + '-glow'];
+  const g = (type === R_CROP || type === R_URANIUM) ? ART[RES[type].key] && ART[RES[type].key + '-glow']
+    : (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) ? resArt(type, i, j, true) : null; // (ore veins, crystals; the Alien and Hollow Boulders' caps)
   if (g) { // (a crop's pods glow dimmer until it is ripe)
     ctx.globalAlpha = type === R_CROP && grow < 1 ? 0.2 + 0.5 * grow : 1;
     drawArt(ctx, g, cx, cy, TP * resArtScale(type, amt, grow, i, j));
@@ -4164,11 +4165,23 @@ function resArtScale(type, amt, grow, i, j) {
   return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
 }
 
+/**
+ * A Boulder's, Ore vein's or Crystal cluster's art (or, with glow, its light at night) for the biome at tile i, j (each
+ * region its own on a two-biome map; without a tile, the map's): the biome's own (ART_GUIDE Batch 64, loaded with the
+ * biome), else the Desert's, which is also every biome's while its own is on its way. A glow goes with the sprite drawn.
+ */
+function resArt(type, i, j, glow) {
+  const k = RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+  const own = ART[`${k}-${b}`];
+  return glow ? (own ? ART[`${k}-glow-${b}`] : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
+}
+
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
-  const art = ART[RES[type].key] || (type === R_VEIN ? ART['vein-hollow'] : null); // (the Bloom veins' art comes with the Hollow's)
+  const art = (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL ? resArt(type, i, j) : ART[RES[type].key]) ||
+    (type === R_VEIN ? ART['vein-hollow'] : null); // (each biome's own deposits; the Bloom veins' art comes with the Hollow's)
   if (art) {
     ctx.globalAlpha = (type === R_STALK || type === R_CROP || type === R_VEIN) && grow < 1 ? 0.85 : 1;
     drawArt(ctx, art, cx, cy, s * resArtScale(type, amt, grow, i, j));
@@ -11501,7 +11514,7 @@ function drawDepletedRes(ctx, x, y, z, res) {
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, Math.PI * 2); ctx.clip();
   ctx.globalAlpha *= 0.75;
-  const art = ART[RES[res].key];
+  const art = res === R_BOULDER || res === R_ORE || res === R_CRYSTAL ? resArt(res) : ART[RES[res].key];
   if (art) drawArt(ctx, art, x, y + r * 0.05, r * 2.2);
   else drawResource(ctx, res, RES[res].amount, 1, x, y, r * 2, 0, 0);
   ctx.restore();

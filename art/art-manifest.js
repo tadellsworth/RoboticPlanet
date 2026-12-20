@@ -111,6 +111,21 @@ function leftoverSet(b) {
   return out;
 }
 
+/**
+ * A biome's Boulder, Ore vein and Crystal cluster (ART_GUIDE Batch 64; renderer/b/deposits.js): the same shape in every
+ * biome, dressed for it (its rock, what settles on it, what grows at its foot), 256 px a tile like the rest of
+ * resources/. Keys end -<biome> (LAZY_BIOMES), so each set loads with its biome. Ore and Crystal (and the Alien and
+ * Hollow Boulders) have their light at night in -glow images. The Desert's set is resources/<key>.webp: also what a
+ * biome without its own version (or before it has loaded) draws.
+ */
+const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'] };
+function depositSet(b) {
+  const out = {};
+  for (const k of ['boulder', 'ore', 'crystal']) out[`${k}-${b}`] = `biomes/${b}/${k}.webp`;
+  for (const k of RES_GLOWS[b] || ['ore', 'crystal']) out[`${k}-glow-${b}`] = `biomes/${b}/${k}-glow.webp`;
+  return out;
+}
+
 /** A robot's driving frames for both teams plus its brake and boost overlays (WebP). */
 function driveSet(type) {
   const out = {};
@@ -198,9 +213,11 @@ const ART_MANIFEST = {
   vent: 'resources/vent.webp', 'vent-glow': 'resources/vent-glow.webp',
   // (Fiber's Stalks have no art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; and Oil
   // none either: a seep is a puddle of crude made in code from its tiles, js/seep.js.)
+  // The Desert's Boulder, Ore vein and Crystal cluster (Batch 64), and the fallback for every other biome's (depositSet)
   boulder: 'resources/boulder.webp',
-  ore: 'resources/ore.webp',
-  crystal: 'resources/crystal.webp',
+  ore: 'resources/ore.webp', 'ore-glow': 'resources/ore-glow.webp',
+  crystal: 'resources/crystal.webp', 'crystal-glow': 'resources/crystal-glow.webp',
+  ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
 
   // Priority 2: production buildings
   'harvester@0': B3D('buildings/harvester@0.webp'), 'harvester@1': B3D('buildings/harvester@1.webp'),

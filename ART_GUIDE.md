@@ -243,7 +243,7 @@ Make them roughly in this order. The first few change the look of the game the m
 | `warbot@0`, `warbot@1` | Combat bot | An aggressive, low-slung combat robot seen from directly above, facing right: an arrowhead or wedge-shaped armoured chassis, twin forward weapon barrels, team-colour glowing armour seams and visor. Clearly more dangerous than the worker. |
 | `ground` | Basic sand tile (128×128, **seamless, opaque**) | A seamless top-down texture of rust-ochre alien sand and packed dust with small pebbles and subtle wind ripples. Low contrast so buildings stand out on it. |
 | `stalk` | Fungal plants, harvested for Fiber (no longer an image: Lantern Cane, drawn in code, [Batch 34](#batch-34-fibers-stalks-as-lantern-cane-installed-drawn-in-code)) | A small cluster of 2–3 alien fungal stalks seen from above: thin dark-teal stems topped with glowing mint-teal bulbous caps, slightly bioluminescent. |
-| `boulder` | Rocks, quarried for Stone | A cluster of 2–3 pale grey weathered boulders with cracks and dust, seen from above. |
+| `boulder` | Rocks, quarried for Stone (each biome's own since [Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)) | A cluster of 2–3 pale grey weathered boulders with cracks and dust, seen from above. |
 | `ore` | Ore vein, mined for Ore | A jagged chunk of near-black rock seamed with glowing molten-orange metallic veins, seen from above. |
 | `crystal` | Crystal cluster, tapped for Crystal | A cluster of 3 tall hexagonal violet crystals jutting from the ground at angles, faintly glowing from inside, seen from above. |
 
@@ -809,8 +809,8 @@ tiles, so they look soft when zoomed in. Re-export the same three textures at **
 detail), with the same seamless-tile prompt as above: *"rust-ochre sandy ground"*, *"deep teal brine water"*,
 *"dark brown rock plateau, cracked"*.
 
-Ask Claude Code if you'd like biome versions of the resources too (snow-capped boulders, mossy ore and so on);
-for now the resources look the same on every world.
+Boulders, Ore veins and Crystal clusters have a version for each biome
+([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)); the other resources look the same on every world.
 
 Bridges, tunnels and overpasses are drawn by the game itself for now (they have to join up with each other on any
 side); ask Claude Code if you'd like those as art too. An overpass is drawn in two layers: its shadow on the
@@ -2187,6 +2187,40 @@ drawing in code while its art isn't in):
   tile's healing (`warHeal` under 0.3 bare, under 0.67 sprouting, then leafy); the tile is baked again at each heal step
   already. On the sharp map with live plants (`natPlants`) stumps are drawn each frame as before, an image now in place
   of the paths.
+
+### Batch 64: Boulders, Ore and Crystal for every biome (installed)
+
+The owner's go-ahead (Dec 20 2026, "All look good to me, pls add") for a Boulder, an Ore vein and a Crystal cluster
+dressed for each biome. Modelled in 3D like the energy crop and the uranium deposit (`renderer/b/deposits.js`:
+orthographic at 70 degrees, light from the upper left, a transparent shadow catcher, 10 units a tile), rendered at 512 px
+and finished at 256 px (one tile) with their night glow at 0.4 by `renderer/tools/render_deposits.sh` (which runs
+`renderer/post/resource_post.py`), and written as WebP by `renderer/tools/install_deposits.py`. Each deposit has the same
+shape in every biome (one silhouette to learn per resource: three cracked boulders; a dark slab seamed with molten-orange
+veins and two chips; five violet prisms on a rock base); the biome only dresses it: the rock's colour, what settles on it
+and what lies at its foot. Crystal keeps its violet everywhere. 62 files, about 570 KB (each biome's loads only with it:
+LAZY_BIOMES).
+
+| Biome | File | The dressing |
+|---|---|---|
+| The Rust (desert) | `resources/{boulder,ore,crystal}.webp`, `ore-glow`, `crystal-glow` | Pale stone, rust sand banked at the foot, pebbles. Also the fallback for any biome without its own (or before it has loaded) |
+| Greenreach (jungle) | `biomes/jungle/…` | Moss on the tops, ferns and a vine at the foot |
+| The Polar Caps | `biomes/polar/…` | Blue-grey rock under snow caps, drifts round it |
+| Emberwood (autumn) | `biomes/autumn/…` | Lichen, fallen leaves |
+| The Long Grass (savanna) | `biomes/savanna/…` | Sun-bleached stone, ochre lichen, dry tufts |
+| Blackwater (swamp) | `biomes/swamp/…` | Wet, shinier rock, green slime, mud and reeds |
+| Cinderlands (volcanic) | `biomes/volcanic/…` | Ash on grey rock, cinders |
+| Argos (lunar) | `biomes/lunar/…` | Regolith dust |
+| The Bloom (alien) | `biomes/alien/…`, also `boulder-glow` | Violet Bloom growth with glowing caps |
+| Steamwells (springs) | `biomes/springs/…` | Sulphur-yellow crust, mineral-orange foot |
+| The Shoals (tropical) | `biomes/tropical/…` | Seaweed, pale sand and shells |
+| The Hollow | `biomes/hollow/…`, also `boulder-glow` | Wet cave rock, dark Bloom moss and pale glowing caps |
+
+Keys: `boulder-<b>`, `ore-<b>`, `crystal-<b>` and `<key>-glow-<b>` (`depositSet` in `art/art-manifest.js`; the `-<b>` ending
+makes them load with the biome). In the game (`resArt` in `js/render.js`): each tile takes its own region's version
+(`renderBiomeAt`, so a two-biome map and Hollowgate's caves pick per tile), else the Desert's; the deposit still shrinks as
+it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bloom's caps) is added in the night glow map
+(`resourceGlow`), only with the sprite it belongs to. When a biome's set arrives the map is baked again (`bakedArt`). The
+code drawing stays the last fallback.
 
 ### Batch 63: the heron (installed; its rings and shadow drawn in code)
 
