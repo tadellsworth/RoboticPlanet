@@ -6817,7 +6817,8 @@ cracks and the change drawn in code, `pevSeason`).
 The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Rendered 3D", the owner's pick: `art/fauna`,
 `renderer/b/fauna.js` and `renderer/fx/whaleblow.py`, made by `renderer/tools/render_fauna.sh` and `install_fauna.py`;
 drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB. The rest followed in
-Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome.
+Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome;
+the heron last, on its own rig (Batch 63, `renderer/b/fauna_heron.js`, about 50 KB, loaded with the Blackwater swamp).
 The war's leftovers have art (ART_GUIDE Batch 62, the owner's picks, about 2 MB, the carpets and stumps loaded with their
 biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-flowers-<b>`, the shared `heal-order`, made by
 `renderer/terrain/heal_carpet.py`; `paintHealArt` in `js/warfx.js`), scrap the game's own robots fallen and charred with a
@@ -7022,8 +7023,11 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   keep their code shapes. Batch 61 did the rest the same way: the alligator, lizard, turtle, crab and blind crawler
   (top-down), the foxes, hares, deer, bison, wildebeest and switchtail (side on, `side` pose: walk, run, standing and
   grazing frames), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
-  (banked frames), the ember moth, the sailwing and cavewing, the leaping fish and the dolphin. Only the heron and the
-  frog (and the unused bat) are still drawn in code. A biome's own species load with its art (`fauna-…-polar` and the
+  (banked frames), the ember moth, the sailwing and cavewing, the leaping fish and the dolphin. Batch 63 gave the heron its
+  own rig (`wade` pose, side on: a wading step, standing with the S of the neck tucked, the strike shooting the neck out
+  to the water on the code's 0.4 s, coming back up with a fish about every other strike, wings up and down while it
+  takes off or lands near the ground; in flight top-down with the neck folded back and the legs trailing; its rings and
+  shadow stay in code). Only the frog (and the unused bat) are still drawn in code. A biome's own species load with its art (`fauna-…-polar` and the
   like: LAZY_BIOMES).
 - **Cost**: none on the Saver Graphics step; at most `FAUNA_CAP` (150) animals at Auto, 1.25× on High and 1.5× on Ultra
   (`FAUNA_STEP`), and down to about half that zoomed right out (`faunaCap`), where small ones are drawn plainer.
