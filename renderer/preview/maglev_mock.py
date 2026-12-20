@@ -237,7 +237,7 @@ def train(cv, t, x, y, rot, tod, wagons=4):
 
 def rail(cv, tiles, tod, ns=False):
     for i, j in tiles:
-        cv.sprite(art('rail', 'rail-straight', tod), i + 0.5, j + 0.5, 1.0, [0.5, 0.5], rot=math.pi / 2 if ns else 0.0)
+        cv.sprite(art('rail', f'rail-straight-{1 if ns else 0}'), i + 0.5, j + 0.5, 1.0, [0.5, 0.5])  # (each turn its own image, Batch 66)
 
 
 def lamp(cv, kind, fx_, fy, tod):

@@ -59,6 +59,7 @@
  *   Batch 65:  maw-mound (+ -glow), murmur-dead-<swarmer|brute>, tunnel-road-<piece|portal-side> and tunnel-rail-<vent|portal-side>
  *              (+ -glow), runway-<end|aim|mid>, loot-crate (+ -team), load-<good>, feed-belt-f<0-3>, feed-pipe,
  *              <bridge|skybridge|railbridge>-j-<arms>, armor-<loco|wagon|gun-base|gun-pulse>@T, armor-gun-flak
+ *   Batch 66:  rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q> (+ -strip masks), rail-end-<q>-glow: the track
  *   Leftovers: scrap-<bits|hull|wreck>-<n> (+ -team masks), scrap-rubble-<n>, scrap-cut-<n>, bones-<k>-<n>, heal-order, and per
  *              biome heal-<b>, heal-flowers-<b>, stump-<1|2|3|log>-<stage>-<b> (the war's leftovers: ART_GUIDE Batch 62)
  *   Effects:   nuke-blast (a 6×4 sprite sheet, 24 frames)  nuke-scorch (the scorched crater)
@@ -635,7 +636,15 @@ const ART_MANIFEST = {
   ...files('bots', ['murmur-dead-swarmer', 'murmur-dead-brute']),
   // Tiles (128x128, straight down): railway track pieces, the bridge kit (water, sky, rail; piers and
   // towers 128x256, the suspension cable 512x128) and the Sky islands canyon set.
-  ...files('rail', ['rail-straight', 'rail-curve', 'rail-tee', 'rail-cross', 'rail-end', 'rail-level-crossing', 'rail-barrier-up', 'rail-barrier-down', 'rail-lights-on']),
+  // The track (ART_GUIDE Batch 66, the owner's pick C "Colony guideway": renderer/b/railset.js v=c, made by
+  // renderer/tools/render_rail.sh and install_rail.py): rail-<piece>-<q>, each turn its own render (not rotated, so the
+  // light stays top-left; drawRail), diag the curve in a staircase (railStair); each with a -strip mask (white: the power
+  // strip and the curbs' light lines, tinted the owner's colour in drawTrackPower and railGlowTile), the buffers' lamps
+  // as rail-end-<q>-glow (64 px, the night glow map). The level crossing's barriers and lamps are their own.
+  ...files('rail', [['straight', 2], ['curve', 4], ['tee', 4], ['cross', 1], ['end', 4], ['level-crossing', 2], ['diag', 4]]
+    .flatMap(([p, n]) => Array.from({ length: n }, (_, q) => `rail-${p}-${q}`)).flatMap((k) => [k, k + '-strip'])
+    .concat([0, 1, 2, 3].map((q) => `rail-end-${q}-glow`))),
+  ...files('rail', ['rail-barrier-up', 'rail-barrier-down', 'rail-lights-on']),
   ...files('bridges', ['bridge', 'skybridge', 'railbridge'].flatMap((k) => ['ew', 'ns', 'end-w', 'end-e', 'end-n', 'end-s', 'ramp-w', 'ramp-e', 'ramp-n', 'ramp-s', 'pier'].map((p) => `${k}-${p}`)).concat(['skybridge-tower', 'skybridge-tower-lamp', 'skybridge-cable'])),
   // Bridge bends and junctions (ART_GUIDE Batch 65, the owner's pick C "Curved deck": renderer/b/bridgej.js v=c), where a
   // bridge's arms run both ways (drawBridge): one piece per set of arms (n e s w in that order), on bridge.js's grid so

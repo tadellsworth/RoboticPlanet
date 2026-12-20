@@ -1075,8 +1075,8 @@ lit-versus-shaded contrast, the team accent visible at that size. No text, logos
 | `freight-loco-lights`, `-brake`, `-exhaust` | 256×256 | Locomotive overlays |
 | `freight-wagon-flat@0/@1`, `freight-wagon-hopper@0/@1` | 256×256 | Wagons, facing right, no shadow, empty |
 | `station@0`, `station@1` | 512×512 | Rail Station (building camera) |
-| `rail-straight`, `rail-curve`, `rail-tee`, `rail-cross`, `rail-end` | 256×256 | Track tiles, transparent outside the ballast (the game draws the guideway and catenary over them in code: "Electrified track") |
-| `rail-level-crossing`, `rail-barrier-up`, `rail-barrier-down`, `rail-lights-on` | 256×256 | Level crossing and its barrier overlays |
+| `rail-<straight\|curve\|tee\|cross\|end\|level-crossing\|diag>-<q>` (+ `-strip`), `rail-end-<q>-glow` | 128×128 (glow 64×64) | Track tiles, each turn its own render ([Batch 66](#batch-66-the-rail-track-a-colony-guideway-installed); the catenary is drawn over them in code: "Electrified track") |
+| `rail-barrier-up`, `rail-barrier-down`, `rail-lights-on` | 256×256 | The level crossing's barrier overlays |
 | `bridge-…`, `railbridge-…` (`-ew`, `-ns`, `-end-w/e/n/s`, `-ramp-w/e/n/s`) | 256×256 | The bridge kit in two styles |
 | `bridge-pier`, `railbridge-pier` | 256×512 | Piers below a deck tile |
 | `cliff-tall`, `cliff-tall-2`, `canyon-floor` | 256×256, opaque | Sky islands: tall cliff walls and the canyon floor |
@@ -1164,7 +1164,7 @@ pad. The game draws the railway beside it, so no rails in the image. Same camera
 scale as the Smelter. Then the same image with every cyan accent changed to red #ff5a6e.
 ```
 
-**Track tiles** (tiles)
+**Track tiles** (tiles; the first brief, replaced by the rendered tileset of [Batch 66](#batch-66-the-rail-track-a-colony-guideway-installed): its barrier and lamp overlays are still in use)
 ```
 RAIL TRACK TILES, 256x256, transparent outside the track bed, seen straight down and lit from the top-left (the
 rails cast thin shadows down-right). Standard track on a grey-brown gravel ballast bed: steel rails with a bright
@@ -2142,6 +2142,32 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `skirmisher@0-f0`…`@1-f3` (+ morning, evening, night), `-brake`, `-boost` | A lean arrowhead body slung low between four big all-terrain tyres on swing arms (the tread rolls a quarter block a frame), team strips along its flanks, swept tail fins, a swivel with twin short autoguns, two dash thrusters in the tail glowing team colour. Smaller than the Warbot in the same frame | `drawArmyLights`: its thrusters flare (a glow and two streaks of team light) while it dashes; `'dash'`: a kick of dust and twin light streaks where it sets off |
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
+
+### Batch 66: the rail track, a colony guideway (installed)
+
+The owner's pick C "Colony guideway" from three rendered track looks (Dec 20 2026), folding the code-drawn guideway of
+"Electrified track" into the art: a low composite trough (0.59 of a tile wide, mid-grey so the dark trains separate from
+it) on a pale gravel shoulder, curbs with inset light lines (at ±0.27 of a tile, about where the code's lit edges were),
+the two rails on a rubber strip, a centre power rail; junctions widened into bays with posts, a rounded end cap with
+lit amber chevrons at a buffer, ribbed steel plates at a level crossing. Modelled in 3D (`renderer/b/railset.js`, straight
+down, 10 units a tile, lit from the top left; the other looks are still in it, `?v=a|b`), rendered by
+`renderer/tools/render_rail.sh`, finished by `renderer/post/rail_fin.py` (the beauty pass at 128 px; the glow pass split
+into the white `-strip` mask and the buffers' `-glow`) and written as WebP by `renderer/tools/install_rail.py`. 49 files,
+about 60 KB; it replaces the six single track images (and their morning, evening and night copies), which are gone.
+
+| Key | File | What, and how it's drawn |
+|---|---|---|
+| `rail-straight-<0\|1>`, `rail-curve-<0..3>`, `rail-tee-<0..3>`, `rail-cross-0`, `rail-end-<0..3>`, `rail-level-crossing-<0\|1>`, `rail-diag-<0..3>` | `rail/`, 128×128 | Each turn of each piece (`q`, quarter turns clockwise from `railPiece`: straight west–east, curve west–south, tee west–east and south, end from the west, the level crossing over a road running north–south) is its own render, so the light stays top-left; `rail-diag` is a curve in a staircase (`railStair`: track on a diagonal), straight from edge to edge as the trains glide. `drawRail`: `railArtKey` picks it, drawn unrotated, baked into the ground (and under a Rail Station, `railThru`); graded for the time of day with the ground |
+| `rail-<piece>-<q>-strip` | `rail/`, 128×128, lossless | White where the power strip and the curbs' light lines are. `drawTrackPower`: tinted the owner's colour (`railPowerColor`; a cold blue for none) and laid on at 0.62 (`railStripTint`: one canvas per piece, colour and size, no pixels read), then the catenary's shadows and mast footings (`railCatShadow`, code). At night (`railGlowTile`, the night glow map): the tinted strip blurred as a halo (0.55), crisp (0.75) and a pale core (0.25), so the curbs read in the owner's colour |
+| `rail-end-<q>-glow` | `rail/`, 64×64 | The buffer cap's amber lamps, added in the night glow map |
+
+A Viaduct's deck lays `rail-straight-0`/`-1` by its direction (`drawViaductDeckArt`, graded) with its strip; the rail
+bridges and the Batch 65 bridge junctions and tunnel portals are unchanged and meet it. Moving light stays code
+(`drawRailPower`: the strip's flowing light, the train chevrons; the code guideway's lit edges are dropped where the art
+is in, `railPowerChunk`), as do the catenary, signals, barriers and the tunnels' rock. While a piece's art is not in, the
+code draws the track as before (sleepers, rails and the dark guideway). Drawing only; the simulation is unchanged. Frame
+cost flat, if anything a little lower (a busy rail network laid on a late save, 819 track tiles and 16 trains, software
+rendering: about 25 → 23 ms a frame by day and 40 → 36 ms at night, the guideway's per-frame edges gone).
 
 ### Batch 65: the last crude code drawings (installed; pulses, rings, lights and flashes drawn in code)
 
@@ -3609,13 +3635,15 @@ slow banks and quicker wisps; the ashfall's smoke. Rain falls in three depths (a
 a few big near streaks), heavier where a gust sheet passes; splashes throw a crown of droplets; lightning lights one part
 of the sky most. Saver draws one layer of each and no far rain. Colours stay those of the old drawing.
 
-### Electrified track (drawn in code over the rail art; no new images)
+### Electrified track (drawn in code over the rail art; the guideway is in the art since Batch 66)
 
 The owner, Dec 2026: trains are electric (they run off the track's power), so the track should look powered, and read at
 night. Of three looks tried in code (a centre power rail, overhead catenary, a lit guideway, a third rail), the owner
 chose **overhead catenary over a lit guideway**: drawn over the `rail-*` art, in code (`js/render.js`), in the
 powered-realism style.
-- **The guideway** (baked with the ground, `drawTrackPower`): a sleek dark bed in place of the sleepers (`#191d22`, its top
+- **The guideway** (since [Batch 66](#batch-66-the-rail-track-a-colony-guideway-installed) part of the track art, its
+  strip and curb lines tinted the owner's colour; what follows is the code's drawing, kept while the art is not in; baked
+  with the ground, `drawTrackPower`): a sleek dark bed in place of the sleepers (`#191d22`, its top
   `#272e36`, a soft shadow down-right, pale bevelled edges, a dark panel joint every half tile), the two running rails
   redrawn polished (`#b9c4cc` on a dark seat, 0.18 of a tile either side of the middle, the gauge the trains run), and
   down the middle a recessed strip in the **owner's colour** (a cold electric blue, `#7fe3ff`, for track with no owner),
@@ -3632,7 +3660,7 @@ powered-realism style.
   Each **train** rides on a glow in its owner's colour; the strip brightens for two and a half tiles **ahead** of it with
   white **chevrons** running the way it goes, faster as it runs; the wire over it is lit, and its **pantograph** flickers
   with a flash and blue-white arcs while it runs.
-- **Dusk and night** (as `TOD.state.lights` rises): the strip and the guideway's **two edges** glow in the owner's colour,
+- **Dusk and night** (as `TOD.state.lights` rises): the strip and the guideway's **two edges** (with the Batch 66 art, its curbs' light lines) glow in the owner's colour,
   a lit channel, with a pale core (baked into the night glow map, `railGlowTile`, and crisp zoomed in); the contact wire
   glows thin and bright (`#e6f6ff`); a warm lamp on each mast (`#ffd8a0`); the feed under each Rail Station's platform, a
   pool of light; the pantograph's arcing lights the ground under it.
@@ -3648,8 +3676,7 @@ powered-realism style.
   strip over each portal's mouth. Trains are drawn over the rock as on open track. Road tunnels already show their
   bore, roadway and lamps, so they keep their look.
 
-If the rail art is ever redrawn, it can drop the sleepers between the running rails: the guideway covers the middle
-two-thirds of each tile.
+The rail art was redrawn in Batch 66 with the guideway in it.
 
 ### Light pools (drawn in code; no image)
 
