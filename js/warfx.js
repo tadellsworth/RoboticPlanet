@@ -261,16 +261,18 @@ function wfxHeal(W) {
   if (dt < 0 || dt > 30) return; // (time went back or leapt: count none of it)
   for (let k = 0; k < H.quiet.length; k++) if (S.time - H.last[k] > C.quiet) H.quiet[k] += dt;
   const A = S.ash, Cr = S.crater, W0 = S.W;
-  let baked = 0;
+  let baked = 0, scarred = false;
   for (let t = 0; t < N; t++) {
     const a = A[t], c = Cr[t];
     if (!a && !c) { if (H.lvl[t]) H.lvl[t] = 0; H.a[t] = 0; H.c[t] = 0; continue; }
+    scarred = true;
     const i = t % W0, j = (t / W0) | 0, cell = ((j / C.cell) | 0) * H.cw + ((i / C.cell) | 0);
     if (a > H.a[t] || c > H.c[t]) { H.from[t] = H.quiet[cell]; if (H.lvl[t]) { H.lvl[t] = 0; markDirty(i, j); } }
     H.a[t] = a; H.c[t] = c;
     const lv = Math.floor(clamp((H.quiet[cell] - H.from[t]) / C.grow, 0, 1) * C.steps);
     if (lv !== H.lvl[t] && baked < C.most) { H.lvl[t] = lv; markDirty(i, j); baked++; }
   }
+  if (scarred) healWarm();
 }
 
 /** How far tile t's scars have healed, 0..1, as baked (paintScars). */
@@ -300,8 +302,9 @@ const WFX_BLOOM = {
  * and later small flowers, thickest on the rims of the old craters (the craters themselves stay).
  */
 function paintScarHeal(ctx, i, j, x, y, t, h) {
-  const B = WFX_BLOOM[renderBiomeAt(t) || biome()] || WFX_BLOOM.jungle;
+  const bm = renderBiomeAt(t) || biome(), B = WFX_BLOOM[bm] || WFX_BLOOM.jungle;
   if (!B.grass.length || h <= 0) return;
+  if (paintHealArt(ctx, i, j, x, y, t, h, bm)) return; // (the carpet's art; without it, drawn in code)
   const crater = S.crater[t] > 0, n = Math.round((crater ? 10 : 7) * h);
   ctx.save();
   ctx.lineCap = 'round';
@@ -324,6 +327,125 @@ function paintScarHeal(ctx, i, j, x, y, t, h) {
     ctx.fillStyle = '#f7d65a'; ctx.fillRect(px - 0.4, py - 0.4, 0.8, 0.8);
   }
   ctx.restore();
+}
+
+/*
+ * The healing ground's art (ART_GUIDE Batch 62, the owner's pick B "Creeping carpet"): per biome a seamless carpet
+ * (heal-<b>: grass and moss, straw, sand drifting over, snow settling, violet moss; one image per 4 x 4 tiles) that creeps
+ * over the scorch in patches, in the order the growth map gives (heal-order, dark first), flowers coming from step 4
+ * (heal-flowers-<b>: three layers, one more each step). Each step's image is made once from these (healStage, the same
+ * sums as renderer/terrain/heal_carpet.py); a tile draws its slice, faded at the edge of the scarred ground as fertile
+ * soil is (fertMask), and the big craters' bowls are left showing. Baked with the scars, so it costs nothing a frame.
+ */
+const HEAL_ART = { fade: 0.06, rim: 0.25, soft: { polar: [0.1, 0.12] }, bowl: 0.85 };
+
+/** Step st (1..WARFX.heal.steps) of biome b's carpet as a canvas, or null (art not in, or its pixels can't be read). */
+function healStage(b, st) {
+  const C = R.healStages && R.healStagesOf === ART['heal-order'] ? R.healStages : (R.healStages = new Map());
+  R.healStagesOf = ART['heal-order'];
+  const key = b + st;
+  if (C.has(key)) return C.get(key);
+  const car = ART['heal-' + b], ord = ART['heal-order'], fl = ART['heal-flowers-' + b];
+  if (!car || !ord || (!fl && typeof ART_MANIFEST === 'object' && ART_MANIFEST['heal-flowers-' + b])) return null; // (still on its way)
+  let out = null;
+  try {
+    const N = car.img.naturalWidth || car.img.width, read = (img, w, h) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+      return g.getImageData(0, 0, w, h).data;
+    };
+    // (the images' pixels, read once a biome and let go when its six steps are made)
+    const X = R.healPx || (R.healPx = new Map());
+    let px = X.get(b);
+    if (!px || px.of !== R.healStages) X.set(b, (px = { of: R.healStages, P: read(car.img, N, N), O: read(ord.img, N, N), F: fl ? read(fl.img, N * 3, N) : null }));
+    const P = px.P, O = px.O, F = st > 3 ? px.F : null;
+    const soft = HEAL_ART.soft[b] || [HEAL_ART.fade, HEAL_ART.rim], fade = soft[0], rimK = soft[1];
+    const thr = 0.04 + 0.84 * Math.pow(st / WARFX.heal.steps, 0.85), layers = F ? Math.min(3, st - 3) : 0;
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), D = g.createImageData(N, N), d = D.data;
+    for (let y = 0, p = 0; y < N; y++) for (let x = 0; x < N; x++, p += 4) {
+      const o = O[p] / 255, m = (thr - o) / fade;
+      if (m <= 0) continue;
+      const e = Math.abs(thr - o), k = e < 0.05 ? 1 - rimK * (1 - e / 0.05) : 1;
+      let r = P[p] * k, gg = P[p + 1] * k, bb = P[p + 2] * k, a = (P[p + 3] / 255) * Math.min(1, m);
+      if (m > 0.9) for (let l = 0; l < layers; l++) { // (the flowers, over the grown part)
+        const f = ((y * 3 + l) * N + x) * 4, fa = F[f + 3] / 255;
+        if (!fa) continue;
+        const na = fa + a * (1 - fa);
+        r = (F[f] * fa + r * a * (1 - fa)) / na; gg = (F[f + 1] * fa + gg * a * (1 - fa)) / na; bb = (F[f + 2] * fa + bb * a * (1 - fa)) / na; a = na;
+      }
+      d[p] = r; d[p + 1] = gg; d[p + 2] = bb; d[p + 3] = a * 255;
+    }
+    g.putImageData(D, 0, 0);
+    out = c;
+  } catch (e) { out = null; } // (a page opened from the disk can't read its images' pixels: drawn in code)
+  C.set(key, out);
+  let all = true;
+  for (let k = 1; k <= WARFX.heal.steps; k++) if (!C.has(b + k)) all = false;
+  if (all && R.healPx) R.healPx.delete(b);
+  return out;
+}
+
+/**
+ * Make the carpet's steps ahead of time, one at a time when the browser is idle (a few ms each), once there are scars
+ * on the map (from wfxHeal, once a second): so the first patch of grass costs no hitch.
+ */
+function healWarm() {
+  if (R.healWarmBusy || typeof requestIdleCallback !== 'function') return;
+  const bs = [(R.primaryRegion || R).biome, R.secondRegion && R.secondRegion.biome];
+  for (const b of bs) {
+    if (!b || !ART['heal-' + b] || !ART['heal-order']) continue;
+    for (let st = 1; st <= WARFX.heal.steps; st++) {
+      if (R.healStages && R.healStagesOf === ART['heal-order'] && R.healStages.has(b + st)) continue;
+      R.healWarmBusy = true;
+      requestIdleCallback(() => { R.healWarmBusy = false; healStage(b, st); }, { timeout: 4000 });
+      return;
+    }
+  }
+}
+
+/** Healing ground h on tile (i, j) of biome b from its art (above): true when drawn. */
+function paintHealArt(ctx, i, j, x, y, t, h, b) {
+  if (!ART['heal-' + b]) return false;
+  const st = clamp(Math.round(h * WARFX.heal.steps), 1, WARFX.heal.steps), img = healStage(b, st);
+  if (!img) return false;
+  // the scarred ground round it (the carpet fades out toward the rest), and any big crater whose bowl reaches it
+  const F = R.healF || (R.healF = new Uint8Array(9));
+  let n = 0, bowl = false;
+  for (let dj = -1, k = 0; dj <= 1; dj++) for (let di = -1; di <= 1; di++, k++) {
+    const u = inMap(i + di, j + dj) ? tIdx(i + di, j + dj) : -1;
+    n += F[k] = u >= 0 && (S.ash[u] > 0 || S.crater[u] > 0) ? 1 : 0;
+    if (u >= 0 && S.crater[u] >> 4) bowl = true;
+  }
+  const sw = img.width / 4, sx = (i % 4) * sw, sy = (j % 4) * sw;
+  if (n === 9 && !bowl) { ctx.drawImage(img, sx, sy, sw, sw, x, y, TP, TP); return true; }
+  const P = Math.max(8, Math.round(TP * (ctx.hdScale || 1)));
+  let c = R.healTile;
+  if (!c || c.width !== P) { c = R.healTile = document.createElement('canvas'); c.width = c.height = P; }
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(img, sx, sy, sw, sw, 0, 0, P, P);
+  if (n < 9) {
+    const mask = fertMask(i, j, F);
+    if (!mask) return true;
+    const M = FERT_EDGE.m;
+    g.globalCompositeOperation = 'destination-in';
+    g.imageSmoothingEnabled = true;
+    g.drawImage(mask, 0.5, 0.5, M - 1, M - 1, 0, 0, P, P);
+  }
+  if (bowl) { // (the bowl stays bare: a soft hole in the carpet over it, its rim grown over)
+    g.globalCompositeOperation = 'destination-out';
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!inMap(i + di, j + dj) || !(S.crater[tIdx(i + di, j + dj)] >> 4)) continue;
+      const Cr = scarCrater(tIdx(i + di, j + dj)), cx = (Cr.x - i) * P, cy = (Cr.y - j) * P, rr = Cr.r * P * HEAL_ART.bowl;
+      const gr = g.createRadialGradient(cx, cy, rr * 0.35, cx, cy, rr);
+      gr.addColorStop(0, 'rgba(0,0,0,0.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, P, P);
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  ctx.drawImage(c, 0, 0, P, P, x, y, TP, TP);
+  return true;
 }
 
 /* ------------------------------------------------------------------ drawn */

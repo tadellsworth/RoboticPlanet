@@ -55,6 +55,8 @@
  *              oneway (arrow painted on a one-way path, pointing right; 64x64)
  *   Wildlife:  fauna-<kind>-<pose> strips (frames, scale = frame width in the kind's size, anchor), with -shadow and -glow
  *              strips and a biome suffix for a species of one biome; fauna-whale-blow (ART_GUIDE Batch 60)
+ *   Leftovers: scrap-<bits|hull|wreck>-<n> (+ -team masks), scrap-rubble-<n>, scrap-cut-<n>, bones-<k>-<n>, heal-order, and per
+ *              biome heal-<b>, heal-flowers-<b>, stump-<1|2|3|log>-<stage>-<b> (the war's leftovers: ART_GUIDE Batch 62)
  *   Effects:   nuke-blast (a 6×4 sprite sheet, 24 frames)  nuke-scorch (the scorched crater)
  *              Weapon effects (ART_GUIDE Batch 15), sprite sheets given with frames and cols, e.g.
  *              'fx-explosion': { src: 'effects/fx-explosion.webp', frames: 16, cols: 4 }:
@@ -94,6 +96,18 @@ function biomeSet(b) {
     if (g.ground) out[`ground-glow-${b}`] = `biomes/${b}/ground-glow.webp`;
     if (g.water) out[`water-glow-${b}`] = `biomes/${b}/water-glow.webp`;
   }
+  return out;
+}
+
+/**
+ * A biome's war leftovers (ART_GUIDE Batch 62): its healing ground's carpet (512 px seamless, one per 4 x 4 tiles) and
+ * flowers (three layers side by side; none on the Polar caps or Volcanic ground), and its charcoal stumps (1-3 and a
+ * fallen log) at each stage of regrowth (1 bare, 2 sprouting, 3 leafing out). Keys end -<biome> (LAZY_BIOMES).
+ */
+function leftoverSet(b) {
+  const out = { [`heal-${b}`]: `biomes/${b}/heal.webp` };
+  if (b !== 'polar' && b !== 'volcanic') out[`heal-flowers-${b}`] = `biomes/${b}/heal-flowers.webp`;
+  for (const v of ['1', '2', '3', 'log']) for (let g = 1; g <= 3; g++) out[`stump-${v}-${g}-${b}`] = `biomes/${b}/stump-${v}-${g}.webp`;
   return out;
 }
 
@@ -443,6 +457,13 @@ const ART_MANIFEST = {
   // War scars' holes, lit heightfields baked into the ground (renderer/fx/scars.py): each frame a variant.
   'scar-crater': { src: 'effects/scar-crater.webp', frames: 4, cols: 4 },
   'scar-hole': { src: 'effects/scar-hole.webp', frames: 8, cols: 8 },
+  // War's leftovers (ART_GUIDE Batch 62), baked into the ground with the scars, 256 px, the ground point in the middle,
+  // lit from the upper left (drawn unrotated): the fallen robots (renderer/b/leftovers.js) with their colony's paint as a
+  // -team mask (tinted with the owner's colour), a building's rubble, stripped frames, the skeletons; and the healing
+  // ground's growth order (renderer/terrain/heal_carpet.py). Each biome's carpet and stumps: leftoverSet.
+  ...files('scars', ['scrap-bits-1', 'scrap-bits-2', 'scrap-bits-3', 'scrap-hull-1', 'scrap-hull-2', 'scrap-hull-3', 'scrap-wreck-1', 'scrap-wreck-2']
+    .flatMap((k) => [k, k + '-team'])),
+  ...files('scars', ['scrap-rubble-1', 'scrap-rubble-2', 'scrap-cut-1', 'scrap-cut-2', 'bones-0-1', 'bones-0-2', 'bones-1-1', 'bones-1-2', 'bones-2-1', 'bones-2-2', 'heal-order']),
   // Pipeline tiles (renderer/b/pipe.js), 256 px straight down, turned to fit like the rail pieces.
   ...files('pipes', ['pipe-straight', 'pipe-corner', 'pipe-tee', 'pipe-cross', 'pipe-end', 'pipe-raised']),
   'smoke-exhaust-heavy': { src: 'effects/fx-exhaust-heavy.webp', frames: 12, cols: 4 },
@@ -468,6 +489,7 @@ const ART_MANIFEST = {
   // pieces (pillars, the Deep's mound) are night renders, drawn as they are; the rest are lit like the ground and
   // graded with it, their light in -glow images.
   ...biomeSet('hollow'),
+  ...Object.assign({}, ...['desert', 'jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(leftoverSet)),
   'wall-hollow': 'biomes/hollow/wall.webp', // the cave wall's face over a floor tile under rock (128 x 64, four tiles across)
   // Hollowgate's cave mouths (js/mouths.js, renderer/b/cavemouth.js; ART_GUIDE Batch 41): a wall section's layers in the
   // terrain's projection, 64 px a tile, cropped (MOUTH_ART has where), for the surface south of the wall (-s) and north (-n).

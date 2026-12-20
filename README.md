@@ -6818,6 +6818,12 @@ The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Ren
 `renderer/b/fauna.js` and `renderer/fx/whaleblow.py`, made by `renderer/tools/render_fauna.sh` and `install_fauna.py`;
 drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB. The rest followed in
 Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome.
+The war's leftovers have art (ART_GUIDE Batch 62, the owner's picks, about 2 MB, the carpets and stumps loaded with their
+biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-flowers-<b>`, the shared `heal-order`, made by
+`renderer/terrain/heal_carpet.py`; `paintHealArt` in `js/warfx.js`), scrap the game's own robots fallen and charred with a
+`-team` mask tinted to the owner's colour (`scrap-*`, `scrapArt`), bones a bleached skeleton (`bones-<k>-<n>`), and burnt
+stumps charcoal stumps by tree family that sprout and leaf out as the ground heals (`stump-<v>-<stage>-<b>`); modelled in
+`renderer/b/leftovers.js` (`renderer/tools/render_leftovers.sh`, `install_leftovers.py`), the code drawing kept as the fallback.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
@@ -7282,7 +7288,8 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   `SCARS.glass` a nuclear blast's glass). Blasts scorch their reach and on Full burn their heart (r × 0.55) to ash; a
   Torch's flame lightly scorches the ground it licks (`scarBurn`); napalm burns its 3 × 3 to ash (`scarNapalm`). The
   decorative plants on ash, in a big crater or on a tile with two shell holes are drawn as charred stumps or burnt logs
-  (`scarStump`, `drawStump`; `S.decor` is untouched). A Grove
+  (`scarStump`, `drawStump`; `S.decor` is untouched), by the biome's tree family, sprouting and then leafing out as the
+  ground heals (`warHeal` under 0.3, 0.67, then more: looks only). A Grove
   Planter planting a grove clears the scars of the tile and the eight round it (`scarHeal`).
 - **Scrap** (`S.scrap`: piles `{ id, x, y, n (Alloy in it), k (0 bits, 1 hull, 2 heavy wreck, 3 rubble), c (pieces),
   o (owner), a (its turn), cut, w }`, at most `SCARS.scrapMax`). `scarBotDown` (from `killBot`, not quiet ones) and
@@ -7305,7 +7312,9 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
   (`t.field`) it drives off the road to the pile (phase `field`; `salvField(u)` lifts `routeOpts`' road-only rule and
   runs it at `OFFROAD_SLOW` rather than the stranded crawl, there and back with the Alloy). It cuts for `SALVAGE.time` (5)
   s, takes the whole Alloy up to its load, and goes on to storage as a crate run (`stats.salvaged` counts it,
-  `stats.salvField` the no-man's land part; the first time, a message). A cut pile keeps `cut` and is drawn stripped. The
+  `stats.salvField` the no-man's land part; the first time, a message). A cut pile keeps `cut` and is drawn stripped: its
+  machines turn to bare frames as its Alloy goes (`scrapArt`: whole ones kept in the share left, against `SCRAP_ART.worth`
+  a robot of its kind), a frame alone once under one Alloy. The
   rival AI does the same through the same dispatch. **Warbots on a flag** (a player's, Army Groups' too: `flagLoot`, once no
   crate is left, `flagScrap`): the pile nearest the flag within `FLAG_LOOT` with a whole free Alloy in its sweep, no enemy
   within `FLAG_LOOT` of the flag (Collect crates under fire doesn't lift it): a `loot` task with `scrap`, cut for
@@ -7325,8 +7334,10 @@ the game's own blasts and the planet's hash; it is drawn into the baked ground (
 - **The land healing and the war in the air** (`js/warfx.js`, looks only: display state in `R.wfx`, never in `S`, saves
   or the hash). Where no fighting has gone on in a 6-tile cell or the cells round it for `WARFX.heal.quiet` (150 s), its
   scars green again over `WARFX.heal.grow` (480 s, in 6 baked steps, `wfxHeal`): the scorch and ash fade back into the
-  ground under them (glass less), churned mud partly, and grass and then flowers come up, thickest on old craters
-  (`paintScarHeal`, by biome: `WFX_BLOOM`). A new blast on a tile starts its healing again; fighting nearby only holds
+  ground under them (glass less), churned mud partly, and a carpet of grass creeps over them in patches, flowers from
+  step 4, until the field is grassed over with the big craters' bowls left bare (`paintScarHeal`, `paintHealArt`: the
+  biome's carpet art, each step's image made once in idle time, `healStage`/`healWarm`, edged by `fertMask`; without the
+  art, tufts and flowers in code by `WFX_BLOOM`). A new blast on a tile starts its healing again; fighting nearby only holds
   it. The craters, stumps, scrap and graveyards stay; `S.ash` never changes (the herds still keep off it). A loaded game
   starts healing afresh. Also drawn there, from the game's effects as they're added (`wfxScan`): **smoke columns** from
   buildings burned down, burning wrecks and big blasts, leaning with the clouds' wind, joining when close, lasting a few
