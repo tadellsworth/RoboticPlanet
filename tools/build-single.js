@@ -21,7 +21,7 @@ const LAZY_BIOMES = ['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic'
 const lazyBiomeOf = (key) => LAZY_BIOMES.find((b) => key.endsWith('-' + b) || key.startsWith('plant-' + b + '-')) || null;
 // The Murmur's art goes in a bundle of its own too (dist/murmur.js: the day art and each time of day's re-lit set,
 // loaded in a game with the Murmur: see ensureMurmurArt), its manifest entries likewise left without the data.
-const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow)-|^fx-spit/.test(key); // (as js/render.js: MURMUR_ART)
+const murmurArtKey = (key) => /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/.test(key); // (as js/render.js: MURMUR_ART)
 // The atlas landmarks' art likewise (dist/landmarks.js: loaded in a Contingency battle with a landmark: ensureLandmarkArt).
 const lmArtKey = (key) => /^lm-/.test(key); // (as js/landmarks.js: LANDMARK_ART)
 // The space art likewise (dist/space-art.js: the craft, the Launch Pad, Point-Defence, the drifting rocks and the derelict

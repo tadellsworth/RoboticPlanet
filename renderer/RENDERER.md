@@ -771,3 +771,15 @@ The Core composes like a building (`compose.py`). The game draws it by `DEEP_FRA
 its square, the wheels on top, and its glow, gauge and floodlights from `DEEP_MARKS` (`drawDeep`, `deepLights` in
 `js/render.js`).
 
+
+## The last crude code drawings (ART_GUIDE Batch 65)
+
+Four scenes hold the art for what the game drew crudely in code, each with the owner's pick and the other options
+(`?v=a|b|c`): `b/maw.js` (the Horde's Maw round the level-3 Burrow, `c=burrow&s=3&v=b`, the buildings' 57-degree view
+in a wide frame, `tod=` for its re-lit sets), `b/crude.js` (`item=tun|rwy|missile|bomb|crate|cargo|feed|armor`: tunnels,
+runway, missiles and bombs, the loot crate, loose cargo, feed belts and train armour, straight down; its header lists the
+parts), `b/bridgej.js` (the bridge kit's bends and junctions, `style=water|sky|rail&piece=j-<arms>`, `bridge.js`'s camera,
+deck widths and grid so the joins meet the straight pieces) and `b/dead.js` (the Murmur dead, `c=swarmer|brute&d=a`).
+`tools/render_crude.sh <work>` renders the picks and finishes them with `post/crude_fin.py` (bloom; `--glowlayer` the
+additive `-glow` layers; `--teammask` the crate's lid mask) into `<work>/stage`; `tools/install_crude.py <work>/stage
+../art` writes the game's WebP (sizes in its header; the tunnels' lamp glow brightened there).

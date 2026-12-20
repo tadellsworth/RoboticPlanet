@@ -297,12 +297,12 @@ function bakedArtPending() { return artBakedLeft; }
 
 /**
  * Art the baked map is drawn from (ground, water, rock, cliffs, ramps, fertile soil, fords, tidal flats, lava and canyons and their night
- * glow, plants, resources and their glow, the pieces of bridges and track, the war's scars and leftovers): only these arriving call for the map to be
+ * glow, plants, resources and their glow, the pieces of bridges, track and tunnels, the war's scars and leftovers): only these arriving call for the map to be
  * baked again.
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -340,7 +340,7 @@ function ensureBiomeArt(b) {
  * with the Murmur (ensureMurmurArt, from applyBiome), and their re-lit sets for the time of day with it (MURMUR_TOD_KEYS:
  * see todMurmurIn). In a single-file copy it's a bundle beside the page (murmur.js: the day art and each time's set).
  */
-const MURMUR_ART = /^(scuttler|brute|leech|spitter|sapper|harrow)-|^fx-spit/;
+const MURMUR_ART = /^(scuttler|brute|leech|spitter|sapper|harrow|murmur-dead)-|^fx-spit|^maw-mound/; // (the Horde's Maw is theirs: its mound comes with them)
 const _murmurArt = { state: '' };
 function murmurArtKey(key) { return MURMUR_ART.test(key); }
 function ensureMurmurArt() {
@@ -712,7 +712,7 @@ function gpuReset() {
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
   zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
-    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies');
+    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies', 'lootArt', 'leftTint');
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
@@ -1039,6 +1039,7 @@ function glowTiles(i0, j0, i1, j1) {
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
     if (S.res[t] && S.res[t] !== R_STALK && !S.road[t] && !(S.rail && S.rail[t])) resourceGlow(ctx, S.res[t], S.amt[t], S.grow[t], i, j); // (the Bloom's veins; Stalks' rings below)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
+    if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
     if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks and a Crystal Seedbed's pins and tips: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
@@ -2866,6 +2867,9 @@ function bridgePiece(i, j, arms, lv) {
   return ew || !ns ? 'ew' : 'ns';
 }
 
+/** The letters of a bridge tile's arms (bit 1 N, 2 E, 4 S, 8 W), n e s w in that order: its bend or junction piece's name. */
+const BRIDGE_ARMS = Array.from({ length: 16 }, (_, m) => 'nesw'.split('').filter((_c, k) => m & (1 << k)).join(''));
+
 /**
  * A bridge tile, lit like the cliffs (from the top-left): a level deck at clifftop height with
  * railings on both edges, the deck slab and its girders showing along the south side, and the
@@ -2891,8 +2895,10 @@ function drawBridge(ctx, i, j, x, y, t, rail) {
   // Shadow: soft and far off to the south-east on a canyon floor, close by on water.
   if (deep) { fill('rgba(0,0,0,0.22)', rects(hw + 3, 8, 16)); fill('rgba(0,0,0,0.22)', rects(hw, 8, 16)); }
   else fill('rgba(0,18,28,0.4)', rects(hw + 1, 2, 5));
-  // The bridge art, for straight runs and their ends (corners and junctions are drawn).
-  const piece = bridgePiece(i, j, arms, lv), bart = piece && ART[(rail ? 'railbridge-' : deep ? 'skybridge-' : 'bridge-') + piece];
+  // The bridge art, for straight runs and their ends, bends and junctions (without it, drawn).
+  // (Batch 65, "Curved deck": a bend or junction has a piece of its own for its arms, n e s w in that order)
+  const piece = bridgePiece(i, j, arms, lv) || 'j-' + BRIDGE_ARMS[(arms[0] ? 1 : 0) | (arms[1] ? 2 : 0) | (arms[2] ? 4 : 0) | (arms[3] ? 8 : 0)];
+  const bart = ART[(rail ? 'railbridge-' : deep ? 'skybridge-' : 'bridge-') + piece];
   if (bart) { ctx.drawImage(artMip(bart, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); ctx.restore(); return; }
   // The south face, where the deck's south edge is open: slab edge, then the girders.
   const y0 = y + c + hw, spans = [];
@@ -3870,8 +3876,14 @@ function drawCrossing(ctx, i, j, x, y, t) {
     if (nb[2]) ctx.fillRect(x + c - w / 2 + ox, y + c + oy, w, c);
     if (nb[3]) ctx.fillRect(x + ox, y + c - w / 2 + oy, c, w);
   };
-  const asphalt = S.pave[t] === 2;
-  {
+  const asphalt = S.pave[t] === 2, [piece, turn] = tunnelPiece(nb), lid = ART['tunnel-road-' + piece];
+  if (lid) { // (Batch 65, "Cut-and-cover lid": the bore's piece for its arms, turned to fit; a portal on each side opening out)
+    tunnelTurned(ctx, lid, x, y, turn);
+    sides.forEach(([di, dj], k) => {
+      const pa = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k]];
+      if (pa) ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP);
+    });
+  } else {
     ctx.fillStyle = 'rgba(8,5,3,0.78)'; shape(18, 0, 0);                // the bore
     ctx.fillStyle = asphalt ? '#26282d' : '#4b4e54'; shape(10, 0, 0);   // roadway
     ctx.fillStyle = 'rgba(255,214,120,0.85)';                           // lamps
@@ -3885,6 +3897,50 @@ function drawCrossing(ctx, i, j, x, y, t) {
     });
   }
   drawRoadArrow(ctx, t, x, y);
+}
+
+/** Sides N E S W by name (a tunnel's portals: tunnel-road-portal-<n|e|s|w>). */
+const SIDE_NAMES = ['n', 'e', 's', 'w'];
+/**
+ * A road tunnel tile's piece for its arms nb (N E S W): [name, quarter turns clockwise]. The pieces run east: 'e' (one
+ * arm), 'ew' (straight), 'es' (a bend), 'esw' (a tee, its stem south), 'x' (a crossing).
+ */
+function tunnelPiece(nb) {
+  const n = (nb[0] ? 1 : 0) + (nb[1] ? 1 : 0) + (nb[2] ? 1 : 0) + (nb[3] ? 1 : 0);
+  if (n === 4) return ['x', 0];
+  if (n === 3) return ['esw', nb.indexOf(false)];
+  if (n === 2) {
+    if (nb[1] && nb[3]) return ['ew', 0];
+    if (nb[0] && nb[2]) return ['ew', 1];
+    for (let q = 0; q < 4; q++) if (nb[(q + 1) % 4] && nb[(q + 2) % 4]) return ['es', q];
+  }
+  if (n === 1) return ['e', (nb.indexOf(true) + 3) % 4];
+  return ['ew', 0];
+}
+/** Draw a tile piece (TP square at x, y) turned `q` quarter turns clockwise about the tile's middle. */
+function tunnelTurned(ctx, art, x, y, q) {
+  const img = artMip(art, TP * (ctx.hdScale || 1) * (R.drawScale || 1));
+  if (!q) { ctx.drawImage(img, x, y, TP, TP); return; }
+  ctx.save(); ctx.translate(x + TP / 2, y + TP / 2); ctx.rotate(q * Math.PI / 2); ctx.drawImage(img, -TP / 2, -TP / 2, TP, TP); ctx.restore();
+}
+
+/**
+ * A road tunnel tile's night glow (in the night glow map, from glowTiles): its piece's lamps and the portals' lamps
+ * (their -glow layers, Batch 65). Nothing without the art (the code drawing's lamps aren't lit at night).
+ */
+function roadTunnelGlow(ctx, i, j, t) {
+  const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const nb = sides.map(([di, dj]) => inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)] > 0 && canStep(t, tIdx(i + di, j + dj)));
+  const [piece, turn] = tunnelPiece(nb), g = ART['tunnel-road-' + piece + '-glow'], x = i * TP, y = j * TP;
+  if (!g) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  tunnelTurned(ctx, g, x, y, turn);
+  sides.forEach(([di, dj], k) => {
+    const pg = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k] + '-glow'];
+    if (pg) ctx.drawImage(artMip(pg, TP * (ctx.hdScale || 1)), x, y, TP, TP);
+  });
+  ctx.restore();
 }
 
 /**
@@ -3916,8 +3972,9 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   ctx.beginPath(); railSegsPath(ctx, segs, x, y, TP); ctx.strokeStyle = 'rgba(12,8,5,0.16)'; ctx.lineWidth = TP * 0.5; ctx.stroke();
   ctx.beginPath(); railSegsPath(ctx, segs.map((s) => railShift(s, -0.25)).concat(segs.map((s) => railShift(s, 0.25))), x, y, TP);
   ctx.strokeStyle = 'rgba(236,222,198,0.16)'; ctx.lineWidth = 1; ctx.stroke();
-  const vent = railVent(i, j, t, nb);
-  if (vent) {
+  const vent = railVent(i, j, t, nb), va = ART['tunnel-rail-vent'];
+  if (vent && va) { const w = TP * 0.4; ctx.drawImage(artMip(va, w * (ctx.hdScale || 1) * (R.drawScale || 1)), x + vent[0] * TP - w / 2, y + vent[1] * TP - w / 2, w, w); } // (Batch 65's cap)
+  else if (vent) {
     const vx = x + vent[0] * TP, vy = y + vent[1] * TP;
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(vx - 3.5, vy - 3, 9, 9);   // its shadow
     ctx.fillStyle = '#b5ad9f'; ctx.fillRect(vx - 4.5, vy - 4.5, 9, 9);          // the concrete cap
@@ -3928,6 +3985,8 @@ function drawRailTunnel(ctx, i, j, x, y, t, over) {
   ctx.restore();
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
+    const pa = ART['tunnel-rail-portal-' + SIDE_NAMES[k]]; // (Batch 65, "Cut-and-cover lid": a headwall with its lamps)
+    if (pa) { ctx.drawImage(artMip(pa, TP * (ctx.hdScale || 1) * (R.drawScale || 1)), x, y, TP, TP); return; }
     // A concrete portal across the mouth, with a dark arch line under it.
     ctx.fillStyle = '#c4bcae';
     if (dj) ctx.fillRect(x + 1, y + (dj < 0 ? 0 : TP - 5), TP - 2, 5);
@@ -3969,13 +4028,16 @@ function railTunnelGlow(ctx, i, j, t) {
   ctx.setLineDash([TP * 0.22, TP * 0.28]); ctx.lineDashOffset = TP * 0.36; // (two dashes a tile, each a quarter in from an edge)
   stroke(col, 0.33, 0.09); stroke('#eaffff', 0.18, 0.03);
   ctx.setLineDash([]);
-  const vent = railVent(i, j, t, nb);
-  if (vent) {
+  const vent = railVent(i, j, t, nb), vg = ART['tunnel-rail-vent-glow'];
+  if (vent && vg) { ctx.globalAlpha = 1; const w = TP * 0.4; ctx.drawImage(artMip(vg, w * (ctx.hdScale || 1)), x + vent[0] * TP - w / 2, y + vent[1] * TP - w / 2, w, w); } // (Batch 65: the cap's lamps)
+  else if (vent) {
     ctx.globalAlpha = 0.6; ctx.drawImage(lightPool('#ffc878'), x + (vent[0] - 0.3) * TP, y + (vent[1] - 0.3) * TP, TP * 0.6, TP * 0.6);
     ctx.globalAlpha = 0.72; ctx.fillStyle = '#ffd08a'; ctx.fillRect(x + vent[0] * TP - 1.5, y + vent[1] * TP - 1.5, 3, 3);
   }
   sides.forEach(([di, dj], k) => {
     if (!nb[k] || terrAt(i + di, j + dj) === T_ROCK) return;
+    const pg = ART['tunnel-rail-portal-' + SIDE_NAMES[k] + '-glow'];
+    if (pg) { ctx.globalAlpha = 1; ctx.drawImage(artMip(pg, TP * (ctx.hdScale || 1)), x, y, TP, TP); return; } // (Batch 65: the headwall's lamps)
     ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffd08a';
     if (dj) ctx.fillRect(x + 4, y + (dj < 0 ? 1 : TP - 3), TP - 8, 2);
     else ctx.fillRect(x + (di < 0 ? 1 : TP - 3), y + 4, 2, TP - 8);
@@ -5864,7 +5926,7 @@ function drawFreightTrain(ctx, u, sx, sy, s, g) {
     drawHeadlights(ctx, 'freight-loco', sx, sy, size * (fr.scale || 1), u.face || 0);
     if (u.drive < 0 && ART['freight-loco-brake']) drawArt(ctx, ART['freight-loco-brake'], sx, sy, size, u.face || 0);
     if (u.drive > 0 && ART['freight-loco-exhaust']) { ctx.globalAlpha = clamp(1 - (u.vel || 0) / (u.vtop || 1), 0.3, 1); drawArt(ctx, ART['freight-loco-exhaust'], sx, sy, size, u.face || 0); ctx.globalAlpha = 1; }
-    if (u.armored) drawTrainArmor(ctx, u, cars, s);
+    if (u.armored) drawTrainArmor(ctx, u, cars, s, true);
     return heading;
   }
   const car = (d, loco, load) => {
@@ -6103,10 +6165,17 @@ function drawTrainCar(ctx, u, kind, c, s) {
 /**
  * An armored Freight Train (TRAIN_ARMOR) over its art: dark riveted plates along both sides of every car, a pulse
  * cannon on the back of the locomotive and a twin flak gun on the last wagon, each turned to what it last shot at
- * (or along the train), the cannon's emitter flaring as it fires and the flak barrels flashing.
+ * (or along the train), the cannon's emitter flaring as it fires and the flak barrels flashing. Over the cars' art
+ * (`onArt`) with the armour's (Batch 65, "Riveted skirts": armor-loco, armor-wagon, the gun ring and heads in the cars'
+ * frame), those instead of the plates and guns drawn here; the shot's flash, the emitter's light and the pennant stay code.
  */
-function drawTrainArmor(ctx, u, cars, s) {
+function drawTrainArmor(ctx, u, cars, s, onArt) {
   const color = PLAYER_COLORS[u.owner];
+  if (onArt && artFor('armor-loco', u.owner) && artFor('armor-wagon', u.owner) && artFor('armor-gun-base', u.owner) && artFor('armor-gun-pulse', u.owner) && ART['armor-gun-flak']) {
+    trainArmorArt(ctx, u, cars, s);
+    trainAssaultFlag(ctx, u, cars, s);
+    return;
+  }
   for (const c of cars) {
     ctx.save();
     ctx.translate(c.x, c.y);
@@ -6152,7 +6221,47 @@ function drawTrainArmor(ctx, u, cars, s) {
   };
   gun(cars[0], s * 0.15, u.paim, u.pshot, false);
   gun(cars[cars.length - 1], 0, u.faim, u.fshot, true);
-  // On an assault run (ASSAULT): a red pennant over the cab and a red lamp at the front, blinking.
+  trainAssaultFlag(ctx, u, cars, s);
+}
+
+/**
+ * The armour's art over an armoured train's cars (Batch 65): the plates on the locomotive and each wagon (the cars' own
+ * size, turned with them), then the pulse cannon on the locomotive's back and the twin flak gun on the last wagon at
+ * drawTrainArmor's points: the ring unturned, the head turned to its aim; the emitter's light (-glow) flaring as it
+ * fires, the flak's muzzle flash drawn.
+ */
+function trainArmorArt(ctx, u, cars, s) {
+  const size = s * 0.775, gs = size * 0.62;
+  cars.forEach((c, k) => drawArt(ctx, artFor(k === 0 ? 'armor-loco' : 'armor-wagon', u.owner), c.x, c.y, size, c.ang));
+  const gun = (c, back, aim, shotAt, flak) => {
+    const x = c.x - Math.cos(c.ang) * back, y = c.y - Math.sin(c.ang) * back - s * 0.06, a = shotAt && S.time - shotAt < 2.5 ? aim : c.ang;
+    ctx.fillStyle = 'rgba(10,12,16,0.35)'; ctx.beginPath(); ctx.ellipse(x + s * 0.025, y + s * 0.07, s * 0.14, s * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+    drawArt(ctx, artFor('armor-gun-base', u.owner), x, y, gs, 0);
+    drawArt(ctx, flak ? ART['armor-gun-flak'] : artFor('armor-gun-pulse', u.owner), x, y, gs, a);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    if (flak) {
+      if (shotAt && S.time - shotAt < 0.12) {
+        ctx.fillStyle = 'rgba(255,225,160,0.95)';
+        for (const o of [-0.042, 0.042]) { ctx.beginPath(); ctx.arc(x + ca * s * 0.28 - sa * s * o, y + sa * s * 0.28 + ca * s * o, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
+      }
+      return;
+    }
+    const glow = shotAt ? clamp(1 - (S.time - shotAt) / 0.45, 0, 1) : 0, gl = ART['armor-gun-pulse@' + artTeam(u.owner) + '-glow'];
+    const n = typeof fxNight === 'function' ? fxNight() : 0;
+    if (gl) { // (the emitter's light: a glow by night, flaring as it fires)
+      const ga = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * Math.min(1, 0.35 + 0.4 * n + 0.65 * glow);
+      drawArtRaw(ctx, gl, x, y, gs, a);
+      ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+    }
+    else if (glow > 0) { ctx.globalAlpha = glow; ctx.fillStyle = PLAYER_COLORS[u.owner]; ctx.beginPath(); ctx.arc(x + ca * s * 0.22, y + sa * s * 0.22, s * 0.07 * glow, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+  };
+  gun(cars[0], s * 0.15, u.paim, u.pshot, false);
+  gun(cars[cars.length - 1], 0, u.faim, u.fshot, true);
+}
+
+/** On an assault run (ASSAULT): a red pennant over the armoured train's cab and a red lamp at the front, blinking. */
+function trainAssaultFlag(ctx, u, cars, s) {
   if (u.task && u.task.type === 'assault') {
     const c = cars[0], ca = Math.cos(c.ang), sa = Math.sin(c.ang);
     const px = c.x - ca * s * 0.02, py = c.y - sa * s * 0.02 - s * 0.12;
@@ -6936,8 +7045,20 @@ function drawHarrowDeathFx(ctx, ox, oy, z) {
   }
 }
 
-/** One of the Murmur dead: a dark heap, limbs drawn in, the Crystal under its skin gone dull (a, how much is left of it). */
+/**
+ * One of the Murmur dead: a dark heap, limbs drawn in, the Crystal under its skin gone dull (a, how much is left of it).
+ * With their art (Batch 65, "Fallen": murmur-dead-swarmer for the Scuttler, as the living one's, and -brute) the body
+ * rolled onto its side, whole, 1.2 times the living one's frame, turned by `rot`.
+ */
 function drawMurmurBody(ctx, x, y, s, type, a, rot) {
+  const art = ART[type === 'brute' ? 'murmur-dead-brute' : 'murmur-dead-swarmer'];
+  if (art) {
+    const ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * a;
+    drawArt(ctx, art, x, y, s * (type === 'brute' ? MURMUR_LOOK.brute.size : MURMUR_LOOK.scuttler.size) * 1.2, rot);
+    ctx.globalAlpha = ga;
+    return;
+  }
   const k = type === 'brute' ? 1.7 : 1;
   ctx.save();
   ctx.translate(x, y); ctx.rotate(rot);
@@ -7052,11 +7173,31 @@ function drawMound(ctx, cx, cy, s, b) {
 /**
  * Horde's Maw (BDEFS maw): a great Murmur mound at the far end of Long haul. Infested ground far round it, a ring of
  * crystal spires, the biggest nest art there is, a red danger ring, and a violet pulse that quickens as it cracks
- * (deepSurgeTier) and while a wave is coming out of it.
+ * (deepSurgeTier) and while a wave is coming out of it. With its art (maw-mound, Batch 65) the mound, spires and stain are
+ * one sprite with its crystal light added over it; the pulse, the ring and the glow stay drawn here.
  */
 function drawMaw(ctx, cx, cy, s, b) {
   const t = R.time, tier = deepSurgeTier(b), out = S && S.horde && S.horde.q && S.horde.q.length ? 1 : 0;
   const pulse = 0.5 + 0.5 * Math.sin(t * (1.6 + 0.5 * tier + out) + (b ? b.id : 0)), r = s * 3.4;
+  const mound = ART['maw-mound'];
+  if (mound) { // (ART_GUIDE Batch 65, the owner's pick "Geode cage": the Burrow, the spires and the stain in one sprite)
+    if (typeof fxGround === 'function') fxGround(ctx, cx, cy, s * (2.6 + 0.3 * tier), '#cf75ff', (0.12 + 0.06 * tier + 0.1 * out) * pulse);
+    ctx.save(); // (the danger ring first, so the spires stand over it)
+    ctx.strokeStyle = `rgba(255,70,90,${0.3 + 0.4 * pulse})`; ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.setLineDash([s * 0.3, s * 0.2]);
+    ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.15, r * 0.82, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    drawArt(ctx, mound, cx, cy, s);
+    const gl = ART['maw-mound-glow'];
+    if (gl) { // its crystal's light, breathing with the pulse (and brighter by night)
+      const n = typeof fxNight === 'function' ? fxNight() : 0, ga = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * Math.min(1, (0.18 + 0.62 * n) * (0.55 + 0.45 * pulse + 0.2 * out));
+      drawArtRaw(ctx, gl, cx, cy, s);
+      ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+    }
+    if (typeof fxGlow === 'function') fxGlow(ctx, cx, cy - s * 0.4, s * (0.9 + 0.3 * pulse), '#b07aff', 0.25 + 0.3 * pulse + 0.2 * out);
+    return;
+  }
   const g = ctx.createRadialGradient(cx, cy + s * 0.2, s * 0.4, cx, cy + s * 0.2, r);
   g.addColorStop(0, 'rgba(70,14,60,0.6)'); g.addColorStop(0.6, 'rgba(80,20,70,0.28)'); g.addColorStop(1, 'rgba(80,20,70,0)');
   ctx.fillStyle = g;
@@ -8946,7 +9087,10 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
   drawTruck(ctx, proxy, sx, sy, s, color, driveFrame(proxy) || artFor('truck', u.owner));
 }
 
-/** A load of crates on a flatbed starting `x0` behind the centre: `cols` × `rows` of them (truck 4 × 2, hauler 2 × 1). */
+/**
+ * A load on a flatbed starting `x0` behind the centre: `cols` × `rows` cells of it (truck 4 × 2, hauler 2 × 1). With its
+ * art (Batch 65, "Loose bulk": load-<good>) a heap of the good in each cell, 1.3 times the cell; else coloured crates.
+ */
 function drawTruckCargo(ctx, u, sx, sy, x0, len, wid, s, cols, rows) {
   const n = u.carry ? u.carryN || 1 : 0;
   if (!n) return;
@@ -8954,13 +9098,41 @@ function drawTruckCargo(ctx, u, sx, sy, x0, len, wid, s, cols, rows) {
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate(u.face);
-  const cw = len / cols, ch = wid / rows, m = Math.max(0.5, s * 0.006);
+  const cw = len / cols, ch = wid / rows, m = Math.max(0.5, s * 0.006), art = ART['load-' + u.carry];
+  if (art) {
+    const w = Math.max(cw, ch) * 1.3;
+    const lit = todSoftArt(art, 0.5); // (graded half way, as boxes are, so the load reads at night)
+    for (let k = 0; k < Math.min(n, cols * rows); k++) drawArtRaw(ctx, lit, x0 + Math.floor(k / rows) * cw + cw / 2, -wid / 2 + (k % rows) * ch + ch / 2, w);
+    ctx.restore();
+    return;
+  }
   for (let k = 0; k < Math.min(n, cols * rows); k++) {
     const x = x0 + Math.floor(k / rows) * cw, y = -wid / 2 + (k % rows) * ch;
     ctx.fillStyle = '#1b1e25'; ctx.fillRect(x + m, y + m, cw - 2 * m, ch - 2 * m);
     ctx.fillStyle = GOOD[u.carry].color; ctx.fillRect(x + 2 * m, y + 2 * m, cw - 4 * m, ch - 4 * m);
   }
   ctx.restore();
+}
+
+/**
+ * Art drawn graded only part way (`k` of the way to the light now's graded copy; the day art itself by day): loads on
+ * vehicles and loot crates, as boxes are (yTodSoft), so the goods stay readable at night. Made once a time of day (kept
+ * with the art's graded copies).
+ */
+function todSoftArt(art, k) {
+  if (!TOD.active || R.inMap || !art) return art;
+  const st = TOD.state, name = st.f >= 0.5 ? st.b : st.a;
+  if (name === 'day' || TOD_NEVER.test(art.key || '')) return art;
+  const g = art.graded || (art.graded = {}), ck = name + ':soft';
+  if (g[ck]) return g[ck];
+  const full = todGraded(art, name), img = art.img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  if (!full || full === art || !w || !h) return art;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0, w, h);
+  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = k; x.drawImage(full.img, 0, 0, w, h);
+  return (g[ck] = { img: c, scale: art.scale, anchor: art.anchor, shadow: art.shadow, key: art.key });
 }
 
 /* ------------------------------------------------------------------ containers (CONTAINER): boxes and yards */
@@ -11909,7 +12081,23 @@ function drawHaulMove(ctx, u, sx, sy, z) {
   drawWorkTool(ctx, 'gripper', x - Math.cos(fc) * c * 0.2, y + c * 0.9, fc - Math.PI / 2, z * 0.1);
 }
 
+/**
+ * A crate of good g (side s px): loot on the battlefield and on the robots carrying it. With its art (Batch 65, "Salvage
+ * crate": loot-crate, seen from 70 degrees, its lid's -team mask painted the good's colour, leftoverTint) 1.9 s across;
+ * else a brown box with the good's colour on it.
+ */
+const LOOT_PAINT = { paint: 0.9, lift: 0.3 };
 function drawCrate(ctx, cx, cy, s, g) {
+  if (ART['loot-crate']) {
+    const A = R.lootArt || (R.lootArt = {});
+    let a = A[g];
+    if (!a) { // (made once a good: an art entry of its own, so it gets smaller copies and its graded copies)
+      const col = (GOOD[g] && GOOD[g].color) || '#ffffff';
+      a = A[g] = { img: ART['loot-crate-team'] ? leftoverTint('loot-crate', col, LOOT_PAINT.paint, LOOT_PAINT.lift) : ART['loot-crate'].img, scale: 0, anchor: '', key: 'loot-crate:' + g };
+    }
+    drawArtRaw(ctx, todSoftArt(a, 0.5), cx, cy, s * 1.9); // (graded half way, so the good's colour reads at night)
+    return;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(cx - s / 2 + s * 0.12, cy - s / 2 + s * 0.12, s, s);
   ctx.fillStyle = '#9a6b3c';
@@ -12255,6 +12443,8 @@ function drawMissiles(ctx, ox, oy, z) {
       // A bomb: dropped from the bomber's height, falling onto its target, its shadow growing under it.
       const k = Math.min(1, m.t / m.dur), gx = ox + lerp(m.x0, m.x1, k) * z, gy = oy + lerp(m.y0, m.y1, k) * z, h = (1 - k * k) * 1.25 * z;
       ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.25 * k})`; ctx.beginPath(); ctx.ellipse(gx, gy, z * (0.06 + 0.06 * k), z * (0.03 + 0.03 * k), 0, 0, Math.PI * 2); ctx.fill();
+      const bart = m.napalm ? ART['bomb-napalm'] : artFor('bomb', m.owner); // (Batch 65: an iron bomb in the colony's band, a napalm canister)
+      if (bart) { drawArt(ctx, bart, gx + h * 0.7, gy - h, z * 0.45, Math.atan2(m.y1 - m.y0, m.x1 - m.x0)); continue; }
       ctx.save(); ctx.translate(gx + h * 0.7, gy - h); ctx.rotate(Math.atan2(m.y1 - m.y0, m.x1 - m.x0));
       ctx.fillStyle = m.napalm ? '#5a4632' : '#2b2f33'; ctx.beginPath(); ctx.ellipse(0, 0, z * 0.16, z * (m.napalm ? 0.07 : 0.055), 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = m.napalm ? '#ff9a3c' : PLAYER_COLORS[m.owner]; ctx.fillRect(-z * 0.03, -z * 0.055, z * 0.04, z * 0.11);
@@ -12268,6 +12458,12 @@ function drawMissiles(ctx, ox, oy, z) {
       const hgt = Math.sin(k * Math.PI) * 2.2 * z;
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath(); ctx.ellipse(gx, gy, z * 0.12, z * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+      const sart = artFor('shell', m.owner);
+      if (sart) { // (Batch 65: a finned shell with the colony's cap, turned along its arc)
+        const k2 = Math.min(1, k + 0.02), arc = (f) => Math.sin(f * Math.PI) * 2.2;
+        drawArt(ctx, sart, gx, gy - hgt, z * 0.45, Math.atan2((lerp(m.y0, m.y1, k2) - arc(k2)) - (lerp(m.y0, m.y1, k) - arc(k)), lerp(m.x0, m.x1, k2) - lerp(m.x0, m.x1, k)));
+        continue;
+      }
       ctx.fillStyle = '#23262c';
       ctx.beginPath(); ctx.arc(gx, gy - hgt, z * 0.1, 0, Math.PI * 2); ctx.fill();
       continue;
@@ -12284,8 +12480,18 @@ function drawMissiles(ctx, ox, oy, z) {
       ctx.strokeStyle = `rgba(255,90,90,${0.5 + 0.5 * Math.sin(R.time * 12)})`; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(ox + m.x1 * z, oy + m.y1 * z, z * 0.7, 0, Math.PI * 2); ctx.stroke();
     }
-    const art = ART.missile;
-    if (art) { drawArt(ctx, art, gx, gy - hgt, z * 0.7, ang); continue; }
+    const art = artFor('missile', m.owner);
+    if (art) { // (Batch 65: a slim white missile with the colony's nose, its flame added and flickering)
+      const fl = ART['missile-flame-glow'];
+      if (fl) {
+        const ga = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        drawArtRaw(ctx, fl, gx - Math.cos(ang) * z * 0.02, gy - hgt - Math.sin(ang) * z * 0.02, z * 0.7 * (0.9 + 0.2 * Math.random()), ang);
+        ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+      }
+      drawArt(ctx, art, gx, gy - hgt, z * 0.7, ang);
+      continue;
+    }
     ctx.save(); ctx.translate(gx, gy - hgt); ctx.rotate(ang);
     ctx.fillStyle = '#ffcf4a';
     ctx.beginPath(); ctx.ellipse(-z * 0.32, 0, z * 0.16 + Math.random() * z * 0.05, z * 0.07, 0, 0, Math.PI * 2); ctx.fill();
@@ -16482,6 +16688,21 @@ function drawFeedLink(ctx, ox, oy, z, ai, aj, bi, bj, goods, moving, preview, du
     ctx.restore();
     return;
   }
+  const fart = liquid ? ART['feed-pipe'] : ART['feed-belt-f' + (moving ? Math.floor(R.time * 6) % 4 : 0)];
+  if (fart) { // (Batch 65, "Troughed belt": the belt (its frames running toward the building fed) or the pipe, 2:1, tiled from the middle)
+    const h = z * (liquid ? 0.38 : 0.44), L = h * 2, im = artMip(TOD.active && !R.inMap ? todVariant(fart, TOD.state.f >= 0.5 ? TOD.state.b : TOD.state.a) : fart, L * (R.drawScale || 1)), m = (s0 + s1) / 2;
+    ctx.save(); ctx.beginPath(); ctx.rect(s0, -h, s1 - s0, 2 * h); ctx.clip();
+    for (let x = m - L / 2; x > s0 - L; x -= L) ctx.drawImage(im, x, -h / 2, L, h);
+    for (let x = m + L / 2; x < s1; x += L) ctx.drawImage(im, x, -h / 2, L, h);
+    ctx.restore();
+    if (moving) {
+      const k = Math.min(1, (S.time - moving.t) / (dur || FEED_TIME)), x = s0 + (s1 - s0) * k;
+      if (liquid) { ctx.fillStyle = GOOD[moving.g].color; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(x, 0, z * 0.07, z * 0.04, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+      else { const c = z * 0.16; ctx.drawImage(goodsCrate(moving.g), x - c / 2, -c / 2 - z * 0.02, c, c); } // (riding the belt)
+    }
+    ctx.restore();
+    return;
+  }
   // its shadow on the ground
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.fillRect(s0, -w / 2 + z * 0.12, s1 - s0, w);
@@ -16528,7 +16749,8 @@ function drawRunways(ctx, ox, oy, z, inView) {
 /**
  * A runway from the hangar at tile (i, j) out RUNWAY_LEN tiles in direction r: asphalt with white edge lines,
  * threshold bars at both ends, a dashed centre line and the aiming-point blocks; edge lights at dusk and night
- * (green at the head, red at the far end). A runway still being built is just its outline, pegged out.
+ * (green at the head, red at the far end). A runway still being built is just its outline, pegged out. With its art
+ * (Batch 65, "Asphalt airstrip": runway-end, -aim, -mid) the strip is those tiles; the lights stay drawn here.
  */
 function drawRunway(ctx, ox, oy, z, i, j, r, planned) {
   const n = RUNWAY_LEN, x0 = ox + (i + 0.5 + r.dx * 0.5) * z, y0 = oy + (j + 0.5 + r.dy * 0.5) * z;
@@ -16542,24 +16764,29 @@ function drawRunway(ctx, ox, oy, z, i, j, r, planned) {
     ctx.restore();
     return;
   }
-  ctx.fillStyle = todColor('#2f3236');
-  ctx.fillRect(0, -hw, len, w);
-  // patched, worn asphalt and tyre marks at both touchdown zones
-  ctx.fillStyle = todColor('#383b40');
-  for (let k = 0; k < n; k++) ctx.fillRect(k * z + z * 0.1, -hw + z * ((k * 37) % 7) * 0.08, z * 0.5, z * 0.16);
-  ctx.fillStyle = 'rgba(10,10,12,0.35)';
-  for (const [a, b] of [[z * 0.7, z * 1.6], [len - z * 1.6, len - z * 0.7]]) for (const o of [-0.16, 0.16]) ctx.fillRect(a, o * z - z * 0.03, b - a, z * 0.06);
-  const paint = todColor('#e9ebe6');
-  ctx.fillStyle = paint;
-  // edge lines
-  ctx.fillRect(z * 0.05, -hw + z * 0.04, len - z * 0.1, Math.max(1, z * 0.025));
-  ctx.fillRect(z * 0.05, hw - z * 0.04 - Math.max(1, z * 0.025), len - z * 0.1, Math.max(1, z * 0.025));
-  // threshold bars at both ends
-  for (const x of [z * 0.1, len - z * 0.32]) for (let k = -3; k <= 3; k++) if (k) ctx.fillRect(x, k * w * 0.12 - w * 0.035, z * 0.22, w * 0.07);
-  // centre line dashes and the aiming-point blocks
-  for (let x = z * 0.55; x < len - z * 0.6; x += z * 0.42) ctx.fillRect(x, -Math.max(0.5, z * 0.012), z * 0.22, Math.max(1, z * 0.024));
-  for (const x of [z * 1.05, len - z * 1.35]) for (const o of [-1, 1]) ctx.fillRect(x, o * w * 0.2 - w * 0.06, z * 0.3, w * 0.12);
-  // edge lights after dark
+  const end = ART['runway-end'], aim = ART['runway-aim'], mid = ART['runway-mid'];
+  if (end && aim && mid) { // (Batch 65, "Asphalt airstrip": a tile each, the far half turned round)
+    for (let k = 0; k < n; k++) drawArt(ctx, k === 0 || k === n - 1 ? end : k === 1 || k === n - 2 ? aim : mid, (k + 0.5) * z, 0, z, k >= n / 2 ? Math.PI : 0);
+  } else {
+    ctx.fillStyle = todColor('#2f3236');
+    ctx.fillRect(0, -hw, len, w);
+    // patched, worn asphalt and tyre marks at both touchdown zones
+    ctx.fillStyle = todColor('#383b40');
+    for (let k = 0; k < n; k++) ctx.fillRect(k * z + z * 0.1, -hw + z * ((k * 37) % 7) * 0.08, z * 0.5, z * 0.16);
+    ctx.fillStyle = 'rgba(10,10,12,0.35)';
+    for (const [a, b] of [[z * 0.7, z * 1.6], [len - z * 1.6, len - z * 0.7]]) for (const o of [-0.16, 0.16]) ctx.fillRect(a, o * z - z * 0.03, b - a, z * 0.06);
+    const paint = todColor('#e9ebe6');
+    ctx.fillStyle = paint;
+    // edge lines
+    ctx.fillRect(z * 0.05, -hw + z * 0.04, len - z * 0.1, Math.max(1, z * 0.025));
+    ctx.fillRect(z * 0.05, hw - z * 0.04 - Math.max(1, z * 0.025), len - z * 0.1, Math.max(1, z * 0.025));
+    // threshold bars at both ends
+    for (const x of [z * 0.1, len - z * 0.32]) for (let k = -3; k <= 3; k++) if (k) ctx.fillRect(x, k * w * 0.12 - w * 0.035, z * 0.22, w * 0.07);
+    // centre line dashes and the aiming-point blocks
+    for (let x = z * 0.55; x < len - z * 0.6; x += z * 0.42) ctx.fillRect(x, -Math.max(0.5, z * 0.012), z * 0.22, Math.max(1, z * 0.024));
+    for (const x of [z * 1.05, len - z * 1.35]) for (const o of [-1, 1]) ctx.fillRect(x, o * w * 0.2 - w * 0.06, z * 0.3, w * 0.12);
+  }
+  // edge lights after dark (over the art's fittings)
   const lit = TOD.active ? TOD.state.pools || 0 : 0;
   if (lit > 0.02) {
     ctx.globalCompositeOperation = 'lighter';
@@ -16900,8 +17127,12 @@ function leftoverPut(ctx, key, x, y, tiles, col) {
   ctx.drawImage(img, x - sz / 2, y - sz / 2, sz, sz);
   return true;
 }
-/** Sprite `key` with its colony's paint (the -team mask) in colour `col`, made once per colour (canvas only: no pixels read). */
-function leftoverTint(key, col) {
+/**
+ * Sprite `key` with its colony's paint (the -team mask) in colour `col`, made once per colour (canvas only: no pixels read).
+ * `paint`: how strongly the paint is laid over it (the scrap's, SCRAP_ART.paint; a loot crate's lid, LOOT_PAINT.paint), and
+ * `lift` how much it is brightened (the scrap's charred paint 0.7; the crate's clean lid less, so pale goods keep their hue).
+ */
+function leftoverTint(key, col, paint = SCRAP_ART.paint, lift = 0.7) {
   const T = R.leftTint || (R.leftTint = new Map()), ck = key + col;
   let c = T.get(ck);
   if (c) return c;
@@ -16911,12 +17142,12 @@ function leftoverTint(key, col) {
   const g = p.getContext('2d');
   g.drawImage(img, 0, 0, w, h);
   g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, w, h);
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7; g.drawImage(p, 0, 0);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = lift; g.drawImage(p, 0, 0);
   g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, w, h);
   c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
   x.drawImage(img, 0, 0, w, h);
-  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = SCRAP_ART.paint; x.drawImage(p, 0, 0);
+  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = paint; x.drawImage(p, 0, 0);
   T.set(ck, c);
   return c;
 }

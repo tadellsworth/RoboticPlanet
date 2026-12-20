@@ -6851,6 +6851,16 @@ moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>`
 Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `resourceGlow`). `resArt` takes
 the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
 `renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`).
+The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
+"geode cage" of seven spires over the level-3 Burrow (`maw-mound`, its crystal light `-glow` breathing with the pulse; the
+ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-swarmer`, `-brute`; both with the Murmur's
+art and re-lit sets), road and rail tunnels a cut-and-cover concrete lid with lit headwalls (`tunnel-road-*`,
+`tunnel-rail-*`, baked, their lamps in the night glow map), the runway an asphalt airstrip (`runway-end|aim|mid`),
+missiles, bombs, napalm and shells (`missile@T`, `bomb@T`, `bomb-napalm`, `shell@T`), loot a salvage crate with its lid in
+the good's colour (`loot-crate` + `-team`), loose cargo per good (`load-<good>`), feed links a troughed belt and pipe
+(`feed-belt-f0…3`, `feed-pipe`), bridge bends and junctions a curved deck (`<bridge|skybridge|railbridge>-j-<arms>`) and
+armoured trains riveted skirts with their guns (`armor-*`); modelled in `renderer/b/maw.js`, `crude.js`, `bridgej.js` and
+`dead.js` (`renderer/tools/render_crude.sh`, `install_crude.py`), the code drawing kept as each one's fallback.
 Still to make: goods icons. The biome art is in `art/biomes/` (six plants per biome with their
 shadows baked in, and each biome's ground, water, rock, cliff and fertile soil), and the Red desert ground, water, rock
 and fertile soil are 512×512 (one image per 4×4 tiles, sharp on the zoomed-in map); all WebP to keep the single-file build small. The app icon is in `icons/` (its source: `icons/icon.svg`). Anything without an image falls back to placeholder art drawn in code, so new art can be
