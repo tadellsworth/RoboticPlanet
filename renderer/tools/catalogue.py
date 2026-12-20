@@ -110,9 +110,8 @@ for f in ('fx-pulse-laser.png', 'fx-pulse-hit.png', 'pulse-muzzles.json'):
 
 # ------------------------------------------------------------------ tiles
 for tod in ALL:
-    section(f'Rail track tiles ({tod})')
-    for p, n in [('straight', 'rail-straight'), ('curve', 'rail-curve'), ('tee', 'rail-tee'), ('cross', 'rail-cross'), ('end', 'rail-end'),
-                 ('level', 'rail-level-crossing'), ('barrier-up', 'rail-barrier-up'), ('barrier-down', 'rail-barrier-down')]:
+    section(f'Rail level-crossing overlays ({tod})')  # (the track pieces: b/railset.js, tools/render_rail.sh, Batch 66)
+    for p, n in [('barrier-up', 'rail-barrier-up'), ('barrier-down', 'rail-barrier-down')]:
         add(path(tod, 'rail', f'{n}.png'), 'main', job('rail', '', '', n, at(f'piece={p}', tod)), 'compose_any.py --b1 4 --b2 10')
     if tod == 'day':
         add('art/rail/rail-lights-on.png', 'main', job('rail', '', '', 'rail-lights-on', 'piece=lights-on'), 'compose_any.py --b1 4 --b2 10')

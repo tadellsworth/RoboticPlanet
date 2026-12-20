@@ -712,7 +712,7 @@ function gpuReset() {
   }
   // Kept on R by render.js, fx.js, ambient.js, warfx.js, weather.js and the rest.
   zap(R, 'texCache', 'glows', 'fxPools', 'fxBlobs', 'fxPuff', 'fxPuffD', 'lavaGlow', 'lavaCurrent', 'lavaArt', 'lavaVent', 'steamPuff', 'icbm',
-    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies', 'lootArt', 'leftTint');
+    'ambPuff', 'ambSmudge', 'wxClouds', 'wxTex', 'wfxTongue', 'wfxSmoke', 'wfxSoot', 'scarCv', 'scarLater', 'tunL', 'tunMM', 'breachBuf', 'crashBodies', 'lootArt', 'leftTint', 'railTint');
   if (R.radfx) R.radfx.ruin = {};
   if (R.ruinfx) R.ruinfx.debris = {};
   if (R.amb) { for (const e of R.amb.ruins || []) e.spr = null; for (const e of (R.amb.wrecks && R.amb.wrecks.values()) || []) if (e) e.spr = null; R.amb.px = 0; R.amb.buf = null; }
@@ -3145,13 +3145,18 @@ function drawViaductDeckArt(ctx, ox, oy, z, a, b, frac, building) {
       }
     });
   }
+  const vpc = { key: 'rail-straight', q: ew ? 0 : 1 };
   for (let k = 1; k <= built; k++) {
     const art = ART[style + piece(k)] || ART[style + (ew ? 'ew' : 'ns')];
     if (art) withTod(ctx, art, (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), X(k), Y(k), z, z));
-    if (rail && ART['rail-straight']) {
+    if (rail && railArtKey(-1, vpc)) { // (the straight track piece, pre-turned, and its power strip in the owner's colour)
+      withTod(ctx, ART[railArtKey(-1, vpc)], (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), X(k), Y(k), z, z));
+      const img = railStripTint(railArtKey(-1, vpc), railPowerColor(wayOwner(ta)), z * (R.drawScale || 1));
+      if (img) { ctx.save(); ctx.globalAlpha = 0.62; ctx.drawImage(img, X(k), Y(k), z, z); ctx.restore(); }
+      railCatShadow(ctx, X(k), Y(k), z, vpc, -1);
+    } else if (rail) {
       ctx.save(); ctx.translate(X(k) + z / 2, Y(k) + z / 2); if (!ew) ctx.rotate(Math.PI / 2);
-      withTod(ctx, ART['rail-straight'], (v) => ctx.drawImage(artMip(v, z * (R.drawScale || 1)), -z / 2, -z / 2, z, z));
-      drawTrackPower(ctx, -z / 2, -z / 2, z, null, -1); // (the guideway and the catenary's shadow: electrified track)
+      drawTrackPower(ctx, -z / 2, -z / 2, z, null, -1); // (the code's guideway and the catenary's shadow, while the art is not in)
       ctx.restore();
     }
   }
@@ -3372,7 +3377,7 @@ function railPowerChunk(ci, cj) {
     if (!S.rail[t] || (S.terrain[t] === T_ROCK && !S.road[t]) || murmurDarkAt(i, j)) continue; // (in a tunnel, under the rock; or where the Murmur put the lights out)
     const pc = railPiece(t), o = wayOwner(t), segs = railCentre(t, pc, false), over = railCentre(t, pc, true);
     add(power, o, segs, i, j);
-    add(edges, o, segs.map((s) => railShift(s, -0.29)).concat(segs.map((s) => railShift(s, 0.29))), i, j);
+    if (!railArtKey(t, pc)) add(edges, o, segs.map((s) => railShift(s, -0.29)).concat(segs.map((s) => railShift(s, 0.29))), i, j); // (the code guideway's lit edges; the art's curbs carry their own light: railGlowTile)
     for (const sg of segs) pulse.push(sg, i, j);
     railSegsPath(wire, over, i, j, 1);
     for (const s of over) for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
@@ -3394,21 +3399,32 @@ function railPowerChunk(ci, cj) {
 
 /**
  * A track tile's night glow, baked into the night glow map (bakeGlow, glowTiles; laid on at dusk and night by
- * drawBiomeGlow, so it costs nothing a frame): the guideway's strip and its two edges lit in the owner's colour, a
- * pale core, a warm lamp on each of the catenary's masts, and under a Rail Station's platform the feed, a pool of light.
+ * drawBiomeGlow, so it costs nothing a frame): the track art's strip and curb lines (its -strip mask; the code's guideway's
+ * strip and two edges while the art is not in) lit in the owner's colour with a soft halo and a pale core, a buffer's
+ * lamps (rail-end-<q>-glow), a warm lamp on each of the catenary's masts, and under a Rail Station's platform the feed, a pool of light.
  * In a tunnel (under the rock) only a dim dashed strip, its vent lamps and portal headers (railTunnelGlow); none where
  * the Murmur put the lights out. Kept within the tile, as each tile's glow is drawn again by itself.
  */
 function railGlowTile(ctx, i, j, t) {
   if (murmurDarkAt(i, j)) return;
   if (S.terrain[t] === T_ROCK && !S.road[t]) { railTunnelGlow(ctx, i, j, t); return; } // (a tunnel's dim strip, vent lamps and portals)
-  const pc = railPiece(t), col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, segs = railBand(t, pc);
+  const pc = railPiece(t), col = railPowerColor(wayOwner(t)), x = i * TP, y = j * TP, key = railArtKey(t, pc);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TP, TP); ctx.clip();
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'butt';
-  const stroke = (sg, c, a, w) => { ctx.beginPath(); railSegsPath(ctx, sg, x, y, TP); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = TP * w; ctx.stroke(); };
-  stroke(segs, col, 0.1, 0.66); stroke(segs, col, 0.22, 0.12); stroke(segs, '#eaffff', 0.4, 0.04);
-  stroke(segs.map((s) => railShift(s, -0.29)).concat(segs.map((s) => railShift(s, 0.29))), col, 0.35, 0.06);
+  if (key && ART[key + '-strip']) { // (the track art, Batch 66: its strip and curbs' lines, a soft halo, a pale core; the buffer's lamps)
+    const px = TP * (ctx.hdScale || 1);
+    ctx.globalAlpha = 0.55; ctx.drawImage(railStripTint(key, col, px, 0.05), x, y, TP, TP);
+    ctx.globalAlpha = 0.75; ctx.drawImage(railStripTint(key, col, px), x, y, TP, TP);
+    ctx.globalAlpha = 0.25; ctx.drawImage(railStripTint(key, '#eaffff', px), x, y, TP, TP);
+    const gl = ART[key + '-glow'];
+    if (gl) { ctx.globalAlpha = 1; ctx.drawImage(artMip(gl, px), x, y, TP, TP); }
+  } else {
+    const segs = railBand(t, pc);
+    const stroke = (sg, c, a, w) => { ctx.beginPath(); railSegsPath(ctx, sg, x, y, TP); ctx.strokeStyle = c; ctx.globalAlpha = a; ctx.lineWidth = TP * w; ctx.stroke(); };
+    stroke(segs, col, 0.1, 0.66); stroke(segs, col, 0.22, 0.12); stroke(segs, '#eaffff', 0.4, 0.04);
+    stroke(segs.map((s) => railShift(s, -0.29)).concat(segs.map((s) => railShift(s, 0.29))), col, 0.35, 0.06);
+  }
   for (const m of railMasts(t, pc)) for (const [fx, fy] of m.qx === null ? [[m.px, m.py]] : [[m.px, m.py], [m.qx, m.qy]]) {
     ctx.globalAlpha = 0.5; ctx.drawImage(lightPool('#ffd8a0'), x + (fx - 0.25) * TP, y + (fy - 0.25) * TP, TP * 0.5, TP * 0.5);
   }
@@ -3482,7 +3498,7 @@ function railTrainsInView(v0, v1) {
 function drawRailPower(ctx, ox, oy, z, v0, v1) {
   if (!S.rail) return;
   const on = TOD.active ? TOD.state.lights || 0 : 0, W = S.W, H = S.H;
-  const ver = (S.railVer || 0) + '/' + (S.roadVer || 0) + '/' + S.buildings.length + '/' + (S.sigVer || 0);
+  const ver = (S.railVer || 0) + '/' + (S.roadVer || 0) + '/' + S.buildings.length + '/' + (S.sigVer || 0) + (ART['rail-straight-0'] ? '/a' : ''); // (and the track art's arrival)
   let C = R.rpow;
   if (!C || C.of !== S || C.ver !== ver) C = R.rpow = { of: S, ver, ch: new Map(), sig: C && C.of === S ? C.sig : new Map() };
   const ci0 = Math.max(0, Math.floor((v0.x - 1) / RP_CHUNK)), ci1 = Math.min(Math.ceil(W / RP_CHUNK) - 1, Math.floor((v1.x + 1) / RP_CHUNK));
@@ -5589,9 +5605,42 @@ function railPiece(t) {
   return { key: 'rail-cross', q: 0 };
 }
 
+/**
+ * The track art for piece pc on tile t (t -1: a Viaduct's deck), ART_GUIDE Batch 66 (the owner's pick C "Colony
+ * guideway"): rail-<piece>-<q>, each turn its own render so the light stays top-left (drawn unrotated), a curve in a
+ * staircase (railStair) its diagonal piece rail-diag-<q>. Its key, or null while that art is not in (the code draws the
+ * track then: sleepers and rails, and drawTrackPower's guideway).
+ */
+function railArtKey(t, pc) {
+  if (!pc) return null;
+  const key = (t >= 0 && railStair(t, pc) ? 'rail-diag' : pc.key) + '-' + pc.q;
+  return ART[key] ? key : null;
+}
+
+/**
+ * A track piece's -strip mask (white: the power strip and the curbs' light lines) in colour col, from the copy of it
+ * for px device pixels (artMip), made once per piece, colour and size and kept (R.railTint; canvas only, no pixels
+ * read). `blur` (a share of its width) gives the soft halo the night glow map lays under the strip. Null if no mask.
+ */
+function railStripTint(key, col, px, blur = 0) {
+  const a = ART[key + '-strip'];
+  if (!a) return null;
+  const src = artMip(a, px), T = R.railTint || (R.railTint = new Map()), ck = key + col + src.width + '/' + blur;
+  let c = T.get(ck);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  if (blur) g.filter = `blur(${(blur * src.width).toFixed(2)}px)`;
+  g.drawImage(src, 0, 0);
+  g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  if (T.size > 1200) T.clear();
+  T.set(ck, c);
+  return c;
+}
+
 function drawRail(ctx, i, j, x, y, t) {
-  const pc = ART['rail-straight'] ? railPiece(t) : null;
-  if (pc && ART[pc.key]) { if (!railStair(t, pc)) drawTileArt(ctx, ART[pc.key], x, y, pc.q); drawTrackPower(ctx, x, y, TP, pc, t); return; } // (a staircase's curve: its own straight bed, drawTrackPower)
+  const pc = railPiece(t), key = railArtKey(t, pc);
+  if (key) { drawTileArt(ctx, ART[key], x, y, 0); drawTrackPower(ctx, x, y, TP, pc, t); return; } // (the piece pre-turned: not rotated)
   const dirs = [];
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!inMap(i + di, j + dj)) continue;
@@ -5625,10 +5674,12 @@ function drawRail(ctx, i, j, x, y, t) {
 
 /*
  * Electrified track (the owner, Dec 2026: trains run off the track's power, so the track should look it; of three looks
- * tried, the owner chose overhead catenary over a lit guideway). Baked with the ground (drawTrackPower): a sleek dark
- * guideway in place of the sleepers, with polished running rails and an inset light strip in the owner's colour, and
- * the soft shadows of the catenary overhead (its contact wire and the gantries and masts holding it) with each mast's
- * concrete footing. In the night glow map (railGlowTile): the strip and the guideway's edges lit in the owner's colour,
+ * tried, the owner chose overhead catenary over a lit guideway). Baked with the ground: the track art (Batch 66, the
+ * owner's pick C "Colony guideway": a low composite trough on a gravel shoulder, curbs with inset light lines, rails on
+ * a rubber strip, a centre power rail), its power strip and curb lines laid on in the owner's colour (drawTrackPower;
+ * while the art is not in, a code-drawn dark guideway with polished rails and a strip), and the soft shadows of the
+ * catenary overhead (its contact wire and the gantries and masts holding it) with each mast's concrete footing. In the
+ * night glow map (railGlowTile): the strip and the curbs' lines lit in the owner's colour, a buffer's lamps,
  * a warm lamp on each mast, the feed under each Rail Station's platform. Every frame, for the track in view only:
  * on the ground (drawRailPower) light flowing in the strip, the strip brightening ahead of each train with chevrons
  * running the way it goes, the train riding on a glow, arcing at track torn up by raiders; over the trains
@@ -5747,11 +5798,21 @@ function railMasts(t, pc) {
 
 /**
  * A track tile's power as baked with the ground (and on a Viaduct's deck, t -1), over the rail art and kept within the
- * tile: the guideway (its shadow, dark body, bevelled edges, panel joints), the polished running rails, the recessed
- * strip in the owner's colour (repainted when the owner changes: drawRailPower), a chrome end block with a light where
- * it stops (a buffer, a level crossing's road); then the catenary's shadows and each mast's footing.
+ * tile. With the track art (Batch 66: the guideway is in it): its -strip mask in the owner's colour (repainted when the
+ * owner changes: drawRailPower). Without (the code's track, while the art is not in): the guideway (its shadow, dark
+ * body, bevelled edges, panel joints), the polished running rails, the recessed strip in the owner's colour, a chrome
+ * end block with a light where it stops (a buffer, a level crossing's road). Then the catenary's shadows and each
+ * mast's footing (railCatShadow).
  */
 function drawTrackPower(ctx, x, y, u, pc, t) {
+  const key = railArtKey(t, pc);
+  if (key && ART[key + '-strip']) {
+    // The art's guideway (Batch 66): only its power strip and curb lines laid on in the owner's colour, then the catenary.
+    const img = railStripTint(key, railPowerColor(t >= 0 ? wayOwner(t) : -1), u * (ctx.hdScale || 1) * (R.drawScale || 1));
+    ctx.save(); ctx.globalAlpha = 0.62; ctx.drawImage(img, x, y, u, u); ctx.restore();
+    railCatShadow(ctx, x, y, u, pc, t);
+    return;
+  }
   const k = u / TP, segs = railBand(t, pc);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, u, u); ctx.clip();
@@ -5790,8 +5851,16 @@ function drawTrackPower(ctx, x, y, u, pc, t) {
     ctx.beginPath(); ctx.moveTo(x + (px - ty * 0.31) * u, y + (py + tx * 0.31) * u); ctx.lineTo(x + (px + ty * 0.31) * u, y + (py - tx * 0.31) * u); ctx.stroke();
     ctx.fillStyle = '#9fefff'; ctx.fillRect(x + px * u - 1.2 * k, y + py * u - 1.2 * k, 2.4 * k, 2.4 * k);
   }
-  // The catenary's shadows (the wire's, the masts' and their arms'), and the masts' concrete footings.
-  const [sx, sy] = RAIL_SHADOW;
+  ctx.restore();
+  railCatShadow(ctx, x, y, u, pc, t);
+}
+
+/** The catenary's shadows on a track tile (the wire's, the masts' and their arms'), and the masts' concrete footings. */
+function railCatShadow(ctx, x, y, u, pc, t) {
+  const k = u / TP, [sx, sy] = RAIL_SHADOW;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, u, u); ctx.clip();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   ctx.beginPath(); railSegsPath(ctx, railCentre(t, pc, true), x + sx * u, y + sy * u, u);
   ctx.strokeStyle = 'rgba(8,10,14,0.2)'; ctx.lineWidth = 2.2 * k; ctx.stroke();
   ctx.strokeStyle = 'rgba(8,10,14,0.34)'; ctx.lineWidth = 0.8 * k; ctx.stroke();

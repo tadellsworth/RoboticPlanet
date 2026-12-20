@@ -3236,8 +3236,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   A station (or Mast or Terminal) finishing, built or moved, clears `P.railT` (`completeBuilding`) so `railPlan` runs at
   once. Before Dec 6 2026 a station just moved had no list for up to 2 s, all it held counted as spare, and on the
   owner's save six trains carried the Ammo and Warheads of the moved front station back up the line.
-- **Electrified track** (drawing only, `js/render.js`; ART_GUIDE.md, "Electrified track"): overhead catenary over a lit
-  guideway. Baked with the ground over the rail art (`drawTrackPower`, the centre line from `railCentre`/`railPowerSegs`:
+- **Electrified track** (drawing only, `js/render.js`; ART_GUIDE.md, "Electrified track" and Batch 66): overhead catenary
+  over a lit guideway. The track art (ART_GUIDE Batch 66, the owner's pick C "Colony guideway") has the guideway in it:
+  `drawRail` lays `rail-<piece>-<q>` (`railArtKey`: each turn its own render, unrotated; a staircase's curve
+  `rail-diag-<q>`), `drawTrackPower` its `-strip` mask in the owner's colour (`railStripTint`) and the catenary's shadows
+  (`railCatShadow`), `railGlowTile` the tinted strip as a halo and line with the buffers' `rail-end-<q>-glow`, and the
+  guideway's per-frame lit edges are left out (`railPowerChunk`). What follows is the code's drawing, kept while that art
+  is not in. Baked with the ground over the rail art (`drawTrackPower`, the centre line from `railCentre`/`railPowerSegs`:
   straight, curves, tees, crosses, a buffer's end, stopping at a level crossing's road; on a staircase of curves,
   `railStair`, straight from edge to edge on a gravel bed of its own as `railGlide` runs the trains, `railBand`; on a
   Viaduct's deck too): a dark guideway with polished running rails and a strip in the owner's colour, and the catenary's
@@ -6851,6 +6856,13 @@ moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>`
 Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `resourceGlow`). `resArt` takes
 the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
 `renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`).
+The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
+composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
+piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays
+top-left), each with a `-strip` mask tinted the owner's colour by day and in the night glow map, the buffers' lamps
+`rail-end-<q>-glow`; modelled in `renderer/b/railset.js` (`renderer/tools/render_rail.sh`, `install_rail.py`). The old
+single track images (`rail-straight` … `rail-level-crossing` and their re-lit copies) are gone; the code's track and
+guideway draw while the art is not in.
 The last crude code drawings are rendered too (ART_GUIDE Batch 65, the owner's picks, about 580 KB): the Horde's Maw a
 "geode cage" of seven spires over the level-3 Burrow (`maw-mound`, its crystal light `-glow` breathing with the pulse; the
 ring and glows stay code), the Murmur dead rolled onto their side (`murmur-dead-swarmer`, `-brute`; both with the Murmur's

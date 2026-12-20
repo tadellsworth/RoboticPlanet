@@ -783,3 +783,14 @@ deck widths and grid so the joins meet the straight pieces) and `b/dead.js` (the
 `tools/render_crude.sh <work>` renders the picks and finishes them with `post/crude_fin.py` (bloom; `--glowlayer` the
 additive `-glow` layers; `--teammask` the crate's lid mask) into `<work>/stage`; `tools/install_crude.py <work>/stage
 ../art` writes the game's WebP (sizes in its header; the tunnels' lamp glow brightened there).
+
+
+## The rail track (ART_GUIDE Batch 66)
+
+`b/railset.js` is the whole track tileset, straight down (10 units a tile, lit from the top left), in three looks
+(`?v=a` "Ballast & centre rail", `b` "Slab track", `c` "Colony guideway", the owner's pick): `piece=straight|curve|tee|
+cross|end|level|diag&q=0..3`, each turn rendered on its own so the light stays top-left (the game draws them unrotated).
+The beauty pass is the piece; the glow pass is pure white on the power strip and the curbs' light lines and warm on the
+buffer's lamps. `tools/render_rail.sh <work> [c]` renders all 21 pieces and finishes them with `post/rail_fin.py` (128 px;
+the white parts as the `-strip` mask, the other lamps bloomed as `-glow`) into `<work>/stage`;
+`tools/install_rail.py <work>/stage ../art` writes the game's WebP and removes the old single track images.
