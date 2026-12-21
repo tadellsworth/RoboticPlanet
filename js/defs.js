@@ -1142,13 +1142,13 @@ const SHIP_MEND = 0.5; // hit points a second a ship tied up in Port gets back
  * goes after enemies within `guard` tiles of that ship; on patrol it turns aside for enemy ships within `hunt` tiles.
  * It heads home to the nearest Port by itself below `hurt` of its hit points, below `fuel` in its tank, or with an empty
  * magazine (and picks its order up again once it's mended, refuelled and rearmed: `ready`; after `wait` s in Port a third
- * of a magazine will do).
+ * of a magazine will do, or none from a Port with no Ammo: it goes out with its laser and looks again `dry` s on).
  */
 const DESTROYER = {
   gun: { range: 7, reload: 2.4, ship: 7, bot: 5, bld: 4, flight: 0.7, splash: 0.8, splashBot: 2, turn: 2.4 },
   laser: { range: 4.5, reload: 0.35, air: 4 },
   mag: 30, perAmmo: 5, portAmmo: 4, escort: 3, guard: 8, hunt: 9, repath: 1.5,
-  hurt: 0.3, fuel: 15, ready: { hp: 0.9, fuel: 80 }, wait: 60,
+  hurt: 0.3, fuel: 15, ready: { hp: 0.9, fuel: 80 }, wait: 60, dry: 150,
 };
 const SHIP_MIN_LOAD = 8; // a far Port sends spare goods home by ship in loads of at least this many // Lakes maps: how much of the land outside the middle lake is lakes (a noise threshold)
 /** Track through rocky crags is a rail tunnel, bored like a road tunnel and costing the same. */
