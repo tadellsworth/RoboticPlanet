@@ -468,7 +468,9 @@ function supplyOf(b, g) {
  * finished, 3 in 120 AI games.)
  */
 function yardHeld(b, g) {
-  if ((g !== 'alloy' && g !== 'chip') || !BDEFS[b.type].yard || !hasYardOrders(b)) return 0;
+  // (and a shipyard's Fuel while a Destroyer is on order there, its rounds burning one each: Tankers brought it and the
+  // Fuel Stations' Haulers carried it straight back out, so a rival's Destroyer waited on Fuel for many minutes)
+  if (g === 'fuel' ? !(BDEFS[b.type].port && b.yard && b.yard.destroyer > 0) : (g !== 'alloy' && g !== 'chip') || !BDEFS[b.type].yard || !hasYardOrders(b)) return 0;
   return Math.max(0, Math.min(YARD.hopper, (b.stock[g] || 0) - (b.res[g] || 0)));
 }
 
@@ -486,9 +488,22 @@ function keepSupply(b, g) {
  */
 function planeHeld(b, g) {
   const d = BDEFS[b.type];
+  if (d.port) return b.built ? navyHeld(b, g) : 0;
   if (!(d.airfield || d.pad || d.mast) || !b.built) return 0;
   return d.airfield ? airKeep(b)[g] || 0 : d.pad ? padKeep(b)[g] || 0 : g === 'fuel' ? mastFuelKeep(b) : 0;
 }
+/**
+ * What a Port holds on to for its owner's Destroyers once there are any (as an Airfield does for its planes): their
+ * rearming Ammo (DESTROYER.portAmmo) and their Fuel (PORT_FUEL). (Until Dec 21 2026 a Port's Ammo was anyone's: it
+ * asked for its 4 and the Outposts' and Command Base's requests carried them straight back out, so a rival's Destroyer
+ * on Islands spent most of its minutes tied up waiting to rearm.)
+ */
+function navyHeld(b, g) {
+  if (g !== 'ammo' && g !== 'fuel') return 0;
+  if (_navyHas.t !== S.tick || _navyHas.s !== S) { _navyHas.t = S.tick; _navyHas.s = S; _navyHas.by = new Set(); for (const u of S.bots) if (!u.dead && BOTS[u.type].destroyer) _navyHas.by.add(u.owner); }
+  return _navyHas.by.has(b.owner) ? (g === 'ammo' ? DESTROYER.portAmmo : PORT_FUEL) : 0;
+}
+const _navyHas = { t: -1, s: null, by: null };
 /** What b can spare of g for a building's own needs (not a supply order: keepSupply): all but what it holds for its craft. */
 function freeSupply(b, g) { return supplyOf(b, g) - planeHeld(b, g); }
 
@@ -539,6 +554,15 @@ function guardsShort(b) {
   if (b.type !== 'lander' || !b.built || !warOn()) return false;
   const low = guardsLow(b);
   return low > 0 && landerAmmoKeep(b) < 2 * low && (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) < 2 * low;
+}
+/**
+ * Is a Destroyer tied up at Port b waiting to rearm (or on its way there), with no Ammo there for it? Then the Port's Ammo comes first, as a
+ * Command Base's for guards that have run low (dispatch).
+ */
+function portShipsDry(b) {
+  if (!BDEFS[b.type].port || !b.built || (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) >= 1) return false;
+  for (const u of S.bots) if (!u.dead && BOTS[u.type].destroyer && dMag(u) < DESTROYER.mag && (u.inside === b.id || (u.task && u.task.type === 'nhome' && u.task.port === b.id))) return true;
+  return false;
 }
 /** What b can spare of g for another storing garrison's own Ammo: all but its own. */
 function ammoSpare(b, g) { return supplyOf(b, g) - ammoHeld(b, g) - planeHeld(b, g); }
@@ -3283,7 +3307,7 @@ function dispatch(p) {
       // (An Airfield with a plane waiting on the ground for this good: as urgent as a Bot Foundry's parts, not a
       // supply order's last turn. Its bombers sat for minutes behind every factory's inputs.)
       const grounded = keep && BDEFS[b.type].airfield && b.built && planeWaitsFor(b, g);
-      reqs.push({ b, g, n, pri: dry || (g === 'ammo' && guardsShort(b)) ? -1 : rearm ? -0.5 : grounded ? prioRank(b) * 3 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm, grounded });
+      reqs.push({ b, g, n, pri: dry || (g === 'ammo' && (guardsShort(b) || portShipsDry(b))) ? -1 : rearm ? -0.5 : grounded ? prioRank(b) * 3 : keep ? (servesHigh.has(b.id) ? 0 : prioRank(b)) * 3 + 2 : pri, inc: sumValues(b.inc), keep, autoOnly, rearm, grounded });
     }
   }
   reqs.sort((a, c) => a.pri - c.pri || a.inc - c.inc || a.b.born - c.b.born);
@@ -26312,6 +26336,17 @@ function navalStop(u) { if (u.path) { u.path = null; u.vel = 0; } }
 /** The nearest Port of u's owner it can sail to (its own sea), or null. */
 function navalPort(u) { return nearestPort(u); }
 
+/** The nearest Port of Destroyer u's owner it can sail to with Ammo there for it (beyond what's spoken for), or null. */
+function navalArmPort(u) {
+  let best = null, bd = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner !== u.owner || !b.built || !BDEFS[b.type].port || (b.stock.ammo || 0) - (b.res.ammo || 0) < 1 || !shipAt(u, b)) continue;
+    const d = dist2(b.x + 0.5, b.y + 0.5, u.x, u.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
 /** Destroyer u needs a Port: badly hurt, low on Fuel, or out of shells. */
 function navalLow(u) { return u.hp < u.maxHp * DESTROYER.hurt || (u.bat ?? 100) < DESTROYER.fuel || (dMag(u) <= 0 && !(S.time - (u.dryT ?? -1e9) < DESTROYER.dry)); }
 
@@ -26333,7 +26368,11 @@ function updateDestroyer(u, dt) {
       // (a Port with no Ammo to give: after the wait it goes out empty, its laser still covering what it escorts, and comes
       // back to look again once DESTROYER.dry s have gone by: u.dryT)
       const dry = (port.stock.ammo || 0) - (port.res.ammo || 0) < 1;
-      const ready = u.hp >= u.maxHp * D.ready.hp && (u.bat ?? 100) >= D.ready.fuel && (dMag(u) >= D.mag || (S.time - t.at >= D.wait && (dMag(u) >= D.mag / 3 || dry)));
+      // (Fuel: topped up to its `ready` mark, which is above where ships fill up by themselves, SHIP_REFUEL: one come in
+      // with 70 to 80 used to wait for ever; from a Port with no Fuel, after the wait, twice its turning-home mark will do)
+      if ((u.bat ?? 100) < D.ready.fuel && S.tick % 15 === u.id % 15) refuel(u, port);
+      const fueled = (u.bat ?? 100) >= D.ready.fuel || (S.time - t.at >= D.wait && (u.bat ?? 100) >= D.fuel * 2 && (port.stock.fuel || 0) - (port.res.fuel || 0) < 1);
+      const ready = u.hp >= u.maxHp * D.ready.hp && fueled && (dMag(u) >= D.mag || (S.time - t.at >= D.wait && (dMag(u) >= D.mag / 3 || dry)));
       if (ready && dMag(u) < D.perAmmo) u.dryT = S.time;
       if (ready) { u.task = t.re && navalValid(u, t.re) ? t.re : null; t = u.task; if (t) u.navT = undefined; }
     }
@@ -26343,7 +26382,10 @@ function updateDestroyer(u, dt) {
   if (!u.inside && navalLow(u) && !(t && t.type === 'nhome')) {
     const home = navalPort(u);
     if (home) {
-      u.task = t = { type: 'nhome', ...(t && t.type !== 'nhome' && navalValid(u, t) ? { re: t } : {}) };
+      // (out of shells: the nearest Port with Ammo to give, if one on its water has any; an island Port short of it
+      // kept a rival's Destroyer tied up there for minutes while its home Port held Ammo)
+      const arm = dMag(u) <= 0 ? navalArmPort(u) : null;
+      u.task = t = { type: 'nhome', ...(arm ? { port: arm.id } : {}), ...(t && t.type !== 'nhome' && navalValid(u, t) ? { re: t } : {}) };
       u.navT = undefined;
       const P = S.players[u.owner];
       if (P && S.time - (P.navLowMsg ?? -99) > 30) { P.navLowMsg = S.time; postMsg(u.owner, `A Destroyer is heading for a Port to ${dMag(u) <= 0 ? 'rearm' : (u.bat ?? 100) < D.fuel ? 'refuel' : 'mend'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }

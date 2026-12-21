@@ -3256,10 +3256,13 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   7 tiles, a shell every 2.4 s, 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
   `shellBuilding`) turns (`u.aim`) and picks targets with `navalPick` (warships, ships, armed robots, robots, then
   buildings, Coastal Batteries first); a magazine of `mag` 30 shells, refilled at a Port (`perAmmo` 5 an Ammo; a Port keeps
-  `portAmmo` 4 Ammo once its owner has Destroyers). Its laser (`destroyerLaser`, `DESTROYER.laser`: 4½ tiles, every
+  `portAmmo` 4 Ammo and `PORT_FUEL` Fuel once its owner has Destroyers, held for them as an Airfield's for its planes:
+  `navyHeld` through `planeHeld`, so no other delivery carries it back out; with a Destroyer tied up there (or on its way there)
+  to rearm and no Ammo in or on the way, its Ammo is asked for first, `portShipsDry`; a shipyard with a Destroyer on order holds its
+  round's Fuel too, `yardHeld`). Its laser (`destroyerLaser`, `DESTROYER.laser`: 4½ tiles, every
   0.35 s) takes an enemy Missile in flight out of `S.missiles` (it never lands) or burns an aircraft for 4
   (`hitAircraft`). Below `hurt` (30%) of its hit points, `fuel` 15 or with an empty magazine it sails to the nearest Port
-  (`navalLow`) and takes up its order again once `ready` (after `wait` 60 s, a third of a magazine will do; from a Port with no Ammo it goes out empty, its laser still at work, and checks again `dry` 150 s on: `u.dryT`). The **Coastal Battery** (`BDEFS.coastal`, a defence:
+  (`navalLow`; out of shells, the nearest with Ammo to give if one on its water has any: `navalArmPort`) and takes up its order again once `ready` (after `wait` 60 s, a third of a magazine will do; from a Port with no Ammo it goes out empty, its laser still at work, and checks again `dry` 150 s on: `u.dryT`). It fills its tank there to `ready.fuel` 80 (above `SHIP_REFUEL`, where other ships stop: one tied up with 70 to 80 used to wait for ever), or, from a Port with no Fuel, goes after the wait with `fuel` × 2. The **Coastal Battery** (`BDEFS.coastal`, a defence:
   `DEFENCE_TYPES`; on the shore beside open water like a Port, naval maps only: `canPlace`) shells enemy ships out to 10
   tiles and robots on the shore within `coast.land` 6 (`updateCoastal`), 12 a shell to a ship every 2.6 s, Ammo 3 shells
   each, and can be aimed (`canFocus`). Naval shells fly as `S.missiles` entries with `nshell` (1 Destroyer, 2 Battery),
@@ -3269,7 +3272,15 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   only where its Ports share water with an enemy's Ports or ships (`aiNavyStake`): from 9 minutes, with a fair army, a
   Destroyer to escort its shipping, one to hunt the enemy's and one more for each enemy Destroyer on its water (up to
   `most` by level), escorts for its Ferries on landings and ships under way, hunts for enemy ships no Battery covers,
-  shelling of an unguarded enemy Port (Commander and up), a guard post off its furthest Port; and Coastal Batteries by its
+  shelling of an unguarded enemy Port (Commander and up), a guard post off its furthest Port (or off one enemy aircraft are
+  over, for the laser); its Destroyers meet an enemy Destroyer off its Ports (`defend`), shell a Coastal Battery only three
+  together or two beside a landing of its own (`batt`, `battLand`) and turn home under half their hit points with enemy guns
+  near (`hurt`). Its shipyard puts the Destroyer first (`aiNavyYard`): its first one, and another while enemy Destroyers
+  outnumber its own, waits behind no other ship order (with a Ferry afloat, the yard's other orders are held, `P.navHeld`,
+  and put back once it's launched), the yard goes to High priority, and the Bot Foundry rests while the yard is short of
+  Alloy or Chips (`P.navRest`, `rest` s at most a Destroyer, only with its army no more than `behind` short of its
+  rival's and nothing at its gates); while its Destroyers are short of shells with no Ammo at any of its Ports
+  (`aiNavyDry`), its Ammo Plant works through whatever it was resting for (a founding kit, an upgrade, a missile site); and Coastal Batteries by its
   Ports once an enemy warship or Ferry has come near them (`P.navSeen`). Land maps never reach it, so they play exactly as
   before. Art (ART_GUIDE Batch 69, the owner's picks: the Destroyer "Shard", the Coastal Battery "Rampart"): `drawDestroyer`
   turns the hull (`destroyer@T`) to its heading and puts the gun house and laser mount (`destroyer-gun-K`, `destroyer-aa-K`,
