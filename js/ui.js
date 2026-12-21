@@ -2744,7 +2744,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -2819,6 +2819,10 @@ const SHEET_KEYS = {
   'sh-napalm': ['n', 'Drop napalm'],
   'sh-scorch': ['x', 'Scorch the earth'],
   'sh-strike': ['q', 'Pick a target'],
+  'sh-dsel': ['s', 'Select the Destroyer'],
+  'sh-dpatrol': ['p', 'Patrol'],
+  'sh-dhold': ['h', 'Hold here'],
+  'sh-dhome': ['o', 'To a Port'],
   'sh-fsail': ['g', 'Sail somewhere'],
   'sh-fembark': ['e', 'Take warbots aboard'],
   'sh-fland': ['l', 'Put them ashore'],
@@ -3435,7 +3439,7 @@ function unitAtTap(wx, wy) {
   const r = Math.max(0.55, 22 / R.cam.z);
   let best = null, bd = r * r;
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft)) continue;
+    if (u.dead || u.inside || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft && !BOTS[u.type].destroyer)) continue; // (a Destroyer too: navalCommand)
     const d = dist2(u.x, u.y - (u.alt || 0) * 0.35, wx, wy); // (a spacecraft in the air is drawn a little up the screen)
     if (d < bd) { bd = d; best = u; }
   }
@@ -3667,7 +3671,7 @@ function onSelectBox(box, add, armed) {
   const x0 = Math.min(box.x0, box.x1), x1 = Math.max(box.x0, box.x1), y0 = Math.min(box.y0, box.y1), y1 = Math.max(box.y0, box.y1);
   const ids = [], parked = [], inBox = (x, y) => { const p = worldToScreen(x, y); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; };
   for (const u of S.bots) {
-    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft)) continue; // (spacecraft too: spaceCommand)
+    if (u.dead || u.owner !== ME || (!isArmy(u) && !BOTS[u.type].craft && !BOTS[u.type].destroyer)) continue; // (spacecraft too: spaceCommand; Destroyers: navalCommand)
     if (u.inside) { if (parkedPick(u) && inBox(u.x, u.y)) parked.push(u.id); continue; }
     if (inBox(u.x, u.y)) ids.push(u.id);
   }
@@ -3725,6 +3729,8 @@ function onMapCommand(i, j, wx, wy, done) {
     });
     return;
   }
+  // Your Destroyer, its panel open (nothing else picked): it's picked, and takes the right-click as a selection would.
+  if (fpick && !fpick.dead && fpick.owner === ME && BOTS[fpick.type].destroyer && !UI.sel.length) selectBots([fpick.id], false);
   // One of your defences, its panel open (nothing else picked): right-click an enemy to aim it there (Shift: every
   // defence of yours that reaches it).
   const dpick = !UI.sel.length && UI.sheetKind === 'bld' ? getE(UI.sheetFor) : null;
@@ -3807,6 +3813,15 @@ function onMapCommand(i, j, wx, wy, done) {
     if (r.kind === 'craft') { // (spacecraft: spaceCommand)
       sfx('order'); addFx('ring', rx, ry, { color: theirs || foe ? '#ff5a6e' : '#d9c8ff' });
       toast([r.guns ? `${r.guns} Gunship${r.guns === 1 ? '' : 's'} ${onF ? 'joining your Flagship\'s wing' : theirs ? `attacking the ${bName}` : foe ? `after the ${foeName}` : mine && BDEFS[b.type].pad ? 'coming home' : 'holding that spot'}` : '', onF && r.caps ? `${r.caps} Line Ship${r.caps === 1 ? '' : 's'} escorting it` : '', r.squad ? (r.fetch ? `the Dropship flying out to fetch ${r.squad} robot${r.squad === 1 ? '' : 's'}${mine && BDEFS[b.type].pad ? ' home' : ' and land them there'}` : `${r.squad} robot${r.squad === 1 ? '' : 's'} boarding the Dropship to land there`) : ''].filter(Boolean).join('; ') + '.', 'info');
+      if (done) done();
+      refreshSelection();
+      return;
+    }
+    if (r.kind === 'navy') { // (Destroyers: navalCommand)
+      if (!r.n) { sfx('error'); toast(r.why || 'The Destroyer can\'t take that order: right-click water, an enemy, or one of your ships.', 'warn'); return; }
+      sfx('order'); addFx('ring', rx, ry, { color: r.what === 'attack' ? '#ff5a6e' : '#7dffa0' });
+      const who = r.n === 1 ? 'The Destroyer' : `${r.n} Destroyers`;
+      toast(r.what === 'attack' ? `${who} closing to shell the enemy ${r.name}.` : r.what === 'escort' ? `${who} escorting your ${r.name}: keeping close, and going after enemy ships that come near.` : r.what === 'home' ? `${who} heading for the Port.` : `${who} under way: ${r.n === 1 ? 'it holds' : 'they hold'} there, firing on what comes in reach.`, 'info');
       if (done) done();
       refreshSelection();
       return;
@@ -7311,6 +7326,16 @@ function onMapTap(i, j, wx, wy) {
     strikePicked(t, deck);
     return;
   }
+  if (R.mode === 'npatrol') { // (a Destroyer's patrol: its far end)
+    const ids = (UI.navy || []).filter((id) => { const v = getE(id); return v && !v.dead; });
+    if (!ids.length) { setMode('normal'); return; }
+    act('navy', [ids, 'patrol', 0, i, j], (n) => {
+      if (!n) { sfx('error'); showBanner('<span class="err">Tap open water the Destroyer can reach.</span>', null, 'Cancel'); return; }
+      sfx('order'); addFx('ring', i + 0.5, j + 0.5, { color: '#7dffa0' }); setMode('normal');
+      toast(`On patrol: ${n === 1 ? 'the Destroyer sails' : `${n} Destroyers sail`} between there and where ${n === 1 ? 'it is' : 'they are'}, turning aside for enemy ships.`, 'info');
+    });
+    return;
+  }
   if (R.mode === 'fsail') {
     const f = getE(UI.ferry);
     if (!f || f.dead) { setMode('normal'); return; }
@@ -9749,7 +9774,7 @@ function openBuildingSheet(b) {
     if (def.yard && b.built && mine && def.barracks) html += `<div class="section-label">Vehicle bay</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div><div id="sh-bay"></div>
       <p class="hint">Troop Carriers are built here, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s, ${BOTS.carrier.parts} rounds each; Haulers bring the parts. The bay holds ${TROOP.bay}, and keeps ${TROOP.fuel} Fuel for them. They work on their own: when an Army Group (or robots called home, or a Worker off to a far job) has a long way ahead and riding is clearly quicker, free carriers from the nearest Barracks drive out, take ${BOTS.carrier.seats} each aboard, drive them as near as is safe, let them out to walk the rest, and come home. They never drive into enemy guns or warbots.</p>`;
     else if (def.yard && b.built && mine) html += `<div class="section-label">${def.port ? 'Shipyard' : def.airfield ? 'Hangar' : def.pad ? 'Yard' : def.magterm ? 'Pod bay' : 'Rail yard'}</div><div class="status" id="sh-yard-status"></div><div class="bar" id="sh-yard-bar"><div></div></div><div id="sh-yard"></div>${def.station ? '<div class="actions" id="sh-yard-here"></div><button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
-      ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
+      ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
       '<div class="section-label">Market board <span class="label-note">one for every colony: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
     // A Rail Station: its line, what it stocks automatically, and its conveyors; Lay track to… (startTrackTo): from this
@@ -11026,6 +11051,7 @@ function botActivity(u) {
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
+  if (BOTS[u.type].destroyer) return navalStatus(u); // (a warship: sim.js "Warships")
   if (BOTS[u.type].troop && !(u.task && u.task.type === 'recycle')) return carrierDoing(u); // (a Troop Carrier: sim.js)
   if (BOTS[u.type].rail && t && t.type === 'pass') return trainRideText(u) || 'On a ride'; // (a Troop Car's ride: TRAIN_CARS)
   if (BOTS[u.type].rail && t && t.type === 'assault') return assaultText(u); // (an assault run: ASSAULT)
@@ -11420,6 +11446,9 @@ function openBotSheet(u) {
       <div class="actions"><button class="btn" id="sh-fembark">Take warbots aboard</button><button class="btn" id="sh-fland">Put them ashore</button></div>
       <button class="btn" id="sh-found">Found a Port on another shore</button>
       <p class="hint"><b>Sail out of the Port</b>: tied up, it sails out to wait just off the Port, where you can tap it on the map. <b>Sail somewhere</b>: it sails to the spot you tap (open water, or right up to a shore) and waits there for your orders; with a mouse, right-click the water while its panel is open. <b>Take warbots aboard</b> loads your warbots standing within ${Math.floor(FERRY_REACH)} tiles of it (with a mouse, select warbots and right-click the Ferry: they walk to the shore beside it and board). <b>Put them ashore</b> lands them on the shore beside it, and it heads home. <b>Found a Port</b>: it loads ${costText(PORT_FOUND.cost)} at its Port and up to ${PORT_FOUND.workers} Workers, and puts up a Port on an empty shore that claims the land round it.</p>` : ''}
+    ${u.owner === ME && BOTS[u.type].destroyer ? `<div class="section-label">Orders</div>
+      <div class="actions"><button class="btn primary" id="sh-dsel">Select it</button><button class="btn" id="sh-dpatrol">Patrol</button><button class="btn" id="sh-dhold">Hold here</button><button class="btn" id="sh-dhome">To a Port</button></div>
+      <p class="hint">Select it (click it, or drag a box round your ships), then <b>right-click</b>: water to sail there and hold, an enemy ship, robot or building to attack it, one of your own ships to <b>escort</b> it (it keeps close and goes after enemy ships that come near), one of your Ports to tie up there. <b>Patrol</b>: tap a point and it sails between there and where it is, turning aside for enemy ships. <b>Hold here</b> stops it where it is. It fires on what comes in reach whatever it's doing, and its laser shoots down enemy Missiles and aircraft within ${DESTROYER.laser.range} tiles. Badly hurt, low on Fuel or out of shells, it heads for a Port by itself and picks its order up again once it's ready.</p>` : ''}
     ${u.owner === ME && BOTS[u.type].craft ? craftButtons(u) : ''}
     ${u.owner === ME && BOTS[u.type].airship ? '<div class="section-label">Line</div><div id="sh-sline"></div><div class="section-label">Deploy a Mooring Mast</div><p class="hint" id="sh-smast-hint"></p><button class="btn big" id="sh-smast">Deploy a Mooring Mast</button>' : ''}
     ${u.owner === ME && BOTS[u.type].rail ? '<button class="btn ghost" id="sh-alltrains">All your trains<kbd>⇧U</kbd></button>' : ''}
@@ -11444,6 +11473,13 @@ function openBotSheet(u) {
   $('sh-home').onclick = () => { const b = unitHome(getE(u.id) || u); if (b) { sfx('click'); centerOn(b.x, b.y); openBuildingSheet(b); } };
   if ($('sh-gsel')) $('sh-gsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Grader selected: right-click ground to send it there, or one of your unbuilt Earthworks or Ramp sites to put it on that job.', 'info'); refreshSheet(); };
   if ($('sh-gnext')) $('sh-gnext').onclick = () => nextGrader();
+  if ($('sh-dsel')) {
+    const nv = (kind, ok) => act('navy', [[u.id], kind, 0, 0, 0], (n) => { if (!n) { sfx('error'); toast('That Destroyer can\'t take that order now.', 'warn'); return; } sfx('order'); toast(ok, 'info'); refreshSheet(); });
+    $('sh-dsel').onclick = () => { sfx('click'); selectBots([u.id], false); toast('Destroyer selected: right-click water to sail there, an enemy to attack it, or one of your ships to escort it.', 'info'); refreshSheet(); };
+    $('sh-dpatrol').onclick = () => { sfx('click'); closeSheet(); UI.navy = [u.id]; setMode('npatrol'); UI.navy = [u.id]; showBanner('Tap the far end of the <b>Destroyer</b>\'s patrol: it sails between there and where it is now.', null, 'Cancel'); };
+    $('sh-dhold').onclick = () => nv('hold', 'The Destroyer holds where it is, firing on what comes in reach.');
+    $('sh-dhome').onclick = () => nv('home', 'The Destroyer heads for the nearest Port.');
+  }
   if (BOTS[u.type].tunneler && u.owner === ME && typeof tunBotBind === 'function') tunBotBind(u); // (js/tunnel.js)
   if ($('sh-gauto')) $('sh-gauto').onclick = () => act('grader', [[u.id], { auto: 1 }], (r) => {
     if (!r || r.why) { sfx('error'); toast((r && r.why) || 'That Grader is gone.', 'warn'); return; }
@@ -12472,6 +12508,7 @@ function refreshSheet() {
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
+      (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: heading for a Port to rearm)' : ''}</span></div>` : '') +
       (BOTS[u.type].shield ? shieldRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +

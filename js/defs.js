@@ -223,6 +223,10 @@ const BOTS = {
     desc: 'Carries 40 Crude or Fuel at once between your Ports on the same water (and nothing else). Sunk with a load on board, it explodes, hurting everything round it.' },
   ferry: { name: 'Ferry', plural: 'Ferries', speed: WORKER_SPEED * 2.8, hp: 26, sea: true, ferry: true, seats: 6, parts: 4, accel: 0.7, brake: 1.4, naval: true,
     desc: 'Carries robots and trucks across the water. Give a Port a ferry line to another Port and your bots take the ferry whenever it is the shorter way (six seats: a truck takes two, a Road Train three). From a Port it can also land up to six warbots on any shore, enemy shores too: a beach landing.' },
+  // The Destroyer (the owner's warship, Nov 28 2026; DESTROYER, sim.js "Warships"): built at a Port's shipyard, a war unit
+  // you select and command like warbots (move, attack, escort, patrol, hold).
+  destroyer: { name: 'Destroyer', plural: 'Destroyers', speed: WORKER_SPEED * 2.6, hp: 60, sea: true, war: true, destroyer: true, naval: true, parts: 6, round: { alloy: 2, chip: 1, fuel: 1 }, accel: 0.6, brake: 1.2,
+    desc: 'A modern warship, built at a Port\'s shipyard. Its main gun turret shells enemy ships out to 7 tiles, and robots and buildings on the shore; its laser anti-aircraft mount shoots down enemy Missiles flying past within 4½ tiles and burns enemy aircraft there, so it can cover a convoy or a landing from the air. Select it like warbots: right-click water to sail there, an enemy to attack it, one of your ships to escort it (it keeps close and fights what comes at it); its panel has Patrol and Hold. Its magazine holds 30 shells: it rearms with Ammo at a Port (5 shells an Ammo), where it also mends and refuels. A Coastal Battery outranges it.' },
   // Aircraft: they fly straight over anything (water, cliffs, rock, the enemy), burning Fuel (PLANE_BURN), from an Airfield.
   bomber: { name: 'Vulcan Bomber', plural: 'Vulcan Bombers', speed: WORKER_SPEED * 5.2, hp: 16, air: true, war: true, bomber: true, parts: 5, accel: 1.3, brake: 1.6, turn: 1.5, // a jet: it turns tighter, about the Cargo Plane's circle at its speed
     desc: 'A fast twin-engined strike jet, based at an Airfield (two to a hangar; built there). Pick a target, an enemy building, or a truck, Tanker, ship or robot out in the open, and it flies out, drops one heavy bomb and flies home: it knocks 14 off a building (forts no lower than a third of their armor) and hurts what\'s round it, and a Tanker it hits explodes. Each sortie takes 6 Ammo and 3 Fuel from its Airfield, on top of the Fuel in its tank (it can\'t take off without them), and it needs a while on the ground to rearm. Flak Guns counter it.' },
@@ -290,7 +294,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Mortars, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -1118,7 +1122,7 @@ function airCrash(type) { return Object.prototype.hasOwnProperty.call(AIR_CRASH,
  * unless you take the land back.
  */
 const CIV_CLAIM = 2, BUILD_REACH = 10, CUT_CRUMBLE = 90;
-const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder']);
+const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
 const RUNWAY_LEN = 5, ROLL_ACCEL = 0.42, ROLL_BRAKE = 0.75, PLANE_TURN = 1.1, PLANE_CLIMB = 3;
 const AIR_EDGE = 1.5; // planes keep their turning spots this far inside the map's edge
 const SECLUDED_REACH = 16; // warbots at a cut-off post (a Drop Outpost) only go this far from it: for repairs, rally flags and attacks
@@ -1128,6 +1132,23 @@ const SITE_WAIT = { eta: 35, max: 45, foes: 8 }; // a Worker out of goods at a s
 const TOPUP_NEAR = 10;     // seconds' walk: how far an idle Worker goes to top up its battery (a flat one goes as far as it must)
 const AIR_KEEP = 12;       // an Airfield keeps up to this many of each good the places it supplies by air are short of
 const SHIP_MEND = 0.5; // hit points a second a ship tied up in Port gets back
+/*
+ * The Destroyer (BOTS.destroyer; sim.js "Warships"). Its main gun (`gun`): a shell every `reload` s at what's within
+ * `range` tiles, flying `flight` s; `ship` off a ship it hits, `bot` off a robot or vehicle on the shore, `bld` off a
+ * building (shellBuilding: a Command Base or Keep only down to its floor). Its magazine holds `mag` shells, `perAmmo` to an
+ * Ammo, refilled at a Port (each Port with Destroyers keeps `portAmmo` Ammo for them). The laser anti-aircraft mount
+ * (`laser`): every `reload` s it shoots down an enemy Missile in flight within `range` tiles, or burns `air` off an enemy
+ * aircraft there; it runs off the engines (no ammo). Escorting, it keeps within `escort` tiles of the ship it guards and
+ * goes after enemies within `guard` tiles of that ship; on patrol it turns aside for enemy ships within `hunt` tiles.
+ * It heads home to the nearest Port by itself below `hurt` of its hit points, below `fuel` in its tank, or with an empty
+ * magazine (and picks its order up again once it's mended, refuelled and rearmed: `ready`).
+ */
+const DESTROYER = {
+  gun: { range: 7, reload: 2.4, ship: 7, bot: 5, bld: 4, flight: 0.7, splash: 0.8, splashBot: 2, turn: 2.4 },
+  laser: { range: 4.5, reload: 0.35, air: 4 },
+  mag: 30, perAmmo: 5, portAmmo: 4, escort: 3, guard: 8, hunt: 9, repath: 1.5,
+  hurt: 0.3, fuel: 15, ready: { hp: 0.9, fuel: 80 },
+};
 const SHIP_MIN_LOAD = 8; // a far Port sends spare goods home by ship in loads of at least this many // Lakes maps: how much of the land outside the middle lake is lakes (a noise threshold)
 /** Track through rocky crags is a rail tunnel, bored like a road tunnel and costing the same. */
 const RAIL_TUNNEL_COST = { cement: 3, alloy: 1 };
@@ -2341,6 +2362,13 @@ const BDEFS = {
     cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 14, buildTime: 10, war: true,
     flak: { reload: 1.0, shells: 8, salvo: 2, damage: 4, splash: 1.0, speed: 14, scatter: 0.7 },
   },
+  // The Coastal Battery (the owner's naval war, Nov 28 2026; sim.js "Warships"): a heavy gun on the shore that outranges
+  // the Destroyer. Naval maps only; on land beside open water, like a Port.
+  coastal: {
+    name: 'Coastal Battery', short: 'Battery', desc: 'A heavy gun in a concrete emplacement on the shore (naval maps; it goes right beside open water, like a Port). It shells enemy ships out to 10 tiles, warships first, so it outranges a Destroyer\'s 7: a held coast is a real defence for your Ports and beaches. It also fires on enemy robots landing on the shore within 6 tiles (each shell hurts those round where it lands), but it can\'t hit aircraft. It beats a lone Destroyer; two or three can take it, with losses. Fires Ammo (3 shells each).',
+    cost: { cement: 8, alloy: 5, chip: 2 }, ammo: 'ammo', ammoCap: 4, range: 10, armor: 60, buildTime: 18, war: true, naval: true, coastal: true,
+    coast: { reload: 2.6, ship: 12, bot: 6, splash: 1.0, splashBot: 3, land: 6, shells: 3, flight: 1.1, turn: 1.6 },
+  },
   // The Minigun Nest (see MINIGUN): a cheap rotary gun that spins up and hoses enemy robots with tracer rounds.
   minigun: {
     name: 'Minigun Nest', desc: 'A cheap, short-range deterrent: a six-barrel rotary gun on an armoured mount. It spins up, then hoses the nearest enemy robot in the open within 3½ tiles with a stream of tracer rounds: each does little, but it fires twelve a second, and every robot it hits is pinned down (it moves at half speed and shoots slower for a moment). Strong against swarms of workers, haulers and creatures; slower to bring down a warbot than a Pulse Turret. Fires Ammo (60 rounds each).',
@@ -2525,7 +2553,7 @@ const BDEFS = {
   },
   port: {
     name: 'Port', desc: 'Storage on the shore, where ships tie up (naval maps: Islands and Lakes). Container Ships and Tanker Ships carry goods between your Ports on the same water: give a far Port supply orders and ships keep it stocked, and it sends its spare goods home by ship. Give a Port a ferry line to another Port and a Ferry carries your robots and trucks across; a Ferry can also land warbots on any shore. Its shipyard builds the ships: order them on its panel, and haulers bring it the Alloy and Chips. Haulers serve it like a Depot.',
-    cost: { cement: 8, alloy: 3 }, store: true, port: true, naval: true, armor: 14, buildTime: 14, yard: ['cargoship', 'tankship', 'ferry'],
+    cost: { cement: 8, alloy: 3 }, store: true, port: true, naval: true, armor: 14, buildTime: 14, yard: ['cargoship', 'tankship', 'ferry', 'destroyer'],
   },
   airfield: {
     name: 'Airfield', desc: 'A runway and hangar for a Cargo Plane and two Vulcan Bombers (order them on its panel: the hangar builds them from Alloy and Chips). A plane drops a Drop Outpost anywhere on open ground nobody else holds, two Warbots or Workers wherever you like, or keeps a place you supply by air stocked, 8 goods a flight. Haulers bring the Airfield what those places are short of, and Tankers its planes\' Fuel: it keeps 12, and every flight burns some (a Cargo Plane\'s long round trip 4 to 6, a bomber sortie 3 on top of its tank). Its hangar builds Airships too: they take no spot in it, and fly off to a line between two Mooring Masts. It is storage too, like a Depot.',
@@ -2668,14 +2696,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];

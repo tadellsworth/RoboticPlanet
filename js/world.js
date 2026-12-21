@@ -5773,6 +5773,8 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.rail && (S.rail[t] || (S.railPlan && wayPlanBy('railPlan', t, owner))) && !def.ramp && !def.gate) return { ok: false, reason: S.rail[t] ? 'There is railway track here.' : 'Track is planned here.' };
   if (def.port && !navalOk()) return { ok: false, reason: hollowOn() ? 'No ships in the Hollow: its black lakes are far too small for a Port.' : 'Ports are for naval maps (Islands and Lakes), and the lake a Reservoir has filled.' };
   if (def.port && !portDocks(i, j).length) return { ok: false, reason: 'A Port goes on the shore, right beside open water wide enough for ships.' };
+  if (def.coast && !navalOk()) return { ok: false, reason: 'Coastal Batteries are for naval maps: they guard Ports and beaches.' };
+  if (def.coast && !portDocks(i, j).length) return { ok: false, reason: 'A Coastal Battery goes on the shore, right beside open water wide enough for ships.' };
   if (S.wildlife) for (const e of S.buildings) {
     if (!e.dead && isNestB(e) && Math.max(Math.abs(e.x - i), Math.abs(e.y - j)) <= WILD.clear) return { ok: false, reason: 'Too close to a Murmur nest: clear it with warbots first.' };
   }

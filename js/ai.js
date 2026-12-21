@@ -1758,6 +1758,7 @@ function aiThink(p) {
     const portRoom = firstFerry && !counts.port && aiSiteCount(p) <= maxSites;
     aiNaval(p, me, kinds, lvl, lander, !few && (sites < maxSites || portRoom), firstFerry);
     if (seasOn()) aiSeas(p, me, lvl, lander); // (Long Haul: Seas: Ports founded on the islands, ferry lines and shipping to them)
+    aiNavy(p, me, lvl, lander, !few && sites < maxSites + 1, aiArmyKinds(kinds)); // (the war at sea: Destroyers and Coastal Batteries, where there is one)
   }
 
   // 4d) A gap with no crossing on foot (The Ring, Sky islands): Cargo Planes fly warbots over it.
@@ -2345,6 +2346,131 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   else P.lastLanding = S.time - 100;
 }
 
+/*
+ * The naval war for a rival (the owner's, Nov 28 2026: Destroyers and Coastal Batteries, sim.js "Warships"), on a naval
+ * map where there is a war at sea to fight: its Ports share water with an enemy's Ports or ships (aiNavyStake). With
+ * none, nothing: no Destroyer, no Battery, so a map with little water costs it nothing. Fair: the same orders and costs
+ * as a player's (orderAtYard, placeSite, orderNavy).
+ * - Destroyers (from AI_NAVY.from s, with a fair army): one to escort its shipping (a Ferry out on a landing first, then
+ *   its Container Ships and Ferries under way), one to hunt the enemy's, one more for each enemy Destroyer on its water,
+ *   up to AI_NAVY.most for its level; ordered one at a time at its shipyard.
+ * - Each Destroyer: an escort for a ship of ours under way that has none (the nearest free one goes); else a hunt for
+ *   the nearest enemy ship afloat on its water that isn't under a Coastal Battery's guns and not met by more enemy
+ *   Destroyers than it brings; else (Commander and up, two or more free) shelling an enemy Port no Battery or Pulse
+ *   Turret covers; else on guard off its own most exposed Port. A badly hurt, dry or empty one goes to mend by itself.
+ * - Coastal Batteries: by a Port of its own once an enemy warship or Ferry has come near its Ports (P.navSeen), one a
+ *   Port (two by its island Ports on Commander and up once the enemy has Destroyers), up to AI_NAVY.batteries.
+ */
+const AI_NAVY = {
+  from: 540, most: { easy: 1, medium: 1, normal: 2, hard: 3, warlord: 3, sovereign: 3 }, batteries: { easy: 1, medium: 1, normal: 2, hard: 3, warlord: 4, sovereign: 4 },
+  seen: 13, seenFor: 600, guard: 4, hunt: 45, portHit: 11, battR: 6,
+};
+/** What rival p has at stake at sea: the bodies of water its Ports open onto, and what of the enemy's is on them. Null with nothing there. */
+function aiNavyStake(p, ports) {
+  const comps = new Set();
+  for (const b of ports) for (const c of portComps(b)) comps.add(c);
+  if (!comps.size) return null;
+  const comp = seaNet().comp, on = (u) => (u.inside ? (() => { const b = getE(u.inside); return !!b && portComps(b).some((c) => comps.has(c)); })() : comps.has(comp[tIdx(Math.floor(u.x), Math.floor(u.y))]));
+  const out = { comps, ships: 0, wars: 0, ports: 0, mine: 0, foes: [] };
+  for (const u of S.bots) {
+    if (u.dead || !BOTS[u.type].sea) continue;
+    if (u.owner === p) { if (!BOTS[u.type].destroyer) out.mine++; continue; }
+    if (!foes(u.owner, p) || u.owner < 0 || !on(u)) continue;
+    if (BOTS[u.type].destroyer) out.wars++; else out.ships++;
+    if (!u.inside) out.foes.push(u);
+  }
+  for (const b of S.buildings) if (!b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].port && portComps(b).some((c) => comps.has(c))) out.ports++;
+  return out.ports || out.ships || out.wars ? out : null;
+}
+function aiNavy(p, me, lvl, lander, canBuild, army) {
+  const P = S.players[p];
+  if (!warOn() || S.time < AI_NAVY.from) return;
+  const ports = me.filter((b) => b.built && BDEFS[b.type].port);
+  if (!ports.length) return;
+  const stake = aiNavyStake(p, ports);
+  if (!stake) return;
+  const ds = S.bots.filter((u) => !u.dead && u.owner === p && isWarship(u));
+  // Enemy ships near our Ports: remembered (P.navSeen), for the Batteries.
+  for (const u of stake.foes) if (BOTS[u.type].destroyer || BOTS[u.type].ferry) for (const b of ports) if (dist2(u.x, u.y, b.x, b.y) <= AI_NAVY.seen * AI_NAVY.seen) { P.navSeen = S.time; break; }
+  // 1) Destroyers on order at the shipyard (the home Port nearest the Command Base).
+  const yard = ports.slice().sort((a, b) => dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y))[0];
+  const most = AI_NAVY.most[S.difficulty] ?? 2, want = Math.min(most, (stake.mine ? 1 : 0) + (stake.ships || stake.ports ? 1 : 0) + stake.wars);
+  const onOrder = S.buildings.reduce((n, b) => n + (!b.dead && b.owner === p && b.yard ? b.yard.destroyer || 0 : 0), 0);
+  if (yard && !botBanned(p, 'destroyer') && ds.length + onOrder < want && !onOrder && army >= lvl.threshold + 2 && !P.seaKit) orderAtYard(yard, 'destroyer', 1);
+  // 2) Coastal Batteries by our Ports, once an enemy warship or Ferry has come near them.
+  if (canBuild && P.navSeen !== undefined && S.time - P.navSeen < AI_NAVY.seenFor && !me.some((b) => b.type === 'coastal' && !b.built)) {
+    const have = me.filter((b) => b.type === 'coastal'), cap = AI_NAVY.batteries[S.difficulty] ?? 2;
+    if (have.length < cap && aiAffordable(p, 'coastal')) {
+      const two = stake.wars > 0 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard');
+      const need = ports.filter((b) => have.filter((c) => dist2(c.x, c.y, b.x, b.y) <= 64).length < (two && seasOn() && seaIsleTile(tIdx(b.x, b.y)) ? 2 : 1))
+        .sort((a, b) => dist2(b.x, b.y, lander.x, lander.y) - dist2(a.x, a.y, lander.x, lander.y)); // (the furthest out first)
+      for (const b of need) { const s = aiCoastSpot(p, b); if (s) { placeSite(p, 'coastal', s.i, s.j); break; } }
+    }
+  }
+  if (!ds.length) return;
+  // 3) Each Destroyer's job.
+  const free = ds.filter((u) => !(u.task && u.task.type === 'nhome') && !navalLow(u));
+  const busy = new Set();
+  // (an escort whose ship is tied up at home, not on a landing, is free again)
+  for (const u of free) {
+    const t = u.task, c = t && t.type === 'escort' ? getE(t.target) : null;
+    if (c && (c.inside && !c.landing) && !c.path) { u.task = null; continue; }
+    if (c) busy.add(c.id);
+  }
+  const charges = S.bots.filter((v) => !v.dead && v.owner === p && BOTS[v.type].sea && !isWarship(v) && !busy.has(v.id) && (v.landing ? v.landing.phase === 'sail' || !!v.path : !!v.path))
+    .sort((a, b) => (b.landing ? 1 : 0) - (a.landing ? 1 : 0) || a.id - b.id);
+  const idle = () => free.filter((u) => !u.task || u.task.type === 'nhold' || u.task.type === 'nmove' || (u.task.type === 'nattack' && S.time - (u.navAt ?? -99) > 30));
+  for (const c of charges) {
+    const cand = idle();
+    if (!cand.length) break;
+    const d = cand.reduce((a, b) => (dist2(b.x, b.y, c.x, c.y) < dist2(a.x, a.y, c.x, c.y) ? b : a));
+    orderNavy(p, [d.id], 'escort', c.id);
+  }
+  // Hunting: the nearest enemy ship afloat that no Battery covers, if we bring at least as many as meet us there.
+  const batt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && b.type === 'coastal');
+  const covered = (x, y, r) => batt.some((b) => dist2(b.x + 0.5, b.y + 0.5, x, y) <= r * r);
+  for (const u of idle()) {
+    if (u.task && u.task.type === 'nattack' && navalValid(u, u.task)) continue;
+    const pick = stake.foes.filter((v) => !v.dead && !v.inside && dist2(v.x, v.y, u.x, u.y) <= AI_NAVY.hunt * AI_NAVY.hunt && shipComps(u).includes(seaNet().comp[tIdx(Math.floor(v.x), Math.floor(v.y))]) && !covered(v.x, v.y, BDEFS.coastal.range + 1))
+      .sort((a, b) => dist2(a.x, a.y, u.x, u.y) - dist2(b.x, b.y, u.x, u.y))[0];
+    if (pick) {
+      const theirs = stake.foes.filter((v) => BOTS[v.type].destroyer && dist2(v.x, v.y, pick.x, pick.y) <= 100).length;
+      const mine = idle().filter((w) => dist2(w.x, w.y, pick.x, pick.y) <= 400 || w === u);
+      if (mine.length >= theirs) { orderNavy(p, mine.map((w) => w.id), 'attack', pick.id); for (const w of mine) w.navAt = S.time; continue; }
+    }
+  }
+  // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
+  const left = idle().filter((u) => !(u.task && u.task.type === 'nattack'));
+  if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
+    const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep));
+    const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
+      .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
+    if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
+  }
+  // On guard: off our most exposed Port (the one furthest from home), not tied up.
+  const post = ports.slice().sort((a, b) => dist2(b.x, b.y, lander.x, lander.y) - dist2(a.x, a.y, lander.x, lander.y))[0];
+  for (const u of left) {
+    if (u.task && u.task.type === 'nattack') continue;
+    if (u.task && (u.task.type === 'nhold' || u.task.type === 'nmove') && dist2(u.task.i, u.task.j, post.x, post.y) <= AI_NAVY.guard * AI_NAVY.guard * 2) continue;
+    const s = navalSpot(u, post.x + 0.5, post.y + 0.5, AI_NAVY.guard, 1.5);
+    if (s >= 0) orderNavy(p, [u.id], 'move', 0, s % S.W, (s / S.W) | 0);
+  }
+}
+/** A shore tile of rival p's by its Port f for a Coastal Battery: on its land, within AI_NAVY.battR, facing the most open water. */
+function aiCoastSpot(p, f) {
+  const R = AI_NAVY.battR, wz = walkZones(), z = wz[tIdx(f.x, f.y)];
+  let best = null, bs = -Infinity;
+  for (let j = f.y - R; j <= f.y + R; j++) for (let i = f.x - R; i <= f.x + R; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.owner[t] !== p || wz[t] !== z || dist2(i, j, f.x, f.y) < 2 || !portDocks(i, j).length || wouldBlock(t) || !canPlace(p, 'coastal', i, j, true).ok) continue;
+    let w = 0;
+    for (let dj = -6; dj <= 6; dj += 2) for (let di = -6; di <= 6; di += 2) if (inMap(i + di, j + dj) && S.terrain[tIdx(i + di, j + dj)] === T_WATER) w++;
+    const s = w - dist(i, j, f.x, f.y) * 0.5 + hash2(i, j, S.seed + p) * 0.1;
+    if (s > bs) { bs = s; best = { i, j }; }
+  }
+  return best;
+}
 /**
  * A band on the beach (P.beach), a Medium, Normal or Hard rival's, against a rival across the water (one it can't walk
  * to: Islands, Four Isles): its single landings of six (aiNaval) go on as before until it has a decisive lead over that

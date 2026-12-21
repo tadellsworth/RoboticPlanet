@@ -401,7 +401,7 @@ function fxShake(ox, oy, z) {
 
 /** Where missile m is at fraction q of its flight (world tiles; y raised by its height), and its ground point. */
 function fxFlight(m, q) {
-  const H = m.nuke ? 7 : m.shell ? 2.2 : 2.5;
+  const H = m.nuke ? 7 : m.shell ? 2.2 : m.nshell === 2 ? 1.6 : m.nshell ? 0.9 : 2.5;
   const gx = lerp(m.x0, m.x1, q), gy = lerp(m.y0, m.y1, q);
   return { x: gx, y: gy - Math.sin(q * Math.PI) * H, gx, gy };
 }
@@ -411,7 +411,7 @@ const FX_TRAIL = { // smoke left behind: how long a puff lasts (s), how big it g
   nuke: { life: 4, r0: 0.26, r1: 0.95, step: 0.14, glow: '#ffd27a', flame: 0.8 },
   shell: { life: 0, glow: '#ffcf8a', flame: 0 },
 };
-function fxKind(m) { return m.nuke ? 'nuke' : m.shell ? 'shell' : m.bomb ? null : 'missile'; }
+function fxKind(m) { return m.nuke ? 'nuke' : m.shell || m.nshell ? 'shell' : m.bomb ? null : 'missile'; }
 
 /**
  * Behind each missile and shell in flight: its smoke trail (puffs along the path, swelling and fading

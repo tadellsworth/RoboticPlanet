@@ -45,7 +45,7 @@ One line each; the section named holds the detail.
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
-- The naval war: the destroyer (the owner's warship), Coastal Battery, Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
+- The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, their art still placeholders for the owner's pick); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
 - The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, SAM, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*).
 - Veterans follow-ups (ranks are in: Dec 17 2026, `VET`): a rank kept by a recycled robot's parts, Aces named in the log, a rival that sends its Aces first (*Suggestions from the November review*).
 - Refits at the next dock (*Upgrades*).
@@ -895,6 +895,26 @@ and landing beaches; the rival AI escorts its shipping and guards its Ports with
 destroyer** with a main gun turret (ships and shore) and a **laser anti-aircraft gun** (shoots down aircraft and
 Missiles near it), so it can cover a convoy or a landing from the air too. Needs containers phase 2 (Ports and ships),
 so build them together.
+**Built Dec 21 2026 (branch `naval-war`): the Destroyer and the Coastal Battery** (sim.js "Warships", `DESTROYER`,
+`BDEFS.coastal`, `aiNavy`; README *Warships*). The calls made, for the owner to confirm or change:
+- The Destroyer: 60 hit points, a little quicker than a Container Ship, six yard rounds of 2 Alloy, 1 Chip, 1 Fuel.
+  Main gun 7 tiles, a shell every 2.4 s (7 to a ship, 5 to a robot on the shore, 4 to a building); a magazine of 30
+  shells rearmed with Ammo at a Port (5 an Ammo; a Port keeps 4 Ammo once there are Destroyers). Laser 4½ tiles, every
+  0.35 s: shoots down an enemy Missile in flight, or burns an aircraft for 4 (a Vulcan Bomber has 16). Orders: move,
+  hold, attack, escort, patrol, home; it heads for a Port by itself when badly hurt, dry or out of shells, and takes its
+  order up again after.
+- The Coastal Battery: 8 Cement, 5 Alloy, 2 Chips, armor 60, on the shore beside open water (a defence: inside your
+  border). 10 tiles against ships (warships first), 12 a shell every 2.6 s; it also shells robots on the shore within 6
+  (the beach), never aircraft. Ammo, 3 shells each. Measured: it beats one Destroyer, two take it losing one, three take
+  it with one badly hurt.
+- Ship against ship: shells land on what they're aimed at (they follow it in flight), so there are no misses; open: a
+  chance to miss a fast ship far off, and splash on ships close together.
+- The rival builds them only where its Ports share water with an enemy's Ports or ships; caps by level (one, two,
+  three Destroyers; one to four Batteries). Open: Destroyers escorting its Container Ships on Islands and Lakes (it
+  escorts what sails; most of its shipping is Ferries), and a rival Destroyer screen for a beach landing's approach.
+- Open for later: the Destroyer in the Ship refits (Mk II/III), a recall-to-yard button on the Port panel's Ships list,
+  sound of its own (it uses the shot and laser sounds), and its and the Battery's art (the hook: `drawDestroyer`,
+  `drawCoastalHead`).
 
 ## Containers (phase 1 built Dec 3 2026)
 
@@ -1714,6 +1734,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **Ships.** Ports, Container Ships, Tanker Ships, Ferries and beach landings are in the game, and the rival keeps a
   forward Port stocked by Container Ship. Still open: the rival running ferry lines, and **the naval war** (owner,
   Nov 21: add a **Warboat**, and expand fighting at sea). Proposed roster, in build order:
+  (Built: the Destroyer, the owner's modern warship, in the Warboat's place, and the Coastal Battery, Dec 21 2026: see
+  *Logistics plan*.)
   - **Warboat** (built at a Port): a fast armed patrol craft with a pulse cannon. It escorts convoys, hunts enemy
     ships and Ferries, and lightly shells the shore. The core naval unit.
   - **Coastal Battery** (a shore building): a heavy gun that outranges the Warboat, so a held coast is a real defence.

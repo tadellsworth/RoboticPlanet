@@ -423,6 +423,11 @@ function needsOf(b) {
     if (e) e[1] = Math.max(e[1], n);
     else out.push(['fuel', n, true]);
   }
+  // A Port keeps a little Ammo for its owner's Destroyers to rearm from (once there are any: DESTROYER.portAmmo).
+  if (def.port && b.built && S.bots.some((u) => !u.dead && u.owner === b.owner && BOTS[u.type].destroyer)) {
+    const n = DESTROYER.portAmmo - ((b.stock.ammo || 0) - (b.res.ammo || 0)) - (b.inc.ammo || 0), e = out.find((o) => o[0] === 'ammo');
+    if (e) e[1] = Math.max(e[1], n); else out.push(['ammo', n, true]);
+  }
   // A Mooring Mast keeps Fuel for the Airships on its line (Tankers or a pipeline bring it).
   if (def.mast && b.built && mastFuelKeep(b)) {
     const n = mastFuelKeep(b) - ((b.stock.fuel || 0) - (b.res.fuel || 0)) - (b.inc.fuel || 0), e = out.find((o) => o[0] === 'fuel');
@@ -4733,6 +4738,7 @@ function updateWorker(u, dt) {
   if (BOTS[u.type].rail && !u.task && !onTrack(u) && S.tick % 30 === u.id % 30) { deliverTrain(u); return; }
   // So does a ship left at a Foundry, at the nearest Port (new ones are launched from shipyards).
   if (BOTS[u.type].sea && !afloat(u)) { if (S.tick % 30 === u.id % 30) deliverShip(u); return; }
+  if (BOTS[u.type].destroyer) { updateDestroyer(u, dt); workerBattery(u, dt); return; } // (a warship: sim.js "Warships")
   if (BOTS[u.type].ferry) { updateFerry(u, dt); workerBattery(u, dt); return; }
   if (u.trade && !u.carry && !(u.task && (u.task.type === 'haul' || u.task.type === 'dock'))) { delete u.trade; delete u.tradeT0; } // (a convoy no more)
   const t = u.task;
@@ -8950,6 +8956,7 @@ function updateBuilding(b, dt) {
   else if (def.missile) updateSilo(b, def);
   else if (def.nukeSilo) updateNukeSilo(b, dt * S.players[b.owner].mult);
   else if (def.disrupt) updateDisruptor(b, def, dt);
+  else if (def.coast) updateCoastal(b, def, dt); // (a Coastal Battery: "Warships")
   else if (def.mortar) updateMortar(b, def, dt);
   else if (def.flak) updateFlak(b, def, dt);
   else if (def.pd) updatePD(b, def, dt); // (space: the Point-Defence Turret)
@@ -9623,7 +9630,7 @@ function updateTurret(b, def, dt) {
  * do BDEFS.mortar.mortar.bld to it). A Disruptor Tower pulses at everything in reach, so it has no aim.
  */
 /** Can a building of this kind be aimed (ORDERS.focus)? */
-function canFocus(def) { return !!(def && (def.gun || def.minigun || def.mortar || def.flak || def.pd || def.bunker)); }
+function canFocus(def) { return !!(def && (def.gun || def.minigun || def.mortar || def.flak || def.pd || def.bunker || def.coast)); }
 /** How far aimed defence b reaches: { max, min } tiles from its middle (a Keep: its roof cannon or its gun slots, the further). */
 function focusReach(b) {
   const def = BDEFS[b.type];
@@ -9654,6 +9661,7 @@ function focusWhy(b, t) {
     if (def.flak && !flying) return 'A Flak Gun only hits aircraft in the air.';
     if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
+    if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles: ships it reaches further.`;
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
   }
   const R = focusReach(b), d = focusDist(b, t);
@@ -13658,7 +13666,7 @@ function orderable(owner, ids) {
 }
 /** Selected units: warbots, spacecraft, Graders (GRADER_HAND) and the Tunneler. */
 function selectable(owner, ids) {
-  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler)); // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
+  return ids.map(getE).filter((u) => u && !u.dead && u.owner === owner && (isArmy(u) || BOTS[u.type].craft || BOTS[u.type].grader || BOTS[u.type].tunneler || BOTS[u.type].destroyer)); // (and Destroyers: navalCommand) // (and spacecraft: spaceCommand; Graders: orderGrader; the Tunneler: orderPark, ORDERS.bore)
 }
 /** A selected Tunneler sent to (i, j): it drives there and waits (updateTunneler). */
 function orderPark(owner, ids, i, j) {
@@ -15383,6 +15391,7 @@ function updateMissiles(dt) {
     m.t += dt;
     // (Hollowgate: a Missile, bomb, napalm canister or nuclear missile that comes down on the caves bursts on the roof: nothing reaches in.)
     if (S.cave && !m.shell && m.t >= m.dur && caveAt(m.x1, m.y1)) { addFx('puff', m.x1, m.y1, { r: 0.7, life: 1 }); continue; }
+    if (m.nshell) { if (m.t < m.dur) navalTrack(m); else navalImpact(m); continue; } // (a Destroyer's or a Coastal Battery's shell: "Warships")
     if (m.shell) {
       if (S.tick % 4 === 0 && m.t < m.dur) { const k = m.t / m.dur; addFx('puff', lerp(m.x0, m.x1, k), lerp(m.y0, m.y1, k) - dsin(k * Math.PI) * 2.2, { r: 0.1, life: 0.6 }); }
       if (m.t >= m.dur) shellImpact(m);
@@ -16244,7 +16253,7 @@ function setKeep(b, g, n) {
 }
 
 /** Can building b be paused (or, for a Generator or a gun, turned off)? */
-function pausable(b) { const def = BDEFS[b.type]; return !!(def.staff || def.burner || def.t3pow || def.mortar || def.flak || def.minigun || def.dome || def.deepcore || def.rsv || def.lvl || b.type === 'turret'); }
+function pausable(b) { const def = BDEFS[b.type]; return !!(def.staff || def.burner || def.t3pow || def.mortar || def.flak || def.coast || def.minigun || def.dome || def.deepcore || def.rsv || def.lvl || b.type === 'turret'); }
 
 /**
  * Pausing a building sends its worker off to do other jobs until it is resumed. A Generator turned off
@@ -26155,6 +26164,443 @@ function doLanding(u, dt) {
   ferryChanged();
 }
 
+/* ------------------------------------------------------------------ warships: the Destroyer and the Coastal Battery */
+
+/*
+ * The naval war's first two units (the owner's design, Nov 28 2026; numbers in DESTROYER and BDEFS.coastal.coast).
+ * A Destroyer (BOTS.destroyer) is built at a Port's shipyard and is commanded like warbots (selected, right-clicked:
+ * navalCommand, ORDERS.navy). Its task is one of:
+ *   { type: 'nmove', i, j }       sail to water tile (i, j), then hold there ('nhold')
+ *   { type: 'nhold', i, j }       hold at (i, j), firing on what comes in reach
+ *   { type: 'nattack', target }   close to within gun range of an enemy ship, robot or building and shell it
+ *   { type: 'escort', target }    keep within DESTROYER.escort of one of its owner's ships, and go after enemies near it
+ *   { type: 'patrol', i, j, k, l, leg }  sail between (i, j) and (k, l) and back, turning aside for enemy ships near
+ *   { type: 'nhome', re }         to the nearest Port to mend, refuel and rearm; then back to order `re` (if any)
+ * Tied up in a Port with no task it waits there. Whatever it is doing, its main gun fires at the best target in reach
+ * (navalPick) and its laser at enemy Missiles and aircraft near it (destroyerLaser). Its shells, and the Coastal
+ * Battery's, fly as S.missiles entries with `nshell` (1 a Destroyer's, 2 a Battery's) and land on their target where it
+ * is when they get there (navalImpact). A ship sunk goes down as ships always have (killBot: a blast and fire on the
+ * water). Nothing here runs on a map without water: no Port, no Destroyer, no Battery.
+ */
+
+/** Is u a warship (a Destroyer)? */
+function isWarship(u) { return !!(u && BOTS[u.type] && BOTS[u.type].destroyer); }
+/** Shells left in Destroyer u's magazine (a new one, or one from an older save, has a full one). */
+function dMag(u) { return u.mag ?? DESTROYER.mag; }
+
+/**
+ * The best thing for a gun of `owner`'s at (x, y) to fire at: with `goal` (an order's target) in reach, that; else enemy
+ * ships within `range` (warships first), then robots and vehicles on land within `land` tiles (armed ones first), then
+ * (with `blds`) enemy buildings within `range`, guns that can hit ships first. Null if nothing is in reach.
+ */
+function navalPick(owner, x, y, range, land, goal, blds) {
+  const r2 = range * range, l2 = land * land;
+  if (goal && !goal.dead && foes(goal.owner, owner)) {
+    if (goal.ent === 'b') { if (blds && goal.owner >= 0 && footDist(goal, x, y) <= range) return goal; }
+    else if (!goal.inside && !goal.dropping && !goal.under && !aloft(goal) && dist2(goal.x, goal.y, x, y) <= (BOTS[goal.type].sea ? r2 : Math.max(l2, r2))) return goal;
+  }
+  let best = null, bs = Infinity;
+  for (const v of S.bots) {
+    if (v.dead || v.inside || v.dropping || v.under || !foes(v.owner, owner)) continue;
+    const bt = BOTS[v.type];
+    if (bt.air || bt.craft || aloft(v)) continue;
+    const d = dist2(v.x, v.y, x, y);
+    if (d > (bt.sea ? r2 : l2)) continue;
+    const s = d + (bt.sea ? (bt.destroyer ? 0 : 40) : armedThreat(v) ? 150 : 250);
+    if (s < bs) { bs = s; best = v; }
+  }
+  if (best || !blds) return best;
+  let bb = null;
+  for (const b of S.buildings) {
+    if (b.dead || b.owner < 0 || !foes(b.owner, owner) || BDEFS[b.type].wild) continue;
+    const d = footDist(b, x, y);
+    if (d > range) continue;
+    const def = BDEFS[b.type], s = d * d + (def.coast ? 0 : def.gun || def.mortar || def.minigun || def.keep ? 30 : DEFENCE_TYPES.has(b.type) ? 60 : 100);
+    if (s < bs) { bs = s; bb = b; }
+  }
+  return bb;
+}
+
+/** Where a shot at e lands: a robot's or ship's middle, a building's footprint middle. */
+function navalAt(e) { return e.ent === 'b' ? bCentre(e) : { x: e.x, y: e.y }; }
+
+/** A gun of `owner`'s at (x, y) fires a shell (kind 1: a Destroyer's, 2: a Coastal Battery's) at e. */
+function navalShell(kind, from, owner, x, y, e) {
+  const P = kind === 2 ? BDEFS.coastal.coast : DESTROYER.gun, at = navalAt(e);
+  S.missiles.push({ owner, nshell: kind, from: from.id, tgt: e.id, t: 0, dur: P.flight + dist(x, y, at.x, at.y) * 0.02, x0: x, y0: y, x1: at.x, y1: at.y });
+  addFx('muzzle', x, y, { a: datan2(at.y - y, at.x - x), color: '#ffe2a8', life: 0.14 });
+  addFx('puff', x, y - 0.1, { r: kind === 2 ? 0.45 : 0.3, life: 1.1 });
+  if (isMe(owner) || isMe(e.owner)) sfx(kind === 2 ? 'mortar' : 'shot', x, y);
+}
+
+/** A naval shell in flight: it follows its target (a ship or robot that moves on is still where it lands). */
+function navalTrack(m) {
+  const e = getE(m.tgt);
+  if (!e || e.dead || e.ent === 'b' || e.inside) return;
+  m.x1 = e.x; m.y1 = e.y;
+}
+
+/** A naval shell comes down (see navalShell): on its target if it's still there to hit, and a little on what's round it. */
+function navalImpact(m) {
+  const P = m.nshell === 2 ? BDEFS.coastal.coast : DESTROYER.gun, e = getE(m.tgt);
+  const wet = S.terrain[tIdx(clamp(Math.floor(m.x1), 0, S.W - 1), clamp(Math.floor(m.y1), 0, S.H - 1))] === T_WATER;
+  if (wet) addFx('splash', m.x1, m.y1, { r: m.nshell === 2 ? 0.7 : 0.5, life: 1.2, seed: (m.x1 * 7.1 + m.y1 * 3.3) % 1 });
+  if (e && !e.dead && e.ent === 'b' && S.buildings.includes(e) && foes(e.owner, m.owner) && e.owner >= 0) {
+    blastFx(m.x1, m.y1, 0.5, { small: true });
+    sfx('shellhit', m.x1, m.y1);
+    shellBuilding(e, P.bld || P.ship, m.owner);
+    if (e.dead && m.owner >= 0) { const st = S.players[m.owner].stats; if (st) st.navKill = (st.navKill || 0) + 1; } // (wrecked from the sea: Sea Lanes counts it)
+    return;
+  }
+  const hit = e && !e.dead && e.ent !== 'b' && !e.inside && !aloft(e) && foes(e.owner, m.owner) ? e : null;
+  if (!hit) { if (!wet) addFx('puff', m.x1, m.y1, { r: 0.35, life: 0.9 }); return; }
+  blastFx(m.x1, m.y1, BOTS[hit.type].sea ? 0.55 : 0.45, { small: true });
+  if (!wet) scarBlast(m.x1, m.y1, 0.4);
+  sfx('shellhit', m.x1, m.y1);
+  const sea = !!BOTS[hit.type].sea, name = BOTS[hit.type].name, owner = hit.owner;
+  // (round where it lands: robots on land only; ships are hit one at a time)
+  if (!sea) for (const v of S.bots) {
+    if (v === hit || v.dead || v.inside || BOTS[v.type].sea || aloft(v) || !foes(v.owner, m.owner) || dist2(v.x, v.y, m.x1, m.y1) > P.splash * P.splash) continue;
+    damageBot(v, P.splashBot, m.x0, m.y0);
+  }
+  damageBot(hit, sea ? P.ship : P.bot, m.x0, m.y0);
+  if (sea && owner >= 0) {
+    const Po = S.players[owner];
+    if (hit.dead) {
+      const by = m.nshell === 2 ? 'a Coastal Battery' : 'an enemy Destroyer';
+      postMsg(owner, `Your ${name} was sunk by ${by}.`, Math.floor(m.x1), Math.floor(m.y1), 'lost');
+      if (m.owner >= 0) { postMsg(m.owner, `${m.nshell === 2 ? 'Your Coastal Battery' : 'Your Destroyer'} sank an enemy ${name}.`, Math.floor(m.x1), Math.floor(m.y1), 'good'); const st = S.players[m.owner].stats; if (st) st.sunk = (st.sunk || 0) + 1; }
+      if (isMe(owner)) sfx('alert');
+    } else if (Po && S.time - (Po.navHitMsg ?? -99) > 15) {
+      Po.navHitMsg = S.time;
+      postMsg(owner, `Your ${name} is under fire from ${m.nshell === 2 ? 'a Coastal Battery' : 'an enemy Destroyer'}!`, Math.floor(m.x1), Math.floor(m.y1), 'bad');
+    }
+    if (Po) (Po.hitBy = Po.hitBy || {})[m.owner] = S.time;
+  }
+}
+
+/** The tile of open water on Destroyer u's sea within `r` tiles of (x, y) (and at least `min` from it) nearest u, or -1. */
+function navalSpot(u, x, y, r, min = 0) {
+  const comp = seaNet().comp, mine = shipComps(u), R = Math.ceil(r);
+  const ci = Math.floor(x), cj = Math.floor(y), r2 = r * r, m2 = min * min;
+  let best = -1, bd = Infinity;
+  for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.terrain[t] !== T_WATER || !mine.includes(comp[t])) continue;
+    const d = dist2(i + 0.5, j + 0.5, x, y);
+    if (d > r2 || d < m2) continue;
+    const s = dist2(i + 0.5, j + 0.5, u.x, u.y);
+    if (s < bd) { bd = s; best = t; }
+  }
+  return best;
+}
+
+/** Destroyer u heads for water tile t (a new route at most every DESTROYER.repath s, or when it is somewhere else). */
+function navalGo(u, t) {
+  if (t < 0) return false;
+  if (u.path && u.goal === t) return true;
+  if (u.navT !== undefined && S.time - u.navT < DESTROYER.repath && u.path) return true;
+  u.navT = S.time;
+  if (u.inside) { const b = getE(u.inside); if (b) { u.x = b.x + 0.5; u.y = b.y + 0.5; } }
+  return goTo(u, t % S.W, (t / S.W) | 0);
+}
+
+/** Destroyer u stops where it is. */
+function navalStop(u) { if (u.path) { u.path = null; u.vel = 0; } }
+
+/** The nearest Port of u's owner it can sail to (its own sea), or null. */
+function navalPort(u) { return nearestPort(u); }
+
+/** Destroyer u needs a Port: badly hurt, low on Fuel, or out of shells. */
+function navalLow(u) { return u.hp < u.maxHp * DESTROYER.hurt || (u.bat ?? 100) < DESTROYER.fuel || dMag(u) <= 0; }
+
+/** Each tick, for a Destroyer: its order, then its guns. */
+function updateDestroyer(u, dt) {
+  u.cd = (u.cd || 0) - dt;
+  const D = DESTROYER;
+  let t = u.task;
+  // Tied up at a Port: mended and refuelled there (workerBattery), and rearmed from its Ammo.
+  const port = u.inside ? getE(u.inside) : null;
+  if (port && BDEFS[port.type].port) {
+    if (dMag(u) < D.mag && S.tick % 15 === u.id % 15 && (port.stock.ammo || 0) - (port.res.ammo || 0) >= 1) {
+      bump(port.stock, 'ammo', -1); usedGood(u.owner, 'ammo', 1);
+      u.mag = Math.min(D.mag, dMag(u) + D.perAmmo);
+    }
+    if (t && t.type === 'nhome') {
+      const ready = u.hp >= u.maxHp * D.ready.hp && (u.bat ?? 100) >= D.ready.fuel && (dMag(u) >= D.mag || ((port.stock.ammo || 0) < 1 && dMag(u) > D.mag / 3));
+      if (ready) { u.task = t.re && navalValid(u, t.re) ? t.re : null; t = u.task; if (t) u.navT = undefined; }
+    }
+    if (!t || t.type === 'nhome') return;
+  }
+  // Off to a Port when it must (and back to its order after: see above).
+  if (!u.inside && navalLow(u) && !(t && t.type === 'nhome')) {
+    const home = navalPort(u);
+    if (home) {
+      u.task = t = { type: 'nhome', ...(t && t.type !== 'nhome' && navalValid(u, t) ? { re: t } : {}) };
+      u.navT = undefined;
+      const P = S.players[u.owner];
+      if (P && S.time - (P.navLowMsg ?? -99) > 30) { P.navLowMsg = S.time; postMsg(u.owner, `A Destroyer is heading for a Port to ${dMag(u) <= 0 ? 'rearm' : (u.bat ?? 100) < D.fuel ? 'refuel' : 'mend'}.`, Math.floor(u.x), Math.floor(u.y), 'info'); }
+    }
+  }
+  if (t && !navalValid(u, t)) { u.task = t = t.type === 'nhome' || u.inside ? null : { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; navalStop(u); }
+  const goal = t && (t.type === 'nattack') ? getE(t.target) : null;
+  if (t) navalOrder(u, t, goal, dt);
+  else if (!u.inside) navalStop(u);
+  if (u.path && moveAlong(u, dt)) {
+    u.path = null;
+    const T = u.task;
+    if (T && T.type === 'nhome') { const b = getE(T.port) || navalPort(u); if (b && !b.dead && b.owner === u.owner && BDEFS[b.type].port && dist2(b.x + 0.5, b.y + 0.5, u.x, u.y) < 4) { enterBuilding(u, b); u.vel = 0; } }
+    else if (T && T.type === 'nmove') u.task = { type: 'nhold', i: T.i, j: T.j };
+  }
+  if (u.inside || u.dead) return;
+  if (warOn()) { destroyerGun(u, goal, dt); destroyerLaser(u, dt); }
+}
+
+/** Is Destroyer u's order t still one it can carry out (its target there, on its side of things)? */
+function navalValid(u, t) {
+  if (t.type === 'nattack') { const e = getE(t.target); return !!e && !e.dead && foes(e.owner, u.owner) && (e.ent === 'b' ? e.owner >= 0 && S.buildings.includes(e) : !aloft(e) && !e.under); }
+  if (t.type === 'escort') { const e = getE(t.target); return !!e && !e.dead && e !== u && e.owner === u.owner && !!BOTS[e.type].sea; }
+  return t.type === 'nmove' || t.type === 'nhold' || t.type === 'patrol' || t.type === 'nhome';
+}
+
+/** Destroyer u at its order: where it heads now. */
+function navalOrder(u, t, goal, dt) {
+  const D = DESTROYER, rng = D.gun.range;
+  if (t.type === 'nhome') {
+    const b = getE(t.port);
+    const home = b && !b.dead && b.owner === u.owner && BDEFS[b.type].port && shipAt(u, b) ? b : navalPort(u);
+    if (!home) { u.task = null; return; }
+    t.port = home.id;
+    if (!(u.path && u.sailTo === home.id) && (u.navT === undefined || S.time - u.navT >= D.repath)) { u.navT = S.time; if (sailTo(u, home)) u.sailTo = home.id; }
+    return;
+  }
+  if (t.type === 'nmove') { if ((!u.path || u.goal !== tIdx(t.i, t.j)) && !navalGo(u, tIdx(t.i, t.j)) && !u.path) u.task = { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; return; }
+  if (t.type === 'nhold') {
+    // (pushed off its spot by nothing: it holds; sent back if it drifted more than a tile, by an order's end)
+    if (!u.path && dist2(u.x, u.y, t.i + 0.5, t.j + 0.5) > 2.25 && S.tick % 30 === u.id % 30) navalGo(u, tIdx(t.i, t.j));
+    return;
+  }
+  if (t.type === 'nattack') {
+    const at = navalAt(goal), d = goal.ent === 'b' ? footDist(goal, u.x, u.y) : dist(u.x, u.y, at.x, at.y);
+    if (d <= rng - 0.6) { navalStop(u); return; }
+    if (S.tick % 10 === u.id % 10 || !u.path) {
+      const s = navalSpot(u, at.x, at.y, rng - 1);
+      if (s < 0) { if (!u.path) { u.task = { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) }; postMsg(u.owner, 'The Destroyer can\'t get within reach of that.', Math.floor(at.x), Math.floor(at.y), 'warn'); } return; }
+      if (!u.path || dist2(u.goal % S.W, (u.goal / S.W) | 0, s % S.W, (s / S.W) | 0) > 4) navalGo(u, s);
+    }
+    return;
+  }
+  if (t.type === 'escort') {
+    const c = getE(t.target);
+    // A threat near the ship it guards: after it (enemy ships in the guard ring), while it stays near.
+    const foe = S.tick % 10 === u.id % 10 ? navalPick(u.owner, c.x, c.y, D.guard, 0, null, false) : (t.foe ? getE(t.foe) : null);
+    t.foe = foe && !foe.dead && BOTS[foe.type].sea && dist2(foe.x, foe.y, c.x, c.y) <= D.guard * D.guard ? foe.id : 0;
+    const f = t.foe ? getE(t.foe) : null;
+    if (f) {
+      if (dist2(f.x, f.y, u.x, u.y) <= (rng - 1) * (rng - 1)) { navalStop(u); return; }
+      if (S.tick % 10 === u.id % 10 || !u.path) navalGo(u, navalSpot(u, f.x, f.y, rng - 1.5));
+      return;
+    }
+    // At its side: within `escort` of it (one tied up at a Port: off the Port's docks).
+    const cx = c.inside ? (getE(c.inside) || c).x + 0.5 : c.x, cy = c.inside ? (getE(c.inside) || c).y + 0.5 : c.y;
+    if (dist2(cx, cy, u.x, u.y) <= D.escort * D.escort && !(c.path && dist2(cx, cy, u.x, u.y) > 4)) { if (!c.path) navalStop(u); else if (S.tick % 10 === u.id % 10) navalGo(u, navalSpot(u, cx + dcos(c.face || 0) * 1.5, cy + dsin(c.face || 0) * 1.5, D.escort - 0.5)); return; }
+    if (S.tick % 10 === u.id % 10 || !u.path) navalGo(u, navalSpot(u, cx, cy, D.escort - 0.5, c.inside ? 0 : 1));
+    return;
+  }
+  if (t.type === 'patrol') {
+    // Turned aside for an enemy ship close by its beat; otherwise to the end it's making for, then back.
+    if (S.tick % 15 === u.id % 15) {
+      const f = navalPick(u.owner, u.x, u.y, D.hunt, 0, null, false);
+      t.foe = f && BOTS[f.type].sea ? f.id : 0;
+    }
+    const f = t.foe ? getE(t.foe) : null;
+    if (f && !f.dead) {
+      if (dist2(f.x, f.y, u.x, u.y) <= (rng - 1) * (rng - 1)) { navalStop(u); return; }
+      if (S.tick % 10 === u.id % 10 || !u.path) navalGo(u, navalSpot(u, f.x, f.y, rng - 1.5));
+      return;
+    }
+    const [i, j] = t.leg ? [t.k, t.l] : [t.i, t.j];
+    if (dist2(u.x, u.y, i + 0.5, j + 0.5) < 1.5) { t.leg = t.leg ? 0 : 1; navalStop(u); return; }
+    if (!u.path || u.goal !== tIdx(i, j)) navalGo(u, tIdx(i, j));
+  }
+}
+
+/** Destroyer u's main gun: turns to the best target in reach and fires when it's lined up and loaded. */
+function destroyerGun(u, goal, dt) {
+  const G = DESTROYER.gun;
+  if (S.tick % 6 === u.id % 6 || (u.tgt && !getE(u.tgt))) {
+    const e = navalPick(u.owner, u.x, u.y, G.range, G.range, goal, true);
+    u.tgt = e ? e.id : 0;
+  }
+  const e = u.tgt ? getE(u.tgt) : null;
+  const face = u.face || 0;
+  if (!e || e.dead) { u.tgt = 0; u.aim = wrapAngle((u.aim ?? face) + clamp(wrapAngle(face - (u.aim ?? face)), -G.turn * dt, G.turn * dt)); return; }
+  const at = navalAt(e), want = datan2(at.y - u.y, at.x - u.x), diff = wrapAngle(want - (u.aim ?? face));
+  u.aim = wrapAngle((u.aim ?? face) + clamp(diff, -G.turn * dt, G.turn * dt));
+  if (u.cd > 0 || Math.abs(diff) > 0.25 || dMag(u) <= 0) return;
+  const reach = e.ent === 'b' ? footDist(e, u.x, u.y) : dist(u.x, u.y, at.x, at.y);
+  if (reach > G.range + 0.3) { u.tgt = 0; return; }
+  u.mag = dMag(u) - 1;
+  u.cd = G.reload;
+  u.shotAt = S.time;
+  navalShell(1, u, u.owner, u.x + dcos(u.aim) * 0.35, u.y + dsin(u.aim) * 0.35, e);
+}
+
+/** Destroyer u's laser anti-aircraft mount: an enemy Missile in flight near it first (shot down), else an enemy aircraft (burned). */
+function destroyerLaser(u, dt) {
+  u.lcd = (u.lcd || 0) - dt;
+  if (u.lcd > 0) return;
+  const L = DESTROYER.laser, r2 = L.range * L.range;
+  let mi = -1, md = r2;
+  for (let k = 0; k < S.missiles.length; k++) {
+    const m = S.missiles[k];
+    if (m.shell || m.bomb || m.nuke || m.nshell || !foes(m.owner, u.owner) || m.t >= m.dur) continue;
+    const q = Math.min(1, m.t / m.dur), d = dist2(lerp(m.x0, m.x1, q), lerp(m.y0, m.y1, q), u.x, u.y);
+    if (d <= md) { md = d; mi = k; }
+  }
+  if (mi >= 0) {
+    const m = S.missiles[mi], q = Math.min(1, m.t / m.dur), mx = lerp(m.x0, m.x1, q), my = lerp(m.y0, m.y1, q), h = dsin(q * Math.PI) * 2.5;
+    S.missiles.splice(mi, 1);
+    u.lcd = L.reload; u.lasT = S.time; u.laserAim = datan2(my - u.y, mx - u.x);
+    addFx('aalaser', u.x, u.y - 0.25, { x2: mx, y2: my - h, life: 0.3, color: PLAYER_COLORS[u.owner] });
+    addFx('flak', mx, my, { life: 2.2, seed: (mx * 7.3 + my * 3.1) % 1 });
+    postMsg(u.owner, 'A Destroyer\'s laser shot down an enemy Missile.', Math.floor(mx), Math.floor(my), 'good');
+    postMsg(m.owner, 'An enemy Destroyer shot down your Missile.', Math.floor(mx), Math.floor(my), 'bad');
+    const st = S.players[u.owner].stats; if (st) st.zapped = (st.zapped || 0) + 1;
+    if (isMe(u.owner) || isMe(m.owner)) sfx('laser', u.x, u.y);
+    return;
+  }
+  let a = null, ad = r2;
+  for (const v of S.bots) {
+    if (v.dead || !foes(v.owner, u.owner) || !BOTS[v.type].air || !v.flight || planeAlt(v) < 0.15) continue;
+    const d = dist2(v.x, v.y, u.x, u.y);
+    if (d <= ad) { ad = d; a = v; }
+  }
+  if (!a) { u.lcd = 0.15; return; }
+  u.lcd = L.reload; u.lasT = S.time; u.laserAim = datan2(a.y - u.y, a.x - u.x);
+  addFx('aalaser', u.x, u.y - 0.25, { x2: a.x, y2: a.y - planeAlt(a) * 0.9, life: 0.22, color: PLAYER_COLORS[u.owner] });
+  if (isMe(u.owner) || isMe(a.owner)) sfx('laser', u.x, u.y);
+  const st = S.players[u.owner].stats; if (st) st.lased = (st.lased || 0) + 1;
+  hitAircraft(a, L.air, u.owner, 'A Destroyer\'s laser');
+}
+
+/** What Destroyer u is doing, in a few words (its panel). */
+function navalStatus(u) {
+  const t = u.task, e = t && t.target ? getE(t.target) : null, nm = (x) => (x ? (x.ent === 'b' ? BDEFS[x.type].name : BOTS[x.type].name) : '');
+  const sh = `${dMag(u)} shells`;
+  if (u.inside) return t && t.type === 'nhome' ? `In Port: ${u.hp < u.maxHp * DESTROYER.ready.hp ? 'mending' : (u.bat ?? 100) < DESTROYER.ready.fuel ? 'refuelling' : 'rearming'} (${sh})` : `Tied up in Port (${sh})`;
+  if (!t) return `Holding (${sh})`;
+  if (t.type === 'nhome') return `Heading for a Port to mend, refuel and rearm (${sh})`;
+  if (t.type === 'nmove') return `Under way (${sh})`;
+  if (t.type === 'nhold') return u.tgt ? `Holding, firing (${sh})` : `Holding (${sh})`;
+  if (t.type === 'nattack') return `Attacking the enemy ${nm(e)} (${sh})`;
+  if (t.type === 'escort') return t.foe ? `Escorting a ${nm(e)}: engaging an enemy ship (${sh})` : `Escorting a ${nm(e)} (${sh})`;
+  if (t.type === 'patrol') return t.foe ? `On patrol: engaging an enemy ship (${sh})` : `On patrol (${sh})`;
+  return sh;
+}
+
+/**
+ * Order owner's Destroyers `ids`: 'move' to (i, j), 'hold' where they are (or at (i, j) if given), 'attack' enemy tid,
+ * 'escort' owner's ship tid, 'patrol' between where each is and (i, j), 'home' to the nearest Port. How many took it.
+ */
+function orderNavy(owner, ids, kind, tid, i, j) {
+  let n = 0;
+  const e = tid ? getE(tid) : null;
+  for (const id of ids) {
+    const u = getE(id);
+    if (!u || u.dead || u.owner !== owner || !isWarship(u)) continue;
+    let t = null;
+    if (kind === 'move' || kind === 'patrol') {
+      if (!inMap(i, j)) continue;
+      const t0 = tIdx(i, j), s = S.terrain[t0] === T_WATER && shipComps(u).includes(seaNet().comp[t0]) ? t0 : navalSpot(u, i + 0.5, j + 0.5, 3); // (the water tapped, else the nearest it reaches)
+      if (s < 0) continue;
+      const si = s % S.W, sj = (s / S.W) | 0;
+      if (kind === 'move') t = { type: 'nmove', i: si, j: sj };
+      else { const o = u.inside ? navalSpot(u, u.x, u.y, 3) : tIdx(Math.floor(u.x), Math.floor(u.y)); if (o < 0) continue; t = { type: 'patrol', i: o % S.W, j: (o / S.W) | 0, k: si, l: sj, leg: 1 }; }
+    } else if (kind === 'hold') {
+      if (u.inside) { t = null; u.task = null; n++; continue; }
+      t = { type: 'nhold', i: Math.floor(u.x), j: Math.floor(u.y) };
+    } else if (kind === 'attack') {
+      if (!e || e.dead || !foes(e.owner, owner) || (e.ent === 'b' && e.owner < 0)) continue;
+      t = { type: 'nattack', target: e.id };
+    } else if (kind === 'escort') {
+      if (!e || e.dead || e === u || e.owner !== owner || !BOTS[e.type].sea) continue;
+      t = { type: 'escort', target: e.id };
+    } else if (kind === 'home') {
+      if (u.inside) { u.task = null; n++; continue; }
+      t = { type: 'nhome' };
+    } else continue;
+    if (!navalValid(u, t)) continue;
+    u.task = t; u.navT = undefined; u.path = u.inside ? null : u.path;
+    if (u.inside && kind !== 'home') { const b = getE(u.inside); if (b) { u.x = b.x + 0.5; u.y = b.y + 0.5; } }
+    n++;
+  }
+  const st = n && S.players[owner] && S.players[owner].stats;
+  if (st) st['navy_' + kind] = (st['navy_' + kind] || 0) + 1; // (the Missions count each kind of order given)
+  return n;
+}
+
+/**
+ * The Destroyers in a selection, given an order from a right-click (ORDERS.command): an enemy ship, robot or building
+ * tapped, they attack it; one of your own ships, they escort it; one of your Ports, they go home to it; water or the
+ * shore, they sail there and hold. Null if there are none in the selection.
+ */
+function navalCommand(p, ids, s) {
+  const ws = ids.map(getE).filter((u) => u && !u.dead && u.owner === p && isWarship(u)).map((u) => u.id);
+  if (!ws.length) return null;
+  const out = { kind: 'navy', n: 0, what: '' };
+  const b = s.b ? getE(s.b) : null, foe = !b && s.foe ? getE(s.foe) : null;
+  if (foe && !foe.dead && foes(foe.owner, p)) { out.n = orderNavy(p, ws, 'attack', foe.id); out.what = 'attack'; out.name = BOTS[foe.type].name; return out; }
+  if (b && !b.dead && foes(b.owner, p) && b.owner >= 0) { out.n = orderNavy(p, ws, 'attack', b.id); out.what = 'attack'; out.name = BDEFS[b.type].name; return out; }
+  if (b && !b.dead && b.owner === p && BDEFS[b.type].port) { for (const id of ws) { const u = getE(id); if (u.inside !== b.id && orderNavy(p, [id], 'home')) { u.task.port = b.id; out.n++; } else if (u.inside === b.id) { u.task = null; out.n++; } } out.what = 'home'; return out; }
+  const i = Number.isInteger(s.i) ? s.i : b ? b.x : -1, j = Number.isInteger(s.j) ? s.j : b ? b.y : -1;
+  if (!inMap(i, j)) return out;
+  // One of your own ships where you tapped: escort it.
+  let mine = null, md = 1.3 * 1.3;
+  for (const v of S.bots) {
+    if (v.dead || v.inside || v.owner !== p || !BOTS[v.type].sea || ws.includes(v.id)) continue;
+    const d = dist2(v.x, v.y, i + 0.5, j + 0.5);
+    if (d < md) { md = d; mine = v; }
+  }
+  if (mine) { out.n = orderNavy(p, ws, 'escort', mine.id); out.what = 'escort'; out.name = BOTS[mine.type].name; return out; }
+  out.n = orderNavy(p, ws, 'move', 0, i, j); out.what = 'move';
+  if (!out.n) out.why = 'A Destroyer sails on open water: right-click water it can reach (or the shore beside it).';
+  return out;
+}
+
+/**
+ * A Coastal Battery (BDEFS.coastal): it turns its heavy gun to the best target (enemy ships within `range`, warships
+ * first; enemy robots on the shore within `coast.land`) and fires every `coast.reload` s once lined up. One Ammo is
+ * `coast.shells` shells.
+ */
+function updateCoastal(b, def, dt) {
+  const C = def.coast, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
+  b.cd = (b.cd || 0) - dt;
+  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  if (S.tick % 6 === b.id % 6 || (b.tgt && !getE(b.tgt))) {
+    const f = focusTarget(b, range), e = f || navalPick(b.owner, cx, cy, range, C.land, null, false);
+    b.tgt = e ? e.id : 0;
+  }
+  const e = b.tgt ? getE(b.tgt) : null, ammo = (b.shells || 0) + (b.stock.ammo || 0) * C.shells;
+  if (!e || e.dead) {
+    b.tgt = 0;
+    b.status = ammo > 0 ? `Watching the sea (${Math.round(range)} tiles out, ${ammo} shells)` : 'Needs Ammo: haulers bring it from storage';
+    return;
+  }
+  const want = datan2(e.y - cy, e.x - cx), diff = wrapAngle(want - (b.aim ?? want));
+  b.aim = wrapAngle((b.aim ?? want) + clamp(diff, -C.turn * dt, C.turn * dt));
+  b.working = true;
+  if (ammo <= 0) { b.status = 'Out of Ammo'; return; }
+  if (Math.abs(diff) > 0.2) { b.status = 'Turning to aim'; return; }
+  if (b.cd > 0) { b.status = BOTS[e.type].sea ? `Firing on an enemy ${BOTS[e.type].name}` : 'Firing on the beach'; return; }
+  if (!(b.shells > 0)) { bump(b.stock, 'ammo', -1); usedGood(b.owner, 'ammo', 1); b.shells = C.shells; }
+  b.shells--;
+  b.cd = C.reload * auraRate(b);
+  b.flash = S.time;
+  navalShell(2, b, b.owner, cx + dcos(b.aim) * 0.45, cy + dsin(b.aim) * 0.3 - 0.35, e);
+}
+
 /**
  * Is a train on or coming up to track tile t (a level crossing shows red, its barriers down: see railTick)? Red too while
  * one is a few seconds off (railEta), when road traffic about to go over a long stretch of track waits for it.
@@ -29522,7 +29968,7 @@ function updateFlakShells() {
 }
 
 /** Aircraft u is hit (by flak): torn up, and shot down when it has no hit points left. */
-function hitAircraft(u, dmg, by) {
+function hitAircraft(u, dmg, by, what) {
   u.hp -= dmg;
   u.hurtT = S.time;
   if (u.hp > 0) return;
@@ -29537,7 +29983,7 @@ function hitAircraft(u, dmg, by) {
   blastFx(u.x, u.y, 0.6, { small: true });
   sfx(C.heavy ? 'blimpfall' : 'planefall', u.x, u.y, C.fall); // (heard on screen: its engines failing and the wind rising, down to the crash)
   postMsg(u.owner, `Your ${BOTS[u.type].name} was shot down.`, Math.floor(u.x), Math.floor(u.y), 'bad');
-  if (by >= 0 && foes(by, u.owner)) postMsg(by, `Your flak shot down an enemy ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good');
+  if (by >= 0 && foes(by, u.owner)) postMsg(by, `${what || 'Your flak'} shot down an enemy ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good'); // (what: a Destroyer's laser)
   if (isMe(u.owner)) sfx('alert');
   killBot(u, true);
 }
@@ -29660,6 +30106,7 @@ function hashState() {
     if (trainOwes(u)) { int(-86); for (const k of TRAIN_UP_KS) { const o = trainOrderOf(u, k), w = o && o.owe; if (w) { str(k); for (const g of Object.keys(w).sort()) { str(g); num(w[g]); } } } } // (upgrades still owed goods: trainUpPay)
     if (u.long || u.longOrder) { int(-96); int(u.long ? 1 : 0); num(u.longOrder ? u.longOrder.t : -1); } // (the Long Train: TRAIN_LONG)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
+    if (BOTS[u.type].destroyer) { const t = u.task; int(-63); num(u.mag); num(u.cd); num(u.lcd); num(u.aim); int(u.tgt || 0); num(u.navT); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); num(u.vel); if (t) { int(t.i ?? -1); int(t.j ?? -1); int(t.k ?? -1); int(t.l ?? -1); int(t.leg || 0); int(t.foe || 0); int(t.port || 0); str(t.re && t.re.type); int((t.re && t.re.target) || 0); } } // (a Destroyer: "Warships")
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)
       for (const t of u.resv || []) int(t);
@@ -29696,6 +30143,7 @@ function hashState() {
     if (b.svR) { int(b.svR); num(b.svT); int(b.seam || 0); num(b.sdAcc || 0); } // (a Seam Drill's survey and seam: SEAM)
     if (b.sbP !== undefined || b.sbG !== undefined) { num(b.sbP || 0); num(b.sbG || 0); } // (a Seed Mast's: SEED)
     if (b.t3want) int(-79);
+    if (BDEFS[b.type].coast) { int(-64); num(b.cd); num(b.shells); num(b.aim); int(b.tgt || 0); } // (a Coastal Battery)
     if (BDEFS[b.type].terminal) { str(b.route && b.route.give); str(b.route && b.route.get); int(b.escort ? 1 : 0); num(b.tnext); num(b.tfrac); int(b.runs || 0); if (b.lostN) { int(b.lostN); num(b.aiDown || 0); } } // (a Trade Terminal's route; its lost convoys, a rival's stand-down: aiTrade)
   }
   // Troop Carriers' rides, and each group's switch and when it next looks for one.
@@ -29889,6 +30337,7 @@ function hashState() {
   if (S.scen) { const C = S.scen; str(C.id); int(C.d); int(C.hunger || 0); int(C.sent || 0); int(C.up || 0); int(C.foeLost0 || 0); num(C.probeT ?? -1); int(C.probes || 0); int(C.guns0 || 0); int(C.upT || 0); int(C.jamT || 0); int(C.foeLost1 || 0); if (C.hung) for (const k of [0, 1]) { int(C.hung[k] || 0); int(C.warn[k] || 0); } if (C.tx) for (const T of C.tx) for (const g in T) { str(g); int(T[g]); } if (C.ship) for (const x of C.ship) { int(x.p); int(x.q); str(x.g); int(x.n); num(x.at); } if (C.shipT) for (const k in C.shipT) { int(+k); num(C.shipT[k]); } if (C.hull) { int(C.hull.x); int(C.hull.y); } if (C.dig) for (const d of C.dig) { int(d.x); int(d.y); num(d.w); int(d.stop || 0); } if (C.res) for (const k in C.res) { str(k); int(C.res[k]); } if (C.resT) for (const k in C.resT) { int(+k); num(C.resT[k]); } str(C.result || ''); for (const k in C.got) { str(k); int(C.got[k]); } } // (a co-op scenario: its goals met, the front's supply: js/scenarios.js)
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   for (const it of S.planQ || []) if (it[0] === 'g') { int(-62); int(it[1]); int(it[2]); } // (Walls waiting for their goods to become Gates: ORDERS.gate)
+  for (const m of S.missiles) if (m.nshell) { int(-65); int(m.nshell); int(m.owner); int(m.tgt); num(m.t); num(m.dur); num(m.x1); num(m.y1); } // (naval shells in flight: "Warships")
   return h >>> 0;
 }
 

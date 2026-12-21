@@ -3201,7 +3201,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   second one bought was never free.) **Beach landings** (`orderLanding`, `doLanding`): a Ferry tied up at a Port takes up to six armed
   warbots (free ones first, then stationed ones) and lands them on any shore tile it can reach, where they hold a rally
   flag; `LANDING_GATHER` s after the order it sails with whoever is aboard. A Ferry sunk with bots aboard takes them
-  down. Turrets, Bunkers, Mortar Pits and Missiles hit ships; warbots don't chase them (`nearestEnemyBot` with `land`).
+  down. Turrets, Bunkers, Mortar Pits, Missiles, Destroyers and Coastal Batteries hit ships (see Warships); warbots don't chase them (`nearestEnemyBot` with `land`).
   The rival builds a Port once its Foundry runs, a Ferry with a fair army, and every few minutes lands six warbots
   beside whichever enemy building it can reach that's least guarded (`aiNaval`). An island colony that has
   run out of working Mines can use a single reachable Ore deposit. When its home island is short on Ore and its
@@ -3245,6 +3245,35 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`renderer/b/ship.js`, `renderer/b/port.js`), drawn two tiles wide with a wake under way (`drawShip`: two arms and a band of foam along the path its stern came by, `shipWake` / `drawShipWake`, a short trail of points kept per ship in `R.wakes` by the game's clock, tapering and fading over `WAKE.life` 5 s; churned foam and a bow wave at the hull); a ship tied
   up is drawn at its Port's dock. On naval maps a bridge tile costs more the further it is from shore (`bridgeMul`:
   `BRIDGE_NEAR` 2 tiles at the usual price, then `BRIDGE_STEP` 1.5 times more for each tile further).
+- **Warships** (the owner's naval war, Nov 28 2026; `DESTROYER` and `BDEFS.coastal.coast` in `js/defs.js`, sim.js
+  "Warships", `aiNavy` in `js/ai.js`). The **Destroyer** (`BOTS.destroyer`: 60 hit points, `WORKER_SPEED` × 2.6; six
+  yard rounds of 2 Alloy, 1 Chip, 1 Fuel, `round`, so `yardGoods` asks for Fuel too) is a sea unit commanded like warbots:
+  `selectable` takes it, `ORDERS.command` hands it to `navalCommand` (an enemy tapped: attack; one of your ships: escort;
+  one of your Ports: home; water: move and hold) and `ORDERS.navy` gives `orderNavy`'s move, hold, attack, escort,
+  patrol and home. Its task (`nmove`, `nhold`, `nattack`, `escort`, `patrol`, `nhome` with the order to `re`sume) is
+  run by `updateDestroyer` / `navalOrder`, routing by `seaRoute` to a water tile picked by `navalSpot` (within gun range of
+  a target, at its charge's side) no oftener than `DESTROYER.repath`. Its main gun (`destroyerGun`, `DESTROYER.gun`:
+  7 tiles, a shell every 2.4 s, 7 to a ship, 5 to a robot on the shore and 2 round it, 4 to a building through
+  `shellBuilding`) turns (`u.aim`) and picks targets with `navalPick` (warships, ships, armed robots, robots, then
+  buildings, Coastal Batteries first); a magazine of `mag` 30 shells, refilled at a Port (`perAmmo` 5 an Ammo; a Port keeps
+  `portAmmo` 4 Ammo once its owner has Destroyers). Its laser (`destroyerLaser`, `DESTROYER.laser`: 4½ tiles, every
+  0.35 s) takes an enemy Missile in flight out of `S.missiles` (it never lands) or burns an aircraft for 4
+  (`hitAircraft`). Below `hurt` (30%) of its hit points, `fuel` 15 or with an empty magazine it sails to the nearest Port
+  (`navalLow`) and takes up its order again once `ready`. The **Coastal Battery** (`BDEFS.coastal`, a defence:
+  `DEFENCE_TYPES`; on the shore beside open water like a Port, naval maps only: `canPlace`) shells enemy ships out to 10
+  tiles and robots on the shore within `coast.land` 6 (`updateCoastal`), 12 a shell to a ship every 2.6 s, Ammo 3 shells
+  each, and can be aimed (`canFocus`). Naval shells fly as `S.missiles` entries with `nshell` (1 Destroyer, 2 Battery),
+  follow their target (`navalTrack`) and land on it (`navalImpact`: a splash on the water, a sunk ship's message, the
+  `sunk` stat); a ship sunk goes down as ever (`killBot`). Measured (`tools/naval-war-test.js`): a Container Ship sinks
+  in about 10 s, a Battery beats one Destroyer and falls to two (losing one) or three. The rival (`aiNavy`, `AI_NAVY`) acts
+  only where its Ports share water with an enemy's Ports or ships (`aiNavyStake`): from 9 minutes, with a fair army, a
+  Destroyer to escort its shipping, one to hunt the enemy's and one more for each enemy Destroyer on its water (up to
+  `most` by level), escorts for its Ferries on landings and ships under way, hunts for enemy ships no Battery covers,
+  shelling of an unguarded enemy Port (Commander and up), a guard post off its furthest Port; and Coastal Batteries by its
+  Ports once an enemy warship or Ferry has come near them (`P.navSeen`). Land maps never reach it, so they play exactly as
+  before. Art: a hook for the owner's pick (`drawDestroyer`: `destroyer-hull-K`, `destroyer-turret-K`,
+  `destroyer-laser-K` for 16 or 8 headings, `DESTROYER_ART` for the mounts; `coastal` with `coastal-head-K`); until it's
+  installed both are placeholders drawn in code.
 - **Freight rail** (`RAIL_*` in `js/defs.js`; the rail section of `js/world.js`; `layRail`, `deliverTrain` in
   `js/sim.js`): track is a tile layer (`S.rail`), laid instantly from the Paths **Rail** tool (`RAIL_COST` a tile, mostly
   Cement with a quarter of an Alloy, paid through the same credit as road Cement; `RAIL_BRIDGE_COST` over water,
