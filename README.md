@@ -3098,7 +3098,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`ammoHeld`: a Command Base's Keep Ammo here, which no supply order draws on), the message and its panel say so
   (`ammoReserveNote`). Flak Guns shoot it down. The AI (not a Warden) builds an Airfield from 22 minutes with its Ammo
   Plant running, one bomber, and a sortie at most every `AI_BOMB_GAP` (240) s at the most valuable building or loaded
-  Tanker no SAM Launcher nor two Flak Guns cover (one Flak Gun alone it risks: `aiBomber`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
+  Tanker no SAM Launcher nor two Flak Guns cover (one Flak Gun alone it risks), nor any whose straight way in from its Airfield
+  passes a SAM Launcher's reach and `AI_BOMB_SAM` (1) tile more (`aiBomber`, `aiAirFlak`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
   (`P.airFuel`): a Refinery while its Oil Pumps outnumber its Refineries, else a Bio Farm where there's soil its farms
   don't work, else a Refinery (and a pump) on oil; it goes up even with Fuel in stock.
   A Viaduct's deck can be bombed: a tap on a deck tile (`crossingAtTap` / `viaductOver`, which also make a tap on a deck

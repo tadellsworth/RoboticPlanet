@@ -3019,10 +3019,10 @@ function aiSamWant(p) {
 const AI_SAM = { level: 'normal', gap: 60, again: 4 };
 
 /** Does a Flak Gun (or SAM Launcher, each by its own range) of `flak` reach the plane's way from (x0, y0) to (x1, y1) (its range and a margin from the line, or the spot's)? */
-function aiAirFlak(flak, x0, y0, x1, y1) {
+function aiAirFlak(flak, x0, y0, x1, y1, more = 0) {
   const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
   for (const f of flak) {
-    const m = (BDEFS[f.type].range || BDEFS.flak.range) + 3, k = clamp(((f.x + 0.5 - x0) * dx + (f.y + 0.5 - y0) * dy) / l2, 0, 1);
+    const m = (BDEFS[f.type].range || BDEFS.flak.range) + 3 + more, k = clamp(((f.x + 0.5 - x0) * dx + (f.y + 0.5 - y0) * dy) / l2, 0, 1);
     if (dist2(f.x + 0.5, f.y + 0.5, x0 + dx * k, y0 + dy * k) <= m * m || dist2(f.x + 0.5, f.y + 0.5, x1, y1) <= (m + 2) * (m + 2)) return true;
   }
   return false;
@@ -5821,7 +5821,7 @@ const AI_BOMB_VALUE = { nukesilo: 14, silo: 12, munitions: 10, reactor: 9, fuelt
  * The AI's Vulcan Bomber: one, built at its Airfield's hangar, and a sortie at most every AI_BOMB_GAP s, at the
  * enemy building (or loaded Tanker) worth most that no SAM Launcher nor two Flak Guns cover.
  */
-const AI_BOMB_GAP = 240;
+const AI_BOMB_GAP = 240, AI_BOMB_SAM = 1; // (AI_BOMB_SAM: tiles beyond a SAM's reach its way in keeps clear of)
 function aiBomber(p, me) {
   const P = S.players[p];
   const field = me.find((b) => b.type === 'airfield' && b.built);
@@ -5836,10 +5836,13 @@ function aiBomber(p, me) {
   if (!u) return;
   // Covered: by two Flak Guns or more (one alone seldom brings a bomber down: FLAK hit), or by any SAM Launcher.
   const flak = S.buildings.filter((b) => !b.dead && b.built && foes(b.owner, p) && (BDEFS[b.type].flak || BDEFS[b.type].sam));
+  // (and the way there: a SAM Launcher within reach of the straight line from the Airfield, AI_BOMB_SAM tiles to spare,
+  // brings it down on the way in as surely as over the target: aiAirFlak with the SAMs alone)
+  const sams = flak.filter((f) => BDEFS[f.type].sam), fx = field.x + 0.5, fy = field.y + 0.5;
   const covered = (x, y) => {
     let n = 0;
     for (const f of flak) if (dist2(f.x + 0.5, f.y + 0.5, x, y) <= sq(BDEFS[f.type].range) && (n += BDEFS[f.type].sam ? 2 : 1) >= 2) return true;
-    return false;
+    return sams.length > 0 && aiAirFlak(sams, fx, fy, x, y, AI_BOMB_SAM - 3);
   };
   // An enemy gun keeping our robots off our own buildings: bomb it first.
   if (gun && !gun.dead && foes(gun.owner, p) && !covered(gun.x + 0.5, gun.y + 0.5) && !strikeBlocked(p, u, gun) && !orderStrike(p, u, gun)) { P.lastStrike = S.time; return; }
