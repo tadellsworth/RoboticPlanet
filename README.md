@@ -3154,29 +3154,33 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   numbers are read from `BDEFS` as they fire).
 - **SAM Launcher** (`BDEFS.sam`, 5 Cement, 5 Alloy, 3 Chips; Build → Defend, key L; Versus; on the space maps too,
   against spacecraft): long-range guided missiles (`updateSam`, `updateSams`, `S.sams`, in `js/sim.js`). Its rack holds
-  `rack` (4) missiles, loaded one at a time every `reload` (9) s from its Ammo (1 a missile; `b.rack`, `b.rl`; a Keep's
+  `rack` (2) missiles, loaded one at a time every `reload` (7) s from its Ammo (1 a missile; `b.rack`, `b.rl`; a Keep's
   aura speeds that as it does other guns). It picks a target in the air within `range` (11) tiles (`samTarget`:
   `samFlying`, an aircraft as Flak finds it or a spacecraft in flight; by `samRank`, Vulcan Bombers and Airships first,
   then Gunships, then the rest, nearest first), passing over any the missiles already flying at it would finish
   (`samDue`: their damage counted as hits); ORDERS.focus aims it too. It slews its mount at `slew` rad/s and, lined up,
   launches a missile every `gap` (0.6) s. A missile (`{ id, owner, from, tgt, x, y, a, t0, hit, side, dmg }`) flies at
   `speed` (15) tiles a second, steering `turn` rad/s at where its target will be, and is a hit or a miss from launch
-  (`hash2` against `hit`, 0.85): a hit bursts on the plane for `damage` (10: `hitAircraft` with "SAM" for the message, or
+  (`hash2` against `hit`, 0.9): a hit bursts on the plane for `damage` (10: `hitAircraft` with "SAM" for the message, or
   `craftHit` for a spacecraft), a miss bursts `miss` tiles short, to one side, harmless. With its target gone it flies on
-  and self-destructs, as it does after `life` s. Two hits down a Vulcan Bomber (16), three a Cargo Plane (24), four an
-  Airship (40), two a Gunship (14). In the air-defence test one Launcher with its rack full brought the bomber down on all
-  16 ways in, always with two hits, 14 of them before its bomb fell. The cost-effectiveness aimed for: per goods spent
+  and self-destructs, as it does after `life` s. Two hits, a full rack, down a Vulcan Bomber (16), three a Cargo Plane (24),
+  four an Airship (40), two a Gunship (14). In the air-defence test one Launcher with its rack full brought the bomber
+  down on all 16 ways in, always with two hits and before its bomb fell (with nine in ten hitting, about one pass in
+  five would see a miss and the bomber through, hurt). The cost-effectiveness aimed for: per goods spent
   about even with Flak against a bomber (four Flak Guns are about 24 goods' worth, a Launcher about 25), better against one
-  heavy target (an Airship), worse against many planes at once (its rack runs dry and takes 36 s to fill). It never
+  heavy target (an Airship), worse against many planes at once (its rack runs dry and takes 14 s to fill). It never
   targets a Silo's Missile, a canister or anything on the ground. Saved with the game (`S.sams`, checked by `checkSave`)
   and hashed (`hashState`: the missiles and each Launcher's rack, reload and launch timer). The AI (`aiSamWant`,
-  `AI_SAM`, Normal and up, not out in space) builds one once enemy Vulcan Bombers or Airships have flown over its own land
+  `AI_SAM`, Normal and up, not out in space) builds one once enemy Vulcan Bombers have flown over its own land (not an unarmed Airship)
   (`P.airSeen`: raids at least `gap` 60 s apart) and its third Flak Gun with it, and a second Launcher after `again` (4)
   raids; its bombers (`aiBomber`, `aiNapalmSpot`) leave alone anything a SAM, or two Flak Guns, cover, and its Cargo
   Planes' and Dropships' ways in keep clear of SAMs as of Flak (`aiAirFlak`, each gun by its own range). Drawn in
-  `js/sam.js` (`samDrawBuilding`, `samDrawMissiles`), for now with placeholder shapes in code until its art is picked:
-  the art hook takes `sam` (the base), `sam-head-0…15` and `sam-head-empty-0…15` (the turning launcher, rack loaded or
-  empty), `sam-missile` (turned along its path, its flame and smoke trail in code) and `sam-flash-0…15` (see ART_GUIDE.md).
+  `js/sam.js` (`samDrawBuilding`, `samDrawMissiles`), with the owner's pick C, "Twin Rail" (ART_GUIDE.md): the pit
+  `sam@T` (`sam-down@T` below 30% armor), the launcher `sam-head-D-K` turned way D of 16 with K rounds on its rails,
+  the missile `sam-missile@T` and its flame turned along its path (trail and shadow in code), and the launch flash and
+  back-blast (`sam-muzzle`, `sam-backblast`, 6 frames) at the tube that fired, placed by `SAM_MUZZLES` (art/emitters.js);
+  plain shapes stand in with no art loaded. Its night art only is re-lit (`TOD_NIGHT_ONLY` in art/tod/tod-keys.js:
+  `todSrc` asks no morning or evening file for those keys).
 - **Aircraft shot down** (`hitAircraft`, `AIR_CRASH` in `js/defs.js`, keyed by type; a type with no entry falls as
   `plane`): the wreck falls (`S.drops` kind `wreck`, `dur` = `fall`: Cargo Plane 7.5 s, Vulcan Bomber 6.5, Airship 11)
   along `crashPath`: on the way it was flying, its heading turning through `turn` radians (`d.spin`'s way, from

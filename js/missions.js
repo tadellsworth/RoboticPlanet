@@ -3210,7 +3210,7 @@ const MISSIONS = [
         hint: '<b>Defend</b> → <b>Flak Gun</b> (<kbd>F</kbd>), by what their bombers would hit. It shoots only aircraft.',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='flak']" },
       { kind: 'built', type: 'sam', n: 1,
-        hint: '<b>Defend</b> → <b>SAM Launcher</b> (<kbd>L</kbd>), by your Command Base. It loads 4 missiles, 1 Ammo each, and reaches 11 tiles.',
+        hint: '<b>Defend</b> → <b>SAM Launcher</b> (<kbd>L</kbd>), by your Command Base. Its 2 missiles (1 Ammo each) down a bomber, out to 11 tiles.',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='sam']" },
       { kind: 'bots', type: 'bomber', n: 1, at: 'airfield',
         hint: '<b>Move</b> (<kbd>3</kbd>) → <b>Airfield</b> (<kbd>I</kbd>). Tap it → <b>Hangar</b>: Vulcan Bombers <b>+1</b>, then <b>Pipe Fuel to it</b>.',

@@ -326,6 +326,10 @@ const ART_MANIFEST = {
   ...(() => { const o = {}; for (let k = 0; k < 16; k++) o[`keep-head-${k}`] = B3D(`buildings/keep-head-${k}.webp`, 1.65); for (let f = 0; f < 6; f++) o[`keep-spark-${f}`] = B3D(`buildings/keep-spark-${f}.webp`, 1.65); return o; })(),
   ...(() => { const o = {}; for (let k = 0; k < 16; k++) o[`flak-head-${k}`] = B3D(`buildings/flak-head-${k}.webp`, 1.3); return o; })(),
   ...(() => { const o = {}; for (let k = 0; k < 16; k++) o[`minigun-head-${k}`] = B3D(`buildings/minigun-head-${k}.webp`, 1.3); return o; })(),
+  // The SAM Launcher (renderer/tools/install_sam.py, the owner's pick C "Twin Rail"): the pit per team, whole and battle-damaged,
+  // and its launcher (two rails either side of a tracking dish) in 16 ways with 0, 1 or 2 rounds on the rails (no team).
+  ...Object.fromEntries([0, 1].flatMap((t) => [[`sam@${t}`, B3D(`buildings/sam@${t}.webp`, 1.3)], [`sam-down@${t}`, B3D(`buildings/sam-down@${t}.webp`, 1.3)]])),
+  ...(() => { const o = {}; for (let d = 0; d < 16; d++) for (let k = 0; k < 3; k++) o[`sam-head-${d}-${k}`] = B3D(`buildings/sam-head-${d}-${k}.webp`, 1.3); return o; })(),
   // Air drops (renderer/b/airdrop.js): a crate under its parachute, a canopy, a landed crate, a spent parachute.
   ...Object.fromEntries(['chute-fall', 'chute', 'crate-drop', 'chute-flat'].flatMap((k) => [0, 1].map((t) => [`${k}@${t}`, `bots/${k}@${t}.webp`]))),
   'cargoplane@0': 'bots/cargoplane@0.webp',
@@ -551,6 +555,9 @@ const ART_MANIFEST = {
   // Missiles, bombs and shells in flight (pick A "Strike missile / iron bomb"), nose along +x, 128 px: team versions, the
   // missile's flame (added, flickering), the napalm canister.
   ...files('effects', ['missile@0', 'missile@1', 'missile-flame-glow', 'bomb@0', 'bomb@1', 'bomb-napalm', 'shell@0', 'shell@1']),
+  // The SAM Launcher's missile (nose +x, 128 px, drawn 0.75 tile), its exhaust (added), and its launch flash at a tube's
+  // mouth and back-blast at its breech (6 frames of 256 px in a row, pointing +x): js/sam.js.
+  ...files('effects', ['sam-missile@0', 'sam-missile@1', 'sam-missile-flame', 'sam-muzzle', 'sam-backblast']),
   // A loot crate (pick A "Salvage crate"), seen from 70 degrees, with its lid's mask (-team: tinted the good's colour).
   ...files('effects', ['loot-crate', 'loot-crate-team']),
   // Loose cargo on trucks and trains (pick A "Loose bulk"), one sprite per good laid in each of the bed's cells.

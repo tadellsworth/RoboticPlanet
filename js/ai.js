@@ -1168,7 +1168,7 @@ function aiThink(p) {
   const airGun = S.space ? 'pdturret' : 'flak';
   const enemyAir = S.space ? S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].gunship) || (S.time >= AI_SPACE.pd && S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].pad)) : S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].air) ||
     S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].airfield);
-  // (Air defence, Dec 21 2026: once enemy bombers or Airships have come over its land, a SAM Launcher and a third Flak
+  // (Air defence, Dec 21 2026: once enemy bombers have come over its land, a SAM Launcher and a third Flak
   // Gun; a second SAM once they keep coming: aiSamWant.)
   const samWant = S.space || S.mode === 'colony' ? 0 : aiSamWant(p), airGuns = S.space ? 2 : 2 + (samWant ? 1 : 0);
   if (enemyAir && S.mode !== 'colony' && (counts[airGun] || 0) < airGuns && !plan.some(([t]) => t === airGun)) plan = [[airGun, airGuns]].concat(plan); // (a copy: AI_PLAN is shared)
@@ -2994,15 +2994,16 @@ function aiAirSpot(p, pl, T) {
 }
 
 /**
- * How many SAM Launchers rival p wants (AI_SAM): none until it has seen enemy bombers or Airships over its own land, one
- * once it has, two once they have come `again` times (raids at least `gap` s apart). What it saw is kept on P.airSeen
- * ({ n raids, t the last time }): it reacts to what came, not to what the enemy holds (that is the Flak Gun's cue).
+ * How many SAM Launchers rival p wants (AI_SAM): none until it has seen enemy Vulcan Bombers over its own land (an
+ * unarmed Airship passing over is no raid), one once it has, two once they have come `again` times (raids at least `gap`
+ * s apart). What it saw is kept on P.airSeen ({ n raids, t the last time }): it reacts to what came, not to what the
+ * enemy holds (that is the Flak Gun's cue).
  */
 function aiSamWant(p) {
   const P = S.players[p], A = AI_SAM;
   if (!diffAtLeast(A.level)) return 0;
   for (const u of S.bots) { // (each time it thinks: a pass over its land lasts a few seconds)
-    if (u.dead || u.owner < 0 || !foes(u.owner, p) || !(BOTS[u.type].bomber || BOTS[u.type].airship) || !u.flight || planeAlt(u) < 0.15) continue;
+    if (u.dead || u.owner < 0 || !foes(u.owner, p) || !BOTS[u.type].bomber || !u.flight || planeAlt(u) < 0.15) continue;
     const t = tIdx(clamp(Math.floor(u.x), 0, S.W - 1), clamp(Math.floor(u.y), 0, S.H - 1));
     if (S.owner[t] !== p) continue;
     const W = P.airSeen || (P.airSeen = { n: 0, t: -1e9 });
@@ -3010,7 +3011,10 @@ function aiSamWant(p) {
     W.t = S.time;
   }
   const n = P.airSeen ? P.airSeen.n : 0;
-  return n >= A.again ? 2 : n >= 1 ? 1 : 0;
+  // (Not while it starves, or has no Bot Foundry to rebuild with: a SAM site would hold back the Alloy and Chips it needs
+  // to recover, AI_RELENT. The Flak Guns still go up.)
+  if (!n || P.starved > 0 || P.starved === -1 || !S.buildings.some((b) => !b.dead && b.built && b.owner === p && b.type === 'foundry')) return 0;
+  return n >= A.again ? 2 : 1;
 }
 const AI_SAM = { level: 'normal', gap: 60, again: 4 };
 

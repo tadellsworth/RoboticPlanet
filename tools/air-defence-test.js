@@ -4,11 +4,11 @@
 // different way past them):
 //  1. One Flak Gun: the bomber usually gets through (most passes it lives).
 //  2. Four Flak Guns: it is usually brought down.
-//  3. One SAM Launcher, its rack full: it is downed by two hits, and usually before its bomb falls.
-//  4. Reload: an empty Launcher with 4 Ammo has one missile after 9 s (none before), all 4 after 36 s, the Ammo spent.
+//  3. One SAM Launcher, its rack (2) full: it is downed by two hits, and usually before its bomb falls.
+//  4. Reload: an empty Launcher with 4 Ammo has one missile after 7 s (none before), both (its rack: 2) after 14 s, 2 Ammo spent.
 //  5. Priority: a bomber and a Cargo Plane both in reach, it fires at the bomber first.
 //  6. No waste: at a bomber its missiles already flying will finish, no more go.
-//  7. An Airship flying through: each hit takes 10 (four bring it down); a Silo's Missile flying over is left alone.
+//  7. An Airship flying through: each hit takes 10 (four, two racks, bring it down); a Silo's Missile flying over is left alone.
 //  8. Out in space (The Ring): it can be built there, and brings a Gunship in flight down with two hits (craftHit).
 //  9. Lockstep and saves: two runs of a pass hash the same every second; a save made with missiles in the air passes
 //     checkSave, loads and hashes the same, and plays on in step; an older save with no SAM fields loads.
@@ -83,7 +83,7 @@ function BDEFS_FLAK() { return run(mk(), 'return BDEFS.flak.cost;'); }
 // ---- 3. One SAM Launcher.
 {
   const r = passes('sam', 1), downed = r.filter((x) => x.dead), early = downed.filter((x) => !x.dropped);
-  check(`one SAM Launcher brings the bomber down on ${downed.length} of ${TRIALS} passes`, r.every((x) => x.guns === 1) && downed.length >= TRIALS * 0.8, r);
+  check(`one SAM Launcher brings the bomber down on ${downed.length} of ${TRIALS} passes`, r.every((x) => x.guns === 1) && downed.length >= TRIALS * 0.7, r);
   check('  each by two hits', downed.every((x) => x.hits === 2), downed);
   check(`  usually before its bomb falls (${early.length} of ${downed.length})`, early.length >= downed.length * 0.6, r);
 }
@@ -95,11 +95,11 @@ function BDEFS_FLAK() { return run(mk(), 'return BDEFS.flak.cost;'); }
     const [b] = place('sam', 1, 0);
     b.rack = 0; b.stock.ammo = 4;
     const at = {};
-    for (let s = 1; s <= 30 * 40; s++) { simStep(SIM_STEP); for (const t of [8.8, 9.2, 35.8, 36.3]) if (at[t] === undefined && S.time >= t) at[t] = b.rack; }
-    return { at, ammo: b.stock.ammo || 0, reload: BDEFS.sam.sam.reload };
+    for (let s = 1; s <= 30 * 30; s++) { simStep(SIM_STEP); for (const t of [6.8, 7.2, 13.8, 14.3, 25]) if (at[t] === undefined && S.time >= t) at[t] = b.rack; }
+    return { at, ammo: b.stock.ammo || 0, reload: BDEFS.sam.sam.reload, rack: BDEFS.sam.sam.rack };
   `);
-  check(`an empty SAM rack loads one missile every ${r.reload} s: ${r.at['8.8']} at 8.8 s, ${r.at['9.2']} at 9.2 s, ${r.at['35.8']} at 35.8 s, ${r.at['36.3']} at 36.3 s`, r.at['8.8'] === 0 && r.at['9.2'] === 1 && r.at['35.8'] === 3 && r.at['36.3'] === 4, r);
-  check('  1 Ammo a missile', r.ammo === 0, r);
+  check(`an empty SAM rack (${r.rack}) loads one missile every ${r.reload} s: ${r.at['6.8']} at 6.8 s, ${r.at['7.2']} at 7.2 s, ${r.at['13.8']} at 13.8 s, ${r.at['14.3']} at 14.3 s, ${r.at['25']} at 25 s`, r.rack === 2 && r.at['6.8'] === 0 && r.at['7.2'] === 1 && r.at['13.8'] === 1 && r.at['14.3'] === 2 && r.at['25'] === 2, r);
+  check('  1 Ammo a missile, none past a full rack', r.ammo === 2, r);
 }
 
 // ---- 5, 6. Priority and no waste.
@@ -117,14 +117,14 @@ function BDEFS_FLAK() { return run(mk(), 'return BDEFS.flak.cost;'); }
       for (const m of S.sams || []) if (!first.includes(m.tgt)) first.push(m.tgt);
     }
     // No waste: a bomber with 6 hit points and one missile (10) already on its way: no second one goes.
-    S.sams = []; bm.hp = 6; b.rack = 4; b.cd = 0; b.tgt = 0;
+    S.sams = []; bm.hp = 6; b.rack = BDEFS.sam.sam.rack; b.cd = 0; b.tgt = 0;
     cp.dead = true;
     S.sams.push({ id: S.nextId++, owner: 0, from: b.id, tgt: bm.id, x: -50, y: -50, a: 0, t0: S.time, hit: 1, side: 1, dmg: 10 });
     for (let s = 0; s < 30 * 2; s++) { updateSam(b, BDEFS.sam, SIM_STEP); S.tick++; S.time += SIM_STEP; }
-    return { first: first[0] === bm.id ? 'bomber' : first[0] === cp.id ? 'cargo' : first[0], rack: b.rack, flying: S.sams.length };
+    return { first: first[0] === bm.id ? 'bomber' : first[0] === cp.id ? 'cargo' : first[0], rack: b.rack, full: BDEFS.sam.sam.rack, flying: S.sams.length };
   `);
   check(`with a Cargo Plane nearer, the SAM's first missile goes at the bomber (${r.first})`, r.first === 'bomber', r);
-  check(`  and no second missile goes at a bomber the one on its way will finish (rack ${r.rack}, ${r.flying} in the air)`, r.rack === 4 && r.flying === 1, r);
+  check(`  and no second missile goes at a bomber the one on its way will finish (rack ${r.rack}, ${r.flying} in the air)`, r.rack === r.full && r.flying === 1, r);
 }
 
 // ---- 7. An Airship; a Silo's Missile flying over.
@@ -138,7 +138,7 @@ function BDEFS_FLAK() { return run(mk(), 'return BDEFS.flak.cost;'); }
     for (let s = 0; s < 30 * 40 && !u.dead; s++) { u.alt = 1; u.flight = u.flight || { ph: 'air' }; updateSam(b, BDEFS.sam, SIM_STEP); if ((S.sams || []).length) updateSams(SIM_STEP); S.tick++; S.time += SIM_STEP; if (u.hp !== hps[hps.length - 1]) hps.push(u.hp); }
     const fired = b.fired || 0;
     // A Silo's Missile (S.missiles) flying over: the Launcher takes no notice of it.
-    S.sams = []; b.rack = 4; b.tgt = 0; b.fired = 0;
+    S.sams = []; b.rack = BDEFS.sam.sam.rack; b.tgt = 0; b.fired = 0;
     S.missiles.push({ owner: 1, from: 0, target: L0.id, t: 0, dur: 4, x0: b.x - 15, y0: b.y, x1: b.x + 15, y1: b.y, dmg: 1 });
     for (let s = 0; s < 30 * 3; s++) { updateSam(b, BDEFS.sam, SIM_STEP); S.tick++; S.time += SIM_STEP; }
     return { hps, dead: !!u.dead, fired, onMissile: b.fired || 0, flying: S.sams.length };
@@ -158,7 +158,7 @@ function BDEFS_FLAK() { return run(mk(), 'return BDEFS.flak.cost;'); }
     let b = null;
     for (let r = 2; r < 10 && !b; r++) for (let a = 0; a < 16 && !b; a++) { const i = Math.round(L0.x + Math.cos(a * 0.39) * r), j = Math.round(L0.y + Math.sin(a * 0.39) * r); if (inMap(i, j) && canPlace(0, 'sam', i, j).ok) b = addBuilding(0, 'sam', i, j, true); }
     if (!b) return { why: 'no spot', ban: worldBan('sam') };
-    b.rack = 4; b.stock.ammo = 4;
+    b.rack = BDEFS.sam.sam.rack; b.stock.ammo = 4;
     const g = addBot(1, 'gunship', b.x + 6, b.y + 0.5); g.alt = 1; g.inside = 0;
     const hps = [g.hp];
     for (let s = 0; s < 30 * 8 && !g.dead; s++) { g.alt = 1; updateSam(b, BDEFS.sam, SIM_STEP); if ((S.sams || []).length) updateSams(SIM_STEP); S.tick++; S.time += SIM_STEP; if (g.hp !== hps[hps.length - 1]) hps.push(g.hp); }

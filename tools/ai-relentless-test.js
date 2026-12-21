@@ -44,20 +44,23 @@ const A = run(setup + `
   const deep = S.buildings.find((b) => !b.dead && b.owner === R && BDEFS[b.type].deepcore && !b.built);
   const held = { alloy: deep.stock.alloy || 0, chip: deep.stock.chip || 0 };
   const foundry0 = S.buildings.some((b) => !b.dead && b.owner === R && b.type === 'foundry');
-  let best = { alloy: 0, chip: 0 }, megaSite = 0;
+  let best = { alloy: 0, chip: 0 }, megaSite = 0, starvedOre = false;
   for (let k = 0; k < 120; k++) {
     steps(1);
+    if (P.starved === R_ORE) starvedOre = true;
     const g = playerGoods(R);
     best = { alloy: Math.max(best.alloy, g.alloy || 0), chip: Math.max(best.chip, g.chip || 0) };
     megaSite = Math.max(megaSite, S.buildings.filter((b) => !b.dead && b.owner === R && BDEFS[b.type].mega && !b.built).length);
   }
-  return { held, foundry0, gone: deep.dead, best, megaSite, starved: P.starved };
+  return { held, foundry0, gone: deep.dead, best, megaSite, starved: starvedOre ? R_ORE : P.starved };
 `);
 assert.ok(A.held.alloy >= 30 && A.held.chip >= 2, 'the save has the Deep Core site holding Alloy and Chips: ' + JSON.stringify(A.held));
 assert.equal(A.foundry0, false, 'the save has no Bot Foundry');
 assert.ok(A.gone, 'the Deep Core site is taken down');
 assert.ok(A.best.alloy >= 3 && A.best.chip >= 1, 'its Alloy and Chips come back to store: ' + JSON.stringify(A.best));
 assert.equal(A.megaSite, 0, 'no megastructure site while it starves');
+// (seen starved of Ore in those two minutes, not necessarily at their last second: whether it still counts as starved
+// then turns on an Alloy or two in store, AI_RELENT.alloy, which the Flak Gun's price, Dec 21 2026, moved by one)
 assert.equal(A.starved, 3, 'starved of Ore (R_ORE)');
 
 // 2) Breakout, with the warbots for it, the player's field army gone (in the save it stands at the one gateway out of the

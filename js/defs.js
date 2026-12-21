@@ -2367,13 +2367,13 @@ const BDEFS = {
   },
   // The SAM Launcher: long-range guided missiles from a rack (updateSam, S.sams in js/sim.js). `sam`:
   //   rack    missiles it holds; reload  s to load one more (1 Ammo each, one rail at a time); gap  s between launches
-  //   damage  a hit (two down a Vulcan Bomber, 16; four an Airship, 40); hit  chance a missile hits (hash2), else it
+  //   damage  a hit (two, a full rack, down a Vulcan Bomber, 16; four an Airship, 40); hit  chance a missile hits (hash2), else it
   //           bursts `miss` tiles off; speed  tiles a second; turn  radians a second it steers; life  s before it
   //           self-destructs; slew  radians a second the launcher turns
   sam: {
-    name: 'SAM Launcher', short: 'SAM', desc: 'A surface-to-air missile launcher: a rack of 4 guided missiles on a turning mount. It locks onto enemy aircraft out to 11 tiles (bombers and Airships first, then Gunships, then anything else that flies) and sends a missile after it that steers all the way in: most hit, and each hit does 10, so two bring down a Vulcan Bomber and a full rack an Airship. It won\'t send a missile at a plane that those already on their way will finish. It reloads one missile every 9 seconds, 1 Ammo each, so a rack fired off takes a while to fill again: costly, but one Launcher stops a lone bomber on its way in. Flak is cheaper against many planes at once. It can\'t hit anything on the ground.',
+    name: 'SAM Launcher', short: 'SAM', desc: 'A surface-to-air missile launcher: two guided missiles on launch rails either side of a tracking dish, in a sandbagged pit. It locks onto enemy aircraft out to 11 tiles (bombers and Airships first, then Gunships, then anything else that flies) and sends a missile after it that steers all the way in: nine in ten hit, and each hit does 10, so its two missiles bring down a Vulcan Bomber and two loads an Airship. It won\'t send a missile at a plane that those already on their way will finish. It reloads one missile every 7 seconds, 1 Ammo each: costly, but one Launcher stops a lone bomber on its way in, while Flak is cheaper against many planes at once. It can\'t hit anything on the ground.',
     cost: { cement: 5, alloy: 5, chip: 3 }, ammo: 'ammo', ammoCap: 4, range: 11, armor: 16, buildTime: 16, war: true,
-    sam: { rack: 4, gap: 0.6, reload: 9, damage: 10, hit: 0.85, speed: 15, turn: 8, life: 2.6, slew: 3, miss: 1.1 },
+    sam: { rack: 2, gap: 0.6, reload: 7, damage: 10, hit: 0.9, speed: 15, turn: 8, life: 2.6, slew: 3, miss: 1.1 },
   },
   // The Coastal Battery (the owner's naval war, Nov 28 2026; sim.js "Warships"): a heavy gun on the shore that outranges
   // the Destroyer. Naval maps only; on land beside open water, like a Port.
@@ -3747,7 +3747,7 @@ const FLAVOR = {
   disruptor: 'Scrambles every robot in reach. The Murmur are not robots.',
   mortar: 'Fires over walls. The Accord’s building code assumed there would be none.',
   flak: 'Watches the sky for the arks. Shoots at everything else.',
-  sam: 'Corridor guard for the arrival flights. Four missiles, one corridor, nothing arriving.',
+  sam: 'Corridor guard for the arrival flights. Two missiles, one corridor, nothing arriving.',
   minigun: 'Fast, loud and fed on Ammo. Subtlety was never in the spec.',
   keep: 'Built to hold until relieved. Nobody has been relieved.',
   barracks: 'Prefab crew quarters from the Arrival manifest. Bunks for twenty-five. Nobody sleeps in them.',

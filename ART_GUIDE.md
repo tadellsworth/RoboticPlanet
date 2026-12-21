@@ -3705,21 +3705,30 @@ Truck's cab on a covered troop bay (chosen, and reworked as above); **C, Rhino**
 riders' heads up through eight roof ports. Each has `load=0|1`, the four driving frames, the brake pass and a 3/4
 `view=hero`. The sheet recommended A; the owner chose B (it's a troop carrier, not an armoured vehicle).
 
-### The SAM Launcher (placeholder shapes in code; art being picked)
+### The SAM Launcher (installed Dec 21 2026: the owner's pick C, "Twin Rail")
 
-Until its art is picked, `js/sam.js` draws the SAM Launcher with plain placeholder shapes (`samPlainBase`, `samPlainHead`,
-`samPlainMissile`, `samPlainFlash`: a grey octagonal pad with a team ring, a box launcher of four rails, white missiles).
-Each piece switches to art on its own as soon as its keys are in `art/art-manifest.js` (team-coloured `<key>@<team>` like
-any building, or shared):
+Rendered with the game renderer (`renderer/b/sam.js`, `?v=c`; the three options A Box Battery, B Cell Deck and C Twin
+Rail are all still in it) on the Flak Gun's and Mortar Pit's one-tile framing, and installed by
+`renderer/tools/install_sam.py <out>/C/art` (the scripts that rendered and finished them, `render.sh` over `jobs.txt`,
+`organize.py`, `fin.py`, `flash.py`, and the mock and sheet makers, are in `renderer/tools/sam/`). Two rounds ride launch
+rails either side of a tracking dish on a pedestal in a round, sandbagged pit, with a reload trolley and a fire-control
+cabin; the rounds show on the rails and go as they fire (empty launch shoes left), so the game's rack is 2.
 
-- `sam`: the base, 3/4 view, anchored at the bottom of its tile like the Flak Gun's (`flak`), one tile.
-- `sam-head-0` … `sam-head-15` (or `-0` … `-7`): the turning launcher with missiles on its rails, one image per heading
-  in `turretHead`'s order (0 east, then clockwise: 4 south, 8 west, 12 north), drawn over the base at the same anchor.
-- `sam-head-empty-0` … `-15`: the same head with the rails empty, shown while the rack is empty (reloading). Without it
-  the loaded head is shown throughout.
-- `sam-missile`: one missile seen from above, nose to the right (east), on transparency, about 0.42 tiles long as drawn;
-  turned along its path each frame (its exhaust flame, smoke trail and ground shadow stay in code).
-- `sam-flash-0` … `-15` (optional): the launch flash at the rails for each heading, faded out over 0.25 s after a launch.
+- `buildings/sam@T.webp`: the pit, turntable empty; B3D anchor [0.5, 0.615], scale 1.3. `sam-down@T` the same
+  battle-damaged, drawn below 30% armor.
+- `buildings/sam-head-D-K.webp`: the launcher turned way D of 16 (0 east, then clockwise, as `turretHead` rounds), K of
+  its 2 rounds on the rails (0, 1, 2); no team colour (one set for every team, like `flak-head-*`). 48 images.
+- `effects/sam-missile@T.webp` (128 px, nose +x, drawn 0.75 tile turned along its path) and `sam-missile-flame.webp`
+  (added over it, flickering); the smoke trail and shadow are drawn in code.
+- `effects/sam-muzzle.webp`, `sam-backblast.webp`: 6 frames of 256 px in a row pointing +x, over 0.6 s, drawn 0.91 tile:
+  the flash at the mouth of the tube that fired, turned along it, and the back-blast at its breech, turned backwards.
+  Where: `SAM_MUZZLES` in `art/emitters.js` (per heading, per tube: mouth, a point one unit further along, breech, in
+  fractions of the 512 frame). Tubes fire in order: with K loaded, the one that fired last is tube 1-K.
+- Night: `tod/night/buildings/` for the pit and every head (the pit lifted a little, `LIFT` in the install script: it
+  read darker than the Flak Gun's at night). No morning or evening sets: those keys are in `TOD_NIGHT_ONLY`
+  (`art/tod/tod-keys.js`), graded in code then. The damaged pit is day art only, graded in code.
+- With none of it loaded, `js/sam.js` draws plain shapes (`samPlainBase`, `samPlainHead`, `samPlainMissile`,
+  `samPlainFlash`).
 
 ### The Dam (drawn in code; no images)
 

@@ -125,6 +125,7 @@ function todFrame() {
 
 /** Where a sprite's time-of-day version is: art/tod/<time>/<the day file's path, as .webp>. */
 function todSrc(name, key) {
+  if (name !== 'night' && typeof TOD_NIGHT_ONLY !== 'undefined' && TOD_NIGHT_ONLY.includes(key)) return null; // (re-lit for night alone: graded in code the rest of the day)
   const e = typeof ART_MANIFEST === 'object' && ART_MANIFEST[key];
   const src = e && (typeof e === 'string' ? e : e.src);
   return src && !/^data:/.test(src) ? `art/tod/${name}/${src.replace(/\.(png|webp)$/, '.webp')}` : null;
