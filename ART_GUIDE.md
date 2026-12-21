@@ -3933,6 +3933,22 @@ which tiles are road and rail, the beacons (x, y, colour) and the core's centre 
 round). A new picture can replace it as long as it keeps that size and its roads and lines on that grid, or the
 .js is remade with it; keep the edges dark enough for the title and the console to read (the menu shades them too).
 
+### The Destroyer and the Coastal Battery (placeholders drawn in code, waiting for the owner's pick)
+
+The naval war's first two units (Dec 21 2026, branch `naval-war`) are drawn in code until their art is picked: a grey
+hull with a turret, a laser box and a band in the colony's colour, and a concrete emplacement with a turning gun. The
+hook takes the art as a drop-in (`drawDestroyer` and `drawCoastalHead` in `js/render.js`); team versions (`@0`…) first,
+as everywhere:
+
+| Key | What |
+|---|---|
+| `destroyer-hull-0` … `destroyer-hull-15` | The hull, top-down like the other ships, one image per heading: 0 the bow to the east, then clockwise in 22.5° steps (8 headings, `-0`…`-7`, work too). Drawn unturned at two tiles across (the ships' size), its middle on the ship. A single `destroyer` image (bow east) is turned instead when there are no headings. |
+| `destroyer-turret-0` … `-15` | The main gun turret, one per direction it aims (same steps), the same canvas size as the hull and centred on the gun's mount: `DESTROYER_ART.turret` (0.24 of the drawn length toward the bow from the middle). |
+| `destroyer-laser-0` … `-15` | The laser anti-aircraft mount, by the way it last fired (or along the bow), at `DESTROYER_ART.laser` (0.1 aft of the middle). |
+| `destroyer-laser-glow` | Optional: the lens lit, drawn over the mount while it fires. |
+| `coastal` | The battery's base, 3D like the other defences (`B3D`: scale 1.4, anchor [0.5, 0.615]). |
+| `coastal-head-0` … `-15` (or `-7`) | Its gun, per direction, over the base (as `mortar-head-K`). |
+
 ### Not swappable yet (ask Claude Code if you want these)
 
 - Logo

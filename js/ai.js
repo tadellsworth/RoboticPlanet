@@ -2396,7 +2396,7 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
   const yard = ports.slice().sort((a, b) => dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y))[0];
   const most = AI_NAVY.most[S.difficulty] ?? 2, want = Math.min(most, (stake.mine ? 1 : 0) + (stake.ships || stake.ports ? 1 : 0) + stake.wars);
   const onOrder = S.buildings.reduce((n, b) => n + (!b.dead && b.owner === p && b.yard ? b.yard.destroyer || 0 : 0), 0);
-  if (yard && !botBanned(p, 'destroyer') && ds.length + onOrder < want && !onOrder && army >= lvl.threshold + 2 && !P.seaKit) orderAtYard(yard, 'destroyer', 1);
+  if (yard && !botBanned(p, 'destroyer') && ds.length + onOrder < want && !onOrder && army >= lvl.threshold + 2 && S.time - (P.seaKit ?? -999) >= 5) orderAtYard(yard, 'destroyer', 1);
   // 2) Coastal Batteries by our Ports, once an enemy warship or Ferry has come near them.
   if (canBuild && P.navSeen !== undefined && S.time - P.navSeen < AI_NAVY.seenFor && !me.some((b) => b.type === 'coastal' && !b.built)) {
     const have = me.filter((b) => b.type === 'coastal'), cap = AI_NAVY.batteries[S.difficulty] ?? 2;
