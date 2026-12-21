@@ -26465,7 +26465,7 @@ function destroyerLaser(u, dt) {
     const m = S.missiles[mi], q = Math.min(1, m.t / m.dur), mx = lerp(m.x0, m.x1, q), my = lerp(m.y0, m.y1, q), h = dsin(q * Math.PI) * 2.5;
     S.missiles.splice(mi, 1);
     u.lcd = L.reload; u.lasT = S.time; u.laserAim = datan2(my - u.y, mx - u.x);
-    addFx('aalaser', u.x, u.y - 0.25, { x2: mx, y2: my - h, life: 0.3, color: PLAYER_COLORS[u.owner] });
+    addFx('aalaser', u.x - dcos(u.face || 0) * 0.59, u.y - dsin(u.face || 0) * 0.59 - 0.1, { x2: mx, y2: my - h, life: 0.3, color: PLAYER_COLORS[u.owner] });
     addFx('flak', mx, my, { life: 2.2, seed: (mx * 7.3 + my * 3.1) % 1 });
     postMsg(u.owner, 'A Destroyer\'s laser shot down an enemy Missile.', Math.floor(mx), Math.floor(my), 'good');
     postMsg(m.owner, 'An enemy Destroyer shot down your Missile.', Math.floor(mx), Math.floor(my), 'bad');
@@ -26481,7 +26481,7 @@ function destroyerLaser(u, dt) {
   }
   if (!a) { u.lcd = 0.15; return; }
   u.lcd = L.reload; u.lasT = S.time; u.laserAim = datan2(a.y - u.y, a.x - u.x);
-  addFx('aalaser', u.x, u.y - 0.25, { x2: a.x, y2: a.y - planeAlt(a) * 0.9, life: 0.22, color: PLAYER_COLORS[u.owner] });
+  addFx('aalaser', u.x - dcos(u.face || 0) * 0.59, u.y - dsin(u.face || 0) * 0.59 - 0.1, { x2: a.x, y2: a.y - planeAlt(a) * 0.9, life: 0.22, color: PLAYER_COLORS[u.owner] });
   if (isMe(u.owner) || isMe(a.owner)) sfx('laser', u.x, u.y);
   const st = S.players[u.owner].stats; if (st) st.lased = (st.lased || 0) + 1;
   hitAircraft(a, L.air, u.owner, 'A Destroyer\'s laser');

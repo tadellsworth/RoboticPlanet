@@ -45,7 +45,7 @@ One line each; the section named holds the detail.
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
-- The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, their art still placeholders for the owner's pick); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
+- The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
 - The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, SAM, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*).
 - Veterans follow-ups (ranks are in: Dec 17 2026, `VET`): a rank kept by a recycled robot's parts, Aces named in the log, a rival that sends its Aces first (*Suggestions from the November review*).
 - Refits at the next dock (*Upgrades*).
@@ -913,8 +913,7 @@ so build them together.
   three Destroyers; one to four Batteries). Open: Destroyers escorting its Container Ships on Islands and Lakes (it
   escorts what sails; most of its shipping is Ferries), and a rival Destroyer screen for a beach landing's approach.
 - Open for later: the Destroyer in the Ship refits (Mk II/III), a recall-to-yard button on the Port panel's Ships list,
-  sound of its own (it uses the shot and laser sounds), and its and the Battery's art (the hook: `drawDestroyer`,
-  `drawCoastalHead`).
+  sound of its own (it uses the shot and laser sounds), and morning and evening renders for the art (graded from day).
 
 ## Containers (phase 1 built Dec 3 2026)
 
