@@ -522,6 +522,8 @@ const ORDERS = {
     // (A front's army, picked by F or its card (js/fronts.js), sent: the Standing Orders mission counts it.)
     if (s.front && units.some((u) => isArmy(u)) && S.players[p] && S.players[p].stats) S.players[p].stats.frontSent = (S.players[p].stats.frontSent || 0) + 1;
     // (Space: Gunships in the selection take the order as craft do, and a Dropship picked with robots lands them: spaceCommand.)
+    // (Naval maps: Destroyers in the selection take the order as warships do: navalCommand.)
+    if (navalOk()) { const nv = navalCommand(p, ids, s); if (nv) { const rest = ids.filter((id) => !isWarship(getE(id))); if (!rest.length) return assigned(nv); ids = rest; } }
     if (S.space || spaceMap()) { const sp = spaceCommand(p, ids, s); if (sp) { const rest = ids.filter((id) => !BOTS[getE(id).type].craft); if (!rest.length || sp.squad || sp.why) return assigned(sp); ids = rest; } }
     // Shift+right-click (s.queue): the army robots add it to their queues (orderQueue), any others take it as a plain
     // right-click. Anything a queue can't hold (an earthwork, a Ferry, a Troop Carrier...) is a plain right-click.
@@ -632,6 +634,8 @@ const ORDERS = {
   outpost(p, uid, i, j) { const u = ownU(p, uid, 'craft'); return u ? orderShuttleOutpost(p, u, i | 0, j | 0) : 'That Shuttle is gone.'; },
   /** Craft uid back to its pad (a job not yet under way called off). */
   craftHome(p, uid) { const u = ownU(p, uid, 'craft'); return !!u && recallCraft(u); },
+  /** Destroyers `ids`: 'move' to (i, j), 'hold', 'attack' enemy tid, 'escort' p's ship tid, 'patrol' to (i, j) and back, 'home' to a Port. How many took it. */
+  navy(p, ids, kind, tid, i, j) { if (!['move', 'hold', 'attack', 'escort', 'patrol', 'home'].includes(kind)) return 0; return orderNavy(p, ownIds(p, Array.isArray(ids) ? ids : []), kind, tid | 0, i | 0, j | 0); },
   sail(p, fid, i, j) { const f = ownU(p, fid, 'ferry'); return f ? orderSail(p, f, i, j) : 'That Ferry is gone.'; },
   ferryBack(p, fid) { const f = ownU(p, fid, 'ferry'); if (f) ferryBack(f); },
   sailOut(p, fid) { const f = ownU(p, fid, 'ferry'); return f ? sailOut(p, f) : 'That Ferry is gone.'; },

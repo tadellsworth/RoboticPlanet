@@ -2792,6 +2792,49 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-hold' },
     ],
   },
+  // Sea Lanes (the naval war, Dec 2026: the Destroyer and the Coastal Battery; sim.js "Warships"). Islands against a
+  // Salvager (a raider) who lands warbots on your beaches and, from 9 minutes, sends Destroyers of its own (aiNavy).
+  {
+    id: 'sealanes', name: 'Sea Lanes', chapter: 'War',
+    brief: 'Islands, and a Salvager across the water who lands warbots on your beaches. Build warships, cover your shipping and guard your shore.',
+    intro: [
+      'A <b>Destroyer</b> is a warship from your Port\'s shipyard. Its main gun shells ships, robots and buildings within 7 tiles.',
+      'Its <b>laser</b> shoots down enemy Missiles and burns aircraft that come near it: keep one by a convoy or a landing.',
+      'Select it like warbots and <b>right-click</b>: water to sail there, an enemy to attack it, one of your ships to <b>escort</b> it.',
+      'A <b>Coastal Battery</b> on your shore outranges a Destroyer and beats one alone. It takes two or three to break one.',
+      'Destroyers rearm with Ammo at a Port, and head there by themselves when hurt, low on Fuel or out of shells.',
+    ],
+    mode: 'versus', seed: 4471, size: 1, rough: 1, rich: 3, biome: 'jungle', shape: 3, style: 'raider',
+    rival: ['easy', 'easy', 'medium', 'medium', 'medium'], limit: [0, 0, 0, 30, 30],
+    setup(S) {
+      kit(S, [...KIT8, 'armory'], 4);
+      const L = getE(S.players[0].lander), E = getE(S.players[1].lander);
+      L.stock.alloy += 20; L.stock.chip += 10; L.stock.fuel += 20; L.stock.cement += 30; L.stock.ammo = (L.stock.ammo || 0) + 20;
+      // A Port on each home shore (the rival's lands its warbots from it), and a Container Ship of yours to escort.
+      const port = preBuild(0, 'port', L.x, L.y, { reach: 30, road: true, stock: { fuel: 4, ammo: 4 } });
+      if (port) enterBuilding(addBot(0, 'cargoship', port.x, port.y), port);
+      preBuild(1, 'port', E.x, E.y, { reach: 30, road: true, stock: { fuel: 4 } });
+      computeTerritory();
+    },
+    goals: [
+      { kind: 'bots', type: 'destroyer', n: 1, at: 'port',
+        hint: 'Tap the Port → <b>Shipyard</b>: Destroyers <b>+1</b>. It takes Alloy, Chips and Fuel.',
+        ui: "#sh-yard .order-row[data-k='destroyer'] [data-d='1']" },
+      { kind: 'navyEscort', n: 1, text: 'Have a Destroyer escort one of your ships', count: (P) => P.stats.navy_escort || 0,
+        hint: 'Click the Destroyer (or its panel\'s <b>Select it</b>), then <b>right-click</b> your Container Ship.',
+        ui: '#sh-dsel' },
+      { kind: 'navyPatrol', n: 1, text: 'Send a Destroyer on patrol', count: (P) => P.stats.navy_patrol || 0,
+        hint: 'Tap the Destroyer → <b>Patrol</b> (<kbd>P</kbd>), then tap open water: it sails to and fro.',
+        ui: '#sh-dpatrol' },
+      { kind: 'built', type: 'coastal', n: 1,
+        hint: '<b>Build</b> (<kbd>B</kbd>) → <b>Defend</b> (<kbd>4</kbd>) → <b>Coastal Battery</b> (<kbd>H</kbd>) on your shore.',
+        ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='coastal']" },
+      { kind: 'navyKill', n: [1, 1, 1, 2, 2], text: ['Sink a ship or wreck a building from the sea', 'Sink ships or wreck buildings from the sea: {n}'],
+        count: (P) => (P.stats.sunk || 0) + (P.stats.navKill || 0),
+        hint: 'Select the Destroyer and <b>right-click</b> an enemy ship, or their Port.',
+        ui: '#sh-dsel' },
+    ],
+  },
   {
     id: 'siege', name: 'Siege Breakers', chapter: 'War',
     brief: 'A Warden (a turtle) hides behind Walls, turrets and a Bulwark picket. Break the shields, burn through with Torches and send in missiles.',
