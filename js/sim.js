@@ -426,7 +426,7 @@ function needsOf(b) {
   // A Port keeps a little Ammo for its owner's Destroyers to rearm from (once there are any: DESTROYER.portAmmo).
   if (def.port && b.built && S.bots.some((u) => !u.dead && u.owner === b.owner && BOTS[u.type].destroyer)) {
     const n = DESTROYER.portAmmo - ((b.stock.ammo || 0) - (b.res.ammo || 0)) - (b.inc.ammo || 0), e = out.find((o) => o[0] === 'ammo');
-    if (e) e[1] = Math.max(e[1], n); else out.push(['ammo', n, true]);
+    if (e) { e[1] = Math.max(e[1], n); e[2] = false; } else out.push(['ammo', n, false]); // (asked for like a gun's Ammo, not a supply order: a rival's Ammo never sits in storage)
   }
   // A Mooring Mast keeps Fuel for the Airships on its line (Tankers or a pipeline bring it).
   if (def.mast && b.built && mastFuelKeep(b)) {
@@ -26328,7 +26328,9 @@ function updateDestroyer(u, dt) {
       u.mag = Math.min(D.mag, dMag(u) + D.perAmmo);
     }
     if (t && t.type === 'nhome') {
-      const ready = u.hp >= u.maxHp * D.ready.hp && (u.bat ?? 100) >= D.ready.fuel && (dMag(u) >= D.mag || ((port.stock.ammo || 0) < 1 && dMag(u) > D.mag / 3));
+      // (ready: mended and refuelled, and rearmed: a full magazine, or a third of one once it has waited D.wait s for the rest)
+      if (t.at === undefined) t.at = S.time;
+      const ready = u.hp >= u.maxHp * D.ready.hp && (u.bat ?? 100) >= D.ready.fuel && (dMag(u) >= D.mag || (S.time - t.at >= D.wait && dMag(u) >= D.mag / 3));
       if (ready) { u.task = t.re && navalValid(u, t.re) ? t.re : null; t = u.task; if (t) u.navT = undefined; }
     }
     if (!t || t.type === 'nhome') return;
@@ -30106,7 +30108,7 @@ function hashState() {
     if (trainOwes(u)) { int(-86); for (const k of TRAIN_UP_KS) { const o = trainOrderOf(u, k), w = o && o.owe; if (w) { str(k); for (const g of Object.keys(w).sort()) { str(g); num(w[g]); } } } } // (upgrades still owed goods: trainUpPay)
     if (u.long || u.longOrder) { int(-96); int(u.long ? 1 : 0); num(u.longOrder ? u.longOrder.t : -1); } // (the Long Train: TRAIN_LONG)
     if (u.stream || u.streamOrder || u.strip) { int(-87); int(u.stream ? 1 : 0); num(u.streamOrder ? u.streamOrder.t : -1); str(u.strip?.k); num(u.strip?.t); int(u.armored ? 1 : 0); } // (the Streamliner, armor, an upgrade coming off: TRAIN_STREAM, TRAIN_STRIP)
-    if (BOTS[u.type].destroyer) { const t = u.task; int(-63); num(u.mag); num(u.cd); num(u.lcd); num(u.aim); int(u.tgt || 0); num(u.navT); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); num(u.vel); if (t) { int(t.i ?? -1); int(t.j ?? -1); int(t.k ?? -1); int(t.l ?? -1); int(t.leg || 0); int(t.foe || 0); int(t.port || 0); str(t.re && t.re.type); int((t.re && t.re.target) || 0); } } // (a Destroyer: "Warships")
+    if (BOTS[u.type].destroyer) { const t = u.task; int(-63); num(u.mag); num(u.cd); num(u.lcd); num(u.aim); int(u.tgt || 0); num(u.navT); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); num(u.vel); if (t) { int(t.i ?? -1); int(t.j ?? -1); int(t.k ?? -1); int(t.l ?? -1); int(t.leg || 0); int(t.foe || 0); int(t.port || 0); num(t.at); str(t.re && t.re.type); int((t.re && t.re.target) || 0); } } // (a Destroyer: "Warships")
     if (BOTS[u.type].troop) { int(u.home || 0); int(u.trip || 0); num(u.tripAt || 0); num(u.tripGo || 0); num(u.vel); int(u.pi || 0); int(u.path ? u.path.length : -1); int(u.goal ?? -1); str(u.task && u.task.type); for (const id of u.aboard || []) int(id); } // (a Troop Carrier)
     if (BOTS[u.type].rail) { // (rail signals: its claims, its wagons' tiles, waiting, a collision's stop, standing aside)
       for (const t of u.resv || []) int(t);

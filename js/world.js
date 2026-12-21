@@ -8197,7 +8197,7 @@ function checkSave(o) {
       if (!['nmove', 'nhold', 'nattack', 'escort', 'patrol', 'nhome'].includes(T.type)) bad();
       if ((T.type === 'nmove' || T.type === 'nhold' || T.type === 'patrol') && !tile(T.i, T.j)) bad();
       if (T.type === 'patrol' && !(tile(T.k, T.l) && [0, 1].includes(T.leg))) bad();
-      if (!id(T.target) || !id(T.foe) || !id(T.port) || (T.re != null && !(T.re && typeof T.re === 'object' && !Array.isArray(T.re) && ['nmove', 'nhold', 'nattack', 'escort', 'patrol'].includes(T.re.type)))) bad();
+      if (!id(T.target) || !id(T.foe) || !id(T.port) || (T.at != null && !Number.isFinite(T.at)) || (T.re != null && !(T.re && typeof T.re === 'object' && !Array.isArray(T.re) && ['nmove', 'nhold', 'nattack', 'escort', 'patrol'].includes(T.re.type)))) bad();
     }
     if (u.task?.type === 'gpark' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H)) bad();
     if (u.stunT != null && !Number.isFinite(u.stunT)) bad();

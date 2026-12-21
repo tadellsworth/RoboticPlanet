@@ -3259,7 +3259,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `portAmmo` 4 Ammo once its owner has Destroyers). Its laser (`destroyerLaser`, `DESTROYER.laser`: 4½ tiles, every
   0.35 s) takes an enemy Missile in flight out of `S.missiles` (it never lands) or burns an aircraft for 4
   (`hitAircraft`). Below `hurt` (30%) of its hit points, `fuel` 15 or with an empty magazine it sails to the nearest Port
-  (`navalLow`) and takes up its order again once `ready`. The **Coastal Battery** (`BDEFS.coastal`, a defence:
+  (`navalLow`) and takes up its order again once `ready` (after `wait` 60 s, a third of a magazine will do). The **Coastal Battery** (`BDEFS.coastal`, a defence:
   `DEFENCE_TYPES`; on the shore beside open water like a Port, naval maps only: `canPlace`) shells enemy ships out to 10
   tiles and robots on the shore within `coast.land` 6 (`updateCoastal`), 12 a shell to a ship every 2.6 s, Ammo 3 shells
   each, and can be aimed (`canFocus`). Naval shells fly as `S.missiles` entries with `nshell` (1 Destroyer, 2 Battery),
@@ -8219,6 +8219,18 @@ Storms (a computer-only game, about 10 minutes for 75 on a Huge map): every marc
 (its size, both armies, what the base takes, its garrison, armor and guns), when each storm went in or was called off
 and how many of its band were left, and what destroyed its warbots (an enemy robot or building, a Mortar Pit's shell,
 the Murmur); every 5 minutes each colony's army, armed warbots, Alloy, Chips and Ammo. See IDEAS, "Long late games".
+
+```bash
+node tools/naval-war-test.js
+node tools/naval-war-e2e.js [outDir]
+```
+
+The naval war (Warships): a Destroyer holding its spot sinks an enemy Container Ship (about 10 s) and a Ferry in reach
+and leaves one 9 tiles off alone; a Coastal Battery beats one Destroyer and falls to two (losing one) or three; the laser
+shoots down a Missile flying past and a Vulcan Bomber striking a ship beside it; an escort keeps by its ship under way
+and sinks an enemy ship that comes near; move, patrol and home (rearming at a Port); a save with shells in flight hashes
+the same loaded. The e2e drives a Lakes game in a browser: the Destroyer's panel, Select it, right-clicks (water: move;
+your own ship: escort), Patrol, its fire, the Battery's panel, no page errors.
 
 ```bash
 node tools/massdriver-test.js
