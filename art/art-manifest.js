@@ -224,7 +224,9 @@ const ART_MANIFEST = {
   boulder: 'resources/boulder.webp',
   ore: 'resources/ore.webp', 'ore-glow': 'resources/ore-glow.webp',
   crystal: 'resources/crystal.webp', 'crystal-glow': 'resources/crystal-glow.webp',
-  ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'lunar', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
+  // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
+  // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
+  ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),
 
   // Priority 2: production buildings
   'harvester@0': B3D('buildings/harvester@0.webp'), 'harvester@1': B3D('buildings/harvester@1.webp'),
