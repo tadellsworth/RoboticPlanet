@@ -79,6 +79,12 @@ function graveDeckPaint(ctx, i, j, x, y, t) {
 
 /** A pile of wreckage on a hulk (a crag): buckled plates heaped up, a beam or two across, in shadow. */
 function graveWreckage(ctx, i, j, x, y) {
+  const art = ART['grave-wreck-' + (1 + Math.floor(hash2(i, j, 5501) * 3))]; // (the Plate heap, ART_GUIDE Batch 68: one of three, turned by a quarter)
+  if (art) {
+    const s = TP * 1.25, q = Math.floor(hash2(j, i, 5502) * 4);
+    ctx.save(); ctx.translate(x + TP / 2, y + TP / 2); ctx.rotate(q * Math.PI / 2); ctx.drawImage(art.img, -s / 2, -s / 2, s, s); ctx.restore();
+    return;
+  }
   const r = (k) => hash2(i * 13 + k, j * 7 - k, 557);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 2, y + 4, TP - 2, TP - 4);
   for (let k = 0; k < 4; k++) {
@@ -98,12 +104,16 @@ function graveVoidPaint(ctx, i, j, x, y) {
   const g0 = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] !== T_CHASM;
   const one = g0(i, j - 1), two = !one && inMap(i, j - 1) && S.terrain[tIdx(i, j - 1)] === T_CHASM && g0(i, j - 2);
   if (one || two) {
-    // the flank: dark hull plating with ribs, a row of dead ports, fading out below
-    const g = ctx.createLinearGradient(0, y, 0, y + TP);
-    if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
-    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
-    if (one) {
+    // the flank: dark hull plating with ribs, a row of dead ports, fading out below (the Ribbed hull's wreck, ART_GUIDE Batch 68)
+    const art = ART['hull-grave-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)];
+    if (art) ctx.drawImage(art.img, x, y, TP, TP);
+    else {
+      const g = ctx.createLinearGradient(0, y, 0, y + TP);
+      if (one) { g.addColorStop(0, '#3a3f46'); g.addColorStop(1, '#1a1d22'); } else { g.addColorStop(0, '#1a1d22'); g.addColorStop(1, '#0c0e12'); }
+      ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; for (let k = 3; k < TP; k += 7) ctx.fillRect(x + k, y, 2, TP); // (ribs)
+    }
+    if (one && !art) {
       const h = hash2(i, j, 81);
       ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x, y, TP, 2);
       for (let k = 0; k < 3; k++) { ctx.fillStyle = h > 0.85 && k === 1 ? 'rgba(255,170,90,0.55)' : 'rgba(8,10,14,0.85)'; ctx.fillRect(x + 4 + k * 9, y + 10, 4, 3); } // (dead ports, one still glowing)
@@ -143,7 +153,7 @@ function graveVoidPaint(ctx, i, j, x, y) {
 function drawArb(ctx, cx, cy, z) {
   const A = S.grave, held = arbHolder(), F = GRAVE_LOOK.arbFrame * z;
   const art = held >= 0 ? artFor('grave-arb', held) : ART['grave-arb'];
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(cx + F * 0.06, cy + F * 0.1, F * 0.42, F * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+  spaceShadow(ctx, art, cx, cy, F, 0, F * 0.04, F * 0.06, 0.32); // (its own shape on the deck, down-sun)
   if (art) drawArt(ctx, art, cx, cy, F, 0);
   else {
     ctx.fillStyle = '#c9c5ba'; ctx.fillRect(cx - F * 0.3, cy - F * 0.1, F * 0.5, F * 0.2);
@@ -184,8 +194,9 @@ function drawGraveRock(ctx, r, ox, oy, z) {
       ctx.strokeStyle = 'rgba(255,166,50,0.55)'; ctx.lineWidth = Math.max(0.5, z * 0.012); ctx.stroke();
     }
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x + d * 0.35, y + d * 0.5, d * 0.45, d * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-  if (art) { drawArt(ctx, art, x, y, d * (tow ? GRAVE_LOOK.towFrame : r.k === 'salvage' ? GRAVE_LOOK.salvageFrame : GRAVE_LOOK.junkFrame), a); return true; }
+  const fr = d * (tow ? GRAVE_LOOK.towFrame : r.k === 'salvage' ? GRAVE_LOOK.salvageFrame : GRAVE_LOOK.junkFrame);
+  spaceShadow(ctx, art, x, y, fr, a, d * 0.25, d * 0.36, 0.28); // (its own shape on the void below, faint)
+  if (art) { drawArt(ctx, art, x, y, fr, a); return true; }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   if (r.k === 'salvage') { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(-d * 0.35, -d * 0.25, d * 0.7, d * 0.5); ctx.fillStyle = '#23272b'; ctx.fillRect(-d * 0.45, -d * 0.15, d * 0.3, d * 0.3); }
   else for (let k = 0; k < 6; k++) { const q = hash2(r.id, k, 9), b = k * 1.1 + q; ctx.fillStyle = k % 2 ? '#575c63' : '#8c8a84'; ctx.fillRect(Math.cos(b) * d * 0.35 * q - 3, Math.sin(b) * d * 0.3 * q - 2, 6 + q * 6, 3 + q * 3); }

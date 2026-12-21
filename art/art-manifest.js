@@ -344,6 +344,17 @@ const ART_MANIFEST = {
   'ground-grave-0': 'space/grave-plate-0.webp', 'ground-grave-1': 'space/grave-plate-1.webp', 'ground-grave-2': 'space/grave-plate-2.webp',
   'grave-salvage-0': 'space/grave-salvage-0.webp', 'grave-salvage-1': 'space/grave-salvage-1.webp', 'grave-salvage-0-tow': 'space/grave-salvage-0-tow.webp', 'grave-salvage-1-tow': 'space/grave-salvage-1-tow.webp', 'grave-junk': 'space/grave-junk.webp',
   'grave-arb': 'space/grave-arb.webp', 'grave-arb@0': 'space/grave-arb@0.webp', 'grave-arb@1': 'space/grave-arb@1.webp',
+  // The space maps' last code-drawn parts (ART_GUIDE Batch 68; renderer/b/spaceparts.js, renderer/tools/render_spaceparts.sh,
+  // install_spaceparts.py), loaded with the space art: baked with the ground, the station deck plating (orb-deck, 4 by 4
+  // tiles), the hull under a south deck edge (a station's and a Graveyard wreck's, first and second tile, four columns),
+  // the drawbridge deck (orb-seg, 3 by 3 tiles) and the Graveyard's wreckage piles; every frame, the drawbridge's hinge and
+  // corner posts, the Flagship's battery turret and the bridge control boxes (57 degree view, lever down or up).
+  'orb-deck': 'space/orb-deck.webp', 'orb-seg': 'space/orb-seg.webp', 'orb-hinge': 'space/orb-hinge.webp',
+  'orb-post': { src: 'space/orb-post.webp', anchor: [0.5, 0.6145] },
+  ...Object.fromEntries(['orb', 'grave'].flatMap((k) => [1, 2].flatMap((t) => [0, 1, 2, 3].map((c) => [`hull-${k}-${t}-${c}`, `space/hull-${k}-${t}-${c}.webp`])))),
+  ...Object.fromEntries([1, 2, 3].map((s) => [`grave-wreck-${s}`, `space/grave-wreck-${s}.webp`])),
+  'flagship-gun@0': 'space/flagship-gun@0.webp', 'flagship-gun@1': 'space/flagship-gun@1.webp',
+  ...Object.fromEntries(['obox', 'obox-up'].flatMap((k) => ['', '@0', '@1'].map((t) => [k + t, { src: `space/${k}${t}.webp`, anchor: [0.5, 0.6145] }]))),
   // The Void Fleet's capital ships (renderer/b/capital.js; tools/render_capital.sh, tools/install_capital.py), straight down,
   // nose east: the Flagship (the canvas's "Tender"; -launch its rails lit, a Gunship going up) and the Line Ship (the canvas's
   // "Line"; -fireL, -fireR its turrets trained to port or starboard, firing). js/fleet.js draws them, with the space art.

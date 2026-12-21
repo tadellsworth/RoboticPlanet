@@ -25,9 +25,13 @@
  * landmarks' and the Murmur's do. In a single-file copy it's a bundle beside the page (space-art.js: the day art and
  * each time's set). Until it's in, everything here is drawn plainly in code.
  */
-const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$/;
+const SPACE_ART = /^(flagship|flagship-launch|line|line-fire[LR])@\d$|^(shuttle|dropship|gunship)(-park|-ramp[12])?@\d$|^launchpad@\d$|^pdturret(-\d)?@\d$|^rock-(plain|ore|crystal)(-tow)?$|^mod-(solar|dock|hulk)(@\d)?$|^grave-(salvage-\d(-tow)?|junk|arb)(@\d)?$|^flagship-gun@\d$|^obox(-up)?(@\d)?$|^orb-(deck|seg|hinge|post)$|^hull-(orb|grave)-[12]-[0-3]$|^grave-wreck-[1-3]$/;
+// (of these, the ones the map is baked from: the station deck, the drawbridge's deck, the hull under a south edge, the
+// Graveyard's wreckage piles. bakedArt takes them, so their arriving bakes the map again: ART_GUIDE Batch 68.)
+const SPACE_BAKED = /^(orb-(deck|seg)|hull-(orb|grave)-|grave-wreck-)/;
 const _spaceArt = { state: '' };
 function spaceArtKey(key) { return SPACE_ART.test(key); }
+function spaceBakedKey(key) { return SPACE_BAKED.test(key); }
 function ensureSpaceArt() {
   if (_spaceArt.state || typeof ART_MANIFEST !== 'object') return;
   _spaceArt.state = 'loading';
@@ -163,14 +167,28 @@ function drawRock(ctx, r, ox, oy, z) {
       ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * d * 0.55, y - Math.sin(a) * d * 0.55); ctx.lineTo(cx, cy); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,166,50,0.55)'; ctx.lineWidth = Math.max(0.5, z * 0.012); ctx.stroke();
     }
-    if (art) { drawArt(ctx, art, x, y, d * SPACE_LOOK.towFrame, a); return; }
+    if (art) { spaceShadow(ctx, art, x, y, d * SPACE_LOOK.towFrame, a, d * 0.25, d * 0.36, 0.3); drawArt(ctx, art, x, y, d * SPACE_LOOK.towFrame, a); return; }
   }
   const art = ART['rock-' + r.k];
   const spin = (R.time || 0) * 0.05 * (r.id % 2 ? 1 : -1) + r.id * 1.7;
-  // its shadow on the void below, faint
-  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x + d * 0.35, y + d * 0.5, d * 0.45, d * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  // its shadow on the void below, faint: its own shape
+  spaceShadow(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin, d * 0.25, d * 0.36, 0.3);
   if (art) drawArt(ctx, art, x, y, d * SPACE_LOOK.rockFrame, spin);
   else { ctx.fillStyle = r.k === 'ore' ? '#8a6a52' : r.k === 'crystal' ? '#7d74a0' : '#7d756e'; ctx.beginPath(); ctx.arc(x, y, d / 2, 0, Math.PI * 2); ctx.fill(); }
+}
+
+/**
+ * The shadow of something adrift (a rock, a wreck, a derelict module) or standing on a deck (the Arbiter's relay): its own
+ * silhouette (artShadow, as the spacecraft's), turned with it, offset (dx, dy) down-sun, faint, fainter at night. Nothing
+ * while its art is missing (a dark oval on open space read as a hole). Looks only.
+ */
+function spaceShadow(ctx, art, x, y, size, angle, dx, dy, alpha) {
+  const sil = art && typeof artShadow === 'function' ? artShadow(art) : null;
+  if (!sil) return;
+  ctx.save();
+  ctx.globalAlpha *= alpha * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
+  drawArtRaw(ctx, sil, x + dx, y + dy, size, angle);
+  ctx.restore();
 }
 
 /** A derelict module adrift off a deck: as it was left (no one holds it) or lit in its holder's colour, a slow bob; jammed, its lights flicker. */
@@ -178,8 +196,9 @@ function drawSpaceMod(ctx, m, ox, oy, z) {
   const held = modHolder(m), bob = Math.sin((R.time || 0) * 0.6 + m.id) * 0.04 * z;
   const x = ox + (m.x + 1) * z, y = oy + (m.y + 1) * z + bob, F = SPACE_LOOK.modFrame * z;
   const art = held >= 0 ? artFor('mod-' + m.k, held) : ART['mod-' + m.k];
-  ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(x + F * 0.12, y + F * 0.22, F * 0.38, F * 0.16, 0, 0, Math.PI * 2); ctx.fill();
-  if (art) drawArt(ctx, art, x, y, F, m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0);
+  const turn = m.k === 'dock' ? 0 : m.tw % 2 ? Math.PI : 0;
+  spaceShadow(ctx, art, x, y, F, turn, F * 0.1, F * 0.16, 0.34);
+  if (art) drawArt(ctx, art, x, y, F, turn);
   else { ctx.fillStyle = '#b9b6ad'; ctx.fillRect(x - F * 0.35, y - F * 0.15, F * 0.7, F * 0.3); }
   if (R.clean) return;
   // its holder's ring, and a jammed one's warning

@@ -289,6 +289,43 @@ function orbSkyCode(ctx, ox, oy, z) {
 /** A tile of a deck (ground on an orbital map), painted over the ground's own texture when the map is baked: plating, seams, rivets, railing. */
 function orbDeckPaint(ctx, i, j, x, y, t) {
   const h = hash2(i, j, 311), h2 = hash2(i + 5, j * 3, 17), bridge = orbTile(t);
+  // The art (ART_GUIDE Batch 68): a bridge's tile is a cell of the Armoured ramp's deck (its own kerbs and lamps: no railing
+  // here); any other a cell of the Station panels sheet, whole 2 x 2 panels kept together, then the wash and the railing.
+  const seg = bridge && ART['orb-seg'], deck = !bridge && ART['orb-deck'];
+  if (seg) { const B = S.orb.br[orbBridgeAt(t)]; orbSegCell(ctx, seg.img, B, i, j, x, y, TP, TP); return; }
+  if (deck) {
+    const pick = Math.floor(hash2(i >> 1, j >> 1, 4419) * 4), img = deck.img, sw = img.width / 4, sh = img.height / 4;
+    ctx.drawImage(img, ((pick & 1) * 2 + (i & 1)) * sw, ((pick >> 1) * 2 + (j & 1)) * sh, sw, sh, x, y, TP, TP);
+    ctx.fillStyle = `rgba(${h2 < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + 0.04 * Math.abs(h2 - 0.5)})`; ctx.fillRect(x, y, TP, TP);
+  } else orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge);
+  // A kerb and railing along every side that has space beyond it.
+  const void_ = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM;
+  for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    if (!void_(i + di, j + dj) && inMap(i + di, j + dj)) continue;
+    const hor = dj !== 0, ex = di > 0 ? x + TP - 4 : x, ey = dj > 0 ? y + TP - 4 : y;
+    ctx.fillStyle = '#9aa6b6'; ctx.fillRect(hor ? x : ex, hor ? ey : y, hor ? TP : 4, hor ? 4 : TP);
+    ctx.fillStyle = '#2b3340'; ctx.fillRect(hor ? x : ex + (di > 0 ? 3 : 0), hor ? ey + (dj > 0 ? 3 : 0) : y, hor ? TP : 1, hor ? 1 : TP);
+    // posts every half tile
+    ctx.fillStyle = '#d6dde8';
+    for (const k of [3, TP - 6]) ctx.fillRect(hor ? x + k : ex, hor ? ey : y + k, 3, 3);
+  }
+}
+
+/**
+ * One tile of bridge B's deck art (orb-seg: 3 tiles along its length by 3 across, tileable along) for tile (i, j), into the
+ * box (x, y, w, h): along is the tile's place down the strip (mod 3), across its edge or middle row; turned a quarter for a
+ * north-south bridge. The baked plates and the leaf as it swings both use it.
+ */
+function orbSegCell(ctx, img, B, i, j, x, y, w, h) {
+  const vert = B.ax === 'v', wid = vert ? B.x1 - B.x0 + 1 : B.y1 - B.y0 + 1, q = vert ? B.x1 - i : j - B.y0;
+  const along = ((vert ? j - B.y0 : i - B.x0) % 3 + 3) % 3, across = q <= 0 ? 0 : q >= wid - 1 ? 2 : 1, sw = img.width / 3, sh = img.height / 3;
+  if (!vert) { ctx.drawImage(img, along * sw, across * sh, sw, sh, x, y, w, h); return; }
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(Math.PI / 2);
+  ctx.drawImage(img, along * sw, across * sh, sw, sh, -h / 2, -w / 2, h, w); ctx.restore();
+}
+
+/** The deck's plating drawn in code (no art yet): the tile's plate, seams, rivets, a scuff or hatch, a bridge's hazard plates. */
+function orbDeckCode(ctx, i, j, x, y, t, h, h2, bridge) {
   ctx.fillStyle = bridge ? `rgb(${86 + h * 8 | 0},${94 + h * 8 | 0},${108 + h * 8 | 0})` : `rgb(${64 + h * 9 | 0},${74 + h * 9 | 0},${90 + h * 9 | 0})`;
   ctx.fillRect(x, y, TP, TP);
   // (a faint wash, so no two panels are alike)
@@ -315,28 +352,21 @@ function orbDeckPaint(ctx, i, j, x, y, t) {
       for (let k = 0; k < TP; k += 8) { if (bw === 5) ctx.fillRect(bx, by + k, 5, 4); else ctx.fillRect(bx + k, by, 4, 5); }
     }
   }
-  // A kerb and railing along every side that has space beyond it.
-  const void_ = (a, b) => inMap(a, b) && S.terrain[tIdx(a, b)] === T_CHASM;
-  for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-    if (!void_(i + di, j + dj) && inMap(i + di, j + dj)) continue;
-    const hor = dj !== 0, ex = di > 0 ? x + TP - 4 : x, ey = dj > 0 ? y + TP - 4 : y;
-    ctx.fillStyle = '#9aa6b6'; ctx.fillRect(hor ? x : ex, hor ? ey : y, hor ? TP : 4, hor ? 4 : TP);
-    ctx.fillStyle = '#2b3340'; ctx.fillRect(hor ? x : ex + (di > 0 ? 3 : 0), hor ? ey + (dj > 0 ? 3 : 0) : y, hor ? TP : 1, hor ? 1 : TP);
-    // posts every half tile
-    ctx.fillStyle = '#d6dde8';
-    for (const k of [3, TP - 6]) ctx.fillRect(hor ? x + k : ex, hor ? ey : y + k, 3, 3);
-  }
 }
 
 /** A tile of space on an orbital map (left clear over the sky), but for the station's hull under a deck's southern edge: plating that fades out into the dark. */
 function orbVoidPaint(ctx, i, j, x, y) {
   const one = terrAt(i, j - 1) === T_GROUND, two = !one && terrAt(i, j - 1) === T_CHASM && terrAt(i, j - 2) === T_GROUND;
   if (!one && !two) return;
-  const g = ctx.createLinearGradient(0, y, 0, y + TP);
-  if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
-  ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
-  if (one) {
+  const art = ART['hull-orb-' + (one ? 1 : 2) + '-' + (((i % 4) + 4) % 4)]; // (the Ribbed hull's face, ART_GUIDE Batch 68: its column, first or second tile down)
+  if (art) ctx.drawImage(art.img, x, y, TP, TP);
+  else {
+    const g = ctx.createLinearGradient(0, y, 0, y + TP);
+    if (one) { g.addColorStop(0, '#46505f'); g.addColorStop(1, '#202733'); } else { g.addColorStop(0, '#202733'); g.addColorStop(1, '#10141c'); }
+    ctx.fillStyle = g; ctx.fillRect(x, y, TP, TP);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 4; k < TP; k += 8) ctx.fillRect(x + k, y, 1.5, TP); // (ribs)
+  }
+  if (one && !art) {
     const h = hash2(i, j, 71);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, TP, 2);
     if (h > 0.55) { ctx.fillStyle = h > 0.8 ? 'rgba(255,214,140,0.85)' : 'rgba(150,215,255,0.7)'; ctx.fillRect(x + 6 + h * 12, y + 10, 3, 2); ctx.fillRect(x + 20 - h * 6, y + 18, 3, 2); }
@@ -380,7 +410,20 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
     }
     ctx.save();
     // The leaf, hinged at the strip's low end (north or west), foreshortened as it rises, its far end lifted up the screen.
-    if (L.p < 1) {
+    // With the art (ART_GUIDE Batch 68: the Armoured ramp) its deck cells squeezed along its length, darker as its underside
+    // turns toward us.
+    const seg = ART['orb-seg'];
+    if (L.p < 1 && seg) {
+      const th = (1 - L.p) * Math.PI / 2, shown = Math.max(z * 0.28, Math.cos(th) * len * z), lift = Math.sin(th) * len * z * 0.34, step = shown / len;
+      ctx.translate(0, -lift);
+      withTod(ctx, seg, (a) => {
+        for (let k = 0; k < len; k++) for (let n = 0; n < wid; n++) {
+          if (vert) orbSegCell(ctx, a.img, B, B.x0 + n, B.y0 + k, X + n * z, Y + k * step, z, step);
+          else orbSegCell(ctx, a.img, B, B.x0 + k, B.y0 + n, X + k * step, Y + n * z, step, z);
+        }
+      });
+      ctx.fillStyle = `rgba(6,10,18,${0.45 * (1 - L.p)})`; ctx.fillRect(X, Y, vert ? w : shown, vert ? shown : h);
+    } else if (L.p < 1) {
       const th = (1 - L.p) * Math.PI / 2, shown = Math.cos(th) * len * z, lift = Math.sin(th) * len * z * 0.34;
       ctx.translate(0, -lift);
       ctx.fillStyle = L.p > 0.04 ? '#59647a' : '#6c7890';
@@ -408,15 +451,32 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
       ctx.fillRect(X, Y, w, h);
     }
     ctx.restore();
-    // Pylons at the four corners of the strip (lamps), the hinge's housing, the catch at the far end.
-    const post = (px, py, col) => {
-      ctx.fillStyle = '#2b3340'; ctx.fillRect(px - z * 0.11, py - z * 0.11, z * 0.22, z * 0.22);
-      ctx.fillStyle = col; ctx.fillRect(px - z * 0.06, py - z * 0.06, z * 0.12, z * 0.12);
-    };
-    for (const [px, py] of [[X, Y], [X + w, Y], [X, Y + h], [X + w, Y + h]]) post(px, py, lampCol);
-    // Hinge housing at the low end.
-    ctx.fillStyle = '#394252';
-    if (vert) ctx.fillRect(X - z * 0.12, Y - z * 0.1, w + z * 0.24, z * 0.2); else ctx.fillRect(X - z * 0.1, Y - z * 0.12, z * 0.2, h + z * 0.24);
+    // Pylons at the four corners of the strip (lamps), the hinge's housing, the catch at the far end. With the art: the hinge
+    // housing across the low end and the corner posts, their lamps lit in code.
+    const hinge = ART['orb-hinge'], pst = ART['orb-post'];
+    if (hinge && pst) {
+      const H = wid * z;
+      withTod(ctx, hinge, (a) => {
+        ctx.save();
+        if (vert) { ctx.translate(X + w / 2, Y); ctx.rotate(Math.PI / 2); } else ctx.translate(X, Y + h / 2);
+        ctx.drawImage(a.img, -H / 6, -H / 2, H, H); ctx.restore();
+      });
+      const s57 = z / 0.7504, glow = glowDisc(lampCol), gr = z * 0.6;
+      for (const [px, py] of [[X, Y], [X + w, Y], [X, Y + h], [X + w, Y + h]]) {
+        drawArt(ctx, pst, px, py, s57);
+        const ly = py + (0.5002 - 0.6145) * s57; // (its lamp: the art's lamp mark)
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(glow, px - gr / 2, ly - gr / 2, gr, gr); ctx.restore();
+      }
+    } else {
+      const post = (px, py, col) => {
+        ctx.fillStyle = '#2b3340'; ctx.fillRect(px - z * 0.11, py - z * 0.11, z * 0.22, z * 0.22);
+        ctx.fillStyle = col; ctx.fillRect(px - z * 0.06, py - z * 0.06, z * 0.12, z * 0.12);
+      };
+      for (const [px, py] of [[X, Y], [X + w, Y], [X, Y + h], [X + w, Y + h]]) post(px, py, lampCol);
+      // Hinge housing at the low end.
+      ctx.fillStyle = '#394252';
+      if (vert) ctx.fillRect(X - z * 0.12, Y - z * 0.1, w + z * 0.24, z * 0.2); else ctx.fillRect(X - z * 0.1, Y - z * 0.12, z * 0.2, h + z * 0.24);
+    }
     // A word over it while it moves.
     if (B.mv && z >= 18) {
       const secs = B.mv === 1 ? Math.ceil(L.warn) : Math.ceil(ORBITAL.lift - (S.time - B.t0));
@@ -431,6 +491,26 @@ function orbitalBridges(ctx, ox, oy, z, v0, v1) {
 /** A control box at tile (b.x, b.y): a console lit in its holder's colour. cx, cy its middle on screen. */
 function drawOrbBox(ctx, cx, cy, z, b) {
   const col = b.owner >= 0 ? PLAYER_COLORS[b.owner] : '#cfd8e6', t = R.time, B = S.orb.br[b.br];
+  // The art (ART_GUIDE Batch 68: the Lever console, the buildings' 57 degree view): its lever thrown up while the bridge is
+  // up or moving; held, in the holder's colour. In code: the state lamp's glow (red up or moving, green down), and at
+  // dusk and night the screen's light in the holder's colour (its pool on the deck is drawn with the buildings' pools: render.js).
+  const up = !!(B && (B.up || B.mv)), key = up ? 'obox-up' : 'obox', art = b.owner >= 0 ? artFor(key, b.owner) : ART[key];
+  if (art) {
+    const s = z / 0.7504, pulse = 0.7 + 0.3 * Math.sin(t * 3 + b.id);
+    drawArt(ctx, art, cx, cy, s);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const lr = z * 0.5; ctx.globalAlpha = 0.85; ctx.drawImage(glowDisc(up ? '#ff5a4a' : '#4ae27a'), cx + (0.307 - 0.5) * s - lr / 2, cy + (0.395 - 0.6145) * s - lr / 2, lr, lr);
+    const lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+    if (b.owner >= 0 && lit > 0.02) { const sr = z * 0.42; ctx.globalAlpha = lit * 0.45 * pulse; ctx.drawImage(glowDisc(col), cx - 0.025 * s - sr / 2, cy - 0.135 * s - sr / 2, sr, sr); }
+    ctx.restore();
+    if (z >= 30) {
+      const label = b.owner >= 0 ? `BRIDGE · ${playerName(b.owner).toUpperCase()}` : 'BRIDGE';
+      ctx.save(); ctx.font = `600 ${Math.round(Math.max(9, z * 0.16))}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(label, cx, cy + z * 0.4);
+      ctx.fillStyle = b.owner >= 0 ? col : '#e8f2ff'; ctx.fillText(label, cx, cy + z * 0.4); ctx.restore();
+    }
+    return;
+  }
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx + z * 0.05, cy + z * 0.3, z * 0.36, z * 0.14, 0, 0, Math.PI * 2); ctx.fill();
   // the plinth and the console

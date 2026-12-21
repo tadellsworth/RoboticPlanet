@@ -804,9 +804,12 @@ plants on the decks (`S.decor` cleared). The look is js/orbital.js (display only
 a picture for day, dusk (mirrored at morning) and night with the colonies' lights, crossfaded by the time of day; stars above the limb, a near
 cloud drifting under the decks and the decks' shadow on the air drawn in code; slow parallax as the view pans; loaded only for this map,
 `ensureOrbArt`, the one-file build's `dist/orbital-art.js`; Graphics Saver and reduced motion keep it still; ART_GUIDE.md, Batch 39; till the
-pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (plating,
-seams, rivets, kerb and railing, baked with the ground), `orbVoidPaint` (the hull under a deck's southern edge), `orbitalBridges` (the swinging
-leaves, corner lamps, the RAISING / LOWERING word) and `drawOrbBox`. **Economy**: as The Ring's: the standard colony's starter fields (Stalk, fertile
+pictures are in, `orbSkyCode`, the sky drawn in code), `orbDeckPaint` (the Station panels art, `orb-deck`, a cell of its 4 by 4 sheet a tile with
+whole 2 by 2 panels kept together, then the kerb and railing in code, baked with the ground; a bridge's tiles the Armoured ramp's deck, `orb-seg`,
+`orbSegCell`), `orbVoidPaint` (the Ribbed hull, `hull-orb-<1|2>-<column>`, under a deck's southern edge, fading and tapering in code),
+`orbitalBridges` (the swinging leaves of `orb-seg` cells, the hinge housing `orb-hinge`, the corner posts `orb-post` with their lamps lit in code,
+the RAISING / LOWERING word) and `drawOrbBox` (the Lever console, `obox` / `obox-up`, held `@T`, its state lamp and night screen light in code);
+ART_GUIDE.md, Batch 68, each drawn in code as before while its art is missing. **Economy**: as The Ring's: the standard colony's starter fields (Stalk, fertile
 soil for a Bio Farm, Stone, Ore, Crystal) and three oil fields on each home deck, more fields on the other decks the bigger they are (`scatter`: Ore,
 Crystal and Stone in turn, the first Ore and Crystal always placed) with an oil seep or two each (`ORBITAL.oil`), Ore, Crystal, Stalk and Stone
 `ORBITAL.mul` (1.25) richer, each home deck topped up to `ORBITAL.stone` Stone. The home deck is short and its top edge carries the bridge heads, so
@@ -957,7 +960,8 @@ space and every spacecraft (`BOTS[k].craft`) elsewhere, so no yard builds them a
   and a flare where it hits; Point-Defence's tracers (`drawPdTracerFx`) orchid-white dashes (`#fff3fd` on `#ffb8ff`); the Murmur's violet
   (`#a46cff`) is neither. Art: ART_GUIDE.md, Batch 41. **The art loads only on a space map** (`ensureSpaceArt`, from `applyBiome` when
   `spaceMap()`; `SPACE_ART`, `spaceArtKey`: the craft, the pad, Point-Defence, the rocks, the modules and the Graveyard's salvage, shards
-  and relay), as the landmarks' and the Murmur's
+  and relay, and since Batch 68 the station decks, hulls, drawbridges, control boxes, the Flagship's battery turret and the wreckage piles;
+  of those, the ones the map is baked from, `SPACE_BAKED` / `spaceBakedKey`, count as `bakedArt` so their arriving bakes the map again), as the landmarks' and the Murmur's
   do: `loadArt` leaves those keys out, and their re-lit sets for the time of day are `SPACE_TOD_KEYS` (art/tod/tod-keys.js), joined to a set
   only once the art is in (`todSpaceAdd`, `todSpaceIn` in js/daynight.js). Until then (and with no art) everything is drawn in code. In the
   one-file build they are a bundle of their own beside the page (`dist/space-art.js`: `SPACE_DATA`, the day art and each time's set;
@@ -1024,8 +1028,9 @@ the backdrop is The Ring's (`R.void`: `ringSpace`). `graveShape()` tells it apar
   a save made mid-tow and two runs alike, the mission's setup); `map-audit` and `map-symmetry` take it in with every map.
 - **The look** (js/grave.js, display only): a hulk's deck (`graveDeckPaint`, baked) is the renderer's plating (`ground-grave-0` the dead hulls,
   `-1` torn up, `-2` the Arbiter's Accord white: one plate of a 4 by 4 sheet picked per tile), with a torn lip of buckled plate, rib ends and now
-  and then a dead running light along every edge with space beyond, and piles of wreckage for its crags; the void beside a hulk
-  (`graveVoidPaint`) shows snapped ribs, and under a southern edge the ship's flank going down, ports dark, fading out. The Arbiter's relay
+  and then a dead running light along every edge with space beyond, and piles of wreckage for its crags (the Plate heap, `grave-wreck-1..3`, turned by a hashed quarter; ART_GUIDE Batch 68); the void beside a hulk
+  (`graveVoidPaint`) shows snapped ribs, and under a southern edge the ship's flank going down (the Ribbed hull's wreck, `hull-grave-<1|2>-<column>`),
+  fading out. Things adrift and the relay throw their own silhouette as a shadow (`spaceShadow`, as the craft do), not a dark oval. The Arbiter's relay
   (`drawArb`, among the buildings: `grave-arb` derelict, `grave-arb@T` held, its beacon pulsing, a ring round the relay in its holder's colour,
   flashing red while jammed); salvage and debris (`drawGraveRock`, from `drawRock`); a diamond on the minimap (`graveMinimap`); the Arbiter's
   panel (`openArbSheet`). Art: ART_GUIDE.md, Batch 44.
@@ -1121,10 +1126,11 @@ stations' boxes and the rocks. No Uplinks here (`noUplinkShape`; `newGame` drops
   the wing joined and left by order and right-click and by itself, the wing filled before Reinforce, escorts within 10 degrees of the Flagship's heading on a straight
   run); `map-audit` and `map-symmetry` take it in with every map.
 - **The look and panels** (js/fleet.js, display only): the ships from the top, nose east (`drawCapital`: `flagship@T`, `flagship-launch@T` while
-  a Gunship goes up off its rails, `line@T`, `line-fireL@T` / `line-fireR@T` for a broadside), the Flagship's battery turrets in code
-  (`drawCapBattery`: housings with a team band, twin barrels trained on the target and kicking back, muzzle flash and smoke; the heavier
+  a Gunship goes up off its rails, `line@T`, `line-fireL@T` / `line-fireR@T` for a broadside), the Flagship's battery turrets
+  (`drawCapBattery`: the Twin barbette art, `flagship-gun@T`, 2.9 tiles across, turned to its aim and kicking back, its team ring lit in code at
+  night; ART_GUIDE Batch 68; in code while the art is missing, housings with a team band and twin barrels; muzzle flash and smoke, `capMuzzle`; the heavier
   shells `capshell` `big`), their engines' glow in code (longer and brighter
-  under way), a shadow far below, the broadside's flashes and smoke and its shells (`drawCapShell`), the launch rail's streak, the ship breaking
+  under way), a shadow far below (the ship's own silhouette), the broadside's flashes and smoke and its shells (`drawCapShell`), the launch rail's streak, the ship breaking
   up (`drawCapDie`); the **shield** (`drawCapShield`): the Shield Dome's pale blue (`120,200,255`) drawn round the hull, a faint fill brighter at
   the rim, a crisp rim, a hexagon lattice with a shimmer over it, a flash and a spreading ring where a shot lands (the Disruptor's drain a blue
   crackle all round), flickering under a quarter, breaking up as it fails, closing back round from the stern as it recharges, a soft blue spill
@@ -3236,7 +3242,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   biggest band (115 in 100) and a second plane, the Warden from 13 and only with a decisive lead (half as many again), a band a fifth
   bigger and its Flak Guns (the usual: Flak once a rival has an Airfield). Easy never flies. Not in the Hollow (`worldBan`). A rival
   with next to nothing in the way of planes or an Airfield flies nothing; a Viaduct chain keeps coming (`aiBridge`). The art is top-down like the trucks
-  (`renderer/b/ship.js`, `renderer/b/port.js`), drawn two tiles wide with a wake under way (`drawShip`); a ship tied
+  (`renderer/b/ship.js`, `renderer/b/port.js`), drawn two tiles wide with a wake under way (`drawShip`: two arms and a band of foam along the path its stern came by, `shipWake` / `drawShipWake`, a short trail of points kept per ship in `R.wakes` by the game's clock, tapering and fading over `WAKE.life` 5 s; churned foam and a bow wave at the hull); a ship tied
   up is drawn at its Port's dock. On naval maps a bridge tile costs more the further it is from shore (`bridgeMul`:
   `BRIDGE_NEAR` 2 tiles at the usual price, then `BRIDGE_STEP` 1.5 times more for each tile further).
 - **Freight rail** (`RAIL_*` in `js/defs.js`; the rail section of `js/world.js`; `layRail`, `deliverTrain` in
