@@ -2145,6 +2145,48 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 68: the space maps' last code-drawn parts (installed)
+
+The owner's picks from the round of options for what the space maps still drew in code (Dec 21 2026: "1 A, 2 A, 3 A, 4 C, 5
+A, A"): the station deck plating (Orbital platforms and The Void Fleet's home stations), the Flagship's main battery, the
+hull under every south deck edge (a station's and a Graveyard wreck's), the drawbridges, the bridge control boxes and the
+Graveyard's wreckage piles. Modelled in 3D in the space kit's language (`renderer/b/spaceparts.js` on `spacekit.js`:
+Cargo Plane gunmetal, Accord white, thin seams, team glow strips; the other looks are still in it, `?v=a|b|c`), rendered by
+`renderer/tools/render_spaceparts.sh`, finished by `renderer/post/spaceparts_fin.py` (bloom, a 2× downsample; the hull's face
+cut into tile columns and lifted 1.5×, a south face getting no sun) and written as WebP by
+`renderer/tools/install_spaceparts.py`. 31 files, about 130 KB, in `space/`, loaded with the rest of the space art on a space
+map only (`SPACE_ART`); the ones the map is baked from (`SPACE_BAKED`: the deck, the bridge deck, the hulls, the wreckage)
+count as `bakedArt`, so their arriving bakes the map again. Day art only: the baked ground is graded by the map's light, and
+the sprites drawn each frame are graded copies at dusk and night (`drawArt`, `withTod`).
+
+| Key | File | What, and how it's drawn |
+|---|---|---|
+| `orb-deck` | `space/`, 512×512 | A **"Station panels"** (the toned-down version): blue-grey 2×2-tile panels with rivet rows, the odd hatch, vent, cable tray, hazard stripe and deck light, 4×4 tiles straight down. `orbDeckPaint`: one cell a tile, the 2×2 panel picked by a hash of its block (`hash2(i>>1, j>>1, 4419)`) so whole panels stay together; then the faint per-tile wash and the kerb and railing along every edge with space beyond, in code. Baked |
+| `hull-orb-<1\|2>-<0..3>`, `hull-grave-<1\|2>-<0..3>` | `space/`, 128×128 | A **"Ribbed hull"**: strakes with a row of lit ports and vertical ribs (a station's), and the wreck's with dead ports, holes and bare ribs (the Graveyard's); face on, the first tile under the edge (`-1-`) and the second (`-2-`), four tileable columns (`i mod 4`). `orbVoidPaint` / `graveVoidPaint`: drawn over the tile, then in code the fade into the dark, the side taper, the Graveyard's ragged bottom and its snapped rib ends past the torn edges. Baked |
+| `orb-seg` | `space/`, 384×384 | C **"Armoured ramp"**: a drawbridge's deck, ribbed blue plates between Accord-white kerbs with blue lamps and a yellow centre line, 3 tiles along by 3 across, tileable along. `orbSegCell`: a bridge tile's cell (along: its place down the strip mod 3; across: an edge or the middle row), turned a quarter on a north–south bridge. Baked for a lowered bridge (no code railing on it: the ramp has its kerbs); the leaf drawn each frame from the same cells (`orbitalBridges`), squeezed along its length as it swings up (`cos θ`), lifted up the screen and darkened as its underside turns toward us, as today; a raised bridge still a thin lifted strip |
+| `orb-hinge` | `space/`, 384×384 | The ramp's hinge housing across the strip's low end (north or west), drawn each frame (`withTod`) |
+| `orb-post` | `space/`, 256×256 | A corner post, the buildings' 57° view (anchor 0.5, 0.6145), at the strip's four corners; its lamp's colour (green down, red up, amber while moving) a glow in code at the art's lamp mark |
+| `flagship-gun@T` | `space/`, 256×256 | A **"Twin barbette"**: an armoured drum on a barbette ring, a team light ring, two long barrels with muzzle brakes, straight down, barrels east. `drawCapBattery`: drawn 2.9 tiles across (the design's 2.4, a fifth bigger, as its notes suggested), turned to its aim (forward when quiet) and kicked back as it fires; the muzzle flash and smoke in code (`capMuzzle`) 0.45 of its frame out; at dusk and night its team ring lit in code (the graded art goes dark) |
+| `obox`, `obox-up` (+ `@T`) | `space/`, 256×256 | A **"Lever console"**: an armoured console on a hazard plinth, its screen in the holder's colour (pale while no one holds it), a big throw lever, thrown up with a red knob while the bridge is up or moving (`-up`); the buildings' 57° view, anchor 0.5, 0.6145, size a tile / 0.75. `drawOrbBox`: unheld `obox`, held `obox@T` (`artFor`); in code the state lamp's glow (red or green) at its lamp mark, the screen's light in the holder's colour at dusk and night, and the BRIDGE label; the pool on the deck is the buildings' pools' (render.js), as before |
+| `grave-wreck-1..3` | `space/`, 192×192 | A **"Plate heap"**: buckled hull plates heaped and leaning, beams across, on a scorch. `graveWreckage`: one of three by hash, 1.25 tiles, turned by a hashed quarter. Baked |
+
+Kept as code: the bridges' warning wash and RAISING / LOWERING word, the road's ghost on a raised strip, the lamps' colours,
+the Graveyard's torn deck lips and dead running lights, the tow cables, every effect and overlay. While a piece's art is
+missing, the code draws it as before.
+
+Two small fixes went with it (the owner, the same day). **Shadows of things adrift** (asteroids, the Graveyard's salvage and
+shards, the derelict modules, the Arbiter's relay, the capital ships): their own silhouette now (`spaceShadow` in js/space.js,
+`artShadow` as the spacecraft's: offset down-sun, faint, fainter at night), where a dark oval sat on open space; none while
+the art is missing. **Ship wakes** (Container Ship, Tanker Ship, Ferry: `drawShip`): the two straight arms are now curves
+that follow where the stern has been (`shipWake`: a point every 0.22 tile kept for 5 s of game time per ship, a look only;
+`drawShipWake`: two arms spreading 0.7 tile out by their end and a band of foam down the middle, tapering and fading with
+age); the churned foam and the bow wave at the hull are as before.
+
+Drawing only; the simulation is unchanged. Frame cost flat (headless
+software rendering, 1440×900, normal zoom, the median of three runs each: Orbital platforms' home deck about 26 ms a frame
+by day and 26–27 at night before and after, a drawbridge 25 → 24; The Void Fleet's home station 19 → 19 by day, 21 → 23 at
+night, within the runs' spread, the Flagship 19 → 19).
+
 ### Batch 67: the roads, kerb and blacktop (installed)
 
 The owner's pick A "Kerb & blacktop" from three rendered road looks (Dec 20 2026), replacing the code-drawn roads
@@ -2984,8 +3026,8 @@ the deck lamps, the rails and the strips glow), all in the lazy space-art bundle
 | `bots/flagship@T`, `flagship-launch@T` | the Flagship straight down, nose east, 68 units; its rails lit, a Gunship going up | 768 |
 | `bots/line@T`, `line-fireL@T`, `line-fireR@T` | the Line Ship, 50 units; its turrets trained to port or starboard, firing | 576 |
 
-Drawn by js/fleet.js. **In code**: the Flagship's **main battery** (the owner's call, Nov 2026: two heavy turrets; no art
-frame yet, so drawn over the hull, `drawCapBattery`): a squat armoured dome on the centreline fore and aft (about 2 tiles
+Drawn by js/fleet.js. **In code**: the Flagship's **main battery** (the owner's call, Nov 2026: two heavy turrets; art since
+[Batch 68](#batch-68-the-space-maps-last-code-drawn-parts-installed), this its fallback; drawn over the hull, `drawCapBattery`): a squat armoured dome on the centreline fore and aft (about 2 tiles
 from the middle, `CAPITAL.flagship.battery.at`), shaded steel grey (`#8d949c` to `#3b4148`) with a ring in the team colour,
 twin dark barrels trained on what it fires at (forward when quiet) that kick back as it fires; the muzzle flash and smoke as
 a Line Ship's broadside's (white core, `#ffae4a` orange, grey puffs), and heavier shells (`capshell` `big`: half again as

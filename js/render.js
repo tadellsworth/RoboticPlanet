@@ -303,7 +303,7 @@ function bakedArtPending() { return artBakedLeft; }
  * baked again.
  */
 function bakedArt(key) {
-  if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return false; // (the drifting rocks are drawn each frame, not baked: js/space.js)
+  if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
   return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
@@ -8069,17 +8069,11 @@ function drawShip(ctx, u, sx, sy, s) {
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate(f);
+  const trail = shipWake(u, L / s, v);
+  if (trail) drawShipWake(ctx, u, trail, f, s, B);
   if (v > 0.05) {
-    // The wake: two arms spreading back from the stern, and churned foam right behind it.
-    const run = s * (0.9 + 0.8 * v), spread = 0.36;
-    for (let k = 0; k < 3; k++) {
-      ctx.strokeStyle = `rgba(235,248,255,${(0.32 - k * 0.09) * v})`;
-      ctx.lineWidth = Math.max(1, s * (0.06 - k * 0.015));
-      ctx.beginPath();
-      ctx.moveTo(-L * 0.85, -B * 0.9); ctx.lineTo(-L - run * (1 + k * 0.3), -B - run * spread * (1 + k * 0.3));
-      ctx.moveTo(-L * 0.85, B * 0.9); ctx.lineTo(-L - run * (1 + k * 0.3), B + run * spread * (1 + k * 0.3));
-      ctx.stroke();
-    }
+    // Churned foam right behind the stern (the wake's arms follow the path it came by: drawShipWake).
+    const run = s * (0.9 + 0.8 * v);
     const g = ctx.createLinearGradient(-L, 0, -L - run * 0.8, 0);
     g.addColorStop(0, `rgba(240,250,255,${0.45 * v})`); g.addColorStop(1, 'rgba(240,250,255,0)');
     ctx.fillStyle = g;
@@ -8112,6 +8106,49 @@ function drawShip(ctx, u, sx, sy, s) {
     }
   }
   hpBar(ctx, u.id, u.hp / u.maxHp, sx - s * 0.3, sy - s * 0.42, s * 0.6, Math.max(2, s * 0.05));
+}
+
+/*
+ * A ship's wake follows the way it came: where its stern has been lately (in tiles, sampled as it goes, with its speed then:
+ * R.wakes, a look only, by the game's clock so a paused game keeps its wakes), drawn as two arms spreading out from the
+ * stern behind it and a band of foam down the middle, each tapering and fading with age.
+ */
+const WAKE = { life: 5, step: 0.22, spread: 0.7 }; // (seconds a point lasts, tiles between points, tiles each arm spreads out by its end)
+function shipWake(u, hl, v) {
+  if (R.inMap || !u.id || typeof u.x !== 'number' || typeof S === 'undefined' || !S) return null;
+  const W = R.wakes || (R.wakes = new Map()), now = S.time || 0, f = u.face || 0;
+  let w = W.get(u.id);
+  if (!w || w.t > now + 0.5) W.set(u.id, (w = { pts: [], t: now }));
+  w.t = now;
+  const x = u.x - Math.cos(f) * hl, y = u.y - Math.sin(f) * hl, P = w.pts, last = P[P.length - 1];
+  if (!last || Math.hypot(x - last.x, y - last.y) >= WAKE.step) P.push({ x, y, t: now, v });
+  while (P.length && now - P[0].t > WAKE.life) P.shift();
+  if (W.size > 64 && Math.random() < 0.02) for (const [id, q] of W) if (now - q.t > 5) W.delete(id); // (ships gone)
+  return P.length ? { pts: P, x, y, now } : null;
+}
+function drawShipWake(ctx, u, T, f, s, B) {
+  // (drawn in the ship's frame, already translated and turned: back into world offsets from its stern)
+  const P = T.pts, n = P.length, c = Math.cos(-f), si = Math.sin(-f), hs = B / s;
+  const pt = (k, side) => {
+    const p = k < 0 ? { x: T.x, y: T.y, t: T.now, v: P[n - 1].v } : P[k], q = k < 0 ? P[n - 1] : P[Math.max(0, k - 1)], r = k < 0 ? null : k + 1 < n ? P[k + 1] : { x: T.x, y: T.y };
+    let tx = (r ? r.x : p.x) - q.x, ty = (r ? r.y : p.y) - q.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const age = clamp((T.now - p.t) / WAKE.life, 0, 1), off = side * (hs * 0.9 + WAKE.spread * age), wx = p.x - ty * off - u.x, wy = p.y + tx * off - u.y;
+    return { x: (wx * c - wy * si) * s, y: (wx * si + wy * c) * s, a: (1 - age) * (p.v || 0) };
+  };
+  ctx.save(); ctx.lineCap = 'butt';
+  for (const side of [0, -1, 1]) {
+    let prev = pt(-1, side);
+    for (let k = n - 1; k >= 0; k--) {
+      const cur = pt(k, side), a = (prev.a + cur.a) / 2;
+      if (a > 0.01) {
+        ctx.strokeStyle = side ? `rgba(235,248,255,${0.5 * a})` : `rgba(240,250,255,${0.2 * a})`;
+        ctx.lineWidth = Math.max(0.8, s * (side ? 0.025 + 0.045 * a : 0.08 + 0.2 * (1 - a)));
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(cur.x, cur.y); ctx.stroke();
+      }
+      prev = cur;
+    }
+  }
+  ctx.restore();
 }
 
 /** Short headlamps fitted to the three specialists' front corners. */

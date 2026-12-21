@@ -33,7 +33,7 @@ const FLEET_LOOK = {
   guns: { line: [[0.12, 0.06], [-0.05, 0.06], [0.3, 0.02]] },
   // the Flagship's main battery: its two turrets along its centreline (fractions of the frame: CAPITAL.flagship.battery.at
   // times its reach over the frame), their housing's radius and barrels' length (tiles)
-  battery: { r: 0.42, len: 0.85 },
+  battery: { r: 0.42, len: 0.85, art: 2.9, reach: 0.45, ring: 0.146 }, // (with the art: its frame across in tiles, 2.4 drawn about a fifth larger; the muzzles, and its team ring's radius, as shares of it)
   // the Flagship's launch rails along its deck: [from, to] along it, their side offsets
   rails: { from: -0.22, to: 0.24, off: [-0.045, 0.045] },
   shell: { core: '#fff6e0', glow: '#ffae4a' },
@@ -69,8 +69,9 @@ function drawCapital(ctx, u, sx, sy, z) {
   ctx.save();
   ctx.globalAlpha *= 0.22 * (TOD.active ? 1 - 0.45 * (TOD.state.pools || 0) : 1);
   ctx.translate(sx + z * 0.75, sy + z * 1.0); ctx.rotate(f);
-  ctx.fillStyle = 'rgba(4,8,14,1)';
-  ctx.beginPath(); ctx.ellipse(0, 0, H[0] * z, H[1] * z * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  const sil = art && typeof artShadow === 'function' ? artShadow(art) : null; // (its own silhouette, as the craft's)
+  if (sil) drawArtRaw(ctx, sil, 0, 0, F, 0);
+  else { ctx.fillStyle = 'rgba(4,8,14,1)'; ctx.beginPath(); ctx.ellipse(0, 0, H[0] * z, H[1] * z * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
   // At night its team lights, and its shield's soft blue spill, pool on the void under it (faint, under the hull).
   if (TOD.active && TOD.state.pools > 0.05 && typeof drawLightPool === 'function') {
@@ -150,8 +151,20 @@ function drawCapital(ctx, u, sx, sy, z) {
 function drawCapBattery(ctx, u, sx, sy, z, F) {
   const B = FLEET_LOOK.battery, fire = capFxOf(u, 'battery'), k = fire ? fire.t / fire.life : 1, col = PLAYER_COLORS[u.owner] || '#fff';
   const aim = fire ? fire.a : u.face || 0, kick = fire ? Math.max(0, 1 - k * 3) * 0.18 : 0;
+  const art = artFor('flagship-gun', u.owner), G = B.art * z; // (the Twin barbette, ART_GUIDE Batch 68: turned to its aim, kicked back as it fires)
   for (const at of CAPITAL.flagship.battery.at) {
     const [tx, ty] = capPt(u, sx, sy, F, (at * CAPITAL.r.flagship) / FLEET_LOOK.frame.flagship, 0), r = B.r * z;
+    if (art) {
+      const gx = tx - Math.cos(aim) * kick * z, gy = ty - Math.sin(aim) * kick * z, lit = TOD.active && TOD.state ? TOD.state.lights || 0 : 0;
+      drawArt(ctx, art, gx, gy, G, aim);
+      if (lit > 0.02) { // (at dusk and night its team ring still lit, as the code's was: the graded art goes dark)
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7 * lit; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, z * 0.05);
+        ctx.beginPath(); ctx.arc(gx, gy, B.ring * G, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      if (!fire || k > 0.6) continue;
+      capMuzzle(ctx, tx + Math.cos(aim) * B.reach * G, ty + Math.sin(aim) * B.reach * G, aim, z, k / 0.6);
+      continue;
+    }
     ctx.save(); ctx.translate(tx, ty);
     // the barrels (under the housing's front), recoiling as they fire
     ctx.rotate(aim);
@@ -164,18 +177,21 @@ function drawCapBattery(ctx, u, sx, sy, z, F) {
     ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, z * 0.045); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     if (!fire || k > 0.6) continue;
-    // the muzzle flash and smoke, as the broadsides'
-    const q = k / 0.6, mx = tx + Math.cos(aim) * (r * 0.2 + B.len * z) , my = ty + Math.sin(aim) * (r * 0.2 + B.len * z);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const rr = z * (0.4 + 0.6 * q), px = mx + Math.cos(aim) * z * 0.3 * (0.5 + q), py = my + Math.sin(aim) * z * 0.3 * (0.5 + q);
-    const fg = ctx.createRadialGradient(px, py, 0, px, py, rr);
-    fg.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - q)})`); fg.addColorStop(0.4, `rgba(255,174,74,${0.75 * (1 - q)})`); fg.addColorStop(1, 'rgba(255,110,40,0)');
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha *= 0.35 * (1 - q); ctx.fillStyle = 'rgba(170,170,175,1)';
-    ctx.beginPath(); ctx.arc(mx + Math.cos(aim) * z * (0.6 + 0.9 * q), my + Math.sin(aim) * z * (0.6 + 0.9 * q), z * (0.22 + 0.4 * q), 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    capMuzzle(ctx, tx + Math.cos(aim) * (r * 0.2 + B.len * z), ty + Math.sin(aim) * (r * 0.2 + B.len * z), aim, z, k / 0.6);
   }
+}
+
+/** The battery's muzzle flash and smoke at (mx, my), fired toward aim, q from 0 (the shot) to 1 (gone): as the broadsides'. */
+function capMuzzle(ctx, mx, my, aim, z, q) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const rr = z * (0.4 + 0.6 * q), px = mx + Math.cos(aim) * z * 0.3 * (0.5 + q), py = my + Math.sin(aim) * z * 0.3 * (0.5 + q);
+  const fg = ctx.createRadialGradient(px, py, 0, px, py, rr);
+  fg.addColorStop(0, `rgba(255,250,230,${0.95 * (1 - q)})`); fg.addColorStop(0.4, `rgba(255,174,74,${0.75 * (1 - q)})`); fg.addColorStop(1, 'rgba(255,110,40,0)');
+  ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha *= 0.35 * (1 - q); ctx.fillStyle = 'rgba(170,170,175,1)';
+  ctx.beginPath(); ctx.arc(mx + Math.cos(aim) * z * (0.6 + 0.9 * q), my + Math.sin(aim) * z * (0.6 + 0.9 * q), z * (0.22 + 0.4 * q), 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
 /** Capital ship u drawn plainly in code (no art yet): a faceted hull in gunmetal, its team strips, deck or turrets. */
