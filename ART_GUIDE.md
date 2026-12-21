@@ -114,7 +114,7 @@ should keep (`DUSK_BIOMES`: three stops, `sun`, `tint`, `shade`, for golden hour
 | The Polar Caps | pastel peach and pink, long blue shade | ice glints in the air |
 | Cinderlands (volcanic) | ember red fused with the lava | the lava glows up early, embers rising |
 | Steamwells | gold to rose | steam plumes lit gold, shafts through the steam |
-| Argos (the moon) | none: no air to redden the light | the evening's warm cast taken out, a hard terminator sweeping east to west in a minute |
+| Argos (the moon) | none: no air to redden the light | the evening's warm cast taken out (the ground goes colourless, the resources keep their colours: `duskResColour`), a hard terminator sweeping east to west in a minute |
 | The Hollow | none: it's underground | |
 
 **Long shadows (Nov 2026 redraw, waiting for the owner's approval):** with the sun low every building throws a long, soft
@@ -810,7 +810,8 @@ detail), with the same seamless-tile prompt as above: *"rust-ochre sandy ground"
 *"dark brown rock plateau, cracked"*.
 
 Boulders, Ore veins and Crystal clusters have a version for each biome
-([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)); the other resources look the same on every world.
+([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)) but Argos's, which draws the Desert's (and so
+every space map: they are Argos's ground); the other resources look the same on every world.
 
 Bridges, tunnels and overpasses are drawn by the game itself for now (they have to join up with each other on any
 side); ask Claude Code if you'd like those as art too. An overpass is drawn in two layers: its shadow on the
@@ -2300,7 +2301,7 @@ LAZY_BIOMES).
 | The Long Grass (savanna) | `biomes/savanna/…` | Sun-bleached stone, ochre lichen, dry tufts |
 | Blackwater (swamp) | `biomes/swamp/…` | Wet, shinier rock, green slime, mud and reeds |
 | Cinderlands (volcanic) | `biomes/volcanic/…` | Ash on grey rock, cinders |
-| Argos (lunar) | `biomes/lunar/…` | Regolith dust |
+| Argos (lunar) | `biomes/lunar/…` (on file, not used) | Regolith dust. Retired Dec 21 2026 (the owner: on the space maps "they're all grayscale and hard to see"): grey on the grey regolith, so Argos and every space map draw the Desert's set instead, and it isn't loaded |
 | The Bloom (alien) | `biomes/alien/…`, also `boulder-glow` | Violet Bloom growth with glowing caps |
 | Steamwells (springs) | `biomes/springs/…` | Sulphur-yellow crust, mineral-orange foot |
 | The Shoals (tropical) | `biomes/tropical/…` | Seaweed, pale sand and shells |
@@ -2311,7 +2312,10 @@ makes them load with the biome). In the game (`resArt` in `js/render.js`): each 
 (`renderBiomeAt`, so a two-biome map and Hollowgate's caves pick per tile), else the Desert's; the deposit still shrinks as
 it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bloom's caps) is added in the night glow map
 (`resourceGlow`), only with the sprite it belongs to. When a biome's set arrives the map is baked again (`bakedArt`). The
-code drawing stays the last fallback.
+code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the colour out of the
+ground; the deposits in view are drawn again over it in `color` blend at the grade's strength (`duskResColour` in
+`js/sunset.js`; Boulders at about half), so they keep their colours while the ground goes grey; on the minimap Argos's
+Boulder dots are warm sandstone (`[R_BOULDER]` in its `mm`), not grey.
 
 ### Batch 63: the heron (installed; its rings and shadow drawn in code)
 

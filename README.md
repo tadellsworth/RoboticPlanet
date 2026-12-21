@@ -6859,7 +6859,11 @@ Boulders, Ore veins and Crystal clusters are dressed for each biome (ART_GUIDE B
 moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
 Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `resourceGlow`). `resArt` takes
 the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
-`renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`).
+`renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`). Argos (and so every space map:
+The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,
+Dec 21 2026: the resources there were grey and hard to see); through Argos's colourless dawn and dusk grade the deposits
+in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colours, and Argos's
+minimap Boulder dots are warm sandstone.
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
 composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays

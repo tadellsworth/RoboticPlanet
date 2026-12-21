@@ -123,7 +123,8 @@ const BIOME_LOOK = {
       rock: '#3e4045', rockTop: '#56585d', rockHi: '#8c8e93', rockShadow: '#121316' },
     hi: '244,247,255', lo: 'rgba(8,10,16,0.24)',
     grain: ['rgba(40,42,48,0.22)', 'rgba(222,226,234,0.2)', 'rgba(150,152,158,0.6)', 'rgba(8,9,12,0.42)'],
-    mm: { ground: [120, 122, 127], water: [88, 104, 119], rock: [64, 66, 70], ramp: [156, 158, 163] },
+    // (a Boulder's dot warm sandstone, as its art is here: the Desert's set, resArt; grey on the grey regolith was lost)
+    mm: { ground: [120, 122, 127], water: [88, 104, 119], rock: [64, 66, 70], ramp: [156, 158, 163], [R_BOULDER]: [214, 184, 140] },
   },
   alien: {
     level: [['#46355e', '#523e6f'], ['#554073', '#614982'], ['#614982', '#6c5292'], ['#6a518f', '#76599f'], ['#74589c', '#8061ac']],
@@ -207,7 +208,7 @@ function applyBiome() {
   if (typeof wildOn === 'function' && wildOn()) ensureMurmurArt();
   if (S && ((S.landmarks && S.landmarks.length) || S.town || pathfinderHull()) && typeof ensureLandmarkArt === 'function') ensureLandmarkArt(); // (js/landmarks.js; Passenger Town's welcome signs and the Pathfinder's hull too)
   if (S && spaceMap() && typeof ensureSpaceArt === 'function') ensureSpaceArt(); // (js/space.js: the space maps only)
-  if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp }); }
+  if (!THEME_DESERT.cliffTop) { Object.assign(THEME_DESERT, THEME); Object.assign(MM_DESERT, { ground: MM_COLORS.ground, water: MM_COLORS.water, rock: MM_COLORS.rock, ramp: MM_COLORS.ramp, [R_BOULDER]: MM_COLORS[R_BOULDER] }); }
   const primary = R.primaryRegion = biomeRegion(biome());
   // (Hollowgate: the caves are a second region of their own, the Hollow's, over S.cave's tiles; no other second biome there.)
   const second = R.secondRegion = S.cave ? biomeRegion('hollow') : S.settings?.biome2 ? biomeRegion(S.settings.biome2) : null;
@@ -4461,6 +4462,8 @@ function resArtScale(type, amt, grow, i, j) {
  * A Boulder's, Ore vein's or Crystal cluster's art (or, with glow, its light at night) for the biome at tile i, j (each
  * region its own on a two-biome map; without a tile, the map's): the biome's own (ART_GUIDE Batch 64, loaded with the
  * biome), else the Desert's, which is also every biome's while its own is on its way. A glow goes with the sprite drawn.
+ * Argos (the lunar biome, and so every space map) draws the Desert's: its own grey-dusted set was lost on the grey
+ * regolith (the owner, Dec 21 2026: "make the resources be normal colored"), so it isn't loaded (art-manifest.js).
  */
 function resArt(type, i, j, glow) {
   const k = RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());

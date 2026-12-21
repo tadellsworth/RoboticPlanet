@@ -527,6 +527,7 @@ function duskTerminator(ctx, ox, oy, z, D) {
   ctx.globalAlpha = 0.85 * a;
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, R.w, R.h);
+  duskResColour(ctx, ox, oy, z, 0.85 * a);
   // The line's place: across the map in a minute (dusk from 340 s, dawn from 700 s), east to west.
   const sweep = D.dawn ? (((x - DUSK_TIMES.dawn[0] - 5) % DUSK_TIMES.len) + DUSK_TIMES.len) % DUSK_TIMES.len : x - DUSK_TIMES.dusk[0] - 55;
   const p = clamp(sweep / 60, 0, 1), line = ox + S.W * z * (1.12 - 1.24 * p), soft = Math.max(2, z * 0.35);
@@ -550,6 +551,40 @@ function duskTerminator(ctx, ox, oy, z, D) {
   ctx.beginPath();
   for (let y = 0; y <= R.h + 8; y += 8) { const x = D.lineAt(y) + (D.dawn ? soft * 0.4 : -soft * 0.4); if (y === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
   ctx.stroke();
+}
+
+/**
+ * The resources keep their colours through Argos's colourless grade (the owner, Dec 21 2026: on the space maps they were
+ * all grey and hard to see): each deposit in view is drawn again in 'color' (its hue and saturation over the graded
+ * ground's lightness) at the strength the grade took out, so Ore stays orange, Crystal violet, Fiber's cane teal and
+ * Uranium green while the ground goes grey and the night still darkens them. Oil is black anyway; a deposit under a road
+ * shows faintly, as it is baked. Looks only.
+ */
+function duskResColour(ctx, ox, oy, z, a) {
+  if (!S || !S.res || a < 0.02 || z < 4 || typeof resArt !== 'function') return;
+  const i0 = clamp(Math.floor(-ox / z) - 1, 0, S.W - 1), i1 = clamp(Math.ceil((R.w - ox) / z) + 1, 0, S.W - 1);
+  const j0 = clamp(Math.floor(-oy / z) - 1, 0, S.H - 1), j1 = clamp(Math.ceil((R.h - oy) / z) + 1, 0, S.H - 1);
+  const reed = typeof reedArt === 'function' && typeof reedVariant === 'function';
+  ctx.save();
+  ctx.globalCompositeOperation = 'color';
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const t = j * S.W + i, r = S.res[t];
+    if (!r || r === R_OIL) continue;
+    const under = S.road[t] || (S.rail && S.rail[t]);
+    if (r === R_STALK) {
+      if (!reed) continue;
+      const P = reedVariant(i, j);
+      ctx.globalAlpha = a * (under ? 0.4 : 1);
+      drawArt(ctx, reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + P.dx) * z, oy + (j + 0.5 + P.dy) * z, z);
+      continue;
+    }
+    const art = (r === R_BOULDER || r === R_ORE || r === R_CRYSTAL ? resArt(r, i, j) : ART[RES[r].key]) || (r === R_VEIN ? ART['vein-hollow'] : null);
+    if (!art) continue; // (a deposit drawn in code, while its art loads: it comes back once the art is in)
+    // (as drawResource; a Boulder's pale sandstone at half: in full it came out salmon over the grey)
+    ctx.globalAlpha = a * (under ? 0.4 : 1) * ((r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? 0.85 : 1) * (r === R_BOULDER ? 0.55 : 1);
+    drawArt(ctx, art, ox + (i + 0.5) * z, oy + (j + 0.5) * z, z * resArtScale(r, S.amt[t], S.grow[t], i, j));
+  }
+  ctx.restore();
 }
 
 /** The night side of Argos's bowed terminator (D.lineAt), shifted `off` px toward the night, as the current path. */
