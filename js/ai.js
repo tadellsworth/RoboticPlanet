@@ -1335,9 +1335,11 @@ function aiThink(p) {
   const fCost = BDEFS.foundry.cost;
   const forFoundry = !me.some((b) => b.type === 'foundry' && (b.built || (b.stock.alloy || 0) + (b.inc.alloy || 0) >= fCost.alloy));
   const labSave = aiLabSaving(p, aiArmyOf(p)); // (saving for an upgrade, its Foundry resting for it: AI_LAB)
+  const navyDry = aiNavyDry(p, me); // (its Destroyers out of shells with no Ammo at its Ports: aiNavyDry)
   for (const b of me) {
     const cap = AI_CAPS[b.type];
     if (!cap || !b.built || b.feeRest) continue; // (resting for a seized megastructure's fee: below)
+    if (navyDry && b.type === 'armory' && !forFoundry) { if (b.paused && (stockNow.ammo || 0) < cap[1]) setPaused(b, false); continue; }
     if (forBridge && (b.type === 'armory' || b.type === 'fab')) { if (!b.paused) setPaused(b, true); continue; }
     if (b.type === 'armory' && S.time - (P.seaKit ?? -999) < 5 && (stockNow.ammo || 0) >= 4) { if (!b.paused) setPaused(b, true); continue; } // (Long Haul: Seas: the founding kit's Alloy first, aiSeas)
     // (Saving for a railway, aiRail, with the army it wants (P.railRest, the Foundry resting for it): the Ammo Plant and
@@ -1570,7 +1572,7 @@ function aiThink(p) {
       const st = getE(P.rail.a), trains = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].rail).length, due = Math.max(0, AI_RAIL.trains - trains);
       if (st && !st.dead && due && spare <= due) b.mode = 'off';
     }
-    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest || mdRest) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
+    if (((forMissiles || (needArmory && !opening) || bridging) && workers >= staffed + 3) || (bridging && (P.bridgeNeed || (S.time - (P.seaKit ?? -999) < 5 && aiSeaLead(p, army))) && army >= Math.min(wantArmy, 8)) || railRest || labRest || mdRest || S.time - (P.navRest ?? -999) < 5) { b.mode = 'off'; delete b.orders.hauler; delete b.orders.truck; }
     // Haulers when short; while the army is well behind, only when badly short.
     else if ((kinds.hauler || 0) < Math.min(armyBehind ? Math.min(wantHaulers, 6) : wantHaulers, lean ? lean.hauler : Infinity) && !(b.orders.hauler > 0)) b.orders.hauler = 1;
     else if ((kinds.tanker || 0) < wantTankers && !(b.orders.tanker > 0)) b.orders.tanker = 1;
@@ -2364,6 +2366,12 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
 const AI_NAVY = {
   from: 540, most: { easy: 1, medium: 1, normal: 2, hard: 3, warlord: 3, sovereign: 3 }, batteries: { easy: 1, medium: 1, normal: 2, hard: 3, warlord: 4, sovereign: 4 },
   seen: 13, seenFor: 600, guard: 4, hunt: 45, portHit: 11, battR: 6,
+  // The shipyard (aiNavyYard): the Foundry rests at most `rest` s a Destroyer for its parts, only with the army at most
+  // `behind` short of its rival's; other ship orders wait for it `hold` s at most. At sea: a ship under `hurt` of its hit points with enemy guns near goes home before it
+  // sinks; an enemy Destroyer within `defend` tiles of its Port is met there; enemy aircraft within `air` tiles of its
+  // Ports or ships draw a free one over for its laser; a Coastal Battery is shelled only by `batt` ships together (or
+  // `battLand` with a landing of its own ashore within `landR` tiles of it).
+  rest: 240, hold: 360, behind: 2, hurt: 0.5, defend: 12, air: 12, batt: 3, battLand: 2, landR: 9,
 };
 /** What rival p has at stake at sea: the bodies of water its Ports open onto, and what of the enemy's is on them. Null with nothing there. */
 function aiNavyStake(p, ports) {
@@ -2397,6 +2405,7 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
   const most = AI_NAVY.most[S.difficulty] ?? 2, want = Math.min(most, (stake.mine ? 1 : 0) + (stake.ships || stake.ports ? 1 : 0) + stake.wars);
   const onOrder = S.buildings.reduce((n, b) => n + (!b.dead && b.owner === p && b.yard ? b.yard.destroyer || 0 : 0), 0);
   if (yard && !botBanned(p, 'destroyer') && ds.length + onOrder < want && !onOrder && army >= lvl.threshold + 2 && S.time - (P.seaKit ?? -999) >= 5) orderAtYard(yard, 'destroyer', 1);
+  aiNavyYard(p, yard, ds, stake, army);
   // 2) Coastal Batteries by our Ports, once an enemy warship or Ferry has come near them.
   if (canBuild && P.navSeen !== undefined && S.time - P.navSeen < AI_NAVY.seenFor && !me.some((b) => b.type === 'coastal' && !b.built)) {
     const have = me.filter((b) => b.type === 'coastal'), cap = AI_NAVY.batteries[S.difficulty] ?? 2;
@@ -2409,6 +2418,15 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
   }
   if (!ds.length) return;
   // 3) Each Destroyer's job.
+  const batt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && b.type === 'coastal');
+  const covered = (x, y, r) => batt.some((b) => dist2(b.x + 0.5, b.y + 0.5, x, y) <= r * r);
+  const foeDs = stake.foes.filter((v) => BOTS[v.type].destroyer);
+  // Badly hurt with enemy guns near (an enemy Destroyer, a Battery in reach): home before it sinks, not at its last third
+  // as the ship turns by itself (navalLow).
+  for (const u of ds) {
+    if (u.inside || (u.task && u.task.type === 'nhome') || u.hp >= u.maxHp * AI_NAVY.hurt) continue;
+    if (foeDs.some((v) => dist2(v.x, v.y, u.x, u.y) <= (DESTROYER.gun.range + 3) ** 2) || covered(u.x, u.y, BDEFS.coastal.range + 1)) orderNavy(p, [u.id], 'home');
+  }
   const free = ds.filter((u) => !(u.task && u.task.type === 'nhome') && !navalLow(u));
   const busy = new Set();
   // (an escort whose ship is tied up at home, not on a landing, is free again)
@@ -2426,9 +2444,17 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
     const d = cand.reduce((a, b) => (dist2(b.x, b.y, c.x, c.y) < dist2(a.x, a.y, c.x, c.y) ? b : a));
     orderNavy(p, [d.id], 'escort', c.id);
   }
+  // An enemy Destroyer off one of our Ports: met there by all that are free, if they are as many (or a Battery of ours
+  // covers the Port).
+  const ours = me.filter((b) => b.built && b.type === 'coastal');
+  for (const b of ports) {
+    const raider = foeDs.filter((v) => dist2(v.x, v.y, b.x + 0.5, b.y + 0.5) <= AI_NAVY.defend * AI_NAVY.defend).sort((a, c) => dist2(a.x, a.y, b.x, b.y) - dist2(c.x, c.y, b.x, b.y))[0];
+    if (!raider) continue;
+    const mine = idle().filter((u) => shipComps(u).includes(seaNet().comp[tIdx(Math.floor(raider.x), Math.floor(raider.y))]));
+    const theirs = foeDs.filter((v) => dist2(v.x, v.y, raider.x, raider.y) <= 100).length;
+    if (mine.length && (mine.length >= theirs || ours.some((c) => dist2(c.x, c.y, b.x, b.y) <= 64))) { orderNavy(p, mine.map((u) => u.id), 'attack', raider.id); for (const u of mine) u.navAt = S.time; }
+  }
   // Hunting: the nearest enemy ship afloat that no Battery covers, if we bring at least as many as meet us there.
-  const batt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && b.type === 'coastal');
-  const covered = (x, y, r) => batt.some((b) => dist2(b.x + 0.5, b.y + 0.5, x, y) <= r * r);
   for (const u of idle()) {
     if (u.task && u.task.type === 'nattack' && navalValid(u, u.task)) continue;
     const pick = stake.foes.filter((v) => !v.dead && !v.inside && dist2(v.x, v.y, u.x, u.y) <= AI_NAVY.hunt * AI_NAVY.hunt && shipComps(u).includes(seaNet().comp[tIdx(Math.floor(v.x), Math.floor(v.y))]) && !covered(v.x, v.y, BDEFS.coastal.range + 1))
@@ -2439,22 +2465,88 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
       if (mine.length >= theirs) { orderNavy(p, mine.map((w) => w.id), 'attack', pick.id); for (const w of mine) w.navAt = S.time; continue; }
     }
   }
+  // A Coastal Battery on its water: shelled only by AI_NAVY.batt ships together (a lone one is sunk by it: it outranges
+  // the Destroyer), or AI_NAVY.battLand with warbots of ours landed within AI_NAVY.landR tiles of it.
+  let left = idle().filter((u) => !(u.task && u.task.type === 'nattack') && u.hp >= u.maxHp * 0.8 && dMag(u) >= DESTROYER.mag / 2);
+  if (left.length >= AI_NAVY.battLand && batt.length) {
+    const comps = shipComps(left[0]);
+    const landed = (b) => S.rallies.some((r) => r.owner === p && r.landing && dist2(r.x, r.y, b.x + 0.5, b.y + 0.5) <= AI_NAVY.landR * AI_NAVY.landR && rallyMembers(r.id).length >= 2);
+    const tgt = batt.filter((b) => portComps(b).some((c) => comps.includes(c)) && (left.length >= AI_NAVY.batt || landed(b)) && batt.filter((c) => c !== b && dist2(c.x, c.y, b.x, b.y) <= 100).length === 0)
+      .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
+    if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
+  }
+  left = idle().filter((u) => !(u.task && u.task.type === 'nattack'));
   // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
-  const left = idle().filter((u) => !(u.task && u.task.type === 'nattack'));
   if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
     const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep));
     const tgt = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].port && portComps(b).some((c) => shipComps(left[0]).includes(c)) && !covered(b.x + 0.5, b.y + 0.5, AI_NAVY.portHit + 1) && !guns.some((g) => dist2(g.x, g.y, b.x, b.y) <= 64))
       .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
     if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
   }
-  // On guard: off our most exposed Port (the one furthest from home), not tied up.
-  const post = ports.slice().sort((a, b) => dist2(b.x, b.y, lander.x, lander.y) - dist2(a.x, a.y, lander.x, lander.y))[0];
+  // On guard: off our most exposed Port (the one furthest from home), not tied up; or, with enemy aircraft over one of
+  // our Ports, off that one, for the laser.
+  const air = S.bots.filter((v) => !v.dead && foes(v.owner, p) && v.owner >= 0 && BOTS[v.type].air && v.flight);
+  const bombed = air.length ? ports.find((b) => air.some((v) => dist2(v.x, v.y, b.x + 0.5, b.y + 0.5) <= AI_NAVY.air * AI_NAVY.air)) : null;
+  const post = bombed || ports.slice().sort((a, b) => dist2(b.x, b.y, lander.x, lander.y) - dist2(a.x, a.y, lander.x, lander.y))[0];
   for (const u of left) {
     if (u.task && u.task.type === 'nattack') continue;
     if (u.task && (u.task.type === 'nhold' || u.task.type === 'nmove') && dist2(u.task.i, u.task.j, post.x, post.y) <= AI_NAVY.guard * AI_NAVY.guard * 2) continue;
     const s = navalSpot(u, post.x + 0.5, post.y + 0.5, AI_NAVY.guard, 1.5);
     if (s >= 0) orderNavy(p, [u.id], 'move', 0, s % S.W, (s / S.W) | 0);
   }
+}
+/**
+ * The shipyard with a Destroyer on order (aiNavy). Ordered one at a time, it used to wait behind every Ferry and Container
+ * Ship ordered after it (the yard builds them first: BDEFS.port.yard) and on Alloy and Chips its Bot Foundry ate as they
+ * came: on Long Haul: Seas seed 11 one ordered at minute 9 was never launched. Now its first
+ * Destroyer (and another while enemy Destroyers outnumber its own) comes first: once it has a Ferry afloat, the yard's
+ * other ship orders are held (P.navHeld) and put back once it's launched (or after AI_NAVY.hold s, so a long wait for
+ * parts doesn't keep its Ferries and shipping from the islands), the yard is set to High priority (its parts and Fuel come first), and,
+ * with the army no more than AI_NAVY.behind short of its rival's and nothing at its gates, the Bot Foundry rests while
+ * the yard waits for Alloy or Chips, AI_NAVY.rest s at most a Destroyer (P.navRest: aiThink). The same orders a player
+ * gives (a yard's orders, a building's priority, the Foundry's mode).
+ */
+function aiNavyYard(p, yard, ds, stake, army) {
+  const P = S.players[p];
+  const on = !!(yard && yard.yard && yard.yard.destroyer > 0);
+  const ferries = S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+  const first = on && (!ds.length || stake.wars > ds.length);
+  // (held orders back as they were: no more than that on order, whatever was ordered again meanwhile)
+  const release = () => { const b = getE(P.navHeld.yard); if (b && !b.dead && b.owner === p) for (const k in P.navHeld.n) { const n = P.navHeld.n[k] - ((b.yard && b.yard[k]) || 0); if (n > 0) orderAtYard(b, k, n); } P.navHeld = null; };
+  if (!first) {
+    if (P.navHeld) release();
+    if (P.navPrio) { const b = getE(P.navPrio); if (b && !b.dead && b.prio === 'high') delete b.prio; P.navPrio = 0; }
+    P.navRestFor = null;
+    return;
+  }
+  const made = (P.madeBots && P.madeBots.destroyer) || 0;
+  if (!P.navRestFor || P.navRestFor.n !== made) P.navRestFor = { n: made, t: 0, since: S.time };
+  // (its first Ferry is never held back: with none afloat it comes first, as before; nor any for more than AI_NAVY.hold s)
+  if (P.navHeld && S.time - P.navRestFor.since > AI_NAVY.hold) release();
+  else if (ferries && S.time - P.navRestFor.since <= AI_NAVY.hold) {
+    if (!P.navHeld || P.navHeld.yard !== yard.id) P.navHeld = { yard: yard.id, n: {} };
+    for (const k of BDEFS[yard.type].yard) if (k !== 'destroyer' && yard.yard[k] > 0) { P.navHeld.n[k] = Math.max(P.navHeld.n[k] || 0, yard.yard[k]); orderAtYard(yard, k, 0); }
+  }
+  if (!yard.prio) { yard.prio = 'high'; P.navPrio = yard.id; }
+  if (nextYardKind(yard) !== 'destroyer') return;
+  // (the Foundry's rest, for the parts: not for Fuel, which it doesn't take)
+  const free = (g) => (yard.stock[g] || 0) - (yard.res[g] || 0) + (yard.inc[g] || 0), rd = BOTS.destroyer.round;
+  const short = free('alloy') < rd.alloy || free('chip') < rd.chip;
+  if (short && P.navRestFor.t < AI_NAVY.rest && army >= aiArmyOf(rivalOf(p)) - AI_NAVY.behind && !(P.homeCall > S.time)) {
+    P.navRest = S.time; P.navRestFor.t += S.time - (P.navRestFor.at ?? S.time);
+  }
+  P.navRestFor.at = S.time;
+}
+/**
+ * Are rival p's Destroyers short of shells with no Ammo at any of its Ports? Then its Ammo Plant works on whatever it is
+ * saving for (aiThink): with a little Ammo held in its Keeps and Command Base, the rests for a founding kit, an upgrade or
+ * a missile site kept it paused, its Outposts held the rest, and on Long Haul: Seas seed 21 both rivals' Ports stood
+ * empty from the first Destroyer to the end, the ships going out with empty magazines. Never on a map with no Destroyers.
+ */
+function aiNavyDry(p, me) {
+  if (!warOn() || !navalMap()) return false;
+  if (!S.bots.some((u) => !u.dead && u.owner === p && isWarship(u) && dMag(u) < DESTROYER.mag / 2)) return false;
+  return !me.some((b) => b.built && BDEFS[b.type].port && (b.stock.ammo || 0) - (b.res.ammo || 0) + (b.inc.ammo || 0) >= 1);
 }
 /** A shore tile of rival p's by its Port f for a Coastal Battery: on its land, within AI_NAVY.battR, facing the most open water. */
 function aiCoastSpot(p, f) {

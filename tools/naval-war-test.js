@@ -176,5 +176,33 @@ for (const n of [1, 2, 3]) {
   check('a save with warships and shells in flight hashes the same loaded', r.same && r.shells > 0, r);
 }
 
+// ---- 7. A Port holds its Destroyers' Ammo and Fuel (no other delivery takes it), a shipyard its Destroyer's Fuel, and a
+// Destroyer waiting in an empty Port has its Ammo asked for first; one in with 70 to 80 Fuel fills up and goes.
+{
+  const r = run(mk(), `${SETUP}
+    const s = shore(3); if (!s) return { shore: false };
+    const port = addBuilding(0, 'port', s.i, s.j, true);
+    port.stock.ammo = 6; port.stock.fuel = 6;
+    const out = { before: [freeSupply(port, 'ammo'), freeSupply(port, 'fuel')], pf: PORT_FUEL, hop: YARD.hopper, pa: DESTROYER.portAmmo };
+    const d = ship(0, 'destroyer', s.i + s.di * 3, s.j + s.dj * 3);
+    S.tick++;
+    out.held = [freeSupply(port, 'ammo'), freeSupply(port, 'fuel'), keepSupply(port, 'ammo')];
+    orderAtYard(port, 'destroyer', 1);
+    out.yard = supplyOf(port, 'fuel');
+    port.stock.ammo = 0; d.mag = 0; enterBuilding(d, port); d.task = { type: 'nhome' };
+    out.dry = portShipsDry(port);
+    // Tied up with 75 Fuel (over the 70 where ships fill up by themselves, under its 80 to be ready): it fills up and goes.
+    port.stock.ammo = 8; port.stock.fuel = 4; d.mag = DESTROYER.mag; d.hp = d.maxHp; d.bat = 75;
+    d.task = { type: 'nhome', re: { type: 'nhold', i: s.i + s.di * 4, j: s.j + s.dj * 4 } };
+    step(5);
+    out.fuelGo = !!d.task && d.task.type === "nhold" && d.bat > 90 && port.stock.fuel === 3;
+    return out;
+  `);
+  check('a Port holds 4 Ammo and its Fuel for its Destroyers, none before it has any', r.before && r.before[0] === 6 && r.before[1] === 6 && r.held[0] === 6 - r.pa && r.held[1] === 6 - r.pf && r.held[2] === 6 - r.pa, r);
+  check('a shipyard with a Destroyer on order holds a round\'s Fuel', r.yard === 6 - r.hop, r);
+  check('a Destroyer waiting in a Port with no Ammo makes its Ammo urgent', r.dry === true, r);
+  check('a Destroyer tied up with 70 to 80 Fuel fills up and takes up its order', r.fuelGo === true, r);
+}
+
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

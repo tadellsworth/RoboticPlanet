@@ -912,6 +912,14 @@ so build them together.
 - The rival builds them only where its Ports share water with an enemy's Ports or ships; caps by level (one, two,
   three Destroyers; one to four Batteries). Open: Destroyers escorting its Container Ships on Islands and Lakes (it
   escorts what sails; most of its shipping is Ferries), and a rival Destroyer screen for a beach landing's approach.
+- Rival naval play, Dec 21 2026 (`aiNavyYard`, `aiNavyDry`, the Port's held Ammo and Fuel, `navalArmPort`): measured on
+  all-computer Warlord games (Long Haul: Seas and Islands, seeds 3, 7, 11, 21, 70 minutes) its Destroyers were short of
+  three things: parts (the yard built every Ferry and Container Ship first, the Foundry ate the Alloy and Chips), Ammo
+  (a Port's 4 were carried back out to Outposts; its Ammo Plant sat paused for a founding kit or an upgrade while its
+  Outposts held 30 and more; an island Port has none unless shipped) and Fuel (one tied up with 70 to 80 waited for ever:
+  ships fill up only under 70, it went at 80). Open: the Alloy itself is the limit on these maps (a Destroyer is 12, the
+  Ammo Plant waits on it too); Outposts' Ammo hoard; a Destroyer screen for the beach landing; Coastal Batteries shelled
+  with a landing's warbots as the land support (`battLand`) rarely comes up, as its landings go where no guns are.
 - Open for later: the Destroyer in the Ship refits (Mk II/III), a recall-to-yard button on the Port panel's Ships list,
   sound of its own (it uses the shot and laser sounds), and morning and evening renders for the art (graded from day).
 
