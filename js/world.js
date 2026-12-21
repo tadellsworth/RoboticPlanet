@@ -8191,6 +8191,7 @@ function checkSave(o) {
     if (u.gJob != null && !(Number.isSafeInteger(u.gJob) && u.gJob > 0)) bad();
     if (u.task?.type === 'stand' && !(Number.isInteger(u.task.i) && Number.isInteger(u.task.j) && u.task.i >= 0 && u.task.j >= 0 && u.task.i < o.W && u.task.j < o.H && (u.task.target == null || (Number.isSafeInteger(u.task.target) && u.task.target > 0)))) bad(); // (Hold: orderStand)
     // A Destroyer (sim.js "Warships"): its magazine, and its order's tiles and ids.
+    if (BOTS[u.type].destroyer && u.dryT != null && !Number.isFinite(u.dryT)) bad();
     if (BOTS[u.type].destroyer && u.mag != null && !(Number.isFinite(u.mag) && u.mag >= 0 && u.mag <= DESTROYER.mag)) bad(); // (a Line Ship's u.mag is its own: CAPITAL)
     if (BOTS[u.type].destroyer && u.task) {
       const T = u.task, tile = (i, j) => Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < o.W && j < o.H, id = (v) => v == null || (Number.isSafeInteger(v) && v >= 0);
