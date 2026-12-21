@@ -1122,7 +1122,7 @@ function airCrash(type) { return Object.prototype.hasOwnProperty.call(AIR_CRASH,
  * unless you take the land back.
  */
 const CIV_CLAIM = 2, BUILD_REACH = 10, CUT_CRUMBLE = 90;
-const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
+const DEFENCE_TYPES = new Set(['turret', 'minigun', 'bunker', 'disruptor', 'mortar', 'flak', 'sam', 'pdturret', 'keep', 'wall', 'gate', 'silo', 'nukesilo', 'lance', 'dome', 'sunder', 'coastal']);
 const RUNWAY_LEN = 5, ROLL_ACCEL = 0.42, ROLL_BRAKE = 0.75, PLANE_TURN = 1.1, PLANE_CLIMB = 3;
 const AIR_EDGE = 1.5; // planes keep their turning spots this far inside the map's edge
 const SECLUDED_REACH = 16; // warbots at a cut-off post (a Drop Outpost) only go this far from it: for repairs, rally flags and attacks
@@ -2359,9 +2359,21 @@ const BDEFS = {
     mortar: { reload: 5, shells: 3, damage: 6, splash: 1.5, splashDamage: 3, most: 6, flight: 1.6, bld: 3 }, // (bld: what a shell does to a building it's aimed at: see ORDERS.focus)
   },
   flak: {
-    name: 'Flak Gun', desc: 'A twin anti-aircraft gun. It fills the sky round enemy aircraft out to 7 tiles with bursting shells, leading them as they fly: each burst hurts any aircraft within about a tile of it. A plane can get through one quick pass, but not circling over a few of these. It bursts an enemy Mass Driver\'s canisters flying over too, when no aircraft is in reach. It can\'t hit anything on the ground. Fires Ammo (8 shells each).',
-    cost: { cement: 4, alloy: 3 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 14, buildTime: 10, war: true,
-    flak: { reload: 1.0, shells: 8, salvo: 2, damage: 4, splash: 1.0, speed: 14, scatter: 0.7 },
+    name: 'Flak Gun', desc: 'A cheap twin anti-aircraft gun. It fills the sky round enemy aircraft out to 7 tiles with bursting shells, leading them as they fly: each burst hurts any aircraft within about a tile of it, but only about half its shells burst close enough to the plane it aims at (the rest go wide, and may catch another plane in a swarm). One gun alone seldom brings a bomber down on one pass; three or four covering the way in do. It bursts an enemy Mass Driver\'s canisters flying over too, when no aircraft is in reach. It can\'t hit anything on the ground. Fires Ammo (8 shells each).',
+    cost: { cement: 3, alloy: 2 }, ammo: 'ammo', ammoCap: 4, range: 7, armor: 14, buildTime: 10, war: true,
+    // (Air defence, Dec 21 2026: cheaper, was 4 Cement 3 Alloy; each shell rolls `hit` (hash2: lockstep-safe) to burst
+    // within `scatter` of where it leads the plane, else `wide` tiles off: a few guns, not one, stop a bomber.)
+    flak: { reload: 1.0, shells: 8, salvo: 2, damage: 5, splash: 1.0, speed: 14, scatter: 0.7, hit: 0.55, wide: [1.4, 2.4] },
+  },
+  // The SAM Launcher: long-range guided missiles from a rack (updateSam, S.sams in js/sim.js). `sam`:
+  //   rack    missiles it holds; reload  s to load one more (1 Ammo each, one rail at a time); gap  s between launches
+  //   damage  a hit (two down a Vulcan Bomber, 16; four an Airship, 40); hit  chance a missile hits (hash2), else it
+  //           bursts `miss` tiles off; speed  tiles a second; turn  radians a second it steers; life  s before it
+  //           self-destructs; slew  radians a second the launcher turns
+  sam: {
+    name: 'SAM Launcher', short: 'SAM', desc: 'A surface-to-air missile launcher: a rack of 4 guided missiles on a turning mount. It locks onto enemy aircraft out to 11 tiles (bombers and Airships first, then Gunships, then anything else that flies) and sends a missile after it that steers all the way in: most hit, and each hit does 10, so two bring down a Vulcan Bomber and a full rack an Airship. It won\'t send a missile at a plane that those already on their way will finish. It reloads one missile every 9 seconds, 1 Ammo each, so a rack fired off takes a while to fill again: costly, but one Launcher stops a lone bomber on its way in. Flak is cheaper against many planes at once. It can\'t hit anything on the ground.',
+    cost: { cement: 5, alloy: 5, chip: 3 }, ammo: 'ammo', ammoCap: 4, range: 11, armor: 16, buildTime: 16, war: true,
+    sam: { rack: 4, gap: 0.6, reload: 9, damage: 10, hit: 0.85, speed: 15, turn: 8, life: 2.6, slew: 3, miss: 1.1 },
   },
   // The Coastal Battery (the owner's naval war, Nov 28 2026; sim.js "Warships"): a heavy gun on the shore that outranges
   // the Destroyer. Naval maps only; on land beside open water, like a Port.
@@ -2697,14 +2709,14 @@ const BDEFS = {
 
 /** Order of the build menu. (Viaducts and Ropeways aren't in it: they're placed from Paths, like Ramps and Walls.) */
 const BUILD_MENU = ['harvester', 'quarry', 'mine', 'tap', 'smelter', 'fab', 'foundry', 'charger', 'farm', 'pump', 'fueltank', 'refinery', 'generator',
-  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
+  'kiln', 'tarworks', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'sam', 'coastal', 'pdturret', 'repair', 'works', 'armory', 'munitions', 'silo', 'reactor', 'nukesilo', 'lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller', 'depot', 'grower', 'lab', 'terminal',
   'composter', 'nursery', 'wpump', 'seamdrill', 'seedmast', 'thermal', 'sluice', 'portal']; // (Tunnel Portal on Move; the seven before it on the Terraform tab, with its tools: js/terraform2.js, js/terraform3.js, js/terraform4.js)
 /** Build-menu tabs: what each building is for. */
 const BUILD_GROUPS = [
   { key: 'gather', name: 'Gather', types: ['harvester', 'quarry', 'mine', 'tap', 'grower', 'farm', 'pump', 'fueltank'] },
   { key: 'make', name: 'Make', types: ['kiln', 'smelter', 'fab', 'refinery', 'tarworks', 'foundry', 'armory', 'munitions', 'reactor', 'lab', 'generator'] },
   { key: 'move', name: 'Move', types: ['charger', 'depot', 'roadworks', 'station', 'magterm', 'mdriver', 'catcher', 'port', 'airfield', 'mast', 'launchpad', 'terminal', 'portal'], roads: true },
-  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
+  { key: 'defend', name: 'Defend', types: ['outpost', 'turret', 'minigun', 'bunker', 'keep', 'barracks', 'disruptor', 'mortar', 'flak', 'sam', 'coastal', 'pdturret', 'repair', 'works', 'silo', 'nukesilo'], walls: true },
   // The megastructures (megaOn): their own tab, key 5 (then Terraform, 6: js/terraform.js).
   { key: 'mega', name: 'Mega', types: ['lance', 'sunder', 'dome', 'city', 'lift', 'atmos', 'deepcore', 'gup', 'mandate', 'reservoir', 'leveller'] },
 ];
@@ -3735,6 +3747,7 @@ const FLAVOR = {
   disruptor: 'Scrambles every robot in reach. The Murmur are not robots.',
   mortar: 'Fires over walls. The Accord’s building code assumed there would be none.',
   flak: 'Watches the sky for the arks. Shoots at everything else.',
+  sam: 'Corridor guard for the arrival flights. Four missiles, one corridor, nothing arriving.',
   minigun: 'Fast, loud and fed on Ammo. Subtlety was never in the spec.',
   keep: 'Built to hold until relieved. Nobody has been relieved.',
   barracks: 'Prefab crew quarters from the Arrival manifest. Bunks for twenty-five. Nobody sleeps in them.',

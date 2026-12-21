@@ -46,7 +46,7 @@ One line each; the section named holds the detail.
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
-- The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, SAM, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*).
+- The air war and the rest of the roster: Interceptor, Radar Station, Transport Helicopter, Repair Drone, Mine Layer, carrier ship (*Air*, *Round out the military*). The SAM Launcher is in (branch `air-defence`, Dec 21 2026: placeholder art; open questions under *Air*).
 - Veterans follow-ups (ranks are in: Dec 17 2026, `VET`): a rank kept by a recycled robot's parts, Aces named in the log, a rival that sends its Aces first (*Suggestions from the November review*).
 - Refits at the next dock (*Upgrades*).
 - Airships: a home Mast for several lines, routes of several Masts, hand-flown drops, vehicles aboard (*An Airship deploys a Mooring Mast*, *Airships and the rival*).
@@ -1756,7 +1756,13 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   - **Transport Helicopter**: drops a small band of warbots anywhere, over walls and cliffs; slow and fragile, a raid tool
     beside the Ferry's beach landings.
   - **SAM Launcher** (a building, or mobile): long-range missiles, a hard hit and a slow reload; beats Gunships and
-    Airships, while fast Interceptors can slip it.
+    Airships, while fast Interceptors can slip it. **Built (Dec 21 2026, branch `air-defence`)** as a building, with the
+    Flak Gun made cheap and hit-or-miss (the owner: "flak guns are cheap and don't always hit ... one SAM can likely take
+    down a jet by itself but is expensive ... two SAM shots per jet bomber"). Open: its art (placeholder shapes in
+    `js/sam.js` until the owner picks); whether a fast Interceptor should slip it (its missiles' `hit` could drop against
+    a target faster than some speed, or a missile could be outrun); a mobile SAM vehicle; whether SAMs should also try to
+    shoot down a Silo's Missiles (they don't: missile defence would change the missile war); whether the rival should
+    build one before it has been bombed (it reacts only to raids it has seen, `aiSamWant`).
   - **Repair Drone**: hovers over damaged robots and mends them in the field.
   - **Carrier** (late, joins the naval war): a ship that launches and refuels aircraft.
   Counters: Interceptor beats bombers and Gunships; Flak and SAM beat low Interceptors; Gunship beats warbots; Radar

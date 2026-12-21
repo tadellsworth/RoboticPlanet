@@ -3705,6 +3705,22 @@ Truck's cab on a covered troop bay (chosen, and reworked as above); **C, Rhino**
 riders' heads up through eight roof ports. Each has `load=0|1`, the four driving frames, the brake pass and a 3/4
 `view=hero`. The sheet recommended A; the owner chose B (it's a troop carrier, not an armoured vehicle).
 
+### The SAM Launcher (placeholder shapes in code; art being picked)
+
+Until its art is picked, `js/sam.js` draws the SAM Launcher with plain placeholder shapes (`samPlainBase`, `samPlainHead`,
+`samPlainMissile`, `samPlainFlash`: a grey octagonal pad with a team ring, a box launcher of four rails, white missiles).
+Each piece switches to art on its own as soon as its keys are in `art/art-manifest.js` (team-coloured `<key>@<team>` like
+any building, or shared):
+
+- `sam`: the base, 3/4 view, anchored at the bottom of its tile like the Flak Gun's (`flak`), one tile.
+- `sam-head-0` … `sam-head-15` (or `-0` … `-7`): the turning launcher with missiles on its rails, one image per heading
+  in `turretHead`'s order (0 east, then clockwise: 4 south, 8 west, 12 north), drawn over the base at the same anchor.
+- `sam-head-empty-0` … `-15`: the same head with the rails empty, shown while the rack is empty (reloading). Without it
+  the loaded head is shown throughout.
+- `sam-missile`: one missile seen from above, nose to the right (east), on transparency, about 0.42 tiles long as drawn;
+  turned along its path each frame (its exhaust flame, smoke trail and ground shadow stay in code).
+- `sam-flash-0` … `-15` (optional): the launch flash at the rails for each heading, faded out over 0.25 s after a launch.
+
 ### The Dam (drawn in code; no images)
 
 The Dam map's walls, floods and lakebeds are drawn in code in `js/dam.js` (no art files yet): each dam a concrete wall a

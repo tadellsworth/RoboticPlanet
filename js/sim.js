@@ -56,6 +56,7 @@ function simStep(dt) {
   }
   if (S.drops && S.drops.length) updateDrops();
   if (S.flak && S.flak.length) updateFlakShells();
+  if (S.sams && S.sams.length) updateSams(dt); // (SAM missiles in flight)
   if (S.missiles.length) updateMissiles(dt);
   if (S.cans && S.cans.length) updateCans(dt);
   if (S.liftFalls && S.liftFalls.length) updateLiftFalls(dt); // (an Orbital Lift's cable coming down)
@@ -8959,6 +8960,7 @@ function updateBuilding(b, dt) {
   else if (def.coast) updateCoastal(b, def, dt); // (a Coastal Battery: "Warships")
   else if (def.mortar) updateMortar(b, def, dt);
   else if (def.flak) updateFlak(b, def, dt);
+  else if (def.sam) updateSam(b, def, dt); // (the SAM Launcher)
   else if (def.pd) updatePD(b, def, dt); // (space: the Point-Defence Turret)
   else if (def.minigun) updateMinigun(b, def, dt);
   else if (def.ammo && !def.dome) updateTurret(b, def, dt);
@@ -9630,7 +9632,7 @@ function updateTurret(b, def, dt) {
  * do BDEFS.mortar.mortar.bld to it). A Disruptor Tower pulses at everything in reach, so it has no aim.
  */
 /** Can a building of this kind be aimed (ORDERS.focus)? */
-function canFocus(def) { return !!(def && (def.gun || def.minigun || def.mortar || def.flak || def.pd || def.bunker || def.coast)); }
+function canFocus(def) { return !!(def && (def.gun || def.minigun || def.mortar || def.flak || def.sam || def.pd || def.bunker || def.coast)); }
 /** How far aimed defence b reaches: { max, min } tiles from its middle (a Keep: its roof cannon or its gun slots, the further). */
 function focusReach(b) {
   const def = BDEFS[b.type];
@@ -9659,7 +9661,8 @@ function focusWhy(b, t) {
     const bt = BOTS[t.type], flying = !!(bt.air && t.flight && planeAlt(t) >= 0.15);
     if (def.flak && !bt.air) return 'A Flak Gun only hits aircraft: pick a plane or an Airship.';
     if (def.flak && !flying) return 'A Flak Gun only hits aircraft in the air.';
-    if (!def.flak && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
+    if (def.sam && !samFlying(t)) return bt.air || bt.craft ? 'A SAM Launcher only hits aircraft in the air.' : 'A SAM Launcher only hits aircraft: pick a plane, an Airship or a spacecraft.';
+    if (!def.flak && !def.sam && bt.air) return `A ${nm} can't hit aircraft: that's what a Flak Gun is for.`;
     if (def.mortar && bt.rail) return 'A Mortar Pit can\'t hit a train.';
     if (def.coast && !bt.sea && focusDist(b, t) > def.coast.land) return `A Coastal Battery fires on robots only on the shore within ${def.coast.land} tiles: ships it reaches further.`;
     if (t.inside || t.under || t.dropping) return 'It\'s out of reach (indoors or underground).';
@@ -16253,7 +16256,7 @@ function setKeep(b, g, n) {
 }
 
 /** Can building b be paused (or, for a Generator or a gun, turned off)? */
-function pausable(b) { const def = BDEFS[b.type]; return !!(def.staff || def.burner || def.t3pow || def.mortar || def.flak || def.coast || def.minigun || def.dome || def.deepcore || def.rsv || def.lvl || b.type === 'turret'); }
+function pausable(b) { const def = BDEFS[b.type]; return !!(def.staff || def.burner || def.t3pow || def.mortar || def.flak || def.sam || def.coast || def.minigun || def.dome || def.deepcore || def.rsv || def.lvl || b.type === 'turret'); }
 
 /**
  * Pausing a building sends its worker off to do other jobs until it is resumed. A Generator turned off
@@ -22113,7 +22116,7 @@ function murmurSpitHit(b) {
   if (b.owner >= 0 && S.players[b.owner]) { const R = S.players[b.owner].raided || (S.players[b.owner].raided = {}); R.x = b.x + 0.5; R.y = b.y + 0.5; R.t = S.time; }
   if (def.barrier) { b.armor -= F.damage * 2; if (b.armor <= 0) { postMsg(b.owner, `The Murmur broke through your ${def.name}.`, b.x, b.y, 'lost'); destroyBuilding(b, true); return; } }
   else b.armor = Math.max(1, b.armor - F.damage * hordeBaseTakes(b));
-  if (def.mortar || def.minigun || def.flak || b.type === 'turret' || def.keep || def.bunker) {
+  if (def.mortar || def.minigun || def.flak || def.sam || b.type === 'turret' || def.keep || def.bunker) {
     b.shortT = S.time + F.short;
     const P = S.players[b.owner];
     if (P && P.ai) P.murCut = { x: b.x, y: b.y, t: S.time }; // (a computer rival answers: another gun there, aiMurCut)
@@ -24157,7 +24160,7 @@ function trainGuns(u, dt) {
       const f = BDEFS.flak.flak, vx = dcos(tgt.face || 0) * (tgt.vel || 0), vy = dsin(tgt.face || 0) * (tgt.vel || 0);
       let tx = tgt.x, ty = tgt.y, tt = 0;
       for (let i = 0; i < 3; i++) { tt = 0.12 + dist(x, y, tx, ty) / f.speed; tx = tgt.x + vx * tt; ty = tgt.y + vy * tt; }
-      const a = hash2(u.id, S.tick, 11) * Math.PI * 2, r = f.scatter * Math.sqrt(hash2(u.id, S.tick, 17));
+      const a = hash2(u.id, S.tick, 11) * Math.PI * 2, r = flakMiss(f, u.id, 0);
       S.flak = S.flak || [];
       S.flak.push({ owner: u.owner, x0: x, y0: y, x: tx + dcos(a) * r, y: ty + dsin(a) * r, at: S.time + tt, t0: S.time });
       u.faim = datan2(tgt.y - y, tgt.x - x);
@@ -29943,7 +29946,7 @@ function updateFlak(b, def, dt) {
     const vx = dcos(tgt.face || 0) * (tgt.vel || 0), vy = dsin(tgt.face || 0) * (tgt.vel || 0);
     let tx = tgt.x, ty = tgt.y, tt = 0;
     for (let i = 0; i < 3; i++) { tt = 0.12 + dist(cx, cy, tx, ty) / f.speed; tx = tgt.x + vx * tt; ty = tgt.y + vy * tt; }
-    const a = hash2(b.id, S.tick, 11 + k) * Math.PI * 2, r = f.scatter * Math.sqrt(hash2(b.id, S.tick, 17 + k));
+    const a = hash2(b.id, S.tick, 11 + k) * Math.PI * 2, r = flakMiss(f, b.id, k);
     S.flak = S.flak || [];
     S.flak.push({ owner: b.owner, x0: cx, y0: cy, x: tx + dcos(a) * r, y: ty + dsin(a) * r, at: S.time + tt + k * 0.12, t0: S.time + k * 0.12 });
   }
@@ -29954,6 +29957,17 @@ function updateFlak(b, def, dt) {
   addFx('muzzle', cx + dcos(b.aim) * 0.25, cy + dsin(b.aim) * 0.25 - 0.45, { a: b.aim, color: '#ffd9a0', life: 0.1 });
   addFx('smoke', cx + dcos(b.aim) * 0.3, cy + dsin(b.aim) * 0.3 - 0.3, { r: 0.3, life: 0.7 });
   if (isMe(b.owner) || isMe(tgt.owner)) sfx('flakfire');
+}
+
+/**
+ * How far off the plane a flak shell bursts (gun `id`'s shell k this tick, `f` BDEFS.flak.flak): one shell in `hit`
+ * bursts within `scatter` of where it led the plane, the rest go wide (`wide` tiles off: no harm to that plane, though
+ * another flying close by can be caught). From hash2, so the same on every device.
+ */
+function flakMiss(f, id, k) {
+  const h = hash2(id, S.tick, 17 + k);
+  if (f.hit === undefined || hash2(S.tick, id, 23 + k) < f.hit) return f.scatter * Math.sqrt(h);
+  return f.wide[0] + (f.wide[1] - f.wide[0]) * h;
 }
 
 /** Flak shells in flight: each bursts at its time, hurting every enemy aircraft within the splash (most at the middle). */
@@ -29973,7 +29987,7 @@ function updateFlakShells() {
   });
 }
 
-/** Aircraft u is hit (by flak): torn up, and shot down when it has no hit points left. */
+/** Aircraft u is hit (by flak, a SAM's missile or a Destroyer's laser: `what` names it in the message): torn up, and shot down when it has no hit points left. */
 function hitAircraft(u, dmg, by, what) {
   u.hp -= dmg;
   u.hurtT = S.time;
@@ -29992,6 +30006,137 @@ function hitAircraft(u, dmg, by, what) {
   if (by >= 0 && foes(by, u.owner)) postMsg(by, `${what || 'Your flak'} shot down an enemy ${BOTS[u.type].name}.`, Math.floor(u.x), Math.floor(u.y), 'good'); // (what: a Destroyer's laser)
   if (isMe(u.owner)) sfx('alert');
   killBot(u, true);
+}
+
+/* ------------------------------------------------------------------ the SAM Launcher */
+
+/** Is enemy u up where a SAM can reach it: an aircraft in the air (as flak finds it), or a spacecraft in flight? */
+function samFlying(u) {
+  const bt = BOTS[u.type];
+  return !!((bt.air && u.flight && planeAlt(u) >= 0.15) || (bt.craft && (u.alt || 0) > 0.3));
+}
+
+/** How far u is from (x, y) for a SAM (a capital ship: its hull). */
+function samDist(u, x, y) { return BOTS[u.type].capital ? hullDist(u, x, y) : dist(u.x, u.y, x, y); }
+
+/** Damage the SAM missiles already flying at u will do if they all hit (a launcher doesn't waste one on a plane they'll finish). */
+function samDue(u) {
+  let due = 0;
+  for (const m of S.sams || []) if (m.tgt === u.id) due += m.dmg;
+  return due;
+}
+
+/** What a SAM goes for first: Vulcan Bombers and Airships (0), then Gunships (1), then anything else in the air (2). */
+function samRank(u) { const bt = BOTS[u.type]; return bt.bomber || bt.airship ? 0 : bt.gunship ? 1 : 2; }
+
+/** The enemy in the air within `range` of (x, y) owner's SAM goes for (samRank, then nearest), not one already doomed; or null. */
+function samTarget(owner, x, y, range) {
+  let best = null, bs = Infinity;
+  for (const u of S.bots) {
+    if (u.dead || u.owner < 0 || !foes(u.owner, owner) || !samFlying(u)) continue;
+    const d = samDist(u, x, y);
+    if (d > range || samDue(u) >= u.hp) continue;
+    const s = samRank(u) * 1000 + d;
+    if (s < bs) { bs = s; best = u; }
+  }
+  return best;
+}
+
+/**
+ * A SAM Launcher: it loads its rack (`rack` missiles, one every `reload` s, 1 Ammo each), turns its mount (`slew`) onto
+ * the enemy aircraft samTarget picks (or the one it's aimed at: ORDERS.focus) and, lined up, launches a missile at it,
+ * `gap` s apart, while that plane still has hit points the missiles on their way won't take. A missile (S.sams, see
+ * updateSams) is a hit or a miss from launch (hash2 against `hit`: the same on every device).
+ */
+function updateSam(b, def, dt) {
+  const A = def.sam, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b);
+  if (b.rack === undefined) b.rack = 0;
+  // Loading: one rail at a time, from its Ammo.
+  if (b.rack < A.rack && (b.stock.ammo || 0) > 0) {
+    b.rl = (b.rl || 0) + dt / auraRate(b);
+    if (b.rl >= A.reload) { b.rl = 0; b.rack++; bump(b.stock, 'ammo', -1); usedGood(b.owner, 'ammo', 1); }
+  } else if (b.rack >= A.rack) b.rl = 0;
+  b.cd = (b.cd || 0) - dt;
+  if (shorted(b)) { b.status = 'Shorted out by a Spitter: back in a moment'; return; }
+  b.scanT = (b.scanT || 0) - dt;
+  const ok = (u) => u && !u.dead && u.ent === 'u' && foes(u.owner, b.owner) && samFlying(u) && samDist(u, cx, cy) <= range && samDue(u) < u.hp;
+  let tg = focusTarget(b, range);
+  if (!ok(tg)) {
+    tg = b.tgt ? getE(b.tgt) : null;
+    if (!ok(tg) || b.scanT <= 0) { b.scanT = 0.25; tg = samTarget(b.owner, cx, cy, range); }
+  }
+  b.tgt = tg ? tg.id : 0;
+  b.skyTgt = b.tgt;
+  const stockN = b.stock.ammo || 0;
+  if (!tg) {
+    b.status = b.rack ? `Watching the sky (${def.range} tiles out; ${b.rack} of ${A.rack} missiles ready)` : stockN ? 'Loading its rack' : 'No missiles: haulers bring Ammo from storage';
+    return;
+  }
+  const want = datan2(tg.y - cy, tg.x - cx), diff = wrapAngle(want - (b.aim ?? want));
+  b.aim = wrapAngle((b.aim ?? want) + clamp(diff, -A.slew * dt, A.slew * dt));
+  b.working = true;
+  if (!b.rack) { b.status = stockN ? `Reloading: an enemy ${BOTS[tg.type].name} in range` : 'Out of missiles: haulers bring Ammo from storage'; return; }
+  if (Math.abs(diff) > 0.35) { b.status = `Tracking an enemy ${BOTS[tg.type].name}`; return; }
+  if (b.cd > 0) return;
+  b.cd = A.gap;
+  b.rack--;
+  b.flash = S.time;
+  b.fired = (b.fired || 0) + 1;
+  const hit = hash2(b.id, S.tick, 73) < A.hit, side = hash2(S.tick, b.id, 79) < 0.5 ? -1 : 1;
+  const mx = cx + dcos(b.aim) * 0.3, my = cy + dsin(b.aim) * 0.3;
+  S.sams = S.sams || [];
+  S.sams.push({ id: S.nextId++, owner: b.owner, from: b.id, tgt: tg.id, x: mx, y: my, a: b.aim, t0: S.time, hit: hit ? 1 : 0, side, dmg: A.damage });
+  b.status = `Missile away at an enemy ${BOTS[tg.type].name} (${b.rack} left)`;
+  addFx('smoke', mx, my - 0.2, { r: 0.45, life: 1.2 });
+  addFx('muzzle', mx, my - 0.4, { a: b.aim, color: '#ffe2b0', life: 0.12 });
+  if (isMe(b.owner) || isMe(tg.owner)) sfx('launch');
+}
+
+/**
+ * SAM missiles in flight (S.sams): each steers at its target (`turn` radians a second, leading it a little) at `speed`
+ * and bursts on reaching it: a hit (m.hit) does `damage` (hitAircraft, craftHit); a miss bursts `miss` tiles short of
+ * it, off to one side, and does nothing. With its target gone it flies on and self-destructs; so it does after `life` s.
+ */
+function updateSams(dt) {
+  const A = BDEFS.sam.sam;
+  S.sams = S.sams.filter((m) => {
+    const u = getE(m.tgt), live = u && !u.dead && u.ent === 'u' && samFlying(u);
+    let tx = m.x + dcos(m.a) * 5, ty = m.y + dsin(m.a) * 5;
+    if (live) {
+      const d0 = dist(m.x, m.y, u.x, u.y), lead = Math.min(1.2, d0 / A.speed);
+      tx = u.x + dcos(u.face || 0) * (u.vel || 0) * lead; ty = u.y + dsin(u.face || 0) * (u.vel || 0) * lead;
+    }
+    const want = datan2(ty - m.y, tx - m.x);
+    m.a = wrapAngle(m.a + clamp(wrapAngle(want - m.a), -A.turn * dt, A.turn * dt));
+    const step = A.speed * dt;
+    m.x += dcos(m.a) * step; m.y += dsin(m.a) * step;
+    // (a hit closes right in; a miss is fooled at the last moment: it bursts `miss` tiles short, to one side)
+    const close = live && dist(m.x, m.y, u.x, u.y) <= (m.hit ? step + 0.15 : A.miss);
+    if (live && close && !m.hit) { const pa = m.a + m.side * Math.PI / 2; m.x += dcos(pa) * 0.4; m.y += dsin(pa) * 0.4; }
+    if (live && close) {
+      if (m.hit) {
+        addFx('flak', m.x, m.y, { life: 2.2, seed: (m.x * 5.7 + m.y * 2.3) % 1 });
+        blastFx(m.x, m.y, 0.45, { small: true });
+        sfx('flak', m.x, m.y);
+        if (BOTS[u.type].craft) craftHit(u, m.dmg, m.owner, m.x, m.y); else hitAircraft(u, m.dmg, m.owner, 'Your SAM');
+      } else {
+        addFx('flak', m.x, m.y, { life: 1.8, seed: (m.x * 3.1 + m.y * 7.7) % 1 });
+        sfx('flak', m.x, m.y);
+        if (S.time - (m.t0 || 0) < 9) postSamMiss(m, u);
+      }
+      return false;
+    }
+    if (S.time - m.t0 > A.life || m.x < 0 || m.y < 0 || m.x > S.W || m.y > S.H) { addFx('flak', m.x, m.y, { life: 1.6, seed: (m.x * 2.9 + m.y * 4.3) % 1 }); return false; }
+    return true;
+  });
+}
+
+/** A SAM missile went wide: its target's owner hears it slipped one (now and then, not every time). */
+function postSamMiss(m, u) {
+  const P = S.players[u.owner];
+  if (!P || S.time - (P.samMissMsg || -99) < 30) return;
+  P.samMissMsg = S.time;
+  postMsg(u.owner, `Your ${BOTS[u.type].name} slipped an enemy SAM missile.`, Math.floor(u.x), Math.floor(u.y), 'warn');
 }
 
 /* ------------------------------------------------------------------ air crashes */
@@ -30344,6 +30489,8 @@ function hashState() {
   if (S.crew) { for (const c of S.crew) { int(c ? c.c : -1); str(c && c.n); } for (const b of S.buildings) if (b.by !== undefined) { int(b.id); int(b.by); } } // (co-op: who runs the colony, who placed what)
   for (const it of S.planQ || []) if (it[0] === 'g') { int(-62); int(it[1]); int(it[2]); } // (Walls waiting for their goods to become Gates: ORDERS.gate)
   for (const m of S.missiles) if (m.nshell) { int(-65); int(m.nshell); int(m.owner); int(m.tgt); num(m.t); num(m.dur); num(m.x1); num(m.y1); } // (naval shells in flight: "Warships")
+  if (S.sams && S.sams.length) { int(-63); for (const m of S.sams) { int(m.id); int(m.owner); int(m.tgt); num(m.x); num(m.y); num(m.a); int(m.hit); } } // (SAM missiles in flight)
+  for (const b of S.buildings) if (b.rack !== undefined) { int(-64); int(b.id); int(b.rack); num(b.rl || 0); num(b.cd || 0); } // (SAM Launchers' racks)
   return h >>> 0;
 }
 

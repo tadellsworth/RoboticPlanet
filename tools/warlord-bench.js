@@ -135,6 +135,17 @@ const game = new Function('sfx', source + `
     };
     const take = captureBuilding;
     captureBuilding = (b, by) => { lose(b, by); return take(b, by); };
+    // (Air, Dec 21 2026: each colony's Vulcan Bombers built and lost, bombs dropped, and the armor its bombs and napalm
+    // took off the other side's buildings, for the air-defence bench)
+    const AIR = [0, 1].map(() => ({ built: 0, lost: 0, drops: 0, dmg: 0 }));
+    const addB = addBot;
+    addBot = (owner, type, x, y) => { const u = addB(owner, type, x, y); if (u && type === 'bomber' && AIR[owner]) AIR[owner].built++; return u; };
+    const killB = killBot;
+    killBot = (u, ...a) => { if (u && !u.dead && u.type === 'bomber' && AIR[u.owner]) AIR[u.owner].lost++; return killB(u, ...a); };
+    const dropB = bombDrop;
+    bombDrop = (u) => { if (u && AIR[u.owner]) AIR[u.owner].drops++; return dropB(u); };
+    const hitB = bombHit;
+    bombHit = (b, dmg, by) => { const a0 = b.armor; const r = hitB(b, dmg, by); if (AIR[by]) AIR[by].dmg += Math.max(0, a0 - Math.max(0, b.dead ? 0 : b.armor)); return r; };
     const taken = fortTaken;
     fortTaken = (b, by) => { lose(b, by); return taken(b, by); };
     const wreck = destroyBuilding;
@@ -645,6 +656,7 @@ const game = new Function('sfx', source + `
       tunnels: (S.tunnels || []).map((T) => ({ o: T.o, n: T.p.length, op: T.op, cv: T.cv ? 1 : 0, rd: T.rd, kind: T.sup ? 'sup' : T.raid ? 'raid' : '' })), tunnelers: (S.players[RV].madeBots && S.players[RV].madeBots.tunneler) || 0,
       // (Dec 17 2026, Sovereign: how long it saw a turtle, its Mortar Pits at the end and those aimed at the turtle's buildings, its Outposts)
       sov: { turtleMin: sovMin, pits: playerBuildings(RV).filter((b) => b.built && b.type === 'mortar').length, aimed: playerBuildings(RV).filter((b) => b.built && b.sovAim).length, outposts: playerBuildings(RV).filter((b) => b.built && b.type === 'outpost').length },
+      air: AIR.map((a, q) => ({ ...a, dmg: r1(a.dmg), flak: playerBuildings(q).filter((b) => b.built && b.type === 'flak').length, sam: playerBuildings(q).filter((b) => b.built && b.type === 'sam').length })),
       track, snaps, end: snap(), ...(DIAG ? (dgSnap(), { diag: { turtler: DG[ME].at, rival: DG[RV].at } }) : {}), lances, attacks: atk, ...(why ? { deaths } : {}) };
   };
 `)(() => {});

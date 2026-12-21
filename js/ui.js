@@ -2744,7 +2744,7 @@ const BUILD_KEYS = {
   gather: { harvester: 'h', quarry: 'q', mine: 'r', tap: 'c', grower: 'g', farm: 'f', pump: 'p', fueltank: 't' },
   make: { kiln: 'c', smelter: 'm', fab: 'f', refinery: 'r', tarworks: 't', foundry: 'b', armory: 'i', munitions: 'n', reactor: 'y', lab: 'l', generator: 'g' },
   move: { charger: 'f', depot: 'e', roadworks: 'o', station: 'n', magterm: 'g', mdriver: 'v', catcher: 'c', port: 'p', airfield: 'i', mast: 't', launchpad: 'l', terminal: 'm', portal: 'h' }, // (the Launch Pad: L, out in space only; a Tunnel Portal: H, for Headwall, only on a tunnel end whose portal was lost)
-  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', coastal: 'h', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the Coastal Battery: H, for Harbour guard, naval maps only)
+  defend: { outpost: 'o', turret: 't', minigun: 'g', bunker: 'u', keep: 'k', barracks: 'c', disruptor: 'z', mortar: 'm', flak: 'f', sam: 'l', coastal: 'h', pdturret: 'p', repair: 'r', works: 'e', silo: 'i', nukesilo: 'n' }, // (Point-Defence: P, out in space only; the SAM Launcher: L, for Launcher, as A pans; the Coastal Battery: H, for Harbour guard, naval maps only)
   mega: { lance: 'l', sunder: 'y', dome: 'h', city: 'c', lift: 'o', atmos: 'n', deepcore: 'e', gup: 'u', mandate: 'm', reservoir: 'v', leveller: 'g' }, // (stage 5: the reserVoir, V; the Leveller, G for Grade: L is the Lance) (the Deep Core: E, for dEep; D pans; the Sundering Ray: Y, for raY: S pans too; the Atmosphere Engine: N, for eNgine: A pans)
   // The Terraform tab's tools (not buildings: tf-<tool>, see TF_TOOLS_UI in js/terraform.js): Raise, Lower, Flatten, fill sHallows, dig Channel.
   // Then stage 2: Spread sOil, rEclaim, and its buildings: the CoMposter (M), the Tree Nursery (N), the Water Pump (P);
@@ -6551,15 +6551,15 @@ function mdAimTap(i, j, wx, wy) {
 /** What enemy t is called on a defence's panel and in its toasts. */
 function focusName(t) { return BDEFS[t.type] ? BDEFS[t.type].name : BOTS[t.type].name; }
 /** What defence b can aim at, in a few words. */
-function focusKinds(b) { const d = BDEFS[b.type]; return d.flak ? 'aircraft' : d.mortar ? 'robot or building' : 'robot'; }
+function focusKinds(b) { const d = BDEFS[b.type]; return d.flak || d.sam ? 'aircraft' : d.mortar ? 'robot or building' : 'robot'; }
 
 /** The enemy under a tap at (wx, wy) for defence b: a robot (in the air first for a Flak Gun, on the ground first otherwise), else a building. */
 function focusFoeAt(b, i, j, wx, wy) {
-  const air = !!BDEFS[b.type].flak, x = wx ?? i + 0.5, y = wy ?? j + 0.5;
+  const air = !!(BDEFS[b.type].flak || BDEFS[b.type].sam), x = wx ?? i + 0.5, y = wy ?? j + 0.5;
   let best = null, bd = 1.3 * 1.3, any = null, ad = 1.3 * 1.3;
   for (const u of S.bots) {
     if (u.dead || u.inside || u.owner < 0 || !foes(u.owner, ME) || u.dropping || u.under) continue;
-    const d = dist2(u.x, u.y, x, y), flying = !!(BOTS[u.type].air && u.flight);
+    const d = dist2(u.x, u.y, x, y), flying = !!((BOTS[u.type].air && u.flight) || (BOTS[u.type].craft && (u.alt || 0) > 0.3));
     if (flying === air && d < bd) { bd = d; best = u; }
     if (d < ad) { ad = d; any = u; }
   }
@@ -10466,7 +10466,13 @@ function refreshBuildingSheet(b) {
       parts.push(`<div class="kv"><span>Rounds</span><span>${(b.rounds || 0) + (b.stock.ammo || 0) * def.minigun.rounds} (${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoCap}`, !(b.stock.ammo > 0))})</span></div>`);
       parts.push(`<div class="kv"><span>Fire</span><span>${def.minigun.rate} rounds a second, ${def.minigun.damage} damage each, out to ${def.range} tiles; pins what it hits</span></div>`);
     }
-    if (def.ammo && mine && !def.missile && !def.disrupt && !def.mortar && !def.minigun && !def.flak && !def.dome) parts.push(`<div class="kv"><span>Ammo</span><span>${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots</span></div>`);
+    if (def.ammo && mine && !def.missile && !def.disrupt && !def.mortar && !def.minigun && !def.flak && !def.sam && !def.dome) parts.push(`<div class="kv"><span>Ammo</span><span>${b.shots + (b.stock.crystal || 0) * shotsPer(b)} shots</span></div>`);
+    if (def.sam && mine) {
+      const A = def.sam, next = b.rack < A.rack && (b.stock.ammo || 0) > 0 ? ` (next in ${Math.max(1, Math.ceil(A.reload - (b.rl || 0)))}s)` : '';
+      parts.push(`<div class="kv"><span>Missiles ready</span><span>${b.rack || 0}/${A.rack}${next}, ${goodTag('ammo', `${b.stock.ammo || 0}/${def.ammoCap}`, !(b.stock.ammo > 0))} to load (1 a missile)</span></div>`);
+      parts.push(`<div class="kv"><span>Each missile</span><span>${A.damage} damage, about ${Math.round(A.hit * 100)}% hit; reloads one every ${A.reload}s; ${def.range} tiles</span></div>`);
+    }
+    if (def.flak && mine) parts.push(`<div class="kv"><span>Each burst</span><span>up to ${def.flak.damage} damage within ${def.flak.splash} tile; about ${Math.round(def.flak.hit * 100)}% burst close to the plane</span></div>`);
     if (def.missile && mine) {
       parts.push(`<div class="kv"><span>Missiles loaded</span><span>${goodTag('warhead', `${b.stock.warhead || 0}/${def.ammoCap}`)}</span></div>`);
       parts.push(`<div class="kv"><span>Each hit</span><span>${def.missile.damage} damage, ${def.missile.splashDamage} to buildings within ${def.missile.splash} tiles</span></div>`);

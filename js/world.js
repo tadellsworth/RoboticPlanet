@@ -8316,6 +8316,9 @@ function checkSave(o) {
   if (o.cans != null && !(Array.isArray(o.cans) && o.cans.length <= 4096 && o.cans.every((m) => obj(m) && owner(m.owner) && obj(m.goods) &&
     Object.keys(m.goods).every((g) => ownKey(GOOD, g) && Number.isFinite(m.goods[g])) && ['id', 'from', 'to', 't', 'dur', 'hp'].every((k) => Number.isFinite(m[k])) && m.dur > 0 && (m.kit == null || m.kit === 1) &&
     [m.x0, m.x1].every((x) => Number.isFinite(x) && x >= 0 && x <= o.W) && [m.y0, m.y1].every((y) => Number.isFinite(y) && y >= 0 && y <= o.H)))) bad();
+  // SAM missiles in flight (S.sams, see updateSam): numbers, an owner, a hit or a miss, a side.
+  if (o.sams != null && !(Array.isArray(o.sams) && o.sams.length <= 4096 && o.sams.every((m) => obj(m) && owner(m.owner) && ['id', 'from', 'tgt', 'x', 'y', 'a', 't0', 'dmg'].every((k) => Number.isFinite(m[k])) &&
+    (m.hit === 0 || m.hit === 1) && (m.side === 1 || m.side === -1)))) bad();
   // The Ring drizzle (S.drizzle, see updateDrizzle): its clock, its deposits and the pieces in the sky, numbers and tiles.
   if (o.drizzle != null) {
     const D = o.drizzle, rk = (r) => r === R_ORE || r === R_CRYSTAL || r === R_URANIUM, tile2 = (t) => t === -1 || tileOk(t);

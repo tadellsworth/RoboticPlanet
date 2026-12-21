@@ -2776,7 +2776,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Tanker is bringing some, every Tanker is busy, there is none, or there is no Fuel in storage). Each of your planes shows a fuel gauge over it (`drawPlane`) and in its panel; the Airfield's panel shows its
   Fuel against `AIRFIELD_FUEL` and about how many flights that covers (`airFuelText`, `typicalFlight`: a round trip of
   `AIR_TYPICAL` (30) tiles each way, a bomber's charge on top). With no Airfield left it comes down in the field and
-  flies to the next one built. Only Flak Guns hurt aircraft in the air (`damageBot` passes them by). Off the road network, within `FOOT_CARRY` (12) tiles,
+  flies to the next one built. Only Flak Guns and SAM Launchers hurt aircraft in the air (`damageBot` passes them by). Off the road network, within `FOOT_CARRY` (12) tiles,
   Workers carry goods by hand between buildings no Hauler reaches (a Drop Outpost's goods to a site beside it).
   Warbots posted to a cut-off post (`secluded`: supplied by air, or where they can't walk to the Command Base) stay with
   it: they recharge and reload there, go for repairs, rally flags and attacks only within `SECLUDED_REACH` (16) of it,
@@ -3098,7 +3098,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`ammoHeld`: a Command Base's Keep Ammo here, which no supply order draws on), the message and its panel say so
   (`ammoReserveNote`). Flak Guns shoot it down. The AI (not a Warden) builds an Airfield from 22 minutes with its Ammo
   Plant running, one bomber, and a sortie at most every `AI_BOMB_GAP` (240) s at the most valuable building or loaded
-  Tanker no Flak covers (`aiBomber`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
+  Tanker no SAM Launcher nor two Flak Guns cover (one Flak Gun alone it risks: `aiBomber`, `AI_BOMB_VALUE`). With the Airfield it puts up one more Fuel maker, decided once
   (`P.airFuel`): a Refinery while its Oil Pumps outnumber its Refineries, else a Bio Farm where there's soil its farms
   don't work, else a Refinery (and a pump) on oil; it goes up even with Fuel in stock.
   A Viaduct's deck can be bombed: a tap on a deck tile (`crossingAtTap` / `viaductOver`, which also make a tap on a deck
@@ -3123,7 +3123,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   (`drawNapalmPick`) shows the bomber's reach and the soil it would burn (`napalmSoil`). The AI (`aiNapalmSpot`, in
   `aiBomber`) napalms an enemy that gets its Fuel from Bio Farms (`AI_NAPALM_FARMS` (2) or more at work, no Oil Pump that
   isn't dry) while its own Fuel is at least `AI_NAPALM_FUEL` (12), at most every `AI_NAPALM_GAP` (480) s, on the tile
-  round one of its farms (no Flak covering it) where it scorches the most soil, `AI_NAPALM_SOIL` (3) patches at least.
+  round one of its farms (no SAM nor two Flak Guns covering it) where it scorches the most soil, `AI_NAPALM_SOIL` (3) patches at least.
 - **Scorched earth** (`scorchSoil`): fertile soil burned by napalm or a Torch loses `S.fert` for good and is marked in
   `S.burnt` (tile → 1, saved; `burntSoil`), drawn as charred black earth (`drawBurnt`, a dark tile on the minimap) and
   repainted at once (`markDirty`); a crop on it burns; soil under a building is spared. The burner's tally:
@@ -3137,15 +3137,46 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   steps (three starts each), every game is still won, and the goal comes a little sooner where it came last: on
   average 15:02 to 13:06 on Easy, 24:40 to 23:44 on Normal, 27:00 to 25:02 on Hard, the mission 20.8 to 18.9, 27.0 to
   26.1 and 30.1 to 28.4 minutes. The hints alone (no AI) play the same as before.
-- **Flak Guns** (4 Cement, 3 Alloy; Build → Defend; Versus): a twin anti-aircraft gun (`def.flak`, `updateFlak`). It
-  tracks the nearest enemy aircraft in the air within 7 tiles (`aircraftNear`; never one on the ground, never a robot)
-  and every `reload` s fires a salvo of `salvo` shells, each led to where the plane will be when it gets there (shell
-  `speed`) give or take `scatter` tiles (`S.flak`, `updateFlakShells`); a burst hurts every enemy aircraft within
-  `splash` (`hitAircraft`, `damage` at the middle). One Ammo is `shells` (8) shells. A Cargo Plane gets through one
-  quick pass over a gun hurt and is mended at its Airfield; a few guns bring it down (what it carried is lost) and it
-  falls burning and crashes, leaving its wreck (see **Aircraft shot down**). Bursts are drawn in the air layer
-  (`drawFlakBurst`: a flash and fragments, then a ragged black puff that drifts and fades). The AI puts up two Flak
-  Guns by its Command Base once a rival has an Airfield or aircraft.
+- **Flak Guns** (3 Cement, 2 Alloy, was 4 and 3 until Dec 21 2026; Build → Defend; Versus): a cheap twin anti-aircraft
+  gun (`def.flak`, `updateFlak`). It tracks the nearest enemy aircraft in the air within 7 tiles (`aircraftNear`; never
+  one on the ground, never a robot) and every `reload` s fires a salvo of `salvo` shells, each led to where the plane will
+  be when it gets there (shell `speed`). Each shell is hit or miss (`flakMiss`, from `hash2`, so lockstep-safe): one in
+  `hit` (0.55) bursts within `scatter` (0.7) tiles of that point, the rest `wide` (1.4 to 2.4) tiles off, harmless to
+  that plane but able to catch another flying close by (`S.flak`, `updateFlakShells`); a burst hurts every enemy aircraft
+  within `splash` (`hitAircraft`, `damage` 5 at the middle). The armoured train's flak gun rolls the same way. One Ammo
+  is `shells` (8) shells. Against one Vulcan Bomber (16) flying a strike at a target the guns stand round (the
+  air-defence test, `tools/air-defence-test.js`, 16 ways in): one gun never brought it down (about 4 damage a pass), two
+  about one pass in three, three 13 in 16, four 15 in 16. A Cargo Plane gets through a gun hurt and is mended at its
+  Airfield; a few guns bring it down (what it carried is lost) and it falls burning and crashes, leaving its wreck (see
+  **Aircraft shot down**). Bursts are drawn in the air layer (`drawFlakBurst`: a flash and fragments, then a ragged black
+  puff that drifts and fades). The AI puts up two Flak Guns by its Command Base once a rival has an Airfield or aircraft,
+  and a third with its first SAM Launcher (below). Existing Flak Guns in an older save fire on the new rules (their
+  numbers are read from `BDEFS` as they fire).
+- **SAM Launcher** (`BDEFS.sam`, 5 Cement, 5 Alloy, 3 Chips; Build → Defend, key L; Versus; on the space maps too,
+  against spacecraft): long-range guided missiles (`updateSam`, `updateSams`, `S.sams`, in `js/sim.js`). Its rack holds
+  `rack` (4) missiles, loaded one at a time every `reload` (9) s from its Ammo (1 a missile; `b.rack`, `b.rl`; a Keep's
+  aura speeds that as it does other guns). It picks a target in the air within `range` (11) tiles (`samTarget`:
+  `samFlying`, an aircraft as Flak finds it or a spacecraft in flight; by `samRank`, Vulcan Bombers and Airships first,
+  then Gunships, then the rest, nearest first), passing over any the missiles already flying at it would finish
+  (`samDue`: their damage counted as hits); ORDERS.focus aims it too. It slews its mount at `slew` rad/s and, lined up,
+  launches a missile every `gap` (0.6) s. A missile (`{ id, owner, from, tgt, x, y, a, t0, hit, side, dmg }`) flies at
+  `speed` (15) tiles a second, steering `turn` rad/s at where its target will be, and is a hit or a miss from launch
+  (`hash2` against `hit`, 0.85): a hit bursts on the plane for `damage` (10: `hitAircraft` with "SAM" for the message, or
+  `craftHit` for a spacecraft), a miss bursts `miss` tiles short, to one side, harmless. With its target gone it flies on
+  and self-destructs, as it does after `life` s. Two hits down a Vulcan Bomber (16), three a Cargo Plane (24), four an
+  Airship (40), two a Gunship (14). In the air-defence test one Launcher with its rack full brought the bomber down on all
+  16 ways in, always with two hits, 14 of them before its bomb fell. The cost-effectiveness aimed for: per goods spent
+  about even with Flak against a bomber (four Flak Guns are about 24 goods' worth, a Launcher about 25), better against one
+  heavy target (an Airship), worse against many planes at once (its rack runs dry and takes 36 s to fill). It never
+  targets a Silo's Missile, a canister or anything on the ground. Saved with the game (`S.sams`, checked by `checkSave`)
+  and hashed (`hashState`: the missiles and each Launcher's rack, reload and launch timer). The AI (`aiSamWant`,
+  `AI_SAM`, Normal and up, not out in space) builds one once enemy Vulcan Bombers or Airships have flown over its own land
+  (`P.airSeen`: raids at least `gap` 60 s apart) and its third Flak Gun with it, and a second Launcher after `again` (4)
+  raids; its bombers (`aiBomber`, `aiNapalmSpot`) leave alone anything a SAM, or two Flak Guns, cover, and its Cargo
+  Planes' and Dropships' ways in keep clear of SAMs as of Flak (`aiAirFlak`, each gun by its own range). Drawn in
+  `js/sam.js` (`samDrawBuilding`, `samDrawMissiles`), for now with placeholder shapes in code until its art is picked:
+  the art hook takes `sam` (the base), `sam-head-0…15` and `sam-head-empty-0…15` (the turning launcher, rack loaded or
+  empty), `sam-missile` (turned along its path, its flame and smoke trail in code) and `sam-flash-0…15` (see ART_GUIDE.md).
 - **Aircraft shot down** (`hitAircraft`, `AIR_CRASH` in `js/defs.js`, keyed by type; a type with no entry falls as
   `plane`): the wreck falls (`S.drops` kind `wreck`, `dur` = `fall`: Cargo Plane 7.5 s, Vulcan Bomber 6.5, Airship 11)
   along `crashPath`: on the way it was flying, its heading turning through `turn` radians (`d.spin`'s way, from

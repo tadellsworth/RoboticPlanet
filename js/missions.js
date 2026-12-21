@@ -3195,7 +3195,7 @@ const MISSIONS = [
     intro: [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
-      'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
+      'If their bombers come, a siren sounds: cheap <b>Flak Guns</b> fill the sky round what they guard (it takes a few), and a costly <b>SAM Launcher</b> sends guided missiles: two hits down a bomber.',
       'Then free play: Domination, Uplinks, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
@@ -3209,6 +3209,9 @@ const MISSIONS = [
       { kind: 'built', type: 'flak', n: [1, 2, 2],
         hint: '<b>Defend</b> → <b>Flak Gun</b> (<kbd>F</kbd>), by what their bombers would hit. It shoots only aircraft.',
         ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='flak']" },
+      { kind: 'built', type: 'sam', n: 1,
+        hint: '<b>Defend</b> → <b>SAM Launcher</b> (<kbd>L</kbd>), by your Command Base. It loads 4 missiles, 1 Ammo each, and reaches 11 tiles.',
+        ui: "#btn-build, #build-tabs [data-g='defend'], .bcard[data-t='sam']" },
       { kind: 'bots', type: 'bomber', n: 1, at: 'airfield',
         hint: '<b>Move</b> (<kbd>3</kbd>) → <b>Airfield</b> (<kbd>I</kbd>). Tap it → <b>Hangar</b>: Vulcan Bombers <b>+1</b>, then <b>Pipe Fuel to it</b>.',
         ui: ".bcard[data-t='airfield'], #sh-yard .order-row[data-k='bomber'] [data-d='1'], #sh-pipefuel" },

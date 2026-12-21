@@ -1159,7 +1159,8 @@ function aiThink(p) {
   const turretsWanted = Math.min(FT.turrets, 1 + Math.floor(Math.max(0, S.time - defAt) / FT.every)) + (aiMurCut(P) ? 1 : 0);
   const defence = (type) => (S.mode !== 'colony' || !!S.horde) && (type === 'turret' ? (counts.turret || 0) < turretsWanted : type === 'keep' ? (counts.keep || 0) < wantKeeps : !counts[type]) &&
     ((type === 'turret' && S.time > AI_DEFENCE_AT * (st.turrets ? 0.5 : 1)) || (type === 'repair' && counts.turret && S.time > AI_DEFENCE_AT + 120) ||
-     (nukeOn() && (type === 'reactor' || type === 'nukesilo')) || (type === airGun && enemyAir && (counts[airGun] || 0) < 2) || (type === 'pdturret' && !!S.space && (counts.pdturret || 0) < aiPDs(p)) ||
+     (nukeOn() && (type === 'reactor' || type === 'nukesilo')) || (type === airGun && enemyAir && (counts[airGun] || 0) < airGuns) || (type === 'pdturret' && !!S.space && (counts.pdturret || 0) < aiPDs(p)) ||
+     (type === 'sam' && (counts.sam || 0) < samWant) ||
      (type === 'keep' && wantKeeps > 0));
   // Only Fuel Stations charge robots: the first one comes before anything else.
   // Flak once a rival has aircraft: two Flak Guns by the Command Base (and Ammo to feed them).
@@ -1167,7 +1168,11 @@ function aiThink(p) {
   const airGun = S.space ? 'pdturret' : 'flak';
   const enemyAir = S.space ? S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].gunship) || (S.time >= AI_SPACE.pd && S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].pad)) : S.bots.some((u) => !u.dead && foes(u.owner, p) && BOTS[u.type].air) ||
     S.buildings.some((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && BDEFS[b.type].airfield);
-  if (enemyAir && S.mode !== 'colony' && (counts[airGun] || 0) < 2 && !plan.some(([t]) => t === airGun)) plan = [[airGun, 2]].concat(plan); // (a copy: AI_PLAN is shared)
+  // (Air defence, Dec 21 2026: once enemy bombers or Airships have come over its land, a SAM Launcher and a third Flak
+  // Gun; a second SAM once they keep coming: aiSamWant.)
+  const samWant = S.space || S.mode === 'colony' ? 0 : aiSamWant(p), airGuns = S.space ? 2 : 2 + (samWant ? 1 : 0);
+  if (enemyAir && S.mode !== 'colony' && (counts[airGun] || 0) < airGuns && !plan.some(([t]) => t === airGun)) plan = [[airGun, airGuns]].concat(plan); // (a copy: AI_PLAN is shared)
+  if (samWant && (counts.sam || 0) < samWant && !plan.some(([t]) => t === 'sam')) plan = [['sam', samWant]].concat(plan);
   // The first Flak Gun doesn't wait for a free site (nothing else goes past the usual limit for it).
   const flakFirst = enemyAir && S.mode !== 'colony' && !counts[airGun], capBefore = Math.max(siteCap, maxSites + 1);
   if (flakFirst) siteCap = Math.max(capBefore, sites + 1);
@@ -2972,7 +2977,7 @@ function aiAirSpot(p, pl, T) {
   dangerMap(p);
   const guns = DANGER.guns[p] || [];
   const forts = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && BDEFS[e.type].mil && !BDEFS[e.type].bunker && e.garrison && e.garrison.length && dist2(e.x, e.y, T.x, T.y) <= (R + 8) * (R + 8));
-  const craft = BOTS[pl.type].craft, flak = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && (craft ? BDEFS[e.type].pd : BDEFS[e.type].flak)), base = craft ? craftPad(pl) : planeBase(pl);
+  const craft = BOTS[pl.type].craft, flak = S.buildings.filter((e) => !e.dead && e.built && e.owner >= 0 && foes(e.owner, p) && (craft ? BDEFS[e.type].pd || BDEFS[e.type].sam : BDEFS[e.type].flak || BDEFS[e.type].sam)), base = craft ? craftPad(pl) : planeBase(pl);
   let best = null, bs = Infinity;
   for (let j = Math.max(1, T.y - R); j <= Math.min(S.H - 2, T.y + R); j++) for (let i = Math.max(1, T.x - R); i <= Math.min(S.W - 2, T.x + R); i++) {
     const t = tIdx(i, j), d = dist(i, j, T.x, T.y);
@@ -2988,11 +2993,32 @@ function aiAirSpot(p, pl, T) {
   return best;
 }
 
-/** Does a Flak Gun of `flak` reach the plane's way from (x0, y0) to (x1, y1) (its range and a margin from the line, or the spot's)? */
+/**
+ * How many SAM Launchers rival p wants (AI_SAM): none until it has seen enemy bombers or Airships over its own land, one
+ * once it has, two once they have come `again` times (raids at least `gap` s apart). What it saw is kept on P.airSeen
+ * ({ n raids, t the last time }): it reacts to what came, not to what the enemy holds (that is the Flak Gun's cue).
+ */
+function aiSamWant(p) {
+  const P = S.players[p], A = AI_SAM;
+  if (!diffAtLeast(A.level)) return 0;
+  for (const u of S.bots) { // (each time it thinks: a pass over its land lasts a few seconds)
+    if (u.dead || u.owner < 0 || !foes(u.owner, p) || !(BOTS[u.type].bomber || BOTS[u.type].airship) || !u.flight || planeAlt(u) < 0.15) continue;
+    const t = tIdx(clamp(Math.floor(u.x), 0, S.W - 1), clamp(Math.floor(u.y), 0, S.H - 1));
+    if (S.owner[t] !== p) continue;
+    const W = P.airSeen || (P.airSeen = { n: 0, t: -1e9 });
+    if (S.time - W.t > A.gap) W.n++;
+    W.t = S.time;
+  }
+  const n = P.airSeen ? P.airSeen.n : 0;
+  return n >= A.again ? 2 : n >= 1 ? 1 : 0;
+}
+const AI_SAM = { level: 'normal', gap: 60, again: 4 };
+
+/** Does a Flak Gun (or SAM Launcher, each by its own range) of `flak` reach the plane's way from (x0, y0) to (x1, y1) (its range and a margin from the line, or the spot's)? */
 function aiAirFlak(flak, x0, y0, x1, y1) {
-  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1, m = (flak[0] && BDEFS[flak[0].type].pd ? BDEFS.pdturret.range : BDEFS.flak.range) + 3;
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
   for (const f of flak) {
-    const k = clamp(((f.x + 0.5 - x0) * dx + (f.y + 0.5 - y0) * dy) / l2, 0, 1);
+    const m = (BDEFS[f.type].range || BDEFS.flak.range) + 3, k = clamp(((f.x + 0.5 - x0) * dx + (f.y + 0.5 - y0) * dy) / l2, 0, 1);
     if (dist2(f.x + 0.5, f.y + 0.5, x0 + dx * k, y0 + dy * k) <= m * m || dist2(f.x + 0.5, f.y + 0.5, x1, y1) <= (m + 2) * (m + 2)) return true;
   }
   return false;
@@ -5496,7 +5522,7 @@ const AI_SOV = { foundry2: 600, every: 15, guns: 6, out: 0.3, hold: 180, margin:
   near: 9.2, clear: 1.6, outGap: 60, feint: 4, feintFar: 16, aimEvery: 4 };
 function aiSovereign(p) { return S.mode !== 'colony' && diffAtLeast('sovereign') && !!S.players[p] && !!S.players[p].ai; }
 /** The guns that make a turtle (aiTurtled): what fires on an army, or a Flak Gun. */
-function aiSovGun(b) { return !b.dead && b.built && (aiDefReach(b) > 0 || BDEFS[b.type].flak || (BDEFS[b.type].keep && b.owner >= 0)); }
+function aiSovGun(b) { return !b.dead && b.built && (aiDefReach(b) > 0 || BDEFS[b.type].flak || BDEFS[b.type].sam || (BDEFS[b.type].keep && b.owner >= 0)); }
 /** Whether p (at Sovereign) faces a turtle now: P.turtle, worked out every AI_SOV.every s. */
 function aiTurtled(p) {
   const P = S.players[p];
@@ -5789,7 +5815,7 @@ const AI_BOMB_VALUE = { nukesilo: 14, silo: 12, munitions: 10, reactor: 9, fuelt
 
 /**
  * The AI's Vulcan Bomber: one, built at its Airfield's hangar, and a sortie at most every AI_BOMB_GAP s, at the
- * enemy building (or loaded Tanker) worth most that no Flak Gun covers.
+ * enemy building (or loaded Tanker) worth most that no SAM Launcher nor two Flak Guns cover.
  */
 const AI_BOMB_GAP = 240;
 function aiBomber(p, me) {
@@ -5804,8 +5830,13 @@ function aiBomber(p, me) {
   if (S.time - (P.lastStrike || -999) < (gun && !gun.dead ? AI_BOMB_GAP / 4 : AI_BOMB_GAP)) return;
   const u = bombers.find((v) => !v.mission && !v.flight && !(v.rearmUntil > S.time) && planeBase(v) && v.inside === planeBase(v).id);
   if (!u) return;
-  const flak = S.buildings.filter((b) => !b.dead && b.built && foes(b.owner, p) && BDEFS[b.type].flak);
-  const covered = (x, y) => flak.some((f) => dist2(f.x + 0.5, f.y + 0.5, x, y) <= 49);
+  // Covered: by two Flak Guns or more (one alone seldom brings a bomber down: FLAK hit), or by any SAM Launcher.
+  const flak = S.buildings.filter((b) => !b.dead && b.built && foes(b.owner, p) && (BDEFS[b.type].flak || BDEFS[b.type].sam));
+  const covered = (x, y) => {
+    let n = 0;
+    for (const f of flak) if (dist2(f.x + 0.5, f.y + 0.5, x, y) <= sq(BDEFS[f.type].range) && (n += BDEFS[f.type].sam ? 2 : 1) >= 2) return true;
+    return false;
+  };
   // An enemy gun keeping our robots off our own buildings: bomb it first.
   if (gun && !gun.dead && foes(gun.owner, p) && !covered(gun.x + 0.5, gun.y + 0.5) && !strikeBlocked(p, u, gun) && !orderStrike(p, u, gun)) { P.lastStrike = S.time; return; }
   // Napalm on the farmland of an enemy that lives on Bio Farm Fuel (aiNapalmSpot), at most every AI_NAPALM_GAP s.
@@ -5836,7 +5867,7 @@ function aiBomber(p, me) {
  * Napalm, for the AI: an enemy getting its Fuel mainly from Bio Farms (AI_NAPALM_FARMS or more at work, and no Oil
  * Pump that isn't dry) has its farmland burned, while our own Fuel is fine (AI_NAPALM_FUEL in hand: a napalm sortie
  * takes BOMBER.fuel + NAPALM.fuel and its tank). The spot: where the napalm scorches the most soil round one of its
- * farms (AI_NAPALM_SOIL patches at least), with no Flak Gun covering it and in the bomber's reach; or null.
+ * farms (AI_NAPALM_SOIL patches at least), with no SAM nor two Flak Guns covering it and in the bomber's reach; or null.
  */
 const AI_NAPALM_FARMS = 2, AI_NAPALM_FUEL = 12, AI_NAPALM_SOIL = 3, AI_NAPALM_GAP = 480;
 function aiNapalmSpot(p, u, covered) {
@@ -7700,7 +7731,7 @@ function aiRetake(p, b) { return b.takenFrom === p && S.time - (b.takenAt ?? -1e
  */
 const AI_RELENT = { from: 900, free: 4, walk: AI_WALK.site + 7, rich: 24, hold: 300, every: 30, ore: 8, alloy: 12, crystal: 8, chip: 6,
   restart: 60, dry: 180, most: 12, sallyR: 14, core: 8, cluster: 10, edge: 1.3, sallyHold: 90, sallyGap: 30, press: 1500, quiet: 240 };
-const AI_RELENT_SCRAP = ['airfield', 'lab', 'reactor', 'munitions', 'silo', 'flak', 'disruptor', 'mortar', 'minigun', 'turret', 'generator', 'fueltank', 'grower'];
+const AI_RELENT_SCRAP = ['airfield', 'lab', 'reactor', 'munitions', 'silo', 'sam', 'flak', 'disruptor', 'mortar', 'minigun', 'turret', 'generator', 'fueltank', 'grower'];
 function aiRelentOn(p) { return S.mode !== 'colony' && warOn() && diffAtLeast('hard') && !!S.players[p].ai && S.time >= AI_RELENT.from; }
 
 /**
