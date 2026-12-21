@@ -1799,6 +1799,7 @@ function countTraffic() {
     if (u.dead || u.inside || !u.path) continue;
     const t = Math.floor(u.y) * S.W + Math.floor(u.x);
     if (!S.road[t]) continue;
+    if (S.pave[t] === 3 && onShoulder(BOTS[u.type], t)) continue; // (on a lane's service path: not in its traffic, nor wearing it)
     if (u.wt !== t) { u.wt = t; if (S.pave[t] >= 2) wearRoad(t, u); }
     HEAT.flow[t] += SIM_STEP;
     if (!u.moved) HEAT.jam[t] += SIM_STEP;
@@ -2326,18 +2327,21 @@ function moveAlong(u, dt) {
   }
   let speed = bt.speed, tjF = 1, jcF = 1, why = 0; // (free-flow factors and what held it up: trafficCost)
   const r = S.road[here] || (S.bAt[here] && passTile(here) ? 1 : 0); // driving through an Outpost counts as road
+  // On an Express lane's service path (a Worker, Hauler, Agribot or Crawler along a lane: onShoulder): out of the lane's
+  // traffic, so no junction waits, queues or oncoming traffic there, and no traffic delay counted.
+  const shoulder = onShoulder(bt, here), nxS = u.path[u.pi], shoulderOn = shoulder && nxS !== undefined && (nxS === here || onShoulder(bt, nxS));
   if (r) {
     const next = u.path[u.pi];
     const dx = (next % S.W) + 0.5 - u.x, dy = ((next / S.W) | 0) + 0.5 - u.y;
-    const wrong = r >= 2 && dx * ROAD_DIRS[r][0] + dy * ROAD_DIRS[r][1] < -0.1;
+    const wrong = r >= 2 && !shoulder && dx * ROAD_DIRS[r][0] + dy * ROAD_DIRS[r][1] < -0.1; // (the service path goes either way)
     const deck = !S.road[here] && viaLink(here) >= 0; // a Viaduct's deck is smooth concrete: as good as fresh asphalt
     const through = !deck && !S.road[here]; // an Outpost or Gate: as good as the best road into it (throughPave)
     const pv = deck ? 2 : through ? throughPave(here) : S.pave[here];
     const wear = deck || through ? 0 : S.wear[here];
-    if (!wrong) tjF = 1 / (1 + trafficJam(u, here, next));
-    speed *= wrong ? ONEWAY_WRONG : (pv === 3 ? expressSpeed(bt, wear) : pv === 2 ? asphaltSpeed(wear) : PAVE[pv || 1].speed) * tjF; // (an Express lane: its own speed for trucks, see expressSpeed)
+    if (!wrong && !shoulder) tjF = 1 / (1 + trafficJam(u, here, next));
+    speed *= wrong ? ONEWAY_WRONG : (pv === 3 ? expressSpeed(bt, wear) : pv === 2 ? asphaltSpeed(wear) : PAVE[pv || 1].speed) * tjF; // (an Express lane: its own speed for trucks, see expressSpeed; Asphalt's on its service path)
     if (bt.truck && pv < 2 && !bt.troop) speed *= bt.train ? TRAIN_ROAD : TRUCK_ROAD; // heavy: only asphalt lets it run flat out (a Troop Carrier is light)
-    if (isJunction(here) && !S.lights[here] && !S.over[here]) { speed *= JUNCTION_SLOW; jcF = JUNCTION_SLOW; } // crossing carefully
+    if (isJunction(here) && !S.lights[here] && !S.over[here] && !shoulder) { speed *= JUNCTION_SLOW; jcF = JUNCTION_SLOW; } // crossing carefully
     if (u.type === 'hauler') speed *= refitVal(u.owner, 'hauler', 'road'); // (Haulers Mk III: REFITS)
   } else {
     if (S.ramp[here]) speed *= SLOPE_SPEED; else if (S.res[here]) speed *= 0.75;
@@ -2356,7 +2360,7 @@ function moveAlong(u, dt) {
   // Warbots don't: soldiers on foot go straight through (they still wait for trains).
   const nx = u.path[u.pi], soldier = isArmy(u);
   // (On the track it clears the track first: it never waits on it for a light.)
-  if (!soldier && nx !== undefined && nx !== here && S.road[nx] && isJunction(nx) && !S.over[nx] && !(S.rail && S.rail[here])) {
+  if (!soldier && !shoulderOn && nx !== undefined && nx !== here && S.road[nx] && isJunction(nx) && !S.over[nx] && !(S.rail && S.rail[here])) {
     const jdx = (nx % S.W) + 0.5 - u.x, jdy = ((nx / S.W) | 0) + 0.5 - u.y;
     const axis = Math.abs(jdx) >= Math.abs(jdy) ? 0 : 1;
     const toEdge = Math.max(0, Math.sqrt(jdx * jdx + jdy * jdy) - 0.55);
@@ -2393,7 +2397,7 @@ function moveAlong(u, dt) {
   // standing in a line with only the front one doing anything.
   const marching = soldier && !u.fight && !u.breach && u.path.length - u.pi > WARBOT_SPREAD;
   // (Never queued to a stop on track: a level crossing is cleared at once, whatever is ahead.)
-  if ((!soldier || marching) && (r || S.road[u.path[u.pi]]) && !(S.rail && S.rail[here])) {
+  if ((!soldier || marching) && !shoulderOn && (r || S.road[u.path[u.pi]]) && !(S.rail && S.rail[here])) {
     const room = queueRoom(u);
     if (room < want) {
       if (room < want * 0.25) {
@@ -2414,7 +2418,7 @@ function moveAlong(u, dt) {
   if (u.pi >= u.path.length) { u.path = null; u.vel = 0; u.drive = 0; return true; }
   let step = driveSpeed(u, bt, vmax, lim, dt) * dt;
   if (step > lim) step = lim;
-  if (r && S.road[here] && !soldier && !bt.rail && S.tdel) trafficCost(u, here, nx, want / (tjF * jcF), step, jcF, tjF, why, dt);
+  if (r && S.road[here] && !soldier && !bt.rail && !shoulder && S.tdel) trafficCost(u, here, nx, want / (tjF * jcF), step, jcF, tjF, why, dt);
   u.odo = ((u.odo || 0) + step) % 1000; // distance driven: turns the wheels in drive animations
   u.moved = step > 0 ? 1 : 0;
   while (step > 0 && u.pi < u.path.length) {
@@ -4435,7 +4439,7 @@ function cargoPickupTime(u, src, comps) {
     if (!bt.rail && !bt.sea) {
       if (S.road[t]) {
         const p = S.pave[t] || 1, r = S.road[t];
-        const wrong = r >= 2 && dx * ROAD_DIRS[r][0] + dy * ROAD_DIRS[r][1] < -0.1;
+        const wrong = r >= 2 && !onShoulder(bt, t) && dx * ROAD_DIRS[r][0] + dy * ROAD_DIRS[r][1] < -0.1;
         pace = wrong ? ONEWAY_WRONG : p === 3 ? expressSpeed(bt, S.wear[t]) : p === 2 ? asphaltSpeed(S.wear[t]) : PAVE[p].speed;
         if (bt.truck && p < 2) pace *= bt.train ? TRAIN_ROAD : TRUCK_ROAD;
       } else if (!S.bAt[t]) {
@@ -5327,6 +5331,9 @@ function completeRamp(b) {
   S.road[tIdx(b.x, b.y)] = 1;
   S.pave[tIdx(b.x, b.y)] = 1;
   S.wown[tIdx(b.x, b.y)] = b.owner;
+  // (Planned as part of an Express lane (b.xd, its direction: ORDERS.paths): the lane carries on up it, one-way and
+  // marked for the Paver to surface, as a planned road tile of the lane does once laid: layRoad.)
+  if (b.xd >= 2 && b.xd <= 5) { setRoadDir(b.x, b.y, b.xd); S.paveMark[tIdx(b.x, b.y)] = 2; expressJoins(tIdx(b.x, b.y)); }
   S.roadVer = (S.roadVer || 0) + 1;
   markDirty(b.x, b.y);
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(b.x + di, b.y + dj)) markDirty(b.x + di, b.y + dj);
@@ -14830,7 +14837,7 @@ function carrierTime(bt, p, from) {
   let t = 0, pi = from % W, pj = (from / W) | 0;
   for (const k of p) {
     const i = k % W, j = (k / W) | 0, pv = S.pave[k] || 1;
-    const sp = S.road[k] ? (pv === 3 ? laneSpeed(bt) : pv === 2 ? PAVE[2].speed : PAVE[1].speed) : S.bAt[k] ? 1 : (bt.offSlow || OFFROAD_SLOW) * (S.ramp[k] ? SLOPE_SPEED : S.res[k] ? 0.75 : 1);
+    const sp = S.road[k] ? (pv === 3 ? laneSpeed(bt) || PAVE[2].speed : pv === 2 ? PAVE[2].speed : PAVE[1].speed) : S.bAt[k] ? 1 : (bt.offSlow || OFFROAD_SLOW) * (S.ramp[k] ? SLOPE_SPEED : S.res[k] ? 0.75 : 1);
     t += (i !== pi && j !== pj ? 1.4142 : 1) / (bt.speed * sp);
     pi = i; pj = j;
   }
@@ -29665,6 +29672,7 @@ function hashState() {
     int(b.id); str(b.type); int(b.owner); int(b.dead ? 1 : 0); int(b.built ? 1 : 0); int(b.x); int(b.y); num(b.armor); num(b.progress);
     obj(b.stock); obj(b.inc); if (b.type === 'foundry' && b.loot) obj(b.loot); int(b.staff || 0); int(b.paused ? 1 : 0); str(b.mode); obj(b.orders);
     if (b.keepStaff) int(-77); // (Keep staffed: ORDERS.keepStaff)
+    if (b.xd) { int(-78); int(b.xd); } // (a Ramp planned as part of an Express lane: completeRamp)
     if (b.moving || b.moveFrom) { int(-74); int(b.moving || 0); int(b.moveFrom || 0); num(b.buildTime || 0); } // (on the move, and its new site: startMove; a megastructure's slow one, MEGA_MOVE)
     if (b.cy) { int(-86); num(b.cyAt || 0); int(b.cyN || 0); } // (a yard: CONTAINER; its boxes handled)
     if (b.uf || b.aiUf) { int(-83); int(b.uf || 0); int(b.aiUf || 0); } // (Work under fire: ORDERS.uf, a rival's own: aiUnderFire)
