@@ -74,7 +74,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const e = await page.evaluate(() => { const G = getE(window._G); return { job: G.gJob, post: G.gPost, mode: document.getElementById('sh-gmode').textContent }; });
   check('Back to automatic: its orders are dropped', !e.job && !e.post && /^Automatic/.test(e.mode), e);
   await page.keyboard.press('Escape');
-  await page.keyboard.press('u');
+  await page.keyboard.press('Shift+B'); // (Your robots: U is the Underground view now)
   await page.waitForTimeout(600);
   await page.evaluate(() => { const k = document.querySelector("#sh-pop [data-kind='grader']"); k.scrollIntoView({ block: 'center' }); });
   await page.click("#sh-pop [data-kind='grader']");
