@@ -4796,6 +4796,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
   // canister lands (catcher-closed).
   if (art && b && b.built && type === 'mdriver') art = artFor('mdriver-' + mdDir(b), owner) || art;
   if (art && b && b.built && type === 'catcher' && mdArmsIn(b)) art = artFor('catcher-closed', owner) || art;
+  if (art && b && b.built && type === 'coastal' && b.armor < armorMax(b) * 0.4) art = artFor('coastal-dmg', owner) || art; // (the Coastal Battery battered: Batch 69)
   // A Viaduct's abutment: the tile facing its span (viaduct-abut-e: the span leaves eastward).
   if (type === 'viaduct' && ART['viaduct-abut-e']) {
     const [ax, ay] = viaductDir(b);
@@ -4871,10 +4872,10 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       const head = turretHead(owner, b && b.aim !== undefined ? b.aim : -Math.PI / 4, type);
       if (head) { drawArt(ctx, head, cx, cy, s); if (shorted(b)) drawHeadDark(ctx, head, cx, cy, s); }
     }
-    const fx = type === 'bunker' ? ['bunker-fire', 0.1] : type === 'disruptor' ? ['disruptor-pulse', 0.4] : type === 'mortar' ? ['mortar-flash', 0.15] : null;
+    const fx = type === 'bunker' ? ['bunker-fire', 0.1] : type === 'disruptor' ? ['disruptor-pulse', 0.4] : type === 'mortar' ? ['mortar-flash', 0.15] : type === 'coastal' ? ['coastal-flash', 0.15] : null;
     if (fx && b && b.flash && S.time - b.flash < fx[1]) {
       // (the Mortar's flash sits on its tube's muzzle: mortar-flash-0…15, one per head direction, as turretHead picks them)
-      const over = type === 'mortar' ? ART['mortar-flash-' + ((Math.round((b.aim !== undefined ? b.aim : -Math.PI / 4) / (Math.PI / 8)) % 16 + 16) % 16)] : artFor(fx[0], owner), t = S.time - b.flash;
+      const over = type === 'mortar' || type === 'coastal' ? ART[type + '-flash-' + ((Math.round((b.aim !== undefined ? b.aim : -Math.PI / 4) / (Math.PI / 8)) % 16 + 16) % 16)] : artFor(fx[0], owner), t = S.time - b.flash;
       // The Disruptor's coils blaze up over 0.1 s and die away over 0.3 s; muzzle flashes just fade.
       const a = type === 'disruptor' ? (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.3) : 1 - t / fx[1];
       if (over) { ctx.globalAlpha = Math.max(0, a); drawArt(ctx, over, cx, cy, s); ctx.globalAlpha = 1; }
@@ -5426,7 +5427,7 @@ function drawBuilding(ctx, type, cx, cy, s, owner, b) {
       break;
     }
     case 'coastal': {
-      // PLACEHOLDER (until the owner picks its art: drawn in code): a concrete emplacement with a heavy gun on a turning head.
+      // (while its art is missing: a concrete emplacement with a heavy gun on a turning head)
       hullBase(ctx, cx, cy, s, color, 'square');
       ctx.fillStyle = '#6d7075'; ctx.fillRect(cx - 11 * u, cy - 6 * u, 22 * u, 15 * u);
       ctx.fillStyle = '#585b60'; ctx.fillRect(cx - 11 * u, cy + 5 * u, 22 * u, 4 * u);
@@ -8076,7 +8077,7 @@ function drawHeadDark(ctx, head, cx, cy, s) {
  * shadow on the water, and under way a wake (foam churned up at the stern, two spreading arms) and a
  * bow wave. Tied up at a Port it's drawn at its dock (see the items in render).
  */
-const SHIP_SHAPE = { cargoship: [0.43, 0.1], tankship: [0.43, 0.1], ferry: [0.31, 0.12], destroyer: [0.42, 0.085] }; // half-length, half-beam (fractions of the art size)
+const SHIP_SHAPE = { cargoship: [0.43, 0.1], tankship: [0.43, 0.1], ferry: [0.31, 0.12], destroyer: [0.49, 0.086] }; // half-length, half-beam (fractions of the art size)
 function drawShip(ctx, u, sx, sy, s) {
   const size = s * 2, f = u.face || 0, [hl, hb] = SHIP_SHAPE[u.type] || [0.4, 0.1];
   const L = size * hl, B = size * hb, v = u.docked ? 0 : Math.min(1, (u.vel || 0) / Math.max(0.01, BOTS[u.type].speed * 0.6));
@@ -8096,9 +8097,10 @@ function drawShip(ctx, u, sx, sy, s) {
     ctx.strokeStyle = `rgba(240,250,255,${0.4 * v})`; ctx.lineWidth = Math.max(1, s * 0.04);
     ctx.beginPath(); ctx.moveTo(L * 1.02, 0); ctx.quadraticCurveTo(L * 0.8, -B * 1.4, L * 0.45, -B * 1.6); ctx.moveTo(L * 1.02, 0); ctx.quadraticCurveTo(L * 0.8, B * 1.4, L * 0.45, B * 1.6); ctx.stroke();
   }
-  // Its shadow on the water.
+  // Its shadow on the water (a Destroyer with its art: its own silhouette, drawDestroyer).
+  if (!(BOTS[u.type].destroyer && artFor('destroyer', u.owner))) {
   ctx.fillStyle = 'rgba(4,14,24,0.3)';
-  ctx.beginPath(); ctx.ellipse(s * 0.05, s * 0.07, L * 1.02, B * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.05, s * 0.07, L * 1.02, B * 1.15, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
   const art = BOTS[u.type].destroyer ? null : artFor(u.type, u.owner);
   if (BOTS[u.type].destroyer) drawDestroyer(ctx, u, sx, sy, s, size, L, B);
@@ -8124,65 +8126,52 @@ function drawShip(ctx, u, sx, sy, s) {
 }
 
 /*
- * The Destroyer's look (the art hook: the owner picks its art; until then a PLACEHOLDER drawn in code). Art keys, team
- * versions first (artFor), each a top-down image like the other ships', SHIP size (two tiles) across, drawn unturned:
- *   destroyer-hull-0 … destroyer-hull-15   the hull for each of 16 headings (0 = bow to the east, then clockwise in
- *                                          22.5° steps, as turretHead counts), its middle on the ship's position
- *   destroyer-turret-0 … -15               the main gun turret, by where it aims (the same 16 ways), centred on the hull's
- *                                          gun mount: DESTROYER_ART.turret, a point along the hull from its middle
- *   destroyer-laser-0 … -15                the laser anti-aircraft mount, by where it last fired (or the bow), at DESTROYER_ART.laser
- *   destroyer-laser-glow                   (optional) its lens lit as it fires, over the mount
- * 8 headings (-0 … -7) work too. A single top-down 'destroyer' image (bow to the east) is turned to the heading instead
- * when there are no hull headings. Whatever is missing is drawn as the placeholder.
+ * The Destroyer's look (Batch 69, A "Shard": renderer/b/destroyer.js). The hull (destroyer@T) is straight down, bow east,
+ * DESTROYER_ART.tiles across, turned to the heading, over its soft shadow (destroyer-shadow, down-sun). On it, unturned,
+ * the gun house by where it aims (destroyer-gun-0…15, 16 ways as turretHead counts) on the hull's gun mark and the laser
+ * mount by where it last fired (destroyer-aa-0…15) on its aa mark (DESTROYER_ART.gun / .aa: tiles from the middle toward
+ * the bow, turned with the hull); the muzzle flash (destroyer-flash) at the gun's muzzle point for its way (`muzzle`,
+ * fractions of the gun's frame), turned to the aim. The laser beam, shells and splashes are code. Without the art, a
+ * code-drawn stand-in.
  */
-const DESTROYER_ART = { turret: 0.24, laser: -0.1 }; // (fractions of the ship's drawn length, from its middle toward the bow)
-function shipDir(key, owner, a) {
-  const n = artFor(key + '15', owner) ? 16 : artFor(key + '7', owner) ? 8 : 0;
-  if (!n) return null;
-  const k = ((Math.round(a / ((Math.PI * 2) / n)) % n) + n) % n;
-  return artFor(key + k, owner);
+const DESTROYER_ART = { tiles: 2.4, gun: 0.52, aa: -0.59, gunTiles: 0.975, aaTiles: 0.375, flashTiles: 0.6,
+  muzzle: [[0.9513, 0.5], [0.9169, 0.6727], [0.8191, 0.8191], [0.6727, 0.9169], [0.5, 0.9513], [0.3273, 0.9169], [0.1809, 0.8191], [0.0831, 0.6727], [0.0487, 0.5], [0.0831, 0.3273], [0.1809, 0.1809], [0.3273, 0.0831], [0.5, 0.0487], [0.6727, 0.0831], [0.8191, 0.1809], [0.9169, 0.3273]] };
+function shipDir(key, a) {
+  const k = ((Math.round(a / (Math.PI / 8)) % 16) + 16) % 16;
+  return { art: ART[key + k] || null, k };
 }
 function drawDestroyer(ctx, u, sx, sy, s, size, L, B) {
-  const f = u.face || 0, aim = u.aim ?? f, c = Math.cos(f), si = Math.sin(f), owner = u.owner, color = PLAYER_COLORS[owner];
-  const lasing = S.time - (u.lasT ?? -9) < 0.25;
-  const tx = sx + c * size * DESTROYER_ART.turret, ty = sy + si * size * DESTROYER_ART.turret;
-  const lx = sx + c * size * DESTROYER_ART.laser, ly = sy + si * size * DESTROYER_ART.laser;
-  const hull = shipDir('destroyer-hull-', owner, f), one = hull ? null : artFor('destroyer', owner);
-  if (hull) drawArt(ctx, hull, sx, sy, size);
-  else if (one) drawArt(ctx, one, sx, sy, size, f);
-  else {
-    // PLACEHOLDER hull: a long grey warship, a raked bow, the superstructure amidships and a band in the team colour.
-    ctx.save(); ctx.translate(sx, sy); ctx.rotate(f);
-    ctx.fillStyle = '#5a636c';
-    ctx.beginPath(); ctx.moveTo(L * 1.05, 0); ctx.lineTo(L * 0.55, -B); ctx.lineTo(-L * 0.95, -B * 0.9); ctx.lineTo(-L, 0); ctx.lineTo(-L * 0.95, B * 0.9); ctx.lineTo(L * 0.55, B); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2c3238'; ctx.lineWidth = Math.max(1, s * 0.025); ctx.stroke();
-    ctx.fillStyle = '#7b858f'; ctx.fillRect(-L * 0.35, -B * 0.6, L * 0.5, B * 1.2); // (the superstructure)
-    ctx.fillStyle = '#3e454c'; ctx.fillRect(-L * 0.05, -B * 0.35, L * 0.12, B * 0.7); // (the mast)
-    ctx.fillStyle = color; ctx.fillRect(-L * 0.9, -B * 0.7, L * 0.18, B * 1.4);
-    ctx.restore();
+  const f = u.face || 0, aim = u.aim ?? f, c = Math.cos(f), si = Math.sin(f), owner = u.owner, color = PLAYER_COLORS[owner], A = DESTROYER_ART;
+  const lasing = S.time - (u.lasT ?? -9) < 0.25, firing = S.time - (u.shotAt ?? -9) < 0.15;
+  const hull = artFor('destroyer', owner), gx = sx + c * s * A.gun, gy = sy + si * s * A.gun, lx = sx + c * s * A.aa, ly = sy + si * s * A.aa;
+  if (hull) {
+    const sh = ART['destroyer-shadow'];
+    if (sh && !R.inMap) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.32; drawArtRaw(ctx, sh, sx + s * 0.06, sy + s * 0.09, s * A.tiles, f); ctx.globalAlpha = ga; }
+    drawArt(ctx, hull, sx, sy, s * A.tiles, f);
+    const g = shipDir('destroyer-gun-', aim);
+    if (g.art) drawArt(ctx, g.art, gx, gy, s * A.gunTiles);
+    const m = A.muzzle[g.k], fl = ART['destroyer-flash'];
+    if (firing && fl) { const t = (S.time - u.shotAt) / 0.15; ctx.globalAlpha = Math.max(0, 1 - t); drawArtRaw(ctx, fl, gx + (m[0] - 0.5) * s * A.gunTiles, gy + (m[1] - 0.5) * s * A.gunTiles, s * A.flashTiles, aim); ctx.globalAlpha = 1; }
+    const la = shipDir('destroyer-aa-', u.laserAim ?? f);
+    if (la.art) drawArt(ctx, la.art, lx, ly, s * A.aaTiles);
+    if (lasing) fxGlow(ctx, lx, ly, s * 0.35, color, 0.6);
+    return;
   }
-  const tur = shipDir('destroyer-turret-', owner, aim);
-  if (tur) drawArt(ctx, tur, tx, ty, size);
-  else {
-    // PLACEHOLDER main gun: a round turret and a long barrel turned to its aim, flashing as it fires.
-    ctx.save(); ctx.translate(tx, ty); ctx.rotate(aim);
-    ctx.fillStyle = '#1f2429'; ctx.fillRect(0, -s * 0.045, s * 0.46, s * 0.09);
-    ctx.fillStyle = '#9aa3ab'; ctx.beginPath(); ctx.arc(0, 0, s * 0.15, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#2c3238'; ctx.lineWidth = Math.max(1, s * 0.02); ctx.stroke();
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, s * 0.04, 0, Math.PI * 2); ctx.fill();
-    if (S.time - (u.shotAt ?? -9) < 0.12) { ctx.fillStyle = '#ffe2a8'; ctx.beginPath(); ctx.arc(s * 0.46, 0, s * 0.08, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
-  const la = u.laserAim ?? f, lm = shipDir('destroyer-laser-', owner, la);
-  if (lm) { drawArt(ctx, lm, lx, ly, size); if (lasing && ART['destroyer-laser-glow']) drawArt(ctx, ART['destroyer-laser-glow'], lx, ly, size); }
-  else {
-    // PLACEHOLDER laser mount: a small box with a lens, lit as it fires.
-    ctx.fillStyle = '#c9d1d8'; ctx.fillRect(lx - s * 0.06, ly - s * 0.06, s * 0.12, s * 0.12);
-    ctx.fillStyle = lasing ? '#ffffff' : '#4fd2ff'; ctx.beginPath(); ctx.arc(lx, ly, s * 0.035, 0, Math.PI * 2); ctx.fill();
-  }
-  if (lasing) fxGlow(ctx, lx, ly, s * 0.35, color, 0.6);
+  // (No art yet: a stand-in in code. A long grey warship with a raked bow, the superstructure amidships, a band in the
+  // team colour, a round gun turret turned to its aim and a small laser box aft.)
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(f);
+  ctx.fillStyle = '#5a636c';
+  ctx.beginPath(); ctx.moveTo(L * 1.05, 0); ctx.lineTo(L * 0.55, -B); ctx.lineTo(-L * 0.95, -B * 0.9); ctx.lineTo(-L, 0); ctx.lineTo(-L * 0.95, B * 0.9); ctx.lineTo(L * 0.55, B); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7b858f'; ctx.fillRect(-L * 0.35, -B * 0.6, L * 0.5, B * 1.2);
+  ctx.fillStyle = color; ctx.fillRect(-L * 0.9, -B * 0.7, L * 0.18, B * 1.4);
+  ctx.restore();
+  ctx.save(); ctx.translate(gx, gy); ctx.rotate(aim);
+  ctx.fillStyle = '#1f2429'; ctx.fillRect(0, -s * 0.045, s * 0.46, s * 0.09);
+  ctx.fillStyle = '#9aa3ab'; ctx.beginPath(); ctx.arc(0, 0, s * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = lasing ? '#ffffff' : '#c9d1d8'; ctx.fillRect(lx - s * 0.06, ly - s * 0.06, s * 0.12, s * 0.12);
 }
-/** The Coastal Battery's gun, PLACEHOLDER drawn in code until the owner picks its art (a coastal-head-K set). */
+/** The Coastal Battery's gun drawn in code, while its art (coastal-head-K, Batch 69) is missing. */
 function drawCoastalHead(ctx, b, cx, cy, s, color) {
   const a = b && b.aim !== undefined ? b.aim : -Math.PI / 4;
   ctx.save(); ctx.translate(cx, cy);

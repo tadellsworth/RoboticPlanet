@@ -3271,9 +3271,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   `most` by level), escorts for its Ferries on landings and ships under way, hunts for enemy ships no Battery covers,
   shelling of an unguarded enemy Port (Commander and up), a guard post off its furthest Port; and Coastal Batteries by its
   Ports once an enemy warship or Ferry has come near them (`P.navSeen`). Land maps never reach it, so they play exactly as
-  before. Art: a hook for the owner's pick (`drawDestroyer`: `destroyer-hull-K`, `destroyer-turret-K`,
-  `destroyer-laser-K` for 16 or 8 headings, `DESTROYER_ART` for the mounts; `coastal` with `coastal-head-K`); until it's
-  installed both are placeholders drawn in code.
+  before. Art (ART_GUIDE Batch 69, the owner's picks: the Destroyer "Shard", the Coastal Battery "Rampart"): `drawDestroyer`
+  turns the hull (`destroyer@T`) to its heading and puts the gun house and laser mount (`destroyer-gun-K`, `destroyer-aa-K`,
+  16 ways) on its marks (`DESTROYER_ART`); the Battery is `coastal@T` with `coastal-head-K` and `coastal-flash-K`, battered
+  (`coastal-dmg@T`) below 40% armor.
 - **Freight rail** (`RAIL_*` in `js/defs.js`; the rail section of `js/world.js`; `layRail`, `deliverTrain` in
   `js/sim.js`): track is a tile layer (`S.rail`), laid instantly from the Paths **Rail** tool (`RAIL_COST` a tile, mostly
   Cement with a quarter of an Alloy, paid through the same credit as road Cement; `RAIL_BRIDGE_COST` over water,

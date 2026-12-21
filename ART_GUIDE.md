@@ -3933,21 +3933,31 @@ which tiles are road and rail, the beacons (x, y, colour) and the core's centre 
 round). A new picture can replace it as long as it keeps that size and its roads and lines on that grid, or the
 .js is remade with it; keep the edges dark enough for the title and the console to read (the menu shades them too).
 
-### The Destroyer and the Coastal Battery (placeholders drawn in code, waiting for the owner's pick)
+### Batch 69: the naval war, the Destroyer and the Coastal Battery (installed)
 
-The naval war's first two units (Dec 21 2026, branch `naval-war`) are drawn in code until their art is picked: a grey
-hull with a turret, a laser box and a band in the colony's colour, and a concrete emplacement with a turning gun. The
-hook takes the art as a drop-in (`drawDestroyer` and `drawCoastalHead` in `js/render.js`); team versions (`@0`…) first,
-as everywhere:
+The owner's picks from three options each (Dec 21 2026): the Destroyer **A "Shard"** (sleek and faceted: a knife bow,
+tumblehome sides in dark blue-grey, one faceted deckhouse with a dark bridge slit and a faceted mast, launch-cell hatches
+and a team chevron on the foredeck, a low faceted gun house with one long slim barrel, a compact faceted laser box aft)
+and the Coastal Battery **C "Rampart"** (a heavy two-tier fortress block on a buttressed sea wall, its sea face to the
+front, a twin-barrel armoured turret). Modelled in 3D (`renderer/b/destroyer.js`, `renderer/b/coastal.js`; the other
+options are still in them, `?v=a|b|c`), rendered day and night by `renderer/tools/render_naval.sh`, finished by
+`renderer/post/naval_fin.py` (bloom as the ships and the buildings, a 2× downsample, the hull's soft shadow, team masks)
+and written as WebP by `renderer/tools/install_naval.py` (228 files, about 865 KB, with the re-lit sets: the night
+renders, morning and evening graded from the day art as `tod_post.py` grades). The laser beam, the shells, their trails
+and the splashes stay in code.
 
-| Key | What |
-|---|---|
-| `destroyer-hull-0` … `destroyer-hull-15` | The hull, top-down like the other ships, one image per heading: 0 the bow to the east, then clockwise in 22.5° steps (8 headings, `-0`…`-7`, work too). Drawn unturned at two tiles across (the ships' size), its middle on the ship. A single `destroyer` image (bow east) is turned instead when there are no headings. |
-| `destroyer-turret-0` … `-15` | The main gun turret, one per direction it aims (same steps), the same canvas size as the hull and centred on the gun's mount: `DESTROYER_ART.turret` (0.24 of the drawn length toward the bow from the middle). |
-| `destroyer-laser-0` … `-15` | The laser anti-aircraft mount, by the way it last fired (or along the bow), at `DESTROYER_ART.laser` (0.1 aft of the middle). |
-| `destroyer-laser-glow` | Optional: the lens lit, drawn over the mount while it fires. |
-| `coastal` | The battery's base, 3D like the other defences (`B3D`: scale 1.4, anchor [0.5, 0.615]). |
-| `coastal-head-0` … `-15` (or `-7`) | Its gun, per direction, over the base (as `mortar-head-K`). |
+| Key | File | What, and how it's drawn |
+|---|---|---|
+| `destroyer@0`, `@1` (+ `tod/<time>/`) | `bots/`, 512×512 | The hull, straight down, bow east, 24 world units (2.4 tiles) across. `drawDestroyer` (from `drawShip`, over its wake): turned to its heading, over `destroyer-shadow` (the softened silhouette, 256 px, down-sun by s × 0.06, 0.09 at a third) |
+| `destroyer-gun-0` … `-15` (+ `tod`) | `bots/`, 208×208 | The gun house by where it aims, 16 ways (0 east, clockwise, as `turretHead`), unturned, 0.975 tiles, centred on the hull's gun mark (`DESTROYER_ART.gun`, 0.52 tiles toward the bow, turned with the hull) |
+| `destroyer-aa-0` … `-15` (+ `tod`) | `bots/`, 80×80 | The laser mount by where it last fired (or the bow), 0.375 tiles, on the aa mark (0.59 aft); its glow as it fires in code |
+| `destroyer-flash` | `bots/`, 128×128 | The muzzle flash, 0.6 tiles, at the gun's muzzle point for its way (`DESTROYER_ART.muzzle`, fractions of the gun's frame), turned to the aim, faded over 0.15 s |
+| `coastal@0`, `@1` (+ `tod`) | `buildings/`, 512×512 | The base, `B3D` at scale 1.45 (anchor [0.5, 0.615]); its site is the shared `site` art |
+| `coastal-dmg@0`, `@1` | `buildings/` | The base battered, below 40% of its armor (graded at dusk and night) |
+| `coastal-head-0` … `-15` (+ `tod`) | `buildings/` | The twin-barrel turret by aim, untinted, at the base's scale (`turretHead(owner, aim, 'coastal')`) |
+| `coastal-flash-0` … `-15` | `buildings/` | The muzzle flash for each head direction, faded over 0.15 s (as `mortar-flash-K`) |
+
+While a piece is missing the code draws a stand-in (`drawDestroyer`'s grey hull and turret, `drawCoastalHead`).
 
 ### Not swappable yet (ask Claude Code if you want these)
 

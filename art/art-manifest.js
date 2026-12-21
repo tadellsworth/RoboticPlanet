@@ -304,6 +304,13 @@ const ART_MANIFEST = {
   'port@0': B3D('buildings/port@0.webp', 1.6),
   'port@1': B3D('buildings/port@1.webp', 1.6),
   ...Object.fromEntries(['cargoship', 'tankship', 'ferry'].flatMap((k) => [0, 1].map((t) => [`${k}@${t}`, `bots/${k}@${t}.webp`]))),
+  // The naval war (Batch 69, the owner's picks of Dec 21 2026; renderer/b/destroyer.js, coastal.js): the Destroyer A "Shard"
+  // (its hull top-down bow east, 2.4 tiles across and turned to its heading; its gun house and laser mount by aim, 16 ways,
+  // unturned; the muzzle flash; the hull's soft shadow: drawDestroyer) and the Coastal Battery C "Rampart" (its base, the
+  // base battered below 40% armor, its twin-barrel head and muzzle flash by aim, 16 ways).
+  'destroyer@0': 'bots/destroyer@0.webp', 'destroyer@1': 'bots/destroyer@1.webp', 'destroyer-flash': 'bots/destroyer-flash.webp', 'destroyer-shadow': 'bots/destroyer-shadow.webp',
+  ...(() => { const o = {}; for (let k = 0; k < 16; k++) { o[`destroyer-gun-${k}`] = `bots/destroyer-gun-${k}.webp`; o[`destroyer-aa-${k}`] = `bots/destroyer-aa-${k}.webp`; } return o; })(),
+  ...(() => { const o = {}; for (const t of [0, 1]) { o[`coastal@${t}`] = B3D(`buildings/coastal@${t}.webp`, 1.45); o[`coastal-dmg@${t}`] = B3D(`buildings/coastal-dmg@${t}.webp`, 1.45); } for (let k = 0; k < 16; k++) { o[`coastal-head-${k}`] = B3D(`buildings/coastal-head-${k}.webp`, 1.45); o[`coastal-flash-${k}`] = B3D(`buildings/coastal-flash-${k}.webp`, 1.45); } return o; })(),
   // Air: the Airfield's hangar end (its runway is drawn in code), the Drop Outpost, the Cargo Plane (top-down, facing +x).
   'airfield@0': B3D('buildings/airfield@0.webp', 1.6),
   'airfield@1': B3D('buildings/airfield@1.webp', 1.6),
