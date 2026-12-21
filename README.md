@@ -2076,27 +2076,50 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
 - **Express highways** (`PAVE[3]`, `EXPRESS`, `laneSpeed` in `js/defs.js`; built Nov 2026 from the design sheet's
   direction A, the Expressway, on B's mechanics): a road tier above asphalt, `S.pave` 3, a one-way motorway lane a tile
   wide (always one-way: `setRoadDir` refuses two-way on it). Paths → **Express** (Shift+E, beside Pave): a drag lays a
-  **pair** (the dragged tiles the drag's way, the lane on their left back, the outer lane filling a 2×2 bend:
-  `expressLanes` in `js/ui.js`), Shift-drag or the banner's **Single lane** one lane. Over your own roads it upgrades in
+  **pair** (the routed lane the drag's way, the lane on its left back, the outer lane filling a 2×2 bend:
+  `expressLanes` in `js/ui.js`; the way itself is routed, see **Routing** below), Shift-drag or the banner's **Single
+  lane** one lane. Over your own roads it upgrades in
   place; elsewhere the base is a planned road (Cement) with the lane's direction noted in `S.xdir` until Workers lay it
   (`layRoad`), when it turns one-way and marked `S.paveMark` 2 (1 is the asphalt mark; `paveWant`). The Roadworks'
   Pavers then surface it exactly as it paves asphalt, nearest first (`findPaveSpot`, `needsPaving`), paid from the
   Roadworks' stock as it reaches each tile: 1 Asphalt, and a quarter Alloy when it first goes up (`expressShort`,
   `expressPay`; Haulers bring the Roadworks Alloy once any lane is marked, `expressMarked`). Speeds (`expressSpeed`):
-  Road Trains 5.5× (2× asphalt), Freight Trucks, Tankers and Troop Carriers 4.5×, warbots and the Paver at asphalt speed; Haulers,
-  Workers, Agribots and Crawlers never drive along one: `findPath` (`opts.lane`, from `routeOpts`) lets a barred bot
-  step onto a lane only across its direction (an overpass, a ramp), never along it, so keep an ordinary road for them.
-  The Express tool says so (its banner, and after a drag over your own roads how many it takes from them), as does a
-  lane's panel, and once a game, when the colony's first lane is surfaced, a message (`expressFootLine` in js/ui.js;
-  `S.lore`, so not in `hashState`): the owner, Nov 30 2026, laid a pair over the only road north and took the Workers
-  walking the open ground beside it for a highway slower than walking.
+  Road Trains 5.5× (2× asphalt), Freight Trucks, Tankers and Troop Carriers 4.5×, warbots and the Paver at asphalt speed.
+  **Service path** (the owner, Dec 21 2026: "so I don't have to build regular roads alongside the express roads"; before,
+  barred bots could only cross a lane, and a pair laid over the only road north left the Workers walking the open
+  ground): Haulers, Workers, Agribots and Crawlers (`laneSpeed` 0) keep out of the lane and travel along a lane tile on
+  its shoulder walkway, either way, at asphalt speed (`onShoulder`/`laneShoulder` in js/world.js). `findPath` (`opts.lane`
+  0, from `routeOpts`) and `walkTimes` let them along a lane (`tileCost`: asphalt, no one-way penalty); in `moveAlong`
+  such a bot has no wrong-way, oncoming, junction-crawl or junction-wait slowdown, doesn't queue (`queueRoom`) and counts
+  no traffic delay (`trafficCost`); `countTraffic` leaves it out of the lane's traffic (so trucks never queue behind or
+  slow for it) and its wear. It is drawn `SHOULDER_OFFSET` off the lane's middle toward the outer edge (`R.shoulder`,
+  eased), on a walkway of pale slabs baked over the lane art's outer kerb (`drawServicePath`, straight pieces only). The
+  lane's panel and the message when the colony's first lane is surfaced (`expressFootLine` in js/ui.js; `S.lore`, so
+  not in `hashState`) say so. Old saves: nothing stored changes; their bots take the service path at once.
+  **Routing** (the owner, Dec 21 2026: lanes were hard to lay on "super mountainy and rough terrain maps"; before, a
+  drag laid straight lines, silently skipped cliff tiles and planned no Ramps): `expressDrag` drops a waypoint every
+  `XR.anchor` (8) tiles on open ground (`UI.xanch`) and `expressRoute` finds the lane's way between them: Dijkstra with a
+  distance guess over (tile, direction, pair or single) within `XR.pad` tiles of the two, the pair's partner lane
+  checked beside each tile (`xlMateOk`: layable, the same level) and round each bend (the 2×2 corner), a single lane
+  costing `XR.single` a tile more and a switch `XR.swap` (so it narrows only where a pair can't pass, and widens after),
+  weights as Route to's (`xlWeight`: a lane of yours that way next to nothing, your roads little, resources and
+  bridges dear), a Ramp at each one-level step (`xlRamps`: on the same side for both lanes of a pair, `canPlace`), no
+  bend on a Ramp, bridges and tunnels as roads go (`xlWhy`). The routes between waypoints are kept (`UI.xsegs`), the
+  last found again as the finger moves (`expressLay`). Where there is no way between two waypoints it lays the
+  straight line as one lane; whatever can't be laid goes in `UI.xbad` (tile → reason), drawn red (`drawDraft`) and
+  named in the banner. A Ramp planned for a lane carries its direction (`b.xd`, from the paths order's express list:
+  saved, checked on load, in `hashState`): `completeRamp` makes the ramp road one-way that way and marks it for the
+  Paver, as `layRoad` does with `S.xdir`. Such a Ramp may stand out past `BUILD_REACH` on the lane's own planned road
+  (`RAMP_PLAN` in js/world.js: the paths order places those Ramps again once the plan's road is down; the tool asks
+  with `RAMP_PLAN.any`). `tools/express-service-test.js` checks the service path (trip times, trucks not slowed,
+  lockstep-safe) and the lane going up its Ramps.
   Wear as asphalt (same counters, slows past half, resurfaced at `REPAVE_AT`, 1 Asphalt); worn through it drops to
   asphalt, lights out (`wearRoad`). The step across between a pair's two carriageways (two one-way tiles side by side, same axis) is no junction
   (`sideLane` in `js/world.js`, Nov 21 2026: before, every tile of a two-way lane slowed traffic as a junction). An
   ordinary road touching a lane's side is a ramp (a junction: give way); where a
   road crosses a lane (four roads on a lane tile) an overpass is planned for its owner (`expressJoins`, from `layRoad`
-  and the paths order; the sketches count them, `draftOverpasses`); lanes never cross each other, nor a lane only planned (`S.xdir`: the paths order and
-  `expressDrag` refuse the crossing tile). A lane runs under a Maglev pylon as a road does. The art is rendered
+  and the paths order; the sketches count them, `draftOverpasses`); lanes never cross each other, nor a lane only planned (`S.xdir`: the paths order refuses the crossing
+  tile, and the Express tool's route goes round it or shows it red, `xlWhy` 'cross'). A lane runs under a Maglev pylon as a road does. The art is rendered
   (ART_GUIDE Batch 67: `xl-<piece>-<q>`, picked by `xlPiece` in `js/render.js`: pair, lone lane, ramp, an end narrowing
   onto a road, a stop where nothing lies beyond, bends in and out of a pair's corner, a tee where a lane runs into
   another's side and a junction of four; `laneMate` finds the partner lane; `drawExpress`'s code drawing is the fallback:

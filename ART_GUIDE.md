@@ -2164,6 +2164,13 @@ lit from the top left; the other looks still in it, `?v=b|c`), rendered by `rend
 `renderer/post/road_fin.py` and written as WebP by `renderer/tools/install_roads.py`. 323 files, about 310 KB. There was no
 road art before (only the street lamps and the Batch 65 tunnels), so nothing is retired.
 
+The Express **service path** (Dec 21 2026: Workers, Haulers, Agribots and Crawlers go along a lane's outer edge, so no
+road is needed beside it) is drawn in code over this art, not rendered: `drawServicePath` in js/render.js lays four pale
+concrete slabs with dark joints (`rgba(206,200,184,0.62)`, 7.5% of a tile wide, 3.5% in from the edge) on the outer
+shoulder of straight lane pieces (`laneShoulder`: away from the median, a lone lane's right-hand side), none round
+bends, tees or junctions, baked with the road layer. The bots on it are drawn `SHOULDER_OFFSET` (0.38 tile) off the
+lane's middle. A rendered walkway in a later road batch would replace it.
+
 | Key | File | What, and how it's drawn |
 |---|---|---|
 | `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (a bend beside a bend it joins: a road laid on a diagonal, `roadBendAt`, as `railStair`), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |

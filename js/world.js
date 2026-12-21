@@ -5202,8 +5202,23 @@ function landRule(owner, type, t) {
   if (DEFENCE_TYPES.has(type)) return 'Defences only go inside your own border: an Outpost or Keep extends it.';
   if (BDEFS[type] && BDEFS[type].barracks) return 'A Barracks goes inside your own border: an Outpost or Keep extends it.';
   if (type === 'terminal' && nearPost(t % S.W, (t / S.W) | 0)) return ''; // docking at a Trade Post: out wherever it stands (a road still has to reach it)
-  if (!inReach(owner, t)) return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
+  if (!inReach(owner, t) && !(type === 'ramp' && rampByPlan(owner, t))) return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
   return '';
+}
+
+/*
+ * A Ramp an Express lane climbs may stand out past BUILD_REACH, on the lane's own road planned in the same plan: the
+ * paths order places such Ramps again once the plan's road is planned (RAMP_PLAN.by its colony: a road of its planned
+ * beside the tile), and the Express tool asks with RAMP_PLAN.any (the lane will be planned beside it). Only while the
+ * order or the sketch asks: set and cleared at once, so the same on every device.
+ */
+const RAMP_PLAN = { by: -1, any: false };
+function rampByPlan(owner, t) {
+  if (RAMP_PLAN.by !== owner) return false;
+  if (RAMP_PLAN.any) return true;
+  const i = t % S.W, j = (t / S.W) | 0;
+  for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(i + di, j + dj) && planBy(tIdx(i + di, j + dj), owner)) return true;
+  return false;
 }
 
 /** Count resource nodes in reach of (cx, cy) that bots there can actually walk to. */
@@ -6567,7 +6582,17 @@ function laneMate(t) {
   return -1;
 }
 
-/** Speed multiplier for bot kind `bt` on an Express lane with this much wear: its own lane speed (Asphalt's for a bot only crossing it), worn like asphalt. */
+/**
+ * The service path: every Express tile carries a narrow walkway along its outer edge (its shoulder). A bot barred from
+ * the lane itself (laneSpeed 0: Workers, Haulers, Agribots, Crawlers) travels along a lane tile on it, either way, at
+ * Asphalt speed, out of the trucks' way: it doesn't count in the lane's traffic (countTraffic), queue behind trucks or
+ * slow them, and nothing queues behind it (the owner, Dec 21 2026: no ordinary road needed beside a lane any more).
+ */
+function onShoulder(bt, t) { return S.pave[t] === 3 && S.road[t] >= 2 && !laneSpeed(bt); }
+/** The side (0 N, 1 E, 2 S, 3 W) of lane t its service path runs along: away from its partner lane, or a lone lane's right (kerb) side. */
+function laneShoulder(t) { const m = laneMate(t); return m >= 0 ? (m + 2) % 4 : S.road[t] % 4; }
+
+/** Speed multiplier for bot kind `bt` on an Express lane with this much wear: its own lane speed (Asphalt's for a bot on its service path or only crossing it), worn like asphalt. */
 function expressSpeed(bt, w) { return (laneSpeed(bt) || PAVE[2].speed) * asphaltSpeed(w) / PAVE[2].speed; }
 
 /** Speed multiplier for a bot on asphalt with this much wear. */
@@ -8044,6 +8069,7 @@ function checkSave(o) {
     if (b.cap != null && !(obj(b.cap) && Object.keys(b.cap).every((g) => ownKey(GOOD, g) && CAP_STEPS.includes(b.cap[g])))) bad();
     const ints = (a) => Array.isArray(a) && a.length === LINE.mins && a.every((v) => Number.isInteger(v) && v >= 0);
     if (b.ln != null && !(obj(b.ln) && Number.isInteger(b.ln.m) && Number.isInteger(b.ln.t0) && ints(b.ln.g) && ints(b.ln.w) && ints(b.ln.q) && (b.ln.x == null || ints(b.ln.x)))) bad();
+    if (b.xd != null && !(Number.isInteger(b.xd) && b.xd >= 2 && b.xd <= 5)) bad(); // (a Ramp planned for an Express lane: its direction)
     if (b.lane != null && (!Array.isArray(b.lane) || !b.lane.every((t) => Number.isInteger(t) && t >= 0 && t < o.W * o.H))) bad();
     // a Maglev Terminal's suspended lines (the lost end's tile, whether it held the pylons, its id and their layout)
     const missOk = (m) => obj(m) && Number.isInteger(m.x) && Number.isInteger(m.y) && m.x >= 0 && m.x < o.W && m.y >= 0 && m.y < o.H && typeof m.near === 'boolean' &&

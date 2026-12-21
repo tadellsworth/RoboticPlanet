@@ -7733,7 +7733,7 @@ function rallyAtTap(wx, wy) {
  * tiles to lay, and existing or planned tiles to take up. Nothing is paid and no bot moves until
  * Build is tapped, so a stray swipe costs nothing (Undo or Clear takes it back).
  */
-function draftReset() { UI.draft = { add: [], addSet: new Set(), del: new Set(), ramps: new Set(), railRamps: new Set(), walls: new Map(), rail: new Set(), railDel: new Set(), pipe: new Set(), pipeDel: new Set(), express: new Map(), clear: new Set(), clearDel: new Set(), strokes: [] }; }
+function draftReset() { UI.xbad = null; UI.draft = { add: [], addSet: new Set(), del: new Set(), ramps: new Set(), railRamps: new Set(), walls: new Map(), rail: new Set(), railDel: new Set(), pipe: new Set(), pipeDel: new Set(), express: new Map(), clear: new Set(), clearDel: new Set(), strokes: [] }; }
 function draftEmpty() { return !UI.draft || (!UI.draft.add.length && !UI.draft.del.size && !UI.draft.ramps.size && !UI.draft.walls.size && !UI.draft.rail.size && !UI.draft.railDel.size && !UI.draft.pipe.size && !UI.draft.pipeDel.size && !UI.draft.express.size && !UI.draft.clear.size && !UI.draft.clearDel.size); }
 
 /** A bridge sketched out past the border: water touching a tile already in the sketch. */
@@ -8017,74 +8017,306 @@ function clearLossText(L) {
 }
 
 /**
- * The Express tool's drag: the whole drag so far (UI.xpath) is laid again as lanes each time the finger moves, so a
- * pair's corners come out right (expressLanes). A drag lays a pair (the dragged tiles go the drag's way, the lane on
- * their left comes back); with Shift held when it starts, or Single lane on in the banner, one lane. Each lane tile is
- * a road tile planned as usual (Cement) where there is none, or one of your roads upgraded in place.
+ * The Express tool's drag routes the lane as Route to routes a road (the owner, Dec 21 2026: lanes were hard to lay on
+ * mountainous maps). The drag drops a waypoint every XR.anchor tiles (UI.xanch); between waypoints expressRoute finds the
+ * way for the lane: a pair where there's room, one lane only through spots a tile wide (and a pair again after), round
+ * cliffs and through passes, a Ramp at each one-level step (two side by side for a pair), over water as a bridge and
+ * through rock as a tunnel as roads go, round resources and buildings where the way round is short. The routes between
+ * waypoints are kept (UI.xsegs); only the last, to the finger, is found again as it moves. What still can't be laid
+ * (no way at all between two waypoints: it lays the straight line there) is shown in red with the reason
+ * (UI.xbad: tile → reason, the banner says why), never skipped unseen. With Shift held when the drag starts, or Single
+ * lane on in the banner, it lays one lane all the way. Each lane tile is a road tile planned as usual (Cement) where
+ * there is none, one of your roads upgraded in place, or a planned Ramp the lane goes on up once it's built.
  */
+const XR = { anchor: 8, single: 9, swap: 4, bend: 0.5, ramp: 7, res: 8, road: 0.5, lane: 0.12, pad: 24, steps: 60000 };
+const XR_DIRS = [2, 3, 4, 5]; // (search direction 0..3: east, south, west, north, as road directions 2..5)
+/** One tile to the left of a lane running v (2 east, 3 south, 4 west, 5 north): where its partner lane runs back. */
+function xlLeft(v) { return v === 2 ? -S.W : v === 3 ? 1 : v === 4 ? S.W : -1; }
+/** The step for direction v. */
+function xlStep(v) { return v === 2 ? 1 : v === 3 ? S.W : v === 4 ? -1 : -S.W; }
+/** Is there an Express lane (built, marked, planned or sketched) on tile t, and which way: 2-5, or 0. */
+function xlHas(t) {
+  const d = UI.draft, v = d && d.express.get(t);
+  if (v) return v;
+  if (S.road[t] >= 2 && (S.pave[t] === 3 || S.paveMark[t] === 2)) return S.road[t];
+  return S.xdir && S.xdir[t] && planBy(t, ME) ? S.xdir[t] : 0;
+}
+/**
+ * Why a lane running v couldn't go on tile t, coming from tile `from` (-1 for none): '' if it can. One of 'cross' (it
+ * would cross or turn round another lane), 'building', 'rival' (a rival's road or land), 'shared' (a rival planned road
+ * there first), 'over' (an overpass), 'water' (water or rock no bridge or tunnel reaches), 'edge', 'ground'.
+ */
+function xlWhy(t, v, from) {
+  if (t < 0 || t >= S.W * S.H) return 'edge';
+  const has = xlHas(t);
+  if (has && has !== v) return 'cross';
+  if (S.bAt[t] && !pylonAt(t)) { const b = getE(S.bAt[t]); return b && b.type === 'ramp' && b.owner === ME && !b.built ? '' : 'building'; } // (a lane runs under a Maglev pylon, as a road does, and on up a Ramp of yours)
+  if (UI.draft.ramps.has(t)) return '';
+  if (S.road[t]) {
+    if (!roadOwnedBy(ME, t) && !roadClaimable(ME, t)) return 'rival';
+    return S.over[t] ? 'over' : '';
+  }
+  if (S.plan[t] && S.plan[t] !== ME + 1) return planBy(t, ME) ? '' : 'shared';
+  if (planBy(t, ME)) return '';
+  const i = t % S.W, j = (t / S.W) | 0, back = from >= 0 && S.terrain[t] === T_ROCK ? (u) => u === from || UI.draft.addSet.has(u) : (u) => UI.draft.addSet.has(u);
+  if (canRoad(ME, i, j, back)) return '';
+  if (from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t)) return '';
+  if (S.owner[t] >= 0 && S.owner[t] !== ME) return 'rival';
+  return crossTile(t) ? 'water' : 'ground';
+}
+/** What a lane tile costs the route: along a lane of yours that way next to nothing, your roads little, new ground 1, resources and bridges dear. */
+function xlWeight(t) {
+  if (xlHas(t)) return XR.lane;
+  if (S.road[t] || planBy(t, ME) || UI.draft.addSet.has(t)) return XR.road;
+  const c = CROSS[S.terrain[t]];
+  if (c) return c.weight * bridgeMul(t);
+  return S.res[t] ? XR.res : 1;
+}
+/**
+ * Stepping from lane tile a to b: 0 (level, or a slope or Ramp already there), 1 (a one-level cliff: a Ramp is needed)
+ * or -1 (no way: two levels or more).
+ */
+function xlClimb(a, b) {
+  if (stepPlan(a, b)) return 0;
+  if (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || Math.abs(S.elev[a] - S.elev[b]) !== 1) return -1;
+  if (UI.draft.ramps.has(a) || UI.draft.ramps.has(b)) return 0;
+  return 1;
+}
+/** Could a Ramp go on tile t for this lane (one already planned or built there counts)? Asked often: `memo` keeps the answers of one search. */
+function xlRampOk(t, memo) {
+  if (S.ramp[t] || UI.draft.ramps.has(t)) return true;
+  let m = memo.get(t);
+  if (m === undefined) { RAMP_PLAN.by = ME; RAMP_PLAN.any = true; try { m = canPlace(ME, 'ramp', t % S.W, (t / S.W) | 0).ok; } finally { RAMP_PLAN.by = -1; RAMP_PLAN.any = false; } memo.set(t, m); } // (out past reach too: on the lane's own road, RAMP_PLAN)
+  return m;
+}
+/**
+ * Where the Ramps go for the step from centre-lane tile a to b (direction v), the pair's partner lane beside it unless
+ * `single`: [] (no cliff), the tiles for them (the same side for both lanes, so a pair climbs side by side), or null (no way).
+ */
+function xlRamps(a, b, v, single, memo) {
+  const ca = a + xlLeft(v), cb = b + xlLeft(v), k = xlClimb(a, b);
+  if (k < 0) return null;
+  if (single) {
+    if (!k) return [];
+    for (const t of [a, b]) if (xlRampOk(t, memo)) return [t];
+    return null;
+  }
+  const kc = xlClimb(ca, cb);
+  if (kc < 0) return null;
+  if (!k && !kc) return [];
+  // (Both lanes climb here, on the same side: Ramps on a and its partner, or on b and its partner.)
+  for (const [t, c] of [[a, ca], [b, cb]]) {
+    const ok = (k ? xlRampOk(t, memo) : true) && (kc ? xlRampOk(c, memo) : true);
+    if (ok) return [k ? t : -1, kc ? c : -1].filter((u) => u >= 0);
+  }
+  return null;
+}
+/** Two neighbouring tiles on the same row or column (not wrapped round the map's edge). */
+function xlNext(t, u) { return u >= 0 && u < S.W * S.H && Math.abs((t % S.W) - (u % S.W)) + Math.abs(((t / S.W) | 0) - ((u / S.W) | 0)) === 1; }
+/** Can the pair's partner lane go on tile c beside centre tile t (the same level, laid that way)? */
+function xlMateOk(t, c, v, from) {
+  if (!xlNext(t, c) || xlWhy(c, v === 2 ? 4 : v === 4 ? 2 : v === 3 ? 5 : 3, from)) return false;
+  return S.terrain[c] !== T_GROUND || S.terrain[t] !== T_GROUND || S.elev[c] === S.elev[t];
+}
+
+/**
+ * The lane's way from tile a to tile b (a search over tile, direction and pair or single: Dijkstra with a distance
+ * guess, within XR.pad tiles round the two): { tiles, single (one flag a tile), v (the last direction), last (its
+ * mode) }, or null when there's no way. `seed` carries on from the route before it: { v, single } its last tile's
+ * direction and mode. It may end on a tile beside b (two off, where no lane can go on b), unless `exact`.
+ */
+function expressRoute(a, b, seed, single, exact) {
+  const W = S.W, H = S.H, memo = new Map();
+  const ax = a % W, ay = (a / W) | 0, bx = b % W, by = (b / W) | 0;
+  const x0 = Math.max(0, Math.min(ax, bx) - XR.pad), x1 = Math.min(W - 1, Math.max(ax, bx) + XR.pad);
+  const y0 = Math.max(0, Math.min(ay, by) - XR.pad), y1 = Math.min(H - 1, Math.max(ay, by) + XR.pad);
+  const inBox = (t) => { const i = t % W, j = (t / W) | 0; return i >= x0 && i <= x1 && j >= y0 && j <= y1; };
+  // (A state: tile * 8 + direction (0..3) * 2 + single (0 or 1).)
+  const cost = new Map(), prev = new Map(), heap = new MinHeap();
+  const guess = (t) => Math.abs((t % W) - bx) + Math.abs(((t / W) | 0) - by);
+  const push = (s, c, p) => { const o = cost.get(s); if (o !== undefined && o <= c) return; cost.set(s, c); prev.set(s, p); heap.push(s, c + guess(s >> 3)); };
+  for (let d = 0; d < 4; d++) {
+    if (seed && seed.v && XR_DIRS[d] !== seed.v) continue;
+    for (const m of single ? [1] : [0, 1]) {
+      if (seed && seed.v && !single && m !== (seed.single ? 1 : 0)) continue;
+      if (!m && !xlMateOk(a, a + xlLeft(XR_DIRS[d]), XR_DIRS[d], -1)) continue;
+      push(a * 8 + d * 2 + m, 0, -1);
+    }
+  }
+  // (Where no lane can go on b itself (a building, a cliff top out of reach), the route ends as near it as it can.)
+  // (Else a tile beside b will do too: the next route carries on from wherever this one ends.)
+  const reach = XR_DIRS.every((v) => xlWhy(b, v, -1)) ? 2 : exact ? 0 : 1, near = (t) => Math.max(Math.abs((t % W) - bx), Math.abs(((t / W) | 0) - by)) <= reach;
+  let end = -1, steps = 0;
+  while (heap.size) {
+    const s = heap.pop(), c = cost.get(s), t = s >> 3, d = (s >> 1) & 3, m = s & 1, v = XR_DIRS[d];
+    if (t === b || (near(t) && prev.get(s) >= 0)) { end = s; break; }
+    if (++steps > XR.steps) break;
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === ((d + 2) & 3)) continue; // (no turning back)
+      if (nd !== d && !seed && prev.get(s) === -1) continue; // (the first tile goes the way the route starts out: each way is a start of its own)
+      const nv = XR_DIRS[nd], u = t + xlStep(nv);
+      if (!xlNext(t, u) || !inBox(u) || xlWhy(u, nv, t)) continue;
+      for (const nm of single ? [1] : [0, 1]) {
+        let k = c + xlWeight(u) + (nd !== d ? XR.bend : 0) + (nm !== m ? XR.swap : 0);
+        if (nm) k += XR.single;
+        else {
+          const cu = u + xlLeft(nv);
+          if (!xlMateOk(u, cu, nv, t + xlLeft(nv))) continue;
+          k += xlWeight(cu);
+        }
+        if (nd !== d && !m) { // (a bend in a pair: the partner lane goes round it too; round the outside it fills the 2 x 2 corner)
+          const c1 = t + xlLeft(v) + xlLeft(nv), c2 = t + xlLeft(nv);
+          if (c2 !== t - xlStep(v) && !xlMateOk(t, c2, nv, -1)) continue;
+          if (!xlNext(t + xlLeft(v), c1) || (S.terrain[c1] === T_GROUND && S.elev[c1] !== S.elev[t]) || xlWhy(c1, nv, -1)) continue;
+        }
+        if (nd !== d && xlClimb(t, u)) continue; // (no turning up a cliff)
+        const r = xlRamps(t, u, nv, !!nm || !!m, memo);
+        if (!r) continue;
+        k += r.length * XR.ramp;
+        push(u * 8 + nd * 2 + nm, k, s);
+      }
+    }
+  }
+  if (end < 0) return null;
+  const tiles = [], flags = [];
+  for (let s = end; s >= 0; s = prev.get(s)) { tiles.push(s >> 3); flags.push(s & 1); }
+  tiles.reverse(); flags.reverse();
+  // (A search over directions can come back over a tile it passed, to come at it another way: a lane never crosses
+  // itself, so such a loop is cut out.)
+  for (let k = 0; k < tiles.length; k++) {
+    const again = tiles.lastIndexOf(tiles[k]);
+    if (again > k) { tiles.splice(k + 1, again - k); flags.splice(k + 1, again - k); }
+  }
+  return { tiles, single: flags, v: XR_DIRS[(end >> 1) & 3], last: flags[flags.length - 1] };
+}
+
 function expressDrag(i, j, first) {
-  if (first) { UI.xpath = []; UI.xSingleDrag = !!UI.xSingle || !!(INPUT.gesture && INPUT.gesture.shift); }
+  if (first) { UI.xpath = []; UI.xanch = []; UI.xsegs = []; UI.xend = -1; UI.xSingleDrag = !!UI.xSingle || !!(INPUT.gesture && INPUT.gesture.shift); }
   if (!inMap(i, j)) return;
-  const path = UI.xpath, from = path.length ? path[path.length - 1] : null;
-  const line = from ? tileLine(from % S.W, (from / S.W) | 0, i, j) : [[i, j]];
-  for (const [x, y] of line) { if (!inMap(x, y)) break; const t = tIdx(x, y); if (path[path.length - 1] !== t) path.push(t); }
-  // Lay the stroke afresh: take back what it sketched, then sketch the lanes of the drag so far.
-  const back = { add: 'unadd', unadd: 'add' };
-  for (let k = UI.stroke.length - 1; k >= 0; k--) { const o = UI.stroke[k]; if (o.op === 'xp') { if (o.from) UI.draft.express.set(o.t, o.from); else UI.draft.express.delete(o.t); } else if (o.op === 'unxp') UI.draft.express.set(o.t, o.v); else draftOp([], o.t, back[o.op]); }
+  const t = tIdx(i, j);
+  if (t === UI.xend) return;
+  UI.xend = t;
+  expressBack();
+  const anch = UI.xanch, segs = UI.xsegs;
+  if (!anch.length) anch.push(t);
+  else {
+    const p = anch[anch.length - 1];
+    // A new waypoint once the finger is XR.anchor tiles on, where a lane could go: the route there is kept from now on.
+    if (Math.max(Math.abs((p % S.W) - i), Math.abs(((p / S.W) | 0) - j)) >= XR.anchor && !S.bAt[t] && !crossTile(t)) {
+      const prior = segs.length ? segs[segs.length - 1] : null;
+      segs.push(expressSeg(p, t, prior));
+      anch.push(t);
+    }
+  }
+  expressLay();
+}
+
+/** The route for the lane between waypoints a and b, carrying on from the one before (`prior`): expressRoute's, or the straight line marked `bad`. */
+function expressSeg(a, b, prior, tail) {
+  if (prior && prior.tiles.length) a = prior.tiles[prior.tiles.length - 1]; // (on from where the route before it ended: beside its waypoint, maybe)
+  const seed = prior && prior.tiles.length > 1 ? { v: prior.v, single: prior.last } : null;
+  // (To the finger the route ends right under it where it can; between waypoints a tile beside one will do.)
+  let r = a === b ? { tiles: [a], single: [UI.xSingleDrag ? 1 : 0], v: seed ? seed.v : 0, last: UI.xSingleDrag ? 1 : 0 } : (tail && expressRoute(a, b, seed, UI.xSingleDrag, true)) || expressRoute(a, b, seed, UI.xSingleDrag) || (seed ? expressRoute(a, b, null, UI.xSingleDrag) : null);
+  if (r) return r;
+  // No way between them: the straight line (its tiles each the next one's neighbour), one lane, what can't be laid shown red.
+  const tiles = [];
+  let prev = null;
+  for (const [x, y] of tileLine(a % S.W, (a / S.W) | 0, b % S.W, (b / S.W) | 0)) {
+    const u = tIdx(x, y);
+    if (prev !== null && !xlNext(prev, u)) tiles.push(tIdx(x, (prev / S.W) | 0));
+    tiles.push(u); prev = u;
+  }
+  r = { tiles, single: tiles.map(() => 1), bad: true, v: 0, last: 1 };
+  if (tiles.length > 1) { const n = tiles.length; r.v = [2, 3, 4, 5].find((v) => tiles[n - 2] + xlStep(v) === tiles[n - 1]) || 0; }
+  return r;
+}
+
+/**
+ * Lay the drag so far afresh: take back what it sketched, join the kept routes and the one to the finger, and sketch
+ * their lanes (expressLanes), the Ramps where they climb, and in red (UI.xbad) what can't be laid.
+ */
+/** Take back what the drag sketched so far (newest first). */
+function expressBack() {
+  const back = { add: 'unadd', unadd: 'add', ramp: 'unramp', unramp: 'ramp' };
+  for (let k = UI.stroke.length - 1; k >= 0; k--) { const o = UI.stroke[k]; if (o.op === 'xp') { if (o.from) UI.draft.express.set(o.t, o.from); else UI.draft.express.delete(o.t); } else if (o.op === 'unxp') UI.draft.express.set(o.t, o.v); else if (back[o.op]) draftOp([], o.t, back[o.op]); }
   UI.stroke.length = 0;
-  paintFlagsReset(); UI.paintLanes = 0; UI.paintCrossLane = false;
-  for (const [t, v] of expressLanes(path, UI.xSingleDrag)) {
+}
+function expressLay() {
+  paintFlagsReset(); UI.paintLanes = 0; UI.paintCrossLane = false; UI.xbad = new Map(); UI.xnarrow = 0; UI.xramps = 0;
+  const anch = UI.xanch, segs = UI.xsegs, last = anch[anch.length - 1];
+  const tail = expressSeg(last, UI.xend, segs.length ? segs[segs.length - 1] : null, true);
+  const path = [], single = [], badSeg = [];
+  for (const s of segs.concat([tail])) {
+    s.tiles.forEach((u, k) => {
+      if (path.length && k === 0 && path[path.length - 1] === u) { single[single.length - 1] = single[single.length - 1] && s.single[0]; return; }
+      path.push(u); single.push(s.single[k]); badSeg.push(!!s.bad);
+    });
+  }
+  UI.xpath = path;
+  if (path.length < 2) { paintBanner(); return; }
+  const lanes = expressLanes(path, (k) => !!single[k]);
+  // The Ramps: at each one-level step along the way (two side by side where the pair climbs together).
+  const memo = new Map(), ramps = new Set();
+  for (let k = 1; k < path.length; k++) {
+    const a = path[k - 1], b = path[k], v = [2, 3, 4, 5].find((w) => a + xlStep(w) === b);
+    if (!v || badSeg[k]) continue;
+    const r = xlRamps(a, b, v, !!single[k] || !!single[k - 1], memo);
+    if (r) for (const u of r) if (!S.ramp[u] && !UI.draft.ramps.has(u)) { ramps.add(u); draftOp(UI.stroke, u, 'ramp'); UI.xramps++; }
+  }
+  for (let k = 0; k < path.length; k++) if (single[k] && !UI.xSingleDrag && !badSeg[k]) UI.xnarrow++;
+  const seen = new Set(), inPath = new Map(path.map((u, k) => [u, k]));
+  for (const [t, v] of lanes) {
+    if (seen.has(t)) continue;
+    seen.add(t);
+    const k = inPath.get(t), from = k > 0 ? path[k - 1] : -1;
+    let why = xlWhy(t, v, from);
+    if ((why === 'water' || why === 'ground') && draftBridge(t)) why = ''; // (the partner lane's bridge or tunnel, out from the one sketched beside it)
+    if (badSeg[k] && k > 0 && (!why || why === 'ground') && xlClimb(path[k - 1], t) !== 0) why = 'cliff'; // (no way found: a cliff on the straight line)
+    if (!why && UI.draft.express.has(t)) continue; // (a lane sketched already: kept)
+    if (why) { UI.xbad.set(t, why); if (why === 'cross') UI.paintCrossLane = true; continue; }
     const x = t % S.W, y = (t / S.W) | 0;
-    if (UI.draft.express.has(t) || UI.draft.ramps.has(t) || (S.bAt[t] && !pylonAt(t))) continue; // (a lane runs under a Maglev pylon, as a road does)
-    if (S.road[t]) {
-      if (!roadOwnedBy(ME, t) && !roadClaimable(ME, t)) { UI.paintSkipped = true; continue; } // (a rival's road outside its land: the lane takes it)
-      if (S.paveMark[t] === 2 && S.road[t] >= 2 && S.road[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // lanes never cross each other
-    } else if (S.plan[t] && S.plan[t] !== ME + 1) {
-      // Another colony planned it first: plain road there (plans never block, PLAN_X), but the lane mark is the first plan's.
-      if (!planBy(t, ME) && canRoad(ME, x, y)) draftOp(UI.stroke, t, 'add');
-      UI.paintShared = true;
-      continue;
-    } else if (planBy(t, ME)) {
-      if (S.xdir[t] && S.xdir[t] % 2 !== v % 2) { UI.paintCrossLane = true; continue; } // (nor across a lane only planned)
-    } else if (S.res[t]) { UI.paintSkipped = true; continue; }
+    if (S.road[t] || planBy(t, ME) || ramps.has(t) || UI.draft.ramps.has(t) || (S.bAt[t] && !pylonAt(t))) { /* upgraded in place, planned already, or a Ramp the lane goes up */ }
     else if (canRoad(ME, x, y) || draftBridge(t)) { draftOp(UI.stroke, t, 'add'); if (crossTile(t)) { if (bridgeable(t)) UI.paintBridge = true; else UI.paintTunnel = true; } }
-    else { if (crossTile(t)) UI.paintCross = true; else UI.paintSkipped = true; continue; }
+    else { UI.xbad.set(t, crossTile(t) ? 'water' : 'ground'); continue; }
     draftLane(UI.stroke, t, v);
     UI.paintLanes++;
   }
-  UI.lastPaint = { i, j };
+  UI.lastPaint = { i: UI.xend % S.W, j: (UI.xend / S.W) | 0 };
   paintBanner();
 }
 
 /**
  * The lane tiles of an Express drag along `path` (tile indices, each next to the one before): [tile, direction] for the
- * dragged tiles (each pointing at the next; the last the way before it) and, unless `single`, the lane back: the tiles
- * on the drag's left (so the dragged lane is on the right of the pair, as bots drive on the right), going the other way;
- * at a corner the outer lane fills the 2 x 2 bend. A drag of one tile lays nothing.
+ * dragged tiles (each pointing at the next; the last the way before it) and the lane back where `single(k)` is false for
+ * path tile k (all of it unless `single` is true): the tiles on the drag's left (so the dragged lane is on the right of
+ * the pair, as bots drive on the right), going the other way; at a corner the outer lane fills the 2 x 2 bend. A drag
+ * of one tile lays nothing.
  */
 function expressLanes(path, single) {
   const W = S.W, N = W * S.H, out = [];
   if (path.length < 2) return out;
+  const one = typeof single === 'function' ? single : () => !!single;
   const dirOf = (a, b) => { const d = b - a; return d === 1 ? 2 : d === W ? 3 : d === -1 ? 4 : d === -W ? 5 : 0; };
   const dirs = [];
   for (let k = 0; k < path.length - 1; k++) dirs.push(dirOf(path[k], path[k + 1]) || (k ? dirs[k - 1] : 2));
   dirs.push(dirs[dirs.length - 1]);
   for (let k = 0; k < path.length; k++) out.push([path[k], dirs[k]]);
-  if (single) return out;
   // The left-hand lane: each dragged tile shifted to the left of the way in and the way out (and both, round a corner).
   const inPath = new Set(path), left = (v) => (v === 2 ? -W : v === 3 ? 1 : v === 4 ? W : -1); // (east: north; south: east; west: south; north: west)
-  const ret = [], seen = new Set();
-  const push = (t, a) => { if (t < 0 || t >= N || inPath.has(t) || seen.has(t) || Math.abs((t % W) - (a % W)) > 1) return; seen.add(t); ret.push(t); };
+  const ret = [], at = [], seen = new Set();
+  const push = (t, a, k) => { if (t < 0 || t >= N || inPath.has(t) || seen.has(t) || Math.abs((t % W) - (a % W)) > 1) return; seen.add(t); ret.push(t); at.push(k); };
   for (let k = 0; k < path.length; k++) {
+    if (one(k)) continue;
     const t = path[k], vin = k ? dirs[k - 1] : dirs[k], vout = dirs[k];
-    push(t + left(vin), t);
-    if (vin !== vout) { push(t + left(vin) + left(vout), t); push(t + left(vout), t); }
+    push(t + left(vin), t, k);
+    if (vin !== vout) { push(t + left(vin) + left(vout), t, k); push(t + left(vout), t, k); }
   }
-  // Going back: each tile points at the one before it in the sequence (the first, on as the second does).
+  // Going back: each tile points at the one before it in the sequence; the first of a run (where the pair starts, or
+  // comes back after a single stretch) the way back along the drag there.
   const flip = (v) => ((v - 2 + 2) % 4) + 2;
   for (let k = 0; k < ret.length; k++) {
-    const v = k ? dirOf(ret[k], ret[k - 1]) : ret.length > 1 ? dirOf(ret[1], ret[0]) : 0;
-    out.push([ret[k], v || flip(dirs[Math.min(k, dirs.length - 1)])]);
+    const v = k ? dirOf(ret[k], ret[k - 1]) : 0;
+    out.push([ret[k], v || flip(dirs[at[k]])]);
   }
   return out;
 }
@@ -8195,14 +8427,17 @@ function paintBanner(lead) {
   lead = lead ? lead + ' ' : '';
   if (pave) { showRoadBanner(UI.paveTook ? 'The drag took rival roads outside their land: marked for asphalt, they\'re yours now.' : undefined, UI.paveTook || undefined); return; }
   if (UI.roadMode === 'express') {
-    const n = UI.xpath ? UI.xpath.length : 0;
-    let upg = 0; // (ordinary roads of yours the drag turns into lanes: the light bots lose them)
-    for (const [t] of UI.draft.express) if (S.road[t] && S.pave[t] < 3 && S.paveMark[t] !== 2) upg++;
+    const n = UI.xpath ? UI.xpath.length : 0, bad = UI.xbad || new Map();
+    // (What can't be laid, in red on the map: why, the commonest reason first.)
+    const WHY = { cross: 'it would cross another lane (lanes never cross: an ordinary road crossing one gets an overpass)', building: 'a building stands there', rival: 'a rival\'s road or land', shared: 'a rival planned road there first', over: 'an overpass stands there',
+      water: 'water or rock no bridge or tunnel reaches from here', ground: 'ground your bots can\'t reach yet', cliff: 'a cliff two levels high (no Ramp climbs that) or no room for a Ramp', edge: 'the edge of the map' };
+    const tally = {};
+    for (const w of bad.values()) tally[w] = (tally[w] || 0) + 1;
+    const whys = Object.keys(tally).sort((a, b) => tally[b] - tally[a]).map((w) => WHY[w] || w);
     showRoadBanner(lead + [n && n < EXPRESS.minLen ? `Only ${n} tile${n === 1 ? '' : 's'} long: too short to pay (trucks gain under a second on less than ${EXPRESS.minLen}), but you can lay it.` : '',
-      upg ? `${upg} tile${upg === 1 ? ' is' : 's are'} road now: as lanes, Workers, Haulers and Agribots can only cross ${upg === 1 ? 'it' : 'them'}. Keep an ordinary road beside the lanes for them, or they walk the open ground.` : '',
-      UI.paintCrossLane ? 'Lanes never cross each other: the drag skipped another lane.' : '',
-      UI.paintSkipped ? 'The drag skipped tiles it can\'t lay on: resources, or a rival\'s roads or ground.' : '',
-      UI.paintShared ? 'Where a rival planned road first, yours is planned as plain road: whoever builds it first has it.' : '',
+      bad.size ? `<span class="err">${bad.size} tile${bad.size === 1 ? '' : 's'} in red can't be laid: ${whys.join('; ')}.</span> The rest is planned; try a different line there.` : '',
+      UI.xramps ? `${UI.xramps} <b>Ramp${UI.xramps === 1 ? '' : 's'}</b> planned where the lane climbs a cliff${UI.xSingleDrag ? '' : ' (two side by side for the pair)'}: the lane goes on up ${UI.xramps === 1 ? 'it' : 'them'} once built.` : '',
+      UI.xnarrow ? `Through ${UI.xnarrow} tile${UI.xnarrow === 1 ? '' : 's'} with room for one lane only, the pair runs as a <b>single lane</b> (traffic the other way crawls through it).` : '',
       UI.paintBridge || UI.paintTunnel ? 'Over water or rock a lane is a bridge or tunnel first (their usual cost), surfaced once it\'s built.' : ''].filter(Boolean).join(' '), true);
     return;
   }
@@ -8541,7 +8776,7 @@ function showRoadBanner(problem, info) {
   } else if (mode === 'express' && draftEmpty()) {
     let works = 0;
     for (const b of S.buildings) if (!b.dead && b.owner === ME && b.type === 'roadworks') works++;
-    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). It's for <b>trucks</b>: Workers, Haulers and Agribots only cross it, so keep an ordinary road beside it for them. <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
+    line = `<b>Drag</b> to lay a <b>pair of Express lanes</b>, one out (the way you drag) and one back beside it; ${INPUT.mouse ? '<kbd>Shift</kbd> and drag, or ' : ''}<b>Single lane</b>, lays one. It finds its own way between the points you drag through, as Route to does: round cliffs and through passes, a <b>Ramp</b> at each one-level step (two side by side for a pair), bridges and tunnels where it must, one lane only where there's room for no more; what it can't lay shows <span class="err">red</span>. Over your own roads it upgrades them in place; elsewhere the base is a road (${costText(roadCost())} a tile). The lanes are for <b>trucks</b>; Workers, Haulers and Agribots use the <b>service path</b> along its edge, so no ordinary road is needed beside it. <button class="btn${UI.xSingle ? ' on' : ''}" id="x-single">Single lane${UI.xSingle ? ': on' : ''}</button>` +
       (works ? '' : ' <span class="err">Build a Roadworks: its Paver lays the surface.</span>');
     how = expressHow();
   } else if (mode === 'clear') {
@@ -8691,7 +8926,7 @@ function setRoadCrew(v) {
 
 /** How Express lanes work: the Express tool's How it works. */
 function expressHow() {
-  return `An <b>Express lane</b> is a road tier above asphalt: a one-way motorway lane a tile wide. <b>Freight Trucks and Tankers</b> run on it at ${EXPRESS.truck}× (asphalt: ${PAVE[2].speed}×), <b>Road Trains</b> at ${EXPRESS.train}×, warbots at asphalt speed; <b>Haulers</b>, Workers, Agribots and Crawlers never drive along one (they cross at an overpass), so keep an ordinary road for them. ` +
+  return `An <b>Express lane</b> is a road tier above asphalt: a one-way motorway lane a tile wide. <b>Freight Trucks and Tankers</b> run on it at ${EXPRESS.truck}× (asphalt: ${PAVE[2].speed}×), <b>Road Trains</b> at ${EXPRESS.train}×, warbots at asphalt speed; <b>Haulers</b>, Workers, Agribots and Crawlers keep out of the lane: they go along its <b>service path</b>, a walkway on its outer edge, either way at asphalt speed, out of the trucks' way (no road needed beside it). ` +
     `Workers lay the base as a road; then a <b>Roadworks</b>' Paver lays the surface, nearest first, for ${costText(PAVE[3].cost)} a tile from its stock (Alloy only when it first goes up). A lane wears like asphalt (resurfaced at half worn, marked as it is); worn through it drops to asphalt and its lights go out. ` +
     `Where an ordinary road touches a lane's side it's a <b>ramp</b> (a junction: bots give way); where a lane ends on a road, an end. An ordinary road <b>crosses</b> a lane only on an <b>overpass</b> (${costText(OVERPASS_COST)}, planned for you), and lanes never cross each other. Bends are 90°. Under ${EXPRESS.minLen} tiles a lane barely pays: trucks keep their acceleration.`;
 }
@@ -11408,7 +11643,7 @@ function refreshRoadSheet(t) {
   const speed = lane ? expressSpeed(BOTS.truck, S.wear[t]) : asphalt ? asphaltSpeed(S.wear[t]) : PAVE[1].speed;
   $('sh-dyn').innerHTML = (S.over[t] ? '<div class="kv"><span>Overpass</span><span>Straight through only, no turning</span></div>'
       : S.lights[t] ? '<div class="kv"><span>Traffic light</span><span>One way across at a time</span></div>' : '') +
-    `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Workers, Haulers and Agribots never travel along it, only across)` : ''}</span></div>` +
+    `<div class="kv"><span>Speed</span><span>${Math.round(speed * 100) / 100}× off-road${lane ? ` for trucks (Road Trains ${Math.round(expressSpeed(BOTS.roadtrain, S.wear[t]) * 100) / 100}×; Workers, Haulers and Agribots ${PAVE[2].speed}× on its service path, either way)` : ''}</span></div>` +
     (asphalt ? `<div class="kv"><span>Wear</span><span>${w}%${S.wear[t] >= REPAVE_AT ? ' (due for resurfacing)' : ''}</span></div>
       <div class="bar"><div style="width:${w}%;background:${w >= 75 ? '#ff4d4d' : w >= 50 ? '#ffb347' : '#7ee08a'}"></div></div>` : '') +
     (take ? `<p class="desc"><b>${esc(colonyName(wayOwner(t)))}'s road</b>, outside their own land: mark it for asphalt and it becomes yours (their mark on it goes), for your Roadworks to pave. Roads on a rival's own land stay theirs.</p>` : '') +
@@ -12847,7 +13082,7 @@ function expressFootLine() {
   if (S.mission || UI.watch || topPave() < 3 || (S.lore && S.lore['xfoot.' + ME] !== undefined)) return;
   for (let t = 0; t < S.W * S.H; t++) {
     if (S.pave[t] !== 3 || !S.road[t] || wayOwner(t) !== ME) continue;
-    if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains speed along it. Workers, Haulers and Agribots only cross it, so they keep to your ordinary roads or walk the open ground beside it.', t % S.W, (t / S.W) | 0, 'info');
+    if (loreDue('xfoot.' + ME)) postMsg(ME, 'Express lane open: Freight Trucks, Tankers and Road Trains speed along it. Workers, Haulers and Agribots take the service path along its edge, at asphalt speed, out of the trucks\' way.', t % S.W, (t / S.W) | 0, 'info');
     return;
   }
 }

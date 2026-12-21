@@ -13,6 +13,7 @@ const NO_DASH = [];
 const LESS_MOTION = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 const R = {
+  shoulder: new WeakMap(), // (bots on an Express lane's service path: where they're drawn off the lane's middle, eased: drawUnits)
   canvas: null, ctx: null, dpr: 1, w: 0, h: 0,
   cam: { x: 20, y: 48, z: 34 },
   map: null, mapCtx: null,
@@ -2750,8 +2751,26 @@ function drawRoad(ctx, i, j, x, y) {
  * narrows onto it; an Express neighbour across the lane's direction (not its mate) is a bend. Wear and the one-way
  * arrow are the road's own.
  */
+/**
+ * An Express lane's service path (onShoulder): a narrow walkway of pale slabs along its outer edge, the side away from
+ * its partner lane (laneShoulder), where Workers, Haulers, Agribots and Crawlers go. On straight pieces only (`key`, the
+ * art's piece: none round bends, tees or junctions). Baked with the road layer.
+ */
+function drawServicePath(ctx, t, x, y, key) {
+  if (key && /bend|tee|junction|cross/.test(key)) return;
+  const k = laneShoulder(t), w = TP * 0.075, e = TP * 0.035, slab = TP / 4;
+  ctx.save();
+  ctx.fillStyle = 'rgba(206,200,184,0.62)';
+  for (let n = 0; n < 4; n++) {
+    const a = n * slab + TP * 0.025, L = slab - TP * 0.05; // (slabs with a dark joint between)
+    if (k === 0) ctx.fillRect(x + a, y + e, L, w); else if (k === 2) ctx.fillRect(x + a, y + TP - e - w, L, w);
+    else if (k === 3) ctx.fillRect(x + e, y + a, w, L); else ctx.fillRect(x + TP - e - w, y + a, w, L);
+  }
+  ctx.restore();
+}
+
 function drawExpress(ctx, i, j, x, y, t) {
-  if (drawRoadArt(ctx, i, j, x, y, t)) return; // (the art, Batch 67; the code below while it is not in)
+  if (drawRoadArt(ctx, i, j, x, y, t)) { drawServicePath(ctx, t, x, y, roadArt(t)?.key); return; } // (the art, Batch 67; the code below while it is not in)
   const c = TP / 2, LW = ROAD_LOOK[3].w, RW = ROAD_LOOK[1].w, look = ROAD_LOOK[3];
   const r = S.road[t], d = r >= 2 ? r : 2, ew = d === 2 || d === 4, mate = laneMate(t);
   const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
@@ -10454,6 +10473,14 @@ function render(dtReal) {
         const lane = rt === 1 ? LANE_OFFSET : 0;
         jx = -Math.sin(e.rface) * lane; jy = Math.cos(e.rface) * lane;
       }
+      // Along an Express lane's service path (onShoulder): on the walkway at its outer edge, eased over as it steps on.
+      if (!onRail && !BOTS[e.type].wild) {
+        const ht = tIdx(Math.floor(e.x), Math.floor(e.y)), sh = rt && e.path && onShoulder(BOTS[e.type], ht) ? ROAD_SIDES[laneShoulder(ht)] : null;
+        const want = sh ? [sh[0] * SHOULDER_OFFSET, sh[1] * SHOULDER_OFFSET] : [0, 0], k = Math.min(1, (R.dt || 0) * 6 * ((typeof UI !== 'undefined' && UI.speed) || 1));
+        let o = R.shoulder.get(e);
+        if (!o) { if (!sh) o = null; else { o = [want[0], want[1]]; R.shoulder.set(e, o); } }
+        if (o) { o[0] += (want[0] - o[0]) * k; o[1] += (want[1] - o[1]) * k; jx += o[0]; jy += o[1]; if (!sh && Math.abs(o[0]) + Math.abs(o[1]) < 0.01) R.shoulder.delete(e); }
+      }
       // Working bots act out their job (building, paving, gathering): a pose, plus effects under and over them.
       const pose = workPose(e);
       if (pose) {
@@ -11233,7 +11260,19 @@ function drawRouteGhost(ctx, ox, oy, z) {
  */
 function drawDraft(ctx, ox, oy, z, inView) {
   const d = typeof UI !== 'undefined' && UI.draft;
-  if (!d || (!d.add.length && !d.del.size && !d.ramps.size && !(d.walls && d.walls.size) && !(d.rail && d.rail.size) && !(d.railDel && d.railDel.size) && !(d.pipe && d.pipe.size) && !(d.pipeDel && d.pipeDel.size) && !(d.express && d.express.size) && !(d.clear && d.clear.size) && !(d.clearDel && d.clearDel.size))) return;
+  if (!d || (!d.add.length && !d.del.size && !d.ramps.size && !(d.walls && d.walls.size) && !(d.rail && d.rail.size) && !(d.railDel && d.railDel.size) && !(d.pipe && d.pipe.size) && !(d.pipeDel && d.pipeDel.size) && !(d.express && d.express.size) && !(d.clear && d.clear.size) && !(d.clearDel && d.clearDel.size) && !(UI.xbad && UI.xbad.size))) return;
+  // What an Express drag can't lay (UI.xbad: the banner says why): a red tile with a cross.
+  if (UI.xbad && UI.xbad.size && R.mode === 'road' && UI.roadMode === 'express') {
+    ctx.lineWidth = Math.max(1.5, z * 0.06);
+    for (const t of UI.xbad.keys()) {
+      const i = t % S.W, j = (t / S.W) | 0;
+      if (!inView(i, j, 1)) continue;
+      const x = ox + i * z, y = oy + j * z;
+      ctx.fillStyle = 'rgba(255,60,70,0.38)'; ctx.fillRect(x + z * 0.06, y + z * 0.06, z * 0.88, z * 0.88);
+      ctx.strokeStyle = '#ff5a6e'; ctx.strokeRect(x + z * 0.06, y + z * 0.06, z * 0.88, z * 0.88);
+      ctx.beginPath(); ctx.moveTo(x + z * 0.3, y + z * 0.3); ctx.lineTo(x + z * 0.7, y + z * 0.7); ctx.moveTo(x + z * 0.7, y + z * 0.3); ctx.lineTo(x + z * 0.3, y + z * 0.7); ctx.stroke();
+    }
+  }
   // Ground sketched to clear (Paths → Clear): a dashed amber square with a cross; red where it destroys Ore, Crystal, oil
   // or Uranium (clearPrecious). Marks to call off: a green ring (the ground is left as it is).
   if (d.clear && d.clear.size) {

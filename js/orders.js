@@ -366,12 +366,14 @@ const ORDERS = {
     const L = (a) => (Array.isArray(a) ? a : []), out = { removed: 0, laid: 0, ramps: 0, walls: 0, gates: 0, rails: 0, railsUp: 0, pipes: 0, pipesUp: 0, why: '', wallWhy: '', rampWhy: '', railWhy: '' };
     for (const t of L(d.del)) if (S.road[t] || planBy(t, p)) { removeRoad(p, t % S.W, (t / S.W) | 0); out.removed++; }
     for (const t of L(d.railDel)) if (S.rail[t] || wayPlanBy('railPlan', t, p)) { takeUpRail(p, t); out.railsUp++; }
-    const ramps = new Set(L(d.ramps));
+    const ramps = new Set(L(d.ramps)), xTiles = new Set(L(d.express).map((e) => (Array.isArray(e) ? e[0] : -1))), rampLater = [];
     settleHold++; // (the Ramps are paid at the end, with the track planned: one a Track Layer will build is left to it)
     try {
       for (const t of ramps) {
         const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true);
-        if (r.ok) out.ramps++; else if (!out.rampWhy) out.rampWhy = r.reason;
+        if (r.ok) out.ramps++;
+        else if (xTiles.has(t) && /^Too far out/.test(r.reason)) rampLater.push(t); // (an Express lane's, out past reach: once its road is planned, RAMP_PLAN)
+        else if (!out.rampWhy) out.rampWhy = r.reason;
       }
     } finally { settleHold--; }
     for (const w of L(d.walls)) {
@@ -395,6 +397,12 @@ const ORDERS = {
       for (let k = 0; k < later.length; k++) if (!buildRoad(p, later[k] % S.W, (later[k] / S.W) | 0, true)) { out.laid++; later.splice(k--, 1); go = true; }
     }
     if (later.length && !out.why) out.why = buildRoad(p, later[0] % S.W, (later[0] / S.W) | 0, true);
+    if (rampLater.length) {
+      settleHold++; RAMP_PLAN.by = p; RAMP_PLAN.any = false;
+      try {
+        for (const t of rampLater) { const r = placeSite(p, 'ramp', t % S.W, (t / S.W) | 0, null, true); if (r.ok) out.ramps++; else if (!out.rampWhy) out.rampWhy = r.reason; }
+      } finally { RAMP_PLAN.by = -1; settleHold--; }
+    }
     // Express lanes ([tile, direction 2-5]): a road of yours is turned one-way that way and marked for the Paver to
     // surface as a lane (a crossing with an ordinary road gets its overpass planned); a tile planned above (or planned
     // already) is noted (S.xdir) so it becomes a lane when Workers lay its base. Lanes never cross each other.
@@ -410,6 +418,10 @@ const ORDERS = {
         expressJoins(t);
         out.lanes++;
       } else if (S.plan[t] === p + 1 && !(S.xdir[t] && (S.xdir[t] % 2) !== (v % 2))) { S.xdir[t] = v | 0; out.lanes++; } // (nor across a lane only planned)
+      else { // (a Ramp of yours planned for the lane where it climbs a cliff: the lane goes on up it when it's built, completeRamp)
+        const b = S.bAt[t] ? getE(S.bAt[t]) : null;
+        if (b && !b.dead && !b.built && b.owner === p && b.type === 'ramp') { b.xd = v | 0; out.lanes++; }
+      }
     }
     const railLater = [];
     for (const t of L(d.rail)) { const w = queueRail(p, t, true); if (w && rock(t)) railLater.push(t); else if (w) { out.railWhy = out.railWhy || w; } else out.rails++; }

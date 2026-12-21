@@ -22,7 +22,8 @@ function _pfEnsure(N) {
 
 /**
  * Cost of crossing tile t while moving in direction (dx, dy); off-road tiles cost `offMul` times more. `lane` is the
- * bot's speed factor on an Express lane (laneSpeed; 0 for one that may only cross a lane, at Asphalt speed).
+ * bot's speed factor on an Express lane (laneSpeed; 0 for one barred from the lane: it takes the service path, either
+ * way, at Asphalt speed).
  */
 function tileCost(t, dx, dy, offMul, lane) {
   if (S.tidal && S.tidal[t] && flatsClosing()) return 40; // the tide is about to cover the flats: keep off them
@@ -30,6 +31,8 @@ function tileCost(t, dx, dy, offMul, lane) {
   if (S.fs && S.fs.on && fsAt(t)) return offMul / FLOOD.slow; // Flood season's flood: no road there, wading at half speed (FLOOD)
   const r = S.road[t];
   if (r) {
+    // (An Express lane's service path, for a bot barred from the lane: either way, at Asphalt speed: onShoulder.)
+    if (!lane && S.pave[t] === 3 && r >= 2) return ROAD_PREFERENCE / PAVE[2].speed;
     // The wrong way up a one-way road: slow, plus a penalty so bots only do it when there's no other way.
     if (r >= 2 && dx * ROAD_DIRS[r][0] + dy * ROAD_DIRS[r][1] < 0) return 1 / ONEWAY_WRONG + 2;
     if (S.pave[t] === 3) return ROAD_PREFERENCE / (lane || PAVE[2].speed);
@@ -73,8 +76,8 @@ const _DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1,
  * opts.safe: a danger map (dangerMap): a goods carrier's way round enemy guns, or none. Tiles a gun covers (bit 1) are
  *   closed, but for the first SAFE_POCKET tiles out of the cover it starts in (see safeRoute).
  * opts.maxExpanded: bound a speculative route search. Actual movement uses the full search.
- * opts.lane: the bot's speed factor along an Express lane (laneSpeed), 0 or unset for a bot barred from them: it may
- *   only step onto a lane across its direction (crossing it, at an overpass or a ramp), never along it.
+ * opts.lane: the bot's speed factor along an Express lane (laneSpeed), 0 or unset for a bot barred from the lane: it
+ *   goes along the lane's service path instead (onShoulder), either way, at Asphalt speed.
  *
  * An overpass (S.over) carries two roads that cross without meeting: nobody turns on one. A route only goes onto
  * an overpass straight on and out the far side: one move from the tile before it to the tile after it (across any
@@ -176,8 +179,6 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
         wall = BREACH_COST + Math.max(0, getE(S.bAt[nt]).armor) * BREACH_PER_ARMOR;
       }
       if (roadOnly && (dir[2] > 1 || (!roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)))) continue;
-      // An Express lane: a bot barred from it may only step onto it across its direction (crossing it), never along.
-      if (!lane && nt !== goal && S.road[nt] >= 2 && S.pave[nt] === 3 && dir[0] * ROAD_DIRS[S.road[nt]][0] + dir[1] * ROAD_DIRS[S.road[nt]][1] !== 0) continue;
       if (dir[2] > 1) {
         // Bots follow roads round their corners: no cutting diagonally on or off a road.
         if (S.road[cur] || S.road[nt]) continue;
@@ -309,7 +310,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
  * walkTimes searches outward from tile `goal` (Dijkstra, the cheapest first): `visit(t, s)` is called once for each
  * tile reached, in order, with s the seconds a Worker (at WORKER_SPEED, no research) takes to walk from t to the
  * goal: road at its surface's speed, off road at OFFROAD_SLOW, slower over resources, ramps and fords; round cliffs
- * and water as robots walk (canStep), never along an Express lane, and through no building but the goal and those a
+ * and water as robots walk (canStep), along an Express lane's service path (onShoulder), and through no building but the goal and those a
  * road runs through (an Outpost, a Gate, a Viaduct, a Ropeway: their links too). Another building is the end of a
  * walk: visited (a Worker inside it, a Fuel Station), never walked through. The search stops when visit says true,
  * past `cap` seconds or after `maxTiles` tiles; it returns how many tiles it looked at. Nothing is kept between calls,
@@ -348,7 +349,6 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
       if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
       const nt = nj * W + ni;
       if (closed[nt] === gen || !walkable(nt) || (fld && fld[nt] === 3)) continue;
-      if (S.road[nt] >= 2 && S.pave[nt] === 3 && dir[0] * ROAD_DIRS[S.road[nt]][0] + dir[1] * ROAD_DIRS[S.road[nt]][1] !== 0) continue;
       if (dir[2] > 1) {
         if (S.road[cur] || S.road[nt]) continue;
         const a = cj * W + ni, b = nj * W + ci, e = S.elev[cur];

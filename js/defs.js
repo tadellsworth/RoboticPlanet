@@ -28,16 +28,18 @@ const PAVE = [null,
   { key: 'asphalt', name: 'Asphalt road', speed: 2.75 },
   // The Express lane (tier 3): a one-way motorway lane a tile wide, laid by the Roadworks' Paver over a road base at
   // `cost` a tile (the Alloy for the barrier, lamps and cat's-eyes only when it goes up, not when it's resurfaced). Its
-  // `speed` is what a warbot (or a bot crossing it) gets: Asphalt's. Trucks go faster (EXPRESS), the rest never drive along it.
+  // `speed` is what a warbot (or a bot crossing it) gets: Asphalt's. Trucks go faster (EXPRESS); the light bots take its
+  // service path along the outer edge at this speed (onShoulder).
   { key: 'express', name: 'Express lane', speed: 2.75, cost: { asphalt: 1, alloy: 0.25 } },
 ];
 /**
  * Express lanes: Road Trains run at EXPRESS.train times off-road speed on one (2x Asphalt), Freight Trucks and Tankers
- * at EXPRESS.truck (1.64x); warbots and Pavers at Asphalt speed; Haulers, Workers, Agribots and Crawlers never drive
- * along one (they cross at an overpass). Under EXPRESS.minLen tiles the Express tool says a lane is too short to pay.
+ * at EXPRESS.truck (1.64x); warbots and Pavers at Asphalt speed; Haulers, Workers, Agribots and Crawlers (0 here) stay
+ * out of the lane and go along its service path at Asphalt speed instead (onShoulder in js/world.js). Under
+ * EXPRESS.minLen tiles the Express tool says a lane is too short to pay.
  */
 const EXPRESS = { truck: 4.5, train: 5.5, minLen: 8 };
-/** The speed factor bot kind `bt` (a BOTS entry) gets along an Express lane, or 0 if it may not drive along one. */
+/** The speed factor bot kind `bt` (a BOTS entry) gets along an Express lane, or 0 if it keeps to the lane's service path instead. */
 function laneSpeed(bt) { return bt.train ? EXPRESS.train : bt.truck ? EXPRESS.truck : bt.army || bt.wild || bt.crew === 'paver' ? PAVE[2].speed : 0; }
 /**
  * Biomes: the look of the planet, chosen on the new-game screen. Purely cosmetic: ground, water,
@@ -137,6 +139,7 @@ const TRAFFIC_JAM = 6;
  */
 const TDELAY = { fade: 128, advise: 20, every: 240, scan: 10, red: 8, labels: 4 };
 const LANE_OFFSET = 0.17;         // how far to the right of the centre line bots drive on two-way roads (drawing only)
+const SHOULDER_OFFSET = 0.38;     // how far off an Express lane's middle bots on its service path are drawn, toward its outer edge (drawing only: onShoulder)
 const STALK_GROW_TIME = 70;       // seconds for a planted stalk grove to mature
 const CROP_GROW_TIME = 45;        // seconds for a planted energy crop to ripen
 /**
