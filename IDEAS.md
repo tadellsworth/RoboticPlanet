@@ -765,13 +765,24 @@ across here waits for the destroyer and coastal guns (see *Logistics plan*), whi
 
 ## The rival's spot search on big maps (Dec 18 2026)
 
-- Made quicker with the same results (README, *The rival's building spots on a big map*). Still about 35 ms a search
-  on Huge and 115 on Immense on a slow machine, most of it the map of road costs (`roadReach`) and `canPlace` over the
-  colony's land (out on no-one's ground, every tile in reach).
+- Made quicker with the same results (README, *The rival's building spots on a big map*, and *No long steps*, Dec 22).
+  What a search still costs is mostly the map of road costs (`roadReach`) and `canPlace` over the colony's land (out on
+  no-one's ground, every tile in reach).
 - *Not tried:* keeping that map from one think to the next (it hangs on deposits, Workers' claims on them, scorch, tides
   and buildings, which change all the time: no counter tells when it's stale), and splitting the search over several
   ticks (the half-done search would have to go in the save, a cost map per rival, and the rival would build later:
   a change to its play, for the Warlord bench).
+
+## Freezes: what is left (Dec 22 2026)
+
+- The simulation (README, *No long steps*; `node tools/step-time.js`): on a Planetary map the longest steps are now a
+  Warlord's march setting off (its squad's own ways, whether walls bar them, a ride by Troop Carrier: `sendToRally`), a
+  building spot looked for with ways to price in the same think, and several robots of a fight planning a way at once.
+- The interface: baking a Planetary map (`bakeMap`) takes a second or more at once, on entering a game and again as
+  late art comes in (`js/main.js` spaces those out). *Not tried:* baking it in strips over several frames.
+- *Tried and dropped:* the route budget (`ROUTE_WORK`) on every size of map. It only bit a few times a game on the
+  smaller ones, freed little there, and sent games another way (Warlord bench 12.5 against 13.5 of 21): it is for the
+  big maps only.
 
 ## Long late games: what stalls them (investigated Dec 2-4 2026)
 

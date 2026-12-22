@@ -143,8 +143,10 @@ function boot() {
     onBox: onSelectBox, onCommand: onMapCommand, canBox: fieldUnits, onGrab: mapGrab, canPaint: roadPaintStarts });
   initUI();
   // Custom art loads in the background; redraw once after a burst of images arrives. The map is baked again only
-  // when art it's drawn from has come (bakedArt), and while more is still on its way at most every two seconds.
-  let rebake = 0, mapArt = false, baked = 0;
+  // when art it's drawn from has come (bakedArt), and while more is still on its way at most every two seconds, or
+  // ten times as long as the last bake took if that's more (a Planetary map takes a second or so to bake: a freeze
+  // every other second while the art came in, Dec 22 2026).
+  let rebake = 0, mapArt = false, baked = 0, bakeGap = 2000;
   // At launch the demo's map is baked once, when the art it's drawn from is in (loadArt asks for that first), or
   // after BAKE_WAIT if that takes longer: then it's baked again as the rest of it arrives, as before. (Baked at
   // once without art and again and again as it came, launch spent seconds baking on a slow link.)
@@ -161,10 +163,12 @@ function boot() {
     rebake = setTimeout(() => {
       UI.icons = {};
       if (!mapArt || !S || !R.map) return;
-      mapArt = false; baked = performance.now();
+      mapArt = false;
+      const t0 = performance.now();
       bakeMap();
+      baked = performance.now(); bakeGap = Math.max(2000, (baked - t0) * 10);
       R.dirty = true;
-    }, mapArt && artPending() ? Math.max(120, baked + 2000 - performance.now()) : 120);
+    }, mapArt && artPending() ? Math.max(120, baked + bakeGap - performance.now()) : 120);
   });
   _bakeHold = bakedArtPending() > 0;
   if (_bakeHold) setTimeout(firstBake, BAKE_WAIT);

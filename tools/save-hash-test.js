@@ -4,6 +4,7 @@
 // a few ticks that fall between the 15-tick sweeps of dead robots and buildings (simStep), checks:
 //  1. saving changes nothing in the game (its hash is the same after serializeGame);
 //  2. the save, loaded on a fresh "device", hashes the same, and so does a save of that loaded game, loaded again;
+//     (and its robots don't look their routes over again for having been loaded: routeVer);
 //  3. at the fork tick, the loaded game and the un-saved twin play on N more minutes and hash the same all the way;
 //  4. the same save as an older version wrote it (no `exact`, the dead swept out) still loads and plays.
 // Scenarios: Standard; Standard at Sovereign (its income banked: P.boonAcc); Standard with the Murmur on; six co-op scenarios (Supply line, Relief column, The Uplink race, Two fronts, Argos landing with cargo hops in flight, Pathfinder salvage with Graders at the dig: js/scenarios.js); Long haul with the rival's railway and trains; a naval map (Tidal
@@ -148,6 +149,8 @@ for (const sc of SCENARIOS) {
     const C = load(json), hc = hash(C);
     const again = load(run(C, 'return serializeGame();')), ha = hash(again);
     check(`${what}: the loaded save hashes the same, saved and loaded again too`, hc === h0 && ha === h0, { game: h0, loaded: hc, again: ha });
+    const fresh = (c) => run(c, 'return S.bots.filter((u) => !u.dead && u.rv === routeVer()).length;'), fa = fresh(A), fc = fresh(C);
+    check(`${what}: the robots that had looked their routes over needn't after a load`, fa === fc, { game: fa, loaded: fc });
     if (m === sc.fork) {
       B = C;
       // The same save as the version before this one wrote it: it loads and plays on.

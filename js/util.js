@@ -109,13 +109,18 @@ function fbm(x, y, seed, octaves) {
 
 /** Min-heap of integer ids keyed by float priority (used by A*). */
 class MinHeap {
-  constructor() { this.ids = []; this.pri = []; }
-  get size() { return this.ids.length; }
-  clear() { this.ids.length = 0; this.pri.length = 0; }
+  // (Typed arrays, grown as needed: the ids are whole numbers, and a search over a big map pushes tens of thousands.)
+  constructor() { this.ids = new Int32Array(256); this.pri = new Float64Array(256); this.size = 0; }
+  clear() { this.size = 0; }
+  grow() {
+    const ids = new Int32Array(this.ids.length * 2), pri = new Float64Array(this.pri.length * 2);
+    ids.set(this.ids); pri.set(this.pri);
+    this.ids = ids; this.pri = pri;
+  }
   push(id, p) {
+    if (this.size === this.ids.length) this.grow();
     const ids = this.ids, pri = this.pri;
-    let i = ids.length;
-    ids.push(id); pri.push(p);
+    let i = this.size++;
     while (i > 0) {
       const parent = (i - 1) >> 1;
       if (pri[parent] <= p) break;
@@ -126,9 +131,7 @@ class MinHeap {
   }
   pop() {
     const ids = this.ids, pri = this.pri;
-    const top = ids[0];
-    const lastId = ids.pop(), lastP = pri.pop();
-    const n = ids.length;
+    const top = ids[0], n = --this.size, lastId = ids[n], lastP = pri[n];
     if (n > 0) {
       let i = 0;
       for (;;) {
