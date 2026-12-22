@@ -1780,6 +1780,30 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **The Fuel Tank** (built). For the owner to check: the cap (120), the cost, the blast size, the 4 feed links and the
   doubled pipeline rate are first guesses.
 
+## Global war and commanders (the owner, Dec 22 2026)
+
+The owner prefers macromanagement to micromanagement: large armies, fronts and planning over clicking single robots. New
+features lean that way.
+
+**Commanders** (an AI helper that runs a front with an Army Group). Order: Hold and Push first (being built); then
+**Requests** (the commander asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times
+raids by itself); then **Take and keep territory** with the Territories victory. Kept for later:
+
+- **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
+- **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
+- **Sea commander**: runs the Destroyers, keeps a lane open or blockades one.
+- **Air support**: may call the bombers on its front, off unless allowed, up to a limit the player sets.
+- **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
+- **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.
+- **Joint attack**: two commanders hit one target from different sides at the same moment.
+
+**Global war**, for Custom games (Contingency stays as it is). Order: **Territories** as a Victory choice on the maps
+there are; **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
+tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
+sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
+edge. Not decided: Ithaca I or random planets, the winning share and hold time (suggested 60% for 8 minutes), how harsh
+being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
+
 ## Suggestions from the November review (not decided)
 
 From a full review of the game after the audit work was merged. None is planned yet; each is for the owner to pick
