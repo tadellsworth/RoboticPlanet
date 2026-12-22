@@ -359,8 +359,7 @@ function mpBackdrop(b) {
   const el = $('mp-bg');
   if (el.dataset.b === b) return;
   el.dataset.b = b;
-  const near = { springs: 'desert', tropical: 'swamp', hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
-  const url = !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
+  const url = regionPic(b);
   el.style.backgroundImage = url ? `url("${url}")` : '';
 }
 /**

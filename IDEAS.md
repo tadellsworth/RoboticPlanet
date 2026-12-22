@@ -13,7 +13,8 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Menus**
-- Go through every menu, screen and panel and lift the plain ones to the look of the multiplayer lobby (the owner, Dec 22 2026).
+- Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
+  multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
 
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).

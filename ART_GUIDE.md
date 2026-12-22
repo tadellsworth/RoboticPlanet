@@ -178,6 +178,13 @@ the new run) and, since the Command Deck in game, everything over a game too (th
 cards, tools, messages, panels, selection bar, the pause menu and the screens over a game), and the main menu. A ship's
 command deck seen in the dark: glass readouts over the planet.
 
+- **The screens' dress.** A full screen (Missions, Records, Saved games, Replays, How to play, Lore, About, Welcome,
+  Observer, Feedback, Settings, Pause, Statistics, Boosts) stands over a dimmed picture of a region, with a blinking
+  light and a small coral line over a big coral-to-white title. `SCREEN_DRESS` in `js/ui.js` lists each one's line and
+  region (`initDress`), and the rules are the last block of `style.css`. Over a running game the picture stays off, so
+  the map shows. The shared pieces: `.dx-bar` (a thin progress bar), `.dx-gem` (a numbered diamond), `.dx-none` (an
+  empty list's picture and words). A new full screen gets a line in `SCREEN_DRESS`; an empty list says what will be
+  there and how to get it. A side panel on a desktop is only as tall as what's in it.
 - **Two accents.** The game is the **coral Command Deck**: the main menu, its Custom Game setup, and everything in and
   over a game wear the app icon's coral (`#ff6b4a`, peach `#ffb08f`, warm white `#fff1ec` text, quiet text `#b4b9c9`,
   deep navy panels `rgba(12, 17, 30, 0.94)`, dark ink `#2a0d06` on coral). **Contingency is blue**: its globe and screens

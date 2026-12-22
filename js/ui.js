@@ -77,6 +77,7 @@ function goodTag(g, text, short) {
 /* ------------------------------------------------------------------ setup */
 
 function initUI() {
+  initDress();
   const goods = $('goods');
   for (const g of GOODS) {
     const el = document.createElement('div');
@@ -4564,6 +4565,7 @@ function enterGame(unsaved) {
   UI.transmission = unsaved ? 1 + Math.floor(S.time / 480) : 0;
   setSpeed(1, true);
   $('btn-speed').hidden = MP.on; // (a multiplayer game runs at one speed for everyone)
+  document.body.classList.add('in-game');
   $('screen-menu').hidden = true;
   $('m-import-msg').hidden = true;
   $('hud').hidden = false;
@@ -4609,6 +4611,7 @@ function toMenu() {
   setMode('normal');
   $('hud').hidden = true;
   placeMinimap();
+  document.body.classList.remove('in-game');
   $('screen-menu').hidden = false;
   showMenuView('home');
   syncCampaignTile(); // (a mission may have been finished)
@@ -4621,6 +4624,7 @@ function showHelp() {
   UI.paused = UI.inGame;
   helpForTouch();
   $('screen-help').hidden = false;
+  for (const g of $('hs-top').querySelectorAll('.ht-group')) if (!g.style.getPropertyValue('--ico')) try { g.style.setProperty('--ico', `url(${buildingIcon(g.dataset.icon, 120, ME)})`); } catch (e) { /* no art yet */ }
   helpPage('hs-top');
 }
 
@@ -4956,7 +4960,7 @@ function keepPlaying() {
 /* ------------------------------------------------------------------ missions */
 
 function openMissions() {
-  UI.msSel = null;
+  UI.msSel = null; UI.msChap = null;
   $('screen-missions').hidden = false;
   renderMissions();
 }
@@ -4983,38 +4987,112 @@ function missionMeta(def, diff) {
   return `Versus · ${shape} · ${size} · ${terr} · ${rival}${more}${limit}`;
 }
 
+/** The region's picture for a biome (the Lore guide's; a near one for a biome without its own), or '' while there is none. */
+function regionPic(b) {
+  const near = { springs: 'desert', tropical: 'swamp', hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
+  return !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
+}
+/** The same as a style attribute's --pic, for a card with the picture behind it. */
+function regionVar(b) { const u = regionPic(b); return u ? ` style="--pic:url('${u}')"` : ''; }
+
+/**
+ * The full screens' heads and backdrops (style.css, "The screens' dress"): a line over each title, and over the main menu
+ * a region's picture behind the screen. The `dressed` class carries the buttons, panels and titles.
+ */
+const SCREEN_DRESS = {
+  'screen-missions': ['Campaigns · The tutorial', 'jungle'], 'screen-records': ['Command archive', 'savanna'], 'screen-life': ['Service record', 'polar'],
+  'screen-stats': ['', ''], 'screen-watch': ['Observer · New game', 'desert'], 'screen-help': ['Field manual', 'autumn'], 'screen-lore': ['', 'alien'],
+  'screen-about': ['Terrafall', 'volcanic'], 'screen-welcome': ['Command online', 'jungle'], 'screen-feedback': ['Uplink open', 'swamp'], 'screen-saves': ['Command log', 'lunar'],
+  'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
+};
+function initDress() {
+  for (const [id, [eye, pic]] of Object.entries(SCREEN_DRESS)) {
+    const scr = $(id), h2 = scr && scr.querySelector('h2');
+    if (!h2) continue;
+    scr.classList.add('dressed');
+    const u = regionPic(pic);
+    if (u) scr.style.setProperty('--pic', `url('${u}')`);
+    if (!eye) continue;
+    const box = document.createElement('div'), e = document.createElement('p');
+    box.className = 'dx-titles'; e.className = 'dx-eye'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = `<i class="mp-led"></i>${eye}`;
+    h2.replaceWith(box); box.append(e, h2);
+  }
+}
+
+/** The Missions' chapters, in order: { name, ks: their missions' numbers }. */
+function missionChapters() {
+  const out = [];
+  MISSIONS.forEach((m, k) => { const last = out[out.length - 1]; if (last && last.name === m.chapter) last.ks.push(k); else out.push({ name: m.chapter || 'Missions', ks: [k] }); });
+  return out;
+}
+
+/** The planet a mission lands on, drawn as Custom Game's preview (a moment later, so the brief shows at once). */
+function drawMissionMap(def, cv) {
+  if (!cv || !cv.clientWidth) return;
+  const s = { size: def.size, rough: def.rough, rich: def.rich, shape: def.shape || 0, players: def.players || 2, nuke: !!def.nuke, biome: def.biome, biome2: null, layout: def.layout }, key = 'ms:' + def.id;
+  let m = PV.maps.get(key);
+  try {
+    if (!m) {
+      const { W, H } = mapDims(s);
+      m = generateMap(def.seed, W, H, { ...s });
+      m.W = W; m.H = H;
+      PV.maps.set(key, m);
+      if (PV.maps.size > 24) PV.maps.delete(PV.maps.keys().next().value);
+    }
+    renderPreview(cv, m, { seed: def.seed >>> 0, mode: def.mode, st: s });
+  } catch (e) { try { drawShapeThumb(cv, SHAPE_PRESETS[s.shape]); } catch (x) { /* no picture */ } }
+}
+
 function renderMissions(msg) {
   const c = loadCampaign();
   const body = $('ms-body');
   $('ms-foot').hidden = UI.msSel == null; // (Start sits below the scrolling part, so it's on screen however long the brief)
+  $('ms-close').textContent = UI.msSel == null ? 'Back' : 'All missions';
+  const isDone = (k) => (c.done[MISSIONS[k].id] || []).some(Boolean);
+  const pips = (k) => { const d = c.done[MISSIONS[k].id] || []; return `<span class="ms-pips" title="${MISSION_DIFF_NAMES.map((n, i) => `${n}: ${d[i] ? 'done' : 'not yet'}`).join(', ')}">${MISSION_DIFF_NAMES.map((n, i) => `<i class="${d[i] ? 'on' : ''}"></i>`).join('')}</span>`; };
   if (UI.msSel == null) {
     // (The next to play: the first not yet finished at any difficulty. In order, they teach the whole game.)
-    const next = MISSIONS.findIndex((m) => !(c.done[m.id] || []).some(Boolean));
-    let chapter = '';
-    body.innerHTML = `<p class="desc">${MISSIONS.length} missions, each with its own goals and the five difficulty levels, Settler to Warlord. Play them in order to learn the game, or pick any.</p>
-      <div class="ms-list">${MISSIONS.map((m, k) => {
-        const done = c.done[m.id] || [];
-        const marks = MISSION_DIFF_NAMES.map((n, d) => (done[d] ? `<span class="ms-done">${n} ✓</span>` : '')).filter(Boolean).join(' ');
-        const head = m.chapter && m.chapter !== chapter ? `<div class="section-label ms-chapter">${(chapter = m.chapter)}</div>` : '';
-        return `${head}<button class="ms-item${k === next ? ' next' : ''}" data-k="${k}"><span class="ms-num">${k + 1}</span>
-          <span class="ms-name">${m.name}</span><span class="ms-meta">${marks || (k === next ? '<b class="ms-up">Next up</b> · ' : '') + (m.mode === 'colony' ? 'Colony' : 'Versus')}</span></button>`;
-      }).join('')}</div>${msg ? `<p class="hint">${msg}</p>` : ''}`;
+    const next = MISSIONS.findIndex((m, k) => !isDone(k)), total = MISSIONS.filter((m, k) => isDone(k)).length;
+    const chs = missionChapters(), at = chs.findIndex((h) => h.ks.includes(next));
+    if (UI.msChap == null || !chs[UI.msChap]) UI.msChap = Math.max(0, at);
+    const ch = chs[UI.msChap];
+    body.innerHTML = `<div class="ms-top"><p class="desc">${MISSIONS.length} missions, each with its own goals and the five difficulty levels, Settler to Warlord. Play them in order to learn the game, or pick any.</p>
+        <div class="ms-total" role="img" aria-label="${total} of ${MISSIONS.length} missions done"><b>${total}<small> / ${MISSIONS.length}</small></b><span class="dx-bar"><i style="width:${(total / MISSIONS.length) * 100}%"></i></span></div></div>
+      ${msg ? `<p class="hint">${msg}</p>` : ''}
+      <div class="ms-deck"><nav class="ms-chaps" aria-label="Chapters">${chs.map((h, i) => {
+        const n = h.ks.filter(isDone).length;
+        return `<button type="button" class="ms-chap${i === UI.msChap ? ' on' : ''}${n === h.ks.length ? ' full' : ''}" data-c="${i}" aria-pressed="${i === UI.msChap}"><b>${h.name}</b><small>${n} of ${h.ks.length}${i === at ? ' · next up' : ''}</small><span class="dx-bar"><i style="width:${(n / h.ks.length) * 100}%"></i></span></button>`;
+      }).join('')}</nav>
+      <div class="ms-list n${ch.ks.length <= 4 ? 4 : ch.ks.length <= 8 ? 8 : 16}">${ch.ks.map((k) => {
+        const m = MISSIONS[k];
+        return `<button type="button" class="ms-item${k === next ? ' next' : ''}${isDone(k) ? ' done' : ''}" data-k="${k}"${regionVar(m.biome)}><span class="ms-num">${k + 1}</span>
+          <span class="ms-name">${m.name}</span><span class="ms-meta">${k === next ? '<b class="ms-up">Next up</b> · ' : ''}${m.mode === 'colony' ? 'Colony' : 'Versus'}</span>${ch.ks.length <= 8 ? `<span class="ms-say">${plainHint(m.brief)}</span>` : ''}${pips(k)}</button>`;
+      }).join('')}</div></div>`;
+    // (On a phone the chapters are a strip across the top: the open one is scrolled into view, whichever way it was opened.)
+    const strip = body.querySelector('.ms-chaps'), open = strip.querySelector('.ms-chap.on');
+    if (open && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = open.offsetLeft - strip.offsetLeft - 12;
+    for (const el of body.querySelectorAll('.ms-chap')) el.onclick = () => { sfx('click'); UI.msChap = +el.dataset.c; renderMissions(); const b = $('ms-body').querySelector('.ms-chap.on'); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
     for (const el of body.querySelectorAll('.ms-item')) el.onclick = () => { sfx('click'); UI.msSel = +el.dataset.k; UI.msDiff = UI.msDiff ?? MISSION_DIFF_DEFAULT; renderMissions(); };
     return;
   }
   const k = UI.msSel, def = MISSIONS[k], diff = UI.msDiff ?? MISSION_DIFF_DEFAULT;
-  const done = c.done[def.id] || [];
-  body.innerHTML = `<p class="hint" style="margin-top:6px">Mission ${k + 1} of ${MISSIONS.length}</p>
-    <h3 style="margin:2px 0 6px;font-size:20px">${def.name}</h3>${def.chapter ? `<p class="hint" style="margin:0 0 4px">${def.chapter}</p>` : ''}
+  UI.msChap = missionChapters().findIndex((h) => h.ks.includes(k)); // (All missions goes back to its chapter)
+  const land = SHAPE_PRESETS[def.shape || 0] || SHAPE_PRESETS[0], bio = BIOMES[land.hollow ? 'hollow' : def.biome];
+  body.innerHTML = `<div class="ms-brief"><aside class="ms-scan mp-pan"${regionVar(def.biome)}><canvas id="ms-map" role="img" aria-label="A map of the planet this mission lands on"></canvas>
+      <div class="ms-land"><small>Landing scan</small><b>${bio ? bio.name : land.name}</b><span>${land.name} · ${SIZE_PRESETS[def.size].name}</span></div></aside>
+    <div class="ms-orders"><p class="ms-kick">Mission ${k + 1} of ${MISSIONS.length}${def.chapter ? ` · ${def.chapter}` : ''}</p>
+    <h3 class="ms-title">${def.name}</h3>
     <p class="desc">${def.brief}</p>
-    <div class="section-label" style="margin-top:12px" id="ms-l-diff">Difficulty</div>
-    <div class="seg" id="ms-diff" role="radiogroup" aria-labelledby="ms-l-diff">${MISSION_DIFF_NAMES.map((n, d) => `<button type="button" role="radio" aria-checked="${d === diff}" data-d="${d}" data-v="${MISSION_DIFFS[d]}" class="${d === diff ? 'on' : ''}">${n}${done[d] ? ' ✓' : ''}</button>`).join('')}</div>
+    <div class="mp-lab">Goals</div>
+    <ul class="ms-goals">${def.goals.map((g) => `<li>${goalText(g, diff)}</li>`).join('')}</ul>
+    <div class="mp-lab" id="ms-l-diff">Difficulty ${pips(k)}</div>
+    <div class="seg" id="ms-diff" role="radiogroup" aria-labelledby="ms-l-diff">${MISSION_DIFF_NAMES.map((n, d) => `<button type="button" role="radio" aria-checked="${d === diff}" data-d="${d}" data-v="${MISSION_DIFFS[d]}" class="${d === diff ? 'on' : ''}">${n}${(c.done[def.id] || [])[d] ? ' ✓' : ''}</button>`).join('')}</div>
     <p class="hint" id="ms-diff-info">${MISSION_DIFF_INFO[diff]}</p>
-    <p class="hint">${missionMeta(def, diff)}</p>
-    <div class="section-label" style="margin-top:12px">Goals</div>
-    <ul class="ms-goals">${def.goals.map((g) => `<li>${goalText(g, diff)}</li>`).join('')}</ul>`;
+    <p class="hint ms-facts">${missionMeta(def, diff)}</p></div></div>`;
   for (const btn of $('ms-diff').children) btn.onclick = () => { UI.msDiff = +btn.dataset.d; sfx('click'); renderMissions(); };
   $('ms-start').onclick = () => { audioUnlock(); startMission(k, diff); };
+  const cv = $('ms-map');
+  if (PV.maps.has('ms:' + def.id)) drawMissionMap(def, cv); else setTimeout(() => { if (cv.isConnected) drawMissionMap(def, cv); }, 60);
 }
 
 /** A goal's description without a game running (for the mission briefing). */
@@ -9234,7 +9312,7 @@ function sheetCols() {
  * construction); none for a panel without a title.
  */
 const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
-  econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
+  econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
   move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
   const head = $('sheet-body').querySelector('.sheet-title'), h3 = head && head.querySelector('h3');
