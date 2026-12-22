@@ -1,0 +1,200 @@
+// Headless checks for Territories (js/territories.js), with the real game code and every order through the command path:
+//  1. Layout: every map type that has them, 2 to 4 colonies: enough masts, on open ground, the land all somebody's, the same
+//     for each colony; none on the maps that have none (Capture), and none in a game with another Victory.
+//  2. Capture: 60 s alone by a mast; an enemy there stops it; nobody there and it runs back; retaken; unarmed robots don't count.
+//  3. The winning clock: not before its time, runs at the share, runs back below it, wins at the end; Command Bases still win.
+//  4. Teams count together; a colony that is out leaves its masts to its ally, or to no one. The bonus.
+//  5. Nothing is built on a mast or right beside it.
+//  6. A computer colony takes free ones, takes back one it lost, breaks a winning clock, and beats a colony that never leaves home.
+//  7. Saves: mid-capture and mid-clock the game goes on the same; broken ones are refused; one without any loads.
+//  8. The commander goal "Take and keep territory".
+//  9. The same game twice, a replay of it, and two devices over the lockstep, one reloading, agree at every fingerprint.
+// Run: node tools/territories-test.js   (about two minutes)
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.join(__dirname, '..');
+const js = (f) => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8');
+const script = new vm.Script(['util', 'defs', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const mk = () => {
+  const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
+  vm.createContext(c);
+  script.runInContext(c);
+  return c;
+};
+const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
+let fails = 0;
+const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
+
+/* (runs inside the game's own scope) */
+function help() {
+  globalThis.hash = () => hashState() >>> 0;
+  /** A quiet game of people's colonies, its robots gone. */
+  globalThis.field = (o = {}) => {
+    const n = o.players || 2;
+    newGame({ shape: 0, seed: 5, size: 2, rough: 1, players: n, humans: [0, 1, 2, 3].slice(0, n), mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off', victory: 'territories', ...o });
+    for (const u of S.bots) u.dead = true;
+    S.bots = []; for (const b of S.buildings) b.garrison = [];
+  };
+  globalThis.sec = (n, f) => { for (let k = 0; k < n * 30; k++) { simStep(SIM_STEP); if (f && f()) return true; } return !f; };
+  globalThis.ids = (l) => l.map((u) => u.id);
+  /** n robots of p standing by mast m. */
+  globalThis.put = (p, n, m, type = 'warbot') => { const out = []; for (let r = 1; r < 4 && out.length < n; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (out.length >= n || Math.max(Math.abs(di), Math.abs(dj)) !== r || dist(0, 0, di, dj) > TERR.reach - 0.8) continue; const t = inMap(m.x + di, m.y + dj) ? tIdx(m.x + di, m.y + dj) : -1; if (t < 0 || !walkable(t) || S.bAt[t]) continue; const u = addBot(p, type, m.x + di, m.y + dj); u.task = { type: 'stand', i: m.x + di, j: m.y + dj, target: null }; out.push(u); } return out; };
+  globalThis.kill = (l) => { for (const u of l) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); };
+  globalThis.freeOne = () => S.terr.m.find((m) => m.o < 0);
+  globalThis.give = (p, n) => { let k = S.terr.m.filter((m) => m.o === p).length; for (const m of S.terr.m) if (k < n && m.h < 0 && m.o !== p) { m.o = p; k++; } return k; };
+}
+
+{ // 1. Layout.
+  const r = run(mk(), `const bad = [], none = []; let n = 0;
+    SHAPE_PRESETS.forEach((SH, shape) => { if (SH.removed) return; for (let pl = 2; pl <= maxPlayers(shape); pl++) { if (snapPlayers(shape, pl) !== pl) continue;
+      newGame({ shape, seed: 40 + shape, size: 2, players: pl, mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' });
+      if (noTerrWhy(shape)) { none.push([SH.name, !S.terr && S.victory !== 'territories']); continue; }
+      if (!S.terr) { bad.push([SH.name, pl, 'none']); continue; }
+      n++; const T = S.terr, a = ttyMap(), own = S.players.map((P) => T.m.filter((m) => m.o === P.id && m.h === P.id).length), got = new Set(a);
+      if (T.m.length < TERR.min || got.size !== T.m.length || Math.max(...a) >= T.m.length) bad.push([SH.name, pl, T.m.length, got.size]);
+      if (own.some((k) => k !== 1)) bad.push([SH.name, pl, 'homes', own]);
+      if (T.m.some((m) => { const t = tIdx(m.x, m.y); return S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || a[t] !== m.id - 1; })) bad.push([SH.name, pl, 'ground']);
+      const need = ttyNeed(); if (need <= T.m.length / 2 || need > T.m.length) bad.push([SH.name, pl, 'need', need]);
+    } });
+    newGame({ shape: 0, seed: 5, size: 2, players: 2, mode: 'versus', difficulty: 'normal', victory: 'capture' }); const other = [!!S.terr, S.players.some((P) => P.tty)];
+    return { bad, none, n, other };`);
+  check(`${r.n} maps laid out: enough masts, all the land somebody's, a home each`, r.n > 40 && !r.bad.length, r.bad.slice(0, 8));
+  check(`the ${new Set(r.none.map((q) => q[0])).size} map types without territories are won by Capture`, r.none.length > 3 && r.none.every((q) => q[1]), r.none);
+  check('a game with another Victory has none of it', !r.other[0] && !r.other[1], r.other);
+}
+
+{ // 2. Capture.
+  const r = run(mk(), `const o = {}; field(); const m = freeOne(); let a = put(0, 2, m);
+    sec(30); o.half = [m.by, m.c]; sec(29); o.not = m.o; sec(2); o.took = [m.o, m.by, m.c, S.players[0].stats.terr];
+    kill(a); sec(5); o.stays = m.o;
+    let b = put(1, 2, m); sec(20); o.back = [m.o, m.by, Math.round(m.c)]; a = put(0, 1, m); for (const u of [...a, ...b]) { u.x = m.x + 0.5; u.y = m.y + 1.5; } sec(0.6); const c0 = m.c; let w = 0, up = 0, c1 = m.c; sec(15, () => { for (const u of [...a, ...b]) u.hp = u.maxHp; if (m.w) { w++; if (m.c > c1) up++; } c1 = m.c; return false; }); o.con = [w, up, m.o];
+    kill(a); kill(b); sec(10); o.fade = [m.c < c0 && m.c > 0, m.w]; sec(30); o.gone = [m.c, m.by];
+    b = put(1, 2, m); sec(62); o.re = m.o; kill(b);
+    const f = freeOne(), u = put(0, 1, f)[0]; u.ammo = 0; u.shots = 0; o.armed = botArmed(u); if (!o.armed) { sec(20); o.dry = f.c; } kill([u]);
+    addBot(0, 'worker', f.x + 1, f.y); sec(5); o.worker = f.c; return o;`);
+  check('60 seconds alone by it takes it, and it stays', r.half[0] === 0 && Math.abs(r.half[1] - 30) < 2 && r.not === -1 && r.took[0] === 0 && r.took[1] === -1 && r.took[2] === 0 && r.took[3] === 1 && r.stays === 0, r);
+  check('an enemy there too stops the clock', r.back[0] === 0 && r.back[1] === 1 && r.con[0] > 120 && r.con[1] === 0 && r.con[2] === 0, [r.back, r.con]);
+  check('nobody there: it runs back to nothing', r.fade[0] && r.fade[1] === 0 && r.gone[0] === 0 && r.gone[1] === -1, [r.fade, r.gone]);
+  check('retaken by the other side', r.re === 1, r.re);
+  check('robots out of ammo and Workers don\'t count', !(r.dry > 0) && r.worker === 0, r);
+}
+
+{ // 3. The winning clock.
+  const r = run(mk(), `const o = {}; field(); const need = ttyNeed(); o.need = [need, S.terr.m.length]; o.gave = give(0, need); sec(3); o.early = [S.terr.clk[0], S.terr.lead];
+    S.time = TERR.online; sec(100); o.run = [S.terr.clk[0], S.terr.lead]; const x = S.terr.m.find((m) => m.o === 0 && m.h < 0); x.o = -1; sec(40); o.back = [S.terr.clk[0], S.terr.lead];
+    x.o = 0; const c = S.terr.clk[0]; o.msgs = S.msgs.filter((q) => /clock|planet is yours/.test(q.text)).length; sec(TERR.hold - c - 3); o.near = S.winner; sec(6); o.end = [S.winner, S.endHow]; o.warn = S.msgs.filter((q) => /more and the planet is yours/.test(q.text)).length;
+    field(); give(1, ttyNeed()); S.time = TERR.online; S.msgs.length = 0; sec(TERR.hold + 3); o.foe = [S.winner, S.endHow, S.msgs.filter((q) => /wins? in/.test(q.text)).map((q) => q.kind + (q.x >= 0 && q.x !== undefined ? '+' : '-'))];
+    field(); S.players[1].surr = 0; const L = getE(S.players[1].lander); if (typeof eliminate === 'function') eliminate(1, 0); sec(3); o.cap = [S.winner, S.endHow || 'capture']; return o;`);
+  check(`the clock runs at ${r.need[0]} of ${r.need[1]}, from ten minutes in`, r.early[0] === 0 && r.early[1] === -1 && r.run[0] >= 98 && r.run[1] === 0, r);
+  check('below that it runs back, a quarter as fast', r.back[1] === -1 && Math.abs(r.run[0] - r.back[0] - 10) <= 1, [r.run, r.back]);
+  check('at eight minutes in all it wins', r.near === -1 && r.end[0] === 0 && r.end[1] === 'territories', [r.near, r.end]);
+  check('an enemy\'s clock: a warning as it starts and four before the end, each with a Go', r.foe[0] === 1 && r.foe[1] === 'territories' && r.foe[2].length === 5 && r.foe[2].every((q) => q === 'bad+'), r.foe);
+  check('the Command Base still wins', r.cap[0] === 0 && r.cap[1] !== 'territories', r.cap);
+}
+
+{ // 4. Teams, a colony out, the bonus. 5. Building.
+  const r = run(mk(), `const o = {}; field({ players: 4, shape: 21, teams: true }); o.on = [!!S.terr, S.victory, S.teams]; const need = ttyNeed(); let k = 0; for (const m of S.terr.m) if (m.h < 0 && k + 2 < need) { m.o = k % 2; k++; } o.held = [ttyHeld(), need];
+    S.time = TERR.online; sec(20); o.lead = [S.terr.lead, S.terr.clk[0]]; const m = S.terr.m.find((q) => q.o === 3), a = put(2, 2, m); sec(5); o.ally = m.c; kill(a);
+    const mine = S.terr.m.filter((q) => q.o === 1).length, m0 = S.terr.m.filter((q) => q.o === 0).length; S.players[1].out = true; sec(2); o.out = [mine, S.terr.m.filter((q) => q.o === 1).length, S.terr.m.filter((q) => q.o === 0).length - m0];
+    S.terr.clk[0] = TERR.hold - 2; sec(4); o.win = [S.winner, S.endHow];
+    field({ players: 3, shape: 0 }); if (S.players.length > 2) { const n = S.terr.m.find((q) => q.o === 2); S.players[2].out = true; sec(2); o.ffa = n.o; } else o.ffa = -1;
+    field(); give(0, 5); const L = getE(S.players[0].lander), al = L.stock.alloy || 0; S.terr.pay = TERR.pay.every - 2; sec(4); o.pay = [(L.stock.alloy || 0) - al, S.terr.pay < 5];
+    const q = S.terr.m.find((x) => x.o === 0 && x.h === 0); computeTerritory(); o.build = []; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) o.build.push(canPlace(0, 'bunker', q.x + di, q.y + dj) === '' || canPlace(0, 'bunker', q.x + di, q.y + dj) === true); o.b0 = canPlace(0, 'bunker', q.x + 1, q.y); return o;`);
+  check('two against two: allowed, and a team\'s territories count together', r.on[0] && r.on[1] === 'territories' && r.held[0][0] === r.held[1] && r.lead[0] === 0 && r.lead[1] >= 18, r);
+  check('an ally by a mast takes nothing from its ally', r.ally === 0, r.ally);
+  check('a colony out leaves its territories to its ally, or to no one', r.out[0] > 0 && r.out[1] === 0 && r.out[2] === r.out[0] && r.ffa === -1, [r.out, r.ffa]);
+  check('the team wins together', (r.win[0] === 0 || r.win[0] === 1) && r.win[1] === 'territories', r.win);
+  check('five territories pay five Alloy every two minutes', r.pay[0] === 5 && r.pay[1], r.pay);
+  check('nothing can be built on a mast or right beside it', r.build.every((x) => !x), [r.build, r.b0]);
+}
+
+{ // 6. Computer colonies.
+  const r = run(mk(), `const o = {}; newGame({ shape: 0, seed: 8, size: 1, players: 2, humans: [0], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); const held = () => S.terr.m.filter((m) => m.o === 1).length;
+    o.n = S.terr.m.length; o.need = ttyNeed(); sec(60 * 9); o.at9 = held(); const l = S.terr.m.find((m) => m.o === 1 && m.h < 0); if (l) l.o = 0; o.re = !l || sec(420, () => l.o === 1 || S.winner >= 0) && l.o === 1;
+    sec(60 * 40, () => S.winner >= 0); o.end = [S.winner, S.endHow || 'capture', Math.round(S.time / 60)]; return o;`);
+  check(`a computer colony takes the free ones by nine minutes in (${r.at9} of ${r.n})`, r.at9 >= 4, r);
+  check('...and takes one back', r.re, r);
+  check(`a colony that never leaves home loses (${r.end.join(', ')} min)`, r.end[0] === 1, r.end);
+  const q = run(mk(), `const o = {}; newGame({ shape: 0, seed: 11, size: 1, players: 2, humans: [0], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); sec(60 * 11);
+    for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = 60; sec(2); o.lead = S.terr.lead; o.broke = sec(400, () => S.terr.lead !== 0 || S.winner >= 0); o.win = S.winner; o.left = TERR.hold - S.terr.clk[0]; return o;`);
+  check(`it breaks an enemy's winning clock (${q.left} s before the end)`, q.lead === 0 && q.broke && q.win !== 0, q);
+}
+
+{ // 7. Saves.
+  const r = run(mk(), `const o = { bad: {} }; field({ humans: [0] }); const m = freeOne(); give(1, ttyNeed()); S.time = TERR.online; const f = S.terr.m.find((q) => q.o !== 0 && q.h < 0); put(0, 3, f); sec(25); o.mid = [f.by, f.c, S.terr.lead, S.terr.clk[1]];
+    const save = serializeGame(), go = () => { const h = []; for (let k = 0; k < 12; k++) { sec(10); h.push(hash()); } return h.join(); }, h0 = hash(), a = go(); deserializeGame(save); o.h = h0 === hash(); o.same = go() === a; o.map = ttyMap().length === S.W * S.H;
+    const tryIt = (n, fn) => { const x = JSON.parse(save); fn(x.terr, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
+    tryIt('fine', () => {}); tryIt('noM', (t) => { delete t.m; }); tryIt('off', (t) => { t.m[0].x = 9999; }); tryIt('who', (t) => { t.m[0].o = 9; }); tryIt('c', (t) => { t.m[0].c = 'x'; }); tryIt('map', (t) => { t.map.pop(); }); tryIt('mapK', (t) => { t.map[1] = 77; }); tryIt('sum', (t) => { t.map[0] += 1; });
+    tryIt('clk', (t) => { t.clk = [1]; }); tryIt('clkX', (t) => { t.clk[0] = null; }); tryIt('lead', (t) => { t.lead = 1.5; }); tryIt('tty', (t, x) => { x.players[1].tty = { b: [{ m: 99, rid: 1, t: 0 }] }; }); tryIt('id', (t) => { t.m[0].id = 4; });
+    newGame({ shape: 0, seed: 5, size: 1, players: 2, mode: 'versus', difficulty: 'normal' }); const old = serializeGame(); deserializeGame(old); o.old = !S.terr; return o;`);
+  const { fine, ...broken } = r.bad;
+  check('saved in the middle of a capture and a winning clock, the game goes on the same', r.mid[0] === 0 && r.mid[1] > 10 && r.mid[2] === 1 && r.h && r.same && r.map, r);
+  check(`${Object.keys(broken).length} broken saves are refused, one without territories loads`, fine && Object.values(broken).every((x) => !x) && r.old, r.bad);
+}
+
+{ // 7b. The mission that teaches it (Survey Lines): the winning clock waits for its other goals.
+  const r = run(mk(), `const k = MISSIONS.findIndex((m) => m.id === 'masts'), o = {}; newGame({ ...missionOptions(k, 0), humans: [0] }); o.start = [S.victory, S.terr.m.length, ttyNeed()];
+    S.time = TERR.online; S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0]];
+    applyOrder(0, 'cmdSet', [0, ids(put(0, 4, S.terr.m.find((m) => m.h === 0))), 'terr', [[S.terr.m[2].x, S.terr.m[2].y]], 0, 1]); sec(4); finishMission(); o.end = [S.winner, S.endHow, S.mission.result]; return o;`);
+  check('the mission: its clock waits a second short while a goal is open, then wins it', r.start.join() === 'territories,10,6' && r.wait[0] === -1 && r.wait[1] === 479 && r.end.join() === '0,territories,won', r);
+}
+
+{ // 8. A commander: Take and keep territory.
+  const r = run(mk(), `const o = { bad: {} }; field({ humans: [0, 1] }); const L = getE(S.players[0].lander); L.stock.ammo = 300; o.w = [];
+    const home = S.terr.m.find((m) => m.h === 0), us = put(0, 14, home), l = S.terr.m.filter((m) => m.h < 0).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 3), ord = (...a) => applyOrder(0, 'cmdSet', a);
+    put(1, 3, l[2]); o.no = [ord(0, ids(us), 'terr', [], 0, 1), (S.agroups || []).length]; const id = ord(0, ids(us), 'terr', l.map((m) => [m.x + 1, m.y]).concat([[l[0].x, l[0].y + 1]]), 0, 1), G = () => agById(id); o.pts = G().ord.pts.length;
+    o.all = sec(420, () => { const w = agDoing(G()).split(' ')[0]; if (!o.w.includes(w)) o.w.push(w); return l.every((m) => m.o === 0); }); o.at = Math.round(S.time); sec(8); o.say = agDoing(G()); o.gs = G().ord.gs.map((q) => q.length - 1);
+    const save = serializeGame(), h0 = hash(), go = () => { const h = []; for (let k = 0; k < 8; k++) { sec(10); h.push(hash()); } return h.join(); }, a = go(); deserializeGame(save); o.same = hash() === h0 && go() === a;
+    const tryIt = (n, f) => { const x = JSON.parse(save); f(x.agroups[0].ord, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
+    tryIt('fine', () => {}); tryIt('gs', (d) => { d.gs = [['x']]; }); tryIt('gsM', (d) => { d.gs = [[99, 1]]; }); tryIt('pts', (d) => { d.pts = [[1, 1]]; }); tryIt('none', (d, x) => { delete x.terr; }); deserializeGame(save);
+    const g = G(), m = S.terr.m[g.ord.gs[0][0] - 1]; kill(S.bots.filter((u) => g.ord.gs[0].includes(u.id))); m.o = 1; o.back = sec(200, () => m.o === 0); o.left = agMembers(G()).length;
+    applyOrder(0, 'cmdDismiss', [id]); sec(2); o.gone = [G().ord.k, agMembers(G()).some((u) => u.task && u.task.cx !== undefined)];
+    newGame({ shape: 0, seed: 5, size: 1, players: 2, humans: [0], mode: 'versus', difficulty: 'normal' }); const M = S.bots.filter((u) => u.owner === 0 && isArmy(u)); o.other = ord(0, ids(M), 'terr', [[20, 20]], 0, 1); return o;`);
+  const { fine, ...broken } = r.bad;
+  check(`the commander takes three territories, one held by the enemy, by ${r.at} s`, r.pts === 3 && r.all && r.w.includes('Taking'), r);
+  check('...leaves guards at each and says so', r.gs.length === 3 && r.gs.every((n) => n >= 1 && n <= 2) && /Holding all 3/.test(r.say), [r.gs, r.say]);
+  check('...takes back one it loses', r.back && r.left >= 10, [r.back, r.left]);
+  check('nothing picked, or a game without territories: refused', typeof r.no[0] === 'string' && r.no[1] === 0 && /no territories/.test(r.other), [r.no, r.other]);
+  check('dismissed: an ordinary group, nothing left of it', r.gone[0] === 'hold' && !r.gone[1], r.gone);
+  check(`its save goes on the same; ${Object.keys(broken).length} broken ones are refused`, r.same && fine && Object.values(broken).every((x) => !x), [r.same, r.bad]);
+}
+
+(async () => {
+  // 9. Twice the same, a replay, and the lockstep.
+  const c = mk(), SETUP = `newGame({ seed: 77, shape: 0, size: 1, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' });
+    const L = getE(S.players[0].lander); L.stock.ammo = 60; for (let k = 0; k < 16; k++) { let s = null; for (let r = 2; r < 9 && !s; r++) { const t = tIdx(L.x + 3 + (k % 4), L.y + r); if (walkable(t) && !S.bAt[t] && S.zone[t] === S.zone[tIdx(L.x, L.y)]) s = [L.x + 3 + (k % 4), L.y + r]; } if (s) addBot(0, 'warbot', s[0], s[1]); }`;
+  const GIVE = `globalThis.giveOrders = (send) => { const t = S.tick; if (t % 900 === 60) { const n = (t / 900) | 0, f = S.terr.m.filter((m) => m.o !== 0), m = f[n % f.length], L = getE(S.players[0].lander), s = m ? ttySpot(0, m, L.x, L.y) : -1; if (s >= 0) send('rally', [s % S.W, (s / S.W) | 0, 3]); } };`;
+  const A = run(c, `${SETUP} ${GIVE} recStart({ from: 'new' }); const h = []; while (S.tick < 14400 && S.winner < 0) { if (!REC.pend) giveOrders((n, a) => { recNote(0, n, a); applyOrder(0, n, a); }); playStep(); if (S.tick % 300 === 0) h.push(hash()); } REC.r.endTick = S.tick; h.push(hash()); return { h, tick: S.tick, orders: REC.r.orders.length, held: ttyHeld() };`);
+  const B = run(mk(), `${SETUP} ${GIVE} const h = []; while (S.tick < 14400 && S.winner < 0) { giveOrders((n, a) => applyOrder(0, n, a)); simStep(SIM_STEP); if (S.tick % 300 === 0) h.push(hash()); } h.push(hash()); return { h };`);
+  check(`the same game twice: the same at every fingerprint (${A.h.length}; held ${A.held.join(' and ')})`, A.h.join() === B.h.join() && A.h.length > 10 && A.held[0] > 1, [A.h.length, B.h.length, A.held]);
+  const bytes = await vm.runInContext('(async () => Array.from(await recEncode(REC.r)))()', c), d = mk(); d.BYTES = new Uint8Array(bytes);
+  const back = await vm.runInContext('(async () => { const o = await rpRun(await recDecode(BYTES)); return { desync: o.desync, tick: o.tick, h: hashState() >>> 0 }; })()', d);
+  check(`a replay of it (${A.orders} orders) is in sync to the end`, back.desync === -1 && back.tick === A.tick && back.h === A.h[A.h.length - 1], { back, A: [A.tick, A.h[A.h.length - 1]] });
+
+  const pre = mk();
+  vm.runInContext(`newGame({ seed: 91, shape: 0, size: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', victory: 'territories' });
+    for (const p of [0, 1]) for (const m of S.terr.m.filter((q) => q.h === p)) put(p, 14, m);`, pre);
+  const snap = vm.runInContext('serializeGame()', pre), log = [], devs = []; let seq = 0;
+  const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext(`({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, hash: () => hashState() >>> 0,
+    orders: (p, k) => { const L = getE(S.players[p].lander), f = S.terr.m.filter((m) => m.o !== p).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)), m = f[k % 4], s = m ? ttySpot(p, m, L.x, L.y) : -1; return s >= 0 ? ['rally', [s % S.W, (s / S.W) | 0, 3]] : null; } })`, x); return a; };
+  const send = (m) => log.push({ ...JSON.parse(JSON.stringify(m)), seq: ++seq });
+  for (const k of [0, 1]) { const x = api(send); x.deserializeGame(snap); x.mpStart({ me: k, humans: [0, 1], send }); x.live = true; devs.push(x); }
+  const prints = [new Map(), new Map()], ticks = 5 * 60 * 30; let n = [0, 0], reloaded = false, rejoined = false;
+  for (let step = 0; step < ticks * 1.6 && devs[0].getS().tick < ticks && devs[0].getS().winner < 0; step++) {
+    for (const x of devs) if (x.live) x.mpFrame(1 / 30 / 0.85);
+    while (log.length) { const m = log.shift(); for (const x of devs) if (x.live) x.mpIn(JSON.parse(JSON.stringify(m))); }
+    if (step % 900 === 60) devs.forEach((x, k) => { if (!x.live || !x.MP.on || x.MP.paused || (x.fresh && !rejoined)) return; const o = x.orders(k, n[k]++); if (o) x.MP.order(o[0], o[1]); });
+    if (!reloaded && devs[0].getS().tick > ticks / 2) { reloaded = true; const x = api(send); x.mpJoin({ me: 1, send, speed: 1 }); x.live = true; x.fresh = true; devs[1] = x; prints[1] = new Map(); }
+    if (devs[1].fresh && devs[1].MP.on && !rejoined && !devs[1].MP.ctl.get(1).slice(-1)[0].ai) rejoined = true;
+    devs.forEach((x, k) => { if (!x.live || !x.MP.on) return; const t = x.getS().tick; if (k === 1 && x.fresh && t <= x.MP.snapTurn * 3) return; if (t % 30 === 0 && !prints[k].has(t)) prints[k].set(t, x.hash()); });
+  }
+  const took = devs[0].getS().terr.m.filter((m) => m.o >= 0 && m.h < 0).length;
+  let same = 0, bad = 0; for (const [t, h] of prints[1]) if (prints[0].has(t)) { if (prints[0].get(t) === h) same++; else bad++; }
+  check(`two devices over the lockstep, one reloading, ${took} territories taken: ${same} fingerprints the same`, bad === 0 && same > 40 && took >= 2 && rejoined && devs.every((x) => x.MP.desyncs === 0), { same, bad, took, rejoined, des: devs.map((x) => x.MP.desyncs) });
+
+  console.log(fails ? `\nterritories-test: ${fails} FAILED` : '\nterritories-test: all passed');
+  process.exit(fails ? 1 : 0);
+})();

@@ -12,13 +12,13 @@
  * (spacecraft out on the Orbital platforms: the Launch Pad, a Shuttle run, a Dropship landing past a raised drawbridge, a derelict module; salvage in
  * the Graveyard), then First Contact (the Murmur's nests, their cavern lair the Hollow, their craft and other forms, a rival to practise on, a border
  * war, a chokepoint to hold) and War (with The Void Fleet's fleet action and siege in space after Siege Breakers), including the Uplinks race in
- * King of the Hill before Final Descent. From the second mission on, setup puts down the colony the earlier
+ * King of the Hill and the Territories in Survey Lines before Final Descent. From the second mission on, setup puts down the colony the earlier
  * missions taught (`kit`), so each one is spent on its new idea.
  *
  * A mission: { id (progress is saved by it: keep it when a mission is reworked), name, chapter (the list's heading:
  * a chapter's missions sit together, in order), brief (two sentences at most), intro: [up to 5 lines for the briefing
  * card], mode, seed, size, rough, rich, biome, shape, players, style (the rival's doctrine, a PERSONALITIES key, or 'random'),
- * victory (a way to win other than capture, a VICTORY key: 'uplinks' places the Uplinks), rival: [Settler, Colonist,
+ * victory (a way to win other than capture, a VICTORY key: 'uplinks' places the Uplinks, 'territories' the relay masts), rival: [Settler, Colonist,
  * Commander] (its level), rivalBonus (extra of every good in its Command Base), passive: [Settler, Colonist, Commander] (a rival that
  * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega (switch on what missions otherwise
  * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures), pressOn (the rival's
@@ -3199,6 +3199,33 @@ const MISSIONS = [
         ui: '#btn-attack, #ar-hold, #win-card' },
     ],
   },
+  // (Territories, js/territories.js: the relay masts, a commander on Take and keep territory, the winning clock.)
+  {
+    id: 'masts', name: 'Survey Lines', chapter: 'War',
+    brief: 'Ten territories on the old survey map, a relay mast in each. Hold six of them long enough and the planet is yours.',
+    intro: [
+      'The Pathfinder divided this ground into <b>territories</b>, each with a <b>relay mast</b> near its middle. One is yours from the start, one your rival\'s.',
+      'Army robots within 4 tiles of a mast for <b>60 seconds</b>, with no enemy there, take its territory. It stays yours when they leave.',
+      'Every territory you hold brings 1 Alloy every 2 minutes.',
+      'From 10 minutes in, whoever holds <b>6 of the 10</b> runs the winning clock: 8 minutes of it wins. With fewer, it runs slowly back.',
+      'Many places to hold at once: give an army to a <b>commander</b> and tell it which territories to take and keep.',
+    ],
+    mode: 'versus', seed: 5, size: 2, rough: 1, rich: 3, biome: 'desert', shape: 0, players: 2, style: 'balanced',
+    victory: 'territories', rival: ['easy', 'medium', 'normal'], limit: [0, 0, 45],
+    setup(S) { kit(S, [...KIT8, 'armory'], 4); }, // (the colony so far, with the Ammo Plant)
+    goals: [
+      { kind: 'terrs', n: [3, 3, 4], text: 'Hold {n} territories', count: (P, S) => terrsHeld(S),
+        hint: 'Make <b>Warbots</b>. Click a relay mast (or the <b>Territories</b> card, for the next one) → <b>Take it</b>.',
+        ui: '#win-card, #sh-terr-send' },
+      { kind: 'cmdterr', n: 1, text: 'Give a commander territories to take',
+        count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'terr') ? 1 : 0),
+        hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Take and keep territory</b>, click territories, then <b>Done</b>.',
+        ui: '#agcards .agcard, #cmd-assign, #cmd-terr, #cmd-new-terr, #banner-ok' },
+      { kind: 'terrwin', n: 1, text: 'Win by territories', count: (P, S) => (S.winner === 0 && S.endHow === 'territories' ? 1 : 0),
+        hint: 'Hold 6 of the 10 for 8 min. <kbd>Tab</kbd> shows whose is whose. Take one of theirs to stop their clock.',
+        ui: '#win-card, #sh-terr-send, #cmd-new-terr' },
+    ],
+  },
   {
     id: 'descent', name: 'Final Descent', chapter: 'War',
     brief: 'Deep canyons and a seasoned rival. Use everything you have learned, and take to the air.',
@@ -3206,7 +3233,7 @@ const MISSIONS = [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
-      'Then free play: Domination, Uplinks, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
+      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
     mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)
@@ -3229,6 +3256,8 @@ const MISSIONS = [
   },
 ];
 
+/** For the Territories goals: how many player 0 holds. */
+function terrsHeld(S) { return S.terr ? S.terr.m.filter((m) => m.o === 0).length : 0; }
 /** For the Uplinks goals: how many Uplinks player 0 holds right now (its land covers them, and none is jammed). */
 function uplinksHeld(S) { return (S.uplinks || []).filter((u) => u.owner === 0 && !u.jam).length; }
 
@@ -3340,6 +3369,14 @@ function captureLocked(b, by) {
   return def.goals.some((g, i) => g.kind !== 'capture' && !states[i].done);
 }
 
+/** (As the capture lock:) the player's winning clock of a Territories mission stops a second short while a goal other than winning by it is open. */
+function terrWait() {
+  const M = S.mission, def = missionDef(M);
+  if (!def || M.result) return false;
+  const st = missionStates(M);
+  return def.goals.some((g, i) => g.kind !== 'terrwin' && !st[i].done);
+}
+
 /** Runs once a second while a mission is in play: success, or failure when the clock runs out. */
 function checkMission() {
   const M = S.mission;
@@ -3354,7 +3391,7 @@ function finishMission() {
   const M = S.mission;
   if (!M || M.result) return;
   if (S.winner === 0 && missionStates(M).every((s) => s.done)) M.result = 'won';
-  else { M.result = 'lost'; M.why = S.endHow === 'uplinks' && S.winner > 0 ? 'uplinks' : S.winner === 1 || S.players[0].out ? 'lander' : 'goals'; }
+  else { M.result = 'lost'; M.why = (S.endHow === 'uplinks' || S.endHow === 'territories') && S.winner > 0 ? S.endHow : S.winner === 1 || S.players[0].out ? 'lander' : 'goals'; }
 }
 
 /** newGame options for mission k at level diff (an index into DIFF_ORDER: 0 Settler to 4 Warlord). */
@@ -3380,7 +3417,7 @@ function missionOptions(k, diff) {
       // The Murmur, only where the mission asks (its murmur: 'quiet' or 'active'; the older wildlife flag is Active). None on the moon.
       if (def.murmur || def.wildlife) murmurStart(def.murmur || 'active');
       // (A way to win other than capture: newGame sets one only outside missions. The Uplinks go where free play puts them.)
-      if (def.victory && S.mode === 'versus') { S.victory = def.victory; if (def.victory === 'uplinks') placeUplinks(S.seed); }
+      if (def.victory && S.mode === 'versus') { S.victory = def.victory; if (def.victory === 'uplinks') placeUplinks(S.seed); if (def.victory === 'territories' && (typeof ttyPlace !== 'function' || !ttyPlace(S.seed))) delete S.victory; }
       // (A rival that never attacks, at the levels the mission says: passive [Settler, Colonist, Commander].)
       if (def.passive && mPick(def.passive, diff)) for (const P of S.players) if (P.id !== 0) P.passive = true;
       if (def.setup) def.setup(S, diff);

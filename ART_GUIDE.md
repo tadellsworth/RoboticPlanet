@@ -3874,6 +3874,13 @@ is now always drawn with its open shaft (`nukesilo-empty@T`) and the missile in 
   tile of the climb (so the column has no gaps however fast it goes), white steam with grey smoke mixed in, drifting
   downwind as they age; the fall is a white-hot streak 7 tiles long behind it.
 
+### The relay mast (Territories; borrowed art, a pass of its own later)
+
+The masts of the Territories victory use the Uplink's image (`uplink`), drawn at 0.82 of its size with a ring in the
+holder's colour (`drawTerrMast` in `js/territories-ui.js`); a capture fills the ring. The borders (dotted survey pegs), the
+tint, the names and the minimap diamonds are drawn in code. A picture of its own would be a slim lattice mast on a survey
+stake's footing, clearly smaller and plainer than an Uplink: Pathfinder work, bone white and weathered, one amber lamp, no team colour in the art.
+
 ### The minimap (drawn in code)
 
 `minimapDetail` makes its picture at a few pixels a tile whenever the land, the borders or the roads change: the tile

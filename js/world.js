@@ -4495,7 +4495,7 @@ function newGame(opts) {
   // Unlimited resources (a testing option on the new-game screen): see unlimitedTopUp.
   if (opts.unlimited && !opts.mission) S.unlimited = true;
   // How the game is won (Versus): see VICTORY. Capture unless another way was picked.
-  if (mode === 'versus' && !opts.mission && !opts.layout && (!S.teams || vs12Map(settings)) && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
+  if (mode === 'versus' && !opts.mission && !opts.layout && (!S.teams || vs12Map(settings) || opts.victory === 'territories') && VICTORY[opts.victory] && opts.victory !== 'capture') S.victory = opts.victory;
   if (S.victory === 'uplinks' && (m.hollow || m.caves || m.vfleet)) delete S.victory; // (no Uplinks in the Hollow, which the Pathfinder never mapped, nor on The Void Fleet, won by Capture or by the Flagship: Capture)
   // The Murmur (see MURMUR and WILD): opts.murmur ('off', 'quiet' or 'active'); unset, the map type's own (SHAPE_PRESETS
   // murmur: the Hollow, their lair, has them Active) except on a hand-made map (a mission's: it switches them on in its
@@ -4557,6 +4557,7 @@ function newGame(opts) {
   if (m.hollow) for (const r of m.hollow.relics) if (!S.bAt[tIdx(r.x, r.y)]) addLoot(r.x, r.y, r.goods, true);
   if (!grandCanyon) placePosts(seed);
   if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
+  if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if (opts.setup) opts.setup(S);
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
@@ -4570,6 +4571,7 @@ function newGame(opts) {
   if (S.town) for (let j = S.town.y0; j <= S.town.y1; j++) for (let i = S.town.x0; i <= S.town.x1; i++) if (townIn(i, j)) S.decor[j * S.W + i] = 0; // (nor in Passenger Town's streets)
   if (S.walker) for (let t = 0; t < S.W * S.H; t++) if (walkerYard(t % S.W, (t / S.W) | 0)) S.decor[t] = 0; // (nor on the Walking Factory's yard)
   for (const u of S.uplinks || []) S.decor[tIdx(u.x, u.y)] = 0;
+  if (S.terr) for (const m of S.terr.m) S.decor[tIdx(m.x, m.y)] = 0; // (nor on a territory's relay mast)
   if (S.space) for (const m of S.space.mods) for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) S.decor[tIdx(m.x + di, m.y + dj)] = 0; // (nor on a derelict module)
   scarSetup(); // (War scars: its layers and lists)
   // A word on how this kind of planet plays.
@@ -5742,6 +5744,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   const t = tIdx(i, j);
   if (def.portal) { const why = typeof portalWhy === 'function' ? portalWhy(owner, t) : 'Cannot build that.'; if (why) return { ok: false, reason: why }; } // (only on a sealed end of a tunnel of yours: TUNNEL)
   if (S.bt && tideAt(t)) return { ok: false, reason: 'The Bloom tide has grown over this ground: burn it back with Torches (select them, right-click it) or let a Harvester cut it.' };
+  if (S.terr && ttyClear(i, j)) return { ok: false, reason: 'A relay mast stands here: the ground right round it stays clear.' };
   if (postAt(t)) return { ok: false, reason: 'A neutral Trade Post stands here: dock a Trade Terminal beside it.' };
   if (padAt(i + 0.5, j + 0.5)) return { ok: false, reason: 'The Trade Post\'s pad stays bare: dock a Trade Terminal 2 tiles out from its centre.' };
   if (orbTile(t)) return { ok: false, reason: 'A drawbridge: nothing is built on it.' };
@@ -6480,6 +6483,7 @@ function pipeBlocked(owner, t) {
   if (scorched(t)) return 'The ground there is still scorched.';
   if (S.tidal && S.tidal[t] && !riverOpen(t)) return flatWhy();
   if (postAt(t)) return 'A Trade Post stands here.';
+  if (S.terr && ttyMastAt(t)) return 'A relay mast stands here.';
   if (S.pipe[t] && S.pipe[t] !== owner + 1) return 'Someone else\'s pipe runs here.';
   return '';
 }
@@ -8079,6 +8083,7 @@ function checkSave(o) {
     for (const g in M.dem) if (!ownKey(TRADE_VALUE, g) || !fin(M.dem[g]) || M.dem[g] < 1 || M.dem[g] > TERMINAL.buyMax + 1e-9) bad();
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
+  if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad); } // (Territories: js/territories.js)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();
     for (const q of o.posts) if (!obj(q) || !Number.isInteger(q.x) || !Number.isInteger(q.y) || q.x < 0 || q.y < 0 || q.x >= o.W || q.y >= o.H ||
@@ -8427,6 +8432,7 @@ function checkSave(o) {
         if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
         // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
         const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
+        if (d.goal === 'terr' && !cmdTerrOk(d, o, id)) bad(); // (js/territories.js)
         if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
         if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
         for (const q of d.pk || []) if (!obj(q) || !ids(q.us, AGROUP.maxSize) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, AGROUP.maxSize) || !int(q.d8, 0, 7) ||
@@ -9009,6 +9015,7 @@ function railBlocked(owner, t, resOk, extra) {
   if (scorched(t)) return 'This ground is still scorched.';
   if (runwayAt(t)) return 'That\'s an Airfield\'s runway.';
   if (postAt(t)) return 'A Trade Post stands here.';
+  if (S.terr && ttyMastAt(t)) return 'A relay mast stands here.';
   return '';
 }
 

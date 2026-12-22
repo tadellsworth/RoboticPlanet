@@ -6,8 +6,8 @@ spread across the map. Roads are the heart of the game: Haulers only drive on th
 how goods move.
 
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
-  faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes) or **Uplinks** (hold
-  neutral relay towers for a total of 5 minutes). A rival that's clearly beaten surrenders.
+  faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes), **Uplinks** (hold
+  neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 8 minutes). A rival that's clearly beaten surrenders.
   The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Sovereign** (easiest to hardest; `DIFFICULTY` in
   `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
@@ -152,7 +152,8 @@ how goods move.
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
   **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
-  repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **King of the Hill**, just before **Final Descent**,
+  repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
+  Territories game that teaches the masts, the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
   the race; a rival winning it loses the mission with `M.why = 'uplinks'`). All of them are open
@@ -4448,11 +4449,35 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
   cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
   cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
+- **Territories** (a Victory, Dec 2026; rules, layout, computer play and save check in `js/territories.js`, its look in
+  `js/territories-ui.js`; numbers in `TERR`; state in `S.terr`, which no other game has, so they hash as before).
+  - *Layout* (`ttyPlace`, from `newGame`): 8, 10, 10, 12, 16 or 20 masts by map size, in sets by the map's symmetry
+    (`uplinkOrbit`): a home mast some 8 tiles from each Command Base (its territory held from the start), then each set
+    where land is furthest from a mast. Every tile goes to the mast nearest by `ttySpread`, for which cliffs, water,
+    canyons and rock are far to cross, so borders follow them. On a map meant to be walked all masts are on walked ground;
+    on islands at least 6 in 10 are on home islands. The caves and the space maps have none (`noTerrWhy`: Capture).
+  - *Rules* (`ttyTick`, twice a second; `ttyClock`, once): army robots within `reach` 4 tiles for `take` 60 s; both sides
+    there stop it; nobody there, it runs back. 1 Alloy a territory every 2 minutes. From `online` (10 min) a side
+    with `share` 60% (to the nearest whole one, `ttyNeed`) runs its clock; `hold` 8 minutes wins (`S.endHow` 'territories'); below the share it runs
+    back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
+    else to no one. Nothing is built within a tile of a mast (`ttyClear`).
+  - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s, first to last: break an enemy's clock
+    (everything it can spare in the last 4 minutes of it); help one of its own; take free ones with 2 scouts; take the enemy's
+    cheapest, one strike at a time; small guards at those nearest the enemy. It goes by land, by its bridges and by
+    Ferry (`ttySail`). What it sends comes out of its garrisons; no bonuses.
+  - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
+    Victory even without groups), the mast's panel (`openTerrSheet`), messages with Go, warnings at 4, 2 and 1 minutes and 20 s.
+  - *Measured* (Dec 22 2026, computer against computer, Commander level but for two Colonist games and a
+    Warlord one, 60-minute cap, 15 games): 12 won by Territories, 1 by capture, 2 at the cap. Standard (5) 12 to 21 minutes, Long
+    haul (3) 20 to 29, Islands (2) 24 and 32, free-for-alls of three 25, 29 and the cap, of four 55, 2 vs 2 the cap. A
+    territory was taken from an enemy 2 to 11 times in a two-colony game, up to 27 with more. A colony that never leaves home loses
+    by capture in about 14 to 19 minutes. No step over 99 ms on the biggest Standard and Long haul (22 minutes, Warlord).
+  - Tests: `territories-test.js` (rules, layouts, saves, replay, two devices, the commander's goal), `territories-e2e.js` (in the browser).
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
   group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `line` with 2
-  to 5 points, `harass` with a building of the colony or a spot; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
+  to 5 points, `harass` with a building of the colony or a spot, `terr` with a tile in each territory; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
   `cmdSend` and `cmdIgnore` (a request, by its id), `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
   computer rivals don't use them, and a game without one hashes as before.
   - *Goals* are a table (`CMD_GOALS`): each its points, its check for `cmdSet`, its think and the phases it goes through
@@ -4491,6 +4516,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     not a commander's, paused, attacking, raiding, or near a fight in the last `quiet` s; never a stationed robot. Send
     puts them in the group as reinforcements, which it waits for; Ignore is quiet about that kind of need for `ignore` s (`dull` s when there was nobody to send).
     `cmdAskWords` is the text everywhere (message, card, panel), worked out as it is shown.
+  - **Take and keep territory** (`terr`, in `js/territories.js`: `cmdTerr`, numbers in `TERR_CMD`; only with Victory:
+    Territories): `ord.pts` the masts picked, the one it is on first. It is Push from mast to mast; when the one it is on is
+    ours and quiet it leaves guards there (`ord.gs`, at most 2 a mast, none until more than 4 robots stay together) and
+    goes for the next (`cmdTerrNext`: one of its own under attack first, then the least walk and fight). Waiting a minute
+    for robots before one, it tries another. It walks only (no Ferries).
   - *Shares of new robots* (`cmdTurn` in `agPickFor`): garrisons first; then every commander's share (tens of percent,
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
     commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
@@ -6644,8 +6674,8 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   most land held, from single-player Versus and Colony games (`metaCounts`: no mission, no multiplayer, no autopilot,
   and never Boosts, rival bans or Unlimited resources at any point, `metaAssisted`). The end screen (`#o-meta`) lists
   the records a game beat (one it set where there was none isn't news, except a first win on a map type and level) and
-  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 32, `terrafall.achievements`): victories from the
-  result (a win; on Hard; by Domination; on the Uplinks; a free-for-all; on every map type; each doctrine beaten at
+  the achievements it earned. **Achievements** (`ACHIEVEMENTS`, 34, `terrafall.achievements`): victories from the
+  result (a win; on Hard; by Domination; on the Uplinks; by Territories; a free-for-all; on every map type; each doctrine beaten at
   Medium or harder, and all five; no Pulse Turret site placed, Normal or Hard; **Full escort**, a rival Command Base
   taken with `STORM_MIN` (20) of your armed robots within `STORM_R` of it, counted each second before it fell,
   `metaStormTick`), deeds from any game played without help, multiplayer and missions too (`metaDeeds`: the first
@@ -8218,6 +8248,8 @@ parked read as trucks at work, not as its trains busy; a game saved mid-way play
 with older line records loads.
 
 ```bash
+node tools/territories-test.js
+node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/commander-test.js
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]

@@ -1801,7 +1801,7 @@ features lean that way.
 
 **Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** and **Push**, then
 **Requests** (it asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times raids by
-itself): README "Commanders". Next: **Take and keep territory** with the Territories victory. Kept for later:
+itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Kept for later:
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
@@ -1819,11 +1819,18 @@ Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only 
 of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
 Alloy), only by what a building is worth; should the rivals use them (they have generals of their own, so not now).
 
-**Global war**, for Custom games (Contingency stays as it is). Order: **Territories** as a Victory choice on the maps
-there are; **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
+**Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
+are: built Dec 22 2026 (README "Territories"). For the owner to say after playing it: are **60% of the territories for 8
+minutes** right, and the clock running back a quarter as fast (not starting over) below it? Also open: a relay mast of its
+own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
+all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games: 2 vs 2 and an even
+free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
+that has 6 of 10 at minute 10 often keeps them and wins at 18.
+
+Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets, the winning share and hold time (suggested 60% for 8 minutes), how harsh
+edge. Not decided: Ithaca I or random planets, how harsh
 being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
 
 ## Suggestions from the November review (not decided)

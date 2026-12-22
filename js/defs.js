@@ -1795,6 +1795,7 @@ const MISSILE_FLOOR = 0.35;
  *   capture     take every rival's Command Base: the last colony standing wins
  *   domination  hold most of the land for a while (see DOM)
  *   uplinks     hold most of the neutral Uplink towers for a while (see UPLINK)
+ *   territories hold most of the planet's named territories for a while (see TERR, js/territories.js); in Teams too
  */
 // `note`: the one line under the Victory buttons of the new-game menu that says what the chosen one means.
 const VICTORY = {
@@ -1804,8 +1805,10 @@ const VICTORY = {
     note: 'Win by holding most of the land for 3 minutes straight. Outposts and Keeps claim the most; you can win without taking a base.' },
   uplinks: { name: 'Uplinks', info: 'Uplinks: neutral relay towers stand across the planet (3 to 6, by the map). One is yours while it stands in your land. Once they come online, 8 minutes in, hold at least half of them (and more than anyone else) for a total of 5 minutes to win. On High Relay there is one, on the peak: hold it 8 minutes in all.',
     note: 'Win by holding most of the neutral Uplink towers (one is yours while it stands in your land) for 5 minutes in all, once they come online 8 minutes in.' },
+  territories: { name: 'Territories', info: 'Territories: the planet is split into 8 to 20 named territories, each with a relay mast. Army robots beside a mast for 60 seconds, with no enemy there, take it. From 10 minutes in, hold 60% of them for 8 minutes to win. Taking the Command Bases still wins too, and in Teams your side counts together.',
+    note: 'Win by holding 60% of the territories for 8 minutes, from 10 minutes in. Stand warbots beside a relay mast for 60 seconds to take its territory; each one held sends you a little Alloy.' },
 };
-const VICTORY_ORDER = ['capture', 'domination', 'uplinks'];
+const VICTORY_ORDER = ['capture', 'domination', 'uplinks', 'territories'];
 /** On The Graveyard the Uplinks choice is Hold the Arbiter: the Arbiter is the one Uplink (placeUplinks; the same clock). */
 const GRAVE_VICTORY = { name: 'The Arbiter', info: 'The Arbiter: the old relay ship in the middle of the Graveyard is the one Uplink. It is yours while your land covers its relay. Once it comes online, 8 minutes in, hold it for a total of 5 minutes to win.',
   note: 'Win by holding the Arbiter, the relay ship in the middle (yours while your land covers its relay), for 5 minutes in all, once it comes online 8 minutes in.' };
@@ -3751,6 +3754,9 @@ const NARRATOR = {
   victory: 'Region secured for the Sponsor. Report sent. No reply. Continuing current directive.',
   domination: 'Prepared land: majority held. Settlement priority confirmed under the Accord. Continuing current directive.',
   uplinks: 'Uplinks held. Ithaca I speaks with one voice. No reply. Continuing current directive.',
+  // (Territories, js/territories.js: the survey plan's tracts, held or lost)
+  territories: 'Survey tracts held. Prepared land recorded in our name under the Accord. No reply. Continuing current directive.',
+  territoriesLost: 'Survey tracts recorded in another colony\'s name. Hold position. Further instructions to follow.',
   // (Colony's Made ready goal, GREEN.goal: the land made green. Nothing says who it is ready for.)
   madeReady: 'Region prepared to Accord standard. Settlement priority: ours. Arrival clock: T+31 years. Ready.',
   // (the Wren, as it comes into orbit: LORE.md's event line)
@@ -3878,6 +3884,7 @@ const FLAVOR = {
   // Neutral ground (not buildings anyone owns)
   post: 'Accord rates honoured. Ledger open to the holder of record.',
   uplink: 'Transmitting. No response. Transmitting.',
+  terr: 'Set by the Pathfinder survey. It still answers to its tract number.',
   bridge: 'Span lock: obeys whoever holds the box. The station logs no rank.',
 };
 

@@ -167,6 +167,7 @@ body i.g.chip { box-shadow: none; outline: 0; border-radius: 2px; background: va
 .win-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--c); }
 .win-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; opacity: 0.8; border-radius: 1px; }
 .win-note { font-size: 12px; opacity: 0.75; }
+.sheet .terr-row, #sheet .terr-row { margin-top: 10px; gap: 8px; }
 .up-dots { display: flex; gap: 6px; }
 .up-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid rgba(255, 255, 255, 0.85); box-sizing: border-box; }
 .up-dots i.free { background: transparent; border-color: rgba(255, 255, 255, 0.5); }
@@ -2295,7 +2296,7 @@ body.photo #minimap .mm-hide { display: none; }
    the selection go (nobody here plays a colony), and the Scout report card sits under the top bar, clear of the
    minimap. The setup screen (main menu, Watch a game) is a card like Missions'. */
 body.watching #goods, body.watching #pop, body.watching .objrow, body.watching #bottombar, body.watching #selbar, body.watching #groupbar,
-body.watching #nuke-card, body.watching #win-card, body.watching #event-card, body.watching #p-export, body.watching #p-scouts { display: none !important; }
+body.watching #nuke-card, body.watching #win-card:not(.terr), body.watching #event-card, body.watching #p-export, body.watching #p-scouts { display: none !important; }
 body.watching .toprow { justify-content: flex-end; }
 /* Observer mode: a building's or robot's panel is to look at only (watchTap): no buttons, switches or fields in it. */
 body.watching #sheet-body button, body.watching #sheet-body input, body.watching #sheet-body select, body.watching #sheet-body .seg, body.watching #sheet-body .actions { display: none !important; }
