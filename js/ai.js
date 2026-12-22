@@ -2044,8 +2044,8 @@ function aiMurCut(P) {
 }
 
 function aiMurmur(p, lvl, lander, smart) {
-  const P = S.players[p];
-  const night = murmurNight(S.time);
+  const P = S.players[p], now = localT(lander.x, lander.y); // (Moving night: by the hour at its Command Base)
+  const night = murmurNight(now);
   if (smart && night && (P.homeGuard || 0) < 2) P.homeGuard = 2;
   if (S.time < (P.murT || 0)) return;
   P.murT = S.time + AI_MURMUR_EVERY;
@@ -2078,7 +2078,7 @@ function aiMurmur(p, lvl, lander, smart) {
     if (aiMurmurStrike(p, e, need, need + 1, !night && !up)) return;
   }
   // 2) By day, a nest, with the army to spare.
-  if (night || murmurNight(S.time + 100) || P.passive) return;
+  if (night || murmurNight(now + 100) || P.passive) return;
   const army = aiArmyOf(p);
   if (army < lvl.threshold + AI_NEST_SPARE) return;
   // (A nest on what it's running out of first, the one holding most, further off too: see aiNestRiches.)
@@ -4748,8 +4748,8 @@ function aiStormSpot(p, e, want) {
 
 /** Rival p's warbots stand by its Deep Core through a night it has called the Murmur for, and go home at dawn. */
 function aiDeepGuard(p, core) {
-  const P = S.players[p], night = murmurNight(S.time);
-  if (core.dcCall && !night && murmurNights(S.time) + 1 >= (core.dcCallN || 0) && dayClock(S.time) >= NIGHT_FROM - MURMUR.warn - 30) {
+  const P = S.players[p], now = localT(core.x, core.y), night = murmurNight(now);
+  if (core.dcCall && !night && murmurNights(now) + 1 >= (core.dcCallN || 0) && dayClock(now) >= NIGHT_FROM - MURMUR.warn - 30) {
     if (P.deepRally || P.deepGuardN === core.dcCallN) return;
     P.deepGuardN = core.dcCallN;
     const c = bCentre(core), i = Math.floor(c.x), j = Math.floor(c.y) + 3;
@@ -6189,6 +6189,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // (After a think of long searches it sets off at the next: the squad's own ways, paceSquad, are as long again.)
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
+  if (tgt && S.ls && stormHolds(spot.i + 0.5, spot.j + 0.5)) return true; // (a local storm over it, or due: it waits)
   if (tgt) {
     const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
@@ -9040,7 +9041,7 @@ function aiSunder(p, me, lander, canBuild) {
   if (!ray.built) return;
   ray.sUseR = false; // (the Uranium is kept for whatever else wants it)
   // The night after a blow: a guard at the Ray, once a night.
-  const n = murmurNights(S.time), lureNight = ray.sLure && (ray.sLure === n + 1 || (ray.sLure === n && murmurNight(S.time)));
+  const now = localT(ray.x, ray.y), n = murmurNights(now), lureNight = ray.sLure && (ray.sLure === n + 1 || (ray.sLure === n && murmurNight(now)));
   if (lureNight && P.sunderGuard !== ray.sLure && aiArmyNear(p, ray, 6) < AI_SUNDER.guard) {
     const c = bCentre(ray), i = Math.round(c.x), j = Math.round(c.y + 2.5);
     const sp = aiSpare(p, { x: i, y: j }, false);
@@ -9051,7 +9052,7 @@ function aiSunder(p, me, lander, canBuild) {
   if (sunderBlocked(ray)) return;
   // Strike the Deep: by day, over the nest closest to home once the Murmur raided it, or their tunnels come that close,
   // or (keeping it down) every AI_SUNDER.every nights while that nest is within SUNDER.lure tiles of home.
-  if (sunderDeepOn() && !murmurNight(S.time)) {
+  if (sunderDeepOn() && !murmurNight(now)) {
     const raided = P.hitBy && (P.hitBy[wildOwner()] || -999) > S.time - TOD_LEN, near = aiTunnelNear(lander.x + 0.5, lander.y + 0.5, AI_SUNDER.near);
     let nest = near;
     if (!nest) { let bd = Infinity; for (const b of S.buildings) if (!b.dead && isNestB(b)) { const d = dist2(b.x, b.y, lander.x, lander.y); if (d < bd) { bd = d; nest = b; } } }
