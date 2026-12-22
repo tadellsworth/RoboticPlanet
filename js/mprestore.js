@@ -213,6 +213,9 @@ function mprRenderLobby(host, st) {
   if (typeof scenLobbyRow === 'function') scenLobbyRow(false, null);
   mpRoleRow(false);
   $('mp-docnote').hidden = true;
+  $('mp-players').classList.remove('teams');
+  $('mp-count').textContent = '';
+  mpPlanet(null, []);
   let html = '';
   if (rec) {
     const { at, extra } = mprSeating(rec);

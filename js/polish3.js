@@ -162,20 +162,6 @@ function mpLook(slots, cols) {
 }
 /** The colours seats have picked (seat → colour), and who has each. */
 function mpPicks() { const m = new Map(); for (const s of NET.seats) if (Number.isInteger(s.color) && s.color >= 0 && s.color < 4) m.set(s.seat, s.color); return m; }
-/** The colour a person's row shows in the lobby: their pick, else the colour of the place they'd have. */
-function mpSeatColor(s, fallback) { const c = mpPicks().get(s.seat); return c !== undefined ? LOOK_BASE.colors[c] : fallback; }
-/**
- * The colour a computer's place shows: its usual one, or the first nobody picked and no earlier computer place took
- * (P3.cpuUsed, emptied as the lobby list is drawn), as mpLook will hand them out.
- */
-function mpCpuColor(slot) {
-  const taken = new Set(mpPicks().values()), used = P3.cpuUsed || (P3.cpuUsed = new Set());
-  let c = !taken.has(slot) && !used.has(slot) ? slot : [0, 1, 2, 3].find((x) => !taken.has(x) && !used.has(x));
-  if (c === undefined) c = slot;
-  used.add(c);
-  return LOOK_BASE.colors[c];
-}
-
 /* ------------------------------------------------------------------ the lobby: Ready and colours */
 
 function mpMe() { return NET.seats.find((s) => s.seat === NET.seat) || null; }
@@ -187,7 +173,7 @@ function renderPrefs() {
   const row = $('mp-prefs');
   if (!row) return;
   row.hidden = !netCan('prefs') || NET.state !== 'lobby';
-  if (row.hidden) return;
+  if (row.hidden) { $('mp-ready').hidden = true; return; } // (Ready is in the bottom bar, apart from the colours)
   const me = mpMe(), mine = me && Number.isInteger(me.color) ? me.color : -1, picks = mpPicks();
   const coop = (NET.settings && NET.settings.coop) || [];
   const sw = $('mp-colors');

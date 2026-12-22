@@ -228,6 +228,7 @@ function netIn(text) {
   }
   // (a restore point's question, votes and rollback: the relay says whose seat sent it, so nobody speaks for another)
   if ((m.t === 'rq' || m.t === 'rv' || m.t === 'rx' || m.t === 'roll') && Number.isInteger(m.by) && Array.isArray(NET.players)) m.p = NET.players.indexOf(m.by);
+  if (typeof mpLaunchHold === 'function' && mpLaunchHold(m)) return; // (the start's countdown: held till our game begins)
   if (typeof mpIn === 'function') mpIn(m);
 }
 

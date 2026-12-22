@@ -7615,11 +7615,19 @@ Plain JavaScript, no build step and no dependencies. Balance tweaks mostly live 
 Two to four people play one game, each on their own phone, tablet or computer (any mix), with computer rivals
 in any places left over. Everyone sees the whole map.
 
+**The lobby's screen** (`#screen-mp`, the last block of `style.css`) fills the window over a blurred view of the chosen
+region (`mpBackdrop`): the commanders' cards (`renderLobby`: each colony's colour as the game will deal it, `mpLook`, and
+its Command Base, `mpBases`), the co-op scenarios and the chat, the planet with its map and rules (`mpPlanet`), and Leave,
+Ready and Start along the bottom; one column under 900 px. **The countdown** (`mpLaunch`): each device shows the same 3-2-1
+when the start arrives, then makes the game (`mpOnStart`). It's outside the simulation: messages that come in meanwhile are
+held (`mpLaunchHold`, asked by `netIn`) and taken in once the game is made. A reloaded page, a reconnect, a game resumed
+from a restore point and a page in the background go straight in.
+
 **Playing.** Main menu → **Multiplayer**. One person types their name and taps **Host a game**: the lobby shows a
 five-character room code, and **Share** sends it (with a link that opens the game straight to it). The others type
 their name and the code and tap **Join**. The host can **Change settings** (the usual new-game screen: map type,
 biome, size, rules, how many colonies in all and how hard the computer rivals are), picks each computer place's
-**doctrine** from its row in the lobby (pointing at a row, or tapping it, says in a line how that doctrine plays, and
+**doctrine** from its card in the lobby (pointing at a card, or tapping it, says in a line how that doctrine plays, and
 How it plays opens the whole of it) and taps
 **Start game**. In the game:
 

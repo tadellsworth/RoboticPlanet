@@ -12,6 +12,9 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
+**Menus**
+- Go through every menu, screen and panel and lift the plain ones to the look of the multiplayer lobby (the owner, Dec 22 2026).
+
 **The Mandate Array**
 - Its rival use for Sovereign alone (the owner's ask): written and benched Dec 18 2026, left off: on his saves it cost Sovereign's armies more than it won; a cheaper rival-side Array or a lock with no Foundry rest next (*The Mandate Array*).
 
