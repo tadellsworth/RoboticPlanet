@@ -23,9 +23,36 @@ callsign has. Each of the other three callsigns gets a random rival doctrine, sh
 in Advanced. Doctrine also decides how each rival plays the globe (see Rival AI). The two ideas in IDEAS combine
 cleanly this way: a callsign says who sent you, and a doctrine says how a rival thinks.
 
+**Deeper factions (built Dec 22 2026; the owner approved the list and the panel's design).** Each callsign has a founding
+strength in every battle and one on the globe, a weakness, a card of its own, a milestone and three **sealed orders**.
+The first table is what it starts with, the second what it opens.
+
+| Callsign | On the globe | Weakness | Milestone (opens the next order at once, once a campaign) |
+| --- | --- | --- | --- |
+| COBALT: roads, movement, supply | **Through Road:** a Command Group can redeploy two borders through land it holds; attacks cross one | A fortification level costs 7 Reserve, not 5 | 6 territories linked to home, by land or sea |
+| VERMILION: industry, heavy armies | **Iron Ranks:** a beaten Command Group keeps its stars (one at 1 star is still lost) | Bio Farms 20% slower; the Murmur spreads into its land ×1.5 as often | 4 battles won |
+| VIRIDIAN: growth, holding, clearing | **Old Growth:** territories held 5 years pay +1, up to +4 | Bot Foundries 25% slower for a battle's first 5 minutes | The Murmur cleared from 2 territories |
+| TYRIAN: money, orbit, deals | **The Ledger:** the first card each year costs 2 less; a Trade Post pays +1 | Each Command Group lands 1 warbot fewer | Both Trade Posts held, or 40 Reserve banked |
+
+Orders open at **T+6, T+12 and T+18** (November's T+6, T+14, T+22 left the last one barely used: half of all campaigns end
+by T+23). Each is one of two, kept for the campaign.
+
+| | I (T+6) | II (T+12) | III (T+18) |
+| --- | --- | --- | --- |
+| COBALT | Seawall Standard, or Interstate | Supply Lines, or Relay Convoys | The Grand Trunk, or Accord Engineers |
+| VERMILION | War Foundries, or Deep Shafts | Heavy Patterns, or Salvage Rights | Mountain Works, or Siege Doctrine |
+| VIRIDIAN | Firebreak, or Green Belt | Regrowth, or Biofuel | The Garden Holds, or Last Harvest |
+| TYRIAN | Station Keepers, or Ledger Keepers | Pathfinder Codes, or Contract Crews | Truce Broker, or Orbital Strike |
+
+What each does is written once, in `CONT_ORDERS` (js/contingency-orders.js), which the panel shows; every number is in
+`CONT_FX`. Rivals open and use theirs too, and the year report names them. A campaign from before the factions carries on:
+the orders whose year has passed are open to pick. **Balance:** with the computer on every side and picks at random each
+callsign wins 24 to 27% of campaigns, and the two orders of a pair are within about 5 points (`CONT_ODDS`;
+`node tools/contingency-factions-test.js balance`).
+
 | Callsign | Perk (every battle) | Its own card |
 | --- | --- | --- |
-| COBALT | Roads cost 25% less and are built 25% faster | **Road Standard:** the battle starts with your base already linked to its nearest Stone and Ore by road |
+| COBALT | Roads, bridges and tunnels cost 25% less and go down 25% faster | **Road Standard:** the battle starts with your base already linked to its nearest Stone and Ore by road |
 | VERMILION | Ore Mines and Smelters work 15% faster | **Foundry Surge:** for the first 5 minutes the Bot Foundry builds at double speed |
 | VIRIDIAN | Bio Farms and Agribots work 20% faster | **Reseed:** a territory loses all its Murmur and grows +1 income for 3 turns |
 | TYRIAN | Trade Posts give 20% better rates | **Ledger Credit:** buy any card at half price this turn |
@@ -273,8 +300,19 @@ battle.
 ## Screens
 
 - **Main menu:** a Contingency button that opens the Campaigns screen (up to 5 saved campaigns: Continue, Delete,
-  Save to file; New campaign, Load from file), and from it the new-run sheet (callsign, difficulty, Advanced). The
+  Save to file; New campaign, Load from file), and from it the new-run screen (callsign, difficulty, Advanced). The
   globe's top bar has Campaigns to switch at any time.
+- **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
+  undimmed on the right and the controls on the left, all in the picked callsign's colour.
+  - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
+    its perk and its own card), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
+    mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
+    where you start: homes are dealt at random with the run. The banner is filled from data, so each callsign's
+    weakness and sealed orders (IDEAS.md, *Contingency: deeper factions*) can join it.
+  - The difficulty is five steps that rise; Advanced is a drawer over them.
+  - Start breaks the seal on the orders: about two seconds of show over a run already made and saved (any key or press
+    skips it; none with motion kept down).
+  - Campaigns: a card each, with its year and territories as gauges; the globe shows the war of the one pointed at.
 - **The globe:**
   - spin it by drag, swipe or arrow keys;
   - tap a territory to open its card: owner, income, specials, fortification, Murmur level, megastructure,
@@ -283,6 +321,7 @@ battle.
   - the top bar shows the Arrival clock, Reserve, the Uplink count and countdown, and the Murmur meter;
   - an End turn button.
 - **Spend panel:** groups, fortify, refits and cards.
+- **Sealed orders panel:** the three orders in turn (opened, open now, sealed), the milestone, what the rivals opened.
 - **Battle card** (before each battle): the map preview, who's in it, the kit, the odds, and Play or Auto-resolve.
 - **Year report:** results in the log voice, the rivals' lines, events and the Murmur's spread.
 - **In a battle:** a small card bar, plus the Contingency's battle timer in the corner.
