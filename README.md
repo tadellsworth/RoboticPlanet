@@ -7249,7 +7249,10 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   question to ask from outside ('dust', 'blizzard', 'sea' or ''): a blockade, say, holds unless it says 'sea'.
 - **Looks.** One view can hold every hour. Each building, robot and lamp is drawn in the art set of the light where it
   stands (`skyAt`, `skyBack`), so it is still drawn once; the ground is graded by three small pictures of the light laid
-  over the view (`skyGround`); lights drawn for the whole view go a strip at a time along the line (`skyEach`). A view
+  over the view (`skyGround`). What glows on the ground at night (roads, street lamps, borders, tunnels, water, the glow map) is
+  drawn once, as at full night, on one layer of half the size and dimmed by a picture of the night (`skyGlow`); what must stay
+  sharp (`drawResGlow`, `drawPlantGlow`, the Stalks' rings) is drawn one by one, as bright as the night is there (`skyWake`:
+  use it for any new glow); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
 - Tests: `node tools/moving-night-test.js` (rules, places, edges, saves, two devices), `tools/moving-night-e2e.js` (in the browser).
