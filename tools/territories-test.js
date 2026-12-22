@@ -115,14 +115,27 @@ function help() {
 
 { // 6. Computer colonies.
   const r = run(mk(), `const o = {}; newGame({ shape: 0, seed: 8, size: 1, players: 2, humans: [0], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); const held = () => S.terr.m.filter((m) => m.o === 1).length;
-    o.n = S.terr.m.length; o.need = ttyNeed(); sec(60 * 9); o.at9 = held(); const l = S.terr.m.find((m) => m.o === 1 && m.h < 0); if (l) l.o = 0; o.re = !l || sec(420, () => l.o === 1 || S.winner >= 0) && l.o === 1;
+    o.n = S.terr.m.length; o.need = ttyNeed(); sec(60 * 9); o.at9 = held();
     sec(60 * 40, () => S.winner >= 0); o.end = [S.winner, S.endHow || 'capture', Math.round(S.time / 60)]; return o;`);
   check(`a computer colony takes the free ones by nine minutes in (${r.at9} of ${r.n})`, r.at9 >= 4, r);
-  check('...and takes one back', r.re, r);
   check(`a colony that never leaves home loses (${r.end.join(', ')} min)`, r.end[0] === 1, r.end);
   const q = run(mk(), `const o = {}; newGame({ shape: 0, seed: 11, size: 1, players: 2, humans: [0], mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' }); sec(60 * 11);
     for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = 60; sec(2); o.lead = S.terr.lead; o.broke = sec(400, () => S.terr.lead !== 0 || S.winner >= 0); o.win = S.winner; o.left = TERR.hold - S.terr.clk[0]; return o;`);
   check(`it breaks an enemy's winning clock (${q.left} s before the end)`, q.lead === 0 && q.broke && q.win !== 0, q);
+}
+
+{ // 6b. Its reach: built-up ground and one territory further, no runners across the map, no swapping.
+  const r = run(mk(), `const o = { far: [], n: 0 }; newGame({ shape: 0, seed: 3, size: 2, players: 2, humans: [], mode: 'versus', difficulty: 'hard', murmur: 'off', victory: 'territories' });
+    const built = (p) => ttyZones(p, supLand()).b.reduce((a, v) => a + v, 0), _t = ttyAi, _s = sendToRally; let on = 0; o.b0 = [built(0), built(1)];
+    ttyAi = function (p, l) { on = 1; try { _t(p, l); } finally { on = 0; } };
+    sendToRally = function (p, i, j, ...a) { const q = _s(p, i, j, ...a); if (on && q.sent) { o.n++; const m = S.terr.m.reduce((b, c) => (dist2(c.x, c.y, i, j) < dist2(b.x, b.y, i, j) ? c : b)); if (!ttyZones(p, supLand()).r[m.id - 1] && !(S.terr.lead >= 0 && S.terr.lead !== teamOf(p))) o.far.push([p, m.id, q.sent, Math.round(S.time)]); } return q; };
+    sec(720, () => S.winner >= 0); ttyAi = _t; sendToRally = _s; o.b1 = [built(0), built(1)]; o.held = ttyHeld(); return o;`);
+  check(`colonies grow outward: built up ${r.b0} territories, then ${r.b1} by twelve minutes, ${r.n} bands sent and none past the next one`, r.n > 3 && !r.far.length && r.b0.every((v) => v === 1) && r.b1.every((v) => v >= 3), r);
+  // (A territory next to its home, taken from it a moment ago. Seven robots free: left alone for now; four minutes on, with more, answered by a force.)
+  const q = run(mk(), `const o = {}; field({ humans: [0], difficulty: 'hard' }); S.time = 900; S.tick = 27000; const L = getE(S.players[1].lander), Z = ttyZones(1, supLand()), M = S.terr.m; for (const m of M) if (m.o < 0) m.o = 1;
+    const l = M.find((m) => m.h < 0 && Z.r[m.id - 1] && S.zone[tIdx(m.x, m.y)] === S.zone[tIdx(L.x, L.y)]), h = M.find((m) => m.h === 1); for (const m of M) if (m !== l && m.o === 1 && m.h < 0 && m.id % 2) m.o = 0; ttyTaken(l, 0); L.stock.ammo = 400; for (const u of put(1, 7, h)) u.task = null; put(0, 1, l); put(0, 12, M.find((m) => m.h === 0));
+    const go = () => (S.players[1].tty ? S.players[1].tty.b : []).some((b) => b.m === l.id); o.early = sec(200, go); for (const u of put(1, 8, h)) u.task = null; o.late = sec(300, go); const b = S.players[1].tty.b.find((x) => x.m === l.id); o.sent = b && rallyById(b.rid) ? rallyMembers(b.rid).length : 0; o.id = l.id; return o;`);
+  check('one just taken from it: no few robots straight back; later, a force that can hold it', q && !q.early && q.late && q.sent >= 5, q);
 }
 
 { // 7. Saves.
@@ -226,7 +239,9 @@ const LINE = `globalThis.line = (p = 0) => { const M = S.terr.m, L = supLand(), 
   const { fine, ...broken } = v.bad;
   check(`saved in the middle of a warning, it goes on the same; ${Object.keys(broken).length} broken saves are refused; one from before it plays as switched off`, v.mid[0] > 8 && v.mid[1] === 1 && v.h && v.same && fine && Object.values(broken).every((x) => !x) && v.old, v);
 
-  const q = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0], difficulty: 'hard' }); const c = line(); if (!c) return null; const M = S.terr.m; c[4].o = 0; for (const m of M) if (m.o < 0) m.o = 1; S.time = 900; S.tick = 27000; for (const m of c) put(0, m.h < 0 ? 1 : 8, m); for (const u of put(1, 14, M.find((m) => m.h === 1))) u.task = null;
+  const q = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0], difficulty: 'hard' }); const c = line(); if (!c) return null; const M = S.terr.m; c[4].o = 0; for (const m of M) if (m.o < 0) m.o = 1; S.time = 900; S.tick = 27000; for (const m of c) put(0, m.h < 0 ? 1 : 8, m); for (const u of put(1, 18, M.find((m) => m.h === 1))) u.task = null;
+    // (It has built next to one of them that others hang on: an Outpost of its own in the territory beside it.)
+    const L0 = supLand(), n = M.length, G = supGraph(0), hz = S.zone[tIdx(M.find((m) => m.h === 1).x, M.find((m) => m.h === 1).y)], by = M.find((m) => m.o === 1 && S.zone[tIdx(m.x, m.y)] === hz && c.some((k) => L0[(k.id - 1) * n + m.id - 1] && supLoss(G, k.id - 1).length)); o.by = by && by.id; if (by) { let at = null; for (let r = 2; r < 8 && !at; r++) for (let dj = -r; dj <= r && !at; dj++) for (let di = -r; di <= r && !at; di++) { const x = by.x + di, y = by.y + dj; if (inMap(x, y) && ttyMap()[tIdx(x, y)] === by.id - 1 && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && !S.res[tIdx(x, y)]) at = [x, y]; } addBuilding(1, 'outpost', at[0], at[1], true); }
     const L = getE(S.players[1].lander); L.stock.ammo = 300; const first = sec(420, () => (S.players[1].tty && S.players[1].tty.b.some((b) => b.k === 'hit'))); const b = first && S.players[1].tty.b.find((x) => x.k === 'hit'); o.hit = b && b.m; o.loss = b ? supLoss(supGraph(0), b.m - 1).length : -1; o.lk = S.players[1].tty.lk; o.chain = c.map((m) => m.id); return o;`);
   check('a computer colony strikes a territory that others hang on', q && q.loss >= 1, q);
 }

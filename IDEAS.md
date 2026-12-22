@@ -1831,6 +1831,8 @@ that has 6 of 10 at minute 10 often keeps them and wins at 18.
 - **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
   an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
 - Is mild right (no pay, half-speed reload, then not counting), and 30 s and 2 minutes? No robot loses health for it.
+- **Rivals growing outward** (the owner, Dec 22 2026: no "rat race" of a few robots trading far territories): built the same day, README
+  "Territories" (`ttyZones`, `ttySettle`). Open: whether one territory past their built-up ground is the right reach on the biggest maps.
 - **A relay mast at home:** an enemy on it takes that territory, but the Command Base goes on supplying its neighbours. Fair, or too kind?
 - On a few maps the 60% can't be had without an enemy's home territory: Three Mesas with three players, The Hard Crossing, High Relay
   and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.

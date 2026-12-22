@@ -4461,10 +4461,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
-  - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s, first to last: break an enemy's clock
-    (everything it can spare in the last 4 minutes of it); help one of its own; take free ones with 2 scouts; take the enemy's
-    cheapest, one strike at a time; small guards at those nearest the enemy. It goes by land, by its bridges and by
-    Ferry (`ttySail`). What it sends comes out of its garrisons; no bonuses.
+  - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s. They grow outward (the owner, Dec 22
+    2026: "build and capture the zones naturally as they expand, maybe 1 zone past their built-up regions", not a rat race of
+    small squads trading far masts). **Reach** (`ttyZones`): a territory is built up with a finished Outpost, Keep, Port or Command
+    Base of its own in it, or two other buildings; in reach are those and the ones they share a border with that robots can cross.
+    Holding a mast alone doesn't stretch it. First to last: break an enemy's clock (an assault on the territory of its nearest
+    its own front, massing for one if it must, everything it can spare in the last 4 minutes); help one of its own with
+    enough to hold it, or leave it; take the free ones in reach with 2 scouts, who stand there while `ttySettle` puts up an
+    Outpost by the mast (what it builds after that follows on that land); with nothing free left, take a neighbour's, one
+    strike at a time with at least `force` 5 and half as many again as what stands and shoots there and 2 more, gathering first (`gather` 90 s:
+    quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
+    hands under `swap` 4 minutes ago it leaves, but for a force twice that. Ordinary marches take a mast they stand by, as
+    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last. What it
+    sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
     Victory even without groups), the mast's panel (`openTerrSheet`), messages with Go, warnings at 4, 2 and 1 minutes and 20 s.
   - *Measured* (Dec 22 2026, computer against computer, Commander level but for two Colonist games and a
@@ -4491,9 +4500,9 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     side's within `guard` 4 tiles of it. It ends as soon as the ship is met, sunk or gone.
   - *Messages*, one a change however many territories: the warning (in the message of the loss itself, when a loss did it), out of
     supply with why (`supWhy`, `supBecause`), stops counting, back; whoever cut it hears of it too.
-  - *Computer colonies*: a strike is worth more for each territory it puts out of supply (`TTY_AI.link` tiles each), and guards
+  - *Computer colonies*: within their reach (see Territories), a strike is worth more for each territory it puts out of supply (`TTY_AI.link` tiles each), and guards
     go to their links first; free ground that no line reaches is left alone unless it links others or breaks a clock; one held across
-    the water gets a Port (`ttyPort`: its Ferry founds it, the kit first, as in Long Haul: Seas); `supNavy` sends a Destroyer into the
+    the water gets a Port (`ttyPort`: its Ferry founds it, the kit first, as in Long Haul: Seas), Supply lines on or off; `supNavy` sends a Destroyer into the
     lane that most hangs on, and meets one in its own. `cmdTerrLink` gives the commander's goal the same sense.
   - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar, in the command view and on the
     minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
@@ -4502,7 +4511,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     territories, 2 by capture, none at the cap (before: 8, 2 and 2). 33 minutes on average (32, a drawn hour counted as 60), 17 to
     57. Territories changed hands from an enemy 107 times (133). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
     one Islands game, where Destroyers sank the leader's Ports and its islands stopped counting; 19 of 206 strikes went for a link.
-  - A Port where a Ferry loads the kit to found another holds on to that kit (`yardHeld`), only with Supply lines on: before, it
+  - A Port where a Ferry loads the kit to found another holds on to that kit (`yardHeld`, Territories only): before, it
     was carried off again as it came, and a rival's Ferry on Islands waited ten minutes and more.
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
@@ -4550,7 +4559,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Take and keep territory** (`terr`, in `js/territories.js`: `cmdTerr`, numbers in `TERR_CMD`; only with Victory:
     Territories): `ord.pts` the masts picked, the one it is on first. It is Push from mast to mast; when the one it is on is
     ours and quiet it leaves guards there (`ord.gs`, at most 2 a mast, none until more than 4 robots stay together) and
-    goes for the next (`cmdTerrNext`: one of its own under attack first, then the least walk and fight). Waiting a minute
+    goes for the next (`cmdTerrNext`: one of its own under attack first, then those next to
+    a territory of our side, by the least walk and fight; `TERR_CMD.beyond` tiles more for one past them). Waiting a minute
     for robots before one, it tries another. It walks only (no Ferries).
   - *Shares of new robots* (`cmdTurn` in `agPickFor`): garrisons first; then every commander's share (tens of percent,
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without

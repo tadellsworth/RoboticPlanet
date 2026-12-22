@@ -629,19 +629,73 @@ function ttyRival(p) {
 /*
  * A computer colony's bands (P.tty = { b: [{ m (the mast's id), rid (its rally flag), t (sent), q (quiet since), k ('take',
  * 'hit', 'guard' or 'sea') }], at (next look), no: { mast id: not again before }, hit (its last strike), sea (its last
- * landing), sail: { m, t } }). They fight as any flag's warbots do, and it plays fair: what it sends comes out of its
+ * landing), sail: { m, t }, st (its last Outpost for a territory), sk: { mast id: no Outpost before }, g (gathering until) }). They fight as any flag's warbots do, and it plays fair: what it sends comes out of its
  * garrisons, and it goes by what stands round a mast now. Every TTY_AI.every s, most pressing first:
- *   1. an enemy side's winning clock runs: a band big enough for the weakest of its territories in reach, everything it can
- *      spare once under `rush` s are left, and it masses for one it hasn't the army for;
- *   2. one of its own is being taken, or an enemy stands by it: enough to drive them off;
- *   3. free ones (no one's), nearest first: `scouts` warbots, that go on to the next free one near by when it is theirs;
- *   4. the enemy's, the cheapest first (how far, what stands there), one strike at a time: any it can beat while short of
- *      the share that wins, and those nobody guards once it has it;
+ * All of it within its reach (ttyZones): the ground it has built up and one territory past it. Most pressing first:
+ *   1. an enemy side's winning clock runs: a real assault on the territory of its nearest our own front, everything it can spare
+ *      once under `rush` s are left; without the army it masses one;
+ *   2. one of its own is being taken, or an enemy stands by it: enough to drive them off, or nobody;
+ *   3. free ones (no one's), nearest first: `scouts` warbots, that stand there while its Outpost goes up (ttySettle), then on to the next;
+ *   4. the enemy's next door, with nothing free left: one strike at a time by a force that can keep it (`force` at least), gathered first
+ *      (`gather` s: g) if it's spread out; one that changed hands under `swap` s ago only with `sure` times that;
  *   5. its own nearest the enemy: a small guard each, no more than `guard` of its army in all.
  * Across water: a landing on a mast's shore once it has a Ferry (ttySail), and its bridges head for one (aiCrossTarget).
  */
 const TTY_AI = { every: 4, from: { easy: 210, medium: 150, normal: 110, hard: 80, warlord: 60, sovereign: 60 }, bands: { easy: 1, medium: 2, normal: 2, hard: 3, warlord: 3, sovereign: 4 }, scouts: 2, near: 7,
-  rush: 240, guard: 0.3, strike: 50, give: 240, rest: 150, sea: 90, quiet: 5, link: 10, port: 90 };
+  rush: 240, guard: 0.3, strike: 80, give: 240, rest: 150, sea: 90, quiet: 5, link: 10, port: 90,
+  force: 5, swap: 240, soon: 90, sure: 2, gather: 90, settle: 40, from2: 150, stay: 150, skip: 180 };
+
+/**
+ * A computer colony grows outward (the owner, Dec 22 2026: "build and capture the zones naturally as they expand, maybe 1 zone past
+ * their built-up regions", no runners across the map to grab one and grab it back). Built up: a territory with a finished
+ * Outpost, Keep, Port or Command Base of its own in it, or two other buildings (not walls, bridges or bunkers). Its reach: those, and the ones
+ * they share a border with that robots can cross. Holding a mast alone doesn't stretch it; building there does (ttySettle).
+ * { b (built up), r (within reach), h (how many borders from its built-up ground, 99 none by land) }, by mast index.
+ */
+function ttyZones(p, L) {
+  const M = S.terr.m, n = M.length, map = ttyMap(), c = new Uint16Array(n), h = new Uint8Array(n).fill(99), q = [];
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== p) continue;
+    const d = BDEFS[b.type];
+    if (d.ramp || d.earthwork || b.link || b.type === 'wall' || b.type === 'gate' || b.type === 'magpylon' || b.type === 'bunker') continue;
+    c[map[tIdx(b.x, b.y)]] += b.type === 'lander' || b.type === 'outpost' || b.type === 'keep' || d.port ? 2 : 1;
+  }
+  for (let i = 0; i < n; i++) if (c[i] >= 2) { h[i] = 0; q.push(i); }
+  for (let k = 0; k < q.length; k++) for (let j = 0; j < n; j++) if (L[q[k] * n + j] && h[j] === 99) { h[j] = h[q[k]] + 1; q.push(j); }
+  return { b: h.map((v) => (v === 0 ? 1 : 0)), r: h.map((v) => (v <= 1 ? 1 : 0)), h };
+}
+/**
+ * The next territory built up: one it holds without a building there first, else the nearest free one in reach. An Outpost by
+ * its mast, on the side toward home, where its Workers can walk and no enemy gun reaches; what it builds next follows on that
+ * land. A place where none can go (or whose Outpost keeps falling) is passed over for TTY_AI.skip s.
+ */
+function ttySettle(p, lander, A, Z, foe) {
+  if (S.time < TTY_AI.from2 || S.time - (A.st ?? -999) < TTY_AI.settle) return;
+  if (S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'outpost' && !b.built) || aiSiteCount(p) > (S.players[p].siteCap || aiLevel(p).maxSites) || !aiAffordable(p, 'outpost')) return;
+  const T = S.terr, map = ttyMap(), sk = A.sk || (A.sk = {}), hz = S.zone[tIdx(lander.x, lander.y)];
+  const l = T.m.filter((m) => { const k = m.id - 1; return !Z.b[k] && Z.r[k] && (m.o === p || m.o < 0) && foe[k] < 2 && S.time >= (sk[m.id] || 0); })
+    .sort((a, b) => (a.o === p ? 0 : 1) - (b.o === p ? 0 : 1) || dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y) || a.id - b.id);
+  if (!l.length) return;
+  A.st = S.time;
+  const m = l[0], z = S.zone[tIdx(m.x, m.y)], c = [];
+  sk[m.id] = S.time + TTY_AI.skip;
+  for (let j = Math.max(1, m.y - 14); j <= Math.min(S.H - 2, m.y + 14); j++) for (let i = Math.max(1, m.x - 14); i <= Math.min(S.W - 2, m.x + 14); i++) {
+    const t = tIdx(i, j);
+    if (map[t] !== m.id - 1 || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.fert[t] || (S.owner[t] !== p && !(S.owner[t] < 0 && inReach(p, t)))) continue;
+    const d = dist(i, j, m.x, m.y);
+    if (d >= 2) c.push([Math.abs(d - 3) + dist(i, j, lander.x, lander.y) * 0.15, t]);
+  }
+  c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (let k = 0, asked = 0; k < c.length && asked < 40; k++) {
+    const t = c[k][1], i = t % S.W, j = (t / S.W) | 0;
+    if (gunCovers(p, t) || dangerAt(p, i, j) || rivalLandNear(p, i, j, 3)) continue;
+    asked++;
+    if (!canPlace(p, 'outpost', i, j, true).ok || wouldBlock(t) || (z === hz && diffAtLeast('hard') && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
+    const r = placeSite(p, 'outpost', i, j);
+    if (r.ok) { S.players[p].lastExpand = S.time; if (r.building && m.o === p) r.building.prio = 'high'; }
+    return;
+  }
+}
 
 /** Where a band of p's stands at mast m: open ground within reach of it, out of enemy guns' reach if there is any, the side toward (x, y). -1: none. */
 function ttySpot(p, m, x, y) {
@@ -676,7 +730,7 @@ function ttyAi(p, lander) {
   }
   // Supply lines: what a territory is worth for them, all of it to be seen on the map. cuts: how many of its holder's (its own side's, if ours) go
   // out of supply without it; gain: would it be supplied, and how many of ours it links again.
-  const L = T.sup ? supLand() : null, G = L ? supGraph(side, L) : null, GS = new Map([[side, G]]), CM = new Map(), GM = new Map();
+  const L = supLand(), G = T.sup ? supGraph(side, L) : null, Z = ttyZones(p, L), near = (m) => !!Z.r[m.id - 1], GS = new Map([[side, G]]), CM = new Map(), GM = new Map();
   const cuts = (m) => { if (!G || m.o < 0) return 0; if (!CM.has(m.id)) { const s = teamOf(m.o); if (!GS.has(s)) GS.set(s, supGraph(s, L)); CM.set(m.id, supLoss(GS.get(s), m.id - 1).length); } return CM.get(m.id); };
   const gain = (m) => { if (!G) return { on: true, back: 0 }; if (!GM.has(m.id)) GM.set(m.id, supGain(G, m.id - 1)); return GM.get(m.id); };
   const ours = (m) => m.o >= 0 && !foes(m.o, p), urgent = T.lead >= 0 && T.lead !== side, left = urgent ? TERR.hold - T.clk[T.lead] : 999;
@@ -698,9 +752,13 @@ function ttyAi(p, lander) {
     for (const u of rallyMembers(r.id)) u.march = 0;
     return true;
   };
+  // An enemy's mast is no prize for runners: it takes a real force, and after it changed hands a real wait or a far stronger one, so no two
+  // colonies pass the same one to and fro.
+  const force = (m, sh) => Math.max(TTY_AI.force, Math.ceil((foe[m.id - 1] + guns(m, sh)) * 1.5) + 2), fresh = (m) => S.time - (m.t || -999), settled = (m, n) => fresh(m) >= TTY_AI.swap || (fresh(m) >= TTY_AI.soon && n >= force(m, 0) * TTY_AI.sure);
+  const guns = (m, sh) => (m.o >= 0 && foes(m.o, p) ? Math.ceil(aiFire(aiGuards(m.o, m.x, m.y, 2, null), sh) - 1e-9) : 0);
   // The bands out: on to the next free one, kept as a guard, or home.
-  const exposed = T.m.filter((m) => m.o === p).map((m) => ({ m, d: Math.min(...T.m.filter((q) => q.o >= 0 && !ours(q)).map((q) => dist(q.x, q.y, m.x, m.y)), 99) - Math.min(4, cuts(m)) * TTY_AI.link })).sort((a, b) => a.d - b.d || a.m.id - b.m.id); // (its links before its dead ends)
-  const per = T.lead === side ? 3 : 2, posts = new Set(exposed.slice(0, Math.floor((army * TTY_AI.guard) / per)).map((e) => e.m.id));
+  const exposed = T.m.filter((m) => m.o === p && near(m)).map((m) => ({ m, d: Math.min(...T.m.filter((q) => q.o >= 0 && !ours(q)).map((q) => dist(q.x, q.y, m.x, m.y)), 99) - Math.min(4, cuts(m)) * TTY_AI.link })).sort((a, b) => a.d - b.d || a.m.id - b.m.id); // (its links before its dead ends)
+  const per = T.lead === side ? 3 : 2, posts = new Set(urgent || S.time < (A.g || 0) ? [] : exposed.slice(0, Math.floor((army * TTY_AI.guard) / per)).map((e) => e.m.id));
   for (const b of A.b.slice()) {
     const m = T.m[b.m - 1], r = rallyById(b.rid), us = r ? rallyMembers(r.id) : [], drop = () => { A.b.splice(A.b.indexOf(b), 1); };
     if (!us.length) { if (S.time - b.t > 15) { if (!ours(m)) A.no[m.id] = S.time + (b.k === 'hit' ? TTY_AI.rest / 2 : 40); drop(); } continue; } // (beaten off, or called home)
@@ -714,50 +772,60 @@ function ttyAi(p, lander) {
     if (!b.q) b.q = S.time;
     if (S.time - b.q < TTY_AI.quiet) continue;
     const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
-    const next = T.m.filter((q) => !ours(q) && S.zone[tIdx(q.x, q.y)] === z && !at(q.id) && S.time >= (A.no[q.id] || 0) && (q.o < 0 ? foe[q.id - 1] < us.length : us.length >= 3 && us.length >= foe[q.id - 1] * 1.5 + 2 && held[side] < need) && (gain(q).on || cuts(q)))
+    const next = T.m.filter((q) => !ours(q) && near(q) && S.zone[tIdx(q.x, q.y)] === z && !at(q.id) && S.time >= (A.no[q.id] || 0) && (q.o < 0 ? foe[q.id - 1] < us.length : b.k === 'hit' && us.length >= force(q, 0) && settled(q, us.length) && held[side] < need) && (gain(q).on || cuts(q)))
       .sort((a, c) => (gain(c).back ? 1 : 0) - (gain(a).back ? 1 : 0) || dist2(a.x, a.y, r.x, r.y) - dist2(c.x, c.y, r.x, r.y))[0];
     if (next && move(b, next)) continue;
+    if (b.k !== 'hit' && !Z.b[b.m - 1] && near(m) && S.time - b.q < TTY_AI.stay) continue; // (it stays while its Outpost goes up)
     if (posts.has(m.id) || b.k === 'sea') { b.k = b.k === 'sea' ? 'sea' : 'guard'; us.slice(per + (b.k === 'sea' ? 1 : 0)).forEach(callBack); continue; }
     recallRally(r.id); drop();
   }
-  if (P.starved || P.breakout) return; // (shut in and starved: breaking out comes first)
+  if (S.winner < 0) ttySettle(p, lander, A, Z, foe);
+  if ((P.starved || P.breakout) && !(urgent && P.starved === -2)) return; // (shut in and starved: breaking out comes first)
   const out = (k) => A.b.filter((b) => b.k === k).length, hz = S.zone[tIdx(lander.x, lander.y)];
-  const far = (m) => dist(m.x, m.y, lander.x, lander.y), guns = (m, sh) => (m.o >= 0 && foes(m.o, p) ? Math.ceil(aiFire(aiGuards(m.o, m.x, m.y, 2, null), sh) - 1e-9) : 0);
+  const far = (m) => dist(m.x, m.y, lander.x, lander.y);
   const cost = (m) => far(m) + foe[m.id - 1] * 5 + guns(m, 0) * 6 + (S.zone[tIdx(m.x, m.y)] === hz ? 0 : 60) -
     (G ? Math.min(4, (m.o >= 0 && foes(m.o, p) ? cuts(m) : 0) + gain(m).back * 2) * TTY_AI.link - (gain(m).on || cuts(m) || (urgent && teamOf(m.o) === T.lead) ? 0 : 40) : 0);
-  // 1) An enemy side about to win: break its clock.
+  // 1) An enemy side about to win: a real assault on the territory of its that lies nearest our own front (of those as near, the one that puts the
+  // most out of supply), not runners to a far mast nobody guards.
   if (urgent) {
-    const storm = left < TTY_AI.rush, l = T.m.filter((m) => m.o >= 0 && teamOf(m.o) === T.lead && (storm || S.time >= (A.no[m.id] || 0))).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
+    const storm = left < TTY_AI.rush, T1 = T.m.filter((m) => m.o >= 0 && teamOf(m.o) === T.lead), h = (m) => Z.h[m.id - 1], front = Math.min(...T1.map(h));
+    const l = T1.filter((m) => h(m) <= Math.max(1, front) && (storm || S.time >= (A.no[m.id] || 0))).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
     for (const m of l.slice(0, 3)) {
-      const b = at(m.id), r = b && rallyById(b.rid), on = r ? rallyMembers(r.id).length : 0, sp = spare(m, storm), want = Math.max(4, Math.ceil((foe[m.id - 1] + guns(m, sp.shields)) * 1.3) + 2);
+      const b = at(m.id), r = b && rallyById(b.rid), on = r ? rallyMembers(r.id).length : 0, sp = spare(m, storm), want = Math.max(TTY_AI.force + 1, Math.ceil((foe[m.id - 1] + guns(m, sp.shields)) * 1.3) + 3);
       if (on >= want) return; // (on its way)
-      if (sp.n + on < want && !(storm && sp.n >= 4)) continue;
-      if (send(m, Math.min(sp.n, want - on + 3), 'hit', storm)) { A.hit = S.time; return; }
+      if (sp.n + on < want && !(storm && sp.n + on >= TTY_AI.force)) continue;
+      if (send(m, Math.min(sp.n, want - on + 4), 'hit', storm)) { A.hit = S.time; return; }
     }
-    const m = l[0];
-    if (m) { const want = Math.max(6, Math.ceil((foe[m.id - 1] + guns(m, 0)) * 1.3) + 4); if (!(P.massFor && S.time <= P.massFor.until && P.massFor.need >= want)) P.massFor = { need: want, until: S.time + 60, march: true }; }
+    const m = l[0] || T1[0];
+    if (m) { const want = Math.max(8, Math.ceil((foe[m.id - 1] + guns(m, 0)) * 1.3) + 5); if (!(P.massFor && S.time <= P.massFor.until && P.massFor.need >= want)) P.massFor = { need: want, until: S.time + 60, march: true }; }
   }
   // 2) Its own (or its team's), with an enemy at it.
   for (const m of G ? T.m.slice().sort((a, b) => cuts(b) - cuts(a) || a.id - b.id) : T.m) {
     const k = m.id - 1;
-    if (!ours(m) || !(foe[k] || (m.by >= 0 && foes(m.by, p))) || (m.o !== p && S.players[m.o].ai)) continue;
-    const want = Math.ceil(foe[k] * 1.4) + 1, sp = spare(m);
+    if (!ours(m) || !near(m) || !(foe[k] || (m.by >= 0 && foes(m.by, p))) || (m.o !== p && S.players[m.o].ai)) continue;
+    const want = Math.max(3, Math.ceil(foe[k] * 1.4) + 1), sp = spare(m); // (enough to hold it, or it is left)
     if (own[k] >= want || sp.n + own[k] < Math.min(want, foe[k] + 1) || S.time < (A.no[m.id] || 0)) continue;
     if (send(m, want - own[k], 'guard')) { A.no[m.id] = S.time + 15; return; }
   }
   // 3) The free ones.
   if (out('take') < (TTY_AI.bands[D] || 2)) {
-    const m = T.m.filter((q) => q.o < 0 && !at(q.id) && foe[q.id - 1] < 2 && S.time >= (A.no[q.id] || 0) && S.zone[tIdx(q.x, q.y)] === hz && gain(q).on).sort((a, b) => far(a) - gain(a).back * 20 - far(b) + gain(b).back * 20 || a.id - b.id)[0];
+    const m = T.m.filter((q) => q.o < 0 && near(q) && !at(q.id) && foe[q.id - 1] < 2 && S.time >= (A.no[q.id] || 0) && S.zone[tIdx(q.x, q.y)] === hz && gain(q).on).sort((a, b) => far(a) - gain(a).back * 20 - far(b) + gain(b).back * 20 || a.id - b.id)[0];
     if (m && spare(m).n >= TTY_AI.scouts && send(m, TTY_AI.scouts, 'take')) return;
   }
-  // 4) The enemy's: short of the share that wins, the cheapest; with enough, only one that nobody guards.
+  // 4) The enemy's next door, once nothing free is left in reach: short of the share that wins (or where it has built itself), the cheapest, with a force that can keep it.
   const lvl = aiLevel(p);
-  if (S.time > lvl.grace && S.time - A.hit > TTY_AI.strike && !out('hit')) {
-    const l = T.m.filter((m) => m.o >= 0 && foes(m.o, p) && !at(m.id) && S.time >= (A.no[m.id] || 0) && (held[side] < need || (!foe[m.id - 1] && !guns(m, 0)))).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
-    for (const m of l.slice(0, 2)) {
-      const sp = spare(m), want = Math.max(lvl.threshold > 4 ? 4 : 3, Math.ceil((foe[m.id - 1] + guns(m, sp.shields)) * 1.5) + 2);
-      if (sp.n >= want + 1 && send(m, Math.min(want + 2, sp.n - 1), 'hit')) { A.hit = S.time; return; }
+  if (S.time > lvl.grace && S.time - A.hit > TTY_AI.strike && !out('hit') && !T.m.some((q) => q.o < 0 && near(q) && S.zone[tIdx(q.x, q.y)] === hz && S.time >= (A.no[q.id] || 0))) {
+    const l = T.m.filter((m) => m.o >= 0 && foes(m.o, p) && near(m) && (held[side] < need || Z.b[m.id - 1]) && !at(m.id) && S.time >= (A.no[m.id] || 0)).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
+    const lot = S.time < (A.g || 0) && S.time > A.g - TTY_AI.gather / 2; // (gathered long enough: its forts' last ones too)
+    let ask = Infinity;
+    for (const m of l.slice(0, 5)) {
+      const sp = spare(m, lot), want = force(m, sp.shields) * (fresh(m) < TTY_AI.swap ? TTY_AI.sure : 1);
+      if (sp.n >= want && settled(m, sp.n) && send(m, Math.min(want + 2, sp.n), 'hit', lot)) { A.hit = S.time; A.g = 0; return; }
+      if (fresh(m) >= TTY_AI.swap) ask = Math.min(ask, want + 2);
     }
+    // (The army for the easiest of them, but spread out: it gathers it, the guards at quiet masts home and its forts' keepers with them, then goes with the lot.)
+    if (ask <= army * 0.75 && S.time - (A.g || -999) > TTY_AI.gather * 2) A.g = S.time + TTY_AI.gather;
+    if (ask < Infinity && S.time < (A.g || 0) && !(P.massFor && S.time <= P.massFor.until && P.massFor.need >= ask)) P.massFor = { need: ask, until: S.time + 20, march: true };
   }
   // 5) A guard at its own nearest the enemy.
   for (const e of exposed) {
@@ -766,14 +834,14 @@ function ttyAi(p, lander) {
     A.no[e.m.id] = S.time + 30;
     if (send(e.m, per - own[e.m.id - 1], 'guard')) return;
   }
-  ttySail(p, lander, A, hz, foe, cost);
+  ttySail(p, lander, A, hz, foe, cost, Z);
 }
 
 /** Across water: a Ferry tied up at a Port of p's lands a band by a mast it can't walk to, free or an enemy's, and the band goes on to stand by it. */
-function ttySail(p, lander, A, hz, foe, cost) {
+function ttySail(p, lander, A, hz, foe, cost, Z) {
   if (!navalMap()) return;
   const P = S.players[p], T = S.terr;
-  if (T.sup && ttyPort(p, A, hz, foe)) return;
+  if (ttyPort(p, A, hz, foe, Z)) return;
   // (A band ashore from the last one: it goes to the mast.)
   if (A.sail) {
     const m = T.m[A.sail.m - 1], z = S.zone[tIdx(m.x, m.y)], r = S.rallies.find((q) => q.owner === p && q.landing >= A.sail.t && S.zone[tIdx(Math.floor(q.x), Math.floor(q.y))] === z && !A.b.some((b) => b.rid === q.id));
@@ -790,8 +858,11 @@ function ttySail(p, lander, A, hz, foe, cost) {
   const port = getE(f.inside), avail = rallyAvailable(p, port.x, port.y, true);
   if (avail < 3) return;
   A.sea = S.time;
-  const urgent = T.lead >= 0 && T.lead !== teamOf(p);
-  const l = T.m.filter((m) => S.zone[tIdx(m.x, m.y)] !== hz && (m.o < 0 || (foes(m.o, p) && (urgent || ttyCounts()[teamOf(p)] < ttyNeed()))) && !A.b.some((b) => b.m === m.id) && S.time >= (A.no[m.id] || 0) && foe[m.id - 1] + 2 <= Math.min(avail, FERRY_SEATS))
+  const urgent = T.lead >= 0 && T.lead !== teamOf(p), over = (m) => S.zone[tIdx(m.x, m.y)] !== hz;
+  // (One shore at a time: not while one it holds over there has no Port or building yet; and the nearest first, or one next to what it has built up there.)
+  if (!urgent && T.m.some((m) => m.o === p && over(m) && !Z.b[m.id - 1])) return;
+  const D = (m) => dist(m.x, m.y, port.x, port.y), first = Math.min(...T.m.filter((m) => over(m) && !(m.o >= 0 && !foes(m.o, p))).map(D), 1e9);
+  const l = T.m.filter((m) => over(m) && (Z.r[m.id - 1] || D(m) <= first + 6) && (m.o < 0 || S.time - (m.t || -999) >= TTY_AI.swap) && (m.o < 0 || (foes(m.o, p) && (urgent || ttyCounts()[teamOf(p)] < ttyNeed()))) && !A.b.some((b) => b.m === m.id) && S.time >= (A.no[m.id] || 0) && foe[m.id - 1] + 2 <= Math.min(avail, FERRY_SEATS))
     .sort((a, b) => (a.o >= 0 ? 25 : 0) + cost(a) - (b.o >= 0 ? 25 : 0) - cost(b) || a.id - b.id);
   for (const m of l.slice(0, 2)) {
     const z = S.zone[tIdx(m.x, m.y)];
@@ -802,14 +873,14 @@ function ttySail(p, lander, A, hz, foe, cost) {
       bd = d; b = { i, j };
     }
     if (!b) continue;
-    if (!orderLanding(p, f, b.i, b.j, Math.min(FERRY_SEATS, avail, Math.max(3, foe[m.id - 1] * 2 + 2 + (m.o >= 0 ? 2 : 0))))) { A.sail = { m: m.id, t: S.time }; return; }
+    if (!orderLanding(p, f, b.i, b.j, Math.min(FERRY_SEATS, avail, Math.max(m.o >= 0 ? TTY_AI.force : 3, foe[m.id - 1] * 2 + 2 + (m.o >= 0 ? 2 : 0))))) { A.sail = { m: m.id, t: S.time }; return; }
   }
 }
 /**
  * Supply lines: a territory it holds across the water with no line home gets a Port (a Ferry founds it: orderFoundPort), so
  * a sea lane supplies it: the shore of that territory nearest its mast, clear of enemy guns. True if one is on its way.
  */
-function ttyPort(p, A, hz, foe) {
+function ttyPort(p, A, hz, foe, Z) {
   const F = S.bots.filter((u) => !u.dead && u.owner === p && u.landing && u.landing.found);
   // (One waiting at home for its kit: the Port goes High and the Bot Foundry rests till it is in, as for the island Ports of Long Haul: Seas
   // (aiSeas, which sees to its own); still short after AI_SEAS.kitWait s, it's called off.)
@@ -822,7 +893,7 @@ function ttyPort(p, A, hz, foe) {
     u.aboard = []; u.landing = null; ferryChanged();
   }
   if (S.time - (A.port ?? -999) < TTY_AI.port || F.length) return false;
-  const T = S.terr, map = ttyMap(), l = T.m.filter((m) => m.o === p && m.s > 0 && !foe[m.id - 1] && !(m.by >= 0) && S.zone[tIdx(m.x, m.y)] !== hz);
+  const T = S.terr, map = ttyMap(), l = T.m.filter((m) => m.o === p && (m.s > 0 || !Z.b[m.id - 1]) && !foe[m.id - 1] && !(m.by >= 0) && S.zone[tIdx(m.x, m.y)] !== hz);
   if (!l.length || (playerGoods(p).cement || 0) < PORT_FOUND.cost.cement) return false;
   const f = S.bots.find((u) => { const b = !u.dead && u.owner === p && BOTS[u.type].ferry && u.inside && !u.landing && !u.path && !u.manual && getE(u.inside); return !!b && BDEFS[b.type].port && !(T.m[map[tIdx(b.x, b.y)]].s > 0); });
   if (!f) {
@@ -930,7 +1001,7 @@ function ttyFort(p, i, j) {
  * robots: TERR_CMD.core stay together), and goes for the next: one of its own under attack that it can save, then the
  * one that costs least (how far, what stands there). Waiting TERR_CMD.wait s for robots before one, it tries another.
  */
-const TERR_CMD = { guard: 2, core: 4, wait: 60, far: 7 };
+const TERR_CMD = { beyond: 40, guard: 2, core: 4, wait: 60, far: 7 };
 
 /** The masts commander order o is to take. */
 function cmdTerrMasts(o) { return S.terr ? o.pts.map((p) => ttyMastAt(tIdx(p[0], p[1]))).filter(Boolean) : []; }
@@ -939,14 +1010,16 @@ function cmdTerrOurs(g, m) { return m.o >= 0 && !foes(m.o, g.owner); }
 
 /** The mast commander g goes for next (the one it is on, `cur`, if nothing else wants doing), of those its robots can walk to. */
 function cmdTerrNext(g, us, cur, but) {
-  const at = cmdMiddle(us), mine = cmdStrength(us), K = CMD.style[g.ord.st], G = S.terr.sup ? supGraph(teamOf(g.owner)) : null;
+  const at = cmdMiddle(us), mine = cmdStrength(us), K = CMD.style[g.ord.st], G = S.terr.sup ? supGraph(teamOf(g.owner)) : null, L = supLand(), n = S.terr.m.length;
+  // (Outward from home: of those left to take, one next to a territory our side holds comes before one beyond it.)
+  const next = (m) => S.terr.m.some((q) => q.o >= 0 && !foes(q.o, g.owner) && L[(q.id - 1) * n + m.id - 1]);
   let b = cur, bs = Infinity;
   for (const m of cmdTerrMasts(g.ord)) {
     if (m === but || S.zone[tIdx(m.x, m.y)] !== at.z) continue;
     const f = cmdFoesAt(g.owner, m.x + 0.5, m.y + 0.5, TERR_CMD.far), ours = cmdTerrOurs(g, m), d = dist(at.x, at.y, m.x, m.y);
     if (ours && !f.n && !(m.by >= 0 && foes(m.by, g.owner))) continue;
     let gp = 0; for (const e of cmdGunsAt(g.owner, m.x + 0.5, m.y + 0.5)) gp += cmdGunPow(e);
-    const s = d + (f.p + gp) * 4 + ((f.p + gp) * K.odds > mine ? 60 : 0) - (ours ? 40 : 0) - (G ? cmdTerrLink(G, m) : 0);
+    const s = d + (f.p + gp) * 4 + ((f.p + gp) * K.odds > mine ? 60 : 0) - (ours ? 40 : 0) + (ours || next(m) ? 0 : TERR_CMD.beyond) - (G ? cmdTerrLink(G, m) : 0);
     if (s < bs) { bs = s; b = m; }
   }
   return b;
