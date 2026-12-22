@@ -4479,11 +4479,14 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
     Victory even without groups), the mast's panel (`openTerrSheet`), messages with Go, warnings at 4, 2 and 1 minutes and 20 s.
-  - *Measured* (Dec 22 2026, computer against computer, Commander level but for two Colonist games and a
-    Warlord one, 60-minute cap, 15 games): 12 won by Territories, 1 by capture, 2 at the cap. Standard (5) 12 to 21 minutes, Long
-    haul (3) 20 to 29, Islands (2) 24 and 32, free-for-alls of three 25, 29 and the cap, of four 55, 2 vs 2 the cap. (Measured with the clock at 8 minutes.) A
-    territory was taken from an enemy 2 to 11 times in a two-colony game, up to 27 with more. A colony that never leaves home loses
-    by capture in about 14 to 19 minutes. No step over 99 ms on the biggest Standard and Long haul (22 minutes, Warlord).
+  - *Measured* (Dec 22 2026, the same 12 games each time, computer against computer, Commander level but for one Colonist game,
+    60-minute cap): 4 won by territories, 6 by capture, 2 with no winner (before rivals grew outward and without supply lines: 8, 2 and
+    2). 37 minutes on average, a game without a winner counted as 60 (32 before): two colonies on Standard 19 to 47, Long haul 40 and
+    44, Islands 31 and the cap, three each for himself 26 to 35, four 36, 2 vs 2 the cap. A territory changed hands from an
+    enemy 57 times in all (133), one mast at most 4 times in a game. Of 155 territories taken, 2 lay more than one past the
+    taker's built-up ground by land, each by a robot or two on another errand (10 more were taken from the sea or across it); of 965
+    bands sent, none of under five robots went that far, and a robot sent to a mast had 11 tiles to go on average. A colony that never leaves
+    home loses by capture in about 14 minutes. Known limits (IDEAS.md): an even 2 vs 2, and one Islands game, without a winner in the hour.
   - Tests: `territories-test.js` (rules, layouts, supply lines, saves, replay, two devices, the commander's goal), `territories-e2e.js` and `supply-e2e.js` (in the browser).
 - **Supply lines** (Dec 2026; a switch of the Territories Victory, `opts.supply` / `settings.supply`, on by default in the menus;
   in `js/territories.js`, numbers in `SUP`, state in `S.terr.sup` and on each mast: `s` seconds without a line, `up` the mast its
@@ -4510,9 +4513,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar, in the command view and on the
     minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
     puts 3 of theirs out of supply", `supLoss`); Reload on a robot's panel.
-  - *Measured* (Dec 22 2026, the same 12 games before and after, computer against computer, 60-minute cap): 10 won by
-    territories, 2 by capture, none at the cap (before: 8, 2 and 2). 33 minutes on average (32, a drawn hour counted as 60), 17 to
-    57. Territories changed hands from an enemy 107 times (133). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
+  - *Measured* (Dec 22 2026, before rivals grew outward; the same 12 games with the switch on and off, computer against computer): 10 won by
+    territories, 2 by capture, none at the 60-minute cap (off: 8, 2 and 2), 33 minutes on average (32). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
     one Islands game, where Destroyers sank the leader's Ports and its islands stopped counting; 19 of 206 strikes went for a link.
   - A Port where a Ferry loads the kit to found another holds on to that kit (`yardHeld`, Territories only): before, it
     was carried off again as it came, and a rival's Ferry on Islands waited ten minutes and more.

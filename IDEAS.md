@@ -1872,9 +1872,11 @@ Alloy), only by what a building is worth; should the rivals use them (they have 
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
 first). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
 own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
-all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games (with the clock at 8 minutes): 2 vs 2 and an even
-free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
-that has 6 of 10 at minute 10 often keeps them and wins at 18.
+all; a landing goal for commanders (Take and keep only walks). Known limits in the computer's own games, both from the set of 12 in
+README "Territories", with no winner at the 60-minute cap since rivals grow outward:
+- **An even 2 vs 2** (Twin Valleys, seed 6): 6 to 6 for most of an hour, 7 to 5 at the end and no clock running. 35.5 minutes before.
+- **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3 that needed until 67.3. One mast goes back and forth by sea, four
+  times in the hour and ten minutes or more apart, and each time the clock stops.
 
 **Supply lines** and blockades: built Dec 22 2026, a switch of the Territories Victory, on by default (README "Supply lines"). Open:
 - **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
