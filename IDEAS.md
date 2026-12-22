@@ -1765,6 +1765,12 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
     beside the Ferry's beach landings.
   - **SAM Launcher** (a building, or mobile): long-range missiles, a hard hit and a slow reload; beats Gunships and
     Airships, while fast Interceptors can slip it.
+    *Built Dec 21 and held back by the owner (Dec 22)* on branch `air-defence` (tip 58fda257): SAM Launcher (5 Cement,
+    5 Alloy, 3 Chips, range 11, two missiles, 7 s reload, 90% hit, two hits down a bomber), cheaper Flak (3 Cement,
+    2 Alloy, 55% burst chance), twin-rail art C, rival SAM/Flak response and SAM-shy bombers. The Warlord set fell
+    19.5 -> 18 (four Long haul games: the defending side's SAM downed the rival's only bomber). The owner worried SAMs
+    would make bombers useless. Before it comes back: give bombers an answer (Interceptor escorts, a stand-off weapon,
+    or the rival switching to ground or missiles once SAMs appear) and re-bench.
   - **Repair Drone**: hovers over damaged robots and mends them in the field.
   - **Carrier** (late, joins the naval war): a ship that launches and refuels aircraft.
   Counters: Interceptor beats bombers and Gunships; Flak and SAM beat low Interceptors; Gunship beats warbots; Radar
