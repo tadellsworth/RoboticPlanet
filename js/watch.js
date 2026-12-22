@@ -550,7 +550,7 @@ function watchEvents(w) {
   }
   // The Murmur (with them on): nightfall and dawn, and a nest wrecked, and by whom.
   if (S.wildlife) {
-    const night = murmurNight(S.time);
+    const night = S.mn ? !!(S.mur && S.mur.night) : murmurNight(S.time); // (Moving night: over some of the nests)
     if (w.night !== null && night !== w.night) watchEvent(w, night ? (alwaysNightMap() ? 'A surge: the Murmur are coming up out of the deep.' : 'Night falls, and the Murmur are coming up out of their nests.') : (alwaysNightMap() ? 'The surge ebbs: the Murmur go back down.' : 'Dawn: the Murmur go back down.'));
     w.night = night;
     // (A nest gone since the last frame: whoever has the most warbots round it wrecked it. The Deep's mound too.)

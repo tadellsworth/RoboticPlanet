@@ -4465,6 +4465,8 @@ body.deck #night-chip { flex-direction: column-reverse; align-items: flex-start;
 @media (max-width: 720px) { .night-chip .ck-l { display: none; } }
 /* Local storms (updateStormCard). */
 .event-card.storm-card { background: #1b222c; border-color: rgba(190, 210, 230, 0.4); color: #e8f0f8; }
+.storm-card .ev-deal { flex-wrap: nowrap; }
+.storm-card .btn { min-height: 0; flex: none; }
 .storm-card .st-row + .st-row { margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(190, 210, 230, 0.2); }
 
 /* Highlight a resource (js/reshl.js, Shift+X): the minimap's FIND tag (bottom left, over the camera spots' pips; lit in the picked kind's colour),

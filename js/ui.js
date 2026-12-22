@@ -5905,12 +5905,14 @@ function planeStatus(u) {
     const M = u.mission, nap = !!(M && M.napalm), tg = M && !nap && getE(M.target), what = tg ? (BDEFS[tg.type] ? `the ${BDEFS[tg.type].name}` : `a ${BOTS[tg.type].name}`) : 'its target';
     const job = nap ? 'to drop napalm' : `to bomb ${what}`;
     if (u.flight) return M && M.phase === 'out' ? `flying out ${job}` : 'flying home';
+    if (M && M.storm && M.phase === 'load') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
     if (M && M.phase === 'load') return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s), then off ${job}` : M.noAmmo ? `waiting for ${BOMBER.ammo} Ammo at its Airfield${onWay(u, 'ammo')}${planeBase(u) ? ammoReserveNote(u.owner, planeBase(u)) : ''}` : M.noFuel ? (planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} Fuel at its Airfield`) + ` (a ${nap ? 'napalm ' : ''}sortie takes ${BOMBER.fuel + (nap ? NAPALM.fuel : 0)} on top of its tank)` : nap ? 'loading napalm' : `loading its bomb for ${what}`;
     return u.rearmUntil > S.time ? `rearming (${Math.ceil(u.rearmUntil - S.time)} s)` : 'ready on the ground';
   }
   const M = u.mission, load = (m) => (m.kind === 'outpost' ? 'a Drop Outpost' : m.kind === 'supply' ? 'supplies' : `${m.n} ${m.n === 1 ? BOTS[m.kind].name : BOTS[m.kind].plural}`);
   if (u.flight) return M && M.phase === 'out' ? `flying out with ${load(M)}` : 'flying home';
   if (M && M.phase === 'load') {
+    if (M.storm && M.phase !== 'out' && M.phase !== 'back') return `waiting for a blizzard to blow over (about ${M.storm} s)`; // (Local storms)
     if (M.noFuel) return planeBase(u) ? airFuelWhy(planeBase(u), M.noFuel) : `waiting for ${M.noFuel} more Fuel at its Airfield to fly`;
     if (M.kind === 'warbot' || M.kind === 'worker') return `boarding ${BOTS[M.kind].plural}: ${ferryAboard(u).length} of ${M.n} aboard`;
     return `loading ${load(M)}`;
@@ -6332,6 +6334,7 @@ function shipStatus(u) {
   if (here && BDEFS[here.type].mast) {
     if (!line) return `moored at ${mastWhere(here)}, waiting for a line`;
     if (line[0] !== here && line[1] !== here) return `moored at ${mastWhere(here)}, off to its line`;
+    if (u.storm) return `moored at ${mastWhere(here)}, waiting for a blizzard to blow over (about ${u.storm} s)`; // (Local storms)
     if (u.noFuel) return `moored at ${mastWhere(here)}, waiting for ${u.noFuel} more Fuel to cross`;
     if (riders) return `moored at ${mastWhere(here)}, boarding riders (${riders} of ${BOTS[u.type].seats})`;
     return `moored at ${mastWhere(here)}, loading when there's a trip worth making`;
@@ -9854,7 +9857,8 @@ function openBuildingSheet(b) {
   if (def.burrow) {
     // A tunnel exit: what it is (its description), whose network, and how to deal with it.
     const nest = getE(b.nest), up = S.bots.filter((u) => !u.dead && u.exit === b.id && u.task && u.task.night).length;
-    desc += ` <b>${murmurNight(S.time) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are up'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : 'nightfall'} (${fmtClock(murmurNextNight())}).`}</b>` +
+    const mt = localT(b.x, b.y); // (Moving night: its own hour)
+    desc += ` <b>${murmurNight(mt) ? (alwaysNightMap() ? 'A surge is on' : 'Night') + `: ${up ? `${up} of the Murmur came up here` : 'the Murmur are up'}.` : `${alwaysNightMap() ? 'Between surges' : 'Day'}: quiet until ${alwaysNightMap() ? 'the next surge' : S.mn ? 'night reaches it' : 'nightfall'} (${fmtClock(murmurNextNight(mt))}).`}</b>` +
       ` Its nest is ${nest ? dirText(b, nest) + ' of here' : 'gone'}. <b>To deal with it:</b> Army → Attack, then tap it (by day 4 armed warbots are plenty; at night bring more), or send warbots below.`;
   } else if (def.wild) {
     const n = S.bots.filter((u) => !u.dead && u.nest === b.id).length;
@@ -10599,7 +10603,7 @@ function refreshBuildingSheet(b) {
         parts.push(`<div class="kv"><span>Reload</span><span>${b.sReload > 0 ? fmtSecs(b.sReload) : 'Ready'}</span></div>`);
         parts.push(`<div class="kv"><span>Reach</span><span>Strike the Deep: anywhere, a ${SUNDER.deep}-tile circle · Quake: ${SUNDER.range} tiles, a ${SUNDER.quake}-tile circle</span></div>`);
       }
-      if (b.sLure && wildOn() && b.sLure >= murmurNights(S.time)) parts.push(`<div class="kv"><span>The Murmur</span><span><b>They heard it</b>: ${murmurNight(S.time) && b.sLure === murmurNights(S.time) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles come for it first</span></div>`);
+      if (b.sLure && wildOn() && b.sLure >= murmurNights(localT(b.x, b.y))) parts.push(`<div class="kv"><span>The Murmur</span><span><b>They heard it</b>: ${murmurNight(localT(b.x, b.y)) && b.sLure === murmurNights(localT(b.x, b.y)) ? 'tonight' : 'the next night'} the nests within ${SUNDER.lure} tiles come for it first</span></div>`);
     }
     if (def.dome) {
       const st = b.dDown ? `Down: back in ${fmtSecs(b.dDown - S.time)}` : b.dUp ? 'Up' : 'Down';
@@ -10674,6 +10678,7 @@ function refreshBuildingSheet(b) {
       }
     }
   }
+  if (S.mn || S.ls) parts.push(skyRows(b)); // (Moving night: the gun's reach in the dark; Local storms: the one over it)
   $('sh-dyn').innerHTML = parts.join('');
   // (a tunnel's portal: its lines and Lay road / Lay rail in a box of their own, redrawn and bound again only when they
   // change, so a click isn't lost to the panel's refresh: js/tunnel.js)

@@ -10812,7 +10812,7 @@ function render(dtReal) {
   drawFeeds(ctx, ox, oy, z, inView);
   drawSmoke(ctx, ox, oy, z, inView);
   drawLavaVents(ctx, ox, oy, z, v0, v1);
-  if (R.biome === 'springs' || R.secondRegion?.biome === 'springs') drawSpringSteam(ctx, ox, oy, z, v0, v1);
+  if (R.biome === 'springs' || R.secondRegion?.biome === 'springs') skyEach(ctx, ox, oy, z, v0, v1, () => drawSpringSteam(ctx, ox, oy, z, v0, v1), 2);
   if (typeof faunaAir === 'function') faunaAir(ctx, ox, oy, z); // birds in flight, and the night's glows (js/wildlife.js)
   drawDomes(ctx, ox, oy, z, inView); // (Shield Domes over their bases)
   drawLanceBeams(ctx, ox, oy, z); // (the Lance's beam across the map)
@@ -12528,6 +12528,7 @@ function drawRanges(ctx, type, x, y, ox, oy, z, owner) {
   ctx.strokeStyle = hostile ? 'rgba(255,140,140,0.7)' : def.burner ? 'rgba(255,205,110,0.85)' : 'rgba(255,255,255,0.65)';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(cx, cy, r * z, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (S.mn && def.range) skyReach(ctx, cx, cy, x + 0.5, y + 0.5, r, z); // (Moving night: where it reaches a tile less, in the dark)
 
   if (def.gather) {
     // Highlight the nodes this building can reach.

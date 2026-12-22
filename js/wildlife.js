@@ -1632,7 +1632,7 @@ function faunaGlows(ctx, ox, oy, z) {
         // On the cavern walls (rock faces beside the floor): tiny blue-green points, twinkling. The lull before a surge puts
         // them out one by one; while it lasts they stay dark near the nests, the exits and the packs.
         if (z < 10) continue;
-        const most = 0.42 * F.k, lull = M.lull ? (NIGHT_FROM - dayClock(S.time)) / 60 : 1;
+        const most = 0.42 * F.k, lull = M.lull ? (NIGHT_FROM - dayClock(localT(R.cam.x, R.cam.y))) / 60 : 1;
         for (const w of faunaWorms(c)) {
           if (w.h > most) continue;
           const fade = M.lull ? clamp((lull - w.h * 0.8) * 5, 0, 1) : 1;

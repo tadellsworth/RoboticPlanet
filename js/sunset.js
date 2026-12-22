@@ -276,6 +276,7 @@ function duskFrame(z) {
     const W = weatherAt(S.time);
     if (W) mute = 1 - 0.8 * ((typeof AMB !== 'undefined' && AMB.thick[W.kind]) || 0) * W.k;
   }
+  if (S.ls) mute *= 1 - 0.7 * stormHush(); // (a local storm where you're looking)
   // Zoomed far in the grade over the buildings and robots eases off, so they read clearly.
   const zf = 1 - 0.55 * duskSmooth(36, 80, z);
   return (DUSK.st = { env, h, dawn, B, pal, dir: dawn ? -1 : 1, mute, zf, k: B.k || 1, saver: typeof gfxStep === 'function' && gfxStep() === 'saver', lite: DUSK.lite });
@@ -856,6 +857,7 @@ function duskCastShadows(ctx, ox, oy, z, items) {
   ctx.save();
   ctx.globalAlpha = Math.min(0.42, 0.46 * k) * (1 - 0.35 * duskSmooth(0.7, 1, D.h));
   ctx.imageSmoothingEnabled = true;
+  if (SKY.mixed) { skyCast(ctx, ox, oy, z, D, () => duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad)); ctx.restore(); return; } // (Moving night: each strip as dark as its own low sun)
   duskBlitBlocks(ctx, K.c, K.M, K.bw, K.bh, DUSK_SIL.blk, ox - K.ox - pad, oy - K.oy - pad);
   ctx.restore();
 }

@@ -201,7 +201,7 @@ function skyGround(ctx, ox, oy, z) {
     ctx.globalCompositeOperation = 'multiply'; skyLay(ctx, G, G.mul, G.x0, G.x1);
     ctx.globalCompositeOperation = 'lighter'; skyLay(ctx, G, G.add, G.x0, G.x1);
   }
-  if (G.d1 >= 0) { ctx.globalCompositeOperation = 'soft-light'; skyLay(ctx, G, G.soft, G.d0, G.d1); }
+  if (G.d1 >= 0) { ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5 + 0.5 * duskSmooth(10, 28, z); skyLay(ctx, G, G.soft, G.d0, G.d1); }
   ctx.restore();
 }
 function skyBack2() { TOD.state = SKY.st; TOD.active = SKY.active; }
@@ -282,9 +282,9 @@ function skyFaunaCells(A) {
  * storm's soft edge. In the minute before one, its ground is ringed and the bank gathers over it.
  */
 const STORM_LOOK = {
-  dust: { dark: [112, 72, 40], light: [222, 176, 116], line: '#f0b35c', mark: 'D' },
-  sea: { dark: [34, 46, 62], light: [150, 168, 184], line: '#7fd0ff', mark: 'S' },
-  blizzard: { dark: [150, 166, 190], light: [248, 252, 255], line: '#dff1ff', mark: 'B' },
+  dust: { dark: [98, 54, 26], light: [236, 186, 122], line: '#ffc46b' },
+  sea: { dark: [26, 36, 50], light: [168, 184, 198], line: '#7fd0ff' },
+  blizzard: { dark: [132, 150, 180], light: [252, 254, 255], line: '#e6f4ff' },
 };
 
 /** The cloud disc of storm kind k in the light st (its colours in eighths), or its rim alone. */
@@ -293,19 +293,20 @@ function stormDisc(k, st, rim) {
   const M = SKY.disc || (SKY.disc = new Map());
   if (M.has(key)) return M.get(key);
   if (M.size > 14) M.clear();
-  const N = 320, T = scarNoise(), L = STORM_LOOK[k], c = document.createElement('canvas'); c.width = c.height = N;
+  const N = 512, T = scarNoise(), L = STORM_LOOK[k], c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data, mul = st.mul || [1, 1, 1], sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   const add = st.add || [0, 0, 0], twist = k === 'sea' ? 3.4 : k === 'blizzard' ? 2.4 : 1.7;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = (x + 0.5) / (N / 2) - 1, dy = (y + 0.5) / (N / 2) - 1, q = Math.sqrt(dx * dx + dy * dy);
     if (q >= 1) continue;
     const a = Math.atan2(dy, dx) + (1 - q) * twist, u = Math.cos(a) * q, w = Math.sin(a) * q;
-    const n1 = scarNz(T, u * 52 + 300, w * 52 + 300), n2 = scarNz(T, u * 150 + 77, w * 150 + 191), n = n1 * 0.62 + n2 * 0.38;
-    const edge = 1 - sm(0.66 + n * 0.16, 0.86 + n * 0.14, q), v = sm(0.3, 0.74, n), o = (y * N + x) * 4;
-    // (lit from the upper left, so the billows have a body)
-    const lit = clamp(0.5 + (scarNz(T, u * 52 + 297, w * 52 + 297) - n1) * -4, 0, 1), s = clamp(v * 0.65 + lit * 0.35, 0, 1);
+    const f = (p, r) => scarNz(T, p * 74 + 300, r * 74 + 300) * 0.5 + scarNz(T, p * 170 + 77, r * 170 + 191) * 0.3 + scarNz(T, p * 390 + 11, r * 390 + 53) * 0.2;
+    const n = f(u, w), edge = 1 - sm(0.6 + n * 0.3, 0.72 + n * 0.32, q), v = sm(0.34, 0.66, n), o = (y * N + x) * 4;
+    // (lit from the upper left, so the billows have a body: the noise a little toward the light, on the screen)
+    const e = 0.035, a2 = Math.atan2(dy - e, dx - e) + (1 - Math.hypot(dx - e, dy - e)) * twist, q2 = Math.hypot(dx - e, dy - e);
+    const lit = clamp(0.5 + (n - f(Math.cos(a2) * q2, Math.sin(a2) * q2)) * 4.5, 0, 1), s = clamp(v * 0.45 + lit * 0.55, 0, 1);
     for (let h = 0; h < 3; h++) d[o + h] = clamp((L.dark[h] + (L.light[h] - L.dark[h]) * s) * mul[h] + add[h] * 255, 0, 255);
-    d[o + 3] = 255 * edge * (0.45 + 0.55 * v) * (rim ? sm(0.42, 0.78, q) : 1);
+    d[o + 3] = 255 * edge * (0.62 + 0.38 * v) * (rim ? sm(0.42, 0.78, q) : 1);
   }
   g.putImageData(img, 0, 0);
   M.set(key, c);
@@ -329,14 +330,14 @@ function drawStorms(ctx, ox, oy, z) {
     ctx.save();
     // its shadow
     const sh = ctx.createRadialGradient(X, Y + z * 0.8, Rr * 0.3, X, Y + z * 0.8, Rr * 1.05);
-    sh.addColorStop(0, `rgba(12,14,22,${0.3 * a})`); sh.addColorStop(0.7, `rgba(12,14,22,${0.22 * a})`); sh.addColorStop(1, 'rgba(12,14,22,0)');
+    sh.addColorStop(0, `rgba(12,14,22,${0.3 * a})`); sh.addColorStop(0.78, `rgba(12,14,22,${0.34 * a})`); sh.addColorStop(1, 'rgba(12,14,22,0)');
     ctx.fillStyle = sh; ctx.fillRect(X - Rr * 1.1, Y - Rr * 1.1, Rr * 2.2, Rr * 2.2 + z);
-    if (near > 0 && full > 0) stormInside(ctx, e, X, Y, Rr, ox, oy, z, near * full, st);
+    if (near > 0 && full > 0) stormInside(ctx, e, X, Y, Rr, ox, oy, z, 0.85 * near * full, st);
     // the bank: two discs turning against the ground, and the rim, higher up
     const t = R.time, turn = (e.id % 2 ? 1 : -1) * (e.k === 'dust' ? 0.02 : 0.045);
     const disc = (img, rad, spin, up, al) => { if (al < 0.01) return; ctx.save(); ctx.globalAlpha = Math.min(1, al); ctx.translate(X, Y - up); ctx.rotate(spin + e.id); ctx.drawImage(img, -rad, -rad, rad * 2, rad * 2); ctx.restore(); };
-    disc(stormDisc(e.k, st), Rr, t * turn, 0, a * (0.92 - 0.66 * near));
-    disc(stormDisc(e.k, st, true), Rr * 1.03, t * turn * 1.7 + 2, z * 0.5, a * (0.5 + 0.12 * near));
+    disc(stormDisc(e.k, st), Rr, t * turn, 0, a * (e.k === 'dust' ? 0.86 : 0.92) * (1 - 0.8 * near));
+    disc(stormDisc(e.k, st, true), Rr * 1.03, t * turn * 1.7 + 2, z * 0.5, a * (0.5 + 0.3 * near));
     if (near < 1) disc(stormDisc(e.k, st), Rr * 0.72, t * turn * 2.3 + 4, z * 0.8, a * 0.55 * (1 - near));
     // lightning in a sea storm: the same flashes the thunder follows (js/audio.js)
     if (e.k === 'sea' && full > 0.2) {
@@ -352,10 +353,12 @@ function drawStorms(ctx, ox, oy, z) {
     if (!full && !R.clean) {
       const pulse = 0.55 + 0.25 * Math.sin(R.time * 3);
       ctx.strokeStyle = L.line; ctx.globalAlpha = pulse; ctx.lineWidth = Math.max(1.5, z * 0.06); ctx.setLineDash([Math.max(6, z * 0.5), Math.max(5, z * 0.35)]); ctx.lineDashOffset = -R.time * 8;
-      ctx.beginPath(); ctx.arc(X, Y, c.r * z, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(X, Y, c.r * z, 0, Math.PI * 2);
+      ctx.save(); ctx.strokeStyle = 'rgba(16,14,20,0.6)'; ctx.lineWidth += 2.5; ctx.stroke(); ctx.restore(); // (dark under it, to stand out on pale ground)
+      ctx.stroke(); ctx.setLineDash([]);
       const left = Math.max(0, Math.ceil(e.t0 - S.time)), txt = `${STORM_NAMES[e.k][0].toUpperCase()}${STORM_NAMES[e.k].slice(1)} in ${left}s`;
       ctx.globalAlpha = 1; ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const w = ctx.measureText(txt).width + 18, ty = clamp(Y - c.r * z, 60, R.h - 40);
+      const w = ctx.measureText(txt).width + 18, ty = clamp(Y - c.r * z, 150, Math.max(150, Math.min(R.h - 110, Y + c.r * z)));
       ctx.fillStyle = 'rgba(10,16,24,0.82)'; ctx.fillRect(X - w / 2, ty - 12, w, 24);
       ctx.strokeStyle = L.line; ctx.lineWidth = 1; ctx.strokeRect(X - w / 2 + 0.5, ty - 11.5, w - 1, 23);
       ctx.fillStyle = L.line; ctx.fillText(txt, X, ty + 1);
@@ -378,9 +381,9 @@ function stormInside(ctx, e, X, Y, Rr, ox, oy, z, k, st) {
   g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
   const night = (st.lights || 0) > 0.4, W = { k, dir: e.vx < 0 ? -1 : 1, front: 1 }, camX = R.cam.x * z, camY = R.cam.y * z;
   if (e.k === 'dust') wxStorm(g, W, night ? { haze: '70,48,32', edge: '58,40,26', cloud: '104,74,50', streak: '150,112,80', a: 0.4, n: 160, dot: 1.4, drop: 30 }
-    : { haze: '184,132,74', edge: '160,110,60', cloud: '204,156,100', streak: '242,210,156', a: 0.42, n: 160, dot: 1.4, drop: 30 }, camX, camY);
+    : { haze: '184,132,74', edge: '160,110,60', cloud: '204,156,100', streak: '242,210,156', a: 0.3, n: 160, dot: 1.4, drop: 30 }, camX, camY);
   else if (e.k === 'blizzard') wxStorm(g, W, night ? { haze: '120,136,160', edge: '96,110,136', cloud: '170,184,206', streak: '220,232,250', a: 0.32, n: 260, dot: 2, drop: 160 }
-    : { haze: '226,234,246', edge: '236,242,252', cloud: '246,250,255', streak: '255,255,255', a: 0.36, n: 260, dot: 2, drop: 160 }, camX, camY);
+    : { haze: '226,234,246', edge: '236,242,252', cloud: '246,250,255', streak: '255,255,255', a: 0.26, n: 260, dot: 2, drop: 160 }, camX, camY);
   else stormSea(g, W, night, camX, camY, ox, oy, z, x0, y0, x1, y1);
   g.restore();
   g.setTransform(0.5, 0, 0, 0.5, 0, 0); g.globalCompositeOperation = 'destination-in';
@@ -492,4 +495,47 @@ function updateStormCard() {
   }
   for (const s of el.querySelectorAll('[data-st]')) { const e = list.find((q) => q.id === +s.dataset.st); if (e) { const v = on(e) ? `${skyMmss(e.t1 - S.time)} left` : `in ${skyMmss(e.t0 - S.time)}`; if (s.textContent !== v) s.textContent = v; } }
   el.hidden = false;
+}
+
+/* ------------------------------------------------------------------ the guns in the dark, and the panels */
+
+/** The long shadows (duskCastShadows), a strip at a time, each as strong as the low sun there. */
+function skyCast(ctx, ox, oy, z, D, blit) {
+  const a = ctx.globalAlpha / Math.max(0.03, D.env);
+  for (const g of skySegs(SKY.r0, SKY.r1, 4)) {
+    const e = duskEnv(skyClock((g.r0 + g.r1) / 2));
+    if (e.env < 0.03 || e.dawn !== D.dawn) continue;
+    ctx.save(); skyClip(ctx, g, ox, oy, z); ctx.globalAlpha = Math.min(0.42, a * e.env); blit(); ctx.restore();
+  }
+}
+/** Round a gun at (x, y) with reach r, on its circle: the ground it can't see to in the dark (its last tile, unlit), shaded blue with a dashed edge. */
+function skyReach(ctx, cx, cy, x, y, r, z) {
+  const n = 48, dark = [];
+  if (r <= 2) return;
+  for (let k = 0; k < n; k++) { const a = ((k + 0.5) / n) * Math.PI * 2, px = x + Math.cos(a) * (r - 0.5), py = y + Math.sin(a) * (r - 0.5); dark.push(px >= 0 && py >= 0 && px < S.W && py < S.H && mnUnlit(px, py)); }
+  if (!dark.includes(true)) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,26,74,0.5)'; ctx.strokeStyle = 'rgba(160,190,255,0.95)'; ctx.lineWidth = 1.5;
+  const q = r - MOVING_NIGHT.gun;
+  for (let k = 0; k < n; k++) {
+    if (!dark[k]) continue;
+    let m = k; while (m + 1 < n && dark[m + 1]) m++;
+    const a = (k / n) * Math.PI * 2, b = ((m + 1) / n) * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r * z, a, b); ctx.arc(cx, cy, q * z, b, a, true); ctx.closePath(); ctx.fill();
+    ctx.setLineDash([z * 0.22, z * 0.16]); ctx.beginPath(); ctx.arc(cx, cy, q * z, a, b); ctx.stroke(); ctx.setLineDash([]);
+    k = m;
+  }
+  ctx.restore();
+}
+/** Building b's rows for its panel: a gun's reach in the dark (Moving night), and the storm over it (Local storms). */
+function skyRows(b) {
+  let h = '';
+  const def = BDEFS[b.type], r = S.mn && b.owner >= 0 && def.range && def.range > 2 ? def.range : 0;
+  if (r) {
+    const c = mnClock(b.x + 0.5, b.y + 0.5), night = c >= NIGHT_FROM && c < NIGHT_TO;
+    h += `<div class="kv"><span>In the dark</span><span>${night ? '<b>Night here now</b>: it reaches' : 'Reaches'} a tile less into the dark, but its full reach where a building at work lights the ground (within ${MOVING_NIGHT.lamp} tiles)</span></div>`;
+  }
+  const s = S.ls && stormNear('', b.x + 0.5, b.y + 0.5);
+  if (s && (s.e.k !== 'sea' || def.port)) h += `<div class="kv"><span>${STORM_NAMES[s.e.k][0].toUpperCase() + STORM_NAMES[s.e.k].slice(1)}</span><span><b>Over it</b> for ${skyMmss(s.left)}: ${def.airfield || def.mast ? (s.e.k === 'blizzard' ? 'nothing takes off here until it has passed; what is in the air goes round or comes in' : 'planes fly as usual') : STORM_DOES[s.e.k]}</span></div>`;
+  return h;
 }
