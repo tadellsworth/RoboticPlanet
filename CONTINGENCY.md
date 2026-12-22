@@ -393,12 +393,16 @@ good becomes a computer rival, or a new person takes their place.
 
 **The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, with its own balance.
 
-**How it works.** One device (the host) works out each step of the year and sends everyone the whole run, about 20 KB,
-so nothing depends on two browsers rounding alike (`contOdds`). Battles with two or more people in them are lockstep
-games, as every online match is. The relay's server code doesn't change.
+**How it works** (js/contingency-mp.js says it in full). The relay hands every message to every device in one order, so
+each device takes the same messages through the same rules and works out the year itself. After each step the host's
+device says what its campaign adds up to; a device that gets another number asks for the campaign (about 20 KB) and
+carries on from that copy, so nothing depends on two browsers rounding alike (`contOdds`). What someone does while
+planning stays on their own device until everyone is ready, the host's included. The host is only the first person
+connected: when it goes, the next one takes over. Battles with two or more people in them are lockstep games, as every
+online match is. The relay's server code doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
-shared year, battles auto-resolved; (3) battles between people and beside each other; (4) stopping and coming back;
+shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other; (4) stopping and coming back;
 (5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
 when a whole campaign can be played.
 

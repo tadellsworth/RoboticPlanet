@@ -2643,6 +2643,56 @@ body.replaying #watch-card { display: none !important; }
 .cg-phase { flex: none; font: 500 12px/1 var(--cg-mono); letter-spacing: 0.06em; color: var(--cg-mut); text-transform: uppercase; }
 .cg-foot #cg-end { min-width: 160px; min-height: 44px; font-size: 15px; }
 .cg-foot .btn { white-space: nowrap; flex: none; }
+/* several people (js/contingency-mp-ui.js): the bar of names under the top bar, the year's battles in the left dock, and
+   the room before the start (a setup deck) */
+.cg-people {
+  position: absolute; z-index: 3; top: calc(var(--cg-top) - 2px); left: var(--gx, 50%); transform: translateX(-50%); display: flex; margin: 0; padding: 0; list-style: none; max-width: calc(100% - 2 * var(--cg-in));
+  background: var(--cg-pan); border: 1px solid color-mix(in srgb, var(--c) 20%, transparent);
+}
+.cg-people[hidden] { display: none; }
+.cg-people li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 14px; border-right: 1px dashed var(--cg-dash); }
+.cg-people li:last-child { border: 0; }
+.cg-people i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--k); box-shadow: 0 0 8px var(--k); }
+.cg-people li > span { min-width: 0; }
+.cg-people b { display: block; font: 700 14px/1.15 var(--cg-disp); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cg-people em { font: 600 11px/1 var(--cg-disp); font-style: normal; letter-spacing: 0.06em; color: var(--cg-good); }
+.cg-people small { display: block; margin-top: 2px; font: 500 12px/1.25 var(--cg-mono); color: var(--cg-mut); white-space: nowrap; }
+.cg-people .go, .cgm-b .go, .cgm-who.go { color: var(--cg-good); } .cg-people .no, .cgm-b .no { color: var(--cg-warn); }
+.cg-people .out { opacity: 0.55; }
+.cg-phase.cgm-late { color: var(--cg-warn); }
+.cg-sheet-board .cg-sheet-box { padding-bottom: 0; }
+.cgm-b { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 15px; border-top: 1px solid rgba(147, 180, 196, 0.2); }
+.cg-sh-head + .cgm-b { border-top: 0; }
+.cgm-b.me { background: rgba(255, 196, 87, 0.07); box-shadow: inset 2px 0 var(--cg-warn); }
+.cgm-b.done { opacity: 0.82; }
+.cgm-b > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cgm-b > header small { flex: none; font: 500 12px/1.2 var(--cg-mono); color: var(--cg-mut); }
+.cgm-at { min-width: 0; padding: 0; border: 0; background: none; font: 700 17px/1.2 var(--cg-disp); color: #fff; text-align: left; cursor: pointer; }
+.cgm-at:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cgm-v, .cgm-say { margin: 0; font-size: 14px; line-height: 1.45; } .cgm-v em { font-style: normal; color: var(--cg-mut); } .cgm-v b { color: #fff; font-weight: 600; }
+.cgm-b i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--k); }
+.cgm-say { color: #c2d6e0; }
+.cgm-kit { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.45; } .cgm-kit li + li { margin-top: 3px; } .cgm-kit b { font-weight: 600; } .cgm-kit span { color: var(--cg-mut); }
+.cgm-b .cg-buyrow { margin: 0; padding: 0; border: 0; } .cgm-btns { display: flex; gap: 8px; margin-top: 2px; }
+/* the room */
+.cgm-code { margin-left: auto; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: calc(var(--u) * 16); row-gap: 4px; }
+.cgm-code b { grid-column: 1; font: 700 max(22px, calc(var(--u) * 32))/1 var(--cg-mono); letter-spacing: 0.14em; color: #fff; user-select: all; } .cgm-code .btn { grid-column: 2; grid-row: 1 / 3; }
+.cgm-room .cgs-pick:disabled { cursor: default; color: #dcecf2; border-color: color-mix(in srgb, var(--c) 45%, transparent); } .cgm-room .cgm-taken img { filter: none; } .cgm-room .cgm-taken:hover img { transform: none; }
+.cgm-who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 max(12px, calc(var(--u) * 13))/1.2 var(--cg-mono); color: #dcecf2; } .cgm-who.no { color: var(--cg-mut); }
+.cgm-rules { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10) calc(var(--u) * 22); padding: calc(var(--u) * 13) calc(var(--u) * 18); background: rgba(5, 12, 20, 0.86); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); transition: opacity 0.2s; }
+.cgs-deck.adv .cgm-rules { opacity: 0.35; }
+.cgm-row { display: flex; flex-direction: column; gap: calc(var(--u) * 6); min-width: 0; } .cgm-row.wide, .cgm-rules .hint { grid-column: 1 / -1; }
+#screen-contingency .cg-sheet-box .cgm-row .seg { flex-wrap: nowrap; } #screen-contingency .cg-sheet-box .cgm-row .seg button { flex: 1 1 auto; min-height: max(36px, calc(var(--u) * 40)); padding: 4px 6px; font-size: max(12px, calc(var(--u) * 13.5)); white-space: nowrap; }
+#screen-contingency .cgm-row .seg button:disabled { opacity: 1; cursor: default; } #screen-contingency .cgm-row .seg button:disabled:not(.on) { opacity: 0.42; } #screen-contingency .cgm-row select:disabled { opacity: 0.8; }
+#screen-contingency .cgm-row :is(input, select) { width: 100%; min-height: max(36px, calc(var(--u) * 40)); }
+.cgm-rules .hint { margin: calc(var(--u) * -4) 0 0; } .cgm-rules .hint .btn { margin: -6px 0 -6px 8px; }
+.cgs-wide .cgm-room .cgs-banner { grid-template: "e n" auto "e l" auto "p p" auto / calc(var(--u) * 104) 1fr; padding-bottom: calc(var(--u) * 13); } .cgs-wide .cgm-room .cgs-name { font-size: calc(var(--u) * 62); } .cgs-wide .cgm-room .cgs-emblem { width: calc(var(--u) * 104); height: calc(var(--u) * 104); }
+.cgs-wide .cgm-room .cgs-line { margin-bottom: calc(var(--u) * 8); font-size: max(13px, calc(var(--u) * 15.5)); } .cgs-wide .cgm-room .cgs-plates { margin-top: calc(var(--u) * 6); } .cgs-wide .cgm-room .cgs-banner .cgs-plate { min-height: 0; }
+.cgs-wide .cgm-room .cgs-pick img { width: calc(var(--u) * 50); height: calc(var(--u) * 50); }
+.cg-start.cgm-not { filter: saturate(0.35) brightness(0.7); }
+.cgm-wait { justify-content: flex-start !important; }
+.cgs-tall .cgm-code b { font-size: 20px; } @media (max-width: 640px) { .cgs-tall .cgm-rules { grid-template-columns: 1fr; } #screen-contingency .cg-sheet-box .cgm-row .seg { flex-wrap: wrap !important; } }
+@media (max-width: 759px) { .cg-people { left: 50%; } .cg-people li { padding: 6px 8px; gap: 6px; } .cg-people small { font-size: 11px; } .cg-people b { font-size: 12px; } }
 /* the territory card */
 .cg-card {
   position: absolute; z-index: 2; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 14px; padding: 0 0 16px;
