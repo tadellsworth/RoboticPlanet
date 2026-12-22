@@ -28,8 +28,8 @@
  *              any bot can have driving frames '<type>@<team>-f0' … '-f3' and overlays '<type>-brake' and
  *              '<type>-boost'; give a bot without a baked-in shadow `shadow: true`;
  *              without their own art, specialists use the worker's art with a small badge)
- *   Resources: boulder ore crystal crop uranium   (crop is drawn smaller while it ripens; crop-glow and uranium-glow
- *              are their light at night. Fiber's Stalks have no
+ *   Resources: boulder ore crystal crop uranium   (crop is drawn smaller while it ripens; crop-glow is its
+ *              light at night; uranium is uranium-1 … uranium-4, by how much is left, each with a -glow. Fiber's Stalks have no
  *              art: each is a clump of Lantern Cane drawn in code for its stage, js/reedcane.js; nor has an oil
  *              seep: it is a puddle of crude made in code from its tiles, js/seep.js)
  *   Ground:    ground water rock fertile  (square seamless tiles; one image spans 4×4 map tiles;
@@ -123,13 +123,18 @@ function leftoverSet(b) {
  * biome, dressed for it (its rock, what settles on it, what grows at its foot), 256 px a tile like the rest of
  * resources/. Keys end -<biome> (LAZY_BIOMES), so each set loads with its biome. Ore and Crystal (and the Alien and
  * Hollow Boulders) have their light at night in -glow images. The Desert's set is resources/<key>.webp: also what a
- * biome without its own version (or before it has loaded) draws.
+ * biome without its own version (or before it has loaded) draws. Uranium (Batch 70) has a picture for 4, 3, 2 and 1 left;
+ * its light (uranium-<left>-glow) is the same everywhere but on the Bloom and in the Hollow, whose caps are lit too.
  */
 const RES_GLOWS = { alien: ['boulder', 'ore', 'crystal'], hollow: ['boulder', 'ore', 'crystal'] };
 function depositSet(b) {
   const out = {};
   for (const k of ['boulder', 'ore', 'crystal']) out[`${k}-${b}`] = `biomes/${b}/${k}.webp`;
   for (const k of RES_GLOWS[b] || ['ore', 'crystal']) out[`${k}-glow-${b}`] = `biomes/${b}/${k}-glow.webp`;
+  for (let n = 1; n <= 4; n++) {
+    out[`uranium-${n}-${b}`] = `biomes/${b}/uranium-${n}.webp`;
+    if (RES_GLOWS[b]) out[`uranium-${n}-glow-${b}`] = `biomes/${b}/uranium-${n}-glow.webp`;
+  }
   return out;
 }
 
@@ -211,7 +216,6 @@ const ART_MANIFEST = {
   // biomeSet), the energy crop, with its light at night (-glow, added in the night glow map).
   slope: 'tiles/slope.webp', cliff: 'tiles/cliff.webp', fertile: 'tiles/fertile.webp',
   crop: 'resources/crop.webp', 'crop-glow': 'resources/crop-glow.webp',
-  // (Uranium is drawn in code again, the owner, Dec 22 2026: its Batch 57 picture is taken out until the redraw)
   // Batch 58: a River delta's fords (see-through: the river shows through), the Tidal flats (also drawn, faint, under the
   // water at high tide) and the lava banks' fumaroles with the light of their throats (drawn each frame, js/fx.js).
   ford: 'tiles/ford.webp', flat: 'tiles/flat.webp',
@@ -224,6 +228,8 @@ const ART_MANIFEST = {
   boulder: 'resources/boulder.webp',
   ore: 'resources/ore.webp', 'ore-glow': 'resources/ore-glow.webp',
   crystal: 'resources/crystal.webp', 'crystal-glow': 'resources/crystal-glow.webp',
+  // Uranium (Batch 70), by how much is left: the drawing in code's low dark rock and fan of lime shards, in the others' finish
+  ...Object.assign({}, ...[1, 2, 3, 4].map((n) => ({ [`uranium-${n}`]: `resources/uranium-${n}.webp`, [`uranium-${n}-glow`]: `resources/uranium-${n}-glow.webp` }))),
   // (Argos's own set, biomes/lunar/{boulder,ore,crystal}, stays on file but isn't used: grey on its grey ground, so Argos and
   // the space maps draw the Desert's, in their normal colours. See resArt in js/render.js.)
   ...Object.assign({}, ...['jungle', 'polar', 'autumn', 'savanna', 'swamp', 'volcanic', 'alien', 'springs', 'tropical', 'hollow'].map(depositSet)),

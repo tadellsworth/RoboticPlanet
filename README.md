@@ -6036,7 +6036,7 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   9 px, twenty under a fingertip): tap to drop the crosshair, drag it to adjust (`mapGrab`, a drag that starts on it;
   elsewhere a drag moves the map), and only Fire launches (a second tap on the spot fires only with a mouse). A bomber's
   strike is picked by a tap, ringed, then confirmed on the banner (`pickTarget`).
-- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green. An Ore Mine within 4 tiles
+- **Nuclear race** (new-game option): six small Uranium deposits on each side (`URANIUM_DEPOSITS`, in each colony's half, third or quarter) glow green, each a dark rock with one shard more than the Uranium left in it (up to five). An Ore Mine within 4 tiles
   digs Uranium before ore; a Nuclear Reactor enriches it (2 → 1) and a Nuclear Silo assembles a missile from 6 Enriched
   Uranium, 4 Alloy and 2 Chips (60 s), so 12 Uranium a bomb. It lands `NUKE.flight` (30) s after it's fired (the target is warned and sees the blast
   ring; the **Evacuate** button on the incoming-nuke card, or the AI by itself, sends every robot in the ring plus
@@ -6978,8 +6978,8 @@ The map's last code-drawn pieces have art too (ART_GUIDE Batch 57, the owner's p
 "graded track" over the tile's own ground; ramps side by side facing the same way are drawn as one wide ramp, the wing
 walls only on its outer sides: `drawSlope`), fertile soil for every biome (`fertile` for the Red desert, `fertile-<biome>`
 for the rest: `fertileArt`; on a two-biome map each tile takes its own region's, blended where the ground blends), the
-Red desert's small cliff faces (`cliff`), the energy crop and the uranium deposit (`crop`, `uranium`, with their light at
-night, `crop-glow` and `uranium-glow`, in the night glow map: `resourceGlow`). Fertile fields have soft, natural edges
+Red desert's small cliff faces (`cliff`) and the energy crop (`crop`, with its light at night, `crop-glow`, in the night
+glow map: `resourceGlow`). Fertile fields have soft, natural edges
 (`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 round a changed one are painted again when farmland comes or goes (`fertNear`).
@@ -7012,6 +7012,11 @@ The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's s
 Dec 21 2026: the resources there were grey and hard to see); through Argos's colourless dawn and dusk grade the deposits
 in view are drawn again in `color` blend (`duskResColour` in js/sunset.js) so they keep their colours, and Argos's
 minimap Boulder dots are warm sandstone.
+Uranium is dressed for each biome the same way (ART_GUIDE Batch 70, the owner's pick B, about 630 KB, 74 of them loaded in
+every game and about 50 more with each biome, 80 with the Bloom or the Hollow): the old code drawing's low dark rock and fan of lime shards, in the Ore's
+finish. A picture for 4, 3, 2 and 1 left (`uranium-<left>-<b>`, the Desert's `uranium-<left>`, picked by `resArt`), drawn
+at full size as it is dug, with one light at night (`uranium-<left>-glow`) for every biome but the Bloom and the Hollow;
+the drawing in code is still the fallback. Made by `renderer/tools/render_uranium.sh`.
 The rail track is a rendered tileset (ART_GUIDE Batch 66, the owner's pick C "Colony guideway", about 60 KB): a low
 composite trough on a gravel shoulder with lit curbs, rails on a rubber strip and a centre power rail, one render per
 piece and turn (`rail-<straight|curve|tee|cross|end|level-crossing|diag>-<q>`, drawn unrotated so the light stays

@@ -578,7 +578,7 @@ function duskResColour(ctx, ox, oy, z, a) {
       drawArt(ctx, reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'art'), ox + (i + 0.5 + P.dx) * z, oy + (j + 0.5 + P.dy) * z, z);
       continue;
     }
-    const art = (r === R_BOULDER || r === R_ORE || r === R_CRYSTAL ? resArt(r, i, j) : ART[RES[r].key]) || (r === R_VEIN ? ART['vein-hollow'] : null);
+    const art = (biomeRes(r) ? resArt(r, i, j, false, S.amt[t]) : ART[RES[r].key]) || (r === R_VEIN ? ART['vein-hollow'] : null);
     if (!art) continue; // (a deposit drawn in code, while its art loads: it comes back once the art is in)
     // (as drawResource; a Boulder's pale sandstone at half: in full it came out salmon over the grey)
     ctx.globalAlpha = a * (under ? 0.4 : 1) * ((r === R_CROP || r === R_VEIN) && S.grow[t] < 1 ? 0.85 : 1) * (r === R_BOULDER ? 0.55 : 1);

@@ -816,8 +816,9 @@ tiles, so they look soft when zoomed in. Re-export the same three textures at **
 detail), with the same seamless-tile prompt as above: *"rust-ochre sandy ground"*, *"deep teal brine water"*,
 *"dark brown rock plateau, cracked"*.
 
-Boulders, Ore veins and Crystal clusters have a version for each biome
-([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed)) but Argos's, which draws the Desert's (and so
+Boulders, Ore veins, Crystal clusters and Uranium have a version for each biome
+([Batch 64](#batch-64-boulders-ore-and-crystal-for-every-biome-installed),
+[Batch 70](#batch-70-uranium-for-every-biome-installed)) but Argos's, which draws the Desert's (and so
 every space map: they are Argos's ground); the other resources look the same on every world.
 
 Bridges, tunnels and overpasses are drawn by the game itself for now (they have to join up with each other on any
@@ -2539,7 +2540,7 @@ scripts as the shipped terrain (`renderer/terrain/tex.py`): `renderer/terrain/ra
 | `fertile`, `fertile-<biome>` | `tiles/fertile.webp` (the Red desert's), `biomes/<b>/fertile.webp` for the other eleven, 512×512 seamless | A "Furrowed field": ploughed east-west furrows, lit ridges and shaded troughs, a row of seedlings along each ridge, in each biome's own soil with a touch of it: straw (Red desert, Savanna), leaf litter (Forest, the Shoals), frost in the troughs (Polar), fallen leaves (Autumn), standing water (Swamp), ash (Volcanic), grit (Argos), sulfur grit (Steamwells), spores (Alien), mycelium (the Hollow). |
 | `cliff` | `tiles/cliff.webp`, 128×48 | The Red desert's small cliff faces, "Banded sandstone": strata of rust, ochre and pale cream with undercut ledges and a sand cap. |
 | `crop`, `crop-glow` | `resources/crop.webp`, `crop-glow.webp`, 256×256 | "Pod rows": two rows of leafy stalks, each crowned with a cluster of pink energy pods; the glow is the pods' light alone. |
-| `uranium`, `uranium-glow` (taken out Dec 22 2026: the owner preferred the code drawing, dark rock with bright green spikes; a stylised version for each biome is to come) | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
+| `uranium`, `uranium-glow` (retired Dec 22 2026: the owner preferred the code drawing, dark rock with bright green spikes; [Batch 70](#batch-70-uranium-for-every-biome-installed) is that look in the others' finish) | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
 
 In the game:
 
@@ -2557,7 +2558,7 @@ In the game:
   up. It is all baked with the ground, once: a tile is painted under the level's tint, the cliffs and ramps, and when
   farmland changes (composting, silt, scorching) the tiles round it are painted again with it (`redrawAround`, `fertNear`).
   Without art, fertile soil is the old code-drawn furrows (`drawFertile`).
-- **Night glow** (`resourceGlow`): `crop-glow` (and `uranium-glow`, when there is one) is drawn in the night glow map at the resource's own
+- **Night glow** (`resourceGlow`): `crop-glow` is drawn in the night glow map at the resource's own
   size (`resArtScale`); a crop's pods glow dimmer until it is ripe. Like the other resources they have no morning,
   evening or night versions (the baked ground is graded as a whole).
 - Without the images all of it falls back to the old drawing in code.
@@ -3939,6 +3940,30 @@ drawn over it from `art/menu/colony-night.js`, which gives the tile grid (`ox`, 
 which tiles are road and rail, the beacons (x, y, colour) and the core's centre (`cx`, `cy`, where the view drifts
 round). A new picture can replace it as long as it keeps that size and its roads and lines on that grid, or the
 .js is remade with it; keep the edges dark enough for the title and the console to read (the menu shades them too).
+
+### Batch 70: Uranium for every biome (installed)
+
+The owner's pick, option B of three (Dec 22 2026). He had asked for the drawing in code back in place of Batch 57's
+"Pitchblende outcrop" ("maybe we can stylize it a little but I liked how it looked... maybe do a per biome version of it...
+so it fits in with the other resources' looks"), so this is that drawing in the other deposits' finish: a **low dark rock**
+and a **plain upright fan of up to five bright lime shards**, the two greens in turn (`#7be22b`, `#b8ff6a`), on a faint
+green glow. Not lumpy ore with many small crystals, which he turned down. The rock is a faceted slab like the Ore's, with
+two chips; the shards are flat four-sided spikes. The rock stays dark and the green the same in every biome, so it reads
+as Uranium anywhere; the biome only dusts the rock's upper-left shoulder and its foot, as Batch 64 does (rust sand and
+pebbles, moss, ferns and a vine, snow, fallen leaves, dry tufts, slime and mud, ash and cinders, Bloom moss and caps,
+sulphur crust, pale sand and shells).
+
+- **Files** (256×256, one tile; 56 files, about 630 KB): `resources/uranium-<left>.webp` (the Desert's, and the fallback)
+  and `biomes/<b>/uranium-<left>.webp`, for 4, 3, 2 and 1 Uranium left: one shard more than that, going from the outside
+  in, each leaving a stump. Keys `uranium-<left>` and `uranium-<left>-<b>` (`depositSet`).
+- **Light at night**: `resources/uranium-<left>-glow.webp` for every biome, but the Bloom and the Hollow have their own
+  (`biomes/<b>/uranium-<left>-glow.webp`), their caps' light in it. A full lime: the pale green washed out white over the
+  blue night. Drawn into the night glow map (`resourceGlow`).
+- **In the game** (`resArt`): picked by the tile's own region and by what is left in it (4 or more is the whole), at full
+  size: it loses shards as it is dug instead of shrinking (`resArtScale`). Argos and the space maps draw the Desert's, as
+  with the others. The Hollow's set is also what Hollowgate's caves draw, where all that map's Uranium lies. Without the images, the drawing in code (`drawResource`).
+- **Made by** `renderer/tools/render_uranium.sh` (`renderer/b/deposits.js`, `?c=uranium&n=<left>&bio=<b>`, finished by
+  `renderer/post/uranium_post.py`), then `renderer/tools/install_deposits.py`.
 
 ### Batch 69: the naval war, the Destroyer and the Coastal Battery (installed)
 
