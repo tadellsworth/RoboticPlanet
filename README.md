@@ -292,6 +292,11 @@ how goods move.
   in `S.contingency` (`cs`, `ord`, `convoy`; `checkSave`). The panel (`cgFile`, `cgFileAct`) opens by itself once a year
   while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, battles, balance; with
   a campaign and a battle saved by the version before, in `tools/fixtures`).
+  **Several people on one globe** (being built: CONTINGENCY.md, Multiplayer): `contNewRun`'s `people` (`{ cs, name, team }`, two to
+  four) gives the first sides to people; the run then has `run.mp` (`names`, `teams`; `me`, this device's side, for the
+  screens only: `contMe`), `run.pacts` (alliances) and a report for each person (`contReportOf`). The rules ask
+  `contPeople`, `contHere` (a person, and not `away`), `contAllies`, `contTeam` and `contWon`, never "side 0"; a solo run has none
+  of these fields. Test: `node tools/contingency-mp-test.js`.
   **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
@@ -7746,6 +7751,8 @@ tools/contingency-atlas-test.js Contingency's territories, borders and crossings
                           land on the right territory (Node)
 tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |
                           balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
+tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
+                          person's report, saves (Node)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser

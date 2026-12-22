@@ -360,8 +360,47 @@ Each stage gets tested and shipped to `main` before the next starts.
    - a short first-turn walkthrough inside Contingency (the Missions stay the tutorial for the matches themselves);
    - AI-vs-AI runs for balance.
 
-**Later:** 2 to 4 players on the same globe, as allies or against each other **(owner)**. The engine keeps everything
-in orders and seeded state from the start so that this is possible later.
+9. **Several people on one globe:** see *Multiplayer*, next.
+
+## Multiplayer: two to four people on one globe (plan approved Dec 22 2026; being built)
+
+Two to four people share one globe; the computer plays any vanguard no one takes. Solo stays exactly as it is.
+
+**The room.** The host opens a room (the usual five-letter code), picks the campaign's settings and the way to play:
+every vanguard for itself, two against two, or everyone here together against the computer. Each person takes a
+callsign, one each. A team wins together: its Uplinks count as one to the end.
+
+**A year.**
+1. **Plan.** Everyone plans at once: spending, sealed orders, moves. Nobody sees anybody else's. The host's clock can
+   be off, or 2, 3 or 5 minutes.
+2. **Ready.** When everyone is ready (or the clock runs out), all orders are shown together.
+3. **Battles,** in one list. Those that share no person start together; anyone free can look round the globe.
+   - Two people: an online match on that ground. It's auto-resolved only if both agree.
+   - A person against the computer: Play or Auto-resolve, as alone. An ally with a Command Group next door can join.
+   - A person against the Murmur: as alone. Computer against computer: auto-resolved.
+   - **Battles each (owner):** one per person per year is the default, *Every battle* a host's setting. A battle
+     between two people comes first if both have one to play.
+4. **Report.** Each person gets their own, their own lines first.
+
+**Deals.** People offer each other truces: five years, and breaking one costs what it always has. The Truce Broker
+works on people too: they can't refuse. Sealed orders stay secret until the year's report.
+
+**Stopping and coming back.** Every device keeps the campaign after every step, and the newest copy counts. **Anyone
+who was in it can bring it back (owner):** open it from Campaigns, share the room code, and everyone gets their own
+vanguard. **Someone missing for an evening (owner):** the computer holds their ground. It defends, attacks nobody,
+picks no sealed orders and saves their Reserve, and hands everything back the moment they join. Someone who quits for
+good becomes a computer rival, or a new person takes their place.
+
+**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, with its own balance.
+
+**How it works.** One device (the host) works out each step of the year and sends everyone the whole run, about 20 KB,
+so nothing depends on two browsers rounding alike (`contOdds`). Battles with two or more people in them are lockstep
+games, as every online match is. The relay's server code doesn't change.
+
+**In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
+shared year, battles auto-resolved; (3) battles between people and beside each other; (4) stopping and coming back;
+(5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
+when a whole campaign can be played.
 
 ## Decided Nov 21, and still open
 
