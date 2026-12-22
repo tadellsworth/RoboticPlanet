@@ -187,11 +187,20 @@ function mplAtlas(M) {
         const r = d[t * 4], gg = d[t * 4 + 1], b = d[t * 4 + 2];
         M.land[t] = b > r + 14 && b >= gg - 6 && r < gg && gg < 170 ? 0 : 255; // (the sea, for the sun's glint on it: not the Bloom's violet, nor the ice)
       }
+      mplSoften(M);
       M.atlas = 'ok';
     } catch (e) { M.atlas = 'no'; }
   };
   img.onerror = () => { M.atlas = 'no'; };
   img.src = (typeof window !== 'undefined' && window.ITHACA_MAP) || 'art/lore/ithaca-map.webp';
+}
+
+/** The atlas's lights are single texels: each spread over its neighbours, falling off, so a town is a glow and not a block.
+ * (Till the finer picture of them comes, mplHd, and for good in the one-file build.) */
+function mplSoften(M) {
+  const { W, H, lights } = M, K = [1, 4, 6, 4, 1], a = new Float32Array(W * H);
+  for (let t = 0; t < W * H; t++) if (lights[t]) { const j = t - t % W; for (let k = 0; k < 5; k++) a[j + (t - j + k - 2 + W) % W] += lights[t] * K[k] / 16; }
+  for (let t = 0; t < W * H; t++) { let v = 0; for (let k = 0; k < 5; k++) v += (a[t + (k - 2) * W] || 0) * K[k] / 16; lights[t] = v < 8 ? 0 : v * 1.4; }
 }
 
 /** The sharper colour for the big planet of the menu's Home: the Contingency globe's surface (art/globe/ithaca-2048.webp,
@@ -380,7 +389,8 @@ function mplShade(t, st) {
     const fk = L0.fk[j], air = L0.air[j];
     r = r * fk + 77 * air; g = g * fk + 140 * air; b = b * fk + 255 * air;
     const night = L0.night[j];
-    if (night > 0) { const Lt = M.lights[ti] / 255; if (Lt) { const a = Lt * night * (1 - 0.7 * cl); r += 255 * a; g += 190 * a; b += 110 * a; } }
+    if (night > 0) { const Lt = M.lights[ti] / 255; if (Lt) { const a = Lt * night * fk * fk * (1 - 0.7 * cl); // (dimmer toward the edge, through more air)
+      r += 255 * a; g += 190 * a; b += 110 * a; } }
     const o = k * 4;
     px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255 * e;
   }

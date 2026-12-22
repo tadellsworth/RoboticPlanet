@@ -7448,7 +7448,7 @@ clouds' drift (`natureCloudTime`).
   `art/lore/ithaca-map.webp`, the planet made small by `tools/atlas/make.py pack` (512×256, no labels or borders), its alpha the colonies' night lights (towns
   along the coasts and in the territories' hearts; `mplAtlas` reads it; inline as `window.ITHACA_MAP` in the one-file
   build), drawn up smoothly into a 1024 × 512 map, its colour then sharpened from the Contingency globe's
-  `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build). The clouds are the globe's
+  `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build; till then the small atlas's own lights, softened: `mplSoften`). The clouds are the globe's
   (`mplClouds`), else made from a fixed seed (`mplMakeMap`, a few rows a frame at launch, at half the map's resolution), and so is a face of its own
   (the old coral patchwork) until the picture comes, at most `MPLANET.atlasWait` seconds, or if it can't be had (a page
   opened from a file, whose canvas can't be read). It is shaded per
