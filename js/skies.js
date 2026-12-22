@@ -45,9 +45,12 @@ function noSkiesWhy(shape) {
   return '';
 }
 
+/** Do the menus offer them: on Large maps and up (size: SIZE_PRESETS), under the sky (shape -1: Random, any map type)? */
+function skiesOffered(shape, size) { return size >= 2 && (shape < 0 || !noSkiesWhy(shape)); }
+
 /** Start both, as a new game asks (from newGame, with the bases and buildings in). */
 function skiesStart(opts) {
-  if (noSkiesWhy(S.settings.shape)) return;
+  if (noSkiesWhy(S.settings.shape) || S.horde || S.scen) return; // (Horde's waves and the co-op scenarios have nights of their own)
   if (opts.movingNight) { S.settings.movingNight = 1; mnStart(); }
   if (opts.localStorms) { S.settings.localStorms = 1; S.ls = { next: LSTORM.first, n: 0, seq: 0, list: [], cov: S.players.map(() => 0), last: [] }; }
 }

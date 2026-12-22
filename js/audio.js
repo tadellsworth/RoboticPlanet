@@ -1990,8 +1990,10 @@ function weatherSound() {
   if (!S) return null;
   const E = S.event;
   if (E && E.type === 'dust' && S.time >= E.t0 && S.time < E.t1) return { kind: 'sand', k: Math.max(0, Math.min(1, (S.time - E.t0) / 15, (E.t1 - S.time) / 15)) };
-  if (typeof weatherOn !== 'function' || !weatherOn() || typeof weatherAt !== 'function') return null;
-  return weatherAt(S.time);
+  const L = S.ls ? stormSound() : null; // (a local storm, by how far off it blows: js/skies-draw.js)
+  if (typeof weatherOn !== 'function' || !weatherOn() || typeof weatherAt !== 'function') return L;
+  const W = weatherAt(S.time);
+  return L && (!W || L.k > W.k * 0.6) ? L : W;
 }
 
 /**
@@ -2093,7 +2095,7 @@ function natureBeds(live, dt, zl, b, sway, wx) {
   // the game's clock: when they're up) over their tunnels too, more often the more of them there are. In the Hollow, their
   // lair (an always-night map), it never stops, louder toward the Deep's mound (LORE.md), and goes dead silent in the lull
   // before each surge (murmurLull: a minute of nothing, and then they come).
-  const up = on && typeof murmurNight === 'function' && S.wildlife && murmurNight(S.time), lull = on && typeof murmurLull === 'function' && S.wildlife && murmurLull(S.time);
+  const up = on && typeof murmurNight === 'function' && S.wildlife && (S.mn ? darkAt(R.cam.x, R.cam.y) : murmurNight(S.time)), lull = on && typeof murmurLull === 'function' && S.wildlife && murmurLull(S.time);
   const lair = on && S.wildlife && !!S.hollow;
   let near = Math.max(WORLD.nest || 0, up ? 0.8 * (WORLD.tun || 0) : 0);
   if (lair) near = Math.max(near, 0.35 + 0.5 * (WORLD.deep || 0));

@@ -4454,6 +4454,18 @@ body.deck .agcards.row :is(.frcard, .fr-head) { display: none; }
 body.deck #season { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
 .season-chip[hidden] { display: none; }
 @media (max-width: 720px) { .season-chip .ck-l { display: none; } }
+/* Moving night, beside the clock (updateNightChip): when night reaches your base; amber in the minute before it. */
+.night-chip { color: #dfe6ff; }
+.night-chip .nc-mark { color: #b8c8ff; }
+.night-chip.dark { color: #ffe9c4; border-color: rgba(150, 170, 255, 0.5); }
+.night-chip.dark .nc-mark { color: #ffd166; }
+.night-chip.soon { border-color: #ffb547; box-shadow: 0 0 10px rgba(255, 150, 71, 0.35); color: #ffe3b0; }
+body.deck #night-chip { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
+.night-chip[hidden] { display: none; }
+@media (max-width: 720px) { .night-chip .ck-l { display: none; } }
+/* Local storms (updateStormCard). */
+.event-card.storm-card { background: #1b222c; border-color: rgba(190, 210, 230, 0.4); color: #e8f0f8; }
+.storm-card .st-row + .st-row { margin-top: 7px; padding-top: 7px; border-top: 1px solid rgba(190, 210, 230, 0.2); }
 
 /* Highlight a resource (js/reshl.js, Shift+X): the minimap's FIND tag (bottom left, over the camera spots' pips; lit in the picked kind's colour),
    the picker under the minimap, and the hover tag over a field on the minimap. */

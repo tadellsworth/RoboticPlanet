@@ -27,7 +27,7 @@ function wxCount(n) { return Math.max(1, Math.round(n * gfx().wx)); }
 function weatherAt(t) {
   if (!S || !S.settings) return null;
   const kind = WEATHER.kinds[biome()];
-  if (!kind) return null;
+  if (!kind || (S.ls && (kind === 'sand' || kind === 'snow' || kind === 'rain'))) return null; // (Local storms: those come as storms of their own)
   const n = Math.floor(t / WEATHER.slot), seed = (S.seed || 1) | 0;
   if (n < 1 || hash2(seed, n, 71) >= WEATHER.chance) return null;
   const t0 = n * WEATHER.slot + 40 + hash2(seed, n, 72) * 160, len = 80 + hash2(seed, n, 73) * 90;

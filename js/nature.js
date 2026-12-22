@@ -459,6 +459,7 @@ function natDayPos() {
   if (TOD.over != null && todForced() !== 'night') return ((TOD.over % TOD_LEN) + TOD_LEN) % TOD_LEN;
   const m = todMode();
   if (m !== 'cycle' || todHeld() || !S) return null;
+  if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   return ((S.time % TOD_LEN) + TOD_LEN) % TOD_LEN;
 }
 

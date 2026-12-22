@@ -24015,7 +24015,7 @@ function murmurDawn() {
   M.plans = [];
   const dead = (M.dead || []).filter((d) => mzIn(d)); // (Moving night: this band's)
   for (const d of dead) addFx('dust', d.x, d.y, { r: 0.5 });
-  M.dead = MZ ? M.dead.filter((d) => !dead.includes(d)) : []; M.dark = [];
+  M.dead = MZ ? (M.dead || []).filter((d) => !dead.includes(d)) : []; M.dark = [];
   for (const P of S.players) if (!P.absent && !P.out && (!MZ || mzIn(getE(P.lander) || { x: -99, y: 0 }))) postMsg(P.id, alwaysNightMap() ? 'The surge ebbs: the Murmur go back down their tunnels.'
     : `Dawn: the Murmur go back down their tunnels${n ? '' : ' (none came up near anyone)'}. Their nests and exits are still out there: strike them by day.`, undefined, undefined, 'info');
 }
