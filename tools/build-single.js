@@ -167,10 +167,10 @@ let orbitalBytes = 0;
 }
 
 // The Contingency globe's surface (art/globe/: js/contingency-draw.js) goes in two bundles beside the page too: globe.js
-// (the 2048 picture and the clouds, fetched when Contingency first opens) and globe-hd.js (the 4096 one, only on a big or
+// (the 2048 picture, the clouds and the night lights, fetched when Contingency first opens) and globe-hd.js (the 4096 one, only on a big or
 // sharp screen).
 let globeBytes = 0;
-for (const [file, names] of [['globe.js', ['ithaca-2048.webp', 'ithaca-clouds.webp']], ['globe-hd.js', ['ithaca-4096.webp']]]) {
+for (const [file, names] of [['globe.js', ['ithaca-2048.webp', 'ithaca-clouds.webp', 'ithaca-night.webp']], ['globe-hd.js', ['ithaca-4096.webp']]]) {
   const data = {};
   for (const n of names) data['art/globe/' + n] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/globe', n)).toString('base64')}`;
   const js = `window.GLOBE_DATA = Object.assign(window.GLOBE_DATA || {}, ${JSON.stringify(data)});\n`;
@@ -192,7 +192,7 @@ html = html.replace('<meta name="terrafall-build" content="dev">', `<meta name="
 
 // The menu planet's face (art/lore/ithaca-map.webp, the atlas made small: js/menuplanet.js) is small enough to go inline.
 const ithacaMap = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/lore/ithaca-map.webp')).toString('base64')}`;
-// ...and so are its clouds (the Contingency globe's, art/globe/ithaca-clouds.webp, 13 KB).
+// ...and so are its clouds (the Contingency globe's, art/globe/ithaca-clouds.webp, 42 KB).
 const ithacaClouds = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/globe/ithaca-clouds.webp')).toString('base64')}`;
 
 // The main menu's Campaigns pictures (art/menu/: small crops of the Lore guide's art) are small enough to go inline too.

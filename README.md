@@ -190,8 +190,8 @@ how goods move.
 - **Contingency** (`js/contingency.js`, the engine; `js/contingency-ui.js`, the screens; CONTINGENCY.md, the plan): a
   replayable campaign on the globe of Ithaca I, opened by the main menu's **Contingency** button (`openContingency`, the
   one way in, for the menu's Campaigns area to take over). One turn is one year on the Arrival clock, T+1 to T+31. The
-  atlas is `js/contingency-atlas.js`, written by `tools/atlas/contingency_table.py` from what `tools/atlas/atlas.py`
-  leaves in `tools/atlas/out/` (run atlas.py first): 28 territories (`CONT_TERR`: id, name, region, lon, lat), the land
+  atlas is `js/contingency-atlas.js`, whose places are written by `tools/atlas/make.py lines` from the planet's drawn land
+  (the rules in it never change with the picture: `tools/contingency-atlas-test.js`): 28 territories (`CONT_TERR`: id, name, region, lon, lat), the land
   borders where atlas cells touch (`CONT_LAND`), the sea crossings (`CONT_SEA`, CONTINGENCY.md's table, plus the Shoals'
   own channel), the way down to the Hollow from Violet Reach (`CONT_BELOW`), orbit from Pathfinder's Landing to Argos
   (`CONT_ORBIT`; an Orbital Lift adds its own) and a 256 × 128 territory map of the globe (`CONT_CELLS`, run-length
@@ -230,10 +230,12 @@ how goods move.
   wheel or the arrow keys): over the stars (`#cg-stars`), a WebGL canvas just round the globe (`#cg-gl`, `cglRender`:
   one fragment shader samples `art/globe/ithaca-2048.webp`, or `ithaca-4096.webp` once the globe is over `CGL.hdAt`
   device px across, for a soft terminator from the upper-left light, the sea's glint off the picture's land mask, the
-  clouds, the haze at the limb and the halo; at `CGL.moveDpr` while it turns, sharp again when it stops); without
+  clouds (thinner over land, `CGL.landCloud`, so the regions read), the haze at the limb, the halo and, on the night
+  side, the towns' lights from `ithaca-night.webp`, faint where nobody holds the ground and bright where a colony does
+  (`CGL.lights`); at `CGL.moveDpr` while it turns, sharp again when it stops); without
   WebGL, on a software renderer (`WEBGL_debug_renderer_info`: SwiftShader, llvmpipe...), when the first
   `CGL.slowChecks` full draws average over `CGL.slowMs` (50 ms), or from a page opened as a file, the globe is shaded
-  per pixel instead for the rest of the session (`cgDraw2d`: the same 2048 picture and clouds read as pixels, up to
+  per pixel instead for the rest of the session (`cgDraw2d`: the same 2048 picture, clouds and lights read as pixels, up to
   `CGL.flatMax` px across, `CGL.flatMove` while it turns, made again only when the view or tints change). The clouds
   are a layer of their own drifting slowly east over the ground (`cglCloud`: `CGL.cloudDrift`, a lap in about 18 minutes,
   by the page's clock, still with reduce motion on): in WebGL only `#cg-gl` is drawn again, each `CGL.cloudStep` device
@@ -243,7 +245,7 @@ how goods move.
   `cglTint` when owners, the pick or the targets change) and outlined in their colour with a dark casing, the picked
   territory in white and the move or weapon targets in yellow (dashed for a weapon), and the borders on land are thin
   pale lines, a little stronger between regions (`cglLines`): all smooth lines from `js/contingency-globe.js`
-  (`CONT_RINGS`, `CONT_BORDERS`, written by `tools/atlas/globe_borders.py`), and a tap picks the territory whose
+  (`CONT_RINGS`, `CONT_BORDERS`, written by `tools/atlas/lines.py`), and a tap picks the territory whose
   outline holds it (`cglPick`). Markers for Uplinks, homes, groups, forts and the Murmur, Argos as a little cratered
   moon beside it (`cglMoon`) with its two halves, and the orders as arcs; a group is moved by Move and a tap, or by dragging its
   pill (or its territory's marker) onto a neighbour (`cgDown` picks it up, `cgUp` gives the order); a territory card (`cgCard`), the Spend panel, the battle
@@ -5497,8 +5499,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Long Silence (`musicLore`; see Sound). Its pictures are `data-src` until it first opens,
   then all fetched at once, so the service worker keeps them for offline play, and `tools/build-single.js` puts them in a
   bundle beside the page (`dist/lore.js`, fetched when the guide first opens, so the page stays under 16 MB):
-  `art/lore/ithaca.webp` (Ithaca I from orbit, the Ring, Argos and Corvane: `renderer/b/lore_planet.js` and
-  `renderer/post/lore_planet.py`), `art/lore/atlas.webp` (the atlas, LORE.md: The atlas, made by `tools/atlas/atlas.py`;
+  `art/lore/ithaca.webp` (Ithaca I from orbit, the Ring, Argos and Corvane: `tools/atlas/make.py orbit`), `art/lore/atlas.webp` (the atlas, LORE.md: The atlas, made by `tools/atlas/make.py atlas`;
   on The atlas page a tap enlarges it over the whole screen to pan with a finger, a tap or Esc closing it, as does a page
   turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game),
   `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_moles.js`
@@ -7479,11 +7480,10 @@ clouds' drift (`natureCloudTime`).
   Corvane is behind its left limb, the light fixed from the front, a little left and above (`mplState`), so the thin
   night side on the right shows the colonies' lights. It turns west to east (the land moves to the right), opening with
   the Rust toward you; its face is the atlas (LORE.md: The atlas):
-  `art/lore/ithaca-map.webp`, the atlas made small by `tools/atlas/atlas.py` (`menu_map`: 512×256, no labels or borders,
-  the regions' colours blended at their seams, the ringfall belt's craters), its alpha the colonies' night lights (towns
+  `art/lore/ithaca-map.webp`, the planet made small by `tools/atlas/make.py pack` (512×256, no labels or borders), its alpha the colonies' night lights (towns
   along the coasts and in the territories' hearts; `mplAtlas` reads it; inline as `window.ITHACA_MAP` in the one-file
   build), drawn up smoothly into a 1024 × 512 map, its colour then sharpened from the Contingency globe's
-  `art/globe/ithaca-2048.webp` when that comes (`mplHd`; not in the one-file build). The clouds are the globe's
+  `art/globe/ithaca-2048.webp` and its lights from `ithaca-night.webp` when those come (`mplHd`; not in the one-file build; till then the small atlas's own lights, softened: `mplSoften`). The clouds are the globe's
   (`mplClouds`), else made from a fixed seed (`mplMakeMap`, a few rows a frame at launch, at half the map's resolution), and so is a face of its own
   (the old coral patchwork) until the picture comes, at most `MPLANET.atlasWait` seconds, or if it can't be had (a page
   opened from a file, whose canvas can't be read). It is shaded per
@@ -7741,12 +7741,15 @@ js/main.js                boot and main loop
 art/art-manifest.js       register custom art here
 art/lore/                 the Lore guide's pictures (the planet, the atlas, the regions, the Murmur), and the menu planet's
                           face (ithaca-map.webp, the atlas made small)
-art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp) and clouds
+art/globe/                the Contingency globe's surface (ithaca-2048.webp, ithaca-4096.webp), clouds and night lights
 art/menu/                 the Campaigns cards' pictures (tools/menu_icons.py: Missions, Contingency, Co-op scenarios; the rest 160 px crops of art/lore/) (inline in the one-file build); colony-night.webp and .js, the Colony at night menu background
 art/town/                 Passenger Town's buildings (renderer/tools/install_town.py; town-art.js lists them): loaded only
                           for that map
-tools/atlas/              atlas.py draws the atlas of Ithaca I (LORE.md) and the menu planet's face; globe.py its globe views;
-                          globe_texture.py the Contingency globe's surface (art/globe/), globe_borders.py its outlines
+tools/atlas/              make.py remakes Ithaca I step by step: its land (shape.py, land.py), the globe's and the menu planet's
+                          pictures (paint.py, sky.py), the outlines and places (lines.py), the atlas (atlas.py); data/ is the
+                          land as small files for other tools
+tools/contingency-atlas-test.js Contingency's territories, borders and crossings are what they always were; markers and taps
+                          land on the right territory (Node)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
