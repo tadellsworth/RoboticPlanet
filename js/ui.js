@@ -289,6 +289,7 @@ function initUI() {
   syncVol();
   $('p-help').onclick = () => showHelp();
   $('p-quit').onclick = () => {
+    if (typeof cgmQuitPause === 'function' && cgmQuitPause()) return; // (a battle of a shared campaign: back to the globe)
     if (MP.on) {
       if (!UI.mpQuitArm) { UI.mpQuitArm = true; mpSyncPauseMenu(); return; }
       mpQuit();

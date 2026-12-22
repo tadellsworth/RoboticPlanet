@@ -276,7 +276,7 @@ function polishHudTick() {
 
 /** Surrender is offered in a Versus game still on, to a colony still in. */
 function canSurrender() {
-  return !!(UI.inGame && S && !UI.watch && !S.mission && S.mode !== 'colony' && S.winner < 0 && S.players[ME] && !S.players[ME].out && surrenderTo(ME) >= 0);
+  return !!(UI.inGame && S && !UI.watch && !S.mission && !(S.contingency && S.contingency.mp) && S.mode !== 'colony' && S.winner < 0 && S.players[ME] && !S.players[ME].out && surrenderTo(ME) >= 0);
 }
 function syncSurrender() {
   const b = $('p-surrender');

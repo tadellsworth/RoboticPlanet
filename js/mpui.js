@@ -1004,6 +1004,7 @@ function mpSyncPauseMenu() {
   $('p-quit').textContent = on ? (UI.mpQuitArm ? (kept ? 'Tap again to leave: your partner keeps the colony' : 'Tap again to leave: the computer takes over your colony') : 'Leave the game') : 'Save & quit';
   $('p-quit').classList.toggle('p-arm', on && !!UI.mpQuitArm); // (the long line: a row of its own)
   $('p-saved').hidden = on;
+  if (typeof cgmPauseMenu === 'function') cgmPauseMenu(); // (in a battle of a shared campaign: js/contingency-mp-play.js)
 }
 
 /** Leave a multiplayer game for the main menu (the others' computers run my colony from here). */

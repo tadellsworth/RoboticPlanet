@@ -5,7 +5,8 @@
 //  room:   the shared year (js/contingency-mp.js), several devices side by side on a stand-in for the relay: whole campaigns
 //          with every device's copy the same after each step; nobody's orders sent before everyone's ready; the year the
 //          same whoever is host; the clock; a person dropped, back, gone; a page reloaded; everyone gone; a copy that differs.
-// Run: node tools/contingency-mp-test.js [rules|room]
+//  play:   battles played: who may play what, one a year each, allies beside each other, how they come out, everyone in one gone.
+// Run: node tools/contingency-mp-test.js [rules|room|play]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8');
@@ -99,8 +100,8 @@ if (want('rules')) {
   })()`, c);
 }
 
-if (want('room')) {
-  const c = mk([...RULES, 'contingency-mp']);
+for (const part of ['room', 'play'].filter(want)) {
+  const c = mk([...RULES, 'contingency-battle', 'contingency-mp'], { part });
   vm.runInContext(`(() => {
     // The room: every message numbered and handed to every device in that order, the sender's too, as text (as it travels).
     const room = (n, o = {}) => {
@@ -108,7 +109,7 @@ if (want('room')) {
       const people = [...Array(n)].map((_, i) => ({ cs: (i + (o.k || 0)) % 4, name: 'P' + i, ...(o.teams ? { team: o.teams[i] } : {}) }));
       R.start = () => contNewRun({ seed: o.seed || 11, people });
       R.say = (p) => (m) => { R.line.push(JSON.stringify({ t: 'cg', ...m, p })); };
-      R.join = (p, x = {}) => { const ev = []; const G = cgmDevice({ me: p, gid: 'g', cfg: { clock: o.clock || 0 }, send: R.say(p), now: () => R.t, on: (w) => ev.push(w), ...x }); G.ev = ev; R.dev[p] = { G, on: true, got: R.seq }; return G; };
+      R.join = (p, x = {}) => { const ev = []; const G = cgmDevice({ me: p, gid: 'g', cfg: { clock: o.clock || 0, each: o.each || 'one' }, send: R.say(p), now: () => R.t, on: (w, y) => ev.push(w === 'battle' ? 'battle' + y.b : w), ...x }); G.ev = ev; R.dev[p] = { G, on: true, got: R.seq }; return G; };
       R.deliver = () => { let k = 0; while (R.line.length && k++ < 5000) { const m = JSON.parse(R.line.shift()); m.seq = ++R.seq; const text = JSON.stringify(m); R.log.push(text); for (const d of R.dev) if (d && d.on) { d.got = m.seq; cgmIn(d.G, JSON.parse(text)); } } };
       R.tick = (secs, dt = 1) => { for (let k = 0; k < secs / dt; k++) { R.t += dt; for (const d of R.dev) if (d && d.on) cgmTick(d.G); R.deliver(); } };
       R.see = () => { for (const d of R.dev) if (d && d.on) cgmPresence(d.G, R.dev.map((x) => !!x && x.on)); };
@@ -160,6 +161,7 @@ if (want('room')) {
       }
     };
 
+    if (part === 'room') {
     // 1. whole campaigns: every device's the same after every year; nobody's plan is sent before the reveal
     { let years = 0, off = 0, over = 0, early = 0, spoke = 0, undone = 0, most = 0;
       for (let k = 0; k < 14; k++) {
@@ -280,6 +282,76 @@ if (want('room')) {
       ok(both >= 5 && !early, 'a battle between two people is auto-resolved only when both say so (' + both + ')', { both, early }); }
     { const all = Object.keys(CGM_ACTS).filter((k) => !did[k]); ok(!all.length && did.bcard && did.crew, 'every kind of thing a person can do was done somewhere above', { missing: all, did }); }
     ok(JSON.stringify(cgmCopy(room(2, { seed: 5 }).live()[0].base)).length < 60000, 'a campaign is small enough to send');
+    }
+
+    if (part === 'play') {
+    // 12. battles played: campaigns where people play what they may. A battle "played" here is a made-up outcome, each
+    //     device of those in it sending its own: the first to arrive counts for everyone
+    const outOf = (b, r) => { const W = b.sides[Math.floor(r() * b.sides.length)], n = b.order.length; return { winner: W, survivors: { [W]: Math.floor(r() * 20) }, mega: null, forts: Math.floor(r() * 3), keepMega: false, withdrew: false, razed: { [W]: 5 }, logs: [], hands: b.order.map(() => []), used: b.order.map(() => []), pre: b.order.map(() => -1) }; };
+    const T = { begun: 0, people: 0, beside: 0, over: 0, twice: 0, first: 0, split: 0, off: 0, busy: 0, reload: 0, taken: 0 };
+    const words = (G, r) => {
+      if (G.held || G.C.stage !== 'battles' || !contHere(G.base, G.me)) return;
+      for (const b of cgmOpen(G.base)) {
+        if (G.C.play[b.id] || cgmMyWord(G, b.id)) { if (!G.C.play[b.id] && cgmMyWord(G, b.id) === 'play' && r() < 0.3) cgmWord(G, b.id, 'go'); continue; }
+        if (cgmIn1(G.base, b).includes(G.me)) {
+          const no = cgmWhyNotPlay(G, b, G.me); if (no && no.k === 'first') T.first++;
+          cgmWord(G, b.id, no || r() < 0.3 ? 'auto' : 'play');
+        } else if (cgmMates(G, b)[G.me] !== undefined && r() < 0.8) cgmWord(G, b.id, r() < 0.7 && !cgmSpent(G, G.me, b.id) ? 'join' : 'no');
+      }
+    };
+    const yearOf = (R, r) => {
+      const y = R.live()[0].base.turn, had = {};
+      for (let g = 0; g < 400 && R.live()[0].base.turn === y && R.live()[0].base.phase !== 'over'; g++) {
+        for (const G of R.live()) { if (cgmPlanning(G)) { plan(G, r); cgmReady(G, true); } words(G, r); R.deliver(); }
+        const A = R.live()[0], run = A.base;
+        if (!R.same()) { T.off++; return; }
+        const inIt = Object.values(A.C.play).flatMap((P) => P.who); if (new Set(inIt).size !== inIt.length) T.busy++;
+        for (const id of Object.keys(A.C.play)) {
+          const b = run.battles.find((x) => x.id === +id), P = A.C.play[id];
+          if (!had[id]) { had[id] = P.who.slice(); T.begun++; if (b.order.filter((s) => P.who.includes(s)).length > 1) T.people++; if (b.with) T.beside++;
+            if (contBattleSetup(run, b).seat.some((X, p) => X.side !== b.order[p])) T.split++; }
+          if (r() < 0.15 && R.dev.length > 2) { const p = P.who[0]; R.drop(p); R.join(p); R.see(); R.deliver(); R.tick(1); T.reload++; if (!R.dev[p].G.C || !R.dev[p].G.C.play[id]) T.off++; }
+          if (r() < 0.4) { for (const s of P.who) if (R.dev[s].G.C.play[id]) cgmResult(R.dev[s].G, +id, P.e, outOf(b, r)); R.deliver(); const N = R.live()[0], c2 = N.base.battles.find((x) => x.id === +id); if (N.C.play[id] || (N.base.turn === y && c2 && !c2.result)) T.taken++; T.over++; }
+        }
+        if (!R.o.all) { const n = {}; for (const w of Object.values(had)) for (const s of w) n[s] = (n[s] || 0) + 1; if (Object.values(n).some((x) => x > 1)) T.twice++; }
+        R.tick(1);
+      }
+      if (R.live()[0].base.turn === y && R.live()[0].base.phase !== 'over') T.stuck = (T.stuck || 0) + 1;
+    };
+    for (let k = 0; k < 12; k++) {
+      const n = 2 + k % 3, all = k % 4 === 3, R = room(n, { k, seed: 3000 + k * 13, each: all ? 'all' : 'one', teams: [null, [1, 1, 1], [1, 1, 2, 2]][n === 3 ? 1 : n === 4 ? 2 : 0] }), r = dice(k * 91 + 5); R.o = { all };
+      for (let y = 0; y < 31 && R.live()[0].base.phase !== 'over'; y++) yearOf(R, r);
+      if (!R.same() || !contValid(cgmCopy(R.live()[0].base))) T.off++;
+    }
+    ok(T.begun > 60 && T.people > 5 && T.beside > 5 && T.over === T.begun && !T.off && !T.stuck && !T.taken, 'a dozen campaigns with their battles played: the same on every device', T);
+    ok(!T.twice && !T.busy, 'one battle a year each (or every one, if the host set it), one at a time', T);
+    ok(T.first > 0, 'a battle against a person comes first', T);
+    ok(!T.split && T.reload > 5, 'the seats stay as they were when it began, and a page reloaded in it is still in it', T);
+
+    // 13. a battle everyone in it has left: called off, and auto-resolved; one nobody has the game of any more: again
+    { let done = 0;
+      for (let k = 0; k < 40 && done < 2; k++) {
+        const R = room(2, { seed: 4000 + k }), r = dice(k + 3), A = R.dev[0].G, B = R.dev[1].G;
+        for (let y = 0; y < 8 && !Object.keys(A.C.play).length && A.base.phase !== 'over'; y++) for (let g = 0; g < 30; g++) {
+          for (const G of [A, B]) { if (cgmPlanning(G)) { plan(G, r); cgmReady(G, true); } if (G.C.stage === 'battles') for (const b of cgmOpen(G.base)) if (cgmIn1(G.base, b).includes(G.me)) cgmWord(G, b.id, G.me === 1 && !cgmWhyNotPlay(G, b, 1) ? 'play' : 'auto'); } R.deliver();
+          if (Object.keys(A.C.play).length || A.C.stage === 'over') break;
+        }
+        const id = +Object.keys(A.C.play)[0], P = id && A.C.play[id]; if (!P || P.who.length !== 1 || P.who[0] !== 1) continue;
+        const n = A.base.mp.n, b = A.base.battles.find((x) => x.id === id);
+        if (done === 0) {
+          B.send({ k: 'again', b: id, e: 0 }); B.send({ k: 'again', b: id, e: 0 }); R.deliver();
+          const once = A.C.play[id].e === 1; cgmResult(B, id, 0, outOf(b, r)); R.deliver();
+          ok(once && A.C.play[id] && R.same() && B.ev.filter((x) => x === 'battle' + id).length === 2, 'a battle whose game is lost begins again, once; the old one no longer counts', { e: A.C.play[id] });
+          R.drop(1); R.tick(120); const held = A.base.sides[1].away === 1 && !b.result && cgmLeft(A) === null; R.tick(CGM.hold + 10);
+          ok(held && b.result && !b.result.played, 'everyone in it away: it waits for them a while, then it is auto-resolved', { held, r: b.result });
+        } else { cgmBye(B); R.deliver(); ok(b.result && !b.result.played && R.same(), 'and at once when they leave the room', b.result); }
+        done++;
+      }
+      ok(done === 2, 'both seen', done); }
+    // 14. an outcome that couldn't be
+    { const b = { sides: [0, 1], order: [0, 1] }, good = outOf(b, dice(1));
+      ok(!!cgmOutcome(b, good) && [null, 5, {}, { winner: 2 }, { winner: '0' }].every((x) => cgmOutcome(b, x) === null) && cgmOutcome(b, { winner: 1, hands: [['toString'], []], used: [[], []], pre: [0, 0], survivors: { 1: -5 }, mega: 'constructor', forts: 77 }).hands === null && !('forts' in cgmOutcome(b, { winner: 1, forts: 77 })), 'an outcome that could not be is refused, or cut to what can'); }
+    }
   })()`, c);
 }
 

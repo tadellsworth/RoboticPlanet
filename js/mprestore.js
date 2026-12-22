@@ -89,7 +89,7 @@ function mprAgo(e) { const m = Math.max(0, Math.round((S.time - e.time) / 60)); 
 function mprSyncPause() {
   const group = $('p-mpr-group');
   if (!group) return;
-  const show = MP.on && !MPJ.on && UI.inGame && !!S && S.winner < 0 && mpIsHost();
+  const show = MP.on && !MPJ.on && UI.inGame && !!S && S.winner < 0 && mpIsHost() && !S.contingency; // (none in a campaign's battle)
   group.hidden = !show;
   if (!show) return;
   const list = MPR.points.filter((e) => e.time <= S.time + 1e-6), row = $('p-mpr-row'), hint = $('p-mpr-hint');
