@@ -39,6 +39,7 @@ const FAUNA_SONG = { jungle: 1, autumn: 1, savanna: 1, swamp: 1, tropical: 1 };
  * n: how many in a group; z: the zoom (px a tile) it is drawn from; size: its length in tiles; col: body, light, dark.
  * Sizes are kept true to each other (owner, Dec 22 2026): about 2.7 m of animal to the tile, a vulture's wings a little
  * wider than a wildebeest is long; only the smallest (songbirds, lizards, beetles) are drawn larger, to be seen at all.
+ * stride: the ground a full turn of the legs covers, walking and running, in tiles (the strips' own step: its feet stay put).
  * alt: the habitat it takes where a cell has too little of hab (deer: the forest edges, away from lakes); high: how high
  * it soars (tiles); bold: it doesn't flee the fighting (the scavengers, the geese passing high over).
  */
@@ -47,7 +48,7 @@ const FAUNA_KINDS = {
     speed: 0.42, col: ['#be3a29', '#ef794e', '#6f281f'] },
   turtle: { mode: 'herd', draw: 'turtle', act: 'day', hab: 'shore', alt: 'open', min: 3, p: 0.61, n: [1, 3], z: 16, size: 0.36,
     speed: 0.25, run: 0.88, roam: true, col: ['#6b794c', '#c4b583', '#384531'] },
-  alligator: { mode: 'herd', draw: 'alligator', act: 'all', hab: 'shore', alt: 'open', min: 3, p: 0.55, n: [1, 2], z: 12, size: 0.71,
+  alligator: { mode: 'herd', draw: 'alligator', act: 'all', hab: 'shore', alt: 'open', min: 3, p: 0.55, n: [1, 2], z: 12, size: 0.71, stride: [0.26, 0.585],
     speed: 0.32, run: 2.0, roam: true, col: ['#4f6147', '#94a06b', '#293c32'] },
   hinge: { mode: 'herd', draw: 'hinge', act: 'all', hab: 'open', min: 6, p: 0.71, n: [2, 3], z: 12, size: 0.54,
     speed: 0.38, run: 2.2, roam: true, col: ['#806073', '#e9ac76', '#342839'], lift: 0.27 },
@@ -61,10 +62,10 @@ const FAUNA_KINDS = {
     col: ['#f1f0e8', '#bcc5c7', '#343d42'], ground: true },
   songbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'tree', min: 4, p: 0.8, n: [5, 9], z: 22, size: 0.16, col: ['#6e5a42', '#e2c08a', '#221a14'], forage: 'edge' },
   snowbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'perch', alt: 'open', min: 1, p: 0.55, n: [6, 10], z: 22, size: 0.15, col: ['#ece8e0', '#a07a52', '#3e3630'], ground: true, forage: 'open' },
-  deer: { mode: 'herd', draw: 'deer', act: 'day', hab: 'shore', min: 2, p: 0.7, alt: 'edge', n: [2, 4], z: 12, size: 0.64, speed: 0.32, run: 2.7, spread: 1.5, col: ['#8e5c36', '#e8dccb', '#4a2e1a'] },
+  deer: { mode: 'herd', draw: 'deer', act: 'day', hab: 'shore', min: 2, p: 0.7, alt: 'edge', n: [2, 4], z: 12, size: 0.64, stride: [0.41, 1.05], speed: 0.32, run: 2.7, spread: 1.5, col: ['#8e5c36', '#e8dccb', '#4a2e1a'] },
   // Bison (Steamwells): a small herd grazing the warm grassland between the springs.
-  bison: { mode: 'herd', draw: 'bison', act: 'day', hab: 'open', min: 20, p: 0.6, n: [3, 6], z: 10, size: 1.10, speed: 0.2, run: 2.2, col: ['#5a3a24', '#8a6440', '#20140c'], spread: 2.4 },
-  herd: { mode: 'herd', draw: 'antelope', act: 'day', hab: 'open', min: 26, p: 0.5, n: [5, 10], z: 9, size: 0.75, speed: 0.26, run: 2.9, col: ['#635f57', '#969083', '#232321'], spread: 2.3 },
+  bison: { mode: 'herd', draw: 'bison', act: 'day', hab: 'open', min: 20, p: 0.6, n: [3, 6], z: 10, size: 1.10, stride: [0.55, 1.35], speed: 0.2, run: 2.2, col: ['#5a3a24', '#8a6440', '#20140c'], spread: 2.4 },
+  herd: { mode: 'herd', draw: 'antelope', act: 'day', hab: 'open', min: 26, p: 0.5, n: [5, 10], z: 9, size: 0.75, stride: [0.48, 1.2], speed: 0.26, run: 2.9, col: ['#635f57', '#969083', '#232321'], spread: 2.3 },
   fox: { mode: 'herd', draw: 'fox', act: 'day', hab: 'open', min: 10, p: 0.45, n: [1, 1], z: 14, size: 0.32, speed: 0.6, run: 2.5, col: ['#c0602c', '#f2e6d6', '#2a1a10'], roam: true },
   hare: { mode: 'herd', draw: 'hare', act: 'day', hab: 'open', min: 12, p: 0.55, n: [1, 3], z: 16, size: 0.23, speed: 0.45, run: 3.2, col: ['#f4eee2', '#ffffff', '#3a3632'], hop: true, spread: 2.4, roam: true },
   arcticfox: { mode: 'herd', draw: 'fox', act: 'night', hab: 'open', min: 16, p: 0.4, n: [1, 1], z: 14, size: 0.32, speed: 0.75, run: 2.5, col: ['#e2e2de', '#ffffff', '#6c6c74'], roam: true, tracks: true, lift: 0.3 },
@@ -617,6 +618,8 @@ function faunaBotNear(bots, x, y, r) {
   for (const u of bots) { const d = dist2(u.x, u.y, x, y); if (d < bd) { bd = d; best = u; } }
   return best;
 }
+/** Is a walker with a stride of its own (the herds, the alligator) at a run? Coming in at twice its walk is still a walk. */
+function faunaRuns(m, K) { return m.sp > K.run * 0.4; }
 function faunaMember(x, y) { return { x, y, h: 0, f: Math.random() * Math.PI * 2, ph: Math.random() * 10, tx: x, ty: y, sp: 0, t: Math.random() * 4, fly: 0, wait: 0 }; }
 /** A spot near (x, y) within r tiles where a walker can stand (and rest), or (x, y) itself. */
 function faunaNearSpot(x, y, r, hab, herd, gap) {
@@ -766,7 +769,7 @@ const FAUNA_MODES = {
         }
         if (m.mv) {
           const there = faunaMove(m, dt);
-          m.ph += dt * (K.hop ? 9 : 4 + m.sp * 7);
+          m.ph += dt * (K.hop ? 9 : K.stride ? (m.sp * Math.PI * 2) / K.stride[faunaRuns(m, K) ? 1 : 0] : 4 + m.sp * 7);
           if (K.hop) m.h = Math.abs(Math.sin(m.ph)) * Math.min(0.12, m.sp * 0.05);
           if (K.tracks && Math.hypot(m.x - (m.px ?? m.x + 1), m.y - (m.py ?? 0)) > 0.17) { m.px = m.x; m.py = m.y; F.prints.push({ x: m.x, y: m.y, f: m.f, s: (m.side = -(m.side || 1)), t: F.t }); if (F.prints.length > 400) F.prints.shift(); }
           if (there) { m.mv = 0; m.h = 0; m.t = 1.5 + Math.random() * 5; if (a.st === 'flee') m.alert = 3; }
@@ -1180,8 +1183,10 @@ function faunaShadeFrame() {
   const F = FAUNA, st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
   const key = st ? st.mul.map((x) => x.toFixed(3)).join() + st.add.map((x) => x.toFixed(3)).join() : 'day';
   if (key !== F.shadeKey) { F.shadeKey = key; F.shade.clear(); }
-  // (the sprites' grade: the same light, in steps of 0.03, so a strip is re-graded a dozen times through a dusk, not every frame)
+  // (the sprites' grade: the same light, in steps of 0.03, so a frame is re-graded a dozen times through a dusk, not every frame)
+  const was = F.sprKey;
   F.sprKey = st ? st.mul.concat(st.add.map((x) => x * 4)).map((x) => Math.round(x / 0.03)).join() : 'day';
+  if (F.sprKey !== was) FAUNA_ART.step++;
   FAUNA_ART.regrade = 0;
 }
 
@@ -1444,6 +1449,8 @@ function faunaWings(ctx, x, y, s, f, flap, cols, part, o) {
 function faunaSide(m) { const c = Math.cos(m.f); if (c > 0.25) m.dir = 1; else if (c < -0.25) m.dir = -1; return m.dir || (m.dir = c < 0 ? -1 : 1); }
 /** A soft round shadow under something on the ground. */
 function faunaShadow(ctx, x, y, rx, ry) { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x + rx * 0.15, y + ry * 0.5, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+/** The shadow under a standing herd animal's four hooves: `back` of its size behind (x, y), whichever way it faces. */
+function faunaHoofShadow(ctx, x, y, s, m, back, w) { faunaShadow(ctx, x - faunaSide(m) * back * s - w * s * 0.09, y - s * 0.03, w * s, s * 0.075); }
 
 /** Jointed fore and hind legs, with far feet offset to match the game's raised side view. */
 function faunaHoofLegs(ctx, m, run, bob, hind, fore, rump, chest, width, shade, coat) {
@@ -1528,7 +1535,7 @@ const SOARING_BIRDS = {
  * and snowbird (in flight and perched), the hawk and the vulture, the owls and the geese in flight (the V too), the hinge-back
  * and the ash beetle, and the whale's blow. Each FAUNA_DRAW entry below draws its sprite once the art is in, and its code
  * shapes until then (or without the art, or drawn very small). Frames follow the same phases the code shapes move on; night
- * is the same grade faunaCol gives the code colours, applied to a copy of the strip that is kept until the light changes.
+ * is the same grade faunaCol gives the code colours, applied to a copy of each frame drawn, kept until the light changes.
  * FAUNA_SHEET: a kind's sheet (its art keys are fauna-<sheet>-<pose>[-shadow|-glow][-<biome>]); FAUNA_SHEET_LIFT: how much
  * of its own colour a sheet keeps at night at least (the code shapes' parts keep more or less of theirs, each).
  */
@@ -1537,8 +1544,9 @@ const FAUNA_SHEET = { songbird: 'songbird', snowbird: 'snowbird', hawk: 'hawk', 
   alligator: 'alligator', lizard: 'lizard', turtle: 'turtle', crab: 'crab', crawler: 'crawler', switchtail: 'switchtail', fox: 'fox', arcticfox: 'arcticfox',
   hare: 'hare', crow1: 'crow', crow: 'crow', raven: 'raven', duskbat: 'bat', embermoth: 'moth', deer: 'deer', bison: 'bison', herd: 'gnu',
   sailwing: 'sailwing', cavewing: 'cavewing', gull: 'gull', heron: 'heron' }; // (the heron: Batch 63)
-const FAUNA_SHEET_LIFT = { hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
-const FAUNA_ART = { keys: null, regrade: 0 };
+const FAUNA_SHEET_LIFT = { alligator: 0.25, bison: 0.15, hinge: 0.4, beetle: 0.3, switchtail: 0.3, moth: 0.65, bat: 0.4, sailwing: 0.4, cavewing: 0.58 };
+const FAUNA_HERDS = new Set(['gnu', 'bison', 'deer', 'stag']); // (Batch 71's hoofed strips: 28 frames)
+const FAUNA_ART = { keys: null, regrade: 0, step: 0 }; // regrade: pixels graded this frame; step: counts the light's steps
 
 /** The loaded art for a sheet's pose (part: '', 'shadow' or 'glow'), or null: the manifest's key found once, with its biome. */
 function faunaArt(sheet, pose, part) {
@@ -1556,39 +1564,42 @@ function faunaArt(sheet, pose, part) {
   return A && A.img && A.img.width ? A : null;
 }
 
-/** A's strip as the light on screen shows it (faunaCol's grade, `lift` of the way back to itself), kept until the light
- *  changes; at most two strips are re-graded a frame (the rest keep their last grade a moment longer). */
-function faunaGraded(A, lift) {
+/** Frame k of A's strip as the light on screen shows it (faunaCol's grade, `lift` of the way back to itself), on a canvas of
+ *  its own kept until the light changes: only the frames being drawn are graded, and past FAUNA_REGRADE pixels a frame the
+ *  rest keep a grade a step or two old a moment longer. By day, or if it can't be graded: the strip itself. */
+const FAUNA_REGRADE = 160000;
+function faunaGraded(A, lift, k) {
   const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
   if (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2])) return A.img;
   if (A.noGrade) return A.img;
-  const key = FAUNA.sprKey + '|' + (lift || 0);
-  if (A.gradedKey === key) return A.graded;
-  if (A.graded && FAUNA_ART.regrade >= 2) return A.graded;
-  FAUNA_ART.regrade++;
-  const w = A.img.width, h = A.img.height, c = A.graded || document.createElement('canvas');
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const key = FAUNA.sprKey + '|' + (lift || 0), cells = A.graded || (A.graded = []);
+  let c = cells[k];
+  if (c && c.key === key) return c;
+  if (c && FAUNA_ART.regrade >= FAUNA_REGRADE && FAUNA_ART.step - c.step <= 2) return c;
+  const px = A.img.height;
+  FAUNA_ART.regrade += px * px;
+  if (!c) { c = document.createElement('canvas'); c.width = c.height = px; }
   const g = c.getContext('2d', { willReadFrequently: true });
-  g.clearRect(0, 0, w, h); g.drawImage(A.img, 0, 0);
+  g.clearRect(0, 0, px, px); g.drawImage(A.img, k * px, 0, px, px, 0, 0, px, px);
   try {
-    const d = g.getImageData(0, 0, w, h), p = d.data, L = lift || 0;
-    const mk = [0, 1, 2].map((k) => st.mul[k] + (1 - st.mul[k]) * L), ak = [0, 1, 2].map((k) => st.add[k] * 255 * (1 - L));
+    const d = g.getImageData(0, 0, px, px), p = d.data, L = lift || 0;
+    const mk = [0, 1, 2].map((n) => st.mul[n] + (1 - st.mul[n]) * L), ak = [0, 1, 2].map((n) => st.add[n] * 255 * (1 - L));
     for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; p[i] = p[i] * mk[0] + ak[0]; p[i + 1] = p[i + 1] * mk[1] + ak[1]; p[i + 2] = p[i + 2] * mk[2] + ak[2]; }
     g.putImageData(d, 0, 0);
   } catch (e) { A.noGrade = true; return A.img; } // (a page opened from file: can't read its own pixels back: the strip as it is, and not tried again for every animal in every frame)
-  A.graded = c; A.gradedKey = key;
+  c.key = key; c.step = FAUNA_ART.step; cells[k] = c;
   return c;
 }
 
 /** Frame k of strip A at (x, y): s the kind's size on screen, f the heading (top-down strips turn with it), flip -1 to
- *  face left (side-on strips), img the strip to draw from (graded, its shadow or its glow). */
+ *  face left (side-on strips), img what to draw from (the strip, its shadow, its glow, or the frame on its own, graded). */
 function faunaSprite(ctx, A, img, k, x, y, s, f, flip) {
-  const px = A.img.height, w = (A.scale || 1) * s, an = A.anchor || [0.5, 0.5];
-  if (!f && flip > 0) { ctx.drawImage(img, k * px, 0, px, px, x - an[0] * w, y - an[1] * w, w, w); return; }
+  const px = A.img.height, w = (A.scale || 1) * s, an = A.anchor || [0.5, 0.5], sx = img.width > px ? k * px : 0;
+  if (!f && flip > 0) { ctx.drawImage(img, sx, 0, px, px, x - an[0] * w, y - an[1] * w, w, w); return; }
   // (turned or flipped about (x, y), then put back exactly: cheaper than a save and restore for each of dozens of animals)
   const c = f ? Math.cos(f) : 1, sn = f ? Math.sin(f) : 0, fl = flip < 0 ? -1 : 1;
   ctx.transform(c * fl, sn * fl, -sn, c, x, y);
-  ctx.drawImage(img, k * px, 0, px, px, -an[0] * w, -an[1] * w, w, w);
+  ctx.drawImage(img, sx, 0, px, px, -an[0] * w, -an[1] * w, w, w);
   ctx.transform(c * fl, -sn, sn * fl, c, 0, 0); ctx.translate(-x, -y);
 }
 
@@ -1604,13 +1615,24 @@ function faunaArtFrame(sheet, pose, m, a) {
     return Math.sin(FAUNA.t * 3 + m.ph * 5) > 0.7 ? 1 : Math.sin(FAUNA.t * 0.7 + m.ph * 3) > 0.8 ? 2 : 0;
   }
   if (pose === 'walk') {
+    if (sheet === 'alligator') {
+      // walk 0..11; basking 12..14, the tail bent left, straight or right: the nearest to where the last step left it, and held
+      const k = Math.floor(cyc(m.ph / TAU) * 12) % 12;
+      return m.mv ? k : k >= 10 || k <= 1 ? 12 : k >= 4 && k <= 6 ? 14 : 13;
+    }
     if (m.mv) return Math.floor(cyc(m.ph / TAU) * 6) % 6;
-    if (sheet === 'alligator') { const w = Math.sin(FAUNA.t * 1.3 + 0.25); return w < -0.33 ? 6 : w > 0.33 ? 8 : 7; } // (the tail sways)
     if (sheet !== 'hinge' && sheet !== 'beetle') return 6;
     return Math.sin(FAUNA.t * (sheet === 'hinge' ? 1.6 : 0.9) + m.ph) > (sheet === 'hinge' ? 0.6 : 0.85) ? 7 : 6; // (the plates breathe open)
   }
   if (pose === 'side') {
-    // foxes, deer, bison and wildebeest: walk 0..5, run 6..11, standing 12, nose down (sniffing, grazing) 13; hares: the bound 0..5 (a half turn of the phase), crouched 6;
+    // deer, stags, bison and wildebeest: walk 0..11, run 12..23, standing 24, grazing 25 and chewing 26, head up on the watch 27
+    if (FAUNA_HERDS.has(sheet)) {
+      const k = Math.floor(cyc(m.ph / TAU) * 12) % 12;
+      if (m.mv) return faunaRuns(m, a.K) ? 12 + k : k;
+      if (m.head) return m.alert > 0 || Math.sin(FAUNA.t * 0.35 + m.ph * 5) > 0.55 ? 27 : 24;
+      return Math.sin(FAUNA.t * 0.8 + m.ph * 3) > 0.45 ? 26 : 25;
+    }
+    // foxes: walk 0..5, run 6..11, standing 12, nose down (sniffing) 13; hares: the bound 0..5 (a half turn of the phase), crouched 6;
     // the switchtail: walk 0..5, still 6
     if (sheet === 'hare' || sheet === 'snowhare') return m.mv ? Math.floor(cyc(m.ph / Math.PI) * 6) % 6 : 6;
     const k = Math.floor(cyc(m.ph / TAU) * 6) % 6;
@@ -1669,7 +1691,7 @@ function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip, sheet) {
     return true;
   }
   const lift = Math.max(a.K.lift || 0, FAUNA_SHEET_LIFT[sheet] || 0);
-  faunaSprite(ctx, A, faunaGraded(A, lift), k, x, y, s, f, flip);
+  faunaSprite(ctx, A, faunaGraded(A, lift, k), k, x, y, s, f, flip);
   const G = faunaArt(sheet, pose, 'glow');
   if (G) {
     // the seam's own light: there by day, brighter at night
@@ -1799,8 +1821,8 @@ const FAUNA_DRAW = {
     const [coat, cream, shade] = a.K.col;
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.038 : 0;
     const graze = !m.mv && !m.head;
-    faunaShadow(ctx, x, y, s * 0.36, s * 0.072);
-    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
+    faunaHoofShadow(ctx, x, y, s, m, 0.05, 0.36);
+    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m), m.antlers && faunaArt('stag', 'side', '') ? 'stag' : 'deer')) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     faunaHoofLegs(ctx, m, run, bob, -0.241, 0.198, -0.351, -0.379, 0.041, shade, coat);
     ctx.translate(0, bob);
@@ -1882,7 +1904,7 @@ const FAUNA_DRAW = {
     const [coat, light, shade] = a.K.col;
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.024 : 0;
     const graze = !m.mv && !m.head;
-    faunaShadow(ctx, x, y, s * 0.43, s * 0.084);
+    faunaHoofShadow(ctx, x, y, s, m, 0.04, 0.4);
     if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     faunaHoofLegs(ctx, m, run, bob, -0.293, 0.205, -0.330, -0.339, 0.055, shade, coat);
@@ -1955,7 +1977,7 @@ const FAUNA_DRAW = {
   bison(ctx, x, y, s, m, a) {
     const [coat, light, shade] = a.K.col;
     const run = m.mv && m.sp > a.K.speed * 1.5, bob = run ? Math.sin(m.ph * 2) * 0.027 : 0;
-    faunaShadow(ctx, x, y, s * 0.42, s * 0.084);
+    faunaHoofShadow(ctx, x, y, s, m, 0.08, 0.4);
     if (faunaArtDraw(ctx, x, y, s, m, a, false, 'side', 0, faunaSide(m))) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(faunaSide(m) * s, s);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2328,7 +2350,8 @@ const FAUNA_DRAW = {
 
   /** Blackwater's broad-snouted alligator, seen from above with a muscular, flexing tail. */
   alligator(ctx, x, y, s, m, a) {
-    faunaShadow(ctx, x - Math.cos(m.f) * s * 0.12, y, s * 0.46, s * 0.14);
+    // (along the body, whichever way it lies, a little to the lower right)
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + Math.cos(m.f) * s * 0.08 + s * 0.03, y + Math.sin(m.f) * s * 0.08 + s * 0.045, s * 0.56, s * 0.18, m.f, 0, Math.PI * 2); ctx.fill();
     if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     const [olive, ridge, dark] = a.K.col;

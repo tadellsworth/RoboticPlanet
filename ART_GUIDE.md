@@ -2153,6 +2153,28 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 71: the wildebeest, bison, deer and alligators, realistic (installed)
+
+The owner's picks from three options each (Dec 22 2026): wildebeest **A**, bison **A**, deer **A** with a stag to match, and
+alligator **C**. They replace Batch 61's strips, which were too thin. Sculpted and rendered by a small C++ engine of their own,
+`renderer/herd` (`build.sh`, then `python3 strips.py [gnu bison doe stag gator]` writes straight into `art/fauna`): a skinned
+body over a jointed skeleton, fur planted as strands, the scene's upper-left sun and soft shading baked in. The unpicked
+options are still in the models (`pick` in `kinds.py`), not in the game. WebP, about 470 KB, about 380 KB more than before;
+all but the deer load with their biome.
+
+| Key | Frames | Scale, anchor | What |
+|---|---|---|---|
+| `gnu-side-savanna` | 28 × 200 | 1.461, [0.4442, 0.7123] | Wildebeest: deep chest, sloping back, dark brindle bands, mane, beard and hooked horns |
+| `bison-side-springs` | 28 × 232 | 1.287, [0.4756, 0.6871] | Bison: shaggy hump and cape, low bearded head, short horns |
+| `deer-side`, `stag-side` | 28 × 176 | 1.505, [0.4261, 0.8652] | White-tailed deer; the stag's sheet when `m.antlers` |
+| `alligator-walk-swamp` | 15 × 224 | 1.941, [0.618, 0.5] | Top-down, nose east: broad scuted back, splayed legs, a tail that swings with the stride |
+
+Hoofed frames (`faunaArtFrame`, `FAUNA_HERDS`): walk 0-11, run 12-23, standing 24, grazing 25, chewing 26, head up on the watch
+27. Alligator: walk 0-11, basking 12-14 with the tail left, straight or right (whichever is nearest to its last step, then
+held). `stride` in `FAUNA_KINDS` is the ground one full turn of the legs covers in the strip, walking and running, in tiles: the
+phase moves by the distance walked, so the feet don't slide (change it only with the art). The shadows stay in code, under
+the four hooves (`faunaHoofShadow`) and along the alligator's body. Night is `faunaGraded`; the code shapes are the fallback.
+
 ### Batch 68: the space maps' last code-drawn parts (installed)
 
 The owner's picks from the round of options for what the space maps still drew in code (Dec 21 2026: "1 A, 2 A, 3 A, 4 C, 5
@@ -2402,14 +2424,13 @@ map matches: the same kit, light, sprite rules and hook. Modelled in `renderer/b
 membrane fliers, the swimming goose, the perched owls, the fish and the dolphin) and in `b/fauna.js`'s bird rig (the crow,
 the raven and the gull: new planforms in `b/fauna_shapes.js`), rendered by `renderer/tools/render_fauna2.sh`, finished by
 `renderer/tools/install_fauna.py` (`ONLY="crab-walk …"` redoes just those). WebP; the batch is about 300 KB (the whole
-fauna set about 530 KB, most of it loaded only with its biome).
+fauna set about 530 KB, most of it loaded only with its biome). The alligator, deer, bison and wildebeest were redrawn in
+Batch 71.
 
 | Key (`fauna-…`) | Frames × px | Scale | What it is |
 |---|---|---|---|
-| `alligator-walk-swamp` | 9 × 160 | 2.1 | Top-down: broad scuted back, raised eyes, a tail that bends with the stride. Walk 0-5; still, the tail swaying left, centre, right |
 | `lizard-walk`, `turtle-walk`, `crawler-walk-hollow`, `crab-walk-tropical` | 7 × 56-64 | 1.12-1.45 | Top-down walkers: walk 0-5, still 6. The crab's legs ripple in turn; the crawler's plates ripple down its length |
 | `fox-side`, `arcticfox-side-polar` | 14 × 80 | 1.55 | Side on: walk 0-5, run 6-11 (longer reach, the brush raised), standing 12, nose down 13. Dark stockings on the red fox |
-| `deer-side`, `bison-side-springs`, `gnu-side-savanna` | 14 × 96-128 | 1.35-1.4 | The hoofed rig, the fox's frames (13 grazing). White flag on the deer, the bison's hump and cape, the wildebeest's mane, stripes and horns |
 | `hare-side`, `snowhare-side-polar` | 7 × 64 | 1.5 | Side on: the bound 0-5 (gathered to stretched out and back over half a turn of the phase, ears laid back), crouched 6. The coat goes by the biome, as in code |
 | `switchtail-side-alien` | 7 × 96 | 1.35 | Side on: the two-legged Bloom walker, its two tails flexing apart in the stride, the vanes folded back while it walks. Walk 0-5, still 6 |
 | `goose-swim-autumn` | 1 × 64 | 1.1 | Side on, sitting on the water line; the code bobs it and keeps its wake and ring |
@@ -2462,7 +2483,7 @@ Sprite rules (for any kind added to the set):
   the feet. A species of one biome has the biome on its keys (LAZY_BIOMES) and loads with it.
 - **Shadows**: fliers' `-shadow` strip (the silhouette in black, softened about 1 px) is drawn where the code drew its shadow
   pass, at the same alpha. Walkers and perched birds keep the code's soft ellipse.
-- **Night**: no re-lit sets; `faunaGraded` applies `faunaCol`'s grade to a copy of the strip, keeping `max(K.lift, sheet
+- **Night**: no re-lit sets; `faunaGraded` applies `faunaCol`'s grade to a copy of each frame drawn, keeping `max(K.lift, sheet
   lift)` of its own colour, re-graded when the light moves a step (0.03). A `-glow` strip (the render's glow pass: the seam's
   light) is added `'lighter'`, at 35% by day and full at night. Eyes and eyeshine stay in code.
 - **Frames** come from the phases the code already moves on (`faunaArtFrame`): the songbird's flap per 2π of its phase,
@@ -4066,6 +4087,7 @@ The Greenreach and Emberwood deer use white-tailed deer proportions, with a slen
 tapered face, pale underside to the tail and antlers on some adults. Long Grass wildebeest
 have a deeper chest, a back that slopes toward the rump, a dark mane and short shoulder bands.
 Both use jointed legs for their walk and run. Their horns, antlers and coats follow the scene lighting.
+The rendered sheets are Batch 71; these are the code shapes drawn until they load.
 
 ### Steamwells (geothermal basin)
 
@@ -4074,7 +4096,7 @@ terraces have bright carbonate lips and darker seams, with the same upper-left l
 other terrain. The 512 px textures tile seamlessly. The six centered transparent scenery sprites
 show baths, stacked pools, a geyser cone, a dry sulfur shelf and vents. The geyser and vents use
 the same tile offsets for their animated steam. The Sky islands use layered limestone canyon art.
-The bison are drawn in `js/wildlife.js` with a tall shoulder hump, a low bearded head and short
+The bison are rendered sheets (Batch 71); the code shapes in `js/wildlife.js`, drawn until they load, have a tall shoulder hump, a low bearded head and short
 upswept horns. Those shapes carry the silhouette at game zoom. The fur accents appear only closer in.
 
 Regenerate the WebP set with
@@ -4096,8 +4118,8 @@ Generate the Shoals' (tropical) WebP assets with
 ### Wildlife silhouettes
 
 Deer have a high, slender neck, articulated legs, pale rump and occasional branching antlers. Wildebeest have
-a heavy shoulder, lower rump, mane, hooked horns and dark hooves. The game draws these shapes and their gait
-from `js/wildlife.js`. Blackwater alligators have low olive bodies, broad rounded snouts, paired rows of
+a heavy shoulder, lower rump, mane, hooked horns and dark hooves. Their rendered sheets are Batch 71; the shapes in
+`js/wildlife.js` stand in until they load. Blackwater alligators have low grey-olive bodies, broad rounded snouts, paired rows of
 raised scutes and muscular tails. Short legs and splayed feet carry each step. The Bloom’s fauna shares
 dark plum plates, warm amber eyes and soft rose highlights. Six-legged hinge-backs open overlapping
 plates along a warm seam. Switchtails balance on hooked feet with two flexing tails and raised sensory vanes.

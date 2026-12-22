@@ -1390,7 +1390,6 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 (Every biome has its land animals and birds, alligators and turtles in Blackwater, sea life on naval maps: README.)
 - **The Bloom: new, stranger creatures** in place of the floating jellyfish-like floaters (the owner doesn't care for
   them): think of weirder native life (design sheet first).
-- **Rework the deer and the wildebeest/herds** to look more realistic (models and motion).
 - **Development pushes animals out:** roads and buildings displace the animals: they leave the land a colony builds on and
   its edges, so habitat shrinks as the colonies grow (and war damage, the war-scars idea). Render-only scenery (animals
   are not in `S`), but the move-away must be steady and cheap.

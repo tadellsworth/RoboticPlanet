@@ -6995,7 +6995,8 @@ The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Ren
 `renderer/b/fauna.js` and `renderer/fx/whaleblow.py`, made by `renderer/tools/render_fauna.sh` and `install_fauna.py`;
 drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB. The rest followed in
 Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome;
-the heron last, on its own rig (Batch 63, `renderer/b/fauna_heron.js`, about 50 KB, loaded with the Blackwater swamp).
+the heron on its own rig (Batch 63, `renderer/b/fauna_heron.js`, about 50 KB, loaded with the Blackwater swamp), and the
+wildebeest, bison, deer and alligators redrawn realistic (Batch 71, `renderer/herd`, the owner's picks, about 380 KB more).
 The war's leftovers have art (ART_GUIDE Batch 62, the owner's picks, about 2 MB, the carpets and stumps loaded with their
 biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-flowers-<b>`, the shared `heal-order`, made by
 `renderer/terrain/heal_carpet.py`; `paintHealArt` in `js/warfx.js`), scrap the game's own robots fallen and charred with a
@@ -7199,7 +7200,8 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 - **Who** (`FAUNA_LIFE`, `FAUNA_KINDS`): deer and foxes in Greenreach and Emberwood, wildebeest and hares on the Long
   Grass, alligators and turtles in Blackwater, hares and arctic foxes in the Polar Caps, lizards and hares in the Rust,
   lizards and ash beetles in Cinderlands, lizards, turtles and red shore crabs on the Shoals, and bison, lizards and turtles in
-  Steamwells. Deer, wildebeest and bison have distinct bodies and grazing poses. Sizes are true to each other (`size` in
+  Steamwells. Deer, wildebeest and bison have distinct bodies, full build and coats, and graze, chew and look up;
+  some deer are antlered stags. Sizes are true to each other (`size` in
   `FAUNA_KINDS`): about 2.7 m of animal to the tile, so a vulture's wings span little more than a wildebeest's length,
   and a herd keeps an animal's length between its members (`faunaNearSpot`). Gulls cry over the Shoals and
   Steamwells (`gullCry` in js/audio.js), mud pots pop in Steamwells, and a geyser going
@@ -7243,11 +7245,12 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   the owls and geese in flight (the V too), the hinge-back, the ash beetle and the whale's blow are rendered strips
   (`faunaArtDraw`: frames picked from the same phases the code shapes move on, top-down ones turned to the heading and
   perched ones flipped, the fliers' shadows from a `-shadow` strip, the seams' light from a `-glow` strip drawn
-  `'lighter'`, brighter at night). Night is `faunaCol`'s grade on a copy of the strip (`faunaGraded`, kept until the
-  light moves a step, at most two strips re-graded a frame). Until the art loads, without it, or drawn under 3 px, they
+  `'lighter'`, brighter at night). Night is `faunaCol`'s grade on a copy of each strip frame drawn (`faunaGraded`,
+  kept until the light moves a step, at most `FAUNA_REGRADE` pixels re-graded a frame). Until the art loads, without it, or drawn under 3 px, they
   keep their code shapes. Batch 61 did the rest the same way: the alligator, lizard, turtle, crab and blind crawler
   (top-down), the foxes, hares, deer, bison, wildebeest and switchtail (side on, `side` pose: walk, run, standing and
-  grazing frames), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
+  grazing frames; the herds and the alligator redrawn in Batch 71, 12-frame walks and runs whose steps match the ground
+  covered, `stride` in `FAUNA_KINDS`), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
   (banked frames), the ember moth, the sailwing and cavewing, the leaping fish and the dolphin. Batch 63 gave the heron its
   own rig (`wade` pose, side on: a wading step, standing with the S of the neck tucked, the strike shooting the neck out
   to the water on the code's 0.4 s, coming back up with a fish about every other strike, wings up and down while it
