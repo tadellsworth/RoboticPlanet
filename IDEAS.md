@@ -259,14 +259,14 @@ the rival)?
 **The owner's calls:** caves and hollow ground lie under each map; natural openings are rare; the Tunneler has a way of
 finding the sealed ones, so you can dig to them; you mine and build down there as on the surface; a switch between the
 view above and below ground. Rivals needn't dig or settle caves themselves for now, but they must know when you have a
-road or buildings in one, and attack it.
+road or buildings in one, and attack it. Enemies come inside the caves and fight there: today only a tunnel's owner can
+go through it (`tunAt`, `findPath`), so a portal that leads to a cave has to let foes in too, and needs guarding.
 
 **Proposed (not yet the owner's calls):**
 - **Finding them:** the Tunneler's panel gets Survey: it stands still a few seconds and hollow ground within about 15
   tiles shows as a rough patch on the Underground view; drilling near one draws its true outline. A Bore into it opens it.
 - **What's inside:** rich Ore, Crystal and Uranium, sometimes a Murmur nest. No farms, aircraft or missiles (`caveBan`).
-- **Getting in after you:** today only a tunnel's owner can go through it (`tunAt`, `findPath`). A portal that leads to a
-  cave lets foes in too, so it has to be guarded. Shooting the portal down seals that end instead, as now.
+- **Shooting a cave's portal down** seals that end until it is rebuilt, as now.
 - **What rivals know:** nothing for free. They learn of a cave by seeing traffic at its portal or opening, hearing the
   drilling, or having a robot inside; then it is a target like any outpost, weighed by what is known to be in it.
 - **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
