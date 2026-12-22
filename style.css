@@ -891,6 +891,10 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .agcard.on { background: rgba(28, 44, 36, 0.96); border-color: rgba(125, 255, 160, 0.7); border-left-color: var(--agc, #fff); }
 .agcard.paused .ag-doing { color: var(--warn); }
 .agcard.reserve { --agc: #9ba4b4; min-height: 44px; }
+.agcard.cmdr .ag-doing { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--text); }
+.cmd-goals { display: grid; gap: 8px; margin: 6px 0; }
+.cmd-goals .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 58px; padding: 9px 12px; text-align: left; white-space: normal; }
+.cmd-goals .btn span { font-weight: 500; font-size: 12.5px; letter-spacing: 0; text-transform: none; font-family: Inter, system-ui, sans-serif; opacity: 0.9; }
 .ag-badge { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--agc, #fff); color: #14161d; font: 800 13px/1 inherit; }
 .ag-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ag-top { display: flex; align-items: baseline; gap: 6px; }

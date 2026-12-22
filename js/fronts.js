@@ -338,7 +338,7 @@ function frontReinfTarget(me) {
   if (marked) return marked;
   let best = null, bs = Infinity;
   for (const f of live) {
-    if (f.reinf === 'none') continue;
+    if (f.reinf === 'none' || frontCmdGroup(me, f.id)) continue; // (a commander's front has its own share: cmdTurn)
     const own = frontStats(f.ids), foe = frontFoes(me, f);
     const ownHp = own.n * (own.hp / 100);
     const s = (ownHp + 1) / (foe.n + 1);
@@ -387,6 +387,8 @@ function frontReinfTick() {
   const f = frontReinfTarget(ME);
   // (Auto is for your own games: not in a Mission, whose lessons count units at home, nor for a colony the computer plays)
   if (!f || (f.reinf !== 'here' && (S.mission || (S.players[ME] && S.players[ME].ai)))) return;
+  const cg = frontCmdGroup(ME, f.id);
+  if (cg) { act('agAdd', [cg.id, ids], () => {}); for (const id of ids) FR.of.set(id, f.id); return; } // (Send here, on a commander's front: they join its commander)
   let i = Math.floor(f.cx), j = Math.floor(f.cy);
   if (!inMap(i, j) || !walkable(tIdx(i, j))) { const u = getE(f.ids.find((id) => getE(id) && !getE(id).inside) || 0); if (!u) return; i = Math.floor(u.x); j = Math.floor(u.y); }
   act('command', [ids, { i, j }], () => {});
@@ -460,14 +462,14 @@ function frontCardsHtml() {
   let h = '<div class="fr-head">Fronts <span>F, then 1–4</span></div>';
   for (const f of FR.list) {
     const s = frontStats(f.ids), foe = frontFoes(ME, f), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad';
-    const name = esc(frontName(f)), gs = frontGroups(ME, f.id);
+    const name = esc(frontName(f)), gs = frontGroups(ME, f.id), cg = gs.find((g) => cmdOn(g));
     const short = esc(f.custom || `${f.dir} front`), facing = f.custom ? '' : f.rivals.length ? f.rivals.map((p) => playerName(p)).join(', ') : f.murmur ? 'Murmur' : '';
     const ammo = s.empty ? `${s.empty} out of Ammo` : s.low ? `${s.low} low on Ammo` : 'Ammo OK';
     const enemy = foe.n ? `${foe.n} enemy near` : 'no enemy seen', enemyShort = foe.n ? `${foe.n} near` : 'quiet';
     const tags = (f.pin ? '<i class="fr-tag" title="Pinned">PIN</i>' : '') + (f.reinf === 'here' ? '<i class="fr-tag" title="Reinforcements go here">+</i>' : f.reinf === 'none' ? '<i class="fr-tag" title="No reinforcements">–</i>' : '');
     h += `<button class="agcard frcard" data-f="${f.id}" style="--agc:${frontColor(f)}" title="${name}: ${s.n} warbots, health ${s.hp}%, ${ammo}; ${enemy}. Click to select its army and go there (F then ${f.n}); right-click to rename, pin or merge it.${gs.length ? ` Army Groups: ${gs.map((g) => esc(g.name)).join(', ')}.` : ''}" aria-label="${name}, ${s.n} warbots, ${enemy}">` +
       `<span class="ag-badge">${f.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${short}</b>${tags}<span class="ag-count">${s.n}</span></span>` +
-      `<span class="ag-doing fr-foe${foe.n > s.n ? ' warn' : ''}">${facing ? `${esc(facing)} · ` : ''}${enemyShort}${gs.length ? ` · ${gs.map((g) => `<i class="fr-grp" style="--gc:${AGROUP.colors[(g.n - 1) % AGROUP.colors.length]}">${g.n}</i>`).join('')}` : ''}</span>` +
+      `<span class="ag-doing fr-foe${foe.n > s.n ? ' warn' : ''}">${facing ? `${esc(facing)} · ` : ''}${enemyShort}${gs.length ? `${cg ? ' · commander' : ''} · ${gs.map((g) => `<i class="fr-grp" style="--gc:${AGROUP.colors[(g.n - 1) % AGROUP.colors.length]}">${g.n}</i>`).join('')}` : ''}</span>` +
       `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${ammo}</span></span></span></button>`;
   }
   h += `<button class="agcard frcard reserve" data-f="0" title="Home: your army units in or near your base (${FR.home.length}). Click to select them and go there." aria-label="Home, ${FR.home.length}">` +
@@ -483,11 +485,12 @@ function frontMenu(fid, x, y) {
   const m = document.createElement('div');
   m.id = 'frmenu'; m.className = 'frmenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Front');
   const others = FR.list.filter((q) => q !== f);
-  const rf = f.reinf || 'auto';
+  const rf = f.reinf || 'auto', cg = frontCmdGroup(ME, f.id);
   m.innerHTML = `<div class="fr-mh"><span class="ag-badge" style="--agc:${frontColor(f)}">${f.n}</span><b></b></div>` +
     `<div class="ag-rename"><input id="fr-name" maxlength="16" placeholder="Name"><button class="btn small" data-a="name">Rename</button></div>` +
     `<div class="ag-row"><button class="btn small" data-a="pin">${f.pin ? 'Unpin' : 'Pin here'}</button>${f.held ? '<button class="btn small" data-a="split">Let it split</button>' : ''}</div>` +
     (others.length ? `<div class="fr-ml">Merge into</div><div class="ag-row">${others.map((q) => `<button class="btn small" data-a="merge" data-to="${q.id}">${q.n}</button>`).join('')}</div>` : '') +
+    `<div class="fr-ml">Commander</div><div class="ag-row">${cg ? '<button class="btn small" data-a="cmdpanel">Its panel</button><button class="btn small" data-a="cmdoff">Dismiss commander</button>' : '<button class="btn small" id="fr-cmd" data-a="cmd">Assign a commander</button>'}</div>` +
     `<div class="fr-ml">New units from the Foundry</div><div class="ag-row">${[['auto', 'Auto'], ['here', 'Send here'], ['none', 'None']].map(([k, t]) => `<button class="btn small${rf === k ? ' on' : ''}" data-a="reinf" data-k="${k}">${t}</button>`).join('')}</div>`;
   m.querySelector('b').textContent = frontName(f);
   m.querySelector('#fr-name').value = f.custom || '';
@@ -508,9 +511,12 @@ function frontMenu(fid, x, y) {
       f.reinf = k;
       toast(k === 'here' ? `New units from your Foundry go to ${frontName(f)}.` : k === 'none' ? `${frontName(f)} gets no new units.` : `${frontName(f)} gets new units when it needs them most.`, 'info');
     }
+    else if (a === 'cmdoff' && cg) act('cmdDismiss', [cg.id], () => { toast(`The ${cg.name}'s commander is dismissed: it is an ordinary group again, on Hold at its home.`, 'info'); refreshAgCards(); });
     sfx('click');
     frontMenuClose();
     refreshAgCards();
+    if (a === 'cmd') openCmdSheet(f.id, 0);
+    else if (a === 'cmdpanel' && cg) openAgSheet(cg);
   });
   m.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fr-name') { e.preventDefault(); m.querySelector('[data-a="name"]').click(); } if (e.key === 'Escape') { e.preventDefault(); frontMenuClose(); } });
   setTimeout(() => document.addEventListener('pointerdown', frontMenuOutside, true), 0);
@@ -556,3 +562,163 @@ function drawFrontsCmd(ctx, ox, oy, z) {
   }
   ctx.restore();
 }
+
+/* ------------------------------------------------------------------ Commanders: assigning one, its panel, its plan */
+/*
+ * A commander runs an Army Group toward a goal you set (the rules: js/sim.js "Commanders"). Here: "Assign a commander" on
+ * a front's right-click menu and in a group's panel, the picks on the map (UI.agPick with `cmd`: the same map mode as a
+ * group's points), its part of the group's panel (style, share of new robots, a new goal, Dismiss), and its line or way
+ * in on the map, the minimap and the command view. Everything goes through act('cmdSet' ...) and the rest (js/orders.js).
+ */
+const CMD_STYLE_HOW = [
+  'Careful: it attacks only with clearly the bigger force, and pulls back early.',
+  'Balanced: it attacks when it is about as strong as what it faces, and pulls back when it is down to half their strength.',
+  'Bold: it attacks even when it is weaker, and pulls back late. On Hold it never gives up the line.',
+];
+/** The commander leading front fid's army (the group with most robots there), if any. */
+function frontCmdGroup(me, fid) { return frontGroups(me, fid).find((g) => cmdOn(g)) || null; }
+/** What a commander for front fid would take: { ids (its army but for those stationed in Outposts and Keeps), gid (the Army Group it goes on, 0 a new one), from (the groups that lose robots to it) }. */
+function cmdFrontTakes(me, fid) {
+  const ids = frontArmy(me, fid).filter((id) => { const u = getE(id); return u && !postOf(u); });
+  let gid = 0; const from = [];
+  for (const g of frontGroups(me, fid)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (!gid && n * 2 >= ids.length && n) gid = g.id; }
+  for (const g of agList(me)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (n && g.id !== gid) from.push([g, n]); }
+  return { ids, gid, from };
+}
+
+/** The "Assign a commander" panel: for a front's army (fid) or a group (gid). Style first, then its goal, picked on the map. */
+function openCmdSheet(fid, gid) {
+  const f = fid ? frontById(fid) : null, T = f ? cmdFrontTakes(ME, fid) : { ids: [], gid, from: [] }, g = T.gid ? agById(T.gid) : null;
+  if (f && !T.ids.length) { sfx('error'); toast('There are no robots there a commander could take: those stationed in Outposts and Keeps stay there.', 'info'); return; }
+  if (!f && !g) return;
+  setMode('normal');
+  UI.cmdStyle = UI.cmdStyle ?? 1;
+  const n = f ? T.ids.length : agMembers(g).length, full = f && !g && agMine().length >= AGROUP.max;
+  const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
+  const takes = f ? kv('It takes', `the ${n} robot${n > 1 ? 's' : ''} on this front`) + kv('Into', g ? `the ${g.name}` : 'a new Army Group') + T.from.map(([q, k]) => kv(`Out of the ${q.name}`, `${k} of them`)).join('') + kv('Left alone', 'those stationed in Outposts and Keeps')
+    : kv('It takes over', `the ${g.name}: ${n} robot${n === 1 ? '' : 's'}`);
+  openSheet('cmdnew', g ? g.id : 0, `<div class="sheet-title"><div><h3>Assign a commander</h3><p class="sub" id="cmd-for"></p></div></div>
+    <p class="desc">A commander runs an army for you. Take it back at any time: <b>Dismiss commander</b> leaves an ordinary group on Hold.</p>
+    ${takes}
+    <div class="section-label">Style</div><div class="ag-row" id="cmd-styles">${CMD_STYLES.map((t, k) => `<button class="btn" id="cmd-st-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint" id="cmd-st-how"></p>
+    <div class="section-label">Goal <span class="label-note">you pick it on the map</span></div>
+    ${full ? `<p class="hint err">You have ${AGROUP.max} Army Groups already: disband one first.</p>` : `<div class="cmd-goals"><button class="btn primary" id="cmd-hold"><b>Hold a line</b><span>Draw 2 to 5 points. It spreads the army along it and meets what comes.</span></button><button class="btn primary" id="cmd-push"><b>Push</b><span>Pick an enemy building or a spot. It takes it, when and how it judges best.</span></button></div>`}`);
+  $('cmd-for').textContent = f ? frontName(f) : `The ${g.name}`;
+  const paint = () => { for (const b of $('cmd-styles').children) b.classList.toggle('on', +b.dataset.v === UI.cmdStyle); $('cmd-st-how').textContent = CMD_STYLE_HOW[UI.cmdStyle]; };
+  for (const b of $('cmd-styles').children) b.onclick = () => { sfx('click'); UI.cmdStyle = +b.dataset.v; paint(); };
+  paint();
+  if (full) return;
+  $('cmd-hold').onclick = () => cmdStartPick(T.gid, T.ids, 'line', UI.cmdStyle);
+  $('cmd-push').onclick = () => cmdStartPick(T.gid, T.ids, 'push', UI.cmdStyle);
+}
+
+/** Picking a commander's goal on the map: goal 'line' or 'push', for group gid (0: a new one) and robots `ids`; st its style (-1: as it is). */
+function cmdStartPick(gid, ids, goal, st) {
+  sfx('click');
+  setMode('agpick');
+  UI.agPick = { cmd: goal, g: gid, ids: ids || [], st, k: 'cmd', pts: [], r: 0 };
+  closeSheet();
+  cmdPickBanner();
+}
+function cmdPickBanner(note) {
+  const P = UI.agPick, n = P.pts.length;
+  showBanner((note ? `<span class="err">${note}</span> ` : '') + (P.cmd === 'push' ? 'Click the enemy building the commander should take, or a spot on open ground.'
+    : `Click ${n ? 'the next point' : 'the first point'} of the line to hold (${n} of 5).${n >= 2 ? ' <b>Done</b> when it is right.' : ' Two points at least.'}`), P.cmd === 'push' ? null : 'Done', 'Cancel');
+  if (P.cmd !== 'push') $('banner-ok').disabled = n < 2;
+}
+/** A click on the map while picking a commander's goal (agPickTap). */
+function cmdPickTap(i, j, wx, wy) {
+  const P = UI.agPick, b = buildingAtTap(i, j, wx, wy);
+  if (P.cmd === 'push') {
+    if (b && b.owner >= 0 && !foes(b.owner, ME)) { sfx('error'); cmdPickBanner('That one is not an enemy\'s.'); return; }
+    let t = [i, j];
+    if (!b && (!inMap(i, j) || !walkable(tIdx(i, j)))) { t = agSpot(i, j); if (!t) { sfx('error'); cmdPickBanner('Pick ground your robots can walk to.'); return; } }
+    cmdPickSend([b ? [b.x, b.y] : t], b ? b.id : 0);
+    return;
+  }
+  const t = inMap(i, j) && walkable(tIdx(i, j)) && !b ? [i, j] : agSpot(i, j);
+  if (!t) { sfx('error'); cmdPickBanner('Pick ground your robots can walk to.'); return; }
+  P.pts.push(t); sfx('click');
+  if (P.pts.length >= 5) { cmdPickSend(P.pts, 0); return; }
+  cmdPickBanner();
+}
+/** The goal picked: the order given, and the group's panel opened. */
+function cmdPickSend(pts, tb) {
+  const P = UI.agPick; if (!P) return;
+  act('cmdSet', [P.g, P.ids, P.cmd, pts.map((p) => p.slice()), tb, P.st], (r) => {
+    if (typeof r !== 'number') { sfx('error'); if (UI.agPick) { if (P.cmd === 'line') UI.agPick.pts = []; cmdPickBanner(r || 'That did not work.'); } else toast(r || 'That did not work.', 'warn'); return; }
+    const g = agById(r), b = tb ? getE(tb) : null;
+    sfx('order'); haptic('order');
+    toast(P.cmd === 'line' ? `The ${g.name} has a commander: it holds that line.` : `The ${g.name} has a commander: it goes for ${b ? `the ${BDEFS[b.type].name}` : 'that spot'} when it is ready.`, 'good');
+    setMode('normal');
+    refreshAgCards();
+    openAgSheet(g);
+  });
+}
+
+/** The commander's part of group g's panel (refreshAgSheet): its goal, style, share and Dismiss, or the button to assign one. */
+function cmdPanelHtml(g) {
+  if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">an AI helper that runs this group for you</span></div><div class="ag-row"><button class="btn" id="cmd-assign">Assign a commander</button></div>';
+  const o = g.ord, b = o.tb ? getE(o.tb) : null, left = 100 - cmdShares(ME);
+  const goal = o.goal === 'line' ? `Hold the line (${o.pts.length} points)` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
+  return `<div class="section-label">Commander</div><div class="kv"><span>Goal</span><span>${goal}</span></div>` +
+    `<div class="ag-row"><button class="btn small" id="cmd-new-line">New line to hold</button><button class="btn small" id="cmd-new-push">New push</button><button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
+    `<div class="ag-row" id="cmd-gst"><span class="label-note">Style:</span>${CMD_STYLES.map((t, k) => `<button class="btn small${k === o.st ? ' on' : ''}" id="cmd-gst-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint">${CMD_STYLE_HOW[o.st]}</p>` +
+    `<div class="ag-row"><span class="label-note">Share of new robots:</span><button class="btn small" id="cmd-sh-down" aria-label="Smaller share"${o.sh <= 0 ? ' disabled' : ''}>−</button><b class="ag-n" id="cmd-sh">${o.sh}%</b><button class="btn small" id="cmd-sh-up" aria-label="Bigger share"${left <= 0 ? ' disabled' : ''}>+</button></div>` +
+    `<p class="hint">Of every 10 new army robots (once your garrisons are full), ${o.sh / 10} come here${cmdShares(ME, g) ? `, ${cmdShares(ME, g) / 10} go to your other commanders` : ''} and ${left / 10} go ${agMine().some((q) => !cmdOn(q)) ? 'to your other groups, the Reserve and your fronts' : 'to the Reserve and your fronts'} as usual.</p>`;
+}
+function cmdPanelWire(g) {
+  const on = (id, f) => { const el = $(id); if (el) el.onclick = () => { const q = agById(g.id); if (q) f(q, el); }; };
+  on('cmd-assign', (q) => { sfx('click'); openCmdSheet(0, q.id); });
+  on('cmd-new-line', (q) => cmdStartPick(q.id, [], 'line', q.ord.st));
+  on('cmd-new-push', (q) => cmdStartPick(q.id, [], 'push', q.ord.st));
+  for (let k = 0; k < 3; k++) on('cmd-gst-' + k, (q) => { sfx('click'); act('cmdStyle', [q.id, k], () => refreshAgSheet()); });
+  on('cmd-sh-down', (q) => { sfx('click'); act('cmdShare', [q.id, q.ord.sh - 10], () => refreshAgSheet()); });
+  on('cmd-sh-up', (q) => { sfx('click'); act('cmdShare', [q.id, q.ord.sh + 10], () => refreshAgSheet()); });
+  on('cmd-dismiss', (q) => act('cmdDismiss', [q.id], () => { sfx('order'); toast(`The ${q.name}'s commander is dismissed: it is an ordinary group again, on Hold at its home.`, 'info'); refreshAgSheet(); refreshAgCards(); }));
+}
+
+/** A line under an arrow or a hold line: dark first, then the colour. */
+function cmdStroke(ctx, c, w) { ctx.strokeStyle = 'rgba(4,8,13,0.7)'; ctx.lineWidth = w + 3; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); }
+/**
+ * Group g's commander's plan on a map drawn at ox, oy, z a tile: the line it holds (with teeth on the enemy's side), or
+ * where the army gathers, its way in, and its target. `pick`: the points being picked. Fainter unless `full`.
+ */
+function drawCmdPlan(ctx, g, pick, ox, oy, z, full) {
+  const o = pick ? null : g.ord, goal = pick ? pick.cmd : o.goal, c = g ? agColor(g) : '#ffcf4a', P = (p) => [ox + (p[0] + 0.5) * z, oy + (p[1] + 0.5) * z], w = Math.max(2, Math.min(5, z * 0.1)), small = z < 6;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([]); ctx.shadowBlur = 0;
+  ctx.globalAlpha = full ? 1 : 0.55;
+  if (goal === 'line') {
+    const ps = (pick ? pick.pts : o.pts).map(P);
+    if (ps.length > 1) {
+      ctx.beginPath(); ps.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); cmdStroke(ctx, c, w + 1);
+      if (!pick && !small) {
+        ctx.fillStyle = c;
+        for (const [ax, ay, bx, by, l, nx, ny] of cmdLegs(g).legs) for (let s = 0.7; s < l; s += 1.4) {
+          const x = ox + (ax + ((bx - ax) * s) / l) * z, y = oy + (ay + ((by - ay) * s) / l) * z, ux = (bx - ax) / l, uy = (by - ay) / l, q = Math.max(5, z * 0.3);
+          ctx.beginPath(); ctx.moveTo(x + ux * q * 0.6, y + uy * q * 0.6); ctx.lineTo(x - ux * q * 0.6, y - uy * q * 0.6); ctx.lineTo(x + nx * q, y + ny * q); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+    if (!small) for (const q of ps) { ctx.beginPath(); ctx.arc(q[0], q[1], Math.max(4, z * 0.14), 0, Math.PI * 2); ctx.fillStyle = 'rgba(14,15,20,0.9)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); }
+  } else if (o) {
+    const b = o.tb ? getE(o.tb) : null, at = b && !b.dead ? [b.x, b.y] : o.pts[0], T = P(at), going = o.ph === 'go' || o.ph === 'strike';
+    if (o.m && !small && o.ph !== 'keep') { const M = P(o.m); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(M[0], M[1], Math.max(10, z * 1.6), 0, Math.PI * 2); cmdStroke(ctx, c, 1.5); ctx.setLineDash([]); if (full) { ctx.font = "700 11px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.fillStyle = '#fff'; const y = M[1] + Math.max(10, z * 1.6) + 12; ctx.strokeText('GATHERS HERE', M[0], y); ctx.fillText('GATHERS HERE', M[0], y); } }
+    if (o.way && o.way.length && o.ph !== 'keep' && o.ph !== 'back') {
+      const r = rallyById(g.flag), from = going && r ? [ox + r.x * z, oy + r.y * z] : o.m ? P(o.m) : null, X = o.sub && getE(o.sub) && !getE(o.sub).dead ? P([getE(o.sub).x, getE(o.sub).y]) : T;
+      const line = (from ? [from] : []).concat(o.ph === 'strike' ? [] : o.way.slice(going ? o.wi : 0).map(P));
+      line.push(X);
+      if (!going) ctx.setLineDash([10, 7]);
+      ctx.beginPath(); line.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); cmdStroke(ctx, c, w); ctx.setLineDash([]);
+      const e = line[line.length - 1], d = line[line.length - 2] || e, an = Math.atan2(e[1] - d[1], e[0] - d[0]), q = Math.max(7, Math.min(16, z * 0.45));
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] - Math.cos(an - 0.45) * q, e[1] - Math.sin(an - 0.45) * q); ctx.lineTo(e[0] - Math.cos(an + 0.45) * q, e[1] - Math.sin(an + 0.45) * q); ctx.closePath(); ctx.fill();
+    }
+    const q = Math.max(small ? 4 : 8, z * 0.55);
+    ctx.beginPath(); ctx.arc(T[0], T[1], q, 0, Math.PI * 2);
+    for (const [a, s] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(T[0] + a * q * 0.55, T[1] + s * q * 0.55); ctx.lineTo(T[0] + a * q * 1.45, T[1] + s * q * 1.45); }
+    cmdStroke(ctx, c, small ? 1 : Math.max(1.5, w * 0.6));
+  }
+  ctx.restore();
+}
+/** The minimap: each commander's line or way in. */
+function drawCmdMinimap(ctx, sx) { if (typeof UI !== 'undefined' && UI.inGame && S && S.agroups && !UI.watch) for (const g of agList(ME)) if (cmdOn(g) && !g.paused) drawCmdPlan(ctx, g, null, 0, 0, sx, true); }

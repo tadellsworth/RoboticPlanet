@@ -9311,7 +9311,7 @@ function sheetCols() {
  * over Build, "Make · Yours" over a factory of yours). Plain words for the interface (LORE.md's: Command, survey,
  * construction); none for a panel without a title.
  */
-const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
+const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
   move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
@@ -13318,8 +13318,8 @@ function refreshAgCards() {
   let h = fh;
   for (const g of gs) {
     const s = agStats(g), ids = agMembers(g).map((u) => u.id), hpc = s.hp >= 66 ? 'ok' : s.hp >= 33 ? 'mid' : 'bad';
-    h += `<button class="agcard${selAll(ids) ? ' on' : ''}${g.paused ? ' paused' : ''}" data-g="${g.n}" style="--agc:${agColor(g)}" title="${g.name}: ${s.n} of ${g.size}${s.coming ? ` (${s.coming} coming)` : ''}, health ${s.hp}%, ${agAmmoText(s)}. ${agDoing(g)}. Tap to select, again to go to it; right-click or hold for its panel; drag onto the map to send it (Alt+${g.n})." aria-label="${g.name}, ${s.n} of ${g.size}, ${agDoing(g)}">` +
-      `<span class="ag-badge">${g.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${g.name}</b><span class="ag-count">${s.n}/${g.size}</span></span>` +
+    h += `<button class="agcard${selAll(ids) ? ' on' : ''}${g.paused ? ' paused' : ''}${cmdOn(g) ? ' cmdr' : ''}" data-g="${g.n}" style="--agc:${agColor(g)}" title="${g.name}: ${s.n} of ${g.size}${s.coming ? ` (${s.coming} coming)` : ''}, health ${s.hp}%, ${agAmmoText(s)}. ${agDoing(g)}. Tap to select, again to go to it; right-click or hold for its panel; drag onto the map to send it (Alt+${g.n})." aria-label="${g.name}, ${s.n} of ${g.size}, ${agDoing(g)}">` +
+      `<span class="ag-badge">${g.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${g.name}</b>${cmdOn(g) ? `<i class="fr-tag" title="Run by a commander (${CMD_STYLES[g.ord.st]}), who gets ${g.ord.sh}% of your new army robots">CMD</i>` : ''}<span class="ag-count">${cmdOn(g) ? s.n : `${s.n}/${g.size}`}</span></span>` +
       `<span class="ag-doing">${agDoing(g).replace(/ \(point.*\)$/, '')}</span>` +
       `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${agAmmoText(s)}</span></span></span></button>`;
   }
@@ -13493,6 +13493,17 @@ function agKey(n, panel) {
 
 /** Drop a card on the map: the group attacks toward (i, j) and holds there. */
 function agSendTo(g, i, j) {
+  // (under a commander: its next push goes there, at the enemy building it was dropped on if there is one)
+  if (cmdOn(g) && inMap(i, j)) {
+    const id = S.bAt[tIdx(i, j)], b = id ? getE(id) : null, tb = b && !b.dead && foes(b.owner, ME) ? b : null, t = tb ? [tb.x, tb.y] : agSpot(i, j);
+    if (!t) { sfx('error'); toast('Drop it on ground your units can walk to.', 'warn'); return; }
+    act('cmdSet', [g.id, [], 'push', [t], tb ? tb.id : 0, -1], (why) => {
+      if (typeof why === 'string') { sfx('error'); toast(why, 'warn'); return; }
+      sfx('order'); haptic('order'); addFx('ring', i + 0.5, j + 0.5, { color: agColor(g) });
+      toast(`The ${g.name}'s commander pushes ${tb ? `for the ${BDEFS[tb.type].name}` : 'to there'} next.`, 'info');
+    });
+    return;
+  }
   if (!inMap(i, j) || !walkable(tIdx(i, j))) { sfx('error'); toast('Drop it on ground your units can walk to.', 'warn'); return; }
   act('agOrder', [g.id, 'attack', [[i, j]]], (why) => {
     if (why) { sfx('error'); toast(why, 'warn'); return; }
@@ -13544,9 +13555,10 @@ function openAgSheet(g) {
   UI.agDisbandArm = 0;
   UI.agOpt = '';
   UI.agRad = g.ord.r || UI.agRad || AGROUP.rad;
-  const orders = Object.keys(AG_ORDERS).map((k) => `<button class="btn" id="ag-order-${k}" data-k="${k}">${AG_ORDERS[k].name}</button>`).join('');
+  const orders = Object.keys(AG_ORDERS).filter((k) => !AG_ORDERS[k].cmd).map((k) => `<button class="btn" id="ag-order-${k}" data-k="${k}">${AG_ORDERS[k].name}</button>`).join('');
   openSheet('agroup', g.id, `<div class="sheet-title"><div><h3 class="ag-h"><span class="ag-badge" style="--agc:${agColor(g)}">${g.n}</span><span id="ag-title"></span></h3><p class="sub" id="ag-doing"></p></div></div>
     <div id="ag-dyn"></div>
+    <div id="ag-cmd"></div>
     <div class="ag-rename"><input id="ag-name-in" type="text" maxlength="${AGROUP.nameMax}" aria-label="Group name" autocomplete="off" spellcheck="false"><button class="btn" id="ag-name">Rename</button></div>
     <div class="section-label">Target size and priority <span class="label-note">new units fill the groups in priority order</span></div>
     <div class="ag-row"><button class="btn" id="ag-size-down" aria-label="Smaller">−</button><b class="ag-n" id="ag-size"></b><button class="btn" id="ag-size-up" aria-label="Bigger">+</button></div>
@@ -13629,6 +13641,8 @@ function refreshAgSheet() {
     `<div class="kv"><span>Home</span><span>${home}</span></div>`;
   const d = $('ag-dyn'); if (d.dataset.html !== dyn) { d.dataset.html = dyn; d.innerHTML = dyn; }
   for (const b of $('ag-orders').children) b.classList.toggle('on', b.dataset.k === g.ord.k);
+  { const c = $('ag-cmd'), h = cmdPanelHtml(g); if (c.dataset.html !== h) { c.dataset.html = h; c.innerHTML = h; cmdPanelWire(g); } } // (its commander: js/fronts.js)
+  $('ag-rels').hidden = $('ag-sts').hidden = cmdOn(g); // (a commander sees to these itself)
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.classList.toggle('on', +b.dataset.r === (g.ord.k === 'defend' || g.ord.k === 'raid' ? g.ord.r : UI.agRad));
   const rep = g.ord.k === 'raid' ? g.ord.rep ?? 1 : UI.agRep ?? 1, B = agBeh(g);
   for (const b of $('ag-reps').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === rep);
@@ -13642,7 +13656,7 @@ function refreshAgSheet() {
   for (const b of $('ag-rels').querySelectorAll('[data-v]')) b.classList.toggle('on', +b.dataset.v === B.rel);
   for (const b of $('ag-sts').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === B.st);
   const noRep = !S.buildings.some((b) => !b.dead && b.owner === ME && b.built && BDEFS[b.type].repair);
-  set('ag-beh-how', (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station and comes back mended${noRep ? ' (you have none yet: build one, or they fight on)' : ''}. ` : 'Retreat off: they fight on, however damaged. ') +
+  set('ag-beh-how', cmdOn(g) ? (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station, then back to where the commander gathers. ` : 'Retreat off: they fight on, however damaged. ') + 'The rest (reloading, when to shoot, when to pull back) is up to the commander.' : (B.ret ? `Below ${B.ret}% health a unit goes to a Repair Station and comes back mended${noRep ? ' (you have none yet: build one, or they fight on)' : ''}. ` : 'Retreat off: they fight on, however damaged. ') +
     (B.rel ? 'Reload rotation: low on Ammo, they restock a few at a time, never more than a third at once. ' : 'Reload rotation off: each goes for Ammo when it runs out. ') + AG_STANCE_HOW[B.st]);
   $('ag-resume').hidden = !g.paused;
   const arm = UI.agDisbandArm && performance.now() - UI.agDisbandArm < 3000;
@@ -13664,6 +13678,7 @@ function refreshAgSheet() {
     patrol: 'Patrol: they walk a loop of 2 or 3 points you tap, fighting what they meet, pausing a few seconds at each.',
     attack: 'Attack: they fight their way along up to 5 waypoints you tap, clearing each before the next, and hold the last.',
     follow: 'Follow: they shadow another of your groups, a couple of tiles behind it.',
+    cmd: 'Under a commander. Any of these orders dismisses it and gives the group that order instead.',
     raid: `Raid: they go for the enemy's economy in a ${g.ord.r || UI.agRad}-tile circle you tap (Haulers, trucks, mines, factories, Depots, roads; never defences), round the guns both ways, and pull out when it turns costly. ${(g.ord.rep ?? 1) ? 'Then they mend and go again.' : 'Then they hold at home.'}`,
   }[g.ord.k] || '';
   set('ag-how', how + (g.paused ? ' Paused: some were given orders of yours. Back to order puts them all back on it.' : '') + (r && !s.n ? ' No units yet: new ones from the Bot Foundry fill it.' : ''));
@@ -13674,6 +13689,7 @@ function refreshAgSheet() {
 function agOrderButton(g, k) {
   if (!g) return;
   sfx('click');
+  if (k === 'hold' && cmdOn(g)) toast(`The ${g.name}'s commander is dismissed.`, 'info');
   if (k === 'hold') { act('agOrder', [g.id, 'hold', []], () => { toast(`The ${g.name} holds at home.`, 'info'); refreshAgSheet(); }); return; }
   if (k === 'follow') { UI.agOpt = UI.agOpt === 'follow' ? '' : 'follow'; refreshAgSheet(); return; }
   if (k === 'raid' && !AGROUP.radii.includes(UI.agRad)) UI.agRad = AGROUP.raid.rad;
@@ -13690,6 +13706,7 @@ function agStartPick(g, k) {
 }
 
 function agPickBanner(note) {
+  if (UI.agPick && UI.agPick.cmd) { cmdPickBanner(note); return; } // (a commander's goal: js/fronts.js)
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
   const O = AG_ORDERS[P.k], n = P.pts.length;
@@ -13704,6 +13721,7 @@ function agPickBanner(note) {
 
 /** A tap on the map while picking for a group. */
 function agPickTap(i, j, wx, wy) {
+  if (UI.agPick && UI.agPick.cmd) { cmdPickTap(i, j, wx, wy); return; }
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
   const fail = (why) => { sfx('error'); agPickBanner(`<span class="err">${why}</span>`); };
@@ -13729,6 +13747,7 @@ function agPickTap(i, j, wx, wy) {
 
 /** Done (or the banner's main button): the order sent with the points picked. */
 function agPickDone() {
+  if (UI.agPick && UI.agPick.cmd) { if (UI.agPick.pts.length >= 2) cmdPickSend(UI.agPick.pts, 0); return; }
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
   if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [], P.r], (why) => (why ? agPickBanner(`<span class="err">${why}</span>`) : agPickEnd(`The ${g.name} defends the area round its home.`))); return; }

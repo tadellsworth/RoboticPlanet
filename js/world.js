@@ -7886,6 +7886,7 @@ function checkSave(o) {
   if (o.tdel != null && !(Array.isArray(o.tdel) && o.tdel.length % 2 === 0 && o.tdel.length <= o.W * o.H * 8 && o.tdel.every((v, k) => Number.isInteger(v) && v >= 0 && (k % 2 ? v < 2 ** 32 : v < o.W * o.H * 4)))) bad();
   if (o.tdelSum != null && !Number.isInteger(o.tdelSum)) bad();
   if (Array.isArray(o.players) && o.players.some((P) => P && ((P.trf != null && !(Array.isArray(P.trf) && P.trf.length === 4 && P.trf.every((v) => Number.isInteger(v) && v >= 0))) || (P.tAdv != null && !Number.isFinite(P.tAdv))))) bad();
+  if (Array.isArray(o.players) && o.players.some((P) => P && P.cmdAcc != null && !Number.isFinite(P.cmdAcc))) bad(); // (commanders' shares: cmdTurn)
   if (o.sig != null && !(obj(o.sig) && Object.keys(o.sig).every((k) => /^\d+$/.test(k) && +k < o.W * o.H && Number.isInteger(o.sig[k]) && o.sig[k] >= 0 && o.sig[k] < o.players.length))) bad();
   for (const k of ['sigVer', 'railHits']) if (o[k] != null && !(Number.isInteger(o[k]) && o[k] >= 0)) bad();
   if (o.diffLow != null && !ownKey(DIFFICULTY, o.diffLow)) bad(); // (the easiest level the rivals were at: ORDERS.rivalDifficulty)
@@ -8376,6 +8377,15 @@ function checkSave(o) {
       if ((d.rep != null && ![0, 1].includes(d.rep)) || (d.tk != null && !['b', 'u', 'road'].includes(d.tk)) || (d.tg != null && !id(d.tg)) ||
         [d.n0, d.n, d.hits].some((v) => v != null && !int(v, 0, 1e6)) || (d.why != null && !ownKey(AG_RAID_WHY, d.why)) ||
         (d.sx != null && !(int(d.sx, 0, o.W - 1) && int(d.sy, 0, o.H - 1))) || (d.lookT != null && !Number.isFinite(d.lookT))) bad();
+      // (a commander: sim.js "Commanders")
+      if (d.k === 'cmd') {
+        const n = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi), P2 = (q) => q == null || pt(q), G1 = d.goal === 'push' ? [1, 1] : [2, 5];
+        if (!['push', 'line'].includes(d.goal) || d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !['', 'gather', 'go', 'strike', 'back', 'keep', 'line'].includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
+        if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way || [0]).length - 1)) || (d.ph === 'go' && !d.way)) bad();
+        if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
+        if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+      }
+      if (g.sz0 != null && !int(g.sz0, 1, AGROUP.maxSize)) bad();
       const B = g.beh;
       if (B != null && (!obj(B) || !AGROUP.rets.includes(B.ret) || ![0, 1].includes(B.rel) || !AGROUP.stances.includes(B.st))) bad();
       if (g.hitT != null && !Number.isFinite(g.hitT)) bad();
@@ -8426,6 +8436,7 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
+  for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && u.task.go !== 1 && u.task.go !== 2 && u.task.type === 'hold'))) bad(); // (its place under a commander)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
   for (const u of o.bots) if (u.hjFrom != null && !(Number.isInteger(u.hjFrom) && u.hjFrom >= 0 && u.hjFrom < o.players.length)) bad(); // (handed over by a Mandate Array's hold)
   // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').

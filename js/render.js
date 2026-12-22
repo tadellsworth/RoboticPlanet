@@ -12897,12 +12897,14 @@ function drawAgFlag(ctx, x, y, z, g, n) {
  * a Follow's line to the group it follows. Dashed, in the group's colour, the points numbered.
  */
 function drawAgPlans(ctx, ox, oy, z) {
-  if (typeof UI === 'undefined' || R.clean || !S.agroups || !S.agroups.length) return;
+  if (typeof UI === 'undefined' || R.clean || ((!S.agroups || !S.agroups.length) && !(UI.agPick && UI.agPick.cmd))) return;
   const show = new Map();
   if (UI.sheetKind === 'agroup') show.set(UI.sheetFor, null);
-  if (UI.agPick && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
+  if (UI.agPick && UI.agPick.cmd) drawCmdPlan(ctx, agById(UI.agPick.g), UI.agPick, ox, oy, z, true); // (a commander's line being drawn)
+  else if (UI.agPick && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
   if (UI.sel && UI.sel.length) for (const g of agList(ME)) { const ids = agMembers(g).map((u) => u.id); if (ids.length && ids.every((id) => UI.selSet && UI.selSet.has(id))) show.set(g.id, show.get(g.id) || null); }
   if (cmdViewOn()) for (const g of agList(ME)) if (!show.has(g.id)) show.set(g.id, null); // (the command view: every group's)
+  for (const g of agList(ME)) if (cmdOn(g)) { drawCmdPlan(ctx, g, null, ox, oy, z, show.has(g.id) && !g.paused); show.delete(g.id); } // (a commander's line or way in, always: js/fronts.js)
   for (const [id, pick] of show) {
     const g = agById(id); if (!g || g.owner !== ME) continue;
     const r = rallyById(g.flag), c = AGROUP.colors[g.n - 1];
@@ -12958,7 +12960,8 @@ function drawAgPlans(ctx, ox, oy, z) {
  * is kept (UI.cmdIcons) for the pointer: tap one for its panel, drag it onto the map for an Attack there (cmdGrab).
  */
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
-const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid' };
+const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid', cmd: 'Commander' };
+const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line' }; // (a commander's phases)
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
   return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()); // (or your fronts: js/fronts.js)
@@ -13008,9 +13011,9 @@ function drawCommandView(ctx, ox, oy, z) {
     ctx.fillText(String(g.n), bx, by + 0.5);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e6f5fb'; ctx.font = "700 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-    ctx.fillText(`${a.n}/${g.size}`, x + 37, y + 11);
+    ctx.fillText(cmdOn(g) ? String(a.n) : `${a.n}/${g.size}`, x + 37, y + 11);
     ctx.fillStyle = g.paused ? '#ffcf4a' : '#9dbccb'; ctx.font = "600 11px 'Chakra Petch', system-ui, sans-serif";
-    const word = g.paused ? 'Paused' : g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : CMDV_WORD[g.ord.k] || '';
+    const word = g.paused ? 'Paused' : g.ord.k === 'raid' && (g.ord.at | 0) === 1 ? 'Pull out' : (cmdOn(g) ? CMDV_PH[g.ord.ph] : '') || CMDV_WORD[g.ord.k] || '';
     ctx.fillText(word.toUpperCase(), x + 37, y + 26);
     // Health: a segmented bar.
     const hp = a.max ? a.hp / a.max : 0, seg = 8, sw = (W - 14) / seg;
@@ -14351,7 +14354,7 @@ function minimapOverlay(ctx, k) {
     if (b.built) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, w, Math.max(0.6, h * 0.3)); }
     if (b.type === 'lander') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
   }
-  if (typeof drawFrontsMinimap === 'function') drawFrontsMinimap(ctx, sx, sy); // (your fronts' areas: js/fronts.js)
+  if (typeof drawFrontsMinimap === 'function') { drawFrontsMinimap(ctx, sx, sy); drawCmdMinimap(ctx, sx); } // (your fronts' areas, your commanders' plans: js/fronts.js)
   if (typeof drawRadMinimap === 'function') drawRadMinimap(ctx, sx, sy); // (radiation zones and breached Reactors: js/radfx.js)
   // Trade routes: each Terminal's lane (the way its convoys drive), dashed in its owner's colour (a rival's fainter:
   // a raider's map), and the convoys on them, gold dots (flashing red when one was hit just now).

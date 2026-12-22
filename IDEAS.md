@@ -1789,7 +1789,8 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 The owner prefers macromanagement to micromanagement: large armies, fronts and planning over clicking single robots. New
 features lean that way.
 
-**Commanders** (an AI helper that runs a front with an Army Group). Order: Hold and Push first (being built); then
+**Commanders** (an AI helper that runs a front with an Army Group). Order: Hold and Push first (**built Dec 22 2026**:
+README "Commanders"; open points below); then
 **Requests** (the commander asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times
 raids by itself); then **Take and keep territory** with the Territories victory. Kept for later:
 
@@ -1800,6 +1801,15 @@ raids by itself); then **Take and keep territory** with the Territories victory.
 - **Siege**: surrounds a strong base, cuts its roads, wears it down with Mortar Pits (the player approves building).
 - **Fall back to a line**: an orderly retreat to a line the player draws, Bulwarks covering the rear.
 - **Joint attack**: two commanders hit one target from different sides at the same moment.
+
+Where the next ones attach: a new goal is a branch in `cmdThink` with its own check in `cmdSet`. **Requests**: `cmdPush`
+already works out what it has against what it needs (`need`, `cmdAgainst`) where it tells its player it waits for more
+(`cmdTell(g, 'more', ...)`); a request would be kept in `g.ord` there, with Send (an `agAdd` from the Reserve or another
+group) and Ignore as orders. Open from the first version: it is slower than a plain Attack on something undefended (it
+gathers and marches in ranks); very strong forts without Railgunners cost it a good part of its army; Hold always puts
+the robots on the line itself, not behind Walls or in Bunkers near it; it doesn't use Troop Carriers once an attack has set
+off, only to gather; two commanders don't know of each other; should the rivals use them (they have generals of their
+own, so not now).
 
 **Global war**, for Custom games (Contingency stays as it is). Order: **Territories** as a Victory choice on the maps
 there are; **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
