@@ -12,6 +12,12 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
+**Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
+1. Deeper factions in Contingency (*Contingency: deeper factions*). They need only Contingency, not the Main Campaign. The
+   owner looks over the upgrade list and the Sealed orders panel first. Before multiplayer, which has to carry them.
+2. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*).
+3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
   multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
@@ -1873,7 +1879,7 @@ Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the 
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
 edge. Not decided: Ithaca I or random planets, how harsh
-being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
+being cut off is (suggested mild). Decided (the owner, Dec 22 2026): 120 robots each on the Global War map, 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 
