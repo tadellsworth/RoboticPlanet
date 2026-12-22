@@ -13,8 +13,8 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
-1. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*). The owner looks over a plan first. (The deeper
-   factions, which it has to carry, are in: *Contingency: deeper factions*.)
+1. Multiplayer Contingency, 2 to 4 people on one globe: the plan is approved and it's being built (CONTINGENCY.md,
+   *Multiplayer*, has the plan, the owner's decisions and how far it is).
 2. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 **Menus**
@@ -70,7 +70,6 @@ One line each; the section named holds the detail.
 - Clear ground options; a curving ridge (*Clear ground*, *Terraforming stage 5*).
 - Radiation: Dome shelter, drifting fallout, decontamination, ruins salvaged (*Radiation*).
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
-- The callsign screen with each faction's strengths, weakness and orders (*Contingency: deeper factions*).
 
 **Maps and modes**
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
@@ -84,8 +83,8 @@ One line each; the section named holds the detail.
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Multiplayer Contingency: 2 to 4 people on one globe, allies or rivals (the owner, Dec 12: later) (*Contingency*).
-  Before it: Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit; no exact form in util.js yet (left `lint-ok`, Dec 18 2026).
+- Multiplayer Contingency: 2 to 4 people on one globe, being built (CONTINGENCY.md, *Multiplayer*).
+  Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: one device works out each year and sends the others the result, so it can stay (`lint-ok`).
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -1286,24 +1285,17 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
   them over; whether a log counts across devices.
 - Landmark marks on the minimap; the Pathfinder wreck as a landmark is the owner's (LORE.md's open question).
-- **Multiplayer Contingency (the owner, Dec 12 2026: later).** 2 to 4 people on the same globe, as allies or against
-  each other (CONTINGENCY.md "Later"). To work out when it's taken up: turns taken together (each player sets their
-  moves, then all resolve) or in order; a territory battle between two people is an ordinary multiplayer game on the
-  lockstep, one against the computer is played by its owner (allies may join it); auto-resolve only when every side in
-  it agrees; the campaign saved on the host and offered to the others to rejoin (Rejoin, the restore points); synced
-  with accounts as solo campaigns are. Not started.
+- **Multiplayer Contingency (the owner, Dec 22 2026: plan approved).** 2 to 4 people on the same globe, as allies or
+  against each other. The plan, the owner's decisions and what's built: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
-In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, and
-the Sealed orders panel (CONTINGENCY.md, Factions; README, Contingency). The owner approved the list, revised from
-November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
+In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, the
+Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
+Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
-- **The callsign screen** (approved: a rail of four callsigns, and a dossier with strengths, weakness and orders) goes into
-  the new setup screen, which is in (js/contingency-setup.js): New campaign's banner is filled from data, one entry of
-  `CGS_PLATES` a plate (today the perk and the card). Until then the panel's last row folds out your own callsign's.
 - A signature unit only one faction can build, if the owner wants one.
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).

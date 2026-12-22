@@ -171,23 +171,26 @@ function contKeepOrder(run, s, k) {
  * report just made, under a heading of its own.
  */
 function contOrdersTurn(run) {
-  const ours = [], theirs = [];
+  const ours = run.sides.map(() => []), theirs = []; // (each person's own lines, and what the computer's sides opened)
   for (const T of run.t) if (T.owner >= 0 && !T.since) T.since = run.turn; // (held since before the factions: counted from now)
   for (let s = 0; s < 4; s++) {
     const S = run.sides[s];
     if (!S.alive) continue;
-    const F = contFile(run, s), next = contNextTier(run, s), me = s === 0 && S.human;
+    const F = contFile(run, s), next = contNextTier(run, s), me = S.human;
     if (!F.mile && next >= 0 && contMile(run, s).done) {
       F.mile = run.turn; F.early = next;
-      if (me) ours.push(`Milestone reached: ${contMileLine(run, s)}. Order ${CONT_ORDER_N[next]} is open, ${CONT_ORDER_AT[next] - run.turn} year${CONT_ORDER_AT[next] - run.turn === 1 ? '' : 's'} early. Pick one of the two.`);
+      if (me) ours[s].push(`Milestone reached: ${contMileLine(run, s)}. Order ${CONT_ORDER_N[next]} is open, ${CONT_ORDER_AT[next] - run.turn} year${CONT_ORDER_AT[next] - run.turn === 1 ? '' : 's'} early. Pick one of the two.`);
     }
-    CONT_ORDER_AT.forEach((at, k) => { if (me && at === run.turn && F.p[k] === null && F.early !== k) ours.push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
+    CONT_ORDER_AT.forEach((at, k) => { if (me && at === run.turn && F.p[k] === null && F.early !== k) ours[s].push(`Order ${CONT_ORDER_N[k]} opens on its date. Pick one of the two.`); });
     if (!S.human) for (const k of contAiPicks(run, s)) theirs.push(`${contSideName(run, s)} opened ${CONT_ORDERS[k].name}. ${CONT_ORDERS[k].desc}`);
   }
   const R = run.reports[run.reports.length - 1];
-  if (!R || !(ours.length || theirs.length)) return;
-  const at = R.lines.indexOf('§ Standing');
-  R.lines.splice(at < 0 ? R.lines.length : at, 0, '§ Sealed orders', ...ours, ...theirs);
+  if (!R) return;
+  for (const s of run.mp ? contPeople(run) : [0]) {
+    if (!ours[s].length && !theirs.length) continue;
+    const lines = contReportOf(R, s), at = lines.indexOf('§ Standing');
+    lines.splice(at < 0 ? lines.length : at, 0, '§ Sealed orders', ...ours[s], ...theirs);
+  }
 }
 
 /* ------------------------------------------------------------------ what they change on the globe */

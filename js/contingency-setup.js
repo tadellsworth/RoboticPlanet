@@ -27,7 +27,12 @@ const CGS_VIEW = [
 ];
 /** The banner's plates, in order: what each is called and what it says of callsign k (null: no plate). */
 const CGS_PLATES = [
-  { key: 'perk', label: 'Perk, every battle', of: (k) => ({ text: `${CONT_CALLSIGNS[k].perk}.` }) },
+  { key: 'perk', label: 'In every battle', of: (k) => ({ name: CONT_FACTIONS[k].battle[0], text: CONT_FACTIONS[k].battle[1] }) },
+  { key: 'weak', label: 'Weakness', of: (k) => ({ text: CONT_FACTIONS[k].weak }) },
+];
+/** What the dossier adds to them (cgsDossier). */
+const CGS_FILE = [
+  { key: 'globe', label: 'On the globe', of: (k) => ({ name: CONT_FACTIONS[k].globe[0], text: CONT_FACTIONS[k].globe[1] }) },
   { key: 'card', label: 'Its own card', of: (k) => { const C = CONT_CARDS[CONT_CALLSIGNS[k].card]; return { name: C.name, text: `${C.desc[0].toUpperCase()}${C.desc.slice(1)}.` }; } },
 ];
 /** What each difficulty means, in a line. */
@@ -128,11 +133,25 @@ function cgsHead(back, lbl, title, small) {
   return `<header class="cgs-head"><button type="button" class="btn small ghost cg-tap cgs-back" data-x="back"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${back}</button>` +
     `<div><p class="cg-lbl">${lbl}</p><h2>${title}${small ? ` <small>${small}</small>` : ''}</h2></div></header>`;
 }
-/** Callsign k's banner: its emblem, its name, who they are, and its plates. */
+/** Plates (CGS_PLATES, CGS_FILE) of callsign k. */
+function cgsPlates(L, k) { return L.map((P) => { const v = P.of(k); return v ? `<div class="cgs-plate cgs-plate-${P.key}"><span class="cg-lbl">${P.label}</span>${v.name ? `<b>${v.name}</b>` : ''}<p>${v.text}</p></div>` : ''; }).join(''); }
+/** Callsign k's banner: its emblem, its name, who they are, its plates, and the way into its dossier. */
 function cgsBanner(k) {
   const C = CONT_CALLSIGNS[k];
-  const plates = CGS_PLATES.map((P) => { const v = P.of(k); return v ? `<div class="cgs-plate cgs-plate-${P.key}"><span class="cg-lbl">${P.label}</span>${v.name ? `<b>${v.name}</b>` : ''}<p>${v.text}</p></div>` : ''; }).join('');
-  return `<img class="cgs-ghost" src="${cgsEmblem(k)}" alt=""><b class="cgs-name" aria-hidden="true">${CONT_CS_NAMES[k]}</b><span class="cgs-emblem">${cgsImg(k)}</span><p class="cgs-line">${C.who}</p><div class="cgs-plates">${plates}</div>`;
+  return `<img class="cgs-ghost" src="${cgsEmblem(k)}" alt=""><b class="cgs-name" aria-hidden="true">${CONT_CS_NAMES[k]}</b><span class="cgs-emblem">${cgsImg(k)}</span><p class="cgs-line">${C.who}</p><div class="cgs-plates">${cgsPlates(CGS_PLATES, k)}` +
+    `<button type="button" class="cgs-file" data-x="dos" id="cgs-dosb" aria-expanded="false" aria-controls="cgs-dos"><b>${cgIcon('lock', 18)}Sealed orders</b><small>${CONT_ORDER_AT.map((y) => `T+${y}`).join(' · ')}</small><i aria-hidden="true"></i></button></div>`;
+}
+/** Callsign k's dossier, in its drawer: what it's good at on the globe, its own card, its milestone, and its three orders with the two each holds. */
+function cgsDossier(k) {
+  const F = CONT_FACTIONS[k];
+  let h = `<header><h3>${CONT_CS_NAMES[k]} <small>${F.style}</small></h3><div class="cgs-minis" role="radiogroup" aria-label="Whose dossier">`;
+  CONT_CS_NAMES.forEach((c, i) => { h += `<button type="button" ${cgsRadio(i === k)} class="cgs-mini${i === k ? ' on' : ''}" data-x="cs" data-k="${i}" style="--c:${CONT_CS_COLORS[i]}" aria-label="${c}" title="${c}">${cgsImg(i, true)}</button>`; });
+  h += `</div><button type="button" class="btn small" data-x="dos" id="cgs-dosx">Done</button></header><div class="cgs-plates">${cgsPlates(CGS_FILE, k)}</div>`;
+  h += '<p class="cgs-rule">Each order opens in its year and holds two upgrades. You keep one for the campaign.</p><ol class="cgs-orders">';
+  F.orders.forEach((pair, tier) => {
+    h += `<li><p class="cgs-when"><b>Order ${CONT_ORDER_N[tier]}</b><small>T+${CONT_ORDER_AT[tier]}</small></p>${pair.map((o) => { const O = CONT_ORDERS[o]; return `<div class="cgs-order"><b>${cgIcon(O.icon, 20)}${O.name}</b><p>${O.desc}</p></div>`; }).join('<span class="cgs-or">or</span>')}</li>`;
+  });
+  return `${h}</ol><p class="cgs-mile"><b>Milestone</b> ${F.mile}, and your next order opens at once.</p>`;
 }
 /** What a screen reader hears of callsign k on its button: the banner in words. */
 function cgsSpoken(k) { return `${CONT_CALLSIGNS[k].who} ${CGS_PLATES.map((P) => { const v = P.of(k); return v ? `${P.label}: ${v.name ? v.name + '. ' : ''}${v.text}` : ''; }).join(' ')}`; }
@@ -144,8 +163,8 @@ function cgsAdvNote() {
 }
 function cgNewRun() {
   const rep = CG.replace ? contSlots().list.find((x) => x.id === CG.replace) : null, diffs = DIFF_ORDER.filter((k) => !DIFFICULTY[k].boon);
-  let h = '<div class="cgs-deck cgs-new" id="cgs-deck">' + cgsHead(contSlots().list.length ? 'Campaigns' : 'Back', 'Sealed orders · Arrival clock T+1', 'New campaign');
-  h += '<p class="cg-lede">The Accord has been ruled void, and every vanguard\'s sealed orders open: <i>secure Ithaca I for us.</i> Take the planet territory by territory, one year a turn, until T+31.</p>';
+  let h = '<div class="cgs-deck cgs-new" id="cgs-deck">' + cgsHead(contSlots().list.length ? 'Campaigns' : 'Back', 'Arrival clock T+1 to T+31 · One year a turn', 'New campaign');
+  h += '<p class="cg-lede">The Accord is void, and every vanguard\'s sealed orders open: <i>secure Ithaca I for us.</i></p>';
   h += '<section class="cgs-who"><div class="cgs-picks" role="radiogroup" aria-label="Your callsign">';
   CONT_CS_NAMES.forEach((c, k) => { h += `<button type="button" ${cgsRadio(CGN.cs === k)} class="cgs-pick${CGN.cs === k ? ' on cg-focus' : ''}" data-x="cs" data-k="${k}" style="--c:${CONT_CS_COLORS[k]}">${cgsImg(k, true)}<b>${c}</b><span class="vh">. ${cgsSpoken(k)}</span></button>`; });
   h += `</div><div class="cgs-banner" id="cgs-banner">${cgsBanner(CGN.cs)}</div></section>`;
@@ -165,6 +184,7 @@ function cgNewRun() {
   h += `<label class="cg-row"><span>Ironman <small>One save, no reloading a lost battle</small></span><input type="checkbox" id="cg-o-iron" ${CGN.ironman ? 'checked' : ''}></label>`;
   h += `<label class="cg-row"><span>Run seed <small>Blank: a new one</small></span><input type="text" inputmode="numeric" id="cg-o-seed" value="${esc(CGN.seed)}" maxlength="10" size="10"></label>`;
   h += '</fieldset></div></section>';
+  h += '<section class="cgs-adv cgs-dos" id="cgs-dos" role="group" aria-label="Sealed orders" hidden></section>';
   h += `<button type="button" class="cg-start" data-x="start"><span class="cgs-seal" id="cgs-seal">${cgsImg(CGN.cs)}</span><span class="cgs-startt"><small>${rep ? `Replaces ${CONT_CS_NAMES[rep.cs]}, T+${rep.turn}` : 'Break the seal'}</small><b>Start the run</b></span><span class="cgs-chev" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
   return h + '</footer></div>';
 }
@@ -184,8 +204,13 @@ function cgsPick(x, k) {
     k = +k;
     if (k === CGN.cs) return;
     CGN.cs = k; cgsMark('.cgs-pick', k); sfx('clank'); // (the emblem struck)
-    const B = $('cgs-banner'); B.innerHTML = cgsBanner(k);
+    const B = $('cgs-banner'); B.innerHTML = cgsBanner(k); cgWire(B);
     B.classList.remove('in'); void B.offsetWidth; B.classList.add('in');
+    if (cgsDrawerOpen() === 'cgs-dos') { // (picked in the dossier: the next one's, the focus kept on its emblem)
+      const D = $('cgs-dos'), f = D.contains(document.activeElement);
+      D.innerHTML = cgsDossier(k); cgWire(D); $('cgs-dosb').setAttribute('aria-expanded', 'true');
+      if (f) D.querySelector('.cgs-mini.on').focus({ preventScroll: true });
+    }
     $('cgs-seal').innerHTML = cgsImg(k);
     [0, 1, 2, 3].filter((c) => c !== k).forEach((c, i) => { // (the rivals' rows are the other three, in order)
       const s = $('cg-sheet-box').querySelector(`[data-doc="${i}"]`), n = s.parentElement.querySelector('.cgs-dn');
@@ -199,17 +224,22 @@ function cgsPick(x, k) {
   } else { CGN.murmur = k; cgsMark('[data-x="murmur"]', k); }
   $('cgs-advn').textContent = cgsAdvNote();
 }
-/** The Advanced drawer, up over the deck (the start stays in reach), or away. */
-function cgsDrawer(open) {
-  const D = $('cgs-adv'); if (!D) return;
+/** The drawers up over the deck (the start stays in reach): Advanced, and the picked callsign's dossier. Their button, and where the focus goes. */
+const CGS_DRAWERS = { 'cgs-adv': { btn: 'cgs-advb', focus: '#cgs-advx' }, 'cgs-dos': { btn: 'cgs-dosb', focus: '#cgs-dosx' } };
+/** Open a drawer (the other goes), or put it away; with nothing said, whichever it isn't. */
+function cgsDrawer(open, id = cgsDrawerOpen() || 'cgs-adv') {
+  const D = $(id), was = cgsDrawerOpen(); if (!D) return;
   if (open === undefined) open = D.hidden;
   cgReadNew();
-  D.hidden = !open; $('cgs-advb').setAttribute('aria-expanded', open ? 'true' : 'false'); $('cgs-deck').classList.toggle('adv', open);
+  if (open && id === 'cgs-dos') { D.innerHTML = cgsDossier(CGN.cs); cgWire(D); }
+  for (const k in CGS_DRAWERS) { const on = open && k === id; $(k).hidden = !on; $(CGS_DRAWERS[k].btn).setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  $('cgs-deck').classList.toggle('adv', open);
   $('cgs-advn').textContent = cgsAdvNote();
   for (const el of $('cgs-deck').querySelectorAll('.cgs-who, .cgs-diff')) el.inert = open; // (under the drawer)
-  if (open) { D.scrollTop = 0; $('cgs-advx').focus({ preventScroll: true }); } else $('cgs-advb').focus({ preventScroll: true });
+  if (open) { D.scrollTop = 0; D.querySelector(CGS_DRAWERS[id].focus).focus({ preventScroll: true }); } else if (was) $(CGS_DRAWERS[was].btn).focus({ preventScroll: true });
 }
-function cgsDrawerOpen() { const D = $('cgs-adv'); return !!D && !D.hidden && CG.sheet === 'new'; }
+/** The open drawer's id, or ''. */
+function cgsDrawerOpen() { return CG.sheet === 'new' ? Object.keys(CGS_DRAWERS).find((k) => { const D = $(k); return !!D && !D.hidden; }) || '' : ''; }
 
 /* ------------------------------------------------------------------ the Campaigns screen */
 
@@ -281,7 +311,7 @@ function cgsPeek(id) {
   CGA.peekId = id; CG.peek = run; CG.dirty = true;
   $('cg-sheet-box').querySelectorAll('.cg-slot').forEach((li) => li.classList.toggle('peek', +li.dataset.id === id));
   cgsColour(x && CONT_CS_COLORS[x.cs] || '#38d4ff');
-  const T = run && CONT_MAP.T[run.sides[0].home];
+  const T = run && CONT_MAP.T[run.sides[contMe(run)].home];
   if (T && !contIsArgos(T.i)) cgsSwing(T.lon, T.lat, 0); else if (!x) cgsSwing(-60, 12, 0);
 }
 
@@ -305,12 +335,12 @@ function cgsOpened(kind) {
     deck.addEventListener('pointerover', at); deck.addEventListener('focusin', at);
   }
   // arrows in a radio group pick the next one, as everywhere
-  box.querySelectorAll('[role="radiogroup"]').forEach((g) => g.addEventListener('keydown', (e) => {
-    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+  deck.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], g = d && e.target.closest('[role="radiogroup"]'); if (!g) return;
     e.preventDefault();
     const o = [...g.querySelectorAll('[role="radio"]')], b = o[(o.findIndex((r) => r.getAttribute('aria-checked') === 'true') + d + o.length) % o.length];
-    b.click(); b.focus({ preventScroll: true });
-  }));
+    b.click(); if (b.isConnected) b.focus({ preventScroll: true });
+  });
 }
 
 /* ------------------------------------------------------------------ the start: the seal breaks */
