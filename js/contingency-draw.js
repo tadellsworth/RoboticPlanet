@@ -10,10 +10,12 @@
  * js/contingency-globe.js), the owners' outlines, the markers, the arcs and Argos.
  *
  * The surface is art/globe/ithaca-2048.webp (colour with the relief baked in; alpha the land, for the glint), the clouds
- * art/globe/ithaca-clouds.webp, and on a big or sharp screen art/globe/ithaca-4096.webp once it comes; all made by
- * tools/atlas/globe_texture.py. In the one-file build they are bundles beside the page (globe.js, globe-hd.js). The
- * owners' tints are painted onto a small equirectangular picture of their own (cglTint) whenever the owners, the pick
- * or the move targets change, shared by both ways of drawing.
+ * art/globe/ithaca-clouds.webp, the towns' lights on the night side art/globe/ithaca-night.webp (faint everywhere,
+ * bright where a colony holds the ground: CGL.lights), and on a big or sharp screen art/globe/ithaca-4096.webp once it
+ * comes; all made by tools/atlas/make.py. In the one-file build they are bundles beside the page (globe.js,
+ * globe-hd.js). The owners' tints are painted onto a small equirectangular picture of their own (cglTint) whenever the
+ * owners, the pick or the move targets change, and the ground held by colonies onto another (CGS.held), both shared by
+ * both ways of drawing.
  *
  * Without WebGL, on a software renderer, when the first full draws prove too slow (CGL.slowMs), or when the picture can't
  * go to the GPU (a page opened from a file), the globe is shaded per pixel into an image instead (cgDraw2d), from the
@@ -22,8 +24,8 @@
  */
 
 const CGL = {
-  art: { sd: 'art/globe/ithaca-2048.webp', hd: 'art/globe/ithaca-4096.webp', clouds: 'art/globe/ithaca-clouds.webp' },
-  hdAt: 1100,        // device px across the globe from which the 4096 picture is fetched (if the GPU takes it)
+  art: { sd: 'art/globe/ithaca-2048.webp', hd: 'art/globe/ithaca-4096.webp', clouds: 'art/globe/ithaca-clouds.webp', night: 'art/globe/ithaca-night.webp' },
+  hdAt: 660,         // device px across the globe from which the 4096 picture is fetched (if the GPU takes it)
   maxDpr: 2,         // the planet's canvas at most this many pixels a css px
   maxPx: 3072,       // ...and at most this many across
   moveDpr: 1,        // ...and at most this many while it turns (drawn sharp again once it stops)
@@ -38,10 +40,12 @@ const CGL = {
   cloudMinMs: 50,    //   but at most this often
   flatCloudStep: 0.6, flatCloudMs: 240, // per pixel: as they've drifted this many pixels of its image, at most this often,
   flatCloudRows: 90,  //   laid again this many rows of it a frame (spread over a few frames, so no frame takes long)
+  landCloud: 0.5,    // the clouds over land this much thinner, so the regions read (over the sea they are whole)
+  lights: [0.45, 1.35], // the towns' lights on the night side: where nobody holds the ground, and where a colony does
   stars: 1 / 500,    // stars a square css px
   tint: { fill: 0.13, edge: [[9, 0.05], [6, 0.05], [3.5, 0.06], [1.5, 0.07]] }, // an owner's tint, and its strokes in from the edge (texels, alpha)
 };
-const CGS = { gl: null, failed: false, tex: {}, hd: '', loaded: '', key: '', rings: null, borders: null, tint: null, tintKey: '', tintData: null, tintN: 0, moon: null, bundles: {}, cloud: 0, cloudAt: 0 };
+const CGS = { gl: null, failed: false, tex: {}, hd: '', loaded: '', key: '', rings: null, borders: null, tint: null, held: null, tintKey: '', tintData: null, tintN: 0, moon: null, bundles: {}, cloud: 0, cloudAt: 0 };
 
 /**
  * The clouds' turn now (0..1 of the way round the picture), in whole steps of q: a layer of its own over the ground,
@@ -152,9 +156,11 @@ function cglTint(run, targets) {
   CGS.tintKey = key;
   const W = 1024, H = 512;
   if (!CGS.tint) { CGS.tint = document.createElement('canvas'); CGS.tint.width = W; CGS.tint.height = H; }
-  const g = CGS.tint.getContext('2d');
+  if (!CGS.held) { CGS.held = document.createElement('canvas'); CGS.held.width = W / 2; CGS.held.height = H / 2; }
+  const g = CGS.tint.getContext('2d'), hg = CGS.held.getContext('2d');
   g.clearRect(0, 0, W, H);
-  const path = (t) => {
+  hg.setTransform(0.5, 0, 0, 0.5, 0, 0); hg.fillStyle = '#000'; hg.fillRect(0, 0, W, H); hg.fillStyle = '#fff';
+  const path = (t, g) => {
     g.beginPath();
     for (const r of CGS.rings[t] || []) for (const off of [-W, 0, W]) {
       const n = r.lon.length;
@@ -168,7 +174,8 @@ function cglTint(run, targets) {
     if (!CGS.rings[t] || !CGS.rings[t].length) return;
     const sel = t === CG.sel, tg = targets.has(t);
     if (T.owner < 0 && !T.murmur && !sel && !tg) return;
-    path(t);
+    path(t, g);
+    if (T.owner >= 0) { path(t, hg); hg.fill(); }
     g.save(); g.clip();
     if (T.owner >= 0) {
       const c = cgColor(T.owner);
@@ -180,7 +187,7 @@ function cglTint(run, targets) {
     g.restore();
   });
   CGS.tintN++;
-  CGS.tintData = null; // (the per-pixel way reads it again when it needs it)
+  CGS.tintData = CGS.heldData = null; // (the per-pixel way reads them again when it needs them)
   return true;
 }
 
@@ -245,10 +252,11 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D uTex, uCloud, uTint;
+uniform sampler2D uTex, uCloud, uTint, uNight, uHeld;
 uniform vec4 uView;   // the globe's centre and radius (device px, y down), the canvas's height
 uniform vec3 uRot;    // yaw, cos and sin of the pitch
 uniform vec3 uL;
+uniform vec3 uTown;    // the clouds' thinness over land, the towns' lights on ground nobody holds and on a colony's
 uniform float uCloudS, uReady;
 OUT_DECL
 void main() {
@@ -271,19 +279,22 @@ void main() {
     float land = clamp((a.a * 255.0 - 224.0) / 31.0, 0.0, 1.0);
     vec3 col = mix(vec3(0.03, 0.10, 0.22), a.rgb, uReady);
     vec4 ti = TEX(uTint, st);
-    col = mix(col, ti.rgb, ti.a * max(land, 0.3));
+    col = mix(col, ti.rgb * (0.18 + 1.25 * dot(col, vec3(0.3, 0.59, 0.11))), ti.a * max(land, 0.3)); // (a tint as coloured light: the ground's own light and dark stay)
     vec2 cs = st + vec2(uCloudS, 0.0);
-    float cl = TEX(uCloud, cs).r * uReady;
+    float cl = TEX(uCloud, cs).r * uReady * (1.0 - uTown.x * land);
     vec3 N = vec3(u, v, z);
     float ndl = dot(N, uL), day = smoothstep(-0.18, 0.55, ndl);
-    float lit = 0.2 + 0.85 * day * (0.55 + 0.45 * max(ndl, 0.0));
+    float lit = 0.22 + 0.88 * day * (0.55 + 0.45 * max(ndl, 0.0));
     float ndh = max(dot(N, normalize(uL + vec3(0.0, 0.0, 1.0))), 0.0);
     float spec = (pow(ndh, 70.0) * 0.38 + pow(ndh, 12.0) * 0.10) * (1.0 - land) * (1.0 - cl) * day;
     vec3 s = col * (1.0 - 0.2 * cl);
     s = mix(s, vec3(0.97, 0.97, 0.98), cl * 0.92);
     vec3 c = s * lit + spec * vec3(1.0, 0.95, 0.85);
-    float fres = pow(1.0 - z, 2.2);
-    c = c * (1.0 - 0.35 * fres) + vec3(0.30, 0.55, 1.0) * (0.55 * fres * clamp(ndl + 0.35, 0.0, 1.0));
+    // the towns' lights, coming on as the ground turns into the night
+    float town = TEX(uNight, st).r * uReady * mix(uTown.y, uTown.z, TEX(uHeld, st).r) * (1.0 - smoothstep(-0.30, 0.12, ndl)) * (1.0 - 0.8 * cl);
+    c += town * vec3(1.0, 0.74, 0.42) + max(town - 0.75, 0.0) * vec3(0.3, 0.5, 0.6);
+    float fres = pow(1.0 - z, 2.6);
+    c = c * (1.0 - 0.35 * fres) + vec3(0.30, 0.55, 1.0) * (0.46 * fres * clamp(ndl + 0.35, 0.0, 1.0));
     float e = clamp((1.0 - rho) * r + 0.5, 0.0, 1.0);
     o = mix(o, vec4(clamp(c, 0.0, 1.0), 1.0), e);
   }
@@ -321,20 +332,21 @@ function cglInit() {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  for (const n of ['uTex', 'uCloud', 'uTint', 'uView', 'uRot', 'uL', 'uCloudS', 'uReady']) U[n] = gl.getUniformLocation(prog, n);
-  gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1); gl.uniform1i(U.uTint, 2);
+  for (const n of ['uTex', 'uCloud', 'uTint', 'uNight', 'uHeld', 'uTown', 'uView', 'uRot', 'uL', 'uCloudS', 'uReady']) U[n] = gl.getUniformLocation(prog, n);
+  gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uCloud, 1); gl.uniform1i(U.uTint, 2); gl.uniform1i(U.uNight, 3); gl.uniform1i(U.uHeld, 4);
+  gl.uniform3f(U.uTown, CGL.landCloud, CGL.lights[0], CGL.lights[1]);
   const L = cglLight(); gl.uniform3f(U.uL, L[0], L[1], L[2]);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
   CGS.gl = { gl, v2, prog, U, aniso, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
   // a blank texel for each picture until it comes
-  for (const [k, unit, px] of [['sd', 0, [8, 26, 56, 224]], ['clouds', 1, [0, 0, 0, 255]], ['tint', 2, [0, 0, 0, 0]]]) {
+  for (const [k, unit, px] of [['sd', 0, [8, 26, 56, 224]], ['clouds', 1, [0, 0, 0, 255]], ['tint', 2, [0, 0, 0, 0]], ['night', 3, [0, 0, 0, 255]], ['held', 4, [0, 0, 0, 255]]]) {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px));
     CGS.tex[k === 'sd' ? 'surf' : k] = t;
   }
   CGS.tintN = -1;
   c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cglFail(); CG.dirty = true; });
-  cglArt('sd'); cglArt('clouds');
+  cglArt('sd'); cglArt('clouds'); cglArt('night');
   return true;
 }
 function cglFail() {
@@ -343,7 +355,7 @@ function cglFail() {
   return false;
 }
 
-/** Fetch picture `which` (sd, hd, clouds): done(img), or done(null) if it can't be had. In the one-file build the
+/** Fetch picture `which` (sd, hd, clouds, night): done(img), or done(null) if it can't be had. In the one-file build the
  * pictures come in a bundle beside the page (globe.js, globe-hd.js), fetched once. */
 function cglFetch(which, done) {
   const src = CGL.art[which], bundle = which === 'hd' ? 'globe-hd.js' : 'globe.js';
@@ -370,8 +382,8 @@ function cglArt(which) {
   cglFetch(which, (img) => {
     const G = CGS.gl;
     if (!G) return;
-    if (!img) { if (which !== 'hd') { cglFail(); CG.dirty = true; } return; }
-    const gl = G.gl, unit = which === 'clouds' ? 1 : 0, t = which === 'clouds' ? CGS.tex.clouds : gl.createTexture();
+    if (!img) { if (which === 'sd' || which === 'clouds') { cglFail(); CG.dirty = true; } return; }
+    const gl = G.gl, unit = { clouds: 1, night: 3 }[which] || 0, t = unit ? CGS.tex[which] : gl.createTexture();
     try {
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -385,7 +397,8 @@ function cglArt(which) {
       if (CGS.loaded === 'hd' && which === 'sd') { gl.deleteTexture(t); return; } // (the sharp one came first)
       if (CGS.tex.surf) gl.deleteTexture(CGS.tex.surf);
       CGS.tex.surf = t; CGS.loaded = which;
-    } else CGS.cloudsReady = true;
+    } else if (unit === 1) CGS.cloudsReady = true;
+    else CGS.nightReady = true;
     CGS.key = ''; CG.dirty = true;
   });
 }
@@ -410,11 +423,13 @@ function cglRender(tintChanged) {
   if (!G || !CGS.place) return false;
   const gl = G.gl, P = CGS.place, V = CG.v;
   if (tintChanged || CGS.tintN < 0) {
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.tint);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, CGS.tint);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    for (const [unit, k] of [[2, 'tint'], [4, 'held']]) {
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, CGS.tex[k]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, CGS[k]);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
     CGS.tintN = 0; CGS.key = '';
   }
   const yaw = ((CG.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), now = performance.now();
@@ -423,7 +438,7 @@ function cglRender(tintChanged) {
   if (view !== CGS.view) { CGS.view = view; CGS.turning = now - (CGS.viewAt || 0) < 200; CGS.viewAt = now; }
   cglSize(CGS.turning && now - CGS.viewAt < 150 ? P.move : P.full);
   const cloud = cglCloud(CGL.cloudStep / (2 * Math.PI * Math.max(1, V.r * P.k)));
-  const key = [view, V.cx, V.cy, V.r, P.k, CGS.loaded, CGS.cloudsReady, cloud].join();
+  const key = [view, V.cx, V.cy, V.r, P.k, CGS.loaded, CGS.cloudsReady, CGS.nightReady, cloud].join();
   if (key === CGS.key) return true;
   CGS.key = key; CGS.cloud = cloud; CGS.cloudAt = now;
   const n = gl.canvas.width;
@@ -432,6 +447,8 @@ function cglRender(tintChanged) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.surf);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.clouds);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.tint);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.night);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.held);
   gl.uniform4f(G.U.uView, (V.cx - P.x) * P.k, (V.cy - P.y) * P.k, V.r * P.k, n);
   gl.uniform3f(G.U.uRot, yaw, Math.cos(CG.pitch), Math.sin(CG.pitch));
   gl.uniform1f(G.U.uReady, CGS.loaded ? 1 : 0);
@@ -476,11 +493,11 @@ function cglTick() {
 
 /* ------------------------------------------------------------------ the planet, per pixel (no WebGL) */
 
-/** The per-pixel globe's own picture: the 2048 surface and the clouds as pixels (CGS.flat), fetched the first time it's
+/** The per-pixel globe's own picture: the 2048 surface, the clouds and the night lights as pixels (CGS.flat), fetched the first time it's
  * needed. Until then, or if it can't be read (a page opened from a file), the menu planet's face (CG.map). */
 function cglFlatArt() {
   if (CGS.flat) return;
-  CGS.flat = { surf: null, clouds: null };
+  CGS.flat = { surf: null, clouds: null, night: null };
   const read = (img) => {
     try {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -490,6 +507,7 @@ function cglFlatArt() {
   };
   cglFetch('sd', (img) => { if (img) { CGS.flat.surf = read(img); CGS.flatKey = ''; CG.dirty = true; } });
   cglFetch('clouds', (img) => { if (img) { CGS.flat.clouds = read(img); CGS.flatKey = ''; CG.dirty = true; } });
+  cglFetch('night', (img) => { if (img) { CGS.flat.night = read(img); CGS.flatKey = ''; CG.dirty = true; } });
 }
 
 /** The globe shaded per pixel into an image and drawn smoothly at its size (smaller while it turns), made again only when
@@ -503,7 +521,7 @@ function cgDraw2d(g) {
   if (view !== CGS.view) { CGS.view = view; CGS.turning = now - (CGS.viewAt || 0) < 200; CGS.viewAt = now; }
   const turning = CGS.turning && now - CGS.viewAt < 150;
   const n = Math.max(64, Math.min(turning ? CGL.flatMove : CGL.flatMax, Math.round(V.r * 2 * Math.min(dpr, turning ? 1 : 1.5))));
-  const key = [view, n, CGS.tintKey, S ? 1 : 0, C ? 1 : 0, CG.map && CG.map.done].join();
+  const key = [view, n, CGS.tintKey, S ? 1 : 0, C ? 1 : 0, CGS.flat.night ? 1 : 0, CG.map && CG.map.done].join();
   if (!CG.off || CG.off.width !== n) { CG.off = document.createElement('canvas'); CG.off.width = CG.off.height = n; CG.img = CG.off.getContext('2d').createImageData(n, n); CGS.flatKey = ''; }
   if (key !== CGS.flatKey) {
     CGS.flatKey = key; CGS.flatN = n; CGS.flatJob = null;
@@ -524,11 +542,13 @@ function cgDraw2d(g) {
  */
 function cglShade2d(n, S, C) {
   if (!CGS.tintData && CGS.tint) CGS.tintData = CGS.tint.getContext('2d').getImageData(0, 0, CGS.tint.width, CGS.tint.height).data;
+  if (!CGS.heldData && CGS.held) CGS.heldData = CGS.held.getContext('2d').getImageData(0, 0, CGS.held.width, CGS.held.height).data;
+  const N = CGS.flat.night, hd = CGS.heldData, NW = N ? N.W : 1, NH = N ? N.H : 1, nd = N && N.d, hw = CGS.held ? CGS.held.width : 1, hh = CGS.held ? CGS.held.height : 1;
   const px = CG.img.data, M = CG.map, ti = CGS.tintData, KW = CGS.tint ? CGS.tint.width : 1, KH = CGS.tint ? CGS.tint.height : 1;
   const TW = S ? S.W : M.W, TH = S ? S.H : M.H, tex = S ? S.d : M.tex, st = S ? 4 : 3, CH = C ? C.H : 1;
   const cp = Math.cos(CG.pitch), sp = Math.sin(CG.pitch), yaw = CG.yaw, PI = Math.PI, L = cglLight();
   let F = CGS.f2;
-  if (!F || F.n !== n) F = CGS.f2 = { n, lit: new Uint8ClampedArray(n * n * 3), k: new Uint8ClampedArray(n * n), air: new Uint8ClampedArray(n * n), row: new Uint16Array(n * n), lon: new Uint16Array(n * n) };
+  if (!F || F.n !== n) F = CGS.f2 = { n, lit: new Uint8ClampedArray(n * n * 3), k: new Uint8ClampedArray(n * n), thin: new Uint8ClampedArray(n * n), air: new Uint8ClampedArray(n * n), row: new Uint16Array(n * n), lon: new Uint16Array(n * n) };
   for (let j = 0; j < n; j++) {
     const v = -(((j + 0.5) / n) * 2 - 1);
     for (let i = 0; i < n; i++) {
@@ -543,14 +563,24 @@ function cglShade2d(n, S, C) {
       if (ti) {
         const k = (Math.min(KH - 1, Math.max(0, (fy * KH) | 0)) * KW + ((lon * KW) | 0)) * 4, a = ti[k + 3] / 255;
         const am = a * Math.max(land, 0.3);
-        if (am) { r += (ti[k] - r) * am; gg += (ti[k + 1] - gg) * am; b += (ti[k + 2] - b) * am; }
+        if (am) { const lm = 0.18 + (0.3 * r + 0.59 * gg + 0.11 * b) / 204; r += (ti[k] * lm - r) * am; gg += (ti[k + 1] * lm - gg) * am; b += (ti[k + 2] * lm - b) * am; }
       }
       // light from the upper left with a soft terminator, the haze of air towards the limb
       const ndl = u * L[0] + v * L[1] + z * L[2], day = ndl < -0.18 ? 0 : ndl > 0.55 ? 1 : smoothstep01((ndl + 0.18) / 0.73);
-      const lit = 0.2 + 0.85 * day * (0.55 + 0.45 * Math.max(0, ndl)), fres = Math.pow(1 - z, 2.2), air = 0.55 * fres * clamp(ndl + 0.35, 0, 1) * 255, k = lit * (1 - 0.35 * fres);
-      px[o] = r * k + 0.3 * air; px[o + 1] = gg * k + 0.55 * air; px[o + 2] = b * k + air;
+      const lit = 0.22 + 0.88 * day * (0.55 + 0.45 * Math.max(0, ndl)), fres = Math.pow(1 - z, 2.6), air = 0.46 * fres * clamp(ndl + 0.35, 0, 1) * 255, k = lit * (1 - 0.35 * fres);
+      r *= k; gg *= k; b *= k;
+      // the towns' lights, coming on as the ground turns into the night
+      if (nd && ndl < 0.12) {
+        const tn = nd[(Math.min(NH - 1, Math.max(0, (fy * NH) | 0)) * NW + ((lon * NW) | 0)) * 4];
+        if (tn > 3) {
+          const held = hd ? hd[(Math.min(hh - 1, Math.max(0, (fy * hh) | 0)) * hw + ((lon * hw) | 0)) * 4] / 255 : 0;
+          const w = tn * (CGL.lights[0] + (CGL.lights[1] - CGL.lights[0]) * held) * (ndl < -0.3 ? 1 : 1 - smoothstep01((ndl + 0.3) / 0.42)), x = Math.max(0, w - 191);
+          r += w + 0.3 * x; gg += w * 0.74 + 0.5 * x; b += w * 0.42 + 0.6 * x;
+        }
+      }
+      px[o] = r + 0.3 * air; px[o + 1] = gg + 0.55 * air; px[o + 2] = b + air;
       px[o + 3] = 255 * Math.min(1, (1 - Math.sqrt(rr)) * n * 0.5);
-      F.lit[q * 3] = r * k; F.lit[q * 3 + 1] = gg * k; F.lit[q * 3 + 2] = b * k; F.k[q] = k * 240; F.air[q] = air;
+      F.lit[q * 3] = r; F.lit[q * 3 + 1] = gg; F.lit[q * 3 + 2] = b; F.k[q] = k * 220; F.air[q] = air; F.thin[q] = 255 * (1 - CGL.landCloud * land);
       F.row[q] = Math.min(CH - 1, Math.max(0, (fy * CH) | 0)); F.lon[q] = lon * 65535;
     }
   }
@@ -568,8 +598,8 @@ function cglClouds2d(n, C, cloud, j0, j1) {
     let x = (F.lon[q] / 65535 + cloud) * CW;
     x -= Math.floor(x / CW) * CW;
     const x0 = x | 0, f = x - x0, base = F.row[q] * CW;
-    const cl = (cd[(base + x0) * 4] * (1 - f) + cd[(base + (x0 + 1 === CW ? 0 : x0 + 1)) * 4] * f) / 255;
-    const m = cl * 0.92, keep = (1 - 0.2 * cl) * (1 - m), white = m * F.k[q] / 240, air = F.air[q];
+    const cl = (cd[(base + x0) * 4] * (1 - f) + cd[(base + (x0 + 1 === CW ? 0 : x0 + 1)) * 4] * f) / 255 * (F.thin[q] / 255);
+    const m = cl * 0.92, keep = (1 - 0.2 * cl) * (1 - m), white = m * F.k[q] / 220, air = F.air[q];
     px[o] = F.lit[q * 3] * keep + 247 * white + 0.3 * air;
     px[o + 1] = F.lit[q * 3 + 1] * keep + 247 * white + 0.55 * air;
     px[o + 2] = F.lit[q * 3 + 2] * keep + 250 * white + air;
