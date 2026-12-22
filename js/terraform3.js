@@ -204,15 +204,16 @@ function t3PaintTile(ctx, i, j, x, y, t) {
   return true;
 }
 
-/** Tile (i, j)'s night glow (glowTiles): a found seam's cracks, and a bed's lit pins and Crystal tips. */
+/** The light of a bed's pins and Crystal tips on tile t at night, from its art (drawResGlow draws it), or null. */
+function t3BedGlow(t) { const look = t3BedLook(t); return look < 0 || look === 4 ? null : ART[`seedbed-${look}-glow`] || null; }
+
+/** Tile (i, j)'s light in the night glow map (glowTiles): a found seam's cracks, and a bed's soft glow while it has no art. */
 function t3Glow(ctx, i, j, t) {
   const x = i * TP, y = j * TP, s = t3SeamAt(t, ME);
   if (s && s.n > 0) t3Cracks(ctx, i, j, x, y, T3_COL[s.g], 0.5 + 0.5 * (s.n / s.m), 2.4);
   const look = S.sbed ? t3BedLook(t) : -1;
   if (look < 0 || look === 4) return;
-  const g = ART[`seedbed-${look}-glow`];
-  if (g) drawArt(ctx, g, x + TP / 2, y + TP / 2, TP * 1.25);
-  else { const gr = ctx.createRadialGradient(x + TP / 2, y + TP / 2, 1, x + TP / 2, y + TP / 2, TP * 0.6); gr.addColorStop(0, `rgba(190,150,255,${0.25 + 0.15 * look})`); gr.addColorStop(1, 'rgba(160,110,255,0)'); ctx.fillStyle = gr; ctx.fillRect(x - 4, y - 4, TP + 8, TP + 8); }
+  if (!ART[`seedbed-${look}-glow`]) { const gr = ctx.createRadialGradient(x + TP / 2, y + TP / 2, 1, x + TP / 2, y + TP / 2, TP * 0.6); gr.addColorStop(0, `rgba(190,150,255,${0.25 + 0.15 * look})`); gr.addColorStop(1, 'rgba(160,110,255,0)'); ctx.fillStyle = gr; ctx.fillRect(x - 4, y - 4, TP + 8, TP + 8); }
 }
 
 /**
