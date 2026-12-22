@@ -6137,11 +6137,12 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const fullGarrisons = (finish && !(P.homeCall > S.time)) ||
     (crushing && nColonies() >= 3 && S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || !foes(p, Q.id)));
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
+  const allIn = fullGarrisons || aiCommands(p); // (a commander's storm: every garrison's, all in one wave, AI_CMD.army)
   if (by) {
-    const sp = aiSpare(p, { x: by.i, y: by.j }, fullGarrisons ? 'storm' : 'flag');
+    const sp = aiSpare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag');
     const rpS = sharp && aiRoutePrice(p, by.i, by.j);
     if (rpS && rpS.later) return true; // (next think: AI_LATER)
-    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
+    const takeS = (k) => Math.max(Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9), aiCommands(p) ? aiCmdWhole(eb, enemyArmy, k) : 0); // (aiSharp: the way there too; Sovereign facing a turtle, its margin; a commander's: the enemy's whole army)
     let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -6191,7 +6192,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
   // (aiCommands: a march of AI_CMD.n or more, and a storm, goes under a commander, as a player's Army Group can.)
-  const led = tgt && size >= AI_CMD.n && aiCommands(p) ? aiCmdMarch(p, tgt, spot, size, storm && fullGarrisons ? 'all' : true, storm) : 0; // (0: no commander for it, it marches as it always did; -1: walls in the way)
+  const led = tgt && size >= AI_CMD.n && aiCommands(p) ? aiCmdMarch(p, tgt, spot, size, storm && allIn ? 'all' : true, storm) : 0; // (0: no commander for it, it marches as it always did; -1: walls in the way)
   if (led > 0) {
     if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (as below)
     if (sov) aiSovFeint(p, tgt);
@@ -6522,8 +6523,14 @@ function aiStorm(p) {
  * after AI_CMD.tries attacks, with under AI_CMD.left of it left, after AI_CMD.most s, or when its base needs it (aiHomeFirst).
  * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
  */
-const AI_CMD = { n: 6, style: 1, walk: 90, wait: 60, call: 10, tries: 3, left: 0.4, most: 720, rest: 12, roll: 20, leap: 3, close: 24, gates: 6, at: 9 };
+const AI_CMD = { n: 6, style: 1, walk: 90, wait: 60, call: 10, tries: 3, left: 0.4, most: 720, rest: 12, roll: 20, leap: 3, close: 24, gates: 6, at: 9, army: 1.1, guns: 0.5, over: 2 };
 function aiCommands(p) { return aiSharp(p); }
+/**
+ * What a commander's storm of Command Base eb takes, against its owner's whole army (`foes`), not only what stands by it
+ * now: by the time the band is there, all of it is (14 robots with 22 at home met 13 and were lost). In the commander
+ * bench a fort whose guns are worth 35 (aiGunNeed) with 7 robots by it beat 20 every time and lost to 30 every time.
+ */
+function aiCmdWhole(eb, foes, shields) { return Math.ceil(foes * AI_CMD.army + aiGunNeed(eb, shields) * AI_CMD.guns + AI_CMD.over - 1e-9); }
 /** Up to n armed robots out of p's garrisons for a march to (i, j), as sendToRally draws them (Bulwarks and Torches first). */
 function aiCmdDraw(p, i, j, n, rear) {
   const us = [];
