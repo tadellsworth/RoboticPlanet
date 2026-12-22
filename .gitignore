@@ -2,7 +2,7 @@ node_modules/
 dist/
 .DS_Store
 *.log
-/[0-9][0-9]-*.png
+/*.png
 /lh/
 music-export/
 renderer/herd/herd
