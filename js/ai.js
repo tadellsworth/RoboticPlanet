@@ -2456,20 +2456,23 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
     const theirs = foeDs.filter((v) => dist2(v.x, v.y, raider.x, raider.y) <= 100).length;
     if (mine.length && (mine.length >= theirs || ours.some((c) => dist2(c.x, c.y, b.x, b.y) <= 64))) { orderNavy(p, mine.map((u) => u.id), 'attack', raider.id); for (const u of mine) u.navAt = S.time; }
   }
+  // (Territories with Supply lines: a blocked lane of its own cleared, an enemy's that matters blocked: supNavy)
+  const kept = S.terr && S.terr.sup ? supNavy(p, idle(), foeDs, covered) : new Set();
   // Hunting: the nearest enemy ship afloat that no Battery covers, if we bring at least as many as meet us there.
   for (const u of idle()) {
+    if (kept.has(u.id)) continue;
     if (u.task && u.task.type === 'nattack' && navalValid(u, u.task)) continue;
     const pick = stake.foes.filter((v) => !v.dead && !v.inside && dist2(v.x, v.y, u.x, u.y) <= AI_NAVY.hunt * AI_NAVY.hunt && shipComps(u).includes(seaNet().comp[tIdx(Math.floor(v.x), Math.floor(v.y))]) && !covered(v.x, v.y, BDEFS.coastal.range + 1))
       .sort((a, b) => dist2(a.x, a.y, u.x, u.y) - dist2(b.x, b.y, u.x, u.y))[0];
     if (pick) {
       const theirs = stake.foes.filter((v) => BOTS[v.type].destroyer && dist2(v.x, v.y, pick.x, pick.y) <= 100).length;
-      const mine = idle().filter((w) => dist2(w.x, w.y, pick.x, pick.y) <= 400 || w === u);
+      const mine = idle().filter((w) => (dist2(w.x, w.y, pick.x, pick.y) <= 400 || w === u) && !kept.has(w.id));
       if (mine.length >= theirs) { orderNavy(p, mine.map((w) => w.id), 'attack', pick.id); for (const w of mine) w.navAt = S.time; continue; }
     }
   }
   // A Coastal Battery on its water: shelled only by AI_NAVY.batt ships together (a lone one is sunk by it: it outranges
   // the Destroyer), or AI_NAVY.battLand with warbots of ours landed within AI_NAVY.landR tiles of it.
-  let left = idle().filter((u) => !(u.task && u.task.type === 'nattack') && u.hp >= u.maxHp * 0.8 && dMag(u) >= DESTROYER.mag / 2);
+  let left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack') && u.hp >= u.maxHp * 0.8 && dMag(u) >= DESTROYER.mag / 2);
   if (left.length >= AI_NAVY.battLand && batt.length) {
     const comps = shipComps(left[0]);
     const landed = (b) => S.rallies.some((r) => r.owner === p && r.landing && dist2(r.x, r.y, b.x + 0.5, b.y + 0.5) <= AI_NAVY.landR * AI_NAVY.landR && rallyMembers(r.id).length >= 2);
@@ -2477,7 +2480,7 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
       .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
     if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
   }
-  left = idle().filter((u) => !(u.task && u.task.type === 'nattack'));
+  left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack'));
   // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
   if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
     const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep));

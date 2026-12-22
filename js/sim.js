@@ -468,6 +468,9 @@ function supplyOf(b, g) {
  * finished, 3 in 120 AI games.)
  */
 function yardHeld(b, g) {
+  // (Territories: a Port also holds the kit a Ferry is loading there to found a Port. Others' Haulers and the road
+  // builders took it as it came, and on Islands a rival's Ferry waited ten minutes and more. Every other game plays as it did.)
+  if (S.terr && BDEFS[b.type].port && PORT_FOUND.cost[g] && foundKitWant(b)) return Math.max(0, Math.min(PORT_FOUND.cost[g] + YARD.hopper * (g === 'alloy' && hasYardOrders(b) ? 1 : 0), (b.stock[g] || 0) - (b.res[g] || 0)));
   // (and a shipyard's Fuel while a Destroyer is on order there, its rounds burning one each: Tankers brought it and the
   // Fuel Stations' Haulers carried it straight back out, so a rival's Destroyer waited on Fuel for many minutes)
   if (g === 'fuel' ? !(BDEFS[b.type].port && b.yard && b.yard.destroyer > 0) : (g !== 'alloy' && g !== 'chip') || !BDEFS[b.type].yard || !hasYardOrders(b)) return 0;
@@ -12533,7 +12536,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
-  u.cd -= dt * vetReload(u);
+  u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
   const t = u.task;
   // Marching with its group (marchTogether): at the slowest one's pace until it meets the enemy.
