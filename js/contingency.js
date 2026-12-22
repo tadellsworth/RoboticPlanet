@@ -7,8 +7,8 @@
  * as makeRng in js/util.js, its state kept in the run), so the same seed and the same choices give the same run, on any
  * device, and a later multiplayer globe can share it as orders.
  *
- * The atlas comes from js/contingency-atlas.js (made by tools/atlas/contingency_table.py). Sides 0 to 3 are the four
- * vanguards; side 0 is the person playing (human), the others rivals, each with a doctrine (PERSONALITIES in
+ * The atlas comes from js/contingency-atlas.js (places from tools/atlas/make.py; its rules never change with the picture:
+ * tools/contingency-atlas-test.js). Sides 0 to 3 are the four vanguards; side 0 is the person playing (human), the others rivals, each with a doctrine (PERSONALITIES in
  * js/defs.js). The Murmur fight as CONT_MURMUR in a battle's sides.
  *
  * A turn (contAdvance moves it on, stopping where the person has something to do):
