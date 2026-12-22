@@ -1747,7 +1747,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     none on Argos (`worldBan`). Murmur (`murmurPower`): a growing field adds `SEED.murmur` (1) charge, as a Refinery;
     `chargeWorth` 3, as a power plant. Drawn: the bed tile for its look (`seedbed-<look>-<v>`, prepared, seeded,
     sprouting, ripe, starved; 3 variants) baked with the map in place of the cluster's sprite, its pins and tips lit at
-    night (`seedbed-<look>-glow` in the glow map); the Mast's rings light in turn (`WORK_FPS` 4).
+    night (`seedbed-<look>-glow`, `drawResGlow`); the Mast's rings light in turn (`WORK_FPS` 4).
   - **Thermal Plant** (`BDEFS.thermal`, concept A "Cooling Tower", accent pale sulfur `#c9ef8f`; 6 Cement, 3 Alloy, 1
     Chip; key T): a Generator (`burner`, `heat: true`) that burns no Fuel, within `THERMAL.radius` (3, a Generator's 4),
     placed only where a hot tile touches its tile (`thermalHeat`; `thermalHotTile`: lava, `S.lava`, or water in the
@@ -7008,8 +7008,8 @@ The map's last code-drawn pieces have art too (ART_GUIDE Batch 57, the owner's p
 "graded track" over the tile's own ground; ramps side by side facing the same way are drawn as one wide ramp, the wing
 walls only on its outer sides: `drawSlope`), fertile soil for every biome (`fertile` for the Red desert, `fertile-<biome>`
 for the rest: `fertileArt`; on a two-biome map each tile takes its own region's, blended where the ground blends), the
-Red desert's small cliff faces (`cliff`) and the energy crop (`crop`, with its light at night, `crop-glow`, in the night
-glow map: `resourceGlow`). Fertile fields have soft, natural edges
+Red desert's small cliff faces (`cliff`) and the energy crop (`crop`, with its light at night, `crop-glow`, laid over
+it on screen: `drawResGlow`). Fertile fields have soft, natural edges
 (`paintFertile`, `fertMask`): the farmland round each tile is blended between tile centres, so outside corners are
 rounded and inside ones filled, the edge wanders by noise and fades into the ground; baked with the ground, and the tiles
 round a changed one are painted again when farmland comes or goes (`fertNear`).
@@ -7036,7 +7036,8 @@ stumps charcoal stumps by tree family that sprout and leaf out as the ground hea
 Boulders, Ore veins and Crystal clusters are dressed for each biome (ART_GUIDE Batch 64, the owner's go-ahead, about
 570 KB, each set loaded with its biome): one shape per resource everywhere, the biome's rock and what lies on it (snow,
 moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
-Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `resourceGlow`). `resArt` takes
+Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `drawResGlow`, on screen at the
+screen's sharpness, not in the 16 px glow map, which blurred it up close). `resArt` takes
 the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
 `renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`). Argos (and so every space map:
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,

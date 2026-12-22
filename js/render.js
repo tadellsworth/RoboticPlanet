@@ -1057,12 +1057,12 @@ function glowTiles(i0, j0, i1, j1) {
     if (S.terrain[t] === T_GROUND && gArt && !S.road[t] && !S.bAt[t]) drawTexture(ctx, gArt, i, j, i * TP, j * TP);
     else if (S.terrain[t] === T_WATER && wArt && !S.road[t] && !(lavaLive() && lavaSurface(t))) drawTexture(ctx, wArt, i, j, i * TP, j * TP); // (living lava carries its own glow, moving with it: drawLavaLife)
     drawSeepTile(ctx, i, j, i * TP, j * TP, t, true); // (an oil seep's puddle: its rim and sheen as a faint gleam)
-    if (S.res[t] && S.res[t] !== R_STALK && !S.road[t] && !(S.rail && S.rail[t])) resourceGlow(ctx, S.res[t], S.amt[t], S.grow[t], i, j); // (the Bloom's veins; Stalks' rings below)
+    if (S.res[t] === R_VEIN && !ART['vein-glow-hollow'] && !S.road[t] && !(S.rail && S.rail[t])) veinGlow(ctx, i, j, S.grow[t]); // (a Bloom vein without its art; every other resource's light is drawn sharp on the screen: drawResGlow)
     if (S.rail && S.rail[t]) railGlowTile(ctx, i, j, t); // (electrified track's halo: drawRailPower)
     if (S.road[t] && S.terrain[t] === T_ROCK) roadTunnelGlow(ctx, i, j, t); // (a road tunnel's lamps, Batch 65)
     else if (S.road[t] && S.terrain[t] === T_GROUND) roadGlowTile(ctx, i, j, t); // (the road art's kerb strip and cat's-eyes, Batch 67; drawRoadGlow while it is not in)
     if (S.ewK && typeof t4Glow === 'function') t4Glow(ctx, i, j, t); // (an earthwork's lamps and cat's-eyes: js/terraform4.js)
-    if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks and a Crystal Seedbed's pins and tips: js/terraform3.js)
+    if ((S.seams || S.sbed) && typeof t3Glow === 'function') t3Glow(ctx, i, j, t); // (a found seam's cracks: js/terraform3.js)
     if (S.hollow) hollowTileGlow(ctx, i, j, t);
     // (rounded shores: each corner glows as what it now shows)
     for (const { fill, dx, dy } of shoreRounds(i, j)) {
@@ -1114,23 +1114,47 @@ function glowOcc(G, i0, j0, i1, j1) {
 }
 
 /**
- * A resource's light in the night glow map, from its art's glow image where it has one (drawn just as drawResource draws
- * the resource): a Bloom vein (or, without art, a violet glow), an energy crop's pods, a uranium deposit's crystals. (A
- * Stalk's rings are drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle,
- * drawSeepTile.)
+ * A resource's light at night, from its art's glow image where it has one: ore veins, crystals, uranium, the Alien and
+ * Hollow Boulders' caps, an energy crop's pods, the Hollow's Bloom veins. Null where it has none. (A Stalk's rings are
+ * drawn with the clumps, drawStalks in js/reedcane.js, and an oil seep's gleam with its puddle, drawSeepTile.)
  */
-function resourceGlow(ctx, type, amt, grow, i, j) {
-  const cx = i * TP + TP / 2, cy = j * TP + TP / 2;
-  const g = type === R_CROP ? ART.crop && ART['crop-glow'] : biomeRes(type) ? resArt(type, i, j, true, amt) : null; // (ore veins, crystals, uranium; the Alien and Hollow Boulders' caps)
-  if (g) { // (a crop's pods glow dimmer until it is ripe)
-    ctx.globalAlpha = type === R_CROP && grow < 1 ? 0.2 + 0.5 * grow : 1;
-    drawArt(ctx, g, cx, cy, TP * resArtScale(type, amt, grow, i, j));
-    ctx.globalAlpha = 1;
+function resGlowArt(type, amt, i, j) {
+  if (type === R_CROP) return (ART.crop && ART['crop-glow']) || null;
+  if (type === R_VEIN) return ART['vein-glow-hollow'] || null;
+  return biomeRes(type) ? resArt(type, i, j, true, amt) : null;
+}
+
+/**
+ * The resources' and Crystal Seedbeds' own light at dusk and night, laid over the graded ground right after
+ * drawBiomeGlow, as strong as it and breathing with it, just where drawResource draws each. Drawn here from the art at
+ * the screen's sharpness, not baked in the night glow map: that has only GLOW_PX pixels a tile, and stretched over the
+ * sprites up close it blurred them.
+ */
+function drawResGlow(ctx, ox, oy, z, v0, v1) {
+  if (!R.glowMap) return;
+  const mix = SKY.mixed, n = mix ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
+  if (n < 0.02) return;
+  const W = S.W, bed = S.sbed && typeof t3BedGlow === 'function', a0 = n * (0.8 + 0.2 * Math.sin(S.time * 0.9));
+  const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1);
+  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const t = j * W + i, type = S.res[t];
+    if (!type && !bed) continue;
+    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1, a = a0 * k; // (Moving night: as dark as it is there)
+    if (k < 0.02) continue;
+    const cx = ox + (i + 0.5) * z, cy = oy + (j + 0.5) * z;
+    if (bed) { const g = t3BedGlow(t); if (g) { ctx.globalAlpha = a; drawArtRaw(ctx, g, cx, cy, z * 1.25); } }
+    if (!type || type === R_STALK || S.road[t] || (S.rail && S.rail[t])) continue;
+    const g = resGlowArt(type, S.amt[t], i, j);
+    if (!g) continue;
+    const grow = S.grow[t];
+    ctx.globalAlpha = type === R_CROP && grow < 1 ? a * (0.2 + 0.5 * grow) : a; // (a crop's pods glow dimmer until it is ripe)
+    drawArtRaw(ctx, g, cx, cy, z * resArtScale(type, S.amt[t], grow, i, j));
   }
-  if (type === R_VEIN) {
-    if (ART['vein-glow-hollow']) drawArt(ctx, ART['vein-glow-hollow'], cx, cy, TP * (0.5 + 0.5 * grow));
-    else veinGlow(ctx, i, j, grow);
-  }
+  ctx.restore();
 }
 
 /** A Bloom vein's glow in the night glow map (dimmer while it grows back): violet light along it. */
@@ -10384,6 +10408,7 @@ function render(dtReal) {
   }, 3);
   if (!SKY.mixed || S.lava || lavaMap()) lava();
   if (!SKY.mixed) drawBiomeGlow(ctx, ox, oy, z); // (else with the night's other lights, below: skyGlow)
+  drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
   if (S.tunnels && typeof tunSealedEnds === 'function') tunSealedEnds(ctx, ox, oy, z, v0, v1); // (a tunnel's end whose portal was lost: js/tunnel.js)
   if ((S.tunnels || S.drills) && typeof tunMarks === 'function') tunMarks(ctx, ox, oy, z, v0, v1); // (your tunnels, faint, and the drilling you heard: js/tunnel.js)
