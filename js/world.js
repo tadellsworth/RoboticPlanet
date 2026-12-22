@@ -5182,7 +5182,8 @@ function reachMap(owner) {
  */
 function ringOverRival(owner, i, j, r) {
   const r2 = r * r + 0.3;
-  return S.buildings.some((b) => !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !landFort(BDEFS[b.type]) && dist2(b.x, b.y, i, j) <= r2);
+  for (const b of S.buildings) if (dist2(b.x, b.y, i, j) <= r2 && !b.dead && b.owner !== owner && b.owner >= 0 && !BDEFS[b.type].wild && !landFort(BDEFS[b.type])) return true; // (the distance first: most are far off)
+  return false;
 }
 
 /** Is tile t within BUILD_REACH of something of `owner`'s (see reachMap)? */
@@ -5610,40 +5611,47 @@ function isWalkable(i, j) {
 
 /**
  * Would a building on tile t cut the walkable tiles around it off from each other (for example by
- * plugging a narrow pass or the foot of a slope)? Checks a small window first, then the whole map.
+ * plugging a narrow pass or the foot of a slope)? Searches out from all of them at once, a tile of each in turn: over as
+ * soon as their searches have all met (no), or one of them has nowhere left to go before that (yes). (It was a small
+ * window round the tile, then the whole map from one of them: the same answers, but a big map's cliffs asked for
+ * the whole map time and again, a quarter of a second in one step of a Planetary game: Dec 22 2026.)
  */
 const _wb = { seen: null, gen: 0, q: null };
 
 function wouldBlock(t) {
-  const W = S.W, N = S.W * S.H;
-  const ti = t % W, tj = (t / W) | 0;
-  const nb = (a, k) => (k === 0 ? (a % W > 0 ? a - 1 : -1) : k === 1 ? (a % W < W - 1 ? a + 1 : -1) : k === 2 ? a - W : a + W);
+  const W = S.W, N = S.W * S.H, bAt = S.bAt;
   const ends = [];
   for (let k = 0; k < 4; k++) {
-    const u = nb(t, k);
-    if (u >= 0 && u < N && (!S.bAt[u] || passTile(u)) && canStep(t, u)) ends.push(u);
+    const u = k === 0 ? (t % W > 0 ? t - 1 : -1) : k === 1 ? (t % W < W - 1 ? t + 1 : -1) : k === 2 ? t - W : t + W;
+    if (u >= 0 && u < N && (!bAt[u] || passTile(u)) && canStep(t, u)) ends.push(u);
   }
   if (ends.length <= 1) return false;
-  if (!_wb.seen || _wb.seen.length !== N) { _wb.seen = new Uint32Array(N); _wb.q = new Int32Array(N); _wb.gen = 0; }
-  const seen = _wb.seen, q = _wb.q;
-  const reachesAll = (limit) => {
-    const gen = ++_wb.gen;
-    let head = 0, tail = 0, left = ends.length - 1;
-    seen[ends[0]] = gen; q[tail++] = ends[0];
-    while (head < tail) {
-      const a = q[head++];
-      for (let k = 0; k < 4; k++) {
-        const b = nb(a, k);
-        if (b < 0 || b >= N || b === t || seen[b] === gen || (S.bAt[b] && !passTile(b)) || !canStep(a, b)) continue;
-        if (limit && (Math.abs((b % W) - ti) > limit || Math.abs(((b / W) | 0) - tj) > limit)) continue;
-        seen[b] = gen;
-        if (ends.indexOf(b) >= 0 && --left === 0) return true;
-        q[tail++] = b;
+  if (!_wb.seen || _wb.seen.length !== N || _wb.gen > 0x3ffffffe) { _wb.seen = new Uint32Array(N); _wb.q = new Int32Array(N); _wb.gen = 0; }
+  // (seen: this search's number * 4 + which of `ends` reached the tile; root: which search each has been joined to; todo: tiles a joined search has still to look round)
+  const seen = _wb.seen, q = _wb.q, gen = ++_wb.gen, root = [0, 1, 2, 3], todo = [0, 0, 0, 0];
+  let head = 0, tail = 0, left = ends.length - 1;
+  for (let e = 0; e < ends.length; e++) { seen[ends[e]] = gen * 4 + e; todo[e] = 1; q[tail++] = ends[e]; }
+  while (head < tail) {
+    const a = q[head++], e = seen[a] - gen * 4, i = a % W;
+    for (let k = 0; k < 4; k++) {
+      const b = k === 0 ? (i > 0 ? a - 1 : -1) : k === 1 ? (i < W - 1 ? a + 1 : -1) : k === 2 ? a - W : a + W;
+      if (b < 0 || b >= N || b === t) continue;
+      const f = seen[b] - gen * 4;
+      if (f >= 0) {
+        const x = root[e], y = root[f];
+        if (x === y || !canStep(a, b)) continue;
+        for (let n = 0; n < 4; n++) if (root[n] === y) root[n] = x;
+        todo[x] += todo[y];
+        if (--left === 0) return false;
+        continue;
       }
+      if ((bAt[b] && !passTile(b)) || !canStep(a, b)) continue;
+      seen[b] = gen * 4 + e; todo[root[e]]++;
+      q[tail++] = b;
     }
-    return false;
-  };
-  return !reachesAll(5) && !reachesAll(0);
+    if (--todo[root[e]] === 0) return true;
+  }
+  return true;
 }
 
 /** Can `owner` start a `type` construction site at tile (i, j)? Returns {ok, reason}. */
@@ -6991,7 +6999,9 @@ function roadNestAvoid(owner) {
  * (paveHot: an enemy gun reaches it, enemy warbots or the Murmur bite there) costs ROAD_HOT_AVOID tiles more.
  */
 const ROAD_HOT_AVOID = 40;
-function roadSearch(owner, seeds, done, safe, limit = Infinity) {
+/** What roadSearch asks of each tile (is it road, can it be, what it costs), kept for searches that share it while nothing in the game changes. */
+function roadAsk() { const N = S.W * S.H; return { like: new Uint8Array(N), open: new Uint8Array(N), w: new Float64Array(N).fill(-1) }; }
+function roadSearch(owner, seeds, done, safe, limit = Infinity, ask = roadAsk()) {
   const W = S.W, N = S.W * S.H;
   const nestAv = roadNestAvoid(owner), hot = safe ? (t) => paveHot(owner, t) : null;
   const cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-2); // (doubles, like the heap's keys: see the stale test below)
@@ -7000,12 +7010,12 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity) {
   // (Through our own Outposts and Gates, never a rival's: its bots can't pass one, so a road through it links nothing.)
   const like0 = (t) => roadLikeFor(t, owner);
   const open0 = (t) => passTile(t, owner) || canRoad(owner, t % W, (t / W) | 0) || (!S.bAt[t] && S.road[t]);
-  // (A search of the whole map, roadReach's, keeps each tile's answers for its run: each is asked from every side, and
-  // canRoad's checks are many. 1 yes, 2 no. A route's search, which stops at its goal, asks afresh.)
-  const keep = !done, likeM = keep && new Uint8Array(N), openM = keep && new Uint8Array(N), wM = keep && new Float64Array(N).fill(-1);
-  const like = keep ? (t) => { let m = likeM[t]; if (!m) m = likeM[t] = like0(t) ? 1 : 2; return m === 1; } : like0;
-  const open = keep ? (t) => { let m = openM[t]; if (!m) m = openM[t] = open0(t) ? 1 : 2; return m === 1; } : open0;
-  const wt = keep ? (t) => { let w = wM[t]; if (w < 0) w = wM[t] = roadWeight(t, owner); return w; } : (t) => roadWeight(t, owner);
+  // (Each tile's answers are kept for the run: each is asked from every side, and canRoad's checks are many. 1 yes, 2 no.
+  // `ask`: kept from one search to the next as well, see roadAsk.)
+  const likeM = ask.like, openM = ask.open, wM = ask.w;
+  const like = (t) => { let m = likeM[t]; if (!m) m = likeM[t] = like0(t) ? 1 : 2; return m === 1; };
+  const open = (t) => { let m = openM[t]; if (!m) m = openM[t] = open0(t) ? 1 : 2; return m === 1; };
+  const wt = (t) => { let w = wM[t]; if (w < 0) w = wM[t] = roadWeight(t, owner); return w; };
   const turn = done ? ROAD_TURN : 0, ov = anyOverpass(), rope = hollowOn();
   const step = (a, b) => (like(a) && like(b) ? canStep(a, b) : stepPlan(a, b));
   // The way the route came into tile t: from prev[t], or straight over the overpass(es) just behind it.
@@ -7027,7 +7037,7 @@ function roadSearch(owner, seeds, done, safe, limit = Infinity) {
       if (ov && S.over[n]) {
         // An overpass: the road runs straight on over (or under) it, never round the corner there.
         u = overHop(t, n);
-        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += roadWeight(x + n - t, owner);
+        for (let x = n; u >= 0 && x !== u; x += n - t) if (!open(x + n - t) || !step(x, x + n - t)) u = -1; else nc0 += wt(x + n - t);
         if (u < 0) continue;
       }
       const nc = turn ? Math.fround(nc0 + (prev[t] >= 0 && n - t !== way(t) ? turn : 0)) : nc0; // (with turns: as cost[] holds it, a turn being no whole number)
@@ -7062,13 +7072,13 @@ function roadSides(owner, x, y) {
  * the way already planned (waiting for Workers to pave them). `safe`: round ground its Workers won't pave now (see
  * roadSearch).
  */
-function roadRouteTo(owner, b, join, safe) {
+function roadRouteTo(owner, b, join, safe, ask) {
   const g = roadGoals(owner, b);
   if (!g.stores.length) return null;
   // (With join, b is a Command Base of ours on roads of its own, a captured one: the way to the others' roads.)
   if (join ? g.stores.some((s) => roadLinked(s, b)) : onHomeNet(b)) { const r = []; r.cost = 0; r.pending = 0; r.planned = []; return r; }
   const net = roadNet(owner);
-  const res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe);
+  const res = roadSearch(owner, roadSides(owner, b.x, b.y), (t) => (net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t], safe, Infinity, ask);
   if (res.end < 0) return null;
   const out = [];
   out.cost = 0; out.pending = 0; out.goods = {}; out.cross = 0; out.planned = [];
@@ -7190,30 +7200,46 @@ function routeWorks(owner, kind, tiles, has) {
  * are neighbours, except across a Viaduct) or { why } when there's no way.
  */
 const ROUTE_RAMP = 6, ROUTE_RES = 8, ROUTE_OWN = 0.15, ROUTE_BEND = { road: 0.25, rail: 0.6 }, ROUTE_ROAD_RAIL = 6;
-function pathRoute(owner, kind, seeds, goal, have) {
+function pathRoute(owner, kind, seeds, goal, have, from) {
   if (goal < 0 || goal >= S.W * S.H) return { why: 'Outside the map.' };
-  const T = routeSearch(owner, kind, seeds, goal, have);
+  const T = from ? from.to(goal) : routeSearch(owner, kind, seeds, goal, have); // (`from`: a routeFrom of the same, to go on with)
   return T.why ? T : routeFromTree(T, goal, seeds.length);
 }
 
 /** The whole search from `seeds` (no goal): read routes to any tile from it with routeFromTree. */
 function routeTree(owner, kind, seeds, have) { return routeSearch(owner, kind, seeds, -1, have); }
 
-function routeSearch(owner, kind, seeds, goal, have) {
+function routeSearch(owner, kind, seeds, goal, have) { return routeFrom(owner, kind, seeds, have).to(goal); }
+/**
+ * The search itself, which can go on from goal to goal: `to(goal)` runs it as far as that goal needs and returns what a
+ * search of its own would (routeSearch), so several asked for from the same network cost one search between them
+ * (aiRampCut: a rival's cut-off sites one after another). Good only while nothing in the game changes; `goal` -1 (the
+ * whole network) and a goal beside another building take a search of their own.
+ */
+function routeFrom(owner, kind, seeds, have) {
   const W = S.W, N = W * S.H, rail = kind === 'rail';
-  const mine = (t) => (have && have(t)) || (rail
+  const mine0 = (t) => (have && have(t)) || (rail
     ? (S.rail[t] && wayOwner(t) === owner) || wayPlanBy('railPlan', t, owner)
     : (roadLike(t) && (S.owner[t] < 0 || S.owner[t] === owner || wayOwner(t) === owner)) || planBy(t, owner));
+  // (Each tile's answers are kept for the search, which asks for them from every side: mine, weight and open. mineM:
+  // 1 yes, 2 no. openM: 1 yes, 2 no, 3 only as a bridge carrying on from the water before it.)
+  const mineM = new Uint8Array(N), openM = new Uint8Array(N), weightM = new Float64Array(N).fill(-1);
+  const mine = (t) => { let m = mineM[t]; if (!m) m = mineM[t] = mine0(t) ? 1 : 2; return m === 1; };
   // Could new road or track go on t, coming from `from` (a bridge carries on from the water tile before it)?
-  const open = (t, from) => {
+  // (`from` is always the tile beside t the route comes from, or -1 at its start.)
+  const open0 = (t, from) => {
     // (a tunnel carries on through the rock from the tile before it, as a bridge does over water)
     const back = from >= 0 && S.terrain[t] === T_ROCK ? (u) => u === from : undefined;
-    if (rail) return !railBlocked(owner, t, true, back);
-    const i = t % W, j = (t / W) | 0;
-    if (canRoad(owner, i, j, back)) return true;
-    return from >= 0 && bridgeable(t) && bridgeable(from) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t);
+    if (rail) return railBlocked(owner, t, true, back) ? 2 : 1;
+    if (canRoad(owner, t % W, (t / W) | 0, back)) return 1;
+    return from >= 0 && bridgeable(t) && !S.bAt[t] && !scorched(t) && S.owner[t] < 0 && !deepSea(t) ? 3 : 2;
   };
-  const weight = (t) => {
+  const open = (t, from) => {
+    const m = from < 0 ? open0(t, from) : openM[t] || (openM[t] = open0(t, from));
+    return m === 1 || (m === 3 && bridgeable(from));
+  };
+  const weight = (t) => { let w = weightM[t]; if (w < 0) w = weightM[t] = weight0(t); return w; };
+  const weight0 = (t) => {
     if (mine(t)) return ROUTE_OWN;
     const c = CROSS[S.terrain[t]];
     if (c) return c.weight * bridgeMul(t);
@@ -7222,13 +7248,12 @@ function routeSearch(owner, kind, seeds, goal, have) {
   };
   const rampMemo = new Map();
   const rampOk = (t) => { if (!rampMemo.has(t)) rampMemo.set(t, canPlace(owner, 'ramp', t % W, (t / W) | 0).ok); return rampMemo.get(t); };
-  // What stepping from a to b costs on top of b's own weight: 0, a Ramp's worth, or -1 (no way).
+  // What stepping from a to b costs on top of b's own weight: 0, a Ramp's worth (if one can go there: rampOk), or -1 (no way).
   const climb = (a, b) => {
-    if ((mine(a) || roadLike(a)) && (mine(b) || roadLike(b)) && canStep(a, b)) return 0;
     if (stepPlan(a, b)) return 0;
     if (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || Math.abs(S.elev[a] - S.elev[b]) !== 1) return -1;
     if (have && (have(a) === 2 || have(b) === 2)) return 0; // (a Ramp already being built there: roadJoinRoute)
-    return rampOk(a) || rampOk(b) ? ROUTE_RAMP : -1;
+    return ROUTE_RAMP;
   };
   // A building in the way: a route can end beside it (a station, a factory), not go through it.
   const blocks = (t) => S.bAt[t] && !mine(t) && (rail ? !!railBlocked(owner, t, true) : !passTile(t));
@@ -7240,7 +7265,6 @@ function routeSearch(owner, kind, seeds, goal, have) {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inMap(gi + di, gj + dj) && stepPlan(tIdx(gi + di, gj + dj), g)) out.add(tIdx(gi + di, gj + dj));
     return out;
   };
-  const goals = goal >= 0 ? goalsOf(goal) : null;
   const starts = [];
   for (const t of seeds) {
     if (!blocks(t)) { starts.push(t); continue; }
@@ -7253,14 +7277,27 @@ function routeSearch(owner, kind, seeds, goal, have) {
     const c = mine(t) ? 0 : weight(t);
     for (let d = 0; d < 4; d++) if (c < best[t * 4 + d]) { best[t * 4 + d] = c; prev[t * 4 + d] = -2; heap.push(t * 4 + d, c); }
   }
-  if (!heap.size) return { why: rail ? 'Start from your own ground, track or a Rail Station.' : 'Start from your own ground or road.' };
+  if (!heap.size) return { to: () => ({ why: rail ? 'Start from your own ground, track or a Rail Station.' : 'Start from your own ground or road.' }) };
   const DIRS = [1, W, -1, -W], bend = ROUTE_BEND[rail ? 'rail' : 'road'], ov = !rail && anyOverpass();
-  let end = -1, steps = 0;
-  while (heap.size) {
-    const c = heap.pri[0], s = heap.pop();
-    if (c > best[s]) continue;
+  const ord = new Int32Array(N * 4); // (when each tile, come to in each direction, was settled: 1 the first)
+  let steps = 0, no = 0, held = -1, used = false, spent = false;
+  const to = (goal) => {
+  const goals = goal >= 0 ? goalsOf(goal) : null;
+  const alone = !goals || [...goals].some(blocks);
+  if (spent || (alone && used)) return routeSearch(owner, kind, seeds, goal, have);
+  used = true; spent = alone;
+  let end = -1;
+  if (goals) for (const g of goals) for (let d = 0; d < 4; d++) { const o = ord[g * 4 + d]; if (o && (end < 0 || o < ord[end])) end = g * 4 + d; }
+  while (end < 0 && (held >= 0 || heap.size)) {
+    let s = held, c;
+    if (s >= 0) { held = -1; c = best[s]; } // (the last goal: looked round only now)
+    else {
+      c = heap.pri[0]; s = heap.pop();
+      if (c > best[s]) continue;
+      ord[s] = ++no;
+      if (goals && goals.has(s >> 2)) { end = held = s; break; }
+    }
     const t = s >> 2, d = s & 3;
-    if (goals && goals.has(t)) { end = s; break; }
     if (++steps > 600000) break;
     if (goals === null && blocks(t)) continue; // (a whole-network search reaches buildings, but goes no further)
     const i = t % W;
@@ -7277,12 +7314,16 @@ function routeSearch(owner, kind, seeds, goal, have) {
       if (!mine(u) && !open(u, t)) continue;
       const k = climb(t, u);
       if (k < 0) continue;
+      // (Whether a Ramp can go there is a costly question, wouldBlock: asked only of a step that would better the way there.)
+      if (k > 0 && (!(c + weight(u) + k + (nd !== d ? bend : 0) < best[u * 4 + nd]) || !(rampOk(t) || rampOk(u)))) continue;
       go(u, nd, k);
     }
     // Across a Viaduct: its deck carries the road from one end to the other.
     if (!rail) { const v = viaLink(t); if (v >= 0) go(v, d, 0); }
   }
   return { owner, kind, best, prev, end, goalsOf, blocks };
+  };
+  return { to };
 }
 
 /** The route to `goal` read from a search (routeSearch or routeTree): { tiles } or { why }. */
@@ -8580,6 +8621,9 @@ function deserializeGame(json) {
   for (const k of SPARSE_LAYERS) o[k] = Array.isArray(o[k]) ? sparseIn(o[k], o.W * o.H) : null; // (War scars: made below for a save from before)
   if (o.clr) { let n = 0; for (let t = 0; t < o.clr.length; t++) if (o.clr[t]) n++; o.clrN = n; } // (ground marked to clear: counted afresh)
   o.roadVer = (o.roadVer || 0) + 1;
+  // (The robots looked at their routes with the roads as they are: routeVer. They'd all look again on the first step
+  // after a load, and one that then went another way played on differently from the game saved, Dec 22 2026.)
+  for (const u of o.bots) if (u && u.rv >= 0) u.rv += 16777216;
   // Saves from before roads were paved by workers have no planned roads.
   if (!o.plan) o.plan = new Array(o.W * o.H).fill(0);
   o.planVer = (o.planVer || 0) + 1;

@@ -4103,11 +4103,25 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   sizes 1 to 3). On a slow test machine a search on the Dec 16 Huge save went from 65 to 34 ms (median; the slowest from
   183 to 112), on the Dec 17 Immense save from 167 to 115 ms (the slowest from 280 to 178), and the worst tick of 5,400
   from 331 to 250 and from 386 to 261 ms.
+- **No long steps** (Dec 22 2026, the owner: "fix the freezes first"). A step has 33 ms; on a Planetary map some took
+  a third of a second to over a second. `node tools/step-time.js` lists a game's longest steps. Work is only ever
+  measured in tiles looked round, never in time, so every machine in a multiplayer game does the same.
+  *The same play, less work* (hashState matched all through eight games): `findPath`, `walkTimes` and `routeSearch` ask
+  each tile's cost, class and pace once a search; the heap (`MinHeap`) is on typed arrays; the searches for a road or
+  rail from one start to several goals go on from each other (`routeFrom`, `roadRouteTo`: `aiRoads` shares one between
+  its sites until something is built) and ask whether a Ramp could go somewhere (`rampOk`) last; `wouldBlock` looks out
+  from every side at once and stops when they meet; `aiSearchSpot` asks whether a spot lies under enemy guns
+  (`aiTermHot`) only of the best ones, and a Trade Terminal's is looked for only beside Trade Posts.
+  *Spread out* (on maps of `ROUTE_WORK.big`, 15000, tiles or more: Planetary, and Immense on the longest shapes; the
+  rival then decides up to a few seconds later): once a think's new ways in come to `ROUTE_WORK.tiles` (60000)
+  tiles, the rest wait for the next think (`AI_LATER`: the choice of target is made then), and a march it settles on
+  after such a think sets off in the next; `paceSquad` searches as many, the farthest garrisons first, and times the
+  rest by the nearest way found (`paceBeside`).
 - **Sharp map:** the map is baked once at 32 px a tile for zoomed-out views; zoomed in, the part on screen is baked
   again in 8×8-tile chunks at 64 or 128 px a tile (a few per frame, least recently seen dropped: off-screen ones give way
   to keep the lot under `HD_TOTAL` pixels and four screens' worth; the whole-map bake isn't drawn under chunks that
   cover it), `bakeMap` reuses its canvases and runs again only when art the map is drawn from arrives (`bakedArt`; at most
-  every 2 s while more is coming, and at launch once that art is in or after `BAKE_WAIT`), and big art images keep half-size copies so they shrink cleanly (`drawMapLayer`, `artMip` in `js/render.js`).
+  every 2 s while more is coming, or ten times as long as the last bake took, and at launch once that art is in or after `BAKE_WAIT`), and big art images keep half-size copies so they shrink cleanly (`drawMapLayer`, `artMip` in `js/render.js`).
 - **Batteries:** bots drain their battery walking, working and fighting, and recharge only at a Fuel Station (or,
   for warbots, inside an Outpost). The Command Base doesn't charge anyone and you land without a Fuel Station, so
   build the first one straight away (it runs on the 10 Fuel you land with). A flat battery means half speed and half power.
@@ -4128,7 +4142,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   to charge then (not at `BATTERY.low`) when it is more. Each search stops at the walk a full charge allows (at most
   `WALK_JOB.cap`, 400 s) or `WALK_JOB.tiles` (40000) tiles, and a dispatch pass searches at most `WALK_JOB.passTiles`
   (160000): past those, the straight line and the old rule of thumb (`BATTERY.low` + half a charge a tile). Nothing
-  is cached between passes, so every machine in a multiplayer game picks the same. A Ramp site keeps its own rule
+  is cached between passes, so every machine in a multiplayer game picks the same. Once a pass has searched
+  `WALK_JOB.many` (8000) tiles and at most `WALK_JOB.few` (2) Workers are idle, one search from each of them
+  (`walkField`) tells which jobs are too far for them, instead of one from every job (a lone Worker far out had each
+  damaged building search the whole map, four times a second). A Ramp site keeps its own rule
   (`rampApproach`); Haulers and other carriers already rank by their planned route's time (`cargoPickupTime`).
   (Owner, Nov 29 2026: Workers ran flat walking the long way round mountains to the straight-line-nearest job.)
   Fuel Stations burn Fuel (one Fuel is
@@ -5323,7 +5340,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   and the target's 4-tile block (`P.routeCache`, so a save plays on exactly), each way searched again `AI_ROUTE.ttl`
   (20) s after its own search, at most `AI_ROUTE.fresh` (2) a think (the rest go on with the way last found, dropped
   once `AI_ROUTE.stale` (180) s old); a march target that can't beat the best so far even without the way there isn't
-  priced at all (see *The rival's think, kept light*). Too dear,
+  priced at all (see *The rival's think, kept light*, and *No long steps* for the ways put off to the next think). Too dear,
   it masses as before, or marches on the first gun on the way (nearest the start) when that alone is a fight it can win
   (`routeHeld`), and that gun is what it softens (`P.soften`). In the owner's game its march on their Command Base was
   priced at 4 while the Keep, Mortar Pits and Miniguns sealing the only way there were never counted: 168 of its robots
@@ -8095,7 +8112,9 @@ them.
   this step and are not yet swept out of the lists (every 15 ticks), in their places, and carries `exact: 2`
   (`SAVE_EXACT`): such a save is taken as it is, its land (`S.owner`, worked out afresh it can differ: a tie keeps
   whoever held a tile), a person's Bot Foundry mode and the Trade Posts' ground not worked out again; an older save
-  still gets those. Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
+  still gets those. (Loading counts the roads up by one, `S.roadVer`, and each robot's `rv` with them, Dec 22 2026: they
+  used to look their routes over again on the first step, and now and then one went another way than in the game saved.)
+  Save → File, Load a save file, the save slots, restore points, Continue, cloud saves and the
   multiplayer snapshot all go through these two. `node tools/save-hash-test.js` checks it on Standard, the Murmur on,
   Long haul with a railway and trains, Tidal flats, The Graveyard, Long Haul 2v2, a preBuild setup and the owner's
   older Long haul save. A save from before Dec 17 2026 holding robots of the removed type `rocket` loads without them,
@@ -8216,6 +8235,18 @@ destroyed with riders aboard takes them with it; a save mid-ride loads and plays
 save loads; a Commander rival's far march rides and it orders a carrier, a Settler's neither; boarding and driving by
 hand. The audit plays a computer-only game and lists every far march (when it set off, how far, when it got there,
 whether it rode), every ride (predicted walk and ride, how long it took, cut short or not) and carriers and riders lost.
+
+```bash
+node tools/step-time.js new "Long haul" 7 5 40                              # map, seed, size 0-5, minutes; then players, level
+node tools/step-time.js save tools/bench-saves/ffa4-immense-warlord-dec17-min43.json.gz 4 why=1
+```
+
+Step times (Dec 22 2026): a computer-only game with no browser, its average step and 99th percentile, how many steps
+took over 33 and over 100 ms, and the longest with their tick numbers. The time is the thread's own processor time, and
+a stretch with a long step is played a second time from a copy and the shorter time counts, so a step listed is long
+every time. `why=1` adds what the longest were busy with, `root=DIR` runs another checkout, `json=FILE` keeps every
+step's time and hashState every 300 ticks (the same last `hash`: the same game), `limit=100` fails on a longer step.
+Run it on a change that searches the map or looks over every robot or building.
 
 ```bash
 node tools/ffa-bench.js Standard 21 3 2 60 warlord random [git-ref|-]

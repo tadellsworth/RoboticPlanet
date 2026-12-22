@@ -6,7 +6,7 @@
  * resource tiles are slower to cross.
  */
 
-const _pf = { n: 0, g: null, from: null, stamp: null, closed: null, pkS: null, pkD: null, gen: 0, heap: new MinHeap() };
+const _pf = { n: 0, g: null, from: null, stamp: null, closed: null, pkS: null, pkD: null, tc: null, tcS: null, cls: null, work: 0, gen: 0, heap: new MinHeap() };
 
 function _pfEnsure(N) {
   if (_pf.n === N) return;
@@ -17,6 +17,9 @@ function _pfEnsure(N) {
   _pf.closed = new Uint32Array(N);
   _pf.pkS = new Uint32Array(N); // (opts.safe: the tiles of the gun cover a route starts in that it may cross to get out)
   _pf.pkD = new Uint8Array(N);
+  _pf.tc = new Float64Array(N); // (tileCost as asked this search, for the tiles it's the same for either way: see findPath)
+  _pf.tcS = new Uint32Array(N);
+  _pf.cls = new Uint32Array(N); // (this search's number * 4 + what tile t is to it: 1 shut or done with, 2 open, 3 to be looked into each time)
   _pf.gen = 0;
 }
 
@@ -54,6 +57,7 @@ function groveCost(t, p) {
 }
 
 const _DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+const _DX = Int32Array.from(_DIRS, (d) => d[0]), _DY = Int32Array.from(_DIRS, (d) => d[1]); // (the same steps, for findPath's inner loop)
 
 /**
  * Returns an array of tile indices from the tile after (sx, sy) up to and including (gx, gy),
@@ -92,18 +96,40 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
   const lineTile = (t) => (ferryOk && ferryLink(t) >= 0) || (airOk && airLink(t) >= 0); // a Port or Mast where a ride starts
   const guns = avoidFor !== undefined && avoidFor >= 0 && typeof dangerMap === 'function' && S.players[avoidFor] ? dangerMap(avoidFor) : null;
   const rad = (opts && opts.rad) || (avoidFor !== undefined && avoidFor >= 0) ? (S.rads && S.rads.length && typeof radMap === 'function' ? radMap() : null) : null; // (radiation: robots that don't fight, and a rival's army, go round)
-  const safe = (opts && opts.safe) || null, pkS = _pf.pkS, pkD = _pf.pkD;
+  const safe = (opts && opts.safe) || null;
   const cover = opts && opts.coverMap ? opts.coverMap : opts && opts.cover !== undefined && S.players[opts.cover] ? dangerMap(opts.cover) : null;
   const grv = opts && opts.grove !== undefined && S.grove ? opts.grove : -1;
   const ewo = opts && opts.ew && S.ewK ? opts.ew : 0, fld = S.fld || null; // (stage 4: earthworks and floods)
   const W = S.W, H = S.H, N = W * H, ov = anyOverpass();
+  _pf.work = 0;
   if (!inMap(gx, gy)) return null;
   const start = sy * W + sx, goal = gy * W + gx;
   if (start === goal) return [];
   if (!walkable(goal)) return null;
   _pfEnsure(N);
+  if (_pf.gen >= 0x3ffffffe) { _pf.n = 0; _pfEnsure(N); } // (cls holds the search's number in 30 bits)
   const gen = ++_pf.gen;
-  const g = _pf.g, from = _pf.from, stamp = _pf.stamp, closed = _pf.closed, heap = _pf.heap;
+  const g = _pf.g, from = _pf.from, stamp = _pf.stamp, closed = _pf.closed, heap = _pf.heap, pkS = _pf.pkS, pkD = _pf.pkD; // (after _pfEnsure: a session's first search made them)
+  // What a search asks of each tile is asked once and kept for its run (nothing in the game changes meanwhile): tileCost,
+  // where it's the same whichever way the tile is crossed (not a one-way road or a lane), and whether the tile is open to
+  // it. A march across a Planetary map asked for each from every side, and its searches held the game up for a third of
+  // a second at a time (Dec 22 2026).
+  const terrain = S.terrain, road = S.road, bAt = S.bAt, elev = S.elev, ramp = S.ramp, ownerAt = S.owner, over = S.over, ewK = S.ewK, ewH = S.ewH;
+  const tc = _pf.tc, tcS = _pf.tcS, cls = _pf.cls, gen4 = gen * 4, avoid = avoidFor !== undefined;
+  const wade = S.ford !== null && S.ford !== undefined ? S.ford : null; // (as groundLike)
+  const costOf = (t, dx, dy) => {
+    if (tcS[t] === gen) return tc[t];
+    const c = tileCost(t, dx, dy, offMul, lane);
+    if (road[t] < 2) { tcS[t] = gen; tc[t] = c; }
+    return c;
+  };
+  const clsOf = (t) => {
+    let k = 3;
+    if (!walkable(t)) k = 1;
+    else if (!bAt[t] && t !== goal && !(fld && fld[t] === 3) && !(ewo && ewK[t] && ewH[t])) k = roadOnly && !roadLike(t) ? 1 : 2;
+    cls[t] = gen4 + k;
+    return k;
+  };
   heap.clear();
   const top = topPave(), minStep = ROAD_PREFERENCE / Math.max(PAVE[top].speed, top === 3 ? lane : 0);
   const h = (i, j) => {
@@ -153,54 +179,65 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
     return e;
   };
   let expanded = 0;
+  const most = opts?.maxExpanded || N;
   while (heap.size) {
     const cur = heap.pop();
     if (closed[cur] === gen) continue;
-    closed[cur] = gen;
+    closed[cur] = gen; cls[cur] = gen4 + 1;
     if (cur === goal) break;
-    if (++expanded > (opts?.maxExpanded || N)) break;
+    if (++expanded > most) break;
     const ci = cur % W, cj = (cur / W) | 0;
-    for (let d = 0; d < 8; d++) {
-      const dir = _DIRS[d];
-      const ni = ci + dir[0], nj = cj + dir[1];
+    const gc = g[cur], ec = elev[cur], curRoad = road[cur], oneWay = curRoad >= 2, groundC = terrain[cur] === T_GROUND, likeC = groundC || (wade !== null && wade[cur] === 1);
+    const cc = oneWay ? 0 : costOf(cur, 0, 0);
+    // (Bots follow roads round their corners: no cutting diagonally on or off a road. Diagonals: only on open ground.)
+    const dirs = roadOnly || curRoad || !groundC ? 4 : 8;
+    for (let d = 0; d < dirs; d++) {
+      const dx = _DX[d], dy = _DY[d], ni = ci + dx, nj = cj + dy;
       if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
-      const nt = nj * W + ni;
-      if (closed[nt] === gen) continue;
-      if (!walkable(nt)) continue; // open ground, bridges and tunnels
+      const nt = cur + dy * W + dx;
+      let k = cls[nt] - gen4;
+      if (k <= 0) k = clsOf(nt);
+      if (k === 1) continue; // (looked round already, or not open ground, a bridge or a tunnel; with roadOnly, not road)
       let wall = 0;
-      if (fld && fld[nt] === 3 && nt !== goal) continue; // (under a Sluice's flood: nobody walks there)
-      if (ewo && S.ewK[nt] && S.ewH[nt]) { // (an earthwork: EW)
-        const k = S.ewK[nt];
-        if (ewo >= 2 && k !== 2) { if (ewo < 3 || dir[2] > 1 || !foes(S.ewO[nt] - 1, who)) continue; wall = BREACH_COST + (S.ewH[nt] / EW.breach) * BREACH_PER_ARMOR; }
-        else wall = EW.path[EW_KINDS[k]];
+      if (k === 3) {
+        if (fld && fld[nt] === 3 && nt !== goal) continue; // (under a Sluice's flood: nobody walks there)
+        if (ewo && ewK[nt] && ewH[nt]) { // (an earthwork: EW)
+          const ek = ewK[nt];
+          if (ewo >= 2 && ek !== 2) { if (ewo < 3 || d >= 4 || !foes(S.ewO[nt] - 1, who)) continue; wall = BREACH_COST + (ewH[nt] / EW.breach) * BREACH_PER_ARMOR; }
+          else wall = EW.path[EW_KINDS[ek]];
+        }
+        if (bAt[nt] && nt !== goal && !passTile(nt, who) && !(lineTile(nt) && getE(bAt[nt]).owner === who)) {
+          if (!breach || d >= 4 || !breachable(nt, who)) continue;
+          wall = BREACH_COST + Math.max(0, getE(bAt[nt]).armor) * BREACH_PER_ARMOR;
+        }
+        if (roadOnly && !roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)) continue;
       }
-      if (S.bAt[nt] && nt !== goal && !passTile(nt, who) && !(lineTile(nt) && getE(S.bAt[nt]).owner === who)) {
-        if (!breach || dir[2] > 1 || !breachable(nt, who)) continue;
-        wall = BREACH_COST + Math.max(0, getE(S.bAt[nt]).armor) * BREACH_PER_ARMOR;
-      }
-      if (roadOnly && (dir[2] > 1 || (!roadLike(nt) && nt !== goal && !(ferryOk && ferryLink(nt) >= 0) && !(airOk && airLink(nt) >= 0)))) continue;
-      if (dir[2] > 1) {
-        // Bots follow roads round their corners: no cutting diagonally on or off a road.
-        if (S.road[cur] || S.road[nt]) continue;
+      if (d >= 4) {
+        if (road[nt] || terrain[nt] !== T_GROUND) continue;
         // Diagonal: only across flat ground, and no cutting corners past blocked tiles.
-        const a = cj * W + ni, b = nj * W + ci;
-        if (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || S.terrain[nt] !== T_GROUND || S.terrain[cur] !== T_GROUND) continue;
-        if ((S.bAt[a] && a !== goal) || (S.bAt[b] && b !== goal)) continue;
+        const a = cur + dx, b = nt - dx;
+        if (elev[nt] !== ec || elev[a] !== ec || elev[b] !== ec || terrain[a] !== T_GROUND || terrain[b] !== T_GROUND) continue;
+        if ((bAt[a] && a !== goal) || (bAt[b] && b !== goal)) continue;
         if (ewo >= 2 && (t4Shut(a, true) || t4Shut(b, true))) continue; // (no slipping a heavy robot diagonally through a line of earthworks)
-        const e = S.elev[cur];
-        if (S.elev[nt] !== e || S.elev[a] !== e || S.elev[b] !== e) continue;
-      } else if (!canStep(cur, nt)) continue; // cliffs block; ramps connect levels
-      else if (ov && S.road[nt] && S.over[nt] && nt !== goal) { overpass(cur, nt, dir, wall); continue; }
+      } else {
+        // (canStep: cliffs block; ramps connect levels)
+        if (likeC && (terrain[nt] === T_GROUND || (wade !== null && wade[nt] === 1))) {
+          const de = ec - elev[nt];
+          if (de !== 0 && !((de === 1 || de === -1) && (ramp[cur] === 1 || ramp[nt] === 1))) continue;
+        } else if (!canStep(cur, nt)) continue;
+        if (ov && road[nt] && over[nt] && nt !== goal) { overpass(cur, nt, _DIRS[d], wall); continue; }
+      }
       if (safe && shut(cur, nt)) continue;
-      let ng = g[cur] + dir[2] * (tileCost(cur, dir[0], dir[1], offMul, lane) + tileCost(nt, dir[0], dir[1], offMul, lane)) * 0.5 + wall;
+      const far = d < 4 ? 1 : 1.4142;
+      let ng = gc + far * ((oneWay ? costOf(cur, dx, dy) : cc) + (tcS[nt] === gen ? tc[nt] : costOf(nt, dx, dy))) * 0.5 + wall;
       // Workers steer clear of enemy territory unless there is no other way, and well clear of enemy guns.
-      if (avoidFor !== undefined) { const o = S.owner[nt]; if (o >= 0 && o !== avoidFor) ng += 6; if (guns && guns[nt]) ng += DANGER_COST; }
+      if (avoid) { const o = ownerAt[nt]; if (o >= 0 && o !== avoidFor) ng += 6; if (guns && guns[nt]) ng += DANGER_COST; }
       // The army keeps out of the enemy's guns where the way round is short.
-      if (cover && (cover[nt] & 1)) ng += COVER_COST * dir[2];
+      if (cover && (cover[nt] & 1)) ng += COVER_COST * far;
       // Radiation: robots that don't fight (and a rival's army) go round a zone where the way round is short, in if sent there.
-      if (rad && rad[nt]) ng += RAD.path * dir[2];
+      if (rad && rad[nt]) ng += RAD.path * far;
       // A foe's grove: a rival's robots go round it where the way round is short (GROVE.path), through it where not.
-      if (grv >= 0 && S.grove[nt]) ng += groveCost(nt, grv) * dir[2];
+      if (grv >= 0 && S.grove[nt]) ng += groveCost(nt, grv) * far;
       if (stamp[nt] !== gen || ng < g[nt]) {
         stamp[nt] = gen; g[nt] = ng; from[nt] = cur;
         if (safe) pocket(cur, nt);
@@ -208,6 +245,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       }
     }
     // A Viaduct: drive straight across to the far abutment (anyone), at plain road cost.
+    if (!bAt[cur]) continue; // (the rest: ways across from a building the bot goes through)
     if (S.bAt[cur]) {
       const nt = viaLink(cur);
       if (nt >= 0 && closed[nt] !== gen && !(safe && (safe[nt] & 1))) {
@@ -284,6 +322,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
       }
     }
   }
+  _pf.work = expanded; // (tiles this search looked round: what it cost, the same on every machine)
   if (closed[goal] !== gen) return null;
   const path = [];
   for (let t = goal; t !== start;) {
@@ -316,7 +355,7 @@ function findPath(sx, sy, gx, gy, avoidFor, opts) {
  * past `cap` seconds or after `maxTiles` tiles; it returns how many tiles it looked at. Nothing is kept between calls,
  * so it is the same on every machine in a multiplayer game.
  */
-const _wj = { n: 0, g: null, stamp: null, closed: null, gen: 0, heap: new MinHeap() };
+const _wj = { n: 0, g: null, stamp: null, closed: null, inv: null, invS: null, gen: 0, heap: new MinHeap() };
 function walkPace(t) {
   const r = S.road[t];
   if (r) return PAVE[S.pave[t] === 3 ? 2 : S.pave[t] || 1].speed;
@@ -327,8 +366,12 @@ function walkPace(t) {
 }
 function walkTimes(goal, who, cap, maxTiles, visit) {
   const W = S.W, H = S.H, N = W * H;
-  if (_wj.n !== N) { _wj.n = N; _wj.g = new Float32Array(N); _wj.stamp = new Uint32Array(N); _wj.closed = new Uint32Array(N); _wj.gen = 0; }
+  if (_wj.n !== N) { _wj.n = N; _wj.g = new Float32Array(N); _wj.stamp = new Uint32Array(N); _wj.closed = new Uint32Array(N); _wj.inv = new Float64Array(N); _wj.invS = new Uint32Array(N); _wj.gen = 0; }
   const gen = ++_wj.gen, g = _wj.g, stamp = _wj.stamp, closed = _wj.closed, heap = _wj.heap, fld = S.fld || null;
+  // (Each tile's pace is worked out once a search and kept for it: with a dozen repairs waiting, a big colony's dispatch
+  // searched 160,000 tiles every quarter of a second, and asked it of each from every side: Dec 22 2026.)
+  const slow = _wj.inv, slowS = _wj.invS, terrain = S.terrain, road = S.road, bAt = S.bAt, elev = S.elev, ramp = S.ramp, wade = S.ford !== null && S.ford !== undefined ? S.ford : null;
+  const slowAt = (t) => { slowS[t] = gen; return slow[t] = 1 / walkPace(t); };
   heap.clear();
   g[goal] = 0; stamp[goal] = gen; heap.push(goal, 0);
   const inv = 1 / WORKER_SPEED;
@@ -343,19 +386,24 @@ function walkTimes(goal, who, cap, maxTiles, visit) {
     closed[cur] = gen;
     if (visit(cur, g[cur]) || ++seen >= maxTiles) break;
     if (cur !== goal && S.bAt[cur] && !passTile(cur, who)) continue; // (the end of a walk: not walked through)
-    const ci = cur % W, cj = (cur / W) | 0, pc = 1 / walkPace(cur), gc = g[cur];
-    for (let d = 0; d < 8; d++) {
-      const dir = _DIRS[d], ni = ci + dir[0], nj = cj + dir[1];
+    const ci = cur % W, cj = (cur / W) | 0, pc = slowS[cur] === gen ? slow[cur] : slowAt(cur), gc = g[cur], ec = elev[cur];
+    const groundC = terrain[cur] === T_GROUND, likeC = groundC || (wade !== null && wade[cur] === 1), dirs = road[cur] || !groundC ? 4 : 8;
+    for (let d = 0; d < dirs; d++) {
+      const dx = _DX[d], dy = _DY[d], ni = ci + dx, nj = cj + dy;
       if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
-      const nt = nj * W + ni;
-      if (closed[nt] === gen || !walkable(nt) || (fld && fld[nt] === 3)) continue;
-      if (dir[2] > 1) {
-        if (S.road[cur] || S.road[nt]) continue;
-        const a = cj * W + ni, b = nj * W + ci, e = S.elev[cur];
-        if (S.terrain[a] !== T_GROUND || S.terrain[b] !== T_GROUND || S.terrain[nt] !== T_GROUND || S.terrain[cur] !== T_GROUND) continue;
-        if (S.bAt[a] || S.bAt[b] || S.elev[nt] !== e || S.elev[a] !== e || S.elev[b] !== e) continue;
+      const nt = cur + dy * W + dx;
+      if (closed[nt] === gen) continue;
+      if (d >= 4) {
+        if (road[nt] || terrain[nt] !== T_GROUND) continue;
+        const a = cur + dx, b = nt - dx;
+        if (terrain[a] !== T_GROUND || terrain[b] !== T_GROUND) continue;
+        if (bAt[a] || bAt[b] || elev[nt] !== ec || elev[a] !== ec || elev[b] !== ec) continue;
+      } else if (likeC && (terrain[nt] === T_GROUND || (wade !== null && wade[nt] === 1))) { // (canStep: cliffs block; ramps connect levels)
+        const de = ec - elev[nt];
+        if (de !== 0 && !((de === 1 || de === -1) && (ramp[cur] === 1 || ramp[nt] === 1))) continue;
       } else if (!canStep(cur, nt)) continue;
-      reach(cur, nt, gc + dir[2] * 0.5 * (pc + 1 / walkPace(nt)) * inv);
+      if (!walkable(nt) || (fld && fld[nt] === 3)) continue;
+      reach(cur, nt, gc + (d < 4 ? 1 : 1.4142) * 0.5 * (pc + (slowS[nt] === gen ? slow[nt] : slowAt(nt))) * inv);
     }
     if (S.bAt[cur]) {
       const v = viaLink(cur), r = ropeLink(cur);

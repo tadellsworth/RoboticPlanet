@@ -295,18 +295,17 @@ function goodTotal(p, g) {
     const L = b.loot;
     if (L && L[g]) n += Math.min(L[g], s || 0);
   }
+  let ways = null;
   for (let k = 0; k < U.length; k++) {
     const u = U[k];
     if (u.owner !== p || u.dead) continue;
+    if (u.cargo && u.cargo[g] && (BOTS[u.type].airship || BOTS[u.type].magpod)) (ways = ways || []).push(u.cargo[g]); // (on its way from Mast to Mast, or Terminal to Terminal)
     const t = u.task;
     if (!t || t.type !== 'haul' || (u.carry !== g && !(u.mix && u.mix[g]))) continue;
     const dst = getE(t.dst);
     if (dst && BDEFS[dst.type].store) n += u.carry === g ? u.carryN || 1 : u.mix[g];
   }
-  for (let k = 0; k < U.length; k++) { // (on its way from Mast to Mast, or Terminal to Terminal)
-    const u = U[k];
-    if (u.cargo && u.owner === p && !u.dead && u.cargo[g] && (BOTS[u.type].airship || BOTS[u.type].magpod)) n += u.cargo[g];
-  }
+  if (ways) for (const c of ways) n += c; // (added last, as they always were: the sums stay the same to the last digit)
   return n;
 }
 
@@ -1711,20 +1710,31 @@ function breachHit(u, b) {
   hitBuilding(b, ((u.bat ?? 100) < BATTERY.critical ? 0.5 : 1) * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building) * gunBld(u), u.owner, u);
 }
 
-let ROUTES = { s: null, tick: -1, list: [] };
+let ROUTES = { s: null, tick: -1, list: [], work: 0 };
+/**
+ * How many tiles the army's route searches of one go (a rival's think, a squad setting off) may look round between them
+ * before the rest wait or are timed roughly (aiRoutePrice's AI_LATER, paceSquad): a way across a Planetary map is 15 to
+ * 20 thousand, and a dozen at once held the game up for a quarter of a second. Counted in tiles, never in time, so
+ * every machine in a lockstep game and every replay does the same. Only on maps of ROUTE_WORK.big tiles or more
+ * (Immense at its widest, and Planetary): on the smaller ones each search is short and they all go at once, as before.
+ */
+const ROUTE_WORK = { tiles: 60000, big: 15000 };
+function routeWork() { return S.W * S.H >= ROUTE_WORK.big ? ROUTE_WORK.tiles : Infinity; }
 /**
  * Army unit u's route from tile `st` to (x, y), as findPath gives it (null: no way). Units ordered together from one
  * place to one goal share a single search: the routes planned this tick are kept (by start, goal, owner, kind of
  * robot, armed and fighting) and each asker gets its own copy. (Only this tick's: a cache that outlived a tick could
- * hand out a route a fresh search after a save and load wouldn't give.)
+ * hand out a route a fresh search after a save and load wouldn't give.) ROUTES.work: the tiles the search for the last
+ * one asked for looked round, whether it was searched for now or kept from earlier this tick (routeWork).
  */
 function squadRoute(u, st, x, y) {
-  if (ROUTES.s !== S || ROUTES.tick !== S.tick) ROUTES = { s: S, tick: S.tick, list: [] };
+  if (ROUTES.s !== S || ROUTES.tick !== S.tick) ROUTES = { s: S, tick: S.tick, list: [], work: 0 };
   const goal = y * S.W + x, o = routeOpts(u), key = u.owner + ':' + u.type + ':' + (o.breach ? 1 : 0) + (u.fight ? 1 : 0) + (o.safe ? 's' : '');
-  for (const e of ROUTES.list) if (e.st === st && e.goal === goal && e.key === key) return e.p && e.p.slice();
-  let p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o);
-  if (!p && o.safe) { delete o.safe; p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o); } // (no way round: the dear way through, as any march)
-  ROUTES.list.push({ st, goal, key, p });
+  for (const e of ROUTES.list) if (e.st === st && e.goal === goal && e.key === key) { ROUTES.work = e.n; return e.p && e.p.slice(); }
+  let p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o), n = _pf.work;
+  if (!p && o.safe) { delete o.safe; p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o); n += _pf.work; } // (no way round: the dear way through, as any march)
+  ROUTES.work = n;
+  ROUTES.list.push({ st, goal, key, p, n });
   return p && p.slice();
 }
 
@@ -2589,7 +2599,24 @@ function moveDirect(u, x, y, dt, cap) {
  * noted for the job it is given (walkBack: a builder heads back with enough for it, see doBuild and doStaff).
  * (The owner approved it, Nov 29 2026: Workers ran flat walking the long way round mountains to the nearest job.)
  */
-const WALK_JOB = { spare: 4, full: 90, cap: 400, tiles: 40000, passTiles: 160000 };
+const WALK_JOB = { spare: 4, full: 90, cap: 400, tiles: 40000, passTiles: 160000, many: 8000, few: 2 };
+/**
+ * How long the walk is from tile `t` to every other, for player p's robots (walkTimes, from the Worker's end: seconds,
+ * Infinity past WALK_JOB.cap or with no way). Kept for the dispatch pass (`budget`). walkPick asks once a pass has
+ * looked round WALK_JOB.many tiles and there are WALK_JOB.few idle Workers or fewer: one, a long way out, had each
+ * of a colony's dozen damaged buildings search the whole map only to find it too far, four times a second for minutes
+ * (160,000 tiles, a tenth of a second at a time: Dec 22 2026). One search from the Worker answers for them all.
+ */
+function walkField(p, t, budget) {
+  const M = budget.fields || (budget.fields = new Map());
+  let f = M.get(t);
+  if (!f) {
+    f = new Float32Array(S.W * S.H).fill(Infinity);
+    walkTimes(t, p, WALK_JOB.cap, Infinity, (n, s) => { f[n] = s; });
+    M.set(t, f);
+  }
+  return f;
+}
 let _walkBack = { S: null, tick: -1, id: 0, goal: -1, bat: 0 }, _walkFar = { S: null, tick: -1, goal: -1 }; // (this tick's only: S and the tick)
 function walkPick(p, idle, ks, goal, budget) {
   const lineBest = (ok) => {
@@ -2621,6 +2648,16 @@ function walkPick(p, idle, ks, goal, budget) {
     if (chargerDry(b) && !((b.inc.fuel || 0) > 0)) continue;
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
+  }
+  // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
+  // walkField. The same answer as the search below would come to, without it.)
+  if (WALK_JOB.passTiles - budget.tiles >= WALK_JOB.many && left <= WALK_JOB.few && chargers.size && info.every((c) => c.top)) {
+    for (const [t, cs] of at) { const s = walkField(p, t, budget)[goal] * 0.999; for (const c of cs) c.far = s > cap ? Infinity : s; }
+    if (info.every((c) => c.bat - c.rate * c.far < reserve)) {
+      let bk = Infinity;
+      if (info.some((c) => c.far < Infinity)) walkTimes(goal, p, cap, WALK_JOB.tiles, (t, s) => { if (!chargers.has(t)) return false; bk = s; return true; });
+      if (info.every((c) => 100 - c.rate * (c.far + bk) < reserve)) { _walkFar = { S, tick: S.tick, goal }; return -1; }
+    }
   }
   let back = chargers.size ? -1 : Infinity, won = null;
   const order = []; // (candidates reached so far, nearest first)
@@ -3776,7 +3813,7 @@ function goRepair(u) {
 function updateRepairStation(b, def, dt) {
   const slots = def.repair.slots;
   const hurt = [];
-  for (const u of S.bots) if (!u.dead && u.inside === b.id && u.hp < u.maxHp) hurt.push(u);
+  for (const u of S.bots) if (u.inside === b.id && !u.dead && u.hp < u.maxHp) hurt.push(u);
   if (!hurt.length) {
     b.status = repairDry(b) ? 'Out of Alloy: it can\'t repair robots' : 'Ready: damaged robots come here to be fixed';
     return;
@@ -13494,17 +13531,22 @@ function paceContact(u, t) {
  * they are timed by the last of them out; and the time they go for is when most of the squad gets there, so a few
  * stragglers from far behind (the Command Base's) no longer hold a Barracks full of warbots at its door for up to
  * PACE_MAX seconds. The few come on behind. (The rival's marches keep the old rule: the farthest sets the time.)
+ * On a big map the routes looked for here look round routeWork() tiles between them, the farthest places first; a place
+ * left over is timed along the nearest route found already (paceBeside).
  */
 function paceSquad(us, i, j, bulk) {
   if (us.length < 2) return 0;
   const eta = new Map(), at = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)), key = (u) => at(u) + ':' + u.type, crowd = new Map();
   if (bulk) for (const u of us) crowd.set(at(u), (crowd.get(at(u)) || 0) + 1);
-  let far = 0, most = 0;
-  for (const u of us) {
+  const allow = routeWork();
+  let far = 0, most = 0, work = 0;
+  const found = [], order = us.map((u, n) => [dist2(u.x, u.y, i + 0.5, j + 0.5), n, u]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, , u] of order) {
     const k = key(u);
     if (!eta.has(k)) {
-      const p = squadRoute(u, at(u), i, j);
-      let e = p ? walkTime(u, p) : -1;
+      const beside = work >= allow ? paceBeside(u, found) : -1, p = beside >= 0 ? null : squadRoute(u, at(u), i, j);
+      if (beside < 0) { work += ROUTES.work; if (p) found.push(p); }
+      let e = beside >= 0 ? beside : p ? walkTime(u, p) : -1;
       if (e >= 0 && bulk) e += (crowd.get(at(u)) - 1) * WARBOT_GAP / (BOTS[u.type].speed * (u.task?.pace || 1)); // (the last of its garrison out)
       eta.set(k, e);
     }
@@ -13519,6 +13561,17 @@ function paceSquad(us, i, j, bulk) {
     most = Math.max(most, w);
   }
   return most;
+}
+/** About how long u walks to the goal of one of the `routes` (each to the same place), joining the one that is nearest it: the way there straight, half as far again. -1 with none. */
+function paceBeside(u, routes) {
+  let best = null, at = 0, bd = Infinity;
+  for (const p of routes) for (let k = 0; k < p.length; k++) {
+    const d = dist2((p[k] % S.W) + 0.5, ((p[k] / S.W) | 0) + 0.5, u.x, u.y);
+    if (d < bd) { bd = d; best = p; at = k; }
+  }
+  if (!best) return -1;
+  const v = BOTS[u.type].speed * (u.task?.pace || 1), t = best[at];
+  return Math.sqrt(bd) * 1.5 / v + walkTime({ type: u.type, task: u.task, x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 }, best.slice(at + 1));
 }
 /** paceSquad for an order from the Army screen or the rival AI, with a word to the player who gave it when some of the squad wait. */
 function paceOrder(owner, us, i, j) {
@@ -24666,7 +24719,7 @@ function convoyNear(owner, x, y, r) {
  */
 function convoyLanes(owner) {
   const out = new Set();
-  for (const b of S.buildings) if (!b.dead && b.route && b.lane && BDEFS[b.type].terminal && foes(b.owner, owner)) for (const t of b.lane) out.add(t);
+  for (const b of S.buildings) if (b.route && b.lane && !b.dead && BDEFS[b.type].terminal && foes(b.owner, owner)) for (const t of b.lane) out.add(t);
   return out;
 }
 

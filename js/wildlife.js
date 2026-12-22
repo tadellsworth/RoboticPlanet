@@ -1561,6 +1561,7 @@ function faunaArt(sheet, pose, part) {
 function faunaGraded(A, lift) {
   const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
   if (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2])) return A.img;
+  if (A.noGrade) return A.img;
   const key = FAUNA.sprKey + '|' + (lift || 0);
   if (A.gradedKey === key) return A.graded;
   if (A.graded && FAUNA_ART.regrade >= 2) return A.graded;
@@ -1574,7 +1575,7 @@ function faunaGraded(A, lift) {
     const mk = [0, 1, 2].map((k) => st.mul[k] + (1 - st.mul[k]) * L), ak = [0, 1, 2].map((k) => st.add[k] * 255 * (1 - L));
     for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; p[i] = p[i] * mk[0] + ak[0]; p[i + 1] = p[i + 1] * mk[1] + ak[1]; p[i + 2] = p[i + 2] * mk[2] + ak[2]; }
     g.putImageData(d, 0, 0);
-  } catch (e) { return A.img; } // (a page opened from file: can't read its own pixels back: the strip as it is)
+  } catch (e) { A.noGrade = true; return A.img; } // (a page opened from file: can't read its own pixels back: the strip as it is, and not tried again for every animal in every frame)
   A.graded = c; A.gradedKey = key;
   return c;
 }

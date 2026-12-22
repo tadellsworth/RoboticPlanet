@@ -1843,6 +1843,7 @@ function aiThink(p) {
     // a target that would be the best yet.)
     if (score - guard > bestScore && sharp) {
       const rp = aiRoutePrice(p, b.x, b.y);
+      if (rp && rp.later) return; // (its way is looked at next think, and the choice made then: AI_LATER)
       if (rp && avail < rp.need(sp.shields)) { if (score > heldScore) { heldScore = score; heldB = b; heldGun = rp.first; } continue; }
     }
     score -= guard; // (an unguarded target, if there's one as good)
@@ -5717,6 +5718,12 @@ function aiSovPits(p, me, lander) {
  * were never counted, and 168 of its robots died there to their 9.)
  */
 const AI_ROUTE = { army: 6, ttl: 20, more: 1.25, fresh: 2, stale: 180 }; // (more: as AI_ANSWER's)
+/**
+ * What aiRoutePrice says of a way it has no search left for: on a big map the searches of one think look round
+ * routeWork() tiles between them (a march looked at 9 to 17 ways at once: a freeze of a quarter of a second). The rest
+ * wait for the next think, a second on, and so does the choice they are for.
+ */
+const AI_LATER = { need: () => Infinity, first: 0, later: true };
 /** A pump or Fuel user whose pipe couldn't be laid (no way, or too long) isn't searched for again for this many s (P.pipeNo). */
 const AI_PIPE_RETRY = 90;
 function aiRoutePrice(p, i, j) {
@@ -5735,17 +5742,19 @@ function aiRoutePrice(p, i, j) {
   }
   const R = P.routeCache;
   if (R.at !== S.tick) {
-    R.at = S.tick; R.n = 0;
+    R.at = S.tick; R.n = 0; R.w = 0;
     for (const k in R.m) if (S.time - R.m[k].t > AI_ROUTE.stale) delete R.m[k];
   }
   const e = R.m[key];
   let c = e ? e.c : undefined;
-  if (e && S.time - e.t > AI_ROUTE.ttl && R.n < AI_ROUTE.fresh) c = undefined;
+  if (e && S.time - e.t > AI_ROUTE.ttl && R.n < AI_ROUTE.fresh && R.w < routeWork()) c = undefined;
   if (c === undefined) {
+    if (R.w >= routeWork()) return AI_LATER;
     R.n++;
     c = null;
     const u = { owner: p, type: 'warbot', x: src.x + 0.5, y: src.y + 0.5, ammo: WARBOT_AMMO, fight: 0 };
     const path = squadRoute(u, tIdx(src.x, src.y), i, j);
+    R.w += ROUTES.work;
     if (path && path.length) {
       const W = S.W, pts = path.map((t) => [t % W + 0.5, ((t / W) | 0) + 0.5]);
       const near = (x, y, r) => { const r2 = r * r; for (let k = 0; k < pts.length; k++) if (dist2(pts[k][0], pts[k][1], x, y) <= r2) return k; return -1; };
@@ -6086,7 +6095,8 @@ function aiPush(p, lvl, army, enemyArmy) {
  * It gathers that force if it has the army, or looks for a cheaper fort to take and weaken the defences. The band forms up out of the
  * guns' reach (aiStage) and goes in once it has (aiStorm). Not in an Uplinks game, which is won at the Uplinks.
  * (With the bases defended, a rival far ahead used to march on the cheapest Outpost every few minutes and never on
- * the base, losing band after band, until the game ran out.) Returns true when a march set off.
+ * the base, losing band after band, until the game ran out.) Returns true when a march set off, or is still being
+ * weighed (AI_LATER).
  */
 function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const P = S.players[p], lander = getE(P.lander), hz = homeZone(p);
@@ -6104,12 +6114,13 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // What a march on b from flag spot `at` takes, with the spare army there (aiSpare) and its Bulwarks leading.
   // (aiSharp: and what the way to the flag costs, aiRoutePrice; `routeHeld` the best target the way there held back.)
   const sharp = aiSharp(p);
-  let routeHeld = null;
+  let routeHeld = null, later = false; // (later: a way is still to be looked at, so the march is weighed again next think: AI_LATER)
   const sov = aiSovereign(p); // (Sovereign: what a march takes, AI_SOV.margin times under guns, aiSovMargin)
   const needBase = (b, at, sp) => { const n = Math.max(aiTakeNeed(b, lvl, sp.shields), floor + Math.ceil(aiFire(aiGuards(b.owner, at.i, at.j, 2, null).filter((e) => aiDefReach(e.b)), sp.shields) - 1e-9)); return sov ? Math.ceil(n * aiSovMargin(p, b) - 1e-9) : n; };
   const needAt = (b, at, sp, g0) => {
     const g = g0 ?? needBase(b, at, sp);
     const rp = sharp && aiRoutePrice(p, at.i, at.j), r = rp ? rp.need(sp.shields) : 0;
+    if (rp && rp.later) later = true;
     if (r > g && rp.first && (!routeHeld || r < routeHeld.need)) routeHeld = { b, need: r, gun: rp.first };
     return Math.max(g, r);
   };
@@ -6125,7 +6136,9 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
   if (by) {
     const sp = aiSpare(p, { x: by.i, y: by.j }, fullGarrisons ? 'storm' : 'flag');
-    const rpS = sharp && aiRoutePrice(p, by.i, by.j), takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
+    const rpS = sharp && aiRoutePrice(p, by.i, by.j);
+    if (rpS && rpS.later) return true; // (next think: AI_LATER)
+    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -6154,6 +6167,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     // (the way there, aiRoutePrice, only adds to what it takes: one that can't win without it isn't priced, Dec 8 2026)
     if (g0 + rest >= bs && g0 + rest >= hs) continue;
     const g = needAt(b, at, sp, g0), sc = g + rest;
+    if (later) return true;
     if (sc >= bs && sc >= hs) continue;
     const n = pushing ? Math.min(30, avail) : Math.min(crushing ? 30 : 22, crushing ? avail : avail - 2, Math.max(14, g + 2)); // (a Warden's push: all it can gather)
     if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; } }
@@ -6165,10 +6179,14 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const gun = getE(routeHeld.gun), at = gun && !gun.dead && gun.owner === enemy && !aiBeaten(P, gun, 22) && spotBy(gun);
     if (at) {
       const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), g = needAt(gun, at, sp), n = Math.min(crushing ? 30 : 22, sp.n - (crushing ? 0 : 2), Math.max(14, g + 2));
+      if (later) return true;
       if (n >= g && !aiBeaten(P, gun, n)) { tgt = gun; spot = at; size = n; storm = false; }
       else if (g <= 28 && !hard) hard = { b: gun, need: g };
     }
   }
+  // (After a think of long searches it sets off at the next: the squad's own ways, paceSquad, are as long again.)
+  const R = sharp && P.routeCache;
+  if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
   if (tgt) {
     const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
@@ -6502,10 +6520,15 @@ function aiStage(p, b) {
  * own, or the way from its Command Base crossing an enemy gun's reach (dangerMap, as aiRouteHot). None is placed there, and one that
  * stands there is taken down (aiClearGuns): the guns over it drew the army into them, and the convoys too.
  */
-function aiTermExposed(p, i, j) {
+function aiTermExposed(p, i, j) { return aiTermPast(p, i, j) || aiTermHot(p, i, j); }
+/** (Its two halves: nearer the foe's Command Base than its own; and the way there under the foe's guns, a search across the map.) */
+function aiTermPast(p, i, j) {
   const L = getE(S.players[p].lander), q = rivalOf(p), F = q >= 0 ? getE(S.players[q].lander) : null;
+  return !!L && !!F && dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y);
+}
+function aiTermHot(p, i, j) {
+  const L = getE(S.players[p].lander);
   if (!L) return false;
-  if (F && dist2(i, j, F.x, F.y) < dist2(i, j, L.x, L.y)) return true;
   const u = { owner: p, type: 'warbot', x: L.x + 0.5, y: L.y + 0.5, ammo: WARBOT_AMMO, fight: 0 };
   const path = squadRoute(u, tIdx(L.x, L.y), i, j), m = dangerMap(p);
   return !!path && path.some((t) => (m[t] & 1) === 1);
@@ -6900,48 +6923,53 @@ function aiRoads(p, me) {
   const isle = seasOn() ? aiSeaPorts(p) : null, seaOf = (b) => (isle && isle.length && seaIsleTile(tIdx(b.x, b.y)) ? aiSeaPortFor(b, isle) : null);
   const todo = me.filter((b) => { if (!needsRoad(b)) return false; const sp = seaOf(b); return sp ? sp !== b && !aiSeaLinked(b, sp) : !onHomeNet(b); })
     .sort((a, b) => roadRank(a) - roadRank(b) || a.born - b.born);
+  // (What these searches work out of the map, kept from one site to the next until something is built or taken down:
+  // several sites cut off at once each had the whole road network searched afresh, Dec 22 2026.)
+  let M = {};
   for (const b of todo) {
     if (done >= 3) break;
+    if (!M.ask) M.ask = roadAsk();
     // Ramps cut for this one's road still going up: wait for them (aiRampCut), the road then takes the short way.
     const rw = P.rampWait && P.rampWait[b.id];
     if (rw) {
       if (rw.until > S.time && rw.ids.some((id) => { const r = getE(id); return r && !r.dead && !r.built; })) continue;
       delete P.rampWait[b.id];
     }
-    const sp = seaOf(b), route = sp ? aiSeaRoute(p, b, sp) : roadRouteTo(p, b);
+    const sp = seaOf(b), route = sp ? aiSeaRoute(p, b, sp) : roadRouteTo(p, b, false, undefined, M.ask);
     if (BDEFS[b.type].ramp) {
       // A Ramp cut for another site waits for the Ramp before it on the way (its road follows once that stands).
       if (!route && P.rampWait && Object.keys(P.rampWait).some((k) => P.rampWait[k].until > S.time && P.rampWait[k].ids.includes(b.id))) continue;
     } else if ((!route || route.length >= AI_RAMP_MIN) && !(P.rampNo && P.rampNo[b.id] > S.time)) {
       // (a building no Ramp helps is looked at again AI_RAMP_RETRY s on, not every think: each look is a search from
       // its whole road network, Dec 8 2026)
-      if (aiRampCut(p, b, route)) continue;
+      if (aiRampCut(p, b, route, M)) { M = {}; continue; }
       (P.rampNo = P.rampNo || {})[b.id] = S.time + AI_RAMP_RETRY;
     }
     if (!route) {
       if (!b.built && S.time - b.born > 60) {
         P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + 240 }]);
-        demolish(b);
+        demolish(b); M = {};
       }
       continue;
     }
     // Its road on paper runs over ground its Workers won't pave (aiRoadDetour): round it, or the site given up.
     const detour = aiRoadDetour(p, b, route, budget);
-    if (detour) { if (detour > 0) { budget -= detour; done++; } continue; }
+    if (detour) { M = {}; if (detour > 0) { budget -= detour; done++; } continue; }
     // A road on paper can still leave a site with no deliveries. Give up an idle site after four minutes
     // even when its road is entirely planned: workers may never be able to lay those tiles.
     if (!route.length && !b.built && b.unlinked && !b.progress && !sumValues(b.inc) && S.time - b.born > 240) {
       P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + 240 }]);
-      demolish(b);
+      demolish(b); M = {};
       continue;
     }
     if (route.cost > budget || !canAffordRoad(p, route.goods)) {
       P.roadShort = S.time;
       // A site that has waited long for a road we can't pay for is given up (its goods come back).
-      if (!b.built && S.time - b.born > 150) demolish(b);
+      if (!b.built && S.time - b.born > 150) { demolish(b); M = {}; }
       continue;
     }
     for (const t of route) buildRoad(p, t % S.W, (t / S.W) | 0);
+    M = {};
     budget -= route.cost;
     done++;
   }
@@ -7078,13 +7106,16 @@ function aiRoadDetour(p, b, route, budget) {
  * to.) Returns true if it cut any.
  */
 const AI_RAMP_MIN = 8, AI_RAMP_TILES = 6, AI_RAMP_GAIN = 0.6, AI_RAMP_SAVE = 6, AI_RAMP_MAX = 2, AI_RAMP_RETRY = 30;
-function aiRampCut(p, b, route) {
+function aiRampCut(p, b, route, M = {}) {
   const g = roadGoals(p, b);
   if (!g.stores.length) return false;
   const net = roadNet(p), seeds = [], N = S.W * S.H;
   for (let t = 0; t < N; t++) if ((net.comp[t] >= 0 && g.nets.has(net.comp[t])) || g.next[t]) seeds.push(t);
   if (!seeds.length) return false;
-  const r = pathRoute(p, 'road', seeds, tIdx(b.x, b.y));
+  // (M: the search kept for the next site, aiRoads. A captured Command Base's own seeds leave itself out.)
+  if (!M.from || b.type === 'lander') M.from = routeFrom(p, 'road', seeds);
+  const r = pathRoute(p, 'road', seeds, tIdx(b.x, b.y), undefined, M.from);
+  if (b.type === 'lander') M.from = null;
   if (!r.tiles) return false;
   const busy = (u) => (S.road[u] || S.plan[u] ? 1 : 0);
   let fresh = 0, fort;
@@ -7390,7 +7421,20 @@ function aiDrizzleTargets(p, type) {
  */
 const AI_DIG_SPOT = { rich: 2.5 };
 function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
-  const def = BDEFS[type], P = S.players[p], drizzle = aiDrizzleTargets(p, type);
+  const def = BDEFS[type], P = S.players[p];
+  // A Trade Terminal goes beside a Trade Post or nowhere (canPlace): only the tiles round the posts are looked at, and
+  // with none of them free, none at all, nor any roads. (It asked canPlace of every tile in reach, 12,000 of them on a
+  // big map, each time the borders moved: Dec 22 2026.)
+  let docks = null;
+  if (type === 'terminal') {
+    docks = new Uint8Array(S.W * S.H);
+    let any = false;
+    for (const q of S.posts || []) for (let j = q.y - TRADE_POST.dock; j <= q.y + TRADE_POST.dock; j++) for (let i = q.x - TRADE_POST.dock; i <= q.x + TRADE_POST.dock; i++) {
+      if (inMap(i, j) && canPlace(p, type, i, j, true).ok) { docks[j * S.W + i] = 1; any = true; }
+    }
+    if (!any) { P.avoid = (P.avoid || []).filter((a) => a.until > S.time); return null; }
+  }
+  const drizzle = aiDrizzleTargets(p, type);
   const wReach = new Map(); // (out in space: can its Workers get to each area, aiWorkersReach)
   const fib = gatherRes('harvester'), sums = type === 'outpost' ? [R_ORE, R_CRYSTAL, fib, R_BOULDER, R_OIL, R_URANIUM].map(resourceSums) : null;
   // Short of Crystal: the Crystal no-one holds, for an Outpost to head toward (see below).
@@ -7483,12 +7527,16 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
     }
     return false;
   };
+  // (A Trade Terminal's way there, aiTermHot, is a search across the map: asked of the best spots only, best first.)
+  const termAsk = type === 'terminal' && aiSharp(p), termHot = (c) => c.hot ?? (c.hot = aiTermHot(p, c.x, c.y));
   // Our own land first; only when there's no spot there, no-one's ground within reach (in AI-vs-AI games,
   // building out on open ground from the start left the economy short of Fiber and Alloy).
   for (let pass = 0; pass < 2 && !cands.length; pass++)
   for (let j = 0; j < S.H; j++) {
     for (let i = 0; i < S.W; i++) {
       if (near && !near[j * S.W + i]) continue; // (no road of ours could reach it for the Cement we have: see above)
+      if (docks && !docks[j * S.W + i]) continue;
+      if (S.terrain[j * S.W + i] !== T_GROUND || S.bAt[j * S.W + i] || S.ramp[j * S.W + i]) continue; // (canPlace's plainest refusals, for any building, before the dearer checks)
       // Out on no-one's ground (never for defences), a building keeps clear of a rival's land (their ring
       // could cut it off), an Outpost a little less so.
       let out = false;
@@ -7504,7 +7552,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (radAt(i + 0.5, j + 0.5, 1.5)) continue; // (nor in or right beside a radiation zone: RAD)
       if (nests.length && nests.some((n) => dist2(n.x, n.y, i, j) < nestClear2)) continue;
       if (!canPlace(p, type, i, j, true).ok) continue;
-      if (type === 'terminal' && aiSharp(p) && aiTermExposed(p, i, j)) continue; // (aiSharp: not out past the middle, nor beyond the foe's guns)
+      if (termAsk && aiTermPast(p, i, j)) continue; // (aiSharp: not out past the middle, nor beyond the foe's guns)
       if (aiOverreach(p, i, j)) continue; // (not further than its Workers can walk on a charge, nor through a foe's land or guns)
       if (spaceMap()) { const z = S.zone[j * S.W + i]; if (!wReach.has(z)) wReach.set(z, aiWorkersReach(p, z)); if (!wReach.get(z)) continue; } // (out in space: not where only warbots of ours stand, landed: no Worker of ours gets there to build it, see footLanded)
       let rc = Infinity;
@@ -7715,6 +7763,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
       if (out && type !== 'outpost') s -= AI_OUT_COST; // (our own land first)
       cands.push({ x: i, y: j, s, gn, dropScore });
     }
+    if (j === S.H - 1 && termAsk && cands.length && cands.sort((a, b) => b.s - a.s).every(termHot)) cands.length = 0;
   }
   // Only the best few spots get the (costly) checks that a building won't block a pass and that
   // a road can reach it.
@@ -7744,7 +7793,9 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
     }
     return best;
   }
-  for (let k = 0; k < Math.min(cands.length, 12); k++) {
+  for (let k = 0, n = 0; k < cands.length && n < 12; k++) {
+    if (termAsk && termHot(cands[k])) continue;
+    n++;
     if (!wouldBlock(tIdx(cands[k].x, cands[k].y))) return cands[k];
   }
   return null;
