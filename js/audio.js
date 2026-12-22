@@ -262,11 +262,13 @@ const SFX_GAP = { rumble: 2.5, eruption: 3, clank: 0.12, furnace: 0.6, machine: 
 /* ------------------------------------------------------------------ explosions */
 
 /**
- * How big each explosion is (1: a building going up), for blast(), and how far off it's heard: one under 1
- * isn't heard at all off screen. (Also the sounds of something coming down: a bomb's whistle is only heard on
- * screen, a missile's roar further.)
+ * How big each explosion is (1: a building going up), for blast(), and how far past the edge of the screen it's
+ * heard (soundReach): one under 1 only just, 3 and up everywhere. (Also the sounds of something coming down: a bomb's
+ * whistle is heard only near by, a missile's roar further.)
  */
 const BLAST_SIZE = {
+  rumble: 2.4, eruption: 2.8, launch: 1.6, takeoff: 0.8, chute: 0.7, hit: 0.7, clank: 0.5, produce: 0.4, // (a gun not listed is 1)
+  capture: 3, alert: 3, // (news, not noises: heard wherever you look)
   flak: 0.4, shellhit: 0.55, botboom: 0.6, trainhit: 0.7, collapse: 0.9, boom: 1, fireball: 1.3, bombhit: 1.35, missilehit: 1.8, nuke: 3.2,
   bombfall: 0.9, incoming: 1.2, nukefall: 3.2, nukelaunch: 2.8, // (a nuclear missile lifting off: heard far off)
   planefall: 0.9, blimpfall: 0.9, aircrash: 1.5, aircrashnear: 0.9, // (an aircraft shot down: its fall heard only on screen, its crash further off by those it concerns)
@@ -283,22 +285,26 @@ const BLAST_SIZE = {
   gupbegin: 3, guppulse: 0.6, gupecho: 0.6, // (a Great Uplink beginning to transmit heard by everyone; its pulse, and the Murmur's answer, only with it on screen)
 };
 
+/** How far past the edge of the screen a sound of this size carries, in tiles: 5 for a small one, 9 for a gun, 32 for a volcano. */
+function soundReach(size) { return size < 1 ? 5 : 9 * Math.pow(size, 1.25); }
+
 /**
- * Where an explosion at (wx, wy) is heard from. On screen: panned to it, louder and closer (brighter, less
- * echo) zoomed in. Off screen: far off (muffled, quieter the further it is, more echo), or not at all if it's
- * a small one; a nuclear blast is heard wherever it is. Returns { far: 0 (right here) .. 1 (far off), pan, vol }
- * or null (not heard).
+ * Where a sound at (wx, wy) is heard from. On screen: panned to it, louder and closer (brighter, less echo) zoomed in.
+ * Off screen it fades with the tiles between it and the edge of the view, quieter and more muffled, to nothing at
+ * soundReach (the owner, Dec 22 2026: a far-off Pulse Turret sounded close by). Only the few that everyone must hear
+ * (size 3 and up: a nuclear blast, the Lance) carry over the whole map, and those fade with the distance too.
+ * Returns { far: 0 (right here) .. 1 (far off), pan, vol } or null (not heard).
  */
 function blastWhere(wx, wy, size) {
   if (typeof R === 'undefined' || !R.w || typeof worldToScreen !== 'function') return { far: 0.3, pan: 0, vol: 1 };
-  const p = worldToScreen(wx, wy), m = 60, zl = zoomLoud();
-  if (p.x >= -m && p.y >= -m && p.x <= R.w + m && p.y <= R.h + m) {
-    return { far: 0.08 + 0.55 * (1 - zl), pan: Math.max(-0.75, Math.min(0.75, (p.x / R.w) * 2 - 1)), vol: 0.6 + 0.4 * zl };
-  }
-  if (size < 1) return null;
-  const dx = p.x - R.w / 2, d = Math.hypot(dx, p.y - R.h / 2) / Math.max(R.w, R.h), pan = Math.max(-0.6, Math.min(0.6, dx / R.w));
-  if (size >= 3) return { far: 0.6, pan, vol: 0.85 };
-  return { far: 1, pan, vol: Math.max(0.2, 0.6 - 0.15 * d) };
+  const p = worldToScreen(wx, wy), zl = zoomLoud(), near = 0.6 + 0.4 * zl;
+  const ex = Math.max(0, -p.x, p.x - R.w), ey = Math.max(0, -p.y, p.y - R.h);
+  if (!ex && !ey) return { far: 0.08 + 0.55 * (1 - zl), pan: Math.max(-0.75, Math.min(0.75, (p.x / R.w) * 2 - 1)), vol: near };
+  const d = Math.hypot(ex, ey) / Math.max(1, R.cam.z), pan = Math.max(-0.75, Math.min(0.75, (p.x / R.w) * 2 - 1));
+  if (size >= 3) return { far: 0.6 + 0.4 * Math.min(1, d / 80), pan, vol: 0.85 - 0.4 * Math.min(1, d / 80) };
+  const k = 1 - d / soundReach(size);
+  if (k <= 0.03) return null;
+  return { far: Math.max(0.08 + 0.55 * (1 - zl), 1 - 0.6 * k), pan, vol: near * 0.75 * Math.pow(k, 1.5) };
 }
 
 /** A voice for a sound heard from w (see blastWhere): its level, a lowpass for the distance, its pan. */

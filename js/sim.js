@@ -1707,7 +1707,7 @@ function breachHit(u, b) {
   u.cd = gunCd(u, 1.0);
   u.fought = 1;
   shotFx(u.x, u.y, b.x + 0.5 + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, b.y + 0.5 + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: PLAYER_COLORS[u.owner], structure: true });
-  if (isMe(u.owner) || isMe(b.owner)) sfx('hit');
+  if (isMe(u.owner) || isMe(b.owner)) sfx('hit', u.x, u.y);
   hitBuilding(b, ((u.bat ?? 100) < BATTERY.critical ? 0.5 : 1) * (BDEFS[b.type].barrier ? WARBOT_HIT.wall : WARBOT_HIT.building) * gunBld(u), u.owner, u);
 }
 
@@ -6631,7 +6631,7 @@ function ewBreachHit(u, t) {
   u.cd = gunCd(u, 1.0);
   u.fought = 1;
   shotFx(u.x, u.y, x + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, y + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: PLAYER_COLORS[u.owner], structure: true });
-  if (isMe(u.owner) || isMe(ewOwner(t))) sfx('hit');
+  if (isMe(u.owner) || isMe(ewOwner(t))) sfx('hit', u.x, u.y);
   ewHit(t, ((u.bat ?? 100) < BATTERY.critical ? 0.5 : 1) * EW.breach, u.owner);
 }
 
@@ -6697,7 +6697,7 @@ function ewShoot(u, t, dt, power) {
     u.cd = bt.shield ? BULWARK.reload : gunCd(u, 1.0);
     u.fought = 1;
     shotFx(u.x, u.y, x + (hash2(u.id, S.tick, 3) - 0.5) * 0.6, y + (hash2(u.id, S.tick, 5) - 0.5) * 0.6, { color: bt.shield ? '#c89bff' : PLAYER_COLORS[u.owner], structure: true });
-    if (isMe(u.owner) || isMe(ewOwner(t.tile))) sfx('hit');
+    if (isMe(u.owner) || isMe(ewOwner(t.tile))) sfx('hit', u.x, u.y);
     t.acc = (t.acc || 0) + EW.breach * (ewHeavy(u.type) ? 1 : EW.light) * power;
     const n = Math.floor(t.acc);
     if (n >= 1) { t.acc -= n; ewHit(t.tile, n, u.owner); }
@@ -9182,7 +9182,7 @@ function produce(b, def, dt) {
     if (have >= ((BOTS[kind] && BOTS[kind].parts) || 1)) { delete b.partsBy[kind]; spawnFromFoundry(b); }
     else b.partsBy[kind] = have;
   }
-  if (isMe(b.owner)) sfx('produce');
+  if (isMe(b.owner)) sfx('produce', b.x + 0.5, b.y + 0.5);
 }
 
 function hasOrders(b) {
@@ -9443,7 +9443,7 @@ function recycleBot(u, f) {
   for (let k = 0; k < 3; k++) addFx('spark', f.x + 0.2 + 0.6 * hash2(u.id, k, 41), f.y + 0.2 + 0.6 * hash2(u.id, k, 43), { color: '#ffd98a' });
   let k = 0;
   for (const g in got) addFx('float', f.x + 0.5, f.y + 0.1 - 0.3 * k++, { text: '+' + goodCount(g, got[g]), color: GOOD[g].color });
-  if (isMe(u.owner)) sfx('clank');
+  if (isMe(u.owner)) sfx('clank', u.x, u.y);
 }
 
 /**
@@ -9634,7 +9634,7 @@ function updateTurret(b, def, dt) {
   addFx('pulsebeam', m.x, m.y, { x2: target.x, y2: target.y, color, life: 0.4, seed: S.tick + b.id });
   addFx('pulsehit', target.x, target.y, { color, life: 0.4, seed: S.tick + b.id * 3 });
   shotFx(m.x - dcos(b.aim) * 0.32, m.y - dsin(b.aim) * 0.32, target.x, target.y, { color, pulse: true });
-  sfx('pulse');
+  sfx('pulse', m.x, m.y);
   const gun = def.gun || BDEFS.turret.gun;
   damageBot(target, gun.damage, b.x + 0.5, b.y + 0.5, false, true);
   b.cd = gun.reload * auraRate(b);
@@ -9750,7 +9750,7 @@ function bunkerFire(b, def, dt) {
   b.flash = S.time;
   b.working = true;
   if (!keep) b.status = `Firing (${fired} warbot${fired > 1 ? 's' : ''})`;
-  if (isMe(b.owner) || isMe(target.owner)) sfx('hit');
+  if (isMe(b.owner) || isMe(target.owner)) sfx('hit', b.x + 0.5, b.y + 0.5);
 }
 
 /** A Disruptor Tower: a pulse that drains enemy robots' batteries in range, burning Fuel (see BDEFS.disruptor). */
@@ -9781,7 +9781,7 @@ function updateDisruptor(b, def, dt) {
     addFx('spark', u.x, u.y, { color: '#8fd8ff' });
   }
   addFx('ring', cx, cy, { color: '#8fd8ff', r: def.range / 1.3, life: 0.6 }); // grows out to its range
-  if (isMe(b.owner) || hit.some((u) => isMe(u.owner))) sfx('zap');
+  if (isMe(b.owner) || hit.some((u) => isMe(u.owner))) sfx('zap', cx, cy);
 }
 
 /**
@@ -9821,7 +9821,7 @@ function updateMortar(b, def, dt) {
   S.missiles.push({ owner: b.owner, from: b.id, shell: true, t: 0, dur: m.flight, x0: cx, y0: cy, x1: at.x, y1: at.y, ...(bld ? { bld } : {}) });
   addFx('muzzle', cx + dcos(b.aim) * 0.2, cy + dsin(b.aim) * 0.2 - 0.35, { a: -Math.PI / 2, color: '#ffd27a', life: 0.12, big: true });
   addFx('smoke', cx + dcos(b.aim) * 0.3, cy + dsin(b.aim) * 0.3 - 0.2, { r: 0.4, life: 0.9 });
-  sfx('thump');
+  sfx('thump', cx, cy);
 }
 
 /**
@@ -10238,7 +10238,7 @@ function skirmShoot(u, v, power) {
   u.cd = SKIRM.reload * (u.pinT > S.time ? MINIGUN_PIN.reload : 1);
   u.fought = 1;
   u.face = datan2(v.y - u.y, v.x - u.x);
-  if (isMe(u.owner) || isMe(v.owner)) sfx('hit');
+  if (isMe(u.owner) || isMe(v.owner)) sfx('hit', u.x, u.y);
   if (!useAmmo(u)) { addFx('spark', (u.x + v.x) / 2, (u.y + v.y) / 2, { color: PLAYER_COLORS[u.owner] }); return; }
   const mul = SKIRM.bonus[v.type] || (!isArmy(v) ? SKIRM.soft : 1);
   damageBot(v, Math.max(1, SKIRM.dmg * mul * power), u.x, u.y, false, true);
@@ -10361,7 +10361,7 @@ function railAct(u, foe, power, bld) {
     u.cd = RAIL.sideReload; u.fought = 1;
     damageBot(foe, RAIL.side * power, u.x, u.y, false, true);
     shotFx(u.x, u.y, foe.x, foe.y, { color: PLAYER_COLORS[u.owner] });
-    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
+    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit', u.x, u.y);
     return true;
   }
   if (u.rc && u.rcTo !== id) u.rc = 0; // (its target changed: charge again)
@@ -12649,14 +12649,14 @@ function warbotAct(u, dt) {
       else if (bt.shield) {
         // The Bulwark's twin blasters: weak, short shots from the turret behind its shield.
         u.cd = BULWARK.reload * pin;
-        if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
+        if (isMe(u.owner) || isMe(foe.owner)) sfx('hit', u.x, u.y);
         damageBot(foe, BULWARK.dmg * power, u.x, u.y, false, true);
         for (const sd of [-1, 1]) shotFx(u.x + dcos((u.shAim ?? 0) + sd * 1.57) * 0.08, u.y + dsin((u.shAim ?? 0) + sd * 1.57) * 0.08, foe.x, foe.y, { color: '#c89bff', pulse: true });
         u.fought = 1;
       } else {
         u.cd = gunCd(u, 0.9) * pin;
         u.face = datan2(foe.y - u.y, foe.x - u.x);
-        if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
+        if (isMe(u.owner) || isMe(foe.owner)) sfx('hit', u.x, u.y);
         if (useAmmo(u)) {
           damageBot(foe, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), u.x, u.y, false, true);
           shotFx(u.x, u.y, foe.x, foe.y, { color: PLAYER_COLORS[u.owner] });
@@ -15400,7 +15400,7 @@ function fireMissileAt(silo, i, j) {
     ...(unit ? { bot: unit.id } : {}), // (aimed at a robot or vehicle: at where it was when fired; no homing, the owner, Nov 21 2026)
   });
   addFx('ring', silo.x + 0.5, silo.y + 0.5, { color: '#ffcf4a', r: 1.2 });
-  sfx('launch');
+  sfx('launch', silo.x + 0.5, silo.y + 0.5);
   const hit = target ? target.owner : S.owner[tIdx(tx, ty)];
   if (target) postMsg(target.owner, `Incoming missile from ${playerName(owner)}! It is heading for your ${BDEFS[target.type].name}.`, target.x, target.y, 'bad');
   else if (dam) { if (foes(dam.k, owner)) postMsg(dam.k, `Incoming missile from ${playerName(owner)}! It is heading for your dam.`, tx, ty, 'bad'); }
@@ -17394,7 +17394,7 @@ function updateVolcano(dt) {
     if (!V.warned && S.time >= V.next - ERUPTION.warn) {
       V.warned = true;
       postMsg(ME, `The volcano is rumbling: it erupts in ${ERUPTION.warn}s. Get clear of its slopes!`, Math.floor(V.x), Math.floor(V.y), 'warn');
-      sfx('rumble');
+      sfx('rumble', V.x, V.y);
       addFx('quake', V.x, V.y, { life: ERUPTION.warn, amp: 1.2 });
     }
     if (S.time >= V.next) startEruption(V);
@@ -17436,7 +17436,7 @@ function startEruption(V) {
   }
   addFx('boom', V.x, V.y - 0.3, { r: 2.4 });
   addFx('quake', V.x, V.y, { life: ERUPTION.dur, amp: 2.2 });
-  sfx('eruption');
+  sfx('eruption', V.x, V.y);
   postMsg(ME, 'The volcano is erupting! Lava bombs are raining on its slopes.', Math.floor(V.x), Math.floor(V.y), 'bad');
 }
 
@@ -17713,7 +17713,7 @@ function damBreak(d, k, by) {
   addFx('quake', c.x, c.y, { life: 4, amp: 5 });
   for (let q = 0; q < 6; q++) addFx('dustcloud', c.x + (hash2(k, q, 83) - 0.5) * 4, c.y + (hash2(k, q, 84) - 0.5) * 2, { r: 1.4 });
   addFx('boom', c.x, c.y, { r: 1.2 });
-  sfx('boom', c.x, c.y); sfx('rumble');
+  sfx('boom', c.x, c.y); sfx('rumble', c.x, c.y);
   for (const Q of S.players) {
     if (Q.absent) continue;
     postMsg(Q.id, Q.id === d.k ? 'Your dam has burst! The lake is flooding your valley: get your robots to high ground.'
@@ -20346,7 +20346,7 @@ function critterBite(u, foe) {
     return;
   }
   if (isMe(foe.owner)) {
-    sfx('hit');
+    sfx('hit', foe.x, foe.y);
     const P = S.players[ME];
     if (S.time - (P.lastWildMsg || -99) > 20) { P.lastWildMsg = S.time; postMsg(ME, 'The Murmur are attacking your bots!', Math.floor(foe.x), Math.floor(foe.y), 'bad'); }
   }
@@ -22460,7 +22460,7 @@ function harrowTick(u, dt) {
       u.cd = H.every; u.fought = 1; u.face = datan2(v.y - u.y, v.x - u.x);
       addFx('spark', (u.x + v.x) / 2, (u.y + v.y) / 2, { color: '#c77dff' });
       damageBot(v, H.bite);
-      if (isMe(v.owner)) sfx('hit');
+      if (isMe(v.owner)) sfx('hit', u.x, u.y);
       return;
     }
   }
@@ -24170,7 +24170,7 @@ function trainGuns(u, dt) {
       const mx = x + dcos(u.paim) * 0.25, my = y + dsin(u.paim) * 0.25 - 0.2;
       addFx('pulsebeam', mx, my, { x2: tg.x, y2: tg.y, color, life: 0.35, seed: S.tick + u.id });
       addFx('pulsehit', tg.x, tg.y, { color, life: 0.35, seed: S.tick + u.id * 3 });
-      if (isMe(u.owner) || isMe(tg.owner)) sfx('pulse');
+      if (isMe(u.owner) || isMe(tg.owner)) sfx('pulse', mx, my);
       damageBot(tg, A.pulse.damage, x, y, false, true);
       u.pcd = A.pulse.reload;
     } else u.pcd = 0.3;
@@ -24187,7 +24187,7 @@ function trainGuns(u, dt) {
       u.faim = datan2(tgt.y - y, tgt.x - x);
       u.fshot = S.time;
       addFx('muzzle', x + dcos(u.faim) * 0.2, y + dsin(u.faim) * 0.2 - 0.3, { a: u.faim, color: '#ffd9a0', life: 0.1 });
-      if (isMe(u.owner) || isMe(tgt.owner)) sfx('flakfire');
+      if (isMe(u.owner) || isMe(tgt.owner)) sfx('flakfire', x, y);
       u.fcd = A.flak.reload;
     } else u.fcd = 0.3;
   }
@@ -25509,7 +25509,7 @@ function assaultGuns(T, dt) {
     vetFiring(null, () => damageBot(foe, Math.max(1, Math.round((2 + (hash2(v.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), cx, cy, false, true), v); // (the Troop Car's windows: no experience, VET; armyMul still)
     shotFx(wx, wy, foe.x, foe.y, { color });
     addFx('muzzle', wx + dcos(a) * 0.12, wy + dsin(a) * 0.12, { a, color: '#ffe6a0', life: 0.1 });
-    if (isMe(T.owner) || isMe(foe.owner)) sfx('hit');
+    if (isMe(T.owner) || isMe(foe.owner)) sfx('hit', wx, wy);
   }
 }
 /** Rider v out of assault train T at the drop: onto open ground beside the track, then at the enemy nearest the drop. */
@@ -27677,7 +27677,7 @@ function updatePlane(u, dt) {
   M.noFuel = 0;
   M.phase = 'out';
   startTakeoff(u, base, tx, ty);
-  if (isMe(u.owner)) sfx('takeoff');
+  if (isMe(u.owner)) sfx('takeoff', u.x, u.y);
 }
 
 /** Plane u is over its drop point: the load goes out on parachutes, and it turns for home. */
@@ -27699,7 +27699,7 @@ function airDrop(u) {
     u.aboard = [];
   }
   S.drops.push(d);
-  if (isMe(u.owner)) sfx('chute');
+  if (isMe(u.owner)) sfx('chute', u.x, u.y);
   u.mission = null;
   headHome(u);
 }
@@ -27888,7 +27888,7 @@ function bomberOnGround(u, base, dt) {
   M.noFuel = 0;
   M.phase = 'out';
   startTakeoff(u, base, tx, ty);
-  if (isMe(u.owner)) sfx('takeoff');
+  if (isMe(u.owner)) sfx('takeoff', u.x, u.y);
 }
 
 /** Bomber u is over its target: the bomb (or the napalm) falls (BOMBER.fall s), and it turns for home. */
@@ -27918,7 +27918,7 @@ function bombDrop(u) {
   u.bombLoad = 0;
   u.mission = null;
   headHome(u);
-  if (isMe(u.owner) || (tg && isMe(tg.owner))) sfx('chute');
+  if (isMe(u.owner) || (tg && isMe(tg.owner))) sfx('chute', u.x, u.y);
   sfx('bombfall', x1, y1); // (its whistle as it falls, heard from where it will land)
 }
 
@@ -27929,7 +27929,7 @@ function napalmDrop(u) {
   u.napalmLoad = 0;
   u.mission = null;
   headHome(u);
-  if (isMe(u.owner) || isMe(S.owner[tIdx(M.x, M.y)])) sfx('chute');
+  if (isMe(u.owner) || isMe(S.owner[tIdx(M.x, M.y)])) sfx('chute', u.x, u.y);
   sfx('bombfall', x1, y1);
 }
 
@@ -28076,7 +28076,7 @@ function landDrop(d) {
     if (c && !c.dead && c.owner === d.owner) c.airIn = S.time; // (when crates last landed there; `airAt` is when a plane loaded for it)
     // The crates sit a moment where they came down, their parachutes collapsing beside them, then they're taken in.
     addFx('crateland', d.i + 0.5, d.j + 0.5, { life: 2.8, owner: d.owner, crates: d.crates || [{ dx: 0, dy: 0.62, lag: 0 }], seed: d.id % 97 });
-    if (isMe(d.owner)) sfx('thump');
+    if (isMe(d.owner)) sfx('thump', d.i + 0.5, d.j + 0.5);
     void n;
     return;
   }
@@ -28356,7 +28356,7 @@ function mastDropStep(u, at, dt) {
   exitBuilding(u);
   u.flight = { ph: 'air', to: 0, from: at.id, drop: 1 };
   u.vel = 0; u.alt = u.alt || 0; u.boardT = 0; u.noFuel = 0;
-  if (isMe(u.owner)) sfx('takeoff');
+  if (isMe(u.owner)) sfx('takeoff', u.x, u.y);
   return true;
 }
 
@@ -29946,7 +29946,7 @@ function updateMinigun(b, def, dt) {
   }
   if (S.time - (b.mzT || -9) > 0.07) { b.mzT = S.time; addFx('muzzle', m.x, m.y, { a: b.aim, color: '#fff1b8', life: 0.07 }); }
   if (!busy && hash2(b.id, S.tick, 47) < 0.25) addDecal('pock', target.x + (hash2(S.tick, 3, b.id) - 0.5) * 0.5, target.y + (hash2(5, S.tick, b.id) - 0.5) * 0.4, 0.08, 20);
-  if ((isMe(b.owner) || isMe(target.owner)) && S.time - (b.sfxT || -9) > 0.32) { b.sfxT = S.time; sfx('minigun'); }
+  if ((isMe(b.owner) || isMe(target.owner)) && S.time - (b.sfxT || -9) > 0.32) { b.sfxT = S.time; sfx('minigun', m.x, m.y); }
 }
 
 /** Where a Minigun Nest's rounds leave its barrels, turned to `aim`: from the art's muzzle marks when they're installed. */
@@ -29995,7 +29995,7 @@ function updateFlak(b, def, dt) {
   b.status = tgt.can ? 'Firing at an enemy canister' : 'Firing at an enemy plane';
   addFx('muzzle', cx + dcos(b.aim) * 0.25, cy + dsin(b.aim) * 0.25 - 0.45, { a: b.aim, color: '#ffd9a0', life: 0.1 });
   addFx('smoke', cx + dcos(b.aim) * 0.3, cy + dsin(b.aim) * 0.3 - 0.3, { r: 0.3, life: 0.7 });
-  if (isMe(b.owner) || isMe(tgt.owner)) sfx('flakfire');
+  if (isMe(b.owner) || isMe(tgt.owner)) sfx('flakfire', cx, cy);
 }
 
 /** Flak shells in flight: each bursts at its time, hurting every enemy aircraft within the splash (most at the middle). */
@@ -31448,7 +31448,7 @@ function domeHit(d, kind, x, y, by) {
     addFx('boom', c.x, c.y - 0.3, { r: 2.4 });
     addFx('flash', c.x, c.y, { r: DOME.radius, life: 0.5 });
     addFx('smoke', c.x, c.y, { r: 1.6, life: 4 });
-    sfx('domefall', c.x, c.y); sfx('boom', c.x, c.y); sfx('rumble');
+    sfx('domefall', c.x, c.y); sfx('boom', c.x, c.y); sfx('rumble', c.x, c.y);
     destroyBuilding(d, true);
     postMsg(d.owner, 'Your Shield Dome took a nuclear missile and blew apart. Everything under it was saved.', d.x, d.y, 'lost');
     if (by >= 0 && foes(by, d.owner)) postMsg(by, 'Your nuclear missile hit an enemy Shield Dome: the Dome blew apart, but the base under it was saved.', d.x, d.y, 'good');
@@ -35053,7 +35053,7 @@ function craftLaunch(u, tx, ty, land) {
   u.sf = { ph: 'up', tx, ty, land: !!land };
   u.vel = 0; u.alt = u.alt || 0;
   u.path = null;
-  if (isMe(u.owner)) sfx('takeoff');
+  if (isMe(u.owner)) sfx('takeoff', u.x, u.y);
 }
 /** Craft u in the air (or landed in the field) turns for its pad (or another with room), to land on it; with none left it comes down where it is. */
 function craftHome(u) {
@@ -35756,7 +35756,7 @@ function updatePD(b, def, dt) {
     if (!busy || s > 0) addFx('pdtracer', mx, my, { x2: tx, y2: ty, life: Math.max(0.08, dist(mx, my, tx, ty) / 24) });
   }
   if (S.time - (b.mzT || -9) > 0.08) { b.mzT = S.time; addFx('muzzle', cx + dcos(b.aim) * 0.4, cy - 0.42 + dsin(b.aim) * 0.25, { a: b.aim, color: '#ffe0fb', life: 0.07 }); }
-  if ((isMe(b.owner) || isMe(tg.owner)) && S.time - (b.sfxT || -9) > 0.3) { b.sfxT = S.time; sfx('minigun'); }
+  if ((isMe(b.owner) || isMe(tg.owner)) && S.time - (b.sfxT || -9) > 0.3) { b.sfxT = S.time; sfx('minigun', cx, cy); }
 }
 
 /* -- the Launch Pad */

@@ -13,6 +13,9 @@ const NO_DASH = [];
 const LESS_MOTION = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 const R = {
+  sketch: null, // (a road or track not yet laid, while it is drawn: drawWaySketch)
+  roadPc: new Map(), // (the road piece painted on each road tile of the map: roadsRepaint)
+  bend: new WeakMap(), // (robots in the turns of a road: how far off their place they're drawn, along its curve: roadGlide)
   shoulder: new WeakMap(), // (bots on an Express lane's service path: where they're drawn off the lane's middle, eased: drawUnits)
   canvas: null, ctx: null, dpr: 1, w: 0, h: 0,
   cam: { x: 20, y: 48, z: 34 },
@@ -877,6 +880,7 @@ function worldToScreen(wx, wy) { const x = (wx - R.cam.x) * R.cam.z + R.w / 2, y
 /* ------------------------------------------------------------------ baked map */
 
 function bakeMap() {
+  R.roadPc.clear();
   // A completely flat map uses the mid-level colours.
   let maxElev = 0;
   for (let t = 0; t < S.W * S.H; t++) if (S.elev[t] > maxElev) maxElev = S.elev[t];
@@ -941,6 +945,7 @@ function flushTiles() {
     seen.add(t);
     repaintTile(t);
   }
+  roadsRepaint(seen);
   if (S.crater && S.ash) {
     for (const t of seen) {
       const i = t % S.W, j = (t / S.W) | 0;
@@ -950,6 +955,19 @@ function flushTiles() {
     }
   }
   S.dirtyTiles.length = 0;
+}
+
+/** The bends near changed tiles whose piece is now another (a road going on a diagonal shows it up to three tiles back: roadPiece), painted again. */
+function roadsRepaint(seen) {
+  const more = new Set();
+  for (const t of seen) {
+    const i = t % S.W, j = (t / S.W) | 0;
+    for (let b = -3; b <= 3; b++) for (let a = Math.abs(b) - 3; a <= 3 - Math.abs(b); a++) {
+      const u = inMap(i + a, j + b) ? tIdx(i + a, j + b) : -1;
+      if (u >= 0 && S.road[u] && R.roadPc.has(u) && !seen.has(u)) more.add(u);
+    }
+  }
+  for (const u of more) if (R.roadPc.get(u) !== roadArt(u)?.key) { seen.add(u); repaintTile(u); }
 }
 
 /** Paint tile t again everywhere it's baked: the map, its glow and sunset silhouettes, and the sharp chunks. */
@@ -2482,19 +2500,96 @@ const ROAD_VERGE = {
 /** Which of road tile t's sides (N E S W) join on to a road it can drive to (as the code's drawRoad finds them). */
 function roadJoins(t) {
   const i = t % S.W, j = (t / S.W) | 0;
-  return ROAD_SIDES.map(([di, dj]) => inMap(i + di, j + dj) && roadLike(tIdx(i + di, j + dj)) && canStep(t, tIdx(i + di, j + dj)));
+  return ROAD_SIDES.map(([di, dj]) => inMap(i + di, j + dj) && (roadLike(tIdx(i + di, j + dj)) && canStep(t, tIdx(i + di, j + dj)) || roadSoon(t, tIdx(i + di, j + dj))));
 }
 
-/** Is road tile u (Road or Asphalt) a bend: two joins, not straight across? */
-function roadBendAt(u) {
-  if (!roadLike(u) || (S.pave[u] || 1) === 3 || !S.road[u]) return false;
-  const m = roadJoins(u), n = m[0] + m[1] + m[2] + m[3];
-  return n === 2 && !(m[0] && m[2]) && !(m[1] && m[3]);
+/**
+ * Does road tile u (Road or Asphalt) carry on the staircase of a bend beside it that joins it on side `from` and has its
+ * other join on side `other` (sides of u and of the bend, 0-3 N E S W): a bend itself, turning the other way? (Two bends
+ * turning the same way are a U-turn, round corners: not a diagonal.)
+ */
+function roadStairAt(u, from, other) {
+  if (!(roadLike(u) && S.road[u]) && !(R.sketch && R.sketch.set.has(u)) || (S.pave[u] || 1) === 3) return false;
+  const m = roadJoins(u);
+  return m[0] + m[1] + m[2] + m[3] === 2 && m[from] && m[(other + 2) % 4];
+}
+
+/** From bend t (joins on sides on and other), does the staircase go on past the bend on its side `on` to a third? */
+function roadStairOn(t, on, other) {
+  const u = tIdx(t % S.W + ROAD_SIDES[on][0], ((t / S.W) | 0) + ROAD_SIDES[on][1]), k = (other + 2) % 4; // (u's own other join)
+  return roadStairAt(tIdx(u % S.W + ROAD_SIDES[k][0], ((u / S.W) | 0) + ROAD_SIDES[k][1]), other, (on + 2) % 4);
+}
+
+/*
+ * Roads and track not yet laid (a drag being sketched, a plan waiting for its Workers, the way a Lay road button would
+ * go) are drawn as the road or track they will be, bends and junctions and all, see-through with its edges lit in the
+ * sketch's colour, rather than as a row of squares (the owner, Dec 22 2026). While one is drawn, R.sketch says which
+ * tiles count as laid: { set, rail (track, not road), ramps (Ramps in the same plan) }; roadJoins and railPiece ask it
+ * (roadSoon, railSoon), and it is null the rest of the time. Drawing only: nothing in S is touched.
+ */
+function soonLevel(a, b) {
+  const K = R.sketch, g = S.terrain[a] === T_GROUND && S.terrain[b] === T_GROUND, d = Math.abs(S.elev[a] - S.elev[b]);
+  return !g ? d <= 2 || S.terrain[a] === T_WATER || S.terrain[b] === T_WATER : d === 0 || (d === 1 && (S.ramp[a] === 1 || S.ramp[b] === 1 || !!(K.ramps && (K.ramps.has(a) || K.ramps.has(b)))));
+}
+/** Will road tiles a and b join once the sketch (R.sketch) is laid? */
+function roadSoon(a, b) {
+  const K = R.sketch;
+  if (!K || K.rail || !(K.set.has(a) || K.set.has(b))) return false;
+  return (K.set.has(a) || roadLike(a)) && (K.set.has(b) || roadLike(b)) && soonLevel(a, b);
+}
+/** Will track tiles a and b join once the sketch is laid? (Lines side by side don't: railBeside.) */
+function railSoon(a, b) {
+  const K = R.sketch;
+  if (!K || !K.rail || !(K.set.has(a) || K.set.has(b))) return false;
+  const has = (t) => K.set.has(t) || railOn(t);
+  return has(a) && has(b) && soonLevel(a, b) && !railBeside(a, b, (i, j) => inMap(i, j) && (K.set.has(tIdx(i, j)) || !!S.rail[tIdx(i, j)]));
+}
+
+/**
+ * Draw the tiles `list` of a sketch K (see above) as the road or track they will be: `col` the light along its edges
+ * (a function of the tile, or one colour), `body` how solid the road under it is, `lanes` a map of Express lanes (tile
+ * -> way). The laid road or track it runs into is drawn as it will be too. False while the art is not in (the caller
+ * draws its squares).
+ */
+function drawWaySketch(ctx, ox, oy, z, inView, K, list, col, body, edge, lanes) {
+  if (!ART[K.rail ? 'rail-straight-0' : 'road-straight-0']) return false;
+  const px = z * (R.dpr || 1), W = S.W, near = new Set();
+  ctx.save();
+  R.sketch = K;
+  try {
+    const at = (t) => {
+      if (K.rail) { const pc = railPiece(t), key = railArtKey(t, pc); return key && { key, mask: key }; }
+      const v = lanes && lanes.get(t);
+      if (v && ART['xl-lone-0']) { const k = 'xl-lone-' + (ROAD_DIRS[v][0] ? 0 : 1); return { key: k, mask: k }; }
+      return roadArt(t);
+    };
+    for (const t of list) for (const [di, dj] of ROAD_SIDES) {
+      const i = t % W + di, j = ((t / W) | 0) + dj, u = inMap(i, j) ? tIdx(i, j) : -1;
+      if (u >= 0 && !K.set.has(u) && !S.bAt[u] && S.terrain[u] === T_GROUND && (K.rail ? S.rail && S.rail[u] : S.road[u] && S.pave[u] !== 3) && inView(i, j, 1)) near.add(u);
+    }
+    for (const t of near) { // (the end of the laid road, opening onto the sketch)
+      const pc = at(t);
+      if (pc && (K.rail || R.roadPc.get(t) !== pc.key)) { ctx.globalAlpha = 0.9; ctx.drawImage(artMip(ART[pc.key], px), ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z); }
+    }
+    for (const t of list) {
+      const i = t % W, j = (t / W) | 0;
+      if (!inView(i, j, 1)) continue;
+      const pc = at(t), x = ox + i * z, y = oy + j * z, c = typeof col === 'function' ? col(t) : col;
+      if (!pc) continue;
+      ctx.globalAlpha = body * (crossTile(t) ? 0.6 : 1); ctx.drawImage(artMip(ART[pc.key], px), x, y, z, z);
+      const tint = K.rail ? railStripTint : roadTint, mk = K.rail ? pc.mask : pc.mask + '-strip', halo = tint(mk, c, px, 0.03);
+      if (halo) { ctx.globalAlpha = edge * 0.9; ctx.drawImage(halo, x, y, z, z); }
+      const line = tint(mk, c, px);
+      if (line) { ctx.globalAlpha = edge; ctx.drawImage(line, x, y, z, z); }
+    }
+  } finally { R.sketch = null; ctx.restore(); }
+  return true;
 }
 
 /**
  * The piece road tile t needs: { key, nb } (its key without the art: road|asphalt-<shape>[-1w]-<q>, xl-<piece>-<q>), from
- * its joins nb (N E S W). A bend beside a bend it joins (a road laid on a diagonal) takes the diagonal piece.
+ * its joins nb (N E S W). In a staircase of three bends or more (a road laid on a diagonal) a bend takes the diagonal
+ * piece, its first and last tiles the ones narrowed to meet the straight (diag-a, diag-b); fewer are drawn as bends.
  */
 function roadPiece(t) {
   const tier = S.pave[t] || 1, nb = roadJoins(t);
@@ -2509,8 +2604,10 @@ function roadPiece(t) {
   else if (nb[0] && nb[2]) { p = T + '-straight' + ow; q = 1; }
   else {
     const k = [0, 1, 2, 3].find((a) => nb[a] && nb[(a + 1) % 4]), i = t % S.W, j = (t / S.W) | 0;
-    const stair = [k, (k + 1) % 4].some((a) => roadBendAt(tIdx(i + ROAD_SIDES[a][0], j + ROAD_SIDES[a][1])));
-    p = T + (stair ? '-diag' : '-curve') + ow; q = (k + 2) % 4;
+    const l = (k + 1) % 4, stair = (from, on) => roadStairAt(tIdx(i + ROAD_SIDES[on][0], j + ROAD_SIDES[on][1]), (on + 2) % 4, from);
+    // (a: where road runs in on side l from off the diagonal; b: on side k. One step to the side is two round bends)
+    const atK = stair(l, k), atL = stair(k, l), run = (atK && atL) || (atK && roadStairOn(t, k, l)) || (atL && roadStairOn(t, l, k));
+    p = T + (!run ? '-curve' : atK && atL ? '-diag' : atK ? '-diag-a' : '-diag-b') + ow; q = (k + 2) % 4;
   }
   return { key: p + '-' + q, nb };
 }
@@ -2584,6 +2681,7 @@ function roadTint(key, col, px, blur = 0) {
 /** A road tile drawn from the art (Road, Asphalt or an Express lane): false while that piece is not in (the code draws it). */
 function drawRoadArt(ctx, i, j, x, y, t) {
   const pc = roadArt(t);
+  if (pc && ctx === R.mapCtx) R.roadPc.set(t, pc.key); // (what's painted there: roadsRepaint)
   if (!pc) return false;
   const px = TP * (ctx.hdScale || 1) * (R.drawScale || 1), vc = ROAD_VERGE[R.biome] || ROAD_VERGE.desert;
   const vg = roadTint(pc.mask + '-verge', vc[0], px);
@@ -2630,7 +2728,7 @@ function roadGlowTile(ctx, i, j, t) {
   if (ART[st]) {
     ctx.globalAlpha = asph ? 0.9 : 0.8; ctx.drawImage(roadTint(st, col, px * 4, 0.012), x, y, TP, TP); // (the halo: blurred at four times the map's size, then laid on it)
     if (pc.key.startsWith('xl-')) { ctx.globalAlpha = 0.7; ctx.drawImage(roadTint(st, col, px * 4, 0.03), x, y, TP, TP); } // (a pair's barrier crest: one line, so a wider halo)
-    ctx.globalAlpha = asph ? 1 : 0.9; ctx.drawImage(roadTint(st, col, px * 2), x, y, TP, TP);
+    // (its line itself is laid on sharp, on the screen: drawRoadGlow; this map is too coarse for one)
   }
   if (gl) { ctx.globalAlpha = 1; const g = artMip(gl, px); for (let k = 0; k < 3; k++) ctx.drawImage(g, x, y, TP, TP); } // (three times over: a stud is a speck at the map's 16 px a tile)
   ctx.restore();
@@ -4176,19 +4274,21 @@ function tunnelTurned(ctx, art, x, y, q) {
 
 /**
  * A road tunnel tile's night glow (in the night glow map, from glowTiles): its piece's lamps and the portals' lamps
- * (their -glow layers, Batch 65). Nothing without the art (the code drawing's lamps aren't lit at night).
+ * (their -glow layers, Batch 65); with `at` (x, y, z) straight on the screen instead (drawRoadGlow). Nothing without the art (the code drawing's lamps aren't lit at night).
  */
-function roadTunnelGlow(ctx, i, j, t) {
+function roadTunnelGlow(ctx, i, j, t, at = null) {
   const sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const nb = sides.map(([di, dj]) => inMap(i + di, j + dj) && S.road[tIdx(i + di, j + dj)] > 0 && canStep(t, tIdx(i + di, j + dj)));
-  const [piece, turn] = tunnelPiece(nb), g = ART['tunnel-road-' + piece + '-glow'], x = i * TP, y = j * TP;
-  if (!g) return;
+  const [piece, turn] = tunnelPiece(nb), g = ART['tunnel-road-' + piece + '-glow'], z = at ? at.z : TP, x = at ? at.x : i * TP, y = at ? at.y : j * TP;
+  if (!g || murmurDarkAt(i, j)) return;
+  const px = at ? z * (R.dpr || 1) : TP * (ctx.hdScale || 1);
   ctx.save();
+  if (!at) ctx.globalAlpha = 0.45; // (the soft light only: too coarse here for a lamp, which drawRoadGlow lays over it sharp)
   ctx.globalCompositeOperation = 'lighter';
-  tunnelTurned(ctx, g, x, y, turn);
+  ctx.save(); ctx.translate(x + z / 2, y + z / 2); ctx.rotate(turn * Math.PI / 2); ctx.drawImage(artMip(g, px), -z / 2, -z / 2, z, z); ctx.restore();
   sides.forEach(([di, dj], k) => {
     const pg = nb[k] && terrAt(i + di, j + dj) !== T_ROCK && ART['tunnel-road-portal-' + SIDE_NAMES[k] + '-glow'];
-    if (pg) ctx.drawImage(artMip(pg, TP * (ctx.hdScale || 1)), x, y, TP, TP);
+    if (pg) ctx.drawImage(artMip(pg, px), x, y, z, z);
   });
   ctx.restore();
 }
@@ -5841,7 +5941,7 @@ function railPiece(t) {
   const has = (di, dj) => {
     if (!inMap(i + di, j + dj)) return false;
     const u = tIdx(i + di, j + dj);
-    return railStep(t, u) || (S.bAt[t] > 0 && viaLink(t) >= 0 && Math.sign((viaLink(t) % S.W) - i) === di && Math.sign(((viaLink(t) / S.W) | 0) - j) === dj);
+    return railStep(t, u) || railSoon(t, u) || (S.bAt[t] > 0 && viaLink(t) >= 0 && Math.sign((viaLink(t) % S.W) - i) === di && Math.sign(((viaLink(t) / S.W) | 0) - j) === dj);
   };
   const N = has(0, -1), E = has(1, 0), So = has(0, 1), Wd = has(-1, 0), n = N + E + So + Wd;
   if (S.road[t] && n <= 2 && !((N || So) && (E || Wd))) return { key: 'rail-level-crossing', q: N || So ? 1 : 0 };
@@ -5967,10 +6067,16 @@ function railPowerSegs(pc, rails, stair) {
   });
 }
 
-/** Is track tile t (piece pc) a curve in a staircase of curves (track laid on a diagonal): a curve beside a curve it joins? */
+/** Is track tile t (piece pc) a curve in a staircase of curves (track laid on a diagonal): a curve beside a curve it joins that
+ *  turns the other way (two that turn the same way are a U-turn: round corners)? */
 function railStair(t, pc) {
   if (!pc || pc.key !== 'rail-curve') return false;
-  for (const u of railNbrs(t)) if (Math.abs(u - t) === 1 || Math.abs(u - t) === S.W) { const p = railPiece(u); if (p && p.key === 'rail-curve') return true; }
+  const nbrs = (a) => (R.sketch ? railNbrs(a).concat(ROAD_SIDES.map(([di, dj]) => (inMap(a % S.W + di, ((a / S.W) | 0) + dj) ? tIdx(a % S.W + di, ((a / S.W) | 0) + dj) : -1)).filter((u) => u >= 0 && railSoon(a, u))) : railNbrs(a)), N = nbrs(t);
+  for (const u of N) {
+    if (Math.abs(u - t) !== 1 && Math.abs(u - t) !== S.W) continue;
+    const p = railPiece(u), b = N.find((v) => v !== u);
+    if (p && p.key === 'rail-curve' && b !== undefined && nbrs(u).includes(u + t - b)) return true;
+  }
   return false;
 }
 
@@ -9423,14 +9529,48 @@ function trailOf(u, n) {
 }
 
 /**
+ * Where a robot driving through a turn of the road is drawn (drawing only, as railGlide is for trains: the game runs it
+ * square, from tile centre to tile centre): round the bend's quarter circle, or straight across a diagonal's tile, from
+ * edge middle to edge middle. { dx, dy (off its place), h (heading, or null: its own) }, the offset eased when its route
+ * changes under it. R.bend keeps, for each robot, the tile it is on (t), the one it came from (p) and its offset (x, y).
+ */
+function roadGlide(u, dt) {
+  const W = S.W, P = u.path, here = tIdx(Math.floor(u.x), Math.floor(u.y));
+  let r = R.bend.get(u), wx = 0, wy = 0, h = null;
+  if (!r) R.bend.set(u, r = { t: here, p: -1, x: 0, y: 0 });
+  if (r.t !== here) { r.p = r.t; r.t = here; }
+  if (P && S.road[here] && !S.bAt[here] && !(u.ride >= 0)) {
+    const step = (t) => { const a = (t % W) - (here % W), b = ((t / W) | 0) - ((here / W) | 0); return t >= 0 && Math.abs(a) + Math.abs(b) === 1 ? [a, b] : null; };
+    const to = P[u.pi], before = to === here; // (still coming up to the tile's centre, or past it)
+    const e = step(r.p) || step(P[u.pi - (before ? 1 : 2)] ?? -1), x = step((before ? P[u.pi + 1] : to) ?? -1);
+    if (e && x && e[0] * x[0] + e[1] * x[1] === 0) {
+      const cx = (here % W) + 0.5, cy = ((here / W) | 0) + 0.5, d = Math.min(0.5, Math.abs(u.x - cx) + Math.abs(u.y - cy)), f = before ? 0.5 - d : 0.5 + d;
+      let gx, gy;
+      if (roadPiece(here).key.includes('-diag')) { gx = (e[0] * (1 - f) + x[0] * f) / 2; gy = (e[1] * (1 - f) + x[1] * f) / 2; h = Math.atan2(x[1] - e[1], x[0] - e[0]); }
+      else {
+        const c = Math.cos(f * Math.PI / 2), s = Math.sin(f * Math.PI / 2);
+        gx = (e[0] * (1 - s) + x[0] * (1 - c)) / 2; gy = (e[1] * (1 - s) + x[1] * (1 - c)) / 2; h = Math.atan2(x[1] * s - e[1] * c, x[0] * s - e[0] * c);
+      }
+      wx = cx + gx - u.x; wy = cy + gy - u.y;
+      // (a warbot firing on the move faces its target: only a robot facing the way it goes turns with the road)
+      const way = before ? Math.atan2(-e[1], -e[0]) : Math.atan2(x[1], x[0]);
+      if (Math.abs(wrapAngle((u.face || 0) - way)) > 0.2) h = null;
+    }
+  }
+  const ox = wx - r.x, oy = wy - r.y, L = Math.hypot(ox, oy), k = L > 0 ? Math.min(1, (3 * dt) / L) : 0;
+  r.x += ox * k; r.y += oy * k;
+  return { dx: r.x, dy: r.y, h };
+}
+
+/**
  * A Road Train: the Freight Truck's tractor unit with two trailers behind it, each trailer following
  * the road the cab took (a trail of the cab's recent positions, kept by the renderer). The load is
  * spread over the cab's bed and both trailers.
  */
 function drawRoadTrain(ctx, u, sx, sy, s) {
   const color = PLAYER_COLORS[u.owner];
-  const tr = trailOf(u, 6);
-  if (dist2(tr[0].x, tr[0].y, u.x, u.y) > 0.0025) tr.unshift({ x: u.x, y: u.y });
+  const tr = trailOf(u, 6), bd = R.bend.get(u), ux = u.x + (bd ? bd.x : 0), uy = u.y + (bd ? bd.y : 0); // (where it's drawn, round the road's curves: roadGlide)
+  if (dist2(tr[0].x, tr[0].y, ux, uy) > 0.0025) tr.unshift({ x: ux, y: uy });
   // Keep about 2.5 tiles of trail.
   let len = 0;
   for (let k = 1; k < tr.length; k++) { len += Math.sqrt(dist2(tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y)); if (len > 2.6) { tr.length = k + 1; break; } }
@@ -9455,7 +9595,7 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
     const cars = [{ x: sx, y: sy, ang: u.face || 0 }];
     for (const d of [gap, gap * 2]) {
       const p = at(d), f = at(d - 0.2), b = at(d + 0.2);
-      cars.push({ x: sx + (p.x - u.x) * s, y: sy + (p.y - u.y) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) });
+      cars.push({ x: sx + (p.x - ux) * s, y: sy + (p.y - uy) * s, ang: Math.atan2(f.y - b.y, f.x - b.x) });
     }
     for (const c of cars) drawBotShadow(ctx, { face: c.ang }, c.x, c.y, size * 0.4, size * 0.16);
     drawArt(ctx, tractor, sx, sy, size, u.face);
@@ -9477,7 +9617,7 @@ function drawRoadTrain(ctx, u, sx, sy, s) {
   for (const [d, load, k] of [[1.22, t2, 1], [0.66, t1, 0]]) {
     const p = at(d), f = at(d - 0.22), b = at(d + 0.22);
     const ang = Math.atan2(f.y - b.y, f.x - b.x);
-    const x = sx + (p.x - u.x) * s, y = sy + (p.y - u.y) * s, Lt = s * 0.5, Wt = s * 0.27;
+    const x = sx + (p.x - ux) * s, y = sy + (p.y - uy) * s, Lt = s * 0.5, Wt = s * 0.27;
     ctx.save();
     ctx.translate(x, y);
     ctx.fillStyle = 'rgba(20,10,5,0.3)';
@@ -10388,7 +10528,7 @@ function render(dtReal) {
     ctx.lineWidth = Math.max(1.5, z * 0.06);
     ctx.setLineDash([z * 0.14, z * 0.1]);
     ctx.lineDashOffset = -R.time * z * 0.4;
-    for (const t of R.routePreview) {
+    if (!drawWaySketch(ctx, ox, oy, z, inView, { set: new Set(R.routePreview) }, R.routePreview.filter((t) => !S.road[t]), (t) => (roadClears(t) ? '#ff8c50' : '#ffd166'), 0.7, 0.75 + 0.2 * Math.sin(R.time * 4))) for (const t of R.routePreview) {
       const i = t % S.W, j = (t / S.W) | 0;
       ctx.fillStyle = roadClears(t) ? 'rgba(255,140,80,0.25)' : 'rgba(255,209,102,0.18)';
       ctx.fillRect(ox + i * z + z * 0.1, oy + j * z + z * 0.1, z * 0.8, z * 0.8);
@@ -10574,7 +10714,10 @@ function render(dtReal) {
     } else {
       // Bots swing round to a new heading instead of snapping to it (long trucks turn slower). (The Murmur: murmurGait, below.)
       const turn = (BOTS[e.type].sea ? 2.5 : BOTS[e.type].air ? 3 : BOTS[e.type].truck ? 5 : 11) * Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1);
-      const want = e.face || 0, onRail = !!BOTS[e.type].rail;
+      const onRail = !!BOTS[e.type].rail, B0 = BOTS[e.type];
+      // (Round a turn of the road, along its curve: roadGlide.)
+      const bend = onRail || B0.wild || B0.sea || B0.air ? null : roadGlide(e, Math.min(0.1, R.dt || 0) * ((typeof UI !== 'undefined' && UI.speed) || 1));
+      const want = bend && bend.h !== null ? bend.h : e.face || 0;
       // (A train turns with its track instead: drawFreightTrain, railGlide.)
       e.rface = e.rface === undefined || onRail ? want : e.rface + clamp(wrapAngle(want - e.rface), -turn, turn);
       // Off-road bots spread out a little; on roads they drive in lanes (keep right on two-way roads). A train keeps to
@@ -10586,6 +10729,7 @@ function render(dtReal) {
         const lane = rt === 1 ? LANE_OFFSET : 0;
         jx = -Math.sin(e.rface) * lane; jy = Math.cos(e.rface) * lane;
       }
+      if (bend) { jx += bend.dx; jy += bend.dy; }
       // Along an Express lane's service path (onShoulder): on the walkway at its outer edge, eased over as it steps on.
       if (!onRail && !BOTS[e.type].wild) {
         const ht = tIdx(Math.floor(e.x), Math.floor(e.y)), sh = rt && e.path && onShoulder(BOTS[e.type], ht) ? ROAD_SIDES[laneShoulder(ht)] : null;
@@ -11176,10 +11320,17 @@ function drawClearMarks(ctx, ox, oy, z, inView) {
   }
 }
 
+/** The track tiles player o has planned that wait to go down (S.planQ). */
+function railPlansOf(o) {
+  const out = [];
+  if (S.planQ && S.railPlan) for (const [kind, t, w] of S.planQ) if (kind === 't' && w === o && S.railPlan[t] === o + 1 && !S.rail[t]) out.push(t);
+  return out;
+}
+
 /**
- * Planned roads waiting for workers: a faint road with a dashed outline (amber for yours), and a
- * bar filling up while a worker paves it. Tiles still waiting for their goods have a sparser
- * orange outline; planned track waiting to go down, pale sleepers with a dashed outline.
+ * Planned roads waiting for workers: the road as it will be, see-through, its edges lit amber for yours (orange where
+ * it still waits for its goods, red for a rival's), and a bar filling up while a worker paves it; planned track waiting
+ * to go down the same (drawWaySketch).
  */
 function drawPlans(ctx, ox, oy, z, inView) {
   drawClearMarks(ctx, ox, oy, z, inView);
@@ -11189,15 +11340,20 @@ function drawPlans(ctx, ox, oy, z, inView) {
     const list = planAll(p);
     if (!list.length) continue;
     ctx.lineWidth = Math.max(1, z * 0.04);
+    const mine = p === ME, sk = mine && typeof UI !== 'undefined' && UI.draft && UI.draft.add.length ? UI.draft.add : [];
+    const drawn = drawWaySketch(ctx, ox, oy, z, inView, { set: new Set([...list, ...sk]), ramps: mine && typeof UI !== 'undefined' && UI.draft ? UI.draft.ramps : null }, list, (t) => (!mine ? '#ff7878' : planOwed(t, p) ? '#ff8c3c' : '#ffd166'), mine ? 0.5 : 0.25, mine ? 0.75 : 0.4,
+      S.xdir ? new Map(list.filter((t) => S.xdir[t] && S.plan[t] === p + 1).map((t) => [t, S.xdir[t]])) : null);
     for (const t of list) {
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
       const x = ox + i * z, y = oy + j * z, m = z * 0.16, owed = planOwed(t, p);
-      ctx.setLineDash(owed ? [z * 0.06, z * 0.12] : [z * 0.12, z * 0.09]);
-      ctx.fillStyle = p === ME ? (owed ? 'rgba(255,170,90,0.16)' : 'rgba(200,206,214,0.32)') : 'rgba(200,206,214,0.16)';
-      ctx.fillRect(x + m, y + m, z - 2 * m, z - 2 * m);
-      ctx.strokeStyle = p === ME ? (owed ? 'rgba(255,140,60,0.95)' : 'rgba(255,209,102,0.9)') : 'rgba(255,120,120,0.5)';
-      ctx.strokeRect(x + m, y + m, z - 2 * m, z - 2 * m);
+      if (!drawn) {
+        ctx.setLineDash(owed ? [z * 0.06, z * 0.12] : [z * 0.12, z * 0.09]);
+        ctx.fillStyle = p === ME ? (owed ? 'rgba(255,170,90,0.16)' : 'rgba(200,206,214,0.32)') : 'rgba(200,206,214,0.16)';
+        ctx.fillRect(x + m, y + m, z - 2 * m, z - 2 * m);
+        ctx.strokeStyle = p === ME ? (owed ? 'rgba(255,140,60,0.95)' : 'rgba(255,209,102,0.9)') : 'rgba(255,120,120,0.5)';
+        ctx.strokeRect(x + m, y + m, z - 2 * m, z - 2 * m);
+      }
       if (S.xdir && S.xdir[t] && S.plan[t] === p + 1) drawArrowGlyph(ctx, x + z / 2, y + z / 2, z * 0.5, Math.atan2(ROAD_DIRS[S.xdir[t]][1], ROAD_DIRS[S.xdir[t]][0]), p === ME ? 'rgba(150,210,255,0.9)' : 'rgba(255,120,120,0.5)'); // (a planned Express lane)
       const by = getE(S.paveRes[t]);
       if (by && by.task && by.task.type === 'pave' && by.task.tile === t && by.task.phase === 'work') {
@@ -11222,8 +11378,13 @@ function drawPlans(ctx, ox, oy, z, inView) {
   if (S.planQ && S.planQ.length) {
     ctx.lineWidth = Math.max(1, z * 0.04);
     ctx.setLineDash([z * 0.1, z * 0.08]);
+    const drawn = new Set();
+    for (let o = 0; o < S.players.length; o++) {
+      const L = railPlansOf(o), dr = o === ME && typeof UI !== 'undefined' && UI.draft && UI.draft.rail ? UI.draft.rail : [];
+      if (L.length && drawWaySketch(ctx, ox, oy, z, inView, { set: new Set([...L, ...dr]), rail: true, ramps: o === ME && typeof UI !== 'undefined' && UI.draft ? UI.draft.ramps : null }, L, o === ME ? '#ffaa5a' : '#ff7878', o === ME ? 0.5 : 0.25, o === ME ? 0.75 : 0.4)) drawn.add(o);
+    }
     for (const [kind, t, o] of S.planQ) {
-      if (kind !== 't' || S.railPlan[t] !== o + 1 || S.rail[t]) continue;
+      if (kind !== 't' || S.railPlan[t] !== o + 1 || S.rail[t] || drawn.has(o)) continue;
       const i = t % S.W, j = (t / S.W) | 0;
       if (!inView(i, j, 1)) continue;
       const x = ox + i * z, y = oy + j * z;
@@ -11368,8 +11529,8 @@ function drawRouteGhost(ctx, ox, oy, z) {
 }
 
 /**
- * A road plan not yet built (Paths): sketched tiles in bright cyan (blue for bridges and tunnels),
- * and roads marked to take up with a red cross.
+ * A road plan not yet built (Paths): sketched road and track as they will be laid, their edges lit bright cyan (blue
+ * for bridges and tunnels; amber for track), and roads marked to take up with a red cross.
  */
 function drawDraft(ctx, ox, oy, z, inView) {
   const d = typeof UI !== 'undefined' && UI.draft;
@@ -11438,8 +11599,12 @@ function drawDraft(ctx, ox, oy, z, inView) {
     ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = Math.max(2, z * 0.08);
     ctx.beginPath(); ctx.moveTo(x + z * 0.25, y + z * 0.25); ctx.lineTo(x + z * 0.75, y + z * 0.75); ctx.moveTo(x + z * 0.75, y + z * 0.25); ctx.lineTo(x + z * 0.25, y + z * 0.75); ctx.stroke();
   }
-  // Planned track: pale sleepers; track marked to take up: a red cross.
-  if (d.rail) for (const t of d.rail) {
+  // Sketched track and road, as they will be laid (drawWaySketch); track marked to take up: a red cross.
+  const glow = 0.8 + 0.2 * Math.sin(R.time * 4);
+  const railArt = d.rail && d.rail.size && drawWaySketch(ctx, ox, oy, z, inView, { set: new Set([...d.rail, ...railPlansOf(ME)]), rail: true, ramps: d.ramps }, [...d.rail].filter((t) => !S.rail[t]), (t) => (crossTile(t) && !S.road[t] ? '#7fb2ff' : '#ffd68c'), 0.75, glow);
+  const newRoad = d.add.filter((t) => !S.road[t] && !planBy(t, ME)); // (over a rival's plan it shows as yours: PLAN_X)
+  const roadDrawn = !newRoad.length || drawWaySketch(ctx, ox, oy, z, inView, { set: new Set([...newRoad, ...planAll(ME)]), ramps: d.ramps }, newRoad, (t) => (crossTile(t) ? '#7fb2ff' : '#7ae8ff'), 0.75, glow, d.express);
+  if (d.rail && !railArt) for (const t of d.rail) {
     const i = t % S.W, j = (t / S.W) | 0;
     if (!inView(i, j, 1) || S.rail[t]) continue;
     const x = ox + i * z, y = oy + j * z;
@@ -11489,9 +11654,9 @@ function drawDraft(ctx, ox, oy, z, inView) {
   }
   const pulse = 0.75 + 0.25 * Math.sin(R.time * 4);
   ctx.lineWidth = Math.max(1.5, z * 0.05);
-  for (const t of d.add) {
+  if (!roadDrawn) for (const t of newRoad) { // (squares, while the art is not in)
     const i = t % S.W, j = (t / S.W) | 0;
-    if (!inView(i, j, 1) || S.road[t] || planBy(t, ME)) continue; // (over a rival's plan it shows as yours: PLAN_X)
+    if (!inView(i, j, 1)) continue;
     const x = ox + i * z, y = oy + j * z, cross = crossTile(t);
     ctx.fillStyle = cross ? `rgba(110,170,255,${0.45 * pulse})` : `rgba(120,230,255,${0.4 * pulse})`;
     ctx.fillRect(x + z * 0.1, y + z * 0.1, z * 0.8, z * 0.8);

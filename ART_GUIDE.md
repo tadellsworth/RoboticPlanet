@@ -2215,7 +2215,7 @@ lane's middle. A rendered walkway in a later road batch would replace it.
 
 | Key | File | What, and how it's drawn |
 |---|---|---|
-| `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (a bend beside a bend it joins: a road laid on a diagonal, `roadBendAt`, as `railStair`), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |
+| `road-<shape>-<q>`, `asphalt-<shape>-<q>` | `roads/`, 128×128 | `straight` 0–1 (west–east, north–south), `curve` 0–3 (west–south, turned clockwise), `tee` 0–3 (the side with no road: north at 0), `cross` 0, `end` 0–3 (from the west at 0) with its turning bulb, `dot` 0 (a lone pad), `diag` 0–3 (the bends of a staircase of three or more: a road laid on a diagonal, `roadStairAt`; a single step to the side or a U-turn is drawn as round bends), `diag-a` and `diag-b` 0–3 (its first and last tile, narrowed so the kerbs meet the straight road's; Dec 22 2026), each turn its own render. `roadPiece` picks it from the joins `drawRoad` always used (`roadJoins`); `drawRoadArt` lays it unrotated (`drawTileArt`), baked with the ground, graded with it. A ramp's road is shaded toward the slope's foot (`roadSloped`, one canvas per piece, slope and size) |
 | `asphalt-<shape>-1w-<q>` | `roads/`, 128×128 | One-way Asphalt (`S.road` ≥ 2): no centre dashes or oil lines, a polished middle. Falls back to the two-way piece |
 | `road-<shape>-<q>-verge` | `roads/`, 128×128, lossless | White mask: the packed dust either side of the kerb. Laid first, tinted per biome (`ROAD_VERGE`: dust on the dry maps, ploughed snow on the Polar Caps, ash on the volcanic; `roadTint`, a canvas per mask, colour and size, no pixels read). Asphalt uses Road's (the same kerb) |
 | `road-<shape>-<q>-strip` | `roads/`, 128×128, lossless | White mask: the kerb's top. Night only (A shows no owner by day): in the night glow map (`roadGlowTile`, from `glowTiles`) tinted the owner's colour as a halo and a line, following bends, ends and junctions where the code's lines ran along tile edges. Asphalt uses Road's |
@@ -2532,7 +2532,7 @@ scripts as the shipped terrain (`renderer/terrain/tex.py`): `renderer/terrain/ra
 | `fertile`, `fertile-<biome>` | `tiles/fertile.webp` (the Red desert's), `biomes/<b>/fertile.webp` for the other eleven, 512×512 seamless | A "Furrowed field": ploughed east-west furrows, lit ridges and shaded troughs, a row of seedlings along each ridge, in each biome's own soil with a touch of it: straw (Red desert, Savanna), leaf litter (Forest, the Shoals), frost in the troughs (Polar), fallen leaves (Autumn), standing water (Swamp), ash (Volcanic), grit (Argos), sulfur grit (Steamwells), spores (Alien), mycelium (the Hollow). |
 | `cliff` | `tiles/cliff.webp`, 128×48 | The Red desert's small cliff faces, "Banded sandstone": strata of rust, ochre and pale cream with undercut ledges and a sand cap. |
 | `crop`, `crop-glow` | `resources/crop.webp`, `crop-glow.webp`, 256×256 | "Pod rows": two rows of leafy stalks, each crowned with a cluster of pink energy pods; the glow is the pods' light alone. |
-| `uranium`, `uranium-glow` | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
+| `uranium`, `uranium-glow` (taken out Dec 22 2026: the owner preferred the code drawing, dark rock with bright green spikes; a stylised version for each biome is to come) | `resources/uranium.webp`, `uranium-glow.webp`, 256×256 | "Pitchblende outcrop": lumpy black ore rock bristling with bright green crystals; the glow is the crystals' light. |
 
 In the game:
 
@@ -2550,7 +2550,7 @@ In the game:
   up. It is all baked with the ground, once: a tile is painted under the level's tint, the cliffs and ramps, and when
   farmland changes (composting, silt, scorching) the tiles round it are painted again with it (`redrawAround`, `fertNear`).
   Without art, fertile soil is the old code-drawn furrows (`drawFertile`).
-- **Night glow** (`resourceGlow`): `crop-glow` and `uranium-glow` are drawn in the night glow map at the resource's own
+- **Night glow** (`resourceGlow`): `crop-glow` (and `uranium-glow`, when there is one) is drawn in the night glow map at the resource's own
   size (`resArtScale`); a crop's pods glow dimmer until it is ripe. Like the other resources they have no morning,
   evening or night versions (the baked ground is graded as a whole).
 - Without the images all of it falls back to the old drawing in code.

@@ -208,10 +208,10 @@ const ART_MANIFEST = {
   ground: 'tiles/ground.webp',
   // The map art the owner picked (ART_GUIDE, Batch 57): the ramp (one see-through overlay for every biome: the tile's own
   // ground shows through), the Red desert's small cliff faces and fertile soil (each other biome has its own fertile-<b>,
-  // biomeSet), the energy crop and the uranium deposit, each with its light at night (-glow, added in the night glow map).
+  // biomeSet), the energy crop, with its light at night (-glow, added in the night glow map).
   slope: 'tiles/slope.webp', cliff: 'tiles/cliff.webp', fertile: 'tiles/fertile.webp',
   crop: 'resources/crop.webp', 'crop-glow': 'resources/crop-glow.webp',
-  uranium: 'resources/uranium.webp', 'uranium-glow': 'resources/uranium-glow.webp',
+  // (Uranium is drawn in code again, the owner, Dec 22 2026: its Batch 57 picture is taken out until the redraw)
   // Batch 58: a River delta's fords (see-through: the river shows through), the Tidal flats (also drawn, faint, under the
   // water at high tide) and the lava banks' fumaroles with the light of their throats (drawn each frame, js/fx.js).
   ford: 'tiles/ford.webp', flat: 'tiles/flat.webp',
@@ -521,7 +521,7 @@ const ART_MANIFEST = {
   // The roads (ART_GUIDE Batch 67, the owner's pick A "Kerb & blacktop": renderer/b/roadset.js v=a, made by
   // renderer/tools/render_roads.sh and install_roads.py), baked with the ground (roadArtKey; drawRoad, drawExpress), each
   // turn its own render (drawn unrotated, so the light stays top-left). Road (concrete) and Asphalt: road|asphalt-<shape>-<q>
-  // (straight, curve, tee, cross, end with its turning bulb, dot, and diag for a staircase); one-way Asphalt's -1w pieces
+  // (straight, curve, tee, cross, end with its turning bulb, dot, diag for a staircase, and diag-a and diag-b for its ends, narrowed to meet the straight); one-way Asphalt's -1w pieces
   // carry no centre line. Road's -strip (the kerb's top, lit at night in the owner's colour: roadGlowTile) and -verge (the
   // packed dust either side, tinted per biome) masks serve Asphalt too: the same kerb. The Express lane xl-<piece>-<q> (pair:
   // q the median's side; ramp, end, bend, stop for a lane with nothing beyond it, tee and junction where lanes meet) with
@@ -529,7 +529,7 @@ const ART_MANIFEST = {
   // gantry gantry-<ew|ns>-<a|b> with its -shadow mask and its boards' -lit wash (drawGantry).
   ...(() => {
     const q = (n) => [0, 1, 2, 3].slice(0, n), k = [];
-    for (const [s, n] of [['straight', 2], ['curve', 4], ['tee', 4], ['cross', 1], ['end', 4], ['dot', 1], ['diag', 4]]) for (const i of q(n)) {
+    for (const [s, n] of [['straight', 2], ['curve', 4], ['tee', 4], ['cross', 1], ['end', 4], ['dot', 1], ['diag', 4], ['diag-a', 4], ['diag-b', 4]]) for (const i of q(n)) {
       k.push(`road-${s}-${i}`, `road-${s}-${i}-strip`, `road-${s}-${i}-verge`, `asphalt-${s}-${i}`);
       if (s !== 'cross' && s !== 'dot') k.push(`asphalt-${s}-1w-${i}`);
     }
