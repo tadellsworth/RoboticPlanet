@@ -765,7 +765,9 @@ function ttyAi(p, lander) {
     const k = b.m - 1;
     if (!ours(m)) {
       // (Outnumbered two to one on the way to a free one, or too long at it: called home.)
-      if ((b.k === 'take' && foe[k] > us.length * 2) || S.time - b.t > TTY_AI.give) { recallRally(r.id); A.no[m.id] = S.time + TTY_AI.rest; drop(); }
+      // (Or it is an enemy's by now, and scouts or a guard come too late to take it back with less than a force for it: they leave it.)
+      const late = (b.k === 'take' || b.k === 'guard') && m.o >= 0 && us.length < force(m, 0) * (fresh(m) < TTY_AI.swap ? TTY_AI.sure : 1);
+      if (late || (b.k === 'take' && foe[k] > us.length * 2) || S.time - b.t > TTY_AI.give) { recallRally(r.id); A.no[m.id] = S.time + TTY_AI.rest; drop(); }
       continue;
     }
     if (foe[k] || m.by >= 0) { b.q = 0; continue; }
@@ -791,7 +793,7 @@ function ttyAi(p, lander) {
     const storm = left < TTY_AI.rush, T1 = T.m.filter((m) => m.o >= 0 && teamOf(m.o) === T.lead), h = (m) => Z.h[m.id - 1], front = Math.min(...T1.map(h));
     const l = T1.filter((m) => h(m) <= Math.max(1, front) && (storm || S.time >= (A.no[m.id] || 0))).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
     for (const m of l.slice(0, 3)) {
-      const b = at(m.id), r = b && rallyById(b.rid), on = r ? rallyMembers(r.id).length : 0, sp = spare(m, storm), want = Math.max(TTY_AI.force + 1, Math.ceil((foe[m.id - 1] + guns(m, sp.shields)) * 1.3) + 3);
+      const b = at(m.id), r = b && rallyById(b.rid), on = r ? rallyMembers(r.id).length : 0, sp = spare(m, storm), want = Math.max(TTY_AI.force + 1, Math.ceil((foe[m.id - 1] + guns(m, sp.shields)) * 1.3) + 3) * (!storm && fresh(m) < TTY_AI.swap ? TTY_AI.sure : 1); // (one that just changed hands: twice that, till the last minutes)
       if (on >= want) return; // (on its way)
       if (sp.n + on < want && !(storm && sp.n + on >= TTY_AI.force)) continue;
       if (send(m, Math.min(sp.n, want - on + 4), 'hit', storm)) { A.hit = S.time; return; }

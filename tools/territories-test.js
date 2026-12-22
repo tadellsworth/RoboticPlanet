@@ -136,6 +136,11 @@ function help() {
     const l = M.find((m) => m.h < 0 && Z.r[m.id - 1] && S.zone[tIdx(m.x, m.y)] === S.zone[tIdx(L.x, L.y)]), h = M.find((m) => m.h === 1); for (const m of M) if (m !== l && m.o === 1 && m.h < 0 && m.id % 2) m.o = 0; ttyTaken(l, 0); L.stock.ammo = 400; for (const u of put(1, 7, h)) u.task = null; put(0, 1, l); put(0, 12, M.find((m) => m.h === 0));
     const go = () => (S.players[1].tty ? S.players[1].tty.b : []).some((b) => b.m === l.id); o.early = sec(200, go); for (const u of put(1, 8, h)) u.task = null; o.late = sec(300, go); const b = S.players[1].tty.b.find((x) => x.m === l.id); o.sent = b && rallyById(b.rid) ? rallyMembers(b.rid).length : 0; o.id = l.id; return o;`);
   check('one just taken from it: no few robots straight back; later, a force that can hold it', q && !q.early && q.late && q.sent >= 5, q);
+  const w = run(mk(), `const o = {}; field({ humans: [0], difficulty: 'hard' }); S.time = 900; S.tick = 27000; const L = getE(S.players[1].lander), Z = ttyZones(1, supLand()), M = S.terr.m; for (const m of M) if (m.o < 0) m.o = 1;
+    const l = M.find((m) => m.h < 0 && Z.r[m.id - 1] && S.zone[tIdx(m.x, m.y)] === S.zone[tIdx(L.x, L.y)]), h = M.find((m) => m.h === 1); L.stock.ammo = 400; for (const u of put(1, 3, h)) u.task = null; put(0, 12, M.find((m) => m.h === 0)); sec(90, () => rallyAvailable(1, l.x, l.y, true) >= 2);
+    const r = sendToRally(1, ...(() => { const s = ttySpot(1, l, L.x, L.y); return [s % S.W, (s / S.W) | 0]; })(), 2, true, true); o.sent = r.sent; const A = S.players[1].tty || (S.players[1].tty = { b: [], at: 0, no: {}, hit: -999, sea: -999 }); A.b.push({ m: l.id, rid: r.rally.id, t: S.time, q: 0, k: 'guard' });
+    o.before = A.b.some((b) => b.m === l.id); ttyTaken(l, 0); sec(9); o.after = S.players[1].tty.b.some((b) => b.m === l.id); return o;`);
+  check('a small guard that comes too late leaves it, and does not take it back', w && w.sent > 0 && w.before && !w.after, w);
 }
 
 { // 7. Saves.

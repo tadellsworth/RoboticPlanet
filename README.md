@@ -4471,7 +4471,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Outpost by the mast (what it builds after that follows on that land); with nothing free left, take a neighbour's, one
     strike at a time with at least `force` 5 and half as many again as what stands and shoots there and 2 more, gathering first (`gather` 90 s:
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
-    hands under `swap` 4 minutes ago it leaves, but for a force twice that. Ordinary marches take a mast they stand by, as
+    hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
+    a guard that come too late to a mast turn back: without that, one Long haul mast changed hands every 90 seconds between one to three robots. Ordinary marches take a mast they stand by, as
     ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last. What it
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
