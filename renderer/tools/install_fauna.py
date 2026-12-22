@@ -35,7 +35,6 @@ SPEC = {
     'hinge-walk': (8, 128, 1.35, [0.5, 0.5], False, True, ''),
     'beetle-walk': (8, 64, 1.4, [0.5, 0.5], False, True, 'volcanic'),
     # Batch 61 (b/fauna_kin.js, tools/render_fauna2.sh; scale = the frame's width in s, anchor from its centre and ground)
-    'alligator-walk': (9, 160, 2.1, [0.587, 0.5], False, False, 'swamp'),
     'lizard-walk': (7, 56, 1.45, [0.631, 0.5], False, False, ''),
     'turtle-walk': (7, 64, 1.12, [0.473, 0.5], False, False, ''),
     'crab-walk': (7, 56, 1.15, [0.43, 0.5], False, False, 'tropical'),
@@ -54,14 +53,12 @@ SPEC = {
     'bat-fly': (18, 72, 1.75, [0.574, 0.5], True, False, ''),
     'moth-fly': (4, 24, 1.5, [0.52, 0.5], False, False, 'volcanic'),
     'fish-leap': (1, 40, 1.2, [0.583, 0.5], False, False, ''),
-    'deer-side': (14, 96, 1.35, [0.5, 0.838], False, False, ''),
-    'bison-side': (14, 128, 1.4, [0.486, 0.761], False, False, 'springs'),
-    'gnu-side': (14, 96, 1.4, [0.5, 0.787], False, False, 'savanna'),
     'gull-fly': (7, 112, 2.6, [0.5, 0.5], True, False, ''),
     'gull-perch': (1, 64, 2.1, [0.5, 0.65], False, False, ''),
     'dolphin-leap': (3, 96, 1.75, [0.569, 0.5], False, False, ''),
     'sailwing-fly': (6, 128, 2.1, [0.548, 0.5], True, False, 'alien'),
     'cavewing-fly': (6, 128, 2.1, [0.548, 0.5], True, False, 'hollow'),
+    # (Batch 71: the alligator, deer, bison and wildebeest come from renderer/herd/strips.py now)
     # Batch 63: the heron (b/fauna_heron.js): side on in the shallows (wade, strike, catch, take off), top-down in flight
     'heron-wade': (14, 168, 2.1, [0.405, 0.761], False, False, 'swamp'),
     'heron-fly': (6, 128, 2.4, [0.5, 0.5], True, False, 'swamp'),
