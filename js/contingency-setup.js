@@ -311,7 +311,7 @@ function cgsPeek(id) {
   CGA.peekId = id; CG.peek = run; CG.dirty = true;
   $('cg-sheet-box').querySelectorAll('.cg-slot').forEach((li) => li.classList.toggle('peek', +li.dataset.id === id));
   cgsColour(x && CONT_CS_COLORS[x.cs] || '#38d4ff');
-  const T = run && CONT_MAP.T[run.sides[0].home];
+  const T = run && CONT_MAP.T[run.sides[contMe(run)].home];
   if (T && !contIsArgos(T.i)) cgsSwing(T.lon, T.lat, 0); else if (!x) cgsSwing(-60, 12, 0);
 }
 

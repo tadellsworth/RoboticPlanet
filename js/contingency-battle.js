@@ -264,17 +264,29 @@ function contBattleOver(withdrew) {
     if (own) contSlotUse(own);
   }
   const run = contRestore();
-  const b = run && run.battles.find((x) => x.id === C.battle && !x.result);
-  const logs = (S.landmarks || []).filter((L) => L.got === 1 && LANDMARKS[L.id].wreck).map((L) => LANDMARKS[L.id].wreck); // (a wreck's log recovered: kept in the run, won or lost)
+  const b = run && run.battles.find((x) => x.id === C.battle && !x.result), me = C.sides[0];
   clearSave();
   if (!b) { toMenu(); openContingency(); return; }
-  for (const k of logs) if (!(run.logs || (run.logs = [])).includes(k)) { run.logs.push(k); contLog(run, LM_LOGS[k], 0); }
-  const side = (p) => (p >= 0 && p < C.sides.length ? C.sides[p] : CONT_MURMUR);
+  const out = contOutcome(b, withdrew ? me : -1), won = out.winner === me;
+  contOutcomeIn(run, b, out);
+  run.playing = 0;
+  contStore(run);
+  toMenu();
+  CG.lastBattle = `${contName(b.at)}: ${won ? 'won' : withdrew ? 'withdrawn' : 'lost'}${out.survivors[me] && won ? `, ${out.survivors[me]} warbots standing` : ''}.`;
+  openContingency(true);
+  if (CG.run && CG.run.phase === 'plan') { CG.lastBattle = ''; cgSheet('report'); }
+}
+/**
+ * What the match in S comes to for battle b, from the game alone (the same on every device that played it): contBattleResult's
+ * outcome, with the cards and crews used and any wreck's log recovered. quit: the side that withdrew (-1: nobody).
+ */
+function contOutcome(b, quit) {
+  const C = S.contingency, me = C.sides[0], side = (p) => (p >= 0 && p < C.sides.length ? C.sides[p] : CONT_MURMUR);
   let winner;
-  if (withdrew) winner = b.sides.find((s) => s !== 0) ?? CONT_MURMUR;
-  else if (S.mode === 'colony') winner = S.winner === 0 ? 0 : CONT_MURMUR;
+  if (quit >= 0) winner = b.sides.find((s) => s !== quit) ?? CONT_MURMUR;
+  else if (S.mode === 'colony') winner = S.winner === 0 ? me : CONT_MURMUR;
   else winner = side(S.winner);
-  if (!b.sides.includes(winner)) winner = b.sides.find((s) => s !== 0);
+  if (!b.sides.includes(winner)) winner = b.sides.find((s) => s !== me);
   const wp = C.sides.indexOf(winner);
   const survivors = wp >= 0 ? S.bots.filter((u) => !u.dead && u.owner === wp && BOTS[u.type] && BOTS[u.type].war).length : 0;
   // a megastructure the winner finished (one not built for it at the start), and the defences standing
@@ -282,7 +294,7 @@ function contBattleOver(withdrew) {
   const mega = megas.length ? Object.keys(CONT_MEGA_TYPE).find((k) => CONT_MEGA_TYPE[k] === megas[0].type) : null;
   // the territory's own megastructure (built for its holder at the start): one the winner seized during the battle carries over
   const keepMega = wp >= 0 && !!C.mega0 && S.buildings.some((x) => !x.dead && x.built && x.owner === wp && x.type === C.mega0);
-  const holder = run.t[b.at].owner === winner || winner === CONT_MURMUR ? (C.def >= 0 ? C.def : -1) : wp;
+  const holder = b.defender === winner || winner === CONT_MURMUR ? (C.def >= 0 ? C.def : -1) : wp;
   let forts;
   if (holder >= 0) {
     const n = (type) => S.buildings.filter((x) => !x.dead && x.built && x.owner === holder && x.type === type).length;
@@ -290,22 +302,22 @@ function contBattleOver(withdrew) {
     if (forts && n('keep')) forts = 2;
     if (forts === 2 && (n('mortar') || n('dome'))) forts = 3;
   }
+  const logs = (S.landmarks || []).filter((L) => L.got === 1 && LANDMARKS[L.id].wreck).map((L) => LANDMARKS[L.id].wreck); // (a wreck's log recovered: kept in the run, won or lost)
+  return { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: quit >= 0, razed: wp >= 0 ? { [winner]: S.players[wp].stats.razed || 0 } : null, me, sides: C.sides.slice(), hands: C.hands || null, used: C.used || null, pre: C.pre || null, logs };
+}
+/** The outcome of battle b (contOutcome) into the run: the logs, the cards and crews used, and the result. */
+function contOutcomeIn(run, b, out) {
+  for (const k of out.logs) if (!(run.logs || (run.logs = [])).includes(k)) { run.logs.push(k); contLog(run, LM_LOGS[k], out.me); }
   // the cards: those played are spent from the run's hand; one played on the battle card and not used goes back to it
-  if (C.hands) C.sides.forEach((s, p) => {
-    const hand = C.hands[p] || [], used = C.used[p] || [], S0 = run.sides[s];
+  if (out.hands) out.sides.forEach((s, p) => {
+    const hand = out.hands[p] || [], used = out.used[p] || [], S0 = run.sides[s];
     hand.forEach((k, i) => {
-      if (i === 0 && C.pre[p] === 0) { if (!used.includes(0)) S0.cards.push(k); return; }
+      if (i === 0 && out.pre[p] === 0) { if (!used.includes(0)) S0.cards.push(k); return; }
       if (k === 'crew') { if (used.includes(i)) S0.reserve = Math.max(0, S0.reserve - CONT_FX.crewCost); return; }
       if (used.includes(i)) { const j = S0.cards.indexOf(k); if (j >= 0) S0.cards.splice(j, 1); }
     });
   });
-  contBattleResult(run, b, { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: !!withdrew, razed: wp >= 0 ? { [winner]: S.players[wp].stats.razed || 0 } : null });
-  run.playing = 0;
-  contStore(run);
-  toMenu();
-  CG.lastBattle = `${contName(b.at)}: ${winner === 0 ? 'won' : withdrew ? 'withdrawn' : 'lost'}${survivors && winner === 0 ? `, ${survivors} warbots standing` : ''}.`;
-  openContingency(true);
-  if (CG.run && CG.run.phase === 'plan') { CG.lastBattle = ''; cgSheet('report'); }
+  return contBattleResult(run, b, { winner: out.winner, survivors: out.survivors, mega: out.mega, forts: out.forts, keepMega: out.keepMega, withdrew: out.withdrew, razed: out.razed });
 }
 
 /** Withdraw (the pause menu, in a Contingency battle): a loss with a retreat. */
