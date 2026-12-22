@@ -2731,13 +2731,69 @@ body.replaying #watch-card { display: none !important; }
     inset: auto; left: calc(var(--safe-l) + var(--cg-in)); top: var(--cg-top); bottom: var(--cg-foot); width: 340px; padding: 0;
     display: block; background: none; pointer-events: none;
   }
-  .cg-sheet.cg-dock.cg-sheet-report { width: 360px; }
+  .cg-sheet.cg-dock.cg-sheet-report, .cg-sheet.cg-dock.cg-sheet-file { width: 360px; }
   #screen-contingency .cg-dock .cg-sheet-box { width: 100%; height: 100%; max-height: none; pointer-events: auto; }
 }
 @media (min-width: 1280px) {
   .cg-sheet.cg-dock { width: 384px; }
-  .cg-sheet.cg-dock.cg-sheet-report { width: 424px; }
+  .cg-sheet.cg-dock.cg-sheet-report, .cg-sheet.cg-dock.cg-sheet-file { width: 424px; }
 }
+/* the Sealed orders (js/contingency-orders-ui.js): your three orders in turn, the one open now in amber, then the
+   rivals' and what your callsign was founded on */
+.cg-file-b > svg { display: none; flex: none; }
+.cg-file-n { min-width: 18px; padding: 2px 4px; background: var(--cg-warn); color: #1d1300; font: 700 12px/1.2 var(--cg-mono); letter-spacing: 0; text-align: center; }
+.cg-sheet-file .cg-sh-head { margin-bottom: 0 !important; }
+.cg-sheet-box > .cgo { margin: 0; padding: 12px 18px; font-size: 14px; line-height: 1.4; }
+.cgo p { margin: 0; }
+.cgo-ic { flex: none; display: block; }
+.cgo-tile { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.cgo-kept, .cgo-sealed { display: flex; gap: 12px; align-items: flex-start; }
+.cgo-kept + .cgo-kept, .cgo-sealed + .cgo-sealed, .cgo-kept + .cgo-sealed { border-top: 1px dashed var(--cg-dash); }
+.cgo-what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cgo-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cgo-top small, .cgo-others li > small { font: 500 12px/1.2 var(--cg-mono); color: var(--cg-mut); }
+.cgo strong { font: 700 15px/1.2 var(--cg-mono); color: #fff; }
+.cgo-kept .cg-lbl { color: var(--c); }
+.cg-sheet-box .cgo-kept h3 { margin: 0; font: 700 16px/1.25 var(--cg-disp); letter-spacing: 0; text-transform: none; color: #fff; }
+.cgo-kept .cgo-what > p:not(.cgo-top) { font-size: 13px; color: var(--cg-mut); }
+.cgo-kept .cgo-what > .cgo-pays { color: var(--cg-good) !important; font: 500 12px/1.4 var(--cg-mono); }
+.cgo-kept .cgo-what > .cgo-why, .cgo-open .cgo-why { color: var(--cg-warn) !important; font-size: 13px; }
+.cgo-kept .cg-buyrow { margin: 6px 0 0; }
+.cgo-open { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--cg-warn); border-bottom: 1px solid rgba(147, 180, 196, 0.2); background: rgba(255, 196, 87, 0.06); }
+.cg-sheet-box > .cgo-open, .cg-sheet-box > .cgo-next { padding-top: 14px; padding-bottom: 16px; }
+.cgo-open .cgo-top b, .cgo-next .cgo-top b { font: 700 15px/1.2 var(--cg-disp); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cg-warn); }
+.cgo-open [role=radiogroup] { display: flex; flex-direction: column; gap: 10px; }
+.cgo-opt { width: 100%; padding: 12px; display: flex; gap: 12px; align-items: flex-start; text-align: left; border-radius: 3px; font: inherit; color: var(--cg-ink); background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(147, 180, 196, 0.45); cursor: pointer; }
+.cgo-opt:hover { border-color: color-mix(in srgb, var(--c) 70%, transparent); }
+.cgo-opt[aria-checked=true] { background: color-mix(in srgb, var(--c) 16%, transparent); border-color: var(--c); box-shadow: inset 0 -2px 0 var(--c); }
+.cgo-name { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 700 16px/1.25 var(--cg-disp); color: #fff; }
+.cgo-dot { flex: none; width: 18px; height: 18px; border: 2px solid rgba(147, 180, 196, 0.6); border-radius: 50%; }
+.cgo-opt[aria-checked=true] .cgo-dot { border-color: var(--c); background: radial-gradient(circle, var(--c) 0 4px, transparent 5px); }
+.cgo-next { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid color-mix(in srgb, var(--c) 50%, transparent); border-bottom: 1px solid rgba(147, 180, 196, 0.2); }
+.cgo-next .cgo-top b { display: flex; align-items: center; gap: 8px; color: #fff; }
+.cgo-mile { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: color-mix(in srgb, var(--c) 8%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.cgo-mile .cg-lbl { color: var(--c); }
+.cgo-bar { display: flex; gap: 4px; }
+.cgo-bar i { flex: 1 1 0; height: 6px; background: color-mix(in srgb, var(--c) 22%, transparent); }
+.cgo-bar i.on { background: var(--c); }
+.cgo-dim, .cgo-small { color: var(--cg-mut); font-size: 13px; }
+.cgo-small { display: flex; gap: 10px; align-items: flex-start; }
+.cgo-small b { font-weight: 600; color: var(--cg-ink); }
+.cg-sheet-box > .cgo-sealed { align-items: center; }
+.cgo-sealed .cgo-tile { color: var(--cg-mut); background: none; border-color: rgba(147, 180, 196, 0.34); }
+.cg-sheet-box > .cgo-others { border-top: 1px solid rgba(147, 180, 196, 0.2); }
+.cg-sheet-box .cgo-others h3 { margin: 0 0 8px; color: var(--cg-mut); }
+.cgo-others ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cgo-others li { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.cgo-others li > b { width: 96px; font: 700 13px/1.2 var(--cg-disp); letter-spacing: 0.08em; }
+.cgo-others li > span { flex: 1 1 0; }
+.cgo-found dl { margin: 0; }
+.cgo-found dl > div { padding: 8px 0; border-top: 1px dashed var(--cg-dash); }
+.cgo-found dd { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+.cgo-found dd b { color: #fff; font-weight: 600; }
+.cgo-found .bad .cg-lbl { color: #ff8a98; }
+.cgo-card { margin: 10px 0 0; }
+.cgo-crew { flex: 1 1 140px; font: 500 12px/1.45 var(--cg-mono); color: var(--cg-mut); }
 /* the year report: the command log */
 .cg-log { font: 13px/1.6 var(--cg-mono); color: #d7e9f1; }
 .cg-log p { margin: 0 0 6px; }
@@ -2855,6 +2911,8 @@ body.replaying #watch-card { display: none !important; }
   .cg-foot { padding: 5px; gap: 6px; }
   .cg-foot .btn { padding: 6px 10px !important; }
   .cg-foot #cg-end { min-width: 0; }
+  .cg-file-b > svg { display: block; } .cg-file-b > span { display: none; }
+  .cgo { padding-left: 14px; padding-right: 14px; }
   .cg-foot .btn { flex: 0 1 auto; min-width: 44px; letter-spacing: 0.04em; overflow: hidden; }
   #cg-battles:not([hidden]) ~ .cg-orders { display: none; }
   #cg-battles:not([hidden]) ~ #cg-end { margin-left: auto; }

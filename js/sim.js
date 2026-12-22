@@ -154,7 +154,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -4172,7 +4172,7 @@ function paveShort(u, t, stand) {
     go += 1 / (v * (S.road[x] ? PAVE[S.pave[x] || 1].speed : S.bAt[x] ? 1 : OFFROAD_SLOW * (S.res[x] ? 0.75 : 1)));
   }
   const c = CROSS[S.terrain[t]];
-  const work = (c ? c.time : roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME) / (S.players[u.owner].mult * (tech(u.owner, 'paving') ? 1 / 0.6 : 1));
+  const work = (c ? c.time : roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME) / (S.players[u.owner].mult * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner));
   const walk = go + (1.25 * back) / (v * (roadSide ? PAVE[1].speed : OFFROAD_SLOW));
   return bat < BATTERY.critical + PAVE_SPARE + drainMul(u) * (BATTERY.workerMove * walk + BATTERY.workerWork * work);
 }
@@ -4212,7 +4212,7 @@ function doPave(u, t, dt) {
     return;
   }
   if (mustRecharge(u)) { cancelTask(u); return; }
-  t.prog += dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1);
+  t.prog += dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner);
   u.busy = 1;
   const c = CROSS[S.terrain[tile]];
   if (c) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
@@ -4359,7 +4359,7 @@ function clearTile(t, p) {
 function cancelPlan(t, owner) {
   if (owner === undefined) { for (const q of wayPlanners('plan', t)) cancelPlan(t, q); return; }
   if (!planBy(t, owner)) return;
-  const cost = roadTileCost(t), owed = planOwed(t, owner);
+  const cost = roadTileCost(t, owner), owed = planOwed(t, owner);
   dropWayPlan('plan', t, owner);
   if (!owed) refundRoad(owner, cost, t % S.W, (t / S.W) | 0); // a tile still waiting for its goods cost nothing yet
 }
@@ -7691,7 +7691,7 @@ function tunLayOrder(p, T, kind) {
 }
 /** What laying road (rail) through the rest of tunnel T costs: a road (track) tile's cost a tile, rounded up. */
 function tunLayCost(T, kind) {
-  const n = tunIn(T) - (kind === 'road' ? T.rd : T.rl), c = kind === 'road' ? roadCost() : RAIL_COST, out = {};
+  const n = tunIn(T) - (kind === 'road' ? T.rd : T.rl), c = kind === 'road' ? roadCost(T.o) : RAIL_COST, out = {};
   for (const g in c) out[g] = Math.ceil(c[g] * n - 1e-9);
   return out;
 }
@@ -8071,7 +8071,7 @@ function paverLay(u, b, t, dt) {
   u.busy = 1;
   b.working = true;
   if (CROSS[S.terrain[tile]]) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
-  t.timer -= dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1);
+  t.timer -= dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner);
   if (t.timer > 0) return;
   layRoad(tile, u.owner);
   const P = S.players[u.owner];
@@ -8232,7 +8232,7 @@ function doStaff(u, t, dt) {
       if (t.lay >= 0) { paverLay(u, b, t, dt); return; }
       u.busy = 1;
       b.working = true;
-      t.timer -= dt * mult * batFactor(u) * cityBoost(b.owner, b.x + 0.5, b.y + 0.5) * radWork(b) * (b.crack ? SUNDER.crackWork : 1); // (faster by Arrival City, slower in a radiation zone or on cracked foundations)
+      t.timer -= dt * mult * contFx('work', b.owner, b) * batFactor(u) * cityBoost(b.owner, b.x + 0.5, b.y + 0.5) * radWork(b) * (b.crack ? SUNDER.crackWork : 1); // (faster by Arrival City, slower in a radiation zone or on cracked foundations)
       if (t.timer > 0) return;
       const node = t.node, ni = node % S.W, nj = (node / S.W) | 0;
       S.resRes[node] = 0;
@@ -17303,8 +17303,8 @@ function roadCredit(owner, g) {
   return P.roadCredit[g] || 0;
 }
 
-/** What laying one road tile costs. */
-function roadCost() { return PAVE[1].cost; }
+/** What laying one road tile costs colony `owner`. */
+function roadCost(owner) { const k = contFx('road', owner); return k === 1 ? PAVE[1].cost : { cement: PAVE[1].cost.cement * k }; }
 
 /** Can `owner` afford road costs `cost` (one tile's, or a whole route's), counting the credit left from earlier tiles? */
 function canAffordRoad(owner, cost) {
@@ -17315,7 +17315,7 @@ function canAffordRoad(owner, cost) {
 
 /** How many more road tiles the player could lay right now. */
 function roadTilesAffordable(owner) {
-  const have = spendable(owner), cost = roadCost();
+  const have = spendable(owner), cost = roadCost(owner);
   let n = Infinity;
   for (const g in cost) n = Math.min(n, Math.floor((roadCredit(owner, g) + (have[g] || 0)) / cost[g] + 1e-9));
   return n;
@@ -17427,7 +17427,7 @@ function settlePlans() {
       cost = pipeCost(t);
     } else if (kind === 'r') {
       if (!planBy(t, o) || !planOwed(t, o)) continue;
-      cost = roadTileCost(t);
+      cost = roadTileCost(t, o);
     } else {
       if (!wayPlanBy('railPlan', t, o)) continue;
       if (S.rail[t]) { dropWayPlan('railPlan', t, o); continue; }
@@ -17462,7 +17462,7 @@ function plansWaiting(owner) {
   for (const [kind, ref, o] of S.planQ || []) {
     if (o !== owner) continue;
     let c = null;
-    if (kind === 'r' && planBy(ref, o) && planOwed(ref, o)) { out.tiles++; c = roadTileCost(ref); }
+    if (kind === 'r' && planBy(ref, o) && planOwed(ref, o)) { out.tiles++; c = roadTileCost(ref, o); }
     else if (kind === 't' && wayPlanBy('railPlan', ref, o)) { out.track++; c = railCost(ref); }
     else if (kind === 'p' && wayPlanBy('pipePlan', ref, o) && !S.pipe[ref]) { out.pipes++; c = pipeCost(ref); }
     else if (kind === 'b') { const b = getE(ref); if (b && !b.dead && !b.built && Object.keys(stillOwed(b)).length) { out.sites++; c = stillOwed(b); } }
@@ -17557,7 +17557,7 @@ function buildRoad(owner, i, j, queue) {
   if (!canRoad(owner, i, j)) return S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
   // Planned from Paths: it joins the queue and is paid for as the goods come in (settlePlans).
   if (queue) { addWayPlan('plan', t, owner, 1); queuePlan('r', t, owner); return ''; }
-  const cost = roadTileCost(t), c = CROSS[S.terrain[t]];
+  const cost = roadTileCost(t, owner), c = CROSS[S.terrain[t]];
   if (!canAffordRoad(owner, cost)) {
     return c ? `A ${c.name.toLowerCase()} tile costs ${costText(cost)}.` : `Out of ${Object.keys(roadCost()).map((g) => GOOD[g].name).join(' and ')} for roads. Make more at a Cement Works.`;
   }
@@ -17584,7 +17584,7 @@ function removeRoad(owner, i, j, held) {
   setRoad(i, j, false);
   if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM) computeTerritory();
   if (S.over && S.over[t]) removeOverpass(t);
-  if (!held) refundRoad(owner, cross ? crossCost(t) : roadCost(), i, j);
+  if (!held) refundRoad(owner, cross ? crossCost(t, owner) : roadCost(owner), i, j);
   if (cross) computeZones();
 }
 
@@ -18330,6 +18330,7 @@ function noteLost(b, by) {
   if (!(by >= 0)) by = lostTo(b);
   const st = P.stats;
   st.lostBld = (st.lostBld || 0) + 1;
+  if (S.contingency && by >= 0 && by !== b.owner && S.players[by]) S.players[by].stats.razed = (S.players[by].stats.razed || 0) + 1; // (Contingency's Salvage Rights)
   st.lostMat = (st.lostMat || 0) + Math.round(sumValues(b.built ? siteCost(b) : b.stock)); // (a wrecked site: what had come for it)
   st.lostIn = (st.lostIn || 0) + Math.round(b.dead ? b.spilt || 0 : b.built ? sumValues(b.stock) : 0); // (a captured fort: what's in it)
   let e = null;
@@ -24168,11 +24169,11 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   return '';
 }
 
-/** What a Viaduct from (ai, aj) to (bi, bj) costs: VIA_COST for every tile it spans. */
-function viaductCost(ai, aj, bi, bj) {
+/** What a Viaduct from (ai, aj) to (bi, bj) costs colony `owner`: VIA_COST for every tile it spans. */
+function viaductCost(ai, aj, bi, bj, owner) {
   const n = Math.abs(bi - ai) + Math.abs(bj - aj) - 1, out = {};
   const per = S.grave ? GRAVE.via : VIA_COST; // (The Graveyard: dearer out in the wreck field, paid in salvage too)
-  for (const g in per) out[g] = Math.ceil(per[g] * n);
+  for (const g in per) out[g] = Math.ceil(per[g] * n * contFx('via', owner) - 1e-9);
   return out;
 }
 
@@ -24185,7 +24186,7 @@ function placeViaduct(owner, ai, aj, bi, bj) {
   if (!chk.ok) return chk;
   const why = viaductBlocked(owner, ai, aj, bi, bj);
   if (why) return { ok: false, reason: why };
-  const cost = viaductCost(ai, aj, bi, bj);
+  const cost = viaductCost(ai, aj, bi, bj, owner);
   // (The computer pays up front; yours waits for the goods and is paid for as they come in.)
   if (S.players[owner].ai && !canPay(owner, cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, cost)}: this Viaduct costs ${costText(cost)}.` };
   const r = placeSite(owner, 'viaduct', ai, aj, cost);
@@ -24456,7 +24457,7 @@ function routeLot(r) {
 /** One run of route r for player p at Terminal b (or none: no distance bonus) at today's prices: { lot, pay }, pay a fraction (see terminalRun). */
 function tradeRun(p, r, b) {
   const lot = routeLot(r);
-  return { lot, pay: (lot * sellPrice(r.give) * (b ? terminalBonus(b) : 1)) / buyPrice(r.get) };
+  return { lot, pay: (lot * sellPrice(r.give) * (b ? terminalBonus(b) : 1) * contFx('trade', p)) / buyPrice(r.get) };
 }
 
 /**

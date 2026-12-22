@@ -91,6 +91,7 @@ function cgInit() {
   $('cg-end').onclick = () => cgEndTurn();
   $('cg-spend').onclick = () => { if (CG.sheet === 'spend') { cgSheetAct('close', {}); return; } sfx('click'); cgSheet('spend'); };
   $('cg-report').onclick = () => { if (CG.sheet === 'report') { cgSheetAct('close', {}); return; } sfx('click'); cgSheet('report'); };
+  $('cg-file').onclick = () => { if (CG.sheet === 'file') { cgSheetAct('close', {}); return; } sfx('click'); cgSheet('file'); };
   $('cg-exit').onclick = () => { sfx('click'); closeContingency(); };
   $('cg-camps').onclick = () => { sfx('click'); cgToCampaigns(); };
   $('cg-import-file').onchange = () => { const f = $('cg-import-file').files && $('cg-import-file').files[0]; $('cg-import-file').value = ''; if (f) cgImport(f); };
@@ -112,8 +113,8 @@ function cgMusic() {
 
 /* ------------------------------------------------------------------ the globe */
 
-/** Spend and the year report dock on the left of a wide screen (the globe stays live beside them); the rest cover it. */
-const CG_DOCK = { spend: 1, report: 1 };
+/** Spend, the year report and the Sealed orders dock on the left of a wide screen (the globe stays live beside them); the rest cover it. */
+const CG_DOCK = { spend: 1, report: 1, file: 1 };
 const CG_DOCK_W = 1000;
 /**
  * Fit the globe to the room the panels leave: under the top bar, over the foot, between a docked sheet on the left and
@@ -165,6 +166,7 @@ function cgFlags() {
   scr.classList.toggle('cg-docked', !!CG_DOCK[CG.sheet]);
   $('cg-spend').setAttribute('aria-pressed', CG.sheet === 'spend' ? 'true' : 'false');
   $('cg-report').setAttribute('aria-pressed', CG.sheet === 'report' ? 'true' : 'false');
+  cgFileBadge();
 }
 /** Turn the globe to face territory t. */
 function cgFace(t) {
@@ -214,7 +216,7 @@ function cgTargets() {
   if (run && CG.pick >= 0 && run.phase === 'plan') return new Set(contWeaponTargets(run, CG.pick).map((x) => x.to)); // (a weapon's range)
   const g = run && CG.group ? contGroup(run, CG.group) : null;
   if (!g || g.side !== 0 || run.phase !== 'plan') return new Set();
-  const out = new Set(contMovesFrom(run, 0, g.at).filter((m) => contMayEnter(run, 0, m.to)).map((m) => m.to));
+  const out = new Set(contRoutes(run, g.id).keys()); // (next door, and as far as Through Road or the Grand Trunk takes it)
   const path = run.orders[g.id];
   if (run.sides[0].silent === g.id && path && path.length === 1 && run.t[path[0]].owner === 0) for (const m of contMovesFrom(run, 0, path[0])) if (contMayEnter(run, 0, m.to)) out.add(m.to);
   return out;
@@ -238,7 +240,7 @@ function cgOverlay(g) {
   cgBezel(g);
   // orbit: a dashed line from the launch sites to the moon
   run.t.forEach((T, t) => {
-    if (!contLaunch(run, t)) return;
+    if (!contLaunch(run, t) || (t !== CONT_MAP.ix.pathfinder && !T.mega && t !== CG.sel)) return; // (Station Keepers launch from anywhere: only the one picked shows)
     const p = cgProject(CONT_MAP.T[t].lon, CONT_MAP.T[t].lat);
     if (p.z <= 0.05) return;
     g.save(); g.setLineDash([4, 5]); g.strokeStyle = 'rgba(200,220,255,0.45)'; g.lineWidth = 1.4;
@@ -470,8 +472,8 @@ function cgTap(t) {
     const gr = contGroup(run, CG.group), targets = cgTargets();
     if (gr && targets.has(t)) {
       const path = run.orders[gr.id];
-      const two = run.sides[0].silent === gr.id && path && path.length === 1 && !contMovesFrom(run, 0, gr.at).some((m) => m.to === t);
-      if (contOrder(run, gr.id, two ? [path[0], t] : [t])) { sfx('click'); if (CG.coach === 1) cgCoach(2); CG.note = `Command Group ${gr.id} ordered to ${contName(t)}.`; CG.group = 0; cgSave(); cgSync(); return; }
+      const way = contRoutes(run, gr.id).get(t), two = !way && run.sides[0].silent === gr.id && path && path.length === 1;
+      if (contOrder(run, gr.id, two ? [path[0], t] : way ? way.path : [t])) { sfx('click'); if (CG.coach === 1) cgCoach(2); CG.note = `Command Group ${gr.id} ordered to ${contName(t)}${way && way.path.length > 1 ? `, by ${way.by === 'road' ? CONT_FACTIONS[0].globe[0] : CONT_ORDERS.trunk.name}` : ''}.`; CG.group = 0; cgSave(); cgSync(); return; }
       CG.note = 'That order can\'t be given (not enough Reserve for the launch?).';
     } else if (gr && t === gr.at) { contOrder(run, gr.id, []); CG.note = `Command Group ${gr.id} holds position.`; CG.group = 0; cgSave(); cgSync(); return; }
   }
@@ -491,6 +493,7 @@ function cgAfter() {
   else if (run.battles.some((b) => !b.result)) cgSheet('battle');
   else if (CG.showReport) { CG.showReport = false; cgSheet('report'); }
   else if (run.offers.length) cgSheet('offer');
+  else if (!CG.sheet && cgFileDue()) cgSheet('file');
   cgSync();
 }
 
@@ -507,10 +510,11 @@ function cgSync() {
   $('cg-clock-end').textContent = run.window ? 'the last turn' : run.opts.turnCap ? `ends T+${CONT.lastTurn}` : '';
   const inc = contIncome(run, 0);
   $('cg-reserve').textContent = `${S.reserve}`;
+  $('cg-reserve').parentElement.parentElement.title = `This year's income: ${cgIncomeWords(run)}.`;
   $('cg-reserve-inc').textContent = `${inc >= 0 ? '+' : ''}${inc} / yr`;
   $('cg-uplinks').textContent = `${up}/5`;
   [...$('cg-uppips').children].forEach((i, k) => i.classList.toggle('on', k < up));
-  const count = S.streak ? `year ${S.streak} of ${CONT.uplinkYears}` : leaders.length ? `${contSideName(run, leaders[0])}: year ${run.sides[leaders[0]].streak} of ${CONT.uplinkYears}` : `hold ${CONT.uplinksToWin} for ${CONT.uplinkYears} years`;
+  const count = S.streak ? `year ${S.streak} of ${contUplinkYears(run, 0)}` : leaders.length ? `${contSideName(run, leaders[0])}: year ${run.sides[leaders[0]].streak} of ${contUplinkYears(run, leaders[0])}` : `hold ${CONT.uplinksToWin} for ${contUplinkYears(run, 0)} years`;
   $('cg-upcount').textContent = count;
   $('cg-upchip').classList.toggle('warn', !!leaders.length);
   $('cg-upchip').classList.toggle('good', !!S.streak);
@@ -527,7 +531,7 @@ function cgSync() {
   // the orders given: each Command Group and where it goes
   const ords = Object.entries(run.orders).map(([id, p]) => [+id, p]).filter(([id, p]) => p.length && contGroup(run, id) && contGroup(run, id).side === 0).sort((a, b) => a[0] - b[0]);
   $('cg-orders').innerHTML = ords.length
-    ? `<span class="cg-led amber" aria-hidden="true"></span><span class="cg-lbl">Orders</span><b>${ords.length}</b><span class="cg-olist">${ords.map(([id, p]) => `Group ${id} <em>→ ${p.map((t) => esc(contName(t))).join(' → ')}</em>`).join(' · ')}</span>`
+    ? `<span class="cg-led amber" aria-hidden="true"></span><span class="cg-lbl">Orders</span><b>${ords.length}</b><span class="cg-olist">${ords.map(([id, p]) => `Group ${id} <em>→ ${cgWay(p)}</em>`).join(' · ')}</span>`
     : contGroups(run, 0).length ? '<span class="cg-led off" aria-hidden="true"></span><span class="cg-lbl">Orders</span><span class="cg-olist">No orders yet</span>' : '';
   $('cg-phase').textContent = `Year T+${run.turn} · ${CG.sheet === 'report' ? 'report' : run.phase === 'plan' ? 'plan' : 'battles'}`;
   cgCard();
@@ -545,7 +549,7 @@ function cgCard() {
   const owner = T.owner >= 0 ? `<b style="color:${cgColor(T.owner)}">${contSideName(run, T.owner)}</b>${T.owner === me ? ' (you)' : ` · ${PERSONALITIES[run.sides[T.owner].doctrine].name}`}` : t === CONT_MAP.hollow ? 'Nobody: the Murmur\'s lair' : 'Unheld';
   const region = CONT_REGIONS[M.region][0];
   const spec = [];
-  if (T.uplink) spec.push('<b>Uplink</b> (hold 3 of the 5 for 3 years to win)');
+  if (T.uplink) spec.push(`<b>Uplink</b> (hold 3 of the 5 for ${contUplinkYears(run, me)} years to win)`);
   if (T.special === 'pathfinder') spec.push('<b>The Pathfinder\'s landing site</b>: orbital launch, the way to Argos');
   if (T.special === 'passenger') spec.push('<b>Passenger Town</b>: the empty town, the Arrival City site');
   if (T.special === 'trade') spec.push('<b>A Trade Post</b> (neutral): the Accord Ledger Deal');
@@ -560,11 +564,12 @@ function cgCard() {
   let h = `<header class="cg-card-head"><div><p class="cg-lbl">Territory · ${where}</p><h3>${esc(M.name)}</h3><p class="cg-sub">${esc(region)} · ${owner}</p></div><button type="button" class="sheet-close" id="cg-card-x" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></header>`;
   h += '<div class="cg-sec"><dl class="cg-facts">';
   if (T.owner >= 0) h += `<dt>Income</dt><dd><span><span class="cg-inc">${inc >= 0 ? '+' : ''}${inc}</span> <small>Reserve a year</small></span></dd>`;
-  h += `<dt>Fortification</dt><dd><span>${fort || 'none'}${cgLevel(fort, CONT.maxFort)}${T.mega === 'city' && T.fort < 3 ? ' <small>(Arrival City)</small>' : ''}</span>${mine && plan && T.fort < CONT.maxFort ? `<button type="button" class="btn small" data-act="fort">Fortify <span class="cg-cost">${CONT.fortCost}</span></button>` : ''}</dd>`;
+  h += `<dt>Fortification</dt><dd><span>${fort || 'none'}${cgLevel(fort, CONT.maxFort)}${T.mega === 'city' && T.fort < 3 ? ' <small>(Arrival City)</small>' : ''}</span>${mine && plan && T.fort < CONT.maxFort ? `<button type="button" class="btn small" data-act="fort">Fortify <span class="cg-cost">${contFortCost(run, me)}</span></button>` : ''}</dd>`;
   if (!contIsArgos(t)) h += `<dt>The Murmur</dt><dd><span><span class="cg-led ${T.murmur ? '' : 'off'}" style="${T.murmur ? 'background:#c58cff;box-shadow:0 0 6px #c58cff;' : ''}margin-right:8px" aria-hidden="true"></span>${T.murmur ? `level ${T.murmur}: ${mur}` : 'none'}</span></dd>`;
   if (T.mega) h += `<dt>Megastructure</dt><dd><span><b>${CONT_MEGA[T.mega].name}</b>: <small>${CONT_MEGA[T.mega].desc}</small></span></dd>`;
   h += '</dl>';
   if (spec.length) h += `<ul class="cg-spec">${spec.map((s) => `<li>${s}</li>`).join('')}</ul>`;
+  if (plan) h += cgFileCard(run, t);
   h += '</div>';
   // the groups here
   const gs = contGroupAt(run, t);
@@ -573,7 +578,7 @@ function cgCard() {
     h += '<h4>Command Groups here</h4><ul class="cg-groups">';
     for (const gr of gs) {
       const ord = run.orders[gr.id], picked = CG.group === gr.id;
-      h += `<li class="${picked ? 'on' : ''}"><span class="cg-dot" style="background:${cgColor(gr.side)};color:${cgColor(gr.side)}"></span><span class="cg-gname"><b>${gr.side === me ? 'Group ' + gr.id : contSideName(run, gr.side)}${cgStars(gr.stars)}</b><small>${contWarbots(run, gr)} warbots${ord ? ` <span class="cg-ord">→ ${ord.map((x) => esc(contName(x))).join(' → ')}</span>` : ''}</small></span>`;
+      h += `<li class="${picked ? 'on' : ''}"><span class="cg-dot" style="background:${cgColor(gr.side)};color:${cgColor(gr.side)}"></span><span class="cg-gname"><b>${gr.side === me ? 'Group ' + gr.id : contSideName(run, gr.side)}${cgStars(gr.stars)}</b><small>${contWarbots(run, gr)} warbots${ord ? ` <span class="cg-ord">→ ${cgWay(ord)}</span>` : ''}</small></span>`;
       if (gr.side === me && plan) {
         h += `<button type="button" class="btn small ${picked ? 'primary' : ''}" data-act="pick" data-g="${gr.id}">${picked ? 'Tap where to' : 'Move'}</button>`;
         if (ord) h += `<button type="button" class="btn small ghost" data-act="hold" data-g="${gr.id}">Hold</button>`;
@@ -583,24 +588,25 @@ function cgCard() {
     }
     h += '</ul>';
   }
-  if (mine && plan && contCanBuyGroup(run, me)) h += `<p><button type="button" class="btn small" data-act="buy">Ready a Command Group here <span class="cg-cost">${CONT.groupCost}</span></button></p>`;
+  if (mine && plan && contCanBuyGroup(run, me)) h += `<p><button type="button" class="btn small" data-act="buy">Ready a Command Group here <span class="cg-cost">${contGroupCost(run, me)}</span></button></p>`;
   if (gs.length || (mine && plan && contCanBuyGroup(run, me))) h += '</div>';
   // the neighbours, with odds for the picked group
   const links = CONT_MAP.links[t].filter((L) => L.kind !== 'orbit').concat(contLaunch(run, t) ? CONT_MAP.argos.map((m) => ({ to: m, kind: 'orbit' })) : []);
-  if (contIsArgos(t)) run.t.forEach((X, i) => { if (contLaunch(run, i)) links.push({ to: i, kind: 'orbit' }); });
+  if (contIsArgos(t)) run.t.forEach((X, i) => { if (contLaunch(run, i) && (i === CONT_MAP.ix.pathfinder || X.mega || contGroupAt(run, i, 0).length)) links.push({ to: i, kind: 'orbit' }); });
   const gr = CG.group ? contGroup(run, CG.group) : null, targets = cgTargets();
   h += '<div class="cg-sec"><h4>Borders</h4><ul class="cg-links">';
   for (const L of links) {
     const N = run.t[L.to], how = { land: '', sea: ` (by sea: ${L.sea || ''})`, orbit: ' (by orbit)', below: ' (down the Breach Fields)' }[L.kind];
     let odds = '';
-    if (gr && targets.has(L.to)) { const o = contOddsAgainst(run, 0, gr, L.to); odds = ` <span class="cg-odds">${o >= 1 ? 'walk in' : Math.round(o * 100) + '%'}</span>`; }
+    if (gr && targets.has(L.to)) { const o = contOddsAgainst(run, 0, gr, L.to); odds = ` <span class="cg-odds">${cgOddsWord(run, L.to, o)}</span>`; }
     const dc = N.owner >= 0 ? cgColor(N.owner) : '#6b7480';
     h += `<li><button type="button" class="cg-link ${targets.has(L.to) ? 'go' : ''}" data-act="to" data-t="${L.to}"><span class="cg-dot" style="background:${dc};color:${N.owner >= 0 ? dc : 'transparent'}"></span>${esc(contName(L.to))}${how}${odds}</button></li>`;
   }
   h += '</ul>';
+  if (gr && gr.at === t && plan) h += cgFarLinks(run, gr.id);
   if (T.owner > 0 && plan) {
     const tr = contTruce(run, 0, T.owner), al = contAlly(run, 0) === T.owner;
-    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left. <button type="button" class="btn small danger" data-act="break">Break the truce</button>` : `<button type="button" class="btn small" data-act="truce">Offer a truce</button>`}</p>`;
+    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left. ${tr.firm ? 'Sealed by the ledger: neither side can break it.' : '<button type="button" class="btn small danger" data-act="break">Break the truce</button>'}` : `<button type="button" class="btn small" data-act="truce">Offer a truce</button>`}</p>`;
   }
   h += '</div>';
   if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
@@ -616,7 +622,7 @@ function cgCardAct(act, gid, to) {
   const run = CG.run, t = CG.sel;
   sfx('click');
   CG.note = '';
-  if (act === 'fort' && !contFortify(run, 0, t)) CG.note = `Fortifying costs ${CONT.fortCost} Reserve.`;
+  if (act === 'fort' && !contFortify(run, 0, t)) CG.note = `Fortifying costs ${contFortCost(run, 0)} Reserve.`;
   if (act === 'buy' && contBuyGroup(run, 0, t)) CG.note = 'A Command Group stands ready here, at 1 star.';
   if (act === 'pick') { CG.group = CG.group === gid ? 0 : gid; if (CG.group) CG.note = 'Tap a highlighted territory to move there; tap this one again to hold.'; }
   if (act === 'hold') { contOrder(run, gid, []); CG.note = `Command Group ${gid} holds position.`; }
@@ -631,6 +637,7 @@ function cgCardAct(act, gid, to) {
     CG.note = `${contSideName(run, r)}: “${A.line}”${A.yes && price ? ` (${price} Reserve paid)` : ''}`;
   }
   if (act === 'break') contBreakTruce(run, 0, run.t[t].owner);
+  if (act.startsWith('call-')) cgCallOrder(act.slice(5), t);
   cgSave(); cgSync();
 }
 
@@ -642,7 +649,7 @@ function cgSheet(kind) {
   el.hidden = !kind;
   el.className = `cg-sheet${kind ? ' cg-sheet-' + kind : ''}${CG_DOCK[kind] ? ' cg-dock' : ''}`;
   if (!kind) { cgSync(); return; }
-  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, offer: cgOffer, over: cgOver }[kind]();
+  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver }[kind]();
   box.innerHTML = html;
   box.scrollTop = 0;
   if (kind === 'new') box.style.setProperty('--c', CONT_CS_COLORS[CGN.cs]); else box.style.removeProperty('--c'); // (the new run wears the callsign picked)
@@ -778,10 +785,11 @@ function cgSpend() {
   // Command Groups
   const n = contGroups(run, 0).length, cap = contGroupCap(run, 0);
   h += `<section><h3>Command Groups <small>${n} of ${cap}</small></h3><p class="hint">A reserve Command Base with its landing kit. You hold 2, +1 for every ${CONT.groupsPer} territories, never more than ${CONT.maxGroups}. A new one lands at 1 star.</p>`;
-  h += `<div class="cg-buyrow"><select id="cg-buy-at" aria-label="Where it lands">${held.map((t) => `<option value="${t}" ${t === CG.sel ? 'selected' : ''}>${esc(contName(t))}</option>`).join('')}</select><button type="button" class="btn small" data-x="group" ${contCanBuyGroup(run, 0) ? '' : 'disabled'}>Ready one <span class="cg-cost">${CONT.groupCost}</span></button></div></section>`;
+  h += `<div class="cg-buyrow"><select id="cg-buy-at" aria-label="Where it lands">${held.map((t) => `<option value="${t}" ${t === CG.sel ? 'selected' : ''}>${esc(contName(t))}</option>`).join('')}</select><button type="button" class="btn small" data-x="group" ${contCanBuyGroup(run, 0) ? '' : 'disabled'}>Ready one <span class="cg-cost">${contGroupCost(run, 0)}</span></button></div></section>`;
   // Fortify
-  h += `<section><h3>Fortify <small>${CONT.fortCost} a level, up to ${CONT.maxFort}</small></h3><p class="hint">Level 1: two turrets. Level 2: walls and a Keep. Level 3: a Shield Dome site and Mortar Pits. A fortified territory stops the Murmur spreading in.</p><ul class="cg-list">`;
-  for (const t of held) h += `<li><span><b>${esc(contName(t))}</b>${run.t[t].uplink ? ' <span class="cg-tag">UPLINK</span>' : ''}${cgLevel(run.t[t].fort, CONT.maxFort)} <small class="vh">level ${run.t[t].fort}</small></span><button type="button" class="btn small" data-x="fort" data-t="${t}" aria-label="Fortify ${esc(contName(t))}, ${CONT.fortCost} Reserve" ${run.t[t].fort >= CONT.maxFort || S.reserve < CONT.fortCost ? 'disabled' : ''}>+1 <span class="cg-cost">${CONT.fortCost}</span></button></li>`;
+  const fort = contFortCost(run, 0);
+  h += `<section><h3>Fortify <small>${fort} a level, up to ${CONT.maxFort}</small></h3><p class="hint">Level 1: two turrets. Level 2: walls and a Keep. Level 3: a Shield Dome site and Mortar Pits. A fortified territory stops the Murmur spreading in.</p><ul class="cg-list">`;
+  for (const t of held) h += `<li><span><b>${esc(contName(t))}</b>${run.t[t].uplink ? ' <span class="cg-tag">UPLINK</span>' : ''}${cgLevel(run.t[t].fort, CONT.maxFort)} <small class="vh">level ${run.t[t].fort}</small></span><button type="button" class="btn small" data-x="fort" data-t="${t}" aria-label="Fortify ${esc(contName(t))}, ${fort} Reserve" ${run.t[t].fort >= CONT.maxFort || S.reserve < fort ? 'disabled' : ''}>+1 <span class="cg-cost">${fort}</span></button></li>`;
   h += '</ul></section>';
   // Refits
   h += '<section><h3>Refits <small>for the whole run</small></h3><ul class="cg-list">';
@@ -842,6 +850,8 @@ function cgBattle() {
       kit = gs.length ? gs.map((g) => `${'★'.repeat(g.stars)} ${contWarbots(run, g)} warbots`).join(', ') : 'the garrison only';
       if (b.defender === s && contFortOf(run, b.at)) kit += `; fortification level ${contFortOf(run, b.at)}`;
       if (b.cards[s]) kit += `; ${CONT_CARDS[b.cards[s]].name}`;
+      const ord = cgBattleOrders(run, b, s);
+      if (ord.length) kit += `; ${ord.join(', ')}`;
     }
     const sc = s === CONT_MURMUR ? '#a070e0' : cgColor(s);
     h += `<li><span class="cg-dot" style="background:${sc};color:${sc}"></span><span><b>${esc(who)}</b><small>${esc(kit)}</small></span><span class="cg-pct"><i style="width:${pct}%;background:${sc}"></i><b>${pct}%</b></span></li>`;
@@ -849,6 +859,7 @@ function cgBattle() {
   h += '</ul>';
   const hand = run.sides[0].cards.filter((k) => CONT_CARDS[k].battle);
   if (hand.length && !b.cards[0]) h += `<div class="cg-buyrow"><span class="cg-lbl">Card</span><select id="cg-bcard" aria-label="A card for this battle">${hand.map((k) => `<option value="${k}">${CONT_CARDS[k].name}</option>`).join('')}</select><button type="button" class="btn small ghost" data-x="bcard">Play this card</button></div>`;
+  h += cgCrewRow(run, b);
   const live = typeof contPlayBattle === 'function', resume = live && contBattleWaiting(run, b);
   h += `<div class="cg-bfoot"><p class="hint">The odds are auto-resolve's: a seeded roll on them, set a little below what playing it well gets you.</p>${resume && run.opts.ironman ? '' : `<button type="button" class="btn ${live ? 'ghost' : 'primary cg-focus'}" data-x="auto">Auto-resolve</button>`}<button type="button" class="btn ${live ? 'primary cg-focus' : ''}" data-x="play">${resume ? 'Resume the battle' : live ? 'Play' : 'Play (battles coming soon: auto-resolves for now)'}</button></div>${resume && run.opts.ironman ? '<p class="hint">Ironman: this battle has begun, so it is played to its end (or withdrawn from).</p>' : ''}`;
   if (CG.lastBattle) h += `<p class="cg-note" role="status">${esc(CG.lastBattle)}</p>`;
@@ -909,6 +920,7 @@ function cgSheetAct(x, d) {
     CG.replace = +d.id; cgSheet('new'); return;
   }
   if (x === 'close') { cgSheet(null); cgAfter(); return; }
+  if (x.startsWith('o-')) { cgFileAct(x, d); return; } // (the Sealed orders: js/contingency-orders-ui.js)
   if (x === 'camps') { CG.run = null; cgSync(); cgSheet('slots'); return; }
   if (x === 'cs' || x === 'diff' || x === 'murmur') {
     cgReadNew();
@@ -945,6 +957,7 @@ function cgSheetAct(x, d) {
     CG.note = `${contSideName(run, r)}: “${A.line}”`;
   }
   if (x === 'bcard') { const b = run.battles.find((y) => !y.result); contBattleCard(run, b, 0, $('cg-bcard').value); cgSheet('battle'); cgSave(); return; }
+  if (x === 'crew') { contHireCrew(run, run.battles.find((y) => !y.result), 0); cgSave(); cgSheet('battle'); return; }
   if (x === 'auto' || x === 'play') {
     const b = run.battles.find((y) => !y.result);
     if (x === 'play' && typeof contPlayBattle === 'function') { contPlayBattle(run, b); return; }
@@ -955,7 +968,7 @@ function cgSheetAct(x, d) {
     cgSave(); cgSheet('battle'); cgSync();
     return;
   }
-  if (x === 'yes' || x === 'no') { contAnswer(run, 0, x === 'yes'); cgSave(); if (run.offers.length) cgSheet('offer'); else cgSheet(null); return; }
+  if (x === 'yes' || x === 'no') { contAnswer(run, 0, x === 'yes'); cgSave(); if (run.offers.length) cgSheet('offer'); else { cgSheet(null); cgAfter(); } return; }
   if (x === 'again') { CG.run = null; CG.replace = 0; cgSheet(contSlotsFull() ? 'replace' : 'new'); return; }
   cgSave();
   if (CG.sheet === 'spend') cgSheet('spend');
@@ -979,7 +992,7 @@ const CG_COACH_KEY = 'terrafall.contingency.coach';
 const CG_COACH = [
   'Year one: T+1. This is Ithaca I. Drag or swipe to turn it (or the arrow keys). Your territories wear your callsign\'s colour, and your home has a ring round it.',
   'Your home\'s card is open. Tap <b>Move</b> on a Command Group, then a highlighted territory next to it. Or drag the group\'s pill on the globe onto a neighbour.',
-  '<b>Spend</b> buys Command Groups, fortifications, refits and cards with your Reserve. The diamonds are the Uplinks: hold 3 of the 5 for 3 years and the run is yours.',
+  '<b>Spend</b> buys Command Groups, fortifications, refits and cards with your Reserve. The diamonds are the Uplinks: hold 3 of the 5 for 3 years and the run is yours. <b>Sealed orders</b> holds three upgrades only your callsign gets: the first opens at T+6.',
   'When your orders are in, tap <b>End turn</b>. Everyone moves at once, then come the battles: <b>Play</b> one as a match, or <b>Auto-resolve</b> it on the odds shown.',
 ];
 /** Has the walkthrough been seen (or skipped) on this device? */

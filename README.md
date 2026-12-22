@@ -254,15 +254,31 @@ how goods move.
   Command Deck look: ART_GUIDE.md, "Command Deck interface"; its CSS is the Contingency block of `style.css`): the top
   bar (`#cg-top`, filled by `cgSync`: callsign, Arrival clock with "ends T+31" when the turn cap is on, Reserve and its
   income a year, the Uplinks as five diamonds `#cg-uppips`, the Murmur meter as 20 segments `#cg-meter`) and the foot
-  (`#cg-foot`: Spend, Report, the orders listed by group in `#cg-orders`, the year and phase `#cg-phase`, End turn) are
+  (`#cg-foot`: Spend, Report, Sealed orders (`#cg-file`), the orders listed by group in `#cg-orders`, the year and phase `#cg-phase`, End turn) are
   glass panels; the territory card docks on the right (a sheet across the bottom under 760 px). `cgSheet` gives
-  `#cg-sheet` a class per kind (`cg-sheet-spend`, `cg-sheet-battle`...); Spend and the report (`CG_DOCK`) dock on the
+  `#cg-sheet` a class per kind (`cg-sheet-spend`, `cg-sheet-battle`...); Spend, the report and the Sealed orders (`CG_DOCK`) dock on the
   left from 1000 px (`cg-dock`), and `cgResize` centres the globe between the docked panels and sets `--cg-top` and
   `--cg-foot` for the CSS; `cgFlags` marks which columns are taken (`cg-carded`, `cg-docked`) so the walkthrough and
   the weapons strip go in a free one. The battle card sits under its territory (`cgPlaceBattle` turns the globe so it
   is just above the card), ringed in red by `cgReticle`; `cgBezel` draws the orbit ring with the view's centre. The panels
   wear the player's callsign colour (`--c` on `#screen-contingency`). The campaign theme plays
-  at Contingency's place in the story (`MUSIC.loreLevel`). **The bridge to battles** (`js/contingency-battle.js`):
+  at Contingency's place in the story (`MUSIC.loreLevel`). **Factions and sealed orders** (`js/contingency-orders.js`, the
+  rules; `js/contingency-orders-ui.js`, the panel; CONTINGENCY.md, Factions): `CONT_FACTIONS` (each callsign's strengths,
+  weakness, milestone and orders), `CONT_ORDERS` (the 24, two a tier: name, icon, what it does), `CONT_FX` (every number)
+  and `CONT_ORDER_AT` (T+6, T+12, T+18). A side's file is `side.file` (`contFile`: the picks and their years, the
+  milestone, what it counts, when each called order was last used), made the first time it's asked for, so a campaign
+  from before the factions loads and has its past orders open. `contOrdersTurn` (from `contBeginTurn`) looks for
+  milestones, opens orders and has the rivals pick (`contAiPicks`; they call theirs in `contAiOrders`), and writes the
+  report's "Sealed orders" part. `contPathBy` and `contRoutes` say how far a group can go (a step, Through Road, Silent
+  Running, The Grand Trunk) and `contOrder` holds a path to them; `contOrderUse` calls one with a button. In auto-resolve
+  they count through `contOrderBots` and `contOrderMul` (`CONT_ODDS`). In a battle `contKit` lands what they bring, the
+  relay convoy comes in from `contBattleCheck` (`contConvoy`), a hired crew is a card (`crew`), and prices and paces go
+  through `contFx(k, colony)` in js/world.js, which asks `contEffect` in a Contingency battle and is 1 in every other
+  game: road, bridge, tunnel and viaduct prices take the colony that pays. The seats' callsigns, orders and convoys are
+  in `S.contingency` (`cs`, `ord`, `convoy`; `checkSave`). The panel (`cgFile`, `cgFileAct`) opens by itself once a year
+  while a pick waits, after the report. Test: `node tools/contingency-factions-test.js` (rules, battles, balance; with
+  a campaign and a battle saved by the version before, in `tools/fixtures`).
+  **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
   victory on an Uplink territory, the Murmur at the territory's level (Colony mode, held until dawn, `TOD_LEN`: 12 minutes,
@@ -7713,6 +7729,8 @@ tools/atlas/              make.py remakes Ithaca I step by step: its land (shape
                           land as small files for other tools
 tools/contingency-atlas-test.js Contingency's territories, borders and crossings are what they always were; markers and taps
                           land on the right territory (Node)
+tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |
+                          balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
