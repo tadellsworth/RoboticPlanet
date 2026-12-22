@@ -13,4 +13,4 @@ for k in sys.argv[1:] or KINDS:
         subprocess.run([H + '/herd', k, K['pick'], W, str(px), '5', '1.0', *L], check=True)
         S = Image.new('RGBA', (px * len(L), px))
         for i, f in enumerate(L): S.paste(crisp(raw(f"{W}/{k}-{K['pick']}-{f}.raw")), (i * px, 0))
-    S.save(os.path.join(ART, K['file']), quality=88, method=6); print(k, K['file'], 'ok', flush=True)
+    S.save(os.path.join(ART, K['file']), quality=K.get('q', 88), method=6); print(k, K['file'], 'ok', flush=True)

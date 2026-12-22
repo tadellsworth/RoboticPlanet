@@ -799,6 +799,7 @@ const ART_MANIFEST = {
   'fauna-beetle-walk-glow-volcanic': { src: 'fauna/beetle-walk-glow.webp', frames: 8, scale: 1.4, anchor: [0.5, 0.5] },
   'fauna-whale-blow': { src: 'fauna/whale-blow.webp', frames: 8 },
   'fauna-alligator-walk-swamp': { src: 'fauna/alligator-walk.webp', frames: 15, scale: 1.941, anchor: [0.618, 0.5] },
+  'fauna-alligator-swim-swamp': { src: 'fauna/alligator-swim.webp', frames: 15, scale: 1.941, anchor: [0.618, 0.5] }, // (in the water: Batch 72)
   'fauna-lizard-walk': { src: 'fauna/lizard-walk.webp', frames: 7, scale: 1.45, anchor: [0.631, 0.5] },
   'fauna-turtle-walk': { src: 'fauna/turtle-walk.webp', frames: 7, scale: 1.12, anchor: [0.473, 0.5] },
   'fauna-crab-walk-tropical': { src: 'fauna/crab-walk.webp', frames: 7, scale: 1.15, anchor: [0.43, 0.5] },

@@ -6996,7 +6996,7 @@ The crude-looking animals are rendered sprites (ART_GUIDE Batch 60, style A "Ren
 drawn by `faunaArtDraw` in `js/wildlife.js`, the code shapes kept as the fallback). About 220 KB. The rest followed in
 Batch 61 (`renderer/b/fauna_kin.js`, `renderer/tools/render_fauna2.sh`), about 300 KB more, mostly loaded with its biome;
 the heron on its own rig (Batch 63, `renderer/b/fauna_heron.js`, about 50 KB, loaded with the Blackwater swamp), and the
-wildebeest, bison, deer and alligators redrawn realistic (Batch 71, `renderer/herd`, the owner's picks, about 380 KB more).
+wildebeest, bison, deer and alligators redrawn realistic (Batch 71, `renderer/herd`, the owner's picks, about 380 KB more), and the alligator swimming (Batch 72, about 64 KB, loaded with Blackwater).
 The war's leftovers have art (ART_GUIDE Batch 62, the owner's picks, about 2 MB, the carpets and stumps loaded with their
 biome): the healing ground is a "creeping carpet" per biome (`heal-<b>`, `heal-flowers-<b>`, the shared `heal-order`, made by
 `renderer/terrain/heal_carpet.py`; `paintHealArt` in `js/warfx.js`), scrap the game's own robots fallen and charred with a
@@ -7227,6 +7227,12 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   the noise stay empty until it has been quiet `FAUNA_QUIET` (40) game seconds; then the animals come back in from off
   the view. They step aside from robots and convoys, and a warbot on the move puts a herd to flight. No carrion birds come to wrecks
   (the owner, Nov 23 2026: robots leave nothing to eat); `faunaCarrion` is no longer called.
+- **Alligators swim** (`GATOR`, `gatorTick`): one near a pond walks to the bank, slides in, swims about lazily, lies still with its
+  eyes and back showing, then climbs out wet and basks; half of them or more are in the water at any time. Frightened, one
+  in or near the water dashes in, sinks out of sight for some seconds and comes up again; one far from water runs as
+  before. They keep to open water (`gatorOpen`: no lava, fords, tidal flats, ice, oil, nor under bridges, track, pipes or
+  buildings), and dive when a ship comes close. If their water is bridged or built on they dive and swim clear; if
+  it is filled in or drained they are on land. With no pond nearby they stay ashore. Their eyes shine orange at night.
 - **The Murmur** (read only: `murmurNight`, `dayClock` and `NIGHT_FROM`, the nests, mounds and tunnel exits, the
   packs; `faunaMurmur`): `FAUNA_DREAD` (75) seconds before a Murmur night the day animals within 18 tiles of a nest or
   exit flee from it and the rest bed down early, and `faunaHush` hushes the day calls and the insects' daytime drone in
@@ -7250,7 +7256,7 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
   keep their code shapes. Batch 61 did the rest the same way: the alligator, lizard, turtle, crab and blind crawler
   (top-down), the foxes, hares, deer, bison, wildebeest and switchtail (side on, `side` pose: walk, run, standing and
   grazing frames; the herds and the alligator redrawn in Batch 71, 12-frame walks and runs whose steps match the ground
-  covered, `stride` in `FAUNA_KINDS`), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
+  covered, `stride` in `FAUNA_KINDS`; its `swim` pose is Batch 72), the swimming goose, perched owls (face on) and crow, crows, ravens and gulls in flight, the dusk bat
   (banked frames), the ember moth, the sailwing and cavewing, the leaping fish and the dolphin. Batch 63 gave the heron its
   own rig (`wade` pose, side on: a wading step, standing with the S of the neck tucked, the strike shooting the neck out
   to the water on the code's 0.4 s, coming back up with a fish about every other strike, wings up and down while it
