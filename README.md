@@ -7037,7 +7037,8 @@ Boulders, Ore veins and Crystal clusters are dressed for each biome (ART_GUIDE B
 570 KB, each set loaded with its biome): one shape per resource everywhere, the biome's rock and what lies on it (snow,
 moss, ash, leaves, sulphur, Bloom caps); `boulder-<b>`, `ore-<b>`, `crystal-<b>` (`depositSet`) with the Ore's and
 Crystal's light at night (`<key>-glow-<b>`, and the Bloom's and the Hollow's Boulders; `drawResGlow`, on screen at the
-screen's sharpness, not in the 16 px glow map, which blurred it up close). `resArt` takes
+screen's sharpness, not in the 16 px glow map, which blurred it up close; the plants
+that glow, the Bloom's, the Hollow's and the ash's, the same zoomed in, each leaning with its plant: `drawPlantGlow`). `resArt` takes
 the tile's own region's version (two-biome maps pick per tile), else the Desert's (`resources/*.webp`); modelled in
 `renderer/b/deposits.js` (`renderer/tools/render_deposits.sh`, `install_deposits.py`). Argos (and so every space map:
 The Ring, Orbital platforms, The Graveyard, The Void Fleet) draws the Desert's set, its own grey one not loaded (the owner,
