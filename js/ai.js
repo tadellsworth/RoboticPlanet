@@ -262,7 +262,7 @@ function aiHomeFirst(p, lander) {
   const top = Math.max(0, ...Object.values(per));
   if (top < H.n || top <= mine) return;
   P.homeFirst = S.time + H.hold;
-  const T = P.stormOn || (P.cmd && P.cmd.storm ? { id: P.march, base: P.cmd.b } : null), eb = T && getE(T.base);
+  const T = P.stormOn, eb = T && getE(T.base);
   const closing = !!(eb && eb.sg && eb.sgBy === p && eb.sgT >= siegeSecs(eb) * 0.5);
   if (T && !closing) { const r = rallyById(T.id); if (r) recallRally(r.id); if (P.march === T.id) P.march = 0; P.stormOn = null; }
   const m = P.march && rallyById(P.march);
@@ -1800,7 +1800,6 @@ function aiThink(p) {
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
-  if (P.cmd) aiCommand(p); // (a march or storm led by a commander: aiCommands)
   // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout.)
   if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
@@ -1950,7 +1949,7 @@ function aiThink(p) {
   if (march && P.easyFin === march.id) {
     if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
     else aiEasyRoll(p, lvl, enemy, march);
-  } else if (march && !P.cmd && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -2068,7 +2067,7 @@ function aiMurmur(p, lvl, lander, smart) {
   }
   // 0b) A road its carriers keep turning back on from the Murmur: by day, with the army to spare, a few warbots to
   //     clear it (aiRoadGuard; with a smaller army, two against one or two Murmur alone).
-  if (aiCmdMass(p)) return; // (a decisive march first)
+  if (aiMassing(p)) return; // (a decisive march first)
   if (!night && aiRoadGuard(p, aiArmyOf(p) >= lvl.threshold + AI_NEST_SPARE)) return;
   // 1) Exits near its land, nearest first (the first three it might reach). By day, with nothing up round it, the
   //    garrisons send even the warbots they keep at home (all: only the Command Base keeps its own): a quiet exit is
@@ -6081,6 +6080,46 @@ function aiPush(p, lvl, army, enemyArmy) {
 }
 
 /**
+ * One wave (Dec 22 2026). On the bench the rival's first march, at minute 5 to 9, settled most games: with twice the
+ * turtler's army it sent half of it (12 of 22) and lost most of them, and with them its lead. aiSpare counts the robots
+ * inside garrisons only, less what each keeps, and at a time when most were walking to one (11 of 29) it had 4 to send.
+ * With `lead` times the enemy's army and `plus` more, a march of Warlord's and up is every garrison's (its Command Base
+ * keeps its own) and takes along those on their way to one (aiLoose), and while it gathers for one with a decisive lead
+ * nothing else takes its robots (aiMassing: 11 of 28 went to clear a Murmur exit, with 13 against it).
+ * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
+ */
+const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6 };
+function aiWave(p, army, foes) { return aiSharp(p) && army >= foes * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time); }
+/** p's armed robots on their way to a garrison (not to its Command Base or a Bunker), fit and charged, nearest (i, j) first. */
+function aiLoose(p, i, j) {
+  const zone = S.zone[tIdx(i, j)], out = [];
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== p || u.inside || u.grp || !u.task || u.task.type !== 'garrison' || !isArmy(u) || !botArmed(u) || u.hp < u.maxHp * AI_WAVE.fit || (u.bat ?? 100) < BATTERY.low || !agFree(u)) continue;
+    const g = getE(u.task.bld);
+    if (!g || g.dead || g.type === 'lander' || BDEFS[g.type].bunker || S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] !== zone) continue;
+    out.push({ u, d: dist2(u.x, u.y, i, j) });
+  }
+  out.sort((a, c) => a.d - c.d || a.u.id - c.u.id);
+  return out.map((o) => o.u);
+}
+/** aiSpare for a wave: with those on their way to a garrison (aiLoose). */
+function aiWaveSpare(p, at, all) {
+  const sp = aiSpare(p, at, all), us = aiLoose(p, at.x, at.y), sh = us.filter((u) => BOTS[u.type].shield).length;
+  if (us.length) { sp.n += us.length; sp.shields += sh; sp.by.push([us.length, sh]); }
+  return sp;
+}
+/** Up to n of those (aiLoose) with the march that has just set off for flag r, all of it paced to arrive together. How many joined. */
+function aiWaveJoin(p, r, n) {
+  const us = n > 0 ? aiLoose(p, Math.floor(r.x), Math.floor(r.y)).slice(0, n) : [];
+  let slot = rallyMembers(r.id).length;
+  for (const u of us) { readyForOrder(u); u.post = 0; u.path = null; u.task = { type: 'hold', rally: r.id, slot: slot++ }; }
+  if (us.length) { const all = rallyMembers(r.id).filter((u) => u.task.type === 'hold'); marchTogether(all); paceOrder(p, all, Math.floor(r.x), Math.floor(r.y)); }
+  return us.length;
+}
+/** Is p gathering for a march with a decisive lead (P.massFor.lead)? */
+function aiMassing(p) { const M = S.players[p].massFor; return aiSharp(p) && !!M && !!M.lead && M.until > S.time; }
+
+/**
  * A march by a Medium, Normal or Hard rival p (its army `army`, the enemy's `enemyArmy`) on an enemy garrison: the one
  * that takes the fewest to beat (what taking it takes, aiTakeNeed, and never less than the plain march sends: twice
  * its attack threshold, or against a crushed rival twice the enemy's army and two more, and the guns that cover the
@@ -6128,7 +6167,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     if (r > g && rp.first && (!routeHeld || r < routeHeld.need)) routeHeld = { b, need: r, gun: rp.first };
     return Math.max(g, r);
   };
-  let tgt = null, spot = null, size = 0, take = 0, bs = Infinity, hard = null, hs = Infinity, storm = false;
+  let tgt = null, spot = null, size = 0, bs = Infinity, hard = null, hs = Infinity, storm = false;
   const strong = S.victory !== 'uplinks' && army >= enemyArmy * 1.5 + 4;
   // The last fight of a free-for-all (three or four colonies, one rival left): a storm of a crushed rival draws on every
   // garrison, front forts, Keeps and the Command Bases it took too (its own keeps its home guard). The colony that won
@@ -6137,13 +6176,14 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // clock). A Hollow colony short of parts can make this same call if its base is safe.
   const fullGarrisons = (finish && !(P.homeCall > S.time)) ||
     (crushing && nColonies() >= 3 && S.players.every((Q) => Q.absent || Q.out || Q.id === enemy || !foes(p, Q.id)));
+  // (aiWave: with the bigger army it goes in one wave, every garrison's and those on their way to one too)
+  const wave = aiWave(p, army, enemyArmy), allIn = fullGarrisons || wave, spare = wave ? aiWaveSpare : aiSpare;
   const eb = getE(S.players[enemy].lander), by = strong && eb && !eb.dead && eb.owner === enemy && !aiBeaten(P, eb, 30) && !aiGraveHomeShut(eb) ? aiStage(p, eb) || spotBy(eb) : null;
-  const allIn = fullGarrisons || aiCommands(p); // (a commander's storm: every garrison's, all in one wave, AI_CMD.army)
   if (by) {
-    const sp = aiCmdSpare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag');
+    const sp = spare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag');
     const rpS = sharp && aiRoutePrice(p, by.i, by.j);
     if (rpS && rpS.later) return true; // (next think: AI_LATER)
-    const takeS = (k) => Math.max(Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9), aiCommands(p) ? aiCmdWhole(eb, enemyArmy, k) : 0); // (aiSharp: the way there too; Sovereign facing a turtle, its margin; a commander's: the enemy's whole army)
+    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -6155,14 +6195,11 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     // A weak field army says little about fixed defences. Use the smaller assault only when the base lacks heavy gun cover.
     const heavy = crushing && n < g && aiFire(aiGuards(eb.owner, eb.x, eb.y, 2, eb).filter((e) => aiDefReach(e.b)), 0) >= AI_HEAVY;
     const go = crushing && !heavy ? Math.max(finish || Math.max(8, enemyArmy * 2 + 2), Math.min(g, Math.ceil(whole * 0.6))) : Infinity;
-    if (n >= Math.max(4, g) || n >= go) { tgt = eb; spot = by; size = n; take = Math.min(g, n); storm = true; }
+    if (n >= Math.max(4, g) || n >= go) { tgt = eb; spot = by; size = n; storm = true; }
     else if (crushing && !heavy && army >= enemyArmy * 3 + 4) { storm = true; hard = { b: eb, need: go - 2 }; } // (overwhelming: it masses for that, and marches on nothing else)
     else if (g <= army - 2 && S.time - (P.stormT || (P.stormT = S.time)) < 240) { storm = true; hard = { b: eb, need: g }; }
   }
   if (!storm || tgt) P.stormT = 0;
-  // (With the bigger army a commander's march is one wave too, every garrison's: 10 of 27 sent at an Outpost met the
-  // turtler's 11 and were lost to the last; it counts on `field` of the enemy's army coming to meet it.)
-  const wave = aiCmdLead(p, enemy), meet = wave ? Math.ceil(enemyArmy * AI_CMD.field) + 2 : 0;
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
     if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
@@ -6170,7 +6207,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
     // enough to finish it.)
-    const sp = (wave ? aiCmdSpare : aiSpare)(p, { x: at.i, y: at.j }, wave ? 'storm' : 'flag'), avail = sp.n, g0 = Math.max(meet, needBase(b, at, sp));
+    const sp = spare(p, { x: at.i, y: at.j }, wave ? 'storm' : 'flag'), avail = sp.n, g0 = needBase(b, at, sp);
     const rest = dist(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
     // (the way there, aiRoutePrice, only adds to what it takes: one that can't win without it isn't priced, Dec 8 2026)
     if (g0 + rest >= bs && g0 + rest >= hs) continue;
@@ -6178,7 +6215,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     if (later) return true;
     if (sc >= bs && sc >= hs) continue;
     const n = pushing || wave ? Math.min(30, avail) : Math.min(crushing ? 30 : 22, crushing ? avail : avail - 2, Math.max(14, g + 2)); // (a Warden's push: all it can gather)
-    if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; take = g; } }
+    if (n >= g && !aiBeaten(P, b, n)) { if (sc < bs) { bs = sc; tgt = b; spot = at; size = n; } }
     else if (sc < hs && g <= 28) { hs = sc; hard = { b, need: g }; }
   }
   // (aiSharp: held back by the way there, the first gun on it is the march's target when it can be taken: the guns
@@ -6188,22 +6225,16 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     if (at) {
       const sp = aiSpare(p, { x: at.i, y: at.j }, 'flag'), g = needAt(gun, at, sp), n = Math.min(crushing ? 30 : 22, sp.n - (crushing ? 0 : 2), Math.max(14, g + 2));
       if (later) return true;
-      if (n >= g && !aiBeaten(P, gun, n)) { tgt = gun; spot = at; size = n; take = g; storm = false; }
+      if (n >= g && !aiBeaten(P, gun, n)) { tgt = gun; spot = at; size = n; storm = false; }
       else if (g <= 28 && !hard) hard = { b: gun, need: g };
     }
   }
   // (After a think of long searches it sets off at the next: the squad's own ways, paceSquad, are as long again.)
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
-  // (aiCommands: a march of AI_CMD.n or more, and a storm, goes under a commander, as a player's Army Group can.)
-  const led = tgt && size >= AI_CMD.n && aiCommands(p) ? aiCmdMarch(p, tgt, spot, size, (storm && allIn) || wave ? 'all' : true, storm, take) : 0; // (0: no commander for it, it marches as it always did; -1: walls in the way)
-  if (led > 0) {
-    if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (as below)
-    if (sov) aiSovFeint(p, tgt);
-    return true;
-  }
-  if (tgt && !led) {
-    const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
+  if (tgt) {
+    let { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, (storm && fullGarrisons) || wave ? 'all' : true, false, true);
+    if (sent && wave) sent += aiWaveJoin(p, rally, size - sent);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
     else if (sent) {
       P.march = rally.id; P.lastMarch = S.time; P.massFor = null; P.marchN = sent;
@@ -6215,7 +6246,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
       if (sov) aiSovFeint(p, tgt); // (Sovereign: a second band at the foe's weakest place, the far side)
       return true;
     }
-  } else if (!tgt && hard) {
+  } else if (hard) {
     // Held back: it masses for it, its Missiles and bomber soften the spot meanwhile, and a Bulwark comes to lead.
     P.massFor = { need: hard.need + 2, until: S.time + 240, march: true, lead: strong }; // (`lead`: with a decisive lead its warbots stay home off the crates meanwhile, see lootHeld)
     P.siegeAt = { x: hard.b.x, y: hard.b.y, until: S.time + 60 };
@@ -6504,255 +6535,6 @@ function aiStorm(p) {
   const g = getE(r.first);
   if (!g || g.dead || !foes(g.owner, p)) r.first = aiFirstGun(eb.owner, Math.floor(r.x), Math.floor(r.y));
   P.siegeAt = { x: eb.x, y: eb.y, until: S.time + 30 };
-}
-
-/**
- * Marches led by a commander (Dec 22 2026, Warlord and up). An ordinary march walks to a flag beside its target in single
- * file, and is shot down from the front as it comes. The Commanders a player can put on an Army Group (js/sim.js
- * "Commanders") gather out of the guns' reach first, mend and reload, look for the way in with the fewest guns, go in
- * together in ranks with the Bulwarks in front, take the guns one at a time, and fall back when the fight turns (on
- * tools/commander-bench.js the same army won 28 fights of 30 under one, and 15 under a plain order, for half the losses).
- * So a march of AI_CMD.n robots or more becomes an Army Group of the rival's with a commander on Push (aiCmdMarch):
- * the player's own tool, with nothing added. What to go for and how many it takes is aiMarch's to say, as before; how
- * to fight it is the commander's. P.cmd: { g the group, b the target, foe its owner, storm, n sent, t since, go (attacks
- * seen), short (since when it waits for more), done (since when the target is taken) }; P.march is the group's flag.
- * The rival's part besides (none of it the commander's own business): it gathers at its garrison nearest the target
- * (aiCmdMuster); a gun whose reach the way there crosses (a Mortar Pit over a pass, which killed 11 of a band of 20 as it
- * walked by in ranks) is taken first (aiCmdGate, P.cmd.main the target meanwhile), then the target; and it halts for
- * the ranks to close up every AI_CMD.leap legs only, till it is AI_CMD.close tiles off; and within AI_CMD.at tiles of
- * the target it goes for it from where it is, rather than walk on past its guns to the thinnest side.
- * aiCommand, each think: it waits for the stragglers of a long walk (AI_CMD.walk s), brings more robots when the
- * commander finds itself too weak, and after AI_CMD.wait s of that calls it off and masses for it (P.massFor). With the
- * target taken it goes on to the next fort within AI_CMD.roll tiles that it can take (aiCmdNext), or home. Called off
- * after AI_CMD.tries attacks, with under AI_CMD.left of it left, after AI_CMD.most s, or when its base needs it (aiHomeFirst).
- * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
- */
-const AI_CMD = { n: 6, style: 1, walk: 90, wait: 60, call: 10, tries: 3, left: 0.4, most: 720, rest: 12, roll: 20, leap: 3, close: 24, gates: 6, at: 18, army: 1.1, guns: 0.5, over: 2, clear: 20, ready: 20, lead: [1.25, 2], field: 0.8, fit: 0.6, still: 0.85, shots: 0.35, fore: 40 };
-function aiCommands(p) { return aiSharp(p); }
-/**
- * What a commander's storm of Command Base eb takes, against its owner's whole army (`foes`), not only what stands by it
- * now: by the time the band is there, all of it is (14 robots with 22 at home met 13 and were lost). In the commander
- * bench a fort whose guns are worth 35 (aiGunNeed) with 7 robots by it beat 20 every time and lost to 30 every time.
- */
-function aiCmdWhole(eb, foes, shields) { return Math.ceil(foes * AI_CMD.army + aiGunNeed(eb, shields) * AI_CMD.guns + AI_CMD.over - 1e-9); }
-/** Up to n armed robots out of p's garrisons for a march to (i, j), as sendToRally draws them (Bulwarks and Torches first). */
-function aiCmdDraw(p, i, j, n, rear) {
-  const us = [];
-  for (const b of rallySources(p, i, j, rear, false)) while (us.length < n && spareFrom(b, rear, false) > 0) {
-    const u = takeArmed(b, false, true);
-    if (!u) break;
-    u.inside = 0; u.task = null; u.path = null;
-    us.push(u);
-  }
-  if (rear === 'all') for (const u of aiCmdLoose(p, i, j)) {
-    if (us.length >= n) break;
-    cancelTask(u); u.task = null; u.path = null;
-    us.push(u);
-  }
-  return us;
-}
-/**
- * p's armed robots on their way to a garrison (not to its Command Base or a Bunker), nearest (i, j) first: a commander's
- * wave takes them along. Counted by the garrisons alone, a rival with 29 robots to 13 had 4 to send and sat out its lead
- * (Long haul 17, minute 12: 11 were walking to a garrison).
- */
-function aiCmdLoose(p, i, j) {
-  const zone = S.zone[tIdx(i, j)], out = [];
-  for (const u of S.bots) {
-    if (u.dead || u.owner !== p || u.inside || u.grp || !u.task || u.task.type !== 'garrison' || !isArmy(u) || !botArmed(u) || u.hp < u.maxHp * AI_CMD.fit || (u.bat ?? 100) < BATTERY.low || !agFree(u)) continue;
-    const g = getE(u.task.bld), k = tIdx(Math.floor(u.x), Math.floor(u.y));
-    if (!g || g.dead || g.type === 'lander' || BDEFS[g.type].bunker || S.zone[k] !== zone) continue;
-    out.push({ u, d: dist2(u.x, u.y, i, j) });
-  }
-  out.sort((a, c) => a.d - c.d || a.u.id - c.u.id);
-  return out.map((o) => o.u);
-}
-/** aiSpare, and with every garrison's going ('storm') those on their way to one too (aiCmdLoose): the rivals whose marches a commander leads. */
-function aiCmdSpare(p, at, all) {
-  const sp = aiSpare(p, at, all);
-  if (all !== 'storm' || !aiCommands(p)) return sp;
-  const us = aiCmdLoose(p, at.x, at.y), sh = us.filter((u) => BOTS[u.type].shield).length;
-  if (us.length) { sp.n += us.length; sp.shields += sh; sp.by.push([us.length, sh]); }
-  return sp;
-}
-/** Is p gathering for a march with a decisive lead? Nothing else takes its robots meanwhile (11 of 29 went to clear a Murmur exit, with 13 against it). */
-function aiCmdMass(p) { const P = S.players[p]; return aiCommands(p) && !!P.massFor && !!P.massFor.lead && P.massFor.until > S.time; }
-/** A march of `size` on building tgt (its free tile `spot`) under a commander: how many went, or 0. */
-function aiCmdMarch(p, tgt, spot, size, rear, storm, need) {
-  const P = S.players[p], us = aiCmdDraw(p, spot.i, spot.j, size, rear);
-  if (!us.length) return 0;
-  const br = squadBreach(us, spot.i, spot.j), walled = br.need > br.shots; // (walls in the way it can't shoot through)
-  const id = walled ? 0 : agNew(p, us.map((u) => u.id)), g = typeof id === 'number' && id ? agById(id) : null;
-  if (!g || !aiCmdOn(p, g, tgt, true)) {
-    if (g) agDisband(g, true); else for (const u of us) callBack(u);
-    if (walled) { aiWalled(P, tgt); return -1; }
-    return 0;
-  }
-  if (!aiRides(p)) g.walk = 1;
-  P.cmd = { g: g.id, b: tgt.id, foe: tgt.owner, storm: storm ? 1 : 0, n: us.length, t: S.time, go: 0, short: 0, done: 0, main: 0, gates: 0, need: Math.ceil(need || 0) };
-  P.march = g.flag; P.lastMarch = S.time; P.massFor = null; P.marchN = us.length;
-  P.siegeAt = { x: tgt.x, y: tgt.y, until: S.time + 150 };
-  return us.length;
-}
-/** Puts group g's commander on building b (from where it stands: cmdPush), gathering at the garrison nearest b. Whether it did. */
-function aiCmdOn(p, g, b, fresh) {
-  if (cmdSet(g, 'push', [[b.x, b.y]], b.id, AI_CMD.style)) return false;
-  const o = g.ord, us = agMembers(g), r = agFlag(g);
-  if (!fresh) { o.m = aiCmdMuster(p, us, b, true); cmdPhase(g, 'gather'); o.n = 0; o.more = 1; if (o.m && aiCmdStraight(g, us, b)) return true; if (o.m && cmdPress(g, us, CMD.style[o.st])) return true; } // (standing together, fit and strong enough: straight on)
-  o.m = aiCmdMuster(p, us, b, !fresh) || cmdMuster(g, us, b.x + 0.5, b.y + 0.5);
-  if (o.m) { cmdPhase(g, 'gather'); o.n = 0; o.more = 1; r.x = o.m[0] + 0.5; r.y = o.m[1] + 0.5; } else o.ph = '';
-  return true;
-}
-/** Where p's march on b gathers: by its garrison nearest b that holds Ammo, CMD.clear tiles off at least (AI_CMD.clear for a storm: gathered 11 tiles from the base, a band of 29 bled for three minutes), out of the guns' reach and with no enemy army by it; or null. */
-function aiCmdMuster(p, us, b, out) {
-  const at = cmdMiddle(us), T = bCentre(b), clear = b.type === 'lander' ? AI_CMD.clear : CMD.clear;
-  let best = null, bs = Infinity;
-  for (const e of S.buildings) {
-    if (e.dead || !e.built || e.owner !== p || !BDEFS[e.type].mil || BDEFS[e.type].bunker) continue;
-    const d = Math.max(1, dist(e.x, e.y, T.x, T.y)), s = cmdTile(p, e.x + ((T.x - e.x) / d) * 3, e.y + ((T.y - e.y) / d) * 3, at.z, true, 3);
-    if (!s) continue;
-    const dT = dist(s[0], s[1], T.x, T.y), sc = dT + dist(s[0], s[1], at.x, at.y) * 0.5 + Math.max(0, clear - dT) * 3 + ((e.stock.ammo || 0) > 0 ? 0 : 8) + cmdGunsAt(p, s[0] + 0.5, s[1] + 0.5, 3).length * 8 + cmdFoesAt(p, s[0], s[1], 8).n * 2;
-    if (sc < bs) { bs = sc; best = s; }
-  }
-  if (out) { // (already out there: where it stands, clear of the guns, rather than back at a garrison of its own)
-    const s = cmdTile(p, at.x, at.y, at.z, true, 4), dT = s && dist(s[0], s[1], T.x, T.y);
-    if (s && dT + Math.max(0, clear - dT) + cmdGunsAt(p, s[0] + 0.5, s[1] + 0.5, 2).length * 8 + cmdFoesAt(p, s[0], s[1], 8).n * 2 < bs) best = s;
-  }
-  return best;
-}
-/** The first enemy gun whose reach commander g's way in crosses before its last stretch (not one it is after, nor one that reaches where it goes in from), or null. */
-function aiCmdGate(p, g) {
-  const o = g.ord, way = o.way || [], end = o.a || way[way.length - 1];
-  if (!end) return null;
-  const last = new Set(cmdGunsAt(p, end[0] + 0.5, end[1] + 0.5, 0.5).map((e) => e.id));
-  let x = 0, y = 0; { const at = cmdMiddle(agMembers(g)); x = at.x; y = at.y; }
-  for (const w of way) {
-    const n = Math.max(1, Math.ceil(dist(x, y, w[0] + 0.5, w[1] + 0.5) / 3));
-    for (let k = 1; k <= n; k++) {
-      const hot = cmdGunsAt(p, x + ((w[0] + 0.5 - x) * k) / n, y + ((w[1] + 0.5 - y) * k) / n, 0).filter((e) => e.id !== o.sub && e.id !== o.tb && !last.has(e.id));
-      if (hot.length) return hot.sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id)[0];
-    }
-    x = w[0] + 0.5; y = w[1] + 0.5;
-  }
-  return null;
-}
-/** The commander's march is over: its robots go home. */
-function aiCmdEnd(p) {
-  const P = S.players[p], g = agById(P.cmd.g);
-  if (g) { if (P.march === g.flag) P.march = 0; agDisband(g, true); }
-  P.cmd = null;
-}
-/** The next thing is close by and band us can still fight: straight at it from where it stands (sent to mend first, half of 19 were on their way home with the enemy's Outpost 3 tiles off). Whether it went. */
-function aiCmdStraight(g, us, b) {
-  const at = cmdMiddle(us), T = bCentre(b);
-  if (!us.length || dist2(at.x, at.y, T.x, T.y) > AI_CMD.at * AI_CMD.at) return false;
-  let hp = 0, am = 0; const go = us.filter((u) => u.task && u.task.type === 'hold' && !u.task.phase && botArmed(u));
-  for (const u of go) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
-  if (go.length < 3 || go.length < us.length * 0.5 || hp < go.length * AI_CMD.fit || am < go.length * AI_CMD.shots) return false;
-  for (const u of go) u.task.go = 1;
-  g.ord.n = 1; g.ord.n0 = go.length;
-  cmdPhase(g, 'strike'); marchTogether(go);
-  return true;
-}
-/** Has band us, with what the gun on the way cost it, still enough for building b? (Else the next thing in reach it can take, aiCmdNext, or home.) */
-function aiCmdStill(p, us, b) {
-  let hp = 0, sh = 0; for (const u of us) { hp += u.hp / u.maxHp; if (BOTS[u.type].shield) sh++; }
-  const need = b.type === 'lander' ? aiCmdWhole(b, aiArmyOf(b.owner), sh) : aiTakeNeed(b, aiLevel(p), sh);
-  return hp >= need * AI_CMD.still;
-}
-/**
- * Nothing left in reach that band us can take as it stands: with a fort of its own by now within AI_CMD.fore tiles of the
- * enemy's Command Base it gathers there for a storm of it, mending and reloading, with what else comes up (aiCommand's
- * `lack`), rather than walk home and leave the fort it took. Once a march. Whether it does.
- */
-function aiCmdBase(p, g, us) {
-  const P = S.players[p], C = P.cmd, eb = getE((S.players[C.foe] || {}).lander);
-  if (C.fore || !eb || eb.dead || eb.owner !== C.foe || aiGraveHomeShut(eb) || us.length < AI_CMD.n || !aiCmdLead(p, C.foe)) return false;
-  const T = bCentre(eb), at = cmdMiddle(us);
-  if (dist2(at.x, at.y, T.x, T.y) > AI_CMD.fore * AI_CMD.fore * 1.5 || !S.buildings.some((b) => !b.dead && b.built && b.owner === p && BDEFS[b.type].mil && !BDEFS[b.type].bunker && dist2(b.x, b.y, T.x, T.y) <= AI_CMD.fore * AI_CMD.fore)) return false;
-  C.fore = 1;
-  if (!aiCmdOn(p, g, eb)) return false;
-  C.b = eb.id; C.storm = 1; C.n = us.length; C.t = S.time; C.go = C.short = C.done = C.gates = 0; C.need = 0;
-  P.lastMarch = S.time; P.siegeAt = { x: eb.x, y: eb.y, until: S.time + 150 };
-  return true;
-}
-/** Is p's army so much bigger than q's that a commander's march is one wave, every garrison's (AI_CMD.lead)? */
-function aiCmdLead(p, q) { return aiCommands(p) && aiArmyOf(p) >= aiArmyOf(q) * AI_CMD.lead[0] + AI_CMD.lead[1] && !(S.players[p].homeCall > S.time); }
-/** The next enemy fort within AI_CMD.roll tiles of band us that it can take as it stands, or null. */
-function aiCmdNext(p, us) {
-  const P = S.players[p], lvl = aiLevel(p), at = cmdMiddle(us), n = us.length;
-  let hp = 0, sh = 0; for (const u of us) { hp += u.hp / u.maxHp; if (BOTS[u.type].shield) sh++; }
-  let best = null, bs = Infinity;
-  for (const b of S.buildings) {
-    if (b.dead || !b.built || !foes(b.owner, p) || b.owner < 0 || !BDEFS[b.type].mil || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue;
-    const d = dist(b.x, b.y, at.x, at.y);
-    if (d > AI_CMD.roll || aiBeaten(P, b, n)) continue;
-    const need = aiTakeNeed(b, lvl, sh), sc = need + d * 0.3 - (b.type === 'lander' ? 6 : 0);
-    if (need > hp || sc >= bs) continue;
-    bs = sc; best = b;
-  }
-  return best;
-}
-function aiCommand(p) {
-  const P = S.players[p], C = P.cmd, g = agById(C.g), us = g ? agMembers(g).filter(botArmed) : [];
-  if (!g || g.paused || !cmdOn(g) || P.march !== g.flag || !us.length) { aiCmdEnd(p); return; }
-  const o = g.ord, b = getE(C.b), K = CMD.style[o.st];
-  if (!b || b.dead || b.owner !== C.foe) {
-    // (the gun in the way is down: on to what it was sent for)
-    const M = C.main ? getE(C.main) : null;
-    if (C.main) C.main = 0;
-    if (M && !M.dead && foes(M.owner, p) && aiCmdStill(p, us, M) && aiCmdOn(p, g, M)) { C.b = M.id; C.foe = M.owner; C.go = C.short = C.done = 0; return; }
-    // Taken (or gone): on to the next, else home once it is quiet there.
-    if (!C.done) C.done = S.time;
-    const nx = S.time - C.done >= 2 ? aiCmdNext(p, us) : null;
-    if (nx && aiCmdOn(p, g, nx)) {
-      C.b = nx.id; C.foe = nx.owner; C.storm = nx.type === 'lander' ? 1 : 0; C.n = us.length; C.t = S.time; C.go = C.short = C.done = C.gates = 0;
-      P.lastMarch = S.time; P.siegeAt = { x: nx.x, y: nx.y, until: S.time + 150 };
-    } else if (!nx && S.time - C.done >= 4 && aiCmdBase(p, g, us)) { /* (on to the enemy's base, from the fort it has just taken) */ }
-    else if (S.time - C.done > AI_CMD.rest && (S.time - (g.hitT ?? -99) > 6 || S.time - C.done > 60)) aiCmdEnd(p);
-    return;
-  }
-  P.siegeAt = { x: b.x, y: b.y, until: S.time + 60 };
-  if ((o.n || 0) > C.go) { // (off on an attack: what becomes of it is remembered, aiBattles)
-    C.go = o.n; C.short = 0;
-    const gun = o.ph === 'go' && !C.main && C.gates < AI_CMD.gates ? aiCmdGate(p, g) : null;
-    if (gun) { C.gates++; C.main = b.id; if (aiCmdOn(p, g, gun)) { C.b = gun.id; C.foe = gun.owner; C.go = C.short = 0; return; } C.main = 0; }
-    if (o.ph === 'go') { const way = o.way.slice(o.wi); o.way = way.filter((w, k) => k === way.length - 1 || k % AI_CMD.leap === AI_CMD.leap - 1 || dist(w[0], w[1], b.x, b.y) <= AI_CMD.close); o.wi = 0; }
-    (P.fights = P.fights || []).push({ x: b.x, y: b.y, n: us.length, t: S.time, ids: us.map((u) => u.id) });
-  }
-  // Beside it already, on the way round to its thin side: they go for it from here, not past its guns.
-  if (o.ph === 'go' && us.length) { const at = cmdMiddle(us), T = bCentre(b); if (dist2(at.x, at.y, T.x, T.y) <= AI_CMD.at * AI_CMD.at) cmdPhase(g, 'strike'); }
-  const idle = o.ph === 'gather' || o.ph === 'back';
-  if (us.length < C.n * AI_CMD.left || (idle && C.go >= AI_CMD.tries) || (S.time - C.t > AI_CMD.most && !aiOnClock(p, rallyById(g.flag)))) {
-    (P.beaten = P.beaten || []).push({ x: b.x, y: b.y, n: C.n, until: S.time + 300 });
-    aiCmdEnd(p);
-    return;
-  }
-  if (o.ph !== 'gather' || !o.m) return;
-  const walk = aiMarchTime(getE(P.lander), rallyById(g.flag), AI_CMD.walk);
-  // (it doesn't set off while the far garrisons' are still on their way; once most are there nobody rides off to mend by Troop
-  // Carrier (a band of 29 was ferried about for three minutes, and its lead was gone), and it goes with those that are ready soon after)
-  if (!C.go && !C.here) {
-    if (us.filter((u) => dist2(u.x, u.y, o.m[0] + 0.5, o.m[1] + 0.5) <= 36).length >= Math.min(us.length * 0.75, C.need || 99) || S.time - C.t >= walk) { C.here = S.time; o.t = Math.min(o.t, S.time - AI_CMD.ready); g.walk = 1; }
-    else o.t = S.time;
-  }
-  // Too weak for what it has found there: more robots, or else it is called off, and the rival masses for it.
-  if (!o.wT) return;
-  const f = cmdAgainst(g, { risk: o.wr }), lack = (f.p * K.odds + o.wr * K.guns) * (o.more || 1) - cmdStrength(us);
-  if (lack <= 0) { C.short = 0; return; }
-  if (!C.short) C.short = S.time;
-  if (S.time - (C.callT || -99) >= AI_CMD.call) {
-    C.callT = S.time;
-    const at = { x: o.m[0], y: o.m[1] }, wave = aiCmdLead(p, C.foe), n = Math.min(wave ? aiCmdSpare(p, at, 'storm').n : aiSpare(p, at, 'flag').n - 2, Math.ceil(lack) + 2), add = n >= Math.min(3, lack) ? aiCmdDraw(p, at.x, at.y, n, wave ? 'all' : true) : [];
-    if (add.length) { agTake(g, add); C.n = Math.max(C.n, us.length + add.length); C.short = S.time; return; }
-  }
-  if (S.time - C.short > AI_CMD.wait) {
-    (P.beaten = P.beaten || []).push({ x: b.x, y: b.y, n: us.length, until: S.time + 120 });
-    P.massFor = { need: Math.min(40, us.length + Math.ceil(lack) + 2), until: S.time + 240, march: true };
-    P.soften = { x: b.x, y: b.y, until: S.time + 60 };
-    P.shieldWant = S.time;
-    aiCmdEnd(p);
-  }
 }
 
 /**
@@ -9570,7 +9352,7 @@ function aiPostHold(p, lander) {
     P.postHold = null;
     return;
   }
-  if (quiet || !term || foeNear > AI_POST.most || aiCmdMass(p)) return;
+  if (quiet || !term || foeNear > AI_POST.most || aiMassing(p)) return;
   // (A free tile within reach of the pad its robots can walk to, nearest its base.)
   const z = S.zone[tIdx(lander.x, lander.y)], Rr = Math.ceil(TRADE_POST.pad + 0.5 + MEGA.reach);
   let t = -1, bd = Infinity;
