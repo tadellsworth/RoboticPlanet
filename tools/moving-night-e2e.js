@@ -46,10 +46,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   // The chip, and the clock of the place in view.
   const chip = () => page.evaluate(() => { const e = document.getElementById('night-chip'); return e.hidden ? '' : e.textContent; });
   const at = (c) => page.evaluate((k) => { const L = getE(S.players[ME].lander); S.mn.o += k - mnClock(L.x + 0.5, L.y + 0.5); if (S.mn.o > 1440) S.mn.o -= 720; centerOn(L.x + 1, L.y + 1); }, c);
-  await at(440); await page.waitForTimeout(600);
+  const chipSays = (w) => page.waitForFunction((q) => document.getElementById('night-chip').textContent.startsWith(q), w, { timeout: 15000 }).catch(() => {}); // (a slow machine draws late)
+  await at(440); await chipSays('Night in');
   const c1 = await chip();
   await shot('2-dusk');
-  await at(600); await page.waitForTimeout(600);
+  await at(600); await chipSays('Dawn in');
   const c2 = await chip();
   check('the chip counts down to night, then to dawn', /^Night in.*\d:\d\d/.test(c1) && /^Dawn in.*\d:\d\d/.test(c2), [c1, c2]);
   await shot('3-night');
