@@ -609,6 +609,7 @@ function contMoves(run) {
     from[g.id] = g.at; g.at = path[path.length - 1]; moved.add(g.id);
   }
   run.moved = [...moved];
+  if (run.mp) run.mp.moves = run.moved.map((id) => [contGroup(run, id).side, from[id], ...run.orders[id]]); // (shown to everyone at the reveal)
   run.battles = [];
   for (let t = 0; t < CONT_MAP.n; t++) {
     const T = run.t[t], here = contGroupAt(run, t);

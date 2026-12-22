@@ -2,7 +2,10 @@
 //  rules:  any seat can be a person: campaigns for two to four people, alone, in teams and against the computer, played to
 //          their end; each person's report in their own words; a person away holds their ground and spends nothing; the
 //          same seed the same campaign; saves come back; broken ones are refused; solo runs carry none of it.
-// Run: node tools/contingency-mp-test.js [rules]
+//  room:   the shared year (js/contingency-mp.js), several devices side by side on a stand-in for the relay: whole campaigns
+//          with every device's copy the same after each step; nobody's orders sent before everyone's ready; the year the
+//          same whoever is host; the clock; a person dropped, back, gone; a page reloaded; everyone gone; a copy that differs.
+// Run: node tools/contingency-mp-test.js [rules|room]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8');
@@ -93,6 +96,190 @@ if (want('rules')) {
       ok(contValid(JSON.parse(JSON.stringify(run))), 'a fresh one is sound');
       ok(break1((r) => { r.mp.names = 'x'; }) && break1((r) => { r.mp.names[0] = 7; }) && break1((r) => { r.pacts = 3; }) && break1((r) => { r.mp.me = 9; }), 'broken ones are refused'); }
     { const r = contNewRun({ seed: 5, cs: 2 }); ok(!r.mp && !r.pacts && !r.carry && contMe(r) === 0 && !('away' in r.sides[0]), 'a solo campaign carries none of it'); }
+  })()`, c);
+}
+
+if (want('room')) {
+  const c = mk([...RULES, 'contingency-mp']);
+  vm.runInContext(`(() => {
+    // The room: every message numbered and handed to every device in that order, the sender's too, as text (as it travels).
+    const room = (n, o = {}) => {
+      const R = { t: 0, seq: 0, line: [], log: [], dev: [], n };
+      const people = [...Array(n)].map((_, i) => ({ cs: (i + (o.k || 0)) % 4, name: 'P' + i, ...(o.teams ? { team: o.teams[i] } : {}) }));
+      R.start = () => contNewRun({ seed: o.seed || 11, people });
+      R.say = (p) => (m) => { R.line.push(JSON.stringify({ t: 'cg', ...m, p })); };
+      R.join = (p, x = {}) => { const ev = []; const G = cgmDevice({ me: p, gid: 'g', cfg: { clock: o.clock || 0 }, send: R.say(p), now: () => R.t, on: (w) => ev.push(w), ...x }); G.ev = ev; R.dev[p] = { G, on: true, got: R.seq }; return G; };
+      R.deliver = () => { let k = 0; while (R.line.length && k++ < 5000) { const m = JSON.parse(R.line.shift()); m.seq = ++R.seq; const text = JSON.stringify(m); R.log.push(text); for (const d of R.dev) if (d && d.on) { d.got = m.seq; cgmIn(d.G, JSON.parse(text)); } } };
+      R.tick = (secs, dt = 1) => { for (let k = 0; k < secs / dt; k++) { R.t += dt; for (const d of R.dev) if (d && d.on) cgmTick(d.G); R.deliver(); } };
+      R.see = () => { for (const d of R.dev) if (d && d.on) cgmPresence(d.G, R.dev.map((x) => !!x && x.on)); };
+      R.drop = (p) => { R.dev[p].on = false; R.see(); };                                  // (the connection only)
+      R.link = (p) => { const d = R.dev[p]; d.on = true; R.see(); for (const x of R.log.slice(d.got)) cgmIn(d.G, JSON.parse(x)); d.got = R.seq; R.deliver(); };
+      R.live = () => R.dev.filter((d) => d && d.on && !d.G.held).map((d) => d.G);
+      R.same = () => { const L = R.live(); return new Set(L.map((G) => cgmSum(G.base) + JSON.stringify(G.C))).size === 1; };
+      if (!o.empty) for (let p = 0; p < n; p++) R.join(p, { run: R.start() });
+      R.see();
+      return R;
+    };
+    // A person's year, picked by dice: spending, sealed orders, moves, deals, weapons, all through the acts.
+    const dice = (seed) => { let a = seed | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+    const did = {}, act1 = (x) => { if (x) did.aim = (did.aim || 0) + 1; return x; };
+    const contTargetsNear = (run, h) => { for (const a of CONT_MAP.links[h]) for (const b of CONT_MAP.links[a.to]) if (b.to !== h && !contIsArgos(b.to) && run.t[b.to].owner < 0 && !CONT_MAP.links[h].some((L) => L.to === b.to)) return b.to; return -1; };
+    const plan = (G, r) => {
+      const s = G.me, pick = (L) => L[Math.floor(r() * L.length)], act = (k, ...v) => { const x = cgmAct(G, k, ...v), y = k === 'truce' ? x && x.yes : x; if (y) did[k] = (did[k] || 0) + 1; return x; };
+      if (!cgmPlanning(G)) return;
+      const run = () => G.run;
+      for (const t of contWaiting(run(), s)) act('keep', pick(CONT_FACTIONS[run().sides[s].cs].orders[t]));
+      for (const O of run().offers.filter((x) => x.to === s)) act('answer', O.from, O.kind, r() < 0.7);
+      for (let k = 0; k < 3; k++) {
+        const held = contHeld(run(), s); if (!held.length) break;
+        const w = r();
+        if (w < 0.3) act('group', pick(held)); else if (w < 0.45) act('fort', pick(held)); else if (w < 0.55) act('refit', pick(Object.keys(CONT_REFITS)), 'tools'); else if (w < 0.8) act('card', pick(contCardsFor(run(), s)));
+        else act('truce', pick([0, 1, 2, 3].filter((x) => x !== s)), 6);
+      }
+      for (const k of [...run().sides[s].cards]) if (CONT_CARDS[k].globe) { const g = contGroups(run(), s); act('use', k, k === 'silent' ? (g.length ? pick(g).id : 0) : k === 'reseed' ? pick(contHeld(run(), s)) : k === 'ringfall' ? pick(run().t.map((T, i) => i).filter((i) => run().t[i].owner !== s)) : undefined); }
+      for (const k of contOrdersOf(run(), s)) if (CONT_ORDERS[k].use && r() < 0.5 && !contOrderWhy(run(), s, k)) act('call', k, pick(contOrderTargets(run(), s, k)));
+      if (r() < 0.05 && run().truces.some((x) => x.a === s || x.b === s)) { const x = run().truces.find((y) => y.a === s || y.b === s); act('break', x.a === s ? x.b : x.a); }
+      run().t.forEach((T, t) => { if (T.owner === s && contWeaponReady(run(), t) && r() < 0.5) { const a = pick(contWeaponTargets(run(), t)); if (a) act('aim', t, a.to, a.mode); } });
+      for (const g of contGroups(run(), s)) { const ways = [...contRoutes(run(), g.id)].filter(([to]) => contMayEnter(run(), s, to)); if (ways.length && r() < 0.75) { const good = ways.filter(([to]) => run().t[to].owner !== s), w = pick(good.length ? good : ways); act('order', g.id, w[1].path); } }
+    };
+    // A battle's choices: now and then a card or a crew, then auto-resolve.
+    const fight = (G, r) => {
+      if (G.held || G.C.stage !== 'battles' || !contHere(G.base, G.me)) return;
+      for (const b of cgmOpen(G.base)) if (b.sides.includes(G.me) && !cgmMyWord(G, b.id)) {
+        const k = G.base.sides[G.me].cards.find((x) => CONT_CARDS[x].battle);
+        if (k && !b.cards[G.me] && r() < 0.6) { cgmCard(G, b.id, k); did.bcard = (did.bcard || 0) + 1; }
+        if (r() < 0.3) { cgmCrew(G, b.id); did.crew = (did.crew || 0) + 1; }
+        cgmWord(G, b.id, 'auto');
+      }
+    };
+    const year = (R, r, each) => {
+      const y = R.live()[0].base.turn;
+      for (let guard = 0; guard < 60 && R.live()[0].base.turn === y && R.live()[0].base.phase !== 'over'; guard++) {
+        for (const G of R.live()) { if (cgmPlanning(G)) { plan(G, r); if (each) each(G); cgmReady(G, true); } fight(G, r); }
+        R.deliver(); R.tick(1);
+      }
+    };
+
+    // 1. whole campaigns: every device's the same after every year; nobody's plan is sent before the reveal
+    { let years = 0, off = 0, over = 0, early = 0, spoke = 0, undone = 0, most = 0;
+      for (let k = 0; k < 14; k++) {
+        const n = 2 + k % 3, R = room(n, { k, seed: 100 + k * 7, teams: k % 5 === 4 ? [1, 1, 2, 2].slice(0, n) : null }), r = dice(k * 977 + 3);
+        for (let y = 0; y < 45 && R.live()[0].base.phase !== 'over'; y++) {
+          const at = R.log.length, mine = [];
+          year(R, r, (G) => { mine[G.me] = [G.run.sides[G.me].reserve, G.run.sides[G.me].cards.length, G.mine.length]; most = Math.max(most, G.mine.length); });
+          years++; if (!R.same()) off++;
+          // (acts only once every ready is in)
+          let ready = new Set(), need = null;
+          for (const x of R.log.slice(at).map((t) => JSON.parse(t))) { if (x.k === 'ready') x.on ? ready.add(x.p) : ready.delete(x.p); if (x.k === 'acts') { spoke++; need = need || ready.size; if (ready.size < need || ready.size < 1) early++; } if (JSON.stringify(x).includes('"acts"') && x.k !== 'acts' && x.k !== 'state') early++; }
+        }
+        if (R.live().every((G) => G.base.phase === 'over')) over++;
+      }
+      ok(over === 14 && !off, years + ' shared years of fourteen campaigns (two to four people), every device the same after each', { over, off });
+      ok(spoke > 300 && !early, 'nobody\\'s orders leave their device before everyone is ready', { spoke, early });
+    }
+
+    // 2. what the reveal does is what the person saw: with nobody else in the way, their copy and the campaign agree
+    { let diff = 0, seen = 0;
+      for (let k = 0; k < 40; k++) {
+        const R = room(2, { seed: 500 + k }), r = dice(k + 1), A = R.dev[0].G;
+        for (let y = 0; y < 6 && A.base.phase === 'plan'; y++) {
+          plan(A, r); const want = cgmCopy(A.run), base = cgmCopy(A.base);
+          cgmReplay(base, 0, JSON.parse(JSON.stringify(A.mine)));
+          seen++; if (cgmSum(base) !== cgmSum(want)) diff++;
+          cgmReady(A, true); cgmReady(R.dev[1].G, true); R.deliver();
+          for (let g = 0; g < 9 && A.C.stage === 'battles'; g++) { for (const G of R.live()) for (const b of cgmOpen(G.base)) if (b.sides.includes(G.me)) cgmWord(G, b.id, 'auto'); R.deliver(); }
+        }
+      }
+      ok(seen > 150 && !diff, 'a year done again from its list is the year the person planned (' + seen + ' years)', diff); }
+    // two people readying groups in one year, and ordering them at once
+    { const R = room(2, { seed: 77 }), [A, B] = R.live();
+      for (const G of [A, B]) { G.base.sides[0].reserve = G.base.sides[1].reserve = 60; for (const s of [0, 1]) { let n = 0; G.base.t.forEach((T) => { if (T.owner < 0 && n < 6 && !T.uplink) { T.owner = s; T.murmur = 0; n++; } }); } cgmView(G); }
+      const buy = (G) => { const g = cgmAct(G, 'group', G.base.sides[G.me].home), w = [...contRoutes(G.run, g.id)][0]; return g && cgmAct(G, 'order', g.id, w[1].path) ? [g.id, w[1].path[w[1].path.length - 1]] : null; };
+      const a = buy(A), b = buy(B), n0 = A.base.nextGroup; cgmReady(A, true); cgmReady(B, true); R.deliver();
+      const mv = A.base.mp.moves, went = (s, to) => mv.some((m) => m[0] === s && m[m.length - 1] === to);
+      ok(a && b && a[0] === b[0] && A.base.nextGroup >= n0 + 2 && went(0, a[1]) && went(1, b[1]) && R.same(), 'two people ready a group each in one year and send it off: each goes its own way', { a, b, mv }); }
+
+    // a weapon aimed
+    { const R = room(2, { seed: 78 }), [A, B] = R.live();
+      let t = -1; for (const G of [A, B]) { const h = G.base.sides[0].home, a = contTargetsNear(G.base, h); G.base.t[h].mega = 'lance'; G.base.t[h].megaAt = -2; G.base.t[a].owner = 1; G.base.t[a].fort = 3; t = a; cgmView(G); }
+      const h = A.base.sides[0].home, w = contWeaponTargets(A.run, h).find((x) => x.to === t), done = w && act1(cgmAct(A, 'aim', h, w.to, w.mode)); cgmReady(A, true); cgmReady(B, true); R.deliver();
+      ok(done && R.same() && contReportOf(A.base.reports[A.base.reports.length - 1], 0).some((x) => /Lance/.test(x)), 'a weapon aimed at the reveal fires', { h, t, w }); }
+
+    // 3. Ready taken back; a plan can't change once Ready; the last to be ready turns the year
+    { const R = room(3, { seed: 5 }), [A, B, C3] = R.live();
+      cgmReady(A, true); R.deliver();
+      ok(cgmStatus(B, 0).text === 'Ready' && cgmStatus(B, 1).text === 'Planning' && !cgmAct(A, 'fort', A.base.sides[0].home), 'Ready is seen by all, and shuts your plan');
+      cgmReady(A, false); R.deliver();
+      ok(cgmStatus(B, 0).text === 'Planning' && cgmPlanning(A), 'and can be taken back');
+      cgmReady(B, true); cgmReady(C3, true); R.deliver(); const y = A.base.turn; ok(A.C.stage === 'plan', 'the year waits for the last');
+      cgmReady(A, true); R.deliver(); ok(A.C.stage !== 'plan' || A.base.turn === y + 1, 'and turns when they are ready'); }
+
+    // 4. the clock
+    { const R = room(2, { seed: 8, clock: 120 }), [A, B] = R.live(); cgmReady(A, true); R.deliver(); R.tick(110);
+      const before = A.base.turn, left = cgmLeft(A); R.tick(14);
+      ok(before === 1 && left > 5 && left < 15 && (A.base.turn === 2 || A.C.stage === 'battles') && R.same(), 'the clock out: whoever is still planning is ready with what they have', { before, left, turn: A.base.turn });
+      // someone's page is stuck: the host calls time a little later, and their year is what they had sent (nothing)
+      const R2 = room(2, { seed: 8, clock: 120 }), G2 = R2.dev[1].G; R2.dev[1].on = false; cgmReady(R2.dev[0].G, true); R2.deliver(); R2.t = 121; let t = 0;
+      while (R2.dev[0].G.base.turn === 1 && R2.dev[0].G.C.stage !== 'battles' && t++ < 60) R2.tick(1);
+      ok(t > 7 && t < 35, 'someone whose page is stuck past the clock is called: the year turns ' + t + ' s later', t); }
+
+    // 5. a dropped connection: caught up from the relay's log; out for a minute, the computer holds; back, it's theirs again
+    { const R = room(3, { seed: 21 }), r = dice(4), A = R.dev[0].G; year(R, r);
+      R.drop(2); ok(cgmStatus(A, 2).text === 'Reconnecting', 'a dropped connection shows');
+      R.tick(20); R.link(2); ok(R.same() && !A.base.sides[2].away, 'back within the minute: nothing lost');
+      const y = A.base.turn; R.drop(2); for (const p of [0, 1]) cgmReady(R.dev[p].G, true); R.deliver(); R.tick(50); const waited = A.base.turn === y && A.C.stage === 'plan';
+      R.tick(20); ok(waited && A.base.sides[2].away === 1 && (A.base.turn > y || A.C.stage === 'battles'), 'out for a minute: the computer holds their ground and the year goes on without them', { waited, away: A.base.sides[2].away, y, turn: A.base.turn });
+      year(R, r); year(R, r); ok(R.same() && cgmStatus(A, 2).text === 'Away: ground held', 'for as long as it takes');
+      R.link(2); R.tick(3); ok(R.same() && !A.base.sides[2].away && R.dev[2].G.base.turn === A.base.turn, 'and hands it back the moment they are here', { same: R.same(), a: A.base.sides[2].away }); 
+      cgmBye(R.dev[1].G); R.deliver(); R.drop(1); ok(A.base.sides[1].away === 1, 'somebody leaving is covered at once');
+      year(R, r); ok(R.same(), 'and the others play on'); }
+
+    // 6. the host goes: the next device does its jobs, and the year is the same
+    { const R = room(3, { seed: 31 }), r = dice(6); year(R, r); ok(cgmHost(R.dev[0].G) && !cgmHost(R.dev[1].G), 'the first connected device is the host');
+      R.drop(0); ok(cgmHost(R.dev[1].G), 'it goes: the next one is'); R.tick(70); for (let y = 0; y < 3; y++) year(R, r); ok(R.same() && R.dev[1].G.base.sides[0].away === 1, 'three years on, the others still agree');
+      R.link(0); R.tick(8); ok(R.same() && !R.dev[1].G.base.sides[0].away && cgmHost(R.dev[0].G), 'the first host back: theirs again'); }
+
+    // 7. a reloaded page asks for the campaign, mid-year and in the battles; what it had planned is done again
+    { const R = room(3, { seed: 41 }), r = dice(9); year(R, r);
+      const B = R.dev[1].G; plan(B, r); const mine = JSON.parse(JSON.stringify(B.mine)), plan0 = cgmSum(B.run);
+      R.drop(1); const N = R.join(1); R.see(); R.deliver(); const got = !N.held; cgmRedo(N, mine);
+      ok(got && R.same() && N.ev.includes('joined'), 'a reloaded page has the campaign back from the others');
+      ok(cgmSum(N.run) === plan0 && N.mine.length === mine.length, 'with the year it was planning');
+      cgmReady(R.dev[0].G, true); R.deliver(); R.drop(0); const H = R.join(0); R.see(); R.deliver(); ok(!H.held && R.same() && H.C.ready.includes(0), 'the host\\'s page too, and it was ready still');
+      for (let k = 0; k < 12; k++) { const p = k % 3; year(R, r); R.drop(p); R.join(p); R.see(); R.deliver(); R.tick(1); if (!R.same()) { ok(false, 'reload ' + k + ' in step'); break; } if (R.live()[0].base.phase === 'over') break; }
+      ok(R.same(), 'a page reloaded every year, a dozen years, in step'); }
+
+    // 8. everyone gone: whoever has the copy that is the furthest on brings it back
+    { const R = room(3, { seed: 51 }), r = dice(12); year(R, r); const old = cgmCopy(R.dev[0].G.base); year(R, r); const now = cgmCopy(R.dev[2].G.base);
+      const Q = room(3, { seed: 51, empty: true }); Q.join(0, { keep: old }); Q.join(1); Q.join(2, { keep: now }); Q.see(); Q.deliver(); Q.tick(25);
+      ok(Q.live().length === 3 && Q.same() && Q.dev[0].G.base.turn === now.turn && now.turn > old.turn, 'three empty pages: the copy that is the furthest on is everyone\\'s', { live: Q.live().length, turn: Q.dev[0].G.base && Q.dev[0].G.base.turn, now: now.turn });
+      year(Q, r); ok(Q.same(), 'and the campaign goes on'); }
+
+    // 9. a copy that differs is put right
+    { const R = room(2, { seed: 61 }), r = dice(15); year(R, r); R.dev[1].G.base.sides[2].reserve += 3; cgmView(R.dev[1].G); const off = !R.same(); year(R, r); R.tick(2);
+      ok(off && R.same(), 'a device whose campaign differs asks for the host\\'s, and has it'); }
+
+    // 10. rubbish in: nothing breaks, and every device makes the same of it
+    { const R = room(2, { seed: 71 }), r = dice(20), bad = [['order', 99, [1]], ['order', -9, [3]], ['order', 1], ['refit', 'constructor'], ['refit', '__proto__'], ['card', 'toString'], ['use', 'silent', 99], ['fort', -1], ['fort', 'x'], ['group', 999], ['truce', 1, -50, 1], ['truce', 9, 1], ['aim'], ['call', 'broker', 0], ['answer', 1, 'alliance', true], ['__proto__'], 7, null, ['order', 3, [1, 2, 3, 4, 5]]];
+      for (let y = 0; y < 5; y++) { year(R, r, (G) => { if (G.me === 1) G.mine = G.mine.concat(bad); }); for (const m of [{ k: 'word', b: 1, w: 'x' }, { k: 'card', b: 'a', c: 'constructor' }, { k: 'late', y: 99 }, { k: 'gone', s: 9 }, { k: 'gone' }, { k: 'acts', y: 1, acts: 3 }, { k: 'zzz' }, {}]) R.say(1)(m); R.deliver(); }
+      const S = R.dev[0].G.base.sides; ok(R.same() && contValid(cgmCopy(R.dev[0].G.base)) && S.every((x) => Number.isInteger(x.reserve) && x.reserve >= 0), 'rubbish from a device: passed over, the same on every device', S.map((x) => x.reserve)); }
+
+    // 11. two devices' battle: resolved only when both have said so
+    { let both = 0, early = 0;
+      for (let k = 0; k < 60 && both < 5; k++) {
+        const R = room(2, { seed: 900 + k }), r = dice(k + 40), A = R.dev[0].G, B = R.dev[1].G;
+        for (let y = 0; y < 12 && A.base.phase !== 'over'; y++) {
+          for (const G of [A, B]) if (cgmPlanning(G)) { plan(G, r); cgmReady(G, true); } R.deliver();
+          for (let g = 0; g < 20 && A.C.stage === 'battles'; g++) {
+            const b = cgmOpen(A.base).find((x) => x.sides.includes(0) && x.sides.includes(1));
+            if (b) { const n = A.base.mp.n; both++; cgmWord(A, b.id, 'auto'); R.deliver(); if (A.base.mp.n !== n || cgmStatus(A, 0).text === undefined || cgmStatus(B, 1).text !== 'Choosing') early++; cgmWord(B, b.id, 'auto'); R.deliver(); if (A.base.mp.n === n) early++; }
+            for (const G of [A, B]) fight(G, r); R.deliver();
+          }
+        }
+      }
+      ok(both >= 5 && !early, 'a battle between two people is auto-resolved only when both say so (' + both + ')', { both, early }); }
+    { const all = Object.keys(CGM_ACTS).filter((k) => !did[k]); ok(!all.length && did.bcard && did.crew, 'every kind of thing a person can do was done somewhere above', { missing: all, did }); }
+    ok(JSON.stringify(cgmCopy(room(2, { seed: 5 }).live()[0].base)).length < 60000, 'a campaign is small enough to send');
   })()`, c);
 }
 
