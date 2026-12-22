@@ -7286,6 +7286,11 @@ the full day whatever the Time of day setting (`todForced` 'moving'). The missio
   use it for any new glow); the rest goes a strip at a time along the line (`skyEach`: dear, so few strips). A view
   with one light in it is drawn as ever. The clock, sounds and music follow the middle of the view. A storm is a disc of
   the game's noise (`stormDisc`), thin up close, with js/weather.js's own dust and snow, or rain and whitecaps, inside.
+  When night reaches your base is the clock's second line (`nightLine`).
+- **Fair?** Fifteen computer-only pairs on two-player maps (up to 60 minutes, Dec 2026), the same game with both off and on:
+  the south start won 8 and the north start 4 with both off, 6 and 7 with both on; games without a winner, 3 and 2. On most map types night
+  reaches both bases within seconds; on the four where it reaches the north-east base 3 to 4 minutes sooner
+  (Crossroads, Pinwheel) the wins with both on were 2 and 2.
 - Tests: `node tools/moving-night-test.js` (rules, places, edges, saves, two devices), `tools/moving-night-e2e.js` (in the browser).
 
 ### Wildlife
