@@ -461,13 +461,13 @@ async function renderReplays() {
   let rows = [];
   try { rows = await recList(); } catch (e) { list.innerHTML = '<p class="hint">Recordings aren’t available in this browser right now (its storage is blocked).</p>'; return; }
   $('rp-hint').textContent = `Your last ${REC_KEEP} single-player games are recorded on this device as you play (not Missions, Contingency, multiplayer or Observer). Watch one again, or keep it as a file.`;
-  if (!rows.length) { list.innerHTML = '<p class="hint rp-empty">No recordings yet: play a game and it will be here.</p>'; return; }
+  if (!rows.length) { list.innerHTML = '<div class="dx-none rp-empty"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M3 5h18v14H3zM7 5v14M17 5v14M3 9.7h4M3 14.3h4M17 9.7h4M17 14.3h4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><b>No recordings yet</b><span>Play a game and it will be here.</span></div>'; return; }
   list.innerHTML = rows.map((m, i) => {
     const len = Math.max(0, (m.t1 || 0) - (m.time0 || 0));
     const line = [m.mode, m.diff && typeof DIFFICULTY !== 'undefined' && DIFFICULTY[m.diff] && m.mode !== 'Colony' ? DIFFICULTY[m.diff].label + ' rival' : '',
       (m.from === 'save' ? `from ${fmtClock(m.time0 || 0)} to ` : '') + fmtClock(m.t1 || 0) + (m.from === 'save' ? '' : ' played'),
       m.won === 1 ? 'won' : m.won === 0 ? 'lost' : '', typeof fmtSavedAt === 'function' ? fmtSavedAt(m.at) : '', recSize(m.bytes || 0)].filter(Boolean).join(' · ');
-    return `<div class="sv-row rp-row"><div class="sv-info"><b>${esc(m.map || 'A game')}${m.imported ? ' <small>(from a file)</small>' : ''}</b><span>${esc(line)}</span></div>
+    return `<div class="sv-row rp-row"><i class="dx-gem${m.won === 1 ? ' won' : m.won === 0 ? ' lost' : ''}" aria-hidden="true">${i + 1}</i><div class="sv-info"><b>${esc(m.map || 'A game')}${m.imported ? ' <small>(from a file)</small>' : ''}</b><span>${esc(line)}</span></div>
       <div class="sv-acts"><button type="button" class="btn small primary" data-a="watch" data-i="${i}"${len < 1 ? ' disabled' : ''}>Watch</button>
       <button type="button" class="btn small" data-a="file" data-i="${i}" title="Download this recording as a file">File</button>
       <button type="button" class="btn small" data-a="del" data-i="${i}">Delete</button></div></div>`;

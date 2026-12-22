@@ -233,7 +233,7 @@ function metaOf(g, name, at) {
   const mis = g.mission && typeof MISSIONS !== 'undefined' ? MISSIONS.find((d) => d.id === g.mission.id) : null;
   const biome = g.settings && g.settings.biome;
   const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (biome ? ` · ${regionName(biome, true)}` : '');
-  return { name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : 'Versus', time: +g.time || 0 };
+  return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : 'Versus', time: +g.time || 0 };
 }
 
 /** Called by saveGame (js/world.js) once Continue's save is written. */
@@ -336,14 +336,14 @@ function renderSaves() {
   const row = (n, meta) => {
     const auto = n === 0, empty = !meta;
     const title = auto ? 'Autosave' : empty ? `Slot ${n}` : meta.name;
-    const info = empty ? (auto ? 'Nothing saved yet.' : 'Empty') : metaLine(meta);
+    const info = empty ? (auto ? 'Nothing saved yet.' : 'Empty slot') : metaLine(meta);
     const nameIn = !auto && canSave ? `<input type="text" class="sv-name" maxlength="32" data-n="${n}" aria-label="Name for slot ${n}" placeholder="Slot ${n}" value="${esc(empty ? '' : meta.name)}">` : '';
     const btns = [
       !auto && canSave ? `<button type="button" class="btn small primary" data-act="save" data-n="${n}">${empty ? 'Save here' : 'Save over'}</button>` : '',
       !empty && !(auto && inGame) ? `<button type="button" class="btn small" data-act="load" data-n="${n}">Load</button>` : '',
       !empty && !(auto && inGame) ? `<button type="button" class="btn small ghost" data-act="del" data-n="${n}" aria-label="Delete ${esc(title)}">Delete</button>` : '',
     ].join('');
-    return `<div class="sv-row${empty ? ' empty' : ''}"><div class="sv-info"><b>${esc(title)}</b><span>${esc(info)}</span>${nameIn}</div><div class="sv-acts">${btns}</div></div>`;
+    return `<div class="sv-row${empty ? ' empty' : ''}${auto ? ' auto' : ''}"${empty ? '' : regionVar(meta.biome)}><i class="dx-gem" aria-hidden="true">${auto ? 'A' : n}</i><div class="sv-info"><b>${esc(title)}</b><span>${esc(info)}</span>${nameIn}</div><div class="sv-acts">${btns}</div></div>`;
   };
   let html = row(0, m.auto);
   for (let n = 1; n <= SLOTS; n++) html += row(n, m.slots[n]);

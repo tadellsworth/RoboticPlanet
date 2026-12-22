@@ -144,6 +144,9 @@ how goods move.
 - **The Murmur** in every game (the setting **The Murmur**: Off, Quiet or Active, Active by default, never on Lunar):
   native creatures, nobody's side, whose nests sit out in the wilds and whose tunnels spread toward power every night,
   packs coming up through their exits to raid every colony alike (see The Murmur below).
+- **The Missions screen** (`renderMissions` in `js/ui.js`): the chapters on the left (`missionChapters`, each with a
+  progress bar), the open chapter's missions as picture cards, and a mission's page with a map of its planet
+  (`drawMissionMap`, the Landing scan) beside the goals and levels.
 - **Missions:** the tutorial campaign (`MISSIONS` in `js/missions.js`): hand-picked planets, each with its own goals
   and Easy, Normal and Hard levels, that teach the game one idea at a time in seven chapters, in order: **First Steps**
   (a building and its road, Stone and Cement, batteries, the first Alloy), **Growing the Colony** (ending with *Rain*, an Atmosphere Engine), **Roads and
