@@ -235,6 +235,18 @@ command deck seen in the dark: glass readouts over the planet.
   field, round ends, no fill, in the callsign's colour on a 40 px tile. An order open now is headed in amber
   (`--cg-warn`, the panel's colour for what waits on you); the two to pick from are radio cards, the one marked in the
   callsign's colour; a sealed order is a grey lock.
+- **Contingency's setup screens** (New campaign, Campaigns, Replace a campaign; `js/contingency-setup.js`). The planet is the
+  picture: whole, undimmed, large on the right, no grid or vignette over it, its night side rimmed with a crescent of the
+  callsign's light (white at the very edge) and the same colour thrown softly on the sky behind it. The deck on the left is
+  720 design px wide at 1600 × 900 and never reaches the globe. One loud thing: the picked callsign's name, 112 px Chakra
+  Petch, white falling to its colour with a hard line across the middle, over its emblem at 200 px and a ghost of it at 13%
+  in the corner. The unpicked emblems stand dimmed (a still `saturate` and `brightness`), their colour a short bar on top
+  that opens to the full width when picked. Difficulty is five steps that rise, lit up to the one picked. The start is the
+  only solid block of colour: two cut corners, the emblem as its seal, one sweep of light on hover. Campaign cards: a 4 px
+  bar and a wash of the callsign's colour, ticked gauges for the year and the territories; only the card the globe is
+  showing has a solid Continue. Motion is transforms and opacity only. The start's show: the seal lifts to the middle
+  (0.44 s), cracks and bursts at 0.52 s, the order is read over the planet as it flies home, a reticle closes on the home
+  and the bars slide in (2.3 s in all).
 - **Where it lives.** The Contingency block of `style.css` (`#screen-contingency`, `.cg-*`), and the markup in
   `index.html` (`#screen-contingency`) and `js/contingency-ui.js`; in game, the "Command Deck in game" block at the end of
   `style.css` (all under `body.deck`, which `index.html` sets) and the few lines of markup README.md lists.
@@ -1613,6 +1625,24 @@ colours, no team colour, no glow. Transparent background, the heap filling about
 `cols`), or just send them to Claude Code to wire in. Then start a Versus game and send a few armed Warbots at a
 rival building: you'll see the gunfire, and the blast and collapse when it falls. If an effect plays too fast or too
 slow, tell Claude Code: each effect's length is one number in the code.
+
+### The callsign emblems (`art/contingency/`)
+
+One insignia for each vanguard that sent a colony, as struck metal and enamel: a strong outline first (it must read at 40 px
+in the top bar), brushed-steel edges with a real bevel lit from the upper left, enamel fields in the callsign's colour with
+etched lines, one source of light inside each. No letters. On a transparent ground.
+
+| Emblem | What it shows (LORE.md, the four vanguards) |
+|---|---|
+| `cobalt` | A road-sign shield: the coast's towers, the tide in bands before them, an arterial road running out to sea with lit dashes. |
+| `vermilion` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
+| `viridian` | An ear of wheat over ploughed furrows, a rising sun behind, between two leaves. |
+| `tyrian` | A planet whose Ring is the beam of a ledger's balance, a pan on each side. |
+
+`<name>.webp` 512 px (the banner, the cards, the start's seal; 35 to 61 KB) and `<name>-s.webp` 128 px (the plates, the top bar;
+6 to 9 KB). Drawn by `python3 renderer/post/contingency_emblems.py` (numpy, scipy, Pillow; a few minutes at full size;
+`EMBLEM_PX=768` for a quick draft, or `cobalt DIR` for one of them into another folder), with fixed seeds for its brushed grain, so a
+change to one shape leaves the rest as they were. Shown by `cgsEmblem` in `js/contingency-setup.js`.
 
 ### The Contingency globe (`art/globe/`)
 

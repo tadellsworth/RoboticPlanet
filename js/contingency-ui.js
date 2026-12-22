@@ -1,7 +1,8 @@
 'use strict';
 /*
  * Terrafall: Contingency's screens (CONTINGENCY.md, Screens): the globe, the territory card, the Spend panel, the
- * battle cards, the year report and the new-run screen. The engine is js/contingency.js; this only shows a run and
+ * battle cards and the year report. The engine is js/contingency.js; the new run and the Campaigns screen are
+ * js/contingency-setup.js; this only shows a run and
  * passes the person's choices to it (contBuy*, contOrder, contEndTurn...), saving it to the Contingency slot after
  * each step (contStore).
  *
@@ -31,17 +32,18 @@ function openContingency(resume) {
   $('screen-menu').hidden = true;
   CG.on = true;
   cgInit();
-  CG.run = null; CG.confirm = 0; CG.replace = 0; CG.pending = null;
+  CG.run = null; CG.peek = null; CG.confirm = 0; CG.replace = 0; CG.pending = null; CG.note = ''; CGA.fresh = true; CGA.lines = 1;
   const run = resume ? contRestore() : null;
   if (run) cgOpenRun(run);
   else { cgSync(); cgSheet(contSlots().list.length ? 'slots' : 'new'); }
   cgMusic();
   cgResize();
   cgLoop();
+  queueMicrotask(() => { const f = $('cg-sheet-box').querySelector('.cg-focus'); if (CG.on && CG.sheet && f) f.focus({ preventScroll: true }); }); // (after initDialogs has put it on the screen itself)
 }
 /** Carry on with this run (the active campaign's): to the globe, and whatever it waits on. */
 function cgOpenRun(run) {
-  CG.run = run; CG.sel = -1; CG.group = 0; CG.pick = -1; CG.pickTo = -1; CG.note = '';
+  CG.run = run; CG.peek = null; CG.sel = -1; CG.group = 0; CG.pick = -1; CG.pickTo = -1; CG.note = '';
   cgFace(run.sides[0].home);
   cgSheet(null);
   cgAfter();
@@ -58,6 +60,7 @@ function cgToCampaigns() {
 }
 /** Back to the main menu (the run is saved already). */
 function closeContingency() {
+  cgShowEnd();
   $('screen-contingency').hidden = true;
   $('screen-menu').hidden = false;
   CG.on = false; CG.sheet = null;
@@ -85,8 +88,8 @@ function cgInit() {
   c.addEventListener('pointerdown', cgDown);
   c.addEventListener('pointermove', cgMove);
   c.addEventListener('pointerup', cgUp);
-  c.addEventListener('pointercancel', () => { CG.drag = null; });
-  c.addEventListener('wheel', (e) => { e.preventDefault(); CG.yaw += e.deltaX * 0.004; CG.pitch = clamp(CG.pitch - e.deltaY * 0.003, -CGV.tilt, CGV.tilt); CG.dirty = true; }, { passive: false });
+  c.addEventListener('pointercancel', () => { CG.drag = null; if (cgsOn()) cgsTurned(); });
+  c.addEventListener('wheel', (e) => { e.preventDefault(); CG.yaw += e.deltaX * 0.004; CG.pitch = clamp(CG.pitch - e.deltaY * 0.003, -CGV.tilt, CGV.tilt); CG.dirty = true; if (cgsOn()) cgsTurned(); }, { passive: false });
   document.addEventListener('keydown', cgKey);
   $('cg-end').onclick = () => cgEndTurn();
   $('cg-spend').onclick = () => { if (CG.sheet === 'spend') { cgSheetAct('close', {}); return; } sfx('click'); cgSheet('spend'); };
@@ -123,7 +126,9 @@ const CG_DOCK_W = 1000;
  */
 function cgResize() {
   const c = $('cg-globe'), scr = $('screen-contingency'), dpr = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  cgsFlyEnd();
+  const cw = Math.round(w * dpr), ch = Math.round(h * dpr), fit = cgsFit(w, h);
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
   const gap = w < 760 ? 8 : 16, tb = $('cg-top').hidden ? 0 : $('cg-top').getBoundingClientRect().bottom, fb = $('cg-foot').hidden ? h : $('cg-foot').getBoundingClientRect().top;
   scr.style.setProperty('--cg-top', `${Math.round(tb + gap)}px`);
   scr.style.setProperty('--cg-foot', `${Math.round(h - fb + gap)}px`);
@@ -137,6 +142,8 @@ function cgResize() {
   CG.v = { w, h, dpr, cx, cy: top + ah / 2 + r * 0.06, r, top: tb + gap, bottom: fb - gap, moon: { x: cx + r * 0.98, y: top + ah / 2 - r * 0.78, r: Math.max(18, Math.min(60, r * 0.17)) } };
   if (CG.v.moon.x + CG.v.moon.r > left + aw - 6) CG.v.moon.x = left + aw - 6 - CG.v.moon.r;
   if (CG.v.moon.y - CG.v.moon.r < top + 4) CG.v.moon.y = top + 4 + CG.v.moon.r;
+  if (fit) Object.assign(CG.v, cgsRoom(w, h, fit)); // (a setup screen: large, beside the deck)
+  scr.style.setProperty('--gx', `${CG.v.cx.toFixed(1)}px`); scr.style.setProperty('--gy', `${CG.v.cy.toFixed(1)}px`); scr.style.setProperty('--gr', `${CG.v.r.toFixed(1)}px`);
   cglStars(); cglPlace();
   CG.dirty = true;
   cgPlaceBattle();
@@ -178,6 +185,7 @@ function cgLoop() {
   cancelAnimationFrame(CG.raf);
   const step = () => {
     if (!CG.on) return;
+    cgsTick();
     cglTick();
     if (!CGS.gl && CG.map && !CG.map.done) { CG.map.step(6); if (CG.map.done) CG.dirty = true; } // (the per-pixel globe's face, being made)
     const battling = CG.run && CG.run.battles.some((b) => !b.result);
@@ -207,7 +215,7 @@ function cgCellAt(lon, lat) {
   const W = CONT_CELLS.w, H = CONT_CELLS.h, i = Math.min(W - 1, Math.floor((lon + 180) / 360 * W)), j = Math.min(H - 1, Math.max(0, Math.floor((90 - lat) / 180 * H)));
   return CG.cells[j * W + i];
 }
-function cgColor(s) { return s >= 0 && CG.run ? CONT_CS_COLORS[CG.run.sides[s].cs] : '#8a8f99'; }
+function cgColor(s) { const run = CG.run || CG.peek; return s >= 0 && run ? CONT_CS_COLORS[run.sides[s].cs] : '#8a8f99'; }
 function cgRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 
 /** The move targets of the selected group (each territory index it may be ordered to). */
@@ -223,14 +231,16 @@ function cgTargets() {
 }
 
 function cgDraw() {
-  const V = CG.v, g = CG.g, dpr = V.dpr, run = CG.run, targets = cgTargets();
+  // (on the Campaigns screen, the war of the campaign pointed at; as a run starts, its owners come up as the seal breaks)
+  const V = CG.v, g = CG.g, dpr = V.dpr, run = CGA.fly && CGA.lines <= 0 && performance.now() - CGA.fly.t0 < CGX.crack + 80 ? null : CG.run || CG.peek, targets = cgTargets();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, V.w, V.h);
   // the planet (js/contingency-draw.js): in WebGL beneath this canvas, or per pixel on it; then the lines over it
   const tinted = cglTint(run, targets);
   if (!cglRender(tinted)) cgDraw2d(g);
-  cglLines(g, run, targets);
-  if (run) cgOverlay(g);
+  if (!cgsOn() || CG.peek) { g.globalAlpha = CGA.lines; if (CGA.lines > 0) cglLines(g, run, targets); g.globalAlpha = 1; }
+  if (cgsOn() || CGA.lines < 1) cgsOverlay(g);
+  else if (CG.run) cgOverlay(g);
 }
 
 /** Markers, the moon and the orders' arcs, over the sphere. */
@@ -299,10 +309,10 @@ function cgOverlay(g) {
 }
 function PI_2() { return Math.PI / 2; }
 /** The orbit bezel round the globe (a wide one): a ring, its ticks, the four marks, and where the view is centred. */
-function cgBezel(g) {
+function cgBezel(g, col, bare) {
   const V = CG.v;
   if (V.r < 150) return;
-  const [r, gg, b] = cgRgb(cgColor(0)), R = V.r + 8, c = cgUnproject(V.cx, V.cy);
+  const [r, gg, b] = cgRgb(col || cgColor(0)), R = V.r + 8, c = bare ? null : cgUnproject(V.cx, V.cy);
   g.save();
   g.strokeStyle = `rgba(${r},${gg},${b},0.26)`; g.lineWidth = 1;
   g.beginPath(); g.arc(V.cx, V.cy, R, 0, Math.PI * 2); g.stroke();
@@ -313,7 +323,7 @@ function cgBezel(g) {
   g.stroke();
   g.font = '500 11px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'left'; g.fillStyle = 'rgba(147,180,196,0.9)';
   if (c) g.fillText(cgCoords(c.lon, c.lat), V.cx + 8, V.cy - R - 6);
-  if (V.cy + R + 16 < V.bottom - 6) g.fillText('ITHACA I · ORBIT VIEW', V.cx + 8, V.cy + R + 16);
+  if (!bare && V.cy + R + 16 < V.bottom - 6) g.fillText('ITHACA I · ORBIT VIEW', V.cx + 8, V.cy + R + 16);
   g.restore();
 }
 /** A battle's target ring: two rings, a crosshair and its name, in the alarm red. */
@@ -409,11 +419,11 @@ function cgPick(x, y) {
  * group up, to drag onto a neighbour; anywhere else it turns the globe.
  */
 function cgDown(e) {
-  if (!CG.run) return;
+  if (!CG.run && !cgsOn()) return;
   $('cg-globe').setPointerCapture(e.pointerId);
   const p = cgAt(e);
   let grab = null;
-  if (CG.run.phase === 'plan') {
+  if (CG.run && CG.run.phase === 'plan') {
     const hit = CG.marks.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) < m.r).sort((a, b) => (b.pill ? 1 : 0) - (a.pill ? 1 : 0))[0];
     const gs = hit ? contGroupAt(CG.run, hit.t, 0) : [];
     if (gs.length) grab = (gs.find((g) => g.id === CG.group) || gs.find((g) => !CG.run.orders[g.id]) || gs[0]).id;
@@ -442,6 +452,7 @@ function cgUp(e) {
     CG.note = 'Drop a Command Group on a highlighted territory to move it there.'; CG.sel = gr ? gr.at : CG.sel; cgSync();
     return;
   }
+  if (!CG.run) { cgsTurned(); return; } // (a setup screen: the globe turns, there's nothing to tap)
   if (D.moved) return;
   cgTap(cgPick(p.x, p.y));
 }
@@ -450,6 +461,7 @@ function cgKey(e) {
   if (e.key === 'Escape') {
     e.preventDefault();
     if (CG.pick >= 0) { CG.pick = -1; CG.pickTo = -1; cgSync(); return; } // (aiming a weapon: put it down)
+    if (cgsDrawerOpen()) { sfx('click'); cgsDrawer(false); return; }
     if (CG.sheet === 'slots') closeContingency();
     else if ((CG.sheet === 'new' || CG.sheet === 'replace') && !CG.run) cgSheetAct('back', {});
     else if (CG.sheet && CG.sheet !== 'new' && CG.sheet !== 'battle' && CG.sheet !== 'over') cgSheet(null);
@@ -501,9 +513,10 @@ function cgSync() {
   const run = CG.run, scr = $('screen-contingency');
   CG.dirty = true;
   $('cg-top').hidden = $('cg-foot').hidden = !run;
-  if (!run) { $('cg-card').hidden = true; scr.style.removeProperty('--c'); cgFlags(); return; }
+  if (!run) { $('cg-card').hidden = true; cgFlags(); if (cgsOn()) cgResize(); return; } // (--c: cgsColour)
   scr.style.setProperty('--c', CONT_CS_COLORS[run.sides[0].cs]);
   $('cg-cs').textContent = CONT_CS_NAMES[run.sides[0].cs];
+  const em = cgsEmblem(run.sides[0].cs, true); if ($('cg-cs-em').getAttribute('src') !== em) $('cg-cs-em').src = em;
   const S = run.sides[0], up = contUplinksToward(run, 0), leaders = [1, 2, 3].filter((s) => run.sides[s].alive && run.sides[s].streak > 0 && contAlly(run, 0) !== s);
   $('cg-clock').textContent = `T+${run.turn}`;
   $('cg-clock').title = `Arrival clock: T+${run.turn} (one turn is one year). ${run.window ? 'The window: the last turn.' : `The run ends at T+${CONT.lastTurn}${run.opts.turnCap ? '' : ' (turn cap off: it runs until someone wins)'}.`}`;
@@ -652,59 +665,15 @@ function cgSheet(kind) {
   const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver }[kind]();
   box.innerHTML = html;
   box.scrollTop = 0;
-  if (kind === 'new') box.style.setProperty('--c', CONT_CS_COLORS[CGN.cs]); else box.style.removeProperty('--c'); // (the new run wears the callsign picked)
   box.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => cgSheetAct(b.dataset.x, b.dataset); });
-  cgSync(); // (the globe makes room for a docked sheet; the battle card goes under its territory)
+  cgSync(); // (the globe makes room for a docked sheet or a setup screen's deck; the battle card goes under its territory)
+  if (CGS_SETUP[kind]) cgsOpened(kind);
   const first = box.querySelector('.cg-focus') || box.querySelector('button');
   if (first) first.focus({ preventScroll: true });
 }
 
-/* ------------------------------------------------------------------ the Campaigns screen */
+/* ------------------------------------------------------------------ campaigns as files (the Campaigns screen and the new run: js/contingency-setup.js) */
 
-/** A campaign's line: callsign, year, territories, difficulty, Ironman, a battle under way. */
-function cgSlotLine(x) {
-  const diff = DIFFICULTY[x.diff] ? DIFFICULTY[x.diff].label : x.diff;
-  return `T+${x.turn} · ${x.held} ${x.held === 1 ? 'territory' : 'territories'} · ${esc(diff)}${x.iron ? ' · Ironman' : ''}${x.playing ? ' · a battle under way' : ''}`;
-}
-function cgWhen(at) {
-  if (!at) return '';
-  const d = new Date(at), now = new Date(), pad = (n) => String(n).padStart(2, '0');
-  const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === new Date(now - 864e5).toDateString() ? 'yesterday' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
-  return `${day}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-/** The Campaigns screen: every campaign on this device (Continue, Delete, Save to file), New campaign, Load from file. */
-function cgSlotsSheet() {
-  const ix = contSlots(), list = ix.list.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
-  let h = '<header class="cg-sh-head"><div><p class="cg-lbl">Contingency · Ithaca I</p><h2>Campaigns <small>' + list.length + ' of ' + CONT.slots + '</small></h2></div><button type="button" class="btn small ghost cg-tap" data-x="back">Main menu</button></header>';
-  h += `<p class="cg-lede">Each campaign is its own war for Ithaca I, saved after every step. Keep up to ${CONT.slots} on this device, and switch between them from the globe's <b>Campaigns</b> button.</p>`;
-  h += '<ul class="cg-list cg-slots">';
-  for (const x of list) {
-    const name = CONT_CS_NAMES[x.cs] || '?';
-    h += `<li class="cg-slot${x.id === ix.active ? ' on' : ''}" style="--c:${CONT_CS_COLORS[x.cs] || '#8a8f99'}"><span class="cg-slot-what"><b>${name}</b><span>${cgSlotLine(x)}</span><small>Last played ${esc(cgWhen(x.at))}</small></span>`;
-    if (CG.confirm === x.id) {
-      h += `<span class="cg-slot-btns"><span class="cg-slot-ask">Delete ${name}, T+${x.turn}? It can't be undone.</span><button type="button" class="btn danger cg-tap" data-x="del-yes" data-id="${x.id}">Delete</button><button type="button" class="btn ghost cg-tap cg-focus" data-x="del-no">Keep it</button></span>`;
-    } else {
-      h += `<span class="cg-slot-btns"><button type="button" class="btn primary cg-tap${x.id === ix.active ? ' cg-focus' : ''}" data-x="slot-go" data-id="${x.id}">Continue</button>`;
-      if (!x.iron) h += `<button type="button" class="btn ghost cg-tap" data-x="slot-file" data-id="${x.id}" aria-label="Save ${name} T+${x.turn} to a file">Save to file</button>`;
-      h += `<button type="button" class="btn ghost cg-tap" data-x="del" data-id="${x.id}" aria-label="Delete ${name} T+${x.turn}">Delete</button></span>`;
-    }
-    h += '</li>';
-  }
-  h += '</ul>';
-  if (!list.length) h += '<p class="hint">No campaigns yet.</p>';
-  h += `<div class="cg-btns"><button type="button" class="btn big ${list.length ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></div>`;
-  if (list.length >= CONT.slots) h += `<p class="hint">All ${CONT.slots} slots are taken: a new campaign replaces one, and you pick which.</p>`;
-  if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
-  return h;
-}
-/** Every slot is taken: which campaign does the new one (or the one loaded from a file) replace? */
-function cgReplace() {
-  const list = contSlots().list.slice().sort((a, b) => (b.at || 0) - (a.at || 0));
-  let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Campaigns · every slot taken</p><h2>Replace a campaign</h2></div><button type="button" class="btn small ghost cg-tap" data-x="back">Cancel</button></header>`;
-  h += `<p class="cg-lede">All ${CONT.slots} campaign slots are full. Which campaign should ${CG.pending ? 'the one from the file' : 'the new one'} replace? The one you pick is deleted${CG.pending ? '' : ' when the new run starts'}.</p><ul class="cg-list cg-slots">`;
-  for (const x of list) h += `<li class="cg-slot" style="--c:${CONT_CS_COLORS[x.cs] || '#8a8f99'}"><span class="cg-slot-what"><b>${CONT_CS_NAMES[x.cs] || '?'}</b><span>${cgSlotLine(x)}</span><small>Last played ${esc(cgWhen(x.at))}</small></span><span class="cg-slot-btns"><button type="button" class="btn danger cg-tap" data-x="replace" data-id="${x.id}">Replace</button></span></li>`;
-  return h + '</ul>';
-}
 /** A campaign to a file (terrafall-contingency-<callsign>-T<year>-<date>.json), as the pause menu's Save → File does. */
 async function cgExport(id) {
   const run = contSlotRun(id);
@@ -743,40 +712,6 @@ function cgImportDone() {
   if (!run || !contSlotNew() || !contStore(run)) { CG.note = 'That campaign couldn\'t be kept on this device (storage full?).'; cgSheet('slots'); return; }
   CG.note = `Loaded ${CONT_CS_NAMES[run.sides[0].cs]}, T+${run.turn}, as a campaign of its own.`;
   cgSheet('slots');
-}
-
-/** The new-run screen: your callsign, the difficulty and the Advanced options. */
-const CGN = { cs: 0, diff: 'normal', docs: ['random', 'random', 'random'], murmur: 'normal', events: true, cap: true, ironman: false, seed: '' };
-function cgNewRun() {
-  const rep = CG.replace ? contSlots().list.find((x) => x.id === CG.replace) : null;
-  let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Sealed orders</p><h2>New campaign</h2></div><button type="button" class="btn small ghost cg-tap" data-x="back">${contSlots().list.length ? 'Campaigns' : 'Back'}</button></header>`;
-  h += '<p class="cg-lede">Arrival clock: T+1. The Accord has been ruled void, and every vanguard\'s sealed orders open: <i>secure Ithaca I for us.</i> Take the planet territory by territory, one year a turn, until T+31.</p>';
-  h += '<h3>Your callsign</h3><div class="cg-cs" role="radiogroup" aria-label="Your callsign">';
-  CONT_CS_NAMES.forEach((c, k) => {
-    const C = CONT_CALLSIGNS[k], card = CONT_CARDS[C.card];
-    h += `<button type="button" role="radio" aria-checked="${CGN.cs === k}" class="cg-cs-b ${CGN.cs === k ? 'on' : ''}" data-x="cs" data-k="${k}" style="--c:${CONT_CS_COLORS[k]}"><b>${c}</b><span>${C.perk}.</span><span><i>${card.name}:</i> ${card.desc}.</span></button>`;
-  });
-  h += '</div><h3>Difficulty</h3><div class="seg" role="radiogroup" aria-label="Difficulty">';
-  for (const d of DIFF_ORDER.filter((k) => !DIFFICULTY[k].boon)) h += `<button type="button" role="radio" aria-checked="${CGN.diff === d}" class="${CGN.diff === d ? 'on' : ''}" data-x="diff" data-k="${d}">${DIFFICULTY[d].label}</button>`;
-  h += `</div><p class="hint">It sets the rivals in battle, as in a normal match, and their income on the globe (×${CONT.rivalIncome[CGN.diff]}).</p>`;
-  h += '<details class="cg-adv"><summary>Advanced</summary>';
-  const others = [0, 1, 2, 3].filter((c) => c !== CGN.cs);
-  others.forEach((c, k) => {
-    h += `<label class="cg-row"><span>${CONT_CS_NAMES[c]}'s doctrine</span><select data-doc="${k}"><option value="random">Random</option>${CONT_DOCTRINES.map((d) => `<option value="${d}" ${CGN.docs[k] === d ? 'selected' : ''}>${docLabel(d)}</option>`).join('')}</select></label>`;
-  });
-  h += `<div class="cg-row"><span>The Murmur</span><div class="seg">${['off', 'normal', 'rampant'].map((m) => `<button type="button" class="${CGN.murmur === m ? 'on' : ''}" data-x="murmur" data-k="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>`;
-  h += `<label class="cg-row"><span>Events</span><input type="checkbox" id="cg-o-events" ${CGN.events ? 'checked' : ''}></label>`;
-  h += `<label class="cg-row"><span>Turn cap (the run ends at T+31)</span><input type="checkbox" id="cg-o-cap" ${CGN.cap ? 'checked' : ''}></label>`;
-  h += `<label class="cg-row"><span>Ironman (one save, no reloading a lost battle)</span><input type="checkbox" id="cg-o-iron" ${CGN.ironman ? 'checked' : ''}></label>`;
-  h += `<label class="cg-row"><span>Run seed (blank: a new one)</span><input type="text" inputmode="numeric" id="cg-o-seed" value="${esc(CGN.seed)}" maxlength="10" size="10"></label>`;
-  h += '</details>';
-  h += `<button type="button" class="btn primary big cg-focus cg-start" data-x="start">${rep ? `Start the run (replaces ${CONT_CS_NAMES[rep.cs]}, T+${rep.turn})` : 'Start the run'}</button>`;
-  return h;
-}
-function cgReadNew() {
-  const box = $('cg-sheet-box');
-  box.querySelectorAll('[data-doc]').forEach((s) => { CGN.docs[+s.dataset.doc] = s.value; });
-  const ev = $('cg-o-events'); if (ev) { CGN.events = ev.checked; CGN.cap = $('cg-o-cap').checked; CGN.ironman = $('cg-o-iron').checked; CGN.seed = $('cg-o-seed').value.replace(/\D/g, ''); }
 }
 
 function cgSpend() {
@@ -923,25 +858,24 @@ function cgSheetAct(x, d) {
   if (x.startsWith('o-')) { cgFileAct(x, d); return; } // (the Sealed orders: js/contingency-orders-ui.js)
   if (x === 'camps') { CG.run = null; cgSync(); cgSheet('slots'); return; }
   if (x === 'cs' || x === 'diff' || x === 'murmur') {
-    cgReadNew();
-    if (x === 'cs') CGN.cs = +d.k; else if (x === 'diff') CGN.diff = d.k; else CGN.murmur = d.k;
-    const open = $('cg-sheet-box').querySelector('details') && $('cg-sheet-box').querySelector('details').open;
-    cgSheet('new');
-    if (open) $('cg-sheet-box').querySelector('details').open = true;
+    cgsPick(x, d.k);
     return;
   }
+  if (x === 'adv') { cgsDrawer(); return; }
   if (x === 'start') {
     cgReadNew();
+    const before = cgsBefore();
     if (CG.replace) { contSlotDelete(CG.replace); CG.replace = 0; }
     if (!contSlotNew()) { cgSheet('replace'); return; }
     const seed = CGN.seed ? (+CGN.seed >>> 0) || 1 : (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
     CG.run = contNewRun({ seed, callsign: CGN.cs, difficulty: CGN.diff, doctrines: CGN.docs, murmur: CGN.murmur, events: CGN.events, turnCap: CGN.cap, ironman: CGN.ironman });
-    CG.sel = CG.run.sides[0].home; CG.group = 0;
+    CG.peek = null; CG.sel = CG.run.sides[0].home; CG.group = 0;
     cgFace(CG.sel);
     CG.note = 'Your home territory. Pick a Command Group (Move), then tap a highlighted territory to send it. End turn when your orders are in.';
     if (!cgCoachSeen()) CG.note = ''; // (the walkthrough says it)
     cgSheet(null); cgAfter();
     cgCoach(0);
+    cgShow(before); // (the seal breaks: looks only, the run is made and saved)
     return;
   }
   if (x === 'group') { if (!contBuyGroup(run, 0, +$('cg-buy-at').value)) CG.note = 'No room for another Command Group, or not enough Reserve.'; }

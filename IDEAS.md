@@ -1302,7 +1302,8 @@ the Sealed orders panel (CONTINGENCY.md, Factions; README, Contingency). The own
 November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
 - **The callsign screen** (approved: a rail of four callsigns, and a dossier with strengths, weakness and orders) goes into
-  the new setup screen once that is on main. Until then the panel's last row folds out your own callsign's.
+  the new setup screen, which is in (js/contingency-setup.js): New campaign's banner is filled from data, one entry of
+  `CGS_PLATES` a plate (today the perk and the card). Until then the panel's last row folds out your own callsign's.
 - A signature unit only one faction can build, if the owner wants one.
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).

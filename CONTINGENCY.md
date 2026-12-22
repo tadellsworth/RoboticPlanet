@@ -300,8 +300,19 @@ battle.
 ## Screens
 
 - **Main menu:** a Contingency button that opens the Campaigns screen (up to 5 saved campaigns: Continue, Delete,
-  Save to file; New campaign, Load from file), and from it the new-run sheet (callsign, difficulty, Advanced). The
+  Save to file; New campaign, Load from file), and from it the new-run screen (callsign, difficulty, Advanced). The
   globe's top bar has Campaigns to switch at any time.
+- **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
+  undimmed on the right and the controls on the left, all in the picked callsign's colour.
+  - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
+    its perk and its own card), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
+    mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
+    where you start: homes are dealt at random with the run. The banner is filled from data, so each callsign's
+    weakness and sealed orders (IDEAS.md, *Contingency: deeper factions*) can join it.
+  - The difficulty is five steps that rise; Advanced is a drawer over them.
+  - Start breaks the seal on the orders: about two seconds of show over a run already made and saved (any key or press
+    skips it; none with motion kept down).
+  - Campaigns: a card each, with its year and territories as gauges; the globe shows the war of the one pointed at.
 - **The globe:**
   - spin it by drag, swipe or arrow keys;
   - tap a territory to open its card: owner, income, specials, fortification, Murmur level, megastructure,
