@@ -11855,7 +11855,7 @@ const LOOT_MASS_SHARE = 0.25;
 function lootHeld(owner) {
   const P = S.players[owner];
   if (!P || !P.ai) return false;
-  if (P.stormOn) return true;
+  if (P.stormOn || (P.cmd && P.cmd.storm)) return true;
   if (!P.massFor || !(P.massFor.lead || P.massFor.march) || S.time > P.massFor.until) return false;
   let armed = 0, looting = 0;
   for (const u of S.bots) if (!u.dead && u.owner === owner && isArmy(u) && botArmed(u)) { armed++; if (u.loot || u.task?.type === 'loot') looting++; }
