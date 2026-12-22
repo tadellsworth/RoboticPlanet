@@ -602,6 +602,34 @@ the fortress (12 Long haul) and the 18 games; score fortress / 18: main 10.5 / 1
   Alloy a Missile costs more army than it is worth (as the Dec 6 `counter-1to4` try).
 - Not tried: rushing a fort inside the Mortar Pits' blind zone spread out (unit micro in the march code).
 
+## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
+
+The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
+losses, 1 draw).
+- *What a fort takes* (the commander bench's siege: 7 guns, two of them Mortar Pits, and 7 defenders): 20 robots lost
+  all 6 times, 30 took it all 6 times, losing about 11. **The number decides it, not the kind**: six mixes of about 20
+  (Bulwarks, Railgunners, Torches among them) all failed 0 of 6, and all took a lighter fort 5 or 6 times of 6.
+- *A commander leads the rival's marches* (the player's Commanders, `aiCmdMarch`; the last of it is commit ebc235a4 on
+  `claude/cool-goodall-o43o0f`). On the commander bench it won 28 fights of 30 against 15 for a plain
+  attack, so it looked sure. Four versions, none shipped: the second (storms in one wave, against the enemy's whole army)
+  stopped at 1 of 4 (main 2 of 4 on those maps); the third (gathers further off, marches in one wave too) and the fourth
+  (takes robots between garrisons, strikes from nearer, presses on) were level with main over six minutes from 26
+  mid-game saves (+1.4 and +1.3, error 2.8 and 2.3); the fourth then stopped at **1 of 7** in full games (main 3.5).
+  **Why:** a commander saves its robots. It gathers for one to three minutes, while the turtler adds about four robots a
+  minute, and it falls back when the odds turn; the rival's quick wins come from an early storm that fights to the end
+  (Standard 7: main's 12 robots lost 8, killed 14 and won at 7.5 minutes; the commander's 15 fell back after one kill and
+  lost at 62). A person with a base to hold is served by that; a rival with a lead that is running out isn't.
+
+**What it showed, for the next try:**
+- **The rival's first march, at minute 5 to 9, settles most games.** In 8 of the turtler's 10 wins that had one, it lost
+  more than half its band for few kills; in the rival's 11 wins, twice. It had about twice the turtler's army nearly
+  every time and sent about half of its own.
+- **Most of its army can't be sent:** `aiSpare` counts the robots inside garrisons, not those walking to one. Long haul 17,
+  minute 12: 29 robots to 13, a storm wanted, 3 to send (11 on their way to a garrison, 11 sent to a Murmur exit).
+- **Minute 15 tells the winner:** won by then or 12 robots ahead, the rival won 7 of 8; else 4 of 16. So the first 15
+  minutes (about a minute of computer time each) can be played over many more maps than whole games can.
+- Its army isn't held back by its target: from minute 11 its Bot Foundry waits for Alloy or Chips, as the turtler's does.
+
 ## The rival's carrying, Dec 10 2026 (three tried, none shipped)
 
 The Warlord's chain is carrying-limited (Smelters at work ~20%, Fabs ~10%, Mines and Taps full 35 to 40%, every carrier
@@ -1859,8 +1887,8 @@ slower than a plain Attack on something undefended (it gathers and marches in ra
 Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
 Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
 of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
-Alloy), only by what a building is worth. Rivals leading their marches with a commander: the owner said yes on
-Dec 22 2026, once the bench passes it (on the bench now).
+Alloy), only by what a building is worth. Rivals leading their marches with a commander: the
+owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
