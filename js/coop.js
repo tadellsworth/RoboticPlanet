@@ -85,7 +85,7 @@ function coopNote(text, x, y, pop) {
 
 /* ------------------------------------------------------------------ cursors and pings */
 
-function coopSend(msg) { if (typeof netRaw === 'function' && NET.state === 'game') netRaw(JSON.stringify(msg)); } // (gone if the link is down: they're only of the moment)
+function coopSend(msg) { if (msg.to && typeof cgmPlaces === 'function') msg.to = cgmPlaces(msg.to); if (typeof netRaw === 'function' && NET.state === 'game') netRaw(JSON.stringify(msg)); } // (gone if the link is down: they're only of the moment)
 
 /** Every frame (uiTick): my cursor to my partner, now and then. */
 function coopTick() {

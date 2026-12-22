@@ -377,7 +377,12 @@ callsign, one each. A team wins together: its Uplinks count as one to the end.
 3. **Battles,** in one list. Those that share no person start together; anyone free can look round the globe.
    - Two people: an online match on that ground. It's auto-resolved only if both agree.
    - A person against the computer: Play or Auto-resolve, as alone. An ally with a Command Group next door can join.
+     They share the ally's base and bring 0.6 of their group's warbots (as an ally's group counts in the odds), and it
+     is their battle for the year. The battle waits for their answer unless the ally starts without them.
    - A person against the Murmur: as alone. Computer against computer: auto-resolved.
+   - In a battle of three, whoever withdraws is back on the globe while the others go on.
+   - A battle whose people are all away waits four minutes, then it is auto-resolved. The clock stands still while
+     anyone is in a battle.
    - **Battles each (owner):** one per person per year is the default, *Every battle* a host's setting. A battle
      between two people comes first if both have one to play.
 4. **Report.** Each person gets their own, their own lines first.
@@ -399,10 +404,12 @@ device says what its campaign adds up to; a device that gets another number asks
 carries on from that copy, so nothing depends on two browsers rounding alike (`contOdds`). What someone does while
 planning stays on their own device until everyone is ready, the host's included. The host is only the first person
 connected: when it goes, the next one takes over. Battles with two or more people in them are lockstep games, as every
-online match is. The relay's server code doesn't change.
+online match is, their messages inside the campaign's own, so two can run at once; the first word of how one came out
+counts. A battle with one person in it runs on their device alone, with its pause and its save. The relay's server code
+doesn't change.
 
 **In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
-shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other; (4) stopping and coming back;
+shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back;
 (5) truces, alliances and teams; (6) the short campaign, balance and the guides. Steps 2 to 5 reach `main` together,
 when a whole campaign can be played.
 

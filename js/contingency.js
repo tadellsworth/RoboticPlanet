@@ -36,6 +36,7 @@ const CONT = {
   uplinksToWin: 3, uplinkYears: 3,
   rivalIncome: { easy: 0.8, medium: 0.9, normal: 1.0, hard: 1.15, warlord: 1.3, sovereign: 1.3 },
   rivalBattle: { easy: 0.9, medium: 0.95, normal: 1.0, hard: 1.06, warlord: 1.12, sovereign: 1.12 },
+  besideBots: 0.6,        // an ally's Command Group next door joins with this share of its warbots
   playedEdge: 0.92,       // your auto-resolve odds are figured on this much of your strength: a little below playing it
   oddsPow: 2.2,
   meterPerBattle: 2, meterDecay: 1, meterMax: 100,
@@ -690,7 +691,7 @@ function contPower(run, b, s) {
   }
   // an ally's Command Group next door joins as a teammate
   const near = contHelpers(run, b, s);
-  if (near.length) p += 0.6 * Math.max(...near.map((g) => contWarbots(run, g)));
+  if (near.length) p += CONT.besideBots * Math.max(...near.map((g) => contWarbots(run, g)));
   let k = contOrderMul(run, b, s); // (the callsign's founding strength, and its sealed orders)
   for (const r of S.refits) k *= { outpost: 1.04, research: 1.05, foundry: 1.07 }[r] || 1;
   if (S.refits.includes('torch') && b.sides.includes(CONT_MURMUR)) k *= 1.25;
@@ -1521,11 +1522,13 @@ function contBattleSetup(run, b) {
   const minutes = home ? 35 : 25;
   const level = contIsArgos(t) || run.opts.murmur === 'off' ? 0 : b.kind === 'hollow' ? 3 : b.kind === 'surge' ? Math.max(2, T.murmur) : T.murmur; // (a surge is the Murmur at full cry)
   // you first, then the others in the battle's order (with several people, those here): each with its groups' warbots, rank and refits
-  const lead = run.mp ? seats.filter((s) => contHere(run, s)) : seats.filter((s) => s === 0), order = [...lead, ...seats.filter((s) => !lead.includes(s))];
+  // (b.order: a battle several people are playing keeps the order it began with; b.with: an ally beside one of them brings a part of its group: js/contingency-mp.js)
+  const lead = run.mp ? seats.filter((s) => contHere(run, s)) : seats.filter((s) => s === 0), order = b.order || [...lead, ...seats.filter((s) => !lead.includes(s))];
+  const beside = (s) => (b.with ? Object.keys(b.with).filter((a) => b.with[a] === s).reduce((n, a) => n + Math.round(CONT.besideBots * Math.max(0, ...contHelpers(run, b, s).filter((g) => g.side === +a).map((g) => contWarbots(run, g)))), 0) : 0);
   const seat = order.map((s) => {
     const gs = (b.groups[s] || []).map((id) => contGroup(run, id)).filter(Boolean);
     const stars = gs.length ? Math.max(...gs.map((g) => g.stars)) : 1;
-    return { side: s, cs: run.sides[s].cs, doctrine: run.sides[s].doctrine || 'balanced', warbots: (gs.reduce((a, g) => a + contWarbots(run, g), 0) || (b.defender === s ? 2 : 4)) + CONT_FX.crewBots * ((b.crew && b.crew[s]) || 0),
+    return { side: s, cs: run.sides[s].cs, doctrine: run.sides[s].doctrine || (run.mp && run.sides[s].human ? 'turtle' : 'balanced'), warbots: beside(s) + (gs.reduce((a, g) => a + contWarbots(run, g), 0) || (b.defender === s ? 2 : 4)) + CONT_FX.crewBots * ((b.crew && b.crew[s]) || 0),
       stars, refits: run.sides[s].refits.slice(), sealed: run.sides[s].refits.includes('research') ? run.sides[s].sealed || 'tools' : null, supply: contSupply(run, s), card: b.cards[s] || null, defender: b.defender === s,
       groups: gs.length, orders: contOrdersOf(run, s), convoy: contHas(run, s, 'convoys') && contBeside(run, b, s), crew: (b.crew && b.crew[s]) || 0 }; // (the sealed orders: js/contingency-battle.js)
   });

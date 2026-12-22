@@ -4,10 +4,15 @@
 //  - The room: the host opens it from Campaigns, the guest joins by the code; callsigns, ready, the host's settings.
 //  - A year: both plan, nobody is told what the other did, Ready taken back, the reveal, the battles, the report.
 //  - A page reloaded in the middle of a year comes back to its own orders; a person who leaves is covered, and is back.
-// Usage: node tools/contingency-mp-e2e.js [outDir]   (outDir: screenshots; about a minute)
+//  - against: a battle between the two, played: in step, the pause menu, a page reloaded in the middle, Withdraw.
+//  - alone: a battle one of them plays against the computer, on their own device: reloaded, left and gone back to, won.
+//  - beside: an ally asked, joining, sharing the base, out to the globe and back in.
+//  - three: a battle three people fight, one of them out of it early. murmur: a stand against the Murmur, two allies beside.
+// Usage: node tools/contingency-mp-e2e.js [room|against|alone|beside|three|murmur|all] [outDir]   (outDir: screenshots; DPR=2 for sharp ones; each part takes about a minute: run two side by side, more only slow each other down)
 const path = require('node:path'), fs = require('node:fs'), http = require('node:http');
 const { chromium } = require('playwright');
-const root = path.join(__dirname, '..'), out = process.argv[2] || '';
+const PARTS = ['room', 'against', 'alone', 'beside', 'three', 'murmur'], part = PARTS.includes(process.argv[2]) ? process.argv[2] : 'all', want = (k) => part === 'all' || part === k;
+const root = path.join(__dirname, '..'), out = [...PARTS, 'all'].includes(process.argv[2]) ? process.argv[3] || '' : process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 let fails = 0;
@@ -36,10 +41,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const errors = [];
   const device = async (name, gl) => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: out ? 2 : 1 });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: +process.env.DPR || 1 });
     await ctx.addInitScript(([name, gl]) => {
       window.BOTFALL_NO_SW = true;
-      try { if (!localStorage.getItem('terrafall.name')) localStorage.setItem('terrafall.name', name); localStorage.setItem('terrafall.contingency.coach', '1'); } catch (e) { /* none */ }
+      try { if (!localStorage.getItem('terrafall.name')) localStorage.setItem('terrafall.name', name); localStorage.setItem('terrafall.contingency.coach', '1'); localStorage.setItem('terrafall.graphics', 'saver'); } catch (e) { /* none */ }
       if (!gl) { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; }
     }, [name, gl]);
     const page = await ctx.newPage();
@@ -56,6 +61,189 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = async (page, name) => { if (out) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(out, name + '.png') }); } };
   const txt = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return e && !e.hidden ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
   const until = (page, f, x, ms = 15000) => page.waitForFunction(f, x, { timeout: ms }).then(() => true, () => false);
+
+  /* battles played: a campaign laid out so that this year's orders make the battles wanted */
+  async function playPart() {
+    // Both devices are given the same small change to the campaign: groups side by side, so one order each makes a battle.
+    //  against: the two both walk into empty ground (a battle between people), and Riley's other group into a computer's
+    //  beside:  Tess's group walks into a computer's ground, Riley's (an ally) stands next door
+    //  three:   all three walk into the same empty ground; murmur: as beside, on ground the Murmur holds, two allies next door
+    const lay = (page, kind) => page.evaluate((kind) => {
+      const G = CGP.G, R = G.base, L = (t) => CONT_MAP.links[t].filter((x) => x.kind !== 'orbit' && x.kind !== 'below' && !contIsArgos(x.to)).map((x) => x.to), used = new Set(R.sides.map((s) => s.home));
+      const free = (t) => !used.has(t) && !contIsArgos(t) && t !== CONT_MAP.hollow && R.t[t].home < 0, pick = (n) => { for (let t = 0; t < CONT_MAP.n; t++) if (free(t) && L(t).filter(free).length >= n) { const N = L(t).filter(free).slice(0, n); used.add(t); N.forEach((x) => used.add(x)); return [t, ...N]; } return null; };
+      const put = (id, t) => { const g = contGroup(R, id); g.at = t; R.t[t].owner = g.side; R.t[t].murmur = 0; }, clear = (t) => { R.t[t].owner = -1; R.t[t].murmur = 0; R.t[t].fort = 0; R.t[t].mega = null; };
+      const [a, a2] = contGroups(R, 0).map((g) => g.id), [b, b2] = contGroups(R, 1).map((g) => g.id), P = pick(2), Q = pick(2), O = {};
+      R.orders = {}; R.opts.events = false; R.event = R.nextEvent = null; R.offers = [];
+      for (const s of [2, 3]) for (const g of contGroups(R, s)) g.at = R.sides[s].home;
+      if (kind === 'against') { clear(P[0]); put(a, P[1]); put(b, P[2]); O[0] = [a, P[0]]; O[1] = [[b, P[0]]]; O[0] = [[a, P[0]]]; }
+      const foe = Q[0]; clear(foe); R.t[foe].owner = 2; R.t[foe].fort = 1;
+      if (kind === 'against') { put(b2, Q[1]); O[1].push([b2, foe]); }
+      else { put(a, Q[1]); put(b, Q[2]); O[0] = [[a, foe]]; O[1] = []; }
+      if (kind === 'three' || kind === 'murmur') {
+        const c = contGroups(R, 2)[0].id, W = pick(3); clear(W[0]); R.t[foe].owner = -1; R.t[foe].fort = 0;
+        put(a, W[1]); put(b, W[2]); put(c, W[3]); O[0] = [[a, W[0]]]; O[1] = kind === 'three' ? [[b, W[0]]] : []; O[2] = kind === 'three' ? [[c, W[0]]] : [];
+        if (kind === 'murmur') R.t[W[0]].murmur = 2;
+      }
+      cgmView(G); CG.run = G.run; cgSync();
+      window.LAID = { O: O[G.me], foe, at: P[0] };
+    }, kind);
+    const go = (page) => page.evaluate(() => { if (CG.sheet) cgSheet(null); for (const [id, t] of LAID.O) cgDo('order', id, [t]); cgEndTurn(); return LAID.O.every(([id]) => CGP.G.mine.some((x) => x[0] === 'order' && x[1] === id)); });
+    const start = async (A, B, set, C) => {
+      const more = C ? [B, C] : [B];
+      await A.evaluate(() => { openContingency(); cgSheet('slots'); }); await A.click('[data-x="m-room"]');
+      await until(A, () => CG.sheet === 'room' && !!document.querySelector('.cgm-code b'));
+      const code = await A.evaluate(() => NET.code);
+      for (const [k, P] of more.entries()) {
+        await P.evaluate((c) => openMulti(c), code); await P.click('#mp-join');
+        await until(A, (n) => NET.seats.filter((s) => s.on).length === n && NET.seats.every((s) => s.color >= 0), k + 2);
+      }
+      for (const s of set) await A.click(s);
+      for (const P of more) await P.click('[data-x="m-ready"]');
+      await until(A, () => /Everyone is ready/.test(document.querySelector('.cg-start').textContent));
+      await A.click('[data-x="m-start"]');
+      const on = () => cgmOn() && CG.run && CGP.G.C.stage === 'plan' && !CGA.show;
+      return (await Promise.all([A, ...more].map((P) => until(P, on, null, 30000)))).every(Boolean);
+    };
+    const same = async (A, B) => { const f = () => [CGP.G.base.mp.n | 0, cgmSum(CGP.G.base)].join(); for (let k = 0; k < 40; k++) { if (await A.evaluate(f) === await B.evaluate(f)) return true; await wait(100); } return false; };
+    const say = (page, w) => page.click(`[data-x="m-say"][data-w="${w}"]`), board = (page) => txt(page, '#cg-sheet-box');
+    const playing = () => UI.inGame && MP.on && S.contingency && S.contingency.mp && !document.getElementById('screen-contingency').offsetParent;
+    const where = (page) => page.evaluate(() => ({ game: UI.inGame, mp: MP.on, join: MPJ.on, tick: S && S.tick, cg: CG.on, sheet: CG.sheet, C: CGP.G && CGP.G.C, w: { ...CGW }, told: CGP.told }));
+    const reload = async (page) => { await open(page); await until(page, () => !document.getElementById('m-rejoin').hidden); await page.evaluate(() => document.getElementById('m-rejoin').click()); };
+
+    /* against each other, one battle a year each */
+    const against = async () => {
+      const A = await device('Tess', false), B = await device('Riley', false);
+      check('against: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      await lay(A, 'against'); await lay(B, 'against');
+      check('against: both send their groups', await go(A) && await go(B));
+      check('against: the battles are listed', await until(A, () => CG.sheet === 'board' && CGP.G.C.stage === 'battles') && await until(B, () => CG.sheet === 'board'), [await where(A), await where(B)]);
+      check('Riley\'s own battle waits: the one against Tess comes first', /comes first: it's against a person/.test(await board(B)), await board(B));
+      await shot(B, 'board-choose');
+      await A.click('[data-x="m-say"][data-w="auto"]');
+      check('one says auto-resolve: it waits for the other', await until(B, () => /Tess has\./.test(document.getElementById('cg-sheet-box').textContent)) && /Riley has yet to choose/.test(await board(A)), await board(A));
+      await say(B, 'play');
+      check('the other plays it: both are in the same match', await until(A, playing) && await until(B, playing), [await where(A), await where(B)]);
+      check('each on their own side, under their own names', await A.evaluate(() => ME === 0 && S.players[0].name === 'Tess' && S.players[1].name === 'Riley' && !S.players[0].ai && !S.players[1].ai) && await B.evaluate(() => ME === 1 && S.contingency.sides[ME] === 1), await A.evaluate(() => [ME, S.players.map((P) => [P.name, P.ai])]));
+      await A.evaluate(() => closeBriefing && closeBriefing()).catch(() => 0); await shot(A, 'against-play');
+      check('it runs on both, in step', await until(A, () => S.tick > 60, null, 40000) && await until(B, () => S.tick > 60, null, 40000) && await A.evaluate(() => MP.desyncs) === 0, [await where(A), await where(B)]);
+      await B.evaluate(() => document.getElementById('btn-pause').click()); await wait(200);
+      check('the pause menu offers Withdraw, and no way to leave the room', await B.evaluate(() => !document.getElementById('p-withdraw').hidden && document.getElementById('p-withdraw').textContent === 'Withdraw' && document.getElementById('p-quit').hidden && document.getElementById('p-surrender').hidden), await B.evaluate(() => ['p-withdraw', 'p-quit', 'p-surrender'].map((i) => [i, document.getElementById(i).hidden, document.getElementById(i).textContent])));
+      await shot(B, 'against-pause'); await B.evaluate(() => { document.getElementById('screen-pause').hidden = true; });
+      // a page reloaded in the middle: the game comes from the other
+      await reload(B);
+      check('a page reloaded in the middle of it is back in the battle', await until(B, playing, null, 40000) && await until(B, () => !MPJ.on && S.tick > 90 && !S.players[1].ai, null, 40000), [await where(A), await where(B)]);
+      await wait(1500); const [ta, tb] = [await A.evaluate(() => S.tick), await B.evaluate(() => S.tick)];
+      check('...and in step again', Math.abs(ta - tb) < 60 && await A.evaluate(() => MP.desyncs) === 0, [ta, tb]);
+      // Withdraw
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('Withdraw ends it for both, back on the globe', await until(A, () => CG.on && !UI.inGame && !MP.on, null, 30000) && await until(B, () => CG.on && !UI.inGame && !MP.on, null, 30000), [await where(A), await where(B)]);
+      check('Tess has won it, on both', await A.evaluate(() => CGP.G.base.reports.length ? true : CGP.G.base.battles.some((b) => b.result && b.result.played && b.result.winner === 0)) && await same(A, B), await A.evaluate(() => CGP.G.base.battles.map((b) => b.result)));
+      check('the campaign goes on: a year later', await (async () => { for (let k = 0; k < 40; k++) { for (const P of [A, B]) await P.evaluate(() => { const b = document.querySelector('[data-x="m-say"][data-w="auto"]'); if (b) b.click(); }); if (await A.evaluate(() => CGP.G.C.stage === 'plan')) return true; await wait(150); } return false; })(), [await where(A), await where(B)]);
+      check('Riley\'s other battle was auto-resolved: one a year', await A.evaluate(() => { const R = CGP.G.base; return R.turn === 2 && R.mp.used.who.join() === '0,1'; }), await A.evaluate(() => [CGP.G.base.turn, CGP.G.base.mp.used]));
+    };
+
+    /* one of them in a battle against the computer, on a device of their own */
+    const alone = async () => {
+      const A = await device('Tess', false), B = await device('Riley', false);
+      check('alone: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]']));
+      for (const P of [A, B]) await lay(P, 'against'); await A.evaluate(() => { LAID.O = []; }); await B.evaluate(() => { LAID.O = LAID.O.slice(1); });
+      await B.evaluate(() => localStorage.setItem(SAVE_KEY, '{"mine":1}')); // (a game of Riley's own, waiting on Continue)
+      await go(A); await go(B); await until(B, () => CG.sheet === 'board' && cgmMyChoices(CGP.G).length > 0);
+      await say(B, 'play');
+      const mine = () => UI.inGame && !MP.on && S.contingency && S.contingency.mp === 1;
+      check('alone: a battle against the computer is played on their own device', await until(B, mine), await where(B));
+      check('...while the other sees it\'s under way, and can look round the globe', await until(A, () => /In battle/.test(document.getElementById('cg-people').textContent)) && await A.evaluate(() => CG.on && !UI.inGame), await txt(A, '#cg-people'));
+      await until(B, () => S.tick > 40, null, 30000); await B.evaluate(() => saveGame());
+      await reload(B);
+      check('reloaded, it carries on from the save', await until(B, mine, null, 20000) && await B.evaluate(() => S.tick >= 40), await where(B));
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); }); await wait(150);
+      check('its pause menu goes back to the globe', await txt(B, '#p-quit') === 'Back to the globe', await txt(B, '#p-quit'));
+      await B.evaluate(() => document.getElementById('p-quit').click());
+      check('...where Back to the battle returns', await until(B, () => CG.on && !UI.inGame && (CG.sheet === 'board' || (cgSheet('board'), true)) && !!document.querySelector('[data-x="m-back"]')), await board(B));
+      await shot(B, 'alone-board');
+      await B.click('[data-x="m-back"]'); await until(B, mine);
+      await B.evaluate(() => { S.winner = 0; S.endHow = 'capture'; if (!UI.overShown) showGameOver(); });
+      check('won: it counts for everyone', await until(A, () => CGP.G.C.stage === 'plan' || CGP.G.base.battles.some((b) => b.result && b.result.played && b.result.winner === 1), null, 20000) && await until(B, () => CG.on && !UI.inGame) && await same(A, B), [await where(A), await where(B)]);
+      check('their own saved game is back on Continue', await B.evaluate(() => localStorage.getItem(SAVE_KEY) === '{"mine":1}' && !localStorage.getItem(CGW_SAVE)), await B.evaluate(() => [String(localStorage.getItem(SAVE_KEY)).slice(0, 60), !!localStorage.getItem(CGW_SAVE)]));
+    };
+
+    /* an ally beside */
+    const beside = async () => {
+      const A = await device('Ada', false), B = await device('Bo', false);
+      check('beside: the campaign starts, both on one side', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]', '[data-x="m-set"][data-k="all"][data-o="way"]']) && await A.evaluate(() => contAllies(CG.run, 0).join() === '1'), await A.evaluate(() => CG.run && CG.run.mp));
+      await lay(A, 'beside'); await lay(B, 'beside'); await go(A); await go(B);
+      await until(A, () => CG.sheet === 'board' && cgmMyChoices(CGP.G).length > 0);
+      check('beside: the ally next door is asked', /Bo could fight beside you/.test(await board(A)) && await until(B, () => CG.sheet === 'board' && !!document.querySelector('[data-w="join"]')), [await board(A), await board(B)]);
+      await say(A, 'play');
+      check('...and it waits for their answer', await until(A, () => /can still say whether/.test(document.getElementById('cg-sheet-box').textContent) && !!document.querySelector('[data-w="go"]')), await board(A));
+      await shot(B, 'board-beside');
+      await say(B, 'join');
+      check('they share one base in one match', await until(A, playing) && await until(B, playing) && await B.evaluate(() => ME === 0 && !!S.crew && S.crew.filter(Boolean).length === 2) && await A.evaluate(() => ME === 0 && MP.me === 0), [await where(A), await where(B)]);
+      const bots = await A.evaluate(() => { const b = CGP.G.base.battles.find((x) => x.with), s = contBattleSetup(CGP.G.base, b).seat[0].warbots; const w = b.with; delete b.with; const n = contBattleSetup(CGP.G.base, b).seat[0].warbots; b.with = w; return [n, s]; });
+      check('the ally brings warbots of their own', bots[1] > bots[0], bots);
+      check('it runs on both, in step', await until(A, () => S.tick > 60, null, 40000) && await until(B, () => S.tick > 60, null, 40000) && await A.evaluate(() => MP.desyncs) === 0, [await where(A), await where(B)]);
+      await shot(B, 'beside-play');
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); }); await wait(200);
+      check('the ally can go back to the globe while the battle goes on', await txt(B, '#p-withdraw') === 'Back to the globe', await txt(B, '#p-withdraw'));
+      await B.evaluate(() => { document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('...and does', await until(B, () => CG.on && !UI.inGame) && await A.evaluate(() => UI.inGame && MP.on), [await where(A), await where(B)]);
+      const t0 = await A.evaluate(() => S.tick);
+      check('...the match running on without them', await until(A, (t) => S.tick > t + 60, t0, 30000), await where(A));
+      await B.evaluate(() => { if (CG.sheet !== 'board') cgSheet('board'); }); await B.click('[data-x="m-back"]');
+      check('...and Back to the battle takes them in again', await until(B, playing, null, 40000), [await where(A), await where(B)]);
+      await wait(1000);
+      await A.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('the one whose battle it is withdraws: over for both', await until(A, () => CG.on && !UI.inGame, null, 30000) && await until(B, () => CG.on && !UI.inGame, null, 30000) && await same(A, B), [await where(A), await where(B)]);
+      check('nobody has another battle this year', await A.evaluate(() => CGP.G.base.mp.used.who.join() === '0,1'), await A.evaluate(() => CGP.G.base.mp.used));
+    };
+    /* three people in one battle: one withdraws, the two others go on */
+    const three = async () => {
+      const D = [await device('Tess', false), await device('Riley', false), await device('Cy', false)], [A, B, C] = D, all = async (f, x, ms) => (await Promise.all(D.map((P) => until(P, f, x, ms)))).every(Boolean), at = () => Promise.all(D.map(where));
+      check('three: the campaign starts', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]'], C));
+      for (const P of D) await lay(P, 'three'); for (const P of D) await go(P);
+      await all(() => CG.sheet === 'board' && cgmMyChoices(CGP.G).length > 0);
+      await say(C, 'play'); await say(A, 'auto'); check('three: one of them hasn\'t answered yet', await A.evaluate(() => !UI.inGame));
+      await say(B, 'auto');
+      check('one plays it: all three are in the match', await all(playing, null, 30000) && (await Promise.all(D.map((P) => P.evaluate(() => ME)))).join() === '0,1,2', await at());
+      await all(() => S.tick > 40, null, 40000);
+      await C.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('one withdraws: back on the globe, the others fight on', await until(C, () => CG.on && !UI.inGame, null, 30000) && await until(A, () => MP.on && S.players[2].out && S.winner < 0), await at());
+      const t = await A.evaluate(() => S.tick);
+      check('...in step', await until(A, (t) => S.tick > t + 60, t, 30000) && await until(B, (t) => S.tick > t + 60, t, 30000) && await A.evaluate(() => MP.desyncs) === 0, await at());
+      await B.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('the next one does: the last has won it', await all(() => CG.on && !UI.inGame && Object.keys(CGP.G.C.play).length === 0, null, 30000) && await same(A, B) && await same(A, C), await at());
+      check('...by everybody\'s count', await C.evaluate(() => { const R = CGP.G.base, L = R.battles.concat(...R.reports.map((r) => r.battles || [])); return R.turn > 1 ? R.t[LAID.at] !== undefined : L.some((b) => b.result && b.result.winner === 0); }));
+    };
+
+    /* the Murmur: a stand (no rival base) that allies can join */
+    const murmur = async () => {
+      const D = [await device('Tess', false), await device('Riley', false), await device('Cy', false)], [A, B, C] = D, all = async (f, x, ms) => (await Promise.all(D.map((P) => until(P, f, x, ms)))).every(Boolean), at = () => Promise.all(D.map(where));
+      check('murmur: the campaign starts, all on one side', await start(A, B, ['[data-x="m-set"][data-o="clock"][data-k="0"]', '[data-x="m-set"][data-k="all"][data-o="way"]'], C) && await A.evaluate(() => contAllies(CG.run, 0).join() === '1,2'));
+      for (const P of D) await lay(P, 'murmur'); for (const P of D) await go(P);
+      await until(A, () => CG.sheet === 'board' && cgmMyChoices(CGP.G).length > 0);
+      await say(A, 'play'); await until(B, () => !!document.querySelector('[data-w="join"]')); await until(C, () => !!document.querySelector('[data-w="join"]'));
+      await say(B, 'join'); await say(C, 'join');
+      check('both allies are in it, one base for the three', await all(playing, null, 30000) && await C.evaluate(() => S.mode === 'colony' && ME === 0 && S.crew.length === 3 && S.players[0].name === 'Tess & Riley & Cy'), [await at(), await C.evaluate(() => S && [S.mode, S.crew, S.players.map((P) => P.name)])]);
+      check('it runs on all three, in step', await all(() => S.tick > 60, null, 40000) && await A.evaluate(() => MP.desyncs) === 0, await at());
+      await shot(C, 'murmur-play');
+      await reload(C);
+      check('an ally\'s page reloaded is back in it', await until(C, playing, null, 40000), await at());
+      await wait(1000);
+      await A.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
+      check('withdrawn: over for all three, the same on each', await all(() => CG.on && !UI.inGame, null, 30000) && await same(A, B) && await same(A, C), await at());
+    };
+    await Promise.all([['three', three], ['murmur', murmur], ['against', against], ['alone', alone], ['beside', beside]].filter(([k]) => want(k)).map(([, f]) => f()));
+  }
+
+  async function done() {
+    check('no page errors', !errors.length, errors);
+    await browser.close(); srv.close();
+    console.log(fails ? `${fails} FAILED` : 'All passed');
+    process.exit(fails ? 1 : 0);
+  }
+
+  if (['against', 'alone', 'beside', 'three', 'murmur'].some(want)) await playPart();
+  if (!want('room')) return done();
 
   /* the room */
   const A = await device('Tess', true), B = await device('Riley', false);
@@ -117,7 +305,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const st = await Promise.all(who.map((P) => P.evaluate(() => ({ s: CGP.G.C.stage, y: CGP.G.base.turn, sheet: CG.sheet, mine: cgmMyChoices(CGP.G).length }))));
       if (st.some((x) => x.s === 'over') || st.every((x) => x.y > y && x.s === 'plan')) return board;
       if (st[0].s === 'battles' && !board) { board = true; check(`T+${y}: the battles are listed on both`, await until(A, () => CG.sheet === 'board' || CGP.G.C.stage !== 'battles') && (who.length < 2 || await until(B, () => CG.sheet === 'board' || CGP.G.C.stage !== 'battles'))); await shot(A, `battles-T${y}`); }
-      for (const [k, P] of who.entries()) if (st[k].mine) await P.evaluate(() => { const b = document.querySelector('[data-x="m-auto"]'); if (b) b.click(); });
+      for (const [k, P] of who.entries()) if (st[k].mine) await P.evaluate(() => { const b = document.querySelector('[data-x="m-say"][data-w="auto"]'); if (b) b.click(); });
       await wait(120);
     }
     check(`T+${y} came to its end`, false, await Promise.all(who.map((P) => P.evaluate(() => ({ C: CGP.G.C, up: CGP.G.up })))));
@@ -158,8 +346,5 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('the teams are the campaign\'s, your ally beside you', await until(A, () => cgmOn() && contAllies(CG.run, 0).join() === '2' && /You.*Ben ally.*Ann/.test(document.getElementById('cg-people').textContent.replace(/, [A-Z]+/g, ''))), [await txt(A, '#cg-people'), await A.evaluate(() => CG.run && CG.run.mp.teams)]);
   await shot(A, 'pairs');
 
-  check('no page errors', !errors.length, errors);
-  await browser.close(); srv.close();
-  console.log(fails ? `${fails} FAILED` : 'All passed');
-  process.exit(fails ? 1 : 0);
+  await done();
 })().catch((e) => { console.error(e); process.exit(1); });

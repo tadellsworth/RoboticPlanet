@@ -15,6 +15,7 @@ const CGP = {
   opt: { clock: 180, each: 'one', way: 'each', mate: -1 }, // the host's picks that a campaign alone hasn't got (the rest: CGN)
   G: null, timer: 0, slot: 0,   // the campaign under way (cgmDevice), its few-times-a-second tick, the slot it's kept in
   asked: -1, html: '', note: '', // the room: which seat has asked for a callsign, what's drawn, a word on the start button
+  gaps: 0,                      // how many holes there have been in the relay's messages (NET.gaps)
   arm: 0, told: '', toldAt: 0, stage: '', linkAt: 0, // leaving asked once, the foot's passing word, the part of the year shown, since when we're cut off
 };
 const CGM_COACH = 'When your orders are in, press <b>Ready</b>. Nobody sees them until the last of you is ready: then everyone moves at once, and the year\'s <b>battles</b> are listed on the left.';
@@ -51,7 +52,7 @@ function cgmSet1() { return CGP.host ? cgmSettings() : (NET.settings && NET.sett
 
 /** The relay's word on who's here (NET.onLobby). True: it was for a campaign. */
 function cgmLobby() {
-  if (CGP.G) { cgmSeen(); return true; }
+  if (CGP.G) { cgmSeen(); if (MP.on) mpPresence(); return true; }
   const cg = NET.settings && NET.settings.cg;
   if (NET.started || (!CGP.room && !cg)) return false;
   if (!CGP.room) Object.assign(CGP, { room: true, host: false, asked: -1, html: '', note: '' });
@@ -179,7 +180,8 @@ function cgmSheetAct(x, d) {
   if (x === 'm-start') { cgmStart(); return true; }
   if (!cgmOn()) return false;
   if (x === 'close' && CG.sheet === 'board') { cgSheet(null); return true; }
-  if (x === 'm-auto') { cgmWord(CGP.G, +d.b, 'auto'); return true; }
+  if (x === 'm-say') { cgmWord(CGP.G, +d.b, d.w); return true; } // (auto, play, go, join, no)
+  if (x === 'm-back') { cgmFight(+d.b, true); return true; }
   if (x === 'm-card') { const s = $(`cgm-card-${d.b}`); if (s) cgmCard(CGP.G, +d.b, s.value); return true; }
   if (x === 'm-crew') { cgmCrew(CGP.G, +d.b); return true; }
   if (x === 'm-face') { CG.sel = +d.t; cgFace(+d.t); cgSync(); return true; }
@@ -247,7 +249,7 @@ function cgmOnStart(m) {
   const people = cg.people.map((P, k) => ({ cs: P.cs, team: P.team, name: (m.players[k] && m.players[k].name) || 'Player' }));
   const run = fresh ? null : contNewRun({ seed: cg.seed, people, difficulty: cg.diff, doctrines: cg.docs, murmur: cg.murmur, events: cg.events, turnCap: cg.cap });
   const before = !fresh && CG.on && CG.sheet === 'room' ? cgsBefore() : null, gid = String(m.settings.gid || '');
-  Object.assign(CGP, { room: false, host: false, html: '', note: '', slot: 0, stage: '', arm: 0, told: '', linkAt: 0 });
+  Object.assign(CGP, { room: false, host: false, gaps: NET.gaps | 0, html: '', note: '', slot: 0, stage: '', arm: 0, told: '', linkAt: 0 });
   if (!CG.on) { closeMulti(); openContingency('room'); }
   CGP.G = cgmDevice({ me, gid, cfg: { clock: CGM.clocks.includes(cg.clock) ? cg.clock : 0, each: cg.each === 'all' ? 'all' : 'one' }, run, keep: fresh ? cgmKept(cg.seed) : null,
     send: (x) => netSend({ t: 'cg', ...x }), on: cgmEvent, now: () => netClock() / 1000 });
@@ -283,13 +285,17 @@ function cgmKeep() {
 function cgmEvent(what, x) {
   const G = CGP.G;
   if (!G) return;
+  if (what === 'battle') { const P = G.C.play[x.b]; if (P && P.who.includes(G.me)) cgmFight(x.b); else if (CG.on) cgSync(); return; }
+  if (!CG.on) { cgmMeanwhile(what, x); return; }
   if (what === 'talk') { cgmSync(); return; }
-  if (what === 'reveal') { if (!CG.on) return; if (CG_DOCK[CG.sheet] || CG.sheet === 'offer') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
+  if (what === 'reveal') { if (CG_DOCK[CG.sheet] || CG.sheet === 'offer') cgSheet(null); CG.group = 0; CG.pick = -1; sfx('whoosh'); cgSync(); return; }
   if (what === 'joined') {
     let kept = null;
     try { kept = JSON.parse(localStorage.getItem(CGM_MINE) || 'null'); } catch (e) { kept = null; }
     if (kept && kept.gid === G.gid && kept.y === G.C.y) cgmRedo(G, kept.acts);
     cgmOpen1();
+    const at = cgmBusy(G.C, G.me);
+    if (at && CGW.b !== at) cgmFight(at, true); // (a page reloaded in the middle of a battle)
     return;
   }
   if (what === 'step') {
@@ -297,6 +303,18 @@ function cgmEvent(what, x) {
     if (x.year) CG.showReport = true;
     cgmAfter(x.year);
   }
+}
+/** ...while I'm in a battle, the globe put away: kept, and what's worth a word said over the match. */
+function cgmMeanwhile(what, x) {
+  const G = CGP.G;
+  if (what !== 'step' && what !== 'joined') return;
+  CG.run = G.run;
+  if (what === 'step') {
+    if (x.year) CGW.missed = true;
+    const b = x.b && G.base.battles.find((y) => y.id === x.b);
+    if (b && b.result && b.human && UI.inGame) toast(`${contNameCap(b.at)}: ${b.result.winner === CONT_MURMUR ? 'the Murmur holds the ground' : `${cgWho(G.base, b.result.winner)} won`}.`, 'info');
+  }
+  cgmKeep();
 }
 /** After each step of the year (cgAfter): kept, drawn, and what there's to see or do next opened. fresh: a new part of it. */
 function cgmAfter(fresh) {
@@ -321,9 +339,14 @@ function cgmAfter(fresh) {
 /** Who's connected, in the relay's word: by place. */
 function cgmSeen() { const G = CGP.G; if (G && Array.isArray(NET.players)) cgmPresence(G, [0, 1, 2, 3].map((p) => { const s = NET.seats.find((x) => x.seat === NET.players[p]); return !!s && s.on; })); }
 /** A message for the campaign (netIn). */
-function cgmNetIn(m) { if (CGP.G && Array.isArray(NET.players)) { m.p = NET.players.indexOf(m.by); cgmIn(CGP.G, m); } }
+function cgmNetIn(m) { if (CGP.G && Array.isArray(NET.players)) {
+  m.p = NET.players.indexOf(m.by);
+  if (m.k === 'bm') { cgmWired(m); return; } // (a battle's own game: js/contingency-mp-play.js)
+  if ((NET.gaps | 0) !== CGP.gaps) { CGP.gaps = NET.gaps | 0; cgmLostTrack(CGP.G); } // (the relay had to skip some: ask how things stand)
+  cgmIn(CGP.G, m);
+} }
 /** Four times a second. */
-function cgmBeat() { const G = CGP.G; if (!G) return; cgmTick(G); if (cgmOn() && CG.on) cgmClock(); }
+function cgmBeat() { const G = CGP.G; if (!G) return; cgmTick(G); cgmFightBeat(); if (cgmOn() && CG.on) cgmClock(); }
 
 /** The foot's Ready (cgEndTurn): said, or taken back. */
 function cgmEnd() {
@@ -354,7 +377,10 @@ function cgmCut() {
   else if (el.dataset.cut && !CGP.linkAt) { delete el.dataset.cut; cgSync(); }
 }
 /** The battles that wait for my word. */
-function cgmMyChoices(G) { return cgmOpen(G.base).filter((b) => cgmIn1(G.base, b).includes(G.me) && !cgmMyWord(G, b.id)); }
+function cgmMyChoices(G) {
+  return cgmOpen(G.base).filter((b) => !G.C.play[b.id] && !cgmMyWord(G, b.id) && (cgmIn1(G.base, b).includes(G.me) ||
+    (cgmMates(G, b)[G.me] !== undefined && !cgmSpent(G, G.me, b.id) && Object.values(G.C.word[b.id] || {}).includes('play')))); // (or an ally waits to hear whether I'll fight beside them)
+}
 /** The bar of names, Ready and the list of battles, as they stand (cgSync). */
 function cgmSync() {
   const el = $('cg-people'), on = cgmOn();
@@ -389,6 +415,7 @@ function cgmBoard() {
   const R = CG.run, list = R.battles.slice().sort((a, b) => (!!a.result - !!b.result) || (b.sides.includes(CGP.G.me) - a.sides.includes(CGP.G.me)) || a.id - b.id);
   let h = `<header class="cg-sh-head"><div><p class="cg-lbl">Year T+${R.turn}${R.phase === 'surges' ? ' · the Murmur surge' : ''}</p><h2>Battles</h2></div><button type="button" class="btn small" data-x="close">Close</button></header>`;
   if (!list.length) return `${h}<p class="cg-log">No battles this year.</p>`;
+  if (CGP.G.cfg.each === 'one' && cgmOpen(R).length) h += `<p class="cgm-say">${cgmHad(R).includes(CGP.G.me) ? 'You\'ve had your battle this year: the rest are auto-resolved.' : 'You can play one battle a year. The rest are auto-resolved.'}</p>`;
   for (const b of list) h += cgmBattle(R, b);
   return h;
 }
@@ -406,30 +433,58 @@ function cgmSide(R, s) {
   return `<i style="--k:${c}" aria-hidden="true"></i><b title="${s === CONT_MURMUR ? '' : contSideName(R, s)}">${s === CONT_MURMUR ? 'the Murmur' : s === CGP.G.me ? 'You' : esc(cgWho(R, s))}</b>`;
 }
 function cgmBattle(R, b) {
-  const G = CGP.G, me = G.me, mine = b.sides.includes(me) && contHere(R, me), here = cgmIn1(R, b), word = cgmMyWord(G, b.id), W = G.C.word[b.id] || {}, wait = here.filter((s) => s !== me && W[s] !== 'auto');
-  const att = b.sides.filter((s) => s !== b.defender && s !== CONT_MURMUR), def = b.sides.filter((s) => !att.includes(s)), pct = Math.round(b.odds[b.sides.indexOf(me)] * 100);
-  const verb = (s) => (s === me ? 'attack' : 'attacks');
+  const G = CGP.G, C = G.C, me = G.me, here = cgmIn1(R, b), mine = here.includes(me), word = cgmMyWord(G, b.id), W = C.word[b.id] || {}, play = C.play[b.id], open = !b.result && !play;
+  const nm = (L) => esc(cgmNames(L)), others = here.filter((s) => s !== me), wait = others.filter((s) => !W[s]), pct = Math.round(b.odds[b.sides.indexOf(me)] * 100), odds = `Your odds: ${pct}%.`;
+  const att = b.sides.filter((s) => s !== b.defender && s !== CONT_MURMUR), def = b.sides.filter((s) => !att.includes(s));
   const line = b.kind === 'surge' ? `${cgmSide(R, CONT_MURMUR)} <em>surges against</em> ${b.sides.filter((s) => s !== CONT_MURMUR).map((s) => cgmSide(R, s)).join(' ')}`
-    : def.length ? `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>${att.length > 1 ? 'attack' : verb(att[0])}</em> ${def.map((s) => cgmSide(R, s)).join(' ')}`
+    : def.length ? `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>${att.length > 1 || att[0] === me ? 'attack' : 'attacks'}</em> ${def.map((s) => cgmSide(R, s)).join(' ')}`
       : `${att.map((s) => cgmSide(R, s)).join(' <em>and</em> ')} <em>land at once</em>`;
-  let state, cls = '', say = '';
+  const btn = (w, text, main) => `<button type="button" class="btn small ${main ? 'primary cg-focus' : 'ghost'}" data-x="m-say" data-w="${w}" data-b="${b.id}">${text}</button>`;
+  const mates = open ? cgmMates(G, b) : {}, beside = mates[me] ?? -1, joining = open ? cgmJoining(G, b) : [], unsaid = open ? cgmUnsaid(G, b) : [];
+  let state, cls = '', say = '', btns = '', choose = false;
   if (b.result) {
     const w = b.result.winner;
-    state = 'Auto-resolved';
+    state = b.result.played ? 'Played' : 'Auto-resolved';
     say = w === me ? `Won${b.result.scarred ? ', at a cost' : ''}.` : w === CONT_MURMUR ? 'The Murmur holds the ground.' : `${esc(cgWho(R, w))} won.`;
-  } else if (mine && !word) { state = 'Your choice'; cls = 'no'; say = `Your odds: ${pct}%.${wait.length || here.length > 1 ? ` It's auto-resolved when ${here.length > 2 ? 'all of you' : 'you both'} say so.${W[here.find((s) => s !== me)] === 'auto' ? ` ${esc(cgmNames([here.find((s) => s !== me)]))} has.` : ''}` : ''}`; }
-  else if (mine) { state = wait.length ? 'Waiting' : 'Auto-resolve'; cls = 'go'; say = wait.length ? `You said auto-resolve. ${esc(cgmNames(wait))} has yet to choose. Your odds: ${pct}%.` : `Your odds: ${pct}%.`; }
-  else { state = 'Choosing'; say = `${esc(cgmNames(wait))} ${wait.length > 1 ? 'choose' : 'chooses'}.`; }
-  let h = `<article class="cgm-b${mine && !b.result && !word ? ' me' : ''}${b.result ? ' done' : ''}"><header><button type="button" class="cgm-at" data-x="m-face" data-t="${b.at}">${esc(contNameCap(b.at))}</button><small class="${cls}">${state}</small></header><p class="cgm-v">${line}</p>`;
-  if (mine && !b.result) h += `<ul class="cgm-kit">${b.sides.map((s) => `<li>${cgmSide(R, s)} <span>${esc(cgKit(R, b, s))}</span></li>`).join('')}</ul>`;
+  } else if (play) {
+    const inIt = play.who.includes(me), side = play.who.filter((s) => b.with && b.with[s] !== undefined);
+    state = 'Under way'; cls = 'no';
+    say = `${nm(play.who.filter((s) => s !== me)) || 'You'}${inIt && play.who.length > 1 ? ' and you' : ''} ${inIt || play.who.length > 1 ? 'are' : 'is'} in it now.${side.map((s) => ` ${s === me ? 'You fight' : `${nm([s])} fights`} beside ${b.with[s] === me ? 'you' : nm([b.with[s]])}.`).join('')}`;
+    if (inIt && CGW.b !== b.id) btns = `<button type="button" class="btn small primary cg-focus" data-x="m-back" data-b="${b.id}">Back to the battle</button>`;
+  } else if (mine && !word) {
+    const no = cgmWhyNotPlay(G, b, me), first = others[0], can = cgmPlayable(G, b);
+    choose = true; state = 'Your choice'; cls = 'no';
+    say = odds;
+    if (no && no.k === 'had') say += no.s === me ? '' : ` ${nm([no.s])} is in another battle this year, so this one is auto-resolved.`;
+    else if (no) say += ` Your battle at ${esc(contName(R.battles.find((x) => x.id === no.b).at))} comes first: it's against a person.`;
+    else if (others.length) say += others.some((s) => W[s] === 'play') ? ` ${nm(others.filter((s) => W[s] === 'play'))} wants to play it.` : ` It's auto-resolved only if ${others.length > 1 ? 'all of you' : 'you both'} say so.${W[first] === 'auto' ? ` ${nm([first])} has.` : ''}`;
+    if (joining.length) say += ` ${nm(joining)} will fight beside you.`; else if (can && unsaid.length) say += ` ${nm(unsaid)} could fight beside you.`;
+    btns = (no ? '' : btn('play', 'Play', true)) + btn('auto', 'Auto-resolve', !!no && no.k === 'had');
+  } else if (mine) {
+    state = 'Waiting'; cls = 'go';
+    if (word === 'play') {
+      say = wait.length ? `You'll play it. ${nm(wait)} has yet to answer.` : unsaid.length ? `You'll play it. ${nm(unsaid)} can still say whether to fight beside you.` : 'It begins as soon as everyone in it is free.';
+      if (!wait.length && unsaid.length) btns = btn('go', `Start without ${nm(unsaid)}`, false);
+    } else say = wait.length ? `You said auto-resolve. ${nm(wait)} has yet to choose. ${odds}` : odds;
+  } else if (beside >= 0 && cgmPlayable(G, b)) {
+    const m = CONT_FX && Math.round(CONT.besideBots * Math.max(0, ...contHelpers(R, b, beside).filter((g) => g.side === me).map((g) => contWarbots(R, g))));
+    if (word === 'join') { state = 'You\'re in'; cls = 'go'; say = `You'll share ${nm([beside])}'s base, if ${nm([beside])} plays it.`; btns = btn('no', 'Stay out', false); }
+    else if (cgmSpent(G, me, b.id)) { state = 'Choosing'; say = `${nm(here)} ${here.length > 1 ? 'choose' : 'chooses'}.`; }
+    else {
+      choose = !word && here.some((s) => W[s] === 'play'); state = word === 'no' ? 'Staying out' : 'Your ally'; cls = choose ? 'no' : '';
+      say = `Your Command Group is next door. Share ${nm([beside])}'s base and bring ${m} warbots${G.cfg.each === 'one' ? ': it counts as your battle this year' : ''}.`;
+      btns = btn('join', `Fight beside ${nm([beside])}`, choose) + (word === 'no' ? '' : btn('no', 'Stay out', false));
+    }
+  } else { state = 'Choosing'; say = wait.length ? `${nm(wait)} ${wait.length > 1 ? 'choose' : 'chooses'}.` : 'About to begin.'; }
+  let h = `<article class="cgm-b${choose ? ' me' : ''}${b.result ? ' done' : ''}"><header><button type="button" class="cgm-at" data-x="m-face" data-t="${b.at}">${esc(contNameCap(b.at))}</button><small class="${cls}">${state}</small></header><p class="cgm-v">${line}</p>`;
+  if ((mine || beside >= 0) && !b.result) h += `<ul class="cgm-kit">${b.sides.map((s) => `<li>${cgmSide(R, s)} <span>${esc(cgKit(R, b, s))}</span></li>`).join('')}</ul>`;
   h += `<p class="cgm-say">${say}</p>`;
-  if (mine && !b.result && !word) {
+  if (mine && open && !word) {
     const hand = R.sides[me].cards.filter((k) => CONT_CARDS[k].battle);
     if (hand.length && !b.cards[me]) h += `<div class="cg-buyrow"><span class="cg-lbl">Card</span><select id="cgm-card-${b.id}" aria-label="A card for this battle">${hand.map((k) => `<option value="${k}">${CONT_CARDS[k].name}</option>`).join('')}</select><button type="button" class="btn small ghost" data-x="m-card" data-b="${b.id}">Play this card</button></div>`;
     h += cgCrewRow(R, b).replace('data-x="crew"', `data-x="m-crew" data-b="${b.id}"`);
-    h += `<div class="cgm-btns"><button type="button" class="btn small primary cg-focus" data-x="m-auto" data-b="${b.id}">Auto-resolve</button></div>`;
   }
-  return `${h}</article>`;
+  return `${h}${btns ? `<div class="cgm-btns">${btns}</div>` : ''}</article>`;
 }
 
 /* ------------------------------------------------------------------ leaving */
@@ -451,6 +506,8 @@ function cgmGo(good) {
   if (!G) return;
   if (!G.held) { cgmKeep(); cgmBye(G); }
   clearInterval(CGP.timer);
+  if (MPJ.on) mpStop();
+  CGW.b = 0; cgmSaveBack();
   Object.assign(CGP, { G: null, timer: 0, arm: 0, told: '', stage: '' });
   $('cg-people').hidden = true; $('cg-phase').classList.remove('cgm-late');
   for (const id of ['cg-end', 'cg-battles']) { $(id).classList.toggle('primary', id === 'cg-end'); $(id).classList.toggle('danger', id !== 'cg-end'); $(id).classList.remove('ghost'); $(id).title = ''; }

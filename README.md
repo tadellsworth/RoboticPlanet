@@ -296,7 +296,11 @@ how goods move.
   four) gives the first sides to people; the run then has `run.mp` (`names`, `teams`; `me`, this device's side, for the
   screens only: `contMe`), `run.pacts` (alliances) and a report for each person (`contReportOf`). The rules ask
   `contPeople`, `contHere` (a person, and not `away`), `contAllies`, `contTeam` and `contWon`, never "side 0"; a solo run has none
-  of these fields. Test: `node tools/contingency-mp-test.js`.
+  of these fields. In the room, `js/contingency-mp.js` says who may play a battle (`cgmWhyNotPlay`, `cgmMates`, `cgmVerdict`;
+  who had theirs this year: `run.mp.used`) and begins it (`cgmBegin`: `b.order`, the seats, people first; `b.with`, who
+  fights beside whom); `js/contingency-mp-play.js` makes it a match: on one's own device, or in lockstep among those in it
+  (`S.contingency.mp`: how many seats people play; partners share a base through `S.crew`). Withdraw is an order there
+  (`contQuit`). Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
   **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
@@ -7881,9 +7885,10 @@ tools/contingency-factions-test.js the factions and their sealed orders: the rul
                           balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
 tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
-                          the clock, people dropping, leaving and coming back (room) (Node)
+                          the clock, people dropping, leaving and coming back (room); battles played (play) (Node)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
-                          reloaded, leaving and coming back, two against two (Playwright; serves itself)
+                          reloaded, leaving and coming back, two against two; battles played: against each other, alone,
+                          beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
