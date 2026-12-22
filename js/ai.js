@@ -6089,7 +6089,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  * nothing else takes its robots (aiMassing: 11 of 28 went to clear a Murmur exit, with 13 against it).
  * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
  */
-const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 1.25, from: 420, most: 60, share: 0.65, sure: 1.5 };
+const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0, from: 420, most: 60, share: 0.65, sure: 1.5 };
 function aiWave(p, army, foes) { return aiSharp(p) && S.time >= AI_WAVE.from && army >= foes * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time); }
 /** p's armed robots on their way to a garrison (not to its Command Base or a Bunker), fit and charged, nearest (i, j) first. */
 function aiLoose(p, i, j) {
@@ -6532,7 +6532,7 @@ function aiMarchLost(p, r) {
  * and lost 20 in fifteen seconds, and its lead with them. AI_LOOK.margin times what the base takes to set off (what it
  * loses 16 of 17 to is no fair estimate), AI_LOOK.look times it to go in.
  */
-const AI_LOOK = { margin: 1.15, look: 0.9, reach: 30 };
+const AI_LOOK = { margin: 1, look: 0, reach: 30 };
 function aiStormShort(p, eb, band) {
   let hp = 0, sh = 0; for (const u of band) { hp += u.hp / u.maxHp; if (BOTS[u.type].shield) sh++; }
   return hp < aiTakeNeed(eb, aiLevel(p), sh) * AI_LOOK.look;
