@@ -522,10 +522,10 @@ function reportMoments() {
     out.push({ t: Math.max(0, S.time - GUP.hold), kind: win === ME || allies(win, ME) ? 'good' : 'bad', w: 60, key: true,
       text: `${insWho(win)} ${win === ME ? 'hold' : 'holds'} the Great Uplink's transmission from here on, ${insDur(GUP.hold)} of it in all: the deciding moment.` });
   }
-  if (win >= 0 && (how === 'domination' || how === 'uplinks')) {
-    const hold = how === 'domination' ? DOM.hold : UPLINK.hold;
+  if (win >= 0 && (how === 'domination' || how === 'uplinks' || how === 'territories')) {
+    const hold = how === 'domination' ? DOM.hold : how === 'territories' ? TERR.hold : UPLINK.hold;
     out.push({ t: Math.max(0, S.time - hold), kind: win === ME || allies(win, ME) ? 'good' : 'bad', w: 60, key: true,
-      text: how === 'domination' ? `${insWho(win)} took most of the land and held it for ${insDur(hold)}: the deciding moment.` : `${insWho(win)} ${win === ME ? 'lead' : 'leads'} on the Uplinks from here on, ${insDur(hold)} in all: the deciding moment.` });
+      text: how === 'domination' ? `${insWho(win)} took most of the land and held it for ${insDur(hold)}: the deciding moment.` : how === 'territories' ? `${insWho(win)} ${win === ME ? 'have' : 'has'} the territories to win from about here, and held them for ${insDur(hold)}: the deciding moment.` : `${insWho(win)} ${win === ME ? 'lead' : 'leads'} on the Uplinks from here on, ${insDur(hold)} in all: the deciding moment.` });
   }
   // The deciding battle: the last big run of losses before the colony that fell went out (or the fall itself).
   const fall = out.filter((m) => m.out).pop();

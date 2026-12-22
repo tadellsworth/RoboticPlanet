@@ -1,0 +1,270 @@
+'use strict';
+/*
+ * What the player sees of Territories (js/territories.js has the rules): the borders, names and relay masts on the map, the
+ * minimap and the command view, the card at the top (who holds how many, the winning clock), a mast's panel, and the word
+ * at the start. Display only: nothing here changes the game but through act().
+ */
+
+/** A holder's colour (no one: a pale grey). */
+const ttyCol = (o) => (o >= 0 ? PLAYER_COLORS[o] : '#dfe9f2');
+
+let TTY_LINES = { of: null, l: null }, TTY_TINT = { key: '', c: null, of: null };
+/** The borders between territories, as straight runs: [x0, y0, x1, y1, one side's mast (index), the other's] in tiles. */
+function ttyLines() {
+  if (TTY_LINES.of === S.terr.map) return TTY_LINES.l;
+  const W = S.W, H = S.H, a = ttyMap(), l = [];
+  for (let j = 1; j < H; j++) for (let i = 0; i < W;) {
+    const p = a[(j - 1) * W + i], q = a[j * W + i];
+    if (p === q) { i++; continue; }
+    let e = i + 1;
+    while (e < W && a[(j - 1) * W + e] === p && a[j * W + e] === q) e++;
+    l.push([i, j, e, j, p, q]); i = e;
+  }
+  for (let i = 1; i < W; i++) for (let j = 0; j < H;) {
+    const p = a[j * W + i - 1], q = a[j * W + i];
+    if (p === q) { j++; continue; }
+    let e = j + 1;
+    while (e < H && a[e * W + i - 1] === p && a[e * W + i] === q) e++;
+    l.push([i, j, i, e, p, q]); j = e;
+  }
+  TTY_LINES = { of: S.terr.map, l };
+  return l;
+}
+/** Each held territory's land in its holder's colour, a pixel a tile (drawn stretched over the map and the minimap). */
+function ttyTint() {
+  const key = S.terr.m.map((m) => m.o).join(',') + S.W;
+  if (TTY_TINT.key === key && TTY_TINT.of === S.terr.map) return TTY_TINT.c;
+  const c = document.createElement('canvas'), a = ttyMap(), rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  c.width = S.W; c.height = S.H;
+  const g = c.getContext('2d'), im = g.createImageData(S.W, S.H), cols = S.terr.m.map((m) => (m.o >= 0 ? rgb(PLAYER_COLORS[m.o]) : null));
+  for (let t = 0; t < a.length; t++) { const k = cols[a[t]]; if (k) { im.data[t * 4] = k[0]; im.data[t * 4 + 1] = k[1]; im.data[t * 4 + 2] = k[2]; im.data[t * 4 + 3] = 255; } }
+  g.putImageData(im, 0, 0);
+  TTY_TINT = { key, of: S.terr.map, c };
+  return c;
+}
+
+/** Zoomed out, or in the command view: the names are written large and each territory is tinted. */
+function ttyWide() { return typeof UI !== 'undefined' && UI.inGame && !R.clean && (R.cam.z < 24 || !!UI.cmdView); }
+
+/** On the ground, under everything that stands on it: the borders (a survey line, with each holder's colour along its side), and the ring round a mast being taken. */
+function drawTerrGround(ctx, ox, oy, z, v0, v1) {
+  if (!S.terr || R.terrOff) return;
+  ctx.save();
+  if (ttyWide()) { ctx.globalAlpha = 0.13; ctx.imageSmoothingEnabled = false; ctx.drawImage(ttyTint(), ox, oy, S.W * z, S.H * z); ctx.imageSmoothingEnabled = true; }
+  const x0 = v0.x - 1, x1 = v1.x + 2, y0 = v0.y - 1, y1 = v1.y + 2, L = ttyLines().filter((s) => s[2] >= x0 && s[0] <= x1 && s[3] >= y0 && s[1] <= y1), M = S.terr.m;
+  const w = Math.max(2, z * 0.13);
+  ctx.lineWidth = w; ctx.globalAlpha = 0.34; ctx.lineCap = 'butt';
+  for (let o = 0; o < S.players.length; o++) {
+    ctx.strokeStyle = PLAYER_COLORS[o]; ctx.beginPath();
+    for (const s of L) for (const k of [4, 5]) {
+      if (M[s[k]].o !== o || M[s[9 - k]].o === o) continue;
+      const d = (k === 4 ? -1 : 1) * w * 0.5, h = s[1] === s[3];
+      ctx.moveTo(ox + s[0] * z + (h ? 0 : d), oy + s[1] * z + (h ? d : 0)); ctx.lineTo(ox + s[2] * z + (h ? 0 : d), oy + s[3] * z + (h ? d : 0));
+    }
+    ctx.stroke();
+  }
+  // (survey pegs: a dot every third of a tile, dark-rimmed, so the line isn't taken for a cliff's edge or a colony's border)
+  ctx.lineCap = 'round'; ctx.setLineDash([0.01, z / 3]);
+  ctx.beginPath();
+  for (const s of L) { ctx.moveTo(ox + s[0] * z, oy + s[1] * z); ctx.lineTo(ox + s[2] * z, oy + s[3] * z); }
+  ctx.globalAlpha = 0.5; ctx.strokeStyle = '#10151c'; ctx.lineWidth = Math.max(2.6, z * 0.1); ctx.stroke();
+  ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.stroke();
+  ctx.setLineDash([]); ctx.lineCap = 'butt';
+  // Round a mast: how far its ground reaches, while its panel is open, robots stand by it, or it is being taken.
+  for (const m of M) {
+    const open = typeof UI !== 'undefined' && UI.sheetKind === 'terr' && UI.sheetFor === m.id;
+    if (!open && !(m.c > 0) && !m.w) continue;
+    const cx = ox + (m.x + 0.5) * z, cy = oy + (m.y + 0.5) * z, r = TERR.reach * z;
+    if (cx < -r || cy < -r || cx > R.w + r || cy > R.h + r) continue;
+    ctx.globalAlpha = 0.1; ctx.fillStyle = m.w ? '#ff5a3c' : m.by >= 0 ? ttyCol(m.by) : ttyCol(m.o); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.22, z * 0.16]); ctx.stroke(); ctx.setLineDash([]);
+    if (m.c > 0 && m.by >= 0) { ctx.globalAlpha = 0.95; ctx.strokeStyle = ttyCol(m.by); ctx.lineWidth = Math.max(3, z * 0.12); ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (m.c / TERR.take) * Math.PI * 2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+/** A relay mast: the Pathfinder's relay (the Uplink's art, a size smaller), its lights and the ring at its foot in the holder's colour. */
+function drawTerrMast(ctx, cx, cy, z, m) {
+  const col = ttyCol(m.o), t = R.time, k = z * 0.82, s = k * 1.9;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx + z * 0.05, cy + z * 0.12, z * 0.6, z * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, z * 0.06);
+  ctx.beginPath(); ctx.ellipse(cx, cy + z * 0.08, z * 0.72, z * 0.56, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  if (ART.uplink) drawArt(ctx, ART.uplink, cx, cy, k);
+  else { ctx.strokeStyle = '#c9ced4'; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.beginPath(); ctx.moveTo(cx - z * 0.2, cy + z * 0.1); ctx.lineTo(cx, cy - z * 0.7); ctx.lineTo(cx + z * 0.2, cy + z * 0.1); ctx.stroke(); }
+  const bad = m.w || (m.by >= 0 && m.c > 0), glow = bad && Math.floor(t * 4) % 2 ? (m.w ? '#ff4030' : ttyCol(m.by)) : col, bx = cx + 0.032 * s, by = cy - 0.389 * s, pulse = 0.75 + 0.25 * Math.sin(t * 2.4 + m.id);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (m.o >= 0 || bad ? 0.95 : 0.5) * pulse;
+  const ring = uplinkRing(glow, s), rw = ring.w * ring.k * s, rh = ring.h * ring.k * s;
+  ctx.drawImage(ring.c, cx - rw / 2, cy - 0.1645 * s - rh / 2, rw, rh);
+  const g = ctx.createRadialGradient(bx, by, 0, bx, by, s * 0.07);
+  g.addColorStop(0, glow); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, s * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  if (z >= 24 && !ttyWide()) ttyLabel(ctx, ttyName(m).toUpperCase(), cx, cy + z * 0.72, Math.round(clamp(z * 0.22, 10, 16)));
+  ctx.restore();
+}
+/** A name on the map: white on a dark outline whoever holds it (its colour, on tinted ground, can't be read): the ring says whose. */
+function ttyLabel(ctx, text, x, y, px) {
+  ctx.font = `700 ${px}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3.5, px * 0.34); ctx.strokeStyle = 'rgba(6,10,16,0.92)'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = '#f6fafd'; ctx.fillText(text, x, y);
+}
+
+/** Zoomed out or in the command view: each territory's name at its mast, under the groups' banners. */
+function drawTerrNames(ctx, z) { // (over the planet view's tilt: worldToScreen)
+  if (!S.terr || !ttyWide()) return;
+  const flat = z < 14; // (too small to make out the masts: a diamond each)
+  ctx.save();
+  for (const m of S.terr.m) {
+    const at = worldToScreen(m.x + 0.5, m.y + 0.5), cx = at.x, cy = at.y, r = flat ? Math.max(5, z * 0.42) : z * 0.62;
+    if (cx < -80 || cy < -20 || cx > R.w + 80 || cy > R.h + 20) continue;
+    ctx.fillStyle = ttyCol(m.o); ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = 2;
+    if (flat) { ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    if (m.w || m.c > 0) { ctx.strokeStyle = m.w ? '#ff5a3c' : ttyCol(m.by); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.max(0.15, m.c / TERR.take) * Math.PI * 2); ctx.stroke(); }
+    ttyLabel(ctx, ttyName(m), cx, cy + r + 3, z < 8 ? 10 : 12);
+  }
+  ctx.restore();
+}
+
+/** On the minimap: each held territory tinted, the borders, a diamond at each mast (flashing while it is being taken). */
+function drawTerrMinimap(ctx, sx, sy) {
+  if (!S.terr) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.2; ctx.drawImage(ttyTint(), 0, 0, S.W * sx, S.H * sy);
+  ctx.globalAlpha = 0.6; ctx.strokeStyle = '#f4efe2'; ctx.lineWidth = 0.8; ctx.beginPath();
+  for (const s of ttyLines()) { ctx.moveTo(s[0] * sx, s[1] * sy); ctx.lineTo(s[2] * sx, s[3] * sy); }
+  ctx.stroke(); ctx.restore();
+}
+function drawTerrMinimapMasts(ctx, sx, sy) {
+  if (!S.terr) return;
+  for (const m of S.terr.m) {
+    const x = (m.x + 0.5) * sx, y = (m.y + 0.5) * sy, hot = m.w || m.c > 0, r = hot ? 4.6 : 3.6;
+    ctx.fillStyle = hot && (R.time * 4) % 2 < 1 ? (m.by >= 0 ? ttyCol(m.by) : '#ff4030') : ttyCol(m.o); ctx.strokeStyle = hot ? '#ffffff' : '#0b1420'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+}
+
+/* ------------------------------------------------------------------ the card at the top, the panel, the words */
+
+/** The sides still in it, each as { s (team number), me, name, col, held, clk }: yours first. */
+function ttySides() {
+  const held = ttyHeld(), seen = [];
+  for (const P of S.players) {
+    if (P.absent || isWild(P.id)) continue;
+    const s = teamOf(P.id), e = seen.find((q) => q.s === s);
+    if (e) { if (!P.out) e.out = false; continue; }
+    seen.push({ s, me: s === teamOf(ME) && !S.watch, name: ttySide(s), col: PLAYER_COLORS[P.id === ME || s !== teamOf(ME) ? P.id : ME], held: held[s], clk: S.terr.clk[s] || 0, out: !!P.out });
+  }
+  return seen.filter((q) => !q.out).sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0));
+}
+
+/** The card at the top: how many each side holds against what wins, and the winning clock. Tap it to look at each mast in turn. */
+function updateTerrCard() {
+  const el = $('win-card'), T = S.terr;
+  if (S.winner >= 0) { el.hidden = true; return; }
+  if (el.dataset.key !== 'terr') {
+    el.dataset.key = 'terr';
+    el.innerHTML = '<div class="ev-head"><span class="ev-dot"></span><b class="wc-head"></b><span class="ev-time"></span></div><div class="win-rows"></div><div class="win-note"></div>';
+    el.title = 'Click to look at each territory in turn';
+    el.onclick = () => {
+      // (Whatever wants looking at first: one of yours being taken, then the rest round.)
+      const M = S.terr.m, hot = M.find((m) => m.c > 0 && m.o >= 0 && teamOf(m.o) === teamOf(ME) && UI.ttyCyc !== m.id), i = M.findIndex((m) => m.id === UI.ttyCyc), m = hot || M[(i + 1) % M.length];
+      UI.ttyCyc = m.id; sfx('click'); centerOn(m.x + 0.5, m.y + 0.5); openTerrSheet(m);
+    };
+  }
+  const sides = ttySides(), need = ttyNeed(), n = T.m.length, pre = S.time < TERR.online, L = sides.find((q) => q.s === T.lead), left = L ? TERR.hold - L.clk : 0;
+  el.classList.toggle('mine', !!L && L.me); el.classList.toggle('theirs', !!L && !L.me); el.classList.toggle('last', !!L && !L.me && left <= 120);
+  const dot = el.querySelector('.ev-dot'), col = L ? L.col : '#dfefff';
+  dot.style.background = col; dot.style.color = col;
+  el.querySelector('.wc-head').textContent = L ? (L.me ? `${L.name} win${L.name === 'Your team' ? 's' : ''} in` : `${L.name} ${S.teams ? 'win' : 'wins'} in`) : `Territories: hold ${need} of ${n}`;
+  el.querySelector('.ev-time').textContent = L ? fmtClock(left) : '';
+  const rows = sides.map((q) => `<span class="wn">${esc(q.name)}</span><span class="win-bar terr-bar" style="--c:${q.col};--n:${n}"><i style="width:${((q.held / n) * 100).toFixed(1)}%"></i><b style="left:${((need / n) * 100).toFixed(1)}%"></b></span><span class="wp">${q.held}${q.clk > 0 && !(L && L.s === q.s) ? ` <small>${fmtClock(TERR.hold - q.clk)}</small>` : ''}</span>`).join('');
+  const R0 = el.querySelector('.win-rows'); if (R0.dataset.h !== rows) { R0.dataset.h = rows; R0.innerHTML = rows; }
+  const mine = T.m.filter((m) => m.c > 0 && m.o >= 0 && teamOf(m.o) === teamOf(ME) && !S.watch);
+  el.querySelector('.win-note').textContent = mine.length ? `${ttyName(mine[0])} is being taken: ${fmtSecs(TERR.take - mine[0].c)} left.`
+    : L ? (L.me ? `Keep ${need} or more.` : `Take one back to stop the clock.`) : pre ? `The winning clock can start in ${fmtClock(TERR.online - S.time)}.` : `Hold ${need} for ${TERR.hold / 60} minutes to win.`;
+  UI.winMini = ` <span class="win-mini">${sides.map((q) => `<i style="background:${q.col}"></i>${q.held}`).join(' ')}${L ? ` ${fmtClock(left)}` : ''}</span>`;
+  el.hidden = !!UI.objCollapsed;
+}
+
+/** A relay mast's panel (a click on it): whose territory, who is taking it and how long is left, what it pays, and warbots to send. */
+function openTerrSheet(m) {
+  R.selected = 0; R.selTile = tIdx(m.x, m.y); UI.selBot = 0;
+  openSheet('terr', m.id, `<div class="sheet-title"><div><h3>${esc(ttyName(m))}</h3><div class="sub">A territory and its relay mast</div></div></div>
+    <p class="desc">Army robots within ${TERR.reach} tiles of the mast for ${TERR.take} seconds, with no enemy army robot there, take the territory. It stays yours when they leave. The mast can't be destroyed.</p>
+    <div id="sh-dyn"></div>
+    <div class="btn-row terr-row"><button class="btn primary" id="sh-terr-send" data-info="Send warbots from the nearest garrisons to stand by the mast: they take the territory, or guard it."></button></div>
+    <div class="btn-row terr-row"><button class="btn small" id="sh-terr-prev">Previous</button><button class="btn small" id="sh-terr-next">Next territory</button></div>${flavorLine('terr')}`);
+  const go = (d) => { const M = S.terr.m, q = M[(m.id - 1 + d + M.length) % M.length]; sfx('click'); UI.ttyCyc = q.id; centerOn(q.x + 0.5, q.y + 0.5); openTerrSheet(q); };
+  $('sh-terr-prev').onclick = () => go(-1); $('sh-terr-next').onclick = () => go(1);
+  $('sh-terr-send').onclick = () => {
+    const L = getE(S.players[ME].lander), s = L ? ttySpot(ME, m, L.x, L.y) : -1, n = Math.min(4, s >= 0 ? rallyAvailable(ME, s % S.W, (s / S.W) | 0) : 0);
+    if (n < 1) { sfx('error'); toast('No warbots to spare that can walk there: build more, or select some and right-click by the mast.', 'warn'); return; }
+    act('rally', [s % S.W, (s / S.W) | 0, n], (r) => { sfx(r && r.sent ? 'order' : 'error'); if (r && r.sent) toast(`${r.sent} warbot${r.sent > 1 ? 's' : ''} on the way to ${ttyName(m)}.`, 'good'); refreshSheet(); });
+  };
+  refreshSheet();
+}
+/** The panel's live part (refreshSheet). */
+function refreshTerrSheet() {
+  const m = S.terr && S.terr.m[UI.sheetFor - 1];
+  if (!m) { closeSheet(); return; }
+  const L = getE(S.players[ME].lander), who = (o) => (o < 0 ? 'No one' : o === ME && !S.watch ? 'You' : esc(playerName(o))), mine = m.o >= 0 && !foes(m.o, ME), kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
+  let us = 0, them = 0;
+  for (const u of S.bots) if (!u.dead && !u.inside && u.owner >= 0 && isArmy(u) && !aloft(u) && ttyReach(m, u)) { if (foes(u.owner, ME)) them++; else us++; }
+  $('sh-dyn').innerHTML = kv('Held by', `<b style="color:${ttyCol(m.o)}">${who(m.o)}</b>`) +
+    (m.w ? kv('Contested', '<span class="err">both sides are at the mast: the clock is stopped</span>') : '') +
+    (m.by >= 0 && m.c > 0 ? kv('Being taken by', `${who(m.by)}: ${fmtSecs(TERR.take - m.c)} left`) + `<div class="post-cap"><i style="width:${Math.round((m.c / TERR.take) * 100)}%;background:${ttyCol(m.by)}"></i></div>` : '') +
+    kv('Pays its holder', `${TERR.pay.say} every ${TERR.pay.every / 60} minutes`) +
+    (S.watch ? '' : kv('At the mast', `${us ? `${us} of ${S.teams ? 'your side\'s' : 'yours'}` : 'none of yours'}${them ? `, ${them} enemy` : ''}`)) +
+    (L && !S.watch ? kv('From your Command Base', dirText(L, m)) : '');
+  const b = $('sh-terr-send'), s = L ? ttySpot(ME, m, L.x, L.y) : -1, n = Math.min(4, s >= 0 ? rallyAvailable(ME, s % S.W, (s / S.W) | 0) : 0);
+  b.textContent = n < 1 ? 'No warbots to send' : us ? `Send ${n} more warbot${n > 1 ? 's' : ''}` : `${mine ? 'Guard it with' : 'Take it with'} ${n} warbot${n > 1 ? 's' : ''}`;
+  b.disabled = n < 1;
+}
+
+/** The word at the start of a game (startNewGame), or why this one has no territories. */
+function terrBriefing(asked) {
+  if (!S.terr) { if (asked === 'territories' && S.mode !== 'colony') postMsg(ME, `${noTerrWhy(S.settings.shape) || 'This planet has no room for territories.'} This game is won by Capture.`, 0, 0, 'info'); return; }
+  const L = getE(S.players[ME].lander), near = S.terr.m.filter((m) => m.o < 0).sort((a, b) => (L ? dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y) : 0))[0];
+  postMsg(ME, `Territories: the planet is in ${S.terr.m.length} named territories, each with a relay mast (diamonds on the minimap). Stand warbots beside a mast for ${TERR.take} seconds to take its territory. From ${TERR.online / 60} minutes in, hold ${ttyNeed()} of them for ${TERR.hold / 60} minutes to win${near ? `. The nearest free one is ${ttyName(near)}, ${dirText(L, near)}` : ''}.`, near ? near.x : 0, near ? near.y : 0, 'info');
+}
+/** (Observer mode) A colony of the side whose winning clock runs, or -1. */
+function terrLeader() { const P = S.terr.lead >= 0 && S.players.find((q) => !q.absent && !q.out && teamOf(q.id) === S.terr.lead); return P ? P.id : -1; }
+
+/* ------------------------------------------------------------------ the commander goal: picking territories, its words, its picture */
+
+/** The banner while picking territories for a commander (cmdPickBanner). */
+function cmdTerrBanner(P, note) {
+  const l = P.pts.map((p) => ttyMastAt(tIdx(p[0], p[1]))).filter(Boolean), n = l.length;
+  showBanner((note ? `<span class="err">${note}</span> ` : '') + (n ? `<b>${l.map((m) => esc(ttyName(m))).join(', ')}</b>. Click more to add them, one again to leave it out, or <b>Done</b>.` : 'Click the territories the commander should take and keep: anywhere on their ground.'), 'Done', 'Cancel');
+  $('banner-ok').disabled = !n;
+}
+/** A click on the map while picking them: the territory there in, or out again. */
+function cmdTerrTap(P, i, j) {
+  const m = inMap(i, j) ? ttyOf(tIdx(i, j)) : null;
+  if (!m) { sfx('error'); cmdPickBanner('Pick a territory on the map.'); return; }
+  const k = P.pts.findIndex((p) => p[0] === m.x && p[1] === m.y);
+  if (k >= 0) P.pts.splice(k, 1); else P.pts.push([m.x, m.y]);
+  sfx('click'); cmdPickBanner();
+}
+/** The goal in words (cmdPanelHtml). */
+function cmdTerrGoal(o) {
+  const l = cmdTerrMasts(o).sort((a, b) => a.id - b.id), h = l.filter((m) => m.o >= 0 && !foes(m.o, ME)).length;
+  return `Take and keep ${l.length <= 3 ? l.map((m) => esc(ttyName(m))).join(', ') : `${l.length} territories`} (${h} of ${l.length} held)`;
+}
+/** Its picture on the map: a ring at each mast picked, filled once it is ours (while picking: the whole territory shaded). */
+function drawCmdTerr(ctx, pts, c, P, z, pick) {
+  for (const p of pts) {
+    const m = ttyMastAt(tIdx(p[0], p[1])), q = P(p), r = Math.max(5, z * 0.72);
+    if (!m) continue;
+    if (pick) {
+      const a = ttyMap(), W = S.W, x0 = q[0] - (m.x + 0.5) * z, y0 = q[1] - (m.y + 0.5) * z;
+      ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = c;
+      for (let j = 0; j < S.H; j++) for (let i = 0; i < W;) { if (a[j * W + i] !== m.id - 1) { i++; continue; } let e = i; while (e < W && a[j * W + e] === m.id - 1) e++; ctx.fillRect(x0 + i * z, y0 + j * z, (e - i) * z, z); i = e; }
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
+    if (m.o >= 0 && !foes(m.o, ME)) { ctx.save(); ctx.globalAlpha *= 0.3; ctx.fillStyle = c; ctx.fill(); ctx.restore(); }
+    cmdStroke(ctx, c, z < 6 ? 1.2 : 2.5);
+  }
+}

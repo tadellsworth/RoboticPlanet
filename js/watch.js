@@ -105,8 +105,14 @@ const watchMurmurOk = (w) => (w.shapeRnd || murmurShape(w.shape)) && (w.biomeRnd
 const watchMurmur = (w) => (watchMurmurOk(w) && murmurLevelOk(w.murmur) ? w.murmur : 'off');
 /** The Great Uplink win: on, with Megastructures, and not in the Hollow (no sky). */
 const watchUpWin = (w) => !!w.upwin && !!w.mega && !watchHollow(w);
-/** How the game is won: Capture with teams, and in the Hollow instead of Uplinks. */
-const watchVictory = (w) => (watchTeams(w) || (w.victory === 'uplinks' && watchHollow(w)) ? 'capture' : w.victory);
+/** How the game is won: the Victory picked, or Capture where that one can't be played. */
+const watchVictory = (w) => (watchVictoryWhy(w, w.victory) ? 'capture' : w.victory);
+/** Why the setup can't be won by `v` ('' if it can). */
+function watchVictoryWhy(w, v) {
+  if (watchTeams(w) && (v === 'domination' || v === 'uplinks')) return 'Two against two is won by Capture or Territories.';
+  if (v === 'uplinks' && (watchHollow(w) || (!w.shapeRnd && voidShape(w.shape || 0)))) return noUplinksWhy(w.shape);
+  return v === 'territories' && !w.shapeRnd ? noTerrWhy(w.shape || 0) : '';
+}
 /** The planet the setup makes, as Custom Game's saved planets keep one (seed: the saved planet's, when one is picked). */
 const watchPlanet = (w) => ({ seed: w.seed, shape: w.shape, size: watchSize(w), rough: w.rough, rich: w.rich, biome: w.biome, biome2: chosenSecondBiome(w, watchSize(w)), players: watchCount(w) });
 /** A change to the map's settings: it's no longer the saved planet picked (a new planet each game again). */
@@ -221,12 +227,11 @@ function syncWatch() {
   }
   $('w-teams-row').hidden = n !== 4;
   for (const b of $('w-teams').children) mark(b, +b.dataset.v === (teams ? 1 : 0));
-  const vic = watchVictory(w), noUplinks = watchHollow(w);
-  $('w-victory-row').hidden = teams;
+  const vic = watchVictory(w);
   for (const b of $('w-victory').children) {
     mark(b, b.dataset.v === vic);
-    b.disabled = (noUplinks || (!w.shapeRnd && voidShape(w.shape || 0))) && b.dataset.v === 'uplinks';
-    b.title = b.disabled ? noUplinksWhy(w.shape) : '';
+    b.title = watchVictoryWhy(w, b.dataset.v);
+    b.disabled = !!b.title;
   }
   for (const b of $('w-diff').children) mark(b, b.dataset.v === w.diff);
   // Each colony's doctrine.
@@ -279,8 +284,8 @@ function syncWatchInfo() {
   const w = WATCH.setup, H = WATCH.hover || {};
   const line = (sec, def) => { const el = H[sec]; return (el && el.isConnected && !el.closest('[hidden]') && el.dataset.info) || def; };
   const vic = watchVictory(w);
-  $('w-match-info').textContent = line('w-sec-match', watchTeams(w) ? $('w-teams').children[1].dataset.info
-    : (vic === 'capture' ? 'Capture: take another colony\'s Command Base and all it built is theirs; the last colony standing wins.' : VICTORY[vic].info) + (w.victory === 'uplinks' && watchHollow(w) ? ' (No Uplinks in the Hollow: Capture.)' : ''));
+  $('w-match-info').textContent = line('w-sec-match', watchTeams(w) && vic === 'capture' ? $('w-teams').children[1].dataset.info
+    : (vic === 'capture' ? 'Capture: take another colony\'s Command Base and all it built is theirs; the last colony standing wins.' : VICTORY[vic].info) + (watchVictoryWhy(w, w.victory) ? ` (${watchVictoryWhy(w, w.victory).replace(/\.$/, '')}: Capture.)` : ''));
   $('w-planet-info').textContent = line('w-sec-planet', w.seed !== null ? `Planet #${w.seed}, saved from a game of yours: every game here lands on it.` : $('w-shape').dataset.info);
   $('w-rules-info').textContent = line('w-sec-rules', $('w-murmur-row').dataset.info);
   const names = w.mods.map((k) => MODS[k].name);
@@ -368,7 +373,7 @@ function watchOver() {
   // (Teams: the winner and its ally, who won together, the ally even if its own base fell on the way.)
   const side = S.players.filter((P) => !P.absent && (P.id === win || allies(P.id, win))).map((P) => P.id);
   const who = side.length > 1 ? `${watchThe(side[0], true)} and ${watchThe(side[1])}` : watchThe(win, true);
-  $('o-text').textContent = how === 'contact' ? `${side.length > 1 ? 'Their team' : `${callsign(win)}, the ${(RIVAL_NAMES[win] || '').toLowerCase()} ${watchDoc(win)},`} made contact after ${fmtTime(S.time)}: ${callsign(win)}'s Great Uplink held its transmission for ${GUP.hold / 60} minutes.` : side.length > 1
+  $('o-text').textContent = how === 'territories' ? `${side.length > 1 ? 'Their team' : `${callsign(win)}, the ${(RIVAL_NAMES[win] || '').toLowerCase()} ${watchDoc(win)},`} took the planet after ${fmtTime(S.time)}: ${ttyNeed()} or more of the ${S.terr.m.length} territories, held for ${TERR.hold / 60} minutes.` : how === 'contact' ? `${side.length > 1 ? 'Their team' : `${callsign(win)}, the ${(RIVAL_NAMES[win] || '').toLowerCase()} ${watchDoc(win)},`} made contact after ${fmtTime(S.time)}: ${callsign(win)}'s Great Uplink held its transmission for ${GUP.hold / 60} minutes.` : side.length > 1
     ? `Their team took the planet after ${fmtTime(S.time)}: ` + (how === 'surrender' ? 'the last colony against them surrendered.' : how === 'nuke' ? 'a nuclear missile destroyed the last Command Base against them.' : 'both Command Bases against them are theirs.')
     : `${callsign(win)}, the ${(RIVAL_NAMES[win] || '').toLowerCase()} ${watchDoc(win)}, took the planet after ${fmtTime(S.time)}: ` + (how === 'surrender' ? 'the last colony against it surrendered.'
       : how === 'nuke' ? 'its nuclear missile destroyed the last Command Base against it.'
@@ -376,7 +381,7 @@ function watchOver() {
           : how === 'uplinks' ? `it led on the Uplinks for ${UPLINK.hold / 60} minutes in all.` : 'the last Command Base against it is its own.');
   $('o-stats').innerHTML = [['Time', fmtTime(S.time)]].concat(S.players.filter((P) => !P.absent).map((P) => [
     `<i class="dot" style="background:${PLAYER_COLORS[P.id]}"></i> ${watchDoc(P.id)}`,
-    side.includes(P.id) ? (w.out[P.id] !== undefined ? `Won (fell at ${fmtTime(w.out[P.id])})` : 'Won') : w.out[P.id] !== undefined ? `Fell at ${fmtTime(w.out[P.id])}` : how === 'domination' || how === 'uplinks' || how === 'contact' ? 'Standing' : 'Fell',
+    side.includes(P.id) ? (w.out[P.id] !== undefined ? `Won (fell at ${fmtTime(w.out[P.id])})` : 'Won') : w.out[P.id] !== undefined ? `Fell at ${fmtTime(w.out[P.id])}` : how === 'domination' || how === 'uplinks' || how === 'territories' || how === 'contact' ? 'Standing' : 'Fell',
   ])).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
   overFlare('Game over', `${who} win${side.length > 1 ? '' : 's'}`, 'neutral'); // (the end, announced: js/ui.js)
 }
@@ -557,10 +562,12 @@ function watchEvents(w) {
   }
   // Domination and the Uplinks (the Victory picked): who leads, and whose clock runs. (The game's own word goes to a
   // colony's player, and is dropped here.)
-  const lead = S.victory === 'domination' ? (S.dom ? S.dom.lead : -1) : S.victory === 'uplinks' ? S.upLead ?? -1 : -1;
+  const lead = S.victory === 'domination' ? (S.dom ? S.dom.lead : -1) : S.victory === 'uplinks' ? S.upLead ?? -1 : S.terr ? terrLeader() : -1;
   if (S.victory === 'uplinks' && S.upOnline && !w.upOnline) { w.upOnline = true; watchEvent(w, `The Uplinks are online: the colony holding most of them runs its clock, and ${UPLINK.hold / 60} minutes in all wins.`); }
   if (w.lead !== undefined && lead !== w.lead) {
-    if (lead >= 0) watchEvent(w, S.victory === 'domination' ? `${watchThe(lead, true)} holds most of the land: ${DOM.hold / 60} minutes of it wins by Domination.` : `${watchThe(lead, true)} leads on the Uplinks, and its clock is running.`);
+    const Side = (p) => (S.teams ? `${callsign(p, true)}'s team` : watchThe(p, true));
+    if (S.terr) { if (lead >= 0) watchEvent(w, `${Side(lead)} holds ${ttyHeld()[teamOf(lead)]} of the ${S.terr.m.length} territories: ${fmtClock(TERR.hold - S.terr.clk[teamOf(lead)])} more wins.`); else if (S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, `${Side(w.lead)} no longer holds enough territories: its clock runs back.`); }
+    else if (lead >= 0) watchEvent(w, S.victory === 'domination' ? `${watchThe(lead, true)} holds most of the land: ${DOM.hold / 60} minutes of it wins by Domination.` : `${watchThe(lead, true)} leads on the Uplinks, and its clock is running.`);
     else if (w.lead >= 0 && S.players[w.lead] && !S.players[w.lead].out) watchEvent(w, S.victory === 'domination' ? `${watchThe(w.lead, true)} no longer holds most of the land.` : `${watchThe(w.lead, true)} no longer leads on the Uplinks.`);
   }
   w.lead = lead;

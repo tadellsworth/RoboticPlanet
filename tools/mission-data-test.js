@@ -74,7 +74,7 @@ assert.equal(chapters.length, new Set(chapters).size, 'each chapter must appear 
 assert.deepEqual(chapters, [
   'First Steps', 'Growing the Colony', 'Roads and Traffic', 'Industry and Trade', 'Sea and Sky', 'Into the Void', 'First Contact', 'War',
 ]);
-const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready spacefall graveyard bughunt groundwar hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy sealanes siege voidfleet chain lance landingzone overcast hill descent';
+const ids = 'touchdown groundwork recharge hotmetal assembly greenfuel frontier rain rushhour crossings blacktop arterial pipeline research longhaul railway maglev driver trade dryground harbour skyline airlift mooring earthworks greening deepground madeready spacefall graveyard bughunt groundwar hollow forms seedvault underbloom livefire ruins walker dam border holdline keepstime harrowhunt supply standing motorpool convoy sealanes siege voidfleet chain lance landingzone overcast hill masts descent';
 assert.equal(missions.map((mission) => mission.id).join(' '), ids, 'preserve the saved IDs and the curriculum order');
 assert.equal(missions.at(-1).name, 'Final Descent');
 
@@ -95,6 +95,8 @@ const controls = [
   ['siege', 5, ['Army (Q)', 'Attack (Q)'], ['#btn-attack', '#ar-attack']],
   ['hill', 2, ['Outpost (B 4 O)', 'Bunker (U)'], [".bcard[data-t='outpost']", ".bcard[data-t='bunker']"]],
   ['hill', 3, ['Army (Q)', 'Hold ground (G)'], ['#btn-attack', '#ar-hold', '#win-card']],
+  ['masts', 1, ['Take it'], ['#sh-terr-send', '#win-card']],
+  ['masts', 2, ['Assign a commander', 'Take and keep territory', 'Done'], ['#cmd-assign', '#cmd-terr', '#cmd-new-terr', '#banner-ok']],
   ['standing', 3, ['Raid (R)'], []],
   ['motorpool', 1, ['Barracks', 'Vehicle bay', 'Troop Carriers', '+1'], ["#sh-yard .yard-row[data-k='carrier'] [data-d='1']"]],
   ['motorpool', 3, ['Attack (Q)', 'Done'], ['#banner-ok']],
@@ -131,7 +133,7 @@ const controls = [
   ['voidfleet', 3, ['Attack: tap a target'], ['#cap-atk']],
   ['voidfleet', 4, [], ['#cap-atk']],
 ];
-const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
+const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js') + read('js/territories-ui.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {

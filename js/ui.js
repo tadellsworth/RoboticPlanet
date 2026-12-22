@@ -703,6 +703,18 @@ function resourceInfo(v) {
 /** The challenge modifiers the menu has on, as a new game takes them (none that need a rival in Colony). */
 function menuMods() { return modList(UI.menu.mods, UI.menu.mode === 'versus' ? 'versus' : 'colony'); }
 
+/** The Victory a new game will have: the one picked, but Capture where it can't be played (Teams takes Capture or Territories; a map type without Uplinks, or without room for territories). */
+function menuVictory() {
+  const m = UI.menu, v = m.victory || 'capture';
+  return menuVictoryWhy(v) ? 'capture' : v;
+}
+function menuVictoryWhy(v) {
+  const m = UI.menu;
+  if (menuTeams() && (v === 'domination' || v === 'uplinks')) return 'Two against two is won by Capture or Territories.';
+  if (v === 'uplinks' && !m.shapeRnd && noUplinkShape(m.shape)) return noUplinksWhy(m.shape);
+  return v === 'territories' && !m.shapeRnd ? noTerrWhy(m.shape || 0) : '';
+}
+
 /** The setup in a line (and what isn't the default in a second one), under Play and in Start's bar. */
 function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
@@ -710,7 +722,7 @@ function menuSummary() {
   if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Sovereign waves)
   const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
-  if (!colony && !menuTeams() && m.victory && m.victory !== 'capture') main.push(VICTORY[m.victory].name);
+  if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuUpWin()) main.push('Great Uplink win');
   main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name);
   const extra = [];
@@ -1139,20 +1151,20 @@ function syncMenu() {
     btn.dataset.info = off ? 'Warlord waves never end: always Endless.' : HORDE_GOAL_INFO[btn.dataset.v];
   }
   // (The Hollow has no Uplinks, the Pathfinder never having mapped it: that choice is greyed out, and the game is Capture.)
-  const noUplinks = !m.shapeRnd && noUplinkShape(m.shape), vic = noUplinks && m.victory === 'uplinks' ? 'capture' : m.victory || 'capture';
+  const vic = menuVictory(), vicWhy = menuVictoryWhy(m.victory || 'capture');
   for (const btn of $('m-victory').children) {
     mark(btn, btn.dataset.v === vic);
     if (btn.dataset.v === 'uplinks') { const gy = !m.shapeRnd && graveShape(m.shape || 0); btn.textContent = gy ? GRAVE_VICTORY.name : VICTORY.uplinks.name; btn.dataset.info = gy ? GRAVE_VICTORY.info : VICTORY.uplinks.info; } // (The Graveyard: Hold the Arbiter)
-    const off = noUplinks && btn.dataset.v === 'uplinks';
-    btn.disabled = off;
-    btn.title = off ? noUplinksWhy(m.shape) : '';
+    const off = menuVictoryWhy(btn.dataset.v);
+    btn.disabled = !!off;
+    btn.title = off;
   }
-  // Teams (four colonies, two against two, Capture only): the Victory choice gives way to it.
+  // Teams (four colonies, two against two): won by Capture or Territories (the other two are greyed out).
   const teams = menuTeams();
   $('m-teams-field').hidden = colony || menuPlayers() !== 4 || (!UI.menu.shapeRnd && !!(SHAPE_PRESETS[UI.menu.shape] || {}).noTeams);
-  for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win.' : 'Every colony for itself: the last one standing wins.'; }
-  $('m-victory-field').hidden = colony || teams;
-  $('m-victory-note').hidden = colony || teams;
+  for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win (or, with the Victory Territories, hold them together).' : 'Every colony for itself: the last one standing wins.'; }
+  $('m-victory-field').hidden = colony;
+  $('m-victory-note').hidden = colony;
   // The Great Uplink win: Versus only, any Victory (teams too); greyed out without Megastructures or in the Hollow.
   const upOk = menuUpWinOk();
   $('m-upwin-field').hidden = colony;
@@ -1162,7 +1174,7 @@ function syncMenu() {
   $('m-upwin').setAttribute('aria-disabled', upOk ? 'false' : 'true');
   $('m-upwin-row').dataset.info = upOk ? $('m-upwin-row').dataset.base
     : !m.mega ? 'Great Uplink win: it needs Megastructures (Rules) on: the Great Uplink is one of them.' : 'Great Uplink win: not in the Hollow or Hollowgate, which have no open sky to transmit to.';
-  $('m-victory-note').textContent = noUplinks && m.victory === 'uplinks' ? noUplinksWhy(m.shape).replace(/\.$/, '') + ': this game is won by Capture.' : vic === 'uplinks' && !m.shapeRnd && graveShape(m.shape || 0) ? GRAVE_VICTORY.note : (VICTORY[vic] || VICTORY.capture).note;
+  $('m-victory-note').textContent = vicWhy ? vicWhy.replace(/\.$/, '') + ': this game is won by Capture.' : vic === 'uplinks' && !m.shapeRnd && graveShape(m.shape || 0) ? GRAVE_VICTORY.note : (VICTORY[vic] || VICTORY.capture).note;
   if (!m.shapeRnd && voidShape(m.shape || 0)) $('m-victory-note').textContent += ' On The Void Fleet, destroying the rival Flagship wins too, and losing your own loses.'; // (the Flagship victory, alongside Capture)
   // Free-for-all: you and two rivals on the map types with room for three, or three rivals on
   // Crossroads (Random picks a map type with room for them all).
@@ -4428,6 +4440,7 @@ function startNewGame(again) {
     const L = getE(S.players[ME].lander), near = L ? S.uplinks.reduce((a, u) => (dist2(u.x, u.y, L.x, L.y) < dist2(a.x, a.y, L.x, L.y) ? u : a)) : null;
     postMsg(ME, `Uplinks: ${S.uplinks.length} neutral Uplink towers stand across the planet (ringed dots on the minimap${near ? ', nearest ' + dirText(L, near) : ''}). One is yours while it stands in your land: build an Outpost or a Keep near it. They come online ${UPLINK.online / 60} minutes in: from then on, hold ${uplinkGoal()} and your clock runs, and a total of ${UPLINK.hold / 60} minutes wins. Enemy warbots right beside an Uplink jam it.`, near ? near.x : 0, near ? near.y : 0, 'info');
   }
+  terrBriefing(opts.victory); // (Territories: js/territories-ui.js)
   if (S.victory === 'domination') postMsg(ME, `Domination: hold ${Math.round(domShare() * 100)}% of the land anyone holds (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes straight to win. The card at the top shows where everyone stands. Outposts and Keeps claim the most land.`, 0, 0, 'info');
   if (nukeOn()) postMsg(ME, `Nuclear race: a few uranium deposits glow green across the planet. Dig them with Ore Mines, enrich them at a Nuclear Reactor and build the bomb${S.mode === 'colony' ? ' (no rival here, so it is yours to try out)' : ` before ${nColonies() > 2 ? 'the rivals do' : 'the rival does'}`}.`, 0, 0, 'warn');
   $('br-title').textContent = 'Before you start';
@@ -4889,20 +4902,21 @@ function showGameOver() {
   // The narrator's last line (LORE.md): the region secured, or the command core lost.
   // (lost while the colony stands: on the Uplinks another colony speaks for the planet; else, settlement priority)
   // (Contact, the Great Uplink win: what answered, the same for every colony; see GUP_ANSWER.)
-  $('o-log').textContent = how === 'green' ? NARRATOR.madeReady : how === 'contact' ? GUP_ANSWER : won ? NARRATOR[how === 'domination' || how === 'uplinks' ? how : 'victory'] : NARRATOR[S.players[ME].out ? 'defeat' : how === 'uplinks' ? 'uplinksLost' : 'outranked'];
+  $('o-log').textContent = how === 'green' ? NARRATOR.madeReady : how === 'contact' ? GUP_ANSWER : won ? NARRATOR[how === 'domination' || how === 'uplinks' || how === 'territories' ? how : 'victory'] : NARRATOR[S.players[ME].out ? 'defeat' : how === 'uplinks' ? 'uplinksLost' : how === 'territories' ? 'territoriesLost' : 'outranked'];
   $('o-log').hidden = false;
   // (Contact: silence, then one answering tone, the same for everyone: see gupSilence.)
   if (how === 'contact') gupSilence(); else sfx(won ? 'win' : 'lose');
   // (the heading, the word that flares in: overFlare; under it, how it was won or lost)
   const word = won ? (how === 'contact' ? 'Contact' : 'Victory') : 'Defeat';
-  const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
-    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'uplinks' ? 'A rival held the Uplinks'
+  const kick = won ? (S.teams ? 'Your team wins' : { green: 'Ithaca I made ready', domination: 'Domination', uplinks: 'Uplinks held', territories: 'Territories held', contact: 'The planet is yours', mandate: 'Command authority transferred', surrender: 'The rivals surrendered', nuke: 'Nuclear strike', flagship: 'Flagship destroyed' }[how] || 'Capture')
+    : how === 'flagship' && S.players[ME].out ? 'Flagship lost' : how === 'surrender' && S.players[ME].out ? 'You surrendered' : how === 'contact' ? 'A rival made contact' : how === 'domination' ? 'Rival domination' : how === 'mandate' ? 'A rival holds the planet' : how === 'territories' ? (S.teams ? 'The rival team held the territories' : 'A rival held the territories') : how === 'uplinks' ? 'A rival held the Uplinks'
       : S.players[ME].out ? 'Command Base lost' : 'The planet is lost';
   $('o-text').textContent = won
     ? (how === 'green' ? `${Math.floor(greenShare(ME) * 100)}% of the open land is green: soil, groves, water and graded ground. Ithaca I is made ready.`
       : how === 'contact' ? `Your Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. The planet is yours.`
       : how === 'mandate' ? `Your Mandate Array${many ? 's hold every rival colony' : ` holds ${playerName(S.players.findIndex((P, k) => k !== ME))}`}: their command channels carry your authority. The planet is yours.`
       : how === 'domination' ? `You held most of the planet's land for ${DOM.hold / 60} minutes. The planet is yours.`
+      : how === 'territories' ? `You held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes. The planet is yours.`
       : how === 'uplinks' ? (S.grave ? `You held the Arbiter for ${UPLINK.hold / 60} minutes. The planet is yours.` : `You led on the Uplinks for ${upHoldFor() / 60} minutes. The planet is yours.`)
       : how === 'surrender' ? (many ? 'The last rival surrendered: the planet is yours.' : `${playerName(S.players.findIndex((P, k) => k !== ME))} surrendered. The planet is yours.`)
       : how === 'flagship' ? `You destroyed ${playerName(S.players.findIndex((P, k) => k !== ME))}'s Flagship, its Carrier's tender: without it the colony could not hold, and everything it had is yours.`
@@ -4911,12 +4925,14 @@ function showGameOver() {
     : how === 'contact' ? `${The} held its Great Uplink's transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`
     : how === 'mandate' ? `${The} held every rival colony with its Mandate Array: your command channel carries its authority now. Regroup and try again.`
     : how === 'domination' ? `${The} held most of the planet's land for ${DOM.hold / 60} minutes. Regroup and try again.`
+      : how === 'territories' ? `${The} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes. Take one back to stop a rival's clock next time.`
       : how === 'uplinks' ? (S.grave ? `${The} held the Arbiter for ${UPLINK.hold / 60} minutes. Regroup and try again.` : `${The} led on the Uplinks for ${upHoldFor() / 60} minutes. Regroup and try again.`)
       : how === 'flagship' && S.players[ME].out ? `${The} destroyed your Flagship, your Carrier's tender: without it the colony could not hold. Regroup and try again.`
       : how === 'surrender' && S.players[ME].out ? `You surrendered to ${The === 'The rival' ? 'the rival' : The}: everything you built is theirs. Regroup and try again.`
       : `${The} ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
   if (S.teams && how === 'contact') $('o-text').textContent = won ? `${S.winner === ME ? 'Your' : `${playerName(S.winner)}'s`} Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact: your team wins.`
     : `The rival team's Great Uplink held its transmission for ${GUP.hold / 60} minutes and made contact. Regroup and try again.`;
+  else if (S.teams && how === 'territories') $('o-text').textContent = `${won ? 'Your team' : 'The rival team'} held ${ttyNeed()} or more of the ${S.terr.m.length} territories for ${TERR.hold / 60} minutes${won ? ': the planet is yours.' : '. Take one back to stop their clock next time.'}`;
   else if (S.teams) $('o-text').textContent = won ? `Your team took ${how === 'surrender' ? 'the planet (the last of them surrendered)' : 'both rival Command Bases'}: the planet is yours${S.players[ME].out ? ', though your own colony fell on the way' : ''}.`
     : how === 'surrender' && S.players[ME].out ? 'You surrendered: the rival team takes everything you built. Regroup and try again.'
     : `The rival team ${S.players[ME].out ? (how === 'nuke' ? 'destroyed your Command Base with a nuclear missile' : 'captured your Command Base') : 'took the planet'}. Regroup and try again.`;
@@ -5335,7 +5351,7 @@ function showMissionOver() {
     ? `${def.name} (${MISSION_DIFF_NAMES[M.diff]}) done in ${fmtTime(S.time)}.`
     : M.why === 'time' ? `${def.name}: time ran out before every goal was met.`
       : M.why === 'lander' ? `${def.name}: ${S.players.length > 2 && S.players[S.winner] ? playerName(S.winner) : 'the rival'} captured your Command Base.`
-        : M.why === 'uplinks' ? `${def.name}: ${playerName(S.winner)} held the Uplinks for ${UPLINK.hold / 60} minutes.` : `${def.name}: the game ended before every goal was met.`;
+        : M.why === 'territories' ? `${def.name}: ${playerName(S.winner)} held ${ttyNeed()} territories for ${TERR.hold / 60} minutes.` : M.why === 'uplinks' ? `${def.name}: ${playerName(S.winner)} held the Uplinks for ${UPLINK.hold / 60} minutes.` : `${def.name}: the game ended before every goal was met.`;
   $('o-stats').innerHTML = states.map((s) => { return `<span>${s.done ? '✓' : '✗'} ${s.text}</span><span>${s.need > 1 ? `${s.have}/${s.need}` : s.done ? 'Done' : '–'}</span>`; }).join('');
   $('o-report').innerHTML = gameReport(won); // (the moments that mattered, where goods went, a tip: js/insight.js)
   $('o-report').hidden = !$('o-report').innerHTML;
@@ -7735,6 +7751,7 @@ function onMapTap(i, j, wx, wy) {
   if (S.space && spaceTapped(wx, wy)) return; // (a drifting asteroid or a derelict module out in the void: js/space-ui.js)
   if (S.grave && arbAtTap(wx, wy)) { sfx('click'); openArbSheet(); return; } // (The Graveyard: the Arbiter's relay: js/grave.js)
   if (inMap(i, j) && postAt(tIdx(i, j))) { sfx('click'); openPostSheet(postAt(tIdx(i, j))); return; }
+  if (S.terr && inMap(i, j) && ttyMastAt(tIdx(i, j))) { sfx('click'); openTerrSheet(ttyMastAt(tIdx(i, j))); return; } // (a territory's relay mast: js/territories-ui.js)
   if (inMap(i, j) && uplinkAt(tIdx(i, j))) { sfx('click'); openUplinkSheet(uplinkAt(tIdx(i, j))); return; }
   if (inMap(i, j) && S.orb && orbTapped(i, j, wx, wy) >= 0) { sfx('click'); openBridgeSheet(orbTapped(i, j, wx, wy)); return; } // (a drawbridge or one of its control boxes: Orbital platforms)
   if (inMap(i, j) && typeof lmAt === 'function' && lmAt(tIdx(i, j))) { sfx('click'); lmSheet(lmAt(tIdx(i, j))); return; } // (a landmark: js/landmarks.js)
@@ -9313,7 +9330,7 @@ function sheetCols() {
  */
 const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
-  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', bridge: 'Orbital platforms', space: 'Neutral · Space' };
+  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
   const head = $('sheet-body').querySelector('.sheet-title'), h3 = head && head.querySelector('h3');
   if (!h3 || head.querySelector('.sh-eye')) return;
@@ -9360,6 +9377,7 @@ function sheetSpot() {
   if (k === 'rally') { const r = rallyById(id); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'agroup') { const g = agById(id), r = g && rallyById(g.flag); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'move' || k === 'res' || k === 'road' || k === 'soil' || k === 'post' || k === 'uplink') return { x: (id % S.W) + 0.5, y: ((id / S.W) | 0) + 0.5 };
+  if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
   return null;
 }
@@ -12642,6 +12660,8 @@ function refreshSheet() {
       (u.jam ? `<div class="kv"><span>Jammed</span><span class="err">${u.jam - 1 === 0 ? 'by your warbots' : 'by ' + playerName(u.jam - 1, true) + '\'s warbots'}</span></div>` : '') +
       (S.time < UPLINK.online ? `<div class="kv"><span>Online in</span><span>${fmtClock(UPLINK.online - S.time)}</span></div>` : '') +
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, u)}</span></div>` : '');
+  } else if (UI.sheetKind === 'terr') {
+    refreshTerrSheet(); // (js/territories-ui.js)
   } else if (UI.sheetKind === 'bridge') {
     const k = UI.sheetFor, B = S.orb && S.orb.br[k];
     if (!B) { closeSheet(); return; }
@@ -12905,7 +12925,9 @@ function updateWinCard() {
   UI.winMini = '';
   if (typeof t5MiniTag === 'function') t5MiniTag(); // (the minimap's GREEN tag: js/terraform5.js)
   if (typeof t5WinCard === 'function' && t5WinCard()) return; // (Colony, the Made ready goal: js/terraform5.js)
+  $('win-card').classList.toggle('terr', !!S.terr);
   if (S.victory === 'uplinks') { updateUplinkCard(); return; }
+  if (S.terr) { updateTerrCard(); return; } // (js/territories-ui.js)
   const el = $('win-card'), D = S.victory === 'domination' ? S.dom : null;
   if (!D || !D.held || S.winner >= 0) { el.hidden = true; return; }
   const live = S.players.filter((P) => !P.absent && !P.out), pct = (p) => Math.min(1, (D.land[p] || 0) / D.held);
@@ -13317,8 +13339,9 @@ function refreshAgCards() {
   const fh = frontCardsHtml();
   el.hidden = !gs.length && !fh;
   const mc = $('mm-cmd');
-  if (mc) { mc.hidden = !gs.length && !fh; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
-  if (!gs.length && !fh && UI.cmdView) UI.cmdView = false;
+  const tv = UI.inGame && S && !!S.terr && !UI.watch; // (Territories: the command view shows them, groups or not)
+  if (mc) { mc.hidden = !gs.length && !fh && !tv; mc.classList.toggle('on', !!UI.cmdView); mc.setAttribute('aria-pressed', UI.cmdView ? 'true' : 'false'); }
+  if (!gs.length && !fh && !tv && UI.cmdView) UI.cmdView = false;
   if (!gs.length && !fh) { el.dataset.html = ''; return; }
   const selAll = (ids) => ids.length && UI.selSet && ids.every((id) => UI.selSet.has(id));
   let h = fh;
@@ -13420,7 +13443,7 @@ function initAgCards(el) {
 function toggleCmdView(on) {
   const want = on === undefined ? !UI.cmdView : !!on;
   if (want === !!UI.cmdView) return;
-  if (want && !agMine().length && !frontsOn()) { sfx('error'); toast('No Army Groups or fronts yet: send warbots out (a front appears where they fight), or select some and press Army group on the selection bar.', 'info'); return; }
+  if (want && !agMine().length && !frontsOn() && !S.terr) { sfx('error'); toast('No Army Groups or fronts yet: send warbots out (a front appears where they fight), or select some and press Army group on the selection bar.', 'info'); return; }
   sfx('click');
   UI.cmdView = want;
   if (want) {
@@ -13755,7 +13778,7 @@ function agPickTap(i, j, wx, wy) {
 
 /** Done (or the banner's main button): the order sent with the points picked. */
 function agPickDone() {
-  if (UI.agPick && UI.agPick.cmd) { if (UI.agPick.pts.length >= 2) cmdPickSend(UI.agPick.pts, 0); return; }
+  if (UI.agPick && UI.agPick.cmd) { if (UI.agPick.pts.length >= (UI.agPick.cmd === 'terr' ? 1 : 2)) cmdPickSend(UI.agPick.pts, 0); return; }
   const P = UI.agPick, g = P && agById(P.g);
   if (!g) { setMode('normal'); return; }
   if (P.k === 'defend') { act('agOrder', [g.id, 'defend', [], P.r], (why) => (why ? agPickBanner(`<span class="err">${why}</span>`) : agPickEnd(`The ${g.name} defends the area round its home.`))); return; }

@@ -20,6 +20,7 @@ function simStep(dt) {
   if (S.tick % 30 === 22) updateEvac();
   if (S.tick % 30 === 25 && S.market) marketRecover(); // (the shared market board drifting back: see TERMINAL)
   if (S.tick % 5 === 3 && S.posts && S.posts.length && warOn()) for (const post of S.posts) postSeize(post, 5 * dt); // (who holds the Trade Post: TRADE_POST)
+  if (S.terr && S.tick % 15 === 4) ttyTick(15 * dt); // (Territories: who takes each relay mast: js/territories.js)
   if (S.tick % 30 === 26) dangerSweep();
   if (S.tick % 30 === 9) lineTick();
   if (S.tick % 10 === 3) foeSweep();
@@ -90,7 +91,7 @@ function simStep(dt) {
   if ((S.hj || S.hjWin) && S.tick % 30 === 13) mandateTick(); // (the Mandate Array's holds: MANDATE)
   if (S.tick % GREEN.every === 11) greenTick(); // (Terraforming stage 5: the greening meter, and the Colony goal Made ready)
   // (Played on past a victory, S.endless: nothing wins any more; see keepPlaying.)
-  if (S.tick % 30 === 9 && !S.endless) { checkSurrender(); if (S.victory === 'domination' && S.winner < 0) updateDomination(); if (S.victory === 'uplinks' && S.winner < 0) updateUplinks(); else if (S.summit && S.uplinks && S.winner < 0) peakFeed(); }
+  if (S.tick % 30 === 9 && !S.endless) { checkSurrender(); if (S.victory === 'domination' && S.winner < 0) updateDomination(); if (S.victory === 'uplinks' && S.winner < 0) updateUplinks(); else if (S.summit && S.uplinks && S.winner < 0) peakFeed(); if (S.terr && S.winner < 0) ttyClock(); }
   // Only one AI thinks in a step. In Teams, interleave seats from both sides (0, 2, 1, 3)
   // and rotate who goes first on ties. A rival that misses its turn can try again the next tick.
   const firstAI = S.teams ? (S.seed + S.tick) & 3 : 0;
@@ -12381,6 +12382,7 @@ function rivalOf(p) {
   // Domination: a colony about to win on land is everyone's rival (Uplinks: one whose clock is running).
   if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && S.dom.lead !== p && !S.players[S.dom.lead].out) return S.dom.lead;
   if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && S.upLead !== p && !S.players[S.upLead].out) return S.upLead;
+  if (S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
   // (Sovereign, in a free-for-all: every Sovereign colony goes for the leader, the foe holding the most land (a player
@@ -14883,7 +14885,8 @@ function agSetBeh(g, ret, rel, st) {
  * building it is on), pd (how far from it the slowest are: nobody runs ahead), hot (met an army on the march), n (attacks made), n0 and p0 (robots and strength it went in with), more (how much more it wants
  * after a beating), bad ([i, j, until]: ways in that failed), fx, fy, fd (where its robots' places were laid out round),
  * wT and wr (when it last looked for a way in vain, and what its guns would cost), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
- * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS.
+ * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS ("Take and keep
+ * territory", 'terr', is put in by js/territories.js, in a Territories game: Push from mast to mast, leaving guards).
  * Requests (cmdAsk): rq (the one open: { id, k its kind, n robots wanted, a and b its numbers, t since }), ax (the need
  * as it stands: { k, s since, l last seen, z no request before then, q { kind: ignored until } }).
  * Harass (cmdHarass): pts [the spot], co (the colony it raids, -1: the ground round the spot), pk (its packs, see cmdHarass), wk
@@ -15292,7 +15295,7 @@ function cmdPush(g, r, us) {
   if (o.ph === 'strike') {
     const ready = pool.filter((u) => botArmed(u) && u.hp >= u.maxHp * K.mend && dist2(u.x, u.y, M[0], M[1]) <= 25);
     if (ready.length >= CMD.join && mine + cmdStrength(ready) > theirs) { for (const u of ready) u.task.go = 1; marchTogether(ready); }
-    if (!X.b && !fT.n) { o.done = 1; cmdPhase(g, 'keep'); if (!o.tb) cmdTell(g, 'done', 'the spot is taken.', T.x, T.y, 'good'); return out; }
+    if (!X.b && !fT.n) { o.done = 1; cmdPhase(g, 'keep'); if (!o.tb && o.goal !== 'terr') cmdTell(g, 'done', 'the spot is taken.', T.x, T.y, 'good'); return out; }
     cmdSay(o, X.guns && !X.rush ? 'guns' : 'strike', X.guns && !X.rush ? X.guns : gone.length, X.guns && !X.rush ? 0 : fT.n);
     const A = X.b ? bCentre(X.b) : T, d = datan2(A.y - at.y, A.x - at.x);
     // (nobody runs ahead of the rest on the way in: o.pd, how far off the slowest fifth are still)
@@ -16008,7 +16011,7 @@ function cmdUnit(u, t, r, g, dt, power) {
     if (bt.railgun && u.rc) { u.path = null; railAct(u, foe, power); return; }
     const covered = firingCover(u, foe.x, foe.y, range, dt), inReach = armyInRange(u, foe);
     if (!inReach && !covered) {
-      if (strike && o.tg && o.goal === 'push') { const b = getE(o.tg); if (b && !b.dead && foes(b.owner, u.owner) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= sq(armyBldReach(u)) && dist2(u.x, u.y, foe.x, foe.y) > 9) { strikeBuilding(u, b, dt, power); return; } }
+      if (strike && o.tg && (o.goal === 'push' || o.goal === 'terr')) { const b = getE(o.tg); if (b && !b.dead && foes(b.owner, u.owner) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= sq(armyBldReach(u)) && dist2(u.x, u.y, foe.x, foe.y) > 9) { strikeBuilding(u, b, dt, power); return; } }
       advanceOnBot(u, foe, dt); return;
     }
     u.path = null; u.viaFoe = 0;
@@ -16018,7 +16021,7 @@ function cmdUnit(u, t, r, g, dt, power) {
   }
   if (t.go === 3 && strike) { cmdRaider(u, t, r, g, dt, power); return; }
   if (strike && o.pd && S.time - (g.hitT ?? -99) > 3) { const b = getE(o.tg), c = b ? bCentre(b) : cmdAim(g), d = dist(u.x, u.y, c.x, c.y); if (d < o.pd - CMD.pace && d > (b ? armyBldReach(u) : 2) + 0.2) { u.path = null; u.vel = 0; return; } }
-  if (strike && armed && o.tg && o.goal === 'push') {
+  if (strike && armed && o.tg && (o.goal === 'push' || o.goal === 'terr')) {
     const b = getE(o.tg);
     if (b && !b.dead && foes(b.owner, u.owner)) {
       const R = armyBldReach(u), d2 = dist2(u.x, u.y, b.x + 0.5, b.y + 0.5);
@@ -21121,8 +21124,9 @@ function placeUplinks(seed, anyGround, close) {
   return S.uplinks;
 }
 
-/** The neutral Uplink on tile t, or null. */
+/** The neutral Uplink on tile t (or, in a Territories game, the relay mast: the same rules keep everything off it), or null. */
 function uplinkAt(t) {
+  if (S.terr) { const m = ttyMastAt(t); if (m) return m; }
   if (!S.uplinks) return null;
   for (const u of S.uplinks) if (u.y * S.W + u.x === t) return u;
   return null;
@@ -31595,6 +31599,7 @@ function hashState() {
     for (const u of S.bots) if (!u.dead && (BOTS[u.type].capital || u.wing)) { int(u.id); int(u.wing || 0); num(u.cs); num(u.csT); num(u.mag); int(u.rearm || 0); num(u.pdCd); num(u.batCd); num(u.yardT); obj(u.yard); obj(u.yardParts); str(u.task && u.task.type); num(u.task && u.task.x); num(u.task && u.task.y); num(u.sf && u.sf.face); } // (The Void Fleet: capital ships, Flagships' wings)
     if (S.vf) for (const P of S.players) int(P.flag || 0);
   }
+  if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
   if (S.grave) { int(S.grave.owner); int(S.grave.jam); num(S.grave.held || 0); num(S.grave.acc || 0); int(S.grave.paid || 0); } // (The Graveyard: the Arbiter)
   for (const k of T4_LAYERS) if (S[k]) { str(k); const A = S[k]; for (let t = 0; t < A.length; t++) if (A[t]) { int(t); int(A[t]); } } // (earthworks, floods, caved tunnels: stage 4)
   for (const b of S.buildings) { // (a Sluice's flood, a Sap Head's sap, what a flood knocked out: stage 4)

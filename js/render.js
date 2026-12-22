@@ -10413,6 +10413,7 @@ function render(dtReal) {
   }
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
+  if (S.terr) drawTerrGround(ctx, ox, oy, z, v0, v1); // (Territories: js/territories-ui.js)
   drawBridgeRigging(ctx, ox, oy, z, inView);
   drawViaducts(ctx, ox, oy, z);
   drawMaglevShadows(ctx, ox, oy, z); // (the Maglev guideways' shadows, on the ground)
@@ -10593,6 +10594,7 @@ function render(dtReal) {
   for (const g of expressGantries(v0, v1)) items.push(g); // (sign gantries over Express pairs)
   if (S.posts) for (const p of S.posts) if (inView(p.x, p.y, 2)) items.push({ ent: 'post', x: p.x, y: p.y + 0.5, post: p });
   if (S.uplinks) for (const u of S.uplinks) if (!u.arb && inView(u.x, u.y, 3)) items.push({ ent: 'uplink', x: u.x, y: u.y + 0.5, up: u }); // (The Graveyard's Uplink is the Arbiter: drawn as it, below)
+  if (S.terr) for (const m of S.terr.m) if (inView(m.x, m.y, 3)) items.push({ ent: 'tmast', x: m.x, y: m.y + 0.5, m }); // (Territories: a relay mast)
   if (S.grave) { const C = S.grave.core; if (inView((C.x0 + C.x1 + 1) / 2, (C.y0 + C.y1 + 1) / 2, 5)) items.push({ ent: 'arb', x: (C.x0 + C.x1 + 1) / 2, y: C.y1 + 0.5 }); } // (The Graveyard: the Arbiter's relay)
   if (S.orb) for (const b of S.orb.bx) if (inView(b.x, b.y, 3)) items.push({ ent: 'obox', x: b.x, y: b.y + 0.5, bx: b }); // (Orbital platforms: a bridge's control box)
   if (S.hollow) for (const t of S.hollow.pillars) { const i = t % S.W, j = (t / S.W) | 0; if (inView(i, j, 3)) items.push({ ent: 'pillar', x: i, y: j + 0.5 }); }
@@ -10630,6 +10632,7 @@ function render(dtReal) {
     for (const e of items) {
       if (e.ent === 'post') { pool(ox + (e.post.x + 0.5) * z, oy + (e.post.y + 0.5) * z, z * 1.4, '#ffd27a'); continue; }
       if (e.ent === 'uplink') { pool(ox + (e.up.x + 0.5) * z, oy + (e.up.y + 0.5) * z, z * 1.5, e.up.owner >= 0 ? PLAYER_COLORS[e.up.owner] : '#dfefff'); continue; }
+      if (e.ent === 'tmast') { pool(ox + (e.m.x + 0.5) * z, oy + (e.m.y + 0.5) * z, z * 1.3, e.m.o >= 0 ? PLAYER_COLORS[e.m.o] : '#dfefff'); continue; }
       if (e.ent === 'arb') { const C = S.grave.core, h = arbHolder(); pool(ox + ((C.x0 + C.x1 + 1) / 2) * z, oy + ((C.y0 + C.y1 + 1) / 2) * z, z * 3, h >= 0 ? PLAYER_COLORS[h] : '#ffc860'); continue; }
       if (e.ent === 'obox') { pool(ox + (e.bx.x + 0.5) * z, oy + (e.bx.y + 0.5) * z, z * 1.1, e.bx.owner >= 0 ? PLAYER_COLORS[e.bx.owner] : '#dfefff'); continue; }
       if (e.ent === 'harrowdie') { const g0 = ctx.globalAlpha, age = S.time - e.h.t; ctx.globalAlpha = g0 * (hash2(Math.floor(age * 24), Math.round(e.x * 13), 5) > 0.4 ? 0.9 : 0.25) * clamp(1.2 - age / HARROW_DEATH.thud, 0.3, 1); pool(ox + e.x * z, oy + e.y * z, z * MURMUR_LOOK.harrow.light, '#a46cff'); ctx.globalAlpha = g0; continue; } // (its light stuttering as it dies)
@@ -10683,6 +10686,7 @@ function render(dtReal) {
     if (e.ent === 'deck') { drawOverpassDeck(ctx, ox, oy, z, e.t); continue; }
     if (e.ent === 'post') { drawTradePost(ctx, ox + (e.post.x + 0.5) * z, oy + (e.post.y + 0.5) * z, z, e.post); continue; }
     if (e.ent === 'uplink') { drawUplink(ctx, ox + (e.up.x + 0.5) * z, oy + (e.up.y + 0.5) * z, z, e.up); continue; }
+    if (e.ent === 'tmast') { drawTerrMast(ctx, ox + (e.m.x + 0.5) * z, oy + (e.m.y + 0.5) * z, z, e.m); continue; }
     if (e.ent === 'arb') { const C = S.grave.core; drawArb(ctx, ox + ((C.x0 + C.x1 + 1) / 2) * z, oy + ((C.y0 + C.y1 + 1) / 2) * z, z); continue; }
     if (e.ent === 'obox') { drawOrbBox(ctx, ox + (e.bx.x + 0.5) * z, oy + (e.bx.y + 0.5) * z, z, e.bx); continue; }
     if (e.ent === 'b') {
@@ -10899,6 +10903,7 @@ function render(dtReal) {
   if (S.walker && typeof walkerMarks === 'function') walkerMarks(ctx, ox, oy, z); // (the Walking Factory's ring, claim and name: js/walker.js)
   if (S.landmarks && S.landmarks.length && typeof lmLabels === 'function') lmLabels(ctx, ox, oy, z, inView); // (the landmarks' names: js/landmarks.js)
   if (typeof RHL !== 'undefined' && RHL.on) rhlOver(ctx, ox, oy, z); // (Highlight a resource, Shift+X: outlines, tags, edge arrows; js/reshl.js)
+  if (S.terr) drawTerrNames(ctx, z); // (Territories' names, zoomed far out or with Tab)
   drawCommandView(ctx, ox, oy, z); // (Army Groups' banners, zoomed far out or with Tab)
   if (R.box) {
     // The selection box being dragged (desktop).
@@ -12968,7 +12973,7 @@ const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'A
 const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line' }; // (a commander's phases)
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
-  return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()); // (or your fronts: js/fronts.js)
+  return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()) || !!S.terr; // (or your fronts: js/fronts.js; or Territories: js/territories-ui.js)
 }
 function drawCommandView(ctx, ox, oy, z) {
   if (typeof UI === 'undefined') return;
@@ -14358,6 +14363,7 @@ function minimapOverlay(ctx, k) {
     if (b.built) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y, w, Math.max(0.6, h * 0.3)); }
     if (b.type === 'lander') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
   }
+  if (S.terr) drawTerrMinimap(ctx, sx, sy); // (Territories: js/territories-ui.js)
   if (typeof drawFrontsMinimap === 'function') { drawFrontsMinimap(ctx, sx, sy); drawCmdMinimap(ctx, sx); } // (your fronts' areas, your commanders' plans: js/fronts.js)
   if (typeof drawRadMinimap === 'function') drawRadMinimap(ctx, sx, sy); // (radiation zones and breached Reactors: js/radfx.js)
   // Trade routes: each Terminal's lane (the way its convoys drive), dashed in its owner's colour (a rival's fainter:
@@ -14442,6 +14448,7 @@ function minimapOverlay(ctx, k) {
   }
   if (S.grave) graveMinimap(ctx, sx, sy); // (The Graveyard: the Arbiter, js/grave.js)
   if (S.space && typeof fleetMinimap === 'function') fleetMinimap(ctx, sx, sy); // (capital ships: js/fleet.js)
+  if (S.terr) drawTerrMinimapMasts(ctx, sx, sy);
   // Uplinks: a ringed dot each, in the holder's colour (white while no one holds it; flashing while jammed).
   if (S.uplinks) for (const u of S.uplinks) {
     if (u.arb) continue; // (The Graveyard's: the Arbiter, above)

@@ -654,6 +654,7 @@ function aiThink(p) {
   if (S.bt && S.bt.ps.length) aiTide(p); // (the Bloom tide on its land: its Torches burn it back, BLOOM_TIDE)
   if (S.sn) aiFrost(p, lvl); // (The Hard Crossing: cross the ice while it bears, off it before the thaw, FROST)
   aiPostHold(p, lander); // (the Trade Post: take it to trade, keep a foe from it)
+  if (S.terr) ttyAi(p, lander); // (Territories: its bands at the relay masts, js/territories.js)
   if (S.horde && S.teams) aiRetakeRuin(p, lander); // (co-op Horde: a fallen partner's ruin held, to bring them back)
   // Triage: down to a handful of workers (a raid got the rest), the colony does one thing only, make more. Nothing
   // new is started but a missing link of the chain that makes bots (AI_CHAIN), the other open sites are called off
@@ -2246,7 +2247,7 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
   // go for a building (RALLY_REACH2, holdRally): it was 4 tiles, so a band landed on Islands seed 21 with a Quarry
   // 3.6 tiles off stood by its flag from minute 26 to the cap, neither shooting the Quarry nor marching on.
   for (const r of S.rallies) {
-    if (r.owner !== p || !r.landing || S.time - r.landing < 15 || (P.beach && !P.beach.go && P.beach.rid === r.id)) continue;
+    if (r.owner !== p || !r.landing || S.time - r.landing < 15 || (P.beach && !P.beach.go && P.beach.rid === r.id) || (S.terr && ttyBand(p, r.id))) continue;
     if (S.buildings.some((b) => !b.dead && foes(b.owner, p) && b.owner >= 0 && dist2(b.x + 0.5, b.y + 0.5, r.x, r.y) < RALLY_REACH2)) continue;
     const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
     let tgt = null, bd = Infinity;
@@ -4111,6 +4112,7 @@ function aiMdFarSpots(p, T, x, y) {
 function aiCrossTarget(p, home) {
   const L = getE(S.players[p].lander);
   if (S.grave && L && arbHolder() !== p) { const C = S.grave.core, x = L.x <= C.x0 ? C.x0 : L.x >= C.x1 ? C.x1 : L.x, y = L.y <= C.y0 ? C.y0 : L.y >= C.y1 ? C.y1 : L.y, z = S.zone[tIdx(x, y)]; if (z >= 0 && z !== home) return { x, y }; } // (The Graveyard: span the gaps to the Arbiter first: the relay tile nearest our base, so both colonies aim alike)
+  if (S.terr && L) return ttyCross(p, home, L); // (Territories: a relay mast across it)
   if (S.victory !== 'uplinks' || !S.uplinks || !L) return null;
   let best = null, bd = Infinity;
   for (const u of S.uplinks) {
@@ -7600,6 +7602,7 @@ function aiSearchSpot(p, type, lander, minDeposits = 2, memo = null) {
           if (d.zone === zone && dist2(i, j, d.x, d.y) <= def.terr ** 2) claim += d.score;
         }
         s += Math.min(24, claim);
+        if (S.terr) s += ttyFort(p, i, j); // (Territories: near a relay mast)
         if (S.victory === 'domination') s += newLandAt(p, i, j, BDEFS.outpost.terr) * 0.1; // Domination: the land it claims
         if ((S.victory === 'uplinks' || S.summit) && S.uplinks) { // Uplinks: one its land would cover, not ours yet, and the way to the nearest free one
           let near = Infinity;

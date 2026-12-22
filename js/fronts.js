@@ -602,7 +602,7 @@ function openCmdSheet(fid, gid) {
     ${takes}
     <div class="section-label">Style</div><div class="ag-row" id="cmd-styles">${CMD_STYLES.map((t, k) => `<button class="btn" id="cmd-st-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint" id="cmd-st-how"></p>
     <div class="section-label">Goal <span class="label-note">you pick it on the map</span></div>
-    ${full ? `<p class="hint err">You have ${AGROUP.max} Army Groups already: disband one first.</p>` : `<div class="cmd-goals"><button class="btn primary" id="cmd-hold"><b>Hold a line</b><span>Draw 2 to 5 points. It spreads the army along it and meets what comes.</span></button><button class="btn primary" id="cmd-push"><b>Push</b><span>Pick an enemy building or a spot. It takes it, when and how it judges best.</span></button><button class="btn primary" id="cmd-harass"><b>Harass</b><span>Pick an enemy colony or an area. It raids what is weakly guarded there, and stays out of big fights.</span></button></div>`}`);
+    ${full ? `<p class="hint err">You have ${AGROUP.max} Army Groups already: disband one first.</p>` : `<div class="cmd-goals"><button class="btn primary" id="cmd-hold"><b>Hold a line</b><span>Draw 2 to 5 points. It spreads the army along it and meets what comes.</span></button><button class="btn primary" id="cmd-push"><b>Push</b><span>Pick an enemy building or a spot. It takes it, when and how it judges best.</span></button><button class="btn primary" id="cmd-harass"><b>Harass</b><span>Pick an enemy colony or an area. It raids what is weakly guarded there, and stays out of big fights.</span></button>${S.terr ? '<button class="btn primary" id="cmd-terr"><b>Take and keep territory</b><span>Pick one or more territories. It takes them one by one, leaves guards and takes back what it loses.</span></button>' : ''}</div>`}`);
   $('cmd-for').textContent = f ? frontName(f) : `The ${g.name}`;
   const paint = () => { for (const b of $('cmd-styles').children) b.classList.toggle('on', +b.dataset.v === UI.cmdStyle); $('cmd-st-how').textContent = CMD_STYLE_HOW[UI.cmdStyle]; };
   for (const b of $('cmd-styles').children) b.onclick = () => { sfx('click'); UI.cmdStyle = +b.dataset.v; paint(); };
@@ -611,6 +611,7 @@ function openCmdSheet(fid, gid) {
   $('cmd-hold').onclick = () => cmdStartPick(T.gid, T.ids, 'line', UI.cmdStyle);
   $('cmd-push').onclick = () => cmdStartPick(T.gid, T.ids, 'push', UI.cmdStyle);
   $('cmd-harass').onclick = () => cmdStartPick(T.gid, T.ids, 'harass', UI.cmdStyle);
+  if ($('cmd-terr')) $('cmd-terr').onclick = () => cmdStartPick(T.gid, T.ids, 'terr', UI.cmdStyle);
 }
 
 /** Picking a commander's goal on the map: goal 'line', 'push' or 'harass', for group gid (0: a new one) and robots `ids`; st its style (-1: as it is). */
@@ -622,7 +623,8 @@ function cmdStartPick(gid, ids, goal, st) {
   cmdPickBanner();
 }
 function cmdPickBanner(note) {
-  const P = UI.agPick, n = P.pts.length, one = P.cmd !== 'line';
+  const P = UI.agPick, n = P.pts.length, one = P.cmd !== 'line' && P.cmd !== 'terr';
+  if (P.cmd === 'terr') { cmdTerrBanner(P, note); return; } // (js/territories-ui.js)
   showBanner((note ? `<span class="err">${note}</span> ` : '') + (P.cmd === 'push' ? 'Click the enemy building the commander should take, or a spot on open ground.'
     : P.cmd === 'harass' ? `Click any building of the enemy colony to harass, or open ground to raid only what is within ${CMD.harass.rad} tiles of it.`
     : `Click ${n ? 'the next point' : 'the first point'} of the line to hold (${n} of 5).${n >= 2 ? ' <b>Done</b> when it is right.' : ' Two points at least.'}`), one ? null : 'Done', 'Cancel');
@@ -631,6 +633,7 @@ function cmdPickBanner(note) {
 /** A click on the map while picking a commander's goal (agPickTap). */
 function cmdPickTap(i, j, wx, wy) {
   const P = UI.agPick, b = buildingAtTap(i, j, wx, wy);
+  if (P.cmd === 'terr') { cmdTerrTap(P, i, j); return; }
   if (P.cmd !== 'line') {
     if (b && b.owner >= 0 && !foes(b.owner, ME)) { sfx('error'); cmdPickBanner('That one is not an enemy\'s.'); return; }
     let t = [i, j];
@@ -651,7 +654,7 @@ function cmdPickSend(pts, tb) {
     if (typeof r !== 'number') { sfx('error'); if (UI.agPick) { if (P.cmd === 'line') UI.agPick.pts = []; cmdPickBanner(r || 'That did not work.'); } else toast(r || 'That did not work.', 'warn'); return; }
     const g = agById(r), b = tb ? getE(tb) : null;
     sfx('order'); haptic('order');
-    toast(P.cmd === 'line' ? `The ${g.name} has a commander: it holds that line.` : P.cmd === 'harass' ? `The ${g.name} has a commander: it raids ${b ? `${playerName(b.owner)}'s colony` : 'the ground there'}, picking its own targets.` : `The ${g.name} has a commander: it goes for ${b ? `the ${BDEFS[b.type].name}` : 'that spot'} when it is ready.`, 'good');
+    toast(P.cmd === 'terr' ? `The ${g.name} has a commander: it takes ${pts.length > 1 ? `those ${pts.length} territories, one by one,` : 'that territory'} and guards what it holds.` : P.cmd === 'line' ? `The ${g.name} has a commander: it holds that line.` : P.cmd === 'harass' ? `The ${g.name} has a commander: it raids ${b ? `${playerName(b.owner)}'s colony` : 'the ground there'}, picking its own targets.` : `The ${g.name} has a commander: it goes for ${b ? `the ${BDEFS[b.type].name}` : 'that spot'} when it is ready.`, 'good');
     setMode('normal');
     refreshAgCards();
     openAgSheet(g);
@@ -662,9 +665,9 @@ function cmdPickSend(pts, tb) {
 function cmdPanelHtml(g) {
   if (!cmdOn(g)) return '<div class="section-label">Commander <span class="label-note">an AI helper that runs this group for you</span></div><div class="ag-row"><button class="btn" id="cmd-assign">Assign a commander</button></div>';
   const o = g.ord, b = o.tb ? getE(o.tb) : null, left = 100 - cmdShares(ME);
-  const goal = o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' ? `Hold the line (${o.pts.length} points)` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
+  const goal = o.goal === 'terr' ? cmdTerrGoal(o) : o.goal === 'harass' ? `Harass ${o.co >= 0 ? `${playerName(o.co)}'s colony` : `the ground within ${CMD.harass.rad} tiles of the spot`}` : o.goal === 'line' ? `Hold the line (${o.pts.length} points)` : b && !b.dead ? `Push: take the ${BDEFS[b.type].name}` : 'Push: take the spot';
   return `<div class="section-label">Commander</div><div class="kv"><span>Goal</span><span>${goal}</span></div>` + (o.goal === 'harass' ? `<div class="kv"><span>So far</span><span>${cmdTally(o) || 'nothing yet'}</span></div>` : '') + (o.rq ? cmdAskHtml(g) : '') +
-    `<div class="ag-row"><button class="btn small" id="cmd-new-line">New line to hold</button><button class="btn small" id="cmd-new-push">New push</button><button class="btn small" id="cmd-new-harass">New harass</button><button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
+    `<div class="ag-row"><button class="btn small" id="cmd-new-line">New line to hold</button><button class="btn small" id="cmd-new-push">New push</button><button class="btn small" id="cmd-new-harass">New harass</button>${S.terr ? '<button class="btn small" id="cmd-new-terr">New territories</button>' : ''}<button class="btn small danger" id="cmd-dismiss">Dismiss commander</button></div>` +
     `<div class="ag-row" id="cmd-gst"><span class="label-note">Style:</span>${CMD_STYLES.map((t, k) => `<button class="btn small${k === o.st ? ' on' : ''}" id="cmd-gst-${k}" data-v="${k}">${t}</button>`).join('')}</div><p class="hint">${CMD_STYLE_HOW[o.st]}</p>` +
     `<div class="ag-row"><span class="label-note">Share of new robots:</span><button class="btn small" id="cmd-sh-down" aria-label="Smaller share"${o.sh <= 0 ? ' disabled' : ''}>−</button><b class="ag-n" id="cmd-sh">${o.sh}%</b><button class="btn small" id="cmd-sh-up" aria-label="Bigger share"${left <= 0 ? ' disabled' : ''}>+</button></div>` +
     `<p class="hint">Of every 10 new army robots (once your garrisons are full), ${o.sh / 10} come here${cmdShares(ME, g) ? `, ${cmdShares(ME, g) / 10} go to your other commanders` : ''} and ${left / 10} go ${agMine().some((q) => !cmdOn(q)) ? 'to your other groups, the Reserve and your fronts' : 'to the Reserve and your fronts'} as usual.</p>`;
@@ -675,6 +678,7 @@ function cmdPanelWire(g) {
   on('cmd-new-line', (q) => cmdStartPick(q.id, [], 'line', q.ord.st));
   on('cmd-new-push', (q) => cmdStartPick(q.id, [], 'push', q.ord.st));
   on('cmd-new-harass', (q) => cmdStartPick(q.id, [], 'harass', q.ord.st));
+  on('cmd-new-terr', (q) => cmdStartPick(q.id, [], 'terr', q.ord.st));
   const ask = $('ag-cmd').querySelector('.cmd-ask'); if (ask) ask.onclick = cmdAskTap;
   for (let k = 0; k < 3; k++) on('cmd-gst-' + k, (q) => { sfx('click'); act('cmdStyle', [q.id, k], () => refreshAgSheet()); });
   on('cmd-sh-down', (q) => { sfx('click'); act('cmdShare', [q.id, q.ord.sh - 10], () => refreshAgSheet()); });
@@ -743,7 +747,9 @@ function drawCmdPlan(ctx, g, pick, ox, oy, z, full) {
         if (p.ph !== 'home') { const q = Math.max(small ? 3 : 7, z * 0.45); ctx.beginPath(); ctx.moveTo(T[0] - q, T[1] - q); ctx.lineTo(T[0] + q, T[1] + q); ctx.moveTo(T[0] + q, T[1] - q); ctx.lineTo(T[0] - q, T[1] + q); cmdStroke(ctx, c, small ? 1.5 : Math.max(2, w * 0.7)); }
       }
     }
-  } else if (o) {
+  } else if (goal === 'terr' && (pick || !['gather', 'go', 'strike', 'back'].includes(o.ph))) drawCmdTerr(ctx, pick ? pick.pts : o.pts, c, P, z, !!pick);
+  else if (o) {
+    if (goal === 'terr') drawCmdTerr(ctx, o.pts, c, P, z, false);
     const b = o.tb ? getE(o.tb) : null, at = b && !b.dead ? [b.x, b.y] : o.pts[0], T = P(at), going = o.ph === 'go' || o.ph === 'strike';
     if (o.m && !small && o.ph !== 'keep') { const M = P(o.m); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(M[0], M[1], Math.max(10, z * 1.6), 0, Math.PI * 2); cmdStroke(ctx, c, 1.5); ctx.setLineDash([]); if (full) { ctx.font = "700 11px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.fillStyle = '#fff'; const y = M[1] + Math.max(10, z * 1.6) + 12; ctx.strokeText('GATHERS HERE', M[0], y); ctx.fillText('GATHERS HERE', M[0], y); } }
     if (o.way && o.way.length && o.ph !== 'keep' && o.ph !== 'back') {
