@@ -6088,7 +6088,7 @@ function aiPush(p, lvl, army, enemyArmy) {
  * nothing else takes its robots (aiMassing: 11 of 28 went to clear a Murmur exit, with 13 against it).
  * A function of the player so that the Warlord bench can keep it off for its turtler (aiSharp is).
  */
-const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 1.3 };
+const AI_WAVE = { lead: 1.25, plus: 2, fit: 0.6, meet: 0 };
 function aiWave(p, army, foes) { return aiSharp(p) && army >= foes * AI_WAVE.lead + AI_WAVE.plus && !(S.players[p].homeCall > S.time); }
 /** p's armed robots on their way to a garrison (not to its Command Base or a Bunker), fit and charged, nearest (i, j) first. */
 function aiLoose(p, i, j) {
@@ -6183,7 +6183,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
     const sp = spare(p, { x: by.i, y: by.j }, allIn ? 'storm' : 'flag');
     const rpS = sharp && aiRoutePrice(p, by.i, by.j);
     if (rpS && rpS.later) return true; // (next think: AI_LATER)
-    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
+    const takeS = (k) => Math.ceil(Math.max(aiTakeNeed(eb, lvl, k), rpS ? rpS.need(k) : 0, meet) * (sov ? aiSovMargin(p, eb) : sharp ? AI_LOOK.margin : 1) - 1e-9); // (aiSharp: the way there too; Sovereign facing a turtle, its margin)
     let n = Math.min(30, sp.n), g = takeS(aiShieldsIn(sp, n));
     // (A base that takes more than 30: the storm is as big as that and two more, when it can gather them. It used to
     // stop at 30 whatever the base took, so a base behind enough guns could never be stormed, and the rival marched
@@ -6508,6 +6508,39 @@ function aiMarchLost(p, r) {
 }
 
 /**
+ * The last look before a storm goes in (Dec 22 2026). It was weighed when it set off, two or three minutes earlier, and the
+ * enemy builds meanwhile: a storm of 27 that needed 27 went in where it took 39 by then (Standard 9: 7 guns and 14 robots)
+ * and lost 20 in fifteen seconds, and its lead with them. AI_LOOK.margin times what the base takes to set off (what it
+ * loses 16 of 17 to is no fair estimate), AI_LOOK.look times it to go in.
+ */
+const AI_LOOK = { margin: 1.35, look: 1.1, reach: 30 };
+function aiStormShort(p, eb, band) {
+  let hp = 0, sh = 0; for (const u of band) { hp += u.hp / u.maxHp; if (BOTS[u.type].shield) sh++; }
+  return hp < aiTakeNeed(eb, aiLevel(p), sh) * AI_LOOK.look;
+}
+/** A storm that is too small by now (aiStormShort) goes for the fort in reach that costs it least and that it can take, as a march; with none, it goes home. */
+function aiStormTurn(p, r, band) {
+  const P = S.players[p], T = P.stormOn, lvl = aiLevel(p), at = { x: r.x, y: r.y }, z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
+  let sh = 0; for (const u of band) if (BOTS[u.type].shield) sh++;
+  let best = null, spot = null, bs = Infinity;
+  for (const b of S.buildings) {
+    if (b.dead || !b.built || b.owner !== T.foe || b.type === 'lander' || !BDEFS[b.type].mil || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b) || aiBeaten(P, b, band.length)) continue;
+    const d = dist(b.x, b.y, at.x, at.y);
+    if (d > AI_LOOK.reach) continue;
+    const need = aiTakeNeed(b, lvl, sh), sc = need + d * 0.3;
+    if (need * AI_LOOK.look > band.length || sc >= bs) continue;
+    for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const i = b.x + di, j = b.y + dj;
+      if (inMap(i, j) && walkable(tIdx(i, j)) && !S.bAt[tIdx(i, j)] && S.zone[tIdx(i, j)] === z) { best = b; bs = sc; spot = [i, j]; break; }
+    }
+  }
+  P.stormOn = null;
+  if (!best) { recallRally(r.id); P.march = 0; return; }
+  r.x = spot[0] + 0.5; r.y = spot[1] + 0.5; r.first = aiFirstGun(best.owner, spot[0], spot[1]) || 0;
+  P.lastMarch = S.time; P.siegeAt = { x: best.x, y: best.y, until: S.time + 150 };
+}
+
+/**
  * A storm of the enemy Command Base under way (P.stormOn: the march's flag `id`, the `base` and its owner `foe`, the
  * `n` sent, and `go` once it goes in). The band forms up under its flag, out of the guns' reach (aiStage); once three in
  * five of it stand within 5 tiles of the flag, the flag moves beside the base and the band goes in, at the gun that
@@ -6525,6 +6558,7 @@ function aiStorm(p) {
   }
   if (!T.go) {
     if (band.filter((u) => dist2(u.x, u.y, r.x, r.y) <= 25).length * 5 < band.length * 3) return; // (forming up)
+    if (aiSharp(p) && aiStormShort(p, eb, band)) { aiStormTurn(p, r, band); return; } // (more guns there by now than it set off for)
     const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
     for (const [di, dj] of [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) {
       const i = eb.x + di, j = eb.y + dj;
