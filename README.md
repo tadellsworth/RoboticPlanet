@@ -4431,6 +4431,37 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
   cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
   cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
+- **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
+  an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
+  `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
+  group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `line` with 2
+  to 5 points; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
+  `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
+  computer rivals don't use them, and a game without one hashes as before.
+  - *Think* (`cmdThink` from `agTick`, once a second, staggered by group). **Push** (`cmdPush`): *gather* at a muster out
+    of guns' reach (`cmdMuster`), mending and reloading (`cmdCare`), until nearly all are there and it is strong enough
+    (`cmdAgainst`: enemy robots by the target, its garrison and the guns on the way in, all counted in Warbots, against
+    the style's `odds` and `guns`); *go* along its way together, halting every `CMD.leap` tiles; *strike*; *back* when its
+    strength falls to `out` of theirs, or it is out of Ammo; *keep* once taken. On a new goal, an army standing together, fit
+    and `CMD.press.odds` times strong enough goes at once from where it is (`cmdPress`). A way that failed is marked down for
+    `CMD.forget` s, and it wants `CMD.more` times the odds after each beating.
+  - *The way in* (`cmdWayIn`): eight ways round the target and round each gun by it, each scored by the Warbots it should
+    cost (seconds under each gun, and while the thing falls), the walk and how long the last stretch really is; the best
+    few are path-found out of the guns' reach and clear of the enemy army. A gun on the outside is taken first when that
+    is cheaper than running past it.
+  - *Places* (`cmdPlaces`): each robot on the flag has its own (`task.cx`, `cy`): Bulwarks in front, Railgunners and Arc
+    Casters behind, Skirmishers on the flanks; `cmdUnit` (from `warbotAct`) walks it there, keeps the ranks together on
+    the way in, picks its target and steps a hurt one back.
+  - **Hold** (`cmdLine`): spread along the line (`cmdSpread`), attacks seen within `CMD.see` tiles gathered into up to
+    three bands, each met by `CMD.answer` times its strength, nearest robots first; then back. Below the style's `fall` it
+    gives up the line, mends and comes back.
+  - *Shares of new robots* (`cmdTurn` in `agPickFor`): garrisons first; then every commander's share (tens of percent,
+    100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
+    commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
+    here** on it adds the recruits to the commander's group.
+  - *Interface* (end of `js/fronts.js`): Assign a commander, the picks on the map, its part of the group's panel, the line
+    or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
+  - Tests: `commander-test.js`, `commander-e2e.js`; benches: `commander-bench.js`, `commander-games.js` (see Tests).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
   storage drops the oldest until the rest fit). The pause menu's **Restore points** item (`#p-checkpoint-group`,
@@ -8133,6 +8164,20 @@ comes); a station just moved with Alloy for the Ammo Plant beside it and no stoc
 stocking Alloy nearer home, and a station that finishes plans its line at once; trucks to a station with its train
 parked read as trucks at work, not as its trains busy; a game saved mid-way plays on to its twin's hash, and a save
 with older line records loads.
+
+```bash
+node tools/commander-test.js
+node tools/commander-e2e.js [OUTDIR]
+node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
+node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own] [min=30] [diff=normal] [verbose]
+```
+
+Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
+target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
+every phase and broken ones, and the hash twice over, in a replay and in the lockstep. The e2e clicks through assigning
+one in the browser. The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
+from an undefended Outpost to a base with seven guns, and Hold against Defend area and Hold; the games run whole matches
+with a colony's army under two commanders (or two plain groups, or the computer's own generals).
 
 ```bash
 node tools/troop-carrier-test.js

@@ -1556,6 +1556,36 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
   // once), Stance (`stances`): Aggressive chases `aggLeash` tiles past the order's area; Hold fire shoots back only for
   // `hitHold` s after one of the group is hit. New groups start on `beh`.
   rets: [0, 25, 50], stances: ['agg', 'def', 'hold'], aggLeash: 7, hitHold: 5, beh: { ret: 25, rel: 1, st: 'def' } };
+/**
+ * Commanders (sim.js "Commanders": a brain for an Army Group). `style`: Careful, Balanced and Bold, each: odds (its
+ * strength against the enemy robots there before it goes in), guns (the same against the Warbots the guns on the way in
+ * are likely to cost), out (it falls back when its strength is down to this much of theirs), fall (Hold: the same, for
+ * giving up the line; 0 never), mend (it mends robots under this much health while it gathers).
+ * Strength is counted in Warbots. guns: what each gun counts for, and `slot` for each robot firing from one.
+ * The way in (cmdWayIn): `sides` ways round the target and round the `guns1` nearest guns by it, from `stage` tiles out
+ * (the nearest clear of guns; at least `wide` + 2 from an army), each weighed by the Warbots it should cost: `loss` a second for each
+ * Warbot of gun, `perTile` for a tile of walking, `detour` for one of a last stretch longer than it looks, `badWay` for a
+ * way that failed in the last `forget` s, `first` for stopping at a gun before the target. The best `tries` are path-found (`pathMax` tiles looked at), `wide`
+ * tiles clear of the enemy army. It marches `leap` tiles at a time, and going in nobody runs more than
+ * `pace` tiles ahead of the slowest.
+ * Places: rows of `row`, `gap` tiles apart. Enemies count within `near` tiles of the target; a muster is `clear` tiles from
+ * it at least. It waits `straggle` s for nearly all of its robots, `recruit` s for new ones on their way, looks for a way
+ * every `look` s (not enough for the last one: a new search for a way every `relook` s), and gives a hold-up on the march `stuck` s. Robots back from mending join an attack `join` at a time. A
+ * target that falls within `quick` s is shot before the guns, by as many as that takes and `spare` more; with it taken, what
+ * stands within `after` tiles goes too.
+ * On a new goal an army that stands together goes at once, with no trip to the muster, at `press.odds` times the odds and with health and Ammo
+ * at `press.hp` and `press.ammo` on average. With one gun down it goes straight on to the next while health and Ammo are at `again` or better, else home to mend first.
+ * After a beating it wants `more` times the odds (`moreMax` at most).
+ * Hold: it sees attacks `see` tiles in front of the line and `behind` behind it, in bands of `band` tiles, sends `answer`
+ * times their strength, and lets its robots go `leash` tiles from their places.
+ * A line is `lineMax` tiles at most. Messages of one kind come `msg` s apart at least. A robot in an
+ * attack turns on enemies within `reach.strike` tiles once its group is hit, `wait` tiles before that. step (cmdStepBack): one under `hp` health steps out of the front row till it has not been hit for
+ * `quiet` s, `off` tiles back.
+ */
+const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
+  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
+  straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, behind: 8, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
+  reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
 const CHOKE_BAND = 3;   // Chokepoint maps: rows of crags each side of the middle line
 const CHOKE_APPROACH = 3; // ...and rows of open ground kept clear each side of the pass

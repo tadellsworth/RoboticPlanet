@@ -2627,6 +2627,7 @@ const MISSIONS = [
       '<b>Behaviours</b> in the panel: when they pull out for repairs, how they reload, how far they chase.',
       'New warbots fill groups under their target size, in batches; the rest stay in the <b>Reserve</b>. <kbd>Tab</kbd>: the command view.',
       'Out in the field your army splits into <b>fronts</b> on its own, one toward each rival: <kbd>F</kbd> picks the front you\'re looking at, <kbd>F</kbd> then <kbd>1</kbd>–<kbd>4</kbd> a front by its number, <kbd>F</kbd> twice every warbot.',
+      'A <b>commander</b> can run a group or a front for you: it <b>holds a line</b> you draw, or <b>pushes</b> to take what you pick. <b>Assign a commander</b> is in a group\'s panel and on a front card\'s right-click menu.',
       'A <b>Refit Works</b> (Defend tab) refits one kind of robot at a time, Mk II and up: every one you have, and every one built after.',
     ],
     // (refit: the Refit Works, which missions otherwise leave out: refitOn. Free play has it only with Upgrades on Full.)
@@ -2661,6 +2662,10 @@ const MISSIONS = [
         count: (P) => P.stats.frontSent || 0,
         hint: 'With warbots out, look at them and press <kbd>F</kbd> (or click its <b>front card</b>), then right-click a spot.',
         ui: '#agcards .frcard' },
+      { kind: 'agcmd', n: 1, text: 'Give a commander a line to hold',
+        count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'line') ? 1 : 0),
+        hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Hold a line</b>, click 2 to 5 points, then <b>Done</b>.',
+        ui: '#agcards .agcard, #cmd-assign, #cmd-hold, #banner-ok' },
       { kind: 'agjoin', n: [2, 2, 3], text: ['A new warbot joins a group', '{n} new warbots join a group'], at: 'foundry',
         count: (P) => P.stats.agJoined || 0,
         hint: 'Raise its <b>Target size</b> (<b>+</b>), then Bot Foundry → <b>Order bots</b>: Warbots <b>+1</b>.',

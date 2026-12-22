@@ -114,8 +114,9 @@ const controls = [
   ['deepground', 4, ['Thermal Plant (T)'], [".bcard[data-t='thermal']"]],
   ['standing', 4, ['Retreat when weak', '50%', 'Stance', 'Aggressive', 'Hold fire'], []],
   ['standing', 5, ['F', 'front card'], []],
-  ['standing', 7, ['Build (B)', 'Defend (4)', 'Refit Works (E)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='works']"]],
-  ['standing', 8, ['Refit Works', 'Refit', 'Warbots → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
+  ['standing', 6, ['Assign a commander', 'Hold a line', 'Done'], ['#cmd-assign', '#cmd-hold']],
+  ['standing', 8, ['Build (B)', 'Defend (4)', 'Refit Works (E)'], ["#build-tabs [data-g='defend']", ".bcard[data-t='works']"]],
+  ['standing', 9, ['Refit Works', 'Refit', 'Warbots → Mk II'], ["#sh-refit button[data-refit='warbot']"]],
   ['spacefall', 1, ['Move (3)', 'Launch Pad (L)', 'Lay road (R)'], [".bcard[data-t='launchpad']", '#sh-layroad']],
   ['spacefall', 2, ['Yard', 'Shuttles +1', 'Supply by air', 'On'], ["#sh-yard .order-row[data-k='shuttle'] [data-d='1']", "#sh-airsup [data-v='1']"]],
   ['spacefall', 3, ['Dropships +1', 'Land 6 Workers'], ["#sh-yard .order-row[data-k='dropship'] [data-d='1']", '#sh-sp-sq-k']],
@@ -129,7 +130,7 @@ const controls = [
   ['voidfleet', 3, ['Attack: tap a target'], ['#cap-atk']],
   ['voidfleet', 4, [], ['#cap-atk']],
 ];
-const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
+const uiSource = read('js/ui.js') + read('index.html') + read('js/terraform5.js') + read('js/space-ui.js') + read('js/fleet.js') + read('js/fronts.js'); // (stage 5's panel buttons are made there; a spacecraft's, in js/space-ui.js)
 // (Standing Orders' Raid and behaviour goals: the panel makes those buttons from lists, so their ids are checked here.)
 for (const id of ['ag-order-raid', 'ag-ret-50', 'ag-st-agg', 'ag-st-hold']) assert.ok(/ag-order-\$\{k\}|ag-ret-\$\{v\}|ag-st-\$\{v\}/.test(uiSource), `the group panel makes ${id}`);
 {

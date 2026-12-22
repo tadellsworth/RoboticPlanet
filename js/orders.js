@@ -900,6 +900,28 @@ const ORDERS = {
   },
   /** Group gid's standing order: k (hold, defend, patrol, attack, follow, raid), its points [[i, j]...], Defend area's or the Raid's radius r, the group fg to follow, a Raid's rep (1 again and again, 0 once). '' or why not. */
   agOrder(p, gid, k, pts, r, fg, rep) { const g = agById(gid); if (!g || g.owner !== p) return 'That group is gone.'; return agSetOrder(g, String(k), pts, r | 0, fg | 0, rep === 0 ? 0 : 1); },
+  /**
+   * A commander (sim.js "Commanders") for p's units `ids`: put on group gid (they join it), or on a new group of them (gid
+   * 0). goal 'push' (pts: [the spot], tb: the building to take or 0) or 'line' (Hold: pts, 2 to 5 tiles), st its style (0
+   * Careful, 1 Balanced, 2 Bold; -1 as it is). The group's id, or why not.
+   */
+  cmdSet(p, gid, ids, goal, pts, tb, st) {
+    if (!human(p)) return 'Only a person\'s colony has commanders.';
+    let g = gid ? agById(gid) : null;
+    if (gid && (!g || g.owner !== p)) return 'That group is gone.';
+    const us = agOrderable(p, ownIds(p, Array.isArray(ids) ? ids : [])), made = !g;
+    if (!g) { if (!us.length) return 'There are no army robots to command.'; const id = agNew(p, us.map((u) => u.id)); if (typeof id !== 'number') return id; g = agById(id); }
+    const why = cmdSet(g, String(goal), pts, tb | 0, st | 0);
+    if (why) { if (made) agDisband(g); return why; }
+    if (!made && us.length) agTake(g, us.filter((u) => u.grp !== g.id));
+    return g.id;
+  },
+  /** The style of group gid's commander: 0 Careful, 1 Balanced, 2 Bold. */
+  cmdStyle(p, gid, st) { const g = agById(gid); if (!g || g.owner !== p || !cmdOn(g) || !CMD_STYLES[st]) return false; g.ord.st = st; g.ord.lookT = 0; return true; },
+  /** The share (%) of the new army robots group gid's commander gets, in tens: what the other commanders leave at most. What it is now. */
+  cmdShare(p, gid, v) { const g = agById(gid); if (!g || g.owner !== p || !cmdOn(g)) return 0; g.ord.sh = clamp(Math.round((+v || 0) / 10) * 10, 0, 100 - cmdShares(p, g)); return g.ord.sh; },
+  /** Dismiss group gid's commander: an ordinary group again, holding where its home is. */
+  cmdDismiss(p, gid) { const g = agById(gid); return !!g && g.owner === p && cmdOn(g) && !agSetOrder(g, 'hold', []); },
   /** Group gid's behaviours: ret (Retreat when weak: 0, 25 or 50 % health), rel (Reload rotation: 0 or 1), st (Stance: 'agg', 'def' or 'hold'); null leaves one as it is. The behaviours. */
   agBeh(p, gid, ret, rel, st) { const g = agById(gid); if (!g || g.owner !== p) return null; return agSetBeh(g, ret == null ? null : ret | 0, rel == null ? null : rel | 0, st == null ? null : String(st)); },
   /** Group gid's Reinforce: on (1), new Gunships from your Launch Pads join it (and new warbots fill it before your other groups); off (0). */
