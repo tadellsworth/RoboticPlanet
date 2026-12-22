@@ -1805,8 +1805,8 @@ const VICTORY = {
     note: 'Win by holding most of the land for 3 minutes straight. Outposts and Keeps claim the most; you can win without taking a base.' },
   uplinks: { name: 'Uplinks', info: 'Uplinks: neutral relay towers stand across the planet (3 to 6, by the map). One is yours while it stands in your land. Once they come online, 8 minutes in, hold at least half of them (and more than anyone else) for a total of 5 minutes to win. On High Relay there is one, on the peak: hold it 8 minutes in all.',
     note: 'Win by holding most of the neutral Uplink towers (one is yours while it stands in your land) for 5 minutes in all, once they come online 8 minutes in.' },
-  territories: { name: 'Territories', info: 'Territories: the planet is split into 8 to 20 named territories, each with a relay mast. Army robots beside a mast for 60 seconds, with no enemy there, take it. From 10 minutes in, hold 60% of them for 8 minutes to win. Taking the Command Bases still wins too, and in Teams your side counts together.',
-    note: 'Win by holding 60% of the territories for 8 minutes, from 10 minutes in. Stand warbots beside a relay mast for 60 seconds to take its territory; each one held sends you a little Alloy.' },
+  territories: { name: 'Territories', info: 'Territories: the planet is split into 8 to 20 named territories, each with a relay mast. Army robots beside a mast for 60 seconds, with no enemy there, take it. From 10 minutes in, hold 60% of them for 10 minutes to win. Taking the Command Bases still wins too, and in Teams your side counts together.',
+    note: 'Win by holding 60% of the territories for 10 minutes, from 10 minutes in. Stand warbots beside a relay mast for 60 seconds to take its territory; each one held sends you a little Alloy.' },
 };
 const VICTORY_ORDER = ['capture', 'domination', 'uplinks', 'territories'];
 /** On The Graveyard the Uplinks choice is Hold the Arbiter: the Arbiter is the one Uplink (placeUplinks; the same clock). */

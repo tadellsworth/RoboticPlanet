@@ -7,7 +7,7 @@ how goods move.
 
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
   faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes), **Uplinks** (hold
-  neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 8 minutes). A rival that's clearly beaten surrenders.
+  neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 10 minutes). A rival that's clearly beaten surrenders.
   The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Sovereign** (easiest to hardest; `DIFFICULTY` in
   `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
@@ -4458,7 +4458,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on islands at least 6 in 10 are on home islands. The caves and the space maps have none (`noTerrWhy`: Capture).
   - *Rules* (`ttyTick`, twice a second; `ttyClock`, once): army robots within `reach` 4 tiles for `take` 60 s; both sides
     there stop it; nobody there, it runs back. 1 Alloy a territory every 2 minutes. From `online` (10 min) a side
-    with `share` 60% (to the nearest whole one, `ttyNeed`) runs its clock; `hold` 8 minutes wins (`S.endHow` 'territories'); below the share it runs
+    with `share` 60% (to the nearest whole one, `ttyNeed`) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s, first to last: break an enemy's clock
@@ -4469,7 +4469,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     Victory even without groups), the mast's panel (`openTerrSheet`), messages with Go, warnings at 4, 2 and 1 minutes and 20 s.
   - *Measured* (Dec 22 2026, computer against computer, Commander level but for two Colonist games and a
     Warlord one, 60-minute cap, 15 games): 12 won by Territories, 1 by capture, 2 at the cap. Standard (5) 12 to 21 minutes, Long
-    haul (3) 20 to 29, Islands (2) 24 and 32, free-for-alls of three 25, 29 and the cap, of four 55, 2 vs 2 the cap. A
+    haul (3) 20 to 29, Islands (2) 24 and 32, free-for-alls of three 25, 29 and the cap, of four 55, 2 vs 2 the cap. (Measured with the clock at 8 minutes.) A
     territory was taken from an enemy 2 to 11 times in a two-colony game, up to 27 with more. A colony that never leaves home loses
     by capture in about 14 to 19 minutes. No step over 99 ms on the biggest Standard and Long haul (22 minutes, Warlord).
   - Tests: `territories-test.js` (rules, layouts, saves, replay, two devices, the commander's goal), `territories-e2e.js` (in the browser).
