@@ -1678,7 +1678,7 @@ drawn as they are (`TOD_NEVER` takes in keys ending `-hollow`).
 | `ground-hollow`, `water-hollow`, `rock-hollow` (+ `ground-glow`, `water-glow`) | Cave floor of grey-violet silt and worn stone flags under the Bloom's moss and root-veins; black lakes with the roof's Bloom reflected; the black cave wall | 512 seamless, as every biome; the rock darkens toward the middle of a mass (`hollowRockDark`) |
 | `cliff-hollow`, `wall-hollow` | A ledge face (128×48); the cave wall's face where rock meets floor (128×64, new) | `wall-hollow` on a floor tile under a rock tile, 0.7 of a tile tall (`hollowWall`) |
 | `chasm-*-hollow` | The canyon set, its void deeper than any surface canyon's | as the canyon set |
-| `plant-hollow-1…6` (+ `-glow`) | Bracket fungus, geode puffballs, a tendril star, gypsum cave flowers, a dripstone, a spore cushion | as every biome's plants |
+| `plant-hollow-1…6` (+ `-glow`) | Bracket fungus, geode puffballs, a tendril star, gypsum cave flowers, a dripstone, a spore cushion | as every biome's plants; its glow from the art itself zoomed in, `drawPlantGlow`, so keep it crisp |
 | `vein-hollow` (+ `vein-glow-hollow`) | The Bloom-vein node, the Hollow's Fiber: root-veins heaving out of the floor round three glowing bulbs | the resource `vein`'s art, 1.4 tiles, anchor [0.5, 0.6145] |
 | `floater-hollow` (+ glow) | A floating Crystal mass: a raft with a crust of lilac crystal on top, a crystal beard and roots below | 8.3 tiles, over each mass in `S.hollow.masses`, drawn with each tile under it but only on the platform and the chasm round it (`hollowDecorTile`) |
 | `chamber-hollow` (+ glow) | A side chamber's floor: robot parts laid out in rows | 3.35 tiles, over each of `S.hollow.chambers`, on open floor only |
@@ -1706,7 +1706,7 @@ images removed; Oil as a puddle of crude, Batch 20.) Fiber's Stalks were then **
 canes with mint plumes. `stalk` is full grown and `stalk-1`, `stalk-2`, `stalk-3` show it a quarter, half and three
 quarters grown back, drawn full size (`stalkKey`); `stalk-glow` and `stalk-3-glow` are the plumes' light at night. All
 192 px (glows 128) to keep the page small. Resources are graded with the ground at night, so they have no time-of-day
-versions; their light is in the night glow map (`resourceGlow`). (This batch's Oil look, soaked dark ground with the
+versions; their light is laid over them on screen, sharp at any zoom (`drawResGlow`). (This batch's Oil look, soaked dark ground with the
 Pathfinder's survey stake on each tile, was replaced in Batch 20 by a puddle of crude made in code; the `oil`, `oil-glow`
 and `oil-seep` images are gone.)
 
@@ -2404,8 +2404,8 @@ LAZY_BIOMES).
 Keys: `boulder-<b>`, `ore-<b>`, `crystal-<b>` and `<key>-glow-<b>` (`depositSet` in `art/art-manifest.js`; the `-<b>` ending
 makes them load with the biome). In the game (`resArt` in `js/render.js`): each tile takes its own region's version
 (`renderBiomeAt`, so a two-biome map and Hollowgate's caves pick per tile), else the Desert's; the deposit still shrinks as
-it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bloom's caps) is added in the night glow map
-(`resourceGlow`), only with the sprite it belongs to. When a biome's set arrives the map is baked again (`bakedArt`). The
+it is mined (`resArtScale`). The glow (Ore's veins, the Crystal's prisms, the Bloom's caps) is laid over it on screen, sharp at any zoom
+(`drawResGlow`), only with the sprite it belongs to. When a biome's set arrives the map is baked again (`bakedArt`). The
 code drawing stays the last fallback. On Argos and the space maps the dawn and dusk grade takes the colour out of the
 ground; the deposits in view are drawn again over it in `color` blend at the grade's strength (`duskResColour` in
 `js/sunset.js`; Boulders at about half), so they keep their colours while the ground goes grey; on the minimap Argos's
@@ -2594,7 +2594,7 @@ In the game:
   up. It is all baked with the ground, once: a tile is painted under the level's tint, the cliffs and ramps, and when
   farmland changes (composting, silt, scorching) the tiles round it are painted again with it (`redrawAround`, `fertNear`).
   Without art, fertile soil is the old code-drawn furrows (`drawFertile`).
-- **Night glow** (`resourceGlow`): `crop-glow` is drawn in the night glow map at the resource's own
+- **Night glow** (`drawResGlow`): `crop-glow` is drawn over the crop, on screen, at the resource's own
   size (`resArtScale`); a crop's pods glow dimmer until it is ripe. Like the other resources they have no morning,
   evening or night versions (the baked ground is graded as a whole).
 - Without the images all of it falls back to the old drawing in code.
@@ -3465,7 +3465,7 @@ lava and Ring Crystal), measured as distance in Lab colour space:
 | `thermal@0`, `@1` (+ times of day) | A squat hyperbolic cooling tower (its mouth glowing faintly from the heat below at night), a turbine hall, a heat well cut through the pad showing magma under a grating, a wellhead and insulated pipes. No plume in the art | As any building; its plume is the game's steam from the tower's mouth (`BUILDING_EMITTERS.thermal`, from the render's `plume` mark), only while it runs |
 | `thermal-work-0`…`7` (+ times of day) | The turbine hall's windows lit in turn, the wellhead breathing steam | Over it while it works |
 | `seedbed-0-1`…`seedbed-4-3` | A Crystal Seedbed, one tile (12.5 units across), 256 px, on a shadow catcher, seen like the plants (orthographic, 70°): a raked dark bed in a steel edging ruled in a 3 × 3 grid, a seed pin in each square with a rose cap. Look 0 prepared, 1 seeded (caps bright, seed grit glinting), 2 sprouting, 3 ripe (a cluster of grown Crystal in each square), 4 starved (grey, no glow); three variants | Baked with the map (`t3PaintTile`) in place of everything else on the tile, its ripe Crystal too (the cluster is a plain Crystal resource for the Taps): graded with the ground, 1.25 tiles across, the variant from the tile's hash |
-| `seedbed-0-glow`…`3-glow` | Its night light: the pins' caps and the Crystal tips, from the night render's glow pass, softened, 128 px | In the night glow map (`t3Glow`) |
+| `seedbed-0-glow`…`3-glow` | Its night light: the pins' caps and the Crystal tips, from the night render's glow pass, softened, 128 px | Laid over it on screen (`drawResGlow`) |
 
 **Grown Crystal** came out nearly white-lilac by day on the canvas. Toned down (`t3kit.js`): by day a deeper lilac
 `#6a50d8` with less reflection and dim tips, so it reads as Crystal at once; still clearly not Ring Crystal (`#5440e6`
@@ -4001,7 +4001,7 @@ sulphur crust, pale sand and shells).
   in, each leaving a stump. Keys `uranium-<left>` and `uranium-<left>-<b>` (`depositSet`).
 - **Light at night**: `resources/uranium-<left>-glow.webp` for every biome, but the Bloom and the Hollow have their own
   (`biomes/<b>/uranium-<left>-glow.webp`), their caps' light in it. A full lime: the pale green washed out white over the
-  blue night. Drawn into the night glow map (`resourceGlow`).
+  blue night. Laid over the deposit on screen (`drawResGlow`).
 - **In the game** (`resArt`): picked by the tile's own region and by what is left in it (4 or more is the whole), at full
   size: it loses shards as it is dug instead of shrinking (`resArtScale`). Argos and the space maps draw the Desert's, as
   with the others. The Hollow's set is also what Hollowgate's caves draw, where all that map's Uranium lies. Without the images, the drawing in code (`drawResource`).

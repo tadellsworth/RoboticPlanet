@@ -12,6 +12,12 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
+**Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
+1. Deeper factions in Contingency (*Contingency: deeper factions*). They need only Contingency, not the Main Campaign. The
+   owner looks over the upgrade list and the Sealed orders panel first. Before multiplayer, which has to carry them.
+2. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*).
+3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
   multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
@@ -47,6 +53,7 @@ One line each; the section named holds the detail.
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
+- Caves under every map, found and reached with the Tunneler: next after the Global War map (the owner, Dec 22 2026) (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -121,6 +128,7 @@ One line each; the section named holds the detail.
 - Long shadows at dusk, the Ring's shadow and ringshine, a per-tile biome blend (*Sunsets per biome*).
 - The Walking Factory's lit deck; cave mouths by size (*The Walking Factory*, *Three new maps*).
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
+- The Murmur's looks stay as they are in the game (the owner, Dec 22 2026: none of the new ones offered were liked, https://claude.ai/artifact/BLF5dX1Z472M4H4aR9ZYTW); start afresh if it comes up again.
 - The Murmur's regional variants; the oil seep's bubble; the menu's other planets and horizon (*The Murmur as a real enemy*, *Held for later*).
 - Megastructure touches: the Uplink's dish turning, Arrival City's sounds and courtyards (*Megastructures*).
 - Sound: the Hollow's ambience (the Murmur's voices are built); ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
@@ -252,6 +260,43 @@ against a turtle Outposts to the free fields and Mortar Pits pushed up just outs
 Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the game (README). **Open questions:**
 should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
+
+## Caves under the map (owner's idea, Dec 22 2026; to build after the Global War map)
+
+**The owner's calls:** caves and hollow ground lie under each map; natural openings are rare; the Tunneler has a way of
+finding the sealed ones, so you can dig to them; you mine and build down there as on the surface; a switch between the
+view above and below ground. Rivals needn't dig or settle caves themselves for now, but they must know when you have a
+road or buildings in one, and attack it. Enemies come inside the caves and fight there: today only a tunnel's owner can
+go through it (`tunAt`, `findPath`), so a portal that leads to a cave has to let foes in too, and needs guarding.
+
+**Proposed (not yet the owner's calls):**
+- **Finding them:** the Tunneler's panel gets Survey: it stands still a few seconds and hollow ground within about 15
+  tiles shows as a rough patch on the Underground view; drilling near one draws its true outline. A Bore into it opens it.
+- **What's inside:** rich Ore, Crystal and Uranium, sometimes a Murmur nest. No farms, aircraft or missiles (`caveBan`).
+- **Shooting a cave's portal down** seals that end until it is rebuilt, as now.
+- **What rivals know:** nothing for free. They learn of a cave by seeing traffic at its portal or opening, hearing the
+  drilling, or having a robot inside; then it is a target like any outpost, weighed by what is known to be in it.
+- **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
+  caves already. A switch in Custom Game turns them off.
+
+**After the first version (the owner's picks, Dec 22 2026), in this order:**
+- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach. Rail Stations
+  and storage go in caves and trains run from cave to cave through tunnels with track; with supply lines on, a route
+  through the caves supplies the front it comes up at. The first version should leave room for it: caves placed so that two
+  or three lie within a sensible dig of each other.
+- **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
+  is (LORE.md). Open: what guards it when the Murmur is off in the setup.
+- Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
+
+**How it could be built:** the grid holds one thing a tile and nearly all the code reads it that way, so not a second
+grid: the caves as extra rows below the surface's own (same columns, each cave tile lined up under its surface tile),
+solid rock between, joined only by tunnel links. Paths, building, mining, roads and fights then work as they are. U
+becomes the switch: camera, minimap and clicks go to the other level, the surface a faint outline, an alert jumps to its
+own level.
+
+**The hard parts:** everything that measures a straight line (ranges, hearing, Haulers' choice of job, alerts, claims,
+sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
+up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
@@ -1770,7 +1815,11 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   Monitor beats Coastal Battery; Flak Corvette guards the lot from the air. Needs: ship-vs-ship combat, the rival using
   it (`aiNaval`), art sheets for the owner to pick from, Missions goals, and How to play.
 - **Air.** The Airfield, Cargo Plane, Vulcan Bomber and Flak Gun are in.
-  **The air war (owner, Nov 21: save for later).** Proposed roster, in build order:
+  **The air war (owner, Nov 21: save for later; again Dec 22 2026: caves first, air at some later point).** Offered Dec 22,
+  in this order: (1) Interceptor, Radar Station and an air commander (mark an area to patrol or bombers to escort; it runs
+  take-offs, Fuel and replacements); (2) bombing campaigns as a standing order (roads and rail, factories, air defences),
+  which pairs with supply lines; (3) the SAM back, once bombers have escorts; (4) helicopters and an aircraft carrier for
+  Global War. Hardest: rivals that use fighters well. The roster as proposed before that, in build order:
   - **Interceptor** (a fighter from the Airfield): shoots down bombers and Airships and escorts your own bombers, so
     bombers meet a counter in the air and not only guns on the ground. The core air-combat unit.
   - **Radar Station** (a building): sees aircraft coming early (an alert), and Flak Guns near it fire further.
@@ -1841,7 +1890,7 @@ that has 6 of 10 at minute 10 often keeps them and wins at 18.
 Next, in order: **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets, a higher robot limit on the World map (suggested 120).
+edge. Not decided: Ithaca I or random planets. Decided (the owner, Dec 22 2026): 120 robots each on the Global War map, 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 
