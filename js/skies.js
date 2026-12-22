@@ -282,8 +282,9 @@ function stormPlace(rng) {
     const a = rng() * Math.PI * 2, v = D.drift[0] + rng() * (D.drift[1] - D.drift[0]), dur = D.life[0] + rng() * (D.life[1] - D.life[0]);
     const kind = stormKind(tIdx(Math.floor(x), Math.floor(y)), r);
     if (!kind || L.list.some((e) => dist(e.x, e.y, x, y) < e.r + r + 12)) continue;
-    const vx = dcos(a) * v, vy = dsin(a) * v, hit = kind === 'sea' ? [] : bases.filter((b) => { for (let q = 0; q <= 4; q++) if (dist2(x + (vx * dur * q) / 4, y + (vy * dur * q) / 4, b.x, b.y) <= sq(r + 2)) return true; return false; });
-    if (hit.some((b) => (L.cov[b.p] || 0) > least || L.last.includes(b.p))) continue;
+    const vx = dcos(a) * v, vy = dsin(a) * v, over = (pad) => (kind === 'sea' ? [] : bases.filter((b) => { for (let q = 0; q <= 8; q++) if (dist2(x + (vx * dur * q) / 8, y + (vy * dur * q) / 8, b.x, b.y) <= sq(r + pad)) return true; return false; }));
+    const hit = over(0);
+    if (over(2).some((b) => (L.cov[b.p] || 0) > least || L.last.includes(b.p))) continue;
     for (const b of hit) L.cov[b.p] = (L.cov[b.p] || 0) + 1;
     if (hit.length) L.last = hit.map((b) => b.p);
     return { id: ++L.seq, k: kind, x, y, vx, vy, r, t0: S.time + D.warn, t1: S.time + D.warn + dur, told: [] };

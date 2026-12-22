@@ -112,6 +112,39 @@ function skyEach(ctx, ox, oy, z, v0, v1, fn, q) {
   skyBack();
 }
 
+/**
+ * Lights that only add to what is under them (fn draws with 'lighter'), over the whole view at once: drawn as at full night
+ * on a layer of half the screen's size, dimmed by the picture of the night (G.lit), and added. One layer costs what two
+ * strips do, however many lights are in view. `day`, if given, draws what belongs to the light part of the view (its sun).
+ */
+function skyGlow(ctx, ox, oy, z, v0, v1, fn, day) {
+  const G = SKY.pic;
+  if (!SKY.mixed || !G) { fn(ctx, v0, v1); return; }
+  if (day) {
+    let run = null; const runs = [];
+    for (const g of SKY.segs) { if (g.st.lights > 0.05) { run = null; continue; } if (run) { run.r1 = g.r1; if (g.st.a === 'day' && g.st.b === 'day') run.st = g.st; } else runs.push(run = { r0: g.r0, r1: g.r1, st: g.st }); }
+    for (const g of runs) { ctx.save(); const X = skyClip(ctx, g, ox, oy, z), a = Math.max(v0.x, X[0] - 1), b = Math.min(v1.x, X[1] + 1); if (b > a) { skySet(g.st); day(ctx, { x: a, y: v0.y }, { x: b, y: v1.y }); } ctx.restore(); }
+  }
+  if (G.n1 >= 0 && SKY.pools > 0.01) {
+    let K = SKY.glow; const w = Math.ceil(R.w / 2), h = Math.ceil(R.h / 2);
+    if (!K) { const c = document.createElement('canvas'); K = SKY.glow = { c, x: c.getContext('2d') }; }
+    if (K.c.width !== w || K.c.height !== h) { K.c.width = w; K.c.height = h; }
+    const g = K.x, px0 = clamp((G.n0 - 1) * G.q, 0, R.w), px1 = clamp((G.n1 + 0.5) * G.q, 0, R.w);
+    if (px1 > px0) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+      g.save(); g.setTransform(0.5, 0, 0, 0.5, 0, 0); g.beginPath(); g.rect(px0, 0, px1 - px0, R.h); g.clip();
+      skySet(skyState(600)); fn(g, { x: Math.max(v0.x, (px0 - ox) / z), y: v0.y }, { x: Math.min(v1.x, (px1 - ox) / z), y: v1.y });
+      g.restore();
+      g.setTransform(0.5, 0, 0, 0.5, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'destination-in';
+      g.drawImage(G.lit.c, 1, 1, R.w / G.q, R.h / G.q, 0, 0, R.w, R.h);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(K.c, px0 / 2, 0, (px1 - px0) / 2, h, px0, 0, px1 - px0, h * 2);
+      ctx.restore();
+    }
+  }
+  skyBack();
+}
+
 /* ------------------------------------------------------------------ the ground */
 
 const SKY_LUT = 720; // (a colour for every second of the day)
@@ -152,13 +185,13 @@ function skyPictures(ox, oy, z, sky) {
   let G = SKY.g;
   if (!G || G.cols !== cols || G.rows !== rows) {
     const mk = () => { const c = document.createElement('canvas'); c.width = cols; c.height = rows; const x = c.getContext('2d'); return { c, x, d: x.createImageData(cols, rows) }; };
-    if (G) for (const k of ['mul', 'add', 'soft']) G[k].c.width = 0;
-    G = SKY.g = { cols, rows, mul: mk(), add: mk(), soft: mk() };
-    for (const k of ['mul', 'add', 'soft']) G[k].d.data.fill(255);
+    if (G) for (const k of ['mul', 'add', 'soft', 'lit']) G[k].c.width = 0;
+    G = SKY.g = { cols, rows, mul: mk(), add: mk(), soft: mk(), lit: mk() };
+    for (const k of ['mul', 'add', 'soft', 'lit']) G[k].d.data.fill(255);
   }
   G.q = q;
-  const M = G.mul.d.data, A = G.add.d.data, D = G.soft.d.data, many = skyBiomes(), main = skyLut(R.biome || 'desert'), p = S.mn.p, bow = MOVING_NIGHT.bow * S.H;
-  let x0 = cols, x1 = -1, d0 = cols, d1 = -1;
+  const M = G.mul.d.data, A = G.add.d.data, D = G.soft.d.data, N = G.lit.d.data, many = skyBiomes(), main = skyLut(R.biome || 'desert'), p = S.mn.p, bow = MOVING_NIGHT.bow * S.H;
+  let x0 = cols, x1 = -1, d0 = cols, d1 = -1, n0 = cols, n1 = -1;
   for (let j = 0; j < rows; j++) {
     const wy = ((j - 0.5) * q - oy) / z, v = (wy / S.H) * 2 - 1, base = S.time + S.mn.o - (S.W + bow * v * v) * p, tj = Math.floor(wy);
     for (let i = 0; i < cols; i++) {
@@ -166,6 +199,7 @@ function skyPictures(ox, oy, z, sky) {
       let L = main;
       if (many) { const ti = Math.floor(wx); if (ti >= 0 && tj >= 0 && ti < S.W && tj < S.H) L = skyLut(renderBiomeAt(tj * S.W + ti)); }
       const n = L.night[k], s = sky ? sky.a * n : 0, r = 1 - s;
+      N[o + 3] = n * 255; if (n > 0.01) { if (i < n0) n0 = i; if (i > n1) n1 = i; }
       M[o] = L.mul[k * 3] * r; M[o + 1] = L.mul[k * 3 + 1] * r; M[o + 2] = L.mul[k * 3 + 2] * r;
       if (sky) { A[o] = L.add[k * 3] * r + sky.rgb[0] * 255 * s; A[o + 1] = L.add[k * 3 + 1] * r + sky.rgb[1] * 255 * s; A[o + 2] = L.add[k * 3 + 2] * r + sky.rgb[2] * 255 * s; }
       else { A[o] = L.add[k * 3]; A[o + 1] = L.add[k * 3 + 1]; A[o + 2] = L.add[k * 3 + 2]; }
@@ -174,9 +208,10 @@ function skyPictures(ox, oy, z, sky) {
       if (L.env[k] > 0.004) { if (i < d0) d0 = i; if (i > d1) d1 = i; }
     }
   }
-  G.x0 = x0; G.x1 = x1; G.d0 = d0; G.d1 = d1;
+  G.x0 = x0; G.x1 = x1; G.d0 = d0; G.d1 = d1; G.n0 = n0; G.n1 = n1;
   if (x1 >= 0) { G.mul.x.putImageData(G.mul.d, 0, 0); G.add.x.putImageData(G.add.d, 0, 0); }
   if (d1 >= 0) G.soft.x.putImageData(G.soft.d, 0, 0);
+  if (n1 >= 0) G.lit.x.putImageData(G.lit.d, 0, 0);
   return G;
 }
 /** Lay picture P (of G) over the screen between its columns a and b, in ctx's blend. */
@@ -469,7 +504,7 @@ function updateNightChip() {
   const L = S && S.mn && skyMoving() && !(typeof watching === 'function' && watching()) && S.players[ME] ? getE(S.players[ME].lander) : null;
   if (!L || L.dead) { if (!el.hidden) el.hidden = true; return; }
   const c = mnClock(L.x + 0.5, L.y + 0.5), dark = c >= NIGHT_FROM && c < NIGHT_TO, left = dark ? NIGHT_TO - c : mnUntil(L.x + 0.5, L.y + 0.5), soon = !dark && left <= 60;
-  const html = `<small class="ck-l">Your base</small><span class="ck-v"><span class="nc-mark">${dark ? '☀' : '☾'}</span> ${dark ? 'Dawn' : 'Night'} in ${skyMmss(left)}</span>`;
+  const html = `<small class="ck-l">${dark ? 'Dawn in' : 'Night in'}</small><span class="ck-v"><span class="nc-mark">${dark ? '☀' : '☾'}</span> ${skyMmss(left)}</span>`;
   if (el.innerHTML !== html) el.innerHTML = html;
   el.classList.toggle('dark', dark); el.classList.toggle('soon', soon);
   el.title = dark ? 'It is night at your Command Center. Guns reach a tile less into the dark, unless a building at work lights the ground there; the Murmur come up only where it is dark.' : 'Night comes in from the east and crosses the planet to the west. This is when it reaches your Command Center.';
@@ -533,7 +568,7 @@ function skyRows(b) {
   const def = BDEFS[b.type], r = S.mn && b.owner >= 0 && def.range && def.range > 2 ? def.range : 0;
   if (r) {
     const c = mnClock(b.x + 0.5, b.y + 0.5), night = c >= NIGHT_FROM && c < NIGHT_TO;
-    h += `<div class="kv"><span>In the dark</span><span>${night ? '<b>Night here now</b>: it reaches' : 'Reaches'} a tile less into the dark, but its full reach where a building at work lights the ground (within ${MOVING_NIGHT.lamp} tiles)</span></div>`;
+    h += `<div class="kv"><span>In the dark</span><span>${night ? '<b>Night here now</b>: a' : 'A'} tile less, but not where buildings light the ground</span></div>`;
   }
   const s = S.ls && stormNear('', b.x + 0.5, b.y + 0.5);
   if (s && (s.e.k !== 'sea' || def.port)) h += `<div class="kv"><span>${STORM_NAMES[s.e.k][0].toUpperCase() + STORM_NAMES[s.e.k].slice(1)}</span><span><b>Over it</b> for ${skyMmss(s.left)}: ${def.airfield || def.mast ? (s.e.k === 'blizzard' ? 'nothing takes off here until it has passed; what is in the air goes round or comes in' : 'planes fly as usual') : STORM_DOES[s.e.k]}</span></div>`;

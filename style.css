@@ -4462,7 +4462,7 @@ body.deck #season { flex-direction: column-reverse; align-items: flex-start; jus
 .night-chip.soon { border-color: #ffb547; box-shadow: 0 0 10px rgba(255, 150, 71, 0.35); color: #ffe3b0; }
 body.deck #night-chip { flex-direction: column-reverse; align-items: flex-start; justify-content: center; gap: 4px; font: 700 15px/1 var(--dk-mono); padding: 2px 10px; }
 .night-chip[hidden] { display: none; }
-@media (max-width: 720px) { .night-chip .ck-l { display: none; } }
+
 /* Local storms (updateStormCard). */
 .event-card.storm-card { background: #1b222c; border-color: rgba(190, 210, 230, 0.4); color: #e8f0f8; }
 .storm-card .ev-deal { flex-wrap: nowrap; }

@@ -10393,10 +10393,13 @@ function render(dtReal) {
   if ((S.seams || S.sbed) && typeof t3Marks === 'function') t3Marks(ctx, ox, oy, z, v0, v1); // (the found seams' survey marks and a drill's line to its seam: js/terraform3.js)
   skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawReedLights(ctx, ox, oy, z, a, b)); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
   drawSeepShimmer(ctx, ox, oy, z, v0, v1); // (the slow shimmer in the oil seeps' sheen)
-  if (S.tun) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawTunnelGlow(ctx, ox, oy, z, a, b));
+  if (S.tun && !SKY.mixed) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, true);
   if (S.cave) { ctx.save(); caveClip(ctx, ox, oy, z, false); }
-  if (typeof natureLight === 'function') skyEach(ctx, ox, oy, z, v0, v1, (a, b) => natureLight(ctx, ox, oy, z, a, b), 3); // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
+  if (typeof natureLight === 'function') {
+    const nl = (g, a, b) => natureLight(g, ox, oy, z, a, b); // (skyGlow: where Moving night has several lights in view, the night's on one layer, the tunnels' glow with them)
+    skyGlow(ctx, ox, oy, z, v0, v1, SKY.mixed && S.tun ? (g, a, b) => { drawTunnelGlow(g, ox, oy, z, a, b); nl(g, a, b); } : nl, nl);
+  } // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
   if (S.cave) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);

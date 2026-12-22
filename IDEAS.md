@@ -1830,7 +1830,9 @@ that has 6 of 10 at minute 10 often keeps them and wins at 18.
 Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets, how harsh
+edge. (Moving night and Local storms are built, Dec 22 2026: README, two Rules for Large maps and up. Open: whether the
+last base to get dark on a wide map has it easier; a storm that carries lightning to towers; sound panned to a storm's side.)
+Not decided: Ithaca I or random planets, how harsh
 being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
 
 ## Suggestions from the November review (not decided)

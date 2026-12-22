@@ -3209,7 +3209,9 @@ const MISSIONS = [
       'Every territory you hold brings 1 Alloy every 2 minutes.',
       'From 10 minutes in, whoever holds <b>6 of the 10</b> runs the winning clock: 10 minutes of it wins. With fewer, it runs slowly back.',
       'Many places to hold at once: give an army to a <b>commander</b> and tell it which territories to take and keep.',
+      'Night comes from the east here, and storms strike one place at a time: the chip by the clock and the card at the top say when.',
     ],
+    movingNight: true, localStorms: true,
     mode: 'versus', seed: 5, size: 2, rough: 1, rich: 3, biome: 'desert', shape: 0, players: 2, style: 'balanced',
     victory: 'territories', rival: ['easy', 'medium', 'normal'], limit: [0, 0, 45],
     setup(S) { kit(S, [...KIT8, 'armory'], 4); }, // (the colony so far, with the Ammo Plant)
@@ -3221,6 +3223,10 @@ const MISSIONS = [
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'terr') ? 1 : 0),
         hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Take and keep territory</b>, click territories, then <b>Done</b>.',
         ui: '#agcards .agcard, #cmd-assign, #cmd-terr, #cmd-new-terr, #banner-ok' },
+      { kind: 'mnight', n: 1, text: 'Hold through a night at your Command Base',
+        count: (P, S) => { const L = getE(P.lander); return L && !L.dead && localT(L.x + 0.5, L.y + 0.5) >= NIGHT_TO ? 1 : 0; },
+        hint: '<b>Night in</b>, by the clock, counts down. Guns reach a tile less in the dark, except by a working building.',
+        ui: '#night-chip' },
       { kind: 'terrwin', n: 1, text: 'Win by territories', count: (P, S) => (S.winner === 0 && S.endHow === 'territories' ? 1 : 0),
         hint: 'Hold 6 of the 10 for 10 min. <kbd>Tab</kbd> shows whose is whose. Take one of theirs to stop their clock.',
         ui: '#win-card, #sh-terr-send, #cmd-new-terr' },
@@ -3401,6 +3407,7 @@ function missionOptions(k, diff) {
     seed: def.seed, mode: def.mode, size: def.size, rough: def.rough, rich: def.rich, biome: def.biome,
     difficulty: def.rival ? mPick(def.rival, diff) : 'normal',
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
+    movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
     layout: def.layout,
     setup(S) {
