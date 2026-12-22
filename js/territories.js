@@ -31,7 +31,7 @@
  *   clear    tiles round a mast that stay free of buildings
  *   warn     seconds left at which everyone is warned of a clock about to win
  */
-const TERR = { share: 0.6, hold: 480, back: 0.25, online: 600, take: 60, reach: 4, pay: { every: 120, goods: { alloy: 1 }, say: '1 Alloy' },
+const TERR = { share: 0.6, hold: 600, back: 0.25, online: 600, take: 60, reach: 4, pay: { every: 120, goods: { alloy: 1 }, say: '1 Alloy' },
   count: [8, 10, 10, 12, 16, 20], min: 6, clear: 1, isle: 60, home: 8, homeMin: 5, homeMax: 12, apart: 8, warn: [240, 120, 60, 20] };
 
 /** The territories' names: what the Pathfinder's survey marked the ground for (LORE.md: prepared land, for passengers who never came). */

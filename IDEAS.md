@@ -1820,10 +1820,10 @@ of each other; a Harass commander doesn't tell raids apart by what would hurt th
 Alloy), only by what a building is worth; should the rivals use them (they have generals of their own, so not now).
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
-are: built Dec 22 2026 (README "Territories"). For the owner to say after playing it: are **60% of the territories for 8
-minutes** right, and the clock running back a quarter as fast (not starting over) below it? Also open: a relay mast of its
+are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
+first). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
 own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
-all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games: 2 vs 2 and an even
+all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games (with the clock at 8 minutes): 2 vs 2 and an even
 free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
 that has 6 of 10 at minute 10 often keeps them and wins at 18.
 
