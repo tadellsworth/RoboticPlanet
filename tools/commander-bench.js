@@ -12,6 +12,9 @@
 //  tiles long with a Depot and two Mines behind it, and four waves of raiders that come at
 //  a different part of it every 100 s, on an Attack order through the line to the Depot:
 //    hold      waves of 40, 50, 60 and 70% of our army     holdbig   of 60, 80, 95 and 110%
+//  Requests, the commander's being ignored against being sent what it asks for (only=askpush,askfort,askhold): larger,
+//  siege and holdbig again with no new robots, 6 more in the Reserve at the Command Base and 8 in a quiet group there.
+//  What was sent counts among the army ('of'), so ignoring them starts with the smaller one.
 //
 // Every robot is placed by the bench and nobody builds: only the fighting differs. One line a set-up: games won (Push:
 // the target taken or wrecked; Hold: the Depot still standing), the army's losses (in Foundry parts), what it destroyed
@@ -24,7 +27,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { fork } = require('node:child_process');
 
-const PUSH = ['outpost', 'line', 'equal', 'larger', 'fort', 'siege'], HOLD = ['hold', 'holdbig'];
+const PUSH = ['outpost', 'line', 'equal', 'larger', 'fort', 'siege'], HOLD = ['hold', 'holdbig'], ASK = ['askpush', 'askfort', 'askhold'];
 const root = path.join(__dirname, '..');
 let script = null;
 function game() {
@@ -39,6 +42,7 @@ function game() {
 /* (runs inside the game's own scope) */
 function bench() {
   globalThis.play = (setup, seed, arm, style, trace) => {
+    const ask = setup.startsWith('ask'); if (ask) setup = { askpush: 'larger', askfort: 'siege', askhold: 'holdbig' }[setup];
     newGame({ shape: 0, seed: seed * 7 + 3, size: 3, rough: 1, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, upgrades: 'off' });
     const rng = (k) => hash2(seed, k, 991);
     for (const u of S.bots) u.dead = true;
@@ -112,11 +116,16 @@ function bench() {
     g.home = { b: O.id }; g.size = AGROUP.maxSize;
     let r;
     if (isHold) {
-      if (arm === 'cmd') r = applyOrder(0, 'cmdSet', [gid, [], 'line', line, 0, style]);
+      if (arm === 'cmd' || ask) r = applyOrder(0, 'cmdSet', [gid, [], 'line', line, 0, style]);
       else if (arm === 'defend') r = applyOrder(0, 'agOrder', [gid, 'defend', [line[1]], 10]);
       else { applyOrder(0, 'agHome', [gid, 0, line[1][0], line[1][1]]); r = applyOrder(0, 'agOrder', [gid, 'hold', []]); }
-    } else r = arm === 'cmd' ? applyOrder(0, 'cmdSet', [gid, [], 'push', [T], target.id, style]) : applyOrder(0, 'agOrder', [gid, 'attack', [agSpot(target.x, target.y, 1)]]);
+    } else r = arm === 'cmd' || ask ? applyOrder(0, 'cmdSet', [gid, [], 'push', [T], target.id, style]) : applyOrder(0, 'agOrder', [gid, 'attack', [agSpot(target.x, target.y, 1)]]);
     if (typeof r === 'string' && r) return { err: r };
+    if (ask) { // (what could be sent: the Reserve and a quiet group, both at home)
+      army(0, Array(6).fill('warbot'), L0.x + 3.5, L0.y + 3.5);
+      const q = applyOrder(0, 'agNew', [army(0, [...Array(5).fill('warbot'), 'skirmisher', 'railgunner', 'railgunner'], L0.x + 3.5, L0.y - 2.5).map((u) => u.id)]); applyOrder(0, 'agOrder', [q, 'hold', []]);
+    }
+    let asked = 0, sent = 0, lastRq = 0;
     const all = new Map(), own = new Map(us.map((u) => [u.id, parts(u)]));
     const note = () => { for (const u of S.bots) if (u.owner === 1 && isArmy(u) && !all.has(u.id)) all.set(u.id, parts(u)); };
     const cost = (b) => { let n = 0; for (const k in BDEFS[b.type].cost) n += BDEFS[b.type].cost[k]; return n / 4; }; // (4 goods to a part: about what a round of parts takes to make)
@@ -134,22 +143,27 @@ function bench() {
         if (s) { const mix = MIX[(seed + wn) % 4], pt = (l) => l.reduce((n, k) => n + (BOTS[k].parts || 1), 0), w = army(1, scale(mix, (f * pt(mine)) / pt(mix)), s[0] + 0.5, s[1] + 0.5), id = agNew(1, w.map((u) => u.id)); if (typeof id === 'number') { const G = agById(id), th = line[at + 1]; agSetOrder(G, 'attack', [agSpot(th[0], th[1]), agSpot(depot.x, depot.y, 1)]); waves.push(id); } note(); }
         wn++; next += 100;
       }
-      if ((setup === 'larger' || setup === 'siege') && S.time - T0 - spawnT >= 30) { spawnT += 30; const u = addBot(0, 'warbot', F[0] + 1, F[1]); u.grp = gid; u.grpNew = 1; own.set(u.id, 1); u.task = null; }
+      if (!ask && (setup === 'larger' || setup === 'siege') && S.time - T0 - spawnT >= 30) { spawnT += 30; const u = addBot(0, 'warbot', F[0] + 1, F[1]); u.grp = gid; u.grpNew = 1; own.set(u.id, 1); u.task = null; }
+      if (ask && g.ord.rq && g.ord.rq.id !== lastRq) {
+        lastRq = g.ord.rq.id; asked++; if (trace) { const w = cmdAskWords(g); console.log(`  ${Math.round(S.time - T0)}s ASKS: ${w.say} ${w.ask} [${w.send}]`); }
+        const n = arm === 'send' ? applyOrder(0, 'cmdSend', [gid, lastRq]) : 0;
+        if (n > 0) { sent += n; for (const u of agMembers(g)) if (!own.has(u.id)) own.set(u.id, parts(u)); } else applyOrder(0, 'cmdIgnore', [gid, lastRq]);
+      }
       simStep(SIM_STEP);
       t = S.time - T0;
       if (trace && S.tick % 60 === 0) { const s = agDoing(g); if (says[says.length - 1] !== s) { says.push(s); const a = agMembers(g); console.log(`  ${Math.round(t)}s ${s}  [${a.length} left, ${S.bots.filter((u) => !u.dead && u.owner === 1 && isArmy(u)).length} foes, ${guns.filter((b) => !b.dead).length} guns]`); } }
       if (trace && process.env.WHERE && S.tick % 60 === 0) { const [a, b] = process.env.WHERE.split(',').map(Number); if (t >= a && t <= b) console.log(Math.round(t), 'tg', g.ord.tg, 'pd', g.ord.pd, 'aim', T, agMembers(g).map((u) => `${u.type.slice(0, 2)}${u.id}(${u.x.toFixed(1)},${u.y.toFixed(1)} hp${Math.round(u.hp)} go${u.task && u.task.go || 0} ${u.task ? u.task.type + (u.task.phase || '') : '-'}${u.fight ? ' f' + u.fight : ''}${u.path ? ' p' + u.path.length : ''})`).join(' ')); }
       if (!isHold && (target.dead || target.owner === 0)) { won = 1; break; }
-      if (!isHold && S.tick % 30 === 0 && !S.bots.some((u) => !u.dead && own.has(u.id)) && setup !== 'larger' && setup !== 'siege') break;
+      if (!isHold && S.tick % 30 === 0 && !S.bots.some((u) => !u.dead && own.has(u.id)) && (ask || (setup !== 'larger' && setup !== 'siege'))) break;
     }
     if (isHold) won = !depot.dead && depot.owner === 0 ? 1 : 0;
     const lostOf = (m) => { let n = 0; for (const [id, v] of m) { const u = getE(id); if (!u || u.dead) n += v; } return n; };
     const bl = (list, p) => { let n = 0; for (const [id, v] of list) { const b = getE(id); if (!b || b.dead || b.owner !== p) n += v; } return n; };
-    return { won, lost: lostOf(own), had: [...own.values()].reduce((a, b) => a + b, 0), kill: lostOf(all), blds: Math.round(bl(blds, 1)), homeLost: Math.round(bl(homeB, 0)), t: Math.round(t), left: agById(gid) ? agMembers(g).length : 0 };
+    return { won, lost: lostOf(own), had: [...own.values()].reduce((a, b) => a + b, 0), kill: lostOf(all), blds: Math.round(bl(blds, 1)), homeLost: Math.round(bl(homeB, 0)), t: Math.round(t), left: agById(gid) ? agMembers(g).length : 0, asked, sent };
   };
 }
 
-const arms = (s) => (HOLD.includes(s) ? ['defend', 'hold', 'cmd'] : ['plain', 'cmd']);
+const arms = (s) => (ASK.includes(s) ? ['ignore', 'send'] : HOLD.includes(s) ? ['defend', 'hold', 'cmd'] : ['plain', 'cmd']);
 if (process.send && process.argv[2] === 'worker') {
   process.on('message', (m) => { if (!m) process.exit(0); const c = game(); process.send({ m, r: c.play(...m) }); });
 } else if (process.argv[2] === 'trace') {
@@ -165,7 +179,7 @@ if (process.send && process.argv[2] === 'worker') {
     for (const s of only) for (const a of arms(s)) {
       const rs = (out.get(s + a) || []).filter((r) => r && !r.err); if (!rs.length) continue;
       const av = (f) => rs.reduce((n, r) => n + f(r), 0) / rs.length, k = av((r) => r.kill + r.blds), l = av((r) => r.lost + r.homeLost);
-      console.log(`${s.padEnd(9)}${({ plain: 'Attack', defend: 'Defend', hold: 'Hold', cmd: 'commander' })[a].padEnd(11)}${pad(rs.length, 6)}${pad(rs.filter((r) => r.won).length, 6)}${pad(av((r) => r.lost).toFixed(1), 8)}${pad(av((r) => r.had).toFixed(1), 7)}${pad(av((r) => r.kill).toFixed(1), 8)}${pad(av((r) => r.blds).toFixed(1), 6)}${pad(av((r) => r.homeLost).toFixed(1), 10)}${pad((k / Math.max(0.5, l)).toFixed(2), 11)}${pad(Math.round(av((r) => r.t)), 6)}`);
+      console.log(`${s.padEnd(9)}${({ plain: 'Attack', defend: 'Defend', hold: 'Hold', cmd: 'commander', ignore: 'ignored', send: 'sent' })[a].padEnd(11)}${pad(rs.length, 6)}${pad(rs.filter((r) => r.won).length, 6)}${pad(av((r) => r.lost).toFixed(1), 8)}${pad(av((r) => r.had).toFixed(1), 7)}${pad(av((r) => r.kill).toFixed(1), 8)}${pad(av((r) => r.blds).toFixed(1), 6)}${pad(av((r) => r.homeLost).toFixed(1), 10)}${pad((k / Math.max(0.5, l)).toFixed(2), 11)}${pad(Math.round(av((r) => r.t)), 6)}${ASK.includes(s) ? `   asked ${av((r) => r.asked).toFixed(1)}, sent ${av((r) => r.sent).toFixed(1)}` : ''}`);
     }
     if (opt.json) fs.writeFileSync(String(opt.json), JSON.stringify([...out]));
   };

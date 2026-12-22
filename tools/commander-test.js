@@ -10,6 +10,10 @@
 //  7. Robots dying, all of them; new ones: it starts again. The target gone before it set off. Home colony out of the game.
 //  8. Fronts: worked out again and merged, they change nothing in the game; the commander goes on.
 //  9. Saves: loaded in every phase, the game goes on the same; saves with a broken commander are refused; one without any loads.
+// 11. Requests: asked once it has been short a while, one at a time; what can be spared, from where, and who is left
+//     alone; Send and Ignore; gone with the need; what is refused; words only when there is nobody, or no Ammo.
+// 12. Harass: packs go for the mines, round the guns, leave a stronger force, come home; the tally; one area only; the
+//     colony gone.
 // 10. The same game twice, and a replay of it, agree at every fingerprint; two devices over the lockstep too, one reloading.
 // Run: node tools/commander-test.js   (about two minutes)
 'use strict';
@@ -74,7 +78,7 @@ function help() {
 {
   const c = mk();
   const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), en = put(1, 5, T[0] + 8, T[1]), I = ids(us), far = [];
-    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'harass', [T], 0, 1),
+    const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1), noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
       long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
     const n0 = S.agroups ? S.agroups.length : 0;
     const his = applyOrder(1, 'agNew', [ids(en)]), steal = ord('cmdSet', his, I, 'push', [T], 0, 1);
@@ -218,6 +222,75 @@ function help() {
   check('a save from before commanders loads', r.old === true, r.old);
 }
 
+// 11. Requests.
+{
+  const c = mk();
+  const r = run(c, `const o = {}; field(); const L = getE(S.players[0].lander), b = foe(100), us = put(0, 6, F[0], F[1] - 3), en = put(1, 9, T[0] + 1, T[1] + 1); applyOrder(1, 'agNew', [ids(en)]);
+    const res = put(0, 5, L.x + 4, L.y + 3), post = put(0, 2, F[0] + 1, F[1] + 1), sick = put(0, 1, L.x + 4, L.y - 3)[0]; for (const u of post) u.post = O.id; sick.hp = 3;
+    const quiet = ord('agNew', ids(put(0, 6, L.x - 3, L.y + 4))), busy = ord('agNew', ids(put(0, 4, L.x - 3, L.y - 4))), other = ord('cmdSet', 0, ids(put(0, 4, L.x + 6, L.y)), 'line', [agSpot(L.x + 5, L.y - 3), agSpot(L.x + 5, L.y + 5)], 0, 1);
+    agById(busy).hitT = S.time + 500; // (in a fight, for as long as this takes)
+    const id = ord('cmdSet', 0, ids(us), 'push', [T], b.id, 1), g = agById(id); let n = 0, last = 0;
+    o.early = sec(12, () => !!g.ord.rq); o.asks = sec(60, () => !!g.ord.rq); const q = g.ord.rq; o.q = { ...q }; o.w = cmdAskWords(g); o.one = agList(0).filter((x) => x.ord.rq).length;
+    const L2 = cmdLend(g, 99, q.k); o.lend = { res: L2.filter((e) => !e.g).length, quiet: L2.filter((e) => e.g === quiet).length, first: L2.slice(0, 3).every((e) => !e.g), no: L2.some((e) => e.u.post || e.u === sick || e.g === busy || e.g === other || us.includes(e.u)) };
+    o.wrong = [ord('cmdSend', id, q.id + 1), applyOrder(1, 'cmdSend', [id, q.id]), ord('cmdSend', quiet, q.id), ord('cmdSend', id, 'x')];
+    // (Ignore: quiet about it for a while; then it may ask again)
+    const S0 = serializeGame(); o.ign = [ord('cmdIgnore', id, q.id), !!g.ord.rq]; const t0 = S.time; o.again = sec(300, () => !!agById(id).ord.rq) ? S.time - t0 : 0;
+    deserializeGame(S0); const G = () => agById(id); o.sent = ord('cmdSend', id, q.id); o.now = [agMembers(G()).length, !!G().ord.rq, S.players[0].stats.cmdAsked, S.players[0].stats.cmdSent];
+    o.left = agMembers(agById(quiet)).length; o.posts = S.bots.filter((u) => !u.dead && u.post === O.id && !u.grp).length; sec(120, () => G().ord.ph === 'go'); o.went = [G().ord.ph, G().ord.n0];
+    // (the need over: the enemy gone, the request goes by itself)
+    deserializeGame(S0); for (const u of S.bots) if (u.owner === 1) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); sec(12); o.gone = !G().ord.rq;
+    // (nobody to send: no Send, it says what to make)
+    deserializeGame(S0); for (const u of S.bots) if (u.owner === 0 && isArmy(u) && u.grp !== id) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); sec(2); o.nobody = cmdAskWords(G()); o.none = ord('cmdSend', id, G().ord.rq.id);
+    return o;`);
+  check('short of robots, it asks after a while, not at once', !r.early && r.asks && r.one === 1, r);
+  check('it says what is wrong, how many and where from', /outnumbered 9 to 6|6 robots against 9/.test(r.w.say) && /Send \d+ .*from the Reserve/.test(r.w.ask) && r.w.send > 0, r.w);
+  check('spared: the Reserve first (all but the one the Base keeps), then half a quiet group; no garrison, no damaged robot, no fighting group, no other commander\'s', r.lend.res === 4 && r.lend.quiet === 3 && r.lend.first && !r.lend.no, r.lend);
+  check('an old or wrong request, or another colony\'s hand, does nothing', r.wrong.every((x) => x === -1), r.wrong);
+  check('Ignore: quiet about it for four minutes', r.ign[0] === true && r.ign[1] === false && r.again >= 239 && r.again < 300, [r.ign, r.again]);
+  check('Send: they join it, the request goes, and it attacks with them', r.sent === r.w.send && r.now[0] === 6 + r.sent && !r.now[1] && r.now[3] === r.sent && r.posts === 2 && r.left >= 3 && r.went[0] === 'go' && r.went[1] > 6, r);
+  check('with the need over the request goes by itself', r.gone === true, r.gone);
+  check('nobody to spare: no Send, and it says what to make', r.nobody && r.nobody.send === 0 && /Bot Foundry/.test(r.nobody.ask) && r.none === 0, r.nobody);
+  const a = run(mk(), `field(); O.stock.ammo = 0; const L = getE(S.players[0].lander); L.stock.ammo = 0; const b = foe(100), us = put(0, 6, F[0], F[1] - 3); for (const u of us) u.ammo = 1; const id = ord('cmdSet', 0, ids(us), 'push', [T], b.id, 0), g = agById(id); const k = sec(60, () => { L.stock.ammo = 0; return !!g.ord.rq; }); return [k, g.ord.rq, cmdAskWords(g)];`);
+  check('out of Ammo with none in reach: it says so, with no Send', a[0] && a[1].k === 'ammo' && a[2].send === 0 && /Ammo/.test(a[2].say), a);
+}
+
+// 12. Harass.
+{
+  const c = mk();
+  const r = run(c, `const o = {}; field(); const E = getE(S.players[1].lander), us = put(0, 8, F[0], F[1] - 3), M = [];
+    const mine = (x, y) => { const s = agSpot(x, y); const b = addBuilding(1, 'mine', s[0], s[1], true); M.push(b); return b; };
+    const a = mine(T[0] - 3, T[1]), b = mine(T[0] + 3, T[1] - 2), k = mine(T[0], T[1] + 9), gun = addBuilding(1, 'turret', k.x + 1, k.y, true); gun.stock.crystal = 200; gun.shots = 9;
+    for (let x = -4; x <= 4; x++) { const t = tIdx(T[0] + x, T[1] + 1); if (walkable(t) && !S.bAt[t]) { S.road[t] = 1; if (S.wown) S.wown[t] = 1; } } computeZones(); computeTerritory();
+    o.not = [ord('cmdSet', 0, ids(us), 'harass', [], 0, 1)];
+    const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), g = agById(id); o.co = g.ord.co; const say = new Set();
+    let near = Infinity; sec(150, () => { say.add(agDoing(g).split(' ')[0]); for (const u of us) if (!u.dead) near = Math.min(near, dist(u.x, u.y, gun.x + 0.5, gun.y + 0.5)); return a.dead && b.dead || (a.owner === 0 && b.owner === 0); });
+    const down = (x) => x.dead || x.owner !== 1; o.hit = [down(a), down(b), down(k)]; o.lost = 8 - live(us).length; o.near = near; o.bl = g.ord.bl; o.tally = cmdTally(g.ord); sec(60); o.say = [...say]; o.roads = g.ord.ro || 0; o.k = down(k);
+    // (a stronger force comes: they leave)
+    const p = () => (g.ord.pk || []).find((q) => q.ph !== 'home');
+    for (const m of [mine(T[0] + 4, T[1] + 3), mine(T[0] - 5, T[1] - 4)]) m; computeZones(); let out = sec(90, () => (g.ord.pk || []).some((q) => q.ph === 'hit'));
+    const q = p(); if (q) { const m = q.a, en = put(1, 12, m[0] + 7, m[1]); const gg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [gg, 'attack', [agSpot(m[0], m[1])]]); const n0 = live(us).length; o.left = sec(15, () => g.ord.say === 'leave'); o.words = agDoing(g); sec(40); o.after = [n0, live(us).length]; }
+    // (an area: nothing outside it; the colony out: it says so)
+    const far = ord('cmdSet', id, [], 'harass', [F], 0, 1); o.area = g.ord.co; sec(30); o.quiet = [agDoing(g), (g.ord.pk || []).length];
+    ord('cmdSet', id, [], 'harass', [[E.x, E.y]], E.id, 1); sec(3); S.players[1].out = true; const w = S.winner; sec(20); o.out = [w, S.winner, g.ord.say];
+    return o;`);
+  check('Harass: it wrecks the mines nobody guards', r.hit[0] && r.hit[1] && r.bl >= 2 && r.lost === 0 && r.co === 1, r);
+  check('...and keeps off the one under a gun', !r.hit[2] && !r.k && r.near > 3, [r.near, r.k]);
+  check('its card says where it goes, what it raids and what it has had', r.say.includes('Off') && r.say.includes('Raiding') && /2 buildings/.test(r.tally), [r.say, r.tally]);
+  check('it tears up the road there too', r.roads > 0, r.roads);
+  check('a stronger force coming: it leaves before the fight', r.left && /Leaving: \d+ coming/.test(r.words) && r.after[1] >= r.after[0] - 2, [r.left, r.words, r.after]);
+  check('an area with nothing in it: it waits, and says so', r.area === -1 && /Nothing left|guarded/.test(r.quiet[0]) && r.quiet[1] === 0, r.quiet);
+  check('the colony gone: it says so and stays home', r.out[2] === 'gone' || r.out[1] >= 0, r.out);
+  const v = run(mk(), `const o = { bad: {} }; field(); const E = getE(S.players[1].lander), us = put(0, 8, F[0], F[1] - 3), en = put(1, 20, E.x + 3, E.y + 3); for (const [x, y] of [[-3, 0], [3, 2], [0, -4]]) { const s = agSpot(T[0] + x, T[1] + y); addBuilding(1, 'mine', s[0], s[1], true); } computeZones(); computeTerritory();
+    const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), G = () => agById(id); sec(120, () => (G().ord.pk || []).some((p) => p.ph === 'hit')); G().ord.rq = { id: 5, k: 'few', n: 3, a: 2, b: 0, t: S.time }; G().ord.ax.l = S.time + 30; G().ord.ax.k = 'few'; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash(); sec(20); const a = hash(); deserializeGame(save); sec(20); o.on = a === hash();
+    const tryIt = (n, f) => { const x = JSON.parse(save); f(x.agroups[0].ord, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
+    tryIt('fine', () => {}); tryIt('co', (d) => { d.co = 77; }); tryIt('noCo', (d) => { delete d.co; }); tryIt('pk', (d) => { d.pk = [{}]; }); tryIt('us', (d) => { d.pk[0].us = ['x']; }); tryIt('way', (d) => { d.pk[0].way = [[-5, 1]]; }); tryIt('ph', (d) => { d.pk[0].ph = 'x'; }); tryIt('wi', (d) => { d.pk[0].wi = 99; }); tryIt('wk', (d) => { d.pk[0].wk = 1e9; });
+    tryIt('hu', (d) => { d.hu = 'x'; }); tryIt('rq', (d) => { d.rq = { k: 'constructor' }; }); tryIt('rqn', (d) => { d.rq.n = 1.5; }); tryIt('ax', (d) => { delete d.ax; }); tryIt('axq', (d) => { d.ax.q = { x: 1 }; }); tryIt('axt', (d) => { d.ax.z = 'x'; }); tryIt('goalPh', (d) => { d.ph = 'line'; });
+    return o;`);
+  const { fine: ok, ...broken } = v.bad;
+  check('loaded in the middle of a raid, with a request open, the game goes on the same', v.same && v.on, v);
+  check(`a save with a raid loads; ${Object.keys(broken).length} broken ones are refused`, ok && Object.values(broken).every((x) => !x), v.bad);
+}
+
 (async () => {
   // 10. Twice the same, a replay, and the lockstep.
   const c = mk(), SETUP = `newGame({ seed: 77, shape: 0, size: 2, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off' });
@@ -228,7 +301,7 @@ function help() {
       if (t === 90) { const s = agSpot(L.x + 8, L.y - 3), q = agSpot(L.x + 8, L.y + 7); send('cmdSet', [0, ids(army.slice(0, 13)), 'line', [s, q], 0, 0]); }
       if (t === 900 && G[0]) send('cmdShare', [G[0].id, 70]); if (t === 1200 && G[0]) send('cmdStyle', [G[0].id, 2]);
       if (t === 2400 && G[1]) send('command', [ids(agMembers(G[1])), { i: L.x + 4, j: L.y }]); if (t === 3000 && G[1]) send('agResume', [G[1].id]);
-      if (t === 6000 && G[1]) send('cmdDismiss', [G[1].id]); if (t === 6600 && G[1]) send('cmdSet', [G[1].id, [], 'push', [M], 0, 2]); };`;
+      if (t === 3600 && G[0]) send('cmdSet', [G[0].id, [], 'harass', [[E.x, E.y]], E.id, 1]); for (const g of G) if (g.ord.rq && t % 60 === 0) send(t % 120 ? 'cmdIgnore' : 'cmdSend', [g.id, g.ord.rq.id]); if (t === 6000 && G[1]) send('cmdDismiss', [G[1].id]); if (t === 6600 && G[1]) send('cmdSet', [G[1].id, [], 'push', [M], 0, 2]); };`;
   const A = run(c, `${SETUP} ${GIVE} recStart({ from: 'new' }); const h = []; while (S.tick < 9000 && S.winner < 0) { if (!REC.pend) giveOrders((n, a) => { recNote(0, n, a); applyOrder(0, n, a); }); playStep(); if (S.tick % 300 === 0) h.push(hash()); } REC.r.endTick = S.tick; h.push(hash()); return { h, tick: S.tick, orders: REC.r.orders.length, cs: agList(0).filter(cmdOn).length };`);
   const B = run(mk(), `${SETUP} ${GIVE} const h = []; while (S.tick < 9000 && S.winner < 0) { giveOrders((n, a) => applyOrder(0, n, a)); simStep(SIM_STEP); if (S.tick % 300 === 0) h.push(hash()); } h.push(hash()); return { h, tick: S.tick };`);
   check(`the same game twice: the same at every fingerprint (${A.h.length})`, A.h.join() === B.h.join() && A.h.length > 10, [A.h.length, B.h.length, A.cs]);
@@ -241,7 +314,7 @@ function help() {
   vm.runInContext(`newGame({ seed: 91, shape: 0, size: 2, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off' });
     for (const p of [0, 1]) { const L = getE(S.players[p].lander); L.stock.ammo = 80; for (let k = 0; k < 24; k++) { const s = agSpot(L.x + 3 + (k % 5), L.y + 3 + ((k / 5) | 0), 3); if (s) addBot(p, ['warbot', 'warbot', 'bulwark', 'railgunner', 'torch'][k % 5], s[0], s[1]); } }`, pre);
   const snap = vm.runInContext('serializeGame()', pre), log = [], devs = []; let seq = 0;
-  const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext('({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, getME: () => ME, hash: () => hashState() >>> 0, cs: () => (S.agroups || []).filter(cmdOn).length, orders: (p, k) => { const L = getE(S.players[p].lander), E = getE(S.players[1 - p].lander), G = agList(p), M = half(L, E), army = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp).map((u) => u.id), s = agSpot(L.x + 6, L.y - 4), q = agSpot(L.x + 6, L.y + 6); return [["cmdSet", [0, army.slice(0, 12), "push", [M], 0, 1]], ["cmdSet", [0, army.slice(0, 12), "line", [s, q], 0, 1]], G[0] && ["cmdShare", [G[0].id, 60]], G[1] && ["cmdStyle", [G[1].id, 2]], G[1] && ["cmdSet", [G[1].id, [], "push", [M], 0, 2]], G[0] && ["cmdDismiss", [G[0].id]], G[0] && ["cmdSet", [G[0].id, [], "line", [s, q], 0, 0]]][k]; } })', x); return a; };
+  const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext('({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, getME: () => ME, hash: () => hashState() >>> 0, cs: () => (S.agroups || []).filter(cmdOn).length, orders: (p, k) => { const L = getE(S.players[p].lander), E = getE(S.players[1 - p].lander), G = agList(p), M = half(L, E), army = S.bots.filter((u) => !u.dead && u.owner === p && isArmy(u) && !u.grp).map((u) => u.id), s = agSpot(L.x + 6, L.y - 4), q = agSpot(L.x + 6, L.y + 6); return [["cmdSet", [0, army.slice(0, 12), "push", [M], 0, 1]], ["cmdSet", [0, army.slice(0, 12), "line", [s, q], 0, 1]], G[0] && ["cmdShare", [G[0].id, 60]], G[1] && ["cmdStyle", [G[1].id, 2]], G[1] && ["cmdSet", [G[1].id, [], "push", [M], 0, 2]], G[0] && ["cmdDismiss", [G[0].id]], G[0] && ["cmdSet", [G[0].id, [], "harass", [[E.x, E.y]], E.id, 1]], G[0] && G[0].ord.rq && ["cmdSend", [G[0].id, G[0].ord.rq.id]], G[0] && ["cmdSet", [G[0].id, [], "line", [s, q], 0, 0]]][k]; } })', x); return a; };
   const send = (m) => log.push({ ...JSON.parse(JSON.stringify(m)), seq: ++seq });
   for (const k of [0, 1]) { const x = api(send); x.deserializeGame(snap); x.mpStart({ me: k, humans: [0, 1], send }); x.live = true; devs.push(x); }
   const prints = [new Map(), new Map()], ticks = 4 * 60 * 30; let n = [0, 0], reloaded = false, rejoined = false, cs = 0;

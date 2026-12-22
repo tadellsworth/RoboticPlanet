@@ -902,7 +902,8 @@ const ORDERS = {
   agOrder(p, gid, k, pts, r, fg, rep) { const g = agById(gid); if (!g || g.owner !== p) return 'That group is gone.'; return agSetOrder(g, String(k), pts, r | 0, fg | 0, rep === 0 ? 0 : 1); },
   /**
    * A commander (sim.js "Commanders") for p's units `ids`: put on group gid (they join it), or on a new group of them (gid
-   * 0). goal 'push' (pts: [the spot], tb: the building to take or 0) or 'line' (Hold: pts, 2 to 5 tiles), st its style (0
+   * 0). goal 'push' (pts: [the spot], tb: the building to take or 0), 'line' (Hold: pts, 2 to 5 tiles) or 'harass' (tb: any
+   * building of the colony to raid, or pts: [the middle of the ground to raid], tb 0), st its style (0
    * Careful, 1 Balanced, 2 Bold; -1 as it is). The group's id, or why not.
    */
   cmdSet(p, gid, ids, goal, pts, tb, st) {
@@ -916,6 +917,10 @@ const ORDERS = {
     if (!made && us.length) agTake(g, us.filter((u) => u.grp !== g.id));
     return g.id;
   },
+  /** Yes to request `id` of group gid's commander (cmdAsk): the robots that can be spared join it. How many (0: none can now; -1: that request no longer stands). */
+  cmdSend(p, gid, id) { const g = agById(gid); return !g || g.owner !== p || !cmdOn(g) ? -1 : cmdAnswer(g, id | 0, true); },
+  /** Ignore request `id` of group gid's commander: it is quiet about that need for a while (CMD.ask.ignore). */
+  cmdIgnore(p, gid, id) { const g = agById(gid); return !!g && g.owner === p && cmdOn(g) && cmdAnswer(g, id | 0, false) === 0; },
   /** The style of group gid's commander: 0 Careful, 1 Balanced, 2 Bold. */
   cmdStyle(p, gid, st) { const g = agById(gid); if (!g || g.owner !== p || !cmdOn(g) || !CMD_STYLES[st]) return false; g.ord.st = st; g.ord.lookT = 0; return true; },
   /** The share (%) of the new army robots group gid's commander gets, in tens: what the other commanders leave at most. What it is now. */

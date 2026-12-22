@@ -892,6 +892,15 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .agcard.paused .ag-doing { color: var(--warn); }
 .agcard.reserve { --agc: #9ba4b4; min-height: 44px; }
 .agcard.cmdr .ag-doing { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--text); }
+.cmd-tally { margin: -4px 0 0 6px; padding: 3px 8px; font-size: 11px; color: var(--muted); background: rgba(12, 17, 30, 0.82); }
+.cmd-ask { display: flex; flex-direction: column; gap: 7px; margin: -4px 0 2px 6px; padding: 8px; border: 1px solid rgba(255, 180, 90, 0.4); border-left: 3px solid var(--warn); border-radius: 2px;
+  background: rgba(12, 17, 30, 0.95); color: var(--text); font-size: 12px; line-height: 1.35; pointer-events: auto; }
+.cmd-ask .cmd-ask-b { display: flex; gap: 6px; }
+.cmd-ask .btn.small { flex: 1; min-height: 30px; }
+.sheet .cmd-ask { margin: 8px 0; font-size: 13px; }
+.toast.asks { flex-wrap: wrap; pointer-events: auto; }
+.toast-ask { flex: 0 0 auto; display: flex; gap: 6px; }
+.toast-ask .btn.small { min-height: 34px; }
 .cmd-goals { display: grid; gap: 8px; margin: 6px 0; }
 .cmd-goals .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 58px; padding: 9px 12px; text-align: left; white-space: normal; }
 .cmd-goals .btn span { font-weight: 500; font-size: 12.5px; letter-spacing: 0; text-transform: none; font-family: Inter, system-ui, sans-serif; opacity: 0.9; }
@@ -3166,6 +3175,8 @@ body.deck .gtag.short { color: #ffb3cf; border-color: rgba(255, 77, 138, 0.4); b
 body.deck #hud .btn, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-replays, #screen-cloud, #screen-account, #screen-watch, #screen-about, #screen-welcome, #screen-over, #screen-mp) .btn {
   min-height: 44px; border-radius: 3px; border: 1px solid var(--dk-cd); background: rgba(255, 107, 74, 0.06); color: var(--dk-ink);
   font: 600 13px/1.15 var(--dk-disp); letter-spacing: 0.08em; text-transform: uppercase; box-shadow: none; background-image: none; }
+body.deck #agcards .cmd-ask .btn { border-radius: 3px; border: 1px solid var(--dk-cd); background: rgba(255, 107, 74, 0.06); color: var(--dk-ink); font: 600 12px/1.15 var(--dk-disp); letter-spacing: 0.08em; text-transform: uppercase; box-shadow: none; } /* (the cards are outside #hud) */
+body.deck #agcards .cmd-ask .btn.primary { background: var(--dk-c); color: #2a0d06; border-color: var(--dk-c); }
 body.deck #hud .btn.small, body.deck :is(#screen-pause, #screen-stats, #screen-help, #screen-over, #screen-mp) .btn.small { font-size: 12px; }
 body.deck #hud .btn.primary, body.deck :is(#screen-pause, #screen-boost, #screen-missions, #screen-records, #screen-life, #screen-stats, #screen-keys, #screen-help, #screen-lore, #screen-feedback, #screen-saves, #screen-replays, #screen-cloud, #screen-account, #screen-watch, #screen-about, #screen-welcome, #screen-over, #screen-mp) .btn.primary {
   background: var(--dk-c); color: #2a0d06; border-color: var(--dk-c); box-shadow: 0 0 16px rgba(255, 107, 74, 0.3); }

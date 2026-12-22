@@ -1580,12 +1580,27 @@ const AGROUP = { max: 6, batch: 3, batchWait: 30, dwell: 3, radii: [4, 6, 8, 10]
  * times their strength, and lets its robots go `leash` tiles from their places.
  * A line is `lineMax` tiles at most. Messages of one kind come `msg` s apart at least. A robot in an
  * attack turns on enemies within `reach.strike` tiles once its group is hit, `wait` tiles before that. step (cmdStepBack): one under `hp` health steps out of the front row till it has not been hit for
- * `quiet` s, `off` tiles back.
+ * `quiet` s, `off` tiles back. A battered army (health and Ammo `press.hp2` and `ammo2` at least) goes at once too, but only
+ * at something `press.easy` times weaker than it: no need to be whole for that.
+ * harass (cmdHarass): an area is `rad` tiles round its point. Packs of about `pack` (`min` at least), `packs` at most, of
+ * robots of speed `fast` or more if there are `min` of those. A guard is what is within `see` tiles, a force coming its way within `far`; a pack
+ * goes where the guard is weaker than `dare` (by style) times itself. Caught (within `caught` tiles) by at most `turn` times
+ * the strength of ours there, it fights. What lies within `reach` tiles is one spot, worth its goods by the time it takes (`over` s
+ * more for every raid; `stay` s there at most; worth `least`), `apart` tiles from another pack's; the best `tries` are
+ * path-found, `wide` tiles clear of enemies. It looks every `look` s, waits `wait` s for a full pack, goes home below `hp`
+ * or `ammo` on average or after `out` s, one robot below `hurt` by itself; chases Haulers `chase` tiles; a place it was
+ * driven from is marked down for `forget` s; a pack that loses half of its robots makes it lie low for `low` s, by style.
+ * ask (cmdAsk): a need `wait` s old becomes a request, gone after `gone` s without the need or `open` s unanswered; the
+ * next one `next` s later at least, `ignore` s after Ignore for the same kind (`dull` s if there was nobody to send), `sent` s after Send. It asks for `most`
+ * robots at most, and for more of any kind when it is down to under `few`. Lent: robots with health and Ammo at `hp` and
+ * `ammo`, from groups not hit for `quiet` s and with no enemy within `near` tiles.
  */
 const CMD = { style: [{ odds: 1.4, guns: 2, out: 0.8, fall: 0.6, mend: 0.75 }, { odds: 0.95, guns: 1.4, out: 0.5, fall: 0.35, mend: 0.65 }, { odds: 0.7, guns: 0.9, out: 0.3, fall: 0, mend: 0.5 }],
-  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
+  guns: { turret: 2, minigun: 2, mortar: 1.5, keep: 3, other: 1.5, slot: 1 }, sides: 8, guns1: 10, tries: 6, pathMax: 4000, detour: 0.3, loss: 0.16, first: 1.5, again: 0.55, press: { odds: 1.5, hp: 0.55, ammo: 0.35, easy: 3, hp2: 0.35, ammo2: 0.2 }, stage: [7, 9, 11, 13], perTile: 0.05, badWay: 3, forget: 180, leap: 6, wide: 8.5, row: 7, gap: 0.45, near: 10, clear: 14,
   straggle: 30, recruit: 45, look: 3, relook: 12, stuck: 20, join: 3, quick: 3, spare: 3, after: 4, more: 1.2, moreMax: 2, see: 15, behind: 8, band: 6, answer: 1.5, leash: 5.5, wait: 2.5, pace: 1.5, lineMax: 60, msg: 60,
-  reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 } };
+  reach: { strike: 4.5 }, step: { hp: 0.5, quiet: 2.5, off: 3.5 },
+  harass: { rad: 12, pack: 6, packs: 3, min: 3, fast: 0.85, see: 9, far: 14, caught: 4, turn: [0.95, 1.1, 1.3], dare: [0.5, 0.75, 1], reach: 7, stay: 40, over: 8, least: 0.6, apart: 12, wide: 6, tries: 4, look: 8, wait: 20, hp: 0.6, ammo: 0.3, hurt: 0.4, out: 300, chase: 4.5, forget: 120, low: [90, 60, 25] },
+  ask: { wait: 15, gone: 6, next: 120, open: 180, ignore: 240, dull: 720, sent: 90, most: 12, few: 3, hp: 0.6, ammo: 0.35, quiet: 20, near: 12 } };
 const RECALL_NO_LOOT = 60; // a warbot called home (Recall all, or its rally flag taken down) leaves crates be this long (see lootNear)
 const CHOKE_BAND = 3;   // Chokepoint maps: rows of crags each side of the middle line
 const CHOKE_APPROACH = 3; // ...and rows of open ground kept clear each side of the pass

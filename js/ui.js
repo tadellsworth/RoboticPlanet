@@ -13074,7 +13074,7 @@ function goToAlert(x, y) {
   else if (t >= 0 && S.road[t] && wayOwner(t) === ME && !S.bAt[t]) openRoadSheet(t); // (the traffic advisor's spot: its fixes)
 }
 
-function toast(text, kind, x, y) {
+function toast(text, kind, x, y, ask) {
   if (text == null || text === '') return; // (nothing to say: a message posted without its words)
   text = String(text);
   const box = $('toasts'), where = x !== undefined && (x || y);
@@ -13107,6 +13107,11 @@ function toast(text, kind, x, y) {
     el.title = 'Click to go there';
     el.onclick = () => goToAlert(x, y);
   }
+  if (ask) { // (a commander's request: Send and Ignore on it, for as long as it stands. js/fronts.js)
+    const row = document.createElement('span'); row.className = 'toast-ask'; row.innerHTML = cmdAskButtons(ask.g, ask.rq, ask.n);
+    el.appendChild(row); el.classList.add('asks'); el.dataset.ask = `${ask.g}:${ask.rq}`;
+    row.onclick = (e) => { e.stopPropagation(); cmdAskTap(e); };
+  }
   el.dataset.text = text;
   // A story line (the narrator's, a rival's voice) sits beside the warnings, never in their place: it doesn't count
   // towards the limit below and pushes none of them out. It goes in under a newest one that is a warning (a narrow
@@ -13124,7 +13129,7 @@ function toast(text, kind, x, y) {
     const old = plain().find((c) => !c.classList.contains('lost') && c !== el) || plain()[0];
     box.removeChild(old);
   }
-  const ms = clamp(3800 + 60 * (text.length - 60), 3800, 12000);
+  const ms = ask ? 25000 : clamp(3800 + 60 * (text.length - 60), 3800, 12000);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, lost ? Math.max(8000, ms) : ms);
 }
 
@@ -13254,7 +13259,7 @@ function uiTick(dt) {
   while (S.msgs.length) {
     const m = S.msgs.shift();
     if (typeof coopQuiet === 'function' && coopQuiet(m.text, m.kind)) { coopLog(m.text, m.kind, m.x, m.y); continue; } // (co-op: not my role's: the log only)
-    toast(m.text, m.kind, m.x, m.y);
+    toast(m.text, m.kind, m.x, m.y, m.ask);
     if ((m.kind === 'bad' || m.kind === 'warn' || m.kind === 'lost') && (m.x || m.y)) { UI.lastAlert = { x: m.x, y: m.y }; qolAlert(m); }
     if (m.kind === 'lost') sfx('alert');
     if (m.kind === 'bad' || m.kind === 'warn' || m.kind === 'lost') haptic(m.kind === 'warn' ? 'warn' : 'bad'); // (a short buzz under a finger: input.js)
@@ -13307,6 +13312,7 @@ function refreshAgCards() {
     initAgCards(el);
   }
   const gs = UI.inGame && S && warOn() && !UI.watch ? agMine() : [];
+  cmdAskTick(); // (requests that no longer stand: their messages go)
   frontsTick(); // (Fronts, worked out every few seconds: js/fronts.js)
   const fh = frontCardsHtml();
   el.hidden = !gs.length && !fh;
@@ -13322,6 +13328,7 @@ function refreshAgCards() {
       `<span class="ag-badge">${g.n}</span><span class="ag-main"><span class="ag-top"><b class="ag-name">${g.name}</b>${cmdOn(g) ? `<i class="fr-tag" title="Run by a commander (${CMD_STYLES[g.ord.st]}), who gets ${g.ord.sh}% of your new army robots">CMD</i>` : ''}<span class="ag-count">${cmdOn(g) ? s.n : `${s.n}/${g.size}`}</span></span>` +
       `<span class="ag-doing">${agDoing(g).replace(/ \(point.*\)$/, '')}</span>` +
       `<span class="ag-meta"><span class="ag-hp ${hpc}"><i style="width:${s.hp}%"></i></span><span class="ag-ammo ${s.empty ? 'out' : s.low ? 'low' : 'ok'}">${agAmmoText(s)}</span></span></span></button>`;
+    if (cmdOn(g)) h += cmdCardExtra(g);
   }
   const rs = agReserve().length;
   if (gs.length) h += `<button class="agcard reserve" data-g="0" title="The Reserve: your army units in no group (${rs}), at the rally point or the Command Base. New units come here when every group is full. Tap to select them, again to go to the rally point." aria-label="Reserve, ${rs}">` +
@@ -13359,6 +13366,7 @@ function refreshAgCards() {
 function initAgCards(el) {
   const cardAt = (e) => e.target && e.target.closest && e.target.closest('.agcard');
   el.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('.cmd-ask')) { cmdAskTap(e); return; } // (a commander's request: Send, Ignore)
     const c = cardAt(e); if (!c) return;
     if (AGK.noClick > performance.now()) return;
     if (c.dataset.f !== undefined) { frontCardTap(+c.dataset.f); return; } // (a front's card: js/fronts.js)
