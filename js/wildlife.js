@@ -10,7 +10,7 @@
  * - Where: the map is read in cells of FAUNA_CELL tiles (faunaHab: trees, open ground, lake shores and shallows, rock).
  *   Each cell keeps a roster of what lives there (faunaRoster, from the planet's seed, so the same animals are there when
  *   you pan back), and only the cells round the view are kept, moved and drawn. Nothing rests on a road, a building, a
- *   deposit or water it can't stand in.
+ *   deposit or water it can't stand in. Alligators go into the water by them, swim and dive (GATOR).
  * - When: by the light on screen (the Day and night setting, photo mode's slider: TOD.state): the day animals bed down at
  *   dusk and the night ones come out. Storms keep the birds down; rain puts the fireflies out.
  * - The war: gunfire and blasts (read from S.fx) send flocks up and herds running, and the ground stays empty until it
@@ -40,6 +40,7 @@ const FAUNA_SONG = { jungle: 1, autumn: 1, savanna: 1, swamp: 1, tropical: 1 };
  * Sizes are kept true to each other (owner, Dec 22 2026): about 2.7 m of animal to the tile, a vulture's wings a little
  * wider than a wildebeest is long; only the smallest (songbirds, lizards, beetles) are drawn larger, to be seen at all.
  * stride: the ground a full turn of the legs covers, walking and running, in tiles (the strips' own step: its feet stay put).
+ * swims: it goes into the water and out again (the alligator: GATOR below).
  * alt: the habitat it takes where a cell has too little of hab (deer: the forest edges, away from lakes); high: how high
  * it soars (tiles); bold: it doesn't flee the fighting (the scavengers, the geese passing high over).
  */
@@ -48,7 +49,7 @@ const FAUNA_KINDS = {
     speed: 0.42, col: ['#be3a29', '#ef794e', '#6f281f'] },
   turtle: { mode: 'herd', draw: 'turtle', act: 'day', hab: 'shore', alt: 'open', min: 3, p: 0.61, n: [1, 3], z: 16, size: 0.36,
     speed: 0.25, run: 0.88, roam: true, col: ['#6b794c', '#c4b583', '#384531'] },
-  alligator: { mode: 'herd', draw: 'alligator', act: 'all', hab: 'shore', alt: 'open', min: 3, p: 0.55, n: [1, 2], z: 12, size: 0.71, stride: [0.26, 0.585],
+  alligator: { mode: 'herd', draw: 'alligator', act: 'all', hab: 'shore', alt: 'open', min: 3, p: 0.55, n: [1, 2], z: 12, size: 0.71, stride: [0.26, 0.585], swims: true,
     speed: 0.32, run: 2.0, roam: true, col: ['#4f6147', '#94a06b', '#293c32'] },
   hinge: { mode: 'herd', draw: 'hinge', act: 'all', hab: 'open', min: 6, p: 0.71, n: [2, 3], z: 12, size: 0.54,
     speed: 0.38, run: 2.2, roam: true, col: ['#806073', '#e9ac76', '#342839'], lift: 0.27 },
@@ -105,13 +106,13 @@ const FAUNA_LIFE = {
   alien: { kinds: ['hinge', 'switchtail', 'sailwing'], trees: [] },
   hollow: { kinds: ['crawler', 'hinge', 'cavewing'], glows: ['glowworm'], trees: [] },
 };
-const FAUNA_GLOW = { firefly: '#d4ff6a', eyes: '#d8ff8a', glowworm: '#7fe8ff', moth: '#fff0d0', embermoth: '#ff8a30' };
+const FAUNA_GLOW = { firefly: '#d4ff6a', eyes: '#d8ff8a', gator: '#ff8a3a', glowworm: '#7fe8ff', moth: '#fff0d0', embermoth: '#ff8a30' };
 /** How far (tiles) each kind of effect in S.fx is heard: gunfire, blasts, fire. */
 const FAUNA_FEAR = { muzzle: 7, flash: 10, boom: 10, nuke: 40, fuelblast: 14, flak: 8, pulsebeam: 7, flame: 6, arc: 5, collapse: 9, quake: 9,
   tracer: 6, railshot: 9, chain: 6, pulsehit: 5, shieldbreak: 7, crater: 12, domefall: 14 }; // (the gun lines, the Railgunner's and Arc Caster's shots, shells landing)
 
 const FAUNA = {
-  of: null, cells: new Map(), spook: new Map(), list: [], fear: [], carrion: [], prints: [], lights: [], scatter: new Map(),
+  of: null, cells: new Map(), spook: new Map(), list: [], fear: [], carrion: [], prints: [], rings: [], lights: [], scatter: new Map(),
   seen: new WeakSet(), t: 0, L: 0, n: 0, shade: new Map(), shadeKey: '', next: 0, murAt: 0, lightAt: 0, veeAt: 0,
   mur: { on: false, danger: [], packs: [], dread: false, night: false, lull: false, came: false },
 };
@@ -182,7 +183,7 @@ function faunaHonk(x, y) {
 
 function faunaReset() {
   const F = FAUNA;
-  F.of = S; F.cells.clear(); F.spook.clear(); F.list.length = 0; F.fear.length = 0; F.carrion.length = 0; F.prints.length = 0;
+  F.of = S; F.cells.clear(); F.spook.clear(); F.list.length = 0; F.fear.length = 0; F.carrion.length = 0; F.prints.length = 0; F.rings.length = 0;
   F.lights.length = 0; F.scatter.clear(); F.seen = new WeakSet(); F.n = 0; F.veeAt = 0; F.murAt = 0; F.lightAt = 0;
   F.life = FAUNA_LIFE[biome()] || null;
   // (what's already in the effects when a game is loaded is old news)
@@ -335,7 +336,7 @@ function faunaKilled(x, y, r) {
   for (const a of FAUNA.list) {
     if (a.done || a.K.bold) continue;
     const m = a.m[0];
-    if (!m || m.fly || dist2(m.x, m.y, x, y) > r * r) continue;
+    if (!m || m.fly || (m.sw && m.sw.dive > 0.5) || dist2(m.x, m.y, x, y) > r * r) continue; // (an alligator under water is safe)
     a.done = true; a.st = 'dead';
     if (a.e) a.e.back = S.time + 90;
   }
@@ -557,7 +558,7 @@ function faunaStand(x, y, rest) {
 }
 /** Can a walker go straight from (x0, y0) to (x1, y1): open ground all the way, no climbing a cliff (but by a ramp)? */
 function faunaPath(x0, y0, x1, y1, swim) {
-  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 0.4));
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 0.2));
   let pe = -1;
   const start = tIdx(Math.floor(x0), Math.floor(y0));
   for (let k = 0; k <= n; k++) {
@@ -640,6 +641,299 @@ function faunaNearSpot(x, y, r, hab, herd, gap) {
 function faunaInHab(x, y, set) { const i = Math.floor(x), j = Math.floor(y); return inMap(i, j) && set.has(j * S.W + i) && !faunaBusy(j * S.W + i) && !faunaDevelopment(x, y); }
 /** A point well inside tile t (its middle, nudged at random within m of it). */
 function faunaIn(t, m) { return { x: (t % S.W) + 0.5 + (Math.random() - 0.5) * 2 * m, y: ((t / S.W) | 0) + 0.5 + (Math.random() - 0.5) * 2 * m }; }
+
+/* ------------------------------------------------------------------ the alligator in the water */
+
+/*
+ * An alligator on the bank slides in now and then, swims about lazily, floats still with its eyes and back showing, climbs
+ * out and basks; frightened near the water it bolts in and stays under for a while. While it is in the water, or on its way
+ * in or out, the member has m.sw, and gatorTick moves it in place of the herd's own steps:
+ *   st: 'to' (walking to the bank), 'in' (sliding in), 'swim', 'float', 'home' (swimming to its landing), 'out' (climbing out);
+ *   v: its speed; dive: 0 at the surface to 1 out of sight; hide: until when it stays under; fl: 0 swimming to 1 lying still.
+ * m.e is the shoreline it is crossing: the part of it past that line is drawn in the water, the rest on land (faunaGatorDraw).
+ * a.pool (gatorPool) is the water it can be in: never a bridge, a building, a ford, tidal flats, lava or a puddle too small.
+ */
+const GATOR = { lazy: 0.24, dash: 1.5, slide: 0.6, reach: 7, beat: 0.52, clear: 0.36 }; // (tiles a second; reach: how far from home; beat: tiles swum in one sweep of the tail and back; clear: room kept to the bank)
+/** Is (i, j) open water now: nothing built on it or over it? */
+function gatorOpen(i, j) {
+  if (!faunaWet(i, j)) return false;
+  const t = j * S.W + i;
+  return !S.road[t] && !S.bAt[t] && !(S.rail && S.rail[t]) && !(S.pipe && S.pipe[t]) && !(S.over && S.over[t]) && !(S.ford && S.ford[t]) && !(S.tidal && S.tidal[t]);
+}
+/** The water group a can swim in (a.pool: tiles within reach of its home, ponds of five or more) and the places to go in and
+ *  come out (a.banks: a bank tile and the water beside it on the same level). Read again every few seconds. */
+function gatorPool(a) {
+  if (a.gx === undefined) { a.gx = a.x; a.gy = a.y; }
+  a.poolAt = FAUNA.t + 4 + Math.random() * 2;
+  const pool = a.pool = new Set(), banks = a.banks = [], i0 = Math.floor(a.gx), j0 = Math.floor(a.gy), n = GATOR.reach, ok = new Set();
+  for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) if (gatorOpen(i, j) && !faunaDevelopment(i + 0.5, j + 0.5)) ok.add(j * S.W + i);
+  for (const t0 of ok) {
+    const q = [t0]; ok.delete(t0);
+    for (let k = 0; k < q.length; k++) for (const [di, dj] of ARM_DIRS) { const i = (q[k] % S.W) + di, u = q[k] + di + dj * S.W; if (i >= 0 && i < S.W && ok.has(u)) { ok.delete(u); q.push(u); } }
+    if (q.length >= 5) for (const t of q) pool.add(t);
+  }
+  a.water = [...pool];
+  for (const t of a.water) for (const [di, dj] of ARM_DIRS) {
+    const wx = (t % S.W) + 0.5, wy = ((t / S.W) | 0) + 0.5, x = wx + di, y = wy + dj;
+    if (!faunaStand(x, y, true)) continue;
+    const u = Math.floor(y) * S.W + Math.floor(x);
+    if (S.elev[u] === S.elev[t] && !S.ramp[u]) banks.push({ x, y, wx, wy, dx: -di, dy: -dj, bush: !!(S.decor && S.decor[u]) }); // (dx, dy: from the bank into the water)
+  }
+}
+function gatorIn(a, x, y) { return a.pool.has(Math.floor(y) * S.W + Math.floor(x)); }
+function gatorClear(a, x, y) { const c = GATOR.clear, d = c * 0.75; return gatorIn(a, x - c, y) && gatorIn(a, x + c, y) && gatorIn(a, x, y - c) && gatorIn(a, x, y + c) && gatorIn(a, x - d, y - d) && gatorIn(a, x + d, y - d) && gatorIn(a, x - d, y + d) && gatorIn(a, x + d, y + d); }
+function gatorWay(a, x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.3); for (let k = 1; k <= n; k++) if (!gatorClear(a, x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n)) return false; return true; }
+/** How many other alligators are in the water within r tiles of (x, y), or on their way there. */
+function gatorNear(m, x, y, r) {
+  let n = 0;
+  for (const b of FAUNA.list) if (b.K.swims && !b.done) for (const o of b.m) if (o !== m && o.sw && (dist2(o.x, o.y, x, y) < r * r || (o.sw.to && dist2(o.sw.to.x, o.sw.to.y, x, y) < r * r))) n++;
+  return n;
+}
+/** Somewhere to swim to: along the bank more often than out in the middle; away from (sx, sy) when given, and never at a ship. */
+function gatorSpot(a, m, sx, sy) {
+  let best = null, bs = -1e9;
+  for (let k = 0; k < 14 && a.water.length; k++) {
+    const t = a.water[Math.floor(Math.random() * a.water.length)], x = (t % S.W) + 0.5 + (Math.random() - 0.5) * 0.24, y = ((t / S.W) | 0) + 0.5 + (Math.random() - 0.5) * 0.24, d = Math.hypot(x - m.x, y - m.y);
+    if (d < 0.9 || d > 6 || !gatorWay(a, m.x, m.y, x, y)) continue;
+    let v = Math.random() * 2 + (faunaNext(t % S.W, (t / S.W) | 0, T_GROUND) ? 0.9 : 0) - Math.abs(faunaWrap(Math.atan2(y - m.y, x - m.x) - m.f)) * 0.35;
+    if (sx !== undefined) v += Math.hypot(x - sx, y - sy) * 1.5;
+    for (const u of FAUNA.bots || []) if (dist2(u.x, u.y, x, y) < 7) v -= 6;
+    v -= 3 * gatorNear(m, x, y, 1.7);
+    if (v > bs) { bs = v; best = { x, y }; }
+  }
+  return best;
+}
+/** The bank for m to go in by (on land) or land at (in the water), within r tiles, the straight way there open; or null. */
+function gatorBank(a, m, r, sx, sy) {
+  let best = null, bs = 1e9;
+  for (const e of a.banks) {
+    const d = m.sw ? Math.hypot(e.wx - m.x, e.wy - m.y) : Math.hypot(e.x - m.x, e.y - m.y);
+    if (d > r) continue;
+    let v = d + (e.bush ? 1.5 : 0) + (sx === undefined ? Math.random() * 2.5 : -0.5 * Math.hypot(e.wx - sx, e.wy - sy));
+    for (const o of a.m) if (o !== m && dist2(o.x, o.y, e.x, e.y) < 1.2) v += 4;
+    if (sx === undefined && v < bs) v += 4 * gatorNear(m, e.wx, e.wy, 1.4);
+    if (v >= bs || (m.sw ? !gatorWay(a, m.x, m.y, e.wx, e.wy) || faunaBotNear(FAUNA.bots || [], e.x, e.y, 2) : !faunaPath(m.x, m.y, e.x, e.y))) continue;
+    bs = v; best = e;
+  }
+  return best;
+}
+/** m sets off for the water by bank e, at sp tiles a second. */
+function gatorGo(m, e, sp, hide) { m.sw = { st: 'to', e, v: sp, dive: 0, hide: hide || 0, fl: 0, wk: [], until: 0 }; m.tx = e.x; m.ty = e.y; m.sp = sp; m.mv = 1; m.wait = 0; }
+/** m goes under for a while (secs), swimming off from (sx, sy). */
+function gatorHide(a, m, sx, sy, secs) {
+  const w = m.sw;
+  w.hide = Math.max(w.hide, FAUNA.t + secs); w.st = 'swim'; w.to = gatorSpot(a, m, sx, sy); w.until = Math.max(w.until, w.hide + 15); w.fast = FAUNA.t + 3;
+}
+/** A new group: some are in the water already. */
+function gatorStart(a) {
+  gatorPool(a);
+  for (const m of a.m) {
+    m.dry = FAUNA.t + 4 + Math.random() * 22;
+    if (Math.random() > 0.65) continue;
+    for (let k = 0; k < 12 && a.water.length; k++) {
+      const t = a.water[Math.floor(Math.random() * a.water.length)], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5;
+      if (Math.hypot(x - a.gx, y - a.gy) > 5 || gatorNear(m, x, y, 1.5) || a.m.some((o) => o !== m && dist2(o.x, o.y, x, y) < 2)) continue;
+      m.x = x; m.y = y; m.mv = 0;
+      const still = Math.random() < 0.4;
+      m.sw = { st: still ? 'float' : 'swim', v: 0, dive: 0, hide: 0, fl: still ? 1 : 0, wk: [], t: 3 + Math.random() * 6, until: FAUNA.t + 10 + Math.random() * 50 };
+      break;
+    }
+  }
+}
+/** A shot or a blast at (sx, sy): those in the water go under, those near it bolt in; the rest are returned, to run. */
+function gatorFlee(a, sx, sy) {
+  if (!a.pool) gatorPool(a);
+  return a.m.filter((m) => {
+    const w = m.sw, secs = 9 + Math.random() * 9;
+    if (w && w.st !== 'to' && (w.st !== 'out' || gatorIn(a, m.x, m.y))) { if (w.st === 'in') { w.hide = FAUNA.t + secs; w.v = m.sp = a.K.run; } else gatorHide(a, m, sx, sy, secs); return false; }
+    m.sw = null;
+    const e = gatorBank(a, m, 3.6, sx, sy);
+    if (!e) { m.dry = FAUNA.t + 15; return true; }
+    gatorGo(m, e, a.K.run * (0.85 + Math.random() * 0.3), FAUNA.t + secs);
+    return false;
+  });
+}
+/** A ring spreading on the water at (x, y), up to r tiles across its half; drops: how many drops it throws up. */
+function faunaRing(x, y, r, a, drops) { const Q = FAUNA.rings; if (Q.length > 80) Q.shift(); Q.push({ x, y, r, a, n: drops || 0, t: FAUNA.t, h: Math.random() * 6 }); }
+/** Swim m toward (w.to) at up to `want` tiles a second, turning as it goes and never leaving the pool; true once there. */
+function gatorSteer(a, m, dt, want) {
+  const w = m.sw, dx = w.to.x - m.x, dy = w.to.y - m.y, d = Math.hypot(dx, dy), turn = faunaWrap(Math.atan2(dy, dx) - m.f), rate = 0.75 + want * 1.6, al = Math.max(0, Math.cos(turn));
+  if (d < 0.22) return true;
+  // (another just ahead: it holds back and lets it by, the one behind only)
+  if (want < 0.6) for (const b of FAUNA.list) if (b.K.swims && !b.done) for (const o of b.m) if (o !== m && o.sw && o.sw.dive < 0.5 && dist2(o.x, o.y, m.x, m.y) < 1.1 && (o.x - m.x) * Math.cos(m.f) + (o.y - m.y) * Math.sin(m.f) > 0.15 && o.sw.held !== m) { want *= 0.12; w.held = o; w.holdT = (w.holdT || 0) + dt; if (w.holdT > 5) { w.holdT = 0; w.held = null; return true; } }
+  if (want > 0.1) w.held = null;
+  m.f = faunaWrap(m.f + clamp(turn * 2.5, -rate, rate) * dt);
+  w.v += (want * (0.15 + 0.85 * al * al) - w.v) * Math.min(1, dt * (want > 0.6 ? 4 : 1.4));
+  const x = m.x + Math.cos(m.f) * w.v * dt, y = m.y + Math.sin(m.f) * w.v * dt;
+  if (gatorClear(a, x, y) || (!gatorClear(a, m.x, m.y) && gatorIn(a, x, y))) { m.x = x; m.y = y; w.stuck = 0; }
+  else { w.v *= 1 - Math.min(1, dt * 6); w.stuck = (w.stuck || 0) + dt; if (w.stuck > 2.5) { w.stuck = 0; return true; } } // (its nose at the bank: it turns on the spot)
+  m.ph += dt * ((w.v * Math.PI * 2) / GATOR.beat + Math.min(1, Math.abs(turn)) * 0.9);
+  return false;
+}
+/** Member m's step if it is in the water or on its way (true), or false: the herd's own steps move it. */
+function gatorTick(a, m, dt, bots) {
+  const F = FAUNA, K = a.K;
+  if (!a.pool || F.t >= a.poolAt) gatorPool(a);
+  if (m.e) { const d = (m.x - m.e.wx) * m.e.dx + (m.y - m.e.wy) * m.e.dy + 0.5; if (Math.abs(d) > 0.95) m.e = null; } // (d: tiles past the shoreline)
+  let w = m.sw;
+  const look = (F.frame + a.m.indexOf(m)) % 4 === 0;
+  if (!w) {
+    if (a.st === 'flee' || a.st === 'leave' || a.out) return false;
+    const u = look && faunaBotNear(bots, m.x, m.y, 1.9), e = u ? gatorBank(a, m, 3.6, u.x, u.y) : null;
+    if (e) { gatorGo(m, e, K.run * 0.8, F.t + 6 + Math.random() * 6); return true; }
+    if (m.mv || F.t < m.dry) return false;
+    const b = gatorBank(a, m, 5);
+    if (!b) { m.dry = F.t + 6 + Math.random() * 8; return false; }
+    gatorGo(m, b, K.speed);
+    w = m.sw;
+  }
+  if (w.st === 'to') {
+    m.ph += (dt * m.sp * Math.PI * 2) / K.stride[faunaRuns(m, K) ? 1 : 0];
+    if (!faunaMove(m, dt)) return true;
+    m.mv = 0;
+    if (!a.pool.has(Math.floor(w.e.wy) * S.W + Math.floor(w.e.wx))) { m.sw = null; m.dry = F.t + 8; return false; } // (built over since)
+    w.st = 'in'; m.e = w.e; m.tx = w.e.wx + w.e.dx * 0.1; m.ty = w.e.wy + w.e.dy * 0.1; w.wet = false;
+    return true;
+  }
+  if (w.st === 'in' || w.st === 'out') {
+    const e = w.e, there = (w.st === 'in' || Math.abs(faunaWrap(Math.atan2(m.ty - m.y, m.tx - m.x) - m.f)) < 0.35) ? faunaMove(m, dt, w.st === 'in' ? 7 : 3) : (faunaTurn(m, Math.atan2(m.ty - m.y, m.tx - m.x), dt, 1.6), false);
+    const past = (m.x - e.wx) * e.dx + (m.y - e.wy) * e.dy + 0.5;
+    if (w.st === 'in') m.sp += (Math.max(GATOR.slide, w.v) - m.sp) * Math.min(1, dt * 2);
+    m.ph += (dt * m.sp * Math.PI * 2) / (past < 0 ? K.stride[faunaRuns(m, K) ? 1 : 0] : GATOR.beat);
+    if (w.st === 'in' && !w.wet && past > -0.28) { w.wet = true; const hard = m.sp > 1; faunaRing(e.wx - e.dx * 0.18, e.wy - e.dy * 0.18, hard ? 0.62 : 0.45, hard ? 1 : 0.8, hard ? 14 : 8); faunaRing(e.wx, e.wy, hard ? 0.8 : 0.55, 0.5); }
+    if (w.st === 'out' && !w.wet && past < 0.3) { w.wet = true; faunaRing(e.wx - e.dx * 0.12, e.wy - e.dy * 0.12, 0.5, 0.6, 3); }
+    if (w.st === 'in' && w.hide > F.t && past > 0.2) w.dive = Math.min(1, w.dive + dt * 1.5);
+    if (w.st === 'out' && past < 0) m.wet = F.t;
+    if (!there) return true;
+    if (w.st === 'in') { w.st = 'swim'; w.v = Math.min(m.sp, 1.2); w.to = null; w.until = F.t + 30 + Math.random() * 45; w.fast = w.hide > F.t ? F.t + 3 : 0; return true; }
+    m.sw = null; m.mv = 0; m.t = 6 + Math.random() * 6; m.dry = F.t + 22 + Math.random() * 34;
+    return true;
+  }
+  // In the water. If it was filled in, drained or built over round it: it is ashore, or slips away under the surface, or is gone.
+  const i = Math.floor(m.x), j = Math.floor(m.y);
+  if (!gatorOpen(i, j)) {
+    if (faunaStand(m.x, m.y)) { m.sw = null; m.e = null; m.wet = F.t; m.mv = 0; m.dry = F.t + 20; return false; }
+    if (!w.slip) { gatorPool(a); let bd = 16; for (const t of a.water) { const x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, d = dist2(x, y, m.x, m.y); if (d < bd) { bd = d; w.slip = { x, y }; } } }
+    w.dive = Math.min(1, w.dive + dt * 3); w.hide = Math.max(w.hide, F.t + 4);
+    if (!w.slip) { m.fade = Math.min(m.fade ?? 1, 1 - w.dive); return true; }
+  }
+  if (w.slip) { // (out from under what was built, straight and out of sight)
+    m.tx = w.slip.x; m.ty = w.slip.y; m.sp = 1.4;
+    if (w.dive < 1) w.dive = Math.min(1, w.dive + dt * 3); else if (faunaMove(m, dt, 4)) { w.slip = null; w.to = null; w.v = 0; }
+    return true;
+  }
+  if (look) { // a ship coming, or a robot at the water's edge or on a bridge
+    const u = faunaBotNear(bots, m.x, m.y, 2.8);
+    if (u && (BOTS[u.type].sea || dist2(u.x, u.y, m.x, m.y) < 2)) { if (w.hide <= F.t) gatorHide(a, m, u.x, u.y, 5 + Math.random() * 4); else w.hide = Math.max(w.hide, F.t + 2); }
+  }
+  const under = w.hide > F.t;
+  if (!under && w.dive >= 1) { faunaRing(m.x + Math.cos(m.f) * 0.3, m.y + Math.sin(m.f) * 0.3, 0.5, 0.6); w.st = 'float'; w.t = 4 + Math.random() * 5; } // (up again: it lies still and looks)
+  w.dive = clamp(w.dive + dt * (under ? 1.5 : -0.7), 0, 1);
+  if (w.st === 'float') {
+    w.v *= 1 - Math.min(1, dt * 1.6); w.fl = Math.min(1, w.fl + dt * 1.2);
+    const x = m.x + Math.cos(m.f) * w.v * dt, y = m.y + Math.sin(m.f) * w.v * dt;
+    if (gatorClear(a, x, y)) { m.x = x; m.y = y; }
+    if (Math.random() < dt * 0.22) faunaRing(m.x + Math.cos(m.f) * 0.34, m.y + Math.sin(m.f) * 0.34, 0.38, 0.45);
+    if ((w.t -= dt) <= 0) { w.st = 'swim'; w.to = null; }
+  } else {
+    w.fl = Math.max(0, w.fl - dt * 1.6);
+    if (w.st === 'swim' && F.t >= w.until && !under) {
+      const e = gatorBank(a, m, 6);
+      if (e) { w.e = e; w.st = 'home'; w.to = { x: e.wx, y: e.wy }; } else w.until = F.t + 8;
+    }
+    if (!w.to && !(w.to = gatorSpot(a, m))) { w.st = 'float'; w.t = 2 + Math.random() * 3; } // (nowhere open to go just now)
+    else if (gatorSteer(a, m, dt, under && F.t < w.fast ? GATOR.dash : under ? 0.45 : w.st === 'home' ? 0.3 : GATOR.lazy)) {
+      const e = w.e;
+      if (w.st === 'home' && Math.hypot(e.wx - m.x, e.wy - m.y) < 0.3 && faunaStand(e.x, e.y, true)) {
+        // (up the bank, its whole length if there's room)
+        const x = e.x - e.dx * 0.55, y = e.y - e.dy * 0.55, far = faunaStand(x, y, true) && faunaPath(e.x, e.y, x, y);
+        w.st = 'out'; w.wet = false; m.e = e; m.tx = far ? x : e.x; m.ty = far ? y : e.y; m.sp = K.speed * 0.9; w.fl = 0;
+      } else { w.st = 'swim'; w.to = null; if (!under && Math.random() < 0.45) { w.st = 'float'; w.t = 5 + Math.random() * 9; } }
+    }
+  }
+  // Its wake: where its snout has been, a few seconds back.
+  const P = w.wk, sx = m.x + Math.cos(m.f) * 0.44, sy = m.y + Math.sin(m.f) * 0.44, q = P[P.length - 1];
+  if (!q || dist2(q.x, q.y, sx, sy) > 0.004) P.push({ x: sx, y: sy, t: F.t, v: Math.min(1, w.v / 0.3) * (1 - 0.8 * w.dive) });
+  while (P.length && F.t - P[0].t > 4.5) P.shift();
+  return true;
+}
+/** The rings and drops on the water, and the swimmers' wakes: under the animals. */
+function faunaWater(ctx, ox, oy, z) {
+  const F = FAUNA, Q = F.rings;
+  while (Q.length && F.t - Q[0].t > 2.2) Q.shift();
+  if (!Q.length && !(F.life && F.life.kinds.includes('alligator'))) return;
+  ctx.strokeStyle = ctx.fillStyle = faunaCol('#e4f2f4', 0.25); ctx.lineCap = 'round';
+  for (const p of Q) {
+    const x = ox + p.x * z, y = oy + p.y * z, g = (F.t - p.t) / 2.2;
+    if (x < -z || y < -z || x > R.w + z || y > R.h + z) continue;
+    for (const lag of [0, 0.22]) {
+      const k = g - lag;
+      if (k <= 0) continue;
+      ctx.globalAlpha = 0.5 * p.a * (1 - k) * (1 - k) * (lag ? 0.6 : 1); ctx.lineWidth = Math.max(0.6, z * 0.028 * (1 - k * 0.5));
+      ctx.beginPath(); ctx.ellipse(x, y, z * p.r * Math.sqrt(k), z * p.r * 0.86 * Math.sqrt(k), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    const k = (F.t - p.t) / 0.55;
+    if (p.n && k < 1) {
+      ctx.globalAlpha = 0.8 * (1 - k) * p.a; ctx.beginPath();
+      for (let n = 0; n < p.n; n++) { const an = p.h + n * 2.4, d = z * p.r * (0.25 + 0.75 * hash2(n, p.h * 100 | 0, 5)) * k, r = z * (0.014 + 0.018 * hash2(n, p.h * 100 | 0, 6)), dx = x + Math.cos(an) * d, dy = y + Math.sin(an) * d * 0.8 - z * 0.42 * k * (1 - k) * (0.5 + hash2(n, 3, 7)); ctx.moveTo(dx + r, dy); ctx.arc(dx, dy, r, 0, Math.PI * 2); }
+      ctx.fill();
+    }
+  }
+  for (const a of F.list) {
+    if (!a.K.swims || a.done || a.vis <= 0) continue;
+    for (const m of a.m) {
+      const P = m.sw && m.sw.wk, n = P ? P.length : 0;
+      if (n < 2) continue;
+      ctx.lineCap = 'butt';
+      for (const side of [-1, 1]) {
+        let px, py, pa = 0, on = false;
+        for (let k = n - 1; k >= 0; k--) {
+          const p = P[k], q = P[Math.max(0, k - 2)], r = P[Math.min(n - 1, k + 2)], age = (F.t - p.t) / 4.5, tl = Math.hypot(r.x - q.x, r.y - q.y) || 1, off = side * (0.035 + 0.36 * (1 - Math.exp(-age * 2))), wx = p.x - ((r.y - q.y) / tl) * off, wy = p.y + ((r.x - q.x) / tl) * off;
+          const wet = faunaWet(Math.floor(wx), Math.floor(wy)), al = wet ? (1 - age) * p.v * 0.6 * clamp(age * 9 + 0.15, 0, 1) * clamp(a.vis, 0, 1) : 0, x = ox + wx * z, y = oy + wy * z;
+          if (on && (al + pa) > 0.02) { ctx.globalAlpha = (al + pa) / 2; ctx.lineWidth = Math.max(0.7, z * (0.014 + 0.024 * (1 - age)) * clamp(age * 9 + 0.3, 0, 1)); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke(); }
+          px = x; py = y; pa = al; on = true;
+        }
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+/** An alligator in the water or crossing the shoreline: each side of m.e (or all of it) drawn in its own element. */
+function faunaGatorDraw(ctx, x, y, s, m, a) {
+  const w = m.sw, e = m.e, al = ctx.globalAlpha * (m.fade ?? 1), z = s / a.K.size;
+  if (!e && (!w || w.st === 'to')) { faunaGatorLand(ctx, x, y, s, m, a); return; }
+  const swim = (part) => {
+    const v = part * (1 - (w ? w.dive : 0));
+    if (v <= 0.01) return;
+    const still = w && w.fl > 0 ? w.fl : 0, was = m.still;
+    let ok = true;
+    // (its bulk under the water, soft and dark, so it stands out from the ripples)
+    const c = Math.cos(m.f), n = Math.sin(m.f);
+    for (const [r, o] of [[1, 0.16], [0.74, 0.2]]) { ctx.globalAlpha = v * o; ctx.fillStyle = '#04100c'; ctx.beginPath(); ctx.ellipse(x + c * s * 0.04, y + n * s * 0.04, s * 0.6 * r, s * 0.23 * r, m.f, 0, Math.PI * 2); ctx.fill(); }
+    if (still < 1) { m.still = false; ctx.globalAlpha = v * (still > 0 ? 1 - still * still : 1); ok = faunaArtDraw(ctx, x, y, s, m, a, false, 'swim', m.f, 1); }
+    if (ok && still > 0) { m.still = true; ctx.globalAlpha = v * (still < 1 ? 1 - (1 - still) * (1 - still) : 1); ok = faunaArtDraw(ctx, x, y, s, m, a, false, 'swim', m.f, 1); }
+    m.still = was;
+    if (!ok) { ctx.globalAlpha = v * 0.6; faunaGatorLand(ctx, x, y, s, m, a, true); } // (no art for it: the walking one, half sunk)
+  };
+  if (!e) { swim(al); ctx.globalAlpha = al; return; }
+  // (the shoreline runs between the bank tile and the water beside it: x or y on screen)
+  const up = e.dx + e.dy > 0, at = e.dx ? x + (e.wx - e.dx * 0.5 - m.x) * z : y + (e.wy - e.dy * 0.5 - m.y) * z, far = s * 3;
+  for (const water of [false, true]) {
+    ctx.save(); ctx.beginPath();
+    const lo = water === up ? at : (e.dx ? x : y) - far, hi = water === up ? (e.dx ? x : y) + far : at;
+    if (hi > lo) { if (e.dx) ctx.rect(lo, y - far, hi - lo, far * 2); else ctx.rect(x - far, lo, far * 2, hi - lo); ctx.clip(); ctx.globalAlpha = al; if (water) swim(al); else faunaGatorLand(ctx, x, y, s, m, a); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = al;
+}
+/** On land: its shadow, the sprite (or the code shape), darker and shining wet for a few seconds after a swim. */
+function faunaGatorLand(ctx, x, y, s, m, a, sunk) {
+  // (the shadow lies along the body, whichever way it points, a little to the lower right)
+  if (!sunk) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + Math.cos(m.f) * s * 0.08 + s * 0.03, y + Math.sin(m.f) * s * 0.08 + s * 0.045, s * 0.56, s * 0.18, m.f, 0, Math.PI * 2); ctx.fill(); }
+  if (!faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) { FAUNA_DRAW.gatorShape(ctx, x, y, s, m, a); return; }
+  const wet = m.wet === undefined ? 0 : clamp(1 - (FAUNA.t - m.wet - 3) / 7, 0, 1);
+  if (wet > 0) { const al = ctx.globalAlpha; ctx.globalAlpha = al * wet; faunaArtDraw(ctx, x, y, s, m, a, 'wet', 'walk', m.f, 1); ctx.globalAlpha = al; } else m.wet = undefined;
+}
 
 /* ------------------------------------------------------------------ the ways of life */
 
@@ -726,6 +1020,7 @@ const FAUNA_MODES = {
         if (from && faunaPath(from.x, from.y, s.x, s.y)) { m.x = from.x + (Math.random() - 0.5) * 0.6; m.y = from.y + (Math.random() - 0.5) * 0.6; m.sp = K.speed * 2; m.mv = 1; }
         a.m.push(m);
       }
+      if (K.swims) gatorStart(a);
       a.t = (K.roam ? 4 : 12) + Math.random() * 20;
       return true;
     },
@@ -749,6 +1044,7 @@ const FAUNA_MODES = {
           a.x = to.x; a.y = to.y;
           a.set = new Set(a.cell.hab.open.concat(a.cell.hab[a.hab]));
           for (const m of a.m) {
+            if (m.sw) continue; // (in the water)
             const s = faunaNearSpot(to.x, to.y, K.spread || 1, a.set, a.m.filter((o) => o !== m && (o.mv || o.wait > 0)), K.size);
             if (faunaPath(m.x, m.y, s.x, s.y)) { m.tx = s.x; m.ty = s.y; m.sp = K.speed * (0.8 + Math.random() * 0.4); m.mv = 1; m.wait = Math.random() * 2; }
           }
@@ -757,6 +1053,7 @@ const FAUNA_MODES = {
       let k = 0;
       for (const m of a.m) {
         k++;
+        if (K.swims && gatorTick(a, m, dt, bots)) continue; // (in the water, or on its way in or out)
         if (m.wait > 0) { m.wait -= dt; continue; }
         // Stepping aside from a robot coming by (warbots on the move put the whole herd to flight).
         if (a.st !== 'flee' && (F.frame + k) % 4 === 0) {
@@ -787,17 +1084,21 @@ const FAUNA_MODES = {
           else m.f += (Math.random() - 0.5) * 1.5;
         }
       }
-      if (a.st === 'flee' && !a.displaced && a.m.every((m) => !m.mv)) {
+      if (K.swims && a.m.some((m) => m.fade <= 0)) { a.m = a.m.filter((m) => !(m.fade <= 0)); if (!a.m.length) { a.done = true; return; } }
+      if (a.st === 'flee' && !a.displaced && a.m.every((m) => !m.mv && !(m.sw && m.sw.hide > F.t))) {
         // (out of breath and off the screen: gone; still on it: they stand a moment, then graze where they are)
         const p = a.m[0], v = F.v;
         if (p.x < v.x0 - 1 || p.x > v.x1 + 1 || p.y < v.y0 - 1 || p.y > v.y1 + 1) a.done = true;
-        else { a.st = 'live'; a.x = p.x; a.y = p.y; a.t = 20; a.set = new Set(a.cell ? a.cell.hab.open : []); }
+        else { const q = a.m.find((m) => !m.sw); a.st = 'live'; if (q) { a.x = q.x; a.y = q.y; } a.t = 20; a.set = new Set(a.cell ? a.cell.hab.open : []); }
       }
     },
     flee(a, sx, sy) {
-      const p = a.m[0], to = faunaAway(p.x, p.y, sx, sy, 9, false, a.displaced);
-      if (!to) { a.out = true; return; }
-      for (const m of a.m) {
+      // (an alligator by the water goes into it; only those too far off run)
+      const ms = a.K.swims ? gatorFlee(a, sx, sy) : a.m;
+      if (!ms.length) return;
+      const p = ms[0], to = faunaAway(p.x, p.y, sx, sy, 9, false, a.displaced);
+      if (!to) { if (ms.length === a.m.length) a.out = true; return; }
+      for (const m of ms) {
         const s = faunaAway(m.x, m.y, sx, sy, 9, false, a.displaced) || to;
         if (!faunaPath(m.x, m.y, s.x, s.y)) { m.mv = 0; m.wait = 0; continue; }
         m.tx = s.x + (Math.random() - 0.5); m.ty = s.y + (Math.random() - 0.5); m.sp = a.K.run * (0.85 + Math.random() * 0.3); m.mv = 1; m.head = true; m.wait = Math.random() * 0.3;
@@ -808,6 +1109,7 @@ const FAUNA_MODES = {
       // Off into the trees nearby (or just down in the grass where they stand) as the light goes.
       const p = a.m[0], tr = a.cell && a.cell.hab.tree.length ? faunaPick(a.cell.hab.tree, p.x, p.y, 4) : null;
       for (const m of a.m) {
+        if (m.sw) continue;
         if (tr && faunaPath(m.x, m.y, tr.x, tr.y)) { m.tx = tr.x + (Math.random() - 0.5) * 0.5; m.ty = tr.y + (Math.random() - 0.5) * 0.5; m.sp = a.K.speed; m.mv = 1; m.wait = Math.random() * 3; }
         else m.mv = 0;
       }
@@ -1214,6 +1516,7 @@ function faunaGroundDraw(ctx, ox, oy, z, v0, v1) {
     }
     ctx.globalAlpha = 1;
   }
+  faunaWater(ctx, ox, oy, z);
   for (const a of F.list) {
     if (a.done || a.vis <= 0) continue;
     const D = FAUNA_DRAW[a.K.draw];
@@ -1303,6 +1606,16 @@ function faunaDot(ctx, x, y, r, color, a) {
 function faunaGlows(ctx, ox, oy, z) {
   const F = FAUNA, t = F.t, M = F.mur, L = F.L;
   ctx.globalCompositeOperation = 'lighter';
+  // The alligators' eyes shine orange, on the bank and on the water.
+  if (L > 0.45 && z >= 14) for (const a of F.list) {
+    if (!a.K.swims || a.done || a.vis <= 0) continue;
+    for (const m of a.m) {
+      const on = clamp((L - 0.45) / 0.4, 0, 1) * clamp(a.vis, 0, 1) * (m.sw ? 1 - m.sw.dive : 1) * (m.fade ?? 1) * (Math.sin(t * 0.7 + m.dry * 9) > -0.97 ? 1 : 0);
+      if (on <= 0) continue;
+      const s = a.K.size * z, c = Math.cos(m.f), n = Math.sin(m.f), r = Math.max(1.6, s * 0.075);
+      for (const side of [-0.05, 0.05]) faunaDot(ctx, ox + m.x * z + (c * 0.468 - n * side) * s, oy + m.y * z + (n * 0.468 + c * side) * s, r, FAUNA_GLOW.gator, 0.85 * on);
+    }
+  }
   const hidden = (x, y) => (M.on && (M.night || M.lull) && faunaNearest(M.packs, x, y, 5)) || false;
   for (const c of F.cells.values()) {
     if (c.since < 0) continue;
@@ -1570,7 +1883,7 @@ function faunaArt(sheet, pose, part) {
 const FAUNA_REGRADE = 160000;
 function faunaGraded(A, lift, k) {
   const st = typeof TOD !== 'undefined' && TOD.active && TOD.state ? TOD.state : null;
-  if (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2])) return A.img;
+  if (!A.wet && (!st || (st.mul[0] === 1 && st.mul[1] === 1 && st.mul[2] === 1 && !st.add[0] && !st.add[1] && !st.add[2]))) return A.img;
   if (A.noGrade) return A.img;
   const key = FAUNA.sprKey + '|' + (lift || 0), cells = A.graded || (A.graded = []);
   let c = cells[k];
@@ -1583,7 +1896,7 @@ function faunaGraded(A, lift, k) {
   g.clearRect(0, 0, px, px); g.drawImage(A.img, k * px, 0, px, px, 0, 0, px, px);
   try {
     const d = g.getImageData(0, 0, px, px), p = d.data, L = lift || 0;
-    const mk = [0, 1, 2].map((n) => st.mul[n] + (1 - st.mul[n]) * L), ak = [0, 1, 2].map((n) => st.add[n] * 255 * (1 - L));
+    const mk = [0, 1, 2].map((n) => (st ? st.mul[n] + (1 - st.mul[n]) * L : 1) * (A.wet || 1)), ak = [0, 1, 2].map((n) => (st ? st.add[n] * 255 * (1 - L) : 0)); // (A.wet: darker, a wet skin)
     for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; p[i] = p[i] * mk[0] + ak[0]; p[i + 1] = p[i + 1] * mk[1] + ak[1]; p[i + 2] = p[i + 2] * mk[2] + ak[2]; }
     g.putImageData(d, 0, 0);
   } catch (e) { A.noGrade = true; return A.img; } // (a page opened from file: can't read its own pixels back: the strip as it is, and not tried again for every animal in every frame)
@@ -1618,7 +1931,7 @@ function faunaArtFrame(sheet, pose, m, a) {
     if (sheet === 'alligator') {
       // walk 0..11; basking 12..14, the tail bent left, straight or right: the nearest to where the last step left it, and held
       const k = Math.floor(cyc(m.ph / TAU) * 12) % 12;
-      return m.mv ? k : k >= 10 || k <= 1 ? 12 : k >= 4 && k <= 6 ? 14 : 13;
+      return m.mv || (m.sw && m.sw.st !== 'to') ? k : k >= 10 || k <= 1 ? 12 : k >= 4 && k <= 6 ? 14 : 13;
     }
     if (m.mv) return Math.floor(cyc(m.ph / TAU) * 6) % 6;
     if (sheet !== 'hinge' && sheet !== 'beetle') return 6;
@@ -1639,6 +1952,11 @@ function faunaArtFrame(sheet, pose, m, a) {
     if (sheet === 'switchtail') return m.mv ? k : 6;
     if (!m.mv) return m.head ? 12 : 13;
     return m.sp > a.K.speed * 1.5 ? 6 + k : k;
+  }
+  if (pose === 'swim' && sheet === 'alligator') {
+    // swimming 0..11, one sweep of the tail and back; lying still 12..14, the tail to the left, straight or to the right, as the last sweep left it
+    const k = Math.floor(cyc(m.ph / TAU) * 12) % 12;
+    return !m.still ? k : k >= 9 || k <= 1 ? 12 : k >= 3 && k <= 7 ? 14 : 13;
   }
   if (pose === 'swim') return 0;
   if (pose === 'wade') {
@@ -1691,6 +2009,7 @@ function faunaArtDraw(ctx, x, y, s, m, a, part, pose, f, flip, sheet) {
     return true;
   }
   const lift = Math.max(a.K.lift || 0, FAUNA_SHEET_LIFT[sheet] || 0);
+  if (part === 'wet') { const W = A.wetArt || (A.wetArt = { scale: A.scale, anchor: A.anchor, wet: 0.68 }); W.img = A.img; faunaSprite(ctx, W, faunaGraded(W, lift, k), k, x, y, s, f, flip); return true; } // (the same frame, darker: over the dry one)
   faunaSprite(ctx, A, faunaGraded(A, lift, k), k, x, y, s, f, flip);
   const G = faunaArt(sheet, pose, 'glow');
   if (G) {
@@ -2348,11 +2667,10 @@ const FAUNA_DRAW = {
     ctx.restore();
   },
 
-  /** Blackwater's broad-snouted alligator, seen from above with a muscular, flexing tail. */
-  alligator(ctx, x, y, s, m, a) {
-    // (along the body, whichever way it lies, a little to the lower right)
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + Math.cos(m.f) * s * 0.08 + s * 0.03, y + Math.sin(m.f) * s * 0.08 + s * 0.045, s * 0.56, s * 0.18, m.f, 0, Math.PI * 2); ctx.fill();
-    if (faunaArtDraw(ctx, x, y, s, m, a, false, 'walk', m.f, 1)) return;
+  /** Blackwater's broad-snouted alligator, on land, in the water, or half way (GATOR). */
+  alligator(ctx, x, y, s, m, a) { faunaGatorDraw(ctx, x, y, s, m, a); },
+  /** Its code shape, seen from above with a muscular, flexing tail (until its art loads). */
+  gatorShape(ctx, x, y, s, m, a) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(m.f); ctx.scale(s, s);
     const [olive, ridge, dark] = a.K.col;
     const wag = Math.sin((m.mv ? m.ph * 0.76 : FAUNA.t * 1.3) + 0.25) * (m.mv ? 0.23 : 0.075);

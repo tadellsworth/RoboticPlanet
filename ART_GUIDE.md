@@ -2153,6 +2153,21 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 72: alligators in the water (installed)
+
+The owner, of Batch 71's alligator: "have them swim around too" (Dec 22 2026). The same model (`renderer/herd`, kind `swimmer`:
+`python3 strips.py swimmer`), its legs folded back and its tail sweeping, seen through a water line: the snout, eyes, scutes
+and tail crest stand clear, the rest is a darker, thinner shape below. WebP, 64 KB, loaded with Blackwater.
+
+| Key | Frames | Scale, anchor | What |
+|---|---|---|---|
+| `alligator-swim-swamp` | 15 × 224 | 1.941, [0.618, 0.5] | Top-down, nose east: swimming 0-11 (one sweep of the tail and back), lying still 12-14 with the tail left, straight or right |
+
+No land or hard edge in the picture: the code cuts the walking and the swimming frames at the shoreline while it goes in or comes
+out (`faunaGatorDraw`), fades swimming into floating, sinks it when it dives, and draws the wake, rings and splash
+(`faunaWater`), the wet hide after it climbs out and the eyes' orange shine at night (`faunaGlows`). One sweep of the tail covers
+`GATOR.beat` tiles. Without this strip the walking one shows half through the water; without either, the code shape.
+
 ### Batch 71: the wildebeest, bison, deer and alligators, realistic (installed)
 
 The owner's picks from three options each (Dec 22 2026): wildebeest **A**, bison **A**, deer **A** with a stag to match, and
@@ -4120,7 +4135,7 @@ Generate the Shoals' (tropical) WebP assets with
 Deer have a high, slender neck, articulated legs, pale rump and occasional branching antlers. Wildebeest have
 a heavy shoulder, lower rump, mane, hooked horns and dark hooves. Their rendered sheets are Batch 71; the shapes in
 `js/wildlife.js` stand in until they load. Blackwater alligators have low grey-olive bodies, broad rounded snouts, paired rows of
-raised scutes and muscular tails. Short legs and splayed feet carry each step. The Bloom’s fauna shares
+raised scutes and muscular tails. Short legs and splayed feet carry each step; in the water only the snout, eyes, back and tail crest show (Batch 72). The Bloom’s fauna shares
 dark plum plates, warm amber eyes and soft rose highlights. Six-legged hinge-backs open overlapping
 plates along a warm seam. Switchtails balance on hooked feet with two flexing tails and raised sensory vanes.
 Sailwings bank on ribbed membranes around a narrow body. The hinge-back also uses this art in the Hollow.

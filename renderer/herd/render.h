@@ -14,11 +14,12 @@ struct Species {
   std::function<V3(V3 p, V3 n, int prim, float t, float r1, float r2)> furCol; // root colour, r1 r2 the strand's own chance
   std::function<float(V3 p)> bump; // fine relief of bare skin (height), or empty
   std::function<float(V3 p, float)> tipK; // tip brightness against the middle
+  std::function<float(V3 p)> level; // swimming: the water's height over that spot of the body (bind pose); under it the picture goes dark and thin
   Look look; int strands = 90000;
   struct Root { int f; float a, b; Fur F; V3 col; float r1, r2; float tip; }; vector<Root> roots;
 };
 struct Pose { vector<M34> M; };
-struct Img { int W, H; vector<V3> c; vector<float> a; };
+struct Img { int W, H; vector<V3> c; vector<float> a, d; }; // d: how deep under water (level only)
 
 template <class Fn> static void rasterTri(const V3& a, const V3& b, const V3& c, int W, int H, Fn fn) {
   float ar = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if (std::fabs(ar) < 1e-9f) return; float inv = 1 / ar;
@@ -59,14 +60,14 @@ static Img render(const Species& S, const Pose& P, Cam cam, float furW, bool str
   for (auto& s : st) for (int k = 0; k + 1 < s.n; k++) { V3 a = sc.proj(s.p[k]), b = sc.proj(s.p[k + 1]); int n = 1 + (int)max(std::fabs(a.x - b.x), std::fabs(a.y - b.y)); for (int j = 0; j < n; j++) { V3 q = lerp(a, b, (j + .5f) / n); int x = (int)q.x, y = (int)q.y; if (x < 0 || y < 0 || x >= SR || y >= SR) continue; float& o = sz[y * SR + x]; if (q.z < o) o = q.z; } }
   auto shadow = [&](V3 p, float bias, float soft) { V3 q = sc.proj(p); float s = 0; static const float O[5][2] = {{0, 0}, {1.6f, .7f}, {-1.4f, 1.1f}, {.6f, -1.7f}, {-1, -1}}; for (auto& o : O) { int x = (int)(q.x + o[0]), y = (int)(q.y + o[1]); if (x < 0 || y < 0 || x >= SR || y >= SR) { s++; continue; } float d = q.z - sz[y * SR + x] - bias; s += d <= 0 ? 1 : std::exp(-d / soft); } return s / 5; };
   // --- camera pass
-  int W = cam.W, H = cam.H; vector<float> z(W * H, 1e9f); Img I; I.W = W; I.H = H; I.c.assign(W * H, {}); I.a.assign(W * H, 0); vector<int> tri(W * H, -1); vector<V3> ba(W * H); vector<V3> pv(N); for (size_t i = 0; i < N; i++) pv[i] = cam.proj(v[i]);
+  int W = cam.W, H = cam.H; vector<float> z(W * H, 1e9f); Img I; I.W = W; I.H = H; I.c.assign(W * H, {}); if (S.level) I.d.assign(W * H, 0); I.a.assign(W * H, 0); vector<int> tri(W * H, -1); vector<V3> ba(W * H); vector<V3> pv(N); for (size_t i = 0; i < N; i++) pv[i] = cam.proj(v[i]);
   for (size_t i = 0; i < m.f.size(); i += 3) rasterTri(pv[m.f[i]], pv[m.f[i + 1]], pv[m.f[i + 2]], W, H, [&](int x, int y, float a, float b, float c) { float zz = pv[m.f[i]].z * a + pv[m.f[i + 1]].z * b + pv[m.f[i + 2]].z * c; int o = y * W + x; if (zz < z[o]) { z[o] = zz; tri[o] = (int)i; ba[o] = {a, b, c}; } });
   V3 view = cam.F * -1; V3 hv = norm(sd + view);
   for (int o = 0; o < W * H; o++) if (tri[o] >= 0) { int i = tri[o], a = m.f[i], b = m.f[i + 1], c = m.f[i + 2]; V3 w = ba[o]; auto mixv = [&](const vector<V3>& q) { return q[a] * w.x + q[b] * w.y + q[c] * w.z; }; V3 p = mixv(v), n = norm(mixv(nr)), bp = mixv(m.v), bn = norm(mixv(m.n)), am = mixv(amb); int mt = m.mat[a]; float oc = occ[a] * w.x + occ[b] * w.y + occ[c] * w.z;
     Surf sf = S.surf(mt, bp, bn, m.prim[a], m.tpar[a] * w.x + m.tpar[b] * w.y + m.tpar[c] * w.z);
     if (S.bump && mt == 0) { float e = .0025f, h0 = S.bump(bp); V3 g{S.bump(bp + V3{e, 0, 0}) - h0, S.bump(bp + V3{0, e, 0}) - h0, S.bump(bp + V3{0, 0, e}) - h0}; g = rot(K[a], g * (1 / e)); g = g - n * dot(g, n); n = norm(n - g); }
     float nl = dot(n, sd), sh = nl > -.3f ? shadow(p + n * .006f, .008f, .012f) : 0, df = clampf((nl + sf.wrap) / (1 + sf.wrap), 0, 1); V3 li = Lk.sun * (Lk.sunK * df * sh * .5f) + am * Lk.ambK; float nh = max(0.f, dot(n, hv)); float fr = std::pow(1 - max(0.f, dot(n, view)), 4.f);
-    I.c[o] = sf.col * li + Lk.sun * (sf.spec * std::pow(nh, sf.gloss) * sh * Lk.sunK * (nl > 0 ? 1 : 0)) + am * (min(sf.spec, .05f) * (.25f + 1.6f * fr)); I.a[o] = 1; (void)oc; }
+    I.c[o] = sf.col * li + Lk.sun * (sf.spec * std::pow(nh, sf.gloss) * sh * Lk.sunK * (nl > 0 ? 1 : 0)) + am * (min(sf.spec, .05f) * (.25f + 1.6f * fr)); I.a[o] = 1; (void)oc; if (S.level) I.d[o] = S.level(bp) - p.y; }
   // strands over it
   for (size_t i = 0; i < st.size(); i++) { const Strand& s = st[i]; const auto& R = S.roots[i]; int q0 = m.f[R.f * 3], q1 = m.f[R.f * 3 + 1], q2 = m.f[R.f * 3 + 2]; float w0 = 1 - R.a - R.b; V3 n = norm(nr[q0] * w0 + nr[q1] * R.a + nr[q2] * R.b), am = amb[q0] * w0 + amb[q1] * R.a + amb[q2] * R.b;
     if (dot(n, view) < -.55f && R.F.len < .03f) continue; float lng = clampf(R.F.len / .12f, 0, 1);
@@ -82,7 +83,9 @@ static Img render(const Species& S, const Pose& P, Cam cam, float furW, bool str
 }
 // tone and shrink: averaged in display space so thin legs keep their weight
 static void writeRGBA(const Img& I, int ss, const Look& L, const string& path) {
-  int w = I.W / ss, h = I.H / ss; vector<unsigned char> o(w * h * 4); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { V3 c; float a = 0; for (int j = 0; j < ss; j++) for (int i = 0; i < ss; i++) { int q = (y * ss + j) * I.W + x * ss + i; if (I.a[q] <= 0) continue; V3 k = I.c[q]; auto T = [&](float v) { v = max(0.f, v); v = v * (1 + v * .12f) / (1 + v * .32f); return l2s(clampf(v, 0, 1)); }; V3 d{T(k.x), T(k.y), T(k.z)}; c += d; a++; }
+  // under water: the water's own dark green takes over with depth, and the body thins out until the deepest parts are a hint; a pale line where the skin breaks the surface
+  auto wet = [&](V3& d, float dp) { if (dp <= 0) { float e = gauss(dp + .004f, .0045f) * .10f; d = d * .86f + V3{e, e * 1.05f, e}; return 1.f; } float k = 1 - std::exp(-dp / .045f); d = lerp(d * V3{.58f, .70f, .58f}, V3{.055f, .095f, .075f}, k); return .38f + .56f * std::exp(-dp / .050f); };
+  int w = I.W / ss, h = I.H / ss; vector<unsigned char> o(w * h * 4); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { V3 c; float a = 0; for (int j = 0; j < ss; j++) for (int i = 0; i < ss; i++) { int q = (y * ss + j) * I.W + x * ss + i; if (I.a[q] <= 0) continue; V3 k = I.c[q]; auto T = [&](float v) { v = max(0.f, v); v = v * (1 + v * .12f) / (1 + v * .32f); return l2s(clampf(v, 0, 1)); }; V3 d{T(k.x), T(k.y), T(k.z)}; float al = I.d.empty() ? 1.f : wet(d, I.d[q]); c += d * al; a += al; }
       unsigned char* q = &o[(y * w + x) * 4]; if (a > 0) { c = c * (1 / a); float l = .3f * c.x + .59f * c.y + .11f * c.z; auto F = [&](float v) { v = l + (v - l) * L.sat; v = (v - .42f) * L.contrast + .42f; return (unsigned char)std::lround(clampf(v, 0, 1) * 255); }; q[0] = F(c.x); q[1] = F(c.y); q[2] = F(c.z); q[3] = (unsigned char)std::lround(255 * a / (ss * ss)); } }
   FILE* f = fopen(path.c_str(), "wb"); int hd[2] = {w, h}; fwrite(hd, 4, 2, f); fwrite(o.data(), 1, o.size(), f); fclose(f);
 }

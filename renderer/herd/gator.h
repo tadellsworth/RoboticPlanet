@@ -3,7 +3,7 @@
 #include "hoof.h"
 // bones: 0 the hips, 1 loin, 2 chest, 3 neck, 4 head, 5..12 the tail, then the legs (upper, lower, foot) x 4
 enum { G_HIP, G_LOIN, G_CHEST, G_NECK, G_HEAD, G_T0, G_LEG = G_T0 + 8, G_N = G_LEG + 12 };
-struct Gator { Species S; vector<float> tj; V3 J[4][4]; float W, cx; };
+struct Gator { vector<std::array<float, 5>> P; Species S; vector<float> tj; V3 J[4][4]; float W, cx; };
 static float gW(const vector<std::array<float, 5>>& P, float x, int k) { if (x <= P[0][0]) return P[0][k]; for (size_t i = 0; i + 1 < P.size(); i++) if (x <= P[i + 1][0]) { float t = (x - P[i][0]) / (P[i + 1][0] - P[i][0]); return cr(P[max<int>(0, (int)i - 1)][k], P[i][k], P[i + 1][k], P[min(P.size() - 1, i + 2)][k], t); } return P.back()[k]; }
 static Gator makeGator(char opt) {
   Gator G; Species& S = G.S; const bool A = opt == 'A', B = opt == 'B', C = opt == 'C'; (void)A;
@@ -11,7 +11,7 @@ static Gator makeGator(char opt) {
   vector<std::array<float, 5>> P = { {-1.00f, .006f, .040f, .012f, 2}, {-.90f, .013f, .056f, .010f, 2}, {-.72f, .024f, .080f, .008f, 2.2f}, {-.54f, .038f, .102f, .006f, 2.4f}, {-.36f, .056f, .120f, .004f, 2.5f}, {-.18f, .080f, .138f, .002f, 2.6f}, {-.05f, .102f, .150f, .002f, 2.6f}, {.06f, .126f, .160f, .002f, 2.7f}, {.20f, .150f, .172f, .000f, 2.7f}, {.34f, .156f, .176f, .000f, 2.7f}, {.47f, .136f, .170f, .002f, 2.6f}, {.57f, .104f, .156f, .006f, 2.5f}, {.635f, .092f, .146f, .010f, 2.5f},
     {.69f, .098f, .142f, .012f, 2.7f}, {.745f, .096f, .136f, .014f, 2.9f}, {.80f, .081f, .116f, .016f, 3.0f}, {.86f, .071f, .100f, .018f, 3.0f}, {.92f, .069f, .094f, .018f, 3.0f}, {.965f, .064f, .092f, .018f, 2.8f}, {.992f, .044f, .080f, .024f, 2.5f} };
   if (B) for (auto& p : P) { if (p[0] > -.1f && p[0] < .55f) p[1] *= .95f; } if (C) for (auto& p : P) { p[1] *= p[0] > .6f ? 1.09f : p[0] > -.4f ? 1.12f : 1.10f; p[2] *= 1.04f; }
-  Loft L; L.id = 0; L.k = .02f; L.comb = -1; for (int i = 0; i <= 170; i++) { float x = -1.f + 1.992f * i / 170; St s; float t = gW(P, x, 2), b = gW(P, x, 3); s.c = {x, (t + b) / 2, 0}; s.n = {0, 1, 0}; s.m = {0, 0, 1}; s.rn = (t - b) / 2; s.rm = gW(P, x, 1); s.p = gW(P, x, 4); s.t = x; s.cap = 1; L.s.push_back(s); } L.finish();
+  G.P = P; Loft L; L.id = 0; L.k = .02f; L.comb = -1; for (int i = 0; i <= 170; i++) { float x = -1.f + 1.992f * i / 170; St s; float t = gW(P, x, 2), b = gW(P, x, 3); s.c = {x, (t + b) / 2, 0}; s.n = {0, 1, 0}; s.m = {0, 0, 1}; s.rn = (t - b) / 2; s.rm = gW(P, x, 1); s.p = gW(P, x, 4); s.t = x; s.cap = 1; L.s.push_back(s); } L.finish();
   Sculpt Q; Q.ground = false; Q.L.push_back(L);
   // legs, splayed: hip, knee, ankle, toes
   const float lw = C ? 1.02f : .86f; const float wS = C ? 1.10f : 1.f; for (int s = 0; s < 2; s++) { float z = s ? -1 : 1; V3 f[4] = {{.470f, .085f, .095f * wS}, {.415f, .070f, .185f * wS}, {.500f, .030f, .248f * wS}, {.545f, .014f, .272f * wS}}, h[4] = {{.030f, .080f, .080f * wS}, {.095f, .075f, .190f * wS}, {.005f, .032f, .262f * wS}, {.060f, .014f, .305f * wS}};
@@ -58,6 +58,18 @@ static Gator makeGator(char opt) {
   // small scales: pebbles on the flanks and legs, finer on the head
   S.bump = [=](V3 p) { float w = gW(P, p.x, 1); float lg = std::fabs(p.z) > w * 1.02f ? .35f : p.x > .66f ? .7f : 1.f; float s = p.x > .66f ? 120.f : 78.f; V3 q = p * s; int xi = (int)std::floor(q.x), yi = (int)std::floor(q.y), zi = (int)std::floor(q.z); float d1 = 9, d2 = 9; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) { V3 o{xi + a + hash3(xi + a, yi + b, zi + c), yi + b + hash3(xi + a, yi + b, zi + c + 57), zi + c + hash3(xi + a + 91, yi + b, zi + c)}; float d = len(o - q); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return sst(0.f, .45f, d2 - d1) * .0036f * lg; };
   S.fur = [](V3, V3, int, float) { return Fur{}; }; S.furCol = [](V3, V3, int, float, float, float) { return V3{}; }; S.strands = 0; S.look.sunDir = {-7, 8.5f, -7.f}; S.look.sunK = C ? 4.3f : 4.0f; S.look.ambK = .60f; S.look.contrast = 1.14f; S.look.sat = .95f; S.look.bounce = {.45f, .42f, .30f}; G.W = 2.12f; G.cx = 0; return G;
+}
+// The water round a swimmer, by how much of its back shows at each spot: the snout and eyes high, the neck awash, the back's ridges and the tail's crest out
+static float gatorLevel(const Gator& G, V3 p) { float x = p.x, top = gW(G.P, x, 2); float k = x > .90f ? .88f : x > .70f ? lerp(.92f, .88f, sst(.80f, .92f, x)) : x > .56f ? lerp(1.16f, .92f, sst(.60f, .71f, x)) : x > 0 ? lerp(1.035f, 1.16f, sst(.44f, .60f, x)) : lerp(.92f, 1.035f, sst(-.50f, .02f, x)); return top * k; }
+static Pose gatorSwim(const Gator& G, const string& name) { // swim0..11: the legs folded back along the body, one slow wave running down it into the tail; floatL, floatS, floatR: still
+  Pose P; P.M.resize(G_N); bool w = name.compare(0, 4, "swim") == 0; float p = w ? atoi(name.c_str() + 4) / 12.f : 0; float side = name == "floatL" ? -1.f : name == "floatR" ? 1.f : 0; auto Y = [](V3 j, float an) { return about(j, rotY(an), j); };
+  P.M[G_HIP] = w ? Y({.10f, 0, 0}, .055f * std::sin(TAU * p + .55f)) : M34{}; auto ch = [&](int b, int par, float x, float an) { P.M[b] = mul(P.M[par], Y({x, 0, 0}, an)); };
+  float bend = w ? .040f * std::sin(TAU * p + .9f) : 0; ch(G_LOIN, G_HIP, .16f, -bend); ch(G_CHEST, G_LOIN, .33f, -bend); ch(G_NECK, G_CHEST, .56f, -bend * .3f); ch(G_HEAD, G_NECK, .665f, w ? -.02f * std::sin(TAU * p + .9f) : side * -.03f);
+  for (int t = 0; t < 8; t++) { float an = w ? .205f * std::sin(TAU * p - .52f * t) * (.62f + .07f * t) : side * (t < 4 ? .075f : .045f) + (side == 0 ? (t < 4 ? .025f : -.035f) : 0); ch(G_T0 + t, t ? G_T0 + t - 1 : G_HIP, G.tj[t], an); }
+  for (int l = 0; l < 4; l++) { bool fore = l < 2; int sd = l & 1 ? -1 : 1; const V3* J = G.J[l]; const M34& B = P.M[fore ? G_CHEST : G_HIP]; float sway = w ? .05f * std::sin(TAU * p + (fore ? 0 : 1.4f)) * sd : 0; // swept back, each a little out from the flank (floating: hanging out, half spread)
+    float o1 = (w ? (fore ? .62f : .42f) : (fore ? .95f : .85f)) + sway, o2 = (w ? .16f : (fore ? .30f : .20f)) + sway * .5f; auto seg = [&](V3 a, V3 b, float out) { float r0 = std::atan2(b.z - a.z, b.x - a.x), r1 = sd * (PI - out); return -(r1 - r0); };
+    float a1 = seg(J[0], J[1], o1), a2 = seg(J[1], J[2], o2), a3 = seg(J[2], J[3], o2 * .5f); M34 U = Y(J[0], a1); V3 kn = apply(U, J[1]); M34 F = about(kn, rotY(a2), J[1]); V3 an = apply(F, J[2]); M34 T = about(an, rotY(a3), J[2]); int b = G_LEG + l * 3; P.M[b] = mul(B, U); P.M[b + 1] = mul(B, F); P.M[b + 2] = mul(B, T); }
+  return P;
 }
 static Pose gatorPose(const Gator& G, const string& name) {
   Pose P; P.M.resize(G_N); int k = 0; string a = name; size_t i = a.find_first_of("0123456789"); if (i != string::npos) { k = atoi(a.c_str() + i); a = a.substr(0, i); } bool w = a == "walk"; float p = w ? k / 12.f : 0; auto Y = [](V3 j, float an) { return about(j, rotY(an), j); };
