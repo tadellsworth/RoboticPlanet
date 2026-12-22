@@ -305,11 +305,13 @@ battle.
 - **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
   undimmed on the right and the controls on the left, all in the picked callsign's colour.
   - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
-    its perk and its own card), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
+    its strength in battle and its weakness), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
     mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
-    where you start: homes are dealt at random with the run. The banner is filled from data, so each callsign's
-    weakness and sealed orders (IDEAS.md, *Contingency: deeper factions*) can join it.
-  - The difficulty is five steps that rise; Advanced is a drawer over them.
+    where you start: homes are dealt at random with the run.
+  - **Sealed orders** on the banner opens the callsign's dossier, a drawer like Advanced: its strength on the globe, its own
+    card, the three orders with the two upgrades each holds, and its milestone. Small emblems turn to the other callsigns,
+    the drawer as tall for each, so you can compare them without leaving it. Start stays in reach.
+  - The difficulty is five steps that rise; Advanced is a drawer over them (one drawer open at a time).
   - Start breaks the seal on the orders: about two seconds of show over a run already made and saved (any key or press
     skips it; none with motion kept down).
   - Campaigns: a card each, with its year and territories as gauges; the globe shows the war of the one pointed at.

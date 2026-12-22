@@ -232,7 +232,8 @@ how goods move.
   the globe and the start sticks to the foot). They wear the picked callsign's colour (`cgsColour`: `--c`, the light
   behind the globe `#cg-wash` and the rim on its night side `#cg-rim`, two layers each that cross-fade). `CGN` keeps the
   choices, and `cgsPick` changes only what shows them (radio groups: arrows pick, one Tab stop). A callsign's banner
-  comes from data: `CONT_CALLSIGNS` (`who`, `perk`, `card`) through `CGS_PLATES`, a list more plates can join; its emblem from
+  comes from data: `CONT_CALLSIGNS` and `CONT_FACTIONS` through `CGS_PLATES` (the strength in battle, the weakness), and its
+  dossier (`cgsDossier`: a drawer, `CGS_DRAWERS`, `cgsDrawer`) through `CGS_FILE`, `CONT_ORDERS` and the milestone; its emblem from
   `art/contingency/` (`cgsEmblem`, also in the top bar's callsign chip). `cgsSwing` turns the globe there (`CGS_VIEW`: a
   spring, `cgsDamp`), then `cgsTick` turns it slowly, redrawing only as it has moved half a device px (still per pixel, on
   Graphics Saver and with motion kept down). On Campaigns the globe shows the war of the card pointed at or in focus

@@ -247,7 +247,9 @@ command deck seen in the dark: glass readouts over the planet.
   that opens to the full width when picked. Difficulty is five steps that rise, lit up to the one picked. The start is the
   only solid block of colour: two cut corners, the emblem as its seal, one sweep of light on hover. Campaign cards: a 4 px
   bar and a wash of the callsign's colour, ticked gauges for the year and the territories; only the card the globe is
-  showing has a solid Continue. Motion is transforms and opacity only. The start's show: the seal lifts to the middle
+  showing has a solid Continue. A callsign's plates carry a 3 px bar of its colour, the weakness an amber one; the bar under
+  them (**Sealed orders**) opens the dossier, a drawer on solid #060e17 like Advanced, its orders a row each, icons in the
+  callsign's colour. Motion is transforms and opacity only. The start's show: the seal lifts to the middle
   (0.44 s), cracks and bursts at 0.52 s, the order is read over the planet as it flies home, a reticle closes on the home
   and the bars slide in (2.3 s in all).
 - **Where it lives.** The Contingency block of `style.css` (`#screen-contingency`, `.cg-*`), and the markup in
