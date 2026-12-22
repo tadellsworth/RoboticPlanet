@@ -47,6 +47,7 @@ One line each; the section named holds the detail.
 **Units and buildings**
 - Tunneler follow-ups (its time-of-day art, portals and spoil included, is in: Dec 13 2026): a rival Grader to cave tunnels in, re-routing a cut tunnel (*Underground roads and rail*).
 - Tunneler, after the owner's playtest (Dec 16 2026): a box drag doesn't take it (a click does, as a Grader); a right-click on your own portal with it selected isn't an order yet; robots surfacing at an exit on enemy land stand there unguarded (*Underground roads and rail*).
+- Caves under every map, found and reached with the Tunneler: next after the Global War map (the owner, Dec 22 2026) (*Caves under the map*).
 - Rail gun train (*Rail gun train*).
 - Army Groups: Escort, a target mix, the main army as a group, whole-group retreat, Raid waypoints (*Army Groups*).
 - The naval war: the Destroyer and Coastal Battery are in (Dec 21 2026, branch `naval-war`, with the owner's art picks: Shard and Rampart); next the Diver, Sonar Buoy, Flak Corvette, Monitor, sea mines (*Logistics plan*, *Ships*).
@@ -252,6 +253,34 @@ against a turtle Outposts to the free fields and Mortar Pits pushed up just outs
 Hold (Shift+H) and a person's squad keeping to its bulk on the march are in the game (README). **Open questions:**
 should a held robot leave its tile to reload when a garrison with Ammo is next to it? Should the rival ever hold a chokepoint this way (not now: the owner said no change to
 the rival)?
+
+## Caves under the map (owner's idea, Dec 22 2026; to build after the Global War map)
+
+**The owner's calls:** caves and hollow ground lie under each map; natural openings are rare; the Tunneler has a way of
+finding the sealed ones, so you can dig to them; you mine and build down there as on the surface; a switch between the
+view above and below ground. Rivals needn't dig or settle caves themselves for now, but they must know when you have a
+road or buildings in one, and attack it.
+
+**Proposed (not yet the owner's calls):**
+- **Finding them:** the Tunneler's panel gets Survey: it stands still a few seconds and hollow ground within about 15
+  tiles shows as a rough patch on the Underground view; drilling near one draws its true outline. A Bore into it opens it.
+- **What's inside:** rich Ore, Crystal and Uranium, sometimes a Murmur nest. No farms, aircraft or missiles (`caveBan`).
+- **Getting in after you:** today only a tunnel's owner can go through it (`tunAt`, `findPath`). A portal that leads to a
+  cave lets foes in too, so it has to be guarded. Shooting the portal down seals that end instead, as now.
+- **What rivals know:** nothing for free. They learn of a cave by seeing traffic at its portal or opening, hearing the
+  drilling, or having a robot inside; then it is a target like any outpost, weighed by what is known to be in it.
+- **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
+  caves already. A switch in Custom Game turns them off.
+
+**How it could be built:** the grid holds one thing a tile and nearly all the code reads it that way, so not a second
+grid: the caves as extra rows below the surface's own (same columns, each cave tile lined up under its surface tile),
+solid rock between, joined only by tunnel links. Paths, building, mining, roads and fights then work as they are. U
+becomes the switch: camera, minimap and clicks go to the other level, the surface a faint outline, an alert jumps to its
+own level.
+
+**The hard parts:** everything that measures a straight line (ranges, hearing, Haulers' choice of job, alerts, claims,
+sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
+up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
