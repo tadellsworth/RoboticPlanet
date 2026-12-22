@@ -543,7 +543,7 @@ function updateStormCard() {
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     el.innerHTML = list.map((e) => {
-      const L = STORM_LOOK[e.k], c = stormSpot(e), d = B && dist2(c.x, c.y, B.x, B.y) > sq(c.r) ? dirWords(c.x - B.x, c.y - B.y) : '', nm = STORM_NAMES[e.k], does = STORM_DOES[e.k];
+      const L = STORM_LOOK[e.k], c = stormSpot(e), d = B && dist2(c.x, c.y, B.x, B.y) > sq(c.r) ? dirWords(c.x - B.x, c.y - B.y) : '', nm = STORM_NAMES[e.k], does = stormDoes(e.k);
       return `<div class="st-row"><div class="ev-head"><span class="ev-dot" style="background:${L.line};color:${L.line}"></span><b>${nm[0].toUpperCase() + nm.slice(1)}${on(e) ? '' : ' coming'}${B ? (d ? `, to the ${d}` : ', over your base') : ''}</b><span class="ev-time" data-st="${e.id}"></span></div>` +
         `<div class="ev-deal"><span class="ev-desc">${does[0].toUpperCase() + does.slice(1)}.</span><button class="btn small" data-go="${e.id}">Go</button></div></div>`;
     }).join('');

@@ -36,6 +36,7 @@ const LSTORM = {
 const STORM_NAMES = { dust: 'dust storm', sea: 'sea storm', blizzard: 'blizzard' };
 /** What each kind does, in a few words. */
 const STORM_DOES = { dust: 'robots in it crawl and no Missile flies from or to it', sea: 'ships in it make half speed', blizzard: 'aircraft there stay on the ground and robots crawl off the roads' };
+function stormDoes(k) { return STORM_DOES[k] + (k === 'sea' && S.terr && S.terr.sup ? ' and blockades lift' : ''); } // (Supply lines: supShip in js/territories.js)
 
 /** Why map type `shape` can't have a moving night or local storms ('' if it can): only maps under the planet's own sky. */
 function noSkiesWhy(shape) {
@@ -187,7 +188,7 @@ function stormHere(x, y) {
 }
 /**
  * What tile t is in: 'dust' or 'blizzard' on land, 'sea' on water, '' otherwise (and always '' with Local storms off).
- * The one question to ask from outside: a blockade, say, holds unless stormAt(t) === 'sea'.
+ * The one question to ask from outside: a blockade holds unless stormAt(its ship's tile) === 'sea' (supShip in js/territories.js).
  */
 function stormAt(t) {
   if (!S.ls || !S.ls.list.length) return '';
@@ -249,7 +250,7 @@ function stormTick() {
       const b = S.buildings.find((q) => !q.dead && q.owner === P.id && !BDEFS[q.type].barrier && (e.k !== 'sea' || BDEFS[q.type].port) && dist2(q.x + 0.5, q.y + 0.5, c.x, c.y) <= r2);
       if (!b) continue;
       e.told.push(P.id);
-      postMsg(P.id, `The ${STORM_NAMES[e.k]} is over your ${BDEFS[b.type].name}: ${STORM_DOES[e.k]}, for about ${Math.max(5, Math.round((e.t1 - S.time) / 5) * 5)}s.`, b.x, b.y, 'warn');
+      postMsg(P.id, `The ${STORM_NAMES[e.k]} is over your ${BDEFS[b.type].name}: ${stormDoes(e.k)}, for about ${Math.max(5, Math.round((e.t1 - S.time) / 5) * 5)}s.`, b.x, b.y, 'warn');
     }
   }
   if (L.list.some((e) => S.time >= e.t1)) L.list = L.list.filter((e) => S.time < e.t1);
@@ -263,7 +264,7 @@ function stormTick() {
   for (const P of S.players) {
     if (P.absent || P.out) continue;
     const B = getE(P.lander), d = B ? dirWords(e.x - B.x, e.y - B.y) : '';
-    postMsg(P.id, `A ${STORM_NAMES[e.k]} is building${d ? ` to the ${d}` : ''} (${LSTORM.warn}s): ${STORM_DOES[e.k]}.`, Math.floor(e.x), Math.floor(e.y), 'warn');
+    postMsg(P.id, `A ${STORM_NAMES[e.k]} is building${d ? ` to the ${d}` : ''} (${LSTORM.warn}s): ${stormDoes(e.k)}.`, Math.floor(e.x), Math.floor(e.y), 'warn');
   }
   if (!S.players[ME] || !S.players[ME].absent) sfx('alert');
 }

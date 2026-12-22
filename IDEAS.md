@@ -13,8 +13,8 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
-1. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*). The owner looks over a plan first. (The deeper
-   factions, which it has to carry, are in: *Contingency: deeper factions*.)
+1. Multiplayer Contingency, 2 to 4 people on one globe: the plan is approved and it's being built (CONTINGENCY.md,
+   *Multiplayer*, has the plan, the owner's decisions and how far it is).
 2. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 **Menus**
@@ -83,8 +83,8 @@ One line each; the section named holds the detail.
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Multiplayer Contingency: 2 to 4 people on one globe, allies or rivals (the owner, Dec 12: later) (*Contingency*).
-  Before it: Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit; no exact form in util.js yet (left `lint-ok`, Dec 18 2026).
+- Multiplayer Contingency: 2 to 4 people on one globe, being built (CONTINGENCY.md, *Multiplayer*).
+  Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: one device works out each year and sends the others the result, so it can stay (`lint-ok`).
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -1285,12 +1285,8 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
   them over; whether a log counts across devices.
 - Landmark marks on the minimap; the Pathfinder wreck as a landmark is the owner's (LORE.md's open question).
-- **Multiplayer Contingency (the owner, Dec 12 2026: later).** 2 to 4 people on the same globe, as allies or against
-  each other (CONTINGENCY.md "Later"). To work out when it's taken up: turns taken together (each player sets their
-  moves, then all resolve) or in order; a territory battle between two people is an ordinary multiplayer game on the
-  lockstep, one against the computer is played by its owner (allies may join it); auto-resolve only when every side in
-  it agrees; the campaign saved on the host and offered to the others to rejoin (Rejoin, the restore points); synced
-  with accounts as solo campaigns are. Not started.
+- **Multiplayer Contingency (the owner, Dec 22 2026: plan approved).** 2 to 4 people on the same globe, as allies or
+  against each other. The plan, the owner's decisions and what's built: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
@@ -1843,17 +1839,29 @@ Alloy), only by what a building is worth; should the rivals use them (they have 
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
 first). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
 own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
-all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games (with the clock at 8 minutes): 2 vs 2 and an even
-free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
-that has 6 of 10 at minute 10 often keeps them and wins at 18.
+all; a landing goal for commanders (Take and keep only walks). Known limits in the computer's own games, both from the set of 12 in
+README "Territories", with no winner at the 60-minute cap since rivals grow outward:
+- **An even 2 vs 2** (Twin Valleys, seed 6): 6 to 6 for most of an hour, 7 to 5 at the end and no clock running. 35.5 minutes before.
+- **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3, and left to play on it is won by territories at 62. One mast
+  goes back and forth by sea, four times in the hour and about ten minutes or more apart, and each time a clock starts or stops.
 
-Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
+**Supply lines** and blockades: built Dec 22 2026, a switch of the Territories Victory, on by default (README "Supply lines"). Open:
+- **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
+  an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
+- Is mild right (no pay, half-speed reload, then not counting), and 30 s and 2 minutes? No robot loses health for it.
+- **Rivals growing outward** (the owner, Dec 22 2026: no "rat race" of a few robots trading far territories): built the same day, README
+  "Territories" (`ttyZones`, `ttySettle`). Open: whether one territory past their built-up ground is the right reach on the biggest maps.
+- **A relay mast at home:** an enemy on it takes that territory, but the Command Base goes on supplying its neighbours. Fair, or too kind?
+- On a few maps the 60% can't be had without an enemy's home territory: Three Mesas with three players, The Hard Crossing, High Relay
+  and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
+- Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
+
+Next, in order: **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
 edge. (Moving night and Local storms are built, Dec 22 2026: README, two Rules for Large maps and up. Open: whether the
 last base to get dark on a wide map has it easier; a storm that carries lightning to towers; sound panned to a storm's side.)
-Not decided: Ithaca I or random planets, how harsh
-being cut off is (suggested mild). Decided (the owner, Dec 22 2026): 120 robots each on the Global War map, 90 elsewhere.
+Not decided: Ithaca I or random planets. Decided (the owner, Dec 22 2026): 120 robots each on the Global War map, 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 
