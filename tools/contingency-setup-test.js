@@ -1,5 +1,5 @@
 // Contingency's setup screens (js/contingency-setup.js) in a browser: every callsign, difficulty and Advanced option reaches
-// the run, the same choices give the same run, the start's show and its skip, Back and Escape, the Campaigns screen with
+// the run, each callsign's dossier, the same choices give the same run, the start's show and its skip, Back and Escape, the Campaigns screen with
 // none, one and five, Continue, Delete (asked first), Replace, a file saved and loaded, and nothing cut off or overlapping
 // at 1280 x 720, 1600 x 900, 1920 x 1080 and on a phone. About a minute.
 // Usage: node tools/contingency-setup-test.js [url]   (no url: it serves the repository itself on a free port)
@@ -74,16 +74,26 @@ function fill(n) {
   /* ---- New campaign: the callsigns */
   await reopen(0);
   check('with no campaigns it opens on New campaign, the focus on the picked callsign', (await sheet()) === 'new' && await E(() => document.activeElement.dataset.x === 'cs' && document.activeElement.getAttribute('aria-checked') === 'true'));
-  const words = await E(() => CONT_CALLSIGNS.map((c) => [c.who, c.perk, CONT_CARDS[c.card].name]));
+  const words = await E(() => CONT_CALLSIGNS.map((c, k) => [c.who, ...CONT_FACTIONS[k].battle, CONT_FACTIONS[k].weak]));
   for (let k = 0; k < 4; k++) {
     if (k) await p.keyboard.press('ArrowRight');
     const v = await E(() => ({ cs: CGN.cs, txt: document.getElementById('cgs-banner').textContent, c: getComputedStyle(document.getElementById('screen-contingency')).getPropertyValue('--c').trim(), foc: document.activeElement.dataset.k, tabs: [...document.querySelectorAll('.cgs-pick')].filter((b) => b.tabIndex === 0).length, em: document.querySelector('.cgs-emblem img').getAttribute('src'), lon: CGA.ty, moon: CGA.tm, dn: [...document.querySelectorAll('.cgs-dn')].map((n) => n.textContent).join(), col: CONT_CS_COLORS[CGN.cs], name: CONT_CS_NAMES[CGN.cs] }));
     const others = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'].filter((c) => c !== v.name).join();
-    check(`${v.name}: arrows pick it; the banner says who, the perk and the card; its colour, emblem, view and rivals`, v.cs === k && v.foc === String(k) && v.tabs === 1 && words[k].every((w) => v.txt.includes(w)) && v.c === v.col && v.em.includes(v.name.toLowerCase()) && v.dn === others && v.moon === (k === 3 ? 1 : 0), v);
+    check(`${v.name}: arrows pick it; the banner says who, the strength in battle and the weakness; its colour, emblem, view and rivals`, v.cs === k && v.foc === String(k) && v.tabs === 1 && words[k].every((w) => v.txt.includes(w)) && v.c === v.col && v.em.includes(v.name.toLowerCase()) && v.dn === others && v.moon === (k === 3 ? 1 : 0), v);
   }
   check('every emblem loads, large and small', await E(async () => (await Promise.all([0, 1, 2, 3].flatMap((k) => [0, 1].map((s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth === (s ? 128 : 512)); i.onerror = () => ok(false); i.src = cgsEmblem(k, s); }))))).every(Boolean)));
   await p.click('.cgs-pick[data-k="1"]');
   check('a click picks one too', await E(() => CGN.cs === 1 && document.querySelector('.cgs-pick[data-k="1"]').getAttribute('aria-checked') === 'true'));
+
+  /* ---- the dossier: the drawer with the picked callsign's globe strength, card, milestone and orders */
+  await p.click('#cgs-dosb');
+  const dos = () => E(() => { const D = document.getElementById('cgs-dos'); D.getAnimations().forEach((a) => a.finish()); const k = CGN.cs, F = CONT_FACTIONS[k], t = D.textContent, C = CONT_CARDS[CONT_CALLSIGNS[k].card]; return { open: !D.hidden, k, all: [...F.globe, C.name, F.mile, ...F.orders.flat().flatMap((o) => [CONT_ORDERS[o].name, CONT_ORDERS[o].desc])].every((w) => t.includes(w)), years: CONT_ORDER_AT.every((y) => t.includes(`T+${y}`)), exp: document.getElementById('cgs-dosb').getAttribute('aria-expanded'), foc: document.activeElement.id || document.activeElement.className, inert: document.querySelector('.cgs-who').inert, y: Math.round(D.getBoundingClientRect().top) }; });
+  let d0 = await dos(); check('Sealed orders opens the dossier of the callsign picked by a click, all of it, the focus in it', d0.open && d0.k === 1 && d0.all && d0.years && d0.exp === 'true' && d0.foc === 'cgs-dosx' && d0.inert, d0);
+  for (const k of [3, 0, 2]) { await p.click(`.cgs-mini[data-k="${k}"]`); const d = await dos(); check(`the dossier's emblems turn to callsign ${k}, picked on the screen too, nothing moving`, d.open && d.k === k && d.all && d.exp === 'true' && /cgs-mini.*on/.test(d.foc) && d.y === d0.y && await E((k) => document.querySelector(`.cgs-pick[data-k="${k}"]`).getAttribute('aria-checked') === 'true' && document.querySelector('.cgs-name').textContent === CONT_CS_NAMES[k], k), d); }
+  await p.keyboard.press('ArrowLeft'); d0 = await dos(); check('arrows turn them too', d0.open && d0.k === 1 && /cgs-mini.*on/.test(d0.foc), d0);
+  await p.keyboard.press('Escape'); d0 = await dos(); check('Escape puts it away, the focus back on its button', !d0.open && d0.exp === 'false' && d0.foc === 'cgs-dosb' && !d0.inert && (await sheet()) === 'new', d0);
+  await p.click('#cgs-dosb'); await p.click('#cgs-advb'); check('Advanced takes its place', await E(() => document.getElementById('cgs-dos').hidden && !document.getElementById('cgs-adv').hidden && document.getElementById('cgs-dosb').getAttribute('aria-expanded') === 'false'));
+  await p.click('#cgs-advx'); await p.click('#cgs-dosb'); await p.click('#cgs-dosx'); d0 = await dos(); check('Done puts the dossier away', !d0.open && !d0.inert && d0.k === 1, d0);
 
   /* ---- the difficulty */
   await p.focus('.cgs-step[aria-checked="true"]');
@@ -178,6 +188,15 @@ function fill(n) {
     for (let k = 0; k < 4; k++) { await X((k) => cgsPick('cs', k), k); await q.waitForTimeout(60); out.push(...(await X(layout)).map((s) => `${k}: ${s}`)); }
     await X(() => { cgsDrawer(true); for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { /* no end */ } } }); out.push(...(await X(() => { const d = document.getElementById('cgs-adv'), r = d.getBoundingClientRect(), bad = []; if (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth) bad.push('the drawer is off the screen'); if (document.getElementById('screen-contingency').classList.contains('cgs-wide') && d.scrollHeight > d.clientHeight + 1) bad.push('the drawer scrolls'); for (const e of d.querySelectorAll('.cg-row')) if (e.scrollWidth > e.clientWidth + 1) bad.push('a row is cut off: ' + e.textContent.slice(0, 30)); return bad; })).map((s) => 'Advanced: ' + s));
     await X(() => cgsDrawer(false));
+    for (let k = 0; k < 4; k++) out.push(...(await X((k) => {
+      cgsPick('cs', k); cgsDrawer(true, 'cgs-dos'); for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { /* no end */ } }
+      const d = document.getElementById('cgs-dos'), r = d.getBoundingClientRect(), wide = document.getElementById('screen-contingency').classList.contains('cgs-wide'), bad = [];
+      if (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth) bad.push('off the screen');
+      if (d.scrollWidth > d.clientWidth + 1 || (wide && d.scrollHeight > d.clientHeight + 1)) bad.push('it scrolls');
+      if (wide && r.top < document.querySelector('.cgs-head').getBoundingClientRect().bottom - 1) bad.push('over the title');
+      for (const e of d.querySelectorAll('.cgs-order, .cgs-plate, .cgs-when, .cgs-mile, h3')) if (e.scrollWidth > e.clientWidth + 1) bad.push('cut off: ' + e.textContent.slice(0, 30));
+      cgsDrawer(false); return bad;
+    }, k)).map((s) => `dossier ${k}: ${s}`));
     check(`${tag}: nothing cut off, overlapping or out of reach`, !out.length, [...new Set(out)]);
   };
   for (const [w, h] of [[1280, 720], [1600, 900], [1920, 1080]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); await sizes(p, `${w} x ${h}`); }

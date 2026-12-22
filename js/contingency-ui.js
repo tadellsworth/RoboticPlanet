@@ -656,6 +656,8 @@ function cgCardAct(act, gid, to) {
 
 /* ------------------------------------------------------------------ the sheets: new run, Spend, battles, report */
 
+/** The buttons in el do what their data-x says (cgSheetAct): once for each piece of a sheet as it's drawn. */
+function cgWire(el) { el.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => cgSheetAct(b.dataset.x, b.dataset); }); }
 function cgSheet(kind) {
   CG.sheet = kind;
   const el = $('cg-sheet'), box = $('cg-sheet-box');
@@ -665,7 +667,7 @@ function cgSheet(kind) {
   const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver }[kind]();
   box.innerHTML = html;
   box.scrollTop = 0;
-  box.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => cgSheetAct(b.dataset.x, b.dataset); });
+  cgWire(box);
   cgSync(); // (the globe makes room for a docked sheet or a setup screen's deck; the battle card goes under its territory)
   if (CGS_SETUP[kind]) cgsOpened(kind);
   const first = box.querySelector('.cg-focus') || box.querySelector('button');
@@ -861,7 +863,7 @@ function cgSheetAct(x, d) {
     cgsPick(x, d.k);
     return;
   }
-  if (x === 'adv') { cgsDrawer(); return; }
+  if (x === 'adv' || x === 'dos') { cgsDrawer(undefined, `cgs-${x}`); return; }
   if (x === 'start') {
     cgReadNew();
     const before = cgsBefore();

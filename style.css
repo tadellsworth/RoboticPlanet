@@ -2989,7 +2989,15 @@ body.replaying #watch-card { display: none !important; }
 .cgs-plate .cg-lbl { display: block; color: color-mix(in srgb, var(--c) 60%, #cfe3ec); letter-spacing: 0.1em; }
 .cgs-plate b { display: block; margin-top: calc(var(--u) * 7); font: 700 max(14px, calc(var(--u) * 18))/1.1 var(--cg-disp); letter-spacing: 0.03em; color: #fff; }
 .cgs-plate p { margin: calc(var(--u) * 6) 0 0; font-size: var(--fs); line-height: 1.36; color: #dcecf2; text-wrap: pretty; }
-.cgs-plate-perk p { margin-top: calc(var(--u) * 8); font: 600 max(13.5px, calc(var(--u) * 15.5))/1.4 var(--cg-disp); letter-spacing: 0; color: #fff; text-wrap: balance; }
+.cgs-plate-weak { border-color: rgba(255, 196, 87, 0.34); } .cgs-plate-weak::before { background: var(--cg-warn); } .cgs-plate-weak .cg-lbl { color: var(--cg-warn); }
+/* (the same height for every callsign, the tallest one's, so nothing moves as you pick) */
+.cgs-wide .cgs-new { --gap: calc(var(--u) * 12); } .cgs-wide .cgs-banner .cgs-plate { box-sizing: border-box; min-height: max(108px, calc(var(--u) * 130)); padding-block: calc(var(--u) * 9.5); }
+/* the way into the dossier, along the plates' foot */
+.cgs-file { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: calc(var(--u) * 12); min-height: max(34px, calc(var(--u) * 42)); padding: 0 calc(var(--u) * 13); font: inherit; color: #fff; text-align: left; cursor: pointer; background: color-mix(in srgb, var(--c) 20%, rgba(2, 7, 13, 0.86)); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); transition: background 0.15s, border-color 0.15s; }
+.cgs-file:hover, .cgs-file[aria-expanded="true"] { background: color-mix(in srgb, var(--c) 34%, rgba(2, 7, 13, 0.86)); border-color: var(--c); }
+.cgs-file b { display: flex; align-items: center; gap: calc(var(--u) * 9); font: 700 max(14px, calc(var(--u) * 17))/1 var(--cg-disp); letter-spacing: 0.03em; } .cgs-file .cgo-ic { color: var(--c); }
+.cgs-file small { margin-left: auto; font: 500 max(12px, calc(var(--u) * 13.5))/1 var(--cg-mono); color: #cfe3ec; white-space: nowrap; }
+.cgs-file > i { width: 7px; height: 7px; margin: 4px 3px 0 0; border: solid var(--c); border-width: 2px 0 0 2px; transform: rotate(45deg); }
 .cgs-plate-card { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); border-top-color: color-mix(in srgb, var(--c) 60%, transparent); }
 /* a new pick: the name in from the side, the emblem struck down, the words after them */
 @keyframes cgs-in-x { from { transform: translateX(calc(var(--u) * -46)); opacity: 0; } }
@@ -3054,6 +3062,23 @@ body.replaying #watch-card { display: none !important; }
 .cgs-advg select { flex: none; width: max(126px, calc(var(--u) * 164)); } .cgs-advg input[type=text] { width: 122px; flex: none; }
 #screen-contingency .cgs-advg input[type=checkbox] { flex: none; margin: 10px 0 10px 10px; }
 .cgs-dn { display: flex; align-items: center; gap: 10px; min-width: 0; font: 600 max(12px, calc(var(--u) * 14))/1 var(--cg-disp); letter-spacing: 0.04em; color: var(--c); } .cgs-dn img { width: calc(var(--u) * 34); height: calc(var(--u) * 34); min-width: 26px; min-height: 26px; flex: none; }
+/* the dossier: the other drawer. Two plates, the three orders a row each, the milestone; the four small emblems turn its pages */
+.cgs-deck .cgs-dos { max-height: calc(100vh - var(--u) * 92 - 24px); padding-block: calc(var(--u) * 14); color: #dcecf2; }
+/* (as tall for every callsign, so the emblems stay under the pointer as you turn from one to the next) */
+.cgs-wide .cgs-dos:not([hidden]) { box-sizing: border-box; display: flex; flex-direction: column; min-height: min(calc(100vh - var(--u) * 92 - 24px), max(576px, calc(var(--u) * 628))); } .cgs-wide .cgs-dos > * { flex: none; } .cgs-wide .cgs-dos .cgs-mile { margin-top: auto; }
+.cgs-dos > header { gap: calc(var(--u) * 14); margin: 0 0 calc(var(--u) * 10); } .cgs-dos > header h3 { display: flex; flex-direction: column; gap: 6px; font-size: max(17px, calc(var(--u) * 24)); letter-spacing: 0.05em; } .cgs-dos > header h3 small { font: 500 max(14px, calc(var(--u) * 16.5))/1.2 var(--cg-disp); letter-spacing: 0; text-transform: none; color: #dcecf2; }
+.cgs-minis { display: flex; gap: calc(var(--u) * 6); margin-left: auto; }
+.cgs-mini { width: max(36px, calc(var(--u) * 44)); height: max(36px, calc(var(--u) * 44)); padding: 3px; background: none; border: 1px solid transparent; border-bottom: 2px solid color-mix(in srgb, var(--c) 40%, transparent); cursor: pointer; }
+.cgs-mini img { display: block; width: 100%; height: 100%; filter: saturate(0.55) brightness(0.72); } .cgs-mini:hover img, .cgs-mini.on img { filter: none; } .cgs-mini.on { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
+.cgs-dos .cgs-plate b { margin-top: calc(var(--u) * 5); font-size: max(14px, calc(var(--u) * 16)); } .cgs-dos .cgs-plate p { margin-top: calc(var(--u) * 4); } .cgs-dos .cgs-plate { padding-block: calc(var(--u) * 9); }
+.cgs-dos .cgs-rule { margin: calc(var(--u) * 13) 0 calc(var(--u) * 7); font-size: var(--fs); line-height: 1.3; }
+.cgs-orders { list-style: none; margin: 0; padding: 0; }
+.cgs-orders li { display: grid; grid-template-columns: max(62px, calc(var(--u) * 78)) 1fr auto 1fr; column-gap: calc(var(--u) * 12); padding: calc(var(--u) * 9.5) 0; border-top: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.cgs-when { margin: 0; display: flex; flex-direction: column; gap: 6px; } .cgs-when b { font: 700 max(13px, calc(var(--u) * 15))/1.2 var(--cg-disp); letter-spacing: 0.04em; color: var(--c); } .cgs-when small { font: 500 max(12px, calc(var(--u) * 13.5))/1 var(--cg-mono); color: #dcecf2; }
+.cgs-order b { display: flex; align-items: center; gap: 7px; font: 700 max(14px, calc(var(--u) * 16))/1.2 var(--cg-disp); color: #fff; } .cgs-order .cgo-ic { color: var(--c); }
+.cgs-order p { margin: calc(var(--u) * 5) 0 0; font-size: var(--fs); line-height: 1.34; text-wrap: pretty; }
+.cgs-or { font-size: var(--fxs); line-height: 1.7; color: var(--cg-mut); }
+.cgs-mile { margin: 0; padding-top: calc(var(--u) * 11); border-top: 1px solid color-mix(in srgb, var(--c) 28%, transparent); font-size: var(--fs); line-height: 1.4; } .cgs-mile b { color: var(--c); font-weight: 600; margin-right: 4px; }
 .cgs-deck .cgs-who { position: relative; padding: 0; } .cgs-who::after, .cgs-diff::after { content: ''; position: absolute; inset: -1px; z-index: 3; background: rgba(2, 5, 10, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.2s; } .cgs-deck.adv .cgs-who::after, .cgs-deck.adv .cgs-diff::after { opacity: 1; }
 
 /* the Campaigns screen: a card a campaign, the last one played the large one */
@@ -3113,6 +3138,7 @@ body.replaying #watch-card { display: none !important; }
 .cgs-tall .cgs-deck .cgs-adv { padding: 14px; max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); }
 .cgs-tall .cg-slot, .cgs-tall .cg-slot.first { grid-template: "e n g" auto "e i g" auto "b b b" auto / 64px minmax(0, 1fr) auto; gap: 5px 12px; padding: 12px; min-height: 0; } .cgs-tall .cgs-gs { gap: 6px; } .cgs-tall .cg-slot-btns { margin-top: 5px; }
 .cgs-tall .cg-slot .cgs-nm { font-size: clamp(16px, 5vw, 26px); letter-spacing: 0.01em; } #screen-contingency.cgs-tall .cg-slot-btns .btn { min-height: 44px; } .cgs-tall .cgs-gauge { width: 54px; } .cgs-tall .cgs-gauge small { letter-spacing: -0.02em; }
+@media (max-width: 640px) { .cgs-tall .cgs-dos .cgs-plates, .cgs-tall .cgs-orders li { grid-template-columns: 1fr; row-gap: 8px; } .cgs-tall .cgs-dos > header { flex-wrap: wrap; } .cgs-tall .cgs-dos > header h3 { flex: 1 1 60%; } .cgs-tall .cgs-dos .cgs-minis { order: 3; width: 100%; margin: 0; } .cgs-tall .cgs-dos .cgs-mini { flex: 1; height: 44px; } .cgs-tall .cgs-dos .cgs-mini img { width: 36px; height: 36px; margin: auto; } .cgs-tall .cgs-when { flex-direction: row; gap: 12px; align-items: baseline; } }
 @media (max-width: 640px) { .cgs-tall .cgs-advg { grid-template-columns: 1fr; gap: 14px; } }
 
 /* the top bar's emblem */

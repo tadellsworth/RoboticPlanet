@@ -47,16 +47,12 @@ const CONT_MURMUR = 4; // (a battle's side for the Murmur)
 const CONT_CS_NAMES = ['COBALT', 'VERMILION', 'VIRIDIAN', 'TYRIAN'];
 const CONT_CS_COLORS = ['#38d4ff', '#ff5a6e', '#5be06c', '#b36bff'];
 const CONT_DOCTRINES = ['balanced', 'turtle', 'raider', 'rusher', 'tycoon'];
-/** Each callsign: who sent it (LORE.md, The four vanguards), its perk (every battle) and its own card (CONTINGENCY.md, Factions). */
+/** Each callsign: who sent it (LORE.md, The four vanguards) and its own card; what it's good and bad at is in CONT_FACTIONS (js/contingency-orders.js). */
 const CONT_CALLSIGNS = [
-  { who: 'A federation of coastal cities, losing them to the sea and the war. Wrote the Accord\'s road standards.',
-    perk: 'Roads, bridges and tunnels cost 25% less and go down 25% faster', card: 'road' },
-  { who: 'A mountain republic of mining houses. Built most of the war\'s machines, then the Foundry designs.',
-    perk: 'Ore Mines and Smelters work 15% faster', card: 'surge' },
-  { who: 'An agricultural union whose farmland the war burned. Designed the Bio Farms and Agribots.',
-    perk: 'Bio Farms and Agribots work 20% faster', card: 'reseed' },
-  { who: 'A merchant league of orbital stations. Paid for the Pathfinder, back when the powers still cooperated.',
-    perk: 'Trade Posts give 20% better rates', card: 'credit' },
+  { who: 'A federation of coastal cities, losing them to the sea and the war. Wrote the Accord\'s road standards.', card: 'road' },
+  { who: 'A mountain republic of mining houses. Built most of the war\'s machines, then the Foundry designs.', card: 'surge' },
+  { who: 'An agricultural union whose farmland the war burned. Designed the Bio Farms and Agribots.', card: 'reseed' },
+  { who: 'A merchant league of orbital stations. Paid for the Pathfinder, back when the powers still cooperated.', card: 'credit' },
 ];
 const CONT_REFITS = {
   heavy:    { name: 'Heavier Kit', cost: 16, desc: '+2 warbots in every battle' },

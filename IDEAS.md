@@ -70,7 +70,6 @@ One line each; the section named holds the detail.
 - Clear ground options; a curving ridge (*Clear ground*, *Terraforming stage 5*).
 - Radiation: Dome shelter, drifting fallout, decontamination, ruins salvaged (*Radiation*).
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
-- The callsign screen with each faction's strengths, weakness and orders (*Contingency: deeper factions*).
 
 **Maps and modes**
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
@@ -1297,13 +1296,10 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
-In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, and
-the Sealed orders panel (CONTINGENCY.md, Factions; README, Contingency). The owner approved the list, revised from
-November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
+In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, the
+Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
+Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
 Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
-- **The callsign screen** (approved: a rail of four callsigns, and a dossier with strengths, weakness and orders) goes into
-  the new setup screen, which is in (js/contingency-setup.js): New campaign's banner is filled from data, one entry of
-  `CGS_PLATES` a plate (today the perk and the card). Until then the panel's last row folds out your own callsign's.
 - A signature unit only one faction can build, if the owner wants one.
 - Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
   button on the territory's card).
