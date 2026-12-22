@@ -4521,7 +4521,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     enemy 57 times in all (133), one mast at most 4 times in a game. Of 155 territories taken, 2 lay more than one past the
     taker's built-up ground by land, each by a robot or two on another errand (10 more were taken from the sea or across it); of 965
     bands sent, none of under five robots went that far, and a robot sent to a mast had 11 tiles to go on average. A colony that never leaves
-    home loses by capture in about 14 minutes. Known limits (IDEAS.md): an even 2 vs 2, and one Islands game, without a winner in the hour.
+    home loses by capture in about 14 minutes. Known limits (IDEAS.md): an even 2 vs 2, and one
+    Islands game (won at 62 when left to play on), without a winner in the hour.
   - Tests: `territories-test.js` (rules, layouts, supply lines, saves, replay, two devices, the commander's goal), `territories-e2e.js` and `supply-e2e.js` (in the browser).
 - **Supply lines** (Dec 2026; a switch of the Territories Victory, `opts.supply` / `settings.supply`, on by default in the menus;
   in `js/territories.js`, numbers in `SUP`, state in `S.terr.sup` and on each mast: `s` seconds without a line, `up` the mast its
