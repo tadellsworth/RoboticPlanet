@@ -10390,7 +10390,7 @@ function render(dtReal) {
   if (typeof t5Marks === 'function') t5Marks(ctx, ox, oy, z, v0, v1); // (stage 5: a Leveller's hill and the dust at its cut: js/terraform5.js)
   if (typeof paintMarks === 'function') paintMarks(ctx, ox, oy, z); // (the Boosts menu's Terrain painter: its brush under the cursor, js/painter.js)
   if ((S.seams || S.sbed) && typeof t3Marks === 'function') t3Marks(ctx, ox, oy, z, v0, v1); // (the found seams' survey marks and a drill's line to its seam: js/terraform3.js)
-  if (!SKY.mixed) drawReedLights(ctx, ox, oy, z, v0, v1); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
+  drawReedLights(ctx, ox, oy, z, v0, v1); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
   drawSeepShimmer(ctx, ox, oy, z, v0, v1); // (the slow shimmer in the oil seeps' sheen)
   if (S.tun && !SKY.mixed) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, true);
@@ -10400,7 +10400,6 @@ function render(dtReal) {
     // (where Moving night has several lights in view, all that glows on the ground at night goes on one layer: skyGlow)
     skyGlow(ctx, ox, oy, z, v0, v1, SKY.mixed ? (g, a, b) => {
       drawBiomeGlow(g, ox, oy, z);
-      drawReedLights(g, ox, oy, z, a, b);
       if (S.tun) drawTunnelGlow(g, ox, oy, z, a, b);
       nl(g, a, b);
       drawRoadGlow(g, ox, oy, z, a, b);

@@ -4559,7 +4559,7 @@ function newGame(opts) {
   if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
   if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
-  if ((opts.movingNight || opts.localStorms) && !opts.mission && typeof skiesStart === 'function') skiesStart(opts); // (Moving night and Local storms: js/skies.js)
+  if ((opts.movingNight || opts.localStorms) && typeof skiesStart === 'function') skiesStart(opts); // (Moving night and Local storms: js/skies.js)
   if (opts.setup) opts.setup(S);
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
   if (spaceMap() && mode === 'versus' && !hand) spaceSetup(seed); // (space: the drifting asteroids' lanes and the derelict modules)

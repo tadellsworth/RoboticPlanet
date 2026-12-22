@@ -50,6 +50,13 @@ function skyStateAt(x, y) { return skyState(mnClock(x, y)); }
 /** Draw what stands at (x, y) in the light there, until the next skyAt or skyBack. */
 function skyAt(x, y) { if (SKY.mixed) skySet(skyState(mnClock(x, y))); }
 function skySet(st) { TOD.state = st; TOD.active = st.a !== 'day' || st.b !== 'day'; }
+/** How strongly what glows at night glows at (x, y): fxNight or duskWake there. For lights drawn one by one at full sharpness (skyGlow's layer is half the size). */
+function skyWake(x, y) {
+  const c = mnClock(x, y), n = clamp(skyState(c).pools / 0.8, 0, 1);
+  if (n >= 1 || typeof duskEnv !== 'function' || typeof DUSK_BIOMES === 'undefined') return n;
+  const D = duskEnv(c), B = DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)))];
+  return D.dawn || !B || !B.wake ? n : Math.max(n, B.wake * duskSmooth(0.25, 0.85, D.h) * Math.min(1, D.env * 1.4)); // (duskWake, there)
+}
 /** Back to the light at the middle of the view. */
 function skyBack() { if (SKY.mixed) { TOD.state = SKY.st; TOD.active = SKY.active; } }
 

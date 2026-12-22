@@ -9642,7 +9642,7 @@ function updateTurret(b, def, dt) {
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
   // (A Keep taken, or a turret handed over with its colony, drops the target it was tracking: it's on its side now.)
   if (target && (target.dead || target.inside || target.under || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, darkSees(cx, cy, range)); }
+  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = b.shots + (b.stock.crystal || 0) * shotsPer(b);
   if (!target) {
@@ -9772,7 +9772,7 @@ function bunkerFire(b, def, dt) {
   b.gcd = BUNKER_FIRE * (keep ? 1 : auraRate(b));
   const cx = b.x + 0.5, cy = b.y + 0.5;
   const reach = def.keep ? KEEP.fire : keep ? def.fire : def.range + auraRange(b);
-  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true, false, false, darkSees(cx, cy, reach));
+  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true, false, false, S.mn ? darkSees(cx, cy, reach) : null);
   if (!target) return;
   let fired = 0;
   for (const id of b.garrison) {
@@ -31274,7 +31274,7 @@ function updateMinigun(b, def, dt) {
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
   if (target && (target.dead || target.inside || target.under || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, darkSees(cx, cy, range)); }
+  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = (b.rounds || 0) + (b.stock.ammo || 0) * g.rounds;
   b.spin = clamp((b.spin || 0) + ((target && ammo > 0 ? 1 : -1) * dt) / g.spin, 0, 1);
