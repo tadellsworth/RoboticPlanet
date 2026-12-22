@@ -428,7 +428,7 @@ function watchBand(r) {
 }
 
 /**
- * Everything colony P is up to, the most important first, read from the computer's own plans (P.stormOn, P.march and
+ * Everything colony P is up to, the most important first, read from the computer's own plans (P.stormOn, P.cmd, P.march and
  * P.siegeAt, P.homeCall, its Missiles and bombers, P.raid, P.pushOn, P.massFor: see js/ai.js) and what it has (`army`:
  * its warbots). Shared by the report here (watchDoing: the first) and the scouts of your own games (js/scout.js), which
  * each put it in their own words. Each is { kind, s (how much it matters), x, y (where its band is, when one is out) }
@@ -445,12 +445,14 @@ function watchBand(r) {
 function rivalPlans(P, army) {
   const p = P.id, out = [];
   const target = (at) => { const b = at && inMap(at.x, at.y) ? getE(S.bAt[tIdx(at.x, at.y)]) : null; return b && !b.dead && b.owner >= 0 && b.owner !== p ? b : null; };
-  if (P.stormOn) {
-    const r = rallyById(P.stormOn.id), at = r ? watchBand(r) : null;
-    out.push({ kind: 'storm', s: 100, id: P.stormOn.id, foe: P.stormOn.foe, go: !!P.stormOn.go, n: at ? at.n : 0, x: at && at.x, y: at && at.y });
+  // (a storm led by a commander, P.cmd: aiCommand; it goes in once its group has set off)
+  const cg = P.cmd && P.cmd.storm ? agById(P.cmd.g) : null, storm = P.stormOn || (cg ? { id: cg.flag, foe: P.cmd.foe, go: cg.ord.ph === 'go' || cg.ord.ph === 'strike' } : null);
+  if (storm) {
+    const r = rallyById(storm.id), at = r ? watchBand(r) : null;
+    out.push({ kind: 'storm', s: 100, id: storm.id, foe: storm.foe, go: !!storm.go, n: at ? at.n : 0, x: at && at.x, y: at && at.y });
   }
   const march = P.march && rallyById(P.march);
-  if (march && !(P.stormOn && P.stormOn.id === P.march)) {
+  if (march && !(storm && storm.id === P.march)) {
     const at = watchBand(march);
     out.push({ kind: 'march', s: 80, id: P.march, n: at.n, b: target(P.siegeAt), x: at.x, y: at.y });
   }

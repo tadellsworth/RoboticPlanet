@@ -1859,7 +1859,8 @@ slower than a plain Attack on something undefended (it gathers and marches in ra
 Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
 Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
 of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
-Alloy), only by what a building is worth; should the rivals use them (they have generals of their own, so not now).
+Alloy), only by what a building is worth. Rivals leading their marches with a commander: the owner said yes on
+Dec 22 2026, once the bench passes it (on the bench now).
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
