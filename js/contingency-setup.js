@@ -14,7 +14,7 @@
  */
 
 /** The setup screens (cgSheet kinds): the globe stands beside them, not behind them. */
-const CGS_SETUP = { new: 1, slots: 1, replace: 1 };
+const CGS_SETUP = { new: 1, slots: 1, replace: 1, room: 1 }; // (room: js/contingency-mp-ui.js)
 /**
  * How each callsign's country looks from orbit: where the globe turns (degrees), and Argos in the frame (moon). It
  * suits who they are (LORE.md), and is never where you start: homes are dealt at random with the run.
@@ -191,7 +191,7 @@ function cgNewRun() {
 function cgReadNew() {
   const box = $('cg-sheet-box');
   box.querySelectorAll('[data-doc]').forEach((s) => { CGN.docs[+s.dataset.doc] = s.value; });
-  const ev = $('cg-o-events'); if (ev) { CGN.events = ev.checked; CGN.cap = $('cg-o-cap').checked; CGN.ironman = $('cg-o-iron').checked; CGN.seed = $('cg-o-seed').value.replace(/\D/g, ''); }
+  const ev = $('cg-o-events'); if (ev) { CGN.events = ev.checked; CGN.cap = $('cg-o-cap').checked; if ($('cg-o-iron')) CGN.ironman = $('cg-o-iron').checked; CGN.seed = $('cg-o-seed').value.replace(/\D/g, ''); }
 }
 /** The radio picked in its group: checked, lit, and the one Tab stops at. */
 function cgsMark(sel, k) {
@@ -232,14 +232,14 @@ function cgsDrawer(open, id = cgsDrawerOpen() || 'cgs-adv') {
   if (open === undefined) open = D.hidden;
   cgReadNew();
   if (open && id === 'cgs-dos') { D.innerHTML = cgsDossier(CGN.cs); cgWire(D); }
-  for (const k in CGS_DRAWERS) { const on = open && k === id; $(k).hidden = !on; $(CGS_DRAWERS[k].btn).setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  for (const k in CGS_DRAWERS) if ($(k)) { const on = open && k === id; $(k).hidden = !on; $(CGS_DRAWERS[k].btn).setAttribute('aria-expanded', on ? 'true' : 'false'); }
   $('cgs-deck').classList.toggle('adv', open);
-  $('cgs-advn').textContent = cgsAdvNote();
-  for (const el of $('cgs-deck').querySelectorAll('.cgs-who, .cgs-diff')) el.inert = open; // (under the drawer)
+  if ($('cgs-advn')) $('cgs-advn').textContent = cgsAdvNote();
+  for (const el of $('cgs-deck').querySelectorAll('.cgs-who, .cgs-diff, .cgm-rules')) el.inert = open; // (under the drawer)
   if (open) { D.scrollTop = 0; D.querySelector(CGS_DRAWERS[id].focus).focus({ preventScroll: true }); } else if (was) $(CGS_DRAWERS[was].btn).focus({ preventScroll: true });
 }
 /** The open drawer's id, or ''. */
-function cgsDrawerOpen() { return CG.sheet === 'new' ? Object.keys(CGS_DRAWERS).find((k) => { const D = $(k); return !!D && !D.hidden; }) || '' : ''; }
+function cgsDrawerOpen() { return CG.sheet === 'new' || CG.sheet === 'room' ? Object.keys(CGS_DRAWERS).find((k) => { const D = $(k); return !!D && !D.hidden; }) || '' : ''; }
 
 /* ------------------------------------------------------------------ the Campaigns screen */
 
@@ -290,7 +290,7 @@ function cgSlotsSheet() {
   });
   h += '</ul>';
   if (!n) h += '<div class="cgs-none"><b>No campaigns yet.</b><p>Four vanguards hold the same sealed orders. Take a callsign, and Ithaca I is yours to win.</p></div>';
-  h += `<footer class="cgs-go"><button type="button" class="btn big ${n ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></footer>`;
+  h += `<footer class="cgs-go"><button type="button" class="btn big ${n ? '' : 'primary cg-focus'} cg-tap" data-x="new-camp">New campaign</button><button type="button" class="btn big ghost cg-tap" data-x="m-room">Play with others</button><button type="button" class="btn big ghost cg-tap" data-x="load-file">Load from file</button></footer>`;
   if (n >= CONT.slots) h += `<p class="hint">All ${CONT.slots} slots are taken: a new campaign replaces one, and you pick which.</p>`;
   return h + '</div>';
 }
@@ -324,17 +324,21 @@ function cgsOpened(kind) {
   const box = $('cg-sheet-box'), deck = $('cgs-deck');
   // coming from the main menu, the globe turns in from the side
   if (CGA.fresh) { const v = CGS_VIEW[CGN.cs]; CGA.fresh = false; CG.yaw = (v.lon + 62) * Math.PI / 180; CG.pitch = 0.05; CGA.moon = 0; CGA.vy = CGA.vp = CGA.vm = 0; deck.classList.add('in'); }
-  if (kind === 'new') {
-    cgsLook();
-    $('cgs-adv').addEventListener('change', () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); });
-    $('cgs-adv').addEventListener('input', () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); });
-  } else {
+  if (kind === 'new' || kind === 'room') cgsLook();
+  else {
     const ix = contSlots(), list = cgsList(), at = (e) => { const li = e.target.closest && e.target.closest('.cg-slot'); if (li) cgsPeek(+li.dataset.id); };
     CGA.peekId = 0; CG.peek = null;
     cgsPeek(CG.confirm || (list.some((x) => x.id === ix.active) ? ix.active : list.length ? list[0].id : 0));
     deck.addEventListener('pointerover', at); deck.addEventListener('focusin', at);
   }
-  // arrows in a radio group pick the next one, as everywhere
+  cgsWired(deck);
+}
+/** A deck's fields and keys, once it's drawn: Advanced read as it changes, arrows in a radio group picking the next one, as everywhere. */
+function cgsWired(deck) {
+  const adv = $('cgs-adv'), read = () => { cgReadNew(); $('cgs-advn').textContent = cgsAdvNote(); if (CG.sheet === 'room') cgmSendSettings(); };
+  if (adv) { adv.addEventListener('change', read); adv.addEventListener('input', read); }
+  deck.querySelectorAll('select[data-o]').forEach((s) => { s.onchange = () => cgmSheetAct('m-set', { o: s.dataset.o, k: s.value }); });
+  if ($('cgm-name')) $('cgm-name').onchange = (e) => cgmNamed(e.target.value);
   deck.addEventListener('keydown', (e) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], g = d && e.target.closest('[role="radiogroup"]'); if (!g) return;
     e.preventDefault();

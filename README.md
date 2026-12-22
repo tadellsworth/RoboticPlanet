@@ -7752,7 +7752,10 @@ tools/contingency-atlas-test.js Contingency's territories, borders and crossings
 tools/contingency-factions-test.js the factions and their sealed orders: the rules, the battles, the balance (rules | battle |
                           balance: each alone, side by side), and saves from before them (tools/fixtures) (Node)
 tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
-                          person's report, saves (Node)
+                          person's report, saves (rules); and the room: several devices side by side, the same year on each,
+                          the clock, people dropping, leaving and coming back (room) (Node)
+tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
+                          reloaded, leaving and coming back, two against two (Playwright; serves itself)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser

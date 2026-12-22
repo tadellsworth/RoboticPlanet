@@ -668,7 +668,8 @@
       <label class="mp-field mp-callsign" for="mp-name"><span>Your name</span><input id="mp-name" maxlength="16" autocomplete="nickname" placeholder="Name"></label>
       <div class="mp-doors">
         <section class="mp-pan mp-door"><h3>Host a game</h3><p>Pick the planet and the rules. You get a room code to give the others.</p>
-          <button type="button" id="mp-host" class="btn primary big">Host a game</button></section>
+          <button type="button" id="mp-host" class="btn primary big">Host a game</button>
+          <button type="button" id="mp-host-cg" class="btn ghost">Host a Contingency campaign</button></section>
         <div class="mp-or"><span>or</span></div>
         <section class="mp-pan mp-door"><h3>Join a game</h3><p>Type the five-character room code the host gave you.</p>
           <div class="mp-join">
@@ -865,7 +866,8 @@
      #cg-wash, #cg-rim): the globe
      (#cg-globe, over the stars #cg-stars and the planet #cg-gl: js/contingency-draw.js), its top bar (the Arrival clock, Reserve, the Uplinks and their countdown, the Murmur meter), the territory
      card (#cg-card), the foot (Spend, the year report, End turn) and one sheet at a time over them (#cg-sheet: the
-     Campaigns screen, the new run, Spend, a battle, the report, an offer). -->
+     Campaigns screen, the new run, Spend, a battle, the report, an offer). With several people: js/contingency-mp.js (the rules of the room) and
+     js/contingency-mp-ui.js (its screens). -->
 <div id="screen-contingency" class="screen cg" role="dialog" aria-modal="true" aria-label="Contingency" tabindex="-1" hidden>
   <canvas id="cg-stars" aria-hidden="true"></canvas>
   <div id="cg-wash" aria-hidden="true"><i></i><i></i></div>
@@ -886,6 +888,8 @@
     <span class="cg-chip cg-meterchip" title="The Murmur meter: every battle on the globe feeds it, and the Murmur spread faster the higher it is"><span class="cg-rd"><small>Murmur</small><b id="cg-meter-v">0</b></span><span class="cg-rd2"><span class="cg-seg" id="cg-meter" aria-hidden="true"></span><i>meter of 100</i></span></span>
     <button type="button" class="btn small ghost cg-help" id="cg-help" aria-label="How to play: Contingency">?</button>
   </header>
+  <!-- A campaign with several people (cgmSync): each side's name and what they're doing. -->
+  <ul class="cg-people" id="cg-people" aria-label="Who's playing" hidden></ul>
   <aside class="cg-card" id="cg-card" aria-label="Territory" hidden></aside>
   <footer class="cg-foot" id="cg-foot" hidden>
     <button type="button" class="btn" id="cg-spend">Spend</button>
@@ -3290,6 +3294,7 @@
 <script src="js/contingency-globe.js"></script>
 <script src="js/contingency-orders.js"></script>
 <script src="js/contingency.js"></script>
+<script src="js/contingency-mp.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/fronts.js"></script>
 <script src="js/insight.js"></script>
@@ -3321,6 +3326,7 @@
 <script src="js/contingency-orders-ui.js"></script>
 <script src="js/contingency-setup.js"></script>
 <script src="js/contingency-ui.js"></script>
+<script src="js/contingency-mp-ui.js"></script>
 <script src="js/contingency-battle.js"></script>
 <script src="js/landmarks.js"></script>
 <script src="js/city.js"></script>

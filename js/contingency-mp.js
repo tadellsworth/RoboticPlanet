@@ -58,6 +58,11 @@ const CGM_ACTS = {
 function cgmOwn(O, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(O, k); }
 function cgmCopy(x) { return JSON.parse(JSON.stringify(x)); }
 
+/** The code and the numbers that make a year, as text: part of the game's version (gameVersion, js/net.js), as every device works its years out itself. */
+function cgmVersion() {
+  return [contNewRun, contEndTurn, contMoves, contAiPlan, contAutoResolve, contOrder, contBuyGroup, contAim, contOrderUse, contIncome, contSum, cgmDo, cgmStep, cgmYear, cgmReplay].map(String).join('|') + JSON.stringify([CONT, CONT_CALLSIGNS, CONT_CARDS, CONT_REFITS, CONT_ORDERS, CONT_FX, CONT_MEGA]);
+}
+
 /* ------------------------------------------------------------------ a device in the room */
 
 /**

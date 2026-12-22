@@ -52,7 +52,7 @@ function cgFileBadge() {
 /** Should the panel open by itself: an order waits for your pick, and it hasn't been shown this year? */
 function cgFileDue() {
   const run = CG.run;
-  return !!run && run.phase === 'plan' && contWaiting(run, contMe(run)).length > 0 && CGF.shown !== `${run.seed}:${run.turn}`;
+  return !!run && cgPlans(run) && contWaiting(run, contMe(run)).length > 0 && CGF.shown !== `${run.seed}:${run.turn}`;
 }
 
 /** The Sealed orders panel. */
@@ -81,7 +81,7 @@ function cgFileCall(run, k) {
 }
 /** An order open now: keep one of the two. */
 function cgFileOpen(run, tier, first) {
-  const me = contMe(run), F = contFile(run, me), pair = CONT_FACTIONS[run.sides[me].cs].orders[tier], at = CONT_ORDER_AT[tier], mark = cgMarked(run, tier), early = F.early === tier, by = at - F.mile, plan = run.phase === 'plan';
+  const me = contMe(run), F = contFile(run, me), pair = CONT_FACTIONS[run.sides[me].cs].orders[tier], at = CONT_ORDER_AT[tier], mark = cgMarked(run, tier), early = F.early === tier, by = at - F.mile, plan = cgPlans(run);
   const why = early && by > 0 ? `${contMile(run, me).done ? esc(contMileLine(run, me)) : 'Milestone reached'}: opened ${by} year${by === 1 ? '' : 's'} early. ` : '';
   let h = `<div class="cgo cgo-open"><p class="cgo-top"><b>Order ${CONT_ORDER_N[tier]} · open now</b><small>T+${run.turn}${run.turn < at ? `, due T+${at}` : ''}</small></p><p>${why}Keep one order. The other is struck from the file.</p><div role="radiogroup" aria-label="Order ${CONT_ORDER_N[tier]}: keep one">`;
   for (const k of pair) {
@@ -126,7 +126,7 @@ function cgFileFounding(run) {
 function cgFileAct(x, d) {
   const run = CG.run, box = $('cg-sheet-box'), top = box.scrollTop, open = box.querySelector('.cgo-found') && box.querySelector('.cgo-found').open;
   if (x === 'o-mark') CGF.mark[CONT_ORDERS[d.k].tier] = d.k;
-  if (x === 'o-keep' && contKeepOrder(run, contMe(run), d.k)) { CGF.mark = {}; CG.note = `${CONT_ORDERS[d.k].name} is yours for the campaign.`; }
+  if (x === 'o-keep' && cgDo('keep', d.k)) { CGF.mark = {}; CG.note = `${CONT_ORDERS[d.k].name} is yours for the campaign.`; }
   if (x === 'o-call') cgCallOrder(d.k, $(`cg-call-${d.k}`) ? +$(`cg-call-${d.k}`).value : undefined);
   if (x !== 'o-mark') cgSave();
   cgSheet('file');
@@ -138,7 +138,7 @@ function cgFileAct(x, d) {
 /** Call order k on `target`, and say what came of it. */
 function cgCallOrder(k, target) {
   const run = CG.run, me = contMe(run), n = k === 'harvest' ? contHarvest(run, me) : 0, why = contOrderWhy(run, me, k);
-  if (!contOrderUse(run, me, k, target)) { CG.note = why || 'That order can\'t be called there.'; return false; }
+  if (!cgDo('call', k, target)) { CG.note = why || 'That order can\'t be called there.'; return false; }
   CG.note = { harvest: `Last Harvest: Reserve +${n}.`, garden: `The Atmosphere Engine rises at ${k === 'garden' ? contName(target) : ''}.`, broker: `A truce with ${k === 'broker' ? contSideName(run, target) : ''}, for ${CONT.truceTurns} years. Neither side can break it.`, strike: `A ringfall on ${k === 'strike' ? contName(target) : ''}. Fortification and rank reduced.` }[k];
   return true;
 }
