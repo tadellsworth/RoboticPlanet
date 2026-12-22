@@ -10256,16 +10256,14 @@ function nightDark(b) { return !!b && (murmurCutOn(b) || shorted(b) || murmurDar
 /** A megastructure knocked out or seized and not online yet (MEGA: megaDark in sim.js), for its looks. */
 function megaOut(b) { return typeof megaDark === 'function' && megaDark(b); }
 
-/** Player p's border glowing at dusk and night, a strip at a time (Moving night). */
+/** Player p's border glowing at night (Moving night: on skyGlow's layer). */
 function borderGlow(ctx, ox, oy, z, v0, v1, p) {
   const P = new Path2D(), L = (R.bordersBy && R.bordersBy[p]) || [];
   let any = false;
   for (const g of L) { if (g[3] < v0.x - 1 || g[1] > v1.x + 1 || g[4] < v0.y - 1 || g[2] > v1.y + 1) continue; P.moveTo(ox + g[1] * z, oy + g[2] * z); P.lineTo(ox + g[3] * z, oy + g[4] * z); any = true; }
-  if (any) skyEach(ctx, ox, oy, z, v0, v1, () => {
-    if (!(TOD.state.lights > 0.01)) return;
-    ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]);
-    ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke(P);
-  });
+  if (!any) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]); ctx.strokeStyle = PLAYER_COLORS[p];
+  ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke(P); ctx.restore();
 }
 
 function drawCityGlow(ctx, ox, oy, z, items) {
@@ -10380,34 +10378,42 @@ function render(dtReal) {
   if (S.cave) ctx.restore();
   drawBreachLight(ctx, ox, oy, z); // (the Hollow: daylight down the breach shafts, on the ground graded for the night)
   // (skyEach: a strip at a time, each in its own light, where Moving night has several in view; else once, as it says)
-  skyEach(ctx, ox, oy, z, v0, v1, (a, b) => {
+  const lava = () => skyEach(ctx, ox, oy, z, v0, v1, (a, b) => {
     drawLavaGlow(ctx, ox, oy, z, a, b);
     drawLavaLife(ctx, ox, oy, z, a, b); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
-    drawBiomeGlow(ctx, ox, oy, z);
-  });
+  }, 3);
+  if (!SKY.mixed || S.lava || lavaMap()) lava();
+  if (!SKY.mixed) drawBiomeGlow(ctx, ox, oy, z); // (else with the night's other lights, below: skyGlow)
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
   if (S.tunnels && typeof tunSealedEnds === 'function') tunSealedEnds(ctx, ox, oy, z, v0, v1); // (a tunnel's end whose portal was lost: js/tunnel.js)
   if ((S.tunnels || S.drills) && typeof tunMarks === 'function') tunMarks(ctx, ox, oy, z, v0, v1); // (your tunnels, faint, and the drilling you heard: js/tunnel.js)
   if (typeof t5Marks === 'function') t5Marks(ctx, ox, oy, z, v0, v1); // (stage 5: a Leveller's hill and the dust at its cut: js/terraform5.js)
   if (typeof paintMarks === 'function') paintMarks(ctx, ox, oy, z); // (the Boosts menu's Terrain painter: its brush under the cursor, js/painter.js)
   if ((S.seams || S.sbed) && typeof t3Marks === 'function') t3Marks(ctx, ox, oy, z, v0, v1); // (the found seams' survey marks and a drill's line to its seam: js/terraform3.js)
-  skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawReedLights(ctx, ox, oy, z, a, b)); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
+  if (!SKY.mixed) drawReedLights(ctx, ox, oy, z, v0, v1); // (zoomed in, each Stalk's rings lit: js/reedcane.js)
   drawSeepShimmer(ctx, ox, oy, z, v0, v1); // (the slow shimmer in the oil seeps' sheen)
   if (S.tun && !SKY.mixed) drawTunnelGlow(ctx, ox, oy, z, v0, v1);
   if (S.wildlife) drawFreshRidges(ctx, ox, oy, z, true);
   if (S.cave) { ctx.save(); caveClip(ctx, ox, oy, z, false); }
   if (typeof natureLight === 'function') {
-    const nl = (g, a, b) => natureLight(g, ox, oy, z, a, b); // (skyGlow: where Moving night has several lights in view, the night's on one layer, the tunnels' glow with them)
-    skyGlow(ctx, ox, oy, z, v0, v1, SKY.mixed && S.tun ? (g, a, b) => { drawTunnelGlow(g, ox, oy, z, a, b); nl(g, a, b); } : nl, nl);
+    const nl = (g, a, b) => natureLight(g, ox, oy, z, a, b);
+    // (where Moving night has several lights in view, all that glows on the ground at night goes on one layer: skyGlow)
+    skyGlow(ctx, ox, oy, z, v0, v1, SKY.mixed ? (g, a, b) => {
+      drawBiomeGlow(g, ox, oy, z);
+      drawReedLights(g, ox, oy, z, a, b);
+      if (S.tun) drawTunnelGlow(g, ox, oy, z, a, b);
+      nl(g, a, b);
+      drawRoadGlow(g, ox, oy, z, a, b);
+      drawStreetLights(g, ox, oy, z, a, b);
+      for (let p = 0; p < S.players.length && !R.terrOff; p++) borderGlow(g, ox, oy, z, a, b, p);
+    } : nl, nl);
   } // (the Ring's light and the aurora, light on the water, wet roads at night: js/nature.js)
   if (S.cave) ctx.restore();
   drawWaterRipples(ctx, ox, oy, z, v0, v1);
   drawSeaLife(ctx, ox, oy, z, v0, v1);
-  skyEach(ctx, ox, oy, z, v0, v1, (a, b) => {
-    drawRoadGlow(ctx, ox, oy, z, a, b);
-    drawRailPower(ctx, ox, oy, z, a, b); // (the track's power: its live rail, current, halo at night, trains' sparks)
-    drawStreetLights(ctx, ox, oy, z, a, b);
-  });
+  if (!SKY.mixed) drawRoadGlow(ctx, ox, oy, z, v0, v1);
+  if (S.rail || !SKY.mixed) skyEach(ctx, ox, oy, z, v0, v1, (a, b) => drawRailPower(ctx, ox, oy, z, a, b), 3); // (the track's power: its live rail, current, halo at night, trains' sparks)
+  if (!SKY.mixed) drawStreetLights(ctx, ox, oy, z, v0, v1);
   if (R.void) ctx.restore();
   if (S.caves && typeof mouthsUnder === 'function') mouthsUnder(ctx, ox, oy, z); // (the cave mouths' throats, the light through them and their cheeks of rock)
 
@@ -10427,8 +10433,8 @@ function render(dtReal) {
     }
     ctx.stroke();
     // At dusk and night the border glows: a soft, wider line of light under the dashes.
-    if (SKY.mixed) borderGlow(ctx, ox, oy, z, v0, v1, p); // (Moving night: only where it is dark)
-    else if (TOD.active && TOD.state.lights > 0.01) {
+    // (With several lights in view, on skyGlow's layer: borderGlow.)
+    if (!SKY.mixed && TOD.active && TOD.state.lights > 0.01) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([]);
       ctx.globalAlpha = 0.22 * TOD.state.lights; ctx.lineWidth = Math.max(3, z * 0.22); ctx.stroke();
       ctx.restore();

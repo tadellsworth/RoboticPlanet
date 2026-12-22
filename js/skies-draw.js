@@ -371,9 +371,9 @@ function drawStorms(ctx, ox, oy, z) {
     // the bank: two discs turning against the ground, and the rim, higher up
     const t = R.time, turn = (e.id % 2 ? 1 : -1) * (e.k === 'dust' ? 0.02 : 0.045);
     const disc = (img, rad, spin, up, al) => { if (al < 0.01) return; ctx.save(); ctx.globalAlpha = Math.min(1, al); ctx.translate(X, Y - up); ctx.rotate(spin + e.id); ctx.drawImage(img, -rad, -rad, rad * 2, rad * 2); ctx.restore(); };
-    disc(stormDisc(e.k, st), Rr, t * turn, 0, a * (e.k === 'dust' ? 0.86 : 0.92) * (1 - 0.8 * near));
+    disc(stormDisc(e.k, st), Rr, t * turn, 0, a * (e.k === 'dust' ? 0.72 : 0.7) * (1 - 0.8 * near));
     disc(stormDisc(e.k, st, true), Rr * 1.03, t * turn * 1.7 + 2, z * 0.5, a * (0.5 + 0.3 * near));
-    if (near < 1) disc(stormDisc(e.k, st), Rr * 0.72, t * turn * 2.3 + 4, z * 0.8, a * 0.55 * (1 - near));
+    if (near < 1) disc(stormDisc(e.k, st), Rr * 0.72, t * turn * 2.3 + 4, z * 0.8, a * 0.32 * (1 - near));
     // lightning in a sea storm: the same flashes the thunder follows (js/audio.js)
     if (e.k === 'sea' && full > 0.2) {
       const bolt = Math.floor(S.time / 5), since = S.time - bolt * 5 - hash2(S.seed | 0, bolt, 81) * 5;
@@ -507,7 +507,7 @@ function updateNightChip() {
   const html = `<small class="ck-l">${dark ? 'Dawn in' : 'Night in'}</small><span class="ck-v"><span class="nc-mark">${dark ? '☀' : '☾'}</span> ${skyMmss(left)}</span>`;
   if (el.innerHTML !== html) el.innerHTML = html;
   el.classList.toggle('dark', dark); el.classList.toggle('soon', soon);
-  el.title = dark ? 'It is night at your Command Center. Guns reach a tile less into the dark, unless a building at work lights the ground there; the Murmur come up only where it is dark.' : 'Night comes in from the east and crosses the planet to the west. This is when it reaches your Command Center.';
+  el.title = dark ? 'It is night at your Command Base. Guns reach a tile less into the dark, unless a building at work lights the ground there; the Murmur come up only where it is dark.' : 'Night comes in from the east and crosses the planet to the west. This is when it reaches your Command Base.';
   el.hidden = false;
 }
 
@@ -522,7 +522,7 @@ function updateStormCard() {
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     el.innerHTML = list.map((e) => {
-      const L = STORM_LOOK[e.k], c = stormSpot(e), d = B ? dirWords(c.x - B.x, c.y - B.y) : '', nm = STORM_NAMES[e.k], does = STORM_DOES[e.k];
+      const L = STORM_LOOK[e.k], c = stormSpot(e), d = B && dist2(c.x, c.y, B.x, B.y) > sq(c.r) ? dirWords(c.x - B.x, c.y - B.y) : '', nm = STORM_NAMES[e.k], does = STORM_DOES[e.k];
       return `<div class="st-row"><div class="ev-head"><span class="ev-dot" style="background:${L.line};color:${L.line}"></span><b>${nm[0].toUpperCase() + nm.slice(1)}${on(e) ? '' : ' coming'}${B ? (d ? `, to the ${d}` : ', over your base') : ''}</b><span class="ev-time" data-st="${e.id}"></span></div>` +
         `<div class="ev-deal"><span class="ev-desc">${does[0].toUpperCase() + does.slice(1)}.</span><button class="btn small" data-go="${e.id}">Go</button></div></div>`;
     }).join('');
