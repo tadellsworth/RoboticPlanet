@@ -13,7 +13,7 @@ This folder is the complete setup behind the Terrafall art. It covers every 3D s
 | `b/*.js` | One scene per sprite (list below). `worklib.js`, `milkit.js`, `robkit.js`, `missile.js` and `nuke.js` are shared helpers the scenes import. |
 | `compose.py`, `compose_any.py`, `compose2.py` | Add bloom from the glow pass and downsample 2×. |
 | `walls/` | The wall and gate renderer: `run.js`, `index.html`, `wlib.js`, `b/wall.js`, `b/gate.js`, `compose_walls.py`, and `layout.py` (test layouts). |
-| `post/` | Python that finishes renders: light overlays, the Pulse Cannon effects, working-loop embers, lamp heads, time-of-day extras, headlights, emitter points, and the Lore guide's pictures (`lore_planet.py`, `murmur_lore.py`). |
+| `post/` | Python that finishes renders: light overlays, the Pulse Cannon effects, working-loop embers, lamp heads, time-of-day extras, headlights, emitter points, and the Lore guide's pictures (`murmur_lore.py`). |
 | `fx/` | The 2D effect library (`fxlib.py`) and the sheets made with it: explosion, fuel blast, smoke, steam, flare and exhaust. |
 | `terrain/` | The pure-Python terrain renderer: ground, water, rock, cliffs, plants and canyon tiles. `tex.py` is also used by `fx/fxlib.py`. |
 | `preview/` | The review videos and mock-ups. These don't ship. |
@@ -54,7 +54,7 @@ This folder is the complete setup behind the Terrafall art. It covers every 3D s
 | Terraforming stage 5 (installed) | reservoir (concept A "Dew Towers": condensation towers, cistern, spillway; accent basin teal), leveller (concept A "Bucket Wheel": tracked excavator, boom and wheel, STONE hopper; accent cut-stone tan): framed as the Deep Core (`t5kit.js`); plain renders without their moving parts, `part=work&f=0..3` the moving parts alone (`worklib.js`), `site=1|2` the build stages, `face=1` a hero rock face for the Leveller. `tools/render_t5.sh`, then `tools/install_t5.py` (ART_GUIDE Batch 42). The other concepts stayed on the design canvas. |
 | Hollowgate's cave mouths (installed) | cavemouth: one wall section in the terrain's projection (straight down, 64 px a tile after compose, heights shifted up the screen by cot 57°), `c=arch\|portal\|breach` (the canvas's three concepts; `arch` is the game's), `face=s\|n` (the surface south or north of the wall), `part=all\|floor\|rock\|lip\|key` (the game's layers), `w=` a gap closed up (the concept heroes), `nokey=1`. `tools/render_mouths.sh <out> arch`, then `tools/install_mouths.py <out> arch ../art` (ART_GUIDE Batch 41). |
 | The Mandate Array (installed: the owner's pick, `v=a`) | mandate: `v=a` Crown Dish (the game's), `v=b` Phased Wall, `v=c` Spire, `v=d` Mast Cluster (the other concepts), `site=1\|2` its build stages (t5kit's `site`), on the Great Uplink's 3 × 3 pad and frame (`cy` 0.68 for the taller looks); marks `emit` (where the game's beam leaves it) and `base`. `tools/render_mandate.sh <v>`, then `tools/install_mandate.py` (ART_GUIDE Batch 55). |
-| Other | icon (the app-icon hero render); lore_planet (the Lore guide's Ithaca I from orbit: a 16:9 illustration with its own camera and shaders, finished by `post/lore_planet.py`) |
+| Other | icon (the app-icon hero render) |
 | Walls (in `walls/b/`) | wall, gate |
 
 ## Install

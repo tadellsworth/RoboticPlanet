@@ -172,7 +172,7 @@ def render(concept, tod, W, H, tex):
     u = lon / (2 * np.pi) + 0.5 + wu
     v = 0.5 - lat / np.pi + wv
     g = sample(tex['globe'], u, v)
-    alb = g[..., :3] ** 2.2
+    alb = g[..., :3] ** 2.2 * 0.84                         # (the globe's picture is a little bright for this close)
     land = np.clip((g[..., 3] - 224 / 255) / (31 / 255), 0, 1)
     sea = 1 - land
 

@@ -32,7 +32,7 @@ cleanly this way: a callsign says who sent you, and a doctrine says how a rival 
 
 ## The globe
 
-**The map is LORE.md's atlas (approved Nov 21).** The territories, their land borders and the sea crossings are in
+**The map is LORE.md's atlas (approved Nov 21; drawn anew Dec 22, the rules unchanged).** The territories, their land borders and the sea crossings are in
 `tools/atlas/` and listed below.
 
 - **What it is.** The turning Ithaca I from the main menu (js/menuplanet.js), which you can now spin and tap. Its
