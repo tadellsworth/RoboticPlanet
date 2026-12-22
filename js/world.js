@@ -4558,6 +4558,7 @@ function newGame(opts) {
   if (!grandCanyon) placePosts(seed);
   if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
   if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
+  if (S.terr && opts.supply) { settings.supply = true; S.terr.sup = { b: [] }; } // (Supply lines, the switch beside Victory: js/territories.js; set only when on, so older games and saves read as before)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if (opts.setup) opts.setup(S);
   clearPadGround(mode === 'versus' && !hand && nColonies() > 1); // (no deposits on a Trade Post's pad: moved just off it, the map's symmetry kept)
@@ -8309,6 +8310,7 @@ function checkSave(o) {
     if (st.scars != null && !scarsOk(st.scars)) bad();
     if (st.mega != null && typeof st.mega !== 'boolean') bad();
     if (st.upWin != null && typeof st.upWin !== 'boolean') bad();
+    if (st.supply != null && typeof st.supply !== 'boolean') bad();
   }
   if (o.mission) {
     const M = o.mission;
