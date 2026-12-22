@@ -172,7 +172,8 @@ function natPlants(ctx, ox, oy, z, v0, v1) {
   const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
   const prevScale = R.drawScale;
   R.drawScale = k * d; R.inMap = true;
-  const H = TP * 0.9, blasts = NAT.blasts, seed = S.seed | 0;
+  const blasts = NAT.blasts, seed = S.seed | 0, N = S.W * S.H;
+  const L = NAT.lean && NAT.lean.at.length === N ? NAT.lean : (NAT.lean = { xy: new Float32Array(N * 2), at: new Float64Array(N) });
   ctx.save();
   try {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -189,11 +190,24 @@ function natPlants(ctx, ox, oy, z, v0, v1) {
         const p = sway && natPush(b, dd, R.time - b.t);
         if (p) { Dx += (bx / dd) * p * 0.3 * TP; Dy += (by / dd) * p * 0.18 * TP; }
       }
-      const baseY = (j + 0.5) * TP + TP * 0.28;
-      ctx.transform(1, 0, -Dx / H, 1 - Dy / H, (Dx * baseY) / H, (Dy * baseY) / H);
+      L.xy[t * 2] = Dx; L.xy[t * 2 + 1] = Dy; L.at[t] = R.time; // (for its glow, laid over it later this frame: drawPlantGlow)
+      natLeanTo(ctx, j, Dx, Dy);
       drawPlant(ctx, v, i, j, i * TP, j * TP, false);
     }
   } finally { R.inMap = false; R.drawScale = prevScale; ctx.restore(); }
+}
+
+/** Lean what is drawn next, a plant standing on row j, by (Dx, Dy) at its top, its foot staying put. */
+function natLeanTo(ctx, j, Dx, Dy) {
+  const H = TP * 0.9, baseY = (j + 0.5) * TP + TP * 0.28;
+  ctx.transform(1, 0, -Dx / H, 1 - Dy / H, (Dx * baseY) / H, (Dy * baseY) / H);
+}
+/** How far the plant on tile t leans this frame, into out; false where natPlants didn't draw it (baked with the ground, upright). */
+function natLean(t, out) {
+  const L = NAT.lean;
+  if (!L || t >= L.at.length || L.at[t] !== R.time) return false;
+  out[0] = L.xy[t * 2]; out[1] = L.xy[t * 2 + 1];
+  return true;
 }
 
 /**

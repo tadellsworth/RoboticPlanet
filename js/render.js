@@ -1026,12 +1026,12 @@ function redrawRegion(i0, j0, i1, j1) {
  */
 const GLOW_PX = 16;
 function bakeGlow() {
-  const old = R.glowMap && R.glowMap.c;
+  const old = R.glowMap && R.glowMap.c, oldG = R.glowMap && R.glowMap.g;
   R.glowMap = null;
   const biomes = R.secondRegion ? [R.biome, R.secondRegion.biome] : [R.biome];
   let any = !!(biomes.some((b) => ART['ground-glow-' + b] || ART['water-glow-' + b]) || S.hollow || typeof drawStalks === 'function' || SEEP.list.length); // (the Hollow: its Bloom veins glow; Stalks' rings and the oil seeps' gleam everywhere)
   for (let k = 1; k <= PLANT_KINDS && !any; k++) if (biomes.some((b) => ART[`plant-${b}-${k}-glow`])) any = true;
-  if (!any) { if (old) old.width = old.height = 0; return; }
+  if (!any) { for (const c of [old, oldG]) if (c) c.width = c.height = 0; return; }
   const c = old || document.createElement('canvas'); // (used again, as bakeMap's are)
   c.width = S.W * GLOW_PX; c.height = S.H * GLOW_PX;
   // (read back where each tile is drawn again, for which tiles have any glow: kept off the graphics chip, as it is
@@ -1039,7 +1039,12 @@ function bakeGlow() {
   const ctx = c.getContext('2d', { willReadFrequently: true }), k = GLOW_PX / TP;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.hdScale = k;
-  R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H) };
+  // (where plants glow, a second one without them, drawn in place of the first zoomed in, when each plant's own glow is laid
+  // over it sharp: drawPlantGlow)
+  let g = null;
+  for (let n = 1; n <= PLANT_KINDS && !g; n++) if (biomes.some((b) => ART[`plant-${b}-${n}-glow`])) g = oldG || document.createElement('canvas');
+  if (g) { g.width = c.width; g.height = c.height; } else if (oldG) oldG.width = oldG.height = 0;
+  R.glowMap = { c, ctx, occ: new Uint8Array(S.W * S.H), g, gctx: g && g.getContext('2d') };
   glowTiles(0, 0, S.W - 1, S.H - 1);
 }
 
@@ -1088,6 +1093,11 @@ function glowTiles(i0, j0, i1, j1) {
   ctx.save();
   ctx.beginPath(); ctx.rect(i0 * TP, j0 * TP, (i1 - i0 + 1) * TP, (j1 - j0 + 1) * TP); ctx.clip();
   drawStalks(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1, true); // (their rings' halo, reaching over the tiles round them: js/reedcane.js)
+  if (G.g) { // (all but the plants, kept apart: see bakeGlow)
+    const x = i0 * GLOW_PX, y = j0 * GLOW_PX, w = (i1 - i0 + 1) * GLOW_PX, h = (j1 - j0 + 1) * GLOW_PX;
+    G.gctx.clearRect(x, y, w, h);
+    G.gctx.drawImage(G.c, x, y, w, h, x, y, w, h);
+  }
   drawPlants(ctx, i0 - 1, j0 - 1, i1 + 1, j1 + 1, true);
   ctx.restore();
   glowOcc(G, i0, j0, i1, j1);
@@ -1157,6 +1167,37 @@ function drawResGlow(ctx, ox, oy, z, v0, v1) {
   ctx.restore();
 }
 
+/** Is each plant's glow drawn on its own at this zoom, sharp (drawPlantGlow), not with the night glow map? From twice the map's own size up; not on Saver. */
+function plantGlowSharp(z) { return !!(R.glowMap && R.glowMap.g) && !(typeof gfxStep === 'function' && gfxStep() === 'saver') && z * (R.dpr || 1) >= GLOW_PX * 2; }
+
+/**
+ * The glowing plants' own light at dusk and night (the Bloom's, the Hollow's, the ash's embers), zoomed in: from the art at
+ * the screen's sharpness, each leaning as natPlants drew it this frame (natLean). Farther out the night glow map has them.
+ */
+function drawPlantGlow(ctx, ox, oy, z, v0, v1) {
+  if (!S.decor || !plantGlowSharp(z)) return;
+  const mix = SKY.mixed, n = mix ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
+  if (n < 0.02) return;
+  const d = R.dpr || 1, k = z / TP, prev = R.drawScale, q = [0, 0];
+  const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1);
+  const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(S.H - 1, Math.ceil(v1.y) + 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  const a = ctx.globalAlpha = n * (0.8 + 0.2 * Math.sin(S.time * 0.9));
+  R.drawScale = k * d; R.inMap = true;
+  try {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const t = tIdx(i, j), v = S.decor[t];
+      if (!v || S.terrain[t] !== T_GROUND || S.road[t] || S.res[t] || S.plan[t] || S.bAt[t] || (S.ash && scarStump(t))) continue;
+      if (mix) { const w = skyWake(i + 0.5, j + 0.5); if (w < 0.02) continue; ctx.globalAlpha = a * w; } // (Moving night: as dark as it is there)
+      ctx.setTransform(d * k, 0, 0, d * k, d * ox, d * oy);
+      if (typeof natLean === 'function' && natLean(t, q)) natLeanTo(ctx, j, q[0], q[1]);
+      drawPlant(ctx, v, i, j, i * TP, j * TP, true);
+    }
+  } finally { R.inMap = false; R.drawScale = prev; ctx.restore(); }
+}
+
 /** A Bloom vein's glow in the night glow map (dimmer while it grows back): violet light along it. */
 function veinGlow(ctx, i, j, grow) {
   const x = i * TP + TP / 2, y = j * TP + TP / 2, g = ctx.createRadialGradient(x, y, 1, x, y, TP * 0.6);
@@ -1222,15 +1263,15 @@ function markBlocks(M, bw, bh, B, x0, y0, x1, y1, pad) {
 }
 
 /** Add the biome's night glow over the ground (after it's graded for the time of day), stronger the darker it is. */
-function drawBiomeGlow(ctx, ox, oy, z) {
+function drawBiomeGlow(ctx, ox, oy, z, k) {
   if (!R.glowMap) return;
-  const n = Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0); // (the Bloom's glow wakes as the light fades: js/sunset.js)
+  const n = k != null ? k : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0); // (the Bloom's glow wakes as the light fades: js/sunset.js)
   if (n < 0.02) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = n * (0.8 + 0.2 * Math.sin(S.time * 0.9));
   ctx.imageSmoothingEnabled = true;
-  const G = R.glowMap, draw = () => ctx.drawImage(G.c, ox, oy, S.W * z, S.H * z);
+  const G = R.glowMap, src = plantGlowSharp(z) ? G.g : G.c, draw = () => ctx.drawImage(src, ox, oy, S.W * z, S.H * z);
   // Only the parts of the map in view with any glow in them (G.occ, the tiles with any; most of the map has none but
   // on the Bloom and the ash): blocks of tiles about 48 px across on screen.
   const occ = G.occ, bt = Math.max(2, Math.ceil(48 / z));
@@ -10407,8 +10448,9 @@ function render(dtReal) {
     drawLavaLife(ctx, ox, oy, z, a, b); // (living lava: its molten glow, cracks, currents and bubbles, carried with its flow)
   }, 3);
   if (!SKY.mixed || S.lava || lavaMap()) lava();
-  if (!SKY.mixed) drawBiomeGlow(ctx, ox, oy, z); // (else with the night's other lights, below: skyGlow)
+  if (SKY.mixed) skyWakeGlow(ctx, ox, oy, z); else drawBiomeGlow(ctx, ox, oy, z); // (else with the night's other lights, below: skyGlow)
   drawResGlow(ctx, ox, oy, z, v0, v1); // (ore, crystals and the rest: at the screen's sharpness, each by the night where it lies)
+  drawPlantGlow(ctx, ox, oy, z, v0, v1); // (and zoomed in, the glowing plants, the same)
   if (typeof t4Marks === 'function' && (S.tremors || S.ewK || R.mode === 'terra' || S.buildings.some((b) => b.sap))) t4Marks(ctx, ox, oy, z, v0, v1); // (your saps' routes, the tremors you feel, the earthworks your warbots are shooting: js/terraform4.js)
   if (S.tunnels && typeof tunSealedEnds === 'function') tunSealedEnds(ctx, ox, oy, z, v0, v1); // (a tunnel's end whose portal was lost: js/tunnel.js)
   if ((S.tunnels || S.drills) && typeof tunMarks === 'function') tunMarks(ctx, ox, oy, z, v0, v1); // (your tunnels, faint, and the drilling you heard: js/tunnel.js)

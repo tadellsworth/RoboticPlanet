@@ -52,10 +52,15 @@ function skyAt(x, y) { if (SKY.mixed) skySet(skyState(mnClock(x, y))); }
 function skySet(st) { TOD.state = st; TOD.active = st.a !== 'day' || st.b !== 'day'; }
 /** How strongly what glows at night glows at (x, y): fxNight or duskWake there. For lights drawn one by one at full sharpness (skyGlow's layer is half the size). */
 function skyWake(x, y) {
-  const c = mnClock(x, y), n = clamp(skyState(c).pools / 0.8, 0, 1);
-  if (n >= 1 || typeof duskEnv !== 'function' || typeof DUSK_BIOMES === 'undefined') return n;
-  const D = duskEnv(c), B = DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)))];
-  return D.dawn || !B || !B.wake ? n : Math.max(n, B.wake * duskSmooth(0.25, 0.85, D.h) * Math.min(1, D.env * 1.4)); // (duskWake, there)
+  const c = mnClock(x, y);
+  return skyWakeAt(c, typeof DUSK_BIOMES === 'undefined' ? null : DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, S.H - 1)))]);
+}
+/** The same by the clock c, on ground of the biome with the sunset B (DUSK_BIOMES). */
+function skyWakeAt(c, B) {
+  const n = clamp(skyState(c).pools / 0.8, 0, 1);
+  if (n >= 1 || !B || !B.wake) return n;
+  const D = duskEnv(c);
+  return D.dawn ? n : Math.max(n, B.wake * duskSmooth(0.25, 0.85, D.h) * Math.min(1, D.env * 1.4));
 }
 /** Back to the light at the middle of the view. */
 function skyBack() { if (SKY.mixed) { TOD.state = SKY.st; TOD.active = SKY.active; } }
@@ -150,6 +155,18 @@ function skyGlow(ctx, ox, oy, z, v0, v1, fn, day) {
     }
   }
   skyBack();
+}
+
+/** What the glow of the ground here has over skyGlow's as the light fades, a strip at a time: the Bloom wakes before the night (duskWake). */
+function skyWakeGlow(ctx, ox, oy, z) {
+  if (!R.glowMap || !SKY.dusk || typeof DUSK_BIOMES === 'undefined') return;
+  const c = viewToWorld(R.w / 2, R.h / 2), B = DUSK_BIOMES[renderBiomeAt(tIdx(clamp(Math.floor(c.x), 0, S.W - 1), clamp(Math.floor(c.y), 0, S.H - 1)))];
+  if (!B || !B.wake) return;
+  for (const g of SKY.segs) {
+    const more = skyWakeAt(g.c, B) - clamp(g.st.pools / TOD_TIMES.night.pools, 0, 1);
+    if (more < 0.02) continue;
+    ctx.save(); skyClip(ctx, g, ox, oy, z); drawBiomeGlow(ctx, ox, oy, z, more); ctx.restore();
+  }
 }
 
 /* ------------------------------------------------------------------ the ground */
