@@ -6302,22 +6302,25 @@ function airLink(t) {
 /** An Airship line or an Airship came or went: routes and reachable areas change. */
 function airChanged() { _airTick = -1; computeZones(); }
 
-/** What a bridge, tunnel or sky-bridge tile on t costs (null if t is open ground). */
-function crossCost(t) {
+/** In a Contingency battle, what colony p's callsign and sealed orders do to `k` (contEffect, js/contingency-battle.js): a factor, 1 anywhere else. */
+function contFx(k, p, x) { return S.contingency && typeof contEffect === 'function' ? contEffect(k, p, x) : 1; }
+
+/** What a bridge, tunnel or sky-bridge tile on t costs colony `owner` (null if t is open ground). */
+function crossCost(t, owner) {
   const c = CROSS[S.terrain[t]];
   if (!c) return null;
-  const m = bridgeMul(t);
+  const m = bridgeMul(t) * contFx('cross', owner);
   if (m === 1) return c.cost;
   const out = {};
   for (const g in c.cost) out[g] = Math.round(c.cost[g] * m * 100) / 100;
   return out;
 }
 
-/** Everything a new road tile on t costs: road Cement, or a bridge's or tunnel's Cement and Alloy. */
-function roadTileCost(t) {
+/** Everything a new road tile on t costs colony `owner`: road Cement, or a bridge's or tunnel's Cement and Alloy. */
+function roadTileCost(t, owner) {
   const c = CROSS[S.terrain[t]];
-  if (c) return crossCost(t);
-  const mul = roadClears(t) ? ROAD_CLEAR : 1, out = {};
+  if (c) return crossCost(t, owner);
+  const mul = (roadClears(t) ? ROAD_CLEAR : 1) * contFx('road', owner), out = {};
   for (const g in PAVE[1].cost) out[g] = PAVE[1].cost[g] * mul;
   return out;
 }
@@ -7090,7 +7093,7 @@ function roadRouteTo(owner, b, join, safe, ask) {
     if (planBy(k, owner)) { out.pending++; out.planned.push(k); } // already planned: waiting for workers to pave it
     else if (!roadLike(k)) {
       out.push(k); out.cost += roadTileMul(k, owner);
-      const c = roadTileCost(k);
+      const c = roadTileCost(k, owner);
       for (const g in c) out.goods[g] = (out.goods[g] || 0) + c[g];
       if (crossTile(k)) out.cross++;
     }
@@ -7141,13 +7144,13 @@ function roadJoinRoute(owner, a, b) {
     if (typeof at === 'number') {
       ramps.push(at);
       const ai = add.indexOf(at);
-      if (ai >= 0) { add.splice(ai, 1); const c = roadTileCost(at); for (const g in c) cost[g] -= c[g]; } // (the Ramp is the road there)
+      if (ai >= 0) { add.splice(ai, 1); const c = roadTileCost(at, owner); for (const g in c) cost[g] -= c[g]; } // (the Ramp is the road there)
       for (const g in BDEFS.ramp.cost) cost[g] = (cost[g] || 0) + BDEFS.ramp.cost[g];
     }
     if (rampSite(t) || (planBy(t, owner) && !S.road[t])) { planned++; continue; }
     if (S.road[t] || roadLike(t) || ramps.includes(t)) continue;
     add.push(t);
-    const c = roadTileCost(t);
+    const c = roadTileCost(t, owner);
     for (const g in c) cost[g] = (cost[g] || 0) + c[g];
   }
   for (const g in cost) cost[g] = Math.round(cost[g] * 100) / 100;
@@ -8040,12 +8043,14 @@ function checkSave(o) {
     if (!Number.isInteger(C.def) || C.def < -1 || C.def >= n || !Number.isInteger(C.at) || !['assault', 'claim', 'murmur', 'surge', 'hollow'].includes(C.kind)) bad();
     if (C.mega0 != null && !ownKey(BDEFS, C.mega0)) bad();
     if (C.surge != null && !(Number.isInteger(C.surge) && C.surge >= -1 && C.surge < n)) bad();
-    if (C.hands != null && !(Array.isArray(C.hands) && C.hands.length <= n && C.hands.every((h) => Array.isArray(h) && h.length <= 6 && h.every((k) => ['drop', 'ringfall', 'flare'].includes(k))))) bad();
-    if (C.used != null && !(Array.isArray(C.used) && C.used.length <= n && C.used.every((u, p) => ints(u, 0, 5, 6) && C.hands && C.hands[p] && u.every((i) => i < C.hands[p].length)))) bad();
+    if (C.hands != null && !(Array.isArray(C.hands) && C.hands.length <= n && C.hands.every((h) => Array.isArray(h) && h.length <= 8 && h.every((k) => ['drop', 'ringfall', 'flare', 'crew'].includes(k))))) bad();
+    if (C.used != null && !(Array.isArray(C.used) && C.used.length <= n && C.used.every((u, p) => ints(u, 0, 7, 8) && C.hands && C.hands[p] && u.every((i) => i < C.hands[p].length)))) bad();
     if (C.pre != null && !ints(C.pre, -1, 5)) bad();
     if (C.torch != null && !ints(C.torch, 0, 7)) bad();
+    if ((C.cs != null && !ints(C.cs, 0, 3)) || (C.convoy != null && !ints(C.convoy, 0, 2))) bad(); // (the factions: each seat's callsign, sealed orders, relay convoy)
+    if (C.ord != null && !(Array.isArray(C.ord) && C.ord.length <= n && C.ord.every((a) => Array.isArray(a) && a.length <= 3 && a.every((k) => typeof k === 'string' && /^[a-z]{2,12}$/.test(k))))) bad();
     if (C.twin != null && ![0, 1].includes(C.twin)) bad();
-    if (C.waves != null && !(ints(C.waves, 0, 64) && Number.isInteger(C.waveN) && C.waveN >= 0 && C.waveN <= 4)) bad();
+    if (C.waves != null && !(ints(C.waves, 0, 128) && Number.isInteger(C.waveN) && C.waveN >= 0 && C.waveN <= 4)) bad();
   }
   const owner = (p) => p === -1 || (Number.isInteger(p) && !!o.players[p]);
   // What the danger maps and the Murmur's gun cover were last worked out from (updateDanger, murmurGunMap): numbers.

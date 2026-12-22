@@ -8,7 +8,7 @@
  * device, and a later multiplayer globe can share it as orders.
  *
  * The atlas comes from js/contingency-atlas.js (places from tools/atlas/make.py; its rules never change with the picture:
- * tools/contingency-atlas-test.js). Sides 0 to 3 are the four vanguards; side 0 is the person playing (human), the others rivals, each with a doctrine (PERSONALITIES in
+ * tools/contingency-atlas-test.js). The four factions and their sealed orders are js/contingency-orders.js. Sides 0 to 3 are the four vanguards; side 0 is the person playing (human), the others rivals, each with a doctrine (PERSONALITIES in
  * js/defs.js). The Murmur fight as CONT_MURMUR in a battle's sides.
  *
  * A turn (contAdvance moves it on, stopping where the person has something to do):
@@ -49,7 +49,7 @@ const CONT_CS_COLORS = ['#38d4ff', '#ff5a6e', '#5be06c', '#b36bff'];
 const CONT_DOCTRINES = ['balanced', 'turtle', 'raider', 'rusher', 'tycoon'];
 /** Each callsign's perk (every battle) and its own card (CONTINGENCY.md, Factions). */
 const CONT_CALLSIGNS = [
-  { perk: 'Roads cost 25% less and are built 25% faster', card: 'road' },
+  { perk: 'Roads, bridges and tunnels cost 25% less and go down 25% faster', card: 'road' },
   { perk: 'Ore Mines and Smelters work 15% faster', card: 'surge' },
   { perk: 'Bio Farms and Agribots work 20% faster', card: 'reseed' },
   { perk: 'Trade Posts give 20% better rates', card: 'credit' },
@@ -255,7 +255,7 @@ function contCanBuyGroup(run, s) {
   const S = run.sides[s];
   if (!S.alive || contGroups(run, s).length >= contGroupCap(run, s) || !contHeld(run, s).length) return false;
   if (!S.human && !(S.home >= 0 && run.t[S.home].owner === s)) return false;
-  return S.reserve >= CONT.groupCost;
+  return S.reserve >= contGroupCost(run, s);
 }
 /** The fortification a territory counts as (Arrival City counts as 3). */
 function contFortOf(run, t) { const T = run.t[t]; return T.mega === 'city' ? Math.max(3, T.fort) : T.fort; }
@@ -265,15 +265,15 @@ function contUplinks(run, s) { let n = 0; run.t.forEach((T) => { if (T.owner ===
 function contUplinksToward(run, s) { const a = contAlly(run, s); return contUplinks(run, s) + (a >= 0 ? contUplinks(run, a) : 0); }
 /** Resource types side s holds: each adds that good to every battle's starting stock (supply lines). */
 function contSupply(run, s) { const set = new Set(); run.t.forEach((T) => { if (T.owner === s && T.res) set.add(T.res); }); return [...set].sort(); }
-/** Can side s launch to orbit from territory t (the Pathfinder's site, or its own Orbital Lift)? */
-function contLaunch(run, t) { return CONT_MAP.T[t].id === 'pathfinder' || run.t[t].mega === 'lift'; }
+/** Can side s launch to orbit from territory t (the Pathfinder's site, its own Orbital Lift, or any land of the Station Keepers)? */
+function contLaunch(run, t) { return CONT_MAP.T[t].id === 'pathfinder' || run.t[t].mega === 'lift' || (!contIsArgos(t) && t !== CONT_MAP.hollow && contHas(run, run.t[t].owner, 'station')); }
 
 /** A territory's Reserve a turn for its owner (CONTINGENCY.md: the income table; the Murmur, megastructures, the year). */
 function contIncomeOf(run, t) {
   const T = run.t[t], I = CONT.income, M = CONT_MAP;
   if (T.owner < 0) return 0;
   let v = T.special === 'pathfinder' || T.special === 'passenger' ? I.landmark : T.special === 'trade' ? I.trade : T.uplink ? I.uplink : T.res ? I.res : I.plain;
-  if (T.special === 'trade' && run.sides[T.owner].cs === 3) v += 1; // (TYRIAN: better rates)
+  if (T.special === 'trade' && run.sides[T.owner].cs === 3) v += contHas(run, T.owner, 'keepers') ? CONT_FX.post - I.trade : 1; // (TYRIAN: better rates; Ledger Keepers)
   if (run.event === 'ringfall' && M.T[t].region === 'cinder' && T.res === 'crystal') v *= 2;
   v -= T.murmur;
   if (T.mega === 'city' || T.mega === 'deepcore') v += 3;
@@ -288,6 +288,7 @@ function contIncomeOf(run, t) {
 function contIncome(run, s) {
   let v = 0;
   run.t.forEach((T, i) => { if (T.owner === s) v += contIncomeOf(run, i); });
+  for (const [, n] of contOrderIncome(run, s)) v += n;
   if (!run.sides[s].human && s !== 0) v *= CONT.rivalIncome[run.opts.difficulty];
   return Math.max(0, Math.round(v));
 }
@@ -349,7 +350,7 @@ function contAnswer(run, k, yes) {
 /** Side s breaks its truce with rival: its groups lose a star in morale, and no rival offers it a truce for 5 years. */
 function contBreakTruce(run, s, rival) {
   const T = contTruce(run, s, rival);
-  if (!T) return false;
+  if (!T || T.firm) return false; // (firm: the Truce Broker's, for its whole term)
   run.truces.splice(run.truces.indexOf(T), 1);
   for (const g of contGroups(run, s)) g.stars = Math.max(1, g.stars - 1);
   run.sides[s].trustUntil = run.turn + CONT.distrust; run.sides[s].broke++;
@@ -371,6 +372,7 @@ function contBeginTurn(run) {
     const inc = contIncome(run, s);
     S.reserve += inc; S.lastIncome = inc;
   }
+  contOrdersTurn(run); // (the milestones, the sealed orders opening, the rivals' picks: js/contingency-orders.js)
   // a rival may offer you a truce (the Steward, when you're clearly stronger or the Murmur meter is high)
   const me = run.sides[0];
   if (me.alive && me.trustUntil <= run.turn) for (let r = 1; r < 4; r++) {
@@ -422,7 +424,7 @@ function contSpend(run, s, n) { const S = run.sides[s]; if (S.reserve < n) retur
 function contBuyGroup(run, s, t) {
   if (run.phase !== 'plan' || run.t[t].owner !== s) return false;
   if (!contCanBuyGroup(run, s)) return false;
-  contSpend(run, s, CONT.groupCost);
+  contSpend(run, s, contGroupCost(run, s));
   const g = contAddGroup(run, s, t, 1);
   if (s === 0) contLog(run, `Reserve Command Base readied at ${contName(t)}.`);
   return g;
@@ -430,7 +432,7 @@ function contBuyGroup(run, s, t) {
 /** Fortify territory t one level (up to 3). */
 function contFortify(run, s, t) {
   const T = run.t[t];
-  if (run.phase !== 'plan' || T.owner !== s || T.fort >= CONT.maxFort || !contSpend(run, s, CONT.fortCost)) return false;
+  if (run.phase !== 'plan' || T.owner !== s || T.fort >= CONT.maxFort || !contSpend(run, s, contFortCost(run, s))) return false;
   T.fort++;
   return true;
 }
@@ -442,13 +444,14 @@ function contBuyRefit(run, s, k, pick) {
   if (k === 'research') S.sealed = TECH_ORDER.includes(pick) ? pick : 'tools';
   return true;
 }
-/** What a card costs side s now (Ledger Credit: half; a Wren year: the Ledger Deal at half; an Orbital Lift: Drops at half). */
+/** What a card costs side s now (Ledger Credit: half; a Wren year: the Ledger Deal at half; an Orbital Lift or Station Keepers: Drops at half; TYRIAN's first of the year: 2 less). */
 function contCardCost(run, s, k) {
   const C = CONT_CARDS[k];
   let c = C.cost;
   if (run.sides[s].credit) c = Math.ceil(c / 2);
   if (k === 'ledger' && run.event === 'wren') c = Math.ceil(c / 2);
-  if (k === 'drop' && run.t.some((T) => T.owner === s && T.mega === 'lift')) c = Math.ceil(c / 2);
+  if (k === 'drop' && (contHas(run, s, 'station') || run.t.some((T) => T.owner === s && T.mega === 'lift'))) c = Math.ceil(c / 2);
+  if (contIsCs(run, s, 3) && contFile(run, s).card !== run.turn) c = Math.max(1, c - CONT_FX.cardOff);
   return c;
 }
 /** Cards side s can buy: the five shared ones and its callsign's own. */
@@ -456,6 +459,7 @@ function contCardsFor(run, s) { return Object.keys(CONT_CARDS).filter((k) => CON
 function contBuyCard(run, s, k) {
   if (run.phase !== 'plan' || !contCardsFor(run, s).includes(k) || run.sides[s].cards.length >= 6) return false;
   if (!contSpend(run, s, contCardCost(run, s, k))) return false;
+  contFile(run, s).card = run.turn;
   run.sides[s].cards.push(k);
   return true;
 }
@@ -483,7 +487,7 @@ function contUseCard(run, s, k, target) {
   } else if (C.globe === 'reseed') {
     const T = run.t[target];
     if (!T || T.owner !== s) return false;
-    T.murmur = 0; T.reseed = 3;
+    contQuell(run, target, s, 3); T.reseed = 3;
     contLog(run, `${contNameCap(target)} reseeded. The Bloom burned back; the ground takes.`, s);
   } else if (C.globe === 'credit') {
     S.credit = true;
@@ -514,8 +518,9 @@ function contMayEnter(run, s, t) {
   return !(o >= 0 && o !== s && contFriends(run, s, o));
 }
 /**
- * Order group id along path (one territory, or two with Silent Running: the first must be yours). An empty path
- * cancels its order. Returns true if the order stands.
+ * Order group id along path: one territory, or more where contPathBy allows it (Silent Running, COBALT's Through Road,
+ * The Grand Trunk once a year: all but the last must be yours). An empty path cancels its order. Returns true if the
+ * order stands.
  */
 function contOrder(run, id, path) {
   const g = contGroup(run, id);
@@ -523,14 +528,10 @@ function contOrder(run, id, path) {
   delete run.orders[id];
   if (!path || !path.length) return true;
   const s = g.side, S = run.sides[s];
-  if (path.length > (S.silent === id ? 2 : 1)) return false;
+  const by = contPathBy(run, id, path);
+  if (!by || (by === 'trunk' && contTrunkUsed(run, s, id))) return false;
   let at = g.at, cost = 0;
-  for (let k = 0; k < path.length; k++) {
-    const m = contMovesFrom(run, s, at).find((x) => x.to === path[k]);
-    if (!m || !contMayEnter(run, s, path[k])) return false;
-    if (k < path.length - 1 && run.t[path[k]].owner !== s) return false;
-    cost += m.cost; at = path[k];
-  }
+  for (const t of path) { cost += contMovesFrom(run, s, at).find((x) => x.to === t).cost; at = t; }
   if (cost > S.reserve - contOrderCost(run, s)) return false;
   run.orders[id] = path.slice();
   return true;
@@ -600,6 +601,7 @@ function contNewBattle(run, t, kind, sides, defender, groups, from) {
     if (s === CONT_MURMUR || run.sides[s].human) return;
     const k = run.sides[s].cards.find((c) => CONT_CARDS[c].battle);
     if (k && b.odds[b.sides.indexOf(s)] < 0.7) contBattleCard(run, b, s, k);
+    while (b.odds[b.sides.indexOf(s)] < 0.7 && run.sides[s].reserve >= CONT_FX.crewCost + 4 && contHireCrew(run, b, s)); // (Contract Crews)
   });
   run.battles.push(b);
   return b;
@@ -607,8 +609,8 @@ function contNewBattle(run, t, kind, sides, defender, groups, from) {
 
 /* ------------------------------------------------------------------ strength and the odds */
 
-/** A Command Group's kit: warbots by rank (4 at 1 star, 14 at 5), +2 with Heavier Kit. */
-function contWarbots(run, g) { return 4 + Math.round(2.5 * (g.stars - 1)) + (run.sides[g.side].refits.includes('heavy') ? 2 : 0); }
+/** A Command Group's kit: warbots by rank (4 at 1 star, 14 at 5), +2 with Heavier Kit, one fewer for TYRIAN. */
+function contWarbots(run, g) { return 4 + Math.round(2.5 * (g.stars - 1)) + (run.sides[g.side].refits.includes('heavy') ? 2 : 0) - (contIsCs(run, g.side, 3) ? CONT_FX.fewer : 0); }
 /** A side's strength over the whole globe (for truces and the AI): its groups' kits and its fortifications. */
 function contStrength(run, s) {
   let v = 0;
@@ -629,11 +631,12 @@ function contPower(run, b, s) {
   const S = run.sides[s], gs = (b.groups[s] || []).map((id) => contGroup(run, id)).filter(Boolean);
   let p = 0;
   for (const g of gs) p += contWarbots(run, g);
-  const def = b.defender === s;
-  if (def) {
-    const f = contFortOf(run, t);
-    if (!gs.length) p = 1.5 + 2.5 * f;
-    else p *= 1 + 0.15 * f;
+  const def = b.defender === s, more = contOrderBots(run, b, s, gs.length); // (what its sealed orders land or build)
+  if (!def) p += more;
+  else {
+    const f = contFortIn(run, b);
+    if (!gs.length) p = 1.5 + 2.5 * f + more;
+    else p = (p + more) * (1 + 0.15 * f);
     if (T.mega === 'dome') p += 2.5;
     if (T.home === s) p *= 1.1;
     if (['polar', 'shoals', 'argos'].includes(CONT_MAP.T[t].region)) p *= 1.08;
@@ -644,7 +647,7 @@ function contPower(run, b, s) {
     const near = run.groups.filter((g) => g.side === ally && CONT_MAP.links[t].some((L) => L.to === g.at && L.kind !== 'orbit'));
     if (near.length) p += 0.6 * Math.max(...near.map((g) => contWarbots(run, g)));
   }
-  let k = 1.04; // (every callsign's perk helps a little)
+  let k = contOrderMul(run, b, s); // (the callsign's founding strength, and its sealed orders)
   for (const r of S.refits) k *= { outpost: 1.04, research: 1.05, foundry: 1.07 }[r] || 1;
   if (S.refits.includes('torch') && b.sides.includes(CONT_MURMUR)) k *= 1.25;
   k *= 1 + 0.02 * contSupply(run, s).length;
@@ -676,7 +679,8 @@ function contAutoResolve(run, b) { if (!b || b.result || (run.opts.ironman && ru
   contResolve(run, b, null); contAdvance(run); return true; }
 /**
  * A played battle's outcome: { winner: a side (or CONT_MURMUR), survivors: { side: warbots left }, mega: a CONT_MEGA key
- * finished by the winner, forts: fortification level standing, withdrew: true when you withdrew }.
+ * finished by the winner, forts: fortification level standing, withdrew: true when you withdrew, razed: { side: enemy
+ * buildings it destroyed } (Salvage Rights) }.
  */
 function contBattleResult(run, b, out) { if (!b || b.result) return false; contResolve(run, b, out || {}); contAdvance(run); return true; }
 
@@ -696,10 +700,17 @@ function contResolve(run, b, played) {
   if (b.sides.length > 1 && !b.sides.includes(CONT_MURMUR)) run.meter = Math.min(CONT.meterMax, run.meter + CONT.meterPerBattle);
   else run.meter = Math.min(CONT.meterMax, run.meter + 1);
   run.meterMax = Math.max(run.meterMax, run.meter);
-  // the losers retreat, a star down (a 1-star group has nothing left to lose: it's lost), or are lost with nowhere to go
+  // the losers retreat, a star down (a 1-star group has nothing left to lose: it's lost; VERMILION's keep theirs), or are lost with nowhere to go
   for (const s of b.sides) {
     if (s === W || s === CONT_MURMUR) continue;
     for (const id of b.groups[s] || []) contRetreat(run, b, contGroup(run, id));
+  }
+  if (W !== CONT_MURMUR) {
+    contCount(run, W, 1); // (VERMILION's milestone)
+    if (contHas(run, W, 'salvage')) {
+      const razed = played ? (played.razed && played.razed[W]) || 0 : 0, pay = played ? Math.min(CONT_FX.salvageMax, Math.floor(razed / CONT_FX.salvagePer)) : CONT_FX.salvageAuto;
+      if (pay) { run.sides[W].reserve += pay; contLog(run, `Salvage Rights at ${contName(t)}: ${played ? `${razed} of their buildings stripped` : 'the field stripped'}. Reserve +${pay}.`, W); }
+    }
   }
   // the winner: a star for a played win, half a star for an auto-resolved one; maybe a star off on a close one
   if (W !== CONT_MURMUR) {
@@ -728,13 +739,13 @@ function contResolve(run, b, played) {
     } else contLog(run, `${contNameCap(t)}: the landing failed. The Murmur hold the ground.`, b.sides[0], true);
     return;
   }
-  if (played && played.forts !== undefined) T.fort = clamp(played.forts | 0, 0, CONT.maxFort);
-  const was = T.owner;
+  const was = T.owner, keeps = was >= 0 && was !== W && contHas(run, W, 'engineers'); // (Accord Engineers: the works stand)
+  if (played && played.forts !== undefined && !keeps) T.fort = clamp(played.forts | 0, 0, CONT.maxFort);
   if (was !== W) {
-    if (!played && T.fort > 0) T.fort--;
+    if (!played && T.fort > 0 && !keeps) T.fort--;
     contTake(run, t, W, b.kind, !!(played && played.keepMega));
   } else contLog(run, `${contNameCap(t)} held${b.sides.length > 2 ? ' against ' + b.sides.filter((s) => s !== W).map((s) => contSideName(run, s)).join(' and ') : b.sides.length === 2 ? ' against ' + contSideName(run, b.sides.find((s) => s !== W)) : ''}.${b.result.scarred ? ' Losses heavy.' : ''}`, W, true, b.sides);
-  if (T.murmur > 0) T.murmur--;
+  contQuell(run, t, W);
   // a megastructure finished in the battle (played), or now and then in an auto-resolved one
   const megaChance = run.sides[W].doctrine === 'tycoon' ? CONT.megaChanceArchitect : CONT.megaChance;
   if (played && played.mega && CONT_MEGA[played.mega]) contSetMega(run, t, played.mega);
@@ -752,8 +763,10 @@ function contRetreat(run, b, g) {
     contLog(run, `Command Group ${g.id} lost at ${contName(t)}${to < 0 ? '. No line of retreat' : ''}.`, s, true, b.sides);
     return;
   }
-  g.stars--; g.xp = 0; g.at = to;
-  contLog(run, `${contNameCap(t)}: Command Group ${g.id} withdrew to ${contName(to)}. Rank reduced.`, s, true, b.sides);
+  const iron = contIsCs(run, s, 1); // (Iron Ranks)
+  if (!iron) g.stars--;
+  g.xp = 0; g.at = to;
+  contLog(run, `${contNameCap(t)}: Command Group ${g.id} withdrew to ${contName(to)}. ${iron ? 'Its rank stands' : 'Rank reduced'}.`, s, true, b.sides);
 }
 
 /** Side s takes territory t (by a battle won, or walking in). Its megastructure is wrecked in the fighting, unless the winner seized it in a battle played (keepMega). */
@@ -761,7 +774,8 @@ function contTake(run, t, s, how, keepMega) {
   const T = run.t[t], was = T.owner;
   if (was === s) return;
   if (was >= 0 && T.home === was) contHomeLost(run, was);
-  T.owner = s; T.reseed = 0;
+  T.owner = s; T.reseed = 0; T.since = run.turn;
+  if (was >= 0 && contHas(run, s, 'engineers')) T.fort = Math.min(CONT.maxFort, T.fort + 1);
   if (T.mega && was >= 0 && keepMega) contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} seized intact. It answers to the Sponsor now.`, s, true, [was]);
   else if (T.mega && was >= 0) { contLog(run, `${CONT_MEGA[T.mega].name} at ${contName(t)} destroyed in the fighting.`, s, true, [was]); T.mega = null; }
   if (was >= 0) contLog(run, `${contNameCap(t)} taken from ${contSideName(run, was)}. Command authority transferred.`, s, true, [was]);
@@ -774,7 +788,7 @@ function contHomeLost(run, s) {
 }
 function contHollowFalls(run, s) {
   run.hollowDone = run.turn;
-  for (const T of run.t) T.murmur = 0;
+  run.t.forEach((T, t) => { if (T.owner === s) contQuell(run, t, s, 3); T.murmur = 0; });
   run.meter = Math.floor(run.meter / 2);
   contLog(run, `${s === 0 ? 'The Deep\'s mound destroyed' : contSideName(run, s) + ' destroyed the Deep\'s mound'}. The murmur has stopped. … Faint signal, region unknown.`, s, true);
 }
@@ -800,14 +814,14 @@ function contAfterBattles(run) {
   const moved = new Set(run.moved || []);
   for (const g of run.groups) {
     const T = run.t[g.at];
-    if (!moved.has(g.id) && !fought.has(g.id) && T.murmur > 0 && T.owner === g.side) T.murmur--;
+    if (!moved.has(g.id) && !fought.has(g.id) && T.murmur > 0 && T.owner === g.side) contQuell(run, g.at, g.side);
   }
   // a territory left empty and unfortified on Argos stays its owner's; elsewhere too (holding needs no garrison)
 }
 
 /* ------------------------------------------------------------------ the Murmur */
 
-function contGuarded(run, t) { const T = run.t[t]; return T.fort > 0 || run.groups.some((g) => g.at === t) || T.mega === 'atmos' || CONT_MAP.links[t].some((L) => run.t[L.to].mega === 'atmos' && L.kind === 'land'); }
+function contGuarded(run, t) { const T = run.t[t]; return contFireproof(run, t) || T.fort > 0 || run.groups.some((g) => g.at === t) || T.mega === 'atmos' || CONT_MAP.links[t].some((L) => run.t[L.to].mega === 'atmos' && L.kind === 'land'); }
 function contSpreadChance(run) {
   if (run.opts.murmur === 'off') return 0;
   const P = CONT.spread;
@@ -819,7 +833,7 @@ function contSpreadChance(run) {
 /** The Murmur spread (+1 into a neighbour no one guards), grow where no one holds, and surge from level 3. */
 function contMurmurSpread(run) {
   run.battles = [];
-  run.meter = Math.max(0, run.meter - CONT.meterDecay);
+  run.meter = Math.max(0, run.meter - contMeterFall(run));
   const p = contSpreadChance(run);
   if (!p) return;
   const M = CONT_MAP, spreadTo = [];
@@ -827,11 +841,14 @@ function contMurmurSpread(run) {
     const T = run.t[t];
     if (T.murmur <= 0 || contIsArgos(t)) continue;
     const next = M.links[t].filter((L) => L.kind !== 'orbit' && !contIsArgos(L.to) && L.to !== M.hollow && run.t[L.to].murmur < 3 && !contGuarded(run, L.to)).map((L) => L.to);
-    if (next.length && contRand(run) < p * T.murmur / 2) spreadTo.push(contPick(run, next));
+    if (next.length) { // (VERMILION's digging draws it: half again as often into its land)
+      const r = contRand(run), q = p * T.murmur / 2;
+      if (r < q * CONT_FX.lure) { const to = contPick(run, next); if (r < q || contIsCs(run, run.t[to].owner, 1)) spreadTo.push(to); }
+    }
     if (t !== M.hollow && T.owner < 0 && T.murmur < 3 && !contGuarded(run, t) && contRand(run) < p * CONT.spread.grow) spreadTo.push(t);
   }
   // the Deep Core draws them
-  run.t.forEach((T, t) => { if (T.mega === 'deepcore') for (const L of M.links[t]) if (L.kind !== 'orbit' && !contIsArgos(L.to) && L.to !== M.hollow) spreadTo.push(L.to); });
+  run.t.forEach((T, t) => { if (T.mega === 'deepcore') for (const L of M.links[t]) if (L.kind !== 'orbit' && !contIsArgos(L.to) && L.to !== M.hollow && !contFireproof(run, L.to)) spreadTo.push(L.to); });
   const seen = new Set();
   for (const t of spreadTo) {
     if (seen.has(t)) continue; seen.add(t);
@@ -884,7 +901,7 @@ function contYearEnd(run) {
       for (const g of contGroupAt(run, i)) if (!contFriends(run, s, g.side)) g.stars = Math.max(1, g.stars - 1);
       contLog(run, `Lance of Corvane fired on ${contName(i)}${how}. Fortification and rank reduced.`, s, true, [run.t[i].owner]);
     } else if (shot.mode === 'murmur') {
-      run.t[i].murmur--;
+      contQuell(run, i, s);
       contLog(run, `Sundering Ray quake under ${contName(i)}${how}. Murmur activity down.`, s);
     } else {
       run.t[i].fort--;
@@ -892,6 +909,7 @@ function contYearEnd(run) {
     }
   });
   for (const T of run.t) if (T.reseed > 0) T.reseed--;
+  contRegrow(run);
   // truces run down; a kept one may become an alliance; a Salvager may break one
   for (const x of run.truces.slice()) {
     const r = x.a === 0 ? x.b : x.a;
@@ -899,7 +917,7 @@ function contYearEnd(run) {
     if (--x.left <= 0) {
       run.truces.splice(run.truces.indexOf(x), 1);
       const other = r === x.a ? x.b : x.a;
-      if (!run.alliance && run.sides[r].doctrine !== 'raider') run.pendingAlliance = { kind: 'alliance', from: r, to: other, line: 'Truce kept five years. We propose an alliance for the duration.' };
+      if (!run.alliance && !x.firm && run.sides[r].doctrine !== 'raider') run.pendingAlliance = { kind: 'alliance', from: r, to: other, line: 'Truce kept five years. We propose an alliance for the duration.' };
       else contLog(run, `Truce with ${contSideName(run, r)} lapsed.`, other);
     }
   }
@@ -921,7 +939,7 @@ function contYearEnd(run) {
     run.stats.peak[s] = Math.max(run.stats.peak[s], held);
     if (!held && !gs) { S.alive = false; S.out = run.turn; contLog(run, `${contSideName(run, s)}: carrier signal lost. “${contPick(run, PERSONALITIES[S.doctrine || 'balanced'].voice.surrender)}”`, 0, true); }
   }
-  if (run.sides[0].alive && !contGroups(run, 0).length && (run.sides[0].reserve < CONT.groupCost || !contHeld(run, 0).length)) {
+  if (run.sides[0].alive && !contGroups(run, 0).length && (run.sides[0].reserve < contGroupCost(run, 0) || !contHeld(run, 0).length)) {
     run.sides[0].alive = false; run.sides[0].out = run.turn;
   }
   // the Uplink count and the win checks
@@ -983,15 +1001,16 @@ function contAim(run, s, t, to, mode) {
   return true;
 }
 
-/** The win checks: the Uplinks held three years running, conquest of every home, the last one standing, the window. */
+/** The win checks: the Uplinks held three years running (two with Pathfinder Codes), conquest of every home, the last one standing, the window. */
 function contCheckWin(run) {
   const alive = [0, 1, 2, 3].filter((s) => run.sides[s].alive);
   const homes = [0, 1, 2, 3].map((s) => run.sides[s].home).filter((h) => h >= 0);
-  const up = alive.filter((s) => run.sides[s].streak >= CONT.uplinkYears).sort((a, b) => contUplinks(run, b) - contUplinks(run, a) || contHeld(run, b).length - contHeld(run, a).length || a - b);
+  const up = alive.filter((s) => run.sides[s].streak >= contUplinkYears(run, s)).sort((a, b) => contUplinks(run, b) - contUplinks(run, a) || contHeld(run, b).length - contHeld(run, a).length || a - b);
   if (up.length) return contWin(run, up[0], 'uplinks');
   const conq = homes.length ? alive.find((s) => homes.every((h) => run.t[h].owner === s)) : undefined;
   if (conq !== undefined) return contWin(run, conq, 'conquest');
   if (!run.sides[0].alive && !run.opts.watch) return contWin(run, -1, 'lost');
+  if (!alive.length) return contWin(run, -1, 'lost'); // (watching: all four went dark in one year)
   if (alive.length === 1) return contWin(run, alive[0], 'conquest');
   if (run.opts.turnCap && run.turn >= CONT.lastTurn) {
     const best = alive.sort((a, b) => contUplinks(run, b) - contUplinks(run, a) || contHeld(run, b).length - contHeld(run, a).length || contStars(run, b) - contStars(run, a) || a - b)[0];
@@ -1053,10 +1072,10 @@ function contReport(run) {
   if (S.alive) {
     lines.push(`Reserve: ${S.reserve}. Territories held: ${contHeld(run, me).length} of ${CONT_MAP.n}. Command Groups: ${contGroups(run, me).length}.`);
     const u = contUplinksToward(run, me);
-    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Transmitting: year ${S.streak} of ${CONT.uplinkYears}.` : ''} Listening on all channels. No response.` : 'Uplinks held: none. Nothing to listen with.');
+    lines.push(u ? `Uplinks held: ${u} of 5.${S.streak ? ` Transmitting: year ${S.streak} of ${contUplinkYears(run, me)}.` : ''} Listening on all channels. No response.` : 'Uplinks held: none. Nothing to listen with.');
   }
   const lead = [1, 2, 3].filter((s) => run.sides[s].alive && run.sides[s].streak > 0 && contAlly(run, 0) !== s);
-  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} transmitting on ${contUplinksToward(run, s)} Uplinks. Year ${run.sides[s].streak} of ${CONT.uplinkYears}.`);
+  for (const s of lead) lines.push(`Warning: ${contSideName(run, s)} transmitting on ${contUplinksToward(run, s)} Uplinks. Year ${run.sides[s].streak} of ${contUplinkYears(run, s)}.`);
   const infested = run.t.filter((T, i) => T.murmur > 0 && i !== CONT_MAP.hollow).length;
   lines.push(`Murmur meter: ${Math.round(run.meter)}. ${infested ? `Ground sensors register them under ${infested} territor${infested === 1 ? 'y' : 'ies'}.` : 'The ground is quiet.'}`);
   if (!run.over) for (const L of forecast) lines.push(L.line);
@@ -1086,7 +1105,7 @@ function contEnding(run) {
   } else if (O.winner < 0 || !run.sides[0].alive) {
     out.push('Reserve exhausted. Carrier dark.');
   } else {
-    const how = { uplinks: `transmitting on ${contUplinks(run, O.winner)} Uplinks for ${CONT.uplinkYears} years`, conquest: 'holding every landing', window: 'holding the most Uplinks when the window closed' }[O.how];
+    const how = { uplinks: `transmitting on ${contUplinks(run, O.winner)} Uplinks for ${contUplinkYears(run, O.winner)} years`, conquest: 'holding every landing', window: 'holding the most Uplinks when the window closed' }[O.how];
     out.push(`${contSideName(run, O.winner)} speaks for Ithaca I, ${how}. Command authority transferred. Hold position.`);
   }
   // each beaten rival's on-defeat line (beaten: every rival when we win; else those whose carriers went dark)
@@ -1129,12 +1148,13 @@ function contValue(run, s, t, A) {
 function contAiPlan(run, s) {
   const S = run.sides[s], A = CONT_AI[S.doctrine] || CONT_AI.balanced, held = contHeld(run, s);
   if (!held.length && !contGroups(run, s).length) return;
+  contAiOrders(run, s); // (its sealed orders: a pick still waiting, and the ones it calls)
   const threat = (t) => CONT_MAP.links[t].some((L) => L.kind !== 'below' && run.groups.some((g) => g.at === L.to && !contFriends(run, s, g.side)));
   // spend: groups first (the Warden fortifies first), then fortifications, refits and cards
   const fortify = () => {
     const want = held.filter((t) => run.t[t].fort < (t === S.home || run.t[t].uplink ? A.fortTo : Math.min(A.fortTo, threat(t) ? A.fortTo - 1 : 0)))
       .sort((a, b) => (b === S.home) - (a === S.home) || run.t[b].uplink - run.t[a].uplink || a - b);
-    for (const t of want) { if (S.reserve < CONT.fortCost + (S.doctrine === 'turtle' ? 0 : 4)) break; contFortify(run, s, t); }
+    for (const t of want) { if (S.reserve < contFortCost(run, s) + (S.doctrine === 'turtle' ? 0 : 4)) break; contFortify(run, s, t); }
   };
   if (S.doctrine === 'turtle') fortify();
   while (contCanBuyGroup(run, s)) {
@@ -1195,7 +1215,7 @@ function contAiPlan(run, s) {
   }
   for (const g of gs) {
     if (used.has(g.id)) continue;
-    const opts = contMovesFrom(run, s, g.at).filter((m) => contMayEnter(run, s, m.to) && m.cost <= S.reserve);
+    const opts = [...contRoutes(run, g.id)].map(([to, R]) => ({ to, path: R.path, cost: R.cost })).filter((m) => m.cost <= S.reserve); // (COBALT's longer moves with them)
     let best = null, bestV = 0;
     // staying: worth it where a threat is near, or to clear the Murmur under you
     const here = run.t[g.at];
@@ -1203,7 +1223,7 @@ function contAiPlan(run, s) {
     for (const m of opts) {
       const t = m.to, T = run.t[t];
       if (t === CONT_MAP.hollow) {
-        if (g.stars >= 3 && (S.doctrine === 'balanced' ? run.meter >= 25 : run.meter >= 55)) { const v = 12 * contOddsAgainst(run, s, g, t); if (v > bestV) { best = [t]; bestV = v; } }
+        if (g.stars >= 3 && (S.doctrine === 'balanced' ? run.meter >= 25 : run.meter >= 55)) { const v = 12 * contOddsAgainst(run, s, g, t); if (v > bestV) { best = m.path; bestV = v; } }
         continue;
       }
       if (T.owner === s) {
@@ -1212,7 +1232,7 @@ function contAiPlan(run, s) {
         const front = threat(t) || CONT_MAP.links[t].some((L) => run.t[L.to].owner !== s && L.kind !== 'below');
         let v = front && !threat(g.at) && !CONT_MAP.links[g.at].some((L) => run.t[L.to].owner !== s && L.kind !== 'below') ? 1 : 0;
         if (toLeader && toLeader[t] < toLeader[g.at]) v = Math.max(v, 2.5);
-        if (v > bestV) { best = [t]; bestV = v; }
+        if (v > bestV) { best = m.path; bestV = v; }
         continue;
       }
       const odds = contOddsAgainst(run, s, g, t, taken.get(t));
@@ -1228,11 +1248,11 @@ function contAiPlan(run, s) {
       if (run.window && T.uplink) v *= 2;
       if (m.cost) v -= m.cost * 0.6;
       if (taken.has(t) && T.owner < 0 && T.murmur === 0) v *= 0.2; // (one walks in alone)
-      if (v > bestV) { best = [t]; bestV = v; }
+      if (v > bestV) { best = m.path; bestV = v; }
     }
     if (bestV <= stay || !best) continue;
     // Silent Running: a second border, through our own ground
-    if (S.silent === null && S.cards.includes('silent') && run.t[best[0]].owner === s) {
+    if (best.length === 1 && S.silent === null && S.cards.includes('silent') && run.t[best[0]].owner === s) {
       const two = contMovesFrom(run, s, best[0]).find((m) => run.t[m.to].owner >= 0 && run.t[m.to].owner !== s && contMayEnter(run, s, m.to) && contOddsAgainst(run, s, g, m.to) > 0.6);
       if (two) { contUseCard(run, s, 'silent', g.id); best = [best[0], two.to]; }
     }
@@ -1288,8 +1308,8 @@ function contValid(run) {
   if (!run || run.v !== CONT.version || !Number.isInteger(run.rng) || !int(run.turn, 1, CONT.maxTurns + 1)) return false;
   if (!Array.isArray(run.sides) || run.sides.length !== 4 || !Array.isArray(run.t) || run.t.length !== CONT_MAP.n || !Array.isArray(run.groups)) return false;
   if (!['plan', 'battles', 'murmur', 'surges', 'report', 'over'].includes(run.phase)) return false;
-  for (const S of run.sides) if (!S || !int(S.cs, 0, 3) || !Number.isFinite(S.reserve) || S.reserve < 0 || !Array.isArray(S.cards) || !Array.isArray(S.refits)) return false;
-  for (const T of run.t) if (!T || !int(T.owner, -1, 3) || !int(T.fort, 0, 3) || !int(T.murmur, 0, 3) || (T.mega !== null && !CONT_MEGA[T.mega])) return false;
+  for (const S of run.sides) if (!S || !int(S.cs, 0, 3) || !Number.isFinite(S.reserve) || S.reserve < 0 || !Array.isArray(S.cards) || !Array.isArray(S.refits) || !contFileOk(S)) return false;
+  for (const T of run.t) if (!T || !int(T.owner, -1, 3) || !int(T.fort, 0, 3) || !int(T.murmur, 0, 3) || (T.mega !== null && !CONT_MEGA[T.mega]) || (T.since != null && !int(T.since, 0, CONT.maxTurns + 1))) return false;
   for (const g of run.groups) if (!g || !int(g.side, 0, 3) || !int(g.at, 0, CONT_MAP.n - 1) || !int(g.stars, 1, 5)) return false;
   if (run.aims != null) {
     if (typeof run.aims !== 'object' || Array.isArray(run.aims)) return false;
@@ -1411,15 +1431,16 @@ function contBattleSetup(run, b) {
   const seat = order.map((s) => {
     const gs = (b.groups[s] || []).map((id) => contGroup(run, id)).filter(Boolean);
     const stars = gs.length ? Math.max(...gs.map((g) => g.stars)) : 1;
-    return { side: s, cs: run.sides[s].cs, doctrine: run.sides[s].doctrine || 'balanced', warbots: gs.reduce((a, g) => a + contWarbots(run, g), 0) || (b.defender === s ? 2 : 4),
-      stars, refits: run.sides[s].refits.slice(), sealed: run.sides[s].refits.includes('research') ? run.sides[s].sealed || 'tools' : null, supply: contSupply(run, s), card: b.cards[s] || null, defender: b.defender === s };
+    return { side: s, cs: run.sides[s].cs, doctrine: run.sides[s].doctrine || 'balanced', warbots: (gs.reduce((a, g) => a + contWarbots(run, g), 0) || (b.defender === s ? 2 : 4)) + CONT_FX.crewBots * ((b.crew && b.crew[s]) || 0),
+      stars, refits: run.sides[s].refits.slice(), sealed: run.sides[s].refits.includes('research') ? run.sides[s].sealed || 'tools' : null, supply: contSupply(run, s), card: b.cards[s] || null, defender: b.defender === s,
+      groups: gs.length, orders: contOrdersOf(run, s), convoy: contHas(run, s, 'convoys') && contBeside(run, b, s), crew: (b.crew && b.crew[s]) || 0 }; // (the sealed orders: js/contingency-battle.js)
   });
   return {
     biome: CONT_REGIONS[region][1], shape, shapeName: SHAPE_PRESETS[shape].name, size, sizeName: SIZE_PRESETS[size].name, minutes,
     mode: murmurOnly ? 'colony' : 'versus', victory: !murmurOnly && T.uplink && b.kind !== 'hollow' ? 'uplinks' : 'capture',
     murmur: level >= 2 ? 'active' : level === 1 ? 'quiet' : 'off', level, harrow: level >= 3 && (run.meter >= 60 || run.turn >= 20),
     hold: murmurOnly && b.kind !== 'hollow' ? TOD_LEN / 60 : 0, kind: b.kind, // (until dawn: one turn of the day, the night last)
-    fort: b.defender >= 0 && b.defender !== CONT_MURMUR ? contFortOf(run, t) : 0, mega: T.mega, seat, difficulty: run.opts.difficulty,
+    fort: b.defender >= 0 && b.defender !== CONT_MURMUR ? contFortIn(run, b) : 0, mega: T.mega, seat, difficulty: run.opts.difficulty,
     seed: b.seed, flare: run.event === 'flare',
   };
 }

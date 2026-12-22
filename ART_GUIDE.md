@@ -231,6 +231,10 @@ command deck seen in the dark: glass readouts over the planet.
   the bottom, both on the solid panel colour with a hairline; a long description or hint shows two lines and a small
   coral **More**. Build's All is one wide panel of compact two-line cards (icon 28 px, name, then cost and how many
   you have) in columns under the tab names; Missions and Keys flow down four or five columns. Phones keep one column.
+- **The sealed orders' icons** (`CG_ICONS`, js/contingency-orders-ui.js) are drawn in code: strokes 1.8 wide on a 24 by 24
+  field, round ends, no fill, in the callsign's colour on a 40 px tile. An order open now is headed in amber
+  (`--cg-warn`, the panel's colour for what waits on you); the two to pick from are radio cards, the one marked in the
+  callsign's colour; a sealed order is a grey lock.
 - **Where it lives.** The Contingency block of `style.css` (`#screen-contingency`, `.cg-*`), and the markup in
   `index.html` (`#screen-contingency`) and `js/contingency-ui.js`; in game, the "Command Deck in game" block at the end of
   `style.css` (all under `body.deck`, which `index.html` sets) and the few lines of markup README.md lists.
