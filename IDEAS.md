@@ -1822,7 +1822,7 @@ From a full review of the game after the audit work was merged. None is planned 
 or drop. (Replays, the Daily Planet, Horde and shared colony co-op from this list are built.)
 - **A Warlord's Repair Stations, three or two** (the owner, Dec 22 2026: three looked like a waste). Tried `AI_MEND.most`
   2 on the 24-game Warlord set: 11/12/1 became 9/10/5, 11.5 either way, two wins and two losses turned into draws.
-  **Not shipped**: more draws and no more wins. Its third station does earn its keep at a moved front. Not tried: scrap
+  **Not shipped**: more draws and no more wins. 24 games can't tell whether the third does any good. Not tried: scrap
   the one farthest behind once a new one stands at the front, so it never has more than two working for nothing.
 - **Island maps still stall now and then:** a rival dug in behind several Mortar Pits, turrets and a Keep, where the
   leader's bands keep taking Outposts that are lost again; a staging island taken first isn't tried.
