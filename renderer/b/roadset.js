@@ -46,13 +46,24 @@ function turn(p, q) { // quarter turns clockwise on screen: (x, z) -> (-z, x)
   if (p.k === 'a') { const [a, b] = r(p.cx, p.cz); return { ...p, cx: a, cz: b, a0: p.a0 + q * Math.PI / 2, a1: p.a1 + q * Math.PI / 2 }; }
   const [a, b] = r(p.x, p.z); return { ...p, x: a, z: b };
 }
+/**
+ * How wide a diagonal is at (s along it, o across) beside its full width: at the edge where it meets a straight road or a
+ * round bend (`ease` 'a': where it comes in, 'b': where it goes out) it's narrowed so its kerbs meet theirs (a strip laid
+ * at 45 degrees is wider along the tile's edge by the square root of 2), easing out to the full width within an eighth of a tile.
+ */
+function easeW(p, s, o) {
+  const u = ((p.ease === 'a' ? s : p.len - s) - o) / Math.SQRT2; // (how far in from that edge)
+  // (outside the turn the kerb runs straight on till it meets the diagonal's; inside it must be there before the tile ends)
+  return Math.SQRT1_2 + (1 - Math.SQRT1_2) * (o > 0 ? sstep(-0.5, 1.35, u) - sstep(-0.5, 1.35, 0) * (1 - clamp(u / 1.35, 0, 1)) : clamp(u / 1.04, 0, 1));
+}
 /** Where (x, z) lies on path p: d from its centre line (round past the ends unless `open`), o across, s along. */
 function onPath(p, x, z) {
   if (p.k === 'l') {
     const dx = p.x1 - p.x0, dz = p.z1 - p.z0, L = Math.hypot(dx, dz), tx = dx / L, tz = dz / L;
     const s = (x - p.x0) * tx + (z - p.z0) * tz, o = -(x - p.x0) * tz + (z - p.z0) * tx;
     const sc = clamp(s, 0, L), d = p.flat0 && s < 0 ? Math.abs(o) : Math.hypot(x - (p.x0 + tx * sc), z - (p.z0 + tz * sc));
-    return { d, o, s: s - (p.sIn || 0), len: p.len || L, back: p.flat0 && s < 0 ? -s : 0 };
+    const w = p.ease ? easeW(p, s - (p.sIn || 0), o) : 1;
+    return { d: d / w, o: o / w, s: s - (p.sIn || 0), len: p.len || L, back: p.flat0 && s < 0 ? -s : 0 };
   }
   if (p.k === 'a') {
     const ax = x - p.cx, az = z - p.cz, r = Math.hypot(ax, az); let a = Math.atan2(az, ax);
@@ -96,6 +107,8 @@ const ROAD = {
   end: () => [W(-5 - E, 0, 0.6, 0, { sIn: E, len: 10 }), PT(0.6, 0, { hw: 2.45, bulb: true })],
   dot: () => [PT(0, 0, { hw: 2.45, bulb: true })],
   diag: () => [W(-5 - 5.6, -5.6, 5.6, 5 + 5.6, { sIn: Math.hypot(5.6, 5.6), len: Math.hypot(5, 5) })],
+  'diag-a': () => [W(-5 - 5.6, -5.6, 5.6, 5 + 5.6, { sIn: Math.hypot(5.6, 5.6), len: Math.hypot(5, 5), ease: 'a' })],
+  'diag-b': () => [W(-5 - 5.6, -5.6, 5.6, 5 + 5.6, { sIn: Math.hypot(5.6, 5.6), len: Math.hypot(5, 5), ease: 'b' })],
 };
 // Express pieces, the lane along W-E: `m` the median's side (-1 left/north, +1 right/south, 0 none: a lone lane)
 const LANE = (o = {}) => W(-5 - E, 0, 5 + E, 0, { lane: true, sIn: E, len: 10, ...o });

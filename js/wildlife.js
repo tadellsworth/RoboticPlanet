@@ -37,6 +37,8 @@ const FAUNA_SONG = { jungle: 1, autumn: 1, savanna: 1, swamp: 1, tropical: 1 };
  * The animals. mode: how it lives (FAUNA_MODES); act: when it's out ('day', 'night', 'dusk' or 'all'); hab: the cell
  * habitat it lives in (faunaHab), min of it a cell needs, p the chance a cell has a group (two where there's plenty);
  * n: how many in a group; z: the zoom (px a tile) it is drawn from; size: its length in tiles; col: body, light, dark.
+ * Sizes are kept true to each other (owner, Dec 22 2026): about 2.7 m of animal to the tile, a vulture's wings a little
+ * wider than a wildebeest is long; only the smallest (songbirds, lizards, beetles) are drawn larger, to be seen at all.
  * alt: the habitat it takes where a cell has too little of hab (deer: the forest edges, away from lakes); high: how high
  * it soars (tiles); bold: it doesn't flee the fighting (the scavengers, the geese passing high over).
  */
@@ -51,38 +53,38 @@ const FAUNA_KINDS = {
     speed: 0.38, run: 2.2, roam: true, col: ['#806073', '#e9ac76', '#342839'], lift: 0.27 },
   switchtail: { mode: 'herd', draw: 'switchtail', act: 'all', hab: 'open', min: 8, p: 0.56, n: [1, 3], z: 13, size: 0.49,
     speed: 0.47, run: 2.6, roam: true, col: ['#686782', '#edbb85', '#343044'], lift: 0.32 },
-  sailwing: { mode: 'soar', draw: 'sailwing', act: 'all', hab: 'open', min: 7, p: 0.31, n: [1, 2], z: 10, size: 0.46,
+  sailwing: { mode: 'soar', draw: 'sailwing', act: 'all', hab: 'open', min: 7, p: 0.31, n: [1, 2], z: 10, size: 0.36,
     high: 1.5, col: ['#906580', '#ebaf83', '#473151'], lift: 0.35 },
-  cavewing: { mode: 'soar', draw: 'cavewing', act: 'all', hab: 'open', min: 7, p: 0.31, n: [1, 2], z: 10, size: 0.46,
+  cavewing: { mode: 'soar', draw: 'cavewing', act: 'all', hab: 'open', min: 7, p: 0.31, n: [1, 2], z: 10, size: 0.36,
     high: 1.5, col: ['#a59aa9', '#b4c2c5', '#342a49'] },
-  gull: { mode: 'flock', draw: 'gull', act: 'day', hab: 'shore', alt: 'open', min: 3, p: 0.84, n: [3, 6], z: 13, size: 0.33,
+  gull: { mode: 'flock', draw: 'gull', act: 'day', hab: 'shore', alt: 'open', min: 3, p: 0.84, n: [3, 6], z: 13, size: 0.24,
     col: ['#f1f0e8', '#bcc5c7', '#343d42'], ground: true },
-  songbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'tree', min: 4, p: 0.8, n: [5, 9], z: 22, size: 0.19, col: ['#6e5a42', '#e2c08a', '#221a14'], forage: 'edge' },
-  snowbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'perch', alt: 'open', min: 1, p: 0.55, n: [6, 10], z: 22, size: 0.18, col: ['#ece8e0', '#a07a52', '#3e3630'], ground: true, forage: 'open' },
-  deer: { mode: 'herd', draw: 'deer', act: 'day', hab: 'shore', min: 2, p: 0.7, alt: 'edge', n: [2, 4], z: 12, size: 0.48, speed: 0.32, run: 2.7, col: ['#8e5c36', '#e8dccb', '#4a2e1a'] },
+  songbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'tree', min: 4, p: 0.8, n: [5, 9], z: 22, size: 0.16, col: ['#6e5a42', '#e2c08a', '#221a14'], forage: 'edge' },
+  snowbird: { mode: 'flock', draw: 'bird', act: 'day', hab: 'perch', alt: 'open', min: 1, p: 0.55, n: [6, 10], z: 22, size: 0.15, col: ['#ece8e0', '#a07a52', '#3e3630'], ground: true, forage: 'open' },
+  deer: { mode: 'herd', draw: 'deer', act: 'day', hab: 'shore', min: 2, p: 0.7, alt: 'edge', n: [2, 4], z: 12, size: 0.64, speed: 0.32, run: 2.7, spread: 1.5, col: ['#8e5c36', '#e8dccb', '#4a2e1a'] },
   // Bison (Steamwells): a small herd grazing the warm grassland between the springs.
-  bison: { mode: 'herd', draw: 'bison', act: 'day', hab: 'open', min: 20, p: 0.6, n: [3, 6], z: 10, size: 0.7, speed: 0.2, run: 2.2, col: ['#5a3a24', '#8a6440', '#20140c'], spread: 1.4 },
-  herd: { mode: 'herd', draw: 'antelope', act: 'day', hab: 'open', min: 26, p: 0.5, n: [5, 10], z: 9, size: 0.46, speed: 0.26, run: 2.9, col: ['#635f57', '#969083', '#232321'], spread: 1.6 },
-  fox: { mode: 'herd', draw: 'fox', act: 'day', hab: 'open', min: 10, p: 0.45, n: [1, 1], z: 14, size: 0.38, speed: 0.6, run: 2.5, col: ['#c0602c', '#f2e6d6', '#2a1a10'], roam: true },
-  hare: { mode: 'herd', draw: 'hare', act: 'day', hab: 'open', min: 12, p: 0.55, n: [1, 3], z: 16, size: 0.28, speed: 0.45, run: 3.2, col: ['#f4eee2', '#ffffff', '#3a3632'], hop: true, spread: 2.4, roam: true },
-  arcticfox: { mode: 'herd', draw: 'fox', act: 'night', hab: 'open', min: 16, p: 0.4, n: [1, 1], z: 14, size: 0.36, speed: 0.75, run: 2.5, col: ['#e2e2de', '#ffffff', '#6c6c74'], roam: true, tracks: true, lift: 0.3 },
-  heron: { mode: 'wade', draw: 'heron', act: 'day', hab: 'shallow', min: 2, p: 0.65, n: [1, 1], z: 12, size: 0.52, col: ['#8e98a2', '#e4e8ec', '#2c3036'] },
-  geese: { mode: 'swim', draw: 'goose', act: 'day', hab: 'shallow', min: 5, p: 0.4, n: [3, 6], z: 12, size: 0.38, col: ['#8a7e6e', '#ece4d4', '#1e1c1a'] },
+  bison: { mode: 'herd', draw: 'bison', act: 'day', hab: 'open', min: 20, p: 0.6, n: [3, 6], z: 10, size: 1.10, speed: 0.2, run: 2.2, col: ['#5a3a24', '#8a6440', '#20140c'], spread: 2.4 },
+  herd: { mode: 'herd', draw: 'antelope', act: 'day', hab: 'open', min: 26, p: 0.5, n: [5, 10], z: 9, size: 0.75, speed: 0.26, run: 2.9, col: ['#635f57', '#969083', '#232321'], spread: 2.3 },
+  fox: { mode: 'herd', draw: 'fox', act: 'day', hab: 'open', min: 10, p: 0.45, n: [1, 1], z: 14, size: 0.32, speed: 0.6, run: 2.5, col: ['#c0602c', '#f2e6d6', '#2a1a10'], roam: true },
+  hare: { mode: 'herd', draw: 'hare', act: 'day', hab: 'open', min: 12, p: 0.55, n: [1, 3], z: 16, size: 0.23, speed: 0.45, run: 3.2, col: ['#f4eee2', '#ffffff', '#3a3632'], hop: true, spread: 2.4, roam: true },
+  arcticfox: { mode: 'herd', draw: 'fox', act: 'night', hab: 'open', min: 16, p: 0.4, n: [1, 1], z: 14, size: 0.32, speed: 0.75, run: 2.5, col: ['#e2e2de', '#ffffff', '#6c6c74'], roam: true, tracks: true, lift: 0.3 },
+  heron: { mode: 'wade', draw: 'heron', act: 'day', hab: 'shallow', min: 2, p: 0.65, n: [1, 1], z: 12, size: 0.42, col: ['#8e98a2', '#e4e8ec', '#2c3036'] },
+  geese: { mode: 'swim', draw: 'goose', act: 'day', hab: 'shallow', min: 5, p: 0.4, n: [3, 6], z: 12, size: 0.29, col: ['#8a7e6e', '#ece4d4', '#1e1c1a'] },
   frog: { mode: 'small', draw: 'frog', act: 'all', hab: 'shore', min: 2, p: 0.6, n: [2, 4], z: 24, size: 0.09, col: ['#5f7c36', '#a8c65c', '#222e18'], hop: true },
   lizard: { mode: 'small', draw: 'lizard', act: 'day', hab: 'rock', alt: 'open', min: 2, p: 0.7, n: [1, 3], z: 20, size: 0.24, col: ['#d6ae7a', '#f2dcae', '#6a4424'], dart: true },
   beetle: { mode: 'small', draw: 'beetle', act: 'day', hab: 'open', min: 10, p: 0.6, n: [2, 5], z: 22, size: 0.16, col: ['#221c1a', '#f08a3a', '#000000'] },
   crawler: { mode: 'small', draw: 'crawler', act: 'all', hab: 'open', min: 8, p: 0.6, n: [1, 3], z: 16, size: 0.28, col: ['#a99aad', '#e9dee0', '#56475d'], lift: 0.70 },
   owl: { mode: 'perch', draw: 'owl', act: 'night', hab: 'tree', min: 6, p: 0.4, n: [1, 1], z: 14, size: 0.24, col: ['#7c644a', '#ccb48e', '#2a2018'], eyes: '#ffc860', lift: 0.45 },
   snowyowl: { mode: 'perch', draw: 'owl', act: 'night', hab: 'perch', min: 1, p: 0.35, n: [1, 1], z: 14, size: 0.25, col: ['#f2f2ee', '#ffffff', '#5c5c64'], eyes: '#ffe060', lift: 0.5 },
-  crow1: { mode: 'perch', draw: 'crow', act: 'day', hab: 'dead', min: 1, p: 0.35, n: [1, 1], z: 14, size: 0.22, col: ['#222026', '#56525e', '#0c0c0e'], bold: true },
-  bat: { mode: 'flit', draw: 'bat', act: 'night', hab: 'tree', min: 4, p: 0.5, n: [2, 4], z: 11, size: 0.26, col: ['#625458', '#9a8a90', '#3a3034'], lift: 0.55 },
-  duskbat: { mode: 'flit', draw: 'bat', act: 'dusk', hab: 'rock', min: 2, p: 0.5, n: [2, 4], z: 11, size: 0.26, col: ['#4a3a34', '#8a7068', '#2e221c'], lift: 0.3 },
+  crow1: { mode: 'perch', draw: 'crow', act: 'day', hab: 'dead', min: 1, p: 0.35, n: [1, 1], z: 14, size: 0.18, col: ['#222026', '#56525e', '#0c0c0e'], bold: true },
+  bat: { mode: 'flit', draw: 'bat', act: 'night', hab: 'tree', min: 4, p: 0.5, n: [2, 4], z: 11, size: 0.20, col: ['#625458', '#9a8a90', '#3a3034'], lift: 0.55 },
+  duskbat: { mode: 'flit', draw: 'bat', act: 'dusk', hab: 'rock', min: 2, p: 0.5, n: [2, 4], z: 11, size: 0.20, col: ['#4a3a34', '#8a7068', '#2e221c'], lift: 0.3 },
   embermoth: { mode: 'flit', draw: 'moth', act: 'night', hab: 'open', min: 8, p: 0.55, n: [3, 6], z: 11, size: 0.07, col: ['#5a2a14', '#ffb060', '#1a0c06'], glow: '#ff8a30', slow: true },
-  vulture: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'open', min: 20, p: 0.16, n: [1, 3], z: 8, size: 0.62, col: ['#3e322a', '#a8987e', '#1a1412'], bold: true, high: 2.6 },
-  hawk: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0.14, n: [1, 1], z: 8, size: 0.44, col: ['#7a5236', '#dcc4a2', '#2a1a10'], bold: true, high: 2.2 },
-  crow: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0, n: [2, 4], z: 8, size: 0.3, col: ['#222026', '#4e4a56', '#0c0c0e'], bold: true, high: 1.5 },
-  raven: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0, n: [2, 3], z: 8, size: 0.36, col: ['#1c1a20', '#46424e', '#08080a'], bold: true, high: 1.7 },
-  vgeese: { mode: 'vee', draw: 'goose', act: 'day', size: 0.3, z: 6, n: [7, 11], bold: true, col: ['#8a7e6e', '#ece4d4', '#1e1c1a'] },
+  vulture: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'open', min: 20, p: 0.16, n: [1, 3], z: 8, size: 0.34, col: ['#3e322a', '#a8987e', '#1a1412'], bold: true, high: 2.6 },
+  hawk: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0.14, n: [1, 1], z: 8, size: 0.27, col: ['#7a5236', '#dcc4a2', '#2a1a10'], bold: true, high: 2.2 },
+  crow: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0, n: [2, 4], z: 8, size: 0.21, col: ['#222026', '#4e4a56', '#0c0c0e'], bold: true, high: 1.5 },
+  raven: { mode: 'soar', draw: 'raptor', act: 'day', hab: 'any', min: 0, p: 0, n: [2, 3], z: 8, size: 0.25, col: ['#1c1a20', '#46424e', '#08080a'], bold: true, high: 1.7 },
+  vgeese: { mode: 'vee', draw: 'goose', act: 'day', size: 0.24, z: 6, n: [7, 11], bold: true, col: ['#8a7e6e', '#ece4d4', '#1e1c1a'] },
 };
 /*
  * Who lives where: kinds (FAUNA_KINDS), glows (the night's lights: fireflies, eyes in the grass, glow-worms), what circles
@@ -617,12 +619,19 @@ function faunaBotNear(bots, x, y, r) {
 }
 function faunaMember(x, y) { return { x, y, h: 0, f: Math.random() * Math.PI * 2, ph: Math.random() * 10, tx: x, ty: y, sp: 0, t: Math.random() * 4, fly: 0, wait: 0 }; }
 /** A spot near (x, y) within r tiles where a walker can stand (and rest), or (x, y) itself. */
-function faunaNearSpot(x, y, r, hab) {
+function faunaNearSpot(x, y, r, hab, herd, gap) {
+  let best = null, far = -1;
   for (let k = 0; k < 10; k++) {
     const tx = x + (Math.random() * 2 - 1) * r, ty = y + (Math.random() * 2 - 1) * r;
-    if (hab ? faunaInHab(tx, ty, hab) : faunaStand(tx, ty, true)) return { x: tx, y: ty };
+    if (!(hab ? faunaInHab(tx, ty, hab) : faunaStand(tx, ty, true))) continue;
+    if (!herd) return { x: tx, y: ty };
+    // (room between the animals of a herd: the first spot `gap` clear of where the others stand or are going, else the clearest)
+    let d = gap;
+    for (const o of herd) d = Math.min(d, Math.hypot((o.mv ? o.tx : o.x) - tx, ((o.mv ? o.ty : o.y) - ty) * 1.5));
+    if (d >= gap) return { x: tx, y: ty };
+    if (d > far) { far = d; best = { x: tx, y: ty }; }
   }
-  return { x, y };
+  return best || { x, y };
 }
 /** Is (x, y) in one of the given habitat tiles (a Set of tile indices)? */
 function faunaInHab(x, y, set) { const i = Math.floor(x), j = Math.floor(y); return inMap(i, j) && set.has(j * S.W + i) && !faunaBusy(j * S.W + i) && !faunaDevelopment(x, y); }
@@ -707,7 +716,7 @@ const FAUNA_MODES = {
       const from = how === 'arrive' ? FAUNA_MODES.herd.edge(a, at) : null;
       if (how !== 'place') a.vis = 0;
       for (let k = 0; k < n; k++) {
-        const s = faunaNearSpot(at.x, at.y, K.spread || 1, a.set);
+        const s = faunaNearSpot(at.x, at.y, K.spread || 1, a.set, a.m, K.size);
         const m = faunaMember(s.x, s.y);
         m.head = Math.random() < 0.5;
         m.antlers = a.kind === 'deer' && Math.random() < 0.38;
@@ -737,7 +746,7 @@ const FAUNA_MODES = {
           a.x = to.x; a.y = to.y;
           a.set = new Set(a.cell.hab.open.concat(a.cell.hab[a.hab]));
           for (const m of a.m) {
-            const s = faunaNearSpot(to.x, to.y, K.spread || 1, a.set);
+            const s = faunaNearSpot(to.x, to.y, K.spread || 1, a.set, a.m.filter((o) => o !== m && (o.mv || o.wait > 0)), K.size);
             if (faunaPath(m.x, m.y, s.x, s.y)) { m.tx = s.x; m.ty = s.y; m.sp = K.speed * (0.8 + Math.random() * 0.4); m.mv = 1; m.wait = Math.random() * 2; }
           }
         }
@@ -771,7 +780,7 @@ const FAUNA_MODES = {
           m.t = 2 + Math.random() * (K.roam ? 3 : 7);
           const r = Math.random();
           if (r < 0.4) m.head = !m.head;
-          else if (r < 0.8) { const s = faunaNearSpot(a.x, a.y, K.spread || 1, a.set); if (faunaStand(s.x, s.y, true) && faunaPath(m.x, m.y, s.x, s.y)) { m.tx = s.x; m.ty = s.y; m.sp = K.speed * 0.6; m.mv = 1; m.head = false; } }
+          else if (r < 0.8) { const s = faunaNearSpot(a.x, a.y, K.spread || 1, a.set, a.m.filter((o) => o !== m), K.size); if (faunaStand(s.x, s.y, true) && faunaPath(m.x, m.y, s.x, s.y)) { m.tx = s.x; m.ty = s.y; m.sp = K.speed * 0.6; m.mv = 1; m.head = false; } }
           else m.f += (Math.random() - 0.5) * 1.5;
         }
       }
@@ -1031,7 +1040,7 @@ const FAUNA_MODES = {
   soar: {
     make(a, c, how, n) {
       const at = c ? (faunaPick(c.hab[a.hab]) || { x: c.x0 + 4, y: c.y0 + 4 }) : a.goal;
-      a.x = at.x; a.y = at.y; a.r = a.K.size * 4 + 0.8 + Math.random() * 1.2; a.w = (0.35 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1);
+      a.x = at.x; a.y = at.y; a.r = a.K.size * 7 + 0.8 + Math.random() * 1.2; a.w = (0.35 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1 : 1);
       a.ang = Math.random() * 6.3; a.vx = (Math.random() - 0.5) * 0.15; a.vy = (Math.random() - 0.5) * 0.15;
       for (let k = 0; k < n; k++) {
         const m = faunaMember(at.x, at.y);

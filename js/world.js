@@ -8776,16 +8776,17 @@ function railAt(i, j) { return i >= 0 && j >= 0 && i < S.W && j < S.H && !!S.rai
  * on across it beyond them. So a line dragged beside a line runs on its own, and joins it only at its two ends: a
  * passing loop, or double track. A line crossing a double track still crosses both (it carries on beyond them), and a
  * branch leaving a line still joins it. (A pure rule of the track's layout: nothing to save, and old saves follow it.)
+ * `at`: another idea of where the track is (a sketch not yet laid: sketchRails, drawing only).
  */
-function railBeside(a, b) {
+function railBeside(a, b, at = railAt) {
   const W = S.W, ai = a % W, aj = (a / W) | 0, bi = b % W, bj = (b / W) | 0, di = bi - ai, dj = bj - aj;
   if (Math.abs(di) + Math.abs(dj) !== 1) return false;
   const pi = dj, pj = di; // across the way between them: the two sides of each tile
-  const thru = (i, j) => railAt(i + pi, j + pj) && railAt(i - pi, j - pj);
+  const thru = (i, j) => at(i + pi, j + pj) && at(i - pi, j - pj);
   if (!thru(ai, aj) || !thru(bi, bj)) return false;
   // (Straight on beyond either, on a tile that isn't itself one of a pair of parallel lines: a crossing line.)
-  if (railAt(ai - di, aj - dj) && !thru(ai - di, aj - dj)) return false;
-  if (railAt(bi + di, bj + dj) && !thru(bi + di, bj + dj)) return false;
+  if (at(ai - di, aj - dj) && !thru(ai - di, aj - dj)) return false;
+  if (at(bi + di, bj + dj) && !thru(bi + di, bj + dj)) return false;
   return true;
 }
 

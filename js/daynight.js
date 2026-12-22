@@ -518,8 +518,9 @@ function glowDisc(color) {
  * At dusk and night, roads light up: a thin glowing line in the owner's colour along each road's edges
  * (brighter on asphalt), so a colony's road network shows as lit lines across the dark. (Graphics on Saver: the lines
  * without the wider glow round them.) With the road art in (ART_GUIDE Batch 67) the roads on open ground light from the
- * night glow map instead (roadGlowTile: the kerb's top in the owner's colour, the cat's-eyes), and only bridges' decks
- * are drawn here.
+ * night glow map instead (roadGlowTile: the kerb's soft light in the owner's colour, the cat's-eyes); that map has only
+ * GLOW_PX pixels a tile, so the kerb's own line and a tunnel's lamps are laid over it here from the art at the screen's
+ * sharpness, and bridges' decks are drawn here whole.
  */
 function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   if (!TOD.active || !(TOD.state.lights > 0.01) || !S.road) return;
@@ -527,11 +528,12 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1);
   const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(H - 1, Math.ceil(v1.y) + 1);
   const road = (i, j) => i >= 0 && j >= 0 && i < W && j < H && S.road[j * W + i];
-  const paths = {}, lanes = [], art = !!ART['road-straight-0'];
+  const paths = {}, lanes = [], art = !!ART['road-straight-0'], kerbs = [], bores = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i;
     if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j)) continue; // (where the Murmur put the lights out: dark)
-    if (art && S.terrain[t] === T_GROUND) continue; // (the road art's glow is baked: roadGlowTile)
+    if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push(t); continue; } // (a tunnel's roof has no kerbs: its lamps, below)
+    if (art && S.terrain[t] === T_GROUND) { kerbs.push(t); continue; } // (the road art's glow is baked: roadGlowTile; its lines here)
     if (S.pave[t] === 3) { lanes.push(t); continue; } // (an Express lane lights its own cat's-eyes and median: below)
     const o = wayOwner(t), key = (o >= 0 ? o : 'n') + (S.pave[t] === 2 ? 'a' : 'r');
     const P = paths[key] || (paths[key] = new Path2D());
@@ -545,6 +547,15 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
+  for (const t of kerbs) {
+    const pc = roadArt(t), o = pc ? wayOwner(t) : -1, line = pc && roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', z * (R.dpr || 1));
+    if (!line) continue;
+    ctx.globalAlpha = on * ((S.pave[t] || 1) >= 2 ? 0.85 : 0.7);
+    ctx.drawImage(line, ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z);
+  }
+  // (a tunnel's lamps the same: sharp here over their soft light in the glow map)
+  ctx.globalAlpha = on * 0.75;
+  for (const t of bores) roadTunnelGlow(ctx, t % W, (t / W) | 0, t, { x: ox + (t % W) * z, y: oy + ((t / W) | 0) * z, z });
   for (const key in paths) {
     const o = key.slice(0, -1), col = o === 'n' ? '#ffd9a0' : PLAYER_COLORS[+o] || '#ffd9a0', asph = key.endsWith('a');
     ctx.strokeStyle = col;

@@ -2051,6 +2051,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   resource went another way (mined out, a road over it, a rival's land now) is dropped. Clearing a tile marks only that
   tile dirty: no full-map rebuild, and the list of marks is rebuilt from the layer only when it changes. Rivals never
   clear (their games never make `S.clr`), so seeded AI-vs-AI games are unchanged. Tests: `node tools/clear-test.js`.
+  **Sketches and plans** (`drawWaySketch`, js/render.js): a drag in Paths, a plan waiting to be laid and a Lay road
+  preview are drawn as the road or track they will be, bends and junctions and all, see-through with lit edges (cyan and
+  amber for a sketch, amber or orange for a plan, red for a rival's), not as squares. `R.sketch` names the tiles to count
+  as laid while they are drawn; nothing in `S` changes. **Robots on bends** (`roadGlide`): a robot is drawn round the
+  curve of a road's bend, a junction's turn or a diagonal, though it still moves from tile centre to tile centre.
   **Paving order** (`paveMap`, `nextPaveTile`): a planned road grows out from the network its workers belong to (home's,
   the roads joined to a Command Base on their ground; or, for workers posted on a foothold, the roads joined to its
   stores and garrisons), one joined tile after another, so each stretch is usable as soon as it's down. A tile joins
@@ -6715,7 +6720,10 @@ hour in, one drizzle in eight found no spot before, one in sixty now). None in t
   shown again, and nothing shows with the Music at 0, in photo mode, under a full screen (the main menu is fine) or where
   it would run into the tools or the menu's card (a new theme's card waits for room). Effects include radio blips for orders, a
   Pulse Turret's tesla-coil discharge (a short charge whine, then a buzzing arc crackling with sparks: `pulse`), a
-  nuke siren and blast, and sounds from the map when on screen (traffic hum, louder where the moving bots bunch up in 5-tile squares, with engines
+  nuke siren and blast. Every gun, blast and machine is heard from where it is (`sfx(name, x, y)`, `blastWhere`): panned
+  across the view and, past its edge, quieter and more muffled by the tile, to nothing at `soundReach` (5 tiles for a small
+  sound, 9 for a gun, 19 for a missile, 32 for a volcano; only a nuke, the Lance and news such as a capture carry over the
+  whole map). And sounds from the map when on screen (traffic hum, louder where the moving bots bunch up in 5-tile squares, with engines
   going by, warning beeps, toots and robot chirps from the busiest squares; welding, concrete, asphalt, truck air
   brakes and horns, biome wind, jungle birds and insects). Ambience that grows with the colony (`ambienceBeds`): a
   city murmur that rises with the built-up area on screen (and a little with the colony's size; quieter at night),
@@ -7116,7 +7124,9 @@ the game reads them: they live in `FAUNA` (never in `S`, a save or an order), mo
 - **Who** (`FAUNA_LIFE`, `FAUNA_KINDS`): deer and foxes in Greenreach and Emberwood, wildebeest and hares on the Long
   Grass, alligators and turtles in Blackwater, hares and arctic foxes in the Polar Caps, lizards and hares in the Rust,
   lizards and ash beetles in Cinderlands, lizards, turtles and red shore crabs on the Shoals, and bison, lizards and turtles in
-  Steamwells. Deer, wildebeest and bison have distinct bodies and grazing poses. Gulls cry over the Shoals and
+  Steamwells. Deer, wildebeest and bison have distinct bodies and grazing poses. Sizes are true to each other (`size` in
+  `FAUNA_KINDS`): about 2.7 m of animal to the tile, so a vulture's wings span little more than a wildebeest's length,
+  and a herd keeps an animal's length between its members (`faunaNearSpot`). Gulls cry over the Shoals and
   Steamwells (`gullCry` in js/audio.js), mud pots pop in Steamwells, and a geyser going
   off in view is heard (`geyserSound`, from `drawSpringSteam` in js/ambient.js: render-only, at most one every 1.5 s). Shorebirds,
   songbirds or raptors fly over each region according to the habitat. Look for broad-snouted alligators with paired
