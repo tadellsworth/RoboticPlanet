@@ -137,7 +137,7 @@ function help() {
 
 { // 7b. The mission that teaches it (Survey Lines): the winning clock waits for its other goals.
   const r = run(mk(), `const k = MISSIONS.findIndex((m) => m.id === 'masts'), o = {}; newGame({ ...missionOptions(k, 0), humans: [0] }); o.start = [S.victory, S.terr.m.length, ttyNeed()];
-    S.time = TERR.online; S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0], TERR.hold - 1];
+    S.time = Math.max(TERR.online, NIGHT_TO + 10); /* (its night at the Command Base behind it: that goal is met) */ S.tick = Math.round(S.time / SIM_STEP); for (const m of S.terr.m) if (m.h !== 1) m.o = 0; S.terr.clk[0] = TERR.hold - 3; sec(6); checkMission(); o.wait = [S.winner, S.terr.clk[0], TERR.hold - 1];
     applyOrder(0, 'cmdSet', [0, ids(put(0, 4, S.terr.m.find((m) => m.h === 0))), 'terr', [[S.terr.m[2].x, S.terr.m[2].y]], 0, 1]); sec(4); finishMission(); o.end = [S.winner, S.endHow, S.mission.result]; return o;`);
   check('the mission: its clock waits a second short while a goal is open, then wins it', r.start.join() === 'territories,10,6' && r.wait[0] === -1 && r.wait[1] === r.wait[2] && r.end.join() === '0,territories,won', r);
 }
