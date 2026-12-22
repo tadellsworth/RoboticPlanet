@@ -272,6 +272,15 @@ go through it (`tunAt`, `findPath`), so a portal that leads to a cave has to let
 - **Where:** every map with ground to dig in; not The Ring, Orbital platforms, or the Hollow and Hollowgate, which are
   caves already. A switch in Custom Game turns them off.
 
+**After the first version (the owner's picks, Dec 22 2026), in this order:**
+- **Cave hubs:** several caves linked by rail into a supply network under the map that bombers can't reach. Rail Stations
+  and storage go in caves and trains run from cave to cave through tunnels with track; with supply lines on, a route
+  through the caves supplies the front it comes up at. The first version should leave room for it: caves placed so that two
+  or three lie within a sensible dig of each other.
+- **The deep:** the richest caves lie lowest and take longest to dig to, and digging there wakes the Murmur, whose home it
+  is (LORE.md). Open: what guards it when the Murmur is off in the setup.
+- Offered with these and not picked: listening posts that hear digging from far off, charges set in your own tunnel.
+
 **How it could be built:** the grid holds one thing a tile and nearly all the code reads it that way, so not a second
 grid: the caves as extra rows below the surface's own (same columns, each cave tile lined up under its surface tile),
 solid rock between, joined only by tunnel links. Paths, building, mining, roads and fights then work as they are. U
