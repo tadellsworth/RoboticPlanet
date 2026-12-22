@@ -307,7 +307,7 @@ function bakedArtPending() { return artBakedLeft; }
  */
 function bakedArt(key) {
   if (typeof spaceArtKey === 'function' && spaceArtKey(key)) return spaceBakedKey(key); // (the drifting rocks are drawn each frame, not baked; the station decks, hulls, bridge decks and wreckage piles are: js/space.js)
-  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|(crop|uranium)-glow$|(boulder|ore|crystal)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
+  return /^((ground|water|rock|cliff|chasm|lava|fertile|slope|ford|flat|ice)(-|$)|plant-|bridge-|skybridge-|railbridge-|rail-|road-|asphalt-|xl-|tunnel-(road|rail)-|scar-|scrap-|bones-|stump-|heal-|crop-glow$|(boulder|ore|crystal|uranium-\d)(-glow)?(-[a-z]+)?$)/.test(key) || Object.values(RES).some((r) => r.key === key);
 }
 
 /*
@@ -1121,8 +1121,7 @@ function glowOcc(G, i0, j0, i1, j1) {
  */
 function resourceGlow(ctx, type, amt, grow, i, j) {
   const cx = i * TP + TP / 2, cy = j * TP + TP / 2;
-  const g = (type === R_CROP || type === R_URANIUM) ? ART[RES[type].key] && ART[RES[type].key + '-glow']
-    : (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL) ? resArt(type, i, j, true) : null; // (ore veins, crystals; the Alien and Hollow Boulders' caps)
+  const g = type === R_CROP ? ART.crop && ART['crop-glow'] : biomeRes(type) ? resArt(type, i, j, true, amt) : null; // (ore veins, crystals, uranium; the Alien and Hollow Boulders' caps)
   if (g) { // (a crop's pods glow dimmer until it is ripe)
     ctx.globalAlpha = type === R_CROP && grow < 1 ? 0.2 + 0.5 * grow : 1;
     drawArt(ctx, g, cx, cy, TP * resArtScale(type, amt, grow, i, j));
@@ -4571,30 +4570,35 @@ function drawBurnt(ctx, i, j, x, y) {
 /** Working loops played slower than 8 frames a second: the Tree Nursery's pivot boom sweeps round in 4 s. */
 const WORK_FPS = { nursery: 4, seedmast: 4 }; // (the Seed Mast's rings light in turn, a little slower)
 
-/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest). */
+/** How big a resource's art is drawn, in tiles: growing back (Stalks, veins, crops), mined down (the rest; Uranium loses shards instead, resArt). */
 function resArtScale(type, amt, grow, i, j) {
+  if (type === R_URANIUM) return 1;
   const lv = type === R_CROP && (S.soil || S.shift) && inMap(i, j) ? soilLv(tIdx(i, j)) : 0; // (richer soil: a bigger, riper crop, SOIL)
   return (type === R_STALK || type === R_VEIN ? 0.5 + 0.5 * grow : type === R_CROP ? 0.35 + 0.65 * grow : 0.6 + 0.4 * Math.min(1, amt / RES[type].amount)) * (1 + 0.12 * lv);
 }
 
 /**
- * A Boulder's, Ore vein's or Crystal cluster's art (or, with glow, its light at night) for the biome at tile i, j (each
+ * A Boulder's, Ore vein's, Crystal cluster's or Uranium deposit's art (or, with glow, its light at night) for the biome at tile i, j (each
  * region its own on a two-biome map; without a tile, the map's): the biome's own (ART_GUIDE Batch 64, loaded with the
  * biome), else the Desert's, which is also every biome's while its own is on its way. A glow goes with the sprite drawn.
  * Argos (the lunar biome, and so every space map) draws the Desert's: its own grey-dusted set was lost on the grey
  * regolith (the owner, Dec 21 2026: "make the resources be normal colored"), so it isn't loaded (art-manifest.js).
+ * Uranium's has a picture for each amount left (`amt`, 4 or more is the whole; without it, the whole), and one light for
+ * every biome but the two whose caps glow (ART_GUIDE Batch 70).
  */
-function resArt(type, i, j, glow) {
-  const k = RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
+function resArt(type, i, j, glow, amt) {
+  const u = type === R_URANIUM, k = u ? 'uranium-' + clamp(amt == null ? 4 : Math.ceil(amt), 1, 4) : RES[type].key, b = i != null && inMap(i, j) && (i || j) ? renderBiomeAt(tIdx(i, j)) || artBiome(biome()) : (R.primaryRegion || R).biome || artBiome(biome());
   const own = ART[`${k}-${b}`];
-  return glow ? (own ? ART[`${k}-glow-${b}`] : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
+  return glow ? (own ? ART[`${k}-glow-${b}`] || (u ? ART[k + '-glow'] : null) : ART[k] && ART[k + '-glow']) || null : own || ART[k] || null;
 }
+/** Is this a resource whose art is dressed for each biome (resArt)? */
+function biomeRes(type) { return type === R_BOULDER || type === R_ORE || type === R_CRYSTAL || type === R_URANIUM; }
 
 function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
   // A Stalk is a clump of Lantern Cane drawn in code for its stage (js/reedcane.js; on the map drawStalks draws them, after
   // the ground round them). Here, as an icon (drawDepletedRes), its foot is set a little low so the clump sits in the middle.
   if (type === R_STALK && typeof reedArt === 'function') { drawArt(ctx, reedArt(0, reedState(grow, amt), 'art'), cx, cy + s * 0.28, s); return; }
-  const art = (type === R_BOULDER || type === R_ORE || type === R_CRYSTAL ? resArt(type, i, j) : ART[RES[type].key]) ||
+  const art = (biomeRes(type) ? resArt(type, i, j, false, amt) : ART[RES[type].key]) ||
     (type === R_VEIN ? ART['vein-hollow'] : null); // (each biome's own deposits; the Bloom veins' art comes with the Hollow's)
   if (art) {
     ctx.globalAlpha = (type === R_STALK || type === R_CROP || type === R_VEIN) && grow < 1 ? 0.85 : 1;
@@ -4691,7 +4695,7 @@ function drawResource(ctx, type, amt, grow, cx, cy, s, i, j) {
       }
     }
   } else if (type === R_URANIUM) {
-    // A dark rock studded with glowing green uranium crystals, on a faint green glow.
+    // A dark rock with a fan of bright green shards on a faint green glow: the look its art keeps (ART_GUIDE Batch 70), drawn until that loads.
     const g = ctx.createRadialGradient(cx, cy, 2 * u, cx, cy, 14 * u);
     g.addColorStop(0, 'rgba(157,255,58,0.45)'); g.addColorStop(1, 'rgba(157,255,58,0)');
     ctx.fillStyle = g;
@@ -12290,7 +12294,7 @@ function drawDepletedRes(ctx, x, y, z, res) {
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, Math.PI * 2); ctx.clip();
   ctx.globalAlpha *= 0.75;
-  const art = res === R_BOULDER || res === R_ORE || res === R_CRYSTAL ? resArt(res) : ART[RES[res].key];
+  const art = biomeRes(res) ? resArt(res) : ART[RES[res].key];
   if (art) drawArt(ctx, art, x, y + r * 0.05, r * 2.2);
   else drawResource(ctx, res, RES[res].amount, 1, x, y, r * 2, 0, 0);
   ctx.restore();

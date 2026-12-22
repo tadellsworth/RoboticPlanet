@@ -1,12 +1,13 @@
-// Per-biome resource deposits: Boulder (Stone), Ore and Crystal, one look per biome (ART_GUIDE Batch 64,
+// Per-biome resource deposits: Boulder (Stone), Ore, Crystal and Uranium, one look per biome (ART_GUIDE Batches 64 and 70,
 // installed: art/resources/ for the Desert, art/biomes/<b>/ for the rest; tools/render_deposits.sh, tools/install_deposits.py).
 // Framed like the Energy crop and the Uranium deposit (b/nature.js): orthographic, 70° down, light from the top-left,
 // on a transparent shadow catcher; one tile is 10 world units, the frame 10 units across (256 px after finishing with
 // post/resource_post.py). The deposit's own shape is the same in every biome (same seed), so a player learns one
 // silhouette per resource; the biome only dresses it: the rock's colour, what lies on it (snow, moss, ash, dust,
-// leaves, sulfur) and what grows at its foot. Crystal keeps its violet prisms everywhere; only its base changes.
-//   ?c=boulder|ore|crystal  &bio=desert|jungle|polar|autumn|savanna|swamp|volcanic|lunar|alien|springs|tropical|hollow
-// The glow pass (ore veins, crystals, the Bloom's fungal caps) becomes a -glow image for the night glow map.
+// leaves, sulfur) and what grows at its foot. Crystal keeps its violet prisms everywhere, Uranium its lime shards; only their base changes.
+//   ?c=boulder|ore|crystal|uranium  &bio=desert|jungle|polar|autumn|savanna|swamp|volcanic|lunar|alien|springs|tropical|hollow
+//   Uranium also takes &n=4..1, how much is left (tools/render_uranium.sh, post/uranium_post.py).
+// The glow pass (ore veins, crystals, Uranium's shards, the Bloom's fungal caps) becomes a -glow image for the night glow map.
 export const config = { pad: false, size: 512 };
 
 export default async function (L) {
@@ -73,11 +74,13 @@ export default async function (L) {
       let a = 0;
       if (ct) {
         a = sstep(top[1], top[1] + 0.3, ny + (nz - 0.5) * 1.2 * top[4]) * top[2] * (o.topK ?? 1);
+        // (uranium: patches of it, thickest at the back and the upper left, so the low rock stays dark)
+        if (o.patch) a = Math.max(a, sstep(0.0, 0.05, nz - 0.62 + 0.055 * (-x - (z - 0.75) * 1.6)) * o.patch);
         c.lerp(ct.clone().multiplyScalar(0.9 + 0.2 * nz2), a);
         push[i] = a * top[3];
       }
       if (cf) {
-        const f = sstep(foot[1] * (0.6 + 0.8 * nz), 0.0, y) * foot[2] * (o.footK ?? 1);
+        const f = sstep(foot[1] * (o.footH ?? 1) * (0.6 + 0.8 * nz), 0.0, y) * foot[2] * (o.footK ?? 1);
         c.lerp(cf.clone().multiplyScalar(0.9 + 0.2 * nz2), f);
       }
       cl[i * 3] = c.r; cl[i * 3 + 1] = c.g; cl[i * 3 + 2] = c.b;
@@ -97,7 +100,7 @@ export default async function (L) {
       for (const [b, a] of bumps) k += a * Math.max(0, d.dot(b)) ** 3;
       k += 0.06 * (fbm(d.x * 2.2 + x, d.y * 2.2, d.z * 2.2 + z) - 0.5);
       for (const [f, h] of facets) { const t = d.dot(f) * k; if (t > h) k *= 1 - 0.55 * (t - h); } // a few flattened, broken faces
-      v.copy(d).multiplyScalar(r * k); v.y *= o.flat ?? 0.66; pos.setXYZ(i, v.x, v.y, v.z);
+      v.copy(d).multiplyScalar(r * k); v.y *= o.flat ?? 0.66; v.z *= o.sz ?? 1; pos.setXYZ(i, v.x, v.y, v.z);
     }
     // spherical UVs for the stone texture
     const uv = new Float32Array(pos.count * 2);
@@ -198,7 +201,7 @@ export default async function (L) {
   { const gg = new THREE.PlaneGeometry(40, 40); gg.rotateX(-Math.PI / 2); const gm = new THREE.Mesh(gg, new THREE.MeshBasicMaterial()); gm.visible = false; L.getRoot().add(gm); groundL.push(gm); }
 
   // ---- the deposits (one seed per resource: the same shape in every biome) ----
-  L.seed(C === 'boulder' ? 7101 : C === 'ore' ? 7202 : 7303);
+  L.seed(C === 'boulder' ? 7101 : C === 'ore' ? 7202 : C === 'uranium' ? 7404 : 7303);
   let foots = [];   // [x, z, r] of what stands on the ground, for the dressings round them
   if (C === 'boulder') {
     // as today: a cluster of three pale weathered boulders, big, medium and small, cracked, a few pebbles
@@ -262,6 +265,65 @@ export default async function (L) {
       onSurface(pts, 0.14, groove, { lift: -0.1, minNy: 0.4, list, step: 0.04 });
       onSurface(pts, 0.09, seam, { lift: -0.03, minNy: 0.4, list, step: 0.04 });
     }
+  } else if (C === 'uranium') {
+    // Uranium (ART_GUIDE Batch 70), after its drawing in code (drawResource, R_URANIUM), which the owner liked: a low dark
+    // rock and a plain upright fan of bright lime shards, the two greens in turn, here cut in the Ore slab's finish. &n=4..1:
+    // the Uranium left, one shard more than that; they go from the outside in, each leaving a stump. The green is the same
+    // in every biome.
+    const left = [2, 1, 3, 0, 4].slice(0, +(p.get('n') || 4) + 1);
+    const LIME = '#7be22b', PALE = '#b8ff6a', dark = '#' + col('#2b2a26').lerp(col(bio.ore), 0.7).getHexString();
+    const LEAN = 0.85, STEP = 0.52, SPREAD = 0.62, LEN = [2.7, 3.3, 3.9, 3.15, 2.55], WIDE = [0.82, 0.95, 1.1, 0.95, 0.8].map((k) => k * 0.66), TWIST = [0.25, -0.15, 0.1, 0.3, -0.2];
+    // the rock: a wide-skirted slab with a domed top
+    const sides = 11, H = 0.95, prof = [[1.08, 0], [1.0, 0.45], [0.78, 0.88], [0.4, 1.06], [0, 1.1]], ringN = prof.length - 1;
+    const V = [], idx = [], jit = Array.from({ length: sides }, () => [R(0.92, 1.07), R(-0.1, 0.1)]);
+    for (let r = 0; r < ringN; r++) for (let k = 0; k < sides; k++) {
+      const a = ((k + jit[k][1] + (r % 2 ? 0.25 : 0)) / sides) * Math.PI * 2, q = prof[r][0] * (r < 2 ? jit[k][0] : R(0.97, 1.03)) * 2.95;
+      V.push(Math.cos(a) * q, prof[r][1] * H * (r ? R(0.97, 1.03) : 1), Math.sin(a) * q * 0.76);
+    }
+    V.push(0, prof[ringN][1] * H, 0);
+    for (let r = 0; r < ringN - 1; r++) for (let k = 0; k < sides; k++) { const a = r * sides + k, b = r * sides + (k + 1) % sides, c = a + sides, d = b + sides; idx.push(a, c, b, b, c, d); }
+    for (let k = 0; k < sides; k++) idx.push((ringN - 1) * sides + k, V.length / 3 - 1, (ringN - 1) * sides + (k + 1) % sides);
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setIndex(idx); g = g.toNonIndexed();
+    for (let k = 0; k < 4; k++) { // cut finer (still flat faces), so what lies on it has its own outline
+      const q = g.attributes.position.array, O = [], v = (i) => [q[i * 3], q[i * 3 + 1], q[i * 3 + 2]], mid = (a, b2) => a.map((e, j) => (e + b2[j]) / 2);
+      for (let i = 0; i < q.length / 3; i += 3) { const a = v(i), b2 = v(i + 1), c = v(i + 2), ab = mid(a, b2), bc = mid(b2, c), ca = mid(c, a); O.push(...a, ...ab, ...ca, ...ab, ...b2, ...bc, ...ca, ...bc, ...c, ...ab, ...bc, ...ca); }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(O, 3));
+    }
+    g.computeVertexNormals();
+    const ps = g.attributes.position, uv = new Float32Array(ps.count * 2); for (let i = 0; i < ps.count; i++) { uv[i * 2] = ps.getX(i) * 0.25; uv[i * 2 + 1] = ps.getZ(i) * 0.25 + ps.getY(i) * 0.3; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    dress(g, dark, 0, 0.75, { y0: -0.05, displace: false, topK: 0.03, patch: 0.85, footK: 1.4, footH: 1.15 });
+    const rock = mesh(g, stoneM({ flat: true, rough: bio.wet ? 0.5 : 0.75, metal: 0.1, bump: 1.4 }), 0, -0.05, 0.75, { dirt: 0 }); surfaces.push(rock);
+    foots = [[0, 0.75, 2.75]];
+    // the shards: a fan in one plane leaning back from the camera, each a four-sided spike widest just above its foot
+    const mats = [glowM('#74d81e', 0.1, PALE, { flat: true, rough: 0.5, env: 0.25 }), glowM('#3aa00a', 0.1, LIME, { flat: true, rough: 0.5, env: 0.25 })];
+    const nrmP = new THREE.Vector3(0, Math.sin(LEAN), Math.cos(LEAN)), rows = [[0, 0.8], [0.3, 1], [1, 0]];
+    const shard = (x, z, phi, len, w, mat, twist) => {
+      const h = hit(x, z, [rock]) || { p: new THREE.Vector3(x, 0.8, z) };
+      const dir = new THREE.Vector3(Math.sin(phi), Math.cos(phi) * Math.cos(LEAN), -Math.cos(phi) * Math.sin(LEAN)).normalize();
+      const X = new THREE.Vector3().crossVectors(dir, nrmP).normalize(), Z = new THREE.Vector3().crossVectors(X, dir).normalize();
+      const pt = (r, k) => { const a = (k / 4) * Math.PI * 2 + twist, f = rows[r][1] * w; return [Math.cos(a) * f + (rows[r][1] === 0 ? 0.18 * w : 0), rows[r][0] * len, Math.sin(a) * f * 0.7]; };
+      const T3 = [];
+      for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < 4; k++) { const A = pt(r, k), B2 = pt(r, k + 1), C2 = pt(r + 1, k), D = pt(r + 1, k + 1); T3.push(A, C2, B2); if (rows[r + 1][1] > 0) T3.push(B2, C2, D); }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(T3.flat(), 3)); sg.computeVertexNormals();
+      const m = new THREE.Mesh(sg, mat); m.castShadow = m.receiveShadow = true; m.material.side = THREE.DoubleSide;
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, dir, Z)); m.position.copy(h.p).addScaledVector(dir, -0.3); L.getRoot().add(m);
+    };
+    const stump = plainM('#3f7a1c', 0.6, { flat: true });
+    for (const k of [0, 4, 1, 3, 2]) {
+      const q = k - 2, x = q * SPREAD, z = LEAN + Math.abs(q) * 0.16, w = WIDE[k];
+      if (left.includes(k)) shard(x, z, q * STEP, LEN[k], w, mats[k % 2], TWIST[k]);
+      else { const h = hit(x, z, [rock]); if (h) mesh(new THREE.CylinderGeometry(w * 0.55, w * 0.8, 0.3, 5), stump, h.p.x, h.p.y + 0.05, h.p.z, { dirt: 0, rz: -q * 0.35, rx: -0.3 }); }
+    }
+    // a collar of broken rock where they come through, and two chips broken off it, as the Ore's
+    L.seed(7420);
+    const cm = stoneM({ flat: true, rough: 0.8, metal: 0.15 });
+    for (const [x, z, r] of [[-1.5, 1.45, 0.3], [-0.45, 1.6, 0.34], [0.7, 1.55, 0.3], [1.65, 1.35, 0.26]]) {
+      const h = hit(x, z, [rock]); if (!h) continue;
+      const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1.2, 0.75, 1); dress(cg, dark, x, z, { y0: 1, displace: false, topK: 0.1, foot: false }); mesh(cg, cm, x, h.p.y + 0.02, z, { dirt: 0, ry: R(0, 6) });
+    }
+    for (const [x, z, r] of [[-3.15, 2.35, 0.36], [3.05, 2.65, 0.42]]) { const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1.1, 0.7, 1); dress(cg, dark, x, z, { y0: 0.2, displace: false, topK: 0.12, footK: 0.8 }); mesh(cg, cm, x, 0.12, z, { dirt: 0, ry: R(0, 6) }); foots.push([x, z, r]); }
+    L.pointLight('#8cff3a', left.length * 0.9, 0, 1.75, 2.9, 5); // (their light on the rock)
   } else {
     // as today: a fan of tall hexagonal violet crystals jutting from a low dark base; leaning back from the camera so
     // they read tall from above. The crystals are the same in every biome; the biome is in the base and round it.
