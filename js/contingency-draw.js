@@ -415,7 +415,7 @@ function cglPlace() {
   if (!c || !CGS.gl) return;
   const side = V.r * 2 * 1.32, k = Math.min(CGL.maxDpr, V.dpr, CGL.maxPx / side), x = V.cx - side / 2, y = V.cy - side / 2;
   Object.assign(c.style, { left: x + 'px', top: y + 'px', width: side + 'px', height: side + 'px' });
-  CGS.place = { x, y, side, full: Math.round(side * k), move: Math.round(side * Math.min(k, CGL.moveDpr)) };
+  CGS.place = { x, y, side, cx: V.cx, cy: V.cy, r: V.r, full: Math.round(side * k), move: Math.round(side * Math.min(k, CGL.moveDpr)) };
   cglSize(CGS.place.full);
   if (CGS.hd === '' && V.r * 2 * CGS.place.k >= CGL.hdAt && CGS.gl.max >= 4096) { CGS.hd = 'asked'; cglArt('hd'); }
   CGS.key = '';
@@ -441,10 +441,11 @@ function cglRender(tintChanged) {
   const yaw = ((CG.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2), now = performance.now();
   // while it turns, fewer pixels (a turn is two changes of view close together); sharp again once it stops (cgLoop)
   const view = yaw + ',' + CG.pitch;
-  if (view !== CGS.view) { CGS.view = view; CGS.turning = now - (CGS.viewAt || 0) < 200; CGS.viewAt = now; }
+  // (CGS.calm: only the setup screens' slow turn, drawn sharp all the while)
+  if (view !== CGS.view) { CGS.view = view; CGS.turning = !CGS.calm && now - (CGS.viewAt || 0) < 200; CGS.viewAt = now; }
   cglSize(CGS.turning && now - CGS.viewAt < 150 ? P.move : P.full);
-  const cloud = cglCloud(CGL.cloudStep / (2 * Math.PI * Math.max(1, V.r * P.k)));
-  const key = [view, V.cx, V.cy, V.r, P.k, CGS.loaded, CGS.cloudsReady, CGS.nightReady, cloud].join();
+  const cloud = cglCloud(CGL.cloudStep / (2 * Math.PI * Math.max(1, P.r * P.k)));
+  const key = [view, P.cx, P.cy, P.r, P.k, CGS.loaded, CGS.cloudsReady, CGS.nightReady, cloud].join();
   if (key === CGS.key) return true;
   CGS.key = key; CGS.cloud = cloud; CGS.cloudAt = now;
   const n = gl.canvas.width;
@@ -455,7 +456,7 @@ function cglRender(tintChanged) {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.tint);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.night);
   gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, CGS.tex.held);
-  gl.uniform4f(G.U.uView, (V.cx - P.x) * P.k, (V.cy - P.y) * P.k, V.r * P.k, n);
+  gl.uniform4f(G.U.uView, (P.cx - P.x) * P.k, (P.cy - P.y) * P.k, P.r * P.k, n); // (its place, not where a move has it: cgsFlyStep)
   gl.uniform3f(G.U.uRot, yaw, Math.cos(CG.pitch), Math.sin(CG.pitch));
   gl.uniform1f(G.U.uReady, CGS.loaded ? 1 : 0);
   gl.uniform1f(G.U.uCloudS, cloud);

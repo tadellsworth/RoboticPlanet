@@ -13,10 +13,9 @@ touch-only features.
 One line each; the section named holds the detail.
 
 **Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
-1. Deeper factions in Contingency (*Contingency: deeper factions*). They need only Contingency, not the Main Campaign. The
-   owner looks over the upgrade list and the Sealed orders panel first. Before multiplayer, which has to carry them.
-2. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*).
-3. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+1. Multiplayer Contingency, 2 to 4 people on one globe (*Contingency*). The owner looks over a plan first. (The deeper
+   factions, which it has to carry, are in: *Contingency: deeper factions*.)
+2. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
 
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
@@ -71,7 +70,7 @@ One line each; the section named holds the detail.
 - Clear ground options; a curving ridge (*Clear ground*, *Terraforming stage 5*).
 - Radiation: Dome shelter, drifting fallout, decontamination, ruins salvaged (*Radiation*).
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
-- Factions with sealed orders (*Contingency: deeper factions*).
+- The callsign screen with each faction's strengths, weakness and orders (*Contingency: deeper factions*).
 
 **Maps and modes**
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
@@ -1282,7 +1281,6 @@ Warlord against Commander a thing to watch.
 The campaign, its globe, landmarks and logs are in (README, Contingency). **Decided (the owner, Nov 21):** the name is
 **Contingency**; the planet map is **turn-based**; battles are **shorter** than a free game (about 15 to 25 minutes);
 **auto-resolve** is allowed for any battle. The landmarks were approved by the owner as shipped. Open:
-- Factions: the four callsigns with small perks are in; the deeper version is *Contingency: deeper factions* below.
 - Whether fleets on the map can be intercepted before they land, and whether a run ends on a fixed turn count.
 - A grace before a Command Base can be captured, or Medium-only maps for three sides (battles ran a median 13 minutes).
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
@@ -1297,42 +1295,19 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
-## Contingency: deeper factions with sealed orders (proposal, shelved Nov 23 2026; maybe an overnight job)
+## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
-The owner wants the four callsigns to play very differently, with strengths that unlock over a campaign. The owner chose
-**pick 1 of 2 at each order** for variety and will review the upgrade list below before it is built. Plan: show the
-Sealed orders panel and the callsign screen as a Claude Design canvas first, then build.
-
-- **Structure.** Each faction has: a founding strength (today's perk, made bigger, plus a globe ability); three sealed
-  orders that open at T+6, T+14 and T+22, or sooner on the faction's own milestone, each a choice of 2 upgrades kept
-  for the campaign; and one weakness. Rivals open orders too, and the yearly Report names them.
-- **COBALT** (roads, movement and supply). Founding: road perk; Command Groups move 2 borders through a chain of held
-  territories. Milestone: 6 connected territories. I: Seawall Standard (cheaper Ports/ships, a Port at the start on
-  naval maps) or Interstate (Express lanes and Maglev from the start, faster trucks). II: Supply Lines (+1 Reserve per
-  territory linked to home) or Relay Convoys (reinforcements drive into battles next to your land). III: The Grand Trunk
-  (once a turn, move a Command Group to any held territory) or Accord Engineers (half-cost bridges, tunnels and
-  viaducts; enemy roads in your land become yours). Weakness: walls and fortifications cost more.
-- **VERMILION** (industry, heavy armies). Founding: mines perk; Command Groups recover stars faster. Milestone: win 4
-  battles. I: War Foundries (cheaper, faster warbots) or Deep Shafts (mines last twice as long, faster Quarries).
-  II: Heavy Patterns (Bulwarks from the first minute, extra armour) or Salvage Rights (wrecks drop Alloy;
-  destroyed enemy buildings pay Reserve). III: Mountain Works (every battle starts with a Keep; new Command Groups half
-  cost) or Siege Doctrine (attacks cut 1 more fortification). Weakness: slower farms and Fuel; digging draws the Murmur.
-- **VIRIDIAN** (growth, holding land, against the Murmur). Founding: farm perk and Reseed; held territories slowly grow
-  +1 income. Milestone: clear the Murmur from 3 territories. I: Firebreak (stronger Torches; the Murmur can't spread
-  into your land) or Green Belt (+1 Reserve per territory held 5 years). II: Living Hedges (regrowing hedgerow walls
-  that slow enemies) or Biofuel (half-cost farm Fuel; Generators run on it). III: The Garden Holds (half-cost
-  Atmosphere Engine; your land heals the Murmur meter) or Last Harvest (once a campaign, every territory pays double for
-  a year). Weakness: warbots cost more early on.
-- **TYRIAN** (money, orbit, deals). Founding: trade perk and Ledger Credit; one card cheaper each turn. Milestone:
-  2 Trade Posts held or 40 Reserve banked. I: Station Keepers (half-price Orbital Drops; Argos without the Lift) or
-  Ledger Keepers (Trade Posts pay double on the globe). II: Pathfinder Codes (Uplinks count faster; neutral Pathfinder
-  sites help you) or Contract Crews (spend Reserve to hire warbots mid-battle). III: Truce Broker (a 4-year
-  non-aggression pact with one rival) or Orbital Strike (a ringfall strike on any territory every 3 turns).
-  Weakness: smaller starting army.
-- **Also needed:** rival AI that picks and uses its upgrades; a Sealed orders panel on the globe (opened, next,
-  milestone progress, a pick when one opens, an icon per upgrade); the callsign screen showing style, weakness and
-  locks; How to play and guide text; AI-vs-AI campaign runs so no faction runs away with it.
-- **Open:** the owner may swap upgrades, or ask for a signature unit only one faction can build.
+In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, and
+the Sealed orders panel (CONTINGENCY.md, Factions; README, Contingency). The owner approved the list, revised from
+November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
+Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
+- **The callsign screen** (approved: a rail of four callsigns, and a dossier with strengths, weakness and orders) goes into
+  the new setup screen, which is in (js/contingency-setup.js): New campaign's banner is filled from data, one entry of
+  `CGS_PLATES` a plate (today the perk and the card). Until then the panel's last row folds out your own callsign's.
+- A signature unit only one faction can build, if the owner wants one.
+- Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
+  button on the territory's card).
+- A rival that weighs what you opened when it picks its own.
 
 ## Polish rounds 1 to 3 (built Nov 21 2026)
 
