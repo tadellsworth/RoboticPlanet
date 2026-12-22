@@ -753,6 +753,9 @@ function sfx(name, dest, y, dur) {
       _noise(0.9, 0.08 * (1 - 0.5 * far), { type: 'bandpass', freq: 2400, to: 700, q: 2, attack: 0.02, dest: D });
       duckMusic(0.45, 1.6);
       break;
+    // (a multiplayer game's start: three low strikes, then the chord)
+    case 'countdown': _tone(196, 0.5, 'sawtooth', 0.07, 98, 0, D); _tone(784, 0.09, 'square', 0.035, null, 0, D); _tone(392, 0.28, 'triangle', 0.07, null, 0, D); break;
+    case 'countgo': _tone(98, 0.9, 'sawtooth', 0.1, 49, 0, D); _tone(392, 0.7, 'sawtooth', 0.04, null, 0, D); _tone(587, 0.7, 'sawtooth', 0.035, null, 0.03, D); _tone(784, 0.8, 'triangle', 0.07, null, 0.06, D); _tone(1175, 0.5, 'sine', 0.04, null, 0.1, D); break;
     case 'alert': _tone(880, 0.12, 'square', 0.05, null, 0, D); _tone(660, 0.12, 'square', 0.05, null, 0.15, D); break;
     // A co-op ping (js/coop.js): two bright sonar blips, rising, a spot marked for both of you.
     case 'ping': _tone(1320, 0.09, 'sine', 0.07, 1500, 0, D); _tone(1760, 0.16, 'sine', 0.06, 1900, 0.11, D); break;

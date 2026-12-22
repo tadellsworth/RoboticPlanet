@@ -1000,7 +1000,7 @@ function initMenu() {
     if (UI.setPop) { e.preventDefault(); closeSetPop(); return; }
     if (!$('screen-help').hidden) { e.preventDefault(); $('h-close').click(); return; }
     // (Multiplayer's first screen: Esc is its Back; in a lobby it's left alone, as Back there leaves the lobby)
-    if (!$('screen-mp').hidden) { if (NET.state !== 'lobby' && !$('mp-back').hidden) { e.preventDefault(); $('mp-back').click(); } return; }
+    if (!$('screen-mp').hidden) { if (NET.state !== 'lobby' && !LAUNCH.on && !$('mp-back').hidden) { e.preventDefault(); $('mp-back').click(); } return; }
     // (the Missions over the menu: Esc steps back as their Back does, from a mission to the list, then to the menu)
     if (!$('screen-missions').hidden && $('screen-help').hidden && $('screen-stats').hidden) { e.preventDefault(); $('ms-close').click(); return; }
     const over = !$('screen-help').hidden || !$('screen-missions').hidden || !$('screen-stats').hidden;
@@ -2231,7 +2231,7 @@ function drawPreview() {
   renderPreview(cv, m, p);
 }
 
-/** A minimap-style picture of a generated map: levels, cliffs, water, rock, resources and the bases. */
+/** A minimap-style picture of a generated map: levels, cliffs, water, rock, resources and the bases (p.colors: theirs, by place). */
 function renderPreview(cv, m, p) {
   const { ctx, w, h, dpr } = fitCanvas(cv);
   const W = m.W, H = m.H, pad = 8, k = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
@@ -2296,11 +2296,12 @@ function renderPreview(cv, m, p) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(off, x0, y0, mw, mh);
   // The bases: each colony's Command Base with the ring of land it holds.
-  const n = p.mode === 'colony' ? 1 : p.st.players;
+  const pair = !!p.pair; // (Horde side by side: two colonies, the Maw between the other two places)
+  const n = pair ? 2 : p.mode === 'colony' ? 1 : p.st.players;
   for (let q = n - 1; q >= 0; q--) {
     const b = m.bases[q];
     if (!b) continue;
-    const cx = x0 + (b.x + 0.5) * k, cy = y0 + (b.y + 0.5) * k, col = PLAYER_COLORS[q] || '#fff', bs = Math.max(7, k * 2.2);
+    const cx = x0 + (b.x + 0.5) * k, cy = y0 + (b.y + 0.5) * k, col = (p.colors && p.colors[q]) || PLAYER_COLORS[q] || '#fff', bs = Math.max(7, k * 2.2);
     ctx.beginPath(); ctx.arc(cx, cy, k * 8, 0, Math.PI * 2);
     ctx.fillStyle = col + '24'; ctx.fill();
     ctx.setLineDash([4, 3]); ctx.strokeStyle = col + 'cc'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
@@ -2309,8 +2310,8 @@ function renderPreview(cv, m, p) {
     ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   // Horde: the Maw at the far end, in the Murmur's violet.
-  if (UI.menu.mode === 'horde' && m.bases[1]) {
-    const b = m.bases[1], cx = x0 + (b.x + 0.5) * k, cy = y0 + (b.y + 0.5) * k;
+  if ((p.horde ?? UI.menu.mode === 'horde') && m.bases[1]) { // (the lobby says for itself: mpPlanet)
+    const b = pair && m.bases[3] ? { x: (m.bases[2].x + m.bases[3].x) / 2, y: (m.bases[2].y + m.bases[3].y) / 2 } : m.bases[1], cx = x0 + (b.x + 0.5) * k, cy = y0 + (b.y + 0.5) * k;
     ctx.beginPath(); ctx.arc(cx, cy, k * 6, 0, Math.PI * 2);
     ctx.fillStyle = WILD_COLOR + '40'; ctx.fill();
     ctx.setLineDash([4, 3]); ctx.strokeStyle = '#ff5a6a'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]);

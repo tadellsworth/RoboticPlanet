@@ -32,6 +32,10 @@ function mpView(v) {
   for (const k of ['connect', 'lobby', 'joining']) $('mp-' + k).hidden = k !== v;
   $('mp-title').textContent = v === 'lobby' ? 'Game lobby' : v === 'joining' ? 'Joining the game' : 'Multiplayer';
   $('mp-back').hidden = v === 'joining';
+  $('screen-mp').dataset.view = v;
+  $('mp-codebox').hidden = v !== 'lobby';
+  $('mp-eye-t').textContent = v === 'lobby' ? 'Uplink open · awaiting commanders' : v === 'joining' ? 'Uplink open · receiving' : 'Uplink ready';
+  if (v !== 'lobby') mpBackdrop('');
 }
 function mpMsg(text, ok) {
   const el = $(NET.state === 'lobby' ? 'mp-lmsg' : 'mp-msg');
@@ -125,7 +129,10 @@ function initMulti() {
     else if (UI.bannerLend) act('lend', UI.bannerLend.slice()); // (a fallen teammate: let them help command, or take it back: FALLEN)
   };
 
+  if (window.ResizeObserver) new ResizeObserver(() => mpDrawPlanet()).observe($('mp-map'));
+
   NET.onError = (why) => {
+    if (LAUNCH.on) mpLaunchStop();
     if (why === 'taken' && NET.create) { netConnect(netRandomCode(), { create: true, name: NET.name, place: NET.place, gid: NET.gid }); return; } // (that code's in use: another)
     if (UI.mpResume && why !== 'taken') UI.mpResume = null; // (a resumed game's lobby that couldn't be made)
     if (MPJ.on || UI.mpRejoining) {
@@ -141,7 +148,7 @@ function initMulti() {
     if (!NET.started) { if (!UI.mpSetup) { if ($('screen-mp').hidden) openMulti(); mpView('lobby'); } renderLobby(); return; }
     mpPresence();
   };
-  NET.onStart = (m) => mpOnStart(m);
+  NET.onStart = (m) => mpLaunch(m);
 
   // A shared link (…?join=CODE) opens the Multiplayer screen with the code filled in.
   let code = '';
@@ -327,6 +334,90 @@ function mpSummary(size = menuSize()) {
 /** (the host) Send the settings round, so the others see them. */
 function mpSendSettings() { if (NET.state === 'lobby' && NET.seat === NET.host) netLobbySend({ t: 'settings', settings: mpMenuSettings(false) }); }
 
+/* ---- the lobby's look: the commanders' cards, the planet and its rules, the region behind ---- */
+
+/** A colour's callsign (COBALT for cyan...), for a commander's card. */
+function mpSignOf(c) { const k = LOOK_BASE.colors.indexOf(c); return k < 0 ? 'Standing by' : LOOK_BASE.signs[k]; }
+/** A card's own colour, and the Command Base in it (mpBases). */
+function mpCardStyle(c) { const k = LOOK_BASE.colors.indexOf(c); return `--c:${c};--art:var(--mpb${Math.max(0, k)})`; }
+/** An empty place: who it is for (a scenario's seat, or a word on it). */
+function mpOpenSeat(what) {
+  return `<li class="mp-open"><span class="mp-ring" aria-hidden="true"></span><span class="mp-who"><small class="mp-sign">${what || 'Open place'}</small><span class="nm">Awaiting commander</span></span><small class="mp-also">Give them the room code <b>${esc(NET.code)}</b></small></li>`;
+}
+/** The Command Base in each of the four colours, as pictures the cards can use; again as the art arrives. */
+function mpBases() {
+  const el = $('screen-mp'), n = artCount();
+  if (el.dataset.bases === String(n) || typeof buildingIcon !== 'function') return;
+  el.dataset.bases = n;
+  for (let c = 0; c < 4; c++) {
+    const k = TEAM_ART.indexOf(c); // (buildingIcon draws a colony's: the one wearing this colour)
+    try { el.style.setProperty('--mpb' + c, `url(${buildingIcon('lander', 320, k < 0 ? c : k)})`); } catch (e) { /* no art yet */ }
+  }
+}
+/** The region's picture behind the lobby (the Lore guide's; the page packed as one file goes without). */
+function mpBackdrop(b) {
+  const el = $('mp-bg');
+  if (el.dataset.b === b) return;
+  el.dataset.b = b;
+  const near = { springs: 'desert', tropical: 'swamp', hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
+  const url = !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
+  el.style.backgroundImage = url ? `url("${url}")` : '';
+}
+/**
+ * The planet the settings make, drawn as Custom Game's preview (generateMap is a pure function of them), its colonies in
+ * the lobby's colours, with its name and the rules in a table: the same for the host and everyone who joined.
+ */
+function mpPlanet(st, places) {
+  const pan = $('mp-planet'), known = !!(st && Number.isInteger(st.shape));
+  pan.classList.toggle('bare', !known);
+  $('mp-sum').hidden = known;
+  mpBackdrop(known && !st.biomeRnd ? st.biome : '');
+  if (!known) return;
+  const P = SHAPE_PRESETS[st.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : st.biome] || {}, scen = st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id];
+  $('mp-pl-seed').textContent = `Planet #${st.seed}`;
+  $('mp-pl-name').textContent = scen ? scen.name : st.shapeRnd ? 'Random map' : P.name;
+  $('mp-pl-sub').textContent = [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
+  const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
+  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : ''].filter(Boolean);
+  const facts = [
+    ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
+    [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
+    ['Victory', scen || st.mode === 'colony' ? '' : (VICTORY[st.victory] || VICTORY.capture).name],
+    ['Size', SIZE_PRESETS[st.size].name], ['Terrain', TERRAIN_PRESETS[st.rough].name], ['Resources', RESOURCE_PRESETS[st.rich].name],
+    ['The Murmur', MURMUR_NAMES[st.murmur] || ''], ['Upgrades', st.upgrades === 'off' ? 'Off' : st.upgrades === 'full' ? 'Lab and Refit Works' : 'Research Lab'],
+    ['Also on', extra.join(', ')], ['Challenge', mods.join(', ')],
+  ].filter((f) => f[1]);
+  const html = facts.map(([k, v]) => `<div${v.length > 18 ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  if ($('mp-facts').dataset.h !== html) { $('mp-facts').innerHTML = html; $('mp-facts').dataset.h = html; }
+  $('mp-map-q').hidden = !st.shapeRnd;
+  // (made a moment later, so a tap on a setting shows at once; kept with Custom Game's previews)
+  const s = { size: st.size, rough: st.rough, rich: st.rich, shape: st.shape, players: st.players, nuke: !!st.nuke, biome: st.biomeRnd ? 'desert' : st.biome, biome2: st.biomeRnd ? null : st.biome2 };
+  if (st.mode === 'versus' && st.teams && st.players === 4) s.teams = true;
+  const horde = !!st.horde, key = st.shapeRnd ? 'rnd' : ['mp', st.seed, st.mode, JSON.stringify(s)].join(':');
+  UI.mpPv = { key, look: [key, places.join(), horde].join('|'), p: { seed: st.seed >>> 0, mode: st.mode, st: s, colors: places.slice(), horde, pair: horde && !!st.horde.pair }, rnd: !!st.shapeRnd };
+  clearTimeout(UI.mpPvT);
+  UI.mpPvT = setTimeout(mpDrawPlanet, 60);
+}
+function mpDrawPlanet() {
+  const cv = $('mp-preview'), v = UI.mpPv;
+  if (!v || !cv.clientWidth) return;
+  const look = v.look + '@' + cv.clientWidth + 'x' + cv.clientHeight;
+  if (cv.dataset.look === look) return;
+  cv.dataset.look = look;
+  if (v.rnd) { fitCanvas(cv); return; }
+  let m = PV.maps.get(v.key);
+  if (!m) {
+    try {
+      const { W, H } = mapDims(v.p.st);
+      m = generateMap(v.p.seed, W, H, { ...v.p.st });
+      m.W = W; m.H = H;
+      PV.maps.set(v.key, m);
+      if (PV.maps.size > 24) PV.maps.delete(PV.maps.keys().next().value);
+    } catch (e) { drawShapeThumb(cv, SHAPE_PRESETS[v.p.st.shape]); return; }
+  }
+  renderPreview(cv, m, v.p);
+}
+
 /** How many places a map type has room for (Random: any). */
 function mpRoom(st) { return st && st.shapeRnd ? 4 : maxPlayers(st ? st.shape : 0); }
 
@@ -345,51 +436,74 @@ function renderLobby() {
   const odd = people.filter((s) => s.v && s.v !== hostV);
   let k = 0, html = '';
   const teams = !!(st && st.teams && st.teamOf);
-  const tags = (s) => [s.seat === NET.host ? 'host' : '', s.seat === NET.seat ? 'you' : '', s.on ? '' : 'away', s.v && s.v !== hostV ? 'different version' : '', mpReadyTag(s)].filter(Boolean).join(' · ');
   // (a person's dot: the colour they picked, else their place's; js/polish3.js)
-  const person = (s, col, also) => `<li class="${s.on ? '' : 'off'}${host && teams ? ' mp-swap' : ''}${s.ready && s.on ? ' ready' : ''}" data-seat="${s.seat}"><span class="dot" style="background:${s.on && !coop.includes(s.seat) ? mpSeatColor(s, col) : col}"></span><span class="nm">${esc(s.name)}</span><small>${[tags(s), also].filter(Boolean).join(' · ')}</small></li>`;
+  const plate = (x, cls) => `<span class="mp-tag${cls ? ' ' + cls : ''}">${x}</span>`;
+  const plates = (s) => [s.seat === NET.host ? plate('Host', 'host') : '', s.seat === NET.seat ? plate('You', 'you') : '', s.on ? '' : plate('Away', 'bad'),
+    s.v && s.v !== hostV ? plate('Different version', 'bad') : '', mpReadyTag(s) ? plate(s.ready ? 'Ready' : 'Not ready', s.ready ? 'ok' : 'wait') : ''].join('');
+  // Each place's colour as the game will deal it (mpLook, as mpHostStart asks it): the picks first, then the rest in order.
+  const scenDefn = st && st.scen && typeof SCENARIOS !== 'undefined' ? SCENARIOS[st.scen.id] : null;
+  let seated = own.map((s) => s.seat);
+  if (scenDefn) { const mate = people.find((s) => s.seat !== NET.host), two = [NET.host, mate ? mate.seat : -1]; seated = st.scen.swap ? two.reverse() : two; }
+  else if (teams) seated = [0, 1].flatMap((t) => { const on = people.filter((s) => st.teamOf[s.seat] === t).map((s) => s.seat); return [on[0] ?? -1, on[1] ?? -1]; });
+  const look = mpLook(seated, 4), signs = UI.mpSigns = look.map((c) => LOOK_BASE.signs[c]), hues = look.map((c) => LOOK_BASE.colors[c]);
+  const person = (s, col, also, eye) => {
+    const at = seated.indexOf(s.seat), c = s.on && at >= 0 ? hues[at] : col;
+    return `<li class="${s.on ? '' : 'off'}${host && teams ? ' mp-swap' : ''}${s.ready && s.on ? ' ready' : ''}${s.seat === NET.seat ? ' me' : ''}" data-seat="${s.seat}" style="${mpCardStyle(c)}"><i class="mp-base" aria-hidden="true"></i><span class="dot" style="background:${c}"></span>`
+      + `<span class="mp-who"><small class="mp-sign">${eye || mpSignOf(c)}</small><span class="nm">${esc(s.name)}</span></span><span class="mp-tags">${plates(s)}</span>${also ? `<small class="mp-also">${also}</small>` : ''}</li>`;
+  };
   // The computer's places, each with its doctrine: the host picks it here (a dropdown), and it goes round with the
   // settings (st.styles, by player slot: a choice stays with its colony), so every device deals the same. The rows are
   // the places the game will have: people away at the start get none (see mpHostStart), so they're listed apart.
   const slots = [];
-  P3.cpuUsed = new Set(); // (the computer places' colours, handed out as drawn: js/polish3.js)
   // (each place by its callsign, the Accord's name for its colour: VERMILION for red...)
   const cpu = (slot, ally) => {
     slots.push(slot);
-    const v = mpSeatDoc(slot), sign = CALLSIGNS[slot] || 'Computer', who = `${sign}, computer ${ally ? 'player' : 'rival'}`;
+    const v = mpSeatDoc(slot), sign = signs[slot] || 'Computer', who = `${sign}, computer ${ally ? 'player' : 'rival'}`;
     const doc = host ? `<select class="mp-doc" data-k="${slot}" aria-label="${who}: doctrine">${['Random', ...PERSONALITY_ORDER.map((d) => PERSONALITIES[d].name)].map((n, x) => `<option value="${x}"${x === v ? ' selected' : ''}>${n}</option>`).join('')}</select>`
       : `<small class="mp-docname">${docNameOf(v)}</small>`;
-    return `<li class="ai" data-k="${slot}" title="${esc(docInfo(docKeyOf(v)))}"><span class="dot" style="background:${mpCpuColor(slot)}"></span><span class="nm">${sign}</span><small>computer${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small>${doc}</li>`;
+    const c = hues[slot];
+    return `<li class="ai" data-k="${slot}" title="${esc(docInfo(docKeyOf(v)))}" style="${mpCardStyle(c)}"><i class="mp-base" aria-hidden="true"></i><span class="dot" style="background:${c}"></span><span class="mp-who"><small class="mp-sign">Computer ${ally ? 'player' : 'rival'}</small><span class="nm">${sign}</span></span>`
+      + `<span class="mp-tags">${st ? plate(DIFFICULTY[st.diff].label, 'lv') : ''}</span>${doc}</li>`;
   };
   if (st && st.scen && typeof SCENARIOS !== 'undefined' && SCENARIOS[st.scen.id]) {
     // A co-op scenario: the two people, each with the seat they'll play (the host's, unless swapped), and the computer rival.
     const def = SCENARIOS[st.scen.id], on = NET.seats.filter((s) => s.on), mate = on.find((s) => s.seat !== NET.host);
     for (const s of NET.seats) {
       const k = s.seat === NET.host ? (st.scen.swap ? 1 : 0) : s === mate ? (st.scen.swap ? 0 : 1) : -1;
-      html += person(s, s.on ? LOOK_BASE.colors[k >= 0 ? k : 3] : '#555', k >= 0 ? `plays ${def.seats[k].name}` : 'only two play a scenario: watching');
+      html += person(s, s.on ? LOOK_BASE.colors[k >= 0 ? k : 3] : '#5b6478', k >= 0 ? '' : 'only two play a scenario: watching', k >= 0 ? def.seats[k].name : '');
     }
-    (def.rivals || (def.rival >= 0 ? [def.rival] : [])).forEach((q, i) => { html += `<li class="ai"><span class="dot" style="background:${mpCpuColor(q)}"></span><span class="nm">${CALLSIGNS[q] || 'Computer'}</span><small>computer rival · ${PERSONALITIES[(def.styles && def.styles[i]) || def.style].name}${st ? ' · ' + DIFFICULTY[st.diff].label : ''}</small></li>`; });
+    if (!mate) html += mpOpenSeat(def.seats[st.scen.swap ? 0 : 1].name);
+    (def.rivals || (def.rival >= 0 ? [def.rival] : [])).forEach((q, i) => {
+      const c = hues[q];
+      html += `<li class="ai" style="${mpCardStyle(c)}"><i class="mp-base" aria-hidden="true"></i><span class="dot" style="background:${c}"></span><span class="mp-who"><small class="mp-sign">Computer rival</small><span class="nm">${signs[q] || 'Computer'}</span></span>`
+        + `<span class="mp-tags">${plate(PERSONALITIES[(def.styles && def.styles[i]) || def.style].name)}${plate(DIFFICULTY[st.diff].label, 'lv')}</span></li>`;
+    });
   } else if (teams) {
     // Two a side: the people on each team, then the computer in the empty places (in the colours they'll land in).
     for (const t of [0, 1]) {
-      html += `<li class="mp-team"><span>Team ${t ? 'B' : 'A'}</span>${host ? '<small>tap a player to move them across</small>' : ''}</li>`;
+      html += `<li class="mp-team t${t}"><span>Team ${t ? 'B' : 'A'}</span>${host ? '<small>tap a player to move them across</small>' : ''}</li>`;
       const on = people.filter((s) => st.teamOf[s.seat] === t);
       for (let n = 0; n < 2; n++) html += n < on.length ? person(on[n], LOOK_BASE.colors[t * 2 + n]) : cpu(t * 2 + n, true);
     }
     const away = NET.seats.filter((s) => !s.on);
-    if (away.length) html += '<li class="mp-team"><span>Away</span></li>' + away.map((s) => person(s, '#555', `Team ${st.teamOf[s.seat] ? 'B' : 'A'}`)).join('');
+    if (away.length) html += '<li class="mp-team"><span>Away</span></li>' + away.map((s) => person(s, '#5b6478', `Team ${st.teamOf[s.seat] ? 'B' : 'A'}`)).join('');
   } else {
     // (co-op: a person sharing the host's colony is in its colour; the host taps a person to move them across, in Versus)
     const horde = !!(st && st.horde), swap = host && (!colony || horde);
     for (const s of NET.seats) {
       const mate = coop.includes(s.seat);
-      let li = person(s, mate ? mpSeatColor(NET.seats.find((x) => x.seat === NET.host) || s, LOOK_BASE.colors[0]) : s.on ? LOOK_BASE.colors[k++ % 4] : '#555', mate ? `co-op: shares ${esc(mpHostName())}'s colony` : horde && s.seat !== NET.host ? `co-op: a colony beside ${esc(mpHostName())}'s` : '');
+      let li = person(s, mate ? hues[Math.max(0, seated.indexOf(NET.host))] : s.on ? LOOK_BASE.colors[k++ % 4] : '#5b6478', mate ? `co-op: shares ${esc(mpHostName())}'s colony` : horde && s.seat !== NET.host ? `co-op: a colony beside ${esc(mpHostName())}'s` : '');
       if (swap && s.seat !== NET.host) li = li.replace('<li class="', '<li class="mp-coop ');
       html += li;
     }
+    if (people.length < 2) html += mpOpenSeat(ai ? 'Takes a computer’s place' : '');
     for (let a = 0; a < ai; a++) html += cpu(k++ % 4, false);
     if (swap && people.length > 1) html += `<li class="mp-team mp-coophint"><small>${horde ? 'Horde: your partner lands beside you with a colony of their own (side by side), others share yours. Tap a player to have them share your colony instead, or to give them their own again' : 'Tap a player to have them share your colony (co-op), or to give them their own again'}</small></li>`;
   }
+  mpBases();
+  $('mp-players').classList.toggle('teams', teams);
+  $('mp-count').textContent = `${people.length} here · ${colony && !(st && (st.horde || scenDefn)) ? 'one colony' : `${st && st.horde ? own.length : total} ${(st && st.horde ? own.length : total) === 1 ? 'colony' : 'colonies'}`}`;
+  $('mp-players').style.setProperty('--n', Math.max(1, (html.match(/<li /g) || []).length - (html.match(/class="mp-team/g) || []).length));
   if (UI.mpLobbyHTML !== html || !$('mp-players').children.length) { $('mp-players').innerHTML = html; UI.mpLobbyHTML = html; }
   UI.mpCpuSlots = slots;
   if (host) for (const sel of $('mp-players').querySelectorAll('select.mp-doc')) sel.onchange = () => {
@@ -415,6 +529,7 @@ function renderLobby() {
   };
   $('mp-sum').textContent = st ? st.sum : host ? mpSummary() : 'The host is setting up the game…';
   if (typeof scenLobbyRow === 'function') scenLobbyRow(host, st); // (the co-op scenario picker: js/scenarios.js)
+  mpPlanet(st, hues);
   $('mp-settings').hidden = !host;
   $('mp-start').hidden = !host;
   const room = mpRoom(st || { shape: UI.menu.shape || 0, shapeRnd: UI.menu.shapeRnd });
@@ -429,7 +544,8 @@ function renderLobby() {
   const unready = mpNotReady();
   if (!why && host && unready.length && performance.now() - P3.readyArm > 5000) why = `Waiting for ${unready.map((s) => s.name).join(' and ')} to be ready (or tap Start twice to start anyway).`;
   if (performance.now() - P3.readyArm > 5000) $('mp-start').textContent = 'Start game';
-  $('mp-lmsg').textContent = host || people.length < 2 || odd.length ? why : netCan('prefs') && !(mpMe() || {}).ready ? 'Tap Ready when you are: the host starts the game.' : 'Waiting for the host to start the game…';
+  if (host && !why) $('mp-lmsg').classList.add('ok');
+  $('mp-lmsg').textContent = host && !why ? 'All commanders ready. Start when you are.' : host || people.length < 2 || odd.length ? why : netCan('prefs') && !(mpMe() || {}).ready ? 'Tap Ready when you are: the host starts the game.' : 'Waiting for the host to start the game…';
   renderPrefs();
   // The host's first look at the lobby: send the settings round.
   if (host && !st) mpSendSettings();
@@ -491,7 +607,7 @@ function mpDocNote() {
   const k = UI.mpDocK;
   el.hidden = k == null;
   if (k == null) return;
-  const d = docKeyOf(mpSeatDoc(k)), sign = CALLSIGNS[k] || 'Computer';
+  const d = docKeyOf(mpSeatDoc(k)), sign = (UI.mpSigns || CALLSIGNS)[k] || 'Computer';
   const btn = (what, label) => `<button type="button" class="m-docmore" data-doc="${what}">${label}</button>`;
   // (on a touch screen the row just tapped is right above: no callsign, and a × to close the line)
   const html = (hover ? `<span class="mp-docwho">${sign}</span> ` : '') + (UI.mpDocOpen ? docHTML(d) + ' ' + btn('less', 'Less') : mpDocLine(d) + ' ' + btn('more', 'How it plays')) +
@@ -616,6 +732,85 @@ function mpGameOpts(s, humans) {
     scen: s.scen && typeof s.scen === 'object' && typeof s.scen.id === 'string' ? { id: s.scen.id } : undefined, // (a co-op scenario: js/scenarios.js)
   };
 }
+
+/**
+ * The host pressed Start: a three-second countdown on every device, then the game (mpOnStart). It's a show and nothing
+ * more: the start's message is the same everywhere, what the others' games send meanwhile is held (mpLaunchHold, asked by
+ * netIn) and taken in as ours begins, and the lockstep waits for the last one in. None for a game under way (a reloaded page, a
+ * reconnect), one resumed from a restore point, or a page in the background, whose timers the browser slows.
+ */
+const LAUNCH = { on: false, m: null, held: [], t: 0, n: 0 };
+const LAUNCH_FROM = 3, LAUNCH_GO = 450;
+function mpLaunch(m) {
+  if (LAUNCH.on) return;
+  const s = m.settings || {};
+  if (MP.on || MPJ.on || NET.me < 0 || NET.fresh || s.resume || document.hidden) { mpOnStart(m); return; }
+  Object.assign(LAUNCH, { on: true, m, held: [], n: LAUNCH_FROM, end: performance.now() + LAUNCH_FROM * 1000 + LAUNCH_GO });
+  const el = $('mp-launch'), look = typeof s.look === 'string' ? s.look : Array.isArray(s.look) ? s.look.join('') : '0123';
+  // (each colony on its side: teams across from each other, allies in a scenario together; else half and half)
+  const cols = s.cols || (s.mode === 'colony' && !s.horde ? 1 : Math.max(s.players || 2, 1)), rows = [[], []];
+  const def = s.scen && typeof SCENARIOS !== 'undefined' ? SCENARIOS[s.scen.id] : null;
+  for (let k = 0; k < Math.max(cols, m.players.length); k++) { // (the relay lists the computer's places only when some follow)
+    const P = m.players[k], c = LOOK_BASE.colors[+(look[k] ?? k)] || LOOK_BASE.colors[k % 4];
+    if (k >= cols && !P) continue;
+    const share = k >= cols, side = share ? 0 : def ? (P ? 0 : 1) : s.teams ? (k < 2 ? 0 : 1) : s.horde ? (P ? 0 : 1) : k % 2;
+    if (s.horde && !P) continue;
+    rows[side].push(`<li style="${mpCardStyle(share ? LOOK_BASE.colors[+(look[s.coopCol || 0] ?? 0)] : c)}" class="${k === NET.me ? 'me' : ''}"><i class="mp-base"></i><span><small>${P ? (share ? 'Co-op partner' : mpSignOf(c)) : 'Computer'}</small><b>${esc(P ? P.name : LOOK_BASE.signs[+(look[k] ?? k)] || 'Computer')}</b></span></li>`);
+  }
+  mpBases();
+  for (let c = 0; c < 4; c++) el.style.setProperty('--mpb' + c, $('screen-mp').style.getPropertyValue('--mpb' + c));
+  $('ml-l').innerHTML = rows[0].join(''); $('ml-r').innerHTML = rows[1].join('');
+  $('ml-bg').style.backgroundImage = $('mp-bg').style.backgroundImage;
+  const P = SHAPE_PRESETS[s.shape] || {}, B = BIOMES[P.hollow ? 'hollow' : s.biome] || {};
+  $('ml-map').textContent = def ? def.name : P.name || '';
+  $('ml-sub').textContent = [def ? P.name : '', B.name, `Planet #${s.seed}`].filter(Boolean).join(' · ');
+  $('ml-eye').textContent = 'Landing sequence';
+  el.classList.remove('go', 'out');
+  if (document.activeElement) document.activeElement.blur(); // (no key presses the lobby's buttons under it)
+  $('mp-card').inert = true;
+  el.hidden = false;
+  mpLaunchTick();
+}
+function mpLaunchTick() {
+  if (!LAUNCH.on) return;
+  const el = $('mp-launch'), b = $('ml-n');
+  if (LAUNCH.n > 0) {
+    b.textContent = LAUNCH.n; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+    const r = $('ml-ring'); r.classList.remove('run'); void r.getBoundingClientRect(); r.classList.add('run');
+    sfx('countdown');
+    LAUNCH.n--;
+    LAUNCH.t = setTimeout(mpLaunchTick, 1000);
+    return;
+  }
+  b.textContent = 'Go'; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+  $('ml-eye').textContent = 'Touchdown';
+  el.classList.add('go');
+  sfx('countgo');
+  LAUNCH.t = setTimeout(mpLaunchGo, LAUNCH_GO);
+}
+/** The countdown's over (or cut short): the game, and everything that came in for it meanwhile. */
+function mpLaunchGo() {
+  if (!LAUNCH.on) return;
+  clearTimeout(LAUNCH.t);
+  const m = LAUNCH.m, held = LAUNCH.held;
+  Object.assign(LAUNCH, { on: false, m: null, held: [] });
+  $('mp-card').inert = false;
+  const el = $('mp-launch');
+  if (NET.state !== 'game') { el.hidden = true; return; } // (the connection was given up meanwhile)
+  try { mpOnStart(m); for (const x of held) mpIn(x); } finally {
+    el.classList.add('out');
+    setTimeout(() => { if (!LAUNCH.on) el.hidden = true; }, 700);
+  }
+}
+/** (netIn) A message for a game still counting down: kept for it. True: held. */
+function mpLaunchHold(m) {
+  if (!LAUNCH.on) return false;
+  LAUNCH.held.push(m);
+  if (performance.now() > LAUNCH.end + 1500) mpLaunchGo(); // (a page put in the background mid-count: its timers crawl)
+  return true;
+}
+/** The countdown called off (the room was lost). */
+function mpLaunchStop() { clearTimeout(LAUNCH.t); Object.assign(LAUNCH, { on: false, m: null, held: [] }); $('mp-card').inert = false; $('mp-launch').hidden = true; }
 
 /** The start (from the relay): make the game, or (a reloaded page) ask for it. */
 function mpOnStart(m) {

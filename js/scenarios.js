@@ -1249,8 +1249,8 @@ function scenLobbyRow(host, st) {
   const id = host ? (UI.menu.scen || '') : (st && st.scen && st.scen.id) || '', def = SCENARIOS[id] || null;
   row.hidden = !host && !def;
   const seg = $('mp-scens');
-  const html = [['', 'None'], ...SCEN_ORDER.map((k) => [k, SCENARIOS[k].name])].map(([k, n]) =>
-    `<button type="button" role="radio" data-v="${k}" aria-checked="${k === id ? 'true' : 'false'}" class="${k === id ? 'on' : ''}"${host ? '' : ' disabled'}>${n}</button>`).join('');
+  const html = [['', 'None', 'Your own settings.'], ...SCEN_ORDER.map((k) => [k, SCENARIOS[k].name, SCENARIOS[k].line])].map(([k, n, line]) =>
+    `<button type="button" role="radio" data-v="${k}" aria-checked="${k === id ? 'true' : 'false'}" class="${k === id ? 'on' : ''}"${host ? '' : ' disabled'} title="${line}"><b>${n}</b><small>${line}</small></button>`).join('');
   if (seg.dataset.html !== html) { seg.innerHTML = html; seg.dataset.html = html; }
   if (host) for (const b of seg.children) b.onclick = () => { UI.menu.scen = b.dataset.v; saveSettings(); sfx('click'); mpSendSettings(); renderLobby(); };
   const brief = $('mp-scen-brief'), seats = $('mp-scen-seats');
