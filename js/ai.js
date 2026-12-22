@@ -1800,6 +1800,7 @@ function aiThink(p) {
   // Medium, Normal and Hard rivals (`smart`) remember where their attacks were beaten (aiBattles), choose their marches
   // by what it takes to win there, mass before they march and storm the base with a decisive lead (aiMarch, aiStorm).
   if (P.stormOn) aiStorm(p);
+  if (P.formUp) aiFormUp(p); // (a march forming up out of the guns' reach: aiForms)
   // (A squeezed Commander or Warlord fights its way out to Ore or Crystal: aiBreakout.)
   if (aiRelentOn(p) && S.time >= lvl.grace) aiBreakout(p, lvl, me, lander);
   if (S.time < lvl.grace || S.time < P.nextAttack) return;
@@ -1949,7 +1950,7 @@ function aiThink(p) {
   if (march && P.easyFin === march.id) {
     if (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, AI_EASY_FINISH.stay)) aiEasyHome(P, march);
     else aiEasyRoll(p, lvl, enemy, march);
-  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
+  } else if (march && !(P.stormOn && P.stormOn.id === P.march) && !(P.formUp && P.formUp.id === P.march) && !aiOnClock(p, march) && (S.time - (P.lastMarch || 0) > aiMarchTime(lander, march, 150) + (aiSeizing(p, march) ? AI_SEIZE.stay : 0) || aiMarchLost(p, march))) {
     recallRally(march.id); P.march = 0;
   }
   // A big army with nothing in reach: push a forward Outpost toward the enemy Command Base.
@@ -6190,12 +6191,15 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
   if (tgt) {
-    const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
+    // (aiForms: a march forms up out of the guns' reach first, as a storm does, and goes in together: aiFormUp.)
+    const form = !storm && aiForms(p) && size >= AI_FORM.n ? aiStage(p, tgt) : null, to = form || spot;
+    const { sent, rally, breach } = sendToRally(p, to.i, to.j, size, storm && fullGarrisons ? 'all' : true, false, true);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
     else if (sent) {
       P.march = rally.id; P.lastMarch = S.time; P.massFor = null; P.marchN = sent;
+      P.formUp = form ? { id: rally.id, b: tgt.id, i: spot.i, j: spot.j, foe: tgt.owner, n: sent, at: 0 } : null;
       if (storm) P.stormOn = { id: rally.id, base: tgt.id, foe: tgt.owner, n: sent, go: 0 };
-      else rally.first = aiFirstGun(tgt.owner, spot.i, spot.j) || (BDEFS[tgt.type].city || BDEFS[tgt.type].lift || BDEFS[tgt.type].gup || BDEFS[tgt.type].deepcore ? tgt.id : 0); // (at the gun covering the flag first: see holdRally; at Arrival City, then the City)
+      else if (!form) rally.first = aiFirstGun(tgt.owner, spot.i, spot.j) || (BDEFS[tgt.type].city || BDEFS[tgt.type].lift || BDEFS[tgt.type].gup || BDEFS[tgt.type].deepcore ? tgt.id : 0); // (at the gun covering the flag first: see holdRally; at Arrival City, then the City)
       if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (a Lift it marches on for its fall: wrecked, not seized; any other megastructure it seizes)
       (P.fights = P.fights || []).push({ x: tgt.x, y: tgt.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
       P.siegeAt = { x: tgt.x, y: tgt.y, until: S.time + 150 };
@@ -6491,6 +6495,52 @@ function aiStorm(p) {
   const g = getE(r.first);
   if (!g || g.dead || !foes(g.owner, p)) r.first = aiFirstGun(eb.owner, Math.floor(r.x), Math.floor(r.y));
   P.siegeAt = { x: eb.x, y: eb.y, until: S.time + 30 };
+}
+
+/**
+ * Forming up (Dec 22 2026, aiSharp: Warlord and up): army robots walk in single file (WARBOT_GAP), so a march of 22 came
+ * at its target as a column 10 tiles long and was shot down from the front. A march of AI_FORM.n or more plants its flag
+ * first where a storm's goes, out of the guns' reach on the side it comes from (aiStage); once AI_FORM.part of the band
+ * stands within AI_FORM.near tiles of it, or AI_FORM.wait s after half of it does, the flag moves beside the target and
+ * they go in together. With no gun over the target and fewer than AI_FORM.held armed robots near enough to answer
+ * (aiFormHeld, counted as aiAnswerNeed counts them) when the first of the band gets there, they go straight on. Called
+ * off as a storm is: the target gone, under two in five left armed, or not formed up in time. P.formUp: the flag `id`,
+ * the target `b`, its owner `foe` and the spot by it, `n` sent, and `at`, when half of it was there. A function of the
+ * player so that the Warlord bench can keep it off for its turtler (aiSharp is).
+ */
+const AI_FORM = { n: 6, near: 5, part: 0.75, wait: 30, held: 3 };
+function aiForms(p) { return aiSharp(p); }
+function aiFormHeld(b) {
+  if (aiGuards(b.owner, b.x, b.y, 2, null).length) return true;
+  const R2 = AI_ANSWER.r * AI_ANSWER.r;
+  let n = 0;
+  for (const u of S.bots) {
+    if (u.dead || u.owner !== b.owner || !isArmy(u) || !botArmed(u)) continue;
+    const h = u.inside ? getE(u.inside) : null, x = h ? h.x + 0.5 : u.x, y = h ? h.y + 0.5 : u.y;
+    if (dist2(x, y, b.x + 0.5, b.y + 0.5) <= R2 && ++n >= AI_FORM.held) return true;
+  }
+  return false;
+}
+function aiFormUp(p) {
+  const P = S.players[p], T = P.formUp, r = rallyById(T.id), b = getE(T.b);
+  if (!r || P.march !== T.id) { P.formUp = null; return; }
+  const band = rallyMembers(r.id).filter((u) => botArmed(u));
+  if (!b || b.dead || b.owner !== T.foe || band.length * 5 < T.n * 2 || S.time - (P.lastMarch || 0) > aiMarchTime(getE(P.lander), r, 300)) {
+    recallRally(r.id); P.march = 0; P.formUp = null;
+    return;
+  }
+  const here = band.filter((u) => dist2(u.x, u.y, r.x, r.y) <= AI_FORM.near * AI_FORM.near).length;
+  if (!T.at && here * 2 >= band.length) T.at = S.time;
+  P.siegeAt = { x: b.x, y: b.y, until: S.time + 150 };
+  // (forming up; but nobody there to meet them, asked as the first of them comes near: straight on in)
+  if (here < band.length * AI_FORM.part && !(T.at && S.time - T.at >= AI_FORM.wait) &&
+    (aiFormHeld(b) || !band.some((u) => dist2(u.x, u.y, r.x, r.y) <= AI_FORM.near * AI_FORM.near))) return;
+  P.formUp = null;
+  const br = squadBreach(band, T.i, T.j);
+  if (br.need > br.shots) { recallRally(r.id); P.march = 0; aiWalled(P, b); return; } // (walls in the way it can't shoot through: as aiMarch asks when a march sets off)
+  r.x = T.i + 0.5; r.y = T.j + 0.5;
+  r.first = aiFirstGun(T.foe, T.i, T.j) || (BDEFS[b.type].city || BDEFS[b.type].lift || BDEFS[b.type].gup || BDEFS[b.type].deepcore ? b.id : 0);
+  P.lastMarch = S.time; // (its clock runs from here: the walk is behind it)
 }
 
 /**
