@@ -1808,7 +1808,11 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
   Monitor beats Coastal Battery; Flak Corvette guards the lot from the air. Needs: ship-vs-ship combat, the rival using
   it (`aiNaval`), art sheets for the owner to pick from, Missions goals, and How to play.
 - **Air.** The Airfield, Cargo Plane, Vulcan Bomber and Flak Gun are in.
-  **The air war (owner, Nov 21: save for later).** Proposed roster, in build order:
+  **The air war (owner, Nov 21: save for later; again Dec 22 2026: caves first, air at some later point).** Offered Dec 22,
+  in this order: (1) Interceptor, Radar Station and an air commander (mark an area to patrol or bombers to escort; it runs
+  take-offs, Fuel and replacements); (2) bombing campaigns as a standing order (roads and rail, factories, air defences),
+  which pairs with supply lines; (3) the SAM back, once bombers have escorts; (4) helicopters and an aircraft carrier for
+  Global War. Hardest: rivals that use fighters well. The roster as proposed before that, in build order:
   - **Interceptor** (a fighter from the Airfield): shoots down bombers and Airships and escorts your own bombers, so
     bombers meet a counter in the air and not only guns on the ground. The core air-combat unit.
   - **Radar Station** (a building): sees aircraft coming early (an alert), and Flak Guns near it fire further.
