@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, supply: 1, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -109,7 +109,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'supply', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -541,6 +541,7 @@ function checkMenuSettings() {
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
   for (const k of ['nuke', 'upwin', 'events', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
+  m.supply = m.supply === 0 ? 0 : 1; // (Supply lines, with Territories: on unless switched off)
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
   m.eclipse = m.eclipse === 0 ? 0 : 1; // (the Ring eclipse: the same)
@@ -560,7 +561,7 @@ function menuUpgrades() { const k = UI.menu.mode === 'versus' ? 'versus' : 'colo
 function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
-    localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
+    localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, supply: m.supply, biome: m.biome, biome2: m.biome2, players: m.players,
       diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
   } catch (e) { /* storage unavailable */ }
 }
@@ -575,6 +576,8 @@ function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0
 function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
+/** Are Supply lines on for the game the menu would start (Versus by Territories)? */
+function menuSupply() { return UI.menu.mode === 'versus' && menuVictory() === 'territories' && UI.menu.supply !== 0; }
 const menuSizePlayers = () => UI.menu.mode !== 'versus' && !UI.menu.shapeRnd ? minPlayers(UI.menu.shape || 0) : menuPlayers();
 const menuSize = () => shapeSize(UI.menu.shapeRnd ? 0 : UI.menu.shape || 0, mapSizeForPlayers(UI.menu.size[UI.menu.mode] ?? DEFAULT_SIZE[UI.menu.mode], menuSizePlayers())); // (a map type's smallest size: Long Haul: Seas is Large or bigger)
 
@@ -723,6 +726,7 @@ function menuSummary() {
   const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
+  if (menuSupply()) main.push('Supply lines');
   if (menuUpWin()) main.push('Great Uplink win');
   main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name);
   const extra = [];
@@ -956,6 +960,8 @@ function initMenu() {
     if (!menuUpWinOk()) { $('m-upwin').checked = !!UI.menu.upwin; UI.menuHover['m-sec-match'] = $('m-upwin-row'); syncInfo(); sfx('error'); return; }
     UI.menu.upwin = $('m-upwin').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click');
   };
+  // Supply lines (beside Victory, with Territories picked).
+  $('m-supply').onchange = () => { UI.menu.supply = $('m-supply').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
@@ -1165,6 +1171,9 @@ function syncMenu() {
   for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win (or, with the Victory Territories, hold them together).' : 'Every colony for itself: the last one standing wins.'; }
   $('m-victory-field').hidden = colony;
   $('m-victory-note').hidden = colony;
+  $('m-supply-field').hidden = colony || vic !== 'territories';
+  $('m-supply').checked = m.supply !== 0;
+  $('m-supply-row').classList.toggle('on', m.supply !== 0);
   // The Great Uplink win: Versus only, any Victory (teams too); greyed out without Megastructures or in the Hollow.
   const upOk = menuUpWinOk();
   $('m-upwin-field').hidden = colony;
@@ -1383,7 +1392,7 @@ function setRowValue(id) {
   if (id === 'm-cgoal') return [name, m.cgoal === 'free' ? 'no goal' : `green ${Math.round(GREEN.goal * 100)}% of the land`];
   if (id === 'm-hgoal') return [name, m.diff === 'warlord' ? 'Warlord' : m.hgoal === 'fixed' ? `${HORDE.waves} waves` : 'best wave kept'];
   if (id === 'm-diff' && m.mode === 'horde') return [name, 'waves'];
-  if (id === 'm-victory') return [name, menuUpWin() ? '+ Great Uplink win' : ''];
+  if (id === 'm-victory') return [name, [menuSupply() ? '+ Supply lines' : '', menuUpWin() ? '+ Great Uplink win' : ''].filter(Boolean).join(' ')];
   if (id === 'm-diff') return [name, menuThree() ? `${menuPlayers() - 1} rivals` : ''];
   return [name, ''];
 }
@@ -4398,7 +4407,7 @@ function startNewGame(again) {
     seed: UI.menu.seed, difficulty: UI.menu.diff, mode: horde ? 'colony' : UI.menu.mode,
     horde: horde ? { level: UI.menu.diff, goal: UI.menu.diff === 'warlord' ? 'endless' : UI.menu.hgoal } : undefined,
     size: menuSize(), rough: UI.menu.rough, rich: UI.menu.rich, shape: pick.shape,
-    nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
+    nuke: !!UI.menu.nuke, mega: !!UI.menu.mega, upWin: menuUpWin(), supply: menuSupply(), biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(UI.menu, menuSize()), players: clamp(Math.round(UI.menu.players) || 2, 2, 4),
     style: docKeyOf(menuStyle()), styles: menuStyleKeys(), events: !!UI.menu.events, bloomTide: UI.menu.bloomtide !== 0, carrierDrop: UI.menu.carrier !== 0, eclipse: UI.menu.eclipse !== 0, floodSeason: UI.menu.flood !== 0, murmur: UI.menu.murmur, unlimited: !!UI.menu.unlimited, upgrades: menuUpgrades(),
     victory: UI.menu.victory, teams: menuTeams(), mods: menuMods(), scars: scarsPref(),
     greenWin: !horde && UI.menu.mode === 'colony' && UI.menu.cgoal !== 'free', // (stage 5: Colony's Made ready goal, GREEN)
@@ -12612,6 +12621,7 @@ function refreshSheet() {
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) / refitVal(u.owner, 'arccaster', 'cells'))}%;background:#8fd8ff"></div></div>` : '') +
       (u.type === 'warbot' || BOTS[u.type].flank || BOTS[u.type].railgun ? `<div class="kv"><span>Ammo</span><span>${u.ammo ?? botMag(u.type, u.owner)} / ${botMag(u.type, u.owner)} ${BOTS[u.type].railgun ? 'slugs' : 'shots'}${u.ammoCr > 0 ? ` (+${u.ammoCr} spare for its next reload)` : ''}${!u.ammo ? ' (out: can\'t fight until it reloads)' : ''}</span></div>` : '') +
+      (S.terr ? supBotRow(u) : '') + // (Supply lines: js/territories-ui.js)
       (BOTS[u.type].railgun && u.rc > S.time ? '<div class="kv"><span>Rail</span><span>charging</span></div>' : '') +
       (u.carry ? `<div class="kv"><span>Carrying</span><span>${cargoList(u).map(([g, n]) => goodTag(g, (n > 1 ? n + ' × ' : '') + GOOD[g].name)).join(' ')}</span></div>` : '') +
       (BOTS[u.type].rail && u.cars ? trainCarRows(u) : '') +

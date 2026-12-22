@@ -8,6 +8,8 @@
 //  6. A computer colony takes free ones, takes back one it lost, breaks a winning clock, and beats a colony that never leaves home.
 //  7. Saves: mid-capture and mid-clock the game goes on the same; broken ones are refused; one without any loads.
 //  8. The commander goal "Take and keep territory".
+//  8b. Supply lines: the chain, a break, the warning, half-speed reload, no pay, it stops counting, linked again; the home
+//     territory lost; a sea lane, its blockade and its clearing; an Airship line; teams; switched off; saves; the rival.
 //  9. The same game twice, a replay of it, and two devices over the lockstep, one reloading, agree at every fingerprint.
 // Run: node tools/territories-test.js   (about two minutes)
 'use strict';
@@ -142,6 +144,12 @@ function help() {
   check('the mission: its clock waits a second short while a goal is open, then wins it', r.start.join() === 'territories,10,6' && r.wait[0] === -1 && r.wait[1] === r.wait[2] && r.end.join() === '0,territories,won', r);
 }
 
+{ // 7c. ...and its supply goal: the rival starts with a chain of three, and taking the link the hint names cuts the far one off.
+  const r = run(mk(), `const k = MISSIONS.findIndex((m) => m.id === 'masts'), g = MISSIONS[k].goals.findIndex((q) => q.kind === 'terrcut'), o = {}; newGame({ ...missionOptions(k, 0), humans: [0, 1] }); sec(2);
+    const l = S.terr.m.find((m) => ttyName(m) === 'Station Ground'), f = S.terr.m.find((m) => ttyName(m) === 'Wren Landing'); o.start = [l.o, f.o, supState(f), f.up === l.id, missionStates(S.mission)[g].done]; ttyTaken(l, 0); sec(25); o.soon = missionStates(S.mission)[g].done; sec(8); o.then = missionStates(S.mission)[g].done; return o;`);
+  check('...its supply goal: taking Station Ground puts Wren Landing out of supply', r.start.join() === '1,1,0,true,false' && !r.soon && r.then, r);
+}
+
 { // 8. A commander: Take and keep territory.
   const r = run(mk(), `const o = { bad: {} }; field({ humans: [0, 1] }); const L = getE(S.players[0].lander); L.stock.ammo = 300; o.w = [];
     const home = S.terr.m.find((m) => m.h === 0), us = put(0, 14, home), l = S.terr.m.filter((m) => m.h < 0).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 3), ord = (...a) => applyOrder(0, 'cmdSet', a);
@@ -162,9 +170,70 @@ function help() {
   check(`its save goes on the same; ${Object.keys(broken).length} broken ones are refused`, r.same && fine && Object.values(broken).every((x) => !x), [r.same, r.bad]);
 }
 
+// The territories shared out so that the winding chain of p's hangs on one link: { link, rest (behind it), at (index) }.
+const LINE = `globalThis.line = (p = 0) => { const M = S.terr.m, L = supLand(), n = M.length, c = [M.find((m) => m.h === p).id - 1];
+    const go = () => { if (c.length > 4) return true; const i = c[c.length - 1]; for (let j = 0; j < n; j++) if (L[i * n + j] && !c.includes(j) && M[j].h < 0 && !c.slice(0, -1).some((k) => L[k * n + j])) { c.push(j); if (go()) return true; c.pop(); } return false; };
+    if (!go()) return null; for (const m of M) { if (m.h < 0) { m.o = -1; supNew(m); } } for (const i of c) M[i].o = p; sec(2); return c.map((i) => M[i]); };`;
+{ // 8b. Supply lines.
+  const r = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(); if (!c) return null; o.up = c.map((m) => m.up); o.ids = c.map((m) => m.id); o.on = c.map(supState);
+    const [home, a, l, b, e] = c, say = () => S.msgs.map((m) => m.text), al = () => playerGoods(0).alloy || 0; o.loss = supLoss(supGraph(0), l.id - 1).map((i) => i + 1).sort().join() === [b.id, e.id].sort().join(); o.gain = supGain(supGraph(1), l.id - 1).on;
+    const u = put(0, 1, e)[0]; o.r0 = supRate(u); u.hp = 40; S.msgs = []; ttyTaken(l, 1); sec(3); o.m1 = say(); o.w1 = [supState(b), supState(e), supState(a), supRate(u)]; o.n1 = ttyCounts()[0];
+    sec(30); o.w2 = [supState(b), supState(e), supRate(u)]; o.why = supBecause(e.wy); o.m2 = say().slice(o.m1.length); o.n2 = ttyCounts()[0]; const a0 = al(); sec(TERR.pay.every + 5); o.pay = al() - a0; o.hp = u.hp >= 40;
+    o.w3 = [supState(b), supState(e)]; o.n3 = [ttyCounts()[0], ttyHeld()[0]]; o.m3 = say().slice(o.m1.length + o.m2.length); ttyTaken(l, 0); sec(2); o.w4 = c.map(supState); o.n4 = ttyCounts()[0]; o.m4 = say().slice(-1); o.r4 = supRate(u); o.name = [ttyName(l), ttyName(b), ttyName(e)]; return o;`);
+  check('supply lines: a chain back to the Command Base is supplied, each through the one before it', r && r.up.join() === [-1, ...r.ids.slice(0, 4)].join() && r.on.every((x) => x === 0) && r.loss, r);
+  check('a link lost: one message warns of all it puts out; nothing changes for 30 s', r.m1.length === 1 && /in 30 seconds/.test(r.m1[0]) && r.name.every((n) => r.m1[0].includes(n)) && r.w1.join() === '1,1,0,1' && r.n1 === 4, r);
+  check('...then out of supply: half-speed reload there, one message with why, still counting', r.w2.join() === '2,2,0.5' && r.m2.length === 1 && r.why === `${r.name[0]} was lost` && r.m2[0].includes(r.why) && r.n2 === 4 && r.r0 === 1, r);
+  check('...2 minutes on, it stops counting, with no pay and no harm to the robots', r.w3.join() === '3,3' && r.n3.join() === '2,4' && r.m3.length === 1 && r.hp, r);
+  check('taken back: supplied, counting and at full speed at once, in one message', r.w4.every((x) => x === 0) && r.n4 === 5 && /^Back in supply/.test(r.m4[0]) && r.r4 === 1, r);
+
+  const f = run(mk(), `${LINE} const o = {}; const shots = (out) => { field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(), e = c[3]; if (out) { ttyTaken(c[2], 1); sec(34); } const u = put(0, 1, e)[0], v = put(1, 1, e)[0]; let n = 0, w = 0; v.hp = v.maxHp = 1e6; u.hp = u.maxHp = 1e6; v.ammo = 0; sec(30, () => { u.ammo = 9; if (u.cd > w + 0.01) n++; w = u.cd; return false; }); return n; }; o.full = shots(false); o.half = shots(true);
+    field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(); ttyTaken(c[2], 1); sec(40); let paid = 0; const L = getE(S.players[0].lander), g = () => playerGoods(0).alloy || 0, h0 = g(); sec(TERR.pay.every + 1); o.paid = g() - h0; o.sup = ttyHeld()[0] - 2; return o;`);
+  check(`a warbot out of supply fires about half as often (${f.half} shots in 30 s against ${f.full}); only the supplied territories pay`, f.full > 8 && f.half > f.full * 0.4 && f.half < f.full * 0.62 && f.paid === f.sup, f);
+
+  const h = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(); S.terr.m[c[0].id - 1].o = 1; supNew(c[0]); sec(40); o.on = c.slice(1).map(supState); o.held = ttyCounts()[0]; o.first = c[1].up === c[0].id;
+    field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const d = line(); S.terr.m.find((m) => m.o < 0).o = 0; const far = S.terr.m.filter((m) => m.o === 0 && !d.includes(m))[0]; sec(35); o.isle = supGraph(0).d[far.id - 1] < Infinity ? 'linked' : supState(far) + ':' + far.wy[0];
+    field({ shape: 1, seed: 2, humans: [0, 1] }); o.off = [S.settings.supply, S.terr.sup, supOn()]; const e = line(); ttyTaken(e[2], 1); S.msgs = []; sec(200); o.offN = [ttyCounts()[0], S.msgs.length, e[3].s]; return o;`);
+  check('the enemy on the home territory while the Command Base stands: the rest stays supplied', h.on.every((x) => x === 0) && h.held === 4 && h.first, h);
+  check('switched off: no supply at all, everything held counts', !h.off[0] && !h.off[1] && !h.off[2] && h.offN[0] === 4 && !h.offN[2], h);
+
+  const w = run(mk(), `const o = {}; field({ supply: true, humans: [0, 1], shape: 3, seed: 9, size: 2 }); const M = S.terr.m, map = ttyMap(), hz = homeZone(0);
+    const shore = (m, home) => { let b = null, bd = 1e9; for (let t = 0; t < S.W * S.H; t++) { const i = t % S.W, j = (t / S.W) | 0; if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || (home ? S.zone[t] !== hz : map[t] !== m.id - 1 || S.zone[t] !== S.zone[tIdx(m.x, m.y)]) || !portDocks(i, j).length) continue; const d = dist2(i, j, m.x, m.y); if (d < bd) { bd = d; b = { x: i, y: j }; } } return b; };
+    let at = null; for (const m of M) { if (m.h >= 0 || S.zone[tIdx(m.x, m.y)] === hz) continue; const a = shore(m, false), b = a && shore(a, true); if (b && seaLinked(a, b) && dist(a.x, a.y, b.x, b.y) > 9) { at = { m, a, b }; break; } } if (!at) return null;
+    for (const m of M) if (m.h !== 1 && S.zone[tIdx(m.x, m.y)] === hz) m.o = 0; const m = at.m; m.o = 0; S.msgs = []; sec(33); o.none = [supState(m), m.wy[0], S.msgs.map((q) => q.text)];
+    addBuilding(0, 'port', at.b.x, at.b.y, true); const far = addBuilding(0, 'port', at.a.x, at.a.y, true); computeTerritory(); computeZones(); sec(2); o.sea = [supState(m), m.uk]; const l = supLanesOf(0)[0], t = l.r[l.r.length >> 1], x = t % S.W, y = (t / S.W) | 0;
+    { const H = S.buildings.find((q) => q.type === 'port' && q !== far), F = addBot(0, 'ferry', H.x, H.y); F.inside = H.id; H.stock.cement = 12; const k0 = supplyOf(H, 'cement'); F.landing = { x: 0, y: 0, phase: 'gather', since: S.time, n: 0, found: true, loaded: false }; o.kit = [k0, supplyOf(H, 'cement')]; F.dead = true; S.bots = S.bots.filter((q) => q !== F); }
+    const ship = (p, i, j) => { const u = addBot(p, 'destroyer', i, j); u.inside = 0; u.mag = 0; u.dryT = 1e9; u.task = { type: 'nhold', i: Math.floor(i), j: Math.floor(j) }; return u; }; sec(50); const d = ship(1, x, y); sec(5); o.soon = supState(m); S.msgs = []; sec(38); o.cut = [supState(m), m.wy[0], S.terr.sup.b.length, S.msgs.map((q) => q.text)];
+    const v = ship(0, d.x + 0.6, d.y); sec(2); o.met = [supState(m), S.terr.sup.b.length]; kill([v]); sec(12); o.again = [supState(m), S.terr.sup.b.length]; kill([d]); sec(2); o.sunk = supState(m); far.dead = true; S.buildings = S.buildings.filter((q) => q !== far); sec(3); o.port = [supState(m), m.wy && m.wy[0]]; return o;`);
+  check('a territory across the water has no line home: the warning, then out of supply', w && w.none[0] === 2 && w.none[1] === 6 && /no supply line to your Command Base/.test(w.none[2][0]), w);
+  check('a Port at each end: a sea lane supplies it', w.sea.join() === '0,2', w);
+  check('a Port loading a kit to found another holds on to it', w.kit.join() === '12,0', w.kit);
+  check('an enemy Destroyer in the lane blocks it after 8 s; 30 s later it is out of supply, and says why', w.soon === 0 && w.cut[0] === 2 && w.cut[1] === 2 && w.cut[2] === 1 && w.cut[3].length === 2 && w.cut[3].every((t) => /an enemy Destroyer blocks the sea lane/i.test(t)), w);
+  check('one of ours beside it, or sinking it, opens the lane at once; a Port lost closes it', w.met.join() === '0,0' && w.again.join() === '1,1' && w.sunk === 0 && w.port.join() === '1,3', w);
+
+  const g = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(), e = c[4], h = c[0], L = getE(S.players[0].lander); ttyTaken(c[2], 1); c[3].o = -1; supNew(c[3]); sec(3); o.w = supState(e);
+    const near = (m) => { for (let r = 2; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const x = m.x + di, y = m.y + dj; if (inMap(x, y) && ttyMap()[tIdx(x, y)] === m.id - 1 && walkable(tIdx(x, y)) && !S.bAt[tIdx(x, y)] && !S.res[tIdx(x, y)]) return [x, y]; } return null; };
+    const A = addBuilding(0, 'mast', ...near(h), true), B = addBuilding(0, 'mast', ...near(e), true); A.line = B.id; B.line = A.id; o.lines = [...airLines()].length; const u = addBot(0, 'airship', A.x, A.y); u.inside = A.id; u.home = A.id; sec(2); o.lines2 = [...airLines()].length; o.air = [supState(e), e.uk]; S.buildings = S.buildings.filter((q) => q !== B); B.dead = true; sec(2); o.gone = [supState(e), e.wy && e.wy[0]]; return o;`);
+  check('an Airship line between two Mooring Masts supplies it; the line gone, it warns again', g.w >= 1 && g.air.join() === '0,3' && g.gone.join() === '1,4', g);
+
+  const t = run(mk(), `const o = {}; field({ supply: true, players: 4, teams: true, shape: 21, seed: 6, humans: [0, 1, 2, 3] }); const M = S.terr.m, side = teamOf(0), ally = S.players.find((P) => P.id !== 0 && teamOf(P.id) === side).id, G = supGraph(side); o.src = G.src.length;
+    let k = 0; for (const m of M) if (m.h < 0) { m.o = k++ % 2 ? ally : 0; } sec(2); o.on = M.filter((m) => m.o === 0 || m.o === ally).map(supState); o.cnt = ttyCounts(); S.players[ally].out = false; const F = supSolve(supGraph(side)); o.all = F.d.every ? [...F.d].filter((d) => d === Infinity).length : -1; return o;`);
+  check('in Teams an ally\'s territories and Command Bases carry the line too', t.src === 2 && t.on.length > 4 && t.on.every((x) => x === 0), t);
+
+  const v = run(mk(), `${LINE} const o = { bad: {} }; field({ shape: 1, seed: 2, supply: true, humans: [0, 1] }); const c = line(); ttyTaken(c[2], 1); sec(12); o.mid = [c[3].s, supState(c[3])]; const save = serializeGame(), go = () => { const h = []; for (let k = 0; k < 20; k++) { sec(10); h.push(hash()); } return h.join() + ttyCounts(); }, h0 = hash(), a = go(); deserializeGame(save); o.h = h0 === hash(); o.same = go() === a;
+    const tryIt = (n, fn) => { const x = JSON.parse(save); fn(x.terr, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; }, k = c[3].id - 1;
+    tryIt('fine', () => {}); tryIt('s', (q) => { q.m[k].s = 'x'; }); tryIt('up', (q) => { q.m[k].up = 99; }); tryIt('uk', (q) => { q.m[k].uk = 9; }); tryIt('wy', (q) => { q.m[k].wy = [1, 99, 0, 0, 0]; }); tryIt('wyN', (q) => { q.m[k].wy = [44]; }); tryIt('b', (q) => { q.sup.b = [[1]]; }); tryIt('sup', (q) => { q.sup = 5; }); tryIt('set', (q, x) => { x.settings.supply = 'yes'; });
+    field(); const old = serializeGame(); deserializeGame(old); o.old = S.terr && !S.terr.sup; return o;`);
+  const { fine, ...broken } = v.bad;
+  check(`saved in the middle of a warning, it goes on the same; ${Object.keys(broken).length} broken saves are refused; one from before it plays as switched off`, v.mid[0] > 8 && v.mid[1] === 1 && v.h && v.same && fine && Object.values(broken).every((x) => !x) && v.old, v);
+
+  const q = run(mk(), `${LINE} const o = {}; field({ shape: 1, seed: 2, supply: true, humans: [0], difficulty: 'hard' }); const c = line(); if (!c) return null; const M = S.terr.m; c[4].o = 0; for (const m of M) if (m.o < 0) m.o = 1; S.time = 900; S.tick = 27000; for (const m of c) put(0, m.h < 0 ? 1 : 8, m); for (const u of put(1, 14, M.find((m) => m.h === 1))) u.task = null;
+    const L = getE(S.players[1].lander); L.stock.ammo = 300; const first = sec(420, () => (S.players[1].tty && S.players[1].tty.b.some((b) => b.k === 'hit'))); const b = first && S.players[1].tty.b.find((x) => x.k === 'hit'); o.hit = b && b.m; o.loss = b ? supLoss(supGraph(0), b.m - 1).length : -1; o.lk = S.players[1].tty.lk; o.chain = c.map((m) => m.id); return o;`);
+  check('a computer colony strikes a territory that others hang on', q && q.loss >= 1, q);
+}
+
 (async () => {
   // 9. Twice the same, a replay, and the lockstep.
-  const c = mk(), SETUP = `newGame({ seed: 77, shape: 0, size: 1, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories' });
+  const c = mk(), SETUP = `newGame({ seed: 77, shape: 0, size: 1, players: 2, mode: 'versus', difficulty: 'normal', murmur: 'off', victory: 'territories', supply: true });
     const L = getE(S.players[0].lander); L.stock.ammo = 60; for (let k = 0; k < 16; k++) { let s = null; for (let r = 2; r < 9 && !s; r++) { const t = tIdx(L.x + 3 + (k % 4), L.y + r); if (walkable(t) && !S.bAt[t] && S.zone[t] === S.zone[tIdx(L.x, L.y)]) s = [L.x + 3 + (k % 4), L.y + r]; } if (s) addBot(0, 'warbot', s[0], s[1]); }`;
   const GIVE = `globalThis.giveOrders = (send) => { const t = S.tick; if (t % 900 === 60) { const n = (t / 900) | 0, f = S.terr.m.filter((m) => m.o !== 0), m = f[n % f.length], L = getE(S.players[0].lander), s = m ? ttySpot(0, m, L.x, L.y) : -1; if (s >= 0) send('rally', [s % S.W, (s / S.W) | 0, 3]); } };`;
   const A = run(c, `${SETUP} ${GIVE} recStart({ from: 'new' }); const h = []; while (S.tick < 14400 && S.winner < 0) { if (!REC.pend) giveOrders((n, a) => { recNote(0, n, a); applyOrder(0, n, a); }); playStep(); if (S.tick % 300 === 0) h.push(hash()); } REC.r.endTick = S.tick; h.push(hash()); return { h, tick: S.tick, orders: REC.r.orders.length, held: ttyHeld() };`);
@@ -175,7 +244,7 @@ function help() {
   check(`a replay of it (${A.orders} orders) is in sync to the end`, back.desync === -1 && back.tick === A.tick && back.h === A.h[A.h.length - 1], { back, A: [A.tick, A.h[A.h.length - 1]] });
 
   const pre = mk();
-  vm.runInContext(`newGame({ seed: 91, shape: 0, size: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', victory: 'territories' });
+  vm.runInContext(`newGame({ seed: 91, shape: 0, size: 1, players: 2, humans: [0, 1], mode: 'versus', murmur: 'off', victory: 'territories', supply: true });
     for (const p of [0, 1]) for (const m of S.terr.m.filter((q) => q.h === p)) put(p, 14, m);`, pre);
   const snap = vm.runInContext('serializeGame()', pre), log = [], devs = []; let seq = 0;
   const api = (send) => { const x = mk(); x.sendUp = send; const a = vm.runInContext(`({ MP, mpStart, mpJoin, mpIn, mpFrame, deserializeGame, getS: () => S, hash: () => hashState() >>> 0,

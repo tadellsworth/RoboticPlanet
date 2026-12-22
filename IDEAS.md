@@ -1827,11 +1827,19 @@ all; a landing goal for commanders (Take and keep only walks). Weak in the compu
 free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
 that has 6 of 10 at minute 10 often keeps them and wins at 18.
 
-Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
+**Supply lines** and blockades: built Dec 22 2026, a switch of the Territories Victory, on by default (README "Supply lines"). Open:
+- **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
+  an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
+- Is mild right (no pay, half-speed reload, then not counting), and 30 s and 2 minutes? No robot loses health for it.
+- **A relay mast at home:** an enemy on it takes that territory, but the Command Base goes on supplying its neighbours. Fair, or too kind?
+- On a few maps the 60% can't be had without an enemy's home territory: Three Mesas with three players, The Hard Crossing, High Relay
+  and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
+- Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
+
+Next, in order: **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
 tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
 sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets, how harsh
-being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
+edge. Not decided: Ithaca I or random planets, a higher robot limit on the World map (suggested 120).
 
 ## Suggestions from the November review (not decided)
 

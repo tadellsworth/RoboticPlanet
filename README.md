@@ -7,7 +7,7 @@ how goods move.
 
 - **Versus:** race a rival AI colony across the planet. Capture its Command Base to win (about 20–40 minutes), or pick a
   faster **Victory** on the new-game screen: **Domination** (hold most of the land for 3 minutes), **Uplinks** (hold
-  neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 10 minutes). A rival that's clearly beaten surrenders.
+  neutral relay towers for a total of 5 minutes) or **Territories** (hold 60% of the planet's named territories for 10 minutes, joined to your Command Base by supply lines). A rival that's clearly beaten surrenders.
   The rival is **Settler**, **Pioneer**, **Colonist**, **Commander**, **Warlord** or **Sovereign** (easiest to hardest; `DIFFICULTY` in
   `js/defs.js`; the keys stay `easy`, `medium`, `normal`, `hard`, so old saves, settings and multiplayer setups keep
   their level, and `warlord` is the fifth: mult 1.6, grace 100 s, threshold 3, 4 sites, thinks every 1 s, 12 more of
@@ -153,7 +153,7 @@ how goods move.
   Traffic** (including **Arterial**, an Express pair with on-ramps and Freight Truck deliveries), **Industry and Trade**, **Sea and Sky** (all Colony games, so the economy is learned in peace), then
   **First Contact** (the Murmur's nests, their cavern lair the Hollow, their craft, other forms and hunt on Active (*What Comes Up*), terraforming under an endless dust storm and in the Bloom (*Seed Vault*, *Under the Bloom*), a passive rival, stripping Passenger Town for salvage past its old sentries (*Passenger Town*), a dam to reinforce and a rival's to burst (*The Dam*), a border war, a chokepoint against a Herald, and the Sundering Ray striking the deep under a colony the tunnels have reached and holding the night the Murmur answer (*Something Keeps Time*), and the Harrow brought down by an army before it reaches the Generators (*The Harrow*)) and **War** (Ammo and
   repairs, trade convoys, escorts and convoy raids against a Salvager, Torches, Bulwarks and missiles against a Warden, the Nuclear race, the megastructures (*Aimed the Other Way*: a Shield Dome, Arrival City and its bonus, the Orbital Lift (a drop called down, a load sent up), the Lance of Corvane, one shot down a row of depots), a greened valley held against a Herald's Torches (*Landing Zone*), a Steward's Storm Front over your base broken and one sent back (*Overcast*), the Uplinks, and the final assault with Keeps and bombers). **Survey Lines** (`masts`), just before **Final Descent**, is a
-  Territories game that teaches the masts, the commander's goal for them and the winning clock. **King of the Hill**, before it,
+  Territories game that teaches the masts, supply lines (the rival starts with a chain of three to cut), the commander's goal for them and the winning clock. **King of the Hill**, before it,
   is an Uplinks race for three on The Wheel against two rivals of random doctrine (Normal ones on Hard; `victory:
   'uplinks'`: missionOptions sets `S.victory` and calls `placeUplinks`; goals: hold an Uplink, hold two at once, win
   the race; a rival winning it loses the mission with `M.why = 'uplinks'`). All of them are open
@@ -4458,7 +4458,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     on islands at least 6 in 10 are on home islands. The caves and the space maps have none (`noTerrWhy`: Capture).
   - *Rules* (`ttyTick`, twice a second; `ttyClock`, once): army robots within `reach` 4 tiles for `take` 60 s; both sides
     there stop it; nobody there, it runs back. 1 Alloy a territory every 2 minutes. From `online` (10 min) a side
-    with `share` 60% (to the nearest whole one, `ttyNeed`) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
+    with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s, first to last: break an enemy's clock
@@ -4472,7 +4472,38 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     haul (3) 20 to 29, Islands (2) 24 and 32, free-for-alls of three 25, 29 and the cap, of four 55, 2 vs 2 the cap. (Measured with the clock at 8 minutes.) A
     territory was taken from an enemy 2 to 11 times in a two-colony game, up to 27 with more. A colony that never leaves home loses
     by capture in about 14 to 19 minutes. No step over 99 ms on the biggest Standard and Long haul (22 minutes, Warlord).
-  - Tests: `territories-test.js` (rules, layouts, saves, replay, two devices, the commander's goal), `territories-e2e.js` (in the browser).
+  - Tests: `territories-test.js` (rules, layouts, supply lines, saves, replay, two devices, the commander's goal), `territories-e2e.js` and `supply-e2e.js` (in the browser).
+- **Supply lines** (Dec 2026; a switch of the Territories Victory, `opts.supply` / `settings.supply`, on by default in the menus;
+  in `js/territories.js`, numbers in `SUP`, state in `S.terr.sup` and on each mast: `s` seconds without a line, `up` the mast its
+  supply comes through (-1 a Command Base), `uk` how, `wy` why not). Off, and in saves and replays from before it, there is no
+  `S.terr.sup` and the game plays and hashes as Territories did. (Not to be mixed up with a building *cut off* in a rival's ring,
+  the Depots' supply orders, or the mission *Supply Lines*.)
+  - *The chain* (`supGraph`, worked out afresh once a second in `supTick`; under 1 ms): a graph of a side's territories, shortest way
+    first (`supSolve`), from the territories its Command Bases stand in. Those pass supply on even with an enemy holding their
+    mast, so one loss at home doesn't put everything out. Links: **land**, a border a robot can step across between ground both
+    masts can be walked to from (`supLand`; bridges, ramps and tunnels as they stand), and the side's own Ropeways, Viaducts and
+    dug Tunnels; **sea**, a finished Port of the side in each, with water between that a ship can sail (`supLanes`; the way
+    is kept per game, as water never changes); **air**, a working Airship line (`airLines`). In Teams it is the side's.
+  - *Out of supply:* no line for `warn` 30 s: no pay, and its holder's army robots on that ground reload at `slow` half speed
+    (`supRate`, in `warbotAct`). At `count` 150 s (2 minutes later) it stops counting (`ttyCounts`). Linked again, all is back
+    at once. Robots never lose health for it. One taken with no line starts its 30 s at once.
+  - *Blockade* (`supShip`, `S.terr.sup.b`): an enemy Destroyer within `lane` 2.5 tiles of the lane for `sit` 8 s, none of the
+    side's within `guard` 4 tiles of it. It ends as soon as the ship is met, sunk or gone.
+  - *Messages*, one a change however many territories: the warning (in the message of the loss itself, when a loss did it), out of
+    supply with why (`supWhy`, `supBecause`), stops counting, back; whoever cut it hears of it too.
+  - *Computer colonies*: a strike is worth more for each territory it puts out of supply (`TTY_AI.link` tiles each), and guards
+    go to their links first; free ground that no line reaches is left alone unless it links others or breaks a clock; one held across
+    the water gets a Port (`ttyPort`: its Ferry founds it, the kit first, as in Long Haul: Seas); `supNavy` sends a Destroyer into the
+    lane that most hangs on, and meets one in its own. `cmdTerrLink` gives the commander's goal the same sense.
+  - *Interface* (`js/territories-ui.js`, "Supply lines"): the lines, stripes and marks from afar, in the command view and on the
+    minimap; the card's "7 held, 5 supplied"; the mast's panel (supplied through which, or why not, with Go; an enemy's: "Taking this
+    puts 3 of theirs out of supply", `supLoss`); Reload on a robot's panel.
+  - *Measured* (Dec 22 2026, the same 12 games before and after, computer against computer, 60-minute cap): 10 won by
+    territories, 2 by capture, none at the cap (before: 8, 2 and 2). 33 minutes on average (32, a drawn hour counted as 60), 17 to
+    57. Territories changed hands from an enemy 107 times (133). Something was out of supply in 7 of the 12, 0 to 4% of the time held, 12% on
+    one Islands game, where Destroyers sank the leader's Ports and its islands stopped counting; 19 of 206 strikes went for a link.
+  - A Port where a Ferry loads the kit to found another holds on to that kit (`yardHeld`), only with Supply lines on: before, it
+    was carried off again as it came, and a rival's Ferry on Islands waited ten minutes and more.
 - **Commanders** (`js/sim.js` "Commanders", numbers in `CMD`; the owner's "AI helper that could manage a front for me with
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
@@ -8250,6 +8281,7 @@ with older line records loads.
 ```bash
 node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
+node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
 node tools/commander-test.js
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]

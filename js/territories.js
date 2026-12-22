@@ -14,6 +14,7 @@
  *   clk   each side's winning clock (seconds; by team number: teamOf)
  *   lead  the side whose clock is running, -1 none; wn  the last warning given of it
  *   pay   seconds since the last bonus; on  1 once the clocks can run (TERR.online)
+ *   sup   Supply lines (SUP, below; only with that switch on)
  * }
  * P.tty (a computer colony's bands: ttyAi).
  */
@@ -270,6 +271,7 @@ function ttyTick(dt) {
   if (T.pay >= TERR.pay.every) {
     T.pay = 0;
     for (const m of T.m) {
+      if (m.s >= SUP.warn) continue; // (out of supply)
       const L = m.o >= 0 ? getE(S.players[m.o].lander) : null;
       if (L && !L.dead && L.stock && L.owner === m.o) for (const g in TERR.pay.goods) { bump(L.stock, g, TERR.pay.goods[g]); madeGood(m.o, g, TERR.pay.goods[g]); }
     }
@@ -289,14 +291,17 @@ function ttyAlarm(m, by) {
 /** Colony `by` has taken mast m. */
 function ttyTaken(m, by) {
   const old = m.o, P = S.players[by], held = ttyHeld(), side = teamOf(by);
+  const cut = S.terr.sup && old >= 0 ? supLoss(supGraph(teamOf(old)), m.id - 1).map((i) => S.terr.m[i]) : []; // (Supply lines: what the holder's side loses the way to)
+  for (const q of cut) q.sa = S.time;
+  if (S.terr.sup) supNew(m);
   m.o = by; m.by = -1; m.c = 0; m.t = S.time; m.w = 0;
   P.stats.terr = (P.stats.terr || 0) + 1;
   addFx('ring', m.x + 0.5, m.y + 0.5, { color: PLAYER_COLORS[by], r: 2.6 });
   sfx('capture', m.x + 0.5, m.y + 0.5);
   const now = held[side] + (old >= 0 && teamOf(old) === side ? 0 : 1), of = `${now} of ${S.terr.m.length} (${ttyNeed()} to win)`;
   for (const Q of S.players) {
-    if (Q.id === by || allies(Q.id, by)) postMsg(Q.id, `${Q.id === by ? 'You' : playerName(by)} took ${ttyName(m)}${old >= 0 ? ` from ${playerName(old, true)}` : ''}: ${Q.id === by && !S.teams ? 'you hold' : 'your side holds'} ${of}.`, m.x, m.y, 'good');
-    else if (Q.id === old || (old >= 0 && allies(Q.id, old))) { postMsg(Q.id, `${playerName(by)} took ${ttyName(m)} from ${playerName(old, true)}. Send army robots to its mast to take it back.`, m.x, m.y, 'lost'); if (isMe(Q.id)) sfx('alert'); }
+    if (Q.id === by || allies(Q.id, by)) postMsg(Q.id, `${Q.id === by ? 'You' : playerName(by)} took ${ttyName(m)}${old >= 0 ? ` from ${playerName(old, true)}` : ''}: ${Q.id === by && !S.teams ? 'you hold' : 'your side holds'} ${of}.${cut.length ? ` ${cut.length} of theirs ${cut.length > 1 ? 'go' : 'goes'} out of supply in ${SUP.warn} seconds.` : ''}`, m.x, m.y, 'good');
+    else if (Q.id === old || (old >= 0 && allies(Q.id, old))) { postMsg(Q.id, `${playerName(by)} took ${ttyName(m)} from ${playerName(old, true)}. Send army robots to its mast to take it back.${cut.length ? ` ${supNames(cut)} ${cut.length > 1 ? 'go' : 'goes'} out of supply in ${SUP.warn} seconds.` : ''}`, m.x, m.y, 'lost'); if (isMe(Q.id)) sfx('alert'); }
   }
 }
 
@@ -313,7 +318,9 @@ function callsignOf(p) { return S.players[p] && S.players[p].name ? S.players[p]
  * (TERR.back). At TERR.hold it wins. A word when a clock starts or stops, and as it nears its end (TERR.warn).
  */
 function ttyClock() {
-  const T = S.terr, held = ttyHeld(), need = ttyNeed();
+  const T = S.terr;
+  if (T.sup) supTick();
+  const held = ttyCounts(), need = ttyNeed();
   if (S.time < TERR.online) return;
   if (!T.on) { T.on = 1; postMsg(ME, `The relay masts are answering: from now on, whoever holds ${need} of the ${T.m.length} territories runs the winning clock.`, undefined, undefined, 'info'); }
   let lead = -1;
@@ -327,7 +334,7 @@ function ttyClock() {
     if (lead >= 0) {
       if (mine) postMsg(ME, `You hold ${held[lead]} of the ${T.m.length} territories: hold ${need} for ${fmtSecs(left)} more and the planet is yours.`, undefined, undefined, 'good');
       else { postMsg(ME, `${ttySide(lead)} ${S.teams ? 'hold' : 'holds'} ${held[lead]} of the ${T.m.length} territories and wins in ${fmtSecs(left)}! Take one back to stop the clock.`, m ? m.x : undefined, m ? m.y : undefined, 'bad'); sfx('alert'); }
-    } else postMsg(ME, w === teamOf(ME) && !S.watch ? `You hold fewer than ${need} territories: your winning clock is running back.` : `${ttySide(w)} no longer ${S.teams ? 'hold' : 'holds'} ${need} territories: the winning clock is running back.`, undefined, undefined, w === teamOf(ME) && !S.watch ? 'warn' : 'good');
+    } else postMsg(ME, w === teamOf(ME) && !S.watch ? `${T.sup ? `Fewer than ${need} of your territories count` : `You hold fewer than ${need} territories`}: your winning clock is running back.` : `${ttySide(w)} no longer ${S.teams ? 'hold' : 'holds'} ${need} territories${T.sup ? ' that count' : ''}: the winning clock is running back.`, undefined, undefined, w === teamOf(ME) && !S.watch ? 'warn' : 'good');
   }
   if (lead < 0) return;
   if (left <= 0) {
@@ -353,12 +360,239 @@ function ttyWeak(s) {
   return b;
 }
 
+/* ------------------------------------------------------------------ supply lines */
+/*
+ * Supply lines (the switch beside Victory; S.terr.sup, in a game with it on; without it nothing here runs). A territory is
+ * supplied while an unbroken chain of its side's territories leads from it to a Command Base of that side: over land (a
+ * border a robot can cross on foot, as the ground is now: supLand; or a Ropeway, Viaduct or Tunnel of its own across it), by
+ * a sea lane between two of its Ports (supLanes), or by an Airship line. The territory a Command Base stands in passes
+ * supply on whoever holds it: one loss at home doesn't put everything out. With the chain broken it is out of supply
+ * SUP.warn s later: it pays nothing and its side's army robots there fire at SUP.slow of their speed; at SUP.count s it
+ * no longer counts toward winning. Linked again, all of it is back at once. No robot loses health for it.
+ * An enemy Destroyer within SUP.lane tiles of a sea lane for SUP.sit s, with none of the lane's side within SUP.guard
+ * tiles of it, blocks the lane until it leaves, is sunk or is met.
+ *
+ * State: S.terr.sup = { b: the lanes with an enemy Destroyer in them [[Port id, Port id, seconds, its id], ...] }, and on each
+ * mast s (seconds since its chain broke, 0 supplied), up (the mast its supply comes through: its id, -1 the Command Base's
+ * own territory, 0 never linked) and uk (how: 1 land, 2 sea, 3 air), wy (why it broke: supWhy), sa (last word of it).
+ */
+const SUP = { warn: 30, count: 150, slow: 0.5, sit: 8, lane: 2.5, guard: 4, again: 45 };
+
+let SUP_EDGE = { of: null, l: null }, SUP_ROUTE = { of: null, m: null };
+/** Where two territories meet: [one's mast (index), the other's, tile, tile across, tile, tile across, ...] for each pair that does. */
+function supEdges() {
+  if (SUP_EDGE.of === S.terr.map) return SUP_EDGE.l;
+  const W = S.W, N = W * S.H, a = ttyMap(), by = new Map(), n = S.terr.m.length;
+  const put = (t, u) => { const p = Math.min(a[t], a[u]), q = Math.max(a[t], a[u]), k = p * n + q; if (p === q) return; let g = by.get(k); if (!g) by.set(k, g = [p, q]); if (a[t] === p) g.push(t, u); else g.push(u, t); };
+  for (let t = 0; t < N; t++) { if (t % W < W - 1) put(t, t + 1); if (t + W < N) put(t, t + W); }
+  SUP_EDGE = { of: S.terr.map, l: [...by.values()] };
+  return SUP_EDGE.l;
+}
+/** Which territories share a border a robot can cross on foot now (roads, bridges, ramps and tunnels as they stand), from ground it can walk to each mast on: n x n. */
+function supLand() {
+  const M = S.terr.m, n = M.length, L = new Uint8Array(n * n), z = S.zone, at = M.map((m) => z[tIdx(m.x, m.y)]);
+  for (const g of supEdges()) for (let k = 2; k < g.length; k += 2) {
+    const a = g[k], b = g[k + 1];
+    if (z[a] !== at[g[0]] || z[b] !== at[g[1]] || !walkable(a) || !walkable(b) || !canStep(a, b)) continue;
+    L[g[0] * n + g[1]] = L[g[1] * n + g[0]] = 1;
+    break;
+  }
+  return L;
+}
+/** The way ships sail between Ports a and b (the tiles, dock to dock), or null. (Water never changes: kept for the game.) */
+function supRoute(a, b) {
+  if (SUP_ROUTE.of !== S) SUP_ROUTE = { of: S, m: new Map() };
+  const k = tIdx(a.x, a.y) * S.W * S.H + tIdx(b.x, b.y);
+  if (!SUP_ROUTE.m.has(k)) SUP_ROUTE.m.set(k, seaLinked(a, b) ? seaRoute({ inside: a.id }, b.x, b.y) : null);
+  return SUP_ROUTE.m.get(k);
+}
+/** Side s's sea lanes: { i, j (the territories: mast indexes), a, b (its Ports), r (the tiles) } for each two Ports of its own in two of `own`. */
+function supLanes(s, own) {
+  if (!navalOk()) return [];
+  const map = ttyMap(), P = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && BDEFS[b.type].port && teamOf(b.owner) === s && own[map[tIdx(b.x, b.y)]]), out = [];
+  for (let k = 0; k < P.length; k++) for (let l = k + 1; l < P.length; l++) {
+    const i = map[tIdx(P[k].x, P[k].y)], j = map[tIdx(P[l].x, P[l].y)], r = i === j ? null : supRoute(P[k], P[l]);
+    if (r && r.length) out.push({ i, j, a: P[k], b: P[l], r });
+  }
+  return out;
+}
+/** The sides still in it (team numbers). */
+function supSides() { const l = []; for (const P of S.players) if (!P.out && !P.absent && !isWild(P.id) && !l.includes(teamOf(P.id))) l.push(teamOf(P.id)); return l; }
+/** The Destroyer in lane l of side s: an enemy's by it with none of the side's beside it, or null. */
+function supShip(s, l, ships) {
+  for (const u of ships) {
+    if (teamOf(u.owner) === s || !foes(u.owner, l.a.owner)) continue;
+    if (!l.r.some((t) => dist2((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, u.x, u.y) <= SUP.lane * SUP.lane)) continue;
+    if (!ships.some((v) => teamOf(v.owner) === s && dist2(v.x, v.y, u.x, u.y) <= SUP.guard * SUP.guard)) return u;
+  }
+  return null;
+}
+/** Is lane l blocked (S.terr.sup.b)? Its entry there, or null. */
+function supCut(l) { const e = S.terr.sup.b.find((q) => q[0] === l.a.id && q[1] === l.b.id); return e && e[2] >= SUP.sit ? e : null; }
+
+/**
+ * Side s's supply as things stand (worked out afresh): { s, n, own (1: it passes supply), src (its Command Bases' territories), w (what a step
+ * between two costs: tiles, or Infinity), k (how: 1 land, 2 sea, 3 air), lanes, d (how far each is from a Command Base, Infinity: not
+ * linked), up (the one it comes through: index, -1 none) }. `L` the land borders, if at hand.
+ */
+function supGraph(s, L) {
+  const M = S.terr.m, n = M.length, own = new Uint8Array(n), src = [], w = new Float64Array(n * n).fill(Infinity), k = new Uint8Array(n * n), map = ttyMap(), G = { s, n, own, src, w, k, lanes: null };
+  const mine = (p) => p >= 0 && teamOf(p) === s;
+  M.forEach((m, i) => { own[i] = mine(m.o) ? 1 : 0; });
+  for (const P of S.players) { if (P.out || P.absent || isWild(P.id) || !mine(P.id)) continue; const B = getE(P.lander); if (B && !B.dead && B.owner === P.id) { const i = map[tIdx(B.x, B.y)]; if (!src.includes(i)) src.push(i); } }
+  for (const i of src) own[i] = 1;
+  const D = (i, j) => dist(M[i].x, M[i].y, M[j].x, M[j].y), put = (i, j, how, c) => { if (i !== j && c < w[i * n + j]) { w[i * n + j] = w[j * n + i] = c; k[i * n + j] = k[j * n + i] = how; } };
+  L = L || supLand();
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L[i * n + j]) put(i, j, 1, D(i, j));
+  const over = (t, u) => { if (u >= 0 && map[t] !== map[u]) put(map[t], map[u], 1, D(map[t], map[u]) + 2); };
+  for (const b of S.buildings) if (!b.dead && b.built && b.link && mine(b.owner)) { const t = tIdx(b.x, b.y); over(t, b.type === 'viaduct' ? viaLink(t) : b.type === 'ropeway' ? ropeLink(t) : -1); }
+  if (S.tunnels) for (const T of S.tunnels) { const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); }
+  for (const [id, u] of airLines()) { const b = getE(id); if (b && mine(b.owner)) { const t = tIdx(b.x, b.y); put(map[t], map[u], 3, D(map[t], map[u]) * 1.5 + 15); } }
+  G.lanes = supLanes(s, own);
+  for (const l of G.lanes) if (!supCut(l)) put(l.i, l.j, 2, D(l.i, l.j) * 1.5 + 10);
+  return supSolve(G);
+}
+/** The shortest chains of G from its Command Bases (index `but` lost, unless a Command Base stands in it; index `and` taken): sets d and up. */
+function supSolve(G, but = -1, and = -1) {
+  const { n, w, own, src } = G, d = new Float64Array(n).fill(Infinity), up = new Int16Array(n).fill(-1), done = new Uint8Array(n);
+  for (const i of src) d[i] = 0;
+  for (;;) {
+    let i = -1;
+    for (let j = 0; j < n; j++) if (!done[j] && d[j] < Infinity && (i < 0 || d[j] < d[i])) i = j;
+    if (i < 0) break;
+    done[i] = 1;
+    for (let j = 0; j < n; j++) if (!done[j] && (j === but ? src.includes(j) : own[j] || j === and) && d[i] + w[i * n + j] < d[j]) { d[j] = d[i] + w[i * n + j]; up[j] = i; }
+  }
+  if (but >= 0 || and >= 0) return { d, up };
+  G.d = d; G.up = up;
+  return G;
+}
+/** The territories (indexes) of G's side that would be out of supply without territory i: linked now, and only through it. */
+function supLoss(G, i) {
+  const r = supSolve(G, i), M = S.terr.m, out = [];
+  for (let j = 0; j < G.n; j++) if (j !== i && M[j].o >= 0 && teamOf(M[j].o) === G.s && G.d[j] < Infinity && !(r.d[j] < Infinity)) out.push(j);
+  return out;
+}
+/** What territory i would do for G's side: on, would it be supplied; back, how many of the side's it would link again. */
+function supGain(G, i) {
+  const r = supSolve(G, -1, i), M = S.terr.m;
+  let back = 0;
+  for (let j = 0; j < G.n; j++) if (j !== i && M[j].o >= 0 && teamOf(M[j].o) === G.s && !(G.d[j] < Infinity) && r.d[j] < Infinity) back++;
+  return { on: r.d[i] < Infinity, back };
+}
+
+/** Is Supply lines on in this game? */
+function supOn() { return !!(S.terr && S.terr.sup); }
+/** Mast m's supply: 0 supplied, 1 its chain broken (the warning), 2 out of supply, 3 and no longer counting toward winning. */
+function supState(m) { return !(m.s > 0) ? 0 : m.s < SUP.warn ? 1 : m.s < SUP.count ? 2 : 3; }
+/** How many territories count for each side (by team number): those it holds, less those out of supply too long. */
+function ttyCounts() {
+  if (!S.terr.sup) return ttyHeld();
+  const n = S.players.map(() => 0);
+  for (const m of S.terr.m) if (m.o >= 0 && supState(m) < 3) n[teamOf(m.o)]++;
+  return n;
+}
+/** How fast army robot u's weapons come ready: SUP.slow on ground of its side's that is out of supply. */
+function supRate(u) {
+  if (!S.terr.sup || u.inside) return 1;
+  const m = ttyOf(tIdx(Math.floor(u.x), Math.floor(u.y)));
+  return m && m.s >= SUP.warn && m.o >= 0 && teamOf(m.o) === teamOf(u.owner) ? SUP.slow : 1;
+}
+
+/**
+ * Why mast m's chain is broken: back along the way its supply came, the first thing missing. [what, the mast there (id), the colony that did it
+ * (-1), x, y (where to look)]: 1 a territory lost, 2 its sea lane blocked, 3 a Port at an end of it gone, 4 the Airship
+ * line stopped, 5 the crossing gone (a bridge, a tunnel), 6 never linked, 7 the Command Base gone.
+ */
+function supWhy(m, G) {
+  const M = S.terr.m, n = G.n;
+  for (let c = m, g = 0; g <= n; g++) {
+    if (!c.up) break;
+    if (c.up < 0) return [7, c.id, -1, c.x, c.y];
+    const q = M[c.up - 1], i = c.id - 1, j = q.id - 1;
+    if (!G.own[j]) return [1, q.id, q.o, q.x, q.y];
+    if (!(G.w[i * n + j] < Infinity)) {
+      if (c.uk !== 2) return [c.uk === 3 ? 4 : 5, q.id, -1, q.x, q.y];
+      for (const l of G.lanes) if ((l.i === i && l.j === j) || (l.i === j && l.j === i)) { const e = supCut(l), u = e && getE(e[3]); if (u) return [2, q.id, u.owner, Math.floor(u.x), Math.floor(u.y)]; }
+      return [3, q.id, -1, q.x, q.y];
+    }
+    c = q;
+  }
+  return [6, m.id, -1, m.x, m.y];
+}
+/** Why, in words: 'Quiet Common was lost'. */
+function supBecause(w) {
+  const q = ttyName(S.terr.m[w[1] - 1]);
+  return w[0] === 1 ? `${q} was lost` : w[0] === 2 ? `an enemy Destroyer blocks the sea lane to ${q}` : w[0] === 3 ? `the sea lane to ${q} lost a Port` : w[0] === 4 ? `the Airship line to ${q} stopped`
+    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : 'no unbroken line leads to a Command Base';
+}
+/** Territories by name: 'Long Acre', 'Long Acre and Ring View', 'Long Acre, Ring View and 3 more'. */
+function supNames(l) { const n = l.map(ttyName); return n.length < 2 ? n[0] || '' : n.length < 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`; }
+
+/** Once a second: the blocked lanes, each side's chains, and what they put out of supply or back in it; one message for each change, however many territories it is. */
+function supTick() {
+  const T = S.terr, M = T.m, L = supLand(), ships = navalOk() ? S.bots.filter((u) => !u.dead && !u.inside && u.owner >= 0 && isWarship(u)) : [], was = T.sup.b, now = [];
+  for (const m of M) if (m.o < 0 && (m.s || m.up)) supNew(m);
+  const sides = supSides(), held = new Map(sides.map((s) => [s, ships.length ? supLanesOf(s) : []]));
+  for (const s of sides) for (const l of held.get(s)) {
+    const u = supShip(s, l, ships);
+    if (!u) continue;
+    const e = was.find((q) => q[0] === l.a.id && q[1] === l.b.id);
+    now.push([l.a.id, l.b.id, e ? Math.min(e[2] + 1, 9999) : 1, u.id]);
+  }
+  T.sup.b = now;
+  for (const s of sides) {
+    const G = supGraph(s, L), warn = [], out = [], stop = [], back = [];
+    for (const m of M) {
+      if (m.o < 0 || teamOf(m.o) !== s) continue;
+      const i = m.id - 1;
+      if (G.d[i] < Infinity) {
+        if (m.s >= SUP.warn) back.push(m);
+        m.s = 0; m.up = G.up[i] < 0 ? -1 : G.up[i] + 1; m.uk = G.up[i] < 0 ? 0 : G.k[i * G.n + G.up[i]];
+        delete m.wy;
+        continue;
+      }
+      m.wy = supWhy(m, G);
+      if (!m.s && !(S.time - (m.sa ?? -999) < SUP.again)) warn.push(m);
+      m.s = Math.min((m.s || 0) + 1, 99999);
+      if (m.s === SUP.warn) out.push(m); else if (m.s === SUP.count) stop.push(m);
+    }
+    for (const m of warn) m.sa = S.time;
+    const them = (l) => (l.length > 1 ? 'they' : 'it');
+    for (const P of S.players) {
+      if (P.absent || isWild(P.id)) continue;
+      if (teamOf(P.id) === s) {
+        const base = S.teams ? 'your side\'s Command Bases' : 'your Command Base';
+        if (warn.length) { const w = warn[0].wy; postMsg(P.id, `${w[0] === 6 ? `${supNames(warn)} ${warn.length > 1 ? 'have' : 'has'} no supply line to ${base}: ${them(warn)} ${warn.length > 1 ? 'go' : 'goes'}` : `${cap1(supBecause(w))}: ${supNames(warn)} ${warn.length > 1 ? 'go' : 'goes'}`} out of supply in ${SUP.warn} seconds.`, w[3], w[4], 'bad'); if (isMe(P.id)) sfx('alert'); }
+        if (out.length) postMsg(P.id, `Out of supply: ${supNames(out)} (${supBecause(out[0].wy)}). No pay, your warbots there reload at half speed, and in ${fmtSecs(SUP.count - SUP.warn)} ${them(out)} no longer ${out.length > 1 ? 'count' : 'counts'} toward winning.`, out[0].wy[3], out[0].wy[4], 'bad');
+        if (stop.length) postMsg(P.id, `${supNames(stop)} no longer ${stop.length > 1 ? 'count' : 'counts'} toward winning: still out of supply (${supBecause(stop[0].wy)}).`, stop[0].wy[3], stop[0].wy[4], 'bad');
+        if (back.length) postMsg(P.id, `Back in supply: ${supNames(back)}. ${back.length > 1 ? 'They pay and count' : 'It pays and counts'} again.`, back[0].x, back[0].y, 'good');
+      } else { const l = out.filter((m) => m.wy[2] >= 0 && teamOf(m.wy[2]) === teamOf(P.id)); if (l.length) postMsg(P.id, `You put ${l.length} of ${playerName(l[0].o, true)}'s territories out of supply: ${supNames(l)}.`, l[0].x, l[0].y, 'good'); }
+    }
+  }
+}
+function cap1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+/** Side s's sea lanes as they are now (its territories, and its Command Bases'). */
+function supLanesOf(s) {
+  const own = S.terr.m.map((m) => (m.o >= 0 && teamOf(m.o) === s ? 1 : 0));
+  for (const P of S.players) { if (P.out || P.absent || isWild(P.id) || teamOf(P.id) !== s) continue; const B = getE(P.lander); if (B && !B.dead && B.owner === P.id) own[ttyMap()[tIdx(B.x, B.y)]] = 1; }
+  return supLanes(s, own);
+}
+/** Mast m changed hands: its supply starts afresh. */
+function supNew(m) { m.s = 0; m.up = 0; m.uk = 0; delete m.wy; delete m.sa; }
+
 /** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile some mast's. */
 function ttyCheckSave(o, bad) {
   const T = o.terr, obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = Number.isInteger, fin = Number.isFinite, who = (v) => int(v) && v >= -1 && v < o.players.length;
   if (!obj(T) || !Array.isArray(T.m) || !T.m.length || T.m.length > 64 || !Array.isArray(T.map) || !Array.isArray(T.clk) || T.clk.length !== o.players.length) bad();
   if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < o.H && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
   if (T.map.length % 2 || T.map.length > 2 * o.W * o.H || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
+  if (T.sup != null) {
+    const id = (v) => int(v) && v > 0;
+    if (!obj(T.sup) || !Array.isArray(T.sup.b) || T.sup.b.length > 4096 || !T.sup.b.every((e) => Array.isArray(e) && e.length === 4 && id(e[0]) && id(e[1]) && int(e[2]) && e[2] >= 0 && id(e[3]))) bad();
+    if (!T.m.every((m) => (m.s === undefined || (int(m.s) && m.s >= 0)) && (m.up === undefined || (int(m.up) && m.up >= -1 && m.up <= T.m.length)) && (m.uk === undefined || (int(m.uk) && m.uk >= 0 && m.uk <= 3)) && (m.sa === undefined || fin(m.sa)) &&
+      (m.wy === undefined || (Array.isArray(m.wy) && m.wy.length === 5 && m.wy.every(int) && m.wy[1] >= 1 && m.wy[1] <= T.m.length && m.wy[2] >= -1 && m.wy[2] < o.players.length)))) bad();
+  } else if (T.m.some((m) => m.s !== undefined)) bad();
   let n = 0;
   for (let k = 0; k < T.map.length; k += 2) n += T.map[k];
   if (n !== o.W * o.H || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
@@ -370,6 +604,10 @@ function ttyHash(int, num) {
   int(-7101); int(T.lead); num(T.pay);
   for (const m of T.m) { int(m.o); int(m.by); num(m.c); }
   for (const v of T.clk) num(v);
+  if (!T.sup) return;
+  int(-7102);
+  for (const m of T.m) { int(m.s || 0); int(m.up || 0); int(m.uk || 0); num(m.sa ?? -1); for (const v of m.wy || []) int(v); }
+  for (const e of T.sup.b) for (const v of e) int(v);
 }
 
 /* ------------------------------------------------------------------ how a computer colony plays it */
@@ -403,7 +641,7 @@ function ttyRival(p) {
  * Across water: a landing on a mast's shore once it has a Ferry (ttySail), and its bridges head for one (aiCrossTarget).
  */
 const TTY_AI = { every: 4, from: { easy: 210, medium: 150, normal: 110, hard: 80, warlord: 60, sovereign: 60 }, bands: { easy: 1, medium: 2, normal: 2, hard: 3, warlord: 3, sovereign: 4 }, scouts: 2, near: 7,
-  rush: 240, guard: 0.3, strike: 50, give: 240, rest: 150, sea: 90, quiet: 5 };
+  rush: 240, guard: 0.3, strike: 50, give: 240, rest: 150, sea: 90, quiet: 5, link: 10, port: 90 };
 
 /** Where a band of p's stands at mast m: open ground within reach of it, out of enemy guns' reach if there is any, the side toward (x, y). -1: none. */
 function ttySpot(p, m, x, y) {
@@ -426,7 +664,7 @@ function ttyAi(p, lander) {
   if (S.time < A.at) return;
   A.at = S.time + TTY_AI.every;
   if (S.time < (TTY_AI.from[D] || 100)) return;
-  const side = teamOf(p), held = ttyHeld(), need = ttyNeed(), N2 = TTY_AI.near * TTY_AI.near, at = (id) => A.b.find((b) => b.m === id);
+  const side = teamOf(p), held = ttyCounts(), need = ttyNeed(), N2 = TTY_AI.near * TTY_AI.near, at = (id) => A.b.find((b) => b.m === id);
   // What stands by each mast now, and the army.
   const foe = T.m.map(() => 0), own = T.m.map(() => 0);
   let army = 0;
@@ -436,6 +674,11 @@ function ttyAi(p, lander) {
     if (u.inside || isWild(u.owner) || !botArmed(u)) continue;
     for (let k = 0; k < T.m.length; k++) if (dist2(u.x, u.y, T.m[k].x + 0.5, T.m[k].y + 0.5) <= N2) { if (foes(u.owner, p)) foe[k]++; else own[k]++; break; }
   }
+  // Supply lines: what a territory is worth for them, all of it to be seen on the map. cuts: how many of its holder's (its own side's, if ours) go
+  // out of supply without it; gain: would it be supplied, and how many of ours it links again.
+  const L = T.sup ? supLand() : null, G = L ? supGraph(side, L) : null, GS = new Map([[side, G]]), CM = new Map(), GM = new Map();
+  const cuts = (m) => { if (!G || m.o < 0) return 0; if (!CM.has(m.id)) { const s = teamOf(m.o); if (!GS.has(s)) GS.set(s, supGraph(s, L)); CM.set(m.id, supLoss(GS.get(s), m.id - 1).length); } return CM.get(m.id); };
+  const gain = (m) => { if (!G) return { on: true, back: 0 }; if (!GM.has(m.id)) GM.set(m.id, supGain(G, m.id - 1)); return GM.get(m.id); };
   const ours = (m) => m.o >= 0 && !foes(m.o, p), urgent = T.lead >= 0 && T.lead !== side, left = urgent ? TERR.hold - T.clk[T.lead] : 999;
   const send = (m, n, k, storm) => {
     const s = ttySpot(p, m, lander.x, lander.y);
@@ -443,6 +686,7 @@ function ttyAi(p, lander) {
     const b = at(m.id), r0 = b && rallyById(b.rid), x = r0 ? Math.floor(r0.x) : s % S.W, y = r0 ? Math.floor(r0.y) : (s / S.W) | 0;
     const r = sendToRally(p, x, y, n, storm ? 'all' : true, k !== 'hit', k === 'hit');
     if (!r.sent) return 0;
+    if (k === 'hit' && G) A.lk = [(A.lk ? A.lk[0] : 0) + 1, (A.lk ? A.lk[1] : 0) + (cuts(m) ? 1 : 0)]; // (how many strikes, and how many of them at a link: the tools read it)
     if (b) { b.t = S.time; b.q = 0; b.rid = r.rally.id; if (k === 'hit') b.k = k; } else A.b.push({ m: m.id, rid: r.rally.id, t: S.time, q: 0, k });
     return r.sent;
   };
@@ -455,7 +699,7 @@ function ttyAi(p, lander) {
     return true;
   };
   // The bands out: on to the next free one, kept as a guard, or home.
-  const exposed = T.m.filter((m) => m.o === p).map((m) => ({ m, d: Math.min(...T.m.filter((q) => q.o >= 0 && !ours(q)).map((q) => dist(q.x, q.y, m.x, m.y)), 99) })).sort((a, b) => a.d - b.d || a.m.id - b.m.id);
+  const exposed = T.m.filter((m) => m.o === p).map((m) => ({ m, d: Math.min(...T.m.filter((q) => q.o >= 0 && !ours(q)).map((q) => dist(q.x, q.y, m.x, m.y)), 99) - Math.min(4, cuts(m)) * TTY_AI.link })).sort((a, b) => a.d - b.d || a.m.id - b.m.id); // (its links before its dead ends)
   const per = T.lead === side ? 3 : 2, posts = new Set(exposed.slice(0, Math.floor((army * TTY_AI.guard) / per)).map((e) => e.m.id));
   for (const b of A.b.slice()) {
     const m = T.m[b.m - 1], r = rallyById(b.rid), us = r ? rallyMembers(r.id) : [], drop = () => { A.b.splice(A.b.indexOf(b), 1); };
@@ -470,8 +714,8 @@ function ttyAi(p, lander) {
     if (!b.q) b.q = S.time;
     if (S.time - b.q < TTY_AI.quiet) continue;
     const z = S.zone[tIdx(Math.floor(r.x), Math.floor(r.y))];
-    const next = T.m.filter((q) => !ours(q) && S.zone[tIdx(q.x, q.y)] === z && !at(q.id) && S.time >= (A.no[q.id] || 0) && (q.o < 0 ? foe[q.id - 1] < us.length : us.length >= 3 && us.length >= foe[q.id - 1] * 1.5 + 2 && held[side] < need))
-      .sort((a, c) => dist2(a.x, a.y, r.x, r.y) - dist2(c.x, c.y, r.x, r.y))[0];
+    const next = T.m.filter((q) => !ours(q) && S.zone[tIdx(q.x, q.y)] === z && !at(q.id) && S.time >= (A.no[q.id] || 0) && (q.o < 0 ? foe[q.id - 1] < us.length : us.length >= 3 && us.length >= foe[q.id - 1] * 1.5 + 2 && held[side] < need) && (gain(q).on || cuts(q)))
+      .sort((a, c) => (gain(c).back ? 1 : 0) - (gain(a).back ? 1 : 0) || dist2(a.x, a.y, r.x, r.y) - dist2(c.x, c.y, r.x, r.y))[0];
     if (next && move(b, next)) continue;
     if (posts.has(m.id) || b.k === 'sea') { b.k = b.k === 'sea' ? 'sea' : 'guard'; us.slice(per + (b.k === 'sea' ? 1 : 0)).forEach(callBack); continue; }
     recallRally(r.id); drop();
@@ -479,7 +723,8 @@ function ttyAi(p, lander) {
   if (P.starved || P.breakout) return; // (shut in and starved: breaking out comes first)
   const out = (k) => A.b.filter((b) => b.k === k).length, hz = S.zone[tIdx(lander.x, lander.y)];
   const far = (m) => dist(m.x, m.y, lander.x, lander.y), guns = (m, sh) => (m.o >= 0 && foes(m.o, p) ? Math.ceil(aiFire(aiGuards(m.o, m.x, m.y, 2, null), sh) - 1e-9) : 0);
-  const cost = (m) => far(m) + foe[m.id - 1] * 5 + guns(m, 0) * 6 + (S.zone[tIdx(m.x, m.y)] === hz ? 0 : 60);
+  const cost = (m) => far(m) + foe[m.id - 1] * 5 + guns(m, 0) * 6 + (S.zone[tIdx(m.x, m.y)] === hz ? 0 : 60) -
+    (G ? Math.min(4, (m.o >= 0 && foes(m.o, p) ? cuts(m) : 0) + gain(m).back * 2) * TTY_AI.link - (gain(m).on || cuts(m) || (urgent && teamOf(m.o) === T.lead) ? 0 : 40) : 0);
   // 1) An enemy side about to win: break its clock.
   if (urgent) {
     const storm = left < TTY_AI.rush, l = T.m.filter((m) => m.o >= 0 && teamOf(m.o) === T.lead && (storm || S.time >= (A.no[m.id] || 0))).sort((a, b) => cost(a) - cost(b) || a.id - b.id);
@@ -493,7 +738,7 @@ function ttyAi(p, lander) {
     if (m) { const want = Math.max(6, Math.ceil((foe[m.id - 1] + guns(m, 0)) * 1.3) + 4); if (!(P.massFor && S.time <= P.massFor.until && P.massFor.need >= want)) P.massFor = { need: want, until: S.time + 60, march: true }; }
   }
   // 2) Its own (or its team's), with an enemy at it.
-  for (const m of T.m) {
+  for (const m of G ? T.m.slice().sort((a, b) => cuts(b) - cuts(a) || a.id - b.id) : T.m) {
     const k = m.id - 1;
     if (!ours(m) || !(foe[k] || (m.by >= 0 && foes(m.by, p))) || (m.o !== p && S.players[m.o].ai)) continue;
     const want = Math.ceil(foe[k] * 1.4) + 1, sp = spare(m);
@@ -502,7 +747,7 @@ function ttyAi(p, lander) {
   }
   // 3) The free ones.
   if (out('take') < (TTY_AI.bands[D] || 2)) {
-    const m = T.m.filter((q) => q.o < 0 && !at(q.id) && foe[q.id - 1] < 2 && S.time >= (A.no[q.id] || 0) && S.zone[tIdx(q.x, q.y)] === hz).sort((a, b) => far(a) - far(b) || a.id - b.id)[0];
+    const m = T.m.filter((q) => q.o < 0 && !at(q.id) && foe[q.id - 1] < 2 && S.time >= (A.no[q.id] || 0) && S.zone[tIdx(q.x, q.y)] === hz && gain(q).on).sort((a, b) => far(a) - gain(a).back * 20 - far(b) + gain(b).back * 20 || a.id - b.id)[0];
     if (m && spare(m).n >= TTY_AI.scouts && send(m, TTY_AI.scouts, 'take')) return;
   }
   // 4) The enemy's: short of the share that wins, the cheapest; with enough, only one that nobody guards.
@@ -528,6 +773,7 @@ function ttyAi(p, lander) {
 function ttySail(p, lander, A, hz, foe, cost) {
   if (!navalMap()) return;
   const P = S.players[p], T = S.terr;
+  if (T.sup && ttyPort(p, A, hz, foe)) return;
   // (A band ashore from the last one: it goes to the mast.)
   if (A.sail) {
     const m = T.m[A.sail.m - 1], z = S.zone[tIdx(m.x, m.y)], r = S.rallies.find((q) => q.owner === p && q.landing >= A.sail.t && S.zone[tIdx(Math.floor(q.x), Math.floor(q.y))] === z && !A.b.some((b) => b.rid === q.id));
@@ -545,7 +791,7 @@ function ttySail(p, lander, A, hz, foe, cost) {
   if (avail < 3) return;
   A.sea = S.time;
   const urgent = T.lead >= 0 && T.lead !== teamOf(p);
-  const l = T.m.filter((m) => S.zone[tIdx(m.x, m.y)] !== hz && (m.o < 0 || (foes(m.o, p) && (urgent || ttyHeld()[teamOf(p)] < ttyNeed()))) && !A.b.some((b) => b.m === m.id) && S.time >= (A.no[m.id] || 0) && foe[m.id - 1] + 2 <= Math.min(avail, FERRY_SEATS))
+  const l = T.m.filter((m) => S.zone[tIdx(m.x, m.y)] !== hz && (m.o < 0 || (foes(m.o, p) && (urgent || ttyCounts()[teamOf(p)] < ttyNeed()))) && !A.b.some((b) => b.m === m.id) && S.time >= (A.no[m.id] || 0) && foe[m.id - 1] + 2 <= Math.min(avail, FERRY_SEATS))
     .sort((a, b) => (a.o >= 0 ? 25 : 0) + cost(a) - (b.o >= 0 ? 25 : 0) - cost(b) || a.id - b.id);
   for (const m of l.slice(0, 2)) {
     const z = S.zone[tIdx(m.x, m.y)];
@@ -559,6 +805,103 @@ function ttySail(p, lander, A, hz, foe, cost) {
     if (!orderLanding(p, f, b.i, b.j, Math.min(FERRY_SEATS, avail, Math.max(3, foe[m.id - 1] * 2 + 2 + (m.o >= 0 ? 2 : 0))))) { A.sail = { m: m.id, t: S.time }; return; }
   }
 }
+/**
+ * Supply lines: a territory it holds across the water with no line home gets a Port (a Ferry founds it: orderFoundPort), so
+ * a sea lane supplies it: the shore of that territory nearest its mast, clear of enemy guns. True if one is on its way.
+ */
+function ttyPort(p, A, hz, foe) {
+  const F = S.bots.filter((u) => !u.dead && u.owner === p && u.landing && u.landing.found);
+  // (One waiting at home for its kit: the Port goes High and the Bot Foundry rests till it is in, as for the island Ports of Long Haul: Seas
+  // (aiSeas, which sees to its own); still short after AI_SEAS.kitWait s, it's called off.)
+  if (!seasOn()) for (const u of F) {
+    const at = u.landing.loaded ? null : getE(u.inside);
+    if (!at || at.dead) continue;
+    if (S.time - u.landing.since < AI_SEAS.kitWait) { S.players[p].seaKit = S.time; at.prio = 'high'; continue; }
+    for (const v of S.bots) if (!v.dead && v.task && v.task.type === 'board' && v.task.ferry === u.id) v.task = null;
+    for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; }
+    u.aboard = []; u.landing = null; ferryChanged();
+  }
+  if (S.time - (A.port ?? -999) < TTY_AI.port || F.length) return false;
+  const T = S.terr, map = ttyMap(), l = T.m.filter((m) => m.o === p && m.s > 0 && !foe[m.id - 1] && !(m.by >= 0) && S.zone[tIdx(m.x, m.y)] !== hz);
+  if (!l.length || (playerGoods(p).cement || 0) < PORT_FOUND.cost.cement) return false;
+  const f = S.bots.find((u) => { const b = !u.dead && u.owner === p && BOTS[u.type].ferry && u.inside && !u.landing && !u.path && !u.manual && getE(u.inside); return !!b && BDEFS[b.type].port && !(T.m[map[tIdx(b.x, b.y)]].s > 0); });
+  if (!f) {
+    // (No Ferry at all: one from its Port at home.)
+    const y = S.buildings.find((b) => !b.dead && b.built && b.owner === p && b.type === 'port' && !(T.m[map[tIdx(b.x, b.y)]].s > 0));
+    if (y && !botBanned(p, 'ferry') && !S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry) && !(y.yard && y.yard.ferry)) { orderAtYard(y, 'ferry', 1); A.port = S.time; }
+    return false;
+  }
+  A.port = S.time;
+  for (const m of l) {
+    if (S.buildings.some((b) => !b.dead && b.owner === p && BDEFS[b.type].port && map[tIdx(b.x, b.y)] === m.id - 1)) continue; // (it has one: its lane is blocked, or it goes up)
+    let b = null, bd = Infinity;
+    for (let j = Math.max(1, m.y - 20); j <= Math.min(S.H - 2, m.y + 20); j++) for (let i = Math.max(1, m.x - 20); i <= Math.min(S.W - 2, m.x + 20); i++) {
+      const t = tIdx(i, j), d = dist2(i, j, m.x, m.y);
+      if (d >= bd || map[t] !== m.id - 1 || S.terrain[t] !== T_GROUND || S.bAt[t] || gunCovers(p, t) || foundPortBlocked(p, f, i, j)) continue;
+      bd = d; b = { i, j };
+    }
+    if (b && !orderFoundPort(p, f, b.i, b.j)) return true;
+  }
+  return false;
+}
+/**
+ * Supply lines at sea (aiNavy), with the Destroyers it has free. First a blocked lane of its own that something hangs on: at the
+ * ship in it, if it brings as many as are there. Then one ship in the enemy lane that puts most of theirs out of supply, off
+ * the reach of their Coastal Batteries; it stays while that lane matters. Returns the ships it has spoken for.
+ */
+function supNavy(p, free, foeDs, covered) {
+  const out = new Set(), T = S.terr, A = S.players[p].tty;
+  if (!T || !T.sup || !A || !free.length) return out;
+  const L = supLand(), side = teamOf(p), comp = seaNet().comp, G = supGraph(side, L);
+  for (const e of T.sup.b) {
+    const l = G.lanes.find((q) => q.a.id === e[0] && q.b.id === e[1]), v = l && getE(e[3]);
+    if (!v || v.dead || v.inside || (e[2] >= SUP.sit && !T.m.some((m) => m.s > 0 && m.o >= 0 && teamOf(m.o) === side))) continue;
+    const us = free.filter((u) => !out.has(u.id) && shipComps(u).includes(comp[tIdx(Math.floor(v.x), Math.floor(v.y))])), them = foeDs.filter((q) => dist2(q.x, q.y, v.x, v.y) <= 100).length;
+    if (!us.length || us.length < them || covered(v.x, v.y, BDEFS.coastal.range + 1)) continue;
+    for (const u of us) { if (!(u.task && u.task.type === 'nattack' && u.task.target === v.id)) { orderNavy(p, [u.id], 'attack', v.id); u.navAt = S.time; } out.add(u.id); }
+    return out;
+  }
+  const u = free.find((q) => q.id === A.blk) || free.find((q) => q.hp >= q.maxHp * 0.7 && !out.has(q.id));
+  let best = null, bs = 0;
+  for (const s of supSides()) {
+    if (s === side || !u) continue;
+    const E = supGraph(s, L);
+    if (!E.lanes.length || !foes(E.lanes[0].a.owner, p)) continue;
+    for (const l of E.lanes) {
+      const c = shipComps(u);
+      if (!c.includes(comp[l.r[0]])) continue;
+      // (what hangs on this lane, with every lane one ship there would block)
+      const t = supSpot(l, foeDs, covered, u);
+      if (t < 0) continue;
+      const w = E.w.slice(), k = E.w;
+      for (const q of E.lanes) if (q.r.some((a) => dist2(a % S.W, (a / S.W) | 0, t % S.W, (t / S.W) | 0) <= SUP.lane * SUP.lane) && E.k[q.i * E.n + q.j] === 2) w[q.i * E.n + q.j] = w[q.j * E.n + q.i] = Infinity;
+      E.w = w;
+      const r = supSolve(E, E.n, -1); // (no territory lost: only the lanes)
+      E.w = k;
+      let n = 0;
+      T.m.forEach((m, i) => { if (m.o >= 0 && teamOf(m.o) === s && (E.d[i] < Infinity || m.wy && m.wy[0] === 2) && !(r.d[i] < Infinity)) n++; });
+      const v = n * 10 + (T.lead === s ? 5 : 0) - dist(t % S.W, (t / S.W) | 0, u.x, u.y) * 0.05;
+      if (n && v > bs) { bs = v; best = t; }
+    }
+  }
+  A.blk = best === null ? 0 : u.id;
+  if (best !== null) {
+    out.add(u.id);
+    const k = u.task;
+    if (!(k && (k.type === 'nhold' || k.type === 'nmove') && dist2(k.i, k.j, best % S.W, (best / S.W) | 0) <= 2)) orderNavy(p, [u.id], 'move', 0, best % S.W, (best / S.W) | 0);
+  }
+  return out;
+}
+/** Where in lane l a ship would sit: the open water of it furthest from its Ports, no enemy Destroyer or Battery by it; -1 none. (`u` near its place already: it stays.) */
+function supSpot(l, foeDs, covered, u) {
+  let b = -1, bs = -Infinity;
+  for (let h = 0; h < l.r.length; h++) {
+    const t = l.r[h], x = (t % S.W) + 0.5, y = ((t / S.W) | 0) + 0.5, s = Math.min(h, l.r.length - 1 - h);
+    if (s <= bs || covered(x, y, BDEFS.coastal.range + 1.5) || foeDs.some((v) => dist2(v.x, v.y, x, y) <= (DESTROYER.gun.range + 1) ** 2)) continue;
+    bs = s; b = t;
+  }
+  return b;
+}
 /** Is rally r one of a computer colony's bands for the masts (aiNaval leaves its landed ones to it)? */
 function ttyBand(p, rid) { const A = S.players[p].tty; return !!(A && A.b.some((b) => b.rid === rid)); }
 /** The nearest mast player p can't walk to, not its side's, to bridge toward (aiCrossTarget), or null. */
@@ -566,7 +909,7 @@ function ttyCross(p, home, L) {
   let b = null, bd = Infinity;
   for (const m of S.terr.m) {
     const z = S.zone[tIdx(m.x, m.y)];
-    if ((m.o >= 0 && (!foes(m.o, p) || ttyHeld()[teamOf(p)] >= ttyNeed())) || z === home || z < 0) continue;
+    if ((m.o >= 0 && !(m.s > 0 && !foes(m.o, p)) && (!foes(m.o, p) || ttyCounts()[teamOf(p)] >= ttyNeed())) || z === home || z < 0) continue; // (Supply lines: one of its own with no line home too)
     const d = dist2(m.x, m.y, L.x, L.y);
     if (d < bd) { bd = d; b = m; }
   }
@@ -596,17 +939,25 @@ function cmdTerrOurs(g, m) { return m.o >= 0 && !foes(m.o, g.owner); }
 
 /** The mast commander g goes for next (the one it is on, `cur`, if nothing else wants doing), of those its robots can walk to. */
 function cmdTerrNext(g, us, cur, but) {
-  const at = cmdMiddle(us), mine = cmdStrength(us), K = CMD.style[g.ord.st];
+  const at = cmdMiddle(us), mine = cmdStrength(us), K = CMD.style[g.ord.st], G = S.terr.sup ? supGraph(teamOf(g.owner)) : null;
   let b = cur, bs = Infinity;
   for (const m of cmdTerrMasts(g.ord)) {
     if (m === but || S.zone[tIdx(m.x, m.y)] !== at.z) continue;
     const f = cmdFoesAt(g.owner, m.x + 0.5, m.y + 0.5, TERR_CMD.far), ours = cmdTerrOurs(g, m), d = dist(at.x, at.y, m.x, m.y);
     if (ours && !f.n && !(m.by >= 0 && foes(m.by, g.owner))) continue;
     let gp = 0; for (const e of cmdGunsAt(g.owner, m.x + 0.5, m.y + 0.5)) gp += cmdGunPow(e);
-    const s = d + (f.p + gp) * 4 + ((f.p + gp) * K.odds > mine ? 60 : 0) - (ours ? 40 : 0);
+    const s = d + (f.p + gp) * 4 + ((f.p + gp) * K.odds > mine ? 60 : 0) - (ours ? 40 : 0) - (G ? cmdTerrLink(G, m) : 0);
     if (s < bs) { bs = s; b = m; }
   }
   return b;
+}
+
+/** (Supply lines) What mast m is worth to commander side G beyond the ground itself, in tiles of walking: ours, what hangs on it; to take, what it links again, what of theirs it puts out, less if it can't be supplied. */
+function cmdTerrLink(G, m) {
+  const n = m.o >= 0 ? Math.min(3, supLoss(teamOf(m.o) === G.s ? G : supGraph(teamOf(m.o)), m.id - 1).length) : 0;
+  if (m.o >= 0 && teamOf(m.o) === G.s) return n * 8;
+  const q = supGain(G, m.id - 1);
+  return n * 8 + Math.min(3, q.back) * 12 - (q.on || n ? 0 : 30);
 }
 
 /** Take and keep: where the flag goes (cmdThink). */
@@ -630,7 +981,8 @@ function cmdTerr(g, r, live) {
   else if (cmdTerrOurs(g, cur) && calm) {
     // It is ours: guards for it, and on to the next.
     const here = us.filter((u) => u.task && u.task.type === 'hold' && !BOTS[u.type].shield && ttyReach(cur, u)).sort((a, b) => cmdPow(a) - cmdPow(b) || a.id - b.id), q = o.gs.find((e) => e[0] === cur.id);
-    const per = Math.min(TERR_CMD.guard, Math.floor(Math.max(0, live.length - TERR_CMD.core) / all.length)), m = cmdTerrNext(g, us, cur, cur);
+    const room = Math.max(0, live.length - TERR_CMD.core), even = Math.min(TERR_CMD.guard, Math.floor(room / all.length)); // (Supply lines: with robots short of a guard for all, one at least where others hang on it)
+    const per = !even && S.terr.sup && room > guards.size && supLoss(supGraph(teamOf(g.owner)), cur.id - 1).length ? 1 : even, m = cmdTerrNext(g, us, cur, cur);
     if (all.length > 1 && per > (q ? q.length - 1 : 0) && here.length && (m !== cur || held === all.length)) {
       const e = q || [cur.id], add = here.slice(0, Math.min(per - (e.length - 1), us.length - 1));
       if (!q && add.length) o.gs.push(e);
