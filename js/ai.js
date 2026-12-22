@@ -6191,14 +6191,13 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
   // (aiCommands: a march of AI_CMD.n or more, and a storm, goes under a commander, as a player's Army Group can.)
-  if (tgt && size >= AI_CMD.n && aiCommands(p)) {
-    const sent = aiCmdMarch(p, tgt, spot, size, storm && fullGarrisons ? 'all' : true, storm);
-    if (sent) {
-      if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (as below)
-      if (sov) aiSovFeint(p, tgt);
-      return true;
-    }
-  } else if (tgt) {
+  const led = tgt && size >= AI_CMD.n && aiCommands(p) ? aiCmdMarch(p, tgt, spot, size, storm && fullGarrisons ? 'all' : true, storm) : 0; // (0: no commander for it, it marches as it always did; -1: walls in the way)
+  if (led > 0) {
+    if (BDEFS[tgt.type].lift) megaWreckOrder(p, tgt, true); // (as below)
+    if (sov) aiSovFeint(p, tgt);
+    return true;
+  }
+  if (tgt && !led) {
     const { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, storm && fullGarrisons ? 'all' : true, false, true);
     if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, tgt); } // (walls in the way it can't shoot through)
     else if (sent) {
@@ -6211,7 +6210,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
       if (sov) aiSovFeint(p, tgt); // (Sovereign: a second band at the foe's weakest place, the far side)
       return true;
     }
-  } else if (hard) {
+  } else if (!tgt && hard) {
     // Held back: it masses for it, its Missiles and bomber soften the spot meanwhile, and a Bulwark comes to lead.
     P.massFor = { need: hard.need + 2, until: S.time + 240, march: true, lead: strong }; // (`lead`: with a decisive lead its warbots stay home off the crates meanwhile, see lootHeld)
     P.siegeAt = { x: hard.b.x, y: hard.b.y, until: S.time + 60 };
@@ -6544,7 +6543,7 @@ function aiCmdMarch(p, tgt, spot, size, rear, storm) {
   const id = walled ? 0 : agNew(p, us.map((u) => u.id)), g = typeof id === 'number' && id ? agById(id) : null;
   if (!g || !aiCmdOn(p, g, tgt, true)) {
     if (g) agDisband(g, true); else for (const u of us) callBack(u);
-    if (walled) aiWalled(P, tgt);
+    if (walled) { aiWalled(P, tgt); return -1; }
     return 0;
   }
   if (!aiRides(p)) g.walk = 1;
