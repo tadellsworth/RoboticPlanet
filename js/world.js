@@ -7640,10 +7640,10 @@ function allies(p, q) { return p !== q && !foes(p, q); }
 /** Player p's team (without teams: their own number). */
 function teamOf(p) { p = hjBoss(p); return S && S.teams && S.teams[p] !== undefined ? S.teams[p] : p; } // (a held colony: its holder's team)
 
-/** A message for player `player`: shown on their device only (the others' messages aren't kept here). */
-function postMsg(player, text, x, y, kind) {
+/** A message for player `player`: shown on their device only (the others' messages aren't kept here). `ask`: a commander's request, with its own buttons (cmdAsk). */
+function postMsg(player, text, x, y, kind, ask) {
   if (player !== ME) return;
-  S.msgs.push({ text, x, y, kind: kind || 'info', t: S.time });
+  S.msgs.push(ask ? { text, x, y, kind: kind || 'info', t: S.time, ask } : { text, x, y, kind: kind || 'info', t: S.time });
 }
 
 /*
@@ -8379,11 +8379,20 @@ function checkSave(o) {
         (d.sx != null && !(int(d.sx, 0, o.W - 1) && int(d.sy, 0, o.H - 1))) || (d.lookT != null && !Number.isFinite(d.lookT))) bad();
       // (a commander: sim.js "Commanders")
       if (d.k === 'cmd') {
-        const n = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi), P2 = (q) => q == null || pt(q), G1 = d.goal === 'push' ? [1, 1] : [2, 5];
-        if (!['push', 'line'].includes(d.goal) || d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !['', 'gather', 'go', 'strike', 'back', 'keep', 'line'].includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
+        const n = (v, lo, hi) => v == null || (Number.isFinite(v) && v >= lo && v <= hi), P2 = (q) => q == null || pt(q), G1 = ownKey(CMD_GOALS, d.goal) ? CMD_GOALS[d.goal].pts : [9, 0];
+        if (d.pts.length < G1[0] || d.pts.length > G1[1] || !id(d.tb) || !id(d.sub ?? 0) || !id(d.tg ?? 0) || !int(d.st, 0, 2) || !int(d.sh, 0, 100) || !CMD_GOALS[d.goal].phs.includes(d.ph) || !ownKey(CMD_SAYS, d.say)) bad();
         if (!P2(d.m) || !P2(d.a) || !P2(d.th) || (d.way != null && !(Array.isArray(d.way) && d.way.length && d.way.length <= 48 && d.way.every(pt))) || (d.wi != null && !int(d.wi, 0, (d.way || [0]).length - 1)) || (d.ph === 'go' && !d.way)) bad();
         if ((d.bad != null && !(Array.isArray(d.bad) && d.bad.length <= 6 && d.bad.every((q) => Array.isArray(q) && q.length === 3 && pt(q.slice(0, 2)) && Number.isFinite(q[2])))) || (d.told != null && !(obj(d.told) && Object.values(d.told).every(Number.isFinite)))) bad();
         if (['acc', 'q', 'lt', 'mT', 'fx', 'fy', 'fn', 'fm', 'sa', 'sb', 'n', 'n0', 'p0', 'more', 'rd', 'pd', 'wT', 'wr'].some((k) => !n(d[k], -1e9, 1e9)) || (d.hot != null && d.hot !== 1) || (d.d8 != null && !int(d.d8, 0, 7)) || (d.fd != null && d.fd !== 'l' && !Number.isFinite(d.fd))) bad();
+        // (Harass: the colony it raids and its packs; a request open, and what it has been told to leave be)
+        const tile = (v) => v == null || int(v, -1, o.W * o.H - 1), ids = (v, most) => Array.isArray(v) && v.length <= most && v.every(id);
+        if (d.goal === 'harass' && (!int(d.co, -1, o.players.length - 1) || (d.pk != null && !(Array.isArray(d.pk) && d.pk.length <= AGROUP.maxSize)))) bad();
+        if (['hu', 'bl', 'ro'].some((k) => d[k] != null && !int(d[k], 0, 1e9)) || !n(d.lv, -1e9, 1e9) || !n(d.lo, -1e9, 1e9) || !n(d.ev, -1e9, 1e9) || !tile(d.wk)) bad();
+        for (const q of d.pk || []) if (!obj(q) || !ids(q.us, AGROUP.maxSize) || !['go', 'hit', 'home'].includes(q.ph) || !pt(q.a) || !Array.isArray(q.way) || !q.way.length || q.way.length > 48 || !q.way.every(pt) || !int(q.wi, 0, q.way.length - 1) || !id(q.tg) || !tile(q.wk) || q.wk == null || !int(q.n, 0, AGROUP.maxSize) || !int(q.d8, 0, 7) ||
+          ![q.t, q.t0, q.sb].every(Number.isFinite) || !n(q.lt, -1e9, 1e9) || !n(q.ck, -1e9, 1e9)) bad();
+        const Q = d.rq, X = d.ax, KQ = ['more', 'gun', 'line', 'few', 'ammo', 'mend'];
+        if (Q != null && (!obj(Q) || !id(Q.id) || !KQ.includes(Q.k) || ![Q.n, Q.a, Q.b].every((v) => int(v, 0, 1e4)) || !Number.isFinite(Q.t) || X == null)) bad();
+        if (X != null && (!obj(X) || !(X.k === '' || KQ.includes(X.k)) || ![X.s, X.l, X.z].every(Number.isFinite) || !obj(X.q) || !Object.keys(X.q).every((k) => KQ.includes(k) && Number.isFinite(X.q[k])))) bad();
       }
       if (g.sz0 != null && !int(g.sz0, 1, AGROUP.maxSize)) bad();
       const B = g.beh;
@@ -8436,7 +8445,7 @@ function checkSave(o) {
   for (const u of o.bots) if ((u.bx != null && !(Number.isInteger(u.bx) && u.bx >= 0 && u.bx <= 16)) || (u.task && ((u.task.hT != null && !Number.isFinite(u.task.hT)) || (u.task.hAt != null && u.task.hAt !== 'src' && u.task.hAt !== 'dst')))) bad(); // (containers: CONTAINER)
   for (const u of o.bots) if ((u.trip != null && !Number.isSafeInteger(u.trip)) || (u.tcr != null && !Number.isSafeInteger(u.tcr)) || (u.task && u.task.type === 'carry' && !(Number.isSafeInteger(u.task.ride) && (u.task.keep == null || obj(u.task.keep))))) bad();
   for (const u of o.bots) if ((u.xp != null && !(Number.isFinite(u.xp) && u.xp >= 0)) || (u.vet != null && !(Number.isInteger(u.vet) && u.vet >= 0 && u.vet < VET.names.length))) bad(); // (veterans: VET)
-  for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && u.task.go !== 1 && u.task.go !== 2 && u.task.type === 'hold'))) bad(); // (its place under a commander)
+  for (const u of o.bots) if (u.task && ((u.task.cx != null && !(Number.isFinite(u.task.cx) && Number.isFinite(u.task.cy) && u.task.cx >= 0 && u.task.cy >= 0 && u.task.cx <= o.W && u.task.cy <= o.H)) || (u.task.go != null && ![1, 2, 3].includes(u.task.go) && u.task.type === 'hold'))) bad(); // (its place under a commander)
   for (const u of o.bots) if ((u.grp != null && !Number.isSafeInteger(u.grp)) || (u.grpNew != null && u.grpNew !== 1) || (u.grpGo != null && u.grpGo !== 1)) bad();
   for (const u of o.bots) if (u.hjFrom != null && !(Number.isInteger(u.hjFrom) && u.hjFrom >= 0 && u.hjFrom < o.players.length)) bad(); // (handed over by a Mandate Array's hold)
   // A computer ally's supply runs by truck (S.allyRuns: ai.js) and the vehicles on them (u.allyRun, task 'ally').

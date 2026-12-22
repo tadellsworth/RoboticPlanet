@@ -2,7 +2,7 @@
 // clicking as a person does: a front card's right-click menu assigns a commander (style, Hold a line, three clicks on the
 // map, Done); an Army Group's panel assigns another (Push, a click on an enemy Outpost); both work while the game runs;
 // the panel sets the style and the share and dismisses it; robots given an order pause it and Back to order brings them
-// back. Screenshots go to outDir.
+// back; then Harass (a click on a building of the colony), the card's count, and a request's Send. Screenshots go to outDir.
 // Usage: node tools/commander-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -123,6 +123,54 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#cmd-dismiss');
   await page.waitForTimeout(200);
   check('dismissed: an ordinary group on Hold', await page.evaluate(() => { const g = agByN(1); return g.ord.k === 'hold' && !!document.getElementById('cmd-assign'); }), await page.evaluate(() => agByN(1).ord));
+  // Harass, from the panel: a click on any building of the colony takes all of it. Three lone mines out there to raid.
+  await page.evaluate(() => {
+    const g = agByN(1), L = S.players[0].lander, B = getE(L), us = agMembers(g), m = us[0], M = [], C = getE(S.players[1].lander), z = S.zone[tIdx(Math.floor(m.x), Math.floor(m.y))];
+    for (const u of us) { u.hp = u.maxHp; u.ammo = 99; }
+    S.bots = S.bots.filter((u) => { const out = u.owner === 1 && isArmy(u); if (out) { u.dead = true; const b = u.inside ? getE(u.inside) : null; if (b && b.garrison) b.garrison = b.garrison.filter((id) => id !== u.id); } return !out; }); // (what is left of its army: this is about the raid)
+    for (let k = 0; k < 400 && M.length < 3; k++) { const a = k * 2.4, d = 9 + k * 0.05, s = agSpot(Math.floor(m.x + Math.cos(a) * d), Math.floor(m.y + Math.sin(a) * d)); if (!s || S.zone[tIdx(s[0], s[1])] !== z || M.some((b) => Math.hypot(b.x - s[0], b.y - s[1]) < 5) || cmdGunsAt(0, s[0], s[1], 3).length) continue; M.push(addBuilding(1, 'mine', s[0], s[1], true)); }
+    for (let k = 0; k < 6; k++) { const s = agSpot(Math.floor(m.x) + k - 3, Math.floor(m.y) + 2); if (s) agAddTo(g, s); }
+    function agAddTo(q, s) { const u = addBot(0, k6(), s[0] + 0.5, s[1] + 0.5); ORDERS.agAdd(0, q.id, [u.id]); }
+    function k6() { return 'skirmisher'; }
+    computeZones(); computeTerritory(); E2E.M = M.map((b) => b.id); E2E.C = C.id;
+  });
+  await page.click('#cmd-assign');
+  await page.waitForSelector('#cmd-harass');
+  await page.screenshot({ path: `${out}/commander-8-assign-harass.png` });
+  await page.click('#cmd-harass');
+  await page.evaluate(() => { const b = getE(E2E.M[0]); R.cam.z = 40; centerOn(b.x, b.y); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/commander-9-pick-harass.png` });
+  { const s = await page.evaluate(() => { const b = getE(E2E.M[0]), q = worldToScreen(b.x + 0.5, b.y + 0.5), r = document.getElementById('game').getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }); await page.mouse.click(s[0], s[1]); }
+  await page.waitForTimeout(400);
+  check('Harass: the group raids that colony', await page.evaluate(() => { const o = agByN(1).ord; return cmdOn(agByN(1)) && o.goal === 'harass' && o.co === 1; }), await page.evaluate(() => agByN(1).ord));
+  await page.evaluate(() => { UI.paused = true; });
+  const show = () => page.evaluate(() => { const g = agByN(1), q = (g.ord.pk || [])[0], us = q ? q.us.map((i) => S.bots.find((u) => u.id === i)).filter(Boolean) : agMembers(g); R.cam.z = 40; centerOn(us[0].x, us[0].y); FR.t = -1e9; refreshAgCards(); });
+  await page.evaluate(() => closeSheet()); // (the wide panel covers the cards)
+  await run(150, "(agByN(1).ord.pk || []).some((p) => p.ph === 'hit') && (agByN(1).ord.bl || 0) > 0");
+  await show(); await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/commander-10-raiding.png` });
+  check('a mine is down, and the card counts it', await page.evaluate(() => agByN(1).ord.bl > 0 && /building/.test(document.querySelector('#agcards .cmd-tally').textContent)), await page.evaluate(() => [agByN(1).ord, agDoing(agByN(1))]));
+  // A request: a Push it is too weak for, robots in the Reserve; Send and Ignore on the message, the card and the panel.
+  await page.evaluate(() => {
+    const L = getE(S.players[0].lander); let n = 0;
+    for (let k = 0; k < 80 && n < 9; k++) { const s = agSpot(L.x + 4 + (k % 5), L.y + 4 + ((k / 5) | 0)); if (!s || S.bots.some((u) => Math.hypot(u.x - s[0] - 0.5, u.y - s[1] - 0.5) < 0.5)) continue; addBot(0, 'warbot', s[0] + 0.5, s[1] + 0.5); n++; }
+    const C = getE(E2E.C); for (let k = 0; k < 40; k++) { const s = agSpot(C.x + 3 + (k % 7), C.y + 3 + ((k / 7) | 0)); if (s) { const u = addBot(1, 'warbot', s[0] + 0.5, s[1] + 0.5); u.task = { type: 'stand', i: s[0], j: s[1], target: 0 }; } }
+    S.agroups.filter((g) => g.owner === 1).forEach((g) => { ORDERS.agDisband && ORDERS.agDisband(1, g.id); });
+    ORDERS.cmdSet(0, agByN(1).id, [], 'push', [[C.x, C.y]], C.id, 1);
+  });
+  check('a request comes', await run(240, 'agByN(1).ord.rq && cmdAskWords(agByN(1)).send > 0'), await page.evaluate(() => [agByN(1).ord, agDoing(agByN(1))]));
+  await page.evaluate(() => { uiTick(0.01); }); await show(); await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/commander-11-request.png` });
+  const ask = await page.evaluate(() => ({ toast: !!document.querySelector('.toast [data-ask="send"]'), card: !!document.querySelector('#agcards [data-ask="send"]'), w: cmdAskWords(agByN(1)), n: agMembers(agByN(1)).length }));
+  await page.evaluate(() => { openAgSheet(agByN(1)); }); await page.waitForTimeout(400);
+  ask.panel = await page.evaluate(() => !!document.querySelector('#ag-cmd [data-ask="send"]'));
+  await page.screenshot({ path: `${out}/commander-12-request-panel.png` });
+  await page.evaluate(() => { closeSheet(); FR.t = -1e9; refreshAgCards(); }); await page.waitForTimeout(200);
+  check('it is on the message, the card and the panel, with Send', ask.toast && ask.card && ask.panel, ask);
+  await page.evaluate(() => { UI.paused = false; }); await page.click('#agcards [data-ask="send"]'); await page.waitForTimeout(400); await page.evaluate(() => { UI.paused = true; });
+  const sent = await page.evaluate(() => ({ n: agMembers(agByN(1)).length, went: S.players[0].stats.cmdSent, rq: agByN(1).ord.rq || null, left: document.querySelectorAll('#toasts [data-ask], #agcards [data-ask]').length }));
+  check('Send: they join it, and the buttons go', sent.went === ask.w.send && sent.n > ask.n && !sent.rq && sent.left === 0, [ask, sent]);
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `${fails} FAILED` : 'commander e2e: all passed');

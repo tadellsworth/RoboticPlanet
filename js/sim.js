@@ -12509,7 +12509,7 @@ function warbotAct(u, dt) {
   const holdFire = !!ag && agHoldFire(ag, u), agg = !!agB && agB.st === 'agg';
   // Ordered somewhere (move, station, call back): it marches there without stopping to fight, until it
   // arrives (or MARCH_MAX runs out).
-  if (u.march && (!t || S.time > u.march || (rally && dist2(u.x, u.y, rally.x, rally.y) <= 6.25) || t.type === 'attack')) u.march = 0;
+  if (u.march && (!t || S.time > u.march || (rally && dist2(u.x, u.y, rally.x, rally.y) <= 6.25 && !(ag && ag.ord.goal === 'harass')) || t.type === 'attack')) u.march = 0; // (raiders' flag goes with them: cmdPack says when)
   if (u.retreat && t?.type !== 'repair') { u.retreat = false; u.resume = null; }
   // A player's robot on its way to resupply (Ammo, a charge) takes on no fights. A rival's fights what it meets on the
   // way, as it always has: taking none, its army wore away, and a 2-against-2 on Crossroads ran past 40 minutes with the
@@ -13337,14 +13337,14 @@ function railRaidable(t, owner) {
 }
 
 /** A raiding warbot at its post tears up the enemy road, track (or pipe) tile nearest the flag: roads and track have owners of their own, on any land. */
-function sabotageRoads(u, r, dt) {
+function sabotageRoads(u, r, dt, range = SABOTAGE_RANGE) {
   const ri = Math.floor(r.x), rj = Math.floor(r.y);
   if (!inMap(ri, rj)) return;
   r.sab = (r.sab || 0) + dt;
   if (r.sab < SABOTAGE_WORK) return;
   const foe = (o) => o >= 0 && foes(o, u.owner);
-  let best = -1, bd = SABOTAGE_RANGE * SABOTAGE_RANGE + 0.01;
-  const R0 = Math.ceil(SABOTAGE_RANGE);
+  let best = -1, bd = range * range + 0.01;
+  const R0 = Math.ceil(range);
   let lanes = null; // (made only once a foe's road is in reach: a guard on a flag with nothing to wreck scans here every tick)
   for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
     const i = ri + di, j = rj + dj;
@@ -13359,6 +13359,7 @@ function sabotageRoads(u, r, dt) {
   }
   if (best < 0) { r.sab = SABOTAGE_WORK; return; } // nothing left here to wreck
   r.sab = 0;
+  if (!r.id) r.cut = 1; // (a commander's raiders, on one tile: cmdRaider)
   u.face = datan2(((best / S.W) | 0) + 0.5 - u.y, (best % S.W) + 0.5 - u.x);
   const pipeHit = S.pipe[best] && foe(S.pipe[best] - 1), victim = pipeHit ? S.pipe[best] - 1 : wayOwner(best);
   if (pipeHit) {
@@ -14829,11 +14830,17 @@ function agSetBeh(g, ret, rel, st) {
  * building it is on), pd (how far from it the slowest are: nobody runs ahead), hot (met an army on the march), n (attacks made), n0 and p0 (robots and strength it went in with), more (how much more it wants
  * after a beating), bad ([i, j, until]: ways in that failed), fx, fy, fd (where its robots' places were laid out round),
  * wT and wr (when it last looked for a way in vain, and what its guns would cost), q (quiet since), say, sa, sb (what it is doing, cmdSay), th ([x, y] of the threat it answers), done (taken).
- * Phases: 'gather' (muster at m: wait for stragglers and recruits, mend, reload, and for the odds), 'go' (march to a, all
+ * Goals are a table, CMD_GOALS: a new one is an entry there, a think of its own and its words in CMD_SAYS.
+ * Requests (cmdAsk): rq (the one open: { id, k its kind, n robots wanted, a and b its numbers, t since }), ax (the need
+ * as it stands: { k, s since, l last seen, z no request before then, q { kind: ignored until } }).
+ * Harass (cmdHarass): pts [the spot], co (the colony it raids, -1: the ground round the spot), pk (its packs, see cmdHarass), wk
+ * (the road tile the first is tearing up), hu, bl, ro (Haulers and the like, buildings and road tiles it has had), lv (when a pack
+ * last left a place), lo (it lies low till then), ev (when the camp last moved off).
+ * Phases (Harass: 'gather' and 'strike' only, its packs have their own): 'gather' (muster at m: wait for stragglers and recruits, mend, reload, and for the odds), 'go' (march to a, all
  * together), 'strike' (in), 'back' (home to m without stopping to fight), 'keep' (the target taken: hold it), 'line'.
  *
  * Each robot on the group's flag has a place of its own (task.cx, cy: cmdPlaces) and task.go while it is part of the
- * attack (2: it goes for the target whoever shoots at it); what it does there is cmdUnit's (called from warbotAct in place of what a robot on a flag does). A robot that
+ * attack (2: it goes for the target whoever shoots at it; 3: on a raid, task.target the building it is to wreck); what it does there is cmdUnit's (called from warbotAct in place of what a robot on a flag does). A robot that
  * goes off to reload or mend comes back to the muster, not alone into the fight, and joins the next few going in.
  */
 const CMD_STYLES = ['Careful', 'Balanced', 'Bold'];
@@ -14916,10 +14923,31 @@ const CMD_SAYS = {
   dry: () => 'Falling back to mend and reload',
   keep: () => 'Target taken: holding it',
   line: () => 'Holding the line',
+  low: () => 'Lying low for a while',
+  few: (o) => `Too few to raid: ${o.sa} left`,
   meet: (o) => `Meeting an attack: ${o.sa} against ${o.sb}`,
   none: () => 'No robots left: waiting for new ones',
+  // (Harass)
+  quiet: () => 'Waiting: everything there is guarded',
+  gone: () => 'Nothing left there to raid',
+  prowl: (o) => `Off to raid ${cmdPreyWords(o)}`,
+  raid: (o) => `Raiding ${cmdPreyWords(o)}`,
+  leave: (o) => `Leaving: ${o.sb} coming`,
+  shot: () => 'Leaving: guns there',
+  home: () => 'Going home to mend and re-arm',
 };
 const CMD_DIRS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+/** What a raid is on, in words: "the west Ore Mine", "the roads in the north" (track and pipes too). */
+function cmdPreyWords(o) {
+  const b = o.tg ? getE(o.tg) : null, d = CMD_DIRS[o.d8] || 'far', t = o.wk >= 0 ? o.wk : -1;
+  if (b && !b.dead && BDEFS[b.type]) return `the ${d} ${BDEFS[b.type].name}`;
+  return t >= 0 ? `the roads in the ${d}` : `the ${d} side`;
+}
+/** What a harassing commander has had so far, in words, or ''. */
+function cmdTally(o) {
+  const w = [[o.hu, 'Hauler or Worker', 'Haulers and Workers'], [o.bl, 'building', 'buildings'], [o.ro, 'road tile', 'road tiles']].filter((q) => q[0]).map((q) => `${q[0]} ${q[0] === 1 ? q[1] : q[2]}`);
+  return w.length ? w.join(', ') : '';
+}
 
 /** A short message to the commander's player, one of a kind (`k`) every CMD.msg seconds at most. */
 function cmdTell(g, k, text, x, y, kind) {
@@ -15122,9 +15150,11 @@ function cmdThink(g, r, us) {
   if ((((S.tick - 7) / 10 + g.id) % 3) !== 0 && o.ph) return [r.x, r.y];
   const live = us.filter((u) => !u.grpNew && !BOTS[u.type].gunship);
   delete r.rad; delete r.safe; delete r.target; delete r.follow; delete r.raid;
-  if (!live.length) { cmdSay(o, 'none'); o.th = null; if (o.ph !== 'gather' && o.goal === 'push') cmdPhase(g, 'gather'); if (o.goal === 'line') return cmdLine(g, r, live); return o.m ? agPt(o.m) : [r.x, r.y]; }
-  if (o.goal === 'line') return cmdLine(g, r, live);
-  return cmdPush(g, r, live);
+  if (!live.length) { cmdSay(o, 'none'); o.th = null; CMD_NEED = null; cmdAsk(g, live); if (o.goal === 'line') return cmdLine(g, r, live); if (o.ph !== 'gather') cmdPhase(g, 'gather'); return o.m ? agPt(o.m) : [r.x, r.y]; }
+  CMD_NEED = null;
+  const at = CMD_GOALS[o.goal].think(g, r, live);
+  cmdAsk(g, live);
+  return at;
 }
 
 /** Push: gather, go, strike, back, keep. Where the flag goes. */
@@ -15144,22 +15174,22 @@ function cmdPush(g, r, us) {
     for (const u of on) delete u.task.go;
     cmdFormUp(g, r, on, M[0], M[1], dirT);
     cmdCare(g, r, us, us.length, K.mend, 0.75);
-    const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew || u.grpGo).length;
+    const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25 && botArmed(u)), wait = S.time - o.t, coming = agMembers(g).filter((u) => u.grpNew).length; // (those already marching up are in us)
     const all = us.length + (wait < CMD.recruit ? coming : 0);
     if (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2) { cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type)) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
     if ((o.lookT || 0) > S.time) return M;
     o.lookT = S.time + CMD.look;
     const mine = cmdStrength(here), needs = (f, risk) => (f.p * K.odds + risk * K.guns) * (o.more || 1);
     // (not enough for the way it found a moment ago: no new search for one yet, they are dear)
-    if (o.wT && S.time - o.wT < CMD.relook) { const f = cmdAgainst(g, { risk: o.wr }); if (mine < needs(f, o.wr)) { if (o.say === 'more') cmdSay(o, 'more', here.length, f.n); else if (o.say !== 'gun') cmdSay(o, f.n ? 'more' : 'gun', here.length, f.n || o.wr); return M; } }
+    if (o.wT && S.time - o.wT < CMD.relook) { const f = cmdAgainst(g, { risk: o.wr }); if (mine < needs(f, o.wr)) { cmdNeed(us, needs(f, o.wr), f, o.wr * K.guns, here.length); if (o.say === 'more') cmdSay(o, 'more', here.length, f.n); else if (o.say !== 'gun') cmdSay(o, f.n ? 'more' : 'gun', here.length, f.n || o.wr); return M; } }
     const w = cmdWayIn(g, here, o.m);
     if (!w) { cmdSay(o, 'noway'); o.lookT = S.time + CMD.relook; return M; }
     const f = cmdAgainst(g, w), need = needs(f, w.risk);
     o.wT = S.time; o.wr = w.risk;
     if (mine < need) {
+      cmdNeed(us, need, f, w.risk * K.guns, here.length);
       o.a = w.a; o.way = w.way; o.wi = 0; o.sub = w.sub; o.d8 = w.d8; // (the way it means to go, for the map)
       if (f.n && f.p * K.odds * (o.more || 1) > mine * 0.6) cmdSay(o, 'more', here.length, f.n); else cmdSay(o, 'gun', here.length, w.risk + f.p);
-      cmdTell(g, 'more', `${here.length} robots are not enough for that yet. They wait for more.`, M[0], M[1]);
       return M;
     }
     o.n = Math.min(99, (o.n || 0) + 1); o.n0 = here.length; o.p0 = Math.round(mine * 10) / 10;
@@ -15242,13 +15272,15 @@ function cmdPress(g, us, K) {
   const o = g.ord, r = agFlag(g), at = cmdMiddle(us), Q = CMD.press, here = agOnFlag(us, r).filter((u) => botArmed(u) && dist2(u.x, u.y, at.x, at.y) <= 49);
   if (here.length < 3 || here.length < us.length * 0.8) return false;
   let hp = 0, am = 0; for (const u of here) { hp += u.hp / u.maxHp; am += agAmmoFrac(u); }
-  if (hp < here.length * Q.hp || am < here.length * Q.ammo) return false;
+  // (battered or low on Ammo, it still goes when next to nothing is there: `easy` times the odds)
+  const fit = hp >= here.length * Q.hp && am >= here.length * Q.ammo, odds = fit ? Q.odds : Q.easy;
+  if (!fit && (hp < here.length * Q.hp2 || am < here.length * Q.ammo2)) return false;
   const T = cmdAim(g), mine = cmdStrength(here);
-  if (cmdFoesAt(g.owner, T.x, T.y, CMD.near).p * K.odds * Q.odds > mine) return false;
+  if (cmdFoesAt(g.owner, T.x, T.y, CMD.near).p * K.odds * odds > mine) return false;
   const c = cmdTile(g.owner, at.x, at.y, at.z, false, 3), w = c && cmdWayIn(g, here, c);
   if (!w) return false;
   const f = cmdAgainst(g, w);
-  if ((f.p * K.odds + w.risk * K.guns) * Q.odds > mine) return false;
+  if ((f.p * K.odds + w.risk * K.guns) * odds > mine) return false;
   o.n = 1; o.n0 = here.length; o.p0 = Math.round(mine * 10) / 10;
   for (const u of here) u.task.go = 1;
   cmdTakeWay(g, w); marchTogether(here);
@@ -15326,6 +15358,7 @@ function cmdLine(g, r, us) {
     const here = on.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25), f = cmdFoesAt(g.owner, F[0], F[1], G.all / 2 + CMD.see), mine = cmdStrength(here);
     if (here.length >= on.length * 0.7) for (const u of on) u.march = 0;
     if (S.time - o.t > 10 && here.length >= us.length * 0.8 && mine >= f.p * K.odds) { cmdPhase(g, 'line'); return F; }
+    if (f.n) cmdNeed(us, f.p * K.odds, f, 0, us.length, 'line');
     if (S.time - o.t > 10) cmdSay(o, here.length < us.length * 0.8 || !f.n ? 'mend' : 'more', here.length, here.length < us.length * 0.8 || !f.n ? us.length : f.n);
     return M;
   }
@@ -15350,6 +15383,7 @@ function cmdLine(g, r, us) {
     if (o.m) { for (const u of on) { u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; } cmdPhase(g, 'back'); cmdSay(o, 'back', on.length, foeN); cmdTell(g, 'back', `the line is outnumbered ${foeN} to ${on.length}. They fall back to regroup.`, F[0], F[1], 'warn'); return agPt(o.m); }
   }
   const free = new Set(on);
+  if (foeP * Math.max(K.odds, 1) > all) cmdNeed(us, foeP * Math.max(K.odds, 1), { n: foeN, p: foeP }, 0, us.length, 'line'); // (more of them than it can be sure to stop)
   o.th = null;
   if (bands.length) {
     o.q = S.time; o.fd = undefined;
@@ -15389,6 +15423,480 @@ function cmdSpread(G, us) {
   });
 }
 
+/* Harass: raids on an enemy's economy, picked, timed and changed by the commander */
+/*
+ * The army waits at its muster; its fit robots go out in packs (CMD.harass.pack each, the fast ones together), each with
+ * its own way and target (o.pk: { us their ids, ph 'go', 'hit' or 'home', t, way, wi, a the spot, tg the building or 0,
+ * wk the road tile or -1, d8 which side of the enemy's base, t0 when it set off, n how many it was, lt when it
+ * last left a place, sb its work on the road so far }). A
+ * pack goes where the most can be wrecked soonest for the least in the way (cmdPrey), round guns and armies, takes it
+ * apart, and moves on to the next; it leaves when what is near is too strong for it (CMD.harass.dare), and goes home
+ * when it is hurt, short of Ammo, or finds nothing more. A robot badly hurt goes home on its own, if nobody is after it.
+ */
+
+/** What commander g's raids are after: the middle of it, and `in(x, y, owner)`, is a thing of theirs there fair game; null if that colony is gone. */
+function cmdGround(g) {
+  const o = g.ord, c = agPt(o.pts[0]);
+  if (o.co < 0) return { x: c[0], y: c[1], in: (x, y, p) => foes(p, g.owner) && dist2(x, y, c[0], c[1]) <= sq(CMD.harass.rad) };
+  const P = S.players[o.co];
+  if (!P || P.out || !foes(o.co, g.owner)) return null;
+  const L = getE(P.lander);
+  return { x: L && !L.dead ? L.x + 0.5 : c[0], y: L && !L.dead ? L.y + 0.5 : c[1], in: (x, y, p) => p === o.co };
+}
+/** What wrecking building b is worth to a raid, in Warbots: what it cost, and more for what a colony lives on (agRaidValue); 0: leave it be. */
+function cmdPrize(b) {
+  const v = b.owner >= 0 && !b.dead ? agRaidValue(b) : 0;
+  if (!v) return 0;
+  const c = BDEFS[b.type].cost; let n = 0;
+  for (const k in c) n += c[k];
+  return v * 0.15 + n / 4;
+}
+/** Is road, track or pipe tile t one that a raider of `owner`'s can tear up, on ground G (sabotageRoads: not a convoy's lane)? */
+function cmdWayPrey(t, G, lanes) {
+  const i = t % S.W, j = (t / S.W) | 0;
+  if (S.pipe && S.pipe[t]) return G.in(i + 0.5, j + 0.5, S.pipe[t] - 1);
+  if (!(S.road[t] || (S.rail && S.rail[t])) || crossTile(t) || S.bAt[t]) return false;
+  const p = wayOwner(t);
+  return p >= 0 && G.in(i + 0.5, j + 0.5, p) && (S.road[t] ? !lanes.has(t) : !orbTile(t));
+}
+/** The strength of what would come at raiders of `owner`'s at (x, y): enemy robots within CMD.harass.see tiles, and those inside the garrisons there: { n, p }. */
+function cmdGuard(owner, x, y) {
+  const R = CMD.harass.see, f = cmdFoesAt(owner, x, y, R);
+  for (const b of S.buildings) {
+    if (b.dead || !b.garrison || !b.garrison.length || b.owner < 0 || !foes(b.owner, owner) || BDEFS[b.type].bunker || dist2(b.x + 0.5, b.y + 0.5, x, y) > R * R) continue;
+    for (const id of b.garrison) { const u = getE(id); if (u && !u.dead && isArmy(u)) { f.n++; f.p += cmdPow(u); } }
+  }
+  return f;
+}
+/** The enemy robots a pack at (x, y) has to reckon with: those close by, and those further off that are coming its way: { n, p }. */
+function cmdComing(owner, x, y) {
+  const R = CMD.harass.see; let n = 0, p = 0;
+  for (const v of S.bots) {
+    if (!cmdFoe(owner, v)) continue;
+    const dx = x - v.x, dy = y - v.y, d2 = dx * dx + dy * dy;
+    if (d2 > sq(CMD.harass.far) || (d2 > 49 && !(v.path && v.face !== undefined && dcos(v.face) * dx + dsin(v.face) * dy > (d2 > R * R ? 0.8 : 0.6) * Math.sqrt(d2)))) continue;
+    n++; p += cmdPow(v);
+  }
+  return { n, p };
+}
+
+/**
+ * The best place for pack `us`, at tile `from`, to raid: { a: [i, j], way, d8 }, or null. Everything of theirs worth
+ * wrecking and clear of guns is gathered into spots, and each spot is weighed by what is there against how long it takes
+ * (the walk and the work), by how strong its guard is, and by whether raiders were driven off there lately. A spot whose
+ * guard the pack could not beat easily, and one another pack is after, is left. The best few are path-found, clear of
+ * guns and of the ground enemy robots would reach first; one with no such way is left too.
+ */
+function cmdPrey(g, us, from, but) {
+  const o = g.ord, H = CMD.harass, G = cmdGround(g), mine = cmdStrength(us), m0 = dangerMap(g.owner), cells = new Map(), items = [];
+  if (!G) return null;
+  let bad = o.bad || [], slow = 9, hit = 0; const zone = S.zone[tIdx(from[0], from[1])], W = S.W;
+  for (const u of us) { slow = Math.min(slow, BOTS[u.type].speed); hit += 2; }
+  const add = (x, y, v, w) => {
+    const t = tIdx(Math.floor(x), Math.floor(y)); if (m0[t] & 1) return;
+    const e = { x, y, v, w, t }, k = Math.floor(y / 5) * 1000 + Math.floor(x / 5); items.push(e);
+    const c = cells.get(k); if (!c) cells.set(k, { v, top: e }); else { c.v += v; if (v > c.top.v || (v === c.top.v && t < c.top.t)) c.top = e; }
+  };
+  for (const b of S.buildings) { const v = cmdPrize(b); if (v && G.in(b.x + 0.5, b.y + 0.5, b.owner)) add(b.x + 0.5, b.y + 0.5, v, b.armor / Math.max(1, hit)); }
+  for (const u of S.bots) {
+    const bt = BOTS[u.type];
+    if (u.dead || u.owner < 0 || u.inside || u.dropping || u.under || bt.wild || bt.air || bt.sea || bt.rail || bt.craft || isArmy(u) || !G.in(u.x, u.y, u.owner)) continue;
+    add(u.x, u.y, (u.trade ? 4 : (bt.parts || 1)) * 0.6, 1.5); // (it will have moved by then, but where one drives, more do)
+  }
+  const lanes = convoyLanes(g.owner), ways = o.co < 0 ? CMD.harass.rad : 0, ci = o.pts[0][0], cj = o.pts[0][1];
+  for (let j = ways ? Math.max(0, cj - ways) : 0; j < (ways ? Math.min(S.H, cj + ways + 1) : S.H); j++) for (let i = ways ? Math.max(0, ci - ways) : 0; i < (ways ? Math.min(W, ci + ways + 1) : W); i++) {
+    const t = j * W + i;
+    if ((S.road[t] || S.pipe[t] || S.rail[t]) && walkable(t) && cmdWayPrey(t, G, lanes)) add(i + 0.5, j + 0.5, S.pipe[t] ? 0.5 : S.road[t] && isJunction(t) ? 0.6 : 0.3, SABOTAGE_WORK / us.length);
+  }
+  if (!items.length) return { none: 1 };
+  const spots = [...cells.values()].sort((a, b) => b.v - a.v || a.top.t - b.top.t).slice(0, 24).map((c) => {
+    const e = c.top; let v = 0, w = 0;
+    for (const q of items) if (dist2(q.x, q.y, e.x, e.y) <= sq(H.reach)) { v += q.v; w += q.w; }
+    if (w > H.stay) { v *= H.stay / w; w = H.stay; } // (it won't stay for all of it)
+    if ((o.pk || []).some((p) => p !== but && p.ph !== 'home' && dist2(p.a[0], p.a[1], e.x, e.y) < sq(H.apart))) return null;
+    const f = cmdGuard(g.owner, e.x, e.y); if (f.p > mine * H.dare[o.st] * 0.8) return null;
+    let k = 1 - (0.7 * f.p) / (mine * H.dare[o.st] * 0.8 + 0.01);
+    for (const q of bad) if (q[2] > S.time && dist2(q[0], q[1], e.x, e.y) <= sq(H.see)) k *= 0.35;
+    return { e, sc: (v * k) / (H.over + dist(from[0], from[1], e.x, e.y) / slow + w), v, w, k };
+  }).filter((q) => q && q.v >= H.least).sort((a, b) => b.sc - a.sc || a.e.t - b.e.t);
+  if (!spots.length) return null;
+  const po = cmdWary(g, from);
+  let win = null;
+  for (const q of spots.slice(0, H.tries)) {
+    if (win && q.sc <= win.sc) break;
+    const s = cmdTile(g.owner, q.e.x, q.e.y, zone, true, 2); if (!s) continue;
+    const p = s[0] === from[0] && s[1] === from[1] ? [tIdx(s[0], s[1])] : findPath(from[0], from[1], s[0], s[1], undefined, po);
+    if (!p) continue;
+    const sc = (q.v * q.k) / (H.over + p.length / slow + q.w);
+    if (!win || sc > win.sc + 1e-9) win = { sc, s, p };
+  }
+  if (!win) return null;
+  return { a: win.s, way: cmdPackWay(win.p, win.s), d8: ((Math.round(datan2(win.s[1] + 0.5 - G.y, win.s[0] + 0.5 - G.x) / (Math.PI / 4)) % 8) + 8) % 8 };
+}
+/** Path options from tile `from` for g's raiders: clear of guns, and of the ground enemy robots would reach first. */
+function cmdWary(g, from) {
+  const m0 = dangerMap(g.owner), m = m0.slice(), R = CMD.harass.wide, W = S.W;
+  for (const v of S.bots) {
+    if (!cmdFoe(g.owner, v) || dist2(v.x, v.y, from[0] + 0.5, from[1] + 0.5) > 6400) continue;
+    for (let j = Math.max(0, Math.floor(v.y - R)); j <= Math.min(S.H - 1, Math.floor(v.y + R)); j++) for (let i = Math.max(0, Math.floor(v.x - R)); i <= Math.min(W - 1, Math.floor(v.x + R)); i++) {
+      const d = dist2(i + 0.5, j + 0.5, v.x, v.y);
+      if (d <= R * R && d < dist2(i, j, from[0], from[1])) m[j * W + i] |= 1; // (they'd be there first)
+    }
+  }
+  return { who: g.owner, breach: true, offMul: WARBOT_OFFROAD, noAir: true, noFerry: true, noRope: true, coverMap: m0, safe: m, maxExpanded: CMD.pathMax, ew: S.ewK ? 3 : 0 };
+}
+/** Path p to tile `end` as the stretches a pack walks. */
+function cmdPackWay(p, end) {
+  const way = [];
+  for (let k = CMD.leap; k < p.length - 2; k += CMD.leap) way.push([p[k] % S.W, (p[k] / S.W) | 0]);
+  way.push(end);
+  if (way.length > 48) way.splice(0, way.length - 48);
+  return way;
+}
+/** The way home for pack p of g's, from where it is: round the enemy robots between, if there is one. */
+function cmdWayHome(g, p, us) {
+  const at = cmdMiddle(us), t = tIdx(Math.floor(at.x), Math.floor(at.y)), c = cmdTile(g.owner, at.x, at.y, S.zone[t], false, 2), m = g.ord.m;
+  const q = c && !(c[0] === m[0] && c[1] === m[1]) ? findPath(c[0], c[1], m[0], m[1], undefined, cmdWary(g, c)) : null;
+  p.way = q ? cmdPackWay(q, m.slice()) : [m.slice()]; p.wi = 0; p.ck = S.time;
+}
+/** Pack p of g's (its robots us) off to w (cmdPrey); in a hurry, it stops for nobody at first. */
+function cmdPackGo(p, us, w, hurry) {
+  p.ph = 'go'; p.t = S.time; p.way = w.way; p.wi = 0; p.a = w.a; p.d8 = w.d8; p.tg = 0; p.wk = -1; p.sb = 0;
+  for (const u of us) { u.task.go = 1; u.task.target = 0; u.path = null; if (hurry) { u.march = S.time + 5; u.fight = 0; u.rc = 0; } else u.march = 0; }
+  marchTogether(us);
+}
+/** Pack p of g's goes home (say: why). */
+function cmdPackHome(g, p, us, say, n) {
+  p.ph = 'home'; p.t = S.time; p.tg = 0; p.wk = -1;
+  if (us.length <= p.n * 0.5) { g.ord.lookT = Math.max(g.ord.lookT || 0, S.time + CMD.harass.low[g.ord.st]); g.ord.lo = g.ord.lookT; } // (badly beaten: it lies low a while)
+  cmdWayHome(g, p, us);
+  for (const u of us) { delete u.task.go; u.task.target = 0; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; u.rc = 0; }
+  marchTogether(us);
+  cmdSay(g.ord, say, us.length, n || 0);
+}
+
+/** Somewhere to move the camp at M to: 12 to 20 tiles off, the furthest from the enemy robots about, on the way to nothing of theirs; a tile, or null. */
+function cmdElsewhere(g, us, M) {
+  const at = cmdMiddle(us), z = S.zone[tIdx(Math.floor(at.x), Math.floor(at.y))], fs = S.bots.filter((v) => cmdFoe(g.owner, v) && dist2(v.x, v.y, M[0], M[1]) <= 900), L = getE(S.players[g.owner].lander);
+  let best = null, bs = -Infinity;
+  for (let k = 0; k < 24; k++) {
+    const a = ((k % 12) * Math.PI) / 6, R = k < 12 ? 13 : 19, s = cmdTile(g.owner, M[0] + dcos(a) * R, M[1] + dsin(a) * R, z, true, 3); if (!s) continue;
+    let d = 30; for (const v of fs) d = Math.min(d, dist(v.x, v.y, s[0] + 0.5, s[1] + 0.5) - dist(at.x, at.y, s[0] + 0.5, s[1] + 0.5) * 0.6);
+    const sc = d - (L ? dist(L.x, L.y, s[0], s[1]) * 0.1 : 0);
+    if (sc > bs + 1e-9) { bs = sc; best = s; }
+  }
+  return best;
+}
+/** Harass: the packs sent out, led and brought home. Where the flag goes. */
+function cmdHarass(g, r, us) {
+  const o = g.ord, K = CMD.style[o.st], H = CMD.harass, G = cmdGround(g), out = [r.x, r.y];
+  r.safe = true; // (round guns, both ways: routeOpts)
+  if (!o.ph) {
+    const c = G || { x: o.pts[0][0], y: o.pts[0][1] };
+    o.m = cmdMuster(g, us, c.x, c.y); cmdPhase(g, 'gather'); o.pk = [];
+    for (const u of us) if (u.task) { delete u.task.go; if (u.task.type === 'hold') u.task.target = 0; }
+  }
+  if (!o.m) { cmdSay(o, 'noway'); o.m = null; o.ph = ''; return out; }
+  let M = agPt(o.m);
+  const on = agOnFlag(us, r), byId = new Map(on.map((u) => [u.id, u])), inPack = new Set(), dirT = G ? datan2(G.y - M[1], G.x - M[0]) : 0;
+  for (const p of o.pk) { p.us = p.us.filter((id) => byId.has(id)); for (const id of p.us) inPack.add(id); }
+  o.pk = o.pk.filter((p) => p.us.length);
+  if (S.time - (o.mT || 0) > 20) { o.mT = S.time; if (gunCovers(g.owner, tIdx(o.m[0], o.m[1]))) { const c = G || { x: M[0], y: M[1] }, m = cmdMuster(g, us, c.x, c.y); if (m) o.m = m; } }
+  // Some of theirs have come to the camp, no more than all of it can beat: it stands and fights them together, those on
+  // their way to be mended too (one by one they'd be shot in the back).
+  const camp = us.filter((u) => !u.inside && u.hp > u.maxHp * 0.15 && dist2(u.x, u.y, M[0], M[1]) <= sq(H.far)), cf = cmdFoesAt(g.owner, M[0], M[1], H.see);
+  const stand = cf.n > 0 && cf.p <= cmdStrength(camp) * H.turn[o.st];
+  // More than it can beat: the camp moves off before they are on it, away from them (they came a long way for it).
+  if (!stand && camp.length && S.time - (o.ev || -99) > 8) {
+    const big = cmdFoesAt(g.owner, M[0], M[1], H.far);
+    if (big.p > cmdStrength(camp) * H.turn[o.st]) {
+      const m = cmdElsewhere(g, camp, M);
+      if (m) {
+        o.m = m; o.mT = o.ev = S.time; M = agPt(m);
+        for (const u of camp) {
+          if (inPack.has(u.id) || !u.task) continue;
+          if (u.task.type === 'repair' && u.resume && u.resume.type === 'hold') { u.task = u.resume; u.resume = null; u.retreat = false; }
+          if (u.task.type !== 'hold') continue;
+          if (u.task.phase === 'recharge') { delete u.task.phase; delete u.task.forAmmo; }
+          u.march = S.time + 20; u.fight = 0; u.path = null; u.task.target = 0;
+        }
+        for (const p of o.pk) if (p.ph === 'home') cmdWayHome(g, p, p.us.map((id) => byId.get(id)));
+        cmdSay(o, 'leave', camp.length, big.n); o.lv = S.time;
+      }
+    }
+  } else if (o.ev && S.time - o.ev > 90) { const c = G || { x: M[0], y: M[1] }, m = cmdMuster(g, us, c.x, c.y); if (m && !cmdFoesAt(g.owner, m[0] + 0.5, m[1] + 0.5, H.far).n) { o.m = m; M = agPt(m); delete o.ev; } } // (and back, once they have gone)
+  if (stand) {
+    for (const p of o.pk) if (p.ph === 'home') p.us = p.us.filter((id) => { const u = byId.get(id); if (!camp.includes(u)) return true; inPack.delete(id); return false; });
+    o.pk = o.pk.filter((p) => p.us.length);
+    for (const u of camp) {
+      if (inPack.has(u.id) || !botArmed(u)) continue;
+      if (u.task && u.task.type === 'repair' && u.resume && u.resume.type === 'hold') { u.task = u.resume; u.resume = null; u.retreat = false; u.path = null; }
+      if (u.task && u.task.type === 'hold' && u.task.phase === 'recharge' && (u.bat ?? 100) > 15) { delete u.task.phase; delete u.task.forAmmo; u.path = null; }
+      u.march = 0;
+    }
+    cmdSay(o, 'meet', camp.length, cf.n);
+  }
+  // At home: mended, re-armed, and out again in packs.
+  const pool = on.filter((u) => !inPack.has(u.id));
+  for (const u of pool) { delete u.task.go; if (u.task.target) u.task.target = 0; }
+  if (pool.length) cmdFormUp2(pool, M[0], M[1], dirT, o);
+  if (!stand && S.time - (o.ev || -99) > 8) cmdCare(g, r, us.filter((u) => !inPack.has(u.id)), us.length, K.mend, 0.7);
+  const ready = stand ? [] : pool.filter((u) => botArmed(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
+  if (us.length < H.min) { cmdNeed(us, H.pack, null, 0, us.length, 'few'); if (!o.pk.length && !stand) cmdSay(o, 'few', us.length); }
+  if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nobody left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
+  else if ((o.lookT || 0) <= S.time && ready.length >= H.min && o.pk.filter((p) => p.ph !== 'home').length < H.packs) {
+    // (the fast ones first; slow ones only where there are too few of those: they couldn't get away)
+    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id)), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
+    const from = quick >= H.min ? fast : ready, wait = S.time - (o.lt || o.t), all = quick >= H.min ? quick : home.length;
+    from.sort((a, b) => BOTS[b.type].speed - BOTS[a.type].speed || a.id - b.id);
+    // (a full pack, or the few there are once the rest have had time to mend)
+    if (from.length >= Math.min(H.pack, all) || (from.length >= H.min && wait > H.wait)) {
+      o.lookT = S.time + CMD.look;
+      const n = from.length < H.pack + H.min ? from.length : from.length < H.pack * 2 ? H.pack : Math.max(H.pack, Math.ceil(from.length / H.packs)), pack = from.slice(0, n);
+      let team = pack, w = cmdPrey(g, team, o.m);
+      if (!w && from.length > n) { team = from; w = cmdPrey(g, team, o.m); } // (too well guarded for a pack: all of them)
+      if (w && w.way) {
+        const p = { us: team.map((u) => u.id), ph: 'go', t: S.time, way: w.way, wi: 0, a: w.a, tg: 0, wk: -1, d8: w.d8, t0: S.time, sb: 0, n: team.length };
+        cmdPackGo(p, team, w); o.pk.push(p); o.n = Math.min(1e6, (o.n || 0) + 1); o.lt = S.time;
+        if (!o.told || o.told.go === undefined) cmdTell(g, 'go', 'the first raiders are on their way.', M[0], M[1]);
+      } else { o.lookT = S.time + H.look; if (!o.pk.length) cmdSay(o, w ? 'gone' : 'quiet'); }
+    } else if (!o.pk.length) cmdSay(o, 'mend', from.length, all);
+  } else if (!o.pk.length && !stand && us.length >= H.min && (o.lo || 0) > S.time) cmdSay(o, 'low');
+  else if (!o.pk.length && !stand && us.length >= H.min && !['quiet', 'gone'].includes(o.say)) cmdSay(o, 'mend', ready.length, us.length);
+  if (!o.pk.length) { if (o.ph !== 'gather') cmdPhase(g, 'gather'); if (o.tg) o.tg = 0; return M; }
+  if (o.ph !== 'strike') cmdPhase(g, 'strike');
+  for (const p of o.pk) cmdPack(g, r, p, p.us.map((id) => byId.get(id)), M, G, K);
+  const p = o.pk.find((q) => q.ph !== 'home'), at = cmdMiddle((p || o.pk[0]).us.map((id) => byId.get(id)));
+  o.tg = p ? p.tg : 0; o.wk = p ? p.wk : -1; if (p) o.d8 = p.d8;
+  if (p && S.time - (o.lv || -99) > 4) cmdSay(o, p.ph === 'hit' ? 'raid' : 'prowl', o.pk.length);
+  else if (!p && S.time - (o.lv || -99) > 6) cmdSay(o, 'home', o.pk.length);
+  return [at.x, at.y];
+}
+
+/** Pack p of g's, its robots us: one step of its raid. */
+function cmdPack(g, r, p, us, M, G, K) {
+  const o = g.ord, H = CMD.harass, at = cmdMiddle(us);
+  // Caught, by no more than it can beat with whoever of ours is by it: it turns on them. Running from robots as fast as they are only gets it shot in the back.
+  const by = cmdFoesAt(g.owner, at.x, at.y, H.caught), f = cmdComing(g.owner, at.x, at.y), turn = by.n > 0 && Math.max(by.p, f.p * 0.8) <= cmdStrength(S.bots.filter((u) => !u.dead && !u.inside && u.owner === g.owner && isArmy(u) && dist2(u.x, u.y, at.x, at.y) <= 49)) * H.turn[o.st];
+  if (turn) for (const u of us) { u.march = 0; if (!u.task.go) u.task.go = 1; }
+  if (p.ph === 'home') {
+    if (!turn) for (const u of us) if (u.task.go || !(u.march > S.time)) { delete u.task.go; u.march = S.time + MARCH_MAX; u.fight = 0; u.path = null; }
+    if (S.time - p.ck > 6 && f.n) cmdWayHome(g, p, us); // (they have moved: round them again)
+    while (p.wi < p.way.length - 1 && us.filter((u) => dist2(u.x, u.y, p.way[p.wi][0] + 0.5, p.way[p.wi][1] + 0.5) <= 9).length >= us.length * 0.5) p.wi++;
+    const P = agPt(p.way[p.wi]);
+    cmdPlaces(us, P[0], P[1], datan2(P[1] - at.y, P[0] - at.x));
+    const near = us.filter((u) => dist2(u.x, u.y, M[0], M[1]) <= 25);
+    for (const u of near) u.march = 0;
+    p.us = us.filter((u) => !near.includes(u)).map((u) => u.id);
+    if (S.time - p.t > MARCH_MAX) p.us = [];
+    return;
+  }
+  // Too strong a force near, or a gun: away from there, to the next place or home.
+  const mine = cmdStrength(us), here = [Math.floor(at.x), Math.floor(at.y)], tile = tIdx(here[0], here[1]);
+  let hp = 0, am = 0; for (const u of us) { hp += u.hp / u.maxHp; am += botArmed(u) ? agAmmoFrac(u) : 0; } hp /= us.length; am /= us.length;
+  const fit = hp >= H.hp && am >= H.ammo && us.length >= Math.min(H.min, 2), next = (hurry) => {
+    const c = cmdTile(g.owner, at.x, at.y, S.zone[tile], false, 2), w = fit && c && S.time - p.t0 < H.out ? cmdPrey(g, us, c, p) : null;
+    if (!w || !w.way || (hurry && cmdFoesAt(g.owner, w.way[0][0] + 0.5, w.way[0][1] + 0.5, H.caught).n)) return false; // (not past them)
+    cmdPackGo(p, us, w, hurry); return true;
+  };
+  const guns = p.ph === 'hit' && (dangerMap(g.owner)[tile] & 1) && S.time - (g.hitT ?? -99) < 2, much = f.p > mine * H.dare[o.st];
+  // (on the run from them already: it keeps running, and home if that doesn't shake them off)
+  if (p.ph === 'go' && much && !turn && S.time - (p.lt || -99) < 20) { for (const u of us) { u.march = S.time + 3; u.fight = 0; } }
+  else if (((much && !turn) || guns) && S.time - (p.lt || -99) > 5) {
+    const again = S.time - (p.lt || -99) < 40; p.lt = S.time;
+    (o.bad = (o.bad || []).filter((q) => q[2] > S.time)).push([p.a[0], p.a[1], S.time + H.forget]); if (o.bad.length > 6) o.bad.shift();
+    if (again || !next(true)) cmdPackHome(g, p, us, much ? 'leave' : 'shot', f.n);
+    cmdSay(o, much ? 'leave' : 'shot', us.length, f.n); o.lv = S.time;
+    return;
+  }
+  if (!fit && !(f.n && f.p < mine * 0.5)) { cmdPackHome(g, p, us, 'home'); return; }
+  // One badly hurt goes home by itself (the rest carry on), but not with them close: alone it would be run down.
+  if (!f.n) for (const u of us) if (u.hp < u.maxHp * H.hurt && !(u.march > S.time)) { const slot = u.task.slot; if (findRepair(u) && goRepair(u)) { u.resume = { type: 'hold', rally: r.id, slot }; u.retreat = true; u.fight = 0; } }
+  us = us.filter((u) => u.task.type === 'hold'); if (!us.length) return;
+  if (p.ph === 'go') {
+    const q = p.way[p.wi], P = agPt(q), nx = p.wi + 1 < p.way.length ? agPt(p.way[p.wi + 1]) : [p.a[0] + 0.5, p.a[1] + 0.5], last = p.wi === p.way.length - 1;
+    cmdPlaces(us, P[0], P[1], nx[0] === P[0] && nx[1] === P[1] ? datan2(P[1] - at.y, P[0] - at.x) : datan2(nx[1] - P[1], nx[0] - P[0]));
+    // (what guards the place now: no sense in walking up to it)
+    if (S.time - (p.ck || p.t) > 5) { p.ck = S.time; if (cmdGuard(g.owner, p.a[0] + 0.5, p.a[1] + 0.5).p > mine * H.dare[o.st]) { if (!next(false)) cmdPackHome(g, p, us, 'home'); return; } }
+    if (us.filter((u) => cmdAtPlace(u, 2.6)).length >= us.length * 0.7 || S.time - p.t > CMD.stuck) { p.t = S.time; if (last) { p.ph = 'hit'; for (const u of us) u.task.go = 3; } else { p.wi++; marchTogether(us); } }
+    return;
+  }
+  // There: what stands by it, each building by as many as it takes; the rest at the road, the track or the pipe.
+  const list = [], m = dangerMap(g.owner), lanes = convoyLanes(g.owner);
+  for (const b of S.buildings) if (cmdPrize(b) && G.in(b.x + 0.5, b.y + 0.5, b.owner) && !(m[tIdx(b.x, b.y)] & 1) && dist2(b.x + 0.5, b.y + 0.5, at.x, at.y) <= sq(H.reach + 1)) list.push([b, cmdPrize(b) / (3 + dist(at.x, at.y, b.x + 0.5, b.y + 0.5))]);
+  list.sort((a, b) => b[1] - a[1] || a[0].id - b[0].id);
+  let free = us.slice();
+  p.tg = list.length ? list[0][0].id : 0;
+  for (const [b] of list) {
+    if (!free.length) break;
+    const need = Math.max(2, Math.ceil(b.armor / (2 * CMD.quick)));
+    free.sort((u, v) => dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) - dist2(v.x, v.y, b.x + 0.5, b.y + 0.5) || u.id - v.id);
+    for (const u of free.splice(0, free.length < need * 2 ? free.length : need)) { u.task.target = b.id; u.task.go = 3; }
+  }
+  for (const u of free) { u.task.target = 0; u.task.go = 3; }
+  if (p.wk >= 0 && !cmdWayPrey(p.wk, G, lanes)) p.wk = -1;
+  if (p.wk < 0 && free.length) {
+    let bd = Infinity; const R0 = Math.ceil(H.reach);
+    for (let dj = -R0; dj <= R0; dj++) for (let di = -R0; di <= R0; di++) {
+      const i = here[0] + di, j = here[1] + dj; if (!inMap(i, j)) continue;
+      const t = tIdx(i, j); if (!(S.road[t] || S.pipe[t] || S.rail[t]) || (m[t] & 1) || !walkable(t) || !cmdWayPrey(t, G, lanes)) continue;
+      const d = di * di + dj * dj - (S.pipe[t] ? 3 : S.road[t] && isJunction(t) ? 4 : 0); if (d < bd) { bd = d; p.wk = t; }
+    }
+  }
+  if (p.wk >= 0) for (const u of free) { u.task.cx = (p.wk % S.W) + 0.5; u.task.cy = ((p.wk / S.W) | 0) + 0.5; }
+  if (list.length || (p.wk >= 0 && S.time - p.t < H.stay) || us.some((u) => u.fight)) return;
+  if (!next(false)) cmdPackHome(g, p, us, 'home');
+}
+
+/** Robot u of a pack at its spot with nothing to shoot back at (from cmdUnit): its building, else the road there. */
+function cmdRaider(u, t, r, g, dt, power) {
+  const o = g.ord, b = t.target ? getE(t.target) : null;
+  if (b && !b.dead && b.ent === 'b' && foes(b.owner, u.owner)) {
+    if (botArmed(u)) { if (strikeBuilding(u, b, dt, power) === null) t.target = 0; }
+    if (b.dead || !foes(b.owner, u.owner)) o.bl = (o.bl || 0) + 1;
+    return;
+  }
+  if (t.target) t.target = 0;
+  const p = (o.pk || []).find((q) => q.us.includes(u.id)), k = p ? p.wk : -1;
+  if (k < 0) { if (t.cx !== undefined && dist2(u.x, u.y, t.cx, t.cy) > 2 && travel(u, Math.floor(t.cx), Math.floor(t.cy), dt) !== null) return; u.path = null; u.vel = 0; return; }
+  const x = (k % S.W) + 0.5, y = ((k / S.W) | 0) + 0.5;
+  if (dist2(u.x, u.y, x, y) > 3) { travel(u, Math.floor(x), Math.floor(y), dt); return; }
+  u.path = null; spreadOut(u, dt);
+  const R = { x, y, sab: p.sb };
+  sabotageRoads(u, R, dt, 0.6);
+  if (R.cut) { p.wk = -1; p.sb = 0; o.ro = (o.ro || 0) + 1; } else p.sb = Math.round(R.sab * 1000) / 1000;
+}
+
+/* Requests: what a commander lacks, asked for plainly and seldom */
+/*
+ * A think that finds the army short says so (cmdNeed); once it has been short CMD.ask.wait seconds on end, cmdAsk opens a
+ * request (o.rq) and tells its player, with Send and Ignore. Send (ORDERS.cmdSend) brings what can be spared (cmdLend:
+ * from the Reserve first, then from quiet groups); Ignore (cmdIgnore) keeps it quiet about that kind of need for
+ * CMD.ask.ignore seconds. A need that is over takes its request with it.
+ */
+let CMD_NEED = null; // (what this think found lacking: { k, n, a, b }, cmdNeed; empty between thinks)
+/** This think's need: the army us wants `need` Warbots' strength against f (the robots there) and guns; a: how many are at hand; k: the kind, or worked out. */
+function cmdNeed(us, need, f, guns, a, k) {
+  // (as it will be once mended and reloaded: that is not something to ask for)
+  let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
+  if (full >= need) return;
+  CMD_NEED = { k: k || (guns > need * 0.5 ? 'gun' : 'more'), n: clamp(Math.ceil((need - full) * 1.1), 1, CMD.ask.most), a, b: f ? f.n : 0 };
+}
+/** The army has no way to reload, or to be mended: a need no robots can fill (words only). */
+function cmdLacks(g, us) {
+  if (us.length < 3) return;
+  const dry = us.filter((u) => agAmmoFrac(u) < 0.25 && !botTank(u.type, u.owner));
+  if (dry.length * 2 >= us.length && !ammoNear(dry[0])) { CMD_NEED = { k: 'ammo', n: 0, a: dry.length, b: us.length }; return; }
+  const hurt = us.filter((u) => u.hp < u.maxHp * CMD.style[g.ord.st].mend);
+  if (hurt.length * 2 >= us.length && !findRepair(hurt[0])) CMD_NEED = { k: 'mend', n: 0, a: hurt.length, b: us.length };
+}
+/** Commander g's requests, after each think. */
+function cmdAsk(g, us) {
+  const o = g.ord, A = CMD.ask, x = o.ax || (o.ax = { k: '', s: 0, l: -99, z: S.time + A.wait, q: {} });
+  if (us.length < CMD.ask.few && o.goal !== 'line' && !CMD_NEED) CMD_NEED = { k: 'few', n: CMD.harass.pack + 2 - us.length, a: us.length, b: 0 };
+  if (!CMD_NEED && ((S.tick - 7) / 10 + g.id) % 15 === 0) cmdLacks(g, us); else if (!CMD_NEED && (x.k === 'ammo' || x.k === 'mend') && S.time - x.l < 5.5) return;
+  const nd = CMD_NEED; CMD_NEED = null;
+  if (o.rq) {
+    const q = o.rq;
+    if (nd && nd.k === q.k) { x.l = S.time; q.n = nd.n; q.a = nd.a; q.b = nd.b; if (S.time - q.t < A.open) return; x.q[q.k] = S.time + cmdQuiet(g, q); } // (long unanswered: it lets it be)
+    else if (S.time - x.l <= A.gone) return;
+    delete o.rq; x.z = S.time + A.next; x.k = '';
+    return;
+  }
+  if (!nd) return;
+  if (nd.k !== x.k || S.time - x.l > A.gone) { x.k = nd.k; x.s = S.time; }
+  x.l = S.time;
+  if (S.time - x.s < A.wait || S.time < x.z || S.time < (x.q[nd.k] || 0)) return;
+  o.rq = { id: S.tick, k: nd.k, n: nd.n, a: nd.a, b: nd.b, t: S.time };
+  const P = S.players[g.owner], w = cmdAskWords(g), M = o.m ? agPt(o.m) : agPt(o.pts[0]);
+  P.stats.cmdAsked = (P.stats.cmdAsked || 0) + 1;
+  postMsg(g.owner, `The ${g.name}'s commander: ${w.say} ${w.ask}`, Math.floor(M[0]), Math.floor(M[1]), 'warn', { g: g.id, rq: o.rq.id, n: w.send });
+}
+/**
+ * The robots that can be spared for commander g, `n` at most, best first: [{ u, g: the group it comes from, or 0 the
+ * Reserve }]. Only fit ones that can walk there. From the Reserve: those with nothing to do, but for the ones the
+ * Command Base keeps. From other groups: none under a commander, paused, attacking or raiding, or that has seen a fight
+ * or an enemy lately, and no more than half of any. Never one stationed in a garrison. For guns, Railgunners and Torches first.
+ */
+function cmdLend(g, n, k) {
+  const owner = g.owner, o = g.ord, r = agFlag(g), L = getE(S.players[owner].lander), to = o.m ? agPt(o.m) : [r.x, r.y], A = CMD.ask;
+  const zone = S.zone[tIdx(Math.floor(to[0]), Math.floor(to[1]))], out = [];
+  const pos = (u) => { const b = u.inside ? getE(u.inside) : null; return b ? [b.x + 0.5, b.y + 0.5] : [u.x, u.y]; };
+  const fit = (u) => u.hp >= u.maxHp * A.hp && botArmed(u) && agAmmoFrac(u) >= A.ammo && (u.bat ?? 100) > 40 && !(u.ride >= 0) && !u.aboard && !u.trr && !u.tcr && agFree(u) && (() => { const q = pos(u); return S.zone[tIdx(Math.floor(q[0]), Math.floor(q[1]))] === zone || (u.inside && u.inside === (L && L.id)); })();
+  const suits = (u) => (k === 'gun' && (BOTS[u.type].railgun || BOTS[u.type].flame) ? 1 : 0), far = (u) => { const q = pos(u); return dist2(q[0], q[1], to[0], to[1]); };
+  const best = (list) => list.sort((a, b) => suits(b) - suits(a) || far(a) - far(b) || a.id - b.id);
+  const rest = best(S.bots.filter((u) => !u.dead && u.owner === owner && isArmy(u) && !u.grp && !u.post && !BOTS[u.type].wild && !u.dropping && !u.ferryWait && (!u.inside || (L && u.inside === L.id)) &&
+    (!u.task || (u.task.type === 'garrison' && L && u.task.bld === L.id)) && !u.fight));
+  const atBase = rest.filter((u) => u.inside || (u.task && u.task.type === 'garrison')).length, keep = L && !L.dead ? keepAt(L) : 0;
+  let spare = Math.max(0, atBase - keep);
+  for (const u of rest) { if (!fit(u)) continue; if (u.inside || u.task) { if (spare <= 0) continue; spare--; } out.push({ u, g: 0 }); }
+  for (const q of agList(owner)) {
+    if (q === g || cmdOn(q) || q.paused || q.ord.k === 'attack' || q.ord.k === 'raid' || S.time - (q.hitT ?? -999) < A.quiet) continue;
+    const us = agMembers(q), in2 = us.filter((u) => !u.grpNew && isArmy(u)); if (in2.length < 2 || in2.some((u) => u.fight)) continue;
+    const c = cmdMiddle(in2); if (cmdFoesAt(owner, c.x, c.y, A.near).n) continue;
+    for (const u of best(in2.filter((v) => fit(v) && !v.post)).slice(0, Math.floor(in2.length / 2))) out.push({ u, g: q.id });
+  }
+  if (k === 'gun') out.sort((a, b) => suits(b.u) - suits(a.u)); // (stable: the Reserve still first among equals)
+  return out.slice(0, Math.max(0, n));
+}
+/** Commander g's open request in words: { say (what is wrong), ask (what it wants), send (how many Send would bring now, 0: no Send) }. */
+function cmdAskWords(g) {
+  const o = g.ord, q = o.rq, robots = (n) => `${n} robot${n === 1 ? '' : 's'}`;
+  if (!q) return null;
+  const say = q.k === 'ammo' ? `${q.a} of ${q.b} are nearly out of Ammo and no garrison they can walk to has any.`
+    : q.k === 'mend' ? `${q.a} of ${q.b} are damaged and there is no Repair Station they can walk to with Alloy in it.`
+    : q.k === 'few' ? (q.a ? `only ${robots(q.a)} left.` : 'no robots left.')
+    : q.k === 'gun' ? `the guns there are too much for ${robots(q.a)}.`
+    : `${q.k === 'line' ? 'the line is ' : ''}${q.b > q.a ? `outnumbered ${q.b} to ${q.a}` : q.k === 'line' ? `hard pressed, ${q.b} against ${q.a}` : `${robots(q.a)} against ${q.b} is not enough`}.`;
+  if (q.k === 'ammo') return { say, ask: 'Get Ammo to an Outpost near them.', send: 0 };
+  if (q.k === 'mend') return { say, ask: 'A Repair Station near them would help.', send: 0 };
+  const L = cmdLend(g, q.n, q.k), from = new Map();
+  if (!L.length) return { say, ask: q.k === 'gun' ? 'It needs Railgunners for them, and none can be spared: make some at your Bot Foundry. Bombs on the guns would help too.' : `None can be spared: make ${q.n} more at your Bot Foundry.`, send: 0 };
+  for (const e of L) from.set(e.g, (from.get(e.g) || 0) + 1);
+  const src = [...from].map(([id, n]) => `${from.size > 1 ? n + ' ' : ''}from the ${id ? agById(id).name : 'Reserve'}`), types = new Set(L.map((e) => e.u.type)), one = types.size === 1 ? BOTS[L[0].u.type] : null;
+  const what = one ? (L.length === 1 ? one.name : one.plural) : 'robots';
+  return { say, ask: L.length < q.n ? `It wants ${q.n} more; ${L.length} can be spared, ${from.size > 1 || L.length === 1 ? src.join(' and ') : `all ${src[0]}`}. Send ${L.length === 1 ? 'it' : 'them'}?` : `Send ${L.length} ${what}${from.size > 1 ? ':' : ''} ${src.join(' and ')}?`, send: L.length };
+}
+/** How long commander g keeps quiet about request q's need once it has been let be: longer when there was nobody to send. */
+function cmdQuiet(g, q) { return q.n && cmdLend(g, 1, q.k).length ? CMD.ask.ignore : CMD.ask.dull; }
+/** Commander g's request `id` answered: Send (what can be spared joins it: how many) or Ignore. -1: it no longer stands. */
+function cmdAnswer(g, id, send) {
+  const o = g.ord, q = o.rq, A = CMD.ask;
+  if (!q || q.id !== id) return -1;
+  const L = send ? cmdLend(g, q.n, q.k).map((e) => e.u) : [], x = o.ax;
+  if (send && !L.length) return 0;
+  delete o.rq; x.k = '';
+  if (!send) { x.q[q.k] = S.time + cmdQuiet(g, q); x.z = S.time + A.next; return 0; }
+  x.z = S.time + A.next; x.q[q.k] = S.time + A.sent;
+  const P = S.players[g.owner]; P.stats.cmdSent = (P.stats.cmdSent || 0) + L.length;
+  if (agMembers(g).length + L.length > g.size) g.size = Math.min(AGROUP.maxSize, agMembers(g).length + L.length);
+  agTake(g, L); for (const u of L) u.grpGo = 1; // (reinforcements on their way: the commander waits for them, CMD.recruit)
+  o.lookT = 0; delete o.wT;
+  return L.length;
+}
+
+/* The goals */
+
+/**
+ * What a commander can be told to do. pts: how many points it takes, `one`: with a building picked, its tile is the
+ * point; check(g, pts, b): '' or why not (b: the enemy building picked, or null); set(g, b): what the goal keeps besides;
+ * think(g, flag, robots): a step of it, once a second, giving where the flag goes; phs: the phases it goes through.
+ */
+const CMD_GOALS = {
+  push: { name: 'Push', pts: [1, 1], one: true, phs: ['', 'gather', 'go', 'strike', 'back', 'keep'], think: (g, r, us) => cmdPush(g, r, us),
+    check: (g, pts, b) => (!pts.length ? 'Pick an enemy building or a spot to take.' : !b && !agSpot(pts[0][0], pts[0][1]) ? 'Pick ground your units can walk to.' : '') },
+  line: { name: 'Hold a line', pts: [2, 5], phs: ['', 'line', 'back'], think: (g, r, us) => cmdLine(g, r, us),
+    check: (g, pts) => {
+      if (pts.length < 2) return 'The line needs 2 points at least.';
+      for (const p of pts) if (!walkable(tIdx(p[0], p[1]))) return 'Pick ground your units can walk to.';
+      let l = 0; for (let k = 1; k < pts.length; k++) l += dist(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
+      return l < 2 ? 'Make the line longer.' : l > CMD.lineMax ? `That line is too long: ${CMD.lineMax} tiles at most.` : '';
+    } },
+  harass: { name: 'Harass', pts: [1, 1], one: true, phs: ['', 'gather', 'strike'], think: (g, r, us) => cmdHarass(g, r, us),
+    check: (g, pts) => (!pts.length ? 'Pick an enemy colony, or the middle of the ground to raid.' : ''),
+    set: (g, b) => { g.ord.co = b ? b.owner : -1; g.ord.tb = 0; } },
+};
+
 /* What each of its robots does */
 
 /** The enemy robot u shoots first, of those it can hit from where it stands: the one nearest to falling, shields last (a Railgunner, Arc Caster or Skirmisher: its own pick). */
@@ -15420,7 +15928,7 @@ function cmdUnit(u, t, r, g, dt, power) {
   let foe = null;
   if (armed && !march) {
     foe = u.fight ? getE(u.fight) : null;
-    const line = o.goal === 'line', look = strike ? (S.time - (g.hitT ?? -99) < 3 ? CMD.reach.strike : CMD.wait) : line ? (t.go ? (S.time - (g.hitT ?? -99) < 3 ? CMD.leash : CMD.wait) : 3.5) : o.ph === 'keep' ? 5 : 4;
+    const line = o.goal === 'line', prey = t.go === 3 && strike, look = prey ? CMD.harass.chase : strike ? (S.time - (g.hitT ?? -99) < 3 ? CMD.reach.strike : CMD.wait) : line ? (t.go ? (S.time - (g.hitT ?? -99) < 3 ? CMD.leash : CMD.wait) : 3.5) : o.ph === 'keep' ? 5 : 4;
     const near = (v) => (strike ? dist2(v.x, v.y, u.x, u.y) <= look * look : dist2(v.x, v.y, hx, hy) <= sq(look + 1));
     if (foe && (foe.dead || foe.ent !== 'u' || !(cmdFoe(u.owner, foe) || (!foe.inside && foes(foe.owner, u.owner) && armyInRange(u, foe))) || !(armyInRange(u, foe) || near(foe)))) foe = null;
     u.scanT -= dt;
@@ -15432,7 +15940,8 @@ function cmdUnit(u, t, r, g, dt, power) {
         let bd = Infinity; foe = null;
         for (const v of S.bots) { if (v.dead || v.owner === u.owner) continue; const d = dist2(v.x, v.y, u.x, u.y); if (d >= bd || d > sq(look + 3) || !cmdFoe(u.owner, v) || (v.id === u.ignoreFoe && S.time < u.ignoreUntil) || !near(v)) continue; bd = d; foe = v; }
         // (nothing that fights: what else of theirs is in reach, Workers and Haulers)
-        if (!foe) foe = nearestEnemyBot(u.owner, u.x, u.y, 2.2, true, false, true, (v) => armyInRange(u, v));
+        // (raiding: Haulers and the like are what they came for, a few tiles off too)
+        if (!foe) foe = nearestEnemyBot(u.owner, u.x, u.y, prey ? CMD.harass.chase : 2.2, true, false, true, (v) => armyInRange(u, v) || (prey && !isArmy(v)));
       }
     }
     u.fight = foe ? foe.id : 0;
@@ -15446,16 +15955,17 @@ function cmdUnit(u, t, r, g, dt, power) {
     if (bt.railgun && u.rc) { u.path = null; railAct(u, foe, power); return; }
     const covered = firingCover(u, foe.x, foe.y, range, dt), inReach = armyInRange(u, foe);
     if (!inReach && !covered) {
-      if (strike && o.tg) { const b = getE(o.tg); if (b && !b.dead && foes(b.owner, u.owner) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= sq(armyBldReach(u)) && dist2(u.x, u.y, foe.x, foe.y) > 9) { strikeBuilding(u, b, dt, power); return; } }
+      if (strike && o.tg && o.goal === 'push') { const b = getE(o.tg); if (b && !b.dead && foes(b.owner, u.owner) && dist2(u.x, u.y, b.x + 0.5, b.y + 0.5) <= sq(armyBldReach(u)) && dist2(u.x, u.y, foe.x, foe.y) > 9) { strikeBuilding(u, b, dt, power); return; } }
       advanceOnBot(u, foe, dt); return;
     }
     u.path = null; u.viaFoe = 0;
     if (inReach && !covered && dist2(u.x, u.y, foe.x, foe.y) < sq(range - 0.04)) spreadOut(u, dt);
-    if (inReach) cmdFire(u, foe, power);
+    if (inReach) { cmdFire(u, foe, power); if (foe.dead && !isArmy(foe) && o.goal === 'harass') o.hu = (o.hu || 0) + 1; }
     return;
   }
+  if (t.go === 3 && strike) { cmdRaider(u, t, r, g, dt, power); return; }
   if (strike && o.pd && S.time - (g.hitT ?? -99) > 3) { const b = getE(o.tg), c = b ? bCentre(b) : cmdAim(g), d = dist(u.x, u.y, c.x, c.y); if (d < o.pd - CMD.pace && d > (b ? armyBldReach(u) : 2) + 0.2) { u.path = null; u.vel = 0; return; } }
-  if (strike && armed && o.tg) {
+  if (strike && armed && o.tg && o.goal === 'push') {
     const b = getE(o.tg);
     if (b && !b.dead && foes(b.owner, u.owner)) {
       const R = armyBldReach(u), d2 = dist2(u.x, u.y, b.x + 0.5, b.y + 0.5);
@@ -15498,12 +16008,12 @@ function cmdFire(u, foe, power) {
   else if (bt.flank) skirmShoot(u, foe, power);
   else if (bt.shield) {
     u.cd = BULWARK.reload * pin; u.fought = 1;
-    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
+    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit', u.x, u.y);
     damageBot(foe, BULWARK.dmg * power, u.x, u.y, false, true);
     for (const sd of [-1, 1]) shotFx(u.x + dcos((u.shAim ?? 0) + sd * 1.57) * 0.08, u.y + dsin((u.shAim ?? 0) + sd * 1.57) * 0.08, foe.x, foe.y, { color: '#c89bff', pulse: true });
   } else {
     u.cd = gunCd(u, 0.9) * pin; u.fought = 1;
-    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit');
+    if (isMe(u.owner) || isMe(foe.owner)) sfx('hit', u.x, u.y);
     if (!useAmmo(u)) return;
     damageBot(foe, Math.max(1, Math.round((2 + (hash2(u.id, S.tick, 7) < 0.5 ? 1 : 0)) * power)), u.x, u.y, false, true);
     shotFx(u.x, u.y, foe.x, foe.y, { color: PLAYER_COLORS[u.owner] });
@@ -15513,29 +16023,24 @@ function cmdFire(u, foe, power) {
 /* The orders */
 
 /**
- * Put a commander on group g: goal 'push' (pts: [the spot], tb: the building to take, 0 none) or 'line' (Hold: pts 2 to 5
- * tiles), style st. A commander already on it takes the new goal and keeps its share. '' or why not.
+ * Put a commander on group g: goal 'push' (pts: [the spot], tb: the building to take, 0 none), 'line' (Hold: pts 2 to 5
+ * tiles) or 'harass' (pts: [the spot], tb: any building of the colony to raid, 0 for the area round the spot), style st. A commander already on it takes the new goal and keeps its share. '' or why not.
  */
 function cmdSet(g, goal, pts, tb, st) {
-  if (goal !== 'push' && goal !== 'line') return 'Unknown goal.';
-  pts = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && inMap(p[0] | 0, p[1] | 0)).map((p) => [p[0] | 0, p[1] | 0]).slice(0, goal === 'push' ? 1 : 5);
+  const G = Object.prototype.hasOwnProperty.call(CMD_GOALS, goal) ? CMD_GOALS[goal] : null;
+  if (!G) return 'Unknown goal.';
+  pts = (Array.isArray(pts) ? pts : []).filter((p) => Array.isArray(p) && inMap(p[0] | 0, p[1] | 0)).map((p) => [p[0] | 0, p[1] | 0]).slice(0, G.pts[1]);
   let b = tb ? getE(tb) : null;
   if (b && (b.dead || b.ent !== 'b' || !foes(b.owner, g.owner))) b = null;
-  if (goal === 'push') {
-    if (b) pts = [[b.x, b.y]];
-    if (!pts.length) return 'Pick an enemy building or a spot to take.';
-    if (!b && !agSpot(pts[0][0], pts[0][1])) return 'Pick ground your units can walk to.';
-  } else {
-    if (pts.length < 2) return 'The line needs 2 points at least.';
-    for (const p of pts) if (!walkable(tIdx(p[0], p[1]))) return 'Pick ground your units can walk to.';
-    let l = 0; for (let k = 1; k < pts.length; k++) l += dist(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
-    if (l < 2) return 'Make the line longer.';
-    if (l > CMD.lineMax) return `That line is too long: ${CMD.lineMax} tiles at most.`;
-  }
+  if (b && G.one) pts = [[b.x, b.y]];
+  const why = G.check(g, pts, b);
+  if (why) return why;
   const was = cmdOn(g) ? g.ord : null;
   if (!was) { g.sz0 = g.size; g.size = AGROUP.maxSize; }
   g.ord = { k: 'cmd', goal, pts, at: 0, tb: b ? b.id : 0, st: CMD_STYLES[st] ? st : was ? was.st : 1, sh: was ? was.sh : cmdShareStart(g.owner), ph: '' };
   if (was && was.acc) g.ord.acc = was.acc;
+  if (was && was.ax && was.ax.q) g.ord.ax = { k: '', s: 0, l: -99, z: S.time + CMD.ask.next, q: was.ax.q }; // (what you told it to leave be, it leaves be)
+  if (G.set) G.set(g, b);
   cmdSay(g.ord, goal === 'line' ? 'line' : 'gather', 0, agMembers(g).length);
   const fl = rallyById(g.flag);
   if (fl) { delete fl.target; delete fl.follow; delete fl.raid; delete fl.safe; delete fl.rad; }

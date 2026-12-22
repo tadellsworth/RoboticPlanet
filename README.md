@@ -4435,9 +4435,11 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   an army group", Dec 2026): a brain for an Army Group. The group's standing order is k `cmd` and all its state is in
   `g.ord` (listed at the top of that section), so pausing, Back to order, recalls, recruits, saves and the hash are the
   group's. Orders: `cmdSet` (gid or 0 with robot ids for a new group; goal `push` with a spot or building, `line` with 2
-  to 5 points; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
-  `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
+  to 5 points, `harass` with a building of the colony or a spot; style; it carries everything the simulation needs, so fronts stay per device), `cmdStyle`, `cmdShare`,
+  `cmdSend` and `cmdIgnore` (a request, by its id), `cmdDismiss` (Hold; the target size it had, `g.sz0`). Any other order dismisses it. People's colonies only: the
   computer rivals don't use them, and a game without one hashes as before.
+  - *Goals* are a table (`CMD_GOALS`): each its points, its check for `cmdSet`, its think and the phases it goes through
+    (which `checkSave` reads too). A new goal is an entry there, its think, and its words in `CMD_SAYS`.
   - *Think* (`cmdThink` from `agTick`, once a second, staggered by group). **Push** (`cmdPush`): *gather* at a muster out
     of guns' reach (`cmdMuster`), mending and reloading (`cmdCare`), until nearly all are there and it is strong enough
     (`cmdAgainst`: enemy robots by the target, its garrison and the guns on the way in, all counted in Warbots, against
@@ -4455,13 +4457,30 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Hold** (`cmdLine`): spread along the line (`cmdSpread`), attacks seen within `CMD.see` tiles gathered into up to
     three bands, each met by `CMD.answer` times its strength, nearest robots first; then back. Below the style's `fall` it
     gives up the line, mends and comes back.
+  - **Harass** (`cmdHarass`, numbers in `CMD.harass`): the army waits at its muster and goes out in packs (`ord.pk`), each
+    with its own way and spot. `cmdPrey` gathers what a raid is worth (`cmdPrize`: a building's cost and use; Haulers and
+    the like; road, track and pipe tiles) into spots, leaves out what guns cover or a guard of `dare` times the pack's
+    strength stands by (robots inside the garrisons there count), weighs the rest by worth against time, and path-finds
+    the best few clear of guns and of the ground enemy robots would reach first. `cmdPack` leads one: to its spot, at it
+    (buildings by as many as each takes, the rest on the road: `cmdRaider`), on to the next, off when `cmdComing` (robots
+    close by, or further off and heading its way) is too strong, home when hurt or short of Ammo. Caught by no more than
+    it can beat, it turns and fights (`turn`); else it runs without stopping to shoot (`u.march`, renewed while they are
+    near) by a way clear of them (`cmdWary`), and heads home if it is still followed after 20 s. The camp fights what it
+    can beat, all of it together (the damaged ones too), and moves off from more (`cmdElsewhere`, `ord.ev`). A pack that
+    loses half its robots makes the commander lie low (`low`, `ord.lo`).
+  - **Requests** (`cmdAsk`, numbers in `CMD.ask`): a think that finds the army short, even once it is mended, says so
+    (`cmdNeed`); after `wait` s on end a request opens (`ord.rq`), one at a time, `next` s apart at least. `cmdLend` picks
+    who can be spared: the Reserve first (but for those the Command Base keeps), then up to half of each group that is
+    not a commander's, paused, attacking, raiding, or near a fight in the last `quiet` s; never a stationed robot. Send
+    puts them in the group as reinforcements, which it waits for; Ignore is quiet about that kind of need for `ignore` s (`dull` s when there was nobody to send).
+    `cmdAskWords` is the text everywhere (message, card, panel), worked out as it is shown.
   - *Shares of new robots* (`cmdTurn` in `agPickFor`): garrisons first; then every commander's share (tens of percent,
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
     commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
     here** on it adds the recruits to the commander's group.
   - *Interface* (end of `js/fronts.js`): Assign a commander, the picks on the map, its part of the group's panel, the line
     or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
-  - Tests: `commander-test.js`, `commander-e2e.js`; benches: `commander-bench.js`, `commander-games.js` (see Tests).
+  - Tests: `commander-test.js`, `commander-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
   storage drops the oldest until the rest fit). The pause menu's **Restore points** item (`#p-checkpoint-group`,
@@ -8169,15 +8188,20 @@ with older line records loads.
 node tools/commander-test.js
 node tools/commander-e2e.js [OUTDIR]
 node tools/commander-bench.js [seeds=12] [only=line,fort] [style=1] [jobs=4] [verbose]
-node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own] [min=30] [diff=normal] [verbose]
+node tools/commander-bench.js only=askpush,askfort,askhold   # its requests ignored, and sent
+node tools/harass-bench.js [seeds=6] [only=open,some,react,strong] [arms=raid,cmd,area] [style=1] [verbose]
+node tools/commander-games.js [seeds=3,11] [arms=cmd,plain,own,ask,quiet] [min=30] [diff=normal] [verbose]
 ```
 
 Commanders: the test (about two minutes) checks the orders and what they refuse, a Push from gathering to holding the
 target, a Hold, taking robots over and back, dismissing, the shares, robots and targets lost, fronts merging, saves in
-every phase and broken ones, and the hash twice over, in a replay and in the lockstep. The e2e clicks through assigning
+every phase and broken ones, requests and raids, and the hash twice over, in a replay and in the lockstep. The e2e clicks through assigning
 one in the browser. The bench gives the same army and target to a plain Army Group order and to a commander, over set-ups
 from an undefended Outpost to a base with seven guns, and Hold against Defend area and Hold; the games run whole matches
-with a colony's army under two commanders (or two plain groups, or the computer's own generals).
+with a colony's army under two commanders (or two plain groups, or the computer's own generals); `ask` and `quiet` keep
+back what the commanders aren't given in the Reserve, and answer every request with Send, or with Ignore. The harass bench
+plays a computer game for 12 minutes to have a colony to raid, then gives the same army a Harass commander or a Raid order
+for 10 more, and counts what the enemy lost against what we did.
 
 ```bash
 node tools/troop-carrier-test.js

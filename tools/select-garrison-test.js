@@ -139,7 +139,7 @@ const SETUP = `newGame({ seed: 61, mode: 'versus', size: 1, rough: 0, rich: 3, e
   check('key: Select garrison is on S', m && m[1] === 's', m && m[1]);
   // The buttons a garrison's panel can show (ids in the building panel code) on S: only Select garrison.
   const onS = [...ui.matchAll(/'(sh-[\w-]+)': \['s'/g)].map((x) => x[1]);
-  check('key: no other garrison panel button is on S (only the Passenger Town\'s Strip)', onS.every((id) => ['sh-selgar', 'sh-strip', 'sh-unstrip'].includes(id)), onS);
+  check('key: no other garrison panel button is on S (only the Passenger Town\'s Strip and the Destroyer\'s Select it)', onS.every((id) => ['sh-selgar', 'sh-strip', 'sh-unstrip', 'sh-dsel'].includes(id)), onS);
   check('key: the panel shows the count on the button', /Select garrison \(\$\{all\}/.test(ui), null);
 }
 
