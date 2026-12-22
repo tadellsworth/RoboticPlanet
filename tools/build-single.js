@@ -195,6 +195,10 @@ const ithacaMap = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art
 // ...and so are its clouds (the Contingency globe's, art/globe/ithaca-clouds.webp, 42 KB).
 const ithacaClouds = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/globe/ithaca-clouds.webp')).toString('base64')}`;
 
+// ...and Contingency's callsign emblems (art/contingency/, about 230 KB: cgsEmblem in js/contingency-setup.js).
+const emblems = {};
+for (const f of fs.readdirSync(path.join(root, 'art/contingency'))) if (f.endsWith('.webp')) emblems['art/contingency/' + f] = `data:image/webp;base64,${fs.readFileSync(path.join(root, 'art/contingency', f)).toString('base64')}`;
+
 // The main menu's Campaigns pictures (art/menu/: small crops of the Lore guide's art) are small enough to go inline too.
 html = html.replace(/src="(art\/menu\/[a-z0-9-]+\.webp)"/g, (m, src) => `src="data:image/webp;base64,${fs.readFileSync(path.join(root, src)).toString('base64')}"`);
 
@@ -204,7 +208,7 @@ html = html
   .replace(/<link rel="apple-touch-icon"[^>]*>\n/, '')
   .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}" type="image/png">`)
   .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`)
-  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
+  .replace(/(<script src="[^"]+"><\/script>\n?)+/, () => `<script>\nwindow.BOTFALL_NO_SW = true;\nwindow.TOD_BUNDLE = true;\nwindow.BIOME_BUNDLE = true;\nwindow.ART_BUNDLE = ${JSON.stringify(ART_GROUPS)};\nwindow.MURMUR_BUNDLE = true;\nwindow.LANDMARK_BUNDLE = true;\nwindow.SPACE_BUNDLE = true;\nwindow.TOWN_BUNDLE = true;\nwindow.WALKER_BUNDLE = true;\nwindow.ORBITAL_BUNDLE = true;\nwindow.RING_BUNDLE = true;\nwindow.GLOBE_BUNDLE = true;\nwindow.LORE_BUNDLE = true;\nwindow.MENU_COLONY_BUNDLE = true;\nwindow.ITHACA_MAP = ${JSON.stringify(ithacaMap)};\nwindow.ITHACA_CLOUDS = ${JSON.stringify(ithacaClouds)};\nwindow.CONT_EMBLEMS = ${JSON.stringify(emblems)};\nwindow.TOD_SHARED = ${JSON.stringify(todShared)};\n${code.replace(/<\/script/g, '<\\/script')}\n</script>\n`);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'terrafall.html');
