@@ -7728,7 +7728,7 @@ js/reshl.js               Highlight a resource (Shift+X, FIND on the minimap): o
 js/render.js              canvas renderer and placeholder art
 js/daynight.js            day and night: the clock, re-lit art sets, grading, headlights, light pools
 js/skies.js               Moving night and Local storms: the rules (part of the simulation)
-js/skies-draw.js          ...and their looks, the card and the chip beside the clock
+js/skies-draw.js          ...and their looks, the card and the countdown under the clock
 js/wildlife.js            the wildlife: animals on the map by biome and time of day, scattered by the fighting (looks only)
 js/ambient.js             cloud shadows by day, remains that overgrow, the Command Bases' beacons by night (looks only)
 js/sunset.js              sunsets and sunrises: each biome's dusk palette, long light, glints, motes, shafts (looks only)

@@ -111,8 +111,6 @@
       <div id="clock" class="chip"></div>
       <!-- The Hard Crossing: the season and the time to the next change (updateSeasonChip in js/ui.js). -->
       <div id="season" class="chip season-chip" hidden></div>
-      <!-- Moving night: when night reaches your base, or ends there (updateNightChip in js/skies-draw.js). -->
-      <div id="night-chip" class="chip night-chip" hidden></div>
       <button id="btn-speed" class="chip chip-btn" aria-label="Game speed" aria-haspopup="true">1×</button>
       <button id="btn-full" class="chip chip-btn" aria-label="Full screen" title="Full screen (Alt+Enter)" hidden></button>
       <button id="btn-pause" class="chip chip-btn" aria-label="Pause menu">
@@ -2158,7 +2156,7 @@
         <p>Two <b>Rules</b> in <b>Custom Game</b> (under <b>Advanced</b>), <b>Multiplayer</b> and <b>Observer</b>, off by default, offered on <b>Large</b> maps and up under the open sky (not in the Hollow or Hollowgate, nor out in space). Turn on either, or both.</p>
         <p><b>Moving night.</b> The planet turns under its sun, and you can see it turn. Night comes in from the <b>east</b> and rolls west across the map, a day still 12 minutes long, so one colony works by lamplight while another has the sun. On a Planetary map some of the planet is always dark.</p>
         <ul class="chain">
-          <li><b>When it reaches you:</b> beside the clock, <b>Night in</b> counts down to dark at your Command Base, and <b>Dawn in</b> to the light. The clock, the sounds and the music follow the place you're looking at. On the minimap the night is a dark band, a warm line where it begins and a pale one where it ends.</li>
+          <li><b>When it reaches you:</b> under the clock, <b>Night in</b> counts down to dark at your Command Base, and <b>Dawn in</b> to the light. The clock, the sounds and the music follow the place you're looking at. On the minimap the night is a dark band, a warm line where it begins and a pale one where it ends.</li>
           <li><b>The Murmur</b> come up only where it is dark, and go home as the light reaches them: the danger travels with the night. Nests in the east wake first. You're warned about a minute before it reaches yours.</li>
           <li><b>Guns reach a tile less into the dark</b>, turrets and robots alike, every colony's and the Murmur's targets too, unless the ground there is <b>lit</b>: within 3 tiles of a building at work (not a Wall, a Gate or a bridge, and not one that is cut off). Select a gun at night and the part of its circle it can't see to is shaded blue. An attack at night gets a step closer; a lit base keeps its guns' full reach.</li>
         </ul>

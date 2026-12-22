@@ -221,7 +221,10 @@ command deck seen in the dark: glass readouts over the planet.
   numbers move: each goods counter is three digits wide whatever it holds, in tabular figures; the rate a minute sits
   small under the number, out of the flow; a shortage is a small magenta-red dot inside the counter's top right corner
   (and its ring), never a dot over the bar's edge. Short of room it gives up, in order, the rates (still in the counter's
-  tip), the callsign block and the gaps (below 1600 px), then takes two fixed rows of seven (below 1270 px). Panels dock
+  tip), the callsign block and the gaps (below 1600 px), then takes two fixed rows of seven (below 1270 px). Where the readouts would still meet, at any width (all fourteen
+  goods, stocks of four digits, a season's chip), it takes the same steps by itself, your local time going before the
+  second row and the season and buttons shrinking last (`fitTopbar`), and stays there. A new readout goes in the clock's second line if it can, not in a chip of its own
+  (Moving night's countdown: `nightLine`). Panels dock
   under the bar, never over its buttons. Coral in a list is for what needs you or is under way (the bot being built);
   a plain status ("none queued") is quiet grey.
 - **Panels and screens fit the screen.** On a computer a long panel goes wider and lays out in two columns (three on a

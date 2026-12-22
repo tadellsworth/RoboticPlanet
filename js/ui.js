@@ -12802,6 +12802,35 @@ function objectiveText() {
     : 'Gather warbots in Outposts near the rival, then tap the <b>rival Command Base</b> and send them in to capture it.';
 }
 
+/**
+ * The top bar's readouts never lie over each other: where the goods don't fit beside the counts and the clock (all fourteen
+ * of them, stocks of four digits, the season's chip), the bar tightens a step at a time, as it does on a narrower screen:
+ * 1 without the rates and the callsign, 2 without your local time, 3 the goods in two rows, 4 the season under its time and
+ * without the count of free Workers (style.css, #topbar.fit1 to fit4).
+ * It holds still: measured only when something in it gets longer or the screen changes, and it never loosens in between.
+ */
+function fitTopbar() {
+  const bar = $('topbar'), row = bar.querySelector('.toprow');
+  const len = (e) => e.textContent.length, key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', S.seed].join(); // (measured again once the fonts are in)
+  let n = 0;
+  for (const g of GOODS) if (!UI.goodEls[g].hidden) n += 20 + Math.max(3, UI.goodEls[g].lastChild.textContent.length);
+  n = [n, len($('pop')), len($('clock')), $('season').hidden ? 0 : len($('season')), $('wallclock').hidden ? 0 : len($('wallclock'))];
+  const F = UI.barFit;
+  if (F && F.key === key && F.n.every((v, k) => v >= n[k])) return;
+  const from = F && F.key === key ? F.at : 0;
+  UI.barFit = { key, n: F && F.key === key ? F.n.map((v, k) => Math.max(v, n[k])) : n, at: from };
+  const over = () => {
+    let r = 0;
+    for (const g of GOODS) { const e = UI.goodEls[g]; if (!e.hidden) r = Math.max(r, e.getBoundingClientRect().right); }
+    return r > row.getBoundingClientRect().left - 2 && Math.abs(row.getBoundingClientRect().top - $('goods').getBoundingClientRect().top) < 30; // (on a phone they are rows of their own)
+  };
+  for (let k = from; k <= 4; k++) {
+    for (let q = 1; q <= 4; q++) bar.classList.toggle('fit' + q, q <= k);
+    UI.barFit.at = k;
+    if (!over()) break;
+  }
+}
+
 function updateHUD() {
   const goods = playerGoods(ME);
   for (const g of GOODS) {
@@ -12837,11 +12866,12 @@ function updateHUD() {
   if (cs && cs.dataset.k !== CALLSIGNS[ME] + PLAYER_COLORS[ME]) { cs.dataset.k = CALLSIGNS[ME] + PLAYER_COLORS[ME]; cs.style.setProperty('--pc', PLAYER_COLORS[ME]); $('callsign-name').textContent = callsign(ME); }
   // With day and night on, the time of day leads (a sun, a half-lit disc at dawn and dusk, a moon).
   const tn = todName(), tod = todEnabled() ? `<span class="tod-mark" style="color:${{ morning: '#ffb38a', day: '#ffd166', evening: '#ff8a4a', night: '#b8c8ff' }[tn]}">${tn === 'night' ? '☾' : '☀'}</span> ` : '';
-  const ct = (todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
+  const nl = typeof nightLine === 'function' ? nightLine() : null; // (Moving night: when it reaches your base; js/skies-draw.js. The sun or moon still says how light it is where you look.)
+  const ct = (nl ? nl.html : todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
   if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
-  $('clock').title = todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '';
+  $('clock').title = (todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '') + (nl ? ' where you are looking. ' + nl.title : '');
   updateSeasonChip(); // (The Hard Crossing: the season)
-  updateNightChip(); // (Moving night: when it reaches your base; js/skies-draw.js)
+  fitTopbar();
   updateWinCard(); // (first: folded under the Goal chip, it leaves a summary there)
   updateGupCard(); // (the Great Uplink win: a transmission's countdown, for every colony)
   goalsHUD(); // (Colony free play: the goals button beside the Goal card, js/goals.js)

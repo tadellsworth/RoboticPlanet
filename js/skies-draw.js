@@ -518,21 +518,18 @@ function stormSound() {
 /** How hard a local storm blows at the middle of the view (js/wildlife.js: the birds keep down), 0..1. */
 function stormHush() { const s = S.ls ? stormSound() : null; return s && s.k > 0.4 ? s.k : 0; }
 
-/* ------------------------------------------------------------------ the chip beside the clock and the card at the top */
+/* ------------------------------------------------------------------ the countdown under the clock and the card at the top */
 
 function skyMmss(t) { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
-/** With Moving night, beside the clock: when night reaches your base, or ends there. */
-function updateNightChip() {
-  const el = $('night-chip');
-  if (!el) return;
+/** With Moving night, the clock's second line: when night reaches your base, or ends there ({ html, title }), or null. */
+function nightLine() {
   const L = S && S.mn && skyMoving() && !(typeof watching === 'function' && watching()) && S.players[ME] ? getE(S.players[ME].lander) : null;
-  if (!L || L.dead) { if (!el.hidden) el.hidden = true; return; }
+  if (!L || L.dead) return null;
   const c = mnClock(L.x + 0.5, L.y + 0.5), dark = c >= NIGHT_FROM && c < NIGHT_TO, left = dark ? NIGHT_TO - c : mnUntil(L.x + 0.5, L.y + 0.5), soon = !dark && left <= 60;
-  const html = `<small class="ck-l">${dark ? 'Dawn in' : 'Night in'}</small><span class="ck-v"><span class="nc-mark">${dark ? '☀' : '☾'}</span> ${skyMmss(left)}</span>`;
-  if (el.innerHTML !== html) el.innerHTML = html;
-  el.classList.toggle('dark', dark); el.classList.toggle('soon', soon);
-  el.title = dark ? 'It is night at your Command Base. Guns reach a tile less into the dark, unless a building at work lights the ground there; the Murmur come up only where it is dark.' : 'Night comes in from the east and crosses the planet to the west. This is when it reaches your Command Base.';
-  el.hidden = false;
+  return {
+    html: `<small class="ck-l ck-night${dark ? ' dark' : soon ? ' soon' : ''}">${dark ? 'Dawn in' : 'Night in'} ${skyMmss(left)}</small>`,
+    title: dark ? 'It is night at your Command Base. Guns reach a tile less into the dark, unless a building at work lights the ground there; the Murmur come up only where it is dark.' : 'Night comes in from the east and crosses the planet to the west. This is when it reaches your Command Base.',
+  };
 }
 
 /** The storms' card at the top: what is coming or blowing, where from your base, how long, and Go. */
