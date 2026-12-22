@@ -162,11 +162,17 @@ function cglTint(run, targets) {
   hg.setTransform(0.5, 0, 0, 0.5, 0, 0); hg.fillStyle = '#000'; hg.fillRect(0, 0, W, H); hg.fillStyle = '#fff';
   const path = (t, g) => {
     g.beginPath();
-    for (const r of CGS.rings[t] || []) for (const off of [-W, 0, W]) {
-      const n = r.lon.length;
-      for (let i = 0; i < n; i++) { const x = (r.lon[i] + 180) / 360 * W + off, y = (90 - r.lat[i]) / 180 * H; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
-      if (r.pole) { g.lineTo((r.lon[n - 1] + 180) / 360 * W + off, r.pole > 0 ? -2 : H + 2); g.lineTo((r.lon[0] + 180) / 360 * W + off, r.pole > 0 ? -2 : H + 2); }
-      g.closePath();
+    for (const r of CGS.rings[t] || []) {
+      const n = r.lon.length, X = (i, off) => (r.lon[i] + 180) / 360 * W + off, way = r.lon[n - 1] < r.lon[0] ? -1 : 1;
+      for (const k of [-1, 0, 1]) {
+        const off = k * W * way;
+        for (let i = 0; i < n; i++) { const x = X(i, off), y = (90 - r.lat[i]) / 180 * H; if (i || (r.pole && k > -1)) g.lineTo(x, y); else g.moveTo(x, y); }
+        if (!r.pole) g.closePath();
+      }
+      if (r.pole) { // (round a pole: one band right across, closed well past the picture's edge, so no seam where it comes round)
+        const y = r.pole > 0 ? -60 : H + 60;
+        g.lineTo(X(n - 1, W * way), y); g.lineTo(X(0, -W * way), y); g.closePath();
+      }
     }
   };
   const rgba = (hex, a) => { const c = cgRgb(hex); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
