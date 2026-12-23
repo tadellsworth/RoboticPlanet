@@ -2675,6 +2675,13 @@ function walkPick(p, idle, ks, goal, budget) {
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
   }
+  // None on the job's own ground, only across the water (a ferry line joins the two, S.zone): the way to one is by that ferry, so
+  // the walk on is to the Port it calls at. (Only where an Outpost goes up by a held mast, S.terr.post: until Dec 23 2026 the
+  // Workers a Ferry had put down beside its site were turned away, all of them, and nobody mended it once it stood.)
+  if (S.terr && S.terr.post && chargers.size) {
+    const Z = walkZones(), z = Z[goal];
+    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].port && Z[tIdx(b.x, b.y)] === z && ferryLink(tIdx(b.x, b.y)) >= 0) chargers.add(tIdx(b.x, b.y));
+  }
   // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
   // walkField. The same answer as the search below would come to, without it.)
   if (WALK_JOB.passTiles - budget.tiles >= WALK_JOB.many && left <= WALK_JOB.few && chargers.size && info.every((c) => c.top)) {
