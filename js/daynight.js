@@ -44,17 +44,18 @@ const TOD_MODE_NAMES = { cycle: 'Cycle', day: 'Always day', night: 'Always night
  * the Murmur in the game it can't be always day (they live by the night: the cycle shows instead), and an
  * always-night map (the Hollow) is always night. The game's own logic never reads any of this (see murmurNight).
  */
-function todMode() { const f = todForced(); return f === 'night' ? 'night' : f === 'murmur' && TOD.mode === 'day' ? 'cycle' : TOD.mode; }
+function todMode() { const f = todForced(); return f === 'night' ? 'night' : f === 'moving' || (f === 'murmur' && TOD.mode === 'day') ? 'cycle' : TOD.mode; }
 /** The setting as kept on this device, whatever the game overrules. */
 function todStored() { return TOD.mode; }
 /**
  * Does the game overrule the setting? 'night': a map where it's always night (the Hollow: no daylight underground but
  * down the breach shafts; SHAPE_PRESETS alwaysNight), whatever the setting and photo mode's slider; 'murmur': the
- * Murmur are in the game, so no always day (TOD.force, set by ui.js); else ''. Looks only: the game itself never asks
+ * Murmur are in the game, so no always day (TOD.force, set by ui.js); 'moving': Moving night, always the cycle; else ''. Looks only: the game itself never asks
  * what the light is (the Murmur's nights and surges come from its clock: murmurNight).
  */
 function todForced() {
   if (typeof S !== 'undefined' && S && S.settings && typeof SHAPE_PRESETS !== 'undefined' && (SHAPE_PRESETS[S.settings.shape || 0] || {}).alwaysNight && !todHeld()) return 'night';
+  if (typeof S !== 'undefined' && S && S.mn && !todHeld()) return 'moving'; // (Moving night: every place has its hour, and the guns go by it: js/skies.js)
   try { return typeof TOD.force === 'function' ? TOD.force() || '' : ''; } catch (e) { return ''; }
 }
 function setTodMode(m) {
@@ -94,6 +95,7 @@ function todNow() {
   if (TOD.over != null && todForced() !== 'night') return todAt(TOD.over);
   const m = todMode();
   if (m === 'night') return todMix('night', 'night', 0);
+  if (typeof skyMoving === 'function' && skyMoving()) return skyStateAt(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   // (Under the Ring's shadow, night at midday: the game's own event, whatever the setting. ECLIPSE, js/sim.js)
   const k = S && !todHeld() && S.ecl && typeof eclDepth === 'function' ? eclDepth() : 0;
   if (k > 0) return todMix('day', 'night', k * ECLIPSE.dark);
@@ -109,6 +111,7 @@ function todFrame() {
   const st = todNow();
   TOD.state = st;
   TOD.active = st.a !== 'day' || st.b !== 'day';
+  const moving = typeof skyFrame === 'function' && S && (skyFrame(), SKY.on);
   const over = TOD.over != null && todForced() !== 'night'; // (photo mode's time of day: its sets load whatever the setting)
   const m = todMode();
   if (!S || (!over && ((m === 'day' && !(S.ecl && S.ecl.t1 > 0)) || (todHeld() && m !== 'night')))) { for (const name in TOD.sets) todDropSet(name); return; } // (switched off, or held at day: nothing is kept)
@@ -116,6 +119,7 @@ function todFrame() {
   const at = over ? TOD.over : S.time;
   const want = m === 'night' && !over ? new Set(['night']) : new Set([st.a, st.b, todAt(at + 45).a, todAt(at + 45).b]);
   if (S.ecl && S.ecl.t1 > 0) want.add('night'); // (the Ring's shadow coming: its night sprites loaded ahead, ECLIPSE)
+  if (moving) for (const n of ['morning', 'evening', 'night']) want.add(n); // (Moving night: every hour is somewhere on the map, and the view can jump to it)
   want.delete('day');
   for (const name of want) todLoadSet(name);
   for (const name in TOD.sets) if (!want.has(name)) todDropSet(name);
@@ -520,11 +524,13 @@ function glowDisc(color) {
  * without the wider glow round them.) With the road art in (ART_GUIDE Batch 67) the roads on open ground light from the
  * night glow map instead (roadGlowTile: the kerb's soft light in the owner's colour, the cat's-eyes); that map has only
  * GLOW_PX pixels a tile, so the kerb's own line and a tunnel's lamps are laid over it here from the art at the screen's
- * sharpness, and bridges' decks are drawn here whole.
+ * sharpness, and bridges' decks are drawn here whole. (Moving night, with several lights in view: each tile is lit as the
+ * night is there, still straight on the screen: skyGlow's layer is half its size, and a thin line stretched from it blurs.)
  */
 function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
-  if (!TOD.active || !(TOD.state.lights > 0.01) || !S.road) return;
-  const W = S.W, H = S.H, on = TOD.state.lights, inset = 0.09;
+  const mix = typeof SKY !== 'undefined' && SKY.mixed;
+  if (!S.road || !(mix ? SKY.segs.some((g) => g.st.lights > 0.01) : TOD.active && TOD.state.lights > 0.01)) return;
+  const W = S.W, H = S.H, all = TOD.state.lights, inset = 0.09;
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1);
   const j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(H - 1, Math.ceil(v1.y) + 1);
   const road = (i, j) => i >= 0 && j >= 0 && i < W && j < H && S.road[j * W + i];
@@ -532,10 +538,13 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * W + i;
     if (!S.road[t] || S.bAt[t] || murmurDarkAt(i, j)) continue; // (where the Murmur put the lights out: dark)
-    if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push(t); continue; } // (a tunnel's roof has no kerbs: its lamps, below)
-    if (art && S.terrain[t] === T_GROUND) { kerbs.push(t); continue; } // (the road art's glow is baked: roadGlowTile; its lines here)
-    if (S.pave[t] === 3) { lanes.push(t); continue; } // (an Express lane lights its own cat's-eyes and median: below)
-    const o = wayOwner(t), key = (o >= 0 ? o : 'n') + (S.pave[t] === 2 ? 'a' : 'r');
+    const on = mix ? skyStateAt(i + 0.5, j + 0.5).lights : all; // (how lit the road is here)
+    if (!(on > 0.01)) continue;
+    if (S.terrain[t] === T_ROCK && ART['tunnel-road-ew-glow']) { bores.push([t, on]); continue; } // (a tunnel's roof has no kerbs: its lamps, below)
+    if (art && S.terrain[t] === T_GROUND) { kerbs.push([t, on]); continue; } // (the road art's glow is baked: roadGlowTile; its lines here)
+    if (S.pave[t] === 3) { lanes.push([t, on]); continue; } // (an Express lane lights its own cat's-eyes and median: below)
+    // (the bridges' lines are stroked together: by owner, surface and, in twelfths, how lit they are)
+    const o = wayOwner(t), key = (o >= 0 ? o : 'n') + (S.pave[t] === 2 ? 'a' : 'r') + (mix ? Math.ceil(on * 12) : '');
     const P = paths[key] || (paths[key] = new Path2D());
     const x0 = ox + (i + inset) * z, x1 = ox + (i + 1 - inset) * z, y0 = oy + (j + inset) * z, y1 = oy + (j + 1 - inset) * z;
     // Along each side with no road beside it; joined straight on through to the next road tile.
@@ -547,17 +556,16 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
-  for (const t of kerbs) {
+  for (const [t, on] of kerbs) {
     const pc = roadArt(t), o = pc ? wayOwner(t) : -1, line = pc && roadTint(pc.mask + '-strip', (o >= 0 && PLAYER_COLORS[o]) || '#ffd9a0', z * (R.dpr || 1));
     if (!line) continue;
     ctx.globalAlpha = on * ((S.pave[t] || 1) >= 2 ? 0.85 : 0.7);
     ctx.drawImage(line, ox + (t % W) * z, oy + ((t / W) | 0) * z, z, z);
   }
   // (a tunnel's lamps the same: sharp here over their soft light in the glow map)
-  ctx.globalAlpha = on * 0.75;
-  for (const t of bores) roadTunnelGlow(ctx, t % W, (t / W) | 0, t, { x: ox + (t % W) * z, y: oy + ((t / W) | 0) * z, z });
+  for (const [t, on] of bores) { ctx.globalAlpha = on * 0.75; roadTunnelGlow(ctx, t % W, (t / W) | 0, t, { x: ox + (t % W) * z, y: oy + ((t / W) | 0) * z, z }); }
   for (const key in paths) {
-    const o = key.slice(0, -1), col = o === 'n' ? '#ffd9a0' : PLAYER_COLORS[+o] || '#ffd9a0', asph = key.endsWith('a');
+    const [, o, sf, q] = /^(n|\d+)([ar])(\d*)$/.exec(key), col = o === 'n' ? '#ffd9a0' : PLAYER_COLORS[+o] || '#ffd9a0', asph = sf === 'a', on = q ? Math.min(1, q / 12) : all;
     ctx.strokeStyle = col;
     if (gfx().night) { ctx.globalAlpha = on * (asph ? 0.2 : 0.13); ctx.lineWidth = Math.max(2, z * 0.11); ctx.stroke(paths[key]); } // the glow
     ctx.globalAlpha = on * (asph ? 0.85 : 0.6); ctx.lineWidth = Math.max(1, z * 0.028); ctx.stroke(paths[key]); // the strip
@@ -567,8 +575,8 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
   // (drawn by the lane whose partner lies south or east). A lane worn through is asphalt, and dark.
   if (lanes.length) {
     const e = Math.max(1.2, z * 0.06), LW = 28 / 32, e0 = (1 - LW) / 2, e1 = 1 - e0;
-    ctx.globalAlpha = on * 0.9;
-    for (const t of lanes) {
+    for (const [t, on] of lanes) {
+      ctx.globalAlpha = on * 0.9;
       const i = t % W, j = (t / W) | 0, r = S.road[t], ew = r === 2 || r === 4, m = laneMate(t), lo = m === 0 || m === 3, hi = m === 2 || m === 1;
       const in0 = e0 + (lo ? 4.5 : 3.5) / 32, in1 = e1 - (hi ? 4.5 : 3.5) / 32, mid = (in0 + in1) / 2;
       const dot = (along, across, col) => { ctx.fillStyle = col; const px = ox + (ew ? i + along : i + across) * z, py = oy + (ew ? j + across : j + along) * z; ctx.fillRect(px - e / 2, py - e / 2, e, e); };
@@ -577,7 +585,6 @@ function drawRoadGlow(ctx, ox, oy, z, v0, v1) {
         const o = wayOwner(t), col = o >= 0 ? PLAYER_COLORS[o] || '#ffd9a0' : '#ffd9a0';
         ctx.fillStyle = col; ctx.globalAlpha = on * 0.7;
         if (ew) ctx.fillRect(ox + i * z, oy + (j + e1) * z - e * 0.4, z, e * 0.8); else ctx.fillRect(ox + (i + e1) * z - e * 0.4, oy + j * z, e * 0.8, z);
-        ctx.globalAlpha = on * 0.9;
       }
     }
   }

@@ -12,7 +12,7 @@
  * down into the atmosphere; now and then the Wren comes in on its supply loop from the edge of the system.
  *
  * Drawn on its own canvas (#menu-planet), under the menu card, with a soft vignette behind the card so it stays clear. The
- * planet's face is the atlas (LORE.md: The atlas): art/lore/ithaca-map.webp, made by tools/atlas/atlas.py, its colour the
+ * planet's face is the atlas (LORE.md: The atlas): art/lore/ithaca-map.webp, made by tools/atlas/make.py, its colour the
  * map and its alpha the colonies' lights (mplAtlas); its clouds, and the face itself if the picture can't be had, are
  * made once from a fixed seed (mplMakeMap), a few rows a frame at launch; the sphere is shaded from it per
  * pixel in a small image; the sky, the star's glow and the flashes are sprites made once. A dozen frames a second at most,
@@ -169,7 +169,7 @@ function mplClouds(M) {
 
 /** The face from the atlas picture (art/lore/ithaca-map.webp; in the one-file build, inline as window.ITHACA_MAP): its
  * colour is the map (longitude −180° at the left edge, north up) and its alpha the night lights (255 none, 254 down to
- * 225 ever brighter: towns along the coasts and in the territories' hearts, made by tools/atlas/atlas.py). M.atlas becomes
+ * 225 ever brighter: towns along the coasts and in the territories' hearts, made by tools/atlas/make.py). M.atlas becomes
  * 'ok', or 'no' (no picture, or a page opened from a file, whose canvas can't be read): then the rows' own face stays. */
 function mplAtlas(M) {
   const img = new Image();
@@ -185,8 +185,9 @@ function mplAtlas(M) {
         M.tex[t * 3] = d[t * 4]; M.tex[t * 3 + 1] = d[t * 4 + 1]; M.tex[t * 3 + 2] = d[t * 4 + 2];
         M.lights[t] = a < 255 && a >= 200 ? Math.min(255, 140 + (254 - a) * 4) : 0;
         const r = d[t * 4], gg = d[t * 4 + 1], b = d[t * 4 + 2];
-        M.land[t] = b > r + 14 && b >= gg - 6 ? 0 : 255; // (the sea, for the sun's glint on it)
+        M.land[t] = b > r + 14 && b >= gg - 6 && r < gg && gg < 170 ? 0 : 255; // (the sea, for the sun's glint on it: not the Bloom's violet, nor the ice)
       }
+      mplSoften(M);
       M.atlas = 'ok';
     } catch (e) { M.atlas = 'no'; }
   };
@@ -194,28 +195,40 @@ function mplAtlas(M) {
   img.src = (typeof window !== 'undefined' && window.ITHACA_MAP) || 'art/lore/ithaca-map.webp';
 }
 
+/** The atlas's lights are single texels: each spread over its neighbours, falling off, so a town is a glow and not a block.
+ * (Till the finer picture of them comes, mplHd, and for good in the one-file build.) */
+function mplSoften(M) {
+  const { W, H, lights } = M, K = [1, 4, 6, 4, 1], a = new Float32Array(W * H);
+  for (let t = 0; t < W * H; t++) if (lights[t]) { const j = t - t % W; for (let k = 0; k < 5; k++) a[j + (t - j + k - 2 + W) % W] += lights[t] * K[k] / 16; }
+  for (let t = 0; t < W * H; t++) { let v = 0; for (let k = 0; k < 5; k++) v += (a[t + (k - 2) * W] || 0) * K[k] / 16; lights[t] = v < 8 ? 0 : v * 1.4; }
+}
+
 /** The sharper colour for the big planet of the menu's Home: the Contingency globe's surface (art/globe/ithaca-2048.webp,
- * the same map), drawn into the map's colour once both it and the atlas are in (the atlas keeps the lights and the sea).
+ * the same map), drawn into the map's colour once both it and the atlas are in, and its night lights with it (the atlas keeps the sea).
  * Not in the one-file build, which carries only the small atlas inline: there the atlas, drawn up smoothly, is the face. */
 function mplHd(M) {
   if (typeof window !== 'undefined' && window.ITHACA_MAP) return;
-  const img = new Image();
-  img.onload = () => {
-    const put = () => {
-      if (M.atlas === 'wait') { setTimeout(put, 200); return; }
-      if (M.atlas !== 'ok') return;
-      try {
-        const c = document.createElement('canvas');
-        c.width = M.W; c.height = M.H;
-        const g = c.getContext('2d');
-        g.drawImage(img, 0, 0, M.W, M.H);
-        const d = g.getImageData(0, 0, M.W, M.H).data;
-        for (let t = 0; t < M.W * M.H; t++) { M.tex[t * 3] = d[t * 4]; M.tex[t * 3 + 1] = d[t * 4 + 1]; M.tex[t * 3 + 2] = d[t * 4 + 2]; }
-      } catch (e) { /* (a page opened from a file: the atlas stays) */ }
+  const into = (src, set) => {
+    const img = new Image();
+    img.onload = () => {
+      const put = () => {
+        if (M.atlas === 'wait') { setTimeout(put, 200); return; }
+        if (M.atlas !== 'ok') return;
+        try {
+          const c = document.createElement('canvas');
+          c.width = M.W; c.height = M.H;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0, M.W, M.H);
+          const d = g.getImageData(0, 0, M.W, M.H).data;
+          for (let t = 0; t < M.W * M.H; t++) set(t, d, t * 4);
+        } catch (e) { /* (a page opened from a file: the atlas stays) */ }
+      };
+      put();
     };
-    put();
+    img.src = src;
   };
-  img.src = 'art/globe/ithaca-2048.webp';
+  into('art/globe/ithaca-2048.webp', (t, d, k) => { M.tex[t * 3] = d[k]; M.tex[t * 3 + 1] = d[k + 1]; M.tex[t * 3 + 2] = d[k + 2]; });
+  into('art/globe/ithaca-night.webp', (t, d, k) => { M.lights[t] = d[k] < 24 ? 0 : Math.min(255, d[k] * 1.5); });
 }
 
 /** Sprites, made once: a soft disc in colour rgb with alpha falling to the edge (hard: a brighter core). */
@@ -376,7 +389,8 @@ function mplShade(t, st) {
     const fk = L0.fk[j], air = L0.air[j];
     r = r * fk + 77 * air; g = g * fk + 140 * air; b = b * fk + 255 * air;
     const night = L0.night[j];
-    if (night > 0) { const Lt = M.lights[ti] / 255; if (Lt) { const a = Lt * night * (1 - 0.7 * cl); r += 255 * a; g += 190 * a; b += 110 * a; } }
+    if (night > 0) { const Lt = M.lights[ti] / 255; if (Lt) { const a = Lt * night * fk * fk * (1 - 0.7 * cl); // (dimmer toward the edge, through more air)
+      r += 255 * a; g += 190 * a; b += 110 * a; } }
     const o = k * 4;
     px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255 * e;
   }

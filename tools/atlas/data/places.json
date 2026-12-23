@@ -1,0 +1,965 @@
+{
+ "territories": [
+  {
+   "i": 0,
+   "id": "pathfinder",
+   "name": "Pathfinder's Landing",
+   "region": "rust",
+   "at": [
+    -119.4,
+    23.4
+   ],
+   "share": 0.0283
+  },
+  {
+   "i": 1,
+   "id": "redwash",
+   "name": "Redwash Flats",
+   "region": "rust",
+   "at": [
+    -158.0,
+    30.4
+   ],
+   "share": 0.0282
+  },
+  {
+   "i": 2,
+   "id": "dustgate",
+   "name": "Dustgate",
+   "region": "rust",
+   "at": [
+    -101.4,
+    -13.2
+   ],
+   "share": 0.044
+  },
+  {
+   "i": 3,
+   "id": "ironbluff",
+   "name": "Ironbluff",
+   "region": "rust",
+   "at": [
+    -149.2,
+    -11.8
+   ],
+   "share": 0.0436
+  },
+  {
+   "i": 4,
+   "id": "passenger",
+   "name": "Passenger Town",
+   "region": "green",
+   "at": [
+    -80.0,
+    28.3
+   ],
+   "share": 0.0241
+  },
+  {
+   "i": 5,
+   "id": "tallpine",
+   "name": "Tallpine",
+   "region": "green",
+   "at": [
+    -57.8,
+    59.6
+   ],
+   "share": 0.0222
+  },
+  {
+   "i": 6,
+   "id": "stillwater",
+   "name": "Stillwater",
+   "region": "green",
+   "at": [
+    -103.9,
+    51.2
+   ],
+   "share": 0.0136
+  },
+  {
+   "i": 7,
+   "id": "goldleaf",
+   "name": "Goldleaf",
+   "region": "ember",
+   "at": [
+    -168.9,
+    62.4
+   ],
+   "share": 0.0155
+  },
+  {
+   "i": 8,
+   "id": "foxford",
+   "name": "Foxford",
+   "region": "ember",
+   "at": [
+    -123.2,
+    65.9
+   ],
+   "share": 0.0114
+  },
+  {
+   "i": 9,
+   "id": "herdway",
+   "name": "Herdway",
+   "region": "grass",
+   "at": [
+    -27.9,
+    25.5
+   ],
+   "share": 0.029
+  },
+  {
+   "i": 10,
+   "id": "ledger",
+   "name": "Ledger Post",
+   "region": "grass",
+   "at": [
+    11.4,
+    40.3
+   ],
+   "share": 0.0359
+  },
+  {
+   "i": 11,
+   "id": "windsweep",
+   "name": "Windsweep",
+   "region": "grass",
+   "at": [
+    -10.0,
+    -1.2
+   ],
+   "share": 0.0236
+  },
+  {
+   "i": 12,
+   "id": "delta",
+   "name": "the Delta",
+   "region": "black",
+   "at": [
+    -27.6,
+    -30.8
+   ],
+   "share": 0.0271
+  },
+  {
+   "i": 13,
+   "id": "heron",
+   "name": "Heron Reach",
+   "region": "black",
+   "at": [
+    7.9,
+    -31.5
+   ],
+   "share": 0.0241
+  },
+  {
+   "i": 14,
+   "id": "northcap",
+   "name": "Northcap",
+   "region": "polar",
+   "at": [
+    -100,
+    80
+   ],
+   "share": 0.0214
+  },
+  {
+   "i": 15,
+   "id": "southcap",
+   "name": "Southcap",
+   "region": "polar",
+   "at": [
+    40,
+    -80
+   ],
+   "share": 0.0264
+  },
+  {
+   "i": 16,
+   "id": "ringfall",
+   "name": "Ringfall Basin",
+   "region": "cinder",
+   "at": [
+    78.2,
+    -25.8
+   ],
+   "share": 0.0352
+  },
+  {
+   "i": 17,
+   "id": "ashfield",
+   "name": "Ashfield",
+   "region": "cinder",
+   "at": [
+    117.6,
+    -42.4
+   ],
+   "share": 0.0316
+  },
+  {
+   "i": 18,
+   "id": "cinderrift",
+   "name": "Cinder Rift",
+   "region": "cinder",
+   "at": [
+    57.8,
+    -57.5
+   ],
+   "share": 0.0228
+  },
+  {
+   "i": 19,
+   "id": "terraces",
+   "name": "the Terraces",
+   "region": "steam",
+   "at": [
+    112.3,
+    18.5
+   ],
+   "share": 0.0292
+  },
+  {
+   "i": 20,
+   "id": "geyser",
+   "name": "Geyser Field",
+   "region": "steam",
+   "at": [
+    76.1,
+    15.6
+   ],
+   "share": 0.031
+  },
+  {
+   "i": 21,
+   "id": "palmkeys",
+   "name": "Palm Keys",
+   "region": "shoals",
+   "at": [
+    -59.9,
+    2.6
+   ],
+   "share": 0.008
+  },
+  {
+   "i": 22,
+   "id": "lantern",
+   "name": "Lantern Reef",
+   "region": "shoals",
+   "at": [
+    -59.2,
+    -18.5
+   ],
+   "share": 0.0056
+  },
+  {
+   "i": 23,
+   "id": "violet",
+   "name": "Violet Reach",
+   "region": "bloom",
+   "at": [
+    146.8,
+    -23.7
+   ],
+   "share": 0.0393
+  },
+  {
+   "i": 24,
+   "id": "bloomedge",
+   "name": "Bloom Edge",
+   "region": "bloom",
+   "at": [
+    150.6,
+    16.3
+   ],
+   "share": 0.0313
+  }
+ ],
+ "regions": {
+  "rust": "THE RUST",
+  "green": "GREENREACH",
+  "ember": "EMBERWOOD",
+  "grass": "THE LONG GRASS",
+  "black": "BLACKWATER",
+  "polar": "THE POLAR CAPS",
+  "cinder": "CINDERLANDS",
+  "steam": "STEAMWELLS",
+  "shoals": "THE SHOALS",
+  "bloom": "THE BLOOM"
+ },
+ "landmarks": [
+  {
+   "kind": "uplink",
+   "name": "Northcap Uplink",
+   "at": [
+    -80,
+    79
+   ],
+   "territory": "northcap"
+  },
+  {
+   "kind": "uplink",
+   "name": "Lantern Reef Uplink",
+   "at": [
+    -56,
+    -18
+   ],
+   "territory": "lantern"
+  },
+  {
+   "kind": "uplink",
+   "name": "Stillwater Uplink",
+   "at": [
+    -104,
+    54
+   ],
+   "territory": "stillwater"
+  },
+  {
+   "kind": "hull",
+   "name": "the Pathfinder's hull",
+   "at": [
+    -116,
+    29
+   ],
+   "territory": "pathfinder"
+  },
+  {
+   "kind": "town",
+   "name": "Passenger Town",
+   "at": [
+    -84,
+    34
+   ],
+   "territory": "passenger"
+  },
+  {
+   "kind": "post",
+   "name": "Ledger Post",
+   "at": [
+    0,
+    38
+   ],
+   "territory": "ledger"
+  },
+  {
+   "kind": "post",
+   "name": "Spring Market",
+   "at": [
+    76,
+    14
+   ],
+   "territory": "geyser"
+  },
+  {
+   "kind": "wreck",
+   "name": "wreck of the Kestrel",
+   "at": [
+    -30,
+    -20
+   ],
+   "territory": "delta"
+  },
+  {
+   "kind": "wreck",
+   "name": "wreck of the Ninth Survey",
+   "at": [
+    118,
+    -36
+   ],
+   "territory": "ashfield"
+  },
+  {
+   "kind": "wreck",
+   "name": "wreck of the Halvard",
+   "at": [
+    -166,
+    64
+   ],
+   "territory": "goldleaf"
+  },
+  {
+   "kind": "spire",
+   "name": "the Ring Shard Spire",
+   "at": [
+    78,
+    -25
+   ],
+   "territory": "ringfall"
+  },
+  {
+   "kind": "place",
+   "name": "the Long Falls",
+   "at": [
+    -74,
+    61
+   ],
+   "territory": "tallpine"
+  },
+  {
+   "kind": "place",
+   "name": "the Stone Forest",
+   "at": [
+    -156,
+    35
+   ],
+   "territory": "redwash"
+  },
+  {
+   "kind": "place",
+   "name": "Glass Lake",
+   "at": [
+    -130,
+    82
+   ],
+   "territory": "northcap"
+  },
+  {
+   "kind": "place",
+   "name": "the Clock Geyser",
+   "at": [
+    110,
+    19
+   ],
+   "territory": "terraces"
+  },
+  {
+   "kind": "breach",
+   "name": "the Breach Fields",
+   "at": [
+    144,
+    -15
+   ],
+   "territory": "violet"
+  }
+ ],
+ "seas": [
+  {
+   "name": "THE WARM SEA",
+   "at": [
+    -88,
+    -52
+   ]
+  },
+  {
+   "name": "THE NARROWS",
+   "at": [
+    37,
+    0
+   ]
+  },
+  {
+   "name": "THE LONG SEA",
+   "at": [
+    -157,
+    -59
+   ]
+  },
+  {
+   "name": "THE COLD SEA",
+   "at": [
+    78,
+    60
+   ]
+  },
+  {
+   "name": "THE GREY SOUND",
+   "at": [
+    -8,
+    -62
+   ]
+  }
+ ],
+ "borders": [
+  {
+   "between": [
+    "pathfinder",
+    "redwash"
+   ],
+   "along": "mountains",
+   "height": 0.45
+  },
+  {
+   "between": [
+    "ironbluff",
+    "pathfinder"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "dustgate",
+    "pathfinder"
+   ],
+   "along": "mountains",
+   "height": 0.4
+  },
+  {
+   "between": [
+    "dustgate",
+    "ironbluff"
+   ],
+   "along": "mountains",
+   "height": 0.35
+  },
+  {
+   "between": [
+    "ironbluff",
+    "redwash"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "passenger",
+    "pathfinder"
+   ],
+   "along": "mountains",
+   "height": 1.0
+  },
+  {
+   "between": [
+    "dustgate",
+    "passenger"
+   ],
+   "along": "mountains",
+   "height": 0.8
+  },
+  {
+   "between": [
+    "pathfinder",
+    "stillwater"
+   ],
+   "along": "mountains",
+   "height": 0.95
+  },
+  {
+   "between": [
+    "foxford",
+    "pathfinder"
+   ],
+   "along": "mountains",
+   "height": 0.9
+  },
+  {
+   "between": [
+    "foxford",
+    "redwash"
+   ],
+   "along": "mountains",
+   "height": 0.8
+  },
+  {
+   "between": [
+    "goldleaf",
+    "redwash"
+   ],
+   "along": "mountains",
+   "height": 0.7
+  },
+  {
+   "between": [
+    "foxford",
+    "goldleaf"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "foxford",
+    "stillwater"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "foxford",
+    "tallpine"
+   ],
+   "along": "mountains",
+   "height": 0.6
+  },
+  {
+   "between": [
+    "stillwater",
+    "tallpine"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "passenger",
+    "stillwater"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "passenger",
+    "tallpine"
+   ],
+   "along": "mountains",
+   "height": 0.4
+  },
+  {
+   "between": [
+    "herdway",
+    "tallpine"
+   ],
+   "along": "open",
+   "height": 0
+  },
+  {
+   "between": [
+    "herdway",
+    "ledger"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "herdway",
+    "windsweep"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "ledger",
+    "windsweep"
+   ],
+   "along": "mountains",
+   "height": 0.45
+  },
+  {
+   "between": [
+    "delta",
+    "windsweep"
+   ],
+   "along": "mountains",
+   "height": 0.5
+  },
+  {
+   "between": [
+    "heron",
+    "windsweep"
+   ],
+   "along": "mountains",
+   "height": 0.5
+  },
+  {
+   "between": [
+    "delta",
+    "heron"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "ashfield",
+    "ringfall"
+   ],
+   "along": "mountains",
+   "height": 0.7
+  },
+  {
+   "between": [
+    "cinderrift",
+    "ringfall"
+   ],
+   "along": "mountains",
+   "height": 0.6
+  },
+  {
+   "between": [
+    "ashfield",
+    "cinderrift"
+   ],
+   "along": "mountains",
+   "height": 0.8
+  },
+  {
+   "between": [
+    "geyser",
+    "ringfall"
+   ],
+   "along": "mountains",
+   "height": 0.5
+  },
+  {
+   "between": [
+    "geyser",
+    "terraces"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "bloomedge",
+    "terraces"
+   ],
+   "along": "mountains",
+   "height": 0.9
+  },
+  {
+   "between": [
+    "terraces",
+    "violet"
+   ],
+   "along": "mountains",
+   "height": 0.9
+  },
+  {
+   "between": [
+    "bloomedge",
+    "violet"
+   ],
+   "along": "river",
+   "height": 0
+  },
+  {
+   "between": [
+    "ashfield",
+    "violet"
+   ],
+   "along": "mountains",
+   "height": 0.7
+  },
+  {
+   "between": [
+    "delta",
+    "lantern"
+   ],
+   "along": "open",
+   "height": 0
+  },
+  {
+   "between": [
+    "foxford",
+    "northcap"
+   ],
+   "along": "open",
+   "height": 0
+  },
+  {
+   "between": [
+    "goldleaf",
+    "northcap"
+   ],
+   "along": "open",
+   "height": 0
+  },
+  {
+   "between": [
+    "northcap",
+    "tallpine"
+   ],
+   "along": "open",
+   "height": 0
+  },
+  {
+   "between": [
+    "cinderrift",
+    "southcap"
+   ],
+   "along": "open",
+   "height": 0
+  }
+ ],
+ "crossings": [
+  [
+   "dustgate",
+   "palmkeys"
+  ],
+  [
+   "passenger",
+   "palmkeys"
+  ],
+  [
+   "windsweep",
+   "geyser"
+  ],
+  [
+   "windsweep",
+   "ringfall"
+  ],
+  [
+   "ledger",
+   "geyser"
+  ],
+  [
+   "ledger",
+   "ringfall"
+  ],
+  [
+   "heron",
+   "cinderrift"
+  ],
+  [
+   "bloomedge",
+   "goldleaf"
+  ],
+  [
+   "bloomedge",
+   "redwash"
+  ],
+  [
+   "bloomedge",
+   "ironbluff"
+  ],
+  [
+   "violet",
+   "goldleaf"
+  ],
+  [
+   "violet",
+   "redwash"
+  ],
+  [
+   "violet",
+   "ironbluff"
+  ],
+  [
+   "palmkeys",
+   "lantern"
+  ]
+ ],
+ "ranges": [
+  [
+   [
+    -170,
+    20,
+    0.5
+   ],
+   [
+    -168,
+    -8,
+    0.7
+   ],
+   [
+    -158,
+    -26,
+    0.4
+   ]
+  ],
+  [
+   [
+    -34,
+    26,
+    0.3
+   ],
+   [
+    -30,
+    8,
+    0.4
+   ]
+  ],
+  [
+   [
+    8,
+    56,
+    0.5
+   ],
+   [
+    24,
+    40,
+    0.6
+   ]
+  ],
+  [
+   [
+    164,
+    26,
+    0.6
+   ],
+   [
+    166,
+    10,
+    0.5
+   ],
+   [
+    164,
+    -20,
+    0.6
+   ]
+  ],
+  [
+   [
+    52,
+    -52,
+    0.7
+   ],
+   [
+    80,
+    -62,
+    0.8
+   ],
+   [
+    110,
+    -58,
+    0.7
+   ]
+  ],
+  [
+   [
+    -92,
+    60,
+    0.5
+   ],
+   [
+    -60,
+    64,
+    0.7
+   ],
+   [
+    -40,
+    58,
+    0.5
+   ]
+  ],
+  [
+   [
+    68,
+    24,
+    0.5
+   ],
+   [
+    66,
+    6,
+    0.5
+   ]
+  ]
+ ],
+ "basin": {
+  "at": [
+   77,
+   -24
+  ],
+  "radius": 6.8
+ },
+ "rift": [
+  [
+   40,
+   -52
+  ],
+  [
+   58,
+   -53
+  ],
+  [
+   78,
+   -58
+  ]
+ ]
+}

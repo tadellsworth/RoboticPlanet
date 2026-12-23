@@ -200,7 +200,7 @@ function qolHudTick() {
     el.classList.toggle('full', !!QOL.full[g]);
   }
   // The robot limit.
-  const n = botCount(ME), lim = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS, pop = $('pop');
+  const n = botCount(ME), lim = botCap(ME), pop = $('pop');
   const near = n >= lim * 0.9;
   pop.classList.toggle('cap', near);
   if (near && !pop.querySelector('.pop-cap')) pop.insertAdjacentHTML('beforeend', ` <span class="pop-cap">${n}/${lim}</span>`);
@@ -208,6 +208,7 @@ function qolHudTick() {
   const lvl = n >= lim ? 2 : near ? 1 : 0;
   if (lvl > QOL.botWarn) toast(lvl === 2 ? `Robot limit reached (${lim}): the Bot Foundries stop. Recycle spare robots to make room.` : `${n} of ${lim} robots: close to the robot limit.`, 'warn');
   if (lvl > QOL.botWarn || n < lim * 0.85) QOL.botWarn = lvl;
+  fitTopbar(); // (the limit's count makes the bar longer: js/ui.js)
 }
 
 /* ------------------------------------------------------------------ save slots */
@@ -232,7 +233,7 @@ function slotHas(n) { try { return !!localStorage.getItem(SLOT_PREFIX + n); } ca
 function metaOf(g, name, at) {
   const mis = g.mission && typeof MISSIONS !== 'undefined' ? MISSIONS.find((d) => d.id === g.mission.id) : null;
   const biome = g.settings && g.settings.biome;
-  const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (biome ? ` · ${regionName(biome, true)}` : '');
+  const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (g.region ? ' · Ithaca I' : biome ? ` · ${regionName(biome, true)}` : '');
   return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : 'Versus', time: +g.time || 0 };
 }
 

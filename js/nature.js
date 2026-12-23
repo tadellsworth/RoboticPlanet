@@ -71,7 +71,7 @@ function natState() {
 function natStill() { return typeof LESS_MOTION !== 'undefined' && !!LESS_MOTION && LESS_MOTION.matches; }
 function natSaver() { return typeof gfxStep === 'function' && gfxStep() === 'saver'; }
 /** The biome's look outdoors (the Hollow is underground: no sky). */
-function natSky() { return !(S.hollow || biome() === 'hollow'); }
+function natSky() { return !(S.hollow || viewBiome() === 'hollow'); }
 
 /* ------------------------------------------------------------------ the wind */
 
@@ -367,7 +367,7 @@ function natSheen(ctx, ox, oy, z) {
  * planet's seed and the game clock, as the weather itself (the same spells as weatherAt, the one before this one too).
  */
 function natureWet() {
-  if (!S || !S.settings || !weatherOn() || WEATHER.kinds[biome()] !== 'rain') return 0;
+  if (!S || !S.settings || !weatherOn() || WEATHER.kinds[viewBiome()] !== 'rain') return 0;
   const t = S.time, L = WEATHER.slot, n = Math.floor(t / L), seed = (S.seed || 1) | 0;
   let w = 0;
   for (const m of [n, n - 1]) {
@@ -455,7 +455,7 @@ function natWetNight(ctx, ox, oy, z, v0, v1, w) {
  * night setting, photo mode's slider).
  */
 function natureFrost() {
-  const k = NATFX.frost[biome()];
+  const k = NATFX.frost[viewBiome()];
   if (!k || !S || !weatherOn() || typeof TOD === 'undefined' || R.void) return 0; // (no air on The Ring: no frost)
   const x = natDayPos();
   if (x === null) return 0;
@@ -473,6 +473,7 @@ function natDayPos() {
   if (TOD.over != null && todForced() !== 'night') return ((TOD.over % TOD_LEN) + TOD_LEN) % TOD_LEN;
   const m = todMode();
   if (m !== 'cycle' || todHeld() || !S) return null;
+  if (S.mn) return mnClock(R.cam.x, R.cam.y); // (Moving night: where you're looking)
   return ((S.time % TOD_LEN) + TOD_LEN) % TOD_LEN;
 }
 
@@ -607,7 +608,7 @@ function natNightSky(ctx, ox, oy, z, night) {
   const gr = g.createLinearGradient(cx - gx, cy - gy, cx + gx, cy + gy);
   gr.addColorStop(0, `rgba(${Rg.rgb},${a})`); gr.addColorStop(1, `rgba(${Rg.rgb},${a * 0.35})`);
   g.fillStyle = gr; g.fillRect(0, 0, bw, bh);
-  const cols = NATFX.aurora[biome()], aurora = cols && !natSaver() && clear > 0.05;
+  const cols = NATFX.aurora[viewBiome()], aurora = cols && !natSaver() && clear > 0.05;
   if (aurora) {
     g.lineCap = 'round';
     for (let n = 0; n < 3; n++) {
@@ -650,7 +651,7 @@ function natSkyFlat(ox, oy, z) {
   if (night <= 0.02) return null;
   natState();
   const clear = natClear();
-  if (NATFX.aurora[biome()] && !natSaver() && clear > 0.05) return null; // (the aurora's curtains: natNightSky draws the lot)
+  if (NATFX.aurora[viewBiome()] && !natSaver() && clear > 0.05) return null; // (the aurora's curtains: natNightSky draws the lot)
   const Rg = natRing(), a = 0.6 * Rg.k * (0.55 + 0.45 * clear), len = Math.max(S.W, S.H) * z * 0.6;
   // where the screen's middle falls along the gradient (0 at its start, 1 at its end), as natNightSky lays it
   const gx = Math.cos(Rg.ang) * len, gy = Math.sin(Rg.ang) * len, cx = ox + (S.W / 2) * z, cy = oy + (S.H / 2) * z;
@@ -764,7 +765,7 @@ function natWater(ctx, ox, oy, z, v0, v1, night) {
     }
   }
   ctx.restore();
-  if (!still && z >= 12 && biome() !== 'polar') natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night);
+  if (!still && z >= 12 && viewBiome() !== 'polar') natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night);
 }
 
 /** Small waves lapping along the shores: a line of foam that runs up the beach and slides back, a little apart on each tile. */
@@ -804,7 +805,7 @@ function natShores(ctx, ox, oy, z, i0, i1, j0, j1, T, night) {
 /* ------------------------------------------------------------------ the planet view */
 
 /** The haze colour of the land here ('r,g,b'). */
-function natHaze() { return NATFX.haze[biome()] || NATFX.haze.desert; }
+function natHaze() { return NATFX.haze[viewBiome()] || NATFX.haze.desert; }
 
 /**
  * Beyond the map's edges (called by drawOffMap): the land carries on, unplayable and faded: the map's own ground mirrored
@@ -862,7 +863,7 @@ function natOffBake(ox, oy, z, pad, key, haze) {
  */
 function natOffTouch(i, j) {
   const C = NAT.off;
-  if (!C || C.stale || C.of !== S || !(i < C.l || j < C.t || i >= S.W - C.r || j >= S.H - C.b)) return;
+  if (!C || C.stale || C.of !== S || !((S.region ? i >= S.W - C.l || i < C.r : i < C.l || i >= S.W - C.r) || j < C.t || j >= S.H - C.b)) return;
   if (C.dirty.size >= 64) C.stale = true; else C.dirty.add(j * S.W + i);
 }
 
@@ -880,7 +881,7 @@ function natOffMend(C, z, haze) {
     const i = t % S.W, j = (t - i) / S.W;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
       if (!a && !b) continue;
-      const [xa, xb] = span(a, i * z, (i + 1) * z, x0, mw), [ya, yb] = span(b, j * z, (j + 1) * z, y0, mh);
+      const [xa, xb] = S.region ? [x0 + a * mw + i * z, x0 + a * mw + (i + 1) * z] : span(a, i * z, (i + 1) * z, x0, mw), [ya, yb] = span(b, j * z, (j + 1) * z, y0, mh);
       const X0 = Math.floor((xa - m) * d) / d, Y0 = Math.floor((ya - m) * d) / d; // (on whole device pixels: a clean cut)
       P.rect(X0, Y0, Math.ceil((xb + m) * d) / d - X0, Math.ceil((yb + m) * d) / d - Y0);
     }
@@ -907,7 +908,8 @@ function natOffDraw(ctx, ox, oy, z, vw, vh, d, haze) {
     if (!a && !b) continue;
     const x = ox + a * mw, y = oy + b * mh;
     if (x > vw || y > vh || x + mw < 0 || y + mh < 0) continue;
-    ctx.setTransform(d * (a ? -1 : 1), 0, 0, d * (b ? -1 : 1), d * (a ? x + mw : x), d * (b ? y + mh : y));
+    const fx = a && !S.region; // (Ithaca I: past its east edge comes its west one, as the planet is round; the ice still mirrors)
+    ctx.setTransform(d * (fx ? -1 : 1), 0, 0, d * (b ? -1 : 1), d * (fx ? x + mw : x), d * (b ? y + mh : y));
     ctx.drawImage(R.map, 0, 0, mw, mh);
   }
   ctx.setTransform(d, 0, 0, d, 0, 0);

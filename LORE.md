@@ -72,11 +72,13 @@ The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. 
 
 ### The atlas
 
-The owner approved this map on Nov 21, 2026. It is the one map of the planet, used by both campaigns, the menu planet and
+The owner approved this map on Nov 21, 2026, and its new drawing (coastlines, mountains and colours; the same regions,
+territories and names) on Dec 22, 2026. It is the one map of the planet, used by both campaigns, the menu planet and
 the Lore guide.
 
 - **The map:** `art/lore/atlas.webp`, with views of the globe in `art/lore/atlas-globe.webp`.
-- **How it is made:** the script `tools/atlas/atlas.py` draws it, so a change to the map is a change to that script.
+- **How it is made:** the scripts in `tools/atlas/` draw it (`make.py`; the shape is `shape.py`, the lettering `atlas.py`), so a
+  change to the map is a change to those scripts.
 
 ![Ithaca I, the atlas](art/lore/atlas.webp)
 

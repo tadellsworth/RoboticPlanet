@@ -8,7 +8,8 @@
  * pause menu, gives it up as a loss with a retreat.
  *
  * In the game, S.contingency holds what the match needs to know: the run's seed and the battle's id, the seats' sides,
- * the cap (25 minutes, 35 at a home), the hold for a battle against the Murmur alone, the defender's seat and the
+ * the cap (25 minutes, 35 at a home), the hold for a battle against the Murmur alone, the defender's seat, each seat's
+ * callsign and sealed orders (cs, ord: contEffect and contKit; js/contingency-orders.js has the numbers) and the
  * colours (look: each seat in its callsign's colour). contBattleCheck runs from the simulation a few times a second:
  * deterministic, it reads only the game.
  */
@@ -18,20 +19,27 @@ const CONT_MEGA_TYPE = { lance: 'lance', ray: 'sunder', dome: 'dome', city: 'cit
 const CONT_IN_BATTLE = ['drop', 'ringfall', 'flare'];
 /** The kit's warbots: how many land with the base (and how many more for the defender), and when the rest come (s). */
 const CONT_WAVES = { first: 4, defender: 2, at: [180, 360] };
+/** Contract Crews' hires, played in a battle as the cards are ('crew' in a seat's hand): not a card, it's paid for in Reserve when the battle is over. */
+const CONT_CREW_CARD = { name: 'Hire a crew', desc: `${CONT_FX.crewBots} warbots land by your base for ${CONT_FX.crewCost} Reserve, paid when the battle is over` };
+function contCardInfo(k) { return k === 'crew' ? CONT_CREW_CARD : CONT_CARDS[k]; }
 const CONT_DROP = { warbots: 6, reach: 4 }, CONT_RINGFALL = { hits: 5, spread: 2 }, CONT_FLARE = { bat: 20 };
 const CONT_GOODS = { ore: 'ore', fiber: 'fiber', stone: 'stone', crude: 'crude', fuel: 'fuel', crystal: 'crystal' };
 
-/** The new-game options for battle b of the run (its setup builds the kits). */
-function contBattleOptions(run, b) {
+/**
+ * The new-game options for battle b of the run (its setup builds the kits). people: how many of its seats, from the
+ * first, people play (one, unless several people fight in it: js/contingency-mp-play.js).
+ */
+function contBattleOptions(run, b, people = 1) {
   const B = contBattleSetup(run, b), def = B.seat.findIndex((x) => x.defender);
   const used = B.seat.map((x) => x.cs), look = used.concat([0, 1, 2, 3].filter((c) => !used.includes(c))).join('');
   return {
     seed: B.seed, mode: B.mode, size: B.size, rough: 1, rich: 1, shape: B.shape, biome: B.biome, players: Math.max(2, B.seat.length),
-    difficulty: B.difficulty, styles: B.seat.slice(1).map((x) => x.doctrine), murmur: B.murmur, victory: B.victory, events: false, mega: true,
+    difficulty: B.difficulty, humans: B.seat.map((x, p) => p).slice(0, people), styles: B.seat.slice(people).map((x) => x.doctrine), murmur: B.murmur, victory: B.victory, events: false, mega: true,
     setup(S) {
       S.contingency = { run: run.seed, battle: b.id, turn: run.turn, at: b.at, kind: B.kind, sides: B.seat.map((x) => x.side), def,
         cap: B.minutes * 60, hold: B.hold * 60, harrow: B.harrow ? 0 : -1, look, mega0: B.mega ? CONT_MEGA_TYPE[B.mega] : null,
-        ironman: !!run.opts.ironman, torch: [], waves: B.seat.map(() => 0), waveN: 0, hands: B.seat.map((X) => contBattleHand(run, X)), pre: B.seat.map((X) => (X.card && CONT_IN_BATTLE.includes(X.card) ? 0 : -1)), used: B.seat.map(() => []), surge: -1, slot: typeof contSlotActive === 'function' ? contSlotActive() : 0 };
+        ironman: !!run.opts.ironman, torch: [], waves: B.seat.map(() => 0), waveN: 0, hands: B.seat.map((X) => contBattleHand(run, X)), pre: B.seat.map((X) => (X.card && CONT_IN_BATTLE.includes(X.card) ? 0 : -1)), used: B.seat.map(() => []), surge: -1, slot: !run.mp && typeof contSlotActive === 'function' ? contSlotActive() : 0,
+        cs: B.seat.map((X) => X.cs), ord: B.seat.map((X) => X.orders.slice()), convoy: B.seat.map((X) => (X.convoy ? 1 : 0)), ...(run.mp ? { mp: people } : {}) }; // (cs, ord: the factions; convoy: 1 due, 2 come. Arrays only, and after `slot`: saves are looked over as text, contSavedBattle)
       // the territory's landmark (js/landmarks.js), before the kits land: a wreck whose log this run has already has none to give
       const lm = contLandmark(b.at);
       if (lm && b.kind !== 'hollow') lmSetup(lm, B.seed, !!LANDMARKS[lm].wreck && (run.logs || []).includes(LANDMARKS[lm].wreck));
@@ -55,18 +63,33 @@ function contKit(S, p, X, B) {
   const k = (X.stars - 1) / 4; // (1 star: the basic stock; 5 stars: about a 10-minute colony's worth)
   for (const g in START_STOCK) L.stock[g] = (L.stock[g] || 0) + Math.round(START_STOCK[g] * 2.5 * k);
   L.stock.ore = (L.stock.ore || 0) + Math.round(30 * k);
-  for (const r of X.supply) if (CONT_GOODS[r]) L.stock[CONT_GOODS[r]] = (L.stock[CONT_GOODS[r]] || 0) + 15;
+  const has = (o) => X.orders.includes(o), X0 = CONT_FX;
+  for (const r of X.supply) if (CONT_GOODS[r]) L.stock[CONT_GOODS[r]] = (L.stock[CONT_GOODS[r]] || 0) + 15 * (has('shafts') ? X0.shaftGoods : 1);
+  // the sealed orders that are done before the landing: Turbo Motors and road paid for, Nanite Repair, Mk II kit, Fuel
+  const done = (t) => { P.tech = P.tech || {}; P.tech[t] = true; };
+  if (has('interstate')) { done('motors'); P.roadCredit = P.roadCredit || {}; P.roadCredit.cement = (P.roadCredit.cement || 0) + Math.round(X0.freeRoad * roadCost(p).cement * 1000) / 1000; }
+  if (has('regrowth')) done('nanites');
+  if (has('patterns')) {
+    P.refits = P.refits || {};
+    for (const t of ['warbot', 'bulwark']) P.refits[t] = Math.max(1, P.refits[t] || 0);
+    for (const u of S.bots) if (!u.dead && u.owner === p && u.type === 'warbot') { u.maxHp = refitHp(p, 'warbot'); u.hp = u.maxHp; }
+  }
+  if (has('biofuel')) L.stock.fuel = (L.stock.fuel || 0) + X0.biofuel;
   const have = S.bots.filter((u) => !u.dead && u.owner === p && u.type === 'warbot').length;
-  // the kit's warbots: CONT_WAVES.first land with the base (more for a defender), the rest in waves from the Carrier
-  const now = Math.min(X.warbots, CONT_WAVES.first + (X.defender ? CONT_WAVES.defender : 0));
+  // the kit's warbots: CONT_WAVES.first land with the base (more for a defender, and any crew hired before it), the rest in waves from the Carrier
+  const now = Math.min(X.warbots, CONT_WAVES.first + (X.defender ? CONT_WAVES.defender : 0) + X0.crewBots * (X.crew || 0));
   for (let n = have; n < now; n++) enterBuilding(addBot(p, 'warbot', L.x, L.y), L);
   if (S.contingency) S.contingency.waves[p] = Math.max(0, X.warbots - Math.max(now, have));
+  if (has('patterns')) for (let n = 0; n < X.groups; n++) enterBuilding(addBot(p, 'bulwark', L.x, L.y), L);
   const put = (type, stock) => { const s = aiFindSpot(p, type, L); return s ? preBuild(p, type, s.x, s.y, { road: true, reach: 4, stock }) : null; };
   if (X.refits.includes('outpost')) put('outpost');
   // Sealed Research: its Research Lab upgrade, done; Torch Doctrine: its Torches burn the Murmur harder (contTorch)
   if (X.sealed && TECHS[X.sealed]) { P.tech = P.tech || {}; P.tech[X.sealed] = true; }
   if (X.refits.includes('torch') && S.contingency && !S.contingency.torch.includes(p)) S.contingency.torch.push(p);
   if (X.refits.includes('foundry')) put('foundry');
+  if (has('works')) put('keep');
+  if (has('biofuel')) preBuild(p, 'generator', L.x + 3, L.y, { road: true, reach: 6, stock: { fuel: BDEFS.generator.fuelCap } }); // (no factories for aiFindSpot to site it by yet: they go up round it)
+  if (has('seawall') && navalMap()) put('port');
   if (X.defender) {
     if (B.fort >= 1) { put('turret', { crystal: 20 }); put('turret', { crystal: 20 }); }
     if (B.fort >= 2) { put('keep'); contWalls(S, p); }
@@ -120,32 +143,41 @@ function contPlayBattle(run, b) {
       if (j) localStorage.removeItem(k);
     } catch (e) { /* storage unavailable */ }
   }
+  contHideGlobe();
+  if (saved) { continueGame(); return; }
+  clearSave();
+  contBegin(run, b, contBattleOptions(run, b));
+  saveGame();
+}
+/** From the globe to a game: its screen and its music away. */
+function contHideGlobe() {
   $('screen-contingency').hidden = true;
   CG.on = false; cancelAnimationFrame(CG.raf);
   if (typeof musicLore === 'function') { MUSIC.loreLevel = null; musicLore(false); }
-  if (saved) { continueGame(); return; }
-  clearSave();
-  newGame({ ...contBattleOptions(run, b), scars: typeof scarsPref === 'function' ? scarsPref() : 'full' });
+}
+/** Battle b made and on the screen, with its briefing. ready: what's to be done once the game is there and before it's shown. */
+function contBegin(run, b, opts, ready) {
+  newGame({ scars: typeof scarsPref === 'function' ? scarsPref() : 'full', ...opts });
+  if (ready) ready();
   UI.lastGame = null;
   enterGame();
   updateHUD();
   placeMinimap();
   const B = contBattleSetup(run, b), C = S.contingency;
   S.msgs.length = 0;
-  const foes = C.sides.slice(1).map((s) => `${contSideName(run, s)} (${PERSONALITIES[run.sides[s].doctrine].name})`);
+  const foes = C.sides.filter((s, p) => p !== ME).map((s) => `${contSideName(run, s)} (${cgWho(run, s)})`);
   postMsg(ME, `Terrafall complete: ${contName(b.at)}, ${CONT_REGIONS[CONT_MAP.T[b.at].region][0]}. Arrival clock: T+${run.turn}.`, 0, 0, 'info');
   if (B.mode === 'colony') postMsg(ME, b.kind === 'hollow' ? 'The Hollow assault: destroy the Deep\'s mound.' : `The Murmur hold this ground. Hold for ${B.hold} minutes, or clear the nests.`, 0, 0, 'warn');
   else postMsg(ME, `${foes.join(' and ')} ${foes.length > 1 ? 'are' : 'is'} here. ${B.victory === 'uplinks' ? 'Uplinks victory: hold the most.' : 'Capture their Command Base.'} At ${B.minutes} minutes the land held decides it${C.def >= 0 ? ', and a close count goes to the defender' : ''}. Withdraw is in the pause menu.`, 0, 0, 'info');
   $('br-title').textContent = `Battle for ${contName(b.at)}`;
   showBriefing();
-  saveGame();
 }
 /** The saved game's Contingency battle, if the save is one: { run, battle }. */
-function contSavedBattle() {
+function contSavedBattle(key = SAVE_KEY) {
   try {
-    const j = localStorage.getItem(SAVE_KEY); if (!j) return null;
-    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j);
-    return m ? { run: +m[1], battle: +m[2], slot: sl ? +sl[1] : 0 } : null;
+    const j = localStorage.getItem(key); if (!j) return null;
+    const m = /"contingency":\{"run":(\d+),"battle":(\d+)/.exec(j), sl = /"contingency":\{[^{}]*?"slot":(\d+)/.exec(j), at = /"contingency":\{[^{}]*?"at":(\d+)/.exec(j);
+    return m ? { run: +m[1], battle: +m[2], at: at ? +at[1] : -1, slot: sl ? +sl[1] : 0 } : null;
   } catch (e) { return null; }
 }
 /** Is battle b of this run waiting, begun, to be resumed (in the normal save, or kept beside its campaign)? */
@@ -173,6 +205,8 @@ function contBattleCheck() {
     });
     C.waveN++;
   }
+  // Relay Convoys: a Troop Carrier drives in from the edge of the map
+  if (C.convoy && S.time >= CONT_FX.convoyAt) C.convoy.forEach((due, p) => { if (due === 1) { C.convoy[p] = 2; contConvoy(p); } });
   // the Harrow comes up six minutes in, at the nest nearest your landing, where the Murmur are at full strength
   if (C.harrow === 0 && S.time >= 360 && typeof spawnHarrow === 'function') {
     C.harrow = 1;
@@ -189,37 +223,83 @@ function contBattleCheck() {
   if (C.hold && S.time >= C.hold) { S.winner = 0; S.endHow = 'hold'; return; }
   if (C.kind === 'murmur' && S.time > 60 && !S.buildings.some((x) => !x.dead && x.type === 'nest')) { S.winner = 0; S.endHow = 'capture'; return; } // (the nests cleared)
   if (S.mode === 'colony' && S.players[0].out) { S.winner = 1; S.endHow = 'capture'; return; }
-  if (S.time < C.cap) return;
+  if (S.time < C.cap && !(C.mp && S.players.slice(0, C.mp).every((P) => P.out))) return; // (or everyone who plays it is out: the land held decides between the computer's)
   // the cap: scored on land held (the Domination count); a close count goes to the defender
   const land = S.players.map(() => 0);
   for (let t = 0; t < S.W * S.H; t++) { const o = S.owner[t]; if (o >= 0 && o < land.length && !S.players[o].out) land[o]++; }
   let best = 0;
-  for (let p = 1; p < land.length; p++) if (land[p] > land[best]) best = p;
+  for (let p = 1; p < land.length; p++) if (land[p] > land[best] || (S.players[best].out && !S.players[p].out && !S.players[p].absent)) best = p;
   if (C.def >= 0 && C.def !== best && !S.players[C.def].out && land[C.def] >= land[best] * 0.9) best = C.def;
   if (S.mode === 'colony') best = 0;
   S.winner = best; S.endHow = 'domination';
 }
 
+/**
+ * Relay Convoys: seat p's Troop Carrier, CONT_FX.convoyBots warbots aboard, comes in at the edge of the map nearest its
+ * base (never on a foe's side; on an island, as far along its own ground as it goes) and drives to the base on a ride of
+ * its own (rideStep: it lets them out short of danger). The carrier stays: a Barracks takes it in.
+ */
+function contConvoy(p) {
+  const P = S.players[p], L = P && !P.out && getE(P.lander);
+  if (!L || L.dead) return false;
+  const W = S.W, H = S.H, foes = S.players.filter((Q) => Q.id !== p && !Q.absent && !Q.out).map((Q) => getE(Q.lander)).filter((x) => x && !x.dead);
+  const open = (t) => walkable(t) && !S.bAt[t] && S.terrain[t] === T_GROUND, by = [];
+  for (let j = L.y - 3; j <= L.y + 3; j++) for (let i = L.x - 3; i <= L.x + 3; i++) if (inMap(i, j) && open(tIdx(i, j))) by.push([i, j]);
+  by.sort((a, b) => dist2(a[0], a[1], L.x, L.y) - dist2(b[0], b[1], L.x, L.y) || a[1] - b[1] || a[0] - b[0]);
+  if (!by.length) return false;
+  const z = S.zone[tIdx(by[0][0], by[0][1])];
+  let best = -1, bv = Infinity;
+  for (let t = 0; t < W * H; t++) {
+    if (S.zone[t] !== z || !open(t)) continue;
+    const i = t % W, j = (t / W) | 0, d = Math.sqrt(dist2(i, j, L.x, L.y)), edge = Math.min(i, j, W - 1 - i, H - 1 - j) <= 1;
+    if (d < 6 || (S.owner[t] >= 0 && S.owner[t] !== p) || foes.some((f) => dist2(i, j, f.x, f.y) <= d * d)) continue;
+    const v = edge ? d : 1000 - d; // (the nearest edge; with none in reach by land, the far end of its own ground)
+    if (v < bv) { bv = v; best = t; }
+  }
+  if (best < 0) best = tIdx(by[by.length - 1][0], by[by.length - 1][1]);
+  const x = best % W, y = (best / W) | 0, c = addBot(p, 'carrier', x, y), us = [];
+  for (let n = 0; n < CONT_FX.convoyBots; n++) { const u = addBot(p, 'warbot', x, y); boardCarrier(u, c); us.push(u); }
+  const [dx, dy] = by[0], R = { id: S.nextId++, owner: p, g: 0, b: 0, cs: [c.id], us: us.map((u) => u.id), px: x, py: y, dx, dy, tx: dx, ty: dy, ph: 'go', t: S.time, t0: S.time, est: 60 };
+  (S.rides = S.rides || []).push(R);
+  c.trip = R.id; c.task = { type: 'trip' }; c.tripAt = S.time; c.tripGo = 0;
+  for (const u of us) u.task = { type: 'carry', ride: R.id, keep: null };
+  postMsg(p, `Relay convoy: a Troop Carrier is driving in with ${CONT_FX.convoyBots} more warbots.`, x, y, 'good');
+  return true;
+}
+
 /** The match is over (showGameOver hands it here): its result to the globe, and back to the globe. */
 function contBattleOver(withdrew) {
   const C = S.contingency;
+  if (C.mp && typeof cgmFightOver === 'function') { cgmFightOver(withdrew); return; } // (one of a campaign with several people)
   // back to the campaign this battle belongs to (its slot, or the one with its run's seed), whichever was open since
   if (typeof contSlotUse === 'function') {
     const own = C.slot && (contSlotRun(C.slot) || {}).seed === C.run ? C.slot : contSlotOfSeed(C.run);
     if (own) contSlotUse(own);
   }
   const run = contRestore();
-  const b = run && run.battles.find((x) => x.id === C.battle && !x.result);
-  const logs = (S.landmarks || []).filter((L) => L.got === 1 && LANDMARKS[L.id].wreck).map((L) => LANDMARKS[L.id].wreck); // (a wreck's log recovered: kept in the run, won or lost)
+  const b = run && run.battles.find((x) => x.id === C.battle && !x.result), me = C.sides[0];
   clearSave();
   if (!b) { toMenu(); openContingency(); return; }
-  for (const k of logs) if (!(run.logs || (run.logs = [])).includes(k)) { run.logs.push(k); contLog(run, LM_LOGS[k], 0); }
-  const side = (p) => (p >= 0 && p < C.sides.length ? C.sides[p] : CONT_MURMUR);
+  const out = contOutcome(b, withdrew ? me : -1), won = out.winner === me;
+  contOutcomeIn(run, b, out);
+  run.playing = 0;
+  contStore(run);
+  toMenu();
+  CG.lastBattle = `${contName(b.at)}: ${won ? 'won' : withdrew ? 'withdrawn' : 'lost'}${out.survivors[me] && won ? `, ${out.survivors[me]} warbots standing` : ''}.`;
+  openContingency(true);
+  if (CG.run && CG.run.phase === 'plan') { CG.lastBattle = ''; cgSheet('report'); }
+}
+/**
+ * What the match in S comes to for battle b, from the game alone (the same on every device that played it): contBattleResult's
+ * outcome, with the cards and crews used and any wreck's log recovered. quit: the side that withdrew (-1: nobody).
+ */
+function contOutcome(b, quit) {
+  const C = S.contingency, me = C.sides[0], side = (p) => (p >= 0 && p < C.sides.length ? C.sides[p] : CONT_MURMUR);
   let winner;
-  if (withdrew) winner = b.sides.find((s) => s !== 0) ?? CONT_MURMUR;
-  else if (S.mode === 'colony') winner = S.winner === 0 ? 0 : CONT_MURMUR;
+  if (quit >= 0) winner = b.sides.find((s) => s !== quit) ?? CONT_MURMUR;
+  else if (S.mode === 'colony') winner = S.winner === 0 ? me : CONT_MURMUR;
   else winner = side(S.winner);
-  if (!b.sides.includes(winner)) winner = b.sides.find((s) => s !== 0);
+  if (!b.sides.includes(winner)) winner = b.sides.find((s) => s !== me);
   const wp = C.sides.indexOf(winner);
   const survivors = wp >= 0 ? S.bots.filter((u) => !u.dead && u.owner === wp && BOTS[u.type] && BOTS[u.type].war).length : 0;
   // a megastructure the winner finished (one not built for it at the start), and the defences standing
@@ -227,7 +307,7 @@ function contBattleOver(withdrew) {
   const mega = megas.length ? Object.keys(CONT_MEGA_TYPE).find((k) => CONT_MEGA_TYPE[k] === megas[0].type) : null;
   // the territory's own megastructure (built for its holder at the start): one the winner seized during the battle carries over
   const keepMega = wp >= 0 && !!C.mega0 && S.buildings.some((x) => !x.dead && x.built && x.owner === wp && x.type === C.mega0);
-  const holder = run.t[b.at].owner === winner || winner === CONT_MURMUR ? (C.def >= 0 ? C.def : -1) : wp;
+  const holder = b.defender === winner || winner === CONT_MURMUR ? (C.def >= 0 ? C.def : -1) : wp;
   let forts;
   if (holder >= 0) {
     const n = (type) => S.buildings.filter((x) => !x.dead && x.built && x.owner === holder && x.type === type).length;
@@ -235,21 +315,22 @@ function contBattleOver(withdrew) {
     if (forts && n('keep')) forts = 2;
     if (forts === 2 && (n('mortar') || n('dome'))) forts = 3;
   }
+  const logs = (S.landmarks || []).filter((L) => L.got === 1 && LANDMARKS[L.id].wreck).map((L) => LANDMARKS[L.id].wreck); // (a wreck's log recovered: kept in the run, won or lost)
+  return { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: quit >= 0 || !!(C.quit && C.quit.length), razed: wp >= 0 ? { [winner]: S.players[wp].stats.razed || 0 } : null, me, sides: C.sides.slice(), hands: C.hands || null, used: C.used || null, pre: C.pre || null, logs };
+}
+/** The outcome of battle b (contOutcome) into the run: the logs, the cards and crews used, and the result. */
+function contOutcomeIn(run, b, out) {
+  for (const k of out.logs) if (!(run.logs || (run.logs = [])).includes(k)) { run.logs.push(k); contLog(run, LM_LOGS[k], out.me); }
   // the cards: those played are spent from the run's hand; one played on the battle card and not used goes back to it
-  if (C.hands) C.sides.forEach((s, p) => {
-    const hand = C.hands[p] || [], used = C.used[p] || [], S0 = run.sides[s];
+  if (out.hands) out.sides.forEach((s, p) => {
+    const hand = out.hands[p] || [], used = out.used[p] || [], S0 = run.sides[s];
     hand.forEach((k, i) => {
-      if (i === 0 && C.pre[p] === 0) { if (!used.includes(0)) S0.cards.push(k); return; }
+      if (i === 0 && out.pre[p] === 0) { if (!used.includes(0)) S0.cards.push(k); return; }
+      if (k === 'crew') { if (used.includes(i)) S0.reserve = Math.max(0, S0.reserve - CONT_FX.crewCost); return; }
       if (used.includes(i)) { const j = S0.cards.indexOf(k); if (j >= 0) S0.cards.splice(j, 1); }
     });
   });
-  contBattleResult(run, b, { winner, survivors: { [winner]: survivors }, mega, forts, keepMega, withdrew: !!withdrew });
-  run.playing = 0;
-  contStore(run);
-  toMenu();
-  CG.lastBattle = `${contName(b.at)}: ${winner === 0 ? 'won' : withdrew ? 'withdrawn' : 'lost'}${survivors && winner === 0 ? `, ${survivors} warbots standing` : ''}.`;
-  openContingency(true);
-  if (CG.run && CG.run.phase === 'plan') { CG.lastBattle = ''; cgSheet('report'); }
+  return contBattleResult(run, b, { winner: out.winner, survivors: out.survivors, mega: out.mega, forts: out.forts, keepMega: out.keepMega, withdrew: out.withdrew, razed: out.razed });
 }
 
 /** Withdraw (the pause menu, in a Contingency battle): a loss with a retreat. */
@@ -257,7 +338,18 @@ function contWithdraw() {
   if (!S || !S.contingency) return;
   $('screen-pause').hidden = true;
   UI.paused = false;
+  if (typeof cgmWithdraw === 'function' && cgmWithdraw()) return; // (others are in it too: an order, as everything is there)
   contBattleOver(true);
+}
+/** Seat p withdraws from a battle several people play (an order): it gives up, and whoever beats it takes what it had. */
+function contQuitBattle(p) {
+  const C = S.contingency;
+  if (!C || !C.mp || S.winner >= 0 || p >= C.sides.length || S.players[p].out) return false;
+  const by = S.mode === 'colony' ? -1 : surrenderTo(p);
+  if (S.mode !== 'colony' && by < 0) return false;
+  C.quit = (C.quit || []).concat(p);
+  if (S.mode === 'colony') { S.winner = 1; S.endHow = 'capture'; } else surrender(p, by);
+  return true;
 }
 
 /* ------------------------------------------------------------------ cards in battle (stage 4): lockstep orders */
@@ -265,10 +357,12 @@ function contWithdraw() {
 /**
  * Seat X's cards for the battle: the one played on the battle card first (if it acts in battle), then the in-battle
  * cards in its side's hand (Orbital Drop, Called Ringfall, Corvane Flare). Using one in the match spends it from the run.
+ * After them, the crews it can still hire and pay for (Contract Crews: 'crew', CONT_CREW_CARD).
  */
 function contBattleHand(run, X) {
   const hand = X.card && CONT_IN_BATTLE.includes(X.card) ? [X.card] : [];
   for (const k of run.sides[X.side].cards) if (CONT_IN_BATTLE.includes(k) && hand.length < 6) hand.push(k);
+  if (X.orders.includes('crews')) for (let n = Math.min(CONT_FX.crewMax - X.crew, Math.floor(run.sides[X.side].reserve / CONT_FX.crewCost)); n > 0; n--) hand.push('crew');
   return hand;
 }
 /** Is card i of seat p's hand there to play (and its spot, for those aimed, on the map)? */
@@ -276,25 +370,23 @@ function contCardOk(p, i, x, y) {
   const C = S.contingency;
   if (!C || S.winner >= 0 || !Array.isArray(C.hands) || !C.hands[p] || !Number.isInteger(i) || i < 0 || i >= C.hands[p].length || C.used[p].includes(i)) return false;
   const k = C.hands[p][i];
-  if (k === 'flare') return true;
+  if (k === 'flare' || k === 'crew') return true;
   return Number.isInteger(x) && Number.isInteger(y) && inMap(x, y);
 }
 /**
  * Seat p plays card i of its hand (an order: contCard in js/orders.js, the same tick on every device; the computer's
  * from contBattleCheck). Orbital Drop: warbots land at (x, y), on open ground near it. Called Ringfall: pieces of the
- * Ring strike round (x, y). Corvane Flare: every rival colony's robots' batteries drain.
+ * Ring strike round (x, y). Corvane Flare: every rival colony's robots' batteries drain. A hired crew: warbots by its base.
  */
 function contPlayCard(p, i, x, y) {
   if (!contCardOk(p, i, x, y)) return false;
   const C = S.contingency, k = C.hands[p][i];
-  if (k === 'drop') {
-    let n = 0;
-    for (let r = 0; r <= CONT_DROP.reach && n < CONT_DROP.warbots; r++) for (let j = y - r; j <= y + r && n < CONT_DROP.warbots; j++) for (let q = x - r; q <= x + r && n < CONT_DROP.warbots; q++) {
-      if (Math.max(Math.abs(q - x), Math.abs(j - y)) !== r || !inMap(q, j)) continue;
-      const t = tIdx(q, j);
-      if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
-      addBot(p, 'warbot', q + 0.5, j + 0.5); n++;
-    }
+  if (k === 'crew') {
+    const L = getE(S.players[p].lander), n = L && !L.dead ? contLand(p, L.x, L.y, CONT_FX.crewBots, CONT_DROP.reach) : 0;
+    if (!n) return false;
+    postMsg(p, `Contract crew: ${n} warbots by the base. ${CONT_FX.crewCost} Reserve, on account.`, L.x, L.y, 'good');
+  } else if (k === 'drop') {
+    const n = contLand(p, x, y, CONT_DROP.warbots, CONT_DROP.reach);
     if (!n) return false;
     addFx('ring', x + 0.5, y + 0.5, { color: PLAYER_COLORS[p], r: 3 });
     postMsg(p, `Orbital Drop: ${n} warbots down from the Carrier.`, x, y, 'good');
@@ -314,23 +406,74 @@ function contPlayCard(p, i, x, y) {
   C.used[p].push(i);
   return true;
 }
-/** The computer's cards in a battle: the Flare at 4 minutes, the Drop beside its base at 5, the Ringfall on its foe's at 7. */
+/** Up to `most` warbots of seat p's land on open ground round (x, y), within `reach` tiles. How many did. */
+function contLand(p, x, y, most, reach) {
+  let n = 0;
+  for (let r = 0; r <= reach && n < most; r++) for (let j = y - r; j <= y + r && n < most; j++) for (let q = x - r; q <= x + r && n < most; q++) {
+    if (Math.max(Math.abs(q - x), Math.abs(j - y)) !== r || !inMap(q, j)) continue;
+    const t = tIdx(q, j);
+    if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
+    addBot(p, 'warbot', q + 0.5, j + 0.5); n++;
+  }
+  return n;
+}
+/** The computer's cards in a battle: the Flare at 4 minutes, the Drop beside its base at 5, the Ringfall on its foe's at 7; a crew hired once it's outnumbered. */
 function contAiCards() {
   const C = S.contingency;
-  for (let p = 1; p < C.hands.length; p++) {
+  // (whom it aims at: you; with several people in it, whoever's nearest)
+  const aim = (p, L) => {
+    if (!C.mp || !L) return getE(S.players[0].lander);
+    let best = null;
+    for (const Q of S.players) { const F = Q.id !== p && !Q.absent && !Q.out && getE(Q.lander); if (F && !F.dead && (!best || dist2(F.x, F.y, L.x, L.y) < dist2(best.x, best.y, L.x, L.y))) best = F; }
+    return best;
+  };
+  for (let p = C.mp ? 0 : 1; p < C.hands.length; p++) {
     const P = S.players[p];
     if (!P || P.absent || P.out || !P.ai) continue;
     C.hands[p].forEach((k, i) => {
       if (C.used[p].includes(i)) return;
-      const L = getE(P.lander), foe = getE(S.players[0].lander);
+      const L = getE(P.lander), foe = aim(p, L);
       if (k === 'flare' && S.time >= 240) contPlayCard(p, i);
       else if (k === 'drop' && S.time >= 300 && L) contPlayCard(p, i, L.x, L.y + 3);
       else if (k === 'ringfall' && S.time >= 420 && foe) contPlayCard(p, i, foe.x, foe.y);
+      else if (k === 'crew' && S.time >= 240 && L && S.tick % 150 === 0) {
+        const n = S.players.map(() => 0);
+        for (const u of S.bots) if (!u.dead && u.type === 'warbot' && n[u.owner] !== undefined) n[u.owner]++;
+        if (n.some((x, q) => q !== p && x > n[p] * 1.25)) contPlayCard(p, i);
+      }
     });
   }
 }
-/** Foundry Surge: seat C.surge's Bot Foundries work at double speed for the first 5 minutes (produce, in js/sim.js). */
-function contWork(b) { const C = S.contingency; return C && C.surge === b.owner && b.type === 'foundry' && S.time < 300 ? 2 : 1; }
+/** Has seat p sealed order k in this battle? Is it callsign cs? (A battle begun before the factions has neither: nothing changes in it.) */
+function contOrd(p, k) { const O = S.contingency.ord; return !!(O && O[p] && O[p].includes(k)); }
+function contSeatCs(p, cs) { const C = S.contingency.cs; return !!C && C[p] === cs; }
+/**
+ * How fast building b works in this battle (produce and a crew's work, in js/sim.js): Foundry Surge (seat C.surge's Bot
+ * Foundries at double speed for the first 5 minutes), War Foundries, and the callsigns' strengths and weaknesses.
+ */
+function contWork(b) {
+  const p = b.owner, X = CONT_FX, C = S.contingency;
+  if (b.type === 'foundry') return (C.surge === p && S.time < 300 ? 2 : 1) * (contOrd(p, 'foundries') ? X.foundry : 1) * (S.time < X.slowFor && contSeatCs(p, 2) ? X.slowFoundry : 1);
+  if (b.type === 'mine' || b.type === 'smelter') return contSeatCs(p, 1) ? X.mine : 1;
+  if (b.type === 'farm') return contEffect('farm', p);
+  return 1;
+}
+/**
+ * What seat p's callsign and sealed orders do to `k` in this battle, as a factor (contFx, js/world.js): the price of a
+ * road tile, of a bridge or tunnel tile ('cross') and of a Viaduct ('via'); the pace of paving, of a building's work
+ * (b), of its crops ('farm'); a Trade Terminal's rates.
+ */
+function contEffect(k, p, b) {
+  const X = CONT_FX;
+  if (k === 'work') return contWork(b);
+  if (k === 'farm') return contSeatCs(p, 2) ? X.farm : contSeatCs(p, 1) ? X.farmSlow : 1;
+  if (k === 'cross') return contOrd(p, 'engineers') ? X.cross : contSeatCs(p, 0) ? X.road : 1;
+  if (k === 'via') return contOrd(p, 'engineers') ? X.cross : 1;
+  if (k === 'road') return contSeatCs(p, 0) ? X.road : 1;
+  if (k === 'pave') return contSeatCs(p, 0) ? X.pave : 1;
+  if (k === 'trade') return contSeatCs(p, 3) ? X.trade : 1;
+  return 1;
+}
 /** Road Standard: seat p's base starts linked by road to its nearest Stone and Ore (as far as open ground allows). */
 function contRoadStandard(p) {
   const L = getE(S.players[p].lander);
@@ -362,14 +505,14 @@ function contBarTick() {
   const hand = (C.hands && C.hands[ME]) || [], key = hand.map((k, i) => (C.used[ME].includes(i) ? '-' : k)).join(',');
   if (key === CGB.key) return;
   CGB.key = key;
-  $('cg-bar-cards').innerHTML = hand.map((k, i) => C.used[ME].includes(i) ? '' : `<button type="button" class="btn small cg-card-b" data-i="${i}" title="${esc(CONT_CARDS[k].name + ': ' + CONT_CARDS[k].desc)}">${esc(CONT_CARDS[k].name)}</button>`).join('');
+  $('cg-bar-cards').innerHTML = hand.map((k, i) => C.used[ME].includes(i) ? '' : `<button type="button" class="btn small cg-card-b" data-i="${i}" title="${esc(contCardInfo(k).name + ': ' + contCardInfo(k).desc)}">${esc(contCardInfo(k).name)}${k === 'crew' ? ` <span class="cg-cost">${CONT_FX.crewCost}</span>` : ''}</button>`).join('');
   $('cg-bar-cards').querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => contCardTap(+b.dataset.i); });
 }
 /** A card tapped: the Flare goes at once; a Drop or a Ringfall aims at the middle of the view first (pan to aim). */
 function contCardTap(i) {
   const C = S.contingency, k = C.hands[ME][i];
   sfx('click');
-  if (k === 'flare') { act('contCard', [i]); CGB.key = ''; return; }
+  if (k === 'flare' || k === 'crew') { act('contCard', [i], (r) => { if (!r && k === 'crew') toast('No open ground by your base for them to land.', 'warn'); }); CGB.key = ''; return; }
   CGB.aim = i;
   $('cg-aim').hidden = false;
   $('cg-aim-what').textContent = `${CONT_CARDS[k].name}: tap the spot (or move the map and tap Here)`;

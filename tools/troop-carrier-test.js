@@ -13,7 +13,10 @@
 //  9. Workers: a Worker sent to a far site rides a carrier when that's quicker (and gets there sooner than walking); a
 //     short trip walks; Take Workers aboard (and Workers in a right-click's selection) board by hand, and driven
 //     somewhere they get out free for work; the same ride twice hashes the same, and a game saved mid-ride loads to it.
-// Run: node tools/troop-carrier-test.js
+// 10. The player's orders come first: a carrier on a ride of its own accord goes home, or elsewhere, when told to, with those
+//     aboard (an Army Group's get out and walk on); Let them out here; Fill with warbots, from the Barracks it is parked at;
+//     told where to go while they climb aboard, it sets off once they are; saved and loaded mid-way, the same hash.
+// Run: node tools/troop-carrier-test.js [section numbers]
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -28,6 +31,7 @@ const mk = () => {
 };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, c));
 let fails = 0;
+const only = process.argv.slice(2).map(Number), on = (n) => !only.length || only.includes(n); // (given numbers: just those sections)
 const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(x))); if (!ok) fails++; };
 
 // A Long haul (Huge) game, the rival frozen unless `think`: a road (pave: 1 concrete, 2 asphalt) from colony p's base `far`
@@ -77,7 +81,7 @@ const march = (o) => `
 `;
 
 // ---- 1 and 2. A far order rides, a near one walks
-{
+if (on(1) || on(2)) {
   const ride = run(mk(), setup({}) + march({}));
   const walk = run(mk(), setup({}) + march({ walk: true }));
   check(`far: a group of 24 sent ${ride.route} tiles boards the carriers by itself and rides (${ride.rode} aboard at once)`, ride.rides >= 1 && ride.rode >= 20, ride);
@@ -94,7 +98,7 @@ const march = (o) => `
 }
 
 // ---- 3. Safety: an enemy gun by the road short of the flag
-{
+if (on(3)) {
   const gun = `
     const k0 = Math.round(route.length * 0.86), g0 = route[k0];
     let tur = null;
@@ -112,7 +116,7 @@ const march = (o) => `
 }
 
 // ---- 4. Safety: enemy warbots turn up on the road ahead mid-ride
-{
+if (on(4)) {
   const foes = `
     if (!globalThis.sent) { const R = (S.rides || []).find((q) => q.owner === p && q.ph === 'go'); const c = R && getE(R.cs[0]);
       if (c && c.path && c.pi + 18 < c.path.length) { const t = c.path[c.pi + 18]; for (let k = 0; k < 6; k++) { const v = addBot(1 - p, 'warbot', (t % S.W) + 0.5, ((t / S.W) | 0) + 0.5); v.task = { type: 'park', x: t % S.W, y: (t / S.W) | 0 }; } globalThis.sent = S.time; } }
@@ -122,13 +126,13 @@ const march = (o) => `
 }
 
 // ---- 5. The risk: a carrier destroyed with riders aboard
-{
+if (on(5)) {
   const r = run(mk(), setup({}) + march({ during: `if (!globalThis.boom) { const c = cars.find((v) => !v.dead && v.aboard && v.aboard.length >= 6 && !v.inside); if (c) { globalThis.boom = c.aboard.length; killBot(c); } }`, most: 60, stop: false, tail: 'return { ...res, boom: globalThis.boom || 0 };' }));
   check(`risk: a carrier destroyed with ${r.boom} aboard takes them with it (lost ${r.riders}, ${24 - r.alive} dead)`, r.boom >= 6 && r.riders === r.boom && 24 - r.alive === r.boom && r.lost === 1, r);
 }
 
 // ---- 6. Saves and lockstep
-{
+if (on(6)) {
   const mid = setup({}) + `
     const gid = agNew(p, us.map((u) => u.id));
     step(30 * 3);
@@ -151,7 +155,7 @@ const march = (o) => `
 }
 
 // ---- 7. The rival
-{
+if (on(7)) {
   const ai = (diff) => setup({ p: 1, diff, think: false, cars: 2, n: 12 }) + `
     S.players[1].ai = true;
     for (const u of us) { u.x = L.x + 0.5; u.y = L.y + 0.5; enterBuilding(u, L); }
@@ -172,7 +176,7 @@ const march = (o) => `
 }
 
 // ---- 8. By hand
-{
+if (on(8)) {
   const r = run(mk(), setup({}) + `
     step(30);
     const c = cars[0], few = us.slice(0, 6);
@@ -190,7 +194,7 @@ const march = (o) => `
 }
 
 // ---- 9. Workers
-{
+if (on(9)) {
   // A Worker sent to build a Depot `far` tiles off across open ground, no road (cars: the carriers in the bay).
   const wk = (o) => setup({ n: 1, far: o.far, cars: o.cars, bare: true }) + `
     for (const u of S.bots) if (u.type === 'worker' && u.owner === p && u !== globalThis.w) u.bat = 100;
@@ -246,6 +250,118 @@ const march = (o) => `
   `);
   check(`by hand, Workers: Take Workers aboard boards those near the carrier (${hand.aboard}), not a far carrier's; driven there they get out free`, hand.n >= 3 && hand.aboard === hand.n && typeof hand.none === 'string' && hand.why === '' && hand.out === hand.aboard, hand);
   check('by hand, Workers: a Worker in a right-click\'s selection climbs aboard too', hand.r2 === 1 && hand.w2, hand);
+}
+
+// ---- 10. The player's orders come first
+if (on(10)) {
+  // Twelve warbots right-clicked onto far ground ride of their own accord; stops with the convoy under way.
+  const ride = (o = {}) => setup({ n: 12, ...o }) + `
+    S.players[p].ai = false;
+    step(30);
+    const sent = applyOrder(p, 'command', [us.map((u) => u.id), { i: sp[0], j: sp[1] }]);
+    const riding = () => (S.rides || []).find((R) => R.ph === 'go' && !R.man);
+    for (let k = 0; k < 30 * 60 && !riding(); k++) step(1);
+    step(30 * 8);
+    const R0 = riding(), c = R0 && getE(R0.cs[0]), other = R0 && getE(R0.cs[1]), mine = c ? ferryAboard(c).slice() : [];
+    const near = (u, x, y, d) => dist2(u.x, u.y, x + 0.5, y + 0.5) <= d * d;
+  `;
+  const home = run(mk(), ride() + `
+    const auto = !!R0 && !R0.man && R0.cs.length === 2, n = mine.length, others = other ? ferryAboard(other).length : 0;
+    const why = applyOrder(p, 'tcHome', [c.id]), says = carrierDoing(c), on2 = ferryAboard(c).length;
+    const bad = []; let sv = '';
+    for (let k = 0; k < 30 * 60 && c.inside !== bar.id; k++) { step(1); if (k === 60) sv = serializeGame(); for (const u of mine) if (!u.ferryWait && !u.inside && !near(u, bar.x, bar.y, 6)) bad.push(u.id); }
+    step(30 * 6);
+    return { auto, n, others, why, says, on2, bad: bad.length, parked: c.inside === bar.id, in: mine.filter((u) => u.inside === bar.id).length, inc: bar.garInc || 0, went: us.filter((u) => !mine.includes(u) && near(u, sp[0], sp[1], 8)).length, h: hashState(), sv, t: S.tick };
+  `);
+  check(`first: sent home on a ride of its own, it turns back with its ${home.n} aboard, and they go into the Barracks`, home.auto && home.n >= 4 && home.why === '' && home.on2 === home.n && /home/.test(home.says) && home.parked && home.in === home.n && !home.bad && home.inc === 0, { ...home, sv: 0 });
+  const back = run(mk(), `newGame({ seed: 1, mode: 'colony', size: 0 }); deserializeGame(${JSON.stringify(home.sv)}); while (S.tick < ${home.t}) { for (const u of S.bots) if (BOTS[u.type].army) u.bat = 100; simStep(SIM_STEP); } return { h: hashState() };`);
+  check('first: saved on its way home and loaded, it plays on exactly as the original', back.h === home.h, { a: home.h, b: back.h });
+  check('first: the rest of the convoy drives on, and its riders get there', home.others >= 1 && run(mk(), ride() + `applyOrder(p, 'tcHome', [c.id]); const rest = ferryAboard(other).slice(); step(30 * 75); return { ok: rest.length > 0 && rest.every((u) => !u.dead && near(u, sp[0], sp[1], 9)) };`).ok, home.others);
+  const bay = run(mk(), setup({ n: 12 }) + `
+    S.players[p].ai = false;
+    for (const u of us) { exitBuilding(u); u.task = null; enterBuilding(u, bar); u.post = bar.id; }
+    applyOrder(p, 'command', [us.map((u) => u.id), { i: sp[0], j: sp[1] }]);
+    let c = null; for (let k = 0; k < 30 * 60 && !c; k++) { step(1); c = cars.find((q) => q.trip && q.inside === bar.id && ferryAboard(q).length && rideById(q.trip).cs.length > 1); }
+    if (!c) return { none: 1 };
+    const R = rideById(c.trip), rest = R.cs.filter((id) => id !== c.id).length, why = applyOrder(p, 'tcHome', [c.id]);
+    step(2);
+    return { why, rest, on: S.rides.includes(R) ? R.cs.length : 0, off: ferryAboard(c).length };
+  `);
+  check('first: one carrier of a convoy still loading in the bay sent home: the others go on', bay.none || (bay.why === '' && bay.rest >= 1 && bay.on === bay.rest && bay.off === 0), bay);
+  const drive = run(mk(), ride() + `
+    const at = agSpot(L.x + 6, L.y + 10), why = applyOrder(p, 'tcDrive', [c.id, at[0], at[1]]);
+    step(30 * 45);
+    return { n: mine.length, why, held: mine.filter((u) => u.task && u.task.type === 'hold' && near(u, at[0], at[1], 5)).length };
+  `);
+  check('first: driven somewhere else mid-ride, it goes there and they get out and hold', drive.why === '' && drive.n >= 4 && drive.held === drive.n, drive);
+  const out = run(mk(), ride() + `
+    const none = applyOrder(p, 'tcOut', [cars.find((q) => q.inside === bar.id).id]), x = c.x, y = c.y, why = applyOrder(p, 'tcOut', [c.id]);
+    const off = mine.filter((u) => !u.ferryWait && !u.inside && dist2(u.x, u.y, x, y) <= 25).length;
+    step(30 * 120);
+    return { none, why, n: mine.length, off, there: mine.filter((u) => near(u, sp[0], sp[1], 9)).length, parked: c.inside === bar.id };
+  `);
+  check('first: Let them out here lets them out on the spot; they walk on to where they were going, it goes home', typeof out.none === 'string' && out.none && out.why === '' && out.off === out.n && out.there === out.n && out.parked, out);
+  // An Army Group's: they get out and walk on to their flag; the group is not paused.
+  const grp = run(mk(), setup({ n: 12 }) + `
+    S.players[p].ai = false;
+    const gid = agNew(p, us.map((u) => u.id)), g = agById(gid);
+    step(30 * 3);
+    applyOrder(p, 'agOrder', [gid, 'defend', [sp], 6]);
+    for (let k = 0; k < 30 * 60 && !(S.rides || []).some((R) => R.ph === 'go'); k++) step(1);
+    step(30 * 8);
+    const R0 = S.rides.find((R) => R.ph === 'go'), c = getE(R0.cs[0]), mine = ferryAboard(c).slice();
+    const why = applyOrder(p, 'tcHome', [c.id]), off = mine.filter((u) => !u.ferryWait).length, paused = !!g.paused;
+    step(30 * 110);
+    return { g: R0.g === gid, n: mine.length, why, off, paused, parked: c.inside === bar.id, there: mine.filter((u) => dist2(u.x, u.y, sp[0] + 0.5, sp[1] + 0.5) <= 100).length };
+  `);
+  check("first: an Army Group's ride: they get out and walk on to their flag, the group's order stands, it goes home", grp.g && grp.n >= 4 && grp.why === '' && grp.off === grp.n && !grp.paused && grp.parked && grp.there === grp.n, grp);
+  // Fill with warbots, parked at its Barracks: ten in it (two hurt), others about.
+  const fill = (then) => setup({ n: 14, cars: 2 }) + `
+    S.players[p].ai = false;
+    const inn = us.slice(0, 10), rest = us.slice(10);
+    for (const u of inn) { exitBuilding(u); u.task = null; enterBuilding(u, bar); u.post = bar.id; u.ammo = botMag(u.type, p); }
+    for (const u of rest) { exitBuilding(u); u.x = bar.x + 3.5; u.y = bar.y + 0.5; u.task = null; }
+    inn[0].hp = inn[1].hp = 1;
+    const c = cars[0], r = applyOrder(p, 'tcArmy', [c.id]);
+    ${then}
+  `;
+  const f1 = run(mk(), fill(`
+    const go = applyOrder(p, 'tcDrive', [c.id, sp[0], sp[1]]); // (at once: they are still climbing aboard)
+    step(30 * 3);
+    const aboard = ferryAboard(c).slice(), left = bar.garrison.length;
+    const again = applyOrder(p, 'tcArmy', [c.id]);
+    step(30 * 70);
+    return { r, go, n: aboard.length, own: aboard.every((u) => inn.includes(u)), hurt: aboard.filter((u) => u === inn[0] || u === inn[1]).length, left, again, held: aboard.filter((u) => u.task && u.task.type === 'hold' && dist2(u.x, u.y, sp[0] + 0.5, sp[1] + 0.5) <= 25).length, parked: c.inside === bar.id || c.goal === tIdx(bar.x, bar.y) };
+  `));
+  check(`fill: parked at its Barracks it takes ${f1.n} of the ones in it, the fit ones, and told where to go meanwhile, sets off once they are aboard`, f1.r === 8 && f1.go === '' && f1.n === 8 && f1.own && f1.hurt === 0 && f1.left === 2 && typeof f1.again === 'string' && f1.held === 8 && f1.parked, f1);
+  const f2 = run(mk(), fill(`
+    step(30 * 3);
+    const n = ferryAboard(c).length, waits = c.inside === bar.id && carrierDoing(c), why = applyOrder(p, 'tcOut', [c.id]);
+    step(30 * 4);
+    return { n, waits, why, back: inn.filter((u) => u.inside === bar.id).length, trip: c.trip, rides: S.rides.length };
+  `));
+  check('fill: loaded in the bay it waits for your order; let out there, they are back in the Barracks', f2.n === 8 && /right-click/.test(f2.waits) && f2.why === '' && f2.back === 10 && !f2.trip && !f2.rides, f2);
+  const f3 = run(mk(), fill(`
+    step(30 * 3);
+    const n = ferryAboard(c).length; destroyBuilding(bar);
+    step(30 * 5);
+    const w = applyOrder(p, 'tcHome', [c.id]), dr = applyOrder(p, 'tcDrive', [c.id, sp[0], sp[1]]);
+    step(30 * 80);
+    return { n, w, d: dr, alive: us.filter((u) => !u.dead).length, there: us.filter((u) => dist2(u.x, u.y, sp[0] + 0.5, sp[1] + 0.5) <= 25).length };
+  `));
+  check('fill: its Barracks destroyed under it, those aboard are safe with it and it still takes orders', f3.n === 8 && typeof f3.w === 'string' && f3.w && f3.d === '' && f3.there === 8, f3);
+  const f4 = run(mk(), setup({ n: 6, cars: 1 }) + `
+    S.players[p].ai = false;
+    for (const u of us) { exitBuilding(u); u.task = null; enterBuilding(u, bar); }
+    for (const u of S.bots.slice()) if (BOTS[u.type].army && u.owner === p && !us.includes(u)) killBot(u, true); // (the Command Base's own: it would take those)
+    const gid = agNew(p, us.map((u) => u.id)); for (const u of us) { if (u.inside !== bar.id) { exitBuilding(u); enterBuilding(u, bar); } u.task = null; }
+    const no = applyOrder(p, 'tcArmy', [cars[0].id]);
+    agDisband(agById(gid)); for (const u of us) { exitBuilding(u); u.task = null; u.x = bar.x + 4.5; u.y = bar.y + 0.5; }
+    const near2 = applyOrder(p, 'tcArmy', [cars[0].id]);
+    for (const u of S.bots.slice()) if (BOTS[u.type].army && u.owner === p) killBot(u, true);
+    return { no, near2, none: applyOrder(p, 'tcArmy', [cars[0].id]) };
+  `);
+  check("fill: never an Army Group's (it says so); with none in the Barracks, those standing near it; with none at all, why not", /Army Group/.test(f4.no) && f4.near2 === 6 && /No warbots/.test(f4.none), f4);
 }
 
 console.log(fails ? `${fails} check(s) failed` : 'troop carrier: all checks passed');

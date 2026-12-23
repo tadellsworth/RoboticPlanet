@@ -83,6 +83,7 @@ function simStep(dt) {
   if (S.cd && S.tick % 10 === 8) cdTick(); // (the Carrier drop: CARRIER_DROP)
   if (S.ecl && S.tick % 10 === 9) eclTick(); // (the Ring eclipse: ECLIPSE)
   if (S.fs && S.tick % 10 === 1) fsTick(); // (Flood season: FLOOD)
+  if (S.ls && S.tick % 10 === 6) stormTick(); // (Local storms: js/skies.js)
   if (S.tide || S.sn || S.volcano || S.tremor || (S.quake && !S.quake.done)) updateMapEvents(dt);
   if (S.tick % 30 === 25) naniteRepair();
   if (S.wildlife && S.tick % 30 === 17) murmurTick();
@@ -154,7 +155,7 @@ function growStalks(dt) {
     if ((r !== R_STALK && r !== R_CROP && r !== R_VEIN) || S.grow[t] >= 1) continue;
     if (r === R_CROP && (dark || (S.drought && S.drought[t]))) continue; // (under a foe's Storm Front from Green: the drought, see atmosDrought)
     const before = Math.floor(S.grow[t] * 4);
-    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
+    S.grow[t] = Math.min(1, S.grow[t] + dt * (r === R_CROP ? contFx('farm', S.owner[t]) : 1) * (r === R_CROP && S.fs && S.fs.boost > S.time ? fsCrop(t) : 1) * (r === R_CROP && S.green && S.green[t] >= 3 && atmosOwnAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5, soilHolder(t)) ? ATMOS.crop : 1) * (r === R_CROP && t2 ? cropRate(t) : 1) / (r === R_CROP ? crop : r === R_VEIN ? VEIN.regrow : STALK_GROW_TIME)); // (richer soil and water: SOIL, IRR) // (an Atmosphere Engine's Green: its owner's crops a quarter faster)
     if (Math.floor(S.grow[t] * 4) !== before) S.dirtyTiles.push(t);
   }
 }
@@ -468,6 +469,9 @@ function supplyOf(b, g) {
  * finished, 3 in 120 AI games.)
  */
 function yardHeld(b, g) {
+  // (Territories: a Port also holds the kit a Ferry is loading there to found a Port. Others' Haulers and the road
+  // builders took it as it came, and on Islands a rival's Ferry waited ten minutes and more. Every other game plays as it did.)
+  if (S.terr && BDEFS[b.type].port && PORT_FOUND.cost[g] && foundKitWant(b)) return Math.max(0, Math.min(PORT_FOUND.cost[g] + YARD.hopper * (g === 'alloy' && hasYardOrders(b) ? 1 : 0), (b.stock[g] || 0) - (b.res[g] || 0)));
   // (and a shipyard's Fuel while a Destroyer is on order there, its rounds burning one each: Tankers brought it and the
   // Fuel Stations' Haulers carried it straight back out, so a rival's Destroyer waited on Fuel for many minutes)
   if (g === 'fuel' ? !(BDEFS[b.type].port && b.yard && b.yard.destroyer > 0) : (g !== 'alloy' && g !== 'chip') || !BDEFS[b.type].yard || !hasYardOrders(b)) return 0;
@@ -1337,12 +1341,14 @@ function trainBackhaul(u, R) {
   return !!u.task;
 }
 
-/** Player p's robot limit: MAX_BOTS (MAX_BOTS_COLONY in Colony), SOVEREIGN.bots more for a Sovereign colony (P.boon). */
+/** Player p's robot limit: MAX_BOTS (MAX_BOTS_COLONY in Colony; botCapMore more on Ithaca I), SOVEREIGN.bots more for a Sovereign colony (P.boon). */
 function botCap(p) {
   if (S.mode === 'colony') return MAX_BOTS_COLONY;
   const P = S.players[p];
-  return MAX_BOTS + (P && P.boon ? SOVEREIGN.bots : 0);
+  return MAX_BOTS + botCapMore() + (P && P.boon ? SOVEREIGN.bots : 0);
 }
+/** How many robots more than MAX_BOTS a colony may have on this map: Ithaca I's MAX_BOTS_WORLD (the whole planet, js/worldmap.js), else none. A computer colony's go to its army (aiCivCap, aiWantArmy). */
+function botCapMore() { return S.region && S.mode !== 'colony' ? MAX_BOTS_WORLD - MAX_BOTS : 0; }
 /**
  * Sovereign's army (SOVEREIGN.fight): how many times as tough and as hard-hitting player p's army robots are, now:
  * [from] at the start, growing evenly to [to] by [by] s, then holding; 1 for everyone but a Sovereign colony (P.boon).
@@ -2312,7 +2318,7 @@ function moveAlong(u, dt) {
         delete u.qT;
       }
     }
-    let step = driveSpeed(u, bt, bt.speed * (bt.sea ? evSpeed(u.x, u.y, u.owner) * batFactor(u) : speedMul(u)) * (bt.rail && S.ramp[here] ? RAIL_GRADE : 1), lim, dt) * dt;
+    let step = driveSpeed(u, bt, bt.speed * (bt.sea ? evSpeed(u.x, u.y, u.owner) * batFactor(u) * (S.ls ? stormPace(u) : 1) : speedMul(u)) * (bt.rail && S.ramp[here] ? RAIL_GRADE : 1), lim, dt) * dt;
     if (step > lim) step = lim;
     u.odo = ((u.odo || 0) + step) % 1000;
     u.moved = step > 0 ? 1 : 0;
@@ -2946,7 +2952,7 @@ function dispatch(p) {
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
-        if (!bt.haul && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to)
+        if ((!bt.haul || (S.region && !bt.rail && !bt.sea)) && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to; Ithaca I: the same for Haulers and trucks, or one left on a far shore had its whole island looked over for a way to every building at home, each pass)
         if (u.base && !(baseLets(u, src ? src.x + 0.5 : x + 0.5, src ? src.y + 0.5 : y + 0.5) && (!dst || baseLets(u, dst.x + 0.5, dst.y + 0.5)))) continue; // (based at a Depot: only near it, crewDepots)
       } else if (role === 'build' ? !bt.build : role === 'staff' ? !bt.staff : bt.crew !== role) continue;
       else if (zs && zoneAt(u.x, u.y) >= 0 && zs.indexOf(zoneAt(u.x, u.y)) < 0) continue;
@@ -2973,11 +2979,17 @@ function dispatch(p) {
     if (walkers && !walkers.length && farBased && basedOnly(zs, goal)) walkers.push(...farBased);
     if (walkers?.length) best = walkPick(p, idle, walkers, goal, walkBudget);
     if (carriers?.length === 1) best = carriers[0];
-    else if (carriers) for (const k of carriers) {
+    // (Over a whole planet, the nearest first and no more than HAUL_LOOK of them that can get there: each way is looked for
+    // over up to 20,000 tiles, and thirty idle Haulers and trucks at once held the game up for a tenth of a second.)
+    let looked = 0;
+    if (carriers && S.region && carriers.length > HAUL_LOOK) { const far = (k) => dist(idle[k].x, idle[k].y, x + 0.5, y + 0.5) / BOTS[idle[k].type].speed; carriers.sort((a, b) => far(a) - far(b) || a - b); }
+    if (carriers && carriers.length > 1) for (const k of carriers) {
+      if (S.region && looked >= HAUL_LOOK) break;
       const u = idle[k], bt = BOTS[u.type], comps = dst && (bt.rail || bt.sea) ? haulPickupComps(u, src, dst) : undefined;
       const key = u.id + ':' + src.id + ':' + (comps || []).join(',');
       if (!pickupTimes.has(key)) pickupTimes.set(key, cargoPickupTime(u, src, comps));
       const eta = pickupTimes.get(key);
+      if (eta < Infinity) looked++;
       if (eta < bd) { bd = eta; best = k; }
     }
     if (best < 0) return null;
@@ -4172,7 +4184,7 @@ function paveShort(u, t, stand) {
     go += 1 / (v * (S.road[x] ? PAVE[S.pave[x] || 1].speed : S.bAt[x] ? 1 : OFFROAD_SLOW * (S.res[x] ? 0.75 : 1)));
   }
   const c = CROSS[S.terrain[t]];
-  const work = (c ? c.time : roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME) / (S.players[u.owner].mult * (tech(u.owner, 'paving') ? 1 / 0.6 : 1));
+  const work = (c ? c.time : roadClears(t) ? PAVE_CLEAR_TIME : PAVE_TIME) / (S.players[u.owner].mult * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner));
   const walk = go + (1.25 * back) / (v * (roadSide ? PAVE[1].speed : OFFROAD_SLOW));
   return bat < BATTERY.critical + PAVE_SPARE + drainMul(u) * (BATTERY.workerMove * walk + BATTERY.workerWork * work);
 }
@@ -4212,7 +4224,7 @@ function doPave(u, t, dt) {
     return;
   }
   if (mustRecharge(u)) { cancelTask(u); return; }
-  t.prog += dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1);
+  t.prog += dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner);
   u.busy = 1;
   const c = CROSS[S.terrain[tile]];
   if (c) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
@@ -4359,7 +4371,7 @@ function clearTile(t, p) {
 function cancelPlan(t, owner) {
   if (owner === undefined) { for (const q of wayPlanners('plan', t)) cancelPlan(t, q); return; }
   if (!planBy(t, owner)) return;
-  const cost = roadTileCost(t), owed = planOwed(t, owner);
+  const cost = roadTileCost(t, owner), owed = planOwed(t, owner);
   dropWayPlan('plan', t, owner);
   if (!owed) refundRoad(owner, cost, t % S.W, (t / S.W) | 0); // a tile still waiting for its goods cost nothing yet
 }
@@ -6171,7 +6183,7 @@ function pipeSprinkler(t) {
   return n <= 1;
 }
 /** A Water Pump stands beside water it can lift (not lava). */
-function wpumpWater(b) { return tfSides(tIdx(b.x, b.y)).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]) && biome() !== 'volcanic'); }
+function wpumpWater(b) { return tfSides(tIdx(b.x, b.y)).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]) && !lavaWater(u)); }
 
 /**
  * Every IRR.every s: where the Water Pumps' water reaches. From each working pump along its owner's pipes joined to it
@@ -6218,13 +6230,8 @@ function t2Water() {
   S.wet = any ? wet : null;
 }
 
-/** The biome tile t was made with (the map's, or its second biome's where the two blend). */
-function t2BaseBiome(t) {
-  const b2 = S.settings && S.settings.biome2;
-  if (!b2) return biome();
-  const i = t % S.W, j = (t / S.W) | 0;
-  return biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary) >= 0.5 ? b2 : biome();
-}
+/** The biome tile t was made with (biomeAt, js/world.js). */
+function t2BaseBiome(t) { return biomeAt(t); }
 /** The biome tile t has shifted to (null: not shifted), and the next one along its chain (null: none). */
 function t2TileBiome(t) { const k = S.shift ? S.shift[t] : 0; return k ? (SHIFT.chain[t2BaseBiome(t)] || [])[k - 1] || null : null; }
 function t2NextBiome(t) { return (SHIFT.chain[t2BaseBiome(t)] || [])[S.shift ? S.shift[t] : 0] || null; }
@@ -6272,7 +6279,7 @@ function t2Shift() {
 
 /** A Water Pump (updateBuilding): working while its water reaches ground (t2Water counts it). */
 function updateWpump(b) {
-  if (!wpumpWater(b)) { b.status = biome() === 'volcanic' ? 'Nothing to pump: the lakes here are lava' : 'No water beside it: it has to stand right beside water'; return; }
+  if (!wpumpWater(b)) { b.status = biomeAt(tIdx(b.x, b.y)) === 'volcanic' ? 'Nothing to pump: the lakes here are lava' : 'No water beside it: it has to stand right beside water'; return; }
   b.working = true;
   b.status = b.wpN ? `Pumping: water along ${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'Pumping: only round itself. Join pipe to it (Paths → Pipe), or dig a canal from the water beside it, to water further';
 }
@@ -7691,7 +7698,7 @@ function tunLayOrder(p, T, kind) {
 }
 /** What laying road (rail) through the rest of tunnel T costs: a road (track) tile's cost a tile, rounded up. */
 function tunLayCost(T, kind) {
-  const n = tunIn(T) - (kind === 'road' ? T.rd : T.rl), c = kind === 'road' ? roadCost() : RAIL_COST, out = {};
+  const n = tunIn(T) - (kind === 'road' ? T.rd : T.rl), c = kind === 'road' ? roadCost(T.o) : RAIL_COST, out = {};
   for (const g in c) out[g] = Math.ceil(c[g] * n - 1e-9);
   return out;
 }
@@ -8071,7 +8078,7 @@ function paverLay(u, b, t, dt) {
   u.busy = 1;
   b.working = true;
   if (CROSS[S.terrain[tile]]) u.face = datan2(((tile / S.W) | 0) + 0.5 - u.y, (tile % S.W) + 0.5 - u.x);
-  t.timer -= dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1);
+  t.timer -= dt * S.players[u.owner].mult * batFactor(u) * (tech(u.owner, 'paving') ? 1 / 0.6 : 1) * contFx('pave', u.owner);
   if (t.timer > 0) return;
   layRoad(tile, u.owner);
   const P = S.players[u.owner];
@@ -8232,7 +8239,7 @@ function doStaff(u, t, dt) {
       if (t.lay >= 0) { paverLay(u, b, t, dt); return; }
       u.busy = 1;
       b.working = true;
-      t.timer -= dt * mult * batFactor(u) * cityBoost(b.owner, b.x + 0.5, b.y + 0.5) * radWork(b) * (b.crack ? SUNDER.crackWork : 1); // (faster by Arrival City, slower in a radiation zone or on cracked foundations)
+      t.timer -= dt * mult * contFx('work', b.owner, b) * batFactor(u) * cityBoost(b.owner, b.x + 0.5, b.y + 0.5) * radWork(b) * (b.crack ? SUNDER.crackWork : 1); // (faster by Arrival City, slower in a radiation zone or on cracked foundations)
       if (t.timer > 0) return;
       const node = t.node, ni = node % S.W, nj = (node / S.W) | 0;
       S.resRes[node] = 0;
@@ -9545,7 +9552,7 @@ function boostRival(p, kind) {
   if (kind === 'goods') {
     for (const g in BOOST.goods) { bump(L.stock, g, BOOST.goods[g]); n += BOOST.goods[g]; }
   } else if (kind === 'warbots' || kind === 'workers' || kind === 'haulers') {
-    const type = { warbots: 'warbot', workers: 'worker', haulers: 'hauler' }[kind], cap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS;
+    const type = { warbots: 'warbot', workers: 'worker', haulers: 'hauler' }[kind], cap = botCap(p);
     for (let k = 0; k < BOOST[kind] && botCount(p) < cap; k++) {
       const u = addBot(p, type, L.x, L.y);
       if (type === 'warbot') { u.ammo = WARBOT_AMMO; goGarrison(u); }
@@ -9640,8 +9647,8 @@ function updateTurret(b, def, dt) {
   const cx = b.x + 0.5, cy = b.y + 0.5, range = turretRange(b), r2 = range * range;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach: see focusTarget)
   // (A Keep taken, or a turret handed over with its colony, drops the target it was tracking: it's on its side now.)
-  if (target && (target.dead || target.inside || target.under || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2)) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true); }
+  if (target && (target.dead || target.inside || target.under || !foes(target.owner, b.owner) || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (!target && b.scanT <= 0) { b.scanT = 0.3; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = b.shots + (b.stock.crystal || 0) * shotsPer(b);
   if (!target) {
@@ -9728,6 +9735,7 @@ function focusWhy(b, t) {
   }
   const R = focusReach(b), d = focusDist(b, t);
   if (d > R.max) return `Out of range: the ${nm} reaches ${Math.round(R.max * 10) / 10} tiles.`;
+  if (S.mn && !def.flak && !def.pd && !BDEFS[t.type] && darkMiss(t.x, t.y, d * d, R.max)) return `Too dark to see it: at night the ${nm} reaches one tile less, unless a building lights the ground there.`;
   if (R.min && d < R.min) return `Too close: a ${nm} can't hit anything within ${R.min} tiles.`;
   return '';
 }
@@ -9754,7 +9762,7 @@ function focusTarget(b, range) {
   if (!b.focus || b.focusOut !== undefined) return null;
   const t = getE(b.focus);
   if (!t || t.dead) return null;
-  if (range !== undefined && focusDist(b, t) > range) return null;
+  if (range !== undefined && (focusDist(b, t) > range || (S.mn && !BDEFS[t.type] && darkMiss(t.x, t.y, sq(focusDist(b, t)), range)))) return null;
   return t;
 }
 
@@ -9770,7 +9778,7 @@ function bunkerFire(b, def, dt) {
   b.gcd = BUNKER_FIRE * (keep ? 1 : auraRate(b));
   const cx = b.x + 0.5, cy = b.y + 0.5;
   const reach = def.keep ? KEEP.fire : keep ? def.fire : def.range + auraRange(b);
-  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true);
+  const target = focusTarget(b, reach) || nearestEnemyBot(b.owner, cx, cy, reach, true, false, false, S.mn ? darkSees(cx, cy, reach) : null);
   if (!target) return;
   let fired = 0;
   for (const id of b.garrison) {
@@ -9837,7 +9845,7 @@ function updateMortar(b, def, dt) {
   let best = focusTarget(b), bs = 0; // (the enemy you aimed it at, robot or building, while it's in reach)
   for (const u of best ? [] : near) {
     const d = dist2(u.x, u.y, cx, cy);
-    if (d > r2 || d < min2) continue;
+    if (d > r2 || d < min2 || (S.mn && darkMiss(u.x, u.y, d, rr))) continue;
     let s = 0;
     for (const v of near) if (dist2(u.x, u.y, v.x, v.y) <= s2) s += isArmy(v) ? 2 : 1;
     if (s > bs) { bs = s; best = u; }
@@ -11256,7 +11264,7 @@ function gunReach(b) {
   else if (def.minigun) { if ((b.rounds || 0) + (b.stock.ammo || 0) > 0) r = def.range + auraRange(b); }
   else if ((b.type === 'turret' || def.keep) && (b.shots > 0 || (b.stock.crystal || 0) > 0)) r = turretRange(b);
   if ((def.bunker || def.keep || (def.slots && def.fire)) && b.garrison && b.garrison.length && armedIn(b) > 0) r = Math.max(r, def.keep ? KEEP.fire : def.fire || def.range + auraRange(b)); // (a Command Base: its hatches)
-  return r;
+  return S.mn && r ? darkReach(b, r) : r;
 }
 
 /**
@@ -12505,7 +12513,7 @@ function startReload(u, t) {
 /** Can this unit use its weapon from here? Torches need to close to flame range. */
 function armyInRange(u, foe) {
   const bt = BOTS[u.type], br = botBodyR(foe), d = br ? sq(Math.max(0, Math.sqrt(dist2(u.x, u.y, foe.x, foe.y)) - br)) : dist2(u.x, u.y, foe.x, foe.y);
-  if (d <= sq(botRange(u) || WARBOT_RANGE)) return true;
+  if (d <= sq(botRange(u) || WARBOT_RANGE) && !(S.mn && bt.railgun && darkMiss(foe.x, foe.y, d, botRange(u)))) return true;
   return !bt.flame && ((d <= sq(WARBOT_RANGE_BLOCKED) && !clearLine(u.x, u.y, foe.x, foe.y)) ||
     (d <= sq(WARBOT_RANGE_GAP) && overGap(u, foe)));
 }
@@ -12533,7 +12541,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
-  u.cd -= dt * vetReload(u);
+  u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
   const t = u.task;
   // Marching with its group (marchTogether): at the slowest one's pace until it meets the enemy.
@@ -14969,6 +14977,7 @@ const CMD_SAYS = {
   more: (o) => `Waiting for more robots: ${o.sa} against ${o.sb}`,
   gun: (o) => `Waiting for more robots: ${o.sa}, and the guns there are worth ${o.sb}`,
   noway: () => 'No way there on foot',
+  storm: () => 'Waiting for a storm to blow over',
   go: () => 'Going straight in',
   round: (o) => `Going round the ${CMD_DIRS[o.sa] || 'far'} side`,
   strike: (o) => (o.sb ? `Attacking: ${o.sa} against ${o.sb}` : 'Attacking'),
@@ -15234,6 +15243,7 @@ function cmdPush(g, r, us) {
     const all = us.length + (wait < CMD.recruit ? coming : 0);
     if (here.length < all * (wait < CMD.straggle ? 0.95 : wait < CMD.straggle * 2 ? 0.7 : 0.5) || wait < 2) { cmdSay(o, us.some((u) => u.task && ['repair', 'refill'].includes(u.task.type)) || us.some((u) => agAwayReload(g, u)) ? 'mend' : 'gather', here.length, all); return M; }
     if ((o.lookT || 0) > S.time) return M;
+    if (S.ls && (stormHolds(T.x, T.y) || stormHolds(M[0], M[1]))) { cmdSay(o, 'storm'); o.lookT = S.time + 2; return M; } // (Local storms: it waits for one to blow over)
     o.lookT = S.time + CMD.look;
     const mine = cmdStrength(here), needs = (f, risk) => (f.p * K.odds + risk * K.guns) * (o.more || 1);
     // (not enough for the way it found a moment ago: no new search for one yet, they are dear)
@@ -16153,7 +16163,8 @@ function cmdTurn(owner, zone, counts) {
  * the pick-up (carryWalk, from the tick loop), rides aboard the same way and, let out, sets off for its job again
  * (riderResume). Workers ride by the same rule (workerRide: a far site, a building to staff or mend, back out to a far
  * Depot; the train is tried first), and by hand (orderBoardCarrier; the carrier panel's Take Workers aboard,
- * orderCarrierWorkers): let out by hand, they are free there for work.
+ * orderCarrierWorkers): let out by hand, they are free there for work. An order of the player's always comes first: a
+ * carrier out on a ride of its own accord leaves it for that (carrierTake).
  *
  * rideOffer decides: from where the robots stand, their walk (their own route, at the pace of the slowest) against the
  * ride (a Barracks' free carriers driving out, boarding, the drive, getting off, the walk from the drop), both from real
@@ -16167,7 +16178,9 @@ function cmdTurn(owner, zone, counts) {
  * (rideHome: a group recalled, Recall all, C on selected warbots, a flag called back, orderStation), units right-clicked
  * onto far ground (farRide, from ORDERS.command), a
  * rival's marches (sendToRally) and robots on their way to a far garrison (aiCarriers). By hand: robots picked and a
- * right-click on a carrier board it (orderBoardCarrier); its panel open, a right-click drives it there (orderDrive).
+ * right-click on a carrier board it (orderBoardCarrier), or its panel's Fill with warbots (orderCarrierArmy: its
+ * Barracks' own); its panel open, a right-click drives it there (orderDrive); Home brings them back with it
+ * (orderCarrierHome, R.home), Let them out here does that (orderCarrierOut).
  */
 /** Ride `id`, if it is still on. */
 function rideById(id) { for (const R of S.rides || []) if (R.id === id) return R; return null; }
@@ -16290,10 +16303,21 @@ function carrierUnload(c) {
   return vs;
 }
 
+/** Army robot v, out of its carrier at Barracks h (brought home by hand, or let out in the bay): into that Barracks' racks if there's room (mended first, if it needs it), else home as after a recall. */
+function carrierDock(v, h) {
+  cancelTask(v);
+  if (!h || h.dead || garrisonRoom(h) <= 0) { callBack(v); return; }
+  v.task = null; v.path = null; v.fight = 0; v.noLoot = S.time + RECALL_NO_LOOT; v.march = S.time + MARCH_MAX;
+  if (wantsRepair(v) && goRepair(v)) return;
+  v.task = { type: 'garrison', bld: h.id }; h.garInc = (h.garInc || 0) + 1;
+}
+
 /** Carrier c's trip is over: its riders out, and it heads home. */
 function carrierOff(c) {
   const R = c.trip ? rideById(c.trip) : null, vs = carrierUnload(c);
-  if (R && R.man && vs.length) { // (driven by hand: they hold where they got out, as after a move order)
+  if (R && R.man && vs.length && ((R.home && !R.why) || (c.inside && c.inside === c.home))) { // (brought home, or never out of the bay: into the Barracks)
+    for (const v of vs) if (isArmy(v)) carrierDock(v, getE(c.home));
+  } else if (R && R.man && vs.length) { // (driven by hand: they hold where they got out, as after a move order)
     const r = { id: S.nextId++, owner: c.owner, x: Math.floor(c.x) + 0.5, y: Math.floor(c.y) + 0.5 };
     S.rallies.push(r);
     vs.filter(isArmy).forEach((v, k) => { cancelTask(v); v.task = { type: 'hold', rally: r.id, slot: k }; }); // (Workers are free there for work)
@@ -16353,7 +16377,7 @@ function updateCarrier(u, dt) {
       if (r || dist2(u.x, u.y, R.dx + 0.5, R.dy + 0.5) <= 2.25) { u.path = null; u.vel = 0; carrierOff(u); }
     } else if (R.ph === 'man' && R.dx >= 0) {
       const r = carrierMove(u, R.dx, R.dy, dt);
-      if (r === null) { postMsg(u.owner, 'The Troop Carrier finds no safe way there: it lets them out here.', Math.floor(u.x), Math.floor(u.y), 'warn'); carrierOff(u); return; }
+      if (r === null) { R.why = R.why || 'way'; postMsg(u.owner, `The Troop Carrier finds no safe way ${R.home ? 'home' : 'there'}: it lets them out here.`, Math.floor(u.x), Math.floor(u.y), 'warn'); carrierOff(u); return; }
       if (r) { u.path = null; u.vel = 0; carrierOff(u); }
     }
   } else if (t && t.type === 'drive') {
@@ -16410,7 +16434,7 @@ function rideShort(R, why) {
   if (isMe(R.owner) && P && S.time - (P.tcShortMsg ?? -99) > 30) {
     P.tcShortMsg = S.time;
     const c = getE(R.cs[0]);
-    postMsg(R.owner, `${why === 'here' ? 'Enemies came up on the Troop Carriers' : 'Danger ahead of the Troop Carriers'}: they let ${g ? 'the ' + g.name : 'their riders'} out and drive home. ${g ? 'It walks' : 'They walk'} on from there.`, c ? Math.floor(c.x) : R.dx, c ? Math.floor(c.y) : R.dy, 'warn');
+    postMsg(R.owner, `${why === 'here' ? 'Enemies came up on the Troop Carriers' : 'Danger ahead of the Troop Carriers'}: they let ${g ? 'the ' + g.name : 'their riders'} out and drive home. ${g ? 'It walks on from there.' : R.man ? 'They hold there.' : 'They walk on from there.'}`, c ? Math.floor(c.x) : R.dx, c ? Math.floor(c.y) : R.dy, 'warn');
   }
   rideEnd(R);
 }
@@ -16437,8 +16461,13 @@ function rideStep(R) {
     const late = R.tl ? S.time - R.tl > TROOP.wait : S.time - R.t0 > R.est + 40;
     if (waiting.length && !late) return;
     for (const u of waiting) unCarry(u); // (stragglers walk)
-    if (!aboard) { rideEnd(R); return; }
-    if (R.man) { R.ph = 'man'; R.t = S.time; for (const c of cs) if (!ferryAboard(c).length) carrierOff(c); return; } // (loaded by hand: it waits for where to go)
+    if (!aboard) {
+      const c = R.man && R.dx >= 0 && !R.home ? cs[0] : null; // (told where to go meanwhile: it still goes, empty)
+      rideEnd(R);
+      if (c) c.task = { type: 'drive', x: R.dx, y: R.dy };
+      return;
+    }
+    if (R.man) { R.ph = 'man'; R.t = S.time; for (const c of cs) if (!ferryAboard(c).length) carrierOff(c); return; } // (loaded by hand: it waits for where to go, or is off if it has been told: orderDrive)
     R.ph = 'go'; R.t = S.time;
     let k = 0;
     for (const c of cs) { if (!ferryAboard(c).length) { carrierOff(c); continue; } c.path = null; c.tripGo = S.time + 0.8 * k++; }
@@ -16565,15 +16594,37 @@ function farRide(owner, us, i, j) {
   if (far.length) anyRide(owner, far, i, j, 0);
 }
 
+/**
+ * The player's order comes first (the owner, Dec 23 2026): carrier c off the ride it is on of its own accord, if any, with
+ * whoever is aboard, onto a ride by hand (`man`) that waits for its order. The rest of the convoy goes on; robots still on
+ * their way to it take another carrier there, or walk. Its ride by hand, or null with nobody aboard (it is free then).
+ */
+function carrierTake(owner, c) {
+  const R = c.trip ? rideById(c.trip) : null;
+  if (!R || R.man) return R;
+  const vs = ferryAboard(c), ids = vs.map((v) => v.id);
+  R.cs = R.cs.filter((id) => id !== c.id); R.us = R.us.filter((id) => !ids.includes(id));
+  c.trip = 0; c.task = null; c.path = null; c.tripAt = 0; c.tripGo = 0;
+  let N = null;
+  if (vs.length) {
+    N = { id: S.nextId++, owner, g: 0, b: R.b, cs: [c.id], us: ids, px: R.px, py: R.py, dx: -1, dy: -1, tx: -1, ty: -1, ph: 'man', t: S.time, t0: S.time, est: 60, man: 1 };
+    S.rides.push(N);
+    c.trip = N.id; c.task = { type: 'trip' };
+    agManual(owner, vs); // (an Army Group's: as any order of yours to its units, its own waits for Back to order)
+    for (const v of vs) { cancelTask(v); if (isArmy(v)) v.task = { type: 'carry', ride: N.id, keep: null }; else v.tcr = N.id; }
+  }
+  if (!R.cs.length) rideEnd(R);
+  return N;
+}
+
 /** Board robots `ids` (army robots and Workers, yours) on carrier c by hand: it drives to them and waits there loaded until it's told where to go (orderDrive). How many, or why not. */
 function orderBoardCarrier(owner, ids, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
-  if (c.trip) { const R0 = rideById(c.trip); if (R0 && !R0.man) return 'That Troop Carrier is out on a ride already.'; }
   const vs = ids.map(getE).filter((u) => { if (!u || !carrierRider(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
   if (!vs.length) return 'Only army robots and Workers can ride it (and only ones that can get to it).';
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';
-  let R = c.trip ? rideById(c.trip) : null;
+  let R = carrierTake(owner, c);
   const take = vs.sort((a, b) => dist2(a.x, a.y, c.x, c.y) - dist2(b.x, b.y, c.x, c.y) || a.id - b.id).slice(0, room);
   let x = 0, y = 0;
   for (const u of take) { x += u.x; y += u.y; }
@@ -16609,33 +16660,92 @@ function orderCarrierWorkers(owner, c) {
   return orderBoardCarrier(owner, ws.slice(0, Math.max(1, BOTS[c.type].seats - ferryAboard(c).length)).map((u) => u.id), c);
 }
 
-/** Drive carrier c to (i, j) by hand: loaded, it lets its riders out there (or short of danger, as always); empty, it waits there. '' or why not. */
+/**
+ * The army robots carrier c's Fill with warbots would take: parked at its Barracks, or within TROOP.reach tiles of it, the
+ * ones in that Barracks; with none there (or out in the field), those standing in the open within TROOP.reach tiles, then
+ * the Command Base's within reach (one stays). Never an Army Group's: those have their orders (`grp`: how many it passed
+ * over). The fit ones (armed, charged, half their health or more) first, then the nearest.
+ */
+function carrierArmy(c) {
+  const at = c.inside ? getE(c.inside) : null, cx = at ? at.x + 0.5 : c.x, cy = at ? at.y + 0.5 : c.y, z = botZone(c), r2 = TROOP.reach * TROOP.reach;
+  const near = (b) => b && !b.dead && b.owner === c.owner && b.built && dist2(b.x + 0.5, b.y + 0.5, cx, cy) <= r2 && S.zone[tIdx(b.x, b.y)] === z;
+  const home = near(getE(c.home)) ? c.home : 0, L = getE(S.players[c.owner].lander), base = near(L) && L.id !== home ? L.id : 0;
+  const lists = [[], [], []];
+  let grp = 0;
+  for (const u of S.bots) {
+    if (u.owner !== c.owner || !isArmy(u) || !canRide(u) || recycling(u)) continue;
+    const k = u.inside ? (u.inside === home ? 0 : u.inside === base ? 2 : -1) : dist2(u.x, u.y, cx, cy) <= r2 && !u.fight && !u.retreat && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z ? 1 : -1;
+    if (k < 0) continue;
+    if (u.grp) { if (k === 0) grp++; continue; }
+    if (k === 1 && u.task && !['hold', 'defend', 'garrison'].includes(u.task.type)) continue; // (busy: a fight, a load, a repair)
+    lists[k].push(u);
+  }
+  const fit = (u) => (botArmed(u) && (u.bat ?? 100) >= 50 && u.hp >= u.maxHp * 0.5 ? 0 : 1);
+  for (const l of lists) l.sort((a, b) => fit(a) - fit(b) || dist2(a.x, a.y, cx, cy) - dist2(b.x, b.y, cx, cy) || a.id - b.id);
+  lists[2] = lists[2].slice(0, Math.max(0, L ? L.garrison.length - 1 : 0));
+  return { us: lists.find((l) => l.length) || [], grp };
+}
+
+/** Carrier c's panel, Fill with warbots: as many as there is room for of carrierArmy's climb aboard, as by hand (orderBoardCarrier). How many, or why not. */
+function orderCarrierArmy(owner, c) {
+  if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
+  const room = BOTS[c.type].seats - ferryAboard(c).length;
+  if (room <= 0) return 'That Troop Carrier is full.';
+  const { us, grp } = carrierArmy(c);
+  if (!us.length) return grp ? `The warbots in its Barracks are all in Army Groups, which have their own orders. To take them anyway, select them and right-click the Troop Carrier.`
+    : `No warbots to take aboard: there are none free in its Barracks, or within ${TROOP.reach} tiles of it.`;
+  return orderBoardCarrier(owner, us.slice(0, room).map((u) => u.id), c);
+}
+
+/**
+ * Drive carrier c to (i, j) by hand: loaded, it lets its riders out there (or short of danger, as always); empty, it waits
+ * there; with robots still climbing aboard, it sets off once they are. '' or why not.
+ */
 function orderDrive(owner, c, i, j) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
   if (!inMap(i, j) || !walkable(tIdx(i, j))) return 'Pick open ground it can drive to.';
-  const R = c.trip ? rideById(c.trip) : null;
-  if (R && !R.man) return 'That Troop Carrier is out on a ride: it comes home after.';
   if (!carrierRoute(c, Math.floor(c.x), Math.floor(c.y), i, j)) return 'No safe way there for the Troop Carrier: it keeps out of enemy guns\' reach.';
-  if (R && ferryAboard(c).length) { const P = S.players[owner]; P.stats.tcHand = (P.stats.tcHand || 0) + 1; } // (the Motor Pool mission's last goal)
+  const R = carrierTake(owner, c), coming = !!R && R.ph === 'meet' && R.us.some((id) => { const u = getE(id); return onRide(u, R) && !u.ferryWait; });
+  if (R && (coming || ferryAboard(c).length)) { const P = S.players[owner]; P.stats.tcHand = (P.stats.tcHand || 0) + 1; } // (the Motor Pool mission's last goal)
+  if (R) delete R.home;
+  if (coming) { R.dx = i; R.dy = j; R.tx = i; R.ty = j; return ''; }
   if (R) { R.ph = ferryAboard(c).length ? 'man' : R.ph; R.dx = i; R.dy = j; R.tx = i; R.ty = j; if (R.ph === 'meet') { rideEnd(R); c.task = { type: 'drive', x: i, y: j }; } c.path = null; return ''; }
   c.task = { type: 'drive', x: i, y: j }; c.path = null;
   return '';
 }
 
-/** Send carrier c home to its Barracks (letting out anyone aboard where it is first). */
+/**
+ * Send carrier c home to its Barracks, whatever it is doing. Anyone aboard rides home with it and goes into
+ * the Barracks (Workers are free there), but robots on an Army Group's ride get out where it is and walk on to their
+ * flag: the group has its orders. '' or why not.
+ */
 function orderCarrierHome(owner, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
+  const R0 = c.trip ? rideById(c.trip) : null, h = getE(c.home), n = ferryAboard(c).length;
+  if (!n || (R0 && R0.g)) { if (R0 && R0.man) rideEnd(R0); else carrierOff(c); return ''; }
+  if (!h || h.dead) return 'It has no Barracks to go home to: build one with room in its bay, or let them out here.';
+  if (c.inside === h.id) { if (R0 && R0.man) rideEnd(R0); else carrierOff(c); return ''; } // (still in its bay: they get out; the rest of a convoy goes on)
+  if (!carrierRoute(c, Math.floor(c.x), Math.floor(c.y), h.x, h.y)) return 'No safe way home with them aboard: let them out here, or drive it somewhere else first.';
+  const R = carrierTake(owner, c);
+  if (!R) { carrierOff(c); return ''; }
+  R.ph = 'man'; R.home = 1; R.dx = R.tx = h.x; R.dy = R.ty = h.y; c.path = null; // (robots still on their way to it go home on foot: carryWalk)
+  return '';
+}
+
+/** Carrier c lets everyone aboard out where it is, and goes home: robots on a ride of their own accord walk on to where they were going; those loaded by hand hold there. '' or why not. */
+function orderCarrierOut(owner, c) {
+  if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
+  if (!ferryAboard(c).length) return 'Nobody is aboard that Troop Carrier.';
   const R = c.trip ? rideById(c.trip) : null;
-  if (R && !R.man) return 'That Troop Carrier is out on a ride: it comes home after.';
-  if (R) rideEnd(R); else carrierOff(c);
+  if (R && R.man) { delete R.home; rideEnd(R); } else carrierOff(c);
   return '';
 }
 
 /** What carrier c is doing, in a few words (its panel). */
 function carrierDoing(c) {
   const R = c.trip ? rideById(c.trip) : null, n = ferryAboard(c).length, g = R && R.g ? agById(R.g) : null, who = g ? ` for the ${g.name}` : '';
-  if (R && R.ph === 'meet') return n ? `Taking on riders${who}: ${n} of ${BOTS[c.type].seats} aboard` : c.tripAt ? `Waiting for riders${who}` : `Driving out to pick up riders${who}`;
-  if (R && R.ph === 'man') return R.dx >= 0 ? `Carrying ${n}: driving where you sent it` : `Carrying ${n}: right-click where to take them (its panel open)`;
+  if (R && R.ph === 'meet') return n ? `Taking on riders${who}: ${n} of ${BOTS[c.type].seats} aboard${R.man && R.dx >= 0 ? ', then off where you sent it' : ''}` : c.tripAt ? `Waiting for riders${who}` : `Driving out to pick up riders${who}`;
+  if (R && R.ph === 'man') return R.home ? `Bringing ${n} home to its Barracks` : R.dx >= 0 ? `Carrying ${n}: driving where you sent it` : `Carrying ${n}: right-click where to take them (its panel open)`;
   if (R) return `Carrying ${n}${who}`;
   if (c.task && c.task.type === 'drive') return 'Driving where you sent it';
   if (c.task && c.task.type === 'wait') return 'Waiting where you sent it';
@@ -16707,6 +16817,7 @@ function missileBlocked(silo, i, j) {
   if (!(silo.stock.warhead > 0)) return 'This Silo has no Missiles: haulers bring them from a Missile Factory.';
   if (silo.reload > 0) return `Reloading: ready in ${Math.ceil(silo.reload)}s.`;
   if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every Missile, and this one never blows over.' : `A dust storm grounds every Missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
+  if (S.ls) { const w = stormMissile(silo.x + 0.5, silo.y + 0.5, i + 0.5, j + 0.5); if (w) return w; }
   if (dist(silo.x, silo.y, i, j) > BDEFS[silo.type].missile.range) return `Out of range: Missiles reach ${BDEFS[silo.type].missile.range} tiles.`;
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   return '';
@@ -16886,6 +16997,7 @@ function nukeBlocked(silo, i, j) {
   if (!inMap(i, j)) return 'Off the map.';
   if (dist(silo.x, silo.y, i, j) > NUKE.range) return `Out of range: nuclear missiles reach ${NUKE.range} tiles.`;
   if (eventNow('dust')) return S.event.endless ? 'A dust storm grounds every missile, and this one never blows over.' : `A dust storm grounds every missile: ${Math.ceil(S.event.t1 - S.time)}s until it blows over.`;
+  if (S.ls) { const w = stormMissile(silo.x + 0.5, silo.y + 0.5, i + 0.5, j + 0.5); if (w) return w; }
   if (caveAt(i + 0.5, j + 0.5)) return CAVE_ROOF;
   return '';
 }
@@ -17303,8 +17415,8 @@ function roadCredit(owner, g) {
   return P.roadCredit[g] || 0;
 }
 
-/** What laying one road tile costs. */
-function roadCost() { return PAVE[1].cost; }
+/** What laying one road tile costs colony `owner`. */
+function roadCost(owner) { const k = contFx('road', owner); return k === 1 ? PAVE[1].cost : { cement: PAVE[1].cost.cement * k }; }
 
 /** Can `owner` afford road costs `cost` (one tile's, or a whole route's), counting the credit left from earlier tiles? */
 function canAffordRoad(owner, cost) {
@@ -17315,7 +17427,7 @@ function canAffordRoad(owner, cost) {
 
 /** How many more road tiles the player could lay right now. */
 function roadTilesAffordable(owner) {
-  const have = spendable(owner), cost = roadCost();
+  const have = spendable(owner), cost = roadCost(owner);
   let n = Infinity;
   for (const g in cost) n = Math.min(n, Math.floor((roadCredit(owner, g) + (have[g] || 0)) / cost[g] + 1e-9));
   return n;
@@ -17427,7 +17539,7 @@ function settlePlans() {
       cost = pipeCost(t);
     } else if (kind === 'r') {
       if (!planBy(t, o) || !planOwed(t, o)) continue;
-      cost = roadTileCost(t);
+      cost = roadTileCost(t, o);
     } else {
       if (!wayPlanBy('railPlan', t, o)) continue;
       if (S.rail[t]) { dropWayPlan('railPlan', t, o); continue; }
@@ -17462,7 +17574,7 @@ function plansWaiting(owner) {
   for (const [kind, ref, o] of S.planQ || []) {
     if (o !== owner) continue;
     let c = null;
-    if (kind === 'r' && planBy(ref, o) && planOwed(ref, o)) { out.tiles++; c = roadTileCost(ref); }
+    if (kind === 'r' && planBy(ref, o) && planOwed(ref, o)) { out.tiles++; c = roadTileCost(ref, o); }
     else if (kind === 't' && wayPlanBy('railPlan', ref, o)) { out.track++; c = railCost(ref); }
     else if (kind === 'p' && wayPlanBy('pipePlan', ref, o) && !S.pipe[ref]) { out.pipes++; c = pipeCost(ref); }
     else if (kind === 'b') { const b = getE(ref); if (b && !b.dead && !b.built && Object.keys(stillOwed(b)).length) { out.sites++; c = stillOwed(b); } }
@@ -17557,7 +17669,7 @@ function buildRoad(owner, i, j, queue) {
   if (!canRoad(owner, i, j)) return S.owner[t] >= 0 && S.owner[t] !== owner ? 'A rival holds that ground: roads only run on yours or no-one\'s.' : 'Your bots can\'t reach there to lay a road.';
   // Planned from Paths: it joins the queue and is paid for as the goods come in (settlePlans).
   if (queue) { addWayPlan('plan', t, owner, 1); queuePlan('r', t, owner); return ''; }
-  const cost = roadTileCost(t), c = CROSS[S.terrain[t]];
+  const cost = roadTileCost(t, owner), c = CROSS[S.terrain[t]];
   if (!canAffordRoad(owner, cost)) {
     return c ? `A ${c.name.toLowerCase()} tile costs ${costText(cost)}.` : `Out of ${Object.keys(roadCost()).map((g) => GOOD[g].name).join(' and ')} for roads. Make more at a Cement Works.`;
   }
@@ -17584,7 +17696,7 @@ function removeRoad(owner, i, j, held) {
   setRoad(i, j, false);
   if (S.terrain[t] === T_WATER || S.terrain[t] === T_CHASM) computeTerritory();
   if (S.over && S.over[t]) removeOverpass(t);
-  if (!held) refundRoad(owner, cross ? crossCost(t) : roadCost(), i, j);
+  if (!held) refundRoad(owner, cross ? crossCost(t, owner) : roadCost(owner), i, j);
   if (cross) computeZones();
 }
 
@@ -18330,6 +18442,7 @@ function noteLost(b, by) {
   if (!(by >= 0)) by = lostTo(b);
   const st = P.stats;
   st.lostBld = (st.lostBld || 0) + 1;
+  if (S.contingency && by >= 0 && by !== b.owner && S.players[by]) S.players[by].stats.razed = (S.players[by].stats.razed || 0) + 1; // (Contingency's Salvage Rights)
   st.lostMat = (st.lostMat || 0) + Math.round(sumValues(b.built ? siteCost(b) : b.stock)); // (a wrecked site: what had come for it)
   st.lostIn = (st.lostIn || 0) + Math.round(b.dead ? b.spilt || 0 : b.built ? sumValues(b.stock) : 0); // (a captured fort: what's in it)
   let e = null;
@@ -18427,7 +18540,7 @@ function updateTremor() {
   const spot = rockSpot(rng);
   if (!spot) return;
   const at = S.time + TREMOR.warn, spots = [spot];
-  if (S.mode !== 'colony') spots.push({ x: S.W - 1 - spot.x, y: S.H - 1 - spot.y });
+  if (S.mode !== 'colony' && !S.region) spots.push({ x: S.W - 1 - spot.x, y: S.H - 1 - spot.y });
   for (const p of spots) {
     T.rock.push({ x: p.x, y: p.y, at });
     const o = S.owner[tIdx(p.x, p.y)];
@@ -19177,7 +19290,7 @@ function updateEvents() {
   // (The Hollow: no dust storm or solar flare reaches underground, so Ringfall and the Wren take turns.)
   // (The Ring: no air, so no dust storm; Ringfall, solar flares and the Wren all reach it.)
   const all = S.hollow ? EVENT_ORDER.filter((k) => k !== 'dust' && k !== 'flare') : ringShape() ? EVENT_ORDER.filter((k) => k !== 'dust') : EVENT_ORDER;
-  let pool = all.filter((k) => !recent.includes(k)); // never one of the last two again
+  let pool = all.filter((k) => !recent.includes(k) && !(S.ls && k === 'dust')); // never one of the last two again (Local storms: a dust storm covers a region, never the planet)
   if (!pool.length) pool = all.filter((k) => k !== recent[recent.length - 1]);
   // (Endless dust storm, a challenge modifier: a dust storm, and it never ends, so no other event comes)
   const endless = modOn('dust') && !ringShape(), type = endless ? 'dust' : pool[Math.floor(rng() * pool.length)], def = EVENTS[type];
@@ -19507,8 +19620,8 @@ function fairShare() {
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const quad = !alone && quadMap(S.settings); // (four quarters: each spot is turned onto the other three)
   const h4 = !alone && haul4Map(S.settings); // (Long Haul 2v2: each spot mirrored onto the other three)
-  const L0 = getE(S.players[0].lander), v12 = !alone && vs12Map(S.settings) && L0 ? [1, 2].map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
-  const mine = (i, j) => alone || (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0);
+  const L0 = getE(S.players[0].lander), v12 = !alone && (vs12Map(S.settings) || S.region) && L0 ? (S.region ? [1] : [1, 2]).map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
+  const mine = (i, j) => alone || (S.region && v12 && v12[0] ? dist2(i, j, L0.x, L0.y) <= dist2(i, j, v12[0].x, v12[0].y) : false) || (S.region ? !v12 : (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0));
   // (The Redoubt: the shares are the edge sites' (layoutSeats), the first one's, player 1's, the one to copy; a spot within
   // FORT_SHARE tiles of its Command Base has one more copy, at the same offset from the hill's, player 0's.)
   const L1 = fort ? getE(S.players[1] && S.players[1].lander) : null;
@@ -20036,7 +20149,7 @@ function eclDarkFalls(E) {
  */
 function fsMapOk() {
   const SH = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0] || {};
-  if (ringShape() || S.space || S.hollow || SH.islands || S.tidal) return false;
+  if (ringShape() || S.space || S.hollow || SH.islands || SH.world || S.tidal) return false;
   let n = 0;
   for (let t = 0; t < S.W * S.H; t++) if (S.terrain[t] === T_WATER && !(S.lava && S.lava[t])) n++;
   return n >= FLOOD.minWater;
@@ -20239,7 +20352,7 @@ function gunBld(u) { return u.type === 'warbot' ? refitVal(u.owner, 'warbot', 'b
 /** Has player p researched upgrade k (see TECHS)? */
 function tech(p, k) { const P = S.players[p]; return !!(P && P.tech && P.tech[k]); }
 /** Speed, battery drain and carrying for bot u, with planetary events and research applied. */
-function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
+function speedMul(u) { return (u.task?.pace || 1) * sunderPace(u) * evSpeed(u.x, u.y, u.owner) * atmosMud(u) * (S.grove ? groveSlow(u) : 1) * (S.ewK || S.fld ? t4Slow(u) : 1) * (S.bt && S.bt.ps.length ? tideSlow(u) : 1) * (S.fs && S.fs.on ? fsSlow(u) : 1) * (S.ls && S.ls.list.length ? stormPace(u) : 1) * (tech(u.owner, 'motors') ? 1.15 : 1) * (u.pinT > S.time ? MINIGUN_PIN.speed : 1) * (u.dashT > S.time ? SKIRM.dashMul : 1); } // (u.dashT: a Skirmisher's dash)
 function drainMul(u) { return evDrain(u.x, u.y) * (tech(u.owner, 'cells') ? CELLS.drain : 1); }
 /** How fast player p's chargers charge (Long-life Cells, or Fast Charging from an old save). */
 function chargeMul(p) { return tech(p, 'cells') || tech(p, 'charge') ? CELLS.rate : 1; }
@@ -20412,8 +20525,20 @@ function dayClock(t) { return ((t % TOD_LEN) + TOD_LEN) % TOD_LEN; }
  */
 function murmurNight(t) {
   if (alwaysNightMap()) { const x = dayClock(t); return x >= NIGHT_FROM && x < NIGHT_TO; }
-  return todNameAt(t) === 'night';
+  return todNameAt(t) === 'night' && (!S.mn || t >= NIGHT_FROM); // (Moving night: none before a place's own first night)
 }
+/** The game's time at (x, y): the clock, but with Moving night each place has its own (js/skies.js mnDelay). */
+function localT(x, y) { return S.mn ? S.time - mnDelay(x, y) : S.time; }
+/**
+ * The Murmur's nights with Moving night (js/skies.js mnMurmurTick): the nests go by the band of the planet they are in,
+ * each band with its own night. MZ is the band whose turn it is ({ z, d: how far behind the clock it is, others: the other
+ * bands' plans }), null everywhere else, and always null with Moving night off.
+ */
+let MZ = null;
+function murT() { return MZ ? S.time - MZ.d : S.time; }
+function mzIn(b) { return !MZ || mnZone(b.x, b.y) === MZ.z; }
+/** Would the Murmur go for something at (x, y) now? With Moving night only where it is dark, and for a while yet. */
+function murmurDarkFor(x, y) { return !S.mn || mnDarkFor(x, y); }
 /** The lull before a surge (an always-night map): the ground goes dead silent. */
 function murmurLull(t) { if (!alwaysNightMap()) return false; const x = dayClock(t); return x >= NIGHT_FROM - SURGE_LULL && x < NIGHT_FROM; }
 /** How many nights (or surges) have begun by game time t (the first is 1; none yet, 0). */
@@ -20534,6 +20659,7 @@ function placeNestsVersus(seed) {
         if (!ok[t] || score[t] <= bs) continue;
         const o = uplinkOrbit(t);
         if (!o || !o.every((u) => ok[u])) continue;
+        if (S.region && (dist2(t % W, (t / W) | 0, Ls[0].x, Ls[0].y) < dist2(t % W, (t / W) | 0, Ls[Ls.length - 1].x, Ls[Ls.length - 1].y) ? 0 : 1) !== nests.length % 2) continue; // (Ithaca I: no twins, so one by each colony in turn)
         const xs = o.map((u) => [u % W, (u / W) | 0]);
         let fine = true;
         for (let a = 0; a < xs.length && fine; a++) {
@@ -20657,6 +20783,7 @@ function placePosts(seed) {
   const free = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && !S.road[u] && !S.ramp[u] && !(S.rail && S.rail[u]);
   const longHaulPairs = haul4Map(S.settings) && Ls.length === 4, teamPairs = !!S.teams && Ls.length === 4 && !longHaulPairs;
   let cands = [], at = new Map(), apart = TRADE_POST.apart;
+  if (S.region) { S.posts.push(...worldPosts(seed)); return; } // (Ithaca I: where the atlas has its markets, and one near each home)
   const twinOf = (c) => at.get(tIdx(S.W - 1 - c.i, S.H - 1 - c.j));
   // The sites at one level of the rules (lv: how far from every base, how far apart, how much open ground round it).
   // (A post's ground never takes the oil seep nearest a colony, within HOME_OIL.r: it would move off it, maybe out of reach.)
@@ -20937,6 +21064,7 @@ function vs12Lean(D, t) { return Math.abs(D[0][t] - Math.min(D[1][t], D[2][t]));
 /** The map's own symmetry: tile t and its twins (the same spot on every other side), or null off the map. */
 function uplinkOrbit(t) {
   const W = S.W, H = S.H, N = W * H, np = fortMap(S.settings) ? layoutSeats(S.settings) : nColonies(), SH = SHAPE_PRESETS[S.settings.shape || 0]; // (The Redoubt: the edge sites' symmetry)
+  if (SH.world) return [t]; // (Ithaca I: no two parts of the planet are the same)
   if (haul4Map(S.settings)) { const i = t % W, j = (t / W) | 0; return [t, j * W + (W - 1 - i), N - 1 - t, (H - 1 - j) * W + i]; } // (Long Haul 2v2: mirrored both ways)
   if (np === 2 || SH.twin) return [t, N - 1 - t]; // (Twin Valleys: only the half turn)
   if (quadShape(SH, np)) { const r4 = (u) => { const i = u % W, j = (u / W) | 0; return i * W + (W - 1 - j); }; return [t, r4(t), r4(r4(t)), r4(r4(r4(t)))]; }
@@ -20963,6 +21091,7 @@ function uplinkOrbit(t) {
 function placeUplinks(seed, anyGround, close) {
   if (S.grave) { const C = S.grave.core; S.uplinks = [{ id: 1, x: (C.x0 + C.x1) >> 1, y: (C.y0 + C.y1) >> 1, owner: -1, jam: 0, arb: 1 }]; return S.uplinks; } // (The Graveyard: the Arbiter is the Uplink: Hold the Arbiter)
   if (S.summit) { const P = S.summit, t = tIdx(P.x, P.y); S.uplinks = [{ id: 1, x: P.x, y: P.y, owner: -1, jam: 0, peak: 1 }]; S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; return S.uplinks; } // (High Relay: the one Uplink, on the peak's top)
+  if (S.region) return worldUplinks(seed); // (Ithaca I: three relays as even for both as the planet has)
   const Ls = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean), n = Ls.length;
   const costs = Ls.map((L) => travelCost(tIdx(L.x, L.y)));
   const W = S.W, H = S.H, SH = SHAPE_PRESETS[S.settings.shape || 0], quad = (quadShape(SH, nColonies()) && nColonies() >= 3) || haul4Map(S.settings);
@@ -21488,7 +21617,7 @@ function updateNest(b) {
   if (tier && (S.time >= (b.deepSurgeAt || 0) || tier > (b.deepSurgeTier || 0))) {
     const surge = DEEP_SURGES[tier - 1];
     // (a step down mid-surge: its extra exits are due at once, not at the next nightfall)
-    if (tier > (b.deepSurgeTier || 0) && S.mur && S.mur.night) b.exitsDue = Math.max(b.exitsDue || 0, deepExitsDue(b, murmurNights(S.time), murmurCfg()));
+    if (tier > (b.deepSurgeTier || 0) && S.mur && S.mur.night) b.exitsDue = Math.max(b.exitsDue || 0, deepExitsDue(b, murmurNights(localT(b.x, b.y)), murmurCfg()));
     b.deepSurgeAt = S.time + surge.every;
     b.deepSurgeTier = tier;
     // (those out after whoever shot at it count too: the alarm and the bursts never stack past the cap)
@@ -21574,7 +21703,7 @@ function nestAlarmFoe(b) {
 function nestRally(b) {
   const e = nestAlarmFoe(b);
   if (!e) { b.alT = 0; b.alId = 0; return; }
-  const r2 = sq(MURMUR.alarm.packR), night = murmurNight(S.time) || alwaysNightMap() || (!!S.ecl && eclDark()); // (the Ring's shadow counts: ECLIPSE)
+  const r2 = sq(MURMUR.alarm.packR), night = murmurNight(localT(b.x, b.y)) || alwaysNightMap() || (!!S.ecl && eclDark()); // (the Ring's shadow counts: ECLIPSE)
   for (const u of S.bots) {
     if (u.dead || u.under || !BOTS[u.type].wild || BOTS[u.type].behemoth || !u.task) continue;
     const t = u.task;
@@ -21714,6 +21843,7 @@ function updateCritter(u, dt) {
   u.moved = 0; u.fought = 0;
   if (!nest || nest.dead) { u.lostT = (u.lostT || 0) + dt; if (u.lostT > 6) despawnCritter(u); return; } // the nest is gone: it scatters
   const t = u.task || (u.task = { type: 'guard' });
+  if (S.mn && t.night && (S.tick + u.id) % 30 === 0 && !mnDarkStill(u.x, u.y)) murmurToGround(u, S.buildings.filter((e) => !e.dead && e.type === 'burrow')); // (Moving night: the light has caught up with it)
   // The other forms' pose (for the drawing): 'walk' but where their own step says otherwise (see murmurPose).
   if (u.pose !== undefined) { u.poseT = (u.poseT || 0) + dt; if (!u.under && !(t.type === 'raid' && (t.role === 'spit' || t.role === 'sap' || (t.role === 'cut' && t.feeding)))) murmurPose(u, 'walk'); }
   if (t.horde && t.type === 'raid' && hordeMarch(u, t, dt)) return; // (Horde: down its lane at the colony)
@@ -21928,29 +22058,33 @@ function murmurTick() {
   if (!C) return;
   murmurLayer();
   if (S.horde) { murmurDieback(); harrowMarks(); hordeTick(); return; } // (Horde: no nights for the Murmur, only the waves)
-  const M = S.mur, night = murmurNight(S.time), n = murmurNights(S.time), x = dayClock(S.time), surge = alwaysNightMap();
+  if (S.mn) { mnMurmurTick(C); return; } // (Moving night: band by band, each at its own hour)
+  murmurNightTick(C);
+}
+
+/** The Murmur's night, once a second: all of them, or with Moving night the band whose turn it is (MZ). */
+function murmurNightTick(C) {
+  const M = S.mur, night = murmurNight(murT()), n = murmurNights(murT()), x = dayClock(murT()), surge = alwaysNightMap();
   // The dusk warning (on an always-night map, the lull: the ground goes dead silent before a surge).
   // (No nest left standing, or none ever found ground: nothing comes up, so no warning that something will.)
-  if (!night && x >= NIGHT_FROM - MURMUR.warn && x < NIGHT_FROM && M.warned !== n + 1 && (M.nests || []).some((id) => { const b = getE(id); return b && !b.dead; })) {
+  if (!night && x >= NIGHT_FROM - MURMUR.warn && x < NIGHT_FROM && M.warned !== n + 1 && (M.nests || []).some((id) => { const b = getE(id); return b && !b.dead && mzIn(b); })) {
     M.warned = n + 1;
-    for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, surge ? 'The ground has gone silent. A surge is coming: the Murmur will be up through their tunnels in a minute.'
+    if (MZ) mnWarn(); else for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, surge ? 'The ground has gone silent. A surge is coming: the Murmur will be up through their tunnels in a minute.'
       : 'The Murmur are stirring: night falls soon, and they come up through their tunnels. Bring your bots in close and man the guns.', undefined, undefined, 'warn');
-    if (!S.players[ME] || !S.players[ME].absent) sfx('alert');
+    if (!MZ && (!S.players[ME] || !S.players[ME].absent)) sfx('alert');
     if (murmurSmart()) murmurDusk(n + 1); // (Active: tonight's plans, and the watchers)
     harrowRoll(n + 1); // (a long game on Active: the Harrow's one roll)
   }
   if (night && !M.night) murmurNightfall(n);
   else if (!night && M.night) murmurDawn();
   M.night = night ? 1 : 0;
-  murmurDieback();
-  harrowMarks();
   const smart = murmurSmart();
-  if (smart) murmurDeadTick();
+  if (!MZ) { murmurDieback(); harrowMarks(); if (smart) murmurDeadTick(); }
   if (!night) return;
   M.lastNight = n;
   for (const id of M.nests) {
     const b = getE(id);
-    if (!b || b.dead) continue;
+    if (!b || b.dead || !mzIn(b)) continue;
     murmurGrow(b, C);
     // (an exit a while apart, once the night's tunnels are under way; none yet where to: tried again in a while)
     if (b.exitsDue > 0 && S.time >= (b.exitAt || 0)) {
@@ -21974,7 +22108,8 @@ function murmurNightfall(n) {
   const C = murmurCfg(), M = S.mur;
   M.wave = 0; M.at = S.time;
   if (murmurSmart()) {
-    murmurForget(); M.dark = [];
+    if (!MZ || mnForgetDue()) murmurForget();
+    M.dark = [];
     // (How many of each colony's warbots stand where its watcher stood as night falls: a mission counts it.)
     for (const pl of M.plans || []) {
       if (pl.round !== 1 || pl.n !== n || !S.players[pl.p]) continue;
@@ -21986,7 +22121,7 @@ function murmurNightfall(n) {
   }
   for (const id of M.nests) {
     const b = getE(id);
-    if (!b || b.dead) continue;
+    if (!b || b.dead || !mzIn(b)) continue;
     const k = M.nests.indexOf(id) + 1;
     let size = 0;
     for (let t = 0; t < S.tun.length; t++) if (S.tun[t] === k) size++;
@@ -22032,6 +22167,7 @@ function murmurGoals(b, want) {
   for (const e of S.buildings) {
     if (e.dead || isWild(e.owner) || e.owner < 0) continue;
     const d = dist(e.x, e.y, b.x, b.y);
+    if (S.mn && d > MURMUR.reach) continue; // (Moving night: many nests lie far from any colony, out in the dark lands)
     const w = chargeWorth(e) + (veinLure(e) ? 2 : 0); // (a Harvester on the Bloom veins draws the tunnels too)
     list.push({ t: tIdx(e.x, e.y), x: e.x, y: e.y, s: (d <= MURMUR.reach ? 4 : 0) + w * 3 - d * 0.12 + hash2(e.id, b.id, Math.floor(S.time / TOD_LEN)) * 1.5 });
   }
@@ -22178,7 +22314,7 @@ function murmurOpenExit(b) {
       if (d < near) near = d;
       if (e.type === 'lander' && d < base) base = d;
     }
-    if (near < MURMUR.exitFromBld || base < MURMUR.exitFromBase) continue;
+    if (near < MURMUR.exitFromBld || base < MURMUR.exitFromBase || !murmurDarkFor(i, j)) continue;
     let s = -Math.abs(Math.min(near, 30) - 6) + Math.min(dist(i, j, b.x, b.y), 20) * 0.1 + hash2(t, b.id, S.mur.lastNight || 0) * 2;
     // (Active: away from the guns and from where they were killed, toward tonight's strikes.)
     if (smart) s -= murmurMem('kill', i, j) * 2.5 + (murmurGunAt(i + 0.5, j + 0.5, 2) ? 5 : 0) + (plans.length ? Math.min(...plans.map((pl) => dist(i, j, pl.rx, pl.ry))) * 0.12 : 0);
@@ -22244,7 +22380,7 @@ function murmurWave(n, C) {
   for (const e of S.buildings) {
     if (e.dead || e.type !== 'burrow') continue;
     const nest = getE(e.nest);
-    if (!nest || nest.dead) continue;
+    if (!nest || nest.dead || !mzIn(nest) || !murmurDarkFor(e.x, e.y)) continue;
     if (nest.sQuiet === n) continue; // (shaken by a Sundering Ray's Strike the Deep: no raid from it tonight)
     // (a Sundering Ray they heard within SUNDER.lure tiles: they go for it first)
     const lure = sunderLure(nest, n), g = lure ? { x: lure.x + 1, y: lure.y + 2, owner: lure.owner } : murmurPrey(e.x + 0.5, e.y + 0.5, MURMUR.prey), sz = deepPack(nest, lure ? sunderPack(size) : size);
@@ -22333,7 +22469,7 @@ function murmurForget() {
 }
 
 /** The time the night (or surge) going on now ends. */
-function murmurNightEnd() { return S.time + Math.max(5, NIGHT_TO - dayClock(S.time)); }
+function murmurNightEnd() { return S.time + Math.max(5, NIGHT_TO - dayClock(murT())); }
 
 /** A walkable, open tile near (x, y) (the tile itself first), for a creature to stand on; null if none within 2. */
 function murmurStand(x, y) {
@@ -22363,7 +22499,7 @@ function murmurExits(x, y, r) {
   return S.buildings.filter((e) => {
     if (e.dead || e.type !== 'burrow' || dist2(e.x, e.y, x, y) > r * r) return false;
     const nest = getE(e.nest);
-    return nest && !nest.dead;
+    return nest && !nest.dead && (!MZ || (mzIn(nest) && murmurDarkFor(e.x, e.y)));
   })
     .sort((a, b) => dist2(a.x, a.y, x, y) - dist2(b.x, b.y, x, y) || a.id - b.id);
 }
@@ -22473,14 +22609,14 @@ function murmurCuts(p, tgt, rally, mine) {
  */
 function murmurPlan(p, n, round, exits) {
   const K = MURMUR.craft, M = S.mur;
-  const nests = S.buildings.filter((b) => !b.dead && isNestB(b));
+  const nests = S.buildings.filter((b) => !b.dead && isNestB(b) && mzIn(b));
   if (!nests.length) return null;
   const mine = S.buildings.filter((b) => !b.dead && b.owner === p);
   const nearNest = (x, y) => { let best = null, bd = Infinity; for (const b of nests) { const d = dist2(b.x, b.y, x, y); if (d < bd) { bd = d; best = b; } } return best; };
   const targets = [];
   for (const e of mine) {
     const def = BDEFS[e.type];
-    if (!e.built || def.barrier || def.viaduct || def.wild || e.type === 'lander') continue;
+    if (!e.built || def.barrier || def.viaduct || def.wild || e.type === 'lander' || (MZ && !mnDuskFor(e.x, e.y))) continue;
     const nb = nearNest(e.x, e.y), nd = dist(nb.x, nb.y, e.x, e.y);
     if (nd > MURMUR.reach + 6 + (atmosLure(e) ? ATMOS.lure : 0) || murmurZoneBy(e) !== murmurZoneBy(nb)) continue;
     let crowd = 0;
@@ -22532,12 +22668,12 @@ function murmurDusk(n) {
   const M = S.mur;
   M.plans = (M.plans || []).filter((pl) => pl.phase < 4 && pl.n >= n - 1);
   for (const P of S.players) {
-    if (P.absent || P.out || isWild(P.id) || M.plans.some((pl) => pl.p === P.id && pl.n === n && pl.round === 1)) continue;
+    if (P.absent || P.out || isWild(P.id) || M.plans.some((pl) => pl.p === P.id && pl.n === n && pl.round === 1) || (MZ && mnStruck(P.id, 1))) continue;
     const pl = murmurPlan(P.id, n, 1);
     if (!pl) continue;
     M.plans.push(pl);
     let nest = null, bd = Infinity;
-    for (const b of S.buildings) if (!b.dead && isNestB(b)) { const d = dist2(b.x, b.y, pl.wx, pl.wy); if (d < bd) { bd = d; nest = b; } }
+    for (const b of S.buildings) if (!b.dead && isNestB(b) && mzIn(b)) { const d = dist2(b.x, b.y, pl.wx, pl.wy); if (d < bd) { bd = d; nest = b; } }
     if (!nest) continue;
     const u = spawnCritter(nest, 'scuttler', { type: 'watch', x: pl.wx, y: pl.wy, fx: pl.tx, fy: pl.ty, until: S.time + MURMUR.warn + 6 });
     u.x = pl.wx + 0.5; u.y = pl.wy + 0.5; u.plan = pl.id;
@@ -22593,6 +22729,7 @@ function murmurCraftWave(n, C, wave) {
       }
       old.phase = 4;
     }
+    if (MZ && mnStruck(P.id, wave)) continue; // (another band's strike is on it already)
     const pl = murmurPlan(P.id, n, wave, exits);
     if (pl) M.plans.push(pl);
   }
@@ -22610,7 +22747,7 @@ function murmurCraftWave(n, C, wave) {
   for (const e of S.buildings) {
     if (e.dead || e.type !== 'burrow') continue;
     const nest = getE(e.nest);
-    if (!nest || nest.dead || up + size > room) continue;
+    if (!nest || nest.dead || up + size > room || (MZ && (!mzIn(nest) || !murmurDarkFor(e.x, e.y)))) continue;
     if (nest.sQuiet === n) continue; // (shaken by a Sundering Ray's Strike the Deep: no raid from it tonight)
     // A Sundering Ray they heard within SUNDER.lure tiles: this exit's pack goes for it first, half again bigger.
     const lure = sunderLure(nest, n);
@@ -22837,7 +22974,7 @@ function murmurPullBack(pl, fighters) {
   const K = MURMUR.craft;
   pl.phase = 3; pl.backed = 1; pl.home = 0; pl.homeB = 0;
   for (const u of fighters) murmurBack(u);
-  pl.again = NIGHT_TO - dayClock(S.time) > K.againLeft ? S.time + K.again : 0;
+  pl.again = NIGHT_TO - dayClock(murT()) > K.againLeft ? S.time + K.again : 0;
   const tb = getE(pl.tb);
   postMsg(pl.p, `Contact withdrawing underground${tb ? ` at your ${BDEFS[tb.type].name}` : ''}. The night isn't over.`, pl.tx, pl.ty, 'info');
 }
@@ -23178,7 +23315,7 @@ const MUR_FAIR = { s: null, tick: -1, by: {} };
  * How hard they press colony p on night n: 1 on the first nights; from nightFrom more each night, times its power
  * (murmurPowerMul), never under 1 (MURMUR.bold).
  */
-function murmurPressure(p, n = murmurNights(S.time)) {
+function murmurPressure(p, n = murmurNights(murT())) {
   const B = MURMUR.bold;
   if (!murmurBold() || n < B.nightFrom) return 1;
   const night = Math.min(B.nightMost, 1 + (n - B.nightFrom + 1) * B.perNight);
@@ -23299,7 +23436,7 @@ function murmurWeak(p, n, want) {
   const mine = S.buildings.filter((b) => !b.dead && b.owner === p), list = [];
   for (const e of mine) {
     const def = BDEFS[e.type];
-    if (def.barrier || def.viaduct || def.wild || e.type === 'lander' || taken.has(e.id) || murmurGunAt(e.x + 0.5, e.y + 0.5, 1)) continue;
+    if (def.barrier || def.viaduct || def.wild || e.type === 'lander' || taken.has(e.id) || !murmurDarkFor(e.x, e.y) || murmurGunAt(e.x + 0.5, e.y + 0.5, 1)) continue;
     if (armed.some((u) => dist2(u.x, u.y, e.x + 0.5, e.y + 0.5) < 36)) continue;
     let crowd = 0;
     for (const o of mine) if (o !== e && dist2(o.x, o.y, e.x, e.y) < 36) crowd++;
@@ -23323,7 +23460,7 @@ function murmurWeak(p, n, want) {
  * tiles of the colony that has a way there: no exit near, no hunt.
  */
 function murmurHunt(n) {
-  const B = MURMUR.bold, M = S.mur, x = dayClock(S.time);
+  const B = MURMUR.bold, M = S.mur, x = dayClock(murT());
   const from = M.huntFrom || B.huntFrom; // (a mission can bring it sooner: S.mur.huntFrom)
   if (n < from || x - NIGHT_FROM < 70 || NIGHT_TO - x < 40 || S.time < (M.huntAt || 0)) return;
   M.huntAt = S.time + B.huntEvery; M.huntSeq = (M.huntSeq || 0) + 1;
@@ -23393,7 +23530,7 @@ function murmurHorde(n) {
     if (S.time < pl.hordeAt) continue;
     pl.hordeAt = S.time + B.hordeEvery;
     const tb = getE(pl.tb);
-    if (NIGHT_TO - dayClock(S.time) < 30 || !tb || tb.dead || tb.owner !== pl.p) continue;
+    if (NIGHT_TO - dayClock(murT()) < 30 || !tb || tb.dead || tb.owner !== pl.p) continue;
     if (up < 0) up = S.bots.filter((u) => !u.dead && u.task && u.task.night).length;
     const k = Math.min(Math.round(B.hordeN * murmurPressure(pl.p, n)), room - up);
     if (k <= 0) continue;
@@ -23429,7 +23566,7 @@ function murmurQuarry(u, r) {
  * goes on through the colony after the next thing it can get at (a free raid: murmurOnward). True if it went.
  */
 function murmurLoose(u, t) {
-  if (!murmurBold() || murmurNights(S.time) < MURMUR.bold.nightFrom) return false;
+  if (!murmurBold() || murmurNights(localT(u.x, u.y)) < MURMUR.bold.nightFrom) return false;
   const g = (!BOTS[u.type].smash && murmurQuarry(u, MURMUR.bold.quarryR)) || murmurPrey(u.x, u.y, 16);
   if (!g) return false;
   t.focus = 0; t.role = 'loose'; t.x = g.x; t.y = g.y; t.arrived = false; t.smash = null; t.idle = 0; t.re = S.time + 8;
@@ -23855,7 +23992,7 @@ function harrowNight(n) {
   const M = harrowState();
   if (M.hw.roll !== 2 || M.hw.done || n < M.hw.night) return;
   let nest = null;
-  for (const id of M.nests || []) { const b = getE(id); if (!b || b.dead) continue; if (!nest || b.level > nest.level || (b.level === nest.level && b.born < nest.born) || (b.level === nest.level && b.born === nest.born && b.id < nest.id)) nest = b; }
+  for (const id of M.nests || []) { const b = getE(id); if (!b || b.dead || !mzIn(b)) continue; if (!nest || b.level > nest.level || (b.level === nest.level && b.born < nest.born) || (b.level === nest.level && b.born === nest.born && b.id < nest.id)) nest = b; }
   if (!nest) return;
   let p = -1, best = -1;
   for (const P of S.players) {
@@ -23923,7 +24060,7 @@ function murmurSapStep(u, t, dt) {
 }
 
 /** Seconds until the next night (or surge) begins: 0 while one is on. */
-function murmurNextNight() { if (murmurNight(S.time)) return 0; const x = dayClock(S.time); return x < NIGHT_FROM ? NIGHT_FROM - x : TOD_LEN - x + NIGHT_FROM; }
+function murmurNextNight(t = S.time) { if (murmurNight(t)) return 0; if (S.mn && t < NIGHT_FROM) return NIGHT_FROM - t; const x = dayClock(t); return x < NIGHT_FROM ? NIGHT_FROM - x : TOD_LEN - x + NIGHT_FROM; }
 
 /** How many colonies are still in the game. */
 function nColoniesIn() { return S.players.filter((P) => !P.absent && !P.out).length; }
@@ -23938,6 +24075,7 @@ function murmurPrey(x, y, r) {
   const r2 = r * r, wo = wildOwner(), smart = murmurSmart(); // (Active: out of the guns' reach, and not where they were killed)
   for (const e of S.buildings) {
     if (e.dead || e.owner < 0 || e.owner === wo) continue;
+    if (S.mn && !mnDarkFor(e.x, e.y)) continue; // (Moving night: only what lies in the dark)
     // (A Harvester cutting Bloom veins draws them most, from VEIN.reach further out: veinLure.)
     const d2 = dist2(e.x + 0.5, e.y + 0.5, x, y), lure = veinLure(e), ae = atmosLure(e);
     if (d2 > (ae ? sq(r + ATMOS.lure) : lure ? sq(r + VEIN.reach) : r2)) continue;
@@ -23947,7 +24085,7 @@ function murmurPrey(x, y, r) {
   for (const v of S.bots) {
     if (v.dead || v.inside || v.owner < 0 || v.owner === wo || BOTS[v.type].air || BOTS[v.type].sea) continue;
     const d2 = dist2(v.x, v.y, x, y);
-    if (d2 > r2) continue;
+    if (d2 > r2 || (S.mn && !mnDarkFor(v.x, v.y))) continue;
     const s = 2 - Math.sqrt(d2) * 0.4 - (smart ? murmurGunAt(v.x, v.y, 1) * 6 : 0);
     if (s > bs) { bs = s; best = { x: Math.floor(v.x), y: Math.floor(v.y), owner: v.owner }; }
   }
@@ -23955,11 +24093,20 @@ function murmurPrey(x, y, r) {
   const R0 = Math.ceil(r), ci = Math.floor(x), cj = Math.floor(y);
   for (let j = Math.max(0, cj - R0); j <= Math.min(S.H - 1, cj + R0); j++) for (let i = Math.max(0, ci - R0); i <= Math.min(S.W - 1, ci + R0); i++) {
     const t = j * S.W + i;
-    if (!S.road[t] || wayOwner(t) < 0 || wayOwner(t) === wo || crossTile(t)) continue;
+    if (!S.road[t] || wayOwner(t) < 0 || wayOwner(t) === wo || crossTile(t) || (S.mn && !mnDarkFor(i, j))) continue;
     const s = -dist(i, j, x, y) * 0.4;
     if (s > bs) { bs = s; best = { x: i, y: j, owner: wayOwner(t) }; }
   }
   return best;
+}
+
+/** Creature u goes back down for the day: into the nearest open exit of its nest, or it digs down where it stands. */
+function murmurToGround(u, exits) {
+  if (u.under) { murmurDeliver(u); despawnCritter(u); return; } // (a Sapper underground: it stays down)
+  let ex = null, bd = MURMUR.retreat * MURMUR.retreat;
+  for (const e of exits) if (e.nest === u.nest) { const d = dist2(e.x + 0.5, e.y + 0.5, u.x, u.y); if (d < bd) { bd = d; ex = e; } }
+  u.task = ex ? { type: 'down', exit: ex.id, until: S.time + 45 } : { type: 'dig', at: S.time + 1 + hash2(u.id, 9, 31) * 4 };
+  u.path = null; u.fight = 0;
 }
 
 /** Dawn: the ones that came up in the night go back down, into the nearest open exit of their nest (MURMUR.retreat tiles), or dig down where they stand. */
@@ -23970,19 +24117,17 @@ function murmurDawn() {
   const exits = S.buildings.filter((e) => !e.dead && e.type === 'burrow');
   for (const u of S.bots) {
     if (u.dead || !u.task || !u.task.night) continue;
-    if (u.under) { murmurDeliver(u); despawnCritter(u); continue; } // (a Sapper underground: it stays down)
-    let ex = null, bd = MURMUR.retreat * MURMUR.retreat;
-    for (const e of exits) if (e.nest === u.nest) { const d = dist2(e.x + 0.5, e.y + 0.5, u.x, u.y); if (d < bd) { bd = d; ex = e; } }
-    u.task = ex ? { type: 'down', exit: ex.id, until: S.time + 45 } : { type: 'dig', at: S.time + 1 + hash2(u.id, 9, 31) * 4 };
-    u.path = null; u.fight = 0;
+    if (MZ) { const b = getE(u.nest); if (b && !mzIn(b)) continue; } // (Moving night: this band's own)
+    murmurToGround(u, exits);
     n++;
   }
-  for (const id of M.nests) { const b = getE(id); if (b) { b.br = []; b.exitsDue = 0; } }
+  for (const id of M.nests) { const b = getE(id); if (b && mzIn(b)) { b.br = []; b.exitsDue = 0; } }
   // (Active: the night's plans are over; the dead nobody dragged away sink; the lights come back.)
   M.plans = [];
-  for (const d of M.dead || []) addFx('dust', d.x, d.y, { r: 0.5 });
-  M.dead = []; M.dark = [];
-  for (const P of S.players) if (!P.absent && !P.out) postMsg(P.id, alwaysNightMap() ? 'The surge ebbs: the Murmur go back down their tunnels.'
+  const dead = (M.dead || []).filter((d) => mzIn(d)); // (Moving night: this band's)
+  for (const d of dead) addFx('dust', d.x, d.y, { r: 0.5 });
+  M.dead = MZ ? (M.dead || []).filter((d) => !dead.includes(d)) : []; M.dark = [];
+  for (const P of S.players) if (!P.absent && !P.out && (!MZ || mzIn(getE(P.lander) || { x: -99, y: 0 }))) postMsg(P.id, alwaysNightMap() ? 'The surge ebbs: the Murmur go back down their tunnels.'
     : `Dawn: the Murmur go back down their tunnels${n ? '' : ' (none came up near anyone)'}. Their nests and exits are still out there: strike them by day.`, undefined, undefined, 'info');
 }
 
@@ -24168,11 +24313,11 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   return '';
 }
 
-/** What a Viaduct from (ai, aj) to (bi, bj) costs: VIA_COST for every tile it spans. */
-function viaductCost(ai, aj, bi, bj) {
+/** What a Viaduct from (ai, aj) to (bi, bj) costs colony `owner`: VIA_COST for every tile it spans. */
+function viaductCost(ai, aj, bi, bj, owner) {
   const n = Math.abs(bi - ai) + Math.abs(bj - aj) - 1, out = {};
   const per = S.grave ? GRAVE.via : VIA_COST; // (The Graveyard: dearer out in the wreck field, paid in salvage too)
-  for (const g in per) out[g] = Math.ceil(per[g] * n);
+  for (const g in per) out[g] = Math.ceil(per[g] * n * contFx('via', owner) - 1e-9);
   return out;
 }
 
@@ -24185,7 +24330,7 @@ function placeViaduct(owner, ai, aj, bi, bj) {
   if (!chk.ok) return chk;
   const why = viaductBlocked(owner, ai, aj, bi, bj);
   if (why) return { ok: false, reason: why };
-  const cost = viaductCost(ai, aj, bi, bj);
+  const cost = viaductCost(ai, aj, bi, bj, owner);
   // (The computer pays up front; yours waits for the goods and is paid for as they come in.)
   if (S.players[owner].ai && !canPay(owner, cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, cost)}: this Viaduct costs ${costText(cost)}.` };
   const r = placeSite(owner, 'viaduct', ai, aj, cost);
@@ -24456,7 +24601,7 @@ function routeLot(r) {
 /** One run of route r for player p at Terminal b (or none: no distance bonus) at today's prices: { lot, pay }, pay a fraction (see terminalRun). */
 function tradeRun(p, r, b) {
   const lot = routeLot(r);
-  return { lot, pay: (lot * sellPrice(r.give) * (b ? terminalBonus(b) : 1)) / buyPrice(r.get) };
+  return { lot, pay: (lot * sellPrice(r.give) * (b ? terminalBonus(b) : 1) * contFx('trade', p)) / buyPrice(r.get) };
 }
 
 /**
@@ -27561,7 +27706,7 @@ function navalPick(owner, x, y, range, land, goal, blds) {
     const bt = BOTS[v.type];
     if (bt.air || bt.craft || aloft(v)) continue;
     const d = dist2(v.x, v.y, x, y);
-    if (d > (bt.sea ? r2 : l2)) continue;
+    if (d > (bt.sea ? r2 : l2) || (S.mn && bt.sea && darkMiss(v.x, v.y, d, range))) continue;
     const s = d + (bt.sea ? (bt.destroyer ? 0 : 40) : armedThreat(v) ? 150 : 250);
     if (s < bs) { bs = s; best = v; }
   }
@@ -28742,7 +28887,7 @@ function movePlane(u, dt) {
 
 /** One step of plane u's flight: 'over' on reaching its spot in the air, 'parked' at the end of its rollout. */
 function flyStep(u, dt) {
-  const F = u.flight, bt = BOTS[u.type], vmax = bt.speed * evSpeed() * (u.bat > 0.5 ? 1 : BATTERY.slow);
+  const F = u.flight, bt = BOTS[u.type], vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const base = F.base ? getE(F.base) : null, R = base && !base.dead ? runwayEnds(base) : null;
   if (F.ph === 'roll') {
     u.vel = Math.min(vmax, (u.vel || 0) + ROLL_ACCEL * dt);
@@ -29007,6 +29152,7 @@ function updatePlane(u, dt) {
     return;
   }
   M.noFuel = 0;
+  if (S.ls && (M.storm = stormGround(base, tx, ty))) return; // (a blizzard: it waits on the ground)
   M.phase = 'out';
   startTakeoff(u, base, tx, ty);
   if (isMe(u.owner)) sfx('takeoff', u.x, u.y);
@@ -29213,6 +29359,7 @@ function bomberOnGround(u, base, dt) {
     }
     return;
   }
+  if (S.ls && (M.storm = stormGround(base, tx, ty))) return; // (a blizzard: it waits on the ground)
   fuelPlane(u, base, want);
   bump(base.stock, 'fuel', -extra);
   usedGood(u.owner, 'fuel', extra);
@@ -29789,6 +29936,7 @@ function updateAirship(u, dt) {
   if (at && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + PLANE_MEND * dt);
   if (S.tick % 15 !== u.id % 15) return;
   if (!shipLine(u)) shipFindLine(u);
+  if (S.ls && at && (u.storm = stormGround(at, at.x + 0.5, at.y + 0.5))) return; // (a blizzard: it stays in)
   const L = shipLine(u), field = at && !at.dead && at.built && at.owner === u.owner && BDEFS[at.type].airfield ? at : null;
   if (L) {
     const to = dist2(u.x, u.y, L[0].x + 0.5, L[0].y + 0.5) <= dist2(u.x, u.y, L[1].x + 0.5, L[1].y + 0.5) ? L[0] : L[1];
@@ -29831,7 +29979,7 @@ function flyShip(u, dt) {
   }
   u.bat = Math.max(0, u.bat - AIRSHIP.burn * dt * drainMul(u) * fuelBurn(u));
   const P = D ? { x: D.px, y: D.py, face: D.pf } : BDEFS[to.type].mast ? shipMooring(u, to) : { x: to.x + 0.5, y: to.y + 0.5, face: u.face || 0 }; // (a Mast drop: where it'll moor at the new Mast)
-  const vmax = bt.speed * evSpeed() * (u.bat > 0.5 ? 1 : BATTERY.slow);
+  const vmax = bt.speed * evSpeed() * (S.ls ? stormPace(u) : 1) * (u.bat > 0.5 ? 1 : BATTERY.slow);
   const dx = P.x - u.x, dy = P.y - u.y, d = dhypot(dx, dy);
   u.alt = Math.min(1, (u.alt || 0) + dt / AIRSHIP.climb, d / AIRSHIP.settle);
   if (d > 0.02) {
@@ -29883,6 +30031,7 @@ function shipAtMast(u, m, dt) {
   }
   if (S.tick % 15 === u.id % 15 && u.bat < 100 - planeFill(u) + 1) fuelPlane(u, m, 100 - planeFill(u) + 1);
   if (S.tick % 6 !== u.id % 6) return;
+  if (u.storm) u.storm = 0;
   const L = shipLine(u), other = L ? (m === L[0] ? L[1] : m === L[1] ? L[0] : null) : null;
   if (!other) {
     // No line, or this Mast isn't on it: whoever came aboard gets off; with a line elsewhere, it flies there.
@@ -29921,6 +30070,7 @@ function shipAtMast(u, m, dt) {
     if (!mate && (S.bots.some((v) => !v.dead && v.ferryWait && v.ferryWait.air && !v.ferryWait.ferry && v.ferryWait.at === other.id) || worth(shipLoad(u, other, m)))) go = empty = true;
   }
   if (!go) return;
+  if (S.ls && (u.storm = stormGround(m, other.x + 0.5, other.y + 0.5))) return; // (a blizzard at either Mast: it stays moored)
   // Fuel for the trip (it fills up first; with too little here, it waits for some to be brought).
   const need = Math.min(100, shipLegFuel(m, other) + 6);
   fuelPlane(u, m, 100 - planeFill(u) + 1);
@@ -31234,8 +31384,8 @@ function updateMinigun(b, def, dt) {
   const g = def.minigun, cx = b.x + 0.5, cy = b.y + 0.5, range = def.range + auraRange(b), r2 = range * range;
   b.scanT = (b.scanT || 0) - dt;
   let target = focusTarget(b, range) || (b.tgt ? getE(b.tgt) : null); // (the enemy you aimed it at, while it's in reach)
-  if (target && (target.dead || target.inside || target.under || dist2(target.x, target.y, cx, cy) > r2)) target = null;
-  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true); }
+  if (target && (target.dead || target.inside || target.under || dist2(target.x, target.y, cx, cy) > r2 || (S.mn && darkMiss(target.x, target.y, dist2(target.x, target.y, cx, cy), range)))) target = null;
+  if (!target && b.scanT <= 0) { b.scanT = 0.25; target = nearestEnemyBot(b.owner, cx, cy, range, true, false, false, S.mn ? darkSees(cx, cy, range) : null); }
   b.tgt = target ? target.id : 0;
   const ammo = (b.rounds || 0) + (b.stock.ammo || 0) * g.rounds;
   b.spin = clamp((b.spin || 0) + ((target && ammo > 0 ? 1 : -1) * dt) / g.spin, 0, 1);
@@ -31456,6 +31606,7 @@ function hashState() {
   const obj = (o) => { if (!o) { int(-5); return; } for (const k in o) { str(k); num(o[k]); } int(-6); };
   int(S.tick); num(S.time); int(S.nextId); int(S.winner); str(S.difficulty); str(S.diffLow); num(S.settings?.size); str(S.settings?.upgrades);
   if (S.settings?.biome2) { str(S.settings.biome2); num(S.settings.biomeBoundary); }
+  if (S.world) { int(-140); num(S.world.v); int(S.world.home[0]); int(S.world.home[1]); for (let t = 0; t < S.region.length; t += 37) int(S.region[t]); } // (Ithaca I: js/worldmap.js)
   if (S.mission?.id === 'arterial') { int(S.mission.arterialDepot); int(S.mission.arterialRuns); }
   for (const u of S.bots) {
     int(u.id); str(u.type); int(u.owner); int(u.dead ? 1 : 0); num(u.x); num(u.y); num(u.hp); num(u.bat); num(u.face);
@@ -31527,7 +31678,7 @@ function hashState() {
     if (BDEFS[b.type].terminal) { str(b.route && b.route.give); str(b.route && b.route.get); int(b.escort ? 1 : 0); num(b.tnext); num(b.tfrac); int(b.runs || 0); if (b.lostN) { int(b.lostN); num(b.aiDown || 0); } } // (a Trade Terminal's route; its lost convoys, a rival's stand-down: aiTrade)
   }
   // Troop Carriers' rides, and each group's switch and when it next looks for one.
-  for (const R of S.rides || []) { int(R.id); int(R.owner); int(R.g); int(R.b); str(R.ph); int(R.px); int(R.py); int(R.dx); int(R.dy); int(R.tx); int(R.ty); num(R.t); num(R.t0); num(R.tl || 0); num(R.est); int(R.man || 0); for (const id of R.cs) int(id); int(-83); for (const id of R.us) int(id); }
+  for (const R of S.rides || []) { int(R.id); int(R.owner); int(R.g); int(R.b); str(R.ph); int(R.px); int(R.py); int(R.dx); int(R.dy); int(R.tx); int(R.ty); num(R.t); num(R.t0); num(R.tl || 0); num(R.est); int(R.man || 0); if (R.home) int(-84); for (const id of R.cs) int(id); int(-83); for (const id of R.us) int(id); }
   for (const g of S.agroups || []) if (g.walk || g.rideT) { int(g.id); int(g.walk || 0); num(g.rideT || 0); }
   for (const R of S.trides || []) { int(-89); int(R.id); int(R.owner); int(R.g); int(R.tr); int(R.a); int(R.b); str(R.ph); int(R.tx); int(R.ty); num(R.t0); num(R.tl || 0); num(R.est); for (const id of R.us) int(id); } // (Troop Car rides: TRAIN_CARS)
   for (const P of S.players) if (P.tcT) { int(P.id); num(P.tcT); }
@@ -31600,6 +31751,7 @@ function hashState() {
     if (S.vf) for (const P of S.players) int(P.flag || 0);
   }
   if (S.terr) ttyHash(int, num); // (Territories: js/territories.js)
+  if (S.mn || S.ls) skiesHash(int, num); // (Moving night and Local storms: js/skies.js)
   if (S.grave) { int(S.grave.owner); int(S.grave.jam); num(S.grave.held || 0); num(S.grave.acc || 0); int(S.grave.paid || 0); } // (The Graveyard: the Arbiter)
   for (const k of T4_LAYERS) if (S[k]) { str(k); const A = S[k]; for (let t = 0; t < A.length; t++) if (A[t]) { int(t); int(A[t]); } } // (earthworks, floods, caved tunnels: stage 4)
   for (const b of S.buildings) { // (a Sluice's flood, a Sap Head's sap, what a flood knocked out: stage 4)
@@ -32536,7 +32688,7 @@ function updateLance(b, dt) {
     }
     if (b.lCharge < T) return;
   }
-  if (eventNow('dust')) { b.status = 'Charged, holding: a dust storm scatters the beam. It fires when it blows over'; return; }
+  if (eventNow('dust') || (S.ls && stormHere(b.x + 1, b.y + 1) === 'dust')) { b.status = 'Charged, holding: a dust storm scatters the beam. It fires when it blows over'; return; }
   if (!b.lAim) { b.status = 'Charged: tap Aim, then a spot on the map'; return; }
   lanceFire(b);
 }
@@ -32808,7 +32960,7 @@ function cityList() {
   return _cityL;
 }
 /** Is it dark enough for Arrival City's lights (the game's own night; on an always-night map, all the time)? */
-function cityNight() { return alwaysNightMap() || murmurNight(S.time) || (!!S.ecl && eclDark()); } // (and under the Ring's shadow: ECLIPSE)
+function cityNight(b) { return alwaysNightMap() || murmurNight(localT(b.x, b.y)) || (!!S.ecl && eclDark()); } // (and under the Ring's shadow: ECLIPSE)
 /**
  * How much faster `owner`'s work at (x, y) goes for Arrival City: 1 + CITY.boost within CITY.reach tiles of the middle of
  * one of theirs that's up (half that while it's dark for want of Fuel), else 1.
@@ -32840,7 +32992,7 @@ function cityLand() {
 
 /** Arrival City b, each tick: its lights and their Fuel at night. (Knocked out or seized and offline, see megaDarkStep.) */
 function updateCity(b, dt) {
-  const night = cityNight();
+  const night = cityNight(b);
   b.working = false;
   if (!night) { b.cDry = 0; }
   else {
@@ -33467,11 +33619,11 @@ function scarBlast(x, y, r, o) {
  * going past SCARS.bonesMax.
  */
 function scarFauna(t, i, j, k) {
-  const B = BIOMES[biome()];
+  const B = BIOMES[biomeAt(t)];
   if (!B || B.silent || S.ash[t] || S.crater[t] || S.road[t] || S.bAt[t] || S.res[t] || (S.rail && S.rail[t])) return;
   const h = hash2(t, S.scarN, 977);
   if (h >= SCARS.fauna * k * (S.decor && S.decor[t] ? 1.6 : 1)) return;
-  const g = hash2(t, S.scarN, 979), large = biome() === 'savanna' || biome() === 'springs';
+  const g = hash2(t, S.scarN, 979), large = biomeAt(t) === 'savanna' || biomeAt(t) === 'springs';
   const size = g < 0.55 ? 0 : g < 0.9 || !large ? 1 : 2;
   S.bones = S.bones || [];
   S.bones.push({ x: Math.round((i + 0.2 + 0.6 * hash2(t, S.scarN, 981)) * 100) / 100, y: Math.round((j + 0.25 + 0.5 * hash2(t, S.scarN, 983)) * 100) / 100, k: size, a: Math.floor(hash2(t, S.scarN, 985) * 64) });
@@ -34515,7 +34667,7 @@ function sunderFire(b) {
   b.sReload = b.sSrc === 'reactor' ? SUNDER.reactorReload : SUNDER.reload; b.sShot = S.time;
   b.sOn = 0; b.sCharge = 0; b.sSrc = ''; b.sReactor = 0; b.sTime = 0; b.working = false;
   // The Murmur hear every blow: the next night (n + 1, whatever the hour now) they come for it.
-  if (wildOn()) b.sLure = murmurNights(S.time) + 1;
+  if (wildOn()) b.sLure = murmurNights(localT(b.x, b.y)) + 1;
   S.sunders = S.sunders || [];
   S.sunderSeq = (S.sunderSeq || 0) + 1;
   S.sunders.push({ id: S.sunderSeq, o: b.owner, b: b.id, m: b.sMode, x0: Math.round(c.x * 100) / 100, y0: Math.round(c.y * 100) / 100, x1, y1, t: S.time, at: Math.round((S.time + travel) * 1000) / 1000, f: 0, done: 0 });
@@ -34576,7 +34728,7 @@ function sunderCave(x, y, r) {
 function sunderSealed(i, j) {
   const seal = S.mur && S.mur.seal;
   if (!seal || !seal.length) return false;
-  const n = murmurNights(S.time);
+  const n = murmurNights(localT(i, j));
   return seal.some((s) => n <= s.n && dist2(s.x, s.y, i + 0.5, j + 0.5) <= s.r * s.r);
 }
 
@@ -34612,7 +34764,7 @@ function sunderLand(w) {
   if (exits && P) P.stats.collapsed = (P.stats.collapsed || 0) + exits;
   let nests = 0, sappers = 0;
   if (deep && S.mur) {
-    const n = murmurNights(S.time);
+    const n = murmurNights(localT(x, y));
     S.mur.seal = (S.mur.seal || []).filter((s) => s.n >= n);
     S.mur.seal.push({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, n: n + SUNDER.sealNights });
     for (const b of S.buildings) {
@@ -34846,7 +34998,7 @@ function deepDeeper(b, st) {
   addFx('ring', c.x, c.y, { color: '#b07cff', r: 2.4 });
   sfx('deepstage', c.x, c.y);
   const heard = !!murmurCfg() && (S.mur && (S.mur.nests || []).some((id) => { const n = getE(id); return n && !n.dead; }));
-  if (heard) { b.dcCall = st; b.dcCallN = murmurNights(S.time) + 1; b.dcWarn = 0; }
+  if (heard) { b.dcCall = st; b.dcCallN = murmurNights(localT(b.x, b.y)) + 1; b.dcWarn = 0; }
   const lunar = biome() === 'lunar';
   postMsg(b.owner, st === 2
     ? `Your Deep Core reached the buried ringfall (stage 2): ${lunar ? 'more Ore' : 'Crystal comes up with the Ore'} now.${heard ? ' Something below heard it: the next night a bigger raid comes for it.' : ''}`
@@ -34855,15 +35007,15 @@ function deepDeeper(b, st) {
 
 /** At dusk before Deep Core b's call: its owner is told that tonight they come for it. */
 function deepWarn(b) {
-  if (!b.dcCall || b.dcWarn || !murmurCfg() || murmurNight(S.time)) return;
-  if (murmurNights(S.time) + 1 < (b.dcCallN || 0) || dayClock(S.time) < NIGHT_FROM - MURMUR.warn) return;
+  if (!b.dcCall || b.dcWarn || !murmurCfg() || murmurNight(localT(b.x, b.y))) return;
+  if (murmurNights(localT(b.x, b.y)) + 1 < (b.dcCallN || 0) || dayClock(localT(b.x, b.y)) < NIGHT_FROM - MURMUR.warn) return;
   b.dcWarn = 1;
   postMsg(b.owner, b.dcCall >= 3 ? 'Tonight the Deep answers your Deep Core. Guard it: Brutes are coming, and a new exit will open near it.' : 'Tonight the Murmur come for your Deep Core, more of them than a night\'s pack. Guard it.', b.x + 1, b.y + 1, 'warn');
 }
 
 /** Dawn after the night a call came up for Deep Core b: still standing, it held (a mission counts it). */
 function deepHeld(b) {
-  if (!b.dcHeldN || murmurNight(S.time)) return;
+  if (!b.dcHeldN || murmurNight(localT(b.x, b.y))) return;
   b.dcHeldN = 0;
   const P = S.players[b.owner];
   if (P) P.stats.deepHeld = (P.stats.deepHeld || 0) + 1;
@@ -34878,7 +35030,7 @@ function deepHeld(b) {
 function deepCalls(n, C) {
   const M = S.mur;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || !b.dcCall || !BDEFS[b.type].deepcore || n < (b.dcCallN || 0) || S.time < (M.at || 0) + 50) continue;
+    if (b.dead || !b.built || !b.dcCall || !BDEFS[b.type].deepcore || n < (b.dcCallN || 0) || S.time < (M.at || 0) + 50 || (MZ && !mnNearestIn(b))) continue;
     const st = b.dcCall;
     b.dcCall = 0; b.dcWarn = 0;
     const c = bCentre(b);
@@ -35112,7 +35264,7 @@ function atmosStage(b, st) {
   addFx('ring', c.x, c.y, { color: st >= 3 ? '#7ee08a' : '#9fdcff', r: 3 });
   sfx('atmosstage', c.x, c.y);
   const heard = !!murmurCfg() && !!(S.mur && (S.mur.nests || []).some((id) => { const n = getE(id); return n && !n.dead; })) && ATMOS.sappers[st - 1] > 0;
-  if (heard) { b.aeCall = st; b.aeCallN = murmurNights(S.time) + 1; b.aeWarn = 0; }
+  if (heard) { b.aeCall = st; b.aeCallN = murmurNights(localT(b.x, b.y)) + 1; b.aeWarn = 0; }
   const what = st === 2 ? 'It rains round it at night, the barren ground there is fertile now (Bio Farms work anywhere in it), and the Bloom stops spreading.'
     : st === 3 ? 'Grass spreads, crops there grow a quarter faster, and the Bloom withers back.' : 'Groves seed themselves, the Bloom is gone, and no Murmur exit can open in it.';
   postMsg(b.owner, `Your Atmosphere Engine reached stage ${st}, ${ATMOS_STAGE_NAMES[st - 1]} (${ATMOS.r[st - 1]} tiles): ${what}${heard ? ' The Bloom will fight back: the next night Sappers dig in under it.' : ''}`, c.x, c.y, heard ? 'warn' : 'good');
@@ -35120,8 +35272,8 @@ function atmosStage(b, st) {
 
 /** At dusk before Engine b's call: its owner is told that tonight Sappers come for it. */
 function atmosWarn(b) {
-  if (!b.aeCall || b.aeWarn || !murmurCfg() || murmurNight(S.time)) return;
-  if (murmurNights(S.time) + 1 < (b.aeCallN || 0) || dayClock(S.time) < NIGHT_FROM - MURMUR.warn) return;
+  if (!b.aeCall || b.aeWarn || !murmurCfg() || murmurNight(localT(b.x, b.y))) return;
+  if (murmurNights(localT(b.x, b.y)) + 1 < (b.aeCallN || 0) || dayClock(localT(b.x, b.y)) < NIGHT_FROM - MURMUR.warn) return;
   b.aeWarn = 1;
   postMsg(b.owner, 'Tonight the Bloom fights back: Sappers will dig in under your Atmosphere Engine. Guard it.', b.x + 2, b.y + 2, 'warn');
 }
@@ -35130,7 +35282,7 @@ function atmosWarn(b) {
 function atmosCalls(n) {
   const M = S.mur;
   for (const b of S.buildings) {
-    if (b.dead || !b.built || !b.aeCall || !BDEFS[b.type].atmos || n < (b.aeCallN || 0) || S.time < (M.at || 0) + 50) continue;
+    if (b.dead || !b.built || !b.aeCall || !BDEFS[b.type].atmos || n < (b.aeCallN || 0) || S.time < (M.at || 0) + 50 || (MZ && !mnNearestIn(b))) continue;
     const st = b.aeCall, k = ATMOS.sappers[st - 1] || 0;
     b.aeCall = 0; b.aeWarn = 0;
     const c = bCentre(b);

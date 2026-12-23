@@ -12,6 +12,9 @@ touch-only features.
 
 One line each; the section named holds the detail.
 
+**Next, in order (the owner, Dec 22 2026),** once the Global War work and the caves are in:
+1. Leaderboards, and a weekly harder planet (*Global leaderboards*, *Polish rounds 1 to 3*).
+
 **Menus**
 - Done Dec 22 2026: every menu, full screen and side panel went through the audit the owner asked for, and the plain ones have the
   multiplayer lobby's look (*The screens' dress* in ART_GUIDE.md). Left as they are: the main menu, Custom Game, Campaigns, the pickers.
@@ -65,7 +68,6 @@ One line each; the section named holds the detail.
 - Clear ground options; a curving ridge (*Clear ground*, *Terraforming stage 5*).
 - Radiation: Dome shelter, drifting fallout, decontamination, ruins salvaged (*Radiation*).
 - War scars as game state, grass fires, burning wells to cap; Torches burning out tunnels (*The war on the land*, *The Hollow*).
-- Factions with sealed orders (*Contingency: deeper factions*).
 
 **Maps and modes**
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
@@ -79,8 +81,8 @@ One line each; the section named holds the detail.
 - Horde on other maps, co-op Horde rematch, side by side for more (*Horde*); co-op with Teams, a solo mission unlocking its co-op version, scenarios on other maps (*Co-op scenarios*).
 - Multiplayer Rematch, team surrender (*Polish rounds 1 to 3*, *The owner's ideas, filed Nov 19 2026*; a host's restore points built Dec 12 2026).
 - A level for each rival (*Five rival levels*); Fallen allies follow-ups (*Fallen allies*).
-- Multiplayer Contingency: 2 to 4 people on one globe, allies or rivals (the owner, Dec 12: later) (*Contingency*).
-  Before it: Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit; no exact form in util.js yet (left `lint-ok`, Dec 18 2026).
+- Multiplayer Contingency (CONTINGENCY.md, *Multiplayer*; built Dec 23 2026), left: a short campaign alone. (Chat in the room, on the globe and in its battles: built Dec 23 2026.)
+  Contingency's battle odds use `Math.pow(power, 2.2)` (`contOdds`), which browsers may round apart by a bit: every device works out the year, and one that comes to another result takes the host's copy, so it can stay (`lint-ok`).
 - Planet-conquest campaign follow-ups (Contingency: the globe greened or flooded, fleets intercepted) (*Contingency*).
 - The Murmur campaign (CAMPAIGN.md); The Arrival (*The Arrival*).
 
@@ -122,6 +124,7 @@ One line each; the section named holds the detail.
 - Long shadows at dusk, the Ring's shadow and ringshine, a per-tile biome blend (*Sunsets per biome*).
 - The Walking Factory's lit deck; cave mouths by size (*The Walking Factory*, *Three new maps*).
 - Fauna: Bloom creatures, deer and herds reworked, animals pushed out by building, wildlife on shifted land (*Fauna*).
+- The Murmur's looks stay as they are in the game (the owner, Dec 22 2026: none of the new ones offered were liked, https://claude.ai/artifact/BLF5dX1Z472M4H4aR9ZYTW); start afresh if it comes up again.
 - The Murmur's regional variants; the oil seep's bubble; the menu's other planets and horizon (*The Murmur as a real enemy*, *Held for later*).
 - Megastructure touches: the Uplink's dish turning, Arrival City's sounds and courtyards (*Megastructures*).
 - Sound: the Hollow's ambience (the Murmur's voices are built); ground fires and shockwaves; a Bloom night chorus; voice callouts now and then (*Sounds for the Hollow*, *The war on the land*, *Night sounds*, *Voice*).
@@ -1362,57 +1365,26 @@ Warlord against Commander a thing to watch.
 The campaign, its globe, landmarks and logs are in (README, Contingency). **Decided (the owner, Nov 21):** the name is
 **Contingency**; the planet map is **turn-based**; battles are **shorter** than a free game (about 15 to 25 minutes);
 **auto-resolve** is allowed for any battle. The landmarks were approved by the owner as shipped. Open:
-- Factions: the four callsigns with small perks are in; the deeper version is *Contingency: deeper factions* below.
 - Whether fleets on the map can be intercepted before they land, and whether a run ends on a fixed turn count.
 - A grace before a Command Base can be captured, or Medium-only maps for three sides (battles ran a median 13 minutes).
 - Whether the wrecks' logs fit the canon (LORE.md has no wreck histories), who sent each; whether the Archive pages take
   them over; whether a log counts across devices.
 - Landmark marks on the minimap; the Pathfinder wreck as a landmark is the owner's (LORE.md's open question).
-- **Multiplayer Contingency (the owner, Dec 12 2026: later).** 2 to 4 people on the same globe, as allies or against
-  each other (CONTINGENCY.md "Later"). To work out when it's taken up: turns taken together (each player sets their
-  moves, then all resolve) or in order; a territory battle between two people is an ordinary multiplayer game on the
-  lockstep, one against the computer is played by its owner (allies may join it); auto-resolve only when every side in
-  it agrees; the campaign saved on the host and offered to the others to rejoin (Rejoin, the restore points); synced
-  with accounts as solo campaigns are. Not started.
+- **Multiplayer Contingency: built Dec 23 2026.** 2 to 4 people on the same globe, as allies or against each other, at
+  full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
 
-## Contingency: deeper factions with sealed orders (proposal, shelved Nov 23 2026; maybe an overnight job)
+## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
-The owner wants the four callsigns to play very differently, with strengths that unlock over a campaign. The owner chose
-**pick 1 of 2 at each order** for variety and will review the upgrade list below before it is built. Plan: show the
-Sealed orders panel and the callsign screen as a Claude Design canvas first, then build.
-
-- **Structure.** Each faction has: a founding strength (today's perk, made bigger, plus a globe ability); three sealed
-  orders that open at T+6, T+14 and T+22, or sooner on the faction's own milestone, each a choice of 2 upgrades kept
-  for the campaign; and one weakness. Rivals open orders too, and the yearly Report names them.
-- **COBALT** (roads, movement and supply). Founding: road perk; Command Groups move 2 borders through a chain of held
-  territories. Milestone: 6 connected territories. I: Seawall Standard (cheaper Ports/ships, a Port at the start on
-  naval maps) or Interstate (Express lanes and Maglev from the start, faster trucks). II: Supply Lines (+1 Reserve per
-  territory linked to home) or Relay Convoys (reinforcements drive into battles next to your land). III: The Grand Trunk
-  (once a turn, move a Command Group to any held territory) or Accord Engineers (half-cost bridges, tunnels and
-  viaducts; enemy roads in your land become yours). Weakness: walls and fortifications cost more.
-- **VERMILION** (industry, heavy armies). Founding: mines perk; Command Groups recover stars faster. Milestone: win 4
-  battles. I: War Foundries (cheaper, faster warbots) or Deep Shafts (mines last twice as long, faster Quarries).
-  II: Heavy Patterns (Bulwarks from the first minute, extra armour) or Salvage Rights (wrecks drop Alloy;
-  destroyed enemy buildings pay Reserve). III: Mountain Works (every battle starts with a Keep; new Command Groups half
-  cost) or Siege Doctrine (attacks cut 1 more fortification). Weakness: slower farms and Fuel; digging draws the Murmur.
-- **VIRIDIAN** (growth, holding land, against the Murmur). Founding: farm perk and Reseed; held territories slowly grow
-  +1 income. Milestone: clear the Murmur from 3 territories. I: Firebreak (stronger Torches; the Murmur can't spread
-  into your land) or Green Belt (+1 Reserve per territory held 5 years). II: Living Hedges (regrowing hedgerow walls
-  that slow enemies) or Biofuel (half-cost farm Fuel; Generators run on it). III: The Garden Holds (half-cost
-  Atmosphere Engine; your land heals the Murmur meter) or Last Harvest (once a campaign, every territory pays double for
-  a year). Weakness: warbots cost more early on.
-- **TYRIAN** (money, orbit, deals). Founding: trade perk and Ledger Credit; one card cheaper each turn. Milestone:
-  2 Trade Posts held or 40 Reserve banked. I: Station Keepers (half-price Orbital Drops; Argos without the Lift) or
-  Ledger Keepers (Trade Posts pay double on the globe). II: Pathfinder Codes (Uplinks count faster; neutral Pathfinder
-  sites help you) or Contract Crews (spend Reserve to hire warbots mid-battle). III: Truce Broker (a 4-year
-  non-aggression pact with one rival) or Orbital Strike (a ringfall strike on any territory every 3 turns).
-  Weakness: smaller starting army.
-- **Also needed:** rival AI that picks and uses its upgrades; a Sealed orders panel on the globe (opened, next,
-  milestone progress, a pick when one opens, an icon per upgrade); the callsign screen showing style, weakness and
-  locks; How to play and guide text; AI-vs-AI campaign runs so no faction runs away with it.
-- **Open:** the owner may swap upgrades, or ask for a signature unit only one faction can build.
+In: the four callsigns' strengths, weaknesses, milestones and 24 orders, on the globe and in battles, for the rivals too, the
+Sealed orders panel, and each callsign's dossier on New campaign (CONTINGENCY.md, Factions and Screens; README,
+Contingency). The owner approved the list, revised from November's (*why* is on the list's canvas: orders open at T+12 and T+18, not T+14 and T+22; attacks still cross one border;
+Living Hedges, half-cost farm Fuel and the neutral Pathfinder sites gave way to what the game has now). Open:
+- A signature unit only one faction can build, if the owner wants one.
+- Orbital Strike and The Garden Holds aimed by a tap on the globe, as the Lance is (today: a list in the panel, or the
+  button on the territory's card).
+- A rival that weighs what you opened when it picks its own.
 
 ## Polish rounds 1 to 3 (built Nov 21 2026)
 
@@ -1953,15 +1925,53 @@ owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
 first). To say after playing it: is the clock running back a quarter as fast (not starting over) below it right? Also open: a relay mast of its
 own (it borrows the Uplink's art, smaller: a later art pass); whether 1 Alloy per territory every 2 minutes is felt at
-all; a landing goal for commanders (Take and keep only walks). Weak in the computer's own games (with the clock at 8 minutes): 2 vs 2 and an even
-free-for-all can go an hour, each clock broken in time (1 of 1 and 1 of 3 at the 60-minute cap); and on Standard a colony
-that has 6 of 10 at minute 10 often keeps them and wins at 18.
+all; a landing goal for commanders (Take and keep only walks). Known limits in the computer's own games, both from the set of 12 in
+README "Territories", with no winner at the 60-minute cap since rivals grow outward:
+- **An even 2 vs 2** (Twin Valleys, seed 6): 6 to 6 for most of an hour, 7 to 5 at the end and no clock running. 35.5 minutes before.
+- **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3, and left to play on it is won by territories at 62. One mast
+  goes back and forth by sea, four times in the hour and about ten minutes or more apart, and each time a clock starts or stops.
 
-Next, in order: **supply lines** and blockades; **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
-tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
-sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets, how harsh
-being cut off is (suggested mild), a higher robot limit on the World map (suggested 120).
+**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), with the **Global War** button on the
+Custom screen: a first version is built (Dec 22 2026, README "Ithaca I and the Global War"), for the owner to try before any new art. To say after playing
+it: does a game last as long as it should; are the seas the right width (`STRAIT in tools/atlas/world_table.py`); is the ice worth having as
+territory (long, poor, hard to guard); is the west too well off: over the isthmus at Tallpine
+it can walk to 16 territories, so it can win without a ship, and the east to 8 (a wall of crags across it, to tunnel through, would even that).
+
+Decided (the owner, Dec 23 2026): **long games are fine** (most of theirs run over an hour), so 15 of 25 territories for 10 minutes stays. Only a stalemate
+nobody can break would be worth fixing. What rivals did against each other on it, on Hard:
+- With the rules as they shipped, two games, no winner in either: 11 to 8 after 60 minutes (seed 5, night and storms on too), 12 to 11 after 90 (seed 7). Both were
+  still being fought: in the first one army fell from 52 to 23 in three minutes near the end; in the second each side lost 25 to 57 robots in each of the last two
+  stretches of ten minutes. But the map hardly moved: after minute 35 nothing changed hands in the first and three territories did in the second, where the Delta
+  and Lantern Reef stayed nobody's to the end.
+- With a slightly older rival, six games: three had a winner (by capture at 25 and 28 minutes, by territories at 85), three had none after 60 (8 to 11, 11 to 8,
+  6 to 13). The last was changing hands to the end. The first had one change after minute 22. The second is the one to watch: none after
+  minute 30, though one side grew to 65 warbots against 8 to 19. Not looked into yet.
+
+Proposed for it, none built:
+- **What each region is good for** (a bonus for whoever holds all of one, small and told on its territories' panels): the Rust, Ore
+  Mines a tenth faster; Greenreach, Stalks grow a tenth faster; Emberwood, robots mend a little faster under its trees; the
+  Long Grass, Trade Posts pay a tenth more; Blackwater, Oil Rigs a tenth faster; the Cinderlands, Smelters use less power; Steamwells,
+  Geothermal Taps give more; the Bloom, Crystal a tenth faster; the Shoals, ships a tenth faster; the Polar Caps, robots there see further.
+- **A commander's landing** (Take and keep across a sea: it asks for the Ferry), the thing most missed when playing it with commanders.
+- **Convoys**: Container Ships that keep together with a Destroyer.
+
+**Supply lines** and blockades: built Dec 22 2026, part of Territories with no switch since Dec 23 (the owner; README "Supply lines"). Open:
+- **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
+  an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
+- Is mild right (no pay, half-speed reload, then not counting), and 30 s and 2 minutes? No robot loses health for it.
+- **Rivals growing outward** (the owner, Dec 22 2026: no "rat race" of a few robots trading far territories): built the same day, README
+  "Territories" (`ttyZones`, `ttySettle`). Open: whether one territory past their built-up ground is the right reach on the biggest maps.
+- **A relay mast at home:** an enemy on it takes that territory, but the Command Base goes on supplying its neighbours. Fair, or too kind?
+- On a few maps the 60% can't be had without an enemy's home territory: Three Mesas with three players, The Hard Crossing, High Relay
+  and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
+- Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
+
+**Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
+and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
+came out even). Next, in order: ships and aircraft crossing the map's edge,
+and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
+Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 

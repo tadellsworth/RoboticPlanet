@@ -263,7 +263,8 @@ function reedNear(i, j) {
  */
 function drawReedLights(ctx, ox, oy, z, v0, v1) {
   if (!R.glowMap || S.hollow) return;
-  const n = Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
+  const mix = typeof SKY !== 'undefined' && SKY.mixed; // (Moving night: each Stalk as bright as the night is where it stands)
+  const n = mix ? 1 : Math.max(fxNight(), typeof duskWake === 'function' ? duskWake() : 0);
   const zf = clamp((z - REED.live[0]) / (REED.live[1] - REED.live[0]), 0, 1);
   if (n < 0.02 || zf <= 0 || (typeof gfxStep === 'function' && gfxStep() === 'saver')) return;
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(S.W - 1, Math.ceil(v1.x) + 1);
@@ -275,11 +276,13 @@ function drawReedLights(ctx, ox, oy, z, v0, v1) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const t = j * S.W + i;
     if (S.res[t] !== R_STALK || reedUnder(t)) continue;
+    const k = mix ? skyWake(i + 0.5, j + 0.5) : 1;
+    if (k < 0.02) continue;
     const P = reedVariant(i, j), L = reedArt(P.v, reedState(S.grow[t], S.amt[t]), 'lights');
     if (L.empty) continue;
     // (the sprite's foot at the tile's middle, as drawArt places it, and only its trimmed part drawn)
     const x = ox + (i + 0.5 + P.dx) * z - REED.anchor[0] * s + L.fx * s, y = oy + (j + 0.5 + P.dy) * z - REED.anchor[1] * s + L.fy * s;
-    ctx.globalAlpha = a0 * (0.82 + 0.18 * Math.sin(T * 1.1 + hash2(i, j, 5197) * 6.283));
+    ctx.globalAlpha = a0 * k * (0.82 + 0.18 * Math.sin(T * 1.1 + hash2(i, j, 5197) * 6.283));
     ctx.drawImage(artMip(L, L.fw * s * (R.drawScale || 1)), x, y, L.fw * s, L.fh * s);
   }
   ctx.restore();

@@ -2731,8 +2731,8 @@ const MISSIONS = [
         ui: '#agcards .agcard, #ag-order-attack, #banner-ok' },
       { kind: 'tcHand', n: 1, text: 'Drive a Troop Carrier by hand',
         count: (P) => P.stats.tcHand || 0,
-        hint: 'Select warbots, right-click a carrier out on the map; then in its panel <b>Drive somewhere</b>.',
-        ui: '#sh-tcgo' },
+        hint: 'Tap a carrier → <b>Fill with warbots</b> (<kbd>Q</kbd>), then <b>Drive somewhere</b> (<kbd>G</kbd>) and tap a spot.',
+        ui: '#sh-tcarmy, #sh-tcgo' },
       { kind: 'tcWk', n: 1, text: 'Give a Worker a ride',
         count: (P) => P.stats.tcWk || 0,
         hint: `Tap a carrier → <b>Take Workers aboard</b> (Workers within ${TROOP.reach} tiles of it), then <b>Drive somewhere</b>.`,
@@ -3208,11 +3208,15 @@ const MISSIONS = [
       'Army robots within 4 tiles of a mast for <b>60 seconds</b>, with no enemy there, take its territory. It stays yours when they leave.',
       'Every territory you hold brings 1 Alloy every 2 minutes.',
       'From 10 minutes in, whoever holds <b>6 of the 10</b> runs the winning clock: 10 minutes of it wins. With fewer, it runs slowly back.',
+      '<b>Supply lines:</b> each must join your Command Base through your others. <b>Out of supply</b>, a territory stops paying, then counting.',
+      'The rival holds three in a row: <b>Station Ground</b> links the far one to its base. Take the link and the far one goes out of supply.',
       'Many places to hold at once: give an army to a <b>commander</b> and tell it which territories to take and keep.',
+      'Night comes from the east here, and storms strike one place at a time: the line under the clock and the card at the top say when.',
     ],
+    movingNight: true, localStorms: true,
     mode: 'versus', seed: 5, size: 2, rough: 1, rich: 3, biome: 'desert', shape: 0, players: 2, style: 'balanced',
-    victory: 'territories', rival: ['easy', 'medium', 'normal'], limit: [0, 0, 45],
-    setup(S) { kit(S, [...KIT8, 'armory'], 4); }, // (the colony so far, with the Ammo Plant)
+    victory: 'territories', supply: true, rival: ['easy', 'medium', 'normal'], limit: [0, 0, 45],
+    setup(S) { kit(S, [...KIT8, 'armory'], 4); for (const m of S.terr.m) if (m.id === 9 || m.id === 10) m.o = 1; }, // (the colony so far, with the Ammo Plant; the rival's chain: Lamp Street, Station Ground, Wren Landing)
     goals: [
       { kind: 'terrs', n: [3, 3, 4], text: 'Hold {n} territories', count: (P, S) => terrsHeld(S),
         hint: 'Make <b>Warbots</b>. Click a relay mast (or the <b>Territories</b> card, for the next one) → <b>Take it</b>.',
@@ -3221,6 +3225,13 @@ const MISSIONS = [
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'terr') ? 1 : 0),
         hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Take and keep territory</b>, click territories, then <b>Done</b>.',
         ui: '#agcards .agcard, #cmd-assign, #cmd-terr, #cmd-new-terr, #banner-ok' },
+      { kind: 'terrcut', n: 1, text: 'Put an enemy territory out of supply', count: (P, S) => (terrsCut(S) ? 1 : 0),
+        hint: 'Click <b>Station Ground</b>\'s mast: taking it puts Wren Landing out of supply. Hold it 30 s.',
+        ui: '#win-card, #sh-terr-send' },
+      { kind: 'mnight', n: 1, text: 'Hold through a night at your Command Base',
+        count: (P, S) => { const L = getE(P.lander); return L && !L.dead && localT(L.x + 0.5, L.y + 0.5) >= NIGHT_TO ? 1 : 0; },
+        hint: '<b>Night in</b>, under the clock, counts down. Guns reach a tile less in the dark, except by a working building.',
+        ui: '#clock' },
       { kind: 'terrwin', n: 1, text: 'Win by territories', count: (P, S) => (S.winner === 0 && S.endHow === 'territories' ? 1 : 0),
         hint: 'Hold 6 of the 10 for 10 min. <kbd>Tab</kbd> shows whose is whose. Take one of theirs to stop their clock.',
         ui: '#win-card, #sh-terr-send, #cmd-new-terr' },
@@ -3233,7 +3244,7 @@ const MISSIONS = [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
-      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
+      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer. <b>Contingency</b> is a war for the whole globe, alone or with friends.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
     mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)
@@ -3257,6 +3268,8 @@ const MISSIONS = [
 ];
 
 /** For the Territories goals: how many player 0 holds. */
+/** (Survey Lines) Is an enemy territory out of supply, or none left to put out of it (its home only)? */
+function terrsCut(S) { return !!S.terr && (S.terr.m.some((m) => m.o > 0 && m.s >= SUP.warn) || !S.terr.m.some((m) => m.o > 0 && m.h < 0)); }
 function terrsHeld(S) { return S.terr ? S.terr.m.filter((m) => m.o === 0).length : 0; }
 /** For the Uplinks goals: how many Uplinks player 0 holds right now (its land covers them, and none is jammed). */
 function uplinksHeld(S) { return (S.uplinks || []).filter((u) => u.owner === 0 && !u.jam).length; }
@@ -3401,6 +3414,7 @@ function missionOptions(k, diff) {
     seed: def.seed, mode: def.mode, size: def.size, rough: def.rough, rich: def.rich, biome: def.biome,
     difficulty: def.rival ? mPick(def.rival, diff) : 'normal',
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
+    movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
     layout: def.layout,
     setup(S) {
@@ -3417,7 +3431,7 @@ function missionOptions(k, diff) {
       // The Murmur, only where the mission asks (its murmur: 'quiet' or 'active'; the older wildlife flag is Active). None on the moon.
       if (def.murmur || def.wildlife) murmurStart(def.murmur || 'active');
       // (A way to win other than capture: newGame sets one only outside missions. The Uplinks go where free play puts them.)
-      if (def.victory && S.mode === 'versus') { S.victory = def.victory; if (def.victory === 'uplinks') placeUplinks(S.seed); if (def.victory === 'territories' && (typeof ttyPlace !== 'function' || !ttyPlace(S.seed))) delete S.victory; }
+      if (def.victory && S.mode === 'versus') { S.victory = def.victory; if (def.victory === 'uplinks') placeUplinks(S.seed); if (def.victory === 'territories' && (typeof ttyPlace !== 'function' || !ttyPlace(S.seed))) delete S.victory; if (def.supply && S.terr) { S.settings.supply = true; S.terr.sup = { b: [] }; } }
       // (A rival that never attacks, at the levels the mission says: passive [Settler, Colonist, Commander].)
       if (def.passive && mPick(def.passive, diff)) for (const P of S.players) if (P.id !== 0) P.passive = true;
       if (def.setup) def.setup(S, diff);

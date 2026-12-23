@@ -56,7 +56,7 @@ const AI_ARMY_ROOM = 0.4, AI_WORKER_ROOM = 6;
 const AI_CIV_SHARE = 0.5;
 /** How many civilians p (aiSharp) keeps at most: AI_CIV_SHARE of its limit, or at Sovereign SOVEREIGN.civ (fewer from its third number of seconds), the rest of its bigger limit left to the army. */
 function aiCivCap(p, cap = botCap(p)) {
-  if (!S.players[p] || !S.players[p].boon) return Math.floor(cap * AI_CIV_SHARE);
+  if (!S.players[p] || !S.players[p].boon) return Math.floor((cap - botCapMore()) * AI_CIV_SHARE); // (Ithaca I's higher limit is all army)
   const [a, b, at] = SOVEREIGN.civ;
   return S.time >= at ? b : a;
 }
@@ -245,9 +245,10 @@ function aiGuardHome(p) { return S.mode !== 'colony' && diffAtLeast('hard') && !
  * and send warbots from every garrison, the rear's too, to a flag beside the base (P.homeRally): enough for that
  * foe's count and AI_HOMEFIRST.more, less those at home and on their way. Once nothing has called it for `hold` s the
  * flag is called back. (A storm went on across the map, and its Outposts kept their warbots, while a blob twice the
- * home guard walked in behind it and took the base.)
+ * home guard walked in behind it and took the base.) On Ithaca I, where a Ferry's six land anywhere, from `land` of them
+ * on: its army is out at the masts, and six walked in and took a base in the tenth minute.
  */
-const AI_HOMEFIRST = { r: 24, n: 8, home: 12, hold: 45, more: 2 };
+const AI_HOMEFIRST = { r: 24, n: 8, home: 12, hold: 45, more: 2, land: 3 };
 function aiHomeFirst(p, lander) {
   const P = S.players[p], H = AI_HOMEFIRST, cx = lander.x + 0.5, cy = lander.y + 0.5;
   if (P.homeRally && (!(P.homeFirst > S.time) || !rallyById(P.homeRally))) { if (rallyById(P.homeRally)) recallRally(P.homeRally); P.homeRally = 0; }
@@ -260,7 +261,7 @@ function aiHomeFirst(p, lander) {
     per[u.owner] = (per[u.owner] || 0) + 1;
   }
   const top = Math.max(0, ...Object.values(per));
-  if (top < H.n || top <= mine) return;
+  if (top < (S.region ? H.land : H.n) || top <= mine) return;
   P.homeFirst = S.time + H.hold;
   const T = P.stormOn, eb = T && getE(T.base);
   const closing = !!(eb && eb.sg && eb.sgBy === p && eb.sgT >= siegeSecs(eb) * 0.5);
@@ -1473,10 +1474,10 @@ function aiThink(p) {
   // colony that has taken a lot of buildings can't fill the limit with workers, Haulers and the rest and never field an
   // army again. Workers stop where they would eat into that room, and so do the other non-fighting robots (but the one
   // Tanker it can't do without); warbots past what it wants leave AI_WORKER_ROOM free, for the workers it loses.
-  const cap = botCap(p), spare = cap - sumValues(kinds);
+  const cap = botCap(p), more = botCapMore(), spare = cap - sumValues(kinds);
   // (aiSharp: its civilians stop at AI_CIV_SHARE of the limit whatever the army it wants, so late in a war the room
   // they would fill goes to warbots, and the extras with nothing to do are recycled: aiScrap.)
-  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor(cap * AI_ARMY_ROOM)) - army,
+  const armyRoom = S.mode === 'colony' && !S.horde ? 0 : Math.max(0, Math.min(wantArmy, Math.floor((cap - more) * AI_ARMY_ROOM)) + more - army, // (`more`: Ithaca I's higher limit, kept for the army)
     aiSharp(p) ? cap - aiCivCap(p, cap) - army : 0);
   const civilOk = spare > armyRoom;
   wantWorkers = Math.min(wantWorkers, workers + Math.max(0, spare - armyRoom));
@@ -1672,6 +1673,7 @@ function aiThink(p) {
     // (A Salvager keeps only the usual one, threatened or not: its home guard is thin, its bands go out from five minutes
     // in. A Warden used to keep a third home until its push, outnumbered or not: about four wins in 16 lost to it, Nov 2026.)
     if (smart) P.homeGuard = st.harass ? 0 : P.homeCall > S.time ? clamp(Math.ceil(army / 3), 2, 8) : reach ? 2 : 0;
+    if (smart && S.region && S.time > 300) P.homeGuard = Math.max(P.homeGuard, 3); // (Ithaca I: a landing can come ashore anywhere, so a few always stay)
     if (smart) aiHomeGuard(p, lander, P.homeCall > S.time && !st.harass);
     const allIn = (smart && army >= lvl.threshold * 2 && army >= them * 2 + 2) || pushing, massing = P.massFor && S.time <= P.massFor.until;
     for (const b of me) {
@@ -2044,8 +2046,8 @@ function aiMurCut(P) {
 }
 
 function aiMurmur(p, lvl, lander, smart) {
-  const P = S.players[p];
-  const night = murmurNight(S.time);
+  const P = S.players[p], now = localT(lander.x, lander.y); // (Moving night: by the hour at its Command Base)
+  const night = murmurNight(now);
   if (smart && night && (P.homeGuard || 0) < 2) P.homeGuard = 2;
   if (S.time < (P.murT || 0)) return;
   P.murT = S.time + AI_MURMUR_EVERY;
@@ -2079,7 +2081,7 @@ function aiMurmur(p, lvl, lander, smart) {
     if (aiMurmurStrike(p, e, need, need + 1, !night && !up)) return;
   }
   // 2) By day, a nest, with the army to spare.
-  if (night || murmurNight(S.time + 100) || P.passive) return;
+  if (night || murmurNight(now + 100) || P.passive) return;
   const army = aiArmyOf(p);
   if (army < lvl.threshold + AI_NEST_SPARE) return;
   // (A nest on what it's running out of first, the one holding most, further off too: see aiNestRiches.)
@@ -2291,6 +2293,10 @@ function aiNaval(p, me, kinds, lvl, lander, canBuild, firstFerry) {
     orderAtYard(yard, 'ferry', 1);
     if (firstFerry) yard.prio = 'high';
   }
+  // (Ithaca I: half the planet is across a sea: a second Ferry, and a third once it is short of the share that wins or late on, so
+  // landings go to more than one coast.)
+  if (S.region && ferry && yard && army >= lvl.threshold && !(yard.yard && yard.yard.ferry > 0) && !botBanned(p, 'ferry') &&
+    ferries.length < (S.time > PLANET.ferries[1] && army >= lvl.threshold * 2 ? 3 : S.time > PLANET.ferries[0] ? 2 : 1)) orderAtYard(yard, 'ferry', 1);
   // Later on, a second Port out toward the enemy, kept stocked from home by a Container Ship (Cement for
   // building at the front, Ammo for the warbots there).
   if (ports.length === 1 && ports[0].built && S.time > 900 && canBuild && aiAffordable(p, 'port')) {
@@ -2457,20 +2463,23 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
     const theirs = foeDs.filter((v) => dist2(v.x, v.y, raider.x, raider.y) <= 100).length;
     if (mine.length && (mine.length >= theirs || ours.some((c) => dist2(c.x, c.y, b.x, b.y) <= 64))) { orderNavy(p, mine.map((u) => u.id), 'attack', raider.id); for (const u of mine) u.navAt = S.time; }
   }
+  // (Territories with Supply lines: a blocked lane of its own cleared, an enemy's that matters blocked: supNavy)
+  const kept = S.terr && S.terr.sup ? supNavy(p, idle(), foeDs, covered) : new Set();
   // Hunting: the nearest enemy ship afloat that no Battery covers, if we bring at least as many as meet us there.
   for (const u of idle()) {
+    if (kept.has(u.id)) continue;
     if (u.task && u.task.type === 'nattack' && navalValid(u, u.task)) continue;
     const pick = stake.foes.filter((v) => !v.dead && !v.inside && dist2(v.x, v.y, u.x, u.y) <= AI_NAVY.hunt * AI_NAVY.hunt && shipComps(u).includes(seaNet().comp[tIdx(Math.floor(v.x), Math.floor(v.y))]) && !covered(v.x, v.y, BDEFS.coastal.range + 1))
       .sort((a, b) => dist2(a.x, a.y, u.x, u.y) - dist2(b.x, b.y, u.x, u.y))[0];
     if (pick) {
       const theirs = stake.foes.filter((v) => BOTS[v.type].destroyer && dist2(v.x, v.y, pick.x, pick.y) <= 100).length;
-      const mine = idle().filter((w) => dist2(w.x, w.y, pick.x, pick.y) <= 400 || w === u);
+      const mine = idle().filter((w) => (dist2(w.x, w.y, pick.x, pick.y) <= 400 || w === u) && !kept.has(w.id));
       if (mine.length >= theirs) { orderNavy(p, mine.map((w) => w.id), 'attack', pick.id); for (const w of mine) w.navAt = S.time; continue; }
     }
   }
   // A Coastal Battery on its water: shelled only by AI_NAVY.batt ships together (a lone one is sunk by it: it outranges
   // the Destroyer), or AI_NAVY.battLand with warbots of ours landed within AI_NAVY.landR tiles of it.
-  let left = idle().filter((u) => !(u.task && u.task.type === 'nattack') && u.hp >= u.maxHp * 0.8 && dMag(u) >= DESTROYER.mag / 2);
+  let left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack') && u.hp >= u.maxHp * 0.8 && dMag(u) >= DESTROYER.mag / 2);
   if (left.length >= AI_NAVY.battLand && batt.length) {
     const comps = shipComps(left[0]);
     const landed = (b) => S.rallies.some((r) => r.owner === p && r.landing && dist2(r.x, r.y, b.x + 0.5, b.y + 0.5) <= AI_NAVY.landR * AI_NAVY.landR && rallyMembers(r.id).length >= 2);
@@ -2478,7 +2487,7 @@ function aiNavy(p, me, lvl, lander, canBuild, army) {
       .sort((a, b) => dist2(a.x, a.y, left[0].x, left[0].y) - dist2(b.x, b.y, left[0].x, left[0].y))[0];
     if (tgt) { orderNavy(p, left.map((u) => u.id), 'attack', tgt.id); for (const u of left) u.navAt = S.time; return; }
   }
-  left = idle().filter((u) => !(u.task && u.task.type === 'nattack'));
+  left = idle().filter((u) => !kept.has(u.id) && !(u.task && u.task.type === 'nattack'));
   // Commander and up, two or more free: shell an enemy Port no Battery or Pulse Turret covers.
   if (left.length >= 2 && DIFF_ORDER.indexOf(S.difficulty) >= DIFF_ORDER.indexOf('hard')) {
     const guns = S.buildings.filter((b) => !b.dead && b.built && b.owner >= 0 && foes(b.owner, p) && (b.type === 'turret' || BDEFS[b.type].keep));
@@ -4749,8 +4758,8 @@ function aiStormSpot(p, e, want) {
 
 /** Rival p's warbots stand by its Deep Core through a night it has called the Murmur for, and go home at dawn. */
 function aiDeepGuard(p, core) {
-  const P = S.players[p], night = murmurNight(S.time);
-  if (core.dcCall && !night && murmurNights(S.time) + 1 >= (core.dcCallN || 0) && dayClock(S.time) >= NIGHT_FROM - MURMUR.warn - 30) {
+  const P = S.players[p], now = localT(core.x, core.y), night = murmurNight(now);
+  if (core.dcCall && !night && murmurNights(now) + 1 >= (core.dcCallN || 0) && dayClock(now) >= NIGHT_FROM - MURMUR.warn - 30) {
     if (P.deepRally || P.deepGuardN === core.dcCallN) return;
     P.deepGuardN = core.dcCallN;
     const c = bCentre(core), i = Math.floor(c.x), j = Math.floor(c.y) + 3;
@@ -5044,7 +5053,7 @@ function aiFireNuke(p, silo) {
 
 /**
  * The army the AI aims for: its starting warbots until AI_ARMY_FROM seconds in, then about one
- * more a minute (scaled by difficulty), up to AI_ARMY_MAX.
+ * more a minute (scaled by difficulty), up to AI_ARMY_MAX (and botCapMore: 30 more on Ithaca I).
  */
 const AI_ARMY_FROM = 240, AI_ARMY_MAX = 30, AI_DEFENCE_AT = 300;
 /**
@@ -5086,7 +5095,7 @@ function aiWantArmy(lvl, p, plain) {
   // ...and never stops short of the rival's army: it keeps up with it, and a few more.
   let rivalArmy = 0;
   if (p !== undefined) { const e = rivalOf(p); for (const u of S.bots) if (!u.dead && u.owner === e && isArmy(u)) rivalArmy++; }
-  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX, rivalArmy + 6) + Math.max(0, extra - 8);
+  const cap = Math.max(sov ? botCap(p) - aiCivCap(p) : AI_ARMY_MAX + botCapMore(), rivalArmy + 6) + Math.max(0, extra - 8);
   // Massing for a march (P.massFor, see aiMarch): that many, the home guard and one for each fort besides.
   const P = p !== undefined ? S.players[p] : null, mass = P && P.massFor && S.time <= P.massFor.until ? P.massFor.need + (P.homeGuard || 1) + extra : 0;
   return Math.max(Math.min(cap, START_WARBOTS + 1 + Math.floor((Math.max(0, S.time - from) / 60) * rate)), Math.min(mass, cap + 10), p !== undefined && !plain ? aiGrow(p, rivalArmy) : 0);
@@ -6279,6 +6288,7 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   // (After a think of long searches it sets off at the next: the squad's own ways, paceSquad, are as long again.)
   const R = sharp && P.routeCache;
   if (tgt && R && R.at === S.tick && R.n > AI_ROUTE.fresh && R.w >= routeWork() / 2) return true;
+  if (tgt && S.ls && stormHolds(spot.i + 0.5, spot.j + 0.5)) return true; // (a local storm over it, or due: it waits)
   if (tgt) {
     let { sent, rally, breach } = sendToRally(p, spot.i, spot.j, size, (storm && fullGarrisons) || wave ? 'all' : true, false, true);
     if (sent && wave) sent += aiWaveJoin(p, rally, size - sent, storm);
@@ -9305,7 +9315,7 @@ function aiSunder(p, me, lander, canBuild) {
   if (!ray.built) return;
   ray.sUseR = false; // (the Uranium is kept for whatever else wants it)
   // The night after a blow: a guard at the Ray, once a night.
-  const n = murmurNights(S.time), lureNight = ray.sLure && (ray.sLure === n + 1 || (ray.sLure === n && murmurNight(S.time)));
+  const now = localT(ray.x, ray.y), n = murmurNights(now), lureNight = ray.sLure && (ray.sLure === n + 1 || (ray.sLure === n && murmurNight(now)));
   if (lureNight && P.sunderGuard !== ray.sLure && aiArmyNear(p, ray, 6) < AI_SUNDER.guard) {
     const c = bCentre(ray), i = Math.round(c.x), j = Math.round(c.y + 2.5);
     const sp = aiSpare(p, { x: i, y: j }, false);
@@ -9316,7 +9326,7 @@ function aiSunder(p, me, lander, canBuild) {
   if (sunderBlocked(ray)) return;
   // Strike the Deep: by day, over the nest closest to home once the Murmur raided it, or their tunnels come that close,
   // or (keeping it down) every AI_SUNDER.every nights while that nest is within SUNDER.lure tiles of home.
-  if (sunderDeepOn() && !murmurNight(S.time)) {
+  if (sunderDeepOn() && !murmurNight(now)) {
     const raided = P.hitBy && (P.hitBy[wildOwner()] || -999) > S.time - TOD_LEN, near = aiTunnelNear(lander.x + 0.5, lander.y + 0.5, AI_SUNDER.near);
     let nest = near;
     if (!nest) { let bd = Infinity; for (const b of S.buildings) if (!b.dead && isNestB(b)) { const d = dist2(b.x, b.y, lander.x, lander.y); if (d < bd) { bd = d; nest = b; } } }

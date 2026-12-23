@@ -23,16 +23,43 @@ callsign has. Each of the other three callsigns gets a random rival doctrine, sh
 in Advanced. Doctrine also decides how each rival plays the globe (see Rival AI). The two ideas in IDEAS combine
 cleanly this way: a callsign says who sent you, and a doctrine says how a rival thinks.
 
+**Deeper factions (built Dec 22 2026; the owner approved the list and the panel's design).** Each callsign has a founding
+strength in every battle and one on the globe, a weakness, a card of its own, a milestone and three **sealed orders**.
+The first table is what it starts with, the second what it opens.
+
+| Callsign | On the globe | Weakness | Milestone (opens the next order at once, once a campaign) |
+| --- | --- | --- | --- |
+| COBALT: roads, movement, supply | **Through Road:** a Command Group can redeploy two borders through land it holds; attacks cross one | A fortification level costs 7 Reserve, not 5 | 6 territories linked to home, by land or sea |
+| VERMILION: industry, heavy armies | **Iron Ranks:** a beaten Command Group keeps its stars (one at 1 star is still lost) | Bio Farms 20% slower; the Murmur spreads into its land ×1.5 as often | 4 battles won |
+| VIRIDIAN: growth, holding, clearing | **Old Growth:** territories held 5 years pay +1, up to +4 | Bot Foundries 25% slower for a battle's first 5 minutes | The Murmur cleared from 2 territories |
+| TYRIAN: money, orbit, deals | **The Ledger:** the first card each year costs 2 less; a Trade Post pays +1 | Each Command Group lands 1 warbot fewer | Both Trade Posts held, or 40 Reserve banked |
+
+Orders open at **T+6, T+12 and T+18** (November's T+6, T+14, T+22 left the last one barely used: half of all campaigns end
+by T+23). Each is one of two, kept for the campaign.
+
+| | I (T+6) | II (T+12) | III (T+18) |
+| --- | --- | --- | --- |
+| COBALT | Seawall Standard, or Interstate | Supply Lines, or Relay Convoys | The Grand Trunk, or Accord Engineers |
+| VERMILION | War Foundries, or Deep Shafts | Heavy Patterns, or Salvage Rights | Mountain Works, or Siege Doctrine |
+| VIRIDIAN | Firebreak, or Green Belt | Regrowth, or Biofuel | The Garden Holds, or Last Harvest |
+| TYRIAN | Station Keepers, or Ledger Keepers | Pathfinder Codes, or Contract Crews | Truce Broker, or Orbital Strike |
+
+What each does is written once, in `CONT_ORDERS` (js/contingency-orders.js), which the panel shows; every number is in
+`CONT_FX`. Rivals open and use theirs too, and the year report names them. A campaign from before the factions carries on:
+the orders whose year has passed are open to pick. **Balance:** with the computer on every side and picks at random each
+callsign wins 24 to 27% of campaigns, and the two orders of a pair are within about 5 points (`CONT_ODDS`;
+`node tools/contingency-factions-test.js balance`).
+
 | Callsign | Perk (every battle) | Its own card |
 | --- | --- | --- |
-| COBALT | Roads cost 25% less and are built 25% faster | **Road Standard:** the battle starts with your base already linked to its nearest Stone and Ore by road |
+| COBALT | Roads, bridges and tunnels cost 25% less and go down 25% faster | **Road Standard:** the battle starts with your base already linked to its nearest Stone and Ore by road |
 | VERMILION | Ore Mines and Smelters work 15% faster | **Foundry Surge:** for the first 5 minutes the Bot Foundry builds at double speed |
 | VIRIDIAN | Bio Farms and Agribots work 20% faster | **Reseed:** a territory loses all its Murmur and grows +1 income for 3 turns |
 | TYRIAN | Trade Posts give 20% better rates | **Ledger Credit:** buy any card at half price this turn |
 
 ## The globe
 
-**The map is LORE.md's atlas (approved Nov 21).** The territories, their land borders and the sea crossings are in
+**The map is LORE.md's atlas (approved Nov 21; drawn anew Dec 22, the rules unchanged).** The territories, their land borders and the sea crossings are in
 `tools/atlas/` and listed below.
 
 - **What it is.** The turning Ithaca I from the main menu (js/menuplanet.js), which you can now spin and tap. Its
@@ -273,8 +300,21 @@ battle.
 ## Screens
 
 - **Main menu:** a Contingency button that opens the Campaigns screen (up to 5 saved campaigns: Continue, Delete,
-  Save to file; New campaign, Load from file), and from it the new-run sheet (callsign, difficulty, Advanced). The
+  Save to file; New campaign, Load from file), and from it the new-run screen (callsign, difficulty, Advanced). The
   globe's top bar has Campaigns to switch at any time.
+- **New campaign and Campaigns (owner, Dec 2026: "look cooler as well"):** full screens, with the live globe large and
+  undimmed on the right and the controls on the left, all in the picked callsign's colour.
+  - Picking a callsign is the main moment: four emblems, the picked one's banner (its emblem, its name, a line from LORE,
+    its strength in battle and its weakness), and the globe swinging to country that suits it: COBALT the Narrows, VERMILION the Rust's
+    mountains, VIRIDIAN the Long Grass, TYRIAN the Steamwells' coast with Argos over it. It never says or implies that is
+    where you start: homes are dealt at random with the run.
+  - **Sealed orders** on the banner opens the callsign's dossier, a drawer like Advanced: its strength on the globe, its own
+    card, the three orders with the two upgrades each holds, and its milestone. Small emblems turn to the other callsigns,
+    the drawer as tall for each, so you can compare them without leaving it. Start stays in reach.
+  - The difficulty is five steps that rise; Advanced is a drawer over them (one drawer open at a time).
+  - Start breaks the seal on the orders: about two seconds of show over a run already made and saved (any key or press
+    skips it; none with motion kept down).
+  - Campaigns: a card each, with its year and territories as gauges; the globe shows the war of the one pointed at.
 - **The globe:**
   - spin it by drag, swipe or arrow keys;
   - tap a territory to open its card: owner, income, specials, fortification, Murmur level, megastructure,
@@ -283,6 +323,7 @@ battle.
   - the top bar shows the Arrival clock, Reserve, the Uplink count and countdown, and the Murmur meter;
   - an End turn button.
 - **Spend panel:** groups, fortify, refits and cards.
+- **Sealed orders panel:** the three orders in turn (opened, open now, sealed), the milestone, what the rivals opened.
 - **Battle card** (before each battle): the map preview, who's in it, the kit, the odds, and Play or Auto-resolve.
 - **Year report:** results in the log voice, the rivals' lines, events and the Murmur's spread.
 - **In a battle:** a small card bar, plus the Contingency's battle timer in the corner.
@@ -319,8 +360,100 @@ Each stage gets tested and shipped to `main` before the next starts.
    - a short first-turn walkthrough inside Contingency (the Missions stay the tutorial for the matches themselves);
    - AI-vs-AI runs for balance.
 
-**Later:** 2 to 4 players on the same globe, as allies or against each other **(owner)**. The engine keeps everything
-in orders and seeded state from the start so that this is possible later.
+9. **Several people on one globe:** see *Multiplayer*, next.
+
+## Multiplayer: two to four people on one globe (built Dec 23 2026)
+
+Two to four people share one globe; the computer plays any vanguard no one takes. Solo stays exactly as it is.
+
+**The room.** The host opens a room (the usual five-letter code), picks the campaign's settings and the way to play:
+every vanguard for itself, two against two, or everyone here together against the computer. Each person takes a
+callsign, one each. A team wins together: its Uplinks count as one to the end.
+
+**A year.**
+1. **Plan.** Everyone plans at once: spending, sealed orders, moves. Nobody sees anybody else's. The host's clock can
+   be off, or 2, 3 or 5 minutes.
+2. **Ready.** When everyone is ready (or the clock runs out), all orders are shown together.
+3. **Battles,** in one list. Those that share no person start together; anyone free can look round the globe.
+   - Two people: an online match on that ground. It's auto-resolved only if both agree.
+   - A person against the computer: Play or Auto-resolve, as alone. An ally with a Command Group next door can join.
+     They share the ally's base and bring 0.6 of their group's warbots (as an ally's group counts in the odds), and it
+     is their battle for the year. The battle waits for their answer unless the ally starts without them.
+   - A person against the Murmur: as alone. Computer against computer: auto-resolved.
+   - In a battle of three, whoever withdraws is back on the globe while the others go on.
+   - A battle whose people are all away waits four minutes, then it is auto-resolved. The clock stands still while
+     anyone is in a battle.
+   - **Battles each (owner):** one per person per year is the default, *Every battle* a host's setting. A battle
+     between two people comes first if both have one to play.
+4. **Report.** Each person gets their own, their own lines first.
+
+**Deals.** People offer each other truces: five years, and breaking one costs what it always has. The Truce Broker
+works on people too: they can't refuse. Sealed orders stay secret until the year's report.
+
+Offers are open while everyone plans: the other person sees one by the name in the bar, at once, and a yes counts at
+once, so orders into each other's ground are called off. In the last year of a truce both have kept, either can offer an
+alliance in its place, for the run, on the terms a computer's alliance has. Not in *two against two* or *together*,
+where the teams are the alliances.
+
+**Allies ordered onto the same ground** don't fight each other for it (`contSideBySide`; solo runs are as they were):
+the stronger goes in, and the other's Command Group stops next door, no star lost, and fights beside it.
+
+**Talking (owner, Dec 23 2026).** One chat from the room to the end (js/polish3.js, `chatAt`): open at the right in the room,
+over the foot on the globe (Enter, or *Chat*), and the game's own in a battle, one you fight alone included. Everyone in
+the campaign hears a line, on the globe or in any battle. *Team* sends it to your allies only; when an alliance ends, the
+chat says so and goes back to everyone. The relay passes the lines on as in any match: they are no part of the campaign,
+aren't kept, and someone who joins later doesn't see what was said before.
+
+**Stopping and coming back.** Every device keeps the campaign after every step, and the newest copy counts. **Anyone
+who was in it can bring it back (owner):** open it from Campaigns, share the room code, and everyone gets their own
+vanguard. **Someone missing for an evening (owner):** the computer holds their ground. It defends, attacks nobody,
+picks no sealed orders and saves their Reserve, and hands everything back the moment they join. Someone who quits for
+good becomes a computer rival, or a new person takes their place.
+
+How it's done: `run.mp.gid` names the campaign on every device, and its Continue (`cgmResume`) goes back into the room
+if that's still open, else opens a new one that says what it brings back (`settings.cg.resume`). A device with a copy
+claims its own vanguard; one without takes the vanguard under its person's name, or one nobody has come for. The host
+can hand a missing person's vanguard to the computer. At the start everyone says how far their copy is and the newest
+goes on (`cgmOwnCopy`), its people seated once for that room (`cgmSeat`). A place nobody came for stays open to the code
+all evening. A battle under way when everyone stopped is chosen again (`cgmRewind`); one that was being played alone
+goes on from where it was. Leaving asks: *for now*, or *for good* (`cgmGiveUp`: a doctrine nobody else has, and it
+stays on its team).
+
+**The short campaign (owner, built last):** 11 turns of three years each, T+1 to T+31, the host's *Length* in the room. A
+solo campaign is always the full one. What goes by the date keeps its date (Old Growth, weapons, a rival's trust; the
+sealed orders open on the first turn from theirs: T+7, T+13, T+19); what goes by the turn is the same a turn as a full
+campaign's a year (income, moves, battles, the meter). A few numbers of its own (`CONT_PACE`, `contPace`) make a third of
+the turns as full a campaign:
+
+| | Full | Short |
+|---|---|---|
+| Command Groups to start with (and the cap's base) | 2 | 4 |
+| Turns the Uplinks are held to win | 3 | 2 |
+| Pathfinder Codes | 2 | 1 with 4 Uplinks, else 2 |
+| A truce | 5 years | 6 years (2 turns) |
+| The Murmur's chance to spread | as ever | times 2.2 |
+| An auto-resolved win | half a star | a star |
+| Orbital Strike | every 3rd turn | every turn |
+
+Measured on 1200 of each with computers in every seat (`contingency-factions-test.js balance`): the callsigns win 22 to 28%
+of full campaigns and 23 to 27% of short ones, and of any order's two upgrades neither leaves the other behind in either.
+Short ones end by the window more often (six in ten, against a third), by the Uplinks four in ten, by conquest seldom; at
+their end a side holds about 10 territories at most (11), 34 battles were fought (46), and the Murmur stand nearly as high (30 levels in all, 34). What a
+short campaign says counts turns, not years (`contTurnWord`, `contByTurn`, `contOrderDesc`).
+
+**How it works** (js/contingency-mp.js says it in full). The relay hands every message to every device in one order, so
+each device takes the same messages through the same rules and works out the year itself. After each step the host's
+device says what its campaign adds up to; a device that gets another number asks for the campaign (about 20 KB) and
+carries on from that copy, so nothing depends on two browsers rounding alike (`contOdds`). What someone does while
+planning stays on their own device until everyone is ready, the host's included. The host is only the first person
+connected: when it goes, the next one takes over. Battles with two or more people in them are lockstep games, as every
+online match is, their messages inside the campaign's own, so two can run at once; the first word of how one came out
+counts. A battle with one person in it runs on their device alone, with its pause and its save. The relay's server code
+doesn't change.
+
+**In order:** (1) any seat on the globe can be a person (**done**: `run.mp`, js/contingency.js); (2) the room and the
+shared year, battles auto-resolved (**done**: js/contingency-mp.js, js/contingency-mp-ui.js); (3) battles between people and beside each other (**done**: js/contingency-mp-play.js); (4) stopping and coming back (**done**);
+(5) truces, alliances and teams (**done**); (6) the short campaign, balance and the guides (**done**).
 
 ## Decided Nov 21, and still open
 

@@ -1,0 +1,72 @@
+'use strict';
+/*
+ * Recent updates (the owner, Dec 23 2026): what is new in the game, in a few plain words, newest first. Shown on the About
+ * screen (Recent updates: the small link at the foot of the main menu's rail, or the tab on About; newsHtml, newsMark and
+ * aboutTab in js/ui.js). A change players will notice adds a line under the day it goes live, in the same commit; small
+ * fixes don't need one. Only what is live goes in, never what is planned.
+ *
+ * Each entry: at (the day, or the last day of a stretch, YYYY-MM-DD: the order, and what counts as new to this device),
+ * when (as shown), title, and items: [name, a sentence or two]. tools/help-coverage-test.js checks the shape.
+ */
+const NEWS = [
+  { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
+    ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
+    ['Moving night and local storms', 'On large maps night rolls in from the east, and a storm covers only part of the map. Both are switches in Custom Game.'],
+    ['Contingency with other people', 'Two to four people on one globe: allied or at war, fighting their battles for real. Host it from Multiplayer.'],
+    ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
+    ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],
+    ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
+  ] },
+  { at: '2026-12-22', when: 'December 22', title: 'Territories and commanders', items: [
+    ['Territories', 'A new way to win: take territories, keep them joined to your base by supply lines, and hold 60% of the map for 10 minutes.'],
+    ['Commanders', 'An AI helper runs an army for you. Tell it to hold, push, harass or take territory; it asks you for what it needs.'],
+    ['Four deeper factions', 'In Contingency each callsign has its own strengths, a weakness and sealed orders.'],
+    ['Ithaca I drawn anew', 'A new planet on the main menu, in the skies and on the Contingency globe.'],
+    ['Smoother big maps', 'Freezes in large, late games are cut from up to a second to about a tenth of one.'],
+    ['A new multiplayer lobby', 'Full screen, with a countdown when the host starts. Every other menu got the same look.'],
+    ['Roads that look driven', 'Robots follow the curves, and sounds fade with distance from your view.'],
+    ['Wildlife', 'Wildebeest, bison, deer and alligators redrawn, and alligators swim.'],
+  ] },
+  { at: '2026-12-21', when: 'December 20 and 21', title: 'War at sea', items: [
+    ['Destroyers and Coastal Batteries', 'A warship for your Port, and a heavy shore gun to keep enemy ships off.'],
+    ['Find a resource', 'FIND on the minimap, or Shift+X, lights up one kind of deposit across the map.'],
+    ['Express lanes over rough ground', 'They find their own way through hills and mountains.'],
+    ['Roads and rail redrawn', 'New roads, track, tunnels and runways, and deposits that match each region.'],
+  ] },
+  { at: '2026-12-19', when: 'December 18 and 19', title: 'Three new maps', items: [
+    ['The Redoubt', 'King of the hill: one fortress in the middle, for two to four colonies.'],
+    ['High Relay', 'One tall peak with the planet\'s only Uplink on top.'],
+    ['The Hard Crossing', 'Rivers that freeze over in winter and can be crossed on foot.'],
+    ['The Murmur move like animals', 'And late games run faster.'],
+  ] },
+  { at: '2026-12-17', when: 'December 17', title: 'Fronts, veterans and a sixth rival level', items: [
+    ['Fronts', 'Your army sorts itself into fronts, one toward each rival.'],
+    ['Veterans', 'Army robots rank up by fighting: Veteran, Elite, Ace.'],
+    ['The Mandate Array', 'A megastructure that takes over a rival colony\'s command channel.'],
+    ['Sovereign', 'A sixth rival level, given advantages and labelled as such.'],
+    ['Ruins and stats', 'Destroyed buildings leave real ruins, and a Stats screen keeps your lifetime numbers.'],
+  ] },
+  { at: '2026-12-14', when: 'December 12 to 14', title: 'Under the map', items: [
+    ['The Tunneler', 'Drives road and rail tunnels under mountains, and into enemy land.'],
+    ['Four planetary events', 'The Bloom tide, the Carrier drop, the Ring eclipse and Flood season.'],
+    ['The Spine', 'A new map with a mountain range down its middle.'],
+    ['Multiplayer restore points', 'Go back a few minutes by a vote, or pick the game up again after everyone dropped.'],
+    ['The Murmur have voices', 'You can hear what each kind is doing.'],
+  ] },
+  { at: '2026-12-11', when: 'December 9 to 11', title: 'Replays, refits and co-op', items: [
+    ['Replays', 'Your single-player games are recorded on your device: More, then Replays.'],
+    ['The Refit Works', 'Better versions of your robots, vehicles and defences.'],
+    ['Ten co-op scenarios', 'Set pieces for two people, picked in the multiplayer lobby.'],
+    ['Track Layer', 'A train car that lays its own line ahead of it, and Haulers and trucks that ride the train to far bases.'],
+  ] },
+  { at: '2026-12-07', when: 'Early December', title: 'Accounts and longer reach', items: [
+    ['Sign in with Google', 'Optional: your settings, progress and saves on every computer you use.'],
+    ['Troop Carriers and train cars', 'Trucks and trains that take your army to the front.'],
+    ['Long Haul: Seas', 'A long map with water to cross, and a rival that crosses it.'],
+  ] },
+  { at: '2026-11-30', when: 'November', title: 'Before that', items: [
+    ['Contingency', 'A campaign for the whole globe, one turn a year.'],
+    ['Space maps', 'The Ring, the orbital platforms, the Graveyard and the Void Fleet.'],
+    ['Army Groups, the Barracks and terraforming', 'And the Walking Factory, The Dam and Passenger Town to fight over.'],
+  ] },
+];
