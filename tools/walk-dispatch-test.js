@@ -7,6 +7,9 @@
 //     on its own side. It takes the short walk first (it hasn't the charge for the long one and back), charges, then
 //     builds the other with the charge to walk back, and never runs flat (below BATTERY.critical) on the way.
 //  3. The walk itself: walkTimes round the ridge is the long way, and a road makes it quicker.
+//  5. Across the water (Dec 23 2026): the Workers who founded a Port mend it and wall it with a ferry line (or an Airship
+//     line) to home, where the only Fuel Station is; low, they ride home and charge; a save from before the rule doesn't.
+//     A side the computer runs doesn't (S.farWork 1), a player's own while they are gone, until they are back; with S.farWork 2 every side does.
 //  4. Lockstep: the same game played twice gives the same hash; a save made mid-job loads and plays on the same.
 // Run: node tools/walk-dispatch-test.js
 const fs = require('node:fs');
@@ -126,6 +129,44 @@ const FIELD = (top = 33, fx = 6, fy = 4) => `
   const a = play(false), b = play(false), c = play(true);
   check('lockstep: the same game twice gives the same hash', a.hash === b.hash, { a: a.hash, b: b.hash });
   check('lockstep: a save made mid-job loads and plays on the same', a.hash === c.hash, { a: a.hash, c: c.hash, backs: a.backs });
+}
+
+// 5. Over a ferry or an Airship line: no charger on that ground.
+{
+  const SEA = (name, seed) => `
+    newGame({ shape: SHAPE_PRESETS.findIndex((s) => s.name === '${name}'), seed: ${seed}, size: 3, players: 2, humans: [0, 1], mode: 'versus', difficulty: 'normal', murmur: 'off', events: false });
+    const sec = (n, f) => { for (let k = 0; k < n * 30; k++) { simStep(SIM_STEP); if (f && f()) return true; } return false; };
+    const L = getE(S.players[0].lander), Z = walkZones(), hz = Z[tIdx(L.x, L.y)]; Object.assign(L.stock, { cement: 90, fiber: 60, alloy: 60, fuel: 60 });
+    const near = (ok, x, y, d0) => { let b = null, bd = 1e9; for (let j = 2; j < S.H - 2; j++) for (let i = 2; i < S.W - 2; i++) { const t = tIdx(i, j), d = dist(i, j, x, y); if (d >= d0 && d < bd && S.terrain[t] === T_GROUND && !S.bAt[t] && !S.res[t] && !S.road[t] && ok(t, i, j)) { bd = d; b = [i, j]; } } return b; };
+    const add = (type, at) => addBuilding(0, type, at[0], at[1], true), fuel = add('charger', near((t) => Z[t] === hz, L.x, L.y, 5)); fuel.stock.fuel = 4; fuel.energy = 100;
+    const there = (b) => S.bots.filter((u) => !u.dead && u.owner === 0 && u.type === 'worker' && Z[tIdx(Math.floor(u.x), Math.floor(u.y))] === Z[tIdx(b.x, b.y)]);
+    const mend = (b, s) => { b.armor = Math.round(armorMax(b) / 2); const t = S.time; applyOrder(0, 'repair', [b.id]); return sec(s, () => !(b.fixLeft > 0)) ? Math.round(S.time - t) : -1; };`;
+  const FOUND = `const p1 = add('port', near((t, i, j) => Z[t] === hz && portDocks(i, j).length > 0, L.x, L.y, 3)); Object.assign(p1.stock, { cement: 20, alloy: 20, fuel: 10 }); const F = addBot(0, 'ferry', p1.x, p1.y); F.inside = p1.id; F.home = p1.id; computeTerritory(); computeZones(); sec(5);
+    const at = near((t, i, j) => Z[t] >= 0 && Z[t] !== hz && !foundPortBlocked(0, F, i, j), p1.x, p1.y, 3); applyOrder(0, 'foundPort', [F.id, at[0], at[1]]); let p2 = null; sec(300, () => (p2 = S.buildings.find((b) => !b.dead && b.owner === 0 && b.type === 'port' && b !== p1))); sec(3);`;
+  for (const [name, seed] of [['Islands', 21], ['Four Isles', 21]]) {
+    const r = run(mk(), `${SEA(name, seed)} ${FOUND} const o = { line: p1.ferryTo === p2.id, joined: S.zone[tIdx(p2.x, p2.y)] === homeZone(0), n: there(p2).length }; o.mend = mend(p2, 120);
+      const save = serializeGame(), two = () => { sec(20); return hashState(); }; const h = two(); deserializeGame(save); o.same = two() === h;
+      const p = S.buildings.find((b) => b.id === p2.id), us = there(p); for (const u of us) u.bat = 14; p.armor = 5; applyOrder(0, 'repair', [p.id]); o.home = sec(300, () => us.every((v) => { const u = getE(v.id); return u && u.bat > 90; })) && us.length > 0;
+      const old = JSON.parse(save); delete old.farWork; deserializeGame(JSON.stringify(old)); o.old = mend(S.buildings.find((b) => b.id === p2.id), 60); old.farWork = 3; o.bad = false; try { deserializeGame(JSON.stringify(old)); } catch { o.bad = true; } return o;`);
+    check(`${name}: with a ferry line home, the Workers who founded a Port mend it; low, they ride home and charge; saves`, r.line && r.joined && r.n > 0 && r.mend >= 0 && r.mend < 30 && r.same && r.home && r.old === -1 && r.bad, r);
+  }
+  // Each kind of side, the same founded Port and the same order to mend it.
+  const k = run(mk(), `${SEA('Islands', 21)} ${FOUND} const o = { mark: S.farWork, ai: S.players.map((P) => !!P.ai), person: mend(p2, 60) }, save = serializeGame(), port = () => S.buildings.find((b) => b.id === p2.id);
+    const as = (ai, mark) => { deserializeGame(save); S.players[0].ai = ai; if (mark) S.farWork = mark; };
+    as(true); o.computer = mend(port(), 60); S.players[0].ai = false; o.back = mend(port(), 60); as(true, 2); o.every = mend(port(), 60); return o;`);
+  check('the side people play mends it; run by the computer it does not (as before), and again once they are back; S.farWork 2: every side', k.mark === 1 && !k.ai[0] && !k.ai[1] && k.person >= 0 && k.computer === -1 && k.back >= 0 && k.every >= 0, k);
+  // Who that is, by the game's own state: one person against a rival, two people against two rivals, a computer ally, nobody (Observer).
+  const who = (o) => run(mk(), `newGame({ seed: 5, size: 3, mode: 'versus', difficulty: 'normal', murmur: 'off', events: false, ...${JSON.stringify(o)} }); return S.players.map((P) => farWorks(P.id));`).join();
+  const w = { alone: who({ players: 2 }), allies: who({ players: 4, teams: true, humans: [0, 1] }), ally: who({ players: 4, teams: true, humans: [0] }), observer: who({ players: 2, humans: [] }) };
+  check('whose Workers do: a person against a rival, two allies, a person with a computer ally, only computers', w.alone === 'true,false' && w.allies === 'true,true,false,false' && w.ally === 'true,false,false,false' && w.observer === 'false,false', w);
+  // Multiplayer: the computer runs a side from the turn its player drops to the turn they are back, a shared one only while all of them are gone (mpSetAI).
+  const L = mk(); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'lockstep.js'), 'utf8'), L);
+  const m = run(L, `const at = (...t) => t.map((T) => { mpSetAI(T); return S.players.map((P) => farWorks(P.id)).join(); });
+    newGame({ seed: 5, size: 3, mode: 'versus', players: 2, humans: [0, 1], murmur: 'off', events: false }); mpStart({ me: 0, humans: [0, 1], send: () => {} }); MP.ctl.set(1, [{ from: 10, ai: true }, { from: 20, ai: false }]); const two = at(9, 10, 19, 20);
+    newGame({ seed: 5, size: 3, mode: 'versus', players: 2, humans: [0], murmur: 'off', events: false }); S.crew = [{ c: 0 }, { c: 0 }]; MP.humans = [0, 1]; MP.ctl.clear(); MP.ctl.set(0, [{ from: 10, ai: true }]); MP.ctl.set(1, [{ from: 20, ai: true }, { from: 30, ai: false }]); const shared = at(9, 10, 20, 30); return { two, shared };`);
+  check('multiplayer: a side whose player left keeps the old rule until they are back; a shared one while anyone is there has the new', m.two.join('|') === 'true,true|true,false|true,false|true,true' && m.shared.join('|') === 'true,false|true,false|false,false|true,false', m);
+  const a = run(mk(), `${SEA('Islands', 21)} const m1 = add('mast', near((t) => Z[t] === hz, L.x, L.y, 4)), m2 = add('mast', near((t) => Z[t] >= 0 && Z[t] !== hz, L.x, L.y, 4)), F = addBot(0, 'airship', m1.x, m1.y); F.inside = m1.id; F.home = m1.id; m1.stock.fuel = 20; const w = applyOrder(0, 'mastLine', [m1.id, m2.id]); computeTerritory(); computeZones(); addBot(0, 'worker', m2.x, m2.y); sec(5); return { w, joined: S.zone[tIdx(m2.x, m2.y)] === homeZone(0), mend: mend(m2, 60) };`);
+  check('an Airship line does the same', a.w === '' && a.joined && a.mend >= 0, a);
 }
 
 if (fails) { console.log(`walk-dispatch-test: ${fails} failed`); process.exit(1); }
