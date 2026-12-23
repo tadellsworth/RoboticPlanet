@@ -631,12 +631,13 @@ function cgCard() {
   if (gr && gr.at === t && plan) h += cgFarLinks(run, gr.id);
   if (T.owner >= 0 && T.owner !== me && plan) {
     const tr = contTruce(run, me, T.owner), al = contAllies(run, me).includes(T.owner);
-    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left. ${tr.firm ? 'Sealed by the ledger: neither side can break it.' : '<button type="button" class="btn small danger" data-act="break">Break the truce</button>'}` : `<button type="button" class="btn small" data-act="truce">Offer a truce</button>`}</p>`;
+    h += `<p class="cg-truce">${al ? 'Allied for the run.' : tr ? `Truce: ${tr.left} year${tr.left > 1 ? 's' : ''} left. ${tr.firm ? 'Sealed by the ledger: neither side can break it.' : '<button type="button" class="btn small danger" data-act="break">Break the truce</button>'} ${cgmDealBtn(T.owner)}` : run.sides[T.owner].human ? cgmDealBtn(T.owner) : `<button type="button" class="btn small" data-act="truce">Offer a truce</button>`}</p>`;
   }
   h += '</div>';
   if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
   el.innerHTML = h;
   $('cg-card-x').onclick = () => { CG.sel = -1; CG.group = 0; cgSync(); };
+  cgWire(el); // (offers to other people: cgmDealBtn)
   el.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => cgCardAct(b.dataset.act, +b.dataset.g || 0, b.dataset.t !== undefined ? +b.dataset.t : -1); });
 }
 /** A level as lit bars (fortification): n of max. */
@@ -676,7 +677,7 @@ function cgSheet(kind) {
   el.hidden = !kind;
   el.className = `cg-sheet${kind ? ' cg-sheet-' + kind : ''}${CG_DOCK[kind] ? ' cg-dock' : ''}`;
   if (!kind) { cgSync(); return; }
-  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver, board: cgmBoard, room: cgmRoom, leave: cgmLeaving }[kind]();
+  const html = { slots: cgSlotsSheet, replace: cgReplace, new: cgNewRun, spend: cgSpend, battle: cgBattle, report: cgReport, file: cgFile, offer: cgOffer, over: cgOver, board: cgmBoard, room: cgmRoom, leave: cgmLeaving, deal: cgmDealSheet }[kind]();
   box.innerHTML = html;
   box.scrollTop = 0;
   cgWire(box);
@@ -773,7 +774,7 @@ function cgSpend() {
   for (let r = 0; r < 4; r++) {
     if (r === me) continue;
     const R = run.sides[r], tr = contTruce(run, me, r), al = contAllies(run, me).includes(r);
-    h += `<li><span><span class="cg-dot" style="background:${cgColor(r)};color:${cgColor(r)}"></span><b>${contSideName(run, r)}</b> · ${R.human ? esc(cgWho(run, r)) : docLabel(R.doctrine)} · ${R.alive ? `${contHeld(run, r).length} territories, ${contUplinks(run, r)} Uplinks` : 'carrier dark'}${al ? ' · <i>allied</i>' : tr ? ` · <i>truce, ${tr.left} years left</i>` : ''}</span>${R.alive && !tr && !al ? `<button type="button" class="btn small" data-x="truce" data-r="${r}">Offer a truce</button>` : ''}</li>`;
+    h += `<li><span><span class="cg-dot" style="background:${cgColor(r)};color:${cgColor(r)}"></span><b>${contSideName(run, r)}</b> · ${R.human ? esc(cgWho(run, r)) : docLabel(R.doctrine)} · ${R.alive ? `${contHeld(run, r).length} territories, ${contUplinks(run, r)} Uplinks` : 'carrier dark'}${al ? ' · <i>allied</i>' : tr ? ` · <i>truce, ${tr.left} years left</i>` : ''}</span>${R.human ? cgmDealBtn(r) : R.alive && !tr && !al ? `<button type="button" class="btn small" data-x="truce" data-r="${r}">Offer a truce</button>` : ''}</li>`;
   }
   h += '</ul></section>';
   if (CG.note) h += `<p class="cg-note" role="status">${esc(CG.note)}</p>`;
@@ -836,12 +837,12 @@ function cgLog(lines) {
 function cgOfferAt(run) { return run.offers.findIndex((O) => O.to === contMe(run)); }
 /** Who's behind side s, in a word or two: its person's name, or the computer's doctrine. */
 function cgWho(run, s) { const S = run.sides[s]; return S.human ? (run.mp && run.mp.names[s]) || 'Player' : PERSONALITIES[S.doctrine || 'balanced'].name; }
+function cgOfferWhat(kind) { return kind === 'alliance' ? 'an alliance for the run (allied Command Groups next door join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CONT.truceTurns} years (neither side moves into the other's territory)`; }
 function cgOffer() {
   const run = CG.run, O = run.offers[cgOfferAt(run)];
   if (!O) return '';
-  const what = O.kind === 'alliance' ? 'an alliance for the run (allied Command Groups next door join each other\'s battles, and your Uplinks count together, until a win is near)' : `a truce for ${CONT.truceTurns} years (neither side moves into the other's territory)`;
   return `<header class="cg-sh-head"><div><p class="cg-lbl">On open channels</p><h2>${contSideName(run, O.from)} offers ${O.kind === 'alliance' ? 'an alliance' : 'a truce'}</h2></div></header>
-    <p class="cg-log">“${esc(O.line)}”</p><p>${contSideName(run, O.from)} (${run.sides[O.from].human ? esc(cgWho(run, O.from)) : docLabel(run.sides[O.from].doctrine)}) offers ${what}.</p>
+    <p class="cg-log">“${esc(O.line)}”</p><p>${contSideName(run, O.from)} (${run.sides[O.from].human ? esc(cgWho(run, O.from)) : docLabel(run.sides[O.from].doctrine)}) offers ${cgOfferWhat(O.kind)}.</p>
     <div class="cg-btns"><button type="button" class="btn big primary cg-focus" data-x="yes">Accept</button><button type="button" class="btn big" data-x="no">Decline</button></div>`;
 }
 function cgOver() {

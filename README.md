@@ -304,7 +304,9 @@ how goods move.
   solo runs only), `cgmResume` (Continue in Campaigns) brings it back in a room (`settings.cg.resume`, `cgmBackOf`), the
   relay's `slots` and `open` keep everyone's place, and the newest copy goes on (`cgmOwnCopy`, `cgmSeat`, `cgmRewind`);
   someone who leaves for good sends `quit` (`cgmGiveUp`; `run.mp.was`: a new person may take that vanguard). A battle
-  played alone waits in `CGW_KEPT` while its person is out of the campaign (`cgmSaveBack`). Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
+  played alone waits in `CGW_KEPT` while its person is out of the campaign (`cgmSaveBack`). **Deals between people** are
+  messages while they plan (`offer`, `answer`; open ones in `C.asks`; `cgmDealWhy`), a yes is on the campaign at once
+  (`cgmAgree`, `contAgree`); allies ordered onto the same ground don't fight for it (`contSideBySide`). Test: `node tools/contingency-mp-test.js`, `node tools/contingency-mp-e2e.js`.
   **The bridge to battles** (`js/contingency-battle.js`):
   `contBattleSetup` (engine) turns a battle into a setup: the region's biome and a map type from `CONT_REGION_SHAPES`
   (a free-for-all one for three sides), Small or Medium (Large at a home), a 25-minute cap (35 at a home), Uplinks
@@ -7890,10 +7892,10 @@ tools/contingency-factions-test.js the factions and their sealed orders: the rul
 tools/contingency-mp-test.js Contingency with several people on one globe: the rules from any seat, teams, someone away, each
                           person's report, saves (rules); and the room: several devices side by side, the same year on each,
                           the clock, people dropping, leaving and coming back (room); brought back in
-                          another room, given up, taken over (back); battles played (play) (Node)
+                          another room, given up, taken over (back); offers between people (deals); battles played (play) (Node)
 tools/contingency-mp-e2e.js the same in two real browsers with the relay's own room code run beside them: the lobby, a year, a page
                           reloaded, leaving and coming back (room), two against two (pairs), brought back another day
-                          (again, soon, kept); battles played: against each other, alone,
+                          (again, soon, kept), offers (deals); battles played: against each other, alone,
                           beside an ally, three at once, against the Murmur (one part at a time; Playwright, serves itself)
 tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replace screens: every choice reaches the run, the start and its
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
