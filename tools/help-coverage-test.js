@@ -7,9 +7,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const ctx = { console, Math, JSON, Set, Map, Array, Object, Number, String };
 vm.createContext(ctx);
-vm.runInContext(['util.js', 'defs.js'].map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n') +
-  '\n;this.__ = { BDEFS, BOTS, BUILD_MENU };', ctx);
-const { BDEFS, BOTS, BUILD_MENU } = ctx.__;
+vm.runInContext(['util.js', 'defs.js', 'news.js'].map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n') +
+  '\n;this.__ = { BDEFS, BOTS, BUILD_MENU, NEWS };', ctx);
+const { BDEFS, BOTS, BUILD_MENU, NEWS } = ctx.__;
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const a = html.indexOf('<div id="screen-help"'), b = html.indexOf('id="h-close"', a);
@@ -43,6 +43,11 @@ check('every section ends with a Back to top link', !noTop.length, noTop);
 
 // No fixed count of missions (the campaign grows).
 check('no fixed number of missions is quoted', !/\b(eight|8) (set )?(missions|challenges)\b/.test(text));
+
+// Recent updates (js/news.js, on the About screen): newest first, every entry whole, each line short enough to skim.
+check('Recent updates: newest first, each day once', NEWS.length > 0 && NEWS.every((n, k) => /^20\d\d-\d\d-\d\d$/.test(n.at) && !isNaN(Date.parse(n.at)) && (!k || n.at < NEWS[k - 1].at)), NEWS.map((n) => n.at));
+const badNews = NEWS.flatMap((n) => (n.when && n.title && n.items.length ? n.items : [[n.at, '']])).filter((i) => i.length !== 2 || !i[0] || !/[.!?]$/.test(i[1]) || i[1].length > 170 || /[<>]/.test(i.join(''))).map((i) => i[0]);
+check('Recent updates: every line has a name and one or two short sentences', !badNews.length, badNews);
 
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

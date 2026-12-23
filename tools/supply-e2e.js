@@ -1,5 +1,5 @@
 // Browser check for Supply lines (Territories: js/territories.js, js/territories-ui.js), on index.html loaded from file://,
-// by clicking as a person does: the switch in Custom game; the links on the map, the minimap and Tab; an enemy mast's
+// by clicking as a person does: on with Territories, no switch; the links on the map, the minimap and Tab; an enemy mast's
 // panel says what taking it puts out of supply; a link lost: the warning with its Go, the striped land, the card, the
 // mast's panel with why, a slowed warbot's panel; linked again. Then Islands: a sea lane between two Ports, an enemy
 // Destroyer in it, and its clearing. By day and by night. Screenshots go to outDir.
@@ -32,18 +32,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
       await page.evaluate(() => { const b = document.getElementById('briefing'); if (b && !b.hidden) b.click(); for (const u of S.bots) if (u.owner === 1) u.dead = true; S.players[1].ai = false; });
     };
     if (!night) {
-      // The switch: with Territories only, on by default.
-      await page.evaluate(() => { Object.assign(UI.menu, { murmur: 'off', events: 0, players: 2, seed: 3, shape: 0, shapeRnd: 0, victory: 'capture', mode: 'versus' }); syncMenu(); });
-      const hid = await page.evaluate(() => document.getElementById('m-supply-field').hidden);
-      await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /^\s*Custom/i.test(q.textContent)); if (b) b.click(); });
-      await page.waitForTimeout(400);
-      await page.evaluate(() => { UI.menu.victory = 'territories'; syncMenu(); });
-      await page.waitForTimeout(300);
-      const sw = await page.evaluate(() => ({ h: document.getElementById('m-supply-field').hidden, c: document.getElementById('m-supply').checked, on: menuSupply() }));
-      await page.locator('#m-supply-row').scrollIntoViewIfNeeded(); await page.hover('#m-supply-row'); await page.waitForTimeout(300);
-      await shot('1-switch');
-      await page.click('#m-supply-row'); const off = await page.evaluate(() => [menuSupply(), mpMenuSettings(false).supply]); await page.click('#m-supply-row');
-      check('the switch: with Territories only, on by default, and off by a click', hid && !sw.h && sw.c && sw.on && !off[0] && !off[1] && await page.evaluate(() => menuSupply() && mpMenuSettings(false).supply && mpGameOpts(mpMenuSettings(true), [0, 1]).supply), { hid, sw, off });
+      // Part of Territories: no switch, whatever this device had set before; every way to start a game passes it, and only with Territories.
+      const sw = await page.evaluate(() => { Object.assign(UI.menu, { murmur: 'off', events: 0, players: 2, seed: 3, shape: 0, shapeRnd: 0, victory: 'capture', mode: 'versus', supply: 0 }); syncMenu(); const no = [menuSupply(), mpMenuSettings(false).supply, mpGameOpts(mpMenuSettings(true), [0, 1]).supply];
+        UI.menu.victory = 'territories'; syncMenu(); return { no, yes: [menuSupply(), mpMenuSettings(false).supply, mpGameOpts(mpMenuSettings(true), [0, 1]).supply], sw: !!document.querySelector('#m-supply, #w-supply') }; });
+      check('supply lines come with Territories, and only with it: no switch', !sw.sw && sw.yes.every((v) => v === true) && !sw.no.some(Boolean), sw);
     }
     await start({ seed: 3, shape: 0 });
     // Territories handed out so that one of the enemy's, and one of ours, holds others in supply.

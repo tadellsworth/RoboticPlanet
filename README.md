@@ -569,7 +569,7 @@ sites as for that many (`bases`) and the hill (`hillB`, at the middle tile) on i
 
 **Ithaca I and the Global War** (`SHAPE_PRESETS` `world`, under Water, two players; js/worldmap.js, its look js/worldview.js;
 built Dec 22 2026, an early version) is the whole planet on one map: 200 by 100 tiles (`PLANET`), as many as a Planetary
-one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories, Supply lines,
+one. The **Global War** button in Custom Game (`#m-gwar`, `gwarPress`, `GWAR`) sets it with Territories,
 planetary events, Moving night and Local storms; pressed again it puts back what was there. Contingency is untouched.
 - **Made from the atlas, nothing placed by hand.** `tools/atlas/world_table.py` reads the planet's data (`tools/atlas/data/`: each spot's
   territory and height, the rivers, the landmarks) and writes `PLANET_SHAPE`, the block at the top of js/worldmap.js: 25 of the 28 territories (not
@@ -4584,9 +4584,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     home loses by capture in about 14 minutes. Known limits (IDEAS.md): an even 2 vs 2, and one
     Islands game (won at 62 when left to play on), without a winner in the hour.
   - Tests: `territories-test.js` (rules, layouts, supply lines, saves, replay, two devices, the commander's goal), `territories-e2e.js` and `supply-e2e.js` (in the browser).
-- **Supply lines** (Dec 2026; a switch of the Territories Victory, `opts.supply` / `settings.supply`, on by default in the menus;
+- **Supply lines** (Dec 2026; part of every Territories game since Dec 23 2026, the owner's call; a switch before that. The menus,
+  the lobby and Observer pass `opts.supply` / `settings.supply` with Territories, `menuSupply`;
   in `js/territories.js`, numbers in `SUP`, state in `S.terr.sup` and on each mast: `s` seconds without a line, `up` the mast its
-  supply comes through (-1 a Command Base), `uk` how, `wy` why not). Off, and in saves and replays from before it, there is no
+  supply comes through (-1 a Command Base), `uk` how, `wy` why not). In saves and replays from before it, or played with the switch off, there is no
   `S.terr.sup` and the game plays and hashes as Territories did. (Not to be mixed up with a building *cut off* in a rival's ring,
   the Depots' supply orders, or the mission *Supply Lines*.)
   - *The chain* (`supGraph`, worked out afresh once a second in `supTick`; under 1 ms): a graph of a side's territories, shortest way
@@ -5641,7 +5642,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   bundle beside the page (`dist/lore.js`, fetched when the guide first opens, so the page stays under 16 MB):
   `art/lore/ithaca.webp` (Ithaca I from orbit, the Ring, Argos and Corvane: `tools/atlas/make.py orbit`), `art/lore/atlas.webp` (the atlas, LORE.md: The atlas, made by `tools/atlas/make.py atlas`;
   on The atlas page a tap enlarges it over the whole screen to pan with a finger, a tap or Esc closing it, as does a page
-  turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game),
+  turn: `.lore-zoom` in `initLore`), `art/lore/region-<biome>.webp` (each region's ground, shot from the game by `tools/region-shots.js`; also the menus' backdrops, `regionPic`),
   `art/lore/murmur-<class>.webp` (night renders of the Murmur built to LORE.md's art brief, `renderer/b/murmur_moles.js`
   with `hero=1`, cropped by `renderer/post/murmur_lore.py`), and the game's own Command Base, Trade Post, Uplink
   and *Wren* art. The Ithaca I page's catalog plate and the callsign emblems are inline SVG. Only the Scuttler and the
@@ -7594,6 +7595,12 @@ clouds' drift (`natureCloudTime`).
   blocked it never asks), so it is asked once. Esc is Skip; the arrow keys move between the two buttons, and Tab stays
   inside the dialog. Multiplayer setup's Play (`mpSetupDone`) never asks, nor does a browser under automation
   (`navigator.webdriver`, so the e2e tests' Play starts a game) unless the page sets `window.BOTFALL_WELCOME`.
+- **Recent updates** (the owner, Dec 23 2026): what is new in the game, newest first, in a few plain words. The list is
+  `NEWS` in js/news.js (its header says how to write an entry); it shows on the About screen's first tab (`#ab-news`;
+  `newsHtml`, `aboutTab` in js/ui.js), opened by the **Recent updates** link (`#m-news`) at the foot of the main menu's
+  rail, or the tab on About. A small dot on the link (`newsMark`) and a New mark on each entry show what has come since
+  this device last looked (`terrafall.news` in localStorage, the last entry's day). No popup. A change players will notice
+  adds its line in the same commit; `tools/help-coverage-test.js` checks the list's shape.
 - **About · Credits** (`#screen-about`; `openAbout`, `closeAbout`, `initAbout` in js/ui.js). The title, a line from
   the setting, the build (index.html's `terrafall-build` tag, `dev` in the repository) and the credits: design and
   development, sound and music (made live in code with Web Audio, no recordings), art, type (Chakra Petch by Cadson

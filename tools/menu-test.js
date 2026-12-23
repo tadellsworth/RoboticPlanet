@@ -93,6 +93,17 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
     await p.evaluate((u) => { ABOUT.tipUrl = u; }, tipSet);
     check(tag + ': ...back Home', await onHome());
 
+    // Recent updates (js/news.js): the link beside About, its dot until it has been looked at, the tab on a phone.
+    await p.evaluate(() => { try { localStorage.setItem('terrafall.news', '2026-12-01'); } catch (e) { /* blocked */ } newsMark(); });
+    if (aboutVia) { await click('#m-extras'); await click('#m-about-row'); await click('#ab-t-news'); }
+    else { check(tag + ': something new: the dot on Recent updates', await p.evaluate(() => !!$('m-newdot').offsetParent)); await click('#m-news'); }
+    const nw = await p.evaluate(() => ({ list: !$('ab-news').hidden, credits: $('ab-credits').hidden, n: document.querySelectorAll('#ab-news .nw').length, all: NEWS.length, marks: document.querySelectorAll('#ab-news .nw-new').length, dot: !$('m-newdot').hidden, wide: document.documentElement.scrollWidth <= innerWidth && $('ab-news').scrollWidth <= $('ab-news').clientWidth + 1 }));
+    check(tag + ': Recent updates lists every entry, marks what is new, and the dot goes', nw.list && nw.credits && nw.n === nw.all && nw.marks > 0 && nw.marks < nw.n && !nw.dot && nw.wide, nw);
+    await p.focus('#ab-t-news'); await p.keyboard.press('ArrowRight');
+    check(tag + ': the arrow keys turn to the Credits tab', await p.evaluate(() => $('ab-news').hidden && !$('ab-credits').hidden && document.activeElement.id === 'ab-t-credits'));
+    await click('#ab-close'); if (aboutVia) await esc();
+    check(tag + ': ...and Back is Home again', await onHome());
+
     // Keyboard: arrows move between Home's buttons (the dock along the bottom, the rail on the right).
     if (tag === 'desktop') {
       const k = async (key) => { await p.keyboard.press(key); return focus(); };
