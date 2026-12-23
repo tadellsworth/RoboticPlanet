@@ -432,9 +432,10 @@ function watchOwner(x, y) {
 function watchBand(r) {
   const band = rallyMembers(r.id).filter((u) => !u.inside);
   if (!band.length) return { x: r.x, y: r.y, n: 0 };
-  let x = 0, y = 0;
-  for (const u of band) { x += u.x; y += u.y; }
-  return { x: x / band.length, y: y / band.length, n: band.length };
+  let x = 0, y = 0, n = 0;
+  const deep = ugRow(band[0].y);
+  for (const u of band) if (ugRow(u.y) === deep) { x += u.x; y += u.y; n++; } // (part of it in a cave already: the middle of one part, not the rock between)
+  return { x: x / n, y: y / n, n: band.length };
 }
 
 /**
@@ -709,7 +710,7 @@ function initWatch() {
   };
   window.addEventListener('popstate', () => { if (!UI.inGame) closeWatch(true); });
   // Keys. The setup screen: Esc closes it. In a game being watched: the map moves and zooms, Space and Esc pause, [ ]
-  // the speed, M the minimap, I Statistics, ? How to play, / the shortcut sheet, F follows the action; no other key reaches the game (they
+  // the speed, M the minimap, I Statistics, ? How to play, / the shortcut sheet, F follows the action, U the caves; no other key reaches the game (they
   // give orders, to a colony the computer plays).
   window.addEventListener('keydown', (e) => {
     const k = (e.key || '').toLowerCase(), tag = (e.target && e.target.tagName) || '';
@@ -722,6 +723,7 @@ function initWatch() {
     if (/^Digit[0-9]$/.test(e.code || '') || k === '`') { e.stopPropagation(); return; } // (no control groups, no Boosts)
     if (topScreen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'f') { e.preventDefault(); e.stopPropagation(); watchFollow(!UI.watch.follow, true); return; }
+    if (k === 'u' && S.ug) return; // (the caves under the map, and back up)
     if (PAN_KEYS[k] || ['escape', ' ', 'spacebar', '+', '=', '-', '_', '[', ']', 'm', 'i', '?', SHORTCUT_SHEET_KEY, 'shift'].includes(k)) return;
     e.stopPropagation();
   }, true);

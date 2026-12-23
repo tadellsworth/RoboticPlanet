@@ -87,6 +87,7 @@ function ugFlip(on) {
   const to = on === undefined ? !R.ug : !!on;
   if (to === !!R.ug) return;
   if (typeof followStop === 'function') followStop(); // (the player's own look elsewhere)
+  if (UI.watch && UI.watch.follow) watchFollow(false);
   R.cam.y += to ? S.ug.k : -S.ug.k;
   ugLevel(to);
   if (typeof sfx === 'function') sfx('click');

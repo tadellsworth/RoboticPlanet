@@ -181,6 +181,25 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await wait(400);
   const f1 = await page.evaluate(() => ({ ug: R.ug, on: followOn(getE(window._w)), w: getE(window._w).y, y: R.cam.y, H: S.H }));
   check('a robot followed through the portal: the view goes down with it', !fw.ug && f1.on && f1.w > f1.H && f1.ug === 1 && Math.abs(f1.y - f1.w) < 8, { fw, f1 });
+  // Observer mode: the switch in its setup, every cave seen whole, U between the levels, and Follow the action down there.
+  await page.evaluate(() => { followStop(); toMenu(); });
+  await wait(800);
+  await page.click('#m-extras'); await wait(400);
+  await page.click('#m-watch');
+  await wait(500);
+  const w0 = await page.evaluate(() => { const e = document.getElementById('w-caves-row'); return { shown: !e.hidden && e.getClientRects().length > 0, on: document.getElementById('w-caves').checked }; });
+  await page.click('#w-start');
+  await wait(1200);
+  await page.evaluate(() => { for (let k = 0; k < 1800; k++) simStep(SIM_STEP); });
+  await page.keyboard.press('u');
+  await wait(400);
+  const w1 = await page.evaluate(() => { const c = S.ug && S.ug.c[0]; if (!c) return { none: SHAPE_PRESETS[S.settings.shape || 0].name }; watchFollow(false); R.cam.x = c.x; R.cam.y = c.y + S.ug.k; R.cam.z = 26; clampCam(); return { ug: R.ug, all: S.ug.c.every((q) => ugView(q) === 3), kn: S.ug.c.some((q) => q.kn.some((v) => v)) }; });
+  await wait(1500);
+  await shot('observer');
+  await page.keyboard.press('u');
+  await wait(300);
+  const w2 = await page.evaluate(() => ({ ug: R.ug, y: R.cam.y < S.H }));
+  check('Observer mode: the switch in its setup, U shows every cave whole, and U again the surface', w0.shown && w0.on && w1.ug === 1 && w1.all && !w2.ug && w2.y, { w0, w1, w2 });
   check('no page errors', !errors.length, errors);
   await browser.close();
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll cave interface checks passed');
