@@ -15732,20 +15732,22 @@ function cmdFit(owner, pts, n) {
  * strong, between them. An attack is met by enough of them where it will come through (cmdLay: `over`), and never by all.
  */
 let CMDG = { s: null, z: null, m: new Map(), of: new WeakMap() }; // (what is worked out from a line and the ground: nothing that isn't in the save already)
+/** The tiles of owner's buildings an enemy comes for (not its guns and the like). */
+function cmdHomes(owner) { const out = []; for (const b of S.buildings) if (!b.dead && b.owner === owner && !DEFENCE_TYPES.has(b.type)) out.push(tIdx(b.x, b.y)); return out.sort((a, b) => a - b); }
 /**
  * Line L (o.ln) of owner's laid over the ground: { st (its steps), parts: [{ a, b, w, len, gate, want, at (the step in its middle) }...], all
  * (all that is wanted), out and in (how far each tile near it is from the line, a fifth of a tile a unit, on the enemy's
  * side and on ours; 65535: not there), over (for a tile outside: the step he
- * comes over at on his way to the base), by (the one nearest it by foot) }. sides: only out and in are asked for.
+ * comes over at on his way to the nearest of our buildings behind it), by (the one nearest it by foot) }. sides: only out and in are asked for.
  */
 function cmdLay(owner, L, sides) {
   if (CMDG.s !== S || CMDG.z !== S.zone) CMDG = { s: S, z: S.zone, m: new Map(), of: new WeakMap() };
   if (sides) { const known = CMDG.of.get(L); if (known) return known; } // (they hang on the line and the ground alone)
-  const far = cmdFar(owner, true), key = `${owner}|${cmdWays().h[owner].k}|${L.c}|${L.p}`, hit = CMDG.m.get(key);
+  const goal = cmdHomes(owner), key = `${owner}|${goal}|${L.c}|${L.p}`, hit = CMDG.m.get(key);
   if (hit) { CMDG.of.set(L, hit); return hit; }
   if (CMDG.m.size > 24) CMDG.m.clear();
   const H = CMD.hold, m = cmdWays().m, st = cmdSteps(m, L.c), was = cmdShut(m, st), so = [], si = [], sv = [];
-  let lo = 65535; for (const s of st) if (s.open && s.h >= 0) lo = Math.min(lo, far[s.h]);
+  const far = cmdFlood(m, goal.map((t) => [t, 0]), 400); let lo = 65535; for (const s of st) if (s.open && s.h >= 0) lo = Math.min(lo, far[s.h]);
   st.forEach((s, k) => { if (!s.open) return; so.push([s.e, 0]); si.push([s.h, 0]); sv.push([s.e, Math.min(200, Math.round((far[s.h] === 65535 ? 200 : far[s.h] - lo) * H.home)), k]); });
   const R = (H.see + 5) * 5, out = cmdFlood(m, so, R), inn = cmdFlood(m, si, R), lab = new Int16Array(m.length).fill(-1), by = new Int16Array(m.length).fill(-1);
   cmdFlood(m, sv, R + 200, lab); cmdFlood(m, so, R, by);
@@ -16151,7 +16153,7 @@ function cmdLine(g, r, us) {
     for (const { b, past, d, in: inn, e } of plans) {
       // By the way they walk. One whose way there leads out in front of the line (inn: not on our side) goes only if he is there
       // before the enemy; one at a way in the enemy is much nearer to stays there while there is time. When those who can
-      // are too few, and the enemy is at the line, the rest near go out together and hit him from the side, if that makes them enough.
+      // are too few, and the enemy is upon the line (H.met: not before, they'd meet him alone), the rest near go out together and hit him from the side, if that makes them enough.
       const s = G.st[b.k], early = Math.max(15, b.d * 4.5), pick = [], sal = [], team = [], to = G.parts.indexOf(b.part), eta = e ? e[to] : 65535; let p = 0, sp = 0;
       for (const u of free) {
         const t = tIdx(Math.floor(u.x), Math.floor(u.y)), f = d ? d[t] : 0, out = !!inn && inn[t] > f * 1.3, q = at.get(u) ?? -1; if (f === 65535) continue;
@@ -16163,7 +16165,7 @@ function cmdLine(g, r, us) {
       pick.sort(near); sal.sort(near);
       if (past && !pick.length) pick.push(...sal); // (past the line, and no other way to him)
       for (const [, , u] of pick) { if (free.size <= stay || (p >= b.p * CMD.answer && b !== last && bands.length > 1) || p >= b.p * CMD.answer * 1.6) break; team.push(u); p += cmdPow(u); free.delete(u); }
-      if (!past && !b.other && sal.length && b.d <= H.sure && p < b.p * CMD.answer && p + sp >= b.p * K.odds * 0.9) {
+      if (!past && !b.other && sal.length && b.d <= H.met && p < b.p * CMD.answer && p + sp >= b.p * K.odds * 0.9) {
         const go = []; for (const [, , u] of sal) { if (free.size <= stay || p >= b.p * CMD.answer * 1.6) break; go.push(u); p += cmdPow(u); free.delete(u); }
         const P = agPt(agSpot(Math.floor(b.x), Math.floor(b.y)) || [Math.floor(b.x), Math.floor(b.y)]), c = go.length ? cmdMiddle(go) : null;
         if (c) { cmdPlaces(go, P[0], P[1], datan2(P[1] - c.y, P[0] - c.x)); for (const u of go) { u.task.go = 1; delete u.task.gt; } if (!o.th) o.th = [Math.floor(b.x), Math.floor(b.y)]; }
