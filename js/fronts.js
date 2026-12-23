@@ -544,6 +544,7 @@ function drawFrontsMinimap(ctx, sx, sy) {
 
 /** The command view (Tab): each front's area outlined and labelled, under the Army Groups' banners. */
 function drawFrontsCmd(ctx, ox, oy, z) {
+  FR.names = []; // (where their names are: the armies' banners keep clear of them, js/render.js)
   if (!frontsOn()) return;
   ctx.save();
   for (const f of FR.list) {
@@ -555,6 +556,7 @@ function drawFrontsCmd(ctx, ox, oy, z) {
     const s = frontStats(f.ids), label = `${frontName(f).toUpperCase()} · ${s.n}`;
     ctx.font = "700 13px 'Chakra Petch', system-ui, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(label).width, bw = tw + 34, ly = clamp(y - r - 14, 14, R.h - 14), lx = clamp(x, bw / 2 + 4, R.w - bw / 2 - 4);
+    FR.names.push({ x: lx - bw / 2, y: ly - 11, w: bw, h: 22 });
     ctx.fillStyle = 'rgba(6,12,19,0.85)'; ctx.fillRect(lx - bw / 2, ly - 11, bw, 22);
     ctx.fillStyle = c; ctx.fillRect(lx - bw / 2, ly - 11, 20, 22);
     ctx.fillStyle = '#0a0f15'; ctx.fillText(String(f.n), lx - bw / 2 + 10, ly + 0.5);

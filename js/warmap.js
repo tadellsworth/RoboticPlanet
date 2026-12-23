@@ -188,7 +188,13 @@ function wmCross(a, b, c, d) {
  * Widest at its tail, tapering to the neck, then the barbed head. `off`: it branches off another, so it starts slim, without a tail of its own.
  */
 function wmArrow(C, s0, w, off) {
-  const L = C.len, len = Math.max(0.6, L - s0), W = Math.min(w, len * 0.62), hd = Math.min(W * 1.35, len * 0.62), sh = L - hd, p = new Path2D();
+  // (where the way turns hard just before its end a big head would swallow one of its barbs: a smaller one, then, that keeps both)
+  // (or, right at a corner, it stops a step short of its end)
+  let a = null; for (const short of [0, 0.8, 1.6, 2.4]) { if (short && C.len - s0 < short + 3) break; for (const size of [1, 0.8, 0.64]) { const q = wmArrowAt(C, s0, w, off, size, short); if (q.barbs === 2) return q; a = a || q; } }
+  return a;
+}
+function wmArrowAt(C, s0, w, off, size, short) {
+  const L = C.len - short, len = Math.max(0.6, L - s0), W = Math.min(w, len * 0.62), hd = Math.min(W * 1.35, len * 0.62) * size, sh = L - hd, p = new Path2D();
   const hw = (s) => { const k = clamp((s - s0) / Math.max(0.1, sh - s0), 0, 1); return (W / 2) * (off ? 0.86 - 0.16 * k : 1.12 - 0.42 * k); };
   const l = [], r = [];
   for (let s = s0; ; s = Math.min(sh, s + WARMAP.step)) {
@@ -199,7 +205,7 @@ function wmArrow(C, s0, w, off) {
     if (fits(a)) l.push(a); if (fits(b)) r.push(b);
     if (s >= sh - 1e-6) break;
   }
-  const [bx, by] = wmAt(C, sh), [ex, ey] = wmAt(C, L), d = Math.hypot(ex - bx, ey - by) || 1, ux = (ex - bx) / d, uy = (ey - by) / d, hb = W * 0.95, back = hd * 0.2;
+  const [bx, by] = wmAt(C, sh), [ex, ey] = wmAt(C, L), d = Math.hypot(ex - bx, ey - by) || 1, ux = (ex - bx) / d, uy = (ey - by) / d, hb = W * (0.4 + 0.55 * size), back = hd * 0.2;
   const [qx, qy] = wmAt(C, s0 + W * 0.42), nk = hw(sh);
   // Its neck and barbs. Where the way bends into the head, the edge on the inside runs into the head's own side: it ends there, with no barb.
   const barb = [];
@@ -214,7 +220,7 @@ function wmArrow(C, s0, w, off) {
   if (barb[0]) p.lineTo(barb[0][0], barb[0][1]); p.lineTo(ex, ey); if (barb[1]) p.lineTo(barb[1][0], barb[1][1]);
   wmTrace(p, r.reverse(), true);
   if (!off) p.lineTo(qx, qy); p.closePath();
-  return { body: p, w: W, s0, head: sh, hw, tail: wmAt(C, s0), L };
+  return { body: p, w: W, s0, head: sh, hw, tail: wmAt(C, s0), L, barbs: (barb[0] ? 1 : 0) + (barb[1] ? 1 : 0) };
 }
 
 /**
@@ -343,7 +349,7 @@ function wmKey(g) {
 function wmWay(from, via, x, y, cut = 0) {
   const P = wmVia([from].concat(via || [], [[Math.floor(x), Math.floor(y)]]));
   P[P.length - 1] = [x, y];
-  let C = wmCurve(wmSmooth(P, 26));
+  let C = wmCurve(wmSmooth(P, 14));
   if (cut > 0 && C.len > cut + 2) { const Q = []; for (let k = 0; k < C.n && k * WARMAP.step < C.len - cut; k++) Q.push([C.x[k], C.y[k]]); const e = wmAt(C, C.len - cut); Q.push([e[0], e[1]]); C = wmCurve(Q); }
   return C;
 }
@@ -365,10 +371,11 @@ function wmMake(g, A, zz) {
       const L = (o.lanes || []).filter((l) => l && l.length > 1), lanes = L.length ? L : F || o.m || A.k ? [[F ? mid(F).map(Math.floor) : at, mid(D).map(Math.floor)]] : [];
       const lw = clamp((G.dest ? G.dest.len : 12) / lanes.length * 0.55, 1.1, WARMAP.wide[1]);
       for (const l of lanes) { const e = l[l.length - 1], C = wmWay(l[0], l.slice(1, -1), e[0] + 0.5, e[1] + 0.5, 0.45), B = C.len > 1 ? wmBranch(C, G.arrows) : null; if (B) G.arrows.push({ C: B, w: Math.min(lw, B.len * (B === C ? 0.45 : 0.32)), lane: 1, off: B !== C }); }
+      G.arrows = wmRoom(G.arrows);
     } else if (G.front) { // (on its way to a line it isn't at yet)
       const f = G.front; let d = Infinity, to = null, td = Infinity;
       for (const p of f.parts) { d = Math.min(d, wmOn(p.C, A.wx, A.wy)[1]); if (!p.open) continue; const m = wmAt(p.C, p.C.len / 2), q = Math.hypot(m[0] - A.wx, m[1] - A.wy) - p.C.len * 0.4; if (q < td) { td = q; to = [m[0] + m[3] * f.side * 0.9, m[1] - m[2] * f.side * 0.9]; } }
-      if (A.k && to && d > 6.5) { const C = wmWay(at, [], to[0], to[1]); if (C.len > 3) G.arrows.push({ C, w: w * 0.75, join: 1 }); }
+      if (A.k && to && (A.away || d > 9)) { const C = wmWay(at, [], to[0], to[1]); if (C.len > 3) G.arrows.push({ C, w: w * 0.75, join: 1 }); }
     }
     return G;
   }
@@ -391,7 +398,7 @@ function wmMake(g, A, zz) {
   const going = o.ph === 'go' || o.ph === 'strike', far = o.m && A.k ? Math.hypot(A.wx - o.m[0] - 0.5, A.wy - o.m[1] - 0.5) : 99;
   let start = o.m || at;
   if (going && far > 4) { const near = o.m ? wmOn(wmCurve([o.m].concat(way).map((p) => [p[0] + 0.5, p[1] + 0.5])), A.wx, A.wy)[1] : 99; if (near > 2.5) start = at; }
-  G.arrows.push({ C: wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15), w, main: 1 });
+  const C = wmWay(start, start === at ? way.slice(o.wi || 0) : way, T.x, T.y, T.r + 0.15); if (C.len > 2.4) G.arrows.push({ C, w, main: 1 }); // (right at it: no arrow, the target says it)
   if (o.m) G.ring = [o.m[0] + 0.5, o.m[1] + 0.5, 1.7];
   return G;
 }
@@ -442,8 +449,14 @@ function wmLook() {
     A.mov = goes && !g.paused && R.time - A.movT < 1.4 ? 1 : 0;
     if (!ran && UI.paused) A.mov = A.movP || 0; else A.movP = A.mov; // (paused: as it was)
     A.gather = o.ph === 'gather' || o.ph === '' || !!g.paused;
-    const key = wmKey(g);
+    // (is it at its line yet? two in five of it there: yes; fewer than a quarter: no, and an arrow shows it coming)
+    const f0 = A.geo && A.geo.front;
+    if (f0 && !A.geo.dest && q.on.length) { let k = 0; for (const u of q.on) { let d = 9; if (u.x > f0.box[0] - 5 && u.x < f0.box[2] + 5 && u.y > f0.box[1] - 5 && u.y < f0.box[3] + 5) for (const p of f0.parts) d = Math.min(d, wmOn(p.C, u.x, u.y)[1]); if (d < 5.5) k++; } k /= q.on.length; if (k >= 0.4) A.away = 0; else if (k < 0.25) A.away = 1; } else if (!f0) A.away = 0;
+    const key = wmKey(g) + (A.away ? '|away' : '');
     if (key !== A.key) { A.key = key; A.stale = 1; }
+    // (far off the way its arrow was drawn along: drawn again, from where it is)
+    const W0 = A.geo && A.geo.arrows.find((a) => a.main || a.join); if (W0 && A.k && (o.ph === 'go' || o.ph === 'strike' || W0.join) && R.time - (A.madeT || 0) > 1.2 && wmOn(W0.C, A.wx, A.wy)[1] > 4) A.stale = 1;
+    if (!W0 && A.k && A.geo && A.geo.aim && Math.hypot(A.wx - A.geo.aim.x, A.wy - A.geo.aim.y) > A.geo.aim.r + 4) A.stale = 1;
     wmFlares(A, g, q, foe);
     const F = A.geo && A.geo.front;
     if (F) for (const G of F.gates) { G.n = 0; }
@@ -474,9 +487,10 @@ function wmTick(z) {
     A.sel = sel.has(g.id); A.str += ((sel.size ? (A.sel ? 1 : 0.62) : 0.88) - A.str) * (1 - Math.exp(-dt * 8));
     if (A.stale || !A.geo || A.geo.zz !== zz) {
       const zoomed = !A.stale && A.geo;
+      const was = zoomed ? A.geo.arrows.map((a) => a.C.len) : null; // (the same drawing at another zoom keeps its tails where they are)
       if (A.geo && !zoomed) { A.old = A.geo; A.mix = 0; }
-      A.geo = wmMake(g, A, zz); A.stale = 0; A.s.length = A.geo.arrows.length;
-      A.geo.arrows.forEach((a, k) => { if (!zoomed || A.s[k] === undefined) A.s[k] = -1; });
+      A.geo = wmMake(g, A, zz); A.stale = 0; A.madeT = R.time; A.s.length = A.geo.arrows.length;
+      A.geo.arrows.forEach((a, k) => { if (!was || A.s[k] === undefined || Math.abs((was[k] || 0) - a.C.len) > 0.6) A.s[k] = -1; });
     }
     if (A.mix < 1) A.mix = Math.min(1, A.mix + dt * 2.5); else A.old = null;
     const back = g.ord.ph === 'back', going = back || g.ord.ph === 'go' || g.ord.ph === 'strike';
@@ -484,8 +498,8 @@ function wmTick(z) {
     A.geo.arrows.forEach((a, k) => {
       // The tail follows the army: along the way, never far back, always a few tiles of arrow left.
       let want = 0;
-      if (a.lane) want = 0; else if (going || a.join) want = Math.min(wmOn(a.C, A.x, A.y, A.s[k])[0] + 0.2, a.C.len - Math.min(a.C.len * 0.8, a.w * 1.7));
-      want = Math.max(0, want);
+      if (a.lane) want = 0; else if (going || a.join) want = wmOn(a.C, A.x, A.y, A.s[k])[0] + 0.2;
+      const most = Math.max(0, a.C.len - Math.min(a.C.len * 0.8, a.w * 1.7)); want = clamp(want, 0, most); if (A.s[k] > most) A.s[k] = most;
       A.s[k] = A.s[k] < 0 ? want : A.s[k] + (want - A.s[k]) * ease;
       const w = Math.min(Math.max(a.w, WARMAP.minW / zz), Math.max(a.w, a.C.len * 0.3));
       if (!a.sh || a.shW !== w || Math.abs(a.sh.s0 - A.s[k]) > (z > 20 ? 0.1 : 0.25)) { a.sh = wmArrow(a.C, A.s[k], w, a.off); a.shW = w; a.box = wmBoxOf(a.C, w); a.fill = null; made = 1; }
@@ -507,9 +521,10 @@ function wmPicked() {
 
 /* ------------------------------------------------------------------ drawing: on the ground */
 
-/** Arrows that branch off one another are drawn as one shape: each keeps out of the others (`cutA` its fill: those before it; `cutB` its edge: all). */
+/** Arrows that branch off or run over one another are drawn as one shape: each keeps out of the others (`cutA` its fill: those before it; `cutB` its edge: all). */
 function wmJoinUp(arrows) {
-  if (!arrows.some((a) => a.off)) return;
+  const over = (a, b) => { const r = (a.sh.w + b.sh.w) / 2; if (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3]) return false; for (let k = 0; k < a.C.n; k += 3) if (wmOn(b.C, a.C.x[k], a.C.y[k])[1] < r) return true; return false; };
+  if (arrows.length < 2 || !arrows.some((a, k) => a.off || (a.sh && arrows.some((b, q) => q > k && b.sh && over(a, b))))) { for (const a of arrows) a.cutA = a.cutB = null; return; }
   const hole = (a) => { const p = new Path2D(); p.rect(a.box[0] - 60, a.box[1] - 60, a.box[2] - a.box[0] + 120, a.box[3] - a.box[1] + 120); p.addPath(a.sh.body); return p; }, H = arrows.map((a) => (a.sh ? hole(a) : null));
   arrows.forEach((a, k) => { a.cutA = H.filter((h, q) => h && q < k); a.cutB = H.filter((h, q) => h && q !== k); });
 }
@@ -724,6 +739,18 @@ function wmAbreast(D, fit, m, w) {
     let t = [Math.floor(a[0]), Math.floor(a[1])]; if (!inMap(t[0], t[1]) || !walkable(tIdx(t[0], t[1]))) t = agSpot(t[0], t[1]) || [Math.floor(m[0]), Math.floor(m[1])];
     const C = wmWay(t, [], e[0], e[1], 0.5), B = C.len > 2 ? wmBranch(C, out) : null; if (B) out.push({ C: B, w: Math.min(clamp((D.len / k) * 0.42, 1, w), B.len * (B === C ? 0.45 : 0.32)), lane: 1, off: B !== C });
   }
+  return wmRoom(out);
+}
+/** Room for every head: arrows that end right by another are slimmer, or, with hardly any room, left out (the first ones count most). */
+function wmRoom(arrows) {
+  const out = [];
+  for (const a of arrows) {
+    let d = Infinity; const e = [a.C.x[a.C.n - 1], a.C.y[a.C.n - 1]];
+    for (const b of out) d = Math.min(d, wmOn(b.C, e[0], e[1])[1], wmOn(a.C, b.C.x[b.C.n - 1], b.C.y[b.C.n - 1])[1]);
+    if (d < 1.9) continue;
+    if (d < a.w * 1.5) { a.w = d / 1.5; for (const b of out) b.w = Math.min(b.w, Math.max(a.w, 1.2)); }
+    out.push(a);
+  }
   return out;
 }
 /**
@@ -811,10 +838,11 @@ const WM_SAY = {
 };
 function wmPacks(o) { const n = (o.pk || []).filter((p) => p.ph !== 'home').length; return n ? `${n} pack${n > 1 ? 's' : ''} out raiding` : 'going home to mend'; }
 function wmWords(g) {
-  const o = g.ord; if (g.paused) return `${WM_GOAL[o.goal] || 'Order'} · paused`;
+  const o = g.ord, A = WM.g.get(g.id); if (g.paused) return `${WM_GOAL[o.goal] || 'Order'} · paused`;
   const F = o.say === 'line' && o.fit, ways = F && F.gates && F.parts.filter((p) => p.open).length === F.gates.length ? F.gates.length : 0; // (all of it ways through)
   let s = ways ? `holding ${ways} way${ways > 1 ? 's' : ''} in` : WM_SAY[o.say] ? WM_SAY[o.say](o) : CMD_SAYS[o.say] ? CMD_SAYS[o.say](o) : '', a = WM_GOAL[o.goal] || (CMD_GOALS[o.goal] && CMD_GOALS[o.goal].name) || '';
   if (o.goal === 'terr' && S.terr && ['gather', 'mend', 'go', 'round', 'strike', 'guns', 'more', 'gun'].includes(o.say)) { const m = ttyMastAt(tIdx(o.pts[0][0], o.pts[0][1])); if (m) a = `Take ${ttyName(m, true)}`; }
+  if (o.say === 'line' && A && A.away) s = 'on the way there';
   if (s) s = s[0].toLowerCase() + s.slice(1);
   return s ? `${a} · ${s}` : a;
 }
@@ -836,6 +864,10 @@ function wmSpots(A) {
     const P = G.front.parts.filter((p) => p.open), at = (P.length ? P : G.front.parts).map((p) => wmAt(p.C, p.C.len / 2)), sd = G.front.side, mid = at[at.length >> 1];
     at.sort((a, b) => dist2(a[0], a[1], mid[0], mid[1]) - dist2(b[0], b[1], mid[0], mid[1]));
     for (const m of at.slice(0, 4)) for (const d of [1.5, 3, 4.6]) out.push([m[0], m[1], m[3] * sd, -m[2] * sd, d]);
+    // (off its two ends, beside the line; further back; in front of it)
+    const a = P[0], b = P[P.length - 1], m = at[0];
+    if (a) { const p = wmAt(a.C, 0), q = wmAt(b.C, b.C.len); out.push([p[0], p[1], -p[2], -p[3], 0.7, 0.75], [q[0], q[1], q[2], q[3], 0.7, 0.75]); }
+    out.push([m[0], m[1], m[3] * sd, -m[2] * sd, 6.4], [m[0], m[1], -m[3] * sd, m[2] * sd, 1.5]);
   }
   if (arrow && arrow.sh) { const H = arrow.sh; for (const f of [0.45, 0.62, 0.28, 0.12, 0.8]) { const s = H.s0 + (H.L - H.s0) * f, m = wmAt(arrow.C, s), h = H.hw(Math.min(s, H.head)) + 0.12, up = m[2] > 0 ? 1 : -1; for (const c of [0.72, 1]) out.push([m[0], m[1], m[3] * up, -m[2] * up, h, c], [m[0], m[1], -m[3] * up, m[2] * up, h, c]); } }
   if (G.fort) out.push([G.fort[0], G.fort[1], 0, 1, G.fort[2] + 0.5], [G.fort[0], G.fort[1], 0, -1, G.fort[2] + 0.5]);
@@ -891,7 +923,8 @@ function warmapTop(ctx, z) {
     if (now) {
       WM.labAt = R.time; dots.length = body.length = 0;
       for (let q = 0; q < WM.on2.length; q += 2) { const p = worldToScreen(WM.on2[q], WM.on2[q + 1]); dots.push(p.x, p.y); }
-      for (const g of gs) for (const a of WM.g.get(g.id).geo.arrows) { const n = Math.max(1, Math.round(14 / (z * WARMAP.step))); for (let k = Math.floor((a.sh ? a.sh.s0 : 0) / WARMAP.step); k < a.C.n; k += n) { const p = worldToScreen(a.C.x[k], a.C.y[k]); body.push(p.x, p.y); } }
+      const n = Math.max(1, Math.round(14 / (z * WARMAP.step))), along = (C, k) => { for (; k < C.n; k += n) { const p = worldToScreen(C.x[k], C.y[k]); body.push(p.x, p.y); } };
+      for (const g of gs) { const G = WM.g.get(g.id).geo; for (const a of G.arrows) along(a.C, Math.floor((a.sh ? a.sh.s0 : 0) / WARMAP.step)); for (const F of [G.front, G.dest]) if (F) for (const p of F.parts) if (p.open) along(p.C, 0); }
     }
     const under = (r, l, m) => { let k = 0; for (let q = 0; q < l.length; q += 2) if (l[q] > r[0] - m && l[q] < r[2] + m && l[q + 1] > r[1] - m && l[q + 1] < r[3] + m) k++; return k; };
     const cost = (r) => hit(r, put) * 3 + hit(r, ui) * 3 + under(r, dots, 6) * 45 + under(r, body, 4) * 90 + Math.max(0, 6 - r[0]) * 40 + Math.max(0, r[2] - R.w + 6) * 40 + Math.max(0, 6 - r[1]) * 40 + Math.max(0, r[3] - R.h + 6) * 40;
@@ -901,7 +934,7 @@ function warmapTop(ctx, z) {
         const text = wmWords(g), w = Math.round(wmText(ctx, WM_FONT, text)) + 38, sp = wmSpots(A);
         // (it stays where it is while it can: another spot only when this one is covered or off the screen)
         let b = L && L.k < sp.length ? L.k : 0, bs = L && L.k < sp.length ? cost(rect(sp[b], w)) : Infinity;
-        if (bs > 200) { const was = bs; bs -= 60; for (let k = 0; k < sp.length; k++) { const c = cost(rect(sp[k], w)) + k * 9; if (c < bs) { bs = c; b = k; } } if (was === Infinity) bs = 0; }
+        if (bs > 200) { const was = bs; bs -= 60; for (let k = 0; k < sp.length; k++) { const c = cost(rect(sp[k], w)) + k * 6 + sp[k][4] * 14; if (c < bs) { bs = c; b = k; } } if (was === Infinity) bs = 0; }
         if (!L) L = A.lab = { x: undefined };
         L.k = b; L.s = sp[b]; L.text = text; L.w = w;
       }

@@ -13098,7 +13098,7 @@ function drawAgPlans(ctx, ox, oy, z) {
  */
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
 const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid', cmd: 'Commander' };
-const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line' }; // (a commander's phases)
+const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line', adv: 'Advancing' }; // (a commander's phases)
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
   return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()) || !!S.terr; // (or your fronts: js/fronts.js; or Territories: js/territories-ui.js)
@@ -13116,7 +13116,7 @@ function drawCommandView(ctx, ox, oy, z) {
     a.n++; a.hp += u.hp; a.max += u.maxHp;
     if (!u.inside) { a.x += u.x; a.y += u.y; a.k++; }
   }
-  const W = CMDV.w, H = CMDV.h, placed = [];
+  const W = CMDV.w, H = CMDV.h, placed = typeof FR !== 'undefined' && FR.names ? FR.names.slice() : []; // (clear of the fronts' names, too)
   ctx.save();
   for (const g of gs) {
     const a = at.get(g.id), r = rallyById(g.flag), c = AGROUP.colors[(g.n - 1) % AGROUP.colors.length];
@@ -13131,7 +13131,7 @@ function drawCommandView(ctx, ox, oy, z) {
     }
     // The banner: over the spot, nudged clear of the ones already placed.
     let x = Math.round(clamp(px - W / 2, 4, R.w - W - 4)), y = Math.round(clamp(py - H - 12, 4, R.h - H - 4));
-    for (let k = 0; k < 8 && placed.some((p) => x < p.x + W + 4 && x + W + 4 > p.x && y < p.y + H + 4 && y + H + 4 > p.y); k++) y = Math.min(R.h - H - 4, y + H + 6);
+    const y0 = y; for (let k = 1; k < 60 && placed.some((p) => x < p.x + (p.w || W) + 4 && x + W + 4 > p.x && y < p.y + (p.h || H) + 4 && y + H + 4 > p.y); k++) y = clamp(y0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 10, 4, R.h - H - 4); // (the nearest free place, below or above)
     placed.push({ x, y });
     const drag = UI.cmdDrag && UI.cmdDrag.n === g.n;
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 2, y + 3, W, H);
