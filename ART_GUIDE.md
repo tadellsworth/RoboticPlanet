@@ -200,7 +200,7 @@ command deck seen in the dark: glass readouts over the planet.
   scanlines, Chakra Petch labels and monospace readouts as below, in coral.
 
 - **Palette.** Panels `rgba(5, 12, 20, 0.9)` (near opaque: no backdrop blur, for speed), text `#e3f4fb`, quiet text
-  `#93b4c4`. Accents in the player's callsign colour, `--c` (COBALT `#38d4ff`, VERMILION `#ff5a6e`, VIRIDIAN `#5be06c`,
+  `#93b4c4`. Accents in the player's callsign colour, `--c` (COBALT `#38d4ff`, RUBICON `#ff5a6e`, VIRIDIAN `#5be06c`,
   TYRIAN `#b36bff`): the panel hairlines, the corner brackets, section headings, lit diamonds and the primary button
   (dark ink `#031620` on it). Fixed meanings: amber `#ffc457` for warnings and charged weapons, green `#7ee08a` for
   income, violet `#c58cff` for the Murmur, yellow `#ffdc78` for orders, alarm red `#ff5a6e` for a battle.
@@ -1640,7 +1640,7 @@ etched lines, one source of light inside each. No letters. On a transparent grou
 | Emblem | What it shows (LORE.md, the four vanguards) |
 |---|---|
 | `cobalt` | A road-sign shield: the coast's towers, the tide in bands before them, an arterial road running out to sea with lit dashes. |
-| `vermilion` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
+| `rubicon` | A peak split by a glowing furnace arch, its pour and ingots below, over half a gear wheel. |
 | `viridian` | An ear of wheat over ploughed furrows, a rising sun behind, between two leaves. |
 | `tyrian` | A planet whose Ring is the beam of a ledger's balance, a pan on each side. |
 
@@ -3491,7 +3491,7 @@ whole dioramas; the game needs pieces:
 colours, the Murmur's violet, lava, Ring Crystal and the lamps:
 - **Sluice: spillway mint `#b8ffe8`** (pale foam green), nearest the Harvester and Grower (ΔE 26) and the Uplink (27),
   far from the Water Pump's blue.
-- **Sap Head: tunnel-lamp salmon `#ffa38c`**, nearest the window glow (29), the Composter (33), Vermilion (35): warm
+- **Sap Head: tunnel-lamp salmon `#ffa38c`**, nearest the window glow (29), the Composter (33), Rubicon (35): warm
   like work lamps underground, not the Murmur's violet.
 - **Earthworks: team colour only**, like Walls and every defence: stakes, lamps and cat's-eyes in the owner's colour.
 
@@ -3532,7 +3532,7 @@ lava and Ring Crystal), measured as distance in Lab colour space:
   Farm's pink, and it echoes the Deep Core's violet shaft glow.
 - **Seed Mast: rose `#f78fc0`** (rose quartz), not the canvas's indigo `#5c6bff`, which sat beside the Refinery's blue
   `#5b8cff` and the Crystal Tap's `#8f7bff`. The saturated hues are all taken; this pale rose is the farthest of any
-  candidate from every accent and team colour (nearest: the Vermilion team and the Bio Farm, both well off), and it
+  candidate from every accent and team colour (nearest: the Rubicon team and the Bio Farm, both well off), and it
   reads beside the lilac Crystal it grows. The seed pins on the bed tiles carry it too.
 - **Thermal Plant: pale sulfur `#c9ef8f`**, not the canvas's `#e4ff3a`, which was too near the Generator's `#ffe23d` and
   the Chip Fab's lime. It keeps the Steamwells' sulfur idea, paler and greener than any yellow, cool against lava.
@@ -3798,7 +3798,7 @@ Gun" and the Landing Beacon's A "Lantern". The other looks stay in the scenes.
 | Unit | Scene (`renderer/b/`) | Reads from above as |
 |---|---|---|
 | Quartermaster (COBALT) | `rob_quartermaster.js?v=a` | one tall ribbed wave of blue steel across the nose, ammo crates and Fuel drums behind it, a road roller at the tail |
-| Crucible (VERMILION) | `rob_crucible.js?v=b` | a line of fire down a brick kiln, a toothed jaw at the front, a glowing warbot on the tray behind |
+| Crucible (RUBICON) | `rob_crucible.js?v=b` | a line of fire down a brick kiln, a toothed jaw at the front, a glowing warbot on the tray behind |
 | Rainmaker (VIRIDIAN) | `rob_rainmaker.js?v=a` | a round teal tank in a coil of hose on two tracks, a long gun with a brass nozzle |
 | Landing Beacon (TYRIAN) | `rob_beacon.js?v=a` | a violet lantern in two rings on a slim four-wheeled rover |
 

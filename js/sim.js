@@ -10902,7 +10902,7 @@ function hitBuilding(b, dmg, by, src) {
   }
   if (S.time - b.lastAlert > 12) {
     b.lastAlert = S.time;
-    // (who by name: "Warbots from VERMILION", or from a person, "Warbots from Alice")
+    // (who by name: "Warbots from RUBICON", or from a person, "Warbots from Alice")
     const where = S.ug ? ugWhere(b) : ''; // (down in a cave, or on the way into one: js/caves.js)
     postMsg(b.owner, by >= 0 && S.players[by] && foes(by, b.owner) && S.mode !== 'colony' ? `Warbots from ${playerName(by)} are attacking your ${BDEFS[b.type].name}${where}!`
       : `Enemy warbots are attacking your ${BDEFS[b.type].name}${where}!`, b.x, b.y, 'bad');
