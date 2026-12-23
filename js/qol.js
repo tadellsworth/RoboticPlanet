@@ -240,7 +240,7 @@ function metaOf(g, name, at) {
   const mis = g.mission && typeof MISSIONS !== 'undefined' ? MISSIONS.find((d) => d.id === g.mission.id) : null;
   const biome = g.settings && g.settings.biome;
   const map = g.mission ? `Mission: ${mis ? mis.name : 'mission'}` : `Planet #${g.seed}` + (g.region ? ' · Ithaca I' : biome ? ` · ${regionName(biome, true)}` : '');
-  return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : 'Versus', time: +g.time || 0 };
+  return { biome: biome || '', name: String(name || '').replace(/[<>"]/g, '').slice(0, 32), at, map, mode: g.mission ? 'Mission' : g.mode === 'colony' ? 'Colony' : g.weekly ? 'Weekly Planet' : 'Versus', time: +g.time || 0 };
 }
 
 /** Called by saveGame (js/world.js) once Continue's save is written. */

@@ -428,8 +428,8 @@ Valleys and Long Haul 2v2: cards in groups, each with a sketch and a line on it)
 2026: Fault line, Canyon maze and Pinwheel, never played) keep their `SHAPE_PRESETS` slots (15, 16, 19), marked `removed`
 with the map that stands in for each in `now` (Rift, Chokepoint, Crossroads), because saves, saved planets, multiplayer
 settings, Observer mode's setup and the Contingency keep a map type as its index: every later index stays put. They are
-offered nowhere (`shapeLive`: the map picker, Random, the Daily Planet, Survey complete); `newGame` plays a removed one's
-stand-in (`liveShape`: a remembered menu choice, Observer setup or rematch on one gets it); a saved planet on one is left
+offered nowhere (`shapeLive`: the map picker, Random, Survey complete); `newGame` plays a removed one's
+stand-in (`liveShape`: a remembered menu choice, Observer setup or rematch on one gets it, and so does a Daily or Weekly Planet); a saved planet on one is left
 out of Saved planets (`planetOk`). Their generators are gone, but a save made on one still loads and plays on (a save holds
 the whole map): an old Fault line game keeps its fault and its earthquake (`S.fault`, `S.quake`, `updateQuake` in
 js/sim.js, `QUAKE`). `tools/removed-maps-test.js` checks it and the **map size** (Small through
@@ -4781,12 +4781,29 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   - **Rematch** (end screen): `UI.lastGame` holds the options `startNewGame` used (or the mission and difficulty) for the
     game being played; Rematch calls `startNewGame(opts)` again (no new random pick), or `startMission`. Hidden in
     multiplayer, Observer mode, after a loaded game and after a lost or final mission (Try again / Play it again).
-- **The Daily Planet** (`js/polish3.js`): the main menu's amber card at the top of the rail (`m-daily`, its date short by `dailyShort`) starts the day's game: `dailySetup(date)`
+- **The Daily Planet** (`js/polish3.js`): the upper half of the amber card on the main menu's rail (`.m-planets`; `m-daily`, its date short by `dailyShort`) starts the day's game: `dailySetup(date)`
   turns the UTC date (`dailyDate`, YYYY-MM-DD) into ordinary `startNewGame` options by a hash of it (map type of the
   ones taking two or three colonies, players, biome, ground, resources, three different doctrines, seed, planetary
   events; Versus on Normal, no challenge modifiers), so the game itself stays a plain one. A win's time is kept per day
   in `terrafall.daily` (`{ tries, wins, best }`, the last 60 days; not with Boosts) by `dailyOver` on the end screen,
-  which also says so; Rematch reuses the same options and counts too. No online leaderboard.
+  which also says so; Rematch reuses the same options and counts too. No online leaderboard. What a day is picked from
+  (map types, biomes, doctrines) is written out in `DAILY_POOLS`, by the day each list starts: the hash picks by place in
+  the list, so one entry more in the game's own lists would turn every day, today's too, into another planet. A new map
+  type or biome joins by a new line with a date still to come, never by editing one that has begun. The card names the
+  biome the game really has (`planetBiome`: none on maps with a look of their own).
+- **The Weekly Planet** (`js/weekly.js`): the lower half of that card (`m-weekly`) starts the week's game, a harder one, the
+  same for everyone from Monday 00:00 UTC to the next (`weekOf`: a week is its Monday's date). `weeklySetup(week)` makes
+  `startNewGame` options from the week's date and the plan in force (`WEEKLY_PLANS`: `v`, `from` (a Monday) and `weeks`, a
+  hand-made list of thirty played from the top, a line a week: map type, size, colonies, the biomes it may be on, and one or
+  two twists), with the seed, biome, ground and doctrines by the date's hash. Rivals are Warlords (one to three, two allied
+  on Long haul 1 vs 2); three weeks in thirty it is one Sovereign, shown as `Sovereign (+bonuses)`. No rule of its own in the
+  simulation. **Never edit a plan whose first week has begun**: add one with the next `v` and a Monday still to come. Every
+  setting is written out, so a default changed later changes no week. The game carries its week in `S.weekly` (set by
+  `startNewGame`, kept in the save, read by nothing in the simulation), so Rematch and a game saved and continued count
+  too, once each, for the week it was started in. `weeklyOver` on the end screen keeps `terrafall.weekly` (`{ tries, wins,
+  best, at }` by week, the last 60) and says how it went and how long is left; not counted with Boosts, or when the rivals
+  were turned down mid-game (`S.diffLow`). `node tools/weekly-test.js [weeks] [seconds] [first Monday]` starts the next 60
+  weeks, plays each a few seconds, shows them in a table, and holds the planets of weeks and days that have begun (`PINNED`).
 - **Cloud saves** (`js/cloud.js`, `#screen-cloud`): **Save to the cloud** (pause menu, `cloudSave`; hidden in multiplayer
   and Observer mode) gzips `saveFileText()` in the browser (`CompressionStream`) and sends it to the relay's `POST /save`,
   or `PUT /save/<code>` with the key when this device already has a code for this game (`terrafall.cloud` in
@@ -4803,7 +4820,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   token of its own (`terrafall.account`: `{ token, name, expires }`). **What syncs** (`acctItems`): settings
   (`ACCT_SETTINGS`: volumes (not the Graphics level: each device keeps its own), the switches including Local time, Time of day, War scars, menu background, photo
   mode, the multiplayer name and co-op role, workforce presets, the last new-game and Observer setups), progress
-  (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily Planet results, logs found, the recent-games
+  (`ACCT_MERGE`: missions finished, Records, achievements, Horde bests, Daily and Weekly Planet results (`acctPlanets`: the more tries, the faster time), logs found, the recent-games
   list, saved planets, blueprints, lifetime stats `terrafall.stats`: `statsMerge`, device by device, and `ACCT_QUIET`:
   no restart when it comes in) and saves (the five slots and the Autosave, each with its line from
   `terrafall.saveMeta.v1`, gzipped and base64'd) and the Contingency campaigns (`camp.slot.1`..`5`: each slot's run
@@ -7595,7 +7612,7 @@ clouds' drift (`natureCloudTime`).
   one console docked along the bottom (`#m-dock`: **Play** `#m-new` in the coral cell with the setup summed up on it, the
   whole cell its button, then **Campaigns** `#m-campaigns` with the Missions progress (`syncCampaignTile`), **Custom**
   `#m-customise` and **Multiplayer** `#m-multi`); and a bracketed rail on the right (`#m-rail`: the **Daily Planet**
-  `#m-daily` in amber, then **How to play** `#m-help`, **Lore** `#m-lore`, **Settings** `#m-settings`, **Feedback**
+  `#m-daily` and the **Weekly** `#m-weekly`, two halves of one amber card, then **How to play** `#m-help`, **Lore** `#m-lore`, **Settings** `#m-settings`, **Feedback**
   `#m-feedback` and **More** `#m-extras`, and at its foot, under the status line, the small **About · Credits** text link
   `#m-about`). Below 900 px wide the rail is a column of icons (the About link hides; More has an About row, `#m-about-row`); on an upright screen
   (`max-aspect-ratio: 23/20`, as `mplLayout`) the planet sits across the top, the title under it and Play at the foot
@@ -7903,6 +7920,7 @@ js/scout.js               scout reports in your own games: what a computer rival
 js/blueprint.js           blueprints: a block of buildings and its roads kept on the device, placed again through orders
 js/qol.js                 interface helpers: camera spots, recent alerts (J), goods a minute and warnings, save slots and Continue
 js/polish.js              interface helpers: reach rings, health bars switch, +N popups, panel ?, Idle (,), Surrender, Rematch
+js/weekly.js              the Weekly Planet: its plans, card, briefing and results
 js/polish3.js             the Daily Planet, multiplayer chat, Ready and colours in the lobby, who's reconnecting
 js/charts.js              line and bar charts for the statistics screen
 js/economy.js             the Economy panel: each good, the whole supply chain, bottlenecks, History; its map overlay
@@ -7952,6 +7970,7 @@ tools/contingency-setup-test.js Contingency's New campaign, Campaigns and Replac
                           skip, files, and nothing cut off at 1280 x 720 to 1920 x 1080 and on a phone (Playwright; serves itself)
 tools/headless-sim.js     AI-vs-AI balance test without a browser
 tools/smoke-test.js       browser test on a phone-sized screen (Playwright)
+tools/weekly-test.js      the Weekly Planet: its next 60 weeks started and shown in a table, weeks and days that must not change, results
 tools/menu-test.js        the main menu: every destination opens (two taps at most) and Esc / Back return (Playwright)
 tools/breach-touch-test.js Breach on the selection bar under a finger: armed, then a tap on your own Earth Bank shoots it (Playwright)
 tools/coop-green-test.js  co-op Colony's Goal over the lockstep: the host's Made ready (or Free play) on every device, the win on both
@@ -8498,6 +8517,7 @@ with older line records loads.
 ```bash
 node tools/moving-night-test.js
 node tools/landmark-town-test.js [seeds=8]
+node tools/weekly-test.js [WEEKS] [SECONDS] [FIRST MONDAY]
 node tools/territories-test.js
 node tools/territories-e2e.js [OUTDIR] [WIDTH HEIGHT]
 node tools/supply-e2e.js OUTDIR [WIDTH HEIGHT]
