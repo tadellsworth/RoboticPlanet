@@ -52,6 +52,8 @@ for (const d of ['s', 'n', 'e', 'w']) TOD_KEYS.push(`portal-${d}@0`, `portal-${d
 TOD_KEYS.push('spoil-1', 'spoil-2');
 // The Troop Carrier (renderer/tools/install_carrier.py): its driving frames, the cover shut and rolled up.
 for (const r of ['carrier', 'carrier-open']) for (const t of [0, 1]) for (let f = 0; f < 4; f++) TOD_KEYS.push(`${r}@${t}-f${f}`);
+// The callsigns' special units (renderer/tools/install_special.py): their driving frames.
+for (const r of ['quartermaster', 'crucible', 'rainmaker', 'landbeacon']) for (const t of [0, 1]) for (let f = 0; f < 4; f++) TOD_KEYS.push(`${r}@${t}-f${f}`);
 // The Freight Train's Troop Car and Tank Car and the Streamliner's cars (renderer/tools/install_streamliner.py).
 for (const t of [0, 1]) TOD_KEYS.push(`freight-car-troop@${t}`, `freight-car-tank@${t}`);
 for (const t of [0, 1]) TOD_KEYS.push(...['stream-loco', 'stream-wagon', 'stream-car-troop', 'stream-car-tank'].map((k) => `${k}@${t}`));

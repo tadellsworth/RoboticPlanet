@@ -195,8 +195,8 @@ command deck seen in the dark: glass readouts over the planet.
 - **The main menu** (M2, the cinematic Command Deck): Ithaca I large in the middle, lit from the front by Corvane behind
   its left limb; the TERRA/FALL title top left in the icon's gradient (`#fff6ec` → `#ffb08f` → `#ff6b4a`, clipped to the
   text, a soft coral glow, never dimmed); one console docked along the bottom with Play as its coral cell; a bracketed
-  rail on the right; a ticked ring and the planet's name on a leader line. Custom Game: a large preview, the settings
-  as rows that open pickers (popovers, or sheets on a phone), Advanced folding out, Start docked. The same brackets,
+  rail on the right; a ticked ring and the planet's name on a leader line. Custom Game: a large preview
+  beside the few choices most people make, and Advanced in their place, every tweak in four columns; Start docked, and the bar beside it says what an option does. The same brackets,
   scanlines, Chakra Petch labels and monospace readouts as below, in coral.
 
 - **Palette.** Panels `rgba(5, 12, 20, 0.9)` (near opaque: no backdrop blur, for speed), text `#e3f4fb`, quiet text
@@ -2208,6 +2208,32 @@ Drawn like the Warbot (its size on the map, the warbots' headlights at night, th
 | `arccaster@...` | A short boxy tracked hull filled by a Tesla coil seen from above: a plinth, stacked ceramic insulator rings, a fat steel discharge torus with an electric-blue seam round a white-blue core, three lightning rods with lit tips; two banks of capacitor drums with blue charge lights on the rear deck, copper leads | `drawArmyLights`: the coil glows with the bolts left (brighter at night) and flares as it fires, lighting the ground blue; `'chain'`: a jagged blue-white bolt from the caster to each robot it jumps to, re-forming every few frames and forking side branches, a white core, light where it lands |
 | `railgunner@...` | A long low tracked wedge with a folded stabiliser spade (hazard stripes) at the tail, a turret set back with a breech block between two big capacitor drums ringed in team light, and a long open rail (two heavy rails, six glowing coil clamps, a muzzle brace with a lit muzzle) reaching to the frame's edge; a rangefinder with a red lens | `drawArmyLights`: the coil clamps light up one after another as it charges; `'railglint'`: a white star swelling and spinning at the muzzle; `'railshot'`: a bright straight streak, white core in a glow of the team colour, fading from the back, a ring of air at the muzzle, the line lit on the ground at night; `'railhit'`: a flash and sparks thrown on along the line |
 
+### Batch 73: the caves under the map, three looks (installed)
+
+The owner's pick of Dec 23 2026: all three looks, by biome. A cave takes the look of the ground above its middle, and its natural
+opening matches; two looks never mix in one cave. The table is `UG_BIOMES` in `js/caves-ui.js`, the one place that says so:
+
+| Look | Biomes above | What it is |
+|---|---|---|
+| **sandstone** | The Rust (desert), the Long Grass (savanna), Emberwood (autumn) | Beds of red and ochre stone cut open, dust and rubble on the floor, warm light. The opening is a cleft with slabs fallen in |
+| **limestone** | Greenreach (jungle), the Polar Caps (polar), Blackwater (swamp), Steamwells (springs), the Shoals (tropical) | Pale stone worn by water, flowstone terraces, small still pools, cool light. The opening is a round sinkhole |
+| **geode** | Cinderlands (volcanic), the Bloom (alien), Argos (lunar) | Black basalt columns with veins of crystal that glow. The opening is a shaft with a crystal lip |
+
+`art/caves/<look>-<piece>.webp`, loaded only for the looks a map needs (`ensureCaveArt`; in the one-file build `cave-<look>.js`):
+
+| Piece | What |
+|---|---|
+| `ground`, `rock` | The floor and the rock round it: seamless, 512 px, one picture per 4 × 4 tiles; the game darkens them to the cave's own light and lights them again round lamps |
+| `open` | The natural opening seen from the surface, 3.7 tiles across |
+| `foot` | The same opening from below: the fallen rock at the bottom of the climb, on the cave's floor, 3.6 tiles across |
+| `*-glow` | What stays lit in the dark: the geode's seams, and every opening's faint light at night |
+| `beam` | The daylight falling in under an opening (one for all three) |
+
+Made by `renderer/terrain/terrain_caves.py` (run from `renderer/`: `python3 terrain/terrain_caves.py all ../art/caves`). Drawn in code: the rock
+face under each edge, the rim, the lamps' light round buildings and robots, the outlines of the other level. Each opening is ringed
+with a rim (`rim`) strong enough to find on its own biome's ground, by day and at night: checked on all eleven, limestone on snow and coral sand and black stone on ash
+and on the Moon among them. Colours, light and rim of each look are in `UG_LOOKS`. Thin glowing lines are drawn straight on the screen, not on the half-size light layer.
+
 ### Batch 72: alligators in the water (installed)
 
 The owner, of Batch 71's alligator: "have them swim around too" (Dec 22 2026). The same model (`renderer/herd`, kind `swimmer`:
@@ -3763,6 +3789,27 @@ in code over it (`walkerMarks`). To regenerate: change `b/walker.js`, run `tools
 four cores), then `python3 tools/install_walker.py`; the concept renders were `view=hero` (the buildings' 57° camera,
 with a crew and a Warbot on the line).
 
+### The callsigns' special units (installed: the owner's picks, Dec 23 2026)
+
+Contingency's four special units (`BOTS` with `special: true`; CONTINGENCY.md, Special units). Three looks were drawn for
+each; **the owner picked** the Quartermaster's A "Breakwater", the Crucible's B "Furnace Sled", the Rainmaker's A "Rain
+Gun" and the Landing Beacon's A "Lantern". The other looks stay in the scenes.
+
+| Unit | Scene (`renderer/b/`) | Reads from above as |
+|---|---|---|
+| Quartermaster (COBALT) | `rob_quartermaster.js?v=a` | one tall ribbed wave of blue steel across the nose, ammo crates and Fuel drums behind it, a road roller at the tail |
+| Crucible (RUBICON) | `rob_crucible.js?v=b` | a line of fire down a brick kiln, a toothed jaw at the front, a glowing warbot on the tray behind |
+| Rainmaker (VIRIDIAN) | `rob_rainmaker.js?v=a` | a round teal tank in a coil of hose on two tracks, a long gun with a brass nozzle |
+| Landing Beacon (TYRIAN) | `rob_beacon.js?v=a` | a violet lantern in two rings on a slim four-wheeled rover |
+
+Top-down like the robots: 256 px, facing east, composed with `compose_any.py --b1 3.5 --b2 10 --glow 1.4`. Keys:
+`<unit>@<team>-f0`…`f3` (+ morning, evening, night), `<unit>-brake`, `<unit>-boost`. `renderer/tools/render_special.sh`
+(about five minutes a unit), then `python3 renderer/tools/install_special.py`. In the game (`js/contingency-units-ui.js`,
+`SP_LOOK`: size, lamps, where each one's light sits) they are 1.08 to 1.12 tiles across; code draws what moves: the melt's
+glow, metal flying into the jaw and the pour onto the tray, the jet, wet ground and dripping robots, the landing light
+and its pods, and the reach rings. Swapping a look: render it, install it, and set its `SP_LOOK` line and its
+`robot_overlays.py` line to where its lamps are.
+
 ### The Troop Carrier (installed: the owner's pick B, "Drover")
 
 The Troop Carrier (`BOTS.carrier`, Dec 1 2026; built in a Barracks' vehicle bay). **The owner picked direction B,
@@ -4253,6 +4300,6 @@ tried it and picked the planet's new shape (the look of the zoomed-out planet co
 - **The open sea**: one deep-water texture of its own, with a darker middle and a swell; it borrows the Rust's lakes. The ice floes repeat plainly when zoomed out.
 - **Coasts**: beaches for the green and temperate regions, cliffs for the Rust and the Cinderlands (the shore is a white line of foam everywhere).
 - **Relay masts** of their own (they are the Uplink's art, smaller).
-- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Goldleaf, Herdway, Windsweep, the Delta, Southcap,
+- **Landmarks for the territories without one**: Ironbluff, Dustgate, Stillwater, Foxford, Herdway, Windsweep, Heron Reach, Southcap,
   Cinder Rift, Palm Keys, Lantern Reef, Bloom Edge.
 - **The planet zoomed right out**: a painted map (relief, sea depth, cloud) instead of the tiles made small.

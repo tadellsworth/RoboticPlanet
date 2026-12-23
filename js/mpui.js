@@ -215,7 +215,7 @@ function mpMenuSettings(final, people) {
     mode, coop: mpCoopSeats(), // (co-op: the seats sharing the host's colony; in Colony everyone does)
     seed: m.seed, diff: m.diff, size, rough: m.rough, rich: m.rich,
     shape: pick.shape, shapeRnd: !final && !!m.shapeRnd, biome: BIOME_ORDER[pick.biome], biome2: chosenSecondBiome(m, size), biomeRnd: !final && !!m.biomeRnd,
-    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, victory: m.victory || 'capture',
+    players: snapPlayers(pick.shape, clamp(Math.max(Math.round(m.players) || 2, least), 2, 4), up), style: m.style, styles: [0, 1, 2, 3].map((p) => menuSlotStyle(p)), nuke: !!m.nuke, mega: m.mega !== 0 && m.mega !== false, upWin: !colony && menuUpWin(), supply: !colony && menuSupply(), events: !!m.events, bloomTide: m.bloomtide !== 0, carrierDrop: m.carrier !== 0, eclipse: m.eclipse !== 0, floodSeason: m.flood !== 0, movingNight: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.moving, localStorms: skiesOffered(!final && m.shapeRnd ? -1 : pick.shape, size) && !!m.storms, caves: ugOffered(!final && m.shapeRnd ? -1 : pick.shape) && m.caves !== 0, victory: m.victory || 'capture',
     upgrades: menuUpgrades(), // (the Upgrades setting: every device builds the same game)
     murmur: murmurLevelOk(m.murmur) ? m.murmur : 'active', // (Off, Quiet or Active: every device makes the same Murmur)
     scars: scarsPref(), // (War scars: the host's, so every device scars the land alike)
@@ -324,7 +324,7 @@ function mpSummary(size = menuSize()) {
   const otherBiome = chosenSecondBiome(m, size);
   if (gwarOn()) bits.push('Global War', m.start ? landingName(m.start) : 'random landing sites');
   else if (worldMenuShape()) bits.push(SHAPE_PRESETS[m.shape].name);
-  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, m.biomeRnd ? 'random biome' : biomeName(m.biome || 0), SIZE_PRESETS[size].name.toLowerCase());
+  else bits.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[m.shape || 0].name, ...(!m.shapeRnd && SHAPE_PRESETS[m.shape || 0].hollow ? [] : [m.biomeRnd ? 'random biome' : biomeName(m.biome || 0)]), SIZE_PRESETS[size].name.toLowerCase());
   if (otherBiome) bits.push(BIOMES[otherBiome].name);
   if (!colony && m.victory && m.victory !== 'capture') bits.push(VICTORY[m.victory].name);
   if (m.nuke) bits.push('Nuclear race');
@@ -385,7 +385,7 @@ function mpPlanet(st, places) {
   const war = !!P.world && st.mode === 'versus' && !scen; // (the Global War: js/worldview.js)
   $('mp-pl-sub').textContent = P.world ? 'The whole planet' : [scen ? P.name : '', st.biomeRnd ? 'Random region' : B.name, !st.biomeRnd && st.biome2 && BIOMES[st.biome2] ? BIOMES[st.biome2].name : ''].filter(Boolean).join(' · ');
   const mods = Array.isArray(st.mods) ? st.mods.filter((k) => MODS[k]).map((k) => MODS[k].name) : [];
-  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : ''].filter(Boolean);
+  const extra = [st.nuke ? 'Nuclear race' : '', st.mega && !scen ? 'Megastructures' : '', st.upWin ? 'Great Uplink win' : '', st.events ? 'Planetary events' : '', st.movingNight ? 'Moving night' : '', st.localStorms ? 'Local storms' : '', st.caves === false && ugOffered(st.shapeRnd ? -1 : st.shape) && !scen && st.mode !== 'horde' && !st.horde ? 'No caves' : ''].filter(Boolean);
   const facts = [
     ['Mode', scen ? 'Co-op scenario' : st.horde ? `Horde · ${st.horde.goal === 'endless' ? 'endless' : `${HORDE.waves} waves`}` : st.mode === 'colony' ? 'Colony, co-op' : war ? (st.coop || []).length ? 'Global War, co-op' : 'Global War' : st.teams ? 'Teams, 2 vs 2' : (st.coop || []).length ? 'Versus, co-op' : 'Versus'],
     [st.horde ? 'Waves' : 'Computer', st.mode === 'colony' && !st.horde && !scen ? '' : DIFFICULTY[st.horde ? st.horde.level : st.diff].label],
@@ -637,6 +637,13 @@ function mpDocNote() {
   probe.remove();
   el.style.minHeight = h + 'px';
 }
+/** A doctrine in depth, for the lobby's line (How it plays): the name in bold, its voice, how it plays and its weak spot. */
+function docHTML(k) {
+  if (k === 'random') return `<b>Random:</b> ${DOCTRINE_RANDOM}`;
+  const P = PERSONALITIES[isDoctrine(k) ? k : 'balanced'];
+  return `<b>${docLabel(k)}:</b> <i>“${P.quote}”</i> ${P.play} <b>Weak spot:</b> ${P.weak}`;
+}
+
 /** A doctrine in a few words, for the lobby's line: "Warden (turtle): walls in, then pushes in force." */
 function mpDocLine(d) {
   return d === 'random' ? `<b>Random:</b> ${DOCTRINE_RANDOM_TAG}.` : `<b>${docLabel(d)}:</b> ${PERSONALITIES[d].tag}.`;
@@ -736,7 +743,7 @@ function mpGameOpts(s, humans) {
     // (The Murmur: as the host set them; a host from before the setting sent none, and had none.)
     // (the Upgrades setting: a host from before it sent none, and had the mode's own: Colony's Lab, Versus without)
     upgrades: UPGRADE_LEVELS.includes(s.upgrades) ? s.upgrades : undefined,
-    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, movingNight: !!s.movingNight, localStorms: !!s.localStorms, landing: s.landing, /* (the Global War's landing sites, as the host drew them; a host from before them sent none: the planet's own) */ murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
+    events: !!s.events, bloomTide: s.bloomTide !== false, carrierDrop: s.carrierDrop !== false, eclipse: s.eclipse !== false, floodSeason: s.floodSeason !== false, movingNight: !!s.movingNight, localStorms: !!s.localStorms, caves: !!s.caves, landing: s.landing, /* (the Global War's landing sites, as the host drew them; a host from before them sent none: the planet's own) */ murmur: murmurLevelOk(s.murmur) ? s.murmur : 'off', victory: s.victory, humans, teams: !!s.teams, mods: s.mods,
     scars: scarsOk(s.scars) ? s.scars : 'off', // (a host from before War scars sent none, and had none)
     // (Horde co-op: side by side, or a shared colony with how many running it: see mpHordeSettings)
     horde: s.horde && typeof s.horde === 'object' ? { level: s.horde.level, goal: s.horde.goal, pair: !!s.horde.pair, crew: s.horde.crew | 0 } : undefined,

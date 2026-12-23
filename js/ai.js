@@ -1039,7 +1039,7 @@ function aiThink(p) {
   const cementStarved = !me.some((b) => b.type === 'kiln');
   let siteCap = maxSites;
   if (cementStarved) { plan = [['kiln', 1]].concat(plan); siteCap = maxSites + 1; }
-  const outSite = me.some((b) => b.type === 'outpost' && !b.built);
+  const outSite = me.some((b) => b.type === 'outpost' && !b.built && !b.fw); // (fw: one by a mast across the water, waiting for its Ferry, holds up nothing at home: ttyPostTick)
   if (P.short.length && !outSite && S.time - (P.lastExpand || -99) > 40) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan);
   // Domination: land wins the game, so an Outpost every so often (once the colony runs), wherever it claims most.
   else if (S.victory === 'domination' && !outSite && S.time > 240 && S.time - (P.lastExpand || -99) > 50) plan = [['outpost', (counts.outpost || 0) + 1]].concat(plan);
@@ -1986,7 +1986,7 @@ function aiThink(p) {
     if (diffAtLeast('hard')) need = Math.max(need, aiAnswerNeed(b, sp.shields)); // (all that will answer it: aiAnswerNeed)
     if (aiSovereign(p)) need = Math.ceil(need * aiSovMargin(p, b) - 1e-9); // (Sovereign: all in one go, or not at all: AI_SOV.margin)
     const def = BDEFS[b.type];
-    let score = (def.mil ? 12 : 0) + (b.type === 'lander' ? (S.victory === 'uplinks' ? 5 : 25) : 0) - dist(b.x, b.y, lander.x, lander.y) * 0.4 - b.garrison.length * 2;
+    let score = (def.mil ? 12 : 0) + (b.type === 'lander' ? (S.victory === 'uplinks' ? 5 : 25) : 0) - ugD(b.x, b.y, lander.x, lander.y) * 0.4 - b.garrison.length * 2;
     if (b.owner === domFoe && b.built && def.mil && def.terr && b.type !== 'lander') score += 30;
     if (aiNukeSeeks(p, b)) score += AI_NUKE.score; // (land in its missile's reach)
     if (aiRetake(p, b)) score += AI_RETAKE.score; // (a fort of ours just captured: back before its new owner digs in)
@@ -2846,7 +2846,7 @@ function aiBeach(p, lvl, army, ferries, yard) {
   const cands = [];
   for (const b of S.buildings) {
     if (b.dead || !b.built || b.owner < 0 || !foes(b.owner, p) || !landFort(BDEFS[b.type]) || BDEFS[b.type].wild) continue;
-    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz || (face >= 0 && b.owner !== face)) continue;
+    if (S.players[b.owner].out || Z[tIdx(b.x, b.y)] === hz || (face >= 0 && b.owner !== face) || (S.ug && ugRow(b.y))) continue; // (nor one in a cave: no beach there)
     const need = Math.max(lvl.threshold, aiTakeNeed(b, lvl, 0) + AI_BEACH.more);
     if (need > avail + FERRY_SEATS || aiBeaten(P, b, need)) continue;
     const eL = getE(S.players[b.owner].lander);
@@ -5651,14 +5651,17 @@ function aiRaid(p, lvl) {
   for (const sp of aiRailSpots(p, enemy, guards)) spots.push(sp);
   if (S.scen && typeof scenRaidBonus === 'function') for (const sp of spots) sp.s += scenRaidBonus(sp.t); // (Supply line: the road and track up to the front first)
   const size = st.raidSize || 3;
+  const cave = S.ug ? aiCaveSpots(p, guards) : []; // (a foe's cave it knows of, now and then: aiCaveSpots)
+  if (cave.length) spots.splice(0, spots.length, ...cave);
+  else if (S.ug && aiCaveForce(p, lvl)) return; // (guns over all of it: in force)
   // Now and then (Medium and up), a foe's Maglev line instead: a pylon or a Terminal no gun covers (aiMagCut).
-  if (aiMagCut(p, guards, size, st)) return;
+  if (!cave.length && aiMagCut(p, guards, size, st)) return;
   if (!spots.length) return;
   spots.sort((a, c) => c.s - a.s || a.t - c.t);
   // Every other raid, with a Torch of ours ready to burn (a full tank, in a garrison), on an enemy that farms: the
   // busiest road near its farmland instead, and the Torch goes along to scorch it (aiRaidTorch, aiRaidScorch).
   let pick = spots, farmRaid = false;
-  if (!((P.raidN || 0) % 2) && S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].flame && u.inside && scorchReady(u))) {
+  if (!cave.length && !((P.raidN || 0) % 2) && S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].flame && u.inside && scorchReady(u))) {
     const farms = aiFoeFarms(p), near = spots.filter(({ t }) => farms.some((f) => dist2(f.x, f.y, t % S.W, (t / S.W) | 0) <= AI_SCORCH_NEAR * AI_SCORCH_NEAR));
     if (near.length) { pick = near; farmRaid = true; }
   }
@@ -5673,23 +5676,73 @@ function aiRaid(p, lvl) {
     // (Until they get there the raid has a walking allowance: two seconds a tile from home, and half a minute.) A
     // Salvager plants its flag first on the way there, out of the enemy's land (4 tiles clear of it), so the enemy's
     // warbots aren't waiting at the road when it arrives (they answer a flag in their land: aiCounterRaid).
-    const L = getE(P.lander), stage = H && L ? aiRaidStage(p, t, L) : -1;
+    const L = getE(P.lander), stage = H && L && !cave.length ? aiRaidStage(p, t, L) : -1;
     const at = stage >= 0 ? stage : t, ai = at % S.W, aj = (at / S.W) | 0;
     // (As an Army Group with the Raid order, but a Torch's farm raid: aiGroupRaid.)
-    if (!farmRaid && aiGroupRaid(p, t, stage, size, H, lane, L)) { P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time; return; }
+    if (!farmRaid && aiGroupRaid(p, t, stage, size, H, lane, L)) { P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time; if (cave.length) P.caveRaid = S.time; return; }
     const { sent, rally } = sendToRally(p, ai, aj, size, H);
     if (sent) {
       rally.raid = stage < 0;
       P.raid = { id: rally.id, at: 0, until: S.time + RAID_TIME + 30 + 2 * (L ? dist(ai, aj, L.x, L.y) : 30) };
       if (stage >= 0) P.raid.to = t;
       if (lane) P.raid.convoy = true;
-      P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time;
+      P.raidN = (P.raidN || 0) + 1; P.lastRaidGo = S.time; if (cave.length) P.caveRaid = S.time;
       if (farmRaid) aiRaidTorch(p, rally, ai, aj);
     }
     return;
   }
 }
 
+/**
+ * Raids on a foe's cave (caves under the map: js/caves.js). Rivals dig, survey and settle none, but one that knows of a foe's
+ * (kn: it saw the traffic, heard the drilling or has been inside, the same as a person) raids it like a road: at most one raid in
+ * UG.raid seconds goes there. Its spots: road down there, busy road first, track, and the ground beside each working building;
+ * none that a gun covers (`guards`): under guns a bigger band goes instead (aiCaveForce). The attacks and marches pick what stands
+ * in such a cave like anything on the surface. In a free-for-all, only the cave of the colony whose turn it is (aiFaces).
+ */
+function aiCaveSpots(p, guards) {
+  const W = S.W, N = W * S.H, out = [], face = aiFaces(p);
+  if (S.time - (S.players[p].caveRaid ?? -1e9) < UG.raid || !S.ug.c.some((c) => ugKnows(p, c) >= 3)) return out;
+  const add = (t, s) => { const i = t % W, j = (t / W) | 0; if (!guards.some((g) => dist2(g.x, g.y, i, j) < g.r2)) out.push({ t, s, lane: false }); };
+  for (let t = N; t < W * S.ug.rows; t++) if (S.road[t] && !ugHides(p, t) && wayOwner(t) >= 0 && foes(wayOwner(t), p) && (face < 0 || wayOwner(t) === face)) add(t, HEAT.flow[t] * 2 + 1); else if (S.rail && S.rail[t] && !ugHides(p, t) && railRaidable(t, p) && (face < 0 || wayOwner(t) === face)) add(t, 5); // (and its track: raiders tear that up as they do up here)
+  for (const b of S.buildings) {
+    if (b.dead || b.y < S.H || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || (face >= 0 && b.owner !== face) || ugHides(p, tIdx(b.x, b.y))) continue;
+    const v = agRaidValue(b);
+    if (!v) continue;
+    for (const [i, j] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const t = tIdx(b.x + i, b.y + j); if (walkable(t) && !S.bAt[t]) { add(t, v * 3); break; } }
+  }
+  return out;
+}
+/**
+ * When guns cover all of a foe's cave it knows of, so that no raid goes there: a band big enough to beat them, sent as a march is (a
+ * flag by the easiest building there, the gun over it first), once in UG.raid seconds at most. Not while clearly outnumbered (a
+ * quarter more than its own army), and with half of its own at most. True once sent. It never shares its robots with a storm: it is
+ * P.march, so it waits for a march or a storm to end and they for it, and aiRaid isn't reached while a wave gathers (aiMassing).
+ */
+function aiCaveForce(p, lvl) {
+  const P = S.players[p], hz = homeZone(p);
+  if (S.time - (P.caveRaid ?? -1e9) < UG.raid || (P.march && rallyById(P.march)) || P.stormOn || P.homeFirst > S.time) return false;
+  const army = aiArmyOf(p), face = aiFaces(p);
+  let best = null;
+  for (const b of S.buildings) {
+    if (b.dead || b.y < S.H || !b.built || b.owner < 0 || !foes(b.owner, p) || isWild(b.owner) || (face >= 0 && b.owner !== face) || !agRaidValue(b) || ugHides(p, tIdx(b.x, b.y)) || aiArmyOf(b.owner) > army * 1.25) continue;
+    const at = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => tIdx(b.x + i, b.y + j)).find((t) => walkable(t) && !S.bAt[t] && S.zone[t] === hz);
+    if (at === undefined) continue;
+    const i = at % S.W, j = (at / S.W) | 0, sp = aiSpare(p, { x: i, y: j }, 'flag'), rp = aiSharp(p) ? aiRoutePrice(p, i, j) : null;
+    if (rp && rp.later) return false; // (its way is looked at next think: AI_LATER)
+    const need = Math.max(aiTakeNeed(b, lvl, sp.shields), rp ? rp.need(sp.shields) : 0), n = Math.min(22, army >> 1, sp.n, Math.max(lvl.threshold, need + 2));
+    if (n >= need && !aiBeaten(P, b, n) && (!best || need < best.need)) best = { b, i, j, n, need };
+  }
+  if (!best) return false;
+  const { sent, rally, breach } = sendToRally(p, best.i, best.j, best.n, true, false, true);
+  if (sent && breach && breach.need > breach.shots) { recallRally(rally.id); aiWalled(P, best.b); return false; }
+  if (!sent) return false;
+  rally.first = aiFirstGun(best.b.owner, best.i, best.j) || best.b.id;
+  if (aiSharp(p)) rally.sweep = 1; // (it breaks the guns it comes to, as aiMarch's do)
+  P.march = rally.id; P.lastMarch = P.caveRaid = P.lastRaidGo = S.time; P.marchN = sent;
+  (P.fights = P.fights || []).push({ x: best.b.x, y: best.b.y, n: sent, t: S.time, ids: rallyMembers(rally.id).map((u) => u.id) });
+  return true;
+}
 /**
  * Rail raid spots on `enemy`'s track for rival p's raids (aiRaid): track a raid can tear up (railRaidable) on a stretch its
  * trains run (AI_RAIL_RAID.train a train on it), a junction AI_RAIL_RAID.junc more and within AI_RAIL_RAID.near tiles of
@@ -5840,7 +5893,7 @@ function aiGroupRaid(p, t, stage, size, rear, lane, L) {
   if (agSetOrder(g, 'raid', [[ti, tj]], AI_RAID_RAD, 0, 0)) { agDisband(g, true); return false; }
   g.ord.tk = 'road'; g.ord.tg = t;
   if (stage >= 0) { g.ord.sx = stage % S.W; g.ord.sy = (stage / S.W) | 0; }
-  S.players[p].raid = { g: g.id, until: S.time + RAID_TIME + (lane ? 60 : 0) + 30 + 2 * dist(ti, tj, L.x, L.y) };
+  S.players[p].raid = { g: g.id, until: S.time + RAID_TIME + (lane ? 60 : 0) + 30 + 2 * ugD(ti, tj, L.x, L.y) };
   return true;
 }
 
@@ -6069,7 +6122,7 @@ function aiSovPits(p, me, lander) {
   }
   if (best) { const r = placeSite(p, 'mortar', best.i, best.j); if (r && r.ok && r.building) r.building.prio = 'high'; return; }
   // None in reach: an Outpost toward them, the nearest spot to its guns and forts out of their reach.
-  if (S.time - (P.sovOutT ?? -1e9) < AI_SOV.outGap || me.some((b) => b.type === 'outpost' && !b.built) || !aiAffordable(p, 'outpost')) return;
+  if (S.time - (P.sovOutT ?? -1e9) < AI_SOV.outGap || me.some((b) => b.type === 'outpost' && !b.built && !b.fw) || !aiAffordable(p, 'outpost')) return;
   P.sovOutT = S.time;
   let spot = null, bd = Infinity;
   for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
@@ -6611,13 +6664,14 @@ function aiMarch(p, lvl, enemy, army, enemyArmy, crushing, finish) {
   if (tgt || (!storm && !(sharp && routeWork() < Infinity && P.stormT > 0 && S.time - P.stormT >= 240 && S.time - P.stormT < 270))) P.stormT = 0;
   if (!storm) for (const b of S.buildings) {
     // (Its forts, and the enemy's Arrival City: knocked down and held, it's theirs, land, bonus and all: see cityCapture.)
+    if (S.ug && ugHides(p, tIdx(b.x, b.y))) continue; // (nothing in a cave it doesn't know)
     if (b.dead || b.owner !== enemy || !b.built || !(BDEFS[b.type].mil || BDEFS[b.type].city || (BDEFS[b.type].gup && b.gOn) || (BDEFS[b.type].lift && aiLiftWorth(p, b) >= AI_MEGA.liftWorth) || (BDEFS[b.type].deepcore && (b.dcStage || 1) >= 3 && P.style === 'raider')) || wrecksFalling(BDEFS[b.type]) || aiGraveHomeShut(b)) continue; // (a Lift: when its fall would crush enough of theirs)
     const at = !aiBeaten(P, b, 22) && spotBy(b);
     if (!at) continue;
     // (A march may empty the garrisons far behind the lines; against a rival with next to no army, a small band is
     // enough to finish it.)
     const sp = spare(p, { x: at.i, y: at.j }, wave ? 'storm' : 'flag'), avail = sp.n, g0 = needBase(b, at, sp);
-    const rest = dist(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (aiNukeSeeks(p, b) ? AI_NUKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
+    const rest = ugD(b.x, b.y, lander.x, lander.y) * 0.15 - (aiRetake(p, b) ? AI_RETAKE.march : 0) - (aiNukeSeeks(p, b) ? AI_NUKE.march : 0) - (b.type === 'lander' ? (crushing ? 12 : 3) + (b.was !== undefined && isDown(b.was) && allies(p, b.was) ? 15 : 0) : 0) - (BDEFS[b.type].city ? (S.victory === 'domination' ? 6 : 2) : 0) - (BDEFS[b.type].lift ? 2 : 0) - (BDEFS[b.type].gup ? 30 : 0) - (BDEFS[b.type].deepcore ? 3 : 0); // (Arrival City: the richest prize, more so in Domination; a Lift whose fall pays)
     // (the way there, aiRoutePrice, only adds to what it takes: one that can't win without it isn't priced, Dec 8 2026)
     if (g0 + rest >= bs && g0 + rest >= hs) continue;
     const g = needAt(b, at, sp, g0), sc = g + rest;
@@ -7000,7 +7054,7 @@ function aiCarriers(p, lvl, me, counts) {
 /** Allow time for the slow units and detours on long marches on Immense or Planetary. */
 function aiMarchTime(lander, flag, baseTime) {
   if (S.settings.size < IMMENSE_SIZE || !lander) return baseTime;
-  const extraTiles = Math.max(0, dist(lander.x + 0.5, lander.y + 0.5, flag.x, flag.y) - 60);
+  const extraTiles = Math.max(0, ugD(lander.x + 0.5, lander.y + 0.5, flag.x, flag.y) - 60);
   return baseTime + extraTiles * WARBOT_OFFROAD / BOTS.bulwark.speed;
 }
 
@@ -7572,7 +7626,7 @@ function aiHotSites(p, me) {
     // there (a Hauler turning back from a road the enemy covers, again and again), so it is given up too. (The owner's
     // Long haul game: three Outposts down a long road by the player's land sat for ten minutes, two Fiber "on the way".)
     let idle = false;
-    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle && diffAtLeast('medium')) {
+    if (S.time - s >= AI_HOT_SITE.idle && S.time - b.born >= AI_HOT_SITE.idle && diffAtLeast('medium') && !(S.terr && ttyByFerry(b))) {
       have = have || playerGoods(p);
       const cost = siteCost(b);
       idle = Object.keys(cost).every((g) => (b.stock[g] || 0) >= cost[g] || (have[g] || 0) >= cost[g] - (b.stock[g] || 0));
@@ -7740,7 +7794,7 @@ function aiFarSweep(p, me) {
   P.farSweepT = S.time;
   for (const b of me) {
     if (b.built || b.dead || !AI_FAR_TYPES.has(b.type) || b.progress > 0) continue;
-    if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp)) continue;
+    if (!aiOverreach(p, b.x, b.y, AI_WALK.giveUp) || (S.terr && ttyByFerry(b))) continue; // (one by a mast across the water: a Ferry brings its Workers, and ttySettle gives it up)
     P.avoid = (P.avoid || []).concat([{ x: b.x, y: b.y, until: S.time + AI_HOT_SITE.avoid }]);
     demolish(b);
   }

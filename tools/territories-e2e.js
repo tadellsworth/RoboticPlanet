@@ -1,7 +1,7 @@
 // Browser check for Territories (js/territories.js, js/territories-ui.js), on index.html loaded from file:// (no server), by
 // clicking as a person does: Custom game, Victory, Territories; the briefing, the card at the top and the minimap; a click
 // on a mast opens its panel; "Take it with" sends warbots there; the territory is taken and its colour changes; a rival's
-// winning clock warns with a Go; the command view names them; Teams allows it; and the end screen. Screenshots go to outDir.
+// winning clock warns with a Go; an Outpost at the mast just taken (its button, and the ring when placing one); the command view names them; Teams allows it; and the end screen. Screenshots go to outDir.
 // Usage: node tools/territories-e2e.js [outDir] [width height]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -19,22 +19,23 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 90000 });
   await page.waitForTimeout(1000);
-  // The Custom screen: Victory, Territories.
+  // The Custom screen: Advanced, Victory, Territories.
   await page.evaluate(() => { UI.menu.murmur = 'off'; UI.menu.events = 0; UI.menu.players = 2; UI.menu.seed = 3; UI.menu.shape = 0; UI.menu.shapeRnd = 0; UI.menu.victory = 'capture'; UI.menu.mode = 'versus'; syncMenu(); });
   const custom = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((q) => q.offsetParent && /^\s*Custom/i.test(q.textContent)); if (b) b.click(); return !!b; });
   await page.waitForTimeout(500);
-  const row = page.locator('[data-pop="m-victory"]');
+  if (custom) await page.click('#m-adv-toggle');
+  const row = page.locator('#m-victory-field');
+  await page.waitForTimeout(300);
   if (custom && await row.isVisible()) {
-    await row.click(); await page.waitForTimeout(300);
-    await page.hover('button[data-v="territories"]:visible'); await page.waitForTimeout(300);
+    await page.hover('#m-victory button[data-v="territories"]'); await page.waitForTimeout(300);
     await shot('1-choice');
-    await page.click('#m-victory button[data-v="territories"], .m-pop button[data-v="territories"]');
+    await page.click('#m-victory button[data-v="territories"]');
     await page.waitForTimeout(300);
     await shot('1-custom');
     await page.keyboard.press('Escape');
   } else await page.evaluate(() => document.querySelector('#m-victory [data-v="territories"]').click());
-  check('Territories picked on the Custom screen', await page.evaluate(() => UI.menu.victory === 'territories' && /Territories/.test(document.querySelector('[data-pop="m-victory"] .m-pv-v').textContent)), { custom });
-  const teams = await page.evaluate(() => { const m = UI.menu, k = { p: m.players, s: m.shape, t: m.teams }; m.shape = 21; m.players = 4; m.teams = 1; syncMenu(); const r = [menuVictory(), document.querySelector('#m-victory [data-v="uplinks"]').disabled]; m.shape = 23; m.players = 2; m.teams = 0; syncMenu(); r.push(menuVictory()); m.players = k.p; m.shape = k.s; m.teams = k.t; syncMenu(); r.push(menuVictory()); return r; });
+  check('Territories picked on the Custom screen', await page.evaluate(() => UI.menu.victory === 'territories' && document.querySelector('#m-victory .on').dataset.v === 'territories' && /60%.*territories|territories.*60%/i.test(document.getElementById('m-victory-note').textContent) && !document.getElementById('m-first').hidden && [...document.querySelectorAll('#m-adv-chg .cu-chip')].some((c) => c.textContent === 'Territories')), { custom, note: await page.textContent('#m-victory-note'), chips: await page.textContent('#m-adv-chg') }); // (Esc: back on the first screen, which names what was changed)
+  const teams = await page.evaluate(() => { const m = UI.menu, k = { p: m.players, s: m.shape, t: m.teams }; m.shape = 21; m.players = 4; m.teams = 1; syncMenu(); const r = [menuVictory(), document.querySelector('#m-victory [data-v="uplinks"]').getAttribute('aria-disabled') === 'true']; m.shape = 23; m.players = 2; m.teams = 0; syncMenu(); r.push(menuVictory()); m.players = k.p; m.shape = k.s; m.teams = k.t; syncMenu(); r.push(menuVictory()); return r; });
   check('Teams takes it, the Hollow does not', JSON.stringify(teams) === JSON.stringify(['territories', true, 'capture', 'territories']), teams);
   await page.evaluate(() => { document.getElementById('m-new').click(); });
   await page.waitForFunction(() => UI.inGame && S && S.terr, null, { timeout: 60000 });
@@ -71,6 +72,22 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await run(90, `S.terr.m[${at.id - 1}].o === ME`);
   await page.waitForTimeout(500);
   check('taken, and said so', await page.evaluate((id) => S.terr.m[id - 1].o === ME && UI.msgLog.some((m) => /You took/.test(m.text)), at.id), await page.evaluate(() => UI.msgLog.slice(-4).map((m) => m.text)));
+  // An Outpost at the mast just taken: the button on its panel, the ring from the Build menu, and up it goes with no road.
+  const post = () => page.evaluate((id) => { const m = S.terr.m[id - 1], b = ttyPostOf(ME, m), B = document.getElementById('sh-terr-post'); refreshSheet(); return { hid: !B || B.closest('#sh-terr-postbox').hidden || B.parentElement.hidden, off: !!B && B.disabled, note: (document.getElementById('sh-terr-postnote') || {}).textContent, b: b && [b.built, !!b.fromStore, Math.round(10 * dist(b.x, b.y, m.x, m.y)) / 10] }; }, at.id);
+  await page.evaluate((id) => { const m = S.terr.m[id - 1], L = getE(S.players[ME].lander); for (const g of ['cement', 'fiber']) L.stock[g] = Math.max(L.stock[g] || 0, 20); closeSheet(); R.cam.z = 40; centerOn(m.x, m.y); }, at.id);
+  await page.evaluate(() => enterPlaceMode('outpost')); await page.waitForTimeout(900);
+  await shot('4b-ring');
+  check('placing an Outpost lights the ground round the mast', await page.evaluate((id) => { const m = S.terr.m[id - 1]; let n = 0; for (let j = m.y - 7; j <= m.y + 7; j++) for (let i = m.x - 7; i <= m.x + 7; i++) if (inMap(i, j) && R.overlay && R.overlay.valid[tIdx(i, j)] && !inReach(ME, tIdx(i, j))) n++; return n; }, at.id) > 5);
+  await page.evaluate((id) => { setMode('normal'); openTerrSheet(S.terr.m[id - 1]); }, at.id); await page.waitForTimeout(500);
+  const p0 = await post();
+  await page.locator('#sh-terr-post').scrollIntoViewIfNeeded(); await shot('4c-post');
+  await page.click('#sh-terr-post'); await page.waitForTimeout(500);
+  const p1 = await post();
+  await run(240, `(ttyPostOf(ME, S.terr.m[${at.id - 1}]) || {}).built`);
+  await page.waitForTimeout(500);
+  const p2 = await post();
+  await shot('4d-outpost');
+  check('Build an Outpost here: one click, paid from storage, and it goes up', !p0.hid && !p0.off && /no road needed/.test(p0.note) && p1.b && p1.b[1] && p1.b[2] <= 6 && p1.hid && p2.b && p2.b[0] && /stands here/.test(p2.note), { p0, p1, p2 });
   // A commander: Take and keep territory, two picked on the map.
   const two = await page.evaluate(() => { const L = getE(S.players[ME].lander); closeSheet(); setMode('normal'); const us = S.bots.filter((u) => u.owner === ME && isArmy(u)); const l = S.terr.m.filter((q) => q.o < 0).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 2).map((m) => [m.x, m.y]); act('agNew', [us.map((u) => u.id)], (r) => { UI.e2eG = r; openAgSheet(agById(r)); }); return l; });
   await page.waitForTimeout(500);

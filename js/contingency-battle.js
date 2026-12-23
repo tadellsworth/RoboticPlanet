@@ -193,14 +193,16 @@ function contBattleCheck() {
   const C = S.contingency;
   if (!C || S.winner >= 0) return;
   if (C.hands) contAiCards();
+  if (typeof contUnitsTick === 'function') contUnitsTick(); // (the special units: js/contingency-units.js)
   // the rest of each kit, in waves at its Command Base
   if (C.waves && C.waveN < CONT_WAVES.at.length && S.time >= CONT_WAVES.at[C.waveN]) {
     const last = C.waveN === CONT_WAVES.at.length - 1;
     C.waves.forEach((n, p) => {
       const P = S.players[p], L = P && !P.out && getE(P.lander), k = last ? n : Math.ceil(n / 2);
       if (!L || !k) return;
-      for (let q = 0; q < k; q++) enterBuilding(addBot(p, 'warbot', L.x, L.y), L);
       C.waves[p] = n - k;
+      if (typeof contCall === 'function' && contCall(p, k)) return; // (TYRIAN's Landing Beacon in the field: they come down there)
+      for (let q = 0; q < k; q++) enterBuilding(addBot(p, 'warbot', L.x, L.y), L);
       postMsg(p, `${k} more warbots down from the Carrier.`, L.x, L.y, 'good');
     });
     C.waveN++;
@@ -301,7 +303,7 @@ function contOutcome(b, quit) {
   else winner = side(S.winner);
   if (!b.sides.includes(winner)) winner = b.sides.find((s) => s !== me);
   const wp = C.sides.indexOf(winner);
-  const survivors = wp >= 0 ? S.bots.filter((u) => !u.dead && u.owner === wp && BOTS[u.type] && BOTS[u.type].war).length : 0;
+  const survivors = wp >= 0 ? S.bots.filter((u) => !u.dead && u.owner === wp && BOTS[u.type] && BOTS[u.type].war && !BOTS[u.type].special).length : 0;
   // a megastructure the winner finished (one not built for it at the start), and the defences standing
   const megas = wp >= 0 ? S.buildings.filter((x) => !x.dead && x.built && !x.mDown && x.owner === wp && BDEFS[x.type].mega && x.type !== C.mega0) : [];
   const mega = megas.length ? Object.keys(CONT_MEGA_TYPE).find((k) => CONT_MEGA_TYPE[k] === megas[0].type) : null;
@@ -413,7 +415,7 @@ function contLand(p, x, y, most, reach) {
     if (Math.max(Math.abs(q - x), Math.abs(j - y)) !== r || !inMap(q, j)) continue;
     const t = tIdx(q, j);
     if (S.terrain[t] !== T_GROUND || S.bAt[t] || !walkable(t)) continue;
-    addBot(p, 'warbot', q + 0.5, j + 0.5); n++;
+    addBot(p, 'warbot', q, j); n++;
   }
   return n;
 }
@@ -502,6 +504,7 @@ function contBarTick() {
   bar.hidden = false;
   const left = C.hold ? C.hold - S.time : C.cap - S.time, m = Math.max(0, Math.floor(left / 60)), s = Math.max(0, Math.floor(left % 60));
   $('cg-bar-time').textContent = `${C.hold ? 'Dawn in' : 'Cap'} ${m}:${String(s).padStart(2, '0')}`;
+  if (typeof contUnitBar === 'function') contUnitBar(); // (your callsign's own unit: js/contingency-units-ui.js)
   const hand = (C.hands && C.hands[ME]) || [], key = hand.map((k, i) => (C.used[ME].includes(i) ? '-' : k)).join(',');
   if (key === CGB.key) return;
   CGB.key = key;

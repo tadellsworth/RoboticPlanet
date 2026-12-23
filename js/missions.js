@@ -22,7 +22,7 @@
  * Commander] (its level), rivalBonus (extra of every good in its Command Base), passive: [Settler, Colonist, Commander] (a rival that
  * never attacks), limit (minutes per difficulty, 0 none: Pioneer has Settler's, Warlord Commander's), nuke/war/lab/refit/events/mega (switch on what missions otherwise
  * leave out: a Nuclear race, warbots and defences in Colony, the Research Lab, the Refit Works, planet events, Megastructures), pressOn (the rival's
- * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), murmur ('quiet' or
+ * trade convoys keep to schedule, out of a besieged base and past raiders: convoysPress), caves (caves under the map: js/caves.js), murmur ('quiet' or
  * 'active': the Murmur, with their nests, tunnels and nights; the older wildlife: true is Active), layout(m, W) (edits the generated map), setup(S, diff) (after the landing; S.mission already exists), goals
  * (1 to 4, met in any order, shown one at a time as the next goal) }.
  * A goal: { kind, n (one number or [Settler, Colonist, Commander]), hint (how to do it, shown while it's the next goal: the
@@ -1638,7 +1638,7 @@ const MISSIONS = [
 
   {
     id: 'earthworks', name: 'Cut and Fill', chapter: 'Sea and Sky',
-    brief: 'The ground the Pathfinder surveyed has moved in thirty-one years. Order a Grader, level the land and fill the shallows out to the island.',
+    brief: 'The ground the Pathfinder surveyed has moved in seventy-one years. Order a Grader, level the land and fill the shallows out to the island.',
     intro: [
       '<b>Build → Terraform</b> (<kbd>6</kbd>) plans earthworks: Raise, Lower, Flatten, Fill shallows, Dig channel and Break Ramp.',
       'A <b>Grader</b>, ordered at the Bot Foundry, does the work (and builds Ramps, if one is free nearby); Workers never touch Terraform jobs.',
@@ -2011,6 +2011,43 @@ const MISSIONS = [
         ui: '#sh-tlroad' },
     ],
   },
+  // Caves under the map (js/caves.js): find one, break in, and work in it.
+  {
+    id: 'hollowground', name: 'Hollow Ground', chapter: 'First Contact',
+    brief: 'Knock on the ground of the Rust and in places it answers. Your Tunneler listens: find the cave under your colony, bore down into it and dig what no one has ever dug.',
+    intro: [
+      'Under most planets lie <b>caves</b>, each with Ore and Crystal two and a half times as deep as a field\'s. Nearly all are sealed: nothing shows on the surface.',
+      'The Tunneler\'s <b>Survey</b> (<kbd>V</kbd>) finds hollow ground within 15 tiles, as a rough patch. A <b>Bore</b> (<kbd>B</kbd>) that ends in the patch breaks in: when it is close, the cave\'s true outline shows.',
+      '<b>SURFACE | CAVES</b> by the minimap (<kbd>U</kbd>) turns the view between the ground and what lies under it, over the same spot.',
+      'Down there you build, pave and mine as on the surface, but nothing grows and nothing flies. A road through the tunnel brings the goods up. <b>Link by rail</b> has trains do it: tunnel, track and stations, all planned for you.',
+      'A way in lets <b>anyone</b> in. No one else is on this planet; on others, guard your portals.',
+    ],
+    mode: 'colony', seed: 30, size: 1, rough: 1, rich: 1, biome: 'desert', caves: true, limit: [0, 0, 45],
+    setup(S) {
+      kit(S, KIT8, 5);
+      const L = getE(S.players[0].lander);
+      L.stock.cement += 50; L.stock.alloy += 16; L.stock.fuel = (L.stock.fuel || 0) + 40;
+      addBot(0, 'tunneler', L.x - 1.5, L.y + 2.5);
+      S.players[0].stats.startBots = S.players[0].stats.bots;
+    },
+    goals: [
+      { kind: 'caveFound', n: 1, text: 'Find a cave with a Survey', count: () => (S.ug ? S.ug.c.filter((c) => ugKnows(0, c) > 0).length : 0),
+        hint: 'Tap your <b>Tunneler</b> → <b>Survey</b> (<kbd>V</kbd>). Solid rock? <b>Right-click</b> to drive it on, and survey again.',
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'tunneler'); return u ? { e: u, ui: '#sh-survey' } : null; }, ui: '#sh-survey' },
+      { kind: 'caveOpen', n: 1, text: 'Bore a tunnel into the cave', count: () => (S.ug ? S.ug.c.filter((c) => c.op && ugKnows(0, c) >= 3).length : 0),
+        hint: '<b>Tunneler</b> → <b>Bore</b> (<kbd>B</kbd>): click open ground by the rough patch, then the patch\'s middle; <kbd>Enter</kbd>.',
+        focus: (S) => { const u = S.bots.find((v) => !v.dead && v.owner === 0 && v.type === 'tunneler'); return u ? { e: u, ui: '#sh-bore, #banner-ok' } : null; }, ui: '#sh-bore, #banner-ok' },
+      { kind: 'caveRoad', n: 1, text: 'Lay road down through the tunnel', at: 'portal', count: (P) => P.stats.tunRoads || 0,
+        hint: 'Tap a <b>portal</b> of the tunnel → <b>Lay road</b>: a Worker lays it, 3 s a tile, and Haulers can drive down.',
+        ui: '#sh-tlroad' },
+      { kind: 'caveMine', n: 1, text: 'Build an Ore Mine down in the cave', count: () => S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'mine' && ugRow(b.y)).length,
+        hint: '<kbd>U</kbd> looks below. <b>Build</b> (<kbd>B</kbd>) → <b>Ore Mine</b> beside the Ore, then <b>Lay road</b> to the portal.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: "#btn-build, .bcard[data-t='mine'], #sh-layroad, #banner-ok" },
+      { kind: 'caveLink', n: 1, text: 'Link the cave to your base by rail', count: (P) => P.stats.hubs || 0,
+        hint: '<kbd>U</kbd>, click the cave\'s name → <b>Link by rail</b> (<kbd>L</kbd>): the plan shows. <b>Link</b> (<kbd>Enter</kbd>) has it all built.',
+        focus: () => (typeof ugOn === 'function' && !ugOn() ? { e: null, ui: '#mm-under' } : null), ui: '#sh-linkrail, #banner-ok' },
+    ],
+  },
   // The Hollow (the Murmur's cavern lair: its own map). No raids yet: the Murmur's night system will bring them.
   {
     id: 'hollow', name: 'Into the Hollow', chapter: 'First Contact',
@@ -2147,7 +2184,7 @@ const MISSIONS = [
   // Green it, push the Bloom back, and keep it standing to the Garden.
   {
     id: 'underbloom', name: 'Under the Bloom', chapter: 'First Contact',
-    brief: '"Survey corridor 2: overgrown. Native growth not in the Catalog." Green the clearing, push the Bloom back and hold.',
+    brief: '"Survey corridor 2: burned clear, T−31. Overgrown again." Green the clearing, push the Bloom back and hold.',
     intro: [
       'A clearing in the <b>Bloom</b>, the Murmur\'s own ground. They are on Active, and they hate the Engine: every night they go for it first.',
       'Each new stage, the Bloom fights back: <b>Sappers</b> dig in under the Engine the next night. Catch them as they heave up.',
@@ -2965,7 +3002,7 @@ const MISSIONS = [
       'A nuclear missile destroys almost everything round where it lands. A direct hit destroys an enemy Command Base.',
       'Its fallout lingers: a green ring of radiation for minutes, where robots sicken, work slows and nothing is built. A Reactor a rival destroys leaks too.',
       'If one ever comes for you, press <b>Evacuate</b> (<kbd>V</kbd>) on the warning card.',
-      'This mission ends with your launch. In free play, Custom Game → Rules switches the race on or off.',
+      'This mission ends with your launch. In free play, Custom Game → Advanced switches the race on or off.',
     ],
     mode: 'versus', seed: 9101, size: 0, rough: 1, rich: 3, biome: 'lunar', shape: 0, style: 'balanced', nuke: true,
     rival: ['easy', 'easy', 'normal'], passive: [true, true, false], limit: [0, 0, 20],
@@ -3009,7 +3046,7 @@ const MISSIONS = [
       'The <b>Orbital Lift</b> calls robots or goods down from your Carrier, and sends your surplus up to restock it.',
       'The <b>Great Uplink</b> transmits home on 3 Generators. In free play, 8 minutes held wins; enemy warbots near it jam it.',
       'The <b>Mandate Array</b> forges a rival\'s command authority: held, its army is yours while you pay the upkeep.',
-      'Their supply depots stand in a row. In free play, Custom Game switches Megastructures and the Great Uplink win.',
+      'Their supply depots stand in a row. In free play, Custom Game → Advanced switches Megastructures and the Great Uplink win.',
     ],
     mode: 'versus', seed: 6607, size: 1, rough: 0, rich: 3, biome: 'savanna', shape: 0, style: 'tycoon', mega: true, upWin: true,
     rival: ['easy', 'easy', 'normal'], passive: [true, true, false], limit: [0, 0, 35],
@@ -3206,7 +3243,7 @@ const MISSIONS = [
     intro: [
       'The Pathfinder divided this ground into <b>territories</b>, each with a <b>relay mast</b> near its middle. One is yours from the start, one your rival\'s.',
       'Army robots within 4 tiles of a mast for <b>60 seconds</b>, with no enemy there, take its territory. It stays yours when they leave.',
-      'Every territory you hold brings 1 Alloy every 2 minutes.',
+      'Every territory you hold brings 1 Alloy every 2 minutes. At a mast you hold you can put up an <b>Outpost</b>, however far out, with no road.',
       'From 10 minutes in, whoever holds <b>6 of the 10</b> runs the winning clock: 10 minutes of it wins. With fewer, it runs slowly back.',
       '<b>Supply lines:</b> each must join your Command Base through your others. <b>Out of supply</b>, a territory stops paying, then counting.',
       'The rival holds three in a row: <b>Station Ground</b> links the far one to its base. Take the link and the far one goes out of supply.',
@@ -3221,6 +3258,9 @@ const MISSIONS = [
       { kind: 'terrs', n: [3, 3, 4], text: 'Hold {n} territories', count: (P, S) => terrsHeld(S),
         hint: 'Make <b>Warbots</b>. Click a relay mast (or the <b>Territories</b> card, for the next one) → <b>Take it</b>.',
         ui: '#win-card, #sh-terr-send' },
+      { kind: 'terrpost', n: 1, text: 'Build an Outpost at a mast you took', count: (P, S) => terrPosts(S),
+        hint: 'Click a mast you took → <b>Build an Outpost here</b>. Its goods come from storage, no road: Workers walk out to it.',
+        ui: '#win-card, #sh-terr-post' },
       { kind: 'cmdterr', n: 1, text: 'Give a commander territories to take',
         count: (P, S) => ((S.agroups || []).some((g) => g.owner === 0 && cmdOn(g) && g.ord.goal === 'terr') ? 1 : 0),
         hint: 'In a group\'s panel <b>Assign a commander</b> → <b>Take and keep territory</b>, click territories, then <b>Done</b>.',
@@ -3244,8 +3284,8 @@ const MISSIONS = [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
-      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer. <b>Contingency</b> is a war for the whole globe, alone or with friends.',
-      'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
+      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer. <b>Contingency</b> is a war for the whole globe, alone or with friends, where each side has a unit of its own.',
+      'Custom Game picks the map, size and biome; Advanced has terrain, resources and the rest. Beaten rivals may surrender.',
     ],
     mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)
     rival: ['easy', 'normal', 'normal'], rivalBonus: [0, 0, 4], limit: [0, 0, 60],
@@ -3270,6 +3310,8 @@ const MISSIONS = [
 /** For the Territories goals: how many player 0 holds. */
 /** (Survey Lines) Is an enemy territory out of supply, or none left to put out of it (its home only)? */
 function terrsCut(S) { return !!S.terr && (S.terr.m.some((m) => m.o > 0 && m.s >= SUP.warn) || !S.terr.m.some((m) => m.o > 0 && m.h < 0)); }
+/** Outposts of yours at masts you took (not the one at home). A game saved before that rule has it done. */
+function terrPosts(S) { return !S.terr ? 0 : !S.terr.post ? 1 : S.buildings.filter((b) => !b.dead && b.built && b.owner === 0 && b.type === 'outpost' && S.terr.m.some((m) => m.o === 0 && m.h < 0 && dist2(b.x, b.y, m.x, m.y) <= TERR.post * TERR.post)).length; }
 function terrsHeld(S) { return S.terr ? S.terr.m.filter((m) => m.o === 0).length : 0; }
 /** For the Uplinks goals: how many Uplinks player 0 holds right now (its land covers them, and none is jammed). */
 function uplinksHeld(S) { return (S.uplinks || []).filter((u) => u.owner === 0 && !u.jam).length; }
@@ -3418,7 +3460,7 @@ function missionOptions(k, diff) {
     // (A map shape, more players, the rival's doctrine and a Nuclear race, for the missions that teach them.)
     movingNight: !!def.movingNight, localStorms: !!def.localStorms, // (js/skies.js)
     shape: def.shape || 0, players: def.players, style: def.style, nuke: !!def.nuke, events: !!def.events, drizzle: !!def.drizzle, mega: !!def.mega, upWin: !!def.upWin,
-    layout: def.layout,
+    layout: def.layout, caves: !!def.caves, // (caves under the map: js/caves.js)
     setup(S) {
       // Settler starts with more in the Command Base, Commander and Warlord with less.
       const L = getE(S.players[0].lander);

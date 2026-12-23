@@ -15,6 +15,7 @@
  *   lead  the side whose clock is running, -1 none; wn  the last warning given of it
  *   pay   seconds since the last bonus; on  1 once the clocks can run (TERR.online)
  *   sup   Supply lines (SUP, below; not in games from before them)
+ *   post  1: whoever holds a mast may build an Outpost by it (ttyPost). A game from before that rule (a save, a replay) has none and plays as it did
  * }
  * P.tty (a computer colony's bands: ttyAi).
  */
@@ -31,9 +32,10 @@
  *   isle     the smallest island (tiles) that gets a mast
  *   clear    tiles round a mast that stay free of buildings
  *   warn     seconds left at which everyone is warned of a clock about to win
+ *   post     tiles from a mast its holder may put an Outpost (ttyPost); crew  the Workers a Ferry takes over to build one across the water
  */
 const TERR = { share: 0.6, hold: 600, back: 0.25, online: 600, take: 60, reach: 4, pay: { every: 120, goods: { alloy: 1 }, say: '1 Alloy' },
-  count: [8, 10, 10, 12, 16, 20], min: 6, clear: 1, isle: 60, home: 8, homeMin: 5, homeMax: 12, apart: 8, warn: [240, 120, 60, 20] };
+  count: [8, 10, 10, 12, 16, 20], min: 6, clear: 1, isle: 60, home: 8, homeMin: 5, homeMax: 12, apart: 8, warn: [240, 120, 60, 20], post: 6, crew: 2 };
 
 /** The territories' names: what the Pathfinder's survey marked the ground for (LORE.md: prepared land, for passengers who never came). */
 const TERR_NAMES = ['First Stake', 'Long Acre', 'Orchard Tract', 'School Field', 'Lamp Street', 'Quiet Common', 'Far Marker', 'Harvest Row', 'Market Field', 'Garden Nine', 'Ring View',
@@ -202,7 +204,7 @@ function ttyPlace(seed, tight) {
   const { who } = ttySpread(all), names = TERR_NAMES.map((_, k) => k), rng = makeRng((seed ^ 0x3c19a5) >>> 0), map = [];
   for (let k = names.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)), v = names[k]; names[k] = names[r]; names[r] = v; }
   for (let t = 0; t < N; t++) { const k = map.length; if (k && map[k - 1] === who[t]) map[k - 2]++; else map.push(1, who[t]); }
-  S.terr = { m: all.map((t, k) => ({ id: k + 1, n: names[k % names.length], x: X(t), y: Y(t), o: -1, by: -1, c: 0, t: 0, h: -1 })), map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0 };
+  S.terr = { m: all.map((t, k) => ({ id: k + 1, n: names[k % names.length], x: X(t), y: Y(t), o: -1, by: -1, c: 0, t: 0, h: -1 })), map, clk: S.players.map(() => 0), lead: -1, wn: 999, pay: 0, post: 1 };
   seats.forEach((P, k) => { const m = S.terr.m[ttyNearest(Ls[k].x, Ls[k].y, homes.length)]; m.o = P.id; m.h = P.id; });
   for (const m of S.terr.m) for (const t of ttyTwins(tIdx(m.x, m.y)) || [tIdx(m.x, m.y)]) { S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; }
   return S.terr;
@@ -307,6 +309,109 @@ function ttyTaken(m, by) {
   }
 }
 
+/* ------------------------------------------------------------------ an Outpost at a held mast */
+/*
+ * The owner, Dec 23 2026: "yes let us build an outpost at a held mast". Whoever holds a mast (its side, in Teams) may put an Outpost
+ * within TERR.post tiles of it, in that territory, on no-one's ground or its own, however far it is from its land and roads
+ * (landRule, canPlace); not with an enemy's army robot by the mast. The mast then stands inside the Outpost's ring. Cost, build time and all the rest are any Outpost's, but
+ * it needs no road to go up: its goods come straight out of storage, as a Wall's do (fromStore), and Workers walk out to it. Where none
+ * can walk, a Ferry tied up at a Port takes TERR.crew over by itself (ttyPostTick). The same for people and computer colonies. Losing
+ * the mast later takes nothing down.
+ */
+
+/** Does an enemy's army robot (one that could take it: ttyTick) stand by mast m, for player p? */
+function ttyFoeAt(p, m) { return S.bots.some((u) => !u.dead && !u.inside && u.owner >= 0 && foes(u.owner, p) && isArmy(u) && !isWild(u.owner) && !BOTS[u.type].wild && ttyReach(m, u) && !aloft(u) && botArmed(u)); }
+/** The mast that lets player p put an Outpost on tile t, whoever's ground it is (landRule sees to that), or null. `calm`: enemies by it or not. */
+function ttyPost(p, t, calm) {
+  const m = S.terr && S.terr.post ? ttyOf(t) : null;
+  return m && m.o >= 0 && !foes(m.o, p) && dist2(t % S.W, (t / S.W) | 0, m.x, m.y) <= TERR.post * TERR.post && (calm || !ttyFoeAt(p, m)) ? m : null;
+}
+/** The best tile by mast m for player p's Outpost: near it, on the side toward home, clear of deposits, good soil and enemy guns if there is such a place. -1: none. */
+function ttyPostSpot(p, m) {
+  const L = getE(S.players[p].lander), R = TERR.post, c = [];
+  for (let j = m.y - R; j <= m.y + R; j++) for (let i = m.x - R; i <= m.x + R; i++) {
+    if (!inMap(i, j)) continue;
+    const t = tIdx(i, j);
+    if (S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || (S.owner[t] >= 0 && S.owner[t] !== p) || !ttyPost(p, t, true)) continue;
+    c.push([Math.abs(dist(i, j, m.x, m.y) - 3) + (L ? dist(i, j, L.x, L.y) * 0.15 : 0) + (S.fert[t] ? 3 : 0) + (gunCovers(p, t) ? 50 : 0), t]);
+  }
+  c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, t] of c) if (canPlace(p, 'outpost', t % S.W, (t / S.W) | 0).ok) return t;
+  return -1;
+}
+/** Does player p's Outpost (or its site) stand by mast m already? It, or null. */
+function ttyPostOf(p, m) { return S.buildings.find((b) => !b.dead && b.owner === p && b.type === 'outpost' && dist2(b.x, b.y, m.x, m.y) <= TERR.post * TERR.post && ttyOf(tIdx(b.x, b.y)) === m) || null; }
+/** Is tile t across the water for player p's Workers: none of them stands on that ground, nor can walk there from home? */
+function ttyOversea(p, t) { const z = S.zone[t]; return homeZone(p) !== z && !S.bots.some((u) => !u.dead && u.owner === p && u.type === 'worker' && !u.inside && S.zone[tIdx(Math.floor(u.x), Math.floor(u.y))] === z); }
+
+/** Is b a site by a mast across the water, that Workers come to by Ferry? (Two of a rival's own rules leave such a site to ttySettle: the one that calls off what is too far to walk to, aiFarSweep, and the one for sites that stand idle, aiHotSites.) */
+function ttyByFerry(b) {
+  if (b.type !== 'outpost' || !b.fromStore || !S.terr || !S.terr.post) return false;
+  const Z = seaZones();
+  return Z[tIdx(b.x, b.y)] !== seaHome(b.owner, Z);
+}
+
+/** Why nobody is at work on Outpost site b yet (b.fw: ttyPostTick), for its status. */
+const TTY_POST_SAY = ['', 'Waiting for a Ferry to bring its Workers over: build one at a Port of yours', 'Waiting for a free Ferry to bring its Workers over', 'No shore by it that a Ferry of yours can reach: bring Workers another way',
+  'Waiting: no Ferry sets out while the mast isn\'t yours or enemies stand by it', 'Waiting for a free Worker at a Port with a Ferry', 'A Ferry is bringing its Workers over'];
+/**
+ * Once a second: Outpost sites by a mast whose goods are in and that no Worker can walk to. A Ferry tied up at a Port of its colony takes
+ * TERR.crew idle Workers over (doLanding): a spare one before the one on a ferry line. Each site is looked at every 5 s.
+ */
+function ttyPostTick() {
+  const now = Math.floor(S.time);
+  for (const b of S.buildings) {
+    if (b.dead || b.built || b.type !== 'outpost' || !b.fromStore || now % 5 !== b.id % 5) continue;
+    const p = b.owner, t = tIdx(b.x, b.y);
+    delete b.fw;
+    if (b.builder || !navalMap() || Object.keys(stillOwed(b)).length || !(b.walkFar || ttyOversea(p, t))) continue;
+    const F = S.bots.filter((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+    if (F.some((u) => u.landing && u.landing.crew === b.id)) { b.fw = 6; continue; }
+    if (!F.length) { b.fw = 1; continue; }
+    if (!ttyPost(p, t)) { b.fw = 4; continue; }
+    const at = (u) => getE(u.inside), line = (u) => { const h = getE(u.home), o = h && h.ferryTo ? getE(h.ferryTo) : null; return !!o && lineFerry(h, o) === u; };
+    const free = F.filter((u) => u.inside && !u.landing && !u.path && !u.manual && !ferryAboard(u).length && at(u) && at(u).built && BDEFS[at(u).type].port)
+      .map((u) => ({ u, d: (line(u) ? 1000 : 0) + dist(at(u).x, at(u).y, b.x, b.y) })).sort((x, y) => x.d - y.d || x.u.id - y.u.id);
+    if (!free.length) { b.fw = 2; continue; }
+    b.fw = 3;
+    for (const { u } of free.slice(0, 3)) {
+      const s = ttyShore(p, u, t);
+      if (s < 0) continue;
+      if (orderCrew(p, u, b, s % S.W, (s / S.W) | 0)) { b.fw = 6; break; }
+      b.fw = 5;
+    }
+  }
+}
+/** The shore nearest tile t that Ferry f can sail to and Workers can walk to t from, off enemy ground and out of its guns' reach, or -1. */
+function ttyShore(p, f, t) {
+  const W = S.W, Z = walkZones(), z = Z[t], x = t % W, y = (t / W) | 0, c = [], R = 45;
+  for (let j = Math.max(1, y - R); j <= Math.min(S.H - 2, y + R); j++) for (let i = Math.max(1, x - R); i <= Math.min(W - 2, x + R); i++) {
+    const u = j * W + i;
+    if (Z[u] !== z || S.terrain[u] !== T_GROUND || S.bAt[u] || (S.terrain[u - 1] !== T_WATER && S.terrain[u + 1] !== T_WATER && S.terrain[u - W] !== T_WATER && S.terrain[u + W] !== T_WATER)) continue;
+    if ((S.owner[u] >= 0 && foes(S.owner[u], p)) || hotFor(p, u)) continue;
+    c.push([dist2(i, j, x, y), u]);
+  }
+  c.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, u] of c.slice(0, 60)) if (!landingBlocked(p, f, u % W, (u / W) | 0)) return u;
+  return -1;
+}
+/** Ferry f takes up to TERR.crew idle Workers who can get to its Port over to shore (i, j), to build site b (doLanding, landing.crew). How many are coming. */
+function orderCrew(p, f, b, i, j) {
+  const port = getE(f.inside), zone = S.zone[tIdx(port.x, port.y)];
+  const l = S.bots.filter((v) => !v.dead && v.owner === p && v.type === 'worker' && !v.carry && !v.ferryWait && (!v.task || v.task.type === 'home') && S.zone[tIdx(Math.floor(v.x), Math.floor(v.y))] === zone && (v.bat ?? 100) > BATTERY.low * 2)
+    .sort((a, c) => dist2(a.x, a.y, port.x, port.y) - dist2(c.x, c.y, port.x, port.y) || a.id - c.id).slice(0, TERR.crew);
+  // (A computer colony keeps its Workers home while it has few, or while a site that comes first (sitePrio) still wants one of those free.)
+  if (S.players[p].ai) {
+    const own = S.bots.filter((v) => !v.dead && v.owner === p && v.type === 'worker'), idle = own.filter((v) => !v.task || v.task.type === 'home').length;
+    if (own.length < AI_FEW || (idle < l.length + 1 && S.buildings.some((s) => !s.dead && !s.built && s.owner === p && s.sitePrio && !s.builder && !s.fw))) return 0;
+  }
+  if (!l.length) return 0;
+  for (const v of l) { cancelTask(v); exitBuilding(v); v.path = null; v.task = { type: 'board', port: port.id, ferry: f.id }; }
+  f.landing = { x: i, y: j, phase: 'gather', since: S.time, n: l.length, crew: b.id };
+  ferryChanged();
+  return l.length;
+}
+
 /** What to call side s (a team number): 'You', 'Your team', a colony's name, or 'COBALT and RUBICON'. */
 function ttySide(s) {
   const l = S.players.filter((P) => !P.absent && !P.out && !isWild(P.id) && teamOf(P.id) === s);
@@ -322,6 +427,7 @@ function callsignOf(p) { return S.players[p] && S.players[p].name ? S.players[p]
 function ttyClock() {
   const T = S.terr;
   if (T.sup) supTick();
+  if (T.post) ttyPostTick();
   const held = ttyCounts(), need = ttyNeed();
   if (S.time < TERR.online) return;
   if (!T.on) { T.on = 1; postMsg(ME, `The relay masts are answering: from now on, whoever holds ${need} of the ${T.m.length} territories runs the winning clock.`, undefined, undefined, 'info'); }
@@ -367,7 +473,7 @@ function ttyWeak(s) {
  * Supply lines (part of Territories since Dec 23 2026, a switch before that; S.terr.sup; in a game without it nothing here runs). A territory is
  * supplied while an unbroken chain of its side's territories leads from it to a Command Base of that side: over land (a
  * border a robot can cross on foot, as the ground is now: supLand; or a Ropeway, Viaduct or Tunnel of its own across it), by
- * a sea lane between two of its Ports (supLanes), or by an Airship line. The territory a Command Base stands in passes
+ * a sea lane between two of its Ports (supLanes), by an Airship line, or through its caves (supCaves). The territory a Command Base stands in passes
  * supply on whoever holds it: one loss at home doesn't put everything out. With the chain broken it is out of supply
  * SUP.warn s later: it pays nothing and its side's army robots there fire at SUP.slow of their speed; at SUP.count s it
  * no longer counts toward winning. Linked again, all of it is back at once. No robot loses health for it.
@@ -376,7 +482,7 @@ function ttyWeak(s) {
  *
  * State: S.terr.sup = { b: the lanes with an enemy Destroyer in them [[Port id, Port id, seconds, its id], ...] }, and on each
  * mast s (seconds since its chain broke, 0 supplied), up (the mast its supply comes through: its id, -1 the Command Base's
- * own territory, 0 never linked) and uk (how: 1 land, 2 sea, 3 air), wy (why it broke: supWhy), sa (last word of it).
+ * own territory, 0 never linked) and uk (how: 1 land, 2 sea, 3 air, 4 through caves), wy (why it broke: supWhy), sa (last word of it).
  */
 const SUP = { warn: 30, count: 150, slow: 0.5, sit: 8, lane: 2.5, guard: 4, again: 45 };
 
@@ -434,13 +540,75 @@ function supShip(s, l, ships) {
 /** Is lane l blocked (S.terr.sup.b)? Its entry there, or null. */
 function supCut(l) { const e = S.terr.sup.b.find((q) => q[0] === l.a.id && q[1] === l.b.id); return e && e[2] >= SUP.sit ? e : null; }
 
+/** Is tunnel T, into a cave, a way of the side's (mine(p): is colony p of it): its own and open, or a natural opening it holds the ground at the lower end of or has its own road or track through? */
+function supCaveWay(T, mine) {
+  if (!tunOpen(T)) return false;
+  if (!T.nat) return mine(tunEnd(T, 0).owner) && mine(tunEnd(T, 1).owner);
+  const a = T.p[0], b = T.p[T.p.length - 1];
+  return mine(S.owner[b]) || mine(natRail(T)) || !!(S.road[a] && S.road[b] && mine(wayOwner(a)) && mine(wayOwner(b)));
+}
+/**
+ * Through the caves (UG, js/caves.js): the ways of a side down into them and up again. mine(p): is colony p of the side? Every open tunnel of
+ * its own with an end in a cave is one; a natural opening is one only while the side holds the ground at its lower end, or has road or track of
+ * its own through it (it is anyone's to walk through). Ways into the same cave are joined across its floor. put(i, j, cost, way) for each two
+ * territories (indexes) a way comes up in: cost from mast to mast by the length of the way, `way` its tiles (each tunnel's two ends, in order).
+ */
+function supCaves(mine, put) {
+  if (!S.ug || !S.tunnels) return;
+  const W = S.W, M = S.terr.m, map = ttyMap(), E = []; // (the ends: { t, o: its tunnel's other end (index), c: the cave it is in (0: up on the surface), l: the tunnel's length })
+  for (const T of S.tunnels) {
+    if (!tunCave(T) || !supCaveWay(T, mine)) continue;
+    const a = T.p[0], b = T.p[T.p.length - 1], l = tunLen(T), n = E.length, ca = ugCaveAt(a), cb = ugCaveAt(b);
+    E.push({ t: a, o: n + 1, c: ca ? ca.id : 0, l }, { t: b, o: n, c: cb ? cb.id : 0, l });
+  }
+  const n = E.length, D = (x, y, t) => dist(x, y, t % W, (t / W) | 0);
+  for (let s = 0; s < n; s++) {
+    if (E[s].c) continue;
+    // (the nearest way from this end to every other: through tunnels, and over the floor from one to the next)
+    const d = new Float64Array(n).fill(Infinity), up = new Int16Array(n).fill(-1), done = new Uint8Array(n);
+    d[s] = 0;
+    for (;;) {
+      let k = -1;
+      for (let j = 0; j < n; j++) if (!done[j] && d[j] < Infinity && (k < 0 || d[j] < d[k])) k = j;
+      if (k < 0) break;
+      done[k] = 1;
+      const e = E[k], go = (j, c) => { if (!done[j] && d[k] + c < d[j]) { d[j] = d[k] + c; up[j] = k; } };
+      go(e.o, e.l);
+      if (e.c) for (let j = 0; j < n; j++) if (j !== k && E[j].c === e.c) go(j, D(e.t % W, (e.t / W) | 0, E[j].t));
+    }
+    const i = map[E[s].t];
+    for (let e = s + 1; e < n; e++) {
+      const j = E[e].c || !(d[e] < Infinity) ? i : map[E[e].t];
+      if (j === i) continue;
+      const way = [];
+      for (let k = e; k >= 0; k = up[k]) way.unshift(E[k].t);
+      put(i, j, D(M[i].x, M[i].y, E[s].t) + d[e] + D(M[j].x, M[j].y, E[e].t), way);
+    }
+  }
+}
+/** Where side s's way through the caves between territories i and j (indexes) is cut: the end of one of its tunnels into a cave that is sealed or whose bore has caved in, or the foot of a natural opening it no longer holds, nearest the two; or null. */
+function supCaveCut(s, i, j) {
+  const W = S.W, M = S.terr.m;
+  let best = null, bd = Infinity;
+  for (const T of S.tunnels || []) {
+    if (!tunCave(T) || !T.op || (T.nat ? supCaveWay(T, (p) => p >= 0 && teamOf(p) === s) : teamOf(T.o) !== s || tunOpen(T))) continue;
+    for (const k of T.nat ? [1] : [0, 1]) {
+      const t = k ? T.p[T.p.length - 1] : T.p[0], x = t % W, y = (t / W) | 0;
+      if (!T.nat && tunEnd(T, k) && !(T.cv && T.cv.length)) continue;
+      const d = Math.min(ugD(x, y, M[i].x, M[i].y), ugD(x, y, M[j].x, M[j].y));
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+  }
+  return best;
+}
+
 /**
  * Side s's supply as things stand (worked out afresh): { s, n, own (1: it passes supply), src (its Command Bases' territories), w (what a step
- * between two costs: tiles, or Infinity), k (how: 1 land, 2 sea, 3 air), lanes, d (how far each is from a Command Base, Infinity: not
+ * between two costs: tiles, or Infinity), k (how: 1 land, 2 sea, 3 air, 4 through caves), lanes, ug (the ways through caves used: { i, j, way }), d (how far each is from a Command Base, Infinity: not
  * linked), up (the one it comes through: index, -1 none) }. `L` the land borders, if at hand.
  */
 function supGraph(s, L) {
-  const M = S.terr.m, n = M.length, own = new Uint8Array(n), src = [], w = new Float64Array(n * n).fill(Infinity), k = new Uint8Array(n * n), map = ttyMap(), G = { s, n, own, src, w, k, lanes: null };
+  const M = S.terr.m, n = M.length, own = new Uint8Array(n), src = [], w = new Float64Array(n * n).fill(Infinity), k = new Uint8Array(n * n), map = ttyMap(), G = { s, n, own, src, w, k, lanes: null, ug: [] };
   const mine = (p) => p >= 0 && teamOf(p) === s;
   M.forEach((m, i) => { own[i] = mine(m.o) ? 1 : 0; });
   for (const P of S.players) { if (P.out || P.absent || isWild(P.id) || !mine(P.id)) continue; const B = getE(P.lander); if (B && !B.dead && B.owner === P.id) { const i = map[tIdx(B.x, B.y)]; if (!src.includes(i)) src.push(i); } }
@@ -450,7 +618,8 @@ function supGraph(s, L) {
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L[i * n + j]) put(i, j, 1, D(i, j));
   const over = (t, u) => { if (u >= 0 && map[t] !== map[u]) put(map[t], map[u], 1, D(map[t], map[u]) + 2); };
   for (const b of S.buildings) if (!b.dead && b.built && b.link && mine(b.owner)) { const t = tIdx(b.x, b.y); over(t, b.type === 'viaduct' ? viaLink(t) : b.type === 'ropeway' ? ropeLink(t) : -1); }
-  if (S.tunnels) for (const T of S.tunnels) { const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); }
+  if (S.tunnels) for (const T of S.tunnels) { if (tunCave(T)) continue; const e = tunEnd(T, 0); if (e && mine(e.owner)) over(T.p[0], tunLink(T.p[0])); } // (not one into a cave: the caves lie in no territory; supCaves)
+  if (S.ug) supCaves(mine, (i, j, c, way) => { if (c < w[i * n + j]) { put(i, j, 4, c); G.ug = G.ug.filter((q) => !((q.i === i && q.j === j) || (q.i === j && q.j === i))); G.ug.push({ i, j, way }); } });
   for (const [id, u] of airLines()) { const b = getE(id); if (b && mine(b.owner)) { const t = tIdx(b.x, b.y); put(map[t], map[u], 3, D(map[t], map[u]) * 1.5 + 15); } }
   G.lanes = supLanes(s, own);
   for (const l of G.lanes) if (!supCut(l)) put(l.i, l.j, 2, D(l.i, l.j) * 1.5 + 10);
@@ -506,7 +675,7 @@ function supRate(u) {
 /**
  * Why mast m's chain is broken: back along the way its supply came, the first thing missing. [what, the mast there (id), the colony that did it
  * (-1), x, y (where to look)]: 1 a territory lost, 2 its sea lane blocked, 3 a Port at an end of it gone, 4 the Airship
- * line stopped, 5 the crossing gone (a bridge, a tunnel), 6 never linked, 7 the Command Base gone.
+ * line stopped, 5 the crossing gone (a bridge, a tunnel), 6 never linked, 7 the Command Base gone, 8 the way through the caves cut.
  */
 function supWhy(m, G) {
   const M = S.terr.m, n = G.n;
@@ -516,6 +685,7 @@ function supWhy(m, G) {
     const q = M[c.up - 1], i = c.id - 1, j = q.id - 1;
     if (!G.own[j]) return [1, q.id, q.o, q.x, q.y];
     if (!(G.w[i * n + j] < Infinity)) {
+      if (c.uk === 4) { const at = supCaveCut(G.s, i, j) || [q.x, q.y]; return [8, q.id, -1, at[0], at[1]]; }
       if (c.uk !== 2) return [c.uk === 3 ? 4 : 5, q.id, -1, q.x, q.y];
       for (const l of G.lanes) if ((l.i === i && l.j === j) || (l.i === j && l.j === i)) { const e = supCut(l), u = e && getE(e[3]); if (u) return [2, q.id, u.owner, Math.floor(u.x), Math.floor(u.y)]; }
       return [3, q.id, -1, q.x, q.y];
@@ -528,7 +698,7 @@ function supWhy(m, G) {
 function supBecause(w) {
   const q = ttyName(S.terr.m[w[1] - 1]);
   return w[0] === 1 ? `${q} was lost` : w[0] === 2 ? `an enemy Destroyer blocks the sea lane to ${q}` : w[0] === 3 ? `the sea lane to ${q} lost a Port` : w[0] === 4 ? `the Airship line to ${q} stopped`
-    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : 'no unbroken line leads to a Command Base';
+    : w[0] === 5 ? `the crossing to ${q} is gone` : w[0] === 7 ? 'the Command Base there is gone' : w[0] === 8 ? `the way through the caves to ${q} is cut` : 'no unbroken line leads to a Command Base';
 }
 /** Territories by name: 'Long Acre', 'Long Acre and Ring View', 'Long Acre, Ring View and 3 more'. */
 function supNames(l) { const n = l.map(ttyName); return n.length < 2 ? n[0] || '' : n.length < 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`; }
@@ -585,21 +755,22 @@ function supLanesOf(s) {
 /** Mast m changed hands: its supply starts afresh. */
 function supNew(m) { m.s = 0; m.up = 0; m.uk = 0; delete m.wy; delete m.sa; }
 
-/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile some mast's. */
-function ttyCheckSave(o, bad) {
+/** A save's S.terr (checkSave): plain numbers, the masts on the map, every tile of the surface (`rows` high) some mast's. */
+function ttyCheckSave(o, bad, rows) {
   const T = o.terr, obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), int = Number.isInteger, fin = Number.isFinite, who = (v) => int(v) && v >= -1 && v < o.players.length;
   if (!obj(T) || !Array.isArray(T.m) || !T.m.length || T.m.length > 64 || !Array.isArray(T.map) || !Array.isArray(T.clk) || T.clk.length !== o.players.length) bad();
-  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < o.H && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
-  if (T.map.length % 2 || T.map.length > 2 * o.W * o.H || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
+  if (!T.m.every((m, k) => obj(m) && m.id === k + 1 && int(m.n) && m.n >= 0 && m.n < 256 && int(m.x) && int(m.y) && m.x >= 0 && m.y >= 0 && m.x < o.W && m.y < rows && who(m.o) && who(m.by) && who(m.h) && fin(m.c) && m.c >= 0 && m.c <= TERR.take && fin(m.t) && (m.al === undefined || fin(m.al)))) bad();
+  if (T.map.length % 2 || T.map.length > 2 * o.W * rows || !T.map.every((v, k) => int(v) && (k % 2 ? v >= 0 && v < T.m.length : v > 0))) bad();
   if (T.sup != null) {
     const id = (v) => int(v) && v > 0;
     if (!obj(T.sup) || !Array.isArray(T.sup.b) || T.sup.b.length > 4096 || !T.sup.b.every((e) => Array.isArray(e) && e.length === 4 && id(e[0]) && id(e[1]) && int(e[2]) && e[2] >= 0 && id(e[3]))) bad();
-    if (!T.m.every((m) => (m.s === undefined || (int(m.s) && m.s >= 0)) && (m.up === undefined || (int(m.up) && m.up >= -1 && m.up <= T.m.length)) && (m.uk === undefined || (int(m.uk) && m.uk >= 0 && m.uk <= 3)) && (m.sa === undefined || fin(m.sa)) &&
+    if (!T.m.every((m) => (m.s === undefined || (int(m.s) && m.s >= 0)) && (m.up === undefined || (int(m.up) && m.up >= -1 && m.up <= T.m.length)) && (m.uk === undefined || (int(m.uk) && m.uk >= 0 && m.uk <= 4)) && (m.sa === undefined || fin(m.sa)) &&
       (m.wy === undefined || (Array.isArray(m.wy) && m.wy.length === 5 && m.wy.every(int) && m.wy[1] >= 1 && m.wy[1] <= T.m.length && m.wy[2] >= -1 && m.wy[2] < o.players.length)))) bad();
   } else if (T.m.some((m) => m.s !== undefined)) bad();
   let n = 0;
   for (let k = 0; k < T.map.length; k += 2) n += T.map[k];
-  if (n !== o.W * o.H || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
+  if (T.post !== undefined && T.post !== 1) bad();
+  if (n !== o.W * rows || !T.clk.every((v) => fin(v) && v >= 0) || !who(T.lead) || !fin(T.wn) || !fin(T.pay)) bad();
   for (const P of o.players) if (P.tty != null && !(obj(P.tty) && Array.isArray(P.tty.b) && P.tty.b.length <= 64 && P.tty.b.every((b) => obj(b) && int(b.m) && b.m >= 1 && b.m <= T.m.length && int(b.rid) && fin(b.t)))) bad();
 }
 /** The fingerprint's share (hashState): int and num are its own. */
@@ -647,7 +818,7 @@ function ttyRival(p) {
  */
 const TTY_AI = { every: 4, from: { easy: 210, medium: 150, normal: 110, hard: 80, warlord: 60, sovereign: 60 }, bands: { easy: 1, medium: 2, normal: 2, hard: 3, warlord: 3, sovereign: 4 }, scouts: 2, near: 7,
   rush: 240, guard: 0.3, strike: 80, give: 240, rest: 150, sea: 90, quiet: 5, link: 10, port: 90,
-  force: 5, swap: 240, soon: 90, sure: 2, gather: 90, settle: 40, from2: 150, stay: 150, skip: 180 };
+  force: 5, swap: 240, soon: 90, sure: 2, gather: 90, settle: 40, from2: 150, stay: 150, skip: 180, kit: 300 };
 
 /**
  * A computer colony grows outward (the owner, Dec 22 2026: "build and capture the zones naturally as they expand, maybe 1 zone past
@@ -682,12 +853,23 @@ function ttyBuilt(p) {
  * The next territory built up: one it holds without a building there first, else the nearest free one in reach. An Outpost by
  * its mast, on the side toward home, where its Workers can walk and no enemy gun reaches; what it builds next follows on that
  * land. A place where none can go (or whose Outpost keeps falling) is passed over for TTY_AI.skip s.
+ * By a mast it holds it may build however far that is from its land (ttyPost): so one it has landed at gets an Outpost too, its Workers brought
+ * by Ferry, one such site at a time beside the one at home, once it has a Ferry, and given up (its goods back) after TTY_AI.kit s with nobody there.
  */
 function ttySettle(p, lander, A, Z, foe) {
   if (S.time < TTY_AI.from2 || S.time - (A.st ?? -999) < TTY_AI.settle) return;
-  if (S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'outpost' && !b.built) || aiSiteCount(p) > (S.players[p].siteCap || aiLevel(p).maxSites) || !aiAffordable(p, 'outpost')) return;
+  const post = S.terr.post, zone = post ? seaZones() : S.zone, home = post && S.region ? seaHome(p, zone) : S.zone[tIdx(lander.x, lander.y)], over = (t) => !!post && zone[t] !== home;
+  let sea = false; // (a site across the water already)
+  if (post) for (const b of S.buildings.slice()) {
+    if (b.dead || b.built || b.owner !== p || b.type !== 'outpost' || !b.fromStore || !over(tIdx(b.x, b.y))) continue;
+    if (S.time - b.born > TTY_AI.kit && !b.builder && b.fw !== 6) undoSite(b); else sea = true;
+  }
+  const busy = S.buildings.some((b) => !b.dead && b.owner === p && b.type === 'outpost' && !b.built && !(b.fromStore && over(tIdx(b.x, b.y)))); // (one going up at home: it holds up the next there, not one over the water)
+  if ((busy && !post) || aiSiteCount(p) > (S.players[p].siteCap || aiLevel(p).maxSites) || !aiAffordable(p, 'outpost')) return;
   const T = S.terr, map = ttyMap(), sk = A.sk || (A.sk = {}), hz = S.zone[tIdx(lander.x, lander.y)];
-  const l = T.m.filter((m) => { const k = m.id - 1; return !Z.b[k] && Z.r[k] && (m.o === p || m.o < 0) && foe[k] < 2 && S.time >= (sk[m.id] || 0); })
+  const boat = !!post && S.bots.some((u) => !u.dead && u.owner === p && BOTS[u.type].ferry);
+  const has = post ? S.buildings.filter((b) => !b.dead && !b.built && b.owner === p && b.type === 'outpost').map((b) => map[tIdx(b.x, b.y)]) : []; // (one going up there already, for whatever need: aiDryUp, aiNukeFort)
+  const l = T.m.filter((m) => { const k = m.id - 1; return !Z.b[k] && !has.includes(k) && (over(tIdx(m.x, m.y)) ? !sea && (Z.r[k] || (m.o === p && boat)) : Z.r[k] && !busy) && (m.o === p || m.o < 0) && foe[k] < 2 && S.time >= (sk[m.id] || 0); })
     .sort((a, b) => (a.o === p ? 0 : 1) - (b.o === p ? 0 : 1) || dist2(a.x, a.y, lander.x, lander.y) - dist2(b.x, b.y, lander.x, lander.y) || a.id - b.id);
   if (!l.length) return;
   A.st = S.time;
@@ -695,7 +877,7 @@ function ttySettle(p, lander, A, Z, foe) {
   sk[m.id] = S.time + TTY_AI.skip;
   for (let j = Math.max(1, m.y - 14); j <= Math.min(S.H - 2, m.y + 14); j++) for (let i = Math.max(1, m.x - 14); i <= Math.min(S.W - 2, m.x + 14); i++) {
     const t = tIdx(i, j);
-    if (map[t] !== m.id - 1 || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.fert[t] || (S.owner[t] !== p && !(S.owner[t] < 0 && inReach(p, t)))) continue;
+    if (map[t] !== m.id - 1 || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || S.res[t] || S.ramp[t] || S.fert[t] || (S.owner[t] !== p && !(S.owner[t] < 0 && (inReach(p, t) || (post && ttyPost(p, t)))))) continue;
     const d = dist(i, j, m.x, m.y);
     if (d >= 2) c.push([Math.abs(d - 3) + dist(i, j, lander.x, lander.y) * 0.15, t]);
   }
@@ -704,7 +886,7 @@ function ttySettle(p, lander, A, Z, foe) {
     const t = c[k][1], i = t % S.W, j = (t / S.W) | 0;
     if (gunCovers(p, t) || dangerAt(p, i, j) || rivalLandNear(p, i, j, 3)) continue;
     asked++;
-    if (!canPlace(p, 'outpost', i, j, true).ok || wouldBlock(t) || (z === hz && diffAtLeast('hard') && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
+    if (!canPlace(p, 'outpost', i, j, true).ok || wouldBlock(t) || (z === hz && !over(t) && diffAtLeast('hard') && aiOverreach(p, i, j, AI_WALK.site, false))) continue;
     const r = placeSite(p, 'outpost', i, j);
     if (r.ok) { S.players[p].lastExpand = S.time; if (r.building && m.o === p) r.building.prio = 'high'; }
     return;

@@ -485,7 +485,7 @@ function acctTick() {
 function acctMenuIdle() {
   if (UI.inGame || $('screen-menu').hidden || UI.menuView !== 'home') return false;
   for (const el of document.querySelectorAll('.screen')) if (!el.hidden && el.id !== 'screen-menu' && el.id !== 'screen-account') return false;
-  return !document.querySelector('#m-picker:not([hidden]), .m-pop:not([hidden])');
+  return !document.querySelector('#m-picker:not([hidden])');
 }
 
 /**
