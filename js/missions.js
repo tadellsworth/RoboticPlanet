@@ -3244,7 +3244,7 @@ const MISSIONS = [
       'The last landing: high canyon rims, a river far below and a seasoned rival.',
       'A <b>Keep</b> houses 25 warbots (6 fire from it) and toughens Walls near it. <b>Vulcan Bombers</b> fly from an Airfield.',
       'If their bombers come, a siren sounds: <b>Flak Guns</b> fill the sky round what they guard.',
-      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer.',
+      'Then free play: Domination, Uplinks, Territories, free-for-alls of 3-4 colonies, 2 vs 2 teams and Multiplayer. <b>Contingency</b> is a war for the whole globe, alone or with friends.',
       'Custom Game picks the map type, size, terrain, resources, biome and seed. Beaten rivals may surrender.',
     ],
     mode: 'versus', seed: 8803, size: 1, rough: 2, rich: 3, biome: 'polar', shape: SHAPE_PRESETS.findIndex((p) => p.grandCanyon), style: 'balanced', // (Canyon maze until it was removed)

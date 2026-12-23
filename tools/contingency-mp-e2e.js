@@ -336,7 +336,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const P of [A, B]) await lay(P, 'against');
       // Riley has the ground Tess has ordered a group into
       for (const P of [A, B]) await P.evaluate(() => { const t = LAID.O[0][1]; for (const R of new Set([CGP.G.base, CGP.G.run])) { R.t[t].owner = 1; R.t[t].fort = 1; } });
-      await A.evaluate(() => { const [g, t] = LAID.O[0]; cgDo('order', contGroups(CG.run, 0)[g] ? contGroups(CG.run, 0)[g].id : g, [t]); if (CG.sheet) cgSheet(null); CG.sel = t; cgSync(); });
+      await A.evaluate(() => { const [g, t] = LAID.O[0]; cgDo('order', g, [t]); if (CG.sheet) cgSheet(null); CG.sel = t; cgSync(); });
       const ordered = await A.evaluate(() => Object.keys(CG.run.orders).length);
       check('their territory\'s card offers a truce', await until(A, () => /Offer a truce/.test((document.querySelector('.cg-truce') || {}).textContent || '')), await txt(A, '#cg-card'));
       await A.click('.cg-truce [data-x="m-ask"]');
