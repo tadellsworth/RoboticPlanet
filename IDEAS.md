@@ -311,6 +311,7 @@ air war, which come first.
 - **The Command Base is sealed:** it keeps working when its own dome breaks.
 - **The regular robots, waterproofed:** the same ones with a look of their own down there.
 - **No planes under water: submarines take their place,** as spacecraft do in space.
+- **Two players, for now;** a bigger one for four could follow.
 
 **Proposed (not yet the owner's calls):**
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
@@ -325,6 +326,10 @@ air war, which come first.
   troop sub (the Dropship), an attack sub (the Gunship; torpedoes, strong against domes and other subs). They capture
   nothing. They're loud, and turrets hear them coming, unless they drift on a current with the engines off. A torpedo
   turret does Flak's job. No surface ships.
+- **The layout,** the two halves alike: a shelf at each end with the base's dome, mines, kelp and one small cave; across
+  the middle a strip between two trenches, with the biggest cave and the hot vents, so whoever holds it has the best
+  factory site on the map. A bridge over each trench for robots, subs anywhere. A current along each side, the two
+  running opposite ways: a fast, quiet way toward the enemy for each.
 - **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
   weather (faster with them, slower against), kelp to hide in and cut for Fiber. Always dark.
 - **No Murmur at first,** as in space; perhaps something in the trench later.
