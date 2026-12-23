@@ -1849,7 +1849,7 @@ README "Territories", with no winner at the 60-minute cap since rivals grow outw
 - **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3, and left to play on it is won by territories at 62. One mast
   goes back and forth by sea, four times in the hour and about ten minutes or more apart, and each time a clock starts or stops.
 
-**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), with the **Global War** button on the
+**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), **Global War** under Mode on the
 Custom screen: a first version is built (Dec 22 2026, README "Ithaca I and the Global War"), for the owner to try before any new art. To say after playing
 it: does a game last as long as it should; are the seas the right width (`STRAIT in tools/atlas/world_table.py`); is the ice worth having as
 territory (long, poor, hard to guard); is the west too well off: over the isthmus at Tallpine
@@ -1889,7 +1889,7 @@ Proposed for it, none built:
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
 **Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
-and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+and Global War turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
 towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
 came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.

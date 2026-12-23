@@ -6,12 +6,14 @@
 //     ground and never the coasts.
 //  3. The rules: a Port and a crossing from every continent, no nests on a home, 15 of 25 for 10 minutes, 120 robots a colony.
 //  4. The same game twice, and from a save half way, is the same game; a save from another shape of the planet still loads.
+//  5. The landing sites to pick from (WORLD_STARTS): each pair, either way round, on its own two territories, neither in the dark; kept in a save;
+//     a game without one as ever. (How even they are: tools/world-starts.js.)
 // After a change to the atlas (tools/atlas), this is what says whether the planet still works as a battlefield.
 // Run: node tools/world-map-test.js [seeds] [report=1]   (about two minutes)
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
-const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map(js).join('\n');
+const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam'].map(js).join('\n');
 const mk = () => new Function('sfx', src + '\nreturn (code) => eval(code);')(() => {});
 const seeds = +process.argv[2] || 20, report = process.argv.includes('report=1');
 let fails = 0;
@@ -110,6 +112,30 @@ G(`globalThis.__start = (seed, o) => newGame({ shape: SHAPE_PRESETS.findIndex((s
   const bad = JSON.parse(G(`(() => { const no = []; for (const f of [(o) => { delete o.region; }, (o) => { o.world.home = [0]; }, (o) => { o.world = null; }, (o) => { o.region = Array.isArray(o.region) ? o.region.slice(1) : 'x'; }]) { const o = JSON.parse(globalThis.__save); f(o); try { deserializeGame(JSON.stringify(o)); no.push(f.toString().slice(0, 60)); } catch (e) { /* refused */ } } return JSON.stringify(no); })()`));
   check('broken ones are refused', !bad.length, bad);
   console.log(`  a save three minutes in: ${(save.length / 1024).toFixed(0)} KB`);
+}
+
+{ // 5. The landing sites.
+  const r = JSON.parse(G(`(() => {
+    const A = worldLayout(), bad = [], dark = [], seen = new Set(), first = [];
+    for (let v = -WORLD_STARTS.length; v <= WORLD_STARTS.length; v++) {
+      if (!v) continue;
+      __start(40 + v, { landing: v, movingNight: true, localStorms: true });
+      const D = WORLD_STARTS[Math.abs(v) - 1], want = v > 0 ? [D.a[0], D.b[0]] : [D.b[0], D.a[0]], L = S.players.slice(0, 2).map((P) => getE(P.lander)), on = L.map((b) => { const t = A.list[A.terr[tIdx(b.x, b.y)]]; return t && t.id; }), home = S.world.home.map((k) => CONT_TERR[k][0]);
+      if (String(on) !== String(want) || String(home) !== String(want) || S.settings.landing !== v || !S.terr || S.terr.m.length !== 25) bad.push([v, want, on, home]);
+      const n = [0, 1].map((p) => { for (let t = 0; t < 720; t += 3) { S.time = t; if (darkAt(L[p].x, L[p].y)) return t; } return 720; }); S.time = 0;
+      if (Math.min(...n) < 180 || Math.max(...n) < 490 || Math.max(...n) > 500) dark.push([v, n]);
+      seen.add(home.slice().sort().join()); if (v > 0) first.push(D.name + ' ' + n.map((t) => (t / 60).toFixed(1)).join(' and '));
+    }
+    // (Without one, or with a value that isn't one: the planet's own pair, and nothing in the settings; no other map takes one.)
+    __start(5); const own = hashState() >>> 0, none = !('landing' in S.settings), odd = [0, 7, -7, 1.5, '2', null].every((v) => { __start(5, { landing: v }); return !('landing' in S.settings) && hashState() >>> 0 === own; });
+    __start(5, { shape: 0 }); const o0 = hashState() >>> 0; __start(5, { shape: 0, landing: 3 }); const other = !('landing' in S.settings) && hashState() >>> 0 === o0;
+    __start(5, { landing: -4 }); const s = serializeGame(), h = hashState() >>> 0; __start(5); deserializeGame(s); const kept = S.settings.landing === -4 && hashState() >>> 0 === h;
+    const no = [0, 7, 1.5, '3', null, {}].filter((v) => { const o = JSON.parse(s); o.settings.landing = v; try { deserializeGame(JSON.stringify(o)); return true; } catch (e) { return false; } });
+    return JSON.stringify({ bad, dark, n: seen.size, of: WORLD_STARTS.length, none, odd, other, kept, no, first });
+  })()`));
+  check(`${r.of} pairs of landing sites, either way round, each on its own two territories`, !r.bad.length && r.n === r.of && r.of === 6, r);
+  check(`neither lands in the dark (first night, minutes: ${r.first.join('; ')})`, !r.dark.length, r.dark);
+  check('a game without one, and any other map, as ever; kept in a save; broken ones refused', r.none && r.odd && r.other && r.kept && !r.no.length, r);
 }
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);
