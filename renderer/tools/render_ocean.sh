@@ -4,7 +4,7 @@
 #   tools/render_ocean.sh robots [a|b|c]  out/deep/deep-<v>-map|hero.png                       (b)
 #   tools/render_ocean.sh sub [a|b|c]     out/sub/sub-<v>-map|hero.png, sub-<v>-0|1|drift.png  (b)
 #   tools/render_ocean.sh kelp [a|b|c]    out/kelp/kelp-<v>-hero|map|stages.png                (c)
-#   tools/render_ocean.sh fish|shark|squid [a|b|c]  out/sea_<k>/sea_<k>-<v>-hero|map|0.png, the big fish -big.png  (fish: not picked yet, shark: b, squid: a)
+#   tools/render_ocean.sh fish|shark|squid [a|b|c]  out/sea_<k>/sea_<k>-<v>-hero|map|0.png, the big fish -big.png  (fish: mostly a, some b; shark: b; squid: a)
 # The scenes are b/pdome.js, rob_deep.js, attacksub.js, kelp.js, sea_fish.js, sea_shark.js and sea_squid.js; post/ocean/ lays the sea
 # over them. The animals' map pictures show robots b and sub b, which are rendered first when missing. OCEAN_OUT moves out/.
 set -e
