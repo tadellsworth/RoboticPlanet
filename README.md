@@ -5821,7 +5821,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **The Lore guide** (`#screen-lore`, `openLore`/`closeLore`/`initLore` in `js/ui.js`): the small **Lore** button in the
   main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in twelve pages (Terrafall, The Arrival clock,
   Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The garden, The Murmur, Accord standards, Your colony),
-  in the archive's own voice: Earth's fate is never stated, only hinted (an unreviewed second reading of "terrafall",
+  in the archive's own voice: the war ravaged Earth, and whether Earth or mankind survived it is left open (LORE.md, "The question of Earth"; The Arrival clock's
+  "What is on file about home"), with hints both ways (an unreviewed second reading of "terrafall",
   "no ark construction update on file after T−14", the *Wren*'s waystation last answering at T−2). It pages like the How
   to play, on the same code (`pagerInit`/`pagerShow`, `HELP_PAGER` and `LORE_PAGER`): it opens on its first page, which
   lists the rest; a picker stays on top, Previous / Next end each page, ← → turn them; Esc, Back or a phone's Back
