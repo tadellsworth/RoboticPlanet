@@ -4668,9 +4668,10 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     100 between them), dealt evenly (`ord.acc`, `P.cmdAcc`), a full or cut-off one passed over; the rest as without
     commanders (Reinforce groups, priority, Reserve, fronts). A front's Auto passes over one a commander leads; **Send
     here** on it adds the recruits to the commander's group.
-  - *Interface* (end of `js/fronts.js`): Assign a commander, the picks on the map, its part of the group's panel, the line
-    or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
-  - Tests: `commander-test.js`, `commander-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
+  - *Interface* (end of `js/fronts.js`): Assign a commander (on a front: whom it takes, with the robots stationed in
+    a Barracks, Outpost or Keep offered by kind of building, one staying in each: `cmdFrontTakes`), the picks on the map, its
+    part of the group's panel, the line or way in on the map, minimap and command view. `CMD_SAYS` is what the card says.
+  - Tests: `commander-test.js`, `commander-e2e.js`, `commander-posts-e2e.js`; benches: `commander-bench.js`, `harass-bench.js`, `commander-games.js` (see Tests).
 - **Saving:** solo games keep up to five restore points about a game minute apart in localStorage
   (`terrafall.restorePoints.v1`: the newest first, each `{ time, json, at }`, `at` the real time it was kept; a full
   storage drops the oldest until the rest fit). The pause menu's **Restore points** item (`#p-checkpoint-group`,

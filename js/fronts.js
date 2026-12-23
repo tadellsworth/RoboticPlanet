@@ -577,25 +577,42 @@ const CMD_STYLE_HOW = [
 ];
 /** The commander leading front fid's army (the group with most robots there), if any. */
 function frontCmdGroup(me, fid) { return frontGroups(me, fid).find((g) => cmdOn(g)) || null; }
-/** What a commander for front fid would take: { ids (its army but for those stationed in Outposts and Keeps), gid (the Army Group it goes on, 0 a new one), from (the groups that lose robots to it) }. */
-function cmdFrontTakes(me, fid) {
-  const ids = frontArmy(me, fid).filter((id) => { const u = getE(id); return u && !postOf(u); });
+/**
+ * What a commander for front fid would take: { ids (its army but for those stationed in a building: a Barracks, an Outpost,
+ * a Keep), gid (the Army Group it goes on, 0 a new one), from (the groups that lose robots to it), posts (the stationed ones
+ * it could take too, by the kind of building: { type: { n, at (how many buildings) } }; one stays in each: armyIds), also (the
+ * kinds it does take) }. `also` unset: none of them, or all of them when the front has nobody else.
+ */
+function cmdFrontTakes(me, fid, also) {
+  const last = new Set(); // (a building with nobody inside at the moment, its robots out on patrol: one of those stays its own)
+  const all = frontArmy(me, fid).map(getE).filter((u) => { const b = u && postOf(u); if (!b || (b.garrison || []).some((id) => id !== u.id) || last.has(b.id)) return !!u; last.add(b.id); return false; }), posts = {}, at = {};
+  for (const u of all) { const b = postOf(u); if (b) { (posts[b.type] = posts[b.type] || { n: 0, at: 0 }).n++; (at[b.type] = at[b.type] || new Set()).add(b.id); } }
+  for (const t in posts) posts[t].at = at[t].size;
+  also = also || (all.some((u) => !postOf(u)) ? [] : Object.keys(posts));
+  const ids = all.filter((u) => { const b = postOf(u); return !b || also.includes(b.type); }).map((u) => u.id);
   let gid = 0; const from = [];
   for (const g of frontGroups(me, fid)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (!gid && n * 2 >= ids.length && n) gid = g.id; }
   for (const g of agList(me)) { const n = ids.filter((id) => getE(id).grp === g.id).length; if (n && g.id !== gid) from.push([g, n]); }
-  return { ids, gid, from };
+  return { ids, gid, from, posts, also };
 }
+/** Where stationed robots are, in words: "the Barracks", "2 Outposts". */
+function cmdPostWord(t, k) { const n = BDEFS[t].name; return k > 1 ? `${k} ${n.endsWith('s') ? n : n + 's'}` : `the ${n}`; }
 
-/** The "Assign a commander" panel: for a front's army (fid) or a group (gid). Style first, then its goal, picked on the map. */
-function openCmdSheet(fid, gid) {
-  const f = fid ? frontById(fid) : null, T = f ? cmdFrontTakes(ME, fid) : { ids: [], gid, from: [] }, g = T.gid ? agById(T.gid) : null;
-  if (f && !T.ids.length) { sfx('error'); toast('There are no robots there a commander could take: those stationed in Outposts and Keeps stay there.', 'info'); return; }
+/**
+ * The "Assign a commander" panel: for a front's army (fid) or a group (gid). Whom it takes (`also`: the stationed ones picked
+ * too, cmdFrontTakes), its style, then its goal, picked on the map.
+ */
+function openCmdSheet(fid, gid, also) {
+  const f = fid ? frontById(fid) : null, T = f ? cmdFrontTakes(ME, fid, also) : { ids: [], gid, from: [] }, g = T.gid ? agById(T.gid) : null;
+  const kinds = f ? Object.keys(T.posts) : [];
+  if (f && !T.ids.length && !kinds.length) { sfx('error'); toast('That front has no robots to spare for a commander: the last one in each building stays there. Send some more to it first.', 'info'); return; }
   if (!f && !g) return;
   setMode('normal');
   UI.cmdStyle = UI.cmdStyle ?? 1;
-  const n = f ? T.ids.length : agMembers(g).length, full = f && !g && agMine().length >= AGROUP.max;
+  const n = f ? T.ids.length : agMembers(g).length, left = kinds.filter((t) => !T.also.includes(t)), full = f && !g && agMine().length >= AGROUP.max;
   const kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
-  const takes = f ? kv('It takes', `the ${n} robot${n > 1 ? 's' : ''} on this front`) + kv('Into', g ? `the ${g.name}` : 'a new Army Group') + T.from.map(([q, k]) => kv(`Out of the ${q.name}`, `${k} of them`)).join('') + kv('Left alone', 'those stationed in Outposts and Keeps')
+  const takes = f ? kv('It takes', n ? `${n} robot${n > 1 ? 's' : ''} on this front` : '<span class="err">nobody yet: pick some below</span>') + (n ? kv('Into', g ? `the ${g.name}` : 'a new Army Group') : '') + T.from.map(([q, k]) => kv(`Out of the ${q.name}`, `${k} of them`)).join('') +
+    (kinds.length ? `<div class="section-label">Stationed here <span class="label-note">click to take them too, or leave them</span></div><div class="ag-row" id="cmd-posts">${kinds.map((t) => `<button class="btn${T.also.includes(t) ? ' on' : ''}" data-t="${t}" aria-pressed="${T.also.includes(t)}">${T.posts[t].n} in ${cmdPostWord(t, T.posts[t].at)}</button>`).join('')}</div><p class="hint">${left.length ? `Left alone: those in ${left.map((t) => cmdPostWord(t, T.posts[t].at)).join(' and ')}. ` : ''}One robot always stays in each building, and new ones fill it up again.</p>` : '')
     : kv('It takes over', `the ${g.name}: ${n} robot${n === 1 ? '' : 's'}`);
   openSheet('cmdnew', g ? g.id : 0, `<div class="sheet-title"><div><h3>Assign a commander</h3><p class="sub" id="cmd-for"></p></div></div>
     <p class="desc">A commander runs an army for you. Take it back at any time: <b>Dismiss commander</b> leaves an ordinary group on Hold.</p>
@@ -607,7 +624,9 @@ function openCmdSheet(fid, gid) {
   const paint = () => { for (const b of $('cmd-styles').children) b.classList.toggle('on', +b.dataset.v === UI.cmdStyle); $('cmd-st-how').textContent = CMD_STYLE_HOW[UI.cmdStyle]; };
   for (const b of $('cmd-styles').children) b.onclick = () => { sfx('click'); UI.cmdStyle = +b.dataset.v; paint(); };
   paint();
+  if (kinds.length) for (const b of $('cmd-posts').children) b.onclick = () => { sfx('click'); const t = b.dataset.t; openCmdSheet(fid, 0, T.also.includes(t) ? T.also.filter((q) => q !== t) : [...T.also, t]); };
   if (full) return;
+  if (!n) { for (const b of document.querySelectorAll('#sheet .cmd-goals .btn')) b.disabled = true; return; }
   $('cmd-hold').onclick = () => cmdStartPick(T.gid, T.ids, 'line', UI.cmdStyle);
   $('cmd-push').onclick = () => cmdStartPick(T.gid, T.ids, 'push', UI.cmdStyle);
   $('cmd-harass').onclick = () => cmdStartPick(T.gid, T.ids, 'harass', UI.cmdStyle);
