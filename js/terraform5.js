@@ -486,7 +486,7 @@ function t5WinCard() {
   const dot = el.querySelector('.ev-dot'); dot.style.background = T5_COL.green; dot.style.color = T5_COL.green;
   el.querySelector('.wc-head').textContent = `Made ready: green ${Math.round(goal * 100)}% of the land`;
   el.querySelector('.ev-time').textContent = rate > 0 && v < goal ? `~${Math.round((goal * 100 - v * 100) / rate)} min` : '';
-  el.querySelector('.win-rows').innerHTML = `<span class="wn">${esc(callsign(ME))}</span><span class="win-bar" style="--c:${T5_COL.green}"><i style="width:${Math.min(100, (v / goal) * 100).toFixed(1)}%"></i><b style="left:100%"></b></span><span class="wp">${Math.floor(v * 100)}%</span>`;
+  liveHtml(el.querySelector('.win-rows'), `<span class="wn">${esc(callsign(ME))}</span><span class="win-bar" style="--c:${T5_COL.green}"><i style="width:${Math.min(100, (v / goal) * 100).toFixed(1)}%"></i><b style="left:100%"></b></span><span class="wp">${Math.floor(v * 100)}%</span>`);
   const k = S.gm.k;
   el.querySelector('.win-note').textContent = `${rate ? `${rate > 0 ? '+' : ''}${rate.toFixed(1)}% a minute. ` : ''}Groves ${k[4]}, shifted ${k[3]}, wet ${k[2]}, soil and graded ${k[1]} tiles. Tap for the Greening panel.`;
   UI.winMini = ` <span class="win-mini"><i style="background:${T5_COL.green}"></i>${Math.floor(v * 100)}%</span>`;

@@ -4547,7 +4547,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   a front's army picked by F or a card carries `spec.front` and counts `stats.frontSent` (Standing Orders' goal).
   Tests: `fronts-test.js` (assignment on Long haul and four colonies, hysteresis, merge and split, loose fronts and the
   cap, by hand, the hash untouched, F, F twice, F then a number, reinforcements in lockstep), `fronts-e2e.js` (the
-  cards, the real keys, the menu, the command view and minimap, frame time with 90+ units).
+  cards, the real keys, the menu, the command view and minimap, frame time with 90+ units),
+  `lost-clicks-e2e.js` (a click on a card isn't lost to its redraw: see Testing).
 - **Territories** (a Victory, Dec 2026; rules, layout, computer play and save check in `js/territories.js`, its look in
   `js/territories-ui.js`; numbers in `TERR`; state in `S.terr`, which no other game has, so they hash as before).
   - *Layout* (`ttyPlace`, from `newGame`): 8, 10, 10, 12, 16 or 20 masts by map size, in sets by the map's symmetry
@@ -8489,6 +8490,18 @@ with a colony's army under two commanders (or two plain groups, or the computer'
 back what the commanders aren't given in the Reserve, and answer every request with Send, or with Ignore. The harass bench
 plays a computer game for 12 minutes to have a colony to raid, then gives the same army a Harass commander or a Raid order
 for 10 more, and counts what the enemy lost against what we did.
+
+```bash
+node tools/lost-clicks-e2e.js [index.html]
+```
+
+Clicks on what redraws itself (about a minute, a browser): a button replaced between the press and the release gets no
+click, so whatever a timer or the quarter-second HUD redraw makes again waits while it is pressed (`pressIn`, `liveHtml`
+and `afterPress` in `js/ui.js`; use them for anything new that rebuilds its HTML while the game runs). With a real mouse,
+through redraws with new numbers: a front's card, an Army Group's card and that card dragged onto the map, a commander's
+Send and Ignore, the goal card, the count of Workers, a message's Go and a Lab's Research button all count; the cards go
+on changing after, and when a release never comes; a card or a request gone by the release does nothing. Give it the
+`index.html` of an older copy to see it fail there.
 
 ```bash
 node tools/troop-carrier-test.js

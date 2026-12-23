@@ -89,7 +89,7 @@ function renderPad(b) {
   const el = $('sh-pad');
   if (!el) return;
   const cs = padCraft(b), sig = cs.map((u) => u.id + craftStatus(u)).join('|');
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   el.innerHTML = cs.length ? cs.map((u) => `<div class="kv army-row"><span><b>${BOTS[u.type].name}</b>: ${craftStatus(u)}</span><span><button class="btn small" data-bot="${u.id}">Open</button></span></div>`).join('') : '<p class="hint">None yet.</p>';
   for (const btn of el.querySelectorAll('button[data-bot]')) btn.onclick = () => { const u = getE(+btn.dataset.bot); if (u && !u.dead) { sfx('click'); openBotSheet(u); } };

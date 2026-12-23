@@ -16,6 +16,7 @@ const NEWS = [
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
     ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],
+    ['Every click counts', 'Cards, messages and panels that change during a battle no longer lose a click made at that moment.'],
     ['Paving marks', 'Marking a road to pave now shows one continuous road, and road lines stay sharp at night.'],
   ] },
   { at: '2026-12-22', when: 'December 22', title: 'Territories and commanders', items: [
