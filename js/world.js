@@ -8216,7 +8216,7 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     for (const c of ['stock', 'inc']) if (b[c] != null) { if (!obj(b[c])) bad(); for (const g in b[c]) if (!ownKey(GOOD, g)) bad(); }
     if (b.route != null) deal(b.route); // a Trade Terminal's route
     // an Earthworks site's job (TERRA): raise or lower to a level, fill or dig
-    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.top)) bad();
+    if (b.tf != null && !(b.type === 'earthwork' && obj(b.tf) && ['up', 'down', 'fill', 'dig', 'soil', 'clear', 'bank', 'trench', 'teeth', 'ewfix', 'cave', 'unramp'].includes(b.tf.k) && Number.isInteger(b.tf.to) && b.tf.to >= 0 && b.tf.to <= TERRA.high && Number.isInteger(b.tf.n) && b.tf.n >= 1 && b.tf.n <= TERRA.high)) bad();
     if (b.type === 'earthwork' && b.tf == null) bad();
     if (b.keepStaff != null && b.keepStaff !== 1) bad(); // (Keep staffed: ORDERS.keepStaff)
     if ((b.cy != null && !(b.cy === 1 && CONTAINER.on.includes(b.type))) || (b.cyAt != null && !Number.isFinite(b.cyAt)) || (b.cyN != null && !Number.isSafeInteger(b.cyN))) bad(); // (a yard: CONTAINER; its boxes handled)

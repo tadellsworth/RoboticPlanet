@@ -8603,7 +8603,7 @@ them.
   (taken for a Troop Carrier's rider with no ride), a Grader more than a full charge from its Fuel Station, warbots
   called to one Troop Carrier over and over, a commander told to keep more than five territories, a Harass commander's
   pack of more than 40, a nest withered by an Atmosphere Engine at nightfall, Terraform jobs on Sky islands' level 5
-  ground (`TERRA.high`, the highest a map has; a job raises ground to `TERRA.top`), and any game with a cave reaching
+  ground (`TERRA.high`, the highest a map has; a job raises ground to `TERRA.top`) or one job taking it down more than four levels, and any game with a cave reaching
   more than 60 tiles from its middle (the biggest maps). Those saves open now. A new state or
   a wider limit in the game needs its line in `checkSave` as well. A save from before Dec 17 2026 holding robots of the removed type
   `rocket` loads without them, their shells in flight, haulers' Ammo runs to them and Foundry orders for them, nothing

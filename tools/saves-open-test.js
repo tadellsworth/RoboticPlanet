@@ -8,7 +8,8 @@
 //  4. A commander told to take and keep more than five territories.
 //  5. A Harass commander sending more than 40 robots as one pack.
 //  6. A Murmur nest whose tunnels an Atmosphere Engine has withered, at nightfall.
-//  7. Terraforming on ground of level 5 and 6, on Sky islands.
+//  7. Terraforming on ground of level 5 and 6, on Sky islands, and Flatten taking a lone pillar there down more than four
+//     levels in one job.
 //  8. A cave under a big map that reaches more than 60 tiles from its middle (that whole game could not be opened, ever).
 //  Saves already made in those states open too.
 // Run: node tools/saves-open-test.js
@@ -126,6 +127,21 @@ for (const n of [6, 10]) {
     for (const tool of ['soil', 'bank', 'trench', 'teeth']) for (const [, t] of high) { const r = applyOrder(0, 'terraform', [tool, [t]]); if (r && r.placed) { out.push([tool, getE(S.bAt[t]).tf.to]); break; } }
     let top = 0; for (const e of S.elev) top = Math.max(top, e); return { out, top, high: TERRA.high };`);
   check('Terraform jobs on level 5 ground on Sky islands: the game opens again and plays on the same', r.out.length >= 3 && r.out.every((e) => e[1] >= 5) && r.top <= r.high && same(c).ok, r);
+}
+{
+  const SKY = run(mk(), `return SHAPE_PRESETS.findIndex((p) => p.name === 'Sky islands');`);
+  const c = mk();
+  const r = run(c, `${GAME({ seed: 20, size: 1, rough: 2, rich: 1, shape: SKY })}
+    const free = (t) => S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.ramp[t], low = (t) => free(t) && S.elev[t] <= 1;
+    for (let t = 0; t < S.elev.length; t++) {
+      if (!free(t) || S.elev[t] < 5 || !tfSides(t).every((u) => S.terrain[u] !== T_GROUND || S.elev[u] <= 1) || !tfSides(t).some(low)) continue;
+      const v = tfSides(t).find(low), o = []; for (let u = 0; u < S.elev.length; u++) if (low(u) && S.zone[u] === S.zone[v] && !tfSides(t).includes(u)) o.push([dist2(u % S.W, (u / S.W) | 0, t % S.W, (t / S.W) | 0), u]);
+      o.sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (!o.length) continue;
+      addBuilding(0, 'outpost', o[0][1] % S.W, (o[0][1] / S.W) | 0, true); simStep(SIM_STEP); // (a foothold on the canyon floor)
+      const r = applyOrder(0, 'terraform', ['flatten', [t], S.elev[v]]); return { r, from: S.elev[t], tf: r && r.placed ? getE(S.bAt[t]).tf : null };
+    }
+    return { why: 'no pillar' };`);
+  check('... and so does Flatten on a lone pillar there, more than four levels in one job', !!r.tf && r.tf.n > 4 && same(c).ok, r);
 }
 
 // ---- 8. A very wide cave
