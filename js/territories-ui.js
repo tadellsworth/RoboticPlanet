@@ -410,19 +410,3 @@ function cmdTerrGoal(o) {
   const cut = l.filter((m) => m.o >= 0 && !foes(m.o, ME) && supState(m) > 1).length;
   return `Take and keep ${l.length <= 3 ? l.map((m) => esc(ttyName(m))).join(', ') : `${l.length} territories`} (${h} of ${l.length} held${cut ? `, <span class="err">${cut} out of supply</span>` : ''})`;
 }
-/** Its picture on the map: a ring at each mast picked, filled once it is ours (while picking: the whole territory shaded). */
-function drawCmdTerr(ctx, pts, c, P, z, pick) {
-  for (const p of pts) {
-    const m = ttyMastAt(tIdx(p[0], p[1])), q = P(p), r = Math.max(5, z * 0.72);
-    if (!m) continue;
-    if (pick) {
-      const a = ttyMap(), W = S.W, x0 = q[0] - (m.x + 0.5) * z, y0 = q[1] - (m.y + 0.5) * z;
-      ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = c;
-      for (let j = 0; j < S.H; j++) for (let i = 0; i < W;) { if (a[j * W + i] !== m.id - 1) { i++; continue; } let e = i; while (e < W && a[j * W + e] === m.id - 1) e++; ctx.fillRect(x0 + i * z, y0 + j * z, (e - i) * z, z); i = e; }
-      ctx.restore();
-    }
-    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
-    if (m.o >= 0 && !foes(m.o, ME)) { ctx.save(); ctx.globalAlpha *= 0.3; ctx.fillStyle = c; ctx.fill(); ctx.restore(); }
-    cmdStroke(ctx, c, z < 6 ? 1.2 : 2.5);
-  }
-}

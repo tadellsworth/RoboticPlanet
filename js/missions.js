@@ -2630,6 +2630,7 @@ const MISSIONS = [
       '<b>Raid</b> hits the enemy\'s economy in an area (roads and track too), round their guns, and comes home when it turns costly.',
       '<b>Behaviours</b> in the panel: when they pull out for repairs, how they reload, how far they chase.',
       'New warbots fill armies under their target size, in batches; the rest are in no army, on the last lines of the column. <kbd>Tab</kbd>: the command view.',
+      'Each commander\'s order is drawn on the map in its army\'s colour: a line with teeth where it holds, a broad arrow where it is going. <kbd>Shift</kbd>+<kbd>Q</kbd> hides and shows them.',
       'A <b>Refit Works</b> (Defend tab) refits one kind of robot at a time, Mk II and up: every one you have, and every one built after.',
     ],
     // (refit: the Refit Works, which missions otherwise leave out: refitOn. Free play has it only with Upgrades on Full.)

@@ -10673,6 +10673,8 @@ function render(dtReal) {
   if (R.ghost) drawRanges(ctx, R.ghost.type, R.ghost.x, R.ghost.y, ox, oy, z, 0);
   if (typeof drawReach === 'function' && R.clean < 2) drawReach(ctx, ox, oy, z); // (a defence or armed robot hovered, the army picked: js/polish.js)
 
+  if (typeof warmapGround === 'function') warmapGround(ctx, ox, oy, z); // (your commanders' orders, laid on the ground: js/warmap.js)
+
   // Buildings and bots, sorted by y so lower things overlap upper ones.
   const items = [];
   for (const b of S.buildings) if (!b.dead && inView(b.x, b.y, BDEFS[b.type].foot ? 5 : 2)) items.push(b);
@@ -11034,6 +11036,7 @@ function render(dtReal) {
   if (S.landmarks && S.landmarks.length && typeof lmLabels === 'function') lmLabels(ctx, ox, oy, z, inView); // (the landmarks' names: js/landmarks.js)
   if (typeof RHL !== 'undefined' && RHL.on) rhlOver(ctx, ox, oy, z); // (Highlight a resource, Shift+X: outlines, tags, edge arrows; js/reshl.js)
   if (S.terr) drawTerrNames(ctx, z); // (Territories' names, zoomed far out or with Tab)
+  if (typeof warmapTop === 'function') warmapTop(ctx, z); // (what each commander's order is, in a few words: js/warmap.js)
   drawCommandView(ctx, ox, oy, z); // (Army Groups' banners, zoomed far out or with Tab)
   if (R.box) {
     // The selection box being dragged (desktop).
@@ -12931,6 +12934,7 @@ function drawRallies(ctx, ox, oy, z) {
     const x = ox + r.x * z, y = oy + r.y * z;
     const n = rallyMembers(r.id).length;
     const ag = r.grp ? agById(r.grp) : null;
+    if (ag && cmdOn(ag) && typeof WM !== 'undefined' && WM.on) continue; // (a commander's order is on the map, with where it is and what it does: js/warmap.js)
     if (ag) { drawAgFlag(ctx, x, y, z, ag, n); continue; } // (an Army Group's flag: see drawAgFlag)
     const art = ART.rally;
     if (art) drawArt(ctx, art, x, y - z * 0.3, z * 0.9);
@@ -13034,17 +13038,16 @@ function drawAgFlag(ctx, x, y, z, g, n) {
 /**
  * Army Groups' plans on the map: the group whose panel is open, the one being given points (with those picked so far)
  * and any whose units are all selected: a Patrol's loop, an Attack's waypoints from the flag on, a Defend area's circle,
- * a Follow's line to the group it follows. Dashed, in the group's colour, the points numbered.
+ * a Follow's line to the group it follows. Dashed, in the group's colour, the points numbered. (A commander's: js/warmap.js.)
  */
 function drawAgPlans(ctx, ox, oy, z) {
-  if (typeof UI === 'undefined' || R.clean || ((!S.agroups || !S.agroups.length) && !(UI.agPick && UI.agPick.cmd))) return;
+  if (typeof UI === 'undefined' || R.clean || !S.agroups || !S.agroups.length) return;
   const show = new Map();
   if (UI.sheetKind === 'agroup') show.set(UI.sheetFor, null);
-  if (UI.agPick && UI.agPick.cmd) drawCmdPick(ctx, UI.agPick, ox, oy, z); // (a commander's front or line being picked: js/armies.js)
-  else if (UI.agPick && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
+  if (UI.agPick && !UI.agPick.cmd && UI.agPick.k !== 'home') show.set(UI.agPick.g, UI.agPick);
   if (UI.sel && UI.sel.length) for (const g of agList(ME)) { const ids = agMembers(g).map((u) => u.id); if (ids.length && ids.every((id) => UI.selSet && UI.selSet.has(id))) show.set(g.id, show.get(g.id) || null); }
   if (cmdViewOn()) for (const g of agList(ME)) if (!show.has(g.id)) show.set(g.id, null); // (the command view: every group's)
-  for (const g of agList(ME)) if (cmdOn(g)) { drawCmdPlan(ctx, g, null, ox, oy, z, show.has(g.id) && !g.paused); show.delete(g.id); } // (a commander's line or way in, always: js/fronts.js)
+  for (const g of agList(ME)) if (cmdOn(g)) show.delete(g.id); // (a commander's order is drawn on the ground: js/warmap.js)
   for (const [id, pick] of show) {
     const g = agById(id); if (!g || g.owner !== ME) continue;
     const r = rallyById(g.flag), c = AGROUP.colors[g.n - 1];
@@ -13101,7 +13104,7 @@ function drawAgPlans(ctx, ox, oy, z) {
  */
 const CMDV = { z: 13, w: 104, h: 46, pad: 6 };
 const CMDV_WORD = { hold: 'Hold', defend: 'Defend', patrol: 'Patrol', attack: 'Attack', follow: 'Follow', raid: 'Raid', cmd: 'Commander' };
-const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line' }; // (a commander's phases)
+const CMDV_PH = { gather: 'Gathering', go: 'On the way', strike: 'Attacking', back: 'Falling back', keep: 'Target taken', line: 'Holds line', adv: 'Advancing' }; // (a commander's phases)
 function cmdViewOn() {
   if (typeof UI === 'undefined' || !UI.inGame || R.clean || UI.watch || !S || !(!!UI.cmdView || R.cam.z <= CMDV.z)) return false;
   return (!!S.agroups && S.agroups.length > 0 && agList(ME).length > 0) || (typeof frontsOn === 'function' && frontsOn()) || !!S.terr; // (or your fronts: js/fronts.js; or Territories: js/territories-ui.js)
@@ -13119,7 +13122,7 @@ function drawCommandView(ctx, ox, oy, z) {
     a.n++; a.hp += u.hp; a.max += u.maxHp;
     if (!u.inside) { a.x += u.x; a.y += u.y; a.k++; }
   }
-  const W = CMDV.w, H = CMDV.h, placed = [];
+  const W = CMDV.w, H = CMDV.h, placed = typeof FR !== 'undefined' && FR.tags ? FR.tags.slice() : []; // (clear of the fronts' names, too)
   ctx.save();
   for (const g of gs) {
     const a = at.get(g.id), r = rallyById(g.flag), c = AGROUP.colors[(g.n - 1) % AGROUP.colors.length];
@@ -13134,7 +13137,7 @@ function drawCommandView(ctx, ox, oy, z) {
     }
     // The banner: over the spot, nudged clear of the ones already placed.
     let x = Math.round(clamp(px - W / 2, 4, R.w - W - 4)), y = Math.round(clamp(py - H - 12, 4, R.h - H - 4));
-    for (let k = 0; k < 8 && placed.some((p) => x < p.x + W + 4 && x + W + 4 > p.x && y < p.y + H + 4 && y + H + 4 > p.y); k++) y = Math.min(R.h - H - 4, y + H + 6);
+    const y0 = y; for (let k = 1; k < 60 && placed.some((p) => x < p.x + (p.w || W) + 4 && x + W + 4 > p.x && y < p.y + (p.h || H) + 4 && y + H + 4 > p.y); k++) y = clamp(y0 + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 10, 4, R.h - H - 4); // (the nearest free place, below or above)
     placed.push({ x, y });
     const drag = UI.cmdDrag && UI.cmdDrag.n === g.n;
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 2, y + 3, W, H);

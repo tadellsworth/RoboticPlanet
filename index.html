@@ -152,6 +152,7 @@
     <button id="mm-routes" class="mm-routes" aria-pressed="false" aria-label="Terrain routes: can robots walk from your base to there" title="Terrain routes: click the map to see the way on foot from your base to there (Shift+R)" hidden>ROUTES</button>
     <button id="mm-under" class="mm-under" aria-pressed="false" aria-label="Underground view: your tunnels lit, the surface faded (U)" title="Underground view: your tunnels lit, the surface faded (U)" hidden>UNDER</button>
     <button id="mm-res" class="mm-res" aria-expanded="false" aria-label="Highlight a resource on the map (Shift+X)" title="Highlight a resource: where Ore, Crystal, Stone, Oil and the rest lie, and how much is left (Shift+X steps through them, Esc turns it off)" hidden>FIND</button>
+    <button id="mm-orders" class="mm-orders" aria-pressed="true" aria-label="Your armies' orders on the map: show or hide (Shift+Q)" title="Your armies' orders on the map: show or hide (Shift+Q)" hidden>ORDERS</button>
     <button id="mm-green" class="mm-green" aria-pressed="false" aria-label="The Green layer: the land made ready" title="The Green layer: the land made ready (Shift+G for the Greening panel)" hidden></button>
   </div>
   <button id="mm-show" class="chip chip-btn mm-show" aria-label="Show minimap" hidden>
@@ -1803,7 +1804,15 @@
           <li><b>What it won't do:</b> build, spend anything, or use bombers and missiles. Those stay with you.</li>
         </ul>
         <p><b>You stay in charge.</b> Select any of its robots and give them an order: they obey, and the commander waits (its card says <b>Your orders</b>) until you press <b>Resume</b> on its card. <b>Dismiss</b>, beside the style, sends the commander away and leaves the army on Hold; any other order from its panel dismisses it too. Dragging its card onto the map gives it a new push there.</p>
-        <p><b>Watching it:</b> its card says what it is doing and why (<b>Gathering: 7 of 12 here</b>, <b>Going round the north side</b>, <b>Falling back: 12 to 8</b>, <b>Needs more: 12 against 20</b>, <b>Raiding the west Ore Mine</b>, <b>Leaving: 9 coming</b>). The map shows the line it holds, with teeth on the enemy's side, or where it gathers and the way it means to go in, or each pack of raiders' way; so do the command view (<kbd>Tab</kbd>) and the minimap. It sends a message only when it matters: it sets off, falls back, needs more robots, has taken its target, or its line is attacked.</p>
+        <p><b>Watching it:</b> its card says what it is doing and why (<b>Gathering: 7 of 12 here</b>, <b>Going round the north side</b>, <b>Falling back: 12 to 8</b>, <b>Needs more: 12 against 20</b>, <b>Raiding the west Ore Mine</b>, <b>Leaving: 9 coming</b>). It sends a message only when it matters: it sets off, falls back, needs more robots, has taken its target, or its line is attacked.</p>
+        <p><b>Its order on the map.</b> Every army's order is drawn on the ground in its own colour, with a small label: its number and what it is doing. The army you have selected shows strongest. The minimap and the command view (<kbd>Tab</kbd>) show the orders too.</p>
+        <ul class="chain">
+          <li><b>A thick line with teeth</b> is a front it holds: the teeth point at the enemy. Where there is a way through, <b>two posts and a number</b> say how many of its robots stand there (red: none). <b>Small dots</b> are where water, lava or a cliff closes the front by itself.</li>
+          <li><b>A broad arrow</b> is where it is going, along the way it will take. The <b>red ring</b> is its target; a small ring is a gun it takes out first. A <b>dashed line</b> ahead is the line it pushes to.</li>
+          <li><b>Hatched ground</b> is what it raids, with a thin dashed arrow for each pack. <b>Outlined territories</b> are those it is to take, numbered in order (a tick: held).</li>
+          <li><b>Only an outline:</b> planned, it is still gathering or mending. <b>Filled in, with bright marks running to the tip:</b> it is on its way now. <b>Grey, pointing home:</b> it is falling back. <b>Glowing spots:</b> it is fighting there.</li>
+          <li><kbd>Shift</kbd>+<kbd>Q</kbd>, or <b>ORDERS</b> on the minimap, hides them all and shows them again. While you give an order, the same picture follows the mouse. The marks stand still on <b>Graphics: Saver</b> and where your device asks for less motion.</li>
+        </ul>
         <a class="help-top" href="#hs-top" data-jump="hs-top">Back to top</a>
       </section>
       <section id="hs-carriers">
@@ -3423,6 +3432,7 @@
 <script src="js/ui.js"></script>
 <script src="js/fronts.js"></script>
 <script src="js/armies.js"></script>
+<script src="js/warmap.js"></script>
 <script src="js/insight.js"></script>
 <script src="js/mpui.js"></script>
 <script src="js/mprestore.js"></script>

@@ -558,36 +558,3 @@ function cmdPickSend(pts, tb) {
     AGK.at = g.n; armyFlash(g.n); refreshAgCards();
   });
 }
-
-/** The line or front being picked, on the map: what is held solid with teeth to the enemy's side, what the ground closes thin, the ways in marked. */
-function drawCmdPick(ctx, P, ox, oy, z) {
-  if (P.cmd === 'terr' || !cmdPickLine(P)) { drawCmdPlan(ctx, agById(P.g), P, ox, oy, z, true); return; }
-  const g = P.g ? agById(P.g) : null, free = [1, 2, 3, 4, 5, 6].find((k) => !agByN(k)) || 1, c = g ? agColor(g) : AGROUP.colors[free - 1], X = (p) => [ox + (p[0] + 0.5) * z, oy + (p[1] + 0.5) * z];
-  const draw = (F, soft) => {
-    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.globalAlpha = soft ? 0.6 + 0.2 * Math.sin(R.time * 5) : 1;
-    let mx = 0, my = 0, k = 0, E = null, bd = Infinity;
-    for (const q of F.parts) for (const p of q.pts) { mx += p[0]; my += p[1]; k++; }
-    mx /= k || 1; my /= k || 1;
-    for (const Q of S.players) if (Q.id !== ME && !Q.out && !Q.absent && foes(Q.id, ME)) { const b = getE(Q.lander); if (b && !b.dead) { const d = dist2(b.x, b.y, mx, my); if (d < bd) { bd = d; E = b; } } }
-    const ex = E ? E.x - mx : 0, ey = E ? E.y - my : -1, w = clamp(z * 0.13, 3, 7);
-    for (const q of F.parts) {
-      const ps = q.pts.map(X); if (ps.length < 2) continue;
-      const path = () => { ctx.beginPath(); ps.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); };
-      if (!q.open) { ctx.setLineDash([2, 8]); path(); ctx.strokeStyle = 'rgba(4,8,13,.6)'; ctx.lineWidth = w; ctx.stroke(); path(); ctx.strokeStyle = '#c9d2e0'; ctx.lineWidth = w * 0.5; ctx.stroke(); ctx.setLineDash([]); continue; }
-      path(); ctx.strokeStyle = 'rgba(4,8,13,.72)'; ctx.lineWidth = w + 4; ctx.stroke(); path(); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
-      const gap = Math.max(16, z * 0.9), s = Math.max(5, z * 0.24); let left = gap / 2;
-      ctx.fillStyle = c; ctx.strokeStyle = 'rgba(4,8,13,.72)'; ctx.lineWidth = 1.5;
-      for (let i = 1; i < ps.length; i++) {
-        const [ax, ay] = ps[i - 1], [bx, by] = ps[i], l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, f = -uy * ex + ux * ey < 0 ? -1 : 1, nx = -uy * f, ny = ux * f;
-        for (; left < l; left += gap) { const px = ax + ux * left + nx * w * 0.5, py = ay + uy * left + ny * w * 0.5; ctx.beginPath(); ctx.moveTo(px - ux * s, py - uy * s); ctx.lineTo(px + nx * s * 1.5, py + ny * s * 1.5); ctx.lineTo(px + ux * s, py + uy * s); ctx.closePath(); ctx.stroke(); ctx.fill(); }
-        left -= l;
-      }
-    }
-    for (const G of F.gates || []) { const p = X(G), r = Math.max(9, z * 0.42); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(12,17,30,.85)'; ctx.fill(); ctx.strokeStyle = '#ff6b4a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = '#ffd2c6'; ctx.beginPath(); ctx.moveTo(p[0] - r * 0.42, p[1] - r * 0.3); ctx.lineTo(p[0] + r * 0.42, p[1] - r * 0.3); ctx.lineTo(p[0], p[1] + r * 0.48); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-  };
-  if (P.next) draw(P.next, true); else if (P.pts.length > 1 && P.fit) draw(P.fit, false); else if (P.pts.length === 1 && P.front) draw(P.front, false); else if (!P.pts.length && P.near) draw(P.near, true);
-  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (!(P.pts.length === 1 && P.front && !P.next)) P.pts.forEach((p, k) => { const q = X(p), r = Math.max(9, z * 0.26); ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(12,17,30,.92)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = c; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(r * 1.15)}px 'Chakra Petch', system-ui, sans-serif`; ctx.fillText(String(k + 1), q[0], q[1] + 0.5); });
-  ctx.restore();
-}
