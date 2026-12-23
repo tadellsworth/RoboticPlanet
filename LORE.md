@@ -45,9 +45,9 @@ The robots keep time by the Arrival clock. Zero was the day the colony ships wer
 
 ## Ithaca I
 
-Ithaca I is a coral-red world with a bright ring, circling a restless orange star called Corvane. It is being terraformed. From orbit its face looks stitched together: desert, forest, ice and ash lie side by side, each region shaped by its climate, by where the ring's pieces came down, and by how far the work has got.
+Ithaca I is a coral-red world with a bright ring, circling a restless orange star called Corvane. It is being terraformed, by robots, for people who have not come. From orbit its face looks stitched together: desert, forest, ice and ash, side by side. Climate, the ring's falling pieces and the work so far have shaped each one.
 
-When the survey found it, most of it was bare rock and much of the rest was violet with the Bloom. The Pathfinder, then the vanguards, burned the Bloom back, sowed Earth's grass and trees in the ash and let its animals loose on them. The plan stopped half done when the Accord fell. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
+When the orbital survey found it, most of it was bare rock. Much of the rest was violet with the Bloom. The Pathfinder, a robot lander, and the four vanguards after it burned the Bloom back, sowed Earth's grass and trees in the ash and let Earth's animals loose on them. The plan stopped half done when the Accord fell and the war began again. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
 
 The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The "I" is its place on that list, not its place round its star. The vanguards sent to Ithaca II and beyond have not reported.
 

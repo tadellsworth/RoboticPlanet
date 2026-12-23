@@ -21,20 +21,21 @@ const W = 1280, H = 720, DPR = 1.25; // (the window is W / DPR wide, so the game
  * x, y: the middle of the picture (tiles); z: px a tile; hour: seconds into the 12-minute day (0 dawn, 120 full day, 330
  * golden hour, 430 dusk, 500 nightfall, 600 night, 700 first light); wx: 0 clear, or how heavy the region's own weather
  * is (0 to 1: the game's clock is set to a spell of it that strong); run: seconds the scene runs before the shutter; dice:
- * the seed the animals are placed with; jets: 1 picks the moment the most geysers in view are up.
+ * the seed the animals are placed with; clock: the frame clock at the start (100: where the waves and the cloud shadows are);
+ * jets: 1 picks the moment the most geysers in view are up. Swamp and ash are dark ground: by evening light both only go brown.
  */
 const SHOTS = {
-  desert: { seed: 482, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 31.5, y: 20.9, z: 72, hour: 370, wx: 0, run: 2, dice: 1 },
+  desert: { seed: 482, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 32.4, y: 22.9, z: 80, hour: 358, wx: 0, run: 2, dice: 5 },
   jungle: { seed: 1419, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 11, y: 61, z: 80, hour: 209, wx: 0, run: 3, dice: 2 },
-  polar: { seed: 2496, shape: 'Lakes', size: 3, rough: 2, rich: 0, x: 35, y: 32.8, z: 76, hour: 209, wx: 0, run: 2, dice: 1 },
-  autumn: { seed: 3454, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 55, y: 28.8, z: 84, hour: 300, wx: 0, run: 2, dice: 1 },
-  savanna: { seed: 4475, shape: 'Oases', size: 3, rough: 1, rich: 0, x: 21, y: 27, z: 72, hour: 320, wx: 0, run: 2, dice: 1 },
-  swamp: { seed: 5335, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 43.2, y: 23.6, z: 84, hour: 330, wx: 0.25, run: 2, dice: 3 },
-  volcanic: { seed: 6377, shape: 'Volcano', size: 3, rough: 2, rich: 0, x: 49, y: 32.4, z: 84, hour: 485, wx: 0, run: 2, dice: 1 },
+  polar: { seed: 2328, shape: 'Lakes', size: 3, rough: 2, rich: 0, x: 12.2, y: 50.8, z: 88, hour: 118, wx: 0, run: 3, dice: 12 },
+  autumn: { seed: 3391, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 29, y: 59.5, z: 84, hour: 310, wx: 0, run: 2, dice: 2 },
+  savanna: { seed: 4461, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 51, y: 73.8, z: 84, hour: 306, wx: 0, run: 2, dice: 5 },
+  swamp: { seed: 5328, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 29.8, y: 31, z: 90, hour: 209, wx: 0, run: 2, dice: 1 },
+  volcanic: { seed: 6377, shape: 'Volcano', size: 3, rough: 2, rich: 0, x: 49, y: 32.4, z: 84, hour: 209, wx: 0, run: 2, dice: 1 },
   springs: { seed: 7349, shape: 'Plateaus', size: 3, rough: 2, rich: 0, x: 45.9, y: 32.6, z: 80, hour: 300, wx: 0, run: 3, dice: 5, jets: 1 },
-  tropical: { seed: 8108, shape: 'Tidal flats', size: 3, rough: 1, rich: 0, x: 49.3, y: 92.2, z: 70, hour: 209, wx: 0, run: 2, dice: 5 },
+  tropical: { seed: 8178, shape: 'Lakes', size: 3, rough: 1, rich: 0, x: 49, y: 14, z: 72, hour: 209, wx: 0, run: 2, dice: 4, clock: 500 },
   alien: { seed: 9157, shape: 'River delta', size: 3, rough: 1, rich: 0, x: 14.8, y: 57.3, z: 82, hour: 470, wx: 0, run: 2, dice: 2 },
-  lunar: { seed: 10398, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 36.7, y: 52.3, z: 84, hour: 209, wx: 0, run: 2, dice: 1 },
+  lunar: { seed: 10398, shape: 'Sky islands', size: 3, rough: 4, rich: 0, x: 34.5, y: 50.4, z: 100, hour: 209, wx: 0, run: 2, dice: 1 },
 };
 
 /* Where to look for each region, and what makes a good picture of it (see `measure` below for what q holds). */
@@ -49,9 +50,9 @@ const FIND = {
     score: (q, bell) => 6 * Math.min(q.tree, 0.55) + 2.4 * bell(q.wet, 0.26, 0.18) + 0.6 * bell(q.step, 0.05, 0.08) },
   savanna: { shapes: ['Standard', 'Oases', 'Grand Canyon', 'River delta'], rough: 1, z: 84, hours: [[345, 0], [330, 0]],
     score: (q, bell) => 7 * (q.d[1] + q.d[2] + q.d[6]) + 3 * q.d[3] + 1.6 * bell(q.wet, 0.1, 0.1) + 0.6 * bell(q.step, 0.03, 0.05) - 3 * q.rock },
-  swamp: { shapes: ['Lakes', 'River delta', 'Tidal flats', 'Standard'], rough: 1, z: 84, hours: [[209, 0.35], [380, 0]],
+  swamp: { shapes: ['Lakes', 'River delta', 'Tidal flats', 'Standard'], rough: 1, z: 84, hours: [[209, 0], [209, 0.12]],
     score: (q, bell) => 6 * Math.min(q.tree, 0.5) + 2.4 * bell(q.wet, 0.36, 0.2) },
-  volcanic: { shapes: ['Lakes', 'Standard', 'River delta', 'Volcano'], rough: 2, z: 84, hours: [[480, 0], [495, 0]],
+  volcanic: { shapes: ['Lakes', 'Standard', 'River delta', 'Volcano'], rough: 2, z: 84, hours: [[209, 0], [560, 0]],
     score: (q, bell) => 2.6 * bell(q.lava, 0.24, 0.18) + 8 * q.d[1] + 4 * q.tree + 1.2 * bell(q.step, 0.08, 0.1) },
   springs: { shapes: ['Standard', 'Grand Canyon', 'Lakes', 'Plateaus'], rough: 2, z: 84, hours: [[209, 0], [345, 0]],
     score: (q, bell) => 14 * (q.d[1] + q.d[2] + q.d[3]) + 50 * q.d[4] + 8 * q.d[6] + bell(q.step, 0.08, 0.1) + 1.4 * bell(q.wet, 0.12, 0.1) },
