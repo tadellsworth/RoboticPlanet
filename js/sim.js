@@ -14630,13 +14630,13 @@ function agBatch(g, r, us) {
 /**
  * The robots that fell in a group, just before they are cleared away: counted (g.dl: [how many, none of them more than AGROUP.fell seconds after the
  * one before, when the last did]), and an army with nobody left says so to its owner. (One taken out of its group, sent to be recycled or
- * aboard something is not one of them: only the dead still in it. New ones waiting to set off are not the army yet.)
+ * aboard something is not one of them: only the dead still in it. New ones waiting to set off are not the army yet. A computer colony's raiding parties need no telling.)
  */
 function agFallen() {
   const hit = new Set();
   for (const u of S.bots) {
     if (!u.dead || !u.grp || u.grpNew) continue;
-    const g = agById(u.grp); if (!g || g.owner !== u.owner || S.players[g.owner].out) continue;
+    const g = agById(u.grp); if (!g || g.owner !== u.owner || S.players[g.owner].out || S.players[g.owner].ai) continue;
     if (!g.dl || S.time - g.dl[1] > AGROUP.fell) g.dl = [0, 0];
     g.dl[0]++; g.dl[1] = S.time; hit.add(g); g.dx = [Math.floor(u.x), Math.floor(u.y)];
   }
