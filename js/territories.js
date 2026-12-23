@@ -49,6 +49,7 @@ function noTerrWhy(shape) {
   const SH = SHAPE_PRESETS[shape || 0] || {};
   if (SH.hollow || SH.caves) return `No territories on ${SH.name}: the Pathfinder never mapped the caves.`;
   if (SH.asteroids || SH.orbital || SH.graveyard || SH.vfleet) return `No territories on ${SH.name}: it is not surveyed ground.`;
+  if (SH.ocean) return `No territories on ${SH.name}: the Pathfinder never sounded it.`;
   return '';
 }
 

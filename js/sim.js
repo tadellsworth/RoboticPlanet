@@ -6382,6 +6382,7 @@ function t3Powered(b) { return b.boostUntil > S.time && !murmurCutOn(b); }
 
 /** Is tile t hot: lava, or the hot water of the Cinderlands or the Steamwells, or a Steamwells vent? */
 function thermalHotTile(t) {
+  if (S.ocean) return seaVent(t); // (The Grey Sound: its hot vents)
   if (S.terrain[t] === T_WATER) return !!(S.lava && S.lava[t]) || ['volcanic', 'springs'].includes(t2BaseBiome(t));
   return S.terrain[t] === T_GROUND && (S.decor[t] === 4 || S.decor[t] === 6) && t2BaseBiome(t) === 'springs';
 }
@@ -9681,7 +9682,7 @@ function boostRival(p, kind) {
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
 function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
-function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (spaceMap() ? !!bt.air : !!bt.craft); }
+function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (S.ocean ? seaBotOff(kind) : spaceMap() ? !!bt.air : !!bt.craft); }
 
 /**
  * Stop (on) or allow again every rival making bots of `kind` for the rest of this game. Stopping it calls off
@@ -20051,6 +20052,7 @@ function drizzleOk(t) {
   if (S.uplinks && S.uplinks.some((u) => Math.abs(u.x - i) <= 1 && Math.abs(u.y - j) <= 1)) return false;
   if (S.wrecks && S.wrecks.some((w) => w.tiles.includes(t))) return false;
   if (S.orb && (orbTile(t) || orbBoxTile(t))) return false; // (Orbital platforms: never on a drawbridge or a control box)
+  if (S.ocean && (S.cave[t] || seaKeepWhy(t))) return false; // (The Grey Sound: nor in a sea cave, on a bridge, a vent or hiding kelp)
   return true;
 }
 
@@ -20981,7 +20983,7 @@ function placeCaveNests() {
  */
 function placePosts(seed) {
   S.posts = [];
-  if (S.hollow || S.caves) return; // (none in the Hollow nor the caves: the Pathfinder, which built them, never mapped them)
+  if (S.hollow || S.caves || S.ocean) return; // (none in the Hollow, the caves or on the sea floor: the Pathfinder, which built them, never mapped them)
   const Ls = S.players.filter((P) => !P.absent && !isWild(P.id)).map((P) => getE(P.lander)).filter((L) => L && !L.dead);
   if (!Ls.length) return;
   const grandCanyon = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0].grandCanyon;
@@ -21604,7 +21606,7 @@ function orbBridgeAt(t) {
   return _orbIdx.idx[t];
 }
 /** Is tile t on a drawbridge's strip, up or down (nothing is built, laid or dropped on it)? */
-function orbTile(t) { return !!(S && S.orb) && orbBridgeAt(t) >= 0; }
+function orbTile(t) { return !!(S && S.orb ? orbBridgeAt(t) >= 0 : S && S.ocean && seaBridge(t)); } // (The Grey Sound's natural bridges keep the same rules: js/ocean.js)
 /** The deck's name for messages: South, North, West, East, South-west..., Middle. */
 function orbDeckName(i) {
   const P = S.orb.plats[i], cx = (P.x0 + P.x1 + 1) / 2 / S.W, cy = (P.y0 + P.y1 + 1) / 2 / S.H;
@@ -24510,6 +24512,7 @@ function viaductBlocked(owner, ai, aj, bi, bj) {
   if (n > VIA_MAX) return `Too far: a Viaduct spans up to ${VIA_MAX} tiles.`;
   const a = tIdx(ai, aj), t = tIdx(bi, bj);
   if (S.terrain[t] !== T_GROUND || S.res[t] || S.ramp[t]) return 'The far end needs clear, open ground on a clifftop.';
+  if (S.ocean) { const why = seaKeepWhy(t); if (why) return why; } // (never onto a natural bridge, a vent or hiding kelp)
   if (S.bAt[t]) return 'There is a building at the far end.';
   if (Math.abs(S.elev[t] - S.elev[a]) > VIA_RISE) return `The two ends are more than ${VIA_RISE} levels apart.`;
   // Sky islands: the canyon floor (and its low rises) is only reached by Ropeway.

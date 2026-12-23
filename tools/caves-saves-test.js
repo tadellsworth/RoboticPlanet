@@ -4,7 +4,7 @@
 // Territories' share-out was, and no Global War with caves would have loaded. Dec 23 2026.)
 // Run: node tools/caves-saves-test.js [seconds of game before the save]
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves'];
+const files = ['util', 'defs', 'contingency-atlas', 'worldmap', 'ocean', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'caves'];
 const c = { console, sfx: () => {} }; vm.createContext(c);
 vm.runInContext(files.map((f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('\n'), c);
 const SECS = +(process.argv[2] || 8);
