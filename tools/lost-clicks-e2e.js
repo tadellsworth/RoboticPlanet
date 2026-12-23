@@ -1,6 +1,6 @@
 // Browser check that a click isn't lost when what it is on redraws itself between the press and the release (pressIn,
 // liveHtml and afterPress in js/ui.js), on index.html loaded from file:// (no server), with a real mouse. In a running game
-// it presses on a front's card, an Army Group's card, a commander's Send and Ignore, the goal card, the robot count, a
+// it presses on an army's card, the line of robots in no army, a commander's Send and Ignore, the goal card, the robot count, a
 // message's Go, and a button on two panels, has the numbers on them change and the game's own quarter-second redraw run
 // while the button is down, lets go, and checks that the click did its work. Then a group's card dragged onto the map
 // through the same redraws; that the cards go on changing after a press, and when a release never comes; and that a press
@@ -36,7 +36,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     S.players[1].aiT = 1e9;
     const B = getE(S.players[0].lander), r = frontBase(1), x = B.x + (r.x - B.x) * 0.45, y = B.y + (r.y - B.y) * 0.45, z = S.zone[tIdx(B.x + 1, B.y)];
     const free = (x, y, d) => { for (let q = 0; q < 16; q++) for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) { const a = Math.floor(x) + i, b = Math.floor(y) + j; if (Math.max(Math.abs(i), Math.abs(j)) === q && inMap(a, b) && walkable(tIdx(a, b)) && S.zone[tIdx(a, b)] === z && !S.buildings.some((q) => !q.dead && Math.abs(q.x - a) < d && Math.abs(q.y - b) < d)) return [a, b]; } return null; };
-    const put = (n, x, y) => Array.from({ length: n }, (_, k) => { const s = free(x + (k % 4), y + (k >> 2), 1); return addBot(0, 'warbot', s[0] + 0.5, s[1] + 0.5); });
+    const put = (n, x, y) => Array.from({ length: n }, (_, k) => { const s = free(x + (k % 4), y + (k >> 2), 1); return addBot(0, 'warbot', s[0], s[1]); }); // (tiles: half a tile further, the last row lies over the map's edge, where the caves' rows begin)
     const L = free(B.x + 6, B.y + 6, 3), lab = addBuilding(0, 'lab', L[0], L[1], true);
     for (const g of ['chip', 'crystal', 'alloy', 'cement', 'panel']) B.stock[g] = 60;
     computeZones(); computeTerritory();
@@ -80,8 +80,8 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
   // The cards.
   let r;
-  await none(); await press('#agcards .frcard[data-f]:not([data-f="0"]) .ag-name');
-  check('a click on a front\'s card selects its army', await page.evaluate(() => UI.sel.length >= 13), await page.evaluate(() => UI.sel.length));
+  await none(); await press('#agcards .ar-row [data-a="lsel"]');
+  check('a click on the robots in no army selects them', await page.evaluate(() => UI.sel.length >= 9 && UI.sel.every((id) => !getE(id).grp)), await page.evaluate(() => UI.sel.length));
   await none(); await press('#agcards .agcard[data-g="1"] .ag-name');
   check('a click on a group\'s card selects it', await page.evaluate(() => UI.sel.length === 8), await page.evaluate(() => UI.sel.length));
   const was = await page.evaluate(() => { const q = document.querySelector('#agcards .agcard[data-g="1"]').title; E2E.change(); return q; });
@@ -148,7 +148,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
   // The release never comes.
   const lost = async () => {
-    const p = await spot('#agcards .frcard[data-f]:not([data-f="0"]) .ag-name');
+    const p = await spot('#agcards .agcard[data-g="2"] .ag-name');
     await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.evaluate(() => { window.LOST = true; });
     await page.mouse.up(); await page.evaluate(() => { window.LOST = false; }); await page.evaluate(() => E2E.tick(1)); return p;
   };
@@ -157,11 +157,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.mouse.move(p.x + 3, p.y); await page.waitForTimeout(200);
   p = await lost(); await page.mouse.move(p.x + 3, p.y);
   check('or as soon as the mouse moves with no button down', await until(() => !UI.press && E2E.shows(E2E.c), null, 1500));
-  p = await spot('#agcards .frcard[data-f]:not([data-f="0"]) .ag-name');
+  p = await spot('#agcards .agcard[data-g="2"] .ag-name');
   await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.evaluate(() => { window.dispatchEvent(new Event('blur')); return E2E.tick(1); });
   check('or when the window loses the focus', await until(() => !UI.press && E2E.shows(E2E.c), null, 1500));
   await page.mouse.up(); await none();
-  await press('#agcards .frcard[data-f]:not([data-f="0"]) .ag-name');
+  await press('#agcards .agcard[data-g="2"] .ag-name');
   check('and the next click counts', await page.evaluate(() => UI.sel.length > 0));
   check('no page errors', !errors.length, errors);
   await browser.close();

@@ -886,45 +886,20 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .gchip.on { border-color: rgba(125, 255, 160, 0.7); color: #7dffa0; }
 .gchip.on kbd { background: rgba(125, 255, 160, 0.25); }
 .gchip:hover { border-color: rgba(255, 255, 255, 0.3); }
-/* Army Groups: a card a group down the right edge, under the minimap (ui.js, refreshAgCards); its panel; the drag ghost. */
-.agcards { position: fixed; z-index: 15; display: flex; flex-direction: column; gap: 6px; width: 188px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 2px; }
+/* Armies: a card an army down the right edge, under the minimap (js/armies.js): its face is further down, under "the armies' column". */
+.agcards { position: fixed; z-index: 15; display: flex; flex-direction: column; gap: 4px; width: 264px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 1px; box-sizing: border-box; }
 .agcards::-webkit-scrollbar { display: none; }
 .agcards[hidden] { display: none; }
-.agcard { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px 6px 6px; border-radius: 10px;
-  background: var(--panel); border: 1px solid rgba(255, 255, 255, 0.12); border-left: 3px solid var(--agc, #fff); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  color: var(--text); font-size: 12px; line-height: 1.25; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.agcard:hover { border-color: rgba(255, 255, 255, 0.3); border-left-color: var(--agc, #fff); }
-.agcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.agcard.on { background: rgba(28, 44, 36, 0.96); border-color: rgba(125, 255, 160, 0.7); border-left-color: var(--agc, #fff); }
-.agcard.paused .ag-doing { color: var(--warn); }
-.agcard.reserve { --agc: #9ba4b4; min-height: 44px; }
-.agcard.cmdr .ag-doing { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--text); }
-.cmd-tally { margin: -4px 0 0 6px; padding: 3px 8px; font-size: 11px; color: var(--muted); background: rgba(12, 17, 30, 0.82); }
-.cmd-ask { display: flex; flex-direction: column; gap: 7px; margin: -4px 0 2px 6px; padding: 8px; border: 1px solid rgba(255, 180, 90, 0.4); border-left: 3px solid var(--warn); border-radius: 2px;
-  background: rgba(12, 17, 30, 0.95); color: var(--text); font-size: 12px; line-height: 1.35; pointer-events: auto; }
+.cmd-tally { padding: 0 10px 6px 50px; font-size: 11px; color: var(--muted); }
+.cmd-ask { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 8px 10px; border-top: 1px solid rgba(255, 180, 90, 0.4);
+  background: rgba(255, 180, 90, 0.1); color: var(--text); font-size: 12px; line-height: 1.35; pointer-events: auto; cursor: default; }
 .cmd-ask .cmd-ask-b { display: flex; gap: 6px; }
-.cmd-ask .btn.small { flex: 1; min-height: 30px; }
+.cmd-ask .btn.small { flex: 1; min-height: 28px; }
 .sheet .cmd-ask { margin: 8px 0; font-size: 13px; }
 .toast.asks { flex-wrap: wrap; pointer-events: auto; }
 .toast-ask { flex: 0 0 auto; display: flex; gap: 6px; }
 .toast-ask .btn.small { min-height: 34px; }
-.cmd-goals { display: grid; gap: 8px; margin: 6px 0; }
-.cmd-goals .btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 58px; padding: 9px 12px; text-align: left; white-space: normal; }
-.cmd-goals .btn span { font-weight: 500; font-size: 12.5px; letter-spacing: 0; text-transform: none; font-family: Inter, system-ui, sans-serif; opacity: 0.9; }
 .ag-badge { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--agc, #fff); color: #14161d; font: 800 13px/1 inherit; }
-.ag-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ag-top { display: flex; align-items: baseline; gap: 6px; }
-.ag-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.ag-count { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ag-doing { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-meta { display: flex; align-items: center; gap: 6px; }
-.ag-hp { flex: 1 1 auto; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.ag-hp i { display: block; height: 100%; background: var(--good); }
-.ag-hp.mid i { background: var(--warn); }
-.ag-hp.bad i { background: var(--danger); }
-.ag-ammo { flex: none; font-size: 11px; color: var(--muted); }
-.ag-ammo.low { color: var(--warn); }
-.ag-ammo.out { color: var(--danger); }
 .ag-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -130%); padding: 6px 10px; border-radius: 9px; background: var(--panel);
   border: 2px solid var(--agc, #fff); color: var(--text); font: 600 12px/1.2 inherit; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
 .ag-h { display: flex; align-items: center; gap: 8px; }
@@ -940,18 +915,6 @@ body.mode-aim .objrow, body.mode-land .objrow, body.mode-airdrop .objrow { displ
 .ag-orders .btn.on, .ag-row .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .ag-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .ag-list .btn { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
-/* A phone (or anything narrow or short): the cards shrink to the badge, the count, a health bar and an Ammo dot. */
-@media (max-width: 699px), (max-height: 519px) {
-  .agcards { width: 66px; gap: 5px; }
-  .agcard { flex-direction: column; align-items: stretch; gap: 3px; min-height: 52px; padding: 5px 5px 5px 4px; }
-  .agcard .ag-badge { width: 100%; height: 20px; font-size: 12px; }
-  .agcard .ag-name, .agcard .ag-doing { display: none; }
-  .agcard .ag-top { justify-content: center; }
-  .agcard .ag-ammo { width: 8px; height: 8px; border-radius: 50%; font-size: 0; background: var(--good); }
-  .agcard .ag-ammo.low { background: var(--warn); }
-  .agcard .ag-ammo.out { background: var(--danger); }
-  .agcard.reserve { min-height: 44px; }
-}
 .selbar #selbar-clear { position: absolute; top: 6px; right: 6px; padding: 4px 8px; min-height: 0; }
 /* What's selected, a line of what they're doing, then the tools: under a finger All in view, Whole army, Box,
    Info, Recycle (and Undo just after an order), with a mouse Recycle and Save as group only and the right-click hint
@@ -1731,6 +1694,8 @@ body.plan-paused #btn-pause { color: var(--warn); box-shadow: inset 0 0 0 1px va
   color: var(--text); font-size: 13px; text-decoration: none; }
 .help-toc a:hover { border-color: rgba(56,212,255,0.6); }
 .help-body section { scroll-margin-top: 6px; }
+.help-body :is(p, li, td, figcaption) a:not(.btn):not(.help-top) { color: #ff8a66; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; } /* (a link in running text: How to play, the Lore guide) */
+.help-body :is(p, li, td, figcaption) a:not(.btn):not(.help-top):is(:hover, :focus-visible) { color: #ffc2ad; }
 .help-top { display: inline-block; margin: 6px 0 2px; font-size: 12px; color: var(--muted); text-decoration: none; }
 .help-top:hover { color: var(--accent); }
 /* One section at a time: a bar above the text that doesn't scroll away, and Previous / Next at the section's end. */
@@ -2246,7 +2211,7 @@ a.btn { display: block; text-align: center; text-decoration: none; color: inheri
    when left alone, and comes back at a tap on the map, a mouse move or a key. Every control is 44 px to press. */
 body.photo #hud > :not(#minimap) { display: none !important; }
 body.photo:not(.photo-mm) #minimap { display: none !important; }
-body.photo .agcards { display: none !important; } /* (the Fronts and Army Group cards: under the minimap they aren't the HUD's own children) */
+body.photo .agcards { display: none !important; } /* (the armies' cards: under the minimap they aren't the HUD's own children) */
 body.photo #minimap .mm-hide { display: none; }
 .photo-bar {
   position: fixed; z-index: 15; left: 50%; bottom: calc(var(--safe-b) + 12px); transform: translateX(-50%);
@@ -3472,46 +3437,91 @@ body.deck .mm-cmd.on { color: #0d1322; background: var(--dk-c); }
   body.deck .mm-cmd.on { background: var(--dk-c); }
 }
 
-/* ---- Army Group cards: a diamond badge, a segmented health meter, an Ammo light ---- */
-body.deck .agcard { background: var(--dk-pan2); border: 1px solid rgba(255, 107, 74, 0.2); border-left: 3px solid var(--agc, #fff); border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.4); color: var(--dk-ink); min-height: 60px; padding: 8px 9px 8px 8px; gap: 9px; }
-body.deck .agcard:hover { border-color: var(--dk-cd); border-left-color: var(--agc, #fff); }
-body.deck .agcard.on { background: rgba(30, 26, 42, 0.96); border-color: var(--agc, #fff); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 14px color-mix(in srgb, var(--agc, #fff) 40%, transparent); }
-body.deck .agcard:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* ---- the armies' column (js/armies.js): a card an army: its badge, name, place and size; who runs it and what it is doing; its health along the foot ---- */
 body.deck .ag-badge { width: 26px; height: 26px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); color: #0c111e; font: 700 13px/1 var(--dk-mono); }
-body.deck .agcard.reserve { --agc: #9aa6b2; }
-body.deck .ag-name { font: 700 14px/1.1 var(--dk-disp); letter-spacing: 0.05em; color: #fff; }
-body.deck .ag-count { font: 700 13px/1 var(--dk-mono); color: #fff; }
-body.deck .ag-doing { font: 500 11.5px/1.3 var(--dk-mono); color: var(--dk-mut); }
-body.deck .ag-hp { height: 5px; border-radius: 0; background: rgba(126, 224, 138, 0.2);
-  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); }
-body.deck .ag-hp i { background: var(--good); }
-body.deck .ag-hp.mid i { background: var(--warn); } body.deck .ag-hp.bad i { background: var(--dk-bad); }
-body.deck .ag-ammo { display: inline-flex; align-items: center; gap: 5px; font: 600 9.5px/1 var(--dk-disp); letter-spacing: 0.1em; text-transform: uppercase; color: var(--dk-mut); }
-body.deck .ag-ammo::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--good); box-shadow: 0 0 5px var(--good); }
-body.deck .ag-ammo.low { color: #ffd98a; } body.deck .ag-ammo.low::before { background: var(--warn); box-shadow: 0 0 5px var(--warn); }
-body.deck .ag-ammo.out { color: #ffb3cf; } body.deck .ag-ammo.out::before { background: var(--dk-bad); box-shadow: 0 0 5px var(--dk-bad); }
 body.deck .ag-ghost { border-radius: 2px; background: var(--dk-pan); font-family: var(--dk-disp); letter-spacing: 0.04em; }
+.ag-gap { flex: 1 1 0; min-width: 0; }
+.agcards :where(button:not(.btn)), .cmdmenu :where(button) { all: unset; box-sizing: border-box; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.agcards button:focus-visible, .cmdmenu button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.agcards button:disabled { cursor: default; }
+/* its head */
+.ar-head { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 9px; background: var(--dk-pan); border-top: 2px solid var(--dk-c); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); color: var(--dk-ink); font: 600 11.5px/1 var(--dk-disp); }
+.ar-head > b { font: 700 13px/1 var(--dk-disp); letter-spacing: 0.12em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+.ar-head.pick { background: #2a1a1c; } .agcards .ar-head.pick button:not(.ar-where):not(.ar-dots) { flex: none; padding: 0 4px; letter-spacing: 0; } .ar-head.pick { gap: 3px; padding: 0 3px 0 7px; } .ar-head.pick > b { flex: 1 1 auto; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: #fff; }
+.ar-keys { color: var(--dk-mut); white-space: nowrap; }
+.ar-keys kbd { display: inline-block; padding: 2px 5px; margin-right: 2px; border: 1px solid rgba(180, 185, 201, 0.4); font: 700 10.5px/1 var(--dk-mono); color: #fff; }
+.agcards :is(.ar-head, .ar-row) button:not(.ar-where):not(.ar-dots) { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid rgba(255, 107, 74, 0.42); background: rgba(255, 107, 74, 0.08); color: var(--dk-ink); font: 600 11.5px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; }
+.agcards :is(.ar-head, .ar-row) button:not(.ar-where):not(.ar-dots):hover { background: rgba(255, 107, 74, 0.26); color: #fff; }
+.agcards .ar-head button.hot { background: var(--dk-c); border-color: var(--dk-c); color: #2a0d06; } .agcards .ar-head button.hot:hover { background: #ff8567; color: #2a0d06; }
+/* a card */
+.agcard { flex: none; position: relative; box-sizing: border-box; background: var(--dk-pan); border-left: 4px solid var(--agc, #fff); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 14px rgba(0, 0, 0, 0.4); color: var(--dk-ink); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.agcard:hover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 4px 14px rgba(0, 0, 0, 0.4); }
+.agcard.on { background: linear-gradient(90deg, color-mix(in srgb, var(--agc) 26%, #0f1526), #131a2e 80%); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--agc), 0 0 16px color-mix(in srgb, var(--agc) 34%, transparent); }
+.agcard.ask { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #ff6b4a, 0 0 14px rgba(255, 107, 74, 0.35); }
+.agcards.drag, .agcards.drag :where(button) { cursor: grabbing; }
+.agcard.flash { animation: agflash 0.9s ease-out; }
+@keyframes agflash { 0% { background: color-mix(in srgb, var(--agc) 70%, #0f1526); } 100% { background: var(--dk-pan); } }
+.ag-r1 { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 4px; }
+.agcards .ag-sel { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 58px; height: 100%; overflow: hidden; }
+.agcard .ag-badge { width: 22px; height: 22px; font-size: 12px; }
+.ag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 15px/1.1 var(--dk-disp); letter-spacing: 0.02em; color: #fff; }
+.ag-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-mut); font: 500 11.5px/1.5 var(--dk-disp); }
+.ag-yours { flex: none; color: #ffd98a; font: 600 12px/1.5 var(--dk-disp); white-space: nowrap; }
+.ag-warn { flex: 0 1 auto; padding: 2px 5px; background: rgba(255, 180, 90, 0.18); color: #ffd98a; font: 600 11px/1.2 var(--dk-disp); white-space: nowrap; } .ag-warn.bad { background: rgba(255, 77, 138, 0.2); color: #ffb3cf; }
+.ag-count { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 700 16px/1 var(--dk-mono); color: #fff; font-variant-numeric: tabular-nums; }
+.ag-bot { width: 12px; height: 12px; color: var(--agc); }
+.agcards .ag-add { flex: none; height: 21px; padding: 0 9px; display: inline-flex; align-items: center; background: var(--dk-c); color: #2a0d06; font: 700 12.5px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; } .agcards .ag-add:hover { background: #ff8a6e; }
+.ag-r2 { display: flex; align-items: center; gap: 7px; height: 36px; margin: 0 5px 3px 4px; padding-right: 5px; background: rgba(255, 255, 255, 0.05); }
+.agcards .ag-cmdr, .agcards .ag-back { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid rgba(180, 185, 201, 0.42); background: rgba(255, 255, 255, 0.07); color: var(--dk-ink); font: 600 12px/1 var(--dk-disp); letter-spacing: 0.02em; white-space: nowrap; }
+.agcards .ag-cmdr:hover, .agcard.ask .ag-cmdr { background: rgba(255, 107, 74, 0.3); border-color: var(--dk-c); color: #fff; }
+.ag-face { flex: none; width: 36px; height: 36px; background: #0c1222; }
+.ag-lines { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ag-goal { display: flex; align-items: center; gap: 4px; min-width: 0; font: 700 13px/1.1 var(--dk-disp); letter-spacing: 0; color: #fff; } .ag-goal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-ic { flex: none; width: 14px; height: 14px; color: var(--agc, var(--dk-c)); }
+.ag-doing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.15 var(--dk-disp); color: #c4cad8; }
+/* (nobody runs it yet: what it is doing, and the button to give it a commander) */
+.agcard:not(.cmdr) .ag-r2 { padding-left: 6px; } .agcard:is(:not(.cmdr), .paused) .ag-doing { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.agcard:not(.cmdr) .ag-cmdr { height: 28px; border: 1px dashed rgba(255, 107, 74, 0.7); background: rgba(255, 107, 74, 0.12); color: #ffb29e; font-size: 12.5px; } .agcard:not(.cmdr) .ag-cmdr:hover { background: rgba(255, 107, 74, 0.34); color: #fff; }
+.ag-cmdr i { font: 700 15px/1 var(--dk-mono); color: #ff8a6e; }
+.agcard.paused:not(.cmdr) .ag-lines { display: none; } .agcard.paused:not(.cmdr) .ag-back { flex: 1 1 auto; height: 28px; }
+.agcards .ag-back { background: #ffb45a; border-color: #ffb45a; color: #2a1a06; font-weight: 700; } .agcards .ag-back:hover { background: #ffc885; }
+.ag-hp { display: block; height: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; } .ag-hp i { display: block; height: 100%; background: var(--good); } .ag-hp.mid i { background: var(--warn); } .ag-hp.bad i { background: var(--dk-bad); }
+.agcard .cmd-tally { font: 500 11.5px/1.2 var(--dk-disp); }
+.agcard .cmd-ask { font: 500 12.5px/1.35 var(--dk-disp); }
+/* robots in no army: quiet, no badge, no colour of its own */
+.ar-loose { flex: none; padding: 2px 8px 5px 9px; background: rgba(12, 17, 30, 0.82); border: 1px dashed rgba(180, 185, 201, 0.32); color: var(--dk-mut); font: 500 12px/1.2 var(--dk-disp); }
+.ar-row { display: flex; align-items: center; flex-wrap: wrap; column-gap: 5px; row-gap: 3px; padding: 4px 0; } .ar-row + .ar-row { border-top: 1px solid rgba(180, 185, 201, 0.14); }
+.agcards .ar-where { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; color: #c4cad8; font: 600 12.5px/1.3 var(--dk-disp); } .ar-where b { font: 700 14px/1 var(--dk-mono); color: #fff; } .ar-where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ar-where i { font-style: normal; font-weight: 500; color: var(--dk-mut); } .ar-where i::before { content: '·'; margin: 0 5px; } .agcards .ar-where:hover { color: #fff; } .ar-row.on .ar-where { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.agcards .ar-dots { flex: none; display: grid; place-items: center; width: 24px; height: 18px; color: var(--dk-mut); } .ar-dots svg { width: 14px; height: 4px; } .agcards .ar-dots:hover { color: #fff; }
+.ar-btns { flex: 1 0 100%; display: flex; gap: 4px; } .agcards .ar-row .ar-btns button:not(.ar-where):not(.ar-dots) { padding: 0 4px; letter-spacing: 0; } .agcards .ar-row .ar-btns button { flex: 1 1 auto; justify-content: center; border-color: rgba(180, 185, 201, 0.34); background: rgba(255, 255, 255, 0.05); }
+.ar-chip { display: inline-grid; place-items: center; width: 17px; height: 17px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--agc); color: #0c111e; font: 700 10.5px/1 var(--dk-mono); font-style: normal; }
+.ar-tail { padding-top: 3px; font-size: 11.5px; opacity: 0.9; }
+/* more armies than there is room for: smaller cards, and a sign over the foot when there is more below (js/armies.js armyColumnSee) */
+.agcards.tight .ag-r1 { height: 24px; } .agcards.tight .ag-r2 { height: 27px; } .agcards.tight .ag-r2 > .ag-face { width: 27px; height: 27px; } .agcards.tight .ag-lines { gap: 1px; } .agcards.tight .ag-goal { font-size: 12.5px; line-height: 1.05; } .agcards.tight .ag-doing { font-size: 11px; line-height: 1.17; } .agcards.tight .cmd-ask { gap: 4px; padding: 5px 9px 6px; line-height: 1.25; } .agcards.tight .cmd-ask button { min-height: 24px; padding-block: 2px; } .agcards.tight :is(.ag-cmdr, .ag-back), .agcards.tight .agcard:not(.cmdr):not(.paused) .ag-cmdr { height: 22px; }
+.agcards .ar-below { display: none; position: sticky; bottom: 0; z-index: 2; flex: none; align-items: flex-end; justify-content: center; gap: 6px; height: 34px; margin-top: -38px; padding-bottom: 4px; background: linear-gradient(rgba(8, 12, 22, 0), rgba(8, 12, 22, 0.96) 62%); color: #fff; font: 700 11.5px/1.1 var(--dk-disp); letter-spacing: 0.04em; } .ar-below svg { width: 12px; height: 8px; margin-bottom: 2px; color: var(--dk-c); }
+.agcards.below:not(.row) .ar-below { display: flex; }
+/* the little menu beside a card: a commander's goal */
+.cmdmenu { position: fixed; z-index: 70; box-sizing: border-box; width: 344px; background: var(--dk-pan); border-top: 3px solid var(--agc, var(--dk-c)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 14px 40px rgba(0, 0, 0, 0.6); color: var(--dk-ink); font: 500 13px/1.3 var(--dk-disp); animation: cmdmenu 0.12s ease-out; }
+@keyframes cmdmenu { from { transform: translateX(10px); opacity: 0; } }
+.cm-h { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 10px; } .cm-h .ag-face { width: 44px; height: 44px; display: block; } .cm-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .cm-t b { font: 700 15.5px/1.15 var(--dk-disp); color: #fff; } .cm-t span { color: var(--dk-mut); font-size: 12.5px; }
+.cmdmenu .cm-x { align-self: flex-start; width: 28px; height: 28px; display: grid; place-items: center; color: var(--dk-mut); font-size: 14px; } .cmdmenu .cm-x:hover { color: #fff; }
+.cm-goals { display: flex; flex-direction: column; gap: 1px; background: rgba(255, 255, 255, 0.07); border-block: 1px solid rgba(255, 255, 255, 0.07); }
+.cmdmenu .cm-goals button { display: flex; align-items: center; gap: 12px; padding: 9px 12px; min-height: 52px; background: #10172a; } .cmdmenu .cm-goals button:hover:not(:disabled) { background: #2b1d24; box-shadow: inset 3px 0 0 var(--dk-c); } .cmdmenu .cm-goals button:disabled { opacity: 0.4; cursor: default; }
+.cm-goals .cmd-ic { width: 24px; height: 24px; color: var(--dk-c); } .cm-goals button > span { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; } .cm-goals b { font: 700 14.5px/1.15 var(--dk-disp); color: #fff; } .cm-goals i { font-style: normal; color: #bcc3d2; font-size: 12.5px; }
+.cm-goals kbd { font: 700 11px/1 var(--dk-mono); color: var(--dk-mut); border: 1px solid rgba(180, 185, 201, 0.34); padding: 3px 5px; }
+.cm-goals .now { box-shadow: inset 3px 0 0 var(--agc); } .cm-goals .now b::after { content: 'now'; margin-left: 8px; padding: 1px 5px; background: var(--agc); color: #0c111e; font: 700 10.5px/1.2 var(--dk-disp); }
+.cm-posts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 9px; color: var(--dk-mut); font-size: 12px; } .cmdmenu .cm-posts button { padding: 4px 8px; border: 1px solid rgba(180, 185, 201, 0.36); color: var(--dk-ink); font: 600 12px/1.2 var(--dk-disp); } .cmdmenu .cm-posts button.on { border-color: var(--dk-c); background: rgba(255, 107, 74, 0.24); color: #fff; } .cm-posts button.on::before { content: '✓ '; }
+.cm-foot { display: flex; align-items: center; gap: 4px; padding: 7px 8px; } .cm-st { display: inline-flex; border: 1px solid rgba(180, 185, 201, 0.28); } .cmdmenu .cm-st button { padding: 5px 8px; font: 600 12px/1.1 var(--dk-disp); color: var(--dk-mut); } .cmdmenu .cm-st button:hover { color: #fff; } .cmdmenu .cm-st button.on { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.cmdmenu .cm-q { padding: 5px 7px; font: 600 12px/1.1 var(--dk-disp); color: var(--dk-mut); } .cmdmenu .cm-q:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; } .cm-full { margin: 0; padding: 0 12px 12px; color: #ffd98a; }
+/* a phone (or anything narrow or short): the cards shrink to the badge and the count; an upright phone has them in a row across the top left */
 @media (max-width: 699px), (max-height: 519px) {
-  body.deck .agcard { padding: 5px 5px 5px 4px; min-height: 52px; gap: 3px; }
-  body.deck .agcard .ag-badge { width: 20px; height: 20px; margin: 0 auto; font-size: 11px; }
-  body.deck .agcard .ag-ammo { width: 8px; height: 8px; gap: 0; font-size: 0; background: none; }
-  body.deck .agcard .ag-ammo::before { width: 7px; height: 7px; }
+  .agcards { width: 66px; gap: 4px; }
+  .agcards :is(.ag-name, .ag-place, .ag-warn, .ag-r2, .ag-gap, .cmd-tally, .cmd-ask, .ar-head, .ar-loose, .ag-bot, .ag-hp), .agcard .ag-add { display: none; }
+  .agcard .ag-r1 { height: 44px; padding: 0 6px 0 2px; justify-content: space-between; } .agcards .ag-sel { min-width: 0; }
+  .cmdmenu { width: min(318px, calc(100vw - 16px)); }
 }
-/* an upright phone: a row of small cards across the top left (refreshAgCards places it) */
 body.deck .agcards.row { left: calc(var(--safe-l) + 6px); width: auto; flex-direction: row; gap: 4px; overflow: visible; padding: 0; }
-body.deck .agcards.row .agcard { position: relative; flex-direction: row; align-items: center; width: 62px; min-height: 44px; height: 44px; padding: 0 6px; gap: 6px;
-  border-left-width: 1px; border-bottom: 2px solid var(--agc, #fff); }
-body.deck .agcards.row .agcard.reserve { width: 52px; }
-body.deck .agcards.row .ag-main { flex-direction: row; align-items: center; gap: 0; }
-body.deck .agcards.row .ag-badge { width: 18px; height: 18px; margin: 0; font-size: 10.5px; }
-body.deck .agcards.row .ag-top { justify-content: flex-start; }
-body.deck .agcards.row .ag-count { font-size: 12px; }
-body.deck .agcards.row .ag-hp { display: none; }
-body.deck .agcards.row .ag-meta { position: absolute; right: 3px; top: 3px; }
-body.deck .agcards.row .ag-ammo { width: 6px; height: 6px; }
-body.deck .agcards.row .ag-ammo:not(.low):not(.out) { display: none; }
-body.deck .agcards.row .ag-ammo::before { width: 5px; height: 5px; }
+body.deck .agcards.row .agcard { width: 58px; border-left-width: 1px; border-bottom: 2px solid var(--agc, #fff); }
 
 /* ---- the tools: one glass dock, uppercase, the one in use lit along its foot ---- */
 body.deck #bottombar { gap: 2px; }
@@ -4368,7 +4378,7 @@ body.deck #banner-text details.how summary, body.deck #banner-text details.how[o
   #sheet .more-btn:hover { text-decoration: underline; }
   #sheet .more-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  /* (A wide panel covers where the Army Group cards sit: they step aside until it closes.) */
+  /* (A wide panel covers where the armies' cards sit: they step aside until it closes.) */
   body:is(.sheet-wide, .sheet-wide3) .agcards { visibility: hidden; }
   /* a very long panel takes three columns from 1400 px wide (leaving the selection bar's corner clear) */
   #sheet.cols3, #sheet.cols3.full, #sheet.cols3.peek { width: min(1200px, calc(100vw - var(--safe-r) - 400px)); }
@@ -4910,21 +4920,15 @@ body.following #toasts { margin-top: 34px; }
 
 /* About · Credits: the creator's title under the name (ABOUT.creatorTitle) */
 #ab-creator .ab-title { font-size: 0.85em; opacity: 0.75; letter-spacing: 0.04em; }
-/* Fronts (js/fronts.js): their cards above the Army Groups', and a front card's menu. */
-.fr-head { flex: none; display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font: 700 11px/1.2 inherit; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.fr-head span { font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 0.8; }
-.frcard .ag-badge { border-radius: 50%; }
-.frcard.reserve { --agc: #9dbccb; }
-.frcard + .agcard:not(.frcard) { margin-top: 6px; }
-.fr-foe.warn { color: var(--warn); }
-.fr-grp { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 3px; border-radius: 3px; background: var(--gc); color: #14161d; font: 800 10px/1 inherit; font-style: normal; vertical-align: -2px; }
-.fr-tag { flex: none; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); font: 700 10px/16px inherit; font-style: normal; color: var(--text, #fff); }
-.frmenu { position: fixed; z-index: 70; width: 230px; padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
-.frmenu .fr-mh { display: flex; align-items: center; gap: 8px; }
-.frmenu .fr-mh .ag-badge { border-radius: 50%; }
-.frmenu .fr-ml { margin-top: 8px; font-size: 12px; color: var(--muted); }
-.frmenu .btn.on { border-color: var(--accent); color: var(--accent); }
-body.deck .agcards.row :is(.frcard, .fr-head) { display: none; }
+/* A place's menu (js/fronts.js frontMenu): its name, whether it is kept, where new robots go. */
+.frmenu { width: 292px; border-top-color: #9db4c0; }
+.frmenu .fr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 10px; }
+.frmenu .fr-ml { padding: 0 10px 5px; font: 600 11.5px/1.2 var(--dk-disp); letter-spacing: 0.04em; color: var(--dk-mut); }
+.frmenu input { flex: 1 1 auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; border: 1px solid rgba(180, 185, 201, 0.36); border-radius: 0; background: #0b1120; color: #fff; font: 600 13px/1 var(--dk-disp); }
+.frmenu input:focus { outline: none; border-color: var(--dk-c); }
+.cmdmenu.frmenu .fr-b { height: 30px; display: inline-flex; align-items: center; padding: 0 11px; border: 1px solid rgba(255, 107, 74, 0.42); background: rgba(255, 107, 74, 0.08); color: var(--dk-ink); font: 600 12.5px/1 var(--dk-disp); }
+.cmdmenu.frmenu .fr-b:hover { background: rgba(255, 107, 74, 0.26); color: #fff; }
+.frmenu .cm-foot { border-top: 1px solid rgba(255, 255, 255, 0.08); }
 
 /* The Hard Crossing's season beside the clock (updateSeasonChip): blue in winter, lit in the minute before a change. */
 .season-chip { color: #cfe3ef; }
@@ -5375,10 +5379,9 @@ body .dressed:not(#z#z) .lore-head h2 { font: 700 clamp(22px, min(2.6vw, 4.6vh),
 .help-foot { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 12px; } .help-foot .btn { margin: 0; width: auto; } .help-foot .btn:only-child, .help-foot .btn[hidden] + .btn { grid-column: 1 / -1; }
 .dressed a.btn { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 @media (max-width: 520px) { .help-foot { grid-template-columns: 1fr; gap: 6px; } }
-/* over the map: the Terrain painter's bar in the Command Deck's glass; the fronts' heading readable on any ground */
+/* over the map: the Terrain painter's bar in the Command Deck's glass */
 body.deck .paint-bar { border-radius: 0; border: 1px solid rgba(255, 107, 74, 0.3); border-top: 2px solid var(--dk-c); background: var(--dk-pan); color: var(--dk-ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 8px 28px rgba(0, 0, 0, 0.5); padding: 12px 14px; }
 body.deck .paint-head b { font: 700 16px/1.2 var(--dk-disp); letter-spacing: 0.04em; color: #fff; } body.deck .paint-tools .btn.on { box-shadow: inset 0 -2px 0 var(--dk-c); background: rgba(255, 107, 74, 0.2); color: #fff; }
-body.deck .fr-head { padding: 4px 8px; font: 700 11px/1.2 var(--dk-disp); letter-spacing: 0.14em; color: var(--dk-c); background: var(--dk-pan2); border-left: 2px solid var(--dk-c); } body.deck .fr-head span { color: var(--dk-mut); letter-spacing: 0.02em; }
 .dressed .rp-tip, .dressed .o-meta { border-radius: 0; }
 /* a side panel on a desktop is as tall as what's in it (up to the whole side), not a long empty column */
 @media (min-width: 1000px) and (min-height: 520px) {
@@ -5407,6 +5410,16 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
   body.mm-world .mm-spot { width: 18px; height: 18px; }
   body.mm-world .mm-green { right: 100px; }
 }
+
+/* The ORDERS tag on the minimap (js/warmap.js, Shift+Q): your commanders' orders on the map, shown or hidden. */
+.mm-orders { position: absolute; right: 3px; bottom: 27px; padding: 2px 5px; font: 700 9.5px/1.2 'Chakra Petch', system-ui, sans-serif; letter-spacing: 0.08em;
+  color: #ffd98a; background: rgba(14, 11, 6, 0.8); border: 1px solid rgba(255, 207, 74, 0.45); border-radius: 3px; cursor: pointer; }
+.mm-orders:hover { border-color: rgba(255, 207, 74, 0.9); }
+.mm-orders.on { color: #0b0c10; background: #ffcf4a; border-color: #ffcf4a; }
+body.deck .mm-orders { right: 9px; bottom: 30px; }
+body.photo .mm-orders { display: none; }
+@media (pointer: coarse) { .mm-orders { bottom: 33px; padding: 5px 7px; font-size: 11px; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 519px) { .mm-orders, body.deck .mm-orders { bottom: 60px; } } /* (a small minimap: over FIND, not on it) */
 
 /* ---------- caves linked by rail (js/hubs-ui.js) ---------- */
 /* Choosing where the link goes: the places in a row, the plan in a line, its price and time, what is missing. */

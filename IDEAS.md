@@ -1520,10 +1520,10 @@ draw on groups.
 
 ## Fronts (built Dec 17 2026: the owner's "theatre of war")
 
-Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), F for the front in view, F twice for every
-warbot, F then 1–4, front cards, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
-by front (Auto, Send here, None). Keys: F1–F4 were already the camera spots, so a front is **F then its number**.
-Open: should the owner want **F1–F4 for fronts** after all (camera spots would move); fronts kept in a **save** (they
+Built: automatic fronts (one a rival, plus loose ones, at most 4, and Home), a key for the front in view (; since Dec 23,
+F before), twice for every warbot, the command view and minimap drawing, rename / pin / merge by hand, and reinforcements
+by front (If needed, Send here, None here). Their cards and numbers went on Dec 23 2026 (the owner: "I am confused what I
+am seeing here"): the column shows armies only and a front is a name on them, F steps through the armies. Open: fronts kept in a **save** (they
 are this device's only, worked out again after a load; names given by hand are lost); a **target size per front** for
 reinforcements (now: the weakest one, or the one marked); fronts drawn as **areas** (a hull) rather than rings; a front
 for the **Murmur's nests** as its own anchor; a phone layout for the cards (hidden on the upright Command Deck row).
@@ -2164,9 +2164,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 The owner prefers macromanagement to micromanagement: large armies, fronts and planning over clicking single robots. New
 features lean that way.
 
-**Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** and **Push**, then
+**Commanders** (an AI helper that runs a front with an Army Group). Built Dec 22 2026: **Hold** (now **Defend a front**) and **Push at a target**, then
 **Requests** (it asks for what it needs, with Send and Ignore) and **Harass** (it picks, changes and times raids by
-itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Kept for later:
+itself), and **Take and keep territory** (with the Territories victory): README "Commanders". Dec 23: assigned from an
+army's card in three clicks, with **Defend a front** and **Push to a line** (README "Armies"). Kept for later:
 
 - **Escort**: guards a convoy, rail line or supply route (best once supply lines are in).
 - **Landing**: gathers at a Port, loads the Ferries, waits for Destroyers to clear the way, takes a beach and holds it.
@@ -2177,13 +2178,24 @@ itself), and **Take and keep territory** (with the Territories victory): README 
 - **Joint attack**: two commanders hit one target from different sides at the same moment.
 
 Where the next ones attach: a new goal is an entry in `CMD_GOALS` (its points, its check, its think, its phases),
-words in `CMD_SAYS`, a button in `openCmdSheet` and its picture in `drawCmdPlan`. Open from the first version: it is
+words in `CMD_SAYS` and `CMD_BRIEF`, a line in `CMD_MENU` (js/armies.js) and its picture in `wmMake` (js/warmap.js). Open from the first version: it is
 slower than a plain Attack on something undefended (it gathers and marches in ranks); very strong forts without
-Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
-Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
-of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
+Railgunners cost it a good part of its army; Defend a front takes your Walls as part of the line but puts nobody in
+Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders share a front or a line, and
+push to one line level with each other, but know nothing of each other otherwise; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
 Alloy), only by what a building is worth. Rivals leading their marches with a commander: the
 owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
+
+Open from the armies at the top right, the orders drawn on the map, Defend a front and Push to a line (Dec 23 2026): a line on open ground
+one to three tiles below a cliff can be refused ("Nobody can walk across there"); on lava and among cliffs a fitted line holds little better
+than one as drawn; at even strength Push to a line still fails about one time in five; an ally's orders are not drawn; a commander's
+request leaves out robots holding a rally flag (the owner to say); an army that joins another's front can move the front they share (the
+picture shows it before the click); on a phone the cards are only the badge and the count; a line drawn 3 or 4 tiles past a river is held at the river
+(shorter to watch, but not where it was drawn: the owner to say); in about 1 place in 80 a front picked by its place still has a piece of our land before it, where
+the border turns back on itself; a line drawn along the way between the two bases, not across it, can still face
+the wrong side (about 1 line in 250); on a Global War map the picture under the mouse can take a tenth of a second for a far spot; the 2nd army's blue is close to
+the blue of COBALT's land (the owner to say); nothing on a card says how many enemies face an army, as
+the fronts' cards once did.
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at

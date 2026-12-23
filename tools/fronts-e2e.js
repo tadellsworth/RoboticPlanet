@@ -1,9 +1,9 @@
 // Browser check for Fronts (js/fronts.js), on index.html loaded from file:// (no server): a four-colony game with an army
-// out toward each rival and an Army Group among them shows a card per front (and Home) above the group cards; the real
-// keys work (F the front in view, F twice every warbot, F then 2 front 2, F then Shift+3 front 3 added, F1 still a
-// camera spot); a card's click selects its army and its right-click menu renames it; the command view (Tab) labels
-// every front; the minimap shades them. Screenshots go to outDir; then the frame time with 96 units in view, fronts on
-// against off.
+// out toward each rival and an Army Group among them: the fronts are names on the armies' column (js/armies.js), not cards; the
+// real keys work (; the front in view, ; twice every warbot, F the armies, F then 2 the 2nd, F then Shift+3 the 3rd added,
+// F1 still a camera spot); a click on the robots in no army there selects them, the name's menu renames it; the command
+// view (Tab) labels every front and a click on the label opens the menu; the minimap shades them. Screenshots go to outDir;
+// then the frame time with 96 units in view, fronts on against off.
 // Usage: node tools/fronts-e2e.js [outDir]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -18,6 +18,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) errors.push('console: ' + m.text().slice(0, 400)); });
   await page.addInitScript(() => { window.BOTFALL_NO_SW = true; try { localStorage.setItem('botfall.daynight', '0'); } catch (e) { /* none */ } });
+  page.setDefaultTimeout(90000); // (a loaded machine is slow to open the page)
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof S !== 'undefined' && document.getElementById('m-new'), null, { timeout: 60000 });
   await page.waitForTimeout(1200);
@@ -44,11 +45,10 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     return { base, rv, g, n: S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u)).length };
   });
   await page.waitForTimeout(600);
-  const cards = await page.evaluate(() => ({ fronts: [...document.querySelectorAll('#agcards .frcard')].map((c) => c.textContent), groups: document.querySelectorAll('#agcards .agcard:not(.frcard)').length, list: FR.list.map((f) => [f.n, frontName(f), f.ids.length]) }));
-  check('a card for each front, and Home', cards.fronts.length === 4 && /Home/.test(cards.fronts[3]), cards);
+  const cards = await page.evaluate(() => ({ fr: document.querySelectorAll('#agcards .frcard').length, groups: document.querySelectorAll('#agcards .agcard').length, rows: [...document.querySelectorAll('#agcards .ar-row')].map((c) => c.textContent), place: [...document.querySelectorAll('#agcards .ag-place')].map((c) => c.textContent), list: FR.list.map((f) => [f.n, frontName(f), f.ids.length]) }));
+  check('no card for a front: the robots in no army have a line a place, home one of them', cards.fr === 0 && cards.rows.length === 3 && cards.rows.some((t) => /at home/.test(t) || /North front/.test(t)), cards);
   check('three fronts, each a rival, named by the compass', cards.list.length === 3 && cards.list.every((f) => /^(North|North-east|East) front \(/.test(f[1])), cards.list);
-  check('the Army Group cards are still there under them', cards.groups >= 2, cards);
-  check('the group shows on its front\'s card', await page.evaluate(() => !!document.querySelector('#agcards .frcard .fr-grp')), null);
+  check('a card for the army, with its front\'s name on it', cards.groups === 1 && cards.place[0] === 'North-east front', cards);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.screenshot({ path: `${out}/fronts-1-cards.png` });
   await page.screenshot({ path: `${out}/fronts-1-cards-strip.png`, clip: await page.evaluate(() => { const r = document.getElementById('agcards').getBoundingClientRect(); const m = document.getElementById('minimap').getBoundingClientRect(); return { x: Math.min(r.left, m.left) - 8, y: m.top - 8, width: Math.max(r.right, m.right) - Math.min(r.left, m.left) + 16, height: r.bottom - m.top + 16 }; }) });
@@ -58,40 +58,47 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   const focusMap = () => page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
   await focusMap();
   const f1 = await page.evaluate(() => { const f = FR.list.find((q) => q.n === 1); centerOn(f.cx, f.cy); R.cam.z = 36; return { k: frontArmy(ME, f.id).length }; });
-  await page.keyboard.press('f');
-  check('F: the army on the front in view', (await sel()) === f1.k, { sel: await sel(), f1 });
-  await page.keyboard.press('f');
+  await page.keyboard.press(';');
+  check('; : the robots on the front in view', (await sel()) === f1.k, { sel: await sel(), f1 });
+  // (two keys in the same moment, however slow this machine is)
+  const keys = (list) => page.evaluate((L) => { for (const [key, code, shiftKey] of L) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey: !!shiftKey, bubbles: true, cancelable: true })); }, list);
+  await page.evaluate(() => { FR.keyAt = -99; });
+  await keys([[';', 'Semicolon'], [';', 'Semicolon']]);
   const every = await page.evaluate(() => armyIds(ME).length);
-  check('F twice quickly: every warbot', (await sel()) === every, { sel: await sel(), every });
-  await page.waitForTimeout(600);
-  await page.keyboard.press('f'); await page.keyboard.press('2');
-  const f2 = await page.evaluate(() => { const f = FR.list.find((q) => q.n === 2); return { k: frontArmy(ME, f.id).length, cam: Math.hypot(R.cam.x - f.cx, R.cam.y - f.cy) }; });
-  check('F then 2: front 2\'s army, the camera on it', (await sel()) === f2.k && f2.cam < 1, { sel: await sel(), f2 });
-  await page.waitForTimeout(600);
-  await page.keyboard.press('f'); await page.keyboard.press('2'); await page.keyboard.press('f'); await page.keyboard.press('Shift+Digit3');
-  const f3 = await page.evaluate(() => frontArmy(ME, FR.list.find((q) => q.n === 3).id).length);
-  check('F then Shift+3: front 3 added', (await sel()) === f2.k + f3, { sel: await sel(), f2, f3 });
+  check('; twice quickly: every warbot', (await sel()) === every, { sel: await sel(), every });
+  // Two more armies, of the fronts' robots in no army: F steps, F then a number.
+  const ks = await page.evaluate(() => { for (const n of [1, 3]) act('agNew', [frontArmy(ME, FR.list.find((q) => q.n === n).id).filter((id) => !getE(id).grp).slice(0, 6 + n)]); selectBots([], false); refreshAgCards(); return armyList().map((g) => agMembers(g).length); });
+  await page.keyboard.press('f');
+  check('F: the first army', (await sel()) === ks[0], { sel: await sel(), ks });
+  await page.evaluate(() => { AGK.chordAt = 0; });
+  await keys([['f', 'KeyF'], ['2', 'Digit2']]);
+  const f2 = await page.evaluate(() => { const at = armyAt(agByN(2)); return { cam: Math.hypot(R.cam.x - at[0], R.cam.y - at[1]) }; });
+  check('F then 2: the 2nd, the camera on it', (await sel()) === ks[1] && f2.cam < 2, { sel: await sel(), f2, ks });
+  await keys([['f', 'KeyF'], ['2', 'Digit2'], ['f', 'KeyF'], ['#', 'Digit3', true]]);
+  check('F then Shift+3: the 3rd added', (await sel()) === ks[1] + ks[2], { sel: await sel(), ks });
   await page.waitForTimeout(1500);
   const cg = await page.evaluate(() => { UI.sel = []; return 0; });
   await page.keyboard.press('3');
-  check('a number long after F is a control group again (no front picked)', (await sel()) === cg, await sel());
+  check('a number long after F is a control group again (no army picked)', (await sel()) === cg, await sel());
   await page.evaluate(() => { R.cam.x = 10; R.cam.y = 10; saveCamSpot(1); R.cam.x = 40; R.cam.y = 40; });
   await page.keyboard.press('F1');
   check('F1 is still a camera spot', await page.evaluate(() => Math.abs(R.cam.x - 10) < 3 || R.cam.x < 30), await page.evaluate(() => [R.cam.x, R.cam.y]));
 
-  // A card: click selects its army and goes there; right-click renames it.
-  await page.click('#agcards .frcard[data-f]');
-  const c1 = await page.evaluate(() => { const f = FR.list[0]; return { k: frontArmy(ME, f.id).length, sel: UI.sel.length, cam: Math.hypot(R.cam.x - f.cx, R.cam.y - f.cy) }; });
-  check('a front card: its army selected, the camera there', c1.k === c1.sel && c1.cam < 1, c1);
-  await page.click('#agcards .frcard[data-f]', { button: 'right' });
-  check('right-click: the front menu', await page.evaluate(() => !!document.getElementById('frmenu')), null);
+  // The line of robots in no army: a click selects them and goes there; the name's menu renames the front.
+  await page.evaluate(() => { selectBots([], false); });
+  const row = await page.evaluate(() => +document.querySelector('#agcards .ar-row:has(.ar-dots)').dataset.f);
+  await page.click(`#agcards .ar-row[data-f="${row}"] .ar-where`);
+  const c1 = await page.evaluate((id) => { const f = frontById(id); return { k: armyLoose().rows.find((r) => r.fid === id).ids.length, sel: UI.sel.length, cam: Math.hypot(R.cam.x - f.cx, R.cam.y - f.cy) }; }, row);
+  check('robots in no army: selected, the camera there', c1.k === c1.sel && c1.k > 0 && c1.cam < 6, c1);
+  await page.click(`#agcards .ar-row[data-f="${row}"] .ar-dots`);
+  check('its dots: the front menu', await page.evaluate(() => !!document.getElementById('frmenu')), null);
   await page.screenshot({ path: `${out}/fronts-2-menu.png` });
   await page.fill('#fr-name', 'Ridge line');
   await page.click('#frmenu [data-a="name"]');
   await page.waitForTimeout(400);
-  check('renamed', await page.evaluate(() => frontName(FR.list[0]) === 'Ridge line' && document.querySelector('#agcards .frcard').textContent.includes('Ridge line')), null);
+  check('renamed', await page.evaluate((id) => frontName(frontById(id)) === 'Ridge line' && document.querySelector('#agcards .ar-loose').textContent.includes('Ridge line'), row), null);
   // An order to the front's army counts (the Missions' goal).
-  const sent = await page.evaluate(() => { const f = FR.list[1]; frontGo(f.n, false); const before = S.players[0].stats.frontSent || 0; return { before, picked: frontPicked() }; });
+  const sent = await page.evaluate(() => { const f = FR.list[1]; centerOn(f.cx, f.cy); frontKeyF(); const before = S.players[0].stats.frontSent || 0; return { before, picked: frontPicked() }; });
   check('a front picked: its next order is marked', sent.picked, sent);
 
   // The command view, and the minimap.
@@ -102,7 +109,11 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.screenshot({ path: `${out}/fronts-3-command-view.png` });
   await page.screenshot({ path: `${out}/fronts-4-minimap.png`, clip: await page.evaluate(() => { const m = document.getElementById('minimap').getBoundingClientRect(); return { x: m.left - 6, y: m.top - 6, width: m.width + 12, height: m.height + 12 }; }) });
-  await page.keyboard.press('Tab');
+  const tag = await page.evaluate(() => { const t = (FR.tags || [])[0], r = document.getElementById('game').getBoundingClientRect(); return t && [t.x + t.w / 2 + r.left, t.y + t.h / 2 + r.top]; });
+  if (tag) await page.mouse.click(tag[0], tag[1]);
+  check('a click on a front\'s name there opens its menu', !!tag && await page.evaluate(() => !!document.getElementById('frmenu')), tag);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const m = document.getElementById('frmenu'); if (m) m.remove(); if (UI.cmdView) toggleCmdView(); });
 
   // Frame time: 96 of your units in view, the fronts on against off (median of runs; the software canvas jitters).
   const ft = await page.evaluate(() => {

@@ -10,6 +10,8 @@
  */
 const NEWS = [
   { at: '2026-12-23', when: 'December 23', title: 'Global War', items: [
+    ['Your armies, one click away', 'A card for each at the top right: click it or press F to select it, Add puts the robots you have selected in it, Assign a commander has it run for you.'],
+    ['Orders drawn on the map', 'See each commander\'s front and arrows on the ground. Lines bend round lakes and cliffs, and Push to a line moves the whole front up. Shift+Q hides them.'],
     ['Global War (early version)', 'One war for the whole planet: all of Ithaca I on a single map, with 25 territories to take on land and across the seas.'],
     ['Passenger Town rebuilt', 'The empty town in Greenreach is a district now: long blocks on an avenue, a tram at its stop, a school and a square, with streets your robots can drive through.'],
     ['All of Passenger Town in a Global War', 'The empty town now stands in Greenreach on every planet, nearly always the whole of it.'],
@@ -29,7 +31,7 @@ const NEWS = [
     ['A unit of your own', 'In Contingency battles each callsign can build one no other has: the Quartermaster, the Crucible, the Rainmaker or the Landing Beacon.'],
     ['Rivals that react', 'In Contingency the rivals answer the sealed orders you open: with their own picks, their walls, and the price of a truce.'],
     ['Troop Carriers do as they are told', 'Send one home in the middle of a ride, let everyone out on the spot, or press Fill with warbots to load it from its Barracks.'],
-    ['Commanders can call out garrisons', 'Assigning one to a front now lets you give it the robots stationed in a Barracks, Outpost or Keep. One stays in each.'],
+    ['Commanders can call out garrisons', 'Giving one the robots of a front, you can add those stationed in a Barracks, Outpost or Keep there. One stays in each.'],
     ['Placing a Coastal Battery', 'It shows under the mouse again while you place or move it, and the game no longer stops saving because of it.'],
     ['Saved games that would not open', 'Some gave "Unsupported save", with a Leech going home or a commander told to keep six territories, say. They open now, and so do the ones you already have.'],
     ['Every click counts', 'Cards, messages and panels that change during a battle no longer lose a click made at that moment.'],

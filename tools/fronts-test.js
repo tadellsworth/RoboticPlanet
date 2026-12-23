@@ -10,7 +10,7 @@
 //     never more than FRONT.max fronts.
 //  6. By hand: rename, pin (its units stay its own, it doesn't merge), merge two (they stay one), and split again.
 //  7. Fronts are kept out of the game: working them out many times leaves the game's hash as it was.
-//  8. Keys: F selects the front in view, F twice quickly every warbot; F then 1–4 a front (with Shift, added).
+//  8. Keys: ; selects the robots of the front in view (frontKeyF), twice quickly every warbot. (F is the armies': army-cards-e2e.)
 //  9. Reinforcements: a new unit at home goes to the weakest front against the enemy near it, or the one marked "Send
 //     here", by a plain order (the same game twice, with it, hashes the same).
 // Run: node tools/fronts-test.js
@@ -132,15 +132,8 @@ const HELP = `
     const want = frontArmy(0, FR.list.find((f) => f.rivals.includes(1)).id).sort((a, b) => a - b);
     frontKeyF(100.2); const all = UI.sel.length;
     return { one, want, all, every: armyIds(0).length };`);
-  check('F: the army on the front in view', r.one.length === 6 && JSON.stringify(r.one) === JSON.stringify(r.want), r);
-  check('F twice quickly: every warbot', r.all === r.every && r.all >= 18, r);
-  r = run(c, `frontKeyF(200); const open = frontChordOpen(200.5), late = frontChordOpen(205);
-    const f2 = FR.list.find((f) => f.n === 2), f3 = FR.list.find((f) => f.n === 3);
-    frontGo(2, false); const two = UI.sel.length, cam = [R.cam.x, R.cam.y], at = [f2.cx, f2.cy];
-    frontGo(3, true); return { open, late, two, k2: f2.ids.length, both: UI.sel.length, k3: f3.ids.length, cam, at };`);
-  check('F then a number: the chord is open just after F', r.open && !r.late, r);
-  check('F then 2: front 2\'s army, the camera there', r.two === r.k2 && Math.abs(r.cam[0] - r.at[0]) < 0.01 && Math.abs(r.cam[1] - r.at[1]) < 0.01, r);
-  check('F then Shift+3: front 3 added', r.both === r.k2 + r.k3, r);
+  check('; : the robots on the front in view', r.one.length === 6 && JSON.stringify(r.one) === JSON.stringify(r.want), r);
+  check('; twice quickly: every warbot', r.all === r.every && r.all >= 18, r);
 }
 
 // 5. Off every axis (four colonies, 96 by 96).

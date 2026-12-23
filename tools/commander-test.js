@@ -14,6 +14,8 @@
 //     alone; Send and Ignore; gone with the need; what is refused; words only when there is nobody, or no Ammo.
 // 12. Harass: packs go for the mines, round the guns, leave a stronger force, come home; the tally; one area only; the
 //     colony gone.
+// 12. The arrow tells the truth: under the mouse, once given and while it gathers it is the way the army goes; a screen that hovers targets all the
+//     time changes nothing in the game. 13. An army wiped out says so, once.
 // 10. The same game twice, and a replay of it, agree at every fingerprint; two devices over the lockstep too, one reloading.
 // Run: node tools/commander-test.js   (about two minutes)
 'use strict';
@@ -30,11 +32,11 @@ const STUBS = `
   function screenToWorld(sx, sy) { return { x: sx, y: sy }; }
   function act(kind, args, cb) { const r = applyOrder(ME, kind, args); if (cb) cb(r); }
 `;
-const script = new vm.Script(['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + STUBS + js('fronts') + `;(${help.toString()})();`, { filename: 'terrafall.js' });
-const mk = () => {
+const SRC = ['util', 'defs', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'replay', 'lockstep'].map(js).join('\n') + STUBS + js('fronts'), script = new vm.Script(SRC + `;(${help.toString()})();`, { filename: 'terrafall.js' });
+const mk = (code = script) => {
   const c = { console, Promise, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, sfx: () => {}, performance: { now: () => 0 } };
   vm.createContext(c);
-  script.runInContext(c);
+  code.runInContext(c);
   return c;
 };
 const run = (c, code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })() ?? null)`, c));
@@ -79,7 +81,7 @@ function help() {
   const c = mk();
   const r = run(c, `field(); const us = put(0, 10, F[0], F[1] - 3), en = put(1, 5, T[0] + 8, T[1]), I = ids(us), far = [];
     const why = { onePoint: ord('cmdSet', 0, I, 'line', [T], 0, 1), noPush: ord('cmdSet', 0, I, 'push', [], 0, 1), goal: ord('cmdSet', 0, I, 'constructor', [T], 0, 1), noRaid: ord('cmdSet', 0, I, 'harass', [], 0, 1),
-      long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
+      long: ord('cmdSet', 0, I, 'line', [[2, F[1]], [S.W - 3, F[1]], [2, F[1]], [S.W - 3, F[1]]], 0, 1), none: ord('cmdSet', 0, ids(en), 'push', [T], 0, 1), gone: ord('cmdSet', 99999, I, 'push', [T], 0, 1) };
     const n0 = S.agroups ? S.agroups.length : 0;
     const his = applyOrder(1, 'agNew', [ids(en)]), steal = ord('cmdSet', his, I, 'push', [T], 0, 1);
     S.players[1].human = false; const was = S.humans; const ai = applyOrder(7, 'cmdSet', [0, I, 'push', [T], 0, 1]);
@@ -128,12 +130,12 @@ function help() {
   const r = run(c, `field(); const a = datan2(T[1] - F[1], T[0] - F[0]), mx = F[0] + dcos(a) * 5, my = F[1] + dsin(a) * 5, sx = -dsin(a), sy = dcos(a);
     const P = [-6, 0, 6].map((d) => agSpot(Math.round(mx + sx * d), Math.round(my + sy * d))), us = put(0, 12, F[0], F[1]);
     const id = ord('cmdSet', 0, ids(us), 'line', P, 0, 1), g = agById(id); sec(25);
-    const off = () => { const G = cmdLegs(g); return us.filter((u) => !u.dead && !u.inside).map((u) => cmdOnLine(G, u.x, u.y).d); }, along = () => { const L = P[2][0] - P[0][0], M = P[2][1] - P[0][1], l = Math.sqrt(L * L + M * M), q = live(us).map((u) => ((u.x - P[0][0]) * L + (u.y - P[0][1]) * M) / l).sort((p, z) => p - z); return q[q.length - 1] - q[0]; };
-    const o = { doing: agDoing(g), off: Math.max(...off()), along: along() };
+    const off = () => us.filter((u) => !u.dead && !u.inside).map((u) => { let d = 1e9; for (const p of g.ord.fit.parts) for (let k = 0; k + 1 < p.pts.length; k++) d = Math.min(d, cmdSegDist2(u.x, u.y, p.pts[k][0] + 0.5, p.pts[k][1] + 0.5, p.pts[k + 1][0] + 0.5, p.pts[k + 1][1] + 0.5)); return Math.sqrt(d); }), along = () => { const L = P[2][0] - P[0][0], M = P[2][1] - P[0][1], l = Math.sqrt(L * L + M * M), q = live(us).map((u) => ((u.x - P[0][0]) * L + (u.y - P[0][1]) * M) / l).sort((p, z) => p - z); return q[q.length - 1] - q[0]; };
+    const o = { doing: agDoing(g), off: Math.max(...off()), most: off().sort((p, q) => p - q)[Math.floor(live(us).length * 0.8) - 1], along: along() }; // (a few stand farther back: long guns, and the reserve)
     const en = put(1, 5, P[2][0] + dcos(a) * 10, P[2][1] + dsin(a) * 10), eg = applyOrder(1, 'agNew', [ids(en)]); applyOrder(1, 'agOrder', [eg, 'attack', [P[2]], 8]);
     let met = '', out = 0; o.dead = sec(90, () => { if (/Meeting/.test(agDoing(g))) met = agDoing(g); out = Math.max(out, ...off()); return !live(en).length; });
     sec(40); o.met = met; o.out = out; o.after = agDoing(g); o.off2 = Math.max(...off()); o.left = live(us).length; o.along2 = along(); return o;`);
-  check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 2.6 && r.along > 8, r);
+  check('Hold: robots stand along the line, end to end', r.doing === 'Holding the line' && r.off < 6 && r.most < 2.6 && r.along > 8, r);
   check('an attack is met and beaten', r.dead && /^Meeting an attack: \d+ against \d+/.test(r.met), r);
   check('nobody chases far past the line; after it they go back to their places', r.out < 9 && r.after === 'Holding the line' && r.along2 > 7, r);
 }
@@ -243,7 +245,7 @@ function help() {
     deserializeGame(S0); for (const u of S.bots) if (u.owner === 0 && isArmy(u) && u.grp !== id) u.dead = true; S.bots = S.bots.filter((u) => !u.dead); sec(2); o.nobody = cmdAskWords(G()); o.none = ord('cmdSend', id, G().ord.rq.id);
     return o;`);
   check('short of robots, it asks after a while, not at once', !r.early && r.asks && r.one === 1, r);
-  check('it says what is wrong, how many and where from', /outnumbered 9 to 6|6 robots against 9/.test(r.w.say) && /Send \d+ .*from the Reserve/.test(r.w.ask) && r.w.send > 0, r.w);
+  check('it says what is wrong, how many and where from', /outnumbered 9 to 6|6 robots against 9/.test(r.w.say) && /Send \d+ .*from those in no army/.test(r.w.ask) && r.w.send > 0, r.w);
   check('spared: the Reserve first (all but the one the Base keeps), then half a quiet group; no garrison, no damaged robot, no fighting group, no other commander\'s', r.lend.res === 4 && r.lend.quiet === 3 && r.lend.first && !r.lend.no, r.lend);
   check('an old or wrong request, or another colony\'s hand, does nothing', r.wrong.every((x) => x === -1), r.wrong);
   check('Ignore: quiet about it for four minutes', r.ign[0] === true && r.ign[1] === false && r.again >= 239 && r.again < 300, [r.ign, r.again]);
@@ -280,6 +282,9 @@ function help() {
   check('a stronger force coming: it leaves before the fight', r.left && /Leaving: \d+ coming/.test(r.words) && r.after[1] >= r.after[0] - 2, [r.left, r.words, r.after]);
   check('an area with nothing in it: it waits, and says so', r.area === -1 && /Nothing left|guarded/.test(r.quiet[0]) && r.quiet[1] === 0, r.quiet);
   check('the colony gone: it says so and stays home', r.out[2] === 'gone' || r.out[1] >= 0, r.out);
+  const w = run(mk(), `const o = {}; field(); const E = getE(S.players[1].lander), us = put(0, 6, F[0], F[1] - 3), s = agSpot(T[0] - 3, T[1]); addBuilding(1, 'mine', s[0], s[1], true); computeZones(); computeTerritory();
+    const fp = findPath; findPath = (a, b, c, d, e, po) => (po && po.safe && po.noRope ? null : fp(a, b, c, d, e, po)); const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), g = agById(id), say = new Set(); sec(40, () => { say.add(g.ord.say); }); o.no = agDoing(g); o.n = (g.ord.pk || []).length; o.gone = say.has('gone'); findPath = fp; o.then = sec(60, () => (g.ord.pk || []).length > 0); return o;`);
+  check('something to raid, but no safe way to it: it looks for one, and goes when there is', w.no === 'Looking for a way in' && w.n === 0 && !w.gone && w.then, w);
   const v = run(mk(), `const o = { bad: {} }; field(); const E = getE(S.players[1].lander), us = put(0, 8, F[0], F[1] - 3), en = put(1, 20, E.x + 3, E.y + 3); for (const [x, y] of [[-3, 0], [3, 2], [0, -4]]) { const s = agSpot(T[0] + x, T[1] + y); addBuilding(1, 'mine', s[0], s[1], true); } computeZones(); computeTerritory();
     const id = ord('cmdSet', 0, ids(us), 'harass', [[E.x, E.y]], E.id, 1), G = () => agById(id); sec(120, () => (G().ord.pk || []).some((p) => p.ph === 'hit')); G().ord.rq = { id: 5, k: 'few', n: 3, a: 2, b: 0, t: S.time }; G().ord.ax.l = S.time + 30; G().ord.ax.k = 'few'; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash(); sec(20); const a = hash(); deserializeGame(save); sec(20); o.on = a === hash();
     const tryIt = (n, f) => { const x = JSON.parse(save); f(x.agroups[0].ord, x); let ok = true; try { deserializeGame(JSON.stringify(x)); } catch { ok = false; } o.bad[n] = ok; };
@@ -329,6 +334,38 @@ function help() {
   }
   let same = 0, bad = 0; for (const [t, h] of prints[1]) if (prints[0].has(t)) { if (prints[0].get(t) === h) same++; else bad++; }
   check(`two devices over the lockstep, ${cs} commanders, one reloading: ${same} fingerprints the same`, bad === 0 && same > 40 && cs >= 3 && rejoined && devs.every((x) => x.MP.desyncs === 0), { same, bad, cs, rejoined, des: devs.map((x) => x.MP.desyncs) });
+
+  // 12. The arrow under the mouse (js/warmap.js wmPlan) in one of two copies of a game, on another target all the time; the game must not notice.
+  const seen = new vm.Script(SRC + js('warmap') + `;(${help.toString()})();`, { filename: 'terrafall.js' }), eye = mk(seen);
+  const HOVER = `globalThis.ugOn = () => 0; globalThis.Path2D = class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} arc() {} closePath() {} addPath() {} rect() {} }; R.time = 0; R.hover = -1; R.mouse = { x: 0, y: 0 }; globalThis.looks = 0; globalThis.plans = 0; globalThis.look = () => { const g = agList(0)[S.tick % 2] || agList(0)[0], E = getE(S.players[1].lander), free = ids(S.bots.filter((u) => !u.dead && u.owner === 0 && isArmy(u) && !u.grp)).slice(0, 12), n = (S.tick / 12) | 0, bs = S.buildings.filter((b) => !b.dead && b.owner === 1);
+      const t = n % 3 ? bs[n % bs.length] : null, s = agSpot(10 + (n * 7) % (S.W - 20), 10 + (n * 11) % (S.H - 20), 6), at = t ? [t.x, t.y] : s; if (!at || (!g && !free.length)) return; R.time += 1 / 30; looks++;
+      const P = { cmd: n % 7 === 6 ? 'harass' : 'push', g: g && n % 4 ? g.id : 0, ids: g && n % 4 ? [] : free, st: n % 3, pts: [] }; if (!P.g && !P.ids.length) return; const G = wmPickMake(P, tIdx(at[0], at[1]), 20); if (G.plan || (G.ask && G.ask())) plans++; for (const q of agList(0)) if (cmdOn(q)) wmMake(q, 20); };`;
+  const H = run(eye, `${SETUP} ${GIVE} ${HOVER} const h = []; while (S.tick < 7200 && S.winner < 0) { giveOrders((n, a) => applyOrder(0, n, a)); simStep(SIM_STEP); look(); if (S.tick % 300 === 0) h.push(hash()); } return { h, looks, plans };`);
+  check(`a screen that hovers targets all the time (${H.looks} looks, ${H.plans} with a way) changes nothing: ${H.h.length} fingerprints the same`, H.plans > 200 && H.h.length > 10 && H.h.every((x, k) => x === B.h[k]), H.h.findIndex((x, k) => x !== B.h[k]));
+  const W = run(mk(seen), `field(5); R.time = 0; R.hover = -1; R.mouse = { x: 0, y: 0 }; const o = {}, us = put(0, 10, F[0], F[1] - 3), b = foe(); put(0, 1, F[0] - 6, F[1] - 6); addBuilding(1, 'turret', T[0], T[1] + 3, true).stock.ammo = 40; computeZones(); computeTerritory(); sec(2);
+    const P = { cmd: 'push', g: 0, ids: ids(us), st: 1, pts: [] }; let p, n = 0; do { R.time += 0.05; p = (wmPickMake(P, tIdx(b.x, b.y), 20), wmPlan(P, wmPickFor(P), b, [b.x, b.y])); } while (!p && ++n < 400);
+    const id = ord('cmdSet', 0, ids(us), 'push', [[b.x, b.y]], b.id, 1), G = agById(id).ord, J = JSON.stringify; o.hover = J([p.m, p.w && p.w.way]); o.given = J([G.m, G.way]); o.ph = G.ph; o.len = (G.way || []).length;
+    sec(90, () => { if (G.ph === 'gather') o.gather = J([G.m, G.way]); return G.ph === 'go'; }); o.go = J([G.m, G.way]); o.end = G.ph; return o;`);
+  check('the arrow under the mouse is the one the order draws, and the way they go when nobody moves', W.len > 0 && W.hover === W.given && (!W.gather || W.gather === W.given) && W.end === 'go' && JSON.parse(W.go)[1].slice(-3).join() === JSON.parse(W.given)[1].slice(-3).join(), W);
+
+  const Y = run(mk(), `field(5); const us = put(0, 6, F[0], F[1] - 3); sec(1); const id = ord('cmdSet', 0, ids(us), 'push', [T], 0, 1), g = agById(id), far = () => us.map((u) => dist(u.x, u.y, T[0] + 0.5, T[1] + 0.5)).sort((a, b) => a - b)[2], o = { d0: far() }; o.took = sec(120, () => g.ord.done); o.d = far(); o.say = agDoing(g); return o;`);
+  check('a bare spot is taken once they stand on it, not on the way', Y.d0 > 10 && Y.took && Y.d <= 5, Y);
+
+  // 13. Wiped out.
+  const X = run(mk(), `field(5); const o = { m: [] }, take = () => { for (const m of S.msgs.splice(0)) if (/is lost/.test(m.text)) o.m.push([m.text, m.x, m.y]); }, us = put(0, 3, F[0], F[1] - 3), more = put(0, 6, F[0] - 3, F[1] - 3), b = foe(); computeZones(); computeTerritory(); S.msgs = [];
+    const id = ord('cmdSet', 0, ids(us), 'line', [[F[0] - 3, F[1] - 5], [F[0] + 3, F[1] - 5]], 0, 1); sec(4); for (const u of us.slice(0, 2)) damageBot(u, 999); sec(3); take(); o.two = o.m.length; o.dl = !!agById(id).dl; const save = serializeGame(), h = hash(); deserializeGame(save); o.same = h === hash();
+    const u3 = agMembers(agById(id))[0]; o.at = [Math.floor(u3.x), Math.floor(u3.y)]; damageBot(u3, 999); sec(10); take(); o.once = o.m.length; o.dl2 = !!agById(id).dl;
+    o.bad = [[0, 1], [1], ['x', 2], [1, 'x']].map((v) => { const y = JSON.parse(save); y.agroups[0].dl = v; try { deserializeGame(JSON.stringify(y)); return 1; } catch { return 0; } }); deserializeGame(save); S.msgs = [];
+    const G2 = ord('agNew', ids(more.slice(0, 3))); sec(1); ord('move', ids(more.slice(0, 3)), F[0], F[1]); ord('agLeave', ids(more.slice(0, 3))); sec(3); take(); o.moved = o.m.length - o.once;
+    return o;`);
+  check('an army wiped out says so once, with what it was doing and where (GO)', X.two === 0 && X.dl && X.once === 1 && !X.dl2 && X.m[0][0] === 'The 1st is lost: 3 robots, defending your line. It waits for new robots.' && Math.hypot(X.m[0][1] - X.at[0], X.m[0][2] - X.at[1]) <= 2, X);
+  check('...never when you took its robots out; its count is saved, and a broken one refused', X.moved === 0 && X.same && X.bad.every((v) => !v), X);
+  // (part of the way to its target when the last one falls: the game must still save and load, and new robots go on)
+  const X2 = run(mk(), `field(5); const us = put(0, 8, F[0], F[1] - 3), b = foe(), o = {}; computeZones(); computeTerritory(); const id = ord('cmdSet', 0, ids(us), 'push', [[b.x, b.y]], b.id, 1), g = agById(id);
+    o.on = sec(120, () => g.ord.ph === 'go'); if (g.ord.way.length < 2) g.ord.way.unshift(g.ord.way[0].slice()); g.ord.wi = 1; for (const u of us) if (!u.dead) damageBot(u, 9999); sec(3); o.left = agMembers(g).length; o.wi = g.ord.wi; const h = hash();
+    try { deserializeGame(serializeGame()); o.same = hash() === h; } catch (e) { o.err = String(e); }
+    const more = put(0, 8, F[0], F[1] - 3); ord('agAdd', id, ids(more)); o.again = sec(60, () => agById(id).ord.ph === 'go'); return o;`);
+  check('an army lost on its way: the game still saves and loads, and new robots set off again', X2.on && X2.left === 0 && X2.same && !X2.err && X2.again, X2);
 
   console.log(fails ? `\ncommander-test: ${fails} FAILED` : '\ncommander-test: all passed');
   process.exit(fails ? 1 : 0);
