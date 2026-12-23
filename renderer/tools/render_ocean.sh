@@ -3,7 +3,8 @@
 #   tools/render_ocean.sh dome [a|b|c]    out/pdome/pdome-<v>-whole|cracked|flooded|hero.png   (the owner's pick: a)
 #   tools/render_ocean.sh robots [a|b|c]  out/deep/deep-<v>-map|hero.png                       (b)
 #   tools/render_ocean.sh sub [a|b|c]     out/sub/sub-<v>-map|hero.png, sub-<v>-0|1|drift.png  (b)
-# The scenes are b/pdome.js, b/rob_deep.js and b/attacksub.js; post/ocean/ lays the sea over them. OCEAN_OUT moves out/.
+#   tools/render_ocean.sh kelp [a|b|c]    out/kelp/kelp-<v>-hero|map|stages.png                (to be picked)
+# The scenes are b/pdome.js, b/rob_deep.js, b/attacksub.js and b/kelp.js; post/ocean/ lays the sea over them. OCEAN_OUT moves out/.
 set -e
 cd "$(dirname "$0")/.."
 B='#38d4ff'; R='#ff5a6e'; O="${OCEAN_OUT:-out}"; P=post/ocean
@@ -21,5 +22,6 @@ sub) v=${2:-b}; mkdir -p "$O/sub/w"
   python3 $P/sub_top.py "$O/sub/w/${v}0" "$O/sub/sub-$v-0.png"; python3 $P/sub_top.py "$O/sub/w/${v}1" "$O/sub/sub-$v-1.png"; python3 $P/sub_top.py "$O/sub/w/${v}d" "$O/sub/sub-$v-drift.png"
   python3 $P/sub_map.py $v
   node run.js "$O/sub/w" "attacksub:$B::h$v:v=$v&view=hero&n=16"; python3 $P/sub_post.py "$O/sub/w/h$v" "$O/sub/sub-$v-hero.png" ;;
-*) sed -n 2,6p "$0" ;;
+kelp) v=${2:-a}; mkdir -p "$O/kelp/w"; for p in hero map stages; do python3 $P/kelp_$p.py $v render comp; done ;;
+*) sed -n 2,7p tools/render_ocean.sh ;;
 esac

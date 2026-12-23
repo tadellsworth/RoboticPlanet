@@ -316,7 +316,8 @@ air war, which come first.
 - **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
   waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow. Nothing is
   installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js` and `attacksub.js`, with
-  the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's looks: to be picked.
+  the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's three (`kelp.js`: Giant
+  Kelp, Ribbon Bed, Lantern Kelp) are on the same page, to be picked: one for Fiber, one for the stealth patches.
 - **Animals live down there:** fish, a few sharks, and a giant squid or two. Their looks: to be picked.
 - **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
   are to look at.
