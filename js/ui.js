@@ -3194,9 +3194,16 @@ function initKeyboard() {
     const a = document.activeElement;
     if (UI.inGame && e.detail > 0 && a && a.tagName === 'BUTTON') a.blur();
   });
-  // Where a press (mouse button, finger) is held: see pressIn.
-  window.addEventListener('pointerdown', (e) => { UI.press = e.target; }, true);
-  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { UI.press = null; }, true);
+  // Where a press (mouse button, finger) is held: see pressIn. It ends with its click, before what the click does, so that
+  // can redraw at once. With no click it ends a moment after the release (a finger's click comes a little later).
+  window.addEventListener('pointerdown', (e) => { clearTimeout(UI.pressT); UI.press = e.target; UI.pressId = e.pointerId; UI.pressAt = performance.now(); }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!UI.press || e.pointerId !== UI.pressId) return;
+    if (e.buttons) UI.pressAt = performance.now(); else pressEnd(); // (moving with no button down: its release never came)
+  }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (e.pointerId === UI.pressId) { clearTimeout(UI.pressT); UI.pressT = setTimeout(pressEnd, PRESS_AFTER); } }, true);
+  window.addEventListener('click', (e) => { if (e.isTrusted) pressEnd(); }, true);
+  window.addEventListener('blur', (e) => { if (e.target === window) pressEnd(); }, true); // (the window's own: a field losing the focus is no release)
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -3568,8 +3575,10 @@ function siteUndoTick() {
   const key = `${U.b.id}:${Math.ceil(U.left)}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
-    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
-    el.innerHTML = `<b>Undo</b><span class="us-name">${BDEFS[U.b.type].name}</span><span class="us-n">${Math.ceil(U.left)}s</span><kbd>${mac ? '⌘Z' : 'Ctrl+Z'}</kbd><i class="us-bar"></i>`;
+    // (its parts are made once and only written into: made again each second, a click on one of them was lost)
+    if (!el.firstChild) el.innerHTML = `<b>Undo</b><span class="us-name"></span><span class="us-n"></span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘Z' : 'Ctrl+Z'}</kbd><i class="us-bar"></i>`;
+    el.querySelector('.us-name').textContent = BDEFS[U.b.type].name;
+    el.querySelector('.us-n').textContent = `${Math.ceil(U.left)}s`;
     el.title = `Take the ${BDEFS[U.b.type].name} back: everything spent on it comes back`;
   }
   el.style.setProperty('--us-left', (U.left / SITE_UNDO).toFixed(3));
@@ -3679,7 +3688,7 @@ function refreshSelection() {
   let inside = 0, empty = 0;
   for (const u of orderable(ME, UI.sel)) { if (u.inside) inside++; if (!botArmed(u)) empty++; }
   const undo = UI.undo && performance.now() < UI.undo.until ? UI.undo : (UI.undo = null);
-  const set = (id, html) => { const el = $(id); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
+  const set = (id, html) => liveHtml($(id), html);
   set('sel-title', `${groupWords(UI.sel)} selected`);
   set('sel-notes', (inside ? `<span class="muted">(${inside} in garrisons)</span> ` : '') + (empty ? `<span class="err">${empty} out of Ammo or Fuel</span>` : ''));
   set('sel-status', INPUT.boxArmed ? '<b>Box:</b> drag a finger round warbots (two fingers move the map)' : UI.breachArm ? T4_BREACH_TEXT
@@ -4014,12 +4023,7 @@ function refreshGroupBar() {
     const on = UI.sel.length && ids.every((id) => UI.selSet && UI.selSet.has(id));
     chips.push(`<button class="gchip${on ? ' on' : ''}" data-g="${k}" title="Group ${k}: ${groupWords(ids)} (press ${k}; twice to go to them)"><kbd>${k}</kbd>${groupWords(ids).replace(' and ', ' + ')}</button>`);
   }
-  const html = chips.join('');
-  if (bar.dataset.html !== html) {
-    bar.dataset.html = html;
-    bar.innerHTML = html;
-    for (const b of bar.querySelectorAll('[data-g]')) b.onclick = () => recallGroup(+b.dataset.g);
-  }
+  if (liveHtml(bar, chips.join(''))) for (const b of bar.querySelectorAll('[data-g]')) b.onclick = () => recallGroup(+b.dataset.g);
   bar.hidden = !chips.length || !UI.inGame;
   // Above the selection bar when that's showing (wherever it sits: on an upright phone it's docked at the bottom).
   const sb = $('selbar'), sr = sb && !sb.hidden ? sb.getBoundingClientRect() : null;
@@ -5614,7 +5618,7 @@ function hereButtons(el, b, pick) {
   if (!el) return;
   const here = b.owner === ME ? S.bots.filter((u) => !u.dead && u.owner === ME && u.inside === b.id && pick(u)) : [];
   const key = here.map((u) => u.id).join(',');
-  if (el.dataset.here === key) return;
+  if (el.dataset.here === key || pressIn(el)) return;
   el.dataset.here = key;
   el.innerHTML = here.map((u) => `<button class="btn small" data-bot="${u.id}">${BOTS[u.type].name}${u.armored ? ' (armored)' : u.stream ? ' (Streamliner)' : ''} ›</button>`).join('');
   for (const btn of el.querySelectorAll('button')) btn.onclick = () => { const u = getE(+btn.dataset.bot); if (u && !u.dead) { sfx('click'); openBotSheet(u); } };
@@ -6058,7 +6062,7 @@ function renderMagSection(b) {
   const pods = ps.length ? linePods(b) : S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].magpod && u.home === b.id);
   const lines = ps.map((o) => { const K = magKey(b, o); return { o, cut: magPairCut(b, o), powered: magPairPowered(b, o), fix: K.magFix }; });
   const sig = JSON.stringify([lines.map((l) => [l.o.id, l.cut, l.powered, l.fix && l.fix.u, l.fix && l.fix.paid, magPowered(l.o), (() => { const es = magEditSiteOf(b, l.o); return es ? Math.round(es.progress * 100) : -1; })()]), net.length, b.home, pods.map((u) => [u.id, podStatus(u)]), site && Math.round(site.progress * 100), !!b.magFrom, miss, b.magRelay, magPowered(b), flareOn(), b.auto, b.autoOff, sumValues(b.inc), magSlots(b), b.magThrough || 0]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   let h = '';
   const others = net.length > ps.length + 1 ? `, in a network of ${net.length} Terminals` : '';
@@ -6087,7 +6091,7 @@ function renderMagSection(b) {
     h += `<div class="status err">Service suspended: the Terminal ${dirText(b, m)} is down.</div><p class="hint">Its guideway and pylons still stand, the line broken until a Terminal goes up on that tile again: on its old foundation it costs half (${costText(magRebuildCost())}), and the guideway is free. The pods wait at this end.</p>`;
     if (site && site.x === m.x && site.y === m.y) h += `<p class="hint">Replacement Terminal: ${Math.round(site.progress * 100)}% complete.</p>`;
     else if (check.why) h += `<p class="hint">${check.why}</p>`;
-    else h += `<button class="btn primary" id="sh-magrebuild${k ? k : ''}" data-miss="${k}">Rebuild the missing Terminal (${costText(magRebuildCost())})</button>`;
+    else h += `<button class="btn primary" id="sh-magrebuild${k ? k : ''}" data-miss="${m.x},${m.y}">Rebuild the missing Terminal (${costText(magRebuildCost())})</button>`;
   });
   if (site && !magRebuildSite(b, site)) {
     h += `<div class="status">A line is going up from here: ${Math.round(site.progress * 100)}%.</div><p class="hint">A Worker standing here builds it out, pylon by pylon; the far Terminal goes up last. It is paid from storage as the goods come in (${costText(stillOwed(site))} still owed).${site.magNext ? ' Once that Terminal is up, the line goes on from it (a hub) to the far end.' : ''}</p>`;
@@ -6108,9 +6112,9 @@ function renderMagSection(b) {
   if (coming.length) h += `<p class="hint">On their way by pod: ${coming.map((g) => `${b.inc[g]} ${GOOD[g].name}`).join(', ')}.</p>`;
   el.innerHTML = h;
   for (const btn of el.querySelectorAll('button[data-miss]')) btn.onclick = () => {
-    const m = magMiss(b)[+btn.dataset.miss];
-    if (!m) return;
-    const { x, y } = m;
+    // (by its place, not its turn in the list: the panel waits while it is pressed, and one of them may be mended meanwhile)
+    const [x, y] = btn.dataset.miss.split(',').map(Number);
+    if (!magMiss(b).some((m) => m.x === x && m.y === y)) return;
     sfx('click');
     act('magLine', [b.id, x, y], (result) => {
       if (!result?.ok) { toast(result?.reason || 'The Terminal could not be rebuilt.', 'warn'); return; }
@@ -6409,7 +6413,7 @@ function renderShipLine(u) {
   if (!el) return;
   const lines = mastLines(ME), cur = shipLine(u);
   const sig = JSON.stringify([lines.map(([a, b]) => [a.id, b.id, lineShips(a).length]), cur && cur[0].id]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   el.innerHTML = (lines.length ? lines.map((ln) => {
     const on = !!cur && (cur[0] === ln[0] || cur[0] === ln[1]), n = lineShips(ln[0]).length;
@@ -6470,7 +6474,7 @@ function renderMdSection(b) {
   const rates = drv ? ps.map((o) => mdReload(b, o)) : [];
   const full = drv ? [...new Set(ps.flatMap((o) => mdFullGoods(b, o)))] : [], kit = drv ? (b.mdKit ? 'load' : (S.cans || []).some((m) => m.kit && m.from === b.id) ? 'fly' : '') : '';
   const sig = JSON.stringify([b.mdTo, live && live.built, ps.map((o) => o.id), rates, pow, far, list, manual, ships, b.auto, served, b.mdSent || 0, b.mdGot || 0, full, kit, b.mdKit, b.mdKit ? Object.keys(BDEFS.catcher.cost).map((g) => Math.floor(b.stock[g] || 0)) : 0]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   const gl = (o) => Object.keys(o).map((g) => `<span class="gtag"><i class="gi ${g}"></i>${o[g]} ${GOOD[g].name}</span>`).join(' ');
   let h = '';
@@ -6549,7 +6553,7 @@ function renderLiftSection(b) {
   if (!el) return;
   const list = b.lfSend || {}, res = b.lfRes ?? LIFT.reserve, why = liftCallWhy(b, 'alloy'), mul = liftMul(b);
   const sig = JSON.stringify([res, b.lfBoost || 0, b.lfMove || 0, Math.ceil(b.lfCd || 0), Math.ceil(b.lfT || 0), b.lfPaid || 0, list, liftLoaded(b), liftFuel(b) >= LIFT.fuel, b.lfUps || 0, b.lfDrops || 0]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   let h = `<div class="kv"><span>The Carrier's reserve</span><span class="lift-lamps" title="${res} of ${LIFT.reserve} drops">${Array.from({ length: LIFT.reserve }, (_, k) => `<i class="${k < res ? 'on' : ''}"></i>`).join('')} ${res} of ${LIFT.reserve}</span></div>`;
   if (b.lfMove) h += `<div class="kv"><span>Climber</span><span>${b.lfMove === 1 ? `coming down with ${LIFT.drops[b.lfLoad] ? LIFT.drops[b.lfLoad].name.toLowerCase() : 'its load'}` : `going up with ${LIFT.load} goods`}: ${b.lfPaid ? `${fmtSecs(Math.max(0, LIFT.climb - (b.lfT || 0)))} to go` : '<span class="err">waiting for power</span>'}</span></div><div class="bar"><div style="width:${Math.round(Math.min(1, (b.lfT || 0) / LIFT.climb) * 100)}%"></div></div>`;
@@ -6592,7 +6596,7 @@ function renderGupSection(b) {
   const mine = b.owner === ME, why = gupBlocked(b), gens = megaGens(b, GUP.reach).length, T = b.gT || 0;
   const src = b.gOn ? b.gSrc || '' : gupPower(b), rx = gupReactor(b);
   const sig = JSON.stringify([b.gOn || 0, Math.floor(T), b.gJam || 0, b.gPow || 0, gens, why, mine, src, Math.ceil(b.gU || 0), rx ? (rx.stock.uranium || 0) + '/' + (rx.stock.fissile || 0) : '']);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   const col = PLAYER_COLORS[b.owner] || '#ffffff';
   let h = '';
@@ -6626,7 +6630,7 @@ function renderMandateSection(b) {
   const why = mandateBlocked(b), gens = megaGens(b, MANDATE.reach).length, to = b.mnTo ?? -1, hold = b.mnHold ?? -1, T = b.mnT || 0;
   const rate = mandateRate(b), left = mandateLeft(b), tg = to < 0 && hold < 0 ? S.players.filter((Q) => !isWild(Q.id) && !Q.absent && Q.id !== b.owner && !Q.out && foes(b.owner, Q.id)) : [];
   const sig = JSON.stringify([to, hold, Math.floor(T), Math.floor(b.mnH || 0), b.mnJam || 0, b.mnPow || 0, gens, why, Math.floor(b.mnStarve || 0), Math.floor(b.mnSlip || 0), JSON.stringify(rate), Math.floor(Math.min(left, 9999) / 10), tg.map((Q) => Q.id + mandateWhyNot(b, Q.id))]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   const col = PLAYER_COLORS[b.owner] || '#ffffff', per = (r) => Object.keys(r).map((g) => `${+r[g].toFixed(2)} ${GOOD[g].name}`).join(' and ');
   let h = '';
@@ -6777,7 +6781,7 @@ function renderMastSection(b) {
   const o = mastPartner(b), ships = o ? lineShips(b) : [], keep = mastFuelKeep(b), fuel = Math.floor((b.stock.fuel || 0) - (b.res.fuel || 0));
   const idle = S.bots.filter((u) => !u.dead && u.owner === b.owner && BOTS[u.type].airship && u.inside === b.id && !ships.includes(u));
   const sig = JSON.stringify([o && o.id, b.home, ships.map((u) => [u.id, shipStatus(u)]), idle.map((u) => u.id), keep, fuel, !!b.fuelByPipe, b.auto, b.autoOff, sumValues(b.inc)]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   let h = '';
   if (o) {
@@ -9617,7 +9621,7 @@ function renderTrade(b) {
   renderBoard($('sh-market'));
   const post = nearPost(b.x, b.y), open = terminalOpen(b), holder = postHolder(post);
   const sig = JSON.stringify([r, b.escort, pk, Math.round((cur ? cur.pay : 0) * 10), Math.round((run ? run.pay : 0) * 10), b.runs || 0, hit, warOn(), open, holder]);
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   const row = (side) => goods(side).map((g) => {
     const on = pk[side] === g, bad = side === 'get' && pk.give && tradePairWhy(pk.give, g);
@@ -9729,7 +9733,7 @@ function carrierHomeAct(c) {
 function renderBay(b) {
   const el = $('sh-bay'), cs = bayOf(b);
   const sig = JSON.stringify(cs.map((c) => [c.id, carrierDoing(c), Math.round(c.bat ?? 100), Math.ceil(c.hp)]));
-  if (el.dataset.sig === sig) return;
+  if (el.dataset.sig === sig || pressIn(el)) return;
   el.dataset.sig = sig;
   el.innerHTML = cs.length ? cs.map((c, k) => `<div class="kv army-row"><span>Carrier ${k + 1}: ${esc(carrierDoing(c))} · Fuel ${Math.round(c.bat ?? 100)}%${c.hp < c.maxHp ? ` · health ${Math.ceil(c.hp)} / ${c.maxHp}` : ''}</span><span><button class="btn small ghost" data-c="${c.id}">Open</button></span></div>`).join('')
     : `<p class="hint">No Troop Carriers yet: order one above (room for ${TROOP.bay}).</p>`;
@@ -10392,7 +10396,7 @@ function refreshFix(b) {
     html = `<button class="btn primary big" id="sh-fixbtn" ${can ? '' : 'disabled'}>Repair: ${n} Cement</button>
       <p class="hint">${can ? 'A free worker comes and restores its armor.' : `Not enough Cement: repairing it takes ${n}.`}${S.time - (b.lastHit || -99) < 3 ? ' It is under attack right now.' : ''}</p>`;
   }
-  if (el.dataset.key === key) return;
+  if (el.dataset.key === key || pressIn(el)) return;
   el.dataset.key = key;
   el.innerHTML = html;
   if ($('sh-fixbtn')) $('sh-fixbtn').onclick = () => act('repair', [b.id], (why) => {
@@ -10429,7 +10433,7 @@ function refreshRoadLink(b) {
   R.routePreview = route;
   const can = canAffordRoad(ME, route.goods);
   const key = route.join(',');
-  if (el.dataset.key === key + can) return;
+  if (el.dataset.key === key + can || pressIn(el)) return;
   el.dataset.key = key + can;
   const short = Object.keys(route.goods).filter((g) => !canAffordRoad(ME, { [g]: route.goods[g] })).map((g) => GOOD[g].name);
   const cross = route.cross ? ` It crosses water or rock: ${route.cross} tile${route.cross === 1 ? '' : 's'} of bridge or tunnel.` : '';
@@ -10745,11 +10749,11 @@ function refreshBuildingSheet(b) {
     }
   }
   if (S.mn || S.ls) parts.push(skyRows(b)); // (Moving night: the gun's reach in the dark; Local storms: the one over it)
-  $('sh-dyn').innerHTML = parts.join('');
+  if (!pressIn($('sh-dyn'))) $('sh-dyn').innerHTML = parts.join(''); // (a long paragraph in it has a More button: foldLong)
   // (a tunnel's portal: its lines and Lay road / Lay rail in a box of their own, redrawn and bound again only when they
   // change, so a click isn't lost to the panel's refresh: js/tunnel.js)
   const tunEl = $('sh-tun');
-  if (tunEl && typeof tunPanel === 'function') { const h = b.built ? tunPanel(b, mine).join('') : ''; if (tunEl._h !== h) { tunEl.innerHTML = h; tunEl._h = h; tunBind(b); } }
+  if (tunEl && typeof tunPanel === 'function') { const h = b.built ? tunPanel(b, mine).join('') : ''; if (tunEl._h !== h && !pressIn(tunEl)) { tunEl.innerHTML = h; tunEl._h = h; tunBind(b); } }
   if ($('sh-road')) refreshRoadLink(b);
   if ($('sh-fix')) refreshFix(b);
   if ($('sh-aim') && def.lance) {
@@ -10880,12 +10884,12 @@ function refreshBuildingSheet(b) {
   if ($('sh-air-bombers')) {
     const bs = basePlanes(b).filter((u) => BOTS[u.type].bomber), el = $('sh-air-bombers');
     const sig = bs.map((u) => u.id + ':' + planeStatus(u) + ':' + Math.round(u.bat ?? 100)).join('|');
-    if (el.dataset.sig !== sig) {
+    if (el.dataset.sig !== sig && !pressIn(el)) {
       el.dataset.sig = sig;
       el.innerHTML = bs.length ? bs.map((u, k) => `<div class="kv trade-row"><span>Bomber ${k + 1}<small>${planeStatus(u)} · Fuel tank ${Math.round(u.bat ?? 100)}%</small>${fuelGauge(u)}</span>${strikeWaiting(u) ? `<button class="btn small" data-cancel="${u.id}" title="Call the strike off: the bomb's Ammo goes back into the Airfield">Cancel strike</button>` : `<button class="btn small primary" data-b="${u.id}" ${u.mission || u.flight ? 'disabled' : ''}>Strike</button>`}</div>`).join('') +
         `<p class="hint">A sortie takes ${BOMBER.ammo} Ammo (this Airfield keeps some for them; haulers bring it) and ${BOMBER.fuel} Fuel on top of what its tank needs (Tankers bring it, or a pipeline joined to the Airfield): it can't take off without both. Back on the ground a bomber needs ${BOMBER.rearm} s to rearm. Until it takes off, <b>Cancel strike</b> calls a sortie off (any Ammo it loaded comes back). <b>Strike</b> lets you pick its payload: a bomb, or <b>Napalm</b> (${NAPALM.fuel} more Fuel, no Ammo) for any ground, which burns fertile soil for good. Or open a rival building and tap <b>Drop bomb</b> or <b>Drop napalm</b>.</p>`
         : '<p class="hint">None based here: order Vulcan Bombers in the hangar below (two fit).</p>';
-      for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u) { sfx('click'); startStrike(u); } };
+      for (const btn of el.querySelectorAll('button[data-b]')) btn.onclick = () => { const u = getE(+btn.dataset.b); if (u && !u.dead) { sfx('click'); startStrike(u); } };
       for (const btn of el.querySelectorAll('button[data-cancel]')) btn.onclick = () => callOffStrike(+btn.dataset.cancel);
     }
   }
@@ -11011,7 +11015,7 @@ function refreshBuildingSheet(b) {
 function refreshResearch() {
   const el = $('sh-research'), P = S.players[ME], r = P.research, have = spendable(ME);
   const key = (r ? r.key : '-') + labTechs().map((k) => (tech(ME, k) ? 'd' : canPay(ME, TECHS[k].cost) ? 'y' : 'n')).join('');
-  if (el.dataset.key !== key) {
+  if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
     el.innerHTML = (r
       ? `<div class="research-now"><div class="kv"><span>Researching <b>${TECHS[r.key].name}</b></span><button class="btn small ghost" id="sh-rcancel">Cancel</button></div><div class="bar"><div id="sh-rbar"></div></div></div>`
@@ -11073,7 +11077,7 @@ function refitFrac(r) { return r ? Math.min(1, r.t / REFITS[r.key].mk[refitLv(ME
 /** The Refit Works' panel: the refit under way (a bar and Cancel), and each army kind's next tier with its cost and a Refit button. */
 function refreshRefit() {
   const el = $('sh-refit'), r = S.players[ME].refit, key = refitKey(r);
-  if (el.dataset.key !== key) {
+  if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
     el.innerHTML = refitNowHTML(r) + refitListHTML(spendable(ME), r);
     refitWire(el);
@@ -11109,7 +11113,7 @@ function refreshUpgrades() {
   const hasB = (t) => S.buildings.some((b) => !b.dead && b.owner === ME && b.type === t && b.built);
   const trains = myTrains(), upTrains = trains.filter((u) => TRAIN_UPS.some((k) => trainHas(u, k))).length;
   const sig = [labOn(), refitOn(), hasB('lab'), hasB('works'), r ? r.key : '-', labTechs().map((k) => (tech(ME, k) ? 'd' : 'n')).join(''), refitKey(f), trains.length, upTrains].join('|');
-  if (sig !== UI.upgSig) {
+  if (sig !== UI.upgSig && !pressIn(el)) {
     UI.upgSig = sig;
     let h = '';
     // The Research Lab
@@ -11861,7 +11865,7 @@ function refreshRoadSheet(t) {
       : asphalt ? `Not marked: once it wears through it drops back to ${lane ? 'asphalt' : 'plain road'}. Mark it to have a Roadworks maintain it.`
       : 'Mark it for asphalt and a Roadworks joined to it will pave it (2¾× speed).'} Busy roads wear fastest, and Freight Trucks wear them three times as fast as other bots.</p>` + (lane ? flavorLine('express') : '');
   const tr = take ? '' : roadTrafficHTML(t);
-  if ($('rd-traffic').dataset.h !== tr) { $('rd-traffic').dataset.h = tr; $('rd-traffic').innerHTML = tr; } // (rebuilt only when it changes: a click isn't lost)
+  liveHtml($('rd-traffic'), tr);
   $('rd-mark').textContent = take ? 'Mark for asphalt (take it)' : S.paveMark[t] === 2 ? 'Clear the Express mark' : S.paveMark[t] ? 'Clear the asphalt mark' : 'Mark for asphalt';
 }
 
@@ -12025,10 +12029,34 @@ function armyWant() { return UI.armyN === 'all' ? -1 : UI.armyN || 4; }
 function armyNText() { return UI.armyN === 'all' ? 'every spare warbot' : `${UI.armyN} warbots`; }
 
 /**
- * Is a press held on something inside element el? A panel that rebuilds its buttons waits for it to be let go: a
- * button replaced between the press and the release gets no click (the Army panel in a fight, the Ally panel).
+ * Is a press held on something inside element el? What rebuilds itself while the game runs waits for it to be let go:
+ * when a button, or the word in it under the mouse, is replaced between the press and the release, the browser gives no
+ * click (the Army Group cards in a fight). What is only written into (textContent, a class) needn't wait.
+ * A press that shows no sign of life for PRESS_MAX counts for nothing, so a release that never came holds nothing up.
  */
-function pressIn(el) { return !!(UI.press && el && el.isConnected && el.contains(UI.press)); }
+const PRESS_AFTER = 120, PRESS_MAX = 4000; // ms
+function pressIn(el) {
+  if (!UI.press || !el || !el.isConnected || !el.contains(UI.press) || performance.now() - UI.pressAt > PRESS_MAX) return false;
+  return (UI.pressHeld = true);
+}
+/** The press is over (or has done its work): what waited for it is brought up to date in the next frame. */
+function pressEnd() {
+  clearTimeout(UI.pressT); UI.press = null;
+  if (UI.pressHeld) { UI.pressHeld = false; UI.hudT = 0; }
+}
+/** el's insides made again if their HTML has changed, but not under a press (the next refresh does it). True if they were. */
+function liveHtml(el, html) {
+  if (el.dataset.html === html || pressIn(el)) return false;
+  el.dataset.html = html; el.innerHTML = html;
+  return true;
+}
+/** Do f once no press is held inside el (at once if none is), each in its turn. */
+const PRESS_WAIT = [];
+function afterPress(el, f) {
+  if (f) PRESS_WAIT.push([el, f]);
+  while (PRESS_WAIT.length && !pressIn(PRESS_WAIT[0][0])) PRESS_WAIT.shift()[1]();
+  if (PRESS_WAIT.length) setTimeout(afterPress, 100);
+}
 
 function refreshArmySheet() {
   if (pressIn($('ar-body'))) return;
@@ -12343,7 +12371,7 @@ function refreshTrainsSheet() {
   const bulk = [...TRAIN_ACTS.map(([what, k, label]) => [what, k, label]), ...TRAIN_UPS.map((k) => ['strip', k, k === 'stream' ? 'Streamliner refit' : k === 'long' ? 'Long Train refit' : k === 'armor' ? 'Armor' : trainUpName(k)])]
     .map(([what, k, label]) => ({ what, k, label, w: picked.length ? trainsWould(picked, what, k) : { n: 0, why: '' } }));
   const sig = JSON.stringify([rows.map((r) => [r.u.id, r.line, r.tags, r.acts]), [...sel], bulk.map((b) => [b.w.n, b.w.why]), UI.trLast || '', !!INPUT.mouse]);
-  if (sig !== UI.trSig) {
+  if (sig !== UI.trSig && !pressIn(el)) {
     UI.trSig = sig;
     const n = (f) => us.filter(f).length, ns = n((u) => u.stream), nl = n((u) => u.long), na = n((u) => u.armored), nc = n((u) => u.cars);
     let h = `<div class="kv"><span>Freight Trains</span><span><b>${us.length}</b>${us.length ? ` (${[ns && `${ns} Streamliner${ns > 1 ? 's' : ''}`, nl && `${nl} Long Train${nl > 1 ? 's' : ''}`, na && `${na} armored`, nc && `${nc} with cars`].filter(Boolean).join(', ') || 'all plain'})` : ''}</span></div>`;
@@ -12512,15 +12540,11 @@ function refreshPopSheet() {
       ` Each fills a place under the robot limit: recycled at a Bot Foundry, it gives back ${recycleText('worker')} and its place.${away ? ` (${away} already on the way.)` : ''}${why ? ` <span class="err">${why}</span>` : ''}</p>` +
       `<button class="btn danger" id="pop-recycle"${can ? '' : ' disabled'}>Recycle ${can || sp.over} spare Worker${(can || sp.over) === 1 ? '' : 's'}</button>`
     : `<p class="hint">None spare: ${takes} building${takes === 1 ? ' takes' : 's take'} a Worker and ${free} stay free for building${away ? ` (${away} on the way to be recycled)` : ''}.</p>`);
-  // Rebuilt only when something shown changes: rebuilt four times a second, a click on Show or the workers
-  // button was lost when the button under it was replaced between press and release.
   const nTr = (n.freight && n.freight.total) || 0;
   const trains = nTr ? `<div class="section-label">Your trains</div><div class="actions"><button class="btn" id="pop-trains">Trains<kbd>⇧U</kbd></button></div>
     <p class="hint">Your ${nTr} Freight Train${nTr === 1 ? '' : 's'} in one list: where each one is, what it carries, its upgrades, and refits for several at once.</p>` : '';
   const el = $('sh-pop'), html = '<p class="hint">Click a kind of robot to list each one, where it is and what it\'s doing; <b>Show</b> takes you to it.</p>' + rows.join('') + `<div class="kv"><span>All robots</span><span><b>${total}</b> of ${cap} (the limit)</span></div>` + spare + trains + wv + wb;
-  if (el.dataset.html === html) return;
-  el.dataset.html = html;
-  el.innerHTML = html;
+  if (!liveHtml(el, html)) return;
   $('sh-wview').onclick = () => { R.workerView = !R.workerView; sfx('click'); refreshPopSheet(); };
   $('sh-wf').onclick = () => { sfx('click'); openWorkforce(); };
   if ($('pop-trains')) $('pop-trains').onclick = () => { sfx('click'); openTrainsSheet(); };
@@ -12536,6 +12560,7 @@ function refreshPopSheet() {
   el.onpointerdown = (e) => {
     if (e.button) return;
     const show = e.target.closest('[data-show]'), kind = !show && e.target.closest('[data-kind]');
+    if (show || kind) pressEnd(); // (it acts now, with no click to wait for: the list opens under the press)
     if (show) { e.preventDefault(); showBot(+show.dataset.show); }
     else if (kind) { e.preventDefault(); togglePopKind(kind.dataset.kind); }
   };
@@ -12658,6 +12683,7 @@ function refreshSheet() {
   if (UI.sheetKind === 'army') { refreshArmySheet(); return; }
   if (UI.sheetKind === 'agroup') { refreshAgSheet(); if (isWide()) foldLong($('sheet-body')); return; }
   if (UI.sheetKind === 'ally') { refreshAllySheet(); return; }
+  if (UI.sheetKind === 'msgs') { refreshMsgSheet(); return; }
   if (UI.sheetKind === 'econ') { refreshEconomy(); return; } // (the Economy panel: js/economy.js)
   if (UI.sheetKind === 'road') { refreshRoadSheet(UI.sheetFor); return; }
   if (UI.sheetKind === 'bld') {
@@ -12932,7 +12958,7 @@ function updateHUD() {
   const ph = `<span class="pn pn-w" title="Workforce (Shift+K): what your Workers are doing, and who gets them first"><span class="dot" style="background:#ece6da;box-shadow:inset 0 0 0 2px ${PLAYER_COLORS[ME]}"></span><b>${workers}<small class="pn-free"> (${idle} free)</small></b><span class="pn-l">Workers</span></span>` +
     ` <span class="pn"><span class="dot" style="background:#ffb547;box-shadow:inset 0 0 0 2px ${PLAYER_COLORS[ME]}"></span><b>${haulers}</b><span class="pn-l">Haulers</span></span>` +
     (warOn() ? ` <span class="pn"><span class="dot" style="background:${PLAYER_COLORS[ME]};border-radius:2px;transform:rotate(45deg)"></span><b>${war}</b><span class="pn-l">Warbots</span></span>` : '');
-  if ($('pop').innerHTML !== ph) $('pop').innerHTML = ph;
+  liveHtml($('pop'), ph + popCapHtml()); // (near the robot limit, the count against it: js/qol.js)
   // The callsign block (Command Deck look): your callsign in your colour; in multiplayer, each player's own.
   const cs = $('callsign');
   if (cs && cs.dataset.k !== CALLSIGNS[ME] + PLAYER_COLORS[ME]) { cs.dataset.k = CALLSIGNS[ME] + PLAYER_COLORS[ME]; cs.style.setProperty('--pc', PLAYER_COLORS[ME]); $('callsign-name').textContent = callsign(ME); }
@@ -12940,7 +12966,7 @@ function updateHUD() {
   const tn = todName(), tod = todEnabled() ? `<span class="tod-mark" style="color:${{ morning: '#ffb38a', day: '#ffd166', evening: '#ff8a4a', night: '#b8c8ff' }[tn]}">${tn === 'night' ? '☾' : '☀'}</span> ` : '';
   const nl = typeof nightLine === 'function' ? nightLine() : null; // (Moving night: when it reaches your base; js/skies-draw.js. The sun or moon still says how light it is where you look.)
   const ct = (nl ? nl.html : todEnabled() ? `<small class="ck-l">${TOD_NAMES[tn]}</small>` : '') + '<span class="ck-v">' + tod + (S.contingency && S.mode === 'colony' && typeof contTopLine === 'function' ? contTopLine() : S.scen ? scenTopLine() : S.horde ? hordeTopLine() : S.mode === 'colony' ? `${Math.floor(landShare(ME) * 100)}% land` : fmtTime(S.time)) + (typeof t5Chip === 'function' ? t5Chip() : '') + '</span>'; // (stage 5: the greening ring, js/terraform5.js) // (a Contingency battle against the Murmur: dawn and the nests)
-  if ($('clock').innerHTML !== ct) $('clock').innerHTML = ct;
+  liveHtml($('clock'), ct);
   $('clock').title = (todEnabled() ? TOD_NAMES[todName()] + (todMode() === 'night' ? ' (always)' : '') : '') + (nl ? ' where you are looking. ' + nl.title : '');
   updateSeasonChip(); // (The Hard Crossing: the season)
   fitTopbar();
@@ -12954,7 +12980,7 @@ function updateHUD() {
   const step = objectiveStep(), stepKey = step ? OBJECTIVES.indexOf(step) : -1;
   if (UI.objStep !== stepKey) { if (UI.objStep !== undefined && UI.objAuto && !UI.objManual) { UI.objCollapsed = false; UI.objAuto = false; } UI.objStep = stepKey; }
   const cut = UI.objCollapsed && !S.mission ? cutOffUnplanned().length : 0; // (not those with a road planned to them)
-  obj.innerHTML = UI.objCollapsed && !S.mission ? 'Goal ▸' + (UI.winMini || '') + (cut ? ` <span class="err">${cut} with no road</span>` : '') : objectiveText();
+  liveHtml(obj, UI.objCollapsed && !S.mission ? 'Goal ▸' + (UI.winMini || '') + (cut ? ` <span class="err">${cut} with no road</span>` : '') : objectiveText());
   obj.classList.toggle('small', UI.objCollapsed);
   // (The messages button sits beside the folded card on a small screen: the open card needs the whole width.)
   $('btn-msgs').hidden = !UI.msgLog.length || (!UI.objCollapsed && !isWide());
@@ -12965,7 +12991,7 @@ function updateHUD() {
     // keep build-menu affordability current without rebuilding the buttons
     for (const el of $('sheet-body').querySelectorAll('.bcard[data-t]')) {
       const cost = BDEFS[el.dataset.t].cost;
-      el.querySelector('.bcost').innerHTML = costHTML(cost, goods);
+      liveHtml(el.querySelector('.bcost'), costHTML(cost, goods));
       const have = el.querySelector('.bhave');
       const txt = ownedText(el.dataset.t);
       if (have.textContent !== txt) have.textContent = txt;
@@ -13001,7 +13027,7 @@ function updateEventCard() {
   if (!E) { el.hidden = true; el.dataset.key = ''; return; }
   const def = EVENTS[E.type], soon = S.time < E.t0, o = E.offers && E.offers[ME]; // (this device's own deal, as Trade takes it)
   const key = `${E.n}|${soon}|${o ? (o.done ? 'done' : 'open') : 'none'}|${!!E.started}`;
-  if (el.dataset.key !== key) {
+  if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
     el.className = 'event-card' + (E.type === 'trader' ? ' trader' : '');
     const name = def.html || def.name; // (the Wren in italics)
@@ -13061,7 +13087,7 @@ function updateWinCard() {
   dot.style.background = col; dot.style.color = col;
   el.querySelector('.wc-head').textContent = head;
   el.querySelector('.ev-time').textContent = D.lead >= 0 ? clock : '';
-  el.querySelector('.win-rows').innerHTML = live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${(pct(P.id) * 100).toFixed(1)}%"></i><b style="left:${share * 100}%"></b></span><span class="wp">${Math.round(pct(P.id) * 100)}%</span>`).join('');
+  liveHtml(el.querySelector('.win-rows'), live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${(pct(P.id) * 100).toFixed(1)}%"></i><b style="left:${share * 100}%"></b></span><span class="wp">${Math.round(pct(P.id) * 100)}%</span>`).join(''));
   el.querySelector('.win-note').textContent = `${Math.round((D.held / Math.max(1, D.ground)) * 100)}% of the planet is held: hold ${Math.round(share * 100)}% of that (and ${Math.round(DOM.min * 100)}% of the planet) for ${DOM.hold / 60} minutes to win.`;
   // Folded under the Goal chip (tap it): the card hides, and the chip shows your share (and the count, if one runs).
   UI.winMini = ` <span class="win-mini"><i style="background:${PLAYER_COLORS[ME]}"></i>${Math.round(pct(ME) * 100)}%${D.lead >= 0 ? ` <i style="background:${col}"></i>${clock}` : ''}</span>`;
@@ -13105,7 +13131,7 @@ function updateGupCard() {
   if (!live.length && !md) { el.hidden = true; el.dataset.key = ''; return; }
   if (!live.length) {
     el.style.setProperty('--c', md.col);
-    if (el.dataset.html !== md.html) { el.dataset.html = md.html; el.innerHTML = md.html; }
+    liveHtml(el, md.html);
     el.setAttribute('aria-label', md.label);
     el.onclick = () => centerOn(md.x, md.y);
     el.hidden = false;
@@ -13119,8 +13145,7 @@ function updateGupCard() {
     return `<div class="gup-row" style="--c:${PLAYER_COLORS[b.owner]}"><span class="ev-dot" style="background:${PLAYER_COLORS[b.owner]};color:${PLAYER_COLORS[b.owner]}"></span><span><b>${who(b)}</b> transmitting · contact in</span><span class="ev-time">${left}</span>${tag}</div>` +
       `<div class="gup-bar" style="--c:${PLAYER_COLORS[b.owner]}"><i style="width:${Math.min(100, ((b.gT || 0) / GUP.hold) * 100).toFixed(1)}%"></i></div>`;
   }).join('');
-  const html2 = html + (md ? md.html : '');
-  if (el.dataset.html !== html2) { el.dataset.html = html2; el.innerHTML = html2; }
+  liveHtml(el, html + (md ? md.html : ''));
   el.setAttribute('aria-label', `${callsign(g.owner)} transmitting from its Great Uplink: contact in ${fmtClock(GUP.hold - (g.gT || 0))}${g.gJam ? ', jammed' : !g.gPow ? ', no power' : ''}`);
   el.onclick = () => { const c = bCentre(g); centerOn(c.x, c.y); };
   el.hidden = false;
@@ -13147,8 +13172,8 @@ function updateUplinkCard() {
   dot.style.background = col; dot.style.color = col;
   el.querySelector('.wc-head').textContent = S.grave ? (pre ? 'The Arbiter comes online in' : lead < 0 ? 'The Arbiter: no one holds it' : lead === ME ? 'You hold the Arbiter' : `${playerName(lead)} holds the Arbiter`) : S.summit ? (pre ? 'The peak\'s Uplink comes online in' : lead < 0 ? 'The peak\'s Uplink: no one holds it' : lead === ME ? 'You hold the peak\'s Uplink' : `${playerName(lead)} holds the peak's Uplink`) : pre ? 'Uplinks come online in' : lead < 0 ? `Uplinks: hold ${need} of ${U.length}${U.length % 2 ? '' : ' (the most)'}` : lead === ME ? `You hold ${held[ME]} of ${U.length} Uplinks` : `${playerName(lead)} holds ${held[lead]} of ${U.length}`;
   el.querySelector('.ev-time').textContent = pre ? fmtClock(UPLINK.online - S.time) : lead >= 0 ? fmtClock(upHoldFor() - clock[lead]) : '';
-  el.querySelector('.up-dots').innerHTML = U.map((u) => `<i title="Uplink ${u.id}" style="--c:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}" class="${u.jam ? 'jam' : u.owner < 0 ? 'free' : ''}"></i>`).join('');
-  el.querySelector('.win-rows').innerHTML = live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${Math.min(100, ((clock[P.id] || 0) / upHoldFor()) * 100).toFixed(1)}%"></i></span><span class="wp">${fmtClock(upHoldFor() - (clock[P.id] || 0))}</span>`).join('');
+  liveHtml(el.querySelector('.up-dots'), U.map((u) => `<i title="Uplink ${u.id}" style="--c:${u.jam ? '#ff4030' : u.owner >= 0 ? PLAYER_COLORS[u.owner] : 'transparent'}" class="${u.jam ? 'jam' : u.owner < 0 ? 'free' : ''}"></i>`).join(''));
+  liveHtml(el.querySelector('.win-rows'), live.map((P) => `<span class="wn">${playerName(P.id)}</span><span class="win-bar" style="--c:${PLAYER_COLORS[P.id]}"><i style="width:${Math.min(100, ((clock[P.id] || 0) / upHoldFor()) * 100).toFixed(1)}%"></i></span><span class="wp">${fmtClock(upHoldFor() - (clock[P.id] || 0))}</span>`).join(''));
   el.querySelector('.win-note').textContent = S.summit ? (pre ? `Claim it now: the Uplink on the peak is yours while your land covers it. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The peak's Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at it.`) : S.grave ? (pre ? `Claim it now: the Arbiter is yours while your land covers its relay. Once it's online, your clock runs while you hold it; ${upHoldFor() / 60} minutes in all wins. Tap to look at it.` : `Bars: time held so far, of ${upHoldFor() / 60} minutes. The Arbiter is yours while your land covers its relay; enemy warbots by it jam it. Tap to look at it.`) : pre ? `Claim them now: an Uplink is yours while your land covers it. Once they're online, hold ${uplinkGoal()} and your clock runs; ${upHoldFor() / 60} minutes in all wins. Tap to look at each.`
     : `Bars: time held so far, of ${upHoldFor() / 60} minutes. An Uplink is yours while your land covers it; enemy warbots beside it jam it. Tap to look at each.`;
   // Folded under the Goal chip (tap it): the card hides, and the chip shows a dot per Uplink and the time.
@@ -13171,7 +13196,7 @@ function updateNukeCard() {
     dist2(u.inside ? getE(u.inside).x + 0.5 : u.x, u.inside ? getE(u.inside).y + 0.5 : u.y, m.x1, m.y1) <= (NUKE.radius + EVAC_MARGIN) ** 2).length;
   const fleeing = S.bots.filter((u) => !u.dead && u.owner === ME && u.task && u.task.type === 'flee').length;
   const key = `${done}|${mine}|${threats.length}`;
-  if (el.dataset.key !== key) {
+  if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
     el.classList.toggle('safe', done);
     el.innerHTML = `<div class="ev-head"><span class="ev-dot" style="background:#ff5a5a;color:#ff5a5a"></span><b>${mine ? 'Your nuclear missile' : 'Nuclear missile incoming'}</b><span class="ev-time"></span></div>` +
@@ -13218,8 +13243,15 @@ function toast(text, kind, x, y, ask) {
     const last = UI.msgLog[UI.msgLog.length - 1];
     if (last && last.text === text) last.n++;
     else { UI.msgLog.push({ text, kind: kind || 'info', x: where ? x : -1, y: where ? y : -1, t: S.time, n: 1 }); if (UI.msgLog.length > MSG_KEEP) UI.msgLog.shift(); }
-    if (UI.sheetKind === 'msgs') openMsgSheet();
+    msgSheetNew();
   }
+  // (Under a press on a message the others wait: one added or taken away moves it from under the mouse.)
+  const batch = UI.toastBatch || 0;
+  afterPress(box, () => toastUp(box, text, kind, where, x, y, ask, batch));
+}
+
+/** The message itself, put up in the stack (toast). */
+function toastUp(box, text, kind, where, x, y, ask, batch) {
   // Repeat messages (e.g. several buildings finishing at once) collapse into one line.
   const prev = box.lastElementChild;
   if (prev && prev.dataset.text === text) {
@@ -13254,7 +13286,7 @@ function toast(text, kind, x, y, ask) {
   // phone on its side shows only the newest), and it gives way only to a newer story line (one at a time, but the lines
   // of one moment, such as a surrender's last words and the narrator after them, stay together).
   const lore = kind === 'narr' || kind === 'voice', last = box.lastElementChild, story = (c) => c.classList.contains('narr') || c.classList.contains('voice');
-  el.dataset.batch = UI.toastBatch || 0;
+  el.dataset.batch = batch;
   if (lore) for (const c of [...box.children]) if (story(c) && c.dataset.batch !== el.dataset.batch) c.remove();
   if (lore && last && /\b(bad|lost|warn)\b/.test(last.className) && !last.classList.contains('out')) box.insertBefore(el, last);
   else box.appendChild(el);
@@ -13266,16 +13298,22 @@ function toast(text, kind, x, y, ask) {
     box.removeChild(old);
   }
   const ms = ask ? 25000 : clamp(3800 + 60 * (text.length - 60), 3800, 12000);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, lost ? Math.max(8000, ms) : ms);
+  setTimeout(() => afterPress(box, () => { el.classList.add('out'); setTimeout(() => afterPress(box, () => el.remove()), 450); }), lost ? Math.max(8000, ms) : ms);
 }
+
+/** Something new for the Messages panel: made again if it's open, or after a press on it (refreshSheet). */
+function msgSheetNew() { UI.msgDue = UI.sheetKind === 'msgs'; refreshMsgSheet(); }
+function refreshMsgSheet() { if (UI.msgDue && !pressIn($('sheet'))) openMsgSheet(); }
 
 /** The messages that have gone by, newest first, each with the game time it came at and Go if it has a place. */
 function openMsgSheet() {
-  const rows = UI.msgLog.slice().reverse().map((m, k) => `<div class="msg-row ${esc(m.kind)}"><span class="msg-t">${fmtTime(m.t)}</span><span>${esc(m.text)}${m.n > 1 ? ` ×${m.n}` : ''}</span>` +
-    (m.x >= 0 ? `<button class="btn small" data-k="${UI.msgLog.length - 1 - k}">Go</button>` : '<span></span>') + '</div>').join('');
+  UI.msgDue = false;
+  const log = UI.msgLog.slice(); // (the messages as listed: more may come in before one's Go is clicked)
+  const rows = log.slice().reverse().map((m, k) => `<div class="msg-row ${esc(m.kind)}"><span class="msg-t">${fmtTime(m.t)}</span><span>${esc(m.text)}${m.n > 1 ? ` ×${m.n}` : ''}</span>` +
+    (m.x >= 0 ? `<button class="btn small" data-k="${log.length - 1 - k}">Go</button>` : '<span></span>') + '</div>').join('');
   openSheet('msgs', 0, `<div class="sheet-title"><div><h3>Messages</h3></div></div>
     <p class="desc">The last ${UI.msgLog.length} message${UI.msgLog.length === 1 ? '' : 's'}, newest first.</p><div class="msg-list">${rows}</div>`);
-  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = UI.msgLog[+btn.dataset.k]; closeSheet(); if (m) goToAlert(m.x, m.y); };
+  for (const btn of $('sheet-body').querySelectorAll('.msg-row [data-k]')) btn.onclick = () => { const m = log[+btn.dataset.k]; closeSheet(); if (m) goToAlert(m.x, m.y); };
 }
 
 /**
@@ -13439,7 +13477,7 @@ function agStats(g) {
 }
 function agAmmoText(s) { return s.empty ? `${s.empty} out of Ammo` : s.low ? `${s.low} low on Ammo` : 'Ammo OK'; }
 
-/** The strip of cards: made again when what it shows changes, placed under the minimap and clear of an open panel. */
+/** The strip of cards: made again when what it shows changes (not under a press: liveHtml), placed under the minimap and clear of an open panel. */
 function refreshAgCards() {
   let el = $('agcards');
   if (!el) {
@@ -13470,7 +13508,7 @@ function refreshAgCards() {
   const rs = agReserve().length;
   if (gs.length) h += `<button class="agcard reserve" data-g="0" title="The Reserve: your army units in no group (${rs}), at the rally point or the Command Base. New units come here when every group is full. Tap to select them, again to go to the rally point." aria-label="Reserve, ${rs}">` +
     `<span class="ag-badge">R</span><span class="ag-main"><span class="ag-top"><b class="ag-name">Reserve</b><span class="ag-count">${rs}</span></span><span class="ag-doing">${rallyPostOf(ME) ? 'At the rally point' : 'At the Command Base'}</span></span></button>`;
-  if (el.dataset.html !== h) { el.dataset.html = h; el.innerHTML = h; }
+  liveHtml(el, h);
   // Under the minimap (or the top bar), down the right; beside an open panel that covers that edge; above a bottom panel.
   const mm = $('minimap'), sh = $('sheet');
   const mr = mm && !mm.hidden ? mm.getBoundingClientRect() : null, sr = sh && !sh.hidden ? sh.getBoundingClientRect() : null;
@@ -13517,14 +13555,20 @@ function initAgCards(el) {
   el.addEventListener('pointerdown', (e) => {
     const c = cardAt(e); if (!c || c.dataset.f !== undefined || (e.button !== undefined && e.button > 0)) return;
     const n = +c.dataset.g;
+    if (AGK.press) { clearTimeout(AGK.press.timer); if (AGK.press.ghost) AGK.press.ghost.remove(); } // (one whose release never came)
     AGK.press = { n, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, long: false, ghost: null, c };
     AGK.press.timer = setTimeout(() => { const p = AGK.press; if (p && !p.drag) { p.long = true; AGK.noClick = performance.now() + 600; haptic('order'); agCardPanel(p.n); } }, 550);
   });
   el.addEventListener('pointermove', (e) => {
     const p = AGK.press; if (!p || p.id !== e.pointerId || p.n === 0) return;
+    if (!e.buttons) { end({ type: 'pointercancel', pointerId: p.id }); return; } // (let go somewhere the strip never heard of)
     if (!p.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12 && !p.long) {
       p.drag = true; clearTimeout(p.timer);
-      try { p.c.setPointerCapture(e.pointerId); } catch (err) { /* (it's gone) */ }
+      // (The strip follows the drag, not the card: the cards can be made again meanwhile, however long it takes. With the
+      // card's cursor, as the pointer is the strip's now.)
+      el.style.cursor = getComputedStyle(p.c).cursor;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* (the pointer's gone) */ }
+      pressEnd();
       const g = agByN(p.n);
       p.ghost = document.createElement('div'); p.ghost.className = 'ag-ghost'; p.ghost.style.setProperty('--agc', g ? agColor(g) : '#fff');
       p.ghost.textContent = g ? `${g.n} ${g.name}: drop to attack there` : '';
@@ -13536,6 +13580,7 @@ function initAgCards(el) {
     const p = AGK.press; if (!p || p.id !== e.pointerId) return;
     clearTimeout(p.timer); AGK.press = null;
     if (!p.drag) return;
+    el.style.cursor = '';
     AGK.noClick = performance.now() + 400;
     if (p.ghost) p.ghost.remove();
     if (e.type === 'pointercancel') return;
@@ -13786,7 +13831,7 @@ function refreshAgSheet() {
     `<div class="kv"><span>Home</span><span>${home}</span></div>`;
   const d = $('ag-dyn'); if (d.dataset.html !== dyn) { d.dataset.html = dyn; d.innerHTML = dyn; }
   for (const b of $('ag-orders').children) b.classList.toggle('on', b.dataset.k === g.ord.k);
-  { const c = $('ag-cmd'), h = cmdPanelHtml(g); if (c.dataset.html !== h) { c.dataset.html = h; c.innerHTML = h; cmdPanelWire(g); } } // (its commander: js/fronts.js)
+  { const c = $('ag-cmd'), h = cmdPanelHtml(g); if (liveHtml(c, h)) cmdPanelWire(g); } // (its commander: js/fronts.js)
   $('ag-rels').hidden = $('ag-sts').hidden = cmdOn(g); // (a commander sees to these itself)
   for (const b of $('ag-rads').querySelectorAll('[data-r]')) b.classList.toggle('on', +b.dataset.r === (g.ord.k === 'defend' || g.ord.k === 'raid' ? g.ord.r : UI.agRad));
   const rep = g.ord.k === 'raid' ? g.ord.rep ?? 1 : UI.agRep ?? 1, B = agBeh(g);
@@ -13813,8 +13858,7 @@ function refreshAgSheet() {
     opt = others.length ? `<div class="ag-list"><span class="label-note">Follow which group?</span>${others.map((q) => `<button class="btn ag-fol" id="ag-follow-${q.n}" data-g="${q.n}" style="--agc:${agColor(q)}"><span class="ag-badge">${q.n}</span>The ${q.name}</button>`).join('')}</div>` : '<p class="hint">Follow needs another group to follow: make one first.</p>';
   }
   const o = $('ag-opt');
-  if (o.dataset.html !== opt) {
-    o.dataset.html = opt; o.innerHTML = opt;
+  if (liveHtml(o, opt)) {
     for (const b of o.querySelectorAll('.ag-fol')) b.onclick = () => { const q = agByN(+b.dataset.g), me = agById(g.id); if (!q || !me) return; act('agOrder', [me.id, 'follow', [], 0, q.id], (why) => { if (why) { sfx('error'); toast(why, 'warn'); return; } sfx('order'); UI.agOpt = ''; toast(`The ${me.name} follows the ${q.name}.`, 'info'); refreshAgSheet(); }); };
   }
   const how = {

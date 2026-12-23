@@ -75,7 +75,7 @@ function coopLog(text, kind, x, y) {
   const where = x !== undefined && (x || y);
   UI.msgLog.push({ text, kind: kind || 'info', x: where ? x : -1, y: where ? y : -1, t: S.time, n: 1 });
   if (UI.msgLog.length > MSG_KEEP) UI.msgLog.shift();
-  if (UI.sheetKind === 'msgs') openMsgSheet();
+  msgSheetNew();
 }
 /** A partner's doing: popped up (pop, and my role cares) or only logged. */
 function coopNote(text, x, y, pop) {

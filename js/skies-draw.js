@@ -540,7 +540,7 @@ function updateStormCard() {
   if (!list.length) { if (!el.hidden) { el.hidden = true; el.dataset.key = ''; } return; }
   const B = S.players[ME] && !(typeof watching === 'function' && watching()) ? getE(S.players[ME].lander) : null, on = (e) => S.time >= e.t0;
   const key = list.map((e) => e.id + (on(e) ? 'b' : 'w')).join();
-  if (el.dataset.key !== key) {
+  if (el.dataset.key !== key && !pressIn(el)) {
     el.dataset.key = key;
     el.innerHTML = list.map((e) => {
       const L = STORM_LOOK[e.k], c = stormSpot(e), d = B && dist2(c.x, c.y, B.x, B.y) > sq(c.r) ? dirWords(c.x - B.x, c.y - B.y) : '', nm = STORM_NAMES[e.k], does = stormDoes(e.k);

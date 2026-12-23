@@ -391,7 +391,7 @@ function wfGoTo(e) {
 /** Bring the panel up to date (four times a second; `now`: at once, even while a button is held). */
 function refreshWorkforce(now) {
   if (UI.sheetKind !== 'wf' || !$('wf-grid')) return;
-  if (!now && (UI.wfDrag || (UI.wfHold && performance.now() - UI.wfHold < 500))) return;
+  if (!now && (UI.wfDrag || (UI.wfHold && performance.now() - UI.wfHold < 500) || pressIn($('wf-grid')))) return;
   const auto = wfAutoOrder(ME), manual = !!wfOrder(ME), mine = S.buildings.filter((b) => !b.dead && b.owner === ME);
   const set = (id, html) => { const el = $(id); if (el && el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
   // What they're doing.

@@ -422,9 +422,7 @@ function refreshWhy(b) {
   if (r && S.time - el._since < WHY_DELAY) r = null;
   const short = !BDEFS[b.type].inp || BDEFS[b.type].pump; // (a building that uses goods up: Why short?, whyShort)
   const html = r ? `<div class="why-box${r.ok ? ' calm' : r.soft ? ' soft' : ''}"><b>${r.ok ? (short ? 'Waiting for now:' : 'Idle for now:') : short ? 'Why short?' : 'Why idle?'}</b> ${insEsc(r.text)}${r.ok ? '' : whyButtons(r, b.id)}</div>` : '';
-  if (el.dataset.html === html) return;
-  el.dataset.html = html;
-  el.innerHTML = html;
+  if (!liveHtml(el, html)) return;
   whyWire(el);
   const h = el.offsetHeight;
   if (h > (el._h || 0)) { el._h = h; el.style.minHeight = h + 'px'; }

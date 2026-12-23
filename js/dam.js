@@ -247,5 +247,5 @@ function damSheet(k) {
 function damUiTick() {
   if (!S || !S.dam || typeof UI === 'undefined' || UI.sheetKind !== 'dam') return;
   UI.damT = (UI.damT || 0) + 1;
-  if (UI.damT % 4 === 0) damSheet(UI.sheetFor);
+  if (UI.damT % 4 === 0 && !pressIn($('sheet'))) damSheet(UI.sheetFor); // (not under a press: its click would be lost)
 }
