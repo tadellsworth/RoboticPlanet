@@ -73,7 +73,7 @@ One line each; the section named holds the detail.
 - Boiling Springs biome (*The owner's ideas, filed Nov 19 2026*).
 - Map shapes: Terraces, Twin rivers, The Spine, Isthmus, The Thaw (*More map shapes*).
 - Orbital platforms, The Ring and Hollowgate extras: more players, layouts, bridges that break, drifting rocks, missions (*Three new maps*); the Hollow for three or four (*The Hollow*).
-- War on the ocean floor: a custom map under the sea, someday (*War on the ocean floor*).
+- War on the ocean floor: a custom map under the sea, someday; the first rules are set (*War on the ocean floor*).
 - An asymmetric Dam (*The Dam*).
 - Planetary events: all four of *More planetary events* built Dec 12 2026 (Bloom tide, the Carrier drop, the Ring eclipse, Flood season); more in its section.
 - Challenge modifiers: no bridges, no defences; a map editor; truce and tribute, drafted Dec 12 and on hold (*Suggestions from the November review*).
@@ -298,10 +298,35 @@ own level.
 sight) or counts the whole map (land share, territories, weather, the minimap, map edges) must keep the levels apart;
 up to twice the tiles to run, so measure step times on the biggest maps; saves and replays from before keep their size.
 
-## War on the ocean floor (owner's idea, Dec 23 2026; for the future, nothing designed yet)
+## War on the ocean floor (owner's idea, Dec 23 2026; for the future: being thought through, nothing built)
 
 A battle at the bottom of the ocean, on a custom map of its own like the space ones (The Ring, Orbital platforms): some
-units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests.
+units redesigned for it, underwater domes to build in, and whatever else the sea floor suggests. After the caves and the
+air war, which come first.
+
+**The owner's calls (Dec 23 2026):**
+- **Production buildings stand under a dome or in a sea cave**, never on the open floor.
+- **A dome that is cracked floods at once:** the producing buildings under it are damaged and go offline. They aren't
+  lost: once another dome is built over them, they can be repaired.
+- **The regular robots, waterproofed:** the same ones with a look of their own down there.
+- **No planes under water.**
+
+**Proposed (not yet the owner's calls):**
+- **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
+  Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
+  weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
+- **No dead end:** the Command Base is sealed, so it and its stock go on without a dome, and a new dome needs nothing
+  that only a flooded factory makes. Otherwise the first dome lost would be the game.
+- **Sea caves:** air pockets nothing can crack, few, each with one or two ways in (Hollowgate is half caves already).
+- **Robots:** sealed suits, lamps, bubbles, silt behind them. Torches can't burn: cutters, good against domes. An Arc
+  Caster's arc jumps further through water.
+- **Submarines for the planes,** as spacecraft take their place in space: a cargo, a troop and an attack sub from a Sub
+  Pen, over trenches and Walls. No surface ships.
+- **The floor:** trenches (subs and bridges only), hot vents (free power, now and then an eruption), currents in place of
+  weather (faster with them, slower against), kelp to hide in and cut for Fiber. Always dark.
+- **No Murmur at first,** as in space; perhaps something in the trench later.
+
+**The hard part:** rivals that guard their own domes, crack yours, and build a new one over what they lost.
 
 ## Underground roads and rail: a Tunneler drill unit (owner's idea, Dec 10 2026; designed and built Dec 12)
 
