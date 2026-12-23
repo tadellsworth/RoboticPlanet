@@ -4137,7 +4137,14 @@ function paveHot(p, t) {
   if (p < 0 || p >= S.players.length) return false;
   if (dangerMap(p)[t] & 5) return true;
   const P = S.players[p];
-  return !!(P.danger && dangerAt(p, t % S.W, (t / S.W) | 0));
+  return !!(P.danger && dangerAt(p, t % S.W, (t / S.W) | 0)) && !roadMendOk(P, t);
+}
+/** May rival P mend road tile t though its robots were shot down near it: one that joins a building of its cut off (P.fixR, aiMendRoads), quiet for ROAD_MEND.quiet s now (ROAD_MEND.again where one died at such a mend)? */
+const ROAD_MEND = { quiet: 30, again: 180 };
+function roadMendOk(P, t) {
+  if (!P.fixR || !P.fixR.includes(t)) return false;
+  const i = t % S.W, j = (t / S.W) | 0;
+  return !P.danger.some((d) => d.until > S.time && (d.x - i) * (d.x - i) + (d.y - j) * (d.y - j) <= DANGER_R * DANGER_R && S.time - d.last < (d.fix ? ROAD_MEND.again : ROAD_MEND.quiet));
 }
 
 /** Where a worker stands to build bridge or tunnel tile t: a walkable neighbour in `zone` (road first), or -1. */
@@ -10625,6 +10632,7 @@ function escortMove(u, gx, gy, key, dt) {
     if (d < ld && d < FORM.near * FORM.near) { ld = d; lead = w; }
   }
   if (!lead) return false;
+  if (lead.task.gun) { const q = getE(lead.task.gun); if (q && !q.dead && dist(lead.x, lead.y, q.x + 0.5, q.y + 0.5) < 2.6) return false; } // (its Bulwark is at a gun on the way, sweepGun: in to fight, as at an attack's target)
   const dl = dist(lead.x, lead.y, gx, gy);
   if (dl < 2.6) return false; // the Bulwark is there: in to fight
   // How the Bulwark is getting on: the nearest it's been to the goal on this job, and when.
@@ -11362,6 +11370,7 @@ function noteDanger(bot) {
     let d = D.find((q) => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) <= 9);
     if (!d) { d = { x, y, n: 0 }; D.push(d); if (D.length > 24) D.shift(); }
     d.n++;
+    if (P.fixL && S.time - P.fixL.at < 60 && P.fixL.t.some((t) => { const a = t % S.W - x, b = ((t / S.W) | 0) - y; return a * a + b * b <= DANGER_R * DANGER_R; })) d.fix = 1; // (at a road being mended: roadMendOk)
     d.last = S.time;
     d.until = S.time + Math.min(DANGER_MAX, DANGER_TIME * d.n);
   };
@@ -12388,8 +12397,8 @@ function rivalOf(p) {
   if (nColonies() === 2) return 1 - p; // (the Murmur's own slot, after the colonies, is nobody's rival)
   const enemy = (q) => foes(q, p) && !isWild(q);
   // Domination: a colony about to win on land is everyone's rival (Uplinks: one whose clock is running).
-  if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && S.dom.lead !== p && !S.players[S.dom.lead].out) return S.dom.lead;
-  if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && S.upLead !== p && !S.players[S.upLead].out) return S.upLead;
+  if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
+  if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
   if (S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
@@ -12628,7 +12637,7 @@ function warbotAct(u, dt) {
   const leash = (defending || guardFlag ? Math.max(9, rally?.rad ? rally.rad + 2 : 0) : rally || escort ? 6 : 4) + (agg ? AGROUP.aggLeash : 0);
   if (foe && (foe.dead || !foes(foe.owner, u.owner) || foe.inside || foe.dropping || foe.under || BOTS[foe.type].air || BOTS[foe.type].sea ||
       dist2(foe.x, foe.y, u.x, u.y) > leash * leash ||
-      (rally && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
+      (rally && !(rally.sweep && armyInRange(u, foe)) && dist2(foe.x, foe.y, rally.x, rally.y) > sq((rally.rad ? rally.rad + 2 : 7) + (agg ? AGROUP.aggLeash : 0))))) foe = null;
   // A guard's leash is measured from its fort as well: a foe that walks away is let go (and left alone a while)
   // once it's SORTIE_LEASH from there, unless it's still close enough to shoot. It used to lead the guards off for good.
   // (Sent out to a building under attack, t.ax: from there instead, and that spot moves with the raid.)
@@ -13260,6 +13269,40 @@ const RALLY_SPOTS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], 
  * three tiles of the flag, and otherwise stands guard. With a flat battery it walks back to the
  * nearest garrison or charger to recharge, then returns.
  */
+/**
+ * The enemy gun that robot u of a rival's march (rally.sweep, Dec 23 2026) breaks before it goes on: the nearest one
+ * still fit to fire within GUN_SWEEP.r tiles of it that it can walk to without a long way round. A band went for one gun
+ * beside its flag, or its spot round it, and walked past every other without a shot: on Long haul 9, 22 went by a
+ * Bunker and two Keeps into the enemy's base and all died there for one robot, though ten of them bring a Bunker down
+ * in two seconds. (As a player who orders a squad at each gun in turn.) t.gun: it; t.gunNo: those it can't get to, till when.
+ */
+const GUN_SWEEP = { r: 4.5, scan: 0.4, round: 5, no: 12 };
+function sweepGun(u, t) {
+  if (u.ride >= 0) return null; // (over a Ropeway: the ride first)
+  let g = t.gun ? getE(t.gun) : null;
+  if (g && (g.dead || !foes(g.owner, u.owner) || (g.armor <= 0.01 && (!g.sg || S.time >= (t.gunT || 0))) || dist2(u.x, u.y, g.x + 0.5, g.y + 0.5) > sq(GUN_SWEEP.r + 2))) { g = null; t.gun = 0; }
+  if (g || S.time < (t.gunT || 0) || deckEnds(u)) return g; // (none looked for from up on a Viaduct)
+  t.gunT = S.time + GUN_SWEEP.scan;
+  let bd = GUN_SWEEP.r * GUN_SWEEP.r;
+  for (const e of S.buildings) {
+    if (e.dead || !e.built || e.armor <= 0.01 || e.owner < 0 || !foes(e.owner, u.owner)) continue;
+    const d = dist2(u.x, u.y, e.x + 0.5, e.y + 0.5);
+    if (d >= bd || (t.gunNo && t.gunNo[e.id] > S.time)) continue;
+    const def = BDEFS[e.type];
+    if (!(e.type === 'turret' || def.keep || def.minigun || def.mortar || def.disrupt || (def.bunker && armedIn(e) > 0))) continue;
+    bd = d; g = e;
+  }
+  // (None left standing near: a Keep they beat down, its cannon still firing, is held till it falls.)
+  if (!g) for (const e of S.buildings) if (e.sg && !e.dead && e.armor <= 0.01 && BDEFS[e.type].keep && foes(e.owner, u.owner)) { const d = dist2(u.x, u.y, e.x + 0.5, e.y + 0.5); if (d < bd) { bd = d; g = e; } }
+  if (!g) return null;
+  if (bd > sq(armyBldReach(u))) { // (looked at with squadRoute: a gun it passes by doesn't cost it the route it has)
+    const way = squadRoute(u, tIdx(Math.floor(u.x), Math.floor(u.y)), g.x, g.y);
+    if (!way || way.length > Math.sqrt(bd) + GUN_SWEEP.round) { (t.gunNo = t.gunNo || {})[g.id] = S.time + GUN_SWEEP.no; return null; }
+  }
+  t.gun = g.id;
+  return g;
+}
+
 function holdRally(u, t, r, dt, power) {
   if (!r) { u.task = null; return; }
   // (An Army Group's: Reload rotation sends no more than a third to restock at once, see agRotate; Hold fire.)
@@ -13295,6 +13338,8 @@ function holdRally(u, t, r, dt, power) {
   }
   // In formation: behind the group's Bulwark until it gets to the flag.
   if (dist2(u.x, u.y, r.x, r.y) > 9 && escortMove(u, r.x, r.y, { rally: r.id }, dt)) return;
+  // (A rival's march, r.sweep: it breaks each gun it comes to on the way in, sweepGun.)
+  if (r.sweep && botArmed(u)) { const g = sweepGun(u, t); if (g && strikeBuilding(u, g, dt, power) !== null) return; }
   let tgt = t.target ? getE(t.target) : null;
   const hold = !!ag && agHoldFire(ag, u), reach2 = ag && agBeh(ag).st === 'agg' ? sq(Math.sqrt(RALLY_REACH2) + 3) : RALLY_REACH2; // (Aggressive: buildings further off too)
   if (!botArmed(u) || hold || (r.raid && raidRoadsLeft(r, u.owner))) tgt = null; // raiders cut the road first
@@ -13544,11 +13589,10 @@ function paceContact(u, t) {
  * On a big map the routes looked for here look round routeWork() tiles between them, the farthest places first; a place
  * left over is timed along the nearest route found already (paceBeside).
  */
-function paceSquad(us, i, j, bulk) {
+function paceSquad(us, i, j, bulk, allow = routeWork()) {
   if (us.length < 2) return 0;
   const eta = new Map(), at = (u) => tIdx(Math.floor(u.x), Math.floor(u.y)), key = (u) => at(u) + ':' + u.type, crowd = new Map();
   if (bulk) for (const u of us) crowd.set(at(u), (crowd.get(at(u)) || 0) + 1);
-  const allow = routeWork();
   let far = 0, most = 0, work = 0;
   const found = [], order = us.map((u, n) => [dist2(u.x, u.y, i + 0.5, j + 0.5), n, u]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
   for (const [, , u] of order) {
@@ -13584,8 +13628,8 @@ function paceBeside(u, routes) {
   return Math.sqrt(bd) * 1.5 / v + walkTime({ type: u.type, task: u.task, x: (t % S.W) + 0.5, y: ((t / S.W) | 0) + 0.5 }, best.slice(at + 1));
 }
 /** paceSquad for an order from the Army screen or the rival AI, with a word to the player who gave it when some of the squad wait. */
-function paceOrder(owner, us, i, j) {
-  const w = paceSquad(us, i, j, usesPosts(owner));
+function paceOrder(owner, us, i, j, allow) {
+  const w = paceSquad(us, i, j, usesPosts(owner), allow);
   if (w > 0) postMsg(owner, `The nearest warbots wait up to ${Math.ceil(w)} seconds before setting off, so the squad arrives together.`, i, j);
   return w;
 }

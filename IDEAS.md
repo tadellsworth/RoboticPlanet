@@ -605,6 +605,161 @@ the fortress (12 Long haul) and the 18 games; score fortress / 18: main 10.5 / 1
   Alloy a Missile costs more army than it is worth (as the Dec 6 `counter-1to4` try).
 - Not tried: rushing a fort inside the Mortar Pits' blind zone spread out (unit micro in the march code).
 
+## One wave, a second look, everyone storms: Dec 22-23 2026 (tried, not shipped)
+
+What a Warlord sends at the turtler's Command Base and when, with no commander (branch `claude/cool-goodall-o43o0f`).
+Main (715f4125) on the 24 games: **11.5** (11 wins, 12 losses, 1 draw).
+- *One wave* (96eed23e): with 1.25 times the turtler's army and 2 more, a march takes those walking between garrisons too.
+  Level with main over the first 15 minutes of 12 maps; from the start it also rushed at minute 3 to 4 with 9 to 11 and
+  lost them, so later ones do it from minute 7 on.
+- *A second look before going in* (448b87f4): a storm set off a third stronger than the count says, counted again at the
+  gate and turned to a weaker fort when short. Stopped at **1.5 of 6** (main 4 of 6 on those maps). It saved its robots,
+  led 40 to 18 at minute 14, and never spent the lead: the turtler masses from minute 12 and had 37 at minute 20.
+- *Everyone storms* (12817a07): when main would storm, every fit robot goes, off nests, crates and other flags too
+  (`aiEvery`); no nest, Trade Post or raid starts till it's over; no storm with a handful; it turns only under 0.8 of the
+  count. **12 of 24: 10 wins, 10 losses, 4 draws.** Fewer wins than main and three more draws, so not shipped. It lost
+  731 robots in its marches for 801 kills (main 837 for 776).
+
+**What it showed, for the next try:**
+- **Correction: a lead at minute 15 tells the winner only for main** (the section below). A version that holds its robots
+  back looks well ahead at minute 15 and loses (12.6 "estimated wins" of 18 to main's 8.7, then 1.5 of 6). Count games won
+  by then; for the rest, play them out.
+- **The count is good.** Every storm that took the base had at least as many robots as `aiTakeNeed` says at the gate (1.08
+  times and up), and none with fewer did (about 15 storms).
+- **The walk loses the lead.** Home to the enemy's base is 140 to 250 tiles, two and a half to five minutes; the turtler
+  builds about 3 robots a minute, so enough setting off is short on arrival. Long haul 17's storm got there with 26% of
+  its charge and fought on at half strength.
+- **Half its army is on side jobs** when it storms. Long haul 3, minute 13: 17 of 39 went in, killed 6 and had the base's
+  clock running, while 11 set off for a Murmur nest.
+- **After a won fight it goes back with too few:** Long haul 13, 21 robots to 5, sent 8 and lost them, twice.
+- *A rush at minute 5* (one game looked at): 12 robots, three minutes' walk, 14 waiting.
+- Its Bot Foundry waits for Alloy 34% of the time and for Chips 30%, works 27% (24 games on main). Of its Alloy in the
+  first ten minutes about 85% goes into robots and their Chips already.
+
+## A forward camp, and cutting the turtler off from its Mines, Dec 23 2026 (tried, not shipped)
+
+On top of *everyone storms* above, so the walk no longer eats the lead (branch `claude/cool-goodall-o43o0f`, ac3666f0 to
+the commit "a cutting band counts what the enemy builds while it walks").
+- *The camp* (`aiCamp`): spare garrison robots gather under a flag by the rival's fort nearest the enemy's Command Base,
+  out of its guns' reach, charge there, and marches and storms set off from it.
+- *Cutting it off* (`aiCutPick`): with more robots but no storm to be had, a march on an enemy Mine or Crystal Tap from the
+  side the fewest guns reach, and on to the next one near. Most of the turtler's Mines stand 10 to 20 tiles from its base
+  with no gun over them (15 saves at minute 13).
+- *The march's clock* (`aiMarchOver`): a march's 150 s count from its first robot's arrival, not from setting off.
+
+18 maps to minute 20: 3 won to main's 4, level on robots. **Full games stopped at 12 of 24: 5 wins, 7 losses, against
+main's 7.5 on the same maps.** It lost 300 robots in its attacks to main's 500, but killed 435 to main's 516.
+
+*The march's clock alone* on main's rival (90 s from its first robot's arrival on most maps, 420 s at most to get there), all
+24 games: **9 (8 wins, 14 losses, 2 draws) to main's 11.5.** Fewer marches set off
+(121 to 147, 11.4 robots each in both), the ordinary ones lost more (6.6 robots each to 5.9), and all of them together
+killed fewer (571 to 759). Letting a march arrive is no help while what it arrives at beats it.
+
+**What it showed:**
+- **A camp of 15 to 26 out in the field is a target.** Long haul 3, minute 17: 20 of 26 lost to an army a little bigger.
+- Where the Mines did fall it was decisive (Standard 5 from a save: both gone by minute 15, the turtler 18 robots to 6), but
+  that is one game; how often a strike brings a Mine down was not counted.
+- Once more, fewer losses did not make more wins: a rival that keeps its robots gives the turtler time.
+- **It leads and cannot storm.** Long haul 5, minutes 25 to 31: about 34 robots to 12, at a Command Base that takes 32 (three
+  Pulse Turrets, two Mortar Pits), with 13 of the 34 in its garrisons and up to 11 fetching crates on low charge.
+  `aiWantArmy` stops at `AI_ARMY_MAX` (30) and one for each fort past eight, whatever its lead.
+
+## Everything together: more Haulers, one wave, a missile that is fired, Dec 23 2026 (shipped)
+
+The owner beats every Warlord by turtling, then winning the long game. The Warlord bench, 48 maps:
+
+| maps | the rival before | this one |
+|---|---|---|
+| the 24 games (before: main 715f4125) | 11 won, 12 lost, 1 drawn: 11.5 | 20 won, 4 lost: 20 |
+| 24 maps nothing had been tuned on, seeds 41 to 63 (before: main 833f76ed) | 10 won, 5 lost, 9 drawn: 14.5 | 17 won, 5 lost, 2 drawn: 18 |
+
+Of its 37 wins 24 took the Command Base and 13 were a nuclear missile. Time per step is the same (3.6 and 4.0 ms).
+- **It stopped at 6 Haulers.** The Bot Foundry made no more while the army was "behind", and a Warlord's own schedule asks
+  for 16 to 25 warbots by minute 2 to 8 with the enemy at 8 to 12, so it nearly always was. On the maps it kept losing it
+  made half the turtler's Alloy by minute 10 (Standard 3: 84 to 144; Standard 25: 87 to 201). Openings on 8 maps to
+  minute 14, Alloy made by minute 10 and robots at 12: everything else 106 and 55 (three maps), the stop lifted 153 and 73;
+  then on all 8 a Hauler for each 0.35 of a building 157 and 73, 0.42 and two spare Workers 169 and 78, 0.5 169 and 77,
+  0.6 145 and 73 (six maps: too many). No second Outpost while one goes up before minute 8: no difference.
+- *It must not take the Workers' places*: with no other limit it ended a lost game (Standard 5) at 19 Haulers and 20
+  Workers for 48 buildings, its Chip Fabs empty two thirds of the time. Now Workers come first below three quarters of the
+  places, and Haulers stay inside the civilian limit less 0.9 of the places.
+- *The missile finishes stalled games.* No rival had fired one in 48 games: its Silo never had the Uranium (one deposit is 3
+  of the 12), and stood 105 to 130 tiles from a base its missile reaches at 40. Built at the front the Silo never got its
+  parts; armed at home and moved, it does. **The bench overstates this:** its turtler hardly ever builds a Shield Dome or
+  goes for the Silo. A person has three warnings.
+- *Openings with extra Fuel Stations from minute 4* cost a tenth of its Alloy by minute 10; from minute 10 they are level.
+- *A storm that waits outside for more was worse.* Formed up short of what the base takes, it called every reserve and
+  stood until it had enough (never in below 1.0 of the need): on two lost games neither storm went in. In three minutes the
+  turtler grew from 13 to 20, or the band was shot up where it stood. Not kept.
+- **What still loses:** the turtler's first big push, at minutes 16 to 18 in 4 of the 5 games lost on the new maps and 34 in
+  the fifth: 24 to 30 against 16 to 22, of which 4 to 13 stand at home, and 8 to 17 of those are lost. Before it the rival's
+  early marches (minutes 7 to 14) go with exactly the number counted, while the need grows on the way (15 to 29 in one). In
+  those games 35% of the warbots it loses die in a garrison or walking to one, 11% in the others. Its Bot Foundry still waits
+  for Alloy 36 to 47% of the time and works a third of it.
+- **Open:** on the owner's Dec 17 free-for-all save it is a little worse (34 and 41 robots made in 8 minutes, the rival
+  before it 47 and 38); on the Dec 16 save better (51 and 51 to 49 and 33), and on a game the owner turtled much better (19
+  and 16 to 4 and 5). In a three-way game, should both rivals go for the weakest early (the owner's call)? Tunnels are
+  still rare: none in the 24 new-map games, one in the rival's before it (a Tunneler takes twelve rounds of the Foundry, so
+  it is ordered only while that is affordable).
+
+## A bigger army in one storm from the weak side, Dec 23 2026 (tried alone, not shipped)
+
+On top of *everyone storms* (branch `claude/cool-goodall-o43o0f`): a rival that leads keeps building past 30 robots, storms
+the Command Base from the side the fewest guns cover (`aiSides`), and sends those charged or built since after it
+(`aiFollow`). All 24 games: **14.5 (11 wins, 6 losses, 7 draws) to main's 11.5 (11 wins, 12 losses, 1 draw).** Six losses
+became draws and not one more game was won, so by the owner's rule it doesn't ship alone. It holds a turtle in and can't
+finish it.
+- *Gun by gun from the outside* (a storm breaks the outermost gun first, then the next): from 29 saved games, no better.
+- *Attack what you meet* (`sweepGun`: every squad on a march breaks each gun it reaches, where before it stood shooting at
+  whatever was nearest): from saved games +7.8 a game in robots killed less lost, give or take 6.6; better in 6, worse in 4.
+  Likely good, not proven alone.
+- *Smaller storms* (going in at 0.7 or 0.5 of what the count says): worse both times. The count is right.
+- Where main's rival loses its robots (24 games): 1,571 dead, 595 of them on marches and 334 walking to a garrison.
+
+## The rival's economy against the owner's own, Dec 23 2026 (measured)
+
+From a turtle game of the owner's and the bench. At minute 27 the owner made 10.1 Alloy a minute with 15 Workers and 5
+Haulers; a Warlord made 8.4 with 28 Workers and 8 Haulers. **The rival has enough people; they don't work.**
+- **It runs out of Fuel.** Between minutes 9 and 15 it burned more than it made in 14 of 16 bench games. Its charging
+  stations then slow down and robots stand flat: one stalled Warlord had 15 flat robots at minute 34. Handing the same
+  colony free charge took it from 25 Alloy in eight minutes to 56; 8 more Workers gave 35, 8 more Haulers 12.
+- **It charges far from where it works**: one station to 25 robots or so, by the Command Base.
+- When lean on Fuel it recycled 15 to 20 of its own Workers.
+- It built Tunnelers mostly in games that had stalled, and they held up the Foundry.
+- Alloy never lies in store at Warlord: anything that costs Alloy starts only if the plan saves for it.
+- **More charging stations from the start cost more than they gave**: three at minute 4 took a tenth off its Alloy by
+  minute 10, and nothing runs flat that early. From minute 10 the opening is level with main's.
+- From minute 9 on, the fixes together (charging, Fuel, mending, Crystal, Workers before Haulers) made 5% more Alloy, 9%
+  more Chips and about 6 more robots by minute 17 (saved games).
+
+## Rivals led by a commander, and the right robots for a fort, Dec 22 2026 (tried, not shipped)
+
+The owner's question: bands of 4 to 13 lose badly to a turtler. Main (715f4125) on the 24 games: **11.5** (11 wins, 12
+losses, 1 draw).
+- *What a fort takes* (the commander bench's siege: 7 guns, two of them Mortar Pits, and 7 defenders): 20 robots lost
+  all 6 times, 30 took it all 6 times, losing about 11. **The number decides it, not the kind**: six mixes of about 20
+  (Bulwarks, Railgunners, Torches among them) all failed 0 of 6, and all took a lighter fort 5 or 6 times of 6.
+- *A commander leads the rival's marches* (the player's Commanders, `aiCmdMarch`; the last of it is commit ebc235a4 on
+  `claude/cool-goodall-o43o0f`). On the commander bench it won 28 fights of 30 against 15 for a plain
+  attack, so it looked sure. Four versions, none shipped: the second (storms in one wave, against the enemy's whole army)
+  stopped at 1 of 4 (main 2 of 4 on those maps); the third (gathers further off, marches in one wave too) and the fourth
+  (takes robots between garrisons, strikes from nearer, presses on) were level with main over six minutes from 26
+  mid-game saves (+1.4 and +1.3, error 2.8 and 2.3); the fourth then stopped at **1 of 7** in full games (main 3.5).
+  **Why:** a commander saves its robots. It gathers for one to three minutes, while the turtler adds about four robots a
+  minute, and it falls back when the odds turn; the rival's quick wins come from an early storm that fights to the end
+  (Standard 7: main's 12 robots lost 8, killed 14 and won at 7.5 minutes; the commander's 15 fell back after one kill and
+  lost at 62). A person with a base to hold is served by that; a rival with a lead that is running out isn't.
+
+**What it showed, for the next try:**
+- **The rival's first march, at minute 5 to 9, settles most games.** In 8 of the turtler's 10 wins that had one, it lost
+  more than half its band for few kills; in the rival's 11 wins, twice. It had about twice the turtler's army nearly
+  every time and sent about half of its own.
+- **Most of its army can't be sent:** `aiSpare` counts the robots inside garrisons, not those walking to one. Long haul 17,
+  minute 12: 29 robots to 13, a storm wanted, 3 to send (11 on their way to a garrison, 11 sent to a Murmur exit).
+- **Minute 15 tells the winner:** won by then or 12 robots ahead, the rival won 7 of 8; else 4 of 16. So the first 15
+  minutes (about a minute of computer time each) can be played over many more maps than whole games can.
+- Its army isn't held back by its target: from minute 11 its Bot Foundry waits for Alloy or Chips, as the turtler's does.
+
 ## The rival's carrying, Dec 10 2026 (three tried, none shipped)
 
 The Warlord's chain is carrying-limited (Smelters at work ~20%, Fabs ~10%, Mines and Taps full 35 to 40%, every carrier
@@ -1837,7 +1992,8 @@ slower than a plain Attack on something undefended (it gathers and marches in ra
 Railgunners cost it a good part of its army; Hold always puts the robots on the line itself, not behind Walls or in
 Bunkers near it; it doesn't use Troop Carriers once an attack has set off, only to gather; two commanders don't know
 of each other; a Harass commander doesn't tell raids apart by what would hurt the colony most just now (say its only
-Alloy), only by what a building is worth; should the rivals use them (they have generals of their own, so not now).
+Alloy), only by what a building is worth. Rivals leading their marches with a commander: the
+owner said yes on Dec 22 2026 if the bench passed it, and it didn't ("Rivals led by a commander" above).
 
 **Global war**, for Custom games (Contingency stays as it is). **Territories** as a Victory choice on the maps there
 are: built Dec 22 2026 (README "Territories"). The owner's call the same day: **60% of the territories for 10 minutes** (8 at
