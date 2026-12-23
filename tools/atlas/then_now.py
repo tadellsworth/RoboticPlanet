@@ -27,7 +27,7 @@ def bloom(w, g, rust):
     d = belt(w) + 15 * w.noise(1.7, 3, seed=901) + 7 * w.noise(5, 5, .6, seed=902)
     def band(at, wide, k): return k * np.exp(-(np.abs(d - at) / wide) ** 2.4)
     f = np.maximum.reduce([band(1, 13, 1.), band(30, 11, .92), band(-31, 9, .85)]) + .50 * w.noise(4.6, 6, .60, seed=915) + .34 * w.noise(15, 6, .62, seed=903) + .20 * w.noise(52, 4, .6, seed=904)
-    return sstep(.40, .60, f - .10 * g - .40 * rust)
+    return sstep(.40, .60, f - .10 * g - .80 * rust)
 def then(S):
     """The planet's picture with everything that was sown taken off it: S is the globe's (rows north to south, 0..1)."""
     w = Win.globe(S.shape[1]); k = w.W // 2048; land = S[..., 3] > .94; S = S[..., :3]
