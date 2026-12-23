@@ -81,7 +81,7 @@ function watchSetup() {
     victory: Object.prototype.hasOwnProperty.call(VICTORY, w.victory) ? w.victory : 'capture',
     size: idx(w.size, SIZE_PRESETS.length, DEFAULT_SIZE.versus), rough: idx(w.rough, TERRAIN_PRESETS.length, DEFAULT_ROUGH), rich: idx(w.rich, RESOURCE_PRESETS.length, DEFAULT_RICH),
     biome: biomeAllowed(BIOME_ORDER[biome], w.shapeRnd ? -1 : shape) ? biome : 0, biome2: BIOME_ORDER.includes(w.biome2) ? w.biome2 : null, biomeRnd: w.biomeRnd === undefined || w.biomeRnd ? 1 : 0,
-    nuke: w.nuke === undefined || w.nuke ? 1 : 0, mega: w.mega === undefined || w.mega ? 1 : 0, upwin: w.upwin ? 1 : 0, supply: w.supply === 0 ? 0 : 1, events: w.events ? 1 : 0, moving: w.moving ? 1 : 0, storms: w.storms ? 1 : 0,
+    nuke: w.nuke === undefined || w.nuke ? 1 : 0, mega: w.mega === undefined || w.mega ? 1 : 0, upwin: w.upwin ? 1 : 0, supply: w.supply === 0 ? 0 : 1, events: w.events ? 1 : 0, moving: w.moving ? 1 : 0, storms: w.storms ? 1 : 0, caves: w.caves === 0 ? 0 : 1,
     upgrades: UPGRADE_LEVELS.includes(w.upgrades) ? w.upgrades : 'off', // (Versus's own: Off, unless picked otherwise)
     mods: modList(w.mods).filter((k) => WATCH_MODS.includes(k)),
     seed: Number.isInteger(w.seed) && w.seed >= 0 ? w.seed : null,
@@ -140,6 +140,7 @@ function watchSummary(w) {
   if (w.events) extra.push('Planetary events');
   if (watchSkies(w) && w.moving) extra.push('Moving night');
   if (watchSkies(w) && w.storms) extra.push('Local storms');
+  if (ugOffered(w.shapeRnd ? -1 : w.shape || 0) && !w.caves) extra.push('no caves');
   if (w.upgrades !== 'off') extra.push(w.upgrades === 'full' ? 'Research Lab and Refit Works' : 'Research Lab');
   if (w.mods.length) extra.push('Challenge: ' + w.mods.map((k) => MODS[k].name).join(', '));
   return { main: main.join(' · '), extra: extra.join(' · ') };
@@ -181,7 +182,7 @@ function buildWatch() {
     w().murmur = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click');
   };
   for (const b of $('w-upg').children) b.onclick = () => { w().upgrades = b.dataset.v; WATCH.hover['w-sec-rules'] = b; watchKeepSetup(); syncWatch(); sfx('click'); };
-  for (const k of ['nuke', 'mega', 'upwin', 'supply', 'events', 'moving', 'storms']) $('w-' + k).onchange = set(() => { w()[k] = $('w-' + k).checked ? 1 : 0; });
+  for (const k of ['nuke', 'mega', 'upwin', 'supply', 'events', 'moving', 'storms', 'caves']) $('w-' + k).onchange = set(() => { w()[k] = $('w-' + k).checked ? 1 : 0; });
   $('w-mods').innerHTML = WATCH_MODS.map((k) => `<label class="tchip" id="w-mod-${k}-row" data-info="${esc(MODS[k].desc)}"><input type="checkbox" id="w-mod-${k}" role="switch"><span>${MODS[k].name}</span></label>`).join('');
   for (const k of WATCH_MODS) $('w-mod-' + k).onchange = set(() => { const l = w().mods.filter((x) => x !== k); w().mods = modList($('w-mod-' + k).checked ? l.concat(k) : l); });
   $('w-shape').onclick = () => { sfx('click'); openPicker('shape', watchPickCtx()); };
@@ -264,7 +265,8 @@ function syncWatch() {
   $('w-planet').value = cur >= 0 ? String(cur) : '';
   // Rules: the Nuclear race, planetary events and the Murmur (none on Argos, or where the map has no room for nests).
   $('w-supply-row').hidden = vic !== 'territories';
-  for (const k of ['nuke', 'mega', 'upwin', 'supply', 'events', 'moving', 'storms']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
+  for (const k of ['nuke', 'mega', 'upwin', 'supply', 'events', 'moving', 'storms', 'caves']) { $('w-' + k).checked = !!w[k]; $('w-' + k + '-row').classList.toggle('on', !!w[k]); }
+  $('w-caves-row').hidden = !ugOffered(w.shapeRnd ? -1 : w.shape || 0); // (Caves: every map with ground to dig in)
   $('w-moving-row').hidden = $('w-storms-row').hidden = !watchSkies(w); // (Moving night, Local storms: Large maps and up, under the sky)
   $('w-upwin-row').classList.toggle('na', !w.mega || watchHollow(w));
   const silent = !watchMurmurOk(w), mur = watchMurmur(w);
@@ -330,7 +332,7 @@ function watchStart(setup) {
   newGame({
     seed: setup.seed ?? randomSeed(), difficulty: DIFFICULTY[setup.diff] ? setup.diff : 'normal', mode: 'versus', size: watchSize(setup, n),
     rough: setup.rough ?? DEFAULT_ROUGH, rich: setup.rich ?? DEFAULT_RICH, shape, players: n, humans: [], styles: docs, style: 'balanced',
-    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), supply: watchVictory(setup) === 'territories' && setup.supply !== 0, events: !!setup.events, movingNight: watchSkies(setup) && !!setup.moving, localStorms: watchSkies(setup) && !!setup.storms, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
+    nuke: setup.nuke !== 0, mega: setup.mega !== 0, upWin: watchUpWin(setup), supply: watchVictory(setup) === 'territories' && setup.supply !== 0, events: !!setup.events, movingNight: watchSkies(setup) && !!setup.moving, localStorms: watchSkies(setup) && !!setup.storms, caves: setup.caves !== 0, upgrades: UPGRADE_LEVELS.includes(setup.upgrades) ? setup.upgrades : 'off', victory: setup.victory || 'capture', teams: watchTeams(setup, n), mods: (setup.mods || []).filter((k) => WATCH_MODS.includes(k)),
     murmur: murmurLevelOk(setup.murmur) ? setup.murmur : 'active', // (the setup screen's The Murmur)
     scars: scarsPref(), // (War scars: the Settings menu's)
     biome2: chosenSecondBiome(setup, watchSize(setup, n)),
@@ -674,6 +676,7 @@ function watchCamera(w, dt) {
   w.spotT -= dt;
   if (w.spotT <= 0) { w.spotT = 0.5; w.spot = watchSpot(w, 0.5) || w.spot; }
   if (w.spot) {
+    if (S.ug && ugShow(w.spot.y)) { c.x = w.spot.x; c.y = w.spot.y; } // (a fight in a cave, or back up from one)
     const f = Math.min(1, dt * 1.8);
     c.x += (w.spot.x - c.x) * f; c.y += (w.spot.y - c.y) * f;
     clampCam();

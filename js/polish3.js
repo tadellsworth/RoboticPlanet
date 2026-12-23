@@ -324,8 +324,8 @@ function chatClose() {
 
 function pingAtEvent(e, mini) {
   if (mini) {
-    const r = $('mm-canvas').getBoundingClientRect();
-    return coopPing(((e.clientX - r.left) / r.width) * S.W, ((e.clientY - r.top) / r.height) * S.H);
+    const p = mmPoint(e);
+    return coopPing(p.x, p.y);
   }
   const rect = $('game').getBoundingClientRect(), w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
   return coopPing(w.x, w.y);

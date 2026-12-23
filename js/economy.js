@@ -728,7 +728,7 @@ function ecLinesHTML() {
 function ecDrawFlow(ctx, ox, oy, z, v0, v1) {
   const F = R.gf;
   if (!F || F.of !== S) return;
-  const W = S.W, H = S.H, G = GOODS.length, rail = S.rail, only = UI.ecTab === 'good' ? F.gi[UI.ecGood] : -1;
+  const W = S.W, H = mapRows(), G = GOODS.length, rail = S.rail, only = UI.ecTab === 'good' ? F.gi[UI.ecGood] : -1;
   const val = only >= 0 ? (t) => F.acc[t * G + only] : (t) => F.tot[t];
   const i0 = Math.max(0, Math.floor(v0.x) - 1), i1 = Math.min(W - 1, Math.ceil(v1.x) + 1), j0 = Math.max(0, Math.floor(v0.y) - 1), j1 = Math.min(H - 1, Math.ceil(v1.y) + 1);
   const on = (t) => val(t) >= GFLOW_MIN && (S.road[t] || (rail && rail[t]));

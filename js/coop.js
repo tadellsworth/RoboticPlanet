@@ -95,7 +95,7 @@ function coopTick() {
   const now = performance.now();
   if (now - COOP.sentAt < COOP_CURSOR_MS) return;
   const w = screenToWorld(R.mouse.x, R.mouse.y);
-  if (!(w.x >= 0 && w.y >= 0 && w.x <= S.W && w.y <= S.H)) return;
+  if (!(w.x >= 0 && w.y >= 0 && w.x <= S.W && w.y <= mapRows())) return;
   if (Math.abs(w.x - COOP.sx) + Math.abs(w.y - COOP.sy) < 0.15) return;
   COOP.sentAt = now; COOP.sx = w.x; COOP.sy = w.y;
   coopSend({ t: 'cur', p: MP.me, x: Math.round(w.x * 10) / 10, y: Math.round(w.y * 10) / 10 });
@@ -106,7 +106,7 @@ function coopPeer(msg) {
   const q = msg.p;
   if (!Number.isInteger(q) || q === MP.me || !S) return;
   const x = +msg.x, y = +msg.y;
-  if (!(x >= 0 && y >= 0 && x <= S.W && y <= S.H)) return;
+  if (!(x >= 0 && y >= 0 && x <= S.W && y <= mapRows())) return;
   if (msg.t === 'mark') {
     if (!mpTeammate(q)) return; // (never a rival's, whatever the relay passed on)
     coopAddPing(x, y, q);
@@ -135,7 +135,7 @@ function coopPing(x, y) {
   COOP.sent = (COOP.sent || []).filter((t) => now - t < PING_RATE[1]);
   if (COOP.sent.length >= PING_RATE[0]) { toast('Easy on the pings: wait a moment.', 'warn'); return false; }
   COOP.sent.push(now);
-  x = clamp(x, 0, S.W); y = clamp(y, 0, S.H);
+  x = clamp(x, 0, S.W); y = clamp(y, 0, mapRows());
   coopAddPing(x, y, MP.me);
   coopSend({ t: 'mark', p: MP.me, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, to: mpTeammates() });
   return true;

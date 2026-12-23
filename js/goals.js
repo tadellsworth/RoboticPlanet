@@ -147,7 +147,7 @@ const COLONY_GOALS = [
 
   { id: 'asphalt', tier: 1, name: 'Passenger standard', text: 'Pave 30 tiles of road with asphalt.', n: 30,
     hint: 'An Asphalt Plant and a Roadworks; then Paths → Pave along your busiest roads. Asphalt roads are the fastest.', at: ['roadworks'], build: 'roadworks',
-    count: () => { let n = 0; for (let t = 0; t < S.W * S.H; t++) if (S.pave[t] === 2 && S.road[t] && wayOwner(t) === ME) n++; return n; } },
+    count: () => { let n = 0; for (let t = 0; t < S.W * mapRows(); t++) if (S.pave[t] === 2 && S.road[t] && wayOwner(t) === ME) n++; return n; } },
   { id: 'roadtrain', tier: 1, name: 'Heavy freight', text: 'Build a Road Train.', n: 1,
     hint: 'Tap a Bot Foundry → Order bots: Road Trains +1. It runs between stores 12 or more tiles apart.', at: ['foundry'], build: 'foundry',
     count: (P) => Math.max(metaMade(P, 'roadtrain'), metaBots('roadtrain')) },

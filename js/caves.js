@@ -29,6 +29,9 @@ function ugWhyNot(shape) {
   return '';
 }
 
+/** Do the menus offer them on map type `shape` (-1: Random, any map type)? */
+function ugOffered(shape) { return shape < 0 || !ugWhyNot(shape); }
+
 /* ------------------------------------------------------------------ making them */
 
 /** Every per-tile layer of the game `N` long (and tdel, four a tile), grown to `M` tiles: the new ones hold `fill`. */

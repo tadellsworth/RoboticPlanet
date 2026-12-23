@@ -228,6 +228,7 @@ function applyBiome() {
   if (second) for (let j = 0; j < S.H; j++) for (let i = 0; i < S.W; i++) {
     R.biomeMix[tIdx(i, j)] = S.caves ? (S.cave[tIdx(i, j)] ? 1 : 0) : biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary);
   }
+  if (S.ug && typeof ensureCaveArt === 'function') { R.ugL = null; ensureCaveArt(); } // (caves under the map: the looks its biomes call for, js/caves-ui.js)
 }
 
 /** The average colour of an art image, [r, g, b] (or null if it can't be read). */
@@ -375,7 +376,7 @@ function loadArt(onChange) {
   R.artChange = onChange;
   const entryOf = (key) => (typeof ART_MANIFEST[key] === 'string' ? { src: ART_MANIFEST[key] } : ART_MANIFEST[key]);
   // (What the map is baked from goes first, so the map can be baked once, early, while the rest is still coming.)
-  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureLandmarkArt and ensureSpaceArt)
+  const keys = Object.keys(ART_MANIFEST).sort((a, b) => bakedArt(b) - bakedArt(a)).filter((key) => !lazyBiomeOf(key) && !murmurArtKey(key) && !/^cave-(lime|sand|geode)/.test(key) && !(typeof lmArtKey === 'function' && lmArtKey(key)) && !(typeof spaceArtKey === 'function' && spaceArtKey(key))); // (see ensureBiomeArt, ensureMurmurArt, ensureLandmarkArt and ensureSpaceArt)
   if (typeof window !== 'undefined' && window.ART_BUNDLE) {
     // The single-file game: the art is in bundles beside the page (art-<group>.js, made by tools/build-single.js), loaded
     // now; each key loads as its bundle arrives. A bundle that's missing (the page copied without its folder) leaves its
@@ -874,7 +875,7 @@ function clampCam() {
 function isWide() { return R.w >= 1000 && R.h >= 520; }
 
 /** Jump the camera to (x, y). A jump is the player's (a key, the minimap, a message's Go): it ends a Follow (js/ui.js). */
-function centerOn(x, y) { if (typeof followStop === 'function') followStop(); R.cam.x = x; R.cam.y = y; clampCam(); }
+function centerOn(x, y) { if (typeof followStop === 'function') followStop(); if (S && S.ug && typeof ugShow === 'function') ugShow(y); R.cam.x = x; R.cam.y = y; clampCam(); } // (caves under the map: the view goes to that row's level)
 /** A point of the flat frame being drawn (css px) on the map: what the drawing code culls by. */
 function viewToWorld(sx, sy) {
   const x = (sx - R.w / 2) / R.cam.z + R.cam.x, y = (sy - R.h / 2) / R.cam.z + R.cam.y;
