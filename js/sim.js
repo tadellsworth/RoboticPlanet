@@ -1752,15 +1752,18 @@ function routeWork() { return S.W * S.H >= ROUTE_WORK.big ? ROUTE_WORK.tiles : I
  * robot, armed and fighting) and each asker gets its own copy. (Only this tick's: a cache that outlived a tick could
  * hand out a route a fresh search after a save and load wouldn't give.) ROUTES.work: the tiles the search for the last
  * one asked for looked round, whether it was searched for now or kept from earlier this tick (routeWork).
+ * Down in the caves, once the great cavern under them is open: robots cut off from where they are sent (their tunnel shot
+ * down) each looked round the whole of it in vain, nine at once a good part of a frame. Every tile such a search has been
+ * to is as cut off as its start, so its ground is kept (`cut`) and the next one standing on it isn't searched for.
  */
 function squadRoute(u, st, x, y) {
   if (ROUTES.s !== S || ROUTES.tick !== S.tick) ROUTES = { s: S, tick: S.tick, list: [], work: 0 };
   const goal = y * S.W + x, o = routeOpts(u), key = u.owner + ':' + u.type + ':' + (o.breach ? 1 : 0) + (u.fight ? 1 : 0) + (o.safe ? 's' : '');
-  for (const e of ROUTES.list) if (e.st === st && e.goal === goal && e.key === key) { ROUTES.work = e.n; return e.p && e.p.slice(); }
+  for (const e of ROUTES.list) if (e.goal === goal && e.key === key && (e.st === st || (e.cut && e.cut[st]))) { ROUTES.work = e.n; return e.p && e.p.slice(); }
   let p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o), n = _pf.work;
   if (!p && o.safe) { delete o.safe; p = findPath(st % S.W, (st / S.W) | 0, x, y, undefined, o); n += _pf.work; } // (no way round: the dear way through, as any march)
   ROUTES.work = n;
-  ROUTES.list.push({ st, goal, key, p, n });
+  ROUTES.list.push({ st, goal, key, p, n, cut: !p && S.uc && S.uc.open && st >= S.W * S.H && walkable(goal) ? _pf.closed.slice(0, S.W * S.ug.rows).map((v) => (v === _pf.gen ? 1 : 0)) : null });
   return p && p.slice();
 }
 

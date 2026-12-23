@@ -526,11 +526,12 @@ const DEEP_LOOK = {
 /** The mound's picture is this many times as wide as its ground, and its middle this far down it. */
 const MOUND_W = 16.4 / 8.4, MOUND_AY = 6.6 / 12.8;
 
-/** The charge in the veins: runs of light going down each toward the mound, faster the more they are stirred. f(x, y, width, strength) for each point of them in view. In the silence only the way they come has any, running the other way: quick, toward you. (None in the air over a chasm: the root ends at one lip and goes on at the other.) */
+/** The charge in the veins: runs of light going down each toward the mound, faster the more they are stirred. f(x, y, width, strength) for each point of them in view. In the silence only the way they come has any, running the other way: quick, toward you. (None in the air over a chasm: the root ends at one lip and goes on at the other. Nor inside the rock, where it has yet to come out of the wall.) */
+DK.bare = (D, x, y) => { const c = D.at(x, y); return c !== 'x' && (c !== '#' || D.at(x, y + 1) !== '#' || D.at(x, y + 2) !== '#'); }; // (the far walls' faces stand in the rows above the floor: a root shows on those)
 DK.pulses = (D, v, f, step = 1) => { // (step 2, 3: only every so many points, where spots so wide or so small run together anyway)
   DK.veins.forEach((q, n) => {
     if (q.x1 < v.x0 - 2 || q.x0 > v.x1 + 2 || q.y1 < v.y0 - 2 || q.y0 > v.y1 + 2) return; const hot = v.hush > 0.5 && n === v.root, dim = hot ? 1 : 1 - v.hush; if (dim < 0.02) return; const gap = hot ? 3.2 : q.main ? 9.5 : 7, at = (hot ? v.t * 7 : v.p * 1.5) + DL.hash(n, 4, 70) * gap;
-    for (let s = at % gap; s < q.L + 2.4; s += gap) for (let j = 0; j < 9; j += step) { const d = s - j * 0.26, i = Math.round(d / 0.12), p = q.p[i]; if (p && p[0] > v.x0 - 1 && p[0] < v.x1 + 1 && p[1] > v.y0 - 1 && p[1] < v.y1 + 1 && D.at(Math.floor(p[0]), Math.floor(p[1])) !== 'x') f(p[0], p[1], p[2], dim * (1 - j / 9) ** 1.5 * (q.main || hot ? 1 : 0.6) * clamp(d * 1.2, 0, 1) * (q.main ? clamp((q.L - d) / 2.5, 0.25, 1) : 1)); }
+    for (let s = at % gap; s < q.L + 2.4; s += gap) for (let j = 0; j < 9; j += step) { const d = s - j * 0.26, i = Math.round(d / 0.12), p = q.p[i]; if (p && p[0] > v.x0 - 1 && p[0] < v.x1 + 1 && p[1] > v.y0 - 1 && p[1] < v.y1 + 1 && DK.bare(D, Math.floor(p[0]), Math.floor(p[1]))) f(p[0], p[1], p[2], dim * (1 - j / 9) ** 1.5 * (q.main || hot ? 1 : 0.6) * clamp(d * 1.2, 0, 1) * (q.main ? clamp((q.L - d) / 2.5, 0.25, 1) : 1)); }
   });
 };
 /** The mound's outermost roots, in view: each f({ p: [[x, y, width], ...], its box }). They lie over the floor and stir, slowly, one now and another then; more when the Bloom is stirred. */

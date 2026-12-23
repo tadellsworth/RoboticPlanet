@@ -527,6 +527,12 @@ function ucNeck(p) {
   for (let y = N.y - 14; y <= N.y + 14; y++) for (let x = N.x - 14; x <= N.x + 14; x++) { if (x < 0 || y < 0 || x >= L.w || y >= L.h) continue; const t = (q.y0 + y) * W + q.x0 + x, d = dist2(x, y, N.x, N.y); if (d < bd && ok(t)) { bd = d; best = t; } }
   return best;
 }
+/** Bare floor two tiles or so from tile f, on foot from there: where the Tunneler waits once the hole at f is open. Or -1. */
+function ucAside(f) {
+  const W = S.W, x = f % W, y = (f / W) | 0; let best = -1, bd = 26;
+  for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const d = a * a + b * b, t = (y + b) * W + x + a; if (d < 4 || d >= bd || !inMap(x + a, y + b)) continue; if (S.terrain[t] === T_GROUND && !S.res[t] && !S.bAt[t] && !S.road[t] && S.zone[t] === S.zone[f] && !ugNatAt(t)) { bd = d; best = t; } }
+  return best;
+}
 /** Dig d is through: its way down opens, a natural opening for good. */
 function ucBreak(d) {
   const q = S.uc, c = ucCave(), p = d.o, first = !q.nw, e = ucNeck(p), W = S.W, u = d.u ? getE(d.u) : null, x = d.f % W, y = (d.f / W) | 0;
@@ -534,10 +540,11 @@ function ucBreak(d) {
   // (a new list, so whatever keeps the natural openings looks again: ugNatAt)
   S.tunnels = (S.tunnels || []).concat([{ id: S.tunN, o: -1, nat: 1, deep: 1, len: UC.len, by: p, p: [d.f, e], d: 2, acc: 0, fu: 0, a: 0, b: 0, op: 1, rd: 0, rl: 0, cv: null, u: 0, sp: 0, h: {} }]);
   q.nw++; q.digs = q.digs.filter((o) => o !== d);
-  if (u && u.task && u.task.type === 'ucdig') { u.task = null; u.vel = 0; u.bStat = undefined; }
+  const dug = u && u.task && u.task.type === 'ucdig'; if (dug) { u.task = null; u.vel = 0; u.bStat = undefined; }
   ugLearn(p, c);
   clearDecor(d.f); clearDecor(e);
   tunChanged();
+  if (dug) { const s = ucAside(d.f); if (s >= 0) u.task = { type: 'park', i: s % W, j: (s / W) | 0 }; } // (off the hole it stands on, as beside a tunnel's portal: tunStand)
   for (const P of ucColonies()) if (P.id !== p && foes(P.id, p) && ugHolds(P.id, c)) postMsg(P.id, `${playerName(p)} has dug a way down into ${ucThe()}, where you have a base!`, e % W, (e / W) | 0, 'bad');
   addFx('dustcloud', x + 0.5, y + 0.5, { r: 1.6 });
   if (isMe(p)) sfx('ucopen'); else sfx('ucopen', x + 0.5, y + 0.5);

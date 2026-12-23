@@ -192,7 +192,7 @@ if (want(4)) {
     u.dead = true; S.bots = S.bots.filter((b) => b !== u); if (typeof removeBot === 'function') {} step(2); o.lost = ucDigOf(0); const v = put(0, 'tunneler', spots(cave(0))[1]); o.v = applyOrder(0, 'ucDig', [v.id]).why; step(30); o.w = ucDigOf(0);
     S.owner[ucDigBy(0).f] = 0; o.why = canPlace(0, 'depot', ...XY(ucDigBy(0).f)).reason; computeTerritory();
     const t1 = S.time, left = ucDigOf(0).left; o.done = step(800, () => way(0)); o.took = S.time - t1; o.left = left; o.cost = [f0 - L().stock.fuel, c0 - L().stock.cement];
-    o.after = [ucDigOf(0), S.uc.open, S.uc.nw, ugKnows(0, ucCave()), ugKnows(1, ucCave()), !!v.task]; o.said = said(0, /broke through into the dark/);
+    const off = v.task ? v.task.type : ''; step(20, () => !v.task); const hole = way(0).p[0]; o.after = [ucDigOf(0), S.uc.open, S.uc.nw, ugKnows(0, ucCave()), ugKnows(1, ucCave()), !!v.task]; o.off = [off, v.x - (hole % S.W + 0.5), v.y - (((hole / S.W) | 0) + 0.5)]; o.said = said(0, /broke through into the dark/);
     // The other colony's own way, from another cave (or the same): its own mouth.
     const w = hear(1, S.ug.c.length > 3 ? 1 : 0); give(1, { fuel: 60, cement: 40 }); o.p1 = applyOrder(1, 'ucDig', [w.id]).why; step(2); const d = ucDigBy(1), y0 = S.uc.y0, rows = S.ug.rows; d.w = UC.digSecs - 1; d.pd = 24; step(20, () => way(1));
     o.two = [ucWays().length, way(0).p[1] !== way(1).p[1], S.uc.y0 === y0 && S.ug.rows === rows, S.zone[way(0).p[1]] === S.zone[way(1).p[1]], ugKnows(1, ucCave())];
@@ -202,6 +202,7 @@ if (want(4)) {
   check('without Fuel and Cement it waits and says for what; with them it digs, and a Stop and a lost Tunneler leave what is dug', r.first === '' && r.wait.st === 'wait' && /Fuel|Cement/.test(r.wait.why + r.fuelLine) && r.at90.pct >= 11 && r.at90.pct <= 13 && r.stop.st === 'stop' && r.stop.pct >= r.at90.pct && r.idle && r.on[0] === '' && r.on[1].pct > r.stop.pct && r.lost.st === 'stop' && r.lost.pct >= r.on[1].pct && r.v === '' && r.w.pct > r.lost.pct, r);
   check('the rest takes the time it says, and the whole dig 48 Fuel and 24 Cement', r.done && Math.abs(r.took - r.left) < 8 && r.cost[0] === 48 && r.cost[1] === 24, { took: r.took, left: r.left, cost: r.cost });
   check('then the way is open, known to that colony alone, the dig is over; nothing is built on a dig', r.after[0] === null && r.after[1] === 1 && r.after[2] === 1 && r.after[3] === 3 && r.after[4] < 3 && !r.after[5] && r.said === 1 && /dig/i.test(r.why || ''), r);
+  check('and its Tunneler drives off the hole and waits beside it', r.off[0] === 'park' && Math.hypot(r.off[1], r.off[2]) > 1.4 && Math.hypot(r.off[1], r.off[2]) < 6, r.off);
   check('another colony digs a way of its own into the same cavern; one is enough for each', r.p1 === '' && r.two[0] === 2 && r.two[1] && r.two[2] && r.two[3] && r.two[4] === 3 && !!r.again, r);
 }
 
@@ -396,18 +397,21 @@ if (want(12)) {
   const time = (more, name) => {
     const c = mk(), r = run(c, `
       mkGame(${JSON.stringify(more)}); quiet(); step(20); const o = { map: S.W + 'x' + S.H };
-      const t = (secs) => { const l = []; for (let k = 0; k < secs * 30; k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } l.sort((a, b) => a - b); return { mean: +(l.reduce((s, v) => s + v, 0) / l.length).toFixed(2), p99: +l[Math.floor(l.length * 0.99)].toFixed(1), worst: +l[l.length - 1].toFixed(1) }; };
+      // (each stretch three times over from a copy, a step's shortest time counted: the game does the same every time, a hiccup of the computer's doesn't)
+      const go = (n) => { const l = []; for (let k = 0; k < n; k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } return l; };
+      const thrice = (n) => { const J = serializeGame(), a = go(n); let h = hashState(); for (let r = 0; r < 2; r++) { deserializeGame(J); const b = go(n); if (hashState() !== h) throw new Error('not the same game'); for (let k = 0; k < n; k++) a[k] = Math.min(a[k], b[k]); } return a; };
+      const t = (secs) => { const l = thrice(secs * 30), at = l.indexOf(Math.max(...l)); l.sort((a, b) => a - b); return { mean: +(l.reduce((s, v) => s + v, 0) / l.length).toFixed(2), p99: +l[Math.floor(l.length * 0.99)].toFixed(1), worst: +l[l.length - 1].toFixed(1), at }; };
       o.before = t(15);
       // An ordinary tunnel opening, for scale: tunChanged and the step after it.
       { const l = []; for (let k = 0; k < 3; k++) { const a = cpu(); tunChanged(); simStep(SIM_STEP); l.push(cpu() - a); } o.tunnel = l.map((v) => +v.toFixed(1)); }
       const u = hear(0, 0); give(0, { fuel: 60, cement: 40 }); applyOrder(0, 'ucDig', [u.id]); o.dig = t(30); const d = ucDigBy(0); d.w = UC.digSecs - 1; d.pd = 24;
-      { const l = []; for (let k = 0; k < 90 && !way(0); k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } for (let k = 0; k < 15; k++) { const a = cpu(); simStep(SIM_STEP); l.push(cpu() - a); } o.open = l.sort((a, b) => b - a).slice(0, 4).map((v) => +v.toFixed(1)); }
+      { const l = thrice(105); if (!way(0)) throw new Error('not open'); o.open = l.sort((a, b) => b - a).slice(0, 4).map((v) => +v.toFixed(1)); }
       S.time = 90 * 60; base(0, 8, { turret: 6, warbot: 20, bulwark: 4 }); step(20); o.base = t(15); wakeNow(0); step(24.5); o.fight = t(25); o.came = ucWave(S.time);
       return o;`);
     console.log(`  ${name} ${JSON.stringify(r)}`); return r;
   };
   const l = [part(12, 1) && time({ size: 2 }, 'Standard'), part(12, 2) && time({ size: 6, seed: 3 }, 'Planetary')].filter(Boolean);
-  check('a step stays under 33 ms on average and at the 99th of a hundred, with a base there and in the fight', l.every((r) => r.base.p99 < 33 && r.fight.p99 < 33 && r.dig.p99 < 33), l);
+  check('no step takes 33 ms: digging, with a base there, and in the fight', l.every((r) => [r.dig, r.base, r.fight].every((q) => q.worst < 33)), l);
   check('opening it costs no single step more than twice an ordinary tunnel\'s opening', l.every((r) => r.open[0] <= Math.max(33, r.tunnel[0] * 2)), l.map((r) => [r.map, r.tunnel, r.open]));
 }
 

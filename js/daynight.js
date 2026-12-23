@@ -421,7 +421,7 @@ function streetLamps(v0, v1) {
     const rem = (i0 + 2 * j) % 3; // lamps where (i + 2j) is a multiple of 3: every third tile, any way a road runs
     for (let i = rem ? i0 + 3 - rem : i0; i <= i1; i += 3) {
       const t = tIdx(i, j);
-      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t]) continue;
+      if (!S.road[t] || S.terrain[t] !== T_GROUND || S.bAt[t] || (S.ug && ugNatAt(t))) continue; // (nor in the hole of a natural opening the road goes down)
       if (S.pave[t] === 3) {
         // An Express lane: the lamp stands on the median barrier between a pair (carried by the lane whose partner lies
         // south or east of it), on a lone lane's shoulder.

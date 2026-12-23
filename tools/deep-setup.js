@@ -21,6 +21,7 @@ window.UCSET = {
     const why = ucDigBy(ME) && ucDigBy(ME).u ? '' : ucDigOrder(ME, u.id); if (why) throw new Error('dig: ' + why);
     const d = ucDigBy(ME); d.w = UC.digSecs; d.pd = UC.digSecs / UC.digStep;
     const t0 = performance.now(); ucTick(); const t1 = performance.now(); ucTick(); const t2 = performance.now(), c = ucCave(), L = ucLay();
+    { const s = ucAside(d.f); if (s >= 0) { u.x = (s % S.W) + 0.5; u.y = ((s / S.W) | 0) + 0.5; } u.task = null; } // (it has driven off the hole)
     return { ms: [t1 - t0, t2 - t1].map(Math.round), W: S.W, H: S.H, rows: [was, S.ug.rows], w: L.w, h: L.h, floor: c.n, ...UCSET.at() };
   },
   post(n) {
