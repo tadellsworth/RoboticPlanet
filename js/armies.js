@@ -566,7 +566,7 @@ function cmdPickHover(i, j) {
 function cmdPickTile(i, j) { return cmdPickNot(i, j) ? null : [i, j]; }
 /** Why no point of a line can be at (i, j), or ''. (With caves under the map a line is all on the surface or all in a cave you know.) */
 function cmdPickNot(i, j) {
-  if (!inMap(i, j)) return 'That is off the map.';
+  if (!inMap(i, j) || cmdRock(j)) return 'That is off the map.';
   const p = UI.agPick.pts[0]; if (!S.ug) return '';
   return p && !ugSame(p[1], j) ? `Your line starts ${ugRow(p[1]) ? 'in a cave: the rest of it must be down there too' : 'on the surface: the rest of it must be up there too'}.` : ugHides(ME, tIdx(i, j)) ? 'You do not know that cave yet.' : '';
 }

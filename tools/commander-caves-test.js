@@ -8,6 +8,7 @@
 //  6. Saved on the way down and loaded, the game goes on the same.
 //  7. A special unit: no place in the line and not counted in it, but in the army, and it follows. Robots riding: where their carrier is.
 //  8. Push at a spot in a cave, and at a rival's building there; Harass: a pack goes for one there.
+//  9. The rock between the surface and the caves is off the map: no order goes there, and pointing at it does no harm.
 // Run: node tools/commander-caves-test.js [section,section...]   (about a minute and a half)
 'use strict';
 const fs = require('node:fs');
@@ -143,6 +144,13 @@ if (want(8)) {
   check('told to take a spot in the cave, they go down and hold it', r.t === true && r.low === 10 && r.d.filter((d) => d < 7).length >= 8, r);
   check('a rival\'s Depot down there is pushed at and falls', r.push.t === true && r.push.low >= 5 && r.push.left >= 9, r);
   check('and raided by a Harass commander', r.harass.t === true && r.harass.low >= 2, r);
+}
+
+// 9. The rock between the surface and the caves: rows of the grid, but no place on the map.
+if (want(9)) {
+  const r = run(mk(), `flat(); supply(24, 60); const us = put(0, 8, L.x, L.y - 5, MIX), o = { rows: [S.H, k, S.ug.rows], err: [], in: 0, edge: 0, words: [] }; for (let y = S.H - 2; y < S.ug.rows; y += y > S.H + 8 && y < k - 3 ? 5 : 1) for (const x of [0, 10, 25, S.W - 1]) { try { const F = cmdFrontAt(0, x, y, 10, 0); if (y < S.H) { if (F) o.edge++; } else if (y < k && F) o.in++; cmdFit(0, [[x, y], [Math.min(S.W - 1, x + 9), y]], 10, 'line', 0); } catch (e) { o.err.push([x, y, e.message]); } }
+    for (const y of [S.H, S.H + 3, k - 1]) for (const [goal, p] of [['front', [[10, y]]], ['line', [[10, y], [20, y]]], ['line', [[10, S.H - 3], [20, y]]], ['adv', [[10, y], [20, y]]], ['push', [[10, y]]], ['harass', [[10, y]]]]) o.words.push(give(goal, us, p)); o.n = S.agroups.length; return o;`);
+  check(`a front, a line, a push or a raid in the rock between the surface and the caves (rows ${r.rows[0]} to ${r.rows[1] - 1}): refused with words, nothing thrown`, !r.err.length && r.in === 0 && r.words.every((w) => w === 'That is off the map.') && r.n === 0, r);
 }
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
