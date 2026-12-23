@@ -4609,7 +4609,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
     hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
     a guard that come too late to a mast turn back: without that, one Long haul mast changed hands every 90 seconds between one to three robots. Ordinary marches take a mast they stand by, as
-    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last. What it
+    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last;
+    on Ithaca I the sea is whatever it can't walk over (`seaZones`, for `aiBeach` too), so a Viaduct or a ferry line that joins two shores doesn't end its landings. What it
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
     Victory even without groups), the mast's panel (`openTerrSheet`), messages with Go, warnings at 4, 2 and 1 minutes and 20 s.

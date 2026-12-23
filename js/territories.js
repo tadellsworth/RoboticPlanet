@@ -856,10 +856,11 @@ function ttyAi(p, lander) {
 function ttySail(p, lander, A, hz, foe, cost, Z) {
   if (!navalMap()) return;
   const P = S.players[p], T = S.terr;
-  if (ttyPort(p, A, hz, foe, Z)) return;
+  const zone = seaZones(), home = S.region ? seaHome(p, zone) : hz; // (Ithaca I: what it can't walk to, whatever Viaduct or ferry line joins the shores)
+  if (ttyPort(p, A, zone, home, foe, Z)) return;
   // (A band ashore from the last one: it goes to the mast.)
   if (A.sail) {
-    const m = T.m[A.sail.m - 1], z = S.zone[tIdx(m.x, m.y)], r = S.rallies.find((q) => q.owner === p && q.landing >= A.sail.t && S.zone[tIdx(Math.floor(q.x), Math.floor(q.y))] === z && !A.b.some((b) => b.rid === q.id));
+    const m = T.m[A.sail.m - 1], z = zone[tIdx(m.x, m.y)], r = S.rallies.find((q) => q.owner === p && q.landing >= A.sail.t && zone[tIdx(Math.floor(q.x), Math.floor(q.y))] === z && !A.b.some((b) => b.rid === q.id));
     if (r) {
       const s = ttySpot(p, m, r.x, r.y);
       if (s >= 0) { r.x = (s % S.W) + 0.5; r.y = ((s / S.W) | 0) + 0.5; for (const u of rallyMembers(r.id)) u.march = 0; A.b.push({ m: m.id, rid: r.id, t: S.time, q: 0, k: 'sea' }); }
@@ -873,18 +874,18 @@ function ttySail(p, lander, A, hz, foe, cost, Z) {
   const port = getE(f.inside), avail = rallyAvailable(p, port.x, port.y, true);
   if (avail < 3) return;
   A.sea = S.time;
-  const urgent = T.lead >= 0 && T.lead !== teamOf(p), over = (m) => S.zone[tIdx(m.x, m.y)] !== hz;
+  const urgent = T.lead >= 0 && T.lead !== teamOf(p), over = (m) => zone[tIdx(m.x, m.y)] !== home;
   // (One shore at a time: not while one it holds over there has no Port or building yet; and the nearest first, or one next to what it has built up there.)
   if (!urgent && T.m.some((m) => m.o === p && over(m) && !Z.b[m.id - 1])) return;
   const D = (m) => dist(m.x, m.y, port.x, port.y), first = Math.min(...T.m.filter((m) => over(m) && !(m.o >= 0 && !foes(m.o, p))).map(D), 1e9);
   const l = T.m.filter((m) => over(m) && (Z.r[m.id - 1] || D(m) <= first + 6) && (m.o < 0 || S.time - (m.t || -999) >= TTY_AI.swap) && (m.o < 0 || (foes(m.o, p) && (urgent || ttyCounts()[teamOf(p)] < ttyNeed()))) && !A.b.some((b) => b.m === m.id) && S.time >= (A.no[m.id] || 0) && foe[m.id - 1] + 2 <= Math.min(avail, FERRY_SEATS))
     .sort((a, b) => (a.o >= 0 ? 25 : 0) + cost(a) - (b.o >= 0 ? 25 : 0) - cost(b) || a.id - b.id);
   for (const m of l.slice(0, 2)) {
-    const z = S.zone[tIdx(m.x, m.y)];
+    const z = zone[tIdx(m.x, m.y)];
     let b = null, bd = Infinity;
     for (let j = Math.max(1, m.y - 16); j <= Math.min(S.H - 2, m.y + 16); j++) for (let i = Math.max(1, m.x - 16); i <= Math.min(S.W - 2, m.x + 16); i++) {
       const t = tIdx(i, j), d = dist2(i, j, m.x, m.y) + (gunCovers(p, t) ? 400 : 0);
-      if (d >= bd || S.zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || landingBlocked(p, f, i, j)) continue;
+      if (d >= bd || zone[t] !== z || S.terrain[t] !== T_GROUND || S.bAt[t] || landingBlocked(p, f, i, j)) continue;
       bd = d; b = { i, j };
     }
     if (!b) continue;
@@ -895,7 +896,7 @@ function ttySail(p, lander, A, hz, foe, cost, Z) {
  * Supply lines: a territory it holds across the water with no line home gets a Port (a Ferry founds it: orderFoundPort), so
  * a sea lane supplies it: the shore of that territory nearest its mast, clear of enemy guns. True if one is on its way.
  */
-function ttyPort(p, A, hz, foe, Z) {
+function ttyPort(p, A, zone, home, foe, Z) {
   const F = S.bots.filter((u) => !u.dead && u.owner === p && u.landing && u.landing.found);
   // (One waiting at home for its kit: the Port goes High and the Bot Foundry rests till it is in, as for the island Ports of Long Haul: Seas
   // (aiSeas, which sees to its own); still short after AI_SEAS.kitWait s, it's called off.)
@@ -908,7 +909,7 @@ function ttyPort(p, A, hz, foe, Z) {
     u.aboard = []; u.landing = null; ferryChanged();
   }
   if (S.time - (A.port ?? -999) < TTY_AI.port || F.length) return false;
-  const T = S.terr, map = ttyMap(), l = T.m.filter((m) => m.o === p && (m.s > 0 || !Z.b[m.id - 1]) && !foe[m.id - 1] && !(m.by >= 0) && S.zone[tIdx(m.x, m.y)] !== hz);
+  const T = S.terr, map = ttyMap(), l = T.m.filter((m) => m.o === p && (m.s > 0 || !Z.b[m.id - 1]) && !foe[m.id - 1] && !(m.by >= 0) && zone[tIdx(m.x, m.y)] !== home);
   if (!l.length || (playerGoods(p).cement || 0) < PORT_FOUND.cost.cement) return false;
   const f = S.bots.find((u) => { const b = !u.dead && u.owner === p && BOTS[u.type].ferry && u.inside && !u.landing && !u.path && !u.manual && getE(u.inside); return !!b && BDEFS[b.type].port && !(T.m[map[tIdx(b.x, b.y)]].s > 0); });
   if (!f) {
