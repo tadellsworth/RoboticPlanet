@@ -14,7 +14,7 @@
  *   clk   each side's winning clock (seconds; by team number: teamOf)
  *   lead  the side whose clock is running, -1 none; wn  the last warning given of it
  *   pay   seconds since the last bonus; on  1 once the clocks can run (TERR.online)
- *   sup   Supply lines (SUP, below; only with that switch on)
+ *   sup   Supply lines (SUP, below; not in games from before them)
  * }
  * P.tty (a computer colony's bands: ttyAi).
  */
@@ -364,7 +364,7 @@ function ttyWeak(s) {
 
 /* ------------------------------------------------------------------ supply lines */
 /*
- * Supply lines (the switch beside Victory; S.terr.sup, in a game with it on; without it nothing here runs). A territory is
+ * Supply lines (part of Territories since Dec 23 2026, a switch before that; S.terr.sup; in a game without it nothing here runs). A territory is
  * supplied while an unbroken chain of its side's territories leads from it to a Command Base of that side: over land (a
  * border a robot can cross on foot, as the ground is now: supLand; or a Ropeway, Viaduct or Tunnel of its own across it), by
  * a sea lane between two of its Ports (supLanes), or by an Airship line. The territory a Command Base stands in passes

@@ -113,8 +113,8 @@ for (const f of fs.readdirSync(path.join(root, 'art/tod/shared'))) {
 // bundle of their own beside the page (dist/lore.js, loaded when the guide first opens: see openLore).
 let loreBytes = 0, loreN = 0;
 const loreData = {};
-for (const m of html.matchAll(/data-src="(art\/[^"]+)"/g)) {
-  const src = m[1], file = path.join(root, src);
+for (const src of [...[...html.matchAll(/data-src="(art\/[^"]+)"/g)].map((m) => m[1]), 'art/lore/region-colony.webp']) { // (and the About screen's picture: regionPic)
+  const file = path.join(root, src);
   if (loreData[src]) continue;
   if (!fs.existsSync(file)) { console.warn('missing Lore image, skipped:', src); continue; }
   const d = fs.readFileSync(file); loreBytes += d.length; loreN++;

@@ -8,7 +8,7 @@ const SETTINGS_V = 3;
 
 const UI = {
   inGame: false, paused: false, plan: false, speed: 1, overShown: false,
-  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, supply: 1, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
+  menu: { mode: 'versus', diff: 'normal', seed: randomSeed(), size: { ...DEFAULT_SIZE }, rough: DEFAULT_ROUGH, rich: DEFAULT_RICH, shape: 0, style: 1, styles: [null, null, null, null], nuke: 1, mega: 1, upwin: 0, events: 0, bloomtide: 1, carrier: 1, eclipse: 1, flood: 1, moving: 0, storms: 0, caves: 1, murmur: 'active', unlimited: 0, victory: 'capture', mods: [], upgrades: { versus: 'off', colony: 'lab' } },
   sheetKind: null, sheetFor: 0, sheetT: 0, hudT: 0,
   icons: {}, attackN: 0, demolishArm: 0, lastPaint: null, placeType: null,
   goodEls: {}, lastGoods: {}, objCollapsed: false, selBot: 0,
@@ -109,7 +109,7 @@ function initUI() {
     if ((saved.v || 0) < 2) { delete saved.style; delete saved.nuke; delete saved.events; }
     if ((saved.v || 0) < 3 && Number.isInteger(saved.rich)) saved.rich = [1, 2, 2, 4, 4][saved.rich] ?? DEFAULT_RICH;
     // (only what saveSettings writes: a stored mode or seed isn't a remembered setting)
-    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'supply', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
+    for (const k of ['size', 'rough', 'rich', 'shape', 'nuke', 'mega', 'upwin', 'biome', 'biome2', 'players', 'diff', 'style', 'styles', 'events', 'bloomtide', 'carrier', 'eclipse', 'flood', 'moving', 'storms', 'caves', 'murmur', 'unlimited', 'victory', 'shapeRnd', 'biomeRnd', 'mods', 'hgoal', 'cgoal', 'upgrades']) if (saved[k] !== undefined) UI.menu[k] = saved[k];
     // (The Murmur were a Colony switch, `wild`, before they came to every game: switched off, they stay off.)
     if (saved.murmur === undefined && saved.wild !== undefined) UI.menu.murmur = saved.wild ? 'active' : 'off';
   } catch (e) { /* defaults */ }
@@ -542,7 +542,6 @@ function checkMenuSettings() {
   const st = Array.isArray(m.styles) ? (m.styles.length === 3 ? [null, ...m.styles] : m.styles) : [];
   m.styles = [0, 1, 2, 3].map((p) => (ok(st[p], PERSONALITY_ORDER.length + 1) ? st[p] : null));
   for (const k of ['nuke', 'upwin', 'events', 'moving', 'storms', 'unlimited', 'shapeRnd', 'biomeRnd']) m[k] = m[k] ? 1 : 0;
-  m.supply = m.supply === 0 ? 0 : 1; // (Supply lines, with Territories: on unless switched off)
   m.bloomtide = m.bloomtide === 0 ? 0 : 1; // (the Bloom tide: on unless switched off)
   m.carrier = m.carrier === 0 ? 0 : 1; // (the Carrier drop: on unless switched off)
   m.eclipse = m.eclipse === 0 ? 0 : 1; // (the Ring eclipse: the same)
@@ -563,7 +562,7 @@ function menuUpgrades() { const k = UI.menu.mode === 'versus' ? 'versus' : 'colo
 function saveSettings() {
   const m = UI.menu, keep = m.mode === 'horde' && m.shapeKeep; // (Horde's Long haul isn't the map type picked: the one before it is)
   try {
-    localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, supply: m.supply, biome: m.biome, biome2: m.biome2, players: m.players,
+    localStorage.setItem('botfall.settings', JSON.stringify({ v: SETTINGS_V, size: m.size, rough: m.rough, rich: m.rich, shape: keep ? keep.shape : m.shape, nuke: m.nuke, mega: m.mega, upwin: m.upwin, biome: m.biome, biome2: m.biome2, players: m.players,
       diff: m.diff, style: m.style, styles: m.styles, events: m.events, bloomtide: m.bloomtide, carrier: m.carrier, eclipse: m.eclipse, flood: m.flood, moving: m.moving, storms: m.storms, caves: m.caves, murmur: m.murmur, unlimited: m.unlimited, victory: m.victory, shapeRnd: (keep ? keep.rnd : m.shapeRnd) ? 1 : 0, biomeRnd: m.biomeRnd ? 1 : 0, mods: m.mods, hgoal: m.hgoal, upgrades: m.upgrades }));
   } catch (e) { /* storage unavailable */ }
 }
@@ -578,8 +577,8 @@ function noUplinkShape(shape) { return noSkyShape(shape) || voidShape(shape || 0
 function noUplinksWhy(shape) { if (voidShape(shape || 0)) return 'No Uplinks on The Void Fleet: it is won by Capture, or by destroying the rival Flagship.'; return (SHAPE_PRESETS[shape || 0] || {}).caves ? 'No Uplinks on Hollowgate: the Pathfinder never mapped the caves.' : 'No Uplinks in the Hollow: the Pathfinder never mapped it.'; }
 /** Is the Great Uplink win on for the game the menu would start (Versus)? */
 function menuUpWin() { return UI.menu.mode === 'versus' && !!UI.menu.upwin && menuUpWinOk(); }
-/** Are Supply lines on for the game the menu would start (Versus by Territories)? */
-function menuSupply() { return UI.menu.mode === 'versus' && menuVictory() === 'territories' && UI.menu.supply !== 0; }
+/** Supply lines come with Territories (the owner, Dec 23 2026: no switch): does the game the menu would start have them? */
+function menuSupply() { return UI.menu.mode === 'versus' && menuVictory() === 'territories'; }
 const menuSizePlayers = () => UI.menu.mode !== 'versus' && !UI.menu.shapeRnd ? minPlayers(UI.menu.shape || 0) : menuPlayers();
 const menuSize = () => shapeSize(UI.menu.shapeRnd ? 0 : UI.menu.shape || 0, mapSizeForPlayers(UI.menu.size[UI.menu.mode] ?? DEFAULT_SIZE[UI.menu.mode], menuSizePlayers())); // (a map type's smallest size: Long Haul: Seas is Large or bigger)
 
@@ -732,7 +731,6 @@ function menuSummary() {
   const main = [gwarOn() ? 'Global War' : horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
-  if (menuSupply()) main.push('Supply lines');
   if (menuUpWin()) main.push('Great Uplink win');
   main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
@@ -851,8 +849,8 @@ function menuArrowKey(e) {
   if (topScreen() !== $('screen-menu') || UI.picker) return;
   const a = document.activeElement, card = $('menu-card');
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
-  // (the small About link at the foot of the rail is reached with Down only, so Right from the dock lands on the rail's buttons)
-  const all = [...card.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length && (b.id !== 'm-about' || d[1] > 0 || b === document.activeElement));
+  // (the small links at the foot of the rail are reached with Down only, so Right from the dock lands on the rail's buttons)
+  const all = [...card.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent && b.getClientRects().length && (!b.classList.contains('m-about') || d[1] > 0 || (a && a.classList.contains('m-about'))));
   if (!all.length) return;
   e.preventDefault();
   if (!a || !card.contains(a) || !all.includes(a)) { all[0].focus(); return; }
@@ -969,8 +967,6 @@ function initMenu() {
     if (!menuUpWinOk()) { $('m-upwin').checked = !!UI.menu.upwin; UI.menuHover['m-sec-match'] = $('m-upwin-row'); syncInfo(); sfx('error'); return; }
     UI.menu.upwin = $('m-upwin').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click');
   };
-  // Supply lines (beside Victory, with Territories picked).
-  $('m-supply').onchange = () => { UI.menu.supply = $('m-supply').checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   for (const [id, k] of [['m-nuke', 'nuke'], ['m-mega', 'mega'], ['m-events', 'events'], ['m-bloomtide', 'bloomtide'], ['m-carrier', 'carrier'], ['m-eclipse', 'eclipse'], ['m-flood', 'flood'], ['m-moving', 'moving'], ['m-storms', 'storms'], ['m-caves', 'caves'], ['m-unlimited', 'unlimited']]) {
     $(id).onchange = () => { UI.menu[k] = $(id).checked ? 1 : 0; syncMenu(); saveSettings(); sfx('click'); };
   }
@@ -1181,9 +1177,6 @@ function syncMenu() {
   for (const btn of $('m-teams').children) { mark(btn, +btn.dataset.v === (teams ? 1 : 0)); btn.dataset.info = +btn.dataset.v ? '2 vs 2: you and the colony beside you against the other two. Take both of their Command Bases to win (or, with the Victory Territories, hold them together).' : 'Every colony for itself: the last one standing wins.'; }
   $('m-victory-field').hidden = colony;
   $('m-victory-note').hidden = colony;
-  $('m-supply-field').hidden = colony || vic !== 'territories';
-  $('m-supply').checked = m.supply !== 0;
-  $('m-supply-row').classList.toggle('on', m.supply !== 0);
   // The Great Uplink win: Versus only, any Victory (teams too); greyed out without Megastructures or in the Hollow.
   const upOk = menuUpWinOk();
   $('m-upwin-field').hidden = colony;
@@ -1413,7 +1406,7 @@ function setRowValue(id) {
   if (id === 'm-cgoal') return [name, m.cgoal === 'free' ? 'no goal' : `green ${Math.round(GREEN.goal * 100)}% of the land`];
   if (id === 'm-hgoal') return [name, m.diff === 'warlord' ? 'Warlord' : m.hgoal === 'fixed' ? `${HORDE.waves} waves` : 'best wave kept'];
   if (id === 'm-diff' && m.mode === 'horde') return [name, 'waves'];
-  if (id === 'm-victory') return [name, [menuSupply() ? '+ Supply lines' : '', menuUpWin() ? '+ Great Uplink win' : ''].filter(Boolean).join(' ')];
+  if (id === 'm-victory') return [name, menuUpWin() ? '+ Great Uplink win' : ''];
   if (id === 'm-diff') return [name, menuThree() ? `${menuPlayers() - 1} rivals` : ''];
   return [name, ''];
 }
@@ -4811,7 +4804,7 @@ function initLore() {
 /* ------------------------------------------------------------------ About · Credits (main menu) */
 
 /**
- * About (#screen-about): the title, a line, the build (index.html's terrafall-build tag), the credits and, when
+ * About (#screen-about): the title, a line, the build (index.html's terrafall-build tag), Recent updates, the credits and, when
  * ABOUT.tipUrl (js/defs.js) is set, a Support the game button that opens it in a new tab. With no URL the button isn't
  * made at all. Opened by the small link at the foot of the menu's rail (or More's About row on a phone); Back or Esc
  * closes it and the focus goes back to what opened it.
@@ -4833,8 +4826,34 @@ function openAbout(from) {
     wrap.appendChild(a);
   }
   UI.aboutFrom = from || null;
+  $('ab-news').innerHTML = newsHtml();
+  aboutTab(from && from.id === 'm-news' ? 'news' : 'credits');
   scr.hidden = false;
   $('ab-close').focus();
+}
+
+/* Recent updates (NEWS in js/news.js): the About screen's other tab. What this device has seen is the last entry's day
+   (terrafall.news): a dot on the menu's link until then, and a New mark on each entry since. No popup (the owner's call). */
+function newsSeen() { try { return localStorage.getItem('terrafall.news') || ''; } catch (e) { return NEWS[0].at; } }
+function newsHtml() {
+  const seen = newsSeen();
+  return NEWS.map((n) => `<section class="nw"><p class="nw-when">${n.when}${seen && n.at > seen ? '<b class="nw-new">New</b>' : ''}</p><h3>${n.title}</h3><ul>${n.items.map(([h, t]) => `<li><b>${h}</b> ${t}</li>`).join('')}</ul></section>`).join('');
+}
+/** The dot on the main menu's Recent updates link: something new since this device last looked. */
+function newsMark() {
+  const seen = newsSeen() >= NEWS[0].at;
+  $('m-newdot').hidden = seen;
+  if (seen) $('m-news').removeAttribute('aria-label'); else $('m-news').setAttribute('aria-label', 'Recent updates (something new)');
+}
+/** The About screen's tab: 'news' (seen from now on) or 'credits'. */
+function aboutTab(k) {
+  for (const t of ['news', 'credits']) {
+    const b = $('ab-t-' + t), on = t === k;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+    $('ab-' + t).hidden = !on;
+  }
+  $('ab-news').scrollTop = 0;
+  if (k === 'news') { try { localStorage.setItem('terrafall.news', NEWS[0].at); } catch (e) { /* not kept: the dot stays away anyway */ } newsMark(); }
 }
 
 function closeAbout() {
@@ -4898,7 +4917,13 @@ function initWelcome() {
 function initAbout() {
   $('m-about').onclick = () => { sfx('click'); openAbout($('m-about')); };
   $('m-about-row').onclick = () => { sfx('click'); openAbout($('m-about-row')); };
+  $('m-news').onclick = () => { sfx('click'); openAbout($('m-news')); };
   $('ab-close').onclick = () => { sfx('click'); closeAbout(); };
+  for (const t of ['news', 'credits']) {
+    $('ab-t-' + t).onclick = () => { sfx('click'); aboutTab(t); };
+    $('ab-t-' + t).onkeydown = (e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const o = t === 'news' ? 'credits' : 'news'; aboutTab(o); $('ab-t-' + o).focus(); };
+  }
+  newsMark();
 }
 
 /**
@@ -5048,7 +5073,7 @@ function missionMeta(def, diff) {
   return `Versus · ${shape} · ${size} · ${terr} · ${rival}${more}${limit}`;
 }
 
-/** The region's picture for a biome (the Lore guide's; a near one for a biome without its own), or '' while there is none. */
+/** The region's picture for a biome (the Lore guide's; a near one for a biome without its own; 'colony': a colony at night, for About), or '' while there is none. */
 function regionPic(b) {
   const near = { springs: 'desert', tropical: 'swamp', hollow: 'alien' }, src = b ? `art/lore/region-${near[b] || b}.webp` : '';
   return !src ? '' : (window.LORE_DATA && window.LORE_DATA[src]) || (window.LORE_BUNDLE ? '' : src);
@@ -5063,7 +5088,7 @@ function regionVar(b) { const u = regionPic(b); return u ? ` style="--pic:url('$
 const SCREEN_DRESS = {
   'screen-missions': ['Campaigns · The tutorial', 'jungle'], 'screen-records': ['Command archive', 'savanna'], 'screen-life': ['Service record', 'polar'],
   'screen-stats': ['', ''], 'screen-watch': ['Observer · New game', 'desert'], 'screen-help': ['Field manual', 'autumn'], 'screen-lore': ['', 'alien'],
-  'screen-about': ['Terrafall', 'volcanic'], 'screen-welcome': ['Command online', 'jungle'], 'screen-feedback': ['Uplink open', 'swamp'], 'screen-saves': ['Command log', 'lunar'],
+  'screen-about': ['Terrafall', 'colony'], 'screen-welcome': ['Command online', 'jungle'], 'screen-feedback': ['Uplink open', 'swamp'], 'screen-saves': ['Command log', 'lunar'],
   'screen-replays': ['Recorder', 'volcanic'], 'screen-cloud': ['Uplink', 'polar'], 'screen-account': ['Uplink', 'polar'], 'screen-boost': ['Command · Assistance', ''], 'screen-pause': ['', 'autumn'], 'screen-over': ['', ''], 'screen-keys': ['', 'polar'],
 };
 function initDress() {

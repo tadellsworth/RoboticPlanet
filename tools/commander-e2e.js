@@ -59,7 +59,7 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await page.click('#cmd-st-0');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/commander-2-assign.png` });
-  check('the panel says what it takes', await page.evaluate(() => /takesthe 12 robots on this frontIntoa new Army Group/.test(document.getElementById('sheet').textContent)), await page.evaluate(() => document.getElementById('sheet').textContent.slice(0, 500)));
+  check('the panel says what it takes', await page.evaluate(() => /takes12 robots on this frontIntoa new Army Group/.test(document.getElementById('sheet').textContent)), await page.evaluate(() => document.getElementById('sheet').textContent.slice(0, 500)));
   await page.click('#cmd-hold');
   // Three points across the way in, 7 tiles apart, the camera over them.
   const pts = await page.evaluate(() => {

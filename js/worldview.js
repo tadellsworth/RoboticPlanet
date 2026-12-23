@@ -72,8 +72,8 @@ function asRegion(g, fn) {
 
 /** The map type the Global War is played on: its place in SHAPE_PRESETS. */
 const gwarShape = () => SHAPE_PRESETS.findIndex((p) => p.world);
-/** What the button sets: the planet, one colony against one, Territories with Supply lines, planetary events, the day and night, moving (js/skies.js), and local storms. All of it can be changed after. */
-const GWAR = { mode: 'versus', players: 2, teams: 0, shapeRnd: 0, biomeRnd: 0, biome2: null, victory: 'territories', supply: 1, events: 1, moving: 1, storms: 1, nuke: 1, mega: 1 }; // (moving, storms: Moving night and Local storms)
+/** What the button sets: the planet, one colony against one, Territories, planetary events, the day and night, moving (js/skies.js), and local storms. All of it can be changed after. */
+const GWAR = { mode: 'versus', players: 2, teams: 0, shapeRnd: 0, biomeRnd: 0, biome2: null, victory: 'territories', events: 1, moving: 1, storms: 1, nuke: 1, mega: 1 }; // (moving, storms: Moving night and Local storms)
 /** Is the menu set for a Global War (the map and its Victory: the rest is a matter of taste)? */
 function gwarOn() { const m = UI.menu; return m.mode === 'versus' && !m.shapeRnd && !!(SHAPE_PRESETS[m.shape || 0] || {}).world && m.victory === 'territories'; }
 /** Pressed: everything set for it; pressed again: what was set before. */

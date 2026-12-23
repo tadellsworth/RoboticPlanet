@@ -4599,7 +4599,7 @@ function newGame(opts) {
   if (!grandCanyon) placePosts(seed);
   if (S.victory === 'uplinks' || (S.summit && mode === 'versus')) placeUplinks(seed); // (High Relay: its one Uplink with any Victory)
   if (S.victory === 'territories' && (typeof ttyPlace !== 'function' || noTerrWhy(settings.shape) || !ttyPlace(seed))) delete S.victory; // (Territories: js/territories.js; no room for them: Capture)
-  if (S.terr && opts.supply) { settings.supply = true; S.terr.sup = { b: [] }; } // (Supply lines, the switch beside Victory: js/territories.js; set only when on, so older games and saves read as before)
+  if (S.terr && opts.supply) { settings.supply = true; S.terr.sup = { b: [] }; } // (Supply lines: every new Territories game's, js/territories.js; set only when asked for, so older games, saves and replays read as before)
   if (S.scen) scenSetup(); // (a co-op scenario's head starts: js/scenarios.js)
   if ((opts.movingNight || opts.localStorms) && typeof skiesStart === 'function') skiesStart(opts); // (Moving night and Local storms: js/skies.js)
   if (opts.setup) opts.setup(S);
