@@ -83,6 +83,7 @@ function cmdFitWords(F) {
 /** What there is to hold on a fitted line, short enough for a card: what the ground closes is left out. "40 tiles", "12 open tiles", or only narrow places: "2 ways in". */
 function cmdHoldWords(F) {
   let open = 0, shut = 0; for (const q of F.parts || []) { let l = 0; for (let k = 1; k < q.pts.length; k++) l += Math.hypot(q.pts[k][0] - q.pts[k - 1][0], q.pts[k][1] - q.pts[k - 1][1]); if (q.open) open += l; else shut += l; }
+  if (!open && shut) return 'closed ground';
   const G = F.gates || [], n = G.length, t = Math.max(1, Math.round(open)), s = t === 1 ? '' : 's';
   if (n && open - G.reduce((a, g) => a + g[2], 0) < 1.5) return `${n} way${n > 1 ? 's' : ''} in`;
   return shut >= 3 ? `${t} open tile${s}` : `${t} tile${s}`;

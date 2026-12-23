@@ -496,7 +496,7 @@ function wmMake(g, A, zz) {
     const F = wmFits(o.fit) || (o.goal === 'adv' ? null : wmPlainFit(o.pts.length > 1 ? o.pts : [o.pts[0], o.pts[0]])), D = o.goal === 'adv' && o.ph !== 'line' ? wmFits(o.to) || wmPlainFit(o.pts) : null;
     const mid = (f) => { const p = f.parts[f.parts.length >> 1].pts, q = p[p.length >> 1]; return [q[0], q[1]]; };
     if (D) { const s = F && ugSame(mid(F)[1], mid(D)[1]) ? wmSide(D.parts, mid(F)) * -1 : wmSide(D.parts); G.dest = wmFront(D.parts, [], s, zz, true); }
-    if (F) G.front = wmFront(F.parts, F.gates, wmSide(F.parts), zz, false);
+    if (F && !A.left) G.front = wmFront(F.parts, F.gates, wmSide(F.parts), zz, false);
     if (back) home();
     else if (D) {
       const L = (o.lanes || []).filter((l) => l && l.length > 1), lanes = L.length ? L : F || o.m || A.k ? [[F ? mid(F).map(Math.floor) : at, mid(D).map(Math.floor)]] : [];
@@ -589,7 +589,8 @@ function wmLook() {
     if (!ran && UI.paused) A.mov = A.movP || 0; else A.movP = A.mov; // (paused: as it was)
     A.gather = o.ph === 'gather' || o.ph === '' || !!g.paused;
     A.away = armyAway(g) ? 1 : 0; // (not at its line yet: an arrow shows it coming)
-    const key = wmKey(g) + (A.away ? '|away' : '') + (ugRow(A.wy) ? '|low' : '');
+    A.left = !A.n && ['line', 'front', 'adv'].includes(o.goal) && cmdMates(g).some((m) => m !== g && cmdMen(m)); // (nobody left in it, and others hold that line: theirs is the one drawn)
+    const key = wmKey(g) + (A.away ? '|away' : '') + (ugRow(A.wy) ? '|low' : '') + (A.left ? '|left' : '');
     if (key !== A.key) { A.key = key; A.stale = 1; }
     // (far off the way its arrow was drawn along: drawn again, from where it is)
     const W0 = A.geo && A.geo.arrows.find((a) => a.main || a.join); if (W0 && A.k && (o.ph === 'go' || o.ph === 'strike' || W0.join) && R.time - (A.madeT || 0) > 1.2 && wmOn(W0.C, A.wx, A.wy)[1] > 4) A.stale = 1;
