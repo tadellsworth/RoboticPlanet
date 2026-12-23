@@ -43,11 +43,11 @@
     const fold = ugFold; G.ugFold = (t) => { const T = S.ug ? S.ug.k * S.W + S.H * S.W : 1e9; return t >= T ? (S.H - 1) * S.W + (t % S.W) : fold(t); };
   }
 
-  const base = () => (S.uc = S.uc || { v: 1, heard: S.players.map(() => 0), digs: [], open: 0, cid: 0, x0: 0, y0: 0, n: 0, stir: 0, by: S.players.map(() => 0), ph: 'calm', phT: 0, root: -1, foe: -1, wakes: 0, rocks: [] });
+  const base = () => real ? (S.uc || ucMake(), S.uc) : (S.uc = S.uc || { v: 1, heard: S.players.map(() => 0), digs: [], open: 0, cid: 0, x0: 0, y0: 0, n: 0, stir: 0, by: S.players.map(() => 0), ph: 'calm', phT: 0, root: -1, foe: -1, wakes: 0, rocks: [] });
   ST.heard = (p) => { base().heard[p || 0] = 1; };
-  ST.dig = (f, uid, st, why) => { const q = base(), u = getE(uid); q.heard[0] = 1; q.digs = [{ id: 1, o: 0, u: uid, f: u ? tIdx(Math.floor(u.x), Math.floor(u.y)) : -1, w: Math.round(f * UC.digSecs), st: st || 'dig', why: why || '' }]; if (u) u.task = { type: 'ucdig', w: 0 }; };
+  ST.dig = (f, uid, st, why) => { const q = base(), u = getE(uid); q.heard[0] = 1; q.digs = [{ id: 1, o: 0, u: uid, f: u ? tIdx(Math.floor(u.x), Math.floor(u.y)) : -1, w: Math.round(f * UC.digSecs), st: st || 'dig', why: why || '', pd: 0 }]; if (u) u.task = { type: 'ucdig', id: 1 }; };
   ST.state = (ph, o) => {
-    o = o || {}; const q = base(); q.ph = ph; q.stir = o.stir ?? { calm: 22, loud: 82, hush: 100, wake: 60, rest: 0 }[ph]; q.phT = S.time + (o.left ?? { hush: 21, wake: 170, rest: 150 }[ph] ?? 0); q.root = ph === 'hush' || ph === 'wake' ? o.root ?? 5 : -1; q.foe = q.root >= 0 ? 0 : -1;
+    o = o || {}; const q = base(); q.ph = ph; q.stir = o.stir ?? { calm: 22, loud: 82, hush: 100, wake: 60, rest: 0 }[ph]; q.phT = S.time + (o.left ?? { hush: 21, wake: 170, rest: 150 }[ph] ?? 0); q.root = ph === 'hush' || ph === 'wake' ? o.root ?? (real ? ucRootFor(0) : 5) : -1; q.foe = q.root >= 0 ? 0 : -1;
     q.rocks = (o.rocks || []).map(([x, y, s]) => ({ x: q.x0 + x, y: q.y0 + y, at: S.time + s })); ST.off = o.off ? 1 : 0; ST.drills = o.drills;
   };
   /** An ordinary cave's floor round (cx, cy) of the surface, r across. */

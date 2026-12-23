@@ -5,7 +5,7 @@
  *   foothold  the colony's first post by the way in, with the interface
  *   hush      the same view of the middle in the silence before they come        rocks     no Murmur: where rock will fall
  *   way       the way down, in the cave it was dug from                          minimap   the minimap, close
- *   find, dig, card, panel, warning                                              the panels and cards of js/deep-ui.js
+ *   found, find, dig, card, panel, warning                                           the panels and cards of js/deep-ui.js
  *   time      no picture: what a frame costs over the cavern against the same zoom over an ordinary cave, in turns (only when asked for; best with DPR=1)
  * 1600 x 900 at device scale 2. Without names: all of them. For a closer look: X=48 Y=27 Z=90 NAME=close node tools/deep-scene.js out middle (layout tiles, css pixels a
  * tile). SIZE (4 Immense), PIECES=1 (paint the ground through the game's own frames, a few ms each, as a player sees it, and say how long it took).
@@ -66,13 +66,13 @@ const LONG = 240000, T0 = Date.now(), say = (...a) => console.log(((Date.now() -
       await art(); await pg.evaluate(() => { bakeMap = window.__bake; bakeMap(); });
       for (const name of early) {
         await pg.evaluate((name) => { if (name === 'dig') { DEEP_STUB.dig(0.4, TUNNELER); } if (name === 'found') return; selectBots([TUNNELER], false); openBotSheet(getE(TUNNELER)); }, name);
-        await frames(14, 300); await shot(name); say(name, JSON.stringify(await pg.evaluate(() => document.getElementById('uc-card').innerText + ' || ' + document.getElementById('sh-uc').innerText)));
+        await frames(14, 300); await shot(name); say(name, JSON.stringify(await pg.evaluate(() => ['uc-card', 'sh-uc'].map((q) => (document.getElementById(q) || {}).innerText || '').join(' || '))));
       }
       await pg.evaluate(() => { closeSheet(); selectBots([], false); const u = getE(TUNNELER); u.task = null; });
     }
     const late = names.filter((n) => !early.includes(n)); if (!late.length) return;
     const setup = await pg.evaluate(() => { UI.ucBeen = S.ug; UI.ucQ = null; const r = DEEP_STUB.open({}); r.post = DEEP_STUB.foothold(); DEEP_STUB.state('calm'); S.time = 1900; if (r.real) { const L = DEEP_STUB.layout; r.cam = { wide: { x: L.w / 2, y: L.h / 2, z: Math.min(1500 / L.w, 850 / L.h) }, middle: { x: L.mound.cx + 7, y: L.mound.cy, z: 40 }, foot: { x: r.post.mid[0], y: r.post.mid[1], z: 36 } }; } return r; });
-    if (setup.cam) { const M = setup.cam; Object.assign(CAM, { wide: M.wide, middle: M.middle, hush: { ...M.middle, z: 30 }, warning: { ...M.middle, z: 30 }, foothold: M.foot, rocks: M.foot, card: M.foot, panel: M.foot, minimap: M.foot }); }
+    if (setup.cam) { const M = setup.cam; Object.assign(CAM, { wide: M.wide, middle: M.middle, hush: { ...M.middle, z: 30 }, warning: { ...M.middle, x: M.middle.x + 6, y: M.middle.y + 6, z: 28 }, foothold: M.foot, rocks: M.foot, card: M.foot, panel: M.foot, minimap: M.foot }); }
     say('cavern', JSON.stringify(setup));
     await look(CAM.foothold, false); await art();
     if (E.SURFACE !== '0') { await pg.evaluate(() => { bakeMap = window.__bake; bakeMap(); }); say('surface baked'); }
