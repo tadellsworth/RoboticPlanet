@@ -134,9 +134,9 @@ function lmReach(starts) {
  * Put landmark `id` on this battle's map (from the battle's setup, before the kits land): the first spot, outward from
  * the middle of the line between the sides, where its tiles are open ground clear of everything placed (what blocks the
  * way on level ground with a ring of open ground round it), its edge at least 7 tiles from every Command Base, and every tile any base could reach before is still reachable after. `seed`: the
- * battle's. `got`: a wreck's log already recovered in this run. Returns the landmark, or null (no room: none this time).
+ * battle's. `at` ({ x, y, n, terr }: Ithaca I): round that spot instead, in its territory. `got`: a wreck's log already recovered in this run. Returns the landmark, or null (no room: none this time).
  */
-function lmSetup(id, seed, got) {
+function lmSetup(id, seed, got, at) {
   if (!LANDMARKS[id]) return null;
   const D = LANDMARKS[id];
   S.landmarks = S.landmarks || [];
@@ -149,8 +149,9 @@ function lmSetup(id, seed, got) {
     return L;
   }
   const v = Math.floor(hash2(seed | 0, 7, 8101) * 4);
-  const M = lmMiddle(), bases = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean);
-  const starts = bases.map((b) => tIdx(b.x, b.y)), before = lmReach(starts);
+  const M = at || lmMiddle(), bases = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean);
+  const starts = at ? at.from : bases.map((b) => tIdx(b.x, b.y)); // (Ithaca I: from one spot of the landmark's own continent, the rest can't be cut off)
+  const before = lmReach(starts);
   const flat = ['lake', 'crater', 'town', 'geyser', 'hull'].includes(id);
   const rough = (t) => S.terrain[t] !== T_GROUND || S.bAt[t] || S.road[t] || (S.rail && S.rail[t]) || (S.tidal && S.tidal[t]) || (S.lava && S.lava[t]) || (S.fault && S.fault[t]) || (S.ford && S.ford[t]) || (S.tun && S.tun[t]) || postAt(t) || uplinkAt(t) || padAt((t % S.W) + 0.5, ((t / S.W) | 0) + 0.5);
   // the first pass the strictest: the flat ones all on one level, 7 tiles from a base; then nearer (5); then only what
@@ -161,6 +162,7 @@ function lmSetup(id, seed, got) {
     const sh = lmShape(id, v | (small ? 4 : 0), small), all = [...sh.area, ...sh.water, ...sh.rock], block = [...sh.solid, ...sh.water, ...sh.rock];
     const ext = all.reduce((a, [x, y]) => Math.max(a, Math.abs(x), Math.abs(y)), 0), level = strict && flat ? all : block, cands = [];
     for (let j = ext + 2; j < S.H - ext - 2; j++) for (let i = ext + 2; i < S.W - ext - 2; i++) {
+      if (at && at.terr[tIdx(i, j)] !== at.n) continue;
       if (bases.some((b) => all.some(([dx, dy]) => Math.max(Math.abs(b.x - i - dx), Math.abs(b.y - j - dy)) < near))) continue;
       cands.push([dist2(i, j, M.x, M.y) + hash2(i, j, seed | 0) * 0.5, i, j]);
     }
@@ -317,7 +319,7 @@ function lmTick(dt) {
 /** Throw (bad) on a save's landmarks this version can't run. */
 function lmCheckSave(o, bad) {
   const A = o.landmarks, N = o.W * o.H, tiles = (a) => Array.isArray(a) && a.length <= 128 && a.every((t) => Number.isInteger(t) && t >= 0 && t < N);
-  if (!Array.isArray(A) || A.length > 4) bad();
+  if (!Array.isArray(A) || A.length > 16) bad();
   for (const L of A) {
     if (!L || typeof L !== 'object' || !Object.prototype.hasOwnProperty.call(LANDMARKS, L.id)) bad();
     if (!Number.isInteger(L.x) || !Number.isInteger(L.y) || L.x < 0 || L.y < 0 || L.x >= o.W || L.y >= o.H || !Number.isInteger(L.v) || L.v < 0 || L.v > 7) bad();
@@ -530,7 +532,7 @@ function lmLabels(ctx, ox, oy, z, inView) {
   for (const L of S.landmarks) {
     if (!inView(L.x, L.y, 10)) continue;
     const D = LANDMARKS[L.id], x = ox + (L.x + 0.5) * z;
-    if (z < 22) { // (the atlas lettering: small caps, spaced, faded)
+    if (z < 22 && !(S.region && S.terr && (z < 14 || S.terr.m.some((m) => Math.abs(m.x - L.x) * z < 120 && Math.abs(m.y - L.y) * z < 60)))) { // (on Ithaca I its territory's name comes first) // (the atlas lettering: small caps, spaced, faded)
       const a = clamp((22 - z) / 8, 0, 1) * 0.7, fs = Math.max(10, Math.min(18, z * 0.9));
       ctx.save(); ctx.globalAlpha = a; ctx.font = `600 ${fs}px Georgia, 'Times New Roman', serif`; ctx.textAlign = 'center';
       if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(fs * 0.18)}px`;

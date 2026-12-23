@@ -1680,8 +1680,8 @@ function audioTick(dt) {
   let tiles = 0, sea = 0, lava = 0, land = 0, urban = 0, shore = 0;
   const i0 = Math.max(0, Math.floor(v0.x)), i1 = Math.min(S.W - 1, Math.ceil(v1.x)), j0 = Math.max(0, Math.floor(v0.y)), j1 = Math.min(S.H - 1, Math.ceil(v1.y));
   // (On Argos the pools are frozen: no water to hear. In the Cinderlands the lakes are lava, as they look.)
-  const bm = biome(), frozen = bm === 'lunar', molten = bm === 'volcanic';
-  const isLava = (u) => molten || !!(S.lava && S.lava[u]);
+  const bm = viewBiome(), frozen = bm === 'lunar', molten = bm === 'volcanic';
+  const isLava = (u) => (S.region ? lavaWater(u) : molten) || !!(S.lava && S.lava[u]);
   const wet = (u) => S.terrain[u] === T_WATER && !isLava(u);
   for (let j = j0; j <= j1; j += 3) for (let i = i0; i <= i1; i += 3) {
     const t = j * S.W + i;
@@ -1701,7 +1701,7 @@ function audioTick(dt) {
   // How near a Murmur nest the view is (none live on Argos), and the volcano (see natureBeds).
   const cx = (v0.x + v1.x) / 2, cy = (v0.y + v1.y) / 2, span = Math.max(8, Math.abs(v1.x - v0.x) / 2);
   let nest = 0;
-  if (typeof murmurGround !== 'function' || murmurGround(biome())) for (const b of S.buildings) if (!b.dead && (isNestB(b) || b.type === 'burrow')) nest = Math.max(nest, (isNestB(b) ? 1 : 0.7) * (1 - Math.hypot(b.x - cx, b.y - cy) / (span + 18)));
+  if (typeof murmurGround !== 'function' || murmurGround(viewBiome())) for (const b of S.buildings) if (!b.dead && (isNestB(b) || b.type === 'burrow')) nest = Math.max(nest, (isNestB(b) ? 1 : 0.7) * (1 - Math.hypot(b.x - cx, b.y - cy) / (span + 18)));
   WORLD.nest = nest;
   // (the Hollow: how near the Deep's mound in the middle the view is; the murmur there never stops, louder toward it)
   let deep = 0;
@@ -1801,7 +1801,7 @@ function updateBeds(live, dt) {
   if (live && WORLD.moving) { B.o1.frequency.setTargetAtTime(52 * (1 + 0.03 * Math.sin(t * 0.17)), t, 1.5); B.o2.frequency.setTargetAtTime(78.5 * (1 + 0.025 * Math.sin(t * 0.11 + 2)), t, 1.5); }
   B.g3.gain.setTargetAtTime(Math.min(1, (WORLD.trucks || 0) * 0.5), t, 0.4);
   B.lp.frequency.setTargetAtTime(160 + Math.min(240, (WORLD.moving || 0) * 6 + (WORLD.jam || 0) * 10), t, 0.5);
-  const b = typeof biome === 'function' && S ? biome() : 'desert';
+  const b = typeof viewBiome === 'function' && S ? viewBiome() : 'desert';
   const wind = { desert: [480, 0.7, 0.03], jungle: [320, 0.6, 0.016], polar: [1100, 2.2, 0.035], volcanic: [180, 0.5, 0.03], lunar: [70, 0.4, 0.0025],
     autumn: [600, 0.8, 0.028], savanna: [700, 0.9, 0.024], alien: [260, 3, 0.014], swamp: [240, 0.5, 0.01], springs: [380, 0.65, 0.017], tropical: [360, 0.64, 0.019], hollow: [110, 0.3, 0.006] }[b] || [480, 0.7, 0.03]; // (the Hollow: a faint draught through the caverns)
   const wx = live ? weatherSound() : null, wk = wx ? wx.k : 0, storm = wx ? STORM_WIND[wx.kind] || 0 : 0;
@@ -1946,7 +1946,7 @@ function ambienceBeds(live, dt, zl) {
   // The sea, swelling and falling every eight seconds or so.
   const swell = 0.55 + 0.45 * Math.sin(t * 0.75) * Math.sin(t * 0.31 + 2);
   // (The open sea's: lakes and rivers only murmur, and lap at their banks: see natureBeds.)
-  const openSea = !!(S && (SHAPE_PRESETS[S.settings.shape || 0] || {}).islands);
+  const openSea = !!(S && (S.region || (SHAPE_PRESETS[S.settings.shape || 0] || {}).islands));
   M.sea.g.gain.setTargetAtTime(natOn ? Math.min(0.05, 0.06 * Math.sqrt(WORLD.sea || 0)) * swell * (0.5 + 0.5 * zl) * (openSea ? 1 : 0.35) : 0, t, 0.6);
 }
 
@@ -2066,7 +2066,7 @@ function natureBeds(live, dt, zl, b, sway, wx) {
   M.rumble.f.frequency.setTargetAtTime(60 + 25 * Math.sin(t * 0.13) * Math.sin(t * 0.07 + 2) + (V && V.erupting ? 90 * (WORLD.volc || 0) : 0), t, 1.5);
   set(M.rumble, Math.min(0.15, rum) * zq, 1.2);
   // Water lapping at the banks of lakes and rivers (a river delta's channels quicker), and the swamp's wet ground.
-  const SH = (S && SHAPE_PRESETS[S.settings.shape || 0]) || {}, ocean = !!SH.islands, shoreF = Math.min(1, (WORLD.shore || 0) * 12);
+  const SH = (S && SHAPE_PRESETS[S.settings.shape || 0]) || {}, ocean = !!(SH.islands || SH.world), shoreF = Math.min(1, (WORLD.shore || 0) * 12);
   M.lap.lfo.frequency.setTargetAtTime(SH.delta ? 1.6 : 0.7, t, 1);
   set(M.lap, ((ocean ? 0.004 : 0.012) * shoreF + (N.lap || 0) * W) * zq);
   set(M.rain, kind === 'rain' ? 0.03 * wk * zq : 0, 1.2);
@@ -2445,7 +2445,7 @@ function murmurVoices(dt, live) {
   MV.t = 0.1;
   if (MV.of !== S) { MV.of = S; MV.seen = new Map(); MV.last = {}; mvQuiet(); }
   const lull = live && typeof murmurLull === 'function' && murmurLull(S.time);
-  const ok = live && sfxReady() && !lull && (typeof murmurGround !== 'function' || murmurGround(biome()));
+  const ok = live && sfxReady() && !lull && (typeof murmurGround !== 'function' || murmurGround(viewBiome()));
   MV.live = ok;
   if (!ok) { if (MV.hum) mvQuiet(); MV.pack = []; if (!live) return; }
   const now = ac.currentTime, seen = MV.seen, cur = new Set(), pack = [];

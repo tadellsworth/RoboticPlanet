@@ -1845,6 +1845,21 @@ README "Territories", with no winner at the 60-minute cap since rivals grow outw
 - **Islands, seed 5:** 26.1 minutes before; now a clock running from 57.3, and left to play on it is won by territories at 62. One mast
   goes back and forth by sea, four times in the hour and about ten minutes or more apart, and each time a clock starts or stops.
 
+**Ithaca I**, the whole atlas on one map (200 by 100 tiles, 25 territories, two colonies), with the **Global War** button on the
+Custom screen: a first version is built (Dec 22 2026, README "Ithaca I and the Global War"), for the owner to try before any new art. To say after playing
+it: does a game last as long as it should; are the seas the right width (`STRAIT in tools/atlas/world_table.py`); is the ice worth having as
+territory (long, poor, hard to guard); is the west too well off: over the isthmus at Tallpine
+it can walk to 16 territories, so it can win without a ship, and the east to 8 (a wall of crags across it, to tunnel through, would even that). Proposed for it, none built:
+- **Long games between even sides:** of seven games of rivals against each other (hard, an hour each, one let run on) three had a winner: by capture at 25 and 28
+  minutes, by territories at 85. The others stood at 8 to 13 each after the hour, some of the middle still nobody's. Fewer than 15, a shorter clock, or a
+  middle worth more?
+- **What each region is good for** (a bonus for whoever holds all of one, small and told on its territories' panels): the Rust, Ore
+  Mines a tenth faster; Greenreach, Stalks grow a tenth faster; Emberwood, robots mend a little faster under its trees; the
+  Long Grass, Trade Posts pay a tenth more; Blackwater, Oil Rigs a tenth faster; the Cinderlands, Smelters use less power; Steamwells,
+  Geothermal Taps give more; the Bloom, Crystal a tenth faster; the Shoals, ships a tenth faster; the Polar Caps, robots there see further.
+- **A commander's landing** (Take and keep across a sea: it asks for the Ferry), the thing most missed when playing it with commanders.
+- **Convoys**: Container Ships that keep together with a Destroyer.
+
 **Supply lines** and blockades: built Dec 22 2026, a switch of the Territories Victory, on by default (README "Supply lines"). Open:
 - **Air supply without a line:** an Airfield supplying every territory within a circle round it, as the plan had it. Left out: it needs
   an aircraft range, which changes aircraft in every game. For now only a working Airship line between two Mooring Masts links by air.
@@ -1856,10 +1871,10 @@ README "Territories", with no winner at the 60-minute cap since rivals grow outw
   and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
-Next, in order: **Ithaca I** as a map type, the whole atlas on one map (about 200 by 100
-tiles, 25 territories, two colonies), with a **Global War** button on the Custom screen that sets everything; **night
-sweeping east to west** and **regional storms**; then three and four colonies and ships and aircraft crossing the map's
-edge. Not decided: Ithaca I or random planets. Decided (the owner, Dec 22 2026): 120 robots each on the Global War map, 90 elsewhere.
+Next, in order: **night sweeping east to west** and **regional storms** (the Global War button asks for both already, `moving` and `storms` in `GWAR`,
+js/worldview.js; tried on Ithaca I they work: night takes the 12-minute day to cross it, dust, blizzards and sea storms keep to their regions. When they
+ship, the button's text, How to play, the guide and the README should say so); then three and four colonies and ships and aircraft crossing the map's
+edge. Not decided: Ithaca I or random planets. Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 
 ## Suggestions from the November review (not decided)
 

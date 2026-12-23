@@ -12,17 +12,17 @@ let TTY_LINES = { of: null, l: null }, TTY_TINT = { key: '', c: null, of: null }
 /** The borders between territories, as straight runs: [x0, y0, x1, y1, one side's mast (index), the other's] in tiles. */
 function ttyLines() {
   if (TTY_LINES.of === S.terr.map) return TTY_LINES.l;
-  const W = S.W, H = S.H, a = ttyMap(), l = [];
+  const W = S.W, H = S.H, l = [], a = S.region ? Int16Array.from(ttyMap(), (v, t) => (S.region[t] & WORLD_SEA ? -1 : v)) : ttyMap(); // (Ithaca I: the borders are the land's; the sea is nobody's)
   for (let j = 1; j < H; j++) for (let i = 0; i < W;) {
     const p = a[(j - 1) * W + i], q = a[j * W + i];
-    if (p === q) { i++; continue; }
+    if (p === q || p < 0 || q < 0) { i++; continue; }
     let e = i + 1;
     while (e < W && a[(j - 1) * W + e] === p && a[j * W + e] === q) e++;
     l.push([i, j, e, j, p, q]); i = e;
   }
   for (let i = 1; i < W; i++) for (let j = 0; j < H;) {
     const p = a[j * W + i - 1], q = a[j * W + i];
-    if (p === q) { j++; continue; }
+    if (p === q || p < 0 || q < 0) { j++; continue; }
     let e = j + 1;
     while (e < H && a[e * W + i - 1] === p && a[e * W + i] === q) e++;
     l.push([i, j, i, e, p, q]); j = e;
@@ -37,7 +37,7 @@ function ttyTint() {
   const c = document.createElement('canvas'), a = ttyMap(), rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
   c.width = S.W; c.height = S.H;
   const g = c.getContext('2d'), im = g.createImageData(S.W, S.H), cols = S.terr.m.map((m) => (m.o >= 0 && supState(m) < 2 ? rgb(PLAYER_COLORS[m.o]) : null));
-  for (let t = 0; t < a.length; t++) { const k = cols[a[t]]; if (k) { im.data[t * 4] = k[0]; im.data[t * 4 + 1] = k[1]; im.data[t * 4 + 2] = k[2]; im.data[t * 4 + 3] = 255; } }
+  for (let t = 0; t < a.length; t++) { const k = cols[a[t]]; if (k && !(S.region && S.region[t] & WORLD_SEA)) { im.data[t * 4] = k[0]; im.data[t * 4 + 1] = k[1]; im.data[t * 4 + 2] = k[2]; im.data[t * 4 + 3] = 255; } }
   g.putImageData(im, 0, 0);
   TTY_TINT = { key, of: S.terr.map, c };
   return c;
@@ -180,7 +180,8 @@ function supView() {
 function supPath(k) {
   if (SUP_PATH.of !== S.terr.map) {
     const a = ttyMap(), W = S.W, l = S.terr.m.map(() => new Path2D());
-    for (let j = 0; j < S.H; j++) for (let i = 0; i < W;) { const q = a[j * W + i]; let e = i; while (e < W && a[j * W + e] === q) e++; l[q].rect(i, j, e - i, 1.02); i = e; }
+    const at = (t) => (S.region && S.region[t] & WORLD_SEA ? -1 : a[t]); // (Ithaca I: the land's only)
+    for (let j = 0; j < S.H; j++) for (let i = 0; i < W;) { const q = at(j * W + i); let e = i; while (e < W && at(j * W + e) === q) e++; if (q >= 0) l[q].rect(i, j, e - i, 1.02); i = e; }
     SUP_PATH = { of: S.terr.map, l };
   }
   return SUP_PATH.l[k];

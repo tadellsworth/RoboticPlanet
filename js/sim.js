@@ -1340,12 +1340,14 @@ function trainBackhaul(u, R) {
   return !!u.task;
 }
 
-/** Player p's robot limit: MAX_BOTS (MAX_BOTS_COLONY in Colony), SOVEREIGN.bots more for a Sovereign colony (P.boon). */
+/** Player p's robot limit: MAX_BOTS (MAX_BOTS_COLONY in Colony; botCapMore more on Ithaca I), SOVEREIGN.bots more for a Sovereign colony (P.boon). */
 function botCap(p) {
   if (S.mode === 'colony') return MAX_BOTS_COLONY;
   const P = S.players[p];
-  return MAX_BOTS + (P && P.boon ? SOVEREIGN.bots : 0);
+  return MAX_BOTS + botCapMore() + (P && P.boon ? SOVEREIGN.bots : 0);
 }
+/** How many robots more than MAX_BOTS a colony may have on this map: Ithaca I's MAX_BOTS_WORLD (the whole planet, js/worldmap.js), else none. A computer colony's go to its army (aiCivCap, aiWantArmy). */
+function botCapMore() { return S.region && S.mode !== 'colony' ? MAX_BOTS_WORLD - MAX_BOTS : 0; }
 /**
  * Sovereign's army (SOVEREIGN.fight): how many times as tough and as hard-hitting player p's army robots are, now:
  * [from] at the start, growing evenly to [to] by [by] s, then holding; 1 for everyone but a Sovereign colony (P.boon).
@@ -2949,7 +2951,7 @@ function dispatch(p) {
         if (bt.rail && src && (dst ? !haulPickupComps(u, src, dst).length : !trainAt(u, src))) continue;
         if (need === 'tank' && !trainTank(u)) continue;
         if (bt.roadOnly && src && (dst ? !haulRoadConnected(u, src, dst) : !botLinked(u, src))) continue;
-        if (!bt.haul && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to)
+        if ((!bt.haul || (S.region && !bt.rail && !bt.sea)) && src && zoneAt(u.x, u.y) >= 0 && zoneAt(src.x, src.y) >= 0 && zoneAt(u.x, u.y) !== zoneAt(src.x, src.y)) continue; // (a worker carrying by hand: only goods it can walk to; Ithaca I: the same for Haulers and trucks, or one left on a far shore had its whole island looked over for a way to every building at home, each pass)
         if (u.base && !(baseLets(u, src ? src.x + 0.5 : x + 0.5, src ? src.y + 0.5 : y + 0.5) && (!dst || baseLets(u, dst.x + 0.5, dst.y + 0.5)))) continue; // (based at a Depot: only near it, crewDepots)
       } else if (role === 'build' ? !bt.build : role === 'staff' ? !bt.staff : bt.crew !== role) continue;
       else if (zs && zoneAt(u.x, u.y) >= 0 && zs.indexOf(zoneAt(u.x, u.y)) < 0) continue;
@@ -2976,11 +2978,17 @@ function dispatch(p) {
     if (walkers && !walkers.length && farBased && basedOnly(zs, goal)) walkers.push(...farBased);
     if (walkers?.length) best = walkPick(p, idle, walkers, goal, walkBudget);
     if (carriers?.length === 1) best = carriers[0];
-    else if (carriers) for (const k of carriers) {
+    // (Over a whole planet, the nearest first and no more than HAUL_LOOK of them that can get there: each way is looked for
+    // over up to 20,000 tiles, and thirty idle Haulers and trucks at once held the game up for a tenth of a second.)
+    let looked = 0;
+    if (carriers && S.region && carriers.length > HAUL_LOOK) { const far = (k) => dist(idle[k].x, idle[k].y, x + 0.5, y + 0.5) / BOTS[idle[k].type].speed; carriers.sort((a, b) => far(a) - far(b) || a - b); }
+    if (carriers && carriers.length > 1) for (const k of carriers) {
+      if (S.region && looked >= HAUL_LOOK) break;
       const u = idle[k], bt = BOTS[u.type], comps = dst && (bt.rail || bt.sea) ? haulPickupComps(u, src, dst) : undefined;
       const key = u.id + ':' + src.id + ':' + (comps || []).join(',');
       if (!pickupTimes.has(key)) pickupTimes.set(key, cargoPickupTime(u, src, comps));
       const eta = pickupTimes.get(key);
+      if (eta < Infinity) looked++;
       if (eta < bd) { bd = eta; best = k; }
     }
     if (best < 0) return null;
@@ -6174,7 +6182,7 @@ function pipeSprinkler(t) {
   return n <= 1;
 }
 /** A Water Pump stands beside water it can lift (not lava). */
-function wpumpWater(b) { return tfSides(tIdx(b.x, b.y)).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]) && biome() !== 'volcanic'); }
+function wpumpWater(b) { return tfSides(tIdx(b.x, b.y)).some((u) => S.terrain[u] === T_WATER && !(S.lava && S.lava[u]) && !lavaWater(u)); }
 
 /**
  * Every IRR.every s: where the Water Pumps' water reaches. From each working pump along its owner's pipes joined to it
@@ -6221,13 +6229,8 @@ function t2Water() {
   S.wet = any ? wet : null;
 }
 
-/** The biome tile t was made with (the map's, or its second biome's where the two blend). */
-function t2BaseBiome(t) {
-  const b2 = S.settings && S.settings.biome2;
-  if (!b2) return biome();
-  const i = t % S.W, j = (t / S.W) | 0;
-  return biomeMixAt(i, j, S.W, S.H, S.seed, S.settings.biomeBoundary) >= 0.5 ? b2 : biome();
-}
+/** The biome tile t was made with (biomeAt, js/world.js). */
+function t2BaseBiome(t) { return biomeAt(t); }
 /** The biome tile t has shifted to (null: not shifted), and the next one along its chain (null: none). */
 function t2TileBiome(t) { const k = S.shift ? S.shift[t] : 0; return k ? (SHIFT.chain[t2BaseBiome(t)] || [])[k - 1] || null : null; }
 function t2NextBiome(t) { return (SHIFT.chain[t2BaseBiome(t)] || [])[S.shift ? S.shift[t] : 0] || null; }
@@ -6275,7 +6278,7 @@ function t2Shift() {
 
 /** A Water Pump (updateBuilding): working while its water reaches ground (t2Water counts it). */
 function updateWpump(b) {
-  if (!wpumpWater(b)) { b.status = biome() === 'volcanic' ? 'Nothing to pump: the lakes here are lava' : 'No water beside it: it has to stand right beside water'; return; }
+  if (!wpumpWater(b)) { b.status = biomeAt(tIdx(b.x, b.y)) === 'volcanic' ? 'Nothing to pump: the lakes here are lava' : 'No water beside it: it has to stand right beside water'; return; }
   b.working = true;
   b.status = b.wpN ? `Pumping: water along ${b.wpN} tile${b.wpN === 1 ? '' : 's'} of pipe and canal` : 'Pumping: only round itself. Join pipe to it (Paths → Pipe), or dig a canal from the water beside it, to water further';
 }
@@ -9548,7 +9551,7 @@ function boostRival(p, kind) {
   if (kind === 'goods') {
     for (const g in BOOST.goods) { bump(L.stock, g, BOOST.goods[g]); n += BOOST.goods[g]; }
   } else if (kind === 'warbots' || kind === 'workers' || kind === 'haulers') {
-    const type = { warbots: 'warbot', workers: 'worker', haulers: 'hauler' }[kind], cap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS;
+    const type = { warbots: 'warbot', workers: 'worker', haulers: 'hauler' }[kind], cap = botCap(p);
     for (let k = 0; k < BOOST[kind] && botCount(p) < cap; k++) {
       const u = addBot(p, type, L.x, L.y);
       if (type === 'warbot') { u.ammo = WARBOT_AMMO; goGarrison(u); }
@@ -18431,7 +18434,7 @@ function updateTremor() {
   const spot = rockSpot(rng);
   if (!spot) return;
   const at = S.time + TREMOR.warn, spots = [spot];
-  if (S.mode !== 'colony') spots.push({ x: S.W - 1 - spot.x, y: S.H - 1 - spot.y });
+  if (S.mode !== 'colony' && !S.region) spots.push({ x: S.W - 1 - spot.x, y: S.H - 1 - spot.y });
   for (const p of spots) {
     T.rock.push({ x: p.x, y: p.y, at });
     const o = S.owner[tIdx(p.x, p.y)];
@@ -19511,8 +19514,8 @@ function fairShare() {
   const sector = (x, y) => { let a = datan2(y - ccy, x - ccx) - Math.PI / 6; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / SEC) % 3; };
   const quad = !alone && quadMap(S.settings); // (four quarters: each spot is turned onto the other three)
   const h4 = !alone && haul4Map(S.settings); // (Long Haul 2v2: each spot mirrored onto the other three)
-  const L0 = getE(S.players[0].lander), v12 = !alone && vs12Map(S.settings) && L0 ? [1, 2].map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
-  const mine = (i, j) => alone || (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0);
+  const L0 = getE(S.players[0].lander), v12 = !alone && (vs12Map(S.settings) || S.region) && L0 ? (S.region ? [1] : [1, 2]).map((p) => getE(S.players[p].lander)).filter(Boolean) : null;
+  const mine = (i, j) => alone || (S.region && v12 && v12[0] ? dist2(i, j, L0.x, L0.y) <= dist2(i, j, v12[0].x, v12[0].y) : false) || (S.region ? !v12 : (quad || h4 ? i < W / 2 && j >= H / 2 : np === 2 || v12 ? j >= H / 2 : sector(i, j) === 0));
   // (The Redoubt: the shares are the edge sites' (layoutSeats), the first one's, player 1's, the one to copy; a spot within
   // FORT_SHARE tiles of its Command Base has one more copy, at the same offset from the hill's, player 0's.)
   const L1 = fort ? getE(S.players[1] && S.players[1].lander) : null;
@@ -20040,7 +20043,7 @@ function eclDarkFalls(E) {
  */
 function fsMapOk() {
   const SH = SHAPE_PRESETS[(S.settings && S.settings.shape) || 0] || {};
-  if (ringShape() || S.space || S.hollow || SH.islands || S.tidal) return false;
+  if (ringShape() || S.space || S.hollow || SH.islands || SH.world || S.tidal) return false;
   let n = 0;
   for (let t = 0; t < S.W * S.H; t++) if (S.terrain[t] === T_WATER && !(S.lava && S.lava[t])) n++;
   return n >= FLOOD.minWater;
@@ -20538,6 +20541,7 @@ function placeNestsVersus(seed) {
         if (!ok[t] || score[t] <= bs) continue;
         const o = uplinkOrbit(t);
         if (!o || !o.every((u) => ok[u])) continue;
+        if (S.region && (dist2(t % W, (t / W) | 0, Ls[0].x, Ls[0].y) < dist2(t % W, (t / W) | 0, Ls[Ls.length - 1].x, Ls[Ls.length - 1].y) ? 0 : 1) !== nests.length % 2) continue; // (Ithaca I: no twins, so one by each colony in turn)
         const xs = o.map((u) => [u % W, (u / W) | 0]);
         let fine = true;
         for (let a = 0; a < xs.length && fine; a++) {
@@ -20661,6 +20665,7 @@ function placePosts(seed) {
   const free = (u) => S.terrain[u] === T_GROUND && !S.res[u] && !S.bAt[u] && !S.road[u] && !S.ramp[u] && !(S.rail && S.rail[u]);
   const longHaulPairs = haul4Map(S.settings) && Ls.length === 4, teamPairs = !!S.teams && Ls.length === 4 && !longHaulPairs;
   let cands = [], at = new Map(), apart = TRADE_POST.apart;
+  if (S.region) { S.posts.push(...worldPosts(seed)); return; } // (Ithaca I: where the atlas has its markets, and one near each home)
   const twinOf = (c) => at.get(tIdx(S.W - 1 - c.i, S.H - 1 - c.j));
   // The sites at one level of the rules (lv: how far from every base, how far apart, how much open ground round it).
   // (A post's ground never takes the oil seep nearest a colony, within HOME_OIL.r: it would move off it, maybe out of reach.)
@@ -20941,6 +20946,7 @@ function vs12Lean(D, t) { return Math.abs(D[0][t] - Math.min(D[1][t], D[2][t]));
 /** The map's own symmetry: tile t and its twins (the same spot on every other side), or null off the map. */
 function uplinkOrbit(t) {
   const W = S.W, H = S.H, N = W * H, np = fortMap(S.settings) ? layoutSeats(S.settings) : nColonies(), SH = SHAPE_PRESETS[S.settings.shape || 0]; // (The Redoubt: the edge sites' symmetry)
+  if (SH.world) return [t]; // (Ithaca I: no two parts of the planet are the same)
   if (haul4Map(S.settings)) { const i = t % W, j = (t / W) | 0; return [t, j * W + (W - 1 - i), N - 1 - t, (H - 1 - j) * W + i]; } // (Long Haul 2v2: mirrored both ways)
   if (np === 2 || SH.twin) return [t, N - 1 - t]; // (Twin Valleys: only the half turn)
   if (quadShape(SH, np)) { const r4 = (u) => { const i = u % W, j = (u / W) | 0; return i * W + (W - 1 - j); }; return [t, r4(t), r4(r4(t)), r4(r4(r4(t)))]; }
@@ -20967,6 +20973,7 @@ function uplinkOrbit(t) {
 function placeUplinks(seed, anyGround, close) {
   if (S.grave) { const C = S.grave.core; S.uplinks = [{ id: 1, x: (C.x0 + C.x1) >> 1, y: (C.y0 + C.y1) >> 1, owner: -1, jam: 0, arb: 1 }]; return S.uplinks; } // (The Graveyard: the Arbiter is the Uplink: Hold the Arbiter)
   if (S.summit) { const P = S.summit, t = tIdx(P.x, P.y); S.uplinks = [{ id: 1, x: P.x, y: P.y, owner: -1, jam: 0, peak: 1 }]; S.res[t] = R_NONE; S.amt[t] = 0; S.fert[t] = 0; return S.uplinks; } // (High Relay: the one Uplink, on the peak's top)
+  if (S.region) return worldUplinks(seed); // (Ithaca I: three relays as even for both as the planet has)
   const Ls = S.players.filter((P) => !P.absent).map((P) => getE(P.lander)).filter(Boolean), n = Ls.length;
   const costs = Ls.map((L) => travelCost(tIdx(L.x, L.y)));
   const W = S.W, H = S.H, SH = SHAPE_PRESETS[S.settings.shape || 0], quad = (quadShape(SH, nColonies()) && nColonies() >= 3) || haul4Map(S.settings);
@@ -31460,6 +31467,7 @@ function hashState() {
   const obj = (o) => { if (!o) { int(-5); return; } for (const k in o) { str(k); num(o[k]); } int(-6); };
   int(S.tick); num(S.time); int(S.nextId); int(S.winner); str(S.difficulty); str(S.diffLow); num(S.settings?.size); str(S.settings?.upgrades);
   if (S.settings?.biome2) { str(S.settings.biome2); num(S.settings.biomeBoundary); }
+  if (S.world) { int(-140); num(S.world.v); int(S.world.home[0]); int(S.world.home[1]); for (let t = 0; t < S.region.length; t += 37) int(S.region[t]); } // (Ithaca I: js/worldmap.js)
   if (S.mission?.id === 'arterial') { int(S.mission.arterialDepot); int(S.mission.arterialRuns); }
   for (const u of S.bots) {
     int(u.id); str(u.type); int(u.owner); int(u.dead ? 1 : 0); num(u.x); num(u.y); num(u.hp); num(u.bat); num(u.face);
@@ -33471,11 +33479,11 @@ function scarBlast(x, y, r, o) {
  * going past SCARS.bonesMax.
  */
 function scarFauna(t, i, j, k) {
-  const B = BIOMES[biome()];
+  const B = BIOMES[biomeAt(t)];
   if (!B || B.silent || S.ash[t] || S.crater[t] || S.road[t] || S.bAt[t] || S.res[t] || (S.rail && S.rail[t])) return;
   const h = hash2(t, S.scarN, 977);
   if (h >= SCARS.fauna * k * (S.decor && S.decor[t] ? 1.6 : 1)) return;
-  const g = hash2(t, S.scarN, 979), large = biome() === 'savanna' || biome() === 'springs';
+  const g = hash2(t, S.scarN, 979), large = biomeAt(t) === 'savanna' || biomeAt(t) === 'springs';
   const size = g < 0.55 ? 0 : g < 0.9 || !large ? 1 : 2;
   S.bones = S.bones || [];
   S.bones.push({ x: Math.round((i + 0.2 + 0.6 * hash2(t, S.scarN, 981)) * 100) / 100, y: Math.round((j + 0.25 + 0.5 * hash2(t, S.scarN, 983)) * 100) / 100, k: size, a: Math.floor(hash2(t, S.scarN, 985) * 64) });

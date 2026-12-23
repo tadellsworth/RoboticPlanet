@@ -428,7 +428,7 @@ const DIFF_INFO = {
   normal: 'Colonist: a fair fight. The rival expands, raids your roads and attacks in force.',
   hard: 'Commander: a fast rival that lands with extra goods and attacks early and often.',
   warlord: 'Warlord: the hardest fair rival. Much faster, with twice the extra goods, it attacks within two minutes and never lets up. For a strong player.',
-  sovereign: `Sovereign: the hardest, and given advantages. A Warlord with ${Math.round((SOVEREIGN.from - 1) * 100)}% more income growing to ${Math.round((SOVEREIGN.to - 1) * 100)}% by ${Math.round(SOVEREIGN.by / 60)} minutes, a robot limit of ${MAX_BOTS + SOVEREIGN.bots}, army robots built ${SOVEREIGN.armyBuild} times as fast for ${Math.round(SOVEREIGN.armyCost * 100)}% of the parts, and an army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% tougher and harder-hitting, ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% by ${Math.round(SOVEREIGN.fight[2] / 60)} minutes. It attacks in one big wave and shells your forts from out of range. For one who beats Warlords.`,
+  sovereign: `Sovereign: the hardest, and given advantages. A Warlord with ${Math.round((SOVEREIGN.from - 1) * 100)}% more income growing to ${Math.round((SOVEREIGN.to - 1) * 100)}% by ${Math.round(SOVEREIGN.by / 60)} minutes, a robot limit ${SOVEREIGN.bots} higher than yours, army robots built ${SOVEREIGN.armyBuild} times as fast for ${Math.round(SOVEREIGN.armyCost * 100)}% of the parts, and an army ${Math.round((SOVEREIGN.fight[0] - 1) * 100)}% tougher and harder-hitting, ${Math.round((SOVEREIGN.fight[1] - 1) * 100)}% by ${Math.round(SOVEREIGN.fight[2] / 60)} minutes. It attacks in one big wave and shells your forts from out of range. For one who beats Warlords.`,
 };
 /** What each Horde level plays like (the Match section's line, Horde mode: the Waves row). */
 const HORDE_DIFF_INFO = {
@@ -723,12 +723,12 @@ function menuSummary() {
   const m = UI.menu, colony = m.mode !== 'versus', three = menuThree(), horde = m.mode === 'horde';
   const otherBiome = chosenSecondBiome(m, menuSize());
   if (horde && !hordeLevelOn(m.diff)) m.diff = 'warlord'; // (Horde's waves go up to Warlord: no Sovereign waves)
-  const main = [horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
+  const main = [gwarOn() ? 'Global War' : horde ? `Horde · ${DIFFICULTY[m.diff].label} waves · ${m.diff === 'warlord' || m.hgoal === 'endless' ? 'Endless' : `${HORDE.waves} waves`}` : colony ? 'Colony' : menuTeams() ? 'Teams · 2 vs 2' : menuVs12() ? '1 vs 2' : three ? `Free-for-all · ${menuPlayers()} players` : 'Versus'];
   if (!colony) main.push(`${DIFFICULTY[m.diff].label} rival${three ? 's' : ''}${DIFFICULTY[m.diff].boon ? ' (+bonuses)' : ''}`);
   if (!colony && menuVictory() !== 'capture') main.push(VICTORY[menuVictory()].name);
   if (menuSupply()) main.push('Supply lines');
   if (menuUpWin()) main.push('Great Uplink win');
-  main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name);
+  main.push(m.shapeRnd ? 'Random map' : SHAPE_PRESETS[menuShownShape()].name, ...(!m.shapeRnd && SHAPE_PRESETS[menuShownShape()].world ? [] : [m.biomeRnd ? 'Random biome' : biomeName(m.biome || 0), ...(otherBiome ? [BIOMES[otherBiome].name] : []), SIZE_PRESETS[menuSize()].name]));
   const extra = [];
   if (!colony) {
     // The rivals' doctrines, unless every one is a Steward (the usual).
@@ -980,6 +980,7 @@ function initMenu() {
   }
   $('m-weather').onchange = () => { setWeatherOn($('m-weather').checked); syncMenu(); sfx('click'); };
   for (const btn of $('m-gfx').children) { btn.dataset.info = GFX_INFO[btn.dataset.v]; btn.onclick = () => { setGfxStep(btn.dataset.v); syncMenu(); sfx('click'); }; }
+  gwarInit(); // (the Global War button: js/worldview.js)
   $('m-reroll').onclick = () => { UI.menu.seed = randomSeed(); syncMenu(); sfx('click'); };
   $('m-saveplanet').onclick = () => {
     savePlanet(menuPlanet()); sfx('place'); toast(`Saved Planet #${UI.menu.seed}: pick it from Saved planets any time.`, 'good'); syncMenu();
@@ -1275,6 +1276,7 @@ function syncMenu() {
   }
   syncPvMods();
   syncPickRows();
+  syncGwar();
   // Random can't be saved as a planet: pick a map type and biome first.
   const rnd = !!(m.shapeRnd || m.biomeRnd);
   $('m-saveplanet').disabled = rnd;
@@ -1342,9 +1344,17 @@ function shapePickRow(row, rnd, shape, np, when = 'when you land') {
   drawThumbOnce(row.querySelector('canvas'), 'shape:' + (rnd ? 'rnd' : shape), (cv) => drawShapeThumb(cv, rnd ? null : SH));
 }
 /** Does map type `shape` set its own look, whatever the biome picked? 'hollow' (The Hollow), 'ring' (The Ring: Argos's), 'orbital' (Orbital platforms: Argos's rules), or false. */
-function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : false) : false; }
+function biomeForced(rnd, shape) { const P = rnd ? null : SHAPE_PRESETS[shape || 0]; return P ? (P.hollow ? 'hollow' : P.asteroids ? 'ring' : P.orbital ? 'orbital' : P.graveyard ? 'grave' : P.vfleet ? 'vfleet' : P.world ? 'world' : false) : false; }
 /** A Biome row (.m-pick), shared likewise: Random or BIOME_ORDER[biome] (`forced`: 'hollow' or 'ring', the map type sets its own look). */
 function biomePickRow(row, rnd, biome, forced, when = 'when you land') {
+  if (forced === 'world') { // (Ithaca I: every region its own)
+    row.querySelector('.m-pick-name').textContent = 'By region';
+    row.querySelector('.m-pick-meta').textContent = 'set by the map';
+    row.dataset.info = 'Ithaca I has every biome of the planet, each in its own region. (The biome you pick here is for other maps.)';
+    row.setAttribute('aria-label', 'Biome: every region its own, set by the map');
+    drawThumbOnce(row.querySelector('canvas'), 'biome:world:' + artCount(), drawGwarMap);
+    return;
+  }
   const ring = forced === 'ring' || forced === 'orbital' || forced === 'grave' || forced === 'vfleet', hollow = !!forced && !ring, mapName = forced === 'orbital' ? 'Orbital platforms' : forced === 'grave' ? 'The Graveyard' : forced === 'vfleet' ? 'The Void Fleet' : 'The Ring';
   if (ring) { rnd = false; biome = BIOME_ORDER.indexOf('lunar'); }
   const bk = BIOME_ORDER[biome];
@@ -1664,7 +1674,7 @@ function pickerKey(e) {
 
 /** A map type at random with room for `want` players (Random, in Custom Game and Observer mode). */
 function randomShape(want) {
-  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && playersFit(i, want) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
+  const pool = SHAPE_PRESETS.map((_, i) => i).filter((i) => shapeLive(i) && !SHAPE_PRESETS[i].noRandom && playersFit(i, want) && !(want === 3 && SHAPE_PRESETS[i].v12)); // (a random free-for-all is never Long haul's 1 vs 2)
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
 }
 function randomBiomeFor(shape, needsMurmur = false) {
@@ -1729,6 +1739,7 @@ function drawShapeThumb(cv, P) {
     ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4; ctx.fillText('?', w / 2, h / 2 + s * 0.02); ctx.shadowBlur = 0;
     return;
   }
+  if (P.world) { drawGwarMap(cv); return; } // (Ithaca I: the atlas itself)
   const i = SHAPE_PRESETS.indexOf(P), d = mapDims({ size: 1, shape: Math.max(0, i), players: P.minPlayers || 2 });
   let s = strHash(P.name);
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -2267,6 +2278,7 @@ function renderPreview(cv, m, p) {
   const caveMask = m.cave || null; // (Hollowgate: the caves are the Hollow's look over their tiles)
   const other = caveMask ? biomeLook('hollow')?.mm : p.st.biome2 ? biomeLook(p.st.biome2)?.mm : null;
   const boundary = other && !caveMask ? biomeBoundary(m.terrain, W, H, p.seed) : 0;
+  const reg = m.region ? BIOME_ORDER.map((b) => (biomeLook(b) || {}).mm || {}) : null, C0 = { ...C };
   const resCol = (r) => (typeof MM_COLORS === 'object' && MM_COLORS[r]) || [220, 220, 220];
   // Paint the tiles at about one image pixel per screen pixel, s by s each.
   const s = clamp(Math.round(k * dpr), 2, 8), IW = W * s, IH = H * s;
@@ -2279,6 +2291,7 @@ function renderPreview(cv, m, p) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const t = j * W + i, terr = T[t], n = 0.96 + 0.08 * hash2(i, j, 91);
     let c, f = n;
+    if (reg) { const q = reg[m.region[t] & 31]; C.ground = q.ground || C0.ground; C.water = C0.water; C.rock = q.rock || C0.rock; C.ramp = q.ramp || C0.ramp; if (m.region[t] & WORLD_SEA) f = n * 0.8; } // (Ithaca I: each tile its region's)
     if (terr === T_WATER) c = C.water;
     else if (typeof T_CHASM !== 'undefined' && terr === T_CHASM) c = C.chasm;
     else if (terr === T_ROCK) c = C.rock;
@@ -2288,7 +2301,7 @@ function renderPreview(cv, m, p) {
       const key = terr === T_GROUND && c === C.ground ? 'ground' : terr === T_WATER ? 'water' : terr === T_ROCK ? 'rock' : null;
       if (key && other[key]) c = mixBiomeRGB(c, other[key], caveMask ? (caveMask[t] ? 1 : 0) : biomeMixAt(i, j, W, H, p.seed, boundary));
     }
-    const r = terr === T_GROUND && Rs[t] ? resCol(Rs[t]) : null;
+    const r = terr === T_GROUND && Rs[t] && !reg ? resCol(Rs[t]) : null; // (Ithaca I: too small to make out, and the regions show better)
     // Cliff edges: a dark lip where the ground drops to the tile below or beside, a light one where it rises.
     const below = j < H - 1 ? t + W : -1, right = i < W - 1 ? t + 1 : -1, above = j > 0 ? t - W : -1;
     const dropB = terr === T_GROUND && below >= 0 && isG(below) && E[below] < E[t] && !Rp[t] && !Rp[below];
@@ -4417,7 +4430,7 @@ function startNewGame(again) {
   enterGame();
   updateHUD();
   placeMinimap();
-  postMsg(ME, S.horde ? hordeBriefing() : opts.mode === 'colony'
+  postMsg(ME, S.horde ? hordeBriefing() : S.region ? worldBriefing() : opts.mode === 'colony'
     ? (BIOMES[S.settings.biome] && BIOMES[S.settings.biome].silent ? `Your bots have landed on ${regionName(S.settings.biome)}. Build, expand and make this moon home.`
       : `Your bots have landed in ${regionName(S.settings.biome)}. Build, expand and make this planet home.`)
     : nColonies() > 2 ? `Your bots have landed. ${rivalsLanded()} Build up fast.`
@@ -11531,7 +11544,7 @@ function refreshRecycle(u) {
   const on = recycling(u), why = on ? '' : recycleWhy(u);
   const label = on ? 'Keep this unit' : 'Recycle this unit';
   const text = on ? `${recyclingNow(u) ? 'Being taken apart at the Bot Foundry' : 'On its way to the Bot Foundry, to be taken apart'} for ${got}. Keep this unit calls it off (so does any other order).`
-    : why || `It goes to the nearest Bot Foundry and is taken apart there (${recycleTime(u.type)} s): ${got} (half of what it took to make) goes into the Foundry's stock, and its place under the robot limit (${S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS}) is free again.`;
+    : why || `It goes to the nearest Bot Foundry and is taken apart there (${recycleTime(u.type)} s): ${got} (half of what it took to make) goes into the Foundry's stock, and its place under the robot limit (${botCap(ME)}) is free again.`;
   if (btn.textContent !== label) btn.textContent = label;
   btn.disabled = !!why;
   btn.classList.toggle('danger', !on);
@@ -12425,7 +12438,7 @@ function refreshPopSheet() {
     const head = `<div class="kv pop-row${o.total ? ' pop-kind' : ''}"${o.total ? ` data-kind="${k}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}" title="${open ? 'Hide' : 'List'} every ${BOTS[k].name} you have"` : ''}><span>${o.total ? `<i class="pop-caret">${open ? '▾' : '▸'}</i>` : ''}<b>${o.total}</b> ${o.total === 1 ? BOTS[k].name : BOTS[k].plural}</span><span>${bits.filter(Boolean).join(' · ') || '–'}</span></div>`;
     return head + (open ? popKindList(k) : '');
   });
-  const cap = S.mode === 'colony' ? MAX_BOTS_COLONY : MAX_BOTS;
+  const cap = botCap(ME);
   let wb = '';
   if (warOn() && BOT_ORDER.some((k) => BOTS[k].army && n[k])) {
     const g = warbotGroups();
@@ -13187,7 +13200,7 @@ function openMsgSheet() {
  * The narrator's first words, for the briefing card of a free game or a multiplayer one (missions keep their own):
  * the terrafall, and the region it came down in (LORE.md's name for the biome).
  */
-function landingLog() { return S && !S.mission ? `${NARRATOR.start} Landing site: ${regionName(S.settings.biome)}.` : ''; }
+function landingLog() { return S && !S.mission ? S.region ? worldLog() : `${NARRATOR.start} Landing site: ${regionName(S.settings.biome)}.` : ''; }
 
 function showBriefing(log) {
   voiceOpening(); // (the Carrier's line as the lander comes down: js/voice.js)
