@@ -1878,9 +1878,10 @@ Proposed for it, none built:
   and Twin Valleys with four each for himself. There a win by territories takes an enemy's home mast first, or its colony.
 - Escorts for a lane (a Destroyer told to keep it open), now that a lane is worth guarding.
 
-Next, in order: **night sweeping east to west** and **regional storms** (the Global War button asks for both already, `moving` and `storms` in `GWAR`,
-js/worldview.js; tried on Ithaca I they work: night takes the 12-minute day to cross it, dust, blizzards and sea storms keep to their regions. When they
-ship, the button's text, How to play, the guide and the README should say so); then ships and aircraft crossing the map's edge,
+**Night sweeping east to west** and **regional storms** are built (Dec 23 2026: README "Moving night and Local storms"; two Rules for Large maps and up,
+and the Global War button turns both on). Open there: is a night that covers a little under a third of the planet enough; a storm that carries lightning to
+towers; sound panned to a storm's side; who gains on Ithaca I itself, where one colony's night comes 3 to 4 minutes after the other's (on smaller maps it
+came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
 

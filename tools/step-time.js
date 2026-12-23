@@ -9,23 +9,23 @@
 //   options, anywhere: root=DIR (another checkout's js/), json=FILE (each step's time, and hashState every 300 ticks: two
 //     versions that play the same print the same `hash`), again=0, why=1 (what each of the longest steps was busy with),
 //     limit=100 (exit code 1 with a step longer than that), victory=territories (or another way to win; Capture without),
-//     supply=1 (Territories with Supply lines), teams=1 (two against two, with players 4)
+//     supply=1 (Territories with Supply lines), teams=1 (two against two, with players 4), skies=1 (Moving night and Local storms on)
 const fs = require('node:fs'), path = require('node:path'), { gunzipSync } = require('node:zlib');
 
-const opt = { root: path.join(__dirname, '..'), again: '1', why: '', json: '', limit: '', victory: '', supply: '', teams: '' }, args = [];
+const opt = { root: path.join(__dirname, '..'), again: '1', why: '', json: '', limit: '', victory: '', supply: '', teams: '', skies: '' }, args = [];
 for (const a of process.argv.slice(2)) { const m = /^(\w+)=(.*)$/.exec(a); if (m && m[1] in opt) opt[m[1]] = m[2]; else args.push(a); }
 const [mode, what] = args, WIN = 150, LONG = 33;
 if ((mode !== 'new' && mode !== 'save') || !what) { console.error('node tools/step-time.js new MAP SEED SIZE MINUTES [players] [level] | save FILE MINUTES   [root= json= again= why= limit=]'); process.exit(2); }
-const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories'].filter((n) => fs.existsSync(path.join(opt.root, 'js', n + '.js'))).map((n) => fs.readFileSync(path.join(opt.root, 'js', n + '.js'), 'utf8')).join('\n');
+const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'territories', 'skies'].filter((n) => fs.existsSync(path.join(opt.root, 'js', n + '.js'))).map((n) => fs.readFileSync(path.join(opt.root, 'js', n + '.js'), 'utf8')).join('\n');
 let save = null;
 if (mode === 'save') { const f = fs.readFileSync(what), o = JSON.parse((what.endsWith('.gz') ? gunzipSync(f) : f).toString()); save = o.game || o; }
-const set = { map: what, seed: +(args[2] || 7), size: +(args[3] ?? 5), players: +(args[5] || 2), level: args[6] || 'warlord', victory: opt.victory || undefined, supply: opt.supply === '1', teams: opt.teams === '1' };
+const set = { map: what, seed: +(args[2] || 7), size: +(args[3] ?? 5), players: +(args[5] || 2), level: args[6] || 'warlord', victory: opt.victory || undefined, supply: opt.supply === '1', teams: opt.teams === '1', skies: opt.skies === '1' };
 const play = new Function('sfx', 'SAVE', 'SET', src + `
 if (SAVE) deserializeGame(SAVE);
 else if (SET) {
   const shape = SHAPE_PRESETS.findIndex((s) => s.name === SET.map);
   if (shape < 0) throw new Error('No such map: ' + SET.map);
-  newGame({ shape, seed: SET.seed, size: SET.size, rough: 2, players: SET.players, humans: [], mode: 'versus', difficulty: SET.level, victory: SET.victory, supply: SET.supply, teams: SET.teams });
+  newGame({ shape, seed: SET.seed, size: SET.size, rough: 2, players: SET.players, humans: [], mode: 'versus', difficulty: SET.level, victory: SET.victory, supply: SET.supply, teams: SET.teams, movingNight: SET.skies, localStorms: SET.skies });
 }
 UPLINK.hold = 1e9; // (an Uplinks save plays on)
 return { step() { simStep(SIM_STEP); }, hash: () => hashState() >>> 0, over: () => S.winner >= 0, tick: () => S.tick, copy: () => serializeGame(), load: (j) => { deserializeGame(j); },

@@ -208,6 +208,7 @@ function qolHudTick() {
   const lvl = n >= lim ? 2 : near ? 1 : 0;
   if (lvl > QOL.botWarn) toast(lvl === 2 ? `Robot limit reached (${lim}): the Bot Foundries stop. Recycle spare robots to make room.` : `${n} of ${lim} robots: close to the robot limit.`, 'warn');
   if (lvl > QOL.botWarn || n < lim * 0.85) QOL.botWarn = lvl;
+  fitTopbar(); // (the limit's count makes the bar longer: js/ui.js)
 }
 
 /* ------------------------------------------------------------------ save slots */
