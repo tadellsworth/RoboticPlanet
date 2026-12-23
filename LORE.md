@@ -1,6 +1,6 @@
 # Terrafall Lore Bible: The Long Silence
 
-Canon reference for Terrafall's story and setting (direction chosen 2026-11-15; timeline moved 100 years later by the owner, 2026-11-19; planet named Ithaca I; the war ravaged Earth, and whether Earth or mankind survived it is never said, the owner, 2026-12-23; set in 2265). The editable working copy is the Claude Doc "Terrafall Lore Bible: The Long Silence"; update this file when the canon changes.
+Canon reference for Terrafall's story and setting (direction chosen 2026-11-15; timeline moved 100 years later by the owner, 2026-11-19; planet named Ithaca I; the war ravaged Earth, and whether Earth or mankind survived it is never said, the owner, 2026-12-23; the planet is being terraformed, said plainly, the owner, 2026-12-23; set in 2265). The editable working copy is the Claude Doc "Terrafall Lore Bible: The Long Silence"; update this file when the canon changes.
 
 ## The pitch
 
@@ -45,9 +45,13 @@ The robots keep time by the Arrival clock. Zero was the day the colony ships wer
 
 ## Ithaca I
 
-Ithaca I is a coral-red world with a bright ring, the fourth planet of a restless orange star called Corvane. From orbit its face looks stitched together: desert, forest, ice and ash lie side by side, each region shaped by where the ring's pieces came down.
+Ithaca I is a coral-red world with a bright ring, circling a restless orange star called Corvane. It is being terraformed, by robots, for people who have not come. From orbit its face looks stitched together: desert, forest, ice and ash, side by side. Climate, the ring's falling pieces and the work so far have shaped each one.
 
-The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The vanguards sent to Ithaca II and beyond have not reported.
+When the orbital survey found it, most of it was bare rock. Much of the rest was violet with the Bloom. The Pathfinder, a robot lander, and the four vanguards after it burned the Bloom back, sowed Earth's grass and trees in the ash and let Earth's animals loose on them. The plan stopped half done when the Accord fell and the war began again. The colonies carry it on, one field at a time, each for itself (see The Pathfinder's garden). The planet then and now: `art/lore/ithaca-then-now.webp`.
+
+The name comes from the Ithaca Catalog, a pre-war list of candidate homeworlds. Ithaca I ranked first, which is why every Sponsor sent a vanguard here. The "I" is its place on that list, not its place round its star. The vanguards sent to Ithaca II and beyond have not reported.
+
+The owner's call, Dec 23, 2026: the game says plainly that the planet is being terraformed, and never numbers it after its star where a player can see it. ("Corvane IV", its old label on the menu and in the Lore guide, read as the name of another planet.) It is Ithaca I, and its star is Corvane.
 
 - **The Ring.** What's left of a moon that broke apart long before the probe arrived. Its pieces still fall in showers the robots call *ringfall*.
 - **Argos.** Ithaca I's surviving moon, still circling, still keeping watch. Its twin broke apart to form the Ring. Argos is a grey, airless field of craters, and the Accord counted it as claimable land, so the Carriers drop Command Bases there too. No Murmur live there: it is the only silent ground the robots have.
@@ -462,7 +466,8 @@ game never confirms them.
 - [x] Where do the surface animals come from? The Pathfinder's garden: Earth life sown from its seed vaults where it
   could take, small native creatures where the land is strange, nothing on Argos (decided by the owner, Nov 17 2026).
 - [x] What was here before the animals? Bare rock and the Bloom, burned back valley by valley and sown from the vaults,
-  a work still half done (the owner, Dec 23 2026; see Before the garden).
+  a work still half done (the owner, Dec 23 2026; see Before the garden). The word for it is terraforming, and the game uses it
+  (the owner, Dec 23 2026; see Ithaca I).
 - [ ] Should the Pathfinder wreck appear as a map landmark? (Held for a later expansion; see IDEAS.md.)
 - [x] Murmur names in the game: the classes adopted so far stay, for now (decided): the Scuttler, the Brute, the
   Leech, the Spitter and the Sapper (named the Delver until Nov 2026: renamed by the owner, after the siege word for
