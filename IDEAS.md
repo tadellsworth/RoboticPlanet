@@ -313,8 +313,24 @@ air war, which come first.
 - **Two players, for now;** a bigger one for four could follow.
 - **Stealth patches of kelp:** a few special patches that hide the robots in them from the enemy. Ordinary kelp is for
   Fiber and hides nothing.
+- **The looks** (picked from three each, https://claude.ai/artifact/R3abtYyfWWMBLKw6sa1fxT): the dome **A, Geodesic**; the
+  waterproofed robots **B, Dry Suit**; the attack sub **B, Pike**, which the cargo sub and the troop sub follow. Nothing is
+  installed; the models are kept, all three looks of each: `renderer/b/pdome.js`, `rob_deep.js` and `attacksub.js`, with
+  the sea laid over them by `renderer/post/ocean/` (`renderer/tools/render_ocean.sh`). The kelp's looks: to be picked.
+- **Animals live down there:** fish, a few sharks, and a giant squid or two. Their looks: to be picked.
+- **The giant squid attacks a submarine occasionally,** and can sink it if nobody comes to help. The rest of the animals
+  are to look at.
 
 **Proposed (not yet the owner's calls):**
+- **The fish and sharks are a sight, not a side,** like the wildlife on land: the game never reads them. Fish scatter from
+  guns and engines and gather round lamps, and sharks circle the wrecks.
+- **The squid's rules:** it keeps to the trench and hunts by sound, so only a sub over a trench with its engines running can
+  be taken; one drifting with them off never is. Every crossing carries a little risk: a few attacks in a full game, never
+  two close together, and it favours neither side. A few seconds' warning first (the fish flee, a great shape rises under
+  the sub), time enough to turn away or go quiet. Then it holds the sub still and crushes it until it sinks, unless enough
+  fire from anyone drives the squid back down first, for a good while. It can't be killed and drops nothing. Unlike the
+  other animals it changes the battle, so it belongs in the simulation (seeded, the same on every screen, in saves), and
+  rivals' subs are taken like anyone's.
 - **Domes:** "Pressure Dome", as Shield Dome is taken. Every Command Base and Outpost comes with one, more can be built.
   Inside: factories, Foundries, farms. Out on the floor: mines, turrets, Walls, roads and rail. It shows its cracks as it
   weakens and can be repaired until it breaks. A building under two domes stays dry when one goes.
@@ -1578,9 +1594,10 @@ The campaign, its globe, landmarks and logs are in (README, Contingency). **Deci
   full length or in 11 turns. The plan, the owner's decisions and how it works: CONTINGENCY.md, *Multiplayer*.
 - Later: the globe greened (stage 5) or flooded (a Sluice).
 - Flavour lines for each landmark are new text in LORE's tone: the owner may want to rewrite them.
-- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). Open: on Ithaca I
-  it has the room it needs on 6 of 24 seeds, only the compact one fits on 11, and on 7 there is no town (rock and water in
-  Greenreach; as before the change). Clearing a few tiles of rock for it would put the whole town in every Global War.
+- **Passenger Town rebuilt as a district** (the owner's pick, look B, Dec 23 2026: README, Contingency). On Ithaca I
+  a little land is cleared for it (the owner, Dec 23 2026: yes to that): the whole town on 21 of 24 planets, from 6, the
+  compact one on 3, from 11, and none without, from 7. What stood in its way: the river runs through its mark on every
+  planet, and round it crags (14 of the 18) or a terrace's edge (4). The last 3 would want about half its ground moved.
 
 ## Contingency: deeper factions with sealed orders (built Dec 22 2026)
 
@@ -1703,10 +1720,10 @@ of its own (stranger, not insects); whether a Murmur night should thin the insec
 - **Wildlife on shifted land** (terraforming stage 2: `wildlife.js` reads the map's biome, not the tile's).
 - **The somber theme** (the owner's direction; for LORE.md when they confirm the wording, since LORE.md is the canon):
   the war is also the suffering of the planet and its animals, a meaningless robot-versus-robot war on behalf of humans
-  who will never arrive; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
+  who have not arrived; and the Murmur were mostly held in homeostasis until the robots came and brought tremendous
   energy to the planet, which feeds the Murmur and makes them ever more dominant. This fits the lore's "the war feeds
-  them" and the Leech's power-draining; check wording so it never states Earth's fate outright ("humans who will never
-  arrive" hints at it: ask the owner before it goes into LORE.md or the game's text).
+  them" and the Leech's power-draining; check wording so it never says whether Earth or mankind survived the war
+  (LORE.md, "The question of Earth").
 - **Fauna: better looks and movement** (the owner, Nov 18 2026): review every animal in js/wildlife.js and rework them
   with the renderer (Claude Design): more detailed models at the game's sizes, day and night, and better motion (walk
   and run cycles, wing beats, grazing and startle poses, flocks that turn together, herds that bunch when they run).
@@ -2186,6 +2203,12 @@ towers; sound panned to a storm's side; who gains on Ithaca I itself, where one 
 came out even). Next, in order: ships and aircraft crossing the map's edge,
 and three and four colonies (these wait until the owner has played it with two: Dec 23 2026). Not decided: Ithaca I or random planets.
 Decided (the owner, Dec 22 2026): 120 robots each on the Global War map (built), 90 elsewhere.
+Decided and built (the owner, Dec 23 2026, "yes let us build an outpost at a held mast"): an Outpost within 6 tiles of any mast you hold, in every Territories game (README
+"Territories"). Open there: a Port at a held mast the same way (today a Ferry founds one by hand, or it goes on the Outpost's land by the shore); bringing the two Workers home again. Workers at home don't take the ferry line over for a job on a shore with no Fuel Station (`walkPick`): once the two have gone home to charge, a repair there waits. Rivals use it too. The same five seeds of Ithaca I without it and
+with it, on Hard: a winner in 2, now in 3 (seed 2 by capture at 50, now by territories at 45; seed 5 by capture at 31, now by territories at 41; seed 7 none after 90, now by
+capture at 25; seeds 3 and 6 none after 60 either way, 3 with a clock running at the end). They put Outposts overseas in all five. (That was before their own rule on sites
+too far to walk to, `aiFarSweep`, was told to leave these alone: it called many off within seconds. On Warlord, seed 2, the west had none up overseas by minute 45 before that, four after, and held 15 to 10, not 11 to 12.)
+To watch: a rival whose Ferries are busy leaves such a site waiting, gives it up after 5 minutes and tries again. Not measured on other maps.
 
 ## Suggestions from the November review (not decided)
 
@@ -2461,7 +2484,7 @@ These wait for a later expansion:
   show over the Lore guide.
 - **Archives.** The main menu's Lore guide (`#screen-lore`) is the archive as it stands, the same for everyone. Next: pages that fill with logs found across games (ark construction updates that stop, the last
   transmission's background noise, the *Wren*'s silent waystation, machine traffic from other Catalog worlds, one signal
-  that matches no robot protocol), so players piece together Earth's fate without ever being told.
+  that matches no robot protocol), so players weigh what the war left of Earth and mankind without ever being told (LORE.md, "The question of Earth": every sign reads both ways).
 
 ### The Murmur as a real enemy
 
@@ -2492,7 +2515,8 @@ uncapped (Nov 26); co-op side by side on Long Haul 2v2. Left / open:
 
 **Owner's direction:** use this to expand **Colony mode** with greening / terraforming goals, and as part of the
 **main campaign** and other campaigns (e.g. Contingency territories greened, campaign chapters with terraforming
-objectives). Check LORE.md before writing the setting's side of it (never state Earth's fate).
+objectives). Check LORE.md before writing the setting's side of it (the war ravaged Earth; never say whether Earth
+or mankind survived it).
 
 **The owner's decisions still in force:**
 - Stage 1 (Nov 26 2026): **Stone supply: keep the split** (raising's Stone by Hauler where a road reaches, else from
@@ -2543,7 +2567,8 @@ infrastructure and city-building game alongside the war.
 
 - **Fits the canon's open door.** LORE.md, "The question of Earth": "Not every ark is accounted for. Human survivors
   stay possible for later expansions." One late ark, off course and decades overdue, is that door. It must still never
-  say what happened to Earth: the passengers left before the end, or don't know, or won't say. Changing the canon
+  say whether Earth or mankind survived the war: the passengers left before the last transmission, or don't know, or
+  won't say. Changing the canon
   (humans on screen) is the owner's call when this is planned; LORE.md is unchanged for now.
 - **What already points here:** the Arrival clock, Passenger Town and the empty shelters, Arrival City
   (megastructure), the Wren's cargo lists (seed stock, school tablets, children's shoes), the Pathfinder's survey

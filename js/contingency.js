@@ -376,7 +376,7 @@ function contTruceAnswer(run, rival, s, price) {
   if (d === 'raider') { const ask = 4; return { yes: price >= ask, price: ask, fickle: true, line: price >= ask ? 'Payment received. We\'ll stay off your roads. For now.' : `Truces cost ${ask}. Everything costs something.` }; }
   return { yes: false, line: '' };
 }
-function contWardenDay(run) { return String(12054 + run.turn * 365).replace(/\B(?=(\d{3})+$)/g, ','); }
+function contWardenDay(run) { return String(12054 + (run.turn - CONT.lastTurn) * 365).replace(/\B(?=(\d{3})+$)/g, ','); }
 
 /** Side s offers rival a truce, paying price Reserve if asked. Returns the answer; a yes starts it at once. */
 function contOfferTruce(run, s, rival, price = 0) {

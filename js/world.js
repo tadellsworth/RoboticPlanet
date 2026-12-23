@@ -5271,7 +5271,13 @@ function landRule(owner, type, t) {
   if (DEFENCE_TYPES.has(type)) return 'Defences only go inside your own border: an Outpost or Keep extends it.';
   if (BDEFS[type] && BDEFS[type].barracks) return 'A Barracks goes inside your own border: an Outpost or Keep extends it.';
   if (type === 'terminal' && nearPost(t % S.W, (t / S.W) | 0)) return ''; // docking at a Trade Post: out wherever it stands (a road still has to reach it)
-  if (!inReach(owner, t) && !(type === 'ramp' && rampByPlan(owner, t))) return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
+  if (!inReach(owner, t) && !(type === 'ramp' && rampByPlan(owner, t))) {
+    if (type === 'outpost' && S.terr && S.terr.post) { // (by a relay mast its side holds: js/territories.js)
+      if (ttyPost(owner, t)) return '';
+      return ttyPost(owner, t, true) ? 'Enemy robots stand at this mast: drive them off first.' : `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track, or within ${TERR.post} tiles of a relay mast you hold.`;
+    }
+    return `Too far out: build within ${BUILD_REACH} tiles of your buildings, roads or track.`;
+  }
   return '';
 }
 
@@ -5858,7 +5864,8 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
   if (S.ramp[t]) return { ok: false, reason: 'Too steep: this is a slope.' };
   // A Ramp is built from either side of its cliff (see rampStands), so it only needs one side your bots can reach.
   const zones = buildZones(owner);
-  if (!zones.has(S.zone[t]) && !(def.ramp && rampSides(t).some((u) => zones.has(S.zone[u]) && !S.bAt[u]))) {
+  const byMast = () => type === 'outpost' && !!S.terr && !!S.terr.post && !!ttyPost(owner, t); // (by a relay mast its side holds, across the water too: js/territories.js)
+  if (!zones.has(S.zone[t]) && !byMast() && !(def.ramp && rampSides(t).some((u) => zones.has(S.zone[u]) && !S.bAt[u]))) {
     return { ok: false, reason: def.ramp ? 'Your bots can\'t reach either side of this cliff yet.'
       : spaceMap() ? 'Your bots cannot reach this spot. Span the gap with a Viaduct, or land Workers here by Dropship: they can build there (an Outpost first).'
       : 'Your bots cannot reach this spot. Find a slope, or build a Ramp from the side they can reach (on another island, hold an Outpost, Drop Outpost or Port there first).' };
@@ -5904,7 +5911,7 @@ function canPlace(owner, type, i, j, skipBlockCheck, axis) {
     if (def.prepaid && !skipBlockCheck && S.players[owner].ai && !canPay(owner, def.cost)) return { ok: false, reason: `Not enough ${missingGoods(owner, def.cost)}.` };
     return { ok: true, reason: '' };
   }
-  if (!roadSide) return { ok: false, reason: 'Haulers need a road to every building: leave a side open where a road can go (open ground no rival holds).' };
+  if (!roadSide && !byMast()) return { ok: false, reason: 'Haulers need a road to every building: leave a side open where a road can go (open ground no rival holds).' };
   if (def.airfield) {
     const rwy = runwayDir(owner, i, j);
     if (!rwy) return { ok: false, reason: `An Airfield needs room for its runway: ${RUNWAY_LEN} tiles of open, level ground of yours in a straight line from it (east, west, north or south), with no road, deposit or building.` };
@@ -6139,7 +6146,7 @@ function placeSite(owner, type, i, j, cost, fromStore, axis) {
   // Walls, Gates, Viaducts (and Ramps a rail line needs) are paid straight from storage: the
   // computer pays now; your plans queue and are paid for as the goods come in (settlePlans).
   if (cost) b.cost = cost;
-  if (fromStore) b.fromStore = true;
+  if (fromStore || (type === 'outpost' && S.terr && S.terr.post && ttyPost(owner, t))) b.fromStore = true; // (by a held mast: no road needed, js/territories.js)
   // A site in the land of a place supplied by air (a Drop Outpost, or an Outpost you set to it) that no road or
   // ferry line from home reaches is supplied by air too.
   if (!storeFunded(b) && S.buildings.some((d) => !d.dead && d.owner === owner && d.airSupply && BDEFS[d.type].terr && dist2(d.x, d.y, i, j) <= sq(BDEFS[d.type].terr + 1) && !onHomeGroup(d))) b.airSupply = true;
@@ -8187,6 +8194,8 @@ function checkSaveIn(o, high = o && o.H) { // (high: the surface's own rows, wit
     if (!M.log.every((e) => obj(e) && fin(e.t) && owner(e.p) && e.p >= 0 && ownKey(TRADE_VALUE, e.give) && ownKey(TRADE_VALUE, e.get) && Number.isInteger(e.n) && e.n >= 0 && Number.isInteger(e.pay) && e.pay >= 0)) bad();
   }
   if (o.mn != null || o.ls != null || (o.mur && o.mur.z != null)) { if (typeof skiesCheckSave !== 'function') bad(); skiesCheckSave(o, bad); } // (Moving night and Local storms: js/skies.js)
+  // (An Outpost site by a relay mast across the water, and the Ferry with its Workers: ttyPostTick.)
+  if (o.buildings.some((b) => b.fw !== undefined && !(Number.isInteger(b.fw) && b.fw >= 1 && b.fw <= 6)) || o.bots.some((u) => u.landing && u.landing.crew !== undefined && !(Number.isInteger(u.landing.crew) && u.landing.crew > 0))) bad();
   if (o.terr != null) { if (typeof ttyCheckSave !== 'function') bad(); ttyCheckSave(o, bad, high); } // (Territories: js/territories.js; the surface alone is shared out, not the caves under it)
   if (o.posts != null) {
     if (!Array.isArray(o.posts) || o.posts.length > 64) bad();

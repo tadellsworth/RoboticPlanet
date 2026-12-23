@@ -649,6 +649,10 @@ mode puts that back (`gwarLeave`) and keeps the war's own settings for the next 
 - **The rest from the seed** (`worldMap`, `WORLD_GROUND` a region): lesser hills and crags, lakes (lava in the Cinderlands: `lavaWater`),
   every resource on every continent, Uranium, three Trade Posts (`worldPosts`: one between the colonies, one each), Uplinks
   if that Victory is picked, and the landmarks of js/landmarks.js in their own territories.
+  Passenger Town has all its streets there on 21 planets of 24 and the compact one on the other 3 (the owner, Dec 23 2026; before, 6, 11 and none on 7):
+  where the land leaves no room, `worldTownRoom` clears the spot near its mark that wants the least (`WORLD_TOWN`: 26 tiles at most under it, 18 on average
+  with the ragged edge), rock to open ground and a terrace to one level. No river, lake, shore, ford, deposit beside it, landmark, nest or base is touched, the
+  territory's mast stands where it would without a town, and nothing that could be walked is shut off.
 - **Each tile's biome**: the layer `S.region` (saved, hashed; null on every other map). The rules ask `biomeAt(t)` (js/world.js);
   what belongs to a whole view (weather, light, birds, wind) asks `viewBiome()`, the region under the middle of the
   screen. Drawing takes each tile's own region (`R.world`, `worldLook`), blended `WORLD_BLEND` tiles across a border.
@@ -4658,6 +4662,19 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     with `share` 60% (to the nearest whole one, `ttyNeed`; of those that count, see Supply lines) runs its clock; `hold` 10 minutes wins (the owner's call, Dec 22 2026; 8 at first) (`S.endHow` 'territories'); below the share it runs
     back at `back` (a quarter of the speed), so the time held adds up, near as with the Uplinks: at full speed games of three and four sides went on for an hour, each clock broken in time. By team (`teamOf`). A colony that is out leaves its territories to a living ally,
     else to no one. Nothing is built within a tile of a mast (`ttyClear`).
+  - *An Outpost at a held mast* (the owner, Dec 23 2026: "yes let us build an outpost at a held mast"; `S.terr.post`, set in every new game with this Victory; a save
+    or a replay from before has none and plays as it did). Whoever holds a mast (its side, in Teams) may put an Outpost, nothing else, within `TERR.post` 6 tiles of it,
+    in that territory, on no-one's ground or its own, past `BUILD_REACH` and across water (`ttyPost`, asked by `landRule` and `canPlace`), but not while an enemy's
+    armed army robot stands by the mast. 6 is one less than an Outpost's ring (7), so the mast stands in its land; every mast tried (628, all maps) has 13 tiles for one or more.
+    Cost and build time are an Outpost's. Its goods come straight from storage (`fromStore`, as a Wall's), so no road is needed, and Workers walk out. A site none can walk to
+    calls a Ferry (`ttyPostTick`, once a second): one tied up at a Port, a spare before the one on a line, takes `TERR.crew` 2 idle Workers to the nearest shore they can walk
+    from (`ttyShore`, `orderCrew`, the voyage in `doLanding` as `landing.crew`); the site's status says what it waits for (`b.fw`, `TTY_POST_SAY`). The Workers stay there, and turn round if the site goes while they sail. An Outpost charges no one. With a ferry line to
+    that shore the chargers at home are the nearest, and `walkPick` turned everyone there away (no walk on to one from there): where no charger stands on the job's own ground (`walkZones`) the walk on is to the
+    Port a ferry line calls at, so they build and mend there, head for it in time, and ride home to charge (only with `S.terr.post`). Those at home still don't take the line over for a job. Losing the mast takes nothing down. Only the Outpost is paid this way: anything else out there needs a road to a store, so across water a Port on that shore.
+    **Build an Outpost here** on the mast's panel picks the spot (`ttyPostSpot`) and gives the ordinary `place` order; placing by hand, a green ring shows where. Rivals: `ttySettle`,
+    the same rule and price; their reach for taking territories is unchanged. One across the water that they already hold gets an Outpost too, one such site at a time, given up after 5 minutes with nobody there. It holds up nothing they build at home (`b.fw`),
+    and no Worker is sent over while they have few, or while a site that comes first (the Outpost they dig from next: `aiDryUp`) wants one of those free. What calls off sites too far to walk to,
+    or idle (`aiFarSweep`, `aiHotSites`), leaves these alone (`ttyByFerry`).
   - *Computer colonies* (`ttyAi`, numbers in `TTY_AI`, bands in `P.tty`), every 4 s. They grow outward (the owner, Dec 22
     2026: "build and capture the zones naturally as they expand, maybe 1 zone past their built-up regions", not a rat race of
     small squads trading far masts). **Reach** (`ttyZones`): a territory is built up with a finished Outpost, Keep, Port or Command
@@ -4671,7 +4688,7 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
     quiet guards home, `P.massFor`) when it is spread out; small guards at those nearest the enemy. One that changed
     hands under `swap` 4 minutes ago it leaves, but for a force twice that (against a clock too, until its last 4 minutes), and scouts or
     a guard that come too late to a mast turn back: without that, one Long haul mast changed hands every 90 seconds between one to three robots. Ordinary marches take a mast they stand by, as
-    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last;
+    ever. By sea (`ttySail`, `ttyPort`) one shore at a time, the next only once it has a Port or building on the last (an Outpost at the mast it holds: `ttySettle`);
     on Ithaca I the sea is whatever it can't walk over (`seaZones`, for `aiBeach` too), so a Viaduct or a ferry line that joins two shores doesn't end its landings. What it
     sends comes out of its garrisons; no bonuses.
   - *Interface*: the card at the top, dotted borders, tint and names from afar and in the command view (open with this
@@ -5800,7 +5817,8 @@ Freight Train's guns pick their own targets (a train isn't a building and passes
   **The Lore guide** (`#screen-lore`, `openLore`/`closeLore`/`initLore` in `js/ui.js`): the small **Lore** button in the
   main menu's bottom row (beside **Feedback**) opens the colony's archive, LORE.md told in twelve pages (Terrafall, The Arrival clock,
   Ithaca I, The atlas, The regions, The four vanguards, The doctrines, Neutral ground, The garden, The Murmur, Accord standards, Your colony),
-  in the archive's own voice: Earth's fate is never stated, only hinted (an unreviewed second reading of "terrafall",
+  in the archive's own voice: the war ravaged Earth, and whether Earth or mankind survived it is left open (LORE.md, "The question of Earth"; The Arrival clock's
+  "What is on file about home"), with hints both ways (an unreviewed second reading of "terrafall",
   "no ark construction update on file after T−14", the *Wren*'s waystation last answering at T−2). It pages like the How
   to play, on the same code (`pagerInit`/`pagerShow`, `HELP_PAGER` and `LORE_PAGER`): it opens on its first page, which
   lists the rest; a picker stays on top, Previous / Next end each page, ← → turn them; Esc, Back or a phone's Back
