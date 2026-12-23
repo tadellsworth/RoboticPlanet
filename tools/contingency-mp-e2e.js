@@ -76,9 +76,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     //  three:   all three walk into the same empty ground; murmur: as beside, on ground the Murmur holds, two allies next door
     const lay = (page, kind) => page.evaluate((kind) => {
       const G = CGP.G, R = G.base, L = (t) => CONT_MAP.links[t].filter((x) => x.kind !== 'orbit' && x.kind !== 'below' && !contIsArgos(x.to)).map((x) => x.to), used = new Set(R.sides.map((s) => s.home));
-      const free = (t) => !used.has(t) && !contIsArgos(t) && t !== CONT_MAP.hollow && R.t[t].home < 0, pick = (n) => { for (let t = 0; t < CONT_MAP.n; t++) if (free(t) && L(t).filter(free).length >= n) { const N = L(t).filter(free).slice(0, n); used.add(t); N.forEach((x) => used.add(x)); return [t, ...N]; } return null; };
+      const free = (t) => !used.has(t) && !contIsArgos(t) && t !== CONT_MAP.hollow && R.t[t].home < 0, near = (t) => R.sides.some((s, i) => !contHere(R, i) && CONT_MAP.links[t].some((x) => x.to === s.home)), pick = (n, far) => { for (let t = 0; t < CONT_MAP.n; t++) if (free(t) && !(far && near(t)) && L(t).filter(free).length >= n) { const N = L(t).filter(free).slice(0, n); used.add(t); N.forEach((x) => used.add(x)); return [t, ...N]; } return null; };
       const put = (id, t) => { const g = contGroup(R, id); g.at = t; R.t[t].owner = g.side; R.t[t].murmur = 0; }, clear = (t) => { R.t[t].owner = -1; R.t[t].murmur = 0; R.t[t].fort = 0; R.t[t].mega = null; };
-      const [a, a2] = contGroups(R, 0).map((g) => g.id), [b, b2] = contGroups(R, 1).map((g) => g.id), P = pick(2), Q = pick(2), O = {};
+      const [a, a2] = contGroups(R, 0).map((g) => g.id), [b, b2] = contGroups(R, 1).map((g) => g.id), P = pick(2, true), Q = pick(2), O = {}; // (far: no computer's home next door, or it might walk in as well)
       R.orders = {}; R.opts.events = false; R.event = R.nextEvent = null; R.offers = [];
       for (const s of [2, 3]) for (const g of contGroups(R, s)) g.at = R.sides[s].home;
       if (kind === 'against') { clear(P[0]); put(a, P[1]); put(b, P[2]); O[0] = [a, P[0]]; O[1] = [[b, P[0]]]; O[0] = [[a, P[0]]]; }
@@ -86,7 +86,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (kind === 'against') { put(b2, Q[1]); O[1].push([b2, foe]); }
       else { put(a, Q[1]); put(b, Q[2]); O[0] = [[a, foe]]; O[1] = []; }
       if (kind === 'three' || kind === 'murmur') {
-        const c = contGroups(R, 2)[0].id, W = pick(3); clear(W[0]); R.t[foe].owner = -1; R.t[foe].fort = 0;
+        const c = contGroups(R, 2)[0].id, W = pick(3, true); clear(W[0]); R.t[foe].owner = -1; R.t[foe].fort = 0;
         put(a, W[1]); put(b, W[2]); put(c, W[3]); O[0] = [[a, W[0]]]; O[1] = kind === 'three' ? [[b, W[0]]] : []; O[2] = kind === 'three' ? [[c, W[0]]] : [];
         if (kind === 'murmur') R.t[W[0]].murmur = 2;
       }
@@ -320,6 +320,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check('one withdraws: back on the globe, the others fight on', await until(C, () => CG.on && !UI.inGame, null, 30000) && await until(A, () => MP.on && S.players[2].out && S.winner < 0), await at());
       const t = await A.evaluate(() => S.tick);
       check('...in step', await until(A, (t) => S.tick > t + 60, t, 30000) && await until(B, (t) => S.tick > t + 60, t, 30000) && await A.evaluate(() => MP.desyncs) === 0, await at());
+      check('Withdraw while the computer holds your base (you fell behind) says so', await B.evaluate(() => { const f = mpAINow; mpAINow = () => true; contWithdraw(); mpAINow = f; return UI.inGame && !S.players[ME].out && [...document.querySelectorAll('.toast')].some((t) => /holding your base/.test(t.textContent)); }));
       await B.evaluate(() => { document.getElementById('btn-pause').click(); document.getElementById('p-withdraw').click(); document.getElementById('p-withdraw').click(); });
       check('the next one does: the last has won it', await all(() => CG.on && !UI.inGame && Object.keys(CGP.G.C.play).length === 0, null, 30000) && await same(A, B) && await same(A, C), await at());
       check('...by everybody\'s count', await C.evaluate(() => { const R = CGP.G.base, L = R.battles.concat(...R.reports.map((r) => r.battles || [])); return R.turn > 1 ? R.t[LAID.at] !== undefined : L.some((b) => b.result && b.result.winner === 0); }));

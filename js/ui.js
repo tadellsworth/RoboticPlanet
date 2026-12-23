@@ -2817,6 +2817,7 @@ const SHEET_KEYS = {
   'sh-toff-stream': ['u', 'Remove the Streamliner refit'],
   'sh-toff-armor': ['u', 'Remove the armor'],
   'sh-trackto': ['t', 'Lay track to another Rail Station'],
+  'sh-linkrail': ['l', 'Link a cave by rail'],
   'sh-cyard': ['y', 'Add a container yard'],
   'tr-all': ['v', 'Select all trains'],
   'tr-none': ['x', 'Clear the selection'],
@@ -3214,9 +3215,9 @@ function initKeyboard() {
       return;
     }
     // Ctrl+Z (Cmd+Z) on the map, for a few seconds after placing a building: the Undo chip (takes the site back).
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && R.mode === 'normal' && !topScreen() && siteUndoNow()) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && R.mode === 'normal' && !topScreen() && (undoNow() || (S && S.ug))) {
       e.preventDefault();
-      undoLastSite();
+      if (!undoLastSite()) linkUndoLate();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3248,6 +3249,7 @@ function initKeyboard() {
     if (R.mode === 'strike' && (k === 'b' || k === 'n')) { e.preventDefault(); setStrikeKind(k === 'n' ? 'napalm' : 'bomb'); return; }
     // Planning a Bore: Backspace takes the last point back (js/tunnel.js).
     if (R.mode === 'bore' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); boreUndo(); return; }
+    if (R.mode === 'hublink' && (k === 'backspace' || k === 'delete')) { e.preventDefault(); linkBack(); return; } // (choosing where a rail link goes: js/hubs-ui.js)
     // In the Terraform mode a tool's letter switches to it (R, L, F, H, C: js/terraform.js).
     if (tfKey(k)) { e.preventDefault(); return; }
     // A key on the open panel's buttons (SHEET_KEYS) presses that button.
@@ -3506,26 +3508,29 @@ function siteUndoNow() {
 function siteUndoTick() {
   const el = $('undo-site');
   if (!el) return;
-  const U = UI.inGame && R.mode === 'normal' ? siteUndoNow() : null;
+  const U = UI.inGame && R.mode === 'normal' ? undoNow() : null, what = U && (U.link ? 'Rail link' : BDEFS[U.b.type].name);
   if (el.hidden !== !U) el.hidden = !U;
   if (!U) return;
   if (!el.onclick) el.onclick = () => undoLastSite();
-  const key = `${U.b.id}:${Math.ceil(U.left)}`;
+  const key = `${U.link ? 'link' + U.link : U.b.id}:${Math.ceil(U.left)}`;
   if (el.dataset.key !== key) {
     el.dataset.key = key;
     // (its parts are made once and only written into: made again each second, a click on one of them was lost)
     if (!el.firstChild) el.innerHTML = `<b>Undo</b><span class="us-name"></span><span class="us-n"></span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘Z' : 'Ctrl+Z'}</kbd><i class="us-bar"></i>`;
-    el.querySelector('.us-name').textContent = BDEFS[U.b.type].name;
+    el.querySelector('.us-name').textContent = what;
     el.querySelector('.us-n').textContent = `${Math.ceil(U.left)}s`;
-    el.title = `Take the ${BDEFS[U.b.type].name} back: everything spent on it comes back`;
+    el.title = `Take the ${what} back: everything spent on it comes back`;
   }
   el.style.setProperty('--us-left', (U.left / SITE_UNDO).toFixed(3));
 }
 
-/** Undo on the chip (or Ctrl+Z): the newest site placed is taken back, its goods refunded. False if there's none to take back. */
+/** What Undo takes back now: the newest site, or the rail link just ordered (linkUndoNow, js/hubs-ui.js) if that is newer. */
+function undoNow() { const a = siteUndoNow(), b = S && S.ug ? linkUndoNow() : null; return a && b ? (a.left > b.left ? a : b) : a || b; }
+/** Undo on the chip (or Ctrl+Z): the newest site placed (or rail link ordered) is taken back, its goods refunded. False if there's none to take back. */
 function undoLastSite() {
-  const U = siteUndoNow();
+  const U = undoNow();
   if (!U) return false;
+  if (U.link) { linkUndo(U.link); siteUndoTick(); return true; }
   UI.siteUndo.pop();
   const id = U.b.id, name = BDEFS[U.b.type].name;
   act('undoSite', [id], (r) => {
@@ -3634,7 +3639,7 @@ function refreshSelection() {
   set('selbar-group', `Save<span class="sl-long"> as</span> group ${nextGroupNo()}`);
   // (Graders only: their right-click, GRADER_HAND)
   const mouseHint = bar.querySelector('.sel-mouse'), gOnly = UI.sel.every((id) => { const v = getE(id); return v && BOTS[v.type].grader; });
-  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : SEL_MOUSE_HINT;
+  const mh = gOnly ? 'Right-click open ground: it drives there and waits. Right-click one of your unbuilt Earthworks or Ramp sites: it works that one. Its panel\'s Back to automatic lets it pick its own jobs. Esc clears.' : typeof contUnitHint === 'function' && contUnitHint(UI.sel) || SEL_MOUSE_HINT;
   if (mouseHint.textContent !== mh) mouseHint.textContent = mh;
   $('sel-undo').hidden = !undo;
   // Recycle: these robots to the Bot Foundry, to be taken apart (several: a second tap within 3 s).
@@ -3683,6 +3688,7 @@ function onSelectBox(box, add, armed) {
  */
 function onMapCommand(i, j, wx, wy, done) {
   if (UI.inGame && R.mode === 'bore') { boreUndo(); return; } // (planning a Bore: right-click takes the last point back, js/tunnel.js)
+  if (UI.inGame && R.mode === 'hublink') { linkBack(); return; } // (choosing where a rail link goes: js/hubs-ui.js)
   if (UI.inGame && (R.mode === 'assault' || R.mode === 'deploy')) { sfx('click'); setMode('normal'); return; } // (picking an assault run's drop or a station's spot: right-click cancels)
   if (!UI.inGame || uiFrozen() || R.mode !== 'normal') return;
   // Your Ferry, its panel open (nothing else picked): right-click open water, a spot on the shore or one of your Ports to sail it there.
@@ -4094,6 +4100,7 @@ function keyPan(dt) {
     g.t -= dt;
     if (INPUT.gesture || R.keys.size || UI.mmDrag || g.t <= 0 || Math.hypot(g.x - R.cam.x, g.y - R.cam.y) * R.cam.z < 0.5) UI.glide = null;
   }
+  if (R.linkLow && !UI.glide && R.mode !== 'hublink') { R.linkLow = false; clampCam(); } // (the map back inside its edges after a rail link was chosen)
   paintScroll(dt);
   let dx = 0, dy = 0;
   for (const k of R.keys) if (PAN_KEYS[k]) { dx += PAN_KEYS[k][0]; dy += PAN_KEYS[k][1]; }
@@ -5536,6 +5543,7 @@ function setMode(mode, keepPlan) {
   if (mode !== 'bpplace') UI.bpPlace = null;
   if (mode !== 'terra') UI.tf = null; // (a Terraform plan never sent is dropped: it cost nothing)
   if (mode !== 'bore') UI.bore = null; // (a Tunneler's Bore never sent: js/tunnel.js)
+  if (mode !== 'hublink' && UI.link) linkDone(); // (a rail link between caves never agreed: js/hubs-ui.js)
   if (UI.bpOffer && mode !== 'normal') { UI.bpOffer = null; bpOfferShow(); }
   $('btn-road').classList.toggle('on', mode === 'road');
   $('btn-attack').classList.toggle('on', mode === 'attack');
@@ -5552,7 +5560,8 @@ function setMode(mode, keepPlan) {
 
 /** "14 tiles north-east" from building a to building b. */
 function dirText(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y, d = Math.round(Math.hypot(dx, dy));
+  const lv = S.ug ? ugRow(Math.floor(b.y)) - ugRow(Math.floor(a.y)) : 0; // (one of them down in a cave: measured as if it lay on the other's level)
+  const dx = b.x - a.x, dy = b.y - a.y - lv * (S.ug ? S.ug.k : 0), d = Math.round(Math.hypot(dx, dy));
   const ns = dy < -Math.abs(dx) * 0.4 ? 'north' : dy > Math.abs(dx) * 0.4 ? 'south' : '';
   const ew = dx > Math.abs(dy) * 0.4 ? 'east' : dx < -Math.abs(dy) * 0.4 ? 'west' : '';
   return `${d} tile${d === 1 ? '' : 's'} ${ns && ew ? ns + '-' + ew : ns || ew || 'away'}`;
@@ -7240,6 +7249,7 @@ function recallAllWarbots() {
 function confirmBanner() {
   if (R.mode === 'terra') { tfConfirm(); return; }
   if (R.mode === 'bore') { boreConfirm(); return; } // (js/tunnel.js)
+  if (R.mode === 'hublink') { linkConfirm(); return; } // (js/hubs-ui.js)
   if (R.mode === 'aim') { fireAimed(); return; }
   if (R.mode === 'bppick') { if (UI.bpPick && UI.bpPick.size) bpSave([...UI.bpPick]); return; }
   if (R.mode === 'bpplace') { bpPlaceNow(); return; }
@@ -7422,6 +7432,8 @@ function onMapTap(i, j, wx, wy) {
   if (!UI.objCollapsed && !UI.objManual && !S.mission && !isWide()) { UI.objCollapsed = true; UI.objAuto = true; UI.hudT = 0; }
   if (R.mode === 'scorch') { scorchTap(i, j); return; }
   if (R.mode === 'bore') { boreTap(i, j); return; } // (a Tunneler's Bore: js/tunnel.js)
+  if (R.mode === 'hublink') { linkTap(i, j, wx, wy); return; } // (where a rail link between caves goes: js/hubs-ui.js)
+  if (R.mode === 'normal' && S.ug && typeof linkNameTap === 'function' && linkNameTap(i, j, wx, wy)) return; // (a cave's name: its panel)
   if (R.mode === 'terra') { tfTap(i, j); return; } // (a Terraform plan: js/terraform.js)
   if (R.mode === 'bppick') { bpPickTap(i, j, wx, wy); return; } // (blueprints: js/blueprint.js)
   if (R.mode === 'bpplace') { bpPlaceTap(i, j); return; }
@@ -9358,7 +9370,7 @@ function sheetCols() {
  */
 const SHEET_EYEBROW = { build: 'Construction', army: 'Command · Army', air: 'Command · Air', agroup: 'Army group', agsel: 'Command · Army', cmdnew: 'Command · Army', pop: 'Command · Robots', trains: 'Command · Trains', wf: 'Command · Workforce',
   econ: 'Command · Economy', green: 'Command · Greening', msgs: 'Command · Log', goals: 'Command · Goals', upg: 'Command · Upgrades', bp: 'Construction · Blueprints', ally: 'Command · Ally', bot: 'Unit', rally: 'Command · Army',
-  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', bridge: 'Orbital platforms', space: 'Neutral · Space' };
+  move: 'Command · Army', res: 'Survey', soil: 'Survey', road: 'Paths', post: 'Neutral', uplink: 'Neutral', terr: 'Territory', cave: 'Under the map', bridge: 'Orbital platforms', space: 'Neutral · Space' };
 function sheetEyebrow(kind, id) {
   const head = $('sheet-body').querySelector('.sheet-title'), h3 = head && head.querySelector('h3');
   if (!h3 || head.querySelector('.sh-eye')) return;
@@ -9406,6 +9418,7 @@ function sheetSpot() {
   if (k === 'agroup') { const g = agById(id), r = g && rallyById(g.flag); return r ? { x: r.x, y: r.y } : null; }
   if (k === 'move' || k === 'res' || k === 'road' || k === 'soil' || k === 'post' || k === 'uplink') return { x: (id % S.W) + 0.5, y: ((id / S.W) | 0) + 0.5 };
   if (k === 'terr') { const m = S.terr && S.terr.m[id - 1]; return m ? { x: m.x + 0.5, y: m.y + 0.5 } : null; }
+  if (k === 'cave') { const c = S.ug && S.ug.c[id - 1]; return c ? { x: c.x + 0.5, y: c.y + (ugOn() ? S.ug.k : 0) + 0.5 } : null; } // (js/hubs-ui.js)
   if (k === 'bridge') { const B = S.orb && S.orb.br[id]; return B ? { x: (B.x0 + B.x1 + 1) / 2, y: (B.y0 + B.y1 + 1) / 2 } : null; } // (Orbital platforms: the middle of the bridge)
   return null;
 }
@@ -9901,6 +9914,10 @@ function openBuildingSheet(b) {
     <div class="owner"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${ownerLabel(b.owner)}</div>${b.type === 'lander' ? `<div class="flavor clock">${ARRIVAL_CLOCK}</div>` : ''}</div></div>
     ${roadFirst ? '<div id="sh-road"></div>' : ''}<p class="desc">${desc}</p><div class="status" id="sh-status"></div>${mine && ((def.inp && !def.pump) || whyConsumer(b)) ? '<div id="sh-why"></div>' : ''}<div id="sh-dyn"></div>${def.portal ? '<div id="sh-tun"></div>' : ''}${mine ? '<div id="sh-fix"></div>' : ''}`;
   if (mine) {
+    // Lay track to… (startTrackTo): from this Rail Station to another of yours, by the best route. With caves under the map, Link by rail
+    // beside it (js/hubs-ui.js), and both right at the top.
+    const trackToBtn = '<div class="actions"><button class="btn" id="sh-trackto" title="Then click another of your Rail Stations: the best track route between the two is planned (T)">Lay track to…</button>' + (S.ug && typeof linkStart === 'function' ? '<button class="btn" id="sh-linkrail" title="Then click a cave you know: a tunnel to it, the track, its Rail Station and a train are planned and built for you (L)">Link by rail</button></div><div id="sh-linkinfo"></div>' : '</div>');
+    if (S.ug && def.station && !def.terminal) html += trackToBtn;
     if (def.airfield && b.built && b.owner === ME) html += airfieldSection(b); // its planes and air drops first
     if (def.pad && b.built) html += padSection(b); // (a Launch Pad's craft: js/space-ui.js)
     if (def.magterm && b.built && mine) html += magSection();
@@ -9914,15 +9931,13 @@ function openBuildingSheet(b) {
       ${def.pad ? `<p class="hint">Spacecraft are built here, a round of parts every ${YARD.work} s (1 Alloy and 1 Chip; a Gunship's 2 and 2): ${def.yard.map((k) => `${BOTS[k].plural} ${BOTS[k].parts}`).join(', ')} rounds. Haulers bring the parts. Each one is based on this pad, ${SPACE.holds} to a pad; orders past that wait until there is room.</p>` : ''}<p class="hint"${def.pad ? ' hidden' : ''}>${def.magterm ? `Maglev Pods are built here, two rounds of parts (2 Alloy, 1 Chip) every ${YARD.work} s each: 4 Alloy and 2 Chips a pod, ${MAGLEV.perLine} to a line. Haulers bring the parts (or a conveyor from storage beside it). A new pod docks here and runs the line by itself.` : ''}${def.magterm ? '' : def.port ? 'Ships are built here' : def.airfield ? 'Planes are built here' : 'Freight Trains are built here'}${def.magterm ? '' : `, a round of parts (1 Alloy, 1 Chip${def.port ? '; a Destroyer\'s 2 Alloy, 1 Chip and 1 Fuel' : ''}) every ${YARD.work} s:`} ${def.magterm ? '' : def.yard.map((k) => `${BOTS[k].plural.toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${BOTS[k].parts}`).join(', ') + ' rounds. Haulers bring the parts. '}${def.magterm ? '' : def.port ? 'Each one puts to sea from this Port.' : def.airfield ? `The hangar holds ${Object.entries(AIRFIELD_HOLDS).map(([k, n]) => `${n} ${n === 1 ? BOTS[k].name : BOTS[k].plural}`).join(' and ')}; orders past that wait as spares, built when one is lost. An Airship takes no spot: it flies off to a line between two Mooring Masts.` : 'Each one rolls out onto this station\'s track, so the Bot Foundry never needs a railway.'}</p>`;
     if (def.terminal && b.built) html += '<div class="section-label">Trade route <span class="label-note" id="sh-trade-next"></span></div><div id="sh-trade"></div>' +
       '<div class="section-label">Market board <span class="label-note">one for every colony: what each good sells for and costs</span></div><div class="board" id="sh-market"></div><p class="hint" id="sh-trade-hint"></p>';
-    // A Rail Station: its line, what it stocks automatically, and its conveyors; Lay track to… (startTrackTo): from this
-    // station to another of yours, by the best route.
-    const trackToBtn = '<div class="actions"><button class="btn" id="sh-trackto" title="Then click another of your Rail Stations: the best track route between the two is planned (T)">Lay track to…</button></div>';
+    // A Rail Station: its line, what it stocks automatically, and its conveyors.
     if (def.station && !def.terminal && b.built && mine) {
-      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>${trackToBtn}<p class="hint line-stats" id="sh-line"></p>
+      html += `<div class="section-label">Railway</div><div class="status" id="sh-rail-status"></div>${S.ug ? '' : trackToBtn}<p class="hint line-stats" id="sh-line"></p>
         <div class="seg" id="sh-auto"><button data-v="1">Auto supply</button><button data-v="0">Off</button></div>
         <p class="hint" id="sh-rail-hint"></p>`;
     }
-    if (def.station && !def.terminal && !b.built && mine) html += trackToBtn; // (a station's site: track can be planned to it already)
+    if (def.station && !def.terminal && !b.built && mine && !S.ug) html += trackToBtn; // (a station's site: track can be planned to it already)
     // A Mooring Mast: its Airship line, its Airships, its Fuel, and what it stocks automatically.
     if (def.mast && b.built && mine) html += mastSection();
     // A Depot: what it stocks automatically for a Road Train to bring.
@@ -10047,6 +10062,7 @@ function openBuildingSheet(b) {
     if (def.works && b.built) html += '<div class="section-label">Refits</div><div id="sh-refit"></div>';
     if ((def.lab || def.works) && b.built && b.owner === ME) html += '<button class="btn ghost" id="sh-upgall">All upgrades (⇧I)</button>';
     if (b.type === 'foundry' && b.built) {
+      if (S.contingency && typeof contUnitBlock === 'function') html += contUnitBlock(b); // (your callsign's own unit: js/contingency-units-ui.js)
       html += `<div class="section-label orders-label">Order bots</div>
         <div class="seg" id="sh-omode"><button data-v="turns">Take turns</button><button data-v="first">Top of the list first</button></div>
         <div id="sh-orders"></div>
@@ -10171,6 +10187,7 @@ function openBuildingSheet(b) {
     });
     if ($('sh-aim')) $('sh-aim').onclick = () => { sfx('click'); startAim(b); };
     if ($('sh-trackto')) $('sh-trackto').onclick = () => startTrackTo(b);
+    if ($('sh-linkrail')) $('sh-linkrail').onclick = () => linkStart(tIdx(b.x, b.y)); // (caves linked by rail: js/hubs-ui.js)
     if ($('sh-alltrains')) $('sh-alltrains').onclick = () => { sfx('click'); openTrainsSheet(); }; // (a Rail Station's: the Trains panel, Shift+U)
     if ($('sh-cyard')) $('sh-cyard').onclick = () => act('yardAdd', [b.id], (why) => {
       if (why) { sfx('error'); toast(why, 'warn'); return; }
@@ -10878,6 +10895,7 @@ function refreshBuildingSheet(b) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     renderMagSection(b);
   }
+  if (S.ug && $('sh-linkinfo')) linkStationInfo(b); // (its links through the caves: js/hubs-ui.js)
   if ($('sh-rail-status')) {
     for (const btn of $('sh-auto').children) btn.classList.toggle('on', (btn.dataset.v === '1') === !b.autoOff);
     $('sh-rail-status').innerHTML = railStatusText(b);
@@ -10929,6 +10947,7 @@ function refreshBuildingSheet(b) {
   if ($('sh-tk-n')) refreshDepotVans(b);
   if ($('sh-mode')) for (const btn of $('sh-mode').children) btn.classList.toggle('on', btn.dataset.v === b.mode);
   if ($('sh-omode')) for (const btn of $('sh-omode').children) btn.classList.toggle('on', btn.dataset.v === (b.omode === 'first' ? 'first' : 'turns'));
+  if ($('sh-cu-b')) contUnitBlockTick(b);
   if ($('sh-orders')) {
     // The bot being built now (or next) is marked in the list.
     const next = hasOrders(b) ? nextBotKind(b) : null;
@@ -11111,7 +11130,7 @@ function refreshUpgrades() {
 function renderFoundryOrders(b) {
   const el = $('sh-orders');
   if (!el) return;
-  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
+  const versus = warOn(), shows = (k) => (versus || !BOTS[k].war) && !BOTS[k].sea && !BOTS[k].rail && !BOTS[k].air && !BOTS[k].troop && !BOTS[k].special, kinds = foundryList(b).filter(shows); // ships, trains and planes come from yards
   el.innerHTML = kinds.map((k, i) => `<div class="order-row" data-k="${k}">
     <span class="order-move"><button class="btn ghost" data-k="${k}" data-m="-1" aria-label="Move ${BOTS[k].plural} up" ${i ? '' : 'disabled'}>▲</button><button class="btn ghost" data-k="${k}" data-m="1" aria-label="Move ${BOTS[k].plural} down" ${i < kinds.length - 1 ? '' : 'disabled'}>▼</button></span>
     <span>${BOTS[k].plural}<small id="sh-o-${k}">none queued</small></span>
@@ -11186,6 +11205,7 @@ function murmurActivity(u) {
 function botActivity(u) {
   const t = u.task;
   if (BOTS[u.type].wild) return murmurActivity(u);
+  if (BOTS[u.type].special && typeof contUnitDoing === 'function') { const d = contUnitDoing(u); if (d) return d; } // (js/contingency-units-ui.js)
   if (BOTS[u.type].airship) { const st = shipStatus(u); return st[0].toUpperCase() + st.slice(1); }
   if (BOTS[u.type].craft) { const st = craftStatus(u); return st[0].toUpperCase() + st.slice(1); } // (js/space-ui.js)
   if (BOTS[u.type].magpod) { const st = podStatus(u); return st[0].toUpperCase() + st.slice(1); }
@@ -12469,7 +12489,7 @@ function refreshPopSheet() {
     else add(u.type, 'free');
   }
   const part = (o, k, label) => (o[k] ? `${o[k]} ${label}` : '');
-  const rows = BOT_ORDER.filter((k) => n[k] || ((warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
+  const rows = BOT_ORDER.filter((k) => n[k] || (!BOTS[k].special && (warOn() || !BOTS[k].war) && (navalOk() || !BOTS[k].naval))).map((k) => {
     const o = n[k] || { total: 0 };
     const bits = BOTS[k].army
       ? [part(o, 'garrison', 'in garrisons'), part(o, 'field', 'in the field'), part(o, 'noAmmo', BOTS[k].flame ? 'out of Fuel' : BOTS[k].arc ? 'out of bolts' : 'out of Ammo'), part(o, 'recycling', 'going to be recycled')]
@@ -12547,7 +12567,7 @@ function popKindList(k) {
 /** Show in Your robots: the camera goes to robot `id` (to the building, for one inside), its panel opens, and one you can give orders to is selected. */
 /** An army robot's rank (VET) and how far it is to the next, for its panel. '' for any other robot. */
 function vetRows(u) {
-  if (!isArmy(u)) return '';
+  if (!isArmy(u) || BOTS[u.type].special) return ''; // (a special unit has no gun to earn a rank with)
   const r = u.vet || 0, top = VET.at.length - 1, xp = Math.floor(u.xp || 0);
   if (r >= top) return `<div class="kv"><span>Rank</span><span>${VET.names[r]} (top rank): it mends itself between fights</span></div>`;
   const lo = VET.at[r], hi = VET.at[r + 1], pct = Math.round((100 * (xp - lo)) / (hi - lo));
@@ -12666,12 +12686,12 @@ function refreshSheet() {
     $('sh-dyn').innerHTML = `<div class="kv"><span>Health</span><span>${Math.ceil(u.hp)} / ${u.maxHp}</span></div>` + vetRows(u) +
       (BOTS[u.type].magpod ? `<div class="kv"><span>Power</span><span>${u.magTo ? (u.crawl ? 'none: crawling at a Worker\'s pace' : 'from the Generators by the Terminals') : u.inside && magPartner(getE(u.inside) || {}) ? (magLinePowered(getE(u.inside)) ? 'the line is powered' : 'the line has no power: it would crawl') : 'no line'}</span></div><div class="kv"><span>Hold</span><span>${u.cargo ? sumValues(u.cargo) : 0} of ${BOTS[u.type].carry} goods</span></div>` :
       BOTS[u.type].rail ? `<div class="kv"><span>Power</span><span>from the track: no charging or Fuel</span></div>` :
-      BOTS[u.type].wild ? '' : // (the Murmur: no battery)
+      BOTS[u.type].wild || BOTS[u.type].special ? '' : // (the Murmur: no battery)
       `<div class="kv"><span>${tankOf(u) ? 'Fuel tank' : 'Battery'}</span><span>${bat}%${bat < BATTERY.critical ? (tankOf(u) ? ' (empty: crawling)' : ' (flat: slow and weak)') : bat < BATTERY.low ? ' (low)' : ''}</span></div>` +
       `<div class="bar battery"><div style="width:${bat}%;background:${bat < BATTERY.critical ? '#ff4d4d' : bat < BATTERY.low ? '#ffb347' : '#7ee08a'}"></div></div>`) +
       (BOTS[u.type].craft ? craftRows(u) : BOTS[u.type].airship ? airshipRows(u) : BOTS[u.type].air ? `<div class="kv"><span>Fuel</span><span>fills up at its Airfield, one Fuel ${planeFill(u)}% of the tank (${tankFuel(u, 100)} to fill it now)${BOTS[u.type].bomber ? `; each sortie takes ${BOMBER.fuel} Fuel on top (${NAPALM.fuel} more with napalm)` : ''}; a full tank reaches ${planeReach(u)} tiles out and back</span></div>` : '') +
       (BOTS[u.type].destroyer ? `<div class="kv"><span>Magazine</span><span>${dMag(u)} / ${DESTROYER.mag} shells${dMag(u) <= 0 ? ' (empty: heading for a Port to rearm)' : ''}</span></div>` : '') +
-      (BOTS[u.type].shield ? shieldRows(u) : '') +
+      (BOTS[u.type].shield ? shieldRows(u) : '') + (BOTS[u.type].special && typeof contUnitRows === 'function' ? contUnitRows(u) : '') +
       (BOTS[u.type].flame ? `<div class="kv"><span>Flame tank</span><span>${Math.round(u.gel ?? refitVal(u.owner, 'torch', 'tank'))} / ${refitVal(u.owner, 'torch', 'tank')} seconds of fire${(u.gel ?? refitVal(u.owner, 'torch', 'tank')) <= 0.05 ? ' (empty: going to refill with Fuel)' : ''}</span></div>` +
         `<div class="bar battery"><div style="width:${Math.round(100 * (u.gel ?? refitVal(u.owner, 'torch', 'tank')) / refitVal(u.owner, 'torch', 'tank'))}%;background:#ff8a2a"></div></div>` : '') +
       (BOTS[u.type].arc ? `<div class="kv"><span>Capacitors</span><span>${Math.floor(u.gel ?? refitVal(u.owner, 'arccaster', 'cells'))} / ${refitVal(u.owner, 'arccaster', 'cells')} bolts${(u.gel ?? refitVal(u.owner, 'arccaster', 'cells')) < 1 ? ' (empty: going to recharge with Crystal)' : ''}</span></div>` +
@@ -12732,6 +12752,8 @@ function refreshSheet() {
       (L ? `<div class="kv"><span>From your Command Base</span><span>${dirText(L, u)}</span></div>` : '');
   } else if (UI.sheetKind === 'terr') {
     refreshTerrSheet(); // (js/territories-ui.js)
+  } else if (UI.sheetKind === 'cave') {
+    refreshCaveSheet(); // (js/hubs-ui.js)
   } else if (UI.sheetKind === 'bridge') {
     const k = UI.sheetFor, B = S.orb && S.orb.br[k];
     if (!B) { closeSheet(); return; }
@@ -12948,6 +12970,7 @@ function updateHUD() {
   $('btn-msgs').hidden = !UI.msgLog.length || (!UI.objCollapsed && !isWide());
   updateEventCard();
   updateStormCard(); // (Local storms: js/skies-draw.js)
+  if (S.ug || !$('hub-card').hidden) updateHubCard(); // (caves being linked by rail: js/hubs-ui.js)
   updateNukeCard();
   if (UI.sheetKind === 'build') {
     // keep build-menu affordability current without rebuilding the buttons

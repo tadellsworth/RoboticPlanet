@@ -1,7 +1,7 @@
 // Browser check for Territories (js/territories.js, js/territories-ui.js), on index.html loaded from file:// (no server), by
 // clicking as a person does: Custom game, Victory, Territories; the briefing, the card at the top and the minimap; a click
 // on a mast opens its panel; "Take it with" sends warbots there; the territory is taken and its colour changes; a rival's
-// winning clock warns with a Go; the command view names them; Teams allows it; and the end screen. Screenshots go to outDir.
+// winning clock warns with a Go; an Outpost at the mast just taken (its button, and the ring when placing one); the command view names them; Teams allows it; and the end screen. Screenshots go to outDir.
 // Usage: node tools/territories-e2e.js [outDir] [width height]
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -72,6 +72,22 @@ const check = (name, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
   await run(90, `S.terr.m[${at.id - 1}].o === ME`);
   await page.waitForTimeout(500);
   check('taken, and said so', await page.evaluate((id) => S.terr.m[id - 1].o === ME && UI.msgLog.some((m) => /You took/.test(m.text)), at.id), await page.evaluate(() => UI.msgLog.slice(-4).map((m) => m.text)));
+  // An Outpost at the mast just taken: the button on its panel, the ring from the Build menu, and up it goes with no road.
+  const post = () => page.evaluate((id) => { const m = S.terr.m[id - 1], b = ttyPostOf(ME, m), B = document.getElementById('sh-terr-post'); refreshSheet(); return { hid: !B || B.closest('#sh-terr-postbox').hidden || B.parentElement.hidden, off: !!B && B.disabled, note: (document.getElementById('sh-terr-postnote') || {}).textContent, b: b && [b.built, !!b.fromStore, Math.round(10 * dist(b.x, b.y, m.x, m.y)) / 10] }; }, at.id);
+  await page.evaluate((id) => { const m = S.terr.m[id - 1], L = getE(S.players[ME].lander); for (const g of ['cement', 'fiber']) L.stock[g] = Math.max(L.stock[g] || 0, 20); closeSheet(); R.cam.z = 40; centerOn(m.x, m.y); }, at.id);
+  await page.evaluate(() => enterPlaceMode('outpost')); await page.waitForTimeout(900);
+  await shot('4b-ring');
+  check('placing an Outpost lights the ground round the mast', await page.evaluate((id) => { const m = S.terr.m[id - 1]; let n = 0; for (let j = m.y - 7; j <= m.y + 7; j++) for (let i = m.x - 7; i <= m.x + 7; i++) if (inMap(i, j) && R.overlay && R.overlay.valid[tIdx(i, j)] && !inReach(ME, tIdx(i, j))) n++; return n; }, at.id) > 5);
+  await page.evaluate((id) => { setMode('normal'); openTerrSheet(S.terr.m[id - 1]); }, at.id); await page.waitForTimeout(500);
+  const p0 = await post();
+  await page.locator('#sh-terr-post').scrollIntoViewIfNeeded(); await shot('4c-post');
+  await page.click('#sh-terr-post'); await page.waitForTimeout(500);
+  const p1 = await post();
+  await run(240, `(ttyPostOf(ME, S.terr.m[${at.id - 1}]) || {}).built`);
+  await page.waitForTimeout(500);
+  const p2 = await post();
+  await shot('4d-outpost');
+  check('Build an Outpost here: one click, paid from storage, and it goes up', !p0.hid && !p0.off && /no road needed/.test(p0.note) && p1.b && p1.b[1] && p1.b[2] <= 6 && p1.hid && p2.b && p2.b[0] && /stands here/.test(p2.note), { p0, p1, p2 });
   // A commander: Take and keep territory, two picked on the map.
   const two = await page.evaluate(() => { const L = getE(S.players[ME].lander); closeSheet(); setMode('normal'); const us = S.bots.filter((u) => u.owner === ME && isArmy(u)); const l = S.terr.m.filter((q) => q.o < 0).sort((a, b) => dist2(a.x, a.y, L.x, L.y) - dist2(b.x, b.y, L.x, L.y)).slice(0, 2).map((m) => [m.x, m.y]); act('agNew', [us.map((u) => u.id)], (r) => { UI.e2eG = r; openAgSheet(agById(r)); }); return l; });
   await page.waitForTimeout(500);

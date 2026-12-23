@@ -2,7 +2,7 @@
 
 Main campaign design, 15 missions in three acts (drafted 2026-11-16). Companion to `lore/terrafall-lore-bible.md`. The editable working copy is the Claude Doc "Terrafall Campaign Outline".
 
-Fifteen missions in three acts follow the last reserve Command Base on COBALT's Carrier, from its landing in 2165 to the moment it learns no further instructions will follow. Underneath the war, the Murmur grow on every battle.
+Fifteen missions in three acts follow the last reserve Command Base on COBALT's Carrier, from its landing in 2265 to the moment it learns no further instructions will follow. Underneath the war, the Murmur grow on every battle.
 
 ## At a glance
 
@@ -22,7 +22,7 @@ Fifteen missions in three acts follow the last reserve Command Base on COBALT's 
 | 12 | Urban Renewal | The Architect's city | Capture the Architect's base before launch | 0.01% |
 | 13 | The Breach | The Hollow, outer caverns | Reach the buried trunk line | 0.01% |
 | 14 | The Deep | The Hollow, central chamber | Destroy the Deep's mound | 0.01% |
-| 15 | No Further Instructions | The Rust, at the Pathfinder | Hold every Uplink through the window | 0% |
+| 15 | No Further Instructions | The Rust, at the Pathfinder | Hold every Uplink through the window | 0.01% |
 
 Rival colonies by callsign: RUBICON runs the Salvager; VIRIDIAN runs the Herald and the Steward; TYRIAN runs the Warden and the Architect, the campaign's main antagonist.
 
@@ -102,11 +102,11 @@ The war turns serious, and the colony reaches for home. Every answer it gets is 
 - **Map:** The moon. Rival: the Architect's lunar colony.
 - **Objectives:** Land on the moon. Capture the Pathfinder's lunar relay and recover its archive.
 - **Teaches:** the moon's rules (no Murmur; the rest is your call).
-- **Story:** On the only silent ground in the system, the archive shows the arks' construction updates stopped years before the "on schedule" report. The Sponsors lied. Probability of contact: 0.01%. End of Act II.
+- **Story:** On the only silent ground in the system, the archive shows the arks' construction updates stopped at T−14, five years before the "on schedule" report. No entry says why. Probability of contact: 0.01%. End of Act II.
 
 ## Act III: The Silence
 
-The colony learns the truth, the Murmur rise from what the war left behind, and the last fight is over a signal no one will answer.
+The colony stops waiting, the Murmur rise from what the war left behind, and the last fight is over a signal no one has answered.
 
 The behemoth, the biggest Murmur form, which only an army can bring down, appears in Act III's missions (owner, Nov 21
 2026): the **Harrow**, built (README, "The Harrow"). Act III's missions call `spawnHarrow(x, y, p)` (js/sim.js) for it,
@@ -125,7 +125,7 @@ sends two when it's almost down.
 - **Map:** The Architect's city, grown out of the empty town from mission 2. Rival: the Architect.
 - **Objectives:** Capture the Architect's Command Base before its missile countdown ends. Bonus: enrich Uranium and build missiles of your own.
 - **Teaches:** Uranium enrichment, nuclear missiles.
-- **Story:** "Beginning urban renewal." The same weapons that ended Earth. Capturing the base hands you a city built for no one.
+- **Story:** "Beginning urban renewal." The same weapons that ravaged Earth. Capturing the base hands you a city built for no one.
 
 ### 13. The Breach
 
@@ -150,7 +150,7 @@ sends two when it's almost down.
 
 ## The world and its set pieces (notes for when the campaign is built)
 
-Decided by the owner, Nov 17 2026. Every game gets the living-world layer: Earth's animals from the Pathfinder's garden (LORE.md) and the native creatures of the strange regions, which scatter from the fighting and fall silent before the Murmur; cloud shadows; wrecks that slowly overgrow; and a beam of light each Command Base shines into the sky every night, for ships that never come. The campaign builds its set pieces on top of that layer:
+Decided by the owner, Nov 17 2026. Every game gets the living-world layer: Earth's animals from the Pathfinder's garden (LORE.md) and the native creatures of the strange regions, which scatter from the fighting and fall silent before the Murmur; cloud shadows; wrecks that slowly overgrow; and a beam of light each Command Base shines into the sky every night, for ships that have not come. The campaign builds its set pieces on top of that layer:
 
 - **1. Terrafall:** the first murmur is logged after the birds go quiet.
 - **2. Passenger Standard:** the empty town is the Pathfinder's garden at its most painful. Deer graze the lawns, birds nest in the bus shelter, and the welcome signs light up at night. A cargo list can be tapped: seed packets, school desks, children's shoes.
@@ -163,7 +163,7 @@ Decided by the owner, Nov 17 2026. Every game gets the living-world layer: Earth
 - **11. What the War Feeds:** the Bloom's native floaters dim wherever the Murmur feed.
 - **12. Urban Renewal:** birds live in the Architect's empty city, and it is a city built for no one.
 - **14. The Deep:** when the mound falls and the murmur stops, the glow-worms on the cavern walls brighten again.
-- **15. No Further Instructions:** the Pathfinder's hull stands in its oldest garden. Its seed-vault manifest is the last log recovered: the colony learns what the probe did, and that it worked. "Ithaca I prepared." The animals are the proof, and no one is coming to see it.
+- **15. No Further Instructions:** the Pathfinder's hull stands in its oldest garden. Its seed-vault manifest is the last log recovered: the colony learns what the probe did, and that it worked. "Ithaca I prepared." The animals are the proof, and no one has come to see it.
 
 **For every hand-made campaign map:**
 - named places and landmarks (a waterfall, a fallen ring shard with a crystal spire, a stone forest, a frozen lake), labelled in faded atlas lettering when zoomed out;

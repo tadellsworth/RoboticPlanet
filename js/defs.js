@@ -278,6 +278,16 @@ const BOTS = {
     desc: 'Throws chain lightning: each bolt hits one enemy robot and jumps on to up to three more close by, weaker each jump, so it punishes robots packed together. Lightning eats a Bulwark\'s shield three times as fast as gunfire. Its capacitors hold 10 bolts and recharge with Crystal (5 bolts each) at your Command Base or a Depot. Short reach and thin armour: Skirmishers that get in close tear it apart.' },
   railgunner: { name: 'Railgunner', plural: 'Railgunners', speed: WARBOT_SPEED * 0.7, hp: 16, war: true, army: true, railgun: true, parts: 3, range: 5, mag: 4, ammoShots: 2,
     desc: 'A slow, long-barrelled gun robot. It charges its rail (a glint at the muzzle), then fires one heavy slug up to 5 tiles at where its target was: it goes straight through every enemy robot in that line, and through a Bulwark\'s shield into the Bulwark. Then a long reload. A quick robot can dodge it. Each Ammo is two slugs; it holds four. Up close it has only a weak sidearm: Skirmishers that reach it win.' },
+  // The four callsigns' special units (`special`: CONT_UNITS, js/contingency-units.js): one each, in a Contingency battle only,
+  // from the Bot Foundry. They have no gun: ordered like warbots, they go behind the army and do their own work.
+  quartermaster: { name: 'Quartermaster', plural: 'Quartermasters', speed: WARBOT_SPEED * 1.1, hp: 50, war: true, army: true, special: true, range: 0.01, parts: 5,
+    desc: 'COBALT\'s own, in Contingency battles only. An armored supply truck behind a flood barrier. Your army robots within 4 tiles of it never run short of Ammo or charge, fire a third faster and take a third less damage, and it lays road behind it, so reinforcements come up twice as fast. It has no gun: lose the truck and you lose all of it.' },
+  crucible: { name: 'Crucible', plural: 'Crucibles', speed: WARBOT_SPEED * 0.9, hp: 40, war: true, army: true, special: true, range: 0.01, parts: 5,
+    desc: 'RUBICON\'s own, in Contingency battles only. A furnace on tracks. Every two enemy robots destroyed within 5 tiles of it are melted down and poured into a new warbot, up to eight a battle. The Murmur don\'t melt. It has no gun. Facing one, fight out of its reach.' },
+  rainmaker: { name: 'Rainmaker', plural: 'Rainmakers', speed: WARBOT_SPEED, hp: 30, war: true, army: true, special: true, range: 0.01, parts: 5,
+    desc: 'VIRIDIAN\'s own, in Contingency battles only. A farm\'s irrigation gun on a tank of water. Its jet reaches 4½ tiles, over your own army: it knocks a knot of up to six enemy robots back and off their feet, too wet to shoot for 3½ seconds, and any gun it soaks falls silent for 3, all but a Command Base\'s hatches and Disruptor Towers. It does no damage. Bulwarks stand firm, and while their shield is up so do the robots close round them.' },
+  landbeacon: { name: 'Landing Beacon', plural: 'Landing Beacons', speed: WARBOT_SPEED, hp: 30, war: true, army: true, special: true, range: 0.01, parts: 5,
+    desc: 'TYRIAN\'s own, in Contingency battles only. A rover that talks to the Carrier. The rest of your landing kit comes down where it stands, not at your base, and it calls down four more warbots a minute, three times a battle. A column of light marks the spot 10 seconds before they land. Close to an enemy Command Base they land about 8 tiles from it. Lose the rover and they come down at your base.' },
   // The Murmur (Colony, see WILD): creatures from nests (type 'nest'). Not built, never ordered.
   scuttler: { name: 'Scuttler', plural: 'Scuttlers', speed: WORKER_SPEED * 1.1, hp: 6, wild: true, bite: 1,
     desc: 'The smallest of the Murmur, quick and never alone. Scuttlers run in packs and go for any bot they catch out in the open.' },
@@ -295,7 +305,7 @@ const BOTS = {
   harrow:   { name: 'Harrow', plural: 'Harrows', speed: WORKER_SPEED * 0.45, hp: 240, wild: true, bite: 10, behemoth: true,
     desc: 'The biggest of the Murmur: a badger-mole the size of a hill, its back a mantle of crystal plate. It walks straight at a colony and the ground breaks under it: the roads, track and pipes it walks over are torn up, and every few seconds it rears and slams the ground, stunning every robot within 3 tiles and breaking the Walls, guns and buildings there. Small arms (warbots, Bulwarks, Skirmishers, turrets, Minigun Nests, Bunkers) do a quarter of their damage to it; Railgunners, Mortars, Torches, bombs and Missiles do it all. Scuttlers ride on its back and drop off when it slams, and a pack comes with it. Only a real army brings it down: meet it in the open, spread out, before it reaches your walls.' },
 };
-const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner'];
+const BOT_ORDER = ['worker', 'hauler', 'truck', 'tanker', 'roadtrain', 'freight', 'cargoship', 'tankship', 'ferry', 'destroyer', 'cargoplane', 'bomber', 'airship', 'shuttle', 'dropship', 'gunship', 'line', 'flagship', 'magpod', 'crawler', 'carrier', 'agribot', 'paver', 'grader', 'tunneler', 'warbot', 'bulwark', 'torch', 'skirmisher', 'arccaster', 'railgunner', 'quartermaster', 'crucible', 'rainmaker', 'landbeacon'];
 /*
  * Who carries what (see dispatch):
  * - Haulers (2 goods) do the short runs: between buildings less than TRUCK_MIN_DIST tiles apart.
@@ -1417,7 +1427,7 @@ const TOWN_KINDS = {
   tower: { name: 'Residential tower', h: [2.8, 3.6], mult: 1.5, cache: true, line: 'Its lifts run a test cycle every morning at six. Nobody has ever rung for one.' },
   school: { name: 'The school', h: [0.75, 0.8], mult: 1.1, chips: 2, cache: true, line: 'Desks set out for the first term: names on the coat pegs, blank.' },
   hall: { name: 'The civic hall', h: [1, 1.1], mult: 1.4, chips: 3, cache: true, line: 'The town council\'s chamber. The chairs are numbered; the first meeting is still on the noticeboard.' },
-  spire: { name: 'The civic tower', h: [4.3, 4.4], mult: 1.8, chips: 2, line: 'The tallest thing the Pathfinder built. Its beacon has burned every night for sixty years, for the arks to steer by.' },
+  spire: { name: 'The civic tower', h: [4.3, 4.4], mult: 1.8, chips: 2, line: 'The tallest thing the Pathfinder built. Its beacon has burned every night for seventy years, for the arks to steer by.' },
   arcade: { name: 'Covered arcade', h: [0.55, 0.6], mult: 0.7, line: 'A glass roof over the street, so the colonists could shop in the rain. It rains here more than they were told.' },
   car: { name: 'Parked car', h: [0.12, 0.16], mult: 1, fixed: { cement: 0, alloy: 2, chip: 0 }, line: 'A town runabout from the Pathfinder\'s hold, parked where it was charged. Mileage: zero.' },
 };
@@ -3886,7 +3896,7 @@ const FLAVOR = {
   hauler: 'Certified for paved roads. Will not go anywhere else. Do not ask.',
   agribot: 'Plants for a harvest nobody has scheduled.',
   paver: 'Every road built to passenger standard. No passengers yet.',
-  grader: 'Levels the ground the Pathfinder surveyed for the arks. The survey is thirty-one years old; the ground has moved.',
+  grader: 'Levels the ground the Pathfinder surveyed for the arks. The survey is seventy-one years old; the ground has moved.',
   earthwork: 'Cut and fill, to the Accord grade. Somebody will want a level place to land.',
   composter: 'Humus to the Accord soil standard, bagged and stacked. The gardens it was for are still on the plan.',
   nursery: 'Seed stock from the Pathfinder\'s vaults, planted out on schedule. Shade for a park nobody has walked in.',
@@ -3919,6 +3929,10 @@ const FLAVOR = {
   skirmisher: 'Survey runner, rated for crossing the Rust in a day. It still makes good time.',
   arccaster: 'Grid-fault tester. Every fault it finds now is on purpose.',
   railgunner: 'Mass-driver test rig, cut down to carry. The range card still lists ore.',
+  quartermaster: 'The flood barrier is rated for a hundred-year river. The river never came.',
+  crucible: 'It logs what it melts by weight. There is no column for whose.',
+  rainmaker: 'Written up as irrigation. The wheat it was meant for is still sealed in the hold.',
+  landbeacon: 'It sends the Carrier one word, over and over: here.',
   scuttler: 'No robot has ever logged one alone.',
   brute: 'Drawn to charge. Batteries, power lines and Crystal all read as food.',
   leech: 'The lights dim as it drinks. Logged as a fault, three times, before anyone looked.',
@@ -3935,7 +3949,8 @@ const FLAVOR = {
 /** Lines for the loading screen (one at random, in index.html: keep the two lists the same). */
 const SPLASH_LINES = [
   'The Accord gave the colonies four colours so the machines could tell each other apart. It never planned for them to need it.',
-  'Nobody has revoked the contingency orders. Nobody is left to.',
+  'Nobody has revoked the contingency orders. Nobody has said anything at all.',
+  'The war ravaged Earth. No report says how much of it.',
   'Every road on Ithaca I is wide enough for a bus.',
   'The arks were due 31 years ago. The welcome signs are still lit.',
   'Arrival clock: T+31 years. Probability of contact: 0.2%. Still counting.',

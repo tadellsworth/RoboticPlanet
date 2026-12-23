@@ -7,6 +7,7 @@
 function simStep(dt) {
   if (S.unlimited && S.tick % 30 === 0) unlimitedTopUp(0);
   if (S.winner >= 0) return;
+  DANGER.on = true; // (till this step's end: see dangerMap)
   S.time += dt;
   S.tick++;
   if (S.tick % 30 === 0) growStalks(30 * dt);
@@ -53,6 +54,7 @@ function simStep(dt) {
     if (u.dropping) continue; // coming down by parachute (see updateDrops)
     if (u.tnI) { if (S.time < u.tnT) continue; tunSurface(u); } // (inside a tunnel: it comes up at the far end, TUNNEL)
     if (u.tnR && !u.path) { delete u.tnR; u.under = 0; } // (a train stopped on its way through a tunnel's link: back in sight)
+    if (u.toss) { contTossed(u); continue; } // (knocked over by a Rainmaker's jet: js/contingency-units.js)
     if (isArmy(u)) updateWarbot(u, dt); else if (BOTS[u.type].wild) updateCritter(u, dt); else if (BOTS[u.type].crawler) updateCrawler(u, dt); else if (BOTS[u.type].troop) updateCarrier(u, dt); else updateWorker(u, dt);
   }
   if (S.drops && S.drops.length) updateDrops();
@@ -132,6 +134,7 @@ function simStep(dt) {
   if (S.grave && S.tick % 30 === 23) graveTick(); // (The Graveyard: who holds the Arbiter, and its salvage)
   for (const f of S.fx) f.t += dt;
   if (S.fx.length && S.tick % 6 === 0) S.fx = S.fx.filter((f) => f.t < f.life);
+  DANGER.on = false;
 }
 
 function checkMilestones() {
@@ -1089,7 +1092,8 @@ function railPlan(p) {
   const dh = (b) => dist2(b.x, b.y, hub.x, hub.y);
   for (const s of sts) {
     let h = s;
-    for (const o of sts) if (o !== s && dh(o) < dh(h) && bulkLinked(s, o)) h = o;
+    if (S.ug && sts.some((o) => ugRow(o.y) && (o === s || bulkLinked(s, o)))) h = caveHome(s, sts, hub);
+    else for (const o of sts) if (o !== s && dh(o) < dh(h) && bulkLinked(s, o)) h = o;
     s.home = h.id;
   }
   const magRoute = magRelayPlan(sts, dh);
@@ -1165,6 +1169,21 @@ function railPlan(p) {
     const want = parent.auto || (parent.auto = {});
     for (const g in keep) if (storeWants(parent, g)) want[g] = Math.min(RAIL_AUTO_MAX, (want[g] || 0) + keep[g]);
   }
+}
+
+/**
+ * The home of Rail Station s on a line with stations down in caves (UG): of those on it, one joined to the Command Base by road before
+ * one that isn't, then one on the surface before one in a cave, then the nearest on the plan (straight below the base is no use as such).
+ */
+function caveHome(s, sts, hub) {
+  const rank = (b) => (onHomeNet(b) ? 0 : 2) + (ugRow(b.y) ? 1 : 0);
+  let h = s, r = rank(s), d = ugD2(s.x, s.y, hub.x, hub.y);
+  for (const o of sts) {
+    if (o === s || !bulkLinked(s, o)) continue;
+    const q = rank(o), e = ugD2(o.x, o.y, hub.x, hub.y);
+    if (q < r || (q === r && (e < d || (e === d && o.id < h.id)))) { h = o; r = q; d = e; }
+  }
+  return h;
 }
 
 /**
@@ -1675,7 +1694,7 @@ function haulerStranded(u) {
  */
 function routeOpts(u) {
   const bt = BOTS[u.type];
-  const o = { who: u.owner, breach: (isArmy(u) && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
+  const o = { who: u.owner, breach: (isArmy(u) && !bt.special && botArmed(u) && u.task?.type !== 'recycle') || !!u.hw, /* (Horde's waves bite through what's in the way: hordeBreach) */ noRope: !!(bt.truck || bt.wild || bt.crawler), noFerry: !!(bt.wild || bt.crawler || bt.rail || bt.sea), noAir: !(u.type === 'worker' || u.type === 'hauler' || CREW_RIDE[u.type] || isArmy(u)), lane: laneSpeed(bt) }; // (Airships carry Workers, Haulers, Agribots, Pavers, Graders and Warbots, no trucks; lane: Express lanes, see laneSpeed)
   if (bt.roadOnly && !haulerStranded(u) && !salvField(u)) o.roadOnly = true; // (a Hauler salvaging out in the field leaves the road: salvageRun)
   else if ((bt.offroad || bt.roadOnly) && !harvestTrip(u)) o.offMul = 1 / (bt.offSlow || OFFROAD_SLOW); // (a Troop Carrier crosses open ground faster: offSlow)
   if (bt.troop) o.noFerry = true; // (a Troop Carrier keeps to land: its riders are aboard it)
@@ -2656,6 +2675,13 @@ function walkPick(p, idle, ks, goal, budget) {
     const t = tIdx(b.x, b.y);
     if (zone === undefined || zone < 0 || S.zone[t] === zone) chargers.add(t);
   }
+  // None on the job's own ground, only across the water (a ferry line joins the two, S.zone): the way to one is by that ferry, so
+  // the walk on is to the Port it calls at. (Only where an Outpost goes up by a held mast, S.terr.post: until Dec 23 2026 the
+  // Workers a Ferry had put down beside its site were turned away, all of them, and nobody mended it once it stood.)
+  if (S.terr && S.terr.post && chargers.size) {
+    const Z = walkZones(), z = Z[goal];
+    if (z >= 0 && ![...chargers].some((t) => Z[t] === z)) for (const b of S.buildings) if (!b.dead && b.owner === p && b.built && BDEFS[b.type].port && Z[tIdx(b.x, b.y)] === z && ferryLink(tIdx(b.x, b.y)) >= 0) chargers.add(tIdx(b.x, b.y));
+  }
   // (Too far there and on to a charger for every one of them, even on a full charge, by the search from their end:
   // walkField. The same answer as the search below would come to, without it.)
   if (WALK_JOB.passTiles - budget.tiles >= WALK_JOB.many && left <= WALK_JOB.few && chargers.size && info.every((c) => c.top)) {
@@ -2763,12 +2789,16 @@ function dispatch(p) {
   const footLinked = (a, b) => dist2(a.x, a.y, b.x, b.y) <= FOOT_CARRY * FOOT_CARRY && !onHomeNet(a) && !onHomeNet(b) && zoneAt(a.x, a.y) === zoneAt(b.x, b.y);
   const linked = (a, b) => P.noHaulers || roadLinked(a, b) || footLinked(a, b);
   // A far Mooring Mast on an Airship line with no Worker out there (none within FOOT_CARRY, none on its way to it): a
-  // Worker from anywhere on its ground carries its goods by hand (it rides out, and stays to work out there).
+  // Worker from anywhere on its ground carries its goods by hand (it rides out, and stays to work out there). A cave's
+  // Rail Station that trains serve, and what it serves down there, the same, where no road leads down (js/hubs.js).
   const handsAt = new Map();
   const handless = (s) => {
-    if (!BDEFS[s.type].mast || !farStation(s) || !airLines().has(s.id)) return false;
+    const deep = S.ug && ugRow(s.y);
+    if (deep) { if (!s.railBy && !(BDEFS[s.type].station && farStation(s) && P.railSeen && S.time - (P.railSeen[s.home] ?? -999) < 30)) return false; }
+    else if (!BDEFS[s.type].mast || !farStation(s) || !airLines().has(s.id)) return false;
     let v = handsAt.get(s.id);
-    if (v === undefined) { v = !S.bots.some((w) => !w.dead && w.owner === p && w.type === 'worker' && (dist2(w.x, w.y, s.x, s.y) <= FOOT_CARRY * FOOT_CARRY || (w.task && w.task.src === s.id))); handsAt.set(s.id, v); }
+    // (down in a cave the Workers running its mines carry nothing, so they don't count)
+    if (v === undefined) { v = !S.bots.some((w) => !w.dead && w.owner === p && w.type === 'worker' && !(deep && w.task && w.task.type === 'staff') && (dist2(w.x, w.y, s.x, s.y) <= FOOT_CARRY * FOOT_CARRY || (w.task && w.task.src === s.id))); handsAt.set(s.id, v); }
     return v;
   };
   // "No road to storage": a building Haulers can't get to from home, by road or by road and a working ferry line,
@@ -7221,7 +7251,11 @@ function tunEnd(T, k) { const e = tunPortal(k ? T.b : T.a); return e && e.built 
 function tunIn(T) { return Math.max(0, T.p.length - 2); }
 /** Is road (rail) laid all through tunnel T? */
 function tunRoad(T) { return !!T && (T.nat ? !!(S.road[T.p[0]] && S.road[T.p[T.p.length - 1]]) : T.rd >= tunIn(T)); } // (a natural opening: with road up to it at both ends)
-function tunRail(T) { return !!T && !T.nat && T.rl >= tunIn(T); } // (no track runs down a natural opening)
+function tunRail(T) { return !!T && (T.nat ? natRail(T) >= 0 : T.rl >= tunIn(T)); } // (a natural opening: with one colony's track at both ends)
+/** Whose track runs down natural opening T: the colony with track of its own on both its ends (an opening is no one's, so the track there says whose it is), or -1. */
+function natRail(T) { const a = T.p[0], b = T.p[T.p.length - 1], o = S.rail && S.rail[a] && S.rail[b] ? wayOwner(a) : -1; return o >= 0 && wayOwner(b) === o ? o : -1; }
+/** Is all of tunnel T down among the caves (from one cave to another: UG)? It lies as deep as they do: no Missile or bomb reaches it. */
+function tunDeep(T) { return !!S.ug && !!T && T.p[0] >= S.H * S.W && T.p[T.p.length - 1] >= S.H * S.W; }
 /** Does tunnel T lead to a cave (an end down in one: UG)? Anyone goes through it then, foes too. */
 function tunCave(T) { return !!S.ug && !!T && (T.p[0] >= S.H * S.W || T.p[T.p.length - 1] >= S.H * S.W); }
 /** Is tunnel T open for its owner's traffic: broken through, nothing caved in, a built portal at each end? */
@@ -7309,7 +7343,7 @@ function boreWhy(p, u, list) {
   if (!u || u.dead || u.owner !== p || !BOTS[u.type].tunneler) return 'That isn\'t your Tunneler.';
   if (u.tnF) return 'It is already cutting a tunnel.';
   if (!Array.isArray(list) || !list.length || !list.every((t, k) => Number.isInteger(t) && t >= 0 && t < S.W * (k === 0 || k === list.length - 1 ? mapRows() : S.H))) return 'Plan a route for it.'; // (its ends may be down in caves; in between it is a route on the plan)
-  if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance) or was caved in (either end).';
+  if (list.length === 1) return boreResumable(p, list[0]) ? '' : 'Click a portal of one of your tunnels that isn\'t finished (its entrance), was caved in (either end) or, down to a cave, lost its other portal.';
   if (list.length < 3) return 'A tunnel runs at least one tile underground between its two portals.';
   if (list.length > TUNNEL.most) return `A route of ${TUNNEL.most} tiles at most at a time.`;
   const W = S.W, seen = new Set();
@@ -7336,15 +7370,18 @@ function boreWhy(p, u, list) {
 /**
  * Colony p's tunnel whose cutting can go on from its portal on tile t, and from which end: { T, e } (e 0 the entrance, 1
  * the exit), or null. One not broken through goes on from its entrance; one caved in is bored out from either end.
+ * One into a cave (UG) that lost a portal: the Tunneler puts it up again (up: from where it stood; else from inside, by the other end).
  */
 function boreResumable(p, t) {
   if (!S.tunnels) return null;
   for (const T of S.tunnels) {
     if (T.o !== p) continue;
     const e = T.p[0] === t ? 0 : T.p[T.p.length - 1] === t ? 1 : -1;
-    if (e < 0 || !tunEnd(T, e)) continue;
+    if (e < 0 || (!tunEnd(T, e) && !(T.op && tunCave(T) && !tunPortal(e ? T.b : T.a)))) continue;
     if (T.u && getE(T.u) && !getE(T.u).dead) continue; // (another Tunneler is at it)
+    if (!tunEnd(T, e)) return { T, e, up: 1 };
     if ((!T.op && e === 0) || (T.op && T.cv && T.cv.length)) return { T, e };
+    if (T.op && tunCave(T) && !tunPortal(e ? T.a : T.b)) return { T, e }; // (into a cave: its other end sealed, the Tunneler goes through and puts the portal up from inside; no Worker may be able to get there)
   }
   return null;
 }
@@ -7353,7 +7390,12 @@ function orderBore(p, u, list) {
   const why = boreWhy(p, u, list);
   if (why) return why;
   cancelTask(u);
-  if (list.length === 1) { const R = boreResumable(p, list[0]); u.task = { type: 'bore', tn: R.T.id, e: R.e, ph: 0 }; }
+  if (list.length === 1) {
+    let R = boreResumable(p, list[0]);
+    const T = R.T, s = T.p[R.e ? 0 : T.p.length - 1]; // (one into a cave with a portal lost: whichever end was clicked, it starts from the one it can get to)
+    if (T.op && tunCave(T) && !(tunPortal(T.a) && tunPortal(T.b)) && S.zone[T.p[R.e ? T.p.length - 1 : 0]] !== botZone(u) && S.zone[s] === botZone(u)) R = boreResumable(p, s) || R;
+    u.task = { type: 'bore', tn: R.T.id, e: R.e, ph: 0 }; if (R.up) u.task.up = 1;
+  }
   else u.task = { type: 'bore', r: list.slice(), ph: 0 };
   u.path = null; u.post = null;
   return '';
@@ -7388,7 +7430,8 @@ function boreStep(u, t, dt) {
   const e = t.e || 0; // (the end it works from: a caved-in tunnel is bored out from either)
   if (t.ph === 0) {
     const s = T ? T.p[e ? T.p.length - 1 : 0] : t.r[0];
-    if (T && !tunEnd(T, e)) { u.task = null; postMsg(u.owner, 'The tunnel\'s portal there is gone: build a Tunnel Portal there first.', s % S.W, (s / S.W) | 0, 'bad'); return; }
+    if (T && !tunEnd(T, e) && !(t.up && T.op && !tunPortal(e ? T.b : T.a))) { u.task = null; postMsg(u.owner, 'The tunnel\'s portal there is gone: build a Tunnel Portal there first.', s % S.W, (s / S.W) | 0, 'bad'); return; }
+    if (t.at && T) { tunReopen(u, T, e, dt); return; } // (at work on a lost portal: nobody jostles it off)
     if (botTile(u) !== s || Math.abs(u.x - (s % S.W) - 0.5) + Math.abs(u.y - ((s / S.W) | 0) - 0.5) > 0.2) {
       if (!u.path) {
         if (!t.went) { t.went = 1; if (goTo(u, s % S.W, (s / S.W) | 0)) return; }
@@ -7400,6 +7443,7 @@ function boreStep(u, t, dt) {
       if (botTile(u) !== s) { t.went = 0; u.path = null; return; } // (on to it next tick)
     }
     u.vel = 0; u.path = null;
+    if (T && t.up && !tunEnd(T, e)) { t.at = 1; tunReopen(u, T, e, dt); return; } // (its portal here is lost: another goes up)
     if (T) { tunGoDown(u, T); t.ph = 2; return; }
     const why = boreWhy(u.owner, u, t.r);
     if (why) { u.task = null; postMsg(u.owner, `Your Tunneler can't start the tunnel: ${why}`, s % S.W, (s / S.W) | 0, 'bad'); return; }
@@ -7437,6 +7481,7 @@ function boreStep(u, t, dt) {
     return;
   }
   const cv = T.cv && T.cv.length ? T.cv : null;
+  if (!cv && T.op) { tunReopen(u, T, e ? 0 : 1, dt); return; } // (nothing to dig: the far end is sealed)
   const k = cv ? (e ? cv.reduce((m, c) => Math.max(m, c[1]), -1) : cv.reduce((m, c) => Math.min(m, c[0]), Infinity)) : T.d;
   if (k >= T.p.length) { tunBoreDone(u, T, e); return; }
   if (S.ug && !T.op && !cv) ugBoreFace(u, T, k); // (near a cave, its outline shows; bound for one only surveyed, it turns in where the floor lies under it)
@@ -7466,7 +7511,36 @@ function boreStep(u, t, dt) {
   T.sp = (T.sp || 0) + 1;
   if (a) a.stock.stone = Math.min(TUNNEL.spoilCap, (a.stock.stone || 0) + TUNNEL.stone);
   tunHear(T, fp);
-  if (T.d >= T.p.length && !(T.cv && T.cv.length)) tunBoreDone(u, T, e);
+  if (T.d >= T.p.length && !(T.cv && T.cv.length) && !(T.op && tunCave(T) && !tunPortal(e ? T.a : T.b))) tunBoreDone(u, T, e); // (into a cave, its far end sealed: on to that, tunReopen)
+}
+/**
+ * Tunneler u puts the lost portal at end `far` of tunnel T (into a cave) up again, from inside (it went in at the standing end) or from
+ * the open: TUNNEL.entry s of work and a Tunnel Portal's goods from storage. Then it comes up there.
+ */
+function tunReopen(u, T, far, dt) {
+  const s = T.p[far ? T.p.length - 1 : 0], fp = ugFold(s), t = u.task, cost = BDEFS.portal.cost;
+  if (tunPortal(far ? T.b : T.a)) { tunSurfaceTunneler(u, T, far); u.task = null; return; } // (somebody built one meanwhile)
+  u.x = (fp % S.W) + 0.5; u.y = ((fp / S.W) | 0) + 0.5;
+  const at = S.bAt[s] ? getE(S.bAt[s]) : null;
+  if (at && !at.dead && !at.built && at.owner === T.o && BDEFS[at.type].portal) undoSite(at); // (a site for it nobody got to: its goods come back)
+  const why = tunEndWhy(s);
+  if (why) { u.bStat = 'Waiting to put the portal up again: ' + why; return; }
+  if (!t.pd) {
+    if (!canPay(u.owner, cost)) { u.bStat = `Waiting to put the portal up again: it takes ${costText(cost)}`; return; }
+    for (const g in cost) takeGood(u.owner, g, cost[g]);
+    t.pd = 1; t.w = 0;
+  }
+  t.w = (t.w || 0) + dt; u.working = 1;
+  u.bStat = 'Putting the portal up again';
+  if (t.w < TUNNEL.entry) return;
+  const p = addBuilding(T.o, 'portal', s % S.W, (s / S.W) | 0, true);
+  p.tun = T.id; p.end = far;
+  if (far) T.b = p.id; else T.a = p.id;
+  addFx('dustcloud', p.x + 0.5, p.y + 0.5, { r: 1.3 });
+  tunSurfaceTunneler(u, T, far);
+  u.task = null;
+  tunChanged();
+  if (tunOpen(T)) postMsg(T.o, 'Your Tunneler put the portal up again: your tunnel is open.', p.x, p.y, 'good');
 }
 /** Tunneler u goes down tunnel T's entrance to the face. */
 function tunGoDown(u, T) {
@@ -7576,6 +7650,7 @@ function tunHear(T, t) {
 /** The tunnels' clock (simStep): robots inside come up at the far end; the marks of drilling fade. */
 function tunTick() {
   if (S.ug && S.tick % 15 === 12) ugTick(); // (the caves: who has seen what, a Tunneler's Survey: js/caves.js)
+  if (S.hubs && S.tick % 15 === 5) hubTick(); // (caves being linked by rail: js/hubs.js)
   if (S.drills && S.tick % 300 === 0) { S.drills = S.drills.filter((r) => S.time - r.t < TUNNEL.markFor); if (!S.drills.length) S.drills = null; }
 }
 
@@ -7607,13 +7682,13 @@ function tunSurface(u) {
   else if (u.path) dropPath(u);
 }
 
-/** Has colony `by` hit tunnel tile t with a Cave in, a Missile or a bomb? Tunnels (anyone's) under or right beside t: { T, k } each. */
-function tunUnderTile(t, r) {
+/** Has colony `by` hit tunnel tile t with a Cave in, or (`sky`) a Missile or a bomb? Tunnels (anyone's) under or right beside t: { T, k } each. */
+function tunUnderTile(t, r, sky) {
   const out = [];
   if (!S.tunnels) return out;
   const i = t % S.W, j = (t / S.W) | 0;
   for (const T of S.tunnels) {
-    if (T.nat) continue; // (a natural opening: nothing shuts it)
+    if (T.nat || (sky && tunDeep(T))) continue; // (a natural opening: nothing shuts it; a tunnel from cave to cave: too deep for anything from the sky)
     const top = T.op ? T.p.length - 2 : Math.min(T.d, T.p.length) - 1; // (the bore cut so far, portals aside)
     let best = -1, bd = Infinity;
     for (let k = 1; k <= top; k++) {
@@ -7657,7 +7732,7 @@ function tunCaveIn(T, k, by, what) {
 function tunBlast(x, y, by, what) {
   if (!S.tunnels) return;
   const t = tIdx(clamp(Math.floor(x), 0, S.W - 1), clamp(Math.floor(y), 0, mapRows() - 1));
-  for (const h of tunUnderTile(t, Math.floor(TUNNEL.blast))) {
+  for (const h of tunUnderTile(t, Math.floor(TUNNEL.blast), true)) {
     const tt = h.T.p[h.k];
     if (dist((tt % S.W) + 0.5, ((tt / S.W) | 0) + 0.5, x, y) <= TUNNEL.blast + 0.5) tunCaveIn(h.T, h.k, by, what);
   }
@@ -8991,7 +9066,7 @@ function updateBuilding(b, dt) {
     if (owed && Object.keys(owed).length && !(b.builder && siteReady(b))) b.status = `Waiting for ${costText(owed)} from storage`;
     else if (b.unlinked && sumValues(b.stock) < sumValues(siteCost(b))) b.status = 'No road to storage yet';
     else if (sumValues(b.stock) + sumValues(b.inc) === 0) b.status = 'Waiting for materials';
-    else if (!b.builder) b.status = !siteReady(b) ? 'Waiting for materials' : b.walkFar ? 'Waiting for a builder: too far to walk to and back on a charge (a road or a Fuel Station nearer it brings one)' : 'Waiting for a builder'; // (built as far as what's in it goes; walkFar: walkPick)
+    else if (!b.builder) b.status = !siteReady(b) ? 'Waiting for materials' : b.fw ? TTY_POST_SAY[b.fw] || 'Waiting for a builder' : b.walkFar ? 'Waiting for a builder: too far to walk to and back on a charge (a road or a Fuel Station nearer it brings one)' : 'Waiting for a builder'; // (built as far as what's in it goes; walkFar: walkPick)
     else {
       // Its Worker waiting there for goods on their way (see doBuild): what's bringing them.
       const w = getE(b.builder), t = w && w.task, v = t && t.type === 'build' && t.phase === 'wait' && getE(t.via);
@@ -9295,13 +9370,14 @@ function moveFoundryOrder(b, k, d, shown) {
 
 /**
  * What the Foundry builds next: queued orders first, then its standing mode. Orders take turns, one
- * bot of each type in its build order, or (b.omode 'first') all of the top type first, then the next.
+ * bot of each type in its build order, or (b.omode 'first') all of the top type first, then the next (a callsign's
+ * special unit before any: it stands above the list on the panel, with no place in it to move).
  */
 function nextBotKind(b) {
   const no = (k) => botBanned(b.owner, k); // (a rival barred from making it, in the hidden menu)
   if (hasOrders(b)) {
     const list = foundryList(b);
-    if (b.omode === 'first') { for (const k of list) if (b.orders[k] > 0 && !no(k)) return k; }
+    if (b.omode === 'first') { const own = list.find((k) => BOTS[k].special && b.orders[k] > 0 && !no(k)); if (own) return own; for (const k of list) if (b.orders[k] > 0 && !no(k)) return k; }
     const start = b.rr || 0;
     for (let i = 0; i < list.length; i++) {
       const k = list[(start + i) % list.length];
@@ -9332,7 +9408,8 @@ function spawnFromFoundry(b) {
   }
   const u = addBot(b.owner, kind, b.x, b.y);
   addFx('ring', b.x + 0.5, b.y + 0.5, { color: PLAYER_COLORS[b.owner] });
-  if (BOTS[kind].army) {
+  if (BOTS[kind].special) contBuilt(u); // (js/contingency-units.js: it finds the army itself, no post or group)
+  else if (BOTS[kind].army) {
     // Your rally point (an Outpost, Keep or Barracks you've picked): every new warbot is stationed there.
     const rp = usesPosts(b.owner) && rallyPostOf(b.owner);
     // (Army Groups: garrisons first, then the first group by priority under its target size, then the Reserve: agPickFor.
@@ -9589,7 +9666,7 @@ function boostRival(p, kind) {
 }
 
 /** Is player p barred from making bots of `kind` (a rival, with that type stopped in the hidden menu; or out on this map: spaceBotOff)? */
-function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind); }
+function botBanned(p, kind) { return (p !== 0 && !!(S.ban && S.ban[kind])) || spaceBotOff(kind) || !!(BOTS[kind]?.special && !(typeof contMayBuild === 'function' && contMayBuild(p, kind))); } // (special: a callsign's own unit, in a Contingency battle)
 /** Is robot type `kind` out on this map for space's sake: out in space (spaceMap) every aircraft (Cargo Plane, Vulcan Bomber, Airship), anywhere else every spacecraft (BOTS craft)? */
 function spaceBotOff(kind) { const bt = BOTS[kind]; return !!bt && (spaceMap() ? !!bt.air : !!bt.craft); }
 
@@ -10052,6 +10129,8 @@ function botArmed(u) {
   if (tk) return (u.gel ?? tk.cap) > tk.min;
   return (u.ammo ?? botMag(u.type, u.owner)) > 0;
 }
+/** The same, to take or hold a place: a callsign's special unit has no gun (js/contingency-units.js). */
+function botHolds(u) { return botArmed(u) && !BOTS[u.type].special; }
 
 /** The Bulwarks out on the map this step (see simStep), for shieldBlock. */
 const SHIELDS = [];
@@ -10802,6 +10881,7 @@ function damageBot(u, dmg, sx, sy, nat, small) {
   if (modOn('fragile')) dmg *= MODS.fragile.takes; // (a challenge modifier)
   if (S.landmarks && typeof lmCover === 'function') dmg *= lmCover(u); // (cover among the Stone Forest's pillars: js/landmarks.js)
   if (S.town) dmg *= townCover(u); // (cover beside Passenger Town's buildings)
+  if (S.contingency && typeof contArmor === 'function') dmg *= contArmor(u); // (a Quartermaster near: js/contingency-units.js)
   if (S.ewK && !nat) dmg *= ewCover(u, sx, sy); // (in a Fire Trench, behind an Earth Bank: stage 4)
   if (DMGBY && !nat && DMGBY.owner >= 0) dmg *= armyMul(DMGBY.owner); // (Sovereign's army hits harder: armyMul)
   if (isArmy(u) && u.owner >= 0) dmg /= armyMul(u.owner); // (and takes less)
@@ -10913,7 +10993,7 @@ function siegeStep(b, dt) {
 function siegeSide(b) {
   const n = {};
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || footDist(b, u.x, u.y) > SIEGE.reach) continue;
     if (!foes(u.owner, b.owner)) return -2;
     n[u.owner] = (n[u.owner] || 0) + 1;
   }
@@ -11156,7 +11236,8 @@ function foesNear(p, x, y, r) {
  * gun of one of p's rivals reaches (plus DANGER_PAD), bit 2 where one of their warbots is near (FOE_SHY);
  * DANGER.guns[p] lists those guns. Refreshed twice a second.
  */
-const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0 };
+const DANGER = { s: null, t: -1, epoch: -1, maps: [], guns: [], foes: 0, on: false };
+// (on: the game itself is moving, in a step, an order or a new game: only then is the map worked out afresh. See dangerMap.)
 const DANGER_PAD = 1;    // robots keep this many tiles further off than a gun can shoot
 const DANGER_COST = 24;  // what crossing a tile in a gun's reach (or near enemy warbots) adds to a route (they go round if they can)
 const FOE_SHY = 4.5;     // robots that don't fight keep this far from an armed enemy warbot (it picks targets within 2.8 tiles, 3.5 at a rally flag)
@@ -11436,13 +11517,26 @@ function foeReach(v) {
   return isArmy(v) && botArmed(v) ? Math.max(FOE_SHY, (BOTS[v.type].range || 0) + 1.7) : 0; // (a Railgunner shoots further than a warbot)
 }
 
-/** The ground player p's robots should keep off (1 = an enemy gun reaches it). */
+/**
+ * The ground player p's robots should keep off (1 = an enemy gun reaches it).
+ *
+ * Worked out afresh every 15 ticks, by the first that asks once they are up, and only while the game itself moves
+ * (DANGER.on). The screen asks between ticks (the HUD's count of free Workers: isIdleWorker; a building's or a
+ * territory's panel; why a maker stands still), whenever and as often as each device draws: it gets the map as it last
+ * was, a moment old at most. Until Dec 23 2026 its asking could work the map out anew, from where the robots stood at that
+ * moment, on that device alone: from then on their routes could part from everyone else's (and a replay's from the game's).
+ */
 function dangerMap(p) {
-  // (worked out afresh every 15 ticks, at the same ticks on every device and after a game is loaded: see hashState)
-  if (DANGER.s !== S || DANGER.epoch !== Math.floor(S.tick / 15) || !DANGER.maps[p]) {
+  const ep = Math.floor(S.tick / 15);
+  if (DANGER.s !== S || DANGER.epoch !== ep || !DANGER.maps[p]) {
     // (a game loaded part way through: the maps as they were worked out, from what S.dng kept)
-    const ep = Math.floor(S.tick / 15), D = S.dng;
-    updateDanger(DANGER.s !== S && D && D.ep === ep && Array.isArray(D.g) && Array.isArray(D.f));
+    const D = S.dng, kept = !!D && Array.isArray(D.g) && Array.isArray(D.f);
+    if (DANGER.on) updateDanger(DANGER.s !== S && kept && D.ep === ep);
+    else if (DANGER.s !== S || !DANGER.maps[p]) {
+      if (!kept) { DANGER.guns = []; return new Uint8Array(S.W * mapRows()); } // (nothing worked out yet, and not for the screen to do)
+      updateDanger(true);
+      DANGER.epoch = D.ep; // (as old as it is: the game works out its own when it next moves)
+    }
   }
   return DANGER.maps[p] || DANGER.maps[0];
 }
@@ -12406,19 +12500,46 @@ function updateDomination() {
 }
 
 /**
- * The rival `p` is up against (the only one, with two players). With three, each AI picks its own
- * and sticks with it for a minute and a half: the nearest one, but whoever attacked it lately
- * comes first, a rival pulling well ahead draws everyone's attention, one left with almost no army
- * gets finished off, and a little whim (changing every five minutes) settles the near ties, so
- * nobody can count on the other two fighting.
+ * A free-for-all's computers pick who they fight evenly and at random (the owner, Dec 23 2026: "it should just be even or
+ * random"): each foe still in the game is a computer's rival for RIVAL_TURN.len s, in an order drawn anew each round
+ * (P.rivalLeft: those still to come in this one), be it the nearest, the weakest, the strongest or a person. Each computer
+ * draws for itself. A march or storm still on its way is seen through first, RIVAL_TURN.see s at most (an Easy rival's
+ * finishing band to its end). One across water or a gap has its turn like any other: that is when the crossing to it goes up
+ * (aiBridge). Not Sovereign (the land leader: S.sovLead), team games, missions, scenarios or The Redoubt (FORT_RIVAL).
+ */
+const RIVAL_TURN = { len: 480, see: 180 };
+function rivalTurns(p) {
+  return !!S.players[p].ai && nColonies() > 2 && S.mode === 'versus' && !S.teams && !S.mission && !S.scen && !fortMap(S.settings) &&
+    !(typeof aiSovereign === 'function' && aiSovereign(p));
+}
+
+/** The next foe in computer p's turns, drawn from `all`, the foes (their ids) still in the game. */
+function rivalDraw(p, all) {
+  const P = S.players[p], first = P.rivalN === undefined;
+  let left = (P.rivalLeft || []).filter((q) => all.includes(q));
+  if (!left.length) left = all;
+  P.rivalN = (P.rivalN || 0) + 1;
+  P.rival = left[Math.min(left.length - 1, Math.floor(hash2(p * 7 + 3, P.rivalN, S.seed) * left.length))];
+  P.rivalLeft = left.filter((q) => q !== P.rival);
+  P.rivalUntil = S.time + RIVAL_TURN.len * (first ? 0.5 + hash2(p * 7 + 5, 1, S.seed) : 1); // (the first of a length of its own, so they don't all turn at once)
+  return P.rival;
+}
+
+/**
+ * The rival `p` is up against (the only one, with two players). With three or more, a colony about to win comes first;
+ * otherwise a free-for-all's computers take their foes in turns (rivalTurns, above). Where they don't (a person's own robots,
+ * teams, The Redoubt) it is the nearest one, for a minute and a half at a time, but whoever attacked lately comes first, a
+ * rival pulling well ahead draws more attention, so does one left with almost no army, and a little whim (changing every
+ * five minutes) settles the near ties.
  */
 function rivalOf(p) {
   if (nColonies() === 2) return 1 - p; // (the Murmur's own slot, after the colonies, is nobody's rival)
   const enemy = (q) => foes(q, p) && !isWild(q);
+  const turns = rivalTurns(p), won = turns && !!S.endless; // (`won`: played on past a victory, the winner's clock still stands but nothing more is won by it)
   // Domination: a colony about to win on land is everyone's rival (Uplinks: one whose clock is running).
-  if (S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
-  if (S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
-  if (S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
+  if (!won && S.victory === 'domination' && S.dom && S.dom.lead >= 0 && foes(S.dom.lead, p) && !S.players[S.dom.lead].out) return S.dom.lead;
+  if (!won && S.victory === 'uplinks' && (S.upLead ?? -1) >= 0 && foes(S.upLead, p) && !S.players[S.upLead].out) return S.upLead;
+  if (!won && S.terr) { const q = ttyRival(p); if (q >= 0) return q; } // (Territories: a side about to win on them)
   // (The Great Uplink win: a foe transmitting is everyone's rival, the furthest along first.)
   { const g = gupFoeLive(p); if (g && !S.players[g.owner].out) return g.owner; }
   // (Sovereign, in a free-for-all: every Sovereign colony goes for the leader, the foe holding the most land (a player
@@ -12433,8 +12554,15 @@ function rivalOf(p) {
     if (q >= 0 && q !== p && foes(q, p) && !isWild(q) && !S.players[q].out) return q;
   }
   const P = S.players[p];
-  const keep = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && S.time < (P.rivalUntil || 0);
-  if (keep) return P.rival;
+  // (In turns, one that is no foe any more, a Mandate Array's holder, is dropped at once.)
+  const live = P.rival >= 0 && S.players[P.rival] && !S.players[P.rival].out && (!turns || enemy(P.rival));
+  if (live && S.time < (P.rivalUntil || 0)) return P.rival;
+  if (turns) {
+    if (live && S.time < (P.rivalUntil || 0) + RIVAL_TURN.see && (P.stormOn || (P.march && rallyById(P.march)))) return P.rival;
+    if (live && P.easyFin && rallyById(P.easyFin)) return P.rival;
+    const all = S.players.filter((Q) => enemy(Q.id) && !Q.absent && !Q.out).map((Q) => Q.id);
+    if (all.length) return rivalDraw(p, all);
+  }
   const L = getE(P.lander), hit = P.hitBy || {};
   const army = (o) => { let n = 0; for (const u of S.bots) if (!u.dead && u.owner === o && isArmy(u)) n++; return n; };
   const mine = army(p);
@@ -12508,6 +12636,9 @@ function updateWarbot(u, dt) {
   }
   u.moved = 0;
   u.fought = 0;
+  // Up on a Ropeway with nowhere to go any more (its target fell, its army was lost): it rides on to the far station first.
+  // No way leads on from over the gorge, so it hung there for good.
+  if (u.ride >= 0 && (!u.path || u.goal === -1)) { if (!u.path) { u.path = [u.ride]; u.pi = 0; u.goal = -1; } moveAlong(u, dt); return; }
   vetFiring(u, () => warbotAct(u, dt));
   if (BOTS[u.type].shield) bulwarkTick(u, dt);
   let d = (u.moved ? BATTERY.warbotMove : 0) + (u.fought ? BATTERY.warbotFight : 0);
@@ -12569,6 +12700,7 @@ function advanceOnBot(u, foe, dt) {
 }
 
 function warbotAct(u, dt) {
+  if (BOTS[u.type].special) { contUnitAct(u, dt); return; } // (a special unit: js/contingency-units.js)
   u.cd -= dt * vetReload(u) * (S.terr ? supRate(u) : 1); // (Territories with Supply lines: half as fast out of supply)
   vetMend(u, dt);
   const t = u.task;
@@ -14980,7 +15112,7 @@ function cmdOn(g) { return !!g && g.ord.k === 'cmd'; }
 function cmdPow(u) {
   const bt = BOTS[u.type], h = 0.35 + 0.65 * clamp(u.hp / (u.maxHp || bt.hp), 0, 1);
   if (bt.wild) return h * Math.sqrt((bt.bite || 1) * bt.hp) / 4;
-  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botArmed(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0));
+  return h * (0.2 + 0.8 * (bt.parts || 1)) * (botHolds(u) ? 1 : 0.15) * (u.owner >= 0 ? armyMul(u.owner) : 1) * (1 + 0.12 * (u.vet || 0));
 }
 /** Enemy gun b's strength, in Warbots (0: it can't fire on robots now). */
 function cmdGunPow(b) {
@@ -15771,12 +15903,12 @@ function cmdHarass(g, r, us) {
   for (const u of pool) { delete u.task.go; if (u.task.target) u.task.target = 0; }
   if (pool.length) cmdFormUp2(pool, M[0], M[1], dirT, o);
   if (!stand && S.time - (o.ev || -99) > 8) cmdCare(g, r, us.filter((u) => !inPack.has(u.id)), us.length, K.mend, 0.7);
-  const ready = stand ? [] : pool.filter((u) => botArmed(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
+  const ready = stand ? [] : pool.filter((u) => botHolds(u) && u.hp >= u.maxHp * K.mend * 0.9 && dist2(u.x, u.y, M[0], M[1]) <= 36);
   if (us.length < H.min) { cmdNeed(us, H.pack, null, 0, us.length, 'few'); if (!o.pk.length && !stand) cmdSay(o, 'few', us.length); }
   if (!G) { for (const p of o.pk) if (p.ph !== 'home') cmdPackHome(g, p, p.us.map((id) => byId.get(id)), 'gone'); if (!o.pk.length) { cmdSay(o, 'gone'); if (!o.done) { o.done = 1; cmdTell(g, 'done', 'there is nobody left there to raid. Give it a new goal.', M[0], M[1], 'good'); } } }
   else if ((o.lookT || 0) <= S.time && ready.length >= H.min && o.pk.filter((p) => p.ph !== 'home').length < H.packs) {
     // (the fast ones first; slow ones only where there are too few of those: they couldn't get away)
-    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id)), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
+    const fast = ready.filter((u) => BOTS[u.type].speed >= H.fast), home = us.filter((u) => !inPack.has(u.id) && !BOTS[u.type].special), quick = home.filter((u) => BOTS[u.type].speed >= H.fast).length;
     const from = quick >= H.min ? fast : ready, wait = S.time - (o.lt || o.t), all = quick >= H.min ? quick : home.length;
     from.sort((a, b) => BOTS[b.type].speed - BOTS[a.type].speed || a.id - b.id);
     // (a full pack, or the few there are once the rest have had time to mend)
@@ -15908,7 +16040,7 @@ let CMD_NEED = null; // (what this think found lacking: { k, n, a, b }, cmdNeed;
 /** This think's need: the army us wants `need` Warbots' strength against f (the robots there) and guns; a: how many are at hand; k: the kind, or worked out. */
 function cmdNeed(us, need, f, guns, a, k) {
   // (as it will be once mended and reloaded: that is not something to ask for)
-  let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
+  let full = 0; for (const u of us) full += (0.2 + 0.8 * (BOTS[u.type].parts || 1)) * (BOTS[u.type].special ? 0.15 : 1) * armyMul(u.owner) * (1 + 0.12 * (u.vet || 0));
   if (full >= need) return;
   CMD_NEED = { k: k || (guns > need * 0.5 ? 'gun' : 'more'), n: clamp(Math.ceil((need - full) * 1.1), 1, CMD.ask.most), a, b: f ? f.n : 0 };
 }
@@ -16253,7 +16385,7 @@ function bayOf(b) { return S.bots.filter((u) => !u.dead && BOTS[u.type].troop &&
 /** Is carrier c parked at its Barracks, free for a ride (fuelled, not badly hurt)? */
 function carrierFree(c) { return !c.dead && !c.trip && !c.task && !!c.inside && c.inside === c.home && (c.bat ?? 100) >= TROOP.go && c.hp >= c.maxHp * 0.5; }
 /** Can army robot u ride a Troop Carrier (it walks: not a Gunship, nor anything in a vehicle already)? */
-function canRide(u) { return isArmy(u) && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
+function canRide(u) { return isArmy(u) && !BOTS[u.type].special && !u.dead && !u.dropping && !u.ferryWait && !u.trr && !u.tcr && !u.asr && !(u.ride >= 0) && !u.sapT && !u.deck && !BOTS[u.type].craft; }
 /** Can bot u ride a Troop Carrier: an army robot that walks (canRide), or a Worker not in or on anything already (trainRider)? */
 function carrierRider(u) { return isArmy(u) ? canRide(u) : !!u && u.type === 'worker' && trainRider(u); }
 
@@ -16685,6 +16817,7 @@ function carrierTake(owner, c) {
 function orderBoardCarrier(owner, ids, c) {
   if (!c || c.dead || c.owner !== owner || !BOTS[c.type].troop) return 'That Troop Carrier is gone.';
   const vs = ids.map(getE).filter((u) => { if (!u || !carrierRider(u) || u.owner !== owner) return false; const h = u.inside ? getE(u.inside) : null; return S.zone[h ? tIdx(h.x, h.y) : tIdx(Math.floor(u.x), Math.floor(u.y))] === botZone(c); });
+  if (ids.length && ids.every((id) => { const u = getE(id); return u && BOTS[u.type].special; })) return 'It rides in no Troop Carrier: right-click where you want it, and it drives there.';
   if (!vs.length) return 'Only army robots and Workers can ride it (and only ones that can get to it).';
   const room = BOTS[c.type].seats - ferryAboard(c).length;
   if (room <= 0) return 'That Troop Carrier is full.';
@@ -19090,7 +19223,7 @@ function damTick(dt) {
     const by = new Map();
     if (d.by) for (const u of S.bots) {
       if (u.dead || u.inside || u.owner < 0 || !((d.by >> u.owner) & 1) || BOTS[u.type].air || aloft(u)) continue;
-      if (!(isArmy(u) && botArmed(u))) continue;
+      if (!(isArmy(u) && botHolds(u))) continue;
       if (damDist(d, u.x, u.y) > DAM.reach) continue;
       const h = DAM.hit * dt * (S.players[u.owner].ai ? S.players[u.owner].mult || 1 : 1);
       dmg += h; by.set(u.owner, (by.get(u.owner) || 0) + h);
@@ -20094,7 +20227,7 @@ function cdTick() {
     if (u.dead || u.inside || aloft(u) || BOTS[u.type].air || BOTS[u.type].sea) continue;
     const d2 = dist2(u.x, u.y, cx, cy);
     if (d2 > B2) continue;
-    if (isWildBot(u) || (isArmy(u) && botArmed(u))) armed.push(u);
+    if (isWildBot(u) || (isArmy(u) && botHolds(u))) armed.push(u);
     if (u.owner >= 0 && !isWild(u.owner) && d2 <= R2 && !(on.get(u.owner) <= d2)) on.set(u.owner, d2);
   }
   let by = -1, bd = Infinity;
@@ -24840,7 +24973,7 @@ function terminalOpen(b) { return postTrades(b.owner, nearPost(b.x, b.y)); }
 function seizeSide(near) {
   let by = -1;
   for (const u of S.bots) {
-    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botArmed(u) || !near(u)) continue;
+    if (u.dead || u.inside || !(u.owner >= 0) || isWild(u.owner) || !isArmy(u) || BOTS[u.type].wild || aloft(u) || !botHolds(u) || !near(u)) continue;
     if (by < 0) by = u.owner; else if (by !== u.owner && foes(by, u.owner)) return -2;
   }
   return by;
@@ -26044,7 +26177,7 @@ function trideById(id) { for (const R of S.trides || []) if (R.id === id) return
 function trainRider(u) {
   if (!u || u.dead || u.dropping || u.ferryWait || u.trr || u.tcr || u.asr || u.ride >= 0 || u.sapT || u.deck || recycling(u)) return false;
   if (u.task && u.task.type === 'carry') return false;
-  return isArmy(u) ? !BOTS[u.type].craft : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
+  return isArmy(u) ? !BOTS[u.type].craft && !BOTS[u.type].special : u.type === 'worker' || !!CREW_RIDE[u.type] || (roadBase(u) && !cargoCount(u)); // (a Hauler, Freight Truck or Tanker empty, an Agribot, Paver or Grader: trideSeat; a Road Train never)
 }
 /** The Troop Car (and Airship) seats rider u takes: a Freight Truck, Tanker or Grader four, a Hauler or Paver two, anyone else one. */
 function trideSeat(u) { return !u ? 1 : u.type === 'truck' || u.type === 'tanker' || u.type === 'grader' ? 4 : u.type === 'hauler' || u.type === 'paver' ? 2 : 1; }
@@ -27642,6 +27775,9 @@ function orderLanding(owner, f, i, j, count, all) {
   return '';
 }
 
+/** The Outpost site a Ferry's Workers are to build (landing.crew), or null when it is gone or up. */
+function crewSite(L) { const b = getE(L.crew); return b && !b.dead && b.ent === 'b' && !b.built ? b : null; }
+
 /** A Ferry on a beach landing: wait at its Port for the warbots to come aboard, sail to the shore, put them ashore, go home. */
 function doLanding(u, dt) {
   const L = u.landing;
@@ -27654,6 +27790,11 @@ function doLanding(u, dt) {
     }
     const aboard = ferryAboard(u).length;
     const coming = S.bots.some((v) => !v.dead && v.task && v.task.type === 'board' && v.task.ferry === u.id);
+    if (L.crew && !crewSite(L)) { // (the site it was to build is gone, or up already: everyone off again)
+      for (const v of ferryAboard(u)) { v.ferryWait = null; v.inside = 0; v.task = null; }
+      u.aboard = []; u.landing = null; ferryChanged();
+      return;
+    }
     if (L.found) {
       // Founding a Port: load the kit from this Port's stock (haulers bring it), then sail with whoever's aboard.
       if (!L.loaded) {
@@ -27686,7 +27827,7 @@ function doLanding(u, dt) {
     } else if (!aboard && !coming && S.time - L.since > 3) { u.landing = null; ferryChanged(); }
     return;
   }
-  if (!moveAlong(u, dt)) return;
+  if (!moveAlong(u, dt) && !(L.crew && !crewSite(L))) return; // (Workers whose site is gone turn round at once)
   if (L.found) {
     const b = foundPortAt(u, L), ox = L.x + 0.5, oy = L.y + 0.5;
     let n = 0;
@@ -27707,6 +27848,19 @@ function doLanding(u, dt) {
       const h = getE(u.home);
       if (!(h && !h.dead && h.owner === u.owner && sailTo(u, h))) { const p2 = nearestPort(u); if (p2) sailTo(u, p2); }
     }
+    ferryChanged();
+    return;
+  }
+  if (L.crew) { // (Workers for an Outpost by a mast across the water: ttyPostTick. The site gone meanwhile, they come home again.)
+    const site = crewSite(L), l = ferryAboard(u);
+    u.landing = null; u.path = null;
+    if (site) {
+      for (const v of l) { v.ferryWait = null; v.inside = 0; v.x = L.x + 0.5; v.y = L.y + 0.5; v.path = null; v.vel = 0; v.task = null; }
+      u.aboard = [];
+      if (l.length) postMsg(u.owner, `A Ferry landed ${l.length} Worker${l.length === 1 ? '' : 's'} to build your Outpost at ${ttyName(ttyOf(tIdx(site.x, site.y)), true)}.`, L.x, L.y, 'good');
+    }
+    const h = getE(u.home);
+    if (!(h && !h.dead && h.owner === u.owner && sailTo(u, h))) { const p2 = nearestPort(u); if (p2) sailTo(u, p2); }
     ferryChanged();
     return;
   }
@@ -31683,6 +31837,7 @@ function hashState() {
     if (u.viaFoe) { int(u.viaFoe); num(u.viaT); }
     if (u.task?.arterialTiles) int(u.task.arterialTiles);
     if (u.task?.waitT !== undefined) { num(u.task.waitT); int(u.task.via || 0); } // (a Worker waiting at a site for goods: doBuild)
+    if (u.task?.type === 'bore' && (u.task.up || u.task.pd)) { int(u.task.up || 0); int(u.task.at || 0); int(u.task.pd || 0); num(u.task.w); } // (putting a cave tunnel's lost portal up again: tunReopen)
     if (u.task?.back) num(u.task.back); // (the charge a Worker out at a job needs to walk back: walkPick)
     if (u.task?.focus) { int(u.task.focus); str(u.task.role); int(u.task.x); int(u.task.y); num(u.task.wait); }
     if (u.task?.type === 'avenge') { int(u.task.n); int(u.task.g || 0); int(u.task.wall || 0); } // (out after what shot at its nest: murmurAvenge)
@@ -31915,6 +32070,8 @@ function hashState() {
   if (S.crk) { int(S.crkN || 0); for (let t = 0; t < S.crk.length; t++) if (S.crk[t]) int(t); }
   if (S.clr) { int(S.clrN || 0); for (const t of clrTiles()) { int(t); int(S.clr[t]); } } // (ground marked to clear: Paths → Clear)
   for (const u of S.bots) if (u.stunT) { int(u.id); num(u.stunT); }
+  for (const u of S.bots) if (u.sp || u.toss) { int(u.id); obj(u.sp); for (const v of u.toss || []) num(v); } // (special units, and robots knocked over: js/contingency-units.js)
+  if (S.contingency) for (const a of [...(S.contingency.sp || []), ...(S.contingency.calls || [])]) for (const v of a) num(v);
   // The Mandate Array's holds, the robots it handed over, the freed colonies' grace and the Mandate win's clock.
   if (S.hj) for (let t = 0; t < S.hj.length; t++) { int(S.hj[t]); int(S.hjA[t]); }
   if (S.hjImm) for (const v of S.hjImm) num(v);
@@ -34147,7 +34304,7 @@ function gupStop(b) {
 /** The colony + 1 one of whose armed warbots stands within GUP.jam tiles of Great Uplink b's square, jamming it; or 0. */
 function gupJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= GUP.jam) return u.owner + 1;
   }
   return 0;
@@ -34346,7 +34503,7 @@ function mandatePay(b, dt) {
 /** The colony + 1 one of whose armed warbots (a foe of b's owner) stands within MANDATE.jam tiles of Mandate Array b; or 0. */
 function mandateJammer(b) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner < 0 || isWild(u.owner) || !isArmy(u) || aloft(u) || !foes(u.owner, b.owner) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return u.owner + 1;
   }
   return 0;
@@ -34354,7 +34511,7 @@ function mandateJammer(b) {
 /** Does a held person's colony t have an armed robot of its own within MANDATE.jam tiles of Mandate Array b (slipping it)? */
 function mandateSlipping(b, t) {
   for (const u of S.bots) {
-    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botArmed(u)) continue;
+    if (u.dead || u.inside || u.owner !== t || !isArmy(u) || aloft(u) || !botHolds(u)) continue;
     if (footDist(b, u.x, u.y) <= MANDATE.jam) return true;
   }
   return false;

@@ -1,7 +1,9 @@
 // Passenger Town, the atlas's landmark (js/landmarks.js: LM_TOWN), with the real game code and no browser:
 //  1. Its shape: 17 solid tiles (6 in the compact one), and a way a tile wide or more along the avenue, down the side street and round the square.
 //  2. On Ithaca I over the seeds: the same layout from the same seed; its ground clear of every other landmark, river, Trade Post and
-//     road, all of it on one level and reached; nothing is built there, nor a mast raised.
+//     road, all of it on one level and reached; nothing is built there, nor a mast raised. No planet is without it, and most have the whole of it.
+//     Where the land was cleared for it (worldTownRoom), against the same planet left as it lay: only by the town, a little, no water, no ford, no
+//     deposit but the town's own ground, and every base, Trade Post and nest where it was.
 //  3. Warbots drive through it: along the avenue and the tram line, down the side street and round the square, without leaving the town.
 //  4. A game saved before it was rebuilt (eight one-tile houses, or the compact one's four) loads, keeps its houses, and is told by its tiles.
 //  5. A Contingency battle at Passenger Town has it and runs.
@@ -9,7 +11,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
-const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'contingency-orders', 'contingency', 'contingency-battle'].map(js).join('\n');
+const src = ['util', 'defs', 'contingency-atlas', 'worldmap', 'world', 'path', 'sim', 'ai', 'territories', 'skies', 'missions', 'orders', 'landmarks', 'city', 'walker', 'dam', 'contingency-orders', 'contingency', 'contingency-battle', 'contingency-units'].map(js).join('\n');
 const mk = () => new Function('sfx', src + '\nreturn (code) => eval(code);')(() => {});
 const seeds = +process.argv[2] || 8;
 let fails = 0;
@@ -48,7 +50,29 @@ const at = {}; // (a seed with the full one, and one with the compact)
     for (const k of ['blocked', 'rock', 'cut', 'used', 'builds', 'mast']) if (r[k]) bad.push([seed, k, r[k]]);
     if (r.over.length || r.levels !== 1) bad.push([seed, r.over, r.levels]);
   }
-  check(`Ithaca I, ${seeds} seeds (${n.full} with the town, ${n.compact} with the compact one, ${n.none} without room for it): the same from the seed, clear of everything, open and joined`, !bad.length && n.full + n.compact > 0, bad);
+  check(`Ithaca I, ${seeds} seeds (${n.full} with the town, ${n.compact} with the compact one, ${n.none} without room for it): the same from the seed, clear of everything, open and joined`, !bad.length && !n.none && n.full >= seeds * 0.6, bad);
+
+  const off = [], moved = [];
+  const M = `const L = S.landmarks.find((l) => l.id === 'town'), at = (l) => l.map((b) => [b.x, b.y]);
+    return JSON.stringify({ L: L && [L.x, L.y], area: L ? L.area : [], rest: S.landmarks.filter((l) => l !== L).flatMap((l) => [...l.solid, ...l.area, ...l.water, ...l.rock]), ter: [...S.terrain], elev: [...S.elev], ramp: [...S.ramp], ford: [...S.ford], res: [...S.res], bases: at(S.players.map((P) => getE(P.lander)).filter(Boolean)), posts: at(S.posts), nests: at(S.buildings.filter((b) => BDEFS[b.type].wild)), W: S.W });`;
+  for (let seed = 1; seed <= seeds; seed++) {
+    G2('WORLD_TOWN.most = [-1, -1]'); G(world(seed)); G2(world(seed));
+    const a = get(G2, M), b = get(G, M), own = new Set([...a.area, ...b.area]), rest = new Set([...a.rest, ...b.rest]); let n = 0;
+    for (let t = 0; t < a.ter.length; t++) {
+      if (rest.has(t)) continue; // (the Long Falls find more room on a planet or two, with the compact town gone from beside them)
+      if (a.ford[t] !== b.ford[t] || ((a.ter[t] === 1) !== (b.ter[t] === 1))) off.push([seed, t, 'water']);
+      const rock = b.area.includes(t) ? a.ter[t] !== 0 : a.ter[t] !== b.ter[t]; // (its buildings are rock under the art)
+      if (a.area.includes(t) || (!rock && a.elev[t] === b.elev[t] && a.ramp[t] === b.ramp[t])) continue;
+      n++;
+      if (Math.max(Math.abs((t % a.W) - b.L[0]), Math.abs(((t / a.W) | 0) - b.L[1])) > 9) off.push([seed, t, 'far from it']);
+      if (!own.has(t) && a.res[t] && !b.res[t]) off.push([seed, t, 'a deposit gone']);
+    }
+    for (const k of ['bases', 'posts', 'nests']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) off.push([seed, k]);
+    if (n > 50) off.push([seed, 'moved', n]);
+    if (n) moved.push(n);
+  }
+  G2('WORLD_TOWN.most = [26, 14]');
+  check(`the land cleared for it on ${moved.length} of them (${moved.join(', ')} tiles): by the town only, no water, ford, deposit, base, Trade Post or nest touched`, !off.length, off);
 }
 
 for (const kind of ['full', 'compact']) { // 3. Robots through it.

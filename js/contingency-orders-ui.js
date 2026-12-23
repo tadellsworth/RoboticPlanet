@@ -115,11 +115,11 @@ function cgFileOthers(run) {
   rows.sort((a, b) => a.at - b.at || a.s - b.s);
   return `<div class="cgo cgo-others"><h3>Opened by the others</h3>${rows.length ? `<ul>${rows.map((r) => `<li title="${esc(contOrderDesc(run, r.k))}">${cgIcon(CONT_ORDERS[r.k].icon, 18, cgColor(r.s))}<b style="color:${cgColor(r.s)}">${contSideName(run, r.s)}</b><span>${esc(CONT_ORDERS[r.k].name)}<small class="vh">. ${esc(contOrderDesc(run, r.k))}</small></span><small>T+${r.at}</small></li>`).join('')}</ul>` : '<p class="cgo-dim">Nothing yet.</p>'}</div>`;
 }
-/** What your callsign was founded on: its strengths, its weakness and its card, folded away. */
+/** What your callsign was founded on: its strengths, its weakness, its card and its unit, folded away. */
 function cgFileFounding(run) {
   const cs = run.sides[contMe(run)].cs, F = CONT_FACTIONS[cs], card = CONT_CARDS[CONT_CALLSIGNS[cs].card];
   const row = (l, n, t, bad) => `<div><dt class="cg-lbl">${l}</dt><dd>${n ? `<b>${esc(n)}.</b> ` : ''}${esc(t)}</dd></div>`.replace('<div>', bad ? '<div class="bad">' : '<div>');
-  return `<details class="cg-adv cgo-found"><summary>${CONT_CS_NAMES[cs]} <small>strengths and weakness</small></summary><dl>${row('In every battle', F.battle[0], F.battle[1])}${row('On the globe', F.globe[0], contByTurn(run, F.globe[1]))}${row('Your own card', card.name, `${card.desc}.`)}${row('Weakness', '', F.weak, true)}</dl></details>`;
+  return `<details class="cg-adv cgo-found"><summary>${CONT_CS_NAMES[cs]} <small>strengths and weakness</small></summary><dl>${row('In every battle', F.battle[0], F.battle[1])}${row('On the globe', F.globe[0], contByTurn(run, F.globe[1]))}${row('Your own card', card.name, `${card.desc}.`)}${row('Your own unit', BOTS[contUnitKey(cs)].name, `${CONT_UNIT_LINE[contUnitKey(cs)]} Built at a Bot Foundry, up to ${CONT_UNIT.most} a battle.`.replace(/^./, (c) => c.toUpperCase()))}${row('Weakness', '', F.weak, true)}</dl></details>`;
 }
 
 /** A press in the panel: mark one of the two, keep it, or call an order. */

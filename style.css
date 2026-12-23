@@ -3129,7 +3129,7 @@ body.replaying #watch-card { display: none !important; }
 /* the dossier: the other drawer. Two plates, the three orders a row each, the milestone; the four small emblems turn its pages */
 .cgs-deck .cgs-dos { max-height: calc(100vh - var(--u) * 92 - 24px); padding-block: calc(var(--u) * 14); color: #dcecf2; }
 /* (as tall for every callsign, so the emblems stay under the pointer as you turn from one to the next) */
-.cgs-wide .cgs-dos:not([hidden]) { box-sizing: border-box; display: flex; flex-direction: column; min-height: min(calc(100vh - var(--u) * 92 - 24px), max(576px, calc(var(--u) * 628))); } .cgs-wide .cgs-dos > * { flex: none; } .cgs-wide .cgs-dos .cgs-mile { margin-top: auto; }
+.cgs-wide .cgs-dos:not([hidden]) { box-sizing: border-box; display: flex; flex-direction: column; min-height: min(calc(100vh - var(--u) * 92 - 24px), max(576px, calc(var(--u) * 668))); } .cgs-wide .cgs-dos > * { flex: none; } .cgs-wide .cgs-dos .cgs-mile { margin-top: auto; }
 .cgs-dos > header { gap: calc(var(--u) * 14); margin: 0 0 calc(var(--u) * 10); } .cgs-dos > header h3 { display: flex; flex-direction: column; gap: 6px; font-size: max(17px, calc(var(--u) * 24)); letter-spacing: 0.05em; } .cgs-dos > header h3 small { font: 500 max(14px, calc(var(--u) * 16.5))/1.2 var(--cg-disp); letter-spacing: 0; text-transform: none; color: #dcecf2; }
 .cgs-minis { display: flex; gap: calc(var(--u) * 6); margin-left: auto; }
 .cgs-mini { width: max(36px, calc(var(--u) * 44)); height: max(36px, calc(var(--u) * 44)); padding: 3px; background: none; border: 1px solid transparent; border-bottom: 2px solid color-mix(in srgb, var(--c) 40%, transparent); cursor: pointer; }
@@ -3143,6 +3143,7 @@ body.replaying #watch-card { display: none !important; }
 .cgs-order p { margin: calc(var(--u) * 5) 0 0; font-size: var(--fs); line-height: 1.34; text-wrap: pretty; }
 .cgs-or { font-size: var(--fxs); line-height: 1.7; color: var(--cg-mut); }
 .cgs-mile { margin: 0; padding-top: calc(var(--u) * 11); border-top: 1px solid color-mix(in srgb, var(--c) 28%, transparent); font-size: var(--fs); line-height: 1.4; } .cgs-mile b { color: var(--c); font-weight: 600; margin-right: 4px; }
+@media (max-height: 800px) { .cgs-wide .cgs-orders li { padding-block: calc(var(--u) * 6.5); } .cgs-wide .cgs-dos .cgs-mile { padding-top: calc(var(--u) * 8); line-height: 1.32; } }
 .cgs-deck .cgs-who { position: relative; padding: 0; } .cgs-who::after, .cgs-diff::after { content: ''; position: absolute; inset: -1px; z-index: 3; background: rgba(2, 5, 10, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.2s; } .cgs-deck.adv .cgs-who::after, .cgs-deck.adv .cgs-diff::after { opacity: 1; }
 
 /* the Campaigns screen: a card a campaign, the last one played the large one */
@@ -3245,10 +3246,18 @@ body.replaying #watch-card { display: none !important; }
 /* A Contingency battle's corner (js/contingency-battle.js): the clock and the cards, above the bottom bar on the left; aiming a card at the middle of the view. */
 .cg-bar { position: fixed; z-index: 6; left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 76px); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px - var(--safe-l) - var(--safe-r)); pointer-events: none; }
 #btn-chat:not([hidden]) ~ .cg-bar, #btn-chat:not([hidden]) ~ * .cg-bar { left: calc(var(--safe-l) + 58px); max-width: calc(100vw - 66px - var(--safe-l) - var(--safe-r)); } /* (the Chat button has the corner) */
+@media (min-width: 1000px) { #selbar:not([hidden]):not(.touch) ~ .cg-bar { left: calc(var(--safe-l) + 384px); max-width: calc(100vw - 392px - var(--safe-l) - var(--safe-r)); } } /* (robots selected: beside their box, not under it) */
 .cg-bar > * { pointer-events: auto; }
 .cg-bar-time { padding: 5px 10px; border-radius: 10px; background: rgba(16, 19, 28, 0.86); border: 1px solid rgba(255, 196, 87, 0.5); color: #ffd9a8; font-weight: 800; font-variant-numeric: tabular-nums; }
 #cg-bar-cards { display: flex; flex-wrap: wrap; gap: 6px; }
 .cg-card-b { background: rgba(40, 30, 60, 0.92); border-color: rgba(200, 160, 255, 0.55); }
+/* (your callsign's own unit: its button beside the cards, and its block on the Bot Foundry's panel: js/contingency-units-ui.js) */
+#hud #cg-bar .btn.cg-card-b { background: rgba(40, 30, 60, 0.92); }
+#hud #cg-bar .btn.cg-unit-b { background: rgba(10, 14, 20, 0.9); border-color: color-mix(in srgb, var(--c) 60%, transparent); color: #eef3f7; font-variant-numeric: tabular-nums; }
+.cg-unit-b b { color: var(--c); }
+.cg-unit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 6px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 8px; }
+.cg-unit b { display: block; color: var(--c); font-size: 16px; }
+.cg-unit small { display: block; font-size: 13px; }
 .cg-aim { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
 .cg-aim-x { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 2px dashed #ffdc78; border-radius: 50%; box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.08); }
 .cg-aim-x::before, .cg-aim-x::after { content: ''; position: absolute; background: #ffdc78; left: 50%; top: 50%; }
@@ -5391,3 +5400,41 @@ body .dressed:not(#z#z) .ks-head h2 { letter-spacing: 0.06em; text-transform: up
   body.mm-world .mm-spot { width: 18px; height: 18px; }
   body.mm-world .mm-green { right: 100px; }
 }
+
+/* ---------- caves linked by rail (js/hubs-ui.js) ---------- */
+/* Choosing where the link goes: the places in a row, the plan in a line, its price and time, what is missing. */
+.lk { display: flex; flex-direction: column; gap: 7px; }
+.lk-tt { flex: 1 1 0; }
+.lk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lk-row > b { margin-right: 4px; }
+.lk-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 9px; border: 1px solid rgba(180, 185, 201, 0.3); border-radius: 4px; background: transparent; color: var(--text); font: 600 13px/1.3 'Chakra Petch', system-ui, sans-serif; cursor: pointer; }
+.lk-chip small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.lk-chip:hover { border-color: rgba(255, 211, 107, 0.7); }
+.lk-chip.on { border-color: #ffd36b; background: rgba(255, 211, 107, 0.14); color: #fff4dc; }
+.lk-chip.on small { color: #e6cf9c; }
+.lk-chip.ask { border-color: rgba(255, 179, 71, 0.7); }
+.lk-chip.ask small { color: #ffb347; }
+.lk-hint { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.lk-does { line-height: 1.4; }
+.lk-price { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.lk-g { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-weight: 600; }
+.lk-g.short { color: var(--danger); }
+.lk-time { white-space: nowrap; color: var(--muted); }
+.lk-time b { color: var(--text); }
+.lk-why { display: flex; align-items: center; gap: 10px; color: var(--muted); line-height: 1.35; }
+.lk-why .btn { flex: none; min-height: 0; }
+/* A link under way: on its card at the top left and on the panels. */
+.event-card.hub-card { background: #1f1a12; border-color: rgba(255, 202, 122, 0.45); color: #fff0d8; width: min(100%, 380px); }
+.lk-live + .lk-live { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 202, 122, 0.2); }
+.lk-bar { height: 5px; margin: 6px 0; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.lk-bar i { display: block; height: 100%; border-radius: 3px; background: #ffd36b; }
+.lk-foot { display: flex; align-items: center; gap: 8px; }
+.lk-foot .ev-desc { flex: 1; min-width: 0; line-height: 1.3; }
+.lk-foot .btn { flex: none; min-height: 0; padding: 4px 10px; }
+@media (pointer: fine) { .lk-foot .btn, .lk-why .btn { min-height: 32px !important; } }
+.lk-wait { color: #ffb347; }
+#sh-linkinfo:not(:empty) { margin: 8px 0; font-size: 13px; }
+.lk-to { display: flex; align-items: center; gap: 8px; }
+.lk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #8ff0a0; box-shadow: 0 0 6px #8ff0a0; }
+.lk-to.cut .lk-dot { background: #ffb347; box-shadow: 0 0 6px #ffb347; }
+.lk-ok { color: #8ff0a0; }

@@ -195,7 +195,8 @@ function ugShapes() {
     const tiles = ugTiles(c), floor = new Set(tiles.filter((t) => S.terrain[t] !== T_ROCK));
     let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
     for (const t of tiles) { const i = t % W, j = (t / W) | 0; x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) near[t + b * W + a] = 1; }
-    list.push({ c, L: ugLookOf(c), know: ugView(c), floor, path: ugPathOf(ugTrace(floor, W, 0.26)), x0, y0, x1, y1 });
+    const loops = ugTrace(floor, W, 0.26);
+    list.push({ c, L: ugLookOf(c), know: ugView(c), floor, path: ugPathOf(loops), rim: ugPathOf(loops.slice().sort((a, b) => b.length - a.length).slice(0, 1)), x0, y0, x1, y1 }); // (rim: round the whole of it, without the pillars)
   }
   const looks = [...new Set([ugMain(), ...list.map((q) => q.L)])];
   let at = null, areas = null;
@@ -461,18 +462,41 @@ function ugThrough(ctx, ox, oy, z, v0, v1) {
     for (const [d, a, b] of [[1, 1, 0], [W, 0, 1]]) if (S.road[t + d] && (a === 0 || i < W - 1)) { ctx.moveTo(ox + (i + 0.5) * z, oy + (j + 0.5) * z); ctx.lineTo(ox + (i + 0.5 + a) * z, oy + (j + 0.5 + b) * z); }
   }
   ctx.strokeStyle = `rgba(${L.ghost},0.16)`; ctx.lineWidth = Math.max(1, z * 0.06); ctx.stroke();
+  if (S.rail) { // (track up there, two fine rails: where a line comes up from its tunnel shows from below)
+    ctx.beginPath();
+    for (let j = Math.max(k, Math.floor(v0.y)); j <= Math.min(S.ug.rows - 1, Math.ceil(v1.y)); j++) for (let i = Math.max(0, Math.floor(v0.x)); i <= Math.min(W - 1, Math.ceil(v1.x)); i++) {
+      const t = (j - k) * W + i; if (!S.rail[t]) continue;
+      for (const [d, a, b] of [[1, 1, 0], [W, 0, 1]]) if (S.rail[t + d] && (a === 0 || i < W - 1)) for (const s of z < 16 ? [0] : [-0.09, 0.09]) { ctx.moveTo(ox + (i + 0.5 + b * s) * z, oy + (j + 0.5 + a * s) * z); ctx.lineTo(ox + (i + 0.5 + a + b * s) * z, oy + (j + 0.5 + b + a * s) * z); }
+    }
+    ctx.strokeStyle = `rgba(${L.ghost},0.42)`; ctx.lineWidth = Math.max(1, z * 0.035); ctx.stroke();
+  }
   // the tunnels: a bore in the rock, its lamps, road or track on its floor
   for (const T of S.tunnels || []) {
     if (T.nat || (T.o !== ME && !UI.watch)) continue;
     const n = T.op ? T.p.length : Math.min(T.d, T.p.length), P = [];
     for (let q = 0; q < n; q++) { const t = T.p[q], j = (t / W) | 0; P.push([ox + ((t % W) + 0.5) * z, oy + ((j < S.H ? j + k : j) + 0.5) * z]); }
+    if (n < T.p.length) { // the stretch still to cut: short faint dashes
+      ctx.beginPath(); for (let q = Math.max(0, n - 1); q < T.p.length; q++) { const [x, y] = tunPt(T.p[q], ox, oy, z); if (q > Math.max(0, n - 1)) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.strokeStyle = 'rgba(255,192,106,0.4)'; ctx.lineWidth = Math.max(1.5, z * 0.08); ctx.setLineDash([z * 0.22, z * 0.2]); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (P.length < 2) continue;
     const line = (c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w * z; ctx.beginPath(); P.forEach(([x, y], q) => (q ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     line('rgba(0,0,0,0.75)', 0.86); line('#8a5f36', 0.74); line('#cbbfae', 0.62); line('#85817a', 0.5);
     if (T.rd > 0) { line('#4c5058', 0.38); ctx.setLineDash([z * 0.2, z * 0.18]); ctx.lineCap = 'butt'; line('#ffd36b', 0.03); ctx.setLineDash([]); }
+    if (T.rl > 0) { // track, as far as it is laid: sleepers and two rails
+      const Q = P.slice(0, T.rl >= tunIn(T) ? P.length : Math.min(P.length, T.rl + 1)), way = (s) => { ctx.beginPath(); Q.forEach(([x, y], q) => { const [ax, ay] = Q[Math.max(0, q - 1)], [bx, by] = Q[Math.min(Q.length - 1, q + 1)], l = Math.hypot(bx - ax, by - ay) || 1, X = x - ((by - ay) / l) * s * z, Y = y + ((bx - ax) / l) * s * z; if (q) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); };
+      ctx.lineCap = 'butt'; ctx.setLineDash([z * 0.07, z * 0.13]); ctx.strokeStyle = '#4a3a2c'; ctx.lineWidth = z * 0.3; way(0); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#d3d7dc'; ctx.lineWidth = Math.max(1, z * 0.035); for (const s of [-0.09, 0.09]) { way(s); ctx.stroke(); }
+    }
     ctx.fillStyle = '#ffc06a'; for (let q = 1; q < P.length - 1; q += 2) for (const s of [-1, 1]) { const [ax, ay] = P[q], [bx, by] = P[q + 1], l = Math.hypot(bx - ax, by - ay) || 1; ctx.beginPath(); ctx.arc(ax - ((by - ay) / l) * s * z * 0.31, ay + ((bx - ax) / l) * s * z * 0.31, Math.max(1.2, z * 0.045), 0, 7); ctx.fill(); }
-    for (const [x, y, col, big] of tunTraffic(T)) { const r = Math.max(2.5, z * (big ? 0.15 : 0.11)); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r + 1.5, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r, 0, 7); ctx.fill(); }
+    for (const c of T.cv || []) { // a cave-in: the bore filled with rubble
+      const Q = P.slice(Math.max(0, c[0]), c[1] + 1); if (!Q.length) continue;
+      if (Q.length === 1) Q.push([Q[0][0] + 0.1, Q[0][1]]);
+      ctx.lineCap = 'round'; for (const [col, w] of [['#241910', 0.8], ['#5c4331', 0.66]]) { ctx.strokeStyle = col; ctx.lineWidth = w * z; ctx.beginPath(); Q.forEach(([x, y], q) => (q ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+      Q.forEach(([x, y], q) => { for (let s = 0; s < 7; s++) { const a = s * 2.4 + q, r = z * (0.08 + 0.2 * ((s * 0.37 + q * 0.21) % 1)), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, d = z * (0.06 + 0.05 * ((s * 0.61) % 1)); ctx.fillStyle = 'rgba(20,13,8,0.8)'; ctx.beginPath(); ctx.arc(X, Y + d * 0.35, d * 1.15, 0, 7); ctx.fill(); ctx.fillStyle = s % 2 ? '#8d6d52' : '#a98a6c'; ctx.beginPath(); ctx.arc(X, Y, d, 0, 7); ctx.fill(); } });
+    }
+    for (const [x, y, col, big] of tunTraffic(T)) { if (big && z >= LINK_TRAIN) continue; const r = Math.max(2.5, z * (big ? 0.15 : 0.11)); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r + 1.5, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox + x * z, oy + y * z, r, 0, 7); ctx.fill(); }
     const e = T.p[0], ex = e % W, ey = ((e / W) | 0) + ((e / W) | 0 < S.H ? k : 0);
     if (((e / W) | 0) < S.H) { ctx.strokeStyle = '#ffc06a'; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.beginPath(); ctx.roundRect(ox + (ex + 0.1) * z, oy + (ey + 0.1) * z, z * 0.8, z * 0.8, z * 0.12); ctx.fillStyle = 'rgba(20,14,8,0.8)'; ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffc06a'; ctx.beginPath(); ctx.moveTo(ox + (ex + 0.5) * z, oy + (ey + 0.28) * z); ctx.lineTo(ox + (ex + 0.72) * z, oy + (ey + 0.62) * z); ctx.lineTo(ox + (ex + 0.28) * z, oy + (ey + 0.62) * z); ctx.closePath(); ctx.fill(); }
   }
@@ -497,7 +521,7 @@ function ugPatches(ctx, ox, oy, z, v0, v1) {
     ctx.strokeStyle = 'rgba(10,6,2,0.6)'; ctx.lineWidth = Math.max(3, z * 0.12); ctx.stroke(path);
     ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = Math.max(1.5, z * 0.055); ctx.setLineDash([z * 0.3, z * 0.2]); ctx.stroke(path); ctx.setLineDash([]);
     if (z >= 16) {
-      const f = clamp(z * 0.34, 11, 17), txt = 'HOLLOW GROUND'; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const f = clamp(z * 0.34, 11, 17), txt = `HOLLOW GROUND · CAVE ${c.id}`; ctx.font = `700 ${f}px 'Chakra Petch', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(txt).width + f * 1.4, cx = ox + p.x * z, cy = oy + py * z;
       ctx.fillStyle = 'rgba(14,10,6,0.82)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - f * 0.95, w, f * 1.9, f * 0.4); ctx.fill();
       ctx.strokeStyle = 'rgba(255,202,122,0.6)'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#ffd99a'; ctx.fillText(txt, cx, cy + 1);
@@ -532,11 +556,13 @@ function ugMinimap(ctx, sx, sy) {
   ctx.save(); ctx.scale(sx, sy); ctx.translate(0, -k);
   for (const q of ugShapes().list) { ctx.fillStyle = `rgb(${q.L.face[1].join(',')})`; ctx.fill(q.path, 'evenodd'); ctx.strokeStyle = q.L.rim; ctx.lineWidth = 0.35; ctx.stroke(q.path); }
   for (const c of S.ug.c) if (ugView(c) === 1) { const p = ugPatch(c); ctx.strokeStyle = '#ffca7a'; ctx.lineWidth = 0.5; ctx.setLineDash([1.2, 0.8]); ctx.beginPath(); ctx.arc(p.x, p.y + k, p.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-  for (const T of S.tunnels || []) if (!T.nat && (T.o === ME || UI.watch)) { ctx.strokeStyle = '#ffb35c'; ctx.lineWidth = 0.7; ctx.beginPath(); T.p.forEach((t, q) => { const j = (t / W) | 0, y = (j < S.H ? j + k : j) + 0.5; if (q) ctx.lineTo((t % W) + 0.5, y); else ctx.moveTo((t % W) + 0.5, y); }); ctx.stroke(); }
+  linkMini(ctx, sx); // (your tunnels, and which caves they join: js/hubs-ui.js)
   for (const q of ugShapes().list) if (q.know >= 3) for (const t of q.floor) if (S.res[t]) { const c = MM_COLORS[S.res[t]]; if (c) { ctx.fillStyle = `rgb(${c.join(',')})`; ctx.fillRect((t % W) + 0.1, ((t / W) | 0) + 0.1, 0.8, 0.8); } }
   for (const b of S.buildings) if (!b.dead && b.y >= S.H && ugKnownAt(b.x, b.y)) { ctx.fillStyle = '#0a0d12'; ctx.fillRect(b.x - 0.4, b.y - 0.4, 1.8, 1.8); ctx.fillStyle = PLAYER_COLORS[b.owner] || '#fff'; ctx.fillRect(b.x - 0.15, b.y - 0.15, 1.3, 1.3); }
   for (const u of S.bots) if (!u.dead && !u.inside && u.y >= S.H && isArmy(u) && ugKnownAt(u.x | 0, u.y | 0)) { ctx.fillStyle = MM_WARBOT[u.owner] || '#fff'; ctx.fillRect(u.x - 0.6, u.y - 0.6, 1.2, 1.2); }
   ctx.restore();
+  linkMiniMarks(ctx, sx, sy);
+  if (S.terr && supOn()) supDraw(ctx, (p) => [p[0] * sx, p[1] * sy], 1.3, true, 4); // (Territories: the supply lines that run through the caves)
   if (typeof RHL !== 'undefined' && RHL.on) rhlMini(ctx, sx, sy);
   if ((S.crew || (typeof COOP !== 'undefined' && COOP.pings.length)) && typeof drawCoopMini === 'function') { ctx.save(); ctx.translate(0, -k * sy); drawCoopMini(ctx, sx, sy); ctx.restore(); }
 }

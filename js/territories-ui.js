@@ -81,6 +81,14 @@ function drawTerrGround(ctx, ox, oy, z, v0, v1) {
     ctx.globalAlpha = 0.75; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(1.5, z * 0.05); ctx.setLineDash([z * 0.22, z * 0.16]); ctx.stroke(); ctx.setLineDash([]);
     if (m.c > 0 && m.by >= 0) { ctx.globalAlpha = 0.95; ctx.strokeStyle = ttyCol(m.by); ctx.lineWidth = Math.max(3, z * 0.12); ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (m.c / TERR.take) * Math.PI * 2); ctx.stroke(); }
   }
+  // Placing an Outpost: how far from each mast your side holds one may stand (ttyPost), as a ring, bigger than a tile from afar too; red with an enemy there.
+  if (S.terr.post && R.mode === 'place' && UI.placeType === 'outpost') for (const m of M) {
+    if (m.o < 0 || foes(m.o, ME)) continue;
+    const cx = ox + (m.x + 0.5) * z, cy = oy + (m.y + 0.5) * z, r = (TERR.post + 0.5) * z, bad = ttyFoeAt(ME, m);
+    if (cx < -r || cy < -r || cx > R.w + r || cy > R.h + r) continue;
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = bad ? '#ff5a3c' : '#a0ffbe'; ctx.lineWidth = Math.max(2, z * 0.07); ctx.setLineDash([Math.max(5, z * 0.3), Math.max(3, z * 0.18)]);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
   ctx.restore();
 }
 
@@ -202,6 +210,15 @@ function supGround(ctx, ox, oy, z) {
   const o = supOpen();
   if (o) for (const m of supView().loss(o)) supHatch(ctx, m, ox, oy, z, z, '#ffd75e', 0.2 + 0.1 * Math.sin(R.time * 3), gap, w);
 }
+/** A supply way through the caves (supCaves: the ends of its tunnels, in order) as every tile of it: along each tunnel, straight across a cave's floor. */
+function supCaveLine(way) {
+  const out = [], end = (T) => T.p[T.p.length - 1];
+  way.forEach((t, k) => {
+    const T = k ? S.tunnels.find((q) => (q.p[0] === t && end(q) === way[k - 1]) || (end(q) === t && q.p[0] === way[k - 1])) : null;
+    if (T) out.push(...(T.p[0] === t ? T.p.slice().reverse() : T.p).slice(1)); else out.push(t);
+  });
+  return out;
+}
 /** The mast whose panel is open, or null. */
 function supOpen() { return typeof UI !== 'undefined' && UI.sheetKind === 'terr' ? S.terr.m[UI.sheetFor - 1] || null : null; }
 
@@ -219,6 +236,10 @@ function supLinesNow() {
       const l = V.get(teamOf(m.o)).lanes.filter((e) => (e.i === m.id - 1 && e.j === q.id - 1) || (e.j === m.id - 1 && e.i === q.id - 1)).sort((a, b) => (supCut(a) ? 1 : 0) - (supCut(b) ? 1 : 0) || a.r.length - b.r.length)[0];
       if (l) { const r = l.r.map(xy); pts = l.i === m.id - 1 ? [at(m), [l.a.x + 0.5, l.a.y + 0.5], ...r, [l.b.x + 0.5, l.b.y + 0.5], at(q)] : [at(m), [l.b.x + 0.5, l.b.y + 0.5], ...r.reverse(), [l.a.x + 0.5, l.a.y + 0.5], at(q)]; }
     }
+    if (m.uk === 4) { // (through the caves: by the ways down and up it takes, as they lie on the plan)
+      const e = V.get(teamOf(m.o)).ug.find((e) => (e.i === m.id - 1 && e.j === q.id - 1) || (e.j === m.id - 1 && e.i === q.id - 1));
+      if (e) { const r = supCaveLine(e.way).map((t) => xy(ugFold(t))); pts = e.i === m.id - 1 ? [at(m), ...r, at(q)] : [at(m), ...r.reverse(), at(q)]; }
+    }
     out.push({ m, q, how: m.uk, ok, brk, pts });
   }
   for (const e of S.terr.sup.b) {
@@ -227,13 +248,13 @@ function supLinesNow() {
   }
   return { out, blk };
 }
-/** Draw them: `P` a tile place to the screen, `w` the lines' width. Land a plain line, a sea lane dashes that run toward the far end, an Airship line dots; broken, grey-amber dashes with a gap. */
-function supDraw(ctx, P, w, mini) {
-  const { out, blk } = supLinesNow();
+/** Draw them: `P` a tile place to the screen, `w` the lines' width. Land a plain line, a sea lane dashes that run toward the far end, an Airship line dots, a way through caves short dashes; broken, grey-amber dashes with a gap. */
+function supDraw(ctx, P, w, mini, how) { // (`how`: only the lines of that kind: 4 below ground, js/hubs-ui.js)
+  const all = supLinesNow(), out = how ? all.out.filter((l) => l.how === how) : all.out, blk = how ? [] : all.blk;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const l of out) {
     const c = l.ok ? ttyCol(l.m.o) : '#ffb347', p = l.pts.map(P), path = () => { ctx.beginPath(); p.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); };
-    ctx.setLineDash(l.how === 2 ? [w * 2.6, w * 2.2] : l.how === 3 ? [0.01, w * 2.2] : l.ok ? [] : [w * 1.6, w * 2.4]);
+    ctx.setLineDash(l.how === 2 ? [w * 2.6, w * 2.2] : l.how === 3 ? [0.01, w * 2.2] : l.how === 4 && l.ok ? [w * 0.9, w * 1.7] : l.ok ? [] : [w * 1.6, w * 2.4]);
     ctx.lineDashOffset = l.how === 2 && l.ok ? R.time * w * 3 : 0;
     ctx.globalAlpha = l.ok ? 0.8 : 0.5; ctx.strokeStyle = 'rgba(6,10,16,0.9)'; ctx.lineWidth = w + (mini ? 1 : 2.4); path(); ctx.stroke();
     ctx.globalAlpha = l.ok ? 1 : 0.75; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke();
@@ -267,7 +288,7 @@ function supWord(m) {
 function supCure(m) {
   const w = m.wy, q = ttyName(S.terr.m[w[1] - 1]);
   return w[0] === 1 ? `Take ${q} back, or link it another way.` : w[0] === 2 ? 'Sink or drive off the Destroyer, or bring one of your own beside it. A Coastal Battery on the shore will do it too.' : w[0] === 3 ? 'Build the Port again.' : w[0] === 4 ? 'Get its Airship flying again, or link it another way.'
-    : w[0] === 5 ? 'Build the crossing again.' : 'Take the territories between it and your own, build a Port here to match one of yours on the same water, or run an Airship line.';
+    : w[0] === 5 ? 'Build the crossing again.' : w[0] === 8 ? 'Build the lost Tunnel Portal again, have a Tunneler bore out the cave-in (Bore, then click its portal), or hold the ground below the natural opening.' : 'Take the territories between it and your own, build a Port here to match one of yours on the same water, or run an Airship line.';
 }
 /** The supply part of a mast's panel: [the rows, with their running times; the boxes, written again only when their words change, so a click on Go is never lost]. */
 function supRowsHtml(m, mine, kv) {
@@ -275,7 +296,7 @@ function supRowsHtml(m, mine, kv) {
   const st = supState(m), V = supView(), loss = V.loss(m), n = loss.length, names = esc(supNames(loss));
   let h = '', box = '';
   if (m.o >= 0) {
-    const by = m.up > 0 ? ` through ${esc(ttyName(S.terr.m[m.up - 1]))}${m.uk === 2 ? ', by sea lane' : m.uk === 3 ? ', by Airship line' : ''}` : m.up < 0 ? ': the Command Base stands here' : '';
+    const by = m.up > 0 ? ` through ${esc(ttyName(S.terr.m[m.up - 1]))}${m.uk === 2 ? ', by sea lane' : m.uk === 3 ? ', by Airship line' : m.uk === 4 ? ', through your caves' : ''}` : m.up < 0 ? ': the Command Base stands here' : '';
     h += kv('Supply', st ? `<span class="err">${supWord(m)}</span>` : m.up ? `Supplied${by}` : 'Working it out');
     if (st && m.wy) box += `<div class="sup-why"><span><b>${esc(cap1(supBecause(m.wy)))}.</b>${mine ? ` ${esc(supCure(m))}` : ''}${st > 1 ? ` No pay, and ${mine ? 'your' : 'its holder\'s'} warbots here reload at half speed.` : ''}</span><button class="btn small" data-supgo="${m.wy[3]},${m.wy[4]}">Go</button></div>`;
   }
@@ -348,6 +369,7 @@ function openTerrSheet(m) {
     <div id="sh-sup"></div>
     <div id="sh-dyn"></div>
     <div class="btn-row terr-row"><button class="btn primary" id="sh-terr-send" data-info="Send warbots from the nearest garrisons to stand by the mast: they take the territory, or guard it."></button></div>
+    <div id="sh-terr-postbox" hidden><div class="btn-row terr-row"><button class="btn" id="sh-terr-post" data-info="Put up an Outpost of yours by this mast: it claims the ground round it and garrisons 10 warbots. Anything else you build there needs its goods brought by road, or over the water through a Port.">Build an Outpost here</button></div><p class="hint" id="sh-terr-postnote"></p></div>
     <div class="btn-row terr-row"><button class="btn small" id="sh-terr-prev">Previous</button><button class="btn small" id="sh-terr-next">Next territory</button></div>${flavorLine('terr')}`);
   const go = (d) => { const M = S.terr.m, q = M[(m.id - 1 + d + M.length) % M.length]; sfx('click'); UI.ttyCyc = q.id; centerOn(q.x + 0.5, q.y + 0.5); openTerrSheet(q); };
   $('sh-terr-prev').onclick = () => go(-1); $('sh-terr-next').onclick = () => go(1);
@@ -356,7 +378,46 @@ function openTerrSheet(m) {
     if (n < 1) { sfx('error'); toast('No warbots to spare that can walk there: build more, or select some and right-click by the mast.', 'warn'); return; }
     act('rally', [s % S.W, (s / S.W) | 0, n], (r) => { sfx(r && r.sent ? 'order' : 'error'); if (r && r.sent) toast(`${r.sent} warbot${r.sent > 1 ? 's' : ''} on the way to ${ttyName(m)}.`, 'good'); refreshSheet(); });
   };
+  $('sh-terr-post').onclick = () => {
+    const t = ttyPostSpot(ME, m), bad = t < 0 ? ttyPostNo(m) : '';
+    if (t < 0) { sfx('error'); toast(bad, 'warn'); return; }
+    act('place', ['outpost', t % S.W, (t / S.W) | 0], (r) => {
+      sfx(r && r.ok ? 'order' : 'error');
+      toast(r && r.ok ? `An Outpost at ${ttyName(m, true)}: ${ttyPostHow(t, true)}` : (r && r.reason) || 'No Outpost can go there now.', r && r.ok ? 'good' : 'warn');
+      TTY_POSTAT.k = ''; refreshSheet();
+    });
+  };
   refreshSheet();
+}
+
+let TTY_POSTAT = { k: '', t: -1 };
+/** Why no Outpost can go up by mast m right now. */
+function ttyPostNo(m) {
+  if (ttyFoeAt(ME, m)) return 'Enemy robots stand at this mast: drive them off first.';
+  if (siteCount(ME) >= MAX_SITES) return `You have ${MAX_SITES} construction sites already: finish or cancel one.`;
+  return `No open ground for an Outpost within ${TERR.post} tiles of this mast.`;
+}
+/** How an Outpost on tile t would be built: who comes, and how. */
+function ttyPostHow(t, short) {
+  const F = S.bots.filter((u) => !u.dead && u.owner === ME && BOTS[u.type].ferry).length, sea = navalMap() && ttyOversea(ME, t);
+  // (too far to walk there and back on a charge: walkPick only finds that out once the site stands)
+  if (!sea) return short ? 'a free Worker sets out to build it.' : F && navalMap() ? 'Workers walk out and build it, or cross on a Ferry where that is too far.' : 'Workers walk out and build it. If that is too far on one charge, a Fuel Station on the way helps.';
+  return F ? `a Ferry at one of your Ports takes ${TERR.crew} Workers over${short ? '.' : ' by itself, as soon as it is free.'}` : short ? 'it waits for a Ferry to bring its Workers. Build a Ferry at a Port of yours.' : 'its Workers wait for a Ferry: build one at a Port of yours first.';
+}
+/** Build an Outpost here: the button, and what is under it (a mast your side holds, in a game with the rule: S.terr.post). */
+function refreshTerrPost(m) {
+  const box = $('sh-terr-postbox'), B = $('sh-terr-post'), N = $('sh-terr-postnote'), show = !!S.terr.post && !S.watch && m.o >= 0 && !foes(m.o, ME);
+  box.hidden = !show;
+  if (!show) return;
+  const o = ttyPostOf(ME, m);
+  B.parentElement.hidden = !!o;
+  if (o) { N.textContent = o.built ? 'Your Outpost stands here.' : `Your Outpost here: ${o.status ? o.status.charAt(0).toLowerCase() + o.status.slice(1) : 'a building site'}.`; return; }
+  // (the search for a spot: once a second)
+  const k = `${m.id}:${Math.floor(S.time)}:${S.buildings.length}`;
+  if (TTY_POSTAT.k !== k) TTY_POSTAT = { k, t: ttyFoeAt(ME, m) || siteCount(ME) >= MAX_SITES ? -1 : ttyPostSpot(ME, m) };
+  const t = TTY_POSTAT.t, h = t < 0 ? '' : ttyPostHow(t);
+  B.disabled = t < 0;
+  N.textContent = t < 0 ? ttyPostNo(m) : `${costText(BDEFS.outpost.cost)}, straight from storage, and no road needed: ${h} Or pick the spot yourself: Build, Outpost, anywhere in the green ring.`;
 }
 /** The panel's live part (refreshSheet). */
 function refreshTerrSheet() {
@@ -377,6 +438,7 @@ function refreshTerrSheet() {
   const b = $('sh-terr-send'), s = L ? ttySpot(ME, m, L.x, L.y) : -1, n = Math.min(4, s >= 0 ? rallyAvailable(ME, s % S.W, (s / S.W) | 0) : 0);
   b.textContent = n < 1 ? 'No warbots to send' : us ? `Send ${n} more warbot${n > 1 ? 's' : ''}` : `${mine ? 'Guard it with' : 'Take it with'} ${n} warbot${n > 1 ? 's' : ''}`;
   b.disabled = n < 1;
+  refreshTerrPost(m);
 }
 
 /** The word at the start of a game (startNewGame), or why this one has no territories. */

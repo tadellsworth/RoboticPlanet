@@ -17,15 +17,20 @@ const result = host(`
     if (sh.removed || sh.world) continue; // (a removed map type)
     for (let players = minPlayers(shape); players <= maxPlayers(shape); players++) {
       if (!playersFit(shape, players)) continue; // (Hollowgate takes two or four colonies, never three: snapPlayers)
-      for (const teams of players === 4 ? [false, true] : [false]) {
+      for (const teams of players === 4 && !sh.noTeams ? [false, true] : [false]) { // (The Redoubt, High Relay: free-for-all only)
         for (const seed of [11, 21, 37]) {
           const label = [sh.name, players, teams ? 'Teams' : 'FFA', seed].join(' ');
           const opts = { seed, shape, size: IMMENSE_SIZE, players, teams,
             victory: 'uplinks', murmur: sh.hollow ? 'active' : 'off' };
           newGame(opts);
           const huge = mapDims({ ...S.settings, size: IMMENSE_SIZE - 1 });
-          assert.ok(S.W / huge.W >= 1.37 && S.W / huge.W <= 1.44, label + ' width');
-          assert.ok(S.H / huge.H >= 1.37 && S.H / huge.H <= 1.44, label + ' height');
+          if (sh.fort) { // (The Redoubt: a bigger planet, so its Immense map stops at Planetary's tile budget instead: mapDims)
+            assert.ok(S.W > huge.W && S.H > huge.H, label + ' bigger than Huge');
+            assert.ok(S.W * S.H >= 0.97 * 120 * 168 && S.W * S.H <= 120 * 168, label + ' fills the Planetary budget');
+          } else {
+            assert.ok(S.W / huge.W >= 1.37 && S.W / huge.W <= 1.44, label + ' width');
+            assert.ok(S.H / huge.H >= 1.37 && S.H / huge.H <= 1.44, label + ' height');
+          }
           assert.equal(S.settings.players, players, label);
           assert.equal(!!S.teams, teams || vs12Map(S.settings), label); // (Long haul with three: 1 vs 2, a team at the far end)
           const starts = S.players.filter((p) => !p.absent && !isWild(p.id)).map((p) => getE(p.lander));
@@ -34,7 +39,8 @@ const result = host(`
           // js/defs.js): the surface has no Ore at all (its colonies start with Ore in store and fetch more through the cave
           // mouths), and the two kinds start with different stock. Colonies are compared with those of their own kind.
           const kind = (b) => (S.caves && S.caves.seats[b.owner] ? (S.caves.seats[b.owner].inside ? 'in' : 'out') : 'all');
-          const openings = {};
+          // (The Redoubt's hill, player 0's, has starter fields of its own; the edge sites are laid out alike.)
+          const fields = (b) => (sh.fort && b.owner === 0 ? 'hill' : kind(b)), openings = {};
           for (const b of starts) {
             assert.equal(S.terrain[tIdx(b.x, b.y)], T_GROUND, label);
             assert.deepEqual(b.stock, starts.find((o) => kind(o) === kind(b)).stock, label + ' starting stock');
@@ -47,11 +53,11 @@ const result = host(`
             }
             if (kind(b) === 'out') assert.ok(b.stock.ore >= CAVES.stock.outside.ore && nearby[R_BOULDER], label + ' surface colony: Ore in store, Stone at hand');
             else assert.ok(nearby[R_ORE] && nearby[R_BOULDER], label + ' accessible opening deposits');
-            (openings[kind(b)] = openings[kind(b)] || []).push(nearby);
+            (openings[fields(b)] = openings[fields(b)] || []).push(nearby);
           }
           // Fully mirrored layouts have identical opening deposits. A three-way rotation rounds to the grid. (Hollowgate is
           // mirrored west to east between an inside colony and an outside one: only its four-colony layout pairs twins.)
-          if ((players === 2 && !S.caves) || quadMap(S.settings) || haul4Map(S.settings)) {
+          if ((players === 2 && !S.caves) || (sh.fort && players === 3) || quadMap(S.settings) || haul4Map(S.settings)) {
             for (const k in openings) for (const nearby of openings[k]) assert.deepEqual(nearby, openings[k][0], label + ' mirrored opening deposits');
           }
           if (sh.hollow) {
@@ -63,8 +69,10 @@ const result = host(`
             assert.notEqual(S.victory, 'uplinks', label);
           } else {
             assert.ok(S.posts.length > 0, label + ' Trade Posts');
-            // (The Graveyard's one Uplink is the Arbiter's relay in the middle; The Void Fleet has none: Capture or the Flagship)
-            if (!teams) assert.ok((S.uplinks || []).length >= (sh.graveyard ? 1 : sh.vfleet ? 0 : 3), label + ' Uplinks');
+            // (The Graveyard's one Uplink is the Arbiter's relay in the middle, High Relay's only one stands on its peak; The Void
+            // Fleet has none: Capture or the Flagship)
+            if (sh.summit) assert.equal(S.uplinks.length, 1, label + ' the one Uplink');
+            else if (!teams) assert.ok((S.uplinks || []).length >= (sh.graveyard ? 1 : sh.vfleet ? 0 : 3), label + ' Uplinks');
             if (sh.isles4 && !teams) assert.equal(S.uplinks.length, 5, label + ' shore Uplinks');
           }
           for (const site of [...S.posts, ...(S.uplinks || [])]) {
